@@ -33,6 +33,11 @@ const (
 	DefaultDisplaceSeed int64 = 1
 	// DefaultDisplaceHardAngleDeg is the default crease angle in degrees used when recomputing normals.
 	DefaultDisplaceHardAngleDeg = 60.0
+	// DefaultDisplacePinMargin is the default height fraction above the base over which PinBottom ramps displacement in.
+	DefaultDisplacePinMargin = 0.15
+	// MinDisplacePinMargin and MaxDisplacePinMargin bound PinMargin.
+	MinDisplacePinMargin = 0.01
+	MaxDisplacePinMargin = 0.5
 
 	dispMaxOctaves        = 16
 	dispPosGroupTolerance = 1e-5
@@ -47,6 +52,8 @@ const (
 	DisplaceNoiseVoronoi  DisplaceNoise = "voronoi"
 	DisplaceNoiseWave     DisplaceNoise = "wave"
 	DisplaceNoiseCellular DisplaceNoise = "cellular"
+	// DisplaceNoiseTurbulence sums the absolute value of signed octaves, giving billowy creases at the zero crossings.
+	DisplaceNoiseTurbulence DisplaceNoise = "turbulence"
 )
 
 // ParseDisplaceNoise validates a procedural noise mode name.
@@ -62,8 +69,33 @@ func ParseDisplaceNoise(s string) (DisplaceNoise, error) {
 		return DisplaceNoiseWave, nil
 	case DisplaceNoiseCellular:
 		return DisplaceNoiseCellular, nil
+	case DisplaceNoiseTurbulence:
+		return DisplaceNoiseTurbulence, nil
 	default:
-		return "", fmt.Errorf("unknown displace noise %q (want fbm, ridged, voronoi, wave or cellular)", s)
+		return "", fmt.Errorf("unknown displace noise %q (want fbm, ridged, voronoi, wave, cellular or turbulence)", s)
+	}
+}
+
+// DisplaceChannel selects which heightmap channel a texture displacement samples.
+type DisplaceChannel string
+
+const (
+	DisplaceChannelLuma DisplaceChannel = "luma"
+	DisplaceChannelR    DisplaceChannel = "r"
+	DisplaceChannelG    DisplaceChannel = "g"
+	DisplaceChannelB    DisplaceChannel = "b"
+	DisplaceChannelA    DisplaceChannel = "a"
+)
+
+// ParseDisplaceChannel validates a heightmap channel name; empty is luma (Rec.709 luminance).
+func ParseDisplaceChannel(s string) (DisplaceChannel, error) {
+	switch c := DisplaceChannel(strings.ToLower(strings.TrimSpace(s))); c {
+	case "":
+		return DisplaceChannelLuma, nil
+	case DisplaceChannelLuma, DisplaceChannelR, DisplaceChannelG, DisplaceChannelB, DisplaceChannelA:
+		return c, nil
+	default:
+		return "", fmt.Errorf("unknown displace channel %q (want luma, r, g, b or a)", s)
 	}
 }
 
@@ -118,6 +150,14 @@ type DisplaceOptions struct {
 	HardAngleSet     bool
 	Seed             int64
 	SeedSet          bool
+	// Channel is the heightmap channel a texture displacement samples (default luma).
+	Channel DisplaceChannel
+	// ClampUV clamps the scaled UVs to [0, 1] instead of tiling the heightmap.
+	ClampUV bool
+	// PinBottom keeps the base on the ground: displacement ramps in with a smoothstep over the lowest PinMargin of the height and no vertex moves below the lowest Y.
+	PinBottom bool
+	// PinMargin is the height fraction in [MinDisplacePinMargin, MaxDisplacePinMargin] of the PinBottom ramp (0 means DefaultDisplacePinMargin).
+	PinMargin float64
 }
 
 func (o *DisplaceOptions) Normalize() error {
@@ -132,6 +172,19 @@ func (o *DisplaceOptions) Normalize() error {
 		return fmt.Errorf("displace: %w", err)
 	}
 	o.Direction = dir
+
+	channel, err := ParseDisplaceChannel(string(o.Channel))
+	if err != nil {
+		return fmt.Errorf("displace: %w", err)
+	}
+	o.Channel = channel
+
+	if o.PinMargin == 0 {
+		o.PinMargin = DefaultDisplacePinMargin
+	}
+	if math.IsNaN(o.PinMargin) || o.PinMargin < MinDisplacePinMargin || o.PinMargin > MaxDisplacePinMargin {
+		return fmt.Errorf("displace: pin-margin must be in [%g, %g], got %v", MinDisplacePinMargin, MaxDisplacePinMargin, o.PinMargin)
+	}
 
 	if !o.StrengthSet && o.Strength == 0 {
 		o.Strength = DefaultDisplaceStrength
@@ -219,6 +272,8 @@ type dispPartWork struct {
 	invWorld math3d.Mat4
 	hasWorld bool
 	origPos  [][3]float64
+	// lod, when set, is the level of detail this work deforms instead of part; it follows the primary meshes' bounds and stays out of the report.
+	lod *scenemodel.PartLOD
 }
 
 type dispStats struct {
@@ -363,6 +418,20 @@ func DisplaceBuilt(b *scenemodel.Built, opts DisplaceOptions) (DisplaceReport, e
 				invWorld: invWM,
 				hasWorld: hasWorld,
 			})
+			for li := range p.LODs {
+				lod := &p.LODs[li]
+				if len(lod.Mesh.Positions) == 0 {
+					continue
+				}
+				work = append(work, dispPartWork{
+					part:     p,
+					lod:      lod,
+					sm:       NewSeamMesh(lod.Mesh, lod.VertexColors, nil),
+					worldMat: wm,
+					invWorld: invWM,
+					hasWorld: hasWorld,
+				})
+			}
 		}
 	}
 	if len(work) == 0 {
@@ -373,7 +442,7 @@ func DisplaceBuilt(b *scenemodel.Built, opts DisplaceOptions) (DisplaceReport, e
 
 func dispResolveHeightmap(opts DisplaceOptions) (*dispHeightmap, string, error) {
 	if opts.Texture != nil {
-		hm, err := dispBuildHeightmap(opts.Texture)
+		hm, err := dispBuildHeightmap(opts.Texture, opts.Channel)
 		if err != nil {
 			return nil, "", err
 		}
@@ -384,7 +453,7 @@ func dispResolveHeightmap(opts DisplaceOptions) (*dispHeightmap, string, error) 
 		if err != nil {
 			return nil, "", err
 		}
-		hm, err := dispBuildHeightmap(img)
+		hm, err := dispBuildHeightmap(img, opts.Channel)
 		if err != nil {
 			return nil, "", err
 		}
@@ -406,7 +475,7 @@ func dispLoadPNG(path string) (image.Image, error) {
 	return img, nil
 }
 
-func dispBuildHeightmap(img image.Image) (*dispHeightmap, error) {
+func dispBuildHeightmap(img image.Image, channel DisplaceChannel) (*dispHeightmap, error) {
 	b := img.Bounds()
 	w, h := b.Dx(), b.Dy()
 	if w <= 0 || h <= 0 {
@@ -416,17 +485,34 @@ func dispBuildHeightmap(img image.Image) (*dispHeightmap, error) {
 	for y := range h {
 		for x := range w {
 			c := color.NRGBA64Model.Convert(img.At(b.Min.X+x, b.Min.Y+y)).(color.NRGBA64)
-			luma[y*w+x] = (0.2126*float64(c.R) + 0.7152*float64(c.G) + 0.0722*float64(c.B)) / 65535.0
+			switch channel {
+			case DisplaceChannelR:
+				luma[y*w+x] = float64(c.R) / 65535.0
+			case DisplaceChannelG:
+				luma[y*w+x] = float64(c.G) / 65535.0
+			case DisplaceChannelB:
+				luma[y*w+x] = float64(c.B) / 65535.0
+			case DisplaceChannelA:
+				luma[y*w+x] = float64(c.A) / 65535.0
+			default:
+				luma[y*w+x] = (0.2126*float64(c.R) + 0.7152*float64(c.G) + 0.0722*float64(c.B)) / 65535.0
+			}
 		}
 	}
 	return &dispHeightmap{w: w, h: h, luma: luma}, nil
 }
 
-func dispSampleHeightmap(hm *dispHeightmap, uv math3d.Vec2, uvScale float64) float64 {
+// dispSampleHeightmap bilinearly samples hm at uv scaled by uvScale, tiling the map or, with clamp, clamping the scaled UVs to [0, 1] and the texels to the map's edge.
+func dispSampleHeightmap(hm *dispHeightmap, uv math3d.Vec2, uvScale float64, clamp bool) float64 {
 	u := float64(uv.X) * uvScale
 	v := float64(uv.Y) * uvScale
-	u -= math.Floor(u)
-	v -= math.Floor(v)
+	if clamp {
+		u = dispClamp01(u)
+		v = dispClamp01(v)
+	} else {
+		u -= math.Floor(u)
+		v -= math.Floor(v)
+	}
 
 	fx := u*float64(hm.w) - 0.5
 	fy := v*float64(hm.h) - 0.5
@@ -435,10 +521,18 @@ func dispSampleHeightmap(hm *dispHeightmap, uv math3d.Vec2, uvScale float64) flo
 	tx := fx - float64(x0)
 	ty := fy - float64(y0)
 
-	x0 = dispModInt(x0, hm.w)
-	x1 := dispModInt(x0+1, hm.w)
-	y0 = dispModInt(y0, hm.h)
-	y1 := dispModInt(y0+1, hm.h)
+	var x1, y1 int
+	if clamp {
+		x1 = min(max(x0+1, 0), hm.w-1)
+		y1 = min(max(y0+1, 0), hm.h-1)
+		x0 = min(max(x0, 0), hm.w-1)
+		y0 = min(max(y0, 0), hm.h-1)
+	} else {
+		x0 = dispModInt(x0, hm.w)
+		x1 = dispModInt(x0+1, hm.w)
+		y0 = dispModInt(y0, hm.h)
+		y1 = dispModInt(y0+1, hm.h)
+	}
 
 	c00 := hm.luma[y0*hm.w+x0]
 	c10 := hm.luma[y0*hm.w+x1]
@@ -451,16 +545,13 @@ func dispSampleHeightmap(hm *dispHeightmap, uv math3d.Vec2, uvScale float64) flo
 }
 
 func dispRunWork(work []dispPartWork, hm *dispHeightmap, source string, opts DisplaceOptions) (DisplaceReport, error) {
-	// Validate texture UVs and compute global world-space AABB for radial direction.
+	// Compute the world-space AABB of the primary meshes for the radial direction, the planar UV fallback and -pin-bottom; levels of detail follow it.
 	bMin := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
 	bMax := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
 
 	for wi := range work {
 		w := &work[wi]
 		n := len(w.sm.Positions)
-		if hm != nil && len(w.sm.Uvs) != n {
-			return DisplaceReport{}, errors.New("displace: texture displacement requires TEXCOORD_0 UVs on every mesh part")
-		}
 		w.origPos = make([][3]float64, n)
 		for i, p := range w.sm.Positions {
 			wp := p
@@ -469,6 +560,9 @@ func dispRunWork(work []dispPartWork, hm *dispHeightmap, source string, opts Dis
 			}
 			v := [3]float64{float64(wp.X), float64(wp.Y), float64(wp.Z)}
 			w.origPos[i] = v
+			if w.lod != nil {
+				continue
+			}
 			for k := range 3 {
 				if v[k] < bMin[k] {
 					bMin[k] = v[k]
@@ -488,12 +582,24 @@ func dispRunWork(work []dispPartWork, hm *dispHeightmap, source string, opts Dis
 
 	stats := dispNewStats()
 	for wi := range work {
-		dispApplyPart(&work[wi], center, hm, opts, &stats)
+		dispApplyPart(&work[wi], center, bMin, bMax, hm, opts, &stats)
 	}
 	return stats.report(source, opts), nil
 }
 
-func dispApplyPart(w *dispPartWork, center [3]float64, hm *dispHeightmap, opts DisplaceOptions, stats *dispStats) {
+// dispPlanarUV maps a world position to UVs across the XZ extent of the bounds, for a texture displacement of a mesh without TEXCOORD_0.
+func dispPlanarUV(p, bMin, bMax [3]float64) math3d.Vec2 {
+	u, v := 0.5, 0.5
+	if span := bMax[0] - bMin[0]; span > 1e-12 {
+		u = (p[0] - bMin[0]) / span
+	}
+	if span := bMax[2] - bMin[2]; span > 1e-12 {
+		v = (p[2] - bMin[2]) / span
+	}
+	return math3d.Vec2{X: float32(u), Y: float32(v)}
+}
+
+func dispApplyPart(w *dispPartWork, center, bMin, bMax [3]float64, hm *dispHeightmap, opts DisplaceOptions, stats *dispStats) {
 	n := len(w.origPos)
 	if n == 0 {
 		return
@@ -515,6 +621,10 @@ func dispApplyPart(w *dispPartWork, center [3]float64, hm *dispHeightmap, opts D
 		groupNormals = dispComputeGroupNormals(w.origPos, groupID, numGroups, w.sm.Tris, w.sm.Normals, w.worldMat, w.hasWorld)
 	}
 
+	hasUVs := len(w.sm.Uvs) == n
+	baseY := bMin[1]
+	height := bMax[1] - bMin[1]
+
 	// Evaluate one deterministic scalar offset and direction vector per coincident vertex group.
 	groupOffset := make([]float64, numGroups)
 	groupDelta := make([][3]float64, numGroups)
@@ -524,12 +634,30 @@ func dispApplyPart(w *dispPartWork, center [3]float64, hm *dispHeightmap, opts D
 			continue
 		}
 
+		mask := 1.0
+		if opts.PinBottom && height > 1e-12 {
+			h := (groupPos[g][1] - baseY) / height
+			if h <= 0 {
+				mask = 0
+			} else if h < opts.PinMargin {
+				t := h / opts.PinMargin
+				mask = t * t * (3.0 - 2.0*t)
+			}
+			if mask == 0 {
+				continue
+			}
+		}
+
 		var sample float64
 		if hm != nil {
 			members := groupMembers[g]
 			sum := 0.0
 			for _, vi := range members {
-				sum += dispSampleHeightmap(hm, w.sm.Uvs[vi], opts.UVScale)
+				uv := dispPlanarUV(w.origPos[vi], bMin, bMax)
+				if hasUVs {
+					uv = w.sm.Uvs[vi]
+				}
+				sum += dispSampleHeightmap(hm, uv, opts.UVScale, opts.ClampUV)
 			}
 			sample = sum / float64(len(members))
 		} else {
@@ -538,6 +666,9 @@ func dispApplyPart(w *dispPartWork, center [3]float64, hm *dispHeightmap, opts D
 		}
 
 		off := (sample - opts.Midlevel) * opts.Strength
+		if opts.PinBottom {
+			off *= mask
+		}
 		groupOffset[g] = off
 
 		var dir [3]float64
@@ -554,20 +685,29 @@ func dispApplyPart(w *dispPartWork, center [3]float64, hm *dispHeightmap, opts D
 		default: // DisplaceDirNormal
 			dir = groupNormals[g]
 		}
-		groupDelta[g] = [3]float64{dir[0] * off, dir[1] * off, dir[2] * off}
+		d := [3]float64{dir[0] * off, dir[1] * off, dir[2] * off}
+		if opts.PinBottom && groupPos[g][1]+d[1] < baseY {
+			d[1] = baseY - groupPos[g][1]
+		}
+		groupDelta[g] = d
 	}
 
+	isLOD := w.lod != nil
 	for i := range n {
 		g := groupID[i]
 		off := groupOffset[g]
 		op := w.origPos[i]
 		if opts.PinBoundaries && isBoundary[g] {
-			stats.AddVertex(op, 0)
+			if !isLOD {
+				stats.AddVertex(op, 0)
+			}
 			continue
 		}
 		d := groupDelta[g]
 		np := [3]float64{op[0] + d[0], op[1] + d[1], op[2] + d[2]}
-		stats.AddVertex(np, off)
+		if !isLOD {
+			stats.AddVertex(np, off)
+		}
 
 		lp := math3d.Vec3{X: float32(np[0]), Y: float32(np[1]), Z: float32(np[2])}
 		if w.hasWorld {
@@ -581,6 +721,10 @@ func dispApplyPart(w *dispPartWork, center [3]float64, hm *dispHeightmap, opts D
 		dispRefreshTangents(&w.sm)
 	}
 
+	if isLOD {
+		w.lod.Mesh, w.lod.VertexColors, _ = w.sm.ToMesh()
+		return
+	}
 	w.part.Mesh, w.part.VertexColors, w.part.Skin = w.sm.ToMesh()
 }
 
@@ -745,6 +889,8 @@ func dispEvalNoise(mode DisplaceNoise, x, y, z float64, octaves int, seed int64)
 		return dispNoiseWave(x, y, z, octaves, seed)
 	case DisplaceNoiseCellular:
 		return dispNoiseCellular(x, y, z, octaves, seed)
+	case DisplaceNoiseTurbulence:
+		return dispNoiseTurbulence(x, y, z, octaves, seed)
 	default:
 		return dispNoiseFBM(x, y, z, octaves, seed)
 	}
@@ -777,6 +923,25 @@ func dispNoiseRidged(x, y, z float64, octaves int, seed int64) float64 {
 		ridge := 1.0 - math.Abs(signed)
 		ridge *= ridge
 		sum += amp * ridge
+		norm += amp
+		freq *= 2.0
+		amp *= 0.5
+	}
+	if norm == 0 {
+		return 0.5
+	}
+	return dispClamp01(sum / norm)
+}
+
+// dispNoiseTurbulence sums the absolute value of each signed value-noise octave, so the surface creases where the noise crosses zero.
+func dispNoiseTurbulence(x, y, z float64, octaves int, seed int64) float64 {
+	amp := 0.5
+	freq := 1.0
+	sum := 0.0
+	norm := 0.0
+	for oct := range octaves {
+		signed := dispValueNoise3D(x*freq, y*freq, z*freq, seed+int64(oct)*1013)*2.0 - 1.0
+		sum += amp * math.Abs(signed)
 		norm += amp
 		freq *= 2.0
 		amp *= 0.5

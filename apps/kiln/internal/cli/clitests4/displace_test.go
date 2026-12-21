@@ -109,7 +109,66 @@ func TestDisplaceCLI(t *testing.T) {
 		t.Fatalf("expected text summary on stdout")
 	}
 
-	// 4. Usage errors.
+	// 4. Channel, clamped UVs, turbulence and a grounded base.
+	redPath := filepath.Join(dir, "red.png")
+	red := image.NewNRGBA(image.Rect(0, 0, 4, 4))
+	for y := range 4 {
+		for x := range 4 {
+			red.SetNRGBA(x, y, color.NRGBA{R: 255, A: 255})
+		}
+	}
+	rf, err := os.Create(redPath)
+	if err != nil {
+		t.Fatalf("create red.png: %v", err)
+	}
+	if err := png.Encode(rf, red); err != nil {
+		_ = rf.Close()
+		t.Fatalf("encode red.png: %v", err)
+	}
+	_ = rf.Close()
+	for _, tc := range []struct {
+		channel string
+		want    float64
+	}{{"r", 0.2}, {"g", 0}, {"luma", 0.2 * 0.2126}} {
+		code, st, stderr := clitest1.RunCapture(t, "displace", gridPath, "-texture", redPath, "-channel", tc.channel, "-midlevel", "0", "-strength", "0.2", "-direction", "y", "-o", filepath.Join(dir, "red-"+tc.channel+".glb"), "-json")
+		if code != clicore.ExitOK {
+			t.Fatalf("displace -channel %s: exit %d, stderr=%s", tc.channel, code, stderr)
+		}
+		var res clidraw.DisplaceResult
+		clitest1.DecodeOne(t, st, &res)
+		if math.Abs(res.MaxOffset-tc.want) > 1e-4 || math.Abs(res.MinOffset-tc.want) > 1e-4 {
+			t.Fatalf("-channel %s: offsets [%v, %v], want %v", tc.channel, res.MinOffset, res.MaxOffset, tc.want)
+		}
+	}
+	// With -uv-scale 2 the grid's right side runs past U=1: tiling brings back the black half, clamping keeps the white edge.
+	for _, wrap := range []string{"true", "false"} {
+		code, st, stderr := clitest1.RunCapture(t, "displace", gridPath, "-texture", pngPath, "-uv-scale", "2", "-wrap="+wrap, "-midlevel", "0", "-strength", "1", "-direction", "y", "-o", filepath.Join(dir, "wrap-"+wrap+".glb"), "-json")
+		if code != clicore.ExitOK {
+			t.Fatalf("displace -wrap=%s: exit %d, stderr=%s", wrap, code, stderr)
+		}
+		var res clidraw.DisplaceResult
+		clitest1.DecodeOne(t, st, &res)
+		if wrap == "false" && res.MaxOffset < 1-1e-5 {
+			t.Fatalf("-wrap=false: max offset %v, want the white edge 1", res.MaxOffset)
+		}
+		if wrap == "true" && res.MinOffset > 1e-5 {
+			t.Fatalf("-wrap=true: min offset %v, want the tiled black half 0", res.MinOffset)
+		}
+	}
+	code, stTurb, stderr := clitest1.RunCapture(t, "displace", spherePath, "-noise", "turbulence", "-strength", "0.3", "-midlevel", "0.2", "-direction", "y", "-pin-bottom", "-pin-margin", "0.2", "-seed", "3", "-o", filepath.Join(dir, "turb.glb"), "-json")
+	if code != clicore.ExitOK {
+		t.Fatalf("displace turbulence pin-bottom: exit %d, stderr=%s", code, stderr)
+	}
+	var resTurb clidraw.DisplaceResult
+	clitest1.DecodeOne(t, stTurb, &resTurb)
+	if resTurb.Source != "turbulence" || resTurb.VerticesMoved == 0 {
+		t.Fatalf("unexpected turbulence result: %+v", resTurb)
+	}
+	if math.Abs(resTurb.Bounds.Min[1]-(-1)) > 1e-4 {
+		t.Fatalf("-pin-bottom moved the base to %v", resTurb.Bounds.Min[1])
+	}
+
+	// 5. Usage errors.
 	badCases := [][]string{
 		{"displace"},
 		{"displace", gridPath, spherePath},
@@ -121,6 +180,10 @@ func TestDisplaceCLI(t *testing.T) {
 		{"displace", gridPath, "-octaves", "0", "-o", outA},
 		{"displace", gridPath, "-uv-scale", "-1", "-o", outA},
 		{"displace", gridPath, "-o", filepath.Join(dir, "bad.txt")},
+		{"displace", gridPath, "-texture", pngPath, "-channel", "rgb", "-o", outA},
+		{"displace", gridPath, "-channel", "r", "-o", outA},
+		{"displace", gridPath, "-wrap=false", "-o", outA},
+		{"displace", gridPath, "-pin-bottom", "-pin-margin", "0.9", "-o", outA},
 	}
 	for _, tc := range badCases {
 		code, _, _ := clitest1.RunCapture(t, tc...)

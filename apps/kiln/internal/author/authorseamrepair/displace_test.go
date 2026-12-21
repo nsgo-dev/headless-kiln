@@ -133,6 +133,7 @@ func TestDisplaceProceduralNoiseModes(t *testing.T) {
 		DisplaceNoiseVoronoi,
 		DisplaceNoiseWave,
 		DisplaceNoiseCellular,
+		DisplaceNoiseTurbulence,
 	}
 
 	plane := dispTestMakeGrid(-1, 1, -1, 1, 0, 12, 12)
