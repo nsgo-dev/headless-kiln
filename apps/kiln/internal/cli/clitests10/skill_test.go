@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -21,6 +22,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clirestored"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/skills"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
 )
 
 // skillCommandSpan matches a code span in the skill that runs kiln, such as `kiln check -budget`.
@@ -28,6 +30,9 @@ var skillCommandSpan = regexp.MustCompile("`kiln ([^`]+)`")
 
 // skillFlagSpan matches a code span in the skill that is a flag alone, such as `-json`.
 var skillFlagSpan = regexp.MustCompile("`-([a-z][a-z0-9-]*)`")
+
+// skillKeySpan matches a code span in the skill that is a YAML key, alone or with a value, such as `detail:` or `sharp: true`.
+var skillKeySpan = regexp.MustCompile("`([a-z][A-Za-z]*):(?: ([^`]+))?`")
 
 // flagsOf returns c's flags.
 func flagsOf(c *cliassemble2.Command) *flag.FlagSet {
@@ -292,4 +297,61 @@ func TestSkillCommands(t *testing.T) {
 			t.Errorf("the skill never names `kiln %s`", s)
 		}
 	}
+}
+
+// TestSkillSculptKeys holds the skill's Sculpt quality section to the *.sculpt.yaml format kiln spec sculpt describes: every key it names, such as `surface: separate`, is a key of some object of the format, and a value it shows is one that key takes. TestSkillCommands checks the section's commands and flags.
+func TestSkillSculptKeys(t *testing.T) {
+	text, err := clirestored.SkillText()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, section, ok := strings.Cut(string(text), "\n## Sculpt quality\n")
+	if !ok {
+		t.Fatal("the skill has no Sculpt quality section")
+	}
+	section, _, _ = strings.Cut(section, "\n## ")
+	format, err := clibakemaps.KilnFormat("sculpt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	objects := format.Objects()
+	spans := skillKeySpan.FindAllStringSubmatch(section, -1)
+	if len(spans) == 0 {
+		t.Fatal("the skill's Sculpt quality section names no sculpt key")
+	}
+	for _, m := range spans {
+		key, value := m[1], m[2]
+		var fields []*formspec.Field
+		for _, o := range objects {
+			if f, ok := o.Field(key); ok {
+				fields = append(fields, f)
+			}
+		}
+		if len(fields) == 0 {
+			t.Errorf("the skill names `%s`, but no object of kiln spec sculpt has the key %s", strings.Trim(m[0], "`"), key)
+			continue
+		}
+		if value != "" && !slices.ContainsFunc(fields, func(f *formspec.Field) bool { return takesValue(f.Type, value) }) {
+			t.Errorf("the skill names `%s`, but %s takes no %s", strings.Trim(m[0], "`"), key, value)
+		}
+	}
+}
+
+// takesValue reports whether a key of type typ takes the scalar v as the skill writes it.
+func takesValue(typ *formspec.Type, v string) bool {
+	switch typ.Kind {
+	case formspec.KString:
+		return len(typ.Enum) == 0 || slices.Contains(typ.Enum, v)
+	case formspec.KBool:
+		return v == "true" || v == "false"
+	case formspec.KInteger:
+		_, err := strconv.Atoi(v)
+		return err == nil
+	case formspec.KNumber, formspec.KExpr:
+		_, err := strconv.ParseFloat(v, 64)
+		return err == nil
+	case formspec.KAnyOf:
+		return slices.ContainsFunc(typ.Alts, func(a *formspec.Type) bool { return takesValue(a, v) })
+	}
+	return false
 }

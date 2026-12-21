@@ -20,7 +20,7 @@ Kiln builds 3D models from YAML files you write, renders them to PNG so you can 
 ### 1. Author or import
 
 - Start from a template with `kiln init` when the task fits one (character, prop, scene, sculpt, skinned, cad, assembly).
-- Organic shapes (creatures, characters, rocks): write a `*.sculpt.yaml` (`kiln spec sculpt`) and build it with `kiln sculpt`.
+- Organic shapes (creatures, characters, rocks): write a `*.sculpt.yaml` (`kiln spec sculpt`) and build it with `kiln sculpt`, holding it to [Sculpt quality](#sculpt-quality).
 - Hard-surface and mechanical parts: write a `*.cad.yaml` (`kiln spec cad`) and build it with `kiln cad`; `kiln draw` gives a dimensioned drawing to check measurements.
 - Combine sculpted and CAD parts with procedural materials in a `*.assembly.yaml` (`kiln spec assembly`), built with `kiln assemble`.
 - Existing models: `kiln import` turns a .glb, .gltf, .obj, .stl, binary .fbx, USD .usda/.usdz, Collada .dae, MagicaVoxel .vox, .ply mesh or Quake/TrenchBroom .map level into a ready-to-render scene, `kiln convert` turns an .fbx, .usda, .usdz, .dae, .vox, .ply or .map into a .glb for a scene's `model:`, `kiln export scene.yaml -o level.map` writes convex meshes back as TrenchBroom brushes, and every command that takes a model file (`render`, `rig`, `retarget -from`, `bvh`, `vrm`, `mesh` and the rest) reads any of these directly, `lighting` and `camera` writing it as `<model>.glb` beside their scene; `kiln gsplat` cleans 3D Gaussian splat captures (.ply, .splat) and meshes them with `-mesh`; `kiln assets` searches free model, material and HDRI libraries and downloads with the licence. Repair, decimate, unwrap or make LODs with `kiln mesh`. Fix part of an existing mesh with brush strokes (draw, clay, inflate, crease, grab, flatten, smooth, pinch) with `kiln meshsculpt`.
@@ -65,3 +65,16 @@ Carry detail and colour onto the shipping mesh: `kiln bakemaps` projects a high-
 ### 9. Present
 
 `kiln turntable` orbits the model to frames, a GIF or an MP4; `kiln sprite` bakes it into a multi-direction sprite sheet and atlas for 2D games.
+
+## Sculpt quality
+
+A few dozen ellipsoids and capsules at a low resolution make a toy, not a game-ready creature. Before the first sculpt, read the [Crisp edges](https://nsgo.dev/kiln/docs/authoring/#crisp-edges), [Blend groups](https://nsgo.dev/kiln/docs/authoring/#blend-groups), [Surface detail](https://nsgo.dev/kiln/docs/authoring/#surface-detail) and [Common mistakes](https://nsgo.dev/kiln/docs/authoring/#common-mistakes) sections of the [authoring guide](https://nsgo.dev/kiln/docs/authoring/#sculpt-files).
+
+- Concept first: when the task gives no concept art, make one with `kiln gen turnaround <prompt...>` or, from a `*.character.yaml`, `kiln character -until views <file.character.yaml>`, then key it with `kiln reference` and work through step 4. A sculpt is done only when `kiln compare` finds its silhouettes close to every view, not when it first looks like the subject.
+- Density: the [Deathwing example](https://github.com/nsgo-dev/headless-kiln/tree/main/apps/kiln/examples/deathwing) shows what a finished creature takes: `resolution: 156`, 189 primitives, 18 of them sharp, 6 `surface: separate` groups, detail layers and 2048-texel maps. Read it, and [hard-surface.sculpt.yaml](https://github.com/nsgo-dev/headless-kiln/blob/main/apps/kiln/examples/sculpt/hard-surface.sculpt.yaml) for crisp machined parts, before deciding a model is dense enough.
+- Resolution: a voxel is the sculpt's longest side divided by `resolution:`, and the finest feature must span at least two of them (`kiln sculpt` warns `sculpt-thin-feature` otherwise). Sculpt high and bring the mesh to budget with `kiln sculpt -target-tris 20000` and the maps it bakes (`-normal-map`, `-orm-map`), or with `kiln bakemaps` onto a low-poly mesh, rather than sculpting at the budget's resolution.
+- Crisp edges: give horns, claws, plates and teeth `sharp: true` with `k: 0`; `sharp` alone keeps a smooth join smooth. `-smooth` rounds every crease no sharp primitive holds, so mark every hard edge sharp or build a hard-edged creature with `kiln sculpt -smooth 0`.
+- Separate shells: put overlapping plates, scales, feathers and wing membranes in a group with `surface: separate` (and `shells: member` for one shell each), or they weld into one slab.
+- Colour seams: a smooth union also blends colour and material over its `k`, which smears seams; set a small `colorBlend: 0.005` (or `colorBlend: 0` for a crisp edge) where materials meet, and once the mesh is decimated bake the colours with `kiln sculpt -color-texture 1024`, since vertex colours smear across large triangles.
+- Surface detail: put `detail:` layers (`type: cracks`, `type: fbm`, `type: ridged`, `type: voronoi`, `type: stripes`) on large surfaces for stone cracks, scales, bark and fabric, with `layer: normal` to carry a layer in the baked normal map alone when the triangle budget is tight.
+- Budget: run `kiln check -budget desktop <file>` (or `mobile`, `hero`) before export and fix whatever is over.

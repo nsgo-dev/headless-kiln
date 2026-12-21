@@ -1,0 +1,3 @@
+### Added
+
+- Add a Sculpt quality section to the kiln skill (`kiln skill`) on concept-first work, resolution against feature size, crisp edges, separate shells, colour seams, surface detail and budgets, linking the authoring guide and the Deathwing example (#2138 by @houko)
