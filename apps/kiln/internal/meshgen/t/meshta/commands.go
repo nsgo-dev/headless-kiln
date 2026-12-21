@@ -8,7 +8,6 @@ var Commands = []*clikit.Command{
 	MeshtableCommand,
 	MeshtaikoCommand,
 	MeshtangentCommand,
-	MeshtangentsCommand,
 	MeshtankCommand,
 	MeshtanktruckCommand,
 	MeshtankturretCommand,

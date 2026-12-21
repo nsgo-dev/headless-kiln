@@ -61,7 +61,6 @@ var Duplicates = []Duplicate{
 	{"meshrelax", "smooth", "it adds HC smoothing, volume restoration and sharpening, reads any model or scene and writes every mesh format"},
 	{"meshcrease", "edgesplit", "it rewelds meshes that are already split, splits UV seams on request, reads any model or scene and writes every mesh format; use meshcrease only to choose how faces weight the smoothed normals"},
 	{"normalxfer", "transfer", "it also transfers UVs, vertex colours and skin weights and reads a scene as the source; use normalxfer only for hemisphere foliage normals"},
-	{"meshtangents", "meshtangent", "it picks the UV channel and angle, area or uniform weighting; use meshtangents only to keep the tangents a primitive already has"},
 	{"skinprune", "meshskinfix", "it also repairs out-of-range joints, gives unweighted vertices a fallback joint and sorts influences; use skinprune only to quantize weights or store them as 8- or 16-bit integers"},
 	{"meshskincheck", "rigcheck", "it also repairs weights, checks humanoid bones, reads every model format and writes JUnit or SARIF reports; use meshskincheck only to fail a model without a skin"},
 	{"meshlightmap", "lightmapuv", "it keeps the gutter kiln meshuvcheck measures and can keep lightmap UVs a primitive already has; use meshlightmap only to write lightmap UVs into TEXCOORD_0"},
@@ -75,6 +74,40 @@ var Duplicates = []Duplicate{
 	{"meshpipe", "curve", "curve -profile circle sweeps the same tube along Catmull-Rom, Bezier or NURBS curves with taper and twist; use meshpipe only for its path presets"},
 	{"meshmatassign", "matswap", "it also lists slots, picks them by name, glob or index, applies presets and tints, and writes material variants; use meshmatassign only to rename materials or create one where there is none"},
 	{"meshvoxel", "voxelize", "it greedy-meshes, bakes AO, writes NSGo Game voxel worlds and palettes and reads any model; use meshvoxel only to keep each source material on its blocks and in a .vox"},
+}
+
+// Merged is a command that did the job of another and was removed once that command had all it did; running it, asking for its help or naming it in a pipeline step or plan fails with what to run instead.
+type Merged struct {
+	// Name is the removed command.
+	Name string
+	// Into is the command that took over its job.
+	Into string
+	// How says how to get what Name did from Into: a clause that follows "kiln <Name> was merged into kiln <Into>: ", such as "run it with the same flags".
+	How string
+}
+
+// MergedCommands are the removed commands, each named once, each merged into a command that still exists.
+var MergedCommands = []Merged{
+	{"meshtangents", "meshtangent", "run it with the same flags; -angle-weight=false is -weight area"},
+}
+
+// MergedInto returns the entry of MergedCommands for the command name, if name was merged into another command.
+func MergedInto(name string) (Merged, bool) {
+	for _, m := range MergedCommands {
+		if m.Name == name {
+			return m, true
+		}
+	}
+	return Merged{}, false
+}
+
+// MergedMessage says that the command name was merged into another and how to run that one instead, or returns "" when name was not merged.
+func MergedMessage(name string) string {
+	m, ok := MergedInto(name)
+	if !ok {
+		return ""
+	}
+	return fmt.Sprintf("kiln %s was merged into kiln %s: %s", m.Name, m.Into, m.How)
 }
 
 // DuplicateOf returns the entry of Duplicates for the command name, if name duplicates another command.

@@ -28,6 +28,7 @@ func mtanModDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		flipHandedness   bool
 		recomputeNormals bool
 		uvChannel        int
+		overwrite        bool
 		outPath          string
 		asJSON           bool
 	)
@@ -36,6 +37,7 @@ func mtanModDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&flipHandedness, "flip-handedness", defaults.FlipHandedness, "negate tangent handedness w (+1 <-> -1) for opposite bitangent sign conventions")
 	fs.BoolVar(&recomputeNormals, "recompute-normals", defaults.RecomputeNormals, "recompute smooth angle-weighted vertex normals before tangent generation")
 	fs.IntVar(&uvChannel, "uv-channel", defaults.UVChannel, "UV attribute `channel` to derive tangents from (0 or 1)")
+	fs.BoolVar(&overwrite, "overwrite", defaults.Overwrite, "recompute tangents on submeshes that already have them (false keeps the input's tangents)")
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -63,6 +65,7 @@ func mtanModDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.FlipHandedness = flipHandedness
 		opts.RecomputeNormals = recomputeNormals
 		opts.UVChannel = uvChannel
+		opts.Overwrite = overwrite
 
 		rep, err := authormeshtelevision.ComputeMeshTangentGLB(args[0], outPath, opts)
 		if err != nil {
@@ -74,8 +77,8 @@ func mtanModDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MeshTangentReport: rep,
 		}
 		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (%d submeshes, %d verts, %d tris, weight=%s, uv=%d, +w=%d -w=%d degenUV=%d, avgOrthoErr=%.3g)\n",
-				rep.Output, rep.Submeshes, rep.Vertices, rep.Triangles,
+			fmt.Fprintf(a.Stdout, "%s (%d submeshes, %d kept, %d verts, %d tris, weight=%s, uv=%d, +w=%d -w=%d degenUV=%d, avgOrthoErr=%.3g)\n",
+				rep.Output, rep.Submeshes, rep.KeptSubmeshes, rep.Vertices, rep.Triangles,
 				rep.WeightMode, rep.UVChannel, rep.RightHandedCount, rep.LeftHandedCount,
 				rep.DegenerateUVCount, rep.AvgOrthogonalityError)
 		}

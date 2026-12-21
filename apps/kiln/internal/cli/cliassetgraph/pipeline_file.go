@@ -46,6 +46,8 @@ func loadPipeline(file string) (*clicore.Pipeline, []diag.Diagnostic, error) {
 		switch c := stepLookup(r.Command); {
 		case r.Command == "":
 			report(r.Line, "step %s has no command", r.Name)
+		case c == nil && clicore.MergedMessage(r.Command) != "":
+			report(r.CommandLine, "step %s: %s", r.Name, clicore.MergedMessage(r.Command))
 		case c == nil:
 			report(r.CommandLine, "step %s: unknown command %q", r.Name, r.Command)
 		case c.NoStep != "":

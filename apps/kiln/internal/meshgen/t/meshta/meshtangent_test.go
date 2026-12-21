@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -162,6 +163,64 @@ func TestMeshTangentCLIOperations(t *testing.T) {
 		l := math.Sqrt(float64(tg.X*tg.X + tg.Y*tg.Y + tg.Z*tg.Z))
 		if math.Abs(l-1.0) > 1e-4 || tg.W != -1 {
 			t.Fatalf("flipped tangent[%d] invalid: %+v", i, tg)
+		}
+	}
+}
+
+// TestMeshTangentCLIKeepsTangents checks -overwrite=false, which kiln meshtangents had before it was merged into meshtangent: a GLB whose submeshes already carry tangents keeps them byte for byte, and the report counts them as kept.
+func TestMeshTangentCLIKeepsTangents(t *testing.T) {
+	dir := t.TempDir()
+	inPath := filepath.Join(dir, "cube.glb")
+	tangentized := filepath.Join(dir, "cube-flipped.glb")
+	mtanModWriteTestCubeGLB(t, inPath)
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"meshtangent", inPath, "-flip-handedness", "-o", tangentized}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("meshtangent exit %d, stderr=%s", code, stderr.String())
+	}
+
+	kept := filepath.Join(dir, "cube-kept.glb")
+	stdout.Reset()
+	stderr.Reset()
+	if code := Run([]string{"meshtangent", tangentized, "-overwrite=false", "-json", "-o", kept}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("meshtangent -overwrite=false exit %d, stderr=%s", code, stderr.String())
+	}
+	var doc mtanModResult
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
+	}
+	if doc.Submeshes != 1 || doc.KeptSubmeshes != 1 || doc.RightHandedCount != 0 || doc.LeftHandedCount != 0 {
+		t.Fatalf("-overwrite=false report = %+v, want the one submesh kept and none computed", doc)
+	}
+	tangents := func(path string) []math3d.Vec4 {
+		t.Helper()
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		parsed, err := gltf.Load(data, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return parsed.Meshes[0].Primitives[0].Tangents
+	}
+	before, after := tangents(tangentized), tangents(kept)
+	if len(after) != 24 || !slices.Equal(before, after) {
+		t.Fatalf("-overwrite=false changed the tangents: %v -> %v", before, after)
+	}
+	for i, tg := range after {
+		if tg.W != -1 {
+			t.Fatalf("kept tangent[%d] = %+v, want the flipped handedness the input had", i, tg)
+		}
+	}
+
+	// The default recomputes them, back to +1 handedness.
+	recomputed := filepath.Join(dir, "cube-recomputed.glb")
+	if code := Run([]string{"meshtangent", tangentized, "-o", recomputed}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("meshtangent exit %d, stderr=%s", code, stderr.String())
+	}
+	for i, tg := range tangents(recomputed) {
+		if tg.W != 1 {
+			t.Fatalf("recomputed tangent[%d] = %+v, want +1 handedness", i, tg)
 		}
 	}
 }

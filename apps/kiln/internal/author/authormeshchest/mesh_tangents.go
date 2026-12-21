@@ -157,7 +157,7 @@ func ComputeMeshTangentsGLB(inPath, outPath string, opts MeshTangentsOptions) (M
 
 	if !opts.Overwrite {
 		if rawBytes, readErr := os.ReadFile(absIn); readErr == nil {
-			mtanSyncAuthoredTangents(sc.Built, rawBytes)
+			SyncAuthoredTangents(sc.Built, rawBytes)
 		}
 	}
 
@@ -182,10 +182,8 @@ func ComputeMeshTangentsGLB(inPath, outPath string, opts MeshTangentsOptions) (M
 	return rep, nil
 }
 
-// mtanSyncAuthoredTangents aligns each primitive's Tangents slice in b with the authored
-// TANGENT attributes in rawBytes when loading a glTF/GLB file, because scenemodel.Build only
-// populates Tangents on normal-mapped materials and may auto-generate them when absent.
-func mtanSyncAuthoredTangents(b *scenemodel.Built, rawBytes []byte) {
+// SyncAuthoredTangents aligns each primitive's Tangents slice in b with the authored TANGENT attributes in rawBytes, the glTF/GLB file b was built from, because scenemodel.Build only populates Tangents on normal-mapped materials and may auto-generate them when absent.
+func SyncAuthoredTangents(b *scenemodel.Built, rawBytes []byte) {
 	doc, err := gltf.Load(rawBytes, nil)
 	if err != nil || doc == nil {
 		return
