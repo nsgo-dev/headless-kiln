@@ -583,99 +583,6 @@ kiln meshmirror [flags] <input.glb>
 | `-plane offset` |  | mirror plane offset along the mirrored axis in metres |
 | `-recompute-normals` |  | recompute smooth normals across the center seam after mirroring |
 
-## kiln meshsolidify
-
-Add wall thickness, reversed inner shell, and stitched perimeter rims to GLB meshes (Blender Solidify).
-
-Prefer `kiln solidify`: it adds Blender's complex mode and rim-only output, reads any model or scene and writes every mesh format.
-
-```sh
-kiln meshsolidify [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-even` | `true` | enable even-thickness miter compensation so sharp corners keep uniform wall thickness |
-| `-fill-rim` | `true` | stitch open boundary edges between outer and inner shells with rim quads |
-| `-flip-normals` |  | invert the resulting shell winding and vertex normals |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output GLB file (required) |
-| `-offset offset` | `-1` | shell placement offset in \[-1, 1\] (-1 inward, 0 centered, +1 outward) |
-| `-thickness metres` | `0.05` | shell wall thickness in metres (> 0) |
-
-## kiln mesharray
-
-Duplicate a GLB mesh in a linear row, radial ring, or 2D grid (Blender Array modifier).
-
-Prefer `kiln array`: it adds spiral arrays, end caps, fitting to a length, seam merging, rotation and scale jitter and UV steps, reads any model or scene and writes every mesh format.
-
-```sh
-kiln mesharray [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-align-tangent` | `true` | rotate each radial copy to face outward/tangentially around the ring |
-| `-arc degrees` | `360` | angular sweep in degrees for radial mode (-360..360, non-zero) |
-| `-axis axis` | `y` | rotation axis for radial mode: x, y, or z |
-| `-cols columns` | `3` | grid columns along X for grid mode (1..64) |
-| `-count count` | `4` | copy count for linear and radial modes (1..256) |
-| `-jitter metres` |  | seeded random position jitter amplitude in metres (>= 0) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `linear` | array mode: linear, radial, or grid |
-| `-o file` |  | output GLB file (required) |
-| `-ox metres` |  | constant X offset per copy in metres |
-| `-oy metres` |  | constant Y offset per copy in metres |
-| `-oz metres` |  | constant Z offset per copy in metres |
-| `-radius metres` | `2` | circle radius in metres for radial mode (>= 0) |
-| `-rows rows` | `3` | grid rows along Z for grid mode (1..64) |
-| `-rx factor` |  | bounding-box-relative X factor (defaults to 1 in linear/grid when all offsets are 0) |
-| `-ry factor` |  | bounding-box-relative Y factor |
-| `-rz factor` |  | bounding-box-relative Z factor (defaults to 1 in grid when all offsets are 0) |
-| `-seed seed` | `1` | deterministic PRNG seed for jitter |
-| `-step-rot-y degrees` |  | incremental Y rotation in degrees per linear step |
-| `-step-scale scale` | `1` | incremental uniform scale multiplier per linear step (0.1..5.0) |
-
-## kiln meshwireframe
-
-Convert GLB mesh edges into 3D polygonal wireframe struts and corner hubs.
-
-Prefer `kiln wire`: it sets the strut material, reads any model or scene and writes every mesh format; use meshwireframe only for struts on the open boundary edges alone.
-
-```sh
-kiln meshwireframe [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-boundary-only` |  | emit struts only on open boundary edges |
-| `-crease degrees` |  | minimum dihedral angle in degrees (0..180); skips flatter internal edges such as quad diagonals |
-| `-hubs` | `true` | place octahedral joint hubs at active vertices to seal mitered corners |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output GLB file (required) |
-| `-radius metres` | `0.02` | strut tube radius in metres (> 0) |
-| `-replace` | `true` | replace original mesh faces with the wireframe cage (false overlays struts on original mesh) |
-| `-sides sides` | `6` | cross-section polygon sides per strut (3..24) |
-
-## kiln meshsubdiv
-
-Subdivide GLB meshes with Loop smooth or Simple 1-to-4 refinement (Blender Subdivision Surface modifier).
-
-Prefer `kiln subdiv`: it adds Catmull-Clark, crease angles and Taubin smoothing, reads any model or scene and writes every mesh format; use meshsubdiv only to pin open boundaries.
-
-```sh
-kiln meshsubdiv [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-levels levels` | `1` | subdivision levels in \[1..4\] (each level multiplies triangle count by 4) |
-| `-mode mode` | `loop` | subdivision mode: loop or simple |
-| `-o file` |  | output GLB file (required) |
-| `-pin-boundaries` |  | lock open boundary vertex positions in loop mode so borders stay flush |
-| `-recompute-normals` | `true` | recompute smooth welded vertex normals after subdivision |
-
 ## kiln meshextrude
 
 Extrude GLB mesh faces along normals, one by one with optional inset tapering and greeble jitter or as regions picked by a face selector.
@@ -697,33 +604,6 @@ kiln meshextrude [flags] <input.glb>
 | `-region` |  | extrude each connected patch of selected faces as one region along its average normal, with walls only along its outline (implies -faces all when -faces is not set) |
 | `-seed seed` | `1` | deterministic RNG seed for -select random and -jitter |
 | `-select filter` | `all` | face filter: all, up, down, sides, or random |
-
-## kiln meshscrew
-
-Revolve a 2D profile or preset around an axis with optional helical screw pitch into a GLB mesh.
-
-Prefer `kiln screw`: it adds crease-aware smooth normals; use meshscrew only for its own profile presets or to scale the result.
-
-```sh
-kiln meshscrew [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-angle degrees` | `360` | angular sweep per iteration in degrees (-360..360, non-zero) |
-| `-axis axis` | `y` | revolution axis: x, y, or z (case-insensitive) |
-| `-cap-ends` | `true` | close open top and bottom circular caps when -screw is 0 and \|-angle\| is 360 |
-| `-color color` | `#CBD5E1` | base PBR material hex color (#RRGGBB) |
-| `-iterations turns` | `1` | number of stacked helical turns (1..32; defaults to 4 for spring, 5 for bolt-thread) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-metallic factor` | `0.1` | PBR metallic factor in \[0, 1\] |
-| `-o file` |  | output GLB file (required) |
-| `-preset preset` | `vase` | built-in lathe/helical profile preset (ignored when -profile is set): vase, goblet, bottle, column, spring, bolt-thread, nozzle, custom |
-| `-profile r:y` |  | custom comma-separated 2D r:y profile points in meters (e.g. "0.5:0,0.2:0.5,0.4:1.0") |
-| `-roughness factor` | `0.45` | PBR roughness factor in \[0, 1\] |
-| `-scale multiplier` | `1` | uniform output size multiplier (> 0) |
-| `-screw meters` |  | axial helical advance per full iteration in meters (defaults to 0.14 for spring, 0.08 for bolt-thread) |
-| `-steps N` | `32` | angular segments N per iteration (3..256) |
 
 ## kiln meshlattice
 
@@ -837,62 +717,6 @@ kiln meshdirtskirt [flags] <model.glb|scene.yaml>
 | `-uv mapping` | `strip` | UV mapping: strip (u along the contact line, v across, in metres) or world (world X and Z in metres) |
 | `-width metres` | `0.5` | how far the skirt reaches out from the contact line, in metres |
 | `-y height` |  | flat ground height in metres when there is no -ground |
-
-## kiln meshcap
-
-Detect and cap open boundary edge loops on GLB meshes to make them watertight (Blender Fill Holes).
-
-Prefer `kiln cap`: it can recompute tangents, reads any model or scene and writes every mesh format; use meshcap only to flip the caps' winding.
-
-```sh
-kiln meshcap [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-flip` |  | reverse cap face winding and normals |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-max-sides int` |  | maximum boundary loop edge count to fill (0 fills all closed loops) |
-| `-method method` | `fan` | cap triangulation method (fan or earclip) |
-| `-o file` |  | output GLB file (required) |
-
-## kiln meshcrease
-
-Split smoothing groups along sharp crease edges and compute weighted auto-smooth vertex normals.
-
-Prefer `kiln edgesplit`: it rewelds meshes that are already split, splits UV seams on request, reads any model or scene and writes every mesh format; use meshcrease only to choose how faces weight the smoothed normals.
-
-```sh
-kiln meshcrease [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-angle degrees` | `30` | crease angle threshold in degrees (0..180; 0 flat, 180 fully smooth) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output GLB file (required) |
-| `-preserve-uv-seams` | `true` | keep distinct vertices across UV seam boundaries when smoothing normals |
-| `-recompute-tangents` |  | refresh per-vertex glTF TANGENT vectors when TANGENT is present |
-| `-weight area-angle` | `area-angle` | normal weighting scheme inside each smoothing group (area-angle, \`area\`, or \`uniform\`) |
-
-## kiln meshbevel
-
-Bevel sharp crease edges with chamfer strips and corner fills (Blender Bevel).
-
-Prefer `kiln bevel`: it adds rounded segments, vertex bevels, solidify and face-weighted normals, reads any model or scene and writes every mesh format.
-
-```sh
-kiln meshbevel [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-angle degrees` | `30` | dihedral angle threshold in degrees (0..180); edges steeper than this are beveled |
-| `-clamp-overlap` | `true` | clamp bevel offsets per face and edge to prevent overlapping or inverted triangles |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output GLB file (required) |
-| `-smooth-normals` |  | recompute area-weighted smooth normals across bevel strips |
-| `-width metres` | `0.05` | bevel inset/chamfer distance in metres (> 0) |
 
 ## kiln meshweld
 
@@ -1014,27 +838,6 @@ kiln meshmatassign [flags] <input.glb>
 | `-o file` |  | output GLB file (required) |
 | `-rename name` |  | new name for matched material(s) or a created material |
 | `-roughness [0, 1]` | `0.5` | roughness factor override in \[0, 1\] |
-
-## kiln meshremesh
-
-Isotropically remesh GLB surfaces to uniform target edge lengths (split, collapse, flip, tangential relax).
-
-Prefer `kiln remesh`: it rebuilds a clean watertight surface of even density, optionally keeping sharp features, meeting a triangle budget, unwrapping UVs and reprojecting detail, and reads any model or scene; use meshremesh only to even out edge lengths on the original surface while keeping its open borders.
-
-```sh
-kiln meshremesh [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-iterations passes` | `3` | number of split-collapse-flip-relax passes in \[1..12\] |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-max-triangles cap` | `50000` | safety triangle cap in \[100..250000\] during edge splitting |
-| `-o file` |  | output GLB file (required) |
-| `-preserve-borders` | `true` | lock open boundary vertices during collapse and smoothing |
-| `-recompute-normals` | `true` | recompute smooth weighted vertex normals after remeshing |
-| `-smooth weight` | `0.25` | tangential Laplacian smoothing weight per pass in \[0.0..0.8\] |
-| `-target-edge length` |  | target edge length in meters (>= 0; 0 uses 0.5 \* input mean edge length) |
 
 ## kiln meshdecimate
 

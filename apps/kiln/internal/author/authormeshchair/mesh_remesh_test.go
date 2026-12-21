@@ -3,8 +3,6 @@ package authormeshchair
 import (
 	"bytes"
 	"math"
-	"os"
-	"path/filepath"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -319,43 +317,26 @@ func TestMeshRemeshMaxTrianglesCap(t *testing.T) {
 }
 
 func TestMeshRemeshDeterminismAndGLBRoundTrip(t *testing.T) {
-	dir := t.TempDir()
-	inPath := filepath.Join(dir, "cube.glb")
-	out1 := filepath.Join(dir, "out1.glb")
-	out2 := filepath.Join(dir, "out2.glb")
-
-	cube := mrmshTestBuildCube()
-	glb, _, err := sceneexportglb.ExportGLB(cube, nil)
-	if err != nil {
-		t.Fatalf("export input glb: %v", err)
-	}
-	if err := os.WriteFile(inPath, glb, 0o644); err != nil {
-		t.Fatalf("write input glb: %v", err)
-	}
-
 	opts := DefaultMeshRemeshOptions()
 	opts.TargetEdge = 0.35
 	opts.Iterations = 3
 
-	rep1, err := RemeshMeshGLB(inPath, out1, opts)
-	if err != nil {
-		t.Fatalf("RemeshMeshGLB run 1: %v", err)
+	run := func() ([]byte, MeshRemeshReport) {
+		cube := mrmshTestBuildCube()
+		rep, err := RemeshMeshBuilt(cube, opts)
+		if err != nil {
+			t.Fatalf("RemeshMeshBuilt: %v", err)
+		}
+		glb, _, err := sceneexportglb.ExportGLB(cube, nil)
+		if err != nil {
+			t.Fatalf("export glb: %v", err)
+		}
+		return glb, rep
 	}
-	rep2, err := RemeshMeshGLB(inPath, out2, opts)
-	if err != nil {
-		t.Fatalf("RemeshMeshGLB run 2: %v", err)
-	}
-
-	b1, err := os.ReadFile(out1)
-	if err != nil {
-		t.Fatalf("read out1: %v", err)
-	}
-	b2, err := os.ReadFile(out2)
-	if err != nil {
-		t.Fatalf("read out2: %v", err)
-	}
+	b1, rep1 := run()
+	b2, rep2 := run()
 	if !bytes.Equal(b1, b2) {
-		t.Fatal("RemeshMeshGLB output is not deterministic across runs")
+		t.Fatal("remeshed GLB is not deterministic across runs")
 	}
 	if rep1.TrianglesAfter != rep2.TrianglesAfter || rep1.VerticesAfter != rep2.VerticesAfter || rep1.EdgesSplit != rep2.EdgesSplit {
 		t.Fatalf("reports differ across runs: %+v vs %+v", rep1, rep2)
@@ -403,12 +384,5 @@ func TestMeshRemeshInvalidOptions(t *testing.T) {
 				t.Fatalf("expected error for %s", tc.name)
 			}
 		})
-	}
-
-	if _, err := RemeshMeshGLB("", "out.glb", base); err == nil {
-		t.Fatal("expected error for empty input path")
-	}
-	if _, err := RemeshMeshGLB("in.glb", "", base); err == nil {
-		t.Fatal("expected error for empty output path")
 	}
 }
