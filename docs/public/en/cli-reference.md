@@ -5616,8 +5616,6 @@ kiln deform [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 Mirror and bisect-symmetrize a mesh across an axis plane with centerline seam welding, or audit bilateral vertex symmetry.
 
-Preferred over `kiln meshmirror`, `kiln meshsymmetry` and `kiln symmetrize`.
-
 ```sh
 kiln mirror [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 ```
@@ -5625,19 +5623,23 @@ kiln mirror [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-audit` |  | audit bilateral vertex symmetry across the plane without writing an output mesh; exits 1 when symmetry fails -tol |
-| `-axis axis` | `x` | symmetry plane normal axis: x, y or z |
+| `-axis axis` | `x` | symmetry plane normal axis: x, y or z, or several such as xz to mirror across each in turn, every pass copying the copies before it |
 | `-bisect` |  | clip the mesh along the symmetry plane before mirroring, discarding the opposite half and splitting crossing triangles |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-flip-u` |  | flip mirrored UV.u coordinate as 1 - u |
+| `-flip-v` |  | flip mirrored UV.v coordinate as 1 - v |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mirror-groups` | `true` | bind the mirrored copy of skinned parts to the opposite-side bones (humanoid roles, .L/.R, \_L/\_R, Left/Right), as the Mirror modifier's Vertex Groups option; unset, copies mirrored across X are rebound, true rebinds on every axis and false keeps the original side's bones |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-mirrored.glb) |
 | `-plane-offset offset` |  | symmetry plane offset along -axis in metres |
+| `-recalc-tangents` |  | recompute glTF tangents after mirroring |
+| `-recompute-normals` |  | recompute smooth area-weighted normals after mirroring, shared by every vertex at one position so they stay smooth across the centre seam |
 | `-side side` | `+` | kept side of the symmetry plane when bisecting: + or - |
 | `-snap` |  | Snap to Symmetry instead of mirroring: move each vertex on the far side of -side onto the exact mirror of the nearest kept-side vertex within -tol, and vertices within -tol of the plane onto it, keeping topology and every other attribute |
 | `-tol tolerance` | `0.001` | maximum vertex pairing asymmetry tolerance in metres for -audit and -snap |
 | `-uv-offset-u offset` |  | add offset to mirrored UV.u (e.g. 1.0 for UDIM/offset layouts) |
 | `-weld-eps eps` | `0.0001` | weld centerline seam vertices within eps metres (negative disables centerline welding) |
+| `-world` |  | mirror across the plane in world space, through each part's node transform, instead of in the part's own space |
 
 ## kiln dock
 
@@ -6870,23 +6872,23 @@ kiln screw [flags]
 
 ## kiln merge
 
-Join two or more GLB assets into one optimized GLB with optional row/grid layout, PBR material deduplication, and draw-call batching by material.
-
-Preferred over `kiln meshmerge`.
+Join one or more GLB assets into one optimized GLB with optional row/grid layout, PBR material deduplication, and draw-call batching by material.
 
 ```sh
-kiln merge [flags] <a.glb> <b.glb> [more.glb...]
+kiln merge [flags] <a.glb> [more.glb...]
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-center` |  | center the final combined mesh X and Z around 0 |
 | `-dedup-materials` | `true` | deduplicate identical PBR materials (including embedded texture bytes) across inputs |
+| `-dedup-verts` |  | weld the vertices of each merged primitive within 1e-5 metres whose normals, UVs, tangents and colours also match |
 | `-ground` |  | snap the final combined mesh minY to y=0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-layout layout` | `origin` | placement layout: origin (keep world coords), row (+X lineup at y=0), or grid (square XZ grid at y=0) |
 | `-merge-by-material` | `true` | merge compatible primitives sharing the same material into one draw call |
 | `-o file` |  | output combined GLB file (required, must end with .glb) |
+| `-recompute-normals` |  | recompute smooth area-weighted vertex normals of each merged primitive |
 | `-spacing metres` | `0.5` | gap in metres between bounding boxes for row and grid layouts (>= 0) |
 
 ## kiln desert
@@ -6984,8 +6986,6 @@ kiln swamp [flags]
 ## kiln split
 
 Separate a GLB mesh into individual GLB parts by loose shells, material slots, primitives, or face sets grown from normals.
-
-Preferred over `kiln meshsplit`.
 
 ```sh
 kiln split [flags] <input.glb>
@@ -7687,26 +7687,6 @@ kiln datacenter [flags]
 | `-style style` | `cyber-cyan` | material and lighting style: cyber-cyan, enterprise-dark, cleanroom-silver, breach-crimson |
 | `-type preset` | `server-aisle` | datacenter prop preset: server-aisle, quantum-core, cooling-chiller, cable-bridge, biometric-gate, holo-terminal, battery-bank, datacenter-hall |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln explode
-
-Separate mesh islands or primitives into an exploded view for cage-free AO/normal baking and assembly inspection.
-
-Prefer `kiln meshexplode`: it also separates single faces and keeps the central part still; use explode only to set the weld tolerance that joins islands.
-
-```sh
-kiln explode [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-axis mode` | `radial` | explosion direction mode: radial, x, y or z |
-| `-by mode` | `islands` | part partitioning mode: islands or primitives |
-| `-factor multiplier` | `0.5` | explosion distance multiplier (>= 0) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output GLB file (required) |
-| `-uniform` |  | displace every part by a uniform distance (factor \* globalDiag \* 0.5) |
-| `-weld-tol metres` | `1e-05` | spatial weld tolerance in metres for island adjacency (> 0) |
 
 ## kiln police
 
@@ -12518,8 +12498,6 @@ kiln bazaar [flags]
 
 Slice a mesh along an axis or arbitrary 3D plane, keeping inner, outer, or both halves with optional watertight cross-section capping.
 
-Preferred over `kiln meshslice` and `kiln meshcut`.
-
 ```sh
 kiln bisect [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 ```
@@ -12538,6 +12516,7 @@ kiln bisect [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-point x,y,z` |  | arbitrary 3D x,y,z point on the cutting plane in metres |
 | `-ratio [0..1]` | `-1` | normalized cut position in \[0..1\] along the mesh's projected bounds (\< 0 disables and uses -offset) |
 | `-recalc-tangents` | `true` | recompute glTF tangents after slicing and capping |
+| `-recompute-normals` |  | recompute smooth area-weighted vertex normals after slicing and capping, keeping hard edges, UV seams and the caps split |
 
 ## kiln bowling
 
@@ -13571,27 +13550,6 @@ kiln subway [flags]
 | `-type preset` | `turnstile` | metro / subway prop preset: turnstile, ticket-kiosk, platform-bench, tile-pillar, route-sign, subway-car, escalator-bank, station-platform |
 | `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
 
-## kiln symmetrize
-
-Clip a GLB mesh along a symmetry plane, mirror the kept half with reversed winding and reflected normals, and weld seam vertices into a watertight symmetrical mesh.
-
-Prefer `kiln mirror`: mirror -bisect clips and mirrors one half with the same seam weld and UV options, reads any model or scene and writes every mesh format.
-
-```sh
-kiln symmetrize [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-dir direction` | `x-to-neg-x` | symmetry direction: x-to-neg-x, neg-x-to-x, y-to-neg-y, neg-y-to-y, z-to-neg-z or neg-z-to-z |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-mirror-groups` | `true` | bind the mirrored copy of skinned parts to the opposite-side bones (humanoid roles, .L/.R, \_L/\_R, Left/Right), as the Mirror modifier's Vertex Groups option; unset, copies mirrored across X are rebound, true rebinds on every axis and false keeps the original side's bones |
-| `-mirror-uv` |  | flip UVs as u = 1 - u on the mirrored half (default false shares overlapping UV space) |
-| `-o file` |  | output GLB file (required) |
-| `-offset offset` |  | symmetry plane offset along the chosen axis in metres |
-| `-recalc-tangents` | `true` | recompute glTF tangents after symmetrizing |
-| `-weld-tol tolerance` | `0.0001` | seam snapping and welding tolerance in metres (>= 0) |
-
 ## kiln theater
 
 Generate procedural proscenium stages, velvet seats, spotlight rigs, Art Deco ticket marquees, orchestra stands, 35mm film projectors, stage curtains and grand auditoriums.
@@ -13673,8 +13631,6 @@ kiln unwrap [flags] <input.glb>
 
 Weld coincident vertices by distance while preserving hard-edge normals and UV seams.
 
-Preferred over `kiln meshweld`.
-
 ```sh
 kiln weld [flags] <input.glb>
 ```
@@ -13684,6 +13640,7 @@ kiln weld [flags] <input.glb>
 | `-dist meters` | `0.0001` | spatial merge threshold in meters (>0) |
 | `-ignore-uv` |  | weld vertices across UV seams regardless of -uv-tol |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-keep-degenerates` |  | keep the triangles welding collapses instead of dropping them, so the triangle count and order stay as they were |
 | `-mode mode` | `all` | Blender Weld mode: all merges every vertex pair within -dist, connected merges only the ends of edges shorter than -dist so touching shells stay apart |
 | `-normal-deg degrees` | `30` | maximum normal angle difference in degrees (0-180; 180 ignores normals) |
 | `-o file` |  | output GLB file (required) |
