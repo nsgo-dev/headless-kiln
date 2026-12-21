@@ -122,6 +122,12 @@ func racelineDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-waypoints %q would overwrite the -o raceline", waypointsPath)
 		case waypointsPath != "" && input != "" && filepath.Clean(waypointsPath) == filepath.Clean(input):
 			return clikit.Usagef("-waypoints %q would overwrite the waypoints file", waypointsPath)
+		case ghostPath != "" && carPath != "" && filepath.Clean(ghostPath) == filepath.Clean(carPath):
+			return clikit.Usagef("-ghost %q would overwrite the -car file", ghostPath)
+		case carPath != "" && filepath.Clean(out) == filepath.Clean(carPath):
+			return clikit.Usagef("-o %q would overwrite the -car file", out)
+		case waypointsPath != "" && carPath != "" && filepath.Clean(waypointsPath) == filepath.Clean(carPath):
+			return clikit.Usagef("-waypoints %q would overwrite the -car file", waypointsPath)
 		case previewPath != "" && !strings.EqualFold(filepath.Ext(previewPath), ".png"):
 			return clikit.Usagef("-preview must end in .png, got %q", previewPath)
 		case previewSize < 64 || previewSize > 4096:
@@ -253,34 +259,43 @@ func racelineDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		if _, err := raceline.Parse(data); err != nil {
 			return fmt.Errorf("the raceline does not read back: %w", err)
 		}
-		if err := writeRacelineFile(out, data); err != nil {
-			return err
-		}
-		doc.Output = out
+		// Every output is built and checked before any is written, so a refused -ghost leaves no -o behind.
+		var ghost, wpData []byte
+		var ghostFrames, ghostLapSteps int
 		if ghostPath != "" {
 			name := strings.TrimSpace(strings.TrimSuffix(strings.TrimSuffix(filepath.Base(out), filepath.Ext(out)), ".raceline") + " racing line")
 			g, err := line.Ghost(raceline.GhostOptions{Name: name, Rate: rate, Interval: interval, RideHeight: rideHeight})
 			if err != nil {
 				return clikit.Usagef("-ghost: %v", err)
 			}
-			ghost, err := vehicle3d.EncodeGhost(g)
-			if err != nil {
+			if ghost, err = vehicle3d.EncodeGhost(g); err != nil {
 				return err
 			}
 			if _, err := vehicle3d.ParseGhost(ghost); err != nil {
 				return fmt.Errorf("the ghost does not read back: %w", err)
 			}
-			if err := writeRacelineFile(ghostPath, ghost); err != nil {
-				return err
-			}
-			doc.Ghost, doc.GhostFrames, doc.GhostLapSteps = ghostPath, len(g.Frames), g.LapSteps
+			ghostFrames, ghostLapSteps = len(g.Frames), g.LapSteps
 		}
 		if waypointsPath != "" {
 			raw, err := json.MarshalIndent(line.Waypoints(), "", "  ")
 			if err != nil {
 				return err
 			}
-			if err := writeRacelineFile(waypointsPath, append(raw, '\n')); err != nil {
+			wpData = append(raw, '\n')
+		}
+
+		if err := writeRacelineFile(out, data); err != nil {
+			return err
+		}
+		doc.Output = out
+		if ghostPath != "" {
+			if err := writeRacelineFile(ghostPath, ghost); err != nil {
+				return err
+			}
+			doc.Ghost, doc.GhostFrames, doc.GhostLapSteps = ghostPath, ghostFrames, ghostLapSteps
+		}
+		if waypointsPath != "" {
+			if err := writeRacelineFile(waypointsPath, wpData); err != nil {
 				return err
 			}
 			doc.Waypoints = waypointsPath

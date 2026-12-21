@@ -3,7 +3,9 @@ package cmdr
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"image/png"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -172,6 +174,8 @@ func TestRacelineErrors(t *testing.T) {
 		{[]string{"-layout", "oval", "-o", o, "-waypoints", o}, ExitUsage, "would overwrite the -o raceline"},
 		{[]string{bad, "-o", o, "-waypoints", bad}, ExitUsage, "would overwrite the waypoints file"},
 		{[]string{"-layout", "oval", "-o", o, "-ghost", filepath.Join(dir, "o.ghost.yaml"), "-rate", "30000000", "-interval", "1"}, ExitUsage, "ghost frames"},
+		{[]string{"-layout", "oval", "-car", badCar, "-o", o, "-ghost", badCar}, ExitUsage, "would overwrite the -car file"},
+		{[]string{"-layout", "oval", "-car", o, "-o", o}, ExitUsage, "would overwrite the -car file"},
 		{[]string{"-layout", "nope", "-o", o}, ExitUsage, "nope"},
 		{[]string{bad, "-o", o}, ExitFailed, "closed"},
 		{[]string{"-layout", "oval", "-car", badCar, "-o", o}, ExitFailed, "mass"},
@@ -180,6 +184,10 @@ func TestRacelineErrors(t *testing.T) {
 		code := Run(append([]string{"raceline"}, c.args...), bytes.NewReader(nil), &out, &errBuf)
 		if code != c.code || !strings.Contains(out.String()+errBuf.String(), c.want) {
 			t.Errorf("%v: exit %d, want %d with %q\n%s%s", c.args, code, c.code, c.want, out.String(), errBuf.String())
+		}
+		// A refused or failed run writes nothing.
+		if _, err := os.Stat(o); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("%v: left %s behind: %v", c.args, o, err)
 		}
 	}
 }
