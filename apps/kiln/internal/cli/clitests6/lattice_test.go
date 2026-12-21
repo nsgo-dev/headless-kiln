@@ -59,11 +59,59 @@ func TestLatticeCLIUsageErrors(t *testing.T) {
 		{"lattice", inPath, "-points", "2,0,0:1,0,0", "-o", outPath},
 		{"lattice", inPath, "-points-file", filepath.Join(dir, "missing.json"), "-o", outPath},
 		{"lattice", inPath, "-o", filepath.Join(dir, "out.txt")},
+		{"lattice", inPath, "-interp", "smoothstep", "-o", outPath},
+		{"lattice", inPath, "-top-scale-x", "0", "-o", outPath},
+		{"lattice", inPath, "-top-scale-z", "-1", "-o", outPath},
+		{"lattice", inPath, "-bottom-scale-x", "0", "-o", outPath},
+		{"lattice", inPath, "-bottom-scale-z", "-0.5", "-o", outPath},
+		{"lattice", inPath, "-front-scale-y", "0", "-o", outPath},
+		{"lattice", inPath, "-back-scale-y", "-2", "-o", outPath},
+		{"lattice", inPath, "-top-shift-x", "NaN", "-o", outPath},
+		{"lattice", inPath, "-top-shift-z", "Inf", "-o", outPath},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer
 		if code := cliassetgraph.Run(args, nil, &stdout, &stderr); code != clicore.ExitUsage {
 			t.Fatalf("args %v: got exit %d, want ExitUsage; stderr=%s", args, code, stderr.String())
 		}
+	}
+}
+
+func TestLatticeCLICage(t *testing.T) {
+	dir := t.TempDir()
+	inPath := filepath.Join(dir, "cube.glb")
+	clitest2.MsphWriteTestCubeGLB(t, inPath)
+
+	outPath := filepath.Join(dir, "cube-lean.glb")
+	var stdout, stderr bytes.Buffer
+	if code := cliassetgraph.Run([]string{"lattice", inPath, "-preset", "cartoon-lean", "-top-scale-x", "1.1", "-strength", "0.8", "-interp", "smooth", "-json", "-o", outPath}, nil, &stdout, &stderr); code != clicore.ExitOK {
+		t.Fatalf("lattice exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+	}
+	var doc climatops.LatticeResult
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatalf("unmarshal: %v\n%s", err, stdout.String())
+	}
+	if !doc.OK || doc.Preset != "cartoon-lean" || doc.Interp != "smooth" || doc.Strength != 0.8 || doc.Cage == nil || doc.Cage.TopScaleX != 1.1 || doc.Axis != "" || doc.VerticesMoved == 0 || doc.MaxDisplacement <= 0 {
+		t.Fatalf("unexpected doc: %+v", doc)
+	}
+
+	// Cage flags alone deform without a preset; the default lattice reports no cage.
+	stdout.Reset()
+	if code := cliassetgraph.Run([]string{"lattice", inPath, "-top-scale-x", "2", "-strength", "1", "-interp", "linear", "-json", "-o", filepath.Join(dir, "cube-top.glb")}, nil, &stdout, &stderr); code != clicore.ExitOK {
+		t.Fatalf("lattice exit %d, stderr=%s", code, stderr.String())
+	}
+	doc = climatops.LatticeResult{}
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if doc.Preset != "none" || doc.Cage == nil || doc.VerticesMoved == 0 || doc.BoundsMax[0]-doc.BoundsMin[0] <= 1.5 {
+		t.Fatalf("cage flags: %+v", doc)
+	}
+	stdout.Reset()
+	if code := cliassetgraph.Run([]string{"lattice", inPath, "-json", "-o", filepath.Join(dir, "cube-id.glb")}, nil, &stdout, &stderr); code != clicore.ExitOK {
+		t.Fatalf("lattice exit %d, stderr=%s", code, stderr.String())
+	}
+	if bytes.Contains(stdout.Bytes(), []byte(`"cage"`)) {
+		t.Fatalf("default lattice reports a cage: %s", stdout.String())
 	}
 }

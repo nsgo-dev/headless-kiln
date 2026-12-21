@@ -51,15 +51,24 @@ func defineLattice(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		pointsStr  string
 		pointsFile string
 		group      string
+		cage       = defaults.Cage
 		asJSON     bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+clibakemaps.MeshFormatExts+" (default out/<name>-lattice.glb)")
 	fbxSmoothing := clibakemaps.DefineFBXSmoothing(fs)
 	fs.StringVar(&resStr, "res", "2,2,2", "control points along x,y,z as `u,v,w`, each 1-64")
-	fs.StringVar(&interp, "interp", defaults.Interp, "`interpolation` between control points: linear, cardinal, catmull-rom or bspline")
-	fs.StringVar(&preset, "preset", defaults.Preset, "procedural control-point `displacement`: none, bulge, pinch, taper or twist")
+	fs.StringVar(&interp, "interp", defaults.Interp, "`interpolation` between control points: linear, smooth (smoothstep), cardinal, catmull-rom or bspline")
+	fs.StringVar(&preset, "preset", defaults.Preset, "procedural control-point `displacement`: none, bulge, pinch, taper or twist along -axis, or the cage presets cartoon-lean, keystone, wedge, squash-stretch or perspective")
 	fs.StringVar(&axis, "axis", defaults.Axis, "preset long `axis`: x, y or z")
-	fs.Float64Var(&strength, "strength", defaults.Strength, "preset `strength` in [-10, 10]; for twist, the far end's turn in half turns")
+	fs.Float64Var(&strength, "strength", defaults.Strength, "preset and cage `strength` in [-10, 10]; for twist, the far end's turn in half turns")
+	fs.Float64Var(&cage.TopScaleX, "top-scale-x", cage.TopScaleX, "cage: X `scale` of the top 4 lattice box corners about its centre (> 0)")
+	fs.Float64Var(&cage.TopScaleZ, "top-scale-z", cage.TopScaleZ, "cage: Z `scale` of the top 4 lattice box corners about its centre (> 0)")
+	fs.Float64Var(&cage.BottomScaleX, "bottom-scale-x", cage.BottomScaleX, "cage: X `scale` of the bottom 4 lattice box corners about its centre (> 0)")
+	fs.Float64Var(&cage.BottomScaleZ, "bottom-scale-z", cage.BottomScaleZ, "cage: Z `scale` of the bottom 4 lattice box corners about its centre (> 0)")
+	fs.Float64Var(&cage.TopShiftX, "top-shift-x", cage.TopShiftX, "cage: X `offset` in metres of the top 4 lattice box corners")
+	fs.Float64Var(&cage.TopShiftZ, "top-shift-z", cage.TopShiftZ, "cage: Z `offset` in metres of the top 4 lattice box corners")
+	fs.Float64Var(&cage.FrontScaleY, "front-scale-y", cage.FrontScaleY, "cage: height `scale` above the box bottom of the front (max z) corners (> 0)")
+	fs.Float64Var(&cage.BackScaleY, "back-scale-y", cage.BackScaleY, "cage: height `scale` above the box bottom of the back (min z) corners (> 0)")
 	fs.StringVar(&pointsStr, "points", "", "control point offsets in metres as `i,j,k:dx,dy,dz;...`, added to the preset")
 	fs.StringVar(&pointsFile, "points-file", "", "JSON `file` with an array of {\"i\",\"j\",\"k\",\"offset\":[dx,dy,dz]} control point offsets")
 	fs.StringVar(&group, "group", "", "deform only objects whose object or node name contains one of these comma-separated `substrings`; the lattice fits them alone")
@@ -69,7 +78,7 @@ func defineLattice(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		if len(args) != 1 {
 			return clicore.Usagef("lattice takes one model or scene file, got %d arguments", len(args))
 		}
-		opts := authormeshchair.LatticeDeformOptions{Interp: interp, Preset: preset, Axis: axis, Strength: strength}
+		opts := authormeshchair.LatticeDeformOptions{Interp: interp, Preset: preset, Axis: axis, Strength: strength, Cage: cage}
 		var err error
 		if opts.Res, err = authormeshchair.ParseLatticeRes(resStr); err != nil {
 			return clicore.Usagef("-res: %v", err)
