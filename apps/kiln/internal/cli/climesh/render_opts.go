@@ -164,6 +164,7 @@ type OutputFlags struct {
 	tdTexSize            int
 	denoise              bool
 	denoiseAlbedo        bool
+	denoiseFilter        string
 	ClampRadiance        float64 `json:"-" yaml:"-" xml:"-"`
 	ShadowCatcher        bool
 	shadowCatcherOpacity float64
@@ -222,8 +223,9 @@ func AddOutputFlags(fs *flag.FlagSet) *OutputFlags {
 	fs.IntVar(&o.Spp, "spp", 64, fmt.Sprintf("path tracer samples per pixel `N` (1-%d; needs -renderer pathtrace)", lightbake.MaxCameraSamples))
 	fs.IntVar(&o.Bounces, "bounces", 3, fmt.Sprintf("path tracer indirect bounces `N` (0-%d; needs -renderer pathtrace)", lightbake.MaxCameraBounces))
 	fs.Uint64Var(&o.Seed, "seed", 1, "path tracer deterministic random `seed` (positive; needs -renderer pathtrace)")
-	fs.BoolVar(&o.denoise, "denoise", false, "apply a deterministic edge-stopping A-Trous wavelet denoiser guided by geometry buffers (needs -renderer pathtrace)")
-	fs.BoolVar(&o.denoiseAlbedo, "denoise-albedo", true, "demodulate surface albedo before A-Trous denoising and remodulate afterward to preserve crisp texture detail (default true; needs -denoise)")
+	fs.BoolVar(&o.denoise, "denoise", false, "apply a deterministic denoiser guided by geometry buffers (needs -renderer pathtrace)")
+	fs.BoolVar(&o.denoiseAlbedo, "denoise-albedo", true, "demodulate surface albedo before denoising and remodulate afterward to preserve crisp texture detail (default true; needs -denoise)")
+	fs.StringVar(&o.denoiseFilter, "denoise-filter", string(renderlookdev.DenoiseFilterRegression), "denoise `filter`: regression (fits lighting gradients to position and normal, keeping soft shadows and falloff) or atrous (edge-stopping A-Trous wavelet, blurrier); needs -denoise")
 	fs.Float64Var(&o.ClampRadiance, "clamp-radiance", 0, "clamp linear HDR path-traced pixel luminance to `max` before denoising and tone-mapping to suppress fireflies (0 disables; needs -renderer pathtrace)")
 	fs.StringVar(&o.Probes, "probes", "auto", "unbaked reflectionProbe and lightProbeGrid `mode`: auto (bake at authored pose, cached by scene hash) or off")
 	fs.IntVar(&o.MotionBlur, "motion-blur", 1, fmt.Sprintf("sub-frame motion-blur samples `N` per frame (1-%d, 1 disables motion blur; needs -anim). CPU time grows linearly with N; small frames render up to 4 sub-frames in parallel, so their wall-clock time grows more slowly", renderanime.MaxMotionBlurSamples))
@@ -367,7 +369,7 @@ func (o *OutputFlags) Validate(fs *flag.FlagSet, c *clicore.Common) error {
 	}
 	switch o.Renderer {
 	case RendererRaster:
-		for _, name := range []string{"spp", "adaptive", "bounces", "seed", "denoise", "denoise-albedo", "clamp-radiance"} {
+		for _, name := range []string{"spp", "adaptive", "bounces", "seed", "denoise", "denoise-albedo", "denoise-filter", "clamp-radiance"} {
 			if set[name] && (name != "seed" || !o.SeedModel) {
 				return clicore.Usagef("-%s needs -renderer pathtrace", name)
 			}
@@ -404,6 +406,12 @@ func (o *OutputFlags) Validate(fs *flag.FlagSet, c *clicore.Common) error {
 		}
 		if set["denoise-albedo"] && !o.denoise {
 			return clicore.Usagef("-denoise-albedo needs -denoise")
+		}
+		if set["denoise-filter"] && !o.denoise {
+			return clicore.Usagef("-denoise-filter needs -denoise")
+		}
+		if _, err := renderlookdev.ParseDenoiseFilter(o.denoiseFilter); err != nil {
+			return clicore.Usagef("-%v", err)
 		}
 		if c.Size.W > lightbake.MaxCameraImageSize || c.Size.H > lightbake.MaxCameraImageSize {
 			return clicore.Usagef("-size must be at most %dx%d with -renderer pathtrace, got %s", lightbake.MaxCameraImageSize, lightbake.MaxCameraImageSize, c.Size.String())
@@ -2422,6 +2430,7 @@ func sampleRenderer(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess *rend
 			}
 			if o.denoise {
 				ci = renderpasses.DenoiseCameraImageWithOptions(sc.Built, cam, c.Size.W, c.Size.H, o.region, ci, renderlookdev.DenoiseOptions{
+					Filter:             renderlookdev.DenoiseFilter(o.denoiseFilter),
 					AlbedoDemodulation: o.denoiseAlbedo,
 				})
 			}

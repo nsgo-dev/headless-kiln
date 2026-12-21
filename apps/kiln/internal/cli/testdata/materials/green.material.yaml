@@ -1,0 +1,5 @@
+type: material
+version: 1
+name: Green
+baseColor: '#3c8f4a'
+roughness: 0.8

@@ -1,12 +1,55 @@
 package renderlookdev
 
-// DefaultDenoiseMinAlbedo is the per-channel lower clamp applied to surface albedo when demodulating path-traced radiance into irradiance before À-Trous filtering.
+import (
+	"fmt"
+
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
+)
+
+// DefaultDenoiseMinAlbedo is the per-channel lower clamp applied to surface albedo when demodulating path-traced radiance into irradiance before filtering.
 const DefaultDenoiseMinAlbedo float32 = 0.05
 
-// DenoiseOptions configures the deterministic 5-level À-Trous edge-stopping wavelet denoiser.
+// DenoiseFilter names the filter a denoiser runs over path-traced radiance.
+type DenoiseFilter string
+
+const (
+	// DenoiseFilterRegression is the collaborative first-order regression of RegressionFilterRadiance, guided by the À-Trous result. It is the default.
+	DenoiseFilterRegression DenoiseFilter = "regression"
+	// DenoiseFilterATrous is the 5-level À-Trous edge-stopping wavelet filter of AtrousFilterRadiance alone.
+	DenoiseFilterATrous DenoiseFilter = "atrous"
+)
+
+// DenoiseFilters lists the accepted filter names, the default first.
+var DenoiseFilters = []DenoiseFilter{DenoiseFilterRegression, DenoiseFilterATrous}
+
+// ParseDenoiseFilter returns the filter named s, the default for an empty s.
+func ParseDenoiseFilter(s string) (DenoiseFilter, error) {
+	if s == "" {
+		return DenoiseFilterRegression, nil
+	}
+	for _, f := range DenoiseFilters {
+		if string(f) == s {
+			return f, nil
+		}
+	}
+	return "", fmt.Errorf("denoise-filter must be %s or %s, got %q", DenoiseFilterRegression, DenoiseFilterATrous, s)
+}
+
+// DenoiseOptions configures the deterministic G-buffer guided denoiser.
 type DenoiseOptions struct {
+	// Filter selects the filter; empty means DenoiseFilterRegression.
+	Filter DenoiseFilter
 	// AlbedoDemodulation enables Cycles/OIDN-style albedo demodulation: divide shaded radiance by clamped surface albedo, filter pure irradiance, then multiply back by crisp albedo so fine texture detail survives low-SPP denoising.
 	AlbedoDemodulation bool
 	// MinAlbedo clamps the demodulation divisor per channel (defaults to DefaultDenoiseMinAlbedo when <= 0).
 	MinAlbedo float32
+}
+
+// FilterRadiance runs filter over linear radiance src guided by the world-position, world-normal and object-ID G-buffers. It may overwrite src.
+func FilterRadiance(filter DenoiseFilter, b *scenemodel.Built, src, posBuf, normBuf []math3d.Vec3, objBuf []uint32, w, h int) []math3d.Vec3 {
+	if filter == DenoiseFilterATrous {
+		return AtrousFilterRadiance(b, src, posBuf, normBuf, objBuf, w, h)
+	}
+	return RegressionFilterRadiance(b, src, posBuf, normBuf, objBuf, w, h)
 }
