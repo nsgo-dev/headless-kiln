@@ -20,8 +20,8 @@ import (
 // dissolveQuadMaxAngleDeg is the largest angle between two triangles' normals for DissolveBuilt to read them as one quad split along a diagonal, as Blender's Tris to Quads defaults to.
 const dissolveQuadMaxAngleDeg = 40.0
 
-// dissolveMaxBendDeg is the largest angle between a source triangle's normal and the plane normal of the face it merges into; past it the face folds back over itself, and its triangulation would cut through the solid, so the edge or vertex is kept.
-const dissolveMaxBendDeg = 80.0
+// dissolveMaxBendDeg is the largest angle between a source or output triangle's normal and the plane normal of the face it merges into. Past it the face bends round a corner (a cube's faces lie 45 degrees from the plane of two of them merged) or wraps a curve, and has no triangulation on the surface: removing a vertex from it later would cut through the solid. So the edge or vertex is kept.
+const dissolveMaxBendDeg = 40.0
 
 // DissolveOptions picks what DissolveBuilt and DissolveMesh remove, like Blender's Dissolve Edges and Dissolve Vertices: the faces on both sides of a dissolved edge, or around a dissolved vertex, merge into one face.
 type DissolveOptions struct {
@@ -464,29 +464,57 @@ func (pm *polyMesh) hasEdge(a, b uint32) bool {
 	return pm.hasHalfEdge(a, b) && pm.hasHalfEdge(b, a)
 }
 
-// clip triangulates loop v, which replaces the source triangles tris, by ear clipping on its Newell plane; it reports false when the loop does not ear-clip or when any source triangle bends more than dissolveMaxBendDeg away from that plane, since the triangulation of a loop folding back over itself would cut through the solid.
-func (pm *polyMesh) clip(v []uint32, tris []int) ([][3]uint32, bool) {
+// clip triangulates loop v (welded positions p), which replaces faces fa and fb and their source triangles tris, by ear clipping on its Newell plane. It reports false when the loop does not ear-clip, when any source or output triangle bends more than dissolveMaxBendDeg away from that plane, or when a diagonal joins two corners another face also has: a loop folding round a corner or a curve has no triangulation on the surface, and its ear clip would cut through the solid or reuse an edge the mesh already has.
+func (pm *polyMesh) clip(p, v []uint32, tris []int, fa, fb int) ([][3]uint32, bool) {
 	pos := pm.sm.Positions
 	n := authormeshchair.LoopNewellNormal(pos, v)
 	if n == ([3]float64{}) {
 		return nil, false
 	}
-	limit := math.Cos(dissolveMaxBendDeg * math.Pi / 180)
 	for _, ti := range tris {
-		t := pm.sm.Tris[ti]
-		a, b, c := pos[t[0]], pos[t[1]], pos[t[2]]
-		u := [3]float64{float64(b.X - a.X), float64(b.Y - a.Y), float64(b.Z - a.Z)}
-		w := [3]float64{float64(c.X - a.X), float64(c.Y - a.Y), float64(c.Z - a.Z)}
-		tn := authormeshchair.Cross64(u, w)
-		l := math.Sqrt(authormeshchair.Dot64(tn, tn))
-		if l <= 1e-18 {
-			continue
-		}
-		if authormeshchair.Dot64(tn, n)/l < limit {
+		if !pm.flatEnough(pm.sm.Tris[ti], n) {
 			return nil, false
 		}
 	}
-	return authormeshchair.EarClipLoop(pos, v, map[[3]uint32]struct{}{})
+	out, ok := authormeshchair.EarClipLoop(pos, v, map[[3]uint32]struct{}{})
+	if !ok {
+		return nil, false
+	}
+	at := make(map[uint32]int, len(v))
+	for k, x := range v {
+		at[x] = k
+	}
+	for _, t := range out {
+		if !pm.flatEnough(t, n) {
+			return nil, false
+		}
+		for k := range 3 {
+			i, j := at[t[k]], at[t[(k+1)%3]]
+			if d := (j - i + len(p)) % len(p); d == 1 || d == len(p)-1 {
+				continue
+			}
+			for _, fi := range pm.vfaces[p[i]] {
+				if fi != fa && fi != fb && slices.Contains(pm.faces[fi].p, p[j]) {
+					return nil, false
+				}
+			}
+		}
+	}
+	return out, true
+}
+
+// flatEnough reports whether triangle t faces within dissolveMaxBendDeg of the unit normal n; a degenerate triangle has no direction and passes.
+func (pm *polyMesh) flatEnough(t [3]uint32, n [3]float64) bool {
+	pos := pm.sm.Positions
+	a, b, c := pos[t[0]], pos[t[1]], pos[t[2]]
+	u := [3]float64{float64(b.X - a.X), float64(b.Y - a.Y), float64(b.Z - a.Z)}
+	w := [3]float64{float64(c.X - a.X), float64(c.Y - a.Y), float64(c.Z - a.Z)}
+	tn := authormeshchair.Cross64(u, w)
+	l := math.Sqrt(authormeshchair.Dot64(tn, tn))
+	if l <= 1e-9*(authormeshchair.Dot64(u, u)+authormeshchair.Dot64(w, w)) {
+		return true
+	}
+	return authormeshchair.Dot64(tn, n)/l >= math.Cos(dissolveMaxBendDeg*math.Pi/180)
 }
 
 // setLoop replaces face fi's loop with p, v and their triangulation clip, keeping the half-edge and vertex indexes current.
@@ -551,7 +579,7 @@ func (pm *polyMesh) dissolveEdge(a, b uint32) bool {
 		if len(p) == len(f.p) || !pm.fits(p, f1, f1) {
 			return false
 		}
-		clip, ok := pm.clip(v, f.tris)
+		clip, ok := pm.clip(p, v, f.tris, f1, f1)
 		if !ok {
 			return false
 		}
@@ -577,7 +605,7 @@ func (pm *polyMesh) dissolveEdge(a, b uint32) bool {
 		return false
 	}
 	tris := append(slices.Clone(A.tris), B.tris...)
-	clip, ok := pm.clip(v, tris)
+	clip, ok := pm.clip(p, v, tris, f1, f2)
 	if !ok {
 		return false
 	}
@@ -644,7 +672,7 @@ func (pm *polyMesh) removeTwoEdgeVertex(a uint32) bool {
 			return false
 		}
 		loops[i] = [2][]uint32{slices.Delete(slices.Clone(f.p), k, k+1), slices.Delete(slices.Clone(f.v), k, k+1)}
-		clip, ok := pm.clip(loops[i][1], f.tris)
+		clip, ok := pm.clip(loops[i][0], loops[i][1], f.tris, fi, fi)
 		if !ok {
 			return false
 		}
