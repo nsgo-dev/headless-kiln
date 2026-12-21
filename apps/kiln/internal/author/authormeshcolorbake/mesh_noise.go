@@ -4,16 +4,9 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -220,68 +213,6 @@ type MeshNoiseReport struct {
 	BoundsAfter  [2][3]float64 `json:"boundsAfter"`
 }
 
-// ApplyMeshNoiseGLB loads a GLB from inPath, applies deterministic 3D procedural surface noise
-// with seam-safe position-keyed displacement, recalculates normals/tangents when enabled, and
-// writes the resulting GLB atomically to outPath.
-func ApplyMeshNoiseGLB(inPath, outPath string, opts MeshNoiseOptions) (MeshNoiseReport, error) {
-	if strings.TrimSpace(inPath) == "" {
-		return MeshNoiseReport{}, errors.New("meshnoise: empty input path")
-	}
-	if strings.TrimSpace(outPath) == "" {
-		return MeshNoiseReport{}, errors.New("meshnoise: empty output path")
-	}
-	if err := opts.mnoiNormalize(); err != nil {
-		return MeshNoiseReport{}, err
-	}
-
-	absModel, err := filepath.Abs(inPath)
-	if err != nil {
-		return MeshNoiseReport{}, fmt.Errorf("meshnoise: resolve input path: %w", err)
-	}
-	if _, err := os.Stat(absModel); err != nil {
-		return MeshNoiseReport{}, fmt.Errorf("meshnoise: stat input %s: %w", inPath, err)
-	}
-
-	mDir := filepath.Dir(absModel)
-	mStem := mnoiSanitizeSlug(strings.TrimSuffix(filepath.Base(absModel), filepath.Ext(absModel)))
-	if mStem == "" {
-		mStem = "model"
-	}
-	wrapper := filepath.Join(mDir, "_kiln_meshnoise_wrapper.scene.yaml")
-	sc, _, err := sceneclothedit1.LoadBytes(wrapper, scenecore8.WrapModelYAML(mStem, mStem, filepath.Base(absModel)), scenecore2.LoadOptions{FS: os.DirFS(mDir)})
-	if err != nil || sc == nil || sc.Built == nil {
-		if err != nil {
-			return MeshNoiseReport{}, fmt.Errorf("meshnoise: load %s: %w", inPath, err)
-		}
-		return MeshNoiseReport{}, fmt.Errorf("meshnoise: failed to load %s", inPath)
-	}
-
-	rep, err := ApplyMeshNoiseBuilt(sc.Built, opts)
-	if err != nil {
-		return MeshNoiseReport{}, err
-	}
-
-	var modelAnims []scenemodel.GLBAnimation
-	clips, _ := scenefbx.ModelClips(sc.Built, 30)
-	for _, mc := range clips {
-		modelAnims = append(modelAnims, mc.Animation)
-	}
-
-	glbBytes, _, err := sceneexportglb.ExportGLB(sc.Built, modelAnims)
-	if err != nil {
-		return MeshNoiseReport{}, fmt.Errorf("meshnoise: export GLB: %w", err)
-	}
-	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshNoiseReport{}, fmt.Errorf("meshnoise: create output dir: %w", err)
-	}
-	if err := mnoiWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshNoiseReport{}, fmt.Errorf("meshnoise: write %s: %w", outPath, err)
-	}
-
-	rep.Input = inPath
-	rep.Output = outPath
-	return rep, nil
-}
 
 type mnoiPosKey struct {
 	X, Y, Z int64 `json:"-" yaml:"-" xml:"-"`
@@ -1072,31 +1003,4 @@ func mnoiSanitizeSlug(s string) string {
 		}
 	}
 	return strings.Trim(b.String(), "_-")
-}
-
-func mnoiWriteFileAtomic(path string, data []byte) error {
-	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".kiln-meshnoise-*.tmp")
-	if err != nil {
-		return err
-	}
-	tmpName := tmp.Name()
-	cleanup := true
-	defer func() {
-		if cleanup {
-			_ = os.Remove(tmpName)
-		}
-	}()
-	if _, err := tmp.Write(data); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	if err := os.Rename(tmpName, path); err != nil {
-		return err
-	}
-	cleanup = false
-	return nil
 }
