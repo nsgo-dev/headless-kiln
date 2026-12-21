@@ -118,6 +118,10 @@ func racelineDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-ghost must end in .yaml, got %q", ghostPath)
 		case waypointsPath != "" && !strings.EqualFold(filepath.Ext(waypointsPath), ".json"):
 			return clikit.Usagef("-waypoints must end in .json, got %q", waypointsPath)
+		case waypointsPath != "" && filepath.Clean(waypointsPath) == filepath.Clean(out):
+			return clikit.Usagef("-waypoints %q would overwrite the -o raceline", waypointsPath)
+		case waypointsPath != "" && input != "" && filepath.Clean(waypointsPath) == filepath.Clean(input):
+			return clikit.Usagef("-waypoints %q would overwrite the waypoints file", waypointsPath)
 		case previewPath != "" && !strings.EqualFold(filepath.Ext(previewPath), ".png"):
 			return clikit.Usagef("-preview must end in .png, got %q", previewPath)
 		case previewSize < 64 || previewSize > 4096:
@@ -245,6 +249,9 @@ func racelineDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		data, err := line.Encode()
 		if err != nil {
 			return err
+		}
+		if _, err := raceline.Parse(data); err != nil {
+			return fmt.Errorf("the raceline does not read back: %w", err)
 		}
 		if err := writeRacelineFile(out, data); err != nil {
 			return err

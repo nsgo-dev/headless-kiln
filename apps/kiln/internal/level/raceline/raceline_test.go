@@ -6,6 +6,7 @@ import (
 	"image/color"
 	"math"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -121,6 +122,38 @@ func distanceToPolyline(p [3]float64, wps []scenespline.TrackWaypoint) float64 {
 		best = min(best, vec(p).sub(a.add(ab.scale(u))).length())
 	}
 	return best
+}
+
+// TestWaypointsResolveOnTrack reads the line's -waypoints back as a track and solves it again: each waypoint's width is the road around the line's point, not the track's width moved onto the line, so the new line still keeps within the real track.
+func TestWaypointsResolveOnTrack(t *testing.T) {
+	for _, layout := range []string{scenespline.TrackLayoutGP, scenespline.TrackLayoutKart} {
+		l, wp := solvePreset(t, layout)
+		sagitta := 1e-3
+		for i, w := range wp.Waypoints {
+			seg := vec(wp.Waypoints[(i+1)%len(wp.Waypoints)].Position).sub(w.Position).length()
+			sagitta = max(sagitta, seg*seg*math.Abs(w.Curvature)/8+1e-3)
+		}
+		lw := l.Waypoints()
+		for i, w := range lw.Waypoints {
+			st := l.Stations[i]
+			if want := 2 * (st.HalfWidth - math.Abs(st.Offset)); math.Abs(w.Width-want) > 1e-5 {
+				t.Errorf("%s: waypoint %d is %v m wide, want the %v m of road around the line", layout, i, w.Width, want)
+			}
+		}
+		tr, err := FromWaypoints(lw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		again, err := Solve(tr, DefaultOptions())
+		if err != nil {
+			t.Fatalf("%s: %v", layout, err)
+		}
+		for i, st := range again.Stations {
+			if d := distanceToPolyline(st.Position, wp.Waypoints); d > wp.TrackWidth/2+sagitta {
+				t.Errorf("%s: re-solved station %d is %v m from the centreline, off the %v m half width", layout, i, d, wp.TrackWidth/2)
+			}
+		}
+	}
 }
 
 // circleTrack is a flat circle of the given radius and width, driven clockwise seen from above so the turn is to the right.
@@ -268,6 +301,52 @@ func TestCheckpointsOrderedAndPerpendicular(t *testing.T) {
 				t.Errorf("%s: gate %d faces %v, the line runs %v", layout, i, n, st.Tangent)
 			}
 		}
+	}
+}
+
+// TestDenseCheckpointsStayOrderedOrFail packs gates closer than the line's stations on tight layouts, where the line cutting a corner on the inside meets neighbouring gate planes on one segment or in reverse: Solve either returns gates the line crosses in order, a gate's depth apart, in a document that parses back, or refuses with what to lower.
+func TestDenseCheckpointsStayOrderedOrFail(t *testing.T) {
+	refused := 0
+	for _, c := range []struct {
+		layout       string
+		width, scale float64
+		checkpoints  int
+	}{
+		{scenespline.TrackLayoutKart, 12, 0.5, 54},
+		{scenespline.TrackLayoutGP, 12, 1, 163},
+		{scenespline.TrackLayoutRally, 12, 0.5, 53},
+		{scenespline.TrackLayoutOval, 30, 0.5, 61},
+		{scenespline.TrackLayoutKart, 12, 0.5, 20},
+	} {
+		tr, _ := presetTrack(t, scenespline.TrackSpec{Layout: c.layout, Width: c.width, Scale: c.scale})
+		opt := DefaultOptions()
+		opt.Checkpoints = c.checkpoints
+		l, err := Solve(tr, opt)
+		if err != nil {
+			if !strings.Contains(err.Error(), "lower -checkpoints") {
+				t.Errorf("%s with %d gates: %v", c.layout, c.checkpoints, err)
+			}
+			refused++
+			continue
+		}
+		data, err := l.Encode()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Parse(data); err != nil {
+			t.Errorf("%s with %d gates: %v", c.layout, c.checkpoints, err)
+		}
+		for i := 1; i < len(l.Checkpoints); i++ {
+			if gap := l.Checkpoints[i].LineS - l.Checkpoints[i-1].LineS; gap < opt.GateDepth-1e-6 {
+				t.Errorf("%s with %d gates: gate %d lies %v m after gate %d along the line, under the %v m gate depth", c.layout, c.checkpoints, i, gap, i-1, opt.GateDepth)
+			}
+		}
+		if last := l.Checkpoints[len(l.Checkpoints)-1].LineS; l.LapLength-last < opt.GateDepth-1e-6 {
+			t.Errorf("%s with %d gates: the last gate lies %v m before the finish line", c.layout, c.checkpoints, l.LapLength-last)
+		}
+	}
+	if refused == 0 {
+		t.Error("no dense layout was refused; the cases no longer reach gates the line crosses out of order")
 	}
 }
 
