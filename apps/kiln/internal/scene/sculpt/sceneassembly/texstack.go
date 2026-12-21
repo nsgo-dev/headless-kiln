@@ -35,6 +35,8 @@ type TextureDoc struct {
 	Layers    []TextureLayer `yaml:"layers,omitempty"`
 	// Strips make the file a trim sheet: horizontal bands stacked from the top, each a preset or another texture file, in place of layers.
 	Strips []TextureStrip `yaml:"strips,omitempty"`
+	// Graph makes the file a node graph in place of layers: named fields that read each other in any order, painted in the order its paint steps list.
+	Graph *TextureGraph `yaml:"graph,omitempty"`
 }
 
 // TextureStrip is one horizontal band of a trim sheet, as wide as the sheet.
@@ -118,6 +120,10 @@ type TextureLayer struct {
 	floor [2]int
 	// colorLin replaces Color with linear stops; built-in presets derive them from their sRGB colours exactly as before the layer stack.
 	colorLin [][3]float64
+	// The keys only a graph node takes, which compileGraph copies from its TextureNode.
+	vector, space, op string
+	frequency, factor *float64
+	value             *[3]float64
 }
 
 // TexValues is one value painted where the layer's field is high, or a ramp of values the field selects from.
@@ -216,6 +222,23 @@ const (
 	PatLinearGradient
 	PatSphericalGradient
 	PatDiagonalGradient
+
+	// The graph-only kinds follow: PatField is a paint step's or the height's read of a node, the rest are the node kinds texGraphKinds names.
+	PatField
+	PatHeightMap
+	PatSlopeMap
+	PatCurvatureMap
+	PatCavityMap
+	PatUV
+	PatPosition
+	PatNormal
+	PatVector
+	PatCombine
+	PatSeparate
+	PatVMath
+	PatNoise3D
+	PatFBM3D
+	PatVoronoi3D
 )
 
 // texPatternNames are the pattern names in texPattern order; texPatternAliases maps the alternative names.
@@ -235,6 +258,9 @@ var texOutputs = map[texPattern][]string{
 	PatPlanks:  {"height", "mask", "cell", "edge"},
 	PatWeave:   {"height", "weft"},
 	PatWave:    {"bands", "rings"},
+	// Graph kinds.
+	PatSeparate:  {"x", "y", "z"},
+	PatVoronoi3D: {"f1", "edge", "cell"},
 }
 
 const (
@@ -337,6 +363,10 @@ type TextureStack struct {
 	Emissive  bool       `json:"-" yaml:"-" xml:"-"`
 	// strips, when set, make the stack a trim sheet of these bands instead of layers.
 	Strips []trimStrip `json:"-" yaml:"-" xml:"-"`
+	// Graph reports a stack compiled from a graph: its layers are the nodes in dependency order, then a PatField layer per paint step and one for the height.
+	Graph bool `json:"-" yaml:"-" xml:"-"`
+	// Spatial reports a graph that samples a surface's position or normal, which only a model has, so it bakes onto one (Bake3DAtlas) and not into a flat tile.
+	Spatial bool `json:"-" yaml:"-" xml:"-"`
 }
 
 // trimStrip is a compiled strip: rows y to y+height of the sheet, synthesized from a preset or, once ResolveStrips has read it, the stack of its texture file.
@@ -433,7 +463,25 @@ type TexLayer struct {
 	EmissivePos []float64
 	Stage       int
 	Src         int `json:"-" yaml:"-" xml:"-"` // index of the first layer sharing this layer's generator, whose outputs it reuses
+
+	// Vec reports a graph node whose value is a vector rather than a field.
+	Vec bool `json:"-" yaml:"-" xml:"-"`
+	// Vector is the vector node a pattern reads its (u, v) from, or a 3D sampler its point, RefNone for the pattern's UV or the object-space position.
+	Vector int `json:"-" yaml:"-" xml:"-"`
+	// Space is a position or normal node's SpaceObject or SpaceWorld.
+	Space int `json:"-" yaml:"-" xml:"-"`
+	// Freq multiplies a 3D sampler's point.
+	Freq float64 `json:"-" yaml:"-" xml:"-"`
+	// VOp is a vmath node's operation, one of the VMath constants.
+	VOp int `json:"-" yaml:"-" xml:"-"`
+	// Factor is a vmath scale node's multiplier.
+	Factor float64 `json:"-" yaml:"-" xml:"-"`
+	// Value is a vector node's constant.
+	Value [3]float64 `json:"-" yaml:"-" xml:"-"`
 }
+
+// Name is the layer's or graph node's name, "" for an unnamed layer or a graph's paint step.
+func (l *TexLayer) Name() string { return l.name }
 
 func (l *TexLayer) Writes() bool {
 	return len(l.Color) > 0 || l.HasHSV || l.HasBC || len(l.Rough) > 0 || len(l.Metal) > 0 || l.Height != 0 || len(l.Emissive) > 0
@@ -447,33 +495,44 @@ func ParseTexture(path string, data []byte) (*TextureStack, []diag.Diagnostic) {
 	}
 	var root yaml.Node
 	_ = yaml.Unmarshal(data, &root)
+	// layerLine finds entry i of the sequence at the dotted path seq, such as layers or graph.nodes, and its key.
 	layerLine := func(seq string, i int, key string) (int, int) {
 		if len(root.Content) == 0 {
 			return 0, 0
 		}
-		top := root.Content[0]
-		for k := 0; k+1 < len(top.Content); k += 2 {
-			if top.Content[k].Value != seq || top.Content[k+1].Kind != yaml.SequenceNode || i >= len(top.Content[k+1].Content) {
-				continue
-			}
-			item := top.Content[k+1].Content[i]
-			for j := 0; key != "" && j+1 < len(item.Content); j += 2 {
-				if item.Content[j].Value == key {
-					return item.Content[j].Line, item.Content[j].Column
+		node := root.Content[0]
+		for part := range strings.SplitSeq(seq, ".") {
+			var next *yaml.Node
+			for k := 0; node.Kind == yaml.MappingNode && k+1 < len(node.Content); k += 2 {
+				if node.Content[k].Value == part {
+					next = node.Content[k+1]
+					break
 				}
 			}
-			return item.Line, item.Column
+			if next == nil {
+				return 0, 0
+			}
+			node = next
 		}
-		return 0, 0
+		if node.Kind != yaml.SequenceNode || i >= len(node.Content) {
+			return 0, 0
+		}
+		item := node.Content[i]
+		for j := 0; key != "" && j+1 < len(item.Content); j += 2 {
+			if item.Content[j].Value == key {
+				return item.Content[j].Line, item.Content[j].Column
+			}
+		}
+		return item.Line, item.Column
 	}
 	st, errs := compileTexture(doc)
 	var ds []diag.Diagnostic
 	for _, e := range errs {
 		d := diag.Diagnostic{Severity: diag.Error, Code: diag.CodeSchema, Stage: diag.StageSchema, File: path, Field: e.field, Message: e.msg, Fix: e.fix}
 		if e.layer >= 0 {
-			seq := "layers"
-			if e.strip {
-				seq = "strips"
+			seq := e.seq
+			if seq == "" {
+				seq = "layers"
 			}
 			d.Line, d.Column = layerLine(seq, e.layer, e.key)
 		}
@@ -487,9 +546,9 @@ func ParseTexture(path string, data []byte) (*TextureStack, []diag.Diagnostic) {
 }
 
 type texErr struct {
-	// layer is the index in layers, or in strips when strip is set, of the entry at fault, -1 for a top-level key.
+	// layer is the index of the entry at fault in the sequence seq names (layers when empty, strips, graph.nodes or graph.paint), -1 for a top-level key.
 	layer      int
-	strip      bool
+	seq        string
 	key, field string
 	msg, fix   string
 }
@@ -565,6 +624,9 @@ func compileTexture(doc TextureDoc) (*TextureStack, []texErr) {
 	if len(doc.Strips) > 0 {
 		return compileTrimSheet(doc, st, errs)
 	}
+	if doc.Graph != nil {
+		return compileGraph(doc, st, errs)
+	}
 	if len(doc.Layers) == 0 {
 		top("layers", "a texture needs at least one layer", "add a layer such as {pattern: fbm, color: ['#404040', '#c0c0c0']}")
 	}
@@ -573,7 +635,7 @@ func compileTexture(doc TextureDoc) (*TextureStack, []texErr) {
 	}
 	names := map[string]int{}
 	for i := range doc.Layers {
-		l, lerrs := compileLayer(i, &doc.Layers[i], names)
+		l, lerrs := compileLayer(i, &doc.Layers[i], names, layerScope{seq: "layers"})
 		errs = append(errs, lerrs...)
 		if doc.Layers[i].Name != "" {
 			names[doc.Layers[i].Name] = i
@@ -605,7 +667,7 @@ func compileTrimSheet(doc TextureDoc, st *TextureStack, errs []texErr) (*Texture
 	for _, k := range []struct {
 		key string
 		set bool
-	}{{"layers", len(doc.Layers) > 0}, {"color", doc.Color != ""}, {"roughness", doc.Roughness != nil}, {"metallic", doc.Metallic != 0}, {"emissive", doc.Emissive != ""}, {"bump", doc.Bump != nil}, {"occlusion", doc.Occlusion != 0}, {"tone", doc.Tone != ""}, {"wear", doc.Wear != nil}, {"grime", doc.Grime != nil}} {
+	}{{"layers", len(doc.Layers) > 0}, {"graph", doc.Graph != nil}, {"color", doc.Color != ""}, {"roughness", doc.Roughness != nil}, {"metallic", doc.Metallic != 0}, {"emissive", doc.Emissive != ""}, {"bump", doc.Bump != nil}, {"occlusion", doc.Occlusion != 0}, {"tone", doc.Tone != ""}, {"wear", doc.Wear != nil}, {"grime", doc.Grime != nil}} {
 		if k.set {
 			top(k.key, fmt.Sprintf("%s does not apply to a trim sheet of strips", k.key), "set it in the texture file a strip names, or drop it")
 		}
@@ -617,7 +679,7 @@ func compileTrimSheet(doc TextureDoc, st *TextureStack, errs []texErr) (*Texture
 	y := 0
 	for i, d := range doc.Strips {
 		bad := func(key, msg, fix string) {
-			errs = append(errs, texErr{layer: i, strip: true, key: key, field: fmt.Sprintf("strips[%d].%s", i, key), msg: msg, fix: fix})
+			errs = append(errs, texErr{layer: i, seq: "strips", key: key, field: fmt.Sprintf("strips[%d].%s", i, key), msg: msg, fix: fix})
 		}
 		s := trimStrip{Name: d.Name, Y: y, Height: d.Height, Texture: d.Texture, Seed: d.Seed, Scale: d.Scale}
 		switch {
@@ -664,22 +726,38 @@ func compileTrimSheet(doc TextureDoc, st *TextureStack, errs []texErr) (*Texture
 	return st, nil
 }
 
-func compileLayer(i int, d *TextureLayer, names map[string]int) (TexLayer, []texErr) {
+// layerScope is where compileLayer's entry sits: a layer, a graph node, which may name any node and take the graph's node kinds, or a graph paint step, which paints the field it names.
+type layerScope struct {
+	// seq is the entry's sequence: layers, graph.nodes or graph.paint.
+	seq          string
+	graph, paint bool
+}
+
+func compileLayer(i int, d *TextureLayer, names map[string]int, sc layerScope) (TexLayer, []texErr) {
 	var errs []texErr
 	fail := func(key, msg, fix string) {
-		field := fmt.Sprintf("layers[%d]", i)
+		field := fmt.Sprintf("%s[%d]", sc.seq, i)
 		if key != "" {
 			field += "." + key
 		}
-		errs = append(errs, texErr{layer: i, key: key, field: field, msg: msg, fix: fix})
+		errs = append(errs, texErr{layer: i, seq: sc.seq, key: key, field: field, msg: msg, fix: fix})
 	}
-	l := TexLayer{Warp: RefNone, Mask: RefNone, MathWith: RefNone, Opacity: 1, Src: i, Floor: d.floor, Lacunarity: 2, Gain: 0.5, Smoothness: 0.25, Detail: 2, MapClamp: true, MathVal: 0.5}
+	l := TexLayer{Warp: RefNone, Mask: RefNone, MathWith: RefNone, Vector: RefNone, Opacity: 1, Src: i, Floor: d.floor, Lacunarity: 2, Gain: 0.5, Smoothness: 0.25, Detail: 2, MapClamp: true, MathVal: 0.5, Freq: 1, Factor: 1}
 	pat := strings.ToLower(strings.TrimSpace(d.Pattern))
-	if k := slices.Index(texPatternNames, pat); k >= 0 {
-		l.Kind = texPattern(k)
-	} else if k, ok := texPatternAliases[pat]; ok {
-		l.Kind = k
-	} else {
+	ofKey := "of"
+	switch {
+	case sc.paint:
+		l.Kind, pat, ofKey = PatField, "paint", "field"
+	case slices.Contains(texPatternNames, pat):
+		l.Kind = texPattern(slices.Index(texPatternNames, pat))
+	case texPatternAliases[pat] != 0:
+		l.Kind = texPatternAliases[pat]
+	case sc.graph && texGraphKinds[pat] != 0:
+		l.Kind = texGraphKinds[pat]
+	case sc.graph:
+		fail("node", fmt.Sprintf("unknown node %q", d.Pattern), "use one of: "+strings.Join(append(slices.Clone(texPatternNames), texGraphKindNames...), ", "))
+		return l, errs
+	default:
 		fail("pattern", fmt.Sprintf("unknown pattern %q", d.Pattern), "use one of: "+strings.Join(texPatternNames, ", "))
 		return l, errs
 	}
@@ -693,10 +771,18 @@ func compileLayer(i int, d *TextureLayer, names map[string]int) (TexLayer, []tex
 	}
 	ref := func(key, name string) int {
 		if r, ok := texDerivedNames[name]; ok {
+			if sc.graph {
+				fail(key, fmt.Sprintf("%s %q: a graph reads a field's %s through a node", key, name, name), fmt.Sprintf("add a node {name: ..., node: %s, of: [<field>]} and name it here", name))
+				return RefNone
+			}
 			return r
 		}
 		if j, ok := names[name]; ok {
 			return j
+		}
+		if sc.graph {
+			fail(key, fmt.Sprintf("%s %q names no node", key, name), "name a node of graph.nodes")
+			return RefNone
 		}
 		fail(key, fmt.Sprintf("%s %q names no earlier layer", key, name), "name a layer above this one, or height, slope, curvature or cavity")
 		return RefNone
@@ -754,7 +840,10 @@ func compileLayer(i int, d *TextureLayer, names map[string]int) (TexLayer, []tex
 	if l.Kind == PatStripes {
 		minP = 0
 	}
-	if l.Kind != PatSum && l.Kind != PatProduct {
+	if l.Kind >= PatField && (d.Period != nil || d.Scale != nil || d.ScaleY != nil) {
+		fail("period", fmt.Sprintf("period applies to the 2D patterns, not to node %s", pat), "remove it; scale a 3D sampler's point with frequency")
+	}
+	if l.Kind != PatSum && l.Kind != PatProduct && l.Kind < PatField {
 		if period[0] < minP || period[1] < minP || period[0] > 1024 || period[1] > 1024 || period[0]+period[1] == 0 {
 			fail("period", fmt.Sprintf("period must be whole counts in %d..1024, got %v", minP, [2]int(period)), "set period: 8 or [u, v]")
 		}
@@ -872,7 +961,14 @@ func compileLayer(i int, d *TextureLayer, names map[string]int) (TexLayer, []tex
 			fail("wave", fmt.Sprintf("unknown wave %q", d.Wave), "use one of: "+strings.Join(texWaves, ", "))
 		}
 	}
-	if l.Kind == PatSum || l.Kind == PatProduct {
+	if l.Kind >= PatField && graphTakesOf(l.Kind) {
+		for _, n := range d.Of {
+			l.Of = append(l.Of, ref(ofKey, n))
+		}
+		if len(d.Weights) > 0 {
+			fail("weights", "weights apply to sum", "remove weights")
+		}
+	} else if l.Kind == PatSum || l.Kind == PatProduct {
 		if len(d.Of) == 0 {
 			fail("of", pat+" needs of: the layers it combines", "list earlier layer names in of")
 		}
@@ -897,7 +993,12 @@ func compileLayer(i int, d *TextureLayer, names map[string]int) (TexLayer, []tex
 	} else if len(d.Of) > 0 || len(d.Weights) > 0 {
 		fail("of", "of and weights apply to sum and product", "remove them or use pattern: sum")
 	}
-	if d.Warp != "" {
+	if sc.graph {
+		compileGraphKeys(&l, d, pat, ref, fail)
+	}
+	if d.Warp != "" && l.Kind >= PatField {
+		fail("warp", fmt.Sprintf("warp shifts a 2D pattern's UV, not node %s", pat), "feed the node a vector instead")
+	} else if d.Warp != "" {
 		l.Warp = ref("warp", d.Warp)
 		l.WarpAmt = 1
 		if d.WarpAmount != nil {
@@ -1099,7 +1200,7 @@ func (st *TextureStack) Finish() {
 
 // sameGenerator reports whether a and b evaluate the same generator, so b reuses a's outputs.
 func sameGenerator(a, b *TexLayer) bool {
-	if a.Kind != b.Kind || a.Kind == PatSum || a.Kind == PatProduct || a.Period != b.Period || a.Floor != b.Floor || a.Seed != b.Seed || a.Warp != b.Warp || a.WarpAmt != b.WarpAmt || a.Stage != b.Stage {
+	if a.Kind != b.Kind || a.Kind == PatSum || a.Kind == PatProduct || a.Kind >= PatField || a.Vector != b.Vector || a.Period != b.Period || a.Floor != b.Floor || a.Seed != b.Seed || a.Warp != b.Warp || a.WarpAmt != b.WarpAmt || a.Stage != b.Stage {
 		return false
 	}
 	return a.Octaves == b.Octaves && a.Lacunarity == b.Lacunarity && a.Gain == b.Gain && a.Metric == b.Metric && a.Smoothness == b.Smoothness && a.Offset == b.Offset && a.Gap == b.Gap && a.Bevel == b.Bevel && a.Jitter == b.Jitter && a.Count == b.Count && a.Length == b.Length && a.Width == b.Width && a.Angle == b.Angle && a.Wave == b.Wave && a.Distortion == b.Distortion && a.Detail == b.Detail

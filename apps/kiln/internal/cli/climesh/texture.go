@@ -57,6 +57,9 @@ type TextureResult struct {
 	MeanWear      float64                `json:"meanWear,omitempty"`
 	MeanGrime     float64                `json:"meanGrime,omitempty"`
 	Preview       string                 `json:"preview,omitempty"`
+	// Mtlx is the MaterialX document -mtlx wrote, and Notes what it leaves out.
+	Mtlx  string   `json:"mtlx,omitempty"`
+	Notes []string `json:"notes,omitempty"`
 }
 
 func DecodeImageFile(path string) (image.Image, error) {

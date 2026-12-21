@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
@@ -11,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmtlx"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -175,5 +177,80 @@ func TestTextureBake3DValidation(t *testing.T) {
 	}
 	if code, _, _ := clitest3.RunCLIForTest(t, "texture", "-bake-3d", inGLB, "-size", "128x256"); code != clicore.ExitUsage {
 		t.Fatalf("expected ExitUsage for non-square -size with -bake-3d, got %d", code)
+	}
+}
+
+// TestTextureGraphCLI bakes a texture graph that samples object-space noise onto a model with -bake-3d, exports it with -mtlx, and checks that a flat bake of it and misplaced -mtlx flags are refused.
+func TestTextureGraphCLI(t *testing.T) {
+	dir := t.TempDir()
+	inGLB := filepath.Join(dir, "cube.glb")
+	writeTestUVCubeGLB(t, inGLB)
+	stack := filepath.Join(dir, "speckle.texture.yaml")
+	src := `version: 1
+color: '#404040'
+graph:
+  nodes:
+    - {name: p, node: position, space: object}
+    - {name: grain, node: fbm3d, vector: p, frequency: 3, octaves: 4}
+    - {name: up, node: normal}
+    - {name: top, node: separate, of: [up], output: y, levels: [0.5, 0.9]}
+  paint:
+    - {field: grain, color: ['#202020', '#c0c0c0'], roughness: [0.4, 0.9]}
+    - {field: top, color: '#e0e0e0', metallic: 1}
+  height: grain
+`
+	if err := os.WriteFile(stack, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	outDir := filepath.Join(dir, "baked")
+	code, out, errOut := clitest3.RunCLIForTest(t, "texture", stack, "-bake-3d", inGLB, "-size", "128", "-o", outDir, "-json")
+	if code != clicore.ExitOK {
+		t.Fatalf("kiln texture graph -bake-3d: exit %d\n%s\n%s", code, out, errOut)
+	}
+	for _, f := range []string{"basecolor.png", "normal.png", "orm.png", "material.yaml"} {
+		if _, err := os.Stat(filepath.Join(outDir, f)); err != nil {
+			t.Errorf("-bake-3d of a graph: %v", err)
+		}
+	}
+
+	if code, out, errOut := clitest3.RunCLIForTest(t, "texture", stack, "-size", "64", "-o", filepath.Join(dir, "flat")); code == clicore.ExitOK || !strings.Contains(out+errOut, "-bake-3d") {
+		t.Errorf("flat bake of a spatial graph: exit %d, output %q %q, want an error pointing at -bake-3d", code, out, errOut)
+	}
+
+	for shader, node := range map[string]string{"standard_surface": "<standard_surface ", "openpbr": "<open_pbr_surface "} {
+		mtlx := filepath.Join(dir, shader, "speckle.mtlx")
+		code, out, errOut := clitest3.RunCLIForTest(t, "texture", stack, "-mtlx", mtlx, "-mtlx-shader", shader, "-json")
+		if code != clicore.ExitOK {
+			t.Fatalf("kiln texture -mtlx %s: exit %d\n%s\n%s", shader, code, out, errOut)
+		}
+		var tr climesh.TextureResult
+		if err := json.Unmarshal([]byte(out), &tr); err != nil {
+			t.Fatal(err)
+		}
+		if tr.Mtlx != mtlx || tr.Texture != stack {
+			t.Errorf("-mtlx result: %+v", tr)
+		}
+		data, err := os.ReadFile(mtlx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := sceneexportmtlx.ValidateMaterialX(data); err != nil {
+			t.Errorf("%s does not validate: %v", mtlx, err)
+		}
+		if !strings.Contains(string(data), "<fractal3d ") || !strings.Contains(string(data), node) {
+			t.Errorf("%s lacks the fractal3d node or the %s shader:\n%s", mtlx, shader, data)
+		}
+	}
+
+	for _, args := range [][]string{
+		{"texture", stack, "-mtlx", filepath.Join(dir, "x.mtlx"), "-size", "64"},
+		{"texture", stack, "-mtlx-shader", "standard_surface"},
+		{"texture", stack, "-mtlx", filepath.Join(dir, "x.mtlx"), "-mtlx-shader", "lambert"},
+		{"texture", "-mtlx", filepath.Join(dir, "x.mtlx")},
+	} {
+		if code, _, _ := clitest3.RunCLIForTest(t, args...); code != clicore.ExitUsage {
+			t.Errorf("kiln %v: exit %d, want %d", args, code, clicore.ExitUsage)
+		}
 	}
 }

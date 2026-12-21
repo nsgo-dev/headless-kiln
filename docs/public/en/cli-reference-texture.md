@@ -11,7 +11,7 @@ Every `kiln tex…` command, with its usage line and flags: the procedural textu
 
 ## kiln texture
 
-Synthesize deterministic, tileable procedural PBR maps (BaseColor, Normal, packed ORM, Height and Emissive) and a \*.material.yaml from a -preset or a \*.texture.yaml layer stack, or apply them onto a 3D model .glb.
+Synthesize deterministic, tileable procedural PBR maps (BaseColor, Normal, packed ORM, Height and Emissive) and a \*.material.yaml from a -preset or a \*.texture.yaml layer stack or graph, apply them onto a 3D model .glb, or export a graph as a procedural MaterialX document.
 
 ```sh
 kiln texture [flags] [file.texture.yaml] [model-file]
@@ -34,6 +34,8 @@ kiln texture [flags] [file.texture.yaml] [model-file]
 | `-maps-dir directory` |  | optional directory to also save standalone PNG maps and \*.material.yaml when exporting a .glb |
 | `-margin texels` | `4` | UV island dilation border in texels (0..64) for -bake-3d |
 | `-metallic float` | `-1` | optional base metallic factor override in \[0, 1\] for a -preset |
+| `-mtlx file` |  | write the \*.texture.yaml graph as a procedural MaterialX 1.39 file (.mtlx) an engine evaluates itself, in place of maps |
+| `-mtlx-shader shader` | `openpbr` | MaterialX surface shader of -mtlx: openpbr or standard\_surface |
 | `-name name` |  | base output name for map files and material (default preset name or model stem) |
 | `-normal file` |  | optional input baked tangent-space normal PNG file (blended via RNM) |
 | `-o dir` |  | output dir for PNG maps + \*.material.yaml (default out/\<name>), or output .glb \`file\` when a model input is given |

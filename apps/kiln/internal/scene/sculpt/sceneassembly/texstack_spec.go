@@ -2,6 +2,7 @@ package sceneassembly
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 
@@ -47,7 +48,17 @@ var textureFormat = sync.OnceValues(func() (*formspec.Format, error) {
 			"TextureDoc.size":                 {Default: "512", Doc: "N or [w,h], powers of two 64..4096"},
 			"TextureDoc.seed":                 {Doc: "added to -seed"},
 			"TextureDoc.palette":              {Doc: ".hex file every colour must be from"},
-			"TextureDoc.layers":               {Doc: "! unless strips"},
+			"TextureDoc.layers":               {Doc: "! unless strips or graph"},
+			"TextureDoc.graph":                {Doc: "in place of layers"},
+			"TextureGraph":                    {Doc: "Nodes read each other by name in any order; paint steps paint fields as layers do, in order; height names the field the normal map and occlusion derive from."},
+			"TextureGraph.nodes":              {Required: true},
+			"TextureNode":                     {Doc: "A field, shaped as a layer's is, or a vector."},
+			"TextureNode.name":                {Required: true},
+			"TextureNode.node":                {Required: true},
+			"TextureNode.space":               {Enum: texSpaces},
+			"TextureNode.op":                  {Enum: texVOps},
+			"TexturePaint":                    {Doc: "A layer's channel keys, painting field."},
+			"TexturePaint.field":              {Required: true},
 			"TextureDoc.strips":               {Doc: "trim sheet bands, top first, in place of layers"},
 			"TextureStrip.name":               {Required: true},
 			"TextureStrip.height":             {Required: true, Unit: "px", Doc: "power of two >= 64; heights add up to the sheet's"},
@@ -58,7 +69,7 @@ var textureFormat = sync.OnceValues(func() (*formspec.Format, error) {
 			"TextureDoc.metallic":             {Default: "0"},
 			"TextureDoc.bump":                 {Default: "1", Doc: "normal strength"},
 			"TextureDoc.occlusion":            {Default: "0", Doc: "AO from cavity"},
-			"TextureDoc.tone":                 {Doc: "layer shading a -basecolor input"},
+			"TextureDoc.tone":                 {Doc: "layer or node shading a -basecolor input"},
 			"TextureWear":                     {Doc: "Convex edges of a -curvature input."},
 			"TextureWear.roughness":           {Default: "0.3"},
 			"TextureWear.metallic":            {Doc: "file's"},
@@ -113,6 +124,19 @@ var textureFormat = sync.OnceValues(func() (*formspec.Format, error) {
 		{Name: "weave", Params: []formspec.Param{formspec.P("period", "32"), outputs(PatWeave, "height")}},
 		{Name: "sum", Params: []formspec.Param{formspec.PReq("of"), formspec.P("weights", "1s"), formspec.P("bias", "0")}, Doc: "bias+weights.of"},
 		{Name: "product", Params: []formspec.Param{formspec.PReq("of")}},
+	}
+	node := objs["TextureNode"]
+	node.Tag = "node"
+	node.Variants = []formspec.Variant{
+		{Name: texPatternNames[0], Aliases: append(slices.Clone(texPatternNames[1:]), "cells"), Doc: "a layer pattern and its keys; vector replaces its UV"},
+		{Name: "height", Aliases: []string{"slope", "curvature", "cavity"}, Params: []formspec.Param{formspec.PReq("of")}, Doc: "map of one field over the flat tile"},
+		{Name: "uv", Doc: "texture UV"},
+		{Name: "position", Aliases: []string{"normal"}, Params: []formspec.Param{formspec.P("space", "object")}},
+		{Name: "vector", Params: []formspec.Param{formspec.PReq("value")}},
+		{Name: "combine", Params: []formspec.Param{formspec.PReq("of")}, Doc: "three fields"},
+		{Name: "separate", Params: []formspec.Param{formspec.PReq("of"), {Name: "output", Default: "x", Type: formspec.Enum(texOutputs[PatSeparate]...)}}},
+		{Name: "vmath", Params: []formspec.Param{formspec.PReq("op"), formspec.PReq("of"), formspec.P("factor", "1")}, Doc: "dot, length, distance give a field"},
+		{Name: "noise3d", Aliases: []string{"fbm3d", "voronoi3d"}, Params: []formspec.Param{formspec.P("vector", "position"), formspec.P("frequency", "1"), {Name: "output", Default: "f1", Type: formspec.Enum(texOutputs[PatVoronoi3D]...), Doc: "voronoi3d"}}, Doc: "fbm3d takes octaves, lacunarity, gain"},
 	}
 	return &formspec.Format{
 		Name:  "texture",

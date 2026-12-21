@@ -23,6 +23,8 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmtlx"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportusd"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/gen/sceneterraingen"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemeshops"
@@ -33,7 +35,7 @@ import (
 var TextureCommand = &cliassemble2.Command{
 	Name:    "texture",
 	Args:    "[file.texture.yaml] [model-file]",
-	Summary: "Synthesize deterministic, tileable procedural PBR maps (BaseColor, Normal, packed ORM, Height and Emissive) and a *.material.yaml from a -preset or a *.texture.yaml layer stack, or apply them onto a 3D model .glb",
+	Summary: "Synthesize deterministic, tileable procedural PBR maps (BaseColor, Normal, packed ORM, Height and Emissive) and a *.material.yaml from a -preset or a *.texture.yaml layer stack or graph, apply them onto a 3D model .glb, or export a graph as a procedural MaterialX document",
 	Define:  defineTexture,
 }
 
@@ -70,6 +72,8 @@ func defineTexture(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		smartMaterialStr string
 		margin           int
 		applyTo          string
+		mtlxPath         string
+		mtlxShader       string
 		asJSON           bool
 	)
 	presetsHelp := strings.Join(sceneproctex.ProcTexPresets(), ", ")
@@ -105,6 +109,8 @@ func defineTexture(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.StringVar(&smartMaterialStr, "smart-material", "", "built-in 3D smart material `preset` for -bake-3d: "+smartHelp)
 	fs.IntVar(&margin, "margin", 4, "UV island dilation border in `texels` (0..64) for -bake-3d")
 	fs.StringVar(&applyTo, "apply-to", "", "optional output .glb `file` with the -bake-3d smart material or 3D texture applied directly onto a copy of the model")
+	fs.StringVar(&mtlxPath, "mtlx", "", "write the *.texture.yaml graph as a procedural MaterialX 1.39 `file` (.mtlx) an engine evaluates itself, in place of maps")
+	fs.StringVar(&mtlxShader, "mtlx-shader", sceneexportmtlx.MtlxOpenPBR, "MaterialX surface `shader` of -mtlx: "+strings.Join(sceneexportmtlx.MtlxShaders, " or "))
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -119,6 +125,9 @@ func defineTexture(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			} else {
 				return clicore.Usagef("texture takes at most one *.texture.yaml and one model file, got %q", args)
 			}
+		}
+		if mtlxPath != "" || set["mtlx-shader"] {
+			return runTextureMtlx(a, set, stackPath, inPath, mtlxPath, mtlxShader, asJSON)
 		}
 		if bake3DPath != "" {
 			return runTextureBake3D(a, set, climesh.TextureBake3DArgs{
@@ -543,6 +552,65 @@ func defineTexture(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		}
 		return a.Finish(asJSON, &doc, &doc.JSONResult)
 	}
+}
+
+// runTextureMtlx writes the texture graph at stackPath as a procedural MaterialX document of shader at path.
+func runTextureMtlx(a *cliassemble2.App, set map[string]bool, stackPath, inPath, path, shader string, asJSON bool) error {
+	if path == "" {
+		return clicore.Usagef("-mtlx-shader needs -mtlx <file>")
+	}
+	if stackPath == "" || inPath != "" {
+		return clicore.Usagef("-mtlx exports one *.texture.yaml graph and takes no model")
+	}
+	for name := range set {
+		if name != "mtlx" && name != "mtlx-shader" && name != "json" {
+			return clicore.Usagef("-%s does not apply to -mtlx, which writes only the MaterialX document", name)
+		}
+	}
+	if sceneexportmtlx.MtlxShaderDef(shader) == "" {
+		return clicore.Usagef("-mtlx-shader must be one of %s, got %q", strings.Join(sceneexportmtlx.MtlxShaders, ", "), shader)
+	}
+	doc := climesh.TextureResult{
+		JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "texture", Diagnostics: []diag.Diagnostic{}},
+		Texture:    stackPath,
+	}
+	raw, err := os.ReadFile(stackPath)
+	if err != nil {
+		return err
+	}
+	st, ds := sceneassembly.ParseTexture(stackPath, raw)
+	if len(ds) > 0 {
+		doc.Diagnostics = ds
+		return a.Finish(asJSON, &doc, &doc.JSONResult)
+	}
+	g, notes, err := sceneexportmtlx.TextureGraphMtlx(st, shader)
+	if err != nil {
+		return fmt.Errorf("%s: %w", stackPath, err)
+	}
+	name := st.Name
+	if name == "" {
+		name = climesh.TextureStem(stackPath)
+	}
+	data := sceneexportusd.EncodeMtlxGraph(name, g)
+	if err := sceneexportmtlx.ValidateMaterialX(data); err != nil {
+		return fmt.Errorf("%s: the MaterialX document does not validate: %w", stackPath, err)
+	}
+	if dir := filepath.Dir(path); dir != "" {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return err
+		}
+	}
+	if err := mediaexr.WriteFile(path, data); err != nil {
+		return err
+	}
+	doc.Mtlx, doc.Notes, doc.Bytes = path, notes, len(data)
+	if !asJSON {
+		fmt.Fprintln(a.Stdout, path)
+		for _, n := range notes {
+			fmt.Fprintln(a.Stdout, "note: "+n)
+		}
+	}
+	return a.Finish(asJSON, &doc, &doc.JSONResult)
 }
 
 func runTextureBake3D(a *cliassemble2.App, set map[string]bool, cfg climesh.TextureBake3DArgs) error {
