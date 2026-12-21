@@ -664,9 +664,15 @@ func BakeClothCache(built *scenemodel.Built, opts ClothBakeOptions) (*ClothBakeR
 		BoundsMax:       [3]float64{roundCloth6(bmax[0]), roundCloth6(bmax[1]), roundCloth6(bmax[2])},
 	}
 
+	// With a body the bake keys its frames at the body's clip times, so its clip ends exactly where the body's does.
+	var keyTimes []float64
+	if opts.Body != nil {
+		keyTimes = opts.Body.Times
+	}
+
 	switch norm.format {
 	case ClothBakeFormatMorph:
-		glbBytes, err := buildClothBakeMorphGLB(meshData, restPos32, restNorm32, framePos32, frameNorm32, norm.fps, clothExport)
+		glbBytes, err := buildClothBakeMorphGLB(meshData, restPos32, restNorm32, framePos32, frameNorm32, norm.fps, keyTimes, clothExport)
 		if err != nil {
 			return nil, fmt.Errorf("clothbake: export morph glb: %w", err)
 		}
@@ -1243,6 +1249,7 @@ func expandClothBakeFrame(m *clothBakeMesh, particles [][3]float64) ([]math3d.Ve
 	return pos32, nrm32, nrm64
 }
 
+// buildClothBakeMorphGLB writes one morph target per frame and a clip that keys frame i at i/fps, or at keyTimes[i] when keyTimes is set.
 func buildClothBakeMorphGLB(
 	meshData *clothBakeMesh,
 	restPos32 []math3d.Vec3,
@@ -1250,6 +1257,7 @@ func buildClothBakeMorphGLB(
 	framePos32 [][]math3d.Vec3,
 	frameNorm32 [][]math3d.Vec3,
 	fps int,
+	keyTimes []float64,
 	ex clothBakeExport,
 ) ([]byte, error) {
 	root := scene3d.NewNode("main")
@@ -1397,6 +1405,9 @@ func buildClothBakeMorphGLB(
 	values := make([]float32, nFrames*nFrames)
 	for fi := range nFrames {
 		times[fi] = float32(float64(fi) / float64(fps))
+		if keyTimes != nil {
+			times[fi] = float32(keyTimes[fi])
+		}
 		values[fi*nFrames+fi] = 1.0
 	}
 

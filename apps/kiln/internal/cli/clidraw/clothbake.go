@@ -232,6 +232,15 @@ func defineClothBake(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 			return err
 		}
 
+		doc.Body = res.Body
+		// writeBody reports the clip the cloth followed in the text output.
+		writeBody := func(w io.Writer) {
+			if res.Body != nil {
+				fmt.Fprintf(w, "clothbake: followed clip %q of the body (%d frames, %d capsules, pins on %s, max penetration %.4g m)\n",
+					res.Body.Clip, res.Stats.Frames, res.Body.Capsules, strings.Join(res.Body.PinJoints, ","), res.Body.MaxPenetration)
+			}
+		}
+
 		if asABC {
 			msc, err := clibakemaps.LoadGLBBytes(res.GLB, stem)
 			if err != nil {
@@ -251,10 +260,10 @@ func defineClothBake(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 			doc.Format, doc.File, doc.Bytes, doc.Stats, doc.Alembic = "abc", out, len(data), &statsCopy, &rep
 			return a.FinishReport(asJSON, &doc, &doc.JSONResult, func(w io.Writer) {
 				fmt.Fprintf(w, "clothbake: wrote %s (%d bytes, abc, %d frames @ %d fps, %d verts, pin=%s)\n", out, len(data), rep.Frames, rep.FPS, rep.Vertices, res.Stats.Pin)
+				writeBody(w)
 			})
 		}
 
-		doc.Body = res.Body
 		if fmtMode == authormorph.ClothBakeFormatMorph {
 			glb := res.GLB
 			if simBones > 0 {
@@ -262,7 +271,12 @@ func defineClothBake(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 				if err != nil {
 					return fmt.Errorf("clothbake: read the morph bake back: %w", err)
 				}
-				sb, err := sceneclothproxy.BakeSimBones(msc.Built, sceneclothproxy.SimBonesOptions{Bones: simBones, FPS: res.Stats.FPS, Frames: res.Stats.Frames})
+				// Without a body the bake keys frame i at i/fps, so sampling it frame for frame needs the count; with one its last frame sits at the clip's end, which simbones keys by itself.
+				sbOpts := sceneclothproxy.SimBonesOptions{Bones: simBones, FPS: res.Stats.FPS}
+				if res.Body == nil {
+					sbOpts.Frames = res.Stats.Frames
+				}
+				sb, err := sceneclothproxy.BakeSimBones(msc.Built, sbOpts)
 				if err != nil {
 					return fmt.Errorf("clothbake -simbones: %w", err)
 				}
@@ -291,10 +305,7 @@ func defineClothBake(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 				}
 				fmt.Fprintf(w, "clothbake: wrote %s (%d bytes, %s @ %d fps%s, %d verts, pin=%s)\n",
 					glbPath, len(glb), kind, res.Stats.FPS, loopTag, res.Stats.Vertices, res.Stats.Pin)
-				if res.Body != nil {
-					fmt.Fprintf(w, "clothbake: followed clip %q of the body (%d frames, %d capsules, pins on %s, max penetration %.4g m)\n",
-						res.Body.Clip, res.Stats.Frames, res.Body.Capsules, strings.Join(res.Body.PinJoints, ","), res.Body.MaxPenetration)
-				}
+				writeBody(w)
 			})
 		}
 
@@ -343,6 +354,7 @@ func defineClothBake(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 			}
 			fmt.Fprintf(w, "clothbake: wrote VAT bundle to %s (%d verts, %d frames @ %d fps%s, %dx%d 16-bit, pin=%s)\n",
 				bundleDir, res.Stats.Vertices, res.Stats.Frames, res.Stats.FPS, loopTag, res.VATMetadata.TexWidth, res.VATMetadata.TexHeight, res.Stats.Pin)
+			writeBody(w)
 		})
 	}
 }
