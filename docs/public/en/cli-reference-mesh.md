@@ -18633,6 +18633,31 @@ kiln meshdeform [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-strength factor` | `1` | blend factor in \[0, 1\] between the input and the full deformation |
 | `-vgroup channel` |  | limit the deformation by a per-vertex weight channel: joint:\<name> (that joint's skin weights) or color:r\|g\|b\|a (a COLOR\_0 channel) |
 
+## kiln meshsculpt
+
+Sculpt an existing mesh with brush strokes: draw, clay, inflate, crease, grab, flatten, smooth or pinch along world-space polylines, with falloff curves, mirror symmetry, front-face and connected masks, and local splitting of the triangles a stroke stretches.
+
+```sh
+kiln meshsculpt [flags] <model.glb|.gltf|.obj|.stl>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-brush brush` | `draw` | brush: draw (raise along the area normal), clay (build up to a plane above the area), inflate (push along each vertex normal), crease (cut a groove and pinch it sharp), grab (drag from the first point to the last), flatten (toward the area plane), smooth (toward the neighbours' mean), pinch (toward the stroke) |
+| `-connected` |  | only move vertices joined to the surface under the stamp centre by edges inside the radius, so a stroke leaves nearby separate parts alone |
+| `-falloff curve` | `smooth` | falloff curve from the stamp centre to its radius: smooth, sphere, root, sharp, linear or constant |
+| `-front-faces` |  | only move vertices whose normal faces the same way as the surface under the stamp centre, so a stroke on one side of a thin part leaves the other side alone |
+| `-invert` |  | reverse draw, clay, inflate, crease, flatten and pinch (push in, carve, deflate, raise a ridge, exaggerate relief, spread) |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-triangles N` |  | cap on the triangles -remesh may grow the model to (N; 0 means four times the input); the JSON says remeshCapped when it stops there |
+| `-o file` |  | output GLB file (required) |
+| `-radius metres` | `0.05` | brush radius in metres for points that give none (> 0) |
+| `-remesh ratio` |  | split every edge a stroke stretches beyond this ratio of the input's local edge length (in (1, 10\]; 0 keeps the topology), so drawn-out areas keep their detail; refused on skinned parts |
+| `-spacing fraction` | `0.25` | distance between stamps along a stroke as a fraction of the radius in (0, 1\]; a stroke applies about its strength wherever it passes, however densely it is stamped |
+| `-strength strength` |  | brush strength for points that give none (> 0): how far a stroke moves the surface as a fraction of the radius for draw, inflate and crease's depth, clay's height, the fraction of the way to the target for flatten, smooth and pinch, and of the drag for grab; at most 1 for clay, crease, flatten, smooth and pinch (default 0.5, 1 for grab) |
+| `-stroke polyline` |  | world-space polyline of x,y,z points separated by semicolons or spaces, each optionally x,y,z,radius or x,y,z,radius,strength (repeatable; required); a stamp centre within its radius of the surface moves onto the nearest point of it, and one farther off does nothing |
+| `-symmetry axes` |  | mirror every stamp across the world planes through the origin normal to these axes: any of x, y and z |
+
 ## kiln meshcache
 
 Apply a PC2 or MDD vertex cache to a model as Blender's Mesh Cache modifier does, as morph targets and a weights clip or one evaluated frame, or export a model's animation to PC2, MDD or an Alembic geometry cache.

@@ -12,5 +12,6 @@ var Commands = []*clikit.Command{
 	MeshscooterCommand,
 	MeshscoreboardCommand,
 	MeshscrewCommand,
+	MeshsculptCommand,
 	MeshscytheCommand,
 }
