@@ -781,6 +781,16 @@ func TestCharacterSourceAndGame(t *testing.T) {
 	if b := c.Parts.Body; b == nil || b.Template != "anime-female" {
 		t.Errorf("parts.body = %+v, want the anime-female template", b)
 	}
+	c, ds = ParseCharacter(file, []byte("version: 1\nname: Chibi\nsource:\n  mesh: mv.glb\n  views: {front: front.png, back: back.png}\nparts:\n  body: {template: anime-chibi}\n"))
+	if len(ds) > 0 {
+		t.Fatal(ds)
+	}
+	if b := c.Parts.Body; b == nil || b.Template != "anime-chibi" {
+		t.Errorf("parts.body = %+v, want the anime-chibi template", b)
+	}
+	if _, ds := ParseCharacter(file, []byte("version: 1\nname: Bad\nsource:\n  mesh: mv.glb\n  views: {front: front.png, back: back.png}\nparts:\n  body: {template: giant-mech}\n")); len(ds) == 0 || !strings.Contains(ds[0].Message, "giant-mech") {
+		t.Errorf("unknown body template: %v", ds)
+	}
 	hair := "version: 1\nname: Healer\nsource:\n  mesh: mv.glb\n  views: {front: front.png, back: back.png}\nparts:\n  face: {}\n  hair: [{kind: fringe}, {kind: back}]\n"
 	c, ds = ParseCharacter(file, []byte(hair))
 	if len(ds) > 0 {

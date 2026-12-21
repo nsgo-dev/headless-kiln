@@ -1,0 +1,3 @@
+### Added
+- `anime-chibi` basebody template (`kiln rig -body -body-template anime-chibi` and `parts.body.template: anime-chibi` in `*.character.yaml`) with 2.2–2.5 head-to-height proportions, clean neutral A-pose arms, chibi face fitting, and full VRM humanoid rig coverage (#2765)
+- Compact skeleton remapping and deterministic skin-weight folding via `kiln rig -remap <map.remap.yaml>` and `kiln spec rigremap` (`scenelod.RemapSkeletonGLB`), folding source humanoid and spring-chain weights onto custom target hierarchies with top-4 normalized influences while preserving separate primitives, unlit/double-sided/PBR materials, and facial morph targets (#2765)

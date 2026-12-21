@@ -534,12 +534,21 @@ func (f *fitter) placeLegs() {
 		if len(depths) > 0 {
 			slices.Sort(depths)
 			shin := float64(depths[len(depths)/2])
-			for j := f.j0; j < f.j0+legLen/2; j++ {
-				_, _, d0, n0 := f.legStats(j, s)
-				_, _, d1, n1 := f.legStats(j+1, s)
-				if n0 > 0 && n1 > 0 && float64(d0) <= 1.3*shin && float64(d1) <= 1.3*shin {
-					ankleJ = j
-					break
+			// Find the deepest layer of the foot near the sole so rounded soles whose bottom voxel is narrower than 1.3*shin still register before the narrowing at the ankle.
+			footPeakJ, footPeakD := -1, 0
+			for j := f.j0; j <= f.j0+legLen/4; j++ {
+				if _, _, d, n := f.legStats(j, s); n > 0 && d > footPeakD {
+					footPeakJ, footPeakD = j, d
+				}
+			}
+			if footPeakJ >= 0 && float64(footPeakD) > 1.3*shin {
+				for j := footPeakJ + 1; j < f.j0+legLen/2; j++ {
+					_, _, d0, n0 := f.legStats(j, s)
+					_, _, d1, n1 := f.legStats(j+1, s)
+					if n0 > 0 && n1 > 0 && float64(d0) <= 1.3*shin && float64(d1) <= 1.3*shin {
+						ankleJ = j
+						break
+					}
 				}
 			}
 		}

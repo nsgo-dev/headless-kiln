@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animbvh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/basebody"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
@@ -99,6 +100,9 @@ func (p *CharacterRun) rigStep() (clicore.CharacterStep, error) {
 	if p.C.Parts.Body != nil {
 		front, back := gen.ViewPath(p.viewsDir, "front"), gen.ViewPath(p.viewsDir, "back")
 		args = append(args, "-body", "-body-front", front, "-body-back", back)
+		if t := p.C.Parts.Body.Template; t != "" && t != basebody.TemplateAnimeFemale {
+			args = append(args, "-body-template", t)
+		}
 		if len(p.C.Parts.Outfit) > 0 {
 			args = append(args, "-outfit", strings.Join(p.C.Parts.Outfit, ","))
 			if p.C.Parts.OutfitFit != "" {

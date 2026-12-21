@@ -19,6 +19,8 @@ type Skeleton struct {
 	Hand [2]HandFrame
 	// Height is the landmarks' height from the soles to the top of the head.
 	Height float64
+	// Template names the body template this skeleton was built for (TemplateAnimeFemale when empty).
+	Template string
 }
 
 // HandFrame is a hand's axes at rest.
@@ -107,6 +109,8 @@ const HandTurn = 1.2
 type SkeletonOptions struct {
 	// HandTurn is how far each hand turns its back toward the front, in radians.
 	HandTurn float64
+	// Template names the body template whose hand proportions are used (TemplateAnimeFemale when empty).
+	Template string
 }
 
 // NewSkeleton is NewSkeletonWith the default options.
@@ -114,14 +118,24 @@ func NewSkeleton(lm map[string]V3) (*Skeleton, error) {
 	return NewSkeletonWith(lm, SkeletonOptions{HandTurn: HandTurn})
 }
 
+// NewSkeletonFor is NewSkeletonWith the default HandTurn for template.
+func NewSkeletonFor(template string, lm map[string]V3) (*Skeleton, error) {
+	return NewSkeletonWith(lm, SkeletonOptions{HandTurn: HandTurn, Template: template})
+}
+
 // NewSkeletonWith places the full skeleton on landmarks, by package autorig's names (LandmarkNames): the torso, arm and leg joints on them, UpperChest part way from the chest to the neck, the toes at the ball of the foot, and each finger by the hand's proportions from its wrist and fingertip.
 func NewSkeletonWith(lm map[string]V3, o SkeletonOptions) (*Skeleton, error) {
+	tmpl, err := normalizeTemplate(o.Template)
+	if err != nil {
+		return nil, err
+	}
+	st := styleFor(tmpl)
 	for _, n := range LandmarkNames {
 		if _, ok := lm[n]; !ok {
 			return nil, fmt.Errorf("basebody: no %s landmark", n)
 		}
 	}
-	s := &Skeleton{}
+	s := &Skeleton{Template: tmpl}
 	addJ := func(name, parent string, p V3) {
 		pi := -1
 		if parent != "" {
@@ -155,7 +169,7 @@ func NewSkeletonWith(lm map[string]V3, o SkeletonOptions) (*Skeleton, error) {
 			addJ(side+"Thumb"+ThumbSegments[i], parent, f)
 		}
 		for fi, name := range Fingers {
-			for i, f := range fingerJoints(wrist, hf, fingerShapes[fi]) {
+			for i, f := range fingerJoints(wrist, hf, st.fingers[fi], st.palmLength, st.fingerCurl) {
 				parent := side + "Hand"
 				if i > 0 {
 					parent = side + name + FingerSegments[i-1]
@@ -214,21 +228,21 @@ func curl(d V3, hf HandFrame, a float64) V3 {
 }
 
 // fingerPolyline is a finger's points from its base to its tip: its three joints and the tip.
-func fingerPolyline(wrist V3, hf HandFrame, f fingerShape) [4]V3 {
+func fingerPolyline(wrist V3, hf HandFrame, f fingerShape, pLen, baseCurl float64) [4]V3 {
 	var out [4]V3
-	p := handPoint(wrist, hf, palmLength, f.across, 0)
+	p := handPoint(wrist, hf, pLen, f.across, 0)
 	d := fingerDir(hf, f.spread)
 	out[0] = p
 	for i := range 3 {
-		d = curl(d, hf, fingerCurl+f.curl)
+		d = curl(d, hf, baseCurl+f.curl)
 		p = add(p, scale(d, f.length*fingerSplit[i]*hf.Length))
 		out[i+1] = p
 	}
 	return out
 }
 
-func fingerJoints(wrist V3, hf HandFrame, f fingerShape) [3]V3 {
-	pl := fingerPolyline(wrist, hf, f)
+func fingerJoints(wrist V3, hf HandFrame, f fingerShape, pLen, baseCurl float64) [3]V3 {
+	pl := fingerPolyline(wrist, hf, f, pLen, baseCurl)
 	return [3]V3{pl[0], pl[1], pl[2]}
 }
 

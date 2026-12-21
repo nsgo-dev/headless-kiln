@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animbvh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animimport"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/autorig"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble3"
@@ -1056,5 +1057,190 @@ func TestRigBodyTemplateHands(t *testing.T) {
 		if code, _, _ := clitest1.RunCapture(t, append([]string{"rig", path, "-o", filepath.Join(dir, "bad.glb")}, flags...)...); code != clicore.ExitUsage {
 			t.Errorf("rig %v: exit %d, want a usage error", flags, code)
 		}
+	}
+}
+
+// TestRigAnimeChibiBody verifies rigging a chibi figure with -body -body-template anime-chibi
+// and checks rigcheck -humanoid -strict, check -pbr-ranges, and flag usage errors.
+func TestRigAnimeChibiBody(t *testing.T) {
+	dir := t.TempDir()
+	path := clitest4.ChibiRigSource(t, dir, true)
+
+	for _, flags := range [][]string{{"-body-template", "anime-chibi"}, {"-body", "-body-template", "unknown-body"}} {
+		if code, _, _ := clitest1.RunCapture(t, append([]string{"rig", path, "-o", filepath.Join(dir, "bad.glb")}, flags...)...); code != clicore.ExitUsage {
+			t.Errorf("rig %v: exit %d, want usage error", flags, code)
+		}
+	}
+
+	rigged, rr := clitest4.RigModel(t, dir, path, "-body", "-body-template", "anime-chibi")
+	if rr.Body == nil || rr.Body.Joints < 52 || rr.MaxInfluences > 4 {
+		t.Fatalf("chibi body rig report = %+v (body=%+v)", rr.AutoRigReport, rr.Body)
+	}
+	// Verify kiln rigcheck -humanoid -strict passes with full humanoid coverage.
+	code, out, stderr := clitest1.RunCapture(t, "rigcheck", rigged, "-humanoid", "-strict", "-json")
+	if code != clicore.ExitOK {
+		t.Fatalf("rigcheck -humanoid -strict: exit %d\n%s\n%s", code, out, stderr)
+	}
+	var rc struct {
+		Status           animbvh.RigCheckStatus       `json:"status"`
+		Joints           int                          `json:"joints"`
+		HumanoidCoverage *animbvh.RigHumanoidCoverage `json:"humanoidCoverage"`
+	}
+	clitest1.DecodeOne(t, out, &rc)
+	if rc.Status != animbvh.RigCheckStatusOK || rc.HumanoidCoverage == nil || rc.HumanoidCoverage.CoreMapped != rc.HumanoidCoverage.CoreTotal {
+		t.Errorf("rigcheck = %+v, want status=ok and full core humanoid coverage", rc)
+	}
+	// Verify kiln check -pbr-ranges passes cleanly.
+	code, out, stderr = clitest1.RunCapture(t, "check", rigged, "-pbr-ranges", "-json")
+	if code != clicore.ExitOK {
+		t.Fatalf("check -pbr-ranges: exit %d\n%s\n%s", code, out, stderr)
+	}
+	var chk clicore.JSONResult
+	clitest1.DecodeOne(t, out, &chk)
+	if diag.HasErrors(chk.Diagnostics) {
+		t.Errorf("check -pbr-ranges diagnostics = %+v", chk.Diagnostics)
+	}
+}
+
+// TestRigRemapCompactSkeleton exercises kiln rig -remap end-to-end on a chibi VRM + skirt-chain
+// rig with facial morph targets, folding it to a compact 13-joint skeleton and verifying
+// determinism, rigcheck -strict, and preservation of primitives, materials, and morph targets.
+func TestRigRemapCompactSkeleton(t *testing.T) {
+	dir := t.TempDir()
+	path := clitest4.ChibiRigSource(t, dir, true)
+	rigged, _ := clitest4.RigModel(t, dir, path, "-body", "-body-template", "anime-chibi", "-outfit", "skirt", "-chains", "skirt")
+
+	// Add facial morph targets so we confirm -remap preserves them byte-for-byte.
+	faced := filepath.Join(dir, "chibi-faced.glb")
+	if code, st, stderr := clitest1.RunCapture(t, "mesh", rigged, "-add-shapes", "visemes", "-o", faced, "-json"); code != clicore.ExitOK {
+		t.Fatalf("mesh -add-shapes visemes: exit %d\n%s\n%s", code, st, stderr)
+	}
+
+	remapPath := clitest1.WriteTestFile(t, filepath.Join(dir, "kaji13.remap.yaml"), `version: 1
+skinName: Kaji13
+unmapped: inherit
+identityRotation: true
+joints:
+  - name: coat
+    pivotFrom: Hips
+    sources: [Hips, Spine]
+  - name: head
+    parent: coat
+    pivotFrom: Head
+    sources: [Neck, Head, "Hair*"]
+  - name: mantle
+    parent: coat
+    pivotFrom: Chest
+    sources: [Chest, UpperChest, LeftShoulder, RightShoulder]
+  - name: armL
+    parent: coat
+    pivotFrom: LeftUpperArm
+    sources: [LeftUpperArm]
+  - name: cuffL
+    parent: armL
+    pivotFrom: LeftLowerArm
+    sources: [LeftLowerArm, LeftHand, "Left*Thumb*", "Left*Index*", "Left*Middle*", "Left*Ring*", "Left*Little*"]
+  - name: armR
+    parent: coat
+    pivotFrom: RightUpperArm
+    sources: [RightUpperArm]
+  - name: cuffR
+    parent: armR
+    pivotFrom: RightLowerArm
+    sources: [RightLowerArm, RightHand, "Right*Thumb*", "Right*Index*", "Right*Middle*", "Right*Ring*", "Right*Little*"]
+  - name: legL
+    parent: coat
+    pivotFrom: LeftUpperLeg
+    sources: [LeftUpperLeg]
+  - name: bootL
+    parent: legL
+    pivotFrom: LeftLowerLeg
+    sources: [LeftLowerLeg, LeftFoot, LeftToes]
+  - name: legR
+    parent: coat
+    pivotFrom: RightUpperLeg
+    sources: [RightUpperLeg]
+  - name: bootR
+    parent: legR
+    pivotFrom: RightLowerLeg
+    sources: [RightLowerLeg, RightFoot, RightToes]
+  - name: sashL
+    parent: coat
+    pivotFrom: Skirt1_root
+    sources: ["Skirt[0-3]_*"]
+  - name: sashR
+    parent: coat
+    pivotFrom: Skirt5_root
+    sources: ["/^Skirt[4-7]_/"]
+`)
+
+	// -remap cannot be combined with -map-out.
+	if code, _, _ := clitest1.RunCapture(t, "rig", faced, "-remap", remapPath, "-map-out", filepath.Join(dir, "m.yaml"), "-o", filepath.Join(dir, "bad.glb")); code != clicore.ExitUsage {
+		t.Errorf("rig -remap -map-out: exit %d, want usage error", code)
+	}
+
+	out1 := filepath.Join(dir, "kaji13-a.glb")
+	code, st, stderr := clitest1.RunCapture(t, "rig", faced, "-remap", remapPath, "-o", out1, "-json")
+	if code != clicore.ExitOK {
+		t.Fatalf("rig -remap: exit %d\n%s\n%s", code, st, stderr)
+	}
+	var rr clitintmask.RigResult
+	clitest1.DecodeOne(t, st, &rr)
+	if rr.Remap == nil || rr.Remap.TargetJoints != 13 || rr.Remap.MaxInfluences > 4 || !rr.Remap.IdentityRotation {
+		t.Fatalf("remap report = %+v", rr.Remap)
+	}
+
+	// Deterministic second run.
+	out2 := filepath.Join(dir, "kaji13-b.glb")
+	if code, st, stderr := clitest1.RunCapture(t, "rig", faced, "-remap", remapPath, "-o", out2, "-json"); code != clicore.ExitOK {
+		t.Fatalf("rig -remap second run: exit %d\n%s\n%s", code, st, stderr)
+	}
+	b1, err := os.ReadFile(out1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b2, err := os.ReadFile(out2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(b1, b2) {
+		t.Error("two kiln rig -remap runs differ")
+	}
+
+	// Morph targets and multiple materials must survive remapping.
+	srcJSON := clitest3.GlbDocJSON(t, faced)
+	dstJSON := clitest3.GlbDocJSON(t, out1)
+	if len(dstJSON["materials"].([]any)) != len(srcJSON["materials"].([]any)) {
+		t.Errorf("materials count changed: got %d, want %d", len(dstJSON["materials"].([]any)), len(srcJSON["materials"].([]any)))
+	}
+	countMorphs := func(doc map[string]any) int {
+		n := 0
+		for _, m := range doc["meshes"].([]any) {
+			for _, p := range m.(map[string]any)["primitives"].([]any) {
+				if ts, ok := p.(map[string]any)["targets"].([]any); ok {
+					n += len(ts)
+				}
+			}
+		}
+		return n
+	}
+	if got, want := countMorphs(dstJSON), countMorphs(srcJSON); got == 0 || got != want {
+		t.Errorf("morph targets = %d, want %d (>0)", got, want)
+	}
+
+	// Validate remapped GLB with kiln rigcheck -strict.
+	code, st, stderr = clitest1.RunCapture(t, "rigcheck", out1, "-strict", "-json")
+	if code != clicore.ExitOK {
+		t.Fatalf("rigcheck -strict on remapped GLB: exit %d\n%s\n%s", code, st, stderr)
+	}
+	var rc struct {
+		Status              animbvh.RigCheckStatus  `json:"status"`
+		Joints              int                     `json:"joints"`
+		MaxActiveInfluences int                     `json:"maxActiveInfluences"`
+		Issues              []animbvh.RigCheckIssue `json:"issues"`
+	}
+	clitest1.DecodeOne(t, st, &rc)
+	if rc.Status != animbvh.RigCheckStatusOK || rc.Joints != 13 || rc.MaxActiveInfluences > 4 {
+		t.Errorf("rigcheck remapped = %+v, want status=ok, joints=13, maxActiveInfluences<=4", rc)
 	}
 }

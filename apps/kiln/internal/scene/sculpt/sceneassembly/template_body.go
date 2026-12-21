@@ -35,6 +35,8 @@ var rigChainJoint = regexp.MustCompile(`^(Hair|Skirt)\d+_(\d+|root)$`)
 
 // TemplateBodyOptions steer AddTemplateBody.
 type TemplateBodyOptions struct {
+	// Template names the basebody template to build (basebody.TemplateAnimeFemale when empty, or basebody.TemplateAnimeChibi).
+	Template string
 	// Landmarks are the rig's landmarks by package autorig's names, in the rig's frame: the skeleton the body is built on.
 	Landmarks map[string][3]float64
 	// Front and Back are the concept's front and back views; with them the body's visible skin is fitted to the concept's, without them it keeps the template's proportions.

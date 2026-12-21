@@ -13,8 +13,11 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
-// handPerHead is the shortest hand, wrist to fingertip, of the head's height above the neck joint: about 0.8 of the face's height in the anime style the template draws.
-const HandPerHead = 0.35
+// HandPerHead is the shortest hand, wrist to fingertip, of the head's height above the neck joint: about 0.8 of the face's height in the anime style the template draws; ChibiHandPerHead is the compact share for anime-chibi's larger cranium.
+const (
+	HandPerHead      = 0.35
+	ChibiHandPerHead = 0.17
+)
 
 // BodyFitReport is how the template body's visible skin matches the concept's: in each view, below the head joint, the skin the model shows against the skin the concept shows, at the concept's own resolution once registered on the model's whole silhouette.
 type BodyFitReport struct {
