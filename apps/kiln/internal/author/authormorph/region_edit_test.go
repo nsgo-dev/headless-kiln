@@ -382,3 +382,49 @@ func TestRegionEditTransformedNode(t *testing.T) {
 		t.Fatalf("mirrored extrude has %d open edges", open)
 	}
 }
+
+func TestRegionEditCarriesMorphTargets(t *testing.T) {
+	sel, _ := ParseFaceSelector(rgnTestPatch)
+	for _, opts := range []RegionEditOptions{
+		{Operation: RegionExtrude, Faces: sel, Depth: 1},
+		{Operation: RegionInset, Faces: sel, Width: 0.25, Depth: -0.3},
+	} {
+		b := rgnTestBuilt(rgnTestGridBox(5))
+		d := b.Drawables[0]
+		lift := make([]math3d.Vec3, len(d.Parts[0].Mesh.Positions))
+		for i, p := range d.Parts[0].Mesh.Positions {
+			lift[i] = math3d.Vec3{Z: p.X}
+		}
+		if err := d.SetMorphTargets(0, []scenemodel.MorphTarget{{Name: "lift", Positions: lift}}); err != nil {
+			t.Fatal(err)
+		}
+		if err := d.SetMorphWeights([]float32{0.5}); err != nil {
+			t.Fatal(err)
+		}
+		before := len(d.Parts[0].Mesh.Positions)
+		if _, err := RegionEditBuilt(b, opts); err != nil {
+			t.Fatal(err)
+		}
+		m := d.Parts[0].Mesh
+		if len(m.Positions) == before {
+			t.Fatalf("%s: vertex count unchanged, the test needs an edit that adds vertices", opts.Operation)
+		}
+		targets := d.MorphTargets(0)
+		if len(targets) != 1 || targets[0].Name != "lift" || len(targets[0].Positions) != len(m.Positions) {
+			t.Fatalf("%s: morph targets %d, want lift with %d deltas", opts.Operation, len(targets), len(m.Positions))
+		}
+		// The inset moves outline corners inward in x, so compare against the vertex's source x: a moved or wall vertex keeps its corner's delta, and every corner of this patch has |x| <= 1.5.
+		for i, p := range m.Positions {
+			dz := float64(targets[0].Positions[i].Z)
+			if opts.Operation == RegionExtrude && math.Abs(dz-float64(p.X)) > 1e-6 {
+				t.Fatalf("%s: vertex %d at x=%v has morph delta %v", opts.Operation, i, p.X, dz)
+			}
+			if opts.Operation == RegionInset && math.Abs(dz-float64(p.X)) > 0.25*math.Sqrt2+1e-6 {
+				t.Fatalf("%s: vertex %d at x=%v has morph delta %v, not its source corner's", opts.Operation, i, p.X, dz)
+			}
+		}
+		if w := d.MorphWeights(); len(w) != 1 || w[0] != 0.5 {
+			t.Fatalf("%s: morph weights %v, want [0.5]", opts.Operation, w)
+		}
+	}
+}
