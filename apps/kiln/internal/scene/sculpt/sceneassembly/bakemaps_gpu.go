@@ -30,7 +30,7 @@ const (
 	bakeGPURayBytes = 48
 	// bakeGPULanes is how many texels one worker keeps in flight, each waiting on its own batch of rays.
 	bakeGPULanes = 512
-	// bakeGPUSlack widens, relative to a BVH's size and distance from the origin, the boxes and ray intervals the shader tests in float32, and bakeGPUBarySlack its barycentric bounds, so it misses no hit the CPU finds in float64; every hit it picks is checked again on the CPU.
+	// bakeGPUSlack widens, relative to a BVH's size, the boxes and ray intervals the shader tests in float32, and bakeGPUBarySlack its barycentric bounds, so it misses almost no hit the CPU finds in float64; every hit it picks is checked again on the CPU. Positions reach the shader relative to the BVH's centre, so their float32 error scales with the BVH's size wherever it sits.
 	bakeGPUSlack     = 1e-6
 	bakeGPUBarySlack = 1e-4
 	// bakeGPUTieSlack is, relative like bakeGPUSlack, how close the shader's float32 distances of two candidate triangles may come before it flags the closest hit as a tie, which the CPU then breaks by traversing in float64.
@@ -125,17 +125,23 @@ fn fs_main(@builtin(position) p: vec4<f32>) -> @location(0) vec4<f32> {
 }
 `
 
-// bakeGPU traces a bake's rays on the hardware GPU. A fragment shader traverses each ray's BVH in float32 with a little slack and reports the triangle it picks; the CPU intersects that triangle again in float64 and keeps it when it agrees, and traverses the BVH itself when it does not, and also when the shader flags a tie between candidates closer than its float32 precision, so every hit the GPU reports is the hit the CPU's traversal finds. Only a hit the shader misses can differ from a -device cpu bake.
+// bakeGPU traces a bake's rays on the hardware GPU. A fragment shader traverses each ray's BVH in float32 with a little slack and reports the triangle it picks; the CPU intersects that triangle again in float64 and keeps it when it agrees, and traverses the BVH itself when it does not, and also when the shader flags a tie between candidates closer than its float32 precision, so a hit the GPU reports differs from a -device cpu bake's only when float32 error makes the shader miss the CPU's closest triangle, as at a ray grazing it or its edge, and report one behind it or none.
 type bakeGPU struct {
 	hw      *gpu.HardwareRenderer
 	dev     *gpu.Device
-	roots   map[*BakeBVH]float32
+	roots   map[*BakeBVH]bakeGPURoot
 	geom    *gpu.Buffer
 	rays    *gpu.Buffer
 	layout  *gpu.BindGroupLayout
 	group   *gpu.BindGroup
 	pipe    *gpu.Pipeline
 	targets []*gpu.Texture // hit textures 1, 2, 4, ... bakeGPURows rows high
+}
+
+// bakeGPURoot is where a BVH's header sits in the tree, and the centre its positions are stored relative to.
+type bakeGPURoot struct {
+	index  float32
+	center [3]float64
 }
 
 // newBakeGPU uploads bvhs to hw and prepares the traversal, taking over hw: it is closed on failure and by close.
@@ -220,15 +226,15 @@ func (g *bakeGPU) close() {
 	g.hw.Close()
 }
 
-// bakeGPUTree lays bvhs out as one array of vec4s for bakeGPUWGSL, returning each BVH's header index. A header is (end, slack, barycentric slack, tie slack); its nodes follow in preorder as (min - slack, index past the subtree) and (max + slack, triangle count), each leaf followed by its triangles as (v0, index into Tris), (e1, 0) and (e2, 0), so a ray that misses a box jumps past the whole subtree.
-func bakeGPUTree(bvhs []*BakeBVH) ([]byte, map[*BakeBVH]float32, error) {
+// bakeGPUTree lays bvhs out as one array of vec4s for bakeGPUWGSL, returning each BVH's header index and the centre its positions are relative to. A header is (end, slack, barycentric slack, tie slack); its nodes follow in preorder as (min - slack, index past the subtree) and (max + slack, triangle count), each leaf followed by its triangles as (v0, index into Tris), (e1, 0) and (e2, 0), so a ray that misses a box jumps past the whole subtree.
+func bakeGPUTree(bvhs []*BakeBVH) ([]byte, map[*BakeBVH]bakeGPURoot, error) {
 	var buf []byte
 	vec4 := func(x, y, z, w float64) {
 		for _, f := range [4]float64{x, y, z, w} {
 			buf = binary.LittleEndian.AppendUint32(buf, math.Float32bits(float32(f)))
 		}
 	}
-	roots := make(map[*BakeBVH]float32, len(bvhs))
+	roots := make(map[*BakeBVH]bakeGPURoot, len(bvhs))
 	for _, b := range bvhs {
 		if _, ok := roots[b]; ok {
 			continue
@@ -236,23 +242,22 @@ func bakeGPUTree(bvhs []*BakeBVH) ([]byte, map[*BakeBVH]float32, error) {
 		if len(b.Tris) >= bakeGPUMaxIndex-1 {
 			return nil, nil, fmt.Errorf("the high-poly mesh has %d triangles, more than the GPU traversal indexes", len(b.Tris))
 		}
-		reach := b.Diag
-		for k := range 3 {
-			reach = max(reach, math.Abs(b.MinB[k]), math.Abs(b.MaxB[k]))
-		}
-		slack := bakeGPUSlack * max(reach, 1e-4)
+		// Storing positions relative to the centre keeps their float32 error to the BVH's size, which far from the origin would otherwise swamp a grazing ray's barycentric slack.
+		c := [3]float64{(b.MinB[0] + b.MaxB[0]) / 2, (b.MinB[1] + b.MaxB[1]) / 2, (b.MinB[2] + b.MaxB[2]) / 2}
+		reach := max(b.Diag, 1e-4)
+		slack := bakeGPUSlack * reach
 		root := len(buf) / 16
-		vec4(0, slack, bakeGPUBarySlack, bakeGPUTieSlack*max(reach, 1e-4))
+		vec4(0, slack, bakeGPUBarySlack, bakeGPUTieSlack*reach)
 		var visit func(int)
 		visit = func(ni int) {
 			n := &b.Nodes[ni]
 			at := len(buf)
-			vec4(n.MinB[0]-slack, n.MinB[1]-slack, n.MinB[2]-slack, 0)
-			vec4(n.MaxB[0]+slack, n.MaxB[1]+slack, n.MaxB[2]+slack, float64(n.Count))
+			vec4(n.MinB[0]-c[0]-slack, n.MinB[1]-c[1]-slack, n.MinB[2]-c[2]-slack, 0)
+			vec4(n.MaxB[0]-c[0]+slack, n.MaxB[1]-c[1]+slack, n.MaxB[2]-c[2]+slack, float64(n.Count))
 			if n.Count > 0 {
 				for _, ti := range b.TriIndices[n.Left : n.Left+n.Count] {
 					t := &b.Tris[ti]
-					vec4(t.V0[0], t.V0[1], t.V0[2], float64(ti))
+					vec4(t.V0[0]-c[0], t.V0[1]-c[1], t.V0[2]-c[2], float64(ti))
 					vec4(t.E1[0], t.E1[1], t.E1[2], 0)
 					vec4(t.E2[0], t.E2[1], t.E2[2], 0)
 				}
@@ -269,7 +274,7 @@ func bakeGPUTree(bvhs []*BakeBVH) ([]byte, map[*BakeBVH]float32, error) {
 		if len(buf)/16 >= bakeGPUMaxIndex {
 			return nil, nil, errors.New("the high-poly BVH is larger than the GPU traversal indexes")
 		}
-		roots[b] = float32(root)
+		roots[b] = bakeGPURoot{index: float32(root), center: c}
 	}
 	return buf, roots, nil
 }
@@ -451,18 +456,19 @@ func (g *bakeGPU) work(texels []int32, size int, next *atomic.Int64, failed *ato
 // pack appends the records of rays against b to dst.
 func (g *bakeGPU) pack(dst []byte, b *BakeBVH, rays []bakeRay) []byte {
 	root := g.roots[b]
+	c := root.center
 	for i := range rays {
 		r := &rays[i]
 		var ref [3]float64
 		if r.front && !r.any {
 			ref = r.ref
 		}
-		tag := root
+		tag := root.index
 		if r.any {
-			tag = -root - 1
+			tag = -root.index - 1
 		}
 		for _, f := range [12]float32{
-			float32(r.orig[0]), float32(r.orig[1]), float32(r.orig[2]), float32(r.tMin),
+			float32(r.orig[0] - c[0]), float32(r.orig[1] - c[1]), float32(r.orig[2] - c[2]), float32(r.tMin),
 			float32(r.dir[0]), float32(r.dir[1]), float32(r.dir[2]), float32(r.tMax),
 			float32(ref[0]), float32(ref[1]), float32(ref[2]), tag,
 		} {
