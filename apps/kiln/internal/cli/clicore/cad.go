@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorbuild"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcompile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
@@ -210,5 +211,8 @@ func CadExportLeakDiagnostic(inPath string, p cadcompile.CompiledPart, topo map[
 
 // compileCAD compiles doc, reading the files of its mesh parts with scene's model loader.
 func CompileCAD(doc *cadcore.Doc) (*cadcompile.CompiledAssembly, []diag.Diagnostic) {
-	return cadcompile.CompileWith(doc, cadcompile.CompileOptions{LoadMesh: sceneclothedit3.LoadMeshTriangles})
+	return cadcompile.CompileWith(doc, cadcompile.CompileOptions{
+		LoadMesh:          sceneclothedit3.LoadMeshTriangles,
+		SynthesizeTexture: authorbuild.SynthesizeCADTexture(0),
+	})
 }

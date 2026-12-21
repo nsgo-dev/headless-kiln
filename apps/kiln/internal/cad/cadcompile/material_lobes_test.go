@@ -1,6 +1,7 @@
 package cadcompile
 
 import (
+	"context"
 	"math"
 	"strings"
 	"testing"
@@ -8,6 +9,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/nsgo-game/pkg/resource"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // TestCompileMaterialCoatSheenSubsurface compiles clearcoat, sheen and subsurface into the material a part draws with: the sheen colour times its strength in linear light, the defaults of a material file for keys left out, and a solid subsurface's radius in metres.
@@ -89,5 +91,66 @@ func TestParseMaterialCoatSheenSubsurfaceErrors(t *testing.T) {
 	}
 	if _, cds := Compile(doc); len(cds) != 1 || cds[0].Field != "materials.m.sheen.color" || cds[0].Severity != diag.Error {
 		t.Errorf("bad sheen color diags = %+v, want one error on materials.m.sheen.color", cds)
+	}
+}
+
+// TestParseMaterialTexture validates shorthand and mapping procedural texture declarations on CAD materials and reports invalid keys, presets, sizes, and colours.
+func TestParseMaterialTexture(t *testing.T) {
+	good := `version: 1
+materials:
+  oak:
+    color: '#be885c'
+    roughness: 0.48
+    texture: wood
+  brass:
+    color: '#dfb46f'
+    metallic: 0.9
+    texture:
+      preset: brushed-metal
+      wearColor: '#f2d69b'
+      grimeColor: '#3a2c16'
+      scale: 2.5
+      size: 256
+      seed: 7
+      bump: 0.4
+      edgeWear: 0.25
+      creviceGrime: 0.2
+parts:
+  - {name: top, primitive: box, size: [1, 0.1, 0.6], material: oak}
+  - {name: trim, primitive: box, size: [1, 0.05, 0.05], move: [0, 0.1, 0], material: brass}
+`
+	doc, ds := cadcore.Parse("textured.cad.yaml", []byte(good))
+	if len(ds) != 0 {
+		t.Fatalf("parse diags = %+v", ds)
+	}
+	var seen []string
+	asm, cds := CompileWith(doc, CompileOptions{
+		SynthesizeTexture: func(_ context.Context, name string, base scenemodel.Material, spec TextureSpec) (scenemodel.Material, error) {
+			seen = append(seen, name+":"+spec.Preset)
+			return base, nil
+		},
+	})
+	if len(cds) != 0 {
+		t.Fatalf("compile diags = %+v", cds)
+	}
+	if len(asm.Parts) != 2 || len(seen) != 2 || seen[0] != "oak:wood" || seen[1] != "brass:brushed-metal" {
+		t.Errorf("synthesized = %v, want [oak:wood brass:brushed-metal]", seen)
+	}
+
+	for _, tc := range []struct{ material, field, want string }{
+		{"texture: lava", "materials.m.texture", `unknown texture preset "lava"`},
+		{"texture: {preset: lava}", "materials.m.texture.preset", `unknown texture preset "lava"`},
+		{"texture: {scale: 2}", "materials.m.texture", "texture requires a preset"},
+		{"texture: {preset: wood, scale: 0}", "materials.m.texture.scale", "texture scale must be > 0"},
+		{"texture: {preset: wood, size: 300}", "materials.m.texture.size", "power of two"},
+		{"texture: {preset: wood, bump: -0.5}", "materials.m.texture.bump", "texture bump must be >= 0"},
+		{"texture: {preset: wood, edgeWear: 1.5}", "materials.m.texture.edgeWear", "texture edgeWear must be in [0, 1]"},
+		{"texture: {preset: wood, foo: 1}", "materials.m.texture.foo", `unknown texture key "foo"`},
+	} {
+		src := "version: 1\nmaterials:\n  m:\n    " + tc.material + "\nparts:\n  - {name: a, primitive: box, size: [1, 1, 1], material: m}\n"
+		_, bad := cadcore.Parse("bad.cad.yaml", []byte(src))
+		if len(bad) != 1 || bad[0].Field != tc.field || !strings.Contains(bad[0].Message, tc.want) {
+			t.Errorf("%s: diags = %+v, want one on %s containing %q", tc.material, bad, tc.field, tc.want)
+		}
 	}
 }

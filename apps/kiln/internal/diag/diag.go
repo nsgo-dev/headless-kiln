@@ -147,13 +147,14 @@ const (
 	CodeProjectRegistration = "project-registration"
 
 	// game asset budget / readiness checks
-	CodeBudgetExceeded     = "budget-exceeded"
-	CodeAssetMissingUV     = "asset-missing-uv"
-	CodeAssetNotWatertight = "asset-not-watertight"
-	CodeAssetNotGrounded   = "asset-not-grounded"
-	CodeTexelDensitySpread = "texel-density-spread"
-	CodePBRAlbedoRange     = "pbr-albedo-range"
-	CodePBRMetallicRange   = "pbr-metallic-range"
+	CodeBudgetExceeded       = "budget-exceeded"
+	CodeAssetMissingUV       = "asset-missing-uv"
+	CodeAssetNotWatertight   = "asset-not-watertight"
+	CodeAssetNotGrounded     = "asset-not-grounded"
+	CodeTexelDensitySpread   = "texel-density-spread"
+	CodePBRAlbedoRange       = "pbr-albedo-range"
+	CodePBRMetallicRange     = "pbr-metallic-range"
+	CodePBRDuplicateEmissive = "pbr-duplicate-emissive"
 	// lightmap UV checks at a target lightmap resolution, through kiln check -lightmap-res
 	CodeLightmapUVMissing    = "lightmap-uv-missing"
 	CodeLightmapUVGutter     = "lightmap-uv-gutter"

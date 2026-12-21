@@ -76,7 +76,7 @@ func budgetFindings(ds []diag.Diagnostic) []string {
 	var out []string
 	for _, d := range ds {
 		switch d.Code {
-		case diag.CodeBudgetExceeded, diag.CodeAssetMissingUV, diag.CodeAssetNotGrounded, diag.CodeAssetNotWatertight, diag.CodeTexelDensitySpread, diag.CodePBRAlbedoRange, diag.CodePBRMetallicRange:
+		case diag.CodeBudgetExceeded, diag.CodeAssetMissingUV, diag.CodeAssetNotGrounded, diag.CodeAssetNotWatertight, diag.CodeTexelDensitySpread, diag.CodePBRAlbedoRange, diag.CodePBRMetallicRange, diag.CodePBRDuplicateEmissive:
 			out = append(out, fmt.Sprintf("%s: %s", d.Code, d.Message))
 		}
 	}

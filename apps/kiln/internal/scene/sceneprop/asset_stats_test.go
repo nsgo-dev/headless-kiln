@@ -126,6 +126,40 @@ func TestPBRRanges(t *testing.T) {
 	}
 }
 
+// TestPBRDuplicateEmissive warns when an emissive texture duplicates the base colour texture with a non-zero emissive factor, and stays silent for distinct emissive masks or zeroed emissive factors.
+func TestPBRDuplicateEmissive(t *testing.T) {
+	albedo := &scenemodel.Texture{Name: "albedo", Image: flatImage(8, 8, color.NRGBA{180, 170, 160, 255})}
+	albedoCopy := &scenemodel.Texture{Name: "albedoCopy", Image: flatImage(8, 8, color.NRGBA{180, 170, 160, 255})}
+	mask := &scenemodel.Texture{Name: "mask", Image: flatImage(8, 8, color.NRGBA{0, 220, 255, 255})}
+	white := math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}
+	s := assetScene(
+		// a: duplicate pointer + factor 0.68 -> warn
+		[]scenemodel.Part{quadPart(1, 1, 0, scenemodel.Material{BaseColor: white, BaseColorTexture: albedo, EmissiveTexture: albedo, Emissive: math3d.Vec3{X: 0.68, Y: 0.68, Z: 0.68}})},
+		// b: distinct pointer with identical pixels + factor 0.5 -> warn
+		[]scenemodel.Part{quadPart(1, 1, 1, scenemodel.Material{BaseColor: white, BaseColorTexture: albedo, EmissiveTexture: albedoCopy, Emissive: math3d.Vec3{X: 0.5, Y: 0.5, Z: 0.5}})},
+		// c: distinct emissive mask -> ok
+		[]scenemodel.Part{quadPart(1, 1, 2, scenemodel.Material{BaseColor: white, BaseColorTexture: albedo, EmissiveTexture: mask, Emissive: math3d.Vec3{X: 1, Y: 1, Z: 1}})},
+		// d: duplicate texture but zero emissive factor -> ok
+		[]scenemodel.Part{quadPart(1, 1, 3, scenemodel.Material{BaseColor: white, BaseColorTexture: albedo, EmissiveTexture: albedo, Emissive: math3d.Vec3{}})},
+	)
+	got := map[string][]string{}
+	for _, d := range CheckBudget(s, BudgetOptions{PBRRanges: true}) {
+		if d.Severity != diag.Warning {
+			t.Errorf("%s is not a warning", d)
+		}
+		got[d.Object] = append(got[d.Object], d.Code)
+	}
+	want := map[string][]string{"a": {diag.CodePBRDuplicateEmissive}, "b": {diag.CodePBRDuplicateEmissive}}
+	if len(got) != len(want) {
+		t.Fatalf("findings by object = %v, want %v", got, want)
+	}
+	for id, codes := range want {
+		if len(got[id]) != 1 || got[id][0] != codes[0] {
+			t.Errorf("object %s findings = %v, want %v", id, got[id], codes)
+		}
+	}
+}
+
 // TestBudgetMerge overrides a preset's limits with the ones set and adds the rules required.
 func TestBudgetMerge(t *testing.T) {
 	p, err := BudgetPreset("mobile")

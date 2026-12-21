@@ -179,6 +179,9 @@ func defineCAD(a *App, fs *flag.FlagSet) func(args []string) error {
 			doc.UVCharts = rep.UVCharts
 			doc.UVCoverage = rep.UVCoverage
 			sceneexportstep.TransformSurfaces(surfaces, rep.Transform)
+			if err := scenemeshops.EnsureNormalTangents(sc.Built); err != nil {
+				return err
+			}
 		}
 
 		var outBytes []byte
