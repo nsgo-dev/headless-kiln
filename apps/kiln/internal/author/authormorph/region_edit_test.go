@@ -1,12 +1,15 @@
 package authormorph
 
 import (
+	"bytes"
 	"math"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -574,5 +577,149 @@ func TestRegionEditWeldsSeamsOneFloatStepApart(t *testing.T) {
 				t.Fatalf("offset %v seam %v: %d regions with %d outline edges, want 1 region with 6", offset, seam, rep.Regions, rep.BoundaryEdges)
 			}
 		}
+	}
+}
+
+// rgnTestScaled is m with every position scaled by s.
+func rgnTestScaled(m render3d.Mesh, s float32) render3d.Mesh {
+	m.Positions = slices.Clone(m.Positions)
+	for i := range m.Positions {
+		m.Positions[i] = m.Positions[i].Scale(s)
+	}
+	return m
+}
+
+func TestRegionEditWeldIgnoresFarAndNonFiniteVertices(t *testing.T) {
+	sel, err := ParseFaceSelector("normal:0,1,0&sphere:0,0,0,1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts := RegionEditOptions{Operation: RegionExtrude, Faces: sel, Depth: 0.001}
+	// A 1 cm box of 2 mm quads.
+	small := rgnTestScaled(rgnTestGridBox(5), 0.002)
+	alone, err := RegionEditBuilt(rgnTestBuilt(small), opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if alone.FacesSelected != 50 || alone.Regions != 1 || alone.BoundaryEdges != 20 {
+		t.Fatalf("small box alone: report %+v, want 50 faces in 1 region with 20 outline edges", alone)
+	}
+	far := render3d.Mesh{Positions: []math3d.Vec3{{X: 20000}, {X: 20001}, {X: 20000, Z: -1}}, Indices: []uint32{0, 1, 2}}
+	withFar, err := RegionEditBuilt(rgnTestBuilt(small, far), opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if withFar.FacesSelected != alone.FacesSelected || withFar.Regions != alone.Regions || withFar.BoundaryEdges != alone.BoundaryEdges {
+		t.Fatalf("a triangle 20 km away changed the small box's edit: %+v, want %+v", withFar, alone)
+	}
+	nan := rgnTestGridBox(2)
+	nan.Positions = append(slices.Clone(nan.Positions), math3d.Vec3{X: float32(math.NaN())})
+	sel, _ = ParseFaceSelector("normal:0,1,0")
+	rep, err := RegionEditBuilt(rgnTestBuilt(nan), RegionEditOptions{Operation: RegionExtrude, Faces: sel, Depth: 0.5})
+	if err != nil {
+		t.Fatalf("unreferenced NaN vertex: %v", err)
+	}
+	if rep.FacesSelected != 8 || rep.Regions != 1 || rep.BoundaryEdges != 8 {
+		t.Fatalf("unreferenced NaN vertex: report %+v, want 8 faces in 1 region with 8 outline edges", rep)
+	}
+}
+
+func TestRegionInsetRefusesFoldingWidth(t *testing.T) {
+	sel, err := ParseFaceSelector("normal:0,1,0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, opts := range []RegionEditOptions{
+		// The unit quads' triangles have an inradius of about 0.29 m.
+		{Operation: RegionInset, Faces: sel, Width: 0.5, Individual: true},
+		// Only the outline moves, so it crosses the 1 m quads along it.
+		{Operation: RegionInset, Faces: sel, Width: 2},
+		// A closed box pushed in further than its half size.
+		{Operation: RegionExtrude, Depth: -3},
+	} {
+		b := rgnTestBuilt(rgnTestGridBox(5))
+		before := slices.Clone(b.Drawables[0].Parts[0].Mesh.Positions)
+		if _, err := RegionEditBuilt(b, opts); err == nil || !strings.Contains(err.Error(), "inside out") {
+			t.Fatalf("%+v: error %v, want an inside-out error", opts, err)
+		}
+		if !slices.Equal(before, b.Drawables[0].Parts[0].Mesh.Positions) {
+			t.Fatalf("%+v: the failed edit changed the mesh", opts)
+		}
+	}
+	for _, opts := range []RegionEditOptions{
+		{Operation: RegionInset, Faces: sel, Width: 0.1, Individual: true},
+		{Operation: RegionInset, Faces: sel, Width: 0.9},
+	} {
+		if _, err := RegionEditBuilt(rgnTestBuilt(rgnTestGridBox(5)), opts); err != nil {
+			t.Fatalf("%+v: %v", opts, err)
+		}
+	}
+}
+
+func TestRegionEditWeldsDetailLevelsAcrossParts(t *testing.T) {
+	a, c := rgnTestStrip(0, 1), rgnTestStrip(1, 2)
+	b := rgnTestBuilt(a, c)
+	for pi, m := range []render3d.Mesh{a, c} {
+		p := &b.Drawables[0].Parts[pi]
+		for range 2 {
+			lm := m
+			lm.Positions, lm.Indices = slices.Clone(m.Positions), slices.Clone(m.Indices)
+			p.LODs = append(p.LODs, scenemodel.PartLOD{Mesh: lm})
+		}
+	}
+	sel, err := ParseFaceSelector("all")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rep, err := RegionEditBuilt(b, RegionEditOptions{Operation: RegionExtrude, Faces: sel, Depth: 0.5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.Regions != 1 || rep.BoundaryEdges != 6 {
+		t.Fatalf("report %+v: want 1 region with 6 outline edges", rep)
+	}
+	// Each half keeps its 2 faces and gets walls on its 3 outline edges only, none along the seam, on every level.
+	for pi, p := range b.Drawables[0].Parts {
+		if n := len(p.Mesh.Indices) / 3; n != 8 {
+			t.Fatalf("part %d has %d triangles, want 8", pi, n)
+		}
+		for li, l := range p.LODs {
+			if n := len(l.Mesh.Indices) / 3; n != 8 || l.Triangles != 8 {
+				t.Fatalf("part %d level %d has %d triangles (recorded %d), want 8 with no seam wall", pi, li, n, l.Triangles)
+			}
+		}
+	}
+}
+
+func TestRegionEditGLBReportsDroppedDetailLevels(t *testing.T) {
+	b := rgnTestBuilt(rgnTestGridBox(3))
+	p := &b.Drawables[0].Parts[0]
+	for range 2 {
+		lm := p.Mesh
+		lm.Positions, lm.Indices = slices.Clone(lm.Positions), slices.Clone(lm.Indices)
+		p.LODs = append(p.LODs, scenemodel.PartLOD{Mesh: lm, MeshID: uint32(len(p.LODs) + 1)})
+	}
+	var buf bytes.Buffer
+	if err := scenemodel.ExportGLB(b, &buf, scenemodel.ExportOptions{LODs: true}); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	in, out := filepath.Join(dir, "in.glb"), filepath.Join(dir, "out.glb")
+	if err := os.WriteFile(in, buf.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	sel, _ := ParseFaceSelector("normal:0,1,0")
+	rep, err := RegionEditGLB(in, out, RegionEditOptions{Operation: RegionExtrude, Faces: sel, Depth: 0.5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, w := range rep.Warnings {
+		if w.Severity == diag.Warning && w.Code == diag.CodeModelDroppedContent && strings.Contains(w.Message, "leaves out lod") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("warnings %+v: want the omitted detail levels reported", rep.Warnings)
 	}
 }

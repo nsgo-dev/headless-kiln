@@ -73,6 +73,8 @@ type RegionEditReport struct {
 	TrianglesAfter  int        `json:"trianglesAfter"`
 	BoundsMin       [3]float64 `json:"boundsMin"`
 	BoundsMax       [3]float64 `json:"boundsMax"`
+	// Warnings lists what the written file leaves out of the edited scene, such as coarser detail levels or morph targets the exporter could not write; RegionEditGLB fills it and the commands report it as diagnostics.
+	Warnings []diag.Diagnostic `json:"-"`
 }
 
 func (o *RegionEditOptions) normalize() error {
@@ -163,9 +165,21 @@ func RegionEditGLB(inPath, outPath string, opts RegionEditOptions) (RegionEditRe
 	if err != nil {
 		return RegionEditReport{}, err
 	}
-	glb, _, err := sceneexportglb.ExportGLB(sc.Built, anims)
+	glb, exp, err := sceneexportglb.ExportGLB(sc.Built, anims)
 	if err != nil {
 		return RegionEditReport{}, fmt.Errorf("region %s: export glb: %w", opts.Operation, err)
+	}
+	seen := map[scenemodel.ExportSkipped]bool{}
+	for _, sk := range exp.Skipped {
+		if seen[sk] {
+			continue
+		}
+		seen[sk] = true
+		msg := fmt.Sprintf("the written file leaves out %s of %q", sk.Kind, sk.Target)
+		if sk.Detail != "" {
+			msg += ": " + sk.Detail
+		}
+		rep.Warnings = append(rep.Warnings, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeModelDroppedContent, Stage: diag.StageMesh, File: outPath, Message: msg})
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return RegionEditReport{}, fmt.Errorf("region %s: mkdir: %w", opts.Operation, err)
@@ -178,7 +192,7 @@ func RegionEditGLB(inPath, outPath string, opts RegionEditOptions) (RegionEditRe
 	return rep, nil
 }
 
-// RegionEditBuilt extrudes or insets the faces opts.Faces picks across the visible parts of b in place. Selection and regions are worked out on all parts together, welded by world position, so a patch spanning two parts gets no wall at their seam; each detail level of a part is edited on its own with the same selector.
+// RegionEditBuilt extrudes or insets the faces opts.Faces picks across the visible parts of b in place. Selection and regions are worked out on all parts together, welded by world position, so a patch spanning two parts gets no wall at their seam; each detail level is edited the same way, on the parts that have it together. It fails, leaving b unchanged, when the width or depth would turn selected faces inside out.
 func RegionEditBuilt(b *scenemodel.Built, opts RegionEditOptions) (RegionEditReport, error) {
 	if b == nil {
 		return RegionEditReport{}, errors.New("region edit: nil built scene")
@@ -191,12 +205,12 @@ func RegionEditBuilt(b *scenemodel.Built, opts RegionEditOptions) (RegionEditRep
 		rep.Mode = RegionModeIndividual
 	}
 	var parts []*rgnPart
+	// lodLevels[li] holds the parts that have detail level li, so each level is welded across parts as the parts themselves are.
 	type lodRef struct {
-		d   *scenemodel.Drawable
-		pi  int
-		lod int
+		d  *scenemodel.Drawable
+		pi int
 	}
-	var lods []lodRef
+	var lodLevels [][]lodRef
 	for _, d := range b.Drawables {
 		if d == nil || (d.Node != nil && !rgnNodeVisible(d.Node)) {
 			continue
@@ -209,7 +223,10 @@ func RegionEditBuilt(b *scenemodel.Built, opts RegionEditOptions) (RegionEditRep
 			parts = append(parts, rgnNewPart(d, pi, &p.Mesh, &p.VertexColors, &p.Skin, int(p.MaterialID), false))
 			for li := range p.LODs {
 				if len(p.LODs[li].Mesh.Positions) > 0 {
-					lods = append(lods, lodRef{d, pi, li})
+					for len(lodLevels) <= li {
+						lodLevels = append(lodLevels, nil)
+					}
+					lodLevels[li] = append(lodLevels[li], lodRef{d, pi})
 				}
 			}
 		}
@@ -231,6 +248,33 @@ func RegionEditBuilt(b *scenemodel.Built, opts RegionEditOptions) (RegionEditRep
 	if rep.FacesSelected == 0 {
 		return rep, errors.New("region edit: the face selector picked no faces")
 	}
+	if err := topo.checkFolds(opts, ""); err != nil {
+		return rep, err
+	}
+	type lodGroup struct {
+		level int
+		parts []*rgnPart
+		topo  *rgnTopo
+	}
+	var lodGroups []lodGroup
+	for li, refs := range lodLevels {
+		if len(refs) == 0 {
+			continue
+		}
+		g := lodGroup{level: li}
+		for _, l := range refs {
+			p := &l.d.Parts[l.pi]
+			lod := &p.LODs[li]
+			g.parts = append(g.parts, rgnNewPart(l.d, l.pi, &lod.Mesh, &lod.VertexColors, &lod.Skin, int(p.MaterialID), true))
+		}
+		if g.topo, err = rgnBuildTopo(g.parts, opts); err != nil {
+			return rep, err
+		}
+		if err := g.topo.checkFolds(opts, fmt.Sprintf(" on detail level %d", li)); err != nil {
+			return rep, err
+		}
+		lodGroups = append(lodGroups, g)
+	}
 	var bMin, bMax [3]float64
 	hasBounds := false
 	for _, p := range parts {
@@ -251,22 +295,18 @@ func RegionEditBuilt(b *scenemodel.Built, opts RegionEditOptions) (RegionEditRep
 		}
 		minsAccumulateBounds(shown, &p.wm, &bMin, &bMax, &hasBounds)
 	}
-	for _, l := range lods {
-		p := &l.d.Parts[l.pi]
-		lod := &p.LODs[l.lod]
-		lp := rgnNewPart(l.d, l.pi, &lod.Mesh, &lod.VertexColors, &lod.Skin, int(p.MaterialID), true)
-		lt, err := rgnBuildTopo([]*rgnPart{lp}, opts)
-		if err != nil {
-			return rep, err
+	for _, g := range lodGroups {
+		for _, lp := range g.parts {
+			if !g.topo.touches(lp) {
+				continue
+			}
+			if _, err := rgnEmit(lp, g.topo, opts); err != nil {
+				return rep, err
+			}
+			lod := &lp.d.Parts[lp.pi].LODs[g.level]
+			lod.Vertices = uint32(len(lod.Mesh.Positions))
+			lod.Triangles = uint32(len(lod.Mesh.Indices) / 3)
 		}
-		if !lt.touches(lp) {
-			continue
-		}
-		if _, err := rgnEmit(lp, lt, opts); err != nil {
-			return rep, err
-		}
-		lod.Vertices = uint32(len(lod.Mesh.Positions))
-		lod.Triangles = uint32(len(lod.Mesh.Indices) / 3)
 	}
 	if hasBounds {
 		rep.BoundsMin, rep.BoundsMax = bMin, bMax
@@ -300,15 +340,23 @@ func rgnNodeVisible(n *scene3d.Node) bool {
 // rgnBuildTopo welds the parts' world positions, runs the selector and works out the regions, their outline edges and how each region vertex moves.
 func rgnBuildTopo(parts []*rgnPart, opts RegionEditOptions) (*rgnTopo, error) {
 	var world [][3]float64
+	var mag []float64
 	for _, p := range parts {
 		p.vbase = len(world)
+		m := &p.wm
 		for _, v := range p.mesh.Positions {
-			w := p.wm.TransformPoint(v)
+			w := m.TransformPoint(v)
 			world = append(world, [3]float64{float64(w.X), float64(w.Y), float64(w.Z)})
+			// The largest term of the float32 transform, or of its result, bounds the rounding error of this world position.
+			g := max(math.Abs(float64(w.X)), math.Abs(float64(w.Y)), math.Abs(float64(w.Z)))
+			for r := range 3 {
+				g = max(g, math.Abs(float64(m[r]*v.X)), math.Abs(float64(m[r+4]*v.Y)), math.Abs(float64(m[r+8]*v.Z)), math.Abs(float64(m[r+12])))
+			}
+			mag = append(mag, g)
 		}
 	}
 	t := &rgnTopo{sm: &SelectMesh{Weights: map[string][]float64{}}}
-	t.weld = rgnWeld(world, &t.sm.Pos)
+	t.weld = rgnWeld(world, mag, &t.sm.Pos)
 	for _, p := range parts {
 		p.tbase = len(t.sm.Tris)
 		for _, tri := range p.tris {
@@ -355,7 +403,7 @@ func rgnBuildTopo(parts []*rgnPart, opts RegionEditOptions) (*rgnTopo, error) {
 		return nil, fmt.Errorf("region %s: %w", opts.Operation, err)
 	}
 	for i, tri := range t.sm.Tris {
-		if tri[0] == tri[1] || tri[1] == tri[2] || tri[2] == tri[0] {
+		if tri[0] == tri[1] || tri[1] == tri[2] || tri[2] == tri[0] || !rgnFiniteVec(t.sm.Pos[tri[0]]) || !rgnFiniteVec(t.sm.Pos[tri[1]]) || !rgnFiniteVec(t.sm.Pos[tri[2]]) {
 			sel[i] = false
 		}
 	}
@@ -373,62 +421,86 @@ func rgnBuildTopo(parts []*rgnPart, opts RegionEditOptions) (*rgnTopo, error) {
 	return t, nil
 }
 
-// rgnWeld merges positions that lie within a tolerance of each other on every axis and returns each input's welded index, appending the welded positions to out. The tolerance is a tiny share of the mesh's size, raised to a few float32 steps of its largest coordinate so seam vertices of parts under different node transforms still meet, and each point is compared with the welded points of its own and the 26 neighbouring grid cells, so two points a rounding step apart weld even when they round into different cells.
-func rgnWeld(pos [][3]float64, out *[][3]float64) []int {
+// rgnWeld merges positions that lie within a tolerance of each other on every axis and returns each input's welded index, appending the welded positions to out. A point's tolerance is a few float32 steps of mag, the largest magnitude that went into computing it, so seam vertices of parts under different node transforms still meet while a vertex far from the origin does not coarsen the weld of small features elsewhere; two points weld when they are within the larger of their tolerances. Points are bucketed in grids whose cells are powers of two: the grid of each tolerance level holds every welded point of that level or a finer one, so a point finds every partner within reach in the 27 cells around it in its own level's grid and the coarser ones. A non-finite position welds to nothing.
+func rgnWeld(pos [][3]float64, mag []float64, out *[][3]float64) []int {
 	weld := make([]int, len(pos))
-	if len(pos) == 0 {
-		return weld
-	}
-	lo, hi := pos[0], pos[0]
-	for _, p := range pos {
-		for a := range 3 {
-			lo[a], hi[a] = min(lo[a], p[a]), max(hi[a], p[a])
-		}
-	}
-	extent := 0.0
-	for a := range 3 {
-		extent = max(extent, math.Abs(lo[a]), math.Abs(hi[a]))
-	}
-	cell := max(faceSelLen(faceSelSub(hi, lo))*1e-7, extent*rgnWeldFloatSteps, 1e-9)
-	seen := map[[3]int64]int{}
+	tol := make([]float64, len(pos))
+	lvl := make([]int, len(pos))
+	var levels []int
 	for i, p := range pos {
-		k := [3]int64{int64(math.Round(p[0] / cell)), int64(math.Round(p[1] / cell)), int64(math.Round(p[2] / cell))}
-		w, ok := seen[k]
-		if !ok {
-			w = rgnWeldNear(seen, *out, k, p, cell)
+		if !rgnFiniteVec(p) || !rgnFinite(mag[i]) {
+			tol[i] = -1
+			continue
 		}
-		if w < 0 {
-			w = len(*out)
-			seen[k] = w
+		tol[i] = max(mag[i]*rgnWeldFloatSteps, rgnWeldMinTol)
+		// Frexp gives tol as f * 2^lvl with f in [0.5, 1), so 2^lvl is the smallest power of two above it.
+		_, lvl[i] = math.Frexp(tol[i])
+		levels = append(levels, lvl[i])
+	}
+	slices.Sort(levels)
+	levels = slices.Compact(levels)
+	grids := make([]map[[3]int64][]int, len(levels))
+	for j := range grids {
+		grids[j] = map[[3]int64][]int{}
+	}
+	var wtol []float64
+	for i, p := range pos {
+		if tol[i] < 0 {
+			weld[i] = len(*out)
 			*out = append(*out, p)
+			wtol = append(wtol, 0)
+			continue
 		}
-		weld[i] = w
+		j0, _ := slices.BinarySearch(levels, lvl[i])
+		best := -1
+		for j := j0; j < len(levels); j++ {
+			k := rgnWeldKey(p, levels[j])
+			for dx := int64(-1); dx <= 1; dx++ {
+				for dy := int64(-1); dy <= 1; dy++ {
+					for dz := int64(-1); dz <= 1; dz++ {
+						for _, w := range grids[j][[3]int64{k[0] + dx, k[1] + dy, k[2] + dz}] {
+							if best >= 0 && w >= best {
+								continue
+							}
+							q, lim := (*out)[w], max(tol[i], wtol[w])
+							if math.Abs(q[0]-p[0]) <= lim && math.Abs(q[1]-p[1]) <= lim && math.Abs(q[2]-p[2]) <= lim {
+								best = w
+							}
+						}
+					}
+				}
+			}
+		}
+		if best < 0 {
+			best = len(*out)
+			*out = append(*out, p)
+			wtol = append(wtol, tol[i])
+			for j := j0; j < len(levels); j++ {
+				k := rgnWeldKey(p, levels[j])
+				grids[j][k] = append(grids[j][k], best)
+			}
+		}
+		weld[i] = best
 	}
 	return weld
 }
 
-// rgnWeldFloatSteps is four float32 epsilons: the share of a coordinate's magnitude by which two transforms of the same point may differ.
-const rgnWeldFloatSteps = 4 * 0x1p-23
+const (
+	// rgnWeldFloatSteps is four float32 epsilons: the share of a coordinate's magnitude by which two transforms of the same point may differ.
+	rgnWeldFloatSteps = 4 * 0x1p-23
+	// rgnWeldMinTol is the tolerance of a point at the origin.
+	rgnWeldMinTol = 1e-9
+)
 
-// rgnWeldNear returns the lowest welded index in the cells around k whose position is within cell of p on every axis, or -1.
-func rgnWeldNear(seen map[[3]int64]int, welded [][3]float64, k [3]int64, p [3]float64, cell float64) int {
-	best := -1
-	for dx := int64(-1); dx <= 1; dx++ {
-		for dy := int64(-1); dy <= 1; dy++ {
-			for dz := int64(-1); dz <= 1; dz++ {
-				w, ok := seen[[3]int64{k[0] + dx, k[1] + dy, k[2] + dz}]
-				if !ok || (best >= 0 && w >= best) {
-					continue
-				}
-				q := welded[w]
-				if math.Abs(q[0]-p[0]) <= cell && math.Abs(q[1]-p[1]) <= cell && math.Abs(q[2]-p[2]) <= cell {
-					best = w
-				}
-			}
-		}
-	}
-	return best
+// rgnWeldKey is the cell of p in the grid whose cells are 2^level wide.
+func rgnWeldKey(p [3]float64, level int) [3]int64 {
+	cell := math.Ldexp(1, level)
+	return [3]int64{int64(math.Floor(p[0] / cell)), int64(math.Floor(p[1] / cell)), int64(math.Floor(p[2] / cell))}
 }
+
+func rgnFinite(v float64) bool { return !math.IsNaN(v) && !math.IsInf(v, 0) }
+
+func rgnFiniteVec(p [3]float64) bool { return rgnFinite(p[0]) && rgnFinite(p[1]) && rgnFinite(p[2]) }
 
 // components numbers the selected triangles' regions in order of their first triangle: edge-connected patches, or one per triangle when individual.
 func (t *rgnTopo) components(sel []bool, individual bool) {
@@ -559,6 +631,45 @@ func (t *rgnTopo) offsets(opts RegionEditOptions) {
 		}
 		t.offset[k] = faceSelAdd(t.offset[k], faceSelScale(m, opts.Width/max(minDot, rgnMinMiter)))
 	}
+}
+
+// checkFolds fails when a selected triangle's moved copy faces away from the triangle, has collapsed to no area or has an outline edge running backwards: an inset wider than the face or region it shrinks, or a depth that takes a closed selection through itself, turns faces inside out. where names the detail level in the message.
+func (t *rgnTopo) checkFolds(opts RegionEditOptions, where string) error {
+	folded, total := 0, 0
+	for i, tri := range t.sm.Tris {
+		c := t.comp[i]
+		if c < 0 {
+			continue
+		}
+		total++
+		var p, q [3][3]float64
+		for k, v := range tri {
+			p[k] = t.sm.Pos[v]
+			q[k] = faceSelAdd(p[k], t.offset[[2]int{c, v}])
+		}
+		before := faceSelCross(faceSelSub(p[1], p[0]), faceSelSub(p[2], p[0]))
+		after := faceSelCross(faceSelSub(q[1], q[0]), faceSelSub(q[2], q[0]))
+		bad := !(faceSelDot(before, after) > 0)
+		// An inset past a face's middle mirrors it through the middle, which keeps its normal but reverses its outline edges and so crosses the ring.
+		for e := range 3 {
+			if !bad && t.boundary(tri[e], tri[(e+1)%3], c) {
+				bad = !(faceSelDot(faceSelSub(p[(e+1)%3], p[e]), faceSelSub(q[(e+1)%3], q[e])) > 0)
+			}
+		}
+		if bad {
+			folded++
+		}
+	}
+	if folded == 0 {
+		return nil
+	}
+	if opts.Operation == RegionInset && opts.Depth != 0 {
+		return fmt.Errorf("region inset: width %gm with depth %gm turns %d of %d selected faces inside out%s; use a smaller width or depth", opts.Width, opts.Depth, folded, total, where)
+	}
+	if opts.Operation == RegionInset {
+		return fmt.Errorf("region inset: width %gm turns %d of %d selected faces inside out%s, as it is wider than the faces along the outline it moves; use a smaller width", opts.Width, folded, total, where)
+	}
+	return fmt.Errorf("region extrude: depth %gm turns %d of %d selected faces inside out%s, as it takes the selection through itself; use a smaller depth", opts.Depth, folded, total, where)
 }
 
 // touches reports whether t selected any of p's triangles; a part it did not touch is left exactly as it was, tangents and morph targets included.

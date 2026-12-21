@@ -176,7 +176,7 @@ func minsRunRegion(a *cliassemble2.App, fs *flag.FlagSet, inPath, out, faces str
 		JSONResult: clicore.JSONResult{
 			Version:     clicore.JsonVersion,
 			Command:     "inset",
-			Diagnostics: []diag.Diagnostic{},
+			Diagnostics: append([]diag.Diagnostic{}, rep.Warnings...),
 		},
 		File:             out,
 		Bytes:            int(info.Size()),
