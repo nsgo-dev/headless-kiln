@@ -267,6 +267,100 @@ func TestMeshSculptSymmetryMirrors(t *testing.T) {
 	}
 }
 
+// TestMeshSculptSymmetryOnPlane strokes on and near the mirror plane, where the mirrored copies overlap: they must blend into one stroke's effect, not add up.
+func TestMeshSculptSymmetryOnPlane(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		opts SculptOptions
+	}{
+		{"draw", SculptOptions{Brush: SculptDraw, Strokes: msculptDab([3]float64{0, 0, 0}, 0.3, 0.5)}},
+		{"grab", SculptOptions{Brush: SculptGrab, Strokes: [][]SculptPoint{{{Pos: [3]float64{0, 0, 0}, Radius: 0.3, Strength: 1}, {Pos: [3]float64{0, 0.2, 0}, Radius: 0.3, Strength: 1}}}}},
+		{"stroke", SculptOptions{Brush: SculptDraw, Strokes: [][]SculptPoint{{{Pos: [3]float64{0, -0.4, 0}, Radius: 0.25, Strength: 0.5}, {Pos: [3]float64{0, 0.4, 0}, Radius: 0.25, Strength: 0.5}}}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			plain := msculptTestBuilt(msculptTestGrid(20, 0, nil))
+			msculptRun(t, plain, tc.opts)
+			mirrored := msculptTestBuilt(msculptTestGrid(20, 0, nil))
+			opts := tc.opts
+			opts.Symmetry = "x"
+			msculptRun(t, mirrored, opts)
+			want, got := msculptPositions(plain), msculptPositions(mirrored)
+			for i := range want {
+				if msculptLen(msculptSub(msculptVec64(got[i]), msculptVec64(want[i]))) > 1e-6 {
+					t.Fatalf("vertex %d: %v with -symmetry x, %v without; a stroke on the mirror plane must not move it twice", i, got[i], want[i])
+				}
+			}
+		})
+	}
+
+	// Near the plane the copies overlap without coinciding: the surface stays symmetric and rises no higher than one dab raises it.
+	const r, s = 0.3, 0.5
+	b := msculptTestBuilt(msculptTestGrid(20, 0, nil))
+	msculptRun(t, b, SculptOptions{Brush: SculptDraw, Symmetry: "x", Strokes: msculptDab([3]float64{0.05, 0, 0}, r, s)})
+	byXY := map[[2]int]float32{}
+	var top float32
+	for _, p := range msculptPositions(b) {
+		byXY[[2]int{int(math.Round(float64(p.X) * 10)), int(math.Round(float64(p.Y) * 10))}] = p.Z
+		top = max(top, p.Z)
+	}
+	for k, z := range byXY {
+		if mz := byXY[[2]int{-k[0], k[1]}]; math.Abs(float64(z-mz)) > 1e-6 {
+			t.Fatalf("vertex %v rose %v but its mirror rose %v", k, z, mz)
+		}
+	}
+	if top <= 0 || float64(top) > s*r+1e-6 {
+		t.Fatalf("the overlapping copies raised the surface to %v, want above 0 and at most one dab's %v", top, s*r)
+	}
+}
+
+// TestMeshSculptNormalsAcrossParts strokes over the boundary between two parts of a smooth surface: the welded boundary vertices must keep one shared normal.
+func TestMeshSculptNormalsAcrossParts(t *testing.T) {
+	grid := msculptTestGrid(20, 0, nil)
+	var halves [2]render3d.Mesh
+	for tri := 0; tri < len(grid.Indices); tri += 3 {
+		var cx float32
+		for k := range 3 {
+			cx += grid.Positions[grid.Indices[tri+k]].X
+		}
+		h := &halves[0]
+		if cx > 0 {
+			h = &halves[1]
+		}
+		for k := range 3 {
+			i := grid.Indices[tri+k]
+			h.Positions = append(h.Positions, grid.Positions[i])
+			h.Normals = append(h.Normals, grid.Normals[i])
+			h.UVs = append(h.UVs, grid.UVs[i])
+			h.Indices = append(h.Indices, uint32(len(h.Indices)))
+		}
+	}
+	b := msculptTestBuilt(halves[0], halves[1])
+	rep := msculptRun(t, b, SculptOptions{Brush: SculptDraw, Strokes: msculptDab([3]float64{0.1, 0.05, 0}, 0.4, 0.5)})
+	if rep.VerticesMoved == 0 {
+		t.Fatalf("the dab moved nothing: %+v", rep)
+	}
+	normals := map[[3]float32][]math3d.Vec3{}
+	for _, p := range b.Drawables[0].Parts {
+		for i, q := range p.Mesh.Positions {
+			if q.X == 0 {
+				normals[[3]float32{q.X, q.Y, q.Z}] = append(normals[[3]float32{q.X, q.Y, q.Z}], p.Mesh.Normals[i])
+			}
+		}
+	}
+	bent := false
+	for q, ns := range normals {
+		for _, n := range ns[1:] {
+			if msculptLen(msculptSub(msculptVec64(n), msculptVec64(ns[0]))) > 1e-5 {
+				t.Fatalf("boundary vertex %v has normals %v in its parts", q, ns)
+			}
+		}
+		bent = bent || ns[0].Z < 0.999
+	}
+	if !bent {
+		t.Fatalf("no boundary normal changed, so the test did not stroke across the boundary")
+	}
+}
+
 // msculptRoughness sums how far each interior vertex of an (n+1)^2 grid sits from the mean of its four neighbours, a discrete curvature.
 func msculptRoughness(pos []math3d.Vec3, n int, inside func(x, y float32) bool) float64 {
 	row := n + 1
@@ -541,6 +635,8 @@ func TestMeshSculptRefusals(t *testing.T) {
 		{SculptOptions{Brush: SculptDraw, Strokes: dab, Remesh: 1}, "remesh"},
 		{SculptOptions{Brush: SculptDraw, Strokes: dab, Symmetry: "w"}, "symmetry"},
 		{SculptOptions{Brush: SculptDraw, Strokes: msculptDab([3]float64{5, 5, 5}, 0.1, 0.5)}, "no vertex lies within"},
+		{SculptOptions{Brush: SculptDraw, Strokes: [][]SculptPoint{{{Pos: [3]float64{}, Radius: 0.05, Strength: 0.5}, {Pos: [3]float64{1e300, 0, 0}, Radius: 0.05, Strength: 0.5}}}}, "stamps"},
+		{SculptOptions{Brush: SculptDraw, Strokes: [][]SculptPoint{{{Pos: [3]float64{}, Radius: 1e-7, Strength: 0.5}, {Pos: [3]float64{1, 0, 0}, Radius: 1e-7, Strength: 0.5}}}}, "stamps"},
 	} {
 		opts := tc.opts
 		opts.Falloff, opts.Spacing = "smooth", msculptDefaultSpacing

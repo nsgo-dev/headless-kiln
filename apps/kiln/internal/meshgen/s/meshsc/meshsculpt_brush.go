@@ -41,6 +41,8 @@ const (
 	// msculptMaxRemeshPasses bounds the split passes after one stamp; each pass halves the edges it splits, so real meshes settle in a few.
 	msculptMaxRemeshPasses = 32
 	msculptEps             = 1e-12
+	// msculptMaxStamps bounds the stamps all strokes may place together; each stamp scans the whole mesh, so more would run for hours.
+	msculptMaxStamps = 100_000
 )
 
 // SculptPoint is one point of a stroke: a world-space position with the brush radius and strength there.
@@ -216,6 +218,7 @@ func msculptValidate(opts *SculptOptions) error {
 	if opts.MaxTriangles < 0 {
 		return fmt.Errorf("max-triangles must be >= 0, got %d", opts.MaxTriangles)
 	}
+	var stamps float64
 	for si, st := range opts.Strokes {
 		if len(st) == 0 {
 			return fmt.Errorf("stroke %d has no points", si+1)
@@ -237,8 +240,29 @@ func msculptValidate(opts *SculptOptions) error {
 				return fmt.Errorf("stroke %d point %d: the %s brush's strength must be at most 1, got %v", si+1, pi+1, b, p.Strength)
 			}
 		}
+		if b != SculptGrab {
+			// Compared as a float, so a stroke too long to count in an int is refused rather than overflowing.
+			stamps += msculptStampCount(st, opts.Spacing)
+			if !(stamps <= msculptMaxStamps) {
+				return fmt.Errorf("stroke %d brings the strokes to more than %d stamps; use a larger -radius or -spacing, or shorter strokes", si+1, msculptMaxStamps)
+			}
+		}
 	}
 	return nil
+}
+
+// msculptStampCount is the number of stamps msculptStamps places along stroke, as a float so an absurdly long stroke does not overflow.
+func msculptStampCount(stroke []SculptPoint, spacing float64) float64 {
+	var total float64
+	minR := stroke[0].Radius
+	for i := 1; i < len(stroke); i++ {
+		total += msculptLen(msculptSub(stroke[i].Pos, stroke[i-1].Pos))
+		minR = min(minR, stroke[i].Radius)
+	}
+	if total <= msculptEps {
+		return 1
+	}
+	return math.Ceil(total/(spacing*minR)) + 1
 }
 
 // msculptFalloff is the weight of a vertex at t = distance / radius in [0, 1).
@@ -297,6 +321,9 @@ type msculptMesh struct {
 	delta    [][3]float64
 	inDelta  []bool
 	deltaIDs []int32
+	// wSum and wMax are the summed and largest falloff weights the current group's stamps gave each vertex, so mirrored copies that overlap blend instead of stacking.
+	wSum []float64
+	wMax []float64
 }
 
 // SculptBuilt applies opts' strokes to every visible part of b in world space: vertices welded by position move together, normals are recomputed where the surface changed (split along the hard edges they had), tangents are regenerated for parts that had them or a normal map, and -remesh splits stretched edges. It refuses drawables with morph targets, and -remesh on skinned parts. Like the other world-space deformers it bakes node transforms into the vertices and drops LODs.
@@ -545,6 +572,8 @@ func (sm *msculptMesh) grow() {
 		sm.mark = append(sm.mark, 0)
 		sm.delta = append(sm.delta, [3]float64{})
 		sm.inDelta = append(sm.inDelta, false)
+		sm.wSum = append(sm.wSum, 0)
+		sm.wMax = append(sm.wMax, 0)
 	}
 }
 
@@ -636,17 +665,15 @@ type msculptStamp struct {
 // msculptStamps places stamps evenly along a polyline, at most spacing times the smallest radius apart, interpolating radius and strength.
 func msculptStamps(stroke []SculptPoint, spacing float64) []msculptStamp {
 	cum := make([]float64, len(stroke))
-	minR := stroke[0].Radius
 	for i := 1; i < len(stroke); i++ {
 		cum[i] = cum[i-1] + msculptLen(msculptSub(stroke[i].Pos, stroke[i-1].Pos))
-		minR = min(minR, stroke[i].Radius)
 	}
 	total := cum[len(cum)-1]
 	if total <= msculptEps {
 		p := stroke[0]
 		return []msculptStamp{{center: p.Pos, radius: p.Radius, strength: p.Strength, factor: 1}}
 	}
-	n := int(math.Ceil(total/(spacing*minR))) + 1
+	n := int(msculptStampCount(stroke, spacing))
 	step := total / float64(n-1)
 	out := make([]msculptStamp, 0, n)
 	seg := 0
@@ -706,13 +733,17 @@ func (sm *msculptMesh) beginGroup() {
 	sm.deltaIDs = sm.deltaIDs[:0]
 }
 
-func (sm *msculptMesh) addDelta(v int32, d [3]float64) {
+// addDelta adds one stamp's displacement d of v, which the stamp weighted w, to the current group.
+func (sm *msculptMesh) addDelta(v int32, d [3]float64, w float64) {
 	if !sm.inDelta[v] {
 		sm.inDelta[v] = true
 		sm.delta[v] = [3]float64{}
+		sm.wSum[v], sm.wMax[v] = 0, 0
 		sm.deltaIDs = append(sm.deltaIDs, v)
 	}
 	sm.delta[v] = msculptAdd(sm.delta[v], d)
+	sm.wSum[v] += w
+	sm.wMax[v] = max(sm.wMax[v], w)
 }
 
 // gather returns the vertices one stamp reaches, in ascending order, with their distances from the stamp centre c.
@@ -834,9 +865,7 @@ func (sm *msculptMesh) stamp(st msculptStamp, opts SculptOptions) {
 		case SculptGrab:
 			d = msculptScale(st.drag, s*w[i])
 		}
-		if d != [3]float64{} {
-			sm.addDelta(v, d)
-		}
+		sm.addDelta(v, d, w[i])
 	}
 }
 
@@ -868,6 +897,10 @@ func (sm *msculptMesh) endGroup(opts SculptOptions, maxTris int, rep *SculptRepo
 	for _, v := range sm.deltaIDs {
 		sm.inDelta[v] = false
 		d := sm.delta[v]
+		// Mirrored copies of a stamp that reach the same vertex, as on or near the mirror plane, blend by weight so the vertex moves at most as far as one copy would move it; a vertex one copy reaches keeps that copy's move exactly.
+		if sm.wMax[v] != sm.wSum[v] {
+			d = msculptScale(d, sm.wMax[v]/sm.wSum[v])
+		}
 		if d == [3]float64{} {
 			continue
 		}
@@ -901,7 +934,7 @@ func (sm *msculptMesh) markDirty(vs []int32) {
 	}
 }
 
-// writeBack writes the moved positions into each touched part, recomputes the normals the strokes changed and stores the part.
+// writeBack writes the moved positions into each touched part, recomputes the normals the strokes changed and stores every part it changed.
 func (sm *msculptMesh) writeBack(mm *scenemesh.MeshMutator, hadTangents map[*scenemodel.Part]bool) error {
 	type groupKey struct {
 		w int32
@@ -911,8 +944,58 @@ func (sm *msculptMesh) writeBack(mm *scenemesh.MeshMutator, hadTangents map[*sce
 	for ti, t := range sm.tris {
 		partTris[t.part] = append(partTris[t.part], int32(ti))
 	}
+	// Group the corners near the change by welded vertex and old normal across all parts, so recomputed normals stay split along hard edges and shared across UV seams and the boundaries between parts that were smooth. Touched parts make the groups; an untouched part's corner joins one only when it shared that normal with a touched part, so the normals of parts the strokes did not reach stay as they were.
+	group := make([][]int, len(sm.parts))
+	keys := map[groupKey]int{}
+	var accum [][3]float64
+	write := make([]bool, len(sm.parts))
+	for _, pass := range []bool{true, false} {
+		for pi, p := range sm.parts {
+			if p.touched != pass {
+				continue
+			}
+			m := &p.mesh
+			n := len(m.Positions)
+			if len(m.Normals) != n {
+				continue
+			}
+			group[pi] = make([]int, n)
+			for i := range n {
+				group[pi][i] = -1
+				w := p.weld[i]
+				if !sm.dirty[w] {
+					continue
+				}
+				on := m.Normals[i]
+				k := groupKey{w: w, n: [3]int64{int64(math.Round(float64(on.X) * 1e3)), int64(math.Round(float64(on.Y) * 1e3)), int64(math.Round(float64(on.Z) * 1e3))}}
+				g, ok := keys[k]
+				if !ok {
+					if !pass {
+						continue
+					}
+					g = len(accum)
+					keys[k] = g
+					accum = append(accum, [3]float64{})
+				}
+				group[pi][i] = g
+				write[pi] = true
+			}
+		}
+	}
+	for ti, t := range sm.tris {
+		pg := group[t.part]
+		if pg == nil {
+			continue
+		}
+		fn := sm.triCross(int32(ti))
+		for k := range 3 {
+			if g := pg[t.r[k]]; g >= 0 {
+				accum[g] = msculptAdd(accum[g], fn)
+			}
+		}
+	}
 	for pi, p := range sm.parts {
-		if !p.touched {
+		if !p.touched && !write[pi] {
 			continue
 		}
 		m := &p.mesh
@@ -927,38 +1010,9 @@ func (sm *msculptMesh) writeBack(mm *scenemesh.MeshMutator, hadTangents map[*sce
 			r := sm.tris[ti].r
 			m.Indices = append(m.Indices, r[0], r[1], r[2])
 		}
-		if len(m.Normals) == n {
-			// Group the corners by welded vertex and their old normal, so recomputed normals stay split along hard edges and shared across UV seams.
-			group := make([]int, n)
-			keys := map[groupKey]int{}
-			var accum [][3]float64
+		if pg := group[pi]; pg != nil {
 			for i := range n {
-				group[i] = -1
-				w := p.weld[i]
-				if !sm.dirty[w] {
-					continue
-				}
-				on := m.Normals[i]
-				k := groupKey{w: w, n: [3]int64{int64(math.Round(float64(on.X) * 1e3)), int64(math.Round(float64(on.Y) * 1e3)), int64(math.Round(float64(on.Z) * 1e3))}}
-				g, ok := keys[k]
-				if !ok {
-					g = len(accum)
-					keys[k] = g
-					accum = append(accum, [3]float64{})
-				}
-				group[i] = g
-			}
-			for _, ti := range partTris[pi] {
-				t := sm.tris[ti]
-				fn := sm.triCross(ti)
-				for k := range 3 {
-					if g := group[t.r[k]]; g >= 0 {
-						accum[g] = msculptAdd(accum[g], fn)
-					}
-				}
-			}
-			for i := range n {
-				if g := group[i]; g >= 0 {
+				if g := pg[i]; g >= 0 {
 					if nn := msculptNorm(accum[g]); nn != [3]float64{} {
 						m.Normals[i] = math3d.Vec3{X: float32(nn[0]), Y: float32(nn[1]), Z: float32(nn[2])}
 					}
