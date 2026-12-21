@@ -121,6 +121,13 @@ type Options struct {
 	DOF *DOF
 	// Particles3D, when non-nil, returns before every frame the particle emitters to draw besides the scene's own, such as a cutscene's control-track particles3d clips (anim.Clip.ActiveParticles3D).
 	Particles3D func() []*particles.Emitter3D
+	// Glare, when non-nil, adds glare from the pixels above its threshold to the linear HDR frame before tone mapping; the session then renders through its RGBA16Float target whatever its Format.
+	Glare *Glare
+}
+
+// FloatPath reports whether a session of o renders into a linear RGBA16Float target and tone-maps on the CPU: for png16, hdr and exr output, false colour and glare.
+func (o Options) FloatPath() bool {
+	return o.Format == FormatPNG16 || IsLinearFormat(o.Format) || o.ToneMap == ToneMapFalseColor || o.Glare.Active()
 }
 
 // ValidShadowRes reports whether res is 0 or a shadow-map resolution scenemodel.Renderer accepts: a power of two in [render3d.MinShadowResolution, render3d.MaxShadowResolution].
@@ -205,6 +212,14 @@ func (o Options) Normalized() (Options, error) {
 	}
 	if o.Gamma < 0 || math.IsNaN(float64(o.Gamma)) || math.IsInf(float64(o.Gamma), 0) {
 		return o, fmt.Errorf("render: gamma %g must be positive", o.Gamma)
+	}
+	if o.Glare.Active() {
+		if err := o.Glare.Validate(); err != nil {
+			return o, fmt.Errorf("render: %w", err)
+		}
+		if o.Shading != ShadingLit && o.Shading != ShadingClay && o.Shading != ShadingUnlit {
+			return o, fmt.Errorf("render: glare needs lit, clay or unlit shading, not %s", o.Shading)
+		}
 	}
 	if o.SS < 1 || o.SS > MaxSS {
 		return o, fmt.Errorf("render: supersampling %d is outside 1..%d", o.SS, MaxSS)

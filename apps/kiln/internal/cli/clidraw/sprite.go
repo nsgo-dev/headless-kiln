@@ -22,6 +22,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderlookdev"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 )
 
 var SpriteCommand = &cliassemble2.Command{
@@ -166,6 +167,7 @@ func defineSprite(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		fps          int
 		dirs         int
 		elevation    float64
+		projection   string
 		startAngle   float64
 		ortho        bool
 		fov          float64
@@ -213,6 +215,7 @@ func defineSprite(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.Var(&loop, "loop", "mark every clip as looping in the atlas JSON, or with -loop=name,... only those clips; the others play once")
 	fs.IntVar(&dirs, "dirs", 8, "number of evenly spaced azimuth directions `N` (1, 2, 4, 8 or 16)")
 	fs.Float64Var(&elevation, "elevation", 30, "camera elevation angle in `degrees` (-85 to 89)")
+	fs.StringVar(&projection, "projection", "", "orthographic projection `preset` that sets -elevation: isometric (true isometric, 35.264 degrees down) or dimetric (2:1 pixel-art dimetric, 30 degrees down), as kiln render -view isometric and dimetric; with -start-angle 45 a subject's ground edges along X and Z line up with isometric or 2:1 tiles")
 	fs.Float64Var(&startAngle, "start-angle", 0, "azimuth angle in `degrees` of direction 0 (0 = +Z front)")
 	fs.BoolVar(&ortho, "ortho", true, "use orthographic projection for uniform isometric/top-down sprite scale (false uses perspective -fov)")
 	fs.Float64Var(&fov, "fov", 35, "perspective camera vertical FOV in `degrees` (used when -ortho=false)")
@@ -253,6 +256,22 @@ func defineSprite(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.StringVar(&impostorMode, "impostor-mode", spritesheet.ImpostorModeHemi, "octahedral mapping `mode` for -impostor: hemi (upper hemisphere) or full (full unit sphere)")
 	fs.StringVar(&cutout, "cutout", "", "cut a rigged character into a 2D cutout skeleton seen from the `view` side (facing right) or front: each bone's part (the triangles it weighs most) drawn alone in the rest pose and packed on <out>.png, the bones at their joints projected orthographically, and every glTF clip of the model projected onto them (rotations by their twist about the view axis), written as a Spine 4 skeleton (<out>.spine.json and <out>.atlas) and an NSGo Game rig (<out>.skel.yaml with the TexturePacker atlas <out>.json); the rest pose fits -size (default 512x512 here) less -margin, or -ppm sets the scale, and -fps sets how often clips are keyed")
 	return func(args []string) error {
+		if p := strings.ToLower(strings.TrimSpace(projection)); p != "" {
+			el, ok := scenecore4.ProjectionElevation(p)
+			elevationSet := false
+			fs.Visit(func(f *flag.Flag) { elevationSet = elevationSet || f.Name == "elevation" })
+			switch {
+			case !ok:
+				return clicore.Usagef("-projection must be %s or %s, got %q", scenecore4.ViewIsometric, scenecore4.ViewDimetric, projection)
+			case elevationSet:
+				return clicore.Usagef("-projection sets -elevation; give one or the other")
+			case !ortho:
+				return clicore.Usagef("-projection is orthographic and cannot be used with -ortho=false")
+			case cutout != "" || impostor > 0:
+				return clicore.Usagef("-projection sets the elevation of -dirs sprites; -cutout and -impostor place their own cameras")
+			}
+			elevation = el
+		}
 		if cutout != "" {
 			return runSpriteCutout(a, fs, args, spriteCutoutFlags{view: strings.ToLower(strings.TrimSpace(cutout)), out: out, size: sz, fps: fps, loop: loop, ss: ss, msaa: msaa, studio: studio, shading: shading, target: target, margin: margin, ppm: ppmArg, pot: pot, device: device, asJSON: asJSON})
 		}

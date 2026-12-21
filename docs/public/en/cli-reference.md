@@ -95,6 +95,12 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-gamma gamma` |  | display gamma override (positive, e.g. 2.2; 0 uses exact sRGB OETF or scene value) |
 | `-geo lat,lon` |  | observer lat,lon in degrees, north and east positive, for -sun-at |
 | `-gizmos` |  | overlay wireframe gizmos for scene lights (sun/point/spot/area) and non-active cameras |
+| `-glare kind` |  | glare kind added to the linear HDR frame before tone mapping, from the light above -glare-threshold: fog (a soft halo), streaks (straight rays), starburst (long and short rays) or ghosts (lens flare ghosts mirrored about the centre); renders through the 16-bit float target whatever -format |
+| `-glare-angle degrees` |  | rotation of the first streak or starburst ray in degrees, counterclockwise from horizontal (needs -glare) |
+| `-glare-intensity multiplier` | `0.5` | glare light multiplier (non-negative, default 0.5; needs -glare) |
+| `-glare-size px` | `16` | fog radius, streak length or ghost blur in output px (above 0, at most 256, default 16; needs -glare) |
+| `-glare-streaks N` | `4` | number of rays N of -glare streaks, and of long and of short rays each of starburst (1-16, default 4; needs -glare) |
+| `-glare-threshold threshold` | `1` | scene-linear luminance threshold above which pixels glare; only the excess glares (non-negative, default 1; needs -glare) |
 | `-grid` |  | overlay a depth-tested 1 m floor grid on y=0 with RGB world origin axes (X red, Y green, Z blue) |
 | `-guide-style styles` |  | comma-separated composition guide styles: thirds, golden, diagonals, center, safe, passepartout or all (implies -guides) |
 | `-guides` |  | overlay composition guides: rule-of-thirds lines, center crosshair, and action/title safe frames |
@@ -124,6 +130,7 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-o file` |  | output PNG file (default out/\<scene name>.png), or output directory when -all-cameras is set |
 | `-onion-skin N` |  | composite N previous frames (blue-cyan) and \`N\` next frames (green-orange) behind the current frame with exponential opacity falloff (0 disables; needs -anim) |
 | `-orbit az,el[,dist]` |  | free orbit camera az,el\[,dist\] in degrees (azimuth 0=+Z, elevation -89..89, optional radius metres) circling -look-at, else the centre of the scene or -frame-object, with the scene camera's field of view (40 degrees without one) unless -focal-length; excludes -camera and -view |
+| `-ortho-scale metres` |  | orthographic view width in metres across the frame's longer side, as Blender's orthographic scale, so one metre spans longer-side/S pixels exactly; a perspective camera becomes orthographic, looking the same way from the same place |
 | `-panorama mode` |  | panoramic projection mode: equirect renders a 360x180 equirectangular image from 6 cube faces of ceil(W/pi) px (needs 2:1 -size) |
 | `-param name=value` |  | set a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file's top-level param to name=value, in the file's units; repeatable |
 | `-passepartout opacity` | `0.5` | dimmed outer border opacity in \[0, 1\] outside the action-safe frame (default 0.5 when passepartout is enabled; implies -guides) |
@@ -133,11 +140,14 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-renderer backend` | `raster` | renderer backend: raster (software GPU) or pathtrace (offline path tracer with optional GPU traversal. Explicit -device gpu also batches supported direct lighting and shadows on hardware) |
 | `-saturation multiplier` | `1` | color saturation multiplier (non-negative, default 1; 0 grayscale, >1 more vivid) |
 | `-seed seed` | `1` | path tracer deterministic random seed (positive), and the seed of a \*.sculpt.yaml or \*.assembly.yaml input's rand, randint and jitter calls; with the raster renderer, only the latter |
+| `-sensor WxH` |  | camera sensor size WxH in mm that -focal-length is measured against, fitted to the frame by -sensor-fit (default 36x24 when -sensor-fit is set; needs -focal-length) |
+| `-sensor-fit fit` |  | how -sensor fits the frame, by fit: auto (its width along the frame's longer side, as Blender), horizontal or vertical (default auto when -sensor is set; needs -focal-length) |
 | `-shading mode` | `lit` | shading mode: lit, anime, clay, unlit, depth, normal, id, face-orientation, uv (UV checker), matcap, ao, weights (skin weights, a colour per joint), texel-density (px/m heatmap) or overdraw (per-pixel triangle coverage heatmap) |
 | `-shadow-catcher` |  | composite an invisible ground plane at the scene's bottom that catches directional and contact shadows as dark alpha over transparent backgrounds (needs -transparent, -bg-color or -bg-image) |
 | `-shadow-catcher-opacity float` | `0.65` | maximum shadow alpha in (0, 1\] for -shadow-catcher (default 0.65; needs -shadow-catcher) |
 | `-shadow-res texels` |  | width and height in texels of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it |
 | `-sharpen strength` |  | unsharp-mask sharpen strength in \[0, 1\] (0 disables) |
+| `-shift x,y` |  | lens shift x,y as fractions of the frame's longer side, as Blender's camera shift: positive x moves the frame right and the subject left, positive y moves it up; the image moves without changing perspective (each -10 to 10) |
 | `-shutter F` | `0.5` | shutter open fraction F of one frame interval (0 \< F \<= 1; needs -anim) |
 | `-size WxH` | `960x540` | output size WxH. On -device cpu, NSGo's software GPU uses every core and a frame costs as much for its triangles as for its pixels: 16,000 triangles at 480x270 take a few seconds, 540,000 about a minute |
 | `-skeleton` |  | overlay X-ray armature bones and joint diamonds for skinned rigs (or parent-child rig links) |
@@ -160,7 +170,7 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-tonemap curve` |  | color management view transform curve: none, reinhard, aces, neutral, agx or falsecolor (exposure heatmap) |
 | `-transparent` |  | write the background as alpha 0 while preserving lighting; pathtrace renders two passes and requires PNG and a solid sky or inactive sky IBL |
 | `-variant name` |  | draw a model file with the materials of its KHR\_materials\_variants variant name, as kiln inspect lists them |
-| `-view preset` |  | standard Blender-style viewpoint preset auto-framed to the scene (or -frame-object): front, back, right, left, top, bottom (orthographic) or iso (3/4 perspective); excludes -camera |
+| `-view preset` |  | standard Blender-style viewpoint preset auto-framed to the scene (or -frame-object): front, back, right, left, top, bottom, isometric (true isometric, 35.264 degrees down) and dimetric (2:1 pixel-art dimetric, 30 degrees down), all orthographic, or iso (3/4 perspective); excludes -camera |
 | `-vignette amount` |  | smooth radial edge darkening amount in \[0, 1\] (0 disables) |
 | `-wireframe` |  | overlay depth-tested 1 px triangle edges on top of the output image (independent of -ss) |
 | `-wireframe-color #rrggbb` |  | hex #rrggbb colour for -wireframe edges (default #141820; needs -wireframe) |
@@ -218,6 +228,12 @@ kiln frames [flags] <scene.yaml>
 | `-geo lat,lon` |  | observer lat,lon in degrees, north and east positive, for -sun-at |
 | `-gif` |  | also write anim.gif from the rendered frames |
 | `-gizmos` |  | overlay wireframe gizmos for scene lights (sun/point/spot/area) and non-active cameras |
+| `-glare kind` |  | glare kind added to the linear HDR frame before tone mapping, from the light above -glare-threshold: fog (a soft halo), streaks (straight rays), starburst (long and short rays) or ghosts (lens flare ghosts mirrored about the centre); renders through the 16-bit float target whatever -format |
+| `-glare-angle degrees` |  | rotation of the first streak or starburst ray in degrees, counterclockwise from horizontal (needs -glare) |
+| `-glare-intensity multiplier` | `0.5` | glare light multiplier (non-negative, default 0.5; needs -glare) |
+| `-glare-size px` | `16` | fog radius, streak length or ghost blur in output px (above 0, at most 256, default 16; needs -glare) |
+| `-glare-streaks N` | `4` | number of rays N of -glare streaks, and of long and of short rays each of starburst (1-16, default 4; needs -glare) |
+| `-glare-threshold threshold` | `1` | scene-linear luminance threshold above which pixels glare; only the excess glares (non-negative, default 1; needs -glare) |
 | `-grid` |  | overlay a depth-tested 1 m floor grid on y=0 with RGB world origin axes (X red, Y green, Z blue) |
 | `-guide-style styles` |  | comma-separated composition guide styles: thirds, golden, diagonals, center, safe, passepartout or all (implies -guides) |
 | `-guides` |  | overlay composition guides: rule-of-thirds lines, center crosshair, and action/title safe frames |
@@ -248,6 +264,7 @@ kiln frames [flags] <scene.yaml>
 | `-onion-skin N` |  | composite N previous frames (blue-cyan) and \`N\` next frames (green-orange) behind the current frame with exponential opacity falloff (0 disables; needs -anim) |
 | `-only list` |  | render only the frames in this comma-separated list, such as 1,7,13, under their own numbers |
 | `-orbit az,el[,dist]` |  | free orbit camera az,el\[,dist\] in degrees (azimuth 0=+Z, elevation -89..89, optional radius metres) circling -look-at, else the centre of the scene or -frame-object, with the scene camera's field of view (40 degrees without one) unless -focal-length; excludes -camera and -view |
+| `-ortho-scale metres` |  | orthographic view width in metres across the frame's longer side, as Blender's orthographic scale, so one metre spans longer-side/S pixels exactly; a perspective camera becomes orthographic, looking the same way from the same place |
 | `-panorama mode` |  | panoramic projection mode: equirect renders a 360x180 equirectangular image from 6 cube faces of ceil(W/pi) px (needs 2:1 -size) |
 | `-passepartout opacity` | `0.5` | dimmed outer border opacity in \[0, 1\] outside the action-safe frame (default 0.5 when passepartout is enabled; implies -guides) |
 | `-passes passes` |  | comma-separated AOV passes to write in one run (beauty, unlit, depth, normal, id, ao, position, uv, material-id, mist, roughness, metallic, emission, albedo, diffuse, specular, velocity/motion, cryptomatte, variance, or all); writes \<out>.\<pass>.png or packs all passes as named channels into one file when -format exr, and records idMap/materialIDMap/cryptomatteManifest when id/material-id/cryptomatte are included |
@@ -257,12 +274,15 @@ kiln frames [flags] <scene.yaml>
 | `-renderer backend` | `raster` | renderer backend: raster (software GPU) or pathtrace (offline path tracer with optional GPU traversal. Explicit -device gpu also batches supported direct lighting and shadows on hardware) |
 | `-saturation multiplier` | `1` | color saturation multiplier (non-negative, default 1; 0 grayscale, >1 more vivid) |
 | `-seed seed` | `1` | path tracer deterministic random seed (positive; needs -renderer pathtrace) |
+| `-sensor WxH` |  | camera sensor size WxH in mm that -focal-length is measured against, fitted to the frame by -sensor-fit (default 36x24 when -sensor-fit is set; needs -focal-length) |
+| `-sensor-fit fit` |  | how -sensor fits the frame, by fit: auto (its width along the frame's longer side, as Blender), horizontal or vertical (default auto when -sensor is set; needs -focal-length) |
 | `-shading mode` | `lit` | shading mode: lit, anime, clay, unlit, depth, normal, id, face-orientation, uv (UV checker), matcap, ao, weights (skin weights, a colour per joint), texel-density (px/m heatmap) or overdraw (per-pixel triangle coverage heatmap) |
 | `-shadow-catcher` |  | composite an invisible ground plane at the scene's bottom that catches directional and contact shadows as dark alpha over transparent backgrounds (needs -transparent, -bg-color or -bg-image) |
 | `-shadow-catcher-opacity float` | `0.65` | maximum shadow alpha in (0, 1\] for -shadow-catcher (default 0.65; needs -shadow-catcher) |
 | `-shadow-res texels` |  | width and height in texels of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it |
 | `-sharpen strength` |  | unsharp-mask sharpen strength in \[0, 1\] (0 disables) |
 | `-sheet` | `true` | write contact.png, every rendered frame in a grid labelled with its number |
+| `-shift x,y` |  | lens shift x,y as fractions of the frame's longer side, as Blender's camera shift: positive x moves the frame right and the subject left, positive y moves it up; the image moves without changing perspective (each -10 to 10) |
 | `-shutter F` | `0.5` | shutter open fraction F of one frame interval (0 \< F \<= 1; needs -anim) |
 | `-size WxH` | `960x540` | output size WxH. On -device cpu, NSGo's software GPU uses every core and a frame costs as much for its triangles as for its pixels: 16,000 triangles at 480x270 take a few seconds, 540,000 about a minute |
 | `-skeleton` |  | overlay X-ray armature bones and joint diamonds for skinned rigs (or parent-child rig links) |
@@ -283,7 +303,7 @@ kiln frames [flags] <scene.yaml>
 | `-td-tex-size px` | `1024` | fallback texture size in px for untextured materials in -shading texel-density (default 1024; needs -shading texel-density) |
 | `-tonemap curve` |  | color management view transform curve: none, reinhard, aces, neutral, agx or falsecolor (exposure heatmap) |
 | `-transparent` |  | write the background as alpha 0 while preserving lighting; pathtrace renders two passes and requires PNG and a solid sky or inactive sky IBL |
-| `-view preset` |  | standard Blender-style viewpoint preset auto-framed to the scene (or -frame-object): front, back, right, left, top, bottom (orthographic) or iso (3/4 perspective); excludes -camera |
+| `-view preset` |  | standard Blender-style viewpoint preset auto-framed to the scene (or -frame-object): front, back, right, left, top, bottom, isometric (true isometric, 35.264 degrees down) and dimetric (2:1 pixel-art dimetric, 30 degrees down), all orthographic, or iso (3/4 perspective); excludes -camera |
 | `-vignette amount` |  | smooth radial edge darkening amount in \[0, 1\] (0 disables) |
 | `-wireframe` |  | overlay depth-tested 1 px triangle edges on top of the output image (independent of -ss) |
 | `-wireframe-color #rrggbb` |  | hex #rrggbb colour for -wireframe edges (default #141820; needs -wireframe) |
@@ -357,7 +377,7 @@ kiln views [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembl
 | `-studio` |  | override scene lighting with a calibrated 3-point studio lookdev rig |
 | `-t seconds` |  | pose time in seconds, from 0 to the length of -anim; excludes -frame |
 | `-target id` |  | optional object id (and descendants) to frame instead of the whole scene |
-| `-views string` | `front,right,back,left,top,iso` | comma-separated viewpoints to render (front, back, right, left, top, bottom, iso) |
+| `-views string` | `front,right,back,left,top,iso` | comma-separated viewpoints to render (front, back, right, left, top, bottom, iso, isometric, dimetric) |
 | `-wireframe` |  | overlay depth-tested 1 px triangle edges on each view |
 | `-wireframe-color #rrggbb` |  | hex #rrggbb colour for -wireframe edges (default #141820; needs -wireframe) |
 
@@ -528,6 +548,7 @@ kiln sprite [flags] [<scene.yaml>]
 | `-points names` |  | comma-separated object ids or bone names projected into every frame as named points (meta.slices in the TexturePacker atlas, which sprite.LoadAtlas reads as Frame.Point) |
 | `-pot` |  | round the sheet's width and height up to powers of two |
 | `-ppm N` |  | -fit scale for every subject: pixels per metre N, or shared for the largest at which every subject fits (default each subject's own) |
+| `-projection preset` |  | orthographic projection preset that sets -elevation: isometric (true isometric, 35.264 degrees down) or dimetric (2:1 pixel-art dimetric, 30 degrees down), as kiln render -view isometric and dimetric; with -start-angle 45 a subject's ground edges along X and Z line up with isometric or 2:1 tiles |
 | `-shading mode` | `lit` | shading mode: lit, anime, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao or weights |
 | `-size WxH` | `64x64` | per-frame sprite cell size WxH |
 | `-ss N` | `1` | supersampling factor N (1-3) |
@@ -1914,7 +1935,7 @@ kiln sculpt [flags] <file.sculpt.yaml>
 | `-smooth N` | `2` | post-extraction Taubin smoothing iterations N (0-50) of the main surface; a separate group's shells take the group's smooth |
 | `-target-tris N` |  | optional QEM decimation target triangle count N, overriding the file's triangles (excludes -decimate) |
 | `-unwrap-uv` |  | generate non-overlapping planar UV charts on the sculpted mesh |
-| `-view preset` |  | look at the -preview from the preset front, back, right (or side), left, top, bottom (orthographic) or iso, or from az,el in degrees (azimuth 0 = +Z, 90 = +X; elevation -89 to 89), instead of the studio camera at 32,22 |
+| `-view preset` |  | look at the -preview from the preset front, back, right (or side), left, top, bottom, isometric, dimetric (orthographic) or iso, or from az,el in degrees (azimuth 0 = +Z, 90 = +X; elevation -89 to 89), instead of the studio camera at 32,22 |
 
 ## kiln shape
 
@@ -3371,7 +3392,7 @@ kiln rig [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae>
 | `-template template` | `humanoid` | skeleton template to fit: humanoid, standing in a T-, A- or I-pose; quadruped, standing on four legs; bird, standing on two legs with its wings spread or folded; serpent, lying along its length; hexapod or spider, standing on six or eight legs splayed from its body; each facing the -front axis |
 | `-transfer-weights source.glb` |  | transfer skeleton and vertex skin weights from a rigged source.glb (.glb, .gltf, .fbx, .usda, .usdz or .dae) onto the input mesh by nearest-surface barycentric interpolation, skipping auto-rigging |
 | `-up axis` | `+y` | axis the character stands along in the loaded model, after its format's own frame (an .stl is read Z-up): +x, -x, +y, -y, +z or -z; the output stands along +Y |
-| `-view preset` |  | look at the -preview from the preset front, back, right (or side), left, top, bottom (orthographic) or iso, or from az,el in degrees, instead of the studio camera at 32,22 |
+| `-view preset` |  | look at the -preview from the preset front, back, right (or side), left, top, bottom, isometric, dimetric (orthographic) or iso, or from az,el in degrees, instead of the studio camera at 32,22 |
 | `-voxels N` | `160` | voxels N along the character's height that the fit and the weights work at (48-256) |
 
 ## kiln pose
@@ -3770,7 +3791,7 @@ kiln inspect [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assem
 | `-thickness` |  | measure each object's wall thickness by inward ray casts from its surface: minimum, 5th percentile and median |
 | `-topology` |  | audit world-space mesh topology, game-mesh health (quad pairing, poles, slivers, ACMR) and 3D-printability per object (surface area, signed volume, boundary edges, non-manifold edges, watertightness, inverted winding, connected shells) |
 | `-track ids` |  | comma-separated object ids whose world position is reported at every frame of -anim |
-| `-view preset` |  | standard viewpoint preset (front, back, right, left, top, bottom or iso) instead of the scene camera; excludes -camera |
+| `-view preset` |  | standard viewpoint preset (front, back, right, left, top, bottom, iso, isometric or dimetric) instead of the scene camera; excludes -camera |
 
 ## kiln check
 

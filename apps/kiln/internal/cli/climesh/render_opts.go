@@ -28,7 +28,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderpasses"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
@@ -157,6 +156,8 @@ type OutputFlags struct {
 	LookAtSet            bool `json:"-" yaml:"-" xml:"-"`
 	LookAt               math3d.Vec3
 	FocalLength          float64 `json:"-" yaml:"-" xml:"-"`
+	lens                 lensFlags
+	glareIn              glareFlags
 	dofIn                DofFlags
 	Dof                  *rendercore.DOF `json:"-" yaml:"-" xml:"-"`
 	matcap               string
@@ -258,7 +259,7 @@ func AddOutputFlags(fs *flag.FlagSet) *OutputFlags {
 	fs.BoolVar(&o.Skeleton, "skeleton", false, "overlay X-ray armature bones and joint diamonds for skinned rigs (or parent-child rig links)")
 	fs.BoolVar(&o.Gizmos, "gizmos", false, "overlay wireframe gizmos for scene lights (sun/point/spot/area) and non-active cameras")
 	fs.BoolVar(&o.Colliders, "colliders", false, "overlay the colliders NSGo Game builds from the models' collision nodes (-col, -colonly, -boxcolonly and the like, as kiln mesh -collision writes), green for solid ones and amber for triggers, darker where the model hides them")
-	fs.StringVar(&o.View, "view", "", "standard Blender-style viewpoint `preset` auto-framed to the scene (or -frame-object): front, back, right, left, top, bottom (orthographic) or iso (3/4 perspective); excludes -camera")
+	fs.StringVar(&o.View, "view", "", "standard Blender-style viewpoint `preset` auto-framed to the scene (or -frame-object): front, back, right, left, top, bottom, isometric (true isometric, 35.264 degrees down) and dimetric (2:1 pixel-art dimetric, 30 degrees down), all orthographic, or iso (3/4 perspective); excludes -camera")
 	fs.StringVar(&o.FrameObject, "frame-object", "", "auto-frame the camera tightly around object `id` and its descendants (like Blender Numpad .)")
 	fs.Float64Var(&o.ExposureEV, "exposure", 0, "color management exposure compensation in stops `EV` (overrides scene exposure; 0 EV = 1.0x, +1 EV = 2.0x)")
 	fs.StringVar(&o.Tonemap, "tonemap", "", "color management view transform `curve`: none, reinhard, aces, neutral, agx or falsecolor (exposure heatmap)")
@@ -296,6 +297,8 @@ func AddOutputFlags(fs *flag.FlagSet) *OutputFlags {
 	fs.StringVar(&o.camPosStr, "cam-pos", "", "free camera world position `x,y,z` in metres aimed at -look-at or the scene center, with the scene camera's field of view (40 degrees without one) unless -focal-length; excludes -camera, -view and -orbit")
 	fs.StringVar(&o.lookAtStr, "look-at", "", "aim the camera at world point `x,y,z` in metres; -orbit circles it")
 	fs.Float64Var(&o.FocalLength, "focal-length", 0, "override perspective camera lens focal length in `mm` (35mm full-frame equivalent, e.g. 24 wide, 50 standard, 85 portrait)")
+	o.lens.define(fs)
+	o.glareIn.define(fs)
 	o.dofIn.Define(fs)
 	return o
 }
@@ -587,7 +590,7 @@ func (o *OutputFlags) Validate(fs *flag.FlagSet, c *clicore.Common) error {
 	o.View = strings.ToLower(strings.TrimSpace(o.View))
 	if o.View != "" {
 		if !scenecore6.ValidView(o.View) {
-			return clicore.Usagef("-view must be front, back, right, left, top, bottom or iso, got %q", o.View)
+			return clicore.Usagef("-view must be front, back, right, left, top, bottom, iso, isometric or dimetric, got %q", o.View)
 		}
 		if c.Camera != "" {
 			return clicore.Usagef("-view and -camera cannot be used together")
@@ -927,7 +930,10 @@ func (o *OutputFlags) Validate(fs *flag.FlagSet, c *clicore.Common) error {
 			return clicore.Usagef("-holdout cannot be used with -panorama")
 		}
 	}
-	return nil
+	if err := o.lens.validate(set, o); err != nil {
+		return err
+	}
+	return o.glareIn.validate(set, o)
 }
 
 // checkHoldout reports the first -holdout id that is not an object of b.
@@ -1907,6 +1913,7 @@ func (o *OutputFlags) SessionOptions(c *clicore.Common) rendercore.Options {
 	opts.ToneMap = o.Tonemap
 	opts.Gamma = float32(o.Gamma)
 	opts.DOF = o.Dof
+	opts.Glare = o.glareIn.glare
 	if o.Panorama == renderpasses.PanoramaEquirect {
 		f := renderpasses.PanoramaFaceSize(c.Size.W)
 		opts.W, opts.H = f, f
@@ -2574,12 +2581,21 @@ func ParseVec3Flag(flagName, s string) (math3d.Vec3, error) {
 	return math3d.Vec3{X: vals[0], Y: vals[1], Z: vals[2]}, nil
 }
 
-// resolveCamera chooses the effective camera for a frame according to -orbit, -cam-pos, -view, -frame-object, -look-at, and -focal-length.
+// resolveCamera chooses the effective camera for a frame according to -orbit, -cam-pos, -view, -frame-object, -look-at, -focal-length with -sensor and -sensor-fit, then -ortho-scale and -shift.
 func ResolveCamera(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess *renderanime.Session, at time.Duration, aspect float32, o *OutputFlags) (*scene3d.Camera, string, bool) {
+	cam, trk, ok := resolveFramedCamera(sc, clip, sess, at, aspect, o)
+	if !ok {
+		return nil, "", false
+	}
+	return o.lens.apply(cam, aspect), trk, true
+}
+
+// resolveFramedCamera is ResolveCamera before -ortho-scale and -shift, which change the projection of whatever camera it frames.
+func resolveFramedCamera(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess *renderanime.Session, at time.Duration, aspect float32, o *OutputFlags) (*scene3d.Camera, string, bool) {
 	// -orbit and -cam-pos take the scene camera's field of view, so a free camera matches the shot it replaces; -focal-length overrides it, and 40 degrees stands in when the scene has no perspective camera.
 	fovDeg := float32(40)
 	if o.FocalLength > 0 {
-		fovDeg = scenecore4.FocalLengthToFOVDeg(o.FocalLength)
+		fovDeg = o.lens.fovDeg(o.FocalLength, aspect)
 	} else if sc3, ok := sc.Built.ActiveCamera(aspect); ok && sc3.Projection.Kind == scene3d.ProjectionPerspective {
 		fovDeg = math3d.RadToDeg(sc3.Projection.FOVY)
 	}
@@ -2612,7 +2628,7 @@ func ResolveCamera(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess *rende
 			return nil, "", false
 		}
 		if o.FocalLength > 0 {
-			cam = scenecore5.ApplyFocalLength(cam, o.FocalLength)
+			cam = o.lens.applyFocal(cam, o.FocalLength, aspect)
 			if cam.Projection.Kind == scene3d.ProjectionPerspective {
 				cam = scenecore8.FrameCameraOn(cam, bounds, aspect)
 			}
@@ -2641,7 +2657,7 @@ func ResolveCamera(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess *rende
 		return nil, "", false
 	}
 	if o.FocalLength > 0 {
-		cam = scenecore5.ApplyFocalLength(cam, o.FocalLength)
+		cam = o.lens.applyFocal(cam, o.FocalLength, aspect)
 	}
 	if o.FrameObject != "" {
 		bounds, bok, err := scenecore8.TargetBounds(sc.Built, o.FrameObject)

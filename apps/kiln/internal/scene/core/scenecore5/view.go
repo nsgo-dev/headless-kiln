@@ -10,7 +10,7 @@ import (
 )
 
 // AllViews lists every valid viewpoint preset name.
-var AllViews = []string{scenecore4.ViewFront, scenecore4.ViewBack, scenecore4.ViewRight, scenecore4.ViewLeft, scenecore4.ViewTop, scenecore4.ViewBottom, scenecore4.ViewIso}
+var AllViews = []string{scenecore4.ViewFront, scenecore4.ViewBack, scenecore4.ViewRight, scenecore4.ViewLeft, scenecore4.ViewTop, scenecore4.ViewBottom, scenecore4.ViewIso, scenecore4.ViewIsometric, scenecore4.ViewDimetric}
 
 // DefaultViews is the 6-angle turnaround sheet order used by kiln views.
 var DefaultViews = []string{scenecore4.ViewFront, scenecore4.ViewRight, scenecore4.ViewBack, scenecore4.ViewLeft, scenecore4.ViewTop, scenecore4.ViewIso}
@@ -32,8 +32,11 @@ func ViewBasis(view string) (dir, up math3d.Vec3, ortho bool, err error) {
 		return math3d.Vec3{Y: -1}, math3d.Vec3{Z: 1}, true, nil
 	case scenecore4.ViewIso:
 		return math3d.Vec3{X: 1, Y: 0.75, Z: 1}.Norm(), math3d.Vec3{Y: 1}, false, nil
+	case scenecore4.ViewIsometric, scenecore4.ViewDimetric:
+		elev, _ := scenecore4.ProjectionElevation(view)
+		return scenecore4.TurntableDir(math3d.DegToRad(float32(scenecore4.ProjectionAzimuth)), math3d.DegToRad(float32(elev))), math3d.Vec3{Y: 1}, true, nil
 	}
-	return math3d.Vec3{}, math3d.Vec3{}, false, fmt.Errorf("unknown view %q (want front, back, right, left, top, bottom or iso)", view)
+	return math3d.Vec3{}, math3d.Vec3{}, false, fmt.Errorf("unknown view %q (want front, back, right, left, top, bottom, iso, isometric or dimetric)", view)
 }
 
 // frameRadius is the radius of the sphere around a box of size that a framing camera keeps in view.

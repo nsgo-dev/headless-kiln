@@ -85,7 +85,7 @@ func defineViews(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	)
 	fs.StringVar(&out, "o", "", "output labelled sheet PNG `file` (default out/<scene name>-views.png)")
 	fs.StringVar(&dir, "dir", "", "optional `directory` to also save each individual <view>.png tile")
-	fs.StringVar(&viewsStr, "views", strings.Join(scenecore5.DefaultViews, ","), "comma-separated viewpoints to render (front, back, right, left, top, bottom, iso)")
+	fs.StringVar(&viewsStr, "views", strings.Join(scenecore5.DefaultViews, ","), "comma-separated viewpoints to render (front, back, right, left, top, bottom, iso, isometric, dimetric)")
 	fs.StringVar(&target, "target", "", "optional object `id` (and descendants) to frame instead of the whole scene")
 	fs.IntVar(&cols, "cols", 3, "number of grid columns `N` in the sheet")
 	fs.StringVar(&shading, "shading", rendercore.ShadingLit, "shading `mode`: lit, anime, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao or weights")
@@ -148,7 +148,7 @@ func defineViews(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		for _, raw := range strings.Split(viewsStr, ",") {
 			v := strings.ToLower(strings.TrimSpace(raw))
 			if !scenecore6.ValidView(v) {
-				return clicore.Usagef("-views: unknown view %q (want front, back, right, left, top, bottom or iso)", v)
+				return clicore.Usagef("-views: unknown view %q (want front, back, right, left, top, bottom, iso, isometric or dimetric)", v)
 			}
 			viewList = append(viewList, v)
 		}

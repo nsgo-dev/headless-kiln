@@ -11,6 +11,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderlookdev"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderpasses"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -236,6 +237,10 @@ func (s *Session) Frame16(cam *scene3d.Camera) (*image.RGBA64, *image.RGBA, rend
 		return nil, nil, renderlookdev.Stats{}, fmt.Errorf("render: png16 readback returned %d bytes, want %d", len(s.readScratch), want)
 	}
 
+	s.glare = nil
+	if s.opts.Glare.Active() {
+		s.glare = rendercore.ComputeGlare(s.glareSource(s.readScratch, rw*rh), rw, rh, *s.opts.Glare, float64(s.opts.SS))
+	}
 	img16, img8, allClear := s.resolvePNG16(s.readScratch, rw, rh)
 	empty := s.drawsNothing(ps) || allClear
 	if s.opts.FXAA == rendercore.FXAAOn {
@@ -252,6 +257,25 @@ func (s *Session) Frame16(cam *scene3d.Camera) (*image.RGBA64, *image.RGBA, rend
 		return img16, img8, st, rendercore.ErrEmptyRender
 	}
 	return img16, img8, st, nil
+}
+
+// glareSource decodes the n linear pixels in raw into the scene-linear RGB the glare reads: what the scene drew, premultiplied by its coverage, with a colour sky behind it unless the background is transparent. The clear colour of a scene without a sky is a backdrop, not light, so it never glares.
+func (s *Session) glareSource(raw []byte, n int) []float32 {
+	env := s.built.Environment
+	isColorSky := env.SkyKind == sceneformat.SkyColor && !s.opts.Transparent
+	src := make([]float32, 3*n)
+	for i := range n {
+		off := i * 8
+		r := rendercore.SanitizeF32(render3d.HalfToFloat32(binary.LittleEndian.Uint16(raw[off+0:])))
+		g := rendercore.SanitizeF32(render3d.HalfToFloat32(binary.LittleEndian.Uint16(raw[off+2:])))
+		b := rendercore.SanitizeF32(render3d.HalfToFloat32(binary.LittleEndian.Uint16(raw[off+4:])))
+		if isColorSky {
+			inv := 1 - rendercore.Clamp01f32(render3d.HalfToFloat32(binary.LittleEndian.Uint16(raw[off+6:])))
+			r, g, b = r+inv*env.SkyColor.X, g+inv*env.SkyColor.Y, b+inv*env.SkyColor.Z
+		}
+		src[3*i], src[3*i+1], src[3*i+2] = r, g, b
+	}
+	return src
 }
 
 // autoExposureEV meters the n linear pixels in raw the way render3d.AutoExposurePass does, by the geometric mean of their Rec. 709 luminance clamped to [2^-14, 2^14], and returns environment.autoExposure's target exposure in stops. A headless frame has no history, so it is fully adapted, as PostTarget.ConvergeAutoExposure makes it on the 8-bit path. Pixels the scene left empty are the background composited after tone mapping, so they are not metered; a color sky is metered where it shows, as the display pass sees it.
@@ -312,6 +336,13 @@ func (s *Session) resolvePNG16(raw []byte, rw, rh int) (*image.RGBA64, *image.RG
 	display := make([][4]float64, rw*rh)
 	allClear := true
 	var firstPixel [4]uint16
+	// Glare is light added before tone mapping. Over the clear colour, which is display-referred, it adds what tone mapping makes of the glare on top of that colour's linear light.
+	var clearLin math3d.Vec3
+	var clearMapped math3d.Vec3
+	if s.glare != nil {
+		clearLin = math3d.Vec3{X: renderpasses.SrgbToLinear(float32(clearR)), Y: renderpasses.SrgbToLinear(float32(clearG)), Z: renderpasses.SrgbToLinear(float32(clearB))}
+		clearMapped = mapColor(clearLin)
+	}
 
 	for i := range rw * rh {
 		off := i * 8
@@ -319,12 +350,19 @@ func (s *Session) resolvePNG16(raw []byte, rw, rh int) (*image.RGBA64, *image.RG
 		hg := rendercore.SanitizeF32(render3d.HalfToFloat32(binary.LittleEndian.Uint16(raw[off+2:])))
 		hb := rendercore.SanitizeF32(render3d.HalfToFloat32(binary.LittleEndian.Uint16(raw[off+4:])))
 		ha := rendercore.Clamp01f32(render3d.HalfToFloat32(binary.LittleEndian.Uint16(raw[off+6:])))
+		var gl math3d.Vec3
+		if s.glare != nil {
+			gl = math3d.Vec3{X: s.glare[3*i], Y: s.glare[3*i+1], Z: s.glare[3*i+2]}
+		}
 
 		var dr, dg, db, da float64
 		switch {
 		case s.opts.Transparent:
 			if ha > 0 {
 				lin := math3d.Vec3{X: hr / ha, Y: hg / ha, Z: hb / ha}
+				if s.glare != nil {
+					lin = lin.Add(gl)
+				}
 				m := mapColor(lin)
 				a := float64(ha)
 				dr, dg, db, da = float64(m.X)*a, float64(m.Y)*a, float64(m.Z)*a, a
@@ -332,23 +370,40 @@ func (s *Session) resolvePNG16(raw []byte, rw, rh int) (*image.RGBA64, *image.RG
 		case isColorSky:
 			inv := 1 - ha
 			lin := math3d.Vec3{X: hr + inv*skyColor.X, Y: hg + inv*skyColor.Y, Z: hb + inv*skyColor.Z}
+			if s.glare != nil {
+				lin = lin.Add(gl)
+			}
 			m := mapColor(lin)
 			dr, dg, db, da = float64(m.X), float64(m.Y), float64(m.Z), 1
 		default:
+			bgR, bgG, bgB := clearR, clearG, clearB
+			if s.glare != nil && ha < 1 && (gl.X > 0 || gl.Y > 0 || gl.Z > 0) {
+				lit := mapColor(clearLin.Add(gl))
+				bgR += float64(lit.X - clearMapped.X)
+				bgG += float64(lit.Y - clearMapped.Y)
+				bgB += float64(lit.Z - clearMapped.Z)
+			}
 			switch {
 			case ha >= 1:
-				m := mapColor(math3d.Vec3{X: hr, Y: hg, Z: hb})
+				lin := math3d.Vec3{X: hr, Y: hg, Z: hb}
+				if s.glare != nil {
+					lin = lin.Add(gl)
+				}
+				m := mapColor(lin)
 				dr, dg, db, da = float64(m.X), float64(m.Y), float64(m.Z), 1
 			case ha <= 0:
-				dr, dg, db, da = clearR, clearG, clearB, 1
+				dr, dg, db, da = bgR, bgG, bgB, 1
 			default:
 				lin := math3d.Vec3{X: hr / ha, Y: hg / ha, Z: hb / ha}
+				if s.glare != nil {
+					lin = lin.Add(gl)
+				}
 				m := mapColor(lin)
 				a := float64(ha)
 				inv := 1 - a
-				dr = float64(m.X)*a + inv*clearR
-				dg = float64(m.Y)*a + inv*clearG
-				db = float64(m.Z)*a + inv*clearB
+				dr = float64(m.X)*a + inv*bgR
+				dg = float64(m.Y)*a + inv*bgG
+				db = float64(m.Z)*a + inv*bgB
 				da = 1
 			}
 		}
