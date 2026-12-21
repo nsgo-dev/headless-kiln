@@ -402,6 +402,13 @@ const (
 	CodeMovelistFramedataUnused = "movelist-framedata-unused"
 	CodeMovelistShadowed        = "movelist-shadowed"
 
+	// loot tables, kiln loottable
+	CodeLoottableItemUnknown = "loottable-item-unknown"
+	CodeLoottableWeight      = "loottable-weight"
+	CodeLoottableRarity      = "loottable-rarity"
+	CodeLoottableRateOutside = "loottable-rate-outside"
+	CodeLoottablePityLimit   = "loottable-pity-limit"
+
 	// grid placement footprints, kiln footprint
 	CodeFootprintEmpty        = "footprint-empty"
 	CodeFootprintTooLarge     = "footprint-too-large"

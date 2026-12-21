@@ -10,5 +10,6 @@ var Commands = []*clikit.Command{
 	LibraryCommand,
 	LighthouseCommand,
 	LootCommand,
+	LoottableCommand,
 	LumberyardCommand,
 }

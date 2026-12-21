@@ -1,0 +1,38 @@
+version: 1
+rarities:
+  - {name: three-star, color: "#4f8fd8"}
+  - {name: four-star, color: "#a452e8"}
+  - {name: five-star, color: "#f2c21c"}
+tables:
+  - name: banner
+    entries:
+      - table: five-star
+        percent: 0.6
+      - table: four-star
+        percent: 5.1
+      - item: blade
+        rarity: three-star
+        percent: 94.3
+    pity:
+      - name: five
+        table: five-star
+        softFrom: 74
+        softStep: 6
+        guaranteeAt: 90
+      - name: four
+        table: four-star
+        guaranteeAt: 10
+  - name: five-star
+    rarity: five-star
+    entries:
+      - item: star-sword
+        weight: 1
+      - item: star-bow
+        weight: 1
+  - name: four-star
+    rarity: four-star
+    entries:
+      - item: moon-ring
+        weight: 2
+      - item: moon-charm
+        weight: 1

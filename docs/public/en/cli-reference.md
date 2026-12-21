@@ -11221,6 +11221,26 @@ kiln movelist [flags] <file.movelist.yaml|file.txt>
 | `-style style` | `flat` | glyph style: flat, outline, 3d, as kiln prompts draws them |
 | `-title title` |  | sheet title (default the list's name, none for a text list) |
 
+## kiln loottable
+
+Write an NSGo Game loot document from drop tables with rarity tiers, target percentages converted exactly to integer weights, quantity ranges, nested tables, guaranteed drops and pity rules, checking item IDs against an inventory catalog, and with -simulate roll it on NSGo Game's own loot.Roller to report each entry's observed rate against its pity-adjusted expectation and 95% interval, pity triggers and rolls to the first legendary, with a chart PNG.
+
+```sh
+kiln loottable [flags] <file.loottable.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-chart file` |  | PNG file of the simulation's expected and observed drops per roll by rarity |
+| `-items file` |  | NSGo Game inventory item catalog file whose item IDs every entry must name |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | NSGo Game loot document file (default the file's name with .loot.yaml) |
+| `-report format` |  | also write the findings as a CI report in format junit (JUnit XML) or sarif (SARIF 2.1.0, for GitHub code scanning); the exit status is unchanged |
+| `-report-out file` |  | with -report, the file to write the report to (default stdout, where the command's own output then goes to stderr) |
+| `-seed seed` | `1` | random.NewStreams seed of the simulation; the same seed gives the same report |
+| `-simulate times` |  | roll every table this many times as single picks and the simulated table as whole rolls on NSGo Game's loot.Roller (at most 10000000; 0 skips the simulation) |
+| `-table name` |  | name of the table -simulate rolls whole (default the first table no other table names) |
+
 ## kiln smear
 
 Bake smear frames into a fast clip: on frames where a limb or weapon moves faster than a threshold, stretch its trailing side back along its path or trail it with fading ghost copies, as per-frame morph targets the clip's weights play in any engine and kiln sprite.
