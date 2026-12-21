@@ -3183,6 +3183,36 @@ An edges file is JSON, an array of edges or an object with an `edges` array, or 
 - `smart` keeps its own angle clustering and reads only `material`, `vgroup`, `edges` and `keep`. Follow Active Quads does not grow a quad grid across a seam. Other projections reject the explicit sources.
 - A vertex group that no unwrapped part has, and an edges entry that matches no connected pair of vertices, are usage errors, so a mistyped seam never goes missing silently. `-json` reports the explicit cuts as `seamEdges`.
 
+### Edge creases, bevel weights and sharp edges
+
+`kiln edgemark` sets Blender's three edge marks on chosen edges, so subdivision, bevel and shading follow the edges you pick rather than an angle. It writes the model with a sidecar beside it, `<model>.edgemarks.json`, which `kiln subdiv`, `kiln bevel` and `kiln edgesplit` read from beside their input and write beside their output:
+
+```sh
+kiln edgemark crate.glb -select angle:80-100 -crease 1 -o out/crate.glb
+kiln edgemark out/crate.glb -select edges:lid.txt -bevel-weight 0.5 -sharp -o out/crate.glb
+kiln subdiv out/crate.glb -scheme catmull -levels 2 -o out/crate-sub.glb
+kiln bevel out/crate.glb -weights -width 0.02 -segments 2 -o out/crate-bevel.glb
+kiln edgesplit out/crate-sub.glb -angle 180 -o out/crate-shaded.glb
+```
+
+`-select` takes the sources `kiln uv -seams` does, comma-separated and combined: `edges:<file>`, `material`, `vgroup:<name>`, `seam` (where the UVs are already cut, `-seams keep`) and `angle:<min>[-<max>]`, the dihedral angle in degrees between an edge's faces, 0 flat and 90 a box's edge. Each run sets only the marks it is given (`-sharp=false` or a value of 0 clears one) and keeps the other edges' marks from the input's sidecar.
+
+| Mark | Read by | Effect |
+| --- | --- | --- |
+| `-crease c` | `subdiv` | 1 keeps the edge sharp through every level of Catmull-Clark or Loop, so a fully creased cube stays a cube; values between blend each level's smooth and crease rules, so 0.5 lands halfway. Creases join `-crease-angle`'s. |
+| `-bevel-weight w` | `bevel -weights` | Only weighted edges are bevelled, each `-width` times its weight wide, whatever `-angle` says. |
+| `-sharp` | `edgesplit` | The normals split along the edge whatever `-angle` says, as Blender's Mark Sharp does. |
+
+The sidecar names each edge by its two ends in world space, so the marks survive the renumbering and splitting every mesh command does, and any output format:
+
+```json
+{"version": 1, "edges": [{"a": [-0.5, 0.5, 0.5], "b": [0.5, 0.5, 0.5], "crease": 1, "bevelWeight": 0.5, "sharp": true}]}
+```
+
+- An end matches a vertex within 0.01% of the part's size. `subdiv` hands each mark to both halves of its edge, `edgesplit` keeps every mark, and `bevel` keeps the marks of edges whose ends it leaves in place.
+- `-edge-marks <file>` reads another sidecar and `-edge-marks none` none; a command that read none writes none. `-json` reports `markedEdges`, the input edges the marks matched.
+- A vertex group no part has, an edges entry that matches no connected pair of vertices and a selection that picks no edge are usage errors.
+
 ### Lightmap seams and light leaks
 
 `kiln lightbake` bakes sun, sky and ambient occlusion into one lightmap over the meshes' `TEXCOORD_1`. Three flags clean up what bakes of game levels leave behind, as Unity's Stitch Seams and backface tolerance, Bakery's seam fixer and leak checks and Unreal Engine's lightmap density view do:

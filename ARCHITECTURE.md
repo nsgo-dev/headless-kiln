@@ -74,6 +74,7 @@ The larger areas (`cad`, `render`, `anim`, `media`, `author`, `scene`, `cli`) ar
 - The preview endpoint directory (`$KILN_PREVIEW_DIR`, else a per-user runtime or cache directory) holds the socket or port file, the lock and the viewer's log.
 - `.kiln-pipeline/<file>.json` beside a pipeline file records what `kiln pipeline build` last built, deciding what reruns.
 - `<scene>.lightmaps.yaml` is written by `kiln bake` and loaded with its scene.
+- `<model>.edgemarks.json` beside a model carries its edge creases, bevel weights and sharp marks, named by world-space end positions, from `kiln edgemark` through `kiln subdiv`, `kiln bevel` and `kiln edgesplit` (`internal/formats/edgemarks`), since glTF has no edge data.
 
 ## Verification
 

@@ -5716,7 +5716,7 @@ kiln cloud [flags]
 
 ## kiln bevel
 
-Apply Blender-style hard-surface edge or vertex bevel, shell solidify and face-weighted normals.
+Apply Blender-style hard-surface edge or vertex bevel by angle or edge-mark bevel weight, shell solidify and face-weighted normals.
 
 ```sh
 kiln bevel [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
@@ -5727,6 +5727,7 @@ kiln bevel [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-affect target` | `edges` | bevel target: edges, or vertices to cut corners back by -width along their edges (Blender's Vertices affect; rounds flat panel corners with -segments > 1) |
 | `-angle degrees` | `30` | dihedral angle threshold in degrees (0-180) above which sharp manifold edges are beveled |
 | `-clamp-overlap` | `true` | clamp bevel width per part so beveled edges never self-intersect on short edges |
+| `-edge-marks file` |  | edge marks sidecar file to read (default \<input>.edgemarks.json when it exists; none reads none); the marks carried onto the output go to \<output>.edgemarks.json |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-fill-rim` | `true` | with -solidify, stitch open boundary loops with UV-mapped rim quads |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -5735,11 +5736,12 @@ kiln bevel [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-segments N` | `1` | bevel profile segments N (1-4: 1 flat chamfer, 2-4 rounded circular arc) |
 | `-solidify metres` |  | shell solidify thickness in metres (0 disables; > 0 thickens open sheets into closed solid volumes before beveling) |
 | `-weighted-normals` | `true` | apply Blender-style face-weighted vertex normals so large flat faces stay exact while bevels shade smoothly |
+| `-weights` |  | bevel only the edges with a bevel weight in the edge marks, each -width times its weight wide, whatever -angle says (Blender's Weight limit method) |
 | `-width metres` | `0.02` | bevel offset width in metres (0 disables edge beveling) |
 
 ## kiln subdiv
 
-Subdivide meshes with Loop, Catmull-Clark or Simple subdivision, crease-angle preservation and optional Taubin volume-preserving smoothing.
+Subdivide meshes with Loop, Catmull-Clark or Simple subdivision, crease-angle and edge-mark creases and optional Taubin volume-preserving smoothing.
 
 ```sh
 kiln subdiv [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
@@ -5748,6 +5750,7 @@ kiln subdiv [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-crease-angle degrees` | `180` | dihedral angle threshold in degrees (0-180) above which edges are marked as sharp creases; 180 smooths all edges |
+| `-edge-marks file` |  | edge marks sidecar file to read (default \<input>.edgemarks.json when it exists; none reads none); the marks carried onto the output go to \<output>.edgemarks.json |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-levels levels` | `1` | subdivision levels (1-4) |
@@ -7119,7 +7122,7 @@ kiln extrude [flags]
 
 ## kiln edgesplit
 
-Split sharp edges exceeding a dihedral angle threshold (and optional UV seams) into per-smoothing-group normals and glTF tangents.
+Split sharp edges exceeding a dihedral angle threshold, marked sharp or (optionally) on UV seams into per-smoothing-group normals and glTF tangents.
 
 ```sh
 kiln edgesplit [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
@@ -7128,12 +7131,32 @@ kiln edgesplit [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-angle degrees` | `30` | dihedral crease angle threshold in degrees (0-180); edges sharper than this are split |
+| `-edge-marks file` |  | edge marks sidecar file to read (default \<input>.edgemarks.json when it exists; none reads none); the marks carried onto the output go to \<output>.edgemarks.json |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-edgesplit.glb) |
 | `-recalc-tangents` | `true` | recompute glTF tangents after splitting and smooth-group normal calculation |
 | `-reweld` | `true` | group spatially coincident vertices before classifying edges so already-split meshes can re-smooth below -angle |
 | `-split-uv-seams` |  | also split edges where UV coordinates are discontinuous across adjacent triangles |
+
+## kiln edgemark
+
+Mark edges picked by edge list, material or vertex group boundary, UV seam or angle range with crease, bevel weight and sharp marks in an \<output>.edgemarks.json sidecar that subdiv, bevel and edgesplit read.
+
+```sh
+kiln edgemark [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-bevel-weight w` |  | bevel weight w in \[0, 1\] to set on the selected edges, read by kiln bevel -weights |
+| `-crease c` |  | subdivision crease c in \[0, 1\] to set on the selected edges: 1 stays sharp, 0.5 lands halfway |
+| `-edge-marks file` |  | edge marks sidecar file to read (default \<input>.edgemarks.json when it exists; none reads none); the marks carried onto the output go to \<output>.edgemarks.json |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz, written with its edge marks sidecar (default out/\<name>-marked.glb) |
+| `-select sources` |  | comma-separated edge sources: edges:\<file> (vertex index or position pairs, as kiln uv -seams reads), material (where materials meet), vgroup:\<name> (round a vertex group), seam (where UVs are already cut) and angle:\<min>\[-\<max>\] (dihedral degrees, 0 flat) |
+| `-sharp` |  | mark the selected edges sharp, so kiln edgesplit splits their normals (-sharp=false clears it) |
 
 ## kiln dojo
 
