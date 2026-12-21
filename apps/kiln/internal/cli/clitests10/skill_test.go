@@ -3,7 +3,12 @@ package clitests10
 import (
 	"flag"
 	"io"
+	"io/fs"
+	"maps"
+	"os"
+	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -14,6 +19,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clirestored"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/skills"
 )
 
 // skillCommandSpan matches a code span in the skill that runs kiln, such as `kiln check -budget`.
@@ -43,6 +49,161 @@ func TestSkillPrintsSkill(t *testing.T) {
 	}
 	if code, _, _ := clitest1.RunCapture(t, "skill", "extra"); code != clicore.ExitUsage {
 		t.Errorf("kiln skill extra: exit %d, want %d", code, clicore.ExitUsage)
+	}
+}
+
+// installedSkill reads the files under dir as slash-separated paths relative to it.
+func installedSkill(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	files := map[string]string{}
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		data, err := os.ReadFile(p)
+		rel, _ := filepath.Rel(dir, p)
+		files[filepath.ToSlash(rel)] = string(data)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return files
+}
+
+// TestSkillInstall holds kiln skill -install to writing exactly the files kiln skill ships, SKILL.md the same bytes kiln skill prints, for Claude Code and Codex in one command, and to refreshing an earlier copy without touching anything that is not one.
+func TestSkillInstall(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
+	t.Setenv("CODEX_HOME", "")
+
+	want := map[string]string{}
+	err := fs.WalkDir(skills.Kiln(), ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		data, err := fs.ReadFile(skills.Kiln(), p)
+		want[p] = string(data)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, printed, _ := clitest1.RunCapture(t, "skill")
+	if want["SKILL.md"] != printed {
+		t.Fatalf("the embedded SKILL.md differs from what kiln skill prints")
+	}
+
+	claude := filepath.Join(home, ".claude", "skills", "kiln")
+	codex := filepath.Join(home, ".codex", "skills", "kiln")
+	code, stdout, stderr := clitest1.RunCapture(t, "skill", "-install", "claude,codex,claude")
+	if code != clicore.ExitOK {
+		t.Fatalf("kiln skill -install claude,codex: exit %d\nstderr: %s", code, stderr)
+	}
+	var wantOut []string
+	for _, dir := range []string{claude, codex} {
+		if got := installedSkill(t, dir); !maps.Equal(got, want) {
+			t.Errorf("%s holds %v, want the files kiln skill ships, %v", dir, slices.Sorted(maps.Keys(got)), slices.Sorted(maps.Keys(want)))
+		}
+		for _, p := range slices.Sorted(maps.Keys(want)) {
+			wantOut = append(wantOut, filepath.Join(dir, filepath.FromSlash(p)))
+		}
+	}
+	if got := strings.Fields(stdout); !slices.Equal(got, wantOut) {
+		t.Errorf("kiln skill -install printed %q, want the files it wrote, %q", got, wantOut)
+	}
+
+	// A refresh replaces the whole directory, so a file an earlier version shipped goes too.
+	stale := filepath.Join(claude, "references", "old.md")
+	if err := os.MkdirAll(filepath.Dir(stale), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(stale, []byte("old"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(claude, "SKILL.md"), []byte("---\r\nname: kiln\r\ndescription: an older kiln\r\n---\r\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, stderr := clitest1.RunCapture(t, "skill", "-install", "claude"); code != clicore.ExitOK {
+		t.Fatalf("refreshing the Claude Code copy: exit %d\nstderr: %s", code, stderr)
+	}
+	if got := installedSkill(t, claude); !maps.Equal(got, want) {
+		t.Errorf("after a refresh %s holds %v, want only the files kiln skill ships", claude, slices.Sorted(maps.Keys(got)))
+	}
+
+	// The agents' environment variables move their skills directories, and a path installs where it says.
+	t.Setenv("CODEX_HOME", filepath.Join(home, "codex-home"))
+	custom := filepath.Join(home, "custom")
+	if code, _, stderr := clitest1.RunCapture(t, "skill", "-install", "codex,agents,"+custom); code != clicore.ExitOK {
+		t.Fatalf("kiln skill -install codex,agents,<dir>: exit %d\nstderr: %s", code, stderr)
+	}
+	for _, dir := range []string{filepath.Join(home, "codex-home", "skills", "kiln"), filepath.Join(home, ".agents", "skills", "kiln"), filepath.Join(custom, "kiln")} {
+		if got := installedSkill(t, dir); !maps.Equal(got, want) {
+			t.Errorf("%s holds %v, want the files kiln skill ships", dir, slices.Sorted(maps.Keys(got)))
+		}
+	}
+
+	// A kiln entry that is not a kiln skill, such as a clone of Kiln itself, is never replaced.
+	for name, setup := range map[string]func(dst string) error{
+		"directory": func(dst string) error {
+			return os.WriteFile(filepath.Join(dst, "go.mod"), []byte("module kiln\n"), 0o644)
+		},
+		"other skill": func(dst string) error {
+			return os.WriteFile(filepath.Join(dst, "SKILL.md"), []byte("---\nname: kiln-notes\n---\n"), 0o644)
+		},
+	} {
+		parent := filepath.Join(home, strings.ReplaceAll(name, " ", "-"))
+		dst := filepath.Join(parent, "kiln")
+		if err := os.MkdirAll(dst, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := setup(dst); err != nil {
+			t.Fatal(err)
+		}
+		before := installedSkill(t, dst)
+		code, _, stderr := clitest1.RunCapture(t, "skill", "-install", parent)
+		if code != clicore.ExitFailed || !strings.Contains(stderr, "is not a kiln skill") {
+			t.Errorf("installing over a %s: exit %d, stderr %q; want a refusal", name, code, stderr)
+		}
+		if got := installedSkill(t, dst); !maps.Equal(got, before) {
+			t.Errorf("installing over a %s changed it to %v", name, slices.Sorted(maps.Keys(got)))
+		}
+	}
+
+	// A symbolic link to an earlier copy is replaced itself; what it points to is left alone.
+	if runtime.GOOS != "windows" {
+		linked := filepath.Join(home, "linked")
+		target := filepath.Join(home, "checkout", "kiln")
+		if err := os.MkdirAll(linked, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(target, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		old := "---\nname: kiln\n---\nmy edits\n"
+		if err := os.WriteFile(filepath.Join(target, "SKILL.md"), []byte(old), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(target, filepath.Join(linked, "kiln")); err != nil {
+			t.Fatal(err)
+		}
+		if code, _, stderr := clitest1.RunCapture(t, "skill", "-install", linked); code != clicore.ExitOK {
+			t.Fatalf("installing over a symbolic link: exit %d\nstderr: %s", code, stderr)
+		}
+		if got := installedSkill(t, target); !maps.Equal(got, map[string]string{"SKILL.md": old}) {
+			t.Errorf("installing over a symbolic link changed what it points to: %v", slices.Sorted(maps.Keys(got)))
+		}
+		if got := installedSkill(t, filepath.Join(linked, "kiln")); !maps.Equal(got, want) {
+			t.Errorf("installing over a symbolic link left %v", slices.Sorted(maps.Keys(got)))
+		}
+	}
+
+	for _, list := range []string{"claude,", ","} {
+		if code, _, _ := clitest1.RunCapture(t, "skill", "-install", list); code != clicore.ExitUsage {
+			t.Errorf("kiln skill -install %q: exit %d, want %d", list, code, clicore.ExitUsage)
+		}
 	}
 }
 
