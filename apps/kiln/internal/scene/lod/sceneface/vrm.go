@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -16,7 +17,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// EncodeVRM writes b, a humanoid kiln rig rigged and standing along +Y facing +Z, as a VRM 1.0 binary glTF: VRMC_vrm with o.Meta, the humanoid bones its skin's joints are named for and the preset expressions its morph targets drive, VRMC_springBone from o.Source, and VRMC_materials_mtoon on every material, from its toon shading when it has some and o.Look otherwise.
+// EncodeVRM writes b, a humanoid kiln rig rigged and standing along +Y facing +Z, as a VRM 1.0 binary glTF: VRMC_vrm with o.Meta, the humanoid bones its skin's joints are named for and the preset expressions its morph targets drive, with the settings and custom expressions of the VRMC_vrm in o.Source when it has one, VRMC_springBone from o.Source, and VRMC_materials_mtoon on every material, from its toon shading when it has some and o.Look otherwise.
 func EncodeVRM(b *scenemodel.Built, o scenelod.VRMOptions) ([]byte, scenelod.VRMReport, error) {
 	rep := scenelod.VRMReport{Bones: map[string]string{}, Expressions: map[string][]string{}}
 	sk := scenelod.HumanoidSkin(b)
@@ -149,14 +150,40 @@ func EncodeVRM(b *scenemodel.Built, o scenelod.VRMOptions) ([]byte, scenelod.VRM
 		preset[e] = ex
 		rep.Expressions[e] = used
 	}
+	// An avatar kiln import read from a VRM keeps its expressions' settings and its custom expressions, each bound to the morph target of its name.
+	settings, customNames := sourceExpressions(o.Source)
+	for name, ex := range preset {
+		maps.Copy(ex.(map[string]any), settings[name])
+	}
+	custom := map[string]any{}
+	for _, name := range customNames {
+		if slices.Contains(scenelod.VRMPresetExpressions, name) || len(targets[name]) == 0 {
+			continue
+		}
+		var mb []any
+		for _, bd := range targets[name] {
+			mb = append(mb, map[string]any{"node": bd.node, "index": bd.index, "weight": 1})
+		}
+		ex := map[string]any{"morphTargetBinds": mb, "isBinary": false}
+		maps.Copy(ex, settings[name])
+		custom[name] = ex
+		rep.Expressions[name] = []string{name}
+	}
 
 	vrm := map[string]any{
 		"specVersion": "1.0",
 		"meta":        scenelod.VrmMetaJSON(o.Meta),
 		"humanoid":    map[string]any{"humanBones": human},
 	}
-	if len(preset) > 0 {
-		vrm["expressions"] = map[string]any{"preset": preset}
+	if len(preset)+len(custom) > 0 {
+		exprs := map[string]any{}
+		if len(preset) > 0 {
+			exprs["preset"] = preset
+		}
+		if len(custom) > 0 {
+			exprs["custom"] = custom
+		}
+		vrm["expressions"] = exprs
 	}
 	if len(meshNodes) > 0 {
 		var ann []any
@@ -189,6 +216,43 @@ func EncodeVRM(b *scenemodel.Built, o scenelod.VRMOptions) ([]byte, scenelod.VRM
 		}
 	}
 	return out, rep, nil
+}
+
+// sourceExpressions reads the expressions of the VRMC_vrm extension of the binary glTF src, as kiln import writes it from a VRM: the settings other than binds of each expression by name (isBinary and the overrides), and the names of the custom ones in order. A src without one has neither.
+func sourceExpressions(src []byte) (map[string]map[string]any, []string) {
+	doc, _, err := scenelod.GlbParts(src)
+	if err != nil {
+		return nil, nil
+	}
+	var exts struct {
+		VRM struct {
+			Expressions struct {
+				Preset map[string]map[string]any `json:"preset"`
+				Custom map[string]map[string]any `json:"custom"`
+			} `json:"expressions"`
+		} `json:"VRMC_vrm"`
+	}
+	if json.Unmarshal(doc["extensions"], &exts) != nil {
+		return nil, nil
+	}
+	settings := map[string]map[string]any{}
+	var custom []string
+	for _, group := range []map[string]map[string]any{exts.VRM.Expressions.Preset, exts.VRM.Expressions.Custom} {
+		for name, ex := range group {
+			s := map[string]any{}
+			for _, k := range vrmExpressionSettings {
+				if v, ok := ex[k]; ok {
+					s[k] = v
+				}
+			}
+			settings[name] = s
+		}
+	}
+	for name := range exts.VRM.Expressions.Custom {
+		custom = append(custom, name)
+	}
+	slices.Sort(custom)
+	return settings, custom
 }
 
 // addMToon gives every material of doc a VRMC_materials_mtoon extension: from the toon shading of the scene material of the same name when it has some, else from look; the face decals' material gets no outline. It returns how many materials it wrote.

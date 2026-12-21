@@ -22,6 +22,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore7"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneimport"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenelighting"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenepagoda"
@@ -30,8 +31,8 @@ import (
 
 var ImportCommand = &Command{
 	Name:    "import",
-	Args:    "<model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply|.map>",
-	Summary: "Import an external 3D model (.glb, .gltf, .obj, .stl, or .fbx, USD .usda/.usdz, Collada .dae, MagicaVoxel .vox, .ply mesh or Quake/Valve 220 .map level converted to a .glb beside it) into a ready-to-render NSGo Game *.scene.yaml with an auto-framed camera, lighting and a fading floor, for its own materials or, with -look toon, cel shading; a .map's entities become objects that kiln export -o <file>.map writes back",
+	Args:    "<model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply|.map|.vrm>",
+	Summary: "Import an external 3D model (.glb, .gltf, .obj, .stl, or .fbx, USD .usda/.usdz, Collada .dae, MagicaVoxel .vox, .ply mesh, Quake/Valve 220 .map level or VRM 0.x/1.0 .vrm avatar converted to a .glb beside it) into a ready-to-render NSGo Game *.scene.yaml with an auto-framed camera, lighting and a fading floor, for its own materials or, with -look toon, cel shading; a .map's entities become objects that kiln export -o <file>.map writes back, and a .vrm's expressions become morph targets named for them and its springs a VRMC_springBone setup that kiln vrm writes back",
 	Define:  defineImport,
 }
 
@@ -63,12 +64,12 @@ func defineImport(a *App, fs *flag.FlagSet) func(args []string) error {
 	climesh.DefineMapScale(fs, &mapScale)
 	return func(args []string) error {
 		if len(args) != 1 {
-			return clicore.Usagef("import takes one model file (.glb, .gltf, .obj, .stl, .fbx, .usda, .usdz, .dae, .vox, .ply or .map), got %d arguments", len(args))
+			return clicore.Usagef("import takes one model file (.glb, .gltf, .obj, .stl, .fbx, .usda, .usdz, .dae, .vox, .ply, .map or .vrm), got %d arguments", len(args))
 		}
 		modelPath := args[0]
 		ext := strings.ToLower(filepath.Ext(modelPath))
-		if !clicore.IsMeshModel(modelPath) {
-			return clicore.Usagef("model %q must end with .glb, .gltf, .obj, .stl, .fbx, .usda, .usdz, .usd, .dae, .vox, .ply or .map", modelPath)
+		if !clicore.IsMeshModel(modelPath) && !climesh.IsVRM(modelPath) {
+			return clicore.Usagef("model %q must end with .glb, .gltf, .obj, .stl, .fbx, .usda, .usdz, .usd, .dae, .vox, .ply, .map or .vrm", modelPath)
 		}
 		mapOpts, err := climesh.MapScaleOptions(fs, modelPath, mapScale)
 		if err != nil {
@@ -88,6 +89,9 @@ func defineImport(a *App, fs *flag.FlagSet) func(args []string) error {
 		}
 		if (climesh.IsUSD(modelPath) || climesh.IsCollada(modelPath)) && (unit != "" || up != "") {
 			return clicore.Usagef("-unit and -up do not apply to a USD or Collada file, which states its unit and up axis itself (metersPerUnit and upAxis, asset/unit and up_axis)")
+		}
+		if ext == ".vrm" && (unit != "" || up != "") {
+			return clicore.Usagef("-unit and -up do not apply to a .vrm, which is in metres with +Y up and is turned to face +Z")
 		}
 		if ext == ".vox" && (unit != "" || up != "") {
 			return clicore.Usagef("-unit and -up do not apply to a .vox, which is converted Y-up at %g m per voxel; convert it with kiln convert -voxel-size for another size", sceneboids.DefaultVoxelSize)
@@ -118,6 +122,7 @@ func defineImport(a *App, fs *flag.FlagSet) func(args []string) error {
 		var plyRep *scenelighting.PLYReport
 		var mapRep *scenepagoda.MapReport
 		var usdRep, daeRep *sceneimport.Report
+		var vrmRep *scenelod.VRMImportReport
 		if climesh.IsMap(absModel) {
 			// As for a .vox, the scene draws the .map converted to <model>.map.glb beside it.
 			glb, rep, err := climesh.ConvertMapFile(absModel, mapOpts)
@@ -166,6 +171,18 @@ func defineImport(a *App, fs *flag.FlagSet) func(args []string) error {
 			}
 			absModel += ".glb"
 			fbxRep = &rep
+		} else if climesh.IsVRM(absModel) {
+			// As for an .fbx, the scene draws the .vrm converted to <model>.vrm.glb beside it, which kiln vrm writes back as a VRM.
+			glb, rep, err := climesh.ConvertVRMFile(absModel)
+			if err != nil {
+				return fmt.Errorf("%s: %w", modelPath, err)
+			}
+			converted = modelPath + ".glb"
+			if err := mediaexr.WriteFile(converted, glb); err != nil {
+				return err
+			}
+			absModel += ".glb"
+			vrmRep = &rep
 		} else if climesh.IsUSD(absModel) || climesh.IsCollada(absModel) {
 			// As for an .fbx, the scene draws the USD or Collada file converted to <model>.<ext>.glb beside it.
 			convert, rep := climesh.ConvertColladaFile, &daeRep
@@ -224,6 +241,10 @@ layers:
 			Map:        mapRep,
 			USD:        usdRep,
 			Collada:    daeRep,
+			VRM:        vrmRep,
+		}
+		if vrmRep != nil {
+			doc.Diagnostics = append(doc.Diagnostics, VRMDroppedDiagnostics(modelPath, vrmRep.Dropped)...)
 		}
 		if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
@@ -433,4 +454,14 @@ layers:
 		}
 		return a.Finish(asJSON, &doc, &doc.JSONResult)
 	}
+}
+
+// VRMDroppedDiagnostics warns, one export-attribute-dropped diagnostic each, of what converting the VRM at path left out.
+func VRMDroppedDiagnostics(path string, dropped []scenelod.VRMDropped) []diag.Diagnostic {
+	var out []diag.Diagnostic
+	for _, d := range dropped {
+		out = append(out, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeExportAttributeDropped, Stage: diag.StageExport, File: path,
+			Message: fmt.Sprintf("%s on %s: %s", d.Kind, d.Target, d.Detail)})
+	}
+	return out
 }

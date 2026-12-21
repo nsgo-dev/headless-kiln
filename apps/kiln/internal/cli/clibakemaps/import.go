@@ -5,6 +5,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneimport"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenelighting"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenepagoda"
@@ -24,14 +25,15 @@ type ImportResult struct {
 	Bounds     *scenecore4.Box `json:"bounds,omitempty"`
 	Scale      float64         `json:"scale"`
 	Offset     scenecore2.Vec  `json:"offset"`
-	// Converted is the .glb an .fbx, .vox, .ply, .map, USD or Collada model was converted to, which the scene draws, and FBX, Vox, PLY, Map, USD or Collada what the conversion read and left out.
-	Converted string                   `json:"converted,omitempty"`
-	FBX       *scenefbx.FBXReport      `json:"fbx,omitempty"`
-	Vox       *sceneboids.VoxReport    `json:"vox,omitempty"`
-	PLY       *scenelighting.PLYReport `json:"ply,omitempty"`
-	Map       *scenepagoda.MapReport   `json:"map,omitempty"`
-	USD       *sceneimport.Report      `json:"usd,omitempty"`
-	Collada   *sceneimport.Report      `json:"collada,omitempty"`
+	// Converted is the .glb an .fbx, .vox, .ply, .map, USD, Collada or VRM model was converted to, which the scene draws, and FBX, Vox, PLY, Map, USD, Collada or VRM what the conversion read and left out.
+	Converted string                    `json:"converted,omitempty"`
+	FBX       *scenefbx.FBXReport       `json:"fbx,omitempty"`
+	Vox       *sceneboids.VoxReport     `json:"vox,omitempty"`
+	PLY       *scenelighting.PLYReport  `json:"ply,omitempty"`
+	Map       *scenepagoda.MapReport    `json:"map,omitempty"`
+	USD       *sceneimport.Report       `json:"usd,omitempty"`
+	Collada   *sceneimport.Report       `json:"collada,omitempty"`
+	VRM       *scenelod.VRMImportReport `json:"vrm,omitempty"`
 	// MaterialFiles are the material files written beside the scene: the floor's and, with -look toon, the one laid over the model.
 	MaterialFiles []string `json:"materialFiles,omitempty"`
 }
