@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -141,7 +142,11 @@ func linkDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		order, cycles := linkOrder(jobs)
 		for _, i := range cycles {
 			j := jobs[i]
-			doc.Diagnostics = append(doc.Diagnostics, linkDiag(j, diag.CodeLinkCycle, "source", fmt.Sprintf("the source %s is built by a link that depends on this one, so neither can be built first", j.entry.Source), "link the original model instead of another link's output in a loop"))
+			if j.upstream == i {
+				doc.Diagnostics = append(doc.Diagnostics, linkSelfDiag(j))
+			} else {
+				doc.Diagnostics = append(doc.Diagnostics, linkDiag(j, diag.CodeLinkCycle, "source", fmt.Sprintf("the source %s is built by a link that depends on this one, so neither can be built first", j.entry.Source), "link the original model instead of another link's output in a loop"))
+			}
 			j.entry.Status = LinkFailed
 		}
 		for _, i := range order {
@@ -187,43 +192,40 @@ func linkDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 // buildLink builds j once the link it depends on, if any, has run, setting its status; an error is one reading or writing files, which stops the command.
 func buildLink(j *linkJob, jobs []*linkJob, force, dryRun bool) ([]diag.Diagnostic, error) {
 	e := &j.entry
-	upstreamRebuilds := false
 	if j.upstream >= 0 {
 		switch jobs[j.upstream].entry.Status {
 		case LinkFailed, LinkNotRun:
 			e.Status, e.Reason = LinkNotRun, LinkReasonUpstreamFailed
 			return nil, nil
 		case LinkWouldBuild:
-			upstreamRebuilds = true
+			// The source is the output of a link this dry run would rebuild, so checking this link now would only check it against the output that is about to be replaced.
+			e.Status, e.Reason = LinkWouldBuild, LinkReasonUpstreamRebuilds
+			return nil, nil
 		}
 	}
 	src, err := os.ReadFile(e.Source)
-	if errors.Is(err, fs.ErrNotExist) && !upstreamRebuilds {
+	if errors.Is(err, fs.ErrNotExist) {
 		e.Status = LinkFailed
 		return []diag.Diagnostic{linkDiag(j, diag.CodeMissingAsset, "source", fmt.Sprintf("the linked model %s does not exist", e.Source), "point source at a .glb, relative to the link file")}, nil
 	}
-	if err != nil && !upstreamRebuilds {
+	if err != nil {
 		return nil, err
 	}
-	stamp := linkbuild.NewStamp(j.file, src)
 	prev, err := os.ReadFile(e.Output)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, err
 	}
+	if prev != nil && sameFile(e.Source, e.Output) {
+		e.Status = LinkFailed
+		return []diag.Diagnostic{linkSelfDiag(j)}, nil
+	}
+	stamp := linkbuild.NewStamp(j.file, src)
 	e.Reason = linkbuild.Outdated(prev, stamp)
-	switch {
-	case upstreamRebuilds:
-		e.Reason = LinkReasonUpstreamRebuilds
-	case force:
+	if force {
 		e.Reason = linkbuild.ReasonForced
 	}
 	if e.Reason == "" {
 		e.Status = LinkUpToDate
-		return nil, nil
-	}
-	if src == nil {
-		// The source is the output of a link a dry run would build and has not been written yet, so there is nothing to check this link against.
-		e.Status = LinkWouldBuild
 		return nil, nil
 	}
 	name := strings.TrimSuffix(strings.TrimSuffix(filepath.Base(e.Link), ".yaml"), ".yml")
@@ -260,6 +262,21 @@ func linkDiag(j *linkJob, code, field, msg, fix string) diag.Diagnostic {
 	d := diag.Diagnostic{Severity: diag.Error, Code: code, Stage: diag.StageBuild, File: j.entry.Link, Field: field, Message: msg, Fix: fix}
 	d.Locate(j.data)
 	return d
+}
+
+// linkSelfDiag is the error for a link whose output is its own source, which building would overwrite.
+func linkSelfDiag(j *linkJob) diag.Diagnostic {
+	return linkDiag(j, diag.CodeLinkCycle, "source", fmt.Sprintf("the output %s is the linked model %s itself, so building would overwrite the shared source", j.entry.Output, j.entry.Source), "rename the link file or pass -o so the output is a file of its own")
+}
+
+// sameFile reports whether a and b, both existing, are one file, also when written with different case on a file system that ignores it or reached through a symbolic link.
+func sameFile(a, b string) bool {
+	ia, err := os.Stat(a)
+	if err != nil {
+		return false
+	}
+	ib, err := os.Stat(b)
+	return err == nil && os.SameFile(ia, ib)
 }
 
 // linkOrder returns the order to build jobs in, each after the link whose output its source is, and the jobs on a cycle of such links, which are left out.
@@ -316,12 +333,16 @@ func linkOutput(file string) string {
 	return filepath.Join(filepath.Dir(file), base+".glb")
 }
 
-// linkKey identifies a path whichever way it is written.
+// linkKey identifies a path whichever way it is written, ignoring case on macOS and Windows, whose default file systems do, so a link cannot name its own source or another link's output in different case and go unnoticed.
 func linkKey(p string) string {
+	k := filepath.Clean(p)
 	if abs, err := filepath.Abs(p); err == nil {
-		return abs
+		k = abs
 	}
-	return filepath.Clean(p)
+	if runtime.GOOS == "darwin" || runtime.GOOS == "windows" {
+		k = strings.ToLower(k)
+	}
+	return k
 }
 
 // isLinkFile reports whether name ends in .link.yaml or .link.yml.

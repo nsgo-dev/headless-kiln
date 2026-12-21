@@ -140,6 +140,9 @@ func TestLinkPropagatesSourceChangesIncrementally(t *testing.T) {
 	if got := statuses(doc); !mapsEqual(got, want) || !doc.DryRun {
 		t.Fatalf("dry run after editing one link: %v, want %v", got, want)
 	}
+	if big := doc.Links[2]; big.SHA256 != "" || big.Bytes != 0 {
+		t.Errorf("the dry run reports %s built from its upstream's stale output: %s, %d bytes", big.Link, big.SHA256, big.Bytes)
+	}
 	_, doc, _ = runLink(t, ".")
 	want = map[string]string{"crate_blue.link.yaml": "up-to-date", "crate_rusty.link.yaml": "built link-changed", "crate_rusty_big.link.yaml": "built source-changed"}
 	if got := statuses(doc); !mapsEqual(got, want) {
@@ -245,5 +248,34 @@ func TestLinkFailures(t *testing.T) {
 	}
 	if doc.Built != 1 || doc.Failed != 6 {
 		t.Errorf("counts built %d failed %d", doc.Built, doc.Failed)
+	}
+}
+
+// TestLinkRefusesToOverwriteSource holds that a link whose output is its own source fails instead of writing over the shared model: named after it, or given in other case by -o, which is the same file where the file system ignores case.
+func TestLinkRefusesToOverwriteSource(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	source := assetlinktest.Source(t, 0.3)
+	writeFile(t, "crate.glb", source)
+	writeFile(t, "crate.link.yaml", []byte("version: 1\nsource: crate.glb\ntransform: {pos: [1, 0, 0]}\n"))
+	code, doc, _ := runLink(t, "crate.link.yaml")
+	if code != ExitFailed || statuses(doc)["crate.link.yaml"] != "failed" || len(doc.Diagnostics) != 1 || doc.Diagnostics[0].Code != "link-cycle" || !strings.Contains(doc.Diagnostics[0].Message, "overwrite the shared source") {
+		t.Fatalf("a link named after its source: exit %d %+v", code, doc)
+	}
+
+	writeFile(t, "moved.link.yaml", []byte("version: 1\nsource: crate.glb\ntransform: {pos: [1, 0, 0]}\n"))
+	_, ignoresCase := os.Stat("CRATE.GLB")
+	for range 2 {
+		code, doc, _ = runLink(t, "moved.link.yaml", "-o", "Crate.glb")
+		if ignoresCase == nil {
+			if code != ExitFailed || statuses(doc)["moved.link.yaml"] != "failed" || len(doc.Diagnostics) != 1 || doc.Diagnostics[0].Code != "link-cycle" {
+				t.Fatalf("-o naming the source in other case: exit %d %+v", code, doc)
+			}
+		} else if code != ExitOK {
+			t.Fatalf("-o naming another file on a case-sensitive file system: exit %d %+v", code, doc)
+		}
+	}
+	if !bytes.Equal(readFile(t, "crate.glb"), source) {
+		t.Error("the shared source was overwritten")
 	}
 }
