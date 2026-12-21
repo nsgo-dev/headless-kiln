@@ -22,7 +22,7 @@ const FormatVersion = 1
 
 // Zone kinds, each a pkg/cards layout sized for the card.
 const (
-	KindDeck   = "deck"   // a face-down draw pile: a Stack whose cards step down and right, grabbed from the top
+	KindDeck   = "deck"   // a face-down draw pile: a Stack whose cards step down and right, grabbed from the top; a negative offset would leave the slot (nsgo-game#4253)
 	KindPile   = "pile"   // a face-up pile, such as a discard or a foundation: a Stack, spread to the right when it shows several cards
 	KindColumn = "column" // a cascade whose cards all show, as a solitaire tableau: a Stack stepping down
 	KindHand   = "hand"   // a hand held in a fan: a Fan
@@ -157,7 +157,7 @@ func (z *Zone) defaults() {
 	}
 }
 
-// fanTilt is half a hand's arc, in radians: the most an end card turns.
+// fanTilt is half a hand's arc, in radians: the most an end card turns. cards.Fan reserves no room for that tilt or its sag (nsgo-game#4253), so minSize does.
 func (m metrics) fanTilt() float64 { return m.arc / 2 * math.Pi / 180 }
 
 // minSize is the least rectangle that holds z's cards in its layout; z has its defaults.

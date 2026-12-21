@@ -185,7 +185,7 @@ func proportion(hits, n int, expected *float64) Check {
 	return check(float64(hits)/float64(n), expected, math.Sqrt(max(0, p*(1-p))), n)
 }
 
-// simulatePicks rolls a probe document holding only t, with one roll per pick, every entry turned into a marker item #<index> of count 1 and the pity rules pointed at the markers, so each roll's single drop, or none, says which entry the Roller picked. Before each roll the rules' miss counters say whether a hard rule forces the pick: the first whose guaranteeAt is reached, as loot.Roller decides.
+// simulatePicks rolls a probe document holding only t, with one roll per pick, every entry turned into a marker item #<index> of count 1 and the pity rules pointed at the markers, so each roll's single drop, or none, says which entry the Roller picked. Before each roll the rules' miss counters say whether a hard rule forces the pick: the first whose guaranteeAt is reached, as loot.Roller decides. loot.Roller does not report its picks (nsgo-game#4254).
 func simulatePicks(t *loot.Table, rates, forced []float64, solved bool, c *Compiled, stream *random.Stream, rolls, ti int, file string, data []byte) (PickTable, []PityRate, []diag.Diagnostic, error) {
 	probe := loot.Table{Name: t.Name}
 	marker := func(i int) string { return fmt.Sprintf("#%d", i) }
