@@ -67,6 +67,44 @@ func (x *texGraphMtlx) mix(name, def string, bg, fg, t mval) mval {
 	return x.add(name, def, fg.in("fg"), bg.in("bg"), t.in("mix"))
 }
 
+// ifZero is 0 where field d is 0 and v elsewhere.
+func (x *texGraphMtlx) ifZero(name string, d, v mval) mval {
+	return x.add(name, "ND_ifequal_float", d.in("value1"), mtlxNum("value2", 0), mtlxNum("in1", 0), v.in("in2"))
+}
+
+// component is component k of vector v.
+func (x *texGraphMtlx) component(name string, v mval, k int) mval {
+	if v.node == "" {
+		return cval(v.c[k])
+	}
+	return x.add(name+"_"+string("xyz"[k]), "ND_extract_vector3", v.in("in"), mtlxNum("index", float64(k)))
+}
+
+// divide is a/b by component, a component over a zero divisor being 0 as the evaluator makes it rather than the engine's infinity or NaN.
+func (x *texGraphMtlx) divide(name string, a, b mval) mval {
+	if b.node == "" && !slices.Contains(b.c, 0) {
+		return x.add(name, "ND_divide_vector3", a.in("in1"), b.in("in2"))
+	}
+	var q [3]mval
+	for k := range q {
+		bk := x.component(name+"_b", b, k)
+		if bk.isConst(0) {
+			q[k] = cval(0)
+			continue
+		}
+		ak := x.component(name+"_a", a, k)
+		switch {
+		case bk.node == "" && ak.node == "":
+			q[k] = cval(ak.c[0] / bk.c[0])
+		case bk.node == "":
+			q[k] = x.binF(name+"_div", "ND_divide_float", ak, bk)
+		default:
+			q[k] = x.ifZero(name+"_guard", bk, x.binF(name+"_div", "ND_divide_float", ak, bk))
+		}
+	}
+	return x.add(name, "ND_combine3_vector3", q[0].in("in1"), q[1].in("in2"), q[2].in("in3"))
+}
+
 // point is the point 3D sampler l reads: its vector or the object-space position, offset by its seed and scaled by its frequency.
 func (x *texGraphMtlx) point(i int, l *sceneassembly.TexLayer) mval {
 	var p mval
@@ -130,11 +168,13 @@ func (x *texGraphMtlx) value(i int) mval {
 		a := x.value(l.Of[0])
 		b := x.value(l.Of[len(l.Of)-1])
 		def := map[int]string{
-			sceneassembly.VAdd: "ND_add_vector3", sceneassembly.VSubtract: "ND_subtract_vector3", sceneassembly.VMultiply: "ND_multiply_vector3", sceneassembly.VDivide: "ND_divide_vector3",
+			sceneassembly.VAdd: "ND_add_vector3", sceneassembly.VSubtract: "ND_subtract_vector3", sceneassembly.VMultiply: "ND_multiply_vector3",
 			sceneassembly.VCross: "ND_crossproduct_vector3", sceneassembly.VDot: "ND_dotproduct_vector3", sceneassembly.VDistance: "ND_distance_vector3",
 			sceneassembly.VNormalize: "ND_normalize_vector3", sceneassembly.VAbs: "ND_absval_vector3", sceneassembly.VLength: "ND_magnitude_vector3",
 		}[l.VOp]
 		switch {
+		case l.VOp == sceneassembly.VDivide:
+			v = x.divide(name, a, b)
 		case l.VOp == sceneassembly.VScale:
 			v = x.add(name, "ND_multiply_vector3FA", a.in("in1"), mtlxNum("in2", l.Factor))
 		case sceneassembly.VNormalize == l.VOp || sceneassembly.VAbs == l.VOp || sceneassembly.VLength == l.VOp:
@@ -230,8 +270,16 @@ func (x *texGraphMtlx) shape(i int, l *sceneassembly.TexLayer, f mval) mval {
 		case sceneassembly.MathFract:
 			f = x.binF(name+"_fract", "ND_modulo_float", f, cval(1))
 		case sceneassembly.MathSnap:
+			// The evaluator snaps to 0 on a zero step, where floor(f/0)*0 is not a number.
+			if b.isConst(0) {
+				f = cval(0)
+				break
+			}
 			q := x.add(name+"_snap", "ND_floor_float", x.binF(name+"_div", "ND_divide_float", f, b).in("in"))
 			f = x.binF(name+"_snapped", "ND_multiply_float", q, b)
+			if b.node != "" {
+				f = x.ifZero(name+"_snapguard", b, f)
+			}
 		case sceneassembly.MathMin:
 			f = x.binF(name+"_min", "ND_min_float", f, b)
 		case sceneassembly.MathMax:
@@ -345,6 +393,12 @@ func TextureGraphMtlx(st *sceneassembly.TextureStack, shader string) (MtlxGraph,
 		return MtlxGraph{}, nil, fmt.Errorf("materialx: %q is a layer stack of 2D patterns; MaterialX export takes a texture graph", st.Name)
 	}
 	b := &mtlxBuilder{used: map[string]bool{}, cache: map[string]string{}, sh: map[string]MtlxIn{}}
+	// Graph outputs take the names of the shader inputs they feed, so no node may take one.
+	for _, in := range []string{md.baseColor, md.roughness, md.metalness, md.emitColor, md.normal} {
+		if in != "" {
+			b.used[in] = true
+		}
+	}
 	x := &texGraphMtlx{b: b, st: st, vals: map[int]mval{}}
 	col, rough, metal, emis := cval(st.BaseColor[:]...), cval(st.BaseRough), cval(st.BaseMetal), cval(st.BaseEmis[:]...)
 	height := mval{}
@@ -424,6 +478,22 @@ func TextureGraphMtlx(st *sceneassembly.TextureStack, shader string) (MtlxGraph,
 	}
 	if st.Occlusion > 0 {
 		notes = append(notes, "MaterialX surface shaders have no ambient occlusion input, so occlusion is left out")
+	}
+	// A shaping step that folds a field to a constant, such as a zero snap step, leaves the nodes computing the field unread.
+	for {
+		read := map[string]bool{}
+		for _, o := range b.g.Outs {
+			read[o.From] = true
+		}
+		for _, n := range b.g.Nodes {
+			for _, in := range n.Ins {
+				read[in.From] = true
+			}
+		}
+		count := len(b.g.Nodes)
+		if b.g.Nodes = slices.DeleteFunc(b.g.Nodes, func(n MtlxNode) bool { return !read[n.Name] }); len(b.g.Nodes) == count {
+			break
+		}
 	}
 	b.g.Shader.Def = md.def
 	for _, p := range MtlxDefs[md.def].ins {

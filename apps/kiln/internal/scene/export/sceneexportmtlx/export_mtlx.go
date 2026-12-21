@@ -202,6 +202,7 @@ var MtlxDefs = map[string]mtlxDef{
 	"ND_sin_float":               {Node: "sin", Out: "float", ins: mtlxPorts("in float")},
 	"ND_cos_float":               {Node: "cos", Out: "float", ins: mtlxPorts("in float")},
 	"ND_floor_float":             {Node: "floor", Out: "float", ins: mtlxPorts("in float")},
+	"ND_ifequal_float":           {Node: "ifequal", Out: "float", ins: mtlxPorts("value1 float", "value2 float", "in1 float", "in2 float")},
 	"ND_clamp_float":             {Node: "clamp", Out: "float", ins: mtlxPorts("in float", "low float", "high float")},
 	"ND_smoothstep_float":        {Node: "smoothstep", Out: "float", ins: mtlxPorts("in float", "low float", "high float")},
 	"ND_remap_float":             {Node: "remap", Out: "float", ins: mtlxPorts("in float", "inlow float", "inhigh float", "outlow float", "outhigh float")},
@@ -255,14 +256,39 @@ type mtlxBuilder struct {
 	sh    map[string]MtlxIn
 }
 
+// mtlxIdent makes s a valid MaterialX element name, replacing each character other than an ASCII letter, digit or underscore with an underscore.
+func mtlxIdent(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if r < 128 && (r == '_' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9') {
+			b.WriteRune(r)
+		} else {
+			b.WriteByte('_')
+		}
+	}
+	return b.String()
+}
+
+// mtlxValidName reports whether s is a name MaterialX's isValidName accepts: ASCII letters, digits, underscores and the namespace separator ':'.
+func mtlxValidName(s string) bool {
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if !(c == '_' || c == ':' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9') {
+			return false
+		}
+	}
+	return true
+}
+
 func mtlxNum(name string, v ...float64) MtlxIn { return MtlxIn{Name: name, nums: v} }
 
 func mtlxStr(name, s string) MtlxIn { return MtlxIn{Name: name, str: s} }
 
 func MtlxLink(name, node string) MtlxIn { return MtlxIn{Name: name, From: node} }
 
+// Add adds a node of definition def, named after name made a valid MaterialX name and unique among the builder's names.
 func (b *mtlxBuilder) Add(name, def string, ins ...MtlxIn) string {
-	name = scenecore.UniqueName(b.used, name, "node")
+	name = scenecore.UniqueName(b.used, mtlxIdent(name), "node")
 	b.g.Nodes = append(b.g.Nodes, MtlxNode{Name: name, Def: def, Ins: ins})
 	return name
 }
@@ -685,7 +711,7 @@ func mtlxArity(typ string) int {
 	return 0
 }
 
-// ValidateMaterialX checks a document the MaterialX writer produced without a MaterialX library: version 1.39; every node names a definition the writer knows whose category and output type it matches; every input is one of that definition's, typed as it declares, and holds either a well-formed value or a connection to a node, or a node graph output, of its type; colour spaces are srgb_texture or lin_rec709 and only on file names; names are unique in their scope and every graph node feeds something.
+// ValidateMaterialX checks a document the MaterialX writer produced without a MaterialX library: version 1.39; every node names a definition the writer knows whose category and output type it matches; every input is one of that definition's, typed as it declares, and holds either a well-formed value or a connection to a node, or a node graph output, of its type; colour spaces are srgb_texture or lin_rec709 and only on file names; names are valid MaterialX names, unique in their scope and every graph node feeds something.
 func ValidateMaterialX(data []byte) error {
 	var root MtlxElem
 	if err := xml.Unmarshal(data, &root); err != nil {
@@ -714,7 +740,11 @@ func ValidateMaterialX(data []byte) error {
 			if name == "" {
 				return fmt.Errorf("materialx: %s: <%s> has no name", where, k.XMLName.Local)
 			}
-			if _, dup := sc.nodes[name]; dup {
+			if !mtlxValidName(name) {
+				return fmt.Errorf("materialx: %s: %q is not a valid element name", where, name)
+			}
+			_, node := sc.nodes[name]
+			if _, out := sc.outs[name]; node || out {
 				return fmt.Errorf("materialx: %s: two elements are named %q", where, name)
 			}
 			if _, dup := graphs[name]; dup && sc == doc {
