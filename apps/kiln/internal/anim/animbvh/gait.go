@@ -23,7 +23,7 @@ func isAction(kind string) bool {
 	case animcore.GaitAttack, animcore.GaitAttack1, animcore.GaitAttack2, animcore.GaitJump, animcore.GaitHit, animcore.GaitCast, animcore.GaitIdleAlt:
 		return true
 	}
-	return isCombatAction(kind) || isAmbientAction(kind) || isHitReaction(kind) || isTraversal(kind) || isMoveCycle(kind)
+	return isCombatAction(kind) || isAmbientAction(kind) || isHitReaction(kind) || isTraversal(kind) || isMoveCycle(kind) || isPairRole(kind)
 }
 
 // Gait generates a walk, run or idle clip for a humanoid rig: the hips carry the body forward (or, InPlace, hold still) with a bounce, sway and pelvis turn, the spine counters the pelvis, the arms swing opposite the legs, and two-bone IK keeps each foot flat and fixed on its plant point for the whole of its contact, then lifts it in an arc to the next. The rig faces +Z with its left on +X and stands on Y = 0, as glTF characters do; the feet keep their rest height and orientation while down. With Ground, the hips and soles follow the surface and the clip need not loop. On level ground the cycle starts at the left foot's contact and loops: every key at the end equals the first, but for the hips' travel of Cycles strides. The result is one LINEAR animation keyed at FPS whose channels name the document's nodes.

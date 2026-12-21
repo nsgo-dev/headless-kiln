@@ -299,6 +299,9 @@ func newAction(o animcore.GaitOptions, S float64, arms []animcore.GaitArm, legs 
 		if isHitReaction(o.Kind) {
 			return newHitReaction(a, p, o, S, froude)
 		}
+		if isPairRole(o.Kind) {
+			return newPairRole(a, p, o, S, froude)
+		}
 		if o.Kind == GaitShimmy {
 			if err := setActionSide(a, o.Kind, o.Side, "right"); err != nil {
 				return nil, nil, err

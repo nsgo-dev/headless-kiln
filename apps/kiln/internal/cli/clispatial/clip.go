@@ -130,6 +130,8 @@ type ClipResult struct {
 	Physics *animphysics.Report `json:"physics,omitempty"`
 	// LiveLink is what clip face -livelink matched in the face capture.
 	LiveLink *animbvh.LiveLinkReport `json:"liveLink,omitempty"`
+	// Pair is what clip pair generated: the alignment of B to A, the shared events and each hand contact.
+	Pair *animbvh.PairReport `json:"pair,omitempty"`
 }
 
 // bakeClipSprings simulates the rig's springs into an, or keys them live, as -springs asks, returning warnings for a rig whose spring setup is missing or from an older kiln rig; required makes a missing setup an error.
