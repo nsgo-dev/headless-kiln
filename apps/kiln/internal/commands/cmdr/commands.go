@@ -9,6 +9,7 @@ var Commands = []*clikit.Command{
 	RecordshopCommand,
 	RockCommand,
 	RotspriteCommand,
+	RtsmapCommand,
 	RuinsCommand,
 	RumbleCommand,
 }

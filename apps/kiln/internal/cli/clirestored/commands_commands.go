@@ -203,6 +203,7 @@ var (
 	RecordshopCommand   = cliassemble2.FromKit(cmdr.RecordshopCommand)
 	RockCommand         = cliassemble2.FromKit(cmdr.RockCommand)
 	RotspriteCommand    = cliassemble2.FromKit(cmdr.RotspriteCommand)
+	RtsmapCommand       = cliassemble2.FromKit(cmdr.RtsmapCommand)
 	RuinsCommand        = cliassemble2.FromKit(cmdr.RuinsCommand)
 	RumbleCommand       = cliassemble2.FromKit(cmdr.RumbleCommand)
 	SanctuaryCommand    = cliassemble2.FromKit(cmdsa.SanctuaryCommand)
