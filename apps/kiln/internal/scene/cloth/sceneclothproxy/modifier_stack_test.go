@@ -518,6 +518,63 @@ func TestModifierStackAttributeStepMaskBlends(t *testing.T) {
 	}
 }
 
+func TestModifierStackAttributeSlopeMaskUsesWorldNormals(t *testing.T) {
+	spec := parseStack(t, `vertexGroups:
+  top: {type: slope, minDot: 0.9, maxDot: 1}
+modifiers:
+  - type: attribute
+    mask: top
+    attribute: {name: masked, op: set, value: 1}
+  - type: attribute
+    attribute: {name: read, op: read, source: "group:top"}
+`)
+	// A quarter turn about Z brings the hard-edged cube's +X face to the top, so only its vertices face up in world space.
+	mesh := makeSplitCubeMesh(0.5)
+	b := wrapSinglePartBuilt(mesh, nil, nil)
+	b.Drawables[0].Node.SetRotation(math3d.QuatFromAxisAngle(math3d.Vec3{Z: 1}, math.Pi/2))
+	attrs := attributeStore{}
+	for _, step := range spec.Modifiers {
+		mask, err := resolveMask(spec, step.Mask, attrs)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := applyAttributeStep(b, spec, *step.Attribute, mask, attrs); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"masked", "read"} {
+		vals := attrs[name][attrKey{b.Drawables[0], 0}]
+		for v, n := range mesh.Normals {
+			want := 0.0
+			if n.X > 0.5 {
+				want = 1
+			}
+			if math.Abs(vals[v]-want) > 1e-3 {
+				t.Fatalf("%s vertex %d with normal %v = %v, want %v", name, v, n, vals[v], want)
+			}
+		}
+	}
+}
+
+func TestModifierStackAttributeMathRejectsNonFinite(t *testing.T) {
+	spec := parseStack(t, `modifiers:
+  - type: attribute
+    attribute: {name: x, op: set, value: 1e308}
+  - type: attribute
+    attribute: {name: y, op: math, math: add, a: x, b: x}
+`)
+	b := hookScene(t, math3d.Vec3{}, math3d.Vec3{})
+	_, err := ApplyModifierStack(b, spec)
+	if err == nil || !strings.Contains(err.Error(), `math add gives +Inf for attribute "y"`) {
+		t.Fatalf("overflowing math step error = %v", err)
+	}
+	sm := &stepMask{attr: "n", attrs: attributeStore{"n": {attrKey{b.Drawables[0], 0}: {math.NaN(), 0.5}}}}
+	w, err := sm.weights(b.Drawables[0], 0, render3d.Mesh{Positions: make([]math3d.Vec3, 2)}, math3d.AABB{})
+	if err != nil || w[0] != 0 || w[1] != 0.5 {
+		t.Fatalf("NaN attribute weights = %v, %v; want [0 0.5]", w, err)
+	}
+}
+
 func TestModifierStackAttributeMath(t *testing.T) {
 	for _, tc := range []struct {
 		fn   string

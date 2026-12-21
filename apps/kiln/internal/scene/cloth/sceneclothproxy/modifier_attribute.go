@@ -221,7 +221,7 @@ type stepMask struct {
 	attrs attributeStore
 }
 
-// weights returns the mask's weight for every vertex of part pi of d, whose positions m holds in the space bounds measures.
+// weights returns the mask's weight for every vertex of part pi of d, whose positions and normals m holds in the space bounds measures. A NaN attribute value weighs 0.
 func (sm *stepMask) weights(d *scenemodel.Drawable, pi int, m render3d.Mesh, bounds math3d.AABB) ([]float64, error) {
 	if sm.spec != nil {
 		return EvaluateVertexMask(m, bounds, *sm.spec)
@@ -232,6 +232,9 @@ func (sm *stepMask) weights(d *scenemodel.Drawable, pi int, m render3d.Mesh, bou
 	}
 	out := make([]float64, len(vals))
 	for i, v := range vals {
+		if math.IsNaN(v) {
+			continue
+		}
 		out[i] = scenecore1.Clamp01(v)
 	}
 	return out, nil
@@ -249,22 +252,43 @@ func resolveMask(spec *ModifierStackSpec, ref MaskRef, attrs attributeStore) (*s
 	return &stepMask{spec: ms}, nil
 }
 
-// attrPart is a visible part with vertices that an attribute step writes.
+// attrPart is a visible part with vertices that an attribute step writes, with its rest world positions and, when the part has a normal per vertex, its rest world normals.
 type attrPart struct {
-	key  attrKey
-	wpos []math3d.Vec3
+	key   attrKey
+	wpos  []math3d.Vec3
+	wnorm []math3d.Vec3
+}
+
+// worldMesh returns ap's rest world positions and normals with its part's triangles, the mesh a deformer step's mask sees for the part in world space.
+func (ap attrPart) worldMesh() render3d.Mesh {
+	return render3d.Mesh{Positions: ap.wpos, Normals: ap.wnorm, Indices: ap.key.d.Parts[ap.key.pi].Mesh.Indices}
 }
 
 // applyAttributeStep computes a's values on every visible part of b, blends them over the previous values by mask and stores them in attrs.
 func applyAttributeStep(b *scenemodel.Built, spec *ModifierStackSpec, a AttributeSpec, mask *stepMask, attrs attributeStore) (AttributeReport, error) {
 	rep := AttributeReport{Name: a.Name, Op: a.op()}
 	wposByPart := map[*scenemodel.Part][]math3d.Vec3{}
-	scenemesh.ForEachRestWorldVertex(b, func(d *scenemodel.Drawable, part, vertex int, wp math3d.Vec3, _ math3d.Mat4) {
+	wnormByPart := map[*scenemodel.Part][]math3d.Vec3{}
+	scenemesh.ForEachRestWorldVertex(b, func(d *scenemodel.Drawable, part, vertex int, wp math3d.Vec3, m math3d.Mat4) {
 		p := &d.Parts[part]
 		if wposByPart[p] == nil {
 			wposByPart[p] = make([]math3d.Vec3, len(p.Mesh.Positions))
 		}
 		wposByPart[p][vertex] = wp
+		if len(p.Mesh.Normals) != len(p.Mesh.Positions) {
+			return
+		}
+		if wnormByPart[p] == nil {
+			wnormByPart[p] = make([]math3d.Vec3, len(p.Mesh.Positions))
+		}
+		// Normals go to world space the way scenemesh.EnterWorldSpace takes them there, so a slope group weighs a vertex here as it does on a deformer step.
+		n := p.Mesh.Normals[vertex]
+		if nm, ok := math3d.NormalMatrix(m); ok {
+			if wn := nm.MulVec3(n); wn.LenSq() > 1e-12 {
+				n = wn.Norm()
+			}
+		}
+		wnormByPart[p][vertex] = n
 	})
 	var parts []attrPart
 	for _, d := range b.Drawables {
@@ -275,7 +299,7 @@ func applyAttributeStep(b *scenemodel.Built, spec *ModifierStackSpec, a Attribut
 			if len(d.Parts[pi].Mesh.Positions) == 0 {
 				continue
 			}
-			parts = append(parts, attrPart{key: attrKey{d, pi}, wpos: wposByPart[&d.Parts[pi]]})
+			parts = append(parts, attrPart{key: attrKey{d, pi}, wpos: wposByPart[&d.Parts[pi]], wnorm: wnormByPart[&d.Parts[pi]]})
 		}
 	}
 	if len(parts) == 0 {
@@ -294,8 +318,7 @@ func applyAttributeStep(b *scenemodel.Built, spec *ModifierStackSpec, a Attribut
 	for i, ap := range parts {
 		v := vals[i]
 		if mask != nil {
-			p := &ap.key.d.Parts[ap.key.pi]
-			w, err := mask.weights(ap.key.d, ap.key.pi, render3d.Mesh{Positions: ap.wpos, Indices: p.Mesh.Indices}, bounds)
+			w, err := mask.weights(ap.key.d, ap.key.pi, ap.worldMesh(), bounds)
 			if err != nil {
 				return rep, err
 			}
@@ -343,7 +366,7 @@ func attributeValues(b *scenemodel.Built, spec *ModifierStackSpec, a AttributeSp
 		found := c.Kind != scenevertex.VwJoint
 		for i, ap := range parts {
 			d, p := ap.key.d, &ap.key.d.Parts[ap.key.pi]
-			vp := &vwPart{d: d, pi: ap.key.pi, wpos: ap.wpos}
+			vp := &vwPart{d: d, pi: ap.key.pi, wpos: ap.wpos, wnorm: ap.wnorm}
 			if scenecore2.PartSkinned(d, p) && scenecore2.SkinLengthsMatch(p) {
 				if joints[d.Skin] == nil {
 					joints[d.Skin] = scenevertex.VwJointIndex(d.Skin)
@@ -391,6 +414,9 @@ func attributeValues(b *scenemodel.Built, spec *ModifierStackSpec, a AttributeSp
 			v := make([]float64, n(i))
 			for k := range v {
 				v[k] = attrMath(fn, x[k], y, k)
+				if math.IsNaN(v[k]) || math.IsInf(v[k], 0) {
+					return nil, fmt.Errorf("math %s gives %v for attribute %q at %s part %d vertex %d", fn, v[k], a.Name, parts[i].key.d.Object, parts[i].key.pi, k)
+				}
 			}
 			out[i] = v
 		}
