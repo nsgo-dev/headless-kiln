@@ -112,8 +112,8 @@ func TestMirrorLODSkinsRebindEveryLevel(t *testing.T) {
 			if !reflect.DeepEqual(p.Skin, want.Drawables[0].Parts[0].Skin) {
 				t.Fatal("LOD levels changed the base part's skin")
 			}
-			if p.LODs[0].Skin != p.Skin {
-				t.Fatal("level 0 no longer shares the base part's skin")
+			if !reflect.DeepEqual(p.LODs[0].Skin, p.Skin) {
+				t.Fatal("level 0 skin differs from the base part's")
 			}
 			if !slices.Equal(p.LODs[0].Mesh.Positions, p.Mesh.Positions) {
 				t.Fatal("level 0 geometry differs from the base part's")

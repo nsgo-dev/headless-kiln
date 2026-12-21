@@ -202,10 +202,18 @@ func TestWeldCLI(t *testing.T) {
 // TestWeldCLIKeepDegenerates welds a whole box into one point: -keep-degenerates keeps every collapsed triangle where the default drops them.
 func TestWeldCLIKeepDegenerates(t *testing.T) {
 	dir := t.TempDir()
-	in := filepath.Join(dir, "hard.glb")
-	mwldWriteHardBoxGLB(t, in)
+	in := filepath.Join(dir, "sliver.glb")
+	// A unit triangle beside a sliver 1 mm across, which a 1 cm weld collapses to one point.
+	var m render3d.Mesh
+	for _, p := range []math3d.Vec3{{}, {X: 1}, {Y: 1}, {X: 2}, {X: 2.001}, {X: 2, Y: 0.001}} {
+		m.Positions = append(m.Positions, p)
+		m.Normals = append(m.Normals, math3d.Vec3{Z: 1})
+		m.UVs = append(m.UVs, math3d.Vec2{X: p.X / 3, Y: p.Y})
+	}
+	m.Indices = []uint32{0, 1, 2, 3, 4, 5}
+	mwldExportMeshGLB(t, in, m)
 	for _, keep := range []bool{false, true} {
-		args := []string{"weld", in, "-dist", "10", "-normal-deg", "180", "-ignore-uv", "-o", filepath.Join(dir, "out.glb"), "-json"}
+		args := []string{"weld", in, "-dist", "0.01", "-normal-deg", "180", "-ignore-uv", "-recalc-tangents=false", "-o", filepath.Join(dir, "out.glb"), "-json"}
 		if keep {
 			args = append(args, "-keep-degenerates")
 		}
@@ -220,7 +228,7 @@ func TestWeldCLIKeepDegenerates(t *testing.T) {
 		if keep && (rep.DegeneratesRemoved != 0 || rep.TrianglesAfter != rep.TrianglesBefore) {
 			t.Fatalf("-keep-degenerates: %+v", rep)
 		}
-		if !keep && rep.DegeneratesRemoved == 0 {
+		if !keep && (rep.DegeneratesRemoved != 1 || rep.TrianglesAfter != 1) {
 			t.Fatalf("default weld: %+v", rep)
 		}
 	}

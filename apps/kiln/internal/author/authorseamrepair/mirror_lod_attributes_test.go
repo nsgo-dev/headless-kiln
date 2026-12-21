@@ -11,15 +11,16 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// lodAttrRunners are the four mirror operations, each keeping the +x half of a part across X.
+// lodAttrRunners mirror a part across X and, with mirrorsZ, then across Z, where a mirrored copy carries the color of its source at -z.
 var lodAttrRunners = []struct {
-	name string
-	run  func(b *scenemodel.Built) (any, error)
+	name     string
+	mirrorsZ bool
+	run      func(b *scenemodel.Built) (any, error)
 }{
-	{"mirror", func(b *scenemodel.Built) (any, error) {
+	{"mirror", false, func(b *scenemodel.Built) (any, error) {
 		return MirrorBuilt(b, authormeshchair.MirrorOptions{Axis: authormeshchair.MirrorAxisX, Side: authormeshchair.MirrorSidePositive, WeldEpsilon: authormeshchair.DefaultMirrorWeldEpsilon})
 	}},
-	{"mirror xz", func(b *scenemodel.Built) (any, error) {
+	{"mirror xz", true, func(b *scenemodel.Built) (any, error) {
 		return MirrorBuilt(b, authormeshchair.MirrorOptions{Axes: []authormeshchair.MirrorAxis{authormeshchair.MirrorAxisX, authormeshchair.MirrorAxisZ}, Side: authormeshchair.MirrorSidePositive, WeldEpsilon: authormeshchair.DefaultMirrorWeldEpsilon})
 	}},
 }
@@ -108,7 +109,7 @@ func TestMirrorLODAttributesEveryLevel(t *testing.T) {
 				}
 				for i, v := range lod.Mesh.Positions {
 					c := lod.VertexColors[i]
-					if c.X != max(v.X, -v.X) || c.Y != v.Y+0.5 || c.Z != v.Z+0.5 {
+					if c.X != max(v.X, -v.X) || c.Y != v.Y+0.5 || (c.Z != v.Z+0.5 && (!r.mirrorsZ || c.Z != -v.Z+0.5)) {
 						t.Fatalf("level %d vertex %d at %v has color %v, not its source's", li, i, v, c)
 					}
 				}
