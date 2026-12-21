@@ -199,7 +199,13 @@ func TestRenderLensUsage(t *testing.T) {
 		{[]string{"-view", "front", "-focal-length", "50", "-sensor-fit", "diagonal"}, "-sensor-fit must be"},
 		{[]string{"-view", "front", "-shift", "11,0"}, "-shift expects"},
 		{[]string{"-view", "front", "-shift", "0.1"}, "-shift expects"},
-		{[]string{"-view", "front", "-ortho-scale", "0"}, "-ortho-scale must be positive"},
+		{[]string{"-view", "front", "-ortho-scale", "0"}, "-ortho-scale must be from"},
+		{[]string{"-view", "front", "-ortho-scale", "1e39"}, "-ortho-scale must be from"},
+		{[]string{"-view", "front", "-ortho-scale", "1e-50"}, "-ortho-scale must be from"},
+		{[]string{"-view", "front", "-focal-length", "50", "-sensor", "1e39x24"}, "-sensor expects"},
+		{[]string{"-view", "front", "-focal-length", "50", "-sensor", "36x1e-50"}, "-sensor expects"},
+		{[]string{"-size", "64x32", "-panorama", "equirect", "-shift", "0.2,0"}, "-shift cannot be used with -panorama"},
+		{[]string{"-size", "64x32", "-panorama", "equirect", "-focal-length", "50", "-sensor", "36x24"}, "cannot be used with -panorama"},
 		{[]string{"-view", "trimetric"}, "isometric or dimetric"},
 	} {
 		code, _, stderr := clitest1.RunCapture(t, append(append([]string{"render", "-device", "cpu", "-size", "32x18", "-o", filepath.Join(dir, "x.png")}, tc.args...), scene)...)

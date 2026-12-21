@@ -42,7 +42,8 @@ Kiln keeps `render.Session` over one device and a `scenemodel.Renderer` per scen
 - `-glare` sets `rendercore.Options.Glare`, which routes every format through the RGBA16Float target (`Options.FloatPath`), as `png16`, `hdr`, `exr` and false colour do.
 - `Frame16` computes the glare on the CPU (`rendercore.ComputeGlare`) from the supersampled linear readback, before tone mapping and supersample averaging, so it is the same on every device; each output pixel depends only on the input, so its row bands run in parallel without changing a bit.
 - `resolvePNG16` adds it to the linear colour before tone mapping; over the display-referred clear colour it adds what tone mapping makes of the glare on top of that colour's linear light, so a pixel without glare keeps the clear colour exactly. `resolveLinear` adds it to `hdr` and `exr`, weighted by coverage when transparent.
-- A glared `png` gets the lens chain, screen effects and cavity of the 8-bit path through `finishLDR`; `png16` keeps skipping them.
+- A glared `png` gets the lens chain, screen effects, cavity and then FXAA of the 8-bit path through `finishLDR`; `png16` keeps skipping them.
+- The blur and ray passes skip the terms that read only black pixels outside the bright rectangle, so their cost follows the highlights; the CLI refuses `-bg-color` and `-bg-image`, which composite after tone mapping and would clip the glare to coverage.
 
 ## Concurrency and performance model
 

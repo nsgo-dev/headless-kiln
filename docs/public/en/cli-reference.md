@@ -129,7 +129,7 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-o file` |  | output PNG file (default out/\<scene name>.png), or output directory when -all-cameras is set |
 | `-onion-skin N` |  | composite N previous frames (blue-cyan) and \`N\` next frames (green-orange) behind the current frame with exponential opacity falloff (0 disables; needs -anim) |
 | `-orbit az,el[,dist]` |  | free orbit camera az,el\[,dist\] in degrees (azimuth 0=+Z, elevation -89..89, optional radius metres) circling -look-at, else the centre of the scene or -frame-object, with the scene camera's field of view (40 degrees without one) unless -focal-length; excludes -camera and -view |
-| `-ortho-scale metres` |  | orthographic view width in metres across the frame's longer side, as Blender's orthographic scale, so one metre spans longer-side/S pixels exactly; a perspective camera becomes orthographic, looking the same way from the same place |
+| `-ortho-scale metres` |  | orthographic view width in metres across the frame's longer side, as Blender's orthographic scale, so one metre spans longer-side/S pixels exactly; a perspective camera becomes orthographic, looking the same way from the same place (0.0001 to 1000000; not with -panorama) |
 | `-panorama mode` |  | panoramic projection mode: equirect renders a 360x180 equirectangular image from 6 cube faces of ceil(W/pi) px (needs 2:1 -size) |
 | `-param name=value` |  | set a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file's top-level param to name=value, in the file's units; repeatable |
 | `-passepartout opacity` | `0.5` | dimmed outer border opacity in \[0, 1\] outside the action-safe frame (default 0.5 when passepartout is enabled; implies -guides) |
@@ -139,14 +139,14 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-renderer backend` | `raster` | renderer backend: raster (software GPU) or pathtrace (offline path tracer with optional GPU traversal. Explicit -device gpu also batches supported direct lighting and shadows on hardware) |
 | `-saturation multiplier` | `1` | color saturation multiplier (non-negative, default 1; 0 grayscale, >1 more vivid) |
 | `-seed seed` | `1` | path tracer deterministic random seed (positive), and the seed of a \*.sculpt.yaml or \*.assembly.yaml input's rand, randint and jitter calls; with the raster renderer, only the latter |
-| `-sensor WxH` |  | camera sensor size WxH in mm that -focal-length is measured against, fitted to the frame by -sensor-fit (default 36x24 when -sensor-fit is set; needs -focal-length) |
-| `-sensor-fit fit` |  | how -sensor fits the frame, by fit: auto (its width along the frame's longer side, as Blender), horizontal or vertical (default auto when -sensor is set; needs -focal-length) |
+| `-sensor WxH` |  | camera sensor size WxH in mm that -focal-length is measured against, fitted to the frame by -sensor-fit, each side 0.1 to 1000 (default 36x24 when -sensor-fit is set; needs -focal-length; not with -panorama) |
+| `-sensor-fit fit` |  | how -sensor fits the frame, by fit: auto (its width along the frame's longer side, as Blender), horizontal or vertical (default auto when -sensor is set; needs -focal-length; not with -panorama) |
 | `-shading mode` | `lit` | shading mode: lit, anime, clay, unlit, depth, normal, id, face-orientation, uv (UV checker), matcap, ao, weights (skin weights, a colour per joint), texel-density (px/m heatmap) or overdraw (per-pixel triangle coverage heatmap) |
 | `-shadow-catcher` |  | composite an invisible ground plane at the scene's bottom that catches directional and contact shadows as dark alpha over transparent backgrounds (needs -transparent, -bg-color or -bg-image) |
 | `-shadow-catcher-opacity float` | `0.65` | maximum shadow alpha in (0, 1\] for -shadow-catcher (default 0.65; needs -shadow-catcher) |
 | `-shadow-res texels` |  | width and height in texels of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it |
 | `-sharpen strength` |  | unsharp-mask sharpen strength in \[0, 1\] (0 disables) |
-| `-shift x,y` |  | lens shift x,y as fractions of the frame's longer side, as Blender's camera shift: positive x moves the frame right and the subject left, positive y moves it up; the image moves without changing perspective (each -10 to 10) |
+| `-shift x,y` |  | lens shift x,y as fractions of the frame's longer side, as Blender's camera shift: positive x moves the frame right and the subject left, positive y moves it up; the image moves without changing perspective (each -10 to 10; not with -panorama) |
 | `-shutter F` | `0.5` | shutter open fraction F of one frame interval (0 \< F \<= 1; needs -anim) |
 | `-size WxH` | `960x540` | output size WxH. On -device cpu, NSGo's software GPU uses every core and a frame costs as much for its triangles as for its pixels: 16,000 triangles at 480x270 take a few seconds, 540,000 about a minute |
 | `-skeleton` |  | overlay X-ray armature bones and joint diamonds for skinned rigs (or parent-child rig links) |
@@ -262,7 +262,7 @@ kiln frames [flags] <scene.yaml>
 | `-onion-skin N` |  | composite N previous frames (blue-cyan) and \`N\` next frames (green-orange) behind the current frame with exponential opacity falloff (0 disables; needs -anim) |
 | `-only list` |  | render only the frames in this comma-separated list, such as 1,7,13, under their own numbers |
 | `-orbit az,el[,dist]` |  | free orbit camera az,el\[,dist\] in degrees (azimuth 0=+Z, elevation -89..89, optional radius metres) circling -look-at, else the centre of the scene or -frame-object, with the scene camera's field of view (40 degrees without one) unless -focal-length; excludes -camera and -view |
-| `-ortho-scale metres` |  | orthographic view width in metres across the frame's longer side, as Blender's orthographic scale, so one metre spans longer-side/S pixels exactly; a perspective camera becomes orthographic, looking the same way from the same place |
+| `-ortho-scale metres` |  | orthographic view width in metres across the frame's longer side, as Blender's orthographic scale, so one metre spans longer-side/S pixels exactly; a perspective camera becomes orthographic, looking the same way from the same place (0.0001 to 1000000; not with -panorama) |
 | `-panorama mode` |  | panoramic projection mode: equirect renders a 360x180 equirectangular image from 6 cube faces of ceil(W/pi) px (needs 2:1 -size) |
 | `-passepartout opacity` | `0.5` | dimmed outer border opacity in \[0, 1\] outside the action-safe frame (default 0.5 when passepartout is enabled; implies -guides) |
 | `-passes passes` |  | comma-separated AOV passes to write in one run (beauty, unlit, depth, normal, id, ao, position, uv, material-id, mist, roughness, metallic, emission, albedo, diffuse, specular, velocity/motion, cryptomatte, variance, or all); writes \<out>.\<pass>.png or packs all passes as named channels into one file when -format exr, and records idMap/materialIDMap/cryptomatteManifest when id/material-id/cryptomatte are included |
@@ -272,15 +272,15 @@ kiln frames [flags] <scene.yaml>
 | `-renderer backend` | `raster` | renderer backend: raster (software GPU) or pathtrace (offline path tracer with optional GPU traversal. Explicit -device gpu also batches supported direct lighting and shadows on hardware) |
 | `-saturation multiplier` | `1` | color saturation multiplier (non-negative, default 1; 0 grayscale, >1 more vivid) |
 | `-seed seed` | `1` | path tracer deterministic random seed (positive; needs -renderer pathtrace) |
-| `-sensor WxH` |  | camera sensor size WxH in mm that -focal-length is measured against, fitted to the frame by -sensor-fit (default 36x24 when -sensor-fit is set; needs -focal-length) |
-| `-sensor-fit fit` |  | how -sensor fits the frame, by fit: auto (its width along the frame's longer side, as Blender), horizontal or vertical (default auto when -sensor is set; needs -focal-length) |
+| `-sensor WxH` |  | camera sensor size WxH in mm that -focal-length is measured against, fitted to the frame by -sensor-fit, each side 0.1 to 1000 (default 36x24 when -sensor-fit is set; needs -focal-length; not with -panorama) |
+| `-sensor-fit fit` |  | how -sensor fits the frame, by fit: auto (its width along the frame's longer side, as Blender), horizontal or vertical (default auto when -sensor is set; needs -focal-length; not with -panorama) |
 | `-shading mode` | `lit` | shading mode: lit, anime, clay, unlit, depth, normal, id, face-orientation, uv (UV checker), matcap, ao, weights (skin weights, a colour per joint), texel-density (px/m heatmap) or overdraw (per-pixel triangle coverage heatmap) |
 | `-shadow-catcher` |  | composite an invisible ground plane at the scene's bottom that catches directional and contact shadows as dark alpha over transparent backgrounds (needs -transparent, -bg-color or -bg-image) |
 | `-shadow-catcher-opacity float` | `0.65` | maximum shadow alpha in (0, 1\] for -shadow-catcher (default 0.65; needs -shadow-catcher) |
 | `-shadow-res texels` |  | width and height in texels of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it |
 | `-sharpen strength` |  | unsharp-mask sharpen strength in \[0, 1\] (0 disables) |
 | `-sheet` | `true` | write contact.png, every rendered frame in a grid labelled with its number |
-| `-shift x,y` |  | lens shift x,y as fractions of the frame's longer side, as Blender's camera shift: positive x moves the frame right and the subject left, positive y moves it up; the image moves without changing perspective (each -10 to 10) |
+| `-shift x,y` |  | lens shift x,y as fractions of the frame's longer side, as Blender's camera shift: positive x moves the frame right and the subject left, positive y moves it up; the image moves without changing perspective (each -10 to 10; not with -panorama) |
 | `-shutter F` | `0.5` | shutter open fraction F of one frame interval (0 \< F \<= 1; needs -anim) |
 | `-size WxH` | `960x540` | output size WxH. On -device cpu, NSGo's software GPU uses every core and a frame costs as much for its triangles as for its pixels: 16,000 triangles at 480x270 take a few seconds, 540,000 about a minute |
 | `-skeleton` |  | overlay X-ray armature bones and joint diamonds for skinned rigs (or parent-child rig links) |

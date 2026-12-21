@@ -29,7 +29,7 @@ func (g *glareFlags) define(fs *flag.FlagSet) {
 	fs.Float64Var(&g.angle, "glare-angle", 0, "rotation of the first streak or starburst ray in `degrees`, counterclockwise from horizontal (needs -glare)")
 }
 
-// validate parses the -glare flags; o's renderer, shading and panorama settings must already be normalised.
+// validate parses the -glare flags; o's renderer, shading, panorama and background settings must already be normalised.
 func (g *glareFlags) validate(set map[string]bool, o *OutputFlags) error {
 	g.kind = strings.ToLower(strings.TrimSpace(g.kind))
 	g.glare = nil
@@ -52,6 +52,10 @@ func (g *glareFlags) validate(set map[string]bool, o *OutputFlags) error {
 		return clicore.Usagef("-glare needs the raster renderer, not -renderer pathtrace")
 	case o.Panorama != "":
 		return clicore.Usagef("-glare cannot be used with -panorama, whose cube faces would each glare alone")
+	case o.bgColorSet:
+		return clicore.Usagef("-glare cannot be used with -bg-color, which is composited after tone mapping and would cut the glare off at the scene's edges")
+	case o.bgImg != nil:
+		return clicore.Usagef("-glare cannot be used with -bg-image, which is composited after tone mapping and would cut the glare off at the scene's edges")
 	case o.Shading != rendercore.ShadingLit && o.Shading != rendercore.ShadingClay && o.Shading != rendercore.ShadingUnlit:
 		return clicore.Usagef("-glare needs -shading lit, clay or unlit, got %s", o.Shading)
 	}

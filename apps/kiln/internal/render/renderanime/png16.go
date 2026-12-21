@@ -86,6 +86,11 @@ func (s *Session) FrameImage(cam *scene3d.Camera) (image.Image, *image.RGBA, ren
 
 // Frame16 renders the scene into a linear RGBA16Float target, tone-maps on the CPU with Environment.ToneMap, supersample-averages in float space, and returns both the 16-bit *image.RGBA64 and an 8-bit *image.RGBA quantisation.
 func (s *Session) Frame16(cam *scene3d.Camera) (*image.RGBA64, *image.RGBA, renderlookdev.Stats, error) {
+	return s.frame16(cam, s.opts.FXAA == rendercore.FXAAOn)
+}
+
+// frame16 is Frame16, running FXAA over the 8-bit image only when fxaa is set, so a caller that draws more over that image can antialias after it.
+func (s *Session) frame16(cam *scene3d.Camera, fxaa bool) (*image.RGBA64, *image.RGBA, renderlookdev.Stats, error) {
 	if s.closed {
 		return nil, nil, renderlookdev.Stats{}, errors.New("render: Frame16 on a closed session")
 	}
@@ -243,7 +248,7 @@ func (s *Session) Frame16(cam *scene3d.Camera) (*image.RGBA64, *image.RGBA, rend
 	}
 	img16, img8, allClear := s.resolvePNG16(s.readScratch, rw, rh)
 	empty := s.drawsNothing(ps) || allClear
-	if s.opts.FXAA == rendercore.FXAAOn {
+	if fxaa {
 		img8 = render3d.ApplyFXAA(img8, render3d.DefaultFXAAOptions())
 	}
 	st := renderlookdev.Stats{

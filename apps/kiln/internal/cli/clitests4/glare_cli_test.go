@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"image"
+	"image/png"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -117,6 +119,17 @@ func TestRenderGlareHDR(t *testing.T) {
 func TestRenderGlareUsage(t *testing.T) {
 	dir := t.TempDir()
 	scene := glareScene(t, dir, 12)
+	bgImage := filepath.Join(dir, "bg.png")
+	bf, err := os.Create(bgImage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := png.Encode(bf, image.NewRGBA(image.Rect(0, 0, 4, 4))); err != nil {
+		t.Fatal(err)
+	}
+	if err := bf.Close(); err != nil {
+		t.Fatal(err)
+	}
 	for _, tc := range []struct {
 		args []string
 		want string
@@ -128,6 +141,8 @@ func TestRenderGlareUsage(t *testing.T) {
 		{[]string{"-glare", "fog", "-fast"}, "-glare needs the raster renderer"},
 		{[]string{"-glare", "fog", "-renderer", "pathtrace"}, "-glare needs the raster renderer"},
 		{[]string{"-glare", "fog", "-shading", "normal"}, "-glare needs -shading lit, clay or unlit"},
+		{[]string{"-glare", "fog", "-bg-color", "#000000"}, "-glare cannot be used with -bg-color"},
+		{[]string{"-glare", "fog", "-bg-image", bgImage}, "-glare cannot be used with -bg-image"},
 	} {
 		code, _, stderr := clitest1.RunCapture(t, append(append([]string{"render", "-device", "cpu", "-size", "32x18", "-o", filepath.Join(dir, "x.png")}, tc.args...), scene)...)
 		if code != clicore.ExitUsage || !strings.Contains(stderr, tc.want) {
