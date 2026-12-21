@@ -69,6 +69,9 @@ import (
 // specTokenBudget is the most tokens (characters / 4) kiln spec may print for one of kiln's own formats, so an agent can learn a format in one cheap call.
 const specTokenBudget = 1500
 
+// specExampleTokens raises the budget of a format whose example has to show more than its keys do: sculpt's shows surface detail, a sharp crease, separate shells and a colour seam, since agents copy the first example they see more closely than any rule.
+var specExampleTokens = map[string]int{"sculpt": 150}
+
 // kilnFormats are the formats kiln describes itself, with their file suffix and parser.
 var kilnFormats = []struct {
 	name, suffix string
@@ -284,8 +287,8 @@ func TestSpecBudgetAndCoverage(t *testing.T) {
 			t.Fatal(err)
 		}
 		text := formspec.Spec(f)
-		if n := formspec.Tokens(text); n > specTokenBudget {
-			t.Errorf("kiln spec %s is about %d tokens, over the budget of %d", kf.name, n, specTokenBudget)
+		if n, budget := formspec.Tokens(text), specTokenBudget+specExampleTokens[kf.name]; n > budget {
+			t.Errorf("kiln spec %s is about %d tokens, over the budget of %d", kf.name, n, budget)
 		}
 		if m := formspectest.MissingFromSpec(f); len(m) > 0 {
 			t.Errorf("kiln spec %s never mentions %v", kf.name, m)
@@ -531,6 +534,66 @@ func TestSpecExamplesBuild(t *testing.T) {
 		if code, stdout, stderr := clitest1.RunApp(t, nil, append(args, "-json")...); code != clicore.ExitOK {
 			t.Errorf("kiln %s of the spec example: exit %d\n%s\n%s", kf.name, code, stdout, stderr)
 		}
+	}
+}
+
+// TestSculptStartersShowStructure checks the two sculpts an agent starts from, the kiln spec sculpt example and the kiln init -template sculpt creature: each shows a detail layer, a sharp primitive joined with k: 0, a separate-surface group and a colour or material edge with its own colorBlend, and kiln check finds nothing to warn about in either, so neither teaches a few blended blobs.
+func TestSculptStartersShowStructure(t *testing.T) {
+	dir := t.TempDir()
+	f, err := clibakemaps.KilnFormat("sculpt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	example := clitest1.WriteTestFile(t, filepath.Join(dir, "example.sculpt.yaml"), f.Example)
+	if code, _, stderr := clitest1.RunCapture(t, "init", "-template", "sculpt", filepath.Join(dir, "init")); code != clicore.ExitOK {
+		t.Fatalf("init -template sculpt: exit %d\n%s", code, stderr)
+	}
+	for _, file := range []string{example, filepath.Join(dir, "init", "creature.sculpt.yaml")} {
+		t.Run(filepath.Base(file), func(t *testing.T) {
+			data, err := os.ReadFile(file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(string(data), "nsgo.dev/kiln/docs/authoring") {
+				t.Error("no comment points at the authoring guide")
+			}
+			doc, ds := sceneparams.ParseSculpt(file, data)
+			if len(ds) > 0 {
+				t.Fatalf("parse: %v", ds)
+			}
+			detail := len(doc.Detail) > 0
+			separate := map[string]bool{}
+			for _, g := range doc.Groups {
+				detail = detail || len(g.Detail) > 0
+				if g.Surface == "separate" {
+					separate[g.Name] = true
+				}
+			}
+			var sharp, seam, shelled bool
+			for _, p := range doc.Primitives {
+				detail = detail || len(p.Detail) > 0
+				sharp = sharp || p.Sharp && p.K != nil && *p.K == 0
+				seam = seam || p.ColorBlend != nil && (p.Material != "" || p.Color != "")
+				shelled = shelled || separate[p.Group]
+			}
+			if !detail || !sharp || !shelled || !seam {
+				t.Errorf("detail layer %v, sharp primitive with k: 0 %v, member of a separate group %v, colour edge with its own colorBlend %v; want all", detail, sharp, shelled, seam)
+			}
+			_, stdout, _ := clitest1.RunCapture(t, "check", file, "-json")
+			var checked clicore.JSONResult
+			clitest1.DecodeOne(t, stdout, &checked)
+			for _, d := range checked.Diagnostics {
+				if d.Severity != diag.Info {
+					t.Errorf("kiln check: %s %s %s: %s", d.Severity, d.Code, d.Field, d.Message)
+				}
+			}
+			_, stdout, stderr := clitest1.RunCapture(t, "sculpt", file, "-json", "-o", filepath.Join(t.TempDir(), "out.glb"))
+			var built clicore.SculptResult
+			clitest1.DecodeOne(t, stdout, &built)
+			if built.FeatureVertices == 0 || len(built.Shells) == 0 || len(built.Materials) < 2 {
+				t.Errorf("kiln sculpt: %d crease vertices, %d separate shells, %d materials; want a crease, a shell and a material seam\n%s", built.FeatureVertices, len(built.Shells), len(built.Materials), stderr)
+			}
+		})
 	}
 }
 
