@@ -392,7 +392,7 @@ kiln render pickup.scene.yaml -glare starburst -glare-streaks 3 -glare-angle 15 
 ```
 
 - `fog` is a soft halo `-glare-size` pixels in radius, `streaks` draws `-glare-streaks` straight rays `-glare-size` pixels long from `-glare-angle`, `starburst` as many rays again at half length between them, and `ghosts` blurred, tinted copies of the highlights mirrored and scaled about the frame centre, as a lens flare does.
-- `-glare-intensity` (default 0.5) scales the glare light. Fog spreads a pixel's excess light around it without adding to it.
+- `-glare-intensity` (default 0.5, at most 1000) scales the glare light. Fog spreads a pixel's excess light around it without adding to it.
 - The frame renders through the 16-bit float target whatever `-format`, so a `-format png` image with `-glare` is tone-mapped on the CPU as `png16` is; `hdr` and `exr` carry the glare in their linear light. `-bloom` is the older display-referred bloom on the 8-bit image, and the scene's own `environment.glow` still draws.
 - Glare reads only the rendered region, so near the edges of a `-region` crop it differs from the full frame. It needs the raster renderer with lit, clay or unlit shading, and is refused with `-fast`, `-renderer pathtrace`, `-panorama`, `-bg-color` and `-bg-image`; with `-transparent` it draws only where the scene covers the frame, so the halo beyond an object's edge needs an opaque background, such as a colour sky.
 

@@ -145,13 +145,14 @@ func TestGlareValidate(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, mod := range map[string]func(*Glare){
-		"kind":      func(g *Glare) { g.Kind = "bloom" },
-		"threshold": func(g *Glare) { g.Threshold = -1 },
-		"intensity": func(g *Glare) { g.Intensity = math.NaN() },
-		"size":      func(g *Glare) { g.Size = 0 },
-		"big size":  func(g *Glare) { g.Size = MaxGlareSize + 1 },
-		"streaks":   func(g *Glare) { g.Streaks = 0 },
-		"angle":     func(g *Glare) { g.Angle = math.Inf(1) },
+		"kind":          func(g *Glare) { g.Kind = "bloom" },
+		"threshold":     func(g *Glare) { g.Threshold = -1 },
+		"intensity":     func(g *Glare) { g.Intensity = math.NaN() },
+		"big intensity": func(g *Glare) { g.Intensity = 1e300 },
+		"size":          func(g *Glare) { g.Size = 0 },
+		"big size":      func(g *Glare) { g.Size = MaxGlareSize + 1 },
+		"streaks":       func(g *Glare) { g.Streaks = 0 },
+		"angle":         func(g *Glare) { g.Angle = math.Inf(1) },
 	} {
 		g := ok
 		mod(&g)

@@ -137,6 +137,7 @@ func TestRenderGlareUsage(t *testing.T) {
 		{[]string{"-glare-size", "8"}, "-glare-size needs -glare"},
 		{[]string{"-glare", "bloom"}, "must be fog, streaks, starburst or ghosts"},
 		{[]string{"-glare", "fog", "-glare-size", "0"}, "glare size"},
+		{[]string{"-glare", "fog", "-glare-intensity", "1e300"}, "glare intensity"},
 		{[]string{"-glare", "streaks", "-glare-streaks", "17"}, "glare streaks"},
 		{[]string{"-glare", "fog", "-fast"}, "-glare needs the raster renderer"},
 		{[]string{"-glare", "fog", "-renderer", "pathtrace"}, "-glare needs the raster renderer"},
