@@ -22,6 +22,12 @@ const (
 // MaxCells is the largest grid Build makes.
 const MaxCells = 1 << 20
 
+// MaxRays is the most vertical rays Build casts, the cells times Options.Samples squared.
+const MaxRays = 1 << 24
+
+// MaxLevel is the highest cliff level Build gives a cell.
+const MaxLevel = 255
+
 // Defaults for Options.
 const (
 	DefaultCell           = 1.0
@@ -198,11 +204,11 @@ func (m *Map) MaxLevel() int {
 
 // tri is one triangle with what the sampling needs.
 type tri struct {
-	v       [3][3]float64
-	ny      float64 // unit normal's Y
-	terrain bool
-	steep   bool
-	ray     bool // has XZ area, so vertical rays can meet it
+	v          [3][3]float64
+	nx, ny, nz float64 // unit normal
+	terrain    bool
+	steep      bool
+	ray        bool // has XZ area, so vertical rays can meet it
 }
 
 // hit is a vertical ray meeting a triangle.
@@ -259,11 +265,16 @@ func Build(in Input, o Options) (*Map, error) {
 	m := &Map{Cell: o.Cell, LevelHeight: o.LevelHeight}
 	m.OriginX = math.Floor(minX/o.Cell) * o.Cell
 	m.OriginZ = math.Floor(minZ/o.Cell) * o.Cell
-	m.Cols = max(1, int(math.Ceil((maxX-m.OriginX)/o.Cell-1e-9)))
-	m.Rows = max(1, int(math.Ceil((maxZ-m.OriginZ)/o.Cell-1e-9)))
-	if m.Cols > MaxCells/m.Rows {
-		return nil, fmt.Errorf("the level is %dx%d cells, over %d; raise the cell size", m.Cols, m.Rows, MaxCells)
+	// The extent is checked as a float first: converting one out of int's range to int is implementation-defined and differs between architectures.
+	cols := max(1, math.Ceil((maxX-m.OriginX)/o.Cell-1e-9))
+	rows := max(1, math.Ceil((maxZ-m.OriginZ)/o.Cell-1e-9))
+	if cols*rows > MaxCells {
+		return nil, fmt.Errorf("the level is %.0fx%.0f cells, over %d; raise the cell size", cols, rows, MaxCells)
 	}
+	if rays := cols * rows * float64(o.Samples*o.Samples); rays > MaxRays {
+		return nil, fmt.Errorf("the level is %.0fx%.0f cells of %d rays, over %d rays; lower the samples or raise the cell size", cols, rows, o.Samples*o.Samples, MaxRays)
+	}
+	m.Cols, m.Rows = int(cols), int(rows)
 	m.Cells = make([]Cell, m.Cols*m.Rows)
 
 	bins := m.bin(tris)
@@ -272,7 +283,9 @@ func Build(in Input, o Options) (*Map, error) {
 	if in.NavTris != nil {
 		m.applyNav(in.NavTris, o)
 	}
-	m.levels(o)
+	if err := m.levels(o); err != nil {
+		return nil, err
+	}
 	m.place(in.Markers)
 	return m, nil
 }
@@ -293,19 +306,20 @@ func newTri(v [3][3]float64) (tri, bool) {
 		return tri{}, false
 	}
 	ny := n[1] / l
-	return tri{v: v, ny: ny, steep: math.Abs(ny) < steepNormalY, ray: math.Abs(n[1]) > 1e-12}, true
+	return tri{v: v, nx: n[0] / l, ny: ny, nz: n[2] / l, steep: math.Abs(ny) < steepNormalY, ray: math.Abs(n[1]) > 1e-12}, true
 }
 
 func sub(a, b [3]float64) [3]float64 { return [3]float64{a[0] - b[0], a[1] - b[1], a[2] - b[2]} }
 
-// bin lists, for every cell, the triangles whose XZ bounds overlap it.
+// bin lists, for every cell, the triangles whose XZ bounds, grown by edgeBand, overlap it, so a face on a cell boundary is in the bins of the cells on both sides.
 func (m *Map) bin(tris []tri) [][]int32 {
 	bins := make([][]int32, len(m.Cells))
+	band := m.edgeBand()
 	for i, t := range tris {
 		lx, hx := math.Min(t.v[0][0], math.Min(t.v[1][0], t.v[2][0])), math.Max(t.v[0][0], math.Max(t.v[1][0], t.v[2][0]))
 		lz, hz := math.Min(t.v[0][2], math.Min(t.v[1][2], t.v[2][2])), math.Max(t.v[0][2], math.Max(t.v[1][2], t.v[2][2]))
-		c0, r0 := m.CellOf(lx, lz)
-		c1, r1 := m.CellOf(hx, hz)
+		c0, r0 := m.CellOf(lx-band, lz-band)
+		c1, r1 := m.CellOf(hx+band, hz+band)
 		for r := r0; r <= r1; r++ {
 			for c := c0; c <= c1; c++ {
 				bins[r*m.Cols+c] = append(bins[r*m.Cols+c], int32(i))
@@ -314,6 +328,9 @@ func (m *Map) bin(tris []tri) [][]int32 {
 	}
 	return bins
 }
+
+// edgeBand is how close to a cell boundary a steep face counts as lying on it.
+func (m *Map) edgeBand() float64 { return m.Cell * 1e-4 }
 
 // rayHits returns where the vertical line through (x, z) meets the triangles of bin.
 func rayHits(tris []tri, bin []int32, x, z float64, out []hit) []hit {
@@ -454,8 +471,8 @@ func (m *Map) classify(tris []tri, bins [][]int32, samples []sample, terrainMode
 			gmin[i], gmax[i] = lo, hi
 		}
 	}
-	// Steep faces, such as walls a ray slips past, clipped to each cell.
-	inset := o.Cell * 1e-4
+	// Steep faces, such as walls a ray slips past, clipped to each cell. A face lying on a cell boundary, such as a fence snapped to whole units, counts for the cell behind it, against its normal: for a box's side that is the box's own cell, which its top already blocks, and for a single-quad fence it is one row of cells, so nothing crosses it.
+	band := m.edgeBand()
 	for r := range m.Rows {
 		for c := range m.Cols {
 			i := r*m.Cols + c
@@ -463,14 +480,17 @@ func (m *Map) classify(tris []tri, bins [][]int32, samples []sample, terrainMode
 			if !cell.Ground {
 				continue
 			}
-			x0, z0 := m.OriginX+float64(c)*o.Cell+inset, m.OriginZ+float64(r)*o.Cell+inset
-			x1, z1 := x0+o.Cell-2*inset, z0+o.Cell-2*inset
+			cx0, cz0 := m.OriginX+float64(c)*o.Cell, m.OriginZ+float64(r)*o.Cell
+			cx1, cz1 := cx0+o.Cell, cz0+o.Cell
 			for _, ti := range bins[i] {
 				t := &tris[ti]
 				if !t.steep || (terrainMode && t.terrain) {
 					continue
 				}
-				lo, hi, ok := clipHeights(t.v, x0, z0, x1, z1)
+				lo, hi, ok := clipHeights(t.v, cx0+band, cz0+band, cx1-band, cz1-band)
+				if !ok {
+					lo, hi, ok = boundaryHeights(t, cx0, cz0, cx1, cz1, band)
+				}
 				if !ok || hi <= gmax[i]+o.ObstacleHeight || lo >= gmin[i]+o.AgentHeight {
 					continue
 				}
@@ -524,8 +544,66 @@ func (m *Map) classify(tris []tri, bins [][]int32, samples []sample, terrainMode
 	}
 }
 
+// boundaryHeights returns the heights of the part of the steep face t lying along one side of the cell [x0, x1] x [z0, z1], within band of it, when the cell is behind the face on that side: the face runs along the side for more than band and its normal points out of the cell.
+func boundaryHeights(t *tri, x0, z0, x1, z1, band float64) (lo, hi float64, ok bool) {
+	sides := []struct {
+		axis   int
+		bound  float64
+		facing bool
+	}{
+		{0, x0, t.nx < 0},
+		{0, x1, t.nx > 0},
+		{2, z0, t.nz < 0},
+		{2, z1, t.nz > 0},
+	}
+	for _, s := range sides {
+		if !s.facing {
+			continue
+		}
+		bx0, bz0, bx1, bz1 := x0+band, z0+band, x1-band, z1-band
+		along := 2
+		if s.axis == 0 {
+			bx0, bx1 = s.bound-band, s.bound+band
+		} else {
+			bz0, bz1 = s.bound-band, s.bound+band
+			along = 0
+		}
+		poly := clipPoly(t.v, bx0, bz0, bx1, bz1)
+		if len(poly) == 0 {
+			continue
+		}
+		amin, amax := math.Inf(1), math.Inf(-1)
+		for _, p := range poly {
+			amin, amax = min(amin, p[along]), max(amax, p[along])
+		}
+		if amax-amin <= band {
+			continue
+		}
+		if !ok {
+			lo, hi, ok = math.Inf(1), math.Inf(-1), true
+		}
+		for _, p := range poly {
+			lo, hi = min(lo, p[1]), max(hi, p[1])
+		}
+	}
+	return lo, hi, ok
+}
+
 // clipHeights clips the triangle v to the XZ rectangle and returns the lowest and highest height of what is left.
 func clipHeights(v [3][3]float64, x0, z0, x1, z1 float64) (lo, hi float64, ok bool) {
+	poly := clipPoly(v, x0, z0, x1, z1)
+	if len(poly) == 0 {
+		return 0, 0, false
+	}
+	lo, hi = math.Inf(1), math.Inf(-1)
+	for _, p := range poly {
+		lo, hi = min(lo, p[1]), max(hi, p[1])
+	}
+	return lo, hi, true
+}
+
+// clipPoly clips the triangle v to the XZ rectangle and returns what is left.
+func clipPoly(v [3][3]float64, x0, z0, x1, z1 float64) [][3]float64 {
 	poly := [][3]float64{v[0], v[1], v[2]}
 	clip := func(axis int, bound float64, keepBelow bool) {
 		if len(poly) == 0 {
@@ -555,14 +633,7 @@ func clipHeights(v [3][3]float64, x0, z0, x1, z1 float64) (lo, hi float64, ok bo
 	clip(0, x1, true)
 	clip(2, z0, false)
 	clip(2, z1, true)
-	if len(poly) == 0 {
-		return 0, 0, false
-	}
-	lo, hi = math.Inf(1), math.Inf(-1)
-	for _, p := range poly {
-		lo, hi = min(lo, p[1]), max(hi, p[1])
-	}
-	return lo, hi, true
+	return poly
 }
 
 // applyNav takes cells whose centre lies on no navigation triangle near their ground out of the walkable ones.
@@ -596,7 +667,7 @@ func (m *Map) applyNav(nav [][3][3]float64, o Options) {
 }
 
 // levels sets each cell's cliff level from its height above the lowest ground.
-func (m *Map) levels(o Options) {
+func (m *Map) levels(o Options) error {
 	base := math.Inf(1)
 	for _, c := range m.Cells {
 		if c.Ground {
@@ -604,14 +675,19 @@ func (m *Map) levels(o Options) {
 		}
 	}
 	if math.IsInf(base, 1) {
-		return
+		return nil
 	}
 	m.BaseHeight = base
 	for i := range m.Cells {
 		if c := &m.Cells[i]; c.Ground {
-			c.Level = int(math.Round((c.Height - base) / o.LevelHeight))
+			l := math.Round((c.Height - base) / o.LevelHeight)
+			if l > MaxLevel {
+				return fmt.Errorf("the ground rises %g above its lowest cell, over %d cliff levels of %g; raise the level height", c.Height-base, MaxLevel, o.LevelHeight)
+			}
+			c.Level = int(l)
 		}
 	}
+	return nil
 }
 
 // place puts each marker in its cell, starts first.

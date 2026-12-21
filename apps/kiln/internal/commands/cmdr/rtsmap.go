@@ -144,6 +144,9 @@ func rtsmapDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		if err != nil {
 			return fmt.Errorf("%s: %w", in, err)
 		}
+		if px := rtsmap.MinimapCell(m, minimapCell); px != minimapCell {
+			return clikit.Usagef("-minimap-cell %d draws the %dx%d-cell map over %d pixels; use at most %d", minimapCell, m.Cols, m.Rows, rtsmap.MaxMinimapPixels, px)
+		}
 		rtsmapSummary(m, &doc)
 		files, err := rtsmap.Encode(m)
 		if err != nil {

@@ -401,3 +401,92 @@ func TestOptionsValidate(t *testing.T) {
 		t.Error("a grid over MaxCells builds")
 	}
 }
+
+// TestFencesOnGridLinesBlock checks that a single-quad fence lying exactly on a cell boundary, as one snapped to whole units is, blocks the cell behind its face, whichever way it faces, so neither the pathing grid nor the fog leaks through it.
+func TestFencesOnGridLinesBlock(t *testing.T) {
+	cases := []struct {
+		name  string
+		fence [][3][3]float64
+		// blocked reports the cells the fence blocks.
+		blocked func(c, r int) bool
+		// from and to are on opposite sides of the fence.
+		from, to pathfind.Cell
+	}{
+		{"x facing +x", quad([3]float64{5, 0, 0}, [3]float64{5, 3, 0}, [3]float64{5, 3, 6}, [3]float64{5, 0, 6}), func(c, r int) bool { return c == 4 }, pathfind.Cell{Col: 0, Row: 0}, pathfind.Cell{Col: 9, Row: 0}},
+		{"x facing -x", quad([3]float64{5, 0, 0}, [3]float64{5, 0, 6}, [3]float64{5, 3, 6}, [3]float64{5, 3, 0}), func(c, r int) bool { return c == 5 }, pathfind.Cell{Col: 0, Row: 0}, pathfind.Cell{Col: 9, Row: 0}},
+		{"z facing +z", quad([3]float64{0, 0, 3}, [3]float64{10, 0, 3}, [3]float64{10, 3, 3}, [3]float64{0, 3, 3}), func(c, r int) bool { return r == 2 }, pathfind.Cell{Col: 0, Row: 0}, pathfind.Cell{Col: 0, Row: 5}},
+		{"z facing -z", quad([3]float64{0, 0, 3}, [3]float64{0, 3, 3}, [3]float64{10, 3, 3}, [3]float64{10, 0, 3}), func(c, r int) bool { return r == 3 }, pathfind.Cell{Col: 0, Row: 0}, pathfind.Cell{Col: 0, Row: 5}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			in := Input{Meshes: []Mesh{
+				{Object: "floor", Tris: box([3]float64{0, -1, 0}, [3]float64{10, 0, 6})},
+				{Object: "fence", Tris: tc.fence},
+			}}
+			m := build(t, in, DefaultOptions())
+			for r := range m.Rows {
+				for c := range m.Cols {
+					cell := m.At(c, r)
+					want := tc.blocked(c, r)
+					if cell.Obstacle != want || cell.VisionBlocker != want || cell.Walkable == want {
+						t.Errorf("cell (%d,%d): obstacle %v vision blocker %v walkable %v, want blocked %v", c, r, cell.Obstacle, cell.VisionBlocker, cell.Walkable, want)
+					}
+				}
+			}
+			files, err := Encode(m)
+			if err != nil {
+				t.Fatal(err)
+			}
+			tm, err := Load(files.Map)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ff := rts.NewFlowField(math2d.Vec2{X: float32(tm.Origin.X), Y: float32(tm.Origin.Y)}, tm.TileWidth)
+			if !ff.Build(Grid{Map: tm}, tc.from) {
+				t.Fatal("no flow field")
+			}
+			if ff.Reachable(tc.to.Col, tc.to.Row) {
+				t.Errorf("the flow field crosses the fence from %v to %v", tc.from, tc.to)
+			}
+		})
+	}
+	// A box whose side lies on a grid line blocks only its own cells, not the cell its side faces.
+	m := build(t, Input{Meshes: []Mesh{
+		{Object: "floor", Tris: box([3]float64{0, -1, 0}, [3]float64{10, 0, 6})},
+		{Object: "crate", Tris: box([3]float64{2, 0, 2}, [3]float64{4, 3, 4})},
+	}}, DefaultOptions())
+	for r := range m.Rows {
+		for c := range m.Cols {
+			if want := inRect(c, r, 2, 2, 4, 4); m.At(c, r).Obstacle != want {
+				t.Errorf("crate: cell (%d,%d) obstacle %v, want %v", c, r, m.At(c, r).Obstacle, want)
+			}
+		}
+	}
+}
+
+func TestBuildBoundsItsSize(t *testing.T) {
+	// A cell tiny enough to overflow an int on conversion must fail on every architecture rather than wrap to a 1x1 grid.
+	o := DefaultOptions()
+	o.Cell = 1e-300
+	if _, err := Build(propsLevel(), o); err == nil {
+		t.Error("a 1e-300 cell builds")
+	}
+	// Rays: a grid under MaxCells still fails when its samples exceed MaxRays.
+	o = DefaultOptions()
+	o.Cell = 0.02
+	o.Samples = MaxSamples
+	if _, err := Build(propsLevel(), o); err == nil {
+		t.Errorf("%d cells of %d rays build", 1000*600, MaxSamples*MaxSamples)
+	}
+	// Levels: a level height far under the terrain's relief gives more cliff levels than MaxLevel.
+	o = DefaultOptions()
+	o.LevelHeight = 1e-9
+	if _, err := Build(plateauLevel(true), o); err == nil {
+		t.Error("a map over MaxLevel cliff levels builds")
+	}
+	// Minimap: the pixels a cell shrink to keep the image within MaxMinimapPixels.
+	m := &Map{Cols: 1024, Rows: 1024, Cell: 1, Cells: make([]Cell, 1024*1024)}
+	if img := Minimap(m, 64); img.Bounds().Dx()*img.Bounds().Dy() > MaxMinimapPixels {
+		t.Errorf("minimap %v is over %d pixels", img.Bounds(), MaxMinimapPixels)
+	}
+}

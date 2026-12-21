@@ -24,9 +24,21 @@ var startColors = []color.NRGBA{
 	{170, 80, 220, 255}, {40, 200, 210, 255}, {236, 236, 236, 255}, {236, 90, 170, 255},
 }
 
-// Minimap draws m from above, px pixels a cell, row 0 at the top: walkable ground brighter on each higher cliff level and yellowed where unbuildable, cliffs brown, obstacles grey and vision blockers dark, a dark line where neighbouring cells change level, each start location a disc in its player's colour and each resource a gold one.
-func Minimap(m *Map, px int) *image.NRGBA {
+// MaxMinimapPixels is the most pixels a minimap has.
+const MaxMinimapPixels = 1 << 26
+
+// MinimapCell returns the pixels a cell Minimap draws m with when asked for px: px, at least 1, lowered until the image holds at most MaxMinimapPixels.
+func MinimapCell(m *Map, px int) int {
 	px = max(px, 1)
+	for px > 1 && m.Cols*px*m.Rows*px > MaxMinimapPixels {
+		px--
+	}
+	return px
+}
+
+// Minimap draws m from above, MinimapCell(m, px) pixels a cell, row 0 at the top: walkable ground brighter on each higher cliff level and yellowed where unbuildable, cliffs brown, obstacles grey and vision blockers dark, a dark line where neighbouring cells change level, each start location a disc in its player's colour and each resource a gold one.
+func Minimap(m *Map, px int) *image.NRGBA {
+	px = MinimapCell(m, px)
 	img := image.NewNRGBA(image.Rect(0, 0, m.Cols*px, m.Rows*px))
 	for r := range m.Rows {
 		for c := range m.Cols {
