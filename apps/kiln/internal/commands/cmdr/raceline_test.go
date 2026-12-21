@@ -88,7 +88,7 @@ func TestRacelineFromLayoutWritesEveryOutput(t *testing.T) {
 		t.Fatalf("preview %v", img.Bounds())
 	}
 
-	// The line's own waypoints are a closed track too, and driving them again keeps to the same lap.
+	// The line's own waypoints are a closed track too, each point as wide as the road around it, and driving them again keeps to the same lap.
 	again, code, stderr := runRaceline(t, wps, "-o", filepath.Join(dir, "again.json"), "-margin", "0")
 	if code != ExitOK {
 		t.Fatalf("exit %d: %s", code, stderr)
@@ -169,6 +169,9 @@ func TestRacelineErrors(t *testing.T) {
 		{[]string{"-layout", "oval", "-rate", "30", "-o", o}, ExitUsage, "-rate is for -ghost"},
 		{[]string{"-layout", "oval", "-friction", "0", "-o", o}, ExitUsage, "friction"},
 		{[]string{"-layout", "oval", "-checkpoints", "1", "-o", o}, ExitUsage, "checkpoints"},
+		{[]string{"-layout", "oval", "-o", o, "-waypoints", o}, ExitUsage, "would overwrite the -o raceline"},
+		{[]string{bad, "-o", o, "-waypoints", bad}, ExitUsage, "would overwrite the waypoints file"},
+		{[]string{"-layout", "oval", "-o", o, "-ghost", filepath.Join(dir, "o.ghost.yaml"), "-rate", "30000000", "-interval", "1"}, ExitUsage, "ghost frames"},
 		{[]string{"-layout", "nope", "-o", o}, ExitUsage, "nope"},
 		{[]string{bad, "-o", o}, ExitFailed, "closed"},
 		{[]string{"-layout", "oval", "-car", badCar, "-o", o}, ExitFailed, "mass"},

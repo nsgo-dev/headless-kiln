@@ -9,6 +9,9 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/vehicle3d"
 )
 
+// maxGhostFrames is the most frames vehicle3d reads in a ghost, an hour at 60 Hz. vehicle3d keeps its own limit unexported (see upstream issue (pending)), so Ghost mirrors it to refuse a lap with too many frames before building it.
+const maxGhostFrames = 60 * 60 * 60
+
 // GhostOptions shape the vehicle3d ghost lap Ghost writes.
 type GhostOptions struct {
 	// Name labels the ghost.
@@ -27,11 +30,15 @@ func (l *Line) Ghost(opt GhostOptions) (*vehicle3d.Ghost, error) {
 	if !finite(opt.RideHeight) {
 		return nil, fmt.Errorf("ride height %v is not finite", opt.RideHeight)
 	}
-	lapSteps := max(2, int(math.Round(l.LapTime*float64(opt.Rate))))
-	if lapSteps > math.MaxInt32 {
+	steps := math.Round(l.LapTime * float64(opt.Rate))
+	if !(steps <= math.MaxInt32) {
 		return nil, fmt.Errorf("a %.0f s lap at %d steps per second overflows the ghost's step count", l.LapTime, opt.Rate)
 	}
+	lapSteps := max(2, int(steps))
 	frames := (lapSteps+opt.Interval-1)/opt.Interval + 1
+	if frames > maxGhostFrames {
+		return nil, fmt.Errorf("a %.1f s lap at %d steps per second, a frame every %d steps, needs %d ghost frames, more than vehicle3d's %d; raise the interval or lower the rate", l.LapTime, opt.Rate, opt.Interval, frames, maxGhostFrames)
+	}
 	g := &vehicle3d.Ghost{Version: vehicle3d.GhostVersion, Name: opt.Name, Rate: opt.Rate, Interval: opt.Interval, LapSteps: lapSteps, Frames: make([]vehicle3d.GhostFrame, 0, frames)}
 	var prev [4]float64
 	for f := range frames {
@@ -78,7 +85,7 @@ func (l *Line) pose(t float64) (vec, [3]vec) {
 	return pos, [3]vec{right, up, fwd.scale(-1)}
 }
 
-// Waypoints writes the line in kiln track -waypoints' format, so kiln pathexport turns it into an engine spline: each station's point, direction, the road's right and up, the line's curvature, the track's banking and width, the speed as a fraction of the top speed, and the stations the gates pass through as checkpoints.
+// Waypoints writes the line in kiln track -waypoints' format, so kiln pathexport turns it into an engine spline: each station's point, direction, the road's right and up, the line's curvature, the track's banking, the width of road centred on the point, the speed as a fraction of the top speed, and the stations the gates pass through as checkpoints.
 func (l *Line) Waypoints() scenespline.TrackWaypointsFile {
 	cp := map[int]bool{}
 	for _, c := range l.Checkpoints {
@@ -99,7 +106,9 @@ func (l *Line) Waypoints() scenespline.TrackWaypointsFile {
 		if l.TopSpeed > 0 {
 			frac = round6(st.Speed / l.TopSpeed)
 		}
-		out.TrackWidth = max(out.TrackWidth, round6(2*st.HalfWidth))
+		// The width is the road centred on the line's point, twice its distance to the nearer edge, so a track read back from the file stays on the real road. A line touching an edge keeps the format's smallest width, since FromWaypoints reads a width of 0 as unset.
+		width := max(1e-6, round6(2*(st.HalfWidth-math.Abs(st.Offset))))
+		out.TrackWidth = max(out.TrackWidth, width)
 		out.MaxBankDeg = max(out.MaxBankDeg, math.Abs(st.BankDeg))
 		out.Waypoints[i] = scenespline.TrackWaypoint{
 			Index:                  i,
@@ -111,7 +120,7 @@ func (l *Line) Waypoints() scenespline.TrackWaypointsFile {
 			Curvature:              st.Curvature,
 			BankDeg:                st.BankDeg,
 			SuggestedSpeedFraction: frac,
-			Width:                  round6(2 * st.HalfWidth),
+			Width:                  width,
 			IsCheckpoint:           cp[i],
 		}
 	}

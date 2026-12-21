@@ -532,7 +532,7 @@ func Solve(t Track, opt Options) (*Line, error) {
 
 	cps := opt.Checkpoints
 	line.Checkpoints = make([]Checkpoint, cps)
-	from := 0
+	from, prevS := 0, 0.0
 	for g := range cps {
 		f := fs[(g*n+cps/2)/cps]
 		if g == 0 {
@@ -549,17 +549,28 @@ func Solve(t Track, opt Options) (*Line, error) {
 			Rotation:    round4(frameQuat(f.right, f.up, f.tan.scale(-1))),
 		}
 		if g > 0 {
-			// The line crosses the gate's plane, forward, on the first segment after the previous gate whose far station is past the gate along the centreline.
-			a, u, ok := crossGate(p, at, f, from)
+			// The line crosses the gate's plane, forward, on the first segment from the previous gate's on whose far station is past the gate along the centreline, at least a gate's depth after the previous gate, so a car enters the gates' trigger boxes in order.
+			prev := line.Checkpoints[g-1]
+			a, u, ok := crossGate(p, at, sAt, f, from, prevS+opt.GateDepth)
 			if !ok {
+				if _, _, crossed := crossGate(p, at, sAt, f, 0, math.Inf(-1)); crossed {
+					return nil, fmt.Errorf("the racing line crosses checkpoint %d, %.1f m along the centreline, less than the %v m gate depth after checkpoint %d or before it; lower -checkpoints or -gate-depth so the gates lie further apart", g, f.s, opt.GateDepth, g-1)
+				}
 				return nil, fmt.Errorf("the racing line misses checkpoint %d, %.1f m along the centreline", g, f.s)
 			}
 			from = a
+			prevS = sAt[a] + u*ds[a]
 			x := lerp(p[a], p[(a+1)%n], u)
 			cp.Station = a
-			cp.LineS = round6(sAt[a] + u*ds[a])
+			cp.LineS = round6(prevS)
 			cp.LineTime = round6(tAt[a] + u*(tAt[a+1]-tAt[a]))
 			cp.LineOffset = round6(x.sub(f.pos).dot(f.right))
+			if !(cp.LineS > prev.LineS && cp.LineTime > prev.LineTime) {
+				return nil, fmt.Errorf("the racing line crosses checkpoint %d, %.1f m along the centreline, too close after checkpoint %d to tell them apart; lower -checkpoints", g, f.s, g-1)
+			}
+			if g == cps-1 && lap-prevS < opt.GateDepth {
+				return nil, fmt.Errorf("the racing line crosses checkpoint %d less than the %v m gate depth before the finish line; lower -checkpoints or -gate-depth", g, opt.GateDepth)
+			}
 		} else {
 			// Station 0 starts the line on the start/finish line's plane.
 			cp.LineOffset = round6(p[0].sub(f.pos).dot(f.right))
@@ -569,8 +580,8 @@ func Solve(t Track, opt Options) (*Line, error) {
 	return line, nil
 }
 
-// crossGate returns the first segment of the line p from station from on that crosses gate f's plane forward near the gate, and how far along the segment it crosses.
-func crossGate(p []vec, at []frame, f frame, from int) (int, float64, bool) {
+// crossGate returns the first segment of the line p from station from on that crosses gate f's plane forward near the gate at least minS metres into the lap, by the distances sAt along the line to each station, and how far along the segment it crosses.
+func crossGate(p []vec, at []frame, sAt []float64, f frame, from int, minS float64) (int, float64, bool) {
 	n := len(p)
 	for a := from; a < n; a++ {
 		b := (a + 1) % n
@@ -580,7 +591,9 @@ func crossGate(p []vec, at []frame, f frame, from int) (int, float64, bool) {
 		fa, fb := p[a].sub(f.pos).dot(f.tan), p[b].sub(f.pos).dot(f.tan)
 		if fa < 0 && fb >= 0 {
 			u := fa / (fa - fb)
-			if x := lerp(p[a], p[b], u); math.Abs(x.sub(f.pos).dot(f.right)) <= f.width/2+1e-6 {
+			// A line on the edge of the track cuts the inside of a corner between its stations, so the crossing may lie past the gate's end by a fraction of the segment; half the segment's length still tells this crossing from one of the gate's plane elsewhere on the track.
+			slack := 1e-6 + p[b].sub(p[a]).length()/2
+			if x := lerp(p[a], p[b], u); sAt[a]+u*(sAt[a+1]-sAt[a]) >= minS && math.Abs(x.sub(f.pos).dot(f.right)) <= f.width/2+slack {
 				return a, u, true
 			}
 		}
@@ -621,7 +634,10 @@ func Parse(data []byte) (*Line, error) {
 	return &l, nil
 }
 
-// Validate checks the document's version, that its stations run forward in distance and time at speeds within their limits, and that its checkpoints are in order on its stations.
+// offsetTolerance is how far Validate lets a station's offset pass the track's half width, in metres. The line keeps within the track's edges, which run straight from station to station, while a station's offset and half width are measured across the centreline with the width interpolated along it; where the width changes from station to station the two differ by a few millimetres.
+const offsetTolerance = 0.01
+
+// Validate checks the document's version, that its stations run forward in distance and time at speeds within their limits, and that the line crosses its checkpoints in order: forward in distance and time, on the same station as the previous gate or a later one.
 func (l *Line) Validate() error {
 	if l.Version != Version {
 		return fmt.Errorf("raceline: unsupported version %d (want %d)", l.Version, Version)
@@ -636,7 +652,7 @@ func (l *Line) Validate() error {
 		if !(st.Speed > 0) || st.Speed > st.SpeedLimit+1e-6 {
 			return fmt.Errorf("raceline: station %d's speed %v lies outside (0, %v]", i, st.Speed, st.SpeedLimit)
 		}
-		if math.Abs(st.Offset) > st.HalfWidth+1e-6 {
+		if math.Abs(st.Offset) > st.HalfWidth+offsetTolerance {
 			return fmt.Errorf("raceline: station %d's offset %v leaves the track's half width %v", i, st.Offset, st.HalfWidth)
 		}
 	}
@@ -644,7 +660,7 @@ func (l *Line) Validate() error {
 		return fmt.Errorf("raceline: %d checkpoints; a lap needs at least 2", len(l.Checkpoints))
 	}
 	for i, cp := range l.Checkpoints {
-		if cp.Index != i || cp.Station < 0 || cp.Station >= len(l.Stations) || (i > 0 && (cp.Station <= l.Checkpoints[i-1].Station || cp.LineS <= l.Checkpoints[i-1].LineS || cp.LineTime <= l.Checkpoints[i-1].LineTime)) {
+		if cp.Index != i || cp.Station < 0 || cp.Station >= len(l.Stations) || (i > 0 && (cp.Station < l.Checkpoints[i-1].Station || cp.LineS <= l.Checkpoints[i-1].LineS || cp.LineTime <= l.Checkpoints[i-1].LineTime)) {
 			return fmt.Errorf("raceline: checkpoint %d is out of order", i)
 		}
 	}
