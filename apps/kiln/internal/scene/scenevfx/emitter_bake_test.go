@@ -165,6 +165,39 @@ func TestBakeEmitterSphereAndMesh(t *testing.T) {
 	}
 }
 
+// TestBakeEmitterFastSphere checks a particle moving several radii in one step stops on a small sphere instead of passing through it.
+func TestBakeEmitterFastSphere(t *testing.T) {
+	def := dropDef(t)
+	def.SpreadDeg = 0
+	def.InitialSpeed = [2]float64{40, 40}
+	def.Physics.Drag = 0
+	sphere := ParticleBakeSphere{Center: [3]float64{0, 1, 0}, Radius: 0.05}
+	b := mustBake(t, def, ParticleBakeOptions{Duration: 1, Substeps: 1, Spheres: []ParticleBakeSphere{sphere}})
+	if b.Stats.Contacts == 0 {
+		t.Fatal("no contacts: particles moving 1.3 m a step passed through the 5 cm sphere")
+	}
+	top := sphere.Center[1] + sphere.Radius
+	for fi, f := range b.Frames {
+		for i, p := range f.Positions {
+			if p[1] < top-1e-9 {
+				t.Fatalf("frame %d particle %d at y = %g got past the sphere top %g", fi, f.IDs[i], p[1], top)
+			}
+		}
+	}
+
+	// A step that starts outside and ends beyond the sphere meets it at its near side; one that misses is left alone.
+	s := ParticleBakeSphere{Radius: 1}
+	if pt, n, ok := sphereHit([3]float64{-3, 0, 0}, [3]float64{3, 0, 0}, s); !ok || pt != [3]float64{-1, 0, 0} || n != [3]float64{-1, 0, 0} {
+		t.Errorf("crossing step: %v %v %v, want the near side (-1, 0, 0)", pt, n, ok)
+	}
+	if _, _, ok := sphereHit([3]float64{-3, 2, 0}, [3]float64{3, 2, 0}, s); ok {
+		t.Error("a step passing above the sphere hit it")
+	}
+	if pt, _, ok := sphereHit([3]float64{0, 0.5, 0}, [3]float64{0, 0.4, 0}, s); !ok || math.Abs(pt[1]-1) > 1e-12 {
+		t.Errorf("step inside: %v %v, want pushed out to (0, 1, 0)", pt, ok)
+	}
+}
+
 // TestBakeEmitterDeterministic checks the same seed bakes the same points cache bytes and another seed does not.
 func TestBakeEmitterDeterministic(t *testing.T) {
 	def := bakePresetDef(t, EmitterPresetFire)
@@ -227,6 +260,31 @@ func TestBakeEmitterOutputsReload(t *testing.T) {
 			if i >= 0 && f > 0 && ps.at[s][f-1] >= 0 && b.Frames[f-1].IDs[ps.at[s][f-1]] != b.Frames[f].IDs[i] {
 				t.Fatalf("slot %d changes particle between frames %d and %d without an empty frame", s, f-1, f)
 			}
+		}
+		lastID, lastFrame := -1, 0
+		for f, i := range ps.at[s] {
+			if i < 0 {
+				continue
+			}
+			if id := b.Frames[f].IDs[i]; id != lastID {
+				if lastID >= 0 && f-lastFrame-1 < ParticleSlotGap {
+					t.Fatalf("slot %d takes particle %d at frame %d, %d frames after particle %d left", s, id, f, f-lastFrame-1, lastID)
+				}
+				lastID = id
+			}
+			lastFrame = f
+		}
+	}
+	// Every particle a frame shows has a slot, and none shares one with another particle in that frame.
+	for f, fr := range b.Frames {
+		taken := 0
+		for s := range ps.count {
+			if ps.at[s][f] >= 0 {
+				taken++
+			}
+		}
+		if taken != len(fr.IDs) {
+			t.Fatalf("frame %d: %d slots hold its %d particles", f, taken, len(fr.IDs))
 		}
 	}
 

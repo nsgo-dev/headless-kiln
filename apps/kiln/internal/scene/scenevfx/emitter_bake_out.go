@@ -1,6 +1,7 @@
 package scenevfx
 
 import (
+	"container/heap"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -31,7 +32,7 @@ const (
 // ParticleCacheAttributes are the per-particle attributes of every ParticleCacheFrame, in file order.
 var ParticleCacheAttributes = []string{"id", "position", "velocity", "size", "age", "color"}
 
-// ParticleCache is the points cache sequence of a bake, written as one JSON document: every recorded frame's live particles as flat arrays, positions and velocities three values a particle, colours four (sRGB colour, linear alpha), sizes in metres and ages in seconds, values rounded to six decimals.
+// ParticleCache is the points cache sequence of a bake, written as one JSON document: every spawned particle's life in spawn order, then every recorded frame's live particles as flat arrays, positions and velocities three values a particle, colours four (sRGB colour, linear alpha), sizes in metres and ages in seconds, values rounded to six decimals.
 type ParticleCache struct {
 	Format     string               `json:"format"`
 	Version    int                  `json:"version"`
@@ -39,6 +40,7 @@ type ParticleCache struct {
 	Seed       int64                `json:"seed"`
 	Attributes []string             `json:"attributes"`
 	Stats      ParticleBakeStats    `json:"stats"`
+	Particles  []ParticleRecord     `json:"particles"`
 	Frames     []ParticleCacheFrame `json:"frames"`
 }
 
@@ -57,8 +59,12 @@ type ParticleCacheFrame struct {
 
 // PointsCache converts the bake to its points cache sequence.
 func (b *ParticleBake) PointsCache() *ParticleCache {
-	c := &ParticleCache{Format: ParticleCacheFormat, Version: ParticleBakeVersion, Name: b.Definition.Name, Seed: b.Definition.Seed, Attributes: ParticleCacheAttributes, Stats: b.Stats, Frames: make([]ParticleCacheFrame, len(b.Frames))}
+	c := &ParticleCache{Format: ParticleCacheFormat, Version: ParticleBakeVersion, Name: b.Definition.Name, Seed: b.Definition.Seed, Attributes: ParticleCacheAttributes, Stats: b.Stats, Particles: make([]ParticleRecord, len(b.Records)), Frames: make([]ParticleCacheFrame, len(b.Frames))}
 	r := scenescatter.Round6
+	for i, rec := range b.Records {
+		rec.Spawn, rec.Lifetime, rec.End = r(rec.Spawn), r(rec.Lifetime), r(rec.End)
+		c.Particles[i] = rec
+	}
 	for fi, f := range b.Frames {
 		n := len(f.IDs)
 		cf := ParticleCacheFrame{Frame: fi, Time: r(f.Time), Count: n, ID: append([]int{}, f.IDs...), Position: make([]float64, 0, 3*n), Velocity: make([]float64, 0, 3*n), Size: make([]float64, 0, n), Age: make([]float64, 0, n), Color: make([]float64, 0, 4*n)}
@@ -75,7 +81,7 @@ func (b *ParticleBake) PointsCache() *ParticleCache {
 	return c
 }
 
-// ParseParticleCache reads a points cache written by ParticleCache and checks its format, version and array lengths.
+// ParseParticleCache reads a points cache written by ParticleCache and checks its format, version, particle count and array lengths.
 func ParseParticleCache(data []byte) (*ParticleCache, error) {
 	var c ParticleCache
 	if err := json.Unmarshal(data, &c); err != nil {
@@ -86,6 +92,9 @@ func ParseParticleCache(data []byte) (*ParticleCache, error) {
 	}
 	if len(c.Frames) != c.Stats.Frames {
 		return nil, fmt.Errorf("scene: particle cache: %d frames, stats say %d", len(c.Frames), c.Stats.Frames)
+	}
+	if len(c.Particles) != c.Stats.Spawned {
+		return nil, fmt.Errorf("scene: particle cache: %d particles, stats say %d spawned", len(c.Particles), c.Stats.Spawned)
 	}
 	for i, f := range c.Frames {
 		n := f.Count
@@ -116,25 +125,27 @@ func (b *ParticleBake) slots() particleSlots {
 			}
 		}
 	}
+	// Particles come in order of their first frame, so a slot busy until frame f moves to the free set once a particle starts at f or later; the free set hands out its lowest slot.
 	slotOf := map[int]int{}
-	var freeAt []int
+	busy := &slotHeap{less: func(a, b [2]int) bool { return a[0] < b[0] || a[0] == b[0] && a[1] < b[1] }}
+	free := &slotHeap{less: func(a, b [2]int) bool { return a[1] < b[1] }}
+	count := 0
 	for _, id := range order {
 		s := spans[id]
-		slot := -1
-		for i, fa := range freeAt {
-			if fa <= s.first {
-				slot = i
-				break
-			}
+		for busy.Len() > 0 && busy.items[0][0] <= s.first {
+			heap.Push(free, heap.Pop(busy))
 		}
-		if slot < 0 {
-			slot = len(freeAt)
-			freeAt = append(freeAt, 0)
+		var slot int
+		if free.Len() > 0 {
+			slot = heap.Pop(free).([2]int)[1]
+		} else {
+			slot = count
+			count++
 		}
-		freeAt[slot] = s.last + 1 + ParticleSlotGap
+		heap.Push(busy, [2]int{s.last + 1 + ParticleSlotGap, slot})
 		slotOf[id] = slot
 	}
-	ps := particleSlots{count: len(freeAt), at: make([][]int, len(freeAt))}
+	ps := particleSlots{count: count, at: make([][]int, count)}
 	for s := range ps.at {
 		ps.at[s] = make([]int, len(b.Frames))
 		for f := range ps.at[s] {
@@ -149,6 +160,22 @@ func (b *ParticleBake) slots() particleSlots {
 	return ps
 }
 
+// slotHeap is a heap of (frame a slot is free from, slot) pairs ordered by less.
+type slotHeap struct {
+	items [][2]int
+	less  func(a, b [2]int) bool
+}
+
+func (h *slotHeap) Len() int           { return len(h.items) }
+func (h *slotHeap) Less(i, j int) bool { return h.less(h.items[i], h.items[j]) }
+func (h *slotHeap) Swap(i, j int)      { h.items[i], h.items[j] = h.items[j], h.items[i] }
+func (h *slotHeap) Push(x any)         { h.items = append(h.items, x.([2]int)) }
+func (h *slotHeap) Pop() any {
+	x := h.items[len(h.items)-1]
+	h.items = h.items[:len(h.items)-1]
+	return x
+}
+
 // slotTrack is slot s's centre and size at every frame: a particle's own where it is alive, and where it is not, the previous particle's last centre for the first empty frame and the next particle's first centre after that, with size 0.
 func (b *ParticleBake) slotTrack(ps particleSlots, s int) ([][3]float64, []float64) {
 	n := len(b.Frames)
@@ -159,13 +186,14 @@ func (b *ParticleBake) slotTrack(ps particleSlots, s int) ([][3]float64, []float
 			pos[f], size[f] = b.Frames[f].Positions[i], b.Frames[f].Sizes[i]
 		}
 	}
-	nextPos := func(f int) ([3]float64, bool) {
-		for g := f; g < n; g++ {
-			if i := ps.at[s][g]; i >= 0 {
-				return b.Frames[g].Positions[i], true
-			}
+	// next[f] is the first frame at or after f where the slot holds a particle, or n.
+	next := make([]int, n+1)
+	next[n] = n
+	for f := n - 1; f >= 0; f-- {
+		next[f] = next[f+1]
+		if ps.at[s][f] >= 0 {
+			next[f] = f
 		}
-		return [3]float64{}, false
 	}
 	var prev [3]float64
 	hasPrev := false
@@ -175,7 +203,12 @@ func (b *ParticleBake) slotTrack(ps particleSlots, s int) ([][3]float64, []float
 			continue
 		}
 		firstEmpty := f > 0 && ps.at[s][f-1] >= 0
-		if np, ok := nextPos(f); ok && !firstEmpty {
+		var np [3]float64
+		ok := next[f] < n
+		if ok {
+			np = pos[next[f]]
+		}
+		if ok && !firstEmpty {
 			pos[f] = np
 		} else if hasPrev {
 			pos[f] = prev
