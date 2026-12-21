@@ -73,7 +73,7 @@ kiln frames  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.
 | `inspect` | 以 JSON 输出场景、雕刻件、CAD 模型、组装件与导入模型的统计、包围盒、连通组、拾取、间隙、接触、截面、壁厚、打印可行性、蒙皮、拓扑审计和识别出的几何特征（平面、孔、凸台、对称面、亏格）。 |
 | `render`、`frames` | 渲染场景或模型文件的静帧，或帧序列，支持 AOV、叠加层、路径追踪、GIF 与 MP4。 |
 | `views`、`turntable`、`sprite` | 渲染多视角拼图、360° 环绕转盘或带 JSON 图集的多方向精灵表。 |
-| `material`、`texture`、`batch`、`bake`、`bakemaps`、`project` | 预览独立或程序化材质球、由预设或图层栈合成程序化 PBR 贴图、运行 YAML 渲染队列、烘焙光照贴图与探针、烘焙高模到低模 PBR 贴图，或把概念图投射烘焙到模型的 UV 图集上。 |
+| `material`、`texture`、`batch`、`bake`、`bakemaps`、`multires`、`project` | 预览独立或程序化材质球、由预设或图层栈合成程序化 PBR 贴图、运行 YAML 渲染队列、烘焙光照贴图与探针、烘焙高模到低模 PBR 贴图、把雕刻细节存成低模笼体上的细分置换层级和矢量置换贴图，或把概念图投射烘焙到模型的 UV 图集上。 |
 | `assets` | 搜索免费模型、材质与 HDRI 素材库，下载素材并记录其许可证与署名，管理部分素材库所需的 API 密钥。 |
 | `gen`、`character` | 通过 OpenAI 兼容的图像 API 生成概念图与角色多视图，通过腾讯混元 3D 生成 3D 模型，或把 `*.character.yaml` 从多视图一路做到模型、场景与转台动画。 |
 | `tripo` | 通过 Tripo 从提示词、图片或多视图生成 3D 模型，并登录 Tripo。 |

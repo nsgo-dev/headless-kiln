@@ -46,7 +46,7 @@ When the task comes with concept art or a turnaround sheet:
 
 ### 5. Project and bake
 
-Carry detail and colour onto the shipping mesh: `kiln bakemaps` projects a high-poly model's detail and materials onto a low-poly one as PBR maps. `kiln project <model> <file.reference.yaml>` paints the concept views' colours onto the model's UVs and writes a textured .glb; review it with `kiln views`.
+Carry detail and colour onto the shipping mesh: `kiln bakemaps` projects a high-poly model's detail and materials onto a low-poly one as PBR maps. `kiln multires <cage> -target <high-poly>` keeps that detail instead as subdivision displacement levels over the low-poly cage, rebuilds any level, and with `-vdm` bakes a vector displacement map. `kiln project <model> <file.reference.yaml>` paints the concept views' colours onto the model's UVs and writes a textured .glb; review it with `kiln views`.
 
 ### 6. Rig
 

@@ -30,7 +30,7 @@ const autoReachFloor = 1e-3
 type CaptureOptions struct {
 	// Levels is how many subdivision levels to capture, from 1 to MaxLevels.
 	Levels int
-	// CageOffset is how far out along a vertex's normal its cage ray starts, and MaxRayDist how far past the vertex it searches, in metres; zero picks, per level, twice the farthest any vertex of that level lies from the target.
+	// CageOffset is how far out along a vertex's normal its cage ray starts, and MaxRayDist how far past the vertex it searches, in metres; zero picks, per level, twice the farthest any vertex of that level, before it is displaced, lies from the target.
 	CageOffset float64
 	MaxRayDist float64
 }
@@ -44,7 +44,7 @@ type LevelReport struct {
 	// RayHits counts the vertices whose cage ray met the target and Misses those that took the closest target point instead.
 	RayHits int `json:"rayHits"`
 	Misses  int `json:"misses"`
-	// CageOffset and MaxRayDist are the largest the level's rays used, in metres.
+	// CageOffset and MaxRayDist are what the level's rays used, in metres.
 	CageOffset float64 `json:"cageOffset"`
 	MaxRayDist float64 `json:"maxRayDist"`
 	// MaxDisplacement is the longest displacement of the level, in metres.
@@ -363,6 +363,13 @@ func Capture(cage, target *scenemodel.Built, opts CaptureOptions) (*Layer, Captu
 		lr.Level = lv
 		var errSum float64
 		world := &scenemodel.Built{}
+		type lvPart struct {
+			s      render3d.Mesh
+			fr     frames
+			pw, nw [][3]float64
+		}
+		lps := make([]lvPart, len(parts))
+		far := 0.0
 		for i, cp := range parts {
 			pl := &layer.Parts[i]
 			s, err := subdivideOnce(st[i].m)
@@ -370,9 +377,8 @@ func Capture(cage, target *scenemodel.Built, opts CaptureOptions) (*Layer, Captu
 				return nil, CaptureReport{}, fmt.Errorf("multires: subdividing %s part %d to level %d: %w", pl.Object, pl.Part, lv, err)
 			}
 			fr := buildFrames(s)
-			ng := len(fr.first)
-			pw := make([][3]float64, ng)
-			nw := make([][3]float64, ng)
+			pw := make([][3]float64, len(fr.first))
+			nw := make([][3]float64, len(fr.first))
 			for g, v := range fr.first {
 				pw[g] = xformPoint(cp.world, scenecore3.V64(s.Positions[v]))
 				n := fr.n[g]
@@ -385,20 +391,25 @@ func Capture(cage, target *scenemodel.Built, opts CaptureOptions) (*Layer, Captu
 					nw[g] = fr.n[g]
 				}
 			}
-			offset, reach := opts.CageOffset, opts.MaxRayDist
-			if offset == 0 || reach == 0 {
-				far := 0.0
+			if opts.CageOffset == 0 || opts.MaxRayDist == 0 {
 				for _, d := range closestDistances(bvh, pw) {
 					far = max(far, d)
 				}
-				auto := max(2*far, floor)
-				if offset == 0 {
-					offset = auto
-				}
-				if reach == 0 {
-					reach = auto
-				}
 			}
+			lps[i] = lvPart{s: s, fr: fr, pw: pw, nw: nw}
+		}
+		offset, reach := opts.CageOffset, opts.MaxRayDist
+		if offset == 0 {
+			offset = max(2*far, floor)
+		}
+		if reach == 0 {
+			reach = max(2*far, floor)
+		}
+		lr.CageOffset, lr.MaxRayDist = offset, reach
+		for i, cp := range parts {
+			pl := &layer.Parts[i]
+			s, fr, pw, nw := lps[i].s, lps[i].fr, lps[i].pw, lps[i].nw
+			ng := len(fr.first)
 			d := make([]float32, 3*ng)
 			hit := make([]bool, ng)
 			scenesculpt.ParallelChunks(ng, func(lo, hi int) {
@@ -421,8 +432,6 @@ func Capture(cage, target *scenemodel.Built, opts CaptureOptions) (*Layer, Captu
 			}
 			lr.Vertices += ng
 			lr.Triangles += triCount(next)
-			lr.CageOffset = max(lr.CageOffset, offset)
-			lr.MaxRayDist = max(lr.MaxRayDist, reach)
 			for g := range ng {
 				if hit[g] {
 					lr.RayHits++

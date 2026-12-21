@@ -5758,6 +5758,31 @@ kiln subdiv [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-scheme scheme` | `loop` | subdivision scheme: loop (smooth triangles with crease rules), catmull (quad reconstruction + Catmull-Clark) or simple (exact 1-to-4 midpoint split) |
 | `-smooth iterations` |  | optional post-subdivision Taubin volume-preserving smoothing iterations (>= 0) |
 
+## kiln multires
+
+Capture sculpted detail from a high-poly target as multiresolution displacement layers over a Loop subdivision cage, rebuild any level from the cage and its layer, and bake or apply vector displacement maps.
+
+```sh
+kiln multires [flags] <cage.glb|.gltf|.obj|.stl|.fbx|scene.yaml|.cad.yaml|.sculpt.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-cage-offset metres` |  | with -target, how far out along each vertex's normal its ray starts, in metres (0 picks twice the farthest any vertex of the level lies from the target) |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
+| `-from-vdm file` |  | rebuild -level by displacing the cage, subdivided -level times, by this vector displacement map file (.exr), read in -vdm-space at each vertex's UV; excludes -target and -layer |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-layer file` |  | rebuild from this layer file written by -save, captured over the same cage or the cage posed or edited without changing its topology; excludes -target and -from-vdm |
+| `-level level` | `-1` | the level to write to -o and -vdm, 0 being the cage (default the layer's finest; needed with -from-vdm) |
+| `-levels levels` | `3` | with -target, how many subdivision levels (1-6) to capture, each a round of Loop subdivision of the displaced level below, quadrupling the triangles |
+| `-max-ray-dist metres` |  | with -target, how far past each vertex its ray searches inward, in metres (0 picks it as -cage-offset does) |
+| `-o file` |  | output mesh file of -level ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-multires.glb) |
+| `-save file` |  | with -target, write the layer to this file (default out/\<name>.multires.json) |
+| `-target file` |  | capture the layer from this high-poly file (.glb, .gltf, .obj, .stl, .fbx, scene, .cad.yaml or .sculpt.yaml), projecting every vertex of each level onto it along its normal with kiln bakemaps' cage rays; excludes -layer and -from-vdm |
+| `-vdm file` |  | also bake -level as a vector displacement map file (.exr, 32-bit float RGB, alpha marking the UV charts) over the cage's UVs: the offset from the cage subdivided -level times to the level's surface |
+| `-vdm-size size` | `1024` | with -vdm, the map's size in texels, a power of two from 64 |
+| `-vdm-space space` | `tangent` | with -vdm or -from-vdm, the space of the map's vectors: tangent (MikkTSpace tangent, bitangent and normal of the subdivided cage in R, G and B) or object (the part's own axes) |
+
 ## kiln fortress
 
 Generate procedural medieval castle keeps, gatehouses, towers, curtain walls, barbicans and walled citadels.
