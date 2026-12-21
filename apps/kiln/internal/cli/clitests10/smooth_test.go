@@ -29,6 +29,7 @@ func TestSmoothCLIAllModes(t *testing.T) {
 	}{
 		{"taubin", "taubin", []string{"-mode", "taubin", "-iterations", "8", "-factor", "0.5"}},
 		{"laplacian", "laplacian", []string{"-mode", "laplacian", "-iterations", "8", "-factor", "0.5", "-preserve-volume"}},
+		{"laplacian_uniform", "laplacian", []string{"-mode", "laplacian", "-weight", "uniform", "-iterations", "8", "-factor", "0.5"}},
 		{"hc", "hc", []string{"-mode", "hc", "-iterations", "8", "-factor", "0.5", "-alpha", "0.1", "-beta", "0.5"}},
 		{"sharpen", "sharpen", []string{"-mode", "sharpen", "-iterations", "8", "-factor", "0.5"}},
 	}
@@ -115,6 +116,8 @@ func TestSmoothCLIErrors(t *testing.T) {
 		{"invalid_axes", []string{"smooth", inPath, "-axes", "xyw", "-o", filepath.Join(dir, "x.glb")}, "invalid smooth axes"},
 		{"invalid_hard_angle", []string{"smooth", inPath, "-hard-angle", "200", "-o", filepath.Join(dir, "x.glb")}, "-hard-angle must be in [0, 180]"},
 		{"invalid_ext", []string{"smooth", inPath, "-o", filepath.Join(dir, "x.txt")}, "must end with"},
+		{"invalid_weight", []string{"smooth", inPath, "-mode", "laplacian", "-weight", "umbrella", "-o", filepath.Join(dir, "x.glb")}, "unknown smooth weight"},
+		{"weight_without_laplacian", []string{"smooth", inPath, "-weight", "uniform", "-o", filepath.Join(dir, "x.glb")}, "-weight applies to -mode laplacian"},
 	}
 
 	for _, tc := range cases {
