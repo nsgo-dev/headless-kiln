@@ -11,5 +11,4 @@ var Commands = []*clikit.Command{
 	MeshdeskCommand,
 	MeshdeskofficeCommand,
 	MeshdestroyerCommand,
-	MeshsubdivCommand,
 }

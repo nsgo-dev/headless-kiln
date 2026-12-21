@@ -17,10 +17,8 @@ type Duplicate struct {
 
 // Duplicates are the mesh commands that do the job of another, each named once. A preferred command never duplicates another, so following a pointer always ends at the command to run. Two commands of one name and different subjects, such as the bakery interior props of kiln bakery and the shopfront buildings of kiln meshbakery, are not duplicates, nor are the commands that run several operations in one pass (mesh, stack, deform, topo, seam, uv). The table covers operations on a model, not generators: two generators of one subject, such as kiln stairs and kiln meshstairs or kiln terrain and kiln meshterrain, build different styles with different options, so neither does the job of the other. Image commands are out of scope too: kiln diff and kiln texdiff both compare two images, but neither is a mesh command.
 var Duplicates = []Duplicate{
-	{"meshsubdiv", "subdiv", "it adds Catmull-Clark, crease angles and Taubin smoothing, reads any model or scene and writes every mesh format; use meshsubdiv only to pin open boundaries"},
 	{"meshwireframe", "wire", "it sets the strut material, reads any model or scene and writes every mesh format; use meshwireframe only for struts on the open boundary edges alone"},
 	{"truss", "wire", "it adds glowing struts, reads any model or scene and writes every mesh format; use truss only to size its joint nodes apart from the struts"},
-	{"meshremesh", "remesh", "it rebuilds a clean watertight surface of even density, optionally keeping sharp features, meeting a triangle budget, unwrapping UVs and reprojecting detail, and reads any model or scene; use meshremesh only to even out edge lengths on the original surface while keeping its open borders"},
 	{"meshweld", "weld", "it keeps hard-edge normals and UV seams by default and recomputes tangents; meshweld does the same weld with other defaults"},
 	{"meshrepair", "meshclean", "it also drops empty primitives and unused materials and names its own output; use meshrepair only to replace NaN or zero normals"},
 	{"meshcap", "cap", "it can recompute tangents, reads any model or scene and writes every mesh format; use meshcap only to flip the caps' winding"},
@@ -37,7 +35,6 @@ var Duplicates = []Duplicate{
 	{"meshdisplace", "displace", "it displaces by a heightmap or procedural noise, reads any model or scene and writes every mesh format; use meshdisplace only to sample one channel of the heightmap or clamp its UVs"},
 	{"meshnoise", "displace", "displace -noise has fbm, ridged, voronoi, wave and cellular noise, reads any model or scene and writes every mesh format; use meshnoise only for turbulence or to keep the base on the ground"},
 	{"meshlattice", "lattice", "it fits a lattice of any resolution with per-point offsets, presets and interpolation, reads any model or scene and writes every mesh format; use meshlattice only for its eight-corner cage scales and stylized presets"},
-	{"meshsolidify", "solidify", "it adds Blender's complex mode and rim-only output, reads any model or scene and writes every mesh format"},
 	{"mesharray", "array", "it adds spiral arrays, end caps, fitting to a length, seam merging, rotation and scale jitter and UV steps, reads any model or scene and writes every mesh format"},
 	{"meshscrew", "screw", "it adds crease-aware smooth normals; use meshscrew only for its own profile presets or to scale the result"},
 	{"meshshrinkwrap", "shrinkwrap", "it adds Blender's project, outside and inside modes, normal transfer and a distance limit, and writes every mesh format; use meshshrinkwrap only to drape onto a terrain heightmap"},
@@ -89,6 +86,9 @@ type Merged struct {
 // MergedCommands are the removed commands, each named once, each merged into a command that still exists.
 var MergedCommands = []Merged{
 	{"meshtangents", "meshtangent", "run it with the same flags; -angle-weight=false is -weight area"},
+	{"meshsubdiv", "subdiv", "run it with the same flags; -mode is -scheme"},
+	{"meshremesh", "remesh", "run it with -mode isotropic; -smooth is -relax"},
+	{"meshsolidify", "solidify", "run it with the same flags; -fill-rim is -rim, and -thickness defaults to 0.02 instead of 0.05"},
 }
 
 // MergedInto returns the entry of MergedCommands for the command name, if name was merged into another command.

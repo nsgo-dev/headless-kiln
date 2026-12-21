@@ -19,12 +19,9 @@ import (
 // by subdividing a unit cube with Loop subdivision.
 func mdcmBuildSubdivSphere(t *testing.T, levels int) *scenemodel.Built {
 	t.Helper()
-	b := msbdModBuildUVSplitCube()
-	opts := DefaultMeshSubdivOptions()
-	opts.Mode = "loop"
-	opts.Levels = levels
-	if _, err := SubdivMeshBuilt(b, opts); err != nil {
-		t.Fatalf("SubdivMeshBuilt: %v", err)
+	b := mdcmBuildUVSplitCube()
+	if _, err := SubdivBuilt(b, SubdivOptions{Scheme: SubdivLoop, Levels: levels, CreaseAngleDeg: 180}); err != nil {
+		t.Fatalf("SubdivBuilt: %v", err)
 	}
 	return b
 }
@@ -353,5 +350,136 @@ func TestMeshDecimateInvalidOptions(t *testing.T) {
 	}
 	if _, err := DecimateMeshGLB("in.glb", "", DefaultMeshDecimateOptions()); err == nil {
 		t.Fatal("expected error for empty output path")
+	}
+}
+
+// mdcmBuildUVSplitCube builds a unit cube [-0.5, 0.5]^3 with 24 vertices
+// (4 per face, hard-edge normals, per-face UVs and vertex colors) and 12 triangles.
+func mdcmBuildUVSplitCube() *scenemodel.Built {
+	type faceDef struct {
+		n     math3d.Vec3
+		verts [4]math3d.Vec3
+		color math3d.Vec4
+	}
+	faces := []faceDef{
+		{
+			n: math3d.Vec3{X: 0, Y: 0, Z: 1},
+			verts: [4]math3d.Vec3{
+				{X: -0.5, Y: -0.5, Z: 0.5},
+				{X: 0.5, Y: -0.5, Z: 0.5},
+				{X: 0.5, Y: 0.5, Z: 0.5},
+				{X: -0.5, Y: 0.5, Z: 0.5},
+			},
+			color: math3d.Vec4{X: 1, Y: 0, Z: 0, W: 1},
+		},
+		{
+			n: math3d.Vec3{X: 0, Y: 0, Z: -1},
+			verts: [4]math3d.Vec3{
+				{X: 0.5, Y: -0.5, Z: -0.5},
+				{X: -0.5, Y: -0.5, Z: -0.5},
+				{X: -0.5, Y: 0.5, Z: -0.5},
+				{X: 0.5, Y: 0.5, Z: -0.5},
+			},
+			color: math3d.Vec4{X: 0, Y: 1, Z: 0, W: 1},
+		},
+		{
+			n: math3d.Vec3{X: 1, Y: 0, Z: 0},
+			verts: [4]math3d.Vec3{
+				{X: 0.5, Y: -0.5, Z: 0.5},
+				{X: 0.5, Y: -0.5, Z: -0.5},
+				{X: 0.5, Y: 0.5, Z: -0.5},
+				{X: 0.5, Y: 0.5, Z: 0.5},
+			},
+			color: math3d.Vec4{X: 0, Y: 0, Z: 1, W: 1},
+		},
+		{
+			n: math3d.Vec3{X: -1, Y: 0, Z: 0},
+			verts: [4]math3d.Vec3{
+				{X: -0.5, Y: -0.5, Z: -0.5},
+				{X: -0.5, Y: -0.5, Z: 0.5},
+				{X: -0.5, Y: 0.5, Z: 0.5},
+				{X: -0.5, Y: 0.5, Z: -0.5},
+			},
+			color: math3d.Vec4{X: 1, Y: 1, Z: 0, W: 1},
+		},
+		{
+			n: math3d.Vec3{X: 0, Y: 1, Z: 0},
+			verts: [4]math3d.Vec3{
+				{X: -0.5, Y: 0.5, Z: 0.5},
+				{X: 0.5, Y: 0.5, Z: 0.5},
+				{X: 0.5, Y: 0.5, Z: -0.5},
+				{X: -0.5, Y: 0.5, Z: -0.5},
+			},
+			color: math3d.Vec4{X: 0, Y: 1, Z: 1, W: 1},
+		},
+		{
+			n: math3d.Vec3{X: 0, Y: -1, Z: 0},
+			verts: [4]math3d.Vec3{
+				{X: -0.5, Y: -0.5, Z: -0.5},
+				{X: 0.5, Y: -0.5, Z: -0.5},
+				{X: 0.5, Y: -0.5, Z: 0.5},
+				{X: -0.5, Y: -0.5, Z: 0.5},
+			},
+			color: math3d.Vec4{X: 1, Y: 0, Z: 1, W: 1},
+		},
+	}
+
+	uvQuad := [4]math3d.Vec2{
+		{X: 0, Y: 0},
+		{X: 1, Y: 0},
+		{X: 1, Y: 1},
+		{X: 0, Y: 1},
+	}
+
+	positions := make([]math3d.Vec3, 0, 24)
+	normals := make([]math3d.Vec3, 0, 24)
+	uvs := make([]math3d.Vec2, 0, 24)
+	vcols := make([]math3d.Vec4, 0, 24)
+	indices := make([]uint32, 0, 36)
+
+	for _, f := range faces {
+		base := uint32(len(positions))
+		for i := range 4 {
+			positions = append(positions, f.verts[i])
+			normals = append(normals, f.n)
+			uvs = append(uvs, uvQuad[i])
+			vcols = append(vcols, f.color)
+		}
+		indices = append(indices, base, base+1, base+2, base, base+2, base+3)
+	}
+
+	root := scene3d.NewNode("root")
+	node := scene3d.NewNode("cube")
+	root.AddChild(node)
+	return &scenemodel.Built{
+		Layers:  map[string]*scene3d.Node{"main": root},
+		Objects: map[string]*scene3d.Node{"cube": node},
+		Drawables: []*scenemodel.Drawable{
+			{
+				Node:   node,
+				Object: "cube",
+				Parts: []scenemodel.Part{
+					{
+						Mesh: render3d.Mesh{
+							Positions:    positions,
+							Normals:      normals,
+							UVs:          uvs,
+							LinearColors: vcols,
+							Indices:      indices,
+						},
+						VertexColors: vcols,
+						MeshID:       0,
+						MaterialID:   0,
+						Material: scenemodel.Material{
+							Name:      "cube_mat",
+							BaseColor: math3d.Vec4{X: 0.8, Y: 0.8, Z: 0.8, W: 1},
+							Roughness: 0.5,
+						},
+					},
+				},
+			},
+		},
+		Meshes:    1,
+		Materials: 1,
 	}
 }

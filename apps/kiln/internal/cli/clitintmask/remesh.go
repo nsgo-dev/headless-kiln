@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
@@ -15,14 +16,17 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportsolid"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneperf"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 var RemeshCommand = &cliassemble2.Command{
@@ -55,7 +59,15 @@ type RemeshResult struct {
 	ProjectedAttrs   []string       `json:"projectedAttrs,omitempty"`
 	UVCharts         int            `json:"uvCharts,omitempty"`
 	Bounds           scenecore4.Box `json:"bounds"`
+	// Isotropic reports the edge splits, collapses, flips and edge lengths of -mode isotropic.
+	Isotropic *authormeshchair.MeshRemeshReport `json:"isotropic,omitempty"`
 }
+
+// remeshIsotropicFlags are the flags only -mode isotropic reads, and remeshVoxelFlags those only -mode voxel reads.
+var (
+	remeshIsotropicFlags = []string{"target-edge", "iterations", "relax", "preserve-borders", "max-triangles", "recompute-normals"}
+	remeshVoxelFlags     = []string{"resolution", "voxel-size", "sharp", "smooth", "target-tris", "project-details", "unwrap-uv"}
+)
 
 func defineRemesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 	var (
@@ -66,9 +78,12 @@ func defineRemesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		targetTris     int
 		projectDetails bool
 		unwrapUV       bool
+		mode           string
+		iso            = authormeshchair.DefaultMeshRemeshOptions()
 		out            string
 		asJSON         bool
 	)
+	fs.StringVar(&mode, "mode", "voxel", "remesh `mode`: voxel rebuilds a watertight surface from a voxel grid; isotropic keeps the original surface and its open borders and evens out its edge lengths by splitting, collapsing, flipping and relaxing edges")
 	fs.IntVar(&resolution, "resolution", scenemesh.RemeshDefaultResolution, fmt.Sprintf("voxel grid resolution `cells` along the longest axis (%d-%d); excludes -voxel-size", scenesculpt.SculptMinResolution, scenesculpt.SculptMaxResolution))
 	fs.Float64Var(&voxelSize, "voxel-size", 0, "target voxel cell size in `metres` (overrides -resolution when > 0)")
 	fs.BoolVar(&sharp, "sharp", false, "preserve sharp creases and corners via dual-contouring QEF placement and split normals")
@@ -76,6 +91,12 @@ func defineRemesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.IntVar(&targetTris, "target-tris", 0, "optional post-remesh QEM decimation target triangle budget `N` (0 disables)")
 	fs.BoolVar(&projectDetails, "project-details", false, "re-project vertex normals and vertex colours (when present) from the original mesh onto the remeshed topology")
 	fs.BoolVar(&unwrapUV, "unwrap-uv", false, "generate clean non-overlapping UV charts after remeshing")
+	fs.Float64Var(&iso.TargetEdge, "target-edge", iso.TargetEdge, "-mode isotropic: target edge `length` in metres (0 uses half the input's mean edge length)")
+	fs.IntVar(&iso.Iterations, "iterations", iso.Iterations, "-mode isotropic: split, collapse, flip and relax `passes` (1-12)")
+	fs.Float64Var(&iso.Smooth, "relax", iso.Smooth, "-mode isotropic: tangential relaxation `weight` per pass (0-0.8)")
+	fs.BoolVar(&iso.PreserveBorders, "preserve-borders", iso.PreserveBorders, "-mode isotropic: keep open boundary vertices fixed during collapses and relaxation")
+	fs.IntVar(&iso.MaxTriangles, "max-triangles", iso.MaxTriangles, "-mode isotropic: triangle `cap` while splitting edges (100-250000)")
+	fs.BoolVar(&iso.RecomputeNormals, "recompute-normals", iso.RecomputeNormals, "-mode isotropic: recompute smooth normals after remeshing")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+clibakemaps.MeshFormatExts+" (default out/<name>-remeshed.glb)")
 	fbxSmoothing := clibakemaps.DefineFBXSmoothing(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -86,12 +107,39 @@ func defineRemesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		}
 		inputPath := args[0]
 
-		resSet := false
-		fs.Visit(func(f *flag.Flag) {
-			if f.Name == "resolution" {
-				resSet = true
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		resSet := set["resolution"]
+		isotropic := false
+		switch strings.ToLower(strings.TrimSpace(mode)) {
+		case "voxel":
+			for _, name := range remeshIsotropicFlags {
+				if set[name] {
+					return clicore.Usagef("-%s needs -mode isotropic", name)
+				}
 			}
-		})
+		case "isotropic":
+			isotropic = true
+			for _, name := range remeshVoxelFlags {
+				if set[name] {
+					return clicore.Usagef("-%s needs -mode voxel", name)
+				}
+			}
+			if math.IsNaN(iso.TargetEdge) || math.IsInf(iso.TargetEdge, 0) || iso.TargetEdge < 0 {
+				return clicore.Usagef("-target-edge must be finite and >= 0, got %v", iso.TargetEdge)
+			}
+			if iso.Iterations < 1 || iso.Iterations > 12 {
+				return clicore.Usagef("-iterations must be between 1 and 12, got %d", iso.Iterations)
+			}
+			if math.IsNaN(iso.Smooth) || math.IsInf(iso.Smooth, 0) || iso.Smooth < 0 || iso.Smooth > 0.8 {
+				return clicore.Usagef("-relax must be between 0 and 0.8, got %v", iso.Smooth)
+			}
+			if iso.MaxTriangles < 100 || iso.MaxTriangles > 250000 {
+				return clicore.Usagef("-max-triangles must be between 100 and 250000, got %d", iso.MaxTriangles)
+			}
+		default:
+			return clicore.Usagef("-mode must be voxel or isotropic, got %q", mode)
+		}
 		if math.IsNaN(voxelSize) || math.IsInf(voxelSize, 0) || voxelSize < 0 {
 			return clicore.Usagef("-voxel-size must be non-negative, got %v", voxelSize)
 		}
@@ -134,6 +182,10 @@ func defineRemesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		doc.Diagnostics = append(doc.Diagnostics, ds...)
 		if diag.HasErrors(ds) || srcScene == nil || srcScene.Built == nil {
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
+		}
+
+		if isotropic {
+			return remeshIsotropic(a, asJSON, &doc, srcScene, iso, inputPath, out, format, stem, *fbxSmoothing)
 		}
 
 		opts := scenemesh.RemeshOptions{
@@ -214,4 +266,74 @@ func defineRemesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		}
 		return a.Finish(asJSON, &doc, &doc.JSONResult)
 	}
+}
+
+// remeshIsotropic runs -mode isotropic: it evens out the edge lengths of src's visible parts in place, keeping their materials, skins and animations, writes them to out and fills doc.
+func remeshIsotropic(a *cliassemble2.App, asJSON bool, doc *RemeshResult, src *sceneclothedit1.Scene, opts authormeshchair.MeshRemeshOptions, inputPath, out, format, stem string, fbxSmoothing scenefbx.FBXSmoothing) error {
+	rep, err := authormeshchair.RemeshMeshBuilt(src.Built, opts)
+	if err != nil {
+		return err
+	}
+
+	var outBytes []byte
+	var sidecars []sceneexportmesh.MeshFile
+	switch format {
+	case "glb":
+		var modelAnims []scenemodel.GLBAnimation
+		clips, _ := scenefbx.ModelClips(src.Built, 30)
+		for _, mc := range clips {
+			modelAnims = append(modelAnims, mc.Animation)
+		}
+		outBytes, _, err = sceneexportglb.ExportGLB(src.Built, modelAnims)
+		if err != nil {
+			return err
+		}
+	default:
+		var eds []diag.Diagnostic
+		outBytes, _, sidecars, eds, err = clibakemaps.EncodeMeshFile(src.Built, format, inputPath, out, sceneexportsolid.SolidOptions{FBXSmoothing: fbxSmoothing, Name: stem})
+		if err != nil {
+			return err
+		}
+		doc.Diagnostics = append(doc.Diagnostics, eds...)
+		diag.Sort(doc.Diagnostics)
+		if diag.HasErrors(eds) {
+			return a.Finish(asJSON, doc, &doc.JSONResult)
+		}
+	}
+
+	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+		return err
+	}
+	if err := mediaexr.WriteFile(out, outBytes); err != nil {
+		return err
+	}
+	if doc.Sidecars, err = clibakemaps.WriteMeshFiles(out, sidecars); err != nil {
+		return err
+	}
+
+	for _, d := range src.Built.Drawables {
+		for _, p := range d.Parts {
+			boundary, nonManifold := scenemesh.CountWeldedOpenEdges(p.Mesh)
+			doc.BoundaryEdges += boundary
+			doc.NonManifoldEdges += nonManifold
+		}
+	}
+	doc.File = out
+	doc.Bytes = len(outBytes)
+	doc.BeforeVertices = rep.VerticesBefore
+	doc.BeforeTriangles = rep.TrianglesBefore
+	doc.Vertices = rep.VerticesAfter
+	doc.Triangles = rep.TrianglesAfter
+	doc.Watertight = doc.BoundaryEdges == 0 && doc.NonManifoldEdges == 0
+	doc.Bounds = scenecore4.Box{
+		Min: scenecore2.Vec{clispatial.R6(rep.BoundsMin[0]), clispatial.R6(rep.BoundsMin[1]), clispatial.R6(rep.BoundsMin[2])},
+		Max: scenecore2.Vec{clispatial.R6(rep.BoundsMax[0]), clispatial.R6(rep.BoundsMax[1]), clispatial.R6(rep.BoundsMax[2])},
+	}
+	doc.Isotropic = &rep
+
+	if !asJSON {
+		fmt.Fprintf(a.Stdout, "%s (%d -> %d triangles, %d vertices, target edge %.4g m, mean edge %.4g -> %.4g m, %d split, %d collapsed, %d flipped, %d bytes)\n",
+			out, doc.BeforeTriangles, doc.Triangles, doc.Vertices, rep.TargetEdge, rep.MeanEdgeBefore, rep.MeanEdgeAfter, rep.EdgesSplit, rep.EdgesCollapsed, rep.EdgesFlipped, doc.Bytes)
+	}
+	return a.Finish(asJSON, doc, &doc.JSONResult)
 }
