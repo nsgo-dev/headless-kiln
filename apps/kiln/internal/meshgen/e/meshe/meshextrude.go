@@ -145,7 +145,7 @@ func mextRunRegion(a *clikit.IO, fs *flag.FlagSet, in, out, faces string, region
 		return err
 	}
 	doc := mextRegionResult{
-		Result:           clikit.Result{Version: clikit.JSONVersion, Command: "meshextrude"},
+		Result:           clikit.Result{Version: clikit.JSONVersion, Command: "meshextrude", Diagnostics: rep.Warnings},
 		Faces:            faces,
 		RegionEditReport: rep,
 	}
