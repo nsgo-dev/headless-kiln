@@ -361,8 +361,8 @@ func TestTexIESSceneProjectorOrientation(t *testing.T) {
 		c0, c90    [2]int
 		c180, c270 [2]int
 	}{
-		{"pitched down", "", 180, [2]int{32, 24}, [2]int{24, 15}, [2]int{15, 24}, [2]int{24, 32}},
-		{"turned a quarter", "1.5707964", 90, [2]int{24, 15}, [2]int{15, 24}, [2]int{24, 32}, [2]int{32, 24}},
+		{"pitched down", "", 0, [2]int{32, 24}, [2]int{24, 15}, [2]int{15, 24}, [2]int{24, 32}},
+		{"turned a quarter", "1.5707964", 0, [2]int{24, 15}, [2]int{15, 24}, [2]int{24, 32}, [2]int{32, 24}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()

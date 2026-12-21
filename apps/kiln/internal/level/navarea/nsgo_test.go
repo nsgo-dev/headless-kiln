@@ -263,8 +263,8 @@ func TestNSGoAreaIDs(t *testing.T) {
 	if want := "walk=0,rough=3,mud=10,lava=11,hazard=6"; strings.Join(got, ",") != want {
 		t.Errorf("areas %s, want %s", strings.Join(got, ","), want)
 	}
-	if !slices.Equal(areas.PolygonAreas, []int{11, 11}) {
-		t.Errorf("polygon areas %v, want the square's two triangles in lava", areas.PolygonAreas)
+	if !slices.Equal(areas.PolygonAreas, []int{11}) {
+		t.Errorf("polygon areas %v, want the square in lava", areas.PolygonAreas)
 	}
 
 	big := &scenescatter.NavMeshData{}
@@ -290,7 +290,7 @@ func TestNSGoAreaIDs(t *testing.T) {
 	if len(f.Meshes[0].Polygons) != 3 || tris != 28 || f.Settings.MaxVertsPerPoly != navbake3d.MaxVertsPerPolyLimit || len(ds) != 1 {
 		t.Errorf("30-gon: %d polygons, %d triangles, maxVertsPerPoly %d, diagnostics %+v", len(f.Meshes[0].Polygons), tris, f.Settings.MaxVertsPerPoly, ds)
 	}
-	if rt := f.Meshes[0].NavMesh(); rt.PolygonCount() != 28 {
-		t.Errorf("runtime mesh has %d polygons, want 28", rt.PolygonCount())
+	if rt := f.Meshes[0].NavMesh(); rt.PolygonCount() != 3 {
+		t.Errorf("runtime mesh has %d polygons, want 3", rt.PolygonCount())
 	}
 }

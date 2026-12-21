@@ -64,7 +64,7 @@ layers:
 	}
 }
 
-// TestProjectorRoll holds the cookie roll to the frame NSGo Game projects with: right along direction x +Y, or direction x +Z for a light within about 8 degrees of vertical, measured from the light's local +X toward its local +Y.
+// TestProjectorRoll holds the cookie roll to the frame NSGo Game projects with, the light's own: right along its local +X whichever way it is turned, pitched or rolled.
 func TestProjectorRoll(t *testing.T) {
 	const q = math.Pi / 2
 	for _, tc := range []struct {
@@ -74,9 +74,9 @@ func TestProjectorRoll(t *testing.T) {
 	}{
 		{"forward", 0, 0, 0, 0},
 		{"yawed", 0, q, 0, 0},
-		{"rolled", 0, 0, q, -90},
-		{"pitched down", -q, 0, 0, 180},
-		{"pitched down and turned", -q, q, 0, 90},
+		{"rolled", 0, 0, q, 0},
+		{"pitched down", -q, 0, 0, 0},
+		{"pitched down and turned", -q, q, 0, 0},
 		{"pitched up", q, 0, 0, 0},
 	} {
 		o := sceneformat.ObjectDoc{RotX: tc.rx, RotY: tc.ry, RotZ: tc.rz}
