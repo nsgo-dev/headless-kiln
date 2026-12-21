@@ -569,12 +569,21 @@ func Reconstruct(cage *scenemodel.Built, layer *Layer, level int) (Report, error
 			return Report{}, err
 		}
 	}
-	return writeParts(parts, meshes, level)
+	return writeParts(cage, parts, meshes, level)
 }
 
-// writeParts replaces each part's mesh with its level, regenerating tangents where the part had them and dropping the detail levels and lightmap the new vertices no longer match.
-func writeParts(parts []cagePart, meshes []render3d.Mesh, level int) (Report, error) {
+// writeParts replaces each part's mesh with its level under a fresh MeshID, regenerating tangents where the part had them and dropping the detail levels and lightmap the new vertices no longer match. Parts that shared a mesh before, such as instances of one glTF mesh or repeated primitive shapes, now hold different levels, and the glTF export would write them all with the first one's geometry if they kept the shared ID.
+func writeParts(cage *scenemodel.Built, parts []cagePart, meshes []render3d.Mesh, level int) (Report, error) {
 	rep := Report{Level: level, Parts: len(parts)}
+	var next uint32
+	for _, d := range cage.Drawables {
+		if d == nil {
+			continue
+		}
+		for pi := range d.Parts {
+			next = max(next, d.Parts[pi].MeshID+1)
+		}
+	}
 	for i, cp := range parts {
 		p := cp.part()
 		m := meshes[i]
@@ -587,11 +596,14 @@ func writeParts(parts []cagePart, meshes []render3d.Mesh, level int) (Report, er
 			p.VertexColors = m.LinearColors
 		}
 		p.Mesh = m
+		p.MeshID = next
+		next++
 		p.LODs = nil
 		p.Lightmap = nil
 		rep.Vertices += len(m.Positions)
 		rep.Triangles += triCount(m)
 	}
+	cage.Meshes = max(cage.Meshes, int(next))
 	return rep, nil
 }
 

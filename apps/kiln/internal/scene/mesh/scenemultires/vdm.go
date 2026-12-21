@@ -335,5 +335,5 @@ func ApplyVDM(cage *scenemodel.Built, vdm *VDM, level int) (Report, error) {
 	for i := range vps {
 		meshes[i] = vps[i].apply(vdm)
 	}
-	return writeParts(parts, meshes, level)
+	return writeParts(cage, parts, meshes, level)
 }

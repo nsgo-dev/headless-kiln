@@ -192,6 +192,7 @@ func TestMultiresCLIUsage(t *testing.T) {
 		{"cage.glb", "-target", "a.glb", "-levels", "7"},
 		{"cage.glb", "-target", "a.glb", "-vdm", "m.png"},
 		{"cage.glb", "-target", "a.glb", "-vdm-size", "512"},
+		{"cage.glb", "-target", "a.glb", "-vdm", "m.exr", "-vdm-size", "100"},
 		{"cage.glb", "-target", "a.glb", "-levels", "2", "-level", "3"},
 		{"cage.glb", "-target", "a.glb", "-vdm", "m.exr", "-level", "0"},
 	} {
