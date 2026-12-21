@@ -21,6 +21,7 @@ var (
 	anchorNames       = []string{"min", "center", "max"}
 	patternKinds      = []string{"linear", "radial", "grid", "points"}
 	curvePlanes       = []string{"xy", "xz", "yz"}
+	texturePresets    = []string{"brushed-metal", "painted-metal", "leather", "wood", "fabric", "stone", "brick", "tiles", "planks", "cobblestone", "metal-plate", "stylized-flat", "stylized-toon"}
 	// exprFuncs and exprConsts are the functions and constants of numeric expressions (package expr).
 	exprFuncs  = expr.Funcs
 	exprConsts = expr.Consts
@@ -43,8 +44,8 @@ func exprFuncText() string {
 
 // Objects of the *.cad.yaml format. The parser accepts exactly their keys and aliases (TestCADSpecMatchesParser).
 var (
-	cadDocObj, cadMaterialObj, cadSheenObj, cadSubsurfaceObj, cadTemplateObj, CadPartObj, cadOnObj, cadAlignObj, cadAxisAlignObj, cadPatternObj, cadCurveObj, cadOpObj, cadEdgeSelObj, cadFaceSelObj, cadRegionObj, cadSegObj, cadShapeObj *formspec.Object
-	cadFormat                                                                                                                                                                                                                              *formspec.Format
+	cadDocObj, cadMaterialObj, cadSheenObj, cadSubsurfaceObj, cadTextureObj, cadTemplateObj, CadPartObj, cadOnObj, cadAlignObj, cadAxisAlignObj, cadPatternObj, cadCurveObj, cadOpObj, cadEdgeSelObj, cadFaceSelObj, cadRegionObj, cadSegObj, cadShapeObj *formspec.Object
+	cadFormat                                                                                                                                                                                                                                             *formspec.Format
 )
 
 func init() {
@@ -61,6 +62,17 @@ func init() {
 		key("amount", formspec.Num()),
 		key("radius", formspec.Num()),
 	}}
+	cadTextureObj = &formspec.Object{Name: "Texture", Fields: []formspec.Field{
+		key("preset", s()).Req(),
+		key("wearColor", s()),
+		key("grimeColor", s()),
+		key("scale", formspec.Num()).Def("1"),
+		key("size", formspec.Int()).Def("512"),
+		key("seed", formspec.Int()).Def("0"),
+		key("bump", formspec.Num()),
+		key("edgeWear", formspec.Num()),
+		key("creviceGrime", formspec.Num()),
+	}}
 	cadMaterialObj = &formspec.Object{Name: "Material", Fields: []formspec.Field{
 		key("name", s()),
 		key("color", s()).Def("'#d3d7dd'").Note("#rrggbb[aa]"),
@@ -74,6 +86,7 @@ func init() {
 		key("clearcoatRoughness", formspec.Num()).Def("0"),
 		key("sheen", formspec.Ref(cadSheenObj)),
 		key("subsurface", formspec.Ref(cadSubsurfaceObj)),
+		key("texture", formspec.AnyOf(s(), formspec.Ref(cadTextureObj)).Labeled("s|Texture")),
 	}}
 	CadPartObj = &formspec.Object{Name: "Part", Tag: "primitive"}
 	cadTemplateObj = &formspec.Object{Name: "Template", Fields: []formspec.Field{
@@ -247,11 +260,11 @@ func init() {
 	}}
 	cadFormat = &formspec.Format{
 		Name:  "cad",
-		Title: "kiln cad: *.cad.yaml, exact watertight polyhedral solids; kiln cad <file> -o out.glb",
+		Title: "kiln cad: *.cad.yaml, watertight polyhedral solids; kiln cad <file> -o out.glb",
 		Notes: []string{
-			"+Y up (up:z +Z), +Z front, +X right; RH rot. revolve/loft/sweep/mesh keep coords, others centre at origin. 1 mesh/root part.",
-			"Types: s str, b bool, i int, n num, e expr over params ('w/2+1'; + - * / % ^, " + strings.Join(exprConsts, " ") + ", " + exprFuncText() + "), v2 [e,e], v3 [e,e,e]; variant keys e unless typed. rad/*Deg. ! req, =def, a|b alias/choice.",
-			"Order: local ops, scale, mirror, rot, move, on, align, world ops, pattern. on/align use earlier siblings. Booleans union tools.",
+			"+Y up (up:z +Z), +Z front, +X right; RH rot. revolve/loft/sweep/mesh keep coords; others centre. 1 mesh/root.",
+			"Types: s str, b bool, i int, n num, e expr over params ('w/2+1'; + - * / % ^, " + strings.Join(exprConsts, " ") + ", " + exprFuncText() + "), v2 [e,e], v3 [e,e,e]; variant keys: e. rad/*Deg. ! req, =def, a|b choice.",
+			"Order: local ops, scale, mirror, rot, move, on, align, world ops, pattern. on/align: earlier siblings; booleans union tools.",
 			"Selectors: name, list(OR), map(AND). top/bottom ±up, sides vertical, *_rim borders, cut walls inner.",
 		},
 		Root: cadDocObj,

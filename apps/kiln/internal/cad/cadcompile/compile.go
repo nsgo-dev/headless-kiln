@@ -58,10 +58,31 @@ const maxTemplateDepth = 16
 // MeshLoader reads the model file at path and returns its triangles in metres in kiln's +Y-up frame.
 type MeshLoader func(path string) (verts [][3]float64, tris [][3]int32, err error)
 
+// TextureSpec describes a validated procedural PBR texture declaration on a CAD material.
+type TextureSpec struct {
+	Preset       string
+	Color        string
+	WearColor    string
+	GrimeColor   string
+	Roughness    *float64
+	Metallic     *float64
+	Scale        float64
+	Size         int
+	Seed         int64
+	Bump         *float64
+	EdgeWear     *float64
+	CreviceGrime *float64
+}
+
+// TextureSynthesizer attaches deterministic procedural PBR maps to a compiled CAD material.
+type TextureSynthesizer func(ctx context.Context, name string, base scenemodel.Material, spec TextureSpec) (scenemodel.Material, error)
+
 // CompileOptions supplies what compiling needs from outside the CAD kernel.
 type CompileOptions struct {
 	// LoadMesh reads the file of every mesh part; without it a mesh part is an error.
 	LoadMesh MeshLoader
+	// SynthesizeTexture generates procedural PBR maps for materials declaring a texture block.
+	SynthesizeTexture TextureSynthesizer
 	// Context, when non-nil, stops CAD compilation promptly when cancelled.
 	Context context.Context
 }
@@ -1290,6 +1311,54 @@ func (c *compiler) compileMaterial(md cadcore.MaterialDecl) (CompiledMaterial, b
 		if ss.Radius != nil && *ss.Radius > 0 {
 			us, _ := cadcore.UnitScale(c.doc.Units)
 			mat.Subsurface.Radius = float32(*ss.Radius * us)
+		}
+	}
+	if td := md.Texture; td != nil {
+		if strings.TrimSpace(td.WearColor) != "" {
+			if _, err := parseHexColorLinear(td.WearColor); err != nil {
+				c.err(diag.CodeSchema, td.Span, "materials."+md.Name+".texture.wearColor", md.Name, err.Error(), "use #rrggbb")
+				return CompiledMaterial{}, false
+			}
+		}
+		if strings.TrimSpace(td.GrimeColor) != "" {
+			if _, err := parseHexColorLinear(td.GrimeColor); err != nil {
+				c.err(diag.CodeSchema, td.Span, "materials."+md.Name+".texture.grimeColor", md.Name, err.Error(), "use #rrggbb")
+				return CompiledMaterial{}, false
+			}
+		}
+		spec := TextureSpec{
+			Preset:       td.Preset,
+			Color:        strings.TrimSpace(md.Color),
+			WearColor:    strings.TrimSpace(td.WearColor),
+			GrimeColor:   strings.TrimSpace(td.GrimeColor),
+			Roughness:    md.Roughness,
+			Metallic:     md.Metallic,
+			Scale:        1,
+			Size:         512,
+			Bump:         td.Bump,
+			EdgeWear:     td.EdgeWear,
+			CreviceGrime: td.CreviceGrime,
+		}
+		if td.Scale != nil {
+			spec.Scale = *td.Scale
+		}
+		if td.Size != nil {
+			spec.Size = *td.Size
+		}
+		if td.Seed != nil {
+			spec.Seed = *td.Seed
+		}
+		if c.opts.SynthesizeTexture != nil {
+			ctx := c.opts.Context
+			if ctx == nil {
+				ctx = context.Background()
+			}
+			synthesized, err := c.opts.SynthesizeTexture(ctx, md.Name, mat, spec)
+			if err != nil {
+				c.err(diag.CodeBuildFailed, td.Span, "materials."+md.Name+".texture", md.Name, err.Error(), "")
+				return CompiledMaterial{}, false
+			}
+			mat = synthesized
 		}
 	}
 	return CompiledMaterial{Name: md.Name, Material: mat}, true

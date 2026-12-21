@@ -5173,6 +5173,7 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `lightmap-undersampled` | bake | warning | `kiln lightbake -leaks` found a chart below half the target lightmap texel density. |
 | `pbr-albedo-range` | scene | warning | A material's mean base colour is darker than sRGB 30 or brighter than 240 (`-pbr-ranges`, on in every `-budget` preset). |
 | `pbr-metallic-range` | scene | warning | Over a quarter of a material's surface has metalness between 0.1 and 0.9 (`-pbr-ranges`). |
+| `pbr-duplicate-emissive` | scene | warning | A material's emissive texture duplicates its base colour texture with a non-zero emissive factor, blowing out PBR highlights (`-pbr-ranges`). |
 | `asset-missing-uv` | scene | error | A visible mesh part lacks UV coordinates when `-require-uv` or `-budget` is active. |
 | `asset-not-watertight` | scene | error | A visible mesh has open boundary edges, non-manifold edges or inverted winding when `-require-watertight` is active. |
 | `asset-not-grounded` | scene | error | The scene's world bottom `minY` deviates from `y = 0` by more than `0.01 m` when `-require-grounded` is active. |

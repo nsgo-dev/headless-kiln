@@ -2,6 +2,7 @@ package sceneprop
 
 import (
 	"fmt"
+	"image"
 	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
@@ -78,7 +79,7 @@ func MeasureAsset(s *sceneclothedit1.Scene) *scenecore4.AssetStats {
 	return st
 }
 
-// pbrFindings warns on each visible lit material whose mean base colour lies outside the PBR albedo range, or whose metalness is mostly neither 0 nor 1. Emissive, unlit and custom-shader materials and KTX2 textures are skipped.
+// pbrFindings warns on each visible lit material whose mean base colour lies outside the PBR albedo range, whose metalness is mostly neither 0 nor 1, or whose emissive texture duplicates its base colour texture with a non-zero emissive factor. Unlit and custom-shader materials are skipped.
 func pbrFindings(s *sceneclothedit1.Scene) []diag.Diagnostic {
 	var ds []diag.Diagnostic
 	seen := map[uint32]bool{}
@@ -89,7 +90,7 @@ func pbrFindings(s *sceneclothedit1.Scene) []diag.Diagnostic {
 			return
 		}
 		seen[p.MaterialID] = true
-		if m.Unlit || m.Shader != nil || m.EmissiveTexture != nil || m.Emissive != (math3d.Vec3{}) {
+		if m.Unlit || m.Shader != nil {
 			return
 		}
 		where := d.Object
@@ -98,6 +99,16 @@ func pbrFindings(s *sceneclothedit1.Scene) []diag.Diagnostic {
 		}
 		add := func(code, msg, fix string) {
 			ds = append(ds, diag.Diagnostic{Severity: diag.Warning, Code: code, Stage: diag.StageScene, File: s.Path, Object: d.Object, Message: fmt.Sprintf("material %d of %s: %s", p.MaterialID, where, msg), Fix: fix})
+		}
+		if m.BaseColorTexture != nil && m.EmissiveTexture != nil && (m.Emissive.X > 0.1 || m.Emissive.Y > 0.1 || m.Emissive.Z > 0.1) &&
+			sameTextureImage(scenecore1.TexImage(m.BaseColorTexture), scenecore1.TexImage(m.EmissiveTexture)) {
+			add(diag.CodePBRDuplicateEmissive,
+				fmt.Sprintf("emissive texture duplicates base colour texture with emissive factor (%.2g, %.2g, %.2g), doubling diffuse luminance and blowing out highlights", m.Emissive.X, m.Emissive.Y, m.Emissive.Z),
+				"remove the duplicate emissive texture or zero emissiveFactor, and use a dedicated emissive mask only for self-lit areas")
+			return
+		}
+		if m.EmissiveTexture != nil || m.Emissive != (math3d.Vec3{}) {
+			return
 		}
 		if lum, ok := scenecore4.MeanAlbedo(m, scenecore1.TexImage(m.BaseColorTexture)); ok {
 			if v := 255 * scenecore1.InternalLinearToSRGB(lum); v < scenecore1.AlbedoMinSRGB || v > scenecore1.AlbedoMaxSRGB {
@@ -111,4 +122,39 @@ func pbrFindings(s *sceneclothedit1.Scene) []diag.Diagnostic {
 		}
 	})
 	return ds
+}
+
+// sameTextureImage reports whether a and b hold identical image dimensions and pixel content.
+func sameTextureImage(a, b image.Image) bool {
+	if a == nil || b == nil {
+		return false
+	}
+	if a == b {
+		return true
+	}
+	ab, bb := a.Bounds(), b.Bounds()
+	if ab.Dx() != bb.Dx() || ab.Dy() != bb.Dy() || ab.Empty() {
+		return false
+	}
+	w, h := ab.Dx(), ab.Dy()
+	stepX, stepY := max(1, w/16), max(1, h/16)
+	for y := 0; y < h; y += stepY {
+		for x := 0; x < w; x += stepX {
+			ar, ag, al, aa := a.At(ab.Min.X+x, ab.Min.Y+y).RGBA()
+			br, bg, bl, ba := b.At(bb.Min.X+x, bb.Min.Y+y).RGBA()
+			if ar != br || ag != bg || al != bl || aa != ba {
+				return false
+			}
+		}
+	}
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			ar, ag, al, aa := a.At(ab.Min.X+x, ab.Min.Y+y).RGBA()
+			br, bg, bl, ba := b.At(bb.Min.X+x, bb.Min.Y+y).RGBA()
+			if ar != br || ag != bg || al != bl || aa != ba {
+				return false
+			}
+		}
+	}
+	return true
 }

@@ -21,12 +21,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/gen/sceneterraingen"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemeshops"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenelighting"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneoffice"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenepagoda"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneparams"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneproctex"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenestable"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenesubway"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetemple"
@@ -37,6 +39,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/loaderr"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -315,6 +318,85 @@ func UnwrapCAD(sc *sceneclothedit1.Scene) error {
 	return nil
 }
 
+// SynthesizeCADTexture returns a CAD texture synthesizer backed by Kiln's procedural PBR generator.
+// When maxSize > 0, synthesized map dimensions are capped to maxSize (e.g. for Draft builds).
+func SynthesizeCADTexture(maxSize int) cadcompile.TextureSynthesizer {
+	return func(ctx context.Context, name string, base scenemodel.Material, spec cadcompile.TextureSpec) (scenemodel.Material, error) {
+		preset, err := sceneproctex.ParseProcTexPreset(spec.Preset)
+		if err != nil {
+			return base, err
+		}
+		size := spec.Size
+		if size == 0 {
+			size = 512
+		}
+		if maxSize > 0 && size > maxSize {
+			size = maxSize
+		}
+		opts := sceneassembly.ProcTexOptions{
+			Preset:       preset,
+			Size:         size,
+			Scale:        spec.Scale,
+			Seed:         spec.Seed,
+			Metallic:     spec.Metallic,
+			BumpStrength: spec.Bump,
+			EdgeWear:     spec.EdgeWear,
+			CreviceGrime: spec.CreviceGrime,
+		}
+		if spec.Roughness != nil {
+			r := *spec.Roughness
+			half := 0.1
+			if ps, perr := sceneproctex.DefaultPresetSpec(preset); perr == nil && ps.RoughMax > ps.RoughMin {
+				half = (ps.RoughMax - ps.RoughMin) * 0.5
+			}
+			rr := [2]float64{math.Max(0.04, r-half), math.Min(1.0, r+half)}
+			if rr[0] > rr[1] {
+				rr[0] = rr[1]
+			}
+			opts.Roughness = &rr
+		}
+		if spec.Color != "" {
+			c, err := sceneproctex.ParseHexColorRGB(spec.Color)
+			if err != nil {
+				return base, err
+			}
+			opts.BaseColor = &c
+		}
+		if spec.WearColor != "" {
+			c, err := sceneproctex.ParseHexColorRGB(spec.WearColor)
+			if err != nil {
+				return base, err
+			}
+			opts.SecondaryColor = &c
+		}
+		if spec.GrimeColor != "" {
+			c, err := sceneproctex.ParseHexColorRGB(spec.GrimeColor)
+			if err != nil {
+				return base, err
+			}
+			opts.GrimeColor = &c
+		}
+		res, err := sceneterraingen.SynthesizeProcTexCtx(ctx, opts)
+		if err != nil {
+			return base, err
+		}
+		sampler := render3d.SamplerLinearRepeat()
+		mat := base
+		mat.BaseColor = math3d.Vec4{X: 1, Y: 1, Z: 1, W: base.BaseColor.W}
+		mat.BaseColorTexture = &scenemodel.Texture{Name: name + "_baseColor", Image: res.BaseColor, Sampler: sampler, Mipmaps: true}
+		mat.NormalTexture = &scenemodel.Texture{Name: name + "_normal", Image: res.Normal, Sampler: sampler, Mipmaps: true}
+		mat.NormalScale = 1
+		orm := &scenemodel.Texture{Name: name + "_orm", Image: res.ORM, Sampler: sampler, Mipmaps: true}
+		mat.MetallicRoughnessTexture = orm
+		mat.RoughnessTexture = nil
+		mat.Roughness = 1
+		mat.Metallic = 1
+		mat.OcclusionTexture = orm
+		mat.OcclusionStrength = 1
+		return mat, nil
+	}
+}
+
 func CompileCADWithEnv(env *SourceEnv, srcPath string, raw []byte, params map[string]float64, asmPath, field string, asmRaw []byte) (*sceneclothedit1.Scene, *cadcompile.CompiledAssembly, []diag.Diagnostic, error) {
 	if err := env.Ctx.Err(); err != nil {
 		return nil, nil, nil, err
@@ -363,8 +445,9 @@ func CompileCADWithEnv(env *SourceEnv, srcPath string, raw []byte, params map[st
 		return sceneclothedit3.LoadMeshTrianglesFS(env.DirFS(dir), base)
 	}
 	asm, compDiags := cadcompile.CompileWith(parsed, cadcompile.CompileOptions{
-		LoadMesh: meshLoader,
-		Context:  env.Ctx,
+		LoadMesh:          meshLoader,
+		SynthesizeTexture: SynthesizeCADTexture(0),
+		Context:           env.Ctx,
 	})
 	if err := env.Ctx.Err(); err != nil {
 		return nil, nil, diags, err

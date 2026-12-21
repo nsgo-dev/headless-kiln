@@ -61,7 +61,22 @@ type MaterialDecl struct {
 	ClearcoatRoughness *float64
 	Sheen              *SheenDecl
 	Subsurface         *SubsurfaceDecl
+	Texture            *TextureDecl
 	Span               Span
+}
+
+// TextureDecl attaches a deterministic procedural PBR surface preset to a CAD material.
+type TextureDecl struct {
+	Preset       string
+	WearColor    string
+	GrimeColor   string
+	Scale        *float64
+	Size         *int
+	Seed         *int64
+	Bump         *float64
+	EdgeWear     *float64
+	CreviceGrime *float64
+	Span         Span
 }
 
 // SheenDecl is a material's sheen block, the grazing-angle glow of cloth, felt and feathers.
@@ -840,7 +855,7 @@ func (p *yamlParser) parseMaterialBody(n *yaml.Node, field, mapName string) (Mat
 		key := kn.Value
 		kf := loaderr.Join(field, key)
 		if !cadMaterialObj.Has(key) {
-			p.schemaErr(kn, kf, fmt.Sprintf("unknown material key %q", key), "allowed keys: color, roughness, metallic, emissive, emissiveIntensity, alpha, transmission, clearcoat, clearcoatRoughness, sheen, subsurface")
+			p.schemaErr(kn, kf, fmt.Sprintf("unknown material key %q", key), "allowed keys: color, roughness, metallic, emissive, emissiveIntensity, alpha, transmission, clearcoat, clearcoatRoughness, sheen, subsurface, texture")
 			continue
 		}
 		switch key {
@@ -902,6 +917,8 @@ func (p *yamlParser) parseMaterialBody(n *yaml.Node, field, mapName string) (Mat
 			m.Sheen = p.parseSheen(vn, kf)
 		case "subsurface":
 			m.Subsurface = p.parseSubsurface(vn, kf)
+		case "texture":
+			m.Texture = p.parseTexture(vn, kf)
 		}
 	}
 	return m, true
@@ -976,6 +993,98 @@ func (p *yamlParser) parseSubsurface(n *yaml.Node, field string) *SubsurfaceDecl
 		}
 	}
 	return ss
+}
+
+func isValidTextureSize(v int) bool {
+	return v >= 64 && v <= 4096 && (v&(v-1)) == 0
+}
+
+func (p *yamlParser) parseTexture(n *yaml.Node, field string) *TextureDecl {
+	span := Span{Line: n.Line, Col: n.Column}
+	if n.Kind == yaml.ScalarNode {
+		preset, ok := p.parseString(n, field)
+		if !ok {
+			return nil
+		}
+		preset = strings.ToLower(strings.TrimSpace(preset))
+		if !slices.Contains(texturePresets, preset) {
+			p.schemaErr(n, field, fmt.Sprintf("unknown texture preset %q", preset), "allowed presets: "+strings.Join(texturePresets, ", "))
+			return nil
+		}
+		return &TextureDecl{Preset: preset, Span: span}
+	}
+	if n.Kind != yaml.MappingNode {
+		p.schemaErr(n, field, "texture must be a preset name or a mapping {preset, wearColor, grimeColor, scale, size, seed, bump, edgeWear, creviceGrime}", "")
+		return nil
+	}
+	td := &TextureDecl{Span: span}
+	hasPreset := false
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		kn, vn := n.Content[i], n.Content[i+1]
+		key := kn.Value
+		kf := loaderr.Join(field, key)
+		if !cadTextureObj.Has(key) {
+			p.schemaErr(kn, kf, fmt.Sprintf("unknown texture key %q", key), "allowed keys: preset, wearColor, grimeColor, scale, size, seed, bump, edgeWear, creviceGrime")
+			continue
+		}
+		switch key {
+		case "preset":
+			hasPreset = true
+			if s, ok := p.parseString(vn, kf); ok {
+				s = strings.ToLower(strings.TrimSpace(s))
+				if !slices.Contains(texturePresets, s) {
+					p.schemaErr(vn, kf, fmt.Sprintf("unknown texture preset %q", s), "allowed presets: "+strings.Join(texturePresets, ", "))
+				} else {
+					td.Preset = s
+				}
+			}
+		case "wearColor":
+			td.WearColor, _ = p.parseString(vn, kf)
+		case "grimeColor":
+			td.GrimeColor, _ = p.parseString(vn, kf)
+		case "scale":
+			if v, ok := p.parseFloat(vn, kf); ok {
+				if v <= 0 {
+					p.schemaErr(vn, kf, fmt.Sprintf("texture scale must be > 0, got %g", v), "")
+				} else {
+					td.Scale = &v
+				}
+			}
+		case "size":
+			if v, ok := p.parseInt(vn, kf); ok {
+				if !isValidTextureSize(v) {
+					p.schemaErr(vn, kf, fmt.Sprintf("texture size must be a power of two in 64..4096, got %d", v), "")
+				} else {
+					td.Size = &v
+				}
+			}
+		case "seed":
+			if v, ok := p.parseInt(vn, kf); ok {
+				s64 := int64(v)
+				td.Seed = &s64
+			}
+		case "bump":
+			if v, ok := p.parseFloat(vn, kf); ok {
+				if v < 0 {
+					p.schemaErr(vn, kf, fmt.Sprintf("texture bump must be >= 0, got %g", v), "")
+				} else {
+					td.Bump = &v
+				}
+			}
+		case "edgeWear":
+			td.EdgeWear = p.parseUnit(vn, kf, "texture edgeWear")
+		case "creviceGrime":
+			td.CreviceGrime = p.parseUnit(vn, kf, "texture creviceGrime")
+		}
+	}
+	if !hasPreset {
+		p.schemaErr(n, field, "texture requires a preset", "allowed presets: "+strings.Join(texturePresets, ", "))
+		return nil
+	}
+	if td.Preset == "" {
+		return nil
+	}
+	return td
 }
 
 func (p *yamlParser) parseTemplates(n *yaml.Node, field string) []TemplateDecl {

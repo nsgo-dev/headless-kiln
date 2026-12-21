@@ -236,7 +236,7 @@ func CheckMeshModifiers(b *scenemodel.Built, opts MeshProcessOptions) error {
 			if morphRefused != "" && len(d.MorphTargetNames()) > 0 {
 				return &MeshModifierError{Object: d.Object, Part: pi, Modifier: morphRefused, Msg: "the part has morph targets, which " + morphRefused + " cannot carry; deform the model before its shapes are added"}
 			}
-			if opts.UnwrapUV && materialHasTextureMap(p.Material) {
+			if opts.UnwrapUV && materialHasTextureMap(p.Material) && len(p.Mesh.UVs) > 0 {
 				return &MeshModifierError{Object: d.Object, Part: pi, Modifier: "-unwrap-uv", Msg: "the part's material samples texture maps through its UVs, which an unwrap would replace"}
 			}
 		}
