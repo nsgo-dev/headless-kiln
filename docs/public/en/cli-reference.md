@@ -1085,6 +1085,8 @@ kiln bakemaps [flags] [high-poly-file]
 
 Generate a topology-exact smooth-normal baking cage mesh (optionally auto-fitted to enclose a high-poly mesh) for kiln bakemaps -cage.
 
+Preferred over `kiln meshcage`.
+
 ```sh
 kiln cage [flags] <low-poly-file>
 ```
@@ -7470,6 +7472,8 @@ kiln outpost [flags]
 
 Generate a watertight cel-shaded inverted-hull 3D outline shell around a mesh.
 
+Prefer `kiln meshoutline`: it names the outline material, scales the thickness by the model's size and skips hidden nodes; use outline3d only to set the weld tolerance for smoothed corners.
+
 ```sh
 kiln outline3d [flags] <input.glb>
 ```
@@ -7589,7 +7593,7 @@ kiln datacenter [flags]
 
 Separate mesh islands or primitives into an exploded view for cage-free AO/normal baking and assembly inspection.
 
-Prefer `kiln meshexplode`: it also separates single faces, keeps the central part still and pushes parts in proportion to their distance from the centre.
+Prefer `kiln meshexplode`: it also separates single faces and keeps the central part still; use explode only to set the weld tolerance that joins islands.
 
 ```sh
 kiln explode [flags] <input.glb>
@@ -12576,6 +12580,8 @@ kiln clinic [flags]
 
 Fit lightweight game-engine physics collider primitives (aabb, obb, sphere, capsule, multi-box) to a mesh.
 
+Prefer `kiln hull`: it also builds exact convex hulls, writes every collider as a mesh with engine names, splits colliders per part and reads glTF, OBJ and STL; use collider only for an oriented bounding box.
+
 ```sh
 kiln collider [flags] <input.glb>
 ```
@@ -12859,6 +12865,8 @@ kiln heightmap [flags] <height.png>
 ## kiln hull
 
 Generate tight low-poly physics collision hulls (convex, multi-box, box, capsule or sphere) with game-engine naming and manifest.
+
+Preferred over `kiln meshcollider` and `kiln collider`.
 
 ```sh
 kiln hull [flags] <model.glb|.gltf|.obj|.stl>

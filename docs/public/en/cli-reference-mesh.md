@@ -1081,6 +1081,8 @@ kiln meshdecimate [flags] <input.glb>
 
 Generate watertight low-poly physics collision proxy meshes from a GLB.
 
+Prefer `kiln hull`: it adds multi-box decomposition, per-part colliders and an engine manifest, and reads glTF, OBJ and STL; use meshcollider only for a cylinder, to choose the capsule's axis or to set the tessellation.
+
 ```sh
 kiln meshcollider [flags] <input.glb>
 ```
@@ -1371,6 +1373,8 @@ kiln meshuvpack [flags] <input.glb>
 
 Generate a crack-free inverted-hull anime/cel-shaded outline shell along welded smooth normals for GLB meshes.
 
+Preferred over `kiln outline3d`.
+
 ```sh
 kiln meshoutline [flags] <input.glb>
 ```
@@ -1388,6 +1392,8 @@ kiln meshoutline [flags] <input.glb>
 ## kiln meshcage
 
 Generate a topology-preserving smooth-normal baking cage for a low-poly GLB mesh.
+
+Prefer `kiln cage`: it reads any model or scene, fits to a high-poly mesh in any of those formats and writes every mesh format; use meshcage only to clamp the push per vertex.
 
 ```sh
 kiln meshcage [flags] <low.glb>
