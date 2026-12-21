@@ -60,13 +60,20 @@ jobs:
           # The tags, to find the latest release.
           fetch-depth: 0
           persist-credentials: false
+      # The release script comes from the commit this workflow runs from, which can be newer than the released commit; only the fragments come from the released commit.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: release-tools
+          sparse-checkout: .github/scripts
+          persist-credentials: false
       - name: Plan the version and notes
         id: plan
         env:
           BUMP: ${{ inputs.bump || 'auto' }}
           VERSION: ${{ inputs.version }}
         run: |
-          python3 .github/scripts/release-plan.py "$BUMP" "$VERSION" "$RUNNER_TEMP/plan" | tee -a "$GITHUB_STEP_SUMMARY"
+          set -euo pipefail
+          python3 release-tools/.github/scripts/release-plan.py "$BUMP" "$VERSION" "$RUNNER_TEMP/plan" | tee -a "$GITHUB_STEP_SUMMARY"
           version=$(cat "$RUNNER_TEMP/plan/version")
           echo "version=$version" >> "$GITHUB_OUTPUT"
           if [ -n "$version" ] && git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
