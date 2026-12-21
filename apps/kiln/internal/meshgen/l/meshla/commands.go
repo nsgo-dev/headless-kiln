@@ -14,7 +14,6 @@ var Commands = []*clikit.Command{
 	MeshlasercannonCommand,
 	MeshlaserturretCommand,
 	MeshlatheCommand,
-	MeshlatticeCommand,
 	MeshlaunchrampCommand,
 	MeshlaunchsiteCommand,
 	MeshlawnmowerCommand,

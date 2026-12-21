@@ -11,7 +11,6 @@ var Commands = []*clikit.Command{
 	MeshtankCommand,
 	MeshtanktruckCommand,
 	MeshtankturretCommand,
-	MeshtaperCommand,
 	MeshtapereelCommand,
 	MeshtavernCommand,
 	MeshtavernbarCommand,

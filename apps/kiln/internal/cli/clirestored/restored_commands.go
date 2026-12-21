@@ -57,7 +57,6 @@ var RestoredCommands = []*cliassemble2.Command{
 	marinaCommand,
 	masksplitCommand,
 	matauditCommand,
-	meshnoiseCommand,
 	mipchainCommand,
 	monasteryCommand,
 	museumCommand,
