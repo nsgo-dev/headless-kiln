@@ -58,8 +58,8 @@ func tubeMesh(r float32, ys []float32, segs int) (render3d.Mesh, []int) {
 	return m, ring
 }
 
-// writeClothClipBody writes a skinned tube on two joints, Root at the origin and Upper at y = 0.5, with a 1 s clip "sway" that slides Root clothClipSway along +X and tilts Upper clothClipTiltDeg degrees about Z at its middle key.
-func writeClothClipBody(t *testing.T, path string) {
+// writeClothClipBody writes a skinned tube on two joints, Root at the origin and Upper at y = 0.5, with a clip "sway" of end seconds that slides Root clothClipSway along +X and tilts Upper clothClipTiltDeg degrees about Z at its middle key.
+func writeClothClipBody(t *testing.T, path string, end float32) {
 	t.Helper()
 	root := scene3d.NewNode("main")
 	meshNode := scene3d.NewNode("body")
@@ -94,7 +94,7 @@ func writeClothClipBody(t *testing.T, path string) {
 	tilt := math3d.QuatFromAxisAngle(math3d.Vec3{Z: 1}, float32(clothClipTiltDeg*math.Pi/180))
 	anims := []scenemodel.GLBAnimation{{
 		Name:  "sway",
-		Times: []float32{0, 0.5, 1},
+		Times: []float32{0, end / 2, end},
 		Channels: []scenemodel.GLBChannel{
 			{Node: j0, Path: scenemodel.GLBPathTranslation, Translations: []math3d.Vec3{{}, {X: clothClipSway}, {}}},
 			{Node: j1, Path: scenemodel.GLBPathRotation, Rotations: []math3d.Quat{math3d.QuatIdentity(), tilt, math3d.QuatIdentity()}},
@@ -151,7 +151,7 @@ func runClothClip(t *testing.T, args ...string) clidraw.ClothBakeResult {
 func TestClothBakeFollowsBodyClip(t *testing.T) {
 	dir := t.TempDir()
 	bodyPath, clothPath := filepath.Join(dir, "body.glb"), filepath.Join(dir, "sleeve.glb")
-	writeClothClipBody(t, bodyPath)
+	writeClothClipBody(t, bodyPath, 1)
 	writeClothClipSleeve(t, clothPath)
 	args := []string{clothPath, "-body", bodyPath, "-fps", "24", "-warmup", "12", "-wind", "0,0,0", "-turbulence", "0", "-pin", "top"}
 	outA := filepath.Join(dir, "a.glb")
@@ -254,6 +254,11 @@ func TestClothBakeFollowsBodyClip(t *testing.T) {
 		t.Fatalf("-format vat: vat %+v, body %+v", vat.VAT, vat.Body)
 	}
 
+	abc := runClothClip(t, append(slices.Clone(args), "-format", "abc", "-o", filepath.Join(dir, "sleeve.abc"))...)
+	if abc.Alembic == nil || abc.Alembic.Frames != frames || abc.Body == nil {
+		t.Fatalf("-format abc: alembic %+v, body %+v", abc.Alembic, abc.Body)
+	}
+
 	var stdout, stderr bytes.Buffer
 	if code := cliassetgraph.Run([]string{"clothbake", clothPath, "-body", bodyPath, "-frames", "10", "-o", filepath.Join(dir, "c.glb")}, strings.NewReader(""), &stdout, &stderr); code == clicore.ExitOK {
 		t.Fatal("-frames accepted with -body")
@@ -266,4 +271,45 @@ func TestClothBakeFollowsBodyClip(t *testing.T) {
 func sq3(a, b [3]float64) float64 {
 	dx, dy, dz := a[0]-b[0], a[1]-b[1], a[2]-b[2]
 	return dx*dx + dy*dy + dz*dz
+}
+
+// TestClothBakeBodyClipEndsWithClip bakes against a 1.03 s clip, which is no whole number of frames at 24 fps: the bake keys round(1.03*24)+1 frames, every one at the clip's frame time and the last at its end, and -simbones keeps them.
+func TestClothBakeBodyClipEndsWithClip(t *testing.T) {
+	dir := t.TempDir()
+	bodyPath, clothPath := filepath.Join(dir, "body.glb"), filepath.Join(dir, "sleeve.glb")
+	const end = 1.03
+	writeClothClipBody(t, bodyPath, end)
+	writeClothClipSleeve(t, clothPath)
+	args := []string{clothPath, "-body", bodyPath, "-fps", "24", "-warmup", "4", "-wind", "0,0,0", "-turbulence", "0", "-pin", "top"}
+	out := filepath.Join(dir, "a.glb")
+	res := runClothClip(t, append(slices.Clone(args), "-o", out)...)
+	const frames = 26
+	if res.Stats == nil || res.Stats.Frames != frames || res.Body == nil || math.Abs(res.Body.Duration-end) > 1e-6 {
+		t.Fatalf("stats %+v, body %+v", res.Stats, res.Body)
+	}
+	data, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := gltf.Load(data, nil)
+	if err != nil {
+		t.Fatalf("gltf.Load: %v", err)
+	}
+	times := doc.Animations[0].Channels[0].Times
+	if len(times) != frames {
+		t.Fatalf("%d keys, want %d", len(times), frames)
+	}
+	for i, tm := range times {
+		want := float64(i) / 24
+		if i == frames-1 {
+			want = end
+		}
+		if math.Abs(float64(tm)-want) > 1e-6 {
+			t.Fatalf("key %d at %g, want %g", i, tm, want)
+		}
+	}
+	sb := runClothClip(t, append(slices.Clone(args), "-simbones", "3", "-o", filepath.Join(dir, "sb.glb"))...)
+	if sb.SimBones == nil || sb.SimBones.Frames != frames || math.Abs(sb.SimBones.Duration-end) > 1e-6 {
+		t.Fatalf("simbones %+v", sb.SimBones)
+	}
 }

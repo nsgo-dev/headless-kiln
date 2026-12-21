@@ -9,7 +9,6 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
-	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
@@ -89,12 +88,12 @@ type ClothBodyCapsule struct {
 	Radius float64    `json:"radius"`
 }
 
-// ClothBody is a skinned body posed through one embedded clip at a fixed rate, for cloth to collide with and pin to: its joints' rest and posed world transforms, collision capsules fitted to the skin around each bone, and its posed vertices.
+// ClothBody is a skinned body posed through one embedded clip at a fixed rate, for cloth to collide with and pin to: its joints' transforms from the rest pose at every frame, collision capsules fitted to the skin around each bone, and its rest vertices.
 type ClothBody struct {
 	Clip     string
 	Duration float64
 	FPS      int
-	// Times holds the sampled clip times, frame i at i/FPS and the last at the clip's end, so a bake keyed at i/FPS lines up with the clip frame for frame.
+	// Times holds the sampled clip times: frame i at i/FPS, and the last, round(Duration*FPS), exactly at the clip's end, so a bake keyed at these times ends where the clip does.
 	Times []float64
 	// Joints names the skin joints, in the order of the first skin listing each.
 	Joints []string
@@ -102,17 +101,15 @@ type ClothBody struct {
 	Delta [][]ClothBodyXf
 	// Capsules are the collision proxy, in rest world space.
 	Capsules []ClothBodyCapsule
-	// Verts are the body's rest world vertices, VertJoint each one's heaviest joint (-1 for rigid parts), Tris its triangles and Frames its posed vertices per frame.
+	// Verts are the body's rest world vertices and VertJoint each one's heaviest joint (-1 for rigid parts).
 	Verts     [][3]float64
 	VertJoint []int
-	Tris      [][3]int
-	Frames    [][][3]float64
 }
 
 // clothBodyRadiusQuantile is the share of a bone's skin vertices its capsule encloses: the rest stick out of it by a little.
 const clothBodyRadiusQuantile = 0.9
 
-// SampleClothBody poses the skinned meshes of b through the embedded clip clipName (default the first) at fps, recording the joints' transforms from the rest pose, as the model was loaded, and the posed vertices, and fits one capsule per bone to the skin vertices that bone weighs most. A bone runs from its joint to each child joint, a leaf joint along its parent's direction to its farthest vertex, so neighbouring capsules meet at the joints.
+// SampleClothBody poses the skinned meshes of b through the embedded clip clipName (default the first) at fps, recording the joints' transforms from the rest pose, as the model was loaded, and fits one capsule per bone to the skin vertices that bone weighs most. A bone runs from its joint to each child joint, a leaf joint along its parent's direction to its farthest vertex, so neighbouring capsules meet at the joints.
 func SampleClothBody(b *scenemodel.Built, clipName string, fps int) (*ClothBody, error) {
 	if b == nil {
 		return nil, errors.New("cloth body: nil built scene")
@@ -130,9 +127,10 @@ func SampleClothBody(b *scenemodel.Built, clipName string, fps int) (*ClothBody,
 	}
 	n := max(1, int(math.Round(body.Duration*float64(fps))))
 	body.Times = make([]float64, n+1)
-	for fi := range n + 1 {
-		body.Times[fi] = math.Min(float64(fi)/float64(fps), body.Duration)
+	for fi := range n {
+		body.Times[fi] = float64(fi) / float64(fps)
 	}
+	body.Times[n] = body.Duration
 
 	var joints []*scene3d.Node
 	jointIdx := map[*scene3d.Node]int{}
@@ -185,13 +183,6 @@ func SampleClothBody(b *scenemodel.Built, clipName string, fps int) (*ClothBody,
 				if gi, ok := jointIdx[t.drawable.Skin.Joints[ji]]; ok {
 					body.VertJoint[t.baseVert+v] = gi
 				}
-			}
-		}
-		idx := clothBodyTriIndices(&p.Mesh)
-		for k := 0; k+2 < len(idx); k += 3 {
-			a, bb, c := int(idx[k]), int(idx[k+1]), int(idx[k+2])
-			if a < t.vertCount && bb < t.vertCount && c < t.vertCount {
-				body.Tris = append(body.Tris, [3]int{t.baseVert + a, t.baseVert + bb, t.baseVert + c})
 			}
 		}
 	}
@@ -250,7 +241,6 @@ func SampleClothBody(b *scenemodel.Built, clipName string, fps int) (*ClothBody,
 		restInv[i] = x.Inverse()
 	}
 	body.Delta = make([][]ClothBodyXf, len(body.Times))
-	body.Frames = make([][][3]float64, len(body.Times))
 	for fi, t := range body.Times {
 		restore()
 		applyVATClipAt(model, anim, byNode, float32(t))
@@ -259,7 +249,6 @@ func SampleClothBody(b *scenemodel.Built, clipName string, fps int) (*ClothBody,
 		for j := range joints {
 			body.Delta[fi][j] = w[j].Mul(restInv[j])
 		}
-		body.Frames[fi] = sample()
 	}
 
 	body.Capsules = fitClothBodyCapsules(joints, jointIdx, rest, body.Verts, body.VertJoint)
@@ -267,18 +256,6 @@ func SampleClothBody(b *scenemodel.Built, clipName string, fps int) (*ClothBody,
 		return nil, errors.New("cloth body: no bone weighs enough skin vertices to fit a collision capsule")
 	}
 	return body, nil
-}
-
-// clothBodyTriIndices returns m's triangle-list indices, numbering the positions in order when m is unindexed.
-func clothBodyTriIndices(m *render3d.Mesh) []uint32 {
-	if len(m.Indices) > 0 {
-		return m.Indices
-	}
-	idx := make([]uint32, len(m.Positions)/3*3)
-	for i := range idx {
-		idx[i] = uint32(i)
-	}
-	return idx
 }
 
 // fitClothBodyCapsules fits a capsule to each bone of every joint that weighs skin vertices: one from the joint to each child joint, or for a leaf from the joint along its parent's direction to its farthest vertex, or a sphere round the vertices of a joint with neither. Each vertex counts toward its joint's nearest bone, whose radius encloses clothBodyRadiusQuantile of them.

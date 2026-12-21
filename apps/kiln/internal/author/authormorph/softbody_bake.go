@@ -479,7 +479,7 @@ func BakeSoftBody(built *scenemodel.Built, opts SoftBodyOptions) (*SoftBodyResul
 		}
 		return &SoftBodyResult{GLB: glb, PositionImage: posImg, NormalImage: normImg, VATMetadata: meta, Stats: stats}, nil
 	}
-	glb, err := buildClothBakeMorphGLB(meshData, restPos32, restNorm32, framePos32, frameNorm32, fps, softBodyExport)
+	glb, err := buildClothBakeMorphGLB(meshData, restPos32, restNorm32, framePos32, frameNorm32, fps, nil, softBodyExport)
 	if err != nil {
 		return nil, fmt.Errorf("softbody: export morph glb: %w", err)
 	}
