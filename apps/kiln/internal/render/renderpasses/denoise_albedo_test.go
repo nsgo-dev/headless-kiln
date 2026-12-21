@@ -54,46 +54,17 @@ func buildTexturedQuadScene(tex image.Image, baseCol math3d.Vec4) (*scenemodel.B
 }
 
 func TestDenoiseAlbedoPreservesCheckerboardTexture(t *testing.T) {
-	// 16x16 high-contrast checkerboard texture (bright vs dark squares).
-	tex := image.NewRGBA(image.Rect(0, 0, 16, 16))
-	for y := range 16 {
-		for x := range 16 {
-			if ((x/2)+(y/2))%2 == 0 {
-				tex.SetRGBA(x, y, color.RGBA{R: 235, G: 235, B: 235, A: 255})
-			} else {
-				tex.SetRGBA(x, y, color.RGBA{R: 95, G: 95, B: 95, A: 255})
-			}
-		}
-	}
-	b, cam := buildTexturedQuadScene(tex, math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1})
+	b, cam := buildTexturedQuadScene(checkerTexture(), math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1})
 	const w, h = 64, 64
 	region := image.Rect(0, 0, w, h)
 	gb := RenderGBuffer(b, cam, w, h, region)
 
-	// Synthesize clean radiance = albedo * uniform_irradiance(1.2), plus deterministic low-SPP Monte Carlo noise.
-	clean := make([]math3d.Vec3, w*h)
-	noisy := make([]math3d.Vec3, w*h)
-	const irrad = float32(1.2)
-	for y := range h {
-		for x := range w {
-			i := y*w + x
-			if !gb.Hit[i] {
-				continue
-			}
-			a := gb.Albedo[i]
-			clean[i] = a.Scale(irrad)
-			// Deterministic zero-mean pseudo-random noise in [-0.35, +0.35] on irradiance.
-			h32 := MurmurHash3_32([]byte{byte(x), byte(y), 17, 42}, 0)
-			u := (float32(h32&0xffff)/32767.5 - 1.0) * 0.35
-			noisyIrrad := max(float32(0.05), irrad+u)
-			noisy[i] = a.Scale(noisyIrrad)
-		}
-	}
+	clean, noisy := noisyChecker(gb)
 	ci := &lightbake.CameraImage{Width: w, Height: h, Pix: noisy}
 
 	// 1. Legacy DenoiseCameraImage and AlbedoDemodulation=false must be bit-exact identical.
-	rawA := renderlookdev.DenoiseCameraImage(b, cam, w, h, region, ci)
-	rawB := DenoiseCameraImageWithOptions(b, cam, w, h, region, ci, renderlookdev.DenoiseOptions{AlbedoDemodulation: false})
+	rawA := renderlookdev.DenoiseCameraImage(b, cam, w, h, region, ci, renderlookdev.DenoiseFilterATrous)
+	rawB := DenoiseCameraImageWithOptions(b, cam, w, h, region, ci, renderlookdev.DenoiseOptions{Filter: renderlookdev.DenoiseFilterATrous, AlbedoDemodulation: false})
 	for i := range rawA.Pix {
 		if rawA.Pix[i] != rawB.Pix[i] {
 			t.Fatalf("AlbedoDemodulation=false differed from DenoiseCameraImage at %d: %v vs %v", i, rawA.Pix[i], rawB.Pix[i])
@@ -101,8 +72,8 @@ func TestDenoiseAlbedoPreservesCheckerboardTexture(t *testing.T) {
 	}
 
 	// 2. Albedo-demodulated denoise must be deterministic and far closer to clean ground truth than both noisy input and raw denoise.
-	alb1 := DenoiseCameraImageWithOptions(b, cam, w, h, region, ci, renderlookdev.DenoiseOptions{AlbedoDemodulation: true})
-	alb2 := DenoiseCameraImageWithOptions(b, cam, w, h, region, ci, renderlookdev.DenoiseOptions{AlbedoDemodulation: true})
+	alb1 := DenoiseCameraImageWithOptions(b, cam, w, h, region, ci, renderlookdev.DenoiseOptions{Filter: renderlookdev.DenoiseFilterATrous, AlbedoDemodulation: true})
+	alb2 := DenoiseCameraImageWithOptions(b, cam, w, h, region, ci, renderlookdev.DenoiseOptions{Filter: renderlookdev.DenoiseFilterATrous, AlbedoDemodulation: true})
 	for i := range alb1.Pix {
 		if alb1.Pix[i] != alb2.Pix[i] {
 			t.Fatalf("albedo denoise not deterministic at pixel %d: %v vs %v", i, alb1.Pix[i], alb2.Pix[i])
@@ -147,9 +118,48 @@ func TestDenoiseAlbedoDarkSurfaceClamp(t *testing.T) {
 		pix[i] = math3d.Vec3{X: 0.5, Y: 0.5, Z: 0.5}
 	}
 	ci := &lightbake.CameraImage{Width: w, Height: h, Pix: pix}
-	out := DenoiseCameraImageWithOptions(b, cam, w, h, region, ci, renderlookdev.DenoiseOptions{AlbedoDemodulation: true})
+	out := DenoiseCameraImageWithOptions(b, cam, w, h, region, ci, renderlookdev.DenoiseOptions{Filter: renderlookdev.DenoiseFilterATrous, AlbedoDemodulation: true})
 	center := out.Pix[(h/2)*w+(w/2)]
 	if math.IsNaN(float64(center.X)) || math.IsInf(float64(center.X), 0) || center.X < 0.4 || center.X > 0.6 {
 		t.Fatalf("black surface denoised center = %v, want ~0.5 without NaN/energy loss", center)
 	}
+}
+
+// checkerTexture is a 16x16 high-contrast checkerboard texture (bright vs dark squares).
+func checkerTexture() *image.RGBA {
+	tex := image.NewRGBA(image.Rect(0, 0, 16, 16))
+	for y := range 16 {
+		for x := range 16 {
+			if ((x/2)+(y/2))%2 == 0 {
+				tex.SetRGBA(x, y, color.RGBA{R: 235, G: 235, B: 235, A: 255})
+			} else {
+				tex.SetRGBA(x, y, color.RGBA{R: 95, G: 95, B: 95, A: 255})
+			}
+		}
+	}
+	return tex
+}
+
+// noisyChecker returns the clean radiance of the checkerboard quad under uniform irradiance 1.2 and the same radiance with deterministic low-SPP Monte Carlo noise on the irradiance.
+func noisyChecker(gb *GBuffer) (clean, noisy []math3d.Vec3) {
+	w, h := gb.W, gb.H
+	clean = make([]math3d.Vec3, w*h)
+	noisy = make([]math3d.Vec3, w*h)
+	const irrad = float32(1.2)
+	for y := range h {
+		for x := range w {
+			i := y*w + x
+			if !gb.Hit[i] {
+				continue
+			}
+			a := gb.Albedo[i]
+			clean[i] = a.Scale(irrad)
+			// Deterministic zero-mean pseudo-random noise in [-0.35, +0.35] on irradiance.
+			h32 := MurmurHash3_32([]byte{byte(x), byte(y), 17, 42}, 0)
+			u := (float32(h32&0xffff)/32767.5 - 1.0) * 0.35
+			noisyIrrad := max(float32(0.05), irrad+u)
+			noisy[i] = a.Scale(noisyIrrad)
+		}
+	}
+	return clean, noisy
 }

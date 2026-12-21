@@ -349,7 +349,7 @@ func defineMaterial(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			doc.SamplesTraced = climesh.SampleTotal(ci.SamplePlan)
 			doc.GPUReadbacks, doc.GPULightSamples = ci.HardwareReadbacks, ci.HardwareLightSamples
 			if denoise {
-				ci = renderlookdev.DenoiseCameraImage(sc.Built, cam, sz.W, sz.H, image.Rect(0, 0, sz.W, sz.H), ci)
+				ci = renderlookdev.DenoiseCameraImage(sc.Built, cam, sz.W, sz.H, image.Rect(0, 0, sz.W, sz.H), ci, renderlookdev.DenoiseFilterRegression)
 			}
 			var img = ci.ToneMap(sc.Built.Environment.ToneMap)
 			if tonemap == rendercore.ToneMapFalseColor {

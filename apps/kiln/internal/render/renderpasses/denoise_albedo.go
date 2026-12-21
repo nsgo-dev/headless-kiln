@@ -10,8 +10,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// DenoiseCameraImageWithOptions denoises linear HDR path-traced radiance ci according to opts.
-// When opts.AlbedoDemodulation is false, it matches DenoiseCameraImage exactly.
+// DenoiseCameraImageWithOptions denoises linear HDR path-traced radiance ci according to opts. When opts.AlbedoDemodulation is false, it matches DenoiseCameraImage with opts.Filter exactly.
 func DenoiseCameraImageWithOptions(
 	b *scenemodel.Built,
 	cam *scene3d.Camera,
@@ -21,7 +20,7 @@ func DenoiseCameraImageWithOptions(
 	opts renderlookdev.DenoiseOptions,
 ) *lightbake.CameraImage {
 	if !opts.AlbedoDemodulation {
-		return renderlookdev.DenoiseCameraImage(b, cam, fullW, fullH, region, ci)
+		return renderlookdev.DenoiseCameraImage(b, cam, fullW, fullH, region, ci, opts.Filter)
 	}
 	if ci == nil || ci.Width <= 0 || ci.Height <= 0 || len(ci.Pix) != ci.Width*ci.Height {
 		return ci
@@ -36,7 +35,7 @@ func DenoiseCameraImageWithOptions(
 
 	gb := RenderGBuffer(b, cam, fullW, fullH, region)
 	if gb == nil || gb.W != ci.Width || gb.H != ci.Height {
-		return renderlookdev.DenoiseCameraImage(b, cam, fullW, fullH, region, ci)
+		return renderlookdev.DenoiseCameraImage(b, cam, fullW, fullH, region, ci, opts.Filter)
 	}
 
 	w, h := ci.Width, ci.Height
@@ -63,7 +62,7 @@ func DenoiseCameraImageWithOptions(
 		}
 	}
 
-	filtered := renderlookdev.AtrousFilterRadiance(b, irrad, gb.Pos, gb.Normal, gb.ObjID, w, h)
+	filtered := renderlookdev.FilterRadiance(opts.Filter, b, irrad, gb.Pos, gb.Normal, gb.ObjID, w, h)
 	out := make([]math3d.Vec3, nPix)
 	for i := range nPix {
 		if gb.ObjID[i] == 0 {

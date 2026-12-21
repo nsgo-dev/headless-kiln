@@ -1,0 +1,16 @@
+version: 4
+name: Denoise room
+environment:
+  ambientIntensity: 0
+layers:
+  - name: main
+    objects:
+      - {id: cam, "y": 1, posZ: 2.4, camera: {fov: 55, current: true}}
+      - {id: lamp, "y": 1.75, posZ: 0.2, light: {kind: point, color: '#fff2dc', intensity: 3, range: 8, shadows: true}}
+      - {id: floor, scaleX: 2, scaleZ: 4, mesh: plane, material: materials/ground.material.yaml}
+      - {id: ceiling, "y": 2, rotX: 3.14159, scaleX: 2, scaleZ: 4, mesh: plane, material: materials/ground.material.yaml}
+      - {id: back, "y": 1, posZ: -1, rotX: 1.5708, scaleX: 2, scaleZ: 2, mesh: plane, material: materials/ground.material.yaml}
+      - {id: left, x: -1, "y": 1, rotZ: -1.5708, scaleX: 2, scaleZ: 4, mesh: plane, material: materials/red.material.yaml}
+      - {id: right, x: 1, "y": 1, rotZ: 1.5708, scaleX: 2, scaleZ: 4, mesh: plane, material: materials/green.material.yaml}
+      - {id: ball, x: -0.4, "y": 0.3, posZ: -0.2, scaleX: 0.6, scaleY: 0.6, scaleZ: 0.6, mesh: sphere, material: materials/ground.material.yaml}
+      - {id: block, x: 0.4, "y": 0.45, posZ: -0.4, rotY: 0.4, scaleX: 0.5, scaleY: 0.9, scaleZ: 0.5, mesh: box, material: materials/ground.material.yaml}

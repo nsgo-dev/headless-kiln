@@ -11,8 +11,8 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// DenoiseCameraImage applies a deterministic 5-level À-Trous edge-stopping wavelet denoiser to linear HDR path-traced radiance ci, guided by exact float32 world-position, world-normal and object-ID G-buffers.
-func DenoiseCameraImage(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH int, region image.Rectangle, ci *lightbake.CameraImage) *lightbake.CameraImage {
+// DenoiseCameraImage applies the deterministic denoise filter to linear HDR path-traced radiance ci, guided by exact float32 world-position, world-normal and object-ID G-buffers.
+func DenoiseCameraImage(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH int, region image.Rectangle, ci *lightbake.CameraImage, filter DenoiseFilter) *lightbake.CameraImage {
 	if ci == nil || ci.Width <= 0 || ci.Height <= 0 || len(ci.Pix) != ci.Width*ci.Height {
 		return ci
 	}
@@ -20,13 +20,22 @@ func DenoiseCameraImage(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH i
 		region = image.Rect(0, 0, fullW, fullH)
 	}
 	w, h := ci.Width, ci.Height
-	nPix := w * h
+	posBuf, normBuf, objBuf := denoiseGBuffer(b, cam, fullW, fullH, region, w, h)
 
-	// Build exact float32 G-buffer for edge-stopping weights.
+	// Copy input radiance, since the filters may overwrite it.
+	src := make([]math3d.Vec3, w*h)
+	copy(src, ci.Pix)
+	filtered := FilterRadiance(filter, b, src, posBuf, normBuf, objBuf, w, h)
+	return &lightbake.CameraImage{Width: w, Height: h, Pix: filtered}
+}
+
+// denoiseGBuffer rasterizes the exact float32 world-position, world-normal and object-ID (drawable index + 1, 0 for background) buffers of the w x h region of a fullW x fullH view through cam.
+func denoiseGBuffer(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH int, region image.Rectangle, w, h int) (posBuf, normBuf []math3d.Vec3, objBuf []uint32) {
+	nPix := w * h
 	zbuf := make([]float32, nPix)
-	posBuf := make([]math3d.Vec3, nPix)
-	normBuf := make([]math3d.Vec3, nPix)
-	objBuf := make([]uint32, nPix)
+	posBuf = make([]math3d.Vec3, nPix)
+	normBuf = make([]math3d.Vec3, nPix)
+	objBuf = make([]uint32, nPix)
 	for i := range zbuf {
 		zbuf[i] = float32(math.Inf(1))
 	}
@@ -104,18 +113,124 @@ func DenoiseCameraImage(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH i
 			}
 		}
 	}
-
-	// Copy input radiance and run firefly suppression + 5-level edge-stopping À-Trous filter.
-	src := make([]math3d.Vec3, nPix)
-	copy(src, ci.Pix)
-	filtered := AtrousFilterRadiance(b, src, posBuf, normBuf, objBuf, w, h)
-	return &lightbake.CameraImage{Width: w, Height: h, Pix: filtered}
+	return posBuf, normBuf, objBuf
 }
 
-// atrousFilterRadiance applies single-pixel firefly clamping and a 5-level À-Trous edge-stopping wavelet filter to src using the provided world-position, world-normal and object-ID G-buffers.
+// AtrousFilterRadiance applies single-pixel firefly clamping and a 5-level À-Trous edge-stopping wavelet filter to src using the provided world-position, world-normal and object-ID G-buffers. It overwrites src.
 func AtrousFilterRadiance(b *scenemodel.Built, src, posBuf, normBuf []math3d.Vec3, objBuf []uint32, w, h int) []math3d.Vec3 {
-	nPix := w * h
-	dst := make([]math3d.Vec3, nPix)
+	dst := src
+	src = clampFireflies(src, objBuf, w, h)
+
+	// Scale position tolerance with scene bounds so small and large scenes both preserve crisp geometry edges.
+	posScale := denoisePosScale(b)
+
+	// 5-level À-Trous wavelet filter with 5x5 separable B3-spline kernel weights [1/16, 1/4, 3/8, 1/4, 1/16].
+	k1d := [5]float64{1.0 / 16.0, 1.0 / 4.0, 3.0 / 8.0, 1.0 / 4.0, 1.0 / 16.0}
+	var kernel [5][5]float64
+	for j := range 5 {
+		for i := range 5 {
+			kernel[j][i] = k1d[j] * k1d[i]
+		}
+	}
+
+	// The colour term compares log luminance, so a shadow edge (a brightness ratio) stops the filter however bright the scene is. Its width follows the image's own noise: at low samples per pixel it stays wide enough to smooth, at high samples it narrows and keeps shadow and texture edges that the G-buffer cannot see.
+	sigmaColor := logLumaNoise(src, objBuf, normBuf, w, h) * 3
+	sigmaColor = math.Min(math.Max(sigmaColor, 0.08), 1.5)
+	for level := range 5 {
+		step := 1 << level
+		// The first level compares 3x3 medians, so a lone extreme sample still blends with its surface; later levels read the already smoothed image.
+		guide := logLumaGuide(src, objBuf, normBuf, w, h, level == 0)
+		invTwoSigP := 1.0 / (2.0 * posScale * posScale * float64(step))
+		invTwoSigPlane := 1.0 / (2.0 * (posScale * 0.15) * (posScale * 0.15))
+
+		// Each pixel reads only src and writes only its own dst entry, so the rows filter in parallel with the same result.
+		parallelRows(h, func(y0, y1 int) {
+			for y := y0; y < y1; y++ {
+				for x := range w {
+					idx := y*w + x
+					oid := objBuf[idx]
+					c0 := src[idx]
+					if oid == 0 {
+						// Keep sky/background crisp and unblurred.
+						dst[idx] = c0
+						continue
+					}
+					p0 := posBuf[idx]
+					n0 := normBuf[idx]
+					l0 := guide[idx]
+					invTwoSigC := 1.0 / (2.0 * sigmaColor * sigmaColor)
+
+					var sumR, sumG, sumB, wSum float64
+					for ky := -2; ky <= 2; ky++ {
+						ny := y + ky*step
+						if ny < 0 || ny >= h {
+							continue
+						}
+						for kx := -2; kx <= 2; kx++ {
+							nx := x + kx*step
+							if nx < 0 || nx >= w {
+								continue
+							}
+							nIdx := ny*w + nx
+							if objBuf[nIdx] != oid {
+								continue
+							}
+							nDot := float64(n0.Dot(normBuf[nIdx]))
+							if nDot <= 0.1 {
+								continue
+							}
+							wN := math.Pow(nDot, 32)
+							dp := posBuf[nIdx].Sub(p0)
+							distSq := float64(dp.LenSq())
+							planeDist := float64(dp.Dot(n0))
+							wP := math.Exp(-distSq*invTwoSigP - planeDist*planeDist*invTwoSigPlane)
+
+							cq := src[nIdx]
+							dl := guide[nIdx] - l0
+							wC := math.Exp(-(dl * dl) * invTwoSigC)
+
+							wt := kernel[ky+2][kx+2] * wN * wP * wC
+							sumR += float64(cq.X) * wt
+							sumG += float64(cq.Y) * wt
+							sumB += float64(cq.Z) * wt
+							wSum += wt
+						}
+					}
+					if wSum > 1e-12 {
+						inv := 1.0 / wSum
+						dst[idx] = math3d.Vec3{
+							X: float32(sumR * inv),
+							Y: float32(sumG * inv),
+							Z: float32(sumB * inv),
+						}
+					} else {
+						dst[idx] = c0
+					}
+				}
+			}
+		})
+		src, dst = dst, src
+		sigmaColor *= 0.72
+	}
+
+	return src
+}
+
+// denoisePosScale is the world distance the denoise filters measure position differences in: 4% of the scene's bounding diagonal, at least 0.05, or 0.25 without bounds.
+func denoisePosScale(b *scenemodel.Built) float64 {
+	if b != nil {
+		if wb, ok := b.WorldBounds(); ok {
+			if diag := float64(wb.Size().Len()); diag > 0 {
+				return math.Max(0.05, diag*0.04)
+			}
+		}
+	}
+	return 0.25
+}
+
+// clampFireflies returns a copy of src in which every object pixel more than 3x brighter (in luminance) than the average of its same-object 3x3 neighbours, of which it needs at least 4, is scaled down to that bound.
+func clampFireflies(src []math3d.Vec3, objBuf []uint32, w, h int) []math3d.Vec3 {
+	dst := make([]math3d.Vec3, w*h)
 	for y := range h {
 		for x := range w {
 			idx := y*w + x
@@ -160,106 +275,7 @@ func AtrousFilterRadiance(b *scenemodel.Built, src, posBuf, normBuf []math3d.Vec
 			dst[idx] = c
 		}
 	}
-	src, dst = dst, src
-
-	// Scale position tolerance with scene bounds so small and large scenes both preserve crisp geometry edges.
-	posScale := float64(0.25)
-	if b != nil {
-		if wb, ok := b.WorldBounds(); ok {
-			diag := float64(wb.Size().Len())
-			if diag > 0 {
-				posScale = math.Max(0.05, diag*0.04)
-			}
-		}
-	}
-
-	// 5-level À-Trous wavelet filter with 5x5 separable B3-spline kernel weights [1/16, 1/4, 3/8, 1/4, 1/16].
-	k1d := [5]float64{1.0 / 16.0, 1.0 / 4.0, 3.0 / 8.0, 1.0 / 4.0, 1.0 / 16.0}
-	var kernel [5][5]float64
-	for j := range 5 {
-		for i := range 5 {
-			kernel[j][i] = k1d[j] * k1d[i]
-		}
-	}
-
-	// The colour term compares log luminance, so a shadow edge (a brightness ratio) stops the filter however bright the scene is. Its width follows the image's own noise: at low samples per pixel it stays wide enough to smooth, at high samples it narrows and keeps shadow and texture edges that the G-buffer cannot see.
-	sigmaColor := logLumaNoise(src, objBuf, normBuf, w, h) * 3
-	sigmaColor = math.Min(math.Max(sigmaColor, 0.08), 1.5)
-	for level := range 5 {
-		step := 1 << level
-		// The first level compares 3x3 medians, so a lone extreme sample still blends with its surface; later levels read the already smoothed image.
-		guide := logLumaGuide(src, objBuf, normBuf, w, h, level == 0)
-		invTwoSigP := 1.0 / (2.0 * posScale * posScale * float64(step))
-		invTwoSigPlane := 1.0 / (2.0 * (posScale * 0.15) * (posScale * 0.15))
-
-		for y := range h {
-			for x := range w {
-				idx := y*w + x
-				oid := objBuf[idx]
-				c0 := src[idx]
-				if oid == 0 {
-					// Keep sky/background crisp and unblurred.
-					dst[idx] = c0
-					continue
-				}
-				p0 := posBuf[idx]
-				n0 := normBuf[idx]
-				l0 := guide[idx]
-				invTwoSigC := 1.0 / (2.0 * sigmaColor * sigmaColor)
-
-				var sumR, sumG, sumB, wSum float64
-				for ky := -2; ky <= 2; ky++ {
-					ny := y + ky*step
-					if ny < 0 || ny >= h {
-						continue
-					}
-					for kx := -2; kx <= 2; kx++ {
-						nx := x + kx*step
-						if nx < 0 || nx >= w {
-							continue
-						}
-						nIdx := ny*w + nx
-						if objBuf[nIdx] != oid {
-							continue
-						}
-						nDot := float64(n0.Dot(normBuf[nIdx]))
-						if nDot <= 0.1 {
-							continue
-						}
-						wN := math.Pow(nDot, 32)
-						dp := posBuf[nIdx].Sub(p0)
-						distSq := float64(dp.LenSq())
-						planeDist := float64(dp.Dot(n0))
-						wP := math.Exp(-distSq*invTwoSigP - planeDist*planeDist*invTwoSigPlane)
-
-						cq := src[nIdx]
-						dl := guide[nIdx] - l0
-						wC := math.Exp(-(dl * dl) * invTwoSigC)
-
-						wt := kernel[ky+2][kx+2] * wN * wP * wC
-						sumR += float64(cq.X) * wt
-						sumG += float64(cq.Y) * wt
-						sumB += float64(cq.Z) * wt
-						wSum += wt
-					}
-				}
-				if wSum > 1e-12 {
-					inv := 1.0 / wSum
-					dst[idx] = math3d.Vec3{
-						X: float32(sumR * inv),
-						Y: float32(sumG * inv),
-						Z: float32(sumB * inv),
-					}
-				} else {
-					dst[idx] = c0
-				}
-			}
-		}
-		src, dst = dst, src
-		sigmaColor *= 0.72
-	}
-
-	return src
+	return dst
 }
 
 // logLuma is the natural log of c's luminance, floored so black pixels compare as a finite, very dark value.
