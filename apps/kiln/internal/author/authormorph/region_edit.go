@@ -233,11 +233,13 @@ func RegionEditBuilt(b *scenemodel.Built, opts RegionEditOptions) (RegionEditRep
 	for _, p := range parts {
 		rep.VerticesBefore += len(p.mesh.Positions)
 		rep.TrianglesBefore += len(p.tris)
-		edges, err := rgnEmit(p, topo, opts)
-		if err != nil {
-			return rep, err
+		if topo.touches(p) {
+			edges, err := rgnEmit(p, topo, opts)
+			if err != nil {
+				return rep, err
+			}
+			rep.BoundaryEdges += edges
 		}
-		rep.BoundaryEdges += edges
 		rep.VerticesAfter += len(p.mesh.Positions)
 		rep.TrianglesAfter += len(p.mesh.Indices) / 3
 		minsAccumulateBounds(p.mesh.Positions, &p.wm, &bMin, &bMax, &hasBounds)
@@ -249,6 +251,9 @@ func RegionEditBuilt(b *scenemodel.Built, opts RegionEditOptions) (RegionEditRep
 		lt, err := rgnBuildTopo([]*rgnPart{lp}, opts)
 		if err != nil {
 			return rep, err
+		}
+		if !lt.touches(lp) {
+			continue
 		}
 		if _, err := rgnEmit(lp, lt, opts); err != nil {
 			return rep, err
@@ -361,7 +366,7 @@ func rgnBuildTopo(parts []*rgnPart, opts RegionEditOptions) (*rgnTopo, error) {
 	return t, nil
 }
 
-// rgnWeld merges positions within a tiny share of the mesh's size and returns each input's welded index, appending the welded positions to out.
+// rgnWeld merges positions that lie within a tolerance of each other on every axis and returns each input's welded index, appending the welded positions to out. The tolerance is a tiny share of the mesh's size, raised to a few float32 steps of its largest coordinate so seam vertices of parts under different node transforms still meet, and each point is compared with the welded points of its own and the 26 neighbouring grid cells, so two points a rounding step apart weld even when they round into different cells.
 func rgnWeld(pos [][3]float64, out *[][3]float64) []int {
 	weld := make([]int, len(pos))
 	if len(pos) == 0 {
@@ -373,12 +378,19 @@ func rgnWeld(pos [][3]float64, out *[][3]float64) []int {
 			lo[a], hi[a] = min(lo[a], p[a]), max(hi[a], p[a])
 		}
 	}
-	cell := max(faceSelLen(faceSelSub(hi, lo))*1e-7, 1e-9)
+	extent := 0.0
+	for a := range 3 {
+		extent = max(extent, math.Abs(lo[a]), math.Abs(hi[a]))
+	}
+	cell := max(faceSelLen(faceSelSub(hi, lo))*1e-7, extent*rgnWeldFloatSteps, 1e-9)
 	seen := map[[3]int64]int{}
 	for i, p := range pos {
 		k := [3]int64{int64(math.Round(p[0] / cell)), int64(math.Round(p[1] / cell)), int64(math.Round(p[2] / cell))}
 		w, ok := seen[k]
 		if !ok {
+			w = rgnWeldNear(seen, *out, k, p, cell)
+		}
+		if w < 0 {
 			w = len(*out)
 			seen[k] = w
 			*out = append(*out, p)
@@ -386,6 +398,29 @@ func rgnWeld(pos [][3]float64, out *[][3]float64) []int {
 		weld[i] = w
 	}
 	return weld
+}
+
+// rgnWeldFloatSteps is four float32 epsilons: the share of a coordinate's magnitude by which two transforms of the same point may differ.
+const rgnWeldFloatSteps = 4 * 0x1p-23
+
+// rgnWeldNear returns the lowest welded index in the cells around k whose position is within cell of p on every axis, or -1.
+func rgnWeldNear(seen map[[3]int64]int, welded [][3]float64, k [3]int64, p [3]float64, cell float64) int {
+	best := -1
+	for dx := int64(-1); dx <= 1; dx++ {
+		for dy := int64(-1); dy <= 1; dy++ {
+			for dz := int64(-1); dz <= 1; dz++ {
+				w, ok := seen[[3]int64{k[0] + dx, k[1] + dy, k[2] + dz}]
+				if !ok || (best >= 0 && w >= best) {
+					continue
+				}
+				q := welded[w]
+				if math.Abs(q[0]-p[0]) <= cell && math.Abs(q[1]-p[1]) <= cell && math.Abs(q[2]-p[2]) <= cell {
+					best = w
+				}
+			}
+		}
+	}
+	return best
 }
 
 // components numbers the selected triangles' regions in order of their first triangle: edge-connected patches, or one per triangle when individual.
@@ -517,6 +552,16 @@ func (t *rgnTopo) offsets(opts RegionEditOptions) {
 		}
 		t.offset[k] = faceSelAdd(t.offset[k], faceSelScale(m, opts.Width/max(minDot, rgnMinMiter)))
 	}
+}
+
+// touches reports whether t selected any of p's triangles; a part it did not touch is left exactly as it was, tangents and morph targets included.
+func (t *rgnTopo) touches(p *rgnPart) bool {
+	for _, c := range t.comp[p.tbase : p.tbase+len(p.tris)] {
+		if c >= 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // rgnEmit rewrites p's mesh: unselected triangles keep their vertices, selected ones get moved copies, and each region outline edge gets a wall (extrude) or ring quad (inset). It returns the number of outline edges it joined.
