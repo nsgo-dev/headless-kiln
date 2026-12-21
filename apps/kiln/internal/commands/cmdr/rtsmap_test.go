@@ -172,6 +172,23 @@ func TestRtsmapUsage(t *testing.T) {
 	}
 }
 
+// TestRtsmapNonFiniteMarkerFails checks that a marker whose world position overflows, under a parent of finite but huge scale, fails the command instead of panicking.
+func TestRtsmapNonFiniteMarkerFails(t *testing.T) {
+	dir := t.TempDir()
+	var b strings.Builder
+	b.WriteString("version: 4\nname: arena\nlayers:\n  - name: world\n    objects:\n")
+	b.WriteString(rtsmapBox("ground", [3]float64{0, -1, 0}, &[3]float64{12, 0, 8}))
+	b.WriteString("      - id: big\n        scaleX: 3e38\n        rotY: 0.5\n        children:\n          - id: start_nan\n            x: 2\n")
+	level := filepath.Join(dir, "arena.scene.yaml")
+	if err := os.WriteFile(level, []byte(b.String()), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	doc, code := runRtsmap(t, level, "-o", dir)
+	if code != ExitFailed || doc.OK || !strings.Contains(doc.Error, "start_nan has a non-finite position") {
+		t.Errorf("exit %d ok %v error %q", code, doc.OK, doc.Error)
+	}
+}
+
 func TestRtsmapNavmesh(t *testing.T) {
 	dir := t.TempDir()
 	level := writeRTSLevel(t, dir)

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"math"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/fog"
@@ -399,6 +400,17 @@ func TestOptionsValidate(t *testing.T) {
 	o.Cell = 0.001
 	if _, err := Build(propsLevel(), o); err == nil {
 		t.Error("a grid over MaxCells builds")
+	}
+}
+
+// TestNonFiniteMarkerFails checks that a marker at NaN or ±Inf fails the build rather than turning the grid bounds into NaN and panicking.
+func TestNonFiniteMarkerFails(t *testing.T) {
+	for _, pos := range [][3]float64{{math.NaN(), 0, 1}, {1, 0, math.Inf(1)}, {math.Inf(-1), 0, 1}} {
+		in := propsLevel()
+		in.Markers = append(in.Markers, Marker{Name: "start_bad", Kind: KindStart, Pos: pos})
+		if _, err := Build(in, DefaultOptions()); err == nil || !strings.Contains(err.Error(), "start_bad has a non-finite position") {
+			t.Errorf("marker at %v: error %v", pos, err)
+		}
 	}
 }
 
