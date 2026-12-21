@@ -2,16 +2,21 @@ package sceneclothproxy
 
 import (
 	"math"
+	"reflect"
 	"strings"
 	"testing"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemeshops"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/project/sceneproject"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevetclinic"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
+	"go.yaml.in/yaml/v3"
 )
 
 func TestVertexGroupMasks(t *testing.T) {
@@ -435,5 +440,258 @@ func TestModifierStackAllTypes(t *testing.T) {
 	}
 	if len(rep.Steps) != len(spec.Modifiers) || rep.AfterTriangles == 0 {
 		t.Fatalf("unexpected report: %+v", rep)
+	}
+}
+
+func parseStack(t *testing.T, doc string) *ModifierStackSpec {
+	t.Helper()
+	spec, err := ParseModifierStackYAML([]byte(doc))
+	if err != nil {
+		t.Fatalf("parse stack: %v\n%s", err, doc)
+	}
+	return spec
+}
+
+func TestModifierStackAttributeMaskRestrictsLaterSteps(t *testing.T) {
+	spec := parseStack(t, `vertexGroups:
+  right: {type: box, min: [0.1, -1, -2], max: [2, 1, 2]}
+modifiers:
+  - type: attribute
+    attribute: {name: right, op: read, source: "group:right"}
+  - type: attribute
+    attribute: {name: left, op: math, math: invert, a: right}
+  - type: warp
+    mask: attr:left
+    warp: {from: [0, 0, 0], to: [0, 1, 0]}
+`)
+	b := hookScene(t, math3d.Vec3{}, math3d.Vec3{X: 5})
+	rep, err := ApplyModifierStack(b, spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a := rep.Steps[1].Attribute; a == nil || a.Name != "left" || a.Min != 0 || a.Max != 1 || a.Vertices != 81 {
+		t.Fatalf("left attribute report = %+v", a)
+	}
+	if rep.Steps[2].Mask != "attr:left" {
+		t.Fatalf("warp mask label = %q, want attr:left", rep.Steps[2].Mask)
+	}
+	for v, p := range hookGrid(8).Positions {
+		got := b.Drawables[0].Parts[0].Mesh.Positions[v]
+		want := float32(1)
+		if p.X >= 0.1 {
+			want = 0
+		}
+		if math.Abs(float64(got.Y-want)) > 1e-6 {
+			t.Fatalf("vertex %d at %v: y %v, want %v", v, p, got.Y, want)
+		}
+	}
+}
+
+func TestModifierStackAttributeStepMaskBlends(t *testing.T) {
+	spec := parseStack(t, `modifiers:
+  - type: attribute
+    attribute: {name: w, op: set, value: 0.25}
+  - type: attribute
+    mask: {type: box, min: [0.1, -1, -2], max: [2, 1, 2]}
+    attribute: {name: w, op: set, value: 1}
+`)
+	b := hookScene(t, math3d.Vec3{}, math3d.Vec3{})
+	attrs := attributeStore{}
+	for _, step := range spec.Modifiers {
+		mask, err := resolveMask(spec, step.Mask, attrs)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := applyAttributeStep(b, spec, *step.Attribute, mask, attrs); err != nil {
+			t.Fatal(err)
+		}
+	}
+	vals := attrs["w"][attrKey{b.Drawables[0], 0}]
+	for v, p := range hookGrid(8).Positions {
+		want := 0.25
+		if p.X >= 0.1 {
+			want = 1
+		}
+		if vals[v] != want {
+			t.Fatalf("vertex %d at %v: w %v, want %v", v, p, vals[v], want)
+		}
+	}
+}
+
+func TestModifierStackAttributeMath(t *testing.T) {
+	for _, tc := range []struct {
+		fn   string
+		a, b float64
+		want float64
+	}{
+		{"add", 0.5, 2, 2.5}, {"subtract", 0.5, 2, -1.5}, {"multiply", 0.5, 2, 1}, {"divide", 1, 4, 0.25}, {"divide", 1, 0, 0},
+		{"min", 0.5, 2, 0.5}, {"max", 0.5, 2, 2}, {"power", 2, 3, 8}, {"power", -2, 0.5, 0},
+		{"invert", 0.25, 0, 0.75}, {"abs", -3, 0, 3}, {"clamp", 1.5, 0, 1},
+	} {
+		if got := attrMath(tc.fn, tc.a, []float64{tc.b}, 0); got != tc.want {
+			t.Errorf("%s(%v, %v) = %v, want %v", tc.fn, tc.a, tc.b, got, tc.want)
+		}
+	}
+}
+
+func TestModifierStackAttributeCaptureMatchesVColor(t *testing.T) {
+	for _, tc := range []struct {
+		op    AttributeOp
+		field scenevetclinic.VColorField
+	}{{AttrCurvature, scenevetclinic.VColorCurvature}, {AttrAO, scenevetclinic.VColorAO}} {
+		mesh := makeSplitCubeMesh(0.5)
+		b := wrapSinglePartBuilt(mesh, nil, nil)
+		attrs := attributeStore{}
+		a := AttributeSpec{Name: "f", Op: tc.op, Samples: 16}
+		if _, err := applyAttributeStep(b, &ModifierStackSpec{}, a, nil, attrs); err != nil {
+			t.Fatalf("%s: %v", tc.op, err)
+		}
+		ref := wrapSinglePartBuilt(makeSplitCubeMesh(0.5), nil, nil)
+		if _, err := sceneproject.BakeVertexColors(ref, scenevetclinic.VColorOptions{Channels: scenevetclinic.VColorChannels{R: tc.field}, Samples: 16}); err != nil {
+			t.Fatalf("%s vcolor: %v", tc.op, err)
+		}
+		got := attrs["f"][attrKey{b.Drawables[0], 0}]
+		cols := ref.Drawables[0].Parts[0].VertexColors
+		if len(got) != len(cols) {
+			t.Fatalf("%s: %d values, want %d", tc.op, len(got), len(cols))
+		}
+		for v := range got {
+			if float32(got[v]) != cols[v].X {
+				t.Fatalf("%s vertex %d = %v, vcolor writes %v", tc.op, v, got[v], cols[v].X)
+			}
+		}
+	}
+}
+
+func TestModifierStackAttributeNoiseAndDistance(t *testing.T) {
+	capture := func(a AttributeSpec) []float64 {
+		t.Helper()
+		b := hookScene(t, math3d.Vec3{}, math3d.Vec3{X: 5})
+		attrs := attributeStore{}
+		if _, err := applyAttributeStep(b, &ModifierStackSpec{}, a, nil, attrs); err != nil {
+			t.Fatalf("%s: %v", a.Op, err)
+		}
+		return attrs[a.Name][attrKey{b.Drawables[0], 0}]
+	}
+	for _, kind := range []scenemesh.DisplaceKind{"", scenemesh.DisplaceVoronoi, scenemesh.DisplaceWave} {
+		a := AttributeSpec{Name: "n", Op: AttrNoise, Kind: kind, Scale: 3, Seed: 7}
+		first, second := capture(a), capture(a)
+		lo, hi := math.Inf(1), math.Inf(-1)
+		for v := range first {
+			if first[v] != second[v] {
+				t.Fatalf("noise %q vertex %d differs between runs: %v, %v", kind, v, first[v], second[v])
+			}
+			lo, hi = min(lo, first[v]), max(hi, first[v])
+		}
+		if lo < 0 || hi > 1 || hi-lo < 0.05 {
+			t.Fatalf("noise %q spans [%v, %v], want a spread inside [0, 1]", kind, lo, hi)
+		}
+	}
+	maxDist := 6.0
+	d := capture(AttributeSpec{Name: "d", Op: AttrDistance, Target: "Empty", MinDist: 4, MaxDist: &maxDist})
+	for v, p := range hookGrid(8).Positions {
+		dist := math.Hypot(float64(p.X)-5, float64(p.Z))
+		want := scenecore1.Clamp01((dist - 4) / 2)
+		if math.Abs(d[v]-want) > 1e-5 {
+			t.Fatalf("distance vertex %d at %v = %v, want %v", v, p, d[v], want)
+		}
+	}
+}
+
+func TestModifierStackAttributeAfterTopologyChange(t *testing.T) {
+	spec := parseStack(t, `modifiers:
+  - type: attribute
+    attribute: {name: w, op: set, value: 1}
+  - type: subdivide
+  - type: smooth
+    mask: attr:w
+`)
+	b := wrapSinglePartBuilt(makeSharedCubeMesh(0.5), nil, nil)
+	if _, err := ApplyModifierStack(b, spec); err == nil || !strings.Contains(err.Error(), "capture it after that step") {
+		t.Fatalf("stale attribute: err %v", err)
+	}
+}
+
+func TestModifierStackAttributeAndEngineValidation(t *testing.T) {
+	for _, tc := range []struct {
+		doc, want string
+	}{
+		{"modifiers:\n  - type: smooth\n    mask: attr:nope\n", "no earlier enabled attribute step captures"},
+		{"modifiers:\n  - type: attribute\n    enabled: false\n    attribute: {name: w, op: set}\n  - type: smooth\n    mask: attr:w\n", "no earlier enabled attribute step captures"},
+		{"modifiers:\n  - type: smooth\n    mask: \"attr:\"\n", "must name an attribute"},
+		{"modifiers:\n  - type: smooth\n    attribute: {name: w, op: set}\n", "goes with type: attribute"},
+		{"modifiers:\n  - type: bevel\n    remesh: {}\n", "goes with type: remesh"},
+		{"modifiers:\n  - type: attribute\n", "attribute block"},
+		{"modifiers:\n  - type: attribute\n    attribute: {name: 1w, op: set}\n", "attribute name"},
+		{"modifiers:\n  - type: attribute\n    attribute: {name: w, op: blur}\n", "op must be"},
+		{"modifiers:\n  - type: attribute\n    attribute: {name: w, op: math, math: add, a: 1}\n", "b:"},
+		{"modifiers:\n  - type: attribute\n    attribute: {name: w, op: math, math: invert, a: other}\n", "captures \"other\""},
+		{"modifiers:\n  - type: attribute\n    attribute: {name: w, op: read, source: \"group:none\"}\n", "unknown vertex group"},
+		{"modifiers:\n  - type: attribute\n    attribute: {name: w, op: ao, samples: 4}\n", "samples"},
+		{"modifiers:\n  - type: attribute\n    attribute: {name: w, op: distance}\n", "target"},
+		{"modifiers:\n  - type: attribute\n    attribute: {name: w, op: set}\n  - type: laplacian\n    anchor: attr:w\n    handle: {type: sphere, radius: 1}\n", "can only be a step's mask"},
+		{"modifiers:\n  - type: bevel\n    mask: {type: sphere, radius: 1}\n", "mask is only supported"},
+		{"modifiers:\n  - type: boolean\n", "boolean block with cutter"},
+		{"modifiers:\n  - type: scatter\n    scatter: {count: 3}\n", "scatter block with instances"},
+	} {
+		if _, err := ParseModifierStackYAML([]byte(tc.doc)); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%q: err %v, want %q", tc.doc, err, tc.want)
+		}
+	}
+	spec := parseStack(t, "modifiers:\n  - type: bevel\n")
+	if _, err := ApplyModifierStack(wrapSinglePartBuilt(makeSharedCubeMesh(0.5), nil, nil), spec); err == nil || !strings.Contains(err.Error(), "needs the engines") {
+		t.Fatalf("engine step without engine: err %v", err)
+	}
+}
+
+func TestModifierStackYAMLRoundTrip(t *testing.T) {
+	doc := `vertexGroups:
+  top: {type: height, minY: 0.5, maxY: 1}
+modifiers:
+  - type: attribute
+    attribute: {name: wear, op: curvature}
+  - type: attribute
+    mask: top
+    attribute: {name: wear2, op: math, math: multiply, a: wear, b: "2"}
+  - type: displace
+    mask: attr:wear2
+    strength: 0.1
+  - type: wave
+    height: 0.2
+    offset: 0.5
+  - type: array
+    count: 2
+    offset: [1, 0, 0]
+  - type: smooth
+    mask: {type: sphere, radius: 1}
+  - type: boolean
+    boolean: {cutter: cutter.glb, op: union, offset: [0, 1, 0], autoUV: false}
+  - type: bevel
+    bevel: {width: 0.05, segments: 3, fillRim: false}
+  - type: remesh
+    enabled: false
+    remesh: {resolution: 32, smooth: 0}
+  - type: wireframe
+    wireframe: {thickness: 0.01, sides: 4}
+  - type: catmull_clark
+    catmullClark: {levels: 2, creaseAngle: 40}
+  - type: scatter
+    scatter: {instances: [rock.glb, tree.glb], weights: [1, 2], count: 20, seed: 4, scaleRange: [0.5, 1.5], yawRandom: false}
+`
+	spec := parseStack(t, doc)
+	out, err := yaml.Marshal(spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again := parseStack(t, string(out))
+	if !reflect.DeepEqual(spec, again) {
+		t.Fatalf("stack changed on a round trip:\n%s", out)
+	}
+	out2, err := yaml.Marshal(again)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(out) != string(out2) {
+		t.Fatalf("second round trip wrote\n%s\nwant\n%s", out2, out)
 	}
 }
