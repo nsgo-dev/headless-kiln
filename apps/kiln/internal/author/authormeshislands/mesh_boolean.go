@@ -43,17 +43,17 @@ func isBooleanCutFaceTag(tag string) bool {
 	return tag == boolTagCutter || tag == "inner"
 }
 
-// ParseMeshBooleanOp validates a boolean operation name. Empty defaults to difference.
+// ParseMeshBooleanOp validates a boolean operation name. Empty defaults to difference, and subtract is another name for it.
 func ParseMeshBooleanOp(s string) (MeshBooleanOp, error) {
 	switch MeshBooleanOp(strings.ToLower(strings.TrimSpace(s))) {
-	case "", MeshBooleanDifference:
+	case "", MeshBooleanDifference, "subtract":
 		return MeshBooleanDifference, nil
 	case MeshBooleanUnion:
 		return MeshBooleanUnion, nil
 	case MeshBooleanIntersect:
 		return MeshBooleanIntersect, nil
 	default:
-		return "", fmt.Errorf("unknown boolean op %q (want difference, union or intersect)", s)
+		return "", fmt.Errorf("unknown boolean op %q (want difference, subtract, union or intersect)", s)
 	}
 }
 
