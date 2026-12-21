@@ -280,12 +280,18 @@ func TestMoveAboveGround(t *testing.T) {
 		if tc.o.Kind == GaitSwim || tc.o.Kind == GaitTread {
 			floor = 0.05
 		}
-		for j := range c.frames[0] {
-			for f, fr := range c.frames {
-				if y := fr[j].Pos.Y; y < floor {
-					t.Errorf("%s: %s at %.3f m on frame %d, below %.2f", tc.name, c.rp.Rig.BoneName(j), y, f, floor)
-					break
-				}
+		assertAboveGround(t, tc.name, c.rp, c.frames, floor)
+	}
+}
+
+// assertAboveGround fails for each joint of the global frames of rp's rig that falls below floor on some frame, naming the first such frame.
+func assertAboveGround(t *testing.T, label string, rp *animclipedit.RigPose, frames [][]math3d.Transform, floor float32) {
+	t.Helper()
+	for j := range frames[0] {
+		for f, fr := range frames {
+			if y := fr[j].Pos.Y; y < floor {
+				t.Errorf("%s: %s at %.3f m on frame %d, below %.2f", label, rp.Rig.BoneName(j), y, f, floor)
+				break
 			}
 		}
 	}
