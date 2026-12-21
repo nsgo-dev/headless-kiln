@@ -88,8 +88,9 @@ func TestLineupFlagsTheLookalikes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
 	cfg, err := png.DecodeConfig(f)
+	// Close before the next run renames its output over this file, which Windows refuses while the file is open.
+	f.Close()
 	if err != nil {
 		t.Fatal(err)
 	}
