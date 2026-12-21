@@ -1,6 +1,6 @@
 ---
 title: 快速开始
-description: 安装 kiln，渲染鹈鹕示例，在窗口中预览，并通过 MCP 连接智能体。
+description: 安装 kiln 及其智能体技能，渲染鹈鹕示例，在窗口中预览，并通过 MCP 连接智能体。
 group: 入门
 order: 10
 ---
@@ -11,6 +11,19 @@ Kiln 需要 [`apps/kiln/go.mod`](../../../apps/kiln/go.mod) 中声明的 Go 版�
 cd apps/kiln
 go install ./cmd/kiln
 ```
+
+## 安装智能体技能
+
+Claude Code、Codex 等智能体只从各自的技能目录加载技能，所以 PATH 上有 `kiln` 并不能让它们学会 Kiln 的工作流程。为两者安装技能：
+
+```sh
+kiln skill -install claude,codex
+```
+
+- 它把技能写成 `~/.claude/skills` 和 `~/.codex/skills` 中名为 `kiln` 的目录；设置了 `$CLAUDE_CONFIG_DIR` 和 `$CODEX_HOME` 时改写到它们下面，并打印写入的文件。
+- `agents` 安装到 `~/.agents/skills`，给出路径则安装到该技能目录。
+- 升级 Kiln 后重新运行：它整体替换旧副本，使技能始终与 PATH 上二进制的命令一致。不是 Kiln 技能的 `kiln` 目录不会被替换。
+- `kiln skill` 打印同一份 `SKILL.md`，不安装。
 
 ## 安装预览窗口
 

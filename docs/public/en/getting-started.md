@@ -1,6 +1,6 @@
 ---
 title: Get started
-description: Install kiln, render the pelican example, preview it in a window and connect an agent over MCP.
+description: Install kiln and its agent skill, render the pelican example, preview it in a window and connect an agent over MCP.
 group: Get started
 order: 10
 ---
@@ -11,6 +11,19 @@ Kiln requires the Go version in [`apps/kiln/go.mod`](../../../apps/kiln/go.mod).
 cd apps/kiln
 go install ./cmd/kiln
 ```
+
+## Install the agent skill
+
+Claude Code, Codex and similar agents only load skills from their own skills directories, so a `kiln` on the PATH alone does not teach them the Kiln workflow. Install the skill for both:
+
+```sh
+kiln skill -install claude,codex
+```
+
+- It writes the skill as a directory named `kiln` in `~/.claude/skills` and `~/.codex/skills`, or under `$CLAUDE_CONFIG_DIR` and `$CODEX_HOME` when they are set, and prints the files it wrote.
+- `agents` installs it in `~/.agents/skills`, and a path installs it in that skills directory.
+- Re-run it after upgrading Kiln: it replaces the earlier copy as a whole, so the skill always matches the commands of the binary on the PATH. It refuses to replace a `kiln` directory that is not a Kiln skill.
+- `kiln skill` prints the same `SKILL.md` without installing it.
 
 ## Install the preview window
 

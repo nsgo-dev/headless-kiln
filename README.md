@@ -46,6 +46,14 @@ cd apps/kiln
 go install ./cmd/kiln
 ```
 
+Claude Code, Codex and similar agents only load skills from their own skills directories, so install the agent skill that teaches the Kiln workflow there, and re-run the command after every upgrade so the skill matches the binary:
+
+```sh
+kiln skill -install claude,codex
+```
+
+`agents` installs it in `~/.agents/skills`, and a path installs it in that skills directory.
+
 `kiln preview` shows models and scenes in `kiln-preview`, a desktop viewer built with NSGo that needs a display. Install it next to `kiln`, from the same clone:
 
 ```sh

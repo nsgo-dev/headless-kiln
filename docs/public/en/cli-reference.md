@@ -12020,13 +12020,15 @@ kiln tilemap3d [flags] <map.tmx | map.tmj | map.ldtk>
 
 ## kiln skill
 
-Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present.
+Print the agent skill (SKILL.md) that teaches the Kiln workflow end to end: author or import, check, review, match concept pictures, bake, rig, animate, export and present; -install writes it where Claude Code, Codex and other agents load skills from.
 
 ```sh
-kiln skill
+kiln skill [flags]
 ```
 
-No flags.
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-install dirs` |  | install the skill as a directory named kiln in each of the comma-separated skills dirs, replacing the copy an earlier kiln installed, and print the files it wrote: claude (Claude Code, $CLAUDE\_CONFIG\_DIR/skills or ~/.claude/skills), codex (Codex, $CODEX\_HOME/skills or ~/.codex/skills), agents (~/.agents/skills) or a directory path (./claude for a directory named like a target); re-run it after upgrading kiln |
 
 ## kiln airport
 
