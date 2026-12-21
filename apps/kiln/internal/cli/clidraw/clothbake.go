@@ -3,9 +3,11 @@ package clidraw
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -236,8 +238,8 @@ func defineClothBake(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 		// writeBody reports the clip the cloth followed in the text output.
 		writeBody := func(w io.Writer) {
 			if res.Body != nil {
-				fmt.Fprintf(w, "clothbake: followed clip %q of the body (%d frames, %d capsules, pins on %s, max penetration %.4g m)\n",
-					res.Body.Clip, res.Stats.Frames, res.Body.Capsules, strings.Join(res.Body.PinJoints, ","), res.Body.MaxPenetration)
+				fmt.Fprintf(w, "clothbake: followed clip %q of the body (%d frames, %d capsules, pins on %s, max penetration %.4g m, skin outside capsules %.4g m)\n",
+					res.Body.Clip, res.Stats.Frames, res.Body.Capsules, strings.Join(res.Body.PinJoints, ","), res.Body.MaxPenetration, res.Body.SkinOutside)
 			}
 		}
 
@@ -246,7 +248,23 @@ func defineClothBake(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 			if err != nil {
 				return fmt.Errorf("clothbake: read the morph bake back: %w", err)
 			}
-			data, rep, err := authorbuild.ExportAlembic(msc.Built, authorbuild.AlembicExportOptions{FPS: fps, Space: "object"})
+			abcOpts := authorbuild.AlembicExportOptions{FPS: fps, Space: "object"}
+			if body != nil {
+				// Alembic samples at a uniform rate, so frame i at i/fps holds the cloth's frame i, and the last frame the cloth at the clip's end.
+				poser, err := sceneclothproxy.NewClipPoser(msc.Built, "")
+				if err == nil && poser == nil {
+					err = errors.New("it has no clip")
+				}
+				if err != nil {
+					return fmt.Errorf("clothbake: read the morph bake back: %w", err)
+				}
+				defer poser.Restore()
+				abcOpts.Duration = float64(len(body.Times)-1) / float64(fps)
+				abcOpts.Pose = func(t float64) {
+					poser.Pose(body.Times[min(len(body.Times)-1, int(math.Round(t*float64(fps))))])
+				}
+			}
+			data, rep, err := authorbuild.ExportAlembic(msc.Built, abcOpts)
 			if err != nil {
 				return err
 			}
