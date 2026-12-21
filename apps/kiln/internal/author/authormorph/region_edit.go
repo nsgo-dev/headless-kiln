@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchair"
@@ -112,6 +113,8 @@ type rgnPart struct {
 	tris  [][3]uint32
 	vbase int
 	tbase int
+	// shown holds the edited positions at the default morph weights when the mesh was turned back into its morph base, for the report's bounds.
+	shown []math3d.Vec3
 }
 
 // rgnTopo is the selection and region structure over the welded mesh of a set of parts.
@@ -242,7 +245,11 @@ func RegionEditBuilt(b *scenemodel.Built, opts RegionEditOptions) (RegionEditRep
 		}
 		rep.VerticesAfter += len(p.mesh.Positions)
 		rep.TrianglesAfter += len(p.mesh.Indices) / 3
-		minsAccumulateBounds(p.mesh.Positions, &p.wm, &bMin, &bMax, &hasBounds)
+		shown := p.mesh.Positions
+		if p.shown != nil {
+			shown = p.shown
+		}
+		minsAccumulateBounds(shown, &p.wm, &bMin, &bMax, &hasBounds)
 	}
 	for _, l := range lods {
 		p := &l.d.Parts[l.pi]
@@ -721,24 +728,36 @@ func (b *rgnBuffer) write(p *rgnPart, idx []uint32, hasNorm bool) error {
 		cp.Weights = rgnGather(cp.Weights, n, src)
 		*p.skin = &cp
 	}
+	// A coarser detail level's own morph targets are not rebuilt on its edited mesh, as NSGo Game offers no way to give a level its own (https://github.com/nsgo-dev/nsgo-game/issues/4080).
+	var targets []scenemodel.MorphTarget
+	var weights, posedAt []float32
+	if !p.lod && p.d != nil {
+		targets = p.d.MorphTargets(p.pi)
+		weights = p.d.MorphWeights()
+		if len(targets) > 0 && rgnPosedAtWeights(p.d, p.pi, weights) {
+			posedAt = weights
+		}
+	}
 	hadTan := len(m.Tangents) == n && n > 0
 	*m = out
-	if hadTan {
-		minsRefreshTangents(m)
-	}
-	// A coarser detail level's own morph targets are not rebuilt on its edited mesh, as NSGo Game offers no way to give a level its own (https://github.com/nsgo-dev/nsgo-game/issues/4080).
-	if p.lod || p.d == nil {
+	if len(targets) == 0 {
+		if hadTan {
+			minsRefreshTangents(m)
+		}
 		return nil
 	}
 	// Morph targets are rebuilt on the new vertices, each taking its source vertex's deltas, so a moved face or a wall corner follows the expression of the corner it came from; SetMorphTargets also rebases the targets on the edited mesh, which keeping the old targets would not.
-	targets := p.d.MorphTargets(p.pi)
-	if len(targets) == 0 {
-		return nil
-	}
-	weights := p.d.MorphWeights()
 	for ti := range targets {
 		targets[ti].Positions = rgnGather(targets[ti].Positions, n, src)
 		targets[ti].Normals = rgnGather(targets[ti].Normals, n, src)
+	}
+	// SetMorphTargets takes the mesh as the base shape at zero weights, so a mesh that holds the shape at the model's default weights (glTF mesh.weights) first sheds their deltas, or the restored weights would apply them a second time.
+	if posedAt != nil {
+		p.shown = slices.Clone(m.Positions)
+		rgnUnpose(m, targets, posedAt)
+	}
+	if hadTan {
+		minsRefreshTangents(m)
 	}
 	if err := p.d.SetMorphTargets(p.pi, targets); err != nil {
 		return fmt.Errorf("region edit: morph targets of %q part %d: %w", p.d.Object, p.pi, err)
@@ -749,6 +768,44 @@ func (b *rgnBuffer) write(p *rgnPart, idx []uint32, hasNorm bool) error {
 		}
 	}
 	return nil
+}
+
+// rgnPosedAtWeights reports whether part pi of d holds its shape at d's current morph weights, some of them non-zero, as a part loaded from a glTF mesh with non-zero mesh.weights does, rather than its morph base, as a part given its targets by SetMorphTargets does. A part whose weights were changed after loading reads as its base, since NSGo Game does not expose the weights it was built at.
+func rgnPosedAtWeights(d *scenemodel.Drawable, pi int, weights []float32) bool {
+	if !slices.ContainsFunc(weights, func(w float32) bool { return w != 0 }) {
+		return false
+	}
+	// A copy without the skin poses only the morph, which is what Mesh holds.
+	rigid := *d
+	rigid.Skin = nil
+	posed, _ := rigid.PosedMesh(pi)
+	return slices.Equal(posed.Positions, d.Parts[pi].Mesh.Positions)
+}
+
+// rgnUnpose turns m, a shape at weights of targets, into its morph base: each position less its weighted deltas and, where the targets move normals, each normal less its weighted normal deltas, renormalized.
+func rgnUnpose(m *render3d.Mesh, targets []scenemodel.MorphTarget, weights []float32) {
+	normals := false
+	for ti, w := range weights {
+		if w == 0 || ti >= len(targets) {
+			continue
+		}
+		for i, dp := range targets[ti].Positions {
+			m.Positions[i] = m.Positions[i].Sub(dp.Scale(w))
+		}
+		if len(targets[ti].Normals) == len(m.Normals) && len(m.Normals) > 0 {
+			normals = true
+			for i, dn := range targets[ti].Normals {
+				m.Normals[i] = m.Normals[i].Sub(dn.Scale(w))
+			}
+		}
+	}
+	if normals {
+		for i, nv := range m.Normals {
+			if nv.Len() > 0 {
+				m.Normals[i] = nv.Norm()
+			}
+		}
+	}
 }
 
 func rgnGather[T any](in []T, n int, src []int) []T {
