@@ -131,7 +131,7 @@ func defineBakemaps(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 	fs.Float64Var(&bevelSharp, "bevel-sharp-angle", 0, "bevel only edges whose faces meet at more than this many `degrees` (0 rounds every edge; needs -bevel-radius)")
 	fs.StringVar(&setsMode, "sets", "", "bake one texture set per low-poly `mode`: material (one per material) or udim (one per UDIM tile, its UVs moved into 0..1), each with its own <set>_<map> maps and a low-poly material keeping the alpha mode and sidedness of the high-poly materials it samples")
 	fs.StringVar(&setSizeSpec, "set-size", "", "comma-separated `name=size` texel sizes of texture sets (material names or UDIM tiles, e.g. body=2048,hair=1024 or 1001=2048) overriding -size; needs -sets")
-	fs.StringVar(&device, "device", rendercore.DeviceAuto, "`device` that traces the bake's rays: auto (gpu when there is one, else cpu, recorded as deviceFallback), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; maps match cpu ones but for under 0.1% of texels; fails where there is none) or cpu (bit-exact per GOARCH). -preview always renders on the cpu")
+	fs.StringVar(&device, "device", rendercore.DeviceCPU, "`device` that traces the bake's rays: cpu (bit-exact per GOARCH, so the maps are the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, and its maps match cpu ones but for under 0.1% of texels; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). -preview always renders on the cpu")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {

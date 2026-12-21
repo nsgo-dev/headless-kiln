@@ -30,7 +30,7 @@ The GPU path tracer must reproduce the CPU's decisions exactly, so it never cons
 
 ## Bake devices
 
-`bakemaps -device` traces the bake's rays where `sceneassembly.BakeMapsOptions.Device` says, opening the hardware GPU through `rendercore.OpenPathDevice` as path tracing does.
+`bakemaps -device` (default `cpu`, as for other commands whose output ships as a game asset) traces the bake's rays where `sceneassembly.BakeMapsOptions.Device` says, opening the hardware GPU through `rendercore.OpenPathDevice` as path tracing does.
 
 - One texel's code runs on the CPU either way: its queries go through a `bakeTracer`, which on `cpu` traverses the float64 BVH directly, so `cpu` maps stay bit-exact.
 - On the GPU, a fragment shader traverses a float32 copy of the BVH, one ray per fragment, with slack on boxes, ray intervals and barycentrics. It returns only the triangle it picks.
