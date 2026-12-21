@@ -1124,7 +1124,6 @@ var (
 	MeshwindturbineCommand      = cliassemble2.FromKit(meshwi.MeshwindturbineCommand)
 	MeshwinepressCommand        = cliassemble2.FromKit(meshwi.MeshwinepressCommand)
 	MeshwinerackCommand         = cliassemble2.FromKit(meshwi.MeshwinerackCommand)
-	MeshwireframeCommand        = cliassemble2.FromKit(meshwi.MeshwireframeCommand)
 	MeshwizarddeskCommand       = cliassemble2.FromKit(meshwi.MeshwizarddeskCommand)
 	MeshwoodstoveCommand        = cliassemble2.FromKit(meshwo.MeshwoodstoveCommand)
 	MeshworkbenchCommand        = cliassemble2.FromKit(meshwo.MeshworkbenchCommand)

@@ -47,6 +47,8 @@ func defineWire(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		skipDiagonals bool
 		minAngle      float64
 		joints        bool
+		jointScale    float64
+		boundaryOnly  bool
 		replace       bool
 		colorHex      string
 		metallic      float64
@@ -61,6 +63,8 @@ func defineWire(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.BoolVar(&skipDiagonals, "skip-diagonals", true, "reconstruct coplanar quads and skip internal coplanar quad diagonals")
 	fs.Float64Var(&minAngle, "min-angle", 0, "optional crease angle filter in `degrees` (0-180): only turn edges sharper than this angle into struts")
 	fs.BoolVar(&joints, "joints", true, "place spherical joint hubs at every vertex where struts meet so angled junctions have no gaps")
+	fs.Float64Var(&jointScale, "joint-scale", authorsolidify.DefaultWireJointScale, fmt.Sprintf("joint hub radius as a `multiple` of -thickness (%g-%g)", authorsolidify.MinWireJointScale, authorsolidify.MaxWireJointScale))
+	fs.BoolVar(&boundaryOnly, "boundary-only", false, "turn only the open boundary edges, those with one face, into struts")
 	fs.BoolVar(&replace, "replace", true, "replace the original surface with the 3D wireframe; false keeps the surface underneath with a distinct wireframe material slot")
 	fs.StringVar(&colorHex, "color", authorsolidify.DefaultWireColor, "wireframe material sRGB hex colour `#RRGGBB`")
 	fs.Float64Var(&metallic, "metallic", authorsolidify.DefaultWireMetallic, "wireframe material PBR metallic factor `f` in [0, 1]")
@@ -86,6 +90,9 @@ func defineWire(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		}
 		if math.IsNaN(roughness) || math.IsInf(roughness, 0) || roughness < 0 || roughness > 1 {
 			return clicore.Usagef("-roughness must be in [0, 1], got %v", roughness)
+		}
+		if math.IsNaN(jointScale) || jointScale < authorsolidify.MinWireJointScale || jointScale > authorsolidify.MaxWireJointScale {
+			return clicore.Usagef("-joint-scale must be between %g and %g, got %v", authorsolidify.MinWireJointScale, authorsolidify.MaxWireJointScale, jointScale)
 		}
 		if math.IsNaN(emissive) || math.IsInf(emissive, 0) || emissive < 0 {
 			return clicore.Usagef("-emissive must be >= 0, got %v", emissive)
@@ -128,6 +135,8 @@ func defineWire(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			SkipDiagonals: skipDiagonals,
 			MinAngleDeg:   minAngle,
 			Joints:        joints,
+			JointScale:    jointScale,
+			BoundaryOnly:  boundaryOnly,
 			Replace:       replace,
 			Color:         colorHex,
 			Metallic:      metallic,

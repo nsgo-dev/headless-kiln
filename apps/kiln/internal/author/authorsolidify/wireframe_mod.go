@@ -35,10 +35,14 @@ const (
 	DefaultWireRoughness = 0.35
 	// DefaultWireEmissive is the default wireframe emissive intensity multiplier.
 	DefaultWireEmissive = 0.0
+	// DefaultWireJointScale is the default joint hub radius as a multiple of the strut thickness.
+	DefaultWireJointScale = 1.18
+	// MinWireJointScale and MaxWireJointScale bound the joint hub radius multiple.
+	MinWireJointScale = 0.5
+	MaxWireJointScale = 3.0
 
-	wireMinArea       = 1e-12
-	wireMinEdgeLen    = 1e-7
-	wireJointHubScale = 1.18
+	wireMinArea    = 1e-12
+	wireMinEdgeLen = 1e-7
 )
 
 // WireframeOptions configures WireframeMesh and WireframeBuilt.
@@ -63,6 +67,10 @@ type WireframeOptions struct {
 	Roughness float64
 	// Emissive is the emissive strength multiplier (>= 0) scaled by Color in linear space.
 	Emissive float64
+	// BoundaryOnly keeps only the open boundary edges, those with one face.
+	BoundaryOnly bool
+	// JointScale is the joint hub radius as a multiple of Thickness (0 means DefaultWireJointScale).
+	JointScale float64
 }
 
 // WireframeMetrics holds mesh counts and axis-aligned bounds measured before and after wireframe generation.
@@ -130,6 +138,12 @@ func (o *WireframeOptions) Normalize() ([3]float32, error) {
 	}
 	if math.IsNaN(o.Emissive) || math.IsInf(o.Emissive, 0) || o.Emissive < 0 {
 		return [3]float32{}, fmt.Errorf("wire: emissive must be >= 0, got %v", o.Emissive)
+	}
+	if o.JointScale == 0 {
+		o.JointScale = DefaultWireJointScale
+	}
+	if math.IsNaN(o.JointScale) || o.JointScale < MinWireJointScale || o.JointScale > MaxWireJointScale {
+		return [3]float32{}, fmt.Errorf("wire: joint-scale must be in [%g, %g], got %v", MinWireJointScale, MaxWireJointScale, o.JointScale)
 	}
 	if strings.TrimSpace(o.Color) == "" {
 		o.Color = DefaultWireColor
@@ -409,6 +423,10 @@ func buildWireframeMesh(m render3d.Mesh, opts WireframeOptions) (render3d.Mesh, 
 		if vec3Len64(vec3Sub64(posP[e[1]], posP[e[0]])) <= wireMinEdgeLen {
 			continue
 		}
+		if opts.BoundaryOnly && len(edgeNormals[e]) != 1 {
+			rep.FilteredEdges++
+			continue
+		}
 		if opts.MinAngleDeg > 0 {
 			norms := edgeNormals[e]
 			if len(norms) >= 2 {
@@ -440,7 +458,7 @@ func buildWireframeMesh(m render3d.Mesh, opts WireframeOptions) (render3d.Mesh, 
 	rep.Struts = len(struts)
 
 	if opts.Joints {
-		hubR := radius * wireJointHubScale
+		hubR := radius * opts.JointScale
 		segLon := min(max(sides, 8), 16)
 		segLat := min(max(segLon/2, 4), 8)
 		for pid := range numPos {
