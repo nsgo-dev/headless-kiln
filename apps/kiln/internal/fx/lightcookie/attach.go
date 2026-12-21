@@ -147,7 +147,7 @@ func projectorPath(scene, root, cookie string) (string, error) {
 
 // SpotCookieRoll returns the horizontal angle, in degrees, a spot cookie's right edge must point along for the spot light id in scene to throw its IES profile the way the light's own frame orients it: nadir along the light's local -Z, horizontal angle 0 along its local +X and 90 along its local +Y, so a light pitched straight down puts 0 on world +X and 90 on world -Z as IESDirection does.
 //
-// NSGo Game turns a projector by the light's world direction alone (https://github.com/nsgo-dev/nsgo-game/issues/4450): the cookie's right edge points along direction x +Y, or direction x +Z within about 8 degrees of vertical, so rotating a light about its own axis does not turn its cookie, and a straight-down light would throw the profile rotated half a turn. Drawing the cookie with this roll bakes the light's own frame into it; it holds until the light is turned again.
+// Since nsgo-dev/nsgo-game#4450 NSGo Game turns a projector with the light's own frame, its up the light's local +Y, so the roll is 0 for every light and the cookie turns with the light.
 func SpotCookieRoll(scene, id string) (float64, error) {
 	_, world, err := readSpotLight(scene, id)
 	if err != nil {
@@ -156,7 +156,7 @@ func SpotCookieRoll(scene, id string) (float64, error) {
 	return projectorRoll(world.Rot), nil
 }
 
-// projectorRoll returns the angle in degrees, about the light's axis from its local +X toward its local +Y, of the right edge of the cookie NSGo Game projects from a light of world rotation rot; it follows spotCookieViewProjParams and math3d.LookAt in nsgo-game's pkg/render3d.
+// projectorRoll returns the angle in degrees, about the light's axis from its local +X toward its local +Y, of the right edge of the cookie NSGo Game projects from a light of world rotation rot; it follows spotCookieViewProjParams and math3d.LookAt in nsgo-game's pkg/render3d, with the up scenemodel's lightNodeUp gives them.
 func projectorRoll(rot math3d.Quat) float64 {
 	rot = rot.Norm()
 	dir := rot.RotateVec3(math3d.Vec3Forward())
@@ -164,9 +164,9 @@ func projectorRoll(rot math3d.Quat) float64 {
 		return 0
 	}
 	dir = dir.Norm()
-	up := math3d.Vec3Up()
-	if float32(math.Abs(float64(dir.Y))) > 0.99 {
-		up = math3d.Vec3{Z: 1}
+	up := rot.RotateVec3(math3d.Vec3Up())
+	if up.LenSq() <= 1e-12 {
+		up = math3d.Vec3Up()
 	}
 	right := dir.Cross(up)
 	lx, ly := rot.RotateVec3(math3d.Vec3{X: 1}), rot.RotateVec3(math3d.Vec3{Y: 1})
@@ -174,7 +174,7 @@ func projectorRoll(rot math3d.Quat) float64 {
 		return float64(a.X)*float64(b.X) + float64(a.Y)*float64(b.Y) + float64(a.Z)*float64(b.Z)
 	}
 	roll := math.Atan2(dot(right, ly), dot(right, lx)) * 180 / math.Pi
-	// Round away float32 noise so a light pitched straight down gets exactly 180, not -179.99998.
+	// Round away float32 noise so a light gets exactly 0, not -0.00002.
 	roll = math.Round(roll*1e4) / 1e4
 	if roll <= -180 {
 		roll += 360

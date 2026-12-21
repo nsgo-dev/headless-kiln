@@ -14,7 +14,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/collision"
-	"github.com/nsgo-dev/nsgo-game/pkg/physics3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/physics3d/physics3dgltf"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -136,9 +136,9 @@ func TestCollisionRagdollHumanoid(t *testing.T) {
 	if len(ncs) != len(parsed.Bodies) {
 		t.Fatalf("GLB collider nodes = %d, want %d", len(ncs), len(parsed.Bodies))
 	}
-	built, err := physics3d.BuildGLTFColliders(doc, physics3d.GLTFColliderOptions{})
+	built, err := physics3dgltf.BuildColliders(doc, physics3dgltf.ColliderOptions{})
 	if err != nil {
-		t.Fatalf("BuildGLTFColliders: %v", err)
+		t.Fatalf("BuildColliders: %v", err)
 	}
 	if len(built.Bodies) != len(parsed.Bodies) {
 		t.Errorf("physics3d bodies = %d, want %d", len(built.Bodies), len(parsed.Bodies))

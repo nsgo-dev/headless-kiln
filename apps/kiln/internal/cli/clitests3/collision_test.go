@@ -21,6 +21,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/physics3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/physics3d/physics3dgltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -129,12 +130,12 @@ func TestCollisionDecomposeLoadsInNSGoGame(t *testing.T) {
 			if dn := doc.DrawableNodes(); len(dn) != 1 {
 				t.Errorf("%d drawable nodes, want the model's one", len(dn))
 			}
-			built, err := physics3d.BuildGLTFColliders(doc, physics3d.GLTFColliderOptions{})
+			built, err := physics3dgltf.BuildColliders(doc, physics3dgltf.ColliderOptions{})
 			if err != nil {
 				t.Fatal(err)
 			}
 			if len(built.Bodies) != n || len(built.TriMeshes) != 0 {
-				t.Errorf("BuildGLTFColliders made %d bodies and %d static meshes, want %d hull bodies", len(built.Bodies), len(built.TriMeshes), n)
+				t.Errorf("BuildColliders made %d bodies and %d static meshes, want %d hull bodies", len(built.Bodies), len(built.TriMeshes), n)
 			}
 			for _, b := range built.Bodies {
 				if b.Shape.Kind != physics3d.ShapeConvexHull {
@@ -258,7 +259,7 @@ func axisSign(bit int) float64 {
 	return -1
 }
 
-// TestCollisionBoxAndCapsuleInNSGoGame fits a box and a capsule to a turned box with kiln mesh -collision and checks the bodies physics3d.BuildGLTFColliders builds from them: an oriented box of the same size and a capsule along its long side.
+// TestCollisionBoxAndCapsuleInNSGoGame fits a box and a capsule to a turned box with kiln mesh -collision and checks the bodies physics3dgltf.BuildColliders builds from them: an oriented box of the same size and a capsule along its long side.
 func TestCollisionBoxAndCapsuleInNSGoGame(t *testing.T) {
 	dir := t.TempDir()
 	in := filepath.Join(dir, "turned.obj")
@@ -270,7 +271,7 @@ func TestCollisionBoxAndCapsuleInNSGoGame(t *testing.T) {
 			t.Fatalf("%s: exit %d\n%s\n%s", shape, code, stdout, stderr)
 		}
 		doc := clitest1.LoadGLTF(t, out)
-		built, err := physics3d.BuildGLTFColliders(doc, physics3d.GLTFColliderOptions{})
+		built, err := physics3dgltf.BuildColliders(doc, physics3dgltf.ColliderOptions{})
 		if err != nil {
 			t.Fatal(err)
 		}

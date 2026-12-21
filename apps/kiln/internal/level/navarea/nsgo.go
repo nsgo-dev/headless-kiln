@@ -16,7 +16,7 @@ import (
 // NSGoAgent names the one agent type -engine nsgo writes a mesh for: the agent NSGo Game bakes for when game.yaml declares none.
 const NSGoAgent = project.DefaultNavAgent
 
-// NSGoAreas is <stem>.navmesh.areas.json, the areas and costs NSGo Game's navigation mesh file has no place for. PolygonAreas holds one NavArea per polygon of the pathfind3d.NavMesh that navbake3d's Mesh.NavMesh builds, which makes a polygon of each detail triangle in file order, so a game sets them with SetPolygonArea and searches with a NavFilter whose AreaCosts are Areas' costs.
+// NSGoAreas is <stem>.navmesh.areas.json, the areas and costs NSGo Game's navigation mesh file has no place for. PolygonAreas holds one NavArea per polygon of the pathfind3d.NavMesh that navbake3d's Mesh.NavMesh builds, which makes one polygon of each polygon in the file, in file order (one of each detail triangle before NSGo Game #4389), so a game sets them with SetPolygonArea and searches with a NavFilter whose AreaCosts are Areas' costs.
 type NSGoAreas struct {
 	NavMesh      string     `json:"navMesh"`
 	Agent        string     `json:"agent"`
@@ -49,7 +49,7 @@ var nsgoAreaIDs = map[string]pathfind3d.NavArea{
 // nsgoFirstCustomArea is the first NavArea ID after NSGo Game's named ones.
 const nsgoFirstCustomArea = pathfind3d.NavAreaTeleport + 1
 
-// nsgoMinTriangle2 is the smallest squared doubled area, in m^4, of a triangle -engine nsgo keeps, well above the 1e-10 pathfind3d's buildNavMesh skips a polygon under, so the runtime mesh has exactly one polygon per written triangle and PolygonAreas lines up with it.
+// nsgoMinTriangle2 is the smallest squared doubled area, in m^4, of a triangle -engine nsgo keeps, well above the 1e-10 pathfind3d's buildNavMesh skips a polygon under, so every polygon written with a triangle stays a polygon of the runtime mesh and PolygonAreas lines up with it.
 const nsgoMinTriangle2 = 1e-8
 
 // nsgoStepInset is how far into each polygon, in metres, a step's off-mesh link starts and ends, so each end lies inside the polygon it belongs to.
@@ -136,12 +136,12 @@ func NSGoFiles(nm *scenescatter.NavMeshData, agent Agent, stem string) ([]File, 
 					continue
 				}
 				poly.Triangles = append(poly.Triangles, navbake3d.Triangle{0, j, j + 1})
-				polyAreas = append(polyAreas, id)
 			}
 			if len(poly.Triangles) == 0 {
 				continue
 			}
 			kept = true
+			polyAreas = append(polyAreas, id)
 			maxVerts = max(maxVerts, len(piece))
 			mesh.Polygons = append(mesh.Polygons, poly)
 		}
