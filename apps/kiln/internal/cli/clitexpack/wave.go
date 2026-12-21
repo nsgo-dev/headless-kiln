@@ -25,7 +25,7 @@ import (
 var WaveCommand = &cliassemble2.Command{
 	Name:    "wave",
 	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
-	Summary: "Deform meshes with a Blender-style Wave modifier (radial ripples, linear swells, or steepened Gerstner ocean waves) while keeping UV seams watertight",
+	Summary: "Deform meshes with a Blender-style Wave modifier (radial ripples, linear swells, steepened Gerstner ocean waves, or crossed waves) while keeping UV seams watertight",
 	Define:  defineWave,
 }
 
@@ -58,7 +58,7 @@ func defineWave(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		out           string
 		asJSON        bool
 	)
-	fs.StringVar(&modeStr, "mode", string(authorseamrepair.WaveModeRadial), "wave propagation `mode`: radial, linear or gerstner")
+	fs.StringVar(&modeStr, "mode", string(authorseamrepair.WaveModeRadial), "wave propagation `mode`: radial, linear, gerstner or crossed (two linear waves at right angles)")
 	fs.Float64Var(&amplitude, "amplitude", authorseamrepair.DefaultWaveAmplitude, "peak wave height in `metres`")
 	fs.Float64Var(&wavelength, "wavelength", authorseamrepair.DefaultWaveWavelength, "distance between consecutive crests in `metres` (> 0)")
 	fs.Float64Var(&phase, "phase", authorseamrepair.DefaultWavePhase, "phase offset in `radians` for stepping wave frames")
@@ -66,7 +66,7 @@ func defineWave(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.Float64Var(&falloffRadius, "falloff-radius", authorseamrepair.DefaultWaveFalloffRadius, "smoothstep cutoff `radius` in metres (>= 0, 0 = unlimited)")
 	fs.Float64Var(&steepness, "steepness", authorseamrepair.DefaultWaveSteepness, "horizontal crest-pinching `steepness` in [0, 1] for -mode gerstner")
 	fs.StringVar(&axisStr, "axis", string(authorseamrepair.WaveAxisY), "displacement `axis`: y, x, z or normal")
-	fs.StringVar(&dirStr, "dir", "+x", "travel `direction` for linear and gerstner modes (+x, -x, z, -z, xz or x,y,z)")
+	fs.StringVar(&dirStr, "dir", "+x", "travel `direction` for linear, gerstner and crossed modes (+x, -x, z, -z, xz or x,y,z)")
 	fs.Float64Var(&dirAngleDeg, "dir-angle", 0, "travel `angle` in degrees within the plane perpendicular to -axis (overrides -dir)")
 	fs.StringVar(&originStr, "origin", "", "optional wave source `x,y,z` in metres (default mesh bounding-box center)")
 	fs.BoolVar(&pinBoundaries, "pin-boundaries", false, "keep open mesh boundary edges fixed at their original positions")

@@ -78,7 +78,19 @@ func TestWaveCLI(t *testing.T) {
 		t.Fatalf("expected text summary on stdout")
 	}
 
-	// 4. Usage errors.
+	// 4. Crossed mode: a grid of crests, its offsets bounded by the amplitude.
+	outCross := filepath.Join(dir, "crossed.glb")
+	code, stCross, stderr := clitest1.RunCapture(t, "wave", gridPath, "-mode", "crossed", "-amplitude", "0.25", "-wavelength", "2.0", "-pin-boundaries", "-o", outCross, "-json")
+	if code != clicore.ExitOK {
+		t.Fatalf("wave crossed: exit %d, stderr=%s", code, stderr)
+	}
+	var resCross clitexpack.WaveResult
+	clitest1.DecodeOne(t, stCross, &resCross)
+	if !resCross.OK || resCross.Mode != "crossed" || resCross.VerticesMoved == 0 || resCross.MaxOffset > 0.25+1e-5 || resCross.MinOffset < -0.25-1e-5 {
+		t.Fatalf("unexpected crossed result: %+v", resCross)
+	}
+
+	// 5. Usage errors.
 	badCases := [][]string{
 		{"wave"},
 		{"wave", gridPath, gridPath},

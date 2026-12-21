@@ -43,6 +43,8 @@ const (
 	WaveModeRadial   WaveMode = "radial"
 	WaveModeLinear   WaveMode = "linear"
 	WaveModeGerstner WaveMode = "gerstner"
+	// WaveModeCrossed sums two linear waves of half the amplitude, one along the travel direction and one at right angles to it within the plane perpendicular to the axis, for a grid of crests.
+	WaveModeCrossed WaveMode = "crossed"
 )
 
 // ParseWaveMode validates a wave propagation mode name.
@@ -54,8 +56,10 @@ func ParseWaveMode(s string) (WaveMode, error) {
 		return WaveModeLinear, nil
 	case WaveModeGerstner:
 		return WaveModeGerstner, nil
+	case WaveModeCrossed:
+		return WaveModeCrossed, nil
 	default:
-		return "", fmt.Errorf("unknown wave mode %q (want radial, linear or gerstner)", s)
+		return "", fmt.Errorf("unknown wave mode %q (want radial, linear, gerstner or crossed)", s)
 	}
 }
 
@@ -278,7 +282,9 @@ type WaveReport struct {
 }
 
 type mwavePartWork struct {
-	part     *scenemodel.Part
+	part *scenemodel.Part
+	// lod is the level of detail of part this work deforms, or nil for part's own mesh; a LOD follows the wave placed on the primary meshes and stays out of the report.
+	lod      *scenemodel.PartLOD
 	sm       authormeshchair.SeamMesh
 	worldMat math3d.Mat4
 	invWorld math3d.Mat4
@@ -419,6 +425,20 @@ func WaveBuilt(b *scenemodel.Built, opts WaveOptions) (WaveReport, error) {
 				invWorld: invWM,
 				hasWorld: hasWorld,
 			})
+			for li := range p.LODs {
+				lod := &p.LODs[li]
+				if len(lod.Mesh.Positions) == 0 {
+					continue
+				}
+				work = append(work, mwavePartWork{
+					part:     p,
+					lod:      lod,
+					sm:       NewSeamMesh(lod.Mesh, lod.VertexColors, nil),
+					worldMat: wm,
+					invWorld: invWM,
+					hasWorld: hasWorld,
+				})
+			}
 		}
 	}
 	if len(work) == 0 {
@@ -442,6 +462,9 @@ func mwaveRunWork(work []mwavePartWork, dir [3]float64, opts WaveOptions) WaveRe
 			}
 			v := [3]float64{float64(wp.X), float64(wp.Y), float64(wp.Z)}
 			w.origPos[i] = v
+			if w.lod != nil {
+				continue
+			}
 			for k := range 3 {
 				if v[k] < bMin[k] {
 					bMin[k] = v[k]
@@ -464,7 +487,13 @@ func mwaveRunWork(work []mwavePartWork, dir [3]float64, opts WaveOptions) WaveRe
 
 	stats := mwaveNewStats()
 	for wi := range work {
-		mwaveApplyPart(&work[wi], origin, dir, opts, &stats)
+		st := &stats
+		if work[wi].lod != nil {
+			// A LOD's vertices stay out of the report.
+			lodStats := mwaveNewStats()
+			st = &lodStats
+		}
+		mwaveApplyPart(&work[wi], origin, dir, opts, st)
 	}
 	return stats.report(opts)
 }
@@ -493,6 +522,10 @@ func mwaveApplyPart(w *mwavePartWork, origin, dir [3]float64, opts WaveOptions, 
 
 	k := (2.0 * math.Pi) / opts.Wavelength
 	maxGerstnerHoriz := mwaveMaxGerstnerSlope / k
+	var cross [3]float64
+	if opts.Mode == WaveModeCrossed {
+		cross = mwaveCrossDir(opts.Axis, dir)
+	}
 
 	groupOffset := make([]float64, numGroups)
 	groupDelta := make([][3]float64, numGroups)
@@ -507,7 +540,7 @@ func mwaveApplyPart(w *mwavePartWork, origin, dir [3]float64, opts WaveOptions, 
 
 		var d float64
 		switch opts.Mode {
-		case WaveModeRadial:
+		case WaveModeRadial, WaveModeCrossed:
 			d = mwaveRadialDist(rel, opts.Axis)
 		default: // WaveModeLinear, WaveModeGerstner
 			d = mwaveDot3(rel, dir)
@@ -528,6 +561,9 @@ func mwaveApplyPart(w *mwavePartWork, origin, dir [3]float64, opts WaveOptions, 
 		effAmp := opts.Amplitude * envelope
 		theta := k*d - opts.Phase
 		axisOff := effAmp * math.Sin(theta)
+		if opts.Mode == WaveModeCrossed {
+			axisOff = 0.5 * effAmp * (math.Sin(k*mwaveDot3(rel, dir)-opts.Phase) + math.Sin(k*mwaveDot3(rel, cross)-opts.Phase))
+		}
 		groupOffset[g] = axisOff
 
 		dispDir := mwaveAxisVec(opts.Axis, groupNormals, g)
@@ -576,7 +612,24 @@ func mwaveApplyPart(w *mwavePartWork, origin, dir [3]float64, opts WaveOptions, 
 		mwaveRefreshTangents(&w.sm)
 	}
 
+	if w.lod != nil {
+		w.lod.Mesh, w.lod.VertexColors, _ = w.sm.ToMesh()
+		return
+	}
 	w.part.Mesh, w.part.VertexColors, w.part.Skin = w.sm.ToMesh()
+}
+
+// mwaveCrossDir returns the second travel direction of a crossed wave: perpendicular to dir within the plane perpendicular to the axis (y for normal), so -dir +x on -axis y crosses along +z.
+func mwaveCrossDir(axis WaveAxis, dir [3]float64) [3]float64 {
+	up := [3]float64{0, 1, 0}
+	switch axis {
+	case WaveAxisX:
+		up = [3]float64{1, 0, 0}
+	case WaveAxisZ:
+		up = [3]float64{0, 0, 1}
+	}
+	_, v := mwavePlaneBasis(axis)
+	return mwaveNorm3(mwaveCross3(dir, up), v)
 }
 
 func mwaveResolveDir(axis WaveAxis, dirStr string, angleDeg float64, angleSet bool) ([3]float64, error) {
