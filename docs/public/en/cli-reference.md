@@ -1360,6 +1360,8 @@ kiln convert [flags] <model.fbx|.usda|.usdz|.dae|.vox|.ply|.map|.gltf|.obj|.stl|
 
 Rebuild a triangle mesh as a clean watertight uniform-density surface via voxel or sharp SDF remeshing.
 
+Preferred over `kiln meshremesh`.
+
 ```sh
 kiln remesh [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 ```
@@ -1397,6 +1399,8 @@ kiln sdfbake [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 ## kiln optimize
 
 Optimize mesh triangle order for GPU vertex cache (Forsyth), overdraw and vertex-fetch locality, stripping degenerates and reporting ACMR/ATVR.
+
+Preferred over `kiln meshoptimize`.
 
 ```sh
 kiln optimize [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
@@ -1494,6 +1498,8 @@ kiln collision [flags] <model.glb|.gltf|.obj|.stl>
 ## kiln navmesh
 
 Extract a walkable navigation mesh (slope, headroom, connected regions, convex polygons, area types and costs, agent-radius erosion) and export its pathfinding graph, overlay .glb or Godot, Unity, Unreal and NSGo Game navigation.
+
+Preferred over `kiln meshnavmesh`.
 
 ```sh
 kiln navmesh [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
@@ -1741,6 +1747,8 @@ kiln stack [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 
 Set model origin/pivot, bake transforms, normalize scale/units and convert game-engine axes.
 
+Preferred over `kiln meshpivot` and `kiln meshcenter`.
+
 ```sh
 kiln pivot [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 ```
@@ -1764,6 +1772,8 @@ kiln pivot [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 ## kiln transfer
 
 Transfer vertex normals, UV0 coordinates, vertex colours or skin weights from a source mesh or bounding ellipsoid onto a target mesh.
+
+Preferred over `kiln normalxfer`.
 
 ```sh
 kiln transfer [flags] <target.glb|.gltf|.obj|.stl|scene.yaml>
@@ -1808,6 +1818,8 @@ kiln garment [flags] <file.pattern.yaml>
 
 Bake geometric fields (AO, curvature, height, slope, position, normal, solid), the material's base colour or a random value per loose part into COLOR\_0 vertex colours with RGBA channel packing.
 
+Preferred over `kiln vcol`, `kiln vtxbake` and `kiln meshcolorbake`.
+
 ```sh
 kiln vcolor [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 ```
@@ -1833,6 +1845,8 @@ kiln vcolor [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 ## kiln csg
 
 Run exact watertight polyhedral boolean (union, subtract, intersect) and edge bevel operations on arbitrary triangle meshes.
+
+Prefer `kiln boolean`: it runs the same exact boolean kernel and adds cutter placement and cut-face materials and UVs; use csg only to bevel edges.
 
 ```sh
 kiln csg [flags] <base.glb|.gltf|.obj|.stl>
@@ -2092,6 +2106,8 @@ kiln kitbash [flags] <spec.kitbash.yaml>
 
 Distribute instanced meshes across a surface with Poisson-disk sampling.
 
+Preferred over `kiln meshscatter`.
+
 ```sh
 kiln scatter [flags] <surface>
 ```
@@ -2154,6 +2170,8 @@ kiln settle [flags]
 ## kiln curve
 
 Sweep a bevel profile or deform/array a 3D mesh along a spline curve.
+
+Preferred over `kiln meshpipe`.
 
 ```sh
 kiln curve [flags] [curve.yaml]
@@ -2804,6 +2822,8 @@ kiln vehicle [flags]
 ## kiln decal
 
 Project a surface-conforming mesh decal onto a curved 3D mesh.
+
+Preferred over `kiln meshdecal`.
 
 ```sh
 kiln decal [flags] <target>
@@ -5593,6 +5613,8 @@ kiln deform [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 Mirror and bisect-symmetrize a mesh across an axis plane with centerline seam welding, or audit bilateral vertex symmetry.
 
+Preferred over `kiln meshmirror`, `kiln meshsymmetry` and `kiln symmetrize`.
+
 ```sh
 kiln mirror [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 ```
@@ -5694,6 +5716,8 @@ kiln street [flags]
 
 Duplicate a mesh in linear, radial, grid or spiral arrays with relative/constant offsets, incremental or Object Offset rotation/scale, seeded jitter, UV offset, seam welding or separate nodes.
 
+Preferred over `kiln mesharray`.
+
 ```sh
 kiln array [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 ```
@@ -5789,6 +5813,8 @@ kiln cloud [flags]
 
 Apply Blender-style hard-surface edge or vertex bevel by angle or edge-mark bevel weight, shell solidify and face-weighted normals.
 
+Preferred over `kiln meshbevel`.
+
 ```sh
 kiln bevel [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 ```
@@ -5815,6 +5841,8 @@ kiln bevel [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 ## kiln subdiv
 
 Subdivide meshes with Loop, Catmull-Clark or Simple subdivision, crease-angle and edge-mark creases and optional Taubin volume-preserving smoothing.
+
+Preferred over `kiln meshsubdiv`.
 
 ```sh
 kiln subdiv [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
@@ -5919,6 +5947,8 @@ kiln animbake [flags] <model.glb>
 ## kiln boolean
 
 Run a Blender-style two-mesh boolean modifier (difference, union, intersect) with cutter placement, cut-face material transfer, auto-UV and creased outward normals.
+
+Preferred over `kiln csg`.
 
 ```sh
 kiln boolean [flags] <base.glb> <cutter.glb>
@@ -6045,6 +6075,8 @@ kiln lowpoly [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 
 Convert a 3D mesh into greedy-meshed voxel art, a MagicaVoxel .vox or an NSGo Game voxel world with sampled colors, palette quantization and optional corner AO.
 
+Preferred over `kiln meshvoxel`.
+
 ```sh
 kiln voxelize [flags] <model.glb|.gltf|.obj|.stl|.vox>
 ```
@@ -6126,6 +6158,8 @@ kiln ecosystem [flags] <terrain.glb>
 
 Wrap a source mesh onto a target surface using a Blender-style Shrinkwrap modifier (nearest, project, outside, inside) with BVH acceleration, offset, blend and normal transfer.
 
+Preferred over `kiln meshshrinkwrap`.
+
 ```sh
 kiln shrinkwrap [flags] <source.glb> <target.glb>
 ```
@@ -6172,6 +6206,8 @@ kiln wrap [flags] <template.glb> <target.glb>
 ## kiln wire
 
 Convert mesh edges into 3D wireframe struts, trusses and cages.
+
+Preferred over `kiln meshwireframe` and `kiln truss`.
 
 ```sh
 kiln wire [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
@@ -6571,6 +6607,8 @@ kiln cyber [flags]
 
 Audit game-engine rig/skinning integrity and optionally auto-repair vertex weights.
 
+Preferred over `kiln meshskincheck`.
+
 ```sh
 kiln rigcheck [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply|.map>
 ```
@@ -6613,6 +6651,8 @@ kiln temple [flags]
 
 Thicken open or thin surface meshes into watertight 3D shells (Blender Solidify modifier).
 
+Preferred over `kiln meshsolidify`.
+
 ```sh
 kiln solidify [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 ```
@@ -6633,6 +6673,8 @@ kiln solidify [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 ## kiln smooth
 
 Smooth meshes with Blender-style Taubin, Laplacian, or HC volume-preserving filters, or sharpen their detail, without shrinking silhouettes or cracking UV seams.
+
+Preferred over `kiln meshrelax`.
 
 ```sh
 kiln smooth [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
@@ -6657,6 +6699,8 @@ kiln smooth [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 ## kiln displace
 
 Displace mesh vertices with procedural 3D noise (fbm, ridged, voronoi, wave, cellular) or a PNG heightmap texture while keeping UV seams watertight.
+
+Preferred over `kiln meshdisplace` and `kiln meshnoise`.
 
 ```sh
 kiln displace [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
@@ -6704,6 +6748,8 @@ kiln farm [flags]
 ## kiln vcol
 
 Bake Blender-style vertex colors and game-shader masks (height, ao, slope, wind, curvature, island) into glTF COLOR\_0 with single-channel packing.
+
+Prefer `kiln vcolor`: it bakes more fields, packs one into each RGBA channel and reads any model or scene; use vcol only for -mode wind or a two-colour height tint.
 
 ```sh
 kiln vcol [flags] <input.glb>
@@ -6825,6 +6871,8 @@ kiln uvchecker [flags]
 
 Generate Blender-style lathe rotational surfaces and helical screw coils from 2D profiles or presets.
 
+Preferred over `kiln meshscrew`.
+
 ```sh
 kiln screw [flags]
 ```
@@ -6851,6 +6899,8 @@ kiln screw [flags]
 
 Transfer or generate custom split vertex normals from a source proxy mesh (nearest-surface, nearest-vertex) or stylized foliage projection (radial, hemisphere) with tangent recalculation.
 
+Prefer `kiln transfer`: it also transfers UVs, vertex colours and skin weights and reads a scene as the source; use normalxfer only for hemisphere foliage normals.
+
 ```sh
 kiln normalxfer [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 ```
@@ -6871,6 +6921,8 @@ kiln normalxfer [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 ## kiln merge
 
 Join two or more GLB assets into one optimized GLB with optional row/grid layout, PBR material deduplication, and draw-call batching by material.
+
+Preferred over `kiln meshmerge`.
 
 ```sh
 kiln merge [flags] <a.glb> <b.glb> [more.glb...]
@@ -6932,6 +6984,8 @@ kiln arctic [flags]
 
 Inspect, override or reskin PBR material slots in a GLB with presets or direct parameter flags.
 
+Preferred over `kiln meshmatassign`.
+
 ```sh
 kiln matswap [flags] <input.glb>
 ```
@@ -6980,6 +7034,8 @@ kiln swamp [flags]
 
 Separate a GLB mesh into individual GLB parts by loose shells, material slots, primitives, or face sets grown from normals.
 
+Preferred over `kiln meshsplit`.
+
 ```sh
 kiln split [flags] <input.glb>
 ```
@@ -7019,6 +7075,8 @@ kiln animclip [flags] <model.glb>
 ## kiln lightmapuv
 
 Generate strictly non-overlapping, gutter-padded, texel-proportional TEXCOORD\_1 (UV2) lightmap coordinates while keeping TEXCOORD\_0 untouched.
+
+Preferred over `kiln meshlightmap`.
 
 ```sh
 kiln lightmapuv [flags] <input.glb>
@@ -7079,6 +7137,8 @@ kiln wnormals [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 Project or morph meshes toward a sphere, cylinder, or cuboid with Blender-style factor, radius, limit-radius, and axis controls.
 
+Preferred over `kiln meshspherize`.
+
 ```sh
 kiln cast [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 ```
@@ -7123,6 +7183,8 @@ kiln coral [flags]
 
 Deform meshes with a Blender-style Wave modifier (radial ripples, linear swells, or steepened Gerstner ocean waves) while keeping UV seams watertight.
 
+Preferred over `kiln meshwave`.
+
 ```sh
 kiln wave [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 ```
@@ -7150,6 +7212,8 @@ kiln wave [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 ## kiln triplanar
 
 Project distortion-free world-scale triplanar (Blender Cube/Box) UVs onto a mesh.
+
+Preferred over `kiln meshuvproject`.
 
 ```sh
 kiln triplanar [flags] <input.glb>
@@ -7241,6 +7305,8 @@ kiln extrude [flags]
 
 Split sharp edges exceeding a dihedral angle threshold, marked sharp or (optionally) on UV seams into per-smoothing-group normals and glTF tangents.
 
+Preferred over `kiln meshcrease`.
+
 ```sh
 kiln edgesplit [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 ```
@@ -7318,6 +7384,8 @@ kiln starship [flags]
 
 Deform meshes with a Blender Simple Deform modifier (bend, twist, taper, or stretch) with axis limits, axis locks, and normal recomputation.
 
+Preferred over `kiln meshbend`, `kiln meshtaper` and `kiln meshtwist`.
+
 ```sh
 kiln bend [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 ```
@@ -7378,6 +7446,8 @@ kiln blendshape [flags] <base.glb> [shape1.glb...]
 ## kiln uvfix
 
 Transform, flip-V, tile, rotate, swap, or unit-square normalize UV coordinates on a mesh.
+
+Preferred over `kiln uvxform` and `kiln meshuvtransform`.
 
 ```sh
 kiln uvfix [flags] <input.glb>
@@ -7690,6 +7760,8 @@ kiln datacenter [flags]
 ## kiln explode
 
 Separate mesh islands or primitives into an exploded view for cage-free AO/normal baking and assembly inspection.
+
+Prefer `kiln meshexplode`: it also separates single faces, keeps the central part still and pushes parts in proportion to their distance from the centre.
 
 ```sh
 kiln explode [flags] <input.glb>
@@ -9659,6 +9731,8 @@ kiln loopcut [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 ## kiln lattice
 
 Deform a model with a fitted u,v,w control-point lattice (Blender Lattice modifier).
+
+Preferred over `kiln meshlattice`.
 
 ```sh
 kiln lattice [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
@@ -12505,6 +12579,8 @@ kiln bazaar [flags]
 
 Slice a mesh along an axis or arbitrary 3D plane, keeping inner, outer, or both halves with optional watertight cross-section capping.
 
+Preferred over `kiln meshslice` and `kiln meshcut`.
+
 ```sh
 kiln bisect [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 ```
@@ -12587,6 +12663,8 @@ kiln canyon [flags]
 ## kiln cap
 
 Fill open mesh holes and cap boundary edge loops into watertight solids (Blender Fill Holes).
+
+Preferred over `kiln meshcap`.
 
 ```sh
 kiln cap [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
@@ -13472,6 +13550,8 @@ kiln ski [flags]
 
 Limit per-vertex bone influences, clean tiny skin weights, quantize and re-normalize a GLB.
 
+Prefer `kiln meshskinfix`: it also repairs out-of-range joints, gives unweighted vertices a fallback joint and sorts influences; use skinprune only to quantize weights or store them as 8- or 16-bit integers.
+
 ```sh
 kiln skinprune [flags] <input.glb>
 ```
@@ -13570,6 +13650,8 @@ kiln subway [flags]
 
 Clip a GLB mesh along a symmetry plane, mirror the kept half with reversed winding and reflected normals, and weld seam vertices into a watertight symmetrical mesh.
 
+Prefer `kiln mirror`: mirror -bisect clips and mirrors one half with the same seam weld and UV options, reads any model or scene and writes every mesh format.
+
 ```sh
 kiln symmetrize [flags] <input.glb>
 ```
@@ -13645,6 +13727,8 @@ kiln trimtex [flags]
 
 Convert mesh edges into structural truss struts, cages and joint nodes.
 
+Prefer `kiln wire`: it adds glowing struts, reads any model or scene and writes every mesh format; use truss only to size its joint nodes apart from the struts.
+
 ```sh
 kiln truss [flags] <input.glb>
 ```
@@ -13688,6 +13772,8 @@ kiln unwrap [flags] <input.glb>
 
 Translate, scale/tile, rotate, flip, normalize or clamp UV coordinates on a GLB with optional material filtering.
 
+Prefer `kiln uvfix`: it also copies UVs to TEXCOORD\_1, swaps channels and normalizes inside a margin; use uvxform only to transform the primitives of one material.
+
 ```sh
 kiln uvxform [flags] <input.glb>
 ```
@@ -13712,6 +13798,8 @@ kiln uvxform [flags] <input.glb>
 
 Bake procedural vertex color masks (ao, curvature, height, slope, island or 4-channel pack) into glTF COLOR\_0.
 
+Prefer `kiln vcolor`: it bakes the same fields and more, packs any of them into each RGBA channel and reads any model or scene.
+
 ```sh
 kiln vtxbake [flags] <input.glb>
 ```
@@ -13730,6 +13818,8 @@ kiln vtxbake [flags] <input.glb>
 ## kiln weld
 
 Weld coincident vertices by distance while preserving hard-edge normals and UV seams.
+
+Preferred over `kiln meshweld`.
 
 ```sh
 kiln weld [flags] <input.glb>

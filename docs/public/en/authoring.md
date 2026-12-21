@@ -113,6 +113,54 @@ kiln lineup -backdrop level-dusk.png hero.assembly.yaml enemy.glb -report sarif 
 - `-json` lists each figure's width, area and, with `-backdrop`, its luminance, the backdrop's and the contrast, and each pair's `iou`, `distance` and `tooAlike`. `-report` writes a `silhouette-too-alike` finding on the first character of each pair, naming the second, and a `low-value-contrast` finding per figure. The models' info notes are left out; their warnings and errors stay.
 - Results are the same on every run of one architecture; the JSON is rounded to four decimals.
 
+### Duplicate mesh commands
+
+Some mesh operations have two or more commands, often a plain name and a `mesh…` name such as `subdiv` and `meshsubdiv`. Run the preferred one in the left column: it does the job of the commands beside it, and most preferred commands read any model or scene and write every mesh format where their `mesh…` duplicates take only `.glb`. `kiln help` ends each duplicate's line with the command to prefer, and `kiln help <command>` and the [command reference](cli-reference.md) say why and what a duplicate still offers on its own. Commands of one name and different subjects, such as the interior props of `bakery` and the shopfronts of `meshbakery`, are not duplicates.
+
+| Run | Instead of |
+| --- | --- |
+| `subdiv` | `meshsubdiv` |
+| `wire` | `meshwireframe` and `truss` |
+| `remesh` | `meshremesh` |
+| `weld` | `meshweld` |
+| `meshclean` | `meshrepair` |
+| `cap` | `meshcap` |
+| `mirror` | `meshmirror`, `meshsymmetry` and `symmetrize` |
+| `bisect` | `meshslice` and `meshcut` |
+| `bend` | `meshbend`, `meshtaper` and `meshtwist` |
+| `cast` | `meshspherize` |
+| `wave` | `meshwave` |
+| `displace` | `meshdisplace` and `meshnoise` |
+| `lattice` | `meshlattice` |
+| `solidify` | `meshsolidify` |
+| `array` | `mesharray` |
+| `screw` | `meshscrew` |
+| `shrinkwrap` | `meshshrinkwrap` |
+| `bevel` | `meshbevel` |
+| `decal` | `meshdecal` |
+| `scatter` | `meshscatter` |
+| `merge` | `meshmerge` |
+| `split` | `meshsplit` |
+| `meshexplode` | `explode` |
+| `optimize` | `meshoptimize` |
+| `pivot` | `meshpivot` and `meshcenter` |
+| `meshtransform` | `meshscale` and `meshrot` |
+| `navmesh` | `meshnavmesh` |
+| `smooth` | `meshrelax` |
+| `edgesplit` | `meshcrease` |
+| `transfer` | `normalxfer` |
+| `meshtangent` | `meshtangents` |
+| `meshskinfix` | `skinprune` |
+| `rigcheck` | `meshskincheck` |
+| `lightmapuv` | `meshlightmap` |
+| `triplanar` | `meshuvproject` |
+| `uvfix` | `uvxform` and `meshuvtransform` |
+| `vcolor` | `vcol`, `vtxbake` and `meshcolorbake` |
+| `boolean` | `csg` |
+| `curve` | `meshpipe` |
+| `matswap` | `meshmatassign` |
+| `voxelize` | `meshvoxel` |
+
 ## Scene files
 
 By default, 3D scene assets resolve from the directory containing the scene. For a scene under `game/scenes/` that names `assets/tree.glb` under `game/`, use `kiln render game/scenes/town.scene.yaml -asset-root game`. The project directory must contain the scene. The same flag works with `check`, `inspect`, `frames`, `views` and `turntable`. Automatic lightmap sidecars stay beside the scene.

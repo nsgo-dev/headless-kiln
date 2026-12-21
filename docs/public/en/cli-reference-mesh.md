@@ -118,6 +118,8 @@ kiln meshdiff [flags] <ref.glb> <cand.glb>
 
 Clean up a mesh for game export: weld by distance, drop degenerate/duplicate faces and loose vertices, fix inside-out shells, and strip unused materials.
 
+Preferred over `kiln meshrepair`.
+
 ```sh
 kiln meshclean [flags] <input.glb>
 ```
@@ -142,6 +144,8 @@ kiln meshclean [flags] <input.glb>
 
 Slice a mesh along an exact plane with optional destructible gap separation and planar-UV cross-section caps.
 
+Prefer `kiln bisect`: it cuts through a point, at an offset or at a fraction of the bounds, reads any model or scene and writes every mesh format.
+
 ```sh
 kiln meshcut [flags] <input.glb>
 ```
@@ -161,6 +165,8 @@ kiln meshcut [flags] <input.glb>
 ## kiln meshpivot
 
 Align a GLB mesh origin and ground pivot to a bounding-box preset, vertex centroid, or custom point.
+
+Prefer `kiln pivot`: it adds unit and axis conversion, a fit height and grid snapping, reads any model or scene and writes every mesh format; use meshpivot only to put the origin at the bounding box's max corner.
 
 ```sh
 kiln meshpivot [flags] <input.glb>
@@ -200,6 +206,8 @@ kiln meshflip [flags] <input.glb>
 
 Bake physical-unit conversion, uniform or non-uniform scaling, and mirrored winding fixes into a GLB mesh.
 
+Prefer `kiln meshtransform`: it bakes scale, rotation, translation, axis and unit conversion in one pass; use meshscale only to scale about the centre or bottom, or to convert from feet or to millimetres.
+
 ```sh
 kiln meshscale [flags] <input.glb>
 ```
@@ -219,6 +227,8 @@ kiln meshscale [flags] <input.glb>
 
 Rotate a GLB mesh by an axis-up preset and extrinsic XYZ Euler angles around a chosen pivot.
 
+Prefer `kiln meshtransform`: it bakes rotation, scale, translation, axis and unit conversion in one pass; use meshrot only to rotate about the centre or bottom or for its cardinal presets.
+
 ```sh
 kiln meshrot [flags] <input.glb>
 ```
@@ -236,6 +246,8 @@ kiln meshrot [flags] <input.glb>
 ## kiln meshtangents
 
 Compute MikkTSpace glTF 2.0 per-vertex TANGENT Vec4 attributes with handedness for normal-mapped GLB meshes.
+
+Prefer `kiln meshtangent`: it picks the UV channel and angle, area or uniform weighting; use meshtangents only to keep the tangents a primitive already has.
 
 ```sh
 kiln meshtangents [flags] <input.glb>
@@ -331,6 +343,8 @@ kiln meshinflate [flags] <input.glb>
 
 Taper GLB meshes smoothly along an axis with configurable limits and falloff curves.
 
+Prefer `kiln bend`: bend -mode taper runs Blender's Simple Deform taper with axis locks, reads any model or scene and writes every mesh format; use meshtaper only for its falloff curves.
+
 ```sh
 kiln meshtaper [flags] <input.glb>
 ```
@@ -351,6 +365,8 @@ kiln meshtaper [flags] <input.glb>
 
 Helically twist GLB meshes around an axis with configurable deform limits.
 
+Prefer `kiln bend`: bend -mode twist runs Blender's Simple Deform twist, reads any model or scene and writes every mesh format; use meshtwist only for its progression curves.
+
 ```sh
 kiln meshtwist [flags] <input.glb>
 ```
@@ -370,6 +386,8 @@ kiln meshtwist [flags] <input.glb>
 ## kiln meshbend
 
 Bend GLB meshes smoothly into circular arcs along a configurable axis and direction.
+
+Prefer `kiln bend`: it runs Blender's Simple Deform with axis locks and crease-aware normals, reads any model or scene and writes every mesh format; use meshbend only to choose the axis the mesh curves toward.
 
 ```sh
 kiln meshbend [flags] <input.glb>
@@ -411,6 +429,8 @@ kiln meshshear [flags] <input.glb>
 
 Cast or spherize GLB meshes onto a sphere, cylinder or cuboid (Blender Cast / To Sphere).
 
+Prefer `kiln cast`: it adds a limit radius and an explicit centre, reads any model or scene and writes every mesh format; use meshspherize only to centre on the vertex centroid.
+
 ```sh
 kiln meshspherize [flags] <input.glb>
 ```
@@ -430,6 +450,8 @@ kiln meshspherize [flags] <input.glb>
 ## kiln meshwave
 
 Deform GLB meshes with radial, linear, or crossed sinusoidal waves (Blender Wave modifier).
+
+Prefer `kiln wave`: it adds Gerstner waves, damping and a falloff radius, reads any model or scene and writes every mesh format; use meshwave only for crossed waves.
 
 ```sh
 kiln meshwave [flags] <input.glb>
@@ -452,6 +474,8 @@ kiln meshwave [flags] <input.glb>
 ## kiln meshcenter
 
 Center a GLB mesh to the origin, anchor it vertically, and optionally fit it to a target meter size.
+
+Prefer `kiln pivot`: it moves the origin to the bottom, centre, top or centroid, scales to a height, reads any model or scene and writes every mesh format; use meshcenter only to fit the size along X, Z or the longest axis.
 
 ```sh
 kiln meshcenter [flags] <input.glb>
@@ -514,6 +538,8 @@ kiln meshflatten [flags] <input.glb>
 
 Smooth or relax GLB meshes with seam-welded Taubin or Laplacian passes.
 
+Prefer `kiln smooth`: it adds HC smoothing, volume restoration and sharpening, reads any model or scene and writes every mesh format.
+
 ```sh
 kiln meshrelax [flags] <input.glb>
 ```
@@ -532,6 +558,8 @@ kiln meshrelax [flags] <input.glb>
 ## kiln meshdisplace
 
 Displace GLB mesh vertices from a PNG heightmap along welded normals or an axis.
+
+Prefer `kiln displace`: it displaces by a heightmap or procedural noise, reads any model or scene and writes every mesh format; use meshdisplace only to sample one channel of the heightmap or clamp its UVs.
 
 ```sh
 kiln meshdisplace [flags] <input.glb>
@@ -555,6 +583,8 @@ kiln meshdisplace [flags] <input.glb>
 
 Mirror a mesh across X, Y and/or Z planes with optional seam clipping, UV flipping and normal recomputation.
 
+Prefer `kiln mirror`: it also bisects, snaps to symmetry, audits symmetry and welds the centre seam, reads any model or scene and writes every mesh format; use meshmirror only to mirror across several axes at once or flip V.
+
 ```sh
 kiln meshmirror [flags] <input.glb>
 ```
@@ -576,6 +606,8 @@ kiln meshmirror [flags] <input.glb>
 
 Add wall thickness, reversed inner shell, and stitched perimeter rims to GLB meshes (Blender Solidify).
 
+Prefer `kiln solidify`: it adds Blender's complex mode and rim-only output, reads any model or scene and writes every mesh format.
+
 ```sh
 kiln meshsolidify [flags] <input.glb>
 ```
@@ -593,6 +625,8 @@ kiln meshsolidify [flags] <input.glb>
 ## kiln mesharray
 
 Duplicate a GLB mesh in a linear row, radial ring, or 2D grid (Blender Array modifier).
+
+Prefer `kiln array`: it adds spiral arrays, end caps, fitting to a length, seam merging and per-copy rotation, scale and UV steps, reads any model or scene and writes every mesh format.
 
 ```sh
 kiln mesharray [flags] <input.glb>
@@ -625,6 +659,8 @@ kiln mesharray [flags] <input.glb>
 
 Convert GLB mesh edges into 3D polygonal wireframe struts and corner hubs.
 
+Prefer `kiln wire`: it sets the strut material, reads any model or scene and writes every mesh format; use meshwireframe only for struts on the open boundary edges alone.
+
 ```sh
 kiln meshwireframe [flags] <input.glb>
 ```
@@ -643,6 +679,8 @@ kiln meshwireframe [flags] <input.glb>
 ## kiln meshsubdiv
 
 Subdivide GLB meshes with Loop smooth or Simple 1-to-4 refinement (Blender Subdivision Surface modifier).
+
+Prefer `kiln subdiv`: it adds Catmull-Clark, crease angles and Taubin smoothing, reads any model or scene and writes every mesh format; use meshsubdiv only to pin open boundaries.
 
 ```sh
 kiln meshsubdiv [flags] <input.glb>
@@ -681,6 +719,8 @@ kiln meshextrude [flags] <input.glb>
 
 Revolve a 2D profile or preset around an axis with optional helical screw pitch into a GLB mesh.
 
+Prefer `kiln screw`: it adds crease-aware smooth normals; use meshscrew only for its own profile presets or to scale the result.
+
 ```sh
 kiln meshscrew [flags]
 ```
@@ -705,6 +745,8 @@ kiln meshscrew [flags]
 ## kiln meshlattice
 
 Deform GLB meshes with an 8-corner free-form lattice cage and stylized presets.
+
+Prefer `kiln lattice`: it fits a lattice of any resolution with per-point offsets, presets and interpolation, reads any model or scene and writes every mesh format; use meshlattice only for its eight-corner cage scales and stylized presets.
 
 ```sh
 kiln meshlattice [flags] <input.glb>
@@ -731,6 +773,8 @@ kiln meshlattice [flags] <input.glb>
 
 Voxelize GLB meshes into cubic block hulls with exposed-face extraction, or into a MagicaVoxel .vox.
 
+Prefer `kiln voxelize`: it greedy-meshes, bakes AO, writes NSGo Game voxel worlds and palettes and reads any model; use meshvoxel only to keep each source material on its blocks and in a .vox.
+
 ```sh
 kiln meshvoxel [flags] <input.glb>
 ```
@@ -748,6 +792,8 @@ kiln meshvoxel [flags] <input.glb>
 ## kiln meshshrinkwrap
 
 Conform a GLB mesh onto a target GLB surface or terrain heightmap.
+
+Prefer `kiln shrinkwrap`: it adds Blender's project, outside and inside modes, normal transfer and a distance limit, and writes every mesh format; use meshshrinkwrap only to drape onto a terrain heightmap.
 
 ```sh
 kiln meshshrinkwrap [flags] <input.glb>
@@ -813,6 +859,8 @@ kiln meshdirtskirt [flags] <model.glb|scene.yaml>
 
 Detect and cap open boundary edge loops on GLB meshes to make them watertight (Blender Fill Holes).
 
+Prefer `kiln cap`: it recomputes tangents, reads any model or scene and writes every mesh format; use meshcap only to flip the caps' winding.
+
 ```sh
 kiln meshcap [flags] <input.glb>
 ```
@@ -828,6 +876,8 @@ kiln meshcap [flags] <input.glb>
 ## kiln meshcrease
 
 Split smoothing groups along sharp crease edges and compute weighted auto-smooth vertex normals.
+
+Prefer `kiln edgesplit`: it rewelds meshes that are already split, splits UV seams on request, reads any model or scene and writes every mesh format; use meshcrease only to choose how faces weight the smoothed normals.
 
 ```sh
 kiln meshcrease [flags] <input.glb>
@@ -846,6 +896,8 @@ kiln meshcrease [flags] <input.glb>
 
 Bevel sharp crease edges with chamfer strips and corner fills (Blender Bevel).
 
+Prefer `kiln bevel`: it adds rounded segments, vertex bevels, solidify and face-weighted normals, reads any model or scene and writes every mesh format.
+
 ```sh
 kiln meshbevel [flags] <input.glb>
 ```
@@ -862,6 +914,8 @@ kiln meshbevel [flags] <input.glb>
 ## kiln meshweld
 
 Merge duplicate and nearly-coincident GLB mesh vertices by distance while optionally preserving UV and normal seams.
+
+Prefer `kiln weld`: it keeps hard-edge normals and UV seams by default and recomputes tangents; meshweld does the same weld with other defaults.
 
 ```sh
 kiln meshweld [flags] <input.glb>
@@ -884,6 +938,8 @@ kiln meshweld [flags] <input.glb>
 
 Project clean TEXCOORD\_0 UVs (box, planar, cylindrical, or spherical) onto GLB meshes with optional tangent recomputation.
 
+Prefer `kiln triplanar`: it projects box UVs at world scale onto either UV channel with an offset and rotation, and writes every mesh format; for planar, cylindrical or spherical UVs run kiln unwrap.
+
 ```sh
 kiln meshuvproject [flags] <input.glb>
 ```
@@ -901,6 +957,8 @@ kiln meshuvproject [flags] <input.glb>
 ## kiln meshuvtransform
 
 Scale, offset, rotate, flip or normalize TEXCOORD\_0/TEXCOORD\_1 UVs in a GLB.
+
+Prefer `kiln uvfix`: it also clamps, copies UVs to TEXCOORD\_1 and swaps channels.
 
 ```sh
 kiln meshuvtransform [flags] <input.glb>
@@ -929,6 +987,8 @@ kiln meshuvtransform [flags] <input.glb>
 
 Bake procedural AO, height, slope or curvature into GLB COLOR\_0 vertex colors.
 
+Prefer `kiln vcolor`: it bakes the same fields and more, packs them into the RGBA channels and reads any model or scene; use meshcolorbake only to tint a field between two colours.
+
 ```sh
 kiln meshcolorbake [flags] <input.glb>
 ```
@@ -949,6 +1009,8 @@ kiln meshcolorbake [flags] <input.glb>
 ## kiln meshmatassign
 
 Override PBR material properties on all or name-matched materials in a GLB, or assign a new material if none exists.
+
+Prefer `kiln matswap`: it also lists slots, picks them by name, glob or index, applies presets and tints, and writes material variants; use meshmatassign only to rename materials or create one where there is none.
 
 ```sh
 kiln meshmatassign [flags] <input.glb>
@@ -973,6 +1035,8 @@ kiln meshmatassign [flags] <input.glb>
 ## kiln meshremesh
 
 Isotropically remesh GLB surfaces to uniform target edge lengths (split, collapse, flip, tangential relax).
+
+Prefer `kiln remesh`: it rebuilds a clean watertight surface of even density, optionally keeping sharp features, meeting a triangle budget, unwrapping UVs and reprojecting detail, and reads any model or scene; use meshremesh only to even out edge lengths on the original surface while keeping its open borders.
 
 ```sh
 kiln meshremesh [flags] <input.glb>
@@ -1034,6 +1098,8 @@ kiln meshcollider [flags] <input.glb>
 ## kiln meshscatter
 
 Scatter instanced prop GLBs across a surface mesh with Poisson-disk spacing and slope/elevation filters.
+
+Prefer `kiln scatter`: it adds density maps and textures, placement rules, several weighted instances and engine export.
 
 ```sh
 kiln meshscatter [flags]
@@ -1100,6 +1166,8 @@ kiln meshbridge [flags] <input.glb>
 
 Bisect a GLB mesh along an axis or custom plane with optional cut-face capping and half separation.
 
+Prefer `kiln bisect`: it also cuts through a point or at a fraction of the bounds, reads any model or scene and writes every mesh format.
+
 ```sh
 kiln meshslice [flags] <input.glb>
 ```
@@ -1119,6 +1187,8 @@ kiln meshslice [flags] <input.glb>
 ## kiln meshtangent
 
 Compute MikkTSpace vertex tangents with bitangent handedness for normal-mapped GLB assets.
+
+Preferred over `kiln meshtangents`.
 
 ```sh
 kiln meshtangent [flags] <input.glb>
@@ -1156,6 +1226,8 @@ kiln meshlod [flags] <input.glb>
 
 Combine multiple GLB assets into one static draw-call-batched GLB with material merging.
 
+Prefer `kiln merge`: it deduplicates materials with their textures and lays the inputs out in a row or grid; use meshmerge only to weld duplicate vertices or recompute normals.
+
 ```sh
 kiln meshmerge [flags] <in1.glb> <in2.glb> [in3.glb ...]
 ```
@@ -1173,6 +1245,8 @@ kiln meshmerge [flags] <in1.glb> <in2.glb> [in3.glb ...]
 ## kiln meshsplit
 
 Split a GLB mesh into separate GLB files by loose parts, material, or submesh.
+
+Prefer `kiln split`: it also splits into face sets bounded by creases and writes a manifest.json.
 
 ```sh
 kiln meshsplit [flags] <input.glb>
@@ -1208,6 +1282,8 @@ kiln meshnormal [flags] <input.glb>
 ## kiln meshrepair
 
 Clean and repair GLB mesh geometry: weld vertices preserving UV seams, drop degenerate/duplicate triangles, compact unused vertices, fix invalid normals, and orient closed shells outward.
+
+Prefer `kiln meshclean`: it also drops empty primitives and unused materials and names its own output; use meshrepair only to replace NaN or zero normals.
 
 ```sh
 kiln meshrepair [flags] <input.glb>
@@ -1253,6 +1329,8 @@ kiln meshuvcheck [flags] <input.glb>
 ## kiln meshtransform
 
 Bake translation, Euler rotation, scale, axis conversion, and unit scaling into a GLB mesh.
+
+Preferred over `kiln meshscale` and `kiln meshrot`.
 
 ```sh
 kiln meshtransform [flags] <input.glb>
@@ -1376,6 +1454,8 @@ kiln meshground [flags] <input.glb>
 
 Unwrap and pack non-overlapping lightmap UVs onto TEXCOORD\_1 (or TEXCOORD\_0) via planar chart clustering and MaxRects packing.
 
+Prefer `kiln lightmapuv`: it keeps the gutter kiln meshuvcheck measures and can keep lightmap UVs a primitive already has; use meshlightmap only to write lightmap UVs into TEXCOORD\_0.
+
 ```sh
 kiln meshlightmap [flags] <input.glb>
 ```
@@ -1454,6 +1534,8 @@ kiln meshstrip [flags] <input.glb>
 
 Validate rigged GLB bone weights, joint index bounds, influence counts, unused joints, and GPU skinning joint budgets.
 
+Prefer `kiln rigcheck`: it also repairs weights, checks humanoid bones, reads every model format and writes JUnit or SARIF reports; use meshskincheck only to fail a model without a skin.
+
 ```sh
 kiln meshskincheck [flags] <input.glb>
 ```
@@ -1469,6 +1551,8 @@ kiln meshskincheck [flags] <input.glb>
 ## kiln meshdecal
 
 Project a surface-conforming decal mesh onto GLB geometry via 6-plane box clipping and UV projection.
+
+Prefer `kiln decal`: it takes a texture, aims itself at the target, aligns to the surface normal and sets NSGo Game's decal draw layer; use meshdecal only to skip faces steeper than a maximum angle.
 
 ```sh
 kiln meshdecal [flags] <surface.glb>
@@ -1494,6 +1578,8 @@ kiln meshdecal [flags] <surface.glb>
 
 Extract a walkable AI navigation mesh from a level GLB using slope, ceiling clearance, and region-area filters.
 
+Prefer `kiln navmesh`: it erodes by the agent radius, marks area types and costs, exports to game engines and reads any model or scene; use meshnavmesh only to colour the overlay or limit it to a height band.
+
 ```sh
 kiln meshnavmesh [flags] <input.glb>
 ```
@@ -1515,6 +1601,8 @@ kiln meshnavmesh [flags] <input.glb>
 
 Clean, prune, limit per-vertex bone influences, repair out-of-range joints, and renormalize skin weights in a rigged GLB.
 
+Preferred over `kiln skinprune`.
+
 ```sh
 kiln meshskinfix [flags] <input.glb>
 ```
@@ -1531,6 +1619,8 @@ kiln meshskinfix [flags] <input.glb>
 ## kiln meshsymmetry
 
 Clip and symmetrize a mesh across an X, Y or Z plane with center-seam snapping and UV options.
+
+Prefer `kiln mirror`: mirror -bisect clips and mirrors one half with the same seam weld and UV options, reads any model or scene and writes every mesh format.
 
 ```sh
 kiln meshsymmetry [flags] <input.glb>
@@ -1551,6 +1641,8 @@ kiln meshsymmetry [flags] <input.glb>
 ## kiln meshoptimize
 
 Optimize GLB triangle order for GPU post-transform vertex-cache locality (Forsyth ACMR/ATVR), vertex-fetch order, and duplicate vertices.
+
+Prefer `kiln optimize`: it adds outside-in overdraw ordering, reads any model or scene and writes every mesh format.
 
 ```sh
 kiln meshoptimize [flags] <input.glb>
@@ -1671,6 +1763,8 @@ kiln meshboundsfix [flags] <input.glb>
 
 Separate loose parts, submeshes, or faces radially or along an axis for bake separation and exploded views.
 
+Preferred over `kiln explode`.
+
 ```sh
 kiln meshexplode [flags] <input.glb>
 ```
@@ -1787,6 +1881,8 @@ kiln meshdouble [flags] <input.glb>
 ## kiln meshpipe
 
 Sweep a twist-free 3D pipe, cable, duct, or hose along control points or a preset into a GLB mesh.
+
+Prefer `kiln curve`: curve -profile circle sweeps the same tube along Catmull-Rom, Bezier or NURBS curves with taper and twist; use meshpipe only for its path presets.
 
 ```sh
 kiln meshpipe [flags]
@@ -21325,6 +21421,8 @@ kiln meshchuckwagon [flags]
 ## kiln meshnoise
 
 Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
+
+Prefer `kiln displace`: displace -noise has fbm, ridged, voronoi, wave and cellular noise, reads any model or scene and writes every mesh format; use meshnoise only for turbulence or to keep the base on the ground.
 
 ```sh
 kiln meshnoise [flags] <input.glb>

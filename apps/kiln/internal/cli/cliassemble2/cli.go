@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/assets"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/gen"
@@ -60,7 +61,7 @@ type Command struct {
 
 // kit returns c as a clikit command running against a's streams; the copy of a the command gets carries the streams Exec hands it.
 func (c *Command) Kit(a *App) *clikit.Command {
-	return &clikit.Command{Name: c.Name, Args: c.Args, Summary: c.Summary, NoStep: c.NoStep,
+	return &clikit.Command{Name: c.Name, Args: c.Args, Summary: c.Summary, Note: clicore.PreferenceNote(c.Name), NoStep: c.NoStep,
 		Define: func(io *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			ca := *a
 			ca.Stdin, ca.Stdout, ca.Stderr = io.Stdin, io.Stdout, io.Stderr
@@ -81,9 +82,9 @@ func FromKit(k *clikit.Command) *Command {
 		}}
 }
 
-// newFlagSet returns the flag set for c, writing errors and usage to w: every command's usage is its usage line, its summary and its flags.
+// newFlagSet returns the flag set for c, writing errors and usage to w: every command's usage is its usage line, its summary, the command to prefer when it duplicates another and its flags.
 func NewFlagSet(c *Command, w io.Writer) *flag.FlagSet {
-	return clikit.NewFlagSet(&clikit.Command{Name: c.Name, Args: c.Args, Summary: c.Summary}, w)
+	return clikit.NewFlagSet(&clikit.Command{Name: c.Name, Args: c.Args, Summary: c.Summary, Note: clicore.PreferenceNote(c.Name)}, w)
 }
 
 // usage returns how c is called, its usage line without the "usage: " in front; fs holds the command's flags.
