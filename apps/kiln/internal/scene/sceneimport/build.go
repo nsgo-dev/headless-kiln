@@ -1,4 +1,4 @@
-// Package sceneimport converts USD (.usda, .usdz) stages and Collada (.dae) documents, as usdread and collada read them, into built scenes and GLBs in glTF's frame: Y up, metres, right-handed.
+// Package sceneimport converts USD (.usda, .usdz) stages, Collada (.dae) documents and Alembic (.abc) caches, as usdread, collada and alembic read them, into built scenes and GLBs in glTF's frame: Y up, metres, right-handed.
 package sceneimport
 
 import (
@@ -24,13 +24,13 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// Report describes what an import read from a USD stage or Collada document and what it left out or approximated.
+// Report describes what an import read from a USD stage, Collada document or Alembic cache and what it left out or approximated.
 type Report struct {
-	// Format is usd or collada.
+	// Format is usd, collada or alembic.
 	Format string `json:"format"`
 	// Version is the Collada version; empty for USD.
 	Version string `json:"version,omitempty"`
-	// Creator is the authoring tool a Collada document names.
+	// Creator is the authoring tool a Collada document or an Alembic archive names.
 	Creator string `json:"creator,omitempty"`
 	// Up is the file's up axis, +x, +y or +z, turned to +Y.
 	Up string `json:"up"`
@@ -49,6 +49,9 @@ type Report struct {
 	// MorphTargets counts the morph targets of every mesh.
 	MorphTargets int      `json:"morphTargets,omitempty"`
 	Clips        []string `json:"clips,omitempty"`
+	// Frames and FPS are the sample count and rate of an animated Alembic cache.
+	Frames int     `json:"frames,omitempty"`
+	FPS    float64 `json:"fps,omitempty"`
 	// Dropped lists what the file holds that the import left out or approximated, in the order found.
 	Dropped []Drop `json:"dropped,omitempty"`
 }
@@ -247,7 +250,7 @@ func (bd *builder) build(sc *ixScene) (*scenemodel.Built, []scenemodel.GLBAnimat
 		}
 	}
 	if rep.Triangles == 0 {
-		return nil, nil, fmt.Errorf("scene: the %s file draws no triangles", map[string]string{"usd": "USD", "collada": "Collada"}[rep.Format])
+		return nil, nil, fmt.Errorf("scene: the %s file draws no triangles", map[string]string{"usd": "USD", "collada": "Collada", "alembic": "Alembic"}[rep.Format])
 	}
 	used := map[int]bool{}
 	for _, d := range bd.b.Drawables {
