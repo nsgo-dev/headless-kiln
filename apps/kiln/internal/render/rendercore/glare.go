@@ -141,16 +141,40 @@ func glareRows(h int, fn func(y0, y1 int)) {
 	wg.Wait()
 }
 
-// glareGaussian writes the separable Gaussian blur of src, radius size, into dst; pixels outside the frame are black, so light does not pile up along its edges.
+// glareBounds returns the smallest rectangle [x0, x1] x [y0, y1] of the w x h image src holding every pixel that is not black; ok is false when every pixel is black.
+func glareBounds(src []float32, w, h int) (x0, y0, x1, y1 int, ok bool) {
+	x0, y0, x1, y1 = w, h, -1, -1
+	for y := range h {
+		row := y * w
+		for x := range w {
+			p := 3 * (row + x)
+			if src[p] == 0 && src[p+1] == 0 && src[p+2] == 0 {
+				continue
+			}
+			x0, x1 = min(x0, x), max(x1, x)
+			y0, y1 = min(y0, y), max(y1, y)
+		}
+	}
+	return x0, y0, x1, y1, x1 >= 0
+}
+
+// glareGaussian writes the separable Gaussian blur of src, radius size, into dst; pixels outside the frame are black, so light does not pile up along its edges. Both passes skip the terms that read only black pixels outside src's bright rectangle, which add nothing, so the cost follows the highlights rather than the frame.
 func glareGaussian(src, dst []float32, w, h int, size float64) {
+	bx0, by0, bx1, by1, ok := glareBounds(src, w, h)
+	if !ok {
+		clear(dst)
+		return
+	}
 	kernel, rad := gaussianKernel1D(size)
 	tmp := make([]float32, len(src))
+	// The horizontal pass is non-zero only in the bright rows, within rad of the bright columns.
+	cx0, cx1 := max(0, bx0-rad), min(w-1, bx1+rad)
 	glareRows(h, func(y0, y1 int) {
-		for y := y0; y < y1; y++ {
+		for y := max(y0, by0); y < min(y1, by1+1); y++ {
 			row := y * w
-			for x := range w {
+			for x := cx0; x <= cx1; x++ {
 				var r, g, b float64
-				for k := max(-rad, -x); k <= rad && x+k < w; k++ {
+				for k := max(-rad, bx0-x); k <= rad && x+k <= bx1; k++ {
 					kw := kernel[k+rad]
 					p := 3 * (row + x + k)
 					r += float64(src[p]) * kw
@@ -162,11 +186,12 @@ func glareGaussian(src, dst []float32, w, h int, size float64) {
 			}
 		}
 	})
+	clear(dst)
 	glareRows(h, func(y0, y1 int) {
-		for y := y0; y < y1; y++ {
-			for x := range w {
+		for y := max(y0, by0-rad); y < min(y1, by1+rad+1); y++ {
+			for x := cx0; x <= cx1; x++ {
 				var r, g, b float64
-				for k := max(-rad, -y); k <= rad && y+k < h; k++ {
+				for k := max(-rad, by0-y); k <= rad && y+k <= by1; k++ {
 					kw := kernel[k+rad]
 					p := 3 * ((y+k)*w + x)
 					r += float64(tmp[p]) * kw
@@ -217,14 +242,49 @@ func glareStreakRays(count int, angleDeg, size float64, star bool) []glareRay {
 	return rays
 }
 
-// glareRays writes into dst the light each ray of rays carries from src: a pixel p receives src at p - t*dir weighted by the ray's weight at step t, so every bright pixel shines along each ray's direction.
+// glareRays writes into dst the light each ray of rays carries from src: a pixel p receives src at p - t*dir weighted by the ray's weight at step t, so every bright pixel shines along each ray's direction. Each ray only takes the steps whose sample can fall within src's bright rectangle, since the others read black and add nothing, so the cost follows the highlights rather than the frame.
 func glareRays(src, dst []float32, w, h int, rays []glareRay) {
+	clear(dst)
+	bx0, by0, bx1, by1, ok := glareBounds(src, w, h)
+	if !ok {
+		return
+	}
+	// A bilinear sample reads a pixel up to one away; the extra pixel of margin keeps the step range conservative against rounding.
+	const margin = 2
+	lo := [2]float64{float64(bx0 - margin), float64(by0 - margin)}
+	hi := [2]float64{float64(bx1 + margin), float64(by1 + margin)}
+	maxLen := 0
+	for _, ray := range rays {
+		maxLen = max(maxLen, len(ray.weights))
+	}
 	glareRows(h, func(y0, y1 int) {
-		for y := y0; y < y1; y++ {
-			for x := range w {
+		for y := max(y0, by0-maxLen-margin); y < min(y1, by1+maxLen+margin+1); y++ {
+			for x := max(0, bx0-maxLen-margin); x < min(w, bx1+maxLen+margin+1); x++ {
 				var r, g, b float64
 				for _, ray := range rays {
-					for t, wt := range ray.weights {
+					// The sample at step d is p - d*dir; keep the d in [1, len] whose sample lies inside [lo, hi] on both axes.
+					dLo, dHi := 1.0, float64(len(ray.weights))
+					for axis, pd := range [2][2]float64{{float64(x), ray.dx}, {float64(y), ray.dy}} {
+						p, dir := pd[0], pd[1]
+						switch {
+						case dir > 0:
+							dLo = max(dLo, (p-hi[axis])/dir)
+							dHi = min(dHi, (p-lo[axis])/dir)
+						case dir < 0:
+							dLo = max(dLo, (p-lo[axis])/dir)
+							dHi = min(dHi, (p-hi[axis])/dir)
+						case p < lo[axis] || p > hi[axis]:
+							dHi = 0
+						}
+					}
+					if dLo > dHi {
+						continue
+					}
+					for t := int(math.Floor(dLo)) - 1; t < int(math.Ceil(dHi)) && t < len(ray.weights); t++ {
+						if t < 0 {
+							continue
+						}
+						wt := ray.weights[t]
 						d := float64(t + 1)
 						sr, sg, sb := glareSample(src, w, h, float64(x)-d*ray.dx, float64(y)-d*ray.dy)
 						r += sr * wt

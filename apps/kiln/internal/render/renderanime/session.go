@@ -382,12 +382,16 @@ func (s *Session) Frame(cam *scene3d.Camera) (*image.RGBA, renderlookdev.Stats, 
 		return img, st, nil
 	}
 	if s.opts.FloatPath() {
-		_, img8, st, err := s.Frame16(cam)
-		if s.opts.Glare.Active() && s.opts.Format == rendercore.FormatPNG && img8 != nil && (err == nil || errors.Is(err, rendercore.ErrEmptyRender)) {
-			// A glared PNG is 8-bit output like any other, so it gets the same lens, screen effects and cavity.
+		// A glared PNG is 8-bit output like any other, so it gets the same lens, screen effects and cavity, and FXAA after them as the 8-bit path runs it.
+		glarePNG := s.opts.Glare.Active() && s.opts.Format == rendercore.FormatPNG
+		_, img8, st, err := s.frame16(cam, s.opts.FXAA == rendercore.FXAAOn && !glarePNG)
+		if glarePNG && img8 != nil && (err == nil || errors.Is(err, rendercore.ErrEmptyRender)) {
 			var perr error
 			if img8, perr = s.finishLDR(img8, nil, cam, errors.Is(err, rendercore.ErrEmptyRender)); perr != nil {
 				return nil, renderlookdev.Stats{}, perr
+			}
+			if s.opts.FXAA == rendercore.FXAAOn {
+				img8 = render3d.ApplyFXAA(img8, render3d.DefaultFXAAOptions())
 			}
 		}
 		return img8, st, err
