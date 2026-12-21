@@ -11,7 +11,7 @@ import (
 
 // Tile flags of the pathing layer, which tilemap.Tilemap.FlagsAt returns for a cell. Blocked cells are tilemap.TileSolid, so tile collision treats them as walls too.
 const (
-	FlagBlocked       = tilemap.TileSolid
+	FlagBlocked       tilemap.TileFlags = tilemap.TileSolid
 	FlagBuildable     tilemap.TileFlags = 1 << 2
 	FlagVisionBlocker tilemap.TileFlags = 1 << 3
 	FlagCliff         tilemap.TileFlags = 1 << 4

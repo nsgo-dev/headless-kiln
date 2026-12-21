@@ -415,6 +415,9 @@ const (
 	CodeFootprintPivotOutside = "footprint-pivot-outside"
 	CodeFootprintDoorEnclosed = "footprint-door-enclosed"
 
+	// RTS grids, kiln rtsmap
+	CodeRtsmapStartBlocked = "rtsmap-start-blocked"
+
 	// 2D sprite lighting maps, kiln texspritelight
 	CodeSpritelightFlatNormals = "spritelight-flat-normals"
 	CodeSpritelightGreenUp     = "spritelight-green-up"
