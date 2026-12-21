@@ -85,7 +85,7 @@ func (l *Line) pose(t float64) (vec, [3]vec) {
 	return pos, [3]vec{right, up, fwd.scale(-1)}
 }
 
-// Waypoints writes the line in kiln track -waypoints' format, so kiln pathexport turns it into an engine spline: each station's point, direction, the road's right and up, the line's curvature, the track's banking, the width of road centred on the point, the speed as a fraction of the top speed, and the stations the gates pass through as checkpoints.
+// Waypoints writes the line in kiln track -waypoints' format, so kiln pathexport turns it into an engine spline: each station's point, direction, the road's right and up, the line's curvature, the track's banking, the width of road centred on the point, the speed as a fraction of the top speed, and the stations the gates pass through as checkpoints, counting those stations rather than the gates, since gates the line crosses on one segment share its first station.
 func (l *Line) Waypoints() scenespline.TrackWaypointsFile {
 	cp := map[int]bool{}
 	for _, c := range l.Checkpoints {
@@ -97,7 +97,7 @@ func (l *Line) Waypoints() scenespline.TrackWaypointsFile {
 		Theme:           l.Theme,
 		Closed:          true,
 		LapLength:       l.LapLength,
-		CheckpointCount: len(l.Checkpoints),
+		CheckpointCount: len(cp),
 		Waypoints:       make([]scenespline.TrackWaypoint, len(l.Stations)),
 	}
 	for i, st := range l.Stations {

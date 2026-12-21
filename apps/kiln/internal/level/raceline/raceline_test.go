@@ -228,6 +228,17 @@ func TestSpeedsRespectLimits(t *testing.T) {
 			if a > opt.Accel*(1+1e-4)+1e-4 || a < -opt.Brake*(1+1e-4)-1e-4 {
 				t.Errorf("%s: station %d accelerates %v m/s², limits %v and -%v", spec.Layout, i, a, opt.Accel, opt.Brake)
 			}
+			// The friction ellipse holds at the segment's slower end, the station each pass of the profile evaluates: the first accelerating, the last braking. Only a station whose limit is its cornering limit, below the top speed and above the floor, tells how much grip cornering uses.
+			at, limit := st, opt.Accel
+			if a < 0 {
+				at, limit = next, opt.Brake
+			}
+			if at.SpeedLimit < opt.MaxSpeed-1e-6 && at.SpeedLimit > MinSpeed+1e-6 {
+				r := at.Speed / at.SpeedLimit
+				if use := (a/limit)*(a/limit) + r*r*r*r; use > 1+1e-3 {
+					t.Errorf("%s: station %d uses %v of the friction ellipse (%v m/s² at %v of %v m/s)", spec.Layout, i, use, a, at.Speed, at.SpeedLimit)
+				}
+			}
 			lap += 2 * ds / (st.Speed + next.Speed)
 		}
 		if math.Abs(lap-l.LapTime) > 1e-3 {
@@ -340,6 +351,15 @@ func TestDenseCheckpointsStayOrderedOrFail(t *testing.T) {
 			if gap := l.Checkpoints[i].LineS - l.Checkpoints[i-1].LineS; gap < opt.GateDepth-1e-6 {
 				t.Errorf("%s with %d gates: gate %d lies %v m after gate %d along the line, under the %v m gate depth", c.layout, c.checkpoints, i, gap, i-1, opt.GateDepth)
 			}
+		}
+		wp, flagged := l.Waypoints(), 0
+		for _, w := range wp.Waypoints {
+			if w.IsCheckpoint {
+				flagged++
+			}
+		}
+		if flagged != wp.CheckpointCount || flagged == 0 {
+			t.Errorf("%s with %d gates: the waypoints flag %d checkpoints and count %d", c.layout, c.checkpoints, flagged, wp.CheckpointCount)
 		}
 		if last := l.Checkpoints[len(l.Checkpoints)-1].LineS; l.LapLength-last < opt.GateDepth-1e-6 {
 			t.Errorf("%s with %d gates: the last gate lies %v m before the finish line", c.layout, c.checkpoints, l.LapLength-last)

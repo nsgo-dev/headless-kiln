@@ -252,10 +252,12 @@ func resample(t Track, spacing float64) ([]frame, float64, error) {
 	if !(lap > 0) {
 		return nil, 0, errors.New("the centreline has no length")
 	}
-	n := max(16, int(math.Round(lap/spacing)))
-	if n > MaxStations {
-		return nil, 0, fmt.Errorf("a %.0f m lap at %v m spacing needs %d stations, more than %d; raise the spacing", lap, spacing, n, MaxStations)
+	// Compare in float before converting, since converting a float past int's range gives a different int on each architecture.
+	ns := math.Round(lap / spacing)
+	if ns > MaxStations {
+		return nil, 0, fmt.Errorf("a %.0f m lap at %v m spacing needs %.0f stations, more than %d; raise the spacing", lap, spacing, ns, MaxStations)
 	}
+	n := max(16, int(ns))
 	fs := make([]frame, n)
 	seg := 0
 	for k := range n {
@@ -373,7 +375,7 @@ func gripLeft(v, vc float64) float64 {
 	return math.Sqrt(max(0, 1-r*r*r*r))
 }
 
-// speedProfile returns the fastest speeds around the closed loop whose segments are ds long that never pass limit, accelerate faster than accel or brake harder than brake, each scaled by the grip cornering leaves at the station's cornering limit vc. It starts at the slowest station, where the car must be at its limit, and runs forward with acceleration and backward with braking once each, which is periodic because no speed falls below that station's.
+// speedProfile returns the fastest speeds around the closed loop whose segments are ds long that never pass limit, accelerate faster than accel or brake harder than brake, each scaled by the grip cornering leaves at the speed and cornering limit vc of the station the pass knows: a segment's first station accelerating forward and its last braking backward, which is the slower end either way. It starts at the slowest station, where the car must be at its limit, and runs forward with acceleration and backward with braking once each, which is periodic because no speed falls below that station's.
 func speedProfile(limit, vc, ds []float64, accel, brake float64) []float64 {
 	n := len(limit)
 	start := 0
@@ -395,7 +397,7 @@ func speedProfile(limit, vc, ds []float64, accel, brake float64) []float64 {
 	for k := range n - 1 {
 		i := (start - k + n) % n
 		j := (i - 1 + n) % n
-		a := brake * gripLeft(bwd[i], vc[j])
+		a := brake * gripLeft(bwd[i], vc[i])
 		bwd[j] = min(limit[j], math.Sqrt(bwd[i]*bwd[i]+2*a*ds[j]))
 	}
 	v := make([]float64, n)
