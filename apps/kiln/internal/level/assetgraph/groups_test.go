@@ -2,6 +2,7 @@ package assetgraph
 
 import (
 	"bytes"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -141,7 +142,7 @@ func TestGroupsManifestRoundTripsAndResolves(t *testing.T) {
 				t.Errorf("group %s include %q matches %v, want one file", g.Name, glob, matched)
 				continue
 			}
-			if _, err := fsys.Open(matched[0]); err != nil {
+			if _, err := fs.Stat(fsys, matched[0]); err != nil {
 				t.Errorf("group %s include %q: %v", g.Name, glob, err)
 			}
 			count[matched[0]]++
