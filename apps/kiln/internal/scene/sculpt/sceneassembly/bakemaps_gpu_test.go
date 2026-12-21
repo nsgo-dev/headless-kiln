@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo/gpu"
 
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/kiln/gpu"
@@ -34,9 +35,13 @@ func openTestBakeGPU(t *testing.T, bvhs ...*BakeBVH) *bakeGPU {
 	return g
 }
 
-// TestBakeGPURaysMatchCPU traces random rays of every kind the bake casts on the GPU and the CPU: every hit the GPU reports must be the CPU's, and it may miss only a few grazing ones.
+// TestBakeGPURaysMatchCPU traces random rays of every kind the bake casts on the GPU and the CPU, against the test scene plus a duplicate of its pillar and a copy offset by about two float32 steps, as kitbashed meshes have: every hit the GPU reports must be the CPU's, triangle and all, and it may miss only a few grazing ones.
 func TestBakeGPURaysMatchCPU(t *testing.T) {
-	high, _ := bakeTestScenes()
+	lo, hi := math3d.Vec3{X: 1.15, Y: -1, Z: -0.4}, math3d.Vec3{X: 1.6, Y: 1, Z: 0.4}
+	shift := math3d.Vec3{X: 2.5e-7, Y: 2.5e-7, Z: 2.5e-7}
+	high := bakeTestBuilt([]string{"ball_high", "pillar_high", "pillar_dup", "pillar_near"},
+		bakeTestSphere(math3d.Vec3{}, 1, 0.04, 9, 96, 48),
+		bakeTestBox(lo, hi), bakeTestBox(lo, hi), bakeTestBox(lo.Add(shift), hi.Add(shift)))
 	bvh := buildHighPolyBVH(high, BakeIDMaterial)
 	g := openTestBakeGPU(t, bvh)
 
@@ -54,7 +59,7 @@ func TestBakeGPURaysMatchCPU(t *testing.T) {
 	for i := range want {
 		r := &want[i]
 		d := unit()
-		switch i % 4 {
+		switch i % 5 {
 		case 0: // a cage ray shot inward from outside the surface
 			r.orig = [3]float64{1.3 * d[0], 1.3 * d[1], 1.3 * d[2]}
 			r.dir = [3]float64{-d[0], -d[1], -d[2]}
@@ -66,9 +71,13 @@ func TestBakeGPURaysMatchCPU(t *testing.T) {
 		case 2: // an occlusion ray leaving the surface
 			r.orig = [3]float64{1.04 * d[0], 1.04 * d[1], 1.04 * d[2]}
 			r.dir, r.tMin, r.tMax, r.any = unit(), 1e-4, 1.5, true
-		default: // a thickness ray through the inside
+		case 3: // a thickness ray through the inside
 			r.orig = [3]float64{0.95 * d[0], 0.95 * d[1], 0.95 * d[2]}
 			r.dir, r.tMin, r.tMax = unit(), 1e-4, 3
+		default: // a ray shot at the stacked pillar faces from outside
+			p := [3]float64{1.15 + 0.45*rng.Float64(), 2*rng.Float64() - 1, 0.8*rng.Float64() - 0.4}
+			r.orig = [3]float64{p[0] + 2*d[0], p[1] + 2*d[1], p[2] + 2*d[2]}
+			r.dir, r.tMax = [3]float64{-d[0], -d[1], -d[2]}, 3
 		}
 	}
 	got := slices.Clone(want)
@@ -82,7 +91,8 @@ func TestBakeGPURaysMatchCPU(t *testing.T) {
 			t.Fatal(err)
 		}
 		for j := range batch {
-			resolveBakeRay(bvh, &batch[j], bakeGPUPick(d.out, j))
+			id, tied := bakeGPUPick(d.out, j)
+			resolveBakeRay(bvh, &batch[j], id, tied)
 		}
 	}
 	hits, missed := 0, 0
@@ -96,8 +106,8 @@ func TestBakeGPURaysMatchCPU(t *testing.T) {
 			t.Fatalf("ray %d: GPU hit where the CPU misses: %+v", i, h.hit)
 		case w.ok && !h.ok:
 			missed++
-		case h.ok && !w.any && math.Abs(h.hit.T-w.hit.T) > 1e-9:
-			t.Fatalf("ray %d: GPU hit at t=%v, CPU at t=%v", i, h.hit.T, w.hit.T)
+		case h.ok && !w.any && h.hit != w.hit:
+			t.Fatalf("ray %d: GPU hit %+v, CPU hit %+v", i, h.hit, w.hit)
 		}
 	}
 	t.Logf("%d of %d rays hit on the CPU; the GPU missed %d of them", hits, n, missed)

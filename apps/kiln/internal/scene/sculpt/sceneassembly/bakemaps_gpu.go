@@ -33,6 +33,8 @@ const (
 	// bakeGPUSlack widens, relative to a BVH's size and distance from the origin, the boxes and ray intervals the shader tests in float32, and bakeGPUBarySlack its barycentric bounds, so it misses no hit the CPU finds in float64; every hit it picks is checked again on the CPU.
 	bakeGPUSlack     = 1e-6
 	bakeGPUBarySlack = 1e-4
+	// bakeGPUTieSlack is, relative like bakeGPUSlack, how close the shader's float32 distances of two candidate triangles may come before it flags the closest hit as a tie, which the CPU then breaks by traversing in float64.
+	bakeGPUTieSlack = 4e-6
 	// bakeGPUEdge is how close, in barycentric coordinates, a closest hit the GPU picks may come to an edge of its triangle before the CPU traverses again to break the tie.
 	bakeGPUEdge = 1e-6
 	// bakeGPUMaxIndex is the largest index the tree stores exactly in a float32.
@@ -42,7 +44,7 @@ const (
 // errBakeGPUStopped ends the workers still running after another one failed.
 var errBakeGPUStopped = errors.New("bakemaps: GPU bake stopped")
 
-// bakeGPUWGSL traces one ray per fragment through the tree and writes the index of the triangle it picks plus one, 0 for none, into the RGB bytes of the hit texture. A ray is (origin, tMin), (direction, tMax), (ref, tag): a negative tMin is an empty slot, a tag below zero asks for any hit in the tree at -tag-1 and one at or above zero for the closest hit in the tree at tag, leaving out triangles facing away from a non-zero ref.
+// bakeGPUWGSL traces one ray per fragment through the tree and writes the index of the triangle it picks plus one, 0 for none, into the RGB bytes of the hit texture, and zeroes the alpha byte when another candidate lies within the tie slack of the closest hit. A ray is (origin, tMin), (direction, tMax), (ref, tag): a negative tMin is an empty slot, a tag below zero asks for any hit in the tree at -tag-1 and one at or above zero for the closest hit in the tree at tag, leaving out triangles facing away from a non-zero ref.
 var bakeGPUWGSL = `
 @group(0) @binding(0) var<storage, read> tree: array<vec4<f32>>;
 @group(0) @binding(1) var<storage, read> rays: array<vec4<f32>>;
@@ -66,11 +68,13 @@ fn fs_main(@builtin(position) p: vec4<f32>) -> @location(0) vec4<f32> {
  let end = u32(head.x);
  let slack = head.y;
  let bary = head.z;
+ let tie = head.w;
  let o = r0.xyz;
  let dir = r1.xyz;
  let inv = select(vec3<f32>(1e30), vec3<f32>(1.0)/dir, abs(dir) > vec3<f32>(1e-30));
  let tMin = r0.w - slack;
  var best = r1.w + slack;
+ var near = 3.0e38;
  var id = 0u;
  var i = root + 1u;
  loop {
@@ -81,7 +85,7 @@ fn fs_main(@builtin(position) p: vec4<f32>) -> @location(0) vec4<f32> {
   let b = (hi.xyz-o)*inv;
   let mn = min(a, b);
   let mx = max(a, b);
-  if (max(max(mn.x, mn.y), max(mn.z, tMin)) > min(min(mx.x, mx.y), min(mx.z, best))) {
+  if (max(max(mn.x, mn.y), max(mn.z, tMin)) > min(min(mx.x, mx.y), min(mx.z, best + tie))) {
    i = u32(lo.w);
    continue;
   }
@@ -104,18 +108,24 @@ fn fs_main(@builtin(position) p: vec4<f32>) -> @location(0) vec4<f32> {
    let q = cross(tv, e1);
    let v = dot(dir, q)/det;
    let d = dot(e2, q)/det;
-   if (u >= -bary && v >= -bary && u+v <= 1.0+bary && d >= tMin && d <= best) {
+   if (u >= -bary && v >= -bary && u+v <= 1.0+bary && d >= tMin && d <= best + tie) {
+    if (d > best) {
+     near = min(near, d);
+     continue;
+    }
+    if (id != 0u) { near = min(near, best); }
     best = d;
     id = u32(v0.w) + 1u;
     if (anyHit) { i = end; break; }
    }
   }
  }
- return vec4<f32>(f32(id & 255u), f32((id >> 8u) & 255u), f32((id >> 16u) & 255u), 255.0)/255.0;
+ let tied = id != 0u && near - best <= tie;
+ return vec4<f32>(f32(id & 255u), f32((id >> 8u) & 255u), f32((id >> 16u) & 255u), select(255.0, 0.0, tied))/255.0;
 }
 `
 
-// bakeGPU traces a bake's rays on the hardware GPU. A fragment shader traverses each ray's BVH in float32 with a little slack and reports the triangle it picks; the CPU intersects that triangle again in float64 and keeps it when it agrees, and traverses the BVH itself when it does not, so every hit the GPU reports is the hit the CPU computes for that triangle. Only a hit the shader misses, or a near tie it breaks the other way, can differ from a -device cpu bake.
+// bakeGPU traces a bake's rays on the hardware GPU. A fragment shader traverses each ray's BVH in float32 with a little slack and reports the triangle it picks; the CPU intersects that triangle again in float64 and keeps it when it agrees, and traverses the BVH itself when it does not, and also when the shader flags a tie between candidates closer than its float32 precision, so every hit the GPU reports is the hit the CPU's traversal finds. Only a hit the shader misses can differ from a -device cpu bake.
 type bakeGPU struct {
 	hw      *gpu.HardwareRenderer
 	dev     *gpu.Device
@@ -210,7 +220,7 @@ func (g *bakeGPU) close() {
 	g.hw.Close()
 }
 
-// bakeGPUTree lays bvhs out as one array of vec4s for bakeGPUWGSL, returning each BVH's header index. A header is (end, slack, barycentric slack, 0); its nodes follow in preorder as (min - slack, index past the subtree) and (max + slack, triangle count), each leaf followed by its triangles as (v0, index into Tris), (e1, 0) and (e2, 0), so a ray that misses a box jumps past the whole subtree.
+// bakeGPUTree lays bvhs out as one array of vec4s for bakeGPUWGSL, returning each BVH's header index. A header is (end, slack, barycentric slack, tie slack); its nodes follow in preorder as (min - slack, index past the subtree) and (max + slack, triangle count), each leaf followed by its triangles as (v0, index into Tris), (e1, 0) and (e2, 0), so a ray that misses a box jumps past the whole subtree.
 func bakeGPUTree(bvhs []*BakeBVH) ([]byte, map[*BakeBVH]float32, error) {
 	var buf []byte
 	vec4 := func(x, y, z, w float64) {
@@ -232,7 +242,7 @@ func bakeGPUTree(bvhs []*BakeBVH) ([]byte, map[*BakeBVH]float32, error) {
 		}
 		slack := bakeGPUSlack * max(reach, 1e-4)
 		root := len(buf) / 16
-		vec4(0, slack, bakeGPUBarySlack, 0)
+		vec4(0, slack, bakeGPUBarySlack, bakeGPUTieSlack*max(reach, 1e-4))
 		var visit func(int)
 		visit = func(ni int) {
 			n := &b.Nodes[ni]
@@ -429,7 +439,8 @@ func (g *bakeGPU) work(texels []int32, size int, next *atomic.Int64, failed *ato
 		for _, i := range d.lanes {
 			l := &lanes[i]
 			for j := range l.rays {
-				resolveBakeRay(l.b, &l.rays[j], bakeGPUPick(d.out, k))
+				id, tied := bakeGPUPick(d.out, k)
+				resolveBakeRay(l.b, &l.rays[j], id, tied)
 				k++
 			}
 			l.waiting = false
@@ -475,10 +486,10 @@ func padBakeDispatch(input []byte) []byte {
 	return input
 }
 
-// bakeGPUPick decodes the triangle the GPU picked for slot k of a hit texture read back as out, -1 for none.
-func bakeGPUPick(out []byte, k int) int {
+// bakeGPUPick decodes the triangle the GPU picked for slot k of a hit texture read back as out, -1 for none, and whether it flagged the pick as a tie.
+func bakeGPUPick(out []byte, k int) (id int, tied bool) {
 	px := out[4*k:]
-	return int(px[0]) | int(px[1])<<8 | int(px[2])<<16 - 1
+	return int(px[0]) | int(px[1])<<8 | int(px[2])<<16 - 1, px[3] == 0
 }
 
 // dispatch traces d's rays on the GPU into d.out, one RGBA8 texel per slot.
@@ -516,13 +527,13 @@ func (g *bakeGPU) dispatch(d *bakeDispatch) error {
 	return nil
 }
 
-// resolveBakeRay answers r against b from the triangle the GPU picked, -1 for none. The CPU intersects the picked triangle again and keeps it when it accepts it, and traverses b itself when it does not, so a hit reported here is the hit the CPU computes for that triangle.
-func resolveBakeRay(b *BakeBVH, r *bakeRay, id int) {
+// resolveBakeRay answers r against b from the triangle the GPU picked, -1 for none, and tied when the GPU found another candidate about as close. The CPU intersects the picked triangle again and keeps it when it accepts it and no tie needs breaking, and traverses b itself otherwise, so a hit reported here is the hit the CPU's traversal finds, including its lower-index rule for triangles at the same distance.
+func resolveBakeRay(b *BakeBVH, r *bakeRay, id int, tied bool) {
 	if id < 0 {
 		r.hit, r.ok = scenecore1.BakeHit{}, false
 		return
 	}
-	if id < len(b.Tris) {
+	if id < len(b.Tris) && (r.any || !tied) {
 		tri := &b.Tris[id]
 		if !r.front || r.any || scenecore3.Dot3(tri.Fn, r.ref) >= -0.05 {
 			// A closest hit on an edge may belong as well to the triangle across it, which the CPU picks by its order, so it traverses again.
