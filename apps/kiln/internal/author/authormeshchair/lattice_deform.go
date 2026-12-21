@@ -40,65 +40,94 @@ type LatticePointOffset struct {
 type LatticeDeformOptions struct {
 	// Res is the number of control points along x, y and z, each in [1, LatticeMaxRes] (Blender default 2,2,2).
 	Res [3]int
-	// Interp is linear, cardinal, catmull-rom or bspline (Blender default bspline).
+	// Interp is linear, smooth, cardinal, catmull-rom or bspline (Blender default bspline); smooth eases between neighbouring points with smoothstep.
 	Interp string
-	// Preset displaces control points procedurally before Points are added: none, bulge, pinch, taper or twist.
+	// Preset displaces control points procedurally before Points are added: none, bulge, pinch, taper or twist along Axis, or one of the eight-corner cage presets cartoon-lean, keystone, wedge, squash-stretch or perspective.
 	Preset string
 	// Axis is the preset's long axis: x, y or z.
 	Axis string
 	// Strength scales the preset; for twist it is the far end's turn in half turns.
 	Strength float64
+	// Cage scales and shifts the eight corners of the lattice box; it composes with a cage preset, and the cage is scaled by Strength. The zero value is the identity cage.
+	Cage LatticeCage
 	// Points are explicit control point offsets added on top of the preset.
 	Points []LatticePointOffset
 	// Groups restricts deformation to drawables whose object or node name contains one of these case-insensitive substrings; empty deforms everything. The lattice is fitted to the matched geometry only.
 	Groups []string
 }
 
+// LatticeCage scales and shifts the eight corners of the lattice box: the top (max y) corners scale about the box centre in x and z and shift in metres, the bottom corners scale in x and z, and the front (max z) and back (min z) corners scale their height above the box bottom. Control points between the corners move by the trilinear blend of the corner displacements.
+type LatticeCage struct {
+	TopScaleX    float64 `json:"topScaleX"`
+	TopScaleZ    float64 `json:"topScaleZ"`
+	BottomScaleX float64 `json:"bottomScaleX"`
+	BottomScaleZ float64 `json:"bottomScaleZ"`
+	TopShiftX    float64 `json:"topShiftX"`
+	TopShiftZ    float64 `json:"topShiftZ"`
+	FrontScaleY  float64 `json:"frontScaleY"`
+	BackScaleY   float64 `json:"backScaleY"`
+}
+
+// DefaultLatticeCage returns the identity cage: every scale 1 and every shift 0.
+func DefaultLatticeCage() LatticeCage {
+	return LatticeCage{TopScaleX: 1, TopScaleZ: 1, BottomScaleX: 1, BottomScaleZ: 1, FrontScaleY: 1, BackScaleY: 1}
+}
+
 // DefaultLatticeDeformOptions returns Blender's lattice defaults with no displacement.
 func DefaultLatticeDeformOptions() LatticeDeformOptions {
-	return LatticeDeformOptions{Res: [3]int{2, 2, 2}, Interp: "bspline", Preset: "none", Axis: "y", Strength: DefaultLatticeStrength}
+	return LatticeDeformOptions{Res: [3]int{2, 2, 2}, Interp: "bspline", Preset: "none", Axis: "y", Strength: DefaultLatticeStrength, Cage: DefaultLatticeCage()}
+}
+
+// LatticeCagePreset reports whether preset is one of the eight-corner cage presets.
+func LatticeCagePreset(preset string) bool {
+	switch preset {
+	case "cartoon-lean", "keystone", "wedge", "squash-stretch", "perspective":
+		return true
+	}
+	return false
 }
 
 // LatticeDeformReport summarizes a LatticeDeformBuilt run.
 type LatticeDeformReport struct {
-	Res                 [3]int     `json:"res"`
-	Interp              string     `json:"interp"`
-	Preset              string     `json:"preset"`
-	Axis                string     `json:"axis,omitempty"`
-	Strength            float64    `json:"strength,omitempty"`
-	ControlPoints       int        `json:"controlPoints"`
-	DisplacedPoints     int        `json:"displacedPoints"`
-	LatticeMin          [3]float64 `json:"latticeMin"`
-	LatticeMax          [3]float64 `json:"latticeMax"`
-	PrimitivesProcessed int        `json:"primitivesProcessed"`
-	VerticesProcessed   int        `json:"verticesProcessed"`
-	VerticesMoved       int        `json:"verticesMoved"`
-	MaxDisplacement     float64    `json:"maxDisplacement"`
-	BoundsMin           [3]float64 `json:"boundsMin"`
-	BoundsMax           [3]float64 `json:"boundsMax"`
+	Res                 [3]int       `json:"res"`
+	Interp              string       `json:"interp"`
+	Preset              string       `json:"preset"`
+	Axis                string       `json:"axis,omitempty"`
+	Strength            float64      `json:"strength,omitempty"`
+	Cage                *LatticeCage `json:"cage,omitempty"`
+	ControlPoints       int          `json:"controlPoints"`
+	DisplacedPoints     int          `json:"displacedPoints"`
+	LatticeMin          [3]float64   `json:"latticeMin"`
+	LatticeMax          [3]float64   `json:"latticeMax"`
+	PrimitivesProcessed int          `json:"primitivesProcessed"`
+	VerticesProcessed   int          `json:"verticesProcessed"`
+	VerticesMoved       int          `json:"verticesMoved"`
+	MaxDisplacement     float64      `json:"maxDisplacement"`
+	BoundsMin           [3]float64   `json:"boundsMin"`
+	BoundsMax           [3]float64   `json:"boundsMax"`
 }
 
 // ParseLatticeInterp validates an interpolation name.
 func ParseLatticeInterp(s string) (string, error) {
 	switch v := strings.ToLower(strings.TrimSpace(s)); v {
-	case "linear", "cardinal", "catmull-rom", "bspline":
+	case "linear", "smooth", "cardinal", "catmull-rom", "bspline":
 		return v, nil
 	case "":
 		return "bspline", nil
 	default:
-		return "", fmt.Errorf("lattice: interp %q must be linear, cardinal, catmull-rom or bspline", s)
+		return "", fmt.Errorf("lattice: interp %q must be linear, smooth, cardinal, catmull-rom or bspline", s)
 	}
 }
 
 // ParseLatticePreset validates a preset name.
 func ParseLatticePreset(s string) (string, error) {
 	switch v := strings.ToLower(strings.TrimSpace(s)); v {
-	case "none", "bulge", "pinch", "taper", "twist":
+	case "none", "bulge", "pinch", "taper", "twist", "cartoon-lean", "keystone", "wedge", "squash-stretch", "perspective":
 		return v, nil
 	case "":
 		return "none", nil
 	default:
-		return "", fmt.Errorf("lattice: preset %q must be none, bulge, pinch, taper or twist", s)
+		return "", fmt.Errorf("lattice: preset %q must be none, bulge, pinch, taper, twist, cartoon-lean, keystone, wedge, squash-stretch or perspective", s)
 	}
 }
 
@@ -174,6 +203,25 @@ func NormalizeLatticeDeformOptions(o *LatticeDeformOptions) error {
 	}
 	if math.IsNaN(o.Strength) || math.IsInf(o.Strength, 0) || math.Abs(o.Strength) > latdMaxStrength {
 		return fmt.Errorf("lattice: strength must be finite and in [-%g, %g], got %v", latdMaxStrength, latdMaxStrength, o.Strength)
+	}
+	if o.Cage == (LatticeCage{}) {
+		o.Cage = DefaultLatticeCage()
+	}
+	for _, f := range []struct {
+		name string
+		v    float64
+	}{{"top-scale-x", o.Cage.TopScaleX}, {"top-scale-z", o.Cage.TopScaleZ}, {"bottom-scale-x", o.Cage.BottomScaleX}, {"bottom-scale-z", o.Cage.BottomScaleZ}, {"front-scale-y", o.Cage.FrontScaleY}, {"back-scale-y", o.Cage.BackScaleY}} {
+		if math.IsNaN(f.v) || math.IsInf(f.v, 0) || f.v <= 0 {
+			return fmt.Errorf("lattice: %s must be finite and > 0, got %v", f.name, f.v)
+		}
+	}
+	for _, f := range []struct {
+		name string
+		v    float64
+	}{{"top-shift-x", o.Cage.TopShiftX}, {"top-shift-z", o.Cage.TopShiftZ}} {
+		if math.IsNaN(f.v) || math.IsInf(f.v, 0) {
+			return fmt.Errorf("lattice: %s must be finite, got %v", f.name, f.v)
+		}
 	}
 	ax := latdAxisIndex(o.Axis)
 	switch o.Preset {
@@ -259,6 +307,9 @@ func latticeWeights(t float64, interp string) [4]float64 {
 	switch interp {
 	case "linear":
 		return [4]float64{0, 1 - t, t, 0}
+	case "smooth":
+		s := t * t * (3 - 2*t)
+		return [4]float64{0, 1 - s, s, 0}
 	case "cardinal", "catmull-rom":
 		fc := latdCardinalTension
 		if interp == "catmull-rom" {
@@ -344,9 +395,114 @@ func (g *latticeGrid) jacobian(p [3]float64) [9]float64 {
 	return j
 }
 
+// cageCorners returns the cage corner displacements over the lattice box, scaled by strength and indexed [i][j][k] with 0 the min and 1 the max side of x, y and z; the corner math is kiln meshlattice's, now its replacement.
+func (g *latticeGrid) cageCorners(preset string, cage LatticeCage, strength float64) [2][2][2][3]float64 {
+	topScaleX, topScaleZ, bottomScaleX, bottomScaleZ := 1.0, 1.0, 1.0, 1.0
+	topShiftX, topShiftZ := 0.0, 0.0
+	frontScaleY, backScaleY, frontScaleX, backScaleX := 1.0, 1.0, 1.0, 1.0
+	switch preset {
+	case "cartoon-lean":
+		topScaleX, topScaleZ = 1.25, 1.20
+		bottomScaleX, bottomScaleZ = 0.80, 0.85
+		refHeight := g.size[1]
+		if refHeight <= 1e-12 {
+			refHeight = max(g.size[0], g.size[2])
+		}
+		topShiftX, topShiftZ = 0.15*refHeight, 0.06*refHeight
+	case "keystone":
+		topScaleX, bottomScaleX = 1.30, 0.75
+	case "wedge":
+		frontScaleY = 0.25
+	case "squash-stretch":
+		const squashY = 0.70
+		squashXZ := 1 / math.Sqrt(squashY)
+		frontScaleY, backScaleY = squashY, squashY
+		topScaleX, topScaleZ, bottomScaleX, bottomScaleZ = squashXZ, squashXZ, squashXZ, squashXZ
+	case "perspective":
+		backScaleX, backScaleY = 0.65, 0.70
+	}
+	topScaleX *= cage.TopScaleX
+	topScaleZ *= cage.TopScaleZ
+	bottomScaleX *= cage.BottomScaleX
+	bottomScaleZ *= cage.BottomScaleZ
+	topShiftX += cage.TopShiftX
+	topShiftZ += cage.TopShiftZ
+	frontScaleY *= cage.FrontScaleY
+	backScaleY *= cage.BackScaleY
+
+	var lo, hi, center [3]float64
+	for a := range 3 {
+		lo[a], hi[a] = g.min[a], g.min[a]+g.size[a]
+		center[a] = 0.5 * (lo[a] + hi[a])
+	}
+	xs, ys, zs := [2]float64{lo[0], hi[0]}, [2]float64{lo[1], hi[1]}, [2]float64{lo[2], hi[2]}
+	faceScaleX := [2]float64{backScaleX, frontScaleX}
+	faceScaleY := [2]float64{backScaleY, frontScaleY}
+	var disp [2][2][2][3]float64
+	for i := range 2 {
+		for j := range 2 {
+			sx, sz, shiftX, shiftZ := bottomScaleX, bottomScaleZ, 0.0, 0.0
+			if j == 1 {
+				sx, sz, shiftX, shiftZ = topScaleX, topScaleZ, topShiftX, topShiftZ
+			}
+			for k := range 2 {
+				rx, ry, rz := xs[i], ys[j], zs[k]
+				cx := center[0] + (rx-center[0])*sx*faceScaleX[k] + shiftX
+				cy := lo[1] + (ry-lo[1])*faceScaleY[k]
+				cz := center[2] + (rz-center[2])*sz + shiftZ
+				disp[i][j][k] = [3]float64{(cx - rx) * strength, (cy - ry) * strength, (cz - rz) * strength}
+			}
+		}
+	}
+	return disp
+}
+
+// applyCage adds the trilinear blend of the cage corner displacements at each control point's normalized rest position to its delta.
+func (g *latticeGrid) applyCage(preset string, cage LatticeCage, strength float64) {
+	if strength == 0 {
+		return
+	}
+	corners := g.cageCorners(preset, cage, strength)
+	for k := range g.res[2] {
+		for j := range g.res[1] {
+			for i := range g.res[0] {
+				r := g.rest(i, j, k)
+				var t [3]float64
+				for a := range 3 {
+					t[a] = (r[a] - g.min[a]) / g.size[a]
+				}
+				d := &g.deltas[g.index(i, j, k)]
+				for ci := range 2 {
+					wx := 1 - t[0]
+					if ci == 1 {
+						wx = t[0]
+					}
+					for cj := range 2 {
+						wy := 1 - t[1]
+						if cj == 1 {
+							wy = t[1]
+						}
+						for ck := range 2 {
+							wz := 1 - t[2]
+							if ck == 1 {
+								wz = t[2]
+							}
+							w := wx * wy * wz
+							c := corners[ci][cj][ck]
+							d[0] += w * c[0]
+							d[1] += w * c[1]
+							d[2] += w * c[2]
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
 // applyPreset writes the preset's offsets into the grid's deltas.
 func (g *latticeGrid) applyPreset(preset string, axis int, strength float64) {
-	if preset == "none" || strength == 0 {
+	if preset == "none" || strength == 0 || LatticeCagePreset(preset) {
 		return
 	}
 	b, c := (axis+1)%3, (axis+2)%3
@@ -478,9 +634,16 @@ func LatticeDeformBuilt(b *scenemodel.Built, opts LatticeDeformOptions) (Lattice
 		Preset:        opts.Preset,
 		ControlPoints: opts.Res[0] * opts.Res[1] * opts.Res[2],
 	}
-	if opts.Preset != "none" {
+	cageOn := LatticeCagePreset(opts.Preset) || opts.Cage != DefaultLatticeCage()
+	if opts.Preset != "none" && !LatticeCagePreset(opts.Preset) {
 		rep.Axis = opts.Axis
+	}
+	if opts.Preset != "none" || cageOn {
 		rep.Strength = opts.Strength
+	}
+	if cageOn {
+		cage := opts.Cage
+		rep.Cage = &cage
 	}
 
 	ident := math3d.Mat4Identity()
@@ -551,6 +714,9 @@ func LatticeDeformBuilt(b *scenemodel.Built, opts LatticeDeformOptions) (Lattice
 		rep.LatticeMax[a] = msphCleanZero64(g.min[a] + g.size[a])
 	}
 	g.applyPreset(opts.Preset, latdAxisIndex(opts.Axis), opts.Strength)
+	if cageOn {
+		g.applyCage(opts.Preset, opts.Cage, opts.Strength)
+	}
 	for _, p := range opts.Points {
 		d := &g.deltas[g.index(p.I, p.J, p.K)]
 		for a := range 3 {
