@@ -15,6 +15,7 @@
   - `assets`, because it needs API keys only a person sets, and runs once per project rather than every turn.
 - `views` and `compare` run on files already written, so their schemas leave out `text` and the output, which `-o` in `args` sets.
 - Each format's `kiln spec` and `kiln schema` are resources named in the server's instructions rather than tools, so they cost nothing until read.
+- The agent skill is the prompt `kiln-workflow` and, file by file from the embedded skill directory, resources under `kiln://skill/`, so agents that reach Kiln only through MCP get its workflow as well as its formats; the instructions name it first, and `TestMCPSkill` holds both to `kiln skill`.
 - The schemas name only the inputs that change what a tool does: `path`, `text`, `dir`, the outputs and `image`. Every other flag passes through `args`, so new flags need no schema change.
 - Results are the commands' `-json` documents without indentation, so diagnostics keep their file, line, column, field and fix.
   - A nonzero exit sets `isError`; `stderr` is added only when there is no document or the document points at it.

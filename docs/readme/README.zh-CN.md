@@ -106,6 +106,7 @@ kiln preview examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.
 
 - 每个工具接受文件路径 `path` 或内联 YAML `text`（`views` 和 `compare` 只接受 `path`），以 `dir` 解析相对路径，命令的其他参数放在 `args` 中，返回该命令的 `-json` 文档。
 - `render`、`views` 和 `compare` 还能返回 PNG 图像，`build` 能返回预览图。
+- `kiln skill` 输出的智能体技能以提示词 `kiln-workflow` 和资源 `kiln://skill/SKILL.md` 提供，服务器指令要求智能体在编写模型前先读它。
 - 各格式的 `kiln spec` 与 `kiln schema` 以资源 `kiln://spec/<format>` 和 `kiln://schema/<format>` 提供。
 
 ```json

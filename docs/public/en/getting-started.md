@@ -73,6 +73,7 @@ For an agent without a shell, add `kiln mcp` to the client's MCP configuration:
 - It serves `check`, `inspect`, `build`, `render`, `views` and `compare`, the author, look and compare loop; every other command is CLI-only.
 - Each tool takes a file `path` or inline YAML `text`, with `dir` as the working directory relative paths resolve against, and any other flags of the command in `args`. `views` and `compare` take a `path` but no `text`.
 - Each tool returns the command's `-json` document; `render`, `views` and `compare` can also return the PNG, and `build` its preview.
+- The agent skill `kiln skill` prints is the prompt `kiln-workflow` and the resource `kiln://skill/SKILL.md`, which the server's instructions tell agents to read before authoring a model.
 - Each format's `kiln spec` and `kiln schema` are resources at `kiln://spec/<format>` and `kiln://schema/<format>`.
 
 ## Next
