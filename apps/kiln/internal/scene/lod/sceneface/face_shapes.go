@@ -246,6 +246,16 @@ func ParseShapePresets(s string) ([]string, error) {
 
 // AddFaceShapes adds to b the morph targets of each preset set, visemes and arkit, generated procedurally on the face it finds in b's visible meshes at rest, Y up and facing +Z or -Z, and vrm, VRM 1.0's expressions moving the eyes and mouth painted in the base colour texture of a character facing +Z (see findPaintedFace). Given with vrm, visemes and arkit move vrm's decal too, so they close the painted eyes and open the painted mouth. They are approximations: soft regions placed by measured and proportional landmarks and moved by fixed amounts, a start for an artist rather than a finished face rig.
 func AddFaceShapes(b *scenemodel.Built, sets []string) ([]scenecore3.AddedShape, *FaceLandmarks, error) {
+	return addFaceShapes(b, sets, 0)
+}
+
+// AddRiggedFaceShapes adds the preset sets as AddFaceShapes does to a character kiln rig rigged, which faces +Z by construction, so the face is looked for on its +Z side alone rather than on the side whose profile stands out most, which hair or a bun at the back can win on a head without a modelled nose.
+func AddRiggedFaceShapes(b *scenemodel.Built, sets []string) ([]scenecore3.AddedShape, *FaceLandmarks, error) {
+	return addFaceShapes(b, sets, 1)
+}
+
+// addFaceShapes is AddFaceShapes with the face's side fixed by front, +1 for +Z, or found when it is 0.
+func addFaceShapes(b *scenemodel.Built, sets []string, front float64) ([]scenecore3.AddedShape, *FaceLandmarks, error) {
 	var (
 		f      *Face
 		pf     *paintedFace
@@ -255,7 +265,7 @@ func AddFaceShapes(b *scenemodel.Built, sets []string) ([]scenecore3.AddedShape,
 	)
 	if slices.ContainsFunc(sets, func(s string) bool { return s != "vrm" }) {
 		var err error
-		if f, err = FindFace(b); err != nil {
+		if f, err = findFace(b, front); err != nil {
 			return nil, nil, err
 		}
 	}
@@ -632,6 +642,11 @@ const minHeadShare = 1.0 / 16
 
 // findFace locates the head in b's visible meshes at rest and the face on it. It slices the model horizontally; from the top down the head widens and then, on a model with a neck, narrows into it before the shoulders widen again. The face side is the one whose central profile has a nose standing out of it (+Z without one), the chin is where that profile falls back toward the neck, the mouth is the deepest notch of the profile between the lips, and eyes and brows sit at a head's usual proportions above the chin.
 func FindFace(b *scenemodel.Built) (*Face, error) {
+	return findFace(b, 0)
+}
+
+// findFace is FindFace with the face's side fixed by front, +1 for +Z or -1 for -Z, or found when it is 0.
+func findFace(b *scenemodel.Built, front float64) (*Face, error) {
 	box, ok := scenemesh.RestWorldBounds(b)
 	if !ok {
 		return nil, fmt.Errorf("the model has no visible vertices")
@@ -786,7 +801,7 @@ func FindFace(b *scenemodel.Built) (*Face, error) {
 	nm, sm := bestNose(minus)
 	f := &Face{cx: cx, dc: dc, Fwd: 1, halfW: halfW, halfD: halfD, top: sl.Y(top)}
 	pr, noseAt, noseScore := plus, np, sp
-	if sm > sp && sm > 0.04*halfD {
+	if front < 0 || (front == 0 && sm > sp && sm > 0.04*halfD) {
 		f.Fwd, pr, noseAt, noseScore = -1, minus, nm, sm
 	}
 	hasNose := noseAt >= 0 && noseScore > 0.04*halfD
@@ -837,7 +852,22 @@ func FindFace(b *scenemodel.Built) (*Face, error) {
 	if !(f.h > 0) {
 		return nil, fmt.Errorf("found no face: the head has no height above its chin")
 	}
-	// The lips part at the deepest notch of the profile between the chin and the nose.
+	// The lips part at the deepest notch of the profile between the chin and the nose: the slice the profile dips under on both sides, by the lesser of the farthest it reaches within kk slices above and below. Measuring against both sides keeps the hollow under an overhanging nose, which stands out of the profile on one side only, from passing for the mouth.
+	notch := func(i, k int) float64 {
+		if i-k < bottom || i+k > top || math.IsNaN(pr[i]) {
+			return math.Inf(-1)
+		}
+		below, above := math.Inf(-1), math.Inf(-1)
+		for j := 1; j <= k; j++ {
+			if !math.IsNaN(pr[i-j]) {
+				below = max(below, pr[i-j])
+			}
+			if !math.IsNaN(pr[i+j]) {
+				above = max(above, pr[i+j])
+			}
+		}
+		return min(below, above) - pr[i]
+	}
 	f.Mouth = 0.2
 	kk := max(1, int(math.Round(0.025*f.h/sl.step)))
 	best, mouthFound := 0.006*f.h, false
@@ -846,7 +876,7 @@ func FindFace(b *scenemodel.Built) (*Face, error) {
 		if v < 0.14 || v > min(0.27, f.Nose-0.05) {
 			continue
 		}
-		if p := -prominence(pr, i, kk); p > best {
+		if p := notch(i, kk); p > best {
 			best, f.Mouth, mouthFound = p, v, true
 		}
 	}
