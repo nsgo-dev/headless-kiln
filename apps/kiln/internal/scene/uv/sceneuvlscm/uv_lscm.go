@@ -80,9 +80,7 @@ func BuildWeldedPositions(m render3d.Mesh, pos [][3]float64, tri [][3]int) [][3]
 	return wpos
 }
 
-// cutMeshAlongSeams marks seam edges according to seamMode, partitions the mesh
-// into connected charts across non-seam edges, splits vertices along seams, and
-// opens closed or non-disk charts into topological disks.
+// CutMeshAlongSeams marks seam edges according to seamMode, partitions the mesh into connected charts across non-seam edges, splits vertices along seams, and opens closed or non-disk charts into topological disks. An empty seamMode is auto.
 func CutMeshAlongSeams(
 	wpos [][3]float64,
 	tri [][3]int,
@@ -92,16 +90,39 @@ func CutMeshAlongSeams(
 	angleLimitDeg float64,
 	seamMode scenecore.UVSeamMode,
 ) []LscmChart {
+	if seamMode == "" {
+		seamMode = UVSeamAuto
+	}
+	return CutMeshAlongSeamSet(wpos, tri, normals, areas, edges, angleLimitDeg, seamMode, nil)
+}
+
+// CutMeshAlongSeamSet is CutMeshAlongSeams that also cuts the welded edges in extra, as MarkUVSeams returns them; an empty seamMode cuts no edges by angle, only extra and the cuts that open charts into disks.
+func CutMeshAlongSeamSet(
+	wpos [][3]float64,
+	tri [][3]int,
+	normals [][3]float64,
+	areas []float64,
+	edges map[[2]int][]int,
+	angleLimitDeg float64,
+	seamMode scenecore.UVSeamMode,
+	extra map[[2]int]bool,
+) []LscmChart {
 	triCount := len(tri)
 	if triCount == 0 {
 		return nil
 	}
 
-	seamEdges := make(map[[2]int]bool)
+	seamEdges := make(map[[2]int]bool, len(extra))
+	for e, cut := range extra {
+		if cut {
+			seamEdges[e] = true
+		}
+	}
 
 	// Iterate in deterministic triangle/edge order.
 	seenEdge := make(map[[2]int]bool, len(edges))
 	switch seamMode {
+	case "":
 	case UVSeamSymmetry:
 		lo := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
 		hi := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}

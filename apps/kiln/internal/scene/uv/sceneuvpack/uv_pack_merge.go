@@ -187,3 +187,20 @@ func mergeOverlappingCharts(meshes []*render3d.Mesh, pos [][][3]float64, charts 
 	}
 	return out, merged
 }
+
+// JoinPartCharts joins the charts of one island that spans several parts into one chart, keeping each vertex's part, with Part the first chart's; their points must share one frame.
+func JoinPartCharts(charts []UvPackChart) UvPackChart {
+	if len(charts) == 1 {
+		return charts[0]
+	}
+	g := UvPackChart{Part: charts[0].Part}
+	for _, c := range charts {
+		for k, v := range c.Verts {
+			g.Verts = append(g.Verts, v)
+			g.vparts = append(g.vparts, c.partOf(k))
+			g.Pts = append(g.Pts, c.Pts[k])
+		}
+		g.Area += c.Area
+	}
+	return g
+}

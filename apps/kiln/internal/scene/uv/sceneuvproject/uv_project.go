@@ -46,7 +46,7 @@ const (
 type UVProjectOptions struct {
 	Mode       UVProjectMode
 	AngleLimit float64                   // degrees for smart/lscm mode (default 66, must be in (0, 90))
-	Seams      scenecore.UVSeamMode      // "auto" (default), "sharp", or "symmetry" for lscm mode
+	Seams      scenecore.UVSeamMode      // comma-separated seam sources (sceneuvlscm.ParseUVSeams): "auto" (default), "sharp" or "symmetry" for lscm, abf and follow-quads, plus "material", "vgroup:<name>", "edges:<file>" and "keep" for those and smart
 	Axis       string                    // "x", "y" (default), or "z" for cylinder/sphere
 	Pack       bool                      // pack islands after projection (always applied for smart, box, unfold, lscm, abf, follow-quads; optional for cylinder/sphere)
 	PackOpts   sceneuvpack.UVPackOptions // Size, Margin, TexelDensity, NoRotate
@@ -66,10 +66,17 @@ type UVProjectReport struct {
 	ABFFallbacks int `json:"abfFallbacks,omitempty"`
 	// Quads counts the quads follow-quads laid out on grids.
 	Quads int `json:"quads,omitempty"`
+	// SeamEdges counts the mesh edges the explicit seam sources (material, vgroup, edges and keep) cut, before the cuts that open charts into disks.
+	SeamEdges int `json:"seamEdges,omitempty"`
 }
 
 // smartProjectCharts clusters triangles by angleLimitDeg into connected charts and projects each chart onto its area-weighted average normal plane in world metres.
 func SmartProjectCharts(m render3d.Mesh, world math3d.Mat4, angleLimitDeg float64) ([][2]float64, []int) {
+	return SmartProjectChartsSeams(m, world, angleLimitDeg, nil)
+}
+
+// SmartProjectChartsSeams is SmartProjectCharts whose charts never grow across the welded edges in seams.
+func SmartProjectChartsSeams(m render3d.Mesh, world math3d.Mat4, angleLimitDeg float64, seams map[[2]int]bool) ([][2]float64, []int) {
 	pos, tri, normals, areas, edges := ExtractWeldedMesh(m, world)
 	triCount := len(tri)
 	if triCount == 0 {
@@ -114,6 +121,9 @@ func SmartProjectCharts(m render3d.Mesh, world math3d.Mat4, angleLimitDeg float6
 			for k := range 3 {
 				a, b := tri[cur][k], tri[cur][(k+1)%3]
 				e := [2]int{min(a, b), max(a, b)}
+				if seams[e] {
+					continue
+				}
 				for _, nb := range edges[e] {
 					if nb == cur || triChart[nb] >= 0 {
 						continue

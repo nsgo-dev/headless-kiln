@@ -16,6 +16,14 @@ import (
 
 // followQuadsProjectCharts lays every region of quads paired from m out on an axis-aligned grid, walking from the region's first quad across shared edges and extending each quad along the direction it was reached in, as Blender's Follow Active Quads does; triangles left out of quads are unwrapped with LSCM. It returns per-corner UVs in metres (units for UVEdgeLengthEven, scaled to the region's area), per-triangle chart ids, the number of quad regions (charts 0 to regions-1) and the number of quads.
 func FollowQuadsProjectCharts(m render3d.Mesh, world math3d.Mat4, mode sceneuvfollow.UVEdgeLengthMode, angleLimitDeg float64, seamMode scenecore.UVSeamMode, pair sceneuvfollow.UVQuadPairer) (cornerUV [][2]float64, triChart []int, regions, nQuads int) {
+	if seamMode == "" {
+		seamMode = sceneuvlscm.UVSeamAuto
+	}
+	return FollowQuadsProjectChartsSeams(m, world, mode, angleLimitDeg, seamMode, nil, pair)
+}
+
+// FollowQuadsProjectChartsSeams is FollowQuadsProjectCharts whose quad regions never grow across the welded edges in extra, which also cut the LSCM charts of the leftover triangles; an empty seamMode cuts those by nothing else.
+func FollowQuadsProjectChartsSeams(m render3d.Mesh, world math3d.Mat4, mode sceneuvfollow.UVEdgeLengthMode, angleLimitDeg float64, seamMode scenecore.UVSeamMode, extra map[[2]int]bool, pair sceneuvfollow.UVQuadPairer) (cornerUV [][2]float64, triChart []int, regions, nQuads int) {
 	pos, tri, _, areas, edges := sceneuvproject.ExtractWeldedMesh(m, world)
 	nt := len(tri)
 	if nt == 0 {
@@ -59,7 +67,7 @@ func FollowQuadsProjectCharts(m render3d.Mesh, world math3d.Mat4, mode sceneuvfo
 	neighbor := func(q, s int) (int, bool) {
 		e := sideEdge(q, s)
 		refs := edgeSides[e]
-		if len(refs) != 2 || len(edges[e]) != 2 {
+		if len(refs) != 2 || len(edges[e]) != 2 || extra[e] {
 			return 0, false
 		}
 		if refs[0].q == q {
@@ -239,7 +247,7 @@ func FollowQuadsProjectCharts(m render3d.Mesh, world math3d.Mat4, mode sceneuvfo
 				sub.Indices = append(sub.Indices, vi)
 			}
 		}
-		subUV, subChart := lscmProjectCharts(sub, world, angleLimitDeg, seamMode)
+		subUV, subChart := lscmProjectCharts(sub, world, angleLimitDeg, seamMode, extra)
 		for j, t := range rest {
 			triChart[t] = regions + subChart[j]
 			for k := range 3 {

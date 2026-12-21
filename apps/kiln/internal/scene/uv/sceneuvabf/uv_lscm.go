@@ -13,23 +13,29 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
-// lscmProjectCharts cuts m along seams according to seamMode and angleLimitDeg,
-// solves Least Squares Conformal Maps (Levy et al. 2002) per disk chart, and
-// returns per-corner UVs scaled to world metres alongside per-triangle chart IDs.
-func lscmProjectCharts(m render3d.Mesh, world math3d.Mat4, angleLimitDeg float64, seamMode scenecore.UVSeamMode) ([][2]float64, []int) {
-	cornerUV, triChart, _ := UnwrapProjectCharts(m, world, angleLimitDeg, seamMode, false)
+// lscmProjectCharts cuts m along seams according to seamMode and angleLimitDeg, and along the welded edges in extra, solves Least Squares Conformal Maps (Levy et al. 2002) per disk chart, and returns per-corner UVs scaled to world metres alongside per-triangle chart IDs.
+func lscmProjectCharts(m render3d.Mesh, world math3d.Mat4, angleLimitDeg float64, seamMode scenecore.UVSeamMode, extra map[[2]int]bool) ([][2]float64, []int) {
+	cornerUV, triChart, _ := UnwrapProjectChartsSeams(m, world, angleLimitDeg, seamMode, extra, false)
 	return cornerUV, triChart
 }
 
-// unwrapProjectCharts is lscmProjectCharts that, with abf set, first solves each chart's angles with ABF++ and lays it out from them, falling back to plain LSCM for the charts ABF cannot solve, whose number it returns.
+// UnwrapProjectCharts is lscmProjectCharts that, with abf set, first solves each chart's angles with ABF++ and lays it out from them, falling back to plain LSCM for the charts ABF cannot solve, whose number it returns. An empty seamMode is auto.
 func UnwrapProjectCharts(m render3d.Mesh, world math3d.Mat4, angleLimitDeg float64, seamMode scenecore.UVSeamMode, abf bool) ([][2]float64, []int, int) {
+	if seamMode == "" {
+		seamMode = sceneuvlscm.UVSeamAuto
+	}
+	return UnwrapProjectChartsSeams(m, world, angleLimitDeg, seamMode, nil, abf)
+}
+
+// UnwrapProjectChartsSeams is UnwrapProjectCharts that also cuts the welded edges in extra, as sceneuvlscm.MarkUVSeams returns them; an empty seamMode cuts nothing by angle.
+func UnwrapProjectChartsSeams(m render3d.Mesh, world math3d.Mat4, angleLimitDeg float64, seamMode scenecore.UVSeamMode, extra map[[2]int]bool, abf bool) ([][2]float64, []int, int) {
 	pos, tri, normals, areas, edges := sceneuvproject.ExtractWeldedMesh(m, world)
 	triCount := len(tri)
 	if triCount == 0 {
 		return nil, nil, 0
 	}
 	wpos := sceneuvlscm.BuildWeldedPositions(m, pos, tri)
-	charts := sceneuvlscm.CutMeshAlongSeams(wpos, tri, normals, areas, edges, angleLimitDeg, seamMode)
+	charts := sceneuvlscm.CutMeshAlongSeamSet(wpos, tri, normals, areas, edges, angleLimitDeg, seamMode, extra)
 
 	cornerUV := make([][2]float64, triCount*3)
 	triChart := make([]int, triCount)
