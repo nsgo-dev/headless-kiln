@@ -218,6 +218,7 @@ func msculptValidate(opts *SculptOptions) error {
 	if opts.MaxTriangles < 0 {
 		return fmt.Errorf("max-triangles must be >= 0, got %d", opts.MaxTriangles)
 	}
+	mirrors := float64(len(msculptMirrors(sym)))
 	var stamps float64
 	for si, st := range opts.Strokes {
 		if len(st) == 0 {
@@ -240,12 +241,14 @@ func msculptValidate(opts *SculptOptions) error {
 				return fmt.Errorf("stroke %d point %d: the %s brush's strength must be at most 1, got %v", si+1, pi+1, b, p.Strength)
 			}
 		}
+		// Every mirror copy is a stamp of its own, and grab stamps once per stroke. Compared as a float, so a stroke too long to count in an int is refused rather than overflowing.
+		n := 1.0
 		if b != SculptGrab {
-			// Compared as a float, so a stroke too long to count in an int is refused rather than overflowing.
-			stamps += msculptStampCount(st, opts.Spacing)
-			if !(stamps <= msculptMaxStamps) {
-				return fmt.Errorf("stroke %d brings the strokes to more than %d stamps; use a larger -radius or -spacing, or shorter strokes", si+1, msculptMaxStamps)
-			}
+			n = msculptStampCount(st, opts.Spacing)
+		}
+		stamps += n * mirrors
+		if !(stamps <= msculptMaxStamps) {
+			return fmt.Errorf("stroke %d brings the strokes to more than %d stamps, counting each -symmetry mirror copy; use a larger -radius or -spacing, or shorter or fewer strokes", si+1, msculptMaxStamps)
 		}
 	}
 	return nil
@@ -656,7 +659,7 @@ type msculptStamp struct {
 	center   [3]float64
 	radius   float64
 	strength float64
-	// factor scales a stroke's stamps by their spacing, so a stroke applies about its strength wherever it passes however densely it is stamped; a one-point stroke stamps once at full strength.
+	// factor scales a stroke's stamps by their spacing, so a stroke applies about its strength wherever it passes however densely or briefly it is stamped; a one-point stroke stamps once at full strength.
 	factor float64
 	// drag is grab's world-space delta.
 	drag [3]float64
@@ -693,7 +696,8 @@ func msculptStamps(stroke []SculptPoint, spacing float64) []msculptStamp {
 			center:   msculptLerp(a.Pos, b.Pos, t),
 			radius:   r,
 			strength: a.Strength + t*(b.Strength-a.Strength),
-			factor:   min(step/r, 1),
+			// A point mid-stroke gathers the stamps within r on either side, about r/step of them weighted by the falloff, so step/r gives it one dab's weight. A stroke shorter than r reaches a point with all its stamps at nearly full weight, so they share one dab: step/(total+step) is 1/n, and two nearly coincident stamps add up to the one-point dab.
+			factor: step / min(r, total+step),
 		})
 	}
 	return out
