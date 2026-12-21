@@ -3020,7 +3020,7 @@ What each step last built is kept in `.kiln-pipeline/<file name>.json` beside th
 
 ### Project asset graph
 
-`kiln assetgraph` maps which files of a project use which: NSGo Game's reference scanner reads the scenes, materials, cutscenes and other engine files, and kiln adds the strings naming files in its own formats, the buffers and images a `.glb` keeps outside itself, pipeline steps (an output depends on its inputs), sidecars (`<file>.import.yaml`, `<file>.gen.yaml`, `<scene>.lightmaps.yaml`, `kiln-asset.yaml`) and the `*.sculpt.yaml`, `*.cad.yaml`, `*.assembly.yaml` or `*.character.yaml` beside a model of the same name. A path in a scene or material is found from the referring file's folder or the nearest folder above it that has it, which covers both kiln's scene folder and NSGo Game's project root.
+`kiln assetgraph` maps which files of a project use which: NSGo Game's reference scanner reads the scenes, materials, cutscenes and other engine files, and kiln adds the strings naming files in its own formats, the buffers and images a `.glb` keeps outside itself, pipeline steps (an output depends on its inputs), [link files](#linked-assets) (an output depends on its link file, and the link file on the model it links), sidecars (`<file>.import.yaml`, `<file>.gen.yaml`, `<scene>.lightmaps.yaml`, `kiln-asset.yaml`) and the `*.sculpt.yaml`, `*.cad.yaml`, `*.assembly.yaml` or `*.character.yaml` beside a model of the same name. A path in a scene or material is found from the referring file's folder or the nearest folder above it that has it, which covers both kiln's scene folder and NSGo Game's project root.
 
 ```sh
 kiln assetgraph mygame
@@ -3039,6 +3039,29 @@ kiln assetgraph mygame -groups-check mygame/groups.yaml -platform wechat
 ```
 
 `-groups-check <file>` reads a manifest instead, resolves its globs against the asset files and reports the same findings, which is how hand-edited groups are kept honest: a file no group holds (`asset-ungrouped`, an error when a root loads it, a warning when nothing reaches it), a file two groups select (`asset-in-two-groups`) and, with `-group-max`, a group past the limit (`group-too-large`). `-platform wechat` or `-platform douyin` also lays `resources/` out as `game release` does for that mini game target: NSGo Game's delivery groups are the top-level folders of `resources/`, filtered by and placed with the first `minigame` export preset of `game.yaml` that builds the target, and the packages must stay within the preset's `delivery.caps` and the limits `nsgo build` checks (WeChat: main package 4 MiB, all packages 30 MiB; Douyin: main 4 MiB, each subpackage and the whole game 20 MiB), or the run fails with `subpackage-too-large`; a delivery NSGo Game or NSGo would refuse is `subpackage-invalid`. The packages count resources alone, and the game's code adds to the main and total sizes.
+
+### Linked assets
+
+A link file, `<name>.link.yaml`, places one instance of a shared `.glb` with overrides of its own, as Blender's library overrides do: a `variant` of the model's `KHR_materials_variants`, `materials` overrides that pick slots and set parameters as `kiln matswap` does, default `morphs` weights by target name and a `transform` that moves, turns and scales the whole model (`kiln spec link`). `kiln link` builds each into `<name>.glb` beside it, which scenes place as any other model. Every build starts again from the source, so a change to the shared model reaches every instance while each keeps its overrides.
+
+<!-- kiln: props/crate_blue.link.yaml -->
+```yaml
+version: 1
+source: crate.glb
+variant: rusty
+materials:
+  - {slot: Paint, color: '#2e4a9e', roughness: 0.7}
+morphs: {lid_open: 0.3}
+transform: {rot: [0, 1.57, 0], scale: [1.5, 1.5, 1.5]}
+```
+
+```sh
+kiln link props
+kiln link props/crate_blue.link.yaml -dry-run -json
+kiln link props -force
+```
+
+A directory argument builds every link file under it. Each output records in `asset.extras.kilnLink` the hashes of the overrides and of the source it was built from, and `kiln link` rebuilds only a link whose output is missing or unstamped (`output-missing`, `output-unstamped`), whose overrides or source changed (`link-changed`, `source-changed`) or that an older kiln built differently (`kiln-changed`). Reformatting a link file or editing its comments rebuilds nothing, and the same files build the same bytes. A link may link another link's output, which is built first; links in a loop are `link-cycle` errors. `-dry-run` checks every link and reports what would build and why, `upstream-rebuilds` for a link whose source another link would rewrite, and `-force` rebuilds them all, as an output edited by hand needs. A variant, slot or morph target the source lacks is a `link-override` error whose fix lists what it has, and a missing source is `missing-asset`. The source must be a `.glb` that embeds its buffers and images. `kiln assetgraph` follows an output to its link file and the link file to its source, so the graph shows every instance of a model; neither is grouped, since a game loads only the outputs.
 
 ### Asset work plans
 
@@ -5308,6 +5331,8 @@ The stage says which step found the problem: `schema`, `parse`, `lint` and `buil
 | `object-skipped` | build | info | An object left out of the build because of the error before it. |
 | `model-dropped-content` | build | info or warning | A glTF model contains content the renderer ignores (such as point/line primitives, a skin with joints outside `modelNode`, `KHR_lights_punctual` lights without `modelLights: true`, or an extension NSGo Game ignores, which `kiln mesh` and `kiln export` also drop). |
 | `model-material-converted` | build | info | A glTF model's materials were converted to metallic-roughness from another material model, such as `KHR_materials_pbrSpecularGlossiness`, so they approximate the original look. |
+| `link-override` | build | error | `kiln link`: an override names a variant, material slot or morph target the source does not have, or sets what its slots cannot take; the fix lists what the source has. |
+| `link-cycle` | build | error | `kiln link`: links whose sources are one another's outputs, so none of them can be built first. |
 | `no-camera` | scene | error | The scene has no camera. |
 | `no-lights` | scene | warning | The scene declares no light, no `environment` section and no baked lighting. |
 | `outside-view` | scene | error | Nothing of an object is in the camera's view. |
