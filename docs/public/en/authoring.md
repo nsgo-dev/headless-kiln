@@ -2859,6 +2859,23 @@ The ankle reaches the ball, as `kiln inspect runner.scene.yaml -anim kick.cutsce
 
 The topology `kiln sculpt` reports, like `kiln inspect -topology`, counts the mesh's `shells`, its pieces connected through vertices welded by position, and lists them in `shellList`, largest first, each with its `triangles`, `bounds` and `centroid`: a mesh can be watertight and still be several pieces. On the final mesh `kiln sculpt` then finds the primitive owning each vertex, the one with the largest share of the shape weights (the weights bones follow), and reports them under `owners`, each primitive (each copy of a repeated one) with its `field`, `name`, `line`, `vertices` and `vertexShare`. Every piece of the main solid but the largest is a `sculpt-fragment` warning on the line of the primitive owning its centroid, giving its size and its gap to the largest piece, with a fix naming the resolution or thickness that keeps it joined, or how far to move the primitive; the two pieces a mirrored primitive leaves, mirror images of each other, are one warning that says so, and a piece of a mirrored primitive without its image names the side it is on; the shells of `surface: separate` groups are meant to stand apart and are not counted. A `sculpt-thin-feature` warning stays a warning only for a primitive that owns a fragment or no vertex, and becomes an info for one that came out whole, and a union primitive owning no vertex is a `sculpt-primitive-buried` info.
 
+### Brush strokes on an existing mesh
+
+`kiln sculpt` builds a shape from scratch. To fix part of a generated, scanned or imported mesh, such as a deeper eye socket, a raised ridge or a flattened base, `kiln meshsculpt` drags a brush along strokes on the mesh itself:
+
+```sh
+kiln meshsculpt head.glb -brush draw -stroke "0.03,1.62,0.08; 0.05,1.63,0.07" -radius 0.015 -strength 0.3 -symmetry x -front-faces -o out/head.glb
+kiln meshsculpt rock.glb -brush flatten -stroke "0,0.02,0 0.3,0.02,0.1" -radius 0.2 -o out/rock.glb
+kiln meshsculpt horn.glb -brush grab -stroke "0,1.8,0.1 0,2.1,0.2" -radius 0.08 -remesh 1.5 -o out/horn.glb
+```
+
+- A `-stroke` is a world-space polyline (`kiln meshinfo` prints the model's bounds) whose points may set their own radius and strength as `x,y,z,radius,strength`; repeat `-stroke` for more strokes. Stamps fall every `-spacing` of the radius, weighted from the centre out by the `-falloff` curve, and a stamp centre within its radius of the surface moves onto it.
+- `draw` raises along the area normal, `clay` builds up to a plane above the area, `inflate` pushes along each vertex's own normal, `crease` cuts a groove and pinches it sharp, `flatten` pulls toward the area's plane, `smooth` relaxes toward the neighbours' mean, `pinch` pulls toward the stroke and `grab` drags what lies under the stroke's first point to its last; `-invert` reverses all but `smooth` and `grab`.
+- `-strength` is how far a whole stroke moves the surface, as a fraction of the radius or of the way to the brush's target, however densely it is stamped; a one-point stroke stamps once at full strength.
+- `-symmetry x` mirrors every stamp across the plane x = 0, `-front-faces` leaves the far side of a thin part alone and `-connected` leaves separate pieces inside the radius alone.
+- Vertices welded by position move together, so UV seams, hard edges and material boundaries never open; normals are recomputed only where the surface changed, keeping their hard edges, and tangents are regenerated. `-remesh 1.5` splits every edge a stroke stretches past 1.5 times the input's local edge length, so pulled-out areas keep their detail and the mesh stays manifold; `-max-triangles` caps the growth.
+- Node transforms are baked into the vertices and LODs are dropped, so rebuild them with `kiln mesh -lods`; a model with morph targets is refused, as is `-remesh` on a skinned part. The output is deterministic.
+
 ### Garments from sewing patterns
 
 `kiln garment shirt.pattern.yaml -body body.glb -o out/shirt.glb` sews a garment the way a tailor does: a `*.pattern.yaml` (keys in `kiln spec pattern`, schema in `kiln schema pattern`) lists flat panels as 2D outlines in centimetres, straight, arced (`through`) or Bézier (`controls`) between points, and the seams that join runs of their edges. Each panel starts on an arrangement surface round the body (`front`, `back`, `left`, `right`, `left-arm`, `right-arm`, `left-leg`, `right-leg`), fitted to the body's skin from its humanoid joint names, at `offset` and `distance` from it. `examples/garments/` holds a T-shirt and an A-line skirt.
