@@ -153,7 +153,7 @@ type Station struct {
 	Time float64 `json:"time"`
 }
 
-// Checkpoint is a gate across the track, ready for vehicle3d.AddCheckpoint as a box trigger.
+// Checkpoint is a gate across the track, ready for vehicle3d.AddCheckpoint as a box trigger. vehicle3d has no file format for a track's checkpoints, so the raceline document carries them (see upstream issue (pending)).
 type Checkpoint struct {
 	Index int `json:"index"`
 	// CentreS is the gate's distance along the centreline.
