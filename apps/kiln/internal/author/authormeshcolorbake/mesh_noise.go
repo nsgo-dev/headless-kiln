@@ -213,7 +213,6 @@ type MeshNoiseReport struct {
 	BoundsAfter  [2][3]float64 `json:"boundsAfter"`
 }
 
-
 type mnoiPosKey struct {
 	X, Y, Z int64 `json:"-" yaml:"-" xml:"-"`
 }

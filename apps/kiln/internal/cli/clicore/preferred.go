@@ -24,9 +24,6 @@ var Duplicates = []Duplicate{
 	{"symmetrize", "mirror", "mirror -bisect clips and mirrors one half with the same seam weld and UV options, reads any model or scene and writes every mesh format"},
 	{"meshslice", "bisect", "it also cuts through a point or at a fraction of the bounds, reads any model or scene and writes every mesh format"},
 	{"meshcut", "bisect", "it also cuts through a point, reads any model or scene and writes every mesh format"},
-	{"meshbend", "bend", "it runs Blender's Simple Deform with axis locks and crease-aware normals, reads any model or scene and writes every mesh format; use meshbend only to choose the axis the mesh curves toward"},
-	{"meshtaper", "bend", "bend -mode taper runs Blender's Simple Deform taper, reads any model or scene and writes every mesh format; use meshtaper only for its falloff curves"},
-	{"meshtwist", "bend", "bend -mode twist runs Blender's Simple Deform twist, reads any model or scene and writes every mesh format; use meshtwist only for its progression curves"},
 	{"meshlattice", "lattice", "it fits a lattice of any resolution with per-point offsets, presets and interpolation, reads any model or scene and writes every mesh format; use meshlattice only for its eight-corner cage scales and stylized presets"},
 	{"meshshrinkwrap", "shrinkwrap", "it adds Blender's project, outside and inside modes, normal transfer and a distance limit, and writes every mesh format; use meshshrinkwrap only to drape onto a terrain heightmap"},
 	{"meshdecal", "decal", "it takes a texture, aims itself at the target, aligns to the surface normal and sets NSGo Game's decal draw layer; use meshdecal only to skip faces steeper than a maximum angle"},
@@ -89,6 +86,9 @@ var MergedCommands = []Merged{
 	{"meshdisplace", "displace", "run it with -texture for its -map; -pin-borders is -pin-boundaries, -recompute-normals is -recalc-normals, and -channel, -wrap, -strength, -midlevel, -uv-scale and -direction keep their names"},
 	{"meshnoise", "displace", "run it with the default -midlevel 0.5; -type is -noise, -axis is -direction, -freq is -scale, -amp A is -strength 2A, and -octaves, -seed, -pin-bottom, -pin-margin and -recalc-normals keep their names, though its noise patterns differ"},
 	{"meshrelax", "smooth", "run it with the same -iterations, -factor, -axes and -pin-boundaries; -method is -mode, -method laplacian is -mode laplacian -weight uniform and -recompute-normals is -recalc-normals"},
+	{"meshbend", "bend", "run it with -axis x -angle 90; -limit-min A -limit-max B is -limits A,B, -recompute-normals is -recalc-normals, -bend-axis keeps its name but defaults to x rather than z with -axis y, and the arc holds the part below the lower limit still rather than centring on the span"},
+	{"meshtaper", "bend", "run it with -mode taper; -curve keeps its name, -limit-min A -limit-max B is -limits A,B, -lock-axis x is -lock-x and -recompute-normals is -recalc-normals"},
+	{"meshtwist", "bend", "run it with -mode twist -angle 90, negating -angle with -axis y; -curve ease-in is -curve quadratic, -center=false is -pivot origin, -limit-min A -limit-max B is -limits A,B and -recompute-normals is -recalc-normals"},
 }
 
 // MergedInto returns the entry of MergedCommands for the command name, if name was merged into another command.
