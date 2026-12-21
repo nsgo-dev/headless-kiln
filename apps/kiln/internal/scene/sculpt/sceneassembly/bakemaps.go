@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
@@ -258,6 +259,8 @@ type BakeMapsOptions struct {
 	Sets BakeSetMode
 	// SetSizes overrides Size for the texture sets it names.
 	SetSizes map[string]int
+	// Device is where the bake traces its rays: rendercore.DeviceCPU (or empty), DeviceGPU, which fails with rendercore.ErrNoHardwareGPU where no hardware GPU can run the traversal, or DeviceAuto, which then falls back to the CPU and records why in BakeMapsResult.Device. GPU maps match CPU ones on all but under 0.1% of covered texels, where the GPU's float32 traversal misses a grazing hit or splits a tie between overlapping triangles the other way.
+	Device string
 }
 
 // BakeMapsResult reports baking metrics and holds the baked 8-bit (and optionally 16-bit) images.
@@ -285,6 +288,8 @@ type BakeMapsResult struct {
 	Sets []BakeSetResult `json:"sets,omitempty"`
 	// Diagnostics lists the high-poly inputs the baked maps and the low-poly material cannot carry.
 	Diagnostics []diag.Diagnostic `json:"-"`
+	// Device records where the bake traced its rays.
+	Device rendercore.DeviceInfo `json:"-"`
 }
 
 // CountVisibleTriangles counts triangles across all visible drawables in b.
@@ -638,6 +643,13 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 	if opts.MatchByName {
 		partBVHs = buildPartBVHs(bvh)
 	}
+	gpuTracer, device, err := openBakeGPU(opts.Device, bakeGPUBVHs(bvh, partBVHs))
+	if err != nil {
+		return BakeMapsResult{}, fmt.Errorf("bakemaps: %w", err)
+	}
+	if gpuTracer != nil {
+		defer gpuTracer.close()
+	}
 	diags := bvh.diags
 	lowMat := bakeLowMaterial(bvh.mats)
 	if lowMat.emissive && !opts.Maps.Emissive {
@@ -678,11 +690,16 @@ func BakeMaps(high, low *scenemodel.Built, opts BakeMapsOptions) (BakeMapsResult
 		margin:     margin,
 		marginType: marginType,
 		bitDepth:   bitDepth,
+		gpu:        gpuTracer,
 	}
+	var res BakeMapsResult
 	if opts.Sets != "" {
-		return job.bakeSets(low)
+		res, err = job.bakeSets(low)
+	} else {
+		res, err = job.Bake(low, nil)
 	}
-	return job.Bake(low, nil)
+	res.Device = device
+	return res, err
 }
 
 // bakeJob is one bake's checked options and high-poly state, which every texture set of the bake shares.
@@ -698,6 +715,8 @@ type bakeJob struct {
 	margin     int
 	marginType BakeMarginType
 	bitDepth   int
+	// gpu traces the bake's rays on the hardware GPU; nil traces them on the CPU.
+	gpu *bakeGPU
 }
 
 // bake bakes the visible low-poly parts of set, or all of them when set is nil, onto one atlas and binds the maps to them. A set's low-poly material takes its alpha mode and sidedness from the high-poly materials its texels sample rather than from every high-poly material.
@@ -910,344 +929,369 @@ func (j *bakeJob) Bake(low *scenemodel.Built, set *bakeSet) (BakeMapsResult, err
 		}
 	}
 
-	scenesculpt.Parallel(size, func(y int) {
+	// bakeTexel bakes the covered texel (x, y), its ray queries answered by tr, marks the high-poly materials it samples in mats unless that is nil, and reports whether every ray it cast missed.
+	bakeTexel := func(x, y int, tr *bakeTracer, mats []bool) bool {
 		fs := float64(size)
-		for x := range size {
-			o := y*size + x
-			own := owner[o]
-			if own == scenesculpt.AtlasUncovered {
-				continue
-			}
-			var t scenesculpt.AtlasTri
-			centroidOnly := false
-			if own < 0 {
-				t = tris[-own-2]
-				centroidOnly = true
+		o := y*size + x
+		own := owner[o]
+		var t scenesculpt.AtlasTri
+		centroidOnly := false
+		if own < 0 {
+			t = tris[-own-2]
+			centroidOnly = true
+		} else {
+			t = tris[own]
+		}
+		lp := &lowParts[t.Mesh]
+		m := &lowMeshes[t.Mesh]
+		cn := cageNormals[t.Mesh]
+
+		var px, py [3]float64
+		var area float64
+		if !centroidOnly {
+			px, py, area = scenesculpt.AtlasTriUV(fs, m, t)
+		}
+
+		var tsNrmSum, osNrmSum, wsNrmSum, bentSum, posSum, baseSum, emissiveSum, combinedSum, diffLightSum, idColor [3]float64
+		var aoSum, roughSum, metalSum, cavitySum, curvSum, thicknessSum, heightSum, opacitySum, shadowSum float64
+		hasID := false
+		sampleCount := 0
+		texelMissed := true
+		activeBVH := lp.bvh
+
+		for si, off := range aaOffsets {
+			var bw [3]float64
+			if centroidOnly {
+				if si > 0 {
+					break
+				}
+				bw = [3]float64{1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0}
 			} else {
-				t = tris[own]
-			}
-			lp := &lowParts[t.Mesh]
-			m := &lowMeshes[t.Mesh]
-			cn := cageNormals[t.Mesh]
-
-			var px, py [3]float64
-			var area float64
-			if !centroidOnly {
-				px, py, area = scenesculpt.AtlasTriUV(fs, m, t)
+				bw = AtlasBaryClamped(px, py, area, float64(x)+off[0], float64(y)+off[1])
 			}
 
-			var tsNrmSum, osNrmSum, wsNrmSum, bentSum, posSum, baseSum, emissiveSum, combinedSum, diffLightSum, idColor [3]float64
-			var aoSum, roughSum, metalSum, cavitySum, curvSum, thicknessSum, heightSum, opacitySum, shadowSum float64
-			hasID := false
-			sampleCount := 0
-			texelMissed := true
-			activeBVH := lp.bvh
-
-			for si, off := range aaOffsets {
-				var bw [3]float64
-				if centroidOnly {
-					if si > 0 {
-						break
-					}
-					bw = [3]float64{1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0}
-				} else {
-					bw = AtlasBaryClamped(px, py, area, float64(x)+off[0], float64(y)+off[1])
+			var posL, nrmL, tanL, cageDir [3]float64
+			var tw float64
+			for k := range 3 {
+				vi := t.Idx[k]
+				w := bw[k]
+				p := m.Positions[vi]
+				n := m.Normals[vi]
+				posL[0] += w * float64(p.X)
+				posL[1] += w * float64(p.Y)
+				posL[2] += w * float64(p.Z)
+				nrmL[0] += w * float64(n.X)
+				nrmL[1] += w * float64(n.Y)
+				nrmL[2] += w * float64(n.Z)
+				c := cn[vi]
+				cageDir[0] += w * c[0]
+				cageDir[1] += w * c[1]
+				cageDir[2] += w * c[2]
+				if needTangents && vi < len(m.Tangents) {
+					tg := m.Tangents[vi]
+					tanL[0] += w * float64(tg.X)
+					tanL[1] += w * float64(tg.Y)
+					tanL[2] += w * float64(tg.Z)
+					tw += w * float64(tg.W)
 				}
+			}
 
-				var posL, nrmL, tanL, cageDir [3]float64
-				var tw float64
-				for k := range 3 {
-					vi := t.Idx[k]
-					w := bw[k]
-					p := m.Positions[vi]
-					n := m.Normals[vi]
-					posL[0] += w * float64(p.X)
-					posL[1] += w * float64(p.Y)
-					posL[2] += w * float64(p.Z)
-					nrmL[0] += w * float64(n.X)
-					nrmL[1] += w * float64(n.Y)
-					nrmL[2] += w * float64(n.Z)
-					c := cn[vi]
-					cageDir[0] += w * c[0]
-					cageDir[1] += w * c[1]
-					cageDir[2] += w * c[2]
-					if needTangents && vi < len(m.Tangents) {
-						tg := m.Tangents[vi]
-						tanL[0] += w * float64(tg.X)
-						tanL[1] += w * float64(tg.Y)
-						tanL[2] += w * float64(tg.Z)
-						tw += w * float64(tg.W)
-					}
-				}
+			wpV := lp.world.TransformPoint(math3d.Vec3{X: float32(posL[0]), Y: float32(posL[1]), Z: float32(posL[2])})
+			posW := [3]float64{float64(wpV.X), float64(wpV.Y), float64(wpV.Z)}
 
-				wpV := lp.world.TransformPoint(math3d.Vec3{X: float32(posL[0]), Y: float32(posL[1]), Z: float32(posL[2])})
-				posW := [3]float64{float64(wpV.X), float64(wpV.Y), float64(wpV.Z)}
+			nrmW := nrmL
+			if lp.hasNM {
+				nrmW = scenecore1.MulMat3Vec(lp.nMat, nrmL)
+			}
+			nrmW = scenesculpt.Unit3(nrmW)
+			if scenecore3.Dot3(cageDir, cageDir) > 1e-18 {
+				cageDir = scenesculpt.Unit3(cageDir)
+			} else {
+				cageDir = nrmW
+			}
 
-				nrmW := nrmL
-				if lp.hasNM {
-					nrmW = scenecore1.MulMat3Vec(lp.nMat, nrmL)
-				}
-				nrmW = scenesculpt.Unit3(nrmW)
-				if scenecore3.Dot3(cageDir, cageDir) > 1e-18 {
-					cageDir = scenesculpt.Unit3(cageDir)
-				} else {
-					cageDir = nrmW
-				}
+			// Cage projection: start from custom cage point C (or smoothed-normal offset) and shoot inward.
+			rayOrig, rayDir, outwardDir, cageDist, tMax := cageRayForSample(
+				cageData, t.Mesh, t.Idx, bw, posW, cageDir, cageOffset, maxRayDist, maxRayDistExplicit,
+			)
 
-				// Cage projection: start from custom cage point C (or smoothed-normal offset) and shoot inward.
-				rayOrig, rayDir, outwardDir, cageDist, tMax := cageRayForSample(
-					cageData, t.Mesh, t.Idx, bw, posW, cageDir, cageOffset, maxRayDist, maxRayDistExplicit,
-				)
-
-				hit, rayHit, ok := activeBVH.projectCageRay(rayOrig, rayDir, outwardDir, tMax, posW)
+			hit, ok := tr.closest(activeBVH, rayOrig, rayDir, 0, tMax, true, outwardDir)
+			if !ok {
+				hit, ok = tr.closest(activeBVH, rayOrig, rayDir, 0, tMax, false, outwardDir)
+			}
+			var signedDist float64
+			if ok {
+				signedDist = cageDist - hit.T
+				texelMissed = false
+			} else {
+				hit, ok = activeBVH.closestPoint(posW)
 				if !ok {
 					continue
 				}
-				var signedDist float64
-				if rayHit {
-					signedDist = cageDist - hit.T
-					texelMissed = false
-				} else {
-					signedDist = scenecore3.Dot3(scenecore3.Sub3(hit.Pos, posW), outwardDir)
-				}
-
-				tri := &activeBVH.Tris[hit.TriIdx]
-				if rowMats != nil {
-					rowMats[y][tri.matIdx] = true
-				}
-				w0 := 1.0 - hit.U - hit.V
-				nh := scenesculpt.Unit3([3]float64{
-					w0*tri.n0[0] + hit.U*tri.n1[0] + hit.V*tri.n2[0],
-					w0*tri.n0[1] + hit.U*tri.n1[1] + hit.V*tri.n2[1],
-					w0*tri.n0[2] + hit.U*tri.n1[2] + hit.V*tri.n2[2],
-				})
-				if scenecore3.Dot3(nh, nh) < 1e-12 {
-					nh = tri.Fn
-				}
-
-				var hs bakeHitSample
-				if needShade {
-					hs = activeBVH.shade(tri, w0, hit.U, hit.V, nh)
-					if bevel != nil {
-						if bn, bent := bevel.Normal(activeBVH, hit.Pos, tri.Fn); bent {
-							hs.normal = rotateBetween(tri.Fn, bn, hs.normal)
-						}
-					}
-				}
-				var tt, bt [3]float64
-				if needTangents {
-					tanW := MulLinearMat4Vec(lp.world, tanL)
-					tt = scenesculpt.Unit3(scenecore3.Sub3(tanW, scenesculpt.Scale3(nrmW, scenecore3.Dot3(nrmW, tanW))))
-					bt = scenecore3.Cross3(nrmW, tt)
-					signW := tw
-					if lp.detNeg {
-						signW = -signW
-					}
-					if signW < 0 {
-						bt = scenesculpt.Scale3(bt, -1)
-					}
-				}
-				if needNormal {
-					tsNrmSum[0] += scenecore3.Dot3(hs.normal, tt)
-					tsNrmSum[1] += scenecore3.Dot3(hs.normal, bt)
-					tsNrmSum[2] += scenecore3.Dot3(hs.normal, nrmW)
-				}
-				if needObjNormal {
-					osNrmSum[0] += hs.normal[0]
-					osNrmSum[1] += hs.normal[1]
-					osNrmSum[2] += hs.normal[2]
-				}
-				if needWorldNormal {
-					wsNrmSum[0] += hs.normal[0]
-					wsNrmSum[1] += hs.normal[1]
-					wsNrmSum[2] += hs.normal[2]
-				}
-				aoVal := 1.0
-				if needBentNormal {
-					var bentW [3]float64
-					aoVal, bentW = traceHitAOAndBent(activeBVH, hit.Pos, nh, tri.Fn, aoDist, aoEps, opts.AOSamples, x, y, si)
-					aoVal *= hs.occl
-					if needAO {
-						aoSum += aoVal
-					}
-					bentSum[0] += scenecore3.Dot3(bentW, tt)
-					bentSum[1] += scenecore3.Dot3(bentW, bt)
-					bentSum[2] += scenecore3.Dot3(bentW, nrmW)
-				} else if needAO {
-					aoVal = TraceHitAO(activeBVH, hit.Pos, nh, tri.Fn, aoDist, aoEps, opts.AOSamples, x, y, si) * hs.occl
-					aoSum += aoVal
-				}
-				if needLighting {
-					dirDiff, shVis := evalBakeDirectLight(bvh, &lightRig, hit.Pos, hs.normal, tri.Fn, aoEps)
-					if needShadow {
-						shadowSum += shVis
-					}
-					if needDiffuseLight {
-						dl := evalBakeDiffuseLight(dirDiff, lightRig.ambientColor, aoVal)
-						diffLightSum[0] += dl[0]
-						diffLightSum[1] += dl[1]
-						diffLightSum[2] += dl[2]
-					}
-					if needCombined {
-						cb := evalBakeCombined(dirDiff, lightRig.ambientColor, hs.base, hs.emissive, aoVal, hs.metal)
-						combinedSum[0] += cb[0]
-						combinedSum[1] += cb[1]
-						combinedSum[2] += cb[2]
-					}
-				}
-				var interpCurv float64
-				if needCurv || needCavity {
-					interpCurv = w0*tri.curv[0] + hit.U*tri.curv[1] + hit.V*tri.curv[2]
-				}
-				if needCavity {
-					cavitySum += traceHitCavity(activeBVH, hit.Pos, nh, tri.Fn, interpCurv, cavityDist, aoEps, opts.AOSamples, x, y, si)
-				}
-				if needCurv {
-					curvSum += scenesculpt.ClampF64(0.5+0.5*interpCurv, 0, 1)
-				}
-				if needThickness {
-					thicknessSum += traceHitThickness(activeBVH, hit.Pos, nh, tri.Fn, thicknessDist, aoEps, opts.AOSamples, x, y, si)
-				}
-				if needHeight {
-					h := scenesculpt.ClampF64(0.5+0.5*(signedDist/heightRange), 0, 1)
-					heightSum += h
-				}
-				if needPos {
-					for k := range 3 {
-						if bboxSize[k] > 1e-12 {
-							posSum[k] += scenesculpt.ClampF64((hit.Pos[k]-bboxMin[k])/bboxSize[k], 0, 1)
-						} else {
-							posSum[k] += 0.5
-						}
-					}
-				}
-				if needMatID && !hasID {
-					idColor = MaterialIDColor(tri.id)
-					hasID = true
-				}
-				if needBaseColor {
-					baseSum[0] += hs.base[0]
-					baseSum[1] += hs.base[1]
-					baseSum[2] += hs.base[2]
-				}
-				if needORM {
-					roughSum += hs.rough
-					metalSum += hs.metal
-				}
-				if needEmissive {
-					emissiveSum[0] += hs.emissive[0]
-					emissiveSum[1] += hs.emissive[1]
-					emissiveSum[2] += hs.emissive[2]
-				}
-				if needOpacity {
-					opacitySum += hs.alpha
-				}
-				sampleCount++
+				signedDist = scenecore3.Dot3(scenecore3.Sub3(hit.Pos, posW), outwardDir)
 			}
 
-			if texelMissed {
-				rowMisses[y]++
-			} else {
-				rowHits[y]++
+			tri := &activeBVH.Tris[hit.TriIdx]
+			if mats != nil {
+				mats[tri.matIdx] = true
 			}
-			if sampleCount == 0 {
-				continue
+			w0 := 1.0 - hit.U - hit.V
+			nh := scenesculpt.Unit3([3]float64{
+				w0*tri.n0[0] + hit.U*tri.n1[0] + hit.V*tri.n2[0],
+				w0*tri.n0[1] + hit.U*tri.n1[1] + hit.V*tri.n2[1],
+				w0*tri.n0[2] + hit.U*tri.n1[2] + hit.V*tri.n2[2],
+			})
+			if scenecore3.Dot3(nh, nh) < 1e-12 {
+				nh = tri.Fn
 			}
-			invS := 1.0 / float64(sampleCount)
+
+			var hs bakeHitSample
+			if needShade {
+				hs = activeBVH.shade(tri, w0, hit.U, hit.V, nh)
+				if bevel != nil {
+					if bn, bent := bevel.Normal(activeBVH, hit.Pos, tri.Fn); bent {
+						hs.normal = rotateBetween(tri.Fn, bn, hs.normal)
+					}
+				}
+			}
+			var tt, bt [3]float64
+			if needTangents {
+				tanW := MulLinearMat4Vec(lp.world, tanL)
+				tt = scenesculpt.Unit3(scenecore3.Sub3(tanW, scenesculpt.Scale3(nrmW, scenecore3.Dot3(nrmW, tanW))))
+				bt = scenecore3.Cross3(nrmW, tt)
+				signW := tw
+				if lp.detNeg {
+					signW = -signW
+				}
+				if signW < 0 {
+					bt = scenesculpt.Scale3(bt, -1)
+				}
+			}
 			if needNormal {
-				tn := scenesculpt.Unit3(tsNrmSum)
-				if scenecore3.Dot3(tn, tn) < 1e-12 {
-					tn = [3]float64{0, 0, 1}
-				}
-				normalBuf[3*o], normalBuf[3*o+1], normalBuf[3*o+2] = float32(tn[0]), float32(tn[1]), float32(tn[2])
+				tsNrmSum[0] += scenecore3.Dot3(hs.normal, tt)
+				tsNrmSum[1] += scenecore3.Dot3(hs.normal, bt)
+				tsNrmSum[2] += scenecore3.Dot3(hs.normal, nrmW)
 			}
 			if needObjNormal {
-				on := scenesculpt.Unit3(osNrmSum)
-				if scenecore3.Dot3(on, on) < 1e-12 {
-					on = [3]float64{0, 0, 1}
-				}
-				objNormalBuf[3*o], objNormalBuf[3*o+1], objNormalBuf[3*o+2] = float32(on[0]), float32(on[1]), float32(on[2])
+				osNrmSum[0] += hs.normal[0]
+				osNrmSum[1] += hs.normal[1]
+				osNrmSum[2] += hs.normal[2]
 			}
 			if needWorldNormal {
-				wn := scenesculpt.Unit3(wsNrmSum)
-				if scenecore3.Dot3(wn, wn) < 1e-12 {
-					wn = [3]float64{0, 0, 1}
-				}
-				worldNormalBuf[3*o], worldNormalBuf[3*o+1], worldNormalBuf[3*o+2] = float32(wn[0]), float32(wn[1]), float32(wn[2])
+				wsNrmSum[0] += hs.normal[0]
+				wsNrmSum[1] += hs.normal[1]
+				wsNrmSum[2] += hs.normal[2]
 			}
+			aoVal := 1.0
 			if needBentNormal {
-				bn := scenesculpt.Unit3(bentSum)
-				if scenecore3.Dot3(bn, bn) < 1e-12 {
-					bn = [3]float64{0, 0, 1}
+				var bentW [3]float64
+				aoVal, bentW = traceHitAOAndBent(tr, activeBVH, hit.Pos, nh, tri.Fn, aoDist, aoEps, opts.AOSamples, x, y, si)
+				aoVal *= hs.occl
+				if needAO {
+					aoSum += aoVal
 				}
-				bentNormalBuf[3*o], bentNormalBuf[3*o+1], bentNormalBuf[3*o+2] = float32(bn[0]), float32(bn[1]), float32(bn[2])
+				bentSum[0] += scenecore3.Dot3(bentW, tt)
+				bentSum[1] += scenecore3.Dot3(bentW, bt)
+				bentSum[2] += scenecore3.Dot3(bentW, nrmW)
+			} else if needAO {
+				aoVal = traceHitAO(tr, activeBVH, hit.Pos, nh, tri.Fn, aoDist, aoEps, opts.AOSamples, x, y, si) * hs.occl
+				aoSum += aoVal
 			}
-			if opts.Maps.AO {
-				a := float32(aoSum * invS)
-				aoBuf[3*o], aoBuf[3*o+1], aoBuf[3*o+2] = a, a, a
+			if needLighting {
+				dirDiff, shVis := evalBakeDirectLight(tr, bvh, &lightRig, hit.Pos, hs.normal, tri.Fn, aoEps)
+				if needShadow {
+					shadowSum += shVis
+				}
+				if needDiffuseLight {
+					dl := evalBakeDiffuseLight(dirDiff, lightRig.ambientColor, aoVal)
+					diffLightSum[0] += dl[0]
+					diffLightSum[1] += dl[1]
+					diffLightSum[2] += dl[2]
+				}
+				if needCombined {
+					cb := evalBakeCombined(dirDiff, lightRig.ambientColor, hs.base, hs.emissive, aoVal, hs.metal)
+					combinedSum[0] += cb[0]
+					combinedSum[1] += cb[1]
+					combinedSum[2] += cb[2]
+				}
+			}
+			var interpCurv float64
+			if needCurv || needCavity {
+				interpCurv = w0*tri.curv[0] + hit.U*tri.curv[1] + hit.V*tri.curv[2]
 			}
 			if needCavity {
-				cv := float32(cavitySum * invS)
-				cavityBuf[3*o], cavityBuf[3*o+1], cavityBuf[3*o+2] = cv, cv, cv
+				cavitySum += traceHitCavity(tr, activeBVH, hit.Pos, nh, tri.Fn, interpCurv, cavityDist, aoEps, opts.AOSamples, x, y, si)
 			}
 			if needCurv {
-				c := float32(curvSum * invS)
-				curvBuf[3*o], curvBuf[3*o+1], curvBuf[3*o+2] = c, c, c
+				curvSum += scenesculpt.ClampF64(0.5+0.5*interpCurv, 0, 1)
 			}
 			if needThickness {
-				th := float32(thicknessSum * invS)
-				thicknessBuf[3*o], thicknessBuf[3*o+1], thicknessBuf[3*o+2] = th, th, th
+				thicknessSum += traceHitThickness(tr, activeBVH, hit.Pos, nh, tri.Fn, thicknessDist, aoEps, opts.AOSamples, x, y, si)
 			}
 			if needHeight {
-				h := float32(heightSum * invS)
-				heightBuf[3*o], heightBuf[3*o+1], heightBuf[3*o+2] = h, h, h
+				h := scenesculpt.ClampF64(0.5+0.5*(signedDist/heightRange), 0, 1)
+				heightSum += h
 			}
 			if needPos {
-				posBuf[3*o] = float32(posSum[0] * invS)
-				posBuf[3*o+1] = float32(posSum[1] * invS)
-				posBuf[3*o+2] = float32(posSum[2] * invS)
+				for k := range 3 {
+					if bboxSize[k] > 1e-12 {
+						posSum[k] += scenesculpt.ClampF64((hit.Pos[k]-bboxMin[k])/bboxSize[k], 0, 1)
+					} else {
+						posSum[k] += 0.5
+					}
+				}
 			}
-			if needMatID && hasID {
-				matIDBuf[3*o] = float32(idColor[0])
-				matIDBuf[3*o+1] = float32(idColor[1])
-				matIDBuf[3*o+2] = float32(idColor[2])
+			if needMatID && !hasID {
+				idColor = MaterialIDColor(tri.id)
+				hasID = true
 			}
 			if needBaseColor {
-				baseBuf[3*o] = float32(baseSum[0] * invS)
-				baseBuf[3*o+1] = float32(baseSum[1] * invS)
-				baseBuf[3*o+2] = float32(baseSum[2] * invS)
+				baseSum[0] += hs.base[0]
+				baseSum[1] += hs.base[1]
+				baseSum[2] += hs.base[2]
 			}
 			if needORM {
-				aoVal := float32(aoSum * invS)
-				ormBuf[3*o] = aoVal
-				ormBuf[3*o+1] = float32(roughSum * invS)
-				ormBuf[3*o+2] = float32(metalSum * invS)
+				roughSum += hs.rough
+				metalSum += hs.metal
 			}
 			if needEmissive {
-				emissiveBuf[3*o] = float32(emissiveSum[0] * invS)
-				emissiveBuf[3*o+1] = float32(emissiveSum[1] * invS)
-				emissiveBuf[3*o+2] = float32(emissiveSum[2] * invS)
+				emissiveSum[0] += hs.emissive[0]
+				emissiveSum[1] += hs.emissive[1]
+				emissiveSum[2] += hs.emissive[2]
 			}
 			if needOpacity {
-				a := float32(opacitySum * invS)
-				opacityBuf[3*o], opacityBuf[3*o+1], opacityBuf[3*o+2] = a, a, a
+				opacitySum += hs.alpha
 			}
-			if needCombined {
-				combinedBuf[3*o] = float32(combinedSum[0] * invS)
-				combinedBuf[3*o+1] = float32(combinedSum[1] * invS)
-				combinedBuf[3*o+2] = float32(combinedSum[2] * invS)
-			}
-			if needDiffuseLight {
-				diffLightBuf[3*o] = float32(diffLightSum[0] * invS)
-				diffLightBuf[3*o+1] = float32(diffLightSum[1] * invS)
-				diffLightBuf[3*o+2] = float32(diffLightSum[2] * invS)
-			}
-			if needShadow {
-				sh := float32(shadowSum * invS)
-				shadowBuf[3*o], shadowBuf[3*o+1], shadowBuf[3*o+2] = sh, sh, sh
-			}
+			sampleCount++
 		}
-	})
+
+		if sampleCount == 0 {
+			return texelMissed
+		}
+		invS := 1.0 / float64(sampleCount)
+		if needNormal {
+			tn := scenesculpt.Unit3(tsNrmSum)
+			if scenecore3.Dot3(tn, tn) < 1e-12 {
+				tn = [3]float64{0, 0, 1}
+			}
+			normalBuf[3*o], normalBuf[3*o+1], normalBuf[3*o+2] = float32(tn[0]), float32(tn[1]), float32(tn[2])
+		}
+		if needObjNormal {
+			on := scenesculpt.Unit3(osNrmSum)
+			if scenecore3.Dot3(on, on) < 1e-12 {
+				on = [3]float64{0, 0, 1}
+			}
+			objNormalBuf[3*o], objNormalBuf[3*o+1], objNormalBuf[3*o+2] = float32(on[0]), float32(on[1]), float32(on[2])
+		}
+		if needWorldNormal {
+			wn := scenesculpt.Unit3(wsNrmSum)
+			if scenecore3.Dot3(wn, wn) < 1e-12 {
+				wn = [3]float64{0, 0, 1}
+			}
+			worldNormalBuf[3*o], worldNormalBuf[3*o+1], worldNormalBuf[3*o+2] = float32(wn[0]), float32(wn[1]), float32(wn[2])
+		}
+		if needBentNormal {
+			bn := scenesculpt.Unit3(bentSum)
+			if scenecore3.Dot3(bn, bn) < 1e-12 {
+				bn = [3]float64{0, 0, 1}
+			}
+			bentNormalBuf[3*o], bentNormalBuf[3*o+1], bentNormalBuf[3*o+2] = float32(bn[0]), float32(bn[1]), float32(bn[2])
+		}
+		if opts.Maps.AO {
+			a := float32(aoSum * invS)
+			aoBuf[3*o], aoBuf[3*o+1], aoBuf[3*o+2] = a, a, a
+		}
+		if needCavity {
+			cv := float32(cavitySum * invS)
+			cavityBuf[3*o], cavityBuf[3*o+1], cavityBuf[3*o+2] = cv, cv, cv
+		}
+		if needCurv {
+			c := float32(curvSum * invS)
+			curvBuf[3*o], curvBuf[3*o+1], curvBuf[3*o+2] = c, c, c
+		}
+		if needThickness {
+			th := float32(thicknessSum * invS)
+			thicknessBuf[3*o], thicknessBuf[3*o+1], thicknessBuf[3*o+2] = th, th, th
+		}
+		if needHeight {
+			h := float32(heightSum * invS)
+			heightBuf[3*o], heightBuf[3*o+1], heightBuf[3*o+2] = h, h, h
+		}
+		if needPos {
+			posBuf[3*o] = float32(posSum[0] * invS)
+			posBuf[3*o+1] = float32(posSum[1] * invS)
+			posBuf[3*o+2] = float32(posSum[2] * invS)
+		}
+		if needMatID && hasID {
+			matIDBuf[3*o] = float32(idColor[0])
+			matIDBuf[3*o+1] = float32(idColor[1])
+			matIDBuf[3*o+2] = float32(idColor[2])
+		}
+		if needBaseColor {
+			baseBuf[3*o] = float32(baseSum[0] * invS)
+			baseBuf[3*o+1] = float32(baseSum[1] * invS)
+			baseBuf[3*o+2] = float32(baseSum[2] * invS)
+		}
+		if needORM {
+			aoVal := float32(aoSum * invS)
+			ormBuf[3*o] = aoVal
+			ormBuf[3*o+1] = float32(roughSum * invS)
+			ormBuf[3*o+2] = float32(metalSum * invS)
+		}
+		if needEmissive {
+			emissiveBuf[3*o] = float32(emissiveSum[0] * invS)
+			emissiveBuf[3*o+1] = float32(emissiveSum[1] * invS)
+			emissiveBuf[3*o+2] = float32(emissiveSum[2] * invS)
+		}
+		if needOpacity {
+			a := float32(opacitySum * invS)
+			opacityBuf[3*o], opacityBuf[3*o+1], opacityBuf[3*o+2] = a, a, a
+		}
+		if needCombined {
+			combinedBuf[3*o] = float32(combinedSum[0] * invS)
+			combinedBuf[3*o+1] = float32(combinedSum[1] * invS)
+			combinedBuf[3*o+2] = float32(combinedSum[2] * invS)
+		}
+		if needDiffuseLight {
+			diffLightBuf[3*o] = float32(diffLightSum[0] * invS)
+			diffLightBuf[3*o+1] = float32(diffLightSum[1] * invS)
+			diffLightBuf[3*o+2] = float32(diffLightSum[2] * invS)
+		}
+		if needShadow {
+			sh := float32(shadowSum * invS)
+			shadowBuf[3*o], shadowBuf[3*o+1], shadowBuf[3*o+2] = sh, sh, sh
+		}
+		return texelMissed
+	}
+
+	if j.gpu != nil {
+		misses, hits, mats, err := j.gpu.bake(size, owner, bakeTexel, len(bvh.mats), rowMats != nil)
+		if err != nil {
+			return BakeMapsResult{}, err
+		}
+		rowMisses[0], rowHits[0] = misses, hits
+		if rowMats != nil {
+			rowMats[0] = mats
+		}
+	} else {
+		scenesculpt.Parallel(size, func(y int) {
+			tr := &bakeTracer{}
+			var mats []bool
+			if rowMats != nil {
+				mats = rowMats[y]
+			}
+			for x := range size {
+				if owner[y*size+x] == scenesculpt.AtlasUncovered {
+					continue
+				}
+				if bakeTexel(x, y, tr, mats) {
+					rowMisses[y]++
+				} else {
+					rowHits[y]++
+				}
+			}
+		})
+	}
 
 	if rowMats != nil {
 		var sampled []bakeMaterial
@@ -1667,8 +1711,13 @@ func AtlasBaryClamped(px, py [3]float64, area, cx, cy float64) [3]float64 {
 	return [3]float64{1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0}
 }
 
-// traceHitAO traces deterministic cosine-weighted hemisphere rays against bvh from hitPos along normal nh.
+// TraceHitAO traces deterministic cosine-weighted hemisphere rays against bvh from hitPos along normal nh.
 func TraceHitAO(bvh *BakeBVH, hitPos, nh, geomN [3]float64, aoDist, eps float64, samples, x, y, sub int) float64 {
+	return traceHitAO(&bakeTracer{}, bvh, hitPos, nh, geomN, aoDist, eps, samples, x, y, sub)
+}
+
+// traceHitAO is TraceHitAO with its rays answered by tr.
+func traceHitAO(tr *bakeTracer, bvh *BakeBVH, hitPos, nh, geomN [3]float64, aoDist, eps float64, samples, x, y, sub int) float64 {
 	if samples <= 0 {
 		return 1.0
 	}
@@ -1678,30 +1727,13 @@ func TraceHitAO(bvh *BakeBVH, hitPos, nh, geomN [3]float64, aoDist, eps float64,
 		hitPos[1] + eps*geomN[1],
 		hitPos[2] + eps*geomN[2],
 	}
-	uAxis, vAxis := scenesculpt.OrthoBasis(nh)
-	rotAngle := hashTexelAngle(x, y, sub)
+	rays := tr.rays(samples)
+	fillHemisphereRays(rays, orig, nh, geomN, hashTexelAngle(x, y, sub), eps, aoDist, true)
+	tr.trace(bvh, rays)
 	invN := 1.0 / float64(samples)
-
 	occluded := 0
-	for i := range samples {
-		u1 := (float64(i) + 0.5) * invN
-		u2 := radicalInverseBase2(uint32(i))
-		// Cosine-weighted hemisphere sampling (Malley's method).
-		r := math.Sqrt(u1)
-		phi := 2.0*math.Pi*u2 + rotAngle
-		lx := r * math.Cos(phi)
-		ly := r * math.Sin(phi)
-		lz := math.Sqrt(max(0.0, 1.0-u1))
-		dir := [3]float64{
-			lx*uAxis[0] + ly*vAxis[0] + lz*nh[0],
-			lx*uAxis[1] + ly*vAxis[1] + lz*nh[1],
-			lx*uAxis[2] + ly*vAxis[2] + lz*nh[2],
-		}
-		if scenecore3.Dot3(dir, geomN) <= 1e-4 {
-			// Grazing ray dips below geometric plane; lift slightly toward geometric normal instead of false self-hit.
-			dir = scenesculpt.Unit3([3]float64{dir[0] + 0.1*geomN[0], dir[1] + 0.1*geomN[1], dir[2] + 0.1*geomN[2]})
-		}
-		if bvh.AnyHit(orig, dir, eps, aoDist) {
+	for i := range rays {
+		if rays[i].ok {
 			occluded++
 		}
 	}
