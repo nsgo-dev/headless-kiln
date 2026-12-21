@@ -25,7 +25,7 @@ type ImportResult struct {
 	Bounds     *scenecore4.Box `json:"bounds,omitempty"`
 	Scale      float64         `json:"scale"`
 	Offset     scenecore2.Vec  `json:"offset"`
-	// Converted is the .glb an .fbx, .vox, .ply, .map, USD, Collada or VRM model was converted to, which the scene draws, and FBX, Vox, PLY, Map, USD, Collada or VRM what the conversion read and left out.
+	// Converted is the .glb an .fbx, .vox, .ply, .map, USD, Collada, Alembic or VRM model was converted to, which the scene draws, and FBX, Vox, PLY, Map, USD, Collada, Alembic or VRM what the conversion read and left out.
 	Converted string                    `json:"converted,omitempty"`
 	FBX       *scenefbx.FBXReport       `json:"fbx,omitempty"`
 	Vox       *sceneboids.VoxReport     `json:"vox,omitempty"`
@@ -33,6 +33,7 @@ type ImportResult struct {
 	Map       *scenepagoda.MapReport    `json:"map,omitempty"`
 	USD       *sceneimport.Report       `json:"usd,omitempty"`
 	Collada   *sceneimport.Report       `json:"collada,omitempty"`
+	Alembic   *sceneimport.Report       `json:"alembic,omitempty"`
 	VRM       *scenelod.VRMImportReport `json:"vrm,omitempty"`
 	// MaterialFiles are the material files written beside the scene: the floor's and, with -look toon, the one laid over the model.
 	MaterialFiles []string `json:"materialFiles,omitempty"`

@@ -170,6 +170,7 @@ func TestClothBakeAlembicMatchesMorph(t *testing.T) {
 		t.Fatalf("%d frames, want the 8 baked", len(frames))
 	}
 	assertFramesNear(t, "cloth P", frames, c.Frames, 0)
+	assertDecodesBack(t, abc)
 
 	if code, _, _ := clitest1.RunCapture(t, append(slices.Clone(bake), "-format", "abc", "-o", filepath.Join(dir, "x.glb"))...); code != clicore.ExitUsage {
 		t.Fatalf("-format abc with a .glb: exit %d, want usage", code)
@@ -229,6 +230,7 @@ func TestHairCardGroomRoundTrips(t *testing.T) {
 			t.Fatalf("strand %d widths %v root uv %v", i, s.Widths, uv[2*i:2*i+2])
 		}
 	}
+	assertDecodesBack(t, abc)
 	if code, _, _ := clitest1.RunCapture(t, "haircard", "-o", glb, "-groom", filepath.Join(dir, "hair.usd")); code != clicore.ExitUsage {
 		t.Fatalf("-groom without .abc: exit %d, want usage", code)
 	}
@@ -258,6 +260,7 @@ func TestHairCardGroomRoundTrips(t *testing.T) {
 			t.Fatalf("%s: %d curves, groom_guide %v, want %d and %d", path, len(n), flag, want.curves, want.guide)
 		}
 	}
+	assertDecodesBack(t, abc)
 }
 
 func TestExportSceneAlembic(t *testing.T) {
@@ -281,6 +284,7 @@ func TestExportSceneAlembic(t *testing.T) {
 	if len(frames) != 13 {
 		t.Fatalf("%d frames, want 13", len(frames))
 	}
+	assertDecodesBack(t, out)
 
 	static := filepath.Join(dir, "static.abc")
 	if code, stdout, stderr := clitest1.RunCapture(t, "export", scenePath, "-o", static, "-model-clips", "drop", "-json"); code != clicore.ExitOK {
@@ -290,6 +294,7 @@ func TestExportSceneAlembic(t *testing.T) {
 	if len(frames) != 1 || len(a.TimeSamplings) != 1 {
 		t.Fatalf("static: %d frames, %d time samplings", len(frames), len(a.TimeSamplings))
 	}
+	assertDecodesBack(t, static)
 	for _, args := range [][]string{
 		{"-quantize"},
 		{"-unit", "cm"},

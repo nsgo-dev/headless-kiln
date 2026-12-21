@@ -24,7 +24,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// ModelDirFS returns the directory of the model file at absModel as a file system, and the name the scene loader reads the model by in it: an .fbx, .vox, .ply, .map, USD or Collada file converted to a .glb served beside it (scenefbximport.FBXModelFS, sceneboids.VoxModelFS, scenelighting.PLYModelFS, scenepagoda.MapModelFS, sceneimport.ModelFS), any other model as it is.
+// ModelDirFS returns the directory of the model file at absModel as a file system, and the name the scene loader reads the model by in it: an .fbx, .vox, .ply, .map, USD, Collada or Alembic file converted to a .glb served beside it (scenefbximport.FBXModelFS, sceneboids.VoxModelFS, scenelighting.PLYModelFS, scenepagoda.MapModelFS, sceneimport.ModelFS), any other model as it is.
 func ModelDirFS(absModel string) (fs.FS, string, error) {
 	dir, base := os.DirFS(filepath.Dir(absModel)), filepath.Base(absModel)
 	if IsMap(absModel) {
@@ -39,7 +39,7 @@ func ModelDirFS(absModel string) (fs.FS, string, error) {
 		fsys, name, _, err := scenelighting.PLYModelFS(dir, base)
 		return fsys, name, err
 	}
-	if IsUSD(absModel) || IsCollada(absModel) {
+	if IsUSD(absModel) || IsCollada(absModel) || IsAlembic(absModel) {
 		fsys, name, _, err := sceneimport.ModelFS(dir, base)
 		return fsys, name, err
 	}
@@ -149,7 +149,19 @@ func ConvertVRMFile(path string) ([]byte, scenelod.VRMImportReport, error) {
 	return sceneface.ImportVRM(data)
 }
 
-// ImportGLB converts the model file at path that is not glTF to GLB bytes: an .fbx, .vox, .ply, .map, USD or Collada file as kiln convert converts it with its default flags, and an .obj or .stl through the scene loader, with its clips. ok is false for a .glb or .gltf, which a caller reads as it is.
+// IsAlembic reports whether path names an Alembic .abc file.
+func IsAlembic(path string) bool { return sceneimport.IsAlembic(path) }
+
+// ConvertAlembicFile converts the Alembic cache at path to GLB bytes.
+func ConvertAlembicFile(path string) ([]byte, sceneimport.Report, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, sceneimport.Report{}, err
+	}
+	return sceneimport.ConvertAlembic(data)
+}
+
+// ImportGLB converts the model file at path that is not glTF to GLB bytes: an .fbx, .vox, .ply, .map, USD, Collada or Alembic file as kiln convert converts it with its default flags, and an .obj or .stl through the scene loader, with its clips. ok is false for a .glb or .gltf, which a caller reads as it is.
 func ImportGLB(path string) (glb []byte, ok bool, err error) {
 	switch {
 	case IsMap(path):
@@ -164,6 +176,8 @@ func ImportGLB(path string) (glb []byte, ok bool, err error) {
 		glb, _, err = ConvertUSDFile(path)
 	case IsCollada(path):
 		glb, _, err = ConvertColladaFile(path)
+	case IsAlembic(path):
+		glb, _, err = ConvertAlembicFile(path)
 	case isOBJOrSTL(path):
 		var sc *sceneclothedit1.Scene
 		if sc, _, err = LoadAssetScene(path); err != nil {
