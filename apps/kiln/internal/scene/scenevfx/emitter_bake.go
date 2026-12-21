@@ -137,10 +137,12 @@ func BakeEmitter(def EmitterDefinition, opts ParticleBakeOptions) (*ParticleBake
 	if !isFiniteF64(duration) || duration <= 0 {
 		return nil, fmt.Errorf("scene: particle bake duration must be finite and > 0, got %v", duration)
 	}
-	frameCount := int(math.Round(duration*float64(opts.FPS))) + 1
-	if frameCount > MaxParticleBakeFrames {
-		return nil, fmt.Errorf("scene: particle bake of %gs at %d fps is %d frames, more than %d", duration, opts.FPS, frameCount, MaxParticleBakeFrames)
+	// Count frames in float first: a huge duration would overflow int, differently on each GOARCH.
+	frames := math.Round(duration*float64(opts.FPS)) + 1
+	if frames > MaxParticleBakeFrames {
+		return nil, fmt.Errorf("scene: particle bake of %gs at %d fps is %g frames, more than %d", duration, opts.FPS, frames, MaxParticleBakeFrames)
 	}
+	frameCount := int(frames)
 	if !isFiniteF64(opts.Bounce) || opts.Bounce < 0 || opts.Bounce > 1 {
 		return nil, fmt.Errorf("scene: particle bake bounce must be in [0, 1], got %v", opts.Bounce)
 	}

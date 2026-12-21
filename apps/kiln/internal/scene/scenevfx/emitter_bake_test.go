@@ -400,6 +400,28 @@ func TestBakeEmitterOutputsReload(t *testing.T) {
 	}
 }
 
+// TestTrailSheetFramesParticleSize checks that a large particle that never moves is framed by its size: its dot fills the middle of the panel and leaves the corners, instead of being drawn tens of thousands of pixels wide.
+func TestTrailSheetFramesParticleSize(t *testing.T) {
+	def := singleDef(t, [3]float64{0, 1, 0})
+	def.Physics.Gravity = [3]float64{}
+	def.InitialSize = [2]float64{0.5, 0.5}
+	b, err := BakeEmitter(def, ParticleBakeOptions{Duration: 0.5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ext := b.Stats.Bounds.Max[1] - b.Stats.Bounds.Min[1]; ext != 0 {
+		t.Fatalf("particle moved %g", ext)
+	}
+	sheet := b.TrailSheet()
+	const mid = TrailSheetTile / 2
+	if c := sheet.NRGBAAt(mid, mid); max(c.R, c.G, c.B) < 64 {
+		t.Errorf("panel centre %v is not the particle", c)
+	}
+	if c := sheet.NRGBAAt(2, 2); max(c.R, c.G, c.B) > 32 {
+		t.Errorf("panel corner %v is not background", c)
+	}
+}
+
 // TestBakeEmitterRejects checks options and definitions a bake cannot run.
 func TestBakeEmitterRejects(t *testing.T) {
 	def := dropDef(t)
@@ -410,6 +432,7 @@ func TestBakeEmitterRejects(t *testing.T) {
 		"frames":   {Duration: 100},
 		"sphere":   {Spheres: []ParticleBakeSphere{{Radius: 0}}},
 		"duration": {Duration: -1},
+		"huge":     {Duration: 1e30},
 	} {
 		if _, err := BakeEmitter(def, opts); err == nil {
 			t.Errorf("%s: bake ran", name)
