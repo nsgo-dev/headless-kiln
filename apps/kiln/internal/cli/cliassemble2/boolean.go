@@ -53,7 +53,7 @@ func defineBoolean(a *App, fs *flag.FlagSet) func(args []string) error {
 		out           string
 		asJSON        bool
 	)
-	fs.StringVar(&opStr, "op", string(authormeshislands.MeshBooleanDifference), "boolean `operation`: difference, union or intersect")
+	fs.StringVar(&opStr, "op", string(authormeshislands.MeshBooleanDifference), "boolean `operation`: difference (or subtract), union or intersect")
 	fs.StringVar(&offsetStr, "offset", "", "cutter translation `x,y,z` in metres before applying the boolean")
 	fs.StringVar(&rotStr, "rot", "", "cutter Euler rotation `rx,ry,rz` in degrees before applying the boolean")
 	fs.StringVar(&scaleStr, "scale", "", "cutter scale `sx,sy,sz` or uniform float `s` before applying the boolean")

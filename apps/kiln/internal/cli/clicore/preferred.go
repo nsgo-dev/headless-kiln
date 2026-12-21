@@ -60,7 +60,6 @@ var Duplicates = []Duplicate{
 	{"vcol", "vcolor", "it bakes more fields, packs one into each RGBA channel and reads any model or scene; use vcol only for -mode wind or a two-colour height tint"},
 	{"vtxbake", "vcolor", "it bakes the same fields and more, packs any of them into each RGBA channel and reads any model or scene"},
 	{"meshcolorbake", "vcolor", "it bakes the same fields and more, packs them into the RGBA channels and reads any model or scene; use meshcolorbake only to tint a field between two colours"},
-	{"csg", "boolean", "it runs the same exact boolean kernel and adds cutter placement and cut-face materials and UVs; use csg only to bevel edges"},
 	{"meshpipe", "curve", "curve -profile circle sweeps the same tube along Catmull-Rom, Bezier or NURBS curves with taper and twist; use meshpipe only for its path presets"},
 	{"meshmatassign", "matswap", "it also lists slots, picks them by name, glob or index, applies presets and tints, and writes material variants; use meshmatassign only to rename materials or create one where there is none"},
 	{"meshvoxel", "voxelize", "it greedy-meshes, bakes AO, writes NSGo Game voxel worlds and palettes and reads any model; use meshvoxel only to keep each source material on its blocks and in a .vox"},
@@ -89,6 +88,7 @@ var MergedCommands = []Merged{
 	{"truss", "wire", "run it with -skip-diagonals=false to keep every edge as it did; -radius is -thickness, -feature-angle is -min-angle, -nodes is -joints, -node-scale is -joint-scale and -keep-original is -replace=false"},
 	{"meshcap", "cap", "run it with -mode fan for its default; -max-sides is -max-edges, -method is -mode and -flip keeps its name"},
 	{"meshcrease", "edgesplit", "run it with -recalc-tangents=false for its default; -preserve-uv-seams=false is -weld-uv-seams, -recompute-tangents is -recalc-tangents and -weight keeps its name"},
+	{"csg", "boolean", "pass -tool as the second argument; -op subtract keeps its name, and -op bevel or -bevel-width is kiln bevel with -width, -segments and -angle"},
 }
 
 // MergedInto returns the entry of MergedCommands for the command name, if name was merged into another command.

@@ -40,9 +40,12 @@ func TestCLIBooleanDifferenceUnionIntersect(t *testing.T) {
 		offset  string
 		scale   string
 		wantVol float64
+		wantOp  string // the reported op when it differs from op
 	}{
 		// Through-hole of 1x2x1 in 2x2x2 cube -> volume 6.0.
 		{op: "difference", offset: "0,0,0", scale: "0.5,1.5,0.5", wantVol: 6.0},
+		// subtract, as the former kiln csg called it, is difference.
+		{op: "subtract", offset: "0,0,0", scale: "0.5,1.5,0.5", wantVol: 6.0, wantOp: "difference"},
 		// Two 2x2x2 cubes shifted by +1 on X -> union volume 12.0 (< 16 and > 8).
 		{op: "union", offset: "1,0,0", scale: "1", wantVol: 12.0},
 		// Two 2x2x2 cubes shifted by +1 on X -> intersect volume 4.0.
@@ -71,7 +74,11 @@ func TestCLIBooleanDifferenceUnionIntersect(t *testing.T) {
 		if !res.OK || !res.Watertight {
 			t.Fatalf("boolean %s not ok/watertight: %+v", tc.op, res)
 		}
-		if string(res.Op) != tc.op {
+		wantOp := tc.op
+		if tc.wantOp != "" {
+			wantOp = tc.wantOp
+		}
+		if string(res.Op) != wantOp {
 			t.Fatalf("boolean %s op=%q", tc.op, res.Op)
 		}
 		if res.BaseTriangles != 12 || res.CutterTriangles != 12 {
