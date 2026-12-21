@@ -125,6 +125,60 @@ func vdmParts(parts []cagePart, level int, space VDMSpace) ([]vdmPart, error) {
 	return out, nil
 }
 
+// checkVDMLayout refuses cage UVs a map cannot hold one vector per point of the surface for: UVs outside 0 to 1, which sampling clamps to the map's edge, and UV triangles that overlap at a texel centre, such as mirrored halves or parts sharing one square, where the last triangle drawn would overwrite the others' vectors. A texel centre on an edge two triangles share is not an overlap. Loop subdivision interpolates UVs linearly within each cage triangle, so checking the cage's triangles checks every level's.
+func checkVDMLayout(vps []vdmPart, size int) error {
+	const uvEps, interiorEps = 1e-6, 1e-6
+	fs := float64(size)
+	owner := make([]int32, size*size)
+	var ownerPart []int
+	for i, vp := range vps {
+		m := baseMesh(vp.cp.part())
+		for _, uv := range m.UVs {
+			if !(uv.X >= -uvEps && uv.X <= 1+uvEps && uv.Y >= -uvEps && uv.Y <= 1+uvEps) {
+				return fmt.Errorf("multires: cage %s part %d has a UV (%g, %g) outside 0 to 1, which a vector displacement map cannot hold; lay the UVs out within 0 to 1 (kiln mesh -unwrap-uv)", vp.cp.d.Object, vp.cp.pi, uv.X, uv.Y)
+			}
+		}
+		n := len(m.Positions) / 3
+		if len(m.Indices) > 0 {
+			n = len(m.Indices) / 3
+		}
+		for t := range n {
+			at := scenesculpt.AtlasTri{Mesh: i, Tri: t}
+			for k := range 3 {
+				at.Idx[k] = 3*t + k
+				if len(m.Indices) > 0 {
+					at.Idx[k] = int(m.Indices[3*t+k])
+				}
+			}
+			px, py, area := scenesculpt.AtlasTriUV(fs, &m, at)
+			if math.Abs(area) < 1e-12 {
+				continue
+			}
+			id := int32(len(ownerPart) + 1)
+			ownerPart = append(ownerPart, i)
+			x0 := max(int(math.Ceil(min(px[0], px[1], px[2])-0.5)), 0)
+			x1 := min(int(math.Floor(max(px[0], px[1], px[2])-0.5)), size-1)
+			y0 := max(int(math.Ceil(min(py[0], py[1], py[2])-0.5)), 0)
+			y1 := min(int(math.Floor(max(py[0], py[1], py[2])-0.5)), size-1)
+			for y := y0; y <= y1; y++ {
+				for x := x0; x <= x1; x++ {
+					w, _ := scenesculpt.AtlasBary(px, py, area, x, y)
+					if w[0] <= interiorEps || w[1] <= interiorEps || w[2] <= interiorEps {
+						continue
+					}
+					o := y*size + x
+					if prev := owner[o]; prev != 0 {
+						pv := vps[ownerPart[prev-1]]
+						return fmt.Errorf("multires: UV triangles of cage %s part %d and %s part %d overlap at texel (%d, %d) of a %d texel map, so a vector displacement map would hold only one of their displacements; give every part its own non-overlapping UV charts within 0 to 1 (kiln mesh -unwrap-uv)", pv.cp.d.Object, pv.cp.pi, vp.cp.d.Object, vp.cp.pi, x, y, size)
+					}
+					owner[o] = id
+				}
+			}
+		}
+	}
+	return nil
+}
+
 // BakeVDM bakes level of layer over cage as a size x size vector displacement map in space: each texel holds the offset, interpolated across the UV triangle covering it, from the cage subdivided level times to the layer's surface. The map depends only on its inputs. cage is left unchanged.
 func BakeVDM(cage *scenemodel.Built, layer *Layer, level, size int, space VDMSpace) (*VDM, VDMReport, error) {
 	parts, err := cageParts(cage)
@@ -142,6 +196,9 @@ func BakeVDM(cage *scenemodel.Built, layer *Layer, level, size int, space VDMSpa
 	}
 	vps, err := vdmParts(parts, level, space)
 	if err != nil {
+		return nil, VDMReport{}, err
+	}
+	if err := checkVDMLayout(vps, size); err != nil {
 		return nil, VDMReport{}, err
 	}
 	smooth := make([]render3d.Mesh, len(vps))

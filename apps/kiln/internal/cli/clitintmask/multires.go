@@ -83,7 +83,7 @@ func defineMultires(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 	fs.Float64Var(&maxRayDist, "max-ray-dist", 0, "with -target, how far past each vertex its ray searches inward, in `metres` (0 picks it as -cage-offset does)")
 	fs.StringVar(&out, "o", "", "output mesh `file` of -level ending in "+clibakemaps.MeshFormatExts+" (default out/<name>-multires.glb)")
 	fbxSmoothing := clibakemaps.DefineFBXSmoothing(fs)
-	fs.StringVar(&vdmPath, "vdm", "", "also bake -level as a vector displacement map `file` (.exr, 32-bit float RGB, alpha marking the UV charts) over the cage's UVs: the offset from the cage subdivided -level times to the level's surface")
+	fs.StringVar(&vdmPath, "vdm", "", "also bake -level as a vector displacement map `file` (.exr, 32-bit float RGB, alpha marking the UV charts) over the cage's UVs, which must lie within 0 to 1 without overlapping: the offset from the cage subdivided -level times to the level's surface")
 	fs.IntVar(&vdmSize, "vdm-size", 1024, "with -vdm, the map's `size` in texels, a power of two from 64")
 	fs.StringVar(&vdmSpace, "vdm-space", string(scenemultires.VDMTangent), "with -vdm or -from-vdm, the `space` of the map's vectors: tangent (MikkTSpace tangent, bitangent and normal of the subdivided cage in R, G and B) or object (the part's own axes)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
