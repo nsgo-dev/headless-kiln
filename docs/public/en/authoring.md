@@ -3137,6 +3137,33 @@ kiln check out/cup.glb
 
 The cup above, 0.084 m³ of wall round a hollow: one hull adds 2.6 times its volume, 8 pieces about 70%, 16 pieces 15 to 20% and the default 32, which stops at about 20, under 10%, none of it more than 5 mm from the wall. Rounding differs between architectures, so the pieces and these figures do too, by a few points.
 
+### Choosing UV seams
+
+`kiln uv -project smart|lscm|abf|follow-quads -seams <sources>` says where the unwrap may cut, as marking seams in Blender before unwrapping does. The list is comma-separated and combines one angle mode with any of the other sources:
+
+```sh
+kiln uv hero.glb -project lscm -seams keep,material -o out/hero-uv.glb -json
+kiln uv hero.glb -project abf -seams sharp,vgroup:Spine,edges:seams.json -o out/hero-uv.glb
+```
+
+| Source | Cuts |
+| --- | --- |
+| `auto`, `sharp`, `symmetry` | By angle, for `lscm`, `abf` and follow-quads' leftover triangles: creases past `-angle-limit` (`auto` and `sharp`), or the X = 0 plane and the front/back silhouette (`symmetry`). `auto` is the default. |
+| `material` | Where triangles of different materials meet. Each object's parts unwrap as one surface, so parts sharing a material join into one island where they touch. |
+| `vgroup:<name>` | Round a vertex group: between triangles whose three vertices weigh at least 0.5 and those that do not. `<name>` is a joint (also `joint:<name>`), `color:r\|g\|b\|a` (a `COLOR_0` channel) or a vertex attribute starting with `_`. |
+| `edges:<file>` | The edges a file lists, each as two vertex indices of a part or two world-space positions in metres, matched within 0.1% of the part's size. Two vertices that share no edge are joined by the shortest path along the mesh's edges. |
+| `keep` | Where the input already cuts: vertices at one position with different UVs, so an unwrap keeps the seams a model came with. |
+
+An edges file is JSON, an array of edges or an object with an `edges` array, or text with one edge per line, `i j` or `x1 y1 z1 x2 y2 z2`, `#` starting a comment:
+
+```json
+{"edges": [[12, 13], [[0, 1.2, 0.1], [0, 1.6, 0.1]]]}
+```
+
+- A list without an angle mode cuts only at its sources. Charts that are still closed or ring-shaped are then opened as usual, so a sphere with no seams still unwraps.
+- `smart` keeps its own angle clustering and reads only `material`, `vgroup`, `edges` and `keep`. Follow Active Quads does not grow a quad grid across a seam. Other projections reject the explicit sources.
+- A vertex group that no unwrapped part has, and an edges entry that matches no connected pair of vertices, are usage errors, so a mistyped seam never goes missing silently. `-json` reports the explicit cuts as `seamEdges`.
+
 ### Lightmap seams and light leaks
 
 `kiln lightbake` bakes sun, sky and ambient occlusion into one lightmap over the meshes' `TEXCOORD_1`. Three flags clean up what bakes of game levels leave behind, as Unity's Stitch Seams and backface tolerance, Bakery's seam fixer and leak checks and Unreal Engine's lightmap density view do:
