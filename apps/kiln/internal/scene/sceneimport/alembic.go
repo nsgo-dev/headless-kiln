@@ -17,7 +17,7 @@ func IsAlembic(name string) bool { return strings.EqualFold(path.Ext(name), ".ab
 // maxMorphDeltas bounds what an animated cache's morph targets hold, about 400 MB of them in the GLB: each sample after the first of a moving mesh adds a target of an offset per point, another per normal when the normals move too, and a weight at each of the clip's samples.
 var maxMorphDeltas = 1 << 25
 
-// ReadAlembic reads an Ogawa Alembic archive, as alembic.Decode reads it, into a built scene and its clip in glTF's frame, which is Alembic's: Y up, its units taken for metres. Each Xform is a node at its first sample's matrix and each PolyMesh or SubD a drawable of the default material on its Xform's node, its normals and texture coordinates kept. A cache whose points move becomes morph targets, one for each sample after the first, which the clip "animation" keys one at a time at the samples' times, so the clip plays the cache's positions at each sample and blends linearly between them; moving normals become the targets' normal offsets. Animated Xforms key the same clip. Curves are left out, and so is what Decode skips; the report lists them.
+// ReadAlembic reads an Ogawa Alembic archive, as alembic.Decode reads it, into a built scene and its clip in glTF's frame, which is Alembic's: Y up, its units taken for metres. Each Xform is a node at its first sample's matrix and each PolyMesh or SubD a drawable of the default material on its Xform's node, its normals and texture coordinates kept. A cache whose points move becomes morph targets, one for each sample after the first, which the clip "animation" keys one at a time at the samples' times, so the clip plays the cache's positions at each sample and blends linearly between them; moving normals become the targets' normal offsets. Animated Xforms key the same clip. Normals that change while the points do not keep their first sample. Curves are left out, and so is what Decode skips; the report lists them, and gives the samples' count and rate only when the clip keys something.
 func ReadAlembic(data []byte) (*scenemodel.Built, []scenemodel.GLBAnimation, Report, error) {
 	rep := Report{Format: "alembic"}
 	a, dr, err := alembic.Decode(data)
@@ -25,9 +25,6 @@ func ReadAlembic(data []byte) (*scenemodel.Built, []scenemodel.GLBAnimation, Rep
 		return nil, nil, rep, fmt.Errorf("scene: %w", err)
 	}
 	rep.Creator, rep.Polygons = a.Application, dr.Polygons
-	if a.Frames > 1 {
-		rep.Frames, rep.FPS = a.Frames, a.FPS
-	}
 	for _, s := range dr.Skipped {
 		rep.Dropped = append(rep.Dropped, Drop{Kind: s.Kind, Target: s.Target, Detail: s.Detail})
 	}
@@ -87,6 +84,8 @@ func ReadAlembic(data []byte) (*scenemodel.Built, []scenemodel.GLBAnimation, Rep
 				}
 				d.morph = morph
 				clip.weights = append(clip.weights, w)
+			} else if len(m.N) > 1 {
+				bd.drop("normals", at+"/"+m.Name, "the normals change over time while the points do not; their first sample is kept")
 			}
 			n.draws = append(n.draws, d)
 		}
@@ -113,6 +112,10 @@ func ReadAlembic(data []byte) (*scenemodel.Built, []scenemodel.GLBAnimation, Rep
 		sc.clips = append(sc.clips, clip)
 	}
 	b, anims, err := bd.build(sc)
+	// A static archive sampled over a frame range has times but no clip, so it is not reported as animated.
+	if err == nil && len(rep.Clips) > 0 {
+		rep.Frames, rep.FPS = a.Frames, a.FPS
+	}
 	return b, anims, rep, err
 }
 
