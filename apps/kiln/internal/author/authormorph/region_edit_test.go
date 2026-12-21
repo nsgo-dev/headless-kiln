@@ -2,9 +2,14 @@ package authormorph
 
 import (
 	"math"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -425,6 +430,78 @@ func TestRegionEditCarriesMorphTargets(t *testing.T) {
 		}
 		if w := d.MorphWeights(); len(w) != 1 || w[0] != 0.5 {
 			t.Fatalf("%s: morph weights %v, want [0.5]", opts.Operation, w)
+		}
+	}
+}
+
+func TestRegionEditGLBKeepsDefaultMorphWeights(t *testing.T) {
+	b := rgnTestBuilt(rgnTestGridBox(5))
+	d := b.Drawables[0]
+	drop := make([]math3d.Vec3, len(d.Parts[0].Mesh.Positions))
+	tilt := make([]math3d.Vec3, len(drop))
+	for i := range drop {
+		drop[i] = math3d.Vec3{Y: -1}
+		tilt[i] = math3d.Vec3{X: 0.5}
+	}
+	if err := d.SetMorphTargets(0, []scenemodel.MorphTarget{{Name: "drop", Positions: drop, Normals: tilt}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.SetMorphWeights([]float32{0.5}); err != nil {
+		t.Fatal(err)
+	}
+	glb, _, err := sceneexportglb.ExportGLB(b, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	in, out := filepath.Join(dir, "in.glb"), filepath.Join(dir, "out.glb")
+	if err := os.WriteFile(in, glb, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	load := func(path string) (render3d.Mesh, []float32) {
+		t.Helper()
+		sc, _, err := sceneclothedit1.LoadModelFS(os.DirFS(dir), filepath.Base(path), scenecore2.ImportOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, d := range sc.Built.Drawables {
+			if len(d.Parts) > 0 {
+				return d.Parts[0].Mesh, d.MorphWeights()
+			}
+		}
+		t.Fatalf("%s has no mesh", path)
+		return render3d.Mesh{}, nil
+	}
+	yRange := func(m render3d.Mesh) (float32, float32) {
+		lo, hi := float32(math.Inf(1)), float32(math.Inf(-1))
+		for _, p := range m.Positions {
+			lo, hi = min(lo, p.Y), max(hi, p.Y)
+		}
+		return lo, hi
+	}
+	inMesh, inW := load(in)
+	if lo, hi := yRange(inMesh); lo != -3 || hi != 2 || !slices.Equal(inW, []float32{0.5}) {
+		t.Fatalf("input y %v..%v weights %v, want -3..2 at [0.5]", lo, hi, inW)
+	}
+	sel, _ := ParseFaceSelector("box:-1.5,1.9,-1.5,1.5,2.1,1.5")
+	rep, err := RegionEditGLB(in, out, RegionEditOptions{Operation: RegionExtrude, Faces: sel, Depth: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.FacesSelected != 18 {
+		t.Fatalf("selected %d faces, want the 18 of the top patch", rep.FacesSelected)
+	}
+	// The unselected bottom stays where the default weight put it, and the patch rises by the depth from there; applying the weight a second time would drop both by 0.5.
+	outMesh, outW := load(out)
+	if lo, hi := yRange(outMesh); math.Abs(float64(lo+3)) > 1e-5 || math.Abs(float64(hi-3)) > 1e-5 || !slices.Equal(outW, []float32{0.5}) {
+		t.Fatalf("output y %v..%v weights %v, want -3..3 at [0.5]", lo, hi, outW)
+	}
+	if math.Abs(rep.BoundsMin[1]+3) > 1e-5 || math.Abs(rep.BoundsMax[1]-3) > 1e-5 {
+		t.Fatalf("report bounds y %v..%v, want -3..3", rep.BoundsMin[1], rep.BoundsMax[1])
+	}
+	for i, n := range outMesh.Normals {
+		if math.Abs(float64(n.Len())-1) > 1e-4 {
+			t.Fatalf("normal %d has length %v", i, n.Len())
 		}
 	}
 }
