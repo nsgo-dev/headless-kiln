@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothstack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
@@ -41,21 +42,25 @@ const (
 	MaskRadial scenecore2.MaskType = "radial"
 )
 
-// MaskRef references a named vertex group in ModifierStackSpec.VertexGroups or defines an inline MaskSpec.
+// MaskRef references a named vertex group in ModifierStackSpec.VertexGroups, an attribute an earlier attribute step captured (attr:<name>), or defines an inline MaskSpec.
 type MaskRef struct {
-	Group  string
-	Inline *scenecore5.MaskSpec
+	Group     string
+	Attribute string
+	Inline    *scenecore5.MaskSpec
 }
 
-// IsSet reports whether a named group or inline mask is configured.
+// IsSet reports whether a named group, attribute or inline mask is configured.
 func (r MaskRef) IsSet() bool {
-	return strings.TrimSpace(r.Group) != "" || r.Inline != nil
+	return strings.TrimSpace(r.Group) != "" || r.Attribute != "" || r.Inline != nil
 }
 
-// Label returns the group name for named masks, "(inline)" for inline masks, or "" when unset.
+// Label returns the group name for named masks, attr:<name> for attribute masks, "(inline)" for inline masks, or "" when unset.
 func (r MaskRef) Label() string {
 	if g := strings.TrimSpace(r.Group); g != "" {
 		return g
+	}
+	if r.Attribute != "" {
+		return attrMaskPrefix + r.Attribute
 	}
 	if r.Inline != nil {
 		return "(inline)"
@@ -63,7 +68,7 @@ func (r MaskRef) Label() string {
 	return ""
 }
 
-// UnmarshalYAML decodes either a scalar group name or an inline MaskSpec mapping with strict field checking.
+// UnmarshalYAML decodes either a scalar group name, a scalar attr:<name> or an inline MaskSpec mapping with strict field checking.
 func (r *MaskRef) UnmarshalYAML(value *yaml.Node) error {
 	switch value.Kind {
 	case yaml.ScalarNode:
@@ -71,8 +76,15 @@ func (r *MaskRef) UnmarshalYAML(value *yaml.Node) error {
 		if err := value.Decode(&name); err != nil {
 			return err
 		}
-		r.Group = strings.TrimSpace(name)
-		r.Inline = nil
+		name = strings.TrimSpace(name)
+		*r = MaskRef{Group: name}
+		if attr, ok := strings.CutPrefix(name, attrMaskPrefix); ok {
+			attr = strings.TrimSpace(attr)
+			if !attrNameRE.MatchString(attr) {
+				return fmt.Errorf("mask %q must name an attribute after attr:", name)
+			}
+			*r = MaskRef{Attribute: attr}
+		}
 		return nil
 	case yaml.MappingNode:
 		var buf bytes.Buffer
@@ -87,11 +99,25 @@ func (r *MaskRef) UnmarshalYAML(value *yaml.Node) error {
 		if err := dec.Decode(&spec); err != nil {
 			return err
 		}
-		r.Group = ""
-		r.Inline = &spec
+		*r = MaskRef{Inline: &spec}
 		return nil
 	default:
-		return fmt.Errorf("mask must be a vertex group name or inline mask mapping")
+		return fmt.Errorf("mask must be a vertex group name, attr:<name> or inline mask mapping")
+	}
+}
+
+// IsZero reports whether the reference is unset, so omitempty leaves it out.
+func (r MaskRef) IsZero() bool { return !r.IsSet() }
+
+// MarshalYAML encodes the reference the way UnmarshalYAML reads it, so a stack file round-trips.
+func (r MaskRef) MarshalYAML() (any, error) {
+	switch {
+	case r.Inline != nil:
+		return r.Inline, nil
+	case r.Attribute != "":
+		return attrMaskPrefix + r.Attribute, nil
+	default:
+		return r.Group, nil
 	}
 }
 
@@ -129,6 +155,17 @@ func (o *OffsetValue) UnmarshalYAML(value *yaml.Node) error {
 	}
 }
 
+// IsZero reports whether the offset is unset, so omitempty leaves it out.
+func (o OffsetValue) IsZero() bool { return !o.Set }
+
+// MarshalYAML encodes the offset as the scalar or vector it was read from.
+func (o OffsetValue) MarshalYAML() (any, error) {
+	if o.IsVec {
+		return o.Vec, nil
+	}
+	return o.Scalar, nil
+}
+
 // ModifierType identifies a modifier step in ModifierStackSpec.
 type ModifierType string
 
@@ -157,7 +194,27 @@ const (
 	ModVWeight        ModifierType = "vweight"
 	ModLaplacian      ModifierType = "laplacian"
 	ModWarp           ModifierType = "warp"
+
+	// The engine steps run a standalone command's engine through the StepEngine the caller passes.
+	ModBoolean      ModifierType = "boolean"
+	ModBevel        ModifierType = "bevel"
+	ModRemesh       ModifierType = "remesh"
+	ModWireframe    ModifierType = "wireframe"
+	ModCatmullClark ModifierType = "catmull_clark"
+	ModScatter      ModifierType = "scatter"
+
+	// ModAttribute captures a named per-vertex attribute that later steps read as a mask.
+	ModAttribute ModifierType = "attribute"
 )
+
+// IsEngineStep reports whether t runs a standalone command's engine through a StepEngine.
+func IsEngineStep(t ModifierType) bool {
+	switch t {
+	case ModBoolean, ModBevel, ModRemesh, ModWireframe, ModCatmullClark, ModScatter:
+		return true
+	}
+	return false
+}
 
 // ModifierStep configures one ordered modifier in a ModifierStackSpec.
 type ModifierStep struct {
@@ -237,6 +294,17 @@ type ModifierStep struct {
 	// Warp configures a warp step; the step's mask weights it.
 	Warp *WarpSpec `yaml:"warp,omitempty"`
 
+	// Boolean, Bevel, Remesh, Wireframe, CatmullClark and Scatter configure the engine steps of the same type, each with its standalone command's flags.
+	Boolean      *sceneclothstack.BooleanStep      `yaml:"boolean,omitempty"`
+	Bevel        *sceneclothstack.BevelStep        `yaml:"bevel,omitempty"`
+	Remesh       *sceneclothstack.RemeshStep       `yaml:"remesh,omitempty"`
+	Wireframe    *sceneclothstack.WireframeStep    `yaml:"wireframe,omitempty"`
+	CatmullClark *sceneclothstack.CatmullClarkStep `yaml:"catmullClark,omitempty"`
+	Scatter      *sceneclothstack.ScatterStep      `yaml:"scatter,omitempty"`
+
+	// Attribute configures an attribute step.
+	Attribute *AttributeSpec `yaml:"attribute,omitempty"`
+
 	// ShrinkwrapTris lets Go callers provide target triangles directly without loading a file.
 	ShrinkwrapTris [][3][3]float64 `yaml:"-"`
 }
@@ -260,6 +328,8 @@ type ModifierStepReport struct {
 	Mask      string       `json:"mask,omitempty"`
 	Vertices  int          `json:"vertices"`
 	Triangles int          `json:"triangles"`
+	// Attribute summarizes an attribute step's values.
+	Attribute *AttributeReport `json:"attribute,omitempty"`
 }
 
 // ModifierStackReport summarizes the execution of ApplyModifierStack.
@@ -463,7 +533,7 @@ func EvaluateVertexMask(m render3d.Mesh, bounds math3d.AABB, spec scenecore5.Mas
 
 func modifierSupportsMask(t ModifierType) bool {
 	switch t {
-	case ModSmooth, ModTaper, ModTwist, ModBend, ModShear, ModStretch, ModCast, ModWave, ModDisplace, ModShrinkwrap, ModLattice, ModWarp:
+	case ModSmooth, ModTaper, ModTwist, ModBend, ModShear, ModStretch, ModCast, ModWave, ModDisplace, ModShrinkwrap, ModLattice, ModWarp, ModAttribute:
 		return true
 	default:
 		return false
@@ -481,8 +551,13 @@ func normalizeAxis(raw, def string) (string, error) {
 	return a, nil
 }
 
-// ValidateModifierStack checks all named vertex groups and modifier steps in spec.
+// ValidateModifierStack checks all named vertex groups and modifier steps in spec. Engine steps get only the checks that need no engine; ValidateModifierStackWith also checks their parameters.
 func ValidateModifierStack(spec *ModifierStackSpec) error {
+	return ValidateModifierStackWith(spec, nil)
+}
+
+// ValidateModifierStackWith is ValidateModifierStack that also checks each engine step's parameters with engine, as its standalone command checks its flags, when engine is not nil.
+func ValidateModifierStackWith(spec *ModifierStackSpec, engine StepEngine) error {
 	if spec == nil {
 		return errors.New("modifier stack spec is nil")
 	}
@@ -494,18 +569,41 @@ func ValidateModifierStack(spec *ModifierStackSpec) error {
 			return fmt.Errorf("vertexGroups.%s: %w", name, err)
 		}
 	}
+	// captured holds the attributes the enabled attribute steps so far capture, which a later enabled step may read.
+	captured := map[string]bool{}
 	for i, step := range spec.Modifiers {
 		t := ModifierType(strings.ToLower(strings.TrimSpace(string(step.Type))))
+		enabled := step.IsEnabled()
 		if step.Mask.IsSet() {
 			if !modifierSupportsMask(t) {
-				return fmt.Errorf("modifiers[%d] (%s): mask is only supported on deformers, displace, shrinkwrap, smooth and lattice", i, t)
+				return fmt.Errorf("modifiers[%d] (%s): mask is only supported on deformers, displace, shrinkwrap, smooth, lattice, warp and attribute", i, t)
 			}
-			if _, err := resolveStepMask(spec, step.Mask); err != nil {
+			if step.Mask.Attribute != "" {
+				if enabled && !captured[step.Mask.Attribute] {
+					return fmt.Errorf("modifiers[%d] (%s): mask %s: no earlier enabled attribute step captures %q", i, t, step.Mask.Label(), step.Mask.Attribute)
+				}
+			} else if _, err := resolveStepMask(spec, step.Mask); err != nil {
 				return fmt.Errorf("modifiers[%d] (%s): %w", i, t, err)
 			}
 		}
+		if err := validateStepBlocks(t, step); err != nil {
+			return fmt.Errorf("modifiers[%d] (%s): %w", i, t, err)
+		}
 		if err := validateModifierStep(spec, t, step); err != nil {
 			return fmt.Errorf("modifiers[%d] (%s): %w", i, t, err)
+		}
+		if engine != nil && IsEngineStep(t) {
+			if err := engine.ValidateStep(t, step); err != nil {
+				return fmt.Errorf("modifiers[%d] (%s): %w", i, t, err)
+			}
+		}
+		if t == ModAttribute && enabled {
+			for _, name := range step.Attribute.reads() {
+				if !captured[name] {
+					return fmt.Errorf("modifiers[%d] (%s): no earlier enabled attribute step captures %q", i, t, name)
+				}
+			}
+			captured[step.Attribute.Name] = true
 		}
 		if t == ModVWeight {
 			for _, g := range step.VWeight.GroupNames() {
@@ -518,9 +616,35 @@ func ValidateModifierStack(spec *ModifierStackSpec) error {
 	return nil
 }
 
+// validateStepBlocks rejects an engine or attribute block on a step of another type.
+func validateStepBlocks(t ModifierType, s ModifierStep) error {
+	blocks := []struct {
+		t   ModifierType
+		set bool
+		key string
+	}{
+		{ModBoolean, s.Boolean != nil, "boolean"},
+		{ModBevel, s.Bevel != nil, "bevel"},
+		{ModRemesh, s.Remesh != nil, "remesh"},
+		{ModWireframe, s.Wireframe != nil, "wireframe"},
+		{ModCatmullClark, s.CatmullClark != nil, "catmullClark"},
+		{ModScatter, s.Scatter != nil, "scatter"},
+		{ModAttribute, s.Attribute != nil, "attribute"},
+	}
+	for _, bl := range blocks {
+		if bl.set && bl.t != t {
+			return fmt.Errorf("the %s block goes with type: %s", bl.key, bl.t)
+		}
+	}
+	return nil
+}
+
 func resolveStepMask(spec *ModifierStackSpec, ref MaskRef) (*scenecore5.MaskSpec, error) {
 	if !ref.IsSet() {
 		return nil, nil
+	}
+	if ref.Attribute != "" {
+		return nil, fmt.Errorf("%s: an attribute can only be a step's mask", ref.Label())
 	}
 	if ref.Inline != nil {
 		if err := ValidateMaskSpec(*ref.Inline); err != nil {
@@ -756,6 +880,21 @@ func validateModifierStep(spec *ModifierStackSpec, t ModifierType, s ModifierSte
 			return errors.New("warp requires a warp block")
 		}
 		return ValidateWarpSpec(*s.Warp)
+	case ModBoolean:
+		if s.Boolean == nil || strings.TrimSpace(s.Boolean.Cutter) == "" {
+			return errors.New("boolean requires a boolean block with cutter")
+		}
+	case ModScatter:
+		if s.Scatter == nil || len(s.Scatter.Instances) == 0 {
+			return errors.New("scatter requires a scatter block with instances")
+		}
+	case ModBevel, ModRemesh, ModWireframe, ModCatmullClark:
+		// Their blocks are optional; the StepEngine checks the values.
+	case ModAttribute:
+		if s.Attribute == nil {
+			return errors.New("attribute requires an attribute block")
+		}
+		return validateAttributeSpec(*s.Attribute, spec.VertexGroups)
 	default:
 		return fmt.Errorf("unknown modifier type %q", s.Type)
 	}
@@ -826,13 +965,34 @@ func buildVColorOptions(s ModifierStep) (scenevetclinic.VColorOptions, error) {
 	return opts, nil
 }
 
+// StepEngine runs the engine steps (boolean, bevel, remesh, wireframe, catmull_clark and scatter), whose engines live in packages that import this one; the stack command passes one built on the standalone commands' engines.
+type StepEngine interface {
+	// ValidateStep checks an engine step's parameters as its standalone command checks its flags.
+	ValidateStep(t ModifierType, s ModifierStep) error
+	// ApplyStep runs an engine step on b, resolving relative paths against baseDir. A step whose engine builds a new scene, such as boolean, remesh and scatter, replaces *b with it.
+	ApplyStep(ctx context.Context, b *scenemodel.Built, t ModifierType, s ModifierStep, baseDir string) error
+}
+
+// ModifierStackOptions configures ApplyModifierStackOpts.
+type ModifierStackOptions struct {
+	// BaseDir resolves relative asset paths, such as shrinkwrap targets, boolean cutters and scatter instances.
+	BaseDir string
+	// Engine runs the engine steps; a stack with an enabled engine step needs one.
+	Engine StepEngine
+}
+
 // ApplyModifierStack executes spec's ordered modifier stack on b with no relative-path base directory.
 func ApplyModifierStack(b *scenemodel.Built, spec *ModifierStackSpec) (ModifierStackReport, error) {
 	return ApplyModifierStackCtx(context.Background(), b, spec, "")
 }
 
-// ApplyModifierStackCtx executes spec's ordered modifier stack step by step on b, resolving relative asset paths (such as shrinkwrap targets) against baseDir.
+// ApplyModifierStackCtx executes spec's ordered modifier stack step by step on b, resolving relative asset paths (such as shrinkwrap targets) against baseDir. It runs no engine steps; ApplyModifierStackOpts takes the engine that does.
 func ApplyModifierStackCtx(ctx context.Context, b *scenemodel.Built, spec *ModifierStackSpec, baseDir string) (ModifierStackReport, error) {
+	return ApplyModifierStackOpts(ctx, b, spec, ModifierStackOptions{BaseDir: baseDir})
+}
+
+// ApplyModifierStackOpts executes spec's ordered modifier stack step by step on b.
+func ApplyModifierStackOpts(ctx context.Context, b *scenemodel.Built, spec *ModifierStackSpec, opts ModifierStackOptions) (ModifierStackReport, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -842,9 +1002,18 @@ func ApplyModifierStackCtx(ctx context.Context, b *scenemodel.Built, spec *Modif
 	if b == nil {
 		return ModifierStackReport{}, errors.New("scene is not built")
 	}
-	if err := ValidateModifierStack(spec); err != nil {
+	if err := ValidateModifierStackWith(spec, opts.Engine); err != nil {
 		return ModifierStackReport{}, err
 	}
+	if opts.Engine == nil {
+		for i, step := range spec.Modifiers {
+			if t := ModifierType(strings.ToLower(strings.TrimSpace(string(step.Type)))); IsEngineStep(t) && step.IsEnabled() {
+				return ModifierStackReport{}, fmt.Errorf("modifiers[%d] (%s): the step needs the engines kiln stack passes in", i, t)
+			}
+		}
+	}
+	baseDir := opts.BaseDir
+	attrs := attributeStore{}
 
 	countGeo := func() (verts, tris int) {
 		for _, d := range b.Drawables {
@@ -907,13 +1076,27 @@ func ApplyModifierStackCtx(ctx context.Context, b *scenemodel.Built, spec *Modif
 		}
 		modType := ModifierType(strings.ToLower(strings.TrimSpace(string(step.Type))))
 		enabled := step.IsEnabled()
+		var attrRep *AttributeReport
 		if enabled {
-			maskSpec, err := resolveStepMask(spec, step.Mask)
+			mask, err := resolveMask(spec, step.Mask, attrs)
 			if err != nil {
 				return rep, fmt.Errorf("step %d (%s): %w", idx, modType, err)
 			}
-			if err := applyStackStep(ctx, b, spec, modType, step, maskSpec, baseDir, mm); err != nil {
-				return rep, fmt.Errorf("step %d (%s): %w", idx, modType, err)
+			switch {
+			case modType == ModAttribute:
+				ar, err := applyAttributeStep(b, spec, *step.Attribute, mask, attrs)
+				if err != nil {
+					return rep, fmt.Errorf("step %d (%s): %w", idx, modType, err)
+				}
+				attrRep = &ar
+			case IsEngineStep(modType):
+				if err := opts.Engine.ApplyStep(ctx, b, modType, step, baseDir); err != nil {
+					return rep, fmt.Errorf("step %d (%s): %w", idx, modType, err)
+				}
+			default:
+				if err := applyStackStep(ctx, b, spec, modType, step, mask, baseDir, mm); err != nil {
+					return rep, fmt.Errorf("step %d (%s): %w", idx, modType, err)
+				}
 			}
 			syncMutator()
 		}
@@ -925,6 +1108,7 @@ func ApplyModifierStackCtx(ctx context.Context, b *scenemodel.Built, spec *Modif
 			Mask:      step.Mask.Label(),
 			Vertices:  v,
 			Triangles: tr,
+			Attribute: attrRep,
 		})
 	}
 
@@ -963,7 +1147,7 @@ func resolveRelativePath(baseDir, path string) string {
 	return filepath.Join(baseDir, path)
 }
 
-func applyStackStep(ctx context.Context, b *scenemodel.Built, spec *ModifierStackSpec, t ModifierType, s ModifierStep, mask *scenecore5.MaskSpec, baseDir string, mm *scenemesh.MeshMutator) error {
+func applyStackStep(ctx context.Context, b *scenemodel.Built, spec *ModifierStackSpec, t ModifierType, s ModifierStep, mask *stepMask, baseDir string, mm *scenemesh.MeshMutator) error {
 	switch t {
 	case ModWeld:
 		return scenemesh.ApplyWeldModifier(ctx, b, s.Distance, mm)
@@ -1245,19 +1429,16 @@ func applyStackStep(ctx context.Context, b *scenemodel.Built, spec *ModifierStac
 		if err != nil {
 			return err
 		}
-		var maskErr error
-		err = runMaskedWorldMeshStep(ctx, b, "warp", nil, mm, func(m render3d.Mesh, bounds math3d.AABB) render3d.Mesh {
+		return forEachWorldPart(ctx, b, "warp", mm, func(d *scenemodel.Drawable, pi int, m render3d.Mesh, bounds math3d.AABB) (render3d.Mesh, error) {
 			var weights []float64
 			if mask != nil {
 				var err error
-				if weights, err = EvaluateVertexMask(m, bounds, *mask); err != nil {
-					maskErr = err
-					return m
+				if weights, err = mask.weights(d, pi, m, bounds); err != nil {
+					return m, err
 				}
 			}
-			return warpMesh(m, x, weights)
+			return warpMesh(m, x, weights), nil
 		})
-		return errors.Join(err, maskErr)
 
 	default:
 		return fmt.Errorf("unknown modifier type %q", t)
@@ -1265,7 +1446,7 @@ func applyStackStep(ctx context.Context, b *scenemodel.Built, spec *ModifierStac
 }
 
 // runMaskedWorldPosStep enters world space, applies a point deformer fn with optional vertex-group mask blending lerp(origPos, modPos, weight), recomputes normals per smoothing group, and leaves world space.
-func runMaskedWorldPosStep(ctx context.Context, b *scenemodel.Built, label string, mask *scenecore5.MaskSpec, mm *scenemesh.MeshMutator, fn func(math3d.Vec3, math3d.AABB) math3d.Vec3) error {
+func runMaskedWorldPosStep(ctx context.Context, b *scenemodel.Built, label string, mask *stepMask, mm *scenemesh.MeshMutator, fn func(math3d.Vec3, math3d.AABB) math3d.Vec3) error {
 	return runMaskedWorldMeshStep(ctx, b, label, mask, mm, func(m render3d.Mesh, bounds math3d.AABB) render3d.Mesh {
 		out := scenecore2.CloneMesh(m)
 		groups, nG := scenemesh.SmoothGroups(out)
@@ -1278,7 +1459,31 @@ func runMaskedWorldPosStep(ctx context.Context, b *scenemodel.Built, label strin
 }
 
 // runMaskedWorldMeshStep enters world space, runs a vertex-count-preserving mesh deformer fn on each visible part, blends positions by mask weights when mask != nil, recomputes normals per smoothing group, and leaves world space.
-func runMaskedWorldMeshStep(ctx context.Context, b *scenemodel.Built, label string, mask *scenecore5.MaskSpec, mm *scenemesh.MeshMutator, fn func(render3d.Mesh, math3d.AABB) render3d.Mesh) error {
+func runMaskedWorldMeshStep(ctx context.Context, b *scenemodel.Built, label string, mask *stepMask, mm *scenemesh.MeshMutator, fn func(render3d.Mesh, math3d.AABB) render3d.Mesh) error {
+	return forEachWorldPart(ctx, b, label, mm, func(d *scenemodel.Drawable, pi int, m render3d.Mesh, bounds math3d.AABB) (render3d.Mesh, error) {
+		if mask == nil {
+			return fn(m, bounds), nil
+		}
+		weights, err := mask.weights(d, pi, m, bounds)
+		if err != nil {
+			return m, err
+		}
+		origPos := slices.Clone(m.Positions)
+		groups, nG := scenemesh.SmoothGroups(m)
+		out := fn(m, bounds)
+		if len(out.Positions) == len(origPos) {
+			for i, orig := range origPos {
+				w := float32(weights[i])
+				out.Positions[i] = orig.Add(out.Positions[i].Sub(orig).Scale(w))
+			}
+			scenemesh.RecomputeSmoothNormals(&out, groups, nG)
+		}
+		return out, nil
+	})
+}
+
+// forEachWorldPart enters world space, replaces each visible part's mesh with what fn returns for it, and leaves world space.
+func forEachWorldPart(ctx context.Context, b *scenemodel.Built, label string, mm *scenemesh.MeshMutator, fn func(d *scenemodel.Drawable, pi int, m render3d.Mesh, bounds math3d.AABB) (render3d.Mesh, error)) error {
 	ws, err := scenemesh.EnterWorldSpace(b, mm, label)
 	if err != nil {
 		return err
@@ -1296,25 +1501,9 @@ func runMaskedWorldMeshStep(ctx context.Context, b *scenemodel.Built, label stri
 				return err
 			}
 			p := &d.Parts[pi]
-			var weights []float64
-			var origPos []math3d.Vec3
-			var groups []int
-			var nG int
-			if mask != nil {
-				weights, err = EvaluateVertexMask(p.Mesh, bounds, *mask)
-				if err != nil {
-					return err
-				}
-				origPos = slices.Clone(p.Mesh.Positions)
-				groups, nG = scenemesh.SmoothGroups(p.Mesh)
-			}
-			out := fn(p.Mesh, bounds)
-			if mask != nil && len(out.Positions) == len(origPos) {
-				for i, orig := range origPos {
-					w := float32(weights[i])
-					out.Positions[i] = orig.Add(out.Positions[i].Sub(orig).Scale(w))
-				}
-				scenemesh.RecomputeSmoothNormals(&out, groups, nG)
+			out, err := fn(d, pi, p.Mesh, bounds)
+			if err != nil {
+				return err
 			}
 			if err := mm.Set(d, pi, out, p.VertexColors, p.Skin, label); err != nil {
 				return err

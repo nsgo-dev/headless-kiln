@@ -25,7 +25,7 @@ import (
 var StackCommand = &cliassemble2.Command{
 	Name:    "stack",
 	Args:    "<input.glb|.gltf|.obj|.stl|scene.yaml>",
-	Summary: "Run a Blender-style ordered YAML modifier stack with procedural vertex-group masks and export to .glb, .obj, .stl, .3mf, .step, .fbx or USD",
+	Summary: "Run a Blender-style ordered YAML modifier stack, with boolean, bevel, remesh, wireframe, Catmull-Clark and scatter steps and vertex-group or captured-attribute masks, and export to .glb, .obj, .stl, .3mf, .step, .fbx or USD",
 	Define:  defineStack,
 }
 
@@ -93,7 +93,13 @@ func defineStack(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
 
-		rep, err := sceneclothproxy.ApplyModifierStackCtx(context.Background(), inScene.Built, spec, filepath.Dir(stackPath))
+		engine := &stackEngine{scene: inScene, inPath: inPath}
+		if err := sceneclothproxy.ValidateModifierStackWith(spec, engine); err != nil {
+			return fmt.Errorf("-stack %s: %w", stackPath, err)
+		}
+		rep, err := sceneclothproxy.ApplyModifierStackOpts(context.Background(), inScene.Built, spec, sceneclothproxy.ModifierStackOptions{BaseDir: filepath.Dir(stackPath), Engine: engine})
+		doc.Diagnostics = append(doc.Diagnostics, engine.diags...)
+		diag.Sort(doc.Diagnostics)
 		if err != nil {
 			return err
 		}

@@ -1702,7 +1702,7 @@ kiln vehiclerig [flags] <model.glb>
 
 ## kiln stack
 
-Run a Blender-style ordered YAML modifier stack with procedural vertex-group masks and export to .glb, .obj, .stl, .3mf, .step, .fbx or USD.
+Run a Blender-style ordered YAML modifier stack, with boolean, bevel, remesh, wireframe, Catmull-Clark and scatter steps and vertex-group or captured-attribute masks, and export to .glb, .obj, .stl, .3mf, .step, .fbx or USD.
 
 ```sh
 kiln stack [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
