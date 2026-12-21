@@ -198,6 +198,8 @@ type ClothBakeVATMetadata struct {
 	PosTexture   string     `json:"posTexture"`
 	NormTexture  string     `json:"normTexture"`
 	MeshFile     string     `json:"meshFile"`
+	// Times holds each frame's clip time in seconds when the bake follows a body: frame i plays at i/fps except the last, at the clip's end.
+	Times []float64 `json:"times,omitempty"`
 }
 
 // ClothBakeStats summarizes a cloth cache bake run for CLI and JSON reporting.
@@ -405,6 +407,9 @@ func BakeClothCache(built *scenemodel.Built, opts ClothBakeOptions) (*ClothBakeR
 		if opts.FPS != 0 && opts.FPS != opts.Body.FPS {
 			return nil, fmt.Errorf("clothbake: fps %d differs from the body's %d", opts.FPS, opts.Body.FPS)
 		}
+		if n := len(opts.Body.Times); n < MinClothBakeFrames || n > MaxClothBakeFrames {
+			return nil, fmt.Errorf("clothbake: clip %q (%gs) at %d fps needs %d frames, outside %d-%d: change -fps", opts.Body.Clip, opts.Body.Duration, opts.Body.FPS, n, MinClothBakeFrames, MaxClothBakeFrames)
+		}
 		opts.FPS, opts.Frames = opts.Body.FPS, len(opts.Body.Times)
 	}
 	norm, err := normalizeClothBakeOptions(opts)
@@ -454,10 +459,19 @@ func BakeClothCache(built *scenemodel.Built, opts ClothBakeOptions) (*ClothBakeR
 	forces := make([][3]float64, nParticles)
 	vel := make([][3]float64, nParticles)
 
-	// simStep advances one frame; with a body it poses the body from u0 to u1 of the way from frame from to frame to over the frame's substeps.
-	simStep := func(simTime float64, from, to int, u0, u1 float64) {
+	// lastSub is the length of the previous substep, which scales the velocity Verlet integration carries into a substep of another length.
+	lastSub := subDt
+	// simStep advances one frame of length h seconds; with a body it poses the body from u0 to u1 of the way from frame from to frame to over the frame's substeps.
+	simStep := func(simTime, h float64, from, to int, u0, u1 float64) {
+		subDt := subDt
+		if h != dt {
+			subDt = h / float64(clothBakeSubsteps)
+		}
 		for s := range clothBakeSubsteps {
 			t := simTime + float64(s)*subDt
+			prevSub := lastSub
+			ratio := subDt / prevSub
+			lastSub = subDt
 			if drv != nil {
 				u := u0 + (u1-u0)*float64(s+1)/float64(clothBakeSubsteps)
 				if s == clothBakeSubsteps-1 {
@@ -470,9 +484,9 @@ func BakeClothCache(built *scenemodel.Built, opts ClothBakeOptions) (*ClothBakeR
 					vel[i] = [3]float64{}
 				} else {
 					vel[i] = [3]float64{
-						(pos[i][0] - prev[i][0]) / subDt,
-						(pos[i][1] - prev[i][1]) / subDt,
-						(pos[i][2] - prev[i][2]) / subDt,
+						(pos[i][0] - prev[i][0]) / prevSub,
+						(pos[i][1] - prev[i][1]) / prevSub,
+						(pos[i][2] - prev[i][2]) / prevSub,
 					}
 				}
 				forces[i] = [3]float64{0, norm.gravity, 0}
@@ -493,6 +507,9 @@ func BakeClothCache(built *scenemodel.Built, opts ClothBakeOptions) (*ClothBakeR
 				vx := (cur[0] - prev[i][0]) * subDamp
 				vy := (cur[1] - prev[i][1]) * subDamp
 				vz := (cur[2] - prev[i][2]) * subDamp
+				if ratio != 1 {
+					vx, vy, vz = vx*ratio, vy*ratio, vz*ratio
+				}
 				prev[i] = cur
 				pos[i] = [3]float64{
 					cur[0] + vx + forces[i][0]*w*dt2,
@@ -526,17 +543,23 @@ func BakeClothCache(built *scenemodel.Built, opts ClothBakeOptions) (*ClothBakeR
 	// Run warm-up frames so wind and gravity settle before capturing.
 	// With a body, warm-up moves it from its rest pose to the clip's first frame.
 	for w := range norm.warmup {
-		simStep(float64(w)*dt, -1, 0, float64(w)/float64(norm.warmup), float64(w+1)/float64(norm.warmup))
+		simStep(float64(w)*dt, dt, -1, 0, float64(w)/float64(norm.warmup), float64(w+1)/float64(norm.warmup))
 	}
 
-	// Capture frames; with a body, frame fi moves it from clip frame fi-1 to fi, and frame 0 from the rest pose when there is no warm-up.
+	// Capture frames; with a body, frame fi moves it from clip frame fi-1 to fi, and frame 0 from the rest pose when there is no warm-up. The body's last frame sits at the clip's end, which can be nearer or farther than 1/fps from the frame before, so that step lasts as long as the body takes.
 	captured := make([][][3]float64, norm.frames)
 	for fi := range norm.frames {
 		from := fi - 1
 		if fi == 0 && norm.warmup > 0 {
 			from = 0
 		}
-		simStep(float64(norm.warmup+fi)*dt, from, fi, 0, 1)
+		h := dt
+		if opts.Body != nil && fi > 0 && fi == norm.frames-1 {
+			if last := opts.Body.Times[fi] - opts.Body.Times[fi-1]; math.Abs(last-dt) > 1e-9 {
+				h = last
+			}
+		}
+		simStep(float64(norm.warmup+fi)*dt, h, from, fi, 0, 1)
 		snap := make([][3]float64, nParticles)
 		copy(snap, pos)
 		captured[fi] = snap
@@ -581,6 +604,7 @@ func BakeClothCache(built *scenemodel.Built, opts ClothBakeOptions) (*ClothBakeR
 			PinJoints:      drv.pinJointNames(),
 			Thickness:      roundCloth6(bodyThickness),
 			MaxPenetration: roundCloth6(maxPen),
+			SkinOutside:    roundCloth6(opts.Body.SkinOutside),
 		}
 	}
 
@@ -696,6 +720,9 @@ func BakeClothCache(built *scenemodel.Built, opts ClothBakeOptions) (*ClothBakeR
 		)
 		if err != nil {
 			return nil, fmt.Errorf("clothbake: export vat: %w", err)
+		}
+		for _, t := range keyTimes {
+			meta.Times = append(meta.Times, roundCloth6(t))
 		}
 		return &ClothBakeResult{
 			GLB:           glbBytes,

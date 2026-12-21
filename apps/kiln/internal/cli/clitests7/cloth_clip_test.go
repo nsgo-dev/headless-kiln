@@ -3,6 +3,7 @@ package clitests7
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
@@ -14,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clidraw"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/alembic"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothproxy"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
@@ -32,15 +34,15 @@ const (
 	clothClipTiltDeg = 25.0
 )
 
-// tubeMesh returns an open tube round the Y axis of radius r with rings at ys and segs segments, and each vertex's ring.
-func tubeMesh(r float32, ys []float32, segs int) (render3d.Mesh, []int) {
+// tubeMesh returns an open tube round the Y axis, of radius rx along X and rz along Z, with rings at ys and segs segments, and each vertex's ring.
+func tubeMesh(rx, rz float32, ys []float32, segs int) (render3d.Mesh, []int) {
 	var m render3d.Mesh
 	var ring []int
 	for ri, y := range ys {
 		for s := range segs {
 			a := 2 * math.Pi * float64(s) / float64(segs)
 			c, sn := float32(math.Cos(a)), float32(math.Sin(a))
-			m.Positions = append(m.Positions, math3d.Vec3{X: r * c, Y: y, Z: r * sn})
+			m.Positions = append(m.Positions, math3d.Vec3{X: rx * c, Y: y, Z: rz * sn})
 			m.Normals = append(m.Normals, math3d.Vec3{X: c, Z: sn})
 			m.UVs = append(m.UVs, math3d.Vec2{X: float32(s) / float32(segs), Y: float32(ri) / float32(len(ys)-1)})
 			ring = append(ring, ri)
@@ -58,8 +60,8 @@ func tubeMesh(r float32, ys []float32, segs int) (render3d.Mesh, []int) {
 	return m, ring
 }
 
-// writeClothClipBody writes a skinned tube on two joints, Root at the origin and Upper at y = 0.5, with a clip "sway" of end seconds that slides Root clothClipSway along +X and tilts Upper clothClipTiltDeg degrees about Z at its middle key.
-func writeClothClipBody(t *testing.T, path string, end float32) {
+// writeClothClipBody writes a skinned tube of radii rx and rz on two joints, Root at the origin and Upper at y = 0.5, with a clip "sway" of end seconds that slides Root clothClipSway along +X and tilts Upper clothClipTiltDeg degrees about Z at its middle key.
+func writeClothClipBody(t *testing.T, path string, end, rx, rz float32) {
 	t.Helper()
 	root := scene3d.NewNode("main")
 	meshNode := scene3d.NewNode("body")
@@ -72,7 +74,7 @@ func writeClothClipBody(t *testing.T, path string, end float32) {
 		}
 	}
 	ys := []float32{0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1}
-	mesh, ring := tubeMesh(clothClipBodyR, ys, 12)
+	mesh, ring := tubeMesh(rx, rz, ys, 12)
 	ps := &scenemodel.PartSkin{}
 	for _, ri := range ring {
 		j := uint16(0)
@@ -117,7 +119,7 @@ func writeClothClipSleeve(t *testing.T, path string) {
 	if err := root.AddChild(node); err != nil {
 		t.Fatal(err)
 	}
-	mesh, _ := tubeMesh(clothClipClothR, []float32{0.35, 0.45, 0.55, 0.65, 0.75, 0.85, clothClipTop}, 16)
+	mesh, _ := tubeMesh(clothClipClothR, clothClipClothR, []float32{0.35, 0.45, 0.55, 0.65, 0.75, 0.85, clothClipTop}, 16)
 	built := &scenemodel.Built{
 		Layers:    map[string]*scene3d.Node{"main": root},
 		Objects:   map[string]*scene3d.Node{"sleeve": node},
@@ -151,7 +153,7 @@ func runClothClip(t *testing.T, args ...string) clidraw.ClothBakeResult {
 func TestClothBakeFollowsBodyClip(t *testing.T) {
 	dir := t.TempDir()
 	bodyPath, clothPath := filepath.Join(dir, "body.glb"), filepath.Join(dir, "sleeve.glb")
-	writeClothClipBody(t, bodyPath, 1)
+	writeClothClipBody(t, bodyPath, 1, clothClipBodyR, clothClipBodyR)
 	writeClothClipSleeve(t, clothPath)
 	args := []string{clothPath, "-body", bodyPath, "-fps", "24", "-warmup", "12", "-wind", "0,0,0", "-turbulence", "0", "-pin", "top"}
 	outA := filepath.Join(dir, "a.glb")
@@ -194,42 +196,34 @@ func TestClothBakeFollowsBodyClip(t *testing.T) {
 	}
 	upper := slices.Index(body.Joints, "Upper")
 	tilt := clothClipTiltDeg * math.Pi / 180
-	minClear := math.Inf(1)
 	for f, mt := range prim.Targets {
 		for v, base := range prim.Positions {
-			p := base.Add(mt.Positions[v])
-			at := [3]float64{float64(p.X), float64(p.Y), float64(p.Z)}
-			if math.Abs(float64(base.Y)-clothClipTop) < 1e-5 {
-				rest := [3]float64{float64(base.X), float64(base.Y), float64(base.Z)}
-				want := body.Delta[f][upper].Apply(rest)
-				if d := math.Sqrt(sq3(at, want)); d > 1e-5 {
-					t.Fatalf("frame %d: pinned vertex %d at %v, its joint puts it at %v", f, v, at, want)
-				}
-				if f == 12 {
-					// At the middle key Upper slides clothClipSway and tilts about its joint at y = 0.5.
-					x, y := rest[0], rest[1]-0.5
-					want := [3]float64{math.Cos(tilt)*x - math.Sin(tilt)*y + clothClipSway, math.Sin(tilt)*x + math.Cos(tilt)*y + 0.5, rest[2]}
-					if d := math.Sqrt(sq3(at, want)); d > 1e-4 {
-						t.Fatalf("middle key: pinned vertex %d at %v, want %v", v, at, want)
-					}
-				}
+			if math.Abs(float64(base.Y)-clothClipTop) >= 1e-5 {
 				continue
 			}
-			for _, c := range body.Capsules {
-				x := body.Delta[f][c.Joint]
-				d := sceneclothproxy.ClothBodySegmentDist(at, x.Apply(c.A), x.Apply(c.B))
-				minClear = math.Min(minClear, d-c.Radius)
-				if d < c.Radius-tol {
-					t.Fatalf("frame %d: vertex %d at %v is %g inside the capsule of %s", f, v, at, c.Radius-d, body.Joints[c.Joint])
+			p := base.Add(mt.Positions[v])
+			at := [3]float64{float64(p.X), float64(p.Y), float64(p.Z)}
+			rest := [3]float64{float64(base.X), float64(base.Y), float64(base.Z)}
+			want := body.Delta[f][upper].Apply(rest)
+			if d := math.Sqrt(sq3(at, want)); d > 1e-5 {
+				t.Fatalf("frame %d: pinned vertex %d at %v, its joint puts it at %v", f, v, at, want)
+			}
+			if f == 12 {
+				// At the middle key Upper slides clothClipSway and tilts about its joint at y = 0.5.
+				x, y := rest[0], rest[1]-0.5
+				want := [3]float64{math.Cos(tilt)*x - math.Sin(tilt)*y + clothClipSway, math.Sin(tilt)*x + math.Cos(tilt)*y + 0.5, rest[2]}
+				if d := math.Sqrt(sq3(at, want)); d > 1e-4 {
+					t.Fatalf("middle key: pinned vertex %d at %v, want %v", v, at, want)
 				}
 			}
 		}
 	}
-
 	// The tilt swings the sleeve into the body, so the capsules carry it.
-	t.Logf("closest free vertex %.4g m from the body, max penetration %g", minClear, res.Body.MaxPenetration)
-	if minClear > 0.03 {
+	if minClear := checkClothClipClearance(t, doc, 1, clothClipBodyR, clothClipBodyR, tol); minClear > 0.03 {
 		t.Fatalf("the sleeve never comes near the body: closest %g m", minClear)
+	}
+	if res.Body.SkinOutside > 1e-5 {
+		t.Fatalf("a rigidly weighted tube leaves its capsules by %g m", res.Body.SkinOutside)
 	}
 
 	outB := filepath.Join(dir, "b.glb")
@@ -273,19 +267,84 @@ func sq3(a, b [3]float64) float64 {
 	return dx*dx + dy*dy + dz*dz
 }
 
-// TestClothBakeBodyClipEndsWithClip bakes against a 1.03 s clip, which is no whole number of frames at 24 fps: the bake keys round(1.03*24)+1 frames, every one at the clip's frame time and the last at its end, and -simbones keeps them.
-func TestClothBakeBodyClipEndsWithClip(t *testing.T) {
+// clothClipPose returns how far the clip "sway" of end seconds has slid Root along +X and tilted Upper about Z, in radians, at time tm: both rise linearly to the middle key and fall back.
+func clothClipPose(tm, end float64) (sway, tilt float64) {
+	phase := tm / (end / 2)
+	if tm > end/2 {
+		phase = (end - tm) / (end / 2)
+	}
+	return clothClipSway * phase, clothClipTiltDeg * math.Pi / 180 * phase
+}
+
+// clothClipDepth returns how deep p sits inside the elliptical tube of radii rx and rz that writeClothClipBody poses at time tm, measured radially from the bone's axis, and negative outside: the lower half rides on Root, the upper half on Upper.
+func clothClipDepth(p [3]float64, tm, end, rx, rz float64) float64 {
+	sway, tilt := clothClipPose(tm, end)
+	depth := func(x, z float64) float64 {
+		r := math.Hypot(x, z)
+		k := math.Sqrt((x/rx)*(x/rx) + (z/rz)*(z/rz))
+		if k < 1e-12 {
+			return min(rx, rz)
+		}
+		return r/k - r
+	}
+	worst := math.Inf(-1)
+	if y := p[1]; y >= 0 && y <= 0.5 {
+		worst = depth(p[0]-sway, p[2])
+	}
+	dx, dy := p[0]-sway, p[1]-0.5
+	if x, y := math.Cos(tilt)*dx+math.Sin(tilt)*dy, -math.Sin(tilt)*dx+math.Cos(tilt)*dy; y >= 0 && y <= 0.5 {
+		worst = max(worst, depth(x, p[2]))
+	}
+	return worst
+}
+
+// checkClothClipClearance fails when a free vertex of the morph bake doc sits more than tol inside the posed body at its key time, and returns the closest any comes to the body's surface.
+func checkClothClipClearance(t *testing.T, doc *gltf.Document, end, rx, rz, tol float64) float64 {
+	t.Helper()
+	prim := doc.Meshes[0].Primitives[0]
+	times := doc.Animations[0].Channels[0].Times
+	minClear := math.Inf(1)
+	for f, mt := range prim.Targets {
+		for v, base := range prim.Positions {
+			if math.Abs(float64(base.Y)-clothClipTop) < 1e-5 {
+				continue
+			}
+			p := base.Add(mt.Positions[v])
+			d := clothClipDepth([3]float64{float64(p.X), float64(p.Y), float64(p.Z)}, float64(times[f]), end, rx, rz)
+			minClear = min(minClear, -d)
+			if d > tol {
+				t.Fatalf("frame %d: vertex %d at %v is %g m inside the body", f, v, p, d)
+			}
+		}
+	}
+	t.Logf("closest free vertex %.4g m from the body", minClear)
+	return minClear
+}
+
+// TestClothBakeBodyEllipseClears bakes the sleeve on a body twice as wide as it is deep: each bone's capsule encloses all of its skin, so the cloth clears the wide sides too.
+func TestClothBakeBodyEllipseClears(t *testing.T) {
 	dir := t.TempDir()
 	bodyPath, clothPath := filepath.Join(dir, "body.glb"), filepath.Join(dir, "sleeve.glb")
-	const end = 1.03
-	writeClothClipBody(t, bodyPath, end)
+	const rx, rz = 0.2, 0.1
+	writeClothClipBody(t, bodyPath, 1, rx, rz)
 	writeClothClipSleeve(t, clothPath)
-	args := []string{clothPath, "-body", bodyPath, "-fps", "24", "-warmup", "4", "-wind", "0,0,0", "-turbulence", "0", "-pin", "top"}
 	out := filepath.Join(dir, "a.glb")
-	res := runClothClip(t, append(slices.Clone(args), "-o", out)...)
-	const frames = 26
-	if res.Stats == nil || res.Stats.Frames != frames || res.Body == nil || math.Abs(res.Body.Duration-end) > 1e-6 {
-		t.Fatalf("stats %+v, body %+v", res.Stats, res.Body)
+	res := runClothClip(t, clothPath, "-body", bodyPath, "-fps", "24", "-warmup", "12", "-wind", "0,0,0", "-turbulence", "0", "-pin", "top", "-o", out)
+	if res.Body == nil || res.Body.SkinOutside > 1e-5 {
+		t.Fatalf("body report %+v", res.Body)
+	}
+	bsc, _, _, err := clibakemaps.LoadBakeInput(bodyPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := sceneclothproxy.SampleClothBody(bsc.Built, "", 24)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range body.Capsules {
+		if c.Radius < rx-1e-6 {
+			t.Fatalf("capsule of %s has radius %g, narrower than the body's %g", body.Joints[c.Joint], c.Radius, rx)
+		}
 	}
 	data, err := os.ReadFile(out)
 	if err != nil {
@@ -295,21 +354,109 @@ func TestClothBakeBodyClipEndsWithClip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("gltf.Load: %v", err)
 	}
-	times := doc.Animations[0].Channels[0].Times
-	if len(times) != frames {
-		t.Fatalf("%d keys, want %d", len(times), frames)
+	if minClear := checkClothClipClearance(t, doc, 1, rx, rz, 0.005); minClear > 0.03 {
+		t.Fatalf("the sleeve never comes near the body: closest %g m", minClear)
 	}
-	for i, tm := range times {
-		want := float64(i) / 24
-		if i == frames-1 {
-			want = end
-		}
-		if math.Abs(float64(tm)-want) > 1e-6 {
-			t.Fatalf("key %d at %g, want %g", i, tm, want)
-		}
+}
+
+// TestClothBakeBodyClipEndsWithClip bakes against clips of 1.01 s and 1.03 s, neither a whole number of frames at 24 fps, one rounding down and one up: the bake keys round(end*24)+1 frames, every one at the clip's frame time and the last at its end; -simbones keeps them, the VAT metadata lists them, and the Alembic cache, uniform at 24 fps, holds the cloth's last frame as its last sample.
+func TestClothBakeBodyClipEndsWithClip(t *testing.T) {
+	for _, tc := range []struct {
+		end    float64
+		frames int
+	}{{1.01, 25}, {1.03, 26}} {
+		t.Run(fmt.Sprint(tc.end), func(t *testing.T) {
+			dir := t.TempDir()
+			bodyPath, clothPath := filepath.Join(dir, "body.glb"), filepath.Join(dir, "sleeve.glb")
+			writeClothClipBody(t, bodyPath, float32(tc.end), clothClipBodyR, clothClipBodyR)
+			writeClothClipSleeve(t, clothPath)
+			args := []string{clothPath, "-body", bodyPath, "-fps", "24", "-warmup", "4", "-wind", "0,0,0", "-turbulence", "0", "-pin", "top"}
+			out := filepath.Join(dir, "a.glb")
+			res := runClothClip(t, append(slices.Clone(args), "-o", out)...)
+			if res.Stats == nil || res.Stats.Frames != tc.frames || res.Body == nil || math.Abs(res.Body.Duration-tc.end) > 1e-6 {
+				t.Fatalf("stats %+v, body %+v", res.Stats, res.Body)
+			}
+			data, err := os.ReadFile(out)
+			if err != nil {
+				t.Fatal(err)
+			}
+			doc, err := gltf.Load(data, nil)
+			if err != nil {
+				t.Fatalf("gltf.Load: %v", err)
+			}
+			want := make([]float64, tc.frames)
+			for i := range want {
+				want[i] = float64(i) / 24
+			}
+			want[tc.frames-1] = tc.end
+			times := doc.Animations[0].Channels[0].Times
+			if len(times) != tc.frames {
+				t.Fatalf("%d keys, want %d", len(times), tc.frames)
+			}
+			for i, tm := range times {
+				if math.Abs(float64(tm)-want[i]) > 1e-6 {
+					t.Fatalf("key %d at %g, want %g", i, tm, want[i])
+				}
+			}
+			checkClothClipClearance(t, doc, tc.end, clothClipBodyR, clothClipBodyR, 0.005)
+
+			sb := runClothClip(t, append(slices.Clone(args), "-simbones", "3", "-o", filepath.Join(dir, "sb.glb"))...)
+			if sb.SimBones == nil || sb.SimBones.Frames != tc.frames || math.Abs(sb.SimBones.Duration-tc.end) > 1e-6 {
+				t.Fatalf("simbones %+v", sb.SimBones)
+			}
+
+			vat := runClothClip(t, append(slices.Clone(args), "-format", "vat", "-out-dir", filepath.Join(dir, "vat"))...)
+			if vat.VAT == nil || len(vat.VAT.Times) != tc.frames {
+				t.Fatalf("-format vat: %+v", vat.VAT)
+			}
+			for i, tm := range vat.VAT.Times {
+				if math.Abs(tm-want[i]) > 1e-6 {
+					t.Fatalf("VAT frame %d at %g, want %g", i, tm, want[i])
+				}
+			}
+
+			abcPath := filepath.Join(dir, "sleeve.abc")
+			abc := runClothClip(t, append(slices.Clone(args), "-format", "abc", "-o", abcPath)...)
+			if abc.Alembic == nil || abc.Alembic.Frames != tc.frames {
+				t.Fatalf("-format abc: %+v", abc.Alembic)
+			}
+			abcData, err := os.ReadFile(abcPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			a, err := alembic.Read(abcData)
+			if err != nil {
+				t.Fatal(err)
+			}
+			last, err := a.Top.Children[0].Children[0].Prop(".geom").Prop("P").Float32s(tc.frames - 1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			prim := doc.Meshes[0].Primitives[0]
+			if len(last) != 3*len(prim.Positions) {
+				t.Fatalf("last Alembic sample has %d floats for %d vertices", len(last), len(prim.Positions))
+			}
+			for v, base := range prim.Positions {
+				p := base.Add(prim.Targets[tc.frames-1].Positions[v])
+				if d := math.Sqrt(sq3([3]float64{float64(last[3*v]), float64(last[3*v+1]), float64(last[3*v+2])}, [3]float64{float64(p.X), float64(p.Y), float64(p.Z)})); d > 1e-5 {
+					t.Fatalf("last Alembic sample puts vertex %d %g m from the cloth's last frame", v, d)
+				}
+			}
+		})
 	}
-	sb := runClothClip(t, append(slices.Clone(args), "-simbones", "3", "-o", filepath.Join(dir, "sb.glb"))...)
-	if sb.SimBones == nil || sb.SimBones.Frames != frames || math.Abs(sb.SimBones.Duration-end) > 1e-6 {
-		t.Fatalf("simbones %+v", sb.SimBones)
+}
+
+// TestClothBakeBodyClipTooLong rejects a clip that needs more frames than a bake holds, naming the clip and -fps.
+func TestClothBakeBodyClipTooLong(t *testing.T) {
+	dir := t.TempDir()
+	bodyPath, clothPath := filepath.Join(dir, "body.glb"), filepath.Join(dir, "sleeve.glb")
+	writeClothClipBody(t, bodyPath, 3, clothClipBodyR, clothClipBodyR)
+	writeClothClipSleeve(t, clothPath)
+	var stdout, stderr bytes.Buffer
+	if code := cliassetgraph.Run([]string{"clothbake", clothPath, "-body", bodyPath, "-fps", "240", "-o", filepath.Join(dir, "a.glb")}, strings.NewReader(""), &stdout, &stderr); code == clicore.ExitOK {
+		t.Fatal("a 721-frame clip was accepted")
+	}
+	if msg := stderr.String(); !strings.Contains(msg, `clip "sway"`) || !strings.Contains(msg, "-fps") || strings.Contains(msg, "-frames") {
+		t.Fatalf("error %q", msg)
 	}
 }

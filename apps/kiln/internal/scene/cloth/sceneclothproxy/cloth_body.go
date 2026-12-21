@@ -104,12 +104,11 @@ type ClothBody struct {
 	// Verts are the body's rest world vertices and VertJoint each one's heaviest joint (-1 for rigid parts).
 	Verts     [][3]float64
 	VertJoint []int
+	// SkinOutside is the farthest, in metres, any posed skin vertex sits outside the posed capsules of its heaviest joint at a sampled frame: the capsules enclose the rest skin, so this is how far blended skinning carries the skin past the proxy, and cloth that clears the capsules by less may touch the skin there.
+	SkinOutside float64
 }
 
-// clothBodyRadiusQuantile is the share of a bone's skin vertices its capsule encloses: the rest stick out of it by a little.
-const clothBodyRadiusQuantile = 0.9
-
-// SampleClothBody poses the skinned meshes of b through the embedded clip clipName (default the first) at fps, recording the joints' transforms from the rest pose, as the model was loaded, and fits one capsule per bone to the skin vertices that bone weighs most. A bone runs from its joint to each child joint, a leaf joint along its parent's direction to its farthest vertex, so neighbouring capsules meet at the joints.
+// SampleClothBody poses the skinned meshes of b through the embedded clip clipName (default the first) at fps, recording the joints' transforms from the rest pose, as the model was loaded, and fits one capsule per bone round the skin vertices that bone weighs most. A bone runs from its joint to each child joint, a leaf joint along its parent's direction to its farthest vertex, so neighbouring capsules meet at the joints. It measures at every frame how far the posed skin leaves the posed capsules, as ClothBody.SkinOutside.
 func SampleClothBody(b *scenemodel.Built, clipName string, fps int) (*ClothBody, error) {
 	if b == nil {
 		return nil, errors.New("cloth body: nil built scene")
@@ -240,25 +239,42 @@ func SampleClothBody(b *scenemodel.Built, clipName string, fps int) (*ClothBody,
 	for i, x := range rest {
 		restInv[i] = x.Inverse()
 	}
+	body.Capsules = fitClothBodyCapsules(joints, jointIdx, rest, body.Verts, body.VertJoint)
+	if len(body.Capsules) == 0 {
+		return nil, errors.New("cloth body: no bone weighs enough skin vertices to fit a collision capsule")
+	}
+	capsByJoint := make([][]int, len(joints))
+	for ci, c := range body.Capsules {
+		capsByJoint[c.Joint] = append(capsByJoint[c.Joint], ci)
+	}
+
 	body.Delta = make([][]ClothBodyXf, len(body.Times))
 	for fi, t := range body.Times {
 		restore()
 		applyVATClipAt(model, anim, byNode, float32(t))
 		w := worlds()
-		body.Delta[fi] = make([]ClothBodyXf, len(joints))
+		delta := make([]ClothBodyXf, len(joints))
 		for j := range joints {
-			body.Delta[fi][j] = w[j].Mul(restInv[j])
+			delta[j] = w[j].Mul(restInv[j])
 		}
-	}
-
-	body.Capsules = fitClothBodyCapsules(joints, jointIdx, rest, body.Verts, body.VertJoint)
-	if len(body.Capsules) == 0 {
-		return nil, errors.New("cloth body: no bone weighs enough skin vertices to fit a collision capsule")
+		body.Delta[fi] = delta
+		for v, p := range sample() {
+			j := body.VertJoint[v]
+			if j < 0 || len(capsByJoint[j]) == 0 {
+				continue
+			}
+			out := math.Inf(1)
+			for _, ci := range capsByJoint[j] {
+				c := body.Capsules[ci]
+				out = math.Min(out, ClothBodySegmentDist(p, delta[j].Apply(c.A), delta[j].Apply(c.B))-c.Radius)
+			}
+			body.SkinOutside = math.Max(body.SkinOutside, out)
+		}
 	}
 	return body, nil
 }
 
-// fitClothBodyCapsules fits a capsule to each bone of every joint that weighs skin vertices: one from the joint to each child joint, or for a leaf from the joint along its parent's direction to its farthest vertex, or a sphere round the vertices of a joint with neither. Each vertex counts toward its joint's nearest bone, whose radius encloses clothBodyRadiusQuantile of them.
+// fitClothBodyCapsules fits a capsule to each bone of every joint that weighs skin vertices: one from the joint to each child joint, or for a leaf from the joint along its parent's direction to its farthest vertex, or a sphere round the vertices of a joint with neither. Each vertex counts toward its joint's nearest bone, whose radius encloses all of them, so cloth kept outside the capsules is outside the rest skin too.
 func fitClothBodyCapsules(joints []*scene3d.Node, jointIdx map[*scene3d.Node]int, rest []ClothBodyXf, verts [][3]float64, vertJoint []int) []ClothBodyCapsule {
 	pos := make([][3]float64, len(joints))
 	for j, x := range rest {
@@ -328,9 +344,7 @@ func fitClothBodyCapsules(joints []*scene3d.Node, jointIdx map[*scene3d.Node]int
 			if len(ds) < 3 {
 				continue
 			}
-			slices.Sort(ds)
-			k := min(len(ds)-1, max(0, int(math.Ceil(clothBodyRadiusQuantile*float64(len(ds))))-1))
-			if r := ds[k]; r > 1e-5 {
+			if r := slices.Max(ds); r > 1e-5 {
 				out = append(out, ClothBodyCapsule{Joint: j, A: s[0], B: s[1], Radius: r})
 			}
 		}

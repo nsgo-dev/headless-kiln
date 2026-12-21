@@ -22,6 +22,8 @@ type ClothBakeBodyStats struct {
 	Thickness float64  `json:"thickness"`
 	// MaxPenetration is the deepest any free particle sits inside a capsule at a captured frame, in metres, not counting the thickness.
 	MaxPenetration float64 `json:"maxPenetration"`
+	// SkinOutside is the body's ClothBody.SkinOutside: how far the posed skin leaves the capsules, which the thickness should exceed for the cloth to clear the skin.
+	SkinOutside float64 `json:"skinOutside"`
 }
 
 // clothBodyDriver poses a ClothBody between two of its frames: the capsules the free particles collide with, and the targets of the pinned particles, each fixed to one joint.
