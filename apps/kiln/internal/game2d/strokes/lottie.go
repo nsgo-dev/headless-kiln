@@ -128,7 +128,8 @@ func (d *Doc) lottieKeys(l *Layer, label string) ([]lottie.Layer, string) {
 			return nil, "its noise modifier changes the strokes every few frames"
 		case m.Type == ModBuild:
 			builds = append(builds, m)
-		case m.Type == ModArmature && r != nil && r.moves():
+		case m.Type == ModArmature && r != nil && (r.moves() || l.Interpolate && r.posed()):
+			// A tween runs between the drawn points and their weights, and only then deforms, so a posed armature bends it off the straight path between the two posed keys even when it holds still.
 			posed = true
 		}
 	}

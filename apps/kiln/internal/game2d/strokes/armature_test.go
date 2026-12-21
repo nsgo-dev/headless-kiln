@@ -203,6 +203,19 @@ func TestArmatureParseErrors(t *testing.T) {
 			t.Errorf("%s: diagnostics %v, want one on %s", tc.name, ds, tc.field)
 		}
 	}
+	for _, tc := range []struct {
+		name, from, to, field string
+	}{
+		// Without an end the range runs to the last pose, so a far-off pose must meet the frame limit like a far-off keyframe.
+		{"far-off pose", "frame: 9, bones", "frame: 5000000, bones", "end"},
+		{"pose before frame 1", "frame: 1, bones", "frame: 0, bones", "armature.poses[0].frame"},
+	} {
+		src := strings.Replace(strings.NewReplacer("end: 9\n", "", "POSES", bendPoses, "STROKE", "").Replace(armDoc), tc.from, tc.to, 1)
+		_, ds := Parse("x.strokes.yaml", []byte(src))
+		if len(ds) != 1 || ds[0].Field != tc.field {
+			t.Errorf("%s: diagnostics %v, want one on %s", tc.name, ds, tc.field)
+		}
+	}
 	_, ds := Parse("x.strokes.yaml", []byte("version: 1\nwidth: 8\nheight: 8\nlayers:\n  - modifiers: [{type: armature}]\n    frames: [{frame: 1}]\n"))
 	if len(ds) != 1 || ds[0].Field != "layers[0].modifiers[0].type" {
 		t.Errorf("armature modifier without an armature: diagnostics %v", ds)
@@ -326,6 +339,29 @@ func TestArmatureLottie(t *testing.T) {
 	}
 	if v := b.Vertices[len(b.Vertices)-1]; math.Abs(v[0]-64) > 1e-9 || math.Abs(v[1]) > 1e-9 {
 		t.Errorf("still path ends at %v, want the raised hand at 64,0", v)
+	}
+
+	// A tween runs before the bones bend it, so even a still pose curves a tweened stroke round the elbow, and the path is keyed as the raster draws it.
+	tween := parse(t, strings.NewReplacer("POSES", "    - {frame: 1, bones: {fore: {rotation: -90}}}", "    modifiers:", "    interpolate: true\n    modifiers:", "points: [[16, 48], [24, 48], [32, 48], [40, 48], [48, 48], [56, 48], [64, 48], [72, 48], [80, 48], [88, 48], [96, 48], [104, 48], [112, 48]]}", "points: [[30, 48], [40, 48]]}\n      - frame: 9\n        strokes:\n          - {thickness: 4, points: [[90, 48], [100, 48]]}", "STROKE", "").Replace(armDoc))
+	a, notes = tween.Lottie("tween")
+	if len(notes) != 0 {
+		t.Fatalf("notes %q", notes)
+	}
+	path, _ = find[lottie.Path](groupItems(t, a.Layers[0])[0])
+	if len(path.Shape.Keys) <= 2 {
+		t.Fatalf("tweened path has %d keys, want the bend sampled", len(path.Shape.Keys))
+	}
+	for _, key := range path.Shape.Keys {
+		frame := int(key.Time) + 1
+		pts := armPoints(tween, frame)
+		if float64(frame-1) != key.Time || len(key.Shape.Vertices) != len(pts) {
+			t.Fatalf("key at %v with %d vertices", key.Time, len(key.Shape.Vertices))
+		}
+		for i, v := range key.Shape.Vertices {
+			if math.Abs(v[0]-pts[i].x) > 1e-9 || math.Abs(v[1]-pts[i].y) > 1e-9 {
+				t.Errorf("frame %d vertex %d at %v, want %v,%v", frame, i, v, pts[i].x, pts[i].y)
+			}
+		}
 	}
 }
 
