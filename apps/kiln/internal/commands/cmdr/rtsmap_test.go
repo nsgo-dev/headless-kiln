@@ -164,9 +164,51 @@ func TestRtsmapUsage(t *testing.T) {
 		{level, "-terrain", "nothing*"},
 		{level, "-name", "a/b"},
 		{level, "-starts", "["},
+		{level, "-cell", "0.05", "-minimap-cell", "64"},
 	} {
 		if _, code := runRtsmap(t, args...); code != ExitUsage {
 			t.Errorf("%v: exit %d, want %d", args, code, ExitUsage)
 		}
+	}
+}
+
+func TestRtsmapNavmesh(t *testing.T) {
+	dir := t.TempDir()
+	level := writeRTSLevel(t, dir)
+	writeNav := func(name, body string) string {
+		p := filepath.Join(dir, name)
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	// A convex pentagon over the west of the level, a fan of three triangles: rows 0-5 of columns 0-5, columns 1-4 of row 6 and columns 2-3 of row 7 have their centres on it.
+	nav := writeNav("arena.navmesh.json", `{"vertices":[[0,0,0],[6,0,0],[6,0,6],[3,0,8],[0,0,6]],"polys":[{"id":0,"vertices":[0,1,2,3,4]}]}`)
+	doc, code := runRtsmap(t, level, "-o", dir, "-navmesh", nav)
+	if code != ExitOK || !doc.OK {
+		t.Fatalf("exit %d: %+v", code, doc)
+	}
+	// 42 cells lie on the navmesh, 4 of them under the wall.
+	if doc.OffNav != 96-42 || doc.Walkable != 42-4 {
+		t.Errorf("off the navmesh %d walkable %d, want %d and %d", doc.OffNav, doc.Walkable, 96-42, 42-4)
+	}
+	data, err := os.ReadFile(doc.Map)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tm, err := rtsmap.Load(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, cell := range [][3]int{{0, 0, 1}, {5, 5, 1}, {1, 6, 1}, {0, 6, 0}, {3, 7, 1}, {4, 7, 0}, {6, 0, 0}} {
+		if open := tm.FlagsAt(cell[0], cell[1])&rtsmap.FlagBlocked == 0; open != (cell[2] == 1) {
+			t.Errorf("cell (%d,%d) walkable %v, want %v", cell[0], cell[1], open, cell[2] == 1)
+		}
+	}
+
+	bad := writeNav("bad.navmesh.json", `{"vertices":[[0,0,0],[6,0,0],[6,0,6]],"polys":[{"id":3,"vertices":[0,1,7]}]}`)
+	doc, code = runRtsmap(t, level, "-o", dir, "-navmesh", bad)
+	if code != ExitFailed || doc.OK || !strings.Contains(doc.Error, "polygon 3 names vertex 7 of 3") {
+		t.Errorf("bad vertex index: exit %d ok %v error %q", code, doc.OK, doc.Error)
 	}
 }
