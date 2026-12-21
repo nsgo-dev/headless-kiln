@@ -15,7 +15,7 @@ const (
 	trailSheetMaxTri = 20000
 )
 
-// TrailSheet draws a contact sheet of the bake: TrailSheetCols x TrailSheetRows panels of TrailSheetTile pixels at evenly spaced frames from the first to the last, each a front view (X right, Y up) of every live particle as a dot in its colour with a fading trail through its previous TrailSheetLength frames, over the ground plane, the spheres and the collider's edges, with a bar along the bottom for the frame's time.
+// TrailSheet draws a contact sheet of the bake: TrailSheetCols x TrailSheetRows panels of TrailSheetTile pixels at evenly spaced frames from the first to the last, each a front view (X right, Y up) of every live particle as a dot in its colour with a fading trail through its previous TrailSheetLength frames, over the ground plane and the collider's edges, with spheres hiding the particles behind them, with a bar along the bottom for the frame's time.
 func (b *ParticleBake) TrailSheet() *image.NRGBA {
 	const cols, rows, tile = TrailSheetCols, TrailSheetRows, TrailSheetTile
 	out := image.NewNRGBA(image.Rect(0, 0, cols*tile, rows*tile))
@@ -33,6 +33,10 @@ func (b *ParticleBake) TrailSheet() *image.NRGBA {
 	}
 	cx, cy := (lo[0]+hi[0])/2, (lo[1]+hi[1])/2
 	half := 0.5 * math.Max(math.Max(hi[0]-lo[0], hi[1]-lo[1]), 1e-3) * 1.12
+	if hi[1]-lo[1] <= 1.6*half {
+		// A wide, low effect sits near the bottom of its panel rather than floating in the middle.
+		cy = lo[1] + 0.7*half
+	}
 	scale := float64(tile) / (2 * half)
 	view := func(p [3]float64) (float64, float64) {
 		return float64(tile)/2 + (p[0]-cx)*scale, float64(tile)/2 - (p[1]-cy)*scale
@@ -61,37 +65,64 @@ func (b *ParticleBake) TrailSheet() *image.NRGBA {
 			}
 			c.line(0, gy, float64(tile), gy, [3]float64{0.35, 0.37, 0.4}, 1)
 		}
-		for _, s := range b.Options.Spheres {
-			sx, sy := view(s.Center)
-			c.disc(sx, sy, s.Radius*scale, [3]float64{0.09, 0.1, 0.13})
-		}
 		if len(b.Options.Triangles) <= trailSheetMaxTri {
+			edges := newTrailCanvas(tile)
+			for i := range edges.rgb {
+				edges.rgb[i] = [3]float64{}
+			}
 			for _, t := range b.Options.Triangles {
 				for e := range 3 {
 					x0, y0 := view(t[e])
 					x1, y1 := view(t[(e+1)%3])
-					c.line(x0, y0, x1, y1, [3]float64{0.16, 0.17, 0.2}, 1)
+					edges.line(x0, y0, x1, y1, [3]float64{1, 1, 1}, 1)
+				}
+			}
+			// Edges shared by several triangles cover their pixels once, as a capped mask.
+			for i, e := range edges.rgb {
+				w := 0.2 * emitterClamp01(e[0])
+				for k, v := range [3]float64{0.8, 0.85, 1} {
+					c.rgb[i][k] += v * w
 				}
 			}
 		}
 		f := b.Frames[fi]
-		for i, id := range f.IDs {
-			col := f.Colors[i]
-			rgb := [3]float64{col[0], col[1], col[2]}
-			a := math.Max(0.25, col[3])
-			px, py := view(f.Positions[i])
-			for back := 1; back <= TrailSheetLength && fi-back >= 0; back++ {
-				j, ok := index[fi-back][id]
-				if !ok {
-					break
+		// Particles behind a sphere draw first and the spheres over them, so the front view keeps their depth order.
+		behind := func(p [3]float64) bool {
+			for _, s := range b.Options.Spheres {
+				if p[2] < s.Center[2] && math.Hypot(p[0]-s.Center[0], p[1]-s.Center[1]) < s.Radius {
+					return true
 				}
-				qx, qy := view(b.Frames[fi-back].Positions[j])
-				fade := a * 0.55 * (1 - float64(back-1)/float64(TrailSheetLength))
-				c.line(qx, qy, px, py, rgb, fade)
-				px, py = qx, qy
 			}
-			dx, dy := view(f.Positions[i])
-			c.dot(dx, dy, math.Max(1.2, 0.5*f.Sizes[i]*scale), rgb, a)
+			return false
+		}
+		for _, back := range []bool{true, false} {
+			for i, id := range f.IDs {
+				if behind(f.Positions[i]) != back {
+					continue
+				}
+				col := f.Colors[i]
+				rgb := [3]float64{col[0], col[1], col[2]}
+				a := math.Max(0.25, col[3])
+				px, py := view(f.Positions[i])
+				for k := 1; k <= TrailSheetLength && fi-k >= 0; k++ {
+					j, ok := index[fi-k][id]
+					if !ok {
+						break
+					}
+					qx, qy := view(b.Frames[fi-k].Positions[j])
+					fade := a * 0.55 * (1 - float64(k-1)/float64(TrailSheetLength))
+					c.line(qx, qy, px, py, rgb, fade)
+					px, py = qx, qy
+				}
+				dx, dy := view(f.Positions[i])
+				c.dot(dx, dy, math.Max(1.2, 0.5*f.Sizes[i]*scale), rgb, a)
+			}
+			if back {
+				for _, s := range b.Options.Spheres {
+					sx, sy := view(s.Center)
+					c.disc(sx, sy, s.Radius*scale, [3]float64{0.09, 0.1, 0.13})
+				}
+			}
 		}
 		progress := 1.0
 		if len(b.Frames) > 1 {

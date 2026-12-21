@@ -3519,6 +3519,22 @@ kiln pcache ship.glb -mode vertex -attrs position,normal,color -encoding ascii -
 - `-preview fx/rock.png` draws the mesh beside its points from the same view.
 - NSGo Game's `particles3d` emitters cannot read either file yet. A `points` shape takes inline positions and normals, without colours or UVs ([nsgo-game#4136](https://github.com/nsgo-dev/nsgo-game/issues/4136)), and a `mesh` shape loaded from a file emits nothing ([nsgo-game#4135](https://github.com/nsgo-dev/nsgo-game/issues/4135)). Convert a cache into a `points` shape, or sample the point textures in a shader.
 
+### Baked particles
+
+`kiln particlebake` runs a `kiln emitter` definition forward in time, as Blender bakes a particle system to a cache, and writes what it did for engines that play particles back rather than simulate them:
+
+```sh
+kiln emitter -preset rain -o fx/rain.json
+kiln particlebake fx/rain.json -ground 0 -sphere 0,1.2,0,0.9 -collider awning.glb -bounce 0.2 -out-dir fx/rain-bake -trails fx/rain-trails.png
+```
+
+- The bake steps `-substeps` (4) times per recorded frame at `-fps` (30) for `-duration`, by default the emitter's duration, plus its longest lifetime when it does not loop. The burst spawns at t = 0 and the rate for the whole bake, or only within the duration when the emitter does not loop; a spawn while `maxParticles` are alive is dropped. Each particle draws its lifetime, start point, cone direction, speed and size from the emitter's seed (or `-seed`) and its id, then moves under the emitter's gravity, drag, turbulence and swirl, with its size and colour over life. The same input and flags write the same bytes on one architecture.
+- Colliders are a ground plane facing +Y at `-ground`, `-sphere x,y,z,radius` (repeatable) and the visible triangles of a static `-collider` model in world space. A contact keeps `-bounce` of the speed into the collider and loses `-friction` of the speed along it, or with `-kill-on-hit` ends the particle. The ground is resolved last, so no particle ends a step below it.
+- `points.json` is the points cache sequence: `format` `kiln-particle-cache`, `version` 1, the `stats` (frames, fps, spawned, dropped, died of age, killed on hit, alive at the end, contacts, bounds) and per frame its `time`, `count` and flat arrays `id`, `position` and `velocity` (three values a particle), `size` (metres), `age` (seconds) and `color` (four, sRGB colour with linear alpha), in spawn order and rounded to six decimals.
+- The VAT gives every particle a slot, reused once the slot has been empty for two frames, so interpolating between frames shrinks one particle and grows the next in place. `vat_pos.png` holds a slot's centre over `vat.json`'s bounds in RGB and its size over `maxSize` in alpha (0 is an empty slot), `vat_color.png` its colour, both 16-bit with slot `s` of frame `f` at texel `(s mod texWidth, f * rowsPerFrame + s div texWidth)`. `vat_mesh.glb` has one unit quad a slot whose `TEXCOORD_1` is its frame 0 texel; `vat.json`'s `decode` spells out the shader, which billboards each quad at its centre and size.
+- `particles.glb` is one node a slot instancing a single shared octahedron of unit diameter, in the colour the particles have at mid-life, with one clip, `particles`, keying each node's translation and scale (its size, 0 while empty) every frame. A glTF node cannot animate its own colour, so per-particle colour is in the cache and the VAT only.
+- `-trails` draws a contact sheet of eight evenly spaced frames from the front, each particle a dot with a fading trail through its previous eight frames, over the ground, the spheres and the collider's edges, with a bar along the bottom for the frame's time.
+
 ### Vector fields
 
 `kiln vectorfield -curl 1 -vortex 0,0,0,0,1,0,2,0.5 -mesh rock.glb -wind 1,0,0 -o out/swirl` bakes a 3D velocity field for GPU particles, the field Niagara's Vector Field module and VFX Graph's Vector Field Force block sample. Sources add up, in metres and m/s in Kiln's Y-up frame; `field.json` beside the files gives the box, cell size, largest speed and, per file, its engine frame, resolution, bounds and encoding.

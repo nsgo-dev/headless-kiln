@@ -181,6 +181,7 @@ var (
 	OutpostCommand      = cliassemble2.FromKit(cmdo.OutpostCommand)
 	pagodaCommand       = cliassemble2.FromKit(cmdp.PagodaCommand)
 	PalettecheckCommand = cliassemble2.FromKit(cmdp.PalettecheckCommand)
+	ParticlebakeCommand = cliassemble2.FromKit(cmdp.ParticlebakeCommand)
 	PatisserieCommand   = cliassemble2.FromKit(cmdp.PatisserieCommand)
 	pbrtexCommand       = cliassemble2.FromKit(cmdp.PbrtexCommand)
 	PcacheCommand       = cliassemble2.FromKit(cmdp.PcacheCommand)
