@@ -118,23 +118,42 @@ func InstallSkill(dir string) ([]string, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, err
 	}
-	// Build the new copy beside the old one, so a failed write leaves the old copy in place and agents only briefly see no skill while the old copy is removed and the new one renamed into place.
+	// Stage the new copy one level down in a hidden directory beside the old one, on the same volume so both moves are renames, and never as a skills/<name>/SKILL.md an agent would load as a second kiln skill. The old copy moves into the staging directory before the new one moves into place, and moves back if that fails, so a failed install never leaves the kiln entry half deleted, and the old copy is only deleted, with the staging directory, once the new one is in place or the old one is back.
 	tmp, err := os.MkdirTemp(dir, ".kiln-skill-")
 	if err != nil {
 		return nil, err
 	}
-	defer os.RemoveAll(tmp)
-	if err := os.Chmod(tmp, 0o755); err != nil {
+	keep := false
+	defer func() {
+		if !keep {
+			os.RemoveAll(tmp)
+		}
+	}()
+	staged, old := filepath.Join(tmp, "new"), filepath.Join(tmp, "old")
+	if err := os.Mkdir(staged, 0o755); err != nil {
 		return nil, err
 	}
 	src := skills.Kiln()
-	if err := os.CopyFS(tmp, src); err != nil {
+	if err := os.CopyFS(staged, src); err != nil {
 		return nil, fmt.Errorf("install the kiln skill in %s: %w", dir, err)
 	}
-	if err := os.RemoveAll(dst); err != nil {
+	_, err = os.Lstat(dst)
+	replace := err == nil
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, err
 	}
-	if err := os.Rename(tmp, dst); err != nil {
+	if replace {
+		if err := os.Rename(dst, old); err != nil {
+			return nil, fmt.Errorf("install the kiln skill in %s: move the earlier copy aside: %w", dir, err)
+		}
+	}
+	if err := os.Rename(staged, dst); err != nil {
+		if replace {
+			if rerr := os.Rename(old, dst); rerr != nil {
+				keep = true
+				return nil, fmt.Errorf("install the kiln skill in %s: %w; the earlier copy is left in %s: %w", dir, err, old, rerr)
+			}
+		}
 		return nil, fmt.Errorf("install the kiln skill in %s: %w", dir, err)
 	}
 	var written []string
