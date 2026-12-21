@@ -14,6 +14,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/skills"
 )
 
 type NopWriteCloser struct{ io.Writer }
@@ -207,8 +208,8 @@ func McpError(err error) *mcp.CallToolResult {
 	return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: err.Error()}}}
 }
 
-// mcpInstructions points agents at the format resources, which cost no context until read.
-const McpInstructions = "Before writing a *.<format>.yaml file, where format is cad, sculpt, assembly, reference, scene, material, animation or cutscene, read the resource kiln://spec/<format>, its compact language reference; kiln://schema/<format> is its JSON Schema."
+// mcpInstructions points agents at the skill and the format resources, which cost no context until read.
+const McpInstructions = "Before authoring a model, read the prompt " + McpSkillPrompt + " or the resource " + McpSkillURI + "SKILL.md, the Kiln workflow. Before writing a *.<format>.yaml file, where format is cad, sculpt, assembly, reference, scene, material, animation or cutscene, read the resource kiln://spec/<format>, its compact language reference; kiln://schema/<format> is its JSON Schema."
 
 // addMCPFormatResources serves kiln spec and kiln schema of every authoring format as resources rather than tools, so they add nothing to the tool list an agent pays for on every turn; schemas come without indentation.
 func AddMCPFormatResources(s *mcp.Server) {
@@ -233,5 +234,46 @@ func AddMCPFormatResources(s *mcp.Server) {
 				}
 				return &mcp.ReadResourceResult{Contents: []*mcp.ResourceContents{{URI: "kiln://schema/" + name, MIMEType: "application/schema+json", Text: compact.String()}}}, nil
 			})
+	}
+}
+
+// McpSkillPrompt is the name of the prompt that hands an agent the skill kiln skill prints.
+const McpSkillPrompt = "kiln-workflow"
+
+// McpSkillURI is the URI prefix of the skill's files, each served at its path in the skill directory, SKILL.md at its root.
+const McpSkillURI = "kiln://skill/"
+
+// AddMCPSkill serves the agent skill kiln skill prints as the prompt kiln-workflow and every file of the skill directory as a resource under kiln://skill/, so an agent that reaches Kiln only through MCP learns its workflow as well as its formats.
+func AddMCPSkill(s *mcp.Server) {
+	skill := skills.Kiln()
+	const desc = "The Kiln workflow: author or import, check, review, match concept pictures, bake, rig, animate, export and present"
+	s.AddPrompt(&mcp.Prompt{Name: McpSkillPrompt, Description: desc},
+		func(context.Context, *mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
+			data, err := fs.ReadFile(skill, "SKILL.md")
+			if err != nil {
+				return nil, err
+			}
+			return &mcp.GetPromptResult{Description: desc, Messages: []*mcp.PromptMessage{{Role: "user", Content: &mcp.TextContent{Text: string(data)}}}}, nil
+		})
+	err := fs.WalkDir(skill, ".", func(name string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		uri, mime := McpSkillURI+name, "text/plain"
+		if filepath.Ext(name) == ".md" {
+			mime = "text/markdown"
+		}
+		s.AddResource(&mcp.Resource{URI: uri, Name: "skill-" + name, MIMEType: mime, Description: "Kiln agent skill: " + name},
+			func(context.Context, *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
+				data, err := fs.ReadFile(skill, name)
+				if err != nil {
+					return nil, err
+				}
+				return &mcp.ReadResourceResult{Contents: []*mcp.ResourceContents{{URI: uri, MIMEType: mime, Text: string(data)}}}, nil
+			})
+		return nil
+	})
+	if err != nil {
+		panic(err) // the embedded skill directory is fixed at build time
 	}
 }

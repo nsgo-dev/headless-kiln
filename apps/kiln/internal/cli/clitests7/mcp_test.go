@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io/fs"
 	"math"
 	"os"
 	"path/filepath"
@@ -20,6 +21,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitexpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/kilncli"
 )
 
 // mcpSchemaTokenBudget bounds the tool list, at about 4 characters a token, which every MCP session pays for in context. kiln mcp serves only the author, look and compare-to-reference loop for clients without a shell; every other command stays CLI-only, so a new tool or schema property has to be part of that loop and fit under this budget rather than raise it.
@@ -251,8 +253,14 @@ func TestMCPFormatResources(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Resources) != 2*len(clibakemaps.FormatNames) {
-		t.Errorf("%d resources, want %d", len(res.Resources), 2*len(clibakemaps.FormatNames))
+	formats := 0
+	for _, r := range res.Resources {
+		if strings.HasPrefix(r.URI, "kiln://spec/") || strings.HasPrefix(r.URI, "kiln://schema/") {
+			formats++
+		}
+	}
+	if formats != 2*len(clibakemaps.FormatNames) {
+		t.Errorf("%d format resources, want %d", formats, 2*len(clibakemaps.FormatNames))
 	}
 	if !strings.Contains(cs.InitializeResult().Instructions, "kiln://spec/") {
 		t.Error("the server's instructions do not point at the spec resources")
@@ -275,5 +283,86 @@ func TestMCPFormatResources(t *testing.T) {
 				t.Errorf("kiln://%s/%s differs from kiln %s %s", kind, name, kind, name)
 			}
 		}
+	}
+}
+
+// TestMCPSkill holds the skill kiln mcp serves to the one kiln skill prints: the prompt and the resource kiln://skill/SKILL.md carry its text, every file of the embedded skill directory is a resource with that file's content, and the server's instructions name both.
+func TestMCPSkill(t *testing.T) {
+	cs := clitest4.McpSession(t)
+	ctx := context.Background()
+	_, want, _ := clitest1.RunApp(t, nil, "skill")
+	if want == "" {
+		t.Fatal("kiln skill printed nothing")
+	}
+	instructions := cs.InitializeResult().Instructions
+	for _, name := range []string{clibakemaps.McpSkillPrompt, clibakemaps.McpSkillURI + "SKILL.md"} {
+		if !strings.Contains(instructions, name) {
+			t.Errorf("the server's instructions do not name %s: %q", name, instructions)
+		}
+	}
+	if !strings.HasPrefix(instructions, "Before authoring a model, read the prompt "+clibakemaps.McpSkillPrompt) {
+		t.Errorf("the server's instructions do not start with the skill: %q", instructions)
+	}
+
+	prompts, err := cs.ListPrompts(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(prompts.Prompts) != 1 || prompts.Prompts[0].Name != clibakemaps.McpSkillPrompt {
+		t.Fatalf("prompts %+v, want only %s", prompts.Prompts, clibakemaps.McpSkillPrompt)
+	}
+	p, err := cs.GetPrompt(ctx, &mcp.GetPromptParams{Name: clibakemaps.McpSkillPrompt})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Messages) != 1 || p.Messages[0].Role != "user" {
+		t.Fatalf("prompt %s: %d messages, want one from the user", clibakemaps.McpSkillPrompt, len(p.Messages))
+	}
+	if tc, ok := p.Messages[0].Content.(*mcp.TextContent); !ok || tc.Text != want {
+		t.Errorf("prompt %s differs from kiln skill", clibakemaps.McpSkillPrompt)
+	}
+
+	res, err := cs.ListResources(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var served []string
+	for _, r := range res.Resources {
+		if name, ok := strings.CutPrefix(r.URI, clibakemaps.McpSkillURI); ok {
+			served = append(served, name)
+		}
+	}
+	var files []string
+	if err := fs.WalkDir(kilncli.Skill(), ".", func(name string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			files = append(files, name)
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(served)
+	if !slices.Equal(served, files) {
+		t.Errorf("skill resources %v, want the skill directory's files %v", served, files)
+	}
+	for _, name := range files {
+		r, err := cs.ReadResource(ctx, &mcp.ReadResourceParams{URI: clibakemaps.McpSkillURI + name})
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		data, err := fs.ReadFile(kilncli.Skill(), name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(r.Contents) != 1 || r.Contents[0].Text != string(data) {
+			t.Errorf("%s%s differs from the embedded skill", clibakemaps.McpSkillURI, name)
+		}
+	}
+	r, err := cs.ReadResource(ctx, &mcp.ReadResourceParams{URI: clibakemaps.McpSkillURI + "SKILL.md"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Contents) != 1 || r.Contents[0].Text != want || r.Contents[0].MIMEType != "text/markdown" {
+		t.Errorf("%sSKILL.md differs from kiln skill", clibakemaps.McpSkillURI)
 	}
 }
