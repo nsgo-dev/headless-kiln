@@ -30,7 +30,7 @@ type Layer struct {
 
 // PartLayer is the displacement of one cage part.
 type PartLayer struct {
-	// Object is the scene object that draws the part, and Part its index among the drawable's parts.
+	// Object is the scene object that drew the part when the layer was captured, and Part its index among the drawable's parts; they name the part in messages.
 	Object string
 	Part   int
 	// Vertices, Triangles and Topology identify the cage part the layer was captured over; Topology is a hash of its vertex count and triangle indices, so a layer applies to a posed or edited cage of the same topology and to no other.

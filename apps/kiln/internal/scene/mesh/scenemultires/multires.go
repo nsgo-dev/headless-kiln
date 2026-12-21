@@ -499,7 +499,7 @@ func closestDistances(bvh *sceneassembly.BakeBVH, pts [][3]float64) []float64 {
 	return out
 }
 
-// checkLayer reports whether layer was captured over parts: the same number of parts, each drawn by the same object and of the same topology.
+// checkLayer reports whether layer was captured over parts: the same number of parts, in order, each of the same topology. Object names are not compared, since a model file wrapped as a scene takes its object name from the file name.
 func checkLayer(parts []cagePart, layer *Layer) error {
 	if layer == nil {
 		return errors.New("multires: no layer")
@@ -510,8 +510,8 @@ func checkLayer(parts []cagePart, layer *Layer) error {
 	for i, cp := range parts {
 		pl := &layer.Parts[i]
 		base := baseMesh(cp.part())
-		if pl.Object != cp.d.Object || pl.Part != cp.pi || pl.Vertices != len(base.Positions) || pl.Triangles != triCount(base) || pl.Topology != topologyHash(base) {
-			return fmt.Errorf("multires: layer part %d was captured over %s part %d with %d vertices and %d triangles, not the cage's %s part %d with %d vertices and %d triangles, or over another topology", i, pl.Object, pl.Part, pl.Vertices, pl.Triangles, cp.d.Object, cp.pi, len(base.Positions), triCount(base))
+		if pl.Vertices != len(base.Positions) || pl.Triangles != triCount(base) || pl.Topology != topologyHash(base) {
+			return fmt.Errorf("multires: layer part %d was captured over %s part %d, of %d vertices and %d triangles, and the cage's %s part %d, of %d vertices and %d triangles, has another topology", i, pl.Object, pl.Part, pl.Vertices, pl.Triangles, cp.d.Object, cp.pi, len(base.Positions), triCount(base))
 		}
 	}
 	return nil

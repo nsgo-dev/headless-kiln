@@ -150,6 +150,18 @@ func TestMultiresCLICaptureRebuildAndVDMRoundTrip(t *testing.T) {
 	if !bytes.Equal(readBytes(t, rebuilt), readBytes(t, doc.File)) {
 		t.Error("the level rebuilt from the layer file differs from the captured level")
 	}
+	// A posed copy of the cage in a file of another name takes the layer too.
+	posed := multiresCube(0.8)
+	turn := math3d.RotateY(0.7)
+	for i, p := range posed.Positions {
+		posed.Positions[i] = turn.TransformPoint(p)
+		posed.Normals[i] = turn.TransformPoint(posed.Normals[i])
+	}
+	posedCage := filepath.Join(dir, "posed.glb")
+	clitest2.WriteTransformedTestGLB(t, posedCage, "posed", posed, math3d.TransformIdentity())
+	if pd := runMultires(t, posedCage, "-layer", doc.Layer, "-o", filepath.Join(dir, "posed-out.glb")); pd.Mesh.Triangles != doc.Mesh.Triangles {
+		t.Errorf("the posed cage rebuilt %d triangles, the cage %d", pd.Mesh.Triangles, doc.Mesh.Triangles)
+	}
 	lower := runMultires(t, cage, "-layer", doc.Layer, "-level", "1", "-o", filepath.Join(dir, "level1.glb"))
 	if lower.Level != 1 || lower.Mesh.Triangles != 48 {
 		t.Errorf("level 1 has %d triangles, want 48", lower.Mesh.Triangles)
