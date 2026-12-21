@@ -1663,7 +1663,7 @@ kiln rtsmap [flags] <level.glb|scene.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-agent-height height` | `2` | clearance a unit needs: geometry wholly above this height, such as a canopy or a bridge, blocks nothing |
+| `-agent-height height` | `2` | clearance a unit needs: closed geometry wholly above this height, such as a closed canopy or bridge, blocks nothing, while a one-sided upward plane counts as solid down to the ground |
 | `-blocker-height height` | `2` | height above the ground an obstacle reaches to block vision |
 | `-build-slope degrees` | `12` | steepest buildable ground in degrees |
 | `-cell units` | `1` | cell side in world units; X is the column and Z the row |

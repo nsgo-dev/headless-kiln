@@ -79,7 +79,7 @@ func rtsmapDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&o.BuildSlope, "build-slope", o.BuildSlope, "steepest buildable ground in `degrees`")
 	fs.Float64Var(&o.Step, "step", o.Step, "tallest `height` between neighbouring rays a unit steps up, as on stairs")
 	fs.Float64Var(&o.ObstacleHeight, "obstacle-height", o.ObstacleHeight, "`height` above the ground at which geometry blocks a cell")
-	fs.Float64Var(&o.AgentHeight, "agent-height", o.AgentHeight, "clearance a unit needs: geometry wholly above this `height`, such as a canopy or a bridge, blocks nothing")
+	fs.Float64Var(&o.AgentHeight, "agent-height", o.AgentHeight, "clearance a unit needs: closed geometry wholly above this `height`, such as a closed canopy or bridge, blocks nothing, while a one-sided upward plane counts as solid down to the ground")
 	fs.Float64Var(&o.BlockerHeight, "blocker-height", o.BlockerHeight, "`height` above the ground an obstacle reaches to block vision")
 	fs.Float64Var(&o.LevelHeight, "level-height", o.LevelHeight, "`height` of one cliff level")
 	fs.StringVar(&terrain, "terrain", "", "comma-separated object name `globs`, matched case-insensitively, that are the ground: their highest upward face is the ground and every other object stands on it, so a raised plateau is a cliff level rather than an obstacle (default none: the lowest upward face is the ground)")

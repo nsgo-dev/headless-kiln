@@ -62,7 +62,7 @@ type Options struct {
 	Step float64
 	// ObstacleHeight is how far above the ground geometry must reach to block a cell.
 	ObstacleHeight float64
-	// AgentHeight is the clearance a unit needs: geometry wholly above it, such as a tree canopy or a bridge, blocks no cell.
+	// AgentHeight is the clearance a unit needs: closed geometry wholly above it, such as a closed tree canopy or bridge, blocks no cell, while a one-sided upward plane counts as solid down to the ground.
 	AgentHeight float64
 	// BlockerHeight is how far above the ground an obstacle must reach to block vision.
 	BlockerHeight float64
@@ -260,6 +260,10 @@ func Build(in Input, o Options) (*Map, error) {
 		}
 	}
 	for _, mk := range in.Markers {
+		// A non-finite position, as an overflowing world transform gives, would turn the grid bounds into NaN or Inf.
+		if !finite(mk.Pos) {
+			return nil, fmt.Errorf("marker %s has a non-finite position %v", mk.Name, mk.Pos)
+		}
 		grow(mk.Pos)
 	}
 	m := &Map{Cell: o.Cell, LevelHeight: o.LevelHeight}
@@ -268,7 +272,7 @@ func Build(in Input, o Options) (*Map, error) {
 	// The extent is checked as a float first: converting one out of int's range to int is implementation-defined and differs between architectures.
 	cols := max(1, math.Ceil((maxX-m.OriginX)/o.Cell-1e-9))
 	rows := max(1, math.Ceil((maxZ-m.OriginZ)/o.Cell-1e-9))
-	if cols*rows > MaxCells {
+	if math.IsNaN(cols*rows) || cols*rows > MaxCells {
 		return nil, fmt.Errorf("the level is %.0fx%.0f cells, over %d; raise the cell size", cols, rows, MaxCells)
 	}
 	if rays := cols * rows * float64(o.Samples*o.Samples); rays > MaxRays {
@@ -290,12 +294,20 @@ func Build(in Input, o Options) (*Map, error) {
 	return m, nil
 }
 
+// finite reports whether every coordinate of p is a number other than ±Inf.
+func finite(p [3]float64) bool {
+	for _, c := range p {
+		if math.IsNaN(c) || math.IsInf(c, 0) {
+			return false
+		}
+	}
+	return true
+}
+
 func newTri(v [3][3]float64) (tri, bool) {
 	for _, p := range v {
-		for _, c := range p {
-			if math.IsNaN(c) || math.IsInf(c, 0) {
-				return tri{}, false
-			}
+		if !finite(p) {
+			return tri{}, false
 		}
 	}
 	e1 := sub(v[1], v[0])
