@@ -95,7 +95,7 @@ func skillDir(target string) (string, error) {
 	case "agents":
 		home = ".agents"
 	default:
-		return target, nil
+		return expandHome(target)
 	}
 	if env != "" {
 		if d := os.Getenv(env); d != "" {
@@ -107,6 +107,22 @@ func skillDir(target string) (string, error) {
 		return "", fmt.Errorf("-install %s: %w", target, err)
 	}
 	return filepath.Join(h, home, "skills"), nil
+}
+
+// expandHome expands a leading ~ in a skills directory path against the home directory. The shell leaves ~ alone after the first entry of a comma-separated list and in -install=~/dir, so without this a path the user meant in their home directory would land in a literal ~ directory under the current one. A ~user path is refused, since only the current user's home directory is known.
+func expandHome(target string) (string, error) {
+	if !strings.HasPrefix(target, "~") {
+		return target, nil
+	}
+	rest := target[1:]
+	if rest != "" && rest[0] != '/' && rest[0] != filepath.Separator {
+		return "", clicore.Usagef("-install %q: only ~ for your own home directory is expanded; write the full path", target)
+	}
+	h, err := os.UserHomeDir()
+	if err != nil {
+		return "", fmt.Errorf("-install %s: %w", target, err)
+	}
+	return filepath.Join(h, rest), nil
 }
 
 // InstallSkill writes the kiln skill as the directory kiln in the skills directory dir, creating dir if it is missing, and returns the paths of the files it wrote. An existing kiln entry is replaced as a whole, so files an earlier version shipped do not linger, but only when it is a kiln skill, so a mistyped directory never loses an unrelated kiln directory; a symbolic link is replaced itself, never what it points to.

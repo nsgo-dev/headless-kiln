@@ -1,6 +1,7 @@
 package clitests10
 
 import (
+	"errors"
 	"flag"
 	"io"
 	"io/fs"
@@ -213,7 +214,22 @@ func TestSkillInstall(t *testing.T) {
 		}
 	}
 
-	for _, list := range []string{"claude,", ","} {
+	// A ~ the shell left alone, as it does after the first entry of the list, means the home directory, never a directory named ~ under the current one.
+	cwd := t.TempDir()
+	t.Chdir(cwd)
+	if code, stdout, stderr := clitest1.RunCapture(t, "skill", "-install", "claude,~/tilde"); code != clicore.ExitOK {
+		t.Fatalf("kiln skill -install claude,~/tilde: exit %d\nstderr: %s", code, stderr)
+	} else if path := filepath.Join(home, "tilde", "kiln", "SKILL.md"); !strings.Contains(stdout, path) {
+		t.Errorf("kiln skill -install claude,~/tilde printed %q, want %s among the files", stdout, path)
+	}
+	if got := installedSkill(t, filepath.Join(home, "tilde", "kiln")); !maps.Equal(got, want) {
+		t.Errorf("~/tilde/kiln holds %v, want the files kiln skill ships", slices.Sorted(maps.Keys(got)))
+	}
+	if _, err := os.Lstat(filepath.Join(cwd, "~")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("kiln skill -install claude,~/tilde created a ~ directory under the current one (err %v)", err)
+	}
+
+	for _, list := range []string{"claude,", ",", "claude,~someone/skills"} {
 		if code, _, _ := clitest1.RunCapture(t, "skill", "-install", list); code != clicore.ExitUsage {
 			t.Errorf("kiln skill -install %q: exit %d, want %d", list, code, clicore.ExitUsage)
 		}
