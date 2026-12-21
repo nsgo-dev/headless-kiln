@@ -330,16 +330,11 @@ func (b *ParticleBake) collide(p *bakeParticle, from [3]float64, mesh *bakeMeshC
 	o := &b.Options
 	hit := false
 	for _, s := range o.Spheres {
-		d := subVec3F64(p.pos, s.Center)
-		dist := lenVec3F64(d)
-		if dist >= s.Radius {
+		pt, n, ok := sphereHit(from, p.pos, s)
+		if !ok {
 			continue
 		}
-		n := [3]float64{0, 1, 0}
-		if dist > 1e-12 {
-			n = scaleVec3F64(d, 1/dist)
-		}
-		p.pos = addVec3F64(s.Center, scaleVec3F64(n, s.Radius))
+		p.pos = pt
 		p.vel = bakeReflect(p.vel, n, o.Bounce, o.Friction)
 		hit = true
 	}
@@ -364,6 +359,38 @@ func (b *ParticleBake) collide(p *bakeParticle, from [3]float64, mesh *bakeMeshC
 
 // bakeSurfaceOffset lifts a particle off the triangle it hit so its next step starts on the same side.
 const bakeSurfaceOffset = 1e-5
+
+// sphereHit resolves a step from p0 to p1 against sphere s: a step that starts outside and enters or crosses the sphere stops where it first meets the surface, so a fast particle cannot pass through in one step, and a step that ends inside is pushed out radially. It returns the resolved point on the surface and the outward normal there.
+func sphereHit(p0, p1 [3]float64, s ParticleBakeSphere) ([3]float64, [3]float64, bool) {
+	surface := func(p [3]float64) ([3]float64, [3]float64) {
+		d := subVec3F64(p, s.Center)
+		n := [3]float64{0, 1, 0}
+		if dist := lenVec3F64(d); dist > 1e-12 {
+			n = scaleVec3F64(d, 1/dist)
+		}
+		return addVec3F64(s.Center, scaleVec3F64(n, s.Radius)), n
+	}
+	r2 := s.Radius * s.Radius
+	f := subVec3F64(p0, s.Center)
+	c := f[0]*f[0] + f[1]*f[1] + f[2]*f[2] - r2
+	if c > 0 {
+		d := subVec3F64(p1, p0)
+		a := d[0]*d[0] + d[1]*d[1] + d[2]*d[2]
+		bh := f[0]*d[0] + f[1]*d[1] + f[2]*d[2]
+		if disc := bh*bh - a*c; a > 0 && bh < 0 && disc >= 0 {
+			if t := (-bh - math.Sqrt(disc)) / a; t <= 1 {
+				pt, n := surface(addVec3F64(p0, scaleVec3F64(d, max(t, 0))))
+				return pt, n, true
+			}
+		}
+	}
+	e := subVec3F64(p1, s.Center)
+	if e[0]*e[0]+e[1]*e[1]+e[2]*e[2] >= r2 {
+		return [3]float64{}, [3]float64{}, false
+	}
+	pt, n := surface(p1)
+	return pt, n, true
+}
 
 // bakeReflect keeps bounce of v's speed into the surface with normal n, turned outward, and 1 - friction of its speed along it.
 func bakeReflect(v, n [3]float64, bounce, friction float64) [3]float64 {

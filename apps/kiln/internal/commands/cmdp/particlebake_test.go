@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/gltfvalidate"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevfx"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
@@ -87,6 +88,7 @@ func TestParticlebakeCLI(t *testing.T) {
 	if onBox == 0 {
 		t.Error("no particle rests on the box")
 	}
+	particlebakeConserved(t, cache)
 
 	var meta scenevfx.ParticleVATMetadata
 	vj, err := os.ReadFile(doc.VATFile)
@@ -115,6 +117,11 @@ func TestParticlebakeCLI(t *testing.T) {
 		if _, err := gltf.Load(glb, nil); err != nil {
 			t.Errorf("%s does not load: %v", name, err)
 		}
+		if rep := gltfvalidate.Validate(glb, name, gltfvalidate.Options{}); rep.Issues.NumErrors != 0 || rep.Issues.NumWarnings != 0 {
+			var text bytes.Buffer
+			gltfvalidate.WriteText(&text, rep)
+			t.Errorf("%s does not validate:\n%s", name, text.String())
+		}
 	}
 	if doc.GLB == nil || doc.GLB.Slots != meta.Slots {
 		t.Errorf("glb %+v, vat has %d slots", doc.GLB, meta.Slots)
@@ -136,6 +143,51 @@ func TestParticlebakeCLI(t *testing.T) {
 	reseeded := runParticlebake(t, in, "-out-dir", filepath.Join(dir, "seed"), "-duration", "1.2", "-seed", "9", "-outputs", "points")
 	if b, _ := os.ReadFile(reseeded.PointsFile); bytes.Equal(b, data) || reseeded.Seed != 9 {
 		t.Error("-seed 9 wrote the seed 1 cache")
+	}
+}
+
+// particlebakeConserved checks a reloaded cache accounts for every particle: the stats balance, every particle ended one way, those that died of age lived exactly their lifetime, and each frame holds exactly the particles alive at its time, at their age since spawning.
+func particlebakeConserved(t *testing.T, c *scenevfx.ParticleCache) {
+	t.Helper()
+	s := c.Stats
+	if s.Spawned+s.Dropped != s.Scheduled || s.DiedOfAge+s.KilledOnHit+s.AliveAtEnd != s.Spawned || len(c.Particles) != s.Spawned {
+		t.Fatalf("stats %+v do not balance with %d particles", s, len(c.Particles))
+	}
+	causes := map[string]int{}
+	byID := map[int]scenevfx.ParticleRecord{}
+	for _, p := range c.Particles {
+		causes[p.Cause]++
+		byID[p.ID] = p
+		if p.Cause == scenevfx.ParticleEndAge && math.Abs(p.End-p.Spawn-p.Lifetime) > 2e-6 {
+			t.Fatalf("particle %d died at %g, want spawn %g + lifetime %g", p.ID, p.End, p.Spawn, p.Lifetime)
+		}
+	}
+	if causes[scenevfx.ParticleEndAge] != s.DiedOfAge || causes[scenevfx.ParticleEndHit] != s.KilledOnHit || causes[scenevfx.ParticleEndAlive] != s.AliveAtEnd || len(byID) != s.Spawned {
+		t.Fatalf("particle causes %v and %d ids, stats %+v", causes, len(byID), s)
+	}
+	const eps = 2e-6
+	for _, f := range c.Frames {
+		shown := map[int]bool{}
+		for i, id := range f.ID {
+			p, ok := byID[id]
+			if !ok {
+				t.Fatalf("frame %d shows particle %d the cache never spawned", f.Frame, id)
+			}
+			if math.Abs(f.Age[i]-(f.Time-p.Spawn)) > eps {
+				t.Fatalf("frame %d particle %d age %g, want %g since spawning at %g", f.Frame, id, f.Age[i], f.Time-p.Spawn, p.Spawn)
+			}
+			shown[id] = true
+		}
+		for _, p := range c.Particles {
+			// A spawn or end within rounding of the frame time could fall either side of it.
+			if math.Abs(p.Spawn-f.Time) <= eps || p.Cause != scenevfx.ParticleEndAlive && math.Abs(p.End-f.Time) <= eps {
+				continue
+			}
+			alive := p.Spawn < f.Time && (p.Cause == scenevfx.ParticleEndAlive || p.End > f.Time)
+			if alive != shown[p.ID] {
+				t.Fatalf("frame %d at %gs: particle %d (spawn %g, end %g, %s) alive %v, shown %v", f.Frame, f.Time, p.ID, p.Spawn, p.End, p.Cause, alive, shown[p.ID])
+			}
+		}
 	}
 }
 
