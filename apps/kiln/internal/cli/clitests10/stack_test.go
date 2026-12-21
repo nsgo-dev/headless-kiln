@@ -281,7 +281,7 @@ func TestStackEngineStepValidation(t *testing.T) {
 	for _, tc := range []struct {
 		step, want string
 	}{
-		{"type: bevel\n    bevel: {segments: 9}", "segments must be between"},
+		{"type: bevel\n    bevel: {segments: 17}", "segments must be between"},
 		{"type: remesh\n    remesh: {resolution: 32, voxelSize: 0.1}", "mutually exclusive"},
 		{"type: wireframe\n    wireframe: {color: red}", "hex colour"},
 		{"type: catmull_clark\n    catmullClark: {levels: 9}", "levels must be between"},
