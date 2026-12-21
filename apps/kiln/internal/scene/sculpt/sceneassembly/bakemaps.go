@@ -259,7 +259,7 @@ type BakeMapsOptions struct {
 	Sets BakeSetMode
 	// SetSizes overrides Size for the texture sets it names.
 	SetSizes map[string]int
-	// Device is where the bake traces its rays: rendercore.DeviceCPU (or empty), DeviceGPU, which fails with rendercore.ErrNoHardwareGPU where no hardware GPU can run the traversal, or DeviceAuto, which then falls back to the CPU and records why in BakeMapsResult.Device. GPU maps match CPU ones on all but under 0.1% of covered texels, where the GPU's float32 traversal misses a grazing hit or splits a tie between overlapping triangles the other way.
+	// Device is where the bake traces its rays: rendercore.DeviceCPU (or empty), DeviceGPU, which fails with rendercore.ErrNoHardwareGPU where no hardware GPU can run the traversal, or DeviceAuto, which then falls back to the CPU and records why in BakeMapsResult.Device. GPU maps match CPU ones on all but under 0.1% of covered texels, where the GPU's float32 traversal misses a grazing hit.
 	Device string
 }
 

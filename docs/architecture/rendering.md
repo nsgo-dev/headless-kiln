@@ -30,12 +30,12 @@ The GPU path tracer must reproduce the CPU's decisions exactly, so it never cons
 
 ## Bake devices
 
-`bakemaps -device` traces the bake's rays where `sceneassembly.BakeMapsOptions.Device` says, opening the hardware GPU through `render.OpenPathDevice` as path tracing does.
+`bakemaps -device` traces the bake's rays where `sceneassembly.BakeMapsOptions.Device` says, opening the hardware GPU through `rendercore.OpenPathDevice` as path tracing does.
 
 - One texel's code runs on the CPU either way: its queries go through a `bakeTracer`, which on `cpu` traverses the float64 BVH directly, so `cpu` maps stay bit-exact.
 - On the GPU, a fragment shader traverses a float32 copy of the BVH, one ray per fragment, with slack on boxes, ray intervals and barycentrics. It returns only the triangle it picks.
-  - The CPU intersects that triangle again in float64 and keeps the hit when it accepts it. Otherwise, or when the hit lies on an edge another triangle shares, it traverses the BVH itself, so every hit matches the CPU's.
-  - A GPU map can differ only where the shader misses a grazing hit or splits a tie between overlapping triangles, under 0.1% of texels; `sceneassembly`'s tests link `pkg/kiln/gpu` to hold that and skip without a GPU.
+  - The CPU intersects that triangle again in float64 and keeps the hit when it accepts it. Otherwise, or when the hit lies on an edge another triangle shares, or the shader flags another candidate within float32 precision of it (marked in the hit's alpha byte), it traverses the BVH itself, so every hit matches the CPU's, including its lower-index rule for duplicated faces.
+  - A GPU map can differ only where the shader misses a grazing hit, under 0.1% of texels; `sceneassembly`'s tests link `pkg/kiln/gpu` to hold that and skip without a GPU.
 - Each worker goroutine keeps 512 texels in flight as coroutines, each waiting on its own batch of rays. The calling goroutine owns the device and runs one batch at a time.
 - Without a GPU that has fragment storage buffers, or with a BVH too large to index in float32, `auto` bakes on the CPU and records why; `gpu` fails.
 
