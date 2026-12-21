@@ -452,44 +452,73 @@ layers:
 
 	case "sculpt":
 		return map[string]string{
-			"creature.sculpt.yaml": `version: 1
+			"creature.sculpt.yaml": `# A starting creature; every key is explained in the sculpt chapter of the authoring guide: https://nsgo.dev/kiln/docs/authoring/#sculpt-files
+version: 1
 name: creature
-resolution: 48
-smoothness: 0.1
+# About 1 cm voxels, so the horn tips and the scale pattern each span at least two.
+resolution: 160
+smoothness: 0.06
 mirror: x
-color: '#6e8c78'
-roughness: 0.55
+color: '#5f8a5a'
+roughness: 0.6
+materials:
+  - {name: belly, color: '#d9c48f', roughness: 0.75}
+  - {name: horn, color: '#ece0c4', roughness: 0.35}
+  - {name: eye, color: '#14110f', roughness: 0.1}
+groups:
+  # Surface detail: the skin's parts blend into one surface that carries scales.
+  - name: scales
+    detail:
+      - {type: voronoi, amplitude: 0.004, scale: 0.045}
+  # Separate shells: each overlapping thin fin is a closed surface of its own at its own resolution, so the fins never weld.
+  - name: frill
+    surface: separate
+    shells: member
+    resolution: 96
 primitives:
-  - shape: ellipsoid
-    pos: [0, 0.85, 0]
-    radii: [0.3, 0.42, 0.24]
-  - shape: ellipsoid
-    pos: [0, 1.38, 0.04]
-    radii: [0.22, 0.24, 0.23]
-    k: 0.09
-  - shape: capsule
-    a: [0.24, 1.05, 0]
-    b: [0.56, 0.72, 0.08]
-    radius: 0.1
-    radiusB: 0.075
-    k: 0.08
-  - shape: capsule
-    a: [0.14, 0.52, 0]
-    b: [0.18, 0.1, 0]
-    radius: 0.11
-    radiusB: 0.085
-    k: 0.08
-  - shape: tube
-    k: 0.06
+  - {name: body, group: scales, shape: ellipsoid, pos: [0, 0.62, 0], radii: [0.24, 0.32, 0.22], rot: [0.15, 0, 0]}
+  - name: tail
+    group: scales
+    shape: tube
     points:
-      - {pos: [0, 0.72, -0.15], radius: 0.1}
-      - {pos: [0, 0.5, -0.42], radius: 0.065}
-      - {pos: [0, 0.6, -0.72], radius: 0.045}
-  - shape: sphere
-    pos: [0.09, 1.42, 0.22]
-    radius: 0.055
-    op: subtract
-    k: 0.03
+      - {pos: [0, 0.5, -0.12], radius: 0.13}
+      - {pos: [0, 0.3, -0.45], radius: 0.08}
+      - {pos: [0, 0.22, -0.75], radius: 0.04}
+      - {pos: [0, 0.28, -0.95], radius: 0.012}
+  - name: leg
+    group: scales
+    shape: tube
+    points:
+      - {pos: [0.14, 0.45, 0], radius: 0.11}
+      - {pos: [0.19, 0.25, 0.08], radius: 0.075}
+      - {pos: [0.17, 0.08, -0.02], radius: 0.055}
+  - {name: foot, group: scales, shape: ellipsoid, pos: [0.17, 0.045, 0.06], radii: [0.08, 0.045, 0.13]}
+  - name: arm
+    group: scales
+    shape: tube
+    points:
+      - {pos: [0.2, 0.82, 0.05], radius: 0.065}
+      - {pos: [0.31, 0.63, 0.12], radius: 0.05}
+      - {pos: [0.29, 0.47, 0.22], radius: 0.04}
+  # Paint colours the surface inside its shape without moving it; colorBlend sets how wide its material edge is.
+  - {name: belly, shape: ellipsoid, op: paint, material: belly, colorBlend: 0.015, pos: [0, 0.58, 0.12], radii: [0.17, 0.27, 0.14]}
+  - {name: head, shape: ellipsoid, pos: [0, 1.04, 0.07], radii: [0.17, 0.15, 0.18], k: 0.08}
+  - {name: snout, shape: ellipsoid, pos: [0, 0.99, 0.25], radii: [0.1, 0.08, 0.13], k: 0.05}
+  # A colorBlend narrower than k keeps a smooth join with a crisp material edge.
+  - {name: eye, shape: sphere, material: eye, k: 0.015, colorBlend: 0, pos: [0.1, 1.08, 0.19], radius: 0.04}
+  # Crisp edges: sharp with k: 0 keeps a hard crease where the horn meets the head.
+  - {name: horn, shape: tube, material: horn, k: 0, sharp: true, from: [0.08, 1.15, 0.02], dir: [0.3, 0.7, -0.7], length: 0.2, bend: [0, 0.05, 0], radius: [[0, 0.035], [1, 0.011]]}
+  - name: fin
+    group: frill
+    shape: tube
+    from: [0.13, 1.07, -0.02]
+    dir: [0.55, 0.1, -0.8]
+    length: 0.22
+    section: ellipse
+    radius: [[0, 0.012], [1, 0.004]]
+    width: [[0, 0.03], [0.6, 0.035], [1, 0]]
+    up: [0.8, 0, 0.55]
+    repeat: {count: 3, rot: [-0.8, 0, 0], pivot: [0.13, 1.07, -0.02]}
 `,
 		}, "creature.sculpt.yaml", nil, nil
 
