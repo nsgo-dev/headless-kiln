@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneassembly"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -211,6 +212,50 @@ func TestReconstructFollowsPosedCage(t *testing.T) {
 		if d := want.Sub(got.Positions[i]).Len(); d > 1e-5 {
 			t.Fatalf("vertex %d of the posed cage's level 2 is %g from the posed rest level", i, d)
 		}
+	}
+}
+
+// Two instances of one mesh under different transforms capture different detail, so each rebuilt level needs a MeshID of its own or the glTF export writes the second with the first one's geometry.
+func TestReconstructSeparatesSharedMeshes(t *testing.T) {
+	cage := func() *scenemodel.Built {
+		b := testBuilt("a", testCube(0.8))
+		turned := scene3d.NewNode("b")
+		turned.SetRotation(math3d.QuatFromAxisAngle(math3d.Vec3{Y: 1}, float32(math.Pi/2)))
+		b.Drawables = append(b.Drawables, &scenemodel.Drawable{Object: "b", Node: turned, Parts: []scenemodel.Part{{Mesh: testCube(0.8)}}})
+		b.Meshes = 1
+		return b
+	}
+	layer, _, err := Capture(cage(), testTarget(), CaptureOptions{Levels: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := cage()
+	if _, err := Reconstruct(b, layer, 2); err != nil {
+		t.Fatal(err)
+	}
+	a, c := b.Drawables[0].Parts[0], b.Drawables[1].Parts[0]
+	if a.MeshID == c.MeshID {
+		t.Fatalf("both rebuilt instances keep MeshID %d", a.MeshID)
+	}
+	if b.Meshes <= int(max(a.MeshID, c.MeshID)) {
+		t.Errorf("Meshes is %d, below MeshIDs %d and %d", b.Meshes, a.MeshID, c.MeshID)
+	}
+	same := true
+	for i := range a.Mesh.Positions {
+		if a.Mesh.Positions[i] != c.Mesh.Positions[i] {
+			same = false
+			break
+		}
+	}
+	if same {
+		t.Fatal("the turned instance rebuilt the same level as the other; the test cannot tell the meshes apart")
+	}
+	_, rep, err := sceneexportglb.ExportGLB(b, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.Meshes != 2 {
+		t.Errorf("the glTF export wrote %d meshes for two different rebuilt levels, want 2", rep.Meshes)
 	}
 }
 

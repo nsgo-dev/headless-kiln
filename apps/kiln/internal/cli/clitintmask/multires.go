@@ -16,6 +16,8 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportsolid"
@@ -147,6 +149,9 @@ func defineMultires(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		}
 		if vdmPath != "" && !strings.EqualFold(filepath.Ext(vdmPath), ".exr") {
 			return clicore.Usagef("-vdm %q must end with .exr", vdmPath)
+		}
+		if vdmPath != "" && !scenecore5.IsValidBakeSize(vdmSize) {
+			return clicore.Usagef("-vdm-size must be a power of two between 64 and %d, got %d", scenecore3.MaxTextureSize, vdmSize)
 		}
 
 		inPath := args[0]
