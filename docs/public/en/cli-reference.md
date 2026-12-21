@@ -5779,7 +5779,7 @@ kiln multires [flags] <cage.glb|.gltf|.obj|.stl|.fbx|scene.yaml|.cad.yaml|.sculp
 | `-o file` |  | output mesh file of -level ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-multires.glb) |
 | `-save file` |  | with -target, write the layer to this file (default out/\<name>.multires.json) |
 | `-target file` |  | capture the layer from this high-poly file (.glb, .gltf, .obj, .stl, .fbx, scene, .cad.yaml or .sculpt.yaml), projecting every vertex of each level onto it along its normal with kiln bakemaps' cage rays; excludes -layer and -from-vdm |
-| `-vdm file` |  | also bake -level as a vector displacement map file (.exr, 32-bit float RGB, alpha marking the UV charts) over the cage's UVs: the offset from the cage subdivided -level times to the level's surface |
+| `-vdm file` |  | also bake -level as a vector displacement map file (.exr, 32-bit float RGB, alpha marking the UV charts) over the cage's UVs, which must lie within 0 to 1 without overlapping: the offset from the cage subdivided -level times to the level's surface |
 | `-vdm-size size` | `1024` | with -vdm, the map's size in texels, a power of two from 64 |
 | `-vdm-space space` | `tangent` | with -vdm or -from-vdm, the space of the map's vectors: tangent (MikkTSpace tangent, bitangent and normal of the subdivided cage in R, G and B) or object (the part's own axes) |
 

@@ -1,9 +1,12 @@
 package scenemultires
 
 import (
+	"math"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 func TestVDMRoundTrip(t *testing.T) {
@@ -70,5 +73,22 @@ func TestVDMNeedsUVs(t *testing.T) {
 	}
 	if _, err := ParseVDMSpace("world"); err == nil {
 		t.Fatal("ParseVDMSpace accepted world")
+	}
+}
+
+func TestVDMRefusesOverlappingOrOutsideUVs(t *testing.T) {
+	layer, _ := captureTest(t, 1)
+	// Every face laid over the same whole square, as mirrored halves or parts sharing one square are.
+	stacked := testCube(0.8)
+	for i, uv := range stacked.UVs {
+		stacked.UVs[i] = math3d.Vec2{X: float32(math.Mod(float64(uv.X)*3, 1)), Y: float32(math.Mod(float64(uv.Y)*2, 1))}
+	}
+	if _, _, err := BakeVDM(testBuilt("cage", stacked), layer, 1, 64, VDMTangent); err == nil || !strings.Contains(err.Error(), "overlap") {
+		t.Fatalf("BakeVDM over overlapping UVs: %v", err)
+	}
+	outside := testCube(0.8)
+	outside.UVs[0].X = 1.5
+	if _, _, err := BakeVDM(testBuilt("cage", outside), layer, 1, 64, VDMTangent); err == nil || !strings.Contains(err.Error(), "outside 0 to 1") {
+		t.Fatalf("BakeVDM over UVs outside 0 to 1: %v", err)
 	}
 }

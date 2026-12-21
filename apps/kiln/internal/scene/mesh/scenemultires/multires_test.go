@@ -256,6 +256,8 @@ func TestDecodeRefusesBadFiles(t *testing.T) {
 		"format":  strings.Replace(good, `"format": "kiln-multires"`, `"format": "other"`, 1),
 		"unknown": strings.Replace(good, `"levels": 1,`, `"levels": 1, "extra": true,`, 1),
 		"count":   strings.Replace(good, `"vertices": 26`, `"vertices": 25`, 1),
+		// 12 times this count wraps to 8 bytes, which once slipped past the length check and panicked in make.
+		"overflow": `{"format": "kiln-multires", "version": 1, "frame": "edge-tangent", "levels": 1, "parts": [{"object": "cage", "part": 0, "vertices": 8, "triangles": 12, "topology": "x", "levels": [{"vertices": 1537228672809129302, "displacement": "AAAAAAAAAAA="}]}]}`,
 	} {
 		if bad == good {
 			t.Fatalf("%s: the replacement did not apply", name)
@@ -271,5 +273,19 @@ func TestCaptureRefusesSkinnedCage(t *testing.T) {
 	b.Drawables[0].Parts[0].Skin = &scenemodel.PartSkin{}
 	if _, _, err := Capture(b, testTarget(), CaptureOptions{Levels: 1}); err == nil || !strings.Contains(err.Error(), "skinned") {
 		t.Fatalf("Capture over a skinned cage: %v", err)
+	}
+}
+
+func TestCaptureRefusesLevelThatWouldWeld(t *testing.T) {
+	// A small triangle far from the cage: every ray misses it, so the closest-point fallback snaps many vertices onto its corners.
+	far := render3d.Mesh{Positions: []math3d.Vec3{{X: 5, Y: -0.01}, {X: 5, Y: 0.01}, {X: 5, Z: 0.01}}, Indices: []uint32{0, 1, 2}}
+	opts := CaptureOptions{Levels: 2, CageOffset: 0.01, MaxRayDist: 0.01}
+	if _, _, err := Capture(testBuilt("cage", testCube(0.8)), testBuilt("high", far), opts); err == nil || !strings.Contains(err.Error(), "weld") {
+		t.Fatalf("Capture of a level whose vertices collapse: %v", err)
+	}
+	// The finest level is never subdivided, so it may collapse.
+	opts.Levels = 1
+	if _, _, err := Capture(testBuilt("cage", testCube(0.8)), testBuilt("high", far), opts); err != nil {
+		t.Fatalf("Capture of one level: %v", err)
 	}
 }

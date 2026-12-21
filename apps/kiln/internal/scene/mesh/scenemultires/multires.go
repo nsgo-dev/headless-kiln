@@ -315,7 +315,36 @@ func smoothMesh(base render3d.Mesh, level int, object string, part int) (render3
 	return displaceBy(m, buildFrames(m), nil), nil
 }
 
-// Capture subdivides every visible part of cage opts.Levels times and, at each level, projects every welded vertex onto target along its normal with kiln bakemaps' cage ray, storing the offset in the vertex's frame. Each level subdivides the displaced level below, so a level holds only the detail the levels below cannot. cage is left unchanged.
+// minVertexSeparation is how close two welded vertices of a captured level may come before Capture refuses it: render3d's subdivision welds positions on a 1e-5 grid, so vertices this far apart never share a grid cell, however the cage is turned or moved.
+const minVertexSeparation = 4e-5
+
+// checkSeparated refuses a displaced level m, framed by fr, in which two welded vertices lie within minVertexSeparation of each other. Subdividing such a level would weld them into one vertex, so the levels above would follow where the displacement put them rather than the cage's topology, and a posed cage could weld them differently.
+func checkSeparated(m render3d.Mesh, fr frames, level int, pl *PartLayer) error {
+	type cell [3]int64
+	cellOf := func(p [3]float64) cell {
+		return cell{int64(math.Floor(p[0] / minVertexSeparation)), int64(math.Floor(p[1] / minVertexSeparation)), int64(math.Floor(p[2] / minVertexSeparation))}
+	}
+	cells := make(map[cell][]int32, len(fr.first))
+	for g, v := range fr.first {
+		p := scenecore3.V64(m.Positions[v])
+		c := cellOf(p)
+		for dx := int64(-1); dx <= 1; dx++ {
+			for dy := int64(-1); dy <= 1; dy++ {
+				for dz := int64(-1); dz <= 1; dz++ {
+					for _, o := range cells[cell{c[0] + dx, c[1] + dy, c[2] + dz}] {
+						if length(scenecore3.Sub3(p, scenecore3.V64(m.Positions[fr.first[o]]))) < minVertexSeparation {
+							return fmt.Errorf("multires: level %d of %s part %d moves two vertices to within %g of each other near (%.6g, %.6g, %.6g), so subdividing it would weld them and the levels above would no longer follow the cage's topology; capture %d levels at most, or let the rays reach the target with a larger cage offset and ray distance instead of snapping several vertices to its closest point", level, pl.Object, pl.Part, minVertexSeparation, p[0], p[1], p[2], level)
+						}
+					}
+				}
+			}
+		}
+		cells[c] = append(cells[c], int32(g))
+	}
+	return nil
+}
+
+// Capture subdivides every visible part of cage opts.Levels times and, at each level, projects every welded vertex onto target along its normal with kiln bakemaps' cage ray, storing the offset in the vertex's frame. Each level subdivides the displaced level below, so a level holds only the detail the levels below cannot; a level below the finest that moves two vertices together, which subdividing would weld into one, is refused, since the levels above would no longer follow the cage's topology. cage is left unchanged.
 func Capture(cage, target *scenemodel.Built, opts CaptureOptions) (*Layer, CaptureReport, error) {
 	if opts.Levels < 1 || opts.Levels > MaxLevels {
 		return nil, CaptureReport{}, fmt.Errorf("multires: levels must be between 1 and %d, got %d", MaxLevels, opts.Levels)
@@ -425,6 +454,11 @@ func Capture(cage, target *scenemodel.Built, opts CaptureOptions) (*Layer, Captu
 			pl.Displacements[lv-1] = d
 			next := displace(s, fr, d)
 			st[i].m = next
+			if lv < opts.Levels {
+				if err := checkSeparated(next, fr, lv, pl); err != nil {
+					return nil, CaptureReport{}, err
+				}
+			}
 
 			moved := make([][3]float64, ng)
 			for g, v := range fr.first {

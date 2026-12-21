@@ -134,7 +134,7 @@ func Decode(r io.Reader) (*Layer, error) {
 			if err != nil {
 				return nil, fmt.Errorf("multires: layer file part %d level %d: %w", i, lv+1, err)
 			}
-			if lf.Vertices < 0 || len(buf) != 12*lf.Vertices {
+			if lf.Vertices < 0 || len(buf)%12 != 0 || len(buf)/12 != lf.Vertices {
 				return nil, fmt.Errorf("multires: layer file part %d level %d holds %d bytes for %d vertices", i, lv+1, len(buf), lf.Vertices)
 			}
 			d := make([]float32, 3*lf.Vertices)
