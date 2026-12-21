@@ -504,3 +504,68 @@ func TestMeshWaveGLBRoundTripAndDeterminism(t *testing.T) {
 		t.Fatalf("ExportGLB bytes not deterministic (%d vs %d bytes)", len(glb1), len(glb2))
 	}
 }
+
+// TestMeshWaveCrossed holds -mode crossed: two half-amplitude linear waves, along -dir and at right angles to it, add up to a full crest where both crest and cancel where one crests and the other troughs.
+func TestMeshWaveCrossed(t *testing.T) {
+	const n = 16
+	grid := mwaveTestMakeGrid(-2, 2, -2, 2, 0, n, n)
+	out, rep, err := WaveMesh(grid, WaveOptions{
+		Mode:          WaveModeCrossed,
+		Amplitude:     0.4,
+		AmplitudeSet:  true,
+		Wavelength:    4,
+		WavelengthSet: true,
+		Dir:           "+x",
+		Axis:          WaveAxisY,
+		RecalcNormals: false,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.Mode != WaveModeCrossed {
+		t.Fatalf("mode = %q", rep.Mode)
+	}
+	stride := n + 1
+	// (x=1, z=1): 0.5*(sin(pi/2)+sin(pi/2)) = 1.
+	if y := out.Positions[12*stride+12].Y; math.Abs(float64(y)-0.4) > 1e-5 {
+		t.Fatalf("crest y = %v, want 0.4", y)
+	}
+	// (x=1, z=-1): 0.5*(sin(pi/2)+sin(-pi/2)) = 0.
+	if y := out.Positions[4*stride+12].Y; math.Abs(float64(y)) > 1e-5 {
+		t.Fatalf("cancelled y = %v, want 0", y)
+	}
+	if rep.MaxOffset > 0.4+1e-6 || rep.MinOffset < -0.4-1e-6 {
+		t.Fatalf("offsets [%v, %v] exceed the amplitude", rep.MinOffset, rep.MaxOffset)
+	}
+}
+
+// TestMeshWaveBuiltDeformsLODs holds that a part's levels of detail follow the wave placed on the part itself and stay out of the vertex counts.
+func TestMeshWaveBuiltDeformsLODs(t *testing.T) {
+	grid := mwaveTestMakeGrid(-2, 2, -2, 2, 0, 8, 8)
+	lod := grid
+	lod.Positions = append([]math3d.Vec3(nil), grid.Positions...)
+	node := scene3d.NewNode("sheet")
+	b := &scenemodel.Built{
+		Layers:    map[string]*scene3d.Node{"main": node},
+		Objects:   map[string]*scene3d.Node{"sheet": node},
+		Drawables: []*scenemodel.Drawable{{Node: node, Object: "sheet", Parts: []scenemodel.Part{{Mesh: grid, LODs: []scenemodel.PartLOD{{Mesh: lod}}}}}},
+	}
+	rep, err := WaveBuilt(b, WaveOptions{Mode: WaveModeRadial, Amplitude: 0.3, AmplitudeSet: true, Wavelength: 2, WavelengthSet: true, Axis: WaveAxisY})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.VerticesTotal != len(grid.Positions) {
+		t.Fatalf("verticesTotal = %d, want %d", rep.VerticesTotal, len(grid.Positions))
+	}
+	part := b.Drawables[0].Parts[0]
+	moved := false
+	for i, p := range part.LODs[0].Mesh.Positions {
+		if q := part.Mesh.Positions[i]; p != q {
+			t.Fatalf("LOD vertex %d = %v, part vertex = %v", i, p, q)
+		}
+		moved = moved || p.Y != 0
+	}
+	if !moved {
+		t.Fatal("LOD was not deformed")
+	}
+}
