@@ -201,6 +201,7 @@ var (
 	PropCommand         = cliassemble2.FromKit(cmdp.PropCommand)
 	pyramidCommand      = cliassemble2.FromKit(cmdp.PyramidCommand)
 	QuarryCommand       = cliassemble2.FromKit(cmdq.QuarryCommand)
+	RacelineCommand     = cliassemble2.FromKit(cmdr.RacelineCommand)
 	RangerCommand       = cliassemble2.FromKit(cmdr.RangerCommand)
 	RecordshopCommand   = cliassemble2.FromKit(cmdr.RecordshopCommand)
 	RockCommand         = cliassemble2.FromKit(cmdr.RockCommand)

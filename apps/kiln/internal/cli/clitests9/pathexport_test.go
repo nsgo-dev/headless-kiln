@@ -322,3 +322,16 @@ func TestPathexport2DUsageErrors(t *testing.T) {
 		}
 	}
 }
+
+// TestPathexportRacelineWaypoints: kiln raceline -waypoints writes the racing line in kiln track's format, so pathexport makes an engine spline of it with each point's speed and the gates' checkpoints.
+func TestPathexportRacelineWaypoints(t *testing.T) {
+	dir := t.TempDir()
+	wp := filepath.Join(dir, "line.json")
+	if code, stdout, stderr := clitest1.RunApp(t, nil, "raceline", "-layout", "kart", "-checkpoints", "4", "-waypoints", wp, "-o", filepath.Join(dir, "kart.raceline.json")); code != clicore.ExitOK {
+		t.Fatalf("raceline: exit %d: %s %s", code, stdout, stderr)
+	}
+	doc := runPathexport(t, wp, "-engine", "unreal", "-out-dir", filepath.Join(dir, "out"))
+	if doc.From != "track" || len(doc.Paths) != 1 || !doc.Paths[0].Closed || doc.Paths[0].Points < 100 {
+		t.Fatalf("result %+v", doc)
+	}
+}

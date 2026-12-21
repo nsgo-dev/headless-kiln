@@ -413,6 +413,9 @@ const (
 	CodeLoottableRateOutside = "loottable-rate-outside"
 	CodeLoottablePityLimit   = "loottable-pity-limit"
 
+	// racing lines, kiln raceline
+	CodeRacelineNarrow = "raceline-narrow"
+
 	// grid placement footprints, kiln footprint
 	CodeFootprintEmpty        = "footprint-empty"
 	CodeFootprintTooLarge     = "footprint-too-large"
