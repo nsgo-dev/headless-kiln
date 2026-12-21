@@ -118,3 +118,91 @@ func TestTextureGraphMtlxUnsupported(t *testing.T) {
 		}
 	}
 }
+
+// TestTextureGraphMtlxNames checks node names export as valid MaterialX names that keep clear of the graph outputs, which take the names of the shader inputs they feed.
+func TestTextureGraphMtlxNames(t *testing.T) {
+	st := parseTex(t, `version: 1
+graph:
+  nodes:
+    - {name: normal, node: normal}
+    - {name: base_color, node: separate, of: [normal], output: y}
+    - {name: metalness, node: noise3d}
+    - {name: rust-spots, node: fbm3d, frequency: 2}
+    - {name: rust spots, node: noise3d, frequency: 3}
+  paint:
+    - {field: base_color, color: ['#000000', '#ffffff']}
+    - {field: metalness, metallic: [0, 1]}
+    - {field: rust-spots, roughness: [0.2, 0.9]}
+    - {field: rust spots, emissive: '#ff8000'}
+  height: rust-spots
+`)
+	for _, shader := range sceneexportmtlx.MtlxShaders {
+		g, _, err := sceneexportmtlx.TextureGraphMtlx(st, shader)
+		if err != nil {
+			t.Fatalf("%s: %v", shader, err)
+		}
+		doc := EncodeMtlxGraph(st.Name, g)
+		if err := sceneexportmtlx.ValidateMaterialX(doc); err != nil {
+			t.Fatalf("%s: %v\n%s", shader, err, doc)
+		}
+		text := string(doc)
+		want := []string{`<extract name="base_color_2"`, `name="rust_spots"`, `name="rust_spots_2"`}
+		if shader == sceneexportmtlx.MtlxStandardSurface {
+			want = append(want, `<normal name="normal_2"`, `<noise3d name="metalness_2"`)
+		}
+		for _, want := range want {
+			if !strings.Contains(text, want) {
+				t.Errorf("%s: the document has no %s\n%s", shader, want, doc)
+			}
+		}
+		// The validator holds names to MaterialX's own rule.
+		bad := strings.Replace(text, `name="rust_spots"`, `name="rust-spots"`, 1)
+		if err := sceneexportmtlx.ValidateMaterialX([]byte(bad)); err == nil || !strings.Contains(err.Error(), "not a valid element name") {
+			t.Errorf("%s: a hyphenated name validates with %v", shader, err)
+		}
+	}
+}
+
+// TestTextureGraphMtlxZeroDivisors checks the network gives 0 where the evaluator does for a zero snap step or divisor component, instead of the engine's infinity or NaN.
+func TestTextureGraphMtlxZeroDivisors(t *testing.T) {
+	st := parseTex(t, `version: 1
+graph:
+  nodes:
+    - {name: p, node: position}
+    - {name: n, node: noise3d}
+    - {name: flat, node: noise3d, frequency: 2, math: snap, mathValue: 0}
+    - {name: steps, node: noise3d, frequency: 3, math: snap, mathWith: n}
+    - {name: half, node: vmath, op: divide, of: [p, k]}
+    - {name: k, node: vector, value: [2, 0, 4]}
+    - {name: ratio, node: vmath, op: divide, of: [k, p]}
+    - {name: hx, node: separate, of: [half]}
+    - {name: ry, node: separate, of: [ratio], output: y}
+    - {name: all, node: sum, of: [flat, steps, hx, ry]}
+  paint:
+    - {field: all, color: ['#000000', '#ffffff']}
+`)
+	g, _, err := sceneexportmtlx.TextureGraphMtlx(st, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := EncodeMtlxGraph(st.Name, g)
+	if err := sceneexportmtlx.ValidateMaterialX(doc); err != nil {
+		t.Fatalf("%v\n%s", err, doc)
+	}
+	text := string(doc)
+	for _, unwanted := range []string{`<noise3d name="flat"`, `name="flat_snap"`, `name="half_a_y"`, `name="half_b_`, `name="half_guard`, "ND_divide_vector3"} {
+		if strings.Contains(text, unwanted) {
+			t.Errorf("the document has %s\n%s", unwanted, doc)
+		}
+	}
+	for _, want := range []string{
+		`<ifequal name="steps_snapguard" type="float" nodedef="ND_ifequal_float">`,
+		`<ifequal name="ratio_guard_3" type="float" nodedef="ND_ifequal_float">`,
+		`<combine3 name="half" type="vector3" nodedef="ND_combine3_vector3">`,
+		`<input name="in2" type="float" value="0" />`,
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the document has no %s\n%s", want, doc)
+		}
+	}
+}
