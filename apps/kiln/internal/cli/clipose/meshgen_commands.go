@@ -874,7 +874,6 @@ var (
 	MeshschoolbusCommand        = cliassemble2.FromKit(meshsc.MeshschoolbusCommand)
 	MeshscooterCommand          = cliassemble2.FromKit(meshsc.MeshscooterCommand)
 	MeshscoreboardCommand       = cliassemble2.FromKit(meshsc.MeshscoreboardCommand)
-	MeshscrewCommand            = cliassemble2.FromKit(meshsc.MeshscrewCommand)
 	MeshsculptCommand           = cliassemble2.FromKit(meshsc.MeshsculptCommand)
 	MeshscytheCommand           = cliassemble2.FromKit(meshsc.MeshscytheCommand)
 	MeshseawallCommand          = cliassemble2.FromKit(meshse.MeshseawallCommand)

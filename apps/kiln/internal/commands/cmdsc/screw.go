@@ -45,6 +45,7 @@ func defineScrew(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		colorHex      string
 		metallic      float64
 		roughness     float64
+		scale         float64
 		out           string
 		asJSON        bool
 	)
@@ -52,15 +53,15 @@ func defineScrew(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&preset, "preset", authorcrowd.DefaultScrewPreset,
 		fmt.Sprintf("built-in lathe/helical profile `preset` (ignored when -profile is set): %s", strings.Join(authorcrowd.ScrewPresets(), ", ")))
 	fs.StringVar(&profile, "profile", "",
-		"custom semicolon-separated 2D `r,y` profile points in metres (e.g. \"0.5,0;0.3,0.5;0.4,1.0\")")
+		"custom semicolon-separated 2D `r,y` profile points in metres (e.g. \"0.5,0;0.3,0.5;0.4,1.0\"; comma-separated r:y points such as \"0.5:0,0.3:0.5\" also read)")
 	fs.IntVar(&steps, "steps", authorcrowd.DefaultScrewSteps,
 		fmt.Sprintf("angular segments `N` per turn (clamped %d-%d)", authorcrowd.MinScrewSteps, authorcrowd.MaxScrewSteps))
 	fs.Float64Var(&angleDeg, "angle", authorcrowd.DefaultScrewAngleDeg,
-		"sweep angle per iteration in `degrees` (> 0; supports partial arcs like 180 or 270)")
+		"sweep angle per iteration in `degrees` (non-zero; supports partial arcs like 180 or 270, and a negative angle sweeps the other way round the axis, coiling a helix the other hand)")
 	fs.Float64Var(&screwPitch, "screw", authorcrowd.DefaultScrewPitch,
-		fmt.Sprintf("axial translation per turn in `metres` for helical coils/threads (defaults to %.2f for spring-coil)", authorcrowd.DefaultSpringCoilPitch))
+		fmt.Sprintf("axial translation per turn in `metres` for helical coils/threads (defaults to %.2f for spring-coil, 0.14 for spring and 0.08 for bolt-thread)", authorcrowd.DefaultSpringCoilPitch))
 	fs.IntVar(&iterations, "iterations", authorcrowd.DefaultScrewIterations,
-		fmt.Sprintf("number of revolution `turns` (clamped %d-%d; defaults to %d for spring-coil)", authorcrowd.MinScrewIterations, authorcrowd.MaxScrewIterations, authorcrowd.DefaultSpringCoilIterations))
+		fmt.Sprintf("number of revolution `turns` (clamped %d-%d; defaults to %d for spring-coil and spring, 5 for bolt-thread)", authorcrowd.MinScrewIterations, authorcrowd.MaxScrewIterations, authorcrowd.DefaultSpringCoilIterations))
 	fs.StringVar(&axis, "axis", authorcrowd.DefaultScrewAxis,
 		"revolution `axis`: y, x, or z")
 	fs.BoolVar(&capEnds, "cap-ends", true,
@@ -75,6 +76,8 @@ func defineScrew(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		"optional PBR metallic factor `f` in [0, 1] overriding the preset material")
 	fs.Float64Var(&roughness, "roughness", 0,
 		"optional PBR roughness factor `f` in [0, 1] overriding the preset material")
+	fs.Float64Var(&scale, "scale", 1,
+		"uniform size `multiplier` (> 0) applied to the profile and the -screw pitch")
 	fs.StringVar(&out, "o", "",
 		"output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false,
@@ -90,8 +93,11 @@ func defineScrew(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if !strings.EqualFold(filepath.Ext(out), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", out)
 		}
-		if math.IsNaN(angleDeg) || math.IsInf(angleDeg, 0) || angleDeg <= 0 {
-			return clikit.Usagef("-angle must be > 0, got %v", angleDeg)
+		if math.IsNaN(angleDeg) || math.IsInf(angleDeg, 0) || angleDeg == 0 {
+			return clikit.Usagef("-angle must be finite and non-zero, got %v", angleDeg)
+		}
+		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
+			return clikit.Usagef("-scale must be > 0, got %v", scale)
 		}
 		if math.IsNaN(screwPitch) || math.IsInf(screwPitch, 0) {
 			return clikit.Usagef("-screw must be finite, got %v", screwPitch)
@@ -142,6 +148,7 @@ func defineScrew(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MetallicSet:      setFlags["metallic"],
 			Roughness:        roughness,
 			RoughnessSet:     setFlags["roughness"],
+			Scale:            scale,
 		}
 
 		built, rep, err := authorcrowd.GenerateScrew(opts)
