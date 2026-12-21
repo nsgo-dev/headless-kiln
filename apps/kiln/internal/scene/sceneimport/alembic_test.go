@@ -129,6 +129,31 @@ func TestConvertAlembicStatic(t *testing.T) {
 	}
 }
 
+// TestReadAlembicStillSamples reads an archive sampled over 6 frames whose points never move: with nothing keyed it reports no frames or clip, and normals that change while the points do not are reported as kept at their first sample.
+func TestReadAlembicStillSamples(t *testing.T) {
+	a := waveArchive(1)
+	a.Frames, a.Xforms[0].Curves = 6, nil
+	_, anims, rep := readArchive(t, a)
+	if rep.Frames != 0 || rep.FPS != 0 || len(rep.Clips) != 0 || len(anims) != 0 || len(rep.Dropped) != 0 {
+		t.Fatalf("static over 6 samples: report %+v", rep)
+	}
+	mesh := a.Xforms[0].Meshes[0]
+	for f := 1; f < 6; f++ {
+		n := float32(f) / 10
+		mesh.N = append(mesh.N, [][3]float32{{n, 1, 0}, {n, 1, 0}, {n, 1, 0}, {n, 1, 0}})
+	}
+	b, anims, rep := readArchive(t, a)
+	if rep.Frames != 0 || len(rep.Clips) != 0 || len(anims) != 0 || rep.MorphTargets != 0 {
+		t.Fatalf("moving normals only: report %+v", rep)
+	}
+	if len(rep.Dropped) != 1 || rep.Dropped[0].Kind != "normals" || rep.Dropped[0].Target != "/wave/waveShape" {
+		t.Fatalf("dropped %+v", rep.Dropped)
+	}
+	if n := b.Drawables[0].Parts[0].Mesh.Normals; len(n) != 4 || n[0] != (math3d.Vec3{Y: 1}) {
+		t.Fatalf("normals %v, want the first sample's", n)
+	}
+}
+
 // TestReadAlembicBounded refuses a cache whose targets, 3 of 4 offsets and 4 weights, would exceed maxMorphDeltas, lowered for the test, rather than allocating them.
 func TestReadAlembicBounded(t *testing.T) {
 	data, err := alembic.Encode(waveArchive(4))
