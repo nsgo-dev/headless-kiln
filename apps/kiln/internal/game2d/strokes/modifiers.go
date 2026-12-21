@@ -4,12 +4,13 @@ import (
 	"math"
 )
 
-// modCtx is what a modifier sees of the frame it evaluates: the output frame, the layer's own time after Time Offset and the keyframe shown.
+// modCtx is what a modifier sees of the frame it evaluates: the output frame, the layer's own time after Time Offset, the keyframe shown and the file's armature (nil for none).
 type modCtx struct {
 	doc   *Doc
 	frame int
 	t     float64
 	key   int
+	rig   *rig
 }
 
 func (m *Modifier) factor(def float64) float64 {
@@ -23,6 +24,11 @@ func (m *Modifier) apply(ss []estroke, c modCtx) []estroke {
 	switch m.Type {
 	case ModBuild:
 		return m.build(ss, c)
+	case ModArmature:
+		// The armature poses on the file's frames, as Blender's does on the scene's, so a time modifier changes the drawings a layer shows but not the pose bending them.
+		if c.rig != nil {
+			c.rig.deform(ss, float64(c.frame))
+		}
 	case ModThickness:
 		f := m.factor(1)
 		for i := range ss {

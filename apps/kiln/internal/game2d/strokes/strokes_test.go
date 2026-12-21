@@ -6,6 +6,7 @@ import (
 	"image"
 	"io"
 	"math"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -176,7 +177,7 @@ func TestNoise(t *testing.T) {
 	pts := func(d *Doc, f int) []vpoint { return Evaluate(d, f).layers[0].strokes[0].pts }
 	a, b := pts(noiseDoc(t, "4", 1), 1), pts(noiseDoc(t, "4", 1), 1)
 	for i := range a {
-		if a[i] != b[i] {
+		if !reflect.DeepEqual(a[i], b[i]) {
 			t.Fatalf("same seed differs at point %d: %v vs %v", i, a[i], b[i])
 		}
 	}
@@ -193,14 +194,14 @@ func TestNoise(t *testing.T) {
 	if !moved {
 		t.Error("amplitude 4 moved no point")
 	}
-	if c := pts(noiseDoc(t, "4", 2), 1); c[2] == a[2] && c[3] == a[3] {
+	if c := pts(noiseDoc(t, "4", 2), 1); reflect.DeepEqual(c[2:4], a[2:4]) {
 		t.Error("another seed gave the same noise")
 	}
 	// The pattern holds for step (4) frames, then changes.
-	if c := pts(noiseDoc(t, "4", 1), 4); c[2] != a[2] {
+	if c := pts(noiseDoc(t, "4", 1), 4); !reflect.DeepEqual(c[2], a[2]) {
 		t.Error("noise changed within its step")
 	}
-	if c := pts(noiseDoc(t, "4", 1), 5); c[2] == a[2] && c[3] == a[3] {
+	if c := pts(noiseDoc(t, "4", 1), 5); reflect.DeepEqual(c[2:4], a[2:4]) {
 		t.Error("noise held past its step")
 	}
 	for i, p := range pts(noiseDoc(t, "0", 1), 1) {

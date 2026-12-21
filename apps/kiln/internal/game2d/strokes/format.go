@@ -8,6 +8,7 @@ import (
 	"math"
 	"reflect"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -54,27 +55,29 @@ const (
 	ModTime      = "time"
 	ModTint      = "tint"
 	ModOpacity   = "opacity"
+	ModArmature  = "armature"
 )
 
 var (
 	blendModes = []string{BlendRegular, BlendAdd, BlendSubtract, BlendMultiply, BlendDivide, BlendHardLight}
 	materials  = []string{MaterialLine, MaterialFill, MaterialBoth}
 	caps       = []string{CapRound, CapFlat}
-	modTypes   = []string{ModBuild, ModThickness, ModNoise, ModOffset, ModSmooth, ModSubdivide, ModSimplify, ModTime, ModTint, ModOpacity}
+	modTypes   = []string{ModBuild, ModThickness, ModNoise, ModOffset, ModSmooth, ModSubdivide, ModSimplify, ModTime, ModTint, ModOpacity, ModArmature}
 	easings    = []string{"linear", "ease-in", "ease-out", "ease-in-out"}
 )
 
 // Doc is a *.strokes.yaml file.
 type Doc struct {
-	Version    int     `yaml:"version"`
-	Width      int     `yaml:"width"`
-	Height     int     `yaml:"height"`
-	FPS        int     `yaml:"fps,omitempty"`
-	Start      int     `yaml:"start,omitempty"`
-	End        int     `yaml:"end,omitempty"`
-	Loop       bool    `yaml:"loop,omitempty"`
-	Background string  `yaml:"background,omitempty"`
-	Layers     []Layer `yaml:"layers"`
+	Version    int       `yaml:"version"`
+	Width      int       `yaml:"width"`
+	Height     int       `yaml:"height"`
+	FPS        int       `yaml:"fps,omitempty"`
+	Start      int       `yaml:"start,omitempty"`
+	End        int       `yaml:"end,omitempty"`
+	Loop       bool      `yaml:"loop,omitempty"`
+	Background string    `yaml:"background,omitempty"`
+	Armature   *Armature `yaml:"armature,omitempty"`
+	Layers     []Layer   `yaml:"layers"`
 }
 
 // Layer is a Grease Pencil layer: keyframes drawn in order, its modifiers, and how it composites over the layers before it.
@@ -104,22 +107,27 @@ type Stroke struct {
 	Material  string  `yaml:"material,omitempty"`
 	Cyclic    bool    `yaml:"cyclic,omitempty"`
 	Cap       string  `yaml:"cap,omitempty"`
+	// Bone binds every point of the stroke without weights of its own to this bone of the armature.
+	Bone string `yaml:"bone,omitempty"`
 }
 
-// Point is one stroke point; in YAML a [x, y, pressure, strength] list (pressure and strength optional) or a mapping that can also carry a vertex colour.
+// Point is one stroke point; in YAML a [x, y, pressure, strength] list (pressure and strength optional) or a mapping that can also carry a vertex colour and bone weights.
 type Point struct {
 	X, Y     float64
 	Pressure float64
 	Strength float64
 	// Color is a vertex colour mixed over the stroke's by its alpha, "" for none.
 	Color string
+	// Weights are the point's weights on the armature's bones by name, normalised to sum to 1; nil weighs it by its stroke's bone or automatically.
+	Weights map[string]float64
 }
 
 type pointMap struct {
-	Co       []float64 `yaml:"co"`
-	Pressure *float64  `yaml:"pressure,omitempty"`
-	Strength *float64  `yaml:"strength,omitempty"`
-	Color    string    `yaml:"color,omitempty"`
+	Co       []float64          `yaml:"co"`
+	Pressure *float64           `yaml:"pressure,omitempty"`
+	Strength *float64           `yaml:"strength,omitempty"`
+	Color    string             `yaml:"color,omitempty"`
+	Weights  map[string]float64 `yaml:"weights,omitempty"`
 }
 
 // UnmarshalYAML reads either point form.
@@ -146,9 +154,9 @@ func (p *Point) UnmarshalYAML(n *yaml.Node) error {
 		var m pointMap
 		for i := 0; i+1 < len(n.Content); i += 2 {
 			switch n.Content[i].Value {
-			case "co", "pressure", "strength", "color":
+			case "co", "pressure", "strength", "color", "weights":
 			default:
-				return fmt.Errorf("line %d: field %s not found in a point (co, pressure, strength, color)", n.Content[i].Line, n.Content[i].Value)
+				return fmt.Errorf("line %d: field %s not found in a point (co, pressure, strength, color, weights)", n.Content[i].Line, n.Content[i].Value)
 			}
 		}
 		if err := n.Decode(&m); err != nil {
@@ -157,7 +165,7 @@ func (p *Point) UnmarshalYAML(n *yaml.Node) error {
 		if len(m.Co) != 2 {
 			return fmt.Errorf("line %d: a point's co is [x, y]", n.Line)
 		}
-		p.X, p.Y, p.Color = m.Co[0], m.Co[1], m.Color
+		p.X, p.Y, p.Color, p.Weights = m.Co[0], m.Co[1], m.Color, m.Weights
 		if m.Pressure != nil {
 			p.Pressure = *m.Pressure
 		}
@@ -169,11 +177,17 @@ func (p *Point) UnmarshalYAML(n *yaml.Node) error {
 	return fmt.Errorf("line %d: a point is a list [x, y, pressure, strength] or a mapping with co", n.Line)
 }
 
-// MarshalYAML writes the compact list form when the point has no vertex colour.
+// MarshalYAML writes the compact list form when the point has no vertex colour or weights.
 func (p Point) MarshalYAML() (any, error) {
 	r := func(v float64) float64 { return math.Round(v*1000) / 1000 }
-	if p.Color != "" {
+	if p.Color != "" || p.Weights != nil {
 		m := pointMap{Co: []float64{r(p.X), r(p.Y)}, Color: p.Color}
+		if p.Weights != nil {
+			m.Weights = make(map[string]float64, len(p.Weights))
+			for k, v := range p.Weights {
+				m.Weights[k] = r(v)
+			}
+		}
 		pr, st := r(p.Pressure), r(p.Strength)
 		m.Pressure, m.Strength = &pr, &st
 		return m, nil
@@ -300,6 +314,13 @@ func (d *Doc) validate() []fieldErr {
 			bad("background", "%v", err)
 		}
 	}
+	bones := map[string]bool{}
+	if d.Armature != nil {
+		d.Armature.validate(bad)
+		for _, b := range d.Armature.Bones {
+			bones[b.Name] = true
+		}
+	}
 	if len(d.Layers) == 0 {
 		bad("layers", "a strokes file needs at least one layer")
 	}
@@ -338,6 +359,9 @@ func (d *Doc) validate() []fieldErr {
 				if s.Cap != "" && !oneOf(s.Cap, caps) {
 					bad(sp+".cap", "cap must be round or flat, got %q", s.Cap)
 				}
+				if s.Bone != "" && !bones[s.Bone] {
+					bad(sp+".bone", "no bone of the armature is named %q", s.Bone)
+				}
 				for _, c := range []struct{ k, v string }{{"color", s.Color}, {"fill", s.Fill}} {
 					if c.v != "" {
 						if _, err := ParseColor(c.v); err != nil {
@@ -358,12 +382,18 @@ func (d *Doc) validate() []fieldErr {
 							bad(pp+".color", "%v", err)
 						}
 					}
+					if p.Weights != nil {
+						validWeights(p.Weights, bones, pp+".weights", bad)
+					}
 				}
 			}
 		}
 		for mi, m := range l.Modifiers {
 			for _, e := range m.validate() {
 				bad(fmt.Sprintf("%s.modifiers[%d].%s", lp, mi, e.field), "%s", e.msg)
+			}
+			if m.Type == ModArmature && d.Armature == nil {
+				bad(fmt.Sprintf("%s.modifiers[%d].type", lp, mi), "the armature modifier needs the file's armature")
 			}
 		}
 	}
@@ -381,6 +411,26 @@ func (d *Doc) validate() []fieldErr {
 		bad("end", "the frame range %d..%d must hold 1 to %d frames", start, end, MaxFrames)
 	}
 	return errs
+}
+
+// validWeights checks a point's bone weights.
+func validWeights(w map[string]float64, bones map[string]bool, field string, bad func(field, format string, args ...any)) {
+	if len(w) == 0 {
+		bad(field, "weights must name at least one bone; weight a bone 0 to pin the point")
+	}
+	names := make([]string, 0, len(w))
+	for name := range w {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	for _, name := range names {
+		if !bones[name] {
+			bad(field, "no bone of the armature is named %q", name)
+		}
+		if v := w[name]; !(v >= 0) || !finite(v) {
+			bad(field, "bone %q's weight must be >= 0, got %v", name, v)
+		}
+	}
 }
 
 func (m *Modifier) validate() []fieldErr {
@@ -552,6 +602,7 @@ func Format() (*formspec.Format, error) {
 		formspec.Key("pressure", formspec.Num()).Def("1").Note("scales thickness"),
 		formspec.Key("strength", formspec.Num()).Def("1").Note("alpha, 0..1"),
 		formspec.Key("color", formspec.Str()).Note("vertex colour mixed over the stroke's by its alpha"),
+		formspec.Key("weights", formspec.Map(formspec.Num())).Note("bone: weight, normalised; default the stroke's bone, else by distance"),
 	}}
 	root, _, err := formspec.FromStruct(reflect.TypeFor[Doc](), formspec.StructOptions{
 		Name: func(n string) string {
@@ -572,6 +623,19 @@ func Format() (*formspec.Format, error) {
 			"Doc.end":             {Doc: "default the last keyframe"},
 			"Doc.loop":            {Doc: "recorded in the atlas"},
 			"Doc.background":      {Doc: "#rrggbbaa; default transparent"},
+			"Doc.armature":        {Doc: "bones the armature modifier bends strokes with"},
+			"Armature.bones":      {Required: true, Doc: "rest pose"},
+			"Armature.poses":      {Doc: "each bone eases between the keys naming it"},
+			"Bone.name":           {Required: true},
+			"Bone.parent":         {Doc: "an earlier bone"},
+			"Bone.head":           {Required: true, Unit: "px", Type: formspec.Vec(formspec.Num(), 2)},
+			"Bone.tail":           {Required: true, Unit: "px", Type: formspec.Vec(formspec.Num(), 2)},
+			"Pose.frame":          {Required: true},
+			"Pose.easing":         {Default: "linear", Enum: easings, Doc: "to each bone's next key"},
+			"Pose.bones":          {Required: true, Doc: "by bone name"},
+			"BonePose.rotation":   {Unit: "deg", Doc: "clockwise about the head"},
+			"BonePose.location":   {Unit: "px", Type: formspec.Vec(formspec.Num(), 2), Doc: "head, in the parent's axes"},
+			"BonePose.scale":      {Default: "[1,1]", Type: formspec.Vec(formspec.Num(), 2), Doc: "along, across"},
 			"Layer.blend":         {Default: BlendRegular, Enum: blendModes},
 			"Layer.opacity":       {Default: "1"},
 			"Layer.interpolate":   {Doc: "tween strokes whose point counts match the next keyframe's"},
@@ -584,6 +648,7 @@ func Format() (*formspec.Format, error) {
 			"Stroke.fill":         {Doc: "default color"},
 			"Stroke.material":     {Default: MaterialLine, Enum: materials},
 			"Stroke.cap":          {Default: CapRound, Enum: caps},
+			"Stroke.bone":         {Doc: "weight its points to this bone"},
 			"Modifier.type":       {Required: true, Enum: modTypes},
 			"Modifier.mode":       {Doc: "build sequential|concurrent; subdivide simple|smooth; time normal|reverse|fixed|loop|pingpong"},
 			"Modifier.transition": {Doc: "build grow|shrink|fade"},
@@ -619,6 +684,7 @@ func Format() (*formspec.Format, error) {
 		Notes: []string{
 			"Types: s string, b bool, i integer, n number. ! required, =default. Pixels, y down; colours '#rrggbb' or '#rrggbbaa'.",
 			"Layers draw in order, each over the ones before with its blend. Modifiers apply in order; time picks the frame first, wherever it is listed.",
+			"armature (no keys) bends a layer by the bones posed at each frame; list it first, as Grease Pencil does.",
 		},
 		Root:    root,
 		Example: presetExample,

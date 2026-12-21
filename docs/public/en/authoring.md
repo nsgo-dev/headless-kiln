@@ -4753,8 +4753,33 @@ kiln strokes slash.strokes.yaml -scale 0.5 -o slash.png -svg-dir svg -lottie sla
 - A point is `[x, y, pressure, strength]` in pixels from the top left: pressure scales the stroke's `thickness` and strength is its alpha. Lines are round-jointed with `round` or `flat` caps, and `material: fill` or `both` fills the polygon the points close.
 - A layer with `interpolate: true` tweens each stroke toward the same stroke of the next keyframe when their point counts match; the others hold.
 - Modifiers run in order on every frame, as Grease Pencil's do: `build` draws strokes on, erases them or fades them over `length` frames after each keyframe (or after `startFrame`, so tweens do not restart it); `noise` wobbles them and changes every `step` frames, like drawings on twos; `time` loops, reverses or ping-pongs the keyframes a layer shows.
+- Bones bend cut-out and line-art characters as Grease Pencil's armature does. The file's `armature` lists `bones` in rest pose, each from `head` to `tail` and following its `parent`, and `poses` on the file's frames turn them clockwise by `rotation` degrees about the head, move the head by `location` in the parent's axes and stretch them by `scale`, each bone easing between the keys that name it. A layer's `armature` modifier, listed first, moves every point by the bones weighted on it: the point's own `weights`, else all on its stroke's `bone`, else automatically by distance, 1 / (1 + d²)² for a point d pixels from each bone at rest, so bones blend only near their joints. A `time` modifier changes the drawings a layer shows but not the pose.
+
+<!-- kiln: arm.strokes.yaml -->
+```yaml
+version: 1
+width: 128
+height: 64
+end: 12
+armature:
+  bones:
+    - {name: upper, head: [16, 56], tail: [64, 56]}
+    - {name: fore, parent: upper, head: [64, 56], tail: [104, 56]}
+  poses:
+    - {frame: 1, easing: ease-in-out, bones: {fore: {}}}
+    - {frame: 12, bones: {fore: {rotation: -90}}}
+layers:
+  - name: arm
+    modifiers: [{type: armature}]
+    frames:
+      - frame: 1
+        strokes:
+          - {thickness: 6, points: [[16, 56], [40, 56], [56, 56], [64, 56], [72, 56], [88, 56], [104, 56]]}
+          - {thickness: 3, bone: fore, points: [[100, 50], [108, 56], [100, 62]]}
+```
+
 - Frames render in pure Go, the same on every machine of an architecture, into `kiln smokesim`'s flipbook layout and atlas. SVG frames approximate per-point strength by each stroke's mean.
-- `-lottie` writes the animation as vectors for lottie-web, lottie-android, lottie-ios and the engines' Lottie players: each keyframe is a shape layer, tweens are eased path, width and colour keys, and `build` becomes trim paths that draw strokes on or erase them, and opacity for `fade`. A Lottie stroke has one width, so each stroke is as wide as its thickness at its mean pressure and as opaque as its mean strength. Lottie cannot express noise that changes or `time`, so a layer with them is written frame by frame as still shapes, which the result's `lottieNotes` name, as it does the subtract and divide blends written as difference and color dodge.
+- `-lottie` writes the animation as vectors for lottie-web, lottie-android, lottie-ios and the engines' Lottie players: each keyframe is a shape layer, tweens are eased path, width and colour keys, strokes bent by moving bones are keyed at every frame, and `build` becomes trim paths that draw strokes on or erase them, and opacity for `fade`. A Lottie stroke has one width, so each stroke is as wide as its thickness at its mean pressure and as opaque as its mean strength. Lottie cannot express noise that changes or `time`, so a layer with them is written frame by frame as still shapes, which the result's `lottieNotes` name, as it does the subtract and divide blends written as difference and color dodge.
 - `-nsgo` writes the last frame as an NSGo Game 2D scene of vectors at the file's size, a scene layer per layer: each fill is a `polygon2d` and each line a `line2d` drawn after it, whose `widthCurve` puts each point's pressure at its fraction of the line's length so it tapers as the raster does, and whose `gradient` carries strength and vertex colours. Lines have round joints and round or flat caps, cyclic strokes are closed, and a stroke of one point is a round `polygon2d` dot. NSGo Game 2D layers have no blend modes and do not apply a layer's opacity to these objects ([nsgo-game#4245](https://github.com/nsgo-dev/nsgo-game/issues/4245)), so blends are written as regular and opacity goes into each stroke's colours, which the result's `nsgoNotes` name; translucent strokes darken where their triangles or other strokes overlap, and a self-crossing fill is triangulated as drawn rather than by the nonzero rule. The scene is a still: the flipbook and `-lottie` carry the animation.
 
 ### Bullet patterns

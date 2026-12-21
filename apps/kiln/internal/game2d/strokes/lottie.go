@@ -89,11 +89,24 @@ func (l *Layer) shell(label string, from, to float64) lottie.Layer {
 
 // keyStrokes is a keyframe's strokes after the modifiers that do not change with time; Build is left to trim paths.
 func (d *Doc) keyStrokes(l *Layer, k *Keyframe) []estroke {
+	r := d.layerRig(l)
 	ss := make([]estroke, len(k.Strokes))
 	for i := range k.Strokes {
-		ss[i] = newStroke(&k.Strokes[i])
+		ss[i] = newStroke(&k.Strokes[i], r)
 	}
-	ctx := modCtx{doc: d, frame: k.Frame, t: float64(k.Frame), key: k.Frame}
+	ctx := modCtx{doc: d, frame: k.Frame, t: float64(k.Frame), key: k.Frame, rig: r}
+	for _, m := range l.Modifiers {
+		if m.Type != ModTime && m.Type != ModBuild {
+			ss = m.apply(ss, ctx)
+		}
+	}
+	return ss
+}
+
+// sampledStrokes is keyframe ki of l at document frame n as the raster draws it, tweened and posed, but before Build, which is left to trim paths.
+func (d *Doc) sampledStrokes(l *Layer, ki, n int, r *rig) []estroke {
+	ss := tweened(l, ki, float64(n), r)
+	ctx := modCtx{doc: d, frame: n, t: float64(n), key: l.Frames[ki].Frame, rig: r}
 	for _, m := range l.Modifiers {
 		if m.Type != ModTime && m.Type != ModBuild {
 			ss = m.apply(ss, ctx)
@@ -105,6 +118,8 @@ func (d *Doc) keyStrokes(l *Layer, k *Keyframe) []estroke {
 // lottieKeys writes each keyframe of l as a shape layer, or returns why l must be written frame by frame.
 func (d *Doc) lottieKeys(l *Layer, label string) ([]lottie.Layer, string) {
 	var builds []Modifier
+	r := d.layerRig(l)
+	posed := false
 	for _, m := range l.Modifiers {
 		switch {
 		case m.Type == ModTime:
@@ -113,6 +128,8 @@ func (d *Doc) lottieKeys(l *Layer, label string) ([]lottie.Layer, string) {
 			return nil, "its noise modifier changes the strokes every few frames"
 		case m.Type == ModBuild:
 			builds = append(builds, m)
+		case m.Type == ModArmature && r != nil && r.moves():
+			posed = true
 		}
 	}
 	var out []lottie.Layer
@@ -127,11 +144,28 @@ func (d *Doc) lottieKeys(l *Layer, label string) ([]lottie.Layer, string) {
 			continue
 		}
 		ss := d.keyStrokes(l, key)
-		tw := tween{targets: make([]*estroke, len(ss))}
-		if l.Interpolate && ki+1 < len(l.Frames) {
+		tws := make([]*strokeTween, len(ss))
+		switch {
+		case posed:
+			// The bones bend the strokes differently at every frame, so each stroke is keyed at every frame it shows, as the raster draws it there.
+			samples := make([][]estroke, 0, to-from+1)
+			for n := from; n <= to; n++ {
+				samples = append(samples, d.sampledStrokes(l, ki, n, r))
+			}
+			for i := range ss {
+				keys := make([]strokeKey, len(samples))
+				for k, sm := range samples {
+					if len(sm) != len(ss) || len(sm[i].pts) != len(ss[i].pts) {
+						return nil, "its modifiers give a posed stroke different point counts at different frames"
+					}
+					keys[k] = strokeKey{t: d.lt(float64(from + k)), e: &sm[i], ease: lottie.Linear}
+				}
+				tws[i] = &strokeTween{keys: keys, sampled: true}
+			}
+		case l.Interpolate && ki+1 < len(l.Frames):
 			next := &l.Frames[ki+1]
 			ns := d.keyStrokes(l, next)
-			tw.t0, tw.t1, tw.ease = d.lt(float64(key.Frame)), d.lt(float64(next.Frame)), lottieEase[l.Easing]
+			t0, t1 := d.lt(float64(key.Frame)), d.lt(float64(next.Frame))
 			for i := range min(len(key.Strokes), len(next.Strokes)) {
 				if len(key.Strokes[i].Points) != len(next.Strokes[i].Points) {
 					continue
@@ -139,13 +173,13 @@ func (d *Doc) lottieKeys(l *Layer, label string) ([]lottie.Layer, string) {
 				if len(ss[i].pts) != len(ns[i].pts) {
 					return nil, "its modifiers give a tweened stroke different point counts at the two keyframes"
 				}
-				tw.targets[i] = &ns[i]
+				tws[i] = &strokeTween{keys: []strokeKey{{t: t0, e: &ss[i], ease: lottieEase[l.Easing]}, {t: t1, e: &ns[i]}}}
 			}
 		}
 		trims := d.buildTrims(builds, ss, key.Frame, from, to)
 		layer := l.shell(fmt.Sprintf("%s@%d", label, key.Frame), d.lt(float64(from)), d.lt(float64(to)))
 		for i := len(ss) - 1; i >= 0; i-- {
-			if g, ok := strokeGroup(&ss[i], tw.at(i), trims[i]); ok {
+			if g, ok := strokeGroup(&ss[i], tws[i], trims[i]); ok {
 				layer.Shapes = append(layer.Shapes, g)
 			}
 		}
@@ -185,46 +219,64 @@ func (d *Doc) lottieFrames(l *Layer, label string) []lottie.Layer {
 	return out
 }
 
-// tween is a keyframe's interpolation toward the next: each stroke's target, nil when it holds, from Lottie frame t0 to t1.
-type tween struct {
-	targets []*estroke
-	t0, t1  float64
-	ease    lottie.Ease
-}
-
+// strokeTween animates a stroke through its keys: a tween toward the same stroke of the next keyframe, or with sampled a key at every frame a posed stroke shows, linear between them.
 type strokeTween struct {
-	to     *estroke
-	t0, t1 float64
-	ease   lottie.Ease
+	keys    []strokeKey
+	sampled bool
 }
 
-func (t tween) at(i int) *strokeTween {
-	if t.targets[i] == nil {
-		return nil
-	}
-	return &strokeTween{t.targets[i], t.t0, t.t1, t.ease}
+// strokeKey is a stroke's state at Lottie frame t, eased to the next key by ease.
+type strokeKey struct {
+	t    float64
+	e    *estroke
+	ease lottie.Ease
 }
 
-// vec is a static vector, or with tw the vector tweened from a to b.
-func (tw *strokeTween) vec(a, b []float64) lottie.Prop {
-	if tw == nil || slices.Equal(a, b) {
-		return lottie.Vector(a...)
+// animated keys vals, one per key of ks (a single key for a still stroke), with static writing a value that does not change and path, for a path, turning values into its vertices. Sampled keys that the line between their neighbours already passes through are dropped, and so are runs of equal keys at either end. A value that never changes is static, but a tween's path stays keyed, as it always has been.
+func animated(ks []strokeKey, sampled bool, vals [][]float64, static func([]float64) lottie.Prop, path func([]float64) *lottie.Bezier) lottie.Prop {
+	keep := make([]int, len(ks))
+	for i := range keep {
+		keep[i] = i
 	}
-	return lottie.Prop{Keys: []lottie.Keyframe{{Time: tw.t0, Values: a, Ease: tw.ease}, {Time: tw.t1, Values: b}}}
-}
-
-func (tw *strokeTween) scalar(a, b float64) lottie.Prop {
-	if tw == nil || a == b {
-		return lottie.Value(a)
+	if sampled {
+		keep = keep[:1]
+		for k := 1; k < len(ks)-1; k++ {
+			i, j := keep[len(keep)-1], k+1
+			u := (ks[k].t - ks[i].t) / (ks[j].t - ks[i].t)
+			on := true
+			for c := range vals[k] {
+				on = on && math.Abs(lerp(vals[i][c], vals[j][c], u)-vals[k][c]) <= 1e-6
+			}
+			if !on {
+				keep = append(keep, k)
+			}
+		}
+		keep = append(keep, len(ks)-1)
+		// Lottie holds the first and last keys' values beyond them, so a run of equal keys at either end needs only its inner key.
+		for len(keep) > 1 && slices.Equal(vals[keep[0]], vals[keep[1]]) {
+			keep = keep[1:]
+		}
+		for len(keep) > 1 && slices.Equal(vals[keep[len(keep)-1]], vals[keep[len(keep)-2]]) {
+			keep = keep[:len(keep)-1]
+		}
 	}
-	return lottie.Prop{Keys: []lottie.Keyframe{{Time: tw.t0, Values: []float64{a}, Ease: tw.ease}, {Time: tw.t1, Values: []float64{b}}}}
-}
-
-func (tw *strokeTween) path(a, b lottie.Bezier) lottie.Prop {
-	if tw == nil {
-		return lottie.ShapeValue(a)
+	same := true
+	for _, k := range keep {
+		same = same && slices.Equal(vals[k], vals[0])
 	}
-	return lottie.Prop{Keys: []lottie.Keyframe{{Time: tw.t0, Shape: &a, Ease: tw.ease}, {Time: tw.t1, Shape: &b}}}
+	if len(keep) == 1 || same && (path == nil || sampled) {
+		return static(vals[0])
+	}
+	keys := make([]lottie.Keyframe, len(keep))
+	for n, k := range keep {
+		keys[n] = lottie.Keyframe{Time: ks[k].t, Ease: ks[k].ease}
+		if path != nil {
+			keys[n].Shape = path(vals[k])
+		} else {
+			keys[n].Values = vals[k]
+		}
+	}
+	return lottie.Prop{Keys: keys}
 }
 
 // rgb is a colour as Lottie's [r, g, b, a] from 0 to 1, opaque: Lottie players take alpha from the style's opacity.
@@ -260,44 +312,76 @@ func styleOf(e *estroke) style {
 	}
 }
 
-func points(e *estroke) [][2]float64 {
-	out := make([][2]float64, len(e.pts))
-	for i, p := range e.pts {
-		out[i] = [2]float64{p.x, p.y}
-	}
-	return out
-}
-
-// strokeGroup is a stroke as a Lottie group, tweened by tw and trimmed by tr when they are not nil; ok is false when it draws nothing.
+// strokeGroup is a stroke as a Lottie group, animated by tw and trimmed by tr when they are not nil; ok is false when it draws nothing.
 func strokeGroup(e *estroke, tw *strokeTween, tr *trimAnim) (lottie.Group, bool) {
 	if len(e.pts) == 0 {
 		return lottie.Group{}, false
 	}
-	to := e
+	ks, sampled := []strokeKey{{e: e}}, false
 	if tw != nil {
-		to = tw.to
+		ks, sampled = tw.keys, tw.sampled
 	}
-	a, b := styleOf(e), styleOf(to)
+	sts := make([]style, len(ks))
+	for k := range ks {
+		sts[k] = styleOf(ks[k].e)
+	}
+	most := func(v func(style) float64) float64 {
+		m := math.Inf(-1)
+		for _, s := range sts {
+			m = max(m, v(s))
+		}
+		return m
+	}
+	vec := func(v func(strokeKey, style) []float64) lottie.Prop {
+		vals := make([][]float64, len(ks))
+		for k := range ks {
+			vals[k] = v(ks[k], sts[k])
+		}
+		return animated(ks, sampled, vals, func(v []float64) lottie.Prop { return lottie.Vector(v...) }, nil)
+	}
+	scalar := func(v func(style) float64) lottie.Prop {
+		vals := make([][]float64, len(ks))
+		for k := range ks {
+			vals[k] = []float64{v(sts[k])}
+		}
+		return animated(ks, sampled, vals, func(v []float64) lottie.Prop { return lottie.Value(v[0]) }, nil)
+	}
 	_, length := arcLengths(e.pts, e.cyclic)
 	var items []lottie.Shape
 	if length == 0 {
 		// A dot: the raster draws a round point as wide as the stroke there.
-		if !e.line || max(a.dot, b.dot) == 0 {
+		if !e.line || most(func(s style) float64 { return s.dot }) == 0 {
 			return lottie.Group{}, false
 		}
-		p, q := e.pts[0], to.pts[0]
-		items = append(items, lottie.Ellipse{Position: tw.vec([]float64{p.x, p.y}, []float64{q.x, q.y}), Size: tw.vec([]float64{a.dot, a.dot}, []float64{b.dot, b.dot})})
+		items = append(items, lottie.Ellipse{
+			Position: vec(func(k strokeKey, _ style) []float64 { return []float64{k.e.pts[0].x, k.e.pts[0].y} }),
+			Size:     vec(func(_ strokeKey, s style) []float64 { return []float64{s.dot, s.dot} }),
+		})
 		if tr != nil && tr.trims {
 			items = append(items, tr.trim())
 		}
-		items = append(items, lottie.Fill{Color: tw.vec(a.color, b.color), Opacity: tw.scalar(a.opacity, b.opacity)})
+		items = append(items, lottie.Fill{Color: vec(func(_ strokeKey, s style) []float64 { return s.color }), Opacity: scalar(func(s style) float64 { return s.opacity })})
 	} else {
-		line := e.line && max(a.width, b.width) > 0 && max(a.opacity, b.opacity) > 0
-		fill := e.filled && len(e.pts) >= 3 && max(a.fillOpacity, b.fillOpacity) > 0
+		line := e.line && most(func(s style) float64 { return s.width }) > 0 && most(func(s style) float64 { return s.opacity }) > 0
+		fill := e.filled && len(e.pts) >= 3 && most(func(s style) float64 { return s.fillOpacity }) > 0
 		if !line && !fill {
 			return lottie.Group{}, false
 		}
-		items = append(items, lottie.Path{Shape: tw.path(lottie.Polyline(points(e), e.cyclic), lottie.Polyline(points(to), e.cyclic))})
+		verts := make([][]float64, len(ks))
+		for k := range ks {
+			for _, p := range ks[k].e.pts {
+				verts[k] = append(verts[k], p.x, p.y)
+			}
+		}
+		bezier := func(v []float64) *lottie.Bezier {
+			pts := make([][2]float64, len(v)/2)
+			for i := range pts {
+				pts[i] = [2]float64{v[2*i], v[2*i+1]}
+			}
+			b := lottie.Polyline(pts, e.cyclic)
+			return &b
+		}
+		items = append(items, lottie.Path{Shape: animated(ks, sampled, verts, func(v []float64) lottie.Prop { return lottie.ShapeValue(*bezier(v)) }, bezier)})
 		if tr != nil && tr.trims {
 			items = append(items, tr.trim())
 		}
@@ -307,10 +391,15 @@ func strokeGroup(e *estroke, tw *strokeTween, tr *trimAnim) (lottie.Group, bool)
 			if e.flatCap && !e.cyclic {
 				c = lottie.CapButt
 			}
-			items = append(items, lottie.Stroke{Color: tw.vec(a.color, b.color), Opacity: tw.scalar(a.opacity, b.opacity), Width: tw.scalar(a.width, b.width), Cap: c})
+			items = append(items, lottie.Stroke{
+				Color:   vec(func(_ strokeKey, s style) []float64 { return s.color }),
+				Opacity: scalar(func(s style) float64 { return s.opacity }),
+				Width:   scalar(func(s style) float64 { return s.width }),
+				Cap:     c,
+			})
 		}
 		if fill {
-			items = append(items, lottie.Fill{Color: tw.vec(a.fill, b.fill), Opacity: tw.scalar(a.fillOpacity, b.fillOpacity)})
+			items = append(items, lottie.Fill{Color: vec(func(_ strokeKey, s style) []float64 { return s.fill }), Opacity: scalar(func(s style) float64 { return s.fillOpacity })})
 		}
 	}
 	g := lottie.Group{Items: items, Transform: lottie.Identity(100)}
