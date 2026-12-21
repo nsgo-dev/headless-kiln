@@ -397,6 +397,12 @@ func (d *Doc) validate() []fieldErr {
 			}
 		}
 	}
+	if d.Armature != nil {
+		// defaults runs the range on to the last pose as well, so a far-off pose must meet the same frame limit.
+		for _, p := range d.Armature.Poses {
+			last = max(last, p.Frame)
+		}
+	}
 	if d.Start < 0 || d.End < 0 {
 		bad("start", "start and end must be >= 0")
 	}

@@ -68,7 +68,9 @@ func (a *Armature) validate(bad func(field, format string, args ...any)) {
 	}
 	for pi, p := range a.Poses {
 		pp := fmt.Sprintf("armature.poses[%d]", pi)
-		if pi > 0 && p.Frame <= a.Poses[pi-1].Frame {
+		if p.Frame < 1 {
+			bad(pp+".frame", "a pose's frame must be >= 1, got %d", p.Frame)
+		} else if pi > 0 && p.Frame <= a.Poses[pi-1].Frame {
 			bad(pp+".frame", "poses must be in increasing frame order, got %d after %d", p.Frame, a.Poses[pi-1].Frame)
 		}
 		if p.Easing != "" && !oneOf(p.Easing, easings) {
@@ -197,6 +199,18 @@ func (r *rig) moves() bool {
 			if first == nil {
 				first = &o
 			} else if o != *first {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// posed reports whether any pose moves a bone from its rest pose.
+func (r *rig) posed() bool {
+	for _, p := range r.arm.Poses {
+		for _, bp := range p.Bones {
+			if offsetOf(bp) != rig2d.NoOffset {
 				return true
 			}
 		}
