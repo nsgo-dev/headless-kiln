@@ -249,9 +249,12 @@ func AddFaceShapes(b *scenemodel.Built, sets []string) ([]scenecore3.AddedShape,
 	return addFaceShapes(b, sets, 0)
 }
 
-// AddRiggedFaceShapes adds the preset sets as AddFaceShapes does to a character kiln rig rigged, which faces +Z by construction, so the face is looked for on its +Z side alone rather than on the side whose profile stands out most, which hair or a bun at the back can win on a head without a modelled nose.
-func AddRiggedFaceShapes(b *scenemodel.Built, sets []string) ([]scenecore3.AddedShape, *FaceLandmarks, error) {
-	return addFaceShapes(b, sets, 1)
+// AddRiggedFaceShapes adds the preset sets as AddFaceShapes does to a rigged character whose facing is known, front being +1 when it faces +Z, as kiln rig turns every character it rigs, or -1 when it faces -Z, so the face is looked for on that side alone rather than on the side whose profile stands out most, which hair or a bun at the back can win on a head without a modelled nose.
+func AddRiggedFaceShapes(b *scenemodel.Built, sets []string, front float64) ([]scenecore3.AddedShape, *FaceLandmarks, error) {
+	if front != 1 && front != -1 {
+		return nil, nil, fmt.Errorf("the face's side is +1 for +Z or -1 for -Z, got %g", front)
+	}
+	return addFaceShapes(b, sets, front)
 }
 
 // addFaceShapes is AddFaceShapes with the face's side fixed by front, +1 for +Z, or found when it is 0.
