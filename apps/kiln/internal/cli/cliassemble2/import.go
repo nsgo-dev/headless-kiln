@@ -31,8 +31,8 @@ import (
 
 var ImportCommand = &Command{
 	Name:    "import",
-	Args:    "<model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.vox|.ply|.map|.vrm>",
-	Summary: "Import an external 3D model (.glb, .gltf, .obj, .stl, or .fbx, USD .usda/.usdz, Collada .dae, MagicaVoxel .vox, .ply mesh, Quake/Valve 220 .map level or VRM 0.x/1.0 .vrm avatar converted to a .glb beside it) into a ready-to-render NSGo Game *.scene.yaml with an auto-framed camera, lighting and a fading floor, for its own materials or, with -look toon, cel shading; a .map's entities become objects that kiln export -o <file>.map writes back, and a .vrm's expressions become morph targets named for them and its springs a VRMC_springBone setup that kiln vrm writes back",
+	Args:    "<model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.vox|.ply|.map|.vrm>",
+	Summary: "Import an external 3D model (.glb, .gltf, .obj, .stl, or .fbx, USD .usda/.usdz, Collada .dae, Alembic .abc cache, MagicaVoxel .vox, .ply mesh, Quake/Valve 220 .map level or VRM 0.x/1.0 .vrm avatar converted to a .glb beside it) into a ready-to-render NSGo Game *.scene.yaml with an auto-framed camera, lighting and a fading floor, for its own materials or, with -look toon, cel shading; a .map's entities become objects that kiln export -o <file>.map writes back, and a .vrm's expressions become morph targets named for them and its springs a VRMC_springBone setup that kiln vrm writes back",
 	Define:  defineImport,
 }
 
@@ -64,12 +64,12 @@ func defineImport(a *App, fs *flag.FlagSet) func(args []string) error {
 	climesh.DefineMapScale(fs, &mapScale)
 	return func(args []string) error {
 		if len(args) != 1 {
-			return clicore.Usagef("import takes one model file (.glb, .gltf, .obj, .stl, .fbx, .usda, .usdz, .dae, .vox, .ply, .map or .vrm), got %d arguments", len(args))
+			return clicore.Usagef("import takes one model file (.glb, .gltf, .obj, .stl, .fbx, .usda, .usdz, .dae, .abc, .vox, .ply, .map or .vrm), got %d arguments", len(args))
 		}
 		modelPath := args[0]
 		ext := strings.ToLower(filepath.Ext(modelPath))
 		if !clicore.IsMeshModel(modelPath) && !climesh.IsVRM(modelPath) {
-			return clicore.Usagef("model %q must end with .glb, .gltf, .obj, .stl, .fbx, .usda, .usdz, .usd, .dae, .vox, .ply, .map or .vrm", modelPath)
+			return clicore.Usagef("model %q must end with .glb, .gltf, .obj, .stl, .fbx, .usda, .usdz, .usd, .dae, .abc, .vox, .ply, .map or .vrm", modelPath)
 		}
 		mapOpts, err := climesh.MapScaleOptions(fs, modelPath, mapScale)
 		if err != nil {
@@ -121,7 +121,7 @@ func defineImport(a *App, fs *flag.FlagSet) func(args []string) error {
 		var voxRep *sceneboids.VoxReport
 		var plyRep *scenelighting.PLYReport
 		var mapRep *scenepagoda.MapReport
-		var usdRep, daeRep *sceneimport.Report
+		var usdRep, daeRep, abcRep *sceneimport.Report
 		var vrmRep *scenelod.VRMImportReport
 		if climesh.IsMap(absModel) {
 			// As for a .vox, the scene draws the .map converted to <model>.map.glb beside it.
@@ -183,11 +183,14 @@ func defineImport(a *App, fs *flag.FlagSet) func(args []string) error {
 			}
 			absModel += ".glb"
 			vrmRep = &rep
-		} else if climesh.IsUSD(absModel) || climesh.IsCollada(absModel) {
-			// As for an .fbx, the scene draws the USD or Collada file converted to <model>.<ext>.glb beside it.
+		} else if climesh.IsUSD(absModel) || climesh.IsCollada(absModel) || climesh.IsAlembic(absModel) {
+			// As for an .fbx, the scene draws the USD, Collada or Alembic file converted to <model>.<ext>.glb beside it; an Alembic cache, which carries no unit or up axis, is then placed by -unit and -up.
 			convert, rep := climesh.ConvertColladaFile, &daeRep
-			if climesh.IsUSD(absModel) {
+			switch {
+			case climesh.IsUSD(absModel):
 				convert, rep = climesh.ConvertUSDFile, &usdRep
+			case climesh.IsAlembic(absModel):
+				convert, rep = climesh.ConvertAlembicFile, &abcRep
 			}
 			glb, r, err := convert(absModel)
 			if err != nil {
@@ -242,6 +245,7 @@ layers:
 			USD:        usdRep,
 			Collada:    daeRep,
 			VRM:        vrmRep,
+			Alembic:    abcRep,
 		}
 		if vrmRep != nil {
 			doc.Diagnostics = append(doc.Diagnostics, VRMDroppedDiagnostics(modelPath, vrmRep.Dropped)...)
