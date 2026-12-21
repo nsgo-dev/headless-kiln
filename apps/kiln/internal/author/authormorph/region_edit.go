@@ -726,6 +726,7 @@ func (b *rgnBuffer) write(p *rgnPart, idx []uint32, hasNorm bool) error {
 	if hadTan {
 		minsRefreshTangents(m)
 	}
+	// A coarser detail level's own morph targets are not rebuilt on its edited mesh, as NSGo Game offers no way to give a level its own (https://github.com/nsgo-dev/nsgo-game/issues/4080).
 	if p.lod || p.d == nil {
 		return nil
 	}
