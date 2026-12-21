@@ -11,7 +11,7 @@ Every `kiln mesh…` command, with its usage line and flags: the procedural mesh
 
 ## kiln mesh
 
-Run geometry modifiers (repair, weld, Loop subdivision, mirror, Taubin smoothing, taper, twist, bend, lattice, cast, wave, shear, stretch, displace, shrinkwrap, solidify, array, QEM decimation, LOD chains, auto-UV unwrap, edge-split, weighted-normal, center, ground, normalize-size) and export to .glb, which keeps skins, vertex colours and PBR maps, or .obj, .stl, .3mf, .step, .fbx or USD, which warn about what they drop.
+Run geometry modifiers (repair, weld, Loop subdivision, mirror, Taubin smoothing, taper, twist, bend, lattice, cast, wave, shear, stretch, displace, shrinkwrap, solidify, array, QEM decimation, LOD chains, auto-UV unwrap, edge-split, weighted-normal, center, ground, normalize-size) and export to .glb, which keeps skins, vertex colours and PBR maps, or .obj, .stl, .ply, .3mf, .step, .fbx, .dae or USD, which warn about what they drop.
 
 ```sh
 kiln mesh [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
@@ -19,8 +19,8 @@ kiln mesh [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-add-shape name=file` |  | add a morph target name=file (repeatable) that moves each vertex to where file, the model deformed with the same meshes and vertices (such as a kiln mesh -bend output or a posed copy from another tool), holds it at rest, before the other modifiers, so decimation and -lods carry it; needs a .glb, .fbx, .usda or .usdz output |
-| `-add-shapes sets` |  | add preset morph target sets, comma-separated: visemes (the 15 Oculus viseme\_ shapes) and arkit (ARKit's 52 blend shapes), generated procedurally on the face found on the model's head (Y up, facing +Z or -Z), and body (character-creator sliders body\_weight, body\_muscle, body\_height\_torso, body\_chest, body\_hips, body\_waist, body\_shoulders, body\_arm\_length, body\_leg\_length and body\_belly) generated from the skin weights of a rigged humanoid model file whose bones kiln retargetmap maps, the length sliders with bone offsets in -json and -body-offsets; after any -add-shape and before the other modifiers; approximations for an artist to refine; needs a .glb, .fbx, .usda or .usdz output |
+| `-add-shape name=file` |  | add a morph target name=file (repeatable) that moves each vertex to where file, the model deformed with the same meshes and vertices (such as a kiln mesh -bend output or a posed copy from another tool), holds it at rest, before the other modifiers, so decimation and -lods carry it; needs a .glb, .fbx, .dae, .usda or .usdz output |
+| `-add-shapes sets` |  | add preset morph target sets, comma-separated: visemes (the 15 Oculus viseme\_ shapes) and arkit (ARKit's 52 blend shapes), generated procedurally on the face found on the model's head (Y up, facing +Z or -Z), and body (character-creator sliders body\_weight, body\_muscle, body\_height\_torso, body\_chest, body\_hips, body\_waist, body\_shoulders, body\_arm\_length, body\_leg\_length and body\_belly) generated from the skin weights of a rigged humanoid model file whose bones kiln retargetmap maps, the length sliders with bone offsets in -json and -body-offsets; after any -add-shape and before the other modifiers; approximations for an artist to refine; needs a .glb, .fbx, .dae, .usda or .usdz output |
 | `-array count` |  | instance each visible part count times (>= 2) merged into the part, linearly (-array-offset) or radially (-array-radial) |
 | `-array-offset x,y,z` |  | with -array, per-copy linear translation x,y,z in metres (defaults to X bounding extent when omitted without -array-radial) |
 | `-array-radial axis:degrees` |  | with -array, per-copy rotation around axis:degrees (e.g. y:60 with -array 6 places 6 copies around 360 degrees) |
@@ -55,7 +55,7 @@ kiln mesh [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 | `-model-clips mode` | `keep` | mode for the glTF animations the models carry: keep writes them into a .glb, drop leaves them out |
 | `-normalize-height metres` |  | uniformly scale geometry so its height (Y extent) equals metres, however wide its arms or props reach (excludes -normalize-size) |
 | `-normalize-size metres` |  | uniformly scale geometry so its largest dimension equals metres |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-processed.glb, or out/\<name>-lods/\<name>.glb with -lods); with -lods also a directory for \<name>.glb |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-processed.glb, or out/\<name>-lods/\<name>.glb with -lods); with -lods also a directory for \<name>.glb |
 | `-only ids` |  | comma-separated object ids (and descendants) to process from a scene file |
 | `-parts-keep-surface` |  | with -face-parts, -hair-parts and -hair-from mesh, keep the model's own painted face and textured hair: the head template is only fitted, to place the hair's chains, which are traced along the model's locks as -hair-from mesh traces them, join the rig under the Head joint with their colliders and spring setup, and weight the model's hair to the lock nearest each vertex; the -add-shapes sets move the painted face as without -face-parts |
 | `-protect regions` |  | semicolon-separated regions whose detail decimation keeps finer, each a preset or x,y,z,radius in metres in world coordinates after -repair, -subdivide, -mirror, -smooth, -taper, -twist and -bend have moved the geometry, optionally followed by :weight above 1 (default 3), the factor the region's quadric error is stretched by. Presets: head, a sphere around the top of an upright character; and, from the humanoid landmarks kiln rig fits (a character standing along +Y, facing +Z or -Z), face, hands (both, wrist to fingertips) and character (head, face and hands). E.g. character, head:4;0,0.9,0.1,0.15 |
@@ -82,9 +82,9 @@ kiln mesh [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 | `-toon-lines strength` |  | with -toon, the strength (0-1) of ink painted into the clothes' base colour along folds and hems |
 | `-toon-ring strength` | `0.6` | with -toon, the strength (0-1) of the hair's angel ring, a toon strand highlight that rings the crown and moves with the view |
 | `-twist axis:degrees` |  | twist geometry smoothly around axis:degrees (e.g. y:90) |
-| `-unit unit` |  | length unit of an .stl, .obj, .3mf, .step or .fbx output: m, cm, mm or in (default mm for .stl and .3mf, m for .obj, .step and .fbx) |
+| `-unit unit` |  | length unit of an .stl, .obj, .ply, .3mf, .step or .fbx output: m, cm, mm or in (default mm for .stl and .3mf, m for .obj, .ply, .step and .fbx) |
 | `-unwrap-uv` |  | generate non-overlapping planar UV charts and replace UVs/UV2s; refused on parts whose material samples texture maps through UVs |
-| `-up axis` |  | up axis of an .stl or .obj output: y or z (default z for .stl, as slicers expect, and y for .obj) |
+| `-up axis` |  | up axis of an .stl, .obj or .ply output: y or z (default z for .stl, as slicers expect, and y for .obj and .ply) |
 | `-uv-size texels` | `1024` | with -unwrap-uv, scale the UV charts to fill the UV square and keep 8 texels between them for a texture of texels per side, a power of two from 64 to 4096, whatever the size of the model |
 | `-visible-eyes heights` | `1.7` | with -visible-from playbounds or navmesh, the comma-separated eye heights in metres above the floor viewpoints stand at |
 | `-visible-from source` |  | remove the triangles no viewpoint of source sees, rendering a triangle-ID cube map from each on the CPU (repeatable, a triangle is kept when any source keeps it): cameras (the scene's cameras at rest), playbounds (the floors kiln playbounds finds the player reaches from the largest walkable region), navmesh or navmesh:\<file.json> (every floor of the navigation mesh kiln navmesh builds or wrote), both sampled every -visible-spacing at -visible-eyes; x,y,z;x,y,z;... or a file of points (JSON \[\[x,y,z\],...\] or one x,y,z per line); or ground or ground:\<y>, a plane no viewpoint goes below (default the model's lowest point), which removes the faces turned down at or below it |
@@ -18735,7 +18735,7 @@ kiln meshdeform [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-fps rate` | `30` | sample rate of the -anim bake in frames per second (1-240) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz (default out/\<name>-meshdeform.glb); -anim writes .glb, .fbx, .usda or .usdz |
+| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-meshdeform.glb); -anim writes .glb, .fbx, .dae, .usda or .usdz |
 | `-strength factor` | `1` | blend factor in \[0, 1\] between the input and the full deformation |
 | `-vgroup channel` |  | limit the deformation by a per-vertex weight channel: joint:\<name> (that joint's skin weights) or color:r\|g\|b\|a (a COLOR\_0 channel) |
 

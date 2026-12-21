@@ -26,6 +26,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportcamera"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportdae"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportfbx"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmesh"
@@ -38,11 +39,11 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// exportCommand exports a built 3D scene (and optional timeline cutscenes or posed frame) to .glb, .obj, .stl, .3mf, .step, .fbx, .usda, .usdz or an Alembic .abc geometry cache.
+// exportCommand exports a built 3D scene (and optional timeline cutscenes or posed frame) to .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdz or an Alembic .abc geometry cache.
 var ExportCommand = &cliassemble2.Command{
 	Name:    "export",
 	Args:    "<scene.yaml>",
-	Summary: "Export a 3D scene (and one or more timeline cutscenes as named glTF clips, or a posed frame) to .glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz, or one clip to an Alembic .abc geometry cache, or its convex meshes as the brushes of a Valve 220 .map TrenchBroom opens, or a scene or model as a Minecraft Bedrock .geo.json entity of cubes with its texture, animations and Blockbench .bbmodel, or as a Unity, Unreal, Godot or NSGo Game level of its prototypes",
+	Summary: "Export a 3D scene (and one or more timeline cutscenes as named glTF clips, or a posed frame) to .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz, or one clip to an Alembic .abc geometry cache, or its convex meshes as the brushes of a Valve 220 .map TrenchBroom opens, or a scene or model as a Minecraft Bedrock .geo.json entity of cubes with its texture, animations and Blockbench .bbmodel, or as a Unity, Unreal, Godot or NSGo Game level of its prototypes",
 	Define:  defineExport,
 }
 
@@ -69,6 +70,7 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		eventsRM   string
 		importFor  string
 		cameras    bool
+		plyASCII   bool
 		focusOn    string
 		seqFor     string
 		usdMat     string
@@ -82,16 +84,17 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	)
 	fs.StringVar(&out, "o", "", "output `file` ending in "+clibakemaps.ExportFormatExts+" (default out/<scene name>.glb); an .abc is an Alembic geometry cache of one clip, the -anim cutscene or else the -clip model clip, sampled at -fps into an Xform and a PolyMesh for each mesh part, Y up in metres; a .map is a Valve 220 map of the scene's convex meshes as brushes, textured with their materials' names and UVs, and the objects whose properties carry a classname, as kiln import writes a .map's entities, as entities; a .geo.json is a Minecraft Bedrock entity geometry of a scene or a model file (.glb, .gltf, .fbx, .obj, ...): a bone per node, axis-aligned boxes as cubes and other surfaces as voxel cubes or poly meshes, X mirrored, with <stem>.png and the model's clips as <stem>.animation.json beside it")
 	fbxSmoothing := clibakemaps.DefineFBXSmoothing(fs)
-	fs.Var(&animList, "anim", "timeline cutscene `spec` ([name=]file.cutscene.yaml); repeatable or comma-separated to embed multiple named animation clips into one .glb or .fbx (one animation stack each; a .usda or .usdz writes the one -clip names), or single clip posed via -t/-frame")
+	fs.BoolVar(&plyASCII, "ply-ascii", false, "write a .ply output's body as ASCII text rather than binary little endian")
+	fs.Var(&animList, "anim", "timeline cutscene `spec` ([name=]file.cutscene.yaml); repeatable or comma-separated to embed multiple named animation clips into one .glb, .fbx or .dae (one animation stack or clip each; a .usda or .usdz writes the one -clip names), or single clip posed via -t/-frame")
 	fs.StringVar(&onlyStr, "only", "", "comma-separated object `ids` (and descendants) to export (selection only)")
 	fs.IntVar(&fps, "fps", 30, fmt.Sprintf("cutscene sampling rate `N` in frames per second (%d-%d; needs -anim, except for an .abc, which samples a model clip at it too)", cutscene.MinGLTFExportFPS, cutscene.MaxGLTFExportFPS))
 	fs.Float64Var(&tSec, "t", 0, "pose time in `seconds` before exporting static geometry (needs single -anim; excludes -frame)")
 	fs.IntVar(&frameNum, "frame", 0, "1-based pose `frame` before exporting static geometry (needs single -anim; excludes -t)")
 	axes.Define(fs)
 	textures.Define(fs)
-	fs.StringVar(&clipMode, "model-clips", "keep", "`mode` for the glTF animations the scene's models carry: keep writes them into a .glb or .fbx, one into a .usda or .usdz, or each into a .geo.json's <stem>.animation.json, drop leaves them out")
+	fs.StringVar(&clipMode, "model-clips", "keep", "`mode` for the glTF animations the scene's models carry: keep writes them into a .glb, .fbx or .dae, one into a .usda or .usdz, or each into a .geo.json's <stem>.animation.json, drop leaves them out")
 	fs.StringVar(&clipName, "clip", "", "`name` of the clip, from -anim or the models, that a .usda or .usdz writes as time samples, or of the model clip an .abc samples (default the first)")
-	fs.BoolVar(&deformOnly, "deform-only", false, "strip the bones no vertex is weighted to (control, IK target, pole and helper bones) from a .glb, .fbx, .usda or .usdz, reparenting what they held and baking every clip so the rest keep their world motion")
+	fs.BoolVar(&deformOnly, "deform-only", false, "strip the bones no vertex is weighted to (control, IK target, pole and helper bones) from a .glb, .fbx, .dae, .usda or .usdz, reparenting what they held and baking every clip so the rest keep their world motion")
 	fs.StringVar(&keepBones, "keep-bones", "", "comma-separated bone `names` -deform-only keeps although nothing is weighted to them, such as sockets")
 	fs.BoolVar(&quantize, "quantize", false, "store a .glb's vertex data as KHR_mesh_quantization integers: positions int16, dequantized by the transform of the static, childless nodes drawing them (skinned, morphing and animated meshes keep float positions), normals and tangents int8, texture coordinates and colours uint16, and morph target deltas within [-1, 1] int16 positions and int8 normals and tangents")
 	fs.BoolVar(&quantAnim, "quantize-anim", false, "store a .glb's animation rotation keys as normalized int16 quaternions and morph weight keys as normalized 16-bit integers (core glTF, no extension); translation, scale and cubic-spline rotation keys stay float")
@@ -229,7 +232,10 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			return err
 		}
 		if deformOnly && !sceneexportmesh.FormatKeepsSkins(format) {
-			return clicore.Usagef("-deform-only needs a .glb, .fbx, .usda or .usdz output, which keep skins, not .%s", format)
+			return clicore.Usagef("-deform-only needs a .glb, .fbx, .dae, .usda or .usdz output, which keep skins, not .%s", format)
+		}
+		if plyASCII && format != "ply" {
+			return clicore.Usagef("-ply-ascii applies only to .ply outputs, got a .%s output", format)
 		}
 		if quantize && format != "glb" {
 			return clicore.Usagef("-quantize needs .glb output, not .%s", format)
@@ -244,7 +250,7 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			return clicore.Usagef("-meshopt and -meshopt-khr need .glb output, not .%s", format)
 		}
 		if !sceneexportmesh.FormatKeepsSkins(format) && len(animList.Items) > 1 {
-			return clicore.Usagef("multiple -anim clips are supported only for .glb, .fbx, .usda and .usdz export, not .%s", format)
+			return clicore.Usagef("multiple -anim clips are supported only for .glb, .fbx, .dae, .usda and .usdz export, not .%s", format)
 		}
 		if cameras && format != "fbx" && !clibakemaps.IsUSD(format) {
 			return clicore.Usagef("-cameras needs a .fbx, .usda or .usdz output, not .%s", format)
@@ -495,7 +501,7 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			return anims, nil
 		}
 
-		// stripped applies -deform-only to an .fbx or USD output by way of the .glb it strips: the export of the scene with anims, read back as a model with the clips that are left.
+		// stripped applies -deform-only to an .fbx, Collada or USD output by way of the .glb it strips: the export of the scene with anims, read back as a model with the clips that are left.
 		stripped := func(anims []scenemodel.GLBAnimation) (*scenemodel.Built, []scenemodel.GLBAnimation, error) {
 			glb, _, err := sceneexportglb.ExportGLB(sc.Built, anims)
 			if err != nil {
@@ -520,15 +526,15 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			}
 			return rsc.Built, left, nil
 		}
-		// built is the scene the .fbx and USD encoders write, and materials names its materials: -deform-only's read-back .glb keeps the names only in the file.
+		// built is the scene the .fbx, Collada and USD encoders write, and materials names its materials: -deform-only's read-back .glb keeps the names only in the file.
 		built, materials := sc.Built, sceneobject.MaterialNames(sc)
-		// written are the clips the .glb or .fbx holds, whose events -events-sidecar writes.
+		// written are the clips the .glb, .fbx or .dae holds, whose events -events-sidecar writes.
 		var written []scenemodel.GLBAnimation
 		// analysed is the .glb -import-sidecar reads the clips' loops and root motion from: the output before its storage passes, or for a .fbx the same scene and clips as a .glb.
 		var analysed []byte
 
 		switch format {
-		case "glb", "fbx":
+		case "glb", "fbx", "dae":
 			if posed {
 				if err := poseAt(); err != nil {
 					return err
@@ -538,7 +544,7 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			if err != nil {
 				return err
 			}
-			if format == "fbx" {
+			if format == "fbx" || format == "dae" {
 				if deformOnly {
 					if built, anims, err = stripped(anims); err != nil {
 						return err
@@ -549,8 +555,8 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				for _, a := range anims {
 					for _, ch := range a.Channels {
 						if ch.Node == nil && !(camerasWritten && ch.NodeName == cutscene.CutsceneCameraNodeName) {
-							d := clibakemaps.AnimDropped(scenePath, ch.NodeName, a.Name, fmt.Sprintf("the %s track of %s, which the .fbx has no node for", ch.Path, ch.NodeName))
-							if ch.NodeName == cutscene.CutsceneCameraNodeName {
+							d := clibakemaps.AnimDropped(scenePath, ch.NodeName, a.Name, fmt.Sprintf("the %s track of %s, which the .%s has no node for", ch.Path, ch.NodeName, format))
+							if ch.NodeName == cutscene.CutsceneCameraNodeName && format == "fbx" {
 								d.Fix = clibakemaps.CamerasFix
 							}
 							doc.Diagnostics = append(doc.Diagnostics, d)
@@ -561,7 +567,12 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				doc.Animations = len(anims)
 				written = anims
 				opts := axes.InternalSet(sceneexportsolid.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: clicore.SceneBase(scenePath), MaterialNames: materials, MapPrefix: strings.TrimSuffix(filepath.Base(out), filepath.Ext(out)), Cameras: exportCams})
-				if outBytes, sidecars, doc.Triangles, err = sceneexportcamera.EncodeFBX(built, anims, opts); err != nil {
+				if format == "dae" {
+					outBytes, sidecars, doc.Triangles, err = sceneexportdae.EncodeDAE(built, anims, opts)
+				} else {
+					outBytes, sidecars, doc.Triangles, err = sceneexportcamera.EncodeFBX(built, anims, opts)
+				}
+				if err != nil {
 					return fmt.Errorf("export: %w", err)
 				}
 				if len(importEngines) > 0 {
@@ -622,7 +633,7 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			doc.Diagnostics = append(doc.Diagnostics, clibakemaps.GlbSkipDiagnostics(scenePath, report.Skipped, func(id string) bool { return scenecore5.WithinObjects(sc.Built, id, onlyIDs) })...)
 			diag.Sort(doc.Diagnostics)
 		default:
-			opts := axes.InternalSet(sceneexportsolid.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: clicore.SceneBase(scenePath), Cameras: exportCams})
+			opts := axes.InternalSet(sceneexportsolid.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: clicore.SceneBase(scenePath), Cameras: exportCams, PLYASCII: plyASCII})
 			if clibakemaps.IsUSD(format) {
 				opts.USDMaterial, opts.MtlxShader = usdMat, mtlxShader
 				opts.USDLayers = layers

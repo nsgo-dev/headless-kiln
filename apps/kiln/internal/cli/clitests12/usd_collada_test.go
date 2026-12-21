@@ -130,3 +130,179 @@ func TestConvertUSDRefuses(t *testing.T) {
 		t.Errorf("crate: exit %d, error %q", code, res.Error)
 	}
 }
+
+// TestExportColladaPLY exports the textured box to .dae, binary .ply and ASCII .ply, holds each within 0.1 mm of the .glb export by meshdiff, which reads them through the shared model loader, writes the same bytes again, converts the .dae back with its material and maps, and refuses flags these formats fix.
+func TestExportColladaPLY(t *testing.T) {
+	dir := t.TempDir()
+	scenePath := clitest4.WriteTexturedBoxScene(t, dir)
+	ref := filepath.Join(dir, "box.glb")
+	if code, st, stderr := clitest1.RunCapture(t, "export", scenePath, "-o", ref); code != clicore.ExitOK {
+		t.Fatalf("export .glb: exit %d\n%s\n%s", code, st, stderr)
+	}
+	for _, tc := range []struct {
+		name  string
+		args  []string
+		head  string
+		files int
+	}{
+		{"box.dae", nil, `<COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema" version="1.4.1">`, 2},
+		{"box.ply", nil, "ply\nformat binary_little_endian 1.0\n", 0},
+		{"ascii.ply", []string{"-ply-ascii"}, "ply\nformat ascii 1.0\n", 0},
+	} {
+		out := filepath.Join(dir, tc.name)
+		var first []byte
+		var sidecars []string
+		for range 2 {
+			args := append([]string{"export", scenePath, "-o", out, "-json"}, tc.args...)
+			code, st, stderr := clitest1.RunCapture(t, args...)
+			if code != clicore.ExitOK {
+				t.Fatalf("export %s: exit %d\n%s\n%s", tc.name, code, st, stderr)
+			}
+			var res clibakemaps.ExportResult
+			clitest1.DecodeOne(t, st, &res)
+			if res.Triangles != 12 {
+				t.Errorf("export %s: %d triangles, want 12", tc.name, res.Triangles)
+			}
+			sidecars = res.Sidecars
+			data, err := os.ReadFile(out)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if first != nil && string(first) != string(data) {
+				t.Errorf("export %s wrote other bytes the second time", tc.name)
+			}
+			first = data
+		}
+		if !strings.Contains(string(first), tc.head) {
+			t.Errorf("%s does not start as it should: %.120q", tc.name, first)
+		}
+		if len(sidecars) != tc.files {
+			t.Errorf("%s: maps written beside it %v, want %d", tc.name, sidecars, tc.files)
+		}
+		for _, f := range sidecars {
+			if _, err := os.Stat(f); err != nil || !strings.HasPrefix(filepath.Base(f), "box_") {
+				t.Errorf("%s: map %s: %v", tc.name, f, err)
+			}
+		}
+		code, st, stderr := clitest1.RunCapture(t, "meshdiff", ref, out, "-samples", "1024", "-max-error", "0.0001", "-json")
+		if code != clicore.ExitOK {
+			t.Fatalf("meshdiff %s: exit %d\n%s\n%s", tc.name, code, st, stderr)
+		}
+		var diff clipose.MeshdiffResult
+		clitest1.DecodeOne(t, st, &diff)
+		if !diff.Passed || diff.HausdorffMax > 1e-4 {
+			t.Errorf("%s moved the surface by %g m (passed %v)", tc.name, diff.HausdorffMax, diff.Passed)
+		}
+	}
+
+	back := filepath.Join(dir, "back-dae.glb")
+	code, st, stderr := clitest1.RunCapture(t, "convert", filepath.Join(dir, "box.dae"), "-o", back, "-json")
+	if code != clicore.ExitOK {
+		t.Fatalf("convert .dae: exit %d\n%s\n%s", code, st, stderr)
+	}
+	var res cliassemble3.ConvertResult
+	clitest1.DecodeOne(t, st, &res)
+	if r := res.Collada; r == nil || r.Triangles != 12 || r.Materials != 1 || r.Textures != 2 || len(r.Dropped) != 0 {
+		t.Errorf("convert .dae: report %+v, want the box's 12 triangles, its material and both maps", res.Collada)
+	}
+
+	for _, args := range [][]string{
+		{"export", scenePath, "-o", filepath.Join(dir, "x.dae"), "-unit", "cm"},
+		{"export", scenePath, "-o", filepath.Join(dir, "x.dae"), "-up", "z"},
+		{"export", scenePath, "-o", filepath.Join(dir, "x.stl"), "-ply-ascii"},
+	} {
+		if code, _, _ := clitest1.RunCapture(t, args...); code != clicore.ExitUsage {
+			t.Errorf("%v: exit %d, want usage", args, code)
+		}
+	}
+	// A .ply takes -unit and -up as an .obj does: the box's 1 m edge is 100 cm along each axis, Z up.
+	zUp := filepath.Join(dir, "zup.ply")
+	if code, st, stderr := clitest1.RunCapture(t, "export", scenePath, "-o", zUp, "-unit", "cm", "-up", "z", "-ply-ascii"); code != clicore.ExitOK {
+		t.Fatalf("export -unit cm -up z: exit %d\n%s\n%s", code, st, stderr)
+	}
+	if data, err := os.ReadFile(zUp); err != nil || !strings.Contains(string(data), "\n50 -50 50 ") && !strings.Contains(string(data), "\n-50 -50 50 ") {
+		t.Errorf("zup.ply %v: want corners 50 cm from the centre: %.400q", err, data)
+	}
+}
+
+// TestExportColladaSkinned exports the skinned capsule to .dae and converts it back with its skin and material.
+func TestExportColladaSkinned(t *testing.T) {
+	dir := t.TempDir()
+	scenePath := clitest4.WriteSkinnedPBRScene(t, dir)
+	out := filepath.Join(dir, "skinned.dae")
+	code, st, stderr := clitest1.RunCapture(t, "export", scenePath, "-o", out, "-json")
+	if code != clicore.ExitOK {
+		t.Fatalf("export: exit %d\n%s\n%s", code, st, stderr)
+	}
+	var ex clibakemaps.ExportResult
+	clitest1.DecodeOne(t, st, &ex)
+	dropped := false
+	for _, d := range ex.Diagnostics {
+		dropped = dropped || d.Code == "export-attribute-dropped" && strings.Contains(d.Message, "occlusion")
+	}
+	if !dropped {
+		t.Errorf("export diagnostics %+v, want the occlusion map reported as left out", ex.Diagnostics)
+	}
+	code, st, stderr = clitest1.RunCapture(t, "convert", out, "-o", filepath.Join(dir, "back.glb"), "-json")
+	if code != clicore.ExitOK {
+		t.Fatalf("convert: exit %d\n%s\n%s", code, st, stderr)
+	}
+	var res cliassemble3.ConvertResult
+	clitest1.DecodeOne(t, st, &res)
+	if r := res.Collada; r == nil || r.Skins != 1 || r.Materials != 1 || r.Triangles != ex.Triangles {
+		t.Errorf("convert: report %+v, want one skin, one material and the %d exported triangles", res.Collada, ex.Triangles)
+	}
+}
+
+// TestImport3MF exports the box to .3mf, converts and imports it back through 3MF import, holding it within 0.1 mm of the .glb export, and refuses -unit and -up, which the package states itself.
+func TestImport3MF(t *testing.T) {
+	dir := t.TempDir()
+	scenePath := clitest4.WriteTexturedBoxScene(t, dir)
+	ref := filepath.Join(dir, "box.glb")
+	pkg := filepath.Join(dir, "print.3mf")
+	for _, out := range []string{ref, pkg} {
+		if code, st, stderr := clitest1.RunCapture(t, "export", scenePath, "-o", out); code != clicore.ExitOK {
+			t.Fatalf("export %s: exit %d\n%s\n%s", out, code, st, stderr)
+		}
+	}
+	back := filepath.Join(dir, "back-3mf.glb")
+	code, st, stderr := clitest1.RunCapture(t, "convert", pkg, "-o", back, "-json")
+	if code != clicore.ExitOK {
+		t.Fatalf("convert: exit %d\n%s\n%s", code, st, stderr)
+	}
+	var res cliassemble3.ConvertResult
+	clitest1.DecodeOne(t, st, &res)
+	if r := res.ThreeMF; r == nil || r.Format != "3mf" || r.Up != "+z" || r.UnitScale != 0.001 || r.Triangles != 12 || r.Materials != 1 || len(r.Dropped) != 0 {
+		t.Fatalf("convert: report %+v", res.ThreeMF)
+	}
+	for _, b := range []string{back, pkg} {
+		code, st, stderr := clitest1.RunCapture(t, "meshdiff", ref, b, "-samples", "1024", "-max-error", "0.0001", "-json")
+		if code != clicore.ExitOK {
+			t.Fatalf("meshdiff %s: exit %d\n%s\n%s", b, code, st, stderr)
+		}
+		var diff clipose.MeshdiffResult
+		clitest1.DecodeOne(t, st, &diff)
+		if !diff.Passed || diff.HausdorffMax > 1e-4 {
+			t.Errorf("%s moved the surface by %g m (passed %v)", b, diff.HausdorffMax, diff.Passed)
+		}
+	}
+	code, st, stderr = clitest1.RunCapture(t, "convert", pkg)
+	if code != clicore.ExitOK || !strings.Contains(st, "3MF, +z up, 0.001 m per unit") {
+		t.Errorf("convert text: exit %d\n%s\n%s", code, st, stderr)
+	}
+
+	code, st, stderr = clitest1.RunCapture(t, "import", pkg, "-floor=false", "-json")
+	if code != clicore.ExitOK {
+		t.Fatalf("import: exit %d\n%s\n%s", code, st, stderr)
+	}
+	var imp clibakemaps.ImportResult
+	clitest1.DecodeOne(t, st, &imp)
+	if imp.ThreeMF == nil || imp.Converted != pkg+".glb" || imp.Bounds == nil || math.Abs(imp.Bounds.Max[1]-imp.Bounds.Min[1]-1) > 1e-4 {
+		t.Errorf("import result %+v, report %+v: want the 1 m box", imp, imp.ThreeMF)
+	}
+	for _, args := range [][]string{{"import", pkg, "-unit", "cm"}, {"import", pkg, "-up", "z"}} {
+		if code, _, _ := clitest1.RunCapture(t, args...); code != clicore.ExitUsage {
+			t.Errorf("%v: exit %d, want usage", args, code)
+		}
+	}
+}

@@ -1,4 +1,4 @@
-// Package sceneimport converts USD (.usda, .usdz) stages, Collada (.dae) documents and Alembic (.abc) caches, as usdread, collada and alembic read them, into built scenes and GLBs in glTF's frame: Y up, metres, right-handed.
+// Package sceneimport converts USD (.usda, .usdz) stages, Collada (.dae) documents, Alembic (.abc) caches and 3MF (.3mf) packages, as usdread, collada, alembic and threemf read them, into built scenes and GLBs in glTF's frame: Y up, metres, right-handed.
 package sceneimport
 
 import (
@@ -26,7 +26,7 @@ import (
 
 // Report describes what an import read from a USD stage, Collada document or Alembic cache and what it left out or approximated.
 type Report struct {
-	// Format is usd, collada or alembic.
+	// Format is usd, collada, alembic or 3mf.
 	Format string `json:"format"`
 	// Version is the Collada version; empty for USD.
 	Version string `json:"version,omitempty"`
@@ -250,7 +250,7 @@ func (bd *builder) build(sc *ixScene) (*scenemodel.Built, []scenemodel.GLBAnimat
 		}
 	}
 	if rep.Triangles == 0 {
-		return nil, nil, fmt.Errorf("scene: the %s file draws no triangles", map[string]string{"usd": "USD", "collada": "Collada", "alembic": "Alembic"}[rep.Format])
+		return nil, nil, fmt.Errorf("scene: the %s file draws no triangles", map[string]string{"usd": "USD", "collada": "Collada", "alembic": "Alembic", "3mf": "3MF"}[rep.Format])
 	}
 	used := map[int]bool{}
 	for _, d := range bd.b.Drawables {

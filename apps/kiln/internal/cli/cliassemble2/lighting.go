@@ -123,7 +123,7 @@ func defineLighting(a *App, fs *flag.FlagSet) func(args []string) error {
 		isAsset := clicore.IsMeshModel(inPath)
 		isScene := ext == ".yaml" || ext == ".yml"
 		if !isAsset && !isScene {
-			return clicore.Usagef("input %q must be a model file (.glb, .gltf, .obj, .stl, .fbx, .usda, .usdz, .dae, .vox, .ply or .map) or a .scene.yaml file", inPath)
+			return clicore.Usagef("input %q must be a model file (.glb, .gltf, .obj, .stl, .fbx, .usda, .usdz, .dae, .3mf, .vox, .ply or .map) or a .scene.yaml file", inPath)
 		}
 
 		out = strings.TrimSpace(out)

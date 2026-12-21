@@ -31,7 +31,7 @@ An agent writes a scene as an NSGo Game scene file and its motion as a timeline 
 - **Line-accurate diagnostics**: Catch wrong units, floating parts, out-of-reach IK, open loops and game-asset budget violations before rendering.
 - **Declarative modeling**: Build watertight SDF sculpts from `*.sculpt.yaml`, parametric parts from `*.cad.yaml` and hybrid assets from `*.assembly.yaml`.
 - **Reference fitting**: Compare silhouettes against a `*.reference.yaml` or reference images, and fit sculpt or CAD parameters to them.
-- **Asset pipeline**: Bake lightmaps and PBR maps, synthesize procedural textures, run mesh modifiers and LODs, import Collada, and import or export glTF, FBX, OBJ, STL, 3MF, STEP, USD and Alembic caches.
+- **Asset pipeline**: Bake lightmaps and PBR maps, synthesize procedural textures, run mesh modifiers and LODs, import or export glTF, FBX, OBJ, STL, PLY, 3MF, Collada, USD and Alembic caches, and export STEP.
 - **Rigging and animation**: Auto-rig humanoids and creatures, generate locomotion, combat and traversal clips, retarget motion capture and edit clips.
 - **2D scenes and game sprites**: Render NSGo Game 2D scenes, and bake 3D assets into spritesheets with TexturePacker atlases, optionally as pixel art.
 - **Free asset libraries**: Search and download CC0, CC-BY and public-domain models, materials and HDRIs with their licence and credit.
@@ -85,7 +85,7 @@ Every command but `mcp`, `schema` and `spec` accepts `-json` and prints exactly 
 | `assets` | Search free model, material and HDRI libraries, download assets with their licence and credit, and manage the API keys some libraries need. |
 | `gen`, `character` | Generate concept images and character turnarounds through an OpenAI-compatible images API and 3D models through Tencent Hunyuan 3D, or run a `*.character.yaml` from turnaround to model, scene and turntable. |
 | `tripo` | Generate 3D models with Tripo from a prompt, an image or multiview images, and sign in to Tripo. |
-| `import`, `convert`, `gsplat`, `mesh`, `export` | Import models, convert `.fbx`, `.usda`, `.usdz`, `.dae`, `.abc`, `.vox`, `.ply`, VRM `.vrm` avatars and Quake/TrenchBroom `.map` levels to `.glb`, clean Gaussian splat captures or mesh them, run mesh/LOD modifiers or export `.glb`, `.fbx`, `.obj`, `.stl`, `.3mf`, `.step`, `.usda`, `.usdz`, `.abc` and brush `.map` levels. |
+| `import`, `convert`, `gsplat`, `mesh`, `export` | Import models, convert `.fbx`, `.usda`, `.usdz`, `.dae`, `.abc`, `.3mf`, `.vox`, `.ply`, VRM `.vrm` avatars and Quake/TrenchBroom `.map` levels to `.glb`, clean Gaussian splat captures or mesh them, run mesh/LOD modifiers or export `.glb`, `.fbx`, `.dae`, `.obj`, `.stl`, `.ply`, `.3mf`, `.step`, `.usda`, `.usdz`, `.abc` and brush `.map` levels. |
 | `sculpt`, `cad`, `assemble` | Build organic `*.sculpt.yaml` meshes, parametric `*.cad.yaml` hard-surface parts or hybrid `*.assembly.yaml` assets. |
 | `draw` | Write a dimensioned SVG engineering drawing: third-angle views with hidden lines, bore and boss callouts and a title block. |
 | `uv`, `scopes`, `diff` | Audit UV layouts, inspect exposure/clipping histograms or diff two PNG renders. |

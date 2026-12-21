@@ -117,7 +117,7 @@ func CutsceneClipBase(path string) string {
 }
 
 // exportFormatExts lists the extensions export writes, the mesh formats, .abc, .map and .geo.json.
-const ExportFormatExts = ".glb, .obj, .stl, .3mf, .step, .fbx, .usda, .usdz, .abc, .map or .geo.json"
+const ExportFormatExts = ".glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdz, .abc, .map or .geo.json"
 
 // meshDropDiagnostics is an export-attribute-dropped warning for each thing scene.MeshFormatDrops says a format output of b leaves out.
 func MeshDropDiagnostics(b *scenemodel.Built, format, file string) []diag.Diagnostic {

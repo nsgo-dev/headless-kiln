@@ -54,7 +54,7 @@ type SculptOptions struct {
 	AOStrength   float64
 	Pose         string
 	PreviewShape string
-	// Format is the output's format: .glb, .fbx and USD keep the sculpt's materials, baked base colour and normal maps and morph targets, and .glb and USD its baked occlusion and ORM maps.
+	// Format is the output's format: .glb, .fbx, Collada and USD keep the sculpt's materials, baked base colour and normal maps and morph targets, and .glb and USD its baked occlusion and ORM maps.
 	Format string
 	// UVAtlas is the texture size the UV charts are packed for when UnwrapUV is set and no map bakes; 0 leaves it to the unwrapper.
 	UVAtlas int
@@ -171,7 +171,7 @@ func (o SculptOptions) textureSizes() (sizes [4]int, explicit int, err error) {
 			continue
 		}
 		if i < 2 && !sculptKeepsNormalMaps(o.Format) {
-			return sizes, 0, authorcore.UsageErrf("%s %s needs a .glb, .fbx or USD output; an .%s keeps no baked maps", spec.name, spec.v, o.Format)
+			return sizes, 0, authorcore.UsageErrf("%s %s needs a .glb, .fbx, .dae or USD output; an .%s keeps no baked maps", spec.name, spec.v, o.Format)
 		}
 		if i >= 2 && !sceneexportmesh.FormatKeepsORMMaps(o.Format) {
 			return sizes, 0, authorcore.UsageErrf("%s %s needs a .glb or USD output; an .%s keeps no occlusion or metallic-roughness map", spec.name, spec.v, o.Format)
@@ -500,7 +500,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 			File:     inPath,
 			Object:   sdoc.Name,
 			Message:  fmt.Sprintf("%s: the sculpt has detail layers with layer: normal, but %s, so the output shows none of them", sdoc.Name, why),
-			Fix:      "write a .glb, .fbx or USD file with -normal-map auto or a size, or make the layers layer: mesh",
+			Fix:      "write a .glb, .fbx, .dae or USD file with -normal-map auto or a size, or make the layers layer: mesh",
 		})
 	}
 	// Once the maps are baked, the parts split by material may draw alike; merging them leaves one primitive per distinct material for the weights, shapes and owners below to read.
@@ -536,7 +536,7 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 				File:     inPath,
 				Object:   sdoc.Name,
 				Message:  fmt.Sprintf("%s: an .%s keeps no morph targets, so the file leaves out the sculpt's %d shapes", sdoc.Name, format, len(shapes)),
-				Fix:      "write a .glb, .fbx or USD file to keep them",
+				Fix:      "write a .glb, .fbx, .dae or USD file to keep them",
 			})
 		}
 	}

@@ -22,6 +22,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexport3mf"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportcamera"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportdae"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportsolid"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportstep"
@@ -31,9 +32,9 @@ import (
 )
 
 // meshFormatExts lists the mesh output extensions, for flag help and usage errors.
-const MeshFormatExts = ".glb, .obj, .stl, .3mf, .step, .fbx, .usda or .usdz"
+const MeshFormatExts = ".glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz"
 
-// meshFormat returns the mesh format the extension of path names: glb, obj, stl, 3mf, step (from .step or .stp), fbx, usda or usdz.
+// meshFormat returns the mesh format the extension of path names: glb, obj, stl, ply, 3mf, step (from .step or .stp), fbx, dae, usda or usdz.
 func MeshFormat(path string) (string, bool) {
 	switch strings.ToLower(filepath.Ext(path)) {
 	case ".glb":
@@ -42,12 +43,16 @@ func MeshFormat(path string) (string, bool) {
 		return "obj", true
 	case ".stl":
 		return "stl", true
+	case ".ply":
+		return "ply", true
 	case ".3mf":
 		return "3mf", true
 	case ".step", ".stp":
 		return "step", true
 	case ".fbx":
 		return "fbx", true
+	case ".dae":
+		return "dae", true
 	case ".usda":
 		return "usda", true
 	case ".usdz":
@@ -60,14 +65,14 @@ func MeshFormat(path string) (string, bool) {
 type MeshAxisFlags struct{ unit, up string }
 
 func (f *MeshAxisFlags) Define(fs *flag.FlagSet) {
-	fs.StringVar(&f.unit, "unit", "", "length `unit` of an .stl, .obj, .3mf, .step or .fbx output: m, cm, mm or in (default mm for .stl and .3mf, m for .obj, .step and .fbx)")
-	fs.StringVar(&f.up, "up", "", "up `axis` of an .stl or .obj output: y or z (default z for .stl, as slicers expect, and y for .obj)")
+	fs.StringVar(&f.unit, "unit", "", "length `unit` of an .stl, .obj, .ply, .3mf, .step or .fbx output: m, cm, mm or in (default mm for .stl and .3mf, m for .obj, .ply, .step and .fbx)")
+	fs.StringVar(&f.up, "up", "", "up `axis` of an .stl, .obj or .ply output: y or z (default z for .stl, as slicers expect, and y for .obj and .ply)")
 }
 
-// check refuses the flags for a format that fixes them: .glb, .usda and .usdz are metres with Y up, and .3mf and .step are Z-up.
+// check refuses the flags for a format that fixes them: .glb, .dae, .usda and .usdz are metres with Y up, and .3mf and .step are Z-up.
 func (f MeshAxisFlags) Check(format string) error {
 	if f.unit != "" {
-		if format == "glb" || IsUSD(format) {
+		if format == "glb" || format == "dae" || IsUSD(format) {
 			return clicore.Usagef("-unit does not apply to .%s, which is always in metres", format)
 		}
 		if _, err := scenecore7.MeshFrame("", f.unit, ""); err != nil {
@@ -75,8 +80,8 @@ func (f MeshAxisFlags) Check(format string) error {
 		}
 	}
 	if f.up != "" {
-		if format != "stl" && format != "obj" {
-			return clicore.Usagef("-up applies only to .stl and .obj outputs, got a .%s output", format)
+		if format != "stl" && format != "obj" && format != "ply" {
+			return clicore.Usagef("-up applies only to .stl, .obj and .ply outputs, got a .%s output", format)
 		}
 		if f.up != "y" && f.up != "z" {
 			return clicore.Usagef("-up must be y or z, got %q", f.up)
@@ -128,10 +133,13 @@ func MeshDropFix(format string) string {
 	if sceneexportmesh.FormatKeepsSkins(format) {
 		return "write .glb to keep every PBR map"
 	}
+	if sceneexportmesh.FormatKeepsVertexColours(format) {
+		return "write .glb to keep skins, materials and every PBR map"
+	}
 	return "write .glb to keep skins, vertex colours and every PBR map"
 }
 
-// encodeMeshFile encodes the visible meshes of b to format, any mesh format but glb, which each command writes its own way, for the output file out, and returns the bytes, the triangle count and the files to write beside out: an .obj's material library and base colour maps and the material maps of an .fbx and a .usda, named after out; a .usdz packs its maps. A 3mf or step output reports each object that is not a closed manifold solid as an export-not-solid diagnostic: a warning for 3mf, which is still written, and an error for step, which returns no bytes. file is the source the diagnostics name.
+// encodeMeshFile encodes the visible meshes of b to format, any mesh format but glb, which each command writes its own way, for the output file out, and returns the bytes, the triangle count and the files to write beside out: an .obj's material library and base colour maps and the material maps of an .fbx, a .dae and a .usda, named after out; a .usdz packs its maps. A 3mf or step output reports each object that is not a closed manifold solid as an export-not-solid diagnostic: a warning for 3mf, which is still written, and an error for step, which returns no bytes. file is the source the diagnostics name.
 func EncodeMeshFile(b *scenemodel.Built, format, file, out string, opts sceneexportsolid.SolidOptions) ([]byte, int, []sceneexportmesh.MeshFile, []diag.Diagnostic, error) {
 	notSolid := func(severity string, is sceneexportsolid.SolidIssue) diag.Diagnostic {
 		fix := "close the mesh, or write .glb, .obj, .stl or .3mf, which take open meshes"
@@ -157,6 +165,10 @@ func EncodeMeshFile(b *scenemodel.Built, format, file, out string, opts sceneexp
 		opts.MapPrefix = strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))
 		data, files, tris, err := sceneexportcamera.EncodeFBX(b, nil, opts)
 		return data, tris, files, nil, err
+	case "dae":
+		opts.MapPrefix = strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))
+		data, files, tris, err := sceneexportdae.EncodeDAE(b, nil, opts)
+		return data, tris, files, nil, err
 	case "usda":
 		opts.Sidecar = strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))
 		data, files, tris, err := sceneexportcamera.EncodeUSDA(b, opts)
@@ -167,6 +179,9 @@ func EncodeMeshFile(b *scenemodel.Built, format, file, out string, opts sceneexp
 		return data, tris, nil, nil, err
 	case "stl":
 		data, tris, err := sceneexportmesh.EncodeSTL(b, opts)
+		return data, tris, nil, nil, err
+	case "ply":
+		data, tris, err := sceneexportmesh.EncodePLY(b, opts)
 		return data, tris, nil, nil, err
 	case "3mf":
 		data, tris, issues, err := sceneexport3mf.Encode3MF(b, opts)
@@ -190,13 +205,17 @@ func EncodeMeshFile(b *scenemodel.Built, format, file, out string, opts sceneexp
 	return nil, 0, nil, nil, errors.New("unsupported mesh format " + format)
 }
 
-// encodeClipMeshFile is encodeMeshFile for an output that also carries anims, clips on b's nodes, at fps: an .fbx writes every clip, a .usda or .usdz the first, reporting the others as export-anim-dropped, and the other formats none.
+// encodeClipMeshFile is encodeMeshFile for an output that also carries anims, clips on b's nodes, at fps: an .fbx or a .dae writes every clip, a .usda or .usdz the first, reporting the others as export-anim-dropped, and the other formats none.
 func EncodeClipMeshFile(b *scenemodel.Built, anims []scenemodel.GLBAnimation, fps int, format, file, out string, opts sceneexportsolid.SolidOptions) ([]byte, int, []sceneexportmesh.MeshFile, []diag.Diagnostic, error) {
 	var ds []diag.Diagnostic
 	switch {
 	case format == "fbx":
 		opts.MapPrefix = strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))
 		data, files, tris, err := sceneexportcamera.EncodeFBX(b, anims, opts)
+		return data, tris, files, nil, err
+	case format == "dae":
+		opts.MapPrefix = strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))
+		data, files, tris, err := sceneexportdae.EncodeDAE(b, anims, opts)
 		return data, tris, files, nil, err
 	case IsUSD(format) && len(anims) > 0:
 		opts.Animation, opts.FPS = &anims[0], fps
@@ -211,7 +230,7 @@ func EncodeClipMeshFile(b *scenemodel.Built, anims []scenemodel.GLBAnimation, fp
 				Stage:    diag.StageExport,
 				File:     file,
 				Message:  fmt.Sprintf("the .%s output writes the clip %q and leaves out %s", format, anims[0].Name, strings.Join(left, ", ")),
-				Fix:      "write .glb or .fbx to keep every clip",
+				Fix:      "write .glb, .fbx or .dae to keep every clip",
 			})
 		}
 	}
