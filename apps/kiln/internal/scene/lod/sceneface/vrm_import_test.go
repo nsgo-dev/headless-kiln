@@ -3,6 +3,7 @@ package sceneface_test
 import (
 	"bytes"
 	"encoding/json"
+	"maps"
 	"math"
 	"os"
 	"path/filepath"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/sceneface"
@@ -77,7 +79,7 @@ func TestImportVRM(t *testing.T) {
 			for _, d := range rep.Dropped {
 				kinds[d.Kind] = d.Target
 			}
-			if kinds["materialBinds"] != "Wink_Smile" || (fx.version == "0.x") != (kinds["materialProperties"] != "") {
+			if kinds["materialBinds"] != "Wink_Smile" || (fx.version == "0.x") != (kinds["materialProperties"] != "") || (fx.version == "0.x") != (kinds["firstPerson"] != "") {
 				t.Errorf("dropped %+v", rep.Dropped)
 			}
 
@@ -277,5 +279,71 @@ func TestImportVRMRefusesOther(t *testing.T) {
 	plain := bytes.Replace(data, []byte(`"VRMC_vrm"`), []byte(`"KILN_xxx"`), -1)
 	if _, _, err := sceneface.ImportVRM(plain); err == nil || !strings.Contains(err.Error(), "neither") {
 		t.Errorf("error %v", err)
+	}
+}
+
+// editVRM rewrites the JSON document of the VRM 1.0 fixture with edit.
+func editVRM(t *testing.T, edit func(doc map[string]any)) []byte {
+	t.Helper()
+	parts, bin, err := scenelod.GlbParts(vrmtest.VRM1())
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := map[string]any{}
+	for k, raw := range parts {
+		var v any
+		if err := json.Unmarshal(raw, &v); err != nil {
+			t.Fatal(err)
+		}
+		doc[k] = v
+	}
+	edit(doc)
+	jb, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return scenecore1.PackGLB(jb, bin)
+}
+
+// TestImportVRMRefusesNullEntry refuses a file whose human bone is on a null node rather than panicking.
+func TestImportVRMRefusesNullEntry(t *testing.T) {
+	data := editVRM(t, func(doc map[string]any) {
+		nodes := doc["nodes"].([]any)
+		doc["nodes"] = append(nodes, nil)
+		bones := obj(obj(obj(obj(doc["extensions"])["VRMC_vrm"])["humanoid"])["humanBones"])
+		bones["jaw"] = map[string]any{"node": len(nodes)}
+	})
+	if _, _, err := sceneface.ImportVRM(data); err == nil || !strings.Contains(err.Error(), "is not an object") {
+		t.Errorf("error %v", err)
+	}
+}
+
+// TestImportVRMBothExtensions reads a file with both VRMC_vrm and VRM as VRM 1.0, leaves the VRM 0.x object out and reports it.
+func TestImportVRMBothExtensions(t *testing.T) {
+	data := editVRM(t, func(doc map[string]any) {
+		obj(doc["extensions"])["VRM"] = map[string]any{"specVersion": "0.0"}
+		doc["extensionsUsed"] = append(doc["extensionsUsed"].([]any), "VRM")
+	})
+	out, rep, err := sceneface.ImportVRM(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.Version != "1.0" || !slices.ContainsFunc(rep.Dropped, func(d scenelod.VRMDropped) bool { return d.Kind == "VRM" }) {
+		t.Errorf("version %q dropped %+v", rep.Version, rep.Dropped)
+	}
+	parts, _, err := scenelod.GlbParts(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var exts map[string]json.RawMessage
+	var used []string
+	if err := json.Unmarshal(parts["extensions"], &exts); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(parts["extensionsUsed"], &used); err != nil {
+		t.Fatal(err)
+	}
+	if exts["VRM"] != nil || slices.Contains(used, "VRM") {
+		t.Errorf("extensions %v used %v still carry VRM", slices.Sorted(maps.Keys(exts)), used)
 	}
 }

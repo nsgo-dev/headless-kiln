@@ -110,6 +110,9 @@ func ImportVRM(data []byte) ([]byte, scenelod.VRMImportReport, error) {
 		if exprs, err = g.vrm1Expressions(vrm, &rep); err != nil {
 			return fail(err)
 		}
+		if exts["VRM"] != nil {
+			rep.Dropped = append(rep.Dropped, scenelod.VRMDropped{Kind: "VRM", Target: "VRM", Detail: "the file also has a VRM 0.x extension; its VRMC_vrm is read and the VRM 0.x one left out"})
+		}
 	} else {
 		rep.Version = "0.x"
 		if err := json.Unmarshal(exts["VRM"], &v0); err != nil || v0 == nil {
@@ -127,6 +130,9 @@ func ImportVRM(data []byte) ([]byte, scenelod.VRMImportReport, error) {
 		}
 		if mp := jsonList(v0["materialProperties"]); len(mp) > 0 {
 			rep.Dropped = append(rep.Dropped, scenelod.VRMDropped{Kind: "materialProperties", Target: "VRM", Detail: fmt.Sprintf("the %d VRM 0.x MToon material settings are left out; the materials keep their glTF colours and textures, and kiln vrm writes MToon anew", len(mp))})
+		}
+		if fp := jsonObject(v0["firstPerson"]); len(fp) > 0 {
+			rep.Dropped = append(rep.Dropped, scenelod.VRMDropped{Kind: "firstPerson", Target: "VRM", Detail: "the VRM 0.x first-person mesh annotations and look-at settings are left out; kiln vrm writes its own"})
 		}
 		vrm = map[string]any{"specVersion": "1.0", "meta": migrateVRM0Meta(jsonObject(v0["meta"]))}
 	}
@@ -153,7 +159,6 @@ func ImportVRM(data []byte) ([]byte, scenelod.VRMImportReport, error) {
 			}
 			exts[gltf.ExtVRMCSpringBone] = raw
 		}
-		delete(exts, "VRM")
 		// The baked targets are turned with the rest, so they are baked first.
 		if err := g.turn(); err != nil {
 			return fail(err)
@@ -165,6 +170,8 @@ func ImportVRM(data []byte) ([]byte, scenelod.VRMImportReport, error) {
 		return fail(err)
 	}
 	exts["VRMC_vrm"] = raw
+	// pack drops VRM from extensionsUsed, so the VRM 0.x object goes too, whichever version was read.
+	delete(exts, "VRM")
 	out, err := g.pack(exts)
 	if err != nil {
 		return fail(err)
@@ -198,6 +205,10 @@ func readVRMGLB(data []byte) (*vrmGLB, error) {
 		if raw, ok := doc[key]; ok {
 			if err := json.Unmarshal(raw, dst); err != nil {
 				return nil, fmt.Errorf("%s: %w", key, err)
+			}
+			// A null entry decodes to a nil map, which the edits below would write into.
+			if i := slices.IndexFunc(*dst, func(m map[string]any) bool { return m == nil }); i >= 0 {
+				return nil, fmt.Errorf("%s[%d] is not an object", key, i)
 			}
 		}
 	}
