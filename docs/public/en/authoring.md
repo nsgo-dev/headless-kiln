@@ -936,6 +936,20 @@ kiln decals level.scene.yaml -rules grime,puddles -keep-out -1,0,-1,1,2,1 -impac
 - `-engine nsgo` writes the input scene, or a new scene of the model, with the decals under an empty `kiln_decals` object tagged `kiln-decals` and replaced on a rerun, at `-o` (default `<input>.decals.scene.yaml`); each is a `decal` object of its texture, normal map, size and `-layers`, and the written scene is built by NSGo Game, so `kiln render` shows them. NSGo Game's scene decal has no angle fade, so it keeps the renderer's default ([nsgo-game#4219](https://github.com/nsgo-dev/nsgo-game/issues/4219)). `godot` writes a `.tscn` of Decal nodes with normal, upper and lower fades, `unity` a sidecar and `KilnDecalsImporter.cs`, which places URP DecalProjectors with angle fades under Tools > Kiln > Place Decals, and `unreal` a sidecar and `kiln_decals_unreal.py`, which imports the textures, makes deferred decal materials and spawns DecalActors.
 - `decal-rule-empty` notes a rule that found too little surface for a decal, and `decal-impact-no-surface` warns of an impact point with no surface within `-impact-reach`.
 
+### Shaped spot lights
+
+A scene spot light's `projector` names an sRGB cookie texture it projects across its cone, so window light, blinds and real fixture photometry reach `kiln render` on `cpu` and `gpu` as they reach NSGo Game. `kiln texcookie` and `kiln texies` write that texture and, given `-scene` and `-light`, set it on the spot light of that id in place:
+
+```sh
+kiln texcookie -preset blinds -out textures/blinds.png -scene room.scene.yaml -light window_spot
+kiln texies downlight.ies -out-dir textures -outputs spot,preview -scene room.scene.yaml -light downlight
+```
+
+- The cookie must lie under the scene's directory, or under `-asset-root` when the scene loads its files from a project directory, and `projector` stores its slash-separated path from there.
+- `texies` draws its spot cookie for the half angle `-spot-angle` gives, or the profile's cutoff, and sets the light's `outerCone` to it and `innerCone` one degree inside, so the floor follows the profile's falloff rather than the cone's.
+- Only spot lights take a projector: NSGo Game refuses one on point lights, so a cube cookie or point-light IES profile cannot be attached, and `-linear` cookies are refused because projectors load as sRGB.
+- `-fast` previews and `-renderer pathtrace` ignore projectors, as do lightmap bakes.
+
 ### Coplanar overlays and depth layers
 
 An overlay drawn in the plane of the surface under it, such as a decal, a sign face or a coplanar trim, z-fights: the depth test picks between the two pixel by pixel and the overlay flickers. `kiln check` warns of it (`coplanar-overlap`) on every model, and with `-coplanar` between a scene's objects, which often sink into one another along a shared face plane on purpose. `kiln decal` and `kiln sign` lift their overlays off the surface, and `-depth-layer` also tags the overlay's material with the glTF `extras.depthLayer` NSGo Game reads (`gltf.Material.DepthLayer`), so a renderer that honours it draws the overlay on top by depth bias whatever the camera distance:
