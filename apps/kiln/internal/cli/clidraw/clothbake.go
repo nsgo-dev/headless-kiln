@@ -18,6 +18,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothproxy"
 )
 
 var ClothbakeCommand = &cliassemble2.Command{
@@ -40,6 +41,8 @@ type ClothBakeResult struct {
 	Stats        *authormorph.ClothBakeStats       `json:"stats,omitempty"`
 	VAT          *authormorph.ClothBakeVATMetadata `json:"vat,omitempty"`
 	Alembic      *authorbuild.AlembicExportReport  `json:"alembic,omitempty"`
+	Body         *authormorph.ClothBakeBodyStats   `json:"body,omitempty"`
+	SimBones     *sceneclothproxy.SimBonesReport   `json:"simbones,omitempty"`
 }
 
 func defineClothBake(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
@@ -59,6 +62,11 @@ func defineClothBake(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 		out        string
 		outDir     string
 		asJSON     bool
+		bodyPath   string
+		clipName   string
+		pinJoint   string
+		thickness  float64
+		simBones   int
 	)
 
 	fs.StringVar(&windStr, "wind", fmt.Sprintf("%g,%g,%g", authormorph.DefaultClothBakeWind[0], authormorph.DefaultClothBakeWind[1], authormorph.DefaultClothBakeWind[2]), "wind velocity vector `vx,vy,vz` in m/s")
@@ -75,6 +83,11 @@ func defineClothBake(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 	fs.Int64Var(&seed, "seed", 0, "deterministic integer `seed` for wind turbulence")
 	fs.StringVar(&out, "o", "", "output `file`: the .glb -format morph writes (required unless -out-dir is set), or the .abc -format abc writes (required)")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for -format vat bundle (vat_pos.png, vat_norm.png, clothbake.json and base .glb)")
+	fs.StringVar(&bodyPath, "body", "", "skinned body `file` (.glb, .gltf or scene.yaml) the cloth follows through -clip: it collides with capsules fitted to the body's bones, its pinned vertices follow their joints, and the bake keys one frame per clip frame at -fps")
+	fs.StringVar(&clipName, "clip", "", "-body: embedded clip `name` to play (default the first)")
+	fs.StringVar(&pinJoint, "pin-joint", "", "-body: joint `name` every pinned vertex follows (default each the heaviest joint of the nearest body vertex)")
+	fs.Float64Var(&thickness, "thickness", authormorph.DefaultClothBakeBodyThickness, "-body: clearance in `metres` the cloth keeps from the body's capsules")
+	fs.IntVar(&simBones, "simbones", 0, fmt.Sprintf("convert the morph bake into a skinned mesh of `N` fitted bones (1-%d), as kiln simbones does, for engines without vertex animation (0 is off)", sceneclothproxy.MaxSimBonesBones))
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -111,6 +124,23 @@ func defineClothBake(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 		if fmtMode == authormorph.ClothBakeFormatMorph && out == "" && outDir == "" {
 			return clicore.Usagef("clothbake -format morph needs -o <out.glb> or -out-dir <dir>")
 		}
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if bodyPath == "" {
+			for _, name := range []string{"clip", "pin-joint", "thickness"} {
+				if set[name] {
+					return clicore.Usagef("-%s needs -body", name)
+				}
+			}
+		} else if set["frames"] {
+			return clicore.Usagef("-frames does not apply with -body: the bake keys one frame per clip frame at -fps")
+		}
+		if simBones < 0 || simBones > sceneclothproxy.MaxSimBonesBones {
+			return clicore.Usagef("-simbones must be between 0 and %d, got %d", sceneclothproxy.MaxSimBonesBones, simBones)
+		}
+		if simBones > 0 && (fmtMode != authormorph.ClothBakeFormatMorph || asABC) {
+			return clicore.Usagef("-simbones needs -format morph")
+		}
 
 		inPath := args[0]
 		sc, ds, stem, err := clibakemaps.LoadBakeInput(inPath)
@@ -136,6 +166,21 @@ func defineClothBake(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 		}
 		if diag.HasErrors(ds) {
 			return a.FinishReport(asJSON, &doc, &doc.JSONResult, nil)
+		}
+
+		var body *sceneclothproxy.ClothBody
+		if bodyPath != "" {
+			bsc, bds, _, err := clibakemaps.LoadBakeInput(bodyPath)
+			if err != nil {
+				return fmt.Errorf("-body: %w", err)
+			}
+			if diag.HasErrors(bds) {
+				doc.Diagnostics = append(doc.Diagnostics, bds...)
+				return a.FinishReport(asJSON, &doc, &doc.JSONResult, nil)
+			}
+			if body, err = sceneclothproxy.SampleClothBody(bsc.Built, strings.TrimSpace(clipName), fps); err != nil {
+				return fmt.Errorf("-body: %w", err)
+			}
 		}
 
 		var bundleDir string
@@ -179,6 +224,9 @@ func defineClothBake(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 			Loop:         loop,
 			Format:       fmtMode,
 			Seed:         seed,
+			Body:         body,
+			BodyPinJoint: strings.TrimSpace(pinJoint),
+			Thickness:    &thickness,
 		})
 		if err != nil {
 			return err
@@ -206,24 +254,47 @@ func defineClothBake(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 			})
 		}
 
+		doc.Body = res.Body
 		if fmtMode == authormorph.ClothBakeFormatMorph {
+			glb := res.GLB
+			if simBones > 0 {
+				msc, err := clibakemaps.LoadGLBBytes(res.GLB, stem)
+				if err != nil {
+					return fmt.Errorf("clothbake: read the morph bake back: %w", err)
+				}
+				sb, err := sceneclothproxy.BakeSimBones(msc.Built, sceneclothproxy.SimBonesOptions{Bones: simBones, FPS: res.Stats.FPS, Frames: res.Stats.Frames})
+				if err != nil {
+					return fmt.Errorf("clothbake -simbones: %w", err)
+				}
+				glb = sb.GLB
+				rep := sb.Report
+				doc.SimBones = &rep
+			}
 			if err := os.MkdirAll(filepath.Dir(glbPath), 0o755); err != nil {
 				return err
 			}
-			if err := mediaexr.WriteFile(glbPath, res.GLB); err != nil {
+			if err := mediaexr.WriteFile(glbPath, glb); err != nil {
 				return err
 			}
 			statsCopy := res.Stats
 			doc.File = glbPath
-			doc.Bytes = len(res.GLB)
+			doc.Bytes = len(glb)
 			doc.Stats = &statsCopy
 			return a.FinishReport(asJSON, &doc, &doc.JSONResult, func(w io.Writer) {
 				loopTag := ""
 				if res.Stats.Loop {
 					loopTag = ", loop"
 				}
-				fmt.Fprintf(w, "clothbake: wrote %s (%d bytes, morph, %d targets @ %d fps%s, %d verts, pin=%s)\n",
-					glbPath, len(res.GLB), res.Stats.MorphTargets, res.Stats.FPS, loopTag, res.Stats.Vertices, res.Stats.Pin)
+				kind := fmt.Sprintf("morph, %d targets", res.Stats.MorphTargets)
+				if doc.SimBones != nil {
+					kind = fmt.Sprintf("simbones, %d bones, rms %.4g", doc.SimBones.Bones, doc.SimBones.RMSError)
+				}
+				fmt.Fprintf(w, "clothbake: wrote %s (%d bytes, %s @ %d fps%s, %d verts, pin=%s)\n",
+					glbPath, len(glb), kind, res.Stats.FPS, loopTag, res.Stats.Vertices, res.Stats.Pin)
+				if res.Body != nil {
+					fmt.Fprintf(w, "clothbake: followed clip %q of the body (%d frames, %d capsules, pins on %s, max penetration %.4g m)\n",
+						res.Body.Clip, res.Stats.Frames, res.Body.Capsules, strings.Join(res.Body.PinJoints, ","), res.Body.MaxPenetration)
+				}
 			})
 		}
 

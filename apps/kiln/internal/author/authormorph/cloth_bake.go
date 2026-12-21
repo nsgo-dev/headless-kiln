@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothproxy"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
@@ -174,6 +175,12 @@ type ClothBakeOptions struct {
 	Seed int64
 	// VATMaxWidth caps VAT PNG texture width before wrapping vertices across rows (default 4096).
 	VATMaxWidth int
+	// Body, when set, is a skinned body posed through a clip that the cloth follows: the bake captures one frame per Body.Times at Body.FPS, the free particles collide with the body's capsules and the pinned ones follow their joints.
+	Body *sceneclothproxy.ClothBody
+	// BodyPinJoint names the joint every pinned particle follows; empty binds each to the heaviest joint of the body's nearest skin vertex.
+	BodyPinJoint string
+	// Thickness is the clearance in metres the cloth keeps from the Body's capsules, DefaultClothBakeBodyThickness when nil.
+	Thickness *float64
 }
 
 // ClothBakeVATMetadata is the shader decode sidecar JSON written for -format vat.
@@ -226,6 +233,7 @@ type ClothBakeResult struct {
 	NormalImage   image.Image
 	VATMetadata   *ClothBakeVATMetadata
 	Stats         ClothBakeStats
+	Body          *ClothBakeBodyStats
 }
 
 type clothBakeNormOpts struct {
@@ -393,6 +401,12 @@ func BakeClothCache(built *scenemodel.Built, opts ClothBakeOptions) (*ClothBakeR
 	if built == nil {
 		return nil, errors.New("clothbake: nil built scene")
 	}
+	if opts.Body != nil {
+		if opts.FPS != 0 && opts.FPS != opts.Body.FPS {
+			return nil, fmt.Errorf("clothbake: fps %d differs from the body's %d", opts.FPS, opts.Body.FPS)
+		}
+		opts.FPS, opts.Frames = opts.Body.FPS, len(opts.Body.Times)
+	}
 	norm, err := normalizeClothBakeOptions(opts)
 	if err != nil {
 		return nil, err
@@ -411,6 +425,23 @@ func BakeClothCache(built *scenemodel.Built, opts ClothBakeOptions) (*ClothBakeR
 	constraints := buildClothBakeConstraints(meshData.particleRest, meshData.particleTris)
 	nParticles := len(meshData.particleRest)
 
+	// pinPos is where the pinned particles sit: their rest positions, or their joints' targets when a body drives them.
+	pinPos := meshData.particleRest
+	var drv *clothBodyDriver
+	bodyThickness := DefaultClothBakeBodyThickness
+	if opts.Body != nil {
+		if opts.Thickness != nil {
+			bodyThickness = *opts.Thickness
+		}
+		if math.IsNaN(bodyThickness) || math.IsInf(bodyThickness, 0) || bodyThickness < 0 {
+			return nil, fmt.Errorf("clothbake: body thickness must be >= 0, got %v", bodyThickness)
+		}
+		if drv, err = newClothBodyDriver(opts.Body, meshData.particleRest, invMass, opts.BodyPinJoint, bodyThickness); err != nil {
+			return nil, err
+		}
+		pinPos = drv.pins
+	}
+
 	pos := make([][3]float64, nParticles)
 	prev := make([][3]float64, nParticles)
 	copy(pos, meshData.particleRest)
@@ -423,9 +454,17 @@ func BakeClothCache(built *scenemodel.Built, opts ClothBakeOptions) (*ClothBakeR
 	forces := make([][3]float64, nParticles)
 	vel := make([][3]float64, nParticles)
 
-	simStep := func(simTime float64) {
+	// simStep advances one frame; with a body it poses the body from u0 to u1 of the way from frame from to frame to over the frame's substeps.
+	simStep := func(simTime float64, from, to int, u0, u1 float64) {
 		for s := range clothBakeSubsteps {
 			t := simTime + float64(s)*subDt
+			if drv != nil {
+				u := u0 + (u1-u0)*float64(s+1)/float64(clothBakeSubsteps)
+				if s == clothBakeSubsteps-1 {
+					u = u1
+				}
+				drv.at(from, to, u)
+			}
 			for i := range nParticles {
 				if invMass[i] == 0 {
 					vel[i] = [3]float64{}
@@ -444,8 +483,8 @@ func BakeClothCache(built *scenemodel.Built, opts ClothBakeOptions) (*ClothBakeR
 			dt2 := subDt * subDt
 			for i := range nParticles {
 				if invMass[i] == 0 {
-					pos[i] = meshData.particleRest[i]
-					prev[i] = meshData.particleRest[i]
+					pos[i] = pinPos[i]
+					prev[i] = pinPos[i]
 					continue
 				}
 				cur := pos[i]
@@ -470,34 +509,72 @@ func BakeClothCache(built *scenemodel.Built, opts ClothBakeOptions) (*ClothBakeR
 					}
 					projectClothBakeConstraint(pos, invMass, c, stiff, 0)
 				}
+				if drv != nil {
+					drv.collide(pos, invMass)
+				}
 			}
 
 			for i := range nParticles {
 				if invMass[i] == 0 {
-					pos[i] = meshData.particleRest[i]
-					prev[i] = meshData.particleRest[i]
+					pos[i] = pinPos[i]
+					prev[i] = pinPos[i]
 				}
 			}
 		}
 	}
 
 	// Run warm-up frames so wind and gravity settle before capturing.
+	// With a body, warm-up moves it from its rest pose to the clip's first frame.
 	for w := range norm.warmup {
-		simStep(float64(w) * dt)
+		simStep(float64(w)*dt, -1, 0, float64(w)/float64(norm.warmup), float64(w+1)/float64(norm.warmup))
 	}
 
-	// Capture frames.
+	// Capture frames; with a body, frame fi moves it from clip frame fi-1 to fi, and frame 0 from the rest pose when there is no warm-up.
 	captured := make([][][3]float64, norm.frames)
+	maxPen := 0.0
 	for fi := range norm.frames {
-		simStep(float64(norm.warmup+fi) * dt)
+		from := fi - 1
+		if fi == 0 && norm.warmup > 0 {
+			from = 0
+		}
+		simStep(float64(norm.warmup+fi)*dt, from, fi, 0, 1)
+		if drv != nil {
+			maxPen = math.Max(maxPen, drv.penetration(pos, invMass))
+		}
 		snap := make([][3]float64, nParticles)
 		copy(snap, pos)
 		captured[fi] = snap
 	}
+	var bodyStats *ClothBakeBodyStats
+	if drv != nil {
+		bodyStats = &ClothBakeBodyStats{
+			Clip:           opts.Body.Clip,
+			Duration:       roundCloth6(opts.Body.Duration),
+			Joints:         len(opts.Body.Joints),
+			Capsules:       len(opts.Body.Capsules),
+			PinJoints:      drv.pinJointNames(),
+			Thickness:      roundCloth6(bodyThickness),
+			MaxPenetration: roundCloth6(maxPen),
+		}
+	}
 
 	// Optional seamless loop cross-fade: smoothly blend tail frames into frame 0.
 	if norm.loop {
+		// A body's pinned particles keep following their joints: only the free ones cross-fade.
+		var pinned [][][3]float64
+		if drv != nil {
+			for _, fr := range captured {
+				pinned = append(pinned, slices.Clone(fr))
+			}
+		}
 		blendClothBakeLoop(captured)
+		for fi := range pinned {
+			for i := range nParticles {
+				if invMass[i] == 0 {
+					captured[fi][i] = pinned[fi][i]
+				}
+			}
+		}
 	}
 
 	// Compute loop continuity error and displacement / bounds stats.
@@ -590,6 +667,7 @@ func BakeClothCache(built *scenemodel.Built, opts ClothBakeOptions) (*ClothBakeR
 		return &ClothBakeResult{
 			GLB:   glbBytes,
 			Stats: stats,
+			Body:  bodyStats,
 		}, nil
 
 	case ClothBakeFormatVAT:
@@ -612,6 +690,7 @@ func BakeClothCache(built *scenemodel.Built, opts ClothBakeOptions) (*ClothBakeR
 			NormalImage:   normImg,
 			VATMetadata:   meta,
 			Stats:         stats,
+			Body:          bodyStats,
 		}, nil
 
 	default:
