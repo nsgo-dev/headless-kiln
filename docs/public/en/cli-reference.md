@@ -13097,7 +13097,7 @@ kiln hull [flags] <model.glb|.gltf|.obj|.stl>
 
 ## kiln inset
 
-Inset individual triangle faces toward their centroids with optional normal depth extrusion or open wireframe rims.
+Inset triangle faces toward their centroids, or regions picked by a face selector inside their outline, with optional normal depth extrusion or open wireframe rims.
 
 ```sh
 kiln inset [flags] <input.glb>
@@ -13106,12 +13106,15 @@ kiln inset [flags] <input.glb>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth metres` |  | offset of inner face along its geometric normal in metres (positive = raised panel, negative = recessed cavity) |
+| `-faces selector` |  | face selector (all, normal:x,y,z\[,angle\], material:N, group:joint:\<name>\[@min\], group:color:r\|g\|b\|a\[@min\], box:x0,y0,z0,x1,y1,z1, sphere:x,y,z,r, connected:x,y,z\[,angle\]; join with \| for union and & for intersection, prefix ! to invert); insets by -width instead of -thickness |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material index` | `-1` | optional material index (>= 0) to inset; -1 insets all primitives |
 | `-o .glb` |  | output .glb file (required) |
 | `-open-inner` |  | omit the inner triangle to leave a hollow polygonal rim/lattice frame |
 | `-recalc-tangents` | `true` | recompute glTF tangents after inset |
+| `-region` |  | inset each connected patch of selected faces as one region, with the ring only along its outline (implies -faces all when -faces is not set) |
 | `-thickness f` | `0.2` | inset factor f in \[0.02, 0.95\] interpolating each triangle vertex toward its centroid |
+| `-width metres` |  | with -faces or -region, how far in metres the outline moves inward along the surface (required there) |
 
 ## kiln izakaya
 

@@ -7,19 +7,26 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshfiretruck"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormorph"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 var MeshextrudeCommand = &clikit.Command{
 	Name:    "meshextrude",
 	Args:    "<input.glb>",
-	Summary: "Extrude individual GLB mesh faces along normals with optional inset tapering and greeble jitter",
+	Summary: "Extrude GLB mesh faces along normals, one by one with optional inset tapering and greeble jitter or as regions picked by a face selector",
 	Define:  mextDefine,
 }
 
 type mextResult struct {
 	clikit.Result
 	authormeshfiretruck.MeshExtrudeReport
+}
+
+type mextRegionResult struct {
+	clikit.Result
+	Faces string `json:"faces"`
+	authormorph.RegionEditReport
 }
 
 func mextDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -32,6 +39,8 @@ func mextDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		ratio    float64
 		jitter   float64
 		seed     int64
+		faces    string
+		region   bool
 		outPath  string
 		asJSON   bool
 	)
@@ -43,6 +52,8 @@ func mextDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&ratio, "ratio", defaults.Ratio, "fraction of triangles extruded in `0.01..1.0` when -select random")
 	fs.Float64Var(&jitter, "jitter", defaults.Jitter, "seeded height variation factor in `0..1` (distance * (1 + uniform(-jitter, +jitter)))")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic RNG `seed` for -select random and -jitter")
+	fs.StringVar(&faces, "faces", "", "face `selector` (all, normal:x,y,z[,angle], material:N, group:joint:<name>[@min], group:color:r|g|b|a[@min], box:x0,y0,z0,x1,y1,z1, sphere:x,y,z,r, connected:x,y,z[,angle]; join with | for union and & for intersection, prefix ! to invert); replaces -select, -min-dot, -ratio, -inset and -jitter")
+	fs.BoolVar(&region, "region", false, "extrude each connected patch of selected faces as one region along its average normal, with walls only along its outline (implies -faces all when -faces is not set)")
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -56,6 +67,9 @@ func mextDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if math.IsNaN(distance) || math.IsInf(distance, 0) || distance == 0 {
 			return clikit.Usagef("-distance must be finite and non-zero, got %v", distance)
+		}
+		if strings.TrimSpace(faces) != "" || region {
+			return mextRunRegion(a, fs, args[0], outPath, faces, region, distance, asJSON)
 		}
 		if math.IsNaN(inset) || math.IsInf(inset, 0) || inset < 0 || inset > 0.95 {
 			return clikit.Usagef("-inset must be in [0, 0.95], got %v", inset)
@@ -100,4 +114,44 @@ func mextDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+}
+
+func mextRunRegion(a *clikit.IO, fs *flag.FlagSet, in, out, faces string, region bool, distance float64, asJSON bool) error {
+	var legacy []string
+	fs.Visit(func(f *flag.Flag) {
+		switch f.Name {
+		case "select", "min-dot", "ratio", "inset", "jitter", "seed":
+			legacy = append(legacy, "-"+f.Name)
+		}
+	})
+	if len(legacy) > 0 {
+		return clikit.Usagef("%s cannot be combined with -faces or -region", strings.Join(legacy, ", "))
+	}
+	faces = strings.TrimSpace(faces)
+	if faces == "" {
+		faces = authormorph.FaceSelectAll
+	}
+	sel, err := authormorph.ParseFaceSelector(faces)
+	if err != nil {
+		return clikit.Usagef("-faces: %v", err)
+	}
+	rep, err := authormorph.RegionEditGLB(in, out, authormorph.RegionEditOptions{
+		Operation:  authormorph.RegionExtrude,
+		Faces:      sel,
+		Individual: !region,
+		Depth:      distance,
+	})
+	if err != nil {
+		return err
+	}
+	doc := mextRegionResult{
+		Result:           clikit.Result{Version: clikit.JSONVersion, Command: "meshextrude"},
+		Faces:            faces,
+		RegionEditReport: rep,
+	}
+	if !asJSON {
+		fmt.Fprintf(a.Stdout, "%s (%d prims, %d->%d tris, %d faces in %d regions, mode=%s, %d outline edges, distance=%.4g)\n",
+			rep.Output, rep.Primitives, rep.TrianglesBefore, rep.TrianglesAfter, rep.FacesSelected, rep.Regions, rep.Mode, rep.BoundaryEdges, rep.Depth)
+	}
+	return a.Finish(asJSON, &doc, &doc.Result)
 }

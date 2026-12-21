@@ -1,0 +1,384 @@
+package authormorph
+
+import (
+	"math"
+	"slices"
+	"testing"
+
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
+)
+
+// rgnTestGridBox is a closed box from -h to h on each axis whose six sides are each cut into s by s unit quads, with each side's vertices split from its neighbours' as an imported mesh with hard edges has them.
+func rgnTestGridBox(s int) render3d.Mesh {
+	h := float32(s) / 2
+	type side struct{ o, u, v, n math3d.Vec3 }
+	sides := []side{
+		{math3d.Vec3{X: -h, Y: h, Z: h}, math3d.Vec3{X: 1}, math3d.Vec3{Z: -1}, math3d.Vec3{Y: 1}},
+		{math3d.Vec3{X: -h, Y: -h, Z: -h}, math3d.Vec3{X: 1}, math3d.Vec3{Z: 1}, math3d.Vec3{Y: -1}},
+		{math3d.Vec3{X: -h, Y: -h, Z: h}, math3d.Vec3{X: 1}, math3d.Vec3{Y: 1}, math3d.Vec3{Z: 1}},
+		{math3d.Vec3{X: h, Y: -h, Z: -h}, math3d.Vec3{X: -1}, math3d.Vec3{Y: 1}, math3d.Vec3{Z: -1}},
+		{math3d.Vec3{X: h, Y: -h, Z: h}, math3d.Vec3{Z: -1}, math3d.Vec3{Y: 1}, math3d.Vec3{X: 1}},
+		{math3d.Vec3{X: -h, Y: -h, Z: -h}, math3d.Vec3{Z: 1}, math3d.Vec3{Y: 1}, math3d.Vec3{X: -1}},
+	}
+	var m render3d.Mesh
+	for _, sd := range sides {
+		base := uint32(len(m.Positions))
+		for j := 0; j <= s; j++ {
+			for i := 0; i <= s; i++ {
+				m.Positions = append(m.Positions, sd.o.Add(sd.u.Scale(float32(i))).Add(sd.v.Scale(float32(j))))
+				m.Normals = append(m.Normals, sd.n)
+				m.UVs = append(m.UVs, math3d.Vec2{X: float32(i) / float32(s), Y: float32(j) / float32(s)})
+			}
+		}
+		row := uint32(s + 1)
+		for j := range uint32(s) {
+			for i := range uint32(s) {
+				a := base + j*row + i
+				m.Indices = append(m.Indices, a, a+1, a+row+1, a, a+row+1, a+row)
+			}
+		}
+	}
+	return m
+}
+
+func rgnTestBuilt(meshes ...render3d.Mesh) *scenemodel.Built {
+	root := scene3d.NewNode("root")
+	node := scene3d.NewNode("box")
+	root.AddChild(node)
+	d := &scenemodel.Drawable{Node: node, Object: "box"}
+	for i, m := range meshes {
+		d.Parts = append(d.Parts, scenemodel.Part{Mesh: m, MeshID: uint32(i), MaterialID: uint32(i), Material: scenemodel.Material{Name: "m", BaseColor: math3d.Vec4{X: 0.7, Y: 0.7, Z: 0.7, W: 1}}})
+	}
+	return &scenemodel.Built{
+		Layers:    map[string]*scene3d.Node{"main": root},
+		Objects:   map[string]*scene3d.Node{"box": node},
+		Drawables: []*scenemodel.Drawable{d},
+		Meshes:    len(meshes),
+		Materials: len(meshes),
+	}
+}
+
+// rgnTestOpenEdges welds the mesh by position and counts edges that are not closed: used a different number of times in each direction, or, when manifold is set, more than once in a direction.
+func rgnTestOpenEdges(t *testing.T, m render3d.Mesh, manifold bool) int {
+	t.Helper()
+	type key [3]int64
+	ids := map[key]int{}
+	id := func(v math3d.Vec3) int {
+		k := key{int64(math.Round(float64(v.X) * 1e5)), int64(math.Round(float64(v.Y) * 1e5)), int64(math.Round(float64(v.Z) * 1e5))}
+		if i, ok := ids[k]; ok {
+			return i
+		}
+		ids[k] = len(ids)
+		return ids[k]
+	}
+	directed := map[[2]int]int{}
+	for i := 0; i+2 < len(m.Indices); i += 3 {
+		w := [3]int{id(m.Positions[m.Indices[i]]), id(m.Positions[m.Indices[i+1]]), id(m.Positions[m.Indices[i+2]])}
+		for e := range 3 {
+			directed[[2]int{w[e], w[(e+1)%3]}]++
+		}
+	}
+	open := 0
+	for e, n := range directed {
+		if n != directed[[2]int{e[1], e[0]}] || (manifold && n != 1) {
+			open++
+		}
+	}
+	return open
+}
+
+func rgnTestSelect(t *testing.T, m render3d.Mesh, spec string) []bool {
+	t.Helper()
+	sel, err := ParseFaceSelector(spec)
+	if err != nil {
+		t.Fatalf("parse %q: %v", spec, err)
+	}
+	p := rgnNewPart(rgnTestBuilt(m).Drawables[0], 0, &m, nil, nil, 0, false)
+	topo, err := rgnBuildTopo([]*rgnPart{p}, RegionEditOptions{Operation: RegionExtrude, Faces: sel, Depth: 1})
+	if err != nil {
+		t.Fatalf("select %q: %v", spec, err)
+	}
+	out := make([]bool, len(topo.comp))
+	for i, c := range topo.comp {
+		out[i] = c >= 0
+	}
+	return out
+}
+
+func rgnTestCount(sel []bool) int {
+	n := 0
+	for _, v := range sel {
+		if v {
+			n++
+		}
+	}
+	return n
+}
+
+const rgnTestPatch = "box:-1.5,2.4,-1.5,1.5,2.6,1.5"
+
+func TestFaceSelectorsPickExpectedFaces(t *testing.T) {
+	m := rgnTestGridBox(5)
+	cases := []struct {
+		spec string
+		want int
+	}{
+		{"all", 300},
+		{"normal:0,1,0", 50},
+		{"normal:0,1,0,100", 250},
+		{"!normal:0,1,0", 250},
+		{"normal:0,1,0|normal:0,-1,0", 100},
+		{"normal:0,1,0 & " + rgnTestPatch, 18},
+		{rgnTestPatch, 18},
+		{"sphere:0,2.5,0,0.8", 2},
+		{"connected:0.2,2.5,0.1", 50},
+		{"connected:0.2,2.5,0.1,95", 300},
+		{"material:0", 300},
+		{"material:1", 0},
+	}
+	for _, c := range cases {
+		if got := rgnTestCount(rgnTestSelect(t, m, c.spec)); got != c.want {
+			t.Errorf("%s: selected %d faces, want %d", c.spec, got, c.want)
+		}
+	}
+	tris := minsExtractTriangles(&m)
+	sel := rgnTestSelect(t, m, rgnTestPatch)
+	for i, on := range sel {
+		if !on {
+			continue
+		}
+		for _, v := range tris[i] {
+			p := m.Positions[v]
+			if p.Y != 2.5 || math.Abs(float64(p.X)) > 1.5 || math.Abs(float64(p.Z)) > 1.5 {
+				t.Fatalf("box selector picked triangle %d with corner %v outside the patch", i, p)
+			}
+		}
+	}
+}
+
+func TestFaceSelectorGroupAndErrors(t *testing.T) {
+	m := rgnTestGridBox(4)
+	b := rgnTestBuilt(m)
+	vc := make([]math3d.Vec4, len(m.Positions))
+	for i, p := range m.Positions {
+		if p.X > 0 {
+			vc[i] = math3d.Vec4{X: 1, W: 1}
+		} else {
+			vc[i] = math3d.Vec4{W: 1}
+		}
+	}
+	b.Drawables[0].Parts[0].VertexColors = vc
+	sel, err := ParseFaceSelector("group:color:r")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := &b.Drawables[0].Parts[0]
+	rp := rgnNewPart(b.Drawables[0], 0, &p.Mesh, &p.VertexColors, &p.Skin, 0, false)
+	topo, err := rgnBuildTopo([]*rgnPart{rp}, RegionEditOptions{Operation: RegionExtrude, Faces: sel, Depth: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := 0
+	for i, tri := range rp.tris {
+		on := 0
+		for _, v := range tri {
+			if m.Positions[v].X > 0 {
+				on++
+			}
+		}
+		exp := on >= 2
+		if exp {
+			want++
+		}
+		if (topo.comp[i] >= 0) != exp {
+			t.Fatalf("triangle %d: selected %v, want %v", i, topo.comp[i] >= 0, exp)
+		}
+	}
+	if want == 0 {
+		t.Fatal("test mesh has no group faces")
+	}
+	sel, _ = ParseFaceSelector("group:joint:Spine")
+	if _, err := rgnBuildTopo([]*rgnPart{rp}, RegionEditOptions{Operation: RegionExtrude, Faces: sel, Depth: 1}); err == nil {
+		t.Fatal("missing joint group: want an error")
+	}
+	for _, bad := range []string{"", "normal:0,0,0", "normal:0,1", "box:1,0,0,0,1,1", "sphere:0,0,0,0", "material:-1", "group:bone", "group:color:x", "connected:0,0,0,200", "cone:1", "all:1", "normal:0,1,0&"} {
+		if _, err := ParseFaceSelector(bad); err == nil {
+			t.Errorf("ParseFaceSelector(%q): want an error", bad)
+		}
+	}
+}
+
+func TestRegionExtrudePatchAddsOnlyOutlineWalls(t *testing.T) {
+	sel, _ := ParseFaceSelector(rgnTestPatch)
+	b := rgnTestBuilt(rgnTestGridBox(5))
+	if open := rgnTestOpenEdges(t, b.Drawables[0].Parts[0].Mesh, true); open != 0 {
+		t.Fatalf("test box has %d open edges", open)
+	}
+	rep, err := RegionEditBuilt(b, RegionEditOptions{Operation: RegionExtrude, Faces: sel, Depth: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.FacesSelected != 18 || rep.Regions != 1 || rep.BoundaryEdges != 12 {
+		t.Fatalf("report %+v: want 18 faces in 1 region with 12 outline edges", rep)
+	}
+	if rep.TrianglesBefore != 300 || rep.TrianglesAfter != 300+12*2 {
+		t.Fatalf("triangles %d -> %d, want 300 -> 324", rep.TrianglesBefore, rep.TrianglesAfter)
+	}
+	m := b.Drawables[0].Parts[0].Mesh
+	if open := rgnTestOpenEdges(t, m, true); open != 0 {
+		t.Fatalf("extruded box has %d open edges, want watertight", open)
+	}
+	if err := m.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	if math.Abs(rep.BoundsMax[1]-3.5) > 1e-5 {
+		t.Fatalf("bounds max y %v, want 3.5", rep.BoundsMax[1])
+	}
+	raised := 0
+	for _, p := range m.Positions {
+		if math.Abs(float64(p.Y)-3.5) < 1e-5 {
+			raised++
+			if math.Abs(float64(p.X)) > 1.5+1e-5 || math.Abs(float64(p.Z)) > 1.5+1e-5 {
+				t.Fatalf("raised vertex %v outside the patch", p)
+			}
+		}
+	}
+	if raised == 0 {
+		t.Fatal("no vertex was raised")
+	}
+
+	ind := rgnTestBuilt(rgnTestGridBox(5))
+	irep, err := RegionEditBuilt(ind, RegionEditOptions{Operation: RegionExtrude, Faces: sel, Depth: 1, Individual: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if irep.Regions != 18 || irep.BoundaryEdges != 54 || irep.TrianglesAfter != 300+54*2 {
+		t.Fatalf("individual report %+v: want 18 regions, 54 walls, 408 triangles", irep)
+	}
+	if open := rgnTestOpenEdges(t, ind.Drawables[0].Parts[0].Mesh, false); open != 0 {
+		t.Fatalf("individually extruded box has %d open edges", open)
+	}
+}
+
+func TestRegionExtrudeClosedSelectionInflates(t *testing.T) {
+	b := rgnTestBuilt(rgnTestGridBox(2))
+	rep, err := RegionEditBuilt(b, RegionEditOptions{Operation: RegionExtrude, Depth: 0.5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.BoundaryEdges != 0 || rep.TrianglesAfter != rep.TrianglesBefore {
+		t.Fatalf("closed selection report %+v: want no walls", rep)
+	}
+	if open := rgnTestOpenEdges(t, b.Drawables[0].Parts[0].Mesh, true); open != 0 {
+		t.Fatalf("inflated box has %d open edges", open)
+	}
+	if rep.BoundsMax[1] <= 1 {
+		t.Fatalf("bounds max y %v: want the box to grow", rep.BoundsMax[1])
+	}
+}
+
+func TestRegionInsetKeepsOuterBoundary(t *testing.T) {
+	sel, _ := ParseFaceSelector(rgnTestPatch)
+	for _, depth := range []float64{0, -0.3} {
+		b := rgnTestBuilt(rgnTestGridBox(5))
+		rep, err := RegionEditBuilt(b, RegionEditOptions{Operation: RegionInset, Faces: sel, Width: 0.25, Depth: depth})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if rep.BoundaryEdges != 12 || rep.TrianglesAfter != 300+24 {
+			t.Fatalf("depth %v: report %+v: want 12 ring quads, 324 triangles", depth, rep)
+		}
+		m := b.Drawables[0].Parts[0].Mesh
+		if open := rgnTestOpenEdges(t, m, true); open != 0 {
+			t.Fatalf("depth %v: inset box has %d open edges", depth, open)
+		}
+		// The outer outline corners stay where they were and the inner patch shrinks to 1.25.
+		var outer, inner int
+		for _, p := range m.Positions {
+			ax, az := math.Abs(float64(p.X)), math.Abs(float64(p.Z))
+			if math.Abs(float64(p.Y)-2.5) < 1e-5 && math.Abs(ax-1.5) < 1e-5 && math.Abs(az-1.5) < 1e-5 {
+				outer++
+			}
+			if math.Abs(float64(p.Y)-(2.5+depth)) < 1e-5 && math.Abs(ax-1.25) < 1e-5 && math.Abs(az-1.25) < 1e-5 {
+				inner++
+			}
+		}
+		if outer == 0 || inner == 0 {
+			t.Fatalf("depth %v: outer corners %d, inner corners %d: want both", depth, outer, inner)
+		}
+		top := 0
+		for _, p := range m.Positions {
+			if math.Abs(float64(p.Y)-(2.5+depth)) < 1e-5 && depth != 0 {
+				top++
+				if math.Abs(float64(p.X)) > 1.25+1e-5 || math.Abs(float64(p.Z)) > 1.25+1e-5 {
+					t.Fatalf("depth %v: inset vertex %v outside the shrunk patch", depth, p)
+				}
+			}
+		}
+		if depth != 0 && top == 0 {
+			t.Fatalf("depth %v: no vertex moved to the inset depth", depth)
+		}
+	}
+	open := rgnTestBuilt(rgnTestGridBox(5))
+	rep, err := RegionEditBuilt(open, RegionEditOptions{Operation: RegionInset, Faces: sel, Width: 0.25, OpenInner: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.TrianglesAfter != 300-18+24 {
+		t.Fatalf("open inner triangles %d, want %d", rep.TrianglesAfter, 300-18+24)
+	}
+}
+
+func TestRegionEditDeterministic(t *testing.T) {
+	sel, _ := ParseFaceSelector("connected:0,2,0|" + rgnTestPatch)
+	run := func(opts RegionEditOptions) []render3d.Mesh {
+		b := rgnTestBuilt(rgnTestGridBox(4), rgnTestGridBox(3))
+		opts.Faces = sel
+		if _, err := RegionEditBuilt(b, opts); err != nil {
+			t.Fatal(err)
+		}
+		return []render3d.Mesh{b.Drawables[0].Parts[0].Mesh, b.Drawables[0].Parts[1].Mesh}
+	}
+	for _, opts := range []RegionEditOptions{
+		{Operation: RegionExtrude, Depth: 0.4},
+		{Operation: RegionExtrude, Depth: 0.4, Individual: true},
+		{Operation: RegionInset, Depth: -0.1, Width: 0.2},
+	} {
+		a, c := run(opts), run(opts)
+		for i := range a {
+			if !slices.Equal(a[i].Indices, c[i].Indices) || !slices.Equal(a[i].Positions, c[i].Positions) || !slices.Equal(a[i].Normals, c[i].Normals) || !slices.Equal(a[i].UVs, c[i].UVs) {
+				t.Fatalf("%+v: part %d differs between two runs", opts, i)
+			}
+		}
+	}
+	for _, bad := range []RegionEditOptions{
+		{Operation: RegionExtrude},
+		{Operation: RegionExtrude, Depth: 1, Width: 0.2},
+		{Operation: RegionInset, Width: 0},
+		{Operation: "bevel", Depth: 1},
+		{Operation: RegionExtrude, Depth: 1, Faces: FaceSelector{Kind: FaceSelectMaterial, Material: 7}},
+	} {
+		if _, err := RegionEditBuilt(rgnTestBuilt(rgnTestGridBox(2)), bad); err == nil {
+			t.Errorf("%+v: want an error", bad)
+		}
+	}
+}
+
+func TestRegionEditTransformedNode(t *testing.T) {
+	sel, _ := ParseFaceSelector("normal:0,1,0")
+	b := rgnTestBuilt(rgnTestGridBox(3))
+	b.Drawables[0].Node.SetScale(math3d.Vec3{X: -2, Y: 1, Z: 1})
+	rep, err := RegionEditBuilt(b, RegionEditOptions{Operation: RegionExtrude, Faces: sel, Depth: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.FacesSelected != 18 || math.Abs(rep.BoundsMax[1]-2.5) > 1e-5 {
+		t.Fatalf("mirrored node report %+v: want the 18 top faces raised to y 2.5", rep)
+	}
+	if open := rgnTestOpenEdges(t, b.Drawables[0].Parts[0].Mesh, true); open != 0 {
+		t.Fatalf("mirrored extrude has %d open edges", open)
+	}
+}

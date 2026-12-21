@@ -18,8 +18,16 @@ import (
 var insetCommand = &cliassemble2.Command{
 	Name:    "inset",
 	Args:    "<input.glb>",
-	Summary: "Inset individual triangle faces toward their centroids with optional normal depth extrusion or open wireframe rims",
+	Summary: "Inset triangle faces toward their centroids, or regions picked by a face selector inside their outline, with optional normal depth extrusion or open wireframe rims",
 	Define:  minsDefineInset,
+}
+
+type MinsRegionInsetResult struct {
+	clicore.JSONResult
+	File  string `json:"file"`
+	Bytes int    `json:"bytes"`
+	Faces string `json:"faces"`
+	authormorph.RegionEditReport
 }
 
 type MinsInsetResult struct {
@@ -36,6 +44,9 @@ func minsDefineInset(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		openInner      bool
 		materialIdx    int
 		recalcTangents bool
+		faces          string
+		region         bool
+		width          float64
 		out            string
 		asJSON         bool
 	)
@@ -50,6 +61,12 @@ func minsDefineInset(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		"optional material `index` (>= 0) to inset; -1 insets all primitives")
 	fs.BoolVar(&recalcTangents, "recalc-tangents", true,
 		"recompute glTF tangents after inset")
+	fs.StringVar(&faces, "faces", "",
+		"face `selector` (all, normal:x,y,z[,angle], material:N, group:joint:<name>[@min], group:color:r|g|b|a[@min], box:x0,y0,z0,x1,y1,z1, sphere:x,y,z,r, connected:x,y,z[,angle]; join with | for union and & for intersection, prefix ! to invert); insets by -width instead of -thickness")
+	fs.BoolVar(&region, "region", false,
+		"inset each connected patch of selected faces as one region, with the ring only along its outline (implies -faces all when -faces is not set)")
+	fs.Float64Var(&width, "width", 0,
+		"with -faces or -region, how far in `metres` the outline moves inward along the surface (required there)")
 	fs.StringVar(&out, "o", "",
 		"output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false,
@@ -77,6 +94,9 @@ func minsDefineInset(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		}
 
 		inPath := args[0]
+		if strings.TrimSpace(faces) != "" || region || width != 0 {
+			return minsRunRegion(a, fs, inPath, out, faces, region, width, depth, openInner, materialIdx, asJSON)
+		}
 		rep, err := authormorph.InsetGLB(inPath, out, authormorph.InsetOptions{
 			Thickness:         thickness,
 			ThicknessSet:      true,
@@ -111,4 +131,60 @@ func minsDefineInset(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 				out, rep.Thickness, rep.Depth, rep.OpenInner, rep.TrianglesBefore, rep.TrianglesAfter, rep.VerticesBefore, rep.VerticesAfter, doc.Bytes)
 		})
 	}
+}
+
+func minsRunRegion(a *cliassemble2.App, fs *flag.FlagSet, inPath, out, faces string, region bool, width, depth float64, openInner bool, materialIdx int, asJSON bool) error {
+	var legacy []string
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == "thickness" || f.Name == "recalc-tangents" {
+			legacy = append(legacy, "-"+f.Name)
+		}
+	})
+	if len(legacy) > 0 {
+		return clicore.Usagef("%s cannot be combined with -faces, -region or -width", strings.Join(legacy, ", "))
+	}
+	if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {
+		return clicore.Usagef("-width must be finite and > 0 with -faces or -region, got %v", width)
+	}
+	faces = strings.TrimSpace(faces)
+	if faces == "" {
+		faces = authormorph.FaceSelectAll
+	}
+	sel, err := authormorph.ParseFaceSelector(faces)
+	if err != nil {
+		return clicore.Usagef("-faces: %v", err)
+	}
+	if materialIdx >= 0 {
+		sel = authormorph.FaceSelector{Intersect: []authormorph.FaceSelector{sel, {Kind: authormorph.FaceSelectMaterial, Material: materialIdx}}}
+	}
+	rep, err := authormorph.RegionEditGLB(inPath, out, authormorph.RegionEditOptions{
+		Operation:  authormorph.RegionInset,
+		Faces:      sel,
+		Individual: !region,
+		Depth:      depth,
+		Width:      width,
+		OpenInner:  openInner,
+	})
+	if err != nil {
+		return err
+	}
+	info, err := os.Stat(out)
+	if err != nil {
+		return err
+	}
+	doc := MinsRegionInsetResult{
+		JSONResult: clicore.JSONResult{
+			Version:     clicore.JsonVersion,
+			Command:     "inset",
+			Diagnostics: []diag.Diagnostic{},
+		},
+		File:             out,
+		Bytes:            int(info.Size()),
+		Faces:            faces,
+		RegionEditReport: rep,
+	}
+	return a.FinishReport(asJSON, &doc, &doc.JSONResult, func(w io.Writer) {
+		fmt.Fprintf(w, "%s (%d faces in %d regions, mode=%s, width=%.3fm depth=%.3fm open-inner=%t tris=%d->%d verts=%d->%d, %d bytes)\n",
+			out, rep.FacesSelected, rep.Regions, rep.Mode, rep.Width, rep.Depth, rep.OpenInner, rep.TrianglesBefore, rep.TrianglesAfter, rep.VerticesBefore, rep.VerticesAfter, doc.Bytes)
+	})
 }
