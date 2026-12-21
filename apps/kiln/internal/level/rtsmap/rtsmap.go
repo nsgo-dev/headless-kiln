@@ -1,6 +1,6 @@
 // Package rtsmap turns a 3D level into the grid data a real-time strategy or tactics game on NSGo Game runs on, behind `kiln rtsmap`: walkable and buildable cells, cliff levels, start and resource locations and the cells that block vision, written as an NSGo Game Tiled map a game reads with `tilemap.LoadTiled`, the `fog.Fog` snapshot `fog.NewFromTilemap` gives for it, and a top-down minimap of the same grid.
 //
-// NSGo Game's pkg/rts steers units over any pathfind.Grid but has no map file of its own, so the grid goes in a Tiled map whose tile flags a game turns into that grid (see upstream issue (pending)).
+// NSGo Game's pkg/rts steers units over any pathfind.Grid but has no map file of its own, so the grid goes in a Tiled map whose tile flags a game turns into that grid (https://github.com/nsgo-dev/nsgo-game/issues/4454).
 //
 // The level is seen from above with X as the column and Z as the row, each cell Options.Cell wide. Every cell is sampled on an Options.Samples square of vertical rays: the ground under a sample is the lowest upward face the ray meets, or, when some meshes are terrain, the highest upward terrain face; anything else between Options.ObstacleHeight and Options.AgentHeight above the ground is an obstacle, and an obstacle reaching Options.BlockerHeight blocks vision. Faces too steep for a vertical ray, such as thin walls, are clipped to the cell instead.
 package rtsmap
