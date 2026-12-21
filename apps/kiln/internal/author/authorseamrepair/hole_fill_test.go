@@ -419,3 +419,33 @@ func TestHoleFillBuiltGLBRoundTripAndDeterminism(t *testing.T) {
 		t.Fatalf("GLB output is not byte-deterministic (%d vs %d bytes)", len(glb1), len(glb2))
 	}
 }
+
+func TestHoleFillFlipFacesInward(t *testing.T) {
+	openCube := makeHFillCubeMesh(true)
+	origVerts := len(openCube.Positions)
+	origTris := len(openCube.Indices) / 3
+	for _, mode := range []string{HoleFillModeEarClip, HoleFillModeFan} {
+		out, rep, err := HoleFillMesh(openCube, HoleFillOptions{Mode: mode, Flip: true})
+		if err != nil {
+			t.Fatalf("HoleFillMesh(%s, flip): %v", mode, err)
+		}
+		// The flipped cap's rim edges run the same way as the walls beside them, so the directed boundary count keeps all 4.
+		if !rep.Flip || rep.HolesFilled != 1 || rep.BoundaryEdgesAfter != 4 {
+			t.Fatalf("%s flip report = %+v", mode, rep)
+		}
+		for i := origVerts; i < len(out.Normals); i++ {
+			if math.Abs(float64(out.Normals[i].Y)+1.0) > 1e-4 {
+				t.Fatalf("%s flipped cap vertex %d normal = %+v, want (0, -1, 0)", mode, i, out.Normals[i])
+			}
+		}
+		// Every cap triangle winds so that its geometric normal points down, into the cube.
+		for tri := origTris; tri < len(out.Indices)/3; tri++ {
+			a := out.Positions[out.Indices[tri*3]]
+			b := out.Positions[out.Indices[tri*3+1]]
+			c := out.Positions[out.Indices[tri*3+2]]
+			if n := b.Sub(a).Cross(c.Sub(a)); n.Y >= 0 {
+				t.Fatalf("%s flipped cap triangle %d geometric normal = %+v, want -Y", mode, tri, n)
+			}
+		}
+	}
+}

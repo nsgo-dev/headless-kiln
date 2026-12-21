@@ -133,6 +133,21 @@ func TestCapCLI(t *testing.T) {
 		t.Fatalf("unexpected skip report: %+v", skipDoc.HoleFillReport)
 	}
 
+	// 4b. -flip (from the former kiln meshcap) winds the cap into the cube.
+	stdout.Reset()
+	stderr.Reset()
+	code = cliassetgraph.Run([]string{"cap", inPath, "-flip", "-o", filepath.Join(dir, "capped_flip.glb"), "-json"}, nil, &stdout, &stderr)
+	if code != clicore.ExitOK {
+		t.Fatalf("kiln cap -flip exit=%d stderr=%s", code, stderr.String())
+	}
+	var flipDoc clirestored.CapResult
+	if err := json.Unmarshal(stdout.Bytes(), &flipDoc); err != nil {
+		t.Fatalf("unmarshal flip json: %v", err)
+	}
+	if !flipDoc.Flip || flipDoc.HolesFilled != 1 || flipDoc.TrianglesAdded != 2 {
+		t.Fatalf("unexpected flip report: %+v", flipDoc.HoleFillReport)
+	}
+
 	// 5. Invalid mode & negative max-edges return ExitUsage.
 	stdout.Reset()
 	stderr.Reset()

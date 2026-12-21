@@ -43,12 +43,14 @@ func defineCap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 		mode           string
 		maxEdges       int
 		recalcTangents bool
+		flip           bool
 		out            string
 		asJSON         bool
 	)
 	fs.StringVar(&mode, "mode", authorseamrepair.HoleFillModeEarClip, "cap triangulation mode: earclip (Newell-plane ear-clipping, handles concave loops) or fan (centroid triangle fan)")
 	fs.IntVar(&maxEdges, "max-edges", 0, "fill only boundary loops with at most `N` edges (0 = unlimited)")
 	fs.BoolVar(&recalcTangents, "recalc-tangents", false, "regenerate glTF tangents on parts after capping")
+	fs.BoolVar(&flip, "flip", false, "wind the caps the other way, facing into the mesh, with their normals reversed")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+clibakemaps.MeshFormatExts+" (default out/<name>-capped.glb)")
 	fbxSmoothing := clibakemaps.DefineFBXSmoothing(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -97,6 +99,7 @@ func defineCap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 			Mode:           normMode,
 			MaxEdges:       maxEdges,
 			RecalcTangents: recalcTangents,
+			Flip:           flip,
 		})
 		if err != nil {
 			return err

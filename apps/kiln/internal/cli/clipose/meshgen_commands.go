@@ -34,7 +34,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/c/meshcai"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/c/meshcam"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/c/meshcan"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/c/meshcap"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/c/meshcar"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/c/meshcas"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/c/meshcat"
@@ -302,7 +301,6 @@ var (
 	MeshcanoeCommand            = cliassemble2.FromKit(meshcan.MeshcanoeCommand)
 	MeshcanoecraftCommand       = cliassemble2.FromKit(meshcan.MeshcanoecraftCommand)
 	MeshcanopybedCommand        = cliassemble2.FromKit(meshcan.MeshcanopybedCommand)
-	MeshcapCommand              = cliassemble2.FromKit(meshcap.MeshcapCommand)
 	MeshcarCommand              = cliassemble2.FromKit(meshcar.MeshcarCommand)
 	MeshcarcarrierCommand       = cliassemble2.FromKit(meshcar.MeshcarcarrierCommand)
 	MeshcargoplaneCommand       = cliassemble2.FromKit(meshcar.MeshcargoplaneCommand)
