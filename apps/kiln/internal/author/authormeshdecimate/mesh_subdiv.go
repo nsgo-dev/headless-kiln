@@ -134,7 +134,7 @@ func SubdivMesh(m render3d.Mesh, opts SubdivOptions) (render3d.Mesh, SubdivRepor
 		return render3d.Mesh{}, SubdivReport{}, err
 	}
 	sm := authorseamrepair.NewSeamMesh(m, nil, nil)
-	rep, _ := subdivSeamMesh(&sm, opts, edgeMarkCoord(math3d.Mat4Identity()))
+	rep, _ := subdivSeamMesh(&sm, opts, edgeMarkCoord(math3d.Mat4Identity()), nil)
 	rep.Parts = 1
 	rep.Bounds = computeMeshBounds(sm.Positions, nil)
 	out, _, _ := sm.ToMesh()
@@ -147,7 +147,7 @@ func SubdivBuilt(b *scenemodel.Built, opts SubdivOptions) (SubdivReport, error) 
 	return rep, err
 }
 
-// SubdivBuiltMarks is SubdivBuilt that also returns opts.Marks carried onto the subdivided parts, in world space, each child edge with its parent's mark.
+// SubdivBuiltMarks is SubdivBuilt that also returns opts.Marks carried onto the subdivided parts, in world space, each child edge with its parent's mark, plus the marks no visible part has, unchanged.
 func SubdivBuiltMarks(b *scenemodel.Built, opts SubdivOptions) (SubdivReport, []edgemarks.Edge, error) {
 	if b == nil {
 		return SubdivReport{}, nil, errors.New("subdiv: nil built scene")
@@ -155,6 +155,7 @@ func SubdivBuiltMarks(b *scenemodel.Built, opts SubdivOptions) (SubdivReport, []
 	if err := opts.Normalize(); err != nil {
 		return SubdivReport{}, nil, err
 	}
+	hit := make([]bool, len(opts.Marks))
 	var marks []edgemarks.Edge
 	total := SubdivReport{
 		Scheme:           opts.Scheme,
@@ -177,7 +178,7 @@ func SubdivBuiltMarks(b *scenemodel.Built, opts SubdivOptions) (SubdivReport, []
 				continue
 			}
 			sm := authorseamrepair.NewSeamMesh(p.Mesh, p.VertexColors, p.Skin)
-			rep, partMarks := subdivSeamMesh(&sm, opts, edgeMarkCoord(wm))
+			rep, partMarks := subdivSeamMesh(&sm, opts, edgeMarkCoord(wm), hit)
 			p.Mesh, p.VertexColors, p.Skin = sm.ToMesh()
 
 			total.Parts++
@@ -215,6 +216,8 @@ func SubdivBuiltMarks(b *scenemodel.Built, opts SubdivOptions) (SubdivReport, []
 			Size: [3]float64{bMax[0] - bMin[0], bMax[1] - bMin[1], bMax[2] - bMin[2]},
 		}
 	}
+	// Marks no visible part has, such as a hidden part's, are kept as they are.
+	marks = append(marks, edgemarks.Unhit(opts.Marks, hit)...)
 	return total, edgemarks.Canonical(marks), nil
 }
 
@@ -378,8 +381,8 @@ func subdivEvenPos(pid uint32, p [3]float64, sharp []uint32, posCoords [][3]floa
 	return lerp3(subdivEvenRule(p, hard, posCoords, smoothPos), subdivEvenRule(p, all, posCoords, smoothPos), semi)
 }
 
-// subdivSeamMesh subdivides sm, returning opts.Marks carried onto the result when there are any.
-func subdivSeamMesh(sm *authormeshchair.SeamMesh, opts SubdivOptions, world func(math3d.Vec3) [3]float64) (SubdivReport, []edgemarks.Edge) {
+// subdivSeamMesh subdivides sm, returning opts.Marks carried onto the result when there are any and setting hit, when not nil, for each mark sm has.
+func subdivSeamMesh(sm *authormeshchair.SeamMesh, opts SubdivOptions, world func(math3d.Vec3) [3]float64, hit []bool) (SubdivReport, []edgemarks.Edge) {
 	rep := SubdivReport{
 		Scheme:           opts.Scheme,
 		Levels:           opts.Levels,
@@ -402,7 +405,7 @@ func subdivSeamMesh(sm *authormeshchair.SeamMesh, opts SubdivOptions, world func
 		creases[e] = subdivEdge{crease: 1}
 	}
 	if len(opts.Marks) > 0 {
-		marked := edgemarks.Match(opts.Marks, posIDWorldCoords(sm.Positions, posID, world), posIDEdges(sm.Tris, posID))
+		marked := edgemarks.MatchHits(opts.Marks, posIDWorldCoords(sm.Positions, posID, world), posIDEdges(sm.Tris, posID), hit)
 		rep.MarkedEdges = len(marked)
 		for e, mk := range marked {
 			creases[e] = subdivEdge{crease: max(creases[e].crease, mk.Crease), mark: mk}

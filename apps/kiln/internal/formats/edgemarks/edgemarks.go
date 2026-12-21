@@ -24,7 +24,7 @@ func Path(model string) string {
 	return model + Suffix
 }
 
-// Mark is what one edge carries, each value as Blender's edge attributes of the same names hold it.
+// Mark is what one edge carries, named and ranged as Blender's edge attributes of the same names; a crease between 0 and 1 shapes the surface its own way, not as Blender's sharpness that counts down each level.
 type Mark struct {
 	// Crease in [0, 1] keeps the edge sharp through Catmull-Clark and Loop subdivision: 1 fully, 0 not at all, values between blending each level's smooth and crease rules.
 	Crease float64 `json:"crease,omitempty"`
@@ -191,6 +191,11 @@ func Tolerance(diag float64) float64 {
 
 // Match returns the mark of each edge of a mesh whose two ends lie within Tolerance of a marked edge's ends. coords holds the mesh's vertex positions in world space, edges its edges as pairs of indices into coords; the result is keyed by edges' entries with the lower index first, and an edge that several marks match gets their Mark.Max.
 func Match(marks []Edge, coords [][3]float64, edges [][2]uint32) map[[2]uint32]Mark {
+	return MatchHits(marks, coords, edges, nil)
+}
+
+// MatchHits is Match that also sets hit[i] when marks[i] matches an edge; hit is nil or holds one entry per mark, so a caller matching several meshes can find the marks none of them has.
+func MatchHits(marks []Edge, coords [][3]float64, edges [][2]uint32, hit []bool) map[[2]uint32]Mark {
 	out := make(map[[2]uint32]Mark)
 	if len(marks) == 0 || len(coords) == 0 || len(edges) == 0 {
 		return out
@@ -236,7 +241,7 @@ func Match(marks []Edge, coords [][3]float64, edges [][2]uint32) map[[2]uint32]M
 		}
 		return ids
 	}
-	for _, m := range marks {
+	for mi, m := range marks {
 		if m.IsZero() {
 			continue
 		}
@@ -248,7 +253,21 @@ func Match(marks []Edge, coords [][3]float64, edges [][2]uint32) map[[2]uint32]M
 					continue
 				}
 				out[k] = out[k].Max(m.Mark)
+				if hit != nil {
+					hit[mi] = true
+				}
 			}
+		}
+	}
+	return out
+}
+
+// Unhit returns the marks whose hit entry MatchHits left false, such as those of a hidden part, which a command that edits meshes carries to its output unchanged.
+func Unhit(marks []Edge, hit []bool) []Edge {
+	var out []Edge
+	for i, m := range marks {
+		if i < len(hit) && !hit[i] {
+			out = append(out, m)
 		}
 	}
 	return out

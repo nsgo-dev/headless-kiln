@@ -119,3 +119,121 @@ func hasPos(m render3d.Mesh, want math3d.Vec3) bool {
 	}
 	return false
 }
+
+func TestBevelWeightsStayClosed(t *testing.T) {
+	edge := func(a, b [3]float64, w float64) edgemarks.Edge {
+		return edgemarks.Edge{A: a, B: b, Mark: edgemarks.Mark{BevelWeight: w}}
+	}
+	ring := func(front float64) []edgemarks.Edge {
+		return []edgemarks.Edge{
+			edge([3]float64{-0.5, 0.5, 0.5}, [3]float64{0.5, 0.5, 0.5}, front),
+			edge([3]float64{-0.5, 0.5, -0.5}, [3]float64{0.5, 0.5, -0.5}, 1),
+			edge([3]float64{-0.5, 0.5, -0.5}, [3]float64{-0.5, 0.5, 0.5}, 1),
+			edge([3]float64{0.5, 0.5, -0.5}, [3]float64{0.5, 0.5, 0.5}, 1),
+		}
+	}
+	corner := []edgemarks.Edge{
+		edge([3]float64{-0.5, 0.5, 0.5}, [3]float64{0.5, 0.5, 0.5}, 1),
+		edge([3]float64{0.5, -0.5, 0.5}, [3]float64{0.5, 0.5, 0.5}, 0.3),
+		edge([3]float64{0.5, 0.5, -0.5}, [3]float64{0.5, 0.5, 0.5}, 0.6),
+	}
+	// A hexagonal prism's top rim edge from corner 0 to 1 and its side edge at corner 1, so faces meet at 120 and 90 degrees with unequal widths.
+	r0, r1 := prismCorner(0), prismCorner(1)
+	prismMarks := []edgemarks.Edge{
+		edge([3]float64{r0[0], 0.5, r0[1]}, [3]float64{r1[0], 0.5, r1[1]}, 1),
+		edge([3]float64{r1[0], -0.5, r1[1]}, [3]float64{r1[0], 0.5, r1[1]}, 0.4),
+	}
+	for _, tc := range []struct {
+		name  string
+		marks []edgemarks.Edge
+	}{
+		{"single edge", []edgemarks.Edge{topFrontEdge(1)}},
+		{"edge and side", []edgemarks.Edge{topFrontEdge(1), edge([3]float64{0.5, -0.5, 0.5}, [3]float64{0.5, 0.5, 0.5}, 0.3)}},
+		{"even ring", ring(1)},
+		{"mixed ring", ring(0.5)},
+		{"mixed corner", corner},
+		{"prism rim and side", prismMarks},
+	} {
+		for _, segs := range []int{1, 3} {
+			mesh := weightCube()
+			if tc.name == "prism rim and side" {
+				mesh = weightPrism()
+			}
+			m, _, err := BevelMesh(mesh, BevelOptions{Width: 0.1, Segments: segs, AngleDeg: DefaultBevelAngleDeg, Weights: true, Marks: tc.marks})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if open := openHalfEdges(m); open != 0 {
+				t.Errorf("%s with %d segments: %d open half-edges, want a closed mesh", tc.name, segs, open)
+			}
+		}
+	}
+}
+
+// prismCorner is corner i of weightPrism's hexagon in the XZ plane.
+func prismCorner(i int) [2]float64 {
+	a := float64(i) * math.Pi / 3
+	return [2]float64{0.5 * math.Cos(a), 0.5 * math.Sin(a)}
+}
+
+// weightPrism is a hexagonal prism of height 1 centred on the origin with split faces and fan-triangulated caps.
+func weightPrism() render3d.Mesh {
+	var m render3d.Mesh
+	tri := func(a, b, c math3d.Vec3) {
+		off := uint32(len(m.Positions))
+		m.Positions = append(m.Positions, a, b, c)
+		m.Indices = append(m.Indices, off, off+1, off+2)
+	}
+	at := func(i int, y float32) math3d.Vec3 {
+		c := prismCorner(i % 6)
+		return math3d.Vec3{X: float32(c[0]), Y: y, Z: float32(c[1])}
+	}
+	for i := range 6 {
+		tri(at(i, -0.5), at(i+1, 0.5), at(i+1, -0.5))
+		tri(at(i, -0.5), at(i, 0.5), at(i+1, 0.5))
+	}
+	for i := 1; i < 5; i++ {
+		tri(at(0, 0.5), at(i+1, 0.5), at(i, 0.5))
+		tri(at(0, -0.5), at(i, -0.5), at(i+1, -0.5))
+	}
+	return m
+}
+
+// openHalfEdges counts the directed edges of m, its positions welded at 1e-4, that no opposite edge matches.
+func openHalfEdges(m render3d.Mesh) int {
+	ids := map[[3]int64]int{}
+	weld := make([]int, len(m.Positions))
+	for i, p := range m.Positions {
+		k := [3]int64{int64(math.Round(float64(p.X) * 1e4)), int64(math.Round(float64(p.Y) * 1e4)), int64(math.Round(float64(p.Z) * 1e4))}
+		id, ok := ids[k]
+		if !ok {
+			id = len(ids)
+			ids[k] = id
+		}
+		weld[i] = id
+	}
+	half := map[[2]int]int{}
+	for t := 0; t+2 < len(m.Indices); t += 3 {
+		for k := range 3 {
+			a, b := weld[m.Indices[t+k]], weld[m.Indices[t+(k+1)%3]]
+			if a != b {
+				half[[2]int{a, b}]++
+			}
+		}
+	}
+	open := 0
+	for e, n := range half {
+		if d := n - half[[2]int{e[1], e[0]}]; d > 0 {
+			open += d
+		}
+	}
+	return open
+}
+
+func TestBevelWeightsReportFlatEdges(t *testing.T) {
+	diagonal := edgemarks.Edge{A: [3]float64{-0.5, 0.5, -0.5}, B: [3]float64{0.5, 0.5, 0.5}, Mark: edgemarks.Mark{BevelWeight: 1}}
+	_, rep := bevelWeighted(t, []edgemarks.Edge{topFrontEdge(1), diagonal})
+	if rep.BeveledEdges != 1 || rep.UnbeveledWeightedEdges != 1 {
+		t.Fatalf("beveled %d edges and left %d weighted ones, want 1 and the flat diagonal", rep.BeveledEdges, rep.UnbeveledWeightedEdges)
+	}
+}

@@ -3199,8 +3199,8 @@ kiln edgesplit out/crate-sub.glb -angle 180 -o out/crate-shaded.glb
 
 | Mark | Read by | Effect |
 | --- | --- | --- |
-| `-crease c` | `subdiv` | 1 keeps the edge sharp through every level of Catmull-Clark or Loop, so a fully creased cube stays a cube; values between blend each level's smooth and crease rules, so 0.5 lands halfway. Creases join `-crease-angle`'s. |
-| `-bevel-weight w` | `bevel -weights` | Only weighted edges are bevelled, each `-width` times its weight wide, whatever `-angle` says. |
+| `-crease c` | `subdiv` | 1 keeps the edge sharp through every level of Catmull-Clark or Loop, so a fully creased cube stays a cube; values between blend each level's smooth and crease rules by the same amount at every level, so 0.5 lands halfway; this is not Blender's sharpness, which counts down each level, so a partial crease shapes the surface differently there. Creases join `-crease-angle`'s. |
+| `-bevel-weight w` | `bevel -weights` | Only weighted edges are bevelled, each `-width` times its weight wide, whatever `-angle` says. Where a bevelled edge ends among unbevelled ones, or edges of different widths meet, the faces around the corner are split and the gap filled, so the mesh stays closed. A weighted edge whose faces lie within 1 degree of flat, or that is not between exactly two faces, is left as it is and counted in `-json` as `unbeveledWeightedEdges`. |
 | `-sharp` | `edgesplit` | The normals split along the edge whatever `-angle` says, as Blender's Mark Sharp does. |
 
 The sidecar names each edge by its two ends in world space, so the marks survive the renumbering and splitting every mesh command does, and any output format:
@@ -3209,7 +3209,7 @@ The sidecar names each edge by its two ends in world space, so the marks survive
 {"version": 1, "edges": [{"a": [-0.5, 0.5, 0.5], "b": [0.5, 0.5, 0.5], "crease": 1, "bevelWeight": 0.5, "sharp": true}]}
 ```
 
-- An end matches a vertex within 0.01% of the part's size. `subdiv` hands each mark to both halves of its edge, `edgesplit` keeps every mark, and `bevel` keeps the marks of edges whose ends it leaves in place.
+- An end matches a vertex within 0.01% of the part's size. `subdiv` hands each mark to both halves of its edge, `edgesplit` keeps every mark, and `bevel` keeps the marks of edges whose ends it leaves in place. Every command keeps marks no visible part has, such as a hidden part's, as they are.
 - `-edge-marks <file>` reads another sidecar and `-edge-marks none` none; a command that read none writes none. `-json` reports `markedEdges`, the input edges the marks matched.
 - A vertex group no part has, an edges entry that matches no connected pair of vertices and a selection that picks no edge are usage errors.
 

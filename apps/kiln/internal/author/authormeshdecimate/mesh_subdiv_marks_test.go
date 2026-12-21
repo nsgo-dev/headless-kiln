@@ -56,7 +56,7 @@ func subdivMarked(t *testing.T, scheme SubdivScheme, levels int, marks []edgemar
 		t.Fatal(err)
 	}
 	sm := authorseamrepair.NewSeamMesh(markCube(), nil, nil)
-	rep, out := subdivSeamMesh(&sm, opts, edgeMarkCoord(math3d.Mat4Identity()))
+	rep, out := subdivSeamMesh(&sm, opts, edgeMarkCoord(math3d.Mat4Identity()), nil)
 	m, _, _ := sm.ToMesh()
 	return m, rep, out
 }

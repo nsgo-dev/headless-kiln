@@ -146,6 +146,22 @@ func TestMarkAngleRangeKeepsAndClearsMarks(t *testing.T) {
 	}
 }
 
+func TestMarkKeepsHiddenPartMarks(t *testing.T) {
+	b := twoPartPlane(0, 1, math3d.Vec3{})
+	hidden := scene3d.NewNode("hidden")
+	hidden.Visible = false
+	b.Objects["hidden"] = hidden
+	b.Drawables = append(b.Drawables, &scenemodel.Drawable{Object: "hidden", Node: hidden, Parts: []scenemodel.Part{{Mesh: grid(10, 1, 1)}}})
+	kept := edgemarks.Edge{A: [3]float64{10, 0, 0}, B: [3]float64{11, 0, 0}, Mark: edgemarks.Mark{Crease: 1}}
+	_, marks, err := MarkBuilt(b, mustSelect(t, "material"), Values{Sharp: ptr(true)}, []edgemarks.Edge{kept})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(marks, kept) {
+		t.Fatalf("the hidden part's mark was dropped: %v", marks)
+	}
+}
+
 func TestParseSelection(t *testing.T) {
 	sel, err := ParseSelection(" material , seam, vgroup:Spine, angle:30, angle:10-20 ", nil)
 	if err != nil {
