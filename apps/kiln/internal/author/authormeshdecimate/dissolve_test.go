@@ -273,3 +273,94 @@ func TestDissolveKeepsTopologyValid(t *testing.T) {
 		t.Fatal("an empty selection dissolved")
 	}
 }
+
+func TestDissolveBandOnCylinderStaysManifold(t *testing.T) {
+	// Dissolving a band of a cylinder (both its rings and every edge between them) would merge faces round the curve until one folds back over itself; those edges stay so no triangulation cuts through the solid.
+	const segs = 12
+	m := dissolveCylinder(segs, []float32{0, 0.5, 1, 1.5, 2})
+	cols := make([]math3d.Vec4, len(m.Positions))
+	for i, p := range m.Positions {
+		if p.X*p.X+p.Y*p.Y > 0.5 && (p.Z == 0.5 || p.Z == 1) {
+			cols[i] = math3d.Vec4{X: 1, W: 1}
+		}
+	}
+	node := scene3d.NewNode("cyl")
+	b := &scenemodel.Built{Objects: map[string]*scene3d.Node{"cyl": node}, Drawables: []*scenemodel.Drawable{{Object: "cyl", Node: node, Parts: []scenemodel.Part{{Mesh: m, VertexColors: cols}}}}}
+	rep, err := DissolveBuilt(b, DissolveOptions{VGroups: []string{"color:r"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.DissolvedEdges == 0 || rep.KeptEdges == 0 {
+		t.Fatalf("report %+v, want some band edges dissolved and the rest kept", rep)
+	}
+	_, bd, nm, vol, _ := weldedStats(b.Drawables[0].Parts[0].Mesh)
+	_, _, _, volIn, _ := weldedStats(m)
+	if bd != 0 || nm != 0 {
+		t.Fatalf("%d boundary and %d non-manifold edges, want a closed manifold", bd, nm)
+	}
+	if vol <= 0.9*volIn || vol > volIn+1e-5 {
+		t.Fatalf("volume %.4f, want close to %.4f", vol, volIn)
+	}
+
+	// Dissolving six neighbouring side edges merges seven quads round the curve: the faces that stay flat enough merge and nothing folds.
+	var side []authormeshselect.Edge
+	for s := range 6 {
+		th := 2 * math.Pi * float64(s+1) / segs
+		x, y := math.Cos(th), math.Sin(th)
+		side = append(side, authormeshselect.Edge{ByPos: true, Pos: [2][3]float64{{x, y, 0.5}, {x, y, 1}}})
+	}
+	out, rep, err := DissolveMesh(m, DissolveOptions{Edges: []authormeshselect.EdgeList{{File: "side.txt", Edges: side}}, KeepVertices: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, bd, nm, vol, _ = weldedStats(out)
+	if rep.DissolvedEdges == 0 || bd != 0 || nm != 0 || vol <= 0.95*volIn || vol > volIn+1e-5 {
+		t.Fatalf("side edges: report %+v, %d boundary and %d non-manifold edges, volume %.4f (was %.4f), want a closed manifold that only flattens the band", rep, bd, nm, vol, volIn)
+	}
+	// No side triangle turns inward, as one folding across the solid would.
+	for i := 0; i+2 < len(out.Indices); i += 3 {
+		a, b, c := out.Positions[out.Indices[i]], out.Positions[out.Indices[i+1]], out.Positions[out.Indices[i+2]]
+		n := b.Sub(a).Cross(c.Sub(a))
+		if math.Abs(float64(n.Z)) > 0.5*float64(n.Len()) {
+			continue
+		}
+		mid := a.Add(b).Add(c)
+		if n.X*mid.X+n.Y*mid.Y <= 0 {
+			t.Fatalf("side edges: triangle %v %v %v faces into the cylinder", a, b, c)
+		}
+	}
+}
+
+func TestDissolveStarAroundVertexLeavesOneQuad(t *testing.T) {
+	// Each edge at the centre of a 2x2 grid: the last one goes with the dead end the third merge strips, and the vertices left between two edges go too.
+	var star []authormeshselect.Edge
+	for _, p := range [][3]float64{{1, 0, 0}, {0, 1, 0}, {2, 1, 0}, {1, 2, 0}} {
+		star = append(star, authormeshselect.Edge{ByPos: true, Pos: [2][3]float64{{1, 1, 0}, p}})
+	}
+	out, rep, err := DissolveMesh(dissolveGrid(2, 2), DissolveOptions{Edges: []authormeshselect.EdgeList{{File: "star.txt", Edges: star}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.DissolvedEdges != 4 || rep.KeptEdges != 0 || rep.DissolvedVertices != 5 || len(out.Positions) != 4 || len(out.Indices) != 6 {
+		t.Fatalf("report %+v with %d vertices and %d triangles, want one quad", rep, len(out.Positions), len(out.Indices)/3)
+	}
+	if _, b, nm, _, area := weldedStats(out); math.Abs(area-4) > 1e-6 || b != 4 || nm != 0 {
+		t.Fatalf("area %.6f with %d boundary and %d non-manifold edges, want a quad of area 4", area, b, nm)
+	}
+}
+
+func TestDissolveLoopSeedAlsoListedAsEdge(t *testing.T) {
+	// A loop seed also listed under Edges still walks its whole loop.
+	seed := edgeAt([3]float64{0, 1, 0}, [3]float64{1, 1, 0})
+	out, rep, err := DissolveMesh(dissolveGrid(3, 3), DissolveOptions{Edges: seed, Loops: seed})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.Loops != 1 || rep.DissolvedEdges != 3 || rep.KeptEdges != 0 || rep.DissolvedVertices != 4 {
+		t.Fatalf("report %+v, want the loop of 3 edges through the seed and its 4 vertices dissolved", rep)
+	}
+	// The outline loses the loop's two ends, leaving 10 edges round an area of 9.
+	if _, b, nm, _, area := weldedStats(out); b != 10 || nm != 0 || math.Abs(area-9) > 1e-6 {
+		t.Fatalf("%d boundary and %d non-manifold edges with area %.6f, want 10 outline edges round 9", b, nm, area)
+	}
+}

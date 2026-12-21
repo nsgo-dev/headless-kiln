@@ -20,6 +20,9 @@ import (
 // dissolveQuadMaxAngleDeg is the largest angle between two triangles' normals for DissolveBuilt to read them as one quad split along a diagonal, as Blender's Tris to Quads defaults to.
 const dissolveQuadMaxAngleDeg = 40.0
 
+// dissolveMaxBendDeg is the largest angle between a source triangle's normal and the plane normal of the face it merges into; past it the face folds back over itself, and its triangulation would cut through the solid, so the edge or vertex is kept.
+const dissolveMaxBendDeg = 80.0
+
 // DissolveOptions picks what DissolveBuilt and DissolveMesh remove, like Blender's Dissolve Edges and Dissolve Vertices: the faces on both sides of a dissolved edge, or around a dissolved vertex, merge into one face.
 type DissolveOptions struct {
 	// Edges dissolves the edges each edges file names, an entry's two ends joined along the shortest chain of mesh edges.
@@ -47,7 +50,7 @@ type DissolveReport struct {
 	DissolvedEdges int `json:"dissolvedEdges"`
 	// DissolvedVertices counts the vertices removed, listed ones and those dissolved edges left between two edges.
 	DissolvedVertices int `json:"dissolvedVertices"`
-	// KeptEdges counts selected edges left in place because removing them would open a hole, pinch a face or touch an open or non-manifold edge.
+	// KeptEdges counts selected edges left in place because removing them would open a hole, pinch a face, fold a face back over itself or touch an open or non-manifold edge.
 	KeptEdges int `json:"keptEdges,omitempty"`
 	// KeptVertices counts listed vertices left in place for the same reasons.
 	KeptVertices int `json:"keptVertices,omitempty"`
@@ -188,24 +191,36 @@ func dissolvePart(sm *authormeshchair.SeamMesh, opts DissolveOptions, groups [][
 		creases[e] = true
 	}
 	pm := newPolyMesh(sm, posID, creases)
+	before := len(pm.vfaces)
 
+	// walked holds the edges of loops already walked, so a seed on one of them adds no second loop; seeds also listed in Edges or inside a vertex group still walk their loop.
+	walked := make(map[[2]uint32]bool)
 	for _, s := range sortedEdgeKeys(seeds) {
-		if edges[s] {
+		if walked[s] {
 			continue
 		}
 		loop := pm.edgeLoop(s)
 		if len(loop) == 0 {
+			edges[s] = true
 			continue
 		}
 		rep.Loops++
 		for _, e := range loop {
+			walked[e] = true
 			edges[e] = true
 		}
 	}
 
+	// inner marks the selected edges with a face on each side before any merge; one of them later missing both half-edges went with a dead end an earlier merge stripped, so it is dissolved rather than kept.
+	order := sortedEdgeKeys(edges)
+	inner := make(map[[2]uint32]bool, len(order))
+	for _, e := range order {
+		inner[e] = pm.hasEdge(e[0], e[1])
+	}
 	var ends []uint32
-	for _, e := range sortedEdgeKeys(edges) {
-		if pm.dissolveEdge(e[0], e[1]) {
+	for _, e := range order {
+		gone := inner[e] && !pm.hasHalfEdge(e[0], e[1]) && !pm.hasHalfEdge(e[1], e[0])
+		if gone || pm.dissolveEdge(e[0], e[1]) {
 			rep.DissolvedEdges++
 			ends = append(ends, e[0], e[1])
 		} else {
@@ -227,20 +242,20 @@ func dissolvePart(sm *authormeshchair.SeamMesh, opts DissolveOptions, groups [][
 		if len(pm.vfaces[v]) > 0 {
 			pm.removeTwoEdgeVertex(v)
 		}
-		if len(pm.vfaces[v]) == 0 {
-			rep.DissolvedVertices++
-		} else {
+		if len(pm.vfaces[v]) > 0 {
 			rep.KeptVertices++
 		}
 	}
 	if !opts.KeepVertices {
 		slices.Sort(ends)
 		for _, v := range slices.Compact(ends) {
-			if len(pm.vfaces[v]) > 0 && pm.removeTwoEdgeVertex(v) {
-				rep.DissolvedVertices++
+			if len(pm.vfaces[v]) > 0 {
+				pm.removeTwoEdgeVertex(v)
 			}
 		}
 	}
+	// Every welded position no face uses any more is dissolved: listed vertices, those left between two edges and the ends of stripped dead ends alike.
+	rep.DissolvedVertices = before - len(pm.vfaces)
 
 	sm.Tris = pm.triangles()
 	used := make([]bool, len(sm.Positions))
@@ -281,9 +296,11 @@ func sortedEdgeKeys(m map[[2]uint32]bool) [][2]uint32 {
 
 // polyFace is one face of a polyMesh: its corners' welded positions and source vertices in winding order, and the source triangles it covers.
 type polyFace struct {
-	p     []uint32
-	v     []uint32
-	tris  []int
+	p    []uint32
+	v    []uint32
+	tris []int
+	// clip is the triangulation of a changed face, worked out when its loop was accepted.
+	clip  [][3]uint32
 	dirty bool
 	dead  bool
 	// frozen marks a face with a repeated corner, left out of the topology and written back unchanged.
@@ -436,11 +453,47 @@ func (pm *polyMesh) loopNext(a, b uint32) (uint32, bool) {
 	return next[0], true
 }
 
-// setLoop replaces face fi's loop, keeping the half-edge and vertex indexes current.
-func (pm *polyMesh) setLoop(fi int, p, v []uint32) {
+// hasHalfEdge reports whether a face runs from a to b.
+func (pm *polyMesh) hasHalfEdge(a, b uint32) bool {
+	_, ok := pm.dir[[2]uint32{a, b}]
+	return ok
+}
+
+// hasEdge reports whether a-b is an edge between two faces.
+func (pm *polyMesh) hasEdge(a, b uint32) bool {
+	return pm.hasHalfEdge(a, b) && pm.hasHalfEdge(b, a)
+}
+
+// clip triangulates loop v, which replaces the source triangles tris, by ear clipping on its Newell plane; it reports false when the loop does not ear-clip or when any source triangle bends more than dissolveMaxBendDeg away from that plane, since the triangulation of a loop folding back over itself would cut through the solid.
+func (pm *polyMesh) clip(v []uint32, tris []int) ([][3]uint32, bool) {
+	pos := pm.sm.Positions
+	n := authormeshchair.LoopNewellNormal(pos, v)
+	if n == ([3]float64{}) {
+		return nil, false
+	}
+	limit := math.Cos(dissolveMaxBendDeg * math.Pi / 180)
+	for _, ti := range tris {
+		t := pm.sm.Tris[ti]
+		a, b, c := pos[t[0]], pos[t[1]], pos[t[2]]
+		u := [3]float64{float64(b.X - a.X), float64(b.Y - a.Y), float64(b.Z - a.Z)}
+		w := [3]float64{float64(c.X - a.X), float64(c.Y - a.Y), float64(c.Z - a.Z)}
+		tn := authormeshchair.Cross64(u, w)
+		l := math.Sqrt(authormeshchair.Dot64(tn, tn))
+		if l <= 1e-18 {
+			continue
+		}
+		if authormeshchair.Dot64(tn, n)/l < limit {
+			return nil, false
+		}
+	}
+	return authormeshchair.EarClipLoop(pos, v, map[[3]uint32]struct{}{})
+}
+
+// setLoop replaces face fi's loop with p, v and their triangulation clip, keeping the half-edge and vertex indexes current.
+func (pm *polyMesh) setLoop(fi int, p, v []uint32, clip [][3]uint32) {
 	pm.unlink(fi)
 	f := &pm.faces[fi]
-	f.p, f.v, f.dirty = p, v, true
+	f.p, f.v, f.clip, f.dirty = p, v, clip, true
 	for k := range p {
 		pm.dir[[2]uint32{p[k], p[(k+1)%len(p)]}] = fi
 	}
@@ -498,7 +551,11 @@ func (pm *polyMesh) dissolveEdge(a, b uint32) bool {
 		if len(p) == len(f.p) || !pm.fits(p, f1, f1) {
 			return false
 		}
-		pm.setLoop(f1, p, v)
+		clip, ok := pm.clip(v, f.tris)
+		if !ok {
+			return false
+		}
+		pm.setLoop(f1, p, v, clip)
 		return true
 	}
 	A, B := &pm.faces[f1], &pm.faces[f2]
@@ -519,14 +576,19 @@ func (pm *polyMesh) dissolveEdge(a, b uint32) bool {
 	if !pm.fits(p, f1, f2) {
 		return false
 	}
+	tris := append(slices.Clone(A.tris), B.tris...)
+	clip, ok := pm.clip(v, tris)
+	if !ok {
+		return false
+	}
 	pm.unlink(f2)
 	B.dead = true
-	A.tris = append(A.tris, B.tris...)
+	A.tris = tris
 	for _, t := range B.tris {
 		pm.triFace[t] = f1
 	}
 	B.tris = nil
-	pm.setLoop(f1, p, v)
+	pm.setLoop(f1, p, v, clip)
 	return true
 }
 
@@ -569,6 +631,7 @@ func (pm *polyMesh) removeTwoEdgeVertex(a uint32) bool {
 	}
 	fs := slices.Clone(pm.vfaces[a])
 	loops := make([][2][]uint32, len(fs))
+	clips := make([][][3]uint32, len(fs))
 	for i, fi := range fs {
 		f := &pm.faces[fi]
 		k := slices.Index(f.p, a)
@@ -581,14 +644,19 @@ func (pm *polyMesh) removeTwoEdgeVertex(a uint32) bool {
 			return false
 		}
 		loops[i] = [2][]uint32{slices.Delete(slices.Clone(f.p), k, k+1), slices.Delete(slices.Clone(f.v), k, k+1)}
+		clip, ok := pm.clip(loops[i][1], f.tris)
+		if !ok {
+			return false
+		}
+		clips[i] = clip
 	}
 	for i, fi := range fs {
-		pm.setLoop(fi, loops[i][0], loops[i][1])
+		pm.setLoop(fi, loops[i][0], loops[i][1], clips[i])
 	}
 	return true
 }
 
-// triangles writes the mesh back as triangles in source order: untouched faces keep their source triangles and each changed face is ear-clipped where its first source triangle was.
+// triangles writes the mesh back as triangles in source order: untouched faces keep their source triangles and each changed face writes the triangulation clip accepted for it where its first source triangle was.
 func (pm *polyMesh) triangles() [][3]uint32 {
 	out := make([][3]uint32, 0, len(pm.sm.Tris))
 	done := make([]bool, len(pm.faces))
@@ -603,14 +671,7 @@ func (pm *polyMesh) triangles() [][3]uint32 {
 			continue
 		}
 		done[fi] = true
-		tris, ok := authormeshchair.EarClipLoop(pm.sm.Positions, f.v, map[[3]uint32]struct{}{})
-		if !ok {
-			tris = tris[:0]
-			for k := 1; k+1 < len(f.v); k++ {
-				tris = append(tris, [3]uint32{f.v[0], f.v[k], f.v[k+1]})
-			}
-		}
-		out = append(out, tris...)
+		out = append(out, f.clip...)
 	}
 	return out
 }
