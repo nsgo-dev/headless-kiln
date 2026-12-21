@@ -3918,6 +3918,21 @@ kiln assetgraph [flags] [dir]
 | `-root file` |  | file or path.Match pattern, relative to the directory, that reachability starts from; repeatable (default every scene, cutscene and game.yaml) |
 | `-strict` |  | fail (exit 1) when a reference names a missing file |
 
+## kiln link
+
+Build linked assets: each \*.link.yaml references a .glb by path with one instance's overrides (a KHR\_materials\_variants choice, material parameters, morph target weights and a root transform) and is written to \<name>.glb beside it, rebuilt from the source only when the source, the overrides or kiln's link schema changed, so a change to a shared model reaches every instance while each keeps its overrides.
+
+```sh
+kiln link [flags] <file.link.yaml|dir>...
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-dry-run` |  | check every link and report which would be rebuilt and why, writing nothing |
+| `-force` |  | rebuild every link, even those whose output is up to date |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-o file` |  | output .glb file of a single link file (default \<name>.glb beside it, for \<name>.link.yaml) |
+
 ## kiln preflight
 
 Validate a 3D model against game-engine budgets and optionally auto-fix issues.

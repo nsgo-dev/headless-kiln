@@ -32,6 +32,8 @@ const (
 	FieldSource = "source"
 	// FieldPipeline is the edge from a pipeline output to its step's inputs and to the pipeline file.
 	FieldPipeline = "pipeline"
+	// FieldLink is the edge from a *.link.yaml to the model it links, which kiln link builds the .glb of the same name beside it from.
+	FieldLink = "link"
 )
 
 // PipelineStep is one step of a *.pipeline.yaml file, as Options.Pipeline reads it.
@@ -316,7 +318,7 @@ func (g *graph) scanRefs() {
 }
 
 // kilnSuffixes are the kiln formats NSGo Game's scanner does not know, read for every string that names a file.
-var kilnSuffixes = []string{".sculpt", ".cad", ".assembly", ".reference", ".texture", ".character", ".strokes", ".localize", ".pose", ".gen", ".batch"}
+var kilnSuffixes = []string{".sculpt", ".cad", ".assembly", ".reference", ".texture", ".character", ".strokes", ".localize", ".pose", ".gen", ".batch", ".link"}
 
 // fileExts are the extensions a string value in a kiln file must have to count as a reference, so names with dots are not taken for missing files.
 var fileExts = map[string]bool{}
@@ -344,6 +346,8 @@ func isKilnFile(p string) bool {
 }
 
 func isPipelineFile(p string) bool { return hasSuffixFold(p, ".pipeline.yaml", ".pipeline.yml") }
+
+func isLinkFile(p string) bool { return hasSuffixFold(p, ".link.yaml", ".link.yml") }
 
 func isSceneFile(p string) bool { return hasSuffixFold(p, ".scene.yaml", ".scene.yml") }
 
@@ -390,6 +394,11 @@ func (g *graph) scanKilnFiles() {
 				continue
 			}
 			if !fileExts[strings.ToLower(path.Ext(r.Value))] {
+				continue
+			}
+			if isLinkFile(p) && r.Field == "source" {
+				// A link's source is relative to the link file alone, as kiln link reads it.
+				g.link(p, p, r.Line, FieldLink, r.Value, fromFile(p, r.Value), false)
 				continue
 			}
 			g.link(p, p, r.Line, r.Field, r.Value, g.resolveUp(p, r.Value), false)
@@ -535,7 +544,7 @@ func (g *graph) under(dir string) []string {
 }
 
 // sourceSuffixes are the kiln sources a .glb or .gltf of the same name beside them is built from.
-var sourceSuffixes = []string{".sculpt.yaml", ".cad.yaml", ".assembly.yaml", ".character.yaml"}
+var sourceSuffixes = []string{".sculpt.yaml", ".cad.yaml", ".assembly.yaml", ".character.yaml", ".link.yaml"}
 
 // scanSidecars links files to the sidecars named after them and models to the sources beside them.
 func (g *graph) scanSidecars() {

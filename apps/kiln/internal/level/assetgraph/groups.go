@@ -17,8 +17,8 @@ import (
 // SharedGroupPrefix starts the name of a group holding the files two or more roots share, followed by the first 12 hex digits of the SHA-256 of those roots, one per line.
 const SharedGroupPrefix = "shared-"
 
-// buildFields are the edges to files a game never loads: the sidecars that configure a file, the kiln source a model is built from and the pipeline steps that build it. Groups follows every other edge.
-var buildFields = map[string]bool{FieldSidecar: true, FieldSource: true, FieldPipeline: true}
+// buildFields are the edges to files a game never loads: the sidecars that configure a file, the kiln source a model is built from, the model a link builds from and the pipeline steps that build it. Groups follows every other edge.
+var buildFields = map[string]bool{FieldSidecar: true, FieldSource: true, FieldLink: true, FieldPipeline: true}
 
 // GroupLabel is a label rule: Label goes on every group that holds a file Pattern matches.
 type GroupLabel struct {
