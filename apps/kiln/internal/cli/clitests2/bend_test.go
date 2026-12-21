@@ -5,6 +5,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
@@ -118,3 +119,71 @@ func TestBendCLI(t *testing.T) {
 		}
 	}
 }
+
+// TestBendCLICurveAxisPivot covers the flags taken over from meshbend, meshtaper and meshtwist: -curve, -bend-axis and -pivot.
+func TestBendCLICurveAxisPivot(t *testing.T) {
+	dir := t.TempDir()
+	pillarPath := filepath.Join(dir, "pillar.glb")
+	clitest2.WriteTransformedTestGLB(t, pillarPath, "pillar", clitest1.MakeCLIDeformBeam(0.5, 2.0, 16), math3d.TransformIdentity())
+	out := filepath.Join(dir, "out.glb")
+
+	run := func(args ...string) cliassemble2.BendResult {
+		t.Helper()
+		code, stdout, stderr := clitest1.RunCapture(t, append([]string{"bend", pillarPath, "-o", out, "-json"}, args...)...)
+		if code != clicore.ExitOK {
+			t.Fatalf("bend %v: exit %d, stderr=%s", args, code, stderr)
+		}
+		var res cliassemble2.BendResult
+		clitest1.DecodeOne(t, stdout, &res)
+		return res
+	}
+
+	// Defaults keep the report free of the new fields.
+	code, stdout, _ := clitest1.RunCapture(t, "bend", pillarPath, "-o", out, "-json")
+	if code != clicore.ExitOK {
+		t.Fatalf("bend defaults: exit %d", code)
+	}
+	for _, key := range []string{`"curve"`, `"bendAxis"`, `"pivot"`} {
+		if strings.Contains(stdout, key) {
+			t.Fatalf("default report holds %s: %s", key, stdout)
+		}
+	}
+
+	// A bulge taper flares the middle and leaves both ends at their width.
+	res := run("-mode", "taper", "-factor", "1", "-curve", "bulge")
+	if res.Curve != "bulge" {
+		t.Fatalf("curve not reported: %+v", res.BendReport)
+	}
+	if !nearly(res.BoundsAfter.Size[0], 1.0) || !nearly(res.BoundsAfter.Size[1], res.BoundsBefore.Size[1]) {
+		t.Fatalf("bulge taper bounds: before %+v after %+v", res.BoundsBefore, res.BoundsAfter)
+	}
+
+	// Bending toward z leaves x alone and swings the top toward +z.
+	res = run("-mode", "bend", "-angle", "90", "-bend-axis", "z")
+	if res.BendAxis != "z" || !nearly(res.BoundsAfter.Size[0], res.BoundsBefore.Size[0]) || res.BoundsAfter.Max[2] < 1 {
+		t.Fatalf("bend toward z: %+v", res.BendReport)
+	}
+
+	// The pillar is centred on the world origin, so twisting around the origin matches twisting around its centre.
+	centre := run("-mode", "twist", "-angle", "180", "-curve", "smooth")
+	res = run("-mode", "twist", "-angle", "180", "-pivot", "origin", "-curve", "smooth")
+	if res.Pivot != "origin" || res.Curve != "smooth" || res.BoundsAfter != centre.BoundsAfter || res.VerticesMoved != centre.VerticesMoved {
+		t.Fatalf("twist around the origin %+v, around the centre %+v", res.BendReport, centre.BendReport)
+	}
+
+	for _, tc := range [][]string{
+		{"-mode", "bend", "-curve", "smooth"},
+		{"-mode", "stretch", "-curve", "quadratic"},
+		{"-curve", "ease-in", "-mode", "twist"},
+		{"-mode", "twist", "-bend-axis", "z"},
+		{"-mode", "bend", "-axis", "y", "-bend-axis", "y"},
+		{"-bend-axis", "w"},
+		{"-pivot", "corner"},
+	} {
+		if code, _, _ := clitest1.RunCapture(t, append([]string{"bend", pillarPath, "-o", out}, tc...)...); code != clicore.ExitUsage {
+			t.Errorf("bend %v: exit %d, want %d", tc, code, clicore.ExitUsage)
+		}
+	}
+}
+
+func nearly(a, b float64) bool { return math.Abs(a-b) < 1e-4 }

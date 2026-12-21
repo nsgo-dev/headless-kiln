@@ -110,10 +110,64 @@ func ParseBendLimits(s string) ([2]float64, error) {
 	return [2]float64{lo, hi}, nil
 }
 
+// BendCurve shapes how a twist or taper progresses along the active span, mapping the normalized position u in [0, 1] to the fraction of the deformation applied there.
+type BendCurve string
+
+const (
+	BendCurveLinear    BendCurve = "linear"
+	BendCurveSmooth    BendCurve = "smooth"
+	BendCurveQuadratic BendCurve = "quadratic"
+	BendCurveBulge     BendCurve = "bulge"
+)
+
+// ParseBendCurve validates a progression curve name; empty is linear.
+func ParseBendCurve(s string) (BendCurve, error) {
+	switch BendCurve(strings.ToLower(strings.TrimSpace(s))) {
+	case "", BendCurveLinear:
+		return BendCurveLinear, nil
+	case BendCurveSmooth:
+		return BendCurveSmooth, nil
+	case BendCurveQuadratic:
+		return BendCurveQuadratic, nil
+	case BendCurveBulge:
+		return BendCurveBulge, nil
+	default:
+		return "", fmt.Errorf("unknown bend curve %q (want linear, smooth, quadratic or bulge)", s)
+	}
+}
+
+// BendPivot selects the transverse centre the modes bend, twist and scale around.
+type BendPivot string
+
+const (
+	// BendPivotCenter deforms around the bounding-box centre of the visible geometry.
+	BendPivotCenter BendPivot = "center"
+	// BendPivotOrigin deforms around the world origin.
+	BendPivotOrigin BendPivot = "origin"
+)
+
+// ParseBendPivot validates a pivot name; empty is center.
+func ParseBendPivot(s string) (BendPivot, error) {
+	switch BendPivot(strings.ToLower(strings.TrimSpace(s))) {
+	case "", BendPivotCenter:
+		return BendPivotCenter, nil
+	case BendPivotOrigin:
+		return BendPivotOrigin, nil
+	default:
+		return "", fmt.Errorf("unknown bend pivot %q (want center or origin)", s)
+	}
+}
+
 // BendOptions configures BendMesh and BendBuilt.
 type BendOptions struct {
-	Mode             BendMode
-	Axis             BendAxis
+	Mode BendMode
+	Axis BendAxis
+	// BendAxis is the transverse axis the mesh curves toward in bend mode; empty picks x for -axis y or z and y for -axis x.
+	BendAxis BendAxis
+	// Curve shapes the progression of twist and taper along the active span; empty is linear.
+	Curve BendCurve
+	// Pivot is the transverse centre of the deformation; empty is the bounding-box centre.
+	Pivot            BendPivot
 	AngleDeg         float64
 	AngleSet         bool
 	Factor           float64
@@ -142,6 +196,37 @@ func (o *BendOptions) Normalize() error {
 		return fmt.Errorf("bend: %w", err)
 	}
 	o.Axis = axis
+
+	if strings.TrimSpace(string(o.BendAxis)) != "" {
+		bendAxis, err := ParseBendAxis(string(o.BendAxis))
+		if err != nil {
+			return fmt.Errorf("bend: bend-axis: %w", err)
+		}
+		if o.Mode != BendModeBend {
+			return fmt.Errorf("bend: bend-axis applies to bend mode, not %s", o.Mode)
+		}
+		if bendAxis == o.Axis {
+			return fmt.Errorf("bend: bend-axis %q must differ from axis %q", bendAxis, o.Axis)
+		}
+		o.BendAxis = bendAxis
+	} else {
+		o.BendAxis = ""
+	}
+
+	curve, err := ParseBendCurve(string(o.Curve))
+	if err != nil {
+		return fmt.Errorf("bend: %w", err)
+	}
+	if curve != BendCurveLinear && o.Mode != BendModeTwist && o.Mode != BendModeTaper {
+		return fmt.Errorf("bend: curve %s applies to twist and taper modes, not %s", curve, o.Mode)
+	}
+	o.Curve = curve
+
+	pivot, err := ParseBendPivot(string(o.Pivot))
+	if err != nil {
+		return fmt.Errorf("bend: %w", err)
+	}
+	o.Pivot = pivot
 
 	if !o.AngleSet && o.AngleDeg == 0 {
 		o.AngleDeg = DefaultBendAngleDeg
@@ -190,8 +275,14 @@ type BendBounds struct {
 
 // BendReport summarizes the outcome of a Blender Simple Deform modifier pass.
 type BendReport struct {
-	Mode          BendMode   `json:"mode"`
-	Axis          BendAxis   `json:"axis"`
+	Mode BendMode `json:"mode"`
+	Axis BendAxis `json:"axis"`
+	// BendAxis is the axis the mesh curved toward, when it was chosen explicitly.
+	BendAxis BendAxis `json:"bendAxis,omitempty"`
+	// Curve is the twist or taper progression curve, when it is not linear.
+	Curve BendCurve `json:"curve,omitempty"`
+	// Pivot is the deformation centre, when it is not the bounding-box centre.
+	Pivot         BendPivot  `json:"pivot,omitempty"`
 	AngleDeg      float64    `json:"angleDeg"`
 	Factor        float64    `json:"factor"`
 	LimitMin      float64    `json:"limitMin"`
@@ -203,7 +294,9 @@ type BendReport struct {
 }
 
 type sdefPartWork struct {
-	part     *scenemodel.Part
+	part *scenemodel.Part
+	// lod, when set, is the level of detail of part this work deforms; it follows the primary meshes' span and centre and stays out of the bounds and vertex counts.
+	lod      *scenemodel.PartLOD
 	sm       authormeshchair.SeamMesh
 	worldMat math3d.Mat4
 	invWorld math3d.Mat4
@@ -220,6 +313,9 @@ func BendMesh(m render3d.Mesh, opts BendOptions) (render3d.Mesh, BendReport, err
 		return m, BendReport{
 			Mode:     opts.Mode,
 			Axis:     opts.Axis,
+			BendAxis: opts.BendAxis,
+			Curve:    sdefReportCurve(opts.Curve),
+			Pivot:    sdefReportPivot(opts.Pivot),
 			AngleDeg: opts.AngleDeg,
 			Factor:   opts.Factor,
 			LimitMin: opts.LimitMin,
@@ -277,6 +373,20 @@ func BendBuilt(b *scenemodel.Built, opts BendOptions) (BendReport, error) {
 				invWorld: invWM,
 				hasWorld: hasWorld,
 			})
+			for li := range p.LODs {
+				lod := &p.LODs[li]
+				if len(lod.Mesh.Positions) == 0 {
+					continue
+				}
+				work = append(work, sdefPartWork{
+					part:     p,
+					lod:      lod,
+					sm:       NewSeamMesh(lod.Mesh, lod.VertexColors, nil),
+					worldMat: wm,
+					invWorld: invWM,
+					hasWorld: hasWorld,
+				})
+			}
 		}
 	}
 	if len(work) == 0 {
@@ -300,6 +410,9 @@ func sdefRunWork(work []sdefPartWork, opts BendOptions) BendReport {
 			}
 			v := [3]float64{float64(wp.X), float64(wp.Y), float64(wp.Z)}
 			w.origPos[i] = v
+			if w.lod != nil {
+				continue
+			}
 			for k := range 3 {
 				if v[k] < beforeMin[k] {
 					beforeMin[k] = v[k]
@@ -316,6 +429,9 @@ func sdefRunWork(work []sdefPartWork, opts BendOptions) BendReport {
 		0.5 * (beforeMin[1] + beforeMax[1]),
 		0.5 * (beforeMin[2] + beforeMax[2]),
 	}
+	if opts.Pivot == BendPivotOrigin {
+		center = [3]float64{}
+	}
 
 	afterMin := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
 	afterMax := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
@@ -329,6 +445,9 @@ func sdefRunWork(work []sdefPartWork, opts BendOptions) BendReport {
 	return BendReport{
 		Mode:          opts.Mode,
 		Axis:          opts.Axis,
+		BendAxis:      opts.BendAxis,
+		Curve:         sdefReportCurve(opts.Curve),
+		Pivot:         sdefReportPivot(opts.Pivot),
 		AngleDeg:      opts.AngleDeg,
 		Factor:        opts.Factor,
 		LimitMin:      opts.LimitMin,
@@ -354,17 +473,19 @@ func sdefApplyPart(
 
 	for i, op := range w.origPos {
 		np := sdefDeformVertex(op, bMin, bMax, center, opts)
-		dx, dy, dz := np[0]-op[0], np[1]-op[1], np[2]-op[2]
-		*totalVerts++
-		if dx*dx+dy*dy+dz*dz > sdefMoveEps*sdefMoveEps {
-			*movedVerts++
-		}
-		for k := range 3 {
-			if np[k] < afterMin[k] {
-				afterMin[k] = np[k]
+		if w.lod == nil {
+			dx, dy, dz := np[0]-op[0], np[1]-op[1], np[2]-op[2]
+			*totalVerts++
+			if dx*dx+dy*dy+dz*dz > sdefMoveEps*sdefMoveEps {
+				*movedVerts++
 			}
-			if np[k] > afterMax[k] {
-				afterMax[k] = np[k]
+			for k := range 3 {
+				if np[k] < afterMin[k] {
+					afterMin[k] = np[k]
+				}
+				if np[k] > afterMax[k] {
+					afterMax[k] = np[k]
+				}
 			}
 		}
 
@@ -380,11 +501,19 @@ func sdefApplyPart(
 		sdefRefreshTangents(&w.sm)
 	}
 
+	if w.lod != nil {
+		w.lod.Mesh, w.lod.VertexColors, _ = w.sm.ToMesh()
+		return
+	}
 	w.part.Mesh, w.part.VertexColors, w.part.Skin = w.sm.ToMesh()
 }
 
 func sdefDeformVertex(p, bMin, bMax, center [3]float64, opts BendOptions) [3]float64 {
 	a, b, c := sdefAxisIndices(opts.Axis)
+	if opts.BendAxis != "" {
+		b, _, _ = sdefAxisIndices(opts.BendAxis)
+		c = 3 - a - b
+	}
 	span := bMax[a] - bMin[a]
 	if span < sdefAxisSpanEps {
 		return p
@@ -422,7 +551,7 @@ func sdefDeformVertex(p, bMin, bMax, center [3]float64, opts BendOptions) [3]flo
 		if math.Abs(angleRad) < sdefAngleRadEps || p[a] <= s0 {
 			return p
 		}
-		u := sdefClamp01((p[a] - s0) / activeLen)
+		u := sdefEvalCurve(opts.Curve, sdefClamp01((p[a]-s0)/activeLen))
 		theta := u * angleRad
 		cosT, sinT := math.Cos(theta), math.Sin(theta)
 		db := p[b] - center[b]
@@ -436,7 +565,7 @@ func sdefDeformVertex(p, bMin, bMax, center [3]float64, opts BendOptions) [3]flo
 		if opts.Factor == 0 || p[a] <= s0 {
 			return p
 		}
-		u := sdefClamp01((p[a] - s0) / activeLen)
+		u := sdefEvalCurve(opts.Curve, sdefClamp01((p[a]-s0)/activeLen))
 		scale := 1.0 + opts.Factor*u
 		out := p
 		if !sdefAxisLocked(b, opts) {
@@ -488,6 +617,36 @@ func sdefAxisIndices(axis BendAxis) (primary, secondary, tertiary int) {
 	default: // BendAxisY
 		return 1, 0, 2
 	}
+}
+
+// sdefEvalCurve maps the normalized span position t in [0, 1] through the progression curve.
+func sdefEvalCurve(curve BendCurve, t float64) float64 {
+	switch curve {
+	case BendCurveSmooth:
+		return t * t * (3.0 - 2.0*t)
+	case BendCurveQuadratic:
+		return t * t
+	case BendCurveBulge:
+		return math.Sin(math.Pi * t)
+	default: // BendCurveLinear
+		return t
+	}
+}
+
+// sdefReportCurve hides the default linear curve from the report.
+func sdefReportCurve(c BendCurve) BendCurve {
+	if c == BendCurveLinear {
+		return ""
+	}
+	return c
+}
+
+// sdefReportPivot hides the default bounding-box pivot from the report.
+func sdefReportPivot(p BendPivot) BendPivot {
+	if p == BendPivotCenter {
+		return ""
+	}
+	return p
 }
 
 func sdefAxisLocked(axisIdx int, opts BendOptions) bool {
