@@ -1,0 +1,200 @@
+name: Release
+
+# Cuts a Kiln release every Monday when changelog.d holds fragments: from the newest main commit whose CI run passed (main tests every package on macOS, Windows and Linux), .github/scripts/release-plan.py picks the next version from the fragments (minor when they add, change, deprecate or remove something, patch when they only fix; never major on its own before 1.0), kiln and kiln-preview are built for Linux, macOS and Windows on amd64 and arm64, the commit is tagged vX.Y.Z and apps/kiln/vX.Y.Z (the Go module tag `go install ...@vX.Y.Z` resolves), the GitHub Release is published with the fragments as its notes and the archives with their checksums, and the released fragments are deleted from main.
+#
+# Run it by hand from the Actions tab to release now: bump overrides the automatic choice, version sets an exact X.Y.Z, and dry_run builds and packages everything without tagging, publishing or committing.
+on:
+  schedule:
+    # Mondays 03:00 UTC, after the weekend's merges have had a main CI run.
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Version part to raise; auto decides from the changelog fragments."
+        type: choice
+        options: [auto, patch, minor, major]
+        default: auto
+      version:
+        description: "Exact version X.Y.Z to release instead of bumping; leave empty to bump."
+        type: string
+        default: ""
+      dry_run:
+        description: "Build and package without tagging, publishing or deleting fragments."
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# One release at a time, and never cancelled halfway through publishing.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      sha: ${{ steps.sha.outputs.sha }}
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      - name: Find the newest main commit that passed CI
+        id: sha
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --event push --status success --limit 1 --json headSha --jq '.[0].headSha // empty')
+          if [ -z "$sha" ]; then
+            echo "::error::no main commit has a successful CI run to release"
+            exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Releasing from $sha, the newest main commit whose CI passed." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.sha.outputs.sha }}
+          # The tags, to find the latest release.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Plan the version and notes
+        id: plan
+        env:
+          BUMP: ${{ inputs.bump || 'auto' }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          python3 .github/scripts/release-plan.py "$BUMP" "$VERSION" "$RUNNER_TEMP/plan" | tee -a "$GITHUB_STEP_SUMMARY"
+          version=$(cat "$RUNNER_TEMP/plan/version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ -n "$version" ] && git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            echo "::error::tag v$version already exists"
+            exit 1
+          fi
+      - if: steps.plan.outputs.version != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plan
+          path: ${{ runner.temp }}/plan
+          retention-days: 7
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.version != ''
+    name: build (${{ matrix.goos }}/${{ matrix.goarch }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: true
+      matrix:
+        goos: [linux, darwin, windows]
+        goarch: [amd64, arm64]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: apps/kiln/go.mod
+          cache: false
+      - name: Build and package
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          # Both binaries are pure Go: the renders run on the CPU and NSGo reaches system libraries through purego, so every target cross-compiles from Linux.
+          CGO_ENABLED: "0"
+        run: |
+          set -euo pipefail
+          name="kiln_${VERSION}_${GOOS}_${GOARCH}"
+          dir="$RUNNER_TEMP/$name"
+          mkdir -p "$dir" "$RUNNER_TEMP/dist"
+          ext=""
+          if [ "$GOOS" = windows ]; then ext=.exe; fi
+          (cd apps/kiln && go build -trimpath -ldflags="-s -w" -o "$dir/kiln$ext" ./cmd/kiln)
+          (cd apps/preview && go build -trimpath -ldflags="-s -w" -o "$dir/kiln-preview$ext" ./cmd/kiln-preview)
+          cp LICENSE README.md "$dir/"
+          if [ "$GOOS" = windows ]; then
+            (cd "$RUNNER_TEMP" && zip -qr "dist/$name.zip" "$name")
+          else
+            tar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/dist/$name.tar.gz" "$name"
+          fi
+          if [ "$GOOS" = linux ] && [ "$GOARCH" = amd64 ]; then
+            # The runner can run this one: check that it starts and that go build stamped the released commit, which go version -m reports (Go takes no version from a module tag in a subdirectory such as apps/kiln/vX.Y.Z, so the module version reads (devel)).
+            "$dir/kiln" help >/dev/null
+            go version -m "$dir/kiln" | grep -F "vcs.revision=$(git rev-parse HEAD)"
+          fi
+          ls -l "$RUNNER_TEMP/dist"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: ${{ runner.temp }}/dist
+          retention-days: 7
+
+  publish:
+    needs: [plan, build]
+    if: needs.plan.outputs.version != '' && !inputs.dry_run
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      # Push the tags, publish the release and commit the fragment removal to main.
+      contents: write
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      SHA: ${{ needs.plan.outputs.sha }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: ${{ runner.temp }}/artifacts
+      - name: Tag and publish the release
+        run: |
+          set -euo pipefail
+          assets="$RUNNER_TEMP/assets"
+          mkdir -p "$assets"
+          cp "$RUNNER_TEMP"/artifacts/dist-*/* "$assets/"
+          if [ -f "$RUNNER_TEMP/artifacts/plan/RELEASE-NOTES.md" ]; then
+            cp "$RUNNER_TEMP/artifacts/plan/RELEASE-NOTES.md" "$assets/"
+          fi
+          (cd "$assets" && sha256sum -- * > checksums.txt)
+          git tag "v$VERSION" "$SHA"
+          git tag "apps/kiln/v$VERSION" "$SHA"
+          git push origin "refs/tags/v$VERSION" "refs/tags/apps/kiln/v$VERSION"
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --verify-tag --title "Kiln $VERSION" --notes-file "$RUNNER_TEMP/artifacts/plan/notes.md" "$assets"/*
+          echo "Published [Kiln $VERSION]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/v$VERSION)." >> "$GITHUB_STEP_SUMMARY"
+      - name: Delete the released fragments from main
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # main keeps moving while the release builds: retry on a newer main, and delete only the fragments this release published, so ones merged since stay for the next.
+          for attempt in 1 2 3 4 5; do
+            git fetch -q origin main
+            git reset -q --hard origin/main
+            removed=0
+            while IFS= read -r f; do
+              if [ -n "$f" ] && [ -e "$f" ]; then
+                git rm -q -- "$f"
+                removed=$((removed + 1))
+              fi
+            done < "$RUNNER_TEMP/artifacts/plan/fragments"
+            if [ "$removed" -eq 0 ]; then
+              echo "No released fragment is left on main."
+              exit 0
+            fi
+            git commit -q -m "chore(release): remove the changelog fragments released in v$VERSION"
+            if git push -q origin HEAD:main; then
+              echo "Removed $removed released fragments from main." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep $((attempt * 10))
+          done
+          echo "::error::could not push the fragment removal to main; delete the fragments listed in the plan artifact by hand"
+          exit 1

@@ -18,7 +18,7 @@ Kiln is a headless 3D modeling, rendering and animation tool for agents, built o
 ## Working with the user
 
 - Ask before breaking the public Go API (`apps/kiln/pkg/kiln`), changing dependencies or publishing a release.
-- An explicit request to publish a named version authorizes the release commit, tag and push; requests to prepare a release or edit documents do not.
+- An explicit request to publish a release authorizes running the Release workflow by hand (`gh workflow run release.yml`, with `-f version=X.Y.Z` for a named version); requests to prepare a release or edit documents do not, and a dry run (`-f dry_run=true`) needs no request.
 
 ## Verification
 
@@ -30,7 +30,7 @@ Kiln is a headless 3D modeling, rendering and animation tool for agents, built o
 - Update a document only when a fact its reader needs changes, and repair documents you touch instead of only appending to them.
 - Keep each document within its budget; check its size after editing and trim before handing off when it is over.
 - Record user-visible outcomes as one-clause bullets with author credits (`(#12 by @alice)`) in a kebab-case `changelog.d/` fragment (`### Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, `Security`), never directly in `CHANGELOG.md`.
-- Fold `changelog.d/` into `CHANGELOG.md` at release time, and remove the published section once its GitHub Release is live.
+- Never fold or delete `changelog.d/` fragments by hand: the Release workflow (`.github/workflows/release.yml`) releases every Monday when there are fragments, publishes them as the GitHub Release's notes and then deletes them from `main`; a fragment's section decides the version bump (`Added`, `Changed`, `Deprecated` or `Removed` raise the minor version, `Fixed` and `Security` alone the patch).
 - Do not keep roadmap files in the repository; track planned work and gaps in GitHub Issues.
 - Keep `README.md` and `docs/readme/README.zh-CN.md` equivalent, and each `docs/public/zh/` page equivalent to its English page (`authoring.md` and the generated `cli-reference*.md` pages stay English-only); everything else, including code comments, is English.
 - Keep documentation on the code branch and reconcile it during merges.
