@@ -213,3 +213,54 @@ func TestBevelCLIProfileAndEdgeSelection(t *testing.T) {
 		t.Fatalf("an edge off the mesh gave exit=%d stderr=%s, want an error naming it", code, stderr.String())
 	}
 }
+
+// TestBevelCLIFlatNormals bevels a cube with one-segment chamfers and checks that -flat-normals gives every corner of every triangle its face's normal, where the default face-weighted normals shade the chamfers smoothly.
+func TestBevelCLIFlatNormals(t *testing.T) {
+	dir := t.TempDir()
+	inPath := filepath.Join(dir, "crate.glb")
+	clitest2.MbvlModWriteTestCubeGLB(t, inPath)
+
+	faceted := func(name string, args ...string) (cliassetgraph.BevelResult, int) {
+		t.Helper()
+		outPath := filepath.Join(dir, name+".glb")
+		var stdout, stderr bytes.Buffer
+		if code := cliassetgraph.Run(append([]string{"bevel", inPath, "-width", "0.1", "-angle", "30", "-o", outPath, "-json"}, args...), nil, &stdout, &stderr); code != clicore.ExitOK {
+			t.Fatalf("kiln bevel %v exit=%d stderr=%s", args, code, stderr.String())
+		}
+		var doc cliassetgraph.BevelResult
+		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+			t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
+		}
+		sc, ds, err := climesh.LoadMeshInput(outPath)
+		if err != nil || sc == nil || sc.Built == nil {
+			t.Fatalf("reload %s: err=%v ds=%+v", outPath, err, ds)
+		}
+		bent := 0
+		for _, d := range sc.Built.Drawables {
+			for _, p := range d.Parts {
+				m := p.Mesh
+				for i := 0; i+2 < len(m.Indices); i += 3 {
+					a, b, c := m.Positions[m.Indices[i]], m.Positions[m.Indices[i+1]], m.Positions[m.Indices[i+2]]
+					fn := b.Sub(a).Cross(c.Sub(a)).Norm()
+					for _, v := range m.Indices[i : i+3] {
+						if n := m.Normals[v]; math.Abs(float64(n.Dot(fn))-1) > 1e-4 {
+							bent++
+						}
+					}
+				}
+			}
+		}
+		return doc, bent
+	}
+
+	flat, bent := faceted("flat", "-flat-normals")
+	if flat.BeveledEdges != 12 || flat.BeveledCorners != 8 || flat.Before.Triangles != 12 || flat.After.Triangles != 44 {
+		t.Fatalf("flat bevel report %+v, want 12 edges, 8 corners and 12 -> 44 triangles", flat.BevelReport)
+	}
+	if bent != 0 {
+		t.Fatalf("-flat-normals left %d triangle corners with a normal off their face's", bent)
+	}
+	if _, bent := faceted("weighted"); bent == 0 {
+		t.Fatal("face-weighted normals are flat everywhere; the test no longer tells -flat-normals apart")
+	}
+}

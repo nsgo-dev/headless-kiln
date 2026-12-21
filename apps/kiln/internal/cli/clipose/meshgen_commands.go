@@ -192,7 +192,6 @@ var (
 	MesharmoredcarCommand       = cliassemble2.FromKit(meshar.MesharmoredcarCommand)
 	MesharmorstandCommand       = cliassemble2.FromKit(meshar.MesharmorstandCommand)
 	MesharmoryrackCommand       = cliassemble2.FromKit(meshar.MesharmoryrackCommand)
-	MesharrayCommand            = cliassemble2.FromKit(meshar.MesharrayCommand)
 	MeshartilleryCommand        = cliassemble2.FromKit(meshar.MeshartilleryCommand)
 	MeshartillerygunCommand     = cliassemble2.FromKit(meshar.MeshartillerygunCommand)
 	MeshastrolabeCommand        = cliassemble2.FromKit(meshas.MeshastrolabeCommand)
