@@ -499,21 +499,12 @@ type lipRun struct {
 // lipSwitchLogP is the log probability of changing viseme between two frames when no text gives the order, a cost that keeps a stray frame or two from starting a viseme of their own.
 const lipSwitchLogP = -4.0
 
-// lipMinFrames is the fewest frames viseme index v holds: hold, or for plosives at most 3, since a stop's closure and release are brief.
-func lipMinFrames(v, hold int) int {
-	switch AllVisemes[v] {
-	case VisemePP, VisemeDD, VisemeKK:
-		return min(hold, 3)
-	}
-	return hold
-}
-
-// lipDecode recognizes visemes without text: a Viterbi search over a loop of every viseme for the sequence that maximizes the summed log probability of each frame's viseme, where each viseme holds for at least lipMinFrames and every change costs lipSwitchLogP.
+// lipDecode recognizes visemes without text: a Viterbi search over a loop of every viseme for the sequence that maximizes the summed log probability of each frame's viseme, where each viseme holds for at least hold frames, the -smooth window, and every change costs lipSwitchLogP.
 func lipDecode(probs [][]float64, hold int) []lipRun {
 	T, nv := len(probs), len(AllVisemes)
 	first := make([]int, nv+1)
 	for v := range nv {
-		first[v+1] = first[v] + lipMinFrames(v, hold)
+		first[v+1] = first[v] + hold
 	}
 	N := first[nv]
 	vOf := make([]int, N)

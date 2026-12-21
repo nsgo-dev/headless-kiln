@@ -100,7 +100,7 @@ func defineLip(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 	fs.StringVar(&vttPath, "vtt", "", "also write the dialogue as WebVTT subtitles to `file`, a cue per phrase timed from the visemes and split at pauses")
 	fs.Float64Var(&wpm, "wpm", authormorph.DefaultLipSyncWPM, "speaking rate in words per `minute` for -text and -subtitles; ja, ko and zh are timed by syllables at 3, 2.4 and 2 per word, 7.5 morae and 6 and 5 syllables a second at 150")
 	fs.StringVar(&cuesSpec, "cues", "", "explicit timed viseme `cues` (e.g. 0.0:SIL,0.2:AA,0.4:OH,0.6:PP,0.8:SIL), or a .json file of them as -export-cues or -timeline writes")
-	fs.StringVar(&audioPath, "audio", "", "voice-over `wav` (16-bit PCM) to time the visemes from: heuristic analysis of level, zero crossings and band energies that opens and closes the mouth with the voice and rests it in silence; add -text for the viseme order")
+	fs.StringVar(&audioPath, "audio", "", "voice-over `wav` (16-bit PCM) to time the visemes from: rule-based analysis of level, hiss, stop closures and formants that opens and closes the mouth with the voice and rests it in silence; add -text to align the text's visemes, the reliable mode")
 	fs.Float64Var(&smooth, "smooth", authormorph.DefaultLipAudioSmooth, "with -audio, co-articulation window in `seconds`: the shortest a viseme holds and how long each change blends")
 	fs.StringVar(&set, "set", "auto", "morph target `set` to drive: auto (any known naming), visemes (the Oculus viseme_ shapes) or arkit (ARKit blend shapes)")
 	fs.StringVar(&exportCues, "export-cues", "", "also write the timed viseme cues to a JSON `file` that -cues reads back")

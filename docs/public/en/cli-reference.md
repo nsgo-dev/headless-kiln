@@ -5470,7 +5470,7 @@ kiln lip [flags] <model.glb>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-audio wav` |  | voice-over wav (16-bit PCM) to time the visemes from: heuristic analysis of level, zero crossings and band energies that opens and closes the mouth with the voice and rests it in silence; add -text for the viseme order |
+| `-audio wav` |  | voice-over wav (16-bit PCM) to time the visemes from: rule-based analysis of level, hiss, stop closures and formants that opens and closes the mouth with the voice and rests it in silence; add -text to align the text's visemes, the reliable mode |
 | `-auto-morph` |  | generate facial morph targets (kiln morph -pack facial) if the mesh has none |
 | `-blink-interval blinks` | `3.2` | seconds between natural periodic eye blinks |
 | `-clip-name name` | `lipsync` | glTF animation clip name |
