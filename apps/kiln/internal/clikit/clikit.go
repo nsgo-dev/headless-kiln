@@ -37,6 +37,8 @@ type Command struct {
 	Args string
 	// Summary is the one line kiln help shows for it.
 	Summary string
+	// Note is a paragraph kiln help shows after the summary, such as the command to run instead of this one; empty for most commands.
+	Note string
 	// Define adds the command's flags to fs and returns what runs once they are parsed; args are the positional arguments, which may come before, between or after the flags.
 	Define func(io *IO, fs *flag.FlagSet) func(args []string) error
 	// NoStep is why kiln pipeline cannot run the command as a step, such as a server that never returns; empty when it can.
@@ -278,6 +280,9 @@ func NewFlagSet(c *Command, w io.Writer) *flag.FlagSet {
 	fs.SetOutput(w)
 	fs.Usage = func() {
 		fmt.Fprintf(w, "usage: %s\n\n%s.\n", UsageLine(c, fs), c.Summary)
+		if c.Note != "" {
+			fmt.Fprintf(w, "\n%s\n", c.Note)
+		}
 		hasFlags := false
 		fs.VisitAll(func(*flag.Flag) { hasFlags = true })
 		if hasFlags {

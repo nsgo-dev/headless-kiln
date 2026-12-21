@@ -78,6 +78,7 @@ type flagSpec struct {
 // commandSpec is one command as the reference shows it.
 type commandSpec struct {
 	name, usage, summary string
+	note                 string // the Markdown paragraph naming the command to prefer, or the duplicates it is preferred over; "" for most commands
 	flags                []flagSpec
 }
 
@@ -88,7 +89,7 @@ func commandSpecs() []commandSpec {
 		fs := flag.NewFlagSet("kiln "+c.Name, flag.ContinueOnError)
 		fs.SetOutput(io.Discard)
 		c.Define(&cliassemble2.App{Stdin: strings.NewReader(""), Stdout: io.Discard, Stderr: io.Discard}, fs)
-		s := commandSpec{name: c.Name, usage: c.Usage(fs), summary: c.Summary}
+		s := commandSpec{name: c.Name, usage: c.Usage(fs), summary: c.Summary, note: preferenceNote(c.Name)}
 		fs.VisitAll(func(f *flag.Flag) {
 			valueName, usage := flag.UnquoteUsage(f)
 			s.flags = append(s.flags, flagSpec{name: f.Name, valueName: valueName, usage: usage, def: defaultText(f)})
@@ -96,6 +97,17 @@ func commandSpecs() []commandSpec {
 		specs = append(specs, s)
 	}
 	return append(specs, commandSpec{name: "help", usage: "kiln help [command]", summary: clicore.HelpSummary})
+}
+
+// preferenceNote returns the Markdown form of the paragraph kiln help shows about the command name's place among duplicates: the command to prefer and why, or the commands it is preferred over.
+func preferenceNote(name string) string {
+	if d, ok := clicore.DuplicateOf(name); ok {
+		return fmt.Sprintf("Prefer `kiln %s`: %s.", d.Preferred, mdEscape(d.Why))
+	}
+	if names := clicore.DuplicatedBy(name); len(names) > 0 {
+		return "Preferred over " + clicore.JoinCommands(names, "`kiln ", "`") + "."
+	}
+	return ""
 }
 
 // defaultText returns f's default, or "" when it is its type's zero value, which kiln help leaves out as flag.PrintDefaults does.
@@ -131,7 +143,11 @@ func writeReference(specs []commandSpec) map[string]string {
 
 // writeCommand writes the section of one command.
 func writeCommand(b *strings.Builder, s commandSpec) {
-	fmt.Fprintf(b, "\n## kiln %s\n\n%s.\n\n```sh\n%s\n```\n\n", s.name, mdEscape(s.summary), s.usage)
+	fmt.Fprintf(b, "\n## kiln %s\n\n%s.\n\n", s.name, mdEscape(s.summary))
+	if s.note != "" {
+		fmt.Fprintf(b, "%s\n\n", s.note)
+	}
+	fmt.Fprintf(b, "```sh\n%s\n```\n\n", s.usage)
 	if len(s.flags) == 0 {
 		b.WriteString("No flags.\n")
 		return

@@ -81,12 +81,12 @@ func Lookup(name string) *cliassemble2.Command {
 	return nil
 }
 
-// printUsage writes kiln's usage and the list of its commands to w.
+// printUsage writes kiln's usage and the list of its commands to w, each duplicate pointing at the command to prefer.
 func printUsage(w io.Writer) {
 	fmt.Fprint(w, "usage: kiln <command> [flags] [arguments]\n\nCommands:\n")
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
 	for _, c := range Commands {
-		fmt.Fprintf(tw, "  %s\t%s\n", c.Name, c.Summary)
+		fmt.Fprintf(tw, "  %s\t%s%s\n", c.Name, c.Summary, clicore.PreferenceHint(c.Name))
 	}
 	fmt.Fprintf(tw, "  help\t%s\n", clicore.HelpSummary)
 	_ = tw.Flush()
