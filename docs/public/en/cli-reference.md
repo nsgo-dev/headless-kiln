@@ -1653,6 +1653,34 @@ kiln footprint [flags] <model.glb|scene.yaml|sprite.png>...
 | `-sprite-cell pixels` | `16` | sprite pixels per cell |
 | `-tags file` |  | YAML file mapping footprint names to more requires, forbids and adjacent tags, such as 'barn: {forbids: \[water\]}' |
 
+## kiln rtsmap
+
+Sample a 3D level into the grids an NSGo Game RTS or tactics game runs on: walkable and buildable cells, cliff levels, start and resource locations and vision blockers, written as a Tiled map, its pkg/fog snapshot and a top-down minimap.
+
+```sh
+kiln rtsmap [flags] <level.glb|scene.yaml>
+```
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-agent-height height` | `2` | clearance a unit needs: geometry wholly above this height, such as a canopy or a bridge, blocks nothing |
+| `-blocker-height height` | `2` | height above the ground an obstacle reaches to block vision |
+| `-build-slope degrees` | `12` | steepest buildable ground in degrees |
+| `-cell units` | `1` | cell side in world units; X is the column and Z the row |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-level-height height` | `2` | height of one cliff level |
+| `-minimap-cell pixels` | `4` | minimap pixels per cell (1-64) |
+| `-name name` |  | file name of the outputs (default the input's file name without its extensions) |
+| `-navmesh file` |  | kiln navmesh -o JSON file: a cell is walkable only when its centre lies on the navigation mesh |
+| `-o dir` | `.` | output dir for \<name>.tmj, \<name>.fog.json and \<name>.minimap.png |
+| `-obstacle-height height` | `0.3` | height above the ground at which geometry blocks a cell |
+| `-resources globs` | `resource,resource_*,resource.*,resource-*` | comma-separated node name globs, matched case-insensitively, that mark resource locations |
+| `-samples int` | `3` | vertical rays along each side of a cell (1-8) |
+| `-starts globs` | `start,start_*,start.*,start-*,player_start*,playerstart*` | comma-separated node name globs, matched case-insensitively, that mark start locations |
+| `-step height` | `0.4` | tallest height between neighbouring rays a unit steps up, as on stairs |
+| `-terrain globs` |  | comma-separated object name globs, matched case-insensitively, that are the ground: their highest upward face is the ground and every other object stands on it, so a raised plateau is a cliff level rather than an obstacle (default none: the lowest upward face is the ground) |
+| `-walk-slope degrees` | `40` | steepest walkable ground in degrees; steeper ground, and steps taller than -step and steeper than this, are cliffs |
+
 ## kiln vehiclerig
 
 Split a vehicle's wheels into hub-pivoted nodes or bones named for Unreal, Unity or NSGo, and write a vehicle3d config.
