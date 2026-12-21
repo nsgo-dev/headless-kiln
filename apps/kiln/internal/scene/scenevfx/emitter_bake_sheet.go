@@ -31,6 +31,14 @@ func (b *ParticleBake) TrailSheet() *image.NRGBA {
 		grow(s.Center[0]-s.Radius, s.Center[1]-s.Radius)
 		grow(s.Center[0]+s.Radius, s.Center[1]+s.Radius)
 	}
+	// Frame each particle's dot as well as its centre, so a large particle that barely moves is drawn within its panel instead of as a disc tens of thousands of pixels wide.
+	for _, f := range b.Frames {
+		for i, p := range f.Positions {
+			r := 0.5 * f.Sizes[i]
+			grow(p[0]-r, p[1]-r)
+			grow(p[0]+r, p[1]+r)
+		}
+	}
 	cx, cy := (lo[0]+hi[0])/2, (lo[1]+hi[1])/2
 	half := 0.5 * math.Max(math.Max(hi[0]-lo[0], hi[1]-lo[1]), 1e-3) * 1.12
 	if hi[1]-lo[1] <= 1.6*half {
@@ -189,9 +197,18 @@ func (c *trailCanvas) line(x0, y0, x1, y1 float64, col [3]float64, w float64) {
 	}
 }
 
+// span is the range of pixel rows or columns within the canvas that a disc of radius r centred at v can touch.
+func (c *trailCanvas) span(v, r float64) (int, int) {
+	lo := math.Max(0, math.Floor(v-r-1))
+	hi := math.Min(float64(c.size-1), math.Ceil(v+r+1))
+	return int(lo), int(hi)
+}
+
 func (c *trailCanvas) dot(x, y, r float64, col [3]float64, w float64) {
-	for py := int(math.Floor(y - r - 1)); py <= int(math.Ceil(y+r+1)); py++ {
-		for px := int(math.Floor(x - r - 1)); px <= int(math.Ceil(x+r+1)); px++ {
+	y0, y1 := c.span(y, r)
+	x0, x1 := c.span(x, r)
+	for py := y0; py <= y1; py++ {
+		for px := x0; px <= x1; px++ {
 			d := math.Hypot(float64(px)+0.5-x, float64(py)+0.5-y)
 			if cover := emitterClamp01(r + 0.5 - d); cover > 0 {
 				c.add(px, py, col, w*cover)
@@ -201,11 +218,10 @@ func (c *trailCanvas) dot(x, y, r float64, col [3]float64, w float64) {
 }
 
 func (c *trailCanvas) disc(x, y, r float64, col [3]float64) {
-	for py := int(math.Floor(y - r - 1)); py <= int(math.Ceil(y+r+1)); py++ {
-		for px := int(math.Floor(x - r - 1)); px <= int(math.Ceil(x+r+1)); px++ {
-			if px < 0 || py < 0 || px >= c.size || py >= c.size {
-				continue
-			}
+	y0, y1 := c.span(y, r)
+	x0, x1 := c.span(x, r)
+	for py := y0; py <= y1; py++ {
+		for px := x0; px <= x1; px++ {
 			d := math.Hypot(float64(px)+0.5-x, float64(py)+0.5-y)
 			if cover := emitterClamp01(r + 0.5 - d); cover > 0 {
 				p := &c.rgb[py*c.size+px]
