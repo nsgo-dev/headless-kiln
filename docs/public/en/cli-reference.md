@@ -1074,6 +1074,7 @@ kiln bakemaps [flags] [high-poly-file]
 | `-cage-offset metres` |  | outward ray origin offset along smoothed low-poly normals in metres (0 auto-computes 2% of high-poly bounding-box diagonal) |
 | `-crevice-grime float` | `-1` | optional AO/cavity crevice grime intensity in \[0, 1\] (needs -material-preset) |
 | `-decimate ratio` |  | QEM decimation target triangle ratio in (0, 1) when auto-generating the low-poly mesh (excludes -target-tris and -low) |
+| `-device device` | `auto` | device that traces the bake's rays: auto (gpu when there is one, else cpu, recorded as deviceFallback), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; maps match cpu ones but for under 0.1% of texels; fails where there is none) or cpu (bit-exact per GOARCH). -preview always renders on the cpu |
 | `-edge-wear float` | `-1` | optional curvature-driven edge wear intensity in \[0, 1\] (needs -material-preset) |
 | `-fast` |  | use the multi-core CPU fast preview rasterizer for -preview |
 | `-id-mode mode` | `material` | what each flat colour of the material-id map stands for: mode material, part (high-poly object) or island (high-poly UV island) |

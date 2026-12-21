@@ -323,6 +323,7 @@ func TestBakemapsUsageErrors(t *testing.T) {
 		{"bakemaps", "-bevel-radius", "0.1", "-bevel-samples", "4", "foo.glb", "-json"},
 		{"bakemaps", "-bevel-radius", "0.1", "-bevel-sharp-angle", "180", "foo.glb", "-json"},
 		{"bakemaps", "-bevel-radius", "0.1", "-maps", "ao", "foo.glb", "-json"},
+		{"bakemaps", "-device", "tpu", "foo.glb", "-json"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer
@@ -336,6 +337,52 @@ func TestBakemapsUsageErrors(t *testing.T) {
 		} else if env.OK {
 			t.Errorf("args %v: expected ok=false", args)
 		}
+	}
+}
+
+// TestBakemapsDevice checks -device on the cli test binary, which links no GPU backend: auto bakes on the cpu, records why and writes the maps cpu does, and gpu fails.
+func TestBakemapsDevice(t *testing.T) {
+	dir := t.TempDir()
+	cadPath := filepath.Join(dir, "panel.cad.yaml")
+	if err := os.WriteFile(cadPath, []byte(clitest1.InternalTestBakeCADYAML), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	bake := func(device string) (clibakemaps.BakemapsResult, map[string][]byte, int, string) {
+		mapsDir := filepath.Join(dir, device)
+		var stdout, stderr bytes.Buffer
+		code := cliassetgraph.Run([]string{"bakemaps", cadPath, "-o", filepath.Join(dir, device+".glb"), "-target-tris", "400", "-size", "64", "-maps", "normal,ao,curvature,thickness,position", "-ao-samples", "8", "-maps-dir", mapsDir, "-device", device, "-json"}, nil, &stdout, &stderr)
+		var doc clibakemaps.BakemapsResult
+		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+			t.Fatalf("-device %s: unmarshal json: %v\n%s", device, err, stdout.String())
+		}
+		maps := map[string][]byte{}
+		for name, p := range doc.MapFiles {
+			b, err := os.ReadFile(p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			maps[name] = b
+		}
+		return doc, maps, code, stderr.String()
+	}
+	cpu, cpuMaps, code, stderr := bake("cpu")
+	if code != clicore.ExitOK || cpu.Device != "cpu" || cpu.DeviceFallback != "" {
+		t.Fatalf("-device cpu: exit %d, device %q, fallback %q: %s", code, cpu.Device, cpu.DeviceFallback, stderr)
+	}
+	auto, autoMaps, code, stderr := bake("auto")
+	if code != clicore.ExitOK || auto.Device != "cpu" || auto.DeviceFallback == "" {
+		t.Fatalf("-device auto: exit %d, device %q, fallback %q: %s", code, auto.Device, auto.DeviceFallback, stderr)
+	}
+	if len(cpuMaps) != 5 {
+		t.Fatalf("-device cpu wrote %d maps, want 5", len(cpuMaps))
+	}
+	for name, b := range cpuMaps {
+		if !bytes.Equal(b, autoMaps[name]) {
+			t.Errorf("-device auto %s map differs from the -device cpu one", name)
+		}
+	}
+	if gpu, _, code, _ := bake("gpu"); code != clicore.ExitFailed || gpu.OK || !strings.Contains(gpu.Error, "no hardware GPU") {
+		t.Fatalf("-device gpu without a GPU: exit %d, %+v", code, gpu.JSONResult)
 	}
 }
 

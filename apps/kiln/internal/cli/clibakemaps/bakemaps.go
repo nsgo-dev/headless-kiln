@@ -24,6 +24,8 @@ import (
 
 type BakemapsResult struct {
 	clicore.JSONResult
+	// DeviceDoc records where the bake traced its rays.
+	clicore.DeviceDoc
 	Input     string `json:"input"`
 	LowInput  string `json:"lowInput,omitempty"`
 	CageInput string `json:"cageInput,omitempty"`

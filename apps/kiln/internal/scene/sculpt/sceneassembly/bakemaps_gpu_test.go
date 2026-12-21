@@ -1,0 +1,226 @@
+package sceneassembly
+
+import (
+	"errors"
+	"math"
+	"math/rand/v2"
+	"slices"
+	"testing"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/nsgo/gpu"
+
+	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/kiln/gpu"
+)
+
+// TestBakeGPUShaderCompiles holds the traversal shader to WGSL NSGo compiles, also on machines without a GPU.
+func TestBakeGPUShaderCompiles(t *testing.T) {
+	if _, err := gpu.CompileWGSL(bakeGPUWGSL); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// openTestBakeGPU uploads bvhs to the hardware GPU, skipping the test on machines without one that runs the traversal.
+func openTestBakeGPU(t *testing.T, bvhs ...*BakeBVH) *bakeGPU {
+	t.Helper()
+	g, info, err := openBakeGPU(rendercore.DeviceAuto, bvhs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g == nil {
+		t.Skipf("no hardware GPU runs the bake traversal: %s", info.Fallback)
+	}
+	t.Cleanup(g.close)
+	return g
+}
+
+// TestBakeGPURaysMatchCPU traces random rays of every kind the bake casts on the GPU and the CPU: every hit the GPU reports must be the CPU's, and it may miss only a few grazing ones.
+func TestBakeGPURaysMatchCPU(t *testing.T) {
+	high, _ := bakeTestScenes()
+	bvh := buildHighPolyBVH(high, BakeIDMaterial)
+	g := openTestBakeGPU(t, bvh)
+
+	rng := rand.New(rand.NewPCG(1, 2))
+	unit := func() [3]float64 {
+		for {
+			v := [3]float64{2*rng.Float64() - 1, 2*rng.Float64() - 1, 2*rng.Float64() - 1}
+			if l := math.Sqrt(v[0]*v[0] + v[1]*v[1] + v[2]*v[2]); l > 0.1 && l <= 1 {
+				return [3]float64{v[0] / l, v[1] / l, v[2] / l}
+			}
+		}
+	}
+	const n = 20000
+	want := make([]bakeRay, n)
+	for i := range want {
+		r := &want[i]
+		d := unit()
+		switch i % 4 {
+		case 0: // a cage ray shot inward from outside the surface
+			r.orig = [3]float64{1.3 * d[0], 1.3 * d[1], 1.3 * d[2]}
+			r.dir = [3]float64{-d[0], -d[1], -d[2]}
+			r.tMax, r.front, r.ref = 0.6, true, d
+		case 1: // the same without the facing test
+			r.orig = [3]float64{1.3 * d[0], 1.3 * d[1], 1.3 * d[2]}
+			r.dir = [3]float64{-d[0], -d[1], -d[2]}
+			r.tMax = 0.6
+		case 2: // an occlusion ray leaving the surface
+			r.orig = [3]float64{1.04 * d[0], 1.04 * d[1], 1.04 * d[2]}
+			r.dir, r.tMin, r.tMax, r.any = unit(), 1e-4, 1.5, true
+		default: // a thickness ray through the inside
+			r.orig = [3]float64{0.95 * d[0], 0.95 * d[1], 0.95 * d[2]}
+			r.dir, r.tMin, r.tMax = unit(), 1e-4, 3
+		}
+	}
+	got := slices.Clone(want)
+	for i := range want {
+		traceBakeRayCPU(bvh, &want[i])
+	}
+	for start := 0; start < n; start += bakeGPUCap {
+		batch := got[start:min(n, start+bakeGPUCap)]
+		d := &bakeDispatch{input: padBakeDispatch(g.pack(nil, bvh, batch))}
+		if err := g.dispatch(d); err != nil {
+			t.Fatal(err)
+		}
+		for j := range batch {
+			resolveBakeRay(bvh, &batch[j], bakeGPUPick(d.out, j))
+		}
+	}
+	hits, missed := 0, 0
+	for i := range want {
+		w, h := want[i], got[i]
+		if w.ok {
+			hits++
+		}
+		switch {
+		case h.ok && !w.ok:
+			t.Fatalf("ray %d: GPU hit where the CPU misses: %+v", i, h.hit)
+		case w.ok && !h.ok:
+			missed++
+		case h.ok && !w.any && math.Abs(h.hit.T-w.hit.T) > 1e-9:
+			t.Fatalf("ray %d: GPU hit at t=%v, CPU at t=%v", i, h.hit.T, w.hit.T)
+		}
+	}
+	t.Logf("%d of %d rays hit on the CPU; the GPU missed %d of them", hits, n, missed)
+	if hits < n/4 {
+		t.Fatalf("only %d of %d rays hit, too few to test the traversal", hits, n)
+	}
+	if missed > hits/1000 {
+		t.Fatalf("GPU missed %d of the %d hits the CPU finds", missed, hits)
+	}
+}
+
+// bakeGPUMaxDiffering is the share of covered texels a GPU map may differ from the CPU one in, the tolerance the bakemaps documentation gives.
+const bakeGPUMaxDiffering = 0.001
+
+// bakeMapDiffering counts the texels, stride bytes each, two baked images differ in.
+func bakeMapDiffering(a, b []uint8, stride int) int {
+	differ := 0
+	for i := 0; i < len(a); i += stride {
+		if !slices.Equal(a[i:i+stride], b[i:i+stride]) {
+			differ++
+		}
+	}
+	return differ
+}
+
+// TestBakeMapsGPUMatchesCPU bakes on the GPU and the CPU, with every kind of ray the bake casts, part matching, a bevel that traces on the CPU between GPU batches, and 16-bit maps, and holds every GPU map to bakeGPUMaxDiffering.
+func TestBakeMapsGPUMatchesCPU(t *testing.T) {
+	probe, _ := bakeTestScenes()
+	openTestBakeGPU(t, buildHighPolyBVH(probe, BakeIDMaterial))
+	maps := func(spec string) BakeMapSet {
+		m, err := ParseBakeMaps(spec)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+	cases := []struct {
+		name  string
+		opts  BakeMapsOptions
+		self  bool
+		light bool
+	}{
+		{"maps", BakeMapsOptions{Size: 128, Maps: maps("normal,ao,curvature,thickness,position,bent-normal,cavity,height,basecolor,orm,shadow,combined"), AA: 2, AOSamples: 16}, false, true},
+		{"match-by-name", BakeMapsOptions{Size: 64, Maps: maps("normal,ao,thickness"), MatchByName: true, AOSamples: 8}, false, false},
+		{"bevel", BakeMapsOptions{Size: 64, Maps: maps("normal,ao"), BevelRadius: 0.05, BevelSamples: 16, AOSamples: 8}, true, false},
+		{"16-bit", BakeMapsOptions{Size: 64, Maps: maps("normal,ao,position"), BitDepth: 16, AA: 4, AOSamples: 8}, false, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			bake := func(device string) BakeMapsResult {
+				high, low := bakeTestScenes()
+				if c.self {
+					high = low
+				}
+				if c.light {
+					addBakeTestLight(high)
+				}
+				opts := c.opts
+				opts.Device = device
+				res, err := BakeMaps(high, low, opts)
+				if err != nil {
+					t.Fatalf("%s bake: %v", device, err)
+				}
+				return res
+			}
+			cpu, onGPU := bake(rendercore.DeviceCPU), bake(rendercore.DeviceGPU)
+			if onGPU.Device.Device != rendercore.DeviceGPU || cpu.Device.Device != rendercore.DeviceCPU {
+				t.Fatalf("devices %+v and %+v, want gpu and cpu", onGPU.Device, cpu.Device)
+			}
+			limit := bakeGPUMaxDiffering * float64(cpu.Covered)
+			if d := math.Abs(float64(onGPU.Misses - cpu.Misses)); d > limit {
+				t.Errorf("GPU missed %d texels, CPU %d", onGPU.Misses, cpu.Misses)
+			}
+			for _, name := range cpu.Maps {
+				differ := bakeMapDiffering(cpu.Images[name].Pix, onGPU.Images[name].Pix, 4)
+				if a, b := cpu.Images16[name], onGPU.Images16[name]; a != nil && b != nil {
+					differ = max(differ, bakeMapDiffering(a.Pix, b.Pix, 8))
+				}
+				t.Logf("%s: %d of %d covered texels differ", name, differ, cpu.Covered)
+				if float64(differ) > limit {
+					t.Errorf("%s: %d of %d covered texels differ, more than %g%%", name, differ, cpu.Covered, 100*bakeGPUMaxDiffering)
+				}
+			}
+		})
+	}
+}
+
+// TestBakeMapsDeviceFallback checks that auto bakes on the CPU and records why where there is no hardware GPU, and that gpu fails there.
+func TestBakeMapsDeviceFallback(t *testing.T) {
+	old := rendercore.NewHardwareRenderer
+	rendercore.NewHardwareRenderer = func(int, int, gpu.TextureFormat) (*gpu.HardwareRenderer, error) {
+		return nil, gpu.Error{Code: gpu.ErrUnsupported, Message: "simulated machine without a GPU"}
+	}
+	t.Cleanup(func() { rendercore.NewHardwareRenderer = old })
+
+	maps, err := ParseBakeMaps("normal,ao")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bake := func(device string) (BakeMapsResult, error) {
+		high, low := bakeTestScenes()
+		return BakeMaps(high, low, BakeMapsOptions{Size: 64, Maps: maps, AOSamples: 8, Device: device})
+	}
+	cpu, err := bake(rendercore.DeviceCPU)
+	if err != nil {
+		t.Fatal(err)
+	}
+	auto, err := bake(rendercore.DeviceAuto)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if auto.Device.Device != rendercore.DeviceCPU || auto.Device.Fallback == "" {
+		t.Fatalf("auto device %+v, want cpu with a fallback reason", auto.Device)
+	}
+	for _, name := range cpu.Maps {
+		if !slices.Equal(cpu.Images[name].Pix, auto.Images[name].Pix) {
+			t.Errorf("auto %s map differs from the cpu one", name)
+		}
+	}
+	if _, err := bake(rendercore.DeviceGPU); !errors.Is(err, rendercore.ErrNoHardwareGPU) {
+		t.Fatalf("gpu bake without a GPU: %v, want ErrNoHardwareGPU", err)
+	}
+	if _, err := bake("tpu"); err == nil {
+		t.Fatal("unknown device accepted")
+	}
+}

@@ -88,10 +88,8 @@ func buildPartBVHs(full *BakeBVH) map[string]*BakeBVH {
 	return out
 }
 
-// traceHitAOAndBent traces deterministic cosine-weighted hemisphere rays against bvh from hitPos
-// along normal nh, returning both the scalar ambient occlusion in [0, 1] and the normalized
-// average unoccluded world-space direction (bent normal, falling back to nh when fully occluded).
-func traceHitAOAndBent(bvh *BakeBVH, hitPos, nh, geomN [3]float64, aoDist, eps float64, samples, x, y, sub int) (float64, [3]float64) {
+// traceHitAOAndBent traces deterministic cosine-weighted hemisphere rays from hitPos along normal nh, answered by tr against bvh, returning both the scalar ambient occlusion in [0, 1] and the normalized average unoccluded world-space direction (bent normal, falling back to nh when fully occluded).
+func traceHitAOAndBent(tr *bakeTracer, bvh *BakeBVH, hitPos, nh, geomN [3]float64, aoDist, eps float64, samples, x, y, sub int) (float64, [3]float64) {
 	if samples <= 0 {
 		return 1.0, nh
 	}
@@ -100,31 +98,18 @@ func traceHitAOAndBent(bvh *BakeBVH, hitPos, nh, geomN [3]float64, aoDist, eps f
 		hitPos[1] + eps*geomN[1],
 		hitPos[2] + eps*geomN[2],
 	}
-	uAxis, vAxis := scenesculpt.OrthoBasis(nh)
-	rotAngle := hashTexelAngle(x, y, sub)
+	rays := tr.rays(samples)
+	fillHemisphereRays(rays, orig, nh, geomN, hashTexelAngle(x, y, sub), eps, aoDist, true)
+	tr.trace(bvh, rays)
 	invN := 1.0 / float64(samples)
 
 	occluded := 0
 	var bentSum [3]float64
-	for i := range samples {
-		u1 := (float64(i) + 0.5) * invN
-		u2 := radicalInverseBase2(uint32(i))
-		r := math.Sqrt(u1)
-		phi := 2.0*math.Pi*u2 + rotAngle
-		lx := r * math.Cos(phi)
-		ly := r * math.Sin(phi)
-		lz := math.Sqrt(max(0.0, 1.0-u1))
-		dir := [3]float64{
-			lx*uAxis[0] + ly*vAxis[0] + lz*nh[0],
-			lx*uAxis[1] + ly*vAxis[1] + lz*nh[1],
-			lx*uAxis[2] + ly*vAxis[2] + lz*nh[2],
-		}
-		if scenecore3.Dot3(dir, geomN) <= 1e-4 {
-			dir = scenesculpt.Unit3([3]float64{dir[0] + 0.1*geomN[0], dir[1] + 0.1*geomN[1], dir[2] + 0.1*geomN[2]})
-		}
-		if bvh.AnyHit(orig, dir, eps, aoDist) {
+	for i := range rays {
+		if rays[i].ok {
 			occluded++
 		} else {
+			dir := rays[i].dir
 			bentSum[0] += dir[0]
 			bentSum[1] += dir[1]
 			bentSum[2] += dir[2]
@@ -137,9 +122,8 @@ func traceHitAOAndBent(bvh *BakeBVH, hitPos, nh, geomN [3]float64, aoDist, eps f
 	return ao, nh
 }
 
-// traceHitThickness traces deterministic cosine-weighted rays into the inverted-normal hemisphere
-// against bvh to estimate local mesh thickness in [0, 1] (0 = paper thin, 1 = >= maxDist).
-func traceHitThickness(bvh *BakeBVH, hitPos, nh, geomN [3]float64, maxDist, eps float64, samples, x, y, sub int) float64 {
+// traceHitThickness traces deterministic cosine-weighted rays into the inverted-normal hemisphere, answered by tr against bvh, to estimate local mesh thickness in [0, 1] (0 = paper thin, 1 = >= maxDist).
+func traceHitThickness(tr *bakeTracer, bvh *BakeBVH, hitPos, nh, geomN [3]float64, maxDist, eps float64, samples, x, y, sub int) float64 {
 	if samples <= 0 || maxDist <= 0 {
 		return 1.0
 	}
@@ -150,29 +134,18 @@ func traceHitThickness(bvh *BakeBVH, hitPos, nh, geomN [3]float64, maxDist, eps 
 		hitPos[1] + eps*invGeom[1],
 		hitPos[2] + eps*invGeom[2],
 	}
-	uAxis, vAxis := scenesculpt.OrthoBasis(invN)
-	rotAngle := hashTexelAngle(x, y, sub^0x517cc1b7)
+	rays := tr.rays(samples)
+	fillHemisphereRays(rays, orig, invN, invGeom, hashTexelAngle(x, y, sub^0x517cc1b7), eps, maxDist, false)
+	for i := range rays {
+		rays[i].ref = rays[i].dir
+	}
+	tr.trace(bvh, rays)
 	invSamples := 1.0 / float64(samples)
 
 	sum := 0.0
-	for i := range samples {
-		u1 := (float64(i) + 0.5) * invSamples
-		u2 := radicalInverseBase2(uint32(i))
-		r := math.Sqrt(u1)
-		phi := 2.0*math.Pi*u2 + rotAngle
-		lx := r * math.Cos(phi)
-		ly := r * math.Sin(phi)
-		lz := math.Sqrt(max(0.0, 1.0-u1))
-		dir := [3]float64{
-			lx*uAxis[0] + ly*vAxis[0] + lz*invN[0],
-			lx*uAxis[1] + ly*vAxis[1] + lz*invN[1],
-			lx*uAxis[2] + ly*vAxis[2] + lz*invN[2],
-		}
-		if scenecore3.Dot3(dir, invGeom) <= 1e-4 {
-			dir = scenesculpt.Unit3([3]float64{dir[0] + 0.1*invGeom[0], dir[1] + 0.1*invGeom[1], dir[2] + 0.1*invGeom[2]})
-		}
-		if hit, ok := bvh.intersectRay(orig, dir, eps, maxDist, false, dir); ok {
-			sum += scenesculpt.ClampF64(hit.T/maxDist, 0, 1)
+	for i := range rays {
+		if rays[i].ok {
+			sum += scenesculpt.ClampF64(rays[i].hit.T/maxDist, 0, 1)
 		} else {
 			sum += 1.0
 		}
@@ -180,10 +153,8 @@ func traceHitThickness(bvh *BakeBVH, hitPos, nh, geomN [3]float64, maxDist, eps 
 	return scenesculpt.ClampF64(sum*invSamples, 0, 1)
 }
 
-// traceHitCavity computes a distinct micro-concavity / short-range crevice mask in [0, 1]
-// (1 = open or convex surface, 0 = deep tight crevice) using short-range hemisphere rays
-// modulated by local concave dihedral curvature.
-func traceHitCavity(bvh *BakeBVH, hitPos, nh, geomN [3]float64, curv, cavityDist, eps float64, samples, x, y, sub int) float64 {
+// traceHitCavity computes a distinct micro-concavity / short-range crevice mask in [0, 1] (1 = open or convex surface, 0 = deep tight crevice) using short-range hemisphere rays, answered by tr against bvh, modulated by local concave dihedral curvature.
+func traceHitCavity(tr *bakeTracer, bvh *BakeBVH, hitPos, nh, geomN [3]float64, curv, cavityDist, eps float64, samples, x, y, sub int) float64 {
 	localAO := 1.0
 	if samples > 0 && cavityDist > eps {
 		orig := [3]float64{
@@ -191,28 +162,14 @@ func traceHitCavity(bvh *BakeBVH, hitPos, nh, geomN [3]float64, curv, cavityDist
 			hitPos[1] + eps*geomN[1],
 			hitPos[2] + eps*geomN[2],
 		}
-		uAxis, vAxis := scenesculpt.OrthoBasis(nh)
-		rotAngle := hashTexelAngle(x, y, sub^0x3c6ef372)
+		rays := tr.rays(samples)
+		fillHemisphereRays(rays, orig, nh, geomN, hashTexelAngle(x, y, sub^0x3c6ef372), eps, cavityDist, true)
+		tr.trace(bvh, rays)
 		invN := 1.0 / float64(samples)
 
 		occluded := 0
-		for i := range samples {
-			u1 := (float64(i) + 0.5) * invN
-			u2 := radicalInverseBase2(uint32(i))
-			r := math.Sqrt(u1)
-			phi := 2.0*math.Pi*u2 + rotAngle
-			lx := r * math.Cos(phi)
-			ly := r * math.Sin(phi)
-			lz := math.Sqrt(max(0.0, 1.0-u1))
-			dir := [3]float64{
-				lx*uAxis[0] + ly*vAxis[0] + lz*nh[0],
-				lx*uAxis[1] + ly*vAxis[1] + lz*nh[1],
-				lx*uAxis[2] + ly*vAxis[2] + lz*nh[2],
-			}
-			if scenecore3.Dot3(dir, geomN) <= 1e-4 {
-				dir = scenesculpt.Unit3([3]float64{dir[0] + 0.1*geomN[0], dir[1] + 0.1*geomN[1], dir[2] + 0.1*geomN[2]})
-			}
-			if bvh.AnyHit(orig, dir, eps, cavityDist) {
+		for i := range rays {
+			if rays[i].ok {
 				occluded++
 			}
 		}

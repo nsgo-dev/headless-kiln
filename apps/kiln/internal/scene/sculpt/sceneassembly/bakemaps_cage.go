@@ -238,9 +238,8 @@ func buildBakeLightingRig(high *scenemodel.Built, diagLen float64) bakeLightingR
 	return rig
 }
 
-// evalBakeDirectLight evaluates shadow-tested direct Lambertian diffuse irradiance and
-// intensity-weighted shadow visibility in [0, 1] at hitPos against bvh.
-func evalBakeDirectLight(bvh *BakeBVH, rig *bakeLightingRig, hitPos, nh, geomN [3]float64, eps float64) (directDiffuse [3]float64, shadowVis float64) {
+// evalBakeDirectLight evaluates shadow-tested direct Lambertian diffuse irradiance and intensity-weighted shadow visibility in [0, 1] at hitPos against bvh, its shadow rays answered by tr.
+func evalBakeDirectLight(tr *bakeTracer, bvh *BakeBVH, rig *bakeLightingRig, hitPos, nh, geomN [3]float64, eps float64) (directDiffuse [3]float64, shadowVis float64) {
 	orig := [3]float64{
 		hitPos[0] + eps*geomN[0],
 		hitPos[1] + eps*geomN[1],
@@ -279,7 +278,7 @@ func evalBakeDirectLight(bvh *BakeBVH, rig *bakeLightingRig, hitPos, nh, geomN [
 		gdotl := scenecore3.Dot3(geomN, lDir)
 		vis := 1.0
 		if l.castsShadow {
-			if gdotl <= 0 || bvh.AnyHit(orig, lDir, eps, maxT) {
+			if gdotl <= 0 || tr.anyHit(bvh, orig, lDir, eps, maxT) {
 				vis = 0.0
 			}
 			shadowNum += vis * l.intensity
