@@ -770,7 +770,7 @@ func (bi *blendImport) pose(frame float64, bones bool) {
 		for _, l := range layers(o, o.Mesh.KeyAnim, "KE") {
 			for k, kb := range keys {
 				if fc := l.ch.Keys[kb.Name]; fc != nil && !kb.Mute && k < len(morph.weights) {
-					morph.weights[k] = fc.Eval(l.frame)
+					morph.weights[k] = slid(kb, fc.Eval(l.frame))
 				}
 			}
 		}
@@ -779,7 +779,7 @@ func (bi *blendImport) pose(frame float64, bones bool) {
 			state().Driven(o, nil, nil, driven)
 			for k, kb := range keys {
 				if v, ok := driven[kb.Name]; ok && !kb.Mute && k < len(morph.weights) {
-					morph.weights[k] = v
+					morph.weights[k] = slid(kb, v)
 				}
 			}
 		}
@@ -787,6 +787,11 @@ func (bi *blendImport) pose(frame float64, bones bool) {
 	if bi.cons.Any() {
 		bi.constrainPose(state(), bones)
 	}
+}
+
+// slid is a value an animation or driver gives shape key k, clamped to the key's slider range as Blender clamps it.
+func slid(k blend.ShapeKey, v float64) float64 {
+	return max(float64(k.SliderMin), min(float64(k.SliderMax), v))
 }
 
 // keyWeights keys the morph weights of o's mesh by its shape keys' value curves, each key without one at its value.
@@ -798,7 +803,7 @@ func (bi *blendImport) keyWeights(c *ixClip, o *blend.Object, ch blend.Channels,
 		vs := slices.Clone(morph.weights)
 		for i, k := range keys {
 			if fc := ch.Keys[k.Name]; fc != nil && !k.Mute && i < len(vs) {
-				vs[i] = fc.Eval(f)
+				vs[i] = slid(k, fc.Eval(f))
 			}
 		}
 		w.values = append(w.values, vs)
@@ -1074,7 +1079,7 @@ func (bi *blendImport) displace(o *blend.Object, m *blend.Mesh, normals [][3]flo
 	return &moved, d.Normals, m.Positions
 }
 
-// shapeKeys gives im the mesh's shape keys but the reference key as morph targets, each the offset from the key it is relative to, at its value (0 when muted).
+// shapeKeys gives im the mesh's shape keys but the reference key as morph targets, each the offset from the key it is relative to, scaled at each vertex by the key's vertex group if it has one, at its value (0 when muted).
 func (bi *blendImport) shapeKeys(o *blend.Object, m *blend.Mesh, im *ixMesh) *ixMorph {
 	if len(m.ShapeKeys) < 2 {
 		return nil
@@ -1086,9 +1091,14 @@ func (bi *blendImport) shapeKeys(o *blend.Object, m *blend.Mesh, im *ixMesh) *ix
 			rel = m.ShapeKeys[k.Relative]
 		}
 		t := ixTarget{pos: make([][3]float64, len(im.points))}
+		mask := keyMask(o, m, k.VertexGroup)
 		for i, v := range im.points {
 			a, b := k.Positions[v], rel.Positions[v]
-			t.pos[i] = [3]float64{float64(a[0] - b[0]), float64(a[1] - b[1]), float64(a[2] - b[2])}
+			w := 1.0
+			if mask != nil {
+				w = mask[v]
+			}
+			t.pos[i] = [3]float64{w * float64(a[0]-b[0]), w * float64(a[1]-b[1]), w * float64(a[2]-b[2])}
 		}
 		im.targets = append(im.targets, t)
 		morph.names = append(morph.names, k.Name)
@@ -1099,6 +1109,23 @@ func (bi *blendImport) shapeKeys(o *blend.Object, m *blend.Mesh, im *ixMesh) *ix
 		morph.weights = append(morph.weights, w)
 	}
 	return morph
+}
+
+// keyMask is each vertex's weight in o's vertex group name, which scales a shape key's offset there as Blender does (0 outside the group), or nil for no group or one o lacks.
+func keyMask(o *blend.Object, m *blend.Mesh, name string) []float64 {
+	g := slices.Index(o.VertexGroups, name)
+	if name == "" || g < 0 {
+		return nil
+	}
+	out := make([]float64, len(m.Positions))
+	for v := range min(len(out), len(m.Weights)) {
+		for _, w := range m.Weights[v] {
+			if w.Group == g {
+				out[v] = float64(w.Weight)
+			}
+		}
+	}
+	return out
 }
 
 // roundNormal rounds each component of n to four decimals in float32, as numpy's round does in Blender's glTF exporter (ROUNDING_DIGIT).
