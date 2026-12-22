@@ -455,6 +455,36 @@ func TestConvertBlendDeform2MatchesBlenderGLTF(t *testing.T) {
 	compareGLBParts(t, got, wantParts)
 }
 
+// TestConvertBlendDeform3MatchesBlenderGLTF converts the third deform fixture (testdata/gen/make_deform3_fixtures.py), the deformers that keep bind data, and compares it with Blender 5.2's glTF export of it with modifiers applied: every mesh's triangles, world bounds and distinct vertices. The objects whose modifier settings kiln reports are left out of the comparison, and must be reported.
+func TestConvertBlendDeform3MatchesBlenderGLTF(t *testing.T) {
+	glb, rep := convertFixture(t, "deform/deform3_b52")
+	unevaluated := map[string]bool{"MeshDeformDynamic": false, "LaplacianBound": false}
+	for _, d := range rep.Dropped {
+		if _, ok := unevaluated[d.Target]; !ok || d.Kind != "modifier" {
+			t.Errorf("dropped %+v", d)
+			continue
+		}
+		unevaluated[d.Target] = true
+	}
+	for name, dropped := range unevaluated {
+		if !dropped {
+			t.Errorf("%s's modifier is not reported", name)
+		}
+	}
+	_, got := loadGLBParts(t, glb)
+	want, err := os.ReadFile(blendTestdata + "deform/deform3_b52.glb")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, wantParts := loadGLBParts(t, want)
+	for name := range unevaluated {
+		delete(got, name)
+		delete(wantParts, name)
+	}
+	snapCorners(got, wantParts, 1.5e-3)
+	compareGLBParts(t, got, wantParts)
+}
+
 // TestConvertBlendSceneMatchesBlenderGLTF converts the scene fixture of Blender 4.2 and 5.2 and compares each with that Blender's glTF export of it in its Actions mode: the meshes of the hierarchy, of collection instances and of objects in excluded or disabled collections where they are in the world, the cameras and lights with their nodes, and each action's clip by name and duration, the nodes it moves where they are at every frame and the morph weights it keys.
 func TestConvertBlendSceneMatchesBlenderGLTF(t *testing.T) {
 	// Blender 4.2 keeps an action per ID, so its shape keys play their own; 5.2 keys bones and shape keys through two slots of one action.

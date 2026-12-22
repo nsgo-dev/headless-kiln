@@ -12,7 +12,7 @@ import (
 
 // TestDeform2MatchesBlender runs every object's modifiers of the second deform fixture (testdata/gen/make_deform2_fixtures.py), but for the armature's, and compares each vertex with where Blender 5.2 moves it, within 1e-4 of the mesh's bounding-box diagonal; the objects with settings kiln reports must fail with an error naming them.
 func TestDeform2MatchesBlender(t *testing.T) {
-	sc, golden := loadDeform2(t)
+	sc, golden := loadDeformFixture(t, "deform2_b52")
 	reported := map[string]string{
 		"WaveTexture":        "texture",
 		"ShrinkTargetNormal": "target normal projection",
@@ -62,9 +62,10 @@ func TestDeform2MatchesBlender(t *testing.T) {
 	}
 }
 
-func loadDeform2(t *testing.T) (*blend.Scene, deformGolden) {
+// loadDeformFixture reads testdata/deform/<name>.blend and the positions Blender gives its meshes.
+func loadDeformFixture(t *testing.T, name string) (*blend.Scene, deformGolden) {
 	t.Helper()
-	data, err := os.ReadFile("../testdata/deform/deform2_b52.blend")
+	data, err := os.ReadFile("../testdata/deform/" + name + ".blend")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +73,7 @@ func loadDeform2(t *testing.T) (*blend.Scene, deformGolden) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, err := os.ReadFile("../testdata/deform/deform2_b52.json")
+	raw, err := os.ReadFile("../testdata/deform/" + name + ".json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +82,7 @@ func loadDeform2(t *testing.T) (*blend.Scene, deformGolden) {
 		t.Fatal(err)
 	}
 	if len(golden.Deformed) == 0 {
-		t.Fatal("deform2_b52.json has no deformed meshes")
+		t.Fatalf("%s.json has no deformed meshes", name)
 	}
 	return sc, golden
 }
