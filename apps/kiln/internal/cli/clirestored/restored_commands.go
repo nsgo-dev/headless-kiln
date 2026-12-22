@@ -43,7 +43,6 @@ var RestoredCommands = []*cliassemble2.Command{
 	gymCommand,
 	harborCommand,
 	heightbakeCommand,
-	heightmapCommand,
 	hullCommand,
 	insetCommand,
 	izakayaCommand,

@@ -120,6 +120,7 @@ func defineUV(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 		pinObjects     string
 		noRotate       bool
 		mergeOverlap   bool
+		keepScale      bool
 		uvScaleStr     string
 		uvOffsetStr    string
 		uvRotate       float64
@@ -175,6 +176,7 @@ func defineUV(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&pinMaterials, "pin-material", "", "with -pack, keep the UV islands of these comma-separated `materials` in place and pack the rest around them")
 	fs.StringVar(&pinObjects, "pin-object", "", "with -pack, keep the UV islands of these comma-separated object `ids` (and descendants) in place and pack the rest around them")
 	fs.BoolVar(&noRotate, "no-rotate", false, "lock UV island orientation during packing")
+	fs.BoolVar(&keepScale, "keep-scale", false, "with -pack, keep each UV island's size relative to the others instead of giving every island the same texel density per metre")
 	fs.BoolVar(&mergeOverlap, "merge-overlapping", false, "with -pack, keep UV islands that overlap stacked by packing them as one (Blender's Merge Overlapping), for mirrored or repeated parts sharing texels")
 	fs.StringVar(&uvScaleStr, "uv-scale", "", "scale UVs around (0.5, 0.5) by `sx[,sy]`")
 	fs.StringVar(&uvOffsetStr, "uv-offset", "", "translate UVs by `du,dv`")
@@ -191,7 +193,7 @@ func defineUV(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&copyUVStr, "copy-uv", "", "copy UV channel `src:dst` (0:1 or 1:0)")
 	fs.BoolVar(&swapUV, "swap-uv", false, "swap UV0 (TEXCOORD_0) and UV1 (TEXCOORD_1) and regenerate tangents for the new UV0")
 	fs.BoolVar(&dropUV2, "drop-uv2", false, "strip TEXCOORD_1 (UV2s) from meshes to save VRAM")
-	fs.IntVar(&channel, "channel", 0, "UV `channel` to audit and render (0 = TEXCOORD_0, 1 = TEXCOORD_1)")
+	fs.IntVar(&channel, "channel", 0, "UV `channel` to audit and render, and with -pack the one to pack (0 = TEXCOORD_0, 1 = TEXCOORD_1, packed alone, leaving TEXCOORD_0 as it is)")
 	fs.BoolVar(&auditUV2, "audit-uv2", false, "audit TEXCOORD_1 (UV2s) lightmap readiness (shorthand for -channel 1)")
 	fs.BoolVar(&stretchFlag, "stretch", false, "render stretch heatmap PNG (shorthand for -heatmap stretch)")
 	fs.StringVar(&heatmap, "heatmap", "coverage", "UV PNG visualization `mode`: coverage or stretch")
@@ -338,6 +340,11 @@ func defineUV(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 		if edgeLengthSet && projectMode != "follow-quads" {
 			return clicore.Usagef("-edge-length-mode requires -project follow-quads")
 		}
+		// -pack -channel 1 packs TEXCOORD_1 alone; -audit-uv2 and -generate-uv2 only pick the channel to audit.
+		packChannel := 0
+		if packFlag && channelSet {
+			packChannel = channel
+		}
 		if auditUV2 {
 			if channelSet && channel != 1 {
 				return clicore.Usagef("-audit-uv2 cannot be combined with -channel %d", channel)
@@ -409,6 +416,12 @@ func defineUV(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 		}
 		if mergeOverlap && (!packFlag || projectMode != "" || udimTiles > 0 || udimByMaterial || fixOverlaps) {
 			return clicore.Usagef("-merge-overlapping requires -pack without -project, -udim, -udim-by-material or -fix-overlaps")
+		}
+		if keepScale && (!packFlag || projectMode != "" || udimTiles > 0 || udimByMaterial || fixOverlaps || mergeOverlap || texelDensity > 0) {
+			return clicore.Usagef("-keep-scale requires -pack without -project, -udim, -udim-by-material, -fix-overlaps, -merge-overlapping or -texel-density")
+		}
+		if packChannel == 1 && (projectMode != "" || udimTiles > 0 || udimByMaterial || fixOverlaps || mergeOverlap || rectifyFlag || minStretch || generateUV2 || swapUV || dropUV2 || copyUVStr == "1:0") {
+			return clicore.Usagef("-pack -channel 1 cannot be combined with -project, -udim, -udim-by-material, -fix-overlaps, -merge-overlapping, -rectify, -minimize-stretch, -generate-uv2, -swap-uv, -drop-uv2 or -copy-uv 1:0")
 		}
 
 		transformOpts := sceneuvtransform.UVTransformOptions{
@@ -622,7 +635,17 @@ func defineUV(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 			doc.Charts = udimRep.Charts
 			doc.UDIMTiles = udimRep.UDIMTiles
 		} else if packFlag && (projectMode == "" || rectifyFlag || minStretch) {
-			packRep, err := sceneuvpack.PackBuiltUVs(sc.Built, objectID, packOpts)
+			plainOpts := packOpts
+			plainOpts.Channel, plainOpts.KeepScale = packChannel, keepScale
+			// Packing TEXCOORD_1 packs what -copy-uv 0:1 writes there, so the copy runs first.
+			if packChannel == 1 && copyUVStr != "" {
+				if _, err := sceneuvlightmap.CopyBuiltUVChannel(sc.Built, objectID, copySrc, copyDst); err != nil {
+					return err
+				}
+				doc.ChannelOp = "copy:" + copyUVStr
+				copyUVStr = ""
+			}
+			packRep, err := sceneuvpack.PackBuiltUVs(sc.Built, objectID, plainOpts)
 			if err != nil {
 				return err
 			}

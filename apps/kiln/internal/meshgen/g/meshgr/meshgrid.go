@@ -14,7 +14,7 @@ import (
 
 var MeshgridCommand = &clikit.Command{
 	Name:    "meshgrid",
-	Summary: "Generate a subdivided terrain or floor grid GLB with optional heightmap displacement and perimeter skirt",
+	Summary: "Generate a subdivided terrain or floor grid GLB with optional heightmap displacement, smoothing, perimeter skirt or solid slab base and albedo texture",
 	Define:  mgrdDefine,
 }
 
@@ -40,8 +40,13 @@ func mgrdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		uvTileU       float64
 		uvTileV       float64
 		skirtDepth    float64
+		solidBase     float64
+		smooth        int
+		invert        bool
 		colorHex      string
 		materialName  string
+		albedoPath    string
+		roughness     float64
 		asJSON        bool
 	)
 
@@ -56,9 +61,14 @@ func mgrdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&baseY, "base-y", defaults.BaseY, "base elevation offset in `metres`")
 	fs.Float64Var(&uvTileU, "uv-tile-u", defaults.UVTileU, "UV repeat count along U (> 0)")
 	fs.Float64Var(&uvTileV, "uv-tile-v", defaults.UVTileV, "UV repeat count along V (> 0)")
+	fs.IntVar(&smooth, "smooth", 0, "Laplacian smoothing `passes` (0-10) over the -heightmap elevations")
+	fs.BoolVar(&invert, "invert", false, "invert the -heightmap samples (1 - h), turning peaks into pits")
 	fs.Float64Var(&skirtDepth, "skirt", defaults.SkirtDepth, "downward perimeter skirt `depth` below base-y (>= 0)")
-	fs.StringVar(&colorHex, "color", defaults.Color, "base sRGB `#RRGGBB` material colour")
+	fs.Float64Var(&solidBase, "solid-base", 0, "close the grid into a watertight slab `depth` metres below base-y, with side walls and a flat bottom (>= 0; excludes -skirt)")
+	fs.StringVar(&colorHex, "color", defaults.Color, "base sRGB `#RRGGBB` material colour (white when -albedo is set)")
 	fs.StringVar(&materialName, "material", defaults.MaterialName, "glTF material `name`")
+	fs.StringVar(&albedoPath, "albedo", "", "PNG or JPEG `file` embedded as the material's base colour texture")
+	fs.Float64Var(&roughness, "roughness", 0.85, "PBR roughness `factor` in [0, 1]")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -96,8 +106,29 @@ func mgrdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(skirtDepth) || math.IsInf(skirtDepth, 0) || skirtDepth < 0 {
 			return clikit.Usagef("-skirt must be finite and >= 0, got %v", skirtDepth)
 		}
+		if math.IsNaN(solidBase) || math.IsInf(solidBase, 0) || solidBase < 0 {
+			return clikit.Usagef("-solid-base must be finite and >= 0, got %v", solidBase)
+		}
+		if skirtDepth > 0 && solidBase > 0 {
+			return clikit.Usagef("-skirt and -solid-base are mutually exclusive")
+		}
+		if smooth < 0 || smooth > 10 {
+			return clikit.Usagef("-smooth must be in [0, 10], got %d", smooth)
+		}
+		if math.IsNaN(roughness) || roughness < 0 || roughness > 1 {
+			return clikit.Usagef("-roughness must be in [0, 1], got %v", roughness)
+		}
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 
 		heightmapPath = strings.TrimSpace(heightmapPath)
+		if heightmapPath == "" && (smooth > 0 || invert) {
+			return clikit.Usagef("-smooth and -invert need -heightmap")
+		}
+		albedoPath = strings.TrimSpace(albedoPath)
+		if albedoPath != "" && !set["color"] {
+			colorHex = ""
+		}
 		var heightSource *sceneterraingen.TerrainHeightSource
 		var heightmap image.Image
 		if heightmapRes != "" || sceneterraingen.IsTerrainHeightmapGrid(heightmapPath) {
@@ -111,8 +142,6 @@ func mgrdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			if heightmap, heightSource, err = sceneterraingen.LoadTerrainHeightmap(heightmapPath, cols, rows); err != nil {
 				return err
 			}
-			set := map[string]bool{}
-			fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 			if r := heightSource.Relief(); r > 0 && !set["height-scale"] {
 				heightScale = r
 			}
@@ -138,8 +167,14 @@ func mgrdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			UVTileU:       uvTileU,
 			UVTileV:       uvTileV,
 			SkirtDepth:    skirtDepth,
+			SolidBase:     solidBase,
+			Smooth:        smooth,
+			Invert:        invert,
 			Color:         colorHex,
 			MaterialName:  materialName,
+			AlbedoPath:    albedoPath,
+			Roughness:     roughness,
+			RoughnessSet:  set["roughness"],
 		}
 
 		rep, err := authorcrowd.WriteMeshGridGLB(outPath, opts)
@@ -156,6 +191,9 @@ func mgrdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d grid, %.4gx%.4gm, %d verts, %d tris, skirt=%d tris, y=[%.4g..%.4g])\n",
 				rep.Output, rep.SegsX, rep.SegsZ, rep.Width, rep.Depth,
 				rep.Vertices, rep.Triangles, rep.SkirtTriangles, rep.MinY, rep.MaxY)
+			if rep.SolidBase > 0 {
+				fmt.Fprintf(a.Stdout, "solid base %.4gm below base-y (%d tris)\n", rep.SolidBase, rep.BaseTriangles)
+			}
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
 	}

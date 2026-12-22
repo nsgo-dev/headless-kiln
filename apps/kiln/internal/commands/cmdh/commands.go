@@ -8,6 +8,5 @@ var Commands = []*clikit.Command{
 	HangarCommand,
 	HarborCommand,
 	HeightbakeCommand,
-	HeightmapCommand,
 	HelipadCommand,
 }

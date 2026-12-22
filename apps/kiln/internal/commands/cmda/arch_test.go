@@ -3,11 +3,15 @@ package cmda
 import (
 	"bytes"
 	"encoding/json"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneprop"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneprop"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
 func TestArchCLISinglePieceDeterminismAndJSON(t *testing.T) {
@@ -137,5 +141,58 @@ func TestArchCLIUsageErrors(t *testing.T) {
 		if code != ExitUsage {
 			t.Errorf("args %v: expected ExitUsage (%d), got %d (stderr=%s)", args, ExitUsage, code, errBuf.String())
 		}
+	}
+}
+
+// TestArchCLIUVScale checks -uv-scale, which arch took over from kiln meshwall: -uv-scale 1 changes nothing, and -uv-scale 2 halves every UV so one repeat spans two metres.
+func TestArchCLIUVScale(t *testing.T) {
+	dir := t.TempDir()
+	run := func(name string, args ...string) []byte {
+		t.Helper()
+		out := filepath.Join(dir, name)
+		var stdout, stderr bytes.Buffer
+		if code := Run(append([]string{"arch", "-piece", "wall-window", "-o", out}, args...), bytes.NewReader(nil), &stdout, &stderr); code != ExitOK {
+			t.Fatalf("arch %v exited %d: %s", args, code, stderr.String())
+		}
+		data, err := os.ReadFile(out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+	plain := run("plain.glb")
+	if !bytes.Equal(plain, run("one.glb", "-uv-scale", "1")) {
+		t.Error("-uv-scale 1 changed the output")
+	}
+	run("two.glb", "-uv-scale", "2")
+	uvs := func(name string) []math3d.Vec2 {
+		data, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc, err := gltf.Load(data, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var all []math3d.Vec2
+		for _, m := range doc.Meshes {
+			for _, p := range m.Primitives {
+				all = append(all, p.TexCoords0...)
+			}
+		}
+		return all
+	}
+	a, b := uvs("plain.glb"), uvs("two.glb")
+	if len(a) == 0 || len(a) != len(b) {
+		t.Fatalf("UV counts %d and %d", len(a), len(b))
+	}
+	for i := range a {
+		if math.Abs(float64(a[i].X/2-b[i].X)) > 1e-5 || math.Abs(float64(a[i].Y/2-b[i].Y)) > 1e-5 {
+			t.Fatalf("UV %d = %v with -uv-scale 2, want half of %v", i, b[i], a[i])
+		}
+	}
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"arch", "-uv-scale", "0", "-o", filepath.Join(dir, "bad.glb")}, bytes.NewReader(nil), &stdout, &stderr); code != ExitUsage {
+		t.Errorf("-uv-scale 0 exited %d, want %d", code, ExitUsage)
 	}
 }

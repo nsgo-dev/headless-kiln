@@ -44,6 +44,10 @@ type UVPackOptions struct {
 	DensityScale []float64
 	// MergeOverlapping packs islands that overlap in UV space as one, keeping intentionally stacked islands stacked (Blender's Merge Overlapping).
 	MergeOverlapping bool
+	// Channel is the UV set PackUVCharts and PackBuiltUVs pack: 0 packs the UVs (and keeps UV2s equal to them where a mesh has both), 1 packs the UV2s alone, leaving the UVs and tangents as they were, and skips meshes without UV2s. MergeOverlapping needs channel 0.
+	Channel int
+	// KeepScale keeps each island's size in UV space relative to the others instead of scaling it to the density its world area gives, so islands packed by hand at different texel densities keep them; TexelDensity then counts pixels per UV unit instead of per metre, and MergeOverlapping cannot be used.
+	KeepScale bool
 }
 
 // uvPackChart is one UV island the tight packer moves as a whole: the part it belongs to, its vertices, and their positions in metres on the island's plane, turned so the island's smallest-area bounding rectangle is axis-aligned with its corner at the origin.
@@ -87,9 +91,19 @@ func RepackUVCharts(meshes []*render3d.Mesh, pos [][][3]float64, size int, densi
 
 // PackUVCharts packs the existing UV islands of meshes, positioned in world space by pos, into one square atlas according to opts, rewriting UVs (and UV2s when present) in place without changing vertex counts.
 func PackUVCharts(meshes []*render3d.Mesh, pos [][][3]float64, opts UVPackOptions) (UVPackReport, error) {
+	if opts.Channel != 0 && opts.Channel != 1 {
+		return UVPackReport{}, fmt.Errorf("uv pack: channel must be 0 or 1, got %d", opts.Channel)
+	}
+	if opts.MergeOverlapping && (opts.Channel != 0 || opts.KeepScale) {
+		return UVPackReport{}, errors.New("uv pack: merging overlapping islands needs channel 0 and world-scale islands")
+	}
 	var charts []UvPackChart
 	for mi, m := range meshes {
-		cs, err := UvIslandsOpts(m, pos[mi], mi, !opts.NoRotate)
+		uvs := m.UVs
+		if opts.Channel == 1 {
+			uvs = m.UV2s
+		}
+		cs, err := uvIslandsOf(m, uvs, pos[mi], mi, !opts.NoRotate, opts.KeepScale)
 		if err != nil {
 			return UVPackReport{}, err
 		}
@@ -99,7 +113,7 @@ func PackUVCharts(meshes []*render3d.Mesh, pos [][][3]float64, opts UVPackOption
 	if opts.MergeOverlapping {
 		charts, merged = mergeOverlappingCharts(meshes, pos, charts, !opts.NoRotate)
 	}
-	rep, err := PackExplicitCharts(meshes, charts, opts, false)
+	rep, err := PackExplicitChartsChannel(meshes, charts, opts, false, opts.Channel)
 	rep.MergedIslands = merged
 	return rep, err
 }
@@ -294,12 +308,18 @@ func PackBuiltUVs(b *scenemodel.Built, objectID string, opts UVPackOptions) (UVP
 			if len(p.Mesh.Positions) < 3 {
 				continue
 			}
+			if opts.Channel == 1 && len(p.Mesh.UV2s) != len(p.Mesh.Positions) {
+				continue
+			}
 			wpos := UvPartWorldPos(d, p, wm, jms)
 			refs = append(refs, partRef{D: d, Pi: pi})
 			opts.pinned = append(opts.pinned, pin.match(d, p))
 			meshes = append(meshes, &p.Mesh)
 			pos = append(pos, wpos)
 		}
+	}
+	if len(meshes) == 0 && opts.Channel == 1 {
+		return UVPackReport{}, errors.New("uv pack: no visible mesh parts with UV2s to pack")
 	}
 	if len(meshes) == 0 {
 		return UVPackReport{}, errors.New("uv pack: no visible mesh parts to pack")
@@ -312,7 +332,8 @@ func PackBuiltUVs(b *scenemodel.Built, objectID string, opts UVPackOptions) (UVP
 		return UVPackReport{}, err
 	}
 	for i, ref := range refs {
-		if opts.pinned[i] {
+		// Tangents follow the UVs, which packing UV2s leaves alone.
+		if opts.pinned[i] || opts.Channel == 1 {
 			continue
 		}
 		if err := RegeneratePartTangents(&ref.D.Parts[ref.Pi].Mesh); err != nil {
@@ -458,8 +479,13 @@ func UvIslands(m *render3d.Mesh, pos [][3]float64, part int) ([]UvPackChart, err
 }
 
 func UvIslandsOpts(m *render3d.Mesh, pos [][3]float64, part int, allowRotate bool) ([]UvPackChart, error) {
+	return uvIslandsOf(m, m.UVs, pos, part, allowRotate, false)
+}
+
+// uvIslandsOf is UvIslandsOpts over the UV set uvs of m; keepScale leaves each island at its UV size instead of scaling it by the square root of its world area over its UV area.
+func uvIslandsOf(m *render3d.Mesh, uvs []math3d.Vec2, pos [][3]float64, part int, allowRotate, keepScale bool) ([]UvPackChart, error) {
 	n := len(m.Positions)
-	if len(m.UVs) != n || len(pos) != n {
+	if len(uvs) != n || len(pos) != n {
 		return nil, errors.New("uv pack: a mesh has no UV per vertex")
 	}
 	tri := func(t, k int) int {
@@ -472,7 +498,7 @@ func UvIslandsOpts(m *render3d.Mesh, pos [][3]float64, part int, allowRotate boo
 	if len(m.Indices) > 0 {
 		nt = len(m.Indices) / 3
 	}
-	island, count := UVIslands(m.UVs, m.Indices)
+	island, count := UVIslands(uvs, m.Indices)
 	charts := make([]UvPackChart, count)
 	uvArea, worldArea := make([]float64, count), make([]float64, count)
 	for v := range n {
@@ -486,20 +512,22 @@ func UvIslandsOpts(m *render3d.Mesh, pos [][3]float64, part int, allowRotate boo
 	for t := range nt {
 		a, b, c := tri(t, 0), tri(t, 1), tri(t, 2)
 		ci := island[a]
-		ua, ub, uc := m.UVs[a], m.UVs[b], m.UVs[c]
+		ua, ub, uc := uvs[a], uvs[b], uvs[c]
 		uvArea[ci] += 0.5 * math.Abs(float64((ub.X-ua.X)*(uc.Y-ua.Y)-(ub.Y-ua.Y)*(uc.X-ua.X)))
 		worldArea[ci] += 0.5 * scenesculpt.Norm3(scenecore3.Cross3(scenecore3.Sub3(pos[b], pos[a]), scenecore3.Sub3(pos[c], pos[a])))
 	}
 	for ci := range charts {
 		c := &charts[ci]
 		scale := 0.0
-		if uvArea[ci] > 1e-18 && worldArea[ci] > 0 {
+		if keepScale {
+			scale = 1
+		} else if uvArea[ci] > 1e-18 && worldArea[ci] > 0 {
 			scale = math.Sqrt(worldArea[ci] / uvArea[ci])
 		}
 		c.Area = uvArea[ci] * scale * scale
 		pts := make([][2]float64, len(c.Verts))
 		for k, v := range c.Verts {
-			pts[k] = [2]float64{float64(m.UVs[v].X) * scale, float64(m.UVs[v].Y) * scale}
+			pts[k] = [2]float64{float64(uvs[v].X) * scale, float64(uvs[v].Y) * scale}
 		}
 		if allowRotate {
 			c.Pts, c.W, c.H = OrientMinRect(pts)
