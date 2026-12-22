@@ -52,8 +52,11 @@ type PivotResult struct {
 func definePivot(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 	var (
 		originStr       string
+		originYStr      string
 		scale           float64
 		fitHeight       float64
+		fitSize         float64
+		fitAxisStr      string
 		unitsStr        string
 		rotateY         float64
 		zUpToYUp        bool
@@ -64,9 +67,12 @@ func definePivot(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		out             string
 		asJSON          bool
 	)
-	fs.StringVar(&originStr, "origin", string(authorsolidify.PivotOriginBottomCenter), "origin `mode` moved to world (0, 0, 0): bottom-center, center, centroid, top-center, front-bottom, back-bottom, min-corner, keep or cursor")
+	fs.StringVar(&originStr, "origin", string(authorsolidify.PivotOriginBottomCenter), "origin `mode` moved to world (0, 0, 0): bottom-center, center, centroid, top-center, front-bottom, back-bottom, min-corner, max-corner, keep or cursor")
+	fs.StringVar(&originYStr, "origin-y", "", "replace the height of the -origin point with the `level` bottom, center or top of the bounds, or keep to leave Y where it is")
 	fs.Float64Var(&scale, "scale", 1.0, "uniform scale multiplier `factor` (> 0)")
 	fs.Float64Var(&fitHeight, "fit-height", 0, "scale uniformly so total Y height equals target `metres` (> 0)")
+	fs.Float64Var(&fitSize, "fit-size", 0, "scale uniformly so the -fit-axis extent equals target `metres` (> 0); cannot be combined with -fit-height")
+	fs.StringVar(&fitAxisStr, "fit-axis", string(authorsolidify.PivotFitAxisMax), "extent `axis` -fit-size matches: max (the longest), x, y or z")
 	fs.StringVar(&unitsStr, "units", string(authorsolidify.PivotUnitsM), "unit conversion `mode`: m, cm-to-m, mm-to-m, in-to-m or ft-to-m")
 	fs.Float64Var(&rotateY, "rotate-y", 0, "rotate mesh around the Y axis by `degrees` (e.g. 180 to flip -Z/+Z forward)")
 	fs.BoolVar(&zUpToYUp, "z-up-to-y-up", false, "convert raw Z-up Blender/CAD coordinates (x, y, z) to glTF Y-up (x, z, -y)")
@@ -88,6 +94,14 @@ func definePivot(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		if err != nil {
 			return clicore.Usagef("-origin: %v", err)
 		}
+		originY, err := authorsolidify.ParsePivotOriginY(originYStr)
+		if err != nil {
+			return clicore.Usagef("-origin-y: %v", err)
+		}
+		fitAxis, err := authorsolidify.ParsePivotFitAxis(fitAxisStr)
+		if err != nil {
+			return clicore.Usagef("-fit-axis: %v", err)
+		}
 
 		units, _, err := authorsolidify.ParsePivotUnits(unitsStr)
 		if err != nil {
@@ -99,6 +113,15 @@ func definePivot(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		}
 		if math.IsNaN(fitHeight) || math.IsInf(fitHeight, 0) || fitHeight < 0 {
 			return clicore.Usagef("-fit-height must be finite and >= 0, got %v", fitHeight)
+		}
+		if math.IsNaN(fitSize) || math.IsInf(fitSize, 0) || fitSize < 0 {
+			return clicore.Usagef("-fit-size must be finite and >= 0, got %v", fitSize)
+		}
+		if fitSize > 0 && fitHeight > 0 {
+			return clicore.Usagef("-fit-size and -fit-height cannot be combined; -fit-height H is -fit-size H -fit-axis y")
+		}
+		if fitSize == 0 && clicore.FlagSet(fs, "fit-axis") {
+			return clicore.Usagef("-fit-axis requires -fit-size")
 		}
 		if math.IsNaN(rotateY) || math.IsInf(rotateY, 0) {
 			return clicore.Usagef("-rotate-y must be finite, got %v", rotateY)
@@ -169,8 +192,11 @@ func definePivot(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 
 		rep, err := authorsolidify.PivotBuilt(sc.Built, authorsolidify.PivotOptions{
 			Origin:     origin,
+			OriginY:    originY,
 			Scale:      scale,
 			FitHeight:  fitHeight,
+			FitSize:    fitSize,
+			FitAxis:    fitAxis,
 			Units:      units,
 			RotateYDeg: rotateY,
 			ZUpToYUp:   zUpToYUp,

@@ -29,6 +29,8 @@ func mskfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		maxInfluences int
 		fallbackJoint int
 		sortDesc      bool
+		quantize      int
+		weightFormat  string
 		outPath       string
 		asJSON        bool
 	)
@@ -37,6 +39,8 @@ func mskfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&maxInfluences, "max-influences", defaults.MaxInfluences, "maximum bone influences per vertex in `[1, 4]`")
 	fs.IntVar(&fallbackJoint, "fallback-joint", defaults.FallbackJoint, "fallback joint `index` (>= 0) assigned to zero-weight vertices")
 	fs.BoolVar(&sortDesc, "sort", defaults.SortDescending, "sort each vertex's (joint, weight) pairs descending by weight")
+	fs.IntVar(&quantize, "quantize", 0, "snap weights to whole steps of 1/`N` that still sum to 1 (0 disables, e.g. 255 for 8-bit)")
+	fs.StringVar(&weightFormat, "weight-format", authormeshsplit.MeshSkinWeightFloat, "WEIGHTS_0 storage `format`: float, or normalized u8 or u16 summing exactly to 255 or 65535 per vertex, which also narrows JOINTS_0 to u8 when joint indices fit")
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -57,12 +61,22 @@ func mskfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if fallbackJoint < 0 || fallbackJoint > math.MaxUint16 {
 			return clikit.Usagef("-fallback-joint must be in [0, %d], got %d", math.MaxUint16, fallbackJoint)
 		}
+		if quantize < 0 {
+			return clikit.Usagef("-quantize must be >= 0, got %d", quantize)
+		}
+		switch weightFormat {
+		case authormeshsplit.MeshSkinWeightFloat, authormeshsplit.MeshSkinWeightU8, authormeshsplit.MeshSkinWeightU16:
+		default:
+			return clikit.Usagef("-weight-format must be float, u8 or u16, got %q", weightFormat)
+		}
 
 		opts := authormeshsplit.MeshSkinFixOptions{
 			PruneThreshold: prune,
 			MaxInfluences:  maxInfluences,
 			FallbackJoint:  fallbackJoint,
 			SortDescending: sortDesc,
+			Quantize:       quantize,
+			WeightFormat:   weightFormat,
 		}
 		rep, err := authormeshsplit.FixMeshSkinGLB(args[0], outPath, opts)
 		if err != nil {

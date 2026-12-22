@@ -41,23 +41,27 @@ func rotY(p [3]float64, deg float64) [3]float64 {
 	return [3]float64{p[0]*c + p[2]*s, p[1], -p[0]*s + p[2]*c}
 }
 
-// TestMeshScaleKeepsWalkCLI converts the template rig's walk to centimetres about its bottom center: bones, bind matrices and keys scale with the vertices, so the walk lands where 100 times the original walk does.
-func TestMeshScaleKeepsWalkCLI(t *testing.T) {
+// TestMeshTransformKeepsWalkCLI converts the template rig's walk to centimetres and turns it a quarter about its bottom center: bones, bind matrices and keys move with the vertices, so the walk lands where the turned, 100 times larger walk does.
+func TestMeshTransformKeepsWalkCLI(t *testing.T) {
 	dir := clitest3.ClipRig(t)
 	clitest3.ClipRun(t, dir, "walk")
 	rig := filepath.Join(dir, "rig.glb")
 	out := filepath.Join(dir, "rig.cm.glb")
-	code, stdout, stderr := clitest1.RunCapture(t, "meshscale", rig, "-unit", "m-to-cm", "-pivot", "bottom-center", "-o", out, "-json")
+	code, stdout, stderr := clitest1.RunCapture(t, "meshtransform", rig, "-units", "m-to-cm", "-rotate", "0,90,0", "-pivot", "bottom-center", "-o", out, "-json")
 	if code != clicore.ExitOK {
-		t.Fatalf("meshscale: exit %d\n%s\n%s", code, stdout, stderr)
+		t.Fatalf("meshtransform: exit %d\n%s\n%s", code, stdout, stderr)
 	}
-	var res clipose.MsclResult
-	if err := json.Unmarshal([]byte(stdout), &res); err != nil || !res.RigKept {
-		t.Fatalf("unexpected meshscale result %v: %s", err, stdout)
+	var res struct {
+		RigKept    bool        `json:"rigKept"`
+		PivotPoint *[3]float64 `json:"pivotPoint"`
 	}
-	pv := res.PivotPoint
+	if err := json.Unmarshal([]byte(stdout), &res); err != nil || !res.RigKept || res.PivotPoint == nil {
+		t.Fatalf("unexpected meshtransform result %v: %s", err, stdout)
+	}
+	pv := *res.PivotPoint
 	rigKeepCheck(t, dir, rig, out, 100, func(p [3]float64) [3]float64 {
-		return [3]float64{pv[0] + 100*(p[0]-pv[0]), pv[1] + 100*(p[1]-pv[1]), pv[2] + 100*(p[2]-pv[2])}
+		r := rotY([3]float64{p[0] - pv[0], p[1] - pv[1], p[2] - pv[2]}, 90)
+		return [3]float64{pv[0] + 100*r[0], pv[1] + 100*r[1], pv[2] + 100*r[2]}
 	})
 }
 
@@ -113,8 +117,8 @@ func TestRigKeepRefusesNonUniformCLI(t *testing.T) {
 		name, want string
 		args       []string
 	}{
-		{"meshscale sy", "pose rescale", []string{"meshscale", rig, "-sy", "2", "-o", out}},
-		{"meshscale mirror", "pose rescale", []string{"meshscale", rig, "-scale", "-1", "-o", out}},
+		{"meshtransform sy", "pose rescale", []string{"meshtransform", rig, "-scale", "1,2,1", "-o", out}},
+		{"meshtransform mirror", "pose rescale", []string{"meshtransform", rig, "-scale", "-1", "-o", out}},
 		{"fitscale stretch", "pose rescale", []string{"fitscale", rig, "-fit-box", "1,2,3", "-stretch", "-o", out}},
 		{"pivot snap", "-snap-grid", []string{"pivot", rig, "-snap-grid", "0.1", "-o", out}},
 	} {

@@ -136,8 +136,42 @@ func TestMeshTransformCLIOperations(t *testing.T) {
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("meshtransform plain exit %d, stderr=%s", code, stderr.String())
 	}
-	if !strings.Contains(stdout.String(), outPlain) || !strings.Contains(stdout.String(), "windingFlipped=false") {
+	if !strings.Contains(stdout.String(), outPlain) || !strings.Contains(stdout.String(), "windingFlipped=false") || strings.Contains(stdout.String(), "pivot=") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
+	}
+
+	// Feet to metres about the bottom center, turned a quarter by the cardinal preset: X and Z swap and shrink by 0.3048 around X=50, Z=25, and the box still rests on Y=0.
+	outPivot := filepath.Join(dir, "prop-pivot.glb")
+	stdout.Reset()
+	stderr.Reset()
+	if code := Run([]string{
+		"meshtransform", inPath,
+		"-units", "ft-to-m",
+		"-axis-convert", "quarter-y",
+		"-pivot", "bottom-center",
+		"-json",
+		"-o", outPivot,
+	}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("meshtransform pivot exit %d, stderr=%s", code, stderr.String())
+	}
+	doc = mtrnResult{}
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
+	}
+	if doc.Pivot != "bottom-center" || doc.PivotPoint == nil || *doc.PivotPoint != [3]float64{50, 0, 25} {
+		t.Fatalf("unexpected pivot in %+v", doc)
+	}
+	ft := 0.3048
+	wantMin := [3]float64{50 - 25*ft, 0, 25 - 50*ft}
+	wantMax := [3]float64{50 + 25*ft, 200 * ft, 25 + 50*ft}
+	for k := range 3 {
+		if math.Abs(doc.BoundsAfterMin[k]-wantMin[k]) > 1e-4 || math.Abs(doc.BoundsAfterMax[k]-wantMax[k]) > 1e-4 {
+			t.Fatalf("bounds after %v..%v, want %v..%v", doc.BoundsAfterMin, doc.BoundsAfterMax, wantMin, wantMax)
+		}
+	}
+	stdout.Reset()
+	if code := Run([]string{"meshtransform", inPath, "-pivot", "center", "-scale", "2", "-o", outPivot}, nil, &stdout, &stderr); code != ExitOK || !strings.Contains(stdout.String(), "pivot=center") {
+		t.Fatalf("meshtransform -pivot center exit %d, stdout=%q", code, stdout.String())
 	}
 }
 
@@ -158,6 +192,7 @@ func TestMeshTransformCLIUsageErrors(t *testing.T) {
 		{"meshtransform", inPath, "-scale", "NaN", "-o", outPath},
 		{"meshtransform", inPath, "-translate", "1,2", "-o", outPath},
 		{"meshtransform", inPath, "-rotate", "0,Inf,0", "-o", outPath},
+		{"meshtransform", inPath, "-pivot", "top-center", "-o", outPath},
 	}
 
 	for _, args := range cases {

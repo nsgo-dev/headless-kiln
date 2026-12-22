@@ -19,6 +19,9 @@ type mskfTestSpec struct {
 	weights0        [][4]float32
 	weightsCompType int // 0 defaults to mskfCompFloat
 	withAnimation   bool
+	// joints1 and weights1, when set, add a second JOINTS_1/WEIGHTS_1 set of unsigned shorts and floats.
+	joints1  [][4]uint16
+	weights1 [][4]float32
 }
 
 func mskfBuildTestGLB(t *testing.T, spec mskfTestSpec) []byte {
@@ -136,6 +139,24 @@ func mskfBuildTestGLB(t *testing.T, spec mskfTestSpec) []byte {
 		wAcc = appendBuf(b, mskfCompFloat, "VEC4", vCount, false)
 	}
 
+	j1Acc, w1Acc := -1, -1
+	if len(spec.joints1) > 0 {
+		b := make([]byte, vCount*8)
+		for i, j4 := range spec.joints1 {
+			for k := range 4 {
+				binary.LittleEndian.PutUint16(b[i*8+k*2:], j4[k])
+			}
+		}
+		j1Acc = appendBuf(b, mskfCompUShort, "VEC4", vCount, false)
+		b = make([]byte, vCount*16)
+		for i, w4 := range spec.weights1 {
+			for k := range 4 {
+				binary.LittleEndian.PutUint32(b[i*16+k*4:], math.Float32bits(w4[k]))
+			}
+		}
+		w1Acc = appendBuf(b, mskfCompFloat, "VEC4", vCount, false)
+	}
+
 	ibmBytes := make([]byte, len(spec.jointNames)*64)
 	id := [16]float32{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}
 	for i := range spec.jointNames {
@@ -195,6 +216,12 @@ func mskfBuildTestGLB(t *testing.T, spec mskfTestSpec) []byte {
 				},
 			},
 		},
+	}
+
+	if j1Acc >= 0 {
+		attrs := root["meshes"].([]map[string]any)[0]["primitives"].([]map[string]any)[0]["attributes"].(map[string]any)
+		attrs["JOINTS_1"] = j1Acc
+		attrs["WEIGHTS_1"] = w1Acc
 	}
 
 	if spec.withAnimation {
@@ -503,5 +530,149 @@ func TestMeshSkinFixInvalidOptions(t *testing.T) {
 		if _, _, err := FixMeshSkinGLBBytes(inGLB, opts); err == nil {
 			t.Fatalf("case %d (%+v): expected error, got nil", i, opts)
 		}
+	}
+}
+
+// TestMeshSkinFixMergesSecondarySet keeps the four strongest of eight influences spread over JOINTS_0 and JOINTS_1 and drops the second set.
+func TestMeshSkinFixMergesSecondarySet(t *testing.T) {
+	inGLB := mskfBuildTestGLB(t, mskfTestSpec{
+		jointNames: []string{"J0", "J1", "J2", "J3", "J4", "J5", "J6", "J7"},
+		joints0:    [][4]uint16{{0, 1, 2, 3}},
+		weights0:   [][4]float32{{0.3, 0.05, 0.05, 0.05}},
+		joints1:    [][4]uint16{{4, 5, 6, 7}},
+		weights1:   [][4]float32{{0.25, 0.2, 0.05, 0.05}},
+	})
+	outGLB, rep, err := FixMeshSkinGLBBytes(inGLB, DefaultMeshSkinFixOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.SecondarySetsRemoved != 1 || rep.SkinnedVertices != 1 {
+		t.Fatalf("unexpected report: %+v", rep)
+	}
+	if _, err := gltf.Load(outGLB, nil); err != nil {
+		t.Fatalf("gltf.Load: %v", err)
+	}
+	_, rawJSON, err := mskfUnpackGLB(outGLB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(rawJSON, []byte("JOINTS_1")) || bytes.Contains(rawJSON, []byte("WEIGHTS_1")) {
+		t.Fatal("second joint set left in the output")
+	}
+	js, ws := mskfReadBackSkin0(t, outGLB)
+	wantJ := [4]uint32{0, 4, 5, 1}
+	wantW := [4]float64{0.375, 0.3125, 0.25, 0.0625}
+	for k := range 4 {
+		if js[0][k] != wantJ[k] || math.Abs(ws[0][k]-wantW[k]) > 1e-6 {
+			t.Fatalf("got joints %v weights %v, want %v %v", js[0], ws[0], wantJ, wantW)
+		}
+	}
+}
+
+// mskfReadBackRawWeights returns WEIGHTS_0's component type and its per-vertex integer sums, for normalized integer storage.
+func mskfReadBackRawWeights(t *testing.T, glb []byte) (jointComp, weightComp int, sums []int) {
+	t.Helper()
+	g, rawJSON, err := mskfUnpackGLB(glb)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var view mskfDocView
+	if err := json.Unmarshal(rawJSON, &view); err != nil {
+		t.Fatal(err)
+	}
+	prim := view.Meshes[0].Primitives[0]
+	jointComp = view.Accessors[prim.Attributes["JOINTS_0"]].ComponentType
+	acc := view.Accessors[prim.Attributes["WEIGHTS_0"]]
+	weightComp = acc.ComponentType
+	size := 4
+	if weightComp == mskfCompUShort {
+		size = 8
+	}
+	buf, off, stride, count, ok := mskfAccessorSlice(&view, g.bin, prim.Attributes["WEIGHTS_0"], size)
+	if !ok {
+		t.Fatal("unreadable WEIGHTS_0")
+	}
+	for i := range count {
+		sum := 0
+		for k := range 4 {
+			if size == 4 {
+				sum += int(buf[off+i*stride+k])
+			} else {
+				sum += int(binary.LittleEndian.Uint16(buf[off+i*stride+k*2:]))
+			}
+		}
+		sums = append(sums, sum)
+	}
+	return jointComp, weightComp, sums
+}
+
+// TestMeshSkinFixQuantizeAndWeightFormats snaps weights to tenths, and stores them as bytes or shorts that sum exactly to their maximum, narrowing the joints beside them.
+func TestMeshSkinFixQuantizeAndWeightFormats(t *testing.T) {
+	inGLB := mskfBuildTestGLB(t, mskfTestSpec{
+		jointNames: []string{"Root", "Spine", "Chest", "Head"},
+		joints0:    [][4]uint16{{0, 1, 2, 3}, {2, 3, 0, 0}},
+		weights0:   [][4]float32{{0.5, 0.3, 0.15, 0.05}, {1.0 / 3, 2.0 / 3, 0, 0}},
+	})
+
+	opts := DefaultMeshSkinFixOptions()
+	opts.Quantize = 10
+	outGLB, rep, err := FixMeshSkinGLBBytes(inGLB, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.Quantize != 10 || rep.WeightFormat != "" {
+		t.Fatalf("unexpected report: %+v", rep)
+	}
+	_, ws := mskfReadBackSkin0(t, outGLB)
+	// The 0.15 and 0.05 remainders tie at a half tick; the larger weight takes it.
+	for v, want := range [][4]float64{{0.5, 0.3, 0.2, 0}, {0.7, 0.3, 0, 0}} {
+		for k := range 4 {
+			if math.Abs(ws[v][k]-want[k]) > 1e-6 {
+				t.Fatalf("vertex %d weights %v, want %v", v, ws[v], want)
+			}
+		}
+	}
+
+	for _, tc := range []struct {
+		format     string
+		comp, want int
+	}{
+		{MeshSkinWeightU8, mskfCompUByte, 255},
+		{MeshSkinWeightU16, mskfCompUShort, 65535},
+	} {
+		t.Run(tc.format, func(t *testing.T) {
+			opts := DefaultMeshSkinFixOptions()
+			opts.WeightFormat = tc.format
+			outGLB, rep, err := FixMeshSkinGLBBytes(inGLB, opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if rep.WeightFormat != tc.format || rep.JointsNarrowed != 1 {
+				t.Fatalf("unexpected report: %+v", rep)
+			}
+			if _, err := gltf.Load(outGLB, nil); err != nil {
+				t.Fatalf("gltf.Load: %v", err)
+			}
+			jComp, wComp, sums := mskfReadBackRawWeights(t, outGLB)
+			if jComp != mskfCompUByte || wComp != tc.comp {
+				t.Fatalf("joints component %d, weights component %d", jComp, wComp)
+			}
+			for v, sum := range sums {
+				if sum != tc.want {
+					t.Fatalf("vertex %d weights sum to %d, want %d", v, sum, tc.want)
+				}
+			}
+		})
+	}
+
+	opts = DefaultMeshSkinFixOptions()
+	opts.WeightFormat = "u32"
+	if _, _, err := FixMeshSkinGLBBytes(inGLB, opts); err == nil {
+		t.Fatal("weight format u32 accepted")
+	}
+	opts = DefaultMeshSkinFixOptions()
+	opts.Quantize = -1
+	if _, _, err := FixMeshSkinGLBBytes(inGLB, opts); err == nil {
+		t.Fatal("negative quantize accepted")
 	}
 }

@@ -305,7 +305,7 @@ func AddHelperBones(glb []byte, opts HelperBoneOptions) ([]byte, HelperBonesRepo
 					continue
 				}
 				if _, more := attrs["JOINTS_1"]; more {
-					return nil, rep, fmt.Errorf("helperbone: mesh %d primitive %d has a second joint set; merge it with kiln skinprune first", mi, pi)
+					return nil, rep, fmt.Errorf("helperbone: mesh %d primitive %d has a second joint set; merge it with kiln meshskinfix first", mi, pi)
 				}
 				vj, compType, err := ed.ReadJointsAccessor(jAcc)
 				if err != nil {

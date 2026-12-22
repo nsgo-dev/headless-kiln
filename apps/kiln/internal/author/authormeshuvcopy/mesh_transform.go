@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authornormal"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
@@ -32,10 +33,12 @@ type MeshTransformOptions struct {
 	RotateDeg [3]float64
 	// Scale specifies per-axis scale multipliers [sx, sy, sz]; all axes must be non-zero.
 	Scale [3]float64
-	// AxisConvert selects a coordinate-system preset: none, z-up-to-y-up, y-up-to-z-up, or flip-z.
+	// AxisConvert selects a coordinate-system or cardinal-turn preset: none, z-up-to-y-up, y-up-to-z-up, flip-z, flip-front, quarter-y or neg-quarter-y.
 	AxisConvert string
-	// Units selects a physical unit scaling preset: none, cm-to-m, mm-to-m, m-to-cm, or inch-to-m.
+	// Units selects a physical unit scaling preset: none, cm-to-m, mm-to-m, m-to-cm, m-to-mm, inch-to-m or ft-to-m.
 	Units string
+	// Pivot is the point the scale and rotation keep fixed: origin (default), center or bottom-center of the bounding box before the transform.
+	Pivot string
 	// Ground shifts the transformed mesh along Y so BoundsAfterMin[1] == 0.
 	Ground bool
 }
@@ -46,6 +49,7 @@ func DefaultMeshTransformOptions() MeshTransformOptions {
 		Scale:       [3]float64{1, 1, 1},
 		AxisConvert: "none",
 		Units:       "none",
+		Pivot:       MeshTransformPivotOrigin,
 	}
 }
 
@@ -62,6 +66,31 @@ type MeshTransformReport struct {
 	BoundsBeforeMax [3]float64 `json:"boundsBeforeMax"`
 	BoundsAfterMin  [3]float64 `json:"boundsAfterMin"`
 	BoundsAfterMax  [3]float64 `json:"boundsAfterMax"`
+	// Pivot and PivotPoint name the fixed point of the scale and rotation when it is not the origin.
+	Pivot      string      `json:"pivot,omitempty"`
+	PivotPoint *[3]float64 `json:"pivotPoint,omitempty"`
+	// RigKept says the input's skins and clips were kept by transforming its nodes, keys and bind matrices along with the vertices.
+	RigKept bool `json:"rigKept,omitempty"`
+}
+
+// Fixed points of the scale and rotation for MeshTransformOptions.Pivot.
+const (
+	MeshTransformPivotOrigin       = "origin"
+	MeshTransformPivotCenter       = "center"
+	MeshTransformPivotBottomCenter = "bottom-center"
+)
+
+// ParseMeshTransformPivot validates and canonicalizes a pivot name.
+func ParseMeshTransformPivot(s string) (string, error) {
+	v := strings.ToLower(strings.TrimSpace(s))
+	switch v {
+	case "":
+		return MeshTransformPivotOrigin, nil
+	case MeshTransformPivotOrigin, MeshTransformPivotCenter, MeshTransformPivotBottomCenter:
+		return v, nil
+	default:
+		return "", fmt.Errorf("meshtransform: pivot %q must be origin, center or bottom-center", s)
+	}
 }
 
 // ParseMeshTransformAxisConvert validates and canonicalizes an axis-conversion preset name.
@@ -71,10 +100,10 @@ func ParseMeshTransformAxisConvert(s string) (string, error) {
 		return "none", nil
 	}
 	switch v {
-	case "none", "z-up-to-y-up", "y-up-to-z-up", "flip-z":
+	case "none", "z-up-to-y-up", "y-up-to-z-up", "flip-z", "flip-front", "quarter-y", "neg-quarter-y":
 		return v, nil
 	default:
-		return "", fmt.Errorf("meshtransform: axis-convert %q must be none, z-up-to-y-up, y-up-to-z-up or flip-z", s)
+		return "", fmt.Errorf("meshtransform: axis-convert %q must be none, z-up-to-y-up, y-up-to-z-up, flip-z, flip-front, quarter-y or neg-quarter-y", s)
 	}
 }
 
@@ -85,10 +114,10 @@ func ParseMeshTransformUnits(s string) (string, error) {
 		return "none", nil
 	}
 	switch v {
-	case "none", "cm-to-m", "mm-to-m", "m-to-cm", "inch-to-m":
+	case "none", "cm-to-m", "mm-to-m", "m-to-cm", "m-to-mm", "inch-to-m", "ft-to-m":
 		return v, nil
 	default:
-		return "", fmt.Errorf("meshtransform: units %q must be none, cm-to-m, mm-to-m, m-to-cm or inch-to-m", s)
+		return "", fmt.Errorf("meshtransform: units %q must be none, cm-to-m, mm-to-m, m-to-cm, m-to-mm, inch-to-m or ft-to-m", s)
 	}
 }
 
@@ -100,8 +129,12 @@ func mtrnUnitsFactor(u string) float64 {
 		return 0.001
 	case "m-to-cm":
 		return 100.0
+	case "m-to-mm":
+		return 1000.0
 	case "inch-to-m":
 		return 0.0254
+	case "ft-to-m":
+		return 0.3048
 	default:
 		return 1.0
 	}
@@ -119,6 +152,12 @@ func mtrnNormalizeOptions(o *MeshTransformOptions) error {
 		return err
 	}
 	o.Units = units
+
+	pivot, err := ParseMeshTransformPivot(o.Pivot)
+	if err != nil {
+		return err
+	}
+	o.Pivot = pivot
 
 	axes := [3]string{"x", "y", "z"}
 	for i := range 3 {
@@ -169,16 +208,22 @@ type mtrnPrimRef struct {
 // renormalized, tangents are transformed by the linear matrix with handedness flipped
 // when det < 0, and triangle winding is reversed whenever det < 0.
 func TransformMeshBuilt(b *scenemodel.Built, opts MeshTransformOptions) (MeshTransformReport, error) {
+	rep, _, err := mtrnTransformBuilt(b, opts)
+	return rep, err
+}
+
+// mtrnTransformBuilt is TransformMeshBuilt that also returns where the world origin lands, the translation of the whole affine map.
+func mtrnTransformBuilt(b *scenemodel.Built, opts MeshTransformOptions) (MeshTransformReport, [3]float64, error) {
 	if b == nil {
-		return MeshTransformReport{}, errors.New("meshtransform: nil built scene")
+		return MeshTransformReport{}, [3]float64{}, errors.New("meshtransform: nil built scene")
 	}
 	if err := mtrnNormalizeOptions(&opts); err != nil {
-		return MeshTransformReport{}, err
+		return MeshTransformReport{}, [3]float64{}, err
 	}
 
 	lin, invT, det, err := mtrnBuildLinear(opts)
 	if err != nil {
-		return MeshTransformReport{}, err
+		return MeshTransformReport{}, [3]float64{}, err
 	}
 	flipWinding := det < 0
 
@@ -243,18 +288,31 @@ func TransformMeshBuilt(b *scenemodel.Built, opts MeshTransformOptions) (MeshTra
 	rep.Triangles = totalTris
 	rep.Primitives = len(prims)
 	if !hasGlobal || len(prims) == 0 {
-		return rep, nil
+		return rep, opts.Translate, nil
 	}
 
 	rep.BoundsBeforeMin = mtrnCleanVec3_64(gMin)
 	rep.BoundsBeforeMax = mtrnCleanVec3_64(gMax)
+
+	// Holding the pivot c fixed turns p' = L*p + t into p' = L*(p - c) + c + t, the same affine map with t + c - L*c as its translation.
+	translate := opts.Translate
+	if opts.Pivot != MeshTransformPivotOrigin {
+		c := mtrnPivotPoint(opts.Pivot, gMin, gMax)
+		lc := mtrnMul3x3Vec(lin, c)
+		for k := range 3 {
+			translate[k] += c[k] - lc[k]
+		}
+		pp := mtrnCleanVec3_64(c)
+		rep.Pivot = opts.Pivot
+		rep.PivotPoint = &pp
+	}
 
 	var afterMin, afterMax [3]float64
 	hasAfter := false
 
 	for pi := range prims {
 		pr := &prims[pi]
-		mtrnTransformRenderMesh(&pr.part.Mesh, lin, invT, opts.Translate, flipWinding, pr.hasWM, pr.hasInvWM, pr.wm, pr.invWM)
+		mtrnTransformRenderMesh(&pr.part.Mesh, lin, invT, translate, flipWinding, pr.hasWM, pr.hasInvWM, pr.wm, pr.invWM)
 
 		for _, pos := range pr.part.Mesh.Positions {
 			wp := pos
@@ -267,12 +325,13 @@ func TransformMeshBuilt(b *scenemodel.Built, opts MeshTransformOptions) (MeshTra
 		}
 
 		for li := range pr.part.LODs {
-			mtrnTransformRenderMesh(&pr.part.LODs[li].Mesh, lin, invT, opts.Translate, flipWinding, pr.hasWM, pr.hasInvWM, pr.wm, pr.invWM)
+			mtrnTransformRenderMesh(&pr.part.LODs[li].Mesh, lin, invT, translate, flipWinding, pr.hasWM, pr.hasInvWM, pr.wm, pr.invWM)
 		}
 	}
 
 	if opts.Ground && hasAfter && afterMin[1] != 0 {
 		dy := -afterMin[1]
+		translate[1] += dy
 		afterMin, afterMax = [3]float64{}, [3]float64{}
 		hasAfter = false
 		for pi := range prims {
@@ -300,7 +359,67 @@ func TransformMeshBuilt(b *scenemodel.Built, opts MeshTransformOptions) (MeshTra
 		rep.BoundsAfterMin = rep.BoundsBeforeMin
 		rep.BoundsAfterMax = rep.BoundsBeforeMax
 	}
-	return rep, nil
+	return rep, translate, nil
+}
+
+// MeshTransformSimilarity returns the uniform scale and the rotation, a unit quaternion (x, y, z, w), that opts bakes, with ok false when the transform scales unevenly or mirrors, which a skinned or animated model cannot follow.
+func MeshTransformSimilarity(opts MeshTransformOptions) (scale float64, rot [4]float64, ok bool, err error) {
+	if err := mtrnNormalizeOptions(&opts); err != nil {
+		return 0, [4]float64{}, false, err
+	}
+	lin, _, det, err := mtrnBuildLinear(opts)
+	if err != nil {
+		return 0, [4]float64{}, false, err
+	}
+	if det <= 0 {
+		return 0, [4]float64{}, false, nil
+	}
+	s := math.Cbrt(det)
+	var r [3][3]float64
+	for i := range 3 {
+		for j := range 3 {
+			r[i][j] = lin[i][j] / s
+		}
+	}
+	// R must be orthonormal: R^T R = I within float tolerance.
+	for i := range 3 {
+		for j := range 3 {
+			dot := r[0][i]*r[0][j] + r[1][i]*r[1][j] + r[2][i]*r[2][j]
+			want := 0.0
+			if i == j {
+				want = 1
+			}
+			if math.Abs(dot-want) > 1e-9 {
+				return 0, [4]float64{}, false, nil
+			}
+		}
+	}
+	return s, mtrnQuatFromMat3(r), true, nil
+}
+
+// mtrnQuatFromMat3 converts an orthonormal rotation matrix to a unit quaternion (x, y, z, w).
+func mtrnQuatFromMat3(r [3][3]float64) [4]float64 {
+	var q [4]float64
+	tr := r[0][0] + r[1][1] + r[2][2]
+	switch {
+	case tr > 0:
+		k := 0.5 / math.Sqrt(tr+1)
+		q = [4]float64{(r[2][1] - r[1][2]) * k, (r[0][2] - r[2][0]) * k, (r[1][0] - r[0][1]) * k, 0.25 / k}
+	case r[0][0] > r[1][1] && r[0][0] > r[2][2]:
+		k := 2 * math.Sqrt(1+r[0][0]-r[1][1]-r[2][2])
+		q = [4]float64{0.25 * k, (r[0][1] + r[1][0]) / k, (r[0][2] + r[2][0]) / k, (r[2][1] - r[1][2]) / k}
+	case r[1][1] > r[2][2]:
+		k := 2 * math.Sqrt(1+r[1][1]-r[0][0]-r[2][2])
+		q = [4]float64{(r[0][1] + r[1][0]) / k, 0.25 * k, (r[1][2] + r[2][1]) / k, (r[0][2] - r[2][0]) / k}
+	default:
+		k := 2 * math.Sqrt(1+r[2][2]-r[0][0]-r[1][1])
+		q = [4]float64{(r[0][2] + r[2][0]) / k, (r[1][2] + r[2][1]) / k, 0.25 * k, (r[1][0] - r[0][1]) / k}
+	}
+	n := math.Sqrt(q[0]*q[0] + q[1]*q[1] + q[2]*q[2] + q[3]*q[3])
+	for i := range q {
+		q[i] /= n
+	}
+	return q
 }
 
 // TransformMeshGLB loads inPath, bakes the configured transform and coordinate-system
@@ -344,13 +463,30 @@ func TransformMeshGLB(inPath, outPath string, opts MeshTransformOptions) (MeshTr
 		modelAnims = append(modelAnims, mc.Animation)
 	}
 
-	rep, err := TransformMeshBuilt(sc.Built, opts)
+	rep, shift, err := mtrnTransformBuilt(sc.Built, opts)
 	if err != nil {
 		return MeshTransformReport{}, err
 	}
 
-	glbBytes, _, err := sceneexportglb.ExportGLB(sc.Built, modelAnims)
+	rig, err := authornormal.LoadRigInput(absIn)
 	if err != nil {
+		return MeshTransformReport{}, fmt.Errorf("meshtransform: read %s: %w", inPath, err)
+	}
+	var glbBytes []byte
+	if rig != nil {
+		// A skinned or animated .glb keeps its bones, bind matrices and keys by moving them with the vertices instead of baking a static copy.
+		s, q, ok, err := MeshTransformSimilarity(opts)
+		if err != nil {
+			return MeshTransformReport{}, err
+		}
+		if !ok {
+			return MeshTransformReport{}, fmt.Errorf("meshtransform: %s is %s, which a non-uniform or mirroring transform would break; transform it with one positive -scale, or rescale it with kiln pose rescale", inPath, rig.Describe())
+		}
+		if glbBytes, err = rig.TransformQuat(s, q, shift); err != nil {
+			return MeshTransformReport{}, fmt.Errorf("meshtransform: %w", err)
+		}
+		rep.RigKept = true
+	} else if glbBytes, _, err = sceneexportglb.ExportGLB(sc.Built, modelAnims); err != nil {
 		return MeshTransformReport{}, fmt.Errorf("meshtransform: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
@@ -488,6 +624,19 @@ func mtrnShiftYRenderMesh(
 	}
 }
 
+// mtrnPivotPoint returns the fixed point of the named pivot for a bounding box.
+func mtrnPivotPoint(pivot string, bMin, bMax [3]float64) [3]float64 {
+	cx, cz := 0.5*(bMin[0]+bMax[0]), 0.5*(bMin[2]+bMax[2])
+	switch pivot {
+	case MeshTransformPivotCenter:
+		return [3]float64{cx, 0.5 * (bMin[1] + bMax[1]), cz}
+	case MeshTransformPivotBottomCenter:
+		return [3]float64{cx, bMin[1], cz}
+	default:
+		return [3]float64{}
+	}
+}
+
 func mtrnDiag3(x, y, z float64) [3][3]float64 {
 	return [3][3]float64{
 		{x, 0, 0},
@@ -517,6 +666,27 @@ func mtrnAxisMatrix(axis string) [3][3]float64 {
 			{1, 0, 0},
 			{0, 1, 0},
 			{0, 0, -1},
+		}
+	case "flip-front":
+		// 180 deg around Y: (x, y, z) -> (-x, y, -z)
+		return [3][3]float64{
+			{-1, 0, 0},
+			{0, 1, 0},
+			{0, 0, -1},
+		}
+	case "quarter-y":
+		// +90 deg around Y: (x, y, z) -> (z, y, -x)
+		return [3][3]float64{
+			{0, 0, 1},
+			{0, 1, 0},
+			{-1, 0, 0},
+		}
+	case "neg-quarter-y":
+		// -90 deg around Y: (x, y, z) -> (-z, y, x)
+		return [3][3]float64{
+			{0, 0, -1},
+			{0, 1, 0},
+			{1, 0, 0},
 		}
 	default:
 		return mtrnDiag3(1, 1, 1)

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -39,7 +40,18 @@ type MeshSkinFixOptions struct {
 	// SortDescending sorts each vertex's 4 (joint, weight) pairs by weight descending,
 	// with joint 0 for zero-weight slots.
 	SortDescending bool
+	// Quantize, when > 0, snaps each vertex's weights to whole multiples of 1/Quantize that still sum to 1.
+	Quantize int
+	// WeightFormat stores WEIGHTS_0 as MeshSkinWeightFloat (default when empty), or as normalized MeshSkinWeightU8 or MeshSkinWeightU16 integers that sum exactly to 255 or 65535 per vertex, which also narrows JOINTS_0 to unsigned bytes when every joint index fits.
+	WeightFormat string
 }
+
+// WEIGHTS_0 storage formats for MeshSkinFixOptions.WeightFormat.
+const (
+	MeshSkinWeightFloat = "float"
+	MeshSkinWeightU8    = "u8"
+	MeshSkinWeightU16   = "u16"
+)
 
 // DefaultMeshSkinFixOptions returns default options for FixMeshSkinGLB.
 func DefaultMeshSkinFixOptions() MeshSkinFixOptions {
@@ -64,6 +76,13 @@ type MeshSkinFixReport struct {
 	MaxWeightErrorBefore float64 `json:"maxWeightErrorBefore"`
 	MaxWeightErrorAfter  float64 `json:"maxWeightErrorAfter"`
 	MaxInfluences        int     `json:"maxInfluences"`
+	// Quantize and WeightFormat echo the options when they change how weights are stored.
+	Quantize     int    `json:"quantize,omitempty"`
+	WeightFormat string `json:"weightFormat,omitempty"`
+	// JointsNarrowed counts primitives whose JOINTS_0 was stored as unsigned bytes.
+	JointsNarrowed int `json:"jointsNarrowed,omitempty"`
+	// SecondarySetsRemoved counts the JOINTS_n/WEIGHTS_n sets beyond the first that were merged into it.
+	SecondarySetsRemoved int `json:"secondarySetsRemoved,omitempty"`
 }
 
 type mskfChunk struct {
@@ -225,7 +244,12 @@ func FixMeshSkinGLBBytes(in []byte, opts MeshSkinFixOptions) ([]byte, MeshSkinFi
 
 	rep := MeshSkinFixReport{
 		MaxInfluences: opts.MaxInfluences,
+		Quantize:      opts.Quantize,
 	}
+	if opts.WeightFormat != "" && opts.WeightFormat != MeshSkinWeightFloat {
+		rep.WeightFormat = opts.WeightFormat
+	}
+	weightSteps := mskfWeightSteps(opts.WeightFormat)
 
 	modified := false
 	for mIdx, mesh := range view.Meshes {
@@ -239,18 +263,25 @@ func FixMeshSkinGLBBytes(in []byte, opts MeshSkinFixOptions) ([]byte, MeshSkinFi
 		}
 
 		for pIdx, prim := range mesh.Primitives {
-			jAccIdx, hasJ := prim.Attributes["JOINTS_0"]
-			wAccIdx, hasW := prim.Attributes["WEIGHTS_0"]
-			if !hasJ || !hasW {
+			sets := mskfSkinAttrSets(prim.Attributes)
+			if len(sets) == 0 {
 				continue
 			}
 
-			joints, okJ := mskfReadJoints(&view, origBin, jAccIdx)
-			weights, okW := mskfReadWeights(&view, origBin, wAccIdx)
-			if !okJ || !okW || len(joints) != len(weights) {
-				return nil, MeshSkinFixReport{}, fmt.Errorf("meshskinfix: mesh %d primitive %d has invalid JOINTS_0/WEIGHTS_0 accessors", mIdx, pIdx)
+			// Every JOINTS_n/WEIGHTS_n set feeds one list of influences per vertex, so a model with more than four influences keeps its strongest ones.
+			var joints [][4]uint32
+			var weights [][4]float64
+			vertCount := -1
+			for _, set := range sets {
+				js, okJ := mskfReadJoints(&view, origBin, set.jointsAcc)
+				ws, okW := mskfReadWeights(&view, origBin, set.weightsAcc)
+				if !okJ || !okW || len(js) != len(ws) || (vertCount >= 0 && len(js) != vertCount) {
+					return nil, MeshSkinFixReport{}, fmt.Errorf("meshskinfix: mesh %d primitive %d has invalid %s/%s accessors", mIdx, pIdx, set.jointsKey, set.weightsKey)
+				}
+				vertCount = len(js)
+				joints = append(joints, js...)
+				weights = append(weights, ws...)
 			}
-			vertCount := len(joints)
 			if vertCount == 0 {
 				continue
 			}
@@ -261,25 +292,48 @@ func FixMeshSkinGLBBytes(in []byte, opts MeshSkinFixOptions) ([]byte, MeshSkinFi
 
 			outJoints := make([][4]uint16, vertCount)
 			outWeights := make([][4]float32, vertCount)
+			outTicks := make([][4]uint16, vertCount)
+			maxJoint := uint16(0)
 
+			rawJ := make([]uint32, 4*len(sets))
+			rawW := make([]float64, 4*len(sets))
 			for v := 0; v < vertCount; v++ {
-				jOut, wOut := mskfFixVertex(joints[v], weights[v], jointLimit, fallbackJoint, opts, &rep)
+				for si := range sets {
+					copy(rawJ[si*4:si*4+4], joints[si*vertCount+v][:])
+					copy(rawW[si*4:si*4+4], weights[si*vertCount+v][:])
+				}
+				jOut, wOut, tOut := mskfFixVertex(rawJ, rawW, jointLimit, fallbackJoint, weightSteps, opts, &rep)
 				outJoints[v] = jOut
 				outWeights[v] = wOut
+				outTicks[v] = tOut
+				maxJoint = max(maxJoint, jOut[0], jOut[1], jOut[2], jOut[3])
 			}
 
-			// Append new JOINTS_0 bufferView & accessor (UNSIGNED_SHORT VEC4).
+			// Append new JOINTS_0 bufferView & accessor (UNSIGNED_SHORT VEC4, or UNSIGNED_BYTE beside integer weights when every index fits).
 			for len(bin)%4 != 0 {
 				bin = append(bin, 0)
 			}
 			jOff := len(bin)
-			jBytes := make([]byte, vertCount*8)
-			for i, j4 := range outJoints {
-				base := i * 8
-				binary.LittleEndian.PutUint16(jBytes[base:base+2], j4[0])
-				binary.LittleEndian.PutUint16(jBytes[base+2:base+4], j4[1])
-				binary.LittleEndian.PutUint16(jBytes[base+4:base+6], j4[2])
-				binary.LittleEndian.PutUint16(jBytes[base+6:base+8], j4[3])
+			jComp := mskfCompUShort
+			var jBytes []byte
+			if weightSteps > 0 && maxJoint <= math.MaxUint8 {
+				jComp = mskfCompUByte
+				rep.JointsNarrowed++
+				jBytes = make([]byte, vertCount*4)
+				for i, j4 := range outJoints {
+					for k := range 4 {
+						jBytes[i*4+k] = byte(j4[k])
+					}
+				}
+			} else {
+				jBytes = make([]byte, vertCount*8)
+				for i, j4 := range outJoints {
+					base := i * 8
+					binary.LittleEndian.PutUint16(jBytes[base:base+2], j4[0])
+					binary.LittleEndian.PutUint16(jBytes[base+2:base+4], j4[1])
+					binary.LittleEndian.PutUint16(jBytes[base+4:base+6], j4[2])
+					binary.LittleEndian.PutUint16(jBytes[base+6:base+8], j4[3])
+				}
 			}
 			bin = append(bin, jBytes...)
 			jBVIdx := len(bufferViews)
@@ -291,23 +345,41 @@ func FixMeshSkinGLBBytes(in []byte, opts MeshSkinFixOptions) ([]byte, MeshSkinFi
 			newJAccIdx := len(accessors)
 			accessors = append(accessors, map[string]any{
 				"bufferView":    jBVIdx,
-				"componentType": mskfCompUShort,
+				"componentType": jComp,
 				"count":         vertCount,
 				"type":          "VEC4",
 			})
 
-			// Append new WEIGHTS_0 bufferView & accessor (FLOAT VEC4).
+			// Append new WEIGHTS_0 bufferView & accessor (FLOAT VEC4, or normalized UNSIGNED_BYTE or UNSIGNED_SHORT VEC4).
 			for len(bin)%4 != 0 {
 				bin = append(bin, 0)
 			}
 			wOff := len(bin)
-			wBytes := make([]byte, vertCount*16)
-			for i, w4 := range outWeights {
-				base := i * 16
-				binary.LittleEndian.PutUint32(wBytes[base:base+4], math.Float32bits(w4[0]))
-				binary.LittleEndian.PutUint32(wBytes[base+4:base+8], math.Float32bits(w4[1]))
-				binary.LittleEndian.PutUint32(wBytes[base+8:base+12], math.Float32bits(w4[2]))
-				binary.LittleEndian.PutUint32(wBytes[base+12:base+16], math.Float32bits(w4[3]))
+			var wBytes []byte
+			switch weightSteps {
+			case math.MaxUint8:
+				wBytes = make([]byte, vertCount*4)
+				for i, t4 := range outTicks {
+					for k := range 4 {
+						wBytes[i*4+k] = byte(t4[k])
+					}
+				}
+			case math.MaxUint16:
+				wBytes = make([]byte, vertCount*8)
+				for i, t4 := range outTicks {
+					for k := range 4 {
+						binary.LittleEndian.PutUint16(wBytes[i*8+k*2:], t4[k])
+					}
+				}
+			default:
+				wBytes = make([]byte, vertCount*16)
+				for i, w4 := range outWeights {
+					base := i * 16
+					binary.LittleEndian.PutUint32(wBytes[base:base+4], math.Float32bits(w4[0]))
+					binary.LittleEndian.PutUint32(wBytes[base+4:base+8], math.Float32bits(w4[1]))
+					binary.LittleEndian.PutUint32(wBytes[base+8:base+12], math.Float32bits(w4[2]))
+					binary.LittleEndian.PutUint32(wBytes[base+12:base+16], math.Float32bits(w4[3]))
+				}
 			}
 			bin = append(bin, wBytes...)
 			wBVIdx := len(bufferViews)
@@ -317,12 +389,21 @@ func FixMeshSkinGLBBytes(in []byte, opts MeshSkinFixOptions) ([]byte, MeshSkinFi
 				"byteLength": len(wBytes),
 			})
 			newWAccIdx := len(accessors)
-			accessors = append(accessors, map[string]any{
+			wAcc := map[string]any{
 				"bufferView":    wBVIdx,
 				"componentType": mskfCompFloat,
 				"count":         vertCount,
 				"type":          "VEC4",
-			})
+			}
+			switch weightSteps {
+			case math.MaxUint8:
+				wAcc["componentType"] = mskfCompUByte
+				wAcc["normalized"] = true
+			case math.MaxUint16:
+				wAcc["componentType"] = mskfCompUShort
+				wAcc["normalized"] = true
+			}
+			accessors = append(accessors, wAcc)
 
 			if mIdx < len(meshes) {
 				if rawPrims, ok := meshes[mIdx]["primitives"].([]any); ok && pIdx < len(rawPrims) {
@@ -330,6 +411,11 @@ func FixMeshSkinGLBBytes(in []byte, opts MeshSkinFixOptions) ([]byte, MeshSkinFi
 						if attrs, ok := pMap["attributes"].(map[string]any); ok {
 							attrs["JOINTS_0"] = newJAccIdx
 							attrs["WEIGHTS_0"] = newWAccIdx
+							for _, set := range sets[1:] {
+								delete(attrs, set.jointsKey)
+								delete(attrs, set.weightsKey)
+								rep.SecondarySetsRemoved++
+							}
 						}
 					}
 				}
@@ -395,7 +481,94 @@ func mskfValidateOptions(opts MeshSkinFixOptions) error {
 	if opts.FallbackJoint < 0 || opts.FallbackJoint > math.MaxUint16 {
 		return fmt.Errorf("meshskinfix: fallback-joint must be in [0, %d], got %d", math.MaxUint16, opts.FallbackJoint)
 	}
+	if opts.Quantize < 0 {
+		return fmt.Errorf("meshskinfix: quantize must be >= 0, got %d", opts.Quantize)
+	}
+	switch opts.WeightFormat {
+	case "", MeshSkinWeightFloat, MeshSkinWeightU8, MeshSkinWeightU16:
+	default:
+		return fmt.Errorf("meshskinfix: weight format must be %s, %s or %s, got %q", MeshSkinWeightFloat, MeshSkinWeightU8, MeshSkinWeightU16, opts.WeightFormat)
+	}
 	return nil
+}
+
+// mskfWeightSteps returns the normalized integer maximum of an integer weight format, or 0 for float storage.
+func mskfWeightSteps(format string) int {
+	switch format {
+	case MeshSkinWeightU8:
+		return math.MaxUint8
+	case MeshSkinWeightU16:
+		return math.MaxUint16
+	}
+	return 0
+}
+
+type mskfAttrSet struct {
+	setIdx                int
+	jointsKey, weightsKey string
+	jointsAcc, weightsAcc int
+}
+
+// mskfSkinAttrSets returns a primitive's JOINTS_n/WEIGHTS_n pairs in set order, or nil when it lacks JOINTS_0 or WEIGHTS_0.
+func mskfSkinAttrSets(attrs map[string]int) []mskfAttrSet {
+	if _, ok := attrs["JOINTS_0"]; !ok {
+		return nil
+	}
+	if _, ok := attrs["WEIGHTS_0"]; !ok {
+		return nil
+	}
+	var sets []mskfAttrSet
+	for k, jAcc := range attrs {
+		idxStr, ok := strings.CutPrefix(k, "JOINTS_")
+		if !ok {
+			continue
+		}
+		idx, err := strconv.Atoi(idxStr)
+		if err != nil || idx < 0 {
+			continue
+		}
+		wKey := "WEIGHTS_" + idxStr
+		wAcc, ok := attrs[wKey]
+		if !ok {
+			continue
+		}
+		sets = append(sets, mskfAttrSet{setIdx: idx, jointsKey: k, weightsKey: wKey, jointsAcc: jAcc, weightsAcc: wAcc})
+	}
+	sort.Slice(sets, func(i, j int) bool { return sets[i].setIdx < sets[j].setIdx })
+	return sets
+}
+
+// mskfQuantize snaps the weights, which sum to 1, to whole ticks of 1/steps by the largest-remainder rule, so the ticks sum exactly to steps; ties go to the larger weight, then the lower joint, then the earlier slot.
+func mskfQuantize(slots []mskfSlot, steps int) []int {
+	ticks := make([]int, len(slots))
+	rem := make([]float64, len(slots))
+	sum := 0
+	for i, sl := range slots {
+		scaled := sl.weight * float64(steps)
+		ticks[i] = int(math.Floor(scaled))
+		rem[i] = scaled - float64(ticks[i])
+		sum += ticks[i]
+	}
+	order := make([]int, len(slots))
+	for i := range order {
+		order[i] = i
+	}
+	sort.SliceStable(order, func(a, b int) bool {
+		ia, ib := order[a], order[b]
+		if rem[ia] != rem[ib] {
+			return rem[ia] > rem[ib]
+		}
+		if slots[ia].weight != slots[ib].weight {
+			return slots[ia].weight > slots[ib].weight
+		}
+		return slots[ia].joint < slots[ib].joint
+	})
+	for i := 0; i < steps-sum && i < len(order); i++ {
+		if slots[order[i]].weight > 0 {
+			ticks[order[i]]++
+		}
+	}
+	return ticks
 }
 
 func mskfBuildMeshJointLimits(view *mskfDocView) map[int]int {
@@ -420,20 +593,22 @@ func mskfBuildMeshJointLimits(view *mskfDocView) map[int]int {
 	return limits
 }
 
+// mskfFixVertex repairs one vertex's influences, four per JOINTS_n/WEIGHTS_n set, and returns its JOINTS_0, its float WEIGHTS_0 and, when weightSteps > 0, its integer WEIGHTS_0 ticks.
 func mskfFixVertex(
-	rawJoints [4]uint32,
-	rawWeights [4]float64,
+	rawJoints []uint32,
+	rawWeights []float64,
 	jointLimit int,
 	fallbackJoint uint32,
+	weightSteps int,
 	opts MeshSkinFixOptions,
 	rep *MeshSkinFixReport,
-) ([4]uint16, [4]float32) {
-	var slots [4]mskfSlot
+) ([4]uint16, [4]float32, [4]uint16) {
+	slots := make([]mskfSlot, len(rawJoints))
 	rawFiniteSum := 0.0
 	hadInvalidWeight := false
 	hadOutOfRange := false
 
-	for k := 0; k < 4; k++ {
+	for k := range slots {
 		w := rawWeights[k]
 		j := rawJoints[k]
 
@@ -471,12 +646,23 @@ func mskfFixVertex(
 		rep.FixedUnnormalized++
 	}
 
+	fallback := func() ([4]uint16, [4]float32, [4]uint16) {
+		rep.FixedZeroWeight++
+		var outJ [4]uint16
+		var outW [4]float32
+		var outT [4]uint16
+		outJ[0] = uint16(fallbackJoint)
+		outW[0] = 1.0
+		outT[0] = uint16(weightSteps)
+		return outJ, outW, outT
+	}
+
 	// Merge duplicate joints that have positive weight into their first slot.
-	for i := 0; i < 4; i++ {
+	for i := range slots {
 		if slots[i].weight <= 0 {
 			continue
 		}
-		for k := i + 1; k < 4; k++ {
+		for k := i + 1; k < len(slots); k++ {
 			if slots[k].weight > 0 && slots[k].joint == slots[i].joint {
 				slots[i].weight += slots[k].weight
 				slots[k].weight = 0
@@ -488,7 +674,7 @@ func mskfFixVertex(
 	// Find largest positive weight.
 	maxIdx := -1
 	maxW := 0.0
-	for k := 0; k < 4; k++ {
+	for k := range slots {
 		if slots[k].weight > maxW {
 			maxW = slots[k].weight
 			maxIdx = k
@@ -497,18 +683,13 @@ func mskfFixVertex(
 
 	// Zero-weight vertex: assign fallbackJoint with weight 1.0.
 	if maxIdx < 0 {
-		rep.FixedZeroWeight++
-		var outJ [4]uint16
-		var outW [4]float32
-		outJ[0] = uint16(fallbackJoint)
-		outW[0] = 1.0
-		return outJ, outW
+		return fallback()
 	}
 
-	// Prune weights strictly below PruneThreshold (keep the largest if all 4 are below it).
+	// Prune weights strictly below PruneThreshold (keep the largest if all are below it).
 	if opts.PruneThreshold > 0 {
 		allBelow := maxW < opts.PruneThreshold
-		for k := 0; k < 4; k++ {
+		for k := range slots {
 			if slots[k].weight <= 0 || slots[k].weight >= opts.PruneThreshold {
 				continue
 			}
@@ -523,7 +704,7 @@ func mskfFixVertex(
 
 	// Limit active influences to opts.MaxInfluences.
 	var active []int
-	for k := 0; k < 4; k++ {
+	for k := range slots {
 		if slots[k].weight > 0 {
 			active = append(active, k)
 		}
@@ -548,7 +729,7 @@ func mskfFixVertex(
 
 	// Renormalize remaining weights to sum to 1.0.
 	sum := 0.0
-	for k := 0; k < 4; k++ {
+	for k := range slots {
 		if slots[k].weight > 0 {
 			sum += slots[k].weight
 		} else {
@@ -557,22 +738,17 @@ func mskfFixVertex(
 		}
 	}
 	if sum <= 0 {
-		rep.FixedZeroWeight++
-		var outJ [4]uint16
-		var outW [4]float32
-		outJ[0] = uint16(fallbackJoint)
-		outW[0] = 1.0
-		return outJ, outW
+		return fallback()
 	}
 
-	for k := 0; k < 4; k++ {
+	for k := range slots {
 		if slots[k].weight > 0 {
 			slots[k].weight /= sum
 		}
 	}
 
 	if opts.SortDescending {
-		sort.Slice(slots[:], func(a, b int) bool {
+		sort.Slice(slots, func(a, b int) bool {
 			wa, wb := slots[a].weight, slots[b].weight
 			if wa != wb {
 				return wa > wb
@@ -584,16 +760,50 @@ func mskfFixVertex(
 		})
 	}
 
+	// Merged sets leave at most MaxInfluences (<= 4) active slots spread over all of them; move those to the first four in order.
+	if len(slots) > 4 {
+		packed := slots[:0:0]
+		for _, sl := range slots {
+			if sl.weight > 0 {
+				packed = append(packed, sl)
+			}
+		}
+		for len(packed) < 4 {
+			packed = append(packed, mskfSlot{})
+		}
+		slots = packed[:4]
+	}
+
+	// Optional quantization to 1/Quantize, then integer storage to 1/weightSteps, each keeping the sum exactly 1.
+	quantized := false
+	for _, steps := range []int{opts.Quantize, weightSteps} {
+		if steps <= 0 {
+			continue
+		}
+		quantized = true
+		ticks := mskfQuantize(slots, steps)
+		for k := range slots {
+			slots[k].weight = float64(ticks[k]) / float64(steps)
+			if ticks[k] == 0 {
+				slots[k].joint = 0
+			}
+		}
+	}
+
 	var outJ [4]uint16
 	var outW [4]float32
+	var outT [4]uint16
 	bestSlot := -1
 	bestF := float32(-1)
 	fSum := 0.0
-	for k := 0; k < 4; k++ {
+	for k := range 4 {
 		if slots[k].weight > 0 {
 			fw := float32(slots[k].weight)
 			outW[k] = fw
 			outJ[k] = uint16(slots[k].joint)
+			if weightSteps > 0 {
+				outT[k] = uint16(math.Round(slots[k].weight * float64(weightSteps)))
+			}
 			fSum += float64(fw)
 			if fw > bestF {
 				bestF = fw
@@ -605,8 +815,8 @@ func mskfFixVertex(
 		}
 	}
 
-	// Correct float32 rounding residual on the largest weight slot.
-	if bestSlot >= 0 {
+	// Correct float32 rounding residual on the largest weight slot, unless the weights sit on exact steps.
+	if bestSlot >= 0 && !quantized {
 		diff := 1.0 - fSum
 		if math.Abs(diff) > 0 {
 			adjusted := float32(float64(outW[bestSlot]) + diff)
@@ -622,7 +832,7 @@ func mskfFixVertex(
 		rep.MaxWeightErrorAfter = errAfter
 	}
 
-	return outJ, outW
+	return outJ, outW, outT
 }
 
 func mskfAccessorSlice(doc *mskfDocView, bin []byte, accIdx, elemSize int) ([]byte, int, int, int, bool) {

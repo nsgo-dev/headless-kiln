@@ -52,6 +52,11 @@ func (r *RigInput) Transform(s float64, zUp bool, yawDeg float64, shift [3]float
 			y[3]*q[3] - y[0]*q[0] - y[1]*q[1] - y[2]*q[2],
 		}
 	}
+	return r.TransformQuat(s, q, shift)
+}
+
+// TransformQuat applies p' = shift + s*R*p to the rig without baking it into vertices, where R is the unit quaternion q (x, y, z, w).
+func (r *RigInput) TransformQuat(s float64, q [4]float64, shift [3]float64) ([]byte, error) {
 	out, _, err := scenecore8.TransformRig(r.GLB, scenecore3.RigTransform{Scale: s, Rotation: q, Shift: shift})
 	if err != nil {
 		return nil, fmt.Errorf("keep rig: %w", err)

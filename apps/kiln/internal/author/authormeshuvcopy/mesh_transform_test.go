@@ -436,3 +436,100 @@ func TestMeshTransformInvalidOptions(t *testing.T) {
 		t.Fatalf("expected error for empty output path")
 	}
 }
+
+// TestMeshTransformPivots doubles a 4x2x4 box and turns it a quarter about Y around the origin, the bounding-box center and its bottom center; the last two stay where they were.
+func TestMeshTransformPivots(t *testing.T) {
+	for _, tc := range []struct {
+		pivot      string
+		wantMin    [3]float64
+		wantMax    [3]float64
+		wantPoint  [3]float64
+		pointInRep bool
+	}{
+		{MeshTransformPivotOrigin, [3]float64{8, 4, -12}, [3]float64{16, 8, -4}, [3]float64{}, false},
+		{MeshTransformPivotCenter, [3]float64{0, 1, 2}, [3]float64{8, 5, 10}, [3]float64{4, 3, 6}, true},
+		{MeshTransformPivotBottomCenter, [3]float64{0, 2, 2}, [3]float64{8, 6, 10}, [3]float64{4, 2, 6}, true},
+	} {
+		t.Run(tc.pivot, func(t *testing.T) {
+			b := mtrnMakeBoxBuilt(math3d.Vec3{X: 2, Y: 2, Z: 4}, math3d.Vec3{X: 6, Y: 4, Z: 8})
+			opts := DefaultMeshTransformOptions()
+			opts.Scale = [3]float64{2, 2, 2}
+			opts.RotateDeg = [3]float64{0, 90, 0}
+			opts.Pivot = tc.pivot
+			rep, err := TransformMeshBuilt(b, opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for k := range 3 {
+				if !mtrnApproxEq(rep.BoundsAfterMin[k], tc.wantMin[k], 1e-4) || !mtrnApproxEq(rep.BoundsAfterMax[k], tc.wantMax[k], 1e-4) {
+					t.Fatalf("bounds after %v..%v, want %v..%v", rep.BoundsAfterMin, rep.BoundsAfterMax, tc.wantMin, tc.wantMax)
+				}
+			}
+			if (rep.PivotPoint != nil) != tc.pointInRep {
+				t.Fatalf("pivot point %v, want reported %t", rep.PivotPoint, tc.pointInRep)
+			}
+			if tc.pointInRep && (*rep.PivotPoint != tc.wantPoint || rep.Pivot != tc.pivot) {
+				t.Fatalf("pivot %q at %v, want %q at %v", rep.Pivot, *rep.PivotPoint, tc.pivot, tc.wantPoint)
+			}
+		})
+	}
+	if _, err := ParseMeshTransformPivot("top-center"); err == nil {
+		t.Fatal("pivot top-center accepted")
+	}
+}
+
+// TestMeshTransformCardinalPresetsAndUnits turns by the cardinal presets and converts feet and millimetres.
+func TestMeshTransformCardinalPresetsAndUnits(t *testing.T) {
+	for _, tc := range []struct {
+		axis, units      string
+		wantMin, wantMax [3]float64
+	}{
+		{"flip-front", "none", [3]float64{-1, 0, -3}, [3]float64{0, 2, 0}},
+		{"quarter-y", "none", [3]float64{0, 0, -1}, [3]float64{3, 2, 0}},
+		{"neg-quarter-y", "none", [3]float64{-3, 0, 0}, [3]float64{0, 2, 1}},
+		{"none", "ft-to-m", [3]float64{0, 0, 0}, [3]float64{0.3048, 0.6096, 0.9144}},
+		{"none", "m-to-mm", [3]float64{0, 0, 0}, [3]float64{1000, 2000, 3000}},
+	} {
+		t.Run(tc.axis+"/"+tc.units, func(t *testing.T) {
+			b := mtrnMakeBoxBuilt(math3d.Vec3{}, math3d.Vec3{X: 1, Y: 2, Z: 3})
+			opts := DefaultMeshTransformOptions()
+			opts.AxisConvert = tc.axis
+			opts.Units = tc.units
+			rep, err := TransformMeshBuilt(b, opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if rep.WindingFlipped {
+				t.Fatal("a turn or unit conversion flipped the winding")
+			}
+			for k := range 3 {
+				if !mtrnApproxEq(rep.BoundsAfterMin[k], tc.wantMin[k], 1e-4) || !mtrnApproxEq(rep.BoundsAfterMax[k], tc.wantMax[k], 1e-3) {
+					t.Fatalf("bounds after %v..%v, want %v..%v", rep.BoundsAfterMin, rep.BoundsAfterMax, tc.wantMin, tc.wantMax)
+				}
+			}
+		})
+	}
+}
+
+// TestMeshTransformSimilarity accepts a uniform scale with any turn and rejects an uneven or mirroring scale, which a rig cannot follow.
+func TestMeshTransformSimilarity(t *testing.T) {
+	opts := DefaultMeshTransformOptions()
+	opts.Units = "m-to-cm"
+	opts.Scale = [3]float64{2, 2, 2}
+	opts.AxisConvert = "quarter-y"
+	s, q, ok, err := MeshTransformSimilarity(opts)
+	if err != nil || !ok {
+		t.Fatalf("uniform turn rejected: ok=%t err=%v", ok, err)
+	}
+	h := math.Sqrt(0.5)
+	if !mtrnApproxEq(s, 200, 1e-9) || !mtrnApproxEq(q[1], h, 1e-9) || !mtrnApproxEq(q[3], h, 1e-9) || !mtrnApproxEq(q[0], 0, 1e-9) || !mtrnApproxEq(q[2], 0, 1e-9) {
+		t.Fatalf("got scale %g rotation %v, want 200 and a quarter turn about +Y", s, q)
+	}
+	for _, scale := range [][3]float64{{1, 2, 1}, {-1, -1, -1}} {
+		opts := DefaultMeshTransformOptions()
+		opts.Scale = scale
+		if _, _, ok, err := MeshTransformSimilarity(opts); err != nil || ok {
+			t.Fatalf("scale %v: ok=%t err=%v, want rejected", scale, ok, err)
+		}
+	}
+}

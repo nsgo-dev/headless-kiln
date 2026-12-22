@@ -148,6 +148,11 @@ func TestPivotCLICursorAndUsageErrors(t *testing.T) {
 		{"pivot", inPath, "-cursor", "1,2,3"},
 		{"pivot", inPath, "-origin", "cursor", "-cursor", "1,2"},
 		{"pivot", inPath, "-snap-grid", "-0.1"},
+		{"pivot", inPath, "-origin-y", "middle"},
+		{"pivot", inPath, "-fit-size", "-1"},
+		{"pivot", inPath, "-fit-size", "1", "-fit-height", "1"},
+		{"pivot", inPath, "-fit-axis", "x"},
+		{"pivot", inPath, "-fit-size", "1", "-fit-axis", "w"},
 	}
 	for _, args := range badCases {
 		stdout.Reset()
@@ -205,5 +210,34 @@ func TestPivotCLIGameEngineNormalize(t *testing.T) {
 	}
 	if doc.Vertices != 24 || doc.Triangles != 12 {
 		t.Fatalf("counts = (%d verts, %d tris), want (24, 12)", doc.Vertices, doc.Triangles)
+	}
+}
+
+// TestPivotCLIMaxCornerOriginYFitSize fits the box's X extent to 2 m, moves its max corner to the origin on X and Z, and leaves its height where the scale put it.
+func TestPivotCLIMaxCornerOriginYFitSize(t *testing.T) {
+	dir := t.TempDir()
+	inPath := filepath.Join(dir, "box.glb")
+	outPath := filepath.Join(dir, "box-fit.glb")
+	clitest2.WriteTransformedTestGLB(t, inPath, "box",
+		clitest2.MakeCLIBoxMesh(math3d.Vec3{X: 1, Y: 2, Z: 3}, math3d.Vec3{X: 2, Y: 3, Z: 4}),
+		math3d.TransformIdentity(),
+	)
+	var stdout, stderr bytes.Buffer
+	code := cliassetgraph.Run([]string{"pivot", inPath, "-origin", "max-corner", "-origin-y", "keep", "-fit-size", "2", "-fit-axis", "x", "-o", outPath, "-json"}, nil, &stdout, &stderr)
+	if code != clicore.ExitOK {
+		t.Fatalf("kiln pivot exit=%d stderr=%s", code, stderr.String())
+	}
+	var doc clipose.PivotResult
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatalf("unmarshal json: %v", err)
+	}
+	if doc.Origin != "max-corner" || doc.OriginY != "keep" || doc.FitAxis != "x" || math.Abs(doc.ScaleApplied-2) > 1e-9 || doc.NewBounds == nil {
+		t.Fatalf("unexpected pivot result: %s", stdout.String())
+	}
+	wantMin, wantMax := scenecore2.Vec{-2, 4, -2}, scenecore2.Vec{0, 6, 0}
+	for k := range 3 {
+		if math.Abs(doc.NewBounds.Min[k]-wantMin[k]) > 1e-4 || math.Abs(doc.NewBounds.Max[k]-wantMax[k]) > 1e-4 {
+			t.Fatalf("new bounds %v..%v, want %v..%v", doc.NewBounds.Min, doc.NewBounds.Max, wantMin, wantMax)
+		}
 	}
 }

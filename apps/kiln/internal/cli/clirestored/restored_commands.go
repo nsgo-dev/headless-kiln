@@ -70,7 +70,6 @@ var RestoredCommands = []*cliassemble2.Command{
 	sawmillCommand,
 	schoolCommand,
 	skiCommand,
-	skinpruneCommand,
 	snapCommand,
 	stableCommand,
 	stadiumCommand,
