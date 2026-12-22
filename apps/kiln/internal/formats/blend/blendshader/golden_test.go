@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/surface/scenesurfacequery"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
@@ -100,7 +101,15 @@ func encodeSRGB(v float32) float32 {
 	return float32(1.055*math.Pow(float64(v), 1/2.4) - 0.055)
 }
 
-// TestBakeMatchesCycles bakes each fixture's material over its object and compares every texel Cycles baked with what kiln reads there, in the encoding glTF stores the map in: sRGB for colours, linear for the rest. The mean error must stay within 2/255, as issue #2804 asks.
+// testRays traces rays with kiln's surface query, as the importer does.
+func testRays(tris [][3][3]float64) func(o, d [3]float64, maxT float64, hit func(tri int, t float64) bool) {
+	return scenesurfacequery.NewSurfaceQuery(tris).Hits
+}
+
+// rayTraced are the cases whose nodes trace rays, which Cycles samples at random; issue #2805 allows them 5/255.
+var rayTraced = map[string]bool{"ambient_occlusion": true, "bevel": true}
+
+// TestBakeMatchesCycles bakes each fixture's material over its object and compares every texel Cycles baked with what kiln reads there, in the encoding glTF stores the map in: sRGB for colours, linear for the rest. The mean error must stay within 2/255, as issues #2804 and #2805 ask, or 5/255 for ray-traced ambient occlusion and bevel.
 func TestBakeMatchesCycles(t *testing.T) {
 	sc, g := loadShaderFixture(t)
 	objects := map[string]*blend.Object{}
@@ -114,7 +123,7 @@ func TestBakeMatchesCycles(t *testing.T) {
 				t.Fatalf("object %s with a material missing", c.Object)
 			}
 			sh := Compile(o.Materials[0], Options{Image: decodePacked, Warn: func(kind, detail string) { t.Logf("%s: %s", kind, detail) }})
-			surf := &Surface{Name: o.Name, Mesh: o.Mesh, Normals: o.Mesh.CornerNormals(sc.Version), World: o.World, Slots: 1, Tangents: testTangents}
+			surf := &Surface{Name: o.Name, Mesh: o.Mesh, Normals: o.Mesh.CornerNormals(sc.Version), World: o.World, Slots: 1, Tangents: testTangents, Object: o, Rays: testRays}
 			var varying [numChannels]bool
 			for i := range varying {
 				varying[i] = true
@@ -164,8 +173,12 @@ func TestBakeMatchesCycles(t *testing.T) {
 				}
 				mean := sum / float64(n)
 				t.Logf("%s: mean error %.5f (%.2f/255), max %.4f over %d values", name, mean, mean*255, worst, n)
-				if mean > 2.0/255 {
-					t.Errorf("%s: mean error %.2f/255 exceeds 2/255 (max %.4f)", name, mean*255, worst)
+				limit := 2.0
+				if rayTraced[c.Object] {
+					limit = 5
+				}
+				if mean > limit/255 {
+					t.Errorf("%s: mean error %.2f/255 exceeds %g/255 (max %.4f)", name, mean*255, limit, worst)
 				}
 			}
 		})

@@ -133,6 +133,43 @@ def mirror_sheet(name, loc=(0, 0, 0)):
     return ob
 
 
+def corner(name, loc=(0, 0, 0)):
+    """The inside of a cube's corner: its floor and two walls, facing in, so they occlude each other."""
+    ob = cube(name, loc)
+    me = ob.data
+    keep = [i for i, f in enumerate(me.polygons) if f.normal.z < -0.5 or f.normal.x < -0.5 or f.normal.y < -0.5]
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="DESELECT")
+    bpy.ops.object.mode_set(mode="OBJECT")
+    for f in me.polygons:
+        f.select = f.index not in keep
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.delete(type="FACE")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.mesh.flip_normals()
+    bpy.ops.object.mode_set(mode="OBJECT")
+    return ob
+
+
+def islands(name, loc=(0, 0, 0)):
+    """A cube and an icosphere joined into one mesh of two islands, unwrapped without overlaps."""
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(loc[0] - 0.7, loc[1], loc[2]))
+    a = bpy.context.object
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.6, location=(loc[0] + 0.7, loc[1], loc[2]))
+    b = bpy.context.object
+    for o in bpy.context.scene.objects:
+        o.select_set(o in (a, b))
+    bpy.context.view_layer.objects.active = a
+    bpy.ops.object.join()
+    ob = bpy.context.object
+    ob.name = name
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(island_margin=0.02)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    return ob
+
+
 def material(ob, name):
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
@@ -627,6 +664,288 @@ def normal_mirror(ob, nt, p, im):
     bumped_normal_map(nt, p, im, 0.9)
 
 
+# ---- procedural textures and geometry inputs ----
+
+
+def setin(nt, n, i, v):
+    """Links v into input i of n, or sets it when v is a value."""
+    s = n.inputs[i] if isinstance(i, int) else ident(n.inputs, i) if any(x.identifier == i for x in n.inputs) else n.inputs[i]
+    if isinstance(v, bpy.types.NodeSocket):
+        link(nt, v, s)
+    else:
+        s.default_value = v
+
+
+def fmath(nt, op, a, b=None, c=None):
+    n = node(nt, "ShaderNodeMath", operation=op)
+    for i, v in enumerate((a, b, c)):
+        if v is not None:
+            setin(nt, n, i, v)
+    return n.outputs[0]
+
+
+def vmath(nt, op, a, b=None, c=None, scale=None):
+    n = node(nt, "ShaderNodeVectorMath", operation=op)
+    for i, v in enumerate((a, b, c)):
+        if v is not None:
+            setin(nt, n, i, v)
+    if scale is not None:
+        setin(nt, n, "Scale", scale)
+    return n.outputs[0]
+
+
+def unit(nt, v, k=0.5):
+    """v * k + 0.5, so a vector in [-1/k/2, 1/k/2] fits a colour."""
+    return vmath(nt, "MULTIPLY_ADD", v, (k, k, k), (0.5, 0.5, 0.5))
+
+
+def texture(nt, idname, inputs=None, **props):
+    n = node(nt, idname, **props)
+    for k, v in (inputs or {}).items():
+        setin(nt, n, k, v)
+    return n
+
+
+def sheen(p):
+    p.inputs["Sheen Weight"].default_value = 1.0
+
+
+@case(32)
+def tex_noise(ob, nt, p, im):
+    tc = node(nt, "ShaderNodeTexCoord")
+    sep = node(nt, "ShaderNodeSeparateXYZ")
+    link(nt, tc.outputs["UV"], sep.inputs["Vector"])
+    n3 = texture(nt, "ShaderNodeTexNoise", {"Scale": 3.0, "Detail": 3.5, "Roughness": 0.6, "Distortion": 0.3}, noise_dimensions="3D", noise_type="FBM", normalize=True)
+    link(nt, n3.outputs["Color"], p.inputs["Base Color"])
+    link(nt, n3.outputs["Fac"], p.inputs["Roughness"])
+    n4 = texture(nt, "ShaderNodeTexNoise", {"Vector": tc.outputs["Object"], "W": 0.7, "Scale": 2.0, "Detail": 2.0, "Offset": 0.9, "Gain": 1.5}, noise_dimensions="4D", noise_type="RIDGED_MULTIFRACTAL")
+    link(nt, n4.outputs["Color"], p.inputs["Emission Color"])
+    n2 = texture(nt, "ShaderNodeTexNoise", {"Vector": tc.outputs["UV"], "Scale": 4.0, "Detail": 4.0, "Offset": 0.3}, noise_dimensions="2D", noise_type="HETERO_TERRAIN")
+    link(nt, n2.outputs["Fac"], p.inputs["Metallic"])
+    n1 = texture(nt, "ShaderNodeTexNoise", {"W": fmath(nt, "MULTIPLY", sep.outputs["X"], 4.0), "Scale": 1.5, "Detail": 1.5, "Lacunarity": 2.5}, noise_dimensions="1D", noise_type="MULTIFRACTAL")
+    link(nt, n1.outputs["Color"], p.inputs["Specular Tint"])
+    nm = texture(nt, "ShaderNodeTexNoise", {"Scale": 2.0, "Detail": 3.0, "Offset": 0.8, "Gain": 1.2}, noise_dimensions="3D", noise_type="HYBRID_MULTIFRACTAL")
+    tm = nm.texture_mapping
+    tm.vector_type = "TEXTURE"
+    tm.translation, tm.rotation, tm.scale = (0.2, -0.1, 0.3), (0.3, 0.1, 0.7), (1.5, 0.8, 1.2)
+    link(nt, nm.outputs["Color"], p.inputs["Sheen Tint"])
+    sheen(p)
+
+
+@case(32)
+def tex_voronoi(ob, nt, p, im):
+    tc = node(nt, "ShaderNodeTexCoord")
+    v3 = texture(nt, "ShaderNodeTexVoronoi", {"Scale": 4.0, "Detail": 1.5, "Randomness": 0.8}, voronoi_dimensions="3D", feature="F1", distance="EUCLIDEAN")
+    link(nt, v3.outputs["Color"], p.inputs["Base Color"])
+    link(nt, v3.outputs["Distance"], p.inputs["Roughness"])
+    v2 = texture(nt, "ShaderNodeTexVoronoi", {"Vector": tc.outputs["UV"], "Scale": 5.0, "Smoothness": 0.6}, voronoi_dimensions="2D", feature="SMOOTH_F1", distance="MANHATTAN")
+    link(nt, vmath(nt, "FRACTION", v2.outputs["Position"]), p.inputs["Emission Color"])
+    v4 = texture(nt, "ShaderNodeTexVoronoi", {"Vector": tc.outputs["Object"], "W": 0.4, "Scale": 2.5, "Detail": 2.0, "Roughness": 0.4}, voronoi_dimensions="4D", feature="F2", distance="CHEBYCHEV", normalize=True)
+    link(nt, v4.outputs["Distance"], p.inputs["Metallic"])
+    ve = texture(nt, "ShaderNodeTexVoronoi", {"Scale": 3.0, "Detail": 1.0}, voronoi_dimensions="3D", feature="DISTANCE_TO_EDGE")
+    link(nt, ve.outputs["Distance"], p.inputs["Specular Tint"])
+    v1 = texture(nt, "ShaderNodeTexVoronoi", {"W": vmath(nt, "DOT_PRODUCT", tc.outputs["UV"], (3.0, 1.0, 0)).node.outputs["Value"], "Scale": 2.0, "Exponent": 1.5}, voronoi_dimensions="1D", feature="F1")
+    nr = texture(nt, "ShaderNodeTexVoronoi", {"Vector": tc.outputs["UV"], "Scale": 6.0}, voronoi_dimensions="2D", feature="N_SPHERE_RADIUS")
+    cx = node(nt, "ShaderNodeCombineXYZ")
+    link(nt, v1.outputs["Distance"], cx.inputs["X"])
+    link(nt, v1.outputs["W"], cx.inputs["Y"])
+    link(nt, nr.outputs["Radius"], cx.inputs["Z"])
+    link(nt, vmath(nt, "FRACTION", cx.outputs["Vector"]), p.inputs["Sheen Tint"])
+    sheen(p)
+
+
+@case(32)
+def tex_wave_magic(ob, nt, p, im):
+    tc = node(nt, "ShaderNodeTexCoord")
+    wb = texture(nt, "ShaderNodeTexWave", {"Scale": 2.0, "Distortion": 3.0, "Detail": 2.5, "Detail Scale": 1.5, "Detail Roughness": 0.6}, wave_type="BANDS", bands_direction="X", wave_profile="SIN")
+    link(nt, wb.outputs["Color"], p.inputs["Base Color"])
+    wr = texture(nt, "ShaderNodeTexWave", {"Vector": tc.outputs["Object"], "Scale": 1.3, "Phase Offset": 0.7}, wave_type="RINGS", rings_direction="SPHERICAL", wave_profile="SAW")
+    link(nt, wr.outputs["Fac"], p.inputs["Roughness"])
+    wd = texture(nt, "ShaderNodeTexWave", {"Vector": tc.outputs["UV"], "Scale": 0.8}, wave_type="BANDS", bands_direction="DIAGONAL", wave_profile="TRI")
+    link(nt, wd.outputs["Fac"], p.inputs["Metallic"])
+    wy = texture(nt, "ShaderNodeTexWave", {"Vector": tc.outputs["UV"], "Scale": 0.6, "Distortion": 1.0}, wave_type="RINGS", rings_direction="Z", wave_profile="SIN")
+    link(nt, wy.outputs["Color"], p.inputs["Sheen Tint"])
+    mg = texture(nt, "ShaderNodeTexMagic", {"Scale": 3.0, "Distortion": 1.5}, turbulence_depth=3)
+    link(nt, mg.outputs["Color"], p.inputs["Emission Color"])
+    m5 = texture(nt, "ShaderNodeTexMagic", {"Vector": tc.outputs["UV"], "Scale": 2.0, "Distortion": 0.7}, turbulence_depth=5)
+    link(nt, m5.outputs["Fac"], p.inputs["Specular Tint"])
+    sheen(p)
+
+
+@case(32)
+def tex_gradient_checker(ob, nt, p, im):
+    tc = node(nt, "ShaderNodeTexCoord")
+    centred = vmath(nt, "MULTIPLY_ADD", tc.outputs["UV"], (2.4, 2.4, 1), (-1.2, -1.2, 0))
+    gl = texture(nt, "ShaderNodeTexGradient", gradient_type="LINEAR")
+    gq = texture(nt, "ShaderNodeTexGradient", {"Vector": tc.outputs["UV"]}, gradient_type="QUADRATIC")
+    ge = texture(nt, "ShaderNodeTexGradient", {"Vector": tc.outputs["UV"]}, gradient_type="EASING")
+    cx = node(nt, "ShaderNodeCombineXYZ")
+    link(nt, gl.outputs["Fac"], cx.inputs["X"])
+    link(nt, gq.outputs["Fac"], cx.inputs["Y"])
+    link(nt, ge.outputs["Fac"], cx.inputs["Z"])
+    link(nt, cx.outputs["Vector"], p.inputs["Base Color"])
+    gd = texture(nt, "ShaderNodeTexGradient", {"Vector": tc.outputs["UV"]}, gradient_type="DIAGONAL")
+    link(nt, gd.outputs["Fac"], p.inputs["Roughness"])
+    gs = texture(nt, "ShaderNodeTexGradient", {"Vector": centred}, gradient_type="SPHERICAL")
+    link(nt, gs.outputs["Color"], p.inputs["Specular Tint"])
+    gqs = texture(nt, "ShaderNodeTexGradient", {"Vector": centred}, gradient_type="QUADRATIC_SPHERE")
+    link(nt, gqs.outputs["Fac"], p.inputs["Metallic"])
+    gr = texture(nt, "ShaderNodeTexGradient", {"Vector": centred}, gradient_type="RADIAL")
+    link(nt, gr.outputs["Color"], p.inputs["Sheen Tint"])
+    ck = texture(nt, "ShaderNodeTexChecker", {"Scale": 3.3, "Color1": (0.9, 0.3, 0.1, 1), "Color2": (0.1, 0.4, 0.8, 1)})
+    link(nt, ck.outputs["Color"], p.inputs["Emission Color"])
+    sheen(p)
+
+
+@case(32)
+def tex_brick(ob, nt, p, im):
+    tc = node(nt, "ShaderNodeTexCoord")
+    b = texture(nt, "ShaderNodeTexBrick", {"Scale": 3.0, "Mortar Size": 0.04, "Mortar Smooth": 0.3, "Bias": 0.1, "Brick Width": 0.45, "Row Height": 0.2, "Color1": (0.8, 0.2, 0.1, 1), "Color2": (0.3, 0.7, 0.2, 1), "Mortar": (0.9, 0.9, 0.8, 1)}, offset=0.4, offset_frequency=2, squash=0.8, squash_frequency=3)
+    link(nt, b.outputs["Color"], p.inputs["Base Color"])
+    link(nt, b.outputs["Fac"], p.inputs["Roughness"])
+    b2 = texture(nt, "ShaderNodeTexBrick", {"Vector": tc.outputs["UV"], "Scale": 2.0, "Mortar Size": 0.05, "Bias": -0.2}, offset=0.5, offset_frequency=1, squash=1.0, squash_frequency=1)
+    link(nt, b2.outputs["Color"], p.inputs["Emission Color"])
+    link(nt, b2.outputs["Fac"], p.inputs["Metallic"])
+
+
+@case(32)
+def tex_gabor_white(ob, nt, p, im):
+    tc = node(nt, "ShaderNodeTexCoord")
+    g2 = texture(nt, "ShaderNodeTexGabor", {"Vector": tc.outputs["UV"], "Scale": 4.0, "Frequency": 2.5, "Anisotropy": 0.8, "Orientation 2D": 0.6}, gabor_type="2D")
+    link(nt, g2.outputs["Value"], p.inputs["Roughness"])
+    link(nt, g2.outputs["Phase"], p.inputs["Metallic"])
+    g3 = texture(nt, "ShaderNodeTexGabor", {"Scale": 3.0, "Frequency": 2.0, "Anisotropy": 0.5, "Orientation 3D": (0.3, 0.5, 0.8)}, gabor_type="3D")
+    cx = node(nt, "ShaderNodeCombineXYZ")
+    link(nt, g3.outputs["Value"], cx.inputs["X"])
+    link(nt, g3.outputs["Phase"], cx.inputs["Y"])
+    link(nt, g3.outputs["Intensity"], cx.inputs["Z"])
+    link(nt, cx.outputs["Vector"], p.inputs["Specular Tint"])
+    # White noise hashes its input's bits, so it reads cells: coordinates snapped to a grid, the same at every texel of a cell.
+    cell = vmath(nt, "SNAP", tc.outputs["UV"], (0.125, 0.125, 0.125))
+    sep = node(nt, "ShaderNodeSeparateXYZ")
+    link(nt, cell, sep.inputs["Vector"])
+    w3 = texture(nt, "ShaderNodeTexWhiteNoise", {"Vector": cell}, noise_dimensions="3D")
+    link(nt, w3.outputs["Color"], p.inputs["Base Color"])
+    w1 = texture(nt, "ShaderNodeTexWhiteNoise", {"W": sep.outputs["X"]}, noise_dimensions="1D")
+    w2 = texture(nt, "ShaderNodeTexWhiteNoise", {"Vector": cell}, noise_dimensions="2D")
+    w4 = texture(nt, "ShaderNodeTexWhiteNoise", {"Vector": cell, "W": sep.outputs["Y"]}, noise_dimensions="4D")
+    c2 = node(nt, "ShaderNodeCombineXYZ")
+    link(nt, w1.outputs["Value"], c2.inputs["X"])
+    link(nt, w2.outputs["Value"], c2.inputs["Y"])
+    link(nt, w4.outputs["Value"], c2.inputs["Z"])
+    link(nt, c2.outputs["Vector"], p.inputs["Emission Color"])
+    link(nt, w4.outputs["Color"], p.inputs["Sheen Tint"])
+    sheen(p)
+
+
+@case(32)
+def radial_blackbody_wavelength(ob, nt, p, im):
+    tc = node(nt, "ShaderNodeTexCoord")
+    sep = node(nt, "ShaderNodeSeparateXYZ")
+    link(nt, tc.outputs["UV"], sep.inputs["Vector"])
+    centred = vmath(nt, "MULTIPLY_ADD", tc.outputs["UV"], (2.2, 2.2, 1), (-1.1, -1.1, 0))
+    rt = texture(nt, "ShaderNodeRadialTiling", {"Vector": centred, "Sides": 6.0, "Roundness": 0.3}, normalize=True)
+    link(nt, rt.outputs["Segment Coordinates"], p.inputs["Base Color"])
+    link(nt, fmath(nt, "DIVIDE", rt.outputs["Segment ID"], 6.0), p.inputs["Roughness"])
+    link(nt, rt.outputs["Segment Width"], p.inputs["Metallic"])
+    link(nt, fmath(nt, "MULTIPLY_ADD", rt.outputs["Segment Rotation"], 0.15, 0.5), p.inputs["Sheen Tint"])
+    bb = texture(nt, "ShaderNodeBlackbody", {"Temperature": fmath(nt, "MULTIPLY_ADD", sep.outputs["X"], 11500.0, 600.0)})
+    link(nt, bb.outputs["Color"], p.inputs["Emission Color"])
+    wl = texture(nt, "ShaderNodeWavelength", {"Wavelength": fmath(nt, "MULTIPLY_ADD", sep.outputs["Y"], 440.0, 360.0)})
+    link(nt, wl.outputs["Color"], p.inputs["Specular Tint"])
+    sheen(p)
+
+
+@case(32, ("sphere",))
+def geometry_a(ob, nt, p, im):
+    ob.rotation_euler, ob.scale = (0.3, -0.2, 0.5), (1.2, 0.9, 1.0)
+    g = node(nt, "ShaderNodeNewGeometry")
+    rel = vmath(nt, "SUBTRACT", g.outputs["Position"], tuple(ob.location))
+    link(nt, unit(nt, rel, 0.35), p.inputs["Base Color"])
+    link(nt, unit(nt, g.outputs["Normal"]), p.inputs["Emission Color"])
+    link(nt, unit(nt, g.outputs["True Normal"]), p.inputs["Specular Tint"])
+    link(nt, unit(nt, g.outputs["Incoming"]), p.inputs["Sheen Tint"])
+    link(nt, g.outputs["Backfacing"], p.inputs["Metallic"])
+    link(nt, g.outputs["Pointiness"], p.inputs["Roughness"])
+    sheen(p)
+
+
+@case(32, ("islands",))
+def geometry_b(ob, nt, p, im):
+    ob.rotation_euler = (0.2, 0.1, -0.4)
+    g = node(nt, "ShaderNodeNewGeometry")
+    link(nt, g.outputs["Parametric"], p.inputs["Base Color"])
+    link(nt, unit(nt, g.outputs["Tangent"]), p.inputs["Emission Color"])
+    link(nt, g.outputs["Random Per Island"], p.inputs["Roughness"])
+    link(nt, fmath(nt, "MULTIPLY_ADD", g.outputs["Pointiness"], 2.0, -0.5), p.inputs["Metallic"])
+    link(nt, g.outputs["Pointiness"], p.inputs["Specular Tint"])
+
+
+@case(16)
+def object_info(ob, nt, p, im):
+    ob.location = (0.3, 0.6, 0.45)
+    ob.color = (0.8, 0.3, 0.1, 0.6)
+    ob.pass_index = 7
+    ob.data.materials[0].pass_index = 3
+    oi = node(nt, "ShaderNodeObjectInfo")
+    link(nt, oi.outputs["Location"], p.inputs["Base Color"])
+    link(nt, oi.outputs["Color"], p.inputs["Emission Color"])
+    link(nt, oi.outputs["Alpha"], p.inputs["Roughness"])
+    link(nt, fmath(nt, "DIVIDE", oi.outputs["Object Index"], 10.0), p.inputs["Metallic"])
+    cx = node(nt, "ShaderNodeCombineXYZ")
+    link(nt, fmath(nt, "DIVIDE", oi.outputs["Material Index"], 10.0), cx.inputs["X"])
+    link(nt, oi.outputs["Random"], cx.inputs["Y"])
+    link(nt, cx.outputs["Vector"], p.inputs["Specular Tint"])
+
+
+@case(32, ("sphere",))
+def tangent(ob, nt, p, im):
+    ob.rotation_euler, ob.scale = (0.4, 0.2, -0.3), (1.0, 1.3, 0.8)
+    tx = node(nt, "ShaderNodeTangent", direction_type="RADIAL", axis="X")
+    ty = node(nt, "ShaderNodeTangent", direction_type="RADIAL", axis="Y")
+    tz = node(nt, "ShaderNodeTangent", direction_type="RADIAL", axis="Z")
+    tu = node(nt, "ShaderNodeTangent", direction_type="UV_MAP")
+    link(nt, unit(nt, tx.outputs["Tangent"]), p.inputs["Base Color"])
+    link(nt, unit(nt, ty.outputs["Tangent"]), p.inputs["Emission Color"])
+    link(nt, unit(nt, tz.outputs["Tangent"]), p.inputs["Specular Tint"])
+    link(nt, unit(nt, tu.outputs["Tangent"]), p.inputs["Sheen Tint"])
+    sheen(p)
+
+
+@case(32, ("cube",))
+def wireframe(ob, nt, p, im):
+    ob.rotation_euler = (0.3, 0.2, 0.5)
+    w = node(nt, "ShaderNodeWireframe", use_pixel_size=False)
+    w.inputs["Size"].default_value = 0.15
+    link(nt, w.outputs["Fac"], p.inputs["Roughness"])
+    wp = node(nt, "ShaderNodeWireframe", use_pixel_size=True)
+    wp.inputs["Size"].default_value = 2.5
+    link(nt, wp.outputs["Fac"], p.inputs["Metallic"])
+
+
+@case(64, ("corner", "samples"))
+def ambient_occlusion(ob, nt, p, im):
+    ao = node(nt, "ShaderNodeAmbientOcclusion", only_local=True, samples=16)
+    ao.inputs["Color"].default_value = (0.9, 0.5, 0.2, 1)
+    ao.inputs["Distance"].default_value = 1.2
+    link(nt, ao.outputs["Color"], p.inputs["Base Color"])
+    link(nt, ao.outputs["AO"], p.inputs["Roughness"])
+    ai = node(nt, "ShaderNodeAmbientOcclusion", only_local=True, inside=True, samples=8)
+    ai.inputs["Distance"].default_value = 0.6
+    link(nt, ai.outputs["AO"], p.inputs["Metallic"])
+    ag = node(nt, "ShaderNodeAmbientOcclusion", only_local=False, samples=16)
+    ag.inputs["Distance"].default_value = 0.5
+    link(nt, ag.outputs["Color"], p.inputs["Emission Color"])
+
+
+@case(64, ("cube", "normal", "samples"))
+def bevel(ob, nt, p, im):
+    ob.rotation_euler = (0.3, 0.2, 0.5)
+    b = node(nt, "ShaderNodeBevel", samples=8)
+    b.inputs["Radius"].default_value = 0.4
+    link(nt, b.outputs["Normal"], p.inputs["Normal"])
+
+
 # ---- baking ----
 
 
@@ -710,6 +1029,10 @@ def main():
             ob = cube(name, loc)
         elif "mirror" in extra:
             ob = mirror_sheet(name, loc)
+        elif "corner" in extra:
+            ob = corner(name, loc)
+        elif "islands" in extra:
+            ob = islands(name, loc)
         else:
             ob = plane(name, cuts=2 if "colors" in extra else 0, loc=loc)
         mat, nt, p = material(ob, name)
@@ -732,6 +1055,8 @@ def main():
             golden["cases"].append(kept[name])
             continue
         w = h = size
+        # Ray-traced nodes need many samples to converge, which also jitters each texel's point.
+        bpy.context.scene.cycles.samples = 256 if "samples" in extra else 1
         p = next(n for n in mat.node_tree.nodes if n.bl_idname == "ShaderNodeBsdfPrincipled")
         entries = []
         if "closure" in extra:

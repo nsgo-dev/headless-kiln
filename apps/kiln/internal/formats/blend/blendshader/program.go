@@ -64,6 +64,8 @@ type program struct {
 	tangentMaps map[int]bool
 	// images are the images the program samples.
 	images []*texture
+	// matIndex is the material's pass index, which the Object Info node reads.
+	matIndex float32
 }
 
 // attrSlots are the colour and UV slots an Attribute node reads its name from.
@@ -77,6 +79,8 @@ type needs struct {
 	mesh    bool
 	tangent bool
 	images  bool
+	// pointiness, islands and rays mark the mesh attributes and ray tracing the geometry nodes need.
+	pointiness, islands, rays bool
 }
 
 // ectx is one evaluation's registers and the point they are evaluated at.
