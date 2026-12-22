@@ -12,9 +12,8 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendmod"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendshader"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
-	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
-	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
@@ -33,6 +32,8 @@ var blendModifiers = func() map[string]func(o *blend.Object, m *blend.Mesh, md b
 type BlendOptions struct {
 	// Pose is the pose the model is left in: PoseRest (or empty), the objects and shape keys as Blender shows them at frame 0 and the armatures in rest pose, as Blender's glTF exporter writes them by default; or PoseCurrent, the objects, shape keys and bones as Blender shows them at the frame the file was saved on. Each ID's unmuted NLA strips and active action are evaluated at the frame.
 	Pose string
+	// BakeSize is the width and height of the maps a material's node tree is baked to; 0 takes the size of the largest image the material samples, or 1024 when it samples none.
+	BakeSize int
 }
 
 // The poses BlendOptions.Pose takes.
@@ -41,19 +42,25 @@ const (
 	PoseCurrent = "current"
 )
 
-// ReadBlend reads a Blender .blend file into a built scene in glTF's frame, as Blender's glTF exporter turns it (Z up to Y up, metres): the active scene's objects with their hierarchy and transforms, each mesh triangulated with one part per material slot, its vertices split where Blender's corner normals, the render UV map or a colour attribute a material reads differ; Principled BSDF materials (blend.Material); armature modifiers as skins on the armature's bones in rest pose, with each vertex's four strongest deforming vertex groups; shape keys as morph targets at their values. Images are read from the file when packed, else from fsys relative to dir (the file's directory in fsys) as Blender's // paths are.
+// ReadBlend reads a Blender .blend file into a built scene in glTF's frame, as Blender's glTF exporter turns it (Z up to Y up, metres): the active scene's objects with their hierarchy and transforms, each mesh triangulated with one part per material slot, its vertices split where Blender's corner normals, the render UV map or a colour attribute a material reads differ; materials converted from their shader node trees by package blendshader, constant parts as factors and the rest baked to maps over the render UV map; armature modifiers as skins on the armature's bones in rest pose, with each vertex's four strongest deforming vertex groups; shape keys as morph targets at their values. Images are read from the file when packed, else from fsys relative to dir (the file's directory in fsys) as Blender's // paths are.
 func ReadBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemodel.Built, []scenemodel.GLBAnimation, Report, error) {
 	b, anims, rep, _, err := readBlend(data, fsys, dir, opts)
 	return b, anims, rep, err
 }
 
-// readBlend is ReadBlend that also returns the bytes of each PNG or JPEG image it read, by texture name.
-func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemodel.Built, []scenemodel.GLBAnimation, Report, map[string][]byte, error) {
+// MaxBakeSize is the largest BlendOptions.BakeSize.
+const MaxBakeSize = 16384
+
+// readBlend is ReadBlend that also returns the import, whose textures hold the bytes of each PNG or JPEG image it read, by texture name, and whose exts the material extensions ExportGLB does not write.
+func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemodel.Built, []scenemodel.GLBAnimation, Report, *blendImport, error) {
 	rep := Report{Format: "blend"}
 	switch opts.Pose {
 	case "", PoseRest, PoseCurrent:
 	default:
 		return nil, nil, rep, nil, fmt.Errorf("scene: pose %q is not %s or %s", opts.Pose, PoseRest, PoseCurrent)
+	}
+	if opts.BakeSize < 0 || opts.BakeSize > MaxBakeSize {
+		return nil, nil, rep, nil, fmt.Errorf("scene: bake size %d is out of range: use 0 for automatic or 1 to %d", opts.BakeSize, MaxBakeSize)
 	}
 	if dir == "" || !fs.ValidPath(dir) {
 		dir = "."
@@ -70,14 +77,19 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 	bd := newBuilder(&rep)
 	bi := &blendImport{
 		sc: sc, bd: bd, ix: &ixScene{up: "z", unit: 1},
-		tex:      &textures{fsys: fsys, dir: dir, cache: map[string]*scenemodel.Texture{}, sources: map[string][]byte{}, report: &rep, drop: bd.drop},
-		mats:     map[*blend.Material]int{},
-		nodes:    map[*blend.Object]*ixNode{},
-		joints:   map[*blend.Object][]*ixNode{},
-		morphs:   map[*blend.Object]*ixMorph{},
-		oriented: map[*blend.Object]bool{},
-		draws:    map[*blend.Object]ixDraw{},
-		shown:    map[*blend.Object]blend.Transform{},
+		tex:       &textures{fsys: fsys, dir: dir, cache: map[string]*scenemodel.Texture{}, sources: map[string][]byte{}, report: &rep, drop: bd.drop},
+		mats:      map[blendMatKey]int{},
+		shaders:   map[*blend.Material]*blendshader.Shader{},
+		named:     map[string]bool{},
+		colorMats: map[int]bool{},
+		exts:      map[string]map[string]any{},
+		bakeSize:  opts.BakeSize,
+		nodes:     map[*blend.Object]*ixNode{},
+		joints:    map[*blend.Object][]*ixNode{},
+		morphs:    map[*blend.Object]*ixMorph{},
+		oriented:  map[*blend.Object]bool{},
+		draws:     map[*blend.Object]ixDraw{},
+		shown:     map[*blend.Object]blend.Transform{},
 	}
 	bi.read()
 	// Blender's glTF exporter writes the scene as it is at frame 0, its armatures in rest pose; -pose current takes the frame the file was saved on, bones posed.
@@ -90,15 +102,16 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 	bi.clips()
 	rep.ActiveClips = bi.activeClips()
 	b, anims, err := bd.build(bi.ix)
-	return b, anims, rep, bi.tex.sources, err
+	return b, anims, rep, bi, err
 }
 
 // ConvertBlend converts a .blend file to a GLB, as ReadBlend reads it, with its PNG and JPEG images as they were in the file or beside it, as Blender's glTF exporter keeps them; images of other formats are written as PNG.
 func ConvertBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) ([]byte, Report, error) {
-	b, anims, rep, sources, err := readBlend(data, fsys, dir, opts)
+	b, anims, rep, bi, err := readBlend(data, fsys, dir, opts)
 	if err != nil {
 		return nil, rep, err
 	}
+	sources := bi.tex.sources
 	// The scene's lights go into the GLB in glTF's units, as lightDoc converts them.
 	var buf bytes.Buffer
 	if err := scenemodel.ExportGLB(b, &buf, scenemodel.ExportOptions{Animations: anims, Cameras: true, Lights: true}); err != nil {
@@ -108,17 +121,26 @@ func ConvertBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) ([]byt
 	if err != nil {
 		return nil, rep, fmt.Errorf("scene: keep the .blend scene's images: %w", err)
 	}
+	if glb, err = addMaterialExtensions(glb, bi.exts); err != nil {
+		return nil, rep, fmt.Errorf("scene: add the .blend materials' extensions: %w", err)
+	}
 	return glb, rep, nil
 }
 
 type blendImport struct {
-	sc     *blend.Scene
-	bd     *builder
-	ix     *ixScene
-	tex    *textures
-	mats   map[*blend.Material]int
-	nodes  map[*blend.Object]*ixNode
-	joints map[*blend.Object][]*ixNode
+	sc   *blend.Scene
+	bd   *builder
+	ix   *ixScene
+	tex  *textures
+	mats map[blendMatKey]int
+	// shaders holds each material's compiled node tree; named the names given to scene materials, colorMats the scene materials that multiply the mesh's colours, and exts the glTF extensions each named material needs beyond what ExportGLB writes.
+	shaders   map[*blend.Material]*blendshader.Shader
+	named     map[string]bool
+	colorMats map[int]bool
+	exts      map[string]map[string]any
+	bakeSize  int
+	nodes     map[*blend.Object]*ixNode
+	joints    map[*blend.Object][]*ixNode
 	// morphs holds each mesh object's morph targets, which its shape key actions key.
 	morphs map[*blend.Object]*ixMorph
 	// draws holds each mesh object's drawable, which the copies of a collection it is in share.
@@ -656,18 +678,12 @@ func (bi *blendImport) meshObject(o *blend.Object) ixDraw {
 		uv = m.UVs[0].Data
 	}
 	slots := o.Materials
-	// The colour attribute a material reads as its base colour, the render one when it names none.
+	// The colour attribute a material draws as its base colour, the render one when it names none.
 	var col *blend.ColorAttribute
-	colorMats := map[int]bool{}
-	for _, mt := range slots {
-		if mt == nil || !mt.VertexColor {
-			continue
-		}
+	if name, ok := bi.vertexColor(slots); ok {
 		for i := range m.Colors {
-			if c := &m.Colors[i]; mt.VertexColorName == "" || c.Name == mt.VertexColorName {
-				if col == nil {
-					col = c
-				}
+			if c := &m.Colors[i]; name == "" || c.Name == name {
+				col = c
 				break
 			}
 		}
@@ -728,12 +744,14 @@ func (bi *blendImport) meshObject(o *blend.Object) ixDraw {
 		}
 		im.points = append(im.points, int(k.v))
 	}
+	colorMats := map[int]bool{}
 	d := ixDraw{mesh: im, colorMats: colorMats}
 	for i := range nSlots {
 		mi := -1
 		if i < len(slots) && slots[i] != nil {
-			mi = bi.material(slots[i])
-			if slots[i].VertexColor && col != nil {
+			var colors bool
+			mi, colors = bi.slotMaterial(o, slots[i], m, normals, i, nSlots)
+			if colors && col != nil {
 				colorMats[mi] = true
 			}
 		}
@@ -822,80 +840,4 @@ func (bi *blendImport) skin(o *blend.Object, m *blend.Mesh) *ixSkin {
 	return out
 }
 
-// material returns the scene material index of m, converting it the first time.
-func (bi *blendImport) material(m *blend.Material) int {
-	if i, ok := bi.mats[m]; ok {
-		return i
-	}
-	i := len(bi.ix.mats)
-	bi.mats[m] = i
-	bi.ix.mats = append(bi.ix.mats, bi.blendMaterial(m))
-	return i
-}
-
-func (bi *blendImport) blendMaterial(m *blend.Material) scenemodel.Material {
-	out := scenemodel.Material{Name: m.Name, NormalScale: 1, OcclusionStrength: 1, DoubleSided: m.DoubleSided}
-	c := m.BaseColor
-	out.BaseColor = math3d.Vec4{X: c[0], Y: c[1], Z: c[2], W: c[3]}
-	out.Metallic, out.Roughness = clamp32(m.Metallic), clamp32(m.Roughness)
-	out.Emissive = math3d.Vec3{X: m.Emission[0], Y: m.Emission[1], Z: m.Emission[2]}
-	out.BaseColorTexture = bi.texture(m.BaseColorMap, m.Name)
-	out.EmissiveTexture = bi.texture(m.EmissionMap, m.Name)
-	out.MetallicRoughnessTexture = bi.texture(m.MetallicRoughnessMap, m.Name)
-	out.RoughnessTexture = bi.texture(m.RoughnessMap, m.Name)
-	if out.NormalTexture = bi.texture(m.NormalMap, m.Name); out.NormalTexture != nil {
-		out.NormalScale = m.NormalStrength
-	}
-	switch m.AlphaMode {
-	case "blend":
-		out.AlphaMode = render3d.AlphaBlend
-	case "mask":
-		out.AlphaMode, out.AlphaCutoff = render3d.AlphaMask, m.AlphaCutoff
-	}
-	return out
-}
-
 func clamp32(v float32) float32 { return float32(clamp01(float64(v))) }
-
-// texture loads the image of a texture node, packed in the file or beside it, with its sampling.
-func (bi *blendImport) texture(ref *blend.TextureRef, user string) *scenemodel.Texture {
-	if ref == nil {
-		return nil
-	}
-	img := ref.Image
-	var tex *scenemodel.Texture
-	key := "blend-image:" + img.Name
-	if cached, ok := bi.tex.cache[key]; ok {
-		tex = cached
-	} else if img.Packed != nil {
-		bi.tex.cache[key] = nil
-		tex = bi.tex.decode(key, img.Name, img.Packed, user)
-	} else {
-		file := strings.ReplaceAll(img.Path, "\\", "/")
-		if rel, ok := strings.CutPrefix(file, "//"); ok {
-			file = path.Join(bi.tex.dir, rel)
-		}
-		tex = bi.tex.load(file, user)
-		bi.tex.cache[key] = tex
-	}
-	if tex == nil {
-		return nil
-	}
-	s := render3d.SamplerLinearRepeat()
-	switch {
-	case ref.Closest && (ref.Extension == "extend" || ref.Extension == "clip"):
-		s = render3d.SamplerNearestClamp()
-	case ref.Closest:
-		s = render3d.SamplerNearestRepeat()
-	case ref.Extension == "extend" || ref.Extension == "clip":
-		s = render3d.SamplerLinearClamp()
-	case ref.Extension == "mirror":
-		s = render3d.SamplerLinearMirror()
-	}
-	if s != tex.Sampler {
-		cp := *tex
-		cp.Sampler = s
-		return &cp
-	}
-	return tex
-}

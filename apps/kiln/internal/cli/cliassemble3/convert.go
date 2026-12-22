@@ -63,6 +63,7 @@ func defineConvert(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		colors    string
 		mapScale  float64
 		pose      string
+		bakeSize  int
 	)
 	fs.StringVar(&out, "o", "", "output .glb `file` (default <input dir>/<input stem>.glb)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -71,6 +72,7 @@ func defineConvert(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.StringVar(&colors, "voxel-colors", string(sceneboids.VoxColorsVertex), "how a .vox carries its palette: vertex colours, or texture, a 16x16 palette texture its faces' UVs point into")
 	climesh.DefineMapScale(fs, &mapScale)
 	climesh.DefinePose(fs, &pose)
+	climesh.DefineBakeSize(fs, &bakeSize)
 	return func(args []string) error {
 		if len(args) != 1 {
 			return clicore.Usagef("convert takes one model file, got %d arguments", len(args))
@@ -83,7 +85,7 @@ func defineConvert(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		if err != nil {
 			return err
 		}
-		blendOpts, err := climesh.BlendOptions(fs, in, pose)
+		blendOpts, err := climesh.BlendOptions(fs, in, pose, bakeSize)
 		if err != nil {
 			return err
 		}
