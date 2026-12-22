@@ -17,8 +17,10 @@ type golden struct {
 	Blender   string           `json:"blender"`
 	Objects   []goldenObject   `json:"objects"`
 	Materials []goldenMaterial `json:"materials"`
-	// Evaluated holds, for the modifier stack fixture alone, each mesh object's mesh as Blender evaluates it.
+	// Evaluated holds, for the modifier stack and attribute modifier fixtures, each mesh object's mesh as Blender evaluates it.
 	Evaluated map[string]goldenEvaluated `json:"evaluated"`
+	// QuadSplit holds, for the attribute modifier fixture, the corners of the triangles Blender draws the QuadSplit object's faces with.
+	QuadSplit [][3]int32 `json:"quadSplit"`
 	// Deformed holds, for the deform fixture alone, where Blender moves each mesh object's vertices; blendmod's tests read it.
 	Deformed map[string]json.RawMessage `json:"deformed"`
 }

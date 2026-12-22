@@ -3,6 +3,7 @@ package blend
 import (
 	"fmt"
 	"math"
+	"slices"
 	"testing"
 )
 
@@ -11,6 +12,8 @@ type goldenEvaluated struct {
 	Vertices, Faces int
 	// Corners are each corner's position, normal and first UV, sorted.
 	Corners [][]float64
+	// Colors are each corner's position and first colour attribute's colour, sorted; the attribute modifier fixture records them.
+	Colors  [][]float64
 	Weights []struct {
 		Co      []float64
 		Weights map[string]float64
@@ -33,13 +36,20 @@ func evaluate(o *Object) (*Mesh, error) {
 	return m, nil
 }
 
-// TestModifiersMatchBlender evaluates every object of the modifier stack fixture and compares the mesh with the one Blender 5.2 evaluated: element counts, every corner's position, normal and UV, and every vertex's weights.
+// TestModifiersMatchBlender evaluates every object of the modifier stack and attribute modifier fixtures and compares the mesh with the one Blender 5.2 evaluated: element counts, every corner's position, normal, UV and colour, and every vertex's weights.
 func TestModifiersMatchBlender(t *testing.T) {
-	want := loadGolden(t)["modstack_b52"].Evaluated
-	if len(want) == 0 {
-		t.Fatal("modstack_b52 has no evaluated meshes in golden.json")
+	for _, fixture := range []string{"modstack_b52", "attrmod_b52"} {
+		t.Run(fixture, func(t *testing.T) { matchEvaluated(t, fixture) })
 	}
-	sc := readFixture(t, "modstack_b52")
+}
+
+// matchEvaluated compares every mesh the fixture records Blender's evaluation of with the one its modifiers make here.
+func matchEvaluated(t *testing.T, fixture string) {
+	want := loadGolden(t)[fixture].Evaluated
+	if len(want) == 0 {
+		t.Fatalf("%s has no evaluated meshes in golden.json", fixture)
+	}
+	sc := readFixture(t, fixture)
 	byName := map[string]*Object{}
 	for _, o := range sc.Objects {
 		byName[o.Name] = o
@@ -69,8 +79,29 @@ func TestModifiersMatchBlender(t *testing.T) {
 			}
 			// Positions and UVs are recorded to 1e-5 and normals to 1e-4.
 			tol := []float64{2e-4, 2e-4, 2e-4, 2e-3, 2e-3, 2e-3, 2e-4, 2e-4}
+			if fixture == "attrmod_b52" {
+				// The attribute modifiers are held to 1e-3 on normals and 1e-5 on UVs, beyond the recording's rounding.
+				tol = []float64{2e-4, 2e-4, 2e-4, 1e-3, 1e-3, 1e-3, 2e-5, 2e-5}
+			}
 			if missing := unmatched(w.Corners, got, tol); len(missing) > 0 {
 				t.Errorf("%d of %d corners Blender evaluates are missing, such as %v", len(missing), len(w.Corners), missing[0])
+			}
+			if len(w.Colors) > 0 {
+				if len(m.Colors) == 0 {
+					t.Fatal("no colour attribute")
+				}
+				col := m.Colors[0]
+				rows := make([][]float64, len(m.CornerVerts))
+				for c, v := range m.CornerVerts {
+					p, k := m.Positions[v], col.Data[v]
+					if col.Corner {
+						k = col.Data[c]
+					}
+					rows[c] = []float64{float64(p[0]), float64(p[1]), float64(p[2]), float64(k[0]), float64(k[1]), float64(k[2]), float64(k[3])}
+				}
+				if missing := unmatched(w.Colors, rows, []float64{2e-4, 2e-4, 2e-4, 2e-3, 2e-3, 2e-3, 2e-3}); len(missing) > 0 {
+					t.Errorf("%d of %d corner colours Blender evaluates are missing, such as %v", len(missing), len(w.Colors), missing[0])
+				}
 			}
 			groups := o.VertexGroups
 			if len(m.VertexGroups) > 0 {
@@ -82,6 +113,27 @@ func TestModifiersMatchBlender(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestTrianglesMatchBlender checks that faces are drawn with the triangles Blender draws them with: convex, bent and concave quads on their 0-2 diagonal, quads folded at corner 1 or 3 on 1-3.
+func TestTrianglesMatchBlender(t *testing.T) {
+	want := loadGolden(t)["attrmod_b52"].QuadSplit
+	var m *Mesh
+	for _, o := range readFixture(t, "attrmod_b52").Objects {
+		if o.Name == "QuadSplit" {
+			m = o.Mesh
+		}
+	}
+	if m == nil || len(want) == 0 {
+		t.Fatal("QuadSplit missing")
+	}
+	var got [][3]int32
+	for f := range m.Faces() {
+		got = append(got, m.Triangles(f)...)
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("got triangles %v, want %v", got, want)
 	}
 }
 
@@ -163,5 +215,42 @@ func TestFlipSideName(t *testing.T) {
 		if got := FlipSideName(name); got != want {
 			t.Errorf("FlipSideName(%q) = %q, want %q", name, got, want)
 		}
+	}
+}
+
+// TestTopologyCarriesAttributes checks that cutting faces into triangles and keeping some vertices carry the edge marks and generic attributes of each domain along, a new diagonal without marks.
+func TestTopologyCarriesAttributes(t *testing.T) {
+	// Two quads side by side: vertices 0-5, edges 0-6, faces 0-1, corners 0-7.
+	m := &Mesh{
+		Positions:   [][3]float32{{0, 0, 0}, {1, 0, 0}, {2, 0, 0}, {0, 1, 0}, {1, 1, 0}, {2, 1, 0}},
+		FaceOffsets: []int32{0, 4, 8},
+		CornerVerts: []int32{0, 1, 4, 3, 1, 2, 5, 4},
+		Edges:       [][2]int32{{0, 1}, {1, 4}, {4, 3}, {3, 0}, {1, 2}, {2, 5}, {5, 4}},
+		EdgeCrease:  []float32{0, 0.5, 0, 0, 0, 0, 1},
+		Seams:       []bool{false, true, false, false, false, false, false},
+		Attributes: []Attribute{
+			{Name: "_corner", Domain: "corner", Type: "float", Components: 1, Values: []float32{0, 1, 2, 3, 4, 5, 6, 7}},
+			{Name: "_face", Domain: "face", Type: "float", Components: 1, Values: []float32{10, 20}},
+			{Name: "_point", Domain: "point", Type: "float", Components: 1, Values: []float32{0, 1, 2, 3, 4, 5}},
+		},
+	}
+	cut, src := m.cutFaces(m.Triangles)
+	if len(cut.Edges) != 9 || len(cut.EdgeCrease) != 9 || len(cut.Seams) != 9 || cut.EdgeCrease[1] != 0.5 || cut.EdgeCrease[8] != 0 || !cut.Seams[1] {
+		t.Errorf("cut edges %v, creases %v, seams %v", cut.Edges, cut.EdgeCrease, cut.Seams)
+	}
+	for c, s := range src {
+		if cut.Attributes[0].Values[c] != float32(s) {
+			t.Errorf("cut corner %d carries %v, want %d", c, cut.Attributes[0].Values[c], s)
+		}
+	}
+	if !slices.Equal(cut.Attributes[1].Values, []float32{10, 10, 20, 20}) {
+		t.Errorf("cut faces carry %v", cut.Attributes[1].Values)
+	}
+	kept := m.keepVertices([]bool{false, true, true, false, true, true})
+	if kept.Faces() != 1 || !slices.Equal(kept.Attributes[0].Values, []float32{4, 5, 6, 7}) || !slices.Equal(kept.Attributes[1].Values, []float32{20}) || !slices.Equal(kept.Attributes[2].Values, []float32{1, 2, 4, 5}) {
+		t.Errorf("kept %d faces, attributes %+v", kept.Faces(), kept.Attributes)
+	}
+	if !slices.Equal(kept.EdgeCrease, []float32{0.5, 0, 0, 1}) || !slices.Equal(kept.Seams, []bool{true, false, false, false}) {
+		t.Errorf("kept creases %v, seams %v", kept.EdgeCrease, kept.Seams)
 	}
 }
