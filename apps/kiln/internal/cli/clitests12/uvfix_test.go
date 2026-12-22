@@ -87,6 +87,26 @@ func TestUVFixCLI(t *testing.T) {
 		t.Fatalf("normalize boundsAfter U = [%v, %v], want [0.05, 0.95]", normDoc.BoundsAfterMin[0], normDoc.BoundsAfterMax[0])
 	}
 
+	// 2b. -material and -keep-aspect (from the former kiln uvxform and kiln meshuvtransform) pick the cube's one material and stretch each axis to the unit square.
+	stdout.Reset()
+	stderr.Reset()
+	code = cliassetgraph.Run([]string{"uvfix", outScaled, "-normalize", "-keep-aspect=false", "-material", "0", "-o", outNorm, "-json"}, nil, &stdout, &stderr)
+	if code != clicore.ExitOK {
+		t.Fatalf("uvfix -material 0 -keep-aspect=false exited %d: stderr=%s", code, stderr.String())
+	}
+	var stretchDoc clitexpack.UvfixResult
+	if err := json.Unmarshal(stdout.Bytes(), &stretchDoc); err != nil {
+		t.Fatalf("unmarshal stretch JSON: %v", err)
+	}
+	if stretchDoc.VerticesUpdated == 0 || stretchDoc.BoundsAfterMin != [2]float64{0, 0} || stretchDoc.BoundsAfterMax != [2]float64{1, 1} {
+		t.Fatalf("stretched bounds = %v..%v over %d vertices, want the unit square", stretchDoc.BoundsAfterMin, stretchDoc.BoundsAfterMax, stretchDoc.VerticesUpdated)
+	}
+	stdout.Reset()
+	stderr.Reset()
+	if code = cliassetgraph.Run([]string{"uvfix", inPath, "-flip-v", "-material", "5", "-o", outNorm}, nil, &stdout, &stderr); code == clicore.ExitOK {
+		t.Fatal("uvfix -material 5 succeeded on a cube with one material")
+	}
+
 	// 3. Non-JSON text output with -swap-channels.
 	stdout.Reset()
 	stderr.Reset()
@@ -113,6 +133,7 @@ func TestUVFixCLI(t *testing.T) {
 		{"bad pivot", []string{"uvfix", inPath, "-pivot", "0.5", "-o", outFlip}},
 		{"negative margin", []string{"uvfix", inPath, "-margin", "-0.1", "-o", outFlip}},
 		{"margin half", []string{"uvfix", inPath, "-margin", "0.5", "-o", outFlip}},
+		{"bad material", []string{"uvfix", inPath, "-material", "-2", "-o", outFlip}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

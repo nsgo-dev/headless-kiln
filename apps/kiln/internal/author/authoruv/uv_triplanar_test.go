@@ -378,3 +378,78 @@ func TestTriplanarUVValidationErrors(t *testing.T) {
 		t.Fatal("expected error for malformed offset")
 	}
 }
+
+// TestTriplanarUVStretchNormalize fills [0, 1] on each axis when Stretch is set, as the former kiln meshuvproject -normalize did.
+func TestTriplanarUVStretchNormalize(t *testing.T) {
+	b := tripuvTestBuilt(tripuvTestSharedBox(2, 1, 1))
+	opts := DefaultTriplanarUVOptions()
+	opts.Normalize = true
+	opts.Stretch = true
+	rep, err := ProjectBuiltTriplanarUV(b, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.UVBoundsMin != [2]float64{0, 0} || rep.UVBoundsMax != [2]float64{1, 1} {
+		t.Fatalf("stretched bounds = %v..%v, want the unit square", rep.UVBoundsMin, rep.UVBoundsMax)
+	}
+}
+
+// TestTriplanarUVOutwardUnmirrors lays every face out as seen from outside it with Outward, as the former kiln meshuvproject -mode box did, where by default the X and Y faces mirror theirs.
+func TestTriplanarUVOutwardUnmirrors(t *testing.T) {
+	// faceSigns returns the sign of each face's UV winding relative to its geometric winding seen from outside, +1 when the texture reads unmirrored.
+	faceSigns := func(outward bool) []float64 {
+		b := tripuvTestBuilt(tripuvTestHardBox(1, 1, 1))
+		opts := DefaultTriplanarUVOptions()
+		opts.Outward = outward
+		if _, err := ProjectBuiltTriplanarUV(b, opts); err != nil {
+			t.Fatal(err)
+		}
+		m := b.Drawables[0].Parts[0].Mesh
+		var signs []float64
+		for ti := 0; ti < len(m.Indices); ti += 3 {
+			a, bb, c := m.Indices[ti], m.Indices[ti+1], m.Indices[ti+2]
+			e1, e2 := m.Positions[bb].Sub(m.Positions[a]), m.Positions[c].Sub(m.Positions[a])
+			n := e1.Cross(e2)
+			centroid := m.Positions[a].Add(m.Positions[bb]).Add(m.Positions[c])
+			geo := math.Copysign(1, float64(n.Dot(centroid)))
+			du1, dv1 := m.UVs[bb].X-m.UVs[a].X, m.UVs[bb].Y-m.UVs[a].Y
+			du2, dv2 := m.UVs[c].X-m.UVs[a].X, m.UVs[c].Y-m.UVs[a].Y
+			signs = append(signs, geo*math.Copysign(1, float64(du1*dv2-dv1*du2)))
+		}
+		return signs
+	}
+	mirrored := 0
+	for _, s := range faceSigns(false) {
+		if s < 0 {
+			mirrored++
+		}
+	}
+	if mirrored == 0 {
+		t.Fatal("expected the default Blender layout to mirror some faces")
+	}
+	for i, s := range faceSigns(true) {
+		if s < 0 {
+			t.Fatalf("triangle %d is mirrored with Outward", i)
+		}
+	}
+}
+
+// TestTriplanarUVLocalIgnoresNodeScale projects in the mesh's own space with Local, as the former kiln meshuvproject did.
+func TestTriplanarUVLocalIgnoresNodeScale(t *testing.T) {
+	for _, tc := range []struct {
+		local bool
+		want  float64
+	}{{false, 2}, {true, 1}} {
+		b := tripuvTestBuilt(tripuvTestSharedBox(1, 1, 1))
+		b.Drawables[0].Node.SetScale(math3d.Vec3{X: 2, Y: 2, Z: 2})
+		opts := DefaultTriplanarUVOptions()
+		opts.Local = tc.local
+		rep, err := ProjectBuiltTriplanarUV(b, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if rep.UVBoundsMax[0] != tc.want {
+			t.Fatalf("local=%v: max U = %v, want %v", tc.local, rep.UVBoundsMax[0], tc.want)
+		}
+	}
+}

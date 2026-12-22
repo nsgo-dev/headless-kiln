@@ -45,6 +45,8 @@ func defineUVFix(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		pivotStr       string
 		normalize      bool
 		margin         float64
+		keepAspect     bool
+		material       int
 		clamp          bool
 		swapChannels   bool
 		copyToUV2      bool
@@ -62,6 +64,8 @@ func defineUVFix(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.StringVar(&pivotStr, "pivot", "", "explicit `u,v` pivot for -scale and -rotate (default 0,0 for scale and 0.5,0.5 for rotate)")
 	fs.BoolVar(&normalize, "normalize", false, "uniformly remap UV bounds into [margin, 1-margin] preserving aspect ratio")
 	fs.Float64Var(&margin, "margin", 0, "uniform border `inset` in [0, 0.5) used with -normalize")
+	fs.BoolVar(&keepAspect, "keep-aspect", true, "preserve the UV aspect ratio with -normalize (false fills [margin, 1-margin] on each axis)")
+	fs.IntVar(&material, "material", -1, "transform only the primitives with this material `index` (-1 transforms all)")
 	fs.BoolVar(&clamp, "clamp", false, "clamp all target UVs into [0, 1]")
 	fs.BoolVar(&swapChannels, "swap-channels", false, "swap TEXCOORD_0 and TEXCOORD_1 on every mesh primitive")
 	fs.BoolVar(&copyToUV2, "copy-to-uv2", false, "copy transformed TEXCOORD_0 into TEXCOORD_1")
@@ -104,6 +108,9 @@ func defineUVFix(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		if math.IsNaN(margin) || math.IsInf(margin, 0) || margin < 0 || margin >= 0.5 {
 			return clicore.Usagef("-margin must be in [0, 0.5), got %v", margin)
 		}
+		if material < -1 {
+			return clicore.Usagef("-material must be >= -1, got %d", material)
+		}
 
 		inputPath := args[0]
 		sc, ds, err := climesh.LoadMeshInput(inputPath)
@@ -130,6 +137,9 @@ func defineUVFix(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			HasPivot:       hasPivot,
 			Normalize:      normalize,
 			Margin:         margin,
+			Stretch:        !keepAspect,
+			HasMaterial:    material >= 0,
+			MaterialIndex:  max(material, 0),
 			Clamp:          clamp,
 			SwapChannels:   swapChannels,
 			CopyToUV2:      copyToUV2,

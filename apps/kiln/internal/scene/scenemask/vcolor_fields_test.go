@@ -152,3 +152,80 @@ func TestVertexColorRandomPerIsland(t *testing.T) {
 		t.Errorf("packed A = %v / %v, want %v / %v", packed[0].W, packed[24].W, vc[0].X, vc[24].X)
 	}
 }
+
+// rampTri is one triangle whose vertices sit at heights 0, 0.5 and 1 and at radial distances 1, 1 and 0 from the vertical axis through its bounds' centre.
+func rampTri() *scenemodel.Built {
+	m := render3d.Mesh{
+		Positions: []math3d.Vec3{{X: 0, Y: 0}, {X: 2, Y: 0.5}, {X: 1, Y: 1}},
+		Normals:   []math3d.Vec3{{Z: 1}, {Z: 1}, {Z: 1}},
+		Indices:   []uint32{0, 1, 2},
+	}
+	return makeTestBuilt("tri", m, nil)
+}
+
+func vcolorNear(t *testing.T, label string, got math3d.Vec4, want [4]float64) {
+	t.Helper()
+	g := [4]float64{float64(got.X), float64(got.Y), float64(got.Z), float64(got.W)}
+	for k := range 4 {
+		if math.Abs(g[k]-want[k]) > 1e-5 {
+			t.Fatalf("%s = %v, want %v", label, g, want)
+		}
+	}
+}
+
+// TestVertexColorRadialAndAOHeight covers the fields that came from the former kiln vcol -mode wind and kiln meshcolorbake -mode ao-height.
+func TestVertexColorRadialAndAOHeight(t *testing.T) {
+	b := rampTri()
+	if _, err := sceneproject.BakeVertexColors(b, scenevetclinic.VColorOptions{Bake: scenevetclinic.VColorRadial}); err != nil {
+		t.Fatal(err)
+	}
+	for vi, want := range []float64{1, 1, 0} {
+		vcolorNear(t, "radial", b.Drawables[0].Parts[0].VertexColors[vi], [4]float64{want, want, want, 1})
+	}
+
+	b = rampTri()
+	if _, err := sceneproject.BakeVertexColors(b, scenevetclinic.VColorOptions{Channels: scenevetclinic.VColorChannels{R: scenevetclinic.VColorHeight, G: scenevetclinic.VColorRadial, B: scenevetclinic.VColorAOHeight}}); err != nil {
+		t.Fatal(err)
+	}
+	vc := b.Drawables[0].Parts[0].VertexColors
+	vcolorNear(t, "packed vertex 0", vc[0], [4]float64{0, 1, 0, 1})
+	if ao := float64(vc[2].Z); ao <= 0.5 || ao > 1 {
+		t.Fatalf("ao-height at the top of an unoccluded triangle = %v, want its AO", ao)
+	}
+	if aoMid, aoTop := float64(vc[1].Z), float64(vc[2].Z); math.Abs(aoMid-0.5*aoTop) > 0.1 {
+		t.Fatalf("ao-height halfway up = %v, want about half of %v", aoMid, aoTop)
+	}
+}
+
+// TestVertexColorGammaRampAndMix covers the post-ops that came from the former kiln meshcolorbake (-contrast as a power, -color-a/-color-b, -mix) and kiln vcol's two-colour height tint.
+func TestVertexColorGammaRampAndMix(t *testing.T) {
+	b := rampTri()
+	if _, err := sceneproject.BakeVertexColors(b, scenevetclinic.VColorOptions{Bake: scenevetclinic.VColorHeight, Gamma: 2}); err != nil {
+		t.Fatal(err)
+	}
+	vcolorNear(t, "gamma 2 at height 0.5", b.Drawables[0].Parts[0].VertexColors[1], [4]float64{0.25, 0.25, 0.25, 1})
+
+	ramp := [2]math3d.Vec4{{X: 0, Y: 0, Z: 1, W: 1}, {X: 1, Y: 0, Z: 0, W: 1}}
+	b = rampTri()
+	if _, err := sceneproject.BakeVertexColors(b, scenevetclinic.VColorOptions{Bake: scenevetclinic.VColorHeight, Ramp: &ramp}); err != nil {
+		t.Fatal(err)
+	}
+	vcolorNear(t, "ramp at height 0.5", b.Drawables[0].Parts[0].VertexColors[1], [4]float64{0.5, 0, 0.5, 1})
+
+	b = rampTri()
+	if _, err := sceneproject.BakeVertexColors(b, scenevetclinic.VColorOptions{Bake: scenevetclinic.VColorHeight, Mix: 0.25, HasMix: true}); err != nil {
+		t.Fatal(err)
+	}
+	vcolorNear(t, "mix 0.25 over white at height 0", b.Drawables[0].Parts[0].VertexColors[0], [4]float64{0.75, 0.75, 0.75, 1})
+
+	for _, opts := range []scenevetclinic.VColorOptions{
+		{Bake: scenevetclinic.VColorNormal, Ramp: &ramp},
+		{Channels: scenevetclinic.VColorChannels{R: scenevetclinic.VColorHeight}, Ramp: &ramp},
+		{Bake: scenevetclinic.VColorHeight, Gamma: -1},
+		{Bake: scenevetclinic.VColorHeight, Mix: 2, HasMix: true},
+	} {
+		if _, err := sceneproject.BakeVertexColors(rampTri(), opts); err == nil {
+			t.Errorf("BakeVertexColors(%+v) succeeded, want an error", opts)
+		}
+	}
+}

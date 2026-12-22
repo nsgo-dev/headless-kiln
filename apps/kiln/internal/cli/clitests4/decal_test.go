@@ -236,6 +236,8 @@ func TestDecalCLIValidation(t *testing.T) {
 		{"decal", "target.glb", "-o", "out.glb", "-subdiv", "0"},
 		{"decal", "target.glb", "-o", "out.glb", "-color", "not-a-color"},
 		{"decal", "target.glb", "-o", "out.glb", "-depth-layer", "17"},
+		{"decal", "target.glb", "-o", "out.glb", "-max-angle", "-1"},
+		{"decal", "target.glb", "-o", "out.glb", "-max-angle", "181"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer

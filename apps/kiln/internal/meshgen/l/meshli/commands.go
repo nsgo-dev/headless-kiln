@@ -13,6 +13,5 @@ var Commands = []*clikit.Command{
 	MeshlighthouseCommand,
 	MeshlighthousebeaconCommand,
 	MeshlighthousepropCommand,
-	MeshlightmapCommand,
 	MeshlightshipCommand,
 }

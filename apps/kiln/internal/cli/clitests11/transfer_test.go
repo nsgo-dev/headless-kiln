@@ -11,6 +11,8 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliuv"
@@ -116,6 +118,13 @@ func TestTransferCLIUsageErrors(t *testing.T) {
 		{"transfer", "a.glb", "-from-bounds", "-attrs", "uv"},
 		{"transfer", "a.glb", "-from", "b.glb", "-mix", "2.0"},
 		{"transfer", "a.glb", "-from", "b.glb", "-max-dist", "-1"},
+		{"transfer", "a.glb", "-from-radial", "-from-hemisphere"},
+		{"transfer", "a.glb", "-from", "b.glb", "-from-radial"},
+		{"transfer", "a.glb", "-from-radial", "-attrs", "uv"},
+		{"transfer", "a.glb", "-from", "b.glb", "-center", "0,0,0"},
+		{"transfer", "a.glb", "-from-radial", "-up-bias", "0.5"},
+		{"transfer", "a.glb", "-from-radial", "-center", "1,2"},
+		{"transfer", "a.glb", "-from-sphere", "-mapping", "nearest"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer
@@ -188,7 +197,8 @@ func TestTransferCLISkinUsageErrors(t *testing.T) {
 	out := filepath.Join(dir, "out.glb")
 	cases := [][]string{
 		{"transfer", sleevePath, "-from", sleevePath, "-attrs", "skin", "-o", out},
-		{"transfer", sleevePath, "-from", bodyPath, "-attrs", "normals", "-mapping", "nearest", "-o", out},
+		{"transfer", sleevePath, "-from", bodyPath, "-attrs", "normals", "-mapping", "projected", "-o", out},
+		{"transfer", sleevePath, "-from", bodyPath, "-attrs", "normals,uv", "-mapping", "nearest", "-o", out},
 		{"transfer", sleevePath, "-from", bodyPath, "-attrs", "normals", "-smooth", "2", "-o", out},
 		{"transfer", sleevePath, "-from", bodyPath, "-attrs", "skin", "-mapping", "polyinterp", "-o", out},
 		{"transfer", sleevePath, "-from", bodyPath, "-attrs", "skin", "-smooth", "-1", "-o", out},
@@ -200,5 +210,73 @@ func TestTransferCLISkinUsageErrors(t *testing.T) {
 		if code := cliassetgraph.Run(args, nil, &stdout, &stderr); code != clicore.ExitUsage {
 			t.Errorf("Run(%v) = %d, want ExitUsage (%d); stderr=%s", args[1:], code, clicore.ExitUsage, stderr.String())
 		}
+	}
+}
+
+// The radial, hemisphere and nearest-vertex normal transfers of the former kiln normalxfer.
+func TestTransferCLIRadialHemisphereAndNearestVertex(t *testing.T) {
+	dir := t.TempDir()
+	spherePath := filepath.Join(dir, "sphere.glb")
+	boxPath := filepath.Join(dir, "box.glb")
+	clitest3.WriteTestGLB(t, spherePath, "sphere", clitest3.MakeShrinkwrapSphere(1.2, 20, 28), nil)
+	clitest3.WriteTestGLB(t, boxPath, "box", clitest2.MakeMeshDiffBoxMesh([3]float32{-0.8, -0.8, -0.8}, [3]float32{0.8, 0.8, 0.8}), nil)
+
+	// -from-radial points every normal away from the bounding-box centre.
+	outRadial := filepath.Join(dir, "radial.glb")
+	code, stdout, stderr := clitest1.RunCapture(t, "transfer", boxPath, "-from-radial", "-o", outRadial, "-json")
+	if code != clicore.ExitOK {
+		t.Fatalf("transfer -from-radial: exit %d, stderr=%s", code, stderr)
+	}
+	var res cliuv.TransferResult
+	clitest1.DecodeOne(t, stdout, &res)
+	if !res.OK || res.Mode != "radial" || res.TotalVertices == 0 || res.MatchedVertices != res.TotalVertices {
+		t.Fatalf("unexpected radial result: %+v", res)
+	}
+	reloaded, _, err := climesh.LoadMeshInput(outRadial)
+	if err != nil || reloaded == nil {
+		t.Fatalf("reload radial glb: %v", err)
+	}
+	mesh := reloaded.Built.Drawables[0].Parts[0].Mesh
+	for i, pos := range mesh.Positions {
+		pl := math.Sqrt(float64(pos.X)*float64(pos.X) + float64(pos.Y)*float64(pos.Y) + float64(pos.Z)*float64(pos.Z))
+		nm := mesh.Normals[i]
+		if dot := (float64(pos.X)*float64(nm.X) + float64(pos.Y)*float64(nm.Y) + float64(pos.Z)*float64(nm.Z)) / pl; dot <= 0.999 {
+			t.Fatalf("radial vertex %d: dot = %.6f, want > 0.999", i, dot)
+		}
+	}
+
+	// -from-hemisphere tilts every normal up from the bottom centre.
+	outHemi := filepath.Join(dir, "hemi.glb")
+	if code, _, stderr := clitest1.RunCapture(t, "transfer", boxPath, "-from-hemisphere", "-up-bias", "0.5", "-o", outHemi); code != clicore.ExitOK {
+		t.Fatalf("transfer -from-hemisphere: exit %d, stderr=%s", code, stderr)
+	}
+	reloaded, _, err = climesh.LoadMeshInput(outHemi)
+	if err != nil || reloaded == nil {
+		t.Fatalf("reload hemisphere glb: %v", err)
+	}
+	for i, nm := range reloaded.Built.Drawables[0].Parts[0].Mesh.Normals {
+		if nm.Y <= 0 {
+			t.Fatalf("hemisphere vertex %d: Y = %.6f, want > 0", i, nm.Y)
+		}
+	}
+
+	// -mapping nearest copies the nearest source vertex's normal, deterministically.
+	outA, outB := filepath.Join(dir, "nearest-a.glb"), filepath.Join(dir, "nearest-b.glb")
+	code, stdout, stderr = clitest1.RunCapture(t, "transfer", boxPath, "-from", spherePath, "-mapping", "nearest", "-o", outA, "-json")
+	if code != clicore.ExitOK {
+		t.Fatalf("transfer -mapping nearest: exit %d, stderr=%s", code, stderr)
+	}
+	res = cliuv.TransferResult{}
+	clitest1.DecodeOne(t, stdout, &res)
+	if !res.OK || res.Mode != "surface" || res.Mapping != "nearest" || res.MatchedVertices != res.TotalVertices {
+		t.Fatalf("unexpected nearest-vertex result: %+v", res)
+	}
+	if code, _, stderr := clitest1.RunCapture(t, "transfer", boxPath, "-from", spherePath, "-mapping", "nearest", "-o", outB); code != clicore.ExitOK {
+		t.Fatalf("transfer -mapping nearest B: exit %d, stderr=%s", code, stderr)
+	}
+	a, errA := os.ReadFile(outA)
+	b, errB := os.ReadFile(outB)
+	if errA != nil || errB != nil || !bytes.Equal(a, b) {
+		t.Fatalf("nearest-vertex output is not deterministic (%v, %v)", errA, errB)
 	}
 }

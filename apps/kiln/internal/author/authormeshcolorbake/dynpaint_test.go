@@ -399,3 +399,57 @@ func TestDynPaintRejectsBadOptions(t *testing.T) {
 		t.Error("image bake of a mesh without UVs should fail")
 	}
 }
+
+func vbakTestBoxMesh(x0, y0, z0, x1, y1, z1 float32) render3d.Mesh {
+	type face struct {
+		n     math3d.Vec3
+		verts [4]math3d.Vec3
+	}
+	faces := []face{
+		{math3d.Vec3{Y: 1}, [4]math3d.Vec3{{X: x0, Y: y1, Z: z1}, {X: x1, Y: y1, Z: z1}, {X: x1, Y: y1, Z: z0}, {X: x0, Y: y1, Z: z0}}},
+		{math3d.Vec3{Y: -1}, [4]math3d.Vec3{{X: x0, Y: y0, Z: z0}, {X: x1, Y: y0, Z: z0}, {X: x1, Y: y0, Z: z1}, {X: x0, Y: y0, Z: z1}}},
+		{math3d.Vec3{X: 1}, [4]math3d.Vec3{{X: x1, Y: y0, Z: z1}, {X: x1, Y: y0, Z: z0}, {X: x1, Y: y1, Z: z0}, {X: x1, Y: y1, Z: z1}}},
+		{math3d.Vec3{X: -1}, [4]math3d.Vec3{{X: x0, Y: y0, Z: z0}, {X: x0, Y: y0, Z: z1}, {X: x0, Y: y1, Z: z1}, {X: x0, Y: y1, Z: z0}}},
+		{math3d.Vec3{Z: 1}, [4]math3d.Vec3{{X: x0, Y: y0, Z: z1}, {X: x1, Y: y0, Z: z1}, {X: x1, Y: y1, Z: z1}, {X: x0, Y: y1, Z: z1}}},
+		{math3d.Vec3{Z: -1}, [4]math3d.Vec3{{X: x1, Y: y0, Z: z0}, {X: x0, Y: y0, Z: z0}, {X: x0, Y: y1, Z: z0}, {X: x1, Y: y1, Z: z0}}},
+	}
+	var m render3d.Mesh
+	for _, f := range faces {
+		base := uint32(len(m.Positions))
+		for i, v := range f.verts {
+			m.Positions = append(m.Positions, v)
+			m.Normals = append(m.Normals, f.n)
+			m.UVs = append(m.UVs, math3d.Vec2{X: float32(i % 2), Y: float32(i / 2)})
+		}
+		m.Indices = append(m.Indices, base, base+1, base+2, base, base+2, base+3)
+	}
+	return m
+}
+
+func vbakTestWrapBuilt(meshes ...render3d.Mesh) *scenemodel.Built {
+	root := scene3d.NewNode("root")
+	layer := scene3d.NewNode("main")
+	_ = root.AddChild(layer)
+	node := scene3d.NewNode("obj")
+	_ = layer.AddChild(node)
+
+	parts := make([]scenemodel.Part, len(meshes))
+	mat := scenemodel.Material{
+		BaseColor: math3d.Vec4{X: 0.8, Y: 0.7, Z: 0.6, W: 1},
+		Roughness: 0.5,
+	}
+	for i, m := range meshes {
+		parts[i] = scenemodel.Part{
+			Mesh:       m,
+			MeshID:     uint32(i + 1),
+			Material:   mat,
+			MaterialID: 1,
+		}
+	}
+	d := &scenemodel.Drawable{Node: node, Object: "obj", Parts: parts}
+	return &scenemodel.Built{
+		Drawables: []*scenemodel.Drawable{d},
+		Layers:    map[string]*scene3d.Node{"main": layer},
+		Objects:   map[string]*scene3d.Node{"obj": node},
+	}
+}

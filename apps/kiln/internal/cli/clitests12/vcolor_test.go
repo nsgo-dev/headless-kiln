@@ -131,11 +131,51 @@ func TestVColorCLIUsageErrors(t *testing.T) {
 		{"vcolor", "a.glb", "-bake", "height", "-levels", "0.8,0.2"},
 		{"vcolor", "a.glb", "-bake", "height", "-smooth", "-1"},
 		{"vcolor", "a.glb", "-bake", "solid", "-color", "not-a-color"},
+		{"vcolor", "a.glb", "-bake", "normal", "-ramp", "#000000,#ffffff"},
+		{"vcolor", "a.glb", "-r", "height", "-ramp", "#000000,#ffffff"},
+		{"vcolor", "a.glb", "-bake", "height", "-ramp", "#000000"},
+		{"vcolor", "a.glb", "-bake", "height", "-gamma", "0"},
+		{"vcolor", "a.glb", "-bake", "height", "-mix", "1.5"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer
 		if code := cliassetgraph.Run(args, nil, &stdout, &stderr); code != clicore.ExitUsage {
 			t.Errorf("Run(%v) = %d, want ExitUsage (%d); stderr=%s", args, code, clicore.ExitUsage, stderr.String())
+		}
+	}
+}
+
+// TestVColorCLIRampGammaAndWind covers the flags and fields that came from the former kiln vcol, kiln vtxbake and kiln meshcolorbake: a height ramp with -gamma and -mix, and vcol's wind mask as -r height -g radial -b random.
+func TestVColorCLIRampGammaAndWind(t *testing.T) {
+	dir := t.TempDir()
+	inPath := filepath.Join(dir, "tri.glb")
+	clitest3.WriteTestGLB(t, inPath, "tri", render3d.Mesh{
+		Positions: []math3d.Vec3{{X: 0, Y: 0}, {X: 2, Y: 0.5}, {X: 1, Y: 1}},
+		Indices:   []uint32{0, 1, 2},
+	}, nil)
+
+	for _, args := range [][]string{
+		{"-bake", "height", "-ramp", "#000000,#ff0000", "-gamma", "2", "-mix", "0.5"},
+		{"-r", "height", "-g", "radial", "-b", "random"},
+		{"-bake", "ao-height"},
+	} {
+		out := filepath.Join(dir, "out.glb")
+		var stdout, stderr bytes.Buffer
+		if code := cliassetgraph.Run(append(append([]string{"vcolor", inPath}, args...), "-o", out, "-json"), nil, &stdout, &stderr); code != clicore.ExitOK {
+			t.Fatalf("vcolor %v exit=%d stderr=%s", args, code, stderr.String())
+		}
+		var res clitexpack.VcolorResult
+		if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {
+			t.Fatalf("unmarshal %v json: %v", args, err)
+		}
+		if res.TotalVertices != 3 {
+			t.Fatalf("vcolor %v baked %d vertices, want 3", args, res.TotalVertices)
+		}
+		if args[1] == "height" && args[0] == "-bake" {
+			// Height 0.5 squared is 0.25 red over black, mixed halfway with white: (0.625, 0.5, 0.5).
+			if res.MaxColor[0] != 1 || math.Abs(res.MinColor[1]-0.5) > 1e-5 {
+				t.Fatalf("ramp colours span %v..%v, want red up to 1 and green down to 0.5", res.MinColor, res.MaxColor)
+			}
 		}
 	}
 }

@@ -8,7 +8,5 @@ var Commands = []*clikit.Command{
 	MeshufoCommand,
 	MeshuvcopyCommand,
 	MeshuvpackCommand,
-	MeshuvprojectCommand,
 	MeshuvtileCommand,
-	MeshuvtransformCommand,
 }

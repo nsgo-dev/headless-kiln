@@ -2,6 +2,7 @@ package authorbuild
 
 import (
 	"bytes"
+	"encoding/binary"
 	"encoding/json"
 	"math"
 	"testing"
@@ -368,5 +369,135 @@ func TestMatSwapDeterminism(t *testing.T) {
 	}
 	if !bytes.Equal(out1, out2) {
 		t.Fatalf("SwapGLBMaterials output is not byte-deterministic")
+	}
+}
+
+// mswapBuildMaterialLessGLB builds a one-triangle GLB without materials.
+func mswapBuildMaterialLessGLB(t *testing.T) []byte {
+	t.Helper()
+	var bin bytes.Buffer
+	for _, p := range [][3]float32{{0, 0, 0}, {1, 0, 0}, {0, 1, 0}} {
+		for _, v := range p {
+			_ = binary.Write(&bin, binary.LittleEndian, v)
+		}
+	}
+	for _, i := range []uint16{0, 1, 2} {
+		_ = binary.Write(&bin, binary.LittleEndian, i)
+	}
+	for bin.Len()%4 != 0 {
+		bin.WriteByte(0)
+	}
+	doc := map[string]any{
+		"asset":   map[string]any{"version": "2.0"},
+		"scene":   0,
+		"scenes":  []map[string]any{{"nodes": []int{0}}},
+		"nodes":   []map[string]any{{"mesh": 0, "name": "bare_mesh"}},
+		"meshes":  []map[string]any{{"name": "bare_mesh", "primitives": []map[string]any{{"attributes": map[string]int{"POSITION": 0}, "indices": 1}}}},
+		"buffers": []map[string]any{{"byteLength": bin.Len()}},
+		"bufferViews": []map[string]any{
+			{"buffer": 0, "byteOffset": 0, "byteLength": 36, "target": 34962},
+			{"buffer": 0, "byteOffset": 36, "byteLength": 6, "target": 34963},
+		},
+		"accessors": []map[string]any{
+			{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3", "min": []float32{0, 0, 0}, "max": []float32{1, 1, 0}},
+			{"bufferView": 1, "componentType": 5123, "count": 3, "type": "SCALAR"},
+		},
+	}
+	raw, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &mswapGLBContainer{extraChunks: []mswapChunk{{ChunkType: mswapChunkBIN, Data: bin.Bytes()}}}
+	if err := json.Unmarshal(raw, &c.doc); err != nil {
+		t.Fatal(err)
+	}
+	out, err := mswapPackGLB(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// TestMatSwapEnsureMaterialCreatesAndBinds gives a material-less GLB a material that the overrides then change, as the former kiln meshmatassign did.
+func TestMatSwapEnsureMaterialCreatesAndBinds(t *testing.T) {
+	bare := mswapBuildMaterialLessGLB(t)
+	withMat, created, err := EnsureGLBMaterial(bare, "Team_Red")
+	if err != nil || !created {
+		t.Fatalf("EnsureGLBMaterial: created=%v err=%v", created, err)
+	}
+	out, rep, err := SwapGLBMaterials(withMat, MatSwapOptions{Slot: "Team_Red", Color: "#e02020", Roughness: 0.45, HasRoughness: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.MaterialsTotal != 1 || rep.MaterialsModified != 1 {
+		t.Fatalf("report = %+v, want the one created material modified", rep)
+	}
+	doc, err := gltf.Load(out, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(doc.Materials) != 1 || doc.Materials[0].Name != "Team_Red" || math.Abs(float64(doc.Materials[0].RoughnessFactor)-0.45) > 1e-5 {
+		t.Fatalf("materials = %+v, want one Team_Red at roughness 0.45", doc.Materials)
+	}
+	if doc.Meshes[0].Primitives[0].Material != 0 {
+		t.Fatalf("primitive material = %d, want the created material", doc.Meshes[0].Primitives[0].Material)
+	}
+
+	// A GLB with materials comes back unchanged, and the default name is "material".
+	glb := buildTestMatSwapGLB(t)
+	if same, created, err := EnsureGLBMaterial(glb, ""); err != nil || created || !bytes.Equal(same, glb) {
+		t.Fatalf("EnsureGLBMaterial on a GLB with materials: created=%v err=%v", created, err)
+	}
+	named, _, err := EnsureGLBMaterial(bare, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if listed, err := ListGLBMaterials(named); err != nil || listed.Slots[0].Name != DefaultCreatedMaterialName {
+		t.Fatalf("default created material = %+v, err %v", listed.Slots, err)
+	}
+}
+
+// TestMatSwapRenameAlphaCutoffAndRGBAColor covers the overrides that came from the former kiln meshmatassign.
+func TestMatSwapRenameAlphaCutoffAndRGBAColor(t *testing.T) {
+	out, rep, err := SwapGLBMaterials(buildTestMatSwapGLB(t), MatSwapOptions{
+		Slot:           "iron",
+		Rename:         "steel",
+		Color:          "#ffffff80",
+		AlphaMode:      "MASK",
+		AlphaCutoff:    0.3,
+		HasAlphaCutoff: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.MaterialsModified != 1 {
+		t.Fatalf("MaterialsModified = %d, want 1", rep.MaterialsModified)
+	}
+	doc, err := gltf.Load(out, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wood, steel := doc.Materials[0], doc.Materials[1]
+	if wood.Name != "wood" || steel.Name != "steel" {
+		t.Fatalf("names = %q, %q, want wood and steel", wood.Name, steel.Name)
+	}
+	if math.Abs(float64(steel.AlphaCutoff)-0.3) > 1e-6 || math.Abs(float64(steel.BaseColorFactor.W)-128.0/255) > 1e-5 {
+		t.Fatalf("steel alphaCutoff = %v, alpha = %v, want 0.3 and 128/255", steel.AlphaCutoff, steel.BaseColorFactor.W)
+	}
+
+	// -alpha wins over the alpha of a #RRGGBBAA colour.
+	out, _, err = SwapGLBMaterials(buildTestMatSwapGLB(t), MatSwapOptions{Color: "#ffffff80", Alpha: 1, HasAlpha: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if doc, err = gltf.Load(out, nil); err != nil {
+		t.Fatal(err)
+	}
+	if doc.Materials[0].BaseColorFactor.W != 1 {
+		t.Fatalf("alpha = %v, want -alpha's 1", doc.Materials[0].BaseColorFactor.W)
+	}
+
+	if _, _, err := SwapGLBMaterials(buildTestMatSwapGLB(t), MatSwapOptions{AlphaCutoff: 2, HasAlphaCutoff: true}); err == nil {
+		t.Fatal("expected an error for alpha-cutoff 2")
 	}
 }

@@ -1,6 +1,7 @@
 package authorbuild
 
 import (
+	"cmp"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
@@ -97,6 +98,11 @@ type MatSwapOptions struct {
 	HasDoubleSided      bool
 	AlphaMode           string
 	StripTextures       bool
+	// Rename gives the picked slots this name.
+	Rename string
+	// AlphaCutoff sets glTF alphaCutoff, the alpha below which mask mode discards, when HasAlphaCutoff.
+	AlphaCutoff    float64
+	HasAlphaCutoff bool
 }
 
 // HasAnyOverride reports whether at least one preset or direct PBR override is configured.
@@ -111,7 +117,9 @@ func (o MatSwapOptions) HasAnyOverride() bool {
 		o.HasEmissiveStrength ||
 		o.HasDoubleSided ||
 		strings.TrimSpace(o.AlphaMode) != "" ||
-		o.StripTextures
+		o.StripTextures ||
+		strings.TrimSpace(o.Rename) != "" ||
+		o.HasAlphaCutoff
 }
 
 // MatSwapState captures a material slot's PBR parameters for reporting.
@@ -143,6 +151,8 @@ type MatSwapReport struct {
 	Preset            string              `json:"preset,omitempty"`
 	SlotSelector      string              `json:"slotSelector,omitempty"`
 	Slots             []MatSwapSlotReport `json:"slots"`
+	// MaterialsCreated counts the materials EnsureGLBMaterial added to a GLB that had none.
+	MaterialsCreated int `json:"materialsCreated,omitempty"`
 	// Variants lists the KHR_materials_variants entries a -variant run added.
 	Variants []MatSwapVariantReport `json:"variants,omitempty"`
 }
@@ -331,9 +341,15 @@ func mswapApply(mats []map[string]json.RawMessage, opts MatSwapOptions) (MatSwap
 
 	var explicitColor, explicitTint, explicitEmissive [3]float64
 	if opts.Color != "" {
-		explicitColor, err = mswapParseHexLinear(opts.Color)
+		var alpha float64
+		var hasAlpha bool
+		explicitColor, alpha, hasAlpha, err = mswapParseHexLinearAlpha(opts.Color)
 		if err != nil {
 			return MatSwapReport{}, false, fmt.Errorf("matswap: -color: %w", err)
+		}
+		// The alpha of a #RRGGBBAA colour sets the base colour alpha unless -alpha does.
+		if hasAlpha && !opts.HasAlpha {
+			opts.Alpha, opts.HasAlpha = alpha, true
 		}
 	}
 	if opts.Tint != "" {
@@ -421,6 +437,9 @@ func mswapValidateOptions(opts *MatSwapOptions) error {
 	}
 	if opts.HasEmissiveStrength && (math.IsNaN(opts.EmissiveStrength) || math.IsInf(opts.EmissiveStrength, 0) || opts.EmissiveStrength < 0) {
 		return fmt.Errorf("matswap: emissive-strength must be >= 0, got %v", opts.EmissiveStrength)
+	}
+	if opts.HasAlphaCutoff && (math.IsNaN(opts.AlphaCutoff) || math.IsInf(opts.AlphaCutoff, 0) || opts.AlphaCutoff < 0 || opts.AlphaCutoff > 1) {
+		return fmt.Errorf("matswap: alpha-cutoff must be in [0, 1], got %v", opts.AlphaCutoff)
 	}
 	return nil
 }
@@ -988,6 +1007,20 @@ func mswapApplyToMaterial(
 		}
 		mat["doubleSided"] = b
 	}
+	if opts.HasAlphaCutoff {
+		b, err := json.Marshal(mswapRound6(opts.AlphaCutoff))
+		if err != nil {
+			return false, err
+		}
+		mat["alphaCutoff"] = b
+	}
+	if name := strings.TrimSpace(opts.Rename); name != "" {
+		b, err := json.Marshal(name)
+		if err != nil {
+			return false, err
+		}
+		mat["name"] = b
+	}
 
 	return usedEmissiveExt, nil
 }
@@ -1009,6 +1042,20 @@ func mswapEnsureExtensionUsed(doc map[string]json.RawMessage, ext string) error 
 	}
 	doc["extensionsUsed"] = b
 	return nil
+}
+
+// mswapParseHexLinearAlpha parses #RRGGBB or #RRGGBBAA into a linear colour, with the straight alpha of the second form.
+func mswapParseHexLinearAlpha(raw string) (rgb [3]float64, alpha float64, hasAlpha bool, err error) {
+	s := strings.TrimPrefix(strings.TrimSpace(raw), "#")
+	if len(s) != 8 {
+		rgb, err = mswapParseHexLinear(raw)
+		return rgb, 1, false, err
+	}
+	a, errA := strconv.ParseUint(s[6:8], 16, 8)
+	if rgb, err = mswapParseHexLinear(s[:6]); err != nil || errA != nil {
+		return [3]float64{}, 0, false, fmt.Errorf("invalid hex color %q (want #RRGGBB, #RRGGBBAA or RRGGBB)", raw)
+	}
+	return rgb, float64(a) / 255.0, true, nil
 }
 
 func mswapParseHexLinear(raw string) ([3]float64, error) {
@@ -1065,4 +1112,79 @@ func mswapClamp01(v float64) float64 {
 
 func mswapRound6(v float64) float64 {
 	return math.Round(v*1e6) / 1e6
+}
+
+// DefaultCreatedMaterialName names the material EnsureGLBMaterial adds when no name is given.
+const DefaultCreatedMaterialName = "material"
+
+// EnsureGLBMaterial gives a GLB without materials one, named name or DefaultCreatedMaterialName, and assigns it to every mesh primitive so that material overrides have a slot to change. A GLB that has materials comes back unchanged with created false.
+func EnsureGLBMaterial(glbBytes []byte, name string) (out []byte, created bool, err error) {
+	c, err := mswapUnpackGLB(glbBytes)
+	if err != nil {
+		return nil, false, fmt.Errorf("matswap: %w", err)
+	}
+	mats, err := mswapParseMaterials(c.doc)
+	if err != nil {
+		return nil, false, fmt.Errorf("matswap: %w", err)
+	}
+	if len(mats) > 0 {
+		return glbBytes, false, nil
+	}
+	name = cmp.Or(strings.TrimSpace(name), DefaultCreatedMaterialName)
+	rawName, err := json.Marshal(name)
+	if err != nil {
+		return nil, false, err
+	}
+	rawMats, err := json.Marshal([]map[string]json.RawMessage{{"name": rawName}})
+	if err != nil {
+		return nil, false, err
+	}
+	c.doc["materials"] = rawMats
+	if err := mswapBindMaterialToAllPrimitives(c.doc, 0); err != nil {
+		return nil, false, fmt.Errorf("matswap: bind created material: %w", err)
+	}
+	if out, err = mswapPackGLB(c); err != nil {
+		return nil, false, fmt.Errorf("matswap: %w", err)
+	}
+	return out, true, nil
+}
+
+// mswapBindMaterialToAllPrimitives sets the material of every primitive of every mesh in doc to matIndex.
+func mswapBindMaterialToAllPrimitives(doc map[string]json.RawMessage, matIndex int) error {
+	rawMeshes, ok := doc["meshes"]
+	if !ok || len(rawMeshes) == 0 {
+		return nil
+	}
+	var meshes []map[string]json.RawMessage
+	if err := json.Unmarshal(rawMeshes, &meshes); err != nil {
+		return fmt.Errorf("decode meshes: %w", err)
+	}
+	rawIdx, err := json.Marshal(matIndex)
+	if err != nil {
+		return err
+	}
+	for mi := range meshes {
+		rawPrims, ok := meshes[mi]["primitives"]
+		if !ok || len(rawPrims) == 0 {
+			continue
+		}
+		var prims []map[string]json.RawMessage
+		if err := json.Unmarshal(rawPrims, &prims); err != nil {
+			return fmt.Errorf("decode mesh %d primitives: %w", mi, err)
+		}
+		for pi := range prims {
+			prims[pi]["material"] = rawIdx
+		}
+		b, err := json.Marshal(prims)
+		if err != nil {
+			return err
+		}
+		meshes[mi]["primitives"] = b
+	}
+	b, err := json.Marshal(meshes)
+	if err != nil {
+		return err
+	}
+	doc["meshes"] = b
+	return nil
 }

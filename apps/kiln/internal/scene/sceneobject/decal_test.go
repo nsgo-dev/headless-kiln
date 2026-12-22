@@ -425,3 +425,43 @@ func TestDecalColorAlphaAndMissError(t *testing.T) {
 		t.Fatalf("expected error when decal rays miss target completely")
 	}
 }
+
+// MaxAngle keeps the decal off the steep sides of a cylinder, as the former kiln meshdecal -max-angle did.
+func TestDecalMaxAngleDropsSteepHits(t *testing.T) {
+	target := makeTestCylinderScene("barrel", 0.5, 1.2, 64)
+	opts := DecalOptions{
+		Pos:       [3]float64{0, 0, 1.5},
+		HasPos:    true,
+		Dir:       [3]float64{0, 0, -1},
+		HasDir:    true,
+		Size:      [2]float64{0.96, 0.4},
+		Subdiv:    16,
+		Depth:     1,
+		DecalOnly: true,
+	}
+	_, all, err := ProjectMeshDecal(target, opts)
+	if err != nil {
+		t.Fatalf("ProjectMeshDecal without max-angle: %v", err)
+	}
+	if all.AngleRejected != 0 {
+		t.Fatalf("without max-angle rejected %d hits, want 0", all.AngleRejected)
+	}
+	opts.MaxAngle = 45
+	out, rep, err := ProjectMeshDecal(target, opts)
+	if err != nil {
+		t.Fatalf("ProjectMeshDecal with max-angle: %v", err)
+	}
+	if rep.AngleRejected == 0 || rep.HitVertices+rep.AngleRejected != all.HitVertices || rep.Triangles >= all.Triangles {
+		t.Fatalf("max-angle 45 kept %d hits, rejected %d, %d triangles; without it %d hits, %d triangles", rep.HitVertices, rep.AngleRejected, rep.Triangles, all.HitVertices, all.Triangles)
+	}
+	minZ := math.Cos(45*math.Pi/180) - 1e-4
+	for i, n := range out.Built.Drawables[0].Parts[0].Mesh.Normals {
+		if float64(n.Z) < minZ {
+			t.Fatalf("vertex %d normal %v is more than 45 degrees from +Z", i, n)
+		}
+	}
+	opts.MaxAngle = 181
+	if _, _, err := ProjectMeshDecal(target, opts); err == nil {
+		t.Fatal("max-angle 181 was accepted")
+	}
+}

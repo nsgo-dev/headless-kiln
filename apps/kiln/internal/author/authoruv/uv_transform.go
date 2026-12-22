@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -38,6 +39,11 @@ type UVTransformOptions struct {
 	Normalize bool
 	// Margin is the uniform inset in [0, 0.5) applied when Normalize is true (default 0).
 	Margin float64
+	// Stretch makes Normalize fill [Margin, 1-Margin] on each axis on its own instead of preserving the aspect ratio.
+	Stretch bool
+	// HasMaterial restricts the transform to the primitives whose material index is MaterialIndex; the others keep their UVs.
+	HasMaterial   bool
+	MaterialIndex int
 	// Clamp clamps all UVs in the target channel into [0, 1].
 	Clamp bool
 	// SwapChannels swaps TEXCOORD_0 (UVs) and TEXCOORD_1 (UV2s) on every mesh primitive.
@@ -122,17 +128,20 @@ func ParseUVVec2(s string) ([2]float64, error) {
 type uvfxPartWork struct {
 	mesh *render3d.Mesh
 	uvs  [][2]float64
+	// lod marks a level of detail of a primitive: it follows the primitive's transform but stays out of the counts and bounds.
+	lod bool
 }
 
-// TransformBuiltUV applies composable UV transforms (flip, scale, rotate, offset, normalize,
-// clamp, channel swap, copy to UV2, and glTF tangent recomputation) to all mesh primitives in b
-// while preserving positions, normals, materials, vertex colors, skinning, and morph targets.
+// TransformBuiltUV applies composable UV transforms (flip, scale, rotate, offset, normalize, clamp, channel swap, copy to UV2, and glTF tangent recomputation) to all mesh primitives in b, or those of one material, and to their levels of detail, while preserving positions, normals, materials, vertex colors, skinning, and morph targets.
 func TransformBuiltUV(b *scenemodel.Built, opts UVTransformOptions) (UVTransformReport, error) {
 	if b == nil {
 		return UVTransformReport{}, errors.New("uvfix: nil built scene")
 	}
 	if opts.Channel != 0 && opts.Channel != 1 {
 		return UVTransformReport{}, fmt.Errorf("uvfix: channel must be 0 or 1, got %d", opts.Channel)
+	}
+	if opts.HasMaterial && opts.MaterialIndex < 0 {
+		return UVTransformReport{}, fmt.Errorf("uvfix: material index must be >= 0, got %d", opts.MaterialIndex)
 	}
 	scale := opts.Scale
 	if !opts.HasScale && scale[0] == 0 && scale[1] == 0 {
@@ -155,8 +164,8 @@ func TransformBuiltUV(b *scenemodel.Built, opts UVTransformOptions) (UVTransform
 	cosR, sinR := math.Cos(rad), math.Sin(rad)
 	hasOffset := opts.Offset[0] != 0 || opts.Offset[1] != 0
 
-	// Measure before-state on the target channel across all mesh parts.
-	beforeMin, beforeMax, outBefore, hasBefore := uvfxMeasureChannel(b, opts.Channel)
+	// Measure before-state on the target channel across the selected mesh parts.
+	beforeMin, beforeMax, outBefore, hasBefore := uvfxMeasureChannel(b, opts)
 
 	var (
 		worked      []uvfxPartWork
@@ -164,66 +173,90 @@ func TransformBuiltUV(b *scenemodel.Built, opts UVTransformOptions) (UVTransform
 		swappedAny  bool
 		copiedAny   bool
 		updatedVert int
+		// primaryMeshes are the selected primitives without their levels of detail, which the counts cover.
+		primaryMeshes []*render3d.Mesh
 	)
+
+	transform := func(target []math3d.Vec2) [][2]float64 {
+		uvs := make([][2]float64, len(target))
+		for i, tc := range target {
+			u, v := float64(tc.X), float64(tc.Y)
+			if hasScale {
+				u = (u-scalePivot[0])*scale[0] + scalePivot[0]
+				v = (v-scalePivot[1])*scale[1] + scalePivot[1]
+			}
+			if hasRot {
+				du := u - rotPivot[0]
+				dv := v - rotPivot[1]
+				u = du*cosR - dv*sinR + rotPivot[0]
+				v = du*sinR + dv*cosR + rotPivot[1]
+			}
+			if opts.FlipU {
+				u = 1.0 - u
+			}
+			if opts.FlipV {
+				v = 1.0 - v
+			}
+			if hasOffset {
+				u += opts.Offset[0]
+				v += opts.Offset[1]
+			}
+			uvs[i] = [2]float64{u, v}
+		}
+		return uvs
+	}
 
 	for _, d := range b.Drawables {
 		if d == nil {
 			continue
 		}
 		for pi := range d.Parts {
-			m := &d.Parts[pi].Mesh
-			nPos := len(m.Positions)
-			if nPos == 0 {
+			p := &d.Parts[pi]
+			if opts.HasMaterial && int(p.MaterialID) != opts.MaterialIndex {
 				continue
 			}
+			meshes := []*render3d.Mesh{&p.Mesh}
+			for li := range p.LODs {
+				meshes = append(meshes, &p.LODs[li].Mesh)
+			}
+			for mi, m := range meshes {
+				nPos := len(m.Positions)
+				if nPos == 0 {
+					continue
+				}
+				lod := mi > 0
 
-			if opts.SwapChannels {
-				if len(m.UVs) == nPos || len(m.UV2s) == nPos {
-					m.UVs, m.UV2s = m.UV2s, m.UVs
-					swappedAny = true
+				if opts.SwapChannels {
+					if len(m.UVs) == nPos || len(m.UV2s) == nPos {
+						m.UVs, m.UV2s = m.UV2s, m.UVs
+						swappedAny = swappedAny || !lod
+					}
+				}
+
+				target := uvfxChannelSlice(m, opts.Channel)
+				if len(target) == nPos {
+					worked = append(worked, uvfxPartWork{mesh: m, uvs: transform(target), lod: lod})
+					if !lod {
+						updatedVert += nPos
+					}
+				}
+				allMeshes = append(allMeshes, m)
+				if !lod {
+					primaryMeshes = append(primaryMeshes, m)
 				}
 			}
-
-			target := uvfxChannelSlice(m, opts.Channel)
-			if len(target) == nPos {
-				uvs := make([][2]float64, nPos)
-				for i, tc := range target {
-					u, v := float64(tc.X), float64(tc.Y)
-					if hasScale {
-						u = (u-scalePivot[0])*scale[0] + scalePivot[0]
-						v = (v-scalePivot[1])*scale[1] + scalePivot[1]
-					}
-					if hasRot {
-						du := u - rotPivot[0]
-						dv := v - rotPivot[1]
-						u = du*cosR - dv*sinR + rotPivot[0]
-						v = du*sinR + dv*cosR + rotPivot[1]
-					}
-					if opts.FlipU {
-						u = 1.0 - u
-					}
-					if opts.FlipV {
-						v = 1.0 - v
-					}
-					if hasOffset {
-						u += opts.Offset[0]
-						v += opts.Offset[1]
-					}
-					uvs[i] = [2]float64{u, v}
-				}
-				worked = append(worked, uvfxPartWork{mesh: m, uvs: uvs})
-				updatedVert += nPos
-			}
-			allMeshes = append(allMeshes, m)
 		}
 	}
 
-	if len(worked) == 0 && !swappedAny {
+	if !slices.ContainsFunc(worked, func(w uvfxPartWork) bool { return !w.lod }) && !swappedAny {
+		if opts.HasMaterial {
+			return UVTransformReport{}, fmt.Errorf("uvfix: no mesh vertices with UV channel %d and material %d found", opts.Channel, opts.MaterialIndex)
+		}
 		return UVTransformReport{}, fmt.Errorf("uvfix: no mesh vertices with UV channel %d found", opts.Channel)
 	}
 
 	if opts.Normalize && len(worked) > 0 {
-		uvfxNormalizeWorked(worked, opts.Margin)
+		uvfxNormalizeWorked(worked, opts.Margin, opts.Stretch)
 	}
 
 	// Write back transformed UVs (applying Clamp if requested).
@@ -260,7 +293,7 @@ func TransformBuiltUV(b *scenemodel.Built, opts UVTransformOptions) (UVTransform
 			}
 		}
 		if updatedVert == 0 && copiedAny {
-			for _, m := range allMeshes {
+			for _, m := range primaryMeshes {
 				if len(m.UV2s) == len(m.Positions) {
 					updatedVert += len(m.UV2s)
 				}
@@ -276,7 +309,7 @@ func TransformBuiltUV(b *scenemodel.Built, opts UVTransformOptions) (UVTransform
 		}
 	}
 
-	afterMin, afterMax, outAfter, hasAfter := uvfxMeasureChannel(b, opts.Channel)
+	afterMin, afterMax, outAfter, hasAfter := uvfxMeasureChannel(b, opts)
 
 	rep := UVTransformReport{
 		Channel:         opts.Channel,
@@ -326,7 +359,7 @@ func uvfxChannelSlice(m *render3d.Mesh, channel int) []math3d.Vec2 {
 	return m.UVs
 }
 
-func uvfxMeasureChannel(b *scenemodel.Built, channel int) (minB, maxB [2]float64, outOfUnit int, ok bool) {
+func uvfxMeasureChannel(b *scenemodel.Built, opts UVTransformOptions) (minB, maxB [2]float64, outOfUnit int, ok bool) {
 	minU, minV := math.Inf(1), math.Inf(1)
 	maxU, maxV := math.Inf(-1), math.Inf(-1)
 	for _, d := range b.Drawables {
@@ -334,12 +367,15 @@ func uvfxMeasureChannel(b *scenemodel.Built, channel int) (minB, maxB [2]float64
 			continue
 		}
 		for pi := range d.Parts {
+			if opts.HasMaterial && int(d.Parts[pi].MaterialID) != opts.MaterialIndex {
+				continue
+			}
 			m := &d.Parts[pi].Mesh
 			nPos := len(m.Positions)
 			if nPos == 0 {
 				continue
 			}
-			sl := uvfxChannelSlice(m, channel)
+			sl := uvfxChannelSlice(m, opts.Channel)
 			if len(sl) != nPos {
 				continue
 			}
@@ -370,10 +406,14 @@ func uvfxMeasureChannel(b *scenemodel.Built, channel int) (minB, maxB [2]float64
 	return [2]float64{minU, minV}, [2]float64{maxU, maxV}, outOfUnit, true
 }
 
-func uvfxNormalizeWorked(worked []uvfxPartWork, margin float64) {
+// uvfxNormalizeWorked remaps the UVs of the selected primitives into [margin, 1-margin], uniformly unless stretch, measuring the bounds on the primitives and moving their levels of detail with them.
+func uvfxNormalizeWorked(worked []uvfxPartWork, margin float64, stretch bool) {
 	minU, minV := math.Inf(1), math.Inf(1)
 	maxU, maxV := math.Inf(-1), math.Inf(-1)
 	for _, w := range worked {
+		if w.lod {
+			continue
+		}
 		for _, uv := range w.uvs {
 			if uv[0] < minU {
 				minU = uv[0]
@@ -389,6 +429,9 @@ func uvfxNormalizeWorked(worked []uvfxPartWork, margin float64) {
 			}
 		}
 	}
+	if math.IsInf(minU, 1) {
+		return
+	}
 	spanU := maxU - minU
 	spanV := maxV - minV
 	maxSpan := max(spanU, spanV)
@@ -397,11 +440,20 @@ func uvfxNormalizeWorked(worked []uvfxPartWork, margin float64) {
 	for wi := range worked {
 		for i, uv := range worked[wi].uvs {
 			var nu, nv float64
-			if maxSpan > 1e-12 {
+			switch {
+			case stretch:
+				nu, nv = 0.5, 0.5
+				if spanU > 1e-12 {
+					nu = margin + (uv[0]-minU)*avail/spanU
+				}
+				if spanV > 1e-12 {
+					nv = margin + (uv[1]-minV)*avail/spanV
+				}
+			case maxSpan > 1e-12:
 				s := avail / maxSpan
 				nu = margin + (uv[0]-minU)*s
 				nv = margin + (uv[1]-minV)*s
-			} else {
+			default:
 				nu = 0.5
 				nv = 0.5
 			}

@@ -38,6 +38,7 @@ func defineDecal(a *App, fs *flag.FlagSet) func([]string) error {
 		subdiv    int
 		offset    float64
 		depth     float64
+		maxAngle  float64
 		texPath   string
 		colorHex  string
 		name      string
@@ -54,6 +55,7 @@ func defineDecal(a *App, fs *flag.FlagSet) func([]string) error {
 	fs.IntVar(&subdiv, "subdiv", sceneobject.DefaultDecalSubdiv, fmt.Sprintf("grid subdivision `N` producing an NxN quad grid (1-%d)", sceneobject.MaxDecalSubdiv))
 	fs.Float64Var(&offset, "offset", sceneobject.DefaultDecalOffset, "surface lift along the interpolated target normal in `metres` to prevent Z-fighting")
 	fs.Float64Var(&depth, "depth", 0, "maximum distance in `metres` from the hit plane before clipping overhang (0 = auto max(w,h))")
+	fs.Float64Var(&maxAngle, "max-angle", 0, "drop grid points whose surface normal turns more than this many `degrees` (0-180) from the reversed projection direction, keeping the decal off steep and back faces (0 = no limit)")
 	fs.StringVar(&texPath, "texture", "", "PNG or JPEG decal sticker texture `file` (uses alpha blend)")
 	fs.StringVar(&colorHex, "color", "", "sRGB decal base color `#rrggbb` or `#rrggbbaa`")
 	fs.StringVar(&name, "name", "decal", "node and material `name` for the decal part")
@@ -83,6 +85,9 @@ func defineDecal(a *App, fs *flag.FlagSet) func([]string) error {
 		if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < 0 {
 			return clicore.Usagef("-depth must be finite and >= 0, got %v", depth)
 		}
+		if math.IsNaN(maxAngle) || maxAngle < 0 || maxAngle > 180 {
+			return clicore.Usagef("-max-angle must be in [0, 180], got %v", maxAngle)
+		}
 		if err := sceneexportglb.ValidateDepthLayer(layer); err != nil {
 			return clicore.Usagef("-depth-layer %v", err)
 		}
@@ -101,6 +106,7 @@ func defineDecal(a *App, fs *flag.FlagSet) func([]string) error {
 			Offset:      offset,
 			OffsetSet:   true,
 			Depth:       depth,
+			MaxAngle:    maxAngle,
 			TexturePath: strings.TrimSpace(texPath),
 			ColorHex:    strings.TrimSpace(colorHex),
 			DecalOnly:   decalOnly,

@@ -348,3 +348,65 @@ func TestUVTransformByteDeterminism(t *testing.T) {
 		t.Fatalf("GLB output is not byte-deterministic (len %d vs %d)", len(a), len(b))
 	}
 }
+
+// TestUVTransformStretchNormalize fills each axis on its own when Stretch is set, as the former kiln meshuvtransform -keep-aspect=false and kiln uvxform -normalize did.
+func TestUVTransformStretchNormalize(t *testing.T) {
+	orig := []math3d.Vec2{{X: 0, Y: 0}, {X: 2, Y: 0}, {X: 2, Y: 0.5}, {X: 0, Y: 0.5}}
+	b := uvfxTestQuadBuilt(orig, nil)
+	if _, err := TransformBuiltUV(b, UVTransformOptions{Normalize: true, Margin: 0.1, Stretch: true}); err != nil {
+		t.Fatal(err)
+	}
+	want := []math3d.Vec2{{X: 0.1, Y: 0.1}, {X: 0.9, Y: 0.1}, {X: 0.9, Y: 0.9}, {X: 0.1, Y: 0.9}}
+	for i, got := range b.Drawables[0].Parts[0].Mesh.UVs {
+		if !uvfxNear(float64(got.X), float64(want[i].X), 1e-6) || !uvfxNear(float64(got.Y), float64(want[i].Y), 1e-6) {
+			t.Fatalf("UV %d = %v, want %v", i, got, want[i])
+		}
+	}
+
+	// Without Stretch the aspect ratio holds: V spans a quarter of U.
+	b = uvfxTestQuadBuilt(orig, nil)
+	if _, err := TransformBuiltUV(b, UVTransformOptions{Normalize: true, Margin: 0.1}); err != nil {
+		t.Fatal(err)
+	}
+	if got := b.Drawables[0].Parts[0].Mesh.UVs[2]; !uvfxNear(float64(got.X), 0.9, 1e-6) || !uvfxNear(float64(got.Y), 0.3, 1e-6) {
+		t.Fatalf("aspect-preserving UV 2 = %v, want (0.9, 0.3)", got)
+	}
+}
+
+// TestUVTransformMaterialAndLODs transforms only the primitives of one material, together with their levels of detail.
+func TestUVTransformMaterialAndLODs(t *testing.T) {
+	orig := []math3d.Vec2{{X: 0.1, Y: 0.2}, {X: 0.9, Y: 0.2}, {X: 0.9, Y: 0.8}, {X: 0.1, Y: 0.8}}
+	b := uvfxTestQuadBuilt(orig, nil)
+	other := b.Drawables[0].Parts[0]
+	other.MaterialID = 2
+	other.Mesh.UVs = append([]math3d.Vec2(nil), orig...)
+	b.Drawables[0].Parts = append(b.Drawables[0].Parts, other)
+	lod := b.Drawables[0].Parts[0].Mesh
+	lod.UVs = append([]math3d.Vec2(nil), orig...)
+	// Level 0 shares the primitive's arrays, as scenemodel builds it, so it must not be flipped twice.
+	b.Drawables[0].Parts[0].LODs = []scenemodel.PartLOD{{Mesh: b.Drawables[0].Parts[0].Mesh}, {Mesh: lod}}
+
+	rep, err := TransformBuiltUV(b, UVTransformOptions{FlipV: true, HasMaterial: true, MaterialIndex: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.VerticesUpdated != 4 {
+		t.Fatalf("VerticesUpdated = %d, want the 4 of the material 1 primitive", rep.VerticesUpdated)
+	}
+	parts := b.Drawables[0].Parts
+	for i := range orig {
+		if got := parts[0].Mesh.UVs[i].Y; !uvfxNear(float64(got), 1-float64(orig[i].Y), 1e-6) {
+			t.Fatalf("material 1 V %d = %v, want %v", i, got, 1-orig[i].Y)
+		}
+		if got := parts[0].LODs[1].Mesh.UVs[i].Y; !uvfxNear(float64(got), 1-float64(orig[i].Y), 1e-6) {
+			t.Fatalf("material 1 LOD V %d = %v, want it flipped with its primitive", i, got)
+		}
+		if got := parts[1].Mesh.UVs[i]; got != orig[i] {
+			t.Fatalf("material 2 UV %d = %v, want it untouched", i, got)
+		}
+	}
+
+	if _, err := TransformBuiltUV(uvfxTestQuadBuilt(orig, nil), UVTransformOptions{FlipV: true, HasMaterial: true, MaterialIndex: 7}); err == nil {
+		t.Fatal("expected an error for a material no primitive uses")
+	}
+}

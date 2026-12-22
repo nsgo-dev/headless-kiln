@@ -145,3 +145,52 @@ func TestMatSwapCLIValidationErrors(t *testing.T) {
 		})
 	}
 }
+
+// TestMatSwapCLIRenameAndAlphaCutoff covers the flags that came from the former kiln meshmatassign: -rename, -alpha-cutoff and -create, which leaves a GLB with materials as it is.
+func TestMatSwapCLIRenameAndAlphaCutoff(t *testing.T) {
+	dir := t.TempDir()
+	inPath := clitest2.WriteMultiSlotTestGLB(t, dir)
+	outPath := filepath.Join(dir, "glass.glb")
+
+	var out, errOut bytes.Buffer
+	code := cliassetgraph.Run([]string{"matswap", inPath, "-slot", "Visor", "-rename", "Glass", "-alpha-mode", "mask", "-alpha-cutoff", "0.25", "-create", "-o", outPath, "-json"}, nil, &out, &errOut)
+	if code != clicore.ExitOK {
+		t.Fatalf("matswap -rename -alpha-cutoff exit=%d stderr=%s", code, errOut.String())
+	}
+	var doc clipose.MatswapResult
+	if err := json.Unmarshal(out.Bytes(), &doc); err != nil {
+		t.Fatalf("unmarshal json: %v", err)
+	}
+	if doc.MaterialsModified != 1 || doc.MaterialsCreated != 0 {
+		t.Fatalf("modified %d, created %d, want 1 and none", doc.MaterialsModified, doc.MaterialsCreated)
+	}
+	raw, err := os.ReadFile(outPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gd, err := gltf.Load(raw, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, m := range gd.Materials {
+		names = append(names, m.Name)
+		if m.Name == "Glass" && math.Abs(float64(m.AlphaCutoff)-0.25) > 1e-6 {
+			t.Errorf("Glass alphaCutoff = %v, want 0.25", m.AlphaCutoff)
+		}
+	}
+	if strings.Join(names, ",") != "Armor,Glass" {
+		t.Fatalf("material names = %v, want Armor and Glass", names)
+	}
+
+	for _, args := range [][]string{
+		{"matswap", inPath, "-list", "-create"},
+		{"matswap", inPath, "-alpha-cutoff", "1.5", "-o", outPath},
+	} {
+		out.Reset()
+		errOut.Reset()
+		if code := cliassetgraph.Run(args, nil, &out, &errOut); code != clicore.ExitUsage {
+			t.Errorf("%v exit=%d, want usage; stderr=%s", args, code, errOut.String())
+		}
+	}
+}
