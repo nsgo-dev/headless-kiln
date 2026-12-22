@@ -16,6 +16,8 @@ type State struct {
 	sc       *Scene
 	ids      map[*Block]any
 	seen     map[string]bool
+	// set holds the driver curves Evaluate evaluated.
+	set map[*FCurve]bool
 }
 
 // ObjectState is one object's values at a frame. Moved, PoseMoved and KeysMoved say what animation or drivers set.
@@ -31,7 +33,7 @@ type ObjectState struct {
 
 // Evaluate works out the scene's animated values at frame: each object's and shape keys' animation layers (AnimData.Layers) set over their own values bottom first, each replacing what it keys in proportion to its influence (a layer that adds, subtracts, multiplies or combines is set in full), then their drivers, evaluated over the result in a few passes so a driver reading another driven value sees it.
 func (sc *Scene) Evaluate(frame float64) *State {
-	st := &State{Frame: frame, Objects: map[*Object]*ObjectState{}, sc: sc, ids: map[*Block]any{}, seen: map[string]bool{}}
+	st := &State{Frame: frame, Objects: map[*Object]*ObjectState{}, sc: sc, ids: map[*Block]any{}, seen: map[string]bool{}, set: map[*FCurve]bool{}}
 	if sc.Value.Valid() {
 		st.ids[sc.Value.block] = sc
 	}
@@ -176,6 +178,7 @@ func (st *State) drive(o *Object, os *ObjectState, c *FCurve, keys bool) {
 	if len(c.Keys) > 0 || len(c.Samples) > 0 || len(c.Modifiers) > 0 {
 		v = c.Eval(v)
 	}
+	st.set[c] = true
 	if keys {
 		if name, ok := keyBlockValue(c.Path); ok {
 			os.Keys[name], os.KeysMoved = v, true
@@ -207,6 +210,47 @@ func (st *State) drive(o *Object, os *ObjectState, c *FCurve, keys bool) {
 		}
 	}
 	st.problem(o.Name, "the driven property %s[%d] is not set", c.Path, c.Index)
+}
+
+// Driven copies the values o's drivers set at the state onto t, pose and keys, each left alone when nil: the transform channels they drive on t, the pose bones' channels on pose (a bone missing from pose starting at its state) and the shape key values on keys. It reports whether it set any.
+func (st *State) Driven(o *Object, t *Transform, pose map[string]Transform, keys map[string]float64) bool {
+	os := st.Objects[o]
+	if os == nil {
+		return false
+	}
+	set := false
+	if o.Anim != nil {
+		for _, c := range o.Anim.Drivers {
+			owner, prop, ok := splitPath(c.Path)
+			if !st.set[c] || !ok || transformChannels[prop] == nil || c.Index < 0 {
+				continue
+			}
+			switch {
+			case owner == (pathOwner{}) && t != nil:
+				if src, dst := transformChannels[prop](&os.Transform), transformChannels[prop](t); c.Index < len(dst) {
+					dst[c.Index], set = src[c.Index], true
+				}
+			case owner.kind == "pose.bones" && pose != nil:
+				p, found := pose[owner.name]
+				if !found {
+					p = os.Pose[owner.name]
+				}
+				from := os.Pose[owner.name]
+				if src, dst := transformChannels[prop](&from), transformChannels[prop](&p); c.Index < len(dst) {
+					dst[c.Index], set = src[c.Index], true
+					pose[owner.name] = p
+				}
+			}
+		}
+	}
+	if o.Mesh != nil && o.Mesh.KeyAnim != nil && keys != nil {
+		for _, c := range o.Mesh.KeyAnim.Drivers {
+			if name, ok := keyBlockValue(c.Path); ok && st.set[c] {
+				keys[name], set = os.Keys[name], true
+			}
+		}
+	}
+	return set
 }
 
 // keyBlockValue returns the shape key a path such as key_blocks["Smile"].value names.
