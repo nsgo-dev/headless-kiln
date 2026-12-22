@@ -50,7 +50,7 @@ type Object struct {
 	ParentBone string
 	// Local is the transform relative to the parent, Blender's parent inverse included; World the object's world transform, in Blender's Z-up frame.
 	Local, World Mat4
-	// Transform is the object's own location, rotation and scale, which Local is ParentInverse times, and what its actions animate.
+	// Transform is the object's own location, rotation and scale, which Local is ParentInverse times, and what its actions animate; for an object parented to vertices ParentInverse includes the vertices' frame in the parent.
 	Transform     Transform
 	ParentInverse Mat4
 	// Anim is what animates the object: its action and NLA tracks.
@@ -63,6 +63,10 @@ type Object struct {
 	Light    *Light
 	// Instance is the collection an empty instances, nil for none.
 	Instance *Collection
+	// Duplis are the copies of its children a mesh object instances on its vertices or faces; InstancedBy is the object whose copies stand for this one, which Blender then hides where it is, and HideInstancer says the instancing object itself is hidden in renders.
+	Duplis        []Dupli
+	InstancedBy   *Object
+	HideInstancer bool
 	// Skeleton is the armature object an Armature modifier, or an armature parent of the old skeletal kind, deforms the object's mesh with.
 	Skeleton *Object
 	// Modifiers lists the object's modifiers in stack order, the Armature modifier included.
@@ -73,6 +77,8 @@ type Object struct {
 	Materials []*Material
 	// Value views the object's struct, for what Read does not take out.
 	Value Value
+	// parentVerts are the parent's vertices a vertex parent names, one or three.
+	parentVerts []int32
 }
 
 // Collection is a collection an empty instances: its objects, each after its parent, placed at the empty's world transform times a move by -Offset times their own world transform.
@@ -201,6 +207,8 @@ type Bone struct {
 	Length float64
 	// Deform is false for a bone set not to deform.
 	Deform bool
+	// Relative is the bone's relative parenting: an object parented to it follows how the pose moves the bone from its rest, rather than the bone itself.
+	Relative bool
 }
 
 // Read parses a .blend file and takes out its active scene.
@@ -341,6 +349,7 @@ func (f *File) SceneOptions(opts Options) (*Scene, error) {
 	for _, o := range r.refs {
 		r.world(o, map[*Object]bool{})
 	}
+	r.duplis(ordered)
 	// Reading an instanced collection's objects may find more instancers, which the loop takes in turn.
 	for i := 0; i < len(r.instancers); i++ {
 		r.instance(r.instancers[i])
@@ -579,11 +588,23 @@ func (r *reader) local(o *Object, v Value) {
 		o.ParentInverse = mat4From(v.Floats("parentinv"))
 		o.Local = o.ParentInverse.Mul(o.Local)
 		switch pt := v.Int("partype") & 15; pt {
-		case parObject, parSkel:
+		case parObject:
+			// A curve with Path Animation on (Curve.use_path, bit 3 of its flag) moves its children along its path by its evaluation time.
+			if o.Parent.Type == "curve" && o.Parent.Value.Get("data").Int("flag")&(1<<3) != 0 {
+				r.warn("parent", o.Name, "the curve parent %s moves its children along its path, which is not evaluated; the object follows the curve object%s", o.Parent.Name, keepGLTF)
+			}
+		case parSkel:
+			if o.Parent.Type == "lattice" {
+				r.warn("parent", o.Name, "the lattice parent %s's deformation is not evaluated; the object follows the lattice object%s", o.Parent.Name, keepGLTF)
+			}
 		case parBone:
 			o.ParentBone = v.String("parsubstr")
 		case parVert1, parVert3:
-			r.warn("parent", o.Name, "the object is parented to vertices of %s; it follows the parent object instead", o.Parent.Name)
+			o.parentVerts = []int32{int32(v.Int("par1"))}
+			if pt == parVert3 {
+				o.parentVerts = append(o.parentVerts, int32(v.Int("par2")), int32(v.Int("par3")))
+			}
+			r.beforeModifiers(o.Parent, "objects parented to its vertices are placed on its mesh")
 		default:
 			r.warn("parent", o.Name, "parent type %d is read as an object parent", pt)
 		}
@@ -598,18 +619,38 @@ func (r *reader) world(o *Object, busy map[*Object]bool) Mat4 {
 	}
 	busy[o] = true
 	pw := r.world(o.Parent, busy)
+	if o.parentVerts != nil {
+		vp, ok := vertexParent(o.Parent, o.parentVerts)
+		inv, invertible := pw.Inverse()
+		switch {
+		case !ok:
+			r.warn("parent", o.Name, "the parent vertices %v are not in %s's mesh; the object follows the parent object", o.parentVerts, o.Parent.Name)
+		case !invertible:
+			r.warn("parent", o.Name, "the parent %s's transform has no inverse; the object follows the parent object instead of its vertices", o.Parent.Name)
+		default:
+			// The vertices' frame relative to the parent joins the parent inverse, so Local stays relative to the parent.
+			rel := inv.Mul(vp)
+			o.ParentInverse = rel.Mul(o.ParentInverse)
+			o.Local = rel.Mul(o.Local)
+		}
+		o.parentVerts = nil
+	}
 	if o.ParentBone != "" && o.Parent.Armature != nil {
 		found := false
 		for _, b := range o.Parent.Armature.Bones {
 			if b.Name != o.ParentBone {
 				continue
 			}
+			found = true
+			if b.Relative {
+				// In rest pose the bone has not moved, so a relatively parented object follows the armature alone.
+				break
+			}
 			bm := b.Rest
 			bm[12] += bm[4] * b.Length
 			bm[13] += bm[5] * b.Length
 			bm[14] += bm[6] * b.Length
 			pw = pw.Mul(bm)
-			found = true
 			break
 		}
 		if !found {
@@ -682,7 +723,8 @@ func (r *reader) armature(v Value) *Armature {
 	var walk func(list []Value, parent *Bone)
 	walk = func(list []Value, parent *Bone) {
 		for _, bv := range list {
-			b := &Bone{Name: bv.String("name"), Parent: parent, Rest: mat4From(bv.Floats("arm_mat")), Length: bv.Float("length"), Deform: bv.Int("flag")&(1<<22) == 0}
+			flag := bv.Int("flag")
+			b := &Bone{Name: bv.String("name"), Parent: parent, Rest: mat4From(bv.Floats("arm_mat")), Length: bv.Float("length"), Deform: flag&(1<<22) == 0, Relative: flag&(1<<23) != 0}
 			h, t := bv.Floats("arm_head"), bv.Floats("arm_tail")
 			b.Head = [3]float64{at(h, 0), at(h, 1), at(h, 2)}
 			b.Tail = [3]float64{at(t, 0), at(t, 1), at(t, 2)}
