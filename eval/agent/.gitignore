@@ -1,0 +1,2 @@
+# Agent eval binaries and run outputs stay out of the repository.
+__pycache__/
