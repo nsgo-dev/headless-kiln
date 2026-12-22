@@ -74,6 +74,8 @@ type Object struct {
 	// Speaker and LightProbe are a speaker's or light probe's data.
 	Speaker    *Speaker
 	LightProbe *LightProbe
+	// Volume is a volume object's data.
+	Volume *Volume
 	// PointCloud is a point cloud's points.
 	PointCloud *PointCloud
 	// Instance is the collection an empty instances, nil for none.
@@ -936,6 +938,33 @@ func init() {
 			o.LightProbe = readLightProbe(data)
 		}
 	}
+	objectReaders["volume"] = func(r *reader, o *Object, data Value) {
+		if !data.Valid() {
+			return
+		}
+		o.Volume = &Volume{Name: data.IDName(), File: data.f.mainPath(data.String("filepath")), Packed: data.Ptr("packedfile") != 0, Sequence: data.Int("is_sequence") != 0, Value: data}
+		for _, p := range r.f.Pointers(data.Deref("mat")) {
+			var mat *Material
+			if b := r.f.ResolveID(p); b != nil {
+				mat = r.material(r.f.View(b))
+			}
+			o.Volume.Materials = append(o.Volume.Materials, mat)
+		}
+		if n := int(data.Int("totcol")); len(o.Volume.Materials) > n {
+			o.Volume.Materials = o.Volume.Materials[:n]
+		}
+		o.Materials = r.slots(o.Value, o.Volume.Materials)
+	}
+}
+
+// Volume is a volume object's data: the OpenVDB file its grids are read from, by its path as Blender saved it (// standing for the .blend's directory), packed in the .blend or not, one file of a numbered sequence or not, and its material slots. Read does not read the grids.
+type Volume struct {
+	Name      string
+	File      string
+	Packed    bool
+	Sequence  bool
+	Materials []*Material
+	Value     Value
 }
 
 func (r *reader) speaker(v Value) *Speaker {
