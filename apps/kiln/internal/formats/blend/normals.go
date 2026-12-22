@@ -2,11 +2,14 @@ package blend
 
 // Corner normals as Blender shades a mesh. This file was written from the Blender manual (Modeling > Meshes > Structure > Normals, Smooth Shading, Auto Smooth and Custom Split Normals) and from Blender's observed behaviour through its Python API, without reference to Blender's source code.
 //
-// A corner of a flat face takes the face's normal. The corners of smooth faces around a vertex are grouped into fans: two corners at a vertex share a fan when their faces meet at an edge of that vertex that does not split shading. Each fan takes the average of its faces' normals weighted by the angle each face makes at the vertex. An edge splits shading when it is on the boundary, is used by more than two faces, is used twice in the same direction (the faces disagree about which way they face), borders a flat face, is marked sharp, or, under the auto smooth of Blender before 4.1, has faces further apart than the auto smooth angle. Before 4.1 a mesh without auto smooth ignores sharp edges and custom normals and shades every smooth corner with its vertex's normal.
+// A mesh with no flat face, no sharp edge and no custom normals shades every corner with its vertex's normal: its faces' normals weighted by the angle each makes at the vertex, whatever the topology around it. Otherwise a corner of a flat face takes the face's normal. The corners of smooth faces around a vertex are grouped into fans: two corners at a vertex share a fan when their faces meet at an edge of that vertex that does not split shading. Each fan takes the average of its faces' normals weighted by the angle each face makes at the vertex. An edge splits shading when it is on the boundary, is used by more than two faces, is used twice in the same direction (the faces disagree about which way they face), borders a flat face, is marked sharp, or, under the auto smooth of Blender before 4.1, has faces further apart than the auto smooth angle. Before 4.1 a mesh without auto smooth ignores sharp edges and custom normals and shades every smooth corner with its vertex's normal.
 //
 // A custom normal is stored per corner as two 16-bit numbers relative to its fan, which Blender's Python API lets one observe by setting normals and reading the custom_normal attribute back. The fan's own normal is the pole; the first fan edge (the one leaving the fan's first corner, which for an open fan is its boundary edge on that side) is the zero of the azimuth, measured counterclockwise about the pole. The first number scales the polar angle: from 0 to 1 it runs from the pole to the mean angle between the pole and the fan's edges, and from -1 back towards 0 it runs on from that angle towards a full turn. The second scales the azimuth: from 0 to 1 it runs counterclockwise over the fan's span (a full turn for a closed fan), and from 0 to -1 clockwise over what the span leaves of a full turn.
 
-import "math"
+import (
+	"math"
+	"slices"
+)
 
 func sub3(a, b [3]float64) [3]float64           { return [3]float64{a[0] - b[0], a[1] - b[1], a[2] - b[2]} }
 func add3(a, b [3]float64) [3]float64           { return [3]float64{a[0] + b[0], a[1] + b[1], a[2] + b[2]} }
@@ -17,9 +20,8 @@ func cross3(a, b [3]float64) [3]float64 {
 	return [3]float64{a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0]}
 }
 
-// norm3 normalises a, returning zero for a zero vector as Blender's normalize does, so a degenerate face or edge weighs nothing.
+// norm3 normalises a, returning zero for a vector too short to have a direction in single precision, so a degenerate face or edge weighs nothing.
 func norm3(a [3]float64) [3]float64 {
-	// Blender's single-precision normalize gives zero below this squared length.
 	d := dot3(a, a)
 	if d <= 1e-35 {
 		return [3]float64{}
@@ -212,8 +214,8 @@ func (m *Mesh) CornerNormals(version int) [][3]float32 {
 		return out
 	}
 	var normals [][3]float64
-	if !modern && !m.AutoSmooth {
-		normals = m.legacySmoothNormals()
+	if (!modern && !m.AutoSmooth) || (modern && !m.splitsShading()) {
+		normals = m.vertexShading()
 	} else {
 		angle := 0.0
 		if !modern {
@@ -231,8 +233,13 @@ func (m *Mesh) CornerNormals(version int) [][3]float32 {
 	return out
 }
 
-// legacySmoothNormals shades the corners of a mesh from before 4.1 without auto smooth: a flat face's corners with the face's normal, every other corner with its vertex's.
-func (m *Mesh) legacySmoothNormals() [][3]float64 {
+// splitsShading reports whether anything in the mesh splits its shading: a flat face, a sharp edge or custom normals stored in fan space.
+func (m *Mesh) splitsShading() bool {
+	return slices.Contains(m.SharpFaces, true) || slices.Contains(m.SharpEdges, true) || len(m.CustomNormalData) == len(m.CornerVerts)
+}
+
+// vertexShading shades a flat face's corners with the face's normal and every other corner with its vertex's, as Blender does for a mesh from before 4.1 without auto smooth and for a later mesh with nothing that splits its shading.
+func (m *Mesh) vertexShading() [][3]float64 {
 	vn := m.vertexNormals()
 	out := make([][3]float64, len(m.CornerVerts))
 	for f := range m.Faces() {
