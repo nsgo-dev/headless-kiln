@@ -14,7 +14,6 @@ var Commands = []*clikit.Command{
 	MeshoilrigCommand,
 	MesholivepressCommand,
 	MeshoperatingtableCommand,
-	MeshoptimizeCommand,
 	MeshorganCommand,
 	MeshorganpipeCommand,
 	MeshorreryCommand,

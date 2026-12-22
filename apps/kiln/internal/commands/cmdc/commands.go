@@ -21,7 +21,6 @@ var Commands = []*clikit.Command{
 	ClinicCommand,
 	ClocktowerCommand,
 	CloudCommand,
-	ColliderCommand,
 	ColosseumCommand,
 	CoralCommand,
 	CourtroomCommand,
