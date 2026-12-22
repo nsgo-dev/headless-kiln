@@ -228,7 +228,7 @@ func AddOutputFlags(fs *flag.FlagSet) *OutputFlags {
 	fs.IntVar(&o.Spp, "spp", 64, fmt.Sprintf("path tracer samples per pixel `N` (1-%d; needs -renderer pathtrace)", lightbake.MaxCameraSamples))
 	fs.IntVar(&o.Bounces, "bounces", 3, fmt.Sprintf("path tracer indirect bounces `N` (0-%d; needs -renderer pathtrace)", lightbake.MaxCameraBounces))
 	fs.Uint64Var(&o.Seed, "seed", 1, "path tracer deterministic random `seed` (positive; needs -renderer pathtrace)")
-	fs.BoolVar(&o.denoise, "denoise", false, "apply a deterministic denoiser guided by geometry buffers (needs -renderer pathtrace)")
+	fs.BoolVar(&o.denoise, "denoise", false, "apply a denoiser guided by geometry buffers (needs -renderer pathtrace): on the GPU under -device gpu, or auto where there is one, and deterministically on the CPU under -device cpu")
 	fs.BoolVar(&o.denoiseAlbedo, "denoise-albedo", true, "demodulate surface albedo before denoising and remodulate afterward to preserve crisp texture detail (default true; needs -denoise)")
 	fs.StringVar(&o.denoiseFilter, "denoise-filter", string(renderlookdev.DenoiseFilterRegression), "denoise `filter`: regression (fits lighting gradients to position and normal, keeping soft shadows and falloff) or atrous (edge-stopping A-Trous wavelet, blurrier); needs -denoise")
 	fs.Float64Var(&o.ClampRadiance, "clamp-radiance", 0, "clamp linear HDR path-traced pixel luminance to `max` before denoising and tone-mapping to suppress fireflies (0 disables; needs -renderer pathtrace)")
@@ -2376,6 +2376,53 @@ func DofDroppedDiag(sc *sceneclothedit1.Scene, camera string, frames []int) diag
 }
 
 // sampleRenderer returns the functions renderSampledFrame renders one sample with and picks a sample's camera with, bound to one scene, its clip and its session (nil for the path tracer).
+// Denoises reports whether the run path-traces and denoises.
+func (o *OutputFlags) Denoises() bool {
+	return o.denoise && o.Renderer == RendererPathtrace
+}
+
+// OpenDenoiser opens the GPU that -denoise filters on when denoise is set: under -device gpu or auto, the path tracer's own GPU when it has one with compute shaders, and otherwise the hardware GPU opened for the denoiser alone. It sets c.Denoiser and c.DenoiseDevice and returns the function that releases them, which the caller runs after the last frame. -device cpu, and auto without such a GPU, filter on the CPU; gpu without one fails with rendercore.ErrNoHardwareGPU.
+func OpenDenoiser(c *clicore.Common, denoise bool) (func(), error) {
+	noop := func() {}
+	if !denoise || c.Denoiser != nil {
+		return noop, nil
+	}
+	c.DenoiseDevice = rendercore.DeviceCPU
+	request := c.Device
+	if request == "" || request == rendercore.DeviceCPU {
+		return noop, nil
+	}
+	hw, owned := c.PathDevice, false
+	if hw == nil || !hw.Device().SupportsCompute() {
+		var err error
+		if hw, _, err = rendercore.OpenComputeDevice(request); err != nil {
+			return noop, err
+		}
+		owned = hw != nil
+	}
+	if hw == nil {
+		return noop, nil
+	}
+	g, err := renderlookdev.NewDenoiseGPU(hw)
+	if err != nil {
+		if owned {
+			hw.Close()
+		}
+		if request == rendercore.DeviceGPU {
+			return noop, fmt.Errorf("%w: %v", rendercore.ErrNoHardwareGPU, err)
+		}
+		return noop, nil
+	}
+	c.Denoiser, c.DenoiseDevice = g, rendercore.DeviceGPU
+	return func() {
+		g.Close()
+		if owned {
+			hw.Close()
+		}
+		c.Denoiser = nil
+	}, nil
+}
+
 func sampleRenderer(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess *renderanime.Session, c *clicore.Common, o *OutputFlags) (sampleFunc, cameraFunc) {
 	isLinear := rendercore.IsLinearFormat(o.Format)
 	var terrainCache renderlookdev.TerrainTextureCache
@@ -2462,10 +2509,14 @@ func sampleRenderer(sc *sceneclothedit1.Scene, clip *animimport.Clip, sess *rend
 				ci = renderlookdev.ClampCameraImage(ci, float32(o.ClampRadiance))
 			}
 			if o.denoise {
-				ci = renderpasses.DenoiseCameraImageWithOptions(sc.Built, cam, c.Size.W, c.Size.H, o.region, ci, renderlookdev.DenoiseOptions{
+				ci, err = renderpasses.DenoiseCameraImageWithOptions(sc.Built, cam, c.Size.W, c.Size.H, o.region, ci, renderlookdev.DenoiseOptions{
 					Filter:             renderlookdev.DenoiseFilter(o.denoiseFilter),
 					AlbedoDemodulation: o.denoiseAlbedo,
+					GPU:                c.Denoiser,
 				})
+				if err != nil {
+					return nil, nil, nil, renderlookdev.Stats{}, err
+				}
 			}
 			if mask != nil {
 				img := ci.ToneMap(sc.Built.Environment.ToneMap)

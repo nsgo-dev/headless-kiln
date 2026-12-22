@@ -319,6 +319,7 @@ func defineMaterial(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			Device:      device,
 		}
 		var info rendercore.DeviceInfo
+		var denoiseDevice string
 		if renderer == climesh.RendererPathtrace {
 			hw, selected, openErr := rendercore.OpenPathTracer(device)
 			if openErr != nil {
@@ -349,7 +350,16 @@ func defineMaterial(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			doc.SamplesTraced = climesh.SampleTotal(ci.SamplePlan)
 			doc.GPUReadbacks, doc.GPULightSamples = ci.HardwareReadbacks, ci.HardwareLightSamples
 			if denoise {
-				ci = renderlookdev.DenoiseCameraImage(sc.Built, cam, sz.W, sz.H, image.Rect(0, 0, sz.W, sz.H), ci, renderlookdev.DenoiseFilterRegression)
+				dc := &clicore.Common{Device: device, PathDevice: hw}
+				closeDenoiser, derr := climesh.OpenDenoiser(dc, true)
+				if derr != nil {
+					return derr
+				}
+				defer closeDenoiser()
+				denoiseDevice = dc.DenoiseDevice
+				if ci, perr = renderlookdev.DenoiseCameraImageOn(dc.Denoiser, sc.Built, cam, sz.W, sz.H, image.Rect(0, 0, sz.W, sz.H), ci, renderlookdev.DenoiseFilterRegression); perr != nil {
+					return perr
+				}
 			}
 			var img = ci.ToneMap(sc.Built.Environment.ToneMap)
 			if tonemap == rendercore.ToneMapFalseColor {
@@ -378,6 +388,7 @@ func defineMaterial(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			doc.PixelSHA256 = renderanime.PixelHash(img)
 		}
 		doc.DeviceDoc = clicore.DeviceDocOf(info)
+		doc.DenoiseDevice = denoiseDevice
 		a.WarnDevice(info)
 		doc.MS = time.Since(t0).Milliseconds()
 		if !asJSON {

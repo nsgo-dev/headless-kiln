@@ -72,7 +72,7 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-clamp-radiance max` |  | clamp linear HDR path-traced pixel luminance to max before denoising and tone-mapping to suppress fireflies (0 disables; needs -renderer pathtrace) |
 | `-colliders` |  | overlay the colliders NSGo Game builds from the models' collision nodes (-col, -colonly, -boxcolonly and the like, as kiln mesh -collision writes), green for solid ones and amber for triggers, darker where the model hides them |
 | `-convergence metres` |  | stereo convergence distance in metres (0 keeps parallel eyes; needs -stereo) |
-| `-denoise` |  | apply a deterministic denoiser guided by geometry buffers (needs -renderer pathtrace) |
+| `-denoise` |  | apply a denoiser guided by geometry buffers (needs -renderer pathtrace): on the GPU under -device gpu, or auto where there is one, and deterministically on the CPU under -device cpu |
 | `-denoise-albedo` | `true` | demodulate surface albedo before denoising and remodulate afterward to preserve crisp texture detail (default true; needs -denoise) |
 | `-denoise-filter filter` | `regression` | denoise filter: regression (fits lighting gradients to position and normal, keeping soft shadows and falloff) or atrous (edge-stopping A-Trous wavelet, blurrier); needs -denoise |
 | `-depth-range near,far` |  | linear view-depth range near,far (0 \< near \< far) for -shading depth |
@@ -209,7 +209,7 @@ kiln frames [flags] <scene.yaml>
 | `-clamp-radiance max` |  | clamp linear HDR path-traced pixel luminance to max before denoising and tone-mapping to suppress fireflies (0 disables; needs -renderer pathtrace) |
 | `-colliders` |  | overlay the colliders NSGo Game builds from the models' collision nodes (-col, -colonly, -boxcolonly and the like, as kiln mesh -collision writes), green for solid ones and amber for triggers, darker where the model hides them |
 | `-convergence metres` |  | stereo convergence distance in metres (0 keeps parallel eyes; needs -stereo) |
-| `-denoise` |  | apply a deterministic denoiser guided by geometry buffers (needs -renderer pathtrace) |
+| `-denoise` |  | apply a denoiser guided by geometry buffers (needs -renderer pathtrace): on the GPU under -device gpu, or auto where there is one, and deterministically on the CPU under -device cpu |
 | `-denoise-albedo` | `true` | demodulate surface albedo before denoising and remodulate afterward to preserve crisp texture detail (default true; needs -denoise) |
 | `-denoise-filter filter` | `regression` | denoise filter: regression (fits lighting gradients to position and normal, keeping soft shadows and falloff) or atrous (edge-stopping A-Trous wavelet, blurrier); needs -denoise |
 | `-depth-range near,far` |  | linear view-depth range near,far (0 \< near \< far) for -shading depth |

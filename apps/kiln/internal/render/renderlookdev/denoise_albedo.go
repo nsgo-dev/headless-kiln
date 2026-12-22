@@ -1,6 +1,7 @@
 package renderlookdev
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -44,6 +45,8 @@ type DenoiseOptions struct {
 	AlbedoDemodulation bool
 	// MinAlbedo clamps the demodulation divisor per channel (defaults to DefaultDenoiseMinAlbedo when <= 0).
 	MinAlbedo float32
+	// GPU runs the filter on the hardware GPU; nil runs it on the CPU, deterministically.
+	GPU *DenoiseGPU
 }
 
 // FilterRadiance runs filter over linear radiance src guided by the world-position, world-normal and object-ID G-buffers. It may overwrite src.
@@ -52,4 +55,15 @@ func FilterRadiance(filter DenoiseFilter, b *scenemodel.Built, src, posBuf, norm
 		return AtrousFilterRadiance(b, src, posBuf, normBuf, objBuf, w, h)
 	}
 	return RegressionFilterRadiance(b, src, posBuf, normBuf, objBuf, w, h)
+}
+
+// FilterRadianceOn runs FilterRadiance on g, or on the CPU, which never fails, when g is nil or the image is over g's limits (ErrDenoiseGPULimit).
+func FilterRadianceOn(g *DenoiseGPU, filter DenoiseFilter, b *scenemodel.Built, src, posBuf, normBuf []math3d.Vec3, objBuf []uint32, w, h int) ([]math3d.Vec3, error) {
+	if g != nil {
+		out, err := g.Filter(filter, b, src, posBuf, normBuf, objBuf, w, h)
+		if !errors.Is(err, ErrDenoiseGPULimit) {
+			return out, err
+		}
+	}
+	return FilterRadiance(filter, b, src, posBuf, normBuf, objBuf, w, h), nil
 }

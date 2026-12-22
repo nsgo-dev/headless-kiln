@@ -40,7 +40,7 @@ func TestDenoiseRegressionFollowsLightingGradient(t *testing.T) {
 	clean, noisy := pointLitQuad(gb)
 	ci := &lightbake.CameraImage{Width: w, Height: h, Pix: noisy}
 	denoise := func(f renderlookdev.DenoiseFilter) []math3d.Vec3 {
-		return DenoiseCameraImageWithOptions(b, cam, w, h, region, ci, renderlookdev.DenoiseOptions{Filter: f}).Pix
+		return cpuDenoise(t, b, cam, w, h, region, ci, renderlookdev.DenoiseOptions{Filter: f}).Pix
 	}
 	mse := func(pix []math3d.Vec3) float64 {
 		var sum float64
@@ -83,7 +83,7 @@ func TestDenoiseRegressionKeepsTexture(t *testing.T) {
 	gb := RenderGBuffer(b, cam, w, h, region)
 	clean, noisy := noisyChecker(gb)
 	ci := &lightbake.CameraImage{Width: w, Height: h, Pix: noisy}
-	out := DenoiseCameraImageWithOptions(b, cam, w, h, region, ci, renderlookdev.DenoiseOptions{AlbedoDemodulation: true}).Pix
+	out := cpuDenoise(t, b, cam, w, h, region, ci, renderlookdev.DenoiseOptions{AlbedoDemodulation: true}).Pix
 	var sumOut, sumNoisy float64
 	for i := range out {
 		if !gb.Hit[i] {

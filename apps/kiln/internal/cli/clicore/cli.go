@@ -12,6 +12,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderlookdev"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo/gpu"
 )
@@ -83,6 +84,9 @@ type Common struct {
 	Device     string `json:"-" yaml:"-" xml:"-"`
 	Pinned     *rendercore.DeviceInfo
 	PathDevice *gpu.HardwareRenderer `json:"-" yaml:"-" xml:"-"`
+	// Denoiser runs -denoise on the hardware GPU, nil on the CPU; DenoiseDevice is where -denoise runs, cpu or gpu, empty without -denoise (see climesh.OpenDenoiser).
+	Denoiser      *renderlookdev.DenoiseGPU `json:"-" yaml:"-" xml:"-"`
+	DenoiseDevice string                    `json:"-" yaml:"-" xml:"-"`
 
 	// renders is whether rendering flags (-ss, -msaa, -fxaa, -fog-shadow-samples) are defined.
 	Renders bool `json:"-" yaml:"-" xml:"-"`
