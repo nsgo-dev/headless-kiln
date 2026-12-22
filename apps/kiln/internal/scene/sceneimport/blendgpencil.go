@@ -5,6 +5,7 @@ import (
 	"math"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgpmod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -46,7 +47,7 @@ func gpShows(l *blend.GreasePencilLayer, key int, frame float64) bool {
 	return ok && k == key
 }
 
-// greasePencil adds below n, the node of Grease Pencil object o, a node for each key of each visible layer, placed by the layer's transform, drawing its strokes as tubes of each point's radius and its fills as triangulated polygons. Grease Pencil has no rest pose, so at the rest pose each layer shows the drawing of the scene's first frame, and at the current pose that of the frame posed; a key's node is scaled to nothing while its layer does not show it.
+// greasePencil adds below n, the node of Grease Pencil object o, a node for each key of each visible layer, placed by the layer's transform, drawing its strokes after the object's Grease Pencil modifiers (blendgpmod) as tubes of each point's radius and its fills as triangulated polygons. Grease Pencil has no rest pose, so at the rest pose each layer shows the drawing of the scene's first frame, and at the current pose that of the frame posed; a key's node is scaled to nothing while its layer does not show it.
 func (bi *blendImport) greasePencil(o *blend.Object, n *ixNode) {
 	gp := o.GreasePencil
 	frame := float64(bi.sc.FrameStart)
@@ -60,7 +61,21 @@ func (bi *blendImport) greasePencil(o *blend.Object, n *ixNode) {
 			continue
 		}
 		for _, k := range l.Frames {
-			if k.Drawing < 0 || gp.Drawings[k.Drawing] == nil || len(gp.Drawings[k.Drawing].Strokes) == 0 {
+			if k.Drawing < 0 || gp.Drawings[k.Drawing] == nil {
+				continue
+			}
+			d, ok := draws[k.Drawing<<16|li]
+			if !ok {
+				dr, notes := blendgpmod.Apply(o, li, gp.Drawings[k.Drawing])
+				for _, note := range notes {
+					bi.bd.drop("modifier", o.Name, note+"; export glTF from Blender to keep it")
+				}
+				if len(dr.Strokes) > 0 {
+					d = bi.gpDraw(o, dr, l)
+				}
+				draws[k.Drawing<<16|li] = d
+			}
+			if d.mesh == nil {
 				continue
 			}
 			name := l.Name
@@ -68,11 +83,6 @@ func (bi *blendImport) greasePencil(o *blend.Object, n *ixNode) {
 				name = fmt.Sprintf("%s frame %d", l.Name, k.Frame)
 			}
 			kn := &ixNode{name: name, m: gpShown(l, gpShows(l, k.Frame, frame))}
-			d, ok := draws[k.Drawing<<16|li]
-			if !ok {
-				d = bi.gpDraw(o, gp.Drawings[k.Drawing], l)
-				draws[k.Drawing<<16|li] = d
-			}
 			if len(d.mesh.pos) > 0 {
 				kn.draws = append(kn.draws, d)
 			}
