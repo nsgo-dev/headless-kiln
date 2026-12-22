@@ -17,6 +17,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendshader"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/edgemarks"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -66,6 +67,15 @@ type Report struct {
 	// EdgeMarks and Seams are a .blend file's edge creases, bevel weights and sharp marks and its UV seams, each edge named by its ends in the GLB's world space, which glTF has no place for: the importer's callers write them beside the GLB as its edge marks sidecar and an edges file for kiln uv -seams edges:<file>.
 	EdgeMarks []edgemarks.Edge `json:"-"`
 	Seams     [][2][3]float64  `json:"-"`
+	// World is a .blend scene's world baked to an equirectangular image, which glTF has no place for: the importer's callers write it beside the GLB as a Radiance HDR file an hdr sky reads.
+	World *WorldImage `json:"-"`
+}
+
+// WorldImage is a world baked to an equirectangular image of linear RGBA, top row first, laid out as NSGo Game's hdr sky reads it.
+type WorldImage struct {
+	Name          string
+	Width, Height int
+	Pix           []float32
 }
 
 // ActiveClip is a clip an ID plays as its active action, and how long the clip lasts in seconds.
@@ -728,8 +738,17 @@ func (t *textures) load(file, user string) *scenemodel.Texture {
 func (t *textures) decode(key, name string, data []byte, user string) *scenemodel.Texture {
 	img, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
-		t.drop("texture_format", user, fmt.Sprintf("%s: not a PNG, JPEG, BMP, TIFF or WebP image the reader decodes", name))
-		return nil
+		// A Radiance HDR or OpenEXR image keeps its floats, which a .blend's environment and image textures read as they are.
+		hdr, herr := render3d.DecodeHDR(bytes.NewReader(data))
+		if herr != nil {
+			t.drop("texture_format", user, fmt.Sprintf("%s: not a PNG, JPEG, BMP, TIFF, WebP, Radiance HDR or OpenEXR image the reader decodes", name))
+			return nil
+		}
+		fi := &blendshader.FloatImage{W: hdr.Width, H: hdr.Height, Pix: make([]float32, hdr.Width*hdr.Height*4)}
+		for i, c := range hdr.RGB {
+			fi.Pix[i*4], fi.Pix[i*4+1], fi.Pix[i*4+2], fi.Pix[i*4+3] = c[0], c[1], c[2], 1
+		}
+		img = fi
 	}
 	tex := &scenemodel.Texture{Name: name, Image: img, Sampler: render3d.SamplerLinearRepeat(), Mipmaps: true}
 	t.cache[key] = tex
