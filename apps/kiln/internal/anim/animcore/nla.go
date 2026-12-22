@@ -17,7 +17,6 @@ import (
 // Clip NLA layering operations, blend modes and additive reference poses.
 const (
 	EditLayer = "layer"
-	EditMix   = "mix"
 
 	NLAModeReplace = "replace"
 	NLAModeAdd     = "add"

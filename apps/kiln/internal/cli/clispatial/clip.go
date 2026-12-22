@@ -60,7 +60,6 @@ var ClipFlags = map[string][]string{
 	animclipedit.EditLoop:    {"clip", "map", "blend", "anchor"},
 	animclipedit.EditJoin:    {"clip", "next", "map", "blend", "anchor", "match"},
 	animcore.EditLayer:       {"clip", "overlay", "mode", "add-ref", "mask", "mask-children", "map", "offset", "weight", "ease-in", "ease-out", "repeat", "influence"},
-	animcore.EditMix:         {"clip", "overlay", "mode", "add-ref", "mask", "mask-children", "map", "offset", "weight", "ease-in", "ease-out", "repeat", "influence"},
 	animbvh.EditCurve:        {"clip", "map", "mask", "mask-children", "step", "noise", "noise-freq", "noise-seed", "smooth", "smooth-window", "simplify", "limit-rot"},
 	ClipSprings:              {"clip", "map"},
 	ClipFace:                 {"livelink", "livelink-fps", "shape-map", "map", "trim", "smooth", "smooth-window"},
@@ -83,6 +82,8 @@ const (
 	ClipFace      = "face"
 	ClipGraph     = "graph"
 	ClipSprings   = "springs"
+	// ClipMixRemoved is the operation clip layer absorbed: the same NLA layering under a second name.
+	ClipMixRemoved = "mix"
 )
 
 // clipCommon are the flags every clip operation takes.

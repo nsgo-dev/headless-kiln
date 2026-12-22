@@ -24,7 +24,7 @@ func TestClipLayerCombineInfluence(t *testing.T) {
 		t.Fatalf("report should carry the influence keys and their peak: %+v", rep.NLA)
 	}
 
-	repSub := clitest3.ClipRun(t, dir, "mix", "-clip", "run", "-overlay", "hit", "-mode", "subtract", "-add-ref", "rest", "-weight", "0.5", "-name", "run_hit_sub")
+	repSub := clitest3.ClipRun(t, dir, "layer", "-clip", "run", "-overlay", "hit", "-mode", "subtract", "-add-ref", "rest", "-weight", "0.5", "-name", "run_hit_sub")
 	if repSub.NLA.Mode != animcore.NLAModeSubtract || repSub.NLA.AddRef != animcore.NLAAddRefRest {
 		t.Fatalf("unexpected subtract report: %+v", repSub.NLA)
 	}
@@ -38,6 +38,7 @@ func TestClipLayerCombineInfluence(t *testing.T) {
 		{[]string{"clip", "layer", "-clip", "run", "-overlay", "hit", "-influence", "0:1", "-ease-in", "0.1", rig}, "-influence replaces -ease-in"},
 		{[]string{"clip", "layer", "-clip", "run", "-overlay", "hit", "-influence", "0:2", rig}, "[0, 1]"},
 		{[]string{"clip", "layer", "-clip", "run", "-overlay", "hit", "-mode", "overlay", rig}, "combine"},
+		{[]string{"clip", "mix", "-clip", "run", "-overlay", "hit", rig}, "clip mix was merged into clip layer"},
 	} {
 		code, _, stderr := clitest1.RunCapture(t, tc.args...)
 		if code != clicore.ExitUsage || !strings.Contains(stderr, tc.want) {
