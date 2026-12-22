@@ -103,6 +103,7 @@ const goldenTol = 1e-5
 
 // checker counts mismatches of one case's outputs against Blender and reports the first few.
 type checker struct {
+	tol    float64
 	t      *testing.T
 	name   string
 	bad    int
@@ -110,12 +111,19 @@ type checker struct {
 	report int
 }
 
-func newChecker(t *testing.T, name string) *checker { return &checker{t: t, name: name} }
+func newChecker(t *testing.T, name string) *checker {
+	return &checker{t: t, name: name, tol: goldenTol}
+}
+
+// newCheckerTol is newChecker with a wider tolerance, for functions that amplify the last-bit differences between Blender's sinf and cosf and Go's.
+func newCheckerTol(t *testing.T, name string, tol float64) *checker {
+	return &checker{t: t, name: name, tol: tol}
+}
 
 func (c *checker) near(out string, i int, got, want float32) {
 	d := math.Abs(float64(got) - float64(want))
 	scale := math.Max(1, math.Abs(float64(want)))
-	if got == want || (math.IsNaN(float64(got)) && math.IsNaN(float64(want))) || d <= goldenTol*scale {
+	if got == want || (math.IsNaN(float64(got)) && math.IsNaN(float64(want))) || d <= c.tol*scale {
 		return
 	}
 	c.bad++
