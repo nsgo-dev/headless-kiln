@@ -55,7 +55,7 @@ func TestLFSPointerInputsFailClearly(t *testing.T) {
 		{"model, reported diagnostics", []string{"inspect", glb}, glb, "4d7a214614ab", "482113 bytes"},
 		{"model, validator", []string{"gltfcheck", glb}, glb, "4d7a214614ab", "482113 bytes"},
 		{"image", []string{"texdiff", png, png}, png, "b5bb9d8014a0", "20480 bytes"},
-		{"image, own decoder", []string{"heightmap", "-o", filepath.Join(tmp, "h.glb"), png}, png, "b5bb9d8014a0", "20480 bytes"},
+		{"image, own decoder", []string{"meshgrid", "-o", filepath.Join(tmp, "h.glb"), "-heightmap", png}, png, "b5bb9d8014a0", "20480 bytes"},
 		{"sound, was a usage error", []string{"rumble", wav}, wav, "7d865e959b24", "88244 bytes"},
 		{"sound in a directory", []string{"rumble", sounds}, filepath.Join(sounds, "step.wav"), "7d865e959b24", "88244 bytes"},
 		{"sound, audiopack", []string{"audiopack", "-o", filepath.Join(tmp, "out"), wav}, wav, "7d865e959b24", "88244 bytes"},

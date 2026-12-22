@@ -90,6 +90,8 @@ type ArchSpec struct {
 	WallColor    string  `json:"wallColor,omitempty"`
 	TrimColor    string  `json:"trimColor,omitempty"`
 	FloorColor   string  `json:"floorColor,omitempty"`
+	// UVScale is the metres one UV repeat spans on every face (0 means 1, so 1 UV unit is 1 metre).
+	UVScale float64 `json:"uvScale,omitempty"`
 }
 
 // ArchStats summarizes a generated modular architectural piece.
@@ -122,6 +124,7 @@ type resolvedArchSpec struct {
 	wallColor    math3d.Vec4
 	trimColor    math3d.Vec4
 	floorColor   math3d.Vec4
+	uvScale      float64
 }
 
 func resolveArchSpec(spec ArchSpec) (resolvedArchSpec, error) {
@@ -253,6 +256,14 @@ func resolveArchSpec(spec ArchSpec) (resolvedArchSpec, error) {
 		}
 	}
 
+	uvScale := spec.UVScale
+	if uvScale == 0 {
+		uvScale = 1
+	}
+	if !IsPositiveFinite(uvScale) {
+		return resolvedArchSpec{}, fmt.Errorf("scene: arch uv-scale must be positive, got %v", spec.UVScale)
+	}
+
 	wallColStr := strings.TrimSpace(spec.WallColor)
 	if wallColStr == "" {
 		wallColStr = DefaultArchWallColor
@@ -297,6 +308,7 @@ func resolveArchSpec(spec ArchSpec) (resolvedArchSpec, error) {
 		wallColor:    wallCol,
 		trimColor:    trimCol,
 		floorColor:   floorCol,
+		uvScale:      uvScale,
 	}, nil
 }
 
@@ -496,7 +508,7 @@ func (b *ArchMeshBuilder) AddExtrudedQuadX(x0, x1 float64, q [4][2]float64) {
 
 // BuildArchPiece generates a deterministic, grid-snapped modular architectural piece
 // with named material slots ("wall", "trim", "floor"), world-scale planar UVs
-// (1 UV unit = 1 meter), crisp normals, and glTF tangents.
+// (1 UV unit = spec.UVScale metres, 1 by default), crisp normals, and glTF tangents.
 func BuildArchPiece(spec ArchSpec) (*sceneclothedit1.Scene, ArchStats, error) {
 	norm, err := resolveArchSpec(spec)
 	if err != nil {
@@ -556,6 +568,11 @@ func BuildArchPiece(spec ArchSpec) (*sceneclothedit1.Scene, ArchStats, error) {
 	for _, sl := range slots {
 		if len(sl.builder.Pos) == 0 || len(sl.builder.Idx) == 0 {
 			continue
+		}
+		if norm.uvScale != 1 {
+			for i, uv := range sl.builder.Uv {
+				sl.builder.Uv[i] = math3d.Vec2{X: float32(float64(uv.X) / norm.uvScale), Y: float32(float64(uv.Y) / norm.uvScale)}
+			}
 		}
 		mesh := render3d.Mesh{
 			Positions: sl.builder.Pos,

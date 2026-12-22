@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -71,6 +72,7 @@ func defineArch(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		wallColor    string
 		trimColor    string
 		floorColor   string
+		uvScale      float64
 		out          string
 		outDir       string
 		asJSON       bool
@@ -91,6 +93,7 @@ func defineArch(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&wallColor, "wall-color", sceneprop.DefaultArchWallColor, "wall material base sRGB `#rrggbb` color")
 	fs.StringVar(&trimColor, "trim-color", sceneprop.DefaultArchTrimColor, "trim material base sRGB `#rrggbb` color")
 	fs.StringVar(&floorColor, "floor-color", sceneprop.DefaultArchFloorColor, "floor and roof material base sRGB `#rrggbb` color")
+	fs.Float64Var(&uvScale, "uv-scale", 1, "`metres` one UV repeat spans on every face (> 0)")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required for single-piece export)")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for -piece kit batch export")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -98,6 +101,9 @@ func defineArch(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	return func(args []string) error {
 		if len(args) > 0 {
 			return clikit.Usagef("arch takes no positional arguments, got %d", len(args))
+		}
+		if math.IsNaN(uvScale) || math.IsInf(uvScale, 0) || uvScale <= 0 {
+			return clikit.Usagef("-uv-scale must be > 0, got %v", uvScale)
 		}
 		pieceNorm := strings.ToLower(strings.TrimSpace(piece))
 		if pieceNorm == "" {
@@ -120,6 +126,7 @@ func defineArch(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			WallColor:    wallColor,
 			TrimColor:    trimColor,
 			FloorColor:   floorColor,
+			UVScale:      uvScale,
 		}
 
 		if pieceNorm == "kit" {
