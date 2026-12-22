@@ -16,6 +16,7 @@ var Modifiers = map[string]func(o *blend.Object, m *blend.Mesh, md blend.Modifie
 	"meshseqcache": MeshSequenceCache,
 	"ocean":        Ocean,
 	"screw":        Screw,
+	"volumetomesh": VolumeToMesh,
 	"wireframe":    Wireframe,
 }
 
