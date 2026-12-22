@@ -204,6 +204,9 @@ func (r *reader) mesh(v Value) *Mesh {
 			m.MaterialIndex[i] = int32(p.Int("mat_nr"))
 		}
 	}
+	if a := find(domainFace, "__mod_weightednormals_faceweight", "int32"); a != nil {
+		m.faceStrength = r.int32s(a, counts[domainFace], 1)
+	}
 	if f.Version < 401 && v.Int("flag")&(1<<5) != 0 {
 		m.AutoSmooth, m.AutoSmoothAngle = true, v.Float("smoothresh", "smoothresh_legacy")
 	}

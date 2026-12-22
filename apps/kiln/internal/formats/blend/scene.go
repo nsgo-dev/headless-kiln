@@ -138,6 +138,8 @@ type Mesh struct {
 	Value     Value
 	// version is the Blender version that wrote the mesh, which its normals depend on.
 	version int
+	// faceStrength is each face's Weighted Normal face strength (-16384 weak, 0 medium, 16384 strong), nil when the mesh stores none.
+	faceStrength []int32
 }
 
 // UVMap is one UV map, per corner, V up as Blender has it.
@@ -277,6 +279,10 @@ func (f *File) SceneOptions(opts Options) (*Scene, error) {
 	}
 	for _, b := range f.BlocksByCode(IDCode("LI")) {
 		lib := f.View(b)
+		// A library is reported when some ID links to it; an archive library (flag 1), whose linked IDs Blender 5 packs into the file as the Smooth by Angle asset is, is not, nor is one that nothing links to.
+		if lib.Int("flag")&1 != 0 || !linksTo(f, b) {
+			continue
+		}
 		r.warn("linked_library", lib.IDName(), "data linked from %s is not in this file and is left out%s", lib.String("filepath", "name"), keepGLTF)
 	}
 	var obs []*Block
@@ -350,6 +356,23 @@ func (f *File) SceneOptions(opts Options) (*Scene, error) {
 
 // notExported names the collection whose objects Blender's glTF exporter leaves out wherever they are.
 const notExported = "glTF_not_exported"
+
+// linksTo reports whether some ID of the file, a linked ID's placeholder included, is linked from library block lib.
+func linksTo(f *File, lib *Block) bool {
+	for _, b := range f.Blocks {
+		if !b.IsID() || b == lib {
+			continue
+		}
+		v := f.View(b)
+		if id := v.Sub("id"); id.Valid() {
+			v = id
+		}
+		if v.Valid() && v.Ptr("lib") == lib.OldPtr {
+			return true
+		}
+	}
+	return false
+}
 
 // sceneObjects lists the objects of scene's collections, as Blender's glTF exporter takes them by default: hidden, disabled and excluded ones included, but none of the collection named glTF_not_exported, which are reported.
 func (r *reader) sceneObjects(scene Value) []*Block {
@@ -626,14 +649,24 @@ func (r *reader) modifier(md Value) Modifier {
 	m.Kind = strings.ToLower(strings.TrimSuffix(m.Type, "ModifierData"))
 	if st := r.f.SDNA.Lookup(m.Type); st != nil {
 		for _, fd := range st.Fields {
-			if fd.Type == "Object" && fd.Pointer && fd.Dims == nil {
-				if b := md.Deref(fd.Name); b != nil && r.f.View(b).Valid() {
-					if m.Objects == nil {
-						m.Objects = map[string]*Object{}
-					}
-					m.Objects[fd.Name] = r.object(b)
-					r.refs = append(r.refs, m.Objects[fd.Name])
+			if fd.Type != "Object" || !fd.Pointer {
+				continue
+			}
+			// An array of objects, such as a UV Project modifier's projectors, is keyed by element: projectors[0], projectors[1] and so on.
+			for i := range fd.Count() {
+				name := fd.Name
+				if fd.Dims != nil {
+					name = fmt.Sprintf("%s[%d]", fd.Name, i)
 				}
+				b := r.f.ResolveID(r.f.ptr(md.data[fd.Offset+i*fd.Elem:]))
+				if b == nil || !r.f.View(b).Valid() {
+					continue
+				}
+				if m.Objects == nil {
+					m.Objects = map[string]*Object{}
+				}
+				m.Objects[name] = r.object(b)
+				r.refs = append(r.refs, m.Objects[name])
 			}
 		}
 	}
