@@ -53,7 +53,7 @@ func (bi *blendImport) pointCloud(o *blend.Object) ixDraw {
 		return bi.meshDraw(o, sphereMesh(m, o.PointCloud.Radius))
 	}
 	if slices.ContainsFunc(o.Materials, func(mt *blend.Material) bool { return mt != nil }) {
-		// NSGo Game draws glTF points with their material from nsgo-game#4257 on (https://github.com/nsgo-dev/nsgo-game/issues/4257), but its ExportGLB writes no points to hang one from.
+		// NSGo Game draws glTF points with their material from nsgo-game#4257 on (https://github.com/nsgo-dev/nsgo-game/issues/4257), but its ExportGLB writes no points to hang one from (https://github.com/nsgo-dev/nsgo-game/issues/4867).
 		bi.bd.drop("material", o.Name, "the point cloud's material is left out of its glTF points; -point-cloud spheres draws the points as spheres with it")
 	}
 	ip := &ixPoints{name: m.Name, pos: make([][3]float64, len(m.Positions))}
@@ -106,6 +106,8 @@ func pointMesh(pc *blend.PointCloud) *blend.Mesh {
 	return m
 }
 
+// sphereMesh works around NSGo Game drawing glTF points at one size, without a per-point size attribute (https://github.com/nsgo-dev/nsgo-game/issues/4868): -point-cloud spheres draws each point at its radius this way.
+//
 // sphereMesh returns the mesh of points m with each point made a sphere of its radius, an icosahedron subdivided once into 80 triangles, its vertices carrying the point's colours and attributes.
 func sphereMesh(m *blend.Mesh, radius []float32) *blend.Mesh {
 	verts, tris := icosphere()
@@ -180,7 +182,7 @@ func icosphere() ([][3]float32, [][3]int32) {
 	return verts, out
 }
 
-// addPointPrimitives works around ExportGLB writing no points (scenemodel.Built.PointClouds, from nsgo-game#4257, is read from glTF but not written); drop it once ExportGLB writes them.
+// addPointPrimitives works around ExportGLB writing no points (https://github.com/nsgo-dev/nsgo-game/issues/4867): scenemodel.Built.PointClouds, from nsgo-game#4257, is read from glTF but not written. Drop it once ExportGLB writes them.
 //
 // addPointPrimitives gives each node of pts, in a GLB scenemodel.ExportGLB wrote, a mesh of one POINTS primitive (mode 0) holding its points: POSITION in glTF's frame, which point turns them to, COLOR_0 when they have colours, and their custom attributes. The exporter writes a node by its name, so each point cloud's nodes are found as the nodes of their name without a mesh; a point cloud whose name another such node shares is reported and left out. Copies of one point cloud share one mesh.
 func addPointPrimitives(glb []byte, pts []builtPoints, point func([3]float64) math3d.Vec3) ([]byte, []Drop, error) {

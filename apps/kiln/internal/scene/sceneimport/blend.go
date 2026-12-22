@@ -261,8 +261,8 @@ func (bi *blendImport) read() {
 		case o.LightProbe != nil:
 			bi.bd.drop("object_type", o.Name, "a light probe has no glTF counterpart and is an empty node of the GLB; kiln import draws a sphere or volume probe as a reflection probe or probe grid of the scene file")
 		case o.Volume != nil:
-			// NSGo Game's scene files have analytic fog volumes only, which a density grid cannot fill.
-			detail := "a volume has no glTF counterpart and is left out of the GLB; a Volume to Mesh modifier on a mesh object meshes what its Mesh to Volume modifiers make"
+			// NSGo Game's scene files have analytic fog volumes only, which a density grid cannot fill (https://github.com/nsgo-dev/nsgo-game/issues/4869).
+			detail := "a volume has no glTF counterpart and is left out of the GLB, as a scene file's fog volumes take no density grid (https://github.com/nsgo-dev/nsgo-game/issues/4869); a Volume to Mesh modifier on a mesh object meshes what its Mesh to Volume modifiers make"
 			if (o.Volume.File != "" || o.Volume.Packed) && !slices.ContainsFunc(o.Modifiers, func(md blend.Modifier) bool { return md.Viewport && md.Kind == "meshtovolume" }) {
 				detail = "a volume has no glTF counterpart and is left out of the GLB, and kiln does not read its OpenVDB file yet (https://github.com/nsgo-dev/nsgo-game/issues/4791)"
 			}
