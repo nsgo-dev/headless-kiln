@@ -1,6 +1,7 @@
 package clirestored
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -10,10 +11,12 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorbuild"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitexpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
@@ -26,7 +29,7 @@ import (
 var ClothsimCommand = &cliassemble2.Command{
 	Name:    "clothsim",
 	Args:    "[input]",
-	Summary: "Simulate draped cloth and wind-blown flags or banners with PBD",
+	Summary: "Simulate draped cloth, wind-blown flags or banners and cloth that follows an animated body with PBD, as a static or morph-animated GLB, a Vertex Animation Texture (VAT) bundle, an Alembic cache or a skinned simbones mesh",
 	Define:  defineClothSim,
 }
 
@@ -37,7 +40,21 @@ type ClothSimResult struct {
 	File    string                         `json:"file,omitempty"`
 	Bytes   int                            `json:"bytes,omitempty"`
 	Stats   *sceneclothproxy.ClothSimStats `json:"stats,omitempty"`
+	// Format is set for -format vat and abc; OutDir and MetadataFile for vat.
+	Format       string                           `json:"format,omitempty"`
+	OutDir       string                           `json:"outDir,omitempty"`
+	MetadataFile string                           `json:"metadataFile,omitempty"`
+	VAT          *sceneclothproxy.VATMetadata     `json:"vat,omitempty"`
+	Alembic      *authorbuild.AlembicExportReport `json:"alembic,omitempty"`
+	SimBones     *sceneclothproxy.SimBonesReport  `json:"simbones,omitempty"`
 }
+
+// Output formats of kiln clothsim.
+const (
+	clothSimFormatGLB = "glb"
+	clothSimFormatVAT = "vat"
+	clothSimFormatABC = "abc"
+)
 
 func defineClothSim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	var (
@@ -82,6 +99,14 @@ func defineClothSim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 		selfFriction float64
 		selfClamp    float64
 		selfVGroup   string
+
+		warmup   int
+		bodyPath string
+		clipName string
+		pinJoint string
+		format   string
+		outDir   string
+		simBones int
 	)
 
 	fs.StringVar(&preset, "preset", "", fmt.Sprintf("built-in cloth sheet `preset`: %s (default %s when no input mesh is given)", strings.Join(sceneclothproxy.ClothPresets(), ", "), sceneclothproxy.DefaultClothPreset))
@@ -92,18 +117,25 @@ func defineClothSim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 	fs.Float64Var(&damping, "damping", sceneclothproxy.DefaultClothDamping, fmt.Sprintf("per-frame velocity `damping` in [%g, %g]", sceneclothproxy.MinClothDamping, sceneclothproxy.MaxClothDamping))
 	fs.IntVar(&substeps, "substeps", sceneclothproxy.DefaultClothSubsteps, fmt.Sprintf("PBD solver `substeps` per frame (1-%d)", sceneclothproxy.MaxClothSubsteps))
 	fs.Float64Var(&gravity, "gravity", sceneclothproxy.DefaultClothGravity, "vertical `gravity` acceleration in m/s^2")
-	fs.StringVar(&pin, "pin", "", fmt.Sprintf("pinned vertices `mode`: %s (empty uses preset default)", strings.Join(sceneclothproxy.ClothPinModes(), ", ")))
+	fs.StringVar(&pin, "pin", "", fmt.Sprintf("pinned vertices `mode`: %s (empty uses preset default, or top for an input mesh); vcolor pins the input mesh's vertices whose COLOR_0 red is 0 and weighs down those between 0 and 1, and auto is vcolor when some red is below 0.5, else the default", strings.Join(sceneclothproxy.ClothPinModes(), ", ")))
 	fs.StringVar(&windStr, "wind", "0,0,0", "wind velocity vector `vx,vy,vz` in m/s")
 	fs.Float64Var(&turbulence, "turbulence", sceneclothproxy.DefaultClothTurbulence, "Perlin wind `turbulence` intensity (>= 0, relative to wind speed)")
 	fs.Int64Var(&seed, "seed", 0, "deterministic integer `seed` for wind Perlin turbulence")
 	fs.StringVar(&collide, "collide", "", "optional collision obstacle mesh `file` (.glb, .gltf, .obj or .stl)")
 	fs.StringVar(&floorYStr, "floor-y", "", "optional horizontal floor plane `Y` coordinate in metres")
-	fs.Float64Var(&thickness, "thickness", sceneclothproxy.DefaultClothThickness, "collision surface offset `thickness` in metres (>= 0)")
+	fs.Float64Var(&thickness, "thickness", sceneclothproxy.DefaultClothThickness, "collision surface offset `thickness` in metres (>= 0), also the clearance from the -body's capsules")
 	fs.IntVar(&frames, "frames", 0, fmt.Sprintf("simulation `frames` (0 uses %d static or %d with -animate; max %d)", sceneclothproxy.DefaultClothStaticFrames, sceneclothproxy.DefaultClothAnimFrames, sceneclothproxy.MaxClothFrames))
 	fs.IntVar(&fps, "fps", sceneclothproxy.DefaultClothFPS, fmt.Sprintf("simulation and animation `fps` (1-%d)", sceneclothproxy.MaxClothFPS))
 	fs.BoolVar(&animate, "animate", false, "bake frames as morph-target keyframe animation with a glTF weights channel")
 	fs.BoolVar(&loop, "loop", false, "smoothly blend the last 25% of frames into frame 0 for a seamless loop (needs -animate)")
-	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
+	fs.StringVar(&out, "o", "", "output `file`: the .glb, or the .abc of -format abc (required except for -format vat)")
+	fs.IntVar(&warmup, "warmup", 0, fmt.Sprintf("settle `frames` (0-%d) simulated before the first captured frame; with -body they move it from its rest pose to the clip's first frame", sceneclothproxy.MaxClothWarmup))
+	fs.StringVar(&bodyPath, "body", "", "skinned body `file` (.glb, .gltf or scene.yaml) the cloth follows through -clip, turning on -animate: it collides with capsules fitted to the body's bones, kept -thickness clear of them, its pinned vertices follow their joints, and one frame is captured per clip frame at -fps")
+	fs.StringVar(&clipName, "clip", "", "-body: embedded clip `name` to play (default the first)")
+	fs.StringVar(&pinJoint, "pin-joint", "", "-body: joint `name` every pinned vertex follows (default each the heaviest joint of the nearest body vertex)")
+	fs.StringVar(&format, "format", clothSimFormatGLB, "output `format`: glb writes -o; vat and abc turn on -animate, vat writing a soft Vertex Animation Texture bundle into -out-dir as kiln vat does and abc an Alembic geometry cache sampled at -fps to -o")
+	fs.StringVar(&outDir, "out-dir", "", "output `directory` of -format vat: textures, mesh.glb and vat.json")
+	fs.IntVar(&simBones, "simbones", 0, fmt.Sprintf("convert the animation into a skinned mesh of `N` fitted bones (1-%d), as kiln simbones does, for engines without vertex animation, turning on -animate (0 is off, -format glb only)", sceneclothproxy.MaxSimBonesBones))
 	fs.Float64Var(&pressure, "pressure", 0, "uniform internal air `pressure` of a closed mesh, positive inflates; any pressure flag turns pressure on, which also holds the rest (or -target-volume) volume")
 	fs.Float64Var(&pressureScale, "pressure-scale", scenevertex.DefaultClothPressureScale, "Blender's Pressure Scale `factor` (>= 0) on the volume term and -pressure")
 	fs.Float64Var(&pressureFactor, "pressure-factor", scenevertex.DefaultClothPressureScale, "Blender's pressure_factor, the same `factor` as -pressure-scale under its Python name")
@@ -127,11 +159,58 @@ func defineClothSim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 		if len(args) > 1 {
 			return clicore.Usagef("clothsim takes at most one input mesh file, got %d", len(args))
 		}
-		if out == "" {
-			return clicore.Usagef("clothsim needs -o <out.glb>")
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		format = strings.ToLower(strings.TrimSpace(format))
+		switch format {
+		case clothSimFormatGLB:
+			if out == "" {
+				return clicore.Usagef("clothsim needs -o <out.glb>")
+			}
+			if !strings.EqualFold(filepath.Ext(out), ".glb") {
+				return clicore.Usagef("-o must end in .glb, got %q", out)
+			}
+		case clothSimFormatABC:
+			if out == "" || !strings.EqualFold(filepath.Ext(out), ".abc") {
+				return clicore.Usagef("clothsim -format abc needs -o <out.abc>")
+			}
+		case clothSimFormatVAT:
+			if outDir == "" {
+				return clicore.Usagef("clothsim -format vat needs -out-dir <dir>")
+			}
+			if out != "" {
+				return clicore.Usagef("-o does not apply to -format vat, which writes into -out-dir")
+			}
+		default:
+			return clicore.Usagef("-format must be glb, vat or abc, got %q", format)
 		}
-		if !strings.EqualFold(filepath.Ext(out), ".glb") {
-			return clicore.Usagef("-o must end in .glb, got %q", out)
+		if outDir != "" && format != clothSimFormatVAT {
+			return clicore.Usagef("-out-dir needs -format vat")
+		}
+		if simBones < 0 || simBones > sceneclothproxy.MaxSimBonesBones {
+			return clicore.Usagef("-simbones must be between 0 and %d, got %d", sceneclothproxy.MaxSimBonesBones, simBones)
+		}
+		if simBones > 0 && format != clothSimFormatGLB {
+			return clicore.Usagef("-simbones needs -format glb")
+		}
+		if bodyPath == "" {
+			for _, name := range []string{"clip", "pin-joint"} {
+				if set[name] {
+					return clicore.Usagef("-%s needs -body", name)
+				}
+			}
+		} else if set["frames"] {
+			return clicore.Usagef("-frames does not apply with -body: one frame is captured per clip frame at -fps")
+		} else if fps < 1 || fps > sceneclothproxy.MaxClothFPS {
+			// Checked before the body is sampled, which poses the whole clip at -fps.
+			return clicore.Usagef("-fps must be between 1 and %d, got %d", sceneclothproxy.MaxClothFPS, fps)
+		}
+		if warmup < 0 || warmup > sceneclothproxy.MaxClothWarmup {
+			return clicore.Usagef("-warmup must be between 0 and %d, got %d", sceneclothproxy.MaxClothWarmup, warmup)
+		}
+		// The animated outputs and a body need the frames captured.
+		if format != clothSimFormatGLB || simBones > 0 || bodyPath != "" {
+			animate = true
 		}
 		if loop && !animate {
 			return clicore.Usagef("-loop requires -animate")
@@ -146,12 +225,12 @@ func defineClothSim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 			return clicore.Usagef("-tear-max needs -tear-threshold")
 		case tearThreshold != 0 && loop:
 			return clicore.Usagef("-tear-threshold cannot be combined with -loop: the loop would close the tears again")
+		case tearThreshold != 0 && bodyPath != "":
+			return clicore.Usagef("-tear-threshold cannot be combined with -body")
 		case tearThreshold != 0:
 			tearOpts = &sceneclothproxy.ClothTear{Threshold: tearThreshold, MaxPerFrame: tearMax}
 		}
 
-		set := map[string]bool{}
-		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 		if set["pressure-scale"] && set["pressure-factor"] {
 			return clicore.Usagef("-pressure-scale and -pressure-factor are the same setting; give one")
 		}
@@ -265,6 +344,14 @@ func defineClothSim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 			Collide: collide,
 			File:    out,
 		}
+		if format != clothSimFormatGLB {
+			doc.Format = format
+		}
+		// name is the cloth's node: the output's stem, or for -format vat the bundle directory's.
+		name := strings.TrimSuffix(filepath.Base(out), filepath.Ext(out))
+		if format == clothSimFormatVAT {
+			name = filepath.Base(filepath.Clean(outDir))
+		}
 
 		var inputScene *sceneclothedit1.Scene
 		if inputPath != "" {
@@ -292,8 +379,23 @@ func defineClothSim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 			collideScene = sc
 		}
 
+		var body *sceneclothproxy.ClothBody
+		if bodyPath != "" {
+			bsc, bds, _, err := clibakemaps.LoadBakeInput(bodyPath)
+			if err != nil {
+				return fmt.Errorf("-body: %w", err)
+			}
+			if diag.HasErrors(bds) {
+				doc.Diagnostics = append(doc.Diagnostics, bds...)
+				return a.FinishReport(asJSON, &doc, &doc.JSONResult, nil)
+			}
+			if body, err = sceneclothproxy.SampleClothBody(bsc.Built, strings.TrimSpace(clipName), fps); err != nil {
+				return fmt.Errorf("-body: %w", err)
+			}
+		}
+
 		simRes, err := sceneclothproxy.SimulateCloth(sceneclothproxy.ClothSimOptions{
-			Name:         strings.TrimSuffix(filepath.Base(out), filepath.Ext(out)),
+			Name:         name,
 			InputScene:   inputScene,
 			Preset:       sceneclothproxy.ClothPreset(preset),
 			SizeW:        sizeW,
@@ -323,21 +425,21 @@ func defineClothSim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 			ShrinkMin:       shrinkMin,
 			Tear:            tearOpts,
 			SelfCollision:   selfOpts,
+			Warmup:          warmup,
+			Body:            body,
+			BodyPinJoint:    pinJoint,
 		})
 		if err != nil {
 			return err
 		}
 
-		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
-			return err
-		}
-		if err := mediaexr.WriteFile(out, simRes.GLB); err != nil {
-			return err
-		}
-
 		statsCopy := simRes.Stats
-		doc.Bytes = len(simRes.GLB)
 		doc.Stats = &statsCopy
+		data, err := writeClothSimOutput(simRes, body, name, format, out, outDir, simBones, &doc)
+		if err != nil {
+			return err
+		}
+		doc.Bytes = len(data)
 
 		return a.FinishReport(asJSON, &doc, &doc.JSONResult, func(w io.Writer) {
 			mode := "static"
@@ -348,8 +450,24 @@ func defineClothSim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 					mode = fmt.Sprintf("animated (%d morph targets @ %d fps)", simRes.Stats.MorphTargets, simRes.Stats.FPS)
 				}
 			}
+			switch {
+			case doc.VAT != nil:
+				mode = fmt.Sprintf("VAT bundle, %dx%d %s", doc.VAT.TexWidth, doc.VAT.TexHeight, doc.VAT.Format)
+			case doc.Alembic != nil:
+				mode = fmt.Sprintf("abc, %d frames @ %d fps", doc.Alembic.Frames, doc.Alembic.FPS)
+			case doc.SimBones != nil:
+				mode = fmt.Sprintf("simbones, %d bones, rms %.4g", doc.SimBones.Bones, doc.SimBones.RMSError)
+			}
+			written := out
+			if doc.OutDir != "" {
+				written = doc.OutDir
+			}
 			fmt.Fprintf(w, "clothsim: wrote %s (%d bytes, %s, %d verts, %d tris, %d frames, pin=%s)\n",
-				out, len(simRes.GLB), mode, simRes.Stats.Vertices, simRes.Stats.Triangles, simRes.Stats.Frames, simRes.Stats.Pin)
+				written, len(data), mode, simRes.Stats.Vertices, simRes.Stats.Triangles, simRes.Stats.Frames, simRes.Stats.Pin)
+			if b := simRes.Stats.Body; b != nil {
+				fmt.Fprintf(w, "clothsim: followed clip %q of the body (%d capsules, pins on %s, max penetration %.4g m, skin outside capsules %.4g m)\n",
+					b.Clip, b.Capsules, strings.Join(b.PinJoints, ","), b.MaxPenetration, b.SkinOutside)
+			}
 			if p := simRes.Stats.Pressure; p != nil {
 				open := ""
 				if !p.Closed {
@@ -368,6 +486,91 @@ func defineClothSim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 			}
 		})
 	}
+}
+
+// writeClothSimOutput writes the simulation as -format asks and returns the bytes of the file it wrote, the base mesh for vat: the GLB as it is or converted to simbones, a VAT bundle in outDir, or an Alembic cache.
+func writeClothSimOutput(simRes *sceneclothproxy.ClothSimResult, body *sceneclothproxy.ClothBody, name, format, out, outDir string, simBones int, doc *ClothSimResult) ([]byte, error) {
+	stats := simRes.Stats
+	readBack := func() (*sceneclothedit1.Scene, error) {
+		sc, err := clibakemaps.LoadGLBBytes(simRes.GLB, name)
+		if err != nil {
+			return nil, fmt.Errorf("clothsim: read the animation back: %w", err)
+		}
+		return sc, nil
+	}
+	switch format {
+	case clothSimFormatVAT:
+		sc, err := readBack()
+		if err != nil {
+			return nil, err
+		}
+		res, err := sceneclothproxy.BakeVAT(sc.Built, sceneclothproxy.VATBakeOptions{Mode: sceneclothproxy.VATModeSoft, FPS: stats.FPS, Frames: stats.Frames})
+		if err != nil {
+			return nil, fmt.Errorf("clothsim -format vat: %w", err)
+		}
+		if err := os.MkdirAll(outDir, 0o755); err != nil {
+			return nil, err
+		}
+		metaPath, err := clitexpack.WriteVATBundle(outDir, res)
+		if err != nil {
+			return nil, err
+		}
+		meta := res.Metadata
+		doc.File, doc.OutDir, doc.MetadataFile, doc.VAT = filepath.Join(outDir, meta.MeshFile), outDir, metaPath, &meta
+		return res.StaticMeshGLB, nil
+	case clothSimFormatABC:
+		sc, err := readBack()
+		if err != nil {
+			return nil, err
+		}
+		opts := authorbuild.AlembicExportOptions{FPS: stats.FPS, Space: "object"}
+		if body != nil {
+			// Alembic samples at a uniform rate, so frame i at i/fps holds the cloth's frame i, and the last frame the cloth at the clip's end.
+			poser, err := sceneclothproxy.NewClipPoser(sc.Built, "")
+			if err == nil && poser == nil {
+				err = errors.New("it has no clip")
+			}
+			if err != nil {
+				return nil, fmt.Errorf("clothsim: read the animation back: %w", err)
+			}
+			defer poser.Restore()
+			opts.Duration = float64(len(body.Times)-1) / float64(stats.FPS)
+			opts.Pose = func(t float64) {
+				poser.Pose(body.Times[min(len(body.Times)-1, int(math.Round(t*float64(stats.FPS))))])
+			}
+		}
+		data, rep, err := authorbuild.ExportAlembic(sc.Built, opts)
+		if err != nil {
+			return nil, err
+		}
+		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+			return nil, err
+		}
+		doc.Alembic = &rep
+		return data, mediaexr.WriteFile(out, data)
+	}
+	data := simRes.GLB
+	if simBones > 0 {
+		sc, err := readBack()
+		if err != nil {
+			return nil, err
+		}
+		// Without a body the clip keys frame i at i/fps, so sampling it frame for frame needs the count; with one its last frame sits at the clip's end, which simbones keys by itself.
+		opts := sceneclothproxy.SimBonesOptions{Bones: simBones, FPS: stats.FPS}
+		if body == nil {
+			opts.Frames = stats.Frames
+		}
+		sb, err := sceneclothproxy.BakeSimBones(sc.Built, opts)
+		if err != nil {
+			return nil, fmt.Errorf("clothsim -simbones: %w", err)
+		}
+		rep := sb.Report
+		data, doc.SimBones = sb.GLB, &rep
+	}
+	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+		return nil, err
+	}
+	return data, mediaexr.WriteFile(out, data)
 }
 
 func parseClothPairInt(raw string) (int, int, error) {

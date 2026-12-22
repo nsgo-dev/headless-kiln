@@ -1,19 +1,14 @@
-package authormorph
+package sceneclothproxy
 
 import (
 	"errors"
 	"fmt"
 	"math"
 	"slices"
-
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothproxy"
 )
 
-// DefaultClothBakeBodyThickness is the clearance in metres the cloth keeps from a -body's collision capsules.
-const DefaultClothBakeBodyThickness = 0.01
-
-// ClothBakeBodyStats reports how a bake followed an animated body.
-type ClothBakeBodyStats struct {
+// ClothBodyStats reports how a cloth simulation followed an animated body.
+type ClothBodyStats struct {
 	Clip      string   `json:"clip"`
 	Duration  float64  `json:"duration"`
 	Joints    int      `json:"joints"`
@@ -28,7 +23,7 @@ type ClothBakeBodyStats struct {
 
 // clothBodyDriver poses a ClothBody between two of its frames: the capsules the free particles collide with, and the targets of the pinned particles, each fixed to one joint.
 type clothBodyDriver struct {
-	body      *sceneclothproxy.ClothBody
+	body      *ClothBody
 	thickness float64
 	pinJoint  []int        // per particle: the joint a pinned particle follows, -1 for free particles
 	pinRest   [][3]float64 // the particles' rest positions
@@ -38,9 +33,9 @@ type clothBodyDriver struct {
 }
 
 // newClothBodyDriver binds every pinned particle (invMass 0) to pinJoint, or when it is empty to the heaviest joint of the body's nearest skin vertex.
-func newClothBodyDriver(body *sceneclothproxy.ClothBody, rest [][3]float64, invMass []float64, pinJoint string, thickness float64) (*clothBodyDriver, error) {
+func newClothBodyDriver(body *ClothBody, rest [][3]float64, invMass []float64, pinJoint string, thickness float64) (*clothBodyDriver, error) {
 	if len(body.Delta) != len(body.Times) || len(body.Times) == 0 {
-		return nil, errors.New("clothbake: the body has no sampled frames")
+		return nil, errors.New("clothsim: the body has no sampled frames")
 	}
 	d := &clothBodyDriver{
 		body:      body,
@@ -55,7 +50,7 @@ func newClothBodyDriver(body *sceneclothproxy.ClothBody, rest [][3]float64, invM
 	if pinJoint != "" {
 		fixed = slices.Index(body.Joints, pinJoint)
 		if fixed < 0 {
-			return nil, fmt.Errorf("clothbake: -pin-joint %q is not a joint of the body (joints: %v)", pinJoint, body.Joints)
+			return nil, fmt.Errorf("clothsim: -pin-joint %q is not a joint of the body (joints: %v)", pinJoint, body.Joints)
 		}
 	}
 	for i := range rest {
@@ -78,7 +73,7 @@ func newClothBodyDriver(body *sceneclothproxy.ClothBody, rest [][3]float64, invM
 			}
 		}
 		if best < 0 {
-			return nil, errors.New("clothbake: the body has no skinned vertices to pin the cloth to")
+			return nil, errors.New("clothsim: the body has no skinned vertices to pin the cloth to")
 		}
 		d.pinJoint[i] = body.VertJoint[best]
 	}
@@ -97,9 +92,9 @@ func (d *clothBodyDriver) pinJointNames() []string {
 	return names
 }
 
-func (d *clothBodyDriver) delta(frame, joint int) sceneclothproxy.ClothBodyXf {
+func (d *clothBodyDriver) delta(frame, joint int) ClothBodyXf {
 	if frame < 0 {
-		return sceneclothproxy.ClothBodyIdentity
+		return ClothBodyIdentity
 	}
 	return d.body.Delta[frame][joint]
 }
@@ -132,7 +127,7 @@ func (d *clothBodyDriver) collide(pos [][3]float64, invMass []float64) {
 		}
 		for ci, c := range d.body.Capsules {
 			reach := c.Radius + d.thickness
-			q := sceneclothproxy.ClothBodyClosestOnSegment(pos[i], d.capA[ci], d.capB[ci])
+			q := ClothBodyClosestOnSegment(pos[i], d.capA[ci], d.capB[ci])
 			off := [3]float64{pos[i][0] - q[0], pos[i][1] - q[1], pos[i][2] - q[2]}
 			l2 := off[0]*off[0] + off[1]*off[1] + off[2]*off[2]
 			if l2 >= reach*reach {
@@ -157,7 +152,7 @@ func (d *clothBodyDriver) penetration(pos [][3]float64, invMass []float64) float
 			continue
 		}
 		for ci, c := range d.body.Capsules {
-			if p := c.Radius - sceneclothproxy.ClothBodySegmentDist(pos[i], d.capA[ci], d.capB[ci]); p > worst {
+			if p := c.Radius - ClothBodySegmentDist(pos[i], d.capA[ci], d.capB[ci]); p > worst {
 				worst = p
 			}
 		}

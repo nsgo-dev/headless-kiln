@@ -11,11 +11,11 @@ order: 45
 
 `-mode soft`（默认）每帧每个顶点存一个纹素：位置存在 `pos`，法线存在 `norm`。它适用于一切会变形的东西，从蒙皮角色到形变目标和布料。
 
-`-mode rigid` 每帧每个碎块存一个纹素：碎块枢轴所在的位置存在 `pos`，它相对静止姿态转过的角度以四元数存在 `rot`。一个碎块是一个可绘制对象，它的所有顶点都随它的节点一起运动，例如 `kiln fracture` 或 `kiln destruct` 产出的碎片，或 `kiln rigidbody` 模拟过的刚体。贴图的宽度等于碎块数而不是顶点数，所以一次 200 块、40,000 个顶点的倒塌只需要 200 个纹素宽的贴图。蒙皮或带形变的可绘制对象，以及在片段中缩放发生变化的碎块，会被拒绝；请用软体模式烘焙它们。
+`-mode rigid` 每帧每个碎块存一个纹素：碎块枢轴所在的位置存在 `pos`，它相对静止姿态转过的角度以四元数存在 `rot`。一个碎块是一个可绘制对象，它的所有顶点都随它的节点一起运动，例如 `kiln destruct` 产出的碎块，或 `kiln rigidbody` 模拟过的刚体。贴图的宽度等于碎块数而不是顶点数，所以一次 200 块、40,000 个顶点的倒塌只需要 200 个纹素宽的贴图。蒙皮或带形变的可绘制对象，以及在片段中缩放发生变化的碎块，会被拒绝；请用软体模式烘焙它们。
 
 ```sh
-kiln fracture vase.glb -o shards.glb
-kiln rigidbody shards.glb -ground -o fall.glb
+kiln destruct vase.glb -out-dir vase-kit
+kiln rigidbody vase-kit/fractured.glb -ground -o fall.glb
 kiln vat fall.glb -mode rigid -out-dir vase-vat
 ```
 

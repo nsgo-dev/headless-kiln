@@ -149,14 +149,14 @@ func TestMeshCacheExportAlembicMatchesPC2(t *testing.T) {
 	}
 }
 
-func TestClothBakeAlembicMatchesMorph(t *testing.T) {
+func TestClothSimAlembicMatchesMorph(t *testing.T) {
 	dir := t.TempDir()
 	in := filepath.Join(dir, "flag.glb")
-	clitest1.WriteClothBakeTestGLB(t, in, false)
-	bake := []string{"clothbake", in, "-wind", "3.5,0,1.0", "-frames", "8", "-fps", "24", "-warmup", "4", "-seed", "5"}
+	clitest1.WriteClothSheetTestGLB(t, in, false)
+	bake := []string{"clothsim", in, "-wind", "3.5,0,1.0", "-frames", "8", "-fps", "24", "-warmup", "4", "-seed", "5"}
 	morph, abc, pc2 := filepath.Join(dir, "flag-morph.glb"), filepath.Join(dir, "flag.abc"), filepath.Join(dir, "flag.pc2")
 	for _, args := range [][]string{
-		append(slices.Clone(bake), "-format", "morph", "-o", morph),
+		append(slices.Clone(bake), "-animate", "-o", morph),
 		append(slices.Clone(bake), "-format", "abc", "-o", abc),
 		{"meshcache", "export", morph, "-fps", "24", "-o", pc2},
 	} {

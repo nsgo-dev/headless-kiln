@@ -12,10 +12,13 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshislands"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportsolid"
 )
 
 var DestructCommand = &Command{
@@ -44,6 +47,10 @@ func defineDestruct(a *App, fs *flag.FlagSet) func(args []string) error {
 		bondStrength   string
 		damage         string
 		export         string
+		margin         float64
+		density        float64
+		repair         bool
+		meshFormat     string
 	)
 	fs.IntVar(&chunks, "chunks", authormeshislands.DefaultDestructChunks, "number of Voronoi fracture chunks `N` (>= 1)")
 	fs.StringVar(&material, "material", "wood", "material physics `preset`: "+strings.Join(authormeshislands.DestructMaterialNames, ", "))
@@ -61,6 +68,11 @@ func defineDestruct(a *App, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&connectivity, "connectivity", false, "record each chunk's neighbours at its level by shared cut-face area, with the bond's area, centroid and strength")
 	fs.StringVar(&bondStrength, "bond-strength", "auto", "bond break `force`: auto (the preset's breakThreshold x 10 kPa per square metre of shared face) or a fixed force in newtons")
 	fs.StringVar(&damage, "damage-thresholds", "", "per-level damage `thresholds` d1,d2,... for Unreal's Geometry Collection")
+	fs.Float64Var(&margin, "margin", 0, "gap between neighbouring chunks in `metres` (>= 0), at every level, so rigid bodies do not interpenetrate on spawn")
+	fs.Float64Var(&density, "density", 0, "material density in `kg/m^3` (> 0) for every chunk's mass, in place of the -material preset's (0 keeps the preset's)")
+	fs.BoolVar(&repair, "repair", true, "weld, orient and close a non-watertight input before fracturing; with -repair=false such an input fails")
+	fs.StringVar(&meshFormat, "format", "glb", "mesh `format` of the intact and fractured files, which the manifest names: "+strings.ReplaceAll(clibakemaps.MeshFormatExts, ".", "")+"; the -export files stay .glb")
+	fbxSmoothing := clibakemaps.DefineFBXSmoothing(fs)
 	fs.StringVar(&export, "export", "", "write import files for the `engines` "+strings.Join(authormeshislands.DestructExportEngines, ", ")+" (comma-separated)")
 
 	return func(args []string) error {
@@ -80,6 +92,17 @@ func defineDestruct(a *App, fs *flag.FlagSet) func(args []string) error {
 		}
 		if math.IsNaN(explodePreview) || math.IsInf(explodePreview, 0) || explodePreview < 0 {
 			return clicore.Usagef("-explode-preview must be >= 0, got %v", explodePreview)
+		}
+		if math.IsNaN(margin) || math.IsInf(margin, 0) || margin < 0 {
+			return clicore.Usagef("-margin must be >= 0, got %v", margin)
+		}
+		if math.IsNaN(density) || math.IsInf(density, 0) || density < 0 {
+			return clicore.Usagef("-density must be > 0, or 0 for the -material preset's, got %v", density)
+		}
+		meshExt := strings.ToLower(strings.TrimPrefix(strings.TrimSpace(meshFormat), "."))
+		format, ok := clibakemaps.MeshFormat("x." + meshExt)
+		if !ok {
+			return clicore.Usagef("-format must be %s, got %q", strings.ReplaceAll(clibakemaps.MeshFormatExts, ".", ""), meshFormat)
 		}
 
 		var innerColor *color.RGBA
@@ -185,7 +208,12 @@ func defineDestruct(a *App, fs *flag.FlagSet) func(args []string) error {
 		opts.InnerColor = innerColor
 		opts.InnerRoughness = innerRoughPtr
 		opts.Seed = seed
-		opts.Repair = true
+		opts.Repair = repair
+		opts.Margin = margin
+		opts.Density = density
+		if format != "glb" {
+			opts.MeshExt = meshExt
+		}
 		kit, err := authormeshislands.BuildDestructibleKitFromFile(inPath, opts)
 		if err != nil {
 			return err
@@ -194,14 +222,42 @@ func defineDestruct(a *App, fs *flag.FlagSet) func(args []string) error {
 		if err := os.MkdirAll(outDir, 0o755); err != nil {
 			return err
 		}
-		intactPath := filepath.Join(outDir, "intact.glb")
-		fracturedPath := filepath.Join(outDir, "fractured.glb")
+		intactPath := filepath.Join(outDir, kit.Manifest.IntactFile)
+		fracturedPath := filepath.Join(outDir, kit.Manifest.FracturedFile)
 		manifestPath := filepath.Join(outDir, "destruct.json")
 
-		if err := mediaexr.WriteFile(intactPath, kit.IntactGLB); err != nil {
+		intactBytes, fracturedBytes := kit.IntactGLB, kit.FracturedGLB
+		var diags []diag.Diagnostic
+		var sidecars []string
+		if format != "glb" {
+			// Each mesh is encoded from its scene in the chosen format, with any sidecar files (an .obj's .mtl) beside it.
+			for _, m := range []struct {
+				sc   *sceneclothedit1.Scene
+				path string
+				data *[]byte
+			}{{kit.IntactScene, intactPath, &intactBytes}, {kit.FracturedScene, fracturedPath, &fracturedBytes}} {
+				data, _, files, eds, err := clibakemaps.EncodeMeshFile(m.sc.Built, format, inPath, m.path, sceneexportsolid.SolidOptions{FBXSmoothing: *fbxSmoothing, Name: strings.TrimSuffix(filepath.Base(m.path), filepath.Ext(m.path)), MaterialNames: m.sc.MaterialNames})
+				if err != nil {
+					return err
+				}
+				diags = append(diags, eds...)
+				if diag.HasErrors(eds) {
+					diag.Sort(diags)
+					doc := clicore.DestructResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "destruct", Diagnostics: diags}, Input: inPath, OutDir: outDir}
+					return a.Finish(asJSON, &doc, &doc.JSONResult)
+				}
+				*m.data = data
+				written, err := clibakemaps.WriteMeshFiles(m.path, files)
+				if err != nil {
+					return err
+				}
+				sidecars = append(sidecars, written...)
+			}
+		}
+		if err := mediaexr.WriteFile(intactPath, intactBytes); err != nil {
 			return err
 		}
-		if err := mediaexr.WriteFile(fracturedPath, kit.FracturedGLB); err != nil {
+		if err := mediaexr.WriteFile(fracturedPath, fracturedBytes); err != nil {
 			return err
 		}
 		if err := mediaexr.WriteFile(manifestPath, kit.ManifestJSON); err != nil {
@@ -220,15 +276,16 @@ func defineDestruct(a *App, fs *flag.FlagSet) func(args []string) error {
 			JSONResult: clicore.JSONResult{
 				Version:     clicore.JsonVersion,
 				Command:     "destruct",
-				Diagnostics: []diag.Diagnostic{},
+				Diagnostics: append([]diag.Diagnostic{}, diags...),
 			},
 			Input:                  inPath,
 			OutDir:                 outDir,
 			IntactFile:             intactPath,
 			FracturedFile:          fracturedPath,
 			ManifestFile:           manifestPath,
-			IntactBytes:            len(kit.IntactGLB),
-			FracturedBytes:         len(kit.FracturedGLB),
+			IntactBytes:            len(intactBytes),
+			FracturedBytes:         len(fracturedBytes),
+			Sidecars:               sidecars,
 			ManifestBytes:          len(kit.ManifestJSON),
 			MaterialPreset:         kit.Manifest.MaterialPreset,
 			ChunkCount:             kit.Manifest.ChunkCount,

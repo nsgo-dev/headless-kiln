@@ -177,6 +177,9 @@ func TestDestructCLIUsageErrors(t *testing.T) {
 		{"destruct", "a.glb", "-bond-strength", "-5"},
 		{"destruct", "a.glb", "-levels", "2", "-damage-thresholds", "500"},
 		{"destruct", "a.glb", "-export", "cryengine"},
+		{"destruct", "a.glb", "-margin", "-0.1"},
+		{"destruct", "a.glb", "-density", "-1"},
+		{"destruct", "a.glb", "-format", "xyz"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer
@@ -184,6 +187,77 @@ func TestDestructCLIUsageErrors(t *testing.T) {
 		if code != clicore.ExitUsage {
 			t.Errorf("Run(%v) = %d, want ExitUsage (%d); stderr=%s", args, code, clicore.ExitUsage, stderr.String())
 		}
+	}
+}
+
+// TestDestructCLIMarginDensityFormat covers what destruct took over from kiln fracture: -margin leaves gaps between chunks, -density replaces the preset's, -format writes the kit's meshes as another format the manifest names, -repair=false takes a closed input as it is, and with those flags at their defaults the kit is byte for byte the one destruct wrote before.
+func TestDestructCLIMarginDensityFormat(t *testing.T) {
+	dir := t.TempDir()
+	inPath := filepath.Join(dir, "block.glb")
+	box, err := cadcore.Box(2, 2, 2)
+	if err != nil {
+		t.Fatalf("cad.Box: %v", err)
+	}
+	clitest1.WriteCADPolyGLB(t, inPath, "block", box)
+	run := func(name string, extra ...string) clicore.DestructResult {
+		t.Helper()
+		args := append([]string{"destruct", inPath, "-chunks", "6", "-seed", "3", "-out-dir", filepath.Join(dir, name), "-json"}, extra...)
+		code, stdout, stderr := clitest1.RunCapture(t, args...)
+		if code != clicore.ExitOK {
+			t.Fatalf("%v: exit %d\n%s", extra, code, stderr)
+		}
+		var res clicore.DestructResult
+		if err := json.Unmarshal([]byte(stdout), &res); err != nil {
+			t.Fatalf("%v: %v\n%s", extra, err, stdout)
+		}
+		return res
+	}
+	read := func(path string) []byte {
+		t.Helper()
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+
+	plain := run("plain")
+	run("explicit", "-margin", "0", "-density", "0", "-format", "glb", "-repair")
+	for _, f := range []string{"intact.glb", "fractured.glb", "destruct.json"} {
+		if !bytes.Equal(read(filepath.Join(dir, "plain", f)), read(filepath.Join(dir, "explicit", f))) {
+			t.Errorf("%s differs with -margin 0 -density 0 -format glb", f)
+		}
+	}
+	if math.Abs(plain.TotalVolume-8) > 1e-3 || plain.MaterialPreset.DensityKgM3 != 650 {
+		t.Fatalf("default kit: volume %v, density %v", plain.TotalVolume, plain.MaterialPreset.DensityKgM3)
+	}
+
+	gapped := run("gapped", "-margin", "0.05", "-density", "1000", "-repair=false")
+	if gapped.TotalVolume >= plain.TotalVolume-0.05 || !gapped.Watertight {
+		t.Errorf("-margin 0.05: volume %v of %v, watertight %t", gapped.TotalVolume, plain.TotalVolume, gapped.Watertight)
+	}
+	if gapped.MaterialPreset.DensityKgM3 != 1000 || math.Abs(gapped.TotalMassKg-gapped.TotalVolume*1000) > 1e-3*gapped.TotalMassKg {
+		t.Errorf("-density 1000: preset density %v, mass %v for volume %v", gapped.MaterialPreset.DensityKgM3, gapped.TotalMassKg, gapped.TotalVolume)
+	}
+	for i, ch := range gapped.Manifest.Chunks {
+		if want := ch.Volume * 1000; math.Abs(ch.MassKg-want) > 1e-3*want {
+			t.Errorf("chunk %d: mass %v, want %v", i, ch.MassKg, want)
+		}
+	}
+
+	obj := run("obj", "-format", "obj")
+	if obj.Manifest.IntactFile != "intact.obj" || obj.Manifest.FracturedFile != "fractured.obj" || filepath.Base(obj.FracturedFile) != "fractured.obj" {
+		t.Fatalf("-format obj names %q and %q, writes %s", obj.Manifest.IntactFile, obj.Manifest.FracturedFile, obj.FracturedFile)
+	}
+	fractured := string(read(obj.FracturedFile))
+	if !strings.Contains(fractured, "o chunk_000") || !strings.Contains(fractured, "usemtl "+authormeshislands.DestructInnerMaterialName) {
+		t.Errorf("fractured.obj lacks chunk objects or the inner material:\n%.400s", fractured)
+	}
+	if len(obj.Sidecars) == 0 || obj.FracturedBytes != len(fractured) {
+		t.Errorf("-format obj: sidecars %v, %d bytes reported for %d", obj.Sidecars, obj.FracturedBytes, len(fractured))
+	}
+	if _, err := os.Stat(filepath.Join(dir, "obj", "fractured.glb")); err == nil {
+		t.Error("-format obj also wrote fractured.glb")
 	}
 }
 

@@ -11,8 +11,8 @@ import (
 
 // Limits and defaults of the grooming options.
 const (
-	MinShells       = 8
-	MaxShells       = 32
+	MinShells       = 1
+	MaxShells       = 64
 	DefaultShells   = 16
 	DefaultLength   = 0.03
 	DefaultDensity  = 5

@@ -159,6 +159,7 @@ func fractureDestructLevels(m *cadcore.PolyMesh, opts DestructKitOptions, pieces
 		Seed:          opts.Seed,
 		Impact:        opts.Impact,
 		ImpactBias:    opts.RadialBias,
+		Margin:        opts.Margin,
 		InnerMaterial: DestructInnerMaterialName,
 	})
 	if err != nil {
@@ -177,6 +178,7 @@ func fractureDestructLevels(m *cadcore.PolyMesh, opts DestructKitOptions, pieces
 			sub, err := cadcore.Fracture(src, cadcore.FractureOptions{
 				Pieces:        pieces[level-1],
 				Seed:          destructLevelSeed(opts.Seed, level, pi),
+				Margin:        opts.Margin,
 				InnerMaterial: DestructInnerMaterialName,
 			})
 			if err != nil {
@@ -331,8 +333,8 @@ func buildDestructHierarchy(m *cadcore.PolyMesh, opts DestructKitOptions, looks 
 	manifest := DestructManifest{
 		Version:                DestructManifestVersion,
 		Name:                   looks.name,
-		IntactFile:             "intact.glb",
-		FracturedFile:          "fractured.glb",
+		IntactFile:             "intact." + opts.meshExt(),
+		FracturedFile:          "fractured." + opts.meshExt(),
 		MaterialPreset:         looks.preset,
 		ChunkCount:             len(chunks),
 		TotalVolume:            authormeshchest.Sig6(fres.TotalVolume),
@@ -373,11 +375,13 @@ func buildDestructHierarchy(m *cadcore.PolyMesh, opts DestructKitOptions, looks 
 	}
 	manifestJSON = append(manifestJSON, '\n')
 	return &DestructKitResult{
-		IntactGLB:    intactGLB,
-		FracturedGLB: fracturedGLB,
-		ManifestJSON: manifestJSON,
-		Manifest:     manifest,
-		Exports:      exports,
+		IntactGLB:      intactGLB,
+		FracturedGLB:   fracturedGLB,
+		IntactScene:    intactScene,
+		FracturedScene: fracturedScene,
+		ManifestJSON:   manifestJSON,
+		Manifest:       manifest,
+		Exports:        exports,
 	}, nil
 }
 

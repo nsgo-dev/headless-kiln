@@ -11,10 +11,12 @@ import (
 
 type DestructResult struct {
 	JSONResult
-	Input                  string                                   `json:"input"`
-	OutDir                 string                                   `json:"outDir"`
-	IntactFile             string                                   `json:"intactFile"`
-	FracturedFile          string                                   `json:"fracturedFile"`
+	Input         string `json:"input"`
+	OutDir        string `json:"outDir"`
+	IntactFile    string `json:"intactFile"`
+	FracturedFile string `json:"fracturedFile"`
+	// Sidecars are the files written beside a mesh -format that keeps materials apart, such as an .obj's .mtl.
+	Sidecars               []string                                 `json:"sidecars,omitempty"`
 	ManifestFile           string                                   `json:"manifestFile"`
 	IntactBytes            int                                      `json:"intactBytes"`
 	FracturedBytes         int                                      `json:"fracturedBytes"`

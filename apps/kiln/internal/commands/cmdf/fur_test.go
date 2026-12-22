@@ -4,13 +4,16 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/json"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
@@ -250,13 +253,84 @@ func TestFurNSGoSceneObject(t *testing.T) {
 	t.Fatal("no shells drawable")
 }
 
+// TestFurHairMask checks -hair-mask, which took over haircard's fur shells: every layer carries its height h, taper 1-h and root occlusion 0.25+0.75h in _HAIR_MASK, the shells reach haircard's 64-layer range, and without the flag the file is the same as before, with no such attribute.
+func TestFurHairMask(t *testing.T) {
+	dir := t.TempDir()
+	ball := filepath.Join(dir, "ball.glb")
+	furBall(t, ball)
+	plain, masked := filepath.Join(dir, "plain.glb"), filepath.Join(dir, "masked.glb")
+	for _, run := range []struct {
+		out  string
+		args []string
+	}{{plain, nil}, {masked, []string{"-hair-mask"}}} {
+		if code, doc, stderr := runFur(t, append([]string{ball, "-o", run.out, "-shells", "4", "-tex-size", "64"}, run.args...)...); code != ExitOK || !doc.OK {
+			t.Fatalf("fur %v: exit %d %+v\n%s", run.args, code, doc, stderr)
+		}
+	}
+	for _, c := range []struct {
+		path string
+		mask bool
+	}{{plain, false}, {masked, true}} {
+		data, err := os.ReadFile(c.path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ed, err := scenecore8.NewGLBEditor(data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		layer := 0
+		for _, mesh := range ed.Meshes {
+			var prims []struct {
+				Attributes map[string]int `json:"attributes"`
+			}
+			if err := json.Unmarshal(mesh["primitives"], &prims); err != nil {
+				t.Fatal(err)
+			}
+			for _, prim := range prims {
+				acc, ok := prim.Attributes[scenescatter.HairMaskAttribute]
+				if ok != c.mask {
+					t.Fatalf("%s: layer %d has %s %t, want %t", filepath.Base(c.path), layer, scenescatter.HairMaskAttribute, ok, c.mask)
+				}
+				if ok {
+					off, stride, count, comp, err := ed.AccessorLayout(acc)
+					if err != nil || comp != 5126 || count == 0 {
+						t.Fatalf("layer %d: %s accessor component %d, %d values: %v", layer, scenescatter.HairMaskAttribute, comp, count, err)
+					}
+					if stride == 0 {
+						stride = 12
+					}
+					h := float32(layer) / 4
+					want := [3]float32{h, 1 - h, 0.25 + 0.75*h}
+					for vi := range count {
+						for k, x := range want {
+							if got := math.Float32frombits(binary.LittleEndian.Uint32(ed.Bin[off+vi*stride+4*k:])); got != x {
+								t.Fatalf("layer %d vertex %d channel %d = %v, want %v", layer, vi, k, got, x)
+							}
+						}
+					}
+				}
+				layer++
+			}
+		}
+		if layer != 5 {
+			t.Fatalf("%s has %d layers, want 5", filepath.Base(c.path), layer)
+		}
+	}
+	for _, n := range []string{"1", "64"} {
+		if code, doc, stderr := runFur(t, ball, "-o", filepath.Join(dir, "n.glb"), "-shells", n, "-tex-size", "64", "-hair-mask"); code != ExitOK || doc.Shells != len(doc.Coverage) {
+			t.Fatalf("-shells %s: exit %d %+v\n%s", n, code, doc, stderr)
+		}
+	}
+}
+
 func TestFurUsage(t *testing.T) {
 	dir := t.TempDir()
 	ball := filepath.Join(dir, "ball.glb")
 	furBall(t, ball)
 	for _, args := range [][]string{
-		{ball, "-shells", "4"},
-		{ball, "-shells", "40"},
+		{ball, "-shells", "0"},
+		{ball, "-shells", "65"},
 		{ball, "-object", "x"},
 		{ball, "-format", "fbx"},
 		{ball, "-o", filepath.Join(dir, "x.obj")},

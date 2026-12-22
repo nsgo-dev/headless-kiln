@@ -120,13 +120,13 @@ func TestSimBonesKeepsClipEvents(t *testing.T) {
 	dir := t.TempDir()
 	in := filepath.Join(dir, "flag.glb")
 	baked := filepath.Join(dir, "flag-cloth.glb")
-	clitest1.WriteClothBakeTestGLB(t, in, false)
-	if code, _, stderr := clitest1.RunCapture(t, "clothbake", in, "-pin", "left", "-frames", "12", "-fps", "24", "-warmup", "6", "-seed", "3", "-o", baked); code != clicore.ExitOK {
-		t.Fatalf("clothbake: exit %d\n%s", code, stderr)
+	clitest1.WriteClothSheetTestGLB(t, in, false)
+	if code, _, stderr := clitest1.RunCapture(t, "clothsim", in, "-animate", "-pin", "left", "-wind", "2,0,0", "-frames", "12", "-fps", "24", "-warmup", "6", "-seed", "3", "-o", baked); code != clicore.ExitOK {
+		t.Fatalf("clothsim: exit %d\n%s", code, stderr)
 	}
 	clips := keepEventsClips(t, baked)
 	if len(clips) != 1 {
-		t.Fatalf("clothbake wrote %d clips, want 1", len(clips))
+		t.Fatalf("clothsim wrote %d clips, want 1", len(clips))
 	}
 	name := clips[0].Name
 	if code, stdout, stderr := clitest1.RunCapture(t, "clip", "events", baked, "-clip", name, "-add", "0.1:a,0.2:b:p,0.3:c", "-o", baked, "-json"); code != clicore.ExitOK {

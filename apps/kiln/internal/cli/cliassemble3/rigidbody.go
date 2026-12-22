@@ -128,7 +128,7 @@ func defineRigidbody(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 	fs.Float64Var(&force, "force", 0, "explosion impulse in `N*s`, divided by the squared distance beyond 1 m (needs -explode)")
 	fs.Float64Var(&decimate, "decimate", 0, "drop keys a linear blend reproduces within this translation `tolerance` in metres (0 keeps every frame)")
 	fs.Float64Var(&decimateRot, "decimate-rot", 0.25, "rotation tolerance in `degrees` for -decimate")
-	fs.StringVar(&connect, "connect", "", "link every pair of touching active bodies, such as kiln fracture shards, with a constraint of this `type`: "+strings.Join(sceneboids.RigidConstraintTypes, ", ")+" (Blender's Connect)")
+	fs.StringVar(&connect, "connect", "", "link every pair of touching active bodies, such as kiln destruct chunks, with a constraint of this `type`: "+strings.Join(sceneboids.RigidConstraintTypes, ", ")+" (Blender's Connect)")
 	fs.Float64Var(&connectThr, "connect-threshold", sceneboids.DefaultRigidBreakThreshold, "breaking `impulse` in N*s of each -connect link per substep; 0 makes them unbreakable")
 	fs.StringVar(&connectPat, "connect-pattern", sceneboids.RigidConnectAll, "-connect `pattern`: all links every touching pair, nearest only the shortest links that still join each touching cluster")
 	fs.Float64Var(&connectTol, "connect-tolerance", sceneboids.DefaultRigidConnectTolerance, "widest gap in `metres` between two colliders that -connect still treats as touching")

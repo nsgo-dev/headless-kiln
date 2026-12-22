@@ -14,7 +14,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clidraw"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clirestored"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/alembic"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothproxy"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -136,21 +136,21 @@ func writeClothClipSleeve(t *testing.T, path string) {
 	}
 }
 
-func runClothClip(t *testing.T, args ...string) clidraw.ClothBakeResult {
+func runClothClip(t *testing.T, args ...string) clirestored.ClothSimResult {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
-	if code := cliassetgraph.Run(append([]string{"clothbake"}, append(args, "-json")...), strings.NewReader(""), &stdout, &stderr); code != clicore.ExitOK {
-		t.Fatalf("clothbake %v: exit %d: %s %s", args, code, stderr.String(), stdout.String())
+	if code := cliassetgraph.Run(append([]string{"clothsim"}, append(args, "-json")...), strings.NewReader(""), &stdout, &stderr); code != clicore.ExitOK {
+		t.Fatalf("clothsim %v: exit %d: %s %s", args, code, stderr.String(), stdout.String())
 	}
-	var res clidraw.ClothBakeResult
+	var res clirestored.ClothSimResult
 	if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {
 		t.Fatalf("decode: %v\n%s", err, stdout.String())
 	}
 	return res
 }
 
-// TestClothBakeFollowsBodyClip bakes a sleeve on a swaying, tilting body: the bake keys one frame per clip frame, the pinned top ring follows the Upper joint exactly, every other vertex stays outside the body's posed capsules, a rerun writes the same bytes, and -simbones turns it into bones.
-func TestClothBakeFollowsBodyClip(t *testing.T) {
+// TestClothSimFollowsBodyClip bakes a sleeve on a swaying, tilting body: the bake keys one frame per clip frame, the pinned top ring follows the Upper joint exactly, every other vertex stays outside the body's posed capsules, a rerun writes the same bytes, and -simbones turns it into bones.
+func TestClothSimFollowsBodyClip(t *testing.T) {
 	dir := t.TempDir()
 	bodyPath, clothPath := filepath.Join(dir, "body.glb"), filepath.Join(dir, "sleeve.glb")
 	writeClothClipBody(t, bodyPath, 1, clothClipBodyR, clothClipBodyR)
@@ -158,16 +158,16 @@ func TestClothBakeFollowsBodyClip(t *testing.T) {
 	args := []string{clothPath, "-body", bodyPath, "-fps", "24", "-warmup", "12", "-wind", "0,0,0", "-turbulence", "0", "-pin", "top"}
 	outA := filepath.Join(dir, "a.glb")
 	res := runClothClip(t, append(slices.Clone(args), "-o", outA)...)
-	if res.Body == nil || res.Body.Clip != "sway" || !slices.Equal(res.Body.PinJoints, []string{"Upper"}) || res.Body.Capsules != 2 {
-		t.Fatalf("body report %+v", res.Body)
+	if res.Stats.Body == nil || res.Stats.Body.Clip != "sway" || !slices.Equal(res.Stats.Body.PinJoints, []string{"Upper"}) || res.Stats.Body.Capsules != 2 {
+		t.Fatalf("body report %+v", res.Stats.Body)
 	}
 	const frames = 25 // a 1 s clip at 24 fps, both ends keyed
 	if res.Stats == nil || res.Stats.Frames != frames || res.Stats.MorphTargets != frames || res.Stats.PinnedParticles != 16 {
 		t.Fatalf("stats %+v", res.Stats)
 	}
 	const tol = 0.005
-	if res.Body.MaxPenetration > tol {
-		t.Fatalf("max penetration %g > %g", res.Body.MaxPenetration, tol)
+	if res.Stats.Body.MaxPenetration > tol {
+		t.Fatalf("max penetration %g > %g", res.Stats.Body.MaxPenetration, tol)
 	}
 
 	data, err := os.ReadFile(outA)
@@ -222,11 +222,12 @@ func TestClothBakeFollowsBodyClip(t *testing.T) {
 	if minClear := checkClothClipClearance(t, doc, 1, clothClipBodyR, clothClipBodyR, tol); minClear > 0.03 {
 		t.Fatalf("the sleeve never comes near the body: closest %g m", minClear)
 	}
-	if res.Body.SkinOutside > 1e-5 {
-		t.Fatalf("a rigidly weighted tube leaves its capsules by %g m", res.Body.SkinOutside)
+	if res.Stats.Body.SkinOutside > 1e-5 {
+		t.Fatalf("a rigidly weighted tube leaves its capsules by %g m", res.Stats.Body.SkinOutside)
 	}
 
-	outB := filepath.Join(dir, "b.glb")
+	// The cloth node is named after the output, so the rerun writes the same name into another directory.
+	outB := filepath.Join(dir, "rerun", "a.glb")
 	runClothClip(t, append(slices.Clone(args), "-o", outB)...)
 	if again, _ := os.ReadFile(outB); !bytes.Equal(data, again) {
 		t.Fatal("reruns differ")
@@ -239,25 +240,25 @@ func TestClothBakeFollowsBodyClip(t *testing.T) {
 
 	// -loop cross-fades the free vertices, then collides them again, so the loop stays outside the body too.
 	lp := runClothClip(t, append(slices.Clone(args), "-loop", "-o", filepath.Join(dir, "loop.glb"))...)
-	if lp.Body == nil || lp.Body.MaxPenetration > tol || lp.Stats.Frames != frames {
-		t.Fatalf("-loop: body %+v, stats %+v", lp.Body, lp.Stats)
+	if lp.Stats.Body == nil || lp.Stats.Body.MaxPenetration > tol || lp.Stats.Frames != frames {
+		t.Fatalf("-loop: body %+v, stats %+v", lp.Stats.Body, lp.Stats)
 	}
 
 	vat := runClothClip(t, append(slices.Clone(args), "-format", "vat", "-out-dir", filepath.Join(dir, "vat"))...)
-	if vat.VAT == nil || vat.VAT.Frames != frames || vat.VAT.FPS != 24 || vat.Body == nil {
-		t.Fatalf("-format vat: vat %+v, body %+v", vat.VAT, vat.Body)
+	if vat.VAT == nil || vat.VAT.FrameCount != frames || vat.VAT.FPS != 24 || vat.Stats.Body == nil {
+		t.Fatalf("-format vat: vat %+v, body %+v", vat.VAT, vat.Stats.Body)
 	}
 
 	abc := runClothClip(t, append(slices.Clone(args), "-format", "abc", "-o", filepath.Join(dir, "sleeve.abc"))...)
-	if abc.Alembic == nil || abc.Alembic.Frames != frames || abc.Body == nil {
-		t.Fatalf("-format abc: alembic %+v, body %+v", abc.Alembic, abc.Body)
+	if abc.Alembic == nil || abc.Alembic.Frames != frames || abc.Stats.Body == nil {
+		t.Fatalf("-format abc: alembic %+v, body %+v", abc.Alembic, abc.Stats.Body)
 	}
 
 	var stdout, stderr bytes.Buffer
-	if code := cliassetgraph.Run([]string{"clothbake", clothPath, "-body", bodyPath, "-frames", "10", "-o", filepath.Join(dir, "c.glb")}, strings.NewReader(""), &stdout, &stderr); code == clicore.ExitOK {
+	if code := cliassetgraph.Run([]string{"clothsim", clothPath, "-body", bodyPath, "-frames", "10", "-o", filepath.Join(dir, "c.glb")}, strings.NewReader(""), &stdout, &stderr); code == clicore.ExitOK {
 		t.Fatal("-frames accepted with -body")
 	}
-	if code := cliassetgraph.Run([]string{"clothbake", clothPath, "-pin-joint", "Upper", "-o", filepath.Join(dir, "d.glb")}, strings.NewReader(""), &stdout, &stderr); code == clicore.ExitOK {
+	if code := cliassetgraph.Run([]string{"clothsim", clothPath, "-pin-joint", "Upper", "-o", filepath.Join(dir, "d.glb")}, strings.NewReader(""), &stdout, &stderr); code == clicore.ExitOK {
 		t.Fatal("-pin-joint accepted without -body")
 	}
 }
@@ -321,8 +322,8 @@ func checkClothClipClearance(t *testing.T, doc *gltf.Document, end, rx, rz, tol 
 	return minClear
 }
 
-// TestClothBakeBodyEllipseClears bakes the sleeve on a body twice as wide as it is deep: each bone's capsule encloses all of its skin, so the cloth clears the wide sides too.
-func TestClothBakeBodyEllipseClears(t *testing.T) {
+// TestClothSimBodyEllipseClears bakes the sleeve on a body twice as wide as it is deep: each bone's capsule encloses all of its skin, so the cloth clears the wide sides too.
+func TestClothSimBodyEllipseClears(t *testing.T) {
 	dir := t.TempDir()
 	bodyPath, clothPath := filepath.Join(dir, "body.glb"), filepath.Join(dir, "sleeve.glb")
 	const rx, rz = 0.2, 0.1
@@ -330,8 +331,8 @@ func TestClothBakeBodyEllipseClears(t *testing.T) {
 	writeClothClipSleeve(t, clothPath)
 	out := filepath.Join(dir, "a.glb")
 	res := runClothClip(t, clothPath, "-body", bodyPath, "-fps", "24", "-warmup", "12", "-wind", "0,0,0", "-turbulence", "0", "-pin", "top", "-o", out)
-	if res.Body == nil || res.Body.SkinOutside > 1e-5 {
-		t.Fatalf("body report %+v", res.Body)
+	if res.Stats.Body == nil || res.Stats.Body.SkinOutside > 1e-5 {
+		t.Fatalf("body report %+v", res.Stats.Body)
 	}
 	bsc, _, _, err := clibakemaps.LoadBakeInput(bodyPath)
 	if err != nil {
@@ -359,8 +360,8 @@ func TestClothBakeBodyEllipseClears(t *testing.T) {
 	}
 }
 
-// TestClothBakeBodyPinJointAndThickness checks that -pin-joint Root carries the pinned ring with Root's slide alone, that an unknown -pin-joint is rejected naming the body's joints, and that a wider -thickness holds the closest free vertex that much farther from the body.
-func TestClothBakeBodyPinJointAndThickness(t *testing.T) {
+// TestClothSimBodyPinJointAndThickness checks that -pin-joint Root carries the pinned ring with Root's slide alone, that an unknown -pin-joint is rejected naming the body's joints, and that a wider -thickness holds the closest free vertex that much farther from the body.
+func TestClothSimBodyPinJointAndThickness(t *testing.T) {
 	dir := t.TempDir()
 	bodyPath, clothPath := filepath.Join(dir, "body.glb"), filepath.Join(dir, "sleeve.glb")
 	writeClothClipBody(t, bodyPath, 1, clothClipBodyR, clothClipBodyR)
@@ -369,8 +370,8 @@ func TestClothBakeBodyPinJointAndThickness(t *testing.T) {
 
 	rootOut := filepath.Join(dir, "root.glb")
 	res := runClothClip(t, append(slices.Clone(args), "-pin-joint", "Root", "-o", rootOut)...)
-	if res.Body == nil || !slices.Equal(res.Body.PinJoints, []string{"Root"}) {
-		t.Fatalf("body report %+v", res.Body)
+	if res.Stats.Body == nil || !slices.Equal(res.Stats.Body.PinJoints, []string{"Root"}) {
+		t.Fatalf("body report %+v", res.Stats.Body)
 	}
 	data, err := os.ReadFile(rootOut)
 	if err != nil {
@@ -417,7 +418,7 @@ func TestClothBakeBodyPinJointAndThickness(t *testing.T) {
 	}
 
 	var stdout, stderr bytes.Buffer
-	if code := cliassetgraph.Run(append([]string{"clothbake"}, append(slices.Clone(args), "-pin-joint", "Bogus", "-o", filepath.Join(dir, "bogus.glb"))...), strings.NewReader(""), &stdout, &stderr); code == clicore.ExitOK {
+	if code := cliassetgraph.Run(append([]string{"clothsim"}, append(slices.Clone(args), "-pin-joint", "Bogus", "-o", filepath.Join(dir, "bogus.glb"))...), strings.NewReader(""), &stdout, &stderr); code == clicore.ExitOK {
 		t.Fatal("an unknown -pin-joint was accepted")
 	}
 	if msg := stderr.String(); !strings.Contains(msg, "Bogus") || !strings.Contains(msg, "Root") || !strings.Contains(msg, "Upper") {
@@ -427,8 +428,8 @@ func TestClothBakeBodyPinJointAndThickness(t *testing.T) {
 	const thick = 0.04
 	thickOut := filepath.Join(dir, "thick.glb")
 	tr := runClothClip(t, append(slices.Clone(args), "-thickness", "0.04", "-o", thickOut)...)
-	if tr.Body == nil || tr.Body.Thickness != thick {
-		t.Fatalf("body report %+v", tr.Body)
+	if tr.Stats.Body == nil || tr.Stats.Body.Thickness != thick {
+		t.Fatalf("body report %+v", tr.Stats.Body)
 	}
 	if data, err = os.ReadFile(thickOut); err != nil {
 		t.Fatal(err)
@@ -441,8 +442,8 @@ func TestClothBakeBodyPinJointAndThickness(t *testing.T) {
 	}
 }
 
-// TestClothBakeBodyClipEndsWithClip bakes against clips of 1.01 s and 1.03 s, neither a whole number of frames at 24 fps, one rounding down and one up: the bake keys round(end*24)+1 frames, every one at the clip's frame time and the last at its end; -simbones keeps them, the VAT metadata lists them, and the Alembic cache, uniform at 24 fps, holds the cloth's last frame as its last sample.
-func TestClothBakeBodyClipEndsWithClip(t *testing.T) {
+// TestClothSimBodyClipEndsWithClip bakes against clips of 1.01 s and 1.03 s, neither a whole number of frames at 24 fps, one rounding down and one up: the bake keys round(end*24)+1 frames, every one at the clip's frame time and the last at its end; -simbones keeps them, the VAT spreads as many rows over the clip, and the Alembic cache, uniform at 24 fps, holds the cloth's last frame as its last sample.
+func TestClothSimBodyClipEndsWithClip(t *testing.T) {
 	for _, tc := range []struct {
 		end    float64
 		frames int
@@ -455,8 +456,8 @@ func TestClothBakeBodyClipEndsWithClip(t *testing.T) {
 			args := []string{clothPath, "-body", bodyPath, "-fps", "24", "-warmup", "4", "-wind", "0,0,0", "-turbulence", "0", "-pin", "top"}
 			out := filepath.Join(dir, "a.glb")
 			res := runClothClip(t, append(slices.Clone(args), "-o", out)...)
-			if res.Stats == nil || res.Stats.Frames != tc.frames || res.Body == nil || math.Abs(res.Body.Duration-tc.end) > 1e-6 {
-				t.Fatalf("stats %+v, body %+v", res.Stats, res.Body)
+			if res.Stats == nil || res.Stats.Frames != tc.frames || res.Stats.Body == nil || math.Abs(res.Stats.Body.Duration-tc.end) > 1e-6 {
+				t.Fatalf("stats %+v, body %+v", res.Stats, res.Stats.Body)
 			}
 			data, err := os.ReadFile(out)
 			if err != nil {
@@ -488,13 +489,9 @@ func TestClothBakeBodyClipEndsWithClip(t *testing.T) {
 			}
 
 			vat := runClothClip(t, append(slices.Clone(args), "-format", "vat", "-out-dir", filepath.Join(dir, "vat"))...)
-			if vat.VAT == nil || len(vat.VAT.Times) != tc.frames {
+			// A VAT plays its rows at a uniform rate, so they spread the same frame count evenly over the whole clip.
+			if vat.VAT == nil || vat.VAT.FrameCount != tc.frames || math.Abs(vat.VAT.Duration-tc.end) > 1e-6 {
 				t.Fatalf("-format vat: %+v", vat.VAT)
-			}
-			for i, tm := range vat.VAT.Times {
-				if math.Abs(tm-want[i]) > 1e-6 {
-					t.Fatalf("VAT frame %d at %g, want %g", i, tm, want[i])
-				}
 			}
 
 			abcPath := filepath.Join(dir, "sleeve.abc")
@@ -528,14 +525,14 @@ func TestClothBakeBodyClipEndsWithClip(t *testing.T) {
 	}
 }
 
-// TestClothBakeBodyClipTooLong rejects a 25.1 s clip, which needs 603 frames at a valid -fps 24, naming the clip and -fps, and rejects an -fps out of range before sampling the body.
-func TestClothBakeBodyClipTooLong(t *testing.T) {
+// TestClothSimBodyClipTooLong rejects a 25.1 s clip, which needs 603 frames at a valid -fps 24, naming the clip and -fps, and rejects an -fps out of range before sampling the body.
+func TestClothSimBodyClipTooLong(t *testing.T) {
 	dir := t.TempDir()
 	bodyPath, clothPath := filepath.Join(dir, "body.glb"), filepath.Join(dir, "sleeve.glb")
 	writeClothClipBody(t, bodyPath, 25.1, clothClipBodyR, clothClipBodyR)
 	writeClothClipSleeve(t, clothPath)
 	var stdout, stderr bytes.Buffer
-	if code := cliassetgraph.Run([]string{"clothbake", clothPath, "-body", bodyPath, "-fps", "24", "-o", filepath.Join(dir, "a.glb")}, strings.NewReader(""), &stdout, &stderr); code == clicore.ExitOK {
+	if code := cliassetgraph.Run([]string{"clothsim", clothPath, "-body", bodyPath, "-fps", "24", "-o", filepath.Join(dir, "a.glb")}, strings.NewReader(""), &stdout, &stderr); code == clicore.ExitOK {
 		t.Fatal("a 603-frame clip was accepted")
 	}
 	if msg := stderr.String(); !strings.Contains(msg, `clip "sway"`) || !strings.Contains(msg, "-fps") || strings.Contains(msg, "-frames") {
@@ -544,7 +541,7 @@ func TestClothBakeBodyClipTooLong(t *testing.T) {
 	for _, fps := range []string{"0", "121", "240"} {
 		stdout.Reset()
 		stderr.Reset()
-		if code := cliassetgraph.Run([]string{"clothbake", clothPath, "-body", bodyPath, "-fps", fps, "-o", filepath.Join(dir, "b.glb")}, strings.NewReader(""), &stdout, &stderr); code != clicore.ExitUsage {
+		if code := cliassetgraph.Run([]string{"clothsim", clothPath, "-body", bodyPath, "-fps", fps, "-o", filepath.Join(dir, "b.glb")}, strings.NewReader(""), &stdout, &stderr); code != clicore.ExitUsage {
 			t.Fatalf("-fps %s: exit %d, want usage", fps, code)
 		}
 		if msg := stderr.String(); !strings.Contains(msg, "-fps must be between 1 and 120, got "+fps) {

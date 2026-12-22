@@ -74,7 +74,7 @@ func defineVAT(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 		asJSON   bool
 	)
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for the textures, mesh.glb and vat.json (default out/<name>-vat)")
-	fs.StringVar(&mode, "mode", sceneclothproxy.VATModeSoft, "bake `mode`: soft writes one texel per vertex (pos and norm textures); rigid writes one texel per rigid piece (pos and rot textures), for rigidbody, fracture or destruct output and node animation; bones writes three texels per bone (a bones texture of skinning matrices) and keeps the mesh's joints and weights, for GPU crowds")
+	fs.StringVar(&mode, "mode", sceneclothproxy.VATModeSoft, "bake `mode`: soft writes one texel per vertex (pos and norm textures); rigid writes one texel per rigid piece (pos and rot textures), for rigidbody or destruct output and node animation; bones writes three texels per bone (a bones texture of skinning matrices) and keeps the mesh's joints and weights, for GPU crowds")
 	fs.StringVar(&clipName, "clip", "", "embedded glTF animation clip `name` to bake (defaults to the first embedded clip)")
 	fs.StringVar(&clipList, "clips", "", "comma-separated embedded clip `names` to stack by rows into one texture, listed in vat.json's clip table (excludes -clip)")
 	fs.StringVar(&format, "format", "", "texture `format`: png8, png16, exr-half or exr-float (default png16, or png8 with -bit-depth 8 or -nsgo; bones mode takes exr-half or exr-float, default exr-float)")
@@ -213,45 +213,8 @@ func defineVAT(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 			return fmt.Errorf("create output directory %s: %w", outDir, err)
 		}
 
-		meshPath := filepath.Join(outDir, res.Metadata.MeshFile)
-		metaPath := filepath.Join(outDir, "vat.json")
-
-		float := res.Metadata.Format == sceneclothproxy.VATFormatEXRFloat
-		for _, tex := range []struct {
-			name string
-			png  image.Image
-			exr  *mediaexr.LinearImage
-		}{
-			{res.Metadata.PosTexture, res.PositionImage, res.PositionEXR},
-			{res.Metadata.NormTexture, res.NormalImage, res.NormalEXR},
-			{res.Metadata.RotTexture, res.RotationImage, res.RotationEXR},
-			{res.Metadata.BoneTexture, nil, res.BoneEXR},
-		} {
-			var err error
-			switch {
-			case tex.name == "":
-				continue
-			case tex.exr != nil:
-				err = mediaexr.WriteLinearEXR(filepath.Join(outDir, tex.name), tex.exr, float)
-			default:
-				err = mediaexr.WritePNG(filepath.Join(outDir, tex.name), tex.png)
-			}
-			if err != nil {
-				return err
-			}
-		}
-		if err := mediaexr.WriteFile(meshPath, res.StaticMeshGLB); err != nil {
-			return err
-		}
-
-		var metaBuf bytes.Buffer
-		enc := json.NewEncoder(&metaBuf)
-		enc.SetIndent("", "  ")
-		enc.SetEscapeHTML(false)
-		if err := enc.Encode(res.Metadata); err != nil {
-			return fmt.Errorf("encode vat metadata: %w", err)
-		}
-		if err := mediaexr.WriteFile(metaPath, metaBuf.Bytes()); err != nil {
+		metaPath, err := WriteVATBundle(outDir, res)
+		if err != nil {
 			return err
 		}
 
@@ -321,4 +284,50 @@ func defineVAT(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 			outDir, m.Clip, m.VertexCount, m.FrameCount, m.FPS, m.TexWidth, m.TexHeight, m.Format, encoding, m.RowsPerFrame)
 		return nil
 	}
+}
+
+// WriteVATBundle writes a VAT bake into outDir, which must exist: its textures, the rest mesh and vat.json, whose path it returns.
+func WriteVATBundle(outDir string, res *sceneclothproxy.VATBakeResult) (string, error) {
+	meshPath := filepath.Join(outDir, res.Metadata.MeshFile)
+	metaPath := filepath.Join(outDir, "vat.json")
+
+	float := res.Metadata.Format == sceneclothproxy.VATFormatEXRFloat
+	for _, tex := range []struct {
+		name string
+		png  image.Image
+		exr  *mediaexr.LinearImage
+	}{
+		{res.Metadata.PosTexture, res.PositionImage, res.PositionEXR},
+		{res.Metadata.NormTexture, res.NormalImage, res.NormalEXR},
+		{res.Metadata.RotTexture, res.RotationImage, res.RotationEXR},
+		{res.Metadata.BoneTexture, nil, res.BoneEXR},
+	} {
+		var err error
+		switch {
+		case tex.name == "":
+			continue
+		case tex.exr != nil:
+			err = mediaexr.WriteLinearEXR(filepath.Join(outDir, tex.name), tex.exr, float)
+		default:
+			err = mediaexr.WritePNG(filepath.Join(outDir, tex.name), tex.png)
+		}
+		if err != nil {
+			return "", err
+		}
+	}
+	if err := mediaexr.WriteFile(meshPath, res.StaticMeshGLB); err != nil {
+		return "", err
+	}
+
+	var metaBuf bytes.Buffer
+	enc := json.NewEncoder(&metaBuf)
+	enc.SetIndent("", "  ")
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(res.Metadata); err != nil {
+		return "", fmt.Errorf("encode vat metadata: %w", err)
+	}
+	if err := mediaexr.WriteFile(metaPath, metaBuf.Bytes()); err != nil {
+		return "", err
+	}
+	return metaPath, nil
 }

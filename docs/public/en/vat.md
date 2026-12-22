@@ -11,11 +11,11 @@ order: 45
 
 `-mode soft`, the default, stores one texel per vertex per frame: the position in `pos` and the normal in `norm`. It handles anything that deforms, from skinned characters to morph targets and cloth.
 
-`-mode rigid` stores one texel per piece per frame: where the piece's pivot is in `pos` and how it has turned from its rest pose, as a quaternion, in `rot`. A piece is one drawable whose vertices all move with its node, such as a shard from `kiln fracture` or `kiln destruct` or a body that `kiln rigidbody` simulated. The texture is as wide as the number of pieces rather than the number of vertices, so a 200-shard collapse of 40,000 vertices needs a 200-texel-wide texture. A skinned or morphing drawable, or a piece whose scale changes during the clip, is refused; bake those with soft mode.
+`-mode rigid` stores one texel per piece per frame: where the piece's pivot is in `pos` and how it has turned from its rest pose, as a quaternion, in `rot`. A piece is one drawable whose vertices all move with its node, such as a chunk from `kiln destruct` or a body that `kiln rigidbody` simulated. The texture is as wide as the number of pieces rather than the number of vertices, so a 200-shard collapse of 40,000 vertices needs a 200-texel-wide texture. A skinned or morphing drawable, or a piece whose scale changes during the clip, is refused; bake those with soft mode.
 
 ```sh
-kiln fracture vase.glb -o shards.glb
-kiln rigidbody shards.glb -ground -o fall.glb
+kiln destruct vase.glb -out-dir vase-kit
+kiln rigidbody vase-kit/fractured.glb -ground -o fall.glb
 kiln vat fall.glb -mode rigid -out-dir vase-vat
 ```
 

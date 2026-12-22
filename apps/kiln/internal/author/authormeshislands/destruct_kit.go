@@ -176,6 +176,12 @@ type DestructKitOptions struct {
 	Seed int64
 	// Repair automatically repairs non-watertight input meshes when loading from file.
 	Repair bool
+	// Margin is the gap in metres left between neighbouring chunks at every level, so rigid bodies do not interpenetrate on spawn; 0 keeps them touching.
+	Margin float64
+	// Density overrides the material preset's density in kg/m^3 when above 0.
+	Density float64
+	// MeshExt is the extension the manifest names the intact and fractured meshes with, such as obj for intact.obj; empty is glb. The kit still encodes GLBs; IntactScene and FracturedScene let the caller write another format.
+	MeshExt string
 
 	// Levels is the depth of the fracture hierarchy: level 1 fractures the prop, each further level fractures every chunk of the level above. 0 keeps the single-level kit and its manifest unchanged; any of the options below also switches to the hierarchy, with Levels at least 1.
 	Levels int
@@ -251,8 +257,11 @@ type DestructManifest struct {
 type DestructKitResult struct {
 	IntactGLB    []byte
 	FracturedGLB []byte
-	ManifestJSON []byte
-	Manifest     DestructManifest
+	// IntactScene and FracturedScene are the scenes the two GLBs encode, for writing them in another mesh format.
+	IntactScene    *sceneclothedit1.Scene
+	FracturedScene *sceneclothedit1.Scene
+	ManifestJSON   []byte
+	Manifest       DestructManifest
 	// Exports holds the engine import files Exports asked for, named relative to the kit's directory.
 	Exports []DestructExportFile
 }
@@ -346,10 +355,19 @@ func BuildDestructibleKit(m *cadcore.PolyMesh, opts DestructKitOptions) (*Destru
 	if math.IsNaN(opts.ExplodePreview) || math.IsInf(opts.ExplodePreview, 0) || opts.ExplodePreview < 0 {
 		return nil, fmt.Errorf("destruct: explode-preview must be >= 0, got %v", opts.ExplodePreview)
 	}
+	if math.IsNaN(opts.Margin) || math.IsInf(opts.Margin, 0) || opts.Margin < 0 {
+		return nil, fmt.Errorf("destruct: margin must be >= 0, got %v", opts.Margin)
+	}
+	if math.IsNaN(opts.Density) || math.IsInf(opts.Density, 0) || opts.Density < 0 {
+		return nil, fmt.Errorf("destruct: density must be >= 0, got %v", opts.Density)
+	}
 
 	preset, err := LookupDestructMaterial(opts.Material)
 	if err != nil {
 		return nil, err
+	}
+	if opts.Density > 0 {
+		preset.DensityKgM3 = opts.Density
 	}
 
 	innerColor := preset.InnerColor
@@ -402,6 +420,7 @@ func BuildDestructibleKit(m *cadcore.PolyMesh, opts DestructKitOptions) (*Destru
 		Seed:          opts.Seed,
 		Impact:        opts.Impact,
 		ImpactBias:    opts.RadialBias,
+		Margin:        opts.Margin,
 		InnerMaterial: DestructInnerMaterialName,
 	})
 	if err != nil {
@@ -498,8 +517,8 @@ func BuildDestructibleKit(m *cadcore.PolyMesh, opts DestructKitOptions) (*Destru
 	manifest := DestructManifest{
 		Version:                DestructManifestVersion,
 		Name:                   name,
-		IntactFile:             "intact.glb",
-		FracturedFile:          "fractured.glb",
+		IntactFile:             "intact." + opts.meshExt(),
+		FracturedFile:          "fractured." + opts.meshExt(),
 		MaterialPreset:         preset,
 		ChunkCount:             len(chunks),
 		TotalVolume:            authormeshchest.Sig6(fres.TotalVolume),
@@ -525,11 +544,21 @@ func BuildDestructibleKit(m *cadcore.PolyMesh, opts DestructKitOptions) (*Destru
 	manifestJSON = append(manifestJSON, '\n')
 
 	return &DestructKitResult{
-		IntactGLB:    intactGLB,
-		FracturedGLB: fracturedGLB,
-		ManifestJSON: manifestJSON,
-		Manifest:     manifest,
+		IntactGLB:      intactGLB,
+		FracturedGLB:   fracturedGLB,
+		IntactScene:    intactScene,
+		FracturedScene: fracturedScene,
+		ManifestJSON:   manifestJSON,
+		Manifest:       manifest,
 	}, nil
+}
+
+// meshExt returns the extension of the kit's mesh files, glb by default.
+func (o DestructKitOptions) meshExt() string {
+	if o.MeshExt == "" {
+		return "glb"
+	}
+	return o.MeshExt
 }
 
 func buildIntactDestructScene(name string, m *cadcore.PolyMesh, outerMat scenemodel.Material, uvOrigin cadcore.Vec3, uvScale float64) *sceneclothedit1.Scene {

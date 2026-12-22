@@ -50,6 +50,11 @@ const (
 	ClothPinCorners    ClothPinMode = "corners"
 	ClothPinTopCorners ClothPinMode = "top-corners"
 	ClothPinNone       ClothPinMode = "none"
+	ClothPinBottom     ClothPinMode = "bottom"
+	// ClothPinVColor pins the input mesh's vertices whose COLOR_0 red is at most 0.01 and makes the others heavier the darker their red, as their inverse mass scales by it.
+	ClothPinVColor ClothPinMode = "vcolor"
+	// ClothPinAuto is ClothPinVColor when the input mesh paints a red below 0.5 on some vertex, otherwise the default pin.
+	ClothPinAuto ClothPinMode = "auto"
 )
 
 const (
@@ -72,6 +77,7 @@ const (
 	DefaultClothFPS          = 24
 	MaxClothFrames           = 600
 	MaxClothFPS              = 120
+	MaxClothWarmup           = 600
 
 	clothSolverIterations = 6
 	clothSurfaceFriction  = 0.5
@@ -93,6 +99,9 @@ var clothPinModes = []ClothPinMode{
 	ClothPinCorners,
 	ClothPinTopCorners,
 	ClothPinNone,
+	ClothPinBottom,
+	ClothPinVColor,
+	ClothPinAuto,
 }
 
 // ClothPresets returns the canonical ordered list of built-in cloth preset names.
@@ -223,6 +232,12 @@ type ClothSimOptions struct {
 	Tear *ClothTear
 	// SelfCollision, when non-nil, keeps the cloth from passing through itself.
 	SelfCollision *scenevertex.ClothSelfCollision
+	// Warmup is the number of frames simulated before the first captured frame, so wind and gravity settle; with Body it moves the body from its rest pose to the clip's first frame.
+	Warmup int
+	// Body, when set, is a skinned body posed through a clip that the cloth follows (requires Animate): one frame is captured per Body.Times at Body.FPS, the free particles collide with the body's capsules, kept Thickness clear of them, and the pinned ones follow their joints.
+	Body *ClothBody
+	// BodyPinJoint names the joint every pinned particle follows; empty binds each to the heaviest joint of the body's nearest skin vertex.
+	BodyPinJoint string
 }
 
 // ClothSimStats summarizes a cloth simulation run for CLI and JSON reporting.
@@ -262,6 +277,11 @@ type ClothSimStats struct {
 
 	// SelfCollision is set when self collision was on.
 	SelfCollision *scenevertex.ClothSelfCollisionStats `json:"selfCollision,omitempty"`
+
+	// Warmup is the number of settle frames run before the first captured frame.
+	Warmup int `json:"warmup,omitempty"`
+	// Body is set when the cloth followed an animated body.
+	Body *ClothBodyStats `json:"body,omitempty"`
 }
 
 // ClothSimResult holds the built scene, encoded GLB bytes, and simulation statistics.
@@ -331,7 +351,19 @@ func SimulateCloth(opts ClothSimOptions) (*ClothSimResult, error) {
 		return nil, errors.New("clothsim: cloth mesh has no valid triangles")
 	}
 
-	pinned := resolveClothPins(meshData, norm.pin)
+	pinMode, pinWeights, err := resolveClothVColorPins(norm, meshData)
+	if err != nil {
+		return nil, err
+	}
+	var pinned []bool
+	if pinWeights != nil {
+		pinned = make([]bool, nParticles)
+		for i, w := range pinWeights {
+			pinned[i] = w <= 0.01
+		}
+	} else {
+		pinned = resolveClothPins(meshData, pinMode)
+	}
 	pinnedCount := 0
 	for _, p := range pinned {
 		if p {
@@ -356,6 +388,21 @@ func SimulateCloth(opts ClothSimOptions) (*ClothSimResult, error) {
 		pressure = scenevertex.NewClothPressure(norm.pressure, meshData)
 	}
 	invMass := computeClothInvMasses(meshData.Particles, meshData.ParticleTris, pinned)
+	if pinWeights != nil {
+		// A red between the pinned 0 and the free 1 makes a particle heavier, scaling its inverse mass.
+		for i, w := range pinWeights {
+			if !pinned[i] {
+				invMass[i] *= min(w, 1)
+			}
+		}
+	}
+	// drv poses the body the cloth follows, if any: the capsules the free particles collide with and the joints the pinned ones follow.
+	var drv *clothBodyDriver
+	if norm.body != nil {
+		if drv, err = newClothBodyDriver(norm.body, meshData.Particles, invMass, norm.bodyPinJoint, norm.thickness); err != nil {
+			return nil, err
+		}
+	}
 	var tear *clothTear
 	if norm.tear != nil {
 		tear = newClothTear(norm.tear, meshData, constraints)
@@ -397,11 +444,23 @@ func SimulateCloth(opts ClothSimOptions) (*ClothSimResult, error) {
 	simTime := 0.0
 	collisionHits := 0
 
-	stepOneFrame := func() {
+	// stepOneFrame advances one frame of h seconds; with a body it poses the body from u0 to u1 of the way from frame from to frame to over the frame's substeps, frame -1 being its rest pose.
+	stepOneFrame := func(from, to int, u0, u1, h float64) {
 		if tear != nil {
 			tear.beginFrame()
 		}
-		for range norm.substeps {
+		dt := dt
+		if h != dtFrame {
+			dt = h / float64(norm.substeps)
+		}
+		for s := range norm.substeps {
+			if drv != nil {
+				u := u0 + (u1-u0)*float64(s+1)/float64(norm.substeps)
+				if s == norm.substeps-1 {
+					u = u1
+				}
+				drv.at(from, to, u)
+			}
 			simTime += dt
 			// 1. Accumulate external forces: gravity + triangle-based aerodynamic wind with Perlin turbulence.
 			forces := make([][3]float64, nParticles)
@@ -425,6 +484,13 @@ func SimulateCloth(opts ClothSimOptions) (*ClothSimResult, error) {
 				pos[i][0] += vel[i][0] * dt
 				pos[i][1] += vel[i][1] * dt
 				pos[i][2] += vel[i][2] * dt
+			}
+			if drv != nil {
+				for i := range nParticles {
+					if invMass[i] == 0 {
+						pos[i] = drv.pins[i]
+					}
+				}
 			}
 
 			// 3. Gauss-Seidel PBD distance constraint projection.
@@ -466,6 +532,9 @@ func SimulateCloth(opts ClothSimOptions) (*ClothSimResult, error) {
 				if pressure != nil {
 					pressure.Project(pos, invMass, norm.gravity)
 				}
+				if drv != nil {
+					drv.collide(pos, invMass)
+				}
 			}
 
 			// Self collision runs before obstacles so the obstacle and floor keep the last word.
@@ -498,29 +567,72 @@ func SimulateCloth(opts ClothSimOptions) (*ClothSimResult, error) {
 		}
 	}
 
+	// Warm-up frames let wind and gravity settle before the first captured frame; with a body they move it from its rest pose to the clip's first frame.
+	for w := range norm.warmup {
+		stepOneFrame(-1, 0, float64(w)/float64(norm.warmup), float64(w+1)/float64(norm.warmup), dtFrame)
+	}
+
 	var recordedFrames [][][3]float64
+	maxPen := 0.0
 	if norm.animate {
-		// For looping animations, warm up for one full cycle so wind-driven cloth starts in steady state.
-		if norm.loop {
+		// For looping animations, warm up for one full cycle so wind-driven cloth starts in steady state; a body's clip has no cycle before its first frame, so it starts from the warm-up.
+		if norm.loop && drv == nil {
 			for range norm.frames {
-				stepOneFrame()
+				stepOneFrame(-1, -1, 0, 1, dtFrame)
 			}
 		}
 		recordedFrames = make([][][3]float64, norm.frames)
 		for fi := range norm.frames {
-			if fi > 0 || !norm.loop {
-				stepOneFrame()
+			switch {
+			case drv != nil:
+				// Frame fi moves the body from clip frame fi-1 to fi, and frame 0 from the rest pose when there is no warm-up. The body's last frame sits at the clip's end, which can be nearer or farther than 1/fps from the frame before, so that step lasts as long as the body takes.
+				from, h := fi-1, dtFrame
+				if fi == 0 && norm.warmup > 0 {
+					from = 0
+				}
+				if fi > 0 && fi == norm.frames-1 {
+					if last := norm.body.Times[fi] - norm.body.Times[fi-1]; math.Abs(last-dtFrame) > 1e-9 {
+						h = last
+					}
+				}
+				stepOneFrame(from, fi, 0, 1, h)
+			case fi > 0 || !norm.loop:
+				stepOneFrame(-1, -1, 0, 1, dtFrame)
 			}
 			snap := make([][3]float64, nParticles)
 			copy(snap, pos)
 			recordedFrames[fi] = snap
 		}
 		if norm.loop && norm.frames >= 2 {
+			// A body's pinned particles keep following their joints: only the free ones cross-fade.
+			var held [][][3]float64
+			if drv != nil {
+				for _, fr := range recordedFrames {
+					held = append(held, slices.Clone(fr))
+				}
+			}
 			blendClothLoopSeam(recordedFrames)
+			for fi := range held {
+				for i := range nParticles {
+					if invMass[i] == 0 {
+						recordedFrames[fi][i] = held[fi][i]
+					}
+				}
+			}
+		}
+		// With a body, measure each captured frame against the body posed at it; the loop cross-fade can blend free particles into the body, so it collides them again first.
+		if drv != nil {
+			for fi, fr := range recordedFrames {
+				drv.at(fi, fi, 1)
+				if norm.loop {
+					drv.collide(fr, invMass)
+				}
+				maxPen = math.Max(maxPen, drv.penetration(fr, invMass))
+			}
 		}
 	} else {
 		for range norm.frames {
-			stepOneFrame()
+			stepOneFrame(-1, -1, 0, 1, dtFrame)
 		}
 	}
 
@@ -635,6 +747,10 @@ func SimulateCloth(opts ClothSimOptions) (*ClothSimResult, error) {
 		values := make([]float32, nFrames*nFrames)
 		for fi := range nFrames {
 			times[fi] = float32(float64(fi) / float64(norm.fps))
+			if norm.body != nil {
+				// With a body the clip keys its frames at the body's clip times, so it ends exactly where the body's does.
+				times[fi] = float32(norm.body.Times[fi])
+			}
 			values[fi*nFrames+fi] = 1.0
 		}
 		glbBytes, _, err = scenecore6.AppendGLBAnimations(glbBytes, []scenecore4.GLBNodeAnimation{{
@@ -668,7 +784,7 @@ func SimulateCloth(opts ClothSimOptions) (*ClothSimResult, error) {
 	}
 	stats := ClothSimStats{
 		Preset:           presetName,
-		Pin:              string(norm.pin),
+		Pin:              string(pinMode),
 		Vertices:         len(mesh.Positions),
 		Particles:        nParticles,
 		PinnedParticles:  pinnedCount,
@@ -695,6 +811,19 @@ func SimulateCloth(opts ClothSimOptions) (*ClothSimResult, error) {
 		DoubleSided:      meshData.Material.DoubleSided,
 		ShrinkMin:        scenescatter.Round6(norm.shrinkMin),
 		InternalSprings:  internalSprings,
+		Warmup:           norm.warmup,
+	}
+	if drv != nil {
+		stats.Body = &ClothBodyStats{
+			Clip:           norm.body.Clip,
+			Duration:       scenescatter.Round6(norm.body.Duration),
+			Joints:         len(norm.body.Joints),
+			Capsules:       len(norm.body.Capsules),
+			PinJoints:      drv.pinJointNames(),
+			Thickness:      scenescatter.Round6(norm.thickness),
+			MaxPenetration: scenescatter.Round6(maxPen),
+			SkinOutside:    scenescatter.Round6(norm.body.SkinOutside),
+		}
 	}
 	if pressure != nil {
 		stats.Pressure = &scenevertex.ClothPressureStats{
@@ -751,6 +880,9 @@ type normalizedClothSimOptions struct {
 	shrinkMin    float64
 	tear         *clothTearNorm
 	self         *scenevertex.ClothSelfNorm
+	warmup       int
+	body         *ClothBody
+	bodyPinJoint string
 }
 
 func normalizeClothSimOptions(opts ClothSimOptions) (normalizedClothSimOptions, error) {
@@ -877,6 +1009,25 @@ func normalizeClothSimOptions(opts ClothSimOptions) (normalizedClothSimOptions, 
 	if opts.Loop && !opts.Animate {
 		return normalizedClothSimOptions{}, errors.New("clothsim: loop requires animate")
 	}
+	if opts.Warmup < 0 || opts.Warmup > MaxClothWarmup {
+		return normalizedClothSimOptions{}, fmt.Errorf("clothsim: warmup must be between 0 and %d, got %d", MaxClothWarmup, opts.Warmup)
+	}
+	if opts.Body != nil {
+		switch {
+		case !opts.Animate:
+			return normalizedClothSimOptions{}, errors.New("clothsim: a body needs animate")
+		case opts.Tear != nil:
+			return normalizedClothSimOptions{}, errors.New("clothsim: a body cannot be combined with tearing")
+		case opts.FPS != 0 && opts.FPS != opts.Body.FPS:
+			return normalizedClothSimOptions{}, fmt.Errorf("clothsim: fps %d differs from the body's %d", opts.FPS, opts.Body.FPS)
+		case opts.Frames != 0 && opts.Frames != len(opts.Body.Times):
+			return normalizedClothSimOptions{}, fmt.Errorf("clothsim: a body sets the frames to its clip's %d", len(opts.Body.Times))
+		}
+		if n := len(opts.Body.Times); n < 2 || n > MaxClothFrames {
+			return normalizedClothSimOptions{}, fmt.Errorf("clothsim: clip %q (%gs) at %d fps needs %d frames, outside 2-%d: change -fps", opts.Body.Clip, opts.Body.Duration, opts.Body.FPS, n, MaxClothFrames)
+		}
+		opts.FPS, opts.Frames = opts.Body.FPS, len(opts.Body.Times)
+	}
 
 	frames := opts.Frames
 	if frames == 0 {
@@ -959,6 +1110,9 @@ func normalizeClothSimOptions(opts ClothSimOptions) (normalizedClothSimOptions, 
 		shrinkMin:    opts.ShrinkMin,
 		tear:         tear,
 		self:         self,
+		warmup:       opts.Warmup,
+		body:         opts.Body,
+		bodyPinJoint: strings.TrimSpace(opts.BodyPinJoint),
 	}, nil
 }
 
@@ -1285,6 +1439,41 @@ func buildClothCollider(sc *sceneclothedit1.Scene, thickness float64) (*clothCol
 	}, nil
 }
 
+// resolveClothVColorPins resolves -pin vcolor and auto, returning the pin mode to use and, for vcolor, the input mesh's COLOR_0 red averaged per particle; auto falls back to the default pin (top for an input mesh, the preset's otherwise) when no particle is darker than 0.5. Any other mode comes back as it is with no weights.
+func resolveClothVColorPins(norm normalizedClothSimOptions, m *scenecore1.ClothMeshData) (ClothPinMode, []float64, error) {
+	if norm.pin != ClothPinVColor && norm.pin != ClothPinAuto {
+		return norm.pin, nil, nil
+	}
+	fallback := ClothPinTop
+	if norm.inputScene == nil {
+		if norm.pin == ClothPinVColor {
+			return "", nil, errors.New("clothsim: -pin vcolor reads the input mesh's COLOR_0 red, but there is no input mesh")
+		}
+		return DefaultClothPinFor(norm.preset), nil, nil
+	}
+	ch, err := scenevertex.ParseVWeightChannel("color:r")
+	if err != nil {
+		return "", nil, err
+	}
+	wm, err := extractClothInputMesh(norm.inputScene, norm.color, &ch)
+	if err != nil {
+		return "", nil, errors.New(strings.Replace(err.Error(), "pressure vgroup", "pin vcolor", 1))
+	}
+	if len(wm.Particles) != len(m.Particles) {
+		return "", nil, errors.New("clothsim: pin vcolor: mesh changed between reads")
+	}
+	w := scenevertex.ClothParticleWeights(wm)
+	if !slices.ContainsFunc(w, func(v float64) bool { return v < 0.5 }) {
+		if norm.pin == ClothPinAuto {
+			return fallback, nil, nil
+		}
+		if !slices.ContainsFunc(w, func(v float64) bool { return v < 1 }) {
+			return "", nil, errors.New("clothsim: -pin vcolor found no vertex of the input mesh with a COLOR_0 red below 1 to pin or weigh")
+		}
+	}
+	return ClothPinVColor, w, nil
+}
+
 func resolveClothPins(m *scenecore1.ClothMeshData, mode ClothPinMode) []bool {
 	n := len(m.Particles)
 	pinned := make([]bool, n)
@@ -1298,6 +1487,10 @@ func resolveClothPins(m *scenecore1.ClothMeshData, mode ClothPinMode) []bool {
 		case ClothPinTop:
 			for ix := range nx {
 				pinned[(ny-1)*nx+ix] = true
+			}
+		case ClothPinBottom:
+			for ix := range nx {
+				pinned[ix] = true
 			}
 		case ClothPinLeft:
 			for iy := range ny {
@@ -1350,6 +1543,12 @@ func resolveClothPins(m *scenecore1.ClothMeshData, mode ClothPinMode) []bool {
 	case ClothPinTop:
 		for i, p := range m.Particles {
 			if hi[1]-p[1] <= epsY {
+				pinned[i] = true
+			}
+		}
+	case ClothPinBottom:
+		for i, p := range m.Particles {
+			if p[1]-lo[1] <= epsY {
 				pinned[i] = true
 			}
 		}
