@@ -1,0 +1,114 @@
+package sceneimport
+
+import (
+	"math"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+)
+
+// TestBlendGreasePencilMeshes converts the Grease Pencil fixture (formats/blend/testdata/gen/make_gpencil_fixtures.py): a node per key of each visible layer, shown at the scene's first frame and scaled to nothing otherwise, its strokes as tubes and its fills as polygons, in the material's colours mixed with the vertex and fill colours.
+func TestBlendGreasePencilMeshes(t *testing.T) {
+	data, err := os.ReadFile(blendTestdata + "gpencil/gpencil_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	glb, rep, err := ConvertBlend(data, fstest.MapFS{}, ".", BlendOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(rep.Dropped, func(d Drop) bool { return d.Kind == "grease_pencil" && strings.Contains(d.Detail, "tubes") }) {
+		t.Errorf("no report of strokes meshed as tubes: %+v", rep.Dropped)
+	}
+	doc, err := gltf.Load(glb, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	nodes := map[string]gltf.Node{}
+	for _, n := range doc.Nodes {
+		nodes[n.Name] = n
+	}
+	want := map[string]bool{"Lines frame 1": true, "Lines frame 5": false, "Lines frame 9": false, "Shapes frame 1": true, "Shapes frame 9": false}
+	for name, shown := range want {
+		n, ok := nodes[name]
+		if !ok {
+			t.Fatalf("no node %q among %v", name, keys(nodes))
+		}
+		if s := n.WorldMatrix.TransformDir(math3d.Vec3{X: 1}).Len(); (s > 0.5) != shown {
+			t.Errorf("%s: scale %v, want shown %v", name, s, shown)
+		}
+	}
+	for name := range nodes {
+		if strings.HasPrefix(name, "Hidden") {
+			t.Errorf("the hidden layer has node %q", name)
+		}
+	}
+	prims := func(name string) map[string]gltf.Primitive {
+		out := map[string]gltf.Primitive{}
+		for _, p := range doc.Meshes[nodes[name].Mesh].Primitives {
+			out[doc.Materials[p.Material].Name] = p
+		}
+		return out
+	}
+	// Two open strokes of 8 and 5 points: 8-sided tubes of 7 and 4 segments, two triangles a side, and two caps of 8 triangles each.
+	lines := prims("Lines frame 1")
+	ink, ok := lines["Ink"]
+	if !ok || len(lines) != 1 {
+		t.Fatalf("Lines frame 1 draws %v, want Ink", keys(lines))
+	}
+	if got := len(ink.Indices) / 3; got != (7+4)*16+4*8 {
+		t.Errorf("Lines frame 1: %d triangles, want %d", got, (7+4)*16+4*8)
+	}
+	// The second stroke's first point is red at half strength over Ink's blue, in the layer's 0.75 opacity.
+	if !hasColor(ink.Colors0, [4]float32{0.05 + 0.5*0.95, 0.1 + 0.5*-0.1, 0.6 + 0.5*-0.6, 0.75}) {
+		t.Errorf("Lines frame 1: no vertex in red mixed over Ink at 0.75 alpha")
+	}
+	if m := doc.Materials[ink.Material]; m.AlphaMode != gltf.AlphaBlend {
+		t.Errorf("Ink: alpha mode %v, want blend", m.AlphaMode)
+	}
+	shapes := prims("Shapes frame 1")
+	fill, ok := shapes["Paper fill"]
+	if _, stroke := shapes["Paper"]; !ok || !stroke {
+		t.Fatalf("Shapes frame 1 draws %v, want Paper and Paper fill", keys(shapes))
+	}
+	if len(fill.Indices) != 6 || !hasColor(fill.Colors0, [4]float32{0.9, 0.6, 0.1, 0.8}) {
+		t.Errorf("Shapes frame 1 fill: %d indices, colours %v; want two triangles in Paper's fill colour", len(fill.Indices), fill.Colors0)
+	}
+	// The square's corners, by the layer's transform (moved by (0.5, 0, 0.25), turned 30 degrees about Z, stretched 1.5 along Y) and the object's (up 1), in glTF's frame.
+	c, s := math.Cos(math.Pi/6), math.Sin(math.Pi/6)
+	w := nodes["Shapes frame 1"].WorldMatrix
+	for _, p := range [][2]float64{{-0.4, -0.4}, {0.4, -0.4}, {0.4, 0.4}, {-0.4, 0.4}} {
+		x, y := p[0], p[1]*1.5
+		bx, by, bz := c*x-s*y+0.5, s*x+c*y, 0.25+1
+		want := math3d.Vec3{X: float32(bx), Y: float32(bz), Z: float32(-by)}
+		if !slices.ContainsFunc(fill.Positions, func(v math3d.Vec3) bool { return w.TransformPoint(v).Sub(want).Len() < 1e-5 }) {
+			t.Errorf("no fill corner at %v", want)
+		}
+	}
+	nine := prims("Shapes frame 9")["Paper fill"]
+	// The stroke's own fill colour at half strength over Paper's, at its fill opacity of 0.5.
+	if !hasColor(nine.Colors0, [4]float32{0.5, 0.65, 0.2, 0.4}) {
+		t.Errorf("Shapes frame 9 fill: colours %v, want the stroke's fill colour mixed over Paper's", nine.Colors0)
+	}
+}
+
+// hasColor reports whether cols holds c to within 1e-5.
+func hasColor(cols []math3d.Vec4, c [4]float32) bool {
+	return slices.ContainsFunc(cols, func(v math3d.Vec4) bool {
+		return math.Abs(float64(v.X-c[0])) < 1e-5 && math.Abs(float64(v.Y-c[1])) < 1e-5 && math.Abs(float64(v.Z-c[2])) < 1e-5 && math.Abs(float64(v.W-c[3])) < 1e-5
+	})
+}
+
+func keys[V any](m map[string]V) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	slices.Sort(out)
+	return out
+}
