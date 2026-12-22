@@ -224,6 +224,20 @@ func (v Value) List(names ...string) []Value {
 	return out
 }
 
+// Elems returns every struct of the block the pointer field names, each viewed as the field's type, such as a lattice's points.
+func (v Value) Elems(names ...string) []Value {
+	b := v.Deref(names...)
+	if b == nil {
+		return nil
+	}
+	return v.f.ElemsAs(b, v.field(names).Type)
+}
+
+// Int32s reads the block the pointer field names as int32s, such as a hook's vertex indices.
+func (v Value) Int32s(names ...string) []int32 {
+	return v.f.Int32s(v.Deref(names...))
+}
+
 // CString returns the string a char pointer field points to, such as an F-curve's rna_path.
 func (v Value) CString(names ...string) string {
 	fd := v.field(names)

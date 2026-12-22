@@ -19,6 +19,8 @@ type golden struct {
 	Materials []goldenMaterial `json:"materials"`
 	// Evaluated holds, for the modifier stack fixture alone, each mesh object's mesh as Blender evaluates it.
 	Evaluated map[string]goldenEvaluated `json:"evaluated"`
+	// Deformed holds, for the deform fixture alone, where Blender moves each mesh object's vertices; blendmod's tests read it.
+	Deformed map[string]json.RawMessage `json:"deformed"`
 }
 
 type goldenObject struct {
@@ -109,7 +111,7 @@ func yup(p [3]float64) []float64 { return []float64{p[0], p[2], -p[1]} }
 // TestReadMatchesBlender reads every fixture, written by Blender 2.93, 4.2 and 5.2, and compares what it reads with what that Blender reported for the same scene.
 func TestReadMatchesBlender(t *testing.T) {
 	for name, want := range loadGolden(t) {
-		if want.Evaluated != nil {
+		if want.Evaluated != nil || want.Deformed != nil {
 			continue
 		}
 		t.Run(name, func(t *testing.T) {

@@ -2,7 +2,8 @@
 #
 #   timeout 120 Blender -b --factory-startup --python make_fixtures.py -- <testdata dir> <suffix> [glb] [only=<scene>,...]
 #
-# <suffix> names the Blender the files come from (b293, b42, b52); "glb" also writes Blender's own glTF export of each file beside it, for the cross-check test, and only= remakes just the scenes it names (basic, rigged, modifier, normals, scene, modstack). Every file is written uncompressed, and the basic scene also with the compression that Blender version writes (gzip before 3.0, zstd after).
+# <suffix> names the Blender the files come from (b293, b42, b52); "glb" also writes Blender's own glTF export of each file beside it, for the cross-check test, and only= remakes just the scenes it names (basic, rigged, modifier, normals, scene, pose, modstack, deform). Every file is written uncompressed, and the basic scene also with the compression that Blender version writes (gzip before 3.0, zstd after).
+import bmesh
 import bpy
 import json
 import math
@@ -420,6 +421,204 @@ def build_modstack():
     m.use_merge_vertices = True
     m = ob.modifiers.new("EdgeSplit", "EDGE_SPLIT")
     m.split_angle = math.radians(30)
+
+
+def cube_mesh(name, size=(1, 1, 1), cuts=4):
+    # A box of the given size whose faces are cut into a grid, so a deform modifier has vertices to bend.
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=cuts, use_grid_fill=True)
+    for v in bm.verts:
+        v.co = Vector((v.co.x * size[0], v.co.y * size[1], v.co.z * size[2]))
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    add_uvs(me)
+    return me
+
+
+def ramp_group(ob, name, axis, lo, hi):
+    # A vertex group weighing each vertex by where it lies between lo and hi along axis, so a modifier fades across the mesh.
+    g = ob.vertex_groups.new(name=name)
+    for v in ob.data.vertices:
+        w = min(max((v.co[axis] - lo) / (hi - lo), 0.0), 1.0)
+        if w > 0:
+            g.add([v.index], round(w, 3), "REPLACE")
+    return g
+
+
+def empty(name, loc, rot=(0, 0, 0), scale=(1, 1, 1)):
+    e = link(bpy.data.objects.new(name, None))
+    e.location, e.rotation_euler, e.scale = loc, rot, scale
+    return e
+
+
+def build_deform():
+    # Each object runs deform modifiers kiln evaluates (and a few settings it reports); deformed_truth() records where Blender moves every vertex.
+    ob = link(bpy.data.objects.new("Twist", cube_mesh("TwistMesh", (0.6, 0.6, 3), 6)))
+    m = ob.modifiers.new("Twist", "SIMPLE_DEFORM")
+    m.deform_method, m.deform_axis, m.angle, m.limits = "TWIST", "Z", 1.4, (0.1, 0.85)
+
+    pivot = empty("BendPivot", (0.4, 0.3, 0.2), (0.2, -0.1, 0.5))
+    ob = link(bpy.data.objects.new("Bend", cube_mesh("BendMesh", (3, 0.4, 0.4), 6)))
+    ob.location = (0, 3, 0)
+    ramp_group(ob, "Tip", 0, -1.5, 0.5)
+    m = ob.modifiers.new("Bend", "SIMPLE_DEFORM")
+    m.deform_method, m.deform_axis, m.angle, m.origin, m.vertex_group = "BEND", "Z", -1.9, pivot, "Tip"
+
+    ob = link(bpy.data.objects.new("Taper", cube_mesh("TaperMesh", (0.8, 2.4, 0.5), 5)))
+    ob.location = (3, 0, 0)
+    ramp_group(ob, "Fade", 2, -0.25, 0.25)
+    m = ob.modifiers.new("Taper", "SIMPLE_DEFORM")
+    m.deform_method, m.deform_axis, m.factor, m.lock_x, m.vertex_group, m.invert_vertex_group = "TAPER", "Y", 0.8, True, "Fade", True
+
+    ob = link(bpy.data.objects.new("Stretch", cube_mesh("StretchMesh", (2.5, 0.5, 0.5), 5)))
+    ob.location = (3, 3, 0)
+    m = ob.modifiers.new("Stretch", "SIMPLE_DEFORM")
+    m.deform_method, m.deform_axis, m.factor, m.limits = "STRETCH", "X", -0.3, (0.2, 0.9)
+
+    ob = link(bpy.data.objects.new("CastSphere", cube_mesh("CastSphereMesh", (1.2, 1, 0.8), 4)))
+    ob.location = (-3, 0, 0)
+    m = ob.modifiers.new("Cast", "CAST")
+    m.cast_type, m.factor = "SPHERE", 0.9
+
+    ob = link(bpy.data.objects.new("CastCylinder", cube_mesh("CastCylinderMesh", (1.6, 1, 1.4), 4)))
+    ob.location = (-3, 3, 0)
+    m = ob.modifiers.new("Cast", "CAST")
+    m.cast_type, m.factor, m.radius, m.size, m.use_radius_as_size = "CYLINDER", 0.8, 0.85, 0.6, False
+
+    ctl = empty("CastControl", (-2.8, -2.7, 0.3), (0.3, 0.2, 0.4), (1.2, 0.9, 1.1))
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=2, radius=0.7)
+    me = bpy.data.meshes.new("CastCuboidMesh")
+    bm.to_mesh(me)
+    bm.free()
+    ob = link(bpy.data.objects.new("CastCuboid", me))
+    ob.location, ob.rotation_euler = (-3, -3, 0), (0, 0, 0.3)
+    m = ob.modifiers.new("Cast", "CAST")
+    m.cast_type, m.factor, m.object, m.use_transform, m.use_z = "CUBOID", 0.7, ctl, True, False
+
+    ob = link(bpy.data.objects.new("CastControlled", cube_mesh("CastControlledMesh", (1, 1, 1), 3)))
+    ob.location = (-3, -6, 0)
+    ramp_group(ob, "Half", 0, -0.5, 0.5)
+    m = ob.modifiers.new("Cast", "CAST")
+    m.cast_type, m.factor, m.object, m.vertex_group = "SPHERE", 1.2, empty("CastCentre", (-2.8, -5.9, 0.2)), "Half"
+
+    bumpy = grid_mesh("SmoothMesh", 8, 2.0, lambda x, y: 0.15 * math.sin(7 * x + 3 * y) * math.cos(5 * y))
+    ob = link(bpy.data.objects.new("Smooth", bumpy))
+    ob.location = (0, -3, 0)
+    ramp_group(ob, "Left", 0, 1, -1)
+    m = ob.modifiers.new("Smooth", "SMOOTH")
+    m.factor, m.iterations, m.vertex_group = 0.8, 5, "Left"
+    ob = link(bpy.data.objects.new("SmoothFlat", bumpy.copy()))
+    ob.location = (0, -6, 0)
+    m = ob.modifiers.new("Smooth", "SMOOTH")
+    m.factor, m.iterations, m.use_z = 1.4, 3, False
+
+    hook = empty("HookTarget", (6.3, 0.2, 0.5), (0.2, 0.1, -0.3))
+    ob = link(bpy.data.objects.new("Hook", grid_mesh("HookMesh", 8, 2.0)))
+    ob.location = (6, 0, 0)
+    m = ob.modifiers.new("Hook", "HOOK")
+    m.object, m.falloff_type, m.falloff_radius, m.center = hook, "SMOOTH", 1.5, (0.3, 0.2, 0)
+    m.vertex_indices_set([i for i in range(81) if i % 3 != 0])
+    m.matrix_inverse = Matrix.Translation((-6.2, 0, -0.3))
+
+    ob = link(bpy.data.objects.new("HookGroup", grid_mesh("HookGroupMesh", 8, 2.0)))
+    ob.location, ob.scale = (6, 3, 0), (1.3, 0.8, 1)
+    ramp_group(ob, "Grip", 1, -1, 1)
+    m = ob.modifiers.new("Hook", "HOOK")
+    m.object, m.vertex_group, m.falloff_type, m.falloff_radius, m.strength, m.use_falloff_uniform = empty("HookGroupTarget", (6.2, 3.4, 0.6), (0, 0.4, 0)), "Grip", "LINEAR", 2.0, 0.7, True
+
+    ob = link(bpy.data.objects.new("HookPlain", grid_mesh("HookPlainMesh", 4, 2.0)))
+    ob.location = (6, -3, 0)
+    m = ob.modifiers.new("Hook", "HOOK")
+    m.object = empty("HookPlainTarget", (0.2, 0, 0.5), (0, 0, 0.2))
+    m.vertex_indices_set([0, 1, 2, 5, 6, 7])
+
+    for name, interp, n, loc, moves, strength in (
+            ("LatticeBSpline", "KEY_BSPLINE", (3, 4, 3), (9, 0, 0), {0: (0.2, 0.1, 0), 5: (0, 0.3, -0.2), 17: (0.25, 0, 0.3), 30: (-0.2, -0.1, 0.25), 35: (0, 0, -0.4)}, 0.8),
+            ("LatticeLinear", "KEY_LINEAR", (2, 2, 2), (9, 3, 0), {1: (0.3, 0, 0.1), 6: (-0.2, 0.2, 0.3)}, 1.0),
+            ("LatticeCardinal", "KEY_CARDINAL", (4, 3, 2), (9, -3, 0), {2: (0, 0.3, 0.2), 9: (0.2, -0.2, 0), 20: (-0.3, 0.1, 0.2)}, 1.0),
+            ("LatticeCatmullRom", "KEY_CATMULL_ROM", (3, 3, 4), (9, -6, 0), {4: (0.2, 0.2, 0), 13: (0, 0.3, 0.3), 26: (-0.25, 0, 0.1)}, 1.0)):
+        lt = bpy.data.lattices.new(name + "Data")
+        lt.points_u, lt.points_v, lt.points_w = n
+        lt.interpolation_type_u = lt.interpolation_type_v = lt.interpolation_type_w = interp
+        for i, d in moves.items():
+            p = lt.points[i]
+            p.co_deform = Vector(p.co_deform) + Vector(d)
+        cage = link(bpy.data.objects.new(name + "Cage", lt))
+        cage.location, cage.rotation_euler, cage.scale = (loc[0] + 0.1, loc[1] - 0.1, 0.1), (0.1, 0.2, 0.3), (1.4, 1.2, 1.3)
+        ob = link(bpy.data.objects.new(name, cube_mesh(name + "Mesh", (1.2, 1, 1.4) if name != "LatticeCardinal" else (2.4, 1, 1), 4)))
+        ob.location = loc
+        m = ob.modifiers.new("Lattice", "LATTICE")
+        m.object, m.strength = cage, strength
+        if name == "LatticeLinear":
+            ramp_group(ob, "Top", 2, -0.7, 0.7)
+            m.vertex_group = "Top"
+
+    src, dst = empty("WarpFrom", (12, 0.3, 0.2)), empty("WarpTo", (12.4, -0.2, 0.9), (0.3, 0, 0.4), (1.2, 1, 0.8))
+    ob = link(bpy.data.objects.new("Warp", grid_mesh("WarpMesh", 8, 3.0)))
+    ob.location = (12, 0, 0)
+    m = ob.modifiers.new("Warp", "WARP")
+    m.object_from, m.object_to, m.falloff_type, m.falloff_radius, m.strength = src, dst, "SPHERE", 1.4, 0.8
+
+    # A stack of deforms, each on the mesh the one before it moved.
+    ob = link(bpy.data.objects.new("Stack", cube_mesh("StackMesh", (0.8, 0.8, 2), 5)))
+    ob.location = (12, 3, 0)
+    m = ob.modifiers.new("Taper", "SIMPLE_DEFORM")
+    m.deform_method, m.deform_axis, m.factor = "TAPER", "Z", 0.6
+    m = ob.modifiers.new("Cast", "CAST")
+    m.cast_type, m.factor = "CYLINDER", 0.5
+    m = ob.modifiers.new("Smooth", "SMOOTH")
+    m.factor, m.iterations = 0.5, 2
+    m = ob.modifiers.new("Bend", "SIMPLE_DEFORM")
+    m.deform_method, m.deform_axis, m.angle = "BEND", "X", 0.9
+
+    # Shape keys move with the mesh, each deformed as Blender shows it at full value.
+    ob = link(bpy.data.objects.new("Keyed", cube_mesh("KeyedMesh", (2, 0.5, 0.5), 4)))
+    ob.location = (12, -3, 0)
+    ob.shape_key_add(name="Basis")
+    k = ob.shape_key_add(name="Swell")
+    for p in k.data:
+        p.co = Vector(p.co) * 1.2 + Vector((0, 0, 0.1 * p.co.x))
+    # At value 0 Blender evaluates the basis alone, which deformed_truth() records; keyed_truth() records the key at full value.
+    k.value = 0.0
+    m = ob.modifiers.new("Bend", "SIMPLE_DEFORM")
+    m.deform_method, m.deform_axis, m.angle = "BEND", "Z", 1.0
+
+    # Settings kiln reports rather than evaluates.
+    ob = link(bpy.data.objects.new("Wavy", grid_mesh("WavyMesh", 4, 2.0)))
+    ob.location = (15, 0, 0)
+    ob.modifiers.new("Wave", "WAVE")
+    ob = link(bpy.data.objects.new("WarpVolume", grid_mesh("WarpVolumeMesh", 4, 2.0)))
+    ob.location = (15, 3, 0)
+    m = ob.modifiers.new("Warp", "WARP")
+    m.object_from, m.object_to, m.use_volume_preserve = empty("WarpVolumeFrom", (15, 3, 0)), empty("WarpVolumeTo", (15.3, 3, 0.4)), True
+
+
+def keyed_truth():
+    # Where Blender moves each vertex of each shape-keyed mesh with one key at full value, by object and key name.
+    out = {}
+    for ob in bpy.context.scene.objects:
+        if ob.type != "MESH" or not ob.data.shape_keys:
+            continue
+        for kb in ob.data.shape_keys.key_blocks[1:]:
+            was, kb.value = kb.value, 1.0
+            bpy.context.view_layer.update()
+            out[ob.name + "/" + kb.name] = deformed_truth(ob)
+            kb.value = was
+    bpy.context.view_layer.update()
+    return out
+
+
+def deformed_truth(ob):
+    # Where Blender moves each vertex of ob, in the object's own space and vertex order.
+    deps = bpy.context.evaluated_depsgraph_get()
+    ev = ob.evaluated_get(deps)
+    me = ev.to_mesh()
+    out = [[round(x, 6) + 0.0 for x in v.co] for v in me.vertices]
+    ev.to_mesh_clear()
+    return out
 
 
 def evaluated_truth(ob):
@@ -844,7 +1043,7 @@ golden = {}
 if os.path.exists(golden_path):
     with open(golden_path) as f:
         golden = json.load(f)
-for kind, build in (("basic", build_basic), ("rigged", build_rigged), ("modifier", build_modifier), ("normals", build_normals), ("scene", build_scene), ("pose", build_pose), ("modstack", build_modstack)):
+for kind, build in (("basic", build_basic), ("rigged", build_rigged), ("modifier", build_modifier), ("normals", build_normals), ("scene", build_scene), ("pose", build_pose), ("modstack", build_modstack), ("deform", build_deform)):
     if ONLY and kind not in ONLY[0]:
         continue
     reset()
@@ -869,6 +1068,13 @@ for kind, build in (("basic", build_basic), ("rigged", build_rigged), ("modifier
         # The modifier stack fixture is checked against the meshes Blender evaluates and against its glTF export with modifiers applied.
         bpy.context.view_layer.update()
         golden[name] = {"blender": bpy.app.version_string, "evaluated": {ob.name: evaluated_truth(ob) for ob in bpy.context.scene.objects if ob.type == "MESH"}}
+        if WRITE_GLB:
+            bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + ".glb"), export_format="GLB", export_apply=True)
+        continue
+    if kind == "deform":
+        # The deform fixture is checked against where Blender moves each vertex and against its glTF export with modifiers applied.
+        bpy.context.view_layer.update()
+        golden[name] = {"blender": bpy.app.version_string, "deformed": {ob.name: deformed_truth(ob) for ob in bpy.context.scene.objects if ob.type == "MESH"}, "keyed": keyed_truth()}
         if WRITE_GLB:
             bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + ".glb"), export_format="GLB", export_apply=True)
         continue
