@@ -1133,3 +1133,10 @@ func dpntInside(b *authormeshshrinkwrap.MshwBVH, p [3]float64) bool {
 	}
 	return crossings%2 == 1
 }
+
+func out3SRGBToLinear(c float64) float64 {
+	if c <= 0.04045 {
+		return c / 12.92
+	}
+	return math.Pow((c+0.055)/1.055, 2.4)
+}

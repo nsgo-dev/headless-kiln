@@ -33,7 +33,6 @@ var RestoredCommands = []*cliassemble2.Command{
 	castleCommand,
 	circusCommand,
 	clinicCommand,
-	colliderCommand,
 	clitexpack.DilateCommand,
 	dinerCommand,
 	factoryCommand,
