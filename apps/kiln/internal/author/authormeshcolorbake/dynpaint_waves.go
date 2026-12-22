@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// DynPaintWaveType is how a brush disturbs a waves canvas, as Blender's brush wave types.
+// DynPaintWaveType is how a brush disturbs a waves canvas, after the brush Wave Type choices in the Blender manual.
 type DynPaintWaveType string
 
 const (
@@ -40,15 +40,15 @@ const (
 	// MaxDynPaintWaveMorphs caps vertex-format waves frames, each of which becomes one morph target.
 	MaxDynPaintWaveMorphs = 256
 
-	// dpntWaveRelSize is Blender's CANVAS_REL_SIZE: distances are measured with the canvas's largest dimension scaled to it, so wave speed is relative to the canvas size.
+	// dpntWaveRelSize is the length the canvas's largest dimension is scaled to before distances are measured, so wave speed is relative to the canvas size as the manual describes. Blender's waves move one canvas-relative unit per second at speed 1 with this value, measured with bpy on 2 m and 4 m grids.
 	dpntWaveRelSize = 5.0
 	// dpntWaveFrame is the time, in seconds, over which damping and wave time scale are defined: one frame at Blender's 24 fps.
 	dpntWaveFrame = 1.0 / 24
-	// dpntWaveMaxSteps caps wave substeps per brush step. Blender caps them at 20, which lets fine canvases outrun the explicit integration's stability limit; this keeps three steps per neighbour crossing up to 1024-texel maps at the default speed.
+	// dpntWaveMaxSteps caps wave substeps per advance. Each advance takes enough steps for a wave to cross at most a third of the mean link per step, as Blender's waves do when observed with bpy; the cap only binds on very fine canvases or long advances.
 	dpntWaveMaxSteps = 200
 )
 
-// Wave point states, as Blender's DPAINT_WAVE_* values: positive ones take a point out of the wave equation and make its neighbours ignore it.
+// Wave point states for the current brush step: positive ones take a point out of the wave equation and make its neighbours ignore it, so it acts as a wall that reflects waves.
 const (
 	dpntWaveIsectChanged int8 = -1
 	dpntWaveNone         int8 = 0
@@ -65,7 +65,7 @@ func ParseDynPaintWaveType(s string) (DynPaintWaveType, error) {
 	return "", fmt.Errorf("unknown wave type %q (want change, depth, force or reflect)", s)
 }
 
-// dpntWaveSim is Blender Dynamic Paint's waves surface: a height field over the canvas samples, linked to their neighbours, integrated with the same explicit scheme (dynamicPaint_doWaveStep).
+// dpntWaveSim is a Dynamic Paint waves surface: a height field over the canvas samples, linked to their neighbours and integrated as the explicit finite-difference wave equation with damping and a restoring spring. Its step, matched against Blender's waves through bpy, reproduces Blender's vertex heights on grid canvases (see TestDynPaintWavesMatchBlender).
 type dpntWaveSim struct {
 	h, v, prev, isect []float64
 	state             []int8
@@ -80,9 +80,16 @@ type dpntWaveSim struct {
 	gridD [][4]float64
 }
 
+// dpntNewWaveSim returns a resting simulation of n samples with no links yet.
+func dpntNewWaveSim(n int) *dpntWaveSim {
+	nStart := make([]int, 1, n+1)
+	return &dpntWaveSim{
+		h: make([]float64, n), v: make([]float64, n), prev: make([]float64, n), isect: make([]float64, n),
+		state: make([]int8, n), touched: make([]bool, n), nStart: nStart,
+	}
+}
 
-
-// dpntWaveScale scales world distances so the canvas's largest dimension measures dpntWaveRelSize, as Blender's getSurfaceDimension.
+// dpntWaveScale scales world distances so the canvas's largest bounding-box dimension measures dpntWaveRelSize.
 func dpntWaveScale(samples []dpntSample) float64 {
 	lo := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
 	hi := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
@@ -185,11 +192,90 @@ func dpntNewMeshWaveSim(samples []dpntSample, nbrs [][]int) *dpntWaveSim {
 	return w
 }
 
+// mix applies one brush step's intersection depth (metres, before the wave factor) at sample i, by the brush wave type: change pushes the water down by how much deeper the brush reaches than at the last step it touched i, depth holds i at the brush depth as an obstacle, force sets i's velocity to the depth per second, and reflect makes i a wall. Wave clamp caps the depth first; a negative wave factor pulls up instead.
+func (w *dpntWaveSim) mix(i int, depth float64, o *DynPaintOptions) {
+	if o.WaveClamp > 0 {
+		depth = min(depth, o.WaveClamp)
+	}
+	w.touched[i] = true
+	switch o.WaveType {
+	case DynPaintWaveDepth:
+		w.h[i], w.v[i] = -depth*o.WaveFactor, 0
+		w.state[i] = dpntWaveObstacle
+	case DynPaintWaveForce:
+		w.v[i] = -depth * o.WaveFactor
+	case DynPaintWaveReflect:
+		w.v[i] = 0
+		w.state[i] = dpntWaveReflectOnly
+	default:
+		w.h[i] -= (depth - w.isect[i]) * o.WaveFactor
+		w.state[i] = dpntWaveIsectChanged
+	}
+	w.isect[i] = depth
+}
 
+// advance integrates dt seconds of wave time and returns the number of steps taken. Each step is a symplectic Euler update of the wave equation h” = c^2 * laplacian(h) - spring - damping on the link graph, the Laplacian summing (h_j - h_i) / d_ij^2 over links to samples in the equation: velocities from the old heights, then heights from the new velocities. Damping removes the share WaveDamping of velocity per 1/24 s, the spring pulls each height back to rest with WaveSpring * c^2 / (2 * meanLink^2), and with smoothness each new height is kept within meanLink / (2 * smoothness) of the mean height its neighbours had before the step. These are the update rules measured from Blender's waves with bpy; they match its heights to float precision on grid canvases.
+func (w *dpntWaveSim) advance(dt float64, o *DynPaintOptions) int {
+	if !(dt > 0) || w.avgDist <= 0 || len(w.h) == 0 {
+		return 0
+	}
+	c := o.WaveSpeed
+	steps := min(dpntWaveMaxSteps, max(1, int(math.Ceil(3*c*dt/w.avgDist-1e-9))))
+	dts := dt / float64(steps)
+	damp := math.Pow(1-o.WaveDamping, dts/dpntWaveFrame)
+	spring := o.WaveSpring * c * c / (2 * w.avgDist * w.avgDist)
+	c2 := c * c
+	var band float64
+	if o.WaveSmoothness > 0 {
+		band = w.avgDist / (2 * o.WaveSmoothness)
+	}
+	n := len(w.h)
+	for range steps {
+		copy(w.prev, w.h)
+		dpntParallel(n, func(lo, hi int) {
+			for i := lo; i < hi; i++ {
+				if w.state[i] > dpntWaveNone {
+					continue
+				}
+				hi0 := w.prev[i]
+				var lap float64
+				for k := w.nStart[i]; k < w.nStart[i+1]; k++ {
+					if j := w.nIdx[k]; w.state[j] <= dpntWaveNone {
+						d := w.nDist[k]
+						lap += (w.prev[j] - hi0) / (d * d)
+					}
+				}
+				w.v[i] = (w.v[i] + (c2*lap-spring*hi0)*dts) * damp
+			}
+		})
+		dpntParallel(n, func(lo, hi int) {
+			for i := lo; i < hi; i++ {
+				if w.state[i] > dpntWaveNone {
+					continue
+				}
+				h := w.prev[i] + w.v[i]*dts
+				if band > 0 {
+					var sum float64
+					var cnt int
+					for k := w.nStart[i]; k < w.nStart[i+1]; k++ {
+						if j := w.nIdx[k]; w.state[j] <= dpntWaveNone {
+							sum += w.prev[j]
+							cnt++
+						}
+					}
+					if cnt > 0 {
+						mean := sum / float64(cnt)
+						h = min(max(h, mean-band), mean+band)
+					}
+				}
+				w.h[i] = h
+			}
+		})
+	}
+	return steps
+}
 
-
-
-// reset ends a brush step: points no brush reached forget their last intersection, so a brush that comes back pushes again.
+// Reset ends a brush step: points no brush reached forget their last intersection, so a brush that comes back pushes again.
 func (w *dpntWaveSim) Reset() {
 	for i := range w.state {
 		if w.state[i] == dpntWaveNone {

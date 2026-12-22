@@ -88,7 +88,7 @@ func (o QuadifyOptions) Validate() error {
 	return nil
 }
 
-// QuadifyBuilt pairs adjacent triangles of every visible drawable of b into quads the way Blender's Tris to Quads does: every shared edge between two triangles that passes the delimits is scored by quad quality (planarity, right corners, convexity) and edges are joined best first, each triangle at most once. Triangles of different parts of one drawable may join; the second triangle then moves into the first's part, taking its material. Geometry and per-corner attributes are unchanged: paired triangles are reordered to the front of their part as QuadLayout describes, and the rest keep their order after them.
+// QuadifyBuilt pairs adjacent triangles of every visible drawable of b into quads like Blender's Triangles to Quads: every shared edge between two triangles that passes the delimits and leaves a convex quad is scored by how far that quad is from a flat rectangle (qfQuadError), and edges are joined best first, each triangle at most once. Triangles of different parts of one drawable may join; the second triangle then moves into the first's part, taking its material. Geometry and per-corner attributes are unchanged: paired triangles are reordered to the front of their part as QuadLayout describes, and the rest keep their order after them.
 func QuadifyBuilt(b *scenemodel.Built, opts QuadifyOptions) (QuadifyReport, QuadLayout, error) {
 	if b == nil {
 		return QuadifyReport{}, nil, errors.New("quadify: nil built scene")
@@ -318,9 +318,22 @@ func quadifyDrawable(d *scenemodel.Drawable, opts QuadifyOptions, rep *QuadifyRe
 	}
 }
 
+// qfQuadError scores how far the quad loop v is from a flat rectangle, lower being better: the sum over its corners of each corner's deviation from a right angle, plus how far it folds along each diagonal, the angle between the normals of the two triangles that diagonal splits it into. The two terms in equal measure reproduce which triangles Blender's Triangles to Quads joins first (TestQuadifyMatchesBlender).
+func qfQuadError(v [4]math3d.Vec3) float64 {
+	var p [4][3]float64
+	for i := range 4 {
+		p[i] = qfVec(v[i])
+	}
+	var e float64
+	for i := range 4 {
+		e += math.Abs(qfAngle(qfSub(p[(i+3)%4], p[i]), qfSub(p[(i+1)%4], p[i])) - math.Pi/2)
+	}
+	e += qfAngle(qfTriNormal(p[0], p[1], p[2]), qfTriNormal(p[0], p[2], p[3]))
+	e += qfAngle(qfTriNormal(p[1], p[2], p[3]), qfTriNormal(p[1], p[3], p[0]))
+	return e
+}
 
-
-// qfShapeOK reports whether every corner of the quad loop is within shapeRad of a right angle, Blender's Max Shape Angle test.
+// qfShapeOK reports whether every corner of the quad loop is within shapeRad of a right angle, the Max Shape Angle test the manual describes.
 func qfShapeOK(v [4]math3d.Vec3, shapeRad float64) bool {
 	for i := range 4 {
 		a := qfVec(v[i])
