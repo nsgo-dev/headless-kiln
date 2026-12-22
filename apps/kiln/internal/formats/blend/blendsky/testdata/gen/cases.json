@@ -1,0 +1,16 @@
+[
+ {"name":"preetham_t3","type":0,"sun_direction":[0.3,-0.5,0.4],"turbidity":3.0},
+ {"name":"preetham_low","type":0,"sun_direction":[1,1,0.2],"turbidity":2.2},
+ {"name":"hosek_t45_a06","type":1,"sun_direction":[-0.2,0.7,0.5],"turbidity":4.5,"ground_albedo":0.6},
+ {"name":"hosek_low","type":1,"sun_direction":[0.5,0.1,0.05],"turbidity":2.2,"ground_albedo":0.3},
+ {"name":"hosek_t10","type":1,"sun_direction":[0.1,0.2,0.9],"turbidity":10.0,"ground_albedo":1.0},
+ {"name":"multi_default","type":3},
+ {"name":"multi_low_custom","type":3,"sun_elevation_deg":2,"sun_rotation_deg":40,"sun_size_deg":3,"sun_intensity":2,"altitude":2000,"air_density":1.5,"aerosol_density":2,"ozone_density":0.5},
+ {"name":"multi_below","type":3,"sun_elevation_deg":-4,"sun_rotation_deg":200},
+ {"name":"multi_high_alt","type":3,"sun_elevation_deg":60,"sun_rotation_deg":-75,"altitude":30000},
+ {"name":"multi_wrap","type":3,"sun_elevation_deg":100,"sun_rotation_deg":10,"sun_size_deg":5},
+ {"name":"single_default","type":2},
+ {"name":"single_low_custom","type":2,"sun_elevation_deg":1.5,"sun_rotation_deg":-30,"sun_size_deg":4,"sun_intensity":0.5,"altitude":500,"air_density":0.8,"aerosol_density":3,"ozone_density":2},
+ {"name":"single_below","type":2,"sun_elevation_deg":-3,"sun_rotation_deg":120},
+ {"name":"single_nodisc","type":2,"sun_elevation_deg":30,"sun_rotation_deg":250,"sun_disc":false,"altitude":10000}
+]

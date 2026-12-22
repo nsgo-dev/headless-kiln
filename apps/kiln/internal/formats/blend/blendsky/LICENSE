@@ -1,0 +1,36 @@
+This package is a Go port of the Sky Texture node of the Cycles renderer (https://github.com/blender/cycles, tag v5.2.0). The code was modified: rewritten in Go, with the node's settings passed as a Go struct, the look-up table kept in memory instead of Cycles' image manager and the parallel loops run on goroutines. The ported files, their copyright and licences are:
+
+- src/kernel/svm/sky.h (sky.go), src/scene/shader_nodes.cpp's SkyTextureNode and src/scene/shader_nodes.h (sky.go), src/scene/image_sky.cpp (sky.go), src/kernel/device/cpu/image.h's linear interpolation with extend wrapping (sky.go), src/kernel/util/colorspace.h, src/util/color.h, src/util/projection.h and src/util/math_float3.h (sky.go, math.go), src/util/colorspace.cpp and src/scene/shader.cpp, for the XYZ to scene linear matrix (sky.go), and src/blender/shader.cpp, for how Blender's node reaches Cycles (sky.go): Copyright 2011-2022 Blender Foundation and 2011-2025 Blender Authors, Apache License, Version 2.0, the license of this repository (see LICENSE at its root);
+- third_party/sky/source/sky_single_scattering.cpp (single.go): Copyright 2011-2020 Blender Authors, Apache License, Version 2.0;
+- third_party/sky/source/sky_multiple_scattering.cpp (multiple.go): Copyright 2022 Fernando García Liñán and 2011-2025 Blender Authors, MIT license below;
+- third_party/sky/source/sky_hosek.cpp, third_party/sky/include/sky_hosek.h and third_party/sky/source/sky_hosek_data.h (hosek.go, and hosek_data.go, converted mechanically from sky_hosek_data.h): Copyright 2012-2013 Lukas Hosek and Alexander Wilkie, BSD 3-Clause license below;
+- third_party/sky/source/sky_math.h and third_party/sky/include/sky_nishita.h (math.go, multiple.go): Copyright 2020-2025 Blender Authors, BSD 3-Clause license below.
+
+The matrix in sky.go was computed with Blender 5.2's bundled OpenColorIO from its default configuration, and testdata/blender_sky.json was rendered with Blender 5.2's Cycles; no part of Blender's GPL source was used.
+
+The code of sky_multiple_scattering.cpp is distributed under the following license, the MIT license.
+
+Copyright (c) 2022 Fernando García Liñán
+Copyright (c) 2011-2025 Blender Authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+The code of sky_hosek.cpp, sky_hosek.h and sky_hosek_data.h is distributed under the following license, the BSD 3-Clause license.
+
+Copyright (c) 2012-2013 Lukas Hosek and Alexander Wilkie. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+The code of sky_math.h and sky_nishita.h is distributed under the BSD 3-Clause license above, with the following copyright notice in place of the one above.
+
+Copyright (c) 2020-2025 Blender Authors
