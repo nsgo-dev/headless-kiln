@@ -57,17 +57,21 @@ func TestDeformLimits(t *testing.T) {
 			t.Errorf("%s -limits 0,1 wrote a different file than no -limits", tc.name)
 		}
 
-		after := deformPositions(t, upper)
-		if len(after) != len(before) {
-			t.Fatalf("%s: %d vertices, want %d", tc.name, len(after), len(before))
+		// Recomputed normals may split vertices, so compare positions rather than indices.
+		near := func(p math3d.Vec3) bool {
+			for _, q := range before {
+				if float64(q.Sub(p).Len()) < 1e-5 {
+					return true
+				}
+			}
+			return false
 		}
 		moved := 0
-		for i, p := range before {
-			d := float64(after[i].Sub(p).Len())
+		for _, p := range deformPositions(t, upper) {
 			switch {
-			case p.Y < 0.99 && d > 1e-5:
-				t.Fatalf("%s -limits 0.5,1 moved vertex %d at %v below the span to %v", tc.name, i, p, after[i])
-			case p.Y > 1.01 && d > 1e-4:
+			case p.Y < 0.99 && !near(p):
+				t.Fatalf("%s -limits 0.5,1 moved a vertex below the span to %v", tc.name, p)
+			case p.Y > 1.01 && !near(p):
 				moved++
 			}
 		}
