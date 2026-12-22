@@ -37,8 +37,8 @@ type FCurve struct {
 	Discrete     bool
 	// Integer rounds the curve's value to a whole number, as for an integer property.
 	Integer bool
-	// Modifiers counts the curve's F-curve modifiers, which Eval does not apply.
-	Modifiers int
+	// Modifiers are the curve's F-curve modifiers, top first.
+	Modifiers []FModifier
 }
 
 // Keyframe is one key of an F-curve: its point, its Bezier handles and the interpolation to the next key.
@@ -186,9 +186,13 @@ func idTypeCode(n int64) string {
 }
 
 func (r *reader) fcurve(a *Action, v Value) *FCurve {
-	c := &FCurve{Path: v.CString("rna_path"), Index: int(v.Int("array_index")), LinearExtend: v.Int("extend") == fcurveExtendLin, Discrete: v.Int("flag")&fcurveDiscrete != 0, Integer: v.Int("flag")&fcurveInteger != 0, Modifiers: len(v.List("modifiers"))}
-	if c.Modifiers > 0 {
-		r.warn("animation", a.Name, "the F-curve modifiers on %s[%d] are not applied", c.Path, c.Index)
+	c := &FCurve{Path: v.CString("rna_path"), Index: int(v.Int("array_index")), LinearExtend: v.Int("extend") == fcurveExtendLin, Discrete: v.Int("flag")&fcurveDiscrete != 0, Integer: v.Int("flag")&fcurveInteger != 0}
+	for _, mv := range v.List("modifiers") {
+		m := r.fmodifier(mv)
+		if !m.Muted && (m.Type == fmodNoise || m.Type == fmodSmooth || m.Type < fmodGenerator || m.Type > fmodSmooth) {
+			r.warn("animation", a.Name, "the %s F-curve modifier on %s[%d] is not applied", fmodName(m.Type), c.Path, c.Index)
+		}
+		c.Modifiers = append(c.Modifiers, m)
 	}
 	n := int(v.Int("totvert"))
 	if b := v.Deref("bezt"); b != nil {
@@ -537,21 +541,31 @@ const (
 	easeInOut = 3
 )
 
-// Eval returns the curve's value at frame: its keyframes interpolated and extrapolated, else its baked samples joined by straight lines and held past either end. A discrete curve steps from key to key, and a curve of whole numbers is rounded.
+// Eval returns the curve's value at frame: its keyframes interpolated and extrapolated, else its baked samples joined by straight lines and held past either end, then shaped by its modifiers. A discrete curve steps from key to key, and a curve of whole numbers is rounded.
 func (c *FCurve) Eval(frame float64) float64 {
 	var v float64
-	switch {
-	case len(c.Keys) > 0 && c.Discrete:
-		return c.Keys[max(c.keyBefore(frame), 0)].Value
-	case len(c.Keys) > 0:
-		v = c.evalKeys(frame)
-	case len(c.Samples) > 0:
-		v = evalSamples(c.Samples, frame)
+	if len(c.Modifiers) > 0 {
+		v = c.modified(frame)
+	} else {
+		v = c.base(frame)
 	}
 	if c.Integer {
 		v = math.Round(v)
 	}
 	return v
+}
+
+// base is the curve's value at frame before its modifiers.
+func (c *FCurve) base(frame float64) float64 {
+	switch {
+	case len(c.Keys) > 0 && c.Discrete:
+		return c.Keys[max(c.keyBefore(frame), 0)].Value
+	case len(c.Keys) > 0:
+		return c.evalKeys(frame)
+	case len(c.Samples) > 0:
+		return evalSamples(c.Samples, frame)
+	}
+	return 0
 }
 
 // keyBefore returns the index of the last key at or before frame, -1 when frame comes before every key; of keys on one frame, the last wins.

@@ -113,7 +113,7 @@ func yup(p [3]float64) []float64 { return []float64{p[0], p[2], -p[1]} }
 // TestReadMatchesBlender reads every fixture, written by Blender 2.93, 4.2 and 5.2, and compares what it reads with what that Blender reported for the same scene.
 func TestReadMatchesBlender(t *testing.T) {
 	for name, want := range loadGolden(t) {
-		if want.Evaluated != nil || want.Deformed != nil || strings.HasPrefix(name, "fcurve_") || strings.HasPrefix(name, "nla_") {
+		if want.Evaluated != nil || want.Deformed != nil || strings.HasPrefix(name, "fcurve_") || strings.HasPrefix(name, "nla_") || strings.HasPrefix(name, "fmod_") {
 			// The modifier stack, deform, F-curve and NLA fixtures have tests of their own.
 			continue
 		}
