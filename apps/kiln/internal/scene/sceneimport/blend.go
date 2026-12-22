@@ -2,6 +2,7 @@ package sceneimport
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io/fs"
 	"maps"
@@ -65,7 +66,7 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 	if dir == "" || !fs.ValidPath(dir) {
 		dir = "."
 	}
-	sc, err := blend.Read(data)
+	sc, err := blend.ReadOptions(data, blend.Options{Open: func(p string) ([]byte, error) { return readBeside(fsys, dir, p) }})
 	if err != nil {
 		return nil, nil, rep, nil, fmt.Errorf("scene: %w", err)
 	}
@@ -841,3 +842,28 @@ func (bi *blendImport) skin(o *blend.Object, m *blend.Mesh) *ixSkin {
 }
 
 func clamp32(v float32) float32 { return float32(clamp01(float64(v))) }
+
+// readBeside reads a file a .blend names, such as a font that is not packed, as textures are found: a // path from dir, else its name in dir.
+func readBeside(fsys fs.FS, dir, file string) ([]byte, error) {
+	if fsys == nil {
+		return nil, errors.New("no directory was given to read it from")
+	}
+	file = strings.ReplaceAll(file, "\\", "/")
+	if rel, ok := strings.CutPrefix(file, "//"); ok {
+		file = path.Join(dir, rel)
+	}
+	var err error
+	for _, p := range []string{path.Clean(file), path.Join(dir, path.Base(file))} {
+		if !fs.ValidPath(p) {
+			continue
+		}
+		var d []byte
+		if d, err = fs.ReadFile(fsys, p); err == nil {
+			return d, nil
+		}
+	}
+	if err == nil {
+		err = fs.ErrNotExist
+	}
+	return nil, err
+}
