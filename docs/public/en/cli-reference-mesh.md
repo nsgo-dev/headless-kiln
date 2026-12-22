@@ -118,8 +118,6 @@ kiln meshdiff [flags] <ref.glb> <cand.glb>
 
 Clean up a mesh for game export: weld by distance, drop degenerate/duplicate faces and loose vertices, fix inside-out shells, and strip unused materials.
 
-Preferred over `kiln meshrepair`.
-
 ```sh
 kiln meshclean [flags] <input.glb>
 ```
@@ -127,6 +125,7 @@ kiln meshclean [flags] <input.glb>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-drop-empty` | `true` | remove primitives with zero remaining triangles after cleanup |
+| `-fix-normals` |  | replace missing, NaN, Inf and near-zero normals with smooth face normals and normalize the rest |
 | `-fix-winding` | `true` | flip closed inside-out mesh shells (negative signed volume) and recompute their normals and tangents |
 | `-ignore-seams` |  | weld vertices within -weld distance even across hard edges and UV seams |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -134,33 +133,12 @@ kiln meshclean [flags] <input.glb>
 | `-normal-angle degrees` | `30` | normal angle threshold in degrees (0-180) preserving hard edges during -weld |
 | `-o file` |  | output GLB file (default out/\<name>-cleaned.glb) |
 | `-recalc-normals` |  | recompute unit vertex normals and glTF tangents on all primitives |
-| `-remove-degenerate` | `true` | remove repeated-index, near-zero-area, and exact duplicate triangles |
+| `-remove-degenerate` | `true` | remove repeated-index and near-zero-area triangles, and exact duplicate triangles unless -remove-duplicates=false |
+| `-remove-duplicates` | `true` | remove exact duplicate triangles sharing an unordered vertex triple, such as the back face of a double-sided sheet (default: as -remove-degenerate) |
 | `-remove-loose` | `true` | remove unreferenced loose vertices and compact vertex buffers |
 | `-strip-unused-materials` | `true` | drop materials not referenced by any remaining primitive and compact material indices |
 | `-uv-eps float` | `0.0001` | UV seam threshold for -weld |
 | `-weld metres` | `1e-05` | spatial vertex weld distance in metres (0 disables) |
-
-## kiln meshcut
-
-Slice a mesh along an exact plane with optional destructible gap separation and planar-UV cross-section caps.
-
-Prefer `kiln bisect`: it also cuts through a point, reads any model or scene and writes every mesh format.
-
-```sh
-kiln meshcut [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-axis axis` | `y` | cutting plane axis: x, y or z (ignored when -normal is set) |
-| `-cap` | `true` | close cross-section boundary loops on the cut plane with planar-UV cap faces |
-| `-gap metres` |  | separation gap in metres between pos and neg halves when -keep=both (>= 0) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-keep mode` | `both` | side(s) to keep: mode is pos, neg or both |
-| `-normal nx,ny,nz` |  | custom cutting plane normal as nx,ny,nz (overrides -axis) |
-| `-o file` |  | output GLB file (required) |
-| `-offset offset` | `0.5` | plane offset: normalized \[0..1\] along bounds when -relative is true, or world-space distance in metres when -relative=false |
-| `-relative` | `true` | interpret -offset as a normalized fraction \[0..1\] along mesh bounds |
 
 ## kiln meshpivot
 
@@ -404,29 +382,6 @@ kiln meshflatten [flags] <input.glb>
 | `-side side` | `min` | which side of the plane to flatten: min, max or both |
 | `-strength strength` | `1` | blend strength toward the target plane in \[0, 1\] (1 = strictly planar) |
 
-## kiln meshmirror
-
-Mirror a mesh across X, Y and/or Z planes with optional seam clipping, UV flipping and normal recomputation.
-
-Prefer `kiln mirror`: it also bisects, snaps to symmetry, audits symmetry and welds the centre seam, reads any model or scene and writes every mesh format; use meshmirror only to mirror across several axes at once or flip V.
-
-```sh
-kiln meshmirror [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-axes axes` | `x` | mirror axes: combination of x, y, z (e.g. x, xz, xyz) |
-| `-clip` |  | snap vertices within -merge-threshold of the mirror plane onto the exact plane |
-| `-flip-u` |  | mirror TEXCOORD\_0.u -> 1 - u on mirrored copies |
-| `-flip-v` |  | mirror TEXCOORD\_0.v -> 1 - v on mirrored copies |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-merge-threshold distance` | `0.001` | center-plane snap/clip distance in metres (>= 0) |
-| `-mirror-groups` | `true` | bind the mirrored copy of skinned parts to the opposite-side bones (humanoid roles, .L/.R, \_L/\_R, Left/Right), as the Mirror modifier's Vertex Groups option; unset, copies mirrored across X are rebound, true rebinds on every axis and false keeps the original side's bones |
-| `-o file` |  | output GLB file (required) |
-| `-plane offset` |  | mirror plane offset along the mirrored axis in metres |
-| `-recompute-normals` |  | recompute smooth normals across the center seam after mirroring |
-
 ## kiln meshextrude
 
 Extrude GLB mesh faces along normals, one by one with optional inset tapering and greeble jitter or as regions picked by a face selector.
@@ -488,29 +443,6 @@ kiln meshdirtskirt [flags] <model.glb|scene.yaml>
 | `-uv mapping` | `strip` | UV mapping: strip (u along the contact line, v across, in metres) or world (world X and Z in metres) |
 | `-width metres` | `0.5` | how far the skirt reaches out from the contact line, in metres |
 | `-y height` |  | flat ground height in metres when there is no -ground |
-
-## kiln meshweld
-
-Merge duplicate and nearly-coincident GLB mesh vertices by distance while optionally preserving UV and normal seams.
-
-Prefer `kiln weld`: it keeps hard-edge normals and UV seams by default and recomputes tangents; meshweld does the same weld with other defaults.
-
-```sh
-kiln meshweld [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-distance float` | `0.001` | spatial merge threshold in meters (> 0) |
-| `-drop-degenerates` | `true` | drop triangles whose welded vertex indices collapse |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `all` | Blender Weld mode: all merges every vertex pair within -distance, connected merges only the ends of edges shorter than -distance so touching shells stay apart |
-| `-normal-angle float` | `30` | normal angle tolerance in degrees \[0, 180\] when -respect-normals is enabled |
-| `-o file` |  | output GLB file (required) |
-| `-recompute-normals` |  | recompute smooth vertex normals after welding |
-| `-respect-normals` |  | only weld vertices whose normals are within -normal-angle degrees |
-| `-respect-uvs` | `true` | only weld vertices whose TEXCOORD\_0 coordinates match within -uv-threshold |
-| `-uv-threshold float` | `0.0001` | 2D UV distance tolerance when -respect-uvs is enabled (>= 0) |
 
 ## kiln meshdecimate
 
@@ -574,28 +506,6 @@ kiln meshbridge [flags] <input.glb>
 | `-smooth smooth` |  | cubic Hermite / bulge profile smooth factor in \[-1, 1\] (> 0 curves outward, \< 0 pinches inward) |
 | `-twist twist` |  | integer vertex twist offset around Loop B |
 
-## kiln meshslice
-
-Bisect a GLB mesh along an axis or custom plane with optional cut-face capping and half separation.
-
-Prefer `kiln bisect`: it also cuts through a point or at a fraction of the bounds, reads any model or scene and writes every mesh format.
-
-```sh
-kiln meshslice [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-axis axis` | `y` | cutting plane normal axis: x, y, z or custom (case-insensitive) |
-| `-cap` | `true` | cap closed cut-plane cross-section loops with outward normals and planar UVs |
-| `-gap gap` |  | separation gap (>= 0) along +/-normal when -keep both |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-keep half` | `above` | which half to keep: above, below or both |
-| `-normal nx,ny,nz` |  | custom cutting plane normal as nx,ny,nz (normalized automatically; implies -axis custom) |
-| `-o file` |  | output GLB file (required) |
-| `-offset offset` |  | signed plane offset along the plane normal in metres |
-| `-recompute-normals` |  | recompute vertex normals after slicing |
-
 ## kiln meshtangent
 
 Compute MikkTSpace vertex tangents with bitangent handedness for normal-mapped GLB assets.
@@ -614,45 +524,6 @@ kiln meshtangent [flags] <input.glb>
 | `-uv-channel channel` |  | UV attribute channel to derive tangents from (0 or 1) |
 | `-weight mode` | `angle` | triangle tangent weighting mode: angle (MikkTSpace), area, or uniform |
 
-## kiln meshmerge
-
-Combine multiple GLB assets into one static draw-call-batched GLB with material merging.
-
-Prefer `kiln merge`: it deduplicates materials with their textures and lays the inputs out in a row or grid; use meshmerge only to weld duplicate vertices or recompute normals.
-
-```sh
-kiln meshmerge [flags] <in1.glb> <in2.glb> [in3.glb ...]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-batch-by-material` | `true` | merge submeshes sharing identical materials into a single draw call |
-| `-dedup-verts` |  | weld duplicate vertices sharing position, normal and UV |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output GLB file (required) |
-| `-recenter` |  | recenter combined bounds to X/Z = 0 and Y-min = 0 (ground flush) |
-| `-recompute-normals` |  | recompute smooth area-weighted vertex normals after merging |
-| `-spacing metres` |  | optional horizontal +X gap in metres between consecutive input bounding boxes (>= 0) |
-
-## kiln meshsplit
-
-Split a GLB mesh into separate GLB files by loose parts, material, or submesh.
-
-Prefer `kiln split`: it also splits into face sets bounded by creases and writes a manifest.json.
-
-```sh
-kiln meshsplit [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-min-tris count` | `1` | minimum triangle count to keep a split part (>= 1) |
-| `-mode mode` | `loose` | split mode: loose, material, or submesh |
-| `-out-dir directory` |  | output directory for split GLB files (required) |
-| `-prefix prefix` |  | output filename prefix (defaults to input filename stem) |
-| `-recenter` |  | recenter each split part's pivot to X/Z center = 0, Y-min = 0 |
-
 ## kiln meshnormal
 
 Edit vertex normals (face-weighted, auto-smooth, flat, smooth, radial) and triangle winding.
@@ -670,29 +541,6 @@ kiln meshnormal [flags] <input.glb>
 | `-o file` |  | output GLB file (required) |
 | `-recalc-outside` |  | flip closed connected components with negative signed volume so normals point outward |
 | `-weight-power float` | `2` | face-area weight exponent (0..10) for weighted and autosmooth |
-
-## kiln meshrepair
-
-Clean and repair GLB mesh geometry: weld vertices preserving UV seams, drop degenerate/duplicate triangles, compact unused vertices, fix invalid normals, and orient closed shells outward.
-
-Prefer `kiln meshclean`: it also drops empty primitives and unused materials and names its own output; use meshrepair only to replace NaN or zero normals.
-
-```sh
-kiln meshrepair [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-area-eps m^2` | `1e-10` | minimum triangle area in m^2 kept by -drop-degenerate (>= 0) |
-| `-compact-unused` | `true` | remove unreferenced orphan vertices and remap indices densely |
-| `-drop-degenerate` | `true` | remove triangles with repeated vertex indices or area below -area-eps |
-| `-drop-duplicate-tris` | `true` | remove exact duplicate triangles sharing the same unordered vertex triple |
-| `-fix-normals` | `true` | replace NaN/Inf/near-zero normals (\|n\| \< 1e-6) with incident smooth normals and normalize all normals |
-| `-fix-winding` | `true` | flip closed connected components (0 boundary edges) with negative signed volume outward |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output GLB file (required) |
-| `-preserve-uv-seams` | `true` | preserve UV seams (UV distance > 1e-4) when welding coincident vertices |
-| `-weld metres` | `1e-05` | spatial vertex weld distance in metres (>= 0; 0 disables welding) |
 
 ## kiln meshuvcheck
 
@@ -921,28 +769,6 @@ kiln meshskinfix [flags] <input.glb>
 | `-prune threshold` | `0.001` | prune bone weights strictly below threshold in \[0, 0.5\] |
 | `-sort` | `true` | sort each vertex's (joint, weight) pairs descending by weight |
 
-## kiln meshsymmetry
-
-Clip and symmetrize a mesh across an X, Y or Z plane with center-seam snapping and UV options.
-
-Prefer `kiln mirror`: mirror -bisect clips and mirrors one half with the same seam weld and UV options, reads any model or scene and writes every mesh format.
-
-```sh
-kiln meshsymmetry [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-direction direction` | `+x-to--x` | symmetry direction: +x-to--x, -x-to-+x, +y-to--y, -y-to-+y, +z-to--z or -z-to-+z |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-mirror-groups` | `true` | bind the mirrored copy of skinned parts to the opposite-side bones (humanoid roles, .L/.R, \_L/\_R, Left/Right), as the Mirror modifier's Vertex Groups option; unset, copies mirrored across X are rebound, true rebinds on every axis and false keeps the original side's bones |
-| `-mirror-uv` |  | mirror TEXCOORD\_0.u -> 1 - u on the mirrored half |
-| `-o file` |  | output GLB file (required) |
-| `-offset coordinate` |  | symmetry plane coordinate along the chosen axis in metres |
-| `-recompute-normals` |  | recompute smooth area-weighted normals across the welded center seam |
-| `-shift-uv offset` |  | optional U offset added to the mirrored half UVs (e.g. 1.0 for UDIM+1 baking) |
-| `-weld tolerance` | `0.0001` | center-plane snap tolerance in metres (>= 0) |
-
 ## kiln meshlets
 
 Split every triangle primitive into mesh-shader meshlets with bounding spheres and backface cones, optionally a Nanite-style cluster LOD DAG, in a \<model>.meshlets.json sidecar.
@@ -1049,8 +875,6 @@ kiln meshboundsfix [flags] <input.glb>
 
 Separate loose parts, submeshes, or faces radially or along an axis for bake separation and exploded views.
 
-Preferred over `kiln explode`.
-
 ```sh
 kiln meshexplode [flags] <input.glb>
 ```
@@ -1064,7 +888,8 @@ kiln meshexplode [flags] <input.glb>
 | `-keep-center` |  | keep the part closest to the assembly center stationary |
 | `-mode mode` | `radial` | displacement mode: radial or axis |
 | `-o file` |  | output GLB file (required) |
-| `-proportional` |  | scale radial push proportionally to initial distance from assembly center |
+| `-proportional` |  | scale radial push proportionally to initial distance from assembly center; with -mode axis, move each loose part or submesh by -distance times its centre's offset along -axis instead of spacing them evenly |
+| `-weld-tol metres` | `1e-05` | grid spacing in metres to which -group loose rounds vertex positions, joining triangles whose vertices land on one grid point into one part (> 0) |
 
 ## kiln meshgrid
 
