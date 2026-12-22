@@ -186,3 +186,6 @@ func closeTo(got, want, tol float64) bool {
 }
 
 func TestCore(t *testing.T) { checkFixture(t, "core_b52", nil) }
+
+// TestFunctionNodes holds every function node and every shader node geometry nodes evaluate, in each of their modes, to Blender.
+func TestFunctionNodes(t *testing.T) { checkFixture(t, "func_b52", nil) }

@@ -145,8 +145,8 @@ func slerpHalf(a, b Quat, canonical bool) Quat {
 	return Quat{float32(s[0] / l), float32(s[1] / l), float32(s[2] / l), float32(s[3] / l)}
 }
 
-// decompose splits transform m into its translation, rotation matrix and scale, a negative determinant giving negative scales.
-func decompose(m Mat4) (loc [3]float64, r [3][3]float64, scale [3]float64) {
+// Decompose splits transform m into its translation, rotation matrix and scale, a negative determinant giving negative scales.
+func Decompose(m Mat4) (loc [3]float64, r [3][3]float64, scale [3]float64) {
 	for c := range 3 {
 		loc[c] = float64(m.M(c, 3))
 		var l float64
@@ -173,8 +173,8 @@ func decompose(m Mat4) (loc [3]float64, r [3][3]float64, scale [3]float64) {
 	return loc, r, scale
 }
 
-// recompose returns the transform that scales, rotates and then translates.
-func recompose(loc [3]float64, rot Quat, scale [3]float64) Mat4 {
+// Recompose returns the transform that scales, rotates and then translates.
+func Recompose(loc [3]float64, rot Quat, scale [3]float64) Mat4 {
 	r := QuatToMat3(rot)
 	out := Identity
 	for c := range 3 {

@@ -142,8 +142,8 @@ func rgbToBW(x *nc) {
 // tableSize is the number of intervals Cycles samples colour ramps and curves into (RAMP_TABLE_SIZE), its tables holding one more entry.
 const tableSize = 256
 
-// readRamp reads a ColorBand.
-func readRamp(v blend.Value) blendfunc.ColorRamp {
+// ReadRamp reads a ColorBand, the colour ramp of a Color Ramp node's storage.
+func ReadRamp(v blend.Value) blendfunc.ColorRamp {
 	r := blendfunc.ColorRamp{
 		Interpolation:    blendfunc.RampInterpolation(v.Int("ipotype")),
 		ColorMode:        blendfunc.RampColorMode(v.Int("color_mode")),
@@ -195,7 +195,7 @@ func lookupFloat(table []float32, f float32, interpolate, extrapolate bool) floa
 }
 
 func colorRamp(x *nc) {
-	ramp := readRamp(x.n.v.Get("storage"))
+	ramp := ReadRamp(x.n.v.Get("storage"))
 	cols, alphas := make([]vec, tableSize+1), make([]float32, tableSize+1)
 	for i := range cols {
 		c := ramp.Evaluate(float32(i) / tableSize)
@@ -211,9 +211,15 @@ func colorRamp(x *nc) {
 	})
 }
 
+// ReadCurveMapping reads a CurveMapping's first n curves, the mapping of a curves node's storage: 1 for a Float Curve, 3 for Vector Curves and 4 for RGB Curves.
+func ReadCurveMapping(v blend.Value, n int) *blendfunc.CurveMapping {
+	m, _, _ := curveMapping(v, n)
+	return m
+}
+
 // curveMapping reads a CurveMapping, the range its first n curves span and whether it extrapolates (CUMA_EXTEND_EXTRAPOLATE).
 func curveMapping(v blend.Value, n int) (m *blendfunc.CurveMapping, minX, maxX float32) {
-	m = &blendfunc.CurveMapping{Extrapolate: v.Int("flag")&2 != 0, Clip: v.Int("flag")&1 != 0}
+	m = &blendfunc.CurveMapping{Extrapolate: v.Int("flag")&16 != 0, Clip: v.Int("flag")&1 != 0}
 	clip := v.Sub("clipr")
 	m.ClipMin = [2]float32{float32(clip.Float("xmin")), float32(clip.Float("ymin"))}
 	m.ClipMax = [2]float32{float32(clip.Float("xmax")), float32(clip.Float("ymax"))}
