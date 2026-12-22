@@ -85,6 +85,16 @@ class Values:
         raise ValueError(dtype)
 
 
+def grid_mesh(name, n=8):
+    """An n by n grid of points, each with its own height, to evaluate fields on."""
+    me = bpy.data.meshes.new(name)
+    verts = [(x * 0.37 - 1.3, y * 0.41 - 1.4, 0.13 * ((x * 7 + y * 3) % 5) - 0.3) for y in range(n) for x in range(n)]
+    faces = [(y * n + x, y * n + x + 1, (y + 1) * n + x + 1, (y + 1) * n + x) for y in range(n - 1) for x in range(n - 1)]
+    me.from_pydata(verts, [], faces)
+    me.update()
+    return me
+
+
 def set_attribute(me, name, dtype, domain, values):
     a = me.attributes.new(name, dtype, domain)
     field = {"FLOAT": "value", "INT": "value", "BOOLEAN": "value", "FLOAT_VECTOR": "vector", "FLOAT_COLOR": "color", "QUATERNION": "value", "FLOAT4X4": "value"}[dtype]

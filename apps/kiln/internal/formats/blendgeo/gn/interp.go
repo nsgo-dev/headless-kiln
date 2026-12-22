@@ -240,7 +240,7 @@ func mix(out *Array, i int, a *Array, g []int32, all bool) {
 	case TMatrix:
 		var loc, scale, rot [3]float64
 		for _, j := range g {
-			l, r, sc := decompose(a.Mat(int(j)))
+			l, r, sc := Decompose(a.Mat(int(j)))
 			e := quatToExpMap(EulerToQuat(Mat3ToEuler(r)))
 			for k := range 3 {
 				loc[k] += l[k]
@@ -253,7 +253,7 @@ func mix(out *Array, i int, a *Array, g []int32, all bool) {
 			scale[k] /= float64(len(g))
 			rot[k] /= float64(len(g))
 		}
-		out.SetMat(i, recompose(loc, expMapToQuat(rot), scale))
+		out.SetMat(i, Recompose(loc, expMapToQuat(rot), scale))
 	default:
 		out.Copy(i, a, int(g[0]))
 	}
@@ -267,13 +267,13 @@ func halfway(a *Array, edges [][2]int32) *Array {
 			out.SetQuat(e, slerpHalf(a.Quat(int(ev[0])), a.Quat(int(ev[1])), false))
 			continue
 		}
-		l0, r0, s0 := decompose(a.Mat(int(ev[0])))
-		l1, r1, s1 := decompose(a.Mat(int(ev[1])))
+		l0, r0, s0 := Decompose(a.Mat(int(ev[0])))
+		l1, r1, s1 := Decompose(a.Mat(int(ev[1])))
 		var loc, scale [3]float64
 		for k := range 3 {
 			loc[k], scale[k] = (l0[k]+l1[k])/2, (s0[k]+s1[k])/2
 		}
-		out.SetMat(e, recompose(loc, slerpHalf(Mat3ToQuat(r0), Mat3ToQuat(r1), true), scale))
+		out.SetMat(e, Recompose(loc, slerpHalf(Mat3ToQuat(r0), Mat3ToQuat(r1), true), scale))
 	}
 	return out
 }

@@ -9,12 +9,13 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gnfunc"
 )
 
 // Nodes returns every node type kiln evaluates.
 func Nodes() gn.Registry {
 	all := gn.Nodes()
-	for _, r := range []gn.Registry{} {
+	for _, r := range []gn.Registry{gnfunc.Nodes()} {
 		maps.Copy(all, r)
 	}
 	return all

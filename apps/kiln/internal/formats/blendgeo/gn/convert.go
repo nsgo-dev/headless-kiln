@@ -103,7 +103,7 @@ func conversion(from, to Type) (func(c *Call, i int), bool) {
 	case TMatrix:
 		if to == TRotation {
 			return func(c *Call, i int) {
-				_, r, _ := decompose(c.Mat(0, i))
+				_, r, _ := Decompose(c.Mat(0, i))
 				c.out[0].SetQuat(i, EulerToQuat(Mat3ToEuler(r)))
 			}, true
 		}
