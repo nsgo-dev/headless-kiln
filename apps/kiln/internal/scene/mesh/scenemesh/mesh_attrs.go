@@ -61,10 +61,18 @@ func takeLinearColors(src, res render3d.Mesh, carried bool) (render3d.Mesh, Vert
 	return res, ex, nil
 }
 
-// simplifyWithExtras returns render3d.SimplifyMesh(m, opts) and ex carried onto it through Mesh.LinearColors, which upstream interpolates along each collapsed edge and keeps apart at colour seams.
+// SimplifyWithExtras returns render3d.SimplifyMesh(m, opts) and ex carried onto it through Mesh.LinearColors, which upstream interpolates along each collapsed edge and keeps apart at colour seams.
 func SimplifyWithExtras(m render3d.Mesh, opts render3d.SimplifyOptions, ex VertexExtras) (render3d.Mesh, VertexExtras, error) {
+	return SimplifyWithExtrasFunc(render3d.SimplifyMesh, m, opts, ex)
+}
+
+// SimplifyFunc decimates a mesh as render3d.SimplifyMesh does, interpolating Mesh.LinearColors along each collapsed edge.
+type SimplifyFunc func(m render3d.Mesh, opts render3d.SimplifyOptions) (render3d.Mesh, error)
+
+// SimplifyWithExtrasFunc is SimplifyWithExtras with simplify in place of render3d.SimplifyMesh.
+func SimplifyWithExtrasFunc(simplify SimplifyFunc, m render3d.Mesh, opts render3d.SimplifyOptions, ex VertexExtras) (render3d.Mesh, VertexExtras, error) {
 	in, carry := withLinearColors(m, ex)
-	sm, err := render3d.SimplifyMesh(in, opts)
+	sm, err := simplify(in, opts)
 	if err != nil {
 		return render3d.Mesh{}, VertexExtras{}, err
 	}

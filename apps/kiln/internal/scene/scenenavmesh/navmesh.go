@@ -15,8 +15,23 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
+// NavMeshStyle draws a navmesh overlay in one material: Name names it (default "navmesh") and Color, when set, is its sRGB colour (default the first region colour).
+type NavMeshStyle struct {
+	Name  string
+	Color *[3]float64
+}
+
 // BuildNavMeshScene builds a visual Scene from nm with polygons lifted along +Y by lift metres and tinted translucent cyan per region, or per area on a mesh built with areas.
 func BuildNavMeshScene(nm *scenescatter.NavMeshData, lift float64) (*sceneclothedit1.Scene, error) {
+	return buildNavMeshScene(nm, lift, nil)
+}
+
+// BuildNavMeshSceneStyled is BuildNavMeshScene with every polygon in the one material style describes rather than one per region or area.
+func BuildNavMeshSceneStyled(nm *scenescatter.NavMeshData, lift float64, style NavMeshStyle) (*sceneclothedit1.Scene, error) {
+	return buildNavMeshScene(nm, lift, &style)
+}
+
+func buildNavMeshScene(nm *scenescatter.NavMeshData, lift float64, style *NavMeshStyle) (*sceneclothedit1.Scene, error) {
 	if nm == nil {
 		return nil, errors.New("scene: nil navmesh")
 	}
@@ -29,9 +44,15 @@ func BuildNavMeshScene(nm *scenescatter.NavMeshData, lift float64) (*sceneclothe
 	if len(nm.Areas) > 0 {
 		regionPolys = make([][]int, len(nm.Areas))
 	}
+	if style != nil {
+		regionPolys = make([][]int, 1)
+	}
 	for pi, p := range nm.Polys {
 		g := p.RegionID
-		if len(nm.Areas) > 0 {
+		switch {
+		case style != nil:
+			g = 0
+		case len(nm.Areas) > 0:
 			g = slices.IndexFunc(nm.Areas, func(a scenescatter.NavArea) bool { return a.Name == p.AreaType })
 		}
 		if g >= 0 && g < len(regionPolys) {
@@ -81,7 +102,16 @@ func BuildNavMeshScene(nm *scenescatter.NavMeshData, lift float64) (*sceneclothe
 		c := scenescatter.NavRegionPalette[rid%len(scenescatter.NavRegionPalette)]
 		matID := uint32(len(parts) + 1)
 		matName := fmt.Sprintf("navmesh_region_%d", rid)
-		if len(nm.Areas) > 0 {
+		switch {
+		case style != nil:
+			matName = "navmesh"
+			if style.Name != "" {
+				matName = style.Name
+			}
+			if style.Color != nil {
+				c = *style.Color
+			}
+		case len(nm.Areas) > 0:
 			matName = "navmesh_area_" + nm.Areas[rid].Name
 			if ac, ok := scenescatter.NavAreaPalette[nm.Areas[rid].Name]; ok {
 				c = ac
@@ -136,7 +166,16 @@ func BuildNavMeshScene(nm *scenescatter.NavMeshData, lift float64) (*sceneclothe
 
 // EncodeNavMeshGLB encodes nm as a visual translucent-cyan .glb lifted along +Y by lift metres.
 func EncodeNavMeshGLB(nm *scenescatter.NavMeshData, lift float64) ([]byte, error) {
-	sc, err := BuildNavMeshScene(nm, lift)
+	return encodeNavMeshGLB(nm, lift, nil)
+}
+
+// EncodeNavMeshGLBStyled is EncodeNavMeshGLB with every polygon in the one material style describes.
+func EncodeNavMeshGLBStyled(nm *scenescatter.NavMeshData, lift float64, style NavMeshStyle) ([]byte, error) {
+	return encodeNavMeshGLB(nm, lift, &style)
+}
+
+func encodeNavMeshGLB(nm *scenescatter.NavMeshData, lift float64, style *NavMeshStyle) ([]byte, error) {
+	sc, err := buildNavMeshScene(nm, lift, style)
 	if err != nil {
 		return nil, err
 	}

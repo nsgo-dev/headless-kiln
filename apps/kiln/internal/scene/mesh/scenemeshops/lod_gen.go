@@ -67,10 +67,15 @@ func BuildLODChain(ctx context.Context, b *scenemodel.Built, opts scenelod.LODGe
 		}
 		restore()
 
-		if ratio < 1.0 {
+		keep := ratio
+		if opts.MinTriangles > 0 {
+			keep = max(keep, float64(opts.MinTriangles)/float64(baseSurface.Triangles()))
+		}
+		if keep < 1.0 {
 			_, err := ApplyMeshModifiersCtx(ctx, b, scenemesh.MeshProcessOptions{
-				DecimateRatio: float32(ratio),
+				DecimateRatio: float32(keep),
 				MaxError:      opts.MaxError,
+				Simplify:      opts.Simplify,
 			})
 			if err != nil {
 				return nil, fmt.Errorf("lod %d (ratio %g): %w", i, ratio, err)
@@ -83,7 +88,7 @@ func BuildLODChain(ctx context.Context, b *scenemodel.Built, opts scenelod.LODGe
 		if i == 0 {
 			lod0Surface = scenemesh.CaptureSurface(b)
 			sphereRadius, bboxDiag = scenelod.BoundingSphereMetrics(lod0Surface.Tris)
-			if ratio < 1.0 {
+			if keep < 1.0 {
 				dev := baseSurface.Deviation(b, math3d.Mat4Identity())
 				maxErr, meanErr = dev.Max, dev.Mean
 			}

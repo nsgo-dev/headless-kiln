@@ -76,6 +76,12 @@ type OptimizeOptions struct {
 	Dedup bool
 	// OverdrawThreshold, when > 0, reorders cache-optimized triangles into clusters drawn outside-in to cut overdraw, letting ACMR grow by up to this factor (see OptimizeOverdraw).
 	OverdrawThreshold float64
+	// SkipCacheOrder keeps the triangle order rather than reordering it for the post-transform vertex cache.
+	SkipCacheOrder bool
+	// SkipFetchOrder keeps the vertex order rather than reordering vertices by first use for vertex-fetch locality.
+	SkipFetchOrder bool
+	// TuneCache orders triangles for a cache of CacheSize entries (OptimizeVertexCacheTuned) rather than Forsyth's standard 32.
+	TuneCache bool
 }
 
 // OptimizeMetrics holds post-transform vertex cache metrics for a mesh or scene.
@@ -696,11 +702,20 @@ func OptimizeMesh(m *render3d.Mesh, att *VertexFetchAttachments, opts OptimizeOp
 	}
 
 	clean, removedDegen, removedDup := StripDegenerateTriangles(m.Indices, len(m.Positions))
-	m.Indices = OptimizeVertexCache(clean, len(m.Positions))
+	switch {
+	case opts.SkipCacheOrder:
+		m.Indices = clean
+	case opts.TuneCache:
+		m.Indices = OptimizeVertexCacheTuned(clean, len(m.Positions), cacheSize)
+	default:
+		m.Indices = OptimizeVertexCache(clean, len(m.Positions))
+	}
 	if overdraw != nil {
 		m.Indices = OptimizeOverdraw(m.Indices, m.Positions, cacheSize, opts.OverdrawThreshold)
 	}
-	OptimizeVertexFetch(m, att)
+	if !opts.SkipFetchOrder {
+		OptimizeVertexFetch(m, att)
+	}
 	if overdraw != nil {
 		overdraw.After = MeasureOverdraw(*m)
 	}

@@ -379,3 +379,49 @@ func TestNavMeshFloorUnderRugTrim(t *testing.T) {
 		t.Errorf("rug top is not walkable: nearest %v", at)
 	}
 }
+
+// TestNavMeshHeightBand keeps one floor of a two-storey level with MinY and MaxY, and draws a styled overlay as one material of the given name and colour lifted by the given height.
+func TestNavMeshHeightBand(t *testing.T) {
+	var tris [][3][3]float64
+	tris = append(tris, navQuadTris(0, 0, 4, 4, 0)...)
+	tris = append(tris, navQuadTris(10, 0, 14, 4, 3)...)
+	opts := scenescatter.DefaultNavMeshOptions()
+	opts.AgentHeight = 0
+	lo, hi := 1.0, 5.0
+	opts.MinY, opts.MaxY = &lo, &hi
+	nm, err := BuildNavMeshTriangles(tris, opts)
+	if err != nil {
+		t.Fatalf("BuildNavMeshTriangles: %v", err)
+	}
+	if nm.Stats.HeightExcluded != 2 || len(nm.Regions) != 1 || math.Abs(nm.TotalArea-16) > 1e-6 {
+		t.Fatalf("band [1, 5]: %d excluded, %d regions, %.3f m2; want 2, 1 and 16", nm.Stats.HeightExcluded, len(nm.Regions), nm.TotalArea)
+	}
+	for _, v := range nm.Vertices {
+		if v[1] != 3 {
+			t.Fatalf("band [1, 5] kept a vertex at y=%v", v[1])
+		}
+	}
+	hi = 0.5
+	if _, err := BuildNavMeshTriangles(tris, opts); err == nil {
+		t.Fatal("MinY above MaxY was accepted")
+	}
+
+	opts.MinY, opts.MaxY = nil, nil
+	nm, err = BuildNavMeshTriangles(tris, opts)
+	if err != nil || len(nm.Regions) != 2 {
+		t.Fatalf("without a band: %v, %d regions", err, len(nm.Regions))
+	}
+	sc, err := scenenavmesh.BuildNavMeshSceneStyled(nm, 0.1, scenenavmesh.NavMeshStyle{Name: "walk", Color: &[3]float64{1, 0, 0}})
+	if err != nil {
+		t.Fatalf("BuildNavMeshSceneStyled: %v", err)
+	}
+	parts := sc.Built.Drawables[0].Parts
+	if len(parts) != 1 || parts[0].Material.Name != "walk" || parts[0].Material.BaseColor.X != 1 || parts[0].Material.BaseColor.Y != 0 {
+		t.Fatalf("styled overlay: %d parts, material %+v", len(parts), parts[0].Material)
+	}
+	for _, p := range parts[0].Mesh.Positions {
+		if p.Y != 0.1 && math.Abs(float64(p.Y)-3.1) > 1e-6 {
+			t.Fatalf("styled overlay vertex at y=%v, want lifted by 0.1", p.Y)
+		}
+	}
+}

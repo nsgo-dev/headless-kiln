@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animimport"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshdecimate"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
@@ -21,6 +22,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexdelight"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
@@ -98,6 +100,9 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		aoAttr     string
 		aoDistance float64
 		matLOD     string
+		prefix     string
+		minTris    int
+		borders    bool
 		asJSON     bool
 	)
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for per-level <stem>_LOD<n>.glb files and lods.json manifest (default out/<stem>-lods when -o is unset)")
@@ -105,6 +110,9 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.StringVar(&preset, "preset", scenelod.LODPresetProp, "LOD ratio preset `name` (hero, prop, foliage or mobile); ignored when -ratios is set")
 	fs.StringVar(&ratiosSpec, "ratios", "", "explicit comma-separated decreasing triangle `ratios` in (0, 1], such as 1.0,0.5,0.25,0.1")
 	fs.Float64Var(&maxError, "max-error", 0, "optional QEM simplification error `bound` (0 disables)")
+	fs.IntVar(&minTris, "min-tris", 0, "fewest `triangles` a decimated level keeps, shared among the parts by their triangles (0 sets no floor)")
+	fs.BoolVar(&borders, "preserve-borders", false, "lock the open border vertices of unskinned parts so modular and terrain tiles never crack at coarser levels; excludes -max-error")
+	fs.StringVar(&prefix, "prefix", "", "file name `prefix` of the -out-dir level files, <prefix>_LOD<n>.glb (default the input's stem)")
 	fs.IntVar(&cacheSize, "cache-size", scenemesh.DefaultOptimizeCacheSize, fmt.Sprintf("FIFO post-transform vertex cache size `N` for ACMR/ATVR reporting (1-%d)", scenemesh.MaxOptimizeCacheSize))
 	fs.Float64Var(&pixelError, "pixel-error", scenelod.DefaultLODPixelError, "screen-space geometric error `pixels` at 1080p used to calibrate screenSize thresholds")
 	fs.IntVar(&pixelPop, "pixel-pop", 0, "set each level's screenSize from rendered pops instead of surface deviation: render it against the level before it, clay-shaded on the CPU, from -pixel-views turntable views at -pixel-steps screen sizes, and switch at the largest size where fewer than `N` pixels change at 1080p (0 disables)")
@@ -135,6 +143,16 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		}
 		if math.IsNaN(maxError) || math.IsInf(maxError, 0) || maxError < 0 {
 			return clicore.Usagef("-max-error must be >= 0, got %v", maxError)
+		}
+		if minTris < 0 {
+			return clicore.Usagef("-min-tris must be at least 0, got %d", minTris)
+		}
+		if borders && maxError > 0 {
+			return clicore.Usagef("-preserve-borders takes no -max-error: it decimates to the ratio with every open border locked")
+		}
+		prefix = strings.TrimSpace(prefix)
+		if strings.ContainsAny(prefix, `/\`) {
+			return clicore.Usagef("-prefix %q must be a file name, not a path", prefix)
 		}
 		if math.IsNaN(pixelError) || math.IsInf(pixelError, 0) || pixelError <= 0 {
 			return clicore.Usagef("-pixel-error must be > 0, got %v", pixelError)
@@ -271,6 +289,9 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if outDir == "" && outFile == "" {
 			outDir = filepath.Join("out", stem+"-lods")
 		}
+		if prefix != "" && outDir == "" {
+			return clicore.Usagef("-prefix names the -out-dir level files, so it needs -out-dir with -o")
+		}
 
 		doc := LodgenResult{
 			JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "lodgen"},
@@ -299,13 +320,21 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			doc.Diagnostics = append(doc.Diagnostics, climesh.VisibleDiagnostics(inPath, "the model", doc.Visible)...)
 		}
 
-		chain, err := scenemeshops.BuildLODChain(context.Background(), sc.Built, scenelod.LODGenOptions{
+		lodOpts := scenelod.LODGenOptions{
 			Preset:              preset,
 			Ratios:              ratios,
 			MaxError:            float32(maxError),
 			CacheSize:           cacheSize,
 			PixelErrorTolerance: pixelError,
-		})
+			MinTriangles:        minTris,
+		}
+		if borders {
+			lodOpts.Simplify = authormeshdecimate.SimplifyLockedBorders
+			if lodgenSkinned(sc.Built) {
+				doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Warning, Code: diag.CodeLODSkipped, Stage: diag.StageMesh, File: inPath, Message: "-preserve-borders locks the borders of unskinned parts only; the skinned parts decimate with their borders free"})
+			}
+		}
+		chain, err := scenemeshops.BuildLODChain(context.Background(), sc.Built, lodOpts)
 		if err != nil {
 			return err
 		}
@@ -372,6 +401,10 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		doc.Levels = make([]scenelod.LODGenLevelReport, len(chain.Reports))
 		copy(doc.Levels, chain.Reports)
 
+		fileStem := stem
+		if prefix != "" {
+			fileStem = prefix
+		}
 		if outDir != "" {
 			if err := os.MkdirAll(outDir, 0o755); err != nil {
 				return err
@@ -387,7 +420,7 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 						return fmt.Errorf("export LOD%d: %w", i, err)
 					}
 				}
-				baseName := fmt.Sprintf("%s_LOD%d.glb", stem, i)
+				baseName := fmt.Sprintf("%s_LOD%d.glb", fileStem, i)
 				levelPath := filepath.Join(outDir, baseName)
 				if err := mediaexr.WriteFile(levelPath, glbBytes); err != nil {
 					return err
@@ -402,7 +435,7 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				if err != nil {
 					return fmt.Errorf("export LOD%d: %w", n, err)
 				}
-				baseName := fmt.Sprintf("%s_LOD%d.glb", stem, n)
+				baseName := fmt.Sprintf("%s_LOD%d.glb", fileStem, n)
 				levelPath := filepath.Join(outDir, baseName)
 				if err := mediaexr.WriteFile(levelPath, glbBytes); err != nil {
 					return err
@@ -497,6 +530,21 @@ func defineLODGen(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		}
 		return a.Finish(asJSON, &doc, &doc.JSONResult)
 	}
+}
+
+// lodgenSkinned reports whether a visible part of b is skinned, which -preserve-borders leaves to the default simplifier.
+func lodgenSkinned(b *scenemodel.Built) bool {
+	for _, d := range b.Drawables {
+		if d == nil || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
+			continue
+		}
+		for pi := range d.Parts {
+			if scenecore2.PartSkinned(d, &d.Parts[pi]) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // parseBoneLOD parses the -bone-lod spec of a chain of levels levels and returns whether a level drops a joint by name: when a group or glob of that level or a finer one names it.

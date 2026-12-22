@@ -173,6 +173,10 @@ func TestOptimizeCLIDedupAndUsageErrors(t *testing.T) {
 		{"optimize", inPath, "-o", filepath.Join(dir, "bad.txt")},
 		{"optimize", inPath, "-overdraw", "0.5"},
 		{"optimize", inPath, "-overdraw", "4"},
+		{"optimize", inPath, "-cache=false", "-tune-cache"},
+		{"optimize", inPath, "-cache=false", "-overdraw", "1.05"},
+		{"optimize", inPath, "-tune-cache", "-cache-size", "4"},
+		{"optimize", inPath, "-tune-cache", "-cache-size", "100"},
 	} {
 		stdout.Reset()
 		stderr.Reset()
@@ -258,5 +262,68 @@ func TestOptimizeCLIOverdraw(t *testing.T) {
 	}
 	if doc.After.Triangles != cacheOnly.After.Triangles || doc.After.Vertices != cacheOnly.After.Vertices {
 		t.Fatalf("overdraw ordering changed counts: %+v vs %+v", doc.After, cacheOnly.After)
+	}
+}
+
+// TestOptimizeCLICacheFetchAndTune checks that -cache=false keeps the triangle order and -fetch=false the vertex order, and that -tune-cache orders triangles for a small -cache-size cache better than the standard 32-entry order does.
+func TestOptimizeCLICacheFetchAndTune(t *testing.T) {
+	dir := t.TempDir()
+	inPath := filepath.Join(dir, "grid.glb")
+	clitest2.WriteTransformedTestGLB(t, inPath, "grid", makeCLIShuffledGridMesh(24, 24), math3d.TransformIdentity())
+	src, _, err := climesh.LoadMeshInput(inPath)
+	if err != nil || src == nil {
+		t.Fatalf("load input: %v", err)
+	}
+	in := src.Built.Drawables[0].Parts[0].Mesh
+
+	run := func(name string, args ...string) (clipose.OptimizeResult, render3d.Mesh) {
+		t.Helper()
+		out := filepath.Join(dir, name+".glb")
+		var stdout, stderr bytes.Buffer
+		args = append([]string{"optimize", inPath, "-o", out, "-json"}, args...)
+		if code := cliassetgraph.Run(args, nil, &stdout, &stderr); code != clicore.ExitOK {
+			t.Fatalf("kiln %v exit=%d stderr=%s stdout=%s", args, code, stderr.String(), stdout.String())
+		}
+		var doc clipose.OptimizeResult
+		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+			t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
+		}
+		sc, _, err := climesh.LoadMeshInput(out)
+		if err != nil || sc == nil {
+			t.Fatalf("reload %s: %v", out, err)
+		}
+		return doc, sc.Built.Drawables[0].Parts[0].Mesh
+	}
+
+	// Without either reorder only the two degenerate triangles go, so the indices are the input's minus their last six.
+	_, kept := run("kept", "-cache=false", "-fetch=false")
+	want := in.Indices[:len(in.Indices)-6]
+	if len(kept.Indices) != len(want) || len(kept.Positions) != len(in.Positions) {
+		t.Fatalf("-cache=false -fetch=false wrote %d indices and %d vertices, want %d and %d", len(kept.Indices), len(kept.Positions), len(want), len(in.Positions))
+	}
+	for i := range want {
+		if kept.Indices[i] != want[i] {
+			t.Fatalf("-cache=false -fetch=false index %d = %d, want %d", i, kept.Indices[i], want[i])
+		}
+	}
+
+	// -fetch=false reorders triangles but leaves every vertex where it was.
+	noFetch, noFetchMesh := run("nofetch", "-fetch=false")
+	if noFetch.After.ACMR >= noFetch.Before.ACMR || len(noFetchMesh.Positions) != len(in.Positions) {
+		t.Fatalf("-fetch=false: acmr %.4f->%.4f, %d vertices of %d", noFetch.Before.ACMR, noFetch.After.ACMR, len(noFetchMesh.Positions), len(in.Positions))
+	}
+	for i, p := range noFetchMesh.Positions {
+		if p != in.Positions[i] {
+			t.Fatalf("-fetch=false moved vertex %d from %v to %v", i, in.Positions[i], p)
+		}
+	}
+
+	standard, _ := run("standard", "-cache-size", "8")
+	tuned, _ := run("tuned", "-cache-size", "8", "-tune-cache")
+	if tuned.CacheSize != 8 || tuned.After.ACMR >= tuned.Before.ACMR {
+		t.Fatalf("-tune-cache: cache %d, acmr %.4f->%.4f", tuned.CacheSize, tuned.Before.ACMR, tuned.After.ACMR)
+	}
+	if tuned.After.ACMR > standard.After.ACMR {
+		t.Fatalf("-tune-cache for 8 entries acmr %.4f, worse than the standard order's %.4f", tuned.After.ACMR, standard.After.ACMR)
 	}
 }

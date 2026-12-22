@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 func TestNavMeshCLIOBJAndOutputs(t *testing.T) {
@@ -168,5 +169,69 @@ func TestNavMeshCLIUsageErrors(t *testing.T) {
 	stderr.Reset()
 	if code := cliassetgraph.Run([]string{"navmesh", "a.glb", "-glb", "out.obj"}, nil, &stdout, &stderr); code != clicore.ExitUsage {
 		t.Fatalf("invalid -glb ext exit=%d, want %d", code, clicore.ExitUsage)
+	}
+	for _, args := range [][]string{
+		{"navmesh", "a.glb", "-glb-color", "#ff0000"},
+		{"navmesh", "a.glb", "-glb-lift", "0.1"},
+		{"navmesh", "a.glb", "-glb", "nav.glb", "-glb-color", "red"},
+		{"navmesh", "a.glb", "-glb", "nav.glb", "-glb-lift", "-1"},
+		{"navmesh", "a.glb", "-min-y", "2", "-max-y", "1"},
+	} {
+		stdout.Reset()
+		stderr.Reset()
+		if code := cliassetgraph.Run(args, nil, &stdout, &stderr); code != clicore.ExitUsage {
+			t.Fatalf("%v exit=%d, want %d (stderr=%s)", args, code, clicore.ExitUsage, stderr.String())
+		}
+	}
+}
+
+// TestNavMeshCLIHeightBandAndOverlayStyle keeps the upper floor of a two-storey level with -min-y and draws the -glb overlay in one red material named by -glb-material, lifted by -glb-lift.
+func TestNavMeshCLIHeightBandAndOverlayStyle(t *testing.T) {
+	dir := t.TempDir()
+	objPath := filepath.Join(dir, "storeys.obj")
+	obj := strings.Join([]string{
+		"o storeys",
+		"v 0 0 0", "v 0 0 4", "v 4 0 4", "v 4 0 0",
+		"v 10 3 0", "v 10 3 4", "v 14 3 4", "v 14 3 0",
+		"f 1 2 3", "f 1 3 4", "f 5 6 7", "f 5 7 8",
+		"",
+	}, "\n")
+	if err := os.WriteFile(objPath, []byte(obj), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	outGLB := filepath.Join(dir, "upper.glb")
+	var stdout, stderr bytes.Buffer
+	args := []string{"navmesh", objPath, "-min-y", "1", "-glb", outGLB, "-glb-color", "#ff0000", "-glb-material", "walk", "-glb-lift", "0.1", "-json"}
+	if code := cliassetgraph.Run(args, nil, &stdout, &stderr); code != clicore.ExitOK {
+		t.Fatalf("Run exit=%d stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+	}
+	var doc clipose.NavmeshResult
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatalf("unmarshal stdout json: %v\n%s", err, stdout.String())
+	}
+	if doc.Regions != 1 || doc.Stats.HeightExcluded != 2 || math.Abs(doc.TotalArea-16) > 1e-3 {
+		t.Fatalf("-min-y 1: %d regions, %d height-excluded, %.3f m2; want 1, 2 and 16", doc.Regions, doc.Stats.HeightExcluded, doc.TotalArea)
+	}
+	raw, err := os.ReadFile(outGLB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gdoc, err := gltf.Load(raw, nil)
+	if err != nil {
+		t.Fatalf("gltf.Load %s: %v", outGLB, err)
+	}
+	if len(gdoc.Materials) != 1 || gdoc.Materials[0].Name != "walk" || gdoc.Materials[0].BaseColorFactor.X < 0.99 || gdoc.Materials[0].BaseColorFactor.Y > 0.01 {
+		t.Fatalf("overlay materials: %+v", gdoc.Materials)
+	}
+	sc, _, _, err := clispatial.LoadModelFile(outGLB, clicore.ModelVars{})
+	if err != nil {
+		t.Fatalf("load %s: %v", outGLB, err)
+	}
+	for _, m := range sceneclothedit3.WorldMeshes(sc) {
+		for _, v := range m.Verts {
+			if math.Abs(v[1]-3.1) > 1e-4 {
+				t.Fatalf("overlay vertex at y=%v, want 3.1", v[1])
+			}
+		}
 	}
 }
