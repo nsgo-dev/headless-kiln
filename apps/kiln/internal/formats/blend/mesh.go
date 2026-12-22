@@ -72,7 +72,7 @@ func (r *reader) mesh(v Value) *Mesh {
 				case 1:
 					at.block, at.single = f.ViewAs(a.Deref("data"), "AttributeSingle").Deref("data"), true
 				}
-				if at.block != nil {
+				if at.block != nil || emptyUVMap(at, counts) {
 					attrs = append(attrs, at)
 				}
 			}
@@ -102,7 +102,7 @@ func (r *reader) mesh(v Value) *Mesh {
 				continue
 			}
 			at := attr{name: l.String("name"), domain: d, kind: kind, block: l.Deref("data"), active: int64(idx) == l.Int("active"), render: int64(idx) == l.Int("active_rnd")}
-			if at.block != nil {
+			if at.block != nil || emptyUVMap(at, counts) {
 				attrs = append(attrs, at)
 			}
 		}
@@ -383,6 +383,11 @@ func (r *reader) attrValues(a *attr, n, comps int) []float32 {
 	return r.floats(a, n, comps)
 }
 
+// emptyUVMap reports whether a is a UV map of a mesh without corners, which has no data but which a generate modifier such as Screw fills.
+func emptyUVMap(a attr, counts [4]int) bool {
+	return a.domain == domainCorner && counts[domainCorner] == 0 && (a.kind == "float2" || a.kind == "MLoopUV") && !strings.HasPrefix(a.name, ".")
+}
+
 // uvs reads the UV maps: float2 corner attributes from 3.5, MLoopUV layers before; the render one first.
 func (r *reader) uvs(m *Mesh, v Value, attrs []attr, corners int) {
 	render := ""
@@ -395,8 +400,10 @@ func (r *reader) uvs(m *Mesh, v Value, attrs []attr, corners int) {
 			continue
 		}
 		var uv UVMap
-		switch a.kind {
-		case "float2":
+		switch {
+		case a.block == nil:
+			uv = UVMap{Name: a.name, Data: [][2]float32{}}
+		case a.kind == "float2":
 			fs := r.floats(a, corners, 2)
 			if fs == nil {
 				continue
@@ -405,7 +412,7 @@ func (r *reader) uvs(m *Mesh, v Value, attrs []attr, corners int) {
 			for c := range uv.Data {
 				uv.Data[c] = [2]float32{fs[c*2], fs[c*2+1]}
 			}
-		case "MLoopUV":
+		case a.kind == "MLoopUV":
 			els := r.f.ElemsAs(a.block, "MLoopUV")
 			if len(els) != corners {
 				continue
@@ -482,6 +489,9 @@ func srgbToLinear(b byte) float32 {
 
 // raw returns n elements of size bytes of an attribute's data, repeating a single value, or nil when the data does not hold them.
 func (r *reader) raw(a *attr, n, size int) []byte {
+	if a.block == nil {
+		return nil
+	}
 	if a.single {
 		if len(a.block.Data) < size {
 			return nil

@@ -12,20 +12,33 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 )
 
-// genGolden is what testdata/gen/make_fixtures.py records of each mesh Blender 5.2 evaluates at frame 4.5: its element counts, positions, faces and first UV map, in element order.
+// genGolden is what the scripts in testdata/gen record of each mesh Blender 5.2 evaluates: its element counts, positions, faces and first UV map, and for testdata/gen/make_topology.py its edges, flat faces, material slots and edge creases, in element order.
 type genGolden map[string]struct {
 	Vertices, Edges, Faces int
 	Positions              [][3]float64
 	Polygons               [][]int32
 	UV                     [][2]float64
+	Edgelist               [][2]int32
+	Flat                   []bool
+	Material               []int32
+	Crease                 []float32
 }
 
 // countsOnly are the objects whose elements kiln picks or places differently from Blender by design: a randomized build keeps as many faces but other ones, and kiln's ocean has Blender's grid but its own waves.
 var countsOnly = map[string]bool{"BuildRandom": true, "OceanWaves": true}
 
-// TestModifiersMatchBlender evaluates every object of the fixture, reading its caches from testdata, and holds its element counts to Blender's exactly and its positions (within 1e-4), faces and UVs (within 1e-5) in element order, but for countsOnly.
+// windingFree are the objects whose faces kiln may wind the other way round than Blender's: Calc Order's choice of direction is kiln's own.
+var windingFree = map[string]bool{"ScrewCalcChain": true, "ScrewCalcLoop": true}
+
+// TestModifiersMatchBlender evaluates every object of the fixtures, reading their caches from testdata, and holds its element counts to Blender's exactly and its positions (within 1e-4), faces, edges, UVs (within 1e-5), flat faces, material slots and edge creases in element order, but for countsOnly and the winding of windingFree.
 func TestModifiersMatchBlender(t *testing.T) {
-	raw, err := os.ReadFile("testdata/gen_b52.json")
+	for _, name := range []string{"gen_b52", "topo_b52"} {
+		t.Run(name, func(t *testing.T) { matchFixture(t, name) })
+	}
+}
+
+func matchFixture(t *testing.T, name string) {
+	raw, err := os.ReadFile("testdata/" + name + ".json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +46,7 @@ func TestModifiersMatchBlender(t *testing.T) {
 	if err := json.Unmarshal(raw, &want); err != nil {
 		t.Fatal(err)
 	}
-	data, err := os.ReadFile("testdata/gen_b52.blend")
+	data, err := os.ReadFile("testdata/" + name + ".blend")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,11 +95,31 @@ func TestModifiersMatchBlender(t *testing.T) {
 			}
 			for f := range m.Faces() {
 				a, b := m.Face(f)
-				if !slices.Equal(m.CornerVerts[a:b], w.Polygons[f]) {
-					t.Fatalf("face %d is %v, want %v", f, m.CornerVerts[a:b], w.Polygons[f])
+				if got := m.CornerVerts[a:b]; !slices.Equal(got, w.Polygons[f]) && !(windingFree[o.Name] && sameLoop(got, w.Polygons[f])) {
+					t.Fatalf("face %d is %v, want %v", f, got, w.Polygons[f])
 				}
 			}
-			if w.UV != nil {
+			for e, ev := range w.Edgelist {
+				if got := m.Edges[e]; got != ev && !(windingFree[o.Name] && got == [2]int32{ev[1], ev[0]}) {
+					t.Fatalf("edge %d is %v, want %v", e, got, ev)
+				}
+			}
+			for f, flat := range w.Flat {
+				if got := at(m.SharpFaces, f); got != flat {
+					t.Fatalf("face %d flat %v, want %v", f, got, flat)
+				}
+			}
+			for f, mat := range w.Material {
+				if got := at(m.MaterialIndex, f); got != mat {
+					t.Fatalf("face %d material %d, want %d", f, got, mat)
+				}
+			}
+			for e, c := range w.Crease {
+				if got := at(m.EdgeCrease, e); math.Abs(float64(got-c)) > 1e-5 {
+					t.Fatalf("edge %d crease %v, want %v", e, got, c)
+				}
+			}
+			if w.UV != nil && !windingFree[o.Name] {
 				if len(m.UVs) == 0 {
 					t.Fatal("no UV map")
 				}
@@ -101,4 +134,29 @@ func TestModifiersMatchBlender(t *testing.T) {
 	if seen != len(want) {
 		t.Errorf("the fixture has %d of the %d objects golden records", seen, len(want))
 	}
+}
+
+// sameLoop reports whether a and b are the same face, wound either way round.
+func sameLoop(a, b []int32) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	r := slices.Clone(b)
+	slices.Reverse(r)
+	for s := range a {
+		rot := append(slices.Clone(a[s:]), a[:s]...)
+		if slices.Equal(rot, b) || slices.Equal(rot, r) {
+			return true
+		}
+	}
+	return false
+}
+
+// at is s[i], or the zero value past the end of s, as a mesh without an attribute holds it.
+func at[T any](s []T, i int) T {
+	var zero T
+	if i < len(s) {
+		return s[i]
+	}
+	return zero
 }
