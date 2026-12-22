@@ -240,6 +240,9 @@ func (r *reader) mesh(v Value) *Mesh {
 		m.VertexGroups = append(m.VertexGroups, g.String("name"))
 	}
 	r.shapeKeys(m, v.Get("key"))
+	if key := v.Get("key"); key.Valid() {
+		m.KeyAnim = r.animData(key)
+	}
 	for _, p := range f.Pointers(v.Deref("mat")) {
 		var mat *Material
 		if b := f.ResolveID(p); b != nil {

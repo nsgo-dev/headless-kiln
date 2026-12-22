@@ -2,7 +2,7 @@
 #
 #   timeout 120 Blender -b --factory-startup --python make_fixtures.py -- <testdata dir> <suffix> [glb] [only=<scene>,...]
 #
-# <suffix> names the Blender the files come from (b293, b42, b52); "glb" also writes Blender's own glTF export of each file beside it, for the cross-check test, and only= remakes just the scenes it names (basic, rigged, modifier, normals). Every file is written uncompressed, and the basic scene also with the compression that Blender version writes (gzip before 3.0, zstd after).
+# <suffix> names the Blender the files come from (b293, b42, b52); "glb" also writes Blender's own glTF export of each file beside it, for the cross-check test, and only= remakes just the scenes it names (basic, rigged, modifier, normals, scene). Every file is written uncompressed, and the basic scene also with the compression that Blender version writes (gzip before 3.0, zstd after).
 import bpy
 import json
 import math
@@ -282,6 +282,256 @@ def build_modifier():
     link(bpy.data.objects.new("Blob", mb))
 
 
+def keyed_action(ob, name, keys, data_path, index=-1):
+    # keys maps frames to values of ob's data_path; the action ob plays afterwards is named name.
+    for frame, value in keys:
+        setattr(ob, data_path, value) if index < 0 else getattr(ob, data_path).__setitem__(index, value)
+        ob.keyframe_insert(data_path, index=index, frame=frame)
+    act = ob.id_data.animation_data.action
+    act.name = name
+    return act
+
+
+def build_scene():
+    sc = bpy.context.scene
+    sc.render.fps = 30
+    sc.frame_start, sc.frame_end = 1, 40
+    sc.render.resolution_x, sc.render.resolution_y = 1280, 720
+
+    cam = link(bpy.data.objects.new("Cam", bpy.data.cameras.new("CamData")))
+    cam.data.lens = 35
+    cam.data.clip_start, cam.data.clip_end = 0.2, 80
+    cam.location = (6, -6, 4)
+    cam.rotation_euler = (math.radians(65), 0, math.radians(45))
+    sc.camera = cam
+    top = link(bpy.data.objects.new("Top", bpy.data.cameras.new("TopData")))
+    top.data.type = "ORTHO"
+    top.data.ortho_scale = 6
+    top.data.sensor_fit = "VERTICAL"
+    top.location = (0, 0, 10)
+    marker = link(bpy.data.objects.new("Marker", None))
+    marker.parent = top
+    marker.location = (0, 0, -1)
+
+    lights = (("Sun", "SUN", 3.0, (1, 0.9, 0.8)), ("Lamp", "POINT", 200.0, (1, 0.5, 0.25)), ("Spot", "SPOT", 80.0, (1, 1, 1)), ("Panel", "AREA", 50.0, (1, 1, 1)))
+    for i, (name, kind, energy, color) in enumerate(lights):
+        data = bpy.data.lights.new(name + "Data", kind)
+        data.energy = energy
+        data.color = color
+        if kind == "SPOT":
+            data.spot_size = math.radians(50)
+            data.spot_blend = 0.3
+            if hasattr(data, "exposure"):
+                data.exposure = 1.0
+        ob = link(bpy.data.objects.new(name, data))
+        ob.location = (-4 + 2 * i, -3, 5)
+        ob.rotation_euler = (math.radians(20 * i), math.radians(10), 0)
+
+    mover = link(bpy.data.objects.new("Mover", box_mesh("MoverMesh", (0.5, 0.5, 0.5))))
+    hop = keyed_action(mover, "Hop", ((1, (0, 0, 0)), (10, (0, 0, 1.5)), (20, (0, 0, 0))), "location")
+    mover.animation_data.action = None
+    move = keyed_action(mover, "Move", ((1, (0, 0, 0)), (20, (2, 1, 0))), "location")
+    keyed_action(mover, "Move", ((1, 0.0), (40, math.pi)), "rotation_euler", 2)
+    for fc in (move.fcurves if V < (4, 4, 0) else move.layers[0].strips[0].channelbag(move.slots[0]).fcurves):
+        if fc.data_path == "rotation_euler":
+            for k in fc.keyframe_points:
+                k.interpolation = "LINEAR"
+    track = mover.animation_data.nla_tracks.new()
+    strip = track.strips.new("Hop", 1, hop)
+    if hasattr(strip, "action_slot") and hop.slots:
+        strip.action_slot = hop.slots[0]
+
+    arm = bpy.data.armatures.new("RigData")
+    rig = link(bpy.data.objects.new("Rig", arm))
+    rig.location = (-2, 2, 0)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    root = arm.edit_bones.new("root")
+    root.head, root.tail = (0, 0, 0), (0, 0, 1)
+    tip = arm.edit_bones.new("tip")
+    tip.head, tip.tail = (0, 0, 1), (0.5, 0, 1.8)
+    tip.parent = root
+    bpy.ops.object.mode_set(mode="OBJECT")
+    me = box_mesh("StalkMesh", (0.4, 0.4, 2))
+    for v in me.vertices:
+        v.co.z += 1
+    body = link(bpy.data.objects.new("Stalk", me))
+    body.parent = rig
+    gr, gt = body.vertex_groups.new(name="root"), body.vertex_groups.new(name="tip")
+    for v in me.vertices:
+        (gt if v.co.z > 1 else gr).add([v.index], 1.0, "REPLACE")
+    body.modifiers.new("Armature", "ARMATURE").object = rig
+    body.shape_key_add(name="Basis")
+    swell = body.shape_key_add(name="Swell", from_mix=False)
+    for i, v in enumerate(me.vertices):
+        swell.data[i].co = (v.co.x * 1.6, v.co.y * 1.6, v.co.z)
+    hat = link(bpy.data.objects.new("Hat", box_mesh("HatMesh", (0.3, 0.3, 0.3))))
+    hat.parent = rig
+    hat.parent_type = "BONE"
+    hat.parent_bone = "tip"
+    hat.location = (0, 0.2, 0)
+    pb = rig.pose.bones["tip"]
+    pb.rotation_mode = "QUATERNION"
+    for frame, angle in ((1, 0.0), (12, 0.8), (24, 0.0)):
+        pb.rotation_quaternion = (math.cos(angle / 2), math.sin(angle / 2), 0, 0)
+        pb.keyframe_insert("rotation_quaternion", frame=frame)
+    rig.pose.bones["root"].location = (0, 0, 0)
+    rig.pose.bones["root"].keyframe_insert("location", frame=1)
+    rig.pose.bones["root"].location = (0, 0.5, 0)
+    rig.pose.bones["root"].keyframe_insert("location", frame=24)
+    wave = rig.animation_data.action
+    wave.name = "Wave"
+    key = me.shape_keys
+    key.animation_data_create()
+    if V >= (4, 4, 0):
+        # One action keys the bones and, through a second slot, the shape keys.
+        key.animation_data.action = wave
+    for frame, value in ((1, 0.0), (12, 1.0), (24, 0.0)):
+        swell.value = value
+        swell.keyframe_insert("value", frame=frame)
+    if V < (4, 4, 0):
+        key.animation_data.action.name = "WaveKeys"
+
+    kit = bpy.data.collections.new("Kit")
+    sc.collection.children.link(kit)
+    crate = bpy.data.objects.new("Crate", box_mesh("CrateMesh", (1, 1, 1)))
+    lid = bpy.data.objects.new("Lid", box_mesh("LidMesh", (1, 1, 0.1)))
+    lid.parent = crate
+    lid.location = (0, 0, 0.6)
+    kit.objects.link(crate)
+    kit.objects.link(lid)
+    kit.instance_offset = (0, 0, -0.5)
+    shelf = bpy.data.collections.new("Shelf")
+    sc.collection.children.link(shelf)
+    board = bpy.data.objects.new("Board", box_mesh("BoardMesh", (3, 1, 0.1)))
+    shelf.objects.link(board)
+    nested = bpy.data.objects.new("ShelfKit", None)
+    nested.instance_type = "COLLECTION"
+    nested.instance_collection = kit
+    nested.location = (1, 0, 0.05)
+    shelf.objects.link(nested)
+    for name, coll, loc, rot in (("KitA", kit, (4, 0, 0), 0.0), ("KitB", kit, (4, 3, 0), 0.7), ("ShelfA", shelf, (0, 5, 1), 0.3)):
+        e = link(bpy.data.objects.new(name, None))
+        e.instance_type = "COLLECTION"
+        e.instance_collection = coll
+        e.location = loc
+        e.rotation_euler = (0, 0, rot)
+    for name in ("Kit", "Shelf"):
+        bpy.context.view_layer.layer_collection.children[name].exclude = True
+
+    ghost = link(bpy.data.objects.new("Ghost", box_mesh("GhostMesh", (0.3, 0.3, 0.3))))
+    ghost.location = (0, -2, 0)
+    ghost.hide_set(True)
+    off = link(bpy.data.objects.new("Off", box_mesh("OffMesh", (0.3, 0.3, 0.3))))
+    off.hide_viewport = True
+    disabled = bpy.data.collections.new("Disabled")
+    sc.collection.children.link(disabled)
+    disabled.objects.link(bpy.data.objects.new("Unseen", box_mesh("UnseenMesh", (0.3, 0.3, 0.3))))
+    disabled.hide_viewport = True
+    sc.frame_set(1)
+
+
+def nla_strip(ob, name, start, act, muted=False):
+    # A track of its own holding act from frame start; tracks stack in the order they are made.
+    track = ob.animation_data.nla_tracks.new()
+    track.mute = muted
+    strip = track.strips.new(name, start, act)
+    if hasattr(strip, "action_slot") and act.slots:
+        strip.action_slot = act.slots[0]
+    return strip
+
+
+def build_pose():
+    # Objects, bones and shape keys keyed by an active action over NLA tracks, some muted, saved at a frame between keys.
+    sc = bpy.context.scene
+    sc.render.fps = 24
+    sc.frame_start, sc.frame_end = 1, 30
+
+    arm = bpy.data.armatures.new("RigData")
+    rig = link(bpy.data.objects.new("Rig", arm))
+    rig.location = (1, 0, 0)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    root = arm.edit_bones.new("root")
+    root.head, root.tail = (0, 0, 0), (0, 0, 1)
+    tip = arm.edit_bones.new("tip")
+    tip.head, tip.tail = (0, 0, 1), (0.5, 0, 1.8)
+    tip.parent = root
+    bpy.ops.object.mode_set(mode="OBJECT")
+    me = box_mesh("StalkMesh", (0.4, 0.4, 2))
+    for v in me.vertices:
+        v.co.z += 1
+    body = link(bpy.data.objects.new("Stalk", me))
+    body.parent = rig
+    gr, gt = body.vertex_groups.new(name="root"), body.vertex_groups.new(name="tip")
+    for v in me.vertices:
+        (gt if v.co.z > 1 else gr).add([v.index], 1.0, "REPLACE")
+    body.modifiers.new("Armature", "ARMATURE").object = rig
+    body.shape_key_add(name="Basis")
+    swell = body.shape_key_add(name="Swell", from_mix=False)
+    for i, v in enumerate(me.vertices):
+        swell.data[i].co = (v.co.x * 1.6, v.co.y * 1.6, v.co.z)
+    hat = link(bpy.data.objects.new("Hat", box_mesh("HatMesh", (0.3, 0.3, 0.3))))
+    hat.parent = rig
+    hat.parent_type = "BONE"
+    hat.parent_bone = "tip"
+    hat.location = (0, 0.2, 0)
+
+    pr, pt = rig.pose.bones["root"], rig.pose.bones["tip"]
+    pt.rotation_mode = pr.rotation_mode = "QUATERNION"
+    # Lean, on an NLA track from frame 3, turns the root; Bend, the active action, moves the root and bends the tip over it.
+    for frame, angle in ((1, 0.0), (11, 0.6)):
+        pr.rotation_quaternion = (math.cos(angle / 2), 0, math.sin(angle / 2), 0)
+        pr.keyframe_insert("rotation_quaternion", frame=frame)
+    lean = rig.animation_data.action
+    lean.name = "Lean"
+    rig.animation_data.action = None
+    nla_strip(rig, "Lean", 3, lean)
+    pr.rotation_quaternion = (1, 0, 0, 0)
+    for frame, angle in ((1, 0.0), (13, 0.9)):
+        pt.rotation_quaternion = (math.cos(angle / 2), math.sin(angle / 2), 0, 0)
+        pt.keyframe_insert("rotation_quaternion", frame=frame)
+    for frame, y in ((1, 0.0), (13, 0.6)):
+        pr.location = (0, y, 0)
+        pr.keyframe_insert("location", frame=frame)
+    rig.animation_data.action.name = "Bend"
+    # Spin, on a muted track above, would turn the whole rig.
+    spin = bpy.data.actions.new("Spin")
+    rig.animation_data_create()
+    held = rig.animation_data.action
+    rig.animation_data.action = spin
+    for frame, angle in ((1, 0.0), (20, 2.0)):
+        rig.rotation_euler = (0, 0, angle)
+        rig.keyframe_insert("rotation_euler", frame=frame)
+    rig.animation_data.action = held
+    rig.rotation_euler = (0, 0, 0)
+    nla_strip(rig, "Spin", 1, spin, muted=True)
+
+    key = me.shape_keys
+    key.animation_data_create()
+    for frame, value in ((1, 0.0), (13, 1.0)):
+        swell.value = value
+        swell.keyframe_insert("value", frame=frame)
+    key.animation_data.action.name = "Puff"
+
+    # Spinner has no active action: an NLA track turns it and a muted one above would move it.
+    spinner = link(bpy.data.objects.new("Spinner", box_mesh("SpinnerMesh", (0.5, 0.5, 0.5))))
+    spinner.location = (-2, 0, 0)
+    turn = keyed_action(spinner, "Turn", ((1, 0.0), (21, 3.0)), "rotation_euler", 2)
+    spinner.animation_data.action = None
+    nla_strip(spinner, "Turn", 1, turn)
+    shift = keyed_action(spinner, "Shift", ((1, (-2, 0, 0)), (21, (-2, 0, 4))), "location")
+    spinner.animation_data.action = None
+    nla_strip(spinner, "Shift", 1, shift, muted=True)
+    spinner.location = (-2, 0, 0)
+    spinner.rotation_euler = (0, 0, 0)
+    # Bite is scaled to nothing until its action Pop grows it after the saved frame.
+    bite = link(bpy.data.objects.new("Bite", box_mesh("BiteMesh", (0.2, 0.2, 0.2))))
+    bite.location = (0, -2, 0)
+    keyed_action(bite, "Pop", ((1, (0, 0, 0)), (8, (0, 0, 0)), (12, (1, 1, 1))), "scale")
+    sc.frame_set(7)
+
+
 def cylinder_mesh(name, seg=8):
     # An 8-sided cylinder with a top n-gon and a bottom fan of triangles, so its normals take quads, triangles and an n-gon.
     verts = [(math.cos(2 * math.pi * s / seg), math.sin(2 * math.pi * s / seg), z) for z in (0, 1) for s in range(seg)]
@@ -431,7 +681,7 @@ golden = {}
 if os.path.exists(golden_path):
     with open(golden_path) as f:
         golden = json.load(f)
-for kind, build in (("basic", build_basic), ("rigged", build_rigged), ("modifier", build_modifier), ("normals", build_normals)):
+for kind, build in (("basic", build_basic), ("rigged", build_rigged), ("modifier", build_modifier), ("normals", build_normals), ("scene", build_scene), ("pose", build_pose)):
     if ONLY and kind not in ONLY[0]:
         continue
     reset()
@@ -440,6 +690,18 @@ for kind, build in (("basic", build_basic), ("rigged", build_rigged), ("modifier
     save(name)
     if kind == "basic":
         save(name + "_compressed", compress=True)
+    if kind == "scene":
+        # The scene fixture is checked against Blender's glTF export alone.
+        if WRITE_GLB:
+            bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + ".glb"), export_format="GLB", export_apply=False, export_cameras=True, export_lights=True, export_animation_mode="ACTIONS")
+        continue
+    if kind == "pose":
+        # The pose fixture is checked against Blender's glTF export of the current frame, its joints posed.
+        if WRITE_GLB:
+            bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + ".glb"), export_format="GLB", export_apply=False, export_animations=False, export_current_frame=True, export_rest_position_armature=False)
+            # Its clips are checked against the exporter's Actions mode, which puts the bones an action does not key back in rest pose.
+            bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + "_clips.glb"), export_format="GLB", export_apply=False, export_animation_mode="ACTIONS")
+        continue
     golden[name] = truth()
     if WRITE_GLB and kind in ("basic", "rigged"):
         bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + ".glb"), export_format="GLB", export_apply=False)

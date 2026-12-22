@@ -14,6 +14,17 @@ type Scene struct {
 	Name string
 	// Objects lists every object of the scene's collections, each after its parent.
 	Objects []*Object
+	// FPS is the scene's frame rate; FrameStart and FrameEnd its frame range.
+	FPS                  float64
+	FrameStart, FrameEnd int
+	// Frame is the scene's current frame, the one Blender shows.
+	Frame float64
+	// Width and Height are the render picture's size times its pixel aspect, which a camera's field of view is fitted to.
+	Width, Height float64
+	// Camera is the scene's active camera object, nil for none.
+	Camera *Object
+	// Actions lists every action an object or shape keys of the scene play, actively or in the NLA, each once.
+	Actions []*Action
 	// Warnings names what the file holds that Read left out, each with the object or data it belongs to.
 	Warnings []Warning
 }
@@ -37,8 +48,19 @@ type Object struct {
 	ParentBone string
 	// Local is the transform relative to the parent, Blender's parent inverse included; World the object's world transform, in Blender's Z-up frame.
 	Local, World Mat4
-	Mesh         *Mesh
-	Armature     *Armature
+	// Transform is the object's own location, rotation and scale, which Local is ParentInverse times, and what its actions animate.
+	Transform     Transform
+	ParentInverse Mat4
+	// Anim is what animates the object: its action and NLA tracks.
+	Anim *AnimData
+	// Pose holds an armature object's pose bones' transforms by bone name, the pose its actions animate from.
+	Pose     map[string]Transform
+	Mesh     *Mesh
+	Armature *Armature
+	Camera   *Camera
+	Light    *Light
+	// Instance is the collection an empty instances, nil for none.
+	Instance *Collection
 	// Skeleton is the armature object an Armature modifier, or an armature parent of the old skeletal kind, deforms the object's mesh with.
 	Skeleton *Object
 	// Modifiers lists the object's modifiers in stack order, the Armature modifier included.
@@ -49,6 +71,13 @@ type Object struct {
 	Materials []*Material
 	// Value views the object's struct, for what Read does not take out.
 	Value Value
+}
+
+// Collection is a collection an empty instances: its objects, each after its parent, placed at the empty's world transform times a move by -Offset times their own world transform.
+type Collection struct {
+	Name    string
+	Offset  [3]float64
+	Objects []*Object
 }
 
 // Modifier is one modifier of an object.
@@ -92,6 +121,8 @@ type Mesh struct {
 	VertexGroups []string
 	// ShapeKeys are the mesh's shape keys, the reference (basis) key first, each a full set of positions.
 	ShapeKeys []ShapeKey
+	// KeyAnim is what animates the shape keys' values.
+	KeyAnim *AnimData
 	// Materials are the mesh's own material slots.
 	Materials []*Material
 	Value     Value
@@ -166,7 +197,13 @@ type reader struct {
 	mats    map[*Block]*Material
 	images  map[*Block]*Image
 	arms    map[*Block]*Armature
-	seen    map[string]bool
+	actions map[*Block]*Action
+	cols    map[*Block]*Collection
+	// skip holds the objects of the glTF_not_exported collection.
+	skip map[*Block]bool
+	// instancers holds the empties that instance a collection, resolved once the scene's own objects are read.
+	instancers []*Object
+	seen       map[string]bool
 }
 
 func (r *reader) warn(kind, target, format string, args ...any) {
@@ -184,7 +221,7 @@ const keepGLTF = "; export glTF from Blender to keep it"
 
 // Scene takes out the file's active scene: the one the file was saved showing, else its first.
 func (f *File) Scene() (*Scene, error) {
-	r := &reader{f: f, sc: &Scene{Version: f.Version}, objects: map[*Block]*Object{}, meshes: map[*Block]*Mesh{}, mats: map[*Block]*Material{}, images: map[*Block]*Image{}, arms: map[*Block]*Armature{}, seen: map[string]bool{}}
+	r := &reader{f: f, sc: &Scene{Version: f.Version}, objects: map[*Block]*Object{}, meshes: map[*Block]*Mesh{}, mats: map[*Block]*Material{}, images: map[*Block]*Image{}, arms: map[*Block]*Armature{}, actions: map[*Block]*Action{}, cols: map[*Block]*Collection{}, seen: map[string]bool{}}
 	var scene Value
 	for _, b := range f.BlocksByCode("GLOB") {
 		if s := f.View(b).Get("curscene"); s.Valid() {
@@ -203,25 +240,22 @@ func (f *File) Scene() (*Scene, error) {
 	var obs []*Block
 	if scene.Valid() {
 		r.sc.Name = scene.IDName()
-		seenOb := map[*Block]bool{}
-		seenCol := map[*Block]bool{}
-		var walk func(col Value)
-		walk = func(col Value) {
-			if !col.Valid() || seenCol[col.Block()] {
-				return
-			}
-			seenCol[col.Block()] = true
-			for _, co := range col.List("gobject") {
-				if b := co.Deref("ob"); b != nil && !seenOb[b] {
-					seenOb[b] = true
-					obs = append(obs, b)
-				}
-			}
-			for _, cc := range col.List("children") {
-				walk(cc.Get("collection"))
-			}
+		rd := scene.Sub("r")
+		r.sc.FPS = 24
+		if fps, base := rd.Float("frs_sec"), rd.Float("frs_sec_base"); fps > 0 && base > 0 {
+			r.sc.FPS = fps / base
 		}
-		walk(scene.Get("master_collection"))
+		r.sc.FrameStart, r.sc.FrameEnd = int(rd.Int("sfra")), int(rd.Int("efra"))
+		r.sc.Frame = float64(rd.Int("cfra")) + rd.Float("subframe")
+		r.sc.Width, r.sc.Height = float64(rd.Int("xsch"))*rd.Float("xasp"), float64(rd.Int("ysch"))*rd.Float("yasp")
+		if r.sc.Width <= 0 || r.sc.Height <= 0 {
+			r.sc.Width, r.sc.Height = 1920, 1080
+		}
+		obs = r.sceneObjects(scene)
+		seenOb := map[*Block]bool{}
+		for _, b := range obs {
+			seenOb[b] = true
+		}
 		// A file from before 2.80 keeps its objects in the scene's bases.
 		for _, base := range scene.List("base") {
 			if b := base.Deref("object"); b != nil && !seenOb[b] {
@@ -256,7 +290,119 @@ func (f *File) Scene() (*Scene, error) {
 	for _, o := range ordered {
 		r.world(o, map[*Object]bool{})
 	}
+	// Reading an instanced collection's objects may find more instancers, which the loop takes in turn.
+	for i := 0; i < len(r.instancers); i++ {
+		r.instance(r.instancers[i])
+	}
+	if scene.Valid() {
+		if b := scene.Deref("camera"); b != nil {
+			r.sc.Camera = r.objects[b]
+		}
+	}
 	return r.sc, nil
+}
+
+// notExported names the collection whose objects Blender's glTF exporter leaves out wherever they are.
+const notExported = "glTF_not_exported"
+
+// sceneObjects lists the objects of scene's collections, as Blender's glTF exporter takes them by default: hidden, disabled and excluded ones included, but none of the collection named glTF_not_exported, which are reported.
+func (r *reader) sceneObjects(scene Value) []*Block {
+	var obs []*Block
+	for _, b := range collectionObjects(scene.Get("master_collection")) {
+		if !r.notExported(b) {
+			obs = append(obs, b)
+		}
+	}
+	return obs
+}
+
+// notExported reports whether object block b is in the glTF_not_exported collection, warning the first time.
+func (r *reader) notExported(b *Block) bool {
+	if r.skip == nil {
+		r.skip = map[*Block]bool{}
+		for _, cb := range r.f.BlocksByCode(IDCode("GR")) {
+			if col := r.f.View(cb); col.IDName() == notExported {
+				for _, co := range col.List("gobject") {
+					if ob := co.Deref("ob"); ob != nil {
+						r.skip[ob] = true
+					}
+				}
+			}
+		}
+	}
+	if r.skip[b] {
+		r.warn("not_exported", r.f.View(b).IDName(), "the object is in the %s collection and left out, as Blender's glTF exporter leaves it out", notExported)
+		return true
+	}
+	return false
+}
+
+// collectionObjects lists the objects of collection col and its child collections, each once, in file order.
+func collectionObjects(col Value) []*Block {
+	var obs []*Block
+	seenOb := map[*Block]bool{}
+	seenCol := map[*Block]bool{}
+	var walk func(col Value)
+	walk = func(col Value) {
+		if !col.Valid() || seenCol[col.Block()] {
+			return
+		}
+		seenCol[col.Block()] = true
+		for _, co := range col.List("gobject") {
+			if b := co.Deref("ob"); b != nil && !seenOb[b] {
+				seenOb[b] = true
+				obs = append(obs, b)
+			}
+		}
+		for _, cc := range col.List("children") {
+			walk(cc.Get("collection"))
+		}
+	}
+	walk(col)
+	return obs
+}
+
+// instance reads the collection empty o instances, each collection once however many empties instance it.
+func (r *reader) instance(o *Object) {
+	col := o.Value.Get("instance_collection", "dup_group")
+	if c := r.cols[col.Block()]; c != nil {
+		o.Instance = c
+		return
+	}
+	c := &Collection{Name: col.IDName()}
+	if off := col.Floats("instance_offset", "dupli_ofs"); len(off) == 3 {
+		c.Offset = [3]float64{off[0], off[1], off[2]}
+	}
+	r.cols[col.Block()] = c
+	o.Instance = c
+	var obs []*Block
+	for _, b := range collectionObjects(col) {
+		if !r.notExported(b) {
+			obs = append(obs, b)
+		}
+	}
+	members := map[*Object]bool{}
+	for _, b := range obs {
+		members[r.object(b)] = true
+	}
+	// Order parents in the collection before their children, keeping file order otherwise.
+	placed := map[*Object]bool{}
+	var place func(io *Object)
+	place = func(io *Object) {
+		if placed[io] {
+			return
+		}
+		placed[io] = true
+		if members[io.Parent] {
+			place(io.Parent)
+		}
+		c.Objects = append(c.Objects, io)
+	}
+	for _, b := range obs {
+		io := r.objects[b]
+		place(io)
+		r.world(io, map[*Object]bool{})
+	}
 }
 
 // objectTypes names Blender's object types by their number.
@@ -283,6 +429,7 @@ func (r *reader) object(b *Block) *Object {
 		o.Parent = r.object(p)
 	}
 	r.local(o, v)
+	o.Anim = r.animData(v)
 	for _, md := range v.List("modifiers") {
 		o.Modifiers = append(o.Modifiers, r.modifier(md))
 	}
@@ -319,14 +466,29 @@ var objectReaders = map[string]func(r *reader, o *Object, data Value){
 		}
 		o.Materials = r.slots(o.Value, o.Mesh.Materials)
 	},
+	"camera": func(r *reader, o *Object, data Value) {
+		if data.Valid() {
+			o.Camera = r.camera(data)
+		}
+	},
+	"light": func(r *reader, o *Object, data Value) {
+		if data.Valid() {
+			o.Light = r.light(data)
+		}
+	},
 	"armature": func(r *reader, o *Object, data Value) {
 		if data.Valid() {
 			o.Armature = r.armature(data)
 		}
+		o.Pose = map[string]Transform{}
+		for _, pc := range o.Value.Get("pose").List("chanbase") {
+			o.Pose[pc.String("name")] = readTransform(pc)
+		}
 	},
 	"empty": func(r *reader, o *Object, data Value) {
-		if o.Value.Ptr("dup_group", "instance_collection") != 0 && o.Value.Int("transflag")&0x100 != 0 {
-			r.warn("collection_instance", o.Name, "the collection it instances is left out%s", keepGLTF)
+		// OB_DUPLICOLLECTION: the empty instances its collection.
+		if o.Value.Ptr("instance_collection", "dup_group") != 0 && o.Value.Int("transflag")&0x100 != 0 {
+			r.instancers = append(r.instancers, o)
 		}
 	},
 }
@@ -341,29 +503,12 @@ const (
 
 // local sets o.Local from the object's location, rotation (in its rotation mode, with the delta transforms) and scale, after its parent inverse.
 func (r *reader) local(o *Object, v Value) {
-	loc, dloc := v.Floats("loc"), v.Floats("dloc")
-	t := [3]float64{at(loc, 0) + at(dloc, 0), at(loc, 1) + at(dloc, 1), at(loc, 2) + at(dloc, 2)}
-	size := v.Floats("scale", "size")
-	if size == nil {
-		size = []float64{1, 1, 1}
-	}
-	dscale := v.Floats("dscale")
-	if dscale == nil {
-		dscale = []float64{1, 1, 1}
-	}
-	s := [3]float64{at(size, 0) * at(dscale, 0), at(size, 1) * at(dscale, 1), at(size, 2) * at(dscale, 2)}
-	var rot, drot rot3
-	switch mode := v.Int("rotmode"); {
-	case mode > 0:
-		rot, drot = eulerRot(v.Floats("rot"), int(mode)), eulerRot(v.Floats("drot"), int(mode))
-	case mode == -1:
-		rot, drot = axisAngleRot(v.Floats("rotAxis"), v.Float("rotAngle")), axisAngleRot(v.Floats("drotAxis"), v.Float("drotAngle"))
-	default:
-		rot, drot = quatRot(v.Floats("quat")), quatRot(v.Floats("dquat"))
-	}
-	o.Local = compose(t, drot.mul(rot), s)
+	o.Transform = readTransform(v)
+	o.Local = o.Transform.Matrix()
+	o.ParentInverse = Identity()
 	if o.Parent != nil {
-		o.Local = mat4From(v.Floats("parentinv")).Mul(o.Local)
+		o.ParentInverse = mat4From(v.Floats("parentinv"))
+		o.Local = o.ParentInverse.Mul(o.Local)
 		switch pt := v.Int("partype") & 15; pt {
 		case parObject, parSkel:
 		case parBone:
@@ -396,7 +541,6 @@ func (r *reader) world(o *Object, busy map[*Object]bool) Mat4 {
 			bm[14] += bm[6] * b.Length
 			pw = pw.Mul(bm)
 			found = true
-			r.warn("parent", o.Name, "the object follows bone %s in its rest pose", b.Name)
 			break
 		}
 		if !found {

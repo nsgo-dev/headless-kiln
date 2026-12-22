@@ -224,6 +224,50 @@ func (v Value) List(names ...string) []Value {
 	return out
 }
 
+// CString returns the string a char pointer field points to, such as an F-curve's rna_path.
+func (v Value) CString(names ...string) string {
+	fd := v.field(names)
+	if fd == nil || !fd.Pointer {
+		return ""
+	}
+	b := v.f.Resolve(v.block, v.f.ptr(v.data[fd.Offset:]))
+	if b == nil {
+		return ""
+	}
+	return cString(b.Data)
+}
+
+// Array returns the structs a pointer array field points to, as Blender 4.4 and later store an action's layers, slots and channel bags: field is a T **name, a block of count pointers each naming a T.
+func (v Value) Array(field, count string) []Value {
+	fd := v.field([]string{field})
+	arr := v.Deref(field)
+	if fd == nil || arr == nil {
+		return nil
+	}
+	ptrs := v.f.Pointers(arr)
+	ptrs = ptrs[:min(len(ptrs), max(0, int(v.Int(count))))]
+	out := make([]Value, 0, len(ptrs))
+	for _, p := range ptrs {
+		var b *Block
+		if v.f.isID(fd.Type) {
+			b = v.f.ResolveID(p)
+		} else {
+			b = v.f.Resolve(arr, p)
+		}
+		if b == nil {
+			continue
+		}
+		el := v.f.View(b)
+		if !el.Valid() || el.Type() != fd.Type {
+			el = v.f.ViewAs(b, fd.Type)
+		}
+		if el.Valid() {
+			out = append(out, el)
+		}
+	}
+	return out
+}
+
 // IDName returns the name of the ID a value holds, without its two-letter code: Cube for OBCube.
 func (v Value) IDName() string {
 	id := v.Sub("id")
