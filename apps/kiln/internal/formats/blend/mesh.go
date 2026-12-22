@@ -2,6 +2,7 @@ package blend
 
 import (
 	"math"
+	"slices"
 	"strings"
 )
 
@@ -582,3 +583,82 @@ func (r *reader) shapeKeys(m *Mesh, key Value) {
 	}
 	m.ShapeKeys = keys
 }
+
+// Derived describes a mesh made from another element by element, as a generate modifier makes one: each of its vertices, edges, faces and corners names the element of the source mesh whose data it carries, -1 for none, which carries zeros.
+type Derived struct {
+	// Verts names each vertex's source vertex; Positions, when set, are the vertices' positions, else each takes its source's.
+	Verts     []int32
+	Positions [][3]float32
+	// Edges are the edges' vertex pairs and EdgeSource their source edges; nil Edges leaves the mesh without stored edges.
+	Edges      [][2]int32
+	EdgeSource []int32
+	// FaceOffsets and CornerVerts are the faces as Mesh holds them; FaceSource names each face's source face and CornerSource each corner's source corner.
+	FaceOffsets  []int32
+	FaceSource   []int32
+	CornerVerts  []int32
+	CornerSource []int32
+}
+
+// Derive returns the mesh d describes, with the weights, colours, UV maps, edge and face flags, material slots and generic attributes of each element's source. Shape keys and custom normals are carried only when the vertices keep their sources' positions, since moved vertices make them meaningless.
+func (m *Mesh) Derive(d Derived) *Mesh {
+	out := m.shell()
+	keep := d.Positions == nil
+	out.Positions = d.Positions
+	if keep {
+		out.Positions = pick(m.Positions, d.Verts)
+	}
+	if m.Weights != nil {
+		out.Weights = make([][]Weight, len(d.Verts))
+		for i, v := range d.Verts {
+			if v >= 0 && int(v) < len(m.Weights) {
+				out.Weights[i] = slices.Clone(m.Weights[v])
+			}
+		}
+	}
+	if d.Edges != nil {
+		out.Edges = d.Edges
+		out.SharpEdges, out.EdgeCrease, out.EdgeBevelWeight, out.Seams = pick(m.SharpEdges, d.EdgeSource), pick(m.EdgeCrease, d.EdgeSource), pick(m.EdgeBevelWeight, d.EdgeSource), pick(m.Seams, d.EdgeSource)
+	}
+	if len(d.FaceOffsets) > 1 {
+		out.FaceOffsets, out.CornerVerts = d.FaceOffsets, d.CornerVerts
+		out.SharpFaces, out.MaterialIndex, out.faceStrength = pick(m.SharpFaces, d.FaceSource), pick(m.MaterialIndex, d.FaceSource), pick(m.faceStrength, d.FaceSource)
+	}
+	for _, uv := range m.UVs {
+		out.UVs = append(out.UVs, UVMap{Name: uv.Name, Data: pickZero(uv.Data, d.CornerSource)})
+	}
+	for _, col := range m.Colors {
+		src := d.Verts
+		if col.Corner {
+			src = d.CornerSource
+		}
+		out.Colors = append(out.Colors, ColorAttribute{Name: col.Name, Corner: col.Corner, Data: pickZero(col.Data, src)})
+	}
+	if keep {
+		if len(m.CustomNormals) == len(m.CornerVerts) && m.CustomNormals != nil {
+			out.CustomNormals = pickZero(m.CustomNormals, d.CornerSource)
+		} else if len(m.CustomNormalData) == len(m.CornerVerts) && m.CustomNormalData != nil {
+			// Fan-space normals depend on the faces around them; carry them as the normals they decode to.
+			out.CustomNormals = pickZero(m.CornerNormals(m.version), d.CornerSource)
+		}
+		for _, sk := range m.ShapeKeys {
+			k := sk
+			k.Positions = pick(sk.Positions, d.Verts)
+			out.ShapeKeys = append(out.ShapeKeys, k)
+		}
+	}
+	out.VertexCrease, out.VertexBevelWeight = pick(m.VertexCrease, d.Verts), pick(m.VertexBevelWeight, d.Verts)
+	out.Attributes = pickAttributes(pickAttributes(pickAttributes(pickAttributes(m.Attributes, "point", d.Verts), "edge", d.EdgeSource), "face", d.FaceSource), "corner", d.CornerSource)
+	return out
+}
+
+// pickZero is pick that gives an empty slice rather than nil for an empty selection of a set the mesh has.
+func pickZero[T any](s []T, src []int32) []T {
+	out := pick(s, src)
+	if out == nil {
+		out = []T{}
+	}
+	return out
+}
+
+// EdgeKey is the edge between vertices a and b as Derive and the generate modifiers match edges: its vertices in increasing order.
+func EdgeKey(a, b int32) [2]int32 { return edgeKey(a, b) }
