@@ -532,104 +532,6 @@ kiln meshweld [flags] <input.glb>
 | `-respect-uvs` | `true` | only weld vertices whose TEXCOORD\_0 coordinates match within -uv-threshold |
 | `-uv-threshold float` | `0.0001` | 2D UV distance tolerance when -respect-uvs is enabled (>= 0) |
 
-## kiln meshuvproject
-
-Project clean TEXCOORD\_0 UVs (box, planar, cylindrical, or spherical) onto GLB meshes with optional tangent recomputation.
-
-Prefer `kiln triplanar`: it projects box UVs at world scale onto either UV channel with an offset and rotation, and writes every mesh format; for planar, cylindrical or spherical UVs run kiln unwrap.
-
-```sh
-kiln meshuvproject [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-axis axis` | `y` | primary projection axis: x, y, or z (used by planar, cylindrical, and spherical) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `box` | UV projection mode: box, planar, cylindrical, or spherical |
-| `-normalize` |  | remap projected UVs into \[0, 1\]^2 |
-| `-o file` |  | output GLB file (required) |
-| `-recompute-tangents` | `true` | recompute per-vertex TANGENT attributes after projecting UVs |
-| `-scale scale` | `1` | world-space UV tiling scale in tiles per metre (> 0) |
-
-## kiln meshuvtransform
-
-Scale, offset, rotate, flip or normalize TEXCOORD\_0/TEXCOORD\_1 UVs in a GLB.
-
-Prefer `kiln uvfix`: it also clamps, copies UVs to TEXCOORD\_1 and swaps channels.
-
-```sh
-kiln meshuvtransform [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-channel index` |  | UV channel index: 0 for TEXCOORD\_0 or 1 for TEXCOORD\_1 |
-| `-flip-u` |  | mirror U coordinates (1 - u) |
-| `-flip-v` |  | mirror V coordinates (1 - v) for OpenGL/DirectX conversion |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-keep-aspect` | `true` | preserve UV aspect ratio when -normalize is enabled |
-| `-margin fraction` |  | border padding fraction in \[0, 0.25\] when -normalize is enabled |
-| `-normalize` |  | fit transformed UVs into \[margin, 1-margin\]^2 |
-| `-o file` |  | output GLB file (required) |
-| `-offset-u offset` |  | horizontal UV translation offset |
-| `-offset-v offset` |  | vertical UV translation offset |
-| `-pivot-u coordinate` | `0.5` | horizontal pivot coordinate for scale and rotation |
-| `-pivot-v coordinate` | `0.5` | vertical pivot coordinate for scale and rotation |
-| `-recompute-tangents` |  | refresh vertex TANGENT vectors after UV transformation |
-| `-rotate degrees` |  | counter-clockwise UV rotation in degrees around the pivot |
-| `-scale-u factor` | `1` | horizontal UV tiling factor (non-zero) |
-| `-scale-v factor` | `1` | vertical UV tiling factor (non-zero) |
-
-## kiln meshcolorbake
-
-Bake procedural AO, height, slope or curvature into GLB COLOR\_0 vertex colors.
-
-Prefer `kiln vcolor`: it bakes the same fields and more, packs them into the RGBA channels and reads any model or scene; use meshcolorbake only to tint a field between two colours.
-
-```sh
-kiln meshcolorbake [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-color-a #RRGGBB` | `#1E293B` | low/occluded/bottom #RRGGBB hex color |
-| `-color-b #RRGGBB` | `#FFFFFF` | high/exposed/top #RRGGBB hex color |
-| `-contrast exponent` | `1` | gamma exponent applied to baked scalar (0.1..8.0) |
-| `-invert` |  | invert baked scalar (t -> 1 - t) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-mix factor` | `1` | blend factor with existing COLOR\_0 or white (0.0..1.0) |
-| `-mode mode` | `ao` | bake mode: ao, height, slope, curvature or ao-height |
-| `-o file` |  | output GLB file (required) |
-| `-radius distance` |  | AO max ray distance in meters (0 = auto 0.5 \* bbox diagonal) |
-| `-samples count` | `32` | hemisphere ray count for ao and ao-height (8..128) |
-
-## kiln meshmatassign
-
-Override PBR material properties on all or name-matched materials in a GLB, or assign a new material if none exists.
-
-Prefer `kiln matswap`: it also lists slots, picks them by name, glob or index, applies presets and tints, and writes material variants; use meshmatassign only to rename materials or create one where there is none.
-
-```sh
-kiln meshmatassign [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-alpha [0, 1]` | `1` | base color alpha override in \[0, 1\] |
-| `-alpha-cutoff [0, 1]` | `0.5` | alpha mask cutoff threshold in \[0, 1\] |
-| `-alpha-mode mode` |  | glTF alpha mode: opaque, mask or blend |
-| `-color #RRGGBB` |  | base color override as sRGB hex #RRGGBB or \`#RRGGBBAA\` |
-| `-double-sided true` |  | override double-sided rendering (true or \`-double-sided=false\`) |
-| `-emissive #RRGGBB` |  | emissive color override as sRGB hex #RRGGBB |
-| `-emissive-strength scale` | `1` | emissive intensity scale (>= 0) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-match filter` |  | case-insensitive substring filter on material names (empty updates all materials) |
-| `-metallic [0, 1]` |  | metallic factor override in \[0, 1\] |
-| `-o file` |  | output GLB file (required) |
-| `-rename name` |  | new name for matched material(s) or a created material |
-| `-roughness [0, 1]` | `0.5` | roughness factor override in \[0, 1\] |
-
 ## kiln meshdecimate
 
 Decimate GLB meshes with Garland-Heckbert QEM edge collapses for LOD generation (Blender Decimate modifier).
@@ -1034,25 +936,6 @@ kiln meshground [flags] <input.glb>
 | `-terrain file` |  | optional target terrain GLB file (flat plane at -y when empty) |
 | `-y elevation` |  | target flat ground elevation in metres (fallback height outside terrain) |
 
-## kiln meshlightmap
-
-Unwrap and pack non-overlapping lightmap UVs onto TEXCOORD\_1 (or TEXCOORD\_0) via planar chart clustering and MaxRects packing.
-
-Prefer `kiln lightmapuv`: it keeps the gutter kiln meshuvcheck measures and can keep lightmap UVs a primitive already has; use meshlightmap only to write lightmap UVs into TEXCOORD\_0.
-
-```sh
-kiln meshlightmap [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-angle degrees` | `66` | maximum face-normal degrees deviation within a planar chart (1..179) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output GLB file (required) |
-| `-pad-pixels pixels` | `4` | gutter padding between charts in pixels (>= 0) |
-| `-resolution pixels` | `512` | target lightmap atlas pixels per side (16..16384) |
-| `-uv-channel channel` | `1` | target UV channel: 1 for TEXCOORD\_1 (preserves TEXCOORD\_0) or 0 for TEXCOORD\_0 |
-
 ## kiln meshquantize
 
 Quantize GLB vertex positions and UVs to fixed-point bit depths or a world grid.
@@ -1131,32 +1014,6 @@ kiln meshskincheck [flags] <input.glb>
 | `-require-skin` |  | fail if the GLB has no skins |
 | `-strict-weights` | `true` | fail on unnormalized, zero, negative, NaN weights or out-of-range joint indices |
 | `-tolerance float` | `0.001` | maximum allowed \|sum(weights) - 1.0\| per skinned vertex |
-
-## kiln meshdecal
-
-Project a surface-conforming decal mesh onto GLB geometry via 6-plane box clipping and UV projection.
-
-Prefer `kiln decal`: it takes a texture, aims itself at the target, aligns to the surface normal and sets NSGo Game's decal draw layer; use meshdecal only to skip faces steeper than a maximum angle.
-
-```sh
-kiln meshdecal [flags] <surface.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-color color` | `#ffffff` | decal material base color as sRGB #RRGGBB |
-| `-depth depth` | `1` | decal box depth (> 0) along projection direction in metres |
-| `-dir dx,dy,dz` | `0,-1,0` | projection ray dx,dy,dz direction (normalized automatically) |
-| `-height height` | `1` | decal box height (> 0) along local up axis in metres |
-| `-include-surface` |  | retain the original surface mesh alongside the projected decal submesh |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-material name` | `decal` | material name assigned to the projected decal mesh |
-| `-max-angle angle` | `80` | maximum surface normal angle in (0, 180\] degrees against -dir |
-| `-o file` |  | output GLB file (required) |
-| `-offset offset` | `0.003` | normal push offset (>= 0) along surface normals in metres to prevent Z-fighting |
-| `-origin x,y,z` | `0,0,0` | world-space center x,y,z of the decal projection box |
-| `-roll degrees` |  | in-plane decal rotation in degrees around projection direction |
-| `-width width` | `1` | decal box width (> 0) along local right axis in metres |
 
 ## kiln meshnavmesh
 
