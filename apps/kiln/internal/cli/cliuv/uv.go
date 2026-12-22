@@ -361,7 +361,7 @@ func defineUV(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 			case "1:0":
 				copySrc, copyDst = 1, 0
 			default:
-				return clicore.Usagef("-copy-uv must be 0:1 or 1:0, got %q", copyUVStr)
+				return clicore.Usagef("-copy-uv must be 0:1 or 1:0, got %q; kiln uvfix copies, swaps and moves TEXCOORD_0..3", copyUVStr)
 			}
 		}
 		chanOps := 0

@@ -53,6 +53,5 @@ var (
 	MeshsubmeshCommand   = cliassemble2.FromKit(meshsu.MeshsubmeshCommand)
 	MeshtangentCommand   = cliassemble2.FromKit(meshta.MeshtangentCommand)
 	MeshtransformCommand = cliassemble2.FromKit(meshtr.MeshtransformCommand)
-	MeshuvcopyCommand    = cliassemble2.FromKit(meshu.MeshuvcopyCommand)
 	MeshuvtileCommand    = cliassemble2.FromKit(meshu.MeshuvtileCommand)
 )
