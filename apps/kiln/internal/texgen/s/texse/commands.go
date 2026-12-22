@@ -1,10 +1,14 @@
-// Package texse holds kiln's texture commands whose names start with texse. Package cli lists them in its command table through Commands; a new one goes in the package of this family whose name is the longest prefix of its own.
+// Package texse holds kiln's texture commands whose names start with texse: the generators kiln gen runs as kiln gen tex <kind>, the name without tex, listed in Generators, and the tools that work on an input image, listed in Tools for kiln's command table. A new one goes in the package of this family whose name is the longest prefix of its own.
 package texse
 
 import "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 
-// Commands are the package's commands.
-var Commands = []*clikit.Command{
-	TexseamCommand,
+// Generators are the package's texture generators, which make a texture from their flags alone; kiln gen runs them.
+var Generators = []*clikit.Command{
 	TexsequinCommand,
+}
+
+// Tools are the package's commands that work on an input image; kiln's command table lists them.
+var Tools = []*clikit.Command{
+	TexseamCommand,
 }

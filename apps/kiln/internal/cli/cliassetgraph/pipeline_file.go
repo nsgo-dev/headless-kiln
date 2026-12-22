@@ -10,6 +10,8 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cligen"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
 
@@ -17,6 +19,30 @@ import (
 var stepLookup func(name string) *cliassemble2.Command
 
 func init() { stepLookup = Lookup }
+
+// stepCommand returns the command a step runs, given its command and args: a command of the table, or a generator, named gen <family> <kind> by the command alone or by gen and args that start with the family and kind. When there is none, msg says why.
+func stepCommand(command string, args []string) (c *cliassemble2.Command, msg string) {
+	words := strings.Fields(command)
+	if len(words) > 0 && words[0] == clikit.GenCommand {
+		all := append(slices.Clone(words[1:]), args...)
+		if len(all) > 0 && cligen.IsFamily(all[0]) {
+			g, _, err := cligen.Resolve(all)
+			if err != nil {
+				return nil, err.Error()
+			}
+			return g.Named(), ""
+		}
+	}
+	if len(words) == 1 {
+		if c := stepLookup(command); c != nil {
+			return c, ""
+		}
+		if msg := RemovedMessage(command); msg != "" {
+			return nil, msg
+		}
+	}
+	return nil, fmt.Sprintf("unknown command %q", command)
+}
 
 // loadPipeline reads and validates the pipeline file at file. Every mistake it finds is a diagnostic with its line; the error is for a file it cannot read.
 func loadPipeline(file string) (*clicore.Pipeline, []diag.Diagnostic, error) {
@@ -43,13 +69,11 @@ func loadPipeline(file string) (*clicore.Pipeline, []diag.Diagnostic, error) {
 		s := &clicore.PipelineStep{Name: r.Name, Line: r.Line, Command: r.Command, Args: clicore.NormaliseStepArgs(r.Args)}
 		steps[i] = s
 		p.ByName[s.Name] = s
-		switch c := stepLookup(r.Command); {
+		switch c, msg := stepCommand(r.Command, s.Args); {
 		case r.Command == "":
 			report(r.Line, "step %s has no command", r.Name)
-		case c == nil && clicore.MergedMessage(r.Command) != "":
-			report(r.CommandLine, "step %s: %s", r.Name, clicore.MergedMessage(r.Command))
 		case c == nil:
-			report(r.CommandLine, "step %s: unknown command %q", r.Name, r.Command)
+			report(r.CommandLine, "step %s: %s", r.Name, msg)
 		case c.NoStep != "":
 			report(r.CommandLine, "step %s: %s cannot be a step: %s", r.Name, r.Command, c.NoStep)
 		}

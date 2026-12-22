@@ -1,0 +1,118 @@
+package cligen
+
+import (
+	"cmp"
+	"slices"
+	"strings"
+	"unicode"
+)
+
+// Match is a generator Search found, with its score: higher matches the query better.
+type Match struct {
+	Generator
+	Score int
+}
+
+// searchLimit is how many matches Search returns at most.
+const searchLimit = 20
+
+// stopWords carry no meaning in a query.
+var stopWords = map[string]bool{"a": true, "an": true, "and": true, "for": true, "in": true, "of": true, "on": true, "or": true, "the": true, "to": true, "with": true}
+
+// familyWords name a family in a query, such as "a wooden barrel mesh" or "rusty metal texture": they favour that family's generators without having to match a kind.
+var familyWords = map[string]string{
+	"mesh": Mesh, "meshes": Mesh, "model": Mesh, "models": Mesh, "glb": Mesh, "prop": Mesh, "props": Mesh, "3d": Mesh,
+	"tex": Tex, "texture": Tex, "textures": Tex, "material": Tex, "materials": Tex, "pbr": Tex,
+}
+
+// words splits s into lower-case words of letters and digits.
+func words(s string) []string {
+	return strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+}
+
+// stem drops a plural ending, so barrels matches barrel and boxes box.
+func stem(w string) string {
+	switch {
+	case len(w) > 4 && strings.HasSuffix(w, "ies"):
+		return w[:len(w)-3] + "y"
+	case len(w) > 4 && (strings.HasSuffix(w, "xes") || strings.HasSuffix(w, "ches") || strings.HasSuffix(w, "shes") || strings.HasSuffix(w, "sses")):
+		return w[:len(w)-2]
+	case len(w) > 3 && strings.HasSuffix(w, "s") && !strings.HasSuffix(w, "ss"):
+		return w[:len(w)-1]
+	}
+	return w
+}
+
+// Search ranks the generators of family, or of every family when it is "", by how well their kind and summary match query, best first, and returns at most 20 that match at all. A word that is the kind scores most, one inside the kind next, and words of the summary least; a match of every word scores more. Ties go to the shorter kind, then to catalog order, so the ranking is the same on every run.
+func Search(query, family string) []Match {
+	var terms []string
+	favour := ""
+	for _, w := range words(query) {
+		if f, ok := familyWords[w]; ok {
+			favour = f
+			continue
+		}
+		if !stopWords[w] {
+			terms = append(terms, stem(w))
+		}
+	}
+	if len(terms) == 0 && favour != "" && family == "" {
+		family = favour
+	}
+	var matches []Match
+	for _, g := range Catalog {
+		if family != "" && g.Family != family {
+			continue
+		}
+		score := scoreGenerator(g, terms)
+		if score == 0 {
+			continue
+		}
+		if g.Family == favour {
+			score += 3
+		}
+		matches = append(matches, Match{Generator: g, Score: score})
+	}
+	slices.SortStableFunc(matches, func(a, b Match) int {
+		return cmp.Or(cmp.Compare(b.Score, a.Score), cmp.Compare(len(a.Kind), len(b.Kind)))
+	})
+	return matches[:min(len(matches), searchLimit)]
+}
+
+// scoreGenerator scores g against the stemmed query terms; 0 means no term matched.
+func scoreGenerator(g Generator, terms []string) int {
+	summary := map[string]bool{}
+	for _, w := range words(g.Command.Summary) {
+		summary[stem(w)] = true
+	}
+	score, matched := 0, 0
+	for _, t := range terms {
+		s := 0
+		switch {
+		case g.Kind == t:
+			s = 100
+		case len(t) >= 3 && strings.Contains(g.Kind, t):
+			s = 40
+		case len(g.Kind) >= 3 && strings.Contains(t, g.Kind):
+			s = 30
+		}
+		if summary[t] {
+			s += 10
+		} else if len(t) >= 4 {
+			for w := range summary {
+				if strings.HasPrefix(w, t) {
+					s += 4
+					break
+				}
+			}
+		}
+		if s > 0 {
+			matched++
+		}
+		score += s
+	}
+	if score > 0 && matched == len(terms) && len(terms) > 1 {
+		score += 20
+	}
+	return score
+}
