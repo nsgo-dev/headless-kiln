@@ -2,6 +2,7 @@ package sceneimport
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
@@ -96,7 +97,7 @@ func convertFixture(t *testing.T, name string) ([]byte, Report) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	glb, rep, err := ConvertBlend(data, fstest.MapFS{}, ".")
+	glb, rep, err := ConvertBlend(data, fstest.MapFS{}, ".", BlendOptions{})
 	if err != nil {
 		t.Fatalf("%s: %v", name, err)
 	}
@@ -117,34 +118,7 @@ func TestConvertBlendMatchesBlenderGLTF(t *testing.T) {
 				t.Fatal(err)
 			}
 			wantDoc, want := loadGLBParts(t, wantData)
-			if len(got) != len(want) {
-				t.Errorf("%d mesh nodes, want %d", len(got), len(want))
-			}
-			for node, wantParts := range want {
-				gotParts := got[node]
-				if len(gotParts) != len(wantParts) {
-					t.Errorf("%s: %d parts, want %d", node, len(gotParts), len(wantParts))
-					continue
-				}
-				for i, w := range wantParts {
-					g := gotParts[i]
-					if g.material != w.material && w.material != "" {
-						t.Errorf("%s part %d: material %q, want %q", node, i, g.material, w.material)
-					}
-					if g.triangles != w.triangles || !g.lo.ApproxEqual(w.lo, 1e-4) || !g.hi.ApproxEqual(w.hi, 1e-4) {
-						t.Errorf("%s part %d: %d triangles in %v..%v, want %d in %v..%v", node, i, g.triangles, g.lo, g.hi, w.triangles, w.lo, w.hi)
-					}
-					if !slices.Equal(g.corners, w.corners) {
-						t.Errorf("%s part %d: vertices\n%v\nwant\n%v", node, i, g.corners, w.corners)
-					}
-					if fmt.Sprint(g.weights) != fmt.Sprint(w.weights) {
-						t.Errorf("%s part %d: weights\n%v\nwant\n%v", node, i, g.weights, w.weights)
-					}
-					if !slices.Equal(g.targets, w.targets) {
-						t.Errorf("%s part %d: morph targets %v, want %v", node, i, g.targets, w.targets)
-					}
-				}
-			}
+			compareGLBParts(t, got, want)
 			checkBlendMaterials(t, gotDoc, wantDoc)
 			checkBlendSkins(t, gotDoc, wantDoc)
 			// Blender's exporter writes a packed PNG or JPEG as it is, and so does kiln.
@@ -187,6 +161,44 @@ func glbImages(t *testing.T, glb []byte) map[string]glbImage {
 		out[img.Name] = glbImage{mime: img.MimeType, data: bin[v.ByteOffset : v.ByteOffset+v.ByteLength]}
 	}
 	return out
+}
+
+// compareGLBParts compares the mesh parts of two GLBs node by node; the parts of nodes sharing a name, such as the copies of an instanced collection, are compared in the order of their bounds.
+func compareGLBParts(t *testing.T, got, want map[string][]glbPart) {
+	t.Helper()
+	for _, parts := range []map[string][]glbPart{got, want} {
+		for _, ps := range parts {
+			slices.SortStableFunc(ps, func(a, b glbPart) int { return strings.Compare(fmt.Sprint(a.lo, a.hi), fmt.Sprint(b.lo, b.hi)) })
+		}
+	}
+	if len(got) != len(want) {
+		t.Errorf("%d mesh nodes, want %d", len(got), len(want))
+	}
+	for node, wantParts := range want {
+		gotParts := got[node]
+		if len(gotParts) != len(wantParts) {
+			t.Errorf("%s: %d parts, want %d", node, len(gotParts), len(wantParts))
+			continue
+		}
+		for i, w := range wantParts {
+			g := gotParts[i]
+			if g.material != w.material && w.material != "" {
+				t.Errorf("%s part %d: material %q, want %q", node, i, g.material, w.material)
+			}
+			if g.triangles != w.triangles || !g.lo.ApproxEqual(w.lo, 1e-4) || !g.hi.ApproxEqual(w.hi, 1e-4) {
+				t.Errorf("%s part %d: %d triangles in %v..%v, want %d in %v..%v", node, i, g.triangles, g.lo, g.hi, w.triangles, w.lo, w.hi)
+			}
+			if !slices.Equal(g.corners, w.corners) {
+				t.Errorf("%s part %d: vertices\n%v\nwant\n%v", node, i, g.corners, w.corners)
+			}
+			if fmt.Sprint(g.weights) != fmt.Sprint(w.weights) {
+				t.Errorf("%s part %d: weights\n%v\nwant\n%v", node, i, g.weights, w.weights)
+			}
+			if !slices.Equal(g.targets, w.targets) {
+				t.Errorf("%s part %d: morph targets %v, want %v", node, i, g.targets, w.targets)
+			}
+		}
+	}
 }
 
 func checkBlendMaterials(t *testing.T, got, want *gltf.Document) {
@@ -246,7 +258,7 @@ func TestReadBlendReportsWhatItLeavesOut(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, _, rep, err := ReadBlend(data, fstest.MapFS{}, ".")
+		_, _, rep, err := ReadBlend(data, fstest.MapFS{}, ".", BlendOptions{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -262,5 +274,229 @@ func TestReadBlendReportsWhatItLeavesOut(t *testing.T) {
 		if rep.Meshes != 2 || rep.Triangles != 24 {
 			t.Errorf("%s: %d meshes, %d triangles; want 2 cubes", v, rep.Meshes, rep.Triangles)
 		}
+	}
+}
+
+// TestConvertBlendSceneMatchesBlenderGLTF converts the scene fixture of Blender 4.2 and 5.2 and compares each with that Blender's glTF export of it in its Actions mode: the meshes of the hierarchy, of collection instances and of objects in excluded or disabled collections where they are in the world, the cameras and lights with their nodes, and each action's clip by name and duration, the nodes it moves where they are at every frame and the morph weights it keys.
+func TestConvertBlendSceneMatchesBlenderGLTF(t *testing.T) {
+	// Blender 4.2 keeps an action per ID, so its shape keys play their own; 5.2 keys bones and shape keys through two slots of one action.
+	for _, name := range []string{"scene_b42", "scene_b52"} {
+		t.Run(name, func(t *testing.T) { checkBlendScene(t, name) })
+	}
+}
+
+func checkBlendScene(t *testing.T, name string) {
+	glb, rep := convertFixture(t, name)
+	wantData, err := os.ReadFile(blendTestdata + name + ".glb")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var dropped []string
+	for _, d := range rep.Dropped {
+		dropped = append(dropped, d.Kind+" "+d.Target)
+	}
+	if want := []string{"light Panel"}; !slices.Equal(dropped, want) {
+		t.Errorf("dropped %v, want %v", dropped, want)
+	}
+	gotDoc, got := loadGLBParts(t, glb)
+	wantDoc, want := loadGLBParts(t, wantData)
+	compareGLBParts(t, got, want)
+
+	for _, wn := range wantDoc.Nodes {
+		if wn.Camera < 0 && wn.Light < 0 {
+			continue
+		}
+		gn := findGLTFNode(gotDoc, wn.Name)
+		if gn == nil {
+			t.Errorf("node %s missing", wn.Name)
+			continue
+		}
+		if !gn.WorldMatrix.ApproxEqual(wn.WorldMatrix, 1e-4) {
+			t.Errorf("%s: world\n%v\nwant\n%v", wn.Name, gn.WorldMatrix, wn.WorldMatrix)
+		}
+		if wn.Camera >= 0 {
+			if gn.Camera < 0 {
+				t.Errorf("%s: no camera", wn.Name)
+				continue
+			}
+			g, w := gotDoc.Cameras[gn.Camera], wantDoc.Cameras[wn.Camera]
+			if g.Type != w.Type || !nearf(g.YFOV, w.YFOV, 1e-5) || !nearf(g.YMag, w.YMag, 1e-5) || !nearf(g.ZNear, w.ZNear, 1e-5) || !nearf(g.ZFar, w.ZFar, 1e-3) {
+				t.Errorf("%s: camera %+v, want %+v", wn.Name, g, w)
+			}
+		}
+		if wn.Light >= 0 {
+			if gn.Light < 0 {
+				t.Errorf("%s: no light", wn.Name)
+				continue
+			}
+			g, w := gotDoc.Lights[gn.Light], wantDoc.Lights[wn.Light]
+			// A scene light holds its colour as 8-bit sRGB (lightDoc).
+			color := nearf(g.Color[0], w.Color[0], 5e-3) && nearf(g.Color[1], w.Color[1], 5e-3) && nearf(g.Color[2], w.Color[2], 5e-3)
+			if g.Type != w.Type || !color || !nearf(g.Intensity/w.Intensity, 1, 1e-5) || !nearf(g.InnerCone, w.InnerCone, 1e-5) || !nearf(g.OuterCone, w.OuterCone, 1e-5) {
+				t.Errorf("%s: light %+v, want %+v", wn.Name, g, w)
+			}
+		}
+	}
+
+	compareGLBClips(t, glb, wantData)
+}
+
+// compareGLBClips compares every clip of the GLB Blender's exporter wrote (want) with kiln's (glb), but those named in skip: its name, duration, the world matrices of the nodes it moves and the morph weights it keys at every 1/60 s.
+func compareGLBClips(t *testing.T, glb, wantData []byte, skip ...string) {
+	t.Helper()
+	gotDoc, _ := loadGLBParts(t, glb)
+	wantDoc, _ := loadGLBParts(t, wantData)
+	if len(gotDoc.Animations) != len(wantDoc.Animations) {
+		t.Errorf("%d clips, want %d", len(gotDoc.Animations), len(wantDoc.Animations))
+	}
+	for _, wa := range wantDoc.Animations {
+		i := slices.IndexFunc(gotDoc.Animations, func(a gltf.Animation) bool { return a.Name == wa.Name })
+		if i < 0 {
+			t.Errorf("clip %s missing", wa.Name)
+			continue
+		}
+		ga := gotDoc.Animations[i]
+		if slices.Contains(skip, wa.Name) {
+			continue
+		}
+		if !nearf(ga.Duration, wa.Duration, 1e-4) {
+			t.Errorf("clip %s: %v s, want %v s", wa.Name, ga.Duration, wa.Duration)
+		}
+		// Each clip plays on a fresh copy of each file.
+		gd, _ := loadGLBParts(t, glb)
+		wd, _ := loadGLBParts(t, wantData)
+		for f := float32(0); f <= wa.Duration+1e-4; f += 1.0 / 60 {
+			ga.Apply(gd, f)
+			wa.Apply(wd, f)
+			if err := gd.ComputeWorldMatrices(); err != nil {
+				t.Fatal(err)
+			}
+			if err := wd.ComputeWorldMatrices(); err != nil {
+				t.Fatal(err)
+			}
+			for _, ch := range wa.Channels {
+				wn := &wd.Nodes[ch.TargetNode]
+				gn := findGLTFNode(gd, wn.Name)
+				if gn == nil {
+					t.Fatalf("clip %s: node %s missing", wa.Name, wn.Name)
+				}
+				if ch.Path == gltf.PathWeights {
+					if !slices.EqualFunc(gn.Weights, wn.Weights, func(a, b float32) bool { return nearf(a, b, 1e-4) }) {
+						t.Errorf("clip %s at %.3f s: %s weights %v, want %v", wa.Name, f, wn.Name, gn.Weights, wn.Weights)
+					}
+				} else if !gn.WorldMatrix.ApproxEqual(wn.WorldMatrix, 1e-4) {
+					t.Errorf("clip %s at %.3f s: %s world\n%v\nwant\n%v", wa.Name, f, wn.Name, gn.WorldMatrix, wn.WorldMatrix)
+				}
+			}
+			if t.Failed() {
+				return
+			}
+		}
+	}
+}
+
+// findGLTFNode returns the node of doc named name, or the root a skinned mesh node of that name moved to.
+func findGLTFNode(doc *gltf.Document, name string) *gltf.Node {
+	for _, n := range []string{name, name + "_skin"} {
+		for i := range doc.Nodes {
+			if doc.Nodes[i].Name == n {
+				return &doc.Nodes[i]
+			}
+		}
+	}
+	return nil
+}
+
+// nearf says whether a and b are within eps.
+func nearf(a, b, eps float32) bool { return math.Abs(float64(a-b)) <= float64(eps) }
+
+// TestConvertBlendPoseMatchesBlenderGLTF converts the pose fixtures, saved at frame 7 with objects, bones and shape keys keyed by an active action over NLA tracks, some muted, and compares them with Blender's glTF export of that frame with its joints posed: every unskinned node's and joint's world matrix and every mesh's morph weights. It also checks the report names the active actions as clips and the pose's frame, that the rest pose leaves the joints in rest, and that the clips match the exporter's Actions mode, which puts the bones an action does not key back in rest pose and keeps a zero scale.
+func TestConvertBlendPoseMatchesBlenderGLTF(t *testing.T) {
+	for _, name := range []string{"pose_b42", "pose_b52"} {
+		t.Run(name, func(t *testing.T) {
+			data, err := os.ReadFile(blendTestdata + name + ".blend")
+			if err != nil {
+				t.Fatal(err)
+			}
+			glb, rep, err := ConvertBlend(data, fstest.MapFS{}, ".", BlendOptions{Pose: PoseCurrent})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if rep.Pose != PoseCurrent || rep.Frame == nil || *rep.Frame != 7 || len(rep.Dropped) != 0 {
+				t.Errorf("pose %q at frame %v, dropped %v; want current at 7, none dropped", rep.Pose, *cmp.Or(rep.Frame, new(float64)), rep.Dropped)
+			}
+			rest, restRep, err := ConvertBlend(data, fstest.MapFS{}, ".", BlendOptions{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			restDoc, _ := loadGLBParts(t, rest)
+			var clips []string
+			for _, c := range restRep.ActiveClips {
+				clips = append(clips, c.Name)
+				i := slices.IndexFunc(restDoc.Animations, func(a gltf.Animation) bool { return a.Name == c.Name })
+				if i < 0 || !nearf(restDoc.Animations[i].Duration, float32(c.Duration), 1e-5) {
+					t.Errorf("active clip %s of %v s has no clip of its length in the GLB", c.Name, c.Duration)
+				}
+			}
+			if want := []string{"Bend", "Puff", "Pop"}; !slices.Equal(clips, want) || restRep.Pose != "" || len(restRep.Dropped) != 0 {
+				t.Errorf("active clips %v, pose %q, dropped %v; want %v in rest, none dropped", clips, restRep.Pose, restRep.Dropped, want)
+			}
+			clipsData, err := os.ReadFile(blendTestdata + name + "_clips.glb")
+			if err != nil {
+				t.Fatal(err)
+			}
+			// Blender 5.2's exporter samples an armature's active action with the NLA strips under it still playing, which 4.2's does not; kiln keys each action alone, as 4.2 does.
+			var skip []string
+			if name == "pose_b52" {
+				skip = []string{"Bend"}
+			}
+			compareGLBClips(t, rest, clipsData, skip...)
+			wantData, err := os.ReadFile(blendTestdata + name + ".glb")
+			if err != nil {
+				t.Fatal(err)
+			}
+			gotDoc, _ := loadGLBParts(t, glb)
+			wantDoc, _ := loadGLBParts(t, wantData)
+			joints := map[int]bool{}
+			for _, sk := range wantDoc.Skins {
+				for _, j := range sk.Joints {
+					joints[j] = true
+				}
+			}
+			weights := func(doc *gltf.Document, n *gltf.Node) []float32 {
+				if len(n.Weights) > 0 || n.Mesh < 0 {
+					return n.Weights
+				}
+				return doc.Meshes[n.Mesh].Weights
+			}
+			compared := 0
+			for i, wn := range wantDoc.Nodes {
+				gn := findGLTFNode(gotDoc, wn.Name)
+				if gn == nil {
+					t.Errorf("node %s missing", wn.Name)
+					continue
+				}
+				if wn.Mesh >= 0 {
+					if g, w := weights(gotDoc, gn), weights(wantDoc, &wn); !slices.EqualFunc(g, w, func(a, b float32) bool { return nearf(a, b, 1e-4) }) {
+						t.Errorf("%s: weights %v, want %v", wn.Name, g, w)
+					}
+				}
+				if wn.Skin >= 0 {
+					continue
+				}
+				compared++
+				if !gn.WorldMatrix.ApproxEqual(wn.WorldMatrix, 1e-4) {
+					t.Errorf("%s: world\n%v\nwant\n%v", wn.Name, gn.WorldMatrix, wn.WorldMatrix)
+				}
+				if joints[i] {
+					if rn := findGLTFNode(restDoc, wn.Name); rn == nil || rn.WorldMatrix.ApproxEqual(wn.WorldMatrix, 1e-4) {
+						t.Errorf("%s: the rest pose puts the joint where the posed one is", wn.Name)
+					}
+				}
+			}
+			if compared != 6 {
+				t.Errorf("compared %d nodes, want 6: Rig, its joints root and tip, Hat, Spinner and Bite", compared)
+			}
+		})
 	}
 }

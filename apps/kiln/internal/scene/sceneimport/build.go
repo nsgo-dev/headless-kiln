@@ -21,6 +21,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
@@ -46,14 +47,27 @@ type Report struct {
 	Textures  int      `json:"textures"`
 	Skins     int      `json:"skins"`
 	Joints    int      `json:"joints"`
+	// Cameras and Lights count the cameras and lights the scene carries.
+	Cameras int `json:"cameras,omitempty"`
+	Lights  int `json:"lights,omitempty"`
 	// MorphTargets counts the morph targets of every mesh.
 	MorphTargets int      `json:"morphTargets,omitempty"`
 	Clips        []string `json:"clips,omitempty"`
+	// ActiveClips names the clips of the actions a .blend file's objects and shape keys play as their active action, which Blender shows; Pose is "current" when the model is posed as Blender shows it at the scene's frame Frame.
+	ActiveClips []ActiveClip `json:"activeClips,omitempty"`
+	Pose        string       `json:"pose,omitempty"`
+	Frame       *float64     `json:"frame,omitempty"`
 	// Frames and FPS are the sample count and rate of an animated Alembic cache.
 	Frames int     `json:"frames,omitempty"`
 	FPS    float64 `json:"fps,omitempty"`
 	// Dropped lists what the file holds that the import left out or approximated, in the order found.
 	Dropped []Drop `json:"dropped,omitempty"`
+}
+
+// ActiveClip is a clip an ID plays as its active action, and how long the clip lasts in seconds.
+type ActiveClip struct {
+	Name     string  `json:"name"`
+	Duration float64 `json:"duration"`
 }
 
 // Drop is one feature of a file the import left out or approximated.
@@ -70,6 +84,9 @@ type ixNode struct {
 	draws []ixDraw
 	kids  []*ixNode
 	node  *scene3d.Node
+	// camera and light are what the node carries besides geometry, looking down its -Z in glTF's frame.
+	camera *sceneformat.Camera3DDoc
+	light  *sceneformat.LightDoc
 }
 
 type ixDraw struct {
@@ -229,6 +246,14 @@ func (bd *builder) build(sc *ixScene) (*scenemodel.Built, []scenemodel.GLBAnimat
 			}
 		}
 		rep.Nodes++
+		if n.camera != nil {
+			bd.b.Cameras = append(bd.b.Cameras, &scenemodel.Camera{Node: n.node, Object: n.name, Doc: *n.camera})
+			rep.Cameras++
+		}
+		if n.light != nil {
+			bd.b.Lights = append(bd.b.Lights, &scenemodel.Light{Node: n.node, Object: n.name, Doc: *n.light})
+			rep.Lights++
+		}
 		for _, k := range n.kids {
 			place(k, n.node)
 		}
@@ -291,6 +316,10 @@ func (bd *builder) glMatrix(m polymesh.Mat4) math3d.Mat4 {
 func (bd *builder) transform(m polymesh.Mat4, name string) math3d.Transform {
 	g := bd.glMatrix(m)
 	pos, rot, scale, ok := g.Decompose()
+	if !ok && scale.Len() < 1e-9 {
+		// A node scaled to nothing, as an object hidden by a zero scale is, keeps its zero scale; its rotation shows nowhere.
+		return math3d.Transform{Pos: pos, Rot: math3d.QuatIdentity(), Scale: math3d.Vec3{}}
+	}
 	if !ok {
 		bd.drop("transform", name, "the transform is singular or projective; read as its translation")
 		return math3d.Transform{Pos: math3d.Vec3{X: g[12], Y: g[13], Z: g[14]}, Rot: math3d.QuatIdentity(), Scale: math3d.Vec3{X: 1, Y: 1, Z: 1}}
