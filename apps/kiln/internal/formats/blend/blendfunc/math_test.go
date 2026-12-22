@@ -17,7 +17,7 @@ func TestMathMatchesBlender(t *testing.T) {
 			} else {
 				got = Math(MathOp(tc.Params.i("op")), a[i], b[i], cc[i])
 			}
-			c.nearF("out", i, got, out[i])
+			c.near("out", i, got, out[i])
 		}
 		c.done()
 	}
