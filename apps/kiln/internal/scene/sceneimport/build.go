@@ -1,4 +1,4 @@
-// Package sceneimport converts USD (.usda, .usdz) stages, Collada (.dae) documents, Alembic (.abc) caches and 3MF (.3mf) packages, as usdread, collada, alembic and threemf read them, into built scenes and GLBs in glTF's frame: Y up, metres, right-handed.
+// Package sceneimport converts USD (.usda, .usdz) stages, Collada (.dae) documents, Alembic (.abc) caches, 3MF (.3mf) packages and Blender (.blend) files, as usdread, collada, alembic, threemf and blend read them, into built scenes and GLBs in glTF's frame: Y up, metres, right-handed.
 package sceneimport
 
 import (
@@ -24,13 +24,13 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// Report describes what an import read from a USD stage, Collada document or Alembic cache and what it left out or approximated.
+// Report describes what an import read from a USD stage, Collada document, Alembic cache, 3MF package or .blend file and what it left out or approximated.
 type Report struct {
-	// Format is usd, collada, alembic or 3mf.
+	// Format is usd, collada, alembic, 3mf or blend.
 	Format string `json:"format"`
-	// Version is the Collada version; empty for USD.
+	// Version is the Collada version or the Blender version that saved a .blend file; empty for USD.
 	Version string `json:"version,omitempty"`
-	// Creator is the authoring tool a Collada document or an Alembic archive names.
+	// Creator is the authoring tool a Collada document, an Alembic archive or a .blend file names.
 	Creator string `json:"creator,omitempty"`
 	// Up is the file's up axis, +x, +y or +z, turned to +Y.
 	Up string `json:"up"`
@@ -112,6 +112,10 @@ type ixSkin struct {
 	joints  []*ixNode
 	ibm     []polymesh.Mat4
 	weights [][]ixInfluence
+	// bind, when set, moves the mesh's vertices into the frame the inverse bind matrices start from, so that meshes placed apart can share them.
+	bind *polymesh.Mat4
+	// key, when set, is shared by the skins of the drawables that share one glTF skin: their joints and inverse bind matrices are the same.
+	key any
 }
 
 type ixInfluence struct {
@@ -162,6 +166,8 @@ type builder struct {
 	seen     map[string]bool
 	// morphed holds the drawables of each morph, which its weight channels key.
 	morphed map[*ixMorph][]*scenemodel.Drawable
+	// skins holds the glTF skin of each ixSkin key.
+	skins map[any]*scenemodel.Skin
 }
 
 func (bd *builder) drop(kind, target, detail string) {
@@ -191,7 +197,7 @@ func axisChange(up string) polymesh.Mat4 {
 
 // build turns sc into a built scene and its clips; newBuilder starts one for rep, whose drops so far it keeps.
 func newBuilder(rep *Report) *builder {
-	bd := &builder{rep: rep, seen: map[string]bool{}, defaults: map[bool]uint32{}, morphed: map[*ixMorph][]*scenemodel.Drawable{}}
+	bd := &builder{rep: rep, seen: map[string]bool{}, defaults: map[bool]uint32{}, morphed: map[*ixMorph][]*scenemodel.Drawable{}, skins: map[any]*scenemodel.Skin{}}
 	for _, d := range rep.Dropped {
 		bd.seen[d.Kind+"\x00"+d.Target+"\x00"+d.Detail] = true
 	}
@@ -250,7 +256,7 @@ func (bd *builder) build(sc *ixScene) (*scenemodel.Built, []scenemodel.GLBAnimat
 		}
 	}
 	if rep.Triangles == 0 {
-		return nil, nil, fmt.Errorf("scene: the %s file draws no triangles", map[string]string{"usd": "USD", "collada": "Collada", "alembic": "Alembic", "3mf": "3MF"}[rep.Format])
+		return nil, nil, fmt.Errorf("scene: the %s file draws no triangles", map[string]string{"usd": "USD", "collada": "Collada", "alembic": "Alembic", "3mf": "3MF", "blend": ".blend"}[rep.Format])
 	}
 	used := map[int]bool{}
 	for _, d := range bd.b.Drawables {
@@ -304,6 +310,11 @@ func maxAbs(m math3d.Mat4) float32 {
 	return out
 }
 
+// transpose3 is the transpose of m's linear part, which for an inverse turns normals and their offsets.
+func transpose3(m polymesh.Mat4) polymesh.Mat4 {
+	return polymesh.Mat4{m[0], m[4], m[8], 0, m[1], m[5], m[9], 0, m[2], m[6], m[10], 0, 0, 0, 0, 1}
+}
+
 func (bd *builder) point(p [3]float64) math3d.Vec3 {
 	r := bd.k.Point(p)
 	return math3d.Vec3{X: float32(r[0]), Y: float32(r[1]), Z: float32(r[2])}
@@ -343,10 +354,21 @@ func (bd *builder) drawable(n *ixNode, d ixDraw, mats []scenemodel.Material) err
 			mesh.Indices = append(mesh.Indices, nv)
 		}
 		var colors []math3d.Vec4
+		var bind *polymesh.Mat4
+		if d.skin != nil {
+			bind = d.skin.bind
+		}
 		for _, v := range used {
-			mesh.Positions = append(mesh.Positions, bd.point(m.pos[v]))
+			p, nm := m.pos[v], [3]float64{}
 			if m.nrm != nil {
-				mesh.Normals = append(mesh.Normals, bd.normal(m.nrm[v]).Norm())
+				nm = m.nrm[v]
+			}
+			if bind != nil {
+				p, nm = bind.Point(p), bind.Normal(nm)
+			}
+			mesh.Positions = append(mesh.Positions, bd.point(p))
+			if m.nrm != nil {
+				mesh.Normals = append(mesh.Normals, bd.normal(nm).Norm())
 			}
 			if m.uv != nil {
 				mesh.UVs = append(mesh.UVs, math3d.Vec2{X: float32(m.uv[v][0]), Y: float32(1 - m.uv[v][1])})
@@ -394,7 +416,7 @@ func (bd *builder) drawable(n *ixNode, d ixDraw, mats []scenemodel.Material) err
 		}
 		dr.Parts = append(dr.Parts, p)
 		if d.morph != nil {
-			if err := bd.morphTargets(dr, len(dr.Parts)-1, m, d.morph, used); err != nil {
+			if err := bd.morphTargets(dr, len(dr.Parts)-1, m, d.morph, used, bind); err != nil {
 				return err
 			}
 		}
@@ -434,8 +456,14 @@ func (bd *builder) drawable(n *ixNode, d ixDraw, mats []scenemodel.Material) err
 	return nil
 }
 
-// morphTargets gives part pi of dr the targets of m that morph names, each vertex's offsets those of the mesh vertex used[i] it was made from, turned into glTF's frame.
-func (bd *builder) morphTargets(dr *scenemodel.Drawable, pi int, m *ixMesh, morph *ixMorph, used []int) error {
+// morphTargets gives part pi of dr the targets of m that morph names, each vertex's offsets those of the mesh vertex used[i] it was made from, moved by bind when set as the vertices are, turned into glTF's frame.
+func (bd *builder) morphTargets(dr *scenemodel.Drawable, pi int, m *ixMesh, morph *ixMorph, used []int, bind *polymesh.Mat4) error {
+	normals := polymesh.Identity()
+	if bind != nil {
+		if inv, ok := bind.Inverse(); ok {
+			normals = transpose3(inv)
+		}
+	}
 	targets := make([]scenemodel.MorphTarget, len(morph.names))
 	for ti, name := range morph.names {
 		t := scenemodel.MorphTarget{Name: name, Positions: make([]math3d.Vec3, len(used))}
@@ -445,7 +473,11 @@ func (bd *builder) morphTargets(dr *scenemodel.Drawable, pi int, m *ixMesh, morp
 		}
 		for i, v := range used {
 			if v < len(src.pos) {
-				r := bd.k.Vector(src.pos[v])
+				d := src.pos[v]
+				if bind != nil {
+					d = bind.Vector(d)
+				}
+				r := bd.k.Vector(d)
 				t.Positions[i] = math3d.Vec3{X: float32(r[0]), Y: float32(r[1]), Z: float32(r[2])}
 			}
 		}
@@ -453,7 +485,7 @@ func (bd *builder) morphTargets(dr *scenemodel.Drawable, pi int, m *ixMesh, morp
 			t.Normals = make([]math3d.Vec3, len(used))
 			for i, v := range used {
 				if v < len(src.nrm) {
-					t.Normals[i] = bd.normal(src.nrm[v])
+					t.Normals[i] = bd.normal(normals.Vector(src.nrm[v]))
 				}
 			}
 		}
@@ -467,10 +499,24 @@ func (bd *builder) morphTargets(dr *scenemodel.Drawable, pi int, m *ixMesh, morp
 
 // bindSkin gives dr's parts the skin's influences, each vertex's four strongest renormalised; vertices no joint weighs on follow the mesh's own node. The drawable moves to a node at the root without a transform, as glTF ignores a skinned mesh node's transform.
 func (bd *builder) bindSkin(n *ixNode, dr *scenemodel.Drawable, sk *ixSkin, cps [][]int) {
-	skin := &scenemodel.Skin{Name: sk.name}
-	for i, j := range sk.joints {
-		skin.Joints = append(skin.Joints, j.node)
-		skin.InverseBind = append(skin.InverseBind, bd.glMatrix(sk.ibm[i]))
+	skin := bd.skins[sk.key]
+	shared := sk.key != nil && skin != nil
+	if !shared {
+		skin = &scenemodel.Skin{Name: sk.name}
+		for i, j := range sk.joints {
+			skin.Joints = append(skin.Joints, j.node)
+			skin.InverseBind = append(skin.InverseBind, bd.glMatrix(sk.ibm[i]))
+		}
+		if sk.key != nil {
+			bd.skins[sk.key] = skin
+		}
+	}
+	// Vertices no joint weighs on follow the mesh's own node, from where bind put them.
+	selfBind := math3d.Mat4Identity()
+	if sk.bind != nil {
+		if inv, ok := sk.bind.Inverse(); ok {
+			selfBind = bd.glMatrix(inv)
+		}
 	}
 	self := -1
 	over, unweighted := 0, 0
@@ -510,7 +556,7 @@ func (bd *builder) bindSkin(n *ixNode, dr *scenemodel.Drawable, sk *ixSkin, cps 
 				if self < 0 {
 					self = len(skin.Joints)
 					skin.Joints = append(skin.Joints, n.node)
-					skin.InverseBind = append(skin.InverseBind, math3d.Mat4Identity())
+					skin.InverseBind = append(skin.InverseBind, selfBind)
 				}
 				merged, total = []ixInfluence{{joint: self, weight: 1}}, 1
 			}
@@ -533,8 +579,10 @@ func (bd *builder) bindSkin(n *ixNode, dr *scenemodel.Drawable, sk *ixSkin, cps 
 	node := scene3d.NewNode(n.name + "_skin")
 	_ = bd.b.Layers["main"].AddChild(node)
 	dr.Node = node
-	bd.rep.Skins++
-	bd.rep.Joints += len(sk.joints)
+	if !shared {
+		bd.rep.Skins++
+		bd.rep.Joints += len(sk.joints)
+	}
 }
 
 // clip turns a clip of local matrices into translation, rotation and scale channels at its times.
@@ -584,11 +632,13 @@ func (bd *builder) clip(c ixClip) (scenemodel.GLBAnimation, bool) {
 
 // textures loads image files once each, by path in the file system, else by base name in the file's own directory.
 type textures struct {
-	fsys   fs.FS
-	dir    string
-	cache  map[string]*scenemodel.Texture
-	report *Report
-	drop   func(kind, target, detail string)
+	fsys  fs.FS
+	dir   string
+	cache map[string]*scenemodel.Texture
+	// sources, when not nil, collects the bytes of each PNG or JPEG image decoded, by texture name, for keepSourceImages.
+	sources map[string][]byte
+	report  *Report
+	drop    func(kind, target, detail string)
 }
 
 func (t *textures) load(file, user string) *scenemodel.Texture {
@@ -618,13 +668,21 @@ func (t *textures) load(file, user string) *scenemodel.Texture {
 		t.drop("texture_file", user, fmt.Sprintf("%s was not found (tried %s)", file, strings.Join(tried, ", ")))
 		return nil
 	}
+	return t.decode(file, name, data, user)
+}
+
+// decode decodes image data named name as the texture cached under key, reporting data it cannot decode.
+func (t *textures) decode(key, name string, data []byte, user string) *scenemodel.Texture {
 	img, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
 		t.drop("texture_format", user, fmt.Sprintf("%s: not a PNG, JPEG, BMP, TIFF or WebP image the reader decodes", name))
 		return nil
 	}
 	tex := &scenemodel.Texture{Name: name, Image: img, Sampler: render3d.SamplerLinearRepeat(), Mipmaps: true}
-	t.cache[file] = tex
+	t.cache[key] = tex
+	if t.sources != nil && imageMime(data) != "" {
+		t.sources[name] = data
+	}
 	t.report.Textures++
 	return tex
 }
