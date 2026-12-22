@@ -30,6 +30,12 @@ const (
 
 	// DefaultPhysicsHullName is the default base name for exported collider nodes.
 	DefaultPhysicsHullName = "collider"
+
+	// MinPhysicsHullSegments and MaxPhysicsHullSegments bound the radial segments of sphere, capsule and cylinder colliders.
+	MinPhysicsHullSegments = 4
+	MaxPhysicsHullSegments = 128
+	// DefaultPhysicsHullSegments is the radial segment count of capsule and cylinder colliders when none is given.
+	DefaultPhysicsHullSegments = 16
 )
 
 // PhysicsHullMode selects the game-engine physics collision hull generation algorithm.
@@ -41,6 +47,10 @@ const (
 	PhysicsHullModeBox     PhysicsHullMode = "box"
 	PhysicsHullModeCapsule PhysicsHullMode = "capsule"
 	PhysicsHullModeSphere  PhysicsHullMode = "sphere"
+	// PhysicsHullModeCylinder fits a tight capped cylinder along an axis.
+	PhysicsHullModeCylinder PhysicsHullMode = "cylinder"
+	// PhysicsHullModeOBB fits a box oriented along the principal axes of the vertices.
+	PhysicsHullModeOBB PhysicsHullMode = "obb"
 )
 
 // ParsePhysicsHullMode validates and normalizes a -mode flag value.
@@ -56,8 +66,24 @@ func ParsePhysicsHullMode(s string) (PhysicsHullMode, error) {
 		return PhysicsHullModeCapsule, nil
 	case PhysicsHullModeSphere:
 		return PhysicsHullModeSphere, nil
+	case PhysicsHullModeCylinder:
+		return PhysicsHullModeCylinder, nil
+	case PhysicsHullModeOBB:
+		return PhysicsHullModeOBB, nil
 	default:
-		return "", fmt.Errorf("unknown mode %q (want convex, boxes, box, capsule or sphere)", s)
+		return "", fmt.Errorf("unknown mode %q (want convex, boxes, box, obb, capsule, cylinder or sphere)", s)
+	}
+}
+
+// ParsePhysicsHullAxis validates an -axis flag value: auto (or empty) picks the tightest axis, x, y or z fixes it.
+func ParsePhysicsHullAxis(s string) (string, error) {
+	switch a := strings.ToLower(strings.TrimSpace(s)); a {
+	case "", "auto":
+		return "auto", nil
+	case "x", "y", "z":
+		return a, nil
+	default:
+		return "", fmt.Errorf("unknown axis %q (want auto, x, y or z)", s)
 	}
 }
 
@@ -69,6 +95,10 @@ type PhysicsHullOptions struct {
 	Margin     float64
 	PerPart    bool
 	Name       string
+	// Axis is the axis of capsule and cylinder colliders: auto (or empty) picks the tightest of X, Y, Z and the principal axis, x, y or z fixes it.
+	Axis string
+	// Segments is the radial segment count of sphere, capsule and cylinder colliders; 0 keeps the defaults: an icosphere for spheres and 16 segments for capsules and cylinders.
+	Segments int
 }
 
 // DefaultPhysicsHullOptions returns the default physics hull generator options.
@@ -91,18 +121,20 @@ type PhysicsHullBounds struct {
 
 // PhysicsHullEntry describes one generated physics collider primitive or convex hull.
 type PhysicsHullEntry struct {
-	Type       string            `json:"type"`
-	Name       string            `json:"name"`
-	Center     [3]float64        `json:"center"`
-	Extents    [3]float64        `json:"extents"`
-	Axis       [3]float64        `json:"axis,omitempty"`
-	Radius     float64           `json:"radius,omitempty"`
-	HalfHeight float64           `json:"halfHeight,omitempty"`
-	Height     float64           `json:"height,omitempty"`
-	Volume     float64           `json:"volume"`
-	Vertices   int               `json:"vertices"`
-	Triangles  int               `json:"triangles"`
-	Bounds     PhysicsHullBounds `json:"bounds"`
+	Type       string     `json:"type"`
+	Name       string     `json:"name"`
+	Center     [3]float64 `json:"center"`
+	Extents    [3]float64 `json:"extents"`
+	Axis       [3]float64 `json:"axis,omitempty"`
+	Radius     float64    `json:"radius,omitempty"`
+	HalfHeight float64    `json:"halfHeight,omitempty"`
+	Height     float64    `json:"height,omitempty"`
+	// Rotation is the xyzw quaternion that turns the collider's local axes into world space, set for obb colliders whose Extents run along those local axes.
+	Rotation  []float64         `json:"rotation,omitempty"`
+	Volume    float64           `json:"volume"`
+	Vertices  int               `json:"vertices"`
+	Triangles int               `json:"triangles"`
+	Bounds    PhysicsHullBounds `json:"bounds"`
 
 	verts []phullVec3
 	tris  [][3]int
@@ -110,14 +142,18 @@ type PhysicsHullEntry struct {
 
 // PhysicsHullReport summarizes the generated physics colliders and their engine-ready parameters.
 type PhysicsHullReport struct {
-	Mode              PhysicsHullMode    `json:"mode"`
-	HullsCount        int                `json:"hullsCount"`
-	InputTriangles    int                `json:"inputTriangles"`
-	ColliderTriangles int                `json:"colliderTriangles"`
-	InputBounds       PhysicsHullBounds  `json:"inputBounds"`
-	ColliderBounds    PhysicsHullBounds  `json:"colliderBounds"`
-	ColliderVolume    float64            `json:"colliderVolume"`
-	Hulls             []PhysicsHullEntry `json:"hulls"`
+	Mode              PhysicsHullMode   `json:"mode"`
+	HullsCount        int               `json:"hullsCount"`
+	InputTriangles    int               `json:"inputTriangles"`
+	ColliderTriangles int               `json:"colliderTriangles"`
+	InputBounds       PhysicsHullBounds `json:"inputBounds"`
+	ColliderBounds    PhysicsHullBounds `json:"colliderBounds"`
+	ColliderVolume    float64           `json:"colliderVolume"`
+	// MeshVolume estimates the input's enclosed volume, or its bounding-box volume when the mesh is open.
+	MeshVolume float64 `json:"meshVolume"`
+	// Tightness is MeshVolume divided by ColliderVolume: 1 is a perfect fit, lower values waste space.
+	Tightness float64            `json:"tightness"`
+	Hulls     []PhysicsHullEntry `json:"hulls"`
 }
 
 // PhysicsHullResult holds the generated multi-node collider scene and its report.
@@ -146,6 +182,12 @@ func phullNormalizeOptions(opts PhysicsHullOptions) (PhysicsHullOptions, error) 
 	}
 	if math.IsNaN(opts.Margin) || math.IsInf(opts.Margin, 0) || opts.Margin < 0 {
 		return PhysicsHullOptions{}, fmt.Errorf("physics hull: margin must be >= 0, got %v", opts.Margin)
+	}
+	if opts.Axis, err = ParsePhysicsHullAxis(opts.Axis); err != nil {
+		return PhysicsHullOptions{}, fmt.Errorf("physics hull: %w", err)
+	}
+	if opts.Segments != 0 && (opts.Segments < MinPhysicsHullSegments || opts.Segments > MaxPhysicsHullSegments) {
+		return PhysicsHullOptions{}, fmt.Errorf("physics hull: segments must be between %d and %d, got %d", MinPhysicsHullSegments, MaxPhysicsHullSegments, opts.Segments)
 	}
 	opts.Name = phullSanitizeName(opts.Name)
 	return opts, nil
@@ -220,11 +262,15 @@ func GeneratePhysicsHullBuilt(built *scenemodel.Built, opts PhysicsHullOptions) 
 				entries = append(entries, phullBuildBoxEntry(bb, 0))
 			}
 		case PhysicsHullModeSphere:
-			e := phullBuildSphereEntry(verts, opts.Margin)
+			e := phullBuildSphereEntry(verts, opts.Margin, opts.Segments)
 			entries = append(entries, e)
 		case PhysicsHullModeCapsule:
-			e := phullBuildCapsuleEntry(verts, opts.Margin)
+			e := phullBuildCapsuleEntry(verts, opts.Margin, opts.Axis, opts.Segments)
 			entries = append(entries, e)
+		case PhysicsHullModeCylinder:
+			entries = append(entries, phullBuildCylinderEntry(verts, opts.Margin, opts.Axis, opts.Segments))
+		case PhysicsHullModeOBB:
+			entries = append(entries, phullBuildOBBEntry(verts, opts.Margin))
 		}
 	}
 
@@ -251,6 +297,11 @@ func GeneratePhysicsHullBuilt(built *scenemodel.Built, opts PhysicsHullOptions) 
 		return nil, err
 	}
 
+	meshVol := phullEstimateMeshVolume(tris, inputBB)
+	tightness := 0.0
+	if colliderVol > 1e-12 {
+		tightness = meshVol / colliderVol
+	}
 	report := PhysicsHullReport{
 		Mode:              opts.Mode,
 		HullsCount:        len(entries),
@@ -259,6 +310,8 @@ func GeneratePhysicsHullBuilt(built *scenemodel.Built, opts PhysicsHullOptions) 
 		InputBounds:       phullToBounds(inputBB),
 		ColliderBounds:    phullToBounds(colliderBB),
 		ColliderVolume:    phullRound6(colliderVol),
+		MeshVolume:        phullRound6(meshVol),
+		Tightness:         phullRound6(tightness),
 		Hulls:             entries,
 	}
 
@@ -278,9 +331,9 @@ func EncodePhysicsHullGLB(res *PhysicsHullResult) ([]byte, error) {
 
 func phullNodePrefix(mode PhysicsHullMode) string {
 	switch mode {
-	case PhysicsHullModeConvex:
+	case PhysicsHullModeConvex, PhysicsHullModeCylinder:
 		return "UCX"
-	case PhysicsHullModeBox, PhysicsHullModeBoxes:
+	case PhysicsHullModeBox, PhysicsHullModeBoxes, PhysicsHullModeOBB:
 		return "UBX"
 	case PhysicsHullModeSphere:
 		return "USP"
@@ -1400,10 +1453,16 @@ func phullFitSphere(pts []phullVec3) (phullVec3, float64) {
 	return center, radius
 }
 
-func phullBuildSphereEntry(verts []phullVec3, margin float64) PhysicsHullEntry {
+func phullBuildSphereEntry(verts []phullVec3, margin float64, segments int) PhysicsHullEntry {
 	center, radius := phullFitSphere(verts)
 	radius = max(1e-5, radius+margin)
-	sv, st := phullMakeIcosphere(center, radius, 2)
+	var sv []phullVec3
+	var st [][3]int
+	if segments > 0 {
+		sv, st = phullMakeUVSphere(center, radius, segments)
+	} else {
+		sv, st = phullMakeIcosphere(center, radius, 2)
+	}
 	bb := phullBBox{
 		min:   center.Sub(phullVec3{radius, radius, radius}),
 		max:   center.Add(phullVec3{radius, radius, radius}),
@@ -1542,15 +1601,15 @@ func phullOrthonormalBasis(axis phullVec3) (phullVec3, phullVec3) {
 	return u, w
 }
 
-func phullFitCapsuleAlongAxis(pts []phullVec3, axis phullVec3) phullCapsuleParams {
-	axis = phullCanonicalAxis(axis)
-	u, w := phullOrthonormalBasis(axis)
+// phullAxisCircle fits the bounding circle of pts projected on the plane perpendicular to axis, returning the plane basis u and w, the circle centre (cu, cw) in that basis and its radius r, and for every point its coordinate pt along axis and squared distance d2 from the circle centre.
+func phullAxisCircle(pts []phullVec3, axis phullVec3) (u, w phullVec3, cu, cw, r float64, pt, d2 []float64) {
+	u, w = phullOrthonormalBasis(axis)
 
 	// Fit 2D bounding circle in the (u, w) plane perpendicular to axis.
 	n := len(pts)
 	pu := make([]float64, n)
 	pw := make([]float64, n)
-	pt := make([]float64, n)
+	pt = make([]float64, n)
 	minU, maxU := math.Inf(1), math.Inf(-1)
 	minW, maxW := math.Inf(1), math.Inf(-1)
 	for i, p := range pts {
@@ -1563,9 +1622,8 @@ func phullFitCapsuleAlongAxis(pts []phullVec3, axis phullVec3) phullCapsuleParam
 		maxW = max(maxW, pw[i])
 	}
 
-	cu := 0.5 * (minU + maxU)
-	cw := 0.5 * (minW + maxW)
-	r := 0.0
+	cu = 0.5 * (minU + maxU)
+	cw = 0.5 * (minW + maxW)
 	for i := range n {
 		d := math.Hypot(pu[i]-cu, pw[i]-cw)
 		if d > r {
@@ -1589,7 +1647,7 @@ func phullFitCapsuleAlongAxis(pts []phullVec3, axis phullVec3) phullCapsuleParam
 	}
 	// Exact radial radius around (cu, cw).
 	r = 0
-	d2 := make([]float64, n)
+	d2 = make([]float64, n)
 	for i := range n {
 		du, dw := pu[i]-cu, pw[i]-cw
 		d2[i] = du*du + dw*dw
@@ -1597,6 +1655,13 @@ func phullFitCapsuleAlongAxis(pts []phullVec3, axis phullVec3) phullCapsuleParam
 			r = d
 		}
 	}
+	return u, w, cu, cw, r, pt, d2
+}
+
+func phullFitCapsuleAlongAxis(pts []phullVec3, axis phullVec3) phullCapsuleParams {
+	axis = phullCanonicalAxis(axis)
+	u, w, cu, cw, r, pt, d2 := phullAxisCircle(pts, axis)
+	n := len(pts)
 
 	// Exact segment [sLo, sHi] along axis enclosing all points at radius r.
 	sLo := math.Inf(1)
@@ -1718,14 +1783,23 @@ func phullPrincipalAxis(pts []phullVec3) (phullVec3, bool) {
 	return phullCanonicalAxis(ax), true
 }
 
-func phullBuildCapsuleEntry(verts []phullVec3, margin float64) PhysicsHullEntry {
-	cap := phullFitCapsule(verts)
+func phullBuildCapsuleEntry(verts []phullVec3, margin float64, axis string, segments int) PhysicsHullEntry {
+	var cap phullCapsuleParams
+	if ax, ok := phullFixedAxis(axis); ok {
+		cap = phullFitCapsuleAlongAxis(verts, ax)
+	} else {
+		cap = phullFitCapsule(verts)
+	}
 	radius := max(1e-5, cap.radius+margin)
 	halfHeight := max(0, cap.halfHeight)
 	totalHeight := 2*halfHeight + 2*radius
 	vol := math.Pi*radius*radius*(2*halfHeight) + (4.0/3.0)*math.Pi*radius*radius*radius
 
-	cv, ct := phullMakeCapsuleMesh(cap.center, cap.axis, radius, halfHeight, 16, 6)
+	segs, hemiRings := DefaultPhysicsHullSegments, 6
+	if segments > 0 {
+		segs, hemiRings = segments, max(2, segments*3/8)
+	}
+	cv, ct := phullMakeCapsuleMesh(cap.center, cap.axis, radius, halfHeight, segs, hemiRings)
 	bb := phullPointsBBox(cv)
 	return PhysicsHullEntry{
 		Type:       string(PhysicsHullModeCapsule),

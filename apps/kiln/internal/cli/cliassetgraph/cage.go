@@ -44,6 +44,8 @@ func defineCage(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		highIn  string
 		padding float64
 		smooth  int
+		rel     bool
+		maxOff  float64
 		asJSON  bool
 	)
 	fs.StringVar(&out, "o", "", "output cage mesh `file` ending in "+clibakemaps.MeshFormatExts+" (default out/<name>-cage.glb)")
@@ -51,6 +53,8 @@ func defineCage(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.Float64Var(&offset, "offset", 0, "base outward extrusion distance along averaged smooth normals in `metres` (0 defaults to 2% of diagonal without -high, or local auto-fit with -high)")
 	fs.StringVar(&highIn, "high", "", "optional high-poly mesh `file` (.glb, .gltf, .obj, .stl, *.scene.yaml, *.cad.yaml or *.sculpt.yaml) to auto-fit the cage envelope around")
 	fs.Float64Var(&padding, "padding", sceneassembly.DefaultBakeCagePadding, "extra outward safety margin in `metres` added when auto-fitting to -high")
+	fs.BoolVar(&rel, "relative", false, "read -offset as a fraction of the low-poly bounding-box diagonal instead of metres")
+	fs.Float64Var(&maxOff, "max-offset", 0, "cap every vertex's extrusion distance at `metres` after auto-fitting and smoothing (0 leaves it unlimited)")
 	fs.IntVar(&smooth, "smooth", sceneassembly.DefaultBakeCageSmooth, "envelope-preserving Laplacian smoothing `passes` on the per-vertex offset field (0 disables)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -71,6 +75,9 @@ func defineCage(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		}
 		if smooth < 0 {
 			return clicore.Usagef("-smooth must be non-negative, got %d", smooth)
+		}
+		if math.IsNaN(maxOff) || math.IsInf(maxOff, 0) || maxOff < 0 {
+			return clicore.Usagef("-max-offset must be finite and non-negative, got %v", maxOff)
 		}
 		if out != "" {
 			if _, ok := clibakemaps.MeshFormat(out); !ok {
@@ -121,6 +128,8 @@ func defineCage(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			PaddingSet: set["padding"],
 			Smooth:     smooth,
 			SmoothSet:  set["smooth"],
+			Relative:   rel,
+			MaxOffset:  maxOff,
 		})
 		if err != nil {
 			return err

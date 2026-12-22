@@ -160,6 +160,9 @@ func TestMeshOutlineCLIUsageErrors(t *testing.T) {
 		{"meshoutline", inPath, "-thickness", "-0.02", "-o", outPath},
 		{"meshoutline", inPath, "-color", "badcolor", "-o", outPath},
 		{"meshoutline", inPath, "extra.glb", "-o", outPath},
+		{"meshoutline", inPath, "-weld-tol", "0", "-o", outPath},
+		{"meshoutline", inPath, "-weld-tol", "-1e-5", "-o", outPath},
+		{"meshoutline", inPath, "-color", "black", "-o", outPath},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer
@@ -176,5 +179,41 @@ func TestMeshOutlineCLIUsageErrors(t *testing.T) {
 	var fail clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &fail); err != nil || fail.OK || fail.Command != "meshoutline" || fail.Error == "" {
 		t.Fatalf("unexpected failure json: err=%v doc=%+v raw=%s", err, fail, stdout.String())
+	}
+}
+
+// TestMeshOutlineCLIOutline3DFlags runs meshoutline with the flags and defaults kiln outline3d had before it merged into meshoutline.
+func TestMeshOutlineCLIOutline3DFlags(t *testing.T) {
+	dir := t.TempDir()
+	inPath := filepath.Join(dir, "cube.glb")
+	outPath := filepath.Join(dir, "cube-outline.glb")
+	moutWriteTestCubeGLB(t, inPath)
+
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{
+		"meshoutline", inPath,
+		"-thickness", "0.025",
+		"-color", "1A1A24",
+		"-material", "outline_hull",
+		"-weld-tol", "1e-3",
+		"-json",
+		"-o", outPath,
+	}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("meshoutline exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+	}
+	var doc moutResult
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
+	}
+	if !doc.OK || doc.InputTriangles != 12 || doc.OutlineTriangles != 12 || doc.OutputTriangles != 24 ||
+		doc.Color != "#1a1a24" || doc.MaterialName != "outline_hull" || math.Abs(doc.EffectiveThickness-0.025) > 1e-9 {
+		t.Fatalf("unexpected json doc: %+v", doc)
+	}
+	data, err := os.ReadFile(outPath)
+	if err != nil {
+		t.Fatalf("read output glb: %v", err)
+	}
+	if _, err := gltf.Load(data, nil); err != nil {
+		t.Fatalf("gltf.Load output failed: %v", err)
 	}
 }

@@ -30,6 +30,7 @@ func moutDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		color     string
 		material  string
 		shellOnly bool
+		weldTol   float64
 		outPath   string
 		asJSON    bool
 	)
@@ -39,6 +40,7 @@ func moutDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&color, "color", defaults.Color, "outline material sRGB `#RRGGBB` base color")
 	fs.StringVar(&material, "material", defaults.MaterialName, "outline material `name`")
 	fs.BoolVar(&shellOnly, "shell-only", defaults.ShellOnly, "output only the inverted-hull outline shell without original submeshes")
+	fs.Float64Var(&weldTol, "weld-tol", authormeshbook.DefaultMeshOutlineWeldTol, "spatial weld tolerance in `metres` joining coincident vertices before smooth normals are averaged, so corners stay closed (> 0)")
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -53,6 +55,9 @@ func moutDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(thickness) || math.IsInf(thickness, 0) || thickness <= 0 {
 			return clikit.Usagef("-thickness must be finite and > 0, got %v", thickness)
 		}
+		if math.IsNaN(weldTol) || math.IsInf(weldTol, 0) || weldTol <= 0 {
+			return clikit.Usagef("-weld-tol must be finite and > 0, got %v", weldTol)
+		}
 
 		opts := authormeshbook.MeshOutlineOptions{
 			Thickness:    thickness,
@@ -60,6 +65,7 @@ func moutDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Color:        color,
 			MaterialName: material,
 			ShellOnly:    shellOnly,
+			WeldTol:      weldTol,
 		}
 
 		rep, err := authormeshbook.OutlineMeshGLB(args[0], outPath, opts)
