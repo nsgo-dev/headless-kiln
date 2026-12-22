@@ -48,7 +48,7 @@ kiln frames  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.
 - `check` and `inspect` finish well under a second; `check` exits 1 on errors.
 - Render time scales with both triangles and pixels, so set a `triangles` budget on high-poly sculpts before rendering often.
 - With `-device cpu`, output is bit-exact within one `GOARCH`, recorded alongside frame hashes in `manifest.json`.
-- Run `kiln help <command>` or see the [Command reference](cli-reference.md) for every flag. [The pelican example](../../../apps/kiln/examples/pelican/README.md) walks through the scene.
+- Run `kiln help` for the core commands of each purpose and `kiln help -search "<task>"` for the commands that fit a task; run `kiln help <command>` or see the [Command reference](cli-reference.md) for every flag. [The pelican example](../../../apps/kiln/examples/pelican/README.md) walks through the scene.
 
 ## Look at it in a window
 

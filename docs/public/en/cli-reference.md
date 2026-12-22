@@ -13415,10 +13415,15 @@ kiln winery [flags]
 
 ## kiln help
 
-Show the commands, or one command's flags.
+Show the core commands by purpose, every command with -all, the commands that fit a task with -search, or one command's flags.
 
 ```sh
-kiln help [command]
+kiln help [flags] [command]
 ```
 
-No flags.
+| Flag | Default | Description |
+| --- | --- | --- |
+| `-all` |  | list every command, grouped by purpose |
+| `-json` |  | write one JSON document to stdout, also on failure |
+| `-s words` |  | short for -search: rank the commands for a task described in words |
+| `-search words` |  | rank the commands by how well they fit a task described in words, best first |

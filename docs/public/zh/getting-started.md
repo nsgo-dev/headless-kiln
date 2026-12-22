@@ -48,7 +48,7 @@ kiln frames  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.
 - `check` 和 `inspect` 用时远不到一秒；`check` 有错误时退出码为 1。
 - 渲染耗时同时取决于三角形数和像素数，频繁渲染高面数雕刻件前建议先设置 `triangles` 预算。
 - 使用 `-device cpu` 时，同一 `GOARCH` 下输出逐位一致，`manifest.json` 会记录架构与每帧哈希。
-- 运行 `kiln help <命令>` 或查看[命令参考](cli-reference.md)获取全部参数。[鹈鹕示例](../../../apps/kiln/examples/pelican/README.md)逐步讲解了这个场景。
+- 运行 `kiln help` 查看各用途的核心命令，`kiln help -search "<任务>"` 查找适合某个任务的命令；运行 `kiln help <命令>` 或查看[命令参考](cli-reference.md)获取全部参数。[鹈鹕示例](../../../apps/kiln/examples/pelican/README.md)逐步讲解了这个场景。
 
 ## 在窗口中查看
 
