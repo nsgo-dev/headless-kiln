@@ -24,30 +24,30 @@ import (
 
 var PoseCommand = &cliassemble2.Command{
 	Name:    "pose",
-	Args:    "[bake]|save|apply|rename|bones|add-bone|delete-bone|reparent|symmetrize|align-roll|rescale <rig.glb>",
-	Summary: "Bake an animated/rigged pose snapshot to a static .glb, save and apply *.pose.yaml pose library assets, rename or inspect skeleton bones, and edit rig armatures (add-bone, delete-bone, reparent, symmetrize, align-roll, rescale with clips)",
+	Args:    "[bake]|save|apply|bones|add-bone|delete-bone|reparent|symmetrize|align-roll|rescale <rig.glb>",
+	Summary: "Bake an animated/rigged pose snapshot to a static .glb, save and apply *.pose.yaml pose library assets, inspect skeleton bones, and edit rig armatures (add-bone, delete-bone, reparent, symmetrize, align-roll, rescale with clips)",
 	Define:  definePose,
 }
 
 const (
-	PoseOpBake       = "bake"
-	poseOpSave       = "save"
-	poseOpApply      = "apply"
-	poseOpRename     = "rename"
-	poseOpBones      = "bones"
-	poseOpAddBone    = "add-bone"
-	poseOpDeleteBone = "delete-bone"
-	poseOpReparent   = "reparent"
-	poseOpSymmetrize = "symmetrize"
-	poseOpAlignRoll  = "align-roll"
-	poseOpRescale    = "rescale"
+	PoseOpBake  = "bake"
+	poseOpSave  = "save"
+	poseOpApply = "apply"
+	// poseOpRenameRemoved is the bone rename kiln animrename -node-map and kiln retargetmap -to took over.
+	poseOpRenameRemoved = "rename"
+	poseOpBones         = "bones"
+	poseOpAddBone       = "add-bone"
+	poseOpDeleteBone    = "delete-bone"
+	poseOpReparent      = "reparent"
+	poseOpSymmetrize    = "symmetrize"
+	poseOpAlignRoll     = "align-roll"
+	poseOpRescale       = "rescale"
 )
 
 var poseOpFlags = map[string][]string{
 	PoseOpBake:       {"o", "clip", "time", "frame", "fps", "ratio", "ground", "center-xz", "recalc-tangents", "recalc-normals", "json"},
 	poseOpSave:       {"o", "name", "clip", "anim", "t", "frame", "fps", "json"},
 	poseOpApply:      {"o", "pose", "blend", "mask", "mask-children", "mirror", "as-clip", "bake-rest", "json"},
-	poseOpRename:     {"o", "map", "preset", "json"},
 	poseOpBones:      {"json"},
 	poseOpAddBone:    {"o", "name", "parent", "pos", "rot", "json"},
 	poseOpDeleteBone: {"o", "name", "json"},
@@ -66,7 +66,6 @@ type PoseResult struct {
 	Bake       *animrootmotion.PoseBakeReport  `json:"bake,omitempty"`
 	Pose       *scenelod.PoseAsset             `json:"pose,omitempty"`
 	Apply      *scenelod.PoseApplyReport       `json:"apply,omitempty"`
-	Rename     *scenelod.BoneRenameReport      `json:"rename,omitempty"`
 	Skeleton   *scenelod.SkeletonReport        `json:"skeleton,omitempty"`
 	AddBone    *scenecore1.AddBoneReport       `json:"addBone,omitempty"`
 	DeleteBone *scenecore1.DeleteBoneReport    `json:"deleteBone,omitempty"`
@@ -76,47 +75,12 @@ type PoseResult struct {
 	Rescale    *scenecore1.RescaleRigReport    `json:"rescale,omitempty"`
 }
 
-// renameMapFlag parses repeatable or comma-separated old=new bone rename pairs.
-type renameMapFlag map[string]string
-
-func (m *renameMapFlag) String() string {
-	if m == nil || len(*m) == 0 {
-		return ""
-	}
-	parts := make([]string, 0, len(*m))
-	for _, k := range scenelod.SortedRenameKeys(*m) {
-		parts = append(parts, k+"="+(*m)[k])
-	}
-	return strings.Join(parts, ",")
-}
-
-func (m *renameMapFlag) Set(s string) error {
-	if *m == nil {
-		*m = renameMapFlag{}
-	}
-	for _, entry := range strings.Split(s, ",") {
-		entry = strings.TrimSpace(entry)
-		if entry == "" {
-			continue
-		}
-		from, to, ok := strings.Cut(entry, "=")
-		from, to = strings.TrimSpace(from), strings.TrimSpace(to)
-		if !ok || from == "" || to == "" {
-			return fmt.Errorf("want old=new pairs, got %q", entry)
-		}
-		(*m)[from] = to
-	}
-	return nil
-}
-
 func definePose(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 	var (
 		out, name, clipName, animName string
 		poseFile, mask, asClip        string
-		preset                        string
 		parentName, posStr, rotStr    string
 		boneName, dir, axis           string
-		renameMap                     renameMapFlag
 		tSec, timeSec, ratio, blend   float64
 		rescale                       float64
 		frame, fps                    int
@@ -125,7 +89,7 @@ func definePose(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		recalcTangents, recalcNormals bool
 		bakeRest, asJSON              bool
 	)
-	fs.StringVar(&out, "o", "", "output `file` (bake: <stem>.static.glb; save: <stem>.pose.yaml; apply: <stem>.posed.glb; rename: <stem>.renamed.glb; armature edits: <stem>.edited.glb; rescale: <stem>.rescaled.glb)")
+	fs.StringVar(&out, "o", "", "output `file` (bake: <stem>.static.glb; save: <stem>.pose.yaml; apply: <stem>.posed.glb; armature edits: <stem>.edited.glb; rescale: <stem>.rescaled.glb)")
 	fs.StringVar(&name, "name", "", "save: pose `name`; add-bone: new bone/socket name; delete-bone: bone name to remove")
 	fs.StringVar(&clipName, "clip", "", "bake/save: glTF clip `name` to sample, or a 0-based index for bake (bake defaults to first clip or rest pose; save defaults to rest pose)")
 	fs.StringVar(&animName, "anim", "", "save: alias for -clip, naming the glTF clip to sample")
@@ -145,8 +109,6 @@ func definePose(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.BoolVar(&mirror, "mirror", false, "apply: flip the pose left-to-right across the YZ plane (X=0) and swap L/R bone pairs")
 	fs.StringVar(&asClip, "as-clip", "", "apply: write the pose as a named 1-second hold glTF animation `clip` instead of modifying rest nodes; excludes -bake-rest")
 	fs.BoolVar(&bakeRest, "bake-rest", false, "apply: bake the pose into the model's rest pose, deforming skinned meshes, recomputing inverse bind matrices and keeping clips playing as before; excludes -as-clip")
-	fs.Var(&renameMap, "map", "rename: comma-separated `old=new` bone rename pairs (repeatable; overrides -preset)")
-	fs.StringVar(&preset, "preset", "", fmt.Sprintf("rename: built-in bone naming `preset` (%s or %s)", scenelod.RenamePresetMixamoToVRM, scenelod.RenamePresetVRMToUnity))
 	fs.StringVar(&parentName, "parent", "", "add-bone: parent bone `name` (defaults to skeleton root); reparent: new parent bone name")
 	fs.StringVar(&posStr, "pos", "", "add-bone: local translation `x,y,z` relative to -parent (default 0,0,0)")
 	fs.StringVar(&rotStr, "rot", "", "add-bone: local Euler XYZ rotation `rx,ry,rz` in degrees relative to -parent (default 0,0,0)")
@@ -158,7 +120,7 @@ func definePose(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 
 	return func(args []string) error {
 		ops := []string{
-			PoseOpBake, poseOpSave, poseOpApply, poseOpRename, poseOpBones,
+			PoseOpBake, poseOpSave, poseOpApply, poseOpBones,
 			poseOpAddBone, poseOpDeleteBone, poseOpReparent, poseOpSymmetrize, poseOpAlignRoll, poseOpRescale,
 		}
 		var op, inPath string
@@ -173,6 +135,9 @@ func definePose(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			op, inPath = args[0], args[1]
 		default:
 			return clicore.Usagef("pose takes an operation (%s) and a rig .glb, or a single .glb to bake, got %q", strings.Join(ops, ", "), args)
+		}
+		if op == poseOpRenameRemoved {
+			return clicore.Usagef("pose rename was removed: rename bones with kiln animrename -node-map old=new,... -o <out.glb>, or rename a humanoid skeleton to an engine's convention with kiln retargetmap -to mixamo|unreal|unity|rigify|vrm")
 		}
 		allowed, ok := poseOpFlags[op]
 		if !ok {
@@ -401,39 +366,6 @@ func definePose(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 					extra += fmt.Sprintf(", mirrored %d pairs", rep.MirroredPairs)
 				}
 				fmt.Fprintf(a.Stdout, "%s (%d bones applied, blend=%.2f, %s)\n", out, len(rep.AppliedBones), rep.Blend, extra)
-			}
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
-
-		case poseOpRename:
-			if preset == "" && len(renameMap) == 0 {
-				return clicore.Usagef("pose rename needs -map old=new,... or -preset (%s|%s)", scenelod.RenamePresetMixamoToVRM, scenelod.RenamePresetVRMToUnity)
-			}
-			if preset != "" && preset != scenelod.RenamePresetMixamoToVRM && preset != scenelod.RenamePresetVRMToUnity {
-				return clicore.Usagef("-preset must be %s or %s, got %q", scenelod.RenamePresetMixamoToVRM, scenelod.RenamePresetVRMToUnity, preset)
-			}
-			if out == "" {
-				out = stem + ".renamed.glb"
-			}
-			if !strings.EqualFold(filepath.Ext(out), ".glb") {
-				return clicore.Usagef("-o %q must end with .glb", out)
-			}
-			outGLB, rep, err := scenelod.RenameBones(raw, scenelod.BoneRenameOptions{
-				Preset: preset,
-				Map:    map[string]string(renameMap),
-			})
-			if err != nil {
-				doc.Error = err.Error()
-				return a.Finish(asJSON, &doc, &doc.JSONResult)
-			}
-			if err := mediaexr.WriteFile(out, outGLB); err != nil {
-				doc.Error = err.Error()
-				return a.Finish(asJSON, &doc, &doc.JSONResult)
-			}
-			doc.Output = out
-			doc.Bones = len(rep.Renamed)
-			doc.Rename = &rep
-			if !asJSON {
-				fmt.Fprintf(a.Stdout, "%s (%d renamed, %d unchanged, %d skins, %d anim channels)\n", out, len(rep.Renamed), rep.Unchanged, rep.AffectedSkins, rep.AffectedChannels)
 			}
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 

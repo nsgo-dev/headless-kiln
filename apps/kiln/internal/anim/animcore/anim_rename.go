@@ -31,6 +31,8 @@ type AnimRenameOptions struct {
 	StripNodePrefix string
 	// NodeReplace holds ordered substring replacements (old -> new) applied to node/bone names.
 	NodeReplace []AnimRenamePair
+	// NodeMap holds exact node/bone renames (old -> new) matched against each node's original name; a node it names takes its new name instead of StripNodePrefix and NodeReplace, so pairs such as A=B,B=A swap.
+	NodeMap []AnimRenamePair
 	// LowercaseClips normalizes clip names to lowercase snake/kebab-safe identifiers.
 	LowercaseClips bool
 	// Dedup disambiguates duplicate clip names by appending _2, _3, ... instead of returning an error.
@@ -114,6 +116,14 @@ func RenameAnimGLB(inPath, outPath string, opts AnimRenameOptions) (AnimRenameRe
 	for _, p := range opts.NodeReplace {
 		if p.Old == "" {
 			return rep, errors.New("animrename: node-replace old substring must not be empty")
+		}
+	}
+	for _, p := range opts.NodeMap {
+		if p.Old == "" {
+			return rep, errors.New("animrename: node-map old name must not be empty")
+		}
+		if strings.TrimSpace(p.New) == "" {
+			return rep, fmt.Errorf("animrename: node-map new name for %q must not be empty", p.Old)
 		}
 	}
 
@@ -266,6 +276,12 @@ func arnmRepackGLB(
 			}
 		}
 
+		if len(opts.NodeMap) > 0 {
+			if err := arnmCheckJointNames(doc, nodes); err != nil {
+				return nil, 0, 0, nil, nil, err
+			}
+		}
+
 		encodedNodes, err := json.Marshal(nodes)
 		if err != nil {
 			return nil, 0, 0, nil, nil, err
@@ -335,6 +351,11 @@ func arnmTransformClipName(orig string, opts AnimRenameOptions) string {
 }
 
 func arnmTransformNodeName(orig string, opts AnimRenameOptions) string {
+	for _, p := range opts.NodeMap {
+		if orig == p.Old {
+			return p.New
+		}
+	}
 	name := orig
 	if opts.StripNodePrefix != "" && strings.HasPrefix(name, opts.StripNodePrefix) {
 		name = strings.TrimPrefix(name, opts.StripNodePrefix)
@@ -343,6 +364,37 @@ func arnmTransformNodeName(orig string, opts AnimRenameOptions) string {
 		name = strings.ReplaceAll(name, p.Old, p.New)
 	}
 	return name
+}
+
+// arnmCheckJointNames fails when two joints of one skin share a name after renaming, since tools that bind clips and bone maps by name could no longer tell them apart.
+func arnmCheckJointNames(doc map[string]json.RawMessage, nodes []map[string]json.RawMessage) error {
+	raw, ok := doc["skins"]
+	if !ok {
+		return nil
+	}
+	var skins []struct {
+		Joints []int `json:"joints"`
+	}
+	if err := json.Unmarshal(raw, &skins); err != nil {
+		return fmt.Errorf("skins: %w", err)
+	}
+	for si, sk := range skins {
+		seen := make(map[string]int, len(sk.Joints))
+		for _, j := range sk.Joints {
+			if j < 0 || j >= len(nodes) {
+				continue
+			}
+			name := arnmReadStringField(nodes[j], "name")
+			if name == "" {
+				continue
+			}
+			if prev, dup := seen[name]; dup && prev != j {
+				return fmt.Errorf("skin %d: nodes %d and %d would both be named %q", si, prev, j, name)
+			}
+			seen[name] = j
+		}
+	}
+	return nil
 }
 
 func arnmNormalizeClipName(s string) string {
