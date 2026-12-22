@@ -12,7 +12,7 @@ import (
 // attrGolden is what testdata/gen/make_attr_fixtures.py records: each mesh's edges, and each attribute's domain, type and values as Blender's Python API reads them.
 type attrGolden struct {
 	Objects map[string]struct {
-		Edges      [][2]int32 `json:"edges"`
+		Edges      [][2]int32      `json:"edges"`
 		WorldEdges [][2][3]float64 `json:"world_edges"`
 		Attributes map[string]struct {
 			Domain string          `json:"domain"`
