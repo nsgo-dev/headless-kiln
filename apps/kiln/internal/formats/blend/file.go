@@ -35,7 +35,13 @@ type File struct {
 	ids  map[uint64]*Block
 	data map[*Block]map[uint64]*Block
 	all  map[uint64]*Block
+	// linked finds the block a linked ID's placeholder stands for in the library it is linked from, nil for none; Resolve and ResolveID follow it. base is the directory, as a path Options.Open takes, that the file's // paths are relative to: "" for the file read, that of a library file for one.
+	linked func(placeholder *Block) *Block
+	base   string
 }
+
+// placeholderCode is the code of the block that stands in a file for an ID linked from a library: an ID struct with the ID's name and library.
+const placeholderCode = "ID\x00\x00"
 
 // Block is one file block: its four-character code, the address it had in memory when written (the old pointer other blocks name it by), the SDNA struct its data holds Count of, and the data itself.
 type Block struct {
@@ -47,6 +53,8 @@ type Block struct {
 	Data      []byte
 	// Owner is the ID block this data block belongs to: the last ID block before it; nil for an ID block and for blocks before the first ID.
 	Owner *Block
+	// file is the file the block was read from, which views it and resolves its pointers.
+	file *File
 }
 
 // IsID reports whether the block holds an ID: a two-letter code such as OB or ME, padded with zeros.
@@ -176,7 +184,7 @@ func (f *File) bhead(data []byte, off int, large bool) (*Block, int, int, error)
 	if off+need > len(data) {
 		return nil, 0, 0, fmt.Errorf("blend: the file ends inside a block header at %d (no ENDB block)", off)
 	}
-	b := &Block{Code: string(data[off : off+4])}
+	b := &Block{Code: string(data[off : off+4]), file: f}
 	var length, count int64
 	if large {
 		b.SDNAIndex = int(int32(o.Uint32(data[off+4:])))
@@ -226,11 +234,18 @@ func (f *File) index() {
 	}
 }
 
-// Resolve returns the block an old pointer read from block from names: one of the data blocks of from's ID first, as Blender reads each ID's data on its own, then an ID or other top-level block, then any block. It returns nil for a null or dangling pointer.
+// Resolve returns the block an old pointer read from block from names: one of the data blocks of from's ID first, as Blender reads each ID's data on its own, then an ID or other top-level block, then any block; for the placeholder of an ID linked from a library, the block it stands for when the library is read (File.linked). It returns nil for a null or dangling pointer.
 func (f *File) Resolve(from *Block, ptr uint64) *Block {
 	if ptr == 0 {
 		return nil
 	}
+	if g := f.of(from); g != f {
+		return g.Resolve(from, ptr)
+	}
+	return f.follow(f.resolve(from, ptr))
+}
+
+func (f *File) resolve(from *Block, ptr uint64) *Block {
 	if from != nil {
 		owner := from
 		if from.Owner != nil {
@@ -252,9 +267,27 @@ func (f *File) ResolveID(ptr uint64) *Block {
 		return nil
 	}
 	if b := f.ids[ptr]; b != nil {
-		return b
+		return f.follow(b)
 	}
 	return f.all[ptr]
+}
+
+// follow returns the block a linked ID's placeholder b stands for when f.linked finds it, else b.
+func (f *File) follow(b *Block) *Block {
+	if b != nil && b.Code == placeholderCode && f.linked != nil {
+		if lb := f.linked(b); lb != nil {
+			return lb
+		}
+	}
+	return b
+}
+
+// of returns the file block b was read from, f for none: a block linked from a library is viewed and resolved in its own file.
+func (f *File) of(b *Block) *File {
+	if b != nil && b.file != nil {
+		return b.file
+	}
+	return f
 }
 
 // isID reports whether the SDNA type is an ID or a struct that starts with one.
@@ -268,6 +301,9 @@ func (f *File) isID(typ string) bool {
 
 // Struct returns the SDNA struct the block holds, nil for raw data.
 func (f *File) Struct(b *Block) *Struct {
+	if g := f.of(b); g != f {
+		return g.Struct(b)
+	}
 	if b.SDNAIndex < 0 || b.SDNAIndex >= len(f.SDNA.Structs) {
 		return nil
 	}

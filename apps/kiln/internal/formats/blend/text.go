@@ -18,6 +18,7 @@ func (r *reader) textObject(o *Object, data Value) {
 	if !data.Valid() {
 		return
 	}
+	defer r.within(data.Block())()
 	t := &blendtext.Text{
 		Size:              data.Float("fsize"),
 		CharSpacing:       data.Float("spacing"),
@@ -100,7 +101,8 @@ func (r *reader) font(o *Object, b *Block) *blendtext.Font {
 	}
 	r.fonts[b] = nil
 	vf := r.f.View(b)
-	path := vf.String("name", "filepath")
+	// A font of a library is named by a path relative to the library.
+	path := vf.f.mainPath(vf.String("name", "filepath"))
 	var data []byte
 	if pf := vf.Get("packedfile"); pf.Valid() {
 		if d := pf.Deref("data"); d != nil {

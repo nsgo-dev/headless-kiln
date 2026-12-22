@@ -34,6 +34,7 @@ func (r *reader) material(v Value) *Material {
 	if m := r.mats[v.Block()]; m != nil {
 		return m
 	}
+	defer r.within(v.Block())()
 	m := &Material{Name: v.IDName(), Value: v}
 	r.mats[v.Block()] = m
 	m.BaseColor = [4]float32{float32(v.Float("r")), float32(v.Float("g")), float32(v.Float("b")), float32(v.Float("a"))}
@@ -57,7 +58,8 @@ func (r *reader) material(v Value) *Material {
 
 // ReadImage reads the image data-block v views, or returns nil and why it cannot: the image is generated in Blender, or has neither a file nor packed data.
 func ReadImage(v Value) (*Image, string) {
-	img := &Image{Name: v.IDName(), Path: v.String("filepath", "name"), block: v.Block(), ColorSpace: "sRGB", AlphaMode: "straight"}
+	// An image of a library is named by a path relative to the library.
+	img := &Image{Name: v.IDName(), Path: v.f.mainPath(v.String("filepath", "name")), block: v.Block(), ColorSpace: "sRGB", AlphaMode: "straight"}
 	if cs := v.Sub("colorspace_settings").String("name"); cs != "" {
 		img.ColorSpace = cs
 	}

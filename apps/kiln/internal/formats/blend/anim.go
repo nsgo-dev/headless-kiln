@@ -130,6 +130,7 @@ func (r *reader) action(v Value) *Action {
 	if !v.Valid() {
 		return nil
 	}
+	defer r.within(v.Block())()
 	if a := r.actions[v.Block()]; a != nil {
 		return a
 	}

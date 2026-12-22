@@ -36,6 +36,7 @@ func (r *reader) curveObject(o *Object, data Value, surface bool) {
 	if !data.Valid() {
 		return
 	}
+	defer r.within(data.Block())()
 	splines := r.splines(data)
 	r.checkKnots(o, data, splines)
 	var cm *blendcurve.Mesh

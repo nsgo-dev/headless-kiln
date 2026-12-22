@@ -38,6 +38,7 @@ func (r *reader) mesh(v Value) *Mesh {
 	if m := r.meshes[v.Block()]; m != nil {
 		return m
 	}
+	defer r.within(v.Block())()
 	f := r.f
 	m := &Mesh{Name: v.IDName(), Value: v, version: r.f.Version}
 	r.meshes[v.Block()] = m
