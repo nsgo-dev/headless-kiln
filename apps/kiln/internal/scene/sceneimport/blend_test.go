@@ -312,7 +312,7 @@ func TestConvertBlendAttributeModifiersMatchBlenderGLTF(t *testing.T) {
 	compareGLBParts(t, got, wantParts)
 }
 
-// snapCorners replaces each corner of got that the same node of want lacks by one of want's corners within tol in every number, so that compareGLBParts sees values that round differently as equal.
+// snapCorners replaces each corner of got that the same node of want lacks by one of want's corners within tol in every number, one got lacks where there is one, so that compareGLBParts sees values that round differently as equal.
 func snapCorners(got, want map[string][]glbPart, tol float64) {
 	nums := func(c string) []float64 {
 		var out []float64
@@ -323,29 +323,49 @@ func snapCorners(got, want map[string][]glbPart, tol float64) {
 		}
 		return out
 	}
-	near := func(a, b string) bool {
+	gap := func(a, b string) float64 {
 		x, y := nums(a), nums(b)
 		if len(x) != len(y) {
-			return false
+			return math.Inf(1)
 		}
+		d := 0.0
 		for i := range x {
-			if math.Abs(x[i]-y[i]) > tol {
-				return false
-			}
+			d = max(d, math.Abs(x[i]-y[i]))
 		}
-		return true
+		return d
 	}
+	near := func(a, b string) bool { return gap(a, b) <= tol }
 	for node, parts := range got {
 		var pool []string
 		for _, w := range want[node] {
 			pool = append(pool, w.corners...)
 		}
 		for i := range parts {
+			// Want's corners that got lacks are taken first, so that two corners rounding the same way do not both snap to one of them.
+			have := map[string]bool{}
+			for _, c := range parts[i].corners {
+				have[c] = true
+			}
+			var missing []string
+			for _, w := range pool {
+				if !have[w] {
+					missing = append(missing, w)
+				}
+			}
 			for k, c := range parts[i].corners {
 				if slices.Contains(pool, c) {
 					continue
 				}
-				if j := slices.IndexFunc(pool, func(w string) bool { return near(c, w) }); j >= 0 {
+				j := -1
+				for m, w := range missing {
+					if near(c, w) && (j < 0 || gap(c, w) < gap(c, missing[j])) {
+						j = m
+					}
+				}
+				if j >= 0 {
+					parts[i].corners[k] = missing[j]
+					missing = slices.Delete(missing, j, j+1)
+				} else if j := slices.IndexFunc(pool, func(w string) bool { return near(c, w) }); j >= 0 {
 					parts[i].corners[k] = pool[j]
 				}
 			}
@@ -418,6 +438,8 @@ func TestConvertBlendDeform2MatchesBlenderGLTF(t *testing.T) {
 		delete(got, name)
 		delete(wantParts, name)
 	}
+	// Normals within a few 1e-6 of Blender's still round either way at the third decimal.
+	snapCorners(got, wantParts, 1.5e-3)
 	compareGLBParts(t, got, wantParts)
 }
 

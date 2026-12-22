@@ -1,4 +1,4 @@
-# Builds testdata/deform/deform2_<suffix>.blend, objects running the deform modifiers of the second deform set (Wave, hooks and warps aimed at bones, custom falloff curves, Corrective and Laplacian Smooth, and the rest as they are added); deform2_<suffix>.json, where Blender moves every vertex of each mesh object, in the object's own space and vertex order, and of each shape-keyed one with a key at full value; and deform2_<suffix>.glb, Blender's glTF export with modifiers applied, so the evaluators and the importer can be held to Blender's.
+# Builds testdata/deform/deform2_<suffix>.blend, objects running the deform modifiers of the second deform set (Wave, hooks and warps aimed at bones, custom falloff curves, Corrective and Laplacian Smooth, Curve, and the rest as they are added); deform2_<suffix>.json, where Blender moves every vertex of each mesh object, in the object's own space and vertex order, and of each shape-keyed one with a key at full value; and deform2_<suffix>.glb, Blender's glTF export with modifiers applied, so the evaluators and the importer can be held to Blender's.
 #
 #   timeout 120 Blender -b --factory-startup --python make_deform2_fixtures.py -- <testdata dir>/deform <suffix>
 import bmesh
@@ -227,6 +227,74 @@ def build_smoothing():
     m.iterations, m.lambda_factor, m.lambda_border, m.use_normalized, m.use_volume_preserve = 2, 0.05, 0.3, False, False
 
 
+def bezier_curve(name, pts, cyclic=False, dims="3D", kind="BEZIER", tilts=(), radii=()):
+    cu = bpy.data.curves.new(name, "CURVE")
+    cu.dimensions, cu.resolution_u = dims, 6
+    sp = cu.splines.new(kind)
+    if kind == "BEZIER":
+        sp.bezier_points.add(len(pts) - 1)
+        ps = sp.bezier_points
+        for bp, p in zip(ps, pts):
+            bp.co, bp.handle_left_type, bp.handle_right_type = p, "AUTO", "AUTO"
+    else:
+        sp.points.add(len(pts) - 1)
+        ps = sp.points
+        for bp, p in zip(ps, pts):
+            bp.co = (*p, 1)
+    for bp, t in zip(ps, tilts):
+        bp.tilt = t
+    for bp, r in zip(ps, radii):
+        bp.radius = r
+    sp.use_cyclic_u = cyclic
+    return link(bpy.data.objects.new(name, cu))
+
+
+def curve_mod(ob, curve, axis):
+    m = ob.modifiers.new("Curve", "CURVE")
+    m.object, m.deform_axis = curve, axis
+    return m
+
+
+def build_curves():
+    c = bezier_curve("PathTilted", [(0, 0, 0), (2, 1, 0.5), (4, 0, 1)], tilts=(0, 0.8, -0.3), radii=(1, 1.6, 0.5))
+    c.location = (0, -26, 0)
+    ob = link(bpy.data.objects.new("CurveTilted", cube_mesh("CurveTiltedMesh", (5.4, 0.5, 0.4), 6)))
+    ob.location = (2.2, -26, 0)
+    ramp_group(ob, "Bend", 0, -2.7, -1.5)
+    m = curve_mod(ob, c, "POS_X")
+    m.vertex_group = "Bend"
+
+    c = bezier_curve("PathLoop", [(0, 0, 0), (2, 1, 0.5), (3, -1, 1), (0.5, -2, 0.2)], cyclic=True)
+    c.location, c.rotation_euler, c.scale = (6.3, -26.2, 0.5), (0.3, 0.2, 0.7), (1.2, 1.2, 1.2)
+    ob = link(bpy.data.objects.new("CurveLoop", cube_mesh("CurveLoopMesh", (0.4, 14, 0.3), 7)))
+    ob.location, ob.rotation_euler, ob.scale = (7, -24, 0.5), (0.1, -0.4, 0.3), (0.8, 1.1, 1)
+    # Smooth shading, as the importer may split the twisted quads along the other diagonal.
+    for p in ob.data.polygons:
+        p.use_smooth = True
+    curve_mod(ob, c, "NEG_Y")
+
+    c = bezier_curve("PathPoly", [(0, 0, 0), (1, 0.5, 0.2), (2, 0, 0.8), (3, -0.5, 0.4)], kind="POLY")
+    c.location = (0, -30, 0)
+    c.data.use_stretch, c.data.use_deform_bounds, c.data.use_radius = True, True, False
+    ob = link(bpy.data.objects.new("CurveStretch", cube_mesh("CurveStretchMesh", (0.3, 0.3, 1.5), 6)))
+    ob.location = (0, -30, 2)
+    curve_mod(ob, c, "POS_Z")
+
+    c = bezier_curve("PathFlat", [(0, 0, 0), (1.5, 1, 0), (3, -0.5, 0)], dims="2D", tilts=(0, 0.5, 0))
+    c.location = (5, -30, 0)
+    c.data.use_deform_bounds = True
+    ob = link(bpy.data.objects.new("CurveBounds", cube_mesh("CurveBoundsMesh", (2.5, 0.4, 0.3), 6)))
+    ob.location = (6, -29, 0)
+    curve_mod(ob, c, "NEG_X")
+
+    c = bezier_curve("PathStretch", [(0, 0, 0), (1, 1, 0.3), (2.5, 0.5, -0.2)])
+    c.location = (10, -30, 0)
+    c.data.use_stretch = True
+    ob = link(bpy.data.objects.new("CurveStretchOnly", cube_mesh("CurveStretchOnlyMesh", (0.3, 1.2, 0.3), 6)))
+    ob.location = (10, -29.5, 0)
+    curve_mod(ob, c, "POS_Y")
+
+
 def deformed(ob):
     deps = bpy.context.evaluated_depsgraph_get()
     ev = ob.evaluated_get(deps)
@@ -254,6 +322,7 @@ def keyed():
 build_wave()
 build_bones()
 build_smoothing()
+build_curves()
 # The wave modifiers run at the frame the file is saved on.
 scene.frame_set(9)
 bpy.context.view_layer.update()

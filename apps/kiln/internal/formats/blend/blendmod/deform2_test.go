@@ -18,7 +18,7 @@ func TestDeform2MatchesBlender(t *testing.T) {
 	}
 	seen := 0
 	for _, o := range sc.Objects {
-		if o.Mesh == nil {
+		if o.Mesh == nil || o.Type != "mesh" {
 			continue
 		}
 		seen++
