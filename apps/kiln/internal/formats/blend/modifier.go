@@ -12,13 +12,24 @@ import (
 	"strings"
 )
 
-// Modifiers evaluates a modifier on an object's mesh by its kind (Modifier.Kind): mirror, array, weld, edge split and displace.
+// Modifiers evaluates a modifier on an object's mesh by its kind (Modifier.Kind): mirror, array, weld, edge split and displace; triangulate, mask, normal edit and weighted normal; vertex weight edit, mix and proximity; data transfer, UV project and UV warp; and geometry nodes that are the Smooth by Angle asset.
 var Modifiers = map[string]func(o *Object, m *Mesh, md Modifier) (*Mesh, error){
-	"mirror":    mirrorModifier,
-	"array":     arrayModifier,
-	"weld":      weldModifier,
-	"edgesplit": edgeSplitModifier,
-	"displace":  displaceModifier,
+	"mirror":            mirrorModifier,
+	"array":             arrayModifier,
+	"weld":              weldModifier,
+	"edgesplit":         edgeSplitModifier,
+	"displace":          displaceModifier,
+	"triangulate":       triangulateModifier,
+	"mask":              maskModifier,
+	"normaledit":        normalEditModifier,
+	"weightednormal":    weightedNormalModifier,
+	"weightvgedit":      weightEditModifier,
+	"weightvgmix":       weightMixModifier,
+	"weightvgproximity": weightProximityModifier,
+	"datatransfer":      dataTransferModifier,
+	"uvproject":         uvProjectModifier,
+	"uvwarp":            uvWarpModifier,
+	"nodes":             nodesModifier,
 }
 
 // Stored settings, as saving a file from Blender with each option set shows them.

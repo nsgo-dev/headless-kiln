@@ -22,7 +22,7 @@ import (
 // IsBlend reports whether name is a Blender .blend file.
 func IsBlend(name string) bool { return strings.EqualFold(path.Ext(name), ".blend") }
 
-// blendModifiers evaluate Blender modifiers on an object's mesh in stack order, by blend.Modifier.Kind (the modifier's SDNA struct name without ModifierData, lower case: subsurf, mirror, array...): blend.Modifiers and the deform modifiers of blendmod.Modifiers, each given the mesh the modifiers before it made and returning the mesh it makes, with its weights and shape keys carried along. A modifier on in the viewport whose kind has no entry, or whose evaluator returns an error for a setting it does not cover, is reported for its object and skipped, the mesh going on as it was; the armature modifier skins the mesh instead (blendImport.skin), after the others as Blender's glTF exporter does when it applies modifiers, and a geometry nodes modifier is reported as such.
+// blendModifiers evaluate Blender modifiers on an object's mesh in stack order, by blend.Modifier.Kind (the modifier's SDNA struct name without ModifierData, lower case: subsurf, mirror, array...): blend.Modifiers and the deform modifiers of blendmod.Modifiers, each given the mesh the modifiers before it made and returning the mesh it makes, with its weights and shape keys carried along. A modifier on in the viewport whose kind has no entry, or whose evaluator returns an error for a setting it does not cover, is reported for its object and skipped, the mesh going on as it was; the armature modifier skins the mesh instead (blendImport.skin), after the others as Blender's glTF exporter does when it applies modifiers, and a geometry nodes modifier whose group blend.Modifiers does not evaluate (blend.ErrNodeGroup) is reported as such.
 var blendModifiers = func() map[string]func(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error) {
 	all := maps.Clone(blend.Modifiers)
 	maps.Copy(all, blendmod.Modifiers)
@@ -660,11 +660,7 @@ func (bi *blendImport) meshObject(o *blend.Object) ixDraw {
 		if !md.Viewport {
 			continue
 		}
-		switch md.Kind {
-		case "armature":
-			continue
-		case "nodes":
-			bi.bd.drop("geometry_nodes", o.Name, fmt.Sprintf("the geometry nodes modifier %q is not evaluated; the mesh is read without it; export glTF from Blender to keep it", md.Name))
+		if md.Kind == "armature" {
 			continue
 		}
 		eval := blendModifiers[md.Kind]
@@ -673,6 +669,10 @@ func (bi *blendImport) meshObject(o *blend.Object) ixDraw {
 			continue
 		}
 		out, err := eval(o, m, md)
+		if errors.Is(err, blend.ErrNodeGroup) {
+			bi.bd.drop("geometry_nodes", o.Name, fmt.Sprintf("the geometry nodes modifier %q is not evaluated: %v; the mesh is read without it; export glTF from Blender to keep it", md.Name, err))
+			continue
+		}
 		if err != nil {
 			bi.bd.drop("modifier", o.Name, fmt.Sprintf("the %s modifier %q is left out: %v; the mesh is read without it; export glTF from Blender to keep it", md.Kind, md.Name, err))
 			continue
@@ -710,7 +710,6 @@ func (bi *blendImport) meshObject(o *blend.Object) ixDraw {
 	var w polymesh.Welder[key]
 	nSlots := max(1, len(slots))
 	groups := make([][]uint32, nSlots)
-	pts := make([][3]float64, 0, 8)
 	for f := range m.Faces() {
 		a, b := m.Face(f)
 		if b-a < 3 {
@@ -720,14 +719,8 @@ func (bi *blendImport) meshObject(o *blend.Object) ixDraw {
 		if m.MaterialIndex != nil {
 			slot = int(max(0, min(m.MaterialIndex[f], int32(nSlots-1))))
 		}
-		pts = pts[:0]
-		for c := a; c < b; c++ {
-			p := m.Positions[m.CornerVerts[c]]
-			pts = append(pts, [3]float64{float64(p[0]), float64(p[1]), float64(p[2])})
-		}
-		for _, t := range polymesh.Triangulate(pts) {
-			for _, k := range t {
-				c := a + k
+		for _, t := range m.Triangles(f) {
+			for _, c := range t {
 				// Blender's exporter splits vertices on normals rounded to four decimals and on its own flipped UVs, so the same corners share a vertex.
 				kv := key{v: m.CornerVerts[c], n: roundNormal(normals[c])}
 				if uv != nil {
@@ -743,7 +736,7 @@ func (bi *blendImport) meshObject(o *blend.Object) ixDraw {
 				if customs != nil {
 					row = row[:0]
 					for i := range customs {
-						row = append(row, customs[i].at(m, f, c)...)
+						row = append(row, customs[i].at(m, f, int(c))...)
 					}
 					kv.extra = table.id(row)
 				}

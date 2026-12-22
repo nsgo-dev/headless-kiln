@@ -8,7 +8,7 @@ import (
 	"slices"
 )
 
-// addMaterialExtensions works around scenemodel.Material having no place for KHR_materials_specular, KHR_materials_iridescence and KHR_materials_anisotropy, and ExportGLB dropping its anisotropy; drop it once NSGo Game carries them.
+// addMaterialExtensions works around scenemodel.Material having no place for KHR_materials_specular, KHR_materials_iridescence and KHR_materials_anisotropy, and ExportGLB dropping its anisotropy (https://github.com/nsgo-dev/nsgo-game/issues/4088); drop it once NSGo Game carries them.
 //
 // addMaterialExtensions adds, in a GLB scenemodel.ExportGLB wrote, the extensions exts holds by material name to those materials, and lists them as used.
 func addMaterialExtensions(glb []byte, exts map[string]map[string]any) ([]byte, error) {
