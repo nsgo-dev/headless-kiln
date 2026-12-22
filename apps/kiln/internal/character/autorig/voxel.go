@@ -1,8 +1,11 @@
 package autorig
 
 import (
+	"cmp"
+	"maps"
 	"math"
 	"runtime"
+	"slices"
 	"sync"
 )
 
@@ -79,11 +82,123 @@ func newGridAlong(m Mesh, res int, longest bool) (g *grid, open bool) {
 		}
 	}
 	// A closed body a few voxels thick holds more inside voxels than a quarter of its shell.
-	if 4*inside >= shell {
-		return g, false
+	open = 4*inside < shell
+	if open {
+		g.solid = g.hidden()
 	}
-	g.solid = g.hidden()
-	return g, true
+	g.bridgeGaps()
+	return g, open
+}
+
+// bridgeGap is the widest gap, in voxels, that bridgeGaps closes between two parts of the solid: 1.25% of the height at DefaultResolution, 2.2 cm on a 1.77 m figure.
+const bridgeGap = 2
+
+// bridgeGaps joins the parts of the solid that a gap of at most bridgeGap empty voxels parts, nearest pairs first, each with a run of face-adjacent voxels from one part's voxel nearest the other to the other's nearest it. A lay figure's segments stand a few millimetres off the ball joints between them, and a figure in parts is fitted and weighted as one body only through the solid: unjoined, the fit took the largest segment for the whole body and left the rest to straight-line weights. Parts farther apart, such as a hat floating above a head or a prop in a hand's grip, stay apart.
+func (g *grid) bridgeGaps() {
+	lab, sizes := g.components(g.solid)
+	if len(sizes) <= 2 {
+		return
+	}
+	// Grow every part into the empty voxels around it, bridgeGap steps deep: own is the part each reached voxel is nearest, src the solid voxel it grew from and depth its step.
+	n := len(g.solid)
+	own := make([]int32, n)
+	src := make([]int32, n)
+	depth := make([]int8, n)
+	var front []int32
+	for v, on := range g.solid {
+		if on {
+			own[v], src[v] = lab[v], int32(v)
+			front = append(front, int32(v))
+		}
+	}
+	for d := int8(1); d <= bridgeGap; d++ {
+		var next []int32
+		for _, v := range front {
+			g.neighbours26(int(v), func(u int, _ float64) {
+				if own[u] == 0 {
+					own[u], src[u], depth[u] = own[v], src[v], d
+					next = append(next, int32(u))
+				}
+			})
+		}
+		front = next
+	}
+	// A pair of parts meets where voxels of each touch; the gap between them there is the sum of their depths.
+	type meet struct {
+		gap  int8
+		a, b int32
+	}
+	best := map[[2]int32]meet{}
+	for v := range n {
+		if own[v] == 0 || depth[v] == 0 {
+			continue
+		}
+		g.neighbours26(v, func(u int, _ float64) {
+			if own[u] == 0 || own[u] == own[v] {
+				return
+			}
+			gap := depth[v] + depth[u]
+			if gap > bridgeGap {
+				return
+			}
+			key := [2]int32{min(own[v], own[u]), max(own[v], own[u])}
+			m := meet{gap, src[v], src[u]}
+			if own[v] > own[u] {
+				m.a, m.b = m.b, m.a
+			}
+			if old, ok := best[key]; !ok || m.gap < old.gap || m.gap == old.gap && (m.a < old.a || m.a == old.a && m.b < old.b) {
+				best[key] = m
+			}
+		})
+	}
+	keys := slices.SortedFunc(maps.Keys(best), func(x, y [2]int32) int {
+		if c := cmp.Compare(best[x].gap, best[y].gap); c != 0 {
+			return c
+		}
+		if c := cmp.Compare(x[0], y[0]); c != 0 {
+			return c
+		}
+		return cmp.Compare(x[1], y[1])
+	})
+	parts := newUnionFind(len(sizes))
+	for _, k := range keys {
+		if parts.find(k[0]) == parts.find(k[1]) {
+			continue
+		}
+		parts.join(k[0], k[1])
+		m := best[k]
+		g.fillRun(int(m.a), int(m.b))
+	}
+}
+
+// fillRun sets solid every voxel of a run from voxel a to voxel b that steps along one axis at a time, so each layer's voxels lie over the layer's below and a fit that follows the body up layer by layer crosses it.
+func (g *grid) fillRun(a, b int) {
+	i, j, k := g.coords(a)
+	bi, bj, bk := g.coords(b)
+	g.solid[a] = true
+	for i != bi || j != bj || k != bk {
+		// Step along the axis with the most left to go.
+		di, dj, dk := bi-i, bj-j, bk-k
+		switch {
+		case abs(dj) >= abs(di) && abs(dj) >= abs(dk):
+			j += sgn(dj)
+		case abs(di) >= abs(dk):
+			i += sgn(di)
+		default:
+			k += sgn(dk)
+		}
+		g.solid[g.idx(i, j, k)] = true
+	}
+}
+
+func sgn(x int) int {
+	switch {
+	case x > 0:
+		return 1
+	case x < 0:
+		return -1
+	}
+	return 0
 }
 
 // hidden returns the surface voxels and every voxel the surface hides from at least four of the six axis directions: the run of voxels from a grid edge to the first surface voxel along a line is seen from that direction.

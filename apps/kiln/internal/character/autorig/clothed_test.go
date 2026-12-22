@@ -82,11 +82,11 @@ func TestHumanoidClothedArmCheck(t *testing.T) {
 	l.Pos = [3]float64{0.1, 0.4, 0.3}
 	fit.lm["handTip.L"] = l
 	fit.warnings = nil
-	fit.checkArm(0, false)
+	fit.checkArm(0, false, false)
 	r := fit.lm["shoulder.R"]
 	r.Pos[1] = 0.95
 	fit.lm["shoulder.R"] = r
-	fit.checkArm(1, false)
+	fit.checkArm(1, false, false)
 	if len(fit.warnings) != 2 {
 		t.Fatalf("warnings %+v, want one per arm", fit.warnings)
 	}
