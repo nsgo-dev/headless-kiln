@@ -180,6 +180,8 @@ type WaveOptions struct {
 	RecalcNormalsSet bool
 	HardAngleDeg     float64
 	HardAngleSet     bool
+	// Span restricts the wave to the vertices within a normalized span of the bounding box along one axis; the zero value moves every vertex.
+	Span authorcore.AxisSpan
 }
 
 func (o *WaveOptions) Normalize() ([3]float64, error) {
@@ -493,12 +495,12 @@ func mwaveRunWork(work []mwavePartWork, dir [3]float64, opts WaveOptions) WaveRe
 			lodStats := mwaveNewStats()
 			st = &lodStats
 		}
-		mwaveApplyPart(&work[wi], origin, dir, opts, st)
+		mwaveApplyPart(&work[wi], origin, dir, bMin, bMax, opts, st)
 	}
 	return stats.report(opts)
 }
 
-func mwaveApplyPart(w *mwavePartWork, origin, dir [3]float64, opts WaveOptions, stats *mwaveStats) {
+func mwaveApplyPart(w *mwavePartWork, origin, dir, bMin, bMax [3]float64, opts WaveOptions, stats *mwaveStats) {
 	n := len(w.origPos)
 	if n == 0 {
 		return
@@ -532,6 +534,9 @@ func mwaveApplyPart(w *mwavePartWork, origin, dir [3]float64, opts WaveOptions, 
 
 	for g := range numGroups {
 		if opts.PinBoundaries && isBoundary[g] {
+			continue
+		}
+		if !opts.Span.Contains(groupPos[g], bMin, bMax) {
 			continue
 		}
 

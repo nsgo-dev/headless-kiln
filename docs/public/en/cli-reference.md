@@ -5579,32 +5579,6 @@ kiln weather [flags]
 | `-wind-tilt degrees` |  | wind or shaft tilt angle in degrees in \[-75, 75\] (defaults per type) |
 | `-with-texture` |  | embed procedural alpha streak/flake/ray PNG texture in the GLB |
 
-## kiln deform
-
-Apply direct Blender-style SimpleDeform and Displace modifiers (bend, taper, twist, inflate, spherify, wave, noise) with recomputed normals and tangents.
-
-```sh
-kiln deform [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-amplitude amplitude` | `0.1` | displacement amplitude in metres for wave and noise |
-| `-angle degrees` |  | angle in degrees for bend (default 45) and twist (default 90) |
-| `-axis axis` | `y` | primary deformation axis: x, y or z |
-| `-crease-angle degrees` | `45` | dihedral angle threshold in degrees (0-180) for recomputing smooth/creased vertex normals |
-| `-factor factor` |  | strength factor for taper (default 0.5; >0 narrows top, \<0 flares), inflate (default 0.1) and spherify (default 1.0 in \[0, 1\]) |
-| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
-| `-frequency frequency` | `1` | spatial frequency in cycles per metre for wave and noise |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-keep-grounded` |  | re-seat the deformed mesh's minimum Y back to its original floor height |
-| `-limits min,max` | `0,1` | normalized min,max span in \[0, 1\] along -axis to restrict deformation |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-\<op>.glb) |
-| `-op operation` |  | deformation operation: bend, taper, twist, inflate, spherify, wave or noise (required) |
-| `-phase radians` |  | phase offset in radians for wave |
-| `-radius radius` |  | target sphere radius in metres for spherify (0 uses the mesh bounding sphere radius) |
-| `-seed seed` | `1` | deterministic RNG seed for noise |
-
 ## kiln mirror
 
 Mirror and bisect-symmetrize a mesh across an axis plane with centerline seam welding, or audit bilateral vertex symmetry.
@@ -6709,6 +6683,9 @@ kiln displace [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-hard-angle degrees` | `60` | dihedral crease angle threshold in degrees (0-180) for -recalc-normals |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-keep-grounded` |  | move the result along Y so its lowest vertex is back at the height the lowest vertex had |
+| `-limit-axis axis` | `y` | axis of -limits: x, y or z |
+| `-limits min,max` | `0,1` | normalized min,max span in \[0, 1\] along -limit-axis of the vertices to displace; the others stay put |
 | `-midlevel value` | `0.5` | neutral height value in \[0, 1\] producing zero displacement (\< carves inward, > pushes outward) |
 | `-noise mode` | `fbm` | procedural 3D noise mode: fbm, ridged, voronoi, wave, cellular or turbulence |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-displace.glb) |
@@ -7099,7 +7076,10 @@ kiln cast [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-hard-angle degrees` | `60` | crease angle threshold in degrees (0-180) when recalculating normals |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-keep-grounded` |  | move the result along Y so its lowest vertex is back at the height the lowest vertex had |
+| `-limit-axis axis` | `y` | axis of -limits: x, y or z |
 | `-limit-radius metres` |  | maximum distance from center in metres for vertices to be affected (0 = unlimited) |
+| `-limits min,max` | `0,1` | normalized min,max span in \[0, 1\] along -limit-axis of the vertices to cast; the others stay put |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-cast.glb) |
 | `-radius radius` |  | target shape radius or cuboid half-extent in metres (0 = auto mean vertex distance from center) |
 | `-recalc-normals` | `true` | recompute smooth/hard-angle unit normals and glTF tangents after deformation |
@@ -7145,6 +7125,9 @@ kiln wave [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-hard-angle degrees` | `60` | dihedral crease angle threshold in degrees (0-180) for -recalc-normals |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-keep-grounded` |  | move the result along Y so its lowest vertex is back at the height the lowest vertex had |
+| `-limit-axis axis` | `y` | axis of -limits: x, y or z |
+| `-limits min,max` | `0,1` | normalized min,max span in \[0, 1\] along -limit-axis of the vertices to move; the others stay put |
 | `-mode mode` | `radial` | wave propagation mode: radial, linear, gerstner or crossed (two linear waves at right angles) |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-wave.glb) |
 | `-origin x,y,z` |  | optional wave source x,y,z in metres (default mesh bounding-box center) |
@@ -7328,7 +7311,7 @@ kiln starship [flags]
 
 ## kiln bend
 
-Deform meshes with a Blender Simple Deform modifier (bend, twist, taper, or stretch) with axis limits, axis locks, progression curves, and normal recomputation.
+Deform meshes with a Blender Simple Deform modifier (bend, twist, taper, or stretch) or a shear, with axis limits, axis locks, progression curves, and normal recomputation.
 
 ```sh
 kiln bend [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
@@ -7336,22 +7319,24 @@ kiln bend [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-angle angle` | `45` | total bend or twist angle in degrees (used by bend and twist) |
+| `-angle angle` | `45` | total bend or twist angle in degrees (used by bend and twist); in -mode shear, when set, the shear angle within (-85, 85) that replaces -factor with its tangent |
 | `-axis axis` | `y` | primary deformation axis: y, x or z |
 | `-bend-axis axis` |  | transverse axis the mesh curves toward in -mode bend: x, y or z, other than -axis (default x, or y for -axis x) |
 | `-curve curve` | `linear` | progression curve of -mode twist and taper along the span: linear, smooth, quadratic or bulge |
-| `-factor factor` | `0.5` | deformation factor (used by taper and stretch) |
+| `-factor factor` | `0.5` | deformation factor (used by taper and stretch, and by shear as the slope: metres along -shear-axis per metre along -axis) |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-hard-angle degrees` | `60` | dihedral crease angle threshold in degrees (0-180) for -recalc-normals |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-keep-grounded` |  | move the result along Y so its lowest vertex is back at the height the lowest vertex had |
 | `-limits min,max` | `0,1` | normalized min,max span in \[0, 1\] along -axis to clamp deformation |
 | `-lock-x` |  | lock X-axis scaling during taper and stretch |
 | `-lock-y` |  | lock Y-axis scaling during taper and stretch |
 | `-lock-z` |  | lock Z-axis scaling during taper and stretch |
-| `-mode mode` | `bend` | Simple Deform mode: bend, twist, taper or stretch |
+| `-mode mode` | `bend` | Simple Deform mode: bend, twist, taper, stretch or shear |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-bend.glb) |
-| `-pivot centre` | `center` | transverse centre to bend, twist and scale around: center (bounding box) or origin (world) |
+| `-pivot centre` | `center` | transverse centre to bend, twist and scale around: center (bounding box) or origin (world); in -mode shear the plane along -axis that stays put: center (middle of -limits), origin or min (lower limit) |
 | `-recalc-normals` | `true` | recompute unit normals and glTF tangents after deformation |
+| `-shear-axis axis` |  | axis the mesh slides along in -mode shear: x, y or z, other than -axis (default x, or y for -axis x) |
 
 ## kiln animmirror
 

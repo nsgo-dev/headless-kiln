@@ -1,19 +1,16 @@
-package meshi
+package clitests4
 
 import (
-	"bytes"
-	"encoding/json"
 	"math"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clipose"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
-	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/marina/scenemarina"
-	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
-	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -87,24 +84,12 @@ func TestMeshInflateCLIOperations(t *testing.T) {
 	outPath := filepath.Join(dir, "armor-inflated.glb")
 	minfWriteTestCubeGLB(t, inPath)
 
-	var stdout, stderr bytes.Buffer
-	if code := Run([]string{
-		"meshinflate", inPath,
-		"-amount", "0.05",
-		"-even",
-		"-axes", "xyz",
-		"-lock-base",
-		"-recompute-normals",
-		"-json",
-		"-o", outPath,
-	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshinflate exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+	code, stdout, stderr := clitest1.RunCapture(t, "meshinflate", inPath, "-amount", "0.05", "-even", "-axes", "xyz", "-lock-base", "-recompute-normals", "-json", "-o", outPath)
+	if code != clicore.ExitOK {
+		t.Fatalf("meshinflate exit %d, stderr=%s stdout=%s", code, stderr, stdout)
 	}
-
-	var doc minfResult
-	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
-		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
-	}
+	var doc clipose.MeshinflateResult
+	clitest1.DecodeOne(t, stdout, &doc)
 	if !doc.OK || doc.Command != "meshinflate" || doc.Output != outPath ||
 		doc.PrimitivesProcessed != 1 || doc.VerticesProcessed != 36 || doc.UniquePositions != 8 ||
 		doc.VerticesLocked != 18 || !doc.EvenOffset || doc.Axes != "xyz" ||
@@ -131,19 +116,12 @@ func TestMeshInflateCLIOperations(t *testing.T) {
 
 	// Plain text run with negative shrink on xz axes.
 	outShrink := filepath.Join(dir, "armor-shrunk.glb")
-	stdout.Reset()
-	stderr.Reset()
-	if code := Run([]string{
-		"meshinflate", inPath,
-		"-amount", "-0.04",
-		"-axes", "xz",
-		"-clamp", "0.05",
-		"-o", outShrink,
-	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("meshinflate plain exit %d, stderr=%s", code, stderr.String())
+	code, stdout, stderr = clitest1.RunCapture(t, "meshinflate", inPath, "-amount", "-0.04", "-axes", "xz", "-clamp", "0.05", "-o", outShrink)
+	if code != clicore.ExitOK {
+		t.Fatalf("meshinflate plain exit %d, stderr=%s", code, stderr)
 	}
-	if !strings.Contains(stdout.String(), outShrink) || !strings.Contains(stdout.String(), "axes=xz") {
-		t.Fatalf("unexpected plain stdout: %q", stdout.String())
+	if !strings.Contains(stdout, outShrink) || !strings.Contains(stdout, "axes=xz") {
+		t.Fatalf("unexpected plain stdout: %q", stdout)
 	}
 }
 
@@ -165,9 +143,8 @@ func TestMeshInflateCLIUsageErrors(t *testing.T) {
 	}
 
 	for _, args := range cases {
-		var stdout, stderr bytes.Buffer
-		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {
-			t.Fatalf("args %v: got exit %d, want ExitUsage (%d); stderr=%s", args, code, ExitUsage, stderr.String())
+		if code, _, stderr := clitest1.RunCapture(t, args...); code != clicore.ExitUsage {
+			t.Fatalf("args %v: got exit %d, want ExitUsage (%d); stderr=%s", args, code, clicore.ExitUsage, stderr)
 		}
 	}
 }

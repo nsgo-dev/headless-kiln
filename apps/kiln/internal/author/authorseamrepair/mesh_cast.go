@@ -144,6 +144,8 @@ type CastOptions struct {
 	RecalcNormals bool
 	HardAngleDeg  float64
 	HardAngleSet  bool
+	// Span restricts the cast to the vertices within a normalized span of the bounding box along one axis; the zero value casts every vertex.
+	Span authorcore.AxisSpan
 }
 
 // DefaultCastOptions returns the default Cast modifier options.
@@ -399,7 +401,10 @@ func mcastRunWork(work []mcastPartWork, opts CastOptions, axisMask [3]bool) Cast
 	for wi := range work {
 		w := &work[wi]
 		for i, op := range w.origPos {
-			np := mcastDeformVertex(op, center, targetRadius, opts, axisMask)
+			np := op
+			if opts.Span.Contains(op, beforeMin, beforeMax) {
+				np = mcastDeformVertex(op, center, targetRadius, opts, axisMask)
+			}
 
 			if w.lod == nil {
 				dx, dy, dz := np[0]-op[0], np[1]-op[1], np[2]-op[2]

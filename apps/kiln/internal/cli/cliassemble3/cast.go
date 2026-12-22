@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
@@ -37,6 +38,8 @@ type CastResult struct {
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
 	authorseamrepair.CastReport
+	// GroundOffsetY is how far -keep-grounded moved the result along Y, in metres.
+	GroundOffsetY float64 `json:"groundOffsetY,omitempty"`
 }
 
 func defineCast(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
@@ -51,6 +54,9 @@ func defineCast(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		centerStr     string
 		recalcNormals bool
 		hardAngle     float64
+		limitsStr     string
+		limitAxisStr  string
+		keepGrounded  bool
 		asJSON        bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+clibakemaps.MeshFormatExts+" (default out/<name>-cast.glb)")
@@ -64,6 +70,9 @@ func defineCast(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.StringVar(&centerStr, "center", "bounds", "cast `center`: bounds (the mesh bounding-box centre), centroid (the mean of its distinct vertex positions), origin, or an x,y,z point in metres")
 	fs.BoolVar(&recalcNormals, "recalc-normals", true, "recompute smooth/hard-angle unit normals and glTF tangents after deformation")
 	fs.Float64Var(&hardAngle, "hard-angle", authorseamrepair.DefaultCastHardAngleDeg, "crease angle threshold in `degrees` (0-180) when recalculating normals")
+	fs.StringVar(&limitsStr, "limits", "0,1", "normalized `min,max` span in [0, 1] along -limit-axis of the vertices to cast; the others stay put")
+	fs.StringVar(&limitAxisStr, "limit-axis", "y", "`axis` of -limits: x, y or z")
+	fs.BoolVar(&keepGrounded, "keep-grounded", false, "move the result along Y so its lowest vertex is back at the height the lowest vertex had")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -97,6 +106,10 @@ func defineCast(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		if math.IsNaN(hardAngle) || math.IsInf(hardAngle, 0) || hardAngle < 0 || hardAngle > 180 {
 			return clicore.Usagef("-hard-angle must be in [0, 180], got %v", hardAngle)
 		}
+		span, err := authorcore.ParseAxisSpan(limitAxisStr, limitsStr)
+		if err != nil {
+			return clicore.Usagef("-limits and -limit-axis: %v", err)
+		}
 
 		inPath := args[0]
 		stem := strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath))
@@ -126,6 +139,7 @@ func defineCast(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
 
+		floorY, grounded := authorseamrepair.BuiltMinY(sc.Built)
 		rep, err := authorseamrepair.CastBuilt(sc.Built, authorseamrepair.CastOptions{
 			Shape:         shape,
 			Factor:        factor,
@@ -140,11 +154,17 @@ func defineCast(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			RecalcNormals: recalcNormals,
 			HardAngleDeg:  hardAngle,
 			HardAngleSet:  true,
+			Span:          span,
 		})
 		if err != nil {
 			return err
 		}
 		doc.CastReport = rep
+		if keepGrounded && grounded {
+			doc.GroundOffsetY = authorseamrepair.GroundBuilt(sc.Built, floorY)
+			doc.Bounds.Min[1] += doc.GroundOffsetY
+			doc.Bounds.Max[1] += doc.GroundOffsetY
+		}
 
 		var outBytes []byte
 		var sidecars []sceneexportmesh.MeshFile

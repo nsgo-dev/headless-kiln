@@ -29,7 +29,7 @@ const (
 	sdefAngleRadEps = 1e-9
 )
 
-// BendMode selects one of Blender's four Simple Deform modifier modes.
+// BendMode selects one of Blender's four Simple Deform modifier modes, or a linear shear.
 type BendMode string
 
 const (
@@ -37,6 +37,8 @@ const (
 	BendModeTwist   BendMode = "twist"
 	BendModeTaper   BendMode = "taper"
 	BendModeStretch BendMode = "stretch"
+	// BendModeShear slides each vertex along the shear axis by Factor times its distance along Axis from the pivot plane, clamped to the limits.
+	BendModeShear BendMode = "shear"
 )
 
 // ParseBendMode validates a Simple Deform mode name.
@@ -50,8 +52,10 @@ func ParseBendMode(s string) (BendMode, error) {
 		return BendModeTaper, nil
 	case BendModeStretch:
 		return BendModeStretch, nil
+	case BendModeShear:
+		return BendModeShear, nil
 	default:
-		return "", fmt.Errorf("unknown bend mode %q (want bend, twist, taper or stretch)", s)
+		return "", fmt.Errorf("unknown bend mode %q (want bend, twist, taper, stretch or shear)", s)
 	}
 }
 
@@ -128,14 +132,16 @@ func ParseBendCurve(s string) (BendCurve, error) {
 	}
 }
 
-// BendPivot selects the transverse centre the modes bend, twist and scale around.
+// BendPivot selects the transverse centre the modes bend, twist and scale around, or the plane along the axis that shear mode leaves in place.
 type BendPivot string
 
 const (
-	// BendPivotCenter deforms around the bounding-box centre of the visible geometry.
+	// BendPivotCenter deforms around the bounding-box centre of the visible geometry; shear mode leaves the middle of the limits in place.
 	BendPivotCenter BendPivot = "center"
 	// BendPivotOrigin deforms around the world origin.
 	BendPivotOrigin BendPivot = "origin"
+	// BendPivotMin leaves the lower limit in place in shear mode.
+	BendPivotMin BendPivot = "min"
 )
 
 // ParseBendPivot validates a pivot name; empty is center.
@@ -145,8 +151,10 @@ func ParseBendPivot(s string) (BendPivot, error) {
 		return BendPivotCenter, nil
 	case BendPivotOrigin:
 		return BendPivotOrigin, nil
+	case BendPivotMin:
+		return BendPivotMin, nil
 	default:
-		return "", fmt.Errorf("unknown bend pivot %q (want center or origin)", s)
+		return "", fmt.Errorf("unknown bend pivot %q (want center, origin or min)", s)
 	}
 }
 
@@ -156,6 +164,8 @@ type BendOptions struct {
 	Axis BendAxis
 	// BendAxis is the transverse axis the mesh curves toward in bend mode; empty picks x for -axis y or z and y for -axis x.
 	BendAxis BendAxis
+	// ShearAxis is the axis vertices slide along in shear mode; empty picks x for -axis y or z and y for -axis x.
+	ShearAxis BendAxis
 	// Curve shapes the progression of twist and taper along the active span; empty is linear.
 	Curve BendCurve
 	// Pivot is the transverse centre of the deformation; empty is the bounding-box centre.
@@ -205,6 +215,22 @@ func (o *BendOptions) Normalize() error {
 		o.BendAxis = ""
 	}
 
+	if strings.TrimSpace(string(o.ShearAxis)) != "" {
+		shearAxis, err := ParseBendAxis(string(o.ShearAxis))
+		if err != nil {
+			return fmt.Errorf("bend: shear-axis: %w", err)
+		}
+		if o.Mode != BendModeShear {
+			return fmt.Errorf("bend: shear-axis applies to shear mode, not %s", o.Mode)
+		}
+		if shearAxis == o.Axis {
+			return fmt.Errorf("bend: shear-axis %q must differ from axis %q", shearAxis, o.Axis)
+		}
+		o.ShearAxis = shearAxis
+	} else {
+		o.ShearAxis = ""
+	}
+
 	curve, err := ParseBendCurve(string(o.Curve))
 	if err != nil {
 		return fmt.Errorf("bend: %w", err)
@@ -217,6 +243,9 @@ func (o *BendOptions) Normalize() error {
 	pivot, err := ParseBendPivot(string(o.Pivot))
 	if err != nil {
 		return fmt.Errorf("bend: %w", err)
+	}
+	if pivot == BendPivotMin && o.Mode != BendModeShear {
+		return fmt.Errorf("bend: pivot min applies to shear mode, not %s", o.Mode)
 	}
 	o.Pivot = pivot
 
@@ -271,6 +300,8 @@ type BendReport struct {
 	Axis BendAxis `json:"axis"`
 	// BendAxis is the axis the mesh curved toward, when it was chosen explicitly.
 	BendAxis BendAxis `json:"bendAxis,omitempty"`
+	// ShearAxis is the axis the mesh slid along in shear mode, when it was chosen explicitly.
+	ShearAxis BendAxis `json:"shearAxis,omitempty"`
 	// Curve is the twist or taper progression curve, when it is not linear.
 	Curve BendCurve `json:"curve,omitempty"`
 	// Pivot is the deformation centre, when it is not the bounding-box centre.
@@ -303,15 +334,16 @@ func BendMesh(m render3d.Mesh, opts BendOptions) (render3d.Mesh, BendReport, err
 	}
 	if len(m.Positions) == 0 {
 		return m, BendReport{
-			Mode:     opts.Mode,
-			Axis:     opts.Axis,
-			BendAxis: opts.BendAxis,
-			Curve:    sdefReportCurve(opts.Curve),
-			Pivot:    sdefReportPivot(opts.Pivot),
-			AngleDeg: opts.AngleDeg,
-			Factor:   opts.Factor,
-			LimitMin: opts.LimitMin,
-			LimitMax: opts.LimitMax,
+			Mode:      opts.Mode,
+			Axis:      opts.Axis,
+			BendAxis:  opts.BendAxis,
+			ShearAxis: opts.ShearAxis,
+			Curve:     sdefReportCurve(opts.Curve),
+			Pivot:     sdefReportPivot(opts.Pivot),
+			AngleDeg:  opts.AngleDeg,
+			Factor:    opts.Factor,
+			LimitMin:  opts.LimitMin,
+			LimitMax:  opts.LimitMax,
 		}, nil
 	}
 	part := scenemodel.Part{Mesh: m}
@@ -421,7 +453,7 @@ func sdefRunWork(work []sdefPartWork, opts BendOptions) BendReport {
 		0.5 * (beforeMin[1] + beforeMax[1]),
 		0.5 * (beforeMin[2] + beforeMax[2]),
 	}
-	if opts.Pivot == BendPivotOrigin {
+	if opts.Pivot == BendPivotOrigin || opts.Pivot == BendPivotMin {
 		center = [3]float64{}
 	}
 
@@ -438,6 +470,7 @@ func sdefRunWork(work []sdefPartWork, opts BendOptions) BendReport {
 		Mode:          opts.Mode,
 		Axis:          opts.Axis,
 		BendAxis:      opts.BendAxis,
+		ShearAxis:     opts.ShearAxis,
 		Curve:         sdefReportCurve(opts.Curve),
 		Pivot:         sdefReportPivot(opts.Pivot),
 		AngleDeg:      opts.AngleDeg,
@@ -505,6 +538,9 @@ func sdefDeformVertex(p, bMin, bMax, center [3]float64, opts BendOptions) [3]flo
 	if opts.BendAxis != "" {
 		b, _, _ = sdefAxisIndices(opts.BendAxis)
 		c = 3 - a - b
+	}
+	if opts.ShearAxis != "" {
+		b, _, _ = sdefAxisIndices(opts.ShearAxis)
 	}
 	span := bMax[a] - bMin[a]
 	if span < sdefAxisSpanEps {
@@ -593,6 +629,19 @@ func sdefDeformVertex(p, bMin, bMax, center [3]float64, opts BendOptions) [3]flo
 		}
 		// Vertices beyond the upper limit translate rigidly with the stretched active span.
 		out[a] = s0 + activeLen*(1.0+opts.Factor) + (p[a] - s1)
+		return out
+
+	case BendModeShear:
+		// The pivot plane along the axis stays put; vertices outside the limits move with the nearest limit.
+		pivotA := 0.5 * (s0 + s1)
+		switch opts.Pivot {
+		case BendPivotMin:
+			pivotA = s0
+		case BendPivotOrigin:
+			pivotA = 0
+		}
+		out := p
+		out[b] += opts.Factor * (math.Min(math.Max(p[a], s0), s1) - pivotA)
 		return out
 
 	default:
