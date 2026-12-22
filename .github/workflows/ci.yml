@@ -31,7 +31,7 @@ jobs:
       - name: Changelog fragments
         # The same parser the Release workflow runs; without tags it plans from v0.0.0, which does not matter here.
         run: python3 .github/scripts/release-plan.py auto "" "$RUNNER_TEMP/release-plan"
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: apps/kiln/go.mod
           cache: false
@@ -117,7 +117,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # setup-go's own cache is keyed on go.sum alone and is never saved again once that key exists, so the build cache froze at the last go.sum change while the code kept growing, and the macOS leg went from about 11 minutes to nearly 4 hours. This cache takes a new key on every push to main and restores the newest one.
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: apps/kiln/go.mod
           cache: false
