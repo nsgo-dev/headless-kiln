@@ -1,5 +1,7 @@
 package blendfunc
 
+// Products are rounded explicitly (float32(...)) so Go never fuses them into a following add; see the package comment.
+
 // Vec2 is a float32 2D vector.
 type Vec2 struct{ X, Y float32 }
 
@@ -15,10 +17,14 @@ type Color struct{ R, G, B, A float32 }
 // RGB returns the colour's first three channels.
 func (c Color) RGB() Vec3 { return Vec3{c.R, c.G, c.B} }
 
-func (a Vec3) Add(b Vec3) Vec3      { return Vec3{a.X + b.X, a.Y + b.Y, a.Z + b.Z} }
-func (a Vec3) Sub(b Vec3) Vec3      { return Vec3{a.X - b.X, a.Y - b.Y, a.Z - b.Z} }
-func (a Vec3) Mul(b Vec3) Vec3      { return Vec3{a.X * b.X, a.Y * b.Y, a.Z * b.Z} }
-func (a Vec3) Scale(s float32) Vec3 { return Vec3{a.X * s, a.Y * s, a.Z * s} }
+func (a Vec3) Add(b Vec3) Vec3 { return Vec3{a.X + b.X, a.Y + b.Y, a.Z + b.Z} }
+func (a Vec3) Sub(b Vec3) Vec3 { return Vec3{a.X - b.X, a.Y - b.Y, a.Z - b.Z} }
+func (a Vec3) Mul(b Vec3) Vec3 {
+	return Vec3{float32(a.X * b.X), float32(a.Y * b.Y), float32(a.Z * b.Z)}
+}
+func (a Vec3) Scale(s float32) Vec3 {
+	return Vec3{float32(a.X * s), float32(a.Y * s), float32(a.Z * s)}
+}
 func (a Vec3) Dot(b Vec3) float32   { return float32(a.X*b.X) + float32(a.Y*b.Y) + float32(a.Z*b.Z) }
 func (a Vec3) Len() float32         { return sqrtf(a.Dot(a)) }
 func (a Vec3) Neg() Vec3            { return Vec3{-a.X, -a.Y, -a.Z} }
@@ -63,7 +69,7 @@ func pt4(v Vec3, w float32) pt { return pt{v: [4]float32{v.X, v.Y, v.Z, w}, n: 4
 
 func (p pt) scale(s float32) pt {
 	for i := 0; i < p.n; i++ {
-		p.v[i] *= s
+		p.v[i] = float32(p.v[i] * s)
 	}
 	return p
 }
