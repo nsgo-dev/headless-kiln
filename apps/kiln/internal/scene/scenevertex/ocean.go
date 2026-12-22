@@ -16,7 +16,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// Tessendorf FFT ocean after Blender's Ocean modifier (intern/ocean): a seeded wave spectrum on a periodic grid of wavenumbers, advanced in time by the depth-aware dispersion relation and turned into height, choppy horizontal displacement, slopes and the displacement Jacobian by inverse FFTs. Unlike kiln water's handful of Gerstner waves, every grid wavenumber carries energy, and the grid's period makes every output tile exactly.
+// FFT ocean after Tessendorf's "Simulating Ocean Water" (2001), with the options of Blender's Ocean modifier as its manual describes them: a seeded wave spectrum on a periodic grid of wavenumbers, advanced in time by the depth-aware dispersion relation and turned into height, choppy horizontal displacement, slopes and the displacement Jacobian by inverse FFTs. Unlike kiln water's handful of Gerstner waves, every grid wavenumber carries energy, and the grid's period makes every output tile exactly.
 
 // OceanSpectrum names the wave spectrum the ocean is seeded from.
 type OceanSpectrum string
@@ -156,7 +156,64 @@ type Ocean struct {
 	bufs       [4][]complex128
 }
 
-
+// NewOcean seeds an ocean from opts. Each wavenumber k = 2*pi*(mx, mz)/SpatialSize of the grid gets a complex Gaussian amplitude whose expected power is the directional spectrum F(k) * D(theta) / k over the grid cell's area, halved because h(k) and the conjugate of h(-k) both carry it, so the height variance equals the integral of the spectrum the grid resolves; D spreads the omnidirectional spectrum over directions with oceanDirection, normalized to integrate to one. Angular frequencies follow the finite-depth dispersion relation w^2 = g k tanh(k depth) (as Blender's ocean also does, see TestOceanDispersionMatchesBlender). The constant and Nyquist wavenumbers stay at rest, so every field is real and mean-free.
+func NewOcean(opts OceanOptions) (*Ocean, error) {
+	if err := opts.Validate(); err != nil {
+		return nil, fmt.Errorf("ocean: %w", err)
+	}
+	n := opts.Resolution
+	fft, err := newOceanFFT(n)
+	if err != nil {
+		return nil, fmt.Errorf("ocean: %w", err)
+	}
+	o := &Ocean{
+		opts: opts, n: n, fft: fft,
+		h0: make([]complex128, n*n), neg: make([]int, n*n), omega: make([]float64, n*n),
+		kx: make([]float64, n*n), kz: make([]float64, n*n), kk: make([]float64, n*n),
+	}
+	for b := range o.bufs {
+		o.bufs[b] = make([]complex128, n*n)
+	}
+	dk := 2 * math.Pi / opts.SpatialSize
+	windX, windZ := math.Cos(opts.WaveDirection), math.Sin(opts.WaveDirection)
+	dirNorm := oceanDirectionNorm(opts.WaveAlignment, opts.Damping)
+	loopStep := 0.0
+	if opts.LoopPeriod > 0 {
+		loopStep = 2 * math.Pi / opts.LoopPeriod
+	}
+	for j := range n {
+		mz := oceanCycles(j, n)
+		for i := range n {
+			mx := oceanCycles(i, n)
+			idx := j*n + i
+			o.neg[idx] = ((n-j)%n)*n + (n-i)%n
+			kx, kz := dk*float64(mx), dk*float64(mz)
+			k := math.Hypot(kx, kz)
+			o.kx[idx], o.kz[idx], o.kk[idx] = kx, kz, k
+			if k == 0 {
+				continue
+			}
+			w := math.Sqrt(oceanGravity * k * math.Tanh(k*opts.Depth))
+			if loopStep > 0 {
+				w = max(1, math.Round(w/loopStep)) * loopStep
+			}
+			o.omega[idx] = w
+			if mx == -n/2 || mz == -n/2 {
+				continue
+			}
+			// Evaluate pairs h0(k) with exp(i(k.x + wt)), a wave travelling along -k.
+			cosTravel := -(kx*windX + kz*windZ) / k
+			psi := o.spectrum(k) * oceanDirection(cosTravel, opts.WaveAlignment, opts.Damping) / (dirNorm * 2 * math.Pi * k)
+			amp := opts.WaveScale * math.Sqrt(psi*dk*dk/4)
+			if amp == 0 || math.IsNaN(amp) {
+				continue
+			}
+			g1, g2 := oceanGaussPair(opts.Seed, mx, mz)
+			o.h0[idx] = complex(g1*amp, g2*amp)
+		}
+	}
+	return o, nil
+}
 
 // oceanCycles maps FFT index m to its signed cycles per tile in [-n/2, n/2).
 func oceanCycles(m, n int) int {
@@ -210,7 +267,14 @@ func (o *Ocean) spectrum(k float64) float64 {
 	return f
 }
 
-
+// oceanDirection is the share of spectral energy kept by a wave travelling at angle theta to the wind, given cos(theta): |cos(theta)|^alignment, so alignment 0 spreads waves evenly over all directions and larger values gather them along the wind's axis, times 1 - damping for waves travelling against the wind, which the Blender manual describes as damping out the inter-reflected waves.
+func oceanDirection(cosTheta, alignment, damping float64) float64 {
+	d := math.Pow(math.Abs(cosTheta), alignment)
+	if cosTheta < 0 {
+		d *= 1 - damping
+	}
+	return d
+}
 
 // oceanDirectionNorm is the mean of oceanDirection over all angles, so alignment and damping shape the waves without draining their energy.
 func oceanDirectionNorm(alignment, damping float64) float64 {

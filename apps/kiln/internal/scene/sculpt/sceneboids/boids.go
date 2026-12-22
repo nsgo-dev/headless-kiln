@@ -16,7 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
-// Boid rule names, in the order Blender lists them in a boid brain.
+// Boid rule names, after the rules the Blender manual lists for a boid brain.
 const (
 	BoidRuleGoal           = "goal"
 	BoidRuleAvoid          = "avoid"
@@ -27,7 +27,7 @@ const (
 	BoidRuleAverageSpeed   = "average_speed"
 )
 
-// Boid rule evaluation modes, Blender's ruleset types.
+// Boid rule evaluation modes, after the manual's Rule Evaluation choices: average, random and fuzzy.
 const (
 	BoidEvalFuzzy   = "fuzzy"
 	BoidEvalRandom  = "random"
@@ -229,7 +229,7 @@ type boidSim struct {
 	decisions map[string]int
 }
 
-// SimulateBoids bakes Blender-style boid particle physics: every step each boid's brain evaluates its ordered rules from the previous state (fuzzy, random or average, as Blender's ruleset types), and its body turns toward the wanted velocity no faster than MaxAngVel and changes speed no faster than MaxAcc. A world, when given, is avoided by look-ahead raycasts and stops any move that would cross its surface, and Height is kept above its surface below each boid. Boids fly only: there are no ground or land states.
+// SimulateBoids bakes Blender-style boid particle physics: every step each boid's brain evaluates its ordered rules from the previous state (fuzzy, random or average, as the manual's Rule Evaluation describes), and its body turns toward the wanted velocity no faster than MaxAngVel and changes speed no faster than MaxAcc. A world, when given, is avoided by look-ahead raycasts and stops any move that would cross its surface, and Height is kept above its surface below each boid. Boids fly only: there are no ground or land states.
 func SimulateBoids(world *sceneclothedit1.Scene, opts BoidOptions) (*BoidResult, error) {
 	if err := ValidateBoidOptions(&opts); err != nil {
 		return nil, err
@@ -499,7 +499,7 @@ func (s *boidSim) rule(name string, i int, t float64) ([3]float64, bool) {
 		if scenesculpt.Norm3(push) == 0 {
 			return v, false
 		}
-		// As Blender's rule_separate: straight away from the crowding at full speed.
+		// Straight away from the crowding at full speed.
 		pd, _ := boidDir(push)
 		return scenesculpt.Scale3(pd, o.MaxSpeed), true
 
@@ -601,7 +601,68 @@ func (s *boidSim) rule(name string, i int, t float64) ([3]float64, bool) {
 	return v, false
 }
 
-
+// brain returns the velocity boid i wants at time t from its rules, read in their listed order, and counts the rules that decided it. Following the manual's Rule Evaluation: average takes the weighted mean of the velocities the applicable rules want; random picks one applicable rule with probability proportional to its weight; fuzzy takes the first rule whose weighted steering (the change of velocity it asks for, relative to MaxSpeed) exceeds Fuzziness, and when none does, blends the applicable rules by weight as average does. In random and fuzzy modes a rule's weight is the share of its steering applied. A boid no rule applies to keeps its velocity.
+func (s *boidSim) brain(i int, t float64) [3]float64 {
+	o := s.opts
+	v := s.vel[i]
+	type want struct {
+		name string
+		w    float64
+		vel  [3]float64
+	}
+	var applicable []want
+	for _, r := range o.Rules {
+		if r.Weight <= 0 {
+			continue
+		}
+		if wv, ok := s.rule(r.Rule, i, t); ok {
+			applicable = append(applicable, want{r.Rule, r.Weight, wv})
+		}
+	}
+	if len(applicable) == 0 {
+		return v
+	}
+	steer := func(a want) [3]float64 {
+		return scenecore1.Add3(v, scenesculpt.Scale3(scenecore3.Sub3(a.vel, v), a.w))
+	}
+	blend := func() [3]float64 {
+		var sum [3]float64
+		var total float64
+		for _, a := range applicable {
+			sum = scenecore1.Add3(sum, scenesculpt.Scale3(a.vel, a.w))
+			total += a.w
+			s.decisions[a.name]++
+		}
+		return scenesculpt.Scale3(sum, 1/total)
+	}
+	switch o.Eval {
+	case BoidEvalAverage:
+		return blend()
+	case BoidEvalRandom:
+		var total float64
+		for _, a := range applicable {
+			total += a.w
+		}
+		pick := s.rng.Float64() * total
+		chosen := applicable[len(applicable)-1]
+		for _, a := range applicable {
+			if pick < a.w {
+				chosen = a
+				break
+			}
+			pick -= a.w
+		}
+		s.decisions[chosen.name]++
+		return steer(chosen)
+	}
+	for _, a := range applicable {
+		if a.w*scenesculpt.Norm3(scenecore3.Sub3(a.vel, v)) > o.Fuzziness*o.MaxSpeed {
+			s.decisions[a.name]++
+			return steer(a)
+		}
+	}
+	return blend()
+}
 
 // turn rotates the unit vector from toward the unit vector to by at most maxAngle radians.
 func boidTurn(from, to [3]float64, maxAngle float64) [3]float64 {
