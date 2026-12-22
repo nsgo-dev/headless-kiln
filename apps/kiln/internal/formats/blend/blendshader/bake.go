@@ -550,7 +550,26 @@ func (s *Shader) bake(surf *Surface, w, h int, varying [numChannels]bool, pass [
 	return b
 }
 
-
+// tangentNormal writes the world-space shading normal n into dst in the tangent space of the render UV map at p: the components c for which the Normal Map node, normalize(c.x*T + c.y*B + c.z*N) in object space with B = sign * cross(N, T), gives n back. T and N are the unnormalised interpolated tangent and the object-space normal the node builds on, so the bake is the exact inverse of how the map is read, as MikkTSpace's notes (mikktspace.h, Morten S. Mikkelsen, zlib licence) ask of a baker: the inverse of the frame comes from its cofactor rows. Without a tangent dst is the unperturbed (0, 0, 1).
+func tangentNormal(p *point, n vec, dst []float32) {
+	dst[0], dst[1], dst[2] = 0, 0, 1
+	if p.s == nil || len(p.tan) == 0 || isZero(p.tan[0]) {
+		return
+	}
+	t, nrm := p.tan[0], p.Nsmooth
+	b := nrm.Cross(t).Scale(p.tsign[0])
+	r0, r1, r2 := b.Cross(nrm), nrm.Cross(t), t.Cross(b)
+	det := t.Dot(r0)
+	if det == 0 {
+		return
+	}
+	v := p.s.toObject(xformNormal, n)
+	c := safeNormalize(vec{X: v.Dot(r0), Y: v.Dot(r1), Z: v.Dot(r2)}.Scale(1 / det))
+	if isZero(c) || !finite(c) {
+		return
+	}
+	dst[0], dst[1], dst[2] = c.X, c.Y, c.Z
+}
 
 // rasterize finds, for each texel whose centre a triangle covers in the render UV map, the last such triangle and the barycentric coordinates there, as Blender's bake fills its pixels.
 func rasterize(sf *surface, w, h int, refs []texelRef) {

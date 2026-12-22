@@ -75,7 +75,22 @@ func decodePacked(img *blend.Image) (image.Image, error) {
 	return pix, err
 }
 
-
+// testTangents gives Surface.Tangents what the importer gives it: NSGo Game's MikkTSpace over the triangles, each corner its own vertex so every corner keeps its own frame.
+func testTangents(positions, normals [][3]float32, uvs [][2]float32) [][4]float32 {
+	m := render3d.Mesh{Positions: make([]math3d.Vec3, len(positions)), Normals: make([]math3d.Vec3, len(positions)), UVs: make([]math3d.Vec2, len(positions))}
+	for i := range positions {
+		p, n := positions[i], normals[i]
+		m.Positions[i], m.Normals[i], m.UVs[i] = math3d.Vec3{X: p[0], Y: p[1], Z: p[2]}, math3d.Vec3{X: n[0], Y: n[1], Z: n[2]}, math3d.Vec2{X: uvs[i][0], Y: uvs[i][1]}
+	}
+	if m.GenerateMikkTSpaceTangents() != nil {
+		return nil
+	}
+	out := make([][4]float32, len(m.Tangents))
+	for i, t := range m.Tangents {
+		out[i] = [4]float32{t.X, t.Y, t.Z, t.W}
+	}
+	return out
+}
 
 func encodeSRGB(v float32) float32 {
 	v = clamp01(v)

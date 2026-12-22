@@ -1,6 +1,8 @@
 # Builds testdata/shader_b52.blend, one object per case with a material of shader nodes, and testdata/golden.json.gz, what Cycles bakes from each, with the Blender that runs it, so they can be made again:
 #
-#   timeout 600 Blender -b --factory-startup --python make_fixtures.py -- <testdata dir>
+#   timeout 600 Blender -b --factory-startup --python make_fixtures.py -- <testdata dir> [--only case,case]
+#
+# With --only, the .blend is still built whole but only the named cases are baked; every other case keeps its entry from the golden already in the directory, so adding a case leaves the others' goldens as they were.
 #
 # Every case's material feeds a Principled BSDF (or a mix of shaders) from the nodes under test. For each linked Principled input the golden holds Cycles' EMIT bake of a copy of the material whose output is an emission of what feeds that input, so the value kiln reads for the input is checked texel by texel; a case may also record a tangent-space NORMAL bake of the material itself, an EMIT bake of its own emission, or, for a mix with transparency, EMIT bakes of the mix with its BSDF turned into an emission of its base colour and of white, which give the base colour times alpha and the alpha. Images are generated here and packed into the file.
 import bpy
@@ -12,7 +14,9 @@ import sys
 
 from mathutils import Vector
 
-OUT = sys.argv[sys.argv.index("--") + 1]
+ARGS = sys.argv[sys.argv.index("--") + 1 :]
+OUT = ARGS[0]
+ONLY = set(ARGS[ARGS.index("--only") + 1].split(",")) if "--only" in ARGS else None
 
 
 def reset():
@@ -94,6 +98,38 @@ def cube(name, loc=(0, 0, 0)):
     bpy.ops.mesh.primitive_cube_add(size=2, location=loc)
     ob = bpy.context.object
     ob.name = name
+    return ob
+
+
+def mirror_sheet(name, loc=(0, 0, 0)):
+    """A smooth, saddle-curved 6x6 grid whose two halves are UV islands mirrored left to right, so tangents vary over it and the left island's tangent sign is negative. One quad's UVs collapse onto its first corner's, so its triangles have no UV area."""
+    n = 6
+    verts = []
+    for j in range(n + 1):
+        for i in range(n + 1):
+            x, y = -1 + 2 * i / n, -1 + 2 * j / n
+            verts.append((x, y, 0.3 * x * x - 0.2 * y * y + 0.1 * x * y))
+    faces = [(j * (n + 1) + i, j * (n + 1) + i + 1, (j + 1) * (n + 1) + i + 1, (j + 1) * (n + 1) + i) for j in range(n) for i in range(n)]
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(verts, [], faces)
+    me.update()
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(ob)
+    ob.location = loc
+    uv = me.uv_layers.new(name="UVMap")
+    for f in me.polygons:
+        right = sum(me.vertices[v].co.x for v in f.vertices) > 0
+        for li in f.loop_indices:
+            co = me.vertices[me.loops[li].vertex_index].co
+            u = 0.52 + 0.46 * co.x if right else 0.02 - 0.46 * co.x
+            uv.data[li].uv = (u, 0.04 + 0.46 * (co.y + 1) + 0.03 * co.x * co.x)
+    flat = me.polygons[n * 2 + 4]
+    first = tuple(uv.data[flat.loop_indices[0]].uv)
+    for li in flat.loop_indices:
+        uv.data[li].uv = first
+    for f in me.polygons:
+        f.use_smooth = True
+    bpy.context.view_layer.objects.active = ob
     return ob
 
 
@@ -564,6 +600,33 @@ def emission_add(ob, nt, p, im):
     link(nt, add.outputs["Shader"], out.inputs["Surface"])
 
 
+def bumped_normal_map(nt, p, im, strength):
+    """A tangent-space normal map under a bump. A normal map alone bakes back to its own image whatever tangents the bake and the map agree on; the bump's world-space perturbation makes the bake depend on where the tangents point."""
+    n = teximage(nt, im["normal"])
+    nm = node(nt, "ShaderNodeNormalMap", space="TANGENT")
+    nm.inputs["Strength"].default_value = strength
+    h = teximage(nt, im["height"])
+    b = node(nt, "ShaderNodeBump")
+    b.inputs["Strength"].default_value = 1.0
+    b.inputs["Distance"].default_value = 0.2
+    link(nt, n.outputs["Color"], nm.inputs["Color"])
+    link(nt, nm.outputs["Normal"], b.inputs["Normal"])
+    link(nt, h.outputs["Color"], b.inputs["Height"])
+    link(nt, b.outputs["Normal"], p.inputs["Normal"])
+
+
+@case(64, ("normal", "sphere"))
+def normal_sphere(ob, nt, p, im):
+    # Curved tangents and normals, under a rotation and a non-uniform scale.
+    ob.rotation_euler, ob.scale = (0.4, 0.1, 0.7), (1.2, 1.0, 0.8)
+    bumped_normal_map(nt, p, im, 1.0)
+
+
+@case(48, ("normal", "mirror"))
+def normal_mirror(ob, nt, p, im):
+    bumped_normal_map(nt, p, im, 0.9)
+
+
 # ---- baking ----
 
 
@@ -645,6 +708,8 @@ def main():
             ob = sphere(name, loc)
         elif "cube" in extra:
             ob = cube(name, loc)
+        elif "mirror" in extra:
+            ob = mirror_sheet(name, loc)
         else:
             ob = plane(name, cuts=2 if "colors" in extra else 0, loc=loc)
         mat, nt, p = material(ob, name)
@@ -656,7 +721,16 @@ def main():
     path = os.path.join(OUT, "shader_b52.blend")
     bpy.ops.wm.save_as_mainfile(filepath=path, compress=True)
     golden = {"blender": bpy.app.version_string, "cases": []}
+    kept = {}
+    if ONLY is not None:
+        with gzip.open(os.path.join(OUT, "golden.json.gz"), "rt") as f:
+            old = json.load(f)
+        golden["blender"] = old["blender"]
+        kept = {c["object"]: c for c in old["cases"]}
     for name, ob, mat, size, extra in obs:
+        if ONLY is not None and name not in ONLY:
+            golden["cases"].append(kept[name])
+            continue
         w = h = size
         p = next(n for n in mat.node_tree.nodes if n.bl_idname == "ShaderNodeBsdfPrincipled")
         entries = []

@@ -4,6 +4,7 @@ The node evaluation of this package is a Go port of parts of the Cycles renderer
 - src/kernel/device/cpu/image.h, src/util/image_metadata.cpp and src/blender/image.cpp, for how images are stored, filtered and decoded (image.go);
 - src/scene/shader_graph.cpp (refine_bump_nodes) and src/scene/shader_nodes.cpp, for the bump node's height taps and the nodes' constant folding (nodes_vector.go, program.go);
 - src/blender/shader.cpp and src/blender/util.h, for how Blender's nodes, colour ramps, curve mappings and texture space reach Cycles (graph.go, nodes_color.go, surface.go);
-- src/kernel/integrator/init_from_bake.h, for the texel differentials the bump node steps by (surface.go).
+- src/kernel/integrator/init_from_bake.h, for the texel differentials the bump node steps by (surface.go);
+- src/kernel/geom/triangle.h, src/kernel/geom/primitive.h and src/kernel/geom/object.h, for the geometric, smooth and object-space normals of a bake sample and how its attributes are interpolated (surface.go).
 
-The reduction of shaders to glTF's lobes, the tangent-space normal bake, the quad triangulation and the reading of Blender's node data were written independently from glTF's specification, the Blender manual and Blender's Python API, and matched to the maps Blender 5.2 bakes with Cycles by the generator in testdata/gen, without using Blender's GPL source.
+The reduction of shaders to glTF's lobes, the tangent-space normal bake, the quad triangulation and the reading of Blender's node data were written independently from glTF's specification, the notes on baking in MikkTSpace's mikktspace.h (Morten S. Mikkelsen, zlib licence), the Blender manual and Blender's Python API, and matched to the maps Blender 5.2 bakes with Cycles by the generator in testdata/gen, without using Blender's GPL source.
