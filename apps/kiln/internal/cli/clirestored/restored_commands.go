@@ -13,8 +13,6 @@ var RestoredCommands = []*cliassemble2.Command{
 	animauditCommand,
 	animblendCommand,
 	animloopCommand,
-	animphaseCommand,
-	animresampCommand,
 	animspeedCommand,
 	animsplitCommand,
 	animstripCommand,

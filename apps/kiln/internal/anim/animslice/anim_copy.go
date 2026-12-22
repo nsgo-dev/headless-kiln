@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
@@ -14,12 +15,14 @@ import (
 
 // AnimCopyOptions configures CopyAnimGLB.
 type AnimCopyOptions struct {
-	// Clips is an ordered list of clip names to keep, optionally renaming via "src=dst".
+	// Clips is an ordered list of clips to keep, each a name, a 0-based index or a filepath.Match glob, optionally renaming a name or index via "src=dst"; a glob keeps every clip it matches in original order.
 	// Elements may also be comma-separated. When empty, all clips are kept in original order (minus Exclude).
 	Clips []string
-	// Exclude is a list of source clip names to drop.
+	// Exclude is a list of source clips to drop, each a name, a 0-based index or a filepath.Match glob.
 	// Elements may also be comma-separated.
 	Exclude []string
+	// DropEmpty drops every clip that has no channels or no duration.
+	DropEmpty bool
 	// Clone is a list of "src=dst" pairs to duplicate existing clips under new names,
 	// appended after kept clips. Elements may also be comma-separated.
 	Clone []string
@@ -80,7 +83,23 @@ func CopyAnimGLB(inPath, outPath string, opts AnimCopyOptions) (AnimCopyReport, 
 	if err != nil {
 		return rep, fmt.Errorf("animcopy: -clips: %w", err)
 	}
-	excludeSet := acpyParseNameSet(opts.Exclude)
+	excludePats := acpyParseNameList(opts.Exclude)
+	for _, pat := range excludePats {
+		if _, err := filepath.Match(pat, ""); err != nil {
+			return rep, fmt.Errorf("animcopy: -exclude: invalid glob %q: %w", pat, err)
+		}
+	}
+	for _, spec := range clipSpecs {
+		if !acpyIsGlob(spec.src) {
+			continue
+		}
+		if _, err := filepath.Match(spec.src, ""); err != nil {
+			return rep, fmt.Errorf("animcopy: -clips: invalid glob %q: %w", spec.src, err)
+		}
+		if spec.dst != "" {
+			return rep, fmt.Errorf("animcopy: -clips: cannot rename the clips glob %q matches", spec.src)
+		}
+	}
 	cloneSpecs, err := acpyParseCloneSpecs(opts.Clone)
 	if err != nil {
 		return rep, fmt.Errorf("animcopy: -clone: %w", err)
@@ -99,16 +118,37 @@ func CopyAnimGLB(inPath, outPath string, opts AnimCopyOptions) (AnimCopyReport, 
 	}
 
 	planned := make([]acpyPlannedClip, 0, len(doc.Animations)+len(cloneSpecs))
+	dropped := func(idx int) bool {
+		a := doc.Animations[idx]
+		return acpyMatchesAny(excludePats, idx, acpyClipBaseName(a, idx)) || (opts.DropEmpty && acpyIsEmptyAnim(a))
+	}
 
-	// 1. Select kept clips in requested (or original) order, applying -exclude.
+	// 1. Select kept clips in requested (or original) order, applying -exclude and -drop-empty.
 	if len(clipSpecs) > 0 {
 		for _, spec := range clipSpecs {
+			if acpyIsGlob(spec.src) {
+				matched := false
+				for i, a := range doc.Animations {
+					srcName := acpyClipBaseName(a, i)
+					if ok, _ := filepath.Match(spec.src, srcName); !ok {
+						continue
+					}
+					matched = true
+					if !dropped(i) {
+						planned = append(planned, acpyPlannedClip{srcIdx: i, sourceName: srcName, outputName: a.Name})
+					}
+				}
+				if !matched {
+					return rep, fmt.Errorf("animcopy: clip pattern %q matches no clip (available: %v)", spec.src, acpyAvailableClipNames(doc))
+				}
+				continue
+			}
 			idx := acpyFindClipIndex(doc, spec.src)
 			if idx < 0 {
 				return rep, fmt.Errorf("animcopy: clip %q not found (available: %v)", spec.src, acpyAvailableClipNames(doc))
 			}
 			srcName := acpyClipBaseName(doc.Animations[idx], idx)
-			if excludeSet[spec.src] || excludeSet[srcName] {
+			if acpyMatchesAny(excludePats, -1, spec.src) || dropped(idx) {
 				continue
 			}
 			outName := spec.dst
@@ -125,7 +165,7 @@ func CopyAnimGLB(inPath, outPath string, opts AnimCopyOptions) (AnimCopyReport, 
 	} else {
 		for i, a := range doc.Animations {
 			srcName := acpyClipBaseName(a, i)
-			if excludeSet[a.Name] || excludeSet[srcName] {
+			if dropped(i) {
 				continue
 			}
 			planned = append(planned, acpyPlannedClip{
@@ -149,10 +189,6 @@ func CopyAnimGLB(inPath, outPath string, opts AnimCopyOptions) (AnimCopyReport, 
 			outputName: spec.dst,
 			cloned:     true,
 		})
-	}
-
-	if len(planned) == 0 {
-		return rep, errors.New("animcopy: no animation clips remain after selection/exclusion")
 	}
 
 	// 3. Enforce unique output clip names (or disambiguate with _2, _3, ... when Dedup is true).
@@ -296,20 +332,56 @@ func acpyParseCloneSpecs(raw []string) ([]acpyClipSpec, error) {
 	return out, nil
 }
 
-func acpyParseNameSet(raw []string) map[string]bool {
-	set := make(map[string]bool)
+func acpyParseNameList(raw []string) []string {
+	var out []string
 	for _, item := range raw {
 		for _, part := range strings.Split(item, ",") {
 			if name := strings.TrimSpace(part); name != "" {
-				set[name] = true
+				out = append(out, name)
 			}
 		}
 	}
-	return set
+	return out
+}
+
+func acpyIsGlob(pattern string) bool {
+	return strings.ContainsAny(pattern, "*?[")
+}
+
+// acpyMatchesAny reports whether a pattern names the clip: its name, its 0-based index (when idx >= 0) or a glob over its name.
+func acpyMatchesAny(patterns []string, idx int, name string) bool {
+	for _, pat := range patterns {
+		if pat == name {
+			return true
+		}
+		if n, err := strconv.Atoi(pat); err == nil && idx >= 0 && n == idx && strconv.Itoa(n) == pat {
+			return true
+		}
+		if ok, err := filepath.Match(pat, name); err == nil && ok {
+			return true
+		}
+	}
+	return false
+}
+
+// acpyIsEmptyAnim reports whether a clip has no channels or no time span.
+func acpyIsEmptyAnim(a gltf.Animation) bool {
+	hasTime := false
+	var minT, maxT float32
+	for _, ch := range a.Channels {
+		for _, t := range ch.Times {
+			if !hasTime {
+				minT, maxT = t, t
+				hasTime = true
+			}
+			minT, maxT = min(minT, t), max(maxT, t)
+		}
+	}
+	return !hasTime || maxT <= 0 || maxT <= minT
 }
 
 func acpyFindClipIndex(doc *gltf.Document, name string) int {
-	if idx := animcore.FindAnimationIndex(doc, name); idx >= 0 {
+	if idx := animcore.FindClipIndex(doc, name); idx >= 0 {
 		return idx
 	}
 	for i, a := range doc.Animations {

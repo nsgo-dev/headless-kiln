@@ -23,8 +23,12 @@ const (
 
 // AnimTrimOptions configures TrimAnimGLB.
 type AnimTrimOptions struct {
-	// Clip names a single animation clip to trim; empty trims all clips in the GLB.
+	// Clip selects a single animation clip to trim by exact name or 0-based index; empty trims all clips in the GLB.
 	Clip string
+	// DropOthers removes every clip but the one Clip selects from the output.
+	DropOthers bool
+	// Rename gives the trimmed clip a new name; it needs Clip unless the GLB has a single clip.
+	Rename string
 	// Auto enables automatic static lead-in and tail dead-air trimming.
 	// When AutoExplicit is false and neither HasStart nor HasEnd is set, Auto defaults to true.
 	Auto         bool
@@ -159,10 +163,18 @@ func TrimAnimGLB(inPath, outPath string, opts AnimTrimOptions) (AnimTrimReport, 
 
 	targetIdx := -1
 	if clipName := strings.TrimSpace(opts.Clip); clipName != "" {
-		targetIdx = animcore.FindAnimationIndex(doc, clipName)
+		targetIdx = animcore.FindClipIndex(doc, clipName)
 		if targetIdx < 0 {
 			return rep, fmt.Errorf("animtrim: clip %q not found (available: %v)", clipName, animcore.AvailableClipNames(doc))
 		}
+	}
+
+	if opts.DropOthers && targetIdx < 0 {
+		return rep, errors.New("animtrim: drop-others needs a clip")
+	}
+	rename := strings.TrimSpace(opts.Rename)
+	if rename != "" && targetIdx < 0 && len(doc.Animations) > 1 {
+		return rep, errors.New("animtrim: name needs a clip when the model has more than one")
 	}
 
 	rotEpsRad := rotEps * math.Pi / 180.0
@@ -172,7 +184,9 @@ func TrimAnimGLB(inPath, outPath string, opts AnimTrimOptions) (AnimTrimReport, 
 
 	for ai, a := range doc.Animations {
 		if targetIdx >= 0 && ai != targetIdx {
-			entries = append(entries, animcore.AsliceAnimEntry{KeepIndex: ai, ExtrasFrom: -1})
+			if !opts.DropOthers {
+				entries = append(entries, animcore.AsliceAnimEntry{KeepIndex: ai, ExtrasFrom: -1})
+			}
 			continue
 		}
 
@@ -215,12 +229,16 @@ func TrimAnimGLB(inPath, outPath string, opts AnimTrimOptions) (AnimTrimReport, 
 
 		var keysAfter int
 		var chCount int
-		if noOp {
+		// A rename has to rewrite the clip even when the window keeps all of it.
+		if noOp && rename == "" {
 			entries = append(entries, animcore.AsliceAnimEntry{KeepIndex: ai, ExtrasFrom: -1})
 			keysAfter = keysBefore
 			chCount = len(a.Channels)
 		} else {
 			cropped := atrmCropAnimation(a, trimStart, trimEnd, opts.KeepOffset)
+			if rename != "" {
+				cropped.Name = rename
+			}
 			keysAfter = atrmCountClipKeyframes(&cropped)
 			chCount = len(cropped.Channels)
 			c := cropped
@@ -238,8 +256,12 @@ func TrimAnimGLB(inPath, outPath string, opts AnimTrimOptions) (AnimTrimReport, 
 			trimmedCount++
 		}
 
+		name := atrmClipDisplayName(a, ai)
+		if rename != "" {
+			name = rename
+		}
 		clipReports = append(clipReports, AnimTrimClipReport{
-			Clip:             atrmClipDisplayName(a, ai),
+			Clip:             name,
 			OriginalDuration: animcore.R6(origDur),
 			TrimStart:        animcore.R6(trimStart),
 			TrimEnd:          animcore.R6(trimEnd),

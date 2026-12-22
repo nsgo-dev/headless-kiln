@@ -44,7 +44,7 @@ const (
 )
 
 var poseOpFlags = map[string][]string{
-	PoseOpBake:       {"o", "clip", "time", "frame", "fps", "ratio", "ground", "center-xz", "recalc-tangents", "json"},
+	PoseOpBake:       {"o", "clip", "time", "frame", "fps", "ratio", "ground", "center-xz", "recalc-tangents", "recalc-normals", "json"},
 	poseOpSave:       {"o", "name", "clip", "anim", "t", "frame", "fps", "json"},
 	poseOpApply:      {"o", "pose", "blend", "mask", "mask-children", "mirror", "as-clip", "bake-rest", "json"},
 	poseOpRename:     {"o", "map", "preset", "json"},
@@ -122,12 +122,12 @@ func definePose(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		frame, fps                    int
 		maskChildren, mirror          bool
 		ground, centerXZ              bool
-		recalcTangents                bool
+		recalcTangents, recalcNormals bool
 		bakeRest, asJSON              bool
 	)
 	fs.StringVar(&out, "o", "", "output `file` (bake: <stem>.static.glb; save: <stem>.pose.yaml; apply: <stem>.posed.glb; rename: <stem>.renamed.glb; armature edits: <stem>.edited.glb; rescale: <stem>.rescaled.glb)")
 	fs.StringVar(&name, "name", "", "save: pose `name`; add-bone: new bone/socket `name`; delete-bone: bone `name` to remove")
-	fs.StringVar(&clipName, "clip", "", "bake/save: glTF clip `name` to sample (bake defaults to first clip or rest pose; save defaults to rest pose)")
+	fs.StringVar(&clipName, "clip", "", "bake/save: glTF clip `name` to sample, or a 0-based index for bake (bake defaults to first clip or rest pose; save defaults to rest pose)")
 	fs.StringVar(&animName, "anim", "", "save: alias for -clip, naming the glTF clip to sample")
 	fs.Float64Var(&tSec, "t", 0, "save: sample time in `seconds` within -clip; excludes -frame")
 	fs.Float64Var(&timeSec, "time", 0, "bake: sample time in `seconds` clamped to [0, clipDuration]")
@@ -137,6 +137,7 @@ func definePose(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.BoolVar(&ground, "ground", false, "bake: snap baked static mesh minY to y=0")
 	fs.BoolVar(&centerXZ, "center-xz", false, "bake: center baked static mesh horizontally around X=0, Z=0")
 	fs.BoolVar(&recalcTangents, "recalc-tangents", true, "bake: recompute vertex tangents for triangle primitives with normals and UV0")
+	fs.BoolVar(&recalcNormals, "recalc-normals", false, "bake: recompute smooth area-weighted vertex normals from the baked triangle positions")
 	fs.StringVar(&poseFile, "pose", "", "apply: input *.pose.yaml `file` to apply")
 	fs.Float64Var(&blend, "blend", 1, "apply: blend `factor` from rest pose (0) to target pose (1)")
 	fs.StringVar(&mask, "mask", "", "apply: comma-separated bone `names` or presets (upper_body, lower_body, arms, legs, head, spine, left, right, all)")
@@ -247,6 +248,7 @@ func definePose(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 				Ground:         ground,
 				CenterXZ:       centerXZ,
 				RecalcTangents: recalcTangents,
+				RecalcNormals:  recalcNormals,
 			})
 			if err != nil {
 				doc.Error = err.Error()

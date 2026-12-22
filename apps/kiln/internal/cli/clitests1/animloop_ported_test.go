@@ -6,7 +6,6 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
@@ -14,7 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
-func alfxWriteTestGLB(t *testing.T, path string) {
+func alppWriteTestGLB(t *testing.T, path string) {
 	t.Helper()
 	var bin []byte
 	var bufferViews []map[string]any
@@ -125,103 +124,69 @@ func alfxWriteTestGLB(t *testing.T, path string) {
 	}
 }
 
-func TestAnimLoopFixCLIJSONAndText(t *testing.T) {
+// TestAnimLoopCLIPortedFromAnimloopfix holds what animloopfix brought to animloop: -mode tail, symmetric and snap, -all, -keep-root-translation and -root-node.
+func TestAnimLoopCLIPortedFromAnimloopfix(t *testing.T) {
 	dir := t.TempDir()
 	inPath := filepath.Join(dir, "walk.glb")
-	outJSON := filepath.Join(dir, "fixed_json.glb")
-	outText := filepath.Join(dir, "fixed_text.glb")
-	alfxWriteTestGLB(t, inPath)
+	out := filepath.Join(dir, "fixed.glb")
+	alppWriteTestGLB(t, inPath)
 
-	// 1. JSON mode with tail blend.
-	code, stdout, stderr := clitest1.RunCapture(t, "animloopfix", inPath,
-		"-mode", "tail",
-		"-blend", "0.25",
-		"-clip", "walk",
-		"-o", outJSON,
-		"-json",
-	)
-	if code != clicore.ExitOK {
-		t.Fatalf("animloopfix json exit=%d stderr=%s stdout=%s", code, stderr, stdout)
+	type report struct {
+		Clip                string  `json:"clip"`
+		Mode                string  `json:"mode"`
+		MaxPosSeamErrBefore float64 `json:"maxPosSeamErrBefore"`
+		MaxPosSeamErrAfter  float64 `json:"maxPosSeamErrAfter"`
+		MaxRotSeamDegAfter  float64 `json:"maxRotSeamDegAfter"`
 	}
-
 	var resp struct {
-		OK            bool    `json:"ok"`
-		Command       string  `json:"command"`
-		Mode          string  `json:"mode"`
-		BlendFraction float64 `json:"blendFraction"`
-		FixedClips    int     `json:"fixedClips"`
-		Clips         []struct {
-			Name               string  `json:"name"`
-			Channels           int     `json:"channels"`
-			ModifiedKeyframes  int     `json:"modifiedKeyframes"`
-			MaxSeamDeltaBefore float64 `json:"maxSeamDeltaBefore"`
-			MaxSeamDeltaAfter  float64 `json:"maxSeamDeltaAfter"`
-		} `json:"clips"`
+		report
+		Clips []report `json:"clips"`
 	}
-	if err := json.Unmarshal([]byte(stdout), &resp); err != nil {
-		t.Fatalf("unmarshal json: %v\nstdout=%s", err, stdout)
-	}
-	if !resp.OK || resp.Command != "animloopfix" {
-		t.Fatalf("unexpected envelope: %+v", resp)
-	}
-	if resp.Mode != "tail" || resp.BlendFraction != 0.25 || resp.FixedClips != 1 || len(resp.Clips) != 1 {
-		t.Fatalf("unexpected report: %+v", resp)
-	}
-	if resp.Clips[0].MaxSeamDeltaBefore < 1.4 || resp.Clips[0].MaxSeamDeltaAfter >= 1e-5 {
-		t.Fatalf("unexpected seam deltas: %+v", resp.Clips[0])
+	run := func(args ...string) {
+		t.Helper()
+		code, stdout, stderr := clitest1.RunCapture(t, append(append([]string{"animloop", inPath}, args...), "-o", out, "-json")...)
+		if code != clicore.ExitOK {
+			t.Fatalf("%v: exit=%d stderr=%s stdout=%s", args, code, stderr, stdout)
+		}
+		resp.Clips = nil
+		resp.report = report{}
+		if err := json.Unmarshal([]byte(stdout), &resp); err != nil {
+			t.Fatalf("unmarshal json: %v\nstdout=%s", err, stdout)
+		}
 	}
 
-	glbBytes, err := os.ReadFile(outJSON)
+	run("-mode", "tail", "-blend-pct", "0.25", "-clip", "0")
+	if resp.Clip != "walk" || resp.Mode != "tail" || resp.MaxPosSeamErrBefore < 1.4 || resp.MaxPosSeamErrAfter > 1e-4 || resp.MaxRotSeamDegAfter > 1e-2 {
+		t.Fatalf("tail: %+v", resp)
+	}
+
+	// The root's translation stays open, so only the rotation seam closes.
+	run("-all", "-mode", "symmetric", "-blend-pct", "0.3", "-keep-root-translation")
+	if resp.Clip != "" || len(resp.Clips) != 1 || resp.Clips[0].Mode != "symmetric" || resp.Clips[0].MaxPosSeamErrAfter < 1.4 || resp.Clips[0].MaxRotSeamDegAfter > 1e-2 {
+		t.Fatalf("-all -keep-root-translation: %+v", resp)
+	}
+
+	// Naming a node that is not the root keeps nothing open.
+	run("-mode", "snap", "-keep-root-translation", "-root-node", "Other")
+	if resp.Mode != "snap" || resp.MaxPosSeamErrAfter > 1e-4 {
+		t.Fatalf("snap -root-node Other: %+v", resp)
+	}
+
+	doc, err := os.ReadFile(out)
 	if err != nil {
 		t.Fatal(err)
 	}
-	doc, err := gltf.Load(glbBytes, nil)
-	if err != nil {
-		t.Fatalf("load output glb: %v", err)
-	}
-	if len(doc.Animations) != 1 || doc.Animations[0].Name != "walk" {
-		t.Fatalf("unexpected animations in output: %d", len(doc.Animations))
+	if loaded, err := gltf.Load(doc, nil); err != nil || len(loaded.Animations) != 1 || loaded.Animations[0].Name != "walk" {
+		t.Fatalf("output: %v", err)
 	}
 
-	// 2. Text mode with symmetric + keep-root-translation.
-	code, stdout, stderr = clitest1.RunCapture(t, "animloopfix", inPath,
-		"-mode", "symmetric",
-		"-blend", "0.3",
-		"-keep-root-translation",
-		"-o", outText,
-	)
-	if code != clicore.ExitOK {
-		t.Fatalf("animloopfix text exit=%d stderr=%s stdout=%s", code, stderr, stdout)
-	}
-	if !strings.Contains(stdout, "animloopfix: mode=symmetric") || !strings.Contains(stdout, "wrote "+outText) {
-		t.Fatalf("unexpected text output: %s", stdout)
-	}
-}
-
-func TestAnimLoopFixCLIErrors(t *testing.T) {
-	dir := t.TempDir()
-	inPath := filepath.Join(dir, "walk.glb")
-	outPath := filepath.Join(dir, "out.glb")
-	alfxWriteTestGLB(t, inPath)
-
-	cases := []struct {
-		name     string
-		args     []string
-		wantCode int
-	}{
-		{"missing output", []string{"animloopfix", inPath}, clicore.ExitUsage},
-		{"missing input", []string{"animloopfix", "-o", outPath}, clicore.ExitUsage},
-		{"invalid mode", []string{"animloopfix", inPath, "-mode", "cubic", "-o", outPath}, clicore.ExitUsage},
-		{"blend zero", []string{"animloopfix", inPath, "-blend", "0", "-o", outPath}, clicore.ExitUsage},
-		{"blend too large", []string{"animloopfix", inPath, "-blend", "0.6", "-o", outPath}, clicore.ExitUsage},
-		{"unknown clip", []string{"animloopfix", inPath, "-clip", "missing", "-o", outPath, "-json"}, clicore.ExitFailed},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			code, _, _ := clitest1.RunCapture(t, tc.args...)
-			if code != tc.wantCode {
-				t.Fatalf("%s: got exit %d, want %d", tc.name, code, tc.wantCode)
-			}
-		})
+	for _, args := range [][]string{
+		{"-mode", "cubic"},
+		{"-all", "-clip", "walk"},
+		{"-root-node", "Root"},
+	} {
+		if code, _, _ := clitest1.RunCapture(t, append(append([]string{"animloop", inPath}, args...), "-o", out)...); code != clicore.ExitUsage {
+			t.Errorf("%v: exit %d, want usage", args, code)
+		}
 	}
 }

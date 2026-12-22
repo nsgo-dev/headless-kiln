@@ -27,11 +27,17 @@ type animloopResult struct {
 	Output string `json:"output,omitempty"`
 	Check  bool   `json:"check,omitempty"`
 	*animimport.AnimLoopReport
+	// Clips holds one report per clip with -all, in place of the single embedded report.
+	Clips []animimport.AnimLoopReport `json:"clips,omitempty"`
 }
 
 func defineAnimLoop(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 	var (
 		clipName string
+		all      bool
+		mode     string
+		keepRoot bool
+		rootNode string
 		blendPct float64
 		cycles   int
 		fps      float64
@@ -39,8 +45,12 @@ func defineAnimLoop(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		out      string
 		asJSON   bool
 	)
-	fs.StringVar(&clipName, "clip", "", "target animation clip `name` (default first clip)")
-	fs.Float64Var(&blendPct, "blend-pct", 0.2, "tail blend window `fraction` of clip duration in [0.05, 0.5]")
+	fs.StringVar(&clipName, "clip", "", "target animation clip `name` or 0-based index (default first clip)")
+	fs.BoolVar(&all, "all", false, "close every clip instead of one (excludes -clip)")
+	fs.StringVar(&mode, "mode", "offset", "seam-closing `mode`: offset spreads the start/end delta over the blend window, tail blends the window toward the start pose, symmetric meets at the midpoint, snap copies the first key to the last")
+	fs.Float64Var(&blendPct, "blend-pct", 0.2, "blend window `fraction` of clip duration in [0.05, 0.5]")
+	fs.BoolVar(&keepRoot, "keep-root-translation", false, "leave root node translation channels open so root motion keeps its travel")
+	fs.StringVar(&rootNode, "root-node", "", "root node `name` for -keep-root-translation (nodes without a parent when omitted)")
 	fs.IntVar(&cycles, "cycles", 1, "number of seamless loop `cycles` to emit (>= 1)")
 	fs.Float64Var(&fps, "fps", 0, "optional uniform resample `rate` in frames per second (0 keeps original keyframes)")
 	fs.BoolVar(&check, "check", false, "audit loop seam error without writing an output .glb")
@@ -60,6 +70,17 @@ func defineAnimLoop(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		}
 		if cycles < 1 {
 			return clicore.Usagef("-cycles must be >= 1, got %d", cycles)
+		}
+		switch mode {
+		case "offset", "tail", "symmetric", "snap":
+		default:
+			return clicore.Usagef("-mode must be offset, tail, symmetric or snap, got %q", mode)
+		}
+		if all && clipName != "" {
+			return clicore.Usagef("-all and -clip are mutually exclusive")
+		}
+		if rootNode != "" && !keepRoot {
+			return clicore.Usagef("-root-node needs -keep-root-translation")
 		}
 		if math.IsNaN(fps) || math.IsInf(fps, 0) || fps < 0 {
 			return clicore.Usagef("-fps must be >= 0, got %v", fps)
@@ -90,12 +111,16 @@ func defineAnimLoop(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			return fail(err)
 		}
 
-		outGLB, rep, err := animimport.CloseAnimLoop(glb, animimport.AnimLoopOptions{
-			Clip:     clipName,
-			BlendPct: blendPct,
-			Cycles:   cycles,
-			FPS:      fps,
-			Check:    check,
+		outGLB, reps, err := animimport.CloseAnimLoops(glb, animimport.AnimLoopOptions{
+			Clip:                clipName,
+			All:                 all,
+			Mode:                mode,
+			BlendPct:            blendPct,
+			Cycles:              cycles,
+			FPS:                 fps,
+			Check:               check,
+			KeepRootTranslation: keepRoot,
+			RootNode:            rootNode,
 		})
 		if err != nil {
 			return fail(err)
@@ -107,17 +132,25 @@ func defineAnimLoop(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			}
 			doc.Output = out
 		}
-		doc.AnimLoopReport = &rep
+		if all {
+			doc.Clips = reps
+		} else {
+			doc.AnimLoopReport = &reps[0]
+		}
 
 		if !asJSON {
-			if check {
-				fmt.Fprintf(a.Stdout, "animloop check: clip=%q duration=%.3fs channels=%d posErr=%.6f rotErr=%.3fdeg seamless=%t\n",
-					rep.Clip, rep.DurationBefore, rep.ChannelsProcessed,
-					rep.MaxPosSeamErrBefore, rep.MaxRotSeamDegBefore, rep.IsSeamlessBefore)
-			} else {
-				fmt.Fprintf(a.Stdout, "animloop: clip=%q duration=%.3fs->%.3fs cycles=%d blend=%.2f channels=%d posErr=%.6f->%.6f rotErr=%.3f->%.3fdeg\n",
-					rep.Clip, rep.DurationBefore, rep.DurationAfter, rep.Cycles, rep.BlendPct, rep.ChannelsProcessed,
-					rep.MaxPosSeamErrBefore, rep.MaxPosSeamErrAfter, rep.MaxRotSeamDegBefore, rep.MaxRotSeamDegAfter)
+			for _, rep := range reps {
+				if check {
+					fmt.Fprintf(a.Stdout, "animloop check: clip=%q duration=%.3fs channels=%d posErr=%.6f rotErr=%.3fdeg seamless=%t\n",
+						rep.Clip, rep.DurationBefore, rep.ChannelsProcessed,
+						rep.MaxPosSeamErrBefore, rep.MaxRotSeamDegBefore, rep.IsSeamlessBefore)
+				} else {
+					fmt.Fprintf(a.Stdout, "animloop: clip=%q duration=%.3fs->%.3fs cycles=%d blend=%.2f channels=%d posErr=%.6f->%.6f rotErr=%.3f->%.3fdeg\n",
+						rep.Clip, rep.DurationBefore, rep.DurationAfter, rep.Cycles, rep.BlendPct, rep.ChannelsProcessed,
+						rep.MaxPosSeamErrBefore, rep.MaxPosSeamErrAfter, rep.MaxRotSeamDegBefore, rep.MaxRotSeamDegAfter)
+				}
+			}
+			if !check {
 				fmt.Fprintf(a.Stdout, "wrote %s\n", out)
 			}
 		}

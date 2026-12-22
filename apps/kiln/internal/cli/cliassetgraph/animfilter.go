@@ -34,16 +34,22 @@ func afltDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		pathsStr           string
 		appendTo           bool
 		allowEmpty         bool
+		dropOthers         bool
+		zeroStart          bool
+		stripMeshes        bool
 		out                string
 		asJSON             bool
 	)
-	fs.StringVar(&clip, "clip", "", "target animation clip `name` (all clips when omitted)")
+	fs.StringVar(&clip, "clip", "", "target animation clip `name` or 0-based index (all clips when omitted)")
+	fs.BoolVar(&dropOthers, "drop-others", false, "drop every other animation clip (needs -clip)")
+	fs.BoolVar(&zeroStart, "zero-start", false, "shift each filtered clip so its earliest keyframe is at t=0")
+	fs.BoolVar(&stripMeshes, "strip-meshes", false, "strip meshes, materials, textures and images while keeping nodes, skins and animations")
 	fs.StringVar(&name, "name", "", "output clip `name` (single-clip mode; default <clip>_filtered with -append)")
 	fs.StringVar(&include, "include", "", "comma-separated case-insensitive glob `patterns` (*, ?) for target node names to keep")
 	fs.StringVar(&exclude, "exclude", "", "comma-separated case-insensitive glob `patterns` (*, ?) for target node names to remove")
 	fs.BoolVar(&includeDescendants, "include-descendants", false, "include descendants of nodes matching -include")
 	fs.BoolVar(&excludeDescendants, "exclude-descendants", false, "exclude descendants of nodes matching -exclude")
-	fs.StringVar(&pathsStr, "paths", "translation,rotation,scale,weights", "comma-separated target `paths` to keep: translation,rotation,scale,weights")
+	fs.StringVar(&pathsStr, "paths", "translation,rotation,scale,weights", "comma-separated target `paths` to keep: translation,rotation,scale,weights, or all")
 	fs.BoolVar(&appendTo, "append", false, "keep original clip(s) and append filtered clip(s)")
 	fs.BoolVar(&allowEmpty, "allow-empty", false, "allow producing a 0-channel filtered clip")
 	fs.StringVar(&out, "o", "", "output `file` (.glb), required")
@@ -62,6 +68,9 @@ func afltDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		}
 		if !strings.EqualFold(filepath.Ext(out), ".glb") {
 			return clicore.Usagef("-o %q must end with .glb", out)
+		}
+		if dropOthers && strings.TrimSpace(clip) == "" {
+			return clicore.Usagef("-drop-others needs -clip")
 		}
 
 		paths, err := animslice.ParseAnimFilterPaths(pathsStr)
@@ -95,6 +104,9 @@ func afltDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			Paths:              paths,
 			Append:             appendTo,
 			AllowEmpty:         allowEmpty,
+			DropOthers:         dropOthers,
+			ZeroStart:          zeroStart,
+			StripMeshes:        stripMeshes,
 		})
 		if err != nil {
 			return fail(err)

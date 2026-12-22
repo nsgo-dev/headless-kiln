@@ -25,16 +25,18 @@ type acpyResult struct {
 
 func acpyDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 	var (
-		clips   string
-		exclude string
-		clone   string
-		sortOut bool
-		dedup   bool
-		out     string
-		asJSON  bool
+		clips     string
+		exclude   string
+		clone     string
+		sortOut   bool
+		dedup     bool
+		dropEmpty bool
+		out       string
+		asJSON    bool
 	)
-	fs.StringVar(&clips, "clips", "", "comma-separated ordered clip `names` to keep, optionally renaming via src=dst (e.g. 'idle,walk=loco_walk,run')")
-	fs.StringVar(&exclude, "exclude", "", "comma-separated clip `names` to drop")
+	fs.StringVar(&clips, "clips", "", "comma-separated ordered clips to keep, each a `name`, 0-based index or glob, optionally renaming a name or index via src=dst (e.g. 'idle,walk=loco_walk,run*')")
+	fs.StringVar(&exclude, "exclude", "", "comma-separated clips to drop, each a `name`, 0-based index or glob ('*' drops every clip)")
+	fs.BoolVar(&dropEmpty, "drop-empty", false, "drop every clip with no channels or no duration")
 	fs.StringVar(&clone, "clone", "", "comma-separated `src=dst` pairs to duplicate clips under new names (appended after kept clips)")
 	fs.BoolVar(&sortOut, "sort", false, "sort resulting clips alphabetically by output name")
 	fs.BoolVar(&dedup, "dedup", false, "disambiguate duplicate output clip names by appending _2, _3, ... (when false, duplicates fail)")
@@ -76,11 +78,12 @@ func acpyDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		}
 
 		rep, err := animslice.CopyAnimGLB(in, out, animslice.AnimCopyOptions{
-			Clips:   clipsList,
-			Exclude: excludeList,
-			Clone:   cloneList,
-			Sort:    sortOut,
-			Dedup:   dedup,
+			Clips:     clipsList,
+			Exclude:   excludeList,
+			Clone:     cloneList,
+			Sort:      sortOut,
+			Dedup:     dedup,
+			DropEmpty: dropEmpty,
 		})
 		if err != nil {
 			return fail(err)

@@ -36,7 +36,7 @@ func aofsDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		out      string
 		asJSON   bool
 	)
-	fs.StringVar(&clip, "clip", "", "target animation clip `name` (all clips when omitted)")
+	fs.StringVar(&clip, "clip", "", "target animation clip `name` or 0-based index (all clips when omitted)")
 	fs.StringVar(&name, "name", "", "output clip `name` (or base name when -count > 1; requires a single target clip)")
 	fs.Float64Var(&phase, "phase", 0, "normalized cyclic phase offset in `[0,1)` (wrapped modulo 1; excludes -shift-sec)")
 	fs.Float64Var(&shiftSec, "shift-sec", 0, "cyclic time offset in `seconds` (wrapped modulo clip duration; excludes -phase)")

@@ -37,7 +37,7 @@ func aspdDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		out        string
 		asJSON     bool
 	)
-	fs.StringVar(&clipName, "clip", "", "target animation clip `name` to process (default all clips)")
+	fs.StringVar(&clipName, "clip", "", "target animation clip `name` or 0-based index (default all clips)")
 	fs.Float64Var(&speed, "speed", 1.0, "playback speed `multiplier` (> 0; 2.0 halves duration, 0.5 doubles duration; excludes -duration)")
 	fs.Float64Var(&duration, "duration", 0, "exact target clip duration in `seconds` (> 0; excludes non-1.0 -speed)")
 	fs.BoolVar(&reverse, "reverse", false, "reverse keyframe order and mirror timestamps")

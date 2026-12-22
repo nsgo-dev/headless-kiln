@@ -14,7 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
-func acrpWriteTestGLB(t *testing.T, path string) {
+func atrpWriteTestGLB(t *testing.T, path string) {
 	t.Helper()
 	var bin []byte
 	var bufferViews []map[string]any
@@ -136,58 +136,44 @@ func acrpWriteTestGLB(t *testing.T, path string) {
 	}
 }
 
-func TestAnimCropCLIEndToEnd(t *testing.T) {
+// TestAnimTrimCLIPortedFromAnimcrop holds what animcrop brought to animtrim: -clip by index, -drop-others and -rename, now -name.
+func TestAnimTrimCLIPortedFromAnimcrop(t *testing.T) {
 	dir := t.TempDir()
 	inPath := filepath.Join(dir, "char.glb")
-	outJSON := filepath.Join(dir, "cropped_json.glb")
-	outText := filepath.Join(dir, "cropped_text.glb")
-	acrpWriteTestGLB(t, inPath)
+	atrpWriteTestGLB(t, inPath)
+	load := func(path string) *gltf.Document {
+		t.Helper()
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc, err := gltf.Load(raw, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return doc
+	}
 
-	// Single clip extract with -drop-others, -rename, and -json.
-	code, stdout, stderr := clitest1.RunCapture(t, "animcrop",
-		"-start", "0.5", "-end", "2.5",
-		"-clip", "run", "-drop-others", "-rename", "walk_cycle",
-		"-o", outJSON, "-json", inPath,
-	)
+	// Clip 0 is run: crop it to 0.5..2.5, keep only it and rename it.
+	out := filepath.Join(dir, "cropped.glb")
+	code, stdout, stderr := clitest1.RunCapture(t, "animtrim", "-start", "0.5", "-end", "2.5", "-clip", "0", "-drop-others", "-name", "walk_cycle", "-o", out, "-json", inPath)
 	if code != clicore.ExitOK {
-		t.Fatalf("animcrop json exit=%d stderr=%s stdout=%s", code, stderr, stdout)
+		t.Fatalf("exit=%d stderr=%s stdout=%s", code, stderr, stdout)
 	}
 	var resp struct {
-		OK           bool    `json:"ok"`
-		Command      string  `json:"command"`
-		InputClips   int     `json:"inputClips"`
-		OutputClips  int     `json:"outputClips"`
-		CroppedClips int     `json:"croppedClips"`
-		Start        float64 `json:"start"`
-		End          float64 `json:"end"`
-		RebaseZero   bool    `json:"rebaseZero"`
-		Clips        []struct {
-			Name          string  `json:"name"`
-			OrigDuration  float64 `json:"origDuration"`
-			NewDuration   float64 `json:"newDuration"`
-			OrigKeyframes int     `json:"origKeyframes"`
-			NewKeyframes  int     `json:"newKeyframes"`
-			Channels      int     `json:"channels"`
+		TotalAnimations int `json:"totalAnimations"`
+		Clips           []struct {
+			Clip        string  `json:"clip"`
+			NewDuration float64 `json:"newDuration"`
 		} `json:"clips"`
 	}
 	if err := json.Unmarshal([]byte(stdout), &resp); err != nil {
 		t.Fatalf("parse json: %v\nstdout=%s", err, stdout)
 	}
-	if !resp.OK || resp.Command != "animcrop" || resp.InputClips != 2 || resp.OutputClips != 1 || resp.CroppedClips != 1 || !resp.RebaseZero {
+	if resp.TotalAnimations != 1 || len(resp.Clips) != 1 || resp.Clips[0].Clip != "walk_cycle" || math.Abs(resp.Clips[0].NewDuration-2.0) > 1e-5 {
 		t.Fatalf("unexpected response: %+v", resp)
 	}
-	if len(resp.Clips) != 1 || resp.Clips[0].Name != "walk_cycle" || math.Abs(resp.Clips[0].NewDuration-2.0) > 1e-5 {
-		t.Fatalf("unexpected clip report: %+v", resp.Clips)
-	}
-
-	raw, err := os.ReadFile(outJSON)
-	if err != nil {
-		t.Fatal(err)
-	}
-	doc, err := gltf.Load(raw, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	doc := load(out)
 	if len(doc.Animations) != 1 || doc.Animations[0].Name != "walk_cycle" {
 		t.Fatalf("expected 1 renamed clip 'walk_cycle', got %+v", doc.Animations)
 	}
@@ -199,56 +185,19 @@ func TestAnimCropCLIEndToEnd(t *testing.T) {
 		t.Fatalf("unexpected boundary translations: %v", ch.Values)
 	}
 
-	// Text mode with -rebase-zero=false on all clips.
-	code, stdout, stderr = clitest1.RunCapture(t, "animcrop",
-		"-start", "0.5", "-end", "1.5", "-rebase-zero=false",
-		"-o", outText, inPath,
-	)
-	if code != clicore.ExitOK {
-		t.Fatalf("animcrop text exit=%d stderr=%s stdout=%s", code, stderr, stdout)
+	// A -name alone still renames a clip the window keeps whole, and the other clip stays.
+	renamed := filepath.Join(dir, "renamed.glb")
+	if code, _, stderr := clitest1.RunCapture(t, "animtrim", "-start", "0", "-clip", "idle", "-name", "rest", "-o", renamed, inPath); code != clicore.ExitOK {
+		t.Fatalf("rename: exit=%d stderr=%s", code, stderr)
 	}
-	if !strings.Contains(stdout, "animcrop:") || !strings.Contains(stdout, "wrote") {
-		t.Fatalf("unexpected stdout: %s", stdout)
-	}
-}
-
-func TestAnimCropCLIErrors(t *testing.T) {
-	dir := t.TempDir()
-	inPath := filepath.Join(dir, "char.glb")
-	outPath := filepath.Join(dir, "out.glb")
-	acrpWriteTestGLB(t, inPath)
-
-	// Missing -o -> ExitUsage.
-	code, _, stderr := clitest1.RunCapture(t, "animcrop", "-start", "0.5", "-end", "1.5", inPath)
-	if code != clicore.ExitUsage || !strings.Contains(stderr, "-o") {
-		t.Fatalf("missing -o: code=%d stderr=%s", code, stderr)
+	if doc := load(renamed); len(doc.Animations) != 2 || doc.Animations[0].Name != "run" || doc.Animations[1].Name != "rest" {
+		t.Fatalf("rename: got %+v", doc.Animations)
 	}
 
-	// Negative -start -> ExitUsage.
-	code, _, stderr = clitest1.RunCapture(t, "animcrop", "-start", "-1", "-end", "1.0", "-o", outPath, inPath)
-	if code != clicore.ExitUsage || !strings.Contains(stderr, "-start") {
-		t.Fatalf("negative start: code=%d stderr=%s", code, stderr)
+	if code, _, stderr := clitest1.RunCapture(t, "animtrim", "-drop-others", "-o", out, inPath); code != clicore.ExitUsage || !strings.Contains(stderr, "-drop-others") {
+		t.Fatalf("-drop-others without -clip: exit=%d stderr=%s", code, stderr)
 	}
-
-	// -end <= -start -> ExitUsage.
-	code, _, stderr = clitest1.RunCapture(t, "animcrop", "-start", "1.0", "-end", "1.0", "-o", outPath, inPath)
-	if code != clicore.ExitUsage || !strings.Contains(stderr, "-end") {
-		t.Fatalf("end <= start: code=%d stderr=%s", code, stderr)
-	}
-
-	// Unknown clip -> ExitFailed with JSON envelope.
-	code, stdout, _ := clitest1.RunCapture(t, "animcrop", "-start", "0.5", "-end", "1.5", "-clip", "missing", "-o", outPath, "-json", inPath)
-	if code != clicore.ExitFailed {
-		t.Fatalf("unknown clip: code=%d want %d", code, clicore.ExitFailed)
-	}
-	var failDoc struct {
-		OK    bool   `json:"ok"`
-		Error string `json:"error"`
-	}
-	if err := json.Unmarshal([]byte(stdout), &failDoc); err != nil {
-		t.Fatalf("parse failure json: %v\nstdout=%s", err, stdout)
-	}
-	if failDoc.OK || failDoc.Error == "" {
-		t.Fatalf("expected error json, got %+v", failDoc)
+	if code, _, _ := clitest1.RunCapture(t, "animtrim", "-name", "x", "-o", out, inPath); code != clicore.ExitFailed {
+		t.Fatalf("-rename on two clips without -clip: exit=%d, want failure", code)
 	}
 }

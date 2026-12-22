@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strings"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -36,8 +37,10 @@ type AnimCompressOptions struct {
 	StripStatic bool
 	// DropRest strips constant tracks whose values match the target node's rest pose within tolerance.
 	DropRest bool
-	// Clips optionally restricts compression to the named clips; empty compresses all clips.
+	// Clips optionally restricts compression to the named clips, each a clip name or else a 0-based clip index; empty compresses all clips.
 	Clips []string
+	// Channels optionally restricts compression to these target paths (translation, rotation, scale, weights); channels of other paths keep their keys. Empty compresses every channel.
+	Channels []string
 }
 
 // DefaultAnimCompressOptions returns the production default animation compression settings.
@@ -233,28 +236,13 @@ func CompressGLBAnimations(glb []byte, opts AnimCompressOptions) ([]byte, AnimCo
 		return nil, AnimCompressReport{}, errors.New("animbake: input GLB contains no animations")
 	}
 
-	selected := make([]bool, len(doc.Animations))
-	if len(opts.Clips) == 0 {
-		for i := range selected {
-			selected[i] = true
-		}
-	} else {
-		for _, want := range opts.Clips {
-			found := false
-			for i, a := range doc.Animations {
-				if a.Name == want {
-					selected[i] = true
-					found = true
-				}
-			}
-			if !found {
-				var have []string
-				for _, a := range doc.Animations {
-					have = append(have, a.Name)
-				}
-				return nil, AnimCompressReport{}, fmt.Errorf("animbake: clip %q not found (available: %v)", want, have)
-			}
-		}
+	selected, err := CompressSelectClips(doc, opts.Clips)
+	if err != nil {
+		return nil, AnimCompressReport{}, err
+	}
+	paths, err := compressChannelSet(opts.Channels)
+	if err != nil {
+		return nil, AnimCompressReport{}, err
 	}
 
 	rep := AnimCompressReport{
@@ -291,6 +279,23 @@ func CompressGLBAnimations(glb []byte, opts AnimCompressOptions) ([]byte, AnimCo
 			}
 
 			path := string(ch.Path)
+			if !paths[path] {
+				// A path outside Channels keeps its keys, tangents and interpolation.
+				interp := string(ch.Interpolation)
+				if interp == "" {
+					interp = "LINEAR"
+				}
+				outChannels = append(outChannels, CompressedChannel{
+					Node:          ch.TargetNode,
+					Path:          path,
+					Interpolation: interp,
+					Times:         slices.Clone(ch.Times),
+					Values:        slices.Clone(ch.Values),
+					Stride:        ch.Stride,
+				})
+				clipRep.KeyframesAfter += origKeys
+				continue
+			}
 			tol := ToleranceForPath(path, opts)
 
 			// Step 1: Extract or uniformly resample the channel.
@@ -421,6 +426,65 @@ func CompressGLBAnimations(glb []byte, opts AnimCompressOptions) ([]byte, AnimCo
 	rep.RMSWeightError = rmsOf(totalErr.sumSqWeight, totalErr.countWeight)
 
 	return outGLB, rep, nil
+}
+
+// CompressSelectClips marks the clips of doc that the clip selectors name, each a clip name or else a 0-based clip index, or every clip when there are none.
+func CompressSelectClips(doc *gltf.Document, clips []string) ([]bool, error) {
+	selected := make([]bool, len(doc.Animations))
+	if len(clips) == 0 {
+		for i := range selected {
+			selected[i] = true
+		}
+		return selected, nil
+	}
+	for _, want := range clips {
+		found := false
+		for i, a := range doc.Animations {
+			if a.Name == want {
+				selected[i] = true
+				found = true
+			}
+		}
+		if found {
+			continue
+		}
+		if i := FindClipIndex(doc, want); i >= 0 {
+			selected[i] = true
+			continue
+		}
+		var have []string
+		for _, a := range doc.Animations {
+			have = append(have, a.Name)
+		}
+		return nil, fmt.Errorf("animbake: clip %q not found (available: %v)", want, have)
+	}
+	return selected, nil
+}
+
+// compressChannelSet returns the target paths channels selects, all four when it names none.
+func compressChannelSet(channels []string) (map[string]bool, error) {
+	all := []string{"translation", "rotation", "scale", "weights"}
+	set := map[string]bool{}
+	for _, c := range channels {
+		c = strings.ToLower(strings.TrimSpace(c))
+		switch {
+		case c == "":
+		case c == "all":
+			for _, p := range all {
+				set[p] = true
+			}
+		case slices.Contains(all, c):
+			set[c] = true
+		default:
+			return nil, fmt.Errorf("animbake: invalid channel %q (want all, translation, rotation, scale or weights)", c)
+		}
+	}
+	if len(set) == 0 {
+		for _, p := range all {
+			set[p] = true
+		}
+	}
+	return set, nil
 }
 
 func ToleranceForPath(path string, opts AnimCompressOptions) float64 {

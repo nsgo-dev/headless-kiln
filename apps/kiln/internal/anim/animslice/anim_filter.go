@@ -3,6 +3,7 @@ package animslice
 import (
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -21,8 +22,14 @@ var afltAllPaths = []string{
 
 // AnimFilterOptions configures FilterAnimGLB.
 type AnimFilterOptions struct {
-	// Clip names a single animation clip to filter; empty filters all clips in the GLB.
+	// Clip selects a single animation clip to filter by exact name or 0-based index; empty filters all clips in the GLB.
 	Clip string
+	// DropOthers removes every clip but the one Clip selects from the output (requires Clip).
+	DropOthers bool
+	// ZeroStart shifts each filtered clip's keys so its earliest key is at t = 0; its events and pointer channels move with them.
+	ZeroStart bool
+	// StripMeshes removes meshes, materials, textures and images from the output while keeping the node hierarchy, skins and clips.
+	StripMeshes bool
 	// Name overrides the output clip name (only valid when a single clip is targeted).
 	// When Append is true and Name is empty, the filtered clip is named "<orig>_filtered".
 	Name string
@@ -75,7 +82,7 @@ type AnimFilterReport struct {
 }
 
 // ParseAnimFilterPaths parses comma-separated glTF animation target paths
-// (translation, rotation, scale, weights) and returns a deduplicated list in canonical order.
+// (translation, rotation, scale, weights, or all for the four) and returns a deduplicated list in canonical order.
 // When no non-empty paths are given, all four paths are returned.
 func ParseAnimFilterPaths(raw ...string) ([]string, error) {
 	seen := make(map[string]bool, 4)
@@ -88,10 +95,14 @@ func ParseAnimFilterPaths(raw ...string) ([]string, error) {
 			}
 			anyProvided = true
 			switch p {
+			case "all":
+				for _, q := range afltAllPaths {
+					seen[q] = true
+				}
 			case string(gltf.PathTranslation), string(gltf.PathRotation), string(gltf.PathScale), string(gltf.PathWeights):
 				seen[p] = true
 			default:
-				return nil, fmt.Errorf("unknown animation path %q (want translation, rotation, scale, or weights)", p)
+				return nil, fmt.Errorf("unknown animation path %q (want translation, rotation, scale, weights, or all)", p)
 			}
 		}
 	}
@@ -147,10 +158,13 @@ func FilterAnimGLB(inPath, outPath string, opts AnimFilterOptions) (AnimFilterRe
 
 	targetIdx := -1
 	if clipName := strings.TrimSpace(opts.Clip); clipName != "" {
-		targetIdx = animcore.FindAnimationIndex(doc, clipName)
+		targetIdx = animcore.FindClipIndex(doc, clipName)
 		if targetIdx < 0 {
 			return rep, fmt.Errorf("animfilter: clip %q not found (available: %v)", clipName, animcore.AvailableClipNames(doc))
 		}
+	}
+	if opts.DropOthers && targetIdx < 0 {
+		return rep, errors.New("animfilter: drop-others needs a clip")
 	}
 
 	customName := strings.TrimSpace(opts.Name)
@@ -167,6 +181,9 @@ func FilterAnimGLB(inPath, outPath string, opts AnimFilterOptions) (AnimFilterRe
 	entries := make([]animcore.AsliceAnimEntry, 0, len(doc.Animations)+targetCount)
 	if opts.Append {
 		for ai := range doc.Animations {
+			if opts.DropOthers && ai != targetIdx {
+				continue
+			}
 			entries = append(entries, animcore.AsliceAnimEntry{KeepIndex: ai, ExtrasFrom: -1})
 		}
 	}
@@ -178,7 +195,7 @@ func FilterAnimGLB(inPath, outPath string, opts AnimFilterOptions) (AnimFilterRe
 
 	for ai, srcAnim := range doc.Animations {
 		if targetIdx >= 0 && ai != targetIdx {
-			if !opts.Append {
+			if !opts.Append && !opts.DropOthers {
 				entries = append(entries, animcore.AsliceAnimEntry{KeepIndex: ai, ExtrasFrom: -1})
 			}
 			continue
@@ -202,6 +219,23 @@ func FilterAnimGLB(inPath, outPath string, opts AnimFilterOptions) (AnimFilterRe
 		totalKept += clipRep.KeptChannels
 		totalRemoved += clipRep.RemovedChannels
 
+		var shift float64
+		if opts.ZeroStart {
+			start := math.Inf(1)
+			for _, ch := range filteredClip.Channels {
+				for _, t := range ch.Times {
+					start = min(start, float64(t))
+				}
+			}
+			shift = aextShiftZeroStart(filteredClip.Channels)
+			if shift != 0 {
+				c := filteredClip
+				shifted := aextClipEntry{srcIdx: ai, clip: c, shift: shift, pointers: []animcore.PointerSpan{{Anim: ai, From: start, To: math.Inf(1), Scale: 1}}}
+				entries = append(entries, animcore.AsliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c, Events: shifted.events(), Pointers: shifted.pointers})
+				continue
+			}
+		}
+
 		if !opts.Append && clipRep.RemovedChannels == 0 && outName == srcAnim.Name {
 			entries = append(entries, animcore.AsliceAnimEntry{KeepIndex: ai, ExtrasFrom: -1})
 		} else {
@@ -213,6 +247,11 @@ func FilterAnimGLB(inPath, outPath string, opts AnimFilterOptions) (AnimFilterRe
 	outGLB, err := AsliceRepackGLB(glb, entries)
 	if err != nil {
 		return rep, fmt.Errorf("animfilter: repack glb: %w", err)
+	}
+	if opts.StripMeshes {
+		if outGLB, err = afltStripMeshes(outGLB); err != nil {
+			return rep, fmt.Errorf("animfilter: strip meshes: %w", err)
+		}
 	}
 	outDoc, err := gltf.Load(outGLB, nil)
 	if err != nil {
@@ -240,6 +279,25 @@ func FilterAnimGLB(inPath, outPath string, opts AnimFilterOptions) (AnimFilterRe
 		Clips:              clipReports,
 	}
 	return rep, nil
+}
+
+// afltStripMeshes drops the meshes, materials, textures and images of a filtered GLB, copying every clip as it is.
+func afltStripMeshes(glb []byte) ([]byte, error) {
+	doc, err := gltf.Load(glb, nil)
+	if err != nil {
+		return nil, err
+	}
+	clips := make([]aextClipEntry, 0, len(doc.Animations))
+	for ai, a := range doc.Animations {
+		channels := make([]animcore.AsliceChannel, 0, len(a.Channels))
+		for _, ch := range a.Channels {
+			if len(ch.Times) > 0 && ch.Stride > 0 {
+				channels = append(channels, aextExtractChannel(ch))
+			}
+		}
+		clips = append(clips, aextClipEntry{srcIdx: ai, clip: animcore.AsliceClip{Name: a.Name, Channels: channels}})
+	}
+	return aextRepackStrippedGLB(glb, clips)
 }
 
 func afltParsePatterns(raw []string) []string {

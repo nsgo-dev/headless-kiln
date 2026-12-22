@@ -7,14 +7,13 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
-func aextBuildTestGLB(t *testing.T, withAnimations bool) []byte {
+func afppBuildTestGLB(t *testing.T, withAnimations bool) []byte {
 	t.Helper()
 	var bin []byte
 	var bufferViews []map[string]any
@@ -198,176 +197,43 @@ func aextBuildTestGLB(t *testing.T, withAnimations bool) []byte {
 	return animcore.PackAnimGLB(jb, bin)
 }
 
-func aextWriteTestGLB(t *testing.T, dir, name string, withAnimations bool) string {
+func afppWriteTestGLB(t *testing.T, dir, name string, withAnimations bool) string {
 	t.Helper()
 	p := filepath.Join(dir, name)
-	if err := os.WriteFile(p, aextBuildTestGLB(t, withAnimations), 0o644); err != nil {
+	if err := os.WriteFile(p, afppBuildTestGLB(t, withAnimations), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	return p
 }
 
-func TestAnimExtractSingleClipAndRename(t *testing.T) {
+// TestAnimFilterStripMeshesAndZeroStart holds the options animextract brought to FilterAnimGLB.
+func TestAnimFilterStripMeshesAndZeroStart(t *testing.T) {
 	dir := t.TempDir()
-	inPath := aextWriteTestGLB(t, dir, "rig.glb", true)
-	outPath := filepath.Join(dir, "emote_only.glb")
-
-	rep, err := ExtractAnimGLB(inPath, outPath, AnimExtractOptions{
-		Clip:   "emote",
-		Rename: "wave_hello",
-	})
-	if err != nil {
-		t.Fatalf("ExtractAnimGLB: %v", err)
-	}
-	if rep.ClipsBefore != 2 || rep.ClipsAfter != 1 {
-		t.Fatalf("clips=%d->%d, want 2->1", rep.ClipsBefore, rep.ClipsAfter)
-	}
-	if rep.ChannelsBefore != 7 || rep.ChannelsAfter != 2 {
-		t.Fatalf("channels=%d->%d, want 7->2", rep.ChannelsBefore, rep.ChannelsAfter)
-	}
-	if rep.MeshesStripped != 0 {
-		t.Fatalf("MeshesStripped=%d, want 0", rep.MeshesStripped)
-	}
-	if math.Abs(rep.Duration-0.8) > 1e-4 {
-		t.Fatalf("Duration=%v, want 0.8", rep.Duration)
-	}
-
-	raw, err := os.ReadFile(outPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	doc, err := gltf.Load(raw, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(doc.Animations) != 1 || doc.Animations[0].Name != "wave_hello" {
-		t.Fatalf("unexpected animations: %+v", doc.Animations)
-	}
-	if len(doc.Meshes) != 1 {
-		t.Fatalf("expected mesh preserved when StripMeshes=false, got %d", len(doc.Meshes))
-	}
-}
-
-func TestAnimExtractMaskAndInvertMask(t *testing.T) {
-	dir := t.TempDir()
-	inPath := aextWriteTestGLB(t, dir, "rig.glb", true)
-	upperPath := filepath.Join(dir, "upper.glb")
-	lowerPath := filepath.Join(dir, "lower.glb")
-
-	// Upper body: Spine, RightArm, Head (case-insensitive substring match).
-	upperRep, err := ExtractAnimGLB(inPath, upperPath, AnimExtractOptions{
-		Clip: "loco",
-		Mask: "spine,arm,head",
-	})
-	if err != nil {
-		t.Fatalf("upper ExtractAnimGLB: %v", err)
-	}
-	if upperRep.ChannelsAfter != 3 {
-		t.Fatalf("upper ChannelsAfter=%d, want 3", upperRep.ChannelsAfter)
-	}
-	upperRaw, _ := os.ReadFile(upperPath)
-	upperDoc, err := gltf.Load(upperRaw, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, ch := range upperDoc.Animations[0].Channels {
-		name := upperDoc.Nodes[ch.TargetNode].Name
-		if name != "Spine" && name != "RightArm" && name != "Head" {
-			t.Fatalf("unexpected upper node %q", name)
-		}
-	}
-
-	// Lower body (inverted mask): Hips, LeftLeg.
-	lowerRep, err := ExtractAnimGLB(inPath, lowerPath, AnimExtractOptions{
-		Clip:       "loco",
-		Mask:       "Spine,Arm,Head",
-		InvertMask: true,
-	})
-	if err != nil {
-		t.Fatalf("lower ExtractAnimGLB: %v", err)
-	}
-	if lowerRep.ChannelsAfter != 2 {
-		t.Fatalf("lower ChannelsAfter=%d, want 2", lowerRep.ChannelsAfter)
-	}
-	lowerRaw, _ := os.ReadFile(lowerPath)
-	lowerDoc, err := gltf.Load(lowerRaw, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, ch := range lowerDoc.Animations[0].Channels {
-		name := lowerDoc.Nodes[ch.TargetNode].Name
-		if name != "Hips" && name != "LeftLeg" {
-			t.Fatalf("unexpected lower node %q", name)
-		}
-	}
-}
-
-func TestAnimExtractChannelsFilter(t *testing.T) {
-	dir := t.TempDir()
-	inPath := aextWriteTestGLB(t, dir, "rig.glb", true)
-	outPath := filepath.Join(dir, "rot_scale.glb")
-
-	rep, err := ExtractAnimGLB(inPath, outPath, AnimExtractOptions{
-		Clip:     "loco",
-		Channels: "rotation,scale",
-	})
-	if err != nil {
-		t.Fatalf("ExtractAnimGLB: %v", err)
-	}
-	// loco has 3 rotation + 1 scale (CUBICSPLINE) + 1 translation -> 4 kept.
-	if rep.ChannelsAfter != 4 {
-		t.Fatalf("ChannelsAfter=%d, want 4", rep.ChannelsAfter)
-	}
-	raw, _ := os.ReadFile(outPath)
-	doc, err := gltf.Load(raw, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	hasCubic := false
-	hasStep := false
-	for _, ch := range doc.Animations[0].Channels {
-		if ch.Path != gltf.PathRotation && ch.Path != gltf.PathScale {
-			t.Fatalf("unexpected channel path %q", ch.Path)
-		}
-		if ch.Interpolation == gltf.InterpolationCubicSpline {
-			hasCubic = true
-		}
-		if ch.Interpolation == gltf.InterpolationStep {
-			hasStep = true
-		}
-	}
-	if !hasCubic || !hasStep {
-		t.Fatalf("expected CUBICSPLINE and STEP interpolations preserved: cubic=%v step=%v", hasCubic, hasStep)
-	}
-}
-
-func TestAnimExtractStripMeshesAndZeroStart(t *testing.T) {
-	dir := t.TempDir()
-	inPath := aextWriteTestGLB(t, dir, "rig.glb", true)
+	inPath := afppWriteTestGLB(t, dir, "rig.glb", true)
 	outPath := filepath.Join(dir, "skeleton_anim.glb")
 
-	rep, err := ExtractAnimGLB(inPath, outPath, AnimExtractOptions{
+	rep, err := FilterAnimGLB(inPath, outPath, AnimFilterOptions{
 		Clip:        "loco",
+		DropOthers:  true,
 		StripMeshes: true,
 		ZeroStart:   true,
 	})
 	if err != nil {
-		t.Fatalf("ExtractAnimGLB: %v", err)
+		t.Fatalf("FilterAnimGLB: %v", err)
 	}
-	if rep.MeshesStripped != 1 {
-		t.Fatalf("MeshesStripped=%d, want 1", rep.MeshesStripped)
+	if rep.TotalAnimations != 1 {
+		t.Fatalf("TotalAnimations=%d, want 1", rep.TotalAnimations)
 	}
-	if rep.OutputBytes >= rep.InputBytes {
-		t.Fatalf("expected OutputBytes (%d) < InputBytes (%d) after stripping meshes/textures", rep.OutputBytes, rep.InputBytes)
-	}
-	// loco ran 0.5..1.5 -> shifted to 0.0..1.0.
-	if math.Abs(rep.Duration-1.0) > 1e-4 {
-		t.Fatalf("Duration=%v, want 1.0 after ZeroStart", rep.Duration)
-	}
-
 	raw, err := os.ReadFile(outPath)
 	if err != nil {
 		t.Fatal(err)
+	}
+	in, err := os.ReadFile(inPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(raw) >= len(in) {
+		t.Fatalf("expected the output (%d bytes) smaller than the input (%d) after stripping meshes/textures", len(raw), len(in))
 	}
 	doc, err := gltf.Load(raw, nil)
 	if err != nil {
@@ -394,68 +260,8 @@ func TestAnimExtractStripMeshesAndZeroStart(t *testing.T) {
 		}
 		last := ch.Times[len(ch.Times)-1]
 		if math.Abs(float64(last)-1.0) > 1e-4 {
+			// loco ran 0.5..1.5 -> shifted to 0.0..1.0.
 			t.Fatalf("expected channel end time 1.0 after ZeroStart, got %v", last)
 		}
-	}
-}
-
-func TestAnimExtractDeterminism(t *testing.T) {
-	dir := t.TempDir()
-	inPath := aextWriteTestGLB(t, dir, "rig.glb", true)
-	out1 := filepath.Join(dir, "det1.glb")
-	out2 := filepath.Join(dir, "det2.glb")
-
-	opts := AnimExtractOptions{
-		Mask:        "Spine,Head",
-		Channels:    "rotation,translation",
-		StripMeshes: true,
-		ZeroStart:   true,
-	}
-	if _, err := ExtractAnimGLB(inPath, out1, opts); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := ExtractAnimGLB(inPath, out2, opts); err != nil {
-		t.Fatal(err)
-	}
-	b1, _ := os.ReadFile(out1)
-	b2, _ := os.ReadFile(out2)
-	if !bytes.Equal(b1, b2) {
-		t.Fatalf("non-deterministic output: %d vs %d bytes", len(b1), len(b2))
-	}
-}
-
-func TestAnimExtractInvalidOptions(t *testing.T) {
-	dir := t.TempDir()
-	inPath := aextWriteTestGLB(t, dir, "rig.glb", true)
-	noAnimPath := aextWriteTestGLB(t, dir, "static.glb", false)
-	outPath := filepath.Join(dir, "out.glb")
-
-	cases := []struct {
-		name    string
-		in      string
-		out     string
-		opts    AnimExtractOptions
-		wantErr string
-	}{
-		{"empty_in", "", outPath, AnimExtractOptions{}, "input path"},
-		{"empty_out", inPath, "", AnimExtractOptions{}, "output path"},
-		{"no_anims", noAnimPath, outPath, AnimExtractOptions{}, "no animations"},
-		{"missing_clip", inPath, outPath, AnimExtractOptions{Clip: "jump"}, "not found"},
-		{"rename_multi", inPath, outPath, AnimExtractOptions{Rename: "renamed"}, "-rename requires a single"},
-		{"invert_without_mask", inPath, outPath, AnimExtractOptions{InvertMask: true}, "-invert-mask requires -mask"},
-		{"bad_channel", inPath, outPath, AnimExtractOptions{Channels: "color"}, "invalid channel"},
-		{"no_matching_channels", inPath, outPath, AnimExtractOptions{Mask: "NonExistentBone"}, "no animation channels matched"},
-	}
-
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			_, err := ExtractAnimGLB(tc.in, tc.out, tc.opts)
-			if err == nil {
-				t.Fatalf("expected error containing %q, got nil", tc.wantErr)
-			}
-			if !strings.Contains(err.Error(), tc.wantErr) {
-				t.Fatalf("error %q does not contain %q", err.Error(), tc.wantErr)
-			}
-		})
 	}
 }

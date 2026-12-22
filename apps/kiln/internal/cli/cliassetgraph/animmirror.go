@@ -33,11 +33,15 @@ func defineAnimMirror(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 		newName      string
 		axis         string
 		keepOriginal bool
+		suffix       string
+		swapLR       bool
 		out          string
 		asJSON       bool
 	)
-	fs.StringVar(&clipName, "clip", "", "target animation clip `name` to mirror (default all clips)")
+	fs.StringVar(&clipName, "clip", "", "target animation clip `name` or 0-based index to mirror (default all clips)")
 	fs.StringVar(&newName, "name", "", "explicit output `name` for the mirrored clip (default keeps source name, or <clip>_mirrored with -keep-original)")
+	fs.StringVar(&suffix, "suffix", "", "`suffix` appended to each mirrored clip name, such as _mirrored, when -name is not set")
+	fs.BoolVar(&swapLR, "swap-lr", true, "swap channels between matched left/right bone pairs; false reflects each channel on its own bone")
 	fs.StringVar(&axis, "axis", "x", "mirror plane normal `axis`: x (YZ plane), y (XZ plane), or z (XY plane)")
 	fs.BoolVar(&keepOriginal, "keep-original", false, "keep the original clip(s) alongside the mirrored clip(s) in the output .glb")
 	fs.StringVar(&out, "o", "", "output `file` (.glb), required")
@@ -82,6 +86,8 @@ func defineAnimMirror(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 			Name:         newName,
 			Axis:         normAxis,
 			KeepOriginal: keepOriginal,
+			Suffix:       suffix,
+			KeepSides:    !swapLR,
 		})
 		if err != nil {
 			return fail(err)

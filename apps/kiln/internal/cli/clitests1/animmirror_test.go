@@ -216,3 +216,42 @@ func TestAnimMirrorCLIErrors(t *testing.T) {
 		t.Fatalf("missing -o: code=%d stderr=%s", code, stderr)
 	}
 }
+
+// TestAnimMirrorCLISuffixAndNoSwap holds the flags animmirrorx brought: -suffix, -swap-lr=false and a 0-based -clip.
+func TestAnimMirrorCLISuffixAndNoSwap(t *testing.T) {
+	dir := t.TempDir()
+	inPath := filepath.Join(dir, "rig.glb")
+	outPath := filepath.Join(dir, "mirrored.glb")
+	writeAnimMirrorTestGLB(t, inPath)
+
+	code, stdout, stderr := clitest1.RunCapture(t, "animmirror", inPath, "-clip", "0", "-keep-original", "-suffix", "_R", "-swap-lr=false", "-o", outPath, "-json")
+	if code != clicore.ExitOK {
+		t.Fatalf("exit=%d stderr=%s stdout=%s", code, stderr, stdout)
+	}
+	var resp struct {
+		BonePairsSwapped int `json:"bonePairsSwapped"`
+		Clips            []struct {
+			OutputName string `json:"outputName"`
+		} `json:"clips"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &resp); err != nil {
+		t.Fatalf("parse json: %v\nstdout=%s", err, stdout)
+	}
+	if resp.BonePairsSwapped != 0 || len(resp.Clips) != 1 || resp.Clips[0].OutputName != "dodge_left_R" {
+		t.Fatalf("unexpected report: %s", stdout)
+	}
+	raw, err := os.ReadFile(outPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := gltf.Load(raw, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// LeftArm (node 1) keeps its channels: nothing moved to RightArm (node 2).
+	for _, ch := range doc.Animations[1].Channels {
+		if ch.TargetNode == 2 {
+			t.Fatalf("-swap-lr=false moved a channel to RightArm: %+v", ch)
+		}
+	}
+}

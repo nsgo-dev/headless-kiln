@@ -11,8 +11,8 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clipose"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliuv"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
@@ -173,29 +173,31 @@ func pbakTestWriteAnimatedGLB(t *testing.T, path string) {
 	}
 }
 
-func TestPoseBakeCLITimeFrameGroundRecalcNormals(t *testing.T) {
+// TestPoseBakeCLIPortedFromPosebake holds what posebake did through pose bake: sampling by -time or -frame and -fps, -ground and -recalc-normals, which posebake brought.
+func TestPoseBakeCLIPortedFromPosebake(t *testing.T) {
 	dir := t.TempDir()
 	inPath := filepath.Join(dir, "anim.glb")
 	pbakTestWriteAnimatedGLB(t, inPath)
 
-	// 1. Bake at -time 0.5 with -json.
+	// 1. Bake clip 0 (Lift) at -time 0.5 with -json.
 	outTime := filepath.Join(dir, "time.glb")
-	code, stdout, stderr := clitest1.RunCapture(t, "posebake", inPath, "-clip", "Lift", "-time", "0.5", "-o", outTime, "-json")
+	code, stdout, stderr := clitest1.RunCapture(t, "pose", "bake", inPath, "-clip", "0", "-time", "0.5", "-o", outTime, "-json")
 	if code != clicore.ExitOK {
-		t.Fatalf("posebake -time failed (%d): stderr=%s stdout=%s", code, stderr, stdout)
+		t.Fatalf("pose bake -time failed (%d): stderr=%s stdout=%s", code, stderr, stdout)
 	}
-	var res cliuv.PbakResult
-	if err := json.Unmarshal([]byte(stdout), &res); err != nil {
+	var doc clipose.PoseResult
+	if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout)
 	}
-	if !res.OK || res.Command != "posebake" || res.PoseBakeReport == nil {
-		t.Fatalf("unexpected result: %+v", res)
+	res := doc.Bake
+	if !doc.OK || doc.Command != "pose" || res == nil {
+		t.Fatalf("unexpected result: %+v", doc)
 	}
 	if res.Clip != "Lift" || math.Abs(res.SampleTime-0.5) > 1e-4 {
 		t.Errorf("unexpected clip/time: clip=%q t=%v", res.Clip, res.SampleTime)
 	}
 	if res.MorphedPrimitives != 1 || res.Primitives != 1 || res.VerticesBaked != 3 || res.TrianglesBaked != 1 {
-		t.Errorf("unexpected counts: %+v", res.PoseBakeReport)
+		t.Errorf("unexpected counts: %+v", res)
 	}
 	// At t=0.5: translation=(1,2,0), weight=0.5 -> base y=1+2=3, top y=2+2+0.5*2=5.
 	if math.Abs(res.Bounds.Min[1]-3.0) > 1e-4 || math.Abs(res.Bounds.Max[1]-5.0) > 1e-4 {
@@ -218,11 +220,11 @@ func TestPoseBakeCLITimeFrameGroundRecalcNormals(t *testing.T) {
 
 	// 2. -frame 15 -fps 30 matches -time 0.5 byte-for-byte.
 	outFrame := filepath.Join(dir, "frame.glb")
-	code, stdout, stderr = clitest1.RunCapture(t, "posebake", inPath, "-clip", "Lift", "-frame", "15", "-fps", "30", "-o", outFrame)
+	code, stdout, stderr = clitest1.RunCapture(t, "pose", "bake", inPath, "-clip", "Lift", "-frame", "15", "-fps", "30", "-o", outFrame)
 	if code != clicore.ExitOK {
-		t.Fatalf("posebake -frame failed (%d): %s", code, stderr)
+		t.Fatalf("pose bake -frame failed (%d): %s", code, stderr)
 	}
-	if !strings.Contains(stdout, "posebake:") {
+	if !strings.Contains(stdout, outFrame) {
 		t.Errorf("expected summary on stdout, got %q", stdout)
 	}
 	rawFrame, err := os.ReadFile(outFrame)
@@ -235,16 +237,16 @@ func TestPoseBakeCLITimeFrameGroundRecalcNormals(t *testing.T) {
 
 	// 3. -ground and -recalc-normals.
 	outGR := filepath.Join(dir, "grounded_recalc.glb")
-	code, stdout, stderr = clitest1.RunCapture(t, "posebake", inPath, "-time", "0.5", "-ground", "-recalc-normals", "-o", outGR, "-json")
+	code, stdout, stderr = clitest1.RunCapture(t, "pose", "bake", inPath, "-time", "0.5", "-ground", "-recalc-normals", "-o", outGR, "-json")
 	if code != clicore.ExitOK {
-		t.Fatalf("posebake -ground -recalc-normals failed (%d): %s", code, stderr)
+		t.Fatalf("pose bake -ground -recalc-normals failed (%d): %s", code, stderr)
 	}
-	var resGR cliuv.PbakResult
-	if err := json.Unmarshal([]byte(stdout), &resGR); err != nil {
-		t.Fatalf("unmarshal grounded json: %v", err)
+	var docGRRes clipose.PoseResult
+	if err := json.Unmarshal([]byte(stdout), &docGRRes); err != nil || docGRRes.Bake == nil {
+		t.Fatalf("unmarshal grounded json: %v\n%s", err, stdout)
 	}
-	if math.Abs(resGR.Bounds.Min[1]) > 1e-4 {
-		t.Errorf("grounded minY = %v, want 0", resGR.Bounds.Min[1])
+	if math.Abs(docGRRes.Bake.Bounds.Min[1]) > 1e-4 {
+		t.Errorf("grounded minY = %v, want 0", docGRRes.Bake.Bounds.Min[1])
 	}
 	rawGR, err := os.ReadFile(outGR)
 	if err != nil {
@@ -258,34 +260,5 @@ func TestPoseBakeCLITimeFrameGroundRecalcNormals(t *testing.T) {
 		if math.Abs(float64(n.X)) > 1e-4 || math.Abs(float64(n.Y)) > 1e-4 || math.Abs(float64(n.Z-1)) > 1e-4 {
 			t.Errorf("recalculated normal[%d] = %+v, want (0,0,1)", i, n)
 		}
-	}
-}
-
-func TestPoseBakeCLIUsageErrors(t *testing.T) {
-	dir := t.TempDir()
-	inPath := filepath.Join(dir, "anim.glb")
-	pbakTestWriteAnimatedGLB(t, inPath)
-	outPath := filepath.Join(dir, "out.glb")
-
-	cases := []struct {
-		name string
-		args []string
-	}{
-		{"no args", []string{"posebake"}},
-		{"missing -o", []string{"posebake", inPath}},
-		{"non-glb input", []string{"posebake", filepath.Join(dir, "in.obj"), "-o", outPath}},
-		{"non-glb output", []string{"posebake", inPath, "-o", filepath.Join(dir, "out.obj")}},
-		{"time and frame mutually exclusive", []string{"posebake", inPath, "-time", "0.5", "-frame", "15", "-o", outPath}},
-		{"negative time", []string{"posebake", inPath, "-time", "-0.1", "-o", outPath}},
-		{"negative frame", []string{"posebake", inPath, "-frame", "-1", "-o", outPath}},
-		{"zero fps", []string{"posebake", inPath, "-frame", "1", "-fps", "0", "-o", outPath}},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			code, _, _ := clitest1.RunCapture(t, tc.args...)
-			if code != clicore.ExitUsage {
-				t.Errorf("expected ExitUsage (%d), got %d", clicore.ExitUsage, code)
-			}
-		})
 	}
 }

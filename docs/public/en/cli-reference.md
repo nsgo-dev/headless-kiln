@@ -596,7 +596,7 @@ kiln animimpostor [flags] <rig.glb|.gltf|scene.yaml>
 | `-normal` | `true` | bake a camera-space normal atlas (normal.png) with the albedo's alpha |
 | `-o directory` |  | output directory (default out/\<name>-animimpostor) |
 | `-root-motion mode` | `in-place` | root travel mode: in-place keeps the root's X and Z at rest in every cell and writes each frame's travel to the JSON, keep leaves it in the cells |
-| `-root-node name` |  | root node name whose travel is root motion (default the one kiln animrootmotion picks: the highest node with a translation channel, root before hips) |
+| `-root-node name` |  | root node name whose travel is root motion (default the highest node with a translation channel, root before hips) |
 | `-scene` | `true` | write impostor.scene.yaml, an NSGo Game scene with one card per clip drawn by the animated WGSL shader (shaders/kiln\_anim\_impostor.wgsl through impostor.material.yaml), each card's tint its playhead; needs a -mesh |
 | `-scene-sprites` |  | write the scene with sprite3d flipbooks of each clip's front view from strips/ instead, which play by themselves without a game setting their playhead |
 | `-shader targets` |  | comma-separated runtime animated impostor shader targets to write, with the bake's views, framing, pages and clips filled in: unity-hlsl (Shader Graph Custom Function file), unreal-hlsl (Custom expression code and wiring notes), godot (Godot 4 .gdshader) or wgsl (NSGo Game material shader); each plays a clip and time set per instance |
@@ -3441,7 +3441,7 @@ kiln pose [flags] [bake]|save|apply|rename|bones|add-bone|delete-bone|reparent|s
 | `-blend factor` | `1` | apply: blend factor from rest pose (0) to target pose (1) |
 | `-bone name` |  | reparent: bone name to re-parent |
 | `-center-xz` |  | bake: center baked static mesh horizontally around X=0, Z=0 |
-| `-clip name` |  | bake/save: glTF clip name to sample (bake defaults to first clip or rest pose; save defaults to rest pose) |
+| `-clip name` |  | bake/save: glTF clip name to sample, or a 0-based index for bake (bake defaults to first clip or rest pose; save defaults to rest pose) |
 | `-dir +to-` | `+to-` | symmetrize: mirror direction across X=0 (+to- or \`-to+\`) |
 | `-fps N` | `12` | bake/save: frame rate N used with -frame (1-240) |
 | `-frame frame` |  | bake: 0-based frame at frame/fps (overrides -time when >= 0); save: 1-based \`frame\` at (frame-1)/fps (excludes -t) |
@@ -3458,6 +3458,7 @@ kiln pose [flags] [bake]|save|apply|rename|bones|add-bone|delete-bone|reparent|s
 | `-pose file` |  | apply: input \*.pose.yaml file to apply |
 | `-preset preset` |  | rename: built-in bone naming preset (mixamo-to-vrm or vrm-to-unity) |
 | `-ratio float` | `-1` | bake: normalized clip progress in \[0, 1\] (overrides -time when set) |
+| `-recalc-normals` |  | bake: recompute smooth area-weighted vertex normals from the baked triangle positions |
 | `-recalc-tangents` | `true` | bake: recompute vertex tangents for triangle primitives with normals and UV0 |
 | `-rot rx,ry,rz` |  | add-bone: local Euler XYZ rotation rx,ry,rz in degrees relative to -parent (default 0,0,0) |
 | `-scale factor` |  | rescale: uniform factor for the model, its armature and clips (0.01 turns a centimetre rig into metres) |
@@ -5922,8 +5923,11 @@ kiln animbake [flags] <model.glb>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-clip names` |  | optional comma-separated clip names to compress (default all clips) |
+| `-bone-tol pattern=meters` |  | -error-space object: tolerance overrides as comma-separated pattern=meters pairs, case-insensitive globs where the first match wins, such as 'Head=0.0003,\*Finger\*=0.002' |
+| `-channels paths` | `all` | comma-separated target paths to compress: all, translation, rotation, scale, weights; channels of other paths keep their keys |
+| `-clip names` |  | optional comma-separated clip names or 0-based indices to compress (default all clips) |
 | `-drop-rest` |  | drop constant tracks whose value matches the node's rest pose within tolerance |
+| `-error-space space` | `local` | error space: local bounds each channel by -pos-tol, -rot-tol and -scale-tol; object bounds translation, rotation and scale keys by how far they move virtual vertices around each joint and its descendants, keeps -weight-tol for morph weights and keeps cubic-spline channels, and excludes -fps, -drop-rest and -channels |
 | `-fps Hz` |  | optional target uniform sample rate in Hz (e.g. 30 or 24); 0 keeps original timestamps |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output file (.glb), which may be the input (default \<input stem>.baked.glb) |
@@ -5931,7 +5935,9 @@ kiln animbake [flags] <model.glb>
 | `-quantize` |  | then store rotation keys as normalized int16 quaternions and morph weight keys as normalized 16-bit integers (core glTF, no extension); translation, scale and cubic-spline rotation keys stay float |
 | `-rot-tol degrees` | `0.25` | maximum rotation error in degrees for SLERP Douglas-Peucker keyframe decimation |
 | `-scale-tol tolerance` | `0.001` | maximum scale error tolerance for Douglas-Peucker keyframe decimation |
+| `-shell meters` | `0.03` | -error-space object: distance in meters of the virtual vertices from each joint |
 | `-strip-static` | `true` | collapse constant tracks down to a single 1-frame keyframe |
+| `-tol meters` | `0.0005` | -error-space object: vertex error tolerance in meters for bones -bone-tol does not match |
 | `-weight-tol tolerance` | `0.002` | maximum morph weight error tolerance for Douglas-Peucker keyframe decimation |
 
 ## kiln boolean
@@ -6280,13 +6286,16 @@ kiln rootmotion [flags] <model.glb>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-clip name` |  | animation clip name to process (default the first clip in the model) |
+| `-all` |  | process every clip in the model, one after another, instead of one -clip |
+| `-clip name` |  | animation clip name or 0-based index to process (default the first clip in the model) |
 | `-curve file` |  | optional output file (.json) for the per-frame velocity and yaw-rate curve manifest |
 | `-fps Hz` |  | optional uniform sample rate in Hz (0 keeps original keyframes, max 240) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lock-x` |  | strip or extract travel along X only; pair it with -lock-xz=false |
 | `-lock-xz` | `true` | strip or extract horizontal XZ travel |
 | `-lock-y` |  | strip or extract vertical Y travel (default false preserves natural walk bounce) |
 | `-lock-yaw` |  | strip or extract Y-axis yaw heading rotation |
+| `-lock-z` |  | strip or extract travel along Z only; pair it with -lock-xz=false |
 | `-match-curves curves` |  | comma-separated distance-matching curves the -curve manifest and -json add to each sample, for engines to match a transition by: distance-to-stop (the hips' ground travel before they come to rest, for stops), distance-from-start (their travel so far, for starts) and remaining-turn (the degrees they still turn, for turns and pivots) |
 | `-mode mode` | `inplace` | processing mode: inplace (strip travel), extract (transfer to Root bone), bake (add -velocity and -yaw-rate travel back), or curve (read-only analysis) |
 | `-o file` |  | output file (.glb) for inplace, extract and bake modes (default \<stem>.inplace.glb, \<stem>.rootmotion.glb or \<stem>.baked.glb) |
@@ -7351,11 +7360,13 @@ kiln animmirror [flags] <input.glb>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-axis axis` | `x` | mirror plane normal axis: x (YZ plane), y (XZ plane), or z (XY plane) |
-| `-clip name` |  | target animation clip name to mirror (default all clips) |
+| `-clip name` |  | target animation clip name or 0-based index to mirror (default all clips) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-keep-original` |  | keep the original clip(s) alongside the mirrored clip(s) in the output .glb |
 | `-name name` |  | explicit output name for the mirrored clip (default keeps source name, or \<clip>\_mirrored with -keep-original) |
 | `-o file` |  | output file (.glb), required |
+| `-suffix suffix` |  | suffix appended to each mirrored clip name, such as \_mirrored, when -name is not set |
+| `-swap-lr` | `true` | swap channels between matched left/right bone pairs; false reflects each channel on its own bone |
 
 ## kiln blendshape
 
@@ -7442,25 +7453,6 @@ kiln morphanim [flags] <input.glb>
 | `-o file` |  | output file (.glb), required |
 | `-replace` |  | replace an existing animation with the same clip name instead of appending |
 | `-target name` |  | morph target name (from mesh.extras.targetNames) or 0-based index (default target 0) |
-
-## kiln posebake
-
-Bake an animated, skinned, or morphed .glb at a target pose time or frame into a static .glb mesh.
-
-```sh
-kiln posebake [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-clip name` |  | animation clip name to evaluate (default first animation, or bind/rest pose if none) |
-| `-fps rate` | `30` | frames per second rate used with -frame (> 0) |
-| `-frame index` | `-1` | 0-based frame index evaluated at frame/fps (>= 0); mutually exclusive with -time |
-| `-ground` |  | translate the baked static mesh vertically so its minimum Y sits at 0 |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output static file (.glb), required |
-| `-recalc-normals` |  | recompute smooth area-weighted vertex normals from baked triangle positions |
-| `-time seconds` |  | sample time in seconds (>= 0); mutually exclusive with -frame |
 
 ## kiln islands
 
@@ -7944,10 +7936,12 @@ kiln animtrim [flags] <input.glb>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-auto` |  | automatically trim static lead-in and tail dead air (default true when neither -start nor -end is set) |
-| `-clip name` |  | target animation clip name (all clips when omitted) |
+| `-clip name` |  | target animation clip name or 0-based index (all clips when omitted) |
+| `-drop-others` |  | drop every other animation clip (needs -clip) |
 | `-end seconds` | `-1` | explicit crop end time in seconds (negative means clip duration) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-keep-offset` |  | preserve original keyframe timestamps instead of rebasing to t=0 |
+| `-name name` |  | new name for the trimmed clip (needs -clip when the model has more than one clip) |
 | `-o file` |  | output file (.glb), required |
 | `-pad seconds` |  | safety padding in seconds kept on each side when auto-trimming |
 | `-pos-eps meters` | `0.0001` | translation deviation threshold in meters for auto-trim |
@@ -8244,7 +8238,7 @@ kiln animoffset [flags] <input.glb>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-append` |  | keep original clips and append shifted clip(s) instead of replacing in place |
-| `-clip name` |  | target animation clip name (all clips when omitted) |
+| `-clip name` |  | target animation clip name or 0-based index (all clips when omitted) |
 | `-count N` | `1` | number of evenly staggered phase-offset variants N (>= 1; names \<orig>\_p1..\_pN when > 1) |
 | `-fps fps` | `30` | uniform resampling fps (0 preserves keyframe density) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -8332,30 +8326,6 @@ kiln vineyard [flags]
 | `-style style` | `tuscan-sun` | material and lighting style: tuscan-sun, bordeaux-stone, napa-cedar, autumn-harvest |
 | `-type preset` | `grape-trellis` | vineyard prop preset: grape-trellis, wine-press, terrace-pergola, harvest-cart, stone-wall-gate, amphora-rack, tasting-table, tuscan-vineyard |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln animdecimate
-
-Decimate animation keyframes within per-channel or skeleton-space error bounds.
-
-```sh
-kiln animdecimate [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-bone-tol pattern=meters` |  | object-space tolerance overrides as comma-separated pattern=meters pairs, case-insensitive globs where the first match wins, such as 'Head=0.0003,\*Finger\*=0.002' |
-| `-clip name` |  | target animation clip name (all clips when omitted) |
-| `-collapse-constant` |  | collapse constant channels down to 1 keyframe instead of 2 endpoint keyframes |
-| `-error-space space` | `local` | error space: local bounds each channel by -pos-tol, -rot-tol-deg and -scale-tol; object bounds translation, rotation and scale keys by how far they move virtual vertices around each joint and its descendants, keeping -weight-tol for morph weights (quantize afterwards with export -quantize-anim) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output file (.glb), required |
-| `-pos-tol meters` | `0.001` | maximum translation Euclidean error in meters |
-| `-report` |  | print per clip the keys, estimated animation bytes and largest object-space error with its bone |
-| `-rot-tol-deg degrees` | `0.25` | maximum rotation geodesic angular error in degrees |
-| `-scale-tol tolerance` | `0.001` | maximum scale Euclidean error tolerance |
-| `-shell meters` | `0.03` | object-space distance in meters of the virtual vertices from each joint |
-| `-tol meters` | `0.0005` | object-space vertex error tolerance in meters for bones -bone-tol does not match |
-| `-weight-tol tolerance` | `0.001` | maximum morph-weight per-target absolute error tolerance |
 
 ## kiln barbershop
 
@@ -8670,7 +8640,8 @@ kiln animfilter [flags] <input.glb>
 | --- | --- | --- |
 | `-allow-empty` |  | allow producing a 0-channel filtered clip |
 | `-append` |  | keep original clip(s) and append filtered clip(s) |
-| `-clip name` |  | target animation clip name (all clips when omitted) |
+| `-clip name` |  | target animation clip name or 0-based index (all clips when omitted) |
+| `-drop-others` |  | drop every other animation clip (needs -clip) |
 | `-exclude patterns` |  | comma-separated case-insensitive glob patterns (\*, ?) for target node names to remove |
 | `-exclude-descendants` |  | exclude descendants of nodes matching -exclude |
 | `-include patterns` |  | comma-separated case-insensitive glob patterns (\*, ?) for target node names to keep |
@@ -8678,7 +8649,9 @@ kiln animfilter [flags] <input.glb>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-name name` |  | output clip name (single-clip mode; default \<clip>\_filtered with -append) |
 | `-o file` |  | output file (.glb), required |
-| `-paths paths` | `translation,rotation,scale,weights` | comma-separated target paths to keep: translation,rotation,scale,weights |
+| `-paths paths` | `translation,rotation,scale,weights` | comma-separated target paths to keep: translation,rotation,scale,weights, or all |
+| `-strip-meshes` |  | strip meshes, materials, textures and images while keeping nodes, skins and animations |
+| `-zero-start` |  | shift each filtered clip so its earliest keyframe is at t=0 |
 
 ## kiln tailor
 
@@ -8770,13 +8743,15 @@ kiln animstat [flags] <input.glb>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-clip name` |  | inspect a single animation clip name (all clips when omitted) |
+| `-clip name` |  | inspect a single animation clip by name or 0-based index (all clips when omitted) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-loop-pos-tol metres` | `0.001` | maximum translation loop-closure error in metres |
 | `-loop-rot-tol degrees` | `1` | maximum rotation loop-closure error in degrees |
 | `-max-clips N` |  | fail if inspected clip count exceeds N (0 disables) |
 | `-max-duration seconds` |  | fail if any inspected clip duration exceeds seconds (0 disables) |
 | `-max-keyframes N` |  | fail if any inspected clip total keyframes exceeds N (0 disables) |
+| `-max-total-keyframes N` |  | fail if total keyframes across inspected clips exceeds N (0 disables) |
+| `-require-clips` |  | fail if the GLB contains no animation clips |
 | `-require-loop` |  | fail if any inspected clip is not loop-closed within tolerances |
 
 ## kiln jazzclub
@@ -8829,10 +8804,11 @@ kiln animcopy [flags] <input.glb>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-clips names` |  | comma-separated ordered clip names to keep, optionally renaming via src=dst (e.g. 'idle,walk=loco\_walk,run') |
+| `-clips name` |  | comma-separated ordered clips to keep, each a name, 0-based index or glob, optionally renaming a name or index via src=dst (e.g. 'idle,walk=loco\_walk,run\*') |
 | `-clone src=dst` |  | comma-separated src=dst pairs to duplicate clips under new names (appended after kept clips) |
 | `-dedup` |  | disambiguate duplicate output clip names by appending \_2, \_3, ... (when false, duplicates fail) |
-| `-exclude names` |  | comma-separated clip names to drop |
+| `-drop-empty` |  | drop every clip with no channels or no duration |
+| `-exclude name` |  | comma-separated clips to drop, each a name, 0-based index or glob ('\*' drops every clip) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output file (.glb), required |
 | `-sort` |  | sort resulting clips alphabetically by output name |
@@ -9326,26 +9302,6 @@ kiln lumberyard [flags]
 | `-type preset` | `log-crib` | industrial lumberyard preset: log-crib, plank-rack, gantry-hoist, sawdust-hopper, lumber-pallet, sawbuck-horse, tally-shed, lumberyard-bay |
 | `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
 
-## kiln animextract
-
-Extract a clip or bone/channel subset into a standalone (optionally skeleton-only) GLB.
-
-```sh
-kiln animextract [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-channels paths` | `all` | comma-separated property paths to keep: translation, rotation, scale, weights, or all |
-| `-clip clip` |  | named animation clip to extract (default extracts all clips) |
-| `-invert-mask` |  | exclude nodes matching -mask instead of keeping them |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-mask substrings` |  | comma-separated case-insensitive substrings matching target node names (e.g. 'Spine,Arm,Hand,Head') |
-| `-o file` |  | output file (.glb), required |
-| `-rename name` |  | new name for the extracted clip (valid when extracting a single clip) |
-| `-strip-meshes` |  | strip meshes, materials, textures, and images while preserving nodes, skins, and animations |
-| `-zero-start` |  | shift extracted clip timestamps so the earliest keyframe starts at t=0.0 |
-
 ## kiln animshift
 
 Shift spatial animation keyframe values (translation, rotation bias, scale) on matching nodes.
@@ -9397,98 +9353,6 @@ kiln animclamp [flags] <input.glb>
 | `-min-z bound` |  | minimum translation Z bound |
 | `-o file` |  | output file (.glb), required |
 
-## kiln animdedup
-
-Remove redundant constant holds and collinear intermediate keyframes from glTF animations.
-
-```sh
-kiln animdedup [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-channels channels` | `all` | comma-separated target channels: all, translation, rotation, scale, weights |
-| `-clip name` |  | target animation clip name (all clips when omitted) |
-| `-drop-static` |  | drop constant channels whose value matches the node rest pose |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output file (.glb), required |
-| `-pos-tol meters` | `0.0001` | maximum translation Euclidean error in meters (>= 0) |
-| `-rot-tol degrees` | `0.05` | maximum rotation SLERP angular error in degrees (>= 0) |
-| `-scale-tol error` | `0.0001` | maximum scale component error (>= 0) |
-| `-weight-tol error` | `0.0001` | maximum morph target weight error (>= 0) |
-
-## kiln animcrop
-
-Trim and extract a \[start, end\] time-range sub-clip from GLB animations with exact linear/SLERP boundary sampling.
-
-```sh
-kiln animcrop [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-clip name` |  | target animation clip name or 0-based index (all clips when omitted) |
-| `-drop-others` |  | drop all other animation clips when -clip is specified |
-| `-end seconds` | `-1` | crop window end time in seconds (> -start, or -1 for clip end duration) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output file (.glb), required |
-| `-rebase-zero` | `true` | subtract -start from cropped timestamps so the sub-clip starts at t=0 |
-| `-rename name` |  | new name for the cropped clip (valid when targeting a single clip) |
-| `-start seconds` |  | crop window start time in seconds (>= 0) |
-
-## kiln animinfo
-
-Inspect GLB animation clips, bone channels, keyframes, FPS, loop continuity, and CI budget gates.
-
-```sh
-kiln animinfo [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-clip name` |  | inspect a single animation clip by name or index (all clips when omitted) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-max-duration seconds` |  | fail if any inspected clip duration exceeds seconds (0 disables) |
-| `-max-keyframes N` |  | fail if total keyframes across inspected clips exceeds N (0 disables) |
-| `-require-clips` |  | fail if the GLB contains no animation clips |
-| `-require-loop` |  | fail if any inspected clip is not loopable within 1e-3 tolerance |
-
-## kiln animloopfix
-
-Close start/end pose seams in glTF/GLB animation clips via tail cross-fade, symmetric midpoint blending, or snapping.
-
-```sh
-kiln animloopfix [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-blend fraction` | `0.15` | blend window fraction of clip duration in (0, 0.5\] |
-| `-clip name` |  | target animation clip name or 0-based index (all clips when omitted) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-keep-root-translation` |  | skip loop-closing on root node translation channels |
-| `-mode mode` | `tail` | loop-closing mode: tail, symmetric, or snap |
-| `-o file` |  | output file (.glb), required |
-| `-root-node name` |  | root node name for -keep-root-translation (auto-detects root nodes when omitted) |
-
-## kiln animrootmotion
-
-Extract root-motion translation trajectories and speed metrics from glTF animations and optionally bake clips in-place.
-
-```sh
-kiln animrootmotion [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-axes axes` | `xz` | translation axes to extract and lock: xz, xyz, x, or z |
-| `-clip name` |  | target animation clip name or 0-based index (all clips when omitted) |
-| `-curve file` |  | optional JSON file path to write extracted root-motion trajectory samples |
-| `-in-place` | `true` | lock extracted root axes to frame 0 in the output .glb while preserving unlocked axes |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output file (.glb), required when -in-place is true |
-| `-root-node name` |  | root or hips bone name (auto-selects highest-hierarchy animated node with translation when omitted) |
-
 ## kiln warpwin
 
 Author motion-warping windows (Unreal Motion Warping, Unity MatchTarget) for vault, climb and attack clips from -window spans or contact and lunge detection, measuring each window's root-motion delta and target offset and writing them to glTF extras, a JSON sidecar and Unity or Unreal shaped JSON.
@@ -9530,59 +9394,6 @@ kiln animquatfix [flags] <input.glb>
 | `-continuity` | `true` | enforce shortest-arc hemisphere continuity across consecutive keyframes |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-normalize` | `true` | normalize rotation quaternions to unit length and repair zero/NaN quaternions |
-| `-o file` |  | output file (.glb), required |
-
-## kiln animspeedscale
-
-Scale playback speed or retime GLB animation clips to an exact target duration.
-
-```sh
-kiln animspeedscale [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-clip name` |  | target animation clip name or 0-based index (default all clips) |
-| `-duration seconds` |  | exact target clip duration in seconds (> 0; overrides -speed) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output file (.glb), required |
-| `-rebase-zero` |  | shift each processed clip's start time to 0.0 before scaling |
-| `-reverse` |  | reverse keyframe playback order and mirror timestamps |
-| `-speed multiplier` | `1` | playback speed multiplier (> 0; 2.0 halves duration, 0.5 doubles duration) |
-
-## kiln animmirrorx
-
-Mirror GLB skeletal animations across the X plane with automatic Left/Right bone pairing.
-
-```sh
-kiln animmirrorx [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-append` |  | append mirrored clip(s) alongside the original clip(s) instead of replacing them |
-| `-clip name` |  | target animation clip name or 0-based index (default all clips) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output file (.glb), required |
-| `-rename name` |  | new clip name when mirroring a single clip |
-| `-suffix suffix` |  | optional suffix appended to each mirrored clip name (e.g. \_mirrored) |
-| `-swap-lr` | `true` | swap animation channel targets between matched Left/Right bone pairs |
-
-## kiln animdrop
-
-Remove or filter animation clips in a .glb and compact orphaned binary buffers.
-
-```sh
-kiln animdrop [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-all` |  | remove every animation clip from the .glb; excludes -drop and -keep |
-| `-drop patterns` |  | comma-separated clip patterns (names, 0-based indices, or globs) to remove; excludes -keep and -all |
-| `-drop-empty` |  | remove any animation clip with 0 channels or 0 duration |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-keep patterns` |  | comma-separated clip patterns (names, 0-based indices, or globs) to keep; excludes -drop and -all |
 | `-o file` |  | output file (.glb), required |
 
 ## kiln animresample
@@ -12273,51 +12084,17 @@ kiln animloop [flags] <input.glb>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-blend-pct fraction` | `0.2` | tail blend window fraction of clip duration in \[0.05, 0.5\] |
+| `-all` |  | close every clip instead of one (excludes -clip) |
+| `-blend-pct fraction` | `0.2` | blend window fraction of clip duration in \[0.05, 0.5\] |
 | `-check` |  | audit loop seam error without writing an output .glb |
-| `-clip name` |  | target animation clip name (default first clip) |
+| `-clip name` |  | target animation clip name or 0-based index (default first clip) |
 | `-cycles cycles` | `1` | number of seamless loop cycles to emit (>= 1) |
 | `-fps rate` |  | optional uniform resample rate in frames per second (0 keeps original keyframes) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-keep-root-translation` |  | leave root node translation channels open so root motion keeps its travel |
+| `-mode mode` | `offset` | seam-closing mode: offset spreads the start/end delta over the blend window, tail blends the window toward the start pose, symmetric meets at the midpoint, snap copies the first key to the last |
 | `-o file` |  | output file (.glb), required unless -check is set |
-
-## kiln animphase
-
-Cyclically phase-shift a looping animation clip or generate staggered-phase crowd variants in a .glb.
-
-```sh
-kiln animphase [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-clip name` |  | target animation clip name (default the first clip) |
-| `-fps rate` | `30` | resampling frame rate in frames per second for cyclic evaluation (> 0) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output file (.glb), required |
-| `-phase shift` |  | normalized cyclic phase shift in \[0, 1) wrapped modulo 1 (excludes -shift-sec) |
-| `-shift-sec seconds` |  | cyclic phase shift in seconds wrapped modulo clip duration (excludes -phase) |
-| `-variants N` |  | append N (>= 2) evenly staggered-phase variant clips named \<clip>\_p0..\<clip>\_p(N-1) |
-
-## kiln animresamp
-
-Resample glTF animation clips to a uniform frame rate and simplify keyframes with error-bounded RDP decimation.
-
-```sh
-kiln animresamp [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-clip name` |  | target animation clip name to resample (default all clips) |
-| `-fps Hz` |  | uniform resample frame rate in Hz (> 0 resamples at 1/fps keeping exact first and last timestamps; 0 keeps original timestamps) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output file (.glb), required |
-| `-pos-tol meters` | `0.001` | maximum translation error in meters for curve simplification |
-| `-rot-tol-deg degrees` | `0.25` | maximum rotation error in degrees for curve simplification |
-| `-scale-tol delta` | `0.001` | maximum scale error delta for curve simplification |
-| `-simplify` | `true` | apply error-bounded Ramer-Douglas-Peucker curve simplification after optional resampling |
-| `-weight-tol delta` | `0.002` | maximum morph weight error delta for curve simplification |
+| `-root-node name` |  | root node name for -keep-root-translation (nodes without a parent when omitted) |
 
 ## kiln animspeed
 
@@ -12329,7 +12106,7 @@ kiln animspeed [flags] <input.glb>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-clip name` |  | target animation clip name to process (default all clips) |
+| `-clip name` |  | target animation clip name or 0-based index (default all clips) |
 | `-duration seconds` |  | exact target clip duration in seconds (> 0; excludes non-1.0 -speed) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lock-root-xz` |  | lock root node X and Z translation across all keyframes to its first keyframe |

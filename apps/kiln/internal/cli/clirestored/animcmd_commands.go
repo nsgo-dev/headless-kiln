@@ -10,12 +10,10 @@ import (
 )
 
 var (
-	AnimclampCommand      = cliassemble2.FromKit(animc.AnimclampCommand)
-	animphaseCommand      = cliassemble2.FromKit(animp.AnimphaseCommand)
-	AnimpropCommand       = cliassemble2.FromKit(animp.AnimpropCommand)
-	AnimquatfixCommand    = cliassemble2.FromKit(animq.AnimquatfixCommand)
-	AnimresampleCommand   = cliassemble2.FromKit(animr.AnimresampleCommand)
-	AnimrootmotionCommand = cliassemble2.FromKit(animr.AnimrootmotionCommand)
-	AnimstaggerCommand    = cliassemble2.FromKit(anims.AnimstaggerCommand)
-	AnimstatCommand       = cliassemble2.FromKit(anims.AnimstatCommand)
+	AnimclampCommand    = cliassemble2.FromKit(animc.AnimclampCommand)
+	AnimpropCommand     = cliassemble2.FromKit(animp.AnimpropCommand)
+	AnimquatfixCommand  = cliassemble2.FromKit(animq.AnimquatfixCommand)
+	AnimresampleCommand = cliassemble2.FromKit(animr.AnimresampleCommand)
+	AnimstaggerCommand  = cliassemble2.FromKit(anims.AnimstaggerCommand)
+	AnimstatCommand     = cliassemble2.FromKit(anims.AnimstatCommand)
 )

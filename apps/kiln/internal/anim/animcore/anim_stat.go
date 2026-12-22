@@ -19,8 +19,12 @@ const (
 
 // AnimStatOptions configures InspectAnimStatGLB.
 type AnimStatOptions struct {
-	// Clip names a single animation clip to inspect; empty inspects all clips in the GLB.
+	// Clip selects a single animation clip to inspect by exact name or 0-based index; empty inspects all clips in the GLB.
 	Clip string
+	// RequireClips fails if the GLB has no animation clips to inspect.
+	RequireClips bool
+	// MaxTotalKeyframes fails if the keyframe count summed over the inspected clips exceeds this limit (0 disables).
+	MaxTotalKeyframes int
 	// MaxClips fails if the inspected clip count exceeds this limit (0 disables).
 	MaxClips int
 	// MaxDuration fails if any inspected clip duration in seconds exceeds this limit (0 disables).
@@ -69,20 +73,26 @@ type AnimStatClip struct {
 	LoopPosError           float64  `json:"loopPosError"`
 	LoopRotErrorDeg        float64  `json:"loopRotErrorDeg"`
 	LoopClosed             bool     `json:"loopClosed"`
+	MaxChannelKeyframes    int      `json:"maxChannelKeyframes"`
+	EstimatedBytes         int64    `json:"estimatedBytes"`
+	TargetNodes            []string `json:"targetNodes"`
 }
 
 // AnimStatReport summarizes the animation inspection and optional budget-gate audit of a GLB file.
 type AnimStatReport struct {
-	Input            string         `json:"input"`
-	ClipCount        int            `json:"clipCount"`
-	TotalChannels    int            `json:"totalChannels"`
-	TotalKeyframes   int            `json:"totalKeyframes"`
-	TotalDurationSec float64        `json:"totalDurationSec"`
-	NodeCount        int            `json:"nodeCount"`
-	SkinCount        int            `json:"skinCount"`
-	GLBBytes         int            `json:"glbBytes"`
-	Clips            []AnimStatClip `json:"clips"`
-	Violations       []string       `json:"violations,omitempty"`
+	Input            string  `json:"input"`
+	ClipCount        int     `json:"clipCount"`
+	TotalChannels    int     `json:"totalChannels"`
+	TotalKeyframes   int     `json:"totalKeyframes"`
+	TotalDurationSec float64 `json:"totalDurationSec"`
+	NodeCount        int     `json:"nodeCount"`
+	SkinCount        int     `json:"skinCount"`
+	GLBBytes         int     `json:"glbBytes"`
+	JointCount       int     `json:"jointCount"`
+	// EstimatedAnimBytes sums the inspected clips' EstimatedBytes: four bytes per key time and per value component.
+	EstimatedAnimBytes int64          `json:"estimatedAnimBytes"`
+	Clips              []AnimStatClip `json:"clips"`
+	Violations         []string       `json:"violations,omitempty"`
 }
 
 type asttQuat struct {
@@ -113,6 +123,9 @@ func InspectAnimStatGLB(inPath string, opts AnimStatOptions) (AnimStatReport, er
 	if opts.MaxKeyframes < 0 {
 		return rep, fmt.Errorf("animstat: max-keyframes must be >= 0, got %d", opts.MaxKeyframes)
 	}
+	if opts.MaxTotalKeyframes < 0 {
+		return rep, fmt.Errorf("animstat: max-total-keyframes must be >= 0, got %d", opts.MaxTotalKeyframes)
+	}
 
 	tols, err := asttResolveTolerances(opts)
 	if err != nil {
@@ -130,7 +143,7 @@ func InspectAnimStatGLB(inPath string, opts AnimStatOptions) (AnimStatReport, er
 
 	indices := make([]int, 0, len(doc.Animations))
 	if clipName := strings.TrimSpace(opts.Clip); clipName != "" {
-		idx := FindAnimationIndex(doc, clipName)
+		idx := FindClipIndex(doc, clipName)
 		if idx < 0 {
 			return rep, fmt.Errorf("animstat: clip %q not found (available: %v)", clipName, AvailableClipNames(doc))
 		}
@@ -146,28 +159,46 @@ func InspectAnimStatGLB(inPath string, opts AnimStatOptions) (AnimStatReport, er
 		totalChannels int
 		totalKeys     int
 		totalDur      float64
+		totalBytes    int64
 	)
 	for _, idx := range indices {
-		c := asttInspectClip(doc.Animations[idx], idx, tols)
+		c := asttInspectClip(doc, doc.Animations[idx], idx, tols)
 		clips = append(clips, c)
 		totalChannels += c.Channels
 		totalKeys += c.TotalKeyframes
 		totalDur += c.DurationSec
+		totalBytes += c.EstimatedBytes
+	}
+	joints := make(map[int]struct{})
+	for _, skin := range doc.Skins {
+		for _, j := range skin.Joints {
+			if j >= 0 && j < len(doc.Nodes) {
+				joints[j] = struct{}{}
+			}
+		}
 	}
 
 	rep = AnimStatReport{
-		Input:            inPath,
-		ClipCount:        len(clips),
-		TotalChannels:    totalChannels,
-		TotalKeyframes:   totalKeys,
-		TotalDurationSec: R6(totalDur),
-		NodeCount:        len(doc.Nodes),
-		SkinCount:        len(doc.Skins),
-		GLBBytes:         len(glb),
-		Clips:            clips,
+		Input:              inPath,
+		ClipCount:          len(clips),
+		TotalChannels:      totalChannels,
+		TotalKeyframes:     totalKeys,
+		TotalDurationSec:   R6(totalDur),
+		NodeCount:          len(doc.Nodes),
+		SkinCount:          len(doc.Skins),
+		GLBBytes:           len(glb),
+		JointCount:         len(joints),
+		EstimatedAnimBytes: totalBytes,
+		Clips:              clips,
 	}
 
 	var violations []string
+	if opts.RequireClips && rep.ClipCount == 0 {
+		violations = append(violations, "no animation clips found (-require-clips)")
+	}
+	if opts.MaxTotalKeyframes > 0 && rep.TotalKeyframes > opts.MaxTotalKeyframes {
+		violations = append(violations, fmt.Sprintf("total keyframes %d exceeds -max-total-keyframes %d", rep.TotalKeyframes, opts.MaxTotalKeyframes))
+	}
 	if opts.MaxClips > 0 && rep.ClipCount > opts.MaxClips {
 		violations = append(violations, fmt.Sprintf("clip count %d exceeds -max-clips %d", rep.ClipCount, opts.MaxClips))
 	}
@@ -213,7 +244,7 @@ func asttResolveTolerances(opts AnimStatOptions) (asttTolerances, error) {
 	}, nil
 }
 
-func asttInspectClip(a gltf.Animation, idx int, tols asttTolerances) AnimStatClip {
+func asttInspectClip(doc *gltf.Document, a gltf.Animation, idx int, tols asttTolerances) AnimStatClip {
 	var (
 		hasTime  bool
 		startSec float64
@@ -223,6 +254,8 @@ func asttInspectClip(a gltf.Animation, idx int, tols asttTolerances) AnimStatCli
 		scaleCh  int
 		weightCh int
 		totalKey int
+		maxChKey int
+		estBytes int64
 		dts      []float64
 	)
 
@@ -247,6 +280,8 @@ func asttInspectClip(a gltf.Animation, idx int, tols asttTolerances) AnimStatCli
 
 		n := len(ch.Times)
 		totalKey += n
+		maxChKey = max(maxChKey, n)
+		estBytes += int64(len(ch.Times)*4 + len(ch.Values)*4)
 		for i, t := range ch.Times {
 			ft := float64(t)
 			if !hasTime {
@@ -280,6 +315,16 @@ func asttInspectClip(a gltf.Animation, idx int, tols asttTolerances) AnimStatCli
 		interps = append(interps, k)
 	}
 	slices.Sort(interps)
+
+	targetNodes := make([]string, 0, len(nodeSet))
+	for n := range nodeSet {
+		name := fmt.Sprintf("node_%d", n)
+		if n < len(doc.Nodes) && strings.TrimSpace(doc.Nodes[n].Name) != "" {
+			name = strings.TrimSpace(doc.Nodes[n].Name)
+		}
+		targetNodes = append(targetNodes, name)
+	}
+	slices.Sort(targetNodes)
 
 	avgKeys := 0.0
 	if len(a.Channels) > 0 {
@@ -365,6 +410,9 @@ func asttInspectClip(a gltf.Animation, idx int, tols asttTolerances) AnimStatCli
 		LoopPosError:           R6(loopPosErr),
 		LoopRotErrorDeg:        R6(loopRotErrDeg),
 		LoopClosed:             loopClosed,
+		MaxChannelKeyframes:    maxChKey,
+		EstimatedBytes:         estBytes,
+		TargetNodes:            targetNodes,
 	}
 }
 

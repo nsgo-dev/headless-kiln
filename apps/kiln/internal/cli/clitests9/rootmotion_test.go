@@ -196,3 +196,69 @@ func TestRootMotionCLIUsageErrors(t *testing.T) {
 		})
 	}
 }
+
+// TestRootMotionCLIAllClipsAndSingleAxis holds what animrootmotion brought: -all processes every clip, -clip takes a 0-based index, and -lock-x and -lock-z strip one horizontal axis.
+func TestRootMotionCLIAllClipsAndSingleAxis(t *testing.T) {
+	dir := clitest3.ClipRig(t)
+	clitest3.ClipRun(t, dir, "walk", "-fps", "30")
+	clitest3.ClipRun(t, dir, "idle", "-fps", "30")
+	inPath := filepath.Join(dir, "rig.glb")
+
+	code, stdout, stderr := clitest1.RunCapture(t, "rootmotion", inPath, "-all", "-mode", "curve", "-json")
+	if code != clicore.ExitOK {
+		t.Fatalf("-all curve: exit %d: %s %s", code, stdout, stderr)
+	}
+	var all clitintmask.RootmotionResult
+	clitest1.DecodeOne(t, stdout, &all)
+	if all.RootMotionCurveManifest != nil || len(all.Clips) != 2 || all.Clips[0].Clip == all.Clips[1].Clip {
+		t.Fatalf("-all: want two manifests, got %s", stdout)
+	}
+
+	curve := func(path string, args ...string) animrootmotion.RootMotionCurveManifest {
+		t.Helper()
+		code, stdout, stderr := clitest1.RunCapture(t, append([]string{"rootmotion", path, "-mode", "curve", "-json"}, args...)...)
+		if code != clicore.ExitOK {
+			t.Fatalf("curve %s: exit %d: %s", path, code, stderr)
+		}
+		var res clitintmask.RootmotionResult
+		clitest1.DecodeOne(t, stdout, &res)
+		return *res.RootMotionCurveManifest
+	}
+	walk := curve(inPath, "-clip", "walk")
+	if byIndex := curve(inPath, "-clip", "0"); byIndex.Clip != all.Clips[0].Clip {
+		t.Fatalf("-clip 0 read %q, want %q", byIndex.Clip, all.Clips[0].Clip)
+	}
+	if math.Hypot(walk.NetDisplacement[0], walk.NetDisplacement[2]) < 0.1 {
+		t.Fatalf("walk does not travel: %v", walk.NetDisplacement)
+	}
+
+	// Each single-axis lock zeroes its own axis and leaves the other horizontal axis alone.
+	for _, tc := range []struct {
+		flag         string
+		locked, kept int
+	}{
+		{"-lock-x", 0, 2},
+		{"-lock-z", 2, 0},
+	} {
+		out := filepath.Join(dir, "walk"+tc.flag+".glb")
+		if code, _, stderr := clitest1.RunCapture(t, "rootmotion", inPath, "-clip", "walk", "-lock-xz=false", tc.flag, "-o", out); code != clicore.ExitOK {
+			t.Fatalf("%s: exit %d: %s", tc.flag, code, stderr)
+		}
+		got := curve(out, "-clip", "walk")
+		if math.Abs(got.NetDisplacement[tc.locked]) > 1e-3 {
+			t.Errorf("%s left travel %v", tc.flag, got.NetDisplacement)
+		}
+		if math.Abs(got.NetDisplacement[tc.kept]-walk.NetDisplacement[tc.kept]) > 1e-3 {
+			t.Errorf("%s changed the other axis: %v, want %v", tc.flag, got.NetDisplacement, walk.NetDisplacement)
+		}
+	}
+
+	for _, args := range [][]string{
+		{"-all", "-clip", "walk"},
+		{"-mode", "bake", "-velocity", "1,0,0", "-lock-x"},
+	} {
+		if code, _, _ := clitest1.RunCapture(t, append([]string{"rootmotion", inPath}, args...)...); code != clicore.ExitUsage {
+			t.Errorf("%v: exit %d, want usage", args, code)
+		}
+	}
+}

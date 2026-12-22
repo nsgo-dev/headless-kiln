@@ -911,6 +911,10 @@ func AsliceRepackGLBNotes(glb []byte, entries []animcore.AsliceAnimEntry) ([]byt
 		}
 		doc[key] = raw
 	}
+	// glTF forbids an empty animations array, so a repack that keeps no clip drops the key.
+	if len(outAnimations) == 0 {
+		delete(doc, "animations")
+	}
 	jb, err := json.Marshal(doc)
 	if err != nil {
 		return nil, nil, err

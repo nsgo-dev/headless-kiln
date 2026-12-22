@@ -89,7 +89,7 @@ func defineAnimimpostor(a *cliassemble2.App, fs *flag.FlagSet) func(args []strin
 	fs.IntVar(&margin, "margin", 1, "pixels `N` kept clear around the character in every cell")
 	fs.IntVar(&maxAtlas, "max-atlas", 4096, fmt.Sprintf("largest atlas page edge in `pixels` (%d-%d); frames that do not fit go on more pages, the layers of a texture array", animimpostor.MinAtlasEdge, animimpostor.MaxAtlasEdge))
 	fs.StringVar(&rootMotion, "root-motion", animimpostor.RootInPlace, "root travel `mode`: in-place keeps the root's X and Z at rest in every cell and writes each frame's travel to the JSON, keep leaves it in the cells")
-	fs.StringVar(&rootNode, "root-node", "", "root node `name` whose travel is root motion (default the one kiln animrootmotion picks: the highest node with a translation channel, root before hips)")
+	fs.StringVar(&rootNode, "root-node", "", "root node `name` whose travel is root motion (default the highest node with a translation channel, root before hips)")
 	fs.BoolVar(&normal, "normal", true, "bake a camera-space normal atlas (normal.png) with the albedo's alpha")
 	fs.BoolVar(&depth, "depth", false, "bake a linear depth atlas (depth.png) through the bounds sphere, for parallax and depth-offset blending")
 	fs.StringVar(&shading, "shading", rendercore.ShadingLit, "albedo shading `mode`: lit, or unlit for base colour only; any kiln render -shading")

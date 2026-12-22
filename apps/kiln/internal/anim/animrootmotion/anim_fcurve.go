@@ -607,3 +607,47 @@ func afcvHashString(s string) uint64 {
 	}
 	return h
 }
+
+type arespQuat struct {
+	X, Y, Z, W float64 `json:"-" yaml:"-" xml:"-"`
+}
+
+func arespCleanZero(v float32) float32 {
+	if v == 0 {
+		return 0
+	}
+	return v
+}
+
+func arespQuatNorm(q arespQuat) arespQuat {
+	n := math.Sqrt(q.X*q.X + q.Y*q.Y + q.Z*q.Z + q.W*q.W)
+	if n < 1e-12 {
+		return arespQuat{0, 0, 0, 1}
+	}
+	inv := 1.0 / n
+	return arespQuat{q.X * inv, q.Y * inv, q.Z * inv, q.W * inv}
+}
+
+func arespNormalizeAndUnwrapQuats(vals []float32) {
+	for i := 0; i+3 < len(vals); i += 4 {
+		q := arespQuatNorm(arespQuat{
+			X: float64(vals[i]),
+			Y: float64(vals[i+1]),
+			Z: float64(vals[i+2]),
+			W: float64(vals[i+3]),
+		})
+		vals[i] = arespCleanZero(float32(q.X))
+		vals[i+1] = arespCleanZero(float32(q.Y))
+		vals[i+2] = arespCleanZero(float32(q.Z))
+		vals[i+3] = arespCleanZero(float32(q.W))
+	}
+	for i := 4; i+3 < len(vals); i += 4 {
+		dot := vals[i-4]*vals[i] + vals[i-3]*vals[i+1] + vals[i-2]*vals[i+2] + vals[i-1]*vals[i+3]
+		if dot < 0 {
+			vals[i] = arespCleanZero(-vals[i])
+			vals[i+1] = arespCleanZero(-vals[i+1])
+			vals[i+2] = arespCleanZero(-vals[i+2])
+			vals[i+3] = arespCleanZero(-vals[i+3])
+		}
+	}
+}

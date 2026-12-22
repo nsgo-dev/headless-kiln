@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
-func aextWriteCLITestGLB(t *testing.T, path string) {
+func afppWriteCLITestGLB(t *testing.T, path string) {
 	t.Helper()
 	var bin []byte
 	var bufferViews []map[string]any
@@ -148,120 +148,58 @@ func aextWriteCLITestGLB(t *testing.T, path string) {
 	}
 }
 
-func TestAnimExtractCLIJSONAndText(t *testing.T) {
+// TestAnimFilterCLIPortedFromAnimextract holds what animextract brought to animfilter: -clip by index, -drop-others, -zero-start and -strip-meshes.
+func TestAnimFilterCLIPortedFromAnimextract(t *testing.T) {
 	dir := t.TempDir()
 	inPath := filepath.Join(dir, "rig.glb")
-	outJSON := filepath.Join(dir, "upper_json.glb")
-	outText := filepath.Join(dir, "lower_text.glb")
-	aextWriteCLITestGLB(t, inPath)
+	out := filepath.Join(dir, "upper.glb")
+	afppWriteCLITestGLB(t, inPath)
 
-	// 1. JSON mode with -clip, -mask, -strip-meshes, -zero-start, -rename.
-	code, stdout, stderr := clitest1.RunCapture(t, "animextract", inPath,
-		"-clip", "walk",
-		"-mask", "Spine",
-		"-channels", "rotation",
-		"-strip-meshes",
-		"-zero-start",
-		"-rename", "walk_upper",
-		"-o", outJSON,
-		"-json",
-	)
+	// Clip 0 is walk, keyed on 0.25..1.25: keep only its Spine rotation, drop idle, start it at 0 and strip the mesh.
+	code, stdout, stderr := clitest1.RunCapture(t, "animfilter", inPath, "-clip", "0", "-include", "*Spine*", "-paths", "rotation", "-drop-others", "-zero-start", "-strip-meshes", "-name", "walk_upper", "-o", out, "-json")
 	if code != clicore.ExitOK {
-		t.Fatalf("animextract json exit=%d stderr=%s stdout=%s", code, stderr, stdout)
+		t.Fatalf("exit=%d stderr=%s stdout=%s", code, stderr, stdout)
 	}
-
-	var payload struct {
-		OK             bool    `json:"ok"`
-		Command        string  `json:"command"`
-		ClipsBefore    int     `json:"clipsBefore"`
-		ClipsAfter     int     `json:"clipsAfter"`
-		ChannelsBefore int     `json:"channelsBefore"`
-		ChannelsAfter  int     `json:"channelsAfter"`
-		MeshesStripped int     `json:"meshesStripped"`
-		InputBytes     int     `json:"inputBytes"`
-		OutputBytes    int     `json:"outputBytes"`
-		Duration       float64 `json:"duration"`
+	var resp struct {
+		TotalAnimations int `json:"totalAnimations"`
+		KeptChannels    int `json:"keptChannels"`
 	}
-	if err := json.Unmarshal([]byte(stdout), &payload); err != nil {
+	if err := json.Unmarshal([]byte(stdout), &resp); err != nil {
 		t.Fatalf("unmarshal json: %v\nstdout=%s", err, stdout)
 	}
-	if !payload.OK || payload.Command != "animextract" {
-		t.Fatalf("unexpected header: %+v", payload)
+	if resp.TotalAnimations != 1 || resp.KeptChannels != 1 {
+		t.Fatalf("unexpected report: %+v", resp)
 	}
-	if payload.ClipsBefore != 2 || payload.ClipsAfter != 1 {
-		t.Fatalf("unexpected clip counts: %+v", payload)
-	}
-	if payload.ChannelsBefore != 3 || payload.ChannelsAfter != 1 {
-		t.Fatalf("unexpected channel counts: %+v", payload)
-	}
-	if payload.MeshesStripped != 1 {
-		t.Fatalf("MeshesStripped=%d, want 1", payload.MeshesStripped)
-	}
-	if payload.OutputBytes >= payload.InputBytes {
-		t.Fatalf("expected OutputBytes (%d) < InputBytes (%d)", payload.OutputBytes, payload.InputBytes)
-	}
-	if math.Abs(payload.Duration-1.0) > 1e-4 {
-		t.Fatalf("Duration=%v, want 1.0", payload.Duration)
-	}
-
-	rawOut, err := os.ReadFile(outJSON)
+	raw, err := os.ReadFile(out)
 	if err != nil {
 		t.Fatal(err)
 	}
-	doc, err := gltf.Load(rawOut, nil)
+	doc, err := gltf.Load(raw, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(doc.Meshes) != 0 || len(doc.Animations) != 1 || doc.Animations[0].Name != "walk_upper" {
-		t.Fatalf("unexpected output GLB: meshes=%d anims=%d", len(doc.Meshes), len(doc.Animations))
+	if len(doc.Meshes) != 0 || len(doc.Materials) != 0 || len(doc.Animations) != 1 || doc.Animations[0].Name != "walk_upper" {
+		t.Fatalf("unexpected output: meshes=%d materials=%d anims=%+v", len(doc.Meshes), len(doc.Materials), doc.Animations)
+	}
+	ch := doc.Animations[0].Channels
+	if len(ch) != 1 || ch[0].Path != gltf.PathRotation || ch[0].Times[0] != 0 || math.Abs(float64(ch[0].Times[len(ch[0].Times)-1])-1.0) > 1e-5 {
+		t.Fatalf("unexpected channels: %+v", ch)
 	}
 
-	// 2. Text mode with -invert-mask.
-	code, stdout, stderr = clitest1.RunCapture(t, "animextract", inPath,
-		"-clip", "walk",
-		"-mask", "Spine",
-		"-invert-mask",
-		"-o", outText,
-	)
-	if code != clicore.ExitOK {
-		t.Fatalf("animextract text exit=%d stderr=%s stdout=%s", code, stderr, stdout)
+	// Without -drop-others or -strip-meshes the other clip and the mesh stay.
+	kept := filepath.Join(dir, "kept.glb")
+	if code, _, stderr := clitest1.RunCapture(t, "animfilter", inPath, "-clip", "walk", "-paths", "all", "-zero-start", "-o", kept); code != clicore.ExitOK {
+		t.Fatalf("-zero-start: exit=%d stderr=%s", code, stderr)
 	}
-	if !strings.Contains(stdout, "animextract: clips=2->1") || !strings.Contains(stdout, "wrote "+outText) {
-		t.Fatalf("unexpected text output: %s", stdout)
+	raw, err = os.ReadFile(kept)
+	if err != nil {
+		t.Fatal(err)
 	}
-}
-
-func TestAnimExtractCLIErrors(t *testing.T) {
-	dir := t.TempDir()
-	inPath := filepath.Join(dir, "rig.glb")
-	outPath := filepath.Join(dir, "out.glb")
-	aextWriteCLITestGLB(t, inPath)
-
-	// Missing -o -> ExitUsage.
-	code, _, _ := clitest1.RunCapture(t, "animextract", inPath)
-	if code != clicore.ExitUsage {
-		t.Fatalf("missing -o: exit=%d, want %d", code, clicore.ExitUsage)
+	if doc, err = gltf.Load(raw, nil); err != nil || len(doc.Meshes) != 1 || len(doc.Animations) != 2 || doc.Animations[0].Channels[0].Times[0] != 0 || doc.Animations[1].Channels[0].Times[0] != 0.25 {
+		t.Fatalf("-zero-start alone: err=%v %+v", err, doc)
 	}
 
-	// Bad input extension -> ExitUsage.
-	code, _, _ = clitest1.RunCapture(t, "animextract", filepath.Join(dir, "rig.obj"), "-o", outPath)
-	if code != clicore.ExitUsage {
-		t.Fatalf("non-glb input: exit=%d, want %d", code, clicore.ExitUsage)
-	}
-
-	// Runtime error in JSON mode -> ExitFailed with ok=false JSON envelope.
-	code, stdout, _ := clitest1.RunCapture(t, "animextract", inPath, "-clip", "nonexistent", "-o", outPath, "-json")
-	if code != clicore.ExitFailed {
-		t.Fatalf("missing clip: exit=%d, want %d", code, clicore.ExitFailed)
-	}
-	var errPayload struct {
-		OK    bool   `json:"ok"`
-		Error string `json:"error"`
-	}
-	if err := json.Unmarshal([]byte(stdout), &errPayload); err != nil {
-		t.Fatalf("unmarshal error json: %v\nstdout=%s", err, stdout)
-	}
-	if errPayload.OK || !strings.Contains(errPayload.Error, "not found") {
-		t.Fatalf("unexpected error payload: %+v", errPayload)
+	if code, _, stderr := clitest1.RunCapture(t, "animfilter", inPath, "-drop-others", "-o", out); code != clicore.ExitUsage || !strings.Contains(stderr, "-drop-others") {
+		t.Fatalf("-drop-others without -clip: exit=%d stderr=%s", code, stderr)
 	}
 }

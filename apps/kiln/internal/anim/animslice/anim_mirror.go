@@ -14,12 +14,16 @@ import (
 // AnimMirrorOptions configures MirrorGLBAnimation, the Blender-style X-flipped
 // pose and animation clip mirror.
 type AnimMirrorOptions struct {
-	// Clip names the target animation clip in the GLB; when empty, all clips are mirrored.
+	// Clip names the target animation clip in the GLB, or gives its 0-based index; when empty, all clips are mirrored.
 	Clip string
 	// Name sets the output clip name explicitly when mirroring a single clip.
-	// When empty, in-place mirroring preserves the source clip name and KeepOriginal
-	// appends "_mirrored" to the source clip name.
+	// When empty, in-place mirroring preserves the source clip name, Suffix
+	// appends to it, and KeepOriginal appends "_mirrored" to it.
 	Name string
+	// Suffix is appended to each mirrored clip name when Name is empty.
+	Suffix string
+	// KeepSides reflects each channel on its own node instead of swapping it with the node's left/right counterpart.
+	KeepSides bool
 	// Axis is the mirror plane normal axis: "x" (YZ plane, default), "y" (XZ plane), or "z" (XY plane).
 	Axis string
 	// KeepOriginal retains the original clip(s) alongside the newly mirrored clip(s).
@@ -71,7 +75,7 @@ func MirrorGLBAnimation(glb []byte, opts AnimMirrorOptions) ([]byte, AnimMirrorR
 	clipFilter := strings.TrimSpace(opts.Clip)
 	targetSet := make(map[int]bool)
 	if clipFilter != "" {
-		idx := animcore.FindAnimationIndex(doc, clipFilter)
+		idx := animcore.FindClipIndex(doc, clipFilter)
 		if idx < 0 {
 			return nil, rep, fmt.Errorf("animmirror: clip %q not found (available: %v)", opts.Clip, animcore.AvailableClipNames(doc))
 		}
@@ -87,7 +91,10 @@ func MirrorGLBAnimation(glb []byte, opts AnimMirrorOptions) ([]byte, AnimMirrorR
 		return nil, rep, fmt.Errorf("animmirror: -name %q cannot be used when mirroring %d clips; specify -clip", explicitName, len(targetSet))
 	}
 
-	bonePairs := amirrBuildBonePairs(doc)
+	bonePairs := map[int]int{}
+	if !opts.KeepSides {
+		bonePairs = amirrBuildBonePairs(doc)
+	}
 	swappedPairs := make(map[amirrPairKey]struct{})
 	centerBones := make(map[int]struct{})
 	totalChannels := 0
@@ -104,7 +111,7 @@ func MirrorGLBAnimation(glb []byte, opts AnimMirrorOptions) ([]byte, AnimMirrorR
 			continue
 		}
 
-		outName := amirrOutputClipName(srcAnim.Name, ai, explicitName, opts.KeepOriginal)
+		outName := amirrOutputClipName(srcAnim.Name, ai, explicitName, strings.TrimSpace(opts.Suffix), opts.KeepOriginal)
 		mirrored, chCount := amirrMirrorClip(srcAnim, outName, axisIdx, bonePairs, swappedPairs, centerBones)
 		totalChannels += chCount
 
@@ -157,9 +164,15 @@ func amirrParseAxis(raw string) (string, int, error) {
 	}
 }
 
-func amirrOutputClipName(srcName string, index int, explicitName string, keepOriginal bool) string {
+func amirrOutputClipName(srcName string, index int, explicitName, suffix string, keepOriginal bool) string {
 	if explicitName != "" {
 		return explicitName
+	}
+	if suffix != "" {
+		if srcName == "" {
+			return fmt.Sprintf("clip_%d%s", index, suffix)
+		}
+		return srcName + suffix
 	}
 	if !keepOriginal {
 		return srcName
@@ -178,7 +191,7 @@ func amirrMirrorClip(
 	swappedPairs map[amirrPairKey]struct{},
 	centerBones map[int]struct{},
 ) (animcore.AsliceClip, int) {
-	extracted := AsliceExtractClip(src)
+	extracted := amirrExtractClip(src)
 	extracted.Name = outName
 
 	for i := range extracted.Channels {
@@ -195,12 +208,61 @@ func amirrMirrorClip(
 		case "translation":
 			amirrMirrorTranslation(ch.Values, axisIdx)
 		case "rotation":
-			amirrMirrorRotation(ch.Values, axisIdx)
+			if ch.Interpolation == "CUBICSPLINE" {
+				amirrMirrorRotationCubic(ch.Values, axisIdx)
+			} else {
+				amirrMirrorRotation(ch.Values, axisIdx)
+			}
 		case "scale", "weights":
 			// Scale and morph weights remain unchanged under mirror reflection.
 		}
 	}
 	return extracted, len(extracted.Channels)
+}
+
+// amirrExtractClip is AsliceExtractClip that keeps a well-formed CUBICSPLINE channel's tangents instead of sampling it at its keys.
+func amirrExtractClip(src gltf.Animation) animcore.AsliceClip {
+	clip := AsliceExtractClip(src)
+	i := 0
+	for _, ch := range src.Channels {
+		if len(ch.Times) == 0 || ch.Stride <= 0 {
+			continue
+		}
+		if ch.Interpolation == gltf.InterpolationCubicSpline && len(ch.Values) == 3*ch.Stride*len(ch.Times) {
+			clip.Channels[i].Interpolation = "CUBICSPLINE"
+			clip.Channels[i].Values = slices.Clone(ch.Values)
+		}
+		i++
+	}
+	return clip
+}
+
+// amirrMirrorRotationCubic reflects CUBICSPLINE rotation triplets (inTangent, value, outTangent) like amirrMirrorRotation: tangents are reflected without normalizing, values are normalized, and nothing is unwrapped, since flipping a key's sign would break its tangents.
+func amirrMirrorRotationCubic(vals []float32, axisIdx int) {
+	for i := 0; i+11 < len(vals); i += 12 {
+		for k := range 3 {
+			off := i + 4*k
+			q := [4]float64{float64(vals[off]), float64(vals[off+1]), float64(vals[off+2]), float64(vals[off+3])}
+			for c := range 3 {
+				if c != axisIdx {
+					q[c] = -q[c]
+				}
+			}
+			if k == 1 {
+				n := math.Sqrt(q[0]*q[0] + q[1]*q[1] + q[2]*q[2] + q[3]*q[3])
+				if n < 1e-12 {
+					q = [4]float64{0, 0, 0, 1}
+				} else {
+					for c := range q {
+						q[c] /= n
+					}
+				}
+			}
+			for c := range q {
+				vals[off+c] = amirrCleanZero(float32(q[c]))
+			}
+		}
+	}
 }
 
 func amirrCleanZero(v float32) float32 {

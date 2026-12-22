@@ -22,8 +22,10 @@ const (
 
 // RootMotionExtOptions configures ProcessGLBRootMotion.
 type RootMotionExtOptions struct {
-	// Clip names the animation clip in the GLB; empty selects the first animation.
+	// Clip names the animation clip in the GLB, or gives its 0-based index; empty selects the clip at ClipIndex, the first by default.
 	Clip string
+	// ClipIndex is the 0-based index of the clip to process when Clip is empty.
+	ClipIndex int
 	// Mode is "inplace" (default), "extract", "curve", or "bake".
 	Mode string
 	// RootBone optionally names the source hips/root bone; empty auto-detects via DetectRigBoneMap with fallbacks.
@@ -32,6 +34,8 @@ type RootMotionExtOptions struct {
 	TargetRootBone string
 	// LockXZ strips or extracts horizontal XZ travel.
 	LockXZ bool
+	// LockX and LockZ strip or extract travel along one horizontal axis, as LockXZ does along both.
+	LockX, LockZ bool
 	// LockY strips or extracts vertical Y travel (false preserves natural walk bounce).
 	LockY bool
 	// LockYaw strips or extracts Y-axis yaw heading rotation.
@@ -91,6 +95,8 @@ type RootMotionCurveManifest struct {
 	TargetRootBone  string             `json:"targetRootBone,omitempty"`
 	RootCreated     bool               `json:"rootCreated,omitempty"`
 	LockXZ          bool               `json:"lockXZ"`
+	LockX           bool               `json:"lockX,omitempty"`
+	LockZ           bool               `json:"lockZ,omitempty"`
 	LockY           bool               `json:"lockY"`
 	LockYaw         bool               `json:"lockYaw"`
 	Duration        float64            `json:"duration"`
@@ -157,9 +163,12 @@ func ProcessGLBRootMotion(glb []byte, opts RootMotionExtOptions) ([]byte, RootMo
 		return nil, RootMotionCurveManifest{}, errors.New("rootmotion: input GLB contains no animations")
 	}
 
-	ai := 0
+	ai := opts.ClipIndex
+	if ai < 0 || ai >= len(doc.Animations) {
+		return nil, RootMotionCurveManifest{}, fmt.Errorf("rootmotion: clip index %d out of range (the model has %d clips)", ai, len(doc.Animations))
+	}
 	if strings.TrimSpace(opts.Clip) != "" {
-		ai = animcore.FindAnimationIndex(doc, opts.Clip)
+		ai = animcore.FindClipIndex(doc, opts.Clip)
 		if ai < 0 {
 			return nil, RootMotionCurveManifest{}, fmt.Errorf("rootmotion: clip %q not found (available: %v)", opts.Clip, animcore.AvailableClipNames(doc))
 		}
@@ -327,6 +336,8 @@ func ProcessGLBRootMotion(glb []byte, opts RootMotionExtOptions) ([]byte, RootMo
 		TargetRootBone:  resolvedTargetRoot,
 		RootCreated:     rootCreated,
 		LockXZ:          opts.LockXZ,
+		LockX:           opts.LockX && !opts.LockXZ,
+		LockZ:           opts.LockZ && !opts.LockXZ,
 		LockY:           opts.LockY,
 		LockYaw:         opts.LockYaw,
 		Duration:        animcore.R6(dur),
@@ -367,6 +378,7 @@ func ProcessGLBRootMotion(glb []byte, opts RootMotionExtOptions) ([]byte, RootMo
 		manifest.BakedDisplacement = &[3]float64{animcore.R6(float64(end.X)), animcore.R6(float64(end.Y)), animcore.R6(float64(end.Z))}
 	}
 
+	lockX, lockZ := opts.LockXZ || opts.LockX, opts.LockXZ || opts.LockZ
 	for k := range n {
 		if mode == RootMotionExtBake {
 			break
@@ -379,8 +391,10 @@ func ProcessGLBRootMotion(glb []byte, opts RootMotionExtOptions) ([]byte, RootMo
 
 		if mode == RootMotionExtInPlace {
 			newHipsG := globals[k][hipsNode]
-			if opts.LockXZ {
+			if lockX {
 				newHipsG.Pos.X = p0.X
+			}
+			if lockZ {
 				newHipsG.Pos.Z = p0.Z
 			}
 			if opts.LockY {
@@ -395,10 +409,14 @@ func ProcessGLBRootMotion(glb []byte, opts RootMotionExtOptions) ([]byte, RootMo
 		} else {
 			// Extract ground-projected motion onto rootNode while preserving exact world pose of hips and all descendants.
 			var tx, ty, tz float32
-			if opts.LockXZ {
+			if lockX || lockZ {
 				rotP0 := qYaw.RotateVec3(p0xz)
-				tx = pk.X - rotP0.X
-				tz = pk.Z - rotP0.Z
+				if lockX {
+					tx = pk.X - rotP0.X
+				}
+				if lockZ {
+					tz = pk.Z - rotP0.Z
+				}
 			}
 			if opts.LockY {
 				ty = pk.Y - p0.Y

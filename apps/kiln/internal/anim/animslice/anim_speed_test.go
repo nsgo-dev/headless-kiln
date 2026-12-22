@@ -511,3 +511,32 @@ func TestAnimSpeedErrors(t *testing.T) {
 		t.Fatal("expected error for missing root node")
 	}
 }
+
+func TestAnimSpeedClipByIndex(t *testing.T) {
+	inPath := aspdWriteTempGLB(t, aspdBuildTestGLB(t, 0, false), "in.glb")
+	out := filepath.Join(t.TempDir(), "out.glb")
+
+	// Index 1 is "idle" (1 s); walk keeps its 2 s.
+	rep, err := RetimeAnimGLB(inPath, out, AnimSpeedOptions{Clip: "1", Speed: 2, ZeroStart: true})
+	if err != nil {
+		t.Fatalf("retime by index: %v", err)
+	}
+	if rep.ClipsProcessed != 1 || rep.ClipReports[0].Name != "idle" || !aspdNear(rep.ClipReports[0].DurationAfter, 0.5, 1e-5) {
+		t.Fatalf("unexpected report: %+v", rep)
+	}
+	raw, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := gltf.Load(raw, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !aspdNear(float64(doc.Animations[0].Duration), 2.0, 1e-5) {
+		t.Fatalf("walk retimed by index 1: duration %v", doc.Animations[0].Duration)
+	}
+
+	if _, err := RetimeAnimGLB(inPath, out, AnimSpeedOptions{Clip: "2", Speed: 2}); err == nil {
+		t.Fatal("out-of-range index 2 accepted")
+	}
+}

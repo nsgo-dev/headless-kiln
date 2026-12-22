@@ -115,7 +115,7 @@ kiln lineup -backdrop level-dusk.png hero.assembly.yaml enemy.glb -report sarif 
 
 ### Duplicate mesh commands
 
-Some mesh and texture operations used to have two or more commands, often a plain name and a `mesh…` name such as `subdiv` and `meshsubdiv`, or a short and a long `tex…` name such as `texquant` and `texquantize`. Each was merged into the command in the left column, which does the job of the commands beside it; a mesh command there, unlike most of the ones it replaced, reads any model or scene and writes every mesh format. A removed command fails, as a command, a `kiln help` topic or a pipeline or plan step, with the flags that do its job on the command that replaced it. Commands of one name and different subjects, such as the interior props of `bakery` and the shopfronts of `meshbakery`, were never duplicates, nor were two generators of one subject that build different styles with different options, such as `stairs` and `meshstairs` or `terrain` and `meshterrain`, since neither does the job of the other.
+Some mesh, texture and animation operations used to have two or more commands, often a plain name and a `mesh…` name such as `subdiv` and `meshsubdiv`, a short and a long `tex…` name such as `texquant` and `texquantize`, or two `anim…` names such as `animtrim` and `animcrop`. Each was merged into the command in the left column, which does the job of the commands beside it; a mesh command there, unlike most of the ones it replaced, reads any model or scene and writes every mesh format. A removed command fails, as a command, a `kiln help` topic or a pipeline or plan step, with the flags that do its job on the command that replaced it. Commands of one name and different subjects, such as the interior props of `bakery` and the shopfronts of `meshbakery`, were never duplicates, nor were two generators of one subject that build different styles with different options, such as `stairs` and `meshstairs` or `terrain` and `meshterrain`, since neither does the job of the other.
 
 | Run | Instead of |
 | --- | --- |
@@ -176,6 +176,17 @@ Some mesh and texture operations used to have two or more commands, often a plai
 | `texblur` | `texblur2d`, `texbilateral` and `texsharpen` |
 | `dilate` | `texpad` and `texbleed` |
 | `texmip` | `mipchain` |
+| `animspeed` | `animspeedscale` |
+| `animbake` | `animdecimate`, `animdedup` and `animresamp` |
+| `animmirror` | `animmirrorx` |
+| `rootmotion` | `animrootmotion` |
+| `animstat` | `animinfo` |
+| `animtrim` | `animcrop` |
+| `animoffset` | `animphase` |
+| `animloop` | `animloopfix` |
+| `pose` | `posebake` |
+| `animcopy` | `animdrop` |
+| `animfilter` | `animextract` |
 
 ## Scene files
 
@@ -1685,7 +1696,7 @@ kiln clip pair hug -rig-a hero.glb -rig-b friend.glb -o hero.glb -o-b friend.glb
 kiln clip pair takedown -rig-a guard.glb -duration 2 -json
 ```
 
-`kiln clip events` works like Blender's timeline markers for any `.glb` clip: it lists, adds (`-add 0.42:footstep_l,33f:hit:heavy`, a time in seconds or in frames at `-fps`) and removes events, stored as `extras.events` entries (`{"time": seconds, "name", "payload"}`) that NSGo Game fires as clip events. An edit of the clip itself rewrites only its extras and leaves its keys as they were; with another `-name` it writes a resampled copy. `-auto-footsteps -feet a,b` marks each plant of any joints at the first frame the joint is near its lowest point and nearly still horizontally, measured against the ground's own speed so walks in place and travelling walks both work. `animtrim`, `animspeed`, `animspeedscale`, `animreverse` and `animconcat` move events with the keys and drop the ones they cut away. Other `anim*` edits do not retime events.
+`kiln clip events` works like Blender's timeline markers for any `.glb` clip: it lists, adds (`-add 0.42:footstep_l,33f:hit:heavy`, a time in seconds or in frames at `-fps`) and removes events, stored as `extras.events` entries (`{"time": seconds, "name", "payload"}`) that NSGo Game fires as clip events. An edit of the clip itself rewrites only its extras and leaves its keys as they were; with another `-name` it writes a resampled copy. `-auto-footsteps -feet a,b` marks each plant of any joints at the first frame the joint is near its lowest point and nearly still horizontally, measured against the ground's own speed so walks in place and travelling walks both work. `animtrim`, `animspeed`, `animreverse` and `animconcat` move events with the keys and drop the ones they cut away. Other `anim*` edits do not retime events.
 
 Engines read events from their own import settings, not from glTF extras or `.fbx`. `kiln clip events -export unity|unreal|godot` writes them for one, and `kiln export -events-sidecar` writes them beside an exported `.glb` or `.fbx` as `<stem>.events.unity.yaml`, `.events.unreal.json` or `.events.tres`. Unity gets the `clipAnimations` of a ModelImporter, to merge into the model's `.meta`, with event times as fractions of the clip, the payload as the string parameter and `data.float` and `data.int` as the numeric ones; it lists every clip, because Unity imports only the clips listed there. Unreal gets each sequence's notifies, on the track `data.track` names or `Events`, and an editor script beside the JSON that applies them after import, each event firing a Blueprint AnimNotify of its name, and replaces them when run again after a reimport. Godot gets an AnimationLibrary whose method track calls each event by name on the AnimationPlayer's root node, passing the payload and data. `-curves` (`-events-curves` for `export`) adds the velocity, ground speed and yaw rate of `kiln rootmotion -curve` files as float curves: Unity import curves, which an Animator reads as parameters of the same names, Unreal float curves, and Godot value tracks into the root's metadata.
 
@@ -4216,7 +4227,7 @@ kiln animimpostor hero.glb -clips walk -views 8 -depth -shader unity-hlsl,godot,
 
 - `-layout yaw` renders `-views` cameras around the vertical axis at `-elevation`, for upright characters on a card that turns about Y; `hemi` and `octa` render an N x N octahedral grid over the upper hemisphere or the whole sphere, decoded as `kiln billboard -mode octahedral` decodes it.
 - One framing serves every view and frame, so the character neither rescales nor swims; the pivot, the root's rest position at the lowest foot, sits at the same pixel of every cell.
-- `-root-motion in-place` (the default) keeps the root's X and Z at rest in every cell and writes each frame's travel from the clip's start to `rootMotion` in `impostor.json`, with `cycleMotion` and `speed` per clip; `keep` leaves the travel in the pictures. The root is the node `kiln animrootmotion` picks, or `-root-node`.
+- `-root-motion in-place` (the default) keeps the root's X and Z at rest in every cell and writes each frame's travel from the clip's start to `rootMotion` in `impostor.json`, with `cycleMotion` and `speed` per clip; `keep` leaves the travel in the pictures. The root is the highest animated node with a translation channel, preferring one named root, then hips or pelvis, or `-root-node`.
 - A frame is a block of one cell per view; blocks fill each page row by row, and frames past `-max-atlas` go on more pages of the same size, the layers of a texture array. A cell's texture coordinates are `frames[f].uvOffset + views[v].uvOffset + uv * cell.uvScale` on page `frames[f].page`.
 - `impostor.glb` is a card, `-mesh quad` or `cross`, with the pivot at its origin, showing the front view's first frame through an alpha-masked material.
 - `-shader unity-hlsl,unreal-hlsl,godot,wgsl` writes runtime shaders into `<-o>/shaders` or `-shader-out`, generated with `kiln billboard`'s templates, so they share its constants and engine axes. Each picks the nearest yaw view, or blends the two nearest with `-shader-blend` (the default), or blends three grid views through the octahedral mapping. It plays clip `Clip` at `TimeOffset + Speed × Time` seconds, the frame `floor(t × fps)` wrapping or holding by the clip's `loop`, and samples the cell's page, relit from the normal atlas and offset by depth. Unity takes the three from a `MaterialPropertyBlock` or instanced properties, Unreal from `PerInstanceCustomData` 0 to 2 or Custom Primitive Data, and Godot from `instance uniform`s on its own `TIME`.
