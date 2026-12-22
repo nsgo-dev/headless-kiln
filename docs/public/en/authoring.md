@@ -115,7 +115,7 @@ kiln lineup -backdrop level-dusk.png hero.assembly.yaml enemy.glb -report sarif 
 
 ### Duplicate mesh commands
 
-Some mesh, texture and animation operations used to have two or more commands, often a plain name and a `mesh…` name such as `subdiv` and `meshsubdiv`, a short and a long `tex…` name such as `texquant` and `texquantize`, or two `anim…` names such as `animtrim` and `animcrop`. Each was merged into the command in the left column, which does the job of the commands beside it; a mesh command there, unlike most of the ones it replaced, reads any model or scene and writes every mesh format. A removed command fails, as a command, a `kiln help` topic or a pipeline or plan step, with the flags that do its job on the command that replaced it. Commands of one name and different subjects, such as the interior props of `bakery` and the shopfronts of `meshbakery`, were never duplicates, nor were two generators of one subject that build different styles with different options, such as `stairs` and `meshstairs` or `terrain` and `meshterrain`, since neither does the job of the other.
+Some mesh, texture and animation operations used to have two or more commands, often a plain name and a `mesh…` name such as `subdiv` and `meshsubdiv`, a short and a long `tex…` name such as `texquant` and `texquantize`, or two `anim…` names such as `animtrim` and `animcrop`. Each was merged into the command in the left column, which does the job of the commands beside it; a mesh command there, unlike most of the ones it replaced, reads any model or scene and writes every mesh format. A removed command fails, as a command, a `kiln help` topic or a pipeline or plan step, with the flags that do its job on the command that replaced it. Commands of one name and different subjects, such as the interior props of `bakery` and the shopfronts of `gen mesh bakery`, were never duplicates, nor were two generators of one subject that build different styles with different options, such as `stairs` and `gen mesh stairs` or `terrain` and `gen mesh terrain`, since neither does the job of the other. The procedural generators, once commands of their own such as `meshbackhoe` and `texredclay`, run as `kiln gen mesh backhoe` and `kiln gen tex redclay`, and their old names fail the same way, naming the generator to run.
 
 | Run | Instead of |
 | --- | --- |
@@ -168,12 +168,12 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `splat` | `texsplat` and `texsplatmap` |
 | `texseam` | `texseamless` and `texwrap` |
 | `texrough` | `texroughness` |
-| `texvoronoi` | `texworley` |
+| `gen tex voronoi` | `texworley` |
 | `trimpack` | `trimtex` |
 | `texdiff` | `diff` |
 | `texchan` | `texchannel` and `texinvert` |
 | `texcurv` | `texcurvature` |
-| `texflow` | `texflowmap` |
+| `gen tex flow` | `texflowmap` |
 | `texblur` | `texblur2d`, `texbilateral` and `texsharpen` |
 | `dilate` | `texpad` and `texbleed` |
 | `texmip` | `mipchain` |
@@ -1043,7 +1043,7 @@ kiln osm block.osm -o out/block.scene.yaml
 kiln osm valley.json -heightmap N46E007.hgt -origin 46.5,7.5 -o out/valley.scene.yaml -json
 ```
 
-- Buildings and `building:part`s rise from their footprints, holes such as courtyards included, to `height`, or `building:levels` storeys of `-level-height` (`-levels` when untagged), from `min_height` or `building:min_level`. A `gabled`, `hipped`, `pyramidal` or `skillion` roof is `kiln meshroof`'s on a footprint of four corners that fills most of its rectangle, its ridge along the longer side unless `roof:orientation=across`; other shapes and footprints get a flat roof, counted in `flatRoofs`. An outline with parts inside is left to the parts.
+- Buildings and `building:part`s rise from their footprints, holes such as courtyards included, to `height`, or `building:levels` storeys of `-level-height` (`-levels` when untagged), from `min_height` or `building:min_level`. A `gabled`, `hipped`, `pyramidal` or `skillion` roof is `kiln gen mesh roof`'s on a footprint of four corners that fills most of its rectangle, its ridge along the longer side unless `roof:orientation=across`; other shapes and footprints get a flat roof, counted in `flatRoofs`. An outline with parts inside is left to the parts.
 - Roads vehicles drive on become one `kiln roadnet` network, with `lanes` split between the directions and `width` the carriageway, so nodes two roads share become T, X and Y junctions. Junctions closer than the network can fit merge, and a road it still cannot fit, such as one leaving another at a few degrees, is left out with roadnet's reason. Footways, paths and tunnels are left out; bridges and `layer`s are laid at ground level and counted. The lane graph treats one-way roads as two-way.
 - Railways become `path3d` splines in `<stem>.paths.scene.yaml`, as `kiln pathexport` writes them, with their tags as attributes, and a ballast strip in the scene. Water, parks and land use are flat regions; multipolygons join their rings from as many ways as OSM splits them into.
 - Coordinates go onto the plane tangent to the WGS 84 ellipsoid at `-origin`, by default the middle of the file's bounds: x east, -z north, in metres, exact to millimetres a few kilometres out. The plane leaves out the Earth's curvature, whose ground falls 8 cm below it 1 km away and 2 m at 5 km, so a map wider than a few kilometres bends away from its scene.
@@ -1102,17 +1102,17 @@ kiln decals level.scene.yaml -rules grime,puddles -keep-out -1,0,-1,1,2,1 -impac
 
 ### Shaped spot lights
 
-A scene spot light's `projector` names an sRGB cookie texture it projects across its cone, so window light, blinds and real fixture photometry reach `kiln render` on `cpu` and `gpu` as they reach NSGo Game. `kiln texcookie` and `kiln texies` write that texture and, given `-scene` and `-light`, set it on the spot light of that id in place:
+A scene spot light's `projector` names an sRGB cookie texture it projects across its cone, so window light, blinds and real fixture photometry reach `kiln render` on `cpu` and `gpu` as they reach NSGo Game. `kiln gen tex cookie` and `kiln texies` write that texture and, given `-scene` and `-light`, set it on the spot light of that id in place:
 
 ```sh
-kiln texcookie -preset blinds -out textures/blinds.png -scene room.scene.yaml -light window_spot
+kiln gen tex cookie -preset blinds -out textures/blinds.png -scene room.scene.yaml -light window_spot
 kiln texies downlight.ies -out-dir textures -outputs spot,preview -scene room.scene.yaml -light downlight
 ```
 
 - The scene is rewritten with two-space indents and nested sequences indented under their key; comments and flow-style mappings are kept, but a scene written in another layout is re-indented throughout.
 - The cookie must lie under the scene's directory, or under `-asset-root` when the scene loads its files from a project directory, and `projector` stores its slash-separated path from there.
 - `texies` draws its spot cookie for the half angle `-spot-angle` gives, or the profile's cutoff, and sets the light's `outerCone` to it and `innerCone` one degree inside, so the floor follows the profile's falloff rather than the cone's.
-- NSGo Game turns a projector with the light's own frame: the cookie's right edge points along the light's local +X and its top along its local +Y, so a straight-down light shows a `texcookie` cookie with its right edge toward +X and its top toward -Z, and turning the light about its own axis turns the cookie with it. `texies` draws the profile's horizontal angle 0 along the light's local +X and 90 along its local +Y (world +X and -Z for a light pitched straight down, as its preview draws them), and reports the angle at the cookie's right edge as `spotRoll`, which is therefore 0.
+- NSGo Game turns a projector with the light's own frame: the cookie's right edge points along the light's local +X and its top along its local +Y, so a straight-down light shows a `gen tex cookie` cookie with its right edge toward +X and its top toward -Z, and turning the light about its own axis turns the cookie with it. `texies` draws the profile's horizontal angle 0 along the light's local +X and 90 along its local +Y (world +X and -Z for a light pitched straight down, as its preview draws them), and reports the angle at the cookie's right edge as `spotRoll`, which is therefore 0.
 - Only spot lights take a projector: NSGo Game refuses one on point lights ([nsgo-game#4448](https://github.com/nsgo-dev/nsgo-game/issues/4448)), so a cube cookie or point-light IES profile cannot be attached, and `-linear` cookies are refused because projectors load as sRGB.
 - `-fast` previews and `-renderer pathtrace` ignore projectors, as do lightmap bakes ([nsgo-game#4449](https://github.com/nsgo-dev/nsgo-game/issues/4449)).
 
@@ -1142,7 +1142,7 @@ kiln sign -type tavern-sign -text $'RUSTY\nANCHOR' -icon potion -engine nsgo -o 
 
 ### Terrain from elevation data
 
-`kiln terrain` and `kiln terraintile` build terrain from real elevation data as well as from grayscale images, and `kiln meshgrid` and `kiln splat` read the same files through `-heightmap`, as `kiln shrinkwrap` does through its target argument.
+`kiln terrain` and `kiln terraintile` build terrain from real elevation data as well as from grayscale images, and `kiln gen mesh grid` and `kiln splat` read the same files through `-heightmap`, as `kiln shrinkwrap` does through its target argument.
 
 ```sh
 kiln terrain -heightmap N46E007.hgt -res 1024 -o out/alps.glb -json
@@ -1154,7 +1154,7 @@ kiln terraintile -heightmap valley.tif -tiles 4 -out-dir out/valley
 - `.r16` and `.raw` are 16-bit RAW as `-export unreal` and `-export unity` write them, Unity's with X mirrored, so an exported terrain reads back unchanged. Like a PNG, and like a TIFF without GeoTIFF tags that has several bands or unsigned 8- or 16-bit samples, which is read as an image, they span 0 to `-height`; a RAW that is not square needs `-heightmap-res CxR`.
 - Voids (SRTM's -32768, `NODATA_value`, `GDAL_NODATA`, NaN) are filled from their neighbours, from the edge of the void inward. With `-json`, `heightmapSource` reports the format, size, lowest and highest elevation, cell size and filled voids.
 - `-res` still sets the mesh's vertices, so a larger grid is sampled bilinearly.
-- `kiln meshgrid` and `kiln shrinkwrap` map heights in metres the same way: the lowest sample at `-base-y` or y = 0, the relief as `-height-scale` or `-terrain-height`, and the footprint, centred on the origin, as `-width` and `-depth` or `-terrain-size`, each unless given. `kiln splat` sets `-height-scale` to the relief over the cell size, so its slope rules see the real slopes; a grid without a cell size keeps `-height-scale` as for a PNG.
+- `kiln gen mesh grid` and `kiln shrinkwrap` map heights in metres the same way: the lowest sample at `-base-y` or y = 0, the relief as `-height-scale` or `-terrain-height`, and the footprint, centred on the origin, as `-width` and `-depth` or `-terrain-size`, each unless given. `kiln splat` sets `-height-scale` to the relief over the cell size, so its slope rules see the real slopes; a grid without a cell size keeps `-height-scale` as for a PNG.
 
 ### Erosion maps
 
@@ -3216,7 +3216,7 @@ batches:
         priority: normal
         placeholder: tex/crate-placeholder.png
         status: placeholder
-        generator: kiln texwood -pattern planks
+        generator: kiln gen tex wood -pattern planks
         maxRetries: 1
 ```
 
@@ -3228,7 +3228,7 @@ kiln plan -fulfil mygame -batch audio -json
 
 `-check` reports a `picked` or `imported` item whose target is missing (`plan-target-missing`), a placeholder that is missing (`plan-placeholder-missing`), a target whose name does not end as its kind's files do or whose content starts with another format's signature than its extension's (`plan-kind-mismatch`), a target two items share (`plan-duplicate-target`), an `imported` target no scene, cutscene, `game.yaml` or embedding Go file reaches as `kiln assetgraph` maps them (`plan-target-unused`, a warning), and a kiln generator line naming a command kiln lacks, one that cannot run on its own, a flag the command lacks or shell syntax (`plan-generator-unknown`) or writing somewhere other than the target (`plan-generator-output`).
 
-`-fulfil` takes the `planned` and `placeholder` items of every batch, or of `-batch`'s, whose generator starts with `kiln`, runs each in turn from the project's directory, adding `-o <target>` when the command's `-o` names a file and the line sets none, and marks an item whose target it wrote `picked`; a command whose `-o` names a folder, such as `kiln sfx`, must write into the target's folder. It then writes the plan back with NSGo Game's `EncodeAssetsPlan`, whose canonical form keeps no comments ([nsgo-game#4172](https://github.com/nsgo-dev/nsgo-game/issues/4172)). It never runs a generator that is not a kiln command, nor `kiln gen`, `kiln tripo`, `kiln character` or `kiln assets`, which reach paid or network services: their batch's approval is for a person to act on. An item gets `1 + maxRetries` attempts; when they all fail, `fallbackReason` records why, the run fails with `plan-fulfil-failed`, and later runs skip the item until `fallbackReason` is cleared. `-dry-run` lists the commands that would run.
+`-fulfil` takes the `planned` and `placeholder` items of every batch, or of `-batch`'s, whose generator starts with `kiln`, runs each in turn from the project's directory, adding `-o <target>` when the command's `-o` names a file and the line sets none, and marks an item whose target it wrote `picked`; a command whose `-o` names a folder, such as `kiln sfx`, must write into the target's folder. It then writes the plan back with NSGo Game's `EncodeAssetsPlan`, whose canonical form keeps no comments ([nsgo-game#4172](https://github.com/nsgo-dev/nsgo-game/issues/4172)). It never runs a generator that is not a kiln command, nor `kiln gen image`, `turnaround`, `model` or `keys`, `kiln tripo`, `kiln character` or `kiln assets`, which reach paid or network services; `kiln gen mesh <kind>` and `kiln gen tex <kind>` run locally, so it runs them: their batch's approval is for a person to act on. An item gets `1 + maxRetries` attempts; when they all fail, `fallbackReason` records why, the run fails with `plan-fulfil-failed`, and later runs skip the item until `fallbackReason` is cleared. `-dry-run` lists the commands that would run.
 
 ## CAD files
 
@@ -3548,7 +3548,7 @@ kiln patrol level.glb -o out/level.tactical.json
 kiln damage crate.glb -stages 4 -missing 0.25 -export unity,unreal,godot -out-dir out/crate-damage
 ```
 
-- Every stage keeps the earlier ones' damage and adds to it: dents deepen (`-dent`, metres on the last stage), scorch and crack decals from `kiln texdamage` spread (`-decals` on the last stage), and from `-missing-from` (the last two stages by default) pieces of a partial Voronoi fracture, the cells of `kiln destruct`, go missing nearest the `-impact` point first, `-missing` the share gone on the last. The first stage is the input as it was, and a seed gives the same files every run.
+- Every stage keeps the earlier ones' damage and adds to it: dents deepen (`-dent`, metres on the last stage), scorch and crack decals from `kiln gen tex damage` spread (`-decals` on the last stage), and from `-missing-from` (the last two stages by default) pieces of a partial Voronoi fracture, the cells of `kiln destruct`, go missing nearest the `-impact` point first, `-missing` the share gone on the last. The first stage is the input as it was, and a seed gives the same files every run.
 - Materials and UVs stay: decals are stamped into a base color texture per material, cuts interpolate every vertex attribute, and holes are closed with the cut faces in a `damage_inner` material (`-holes cap`, coloured by the `-material` preset) or left open (`-holes keep`). A model that is not one closed solid, such as a crate of touching planks, is cut by cells of its bounding box with its holes left open, and the output warns.
 - Decals need UVs that stay in [0, 1] and do not overlap, since a texel stamped once shows wherever the UVs repeat it; a material without such UVs is left without decals and warned about, so unwrap it first with `kiln uv -project smart`. Dents move vertices, so a model of a few large faces needs `kiln topo -op subdivide` before they show.
 - Each stage records its dent, decal coverage, the chunks gone by then and the `debris` that goes at it, with mass and centre, where a game spawns falling pieces when it swaps the model in. `-export` writes `<name>.damage.<engine>.json` with those in the engine's axes and units; for Unreal also a script that imports every stage as a Static Mesh tagged with its stage and health.
@@ -3587,7 +3587,7 @@ kiln physprop gate.glb -joint hinge:Door,to=Frame,axis=auto,limits=0,110 -mass D
 
 ### Flags as NSGo Game cloth
 
-`kiln meshflag -style banner -engine nsgo -o out/banner.glb` also writes `out/banner.cloth.scene.yaml`, an NSGo Game scene that draws the pole from the `.glb` (`modelNode: flag_pole`) and simulates the cloth as a `cloth3d` sheet, tinted `-cloth-color`, over the cloth's rest rectangle with its subdivisions.
+`kiln gen mesh flag -style banner -engine nsgo -o out/banner.glb` also writes `out/banner.cloth.scene.yaml`, an NSGo Game scene that draws the pole from the `.glb` (`modelNode: flag_pole`) and simulates the cloth as a `cloth3d` sheet, tinted `-cloth-color`, over the cloth's rest rectangle with its subdivisions.
 
 - A flagpole flag or pennant is pinned along its hoist (`left`) and flies out from the pole in a wind of 9.81 × (0.5 + 5 × `-wave`) m/s² along +X with a quarter of that across its face; a banner, tapestry or standard is pinned along its rod (`top`) and pushed through its face (+Z) at 2 × 9.81 × `-wave` m/s², so at `-wave 0` it hangs still.
 - Mass is the rectangle's area times 0.2 kg/m² for flags and pennants, 0.35 for banners and standards and 0.8 for tapestries, whose bending compliance is also lower (0.02, 0.01 and 0.004).
@@ -3767,7 +3767,7 @@ kiln particlebake fx/rain.json -ground 0 -sphere 0,1.2,0,0.9 -collider awning.gl
 
 ### Cloud noise volumes
 
-`kiln texvolume -o out/clouds -weather out/clouds/weather.png` writes the textures of a Nubis-style volumetric cloud renderer, as in Horizon Zero Dawn and the Unity and Unreal cloud setups built on it: a 128³ RGBA shape volume with Perlin-Worley in R and Worley fBm of rising frequency in G, B and A, a 32³ RGB detail volume of Worley fBm, and a 128² curl noise texture that distorts the detail. `volume.json` beside them gives each channel's noise, cells per octave and seed, the encoding, and how Unity and Unreal import the file.
+`kiln gen tex volume -o out/clouds -weather out/clouds/weather.png` writes the textures of a Nubis-style volumetric cloud renderer, as in Horizon Zero Dawn and the Unity and Unreal cloud setups built on it: a 128³ RGBA shape volume with Perlin-Worley in R and Worley fBm of rising frequency in G, B and A, a 32³ RGB detail volume of Worley fBm, and a 128² curl noise texture that distorts the detail. `volume.json` beside them gives each channel's noise, cells per octave and seed, the encoding, and how Unity and Unreal import the file.
 
 - Every noise tiles on all three axes, since each octave's lattice wraps a whole number of cells across the volume, so sample it with wrap addressing at any scale. `-frequency` is the first octave's cells across the longest side, and each further octave of `-octaves` doubles them at half the weight; octaves finer than two voxels a cell are left out rather than aliased.
 - `-type perlin-worley`, `worley` or `perlin` writes one volume of `-channels` channels, channel `c` at `-frequency`·2^c; `-type curl` writes divergence-free curl noise velocity, `[-1, 1]` per component, as a volume or, with `-res WxHx1`, a 2D texture.
@@ -4773,13 +4773,13 @@ Three commands also write the NSGo Game resource files a game loads directly, as
 
 ```sh
 kiln fcurve -export nsgo -key 'jump=0:0;0.3:1@bezier;0.6:0.2@back-out;1:0|cycles:mode=mirror' -key 'shake=0:0;1:0|noise:strength=0.2,scale=8' -o game/curves
-kiln texramp -type radial -gamma 2.2 -smooth -o glow.png -gradient game/glow.gradient.yaml
+kiln gen tex ramp -type radial -gamma 2.2 -smooth -o glow.png -gradient game/glow.gradient.yaml
 kiln fontatlas fonts/Inter.ttf -em-size 32 -out-dir game/fonts -label-style game/hud.labelstyle.yaml -label-color gold
 ```
 
 - `kiln fcurve -export nsgo` takes no `.glb`: each `-key` is a scalar curve in `matanim`'s `-key` syntax with a file name for its target, written as `<name>.curve.yaml` in `-o`, and `-mod` modifiers follow each curve's own. Linear and constant segments, bezier segments (their auto-clamped handles become NSGo Game Bezier handles a third of the span long, so the two agree exactly) and the easings NSGo Game shares (sine, quad, cubic, expo, back, bounce and elastic, but not `elastic-in-out`) map key for key, and a trailing `cycles` that repeats without end, the same way on both sides, at full influence, becomes `extrapolate` `cycle`, `cycleOffset` or `pingPong` ([nsgo-game#4221](https://github.com/nsgo-dev/nsgo-game/issues/4221)).
 - Anything else is baked at `-fps` (30): a quart, quint, circ or `elastic-in-out` segment on its own, and any other modifier stack over the whole curve from its first key to its last or `-end`, as keys whose Bezier handles follow kiln's slopes on each side, or as step keys under `stepped`. `-json` lists each curve's keys, `extrapolate`, what was baked and `maxError`, the largest difference over 2001 samples, past the ends where extrapolation carries the curve; a baked curve holds its last value after the bake, and a repeat that jumps back is a straight line across the frame it falls in.
-- `kiln texramp -gradient` writes the ramp's stops as `<name>.gradient.yaml`. Both mix the stored sRGB channels linearly, so a plain ramp maps stop for stop, two stops at one position included; `-gamma` other than 1 or `-smooth` bends the mix, so each span is split into straight pieces within one 8-bit level, and the report gives the stop count and the largest channel difference over 4096 offsets. Checker and grid textures have no ramp to write.
+- `kiln gen tex ramp -gradient` writes the ramp's stops as `<name>.gradient.yaml`. Both mix the stored sRGB channels linearly, so a plain ramp maps stop for stop, two stops at one position included; `-gamma` other than 1 or `-smooth` bends the mix, so each span is split into straight pieces within one 8-bit level, and the report gives the stop count and the largest channel difference over 4096 offsets. Checker and grid textures have no ramp to write.
 - `kiln fontatlas -label-style` writes `<name>.labelstyle.yaml` naming the atlas's family, as its `.fnt` face, at the size it was baked at, so a label draws it one atlas pixel to a point, in `-label-color` (white). kiln then loads the font from the written `.png` and `.fnt` with NSGo Game's `text.LoadBMFontImage`, requires its face and size to be the style's, and reports the line height and base it read, which a label style has no fields for, and the width NSGo Game lays out the `-preview` text (or the atlas's first glyphs) at. The game registers the font under that family, or draws the bitmap font with the style's `Effects()`; kiln bakes no outline or shadow, so the style sets none.
 - Where the value jumps, the two disagree for one instant, which the measurements skip: on a constant segment's end or a cycle boundary NSGo Game takes the earlier value and kiln the later, and on a gradient's hard edge the other way round.
 

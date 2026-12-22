@@ -13,10 +13,10 @@ The larger areas (`cad`, `render`, `anim`, `media`, `author`, `scene`, `cli`) ar
 | `apps/kiln/pkg/kiln` | Public library facade: check, describe, build, animate and render assets in-process. |
 | `apps/kiln/pkg/modelview` | Public embeddable NSGo UI 3D model component and windowless still renderer. |
 | `apps/kiln/pkg/previewipc` | Standard-library-only protocol and per-user endpoint shared by `kiln preview` and `kiln-preview`. |
-| `apps/kiln/internal/cli` | Command table, the duplicate commands and the one to prefer (`clicore.Duplicates`), shared flags, the `-json` contract, `compare`/`fit`, `kiln mcp` and documentation tests. |
+| `apps/kiln/internal/cli` | Command table, the duplicate commands and the one to prefer (`clicore.Duplicates`), shared flags, the `-json` contract, `compare`/`fit`, `kiln mcp`, `kiln gen`'s catalog of procedural generators (`cligen`) and documentation tests. |
 | `apps/kiln/internal/clikit` | What a command outside `internal/cli` needs: streams, the `-json` envelope, usage errors and exit codes; `clireport` writes the checking commands' `-report` JUnit and SARIF files. |
-| `apps/kiln/internal/meshgen/<letter>/mesh<prefix>` | The self-contained `mesh*` commands, split so no package compiles all of them. |
-| `apps/kiln/internal/animcmd`, `texgen`, `commands` | Other self-contained commands: animation edits, `tex*` texture commands and the rest. |
+| `apps/kiln/internal/meshgen/<letter>/mesh<prefix>` | The self-contained `mesh*` commands, split so no package compiles all of them: each package's `Generators`, which `kiln gen mesh <kind>` runs, and its `Tools`, which the command table lists. |
+| `apps/kiln/internal/animcmd`, `texgen`, `commands` | Other self-contained commands: animation edits, `tex*` texture generators and tools, split as in `meshgen`, and the rest. |
 | `apps/kiln/internal/author` | Checking, spec and schema rendering, cancellable cached builds and `kiln ugc` platform rules, shared by `pkg/kiln` and `cli`. |
 | `apps/kiln/internal/formspec` | Descriptions of Kiln's own file formats, rendered as `kiln schema` and `kiln spec`. |
 | `apps/kiln/internal/diag` | The `Diagnostic` type, stable codes and deterministic sorting. |
@@ -44,7 +44,7 @@ The larger areas (`cad`, `render`, `anim`, `media`, `author`, `scene`, `cli`) ar
 - Dependencies are acyclic. `cli` may import every internal package; `pkg/kiln` and `cli` share one check, spec and build implementation through `author`.
 - `meshrepair`, `fx/motionvec`, `character/autorig`, `game2d/parallax`, `game2d/rotsprite`, `game2d/colorcycle`, most of `formats` and `previewipc` import only the standard library, so any package may use them.
 - When a lower package needs a higher one, the caller passes a loader instead of importing it: `cad` reads mesh parts through `scene.LoadMeshTriangles`, and `spritesheet` loads scenes through its caller.
-- Command engines such as `assets`, `gen`, `strokes` and `localize` never import `cli`; `cli` reaches other commands through the command table, not their packages.
+- Command engines such as `assets`, `gen`, `strokes` and `localize` never import `cli`; `cli` reaches other commands through the command table and generators through `cligen`'s catalog, not their packages.
 - `pkg/kiln` never writes to `os.Stdout`/`os.Stderr` or calls `os.Exit`; errors and lints return as Go errors and `[]Diagnostic`.
 - The CLI, `pkg/kiln` and `pkg/previewipc` stay headless and never import `pkg/modelview` or NSGo UI packages (enforced by `pkg/modelview/imports_test.go`).
   - `pkg/modelview` lives in the `apps/kiln` module so NSGo apps embed it without a `replace`.
