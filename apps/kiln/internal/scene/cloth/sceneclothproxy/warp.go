@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/surface/scenesurfacedeform"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvtransform"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -475,4 +476,118 @@ func warpMesh(m render3d.Mesh, x warpXf, weights []float64) render3d.Mesh {
 	}
 	scenemesh.RecomputeSmoothNormals(&out, groups, nG)
 	return out
+}
+
+// UVWarpSpec is one uv_warp step, Blender's UV Warp modifier: the UVs move about Center (0.5, 0.5 when unset) by Offset, turn counter-clockwise by Degrees and scale by Scale (1, 1 when unset), then move by the transform taking the from frame to the to frame, its AxisU and AxisV axes (x and y when unset) read as U and V. A frame is a world point or a scene node's world transform; without either pair the frames are left out. The step's mask blends the warped UVs in.
+type UVWarpSpec struct {
+	Center   *[2]float64 `yaml:"center,omitempty" json:"center,omitempty"`
+	Offset   *[2]float64 `yaml:"offset,omitempty" json:"offset,omitempty"`
+	Scale    *[2]float64 `yaml:"scale,omitempty" json:"scale,omitempty"`
+	Degrees  float64     `yaml:"degrees,omitempty" json:"degrees,omitempty"`
+	From     *[3]float64 `yaml:"from,omitempty" json:"from,omitempty"`
+	FromNode string      `yaml:"fromNode,omitempty" json:"fromNode,omitempty"`
+	To       *[3]float64 `yaml:"to,omitempty" json:"to,omitempty"`
+	ToNode   string      `yaml:"toNode,omitempty" json:"toNode,omitempty"`
+	AxisU    string      `yaml:"axisU,omitempty" json:"axisU,omitempty"`
+	AxisV    string      `yaml:"axisV,omitempty" json:"axisV,omitempty"`
+}
+
+// hasFrames reports whether the spec names a from or to frame.
+func (s UVWarpSpec) hasFrames() bool {
+	return s.From != nil || s.To != nil || strings.TrimSpace(s.FromNode) != "" || strings.TrimSpace(s.ToNode) != ""
+}
+
+// axes returns the frame axes read as U and V.
+func (s UVWarpSpec) axes() (int, int, error) {
+	u, err := normalizeAxis(s.AxisU, "x")
+	if err != nil {
+		return 0, 0, fmt.Errorf("axisU: %w", err)
+	}
+	v, err := normalizeAxis(s.AxisV, "y")
+	if err != nil {
+		return 0, 0, fmt.Errorf("axisV: %w", err)
+	}
+	if u == v {
+		return 0, 0, fmt.Errorf("axisU and axisV must differ, both are %s", u)
+	}
+	return int(u[0] - 'x'), int(v[0] - 'x'), nil
+}
+
+// ValidateUVWarpSpec checks a uv_warp step's settings.
+func ValidateUVWarpSpec(s UVWarpSpec) error {
+	if s.hasFrames() {
+		if (s.From == nil) == (strings.TrimSpace(s.FromNode) == "") {
+			return errors.New("uv_warp needs exactly one of from and fromNode when it has frames")
+		}
+		if (s.To == nil) == (strings.TrimSpace(s.ToNode) == "") {
+			return errors.New("uv_warp needs exactly one of to and toNode when it has frames")
+		}
+	}
+	if _, _, err := s.axes(); err != nil {
+		return err
+	}
+	if !scenecore2.FiniteFloat(s.Degrees) {
+		return fmt.Errorf("degrees must be finite, got %v", s.Degrees)
+	}
+	for _, v := range []struct {
+		name string
+		p    *[2]float64
+	}{{"center", s.Center}, {"offset", s.Offset}, {"scale", s.Scale}} {
+		if v.p != nil && (!scenecore2.FiniteFloat(v.p[0]) || !scenecore2.FiniteFloat(v.p[1])) {
+			return fmt.Errorf("%s must be finite, got %v", v.name, *v.p)
+		}
+	}
+	for _, v := range []struct {
+		name string
+		p    *[3]float64
+	}{{"from", s.From}, {"to", s.To}} {
+		if v.p != nil && !scenecore2.FiniteVec3(*v.p) {
+			return fmt.Errorf("%s must be finite, got %v", v.name, *v.p)
+		}
+	}
+	return nil
+}
+
+// resolveUVWarp turns a uv_warp step into the options of sceneuvtransform.WarpUVs, reading its frames from b.
+func resolveUVWarp(b *scenemodel.Built, s UVWarpSpec) (sceneuvtransform.UVWarpOptions, error) {
+	if err := ValidateUVWarpSpec(s); err != nil {
+		return sceneuvtransform.UVWarpOptions{}, err
+	}
+	o := sceneuvtransform.UVWarpOptions{RotateDeg: s.Degrees, Scale: [2]float64{1, 1}}
+	o.AxisU, o.AxisV, _ = s.axes()
+	if s.Center != nil {
+		o.Center, o.HasCenter = *s.Center, true
+	}
+	if s.Offset != nil {
+		o.Offset = *s.Offset
+	}
+	if s.Scale != nil {
+		o.Scale = *s.Scale
+	}
+	if s.hasFrames() {
+		from, err := warpFrame(b, "from", s.From, s.FromNode)
+		if err != nil {
+			return o, err
+		}
+		to, err := warpFrame(b, "to", s.To, s.ToNode)
+		if err != nil {
+			return o, err
+		}
+		f, t := from.mat16(), to.mat16()
+		o.From, o.To = &f, &t
+	}
+	return o, nil
+}
+
+// mat16 is the transform as a column-major 4x4 matrix.
+func (a hkAffine) mat16() [16]float64 {
+	var m [16]float64
+	for i := range 3 {
+		for j := range 3 {
+			m[j*4+i] = a.m[i][j]
+		}
+		m[12+i] = a.t[i]
+	}
+	m[15] = 1
+	return m
 }

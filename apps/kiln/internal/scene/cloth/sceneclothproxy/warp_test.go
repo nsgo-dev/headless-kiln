@@ -193,3 +193,42 @@ modifiers:
 		t.Fatalf("missing warp block: %v", err)
 	}
 }
+
+func TestUVWarpModifierStackStep(t *testing.T) {
+	spec, err := ParseModifierStackYAML([]byte(`vertexGroups:
+  far: {type: box, min: [0.5, -1, -1], max: [2, 1, 2]}
+modifiers:
+  - type: uv_warp
+    mask: far
+    uvWarp: {offset: [0.25, 0], from: [0, 0, 0], to: [0, 0, 0.5], axisU: z}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := makeQuadMesh(1, 1)
+	b := wrapSinglePartBuilt(m, nil, nil)
+	if _, err := ApplyModifierStack(b, spec); err != nil {
+		t.Fatal(err)
+	}
+	for v, uv := range m.UVs {
+		got := b.Drawables[0].Parts[0].Mesh.UVs[v]
+		want := uv
+		if m.Positions[v].X >= 0.5 {
+			// The offset moves U by 0.25 and the to frame, half a unit along Z read as U, back by 0.5.
+			want.X -= 0.25
+		}
+		if math.Abs(float64(got.X-want.X)) > 1e-6 || math.Abs(float64(got.Y-want.Y)) > 1e-6 {
+			t.Fatalf("vertex %d: uv %v, want %v", v, got, want)
+		}
+	}
+	for _, bad := range []string{
+		"modifiers:\n  - type: uv_warp\n",
+		"modifiers:\n  - type: uv_warp\n    uvWarp: {from: [0, 0, 0]}\n",
+		"modifiers:\n  - type: uv_warp\n    uvWarp: {axisU: y}\n",
+		"modifiers:\n  - type: warp\n    warp: {from: [0, 0, 0], to: [0, 0, 0]}\n    uvWarp: {}\n",
+	} {
+		if _, err := ParseModifierStackYAML([]byte(bad)); err == nil {
+			t.Errorf("%q: no error", bad)
+		}
+	}
+}
