@@ -365,7 +365,7 @@ func (b *pipelineBuild) runStep(idx int, s *clicore.PipelineStep, prev clicore.P
 
 // exec runs s's command: inside this process when the working directory is the pipeline's, else as a kiln process started there.
 func (b *pipelineBuild) exec(s *clicore.PipelineStep) error {
-	args := append([]string{s.Command}, s.Args...)
+	args := append(strings.Fields(s.Command), s.Args...)
 	var stdout, stderr []byte
 	var code int
 	if b.inProcess {

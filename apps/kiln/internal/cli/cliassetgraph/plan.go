@@ -20,6 +20,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cligen"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit/clireport"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
@@ -55,6 +56,7 @@ const (
 )
 
 // planNetwork are kiln's commands that reach asset libraries or paid generation services, with what they reach. kiln plan -fulfil never runs them: a batch's approval covers spending a person decides on, and kiln has no way to tell it was given.
+// kiln gen's catalog generators, which a line names as gen <family> <kind>, run locally, so planGenerator looks them up as gen mesh <kind> or gen tex <kind>, which no entry names.
 var planNetwork = map[string]string{
 	"assets":    "downloads from asset libraries",
 	"character": "calls paid generation services",
@@ -460,11 +462,19 @@ func planGenerator(line, target string) planGen {
 		return g
 	}
 	name, rest := words[1], words[2:]
-	g.name = name
 	c := stepLookup(name)
+	if name == clikit.GenCommand && len(rest) > 0 && cligen.IsFamily(rest[0]) {
+		gen, after, err := cligen.Resolve(rest)
+		if err != nil {
+			g.add(diag.Error, diag.CodePlanGeneratorUnknown, "generator %q: %v", line, err)
+			return g
+		}
+		c, name, rest = gen.Named(), gen.Name(), after
+	}
+	g.name = name
 	switch {
-	case c == nil && clicore.MergedMessage(name) != "":
-		g.add(diag.Error, diag.CodePlanGeneratorUnknown, "generator %q: %s", line, clicore.MergedMessage(name))
+	case c == nil && RemovedMessage(name) != "":
+		g.add(diag.Error, diag.CodePlanGeneratorUnknown, "generator %q: %s", line, RemovedMessage(name))
 		return g
 	case c == nil:
 		g.add(diag.Error, diag.CodePlanGeneratorUnknown, "generator %q: kiln has no command %q", line, name)
@@ -492,7 +502,7 @@ func planGenerator(line, target string) planGen {
 		set[f.Name] = true
 		mentions = mentions || same(f.Value.String())
 	})
-	g.args = append([]string{name}, rest...)
+	g.args = append(strings.Fields(name), rest...)
 	o := fs.Lookup("o")
 	switch {
 	case o == nil:

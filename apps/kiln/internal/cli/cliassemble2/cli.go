@@ -41,6 +41,8 @@ type App struct {
 	GenCache *gen.Cache `json:"-" yaml:"-" xml:"-"`
 	// genUpload runs the KILN_GEN_UPLOAD_CMD command line; nil runs it through the shell.
 	GenUpload func(ctx context.Context, line string) ([]byte, error) `json:"-" yaml:"-" xml:"-"`
+	// Generator is the catalog entry, such as mesh/backhoe, of the generator the app runs as kiln gen <family> <kind>; empty for every other command. See clikit.IO.
+	Generator string `json:"-" yaml:"-" xml:"-"`
 	// OnResult, when set, sees the result of every document Finish and FinishReport end a command with, as -report collects a command's diagnostics.
 	OnResult func(r *clikit.Result) `json:"-" yaml:"-" xml:"-"`
 }
@@ -64,14 +66,14 @@ func (c *Command) Kit(a *App) *clikit.Command {
 	return &clikit.Command{Name: c.Name, Args: c.Args, Summary: c.Summary, Note: clicore.PreferenceNote(c.Name), NoStep: c.NoStep,
 		Define: func(io *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			ca := *a
-			ca.Stdin, ca.Stdout, ca.Stderr = io.Stdin, io.Stdout, io.Stderr
+			ca.Stdin, ca.Stdout, ca.Stderr, ca.Generator = io.Stdin, io.Stdout, io.Stderr, io.Generator
 			return c.Define(&ca, fs)
 		}}
 }
 
 // kitIO returns a's streams.
 func (a *App) KitIO() *clikit.IO {
-	return &clikit.IO{Stdin: a.Stdin, Stdout: a.Stdout, Stderr: a.Stderr}
+	return &clikit.IO{Stdin: a.Stdin, Stdout: a.Stdout, Stderr: a.Stderr, Generator: a.Generator}
 }
 
 // fromKit returns a command a generator package defines with clikit as a command of the table.

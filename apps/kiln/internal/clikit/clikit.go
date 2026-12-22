@@ -27,6 +27,8 @@ const (
 type IO struct {
 	Stdin          io.Reader
 	Stdout, Stderr io.Writer
+	// Generator is the catalog entry, such as mesh/backhoe, of a generator run as kiln gen <family> <kind>: Finish and FinishReport then report command gen and this generator. It is empty for every other command.
+	Generator string
 }
 
 // Command is one subcommand of kiln.
@@ -43,6 +45,19 @@ type Command struct {
 	Define func(io *IO, fs *flag.FlagSet) func(args []string) error
 	// NoStep is why kiln pipeline cannot run the command as a step, such as a server that never returns; empty when it can.
 	NoStep string
+	// Generator is the catalog entry, family/kind such as mesh/backhoe, of a generator Exec runs as kiln gen <family> <kind>, which AsGenerator sets; empty for a command of kiln's table.
+	Generator string
+}
+
+// GenCommand is the command kiln's generators run under: every JSON document a generator writes says command gen and names the generator.
+const GenCommand = "gen"
+
+// AsGenerator returns the generator c as kiln gen runs it, kiln gen <family> <kind>: its usage, errors and JSON documents name it so, while its flags and what it does stay c's.
+func AsGenerator(c *Command, family, kind string) *Command {
+	g := *c
+	g.Name = GenCommand + " " + family + " " + kind
+	g.Generator = family + "/" + kind
+	return &g
 }
 
 // BuildCacheUse says whether the .glb of a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml argument came from the build cache.
@@ -52,8 +67,10 @@ type BuildCacheUse string
 type Result struct {
 	Version int    `json:"version"`
 	Command string `json:"command"`
-	OK      bool   `json:"ok"`
-	Error   string `json:"error,omitempty"`
+	// Generator is the generator a kiln gen run ran, family/kind such as mesh/backhoe; Command is then gen. It is absent for every other command.
+	Generator string `json:"generator,omitempty"`
+	OK        bool   `json:"ok"`
+	Error     string `json:"error,omitempty"`
 	// BuildCache says whether the .glb of a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml argument came from the build cache: hit, miss or off. It is absent when the command built no model.
 	BuildCache  BuildCacheUse     `json:"buildCache,omitempty"`
 	Diagnostics []diag.Diagnostic `json:"diagnostics"`
@@ -100,6 +117,7 @@ func Exec(c *Command, rest []string, streams IO) int {
 	out := &countingWriter{w: streams.Stdout}
 	cio := streams
 	cio.Stdout = out
+	cio.Generator = c.Generator
 	fs := NewFlagSet(c, streams.Stderr)
 	exec := c.Define(&cio, fs)
 	// The flag package calls Usage on every parse error; the full flag list is kept for -h, and a mistake gets only a pointer to it.
@@ -156,26 +174,41 @@ func inputFiles(fs *flag.FlagSet, positional []string) []string {
 	return out
 }
 
-// Run runs the command of cmds that args[0] names with the rest of args, as kiln does, and "help <name>" as kiln help does; the generator packages' tests run their commands through it.
+// Run runs the command of cmds that args[0] names with the rest of args, as kiln does, a generator of cmds as kiln gen <family> <kind> runs it, and "help <name>" as kiln help does; the generator packages' tests run their commands through it.
 func Run(cmds []*Command, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
 		fmt.Fprintln(stderr, "usage: kiln <command> [flags] [arguments]")
 		return ExitUsage
 	}
-	if args[0] == "help" && len(args) == 2 {
-		if c := lookup(cmds, args[1]); c != nil {
+	if args[0] == "help" && len(args) > 1 {
+		if c, rest := lookupRun(cmds, args[1:]); c != nil && len(rest) == 0 {
 			fs := NewFlagSet(c, stdout)
-			c.Define(&IO{Stdin: stdin, Stdout: stdout, Stderr: stderr}, fs)
+			c.Define(&IO{Stdin: stdin, Stdout: stdout, Stderr: stderr, Generator: c.Generator}, fs)
 			fs.Usage()
 			return ExitOK
 		}
 	}
-	c := lookup(cmds, args[0])
+	c, rest := lookupRun(cmds, args)
 	if c == nil {
-		fmt.Fprintf(stderr, "kiln: unknown command %q\nRun 'kiln help' for the commands.\n", args[0])
+		name := args[0]
+		if name == GenCommand {
+			name = strings.Join(args[:min(len(args), 3)], " ")
+		}
+		fmt.Fprintf(stderr, "kiln: unknown command %q\nRun 'kiln help' for the commands.\n", name)
 		return ExitUsage
 	}
-	return Exec(c, args[1:], IO{Stdin: stdin, Stdout: stdout, Stderr: stderr})
+	return Exec(c, rest, IO{Stdin: stdin, Stdout: stdout, Stderr: stderr})
+}
+
+// lookupRun returns the command of cmds that args start with and the arguments after its name: args[0] names a command, or args is gen <family> <kind> naming the generator <family><kind>.
+func lookupRun(cmds []*Command, args []string) (*Command, []string) {
+	if args[0] == GenCommand && len(args) >= 3 {
+		if c := lookup(cmds, args[1]+args[2]); c != nil {
+			return AsGenerator(c, args[1], args[2]), args[3:]
+		}
+		return nil, nil
+	}
+	return lookup(cmds, args[0]), args[1:]
 }
 
 func lookup(cmds []*Command, name string) *Command {
@@ -196,6 +229,10 @@ func shortUsage(c *Command, fs *flag.FlagSet, rest []string, parsed bool, err er
 	if f := fs.Lookup(flagNamed(err.Error())); f != nil {
 		name, usage := flag.UnquoteUsage(f)
 		fmt.Fprintf(w, "  -%s %s\n    \t%s\n", f.Name, name, usage)
+	}
+	if c.Generator != "" {
+		fmt.Fprintf(w, "Run 'kiln %s -h' for all its flags.\n", c.Name)
+		return
 	}
 	fmt.Fprintf(w, "Run 'kiln help %s' for all its flags.\n", c.Name)
 }
@@ -220,7 +257,11 @@ func failJSON(c *Command, fs *flag.FlagSet, rest []string, parsed bool, out *cou
 	if errors.Is(err, ErrReported) {
 		msg = ErrSeeStderr
 	}
-	_ = WriteJSON(out, Result{Version: JSONVersion, Command: c.Name, OK: false, Error: msg, Diagnostics: []diag.Diagnostic{}})
+	r := Result{Version: JSONVersion, Command: c.Name, OK: false, Error: msg, Diagnostics: []diag.Diagnostic{}}
+	if c.Generator != "" {
+		r.Command, r.Generator = GenCommand, c.Generator
+	}
+	_ = WriteJSON(out, r)
 }
 
 // jsonRequested reports whether -json is on: from the parsed flag when parsing succeeded, otherwise by looking for it in the raw arguments, since a failed parse leaves later flags unset.
@@ -309,6 +350,7 @@ func UsageLine(c *Command, fs *flag.FlagSet) string {
 
 // Finish ends a command that writes a document: it sets r.OK, then with -json writes doc, whose embedded result is r, to stdout, and without it writes the warnings and errors to stderr, one line each; r.Error goes to stderr either way. It returns ErrReported when any diagnostic is an error or r.Error is set.
 func (s *IO) Finish(asJSON bool, doc any, r *Result) error {
+	s.stamp(r)
 	if r.Diagnostics == nil {
 		r.Diagnostics = []diag.Diagnostic{}
 	}
@@ -326,7 +368,7 @@ func (s *IO) Finish(asJSON bool, doc any, r *Result) error {
 		}
 	}
 	if r.Error != "" {
-		fmt.Fprintf(s.Stderr, "kiln %s: %s\n", r.Command, r.Error)
+		fmt.Fprintf(s.Stderr, "kiln %s: %s\n", s.name(r), r.Error)
 	}
 	if failed {
 		return ErrReported
@@ -339,6 +381,7 @@ func (s *IO) FinishReport(asJSON bool, doc any, r *Result, summary func(w io.Wri
 	if asJSON {
 		return s.Finish(true, doc, r)
 	}
+	s.stamp(r)
 	if r.Diagnostics == nil {
 		r.Diagnostics = []diag.Diagnostic{}
 	}
@@ -351,10 +394,25 @@ func (s *IO) FinishReport(asJSON bool, doc any, r *Result, summary func(w io.Wri
 		fmt.Fprintln(s.Stdout, d.String())
 	}
 	if r.Error != "" {
-		fmt.Fprintf(s.Stderr, "kiln %s: %s\n", r.Command, r.Error)
+		fmt.Fprintf(s.Stderr, "kiln %s: %s\n", s.name(r), r.Error)
 	}
 	if failed {
 		return ErrReported
 	}
 	return nil
+}
+
+// stamp makes r the result of the generator s runs, if any: command gen, naming the generator.
+func (s *IO) stamp(r *Result) {
+	if s.Generator != "" {
+		r.Command, r.Generator = GenCommand, s.Generator
+	}
+}
+
+// name is how messages name the command whose result r is: kiln gen <family> <kind> for a generator, else r's command.
+func (s *IO) name(r *Result) string {
+	if family, kind, ok := strings.Cut(s.Generator, "/"); ok {
+		return GenCommand + " " + family + " " + kind
+	}
+	return r.Command
 }

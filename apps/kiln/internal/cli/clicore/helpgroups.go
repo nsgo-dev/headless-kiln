@@ -33,7 +33,7 @@ var HelpGroups = []HelpGroup{
 	{ID: "scene", Title: "Scenes and levels", Core: []string{"mood", "lighting", "camera", "sky", "terrain", "scatter", "navmesh", "probes"}},
 	{ID: "automate", Title: "Pipelines and agents", Core: []string{"pipeline", "batch", "plan", "mcp", "skill"}},
 	{ID: "generate", Title: "Generators", Core: []string{"gen", "character", "tree", "rock", "building", "prop", "vehicle"},
-		Note: "The rest, mostly mesh… and tex… commands, each make one kind of prop or texture: find one with kiln help -search."},
+		Note: "kiln gen also runs the mesh and texture generators, each making one kind of prop or texture: list them with kiln gen -list, or find one with kiln gen -search."},
 	{ID: "other", Title: "Other"},
 }
 
