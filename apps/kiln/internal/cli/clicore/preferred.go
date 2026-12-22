@@ -15,9 +15,8 @@ type Duplicate struct {
 	Why string
 }
 
-// Duplicates are the mesh commands that do the job of another, each named once. A preferred command never duplicates another, so following a pointer always ends at the command to run. Two commands of one name and different subjects, such as the bakery interior props of kiln bakery and the shopfront buildings of kiln meshbakery, are not duplicates, nor are the commands that run several operations in one pass (mesh, stack, deform, topo, seam, uv). The table covers operations on a model, not generators: two generators of one subject, such as kiln stairs and kiln meshstairs or kiln terrain and kiln meshterrain, build different styles with different options, so neither does the job of the other. Image commands are out of scope too: kiln diff and kiln texdiff both compare two images, but neither is a mesh command.
-var Duplicates = []Duplicate{
-}
+// Duplicates are the mesh commands that do the job of another, each named once. A preferred command never duplicates another, so following a pointer always ends at the command to run. Two commands of one name and different subjects, such as the bakery interior props of kiln bakery and the shopfront buildings of kiln meshbakery, are not duplicates, nor are the commands that run several operations in one pass (mesh, stack, deform, topo, seam, uv). The table covers operations on a model, not generators: two generators of one subject, such as kiln stairs and kiln meshstairs or kiln terrain and kiln meshterrain, build different styles with different options, so neither does the job of the other. Image commands are out of scope too: kiln diff and kiln texdiff both compare two images, but neither is a mesh command. Every duplicate kiln had has been merged into MergedCommands, so the table is empty until a new one is found.
+var Duplicates = []Duplicate{}
 
 // Merged is a command that did the job of another and was removed once that command had all it did; running it, asking for its help or naming it in a pipeline step or plan fails with what to run instead.
 type Merged struct {
