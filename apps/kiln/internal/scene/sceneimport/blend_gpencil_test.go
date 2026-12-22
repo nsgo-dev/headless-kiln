@@ -168,3 +168,44 @@ func TestBlendGreasePencilClip(t *testing.T) {
 		}
 	}
 }
+
+// TestBlendGreasePencilModifiers converts the Grease Pencil modifier fixture (formats/blendgpmod/testdata/gen/make_gpmod_fixtures.py): the strokes are meshed after the modifiers blendgpmod evaluates, so a Mirror on X doubles them, and a modifier it does not evaluate is reported.
+func TestBlendGreasePencilModifiers(t *testing.T) {
+	data, err := os.ReadFile("../../formats/blendgpmod/testdata/gpmod_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	glb, rep, err := ConvertBlend(data, fstest.MapFS{}, ".", BlendOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(rep.Dropped, func(d Drop) bool {
+		return d.Kind == "modifier" && d.Target == "Noise" && strings.Contains(d.Detail, "Noise modifier")
+	}) {
+		t.Errorf("no report of the Noise modifier left out: %+v", rep.Dropped)
+	}
+	doc, err := gltf.Load(glb, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	triangles := func(object string) int {
+		n := 0
+		for _, o := range doc.Nodes {
+			if o.Name != object {
+				continue
+			}
+			for _, c := range o.Children {
+				if m := doc.Nodes[c].Mesh; m >= 0 {
+					for _, p := range doc.Meshes[m].Primitives {
+						n += len(p.Indices) / 3
+					}
+				}
+			}
+		}
+		return n
+	}
+	plain, mirrored := triangles("Plain"), triangles("MirrorX")
+	if plain == 0 || mirrored != 2*plain {
+		t.Errorf("MirrorX draws %d triangles, want twice Plain's %d", mirrored, plain)
+	}
+}

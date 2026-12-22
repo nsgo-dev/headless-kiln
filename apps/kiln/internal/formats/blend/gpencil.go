@@ -1,5 +1,7 @@
 package blend
 
+import "slices"
+
 // Grease Pencil was read from the DNA the file carries (DNA_grease_pencil_types.h and DNA_material_types.h for the flag and enum values), the Blender manual and the behaviour of Blender 5.2 observed through bpy, without reference to Blender's source; the gpencil fixture in testdata holds it to that behaviour.
 
 // GreasePencil is a Grease Pencil object's data, as Blender 4.3 and later store it: layers that each show one drawing at a time, keyed on the timeline, and the drawings, each a set of strokes.
@@ -21,6 +23,10 @@ type GreasePencilLayer struct {
 	Name string
 	// Hidden says the layer, or a group it is in, is hidden.
 	Hidden bool
+	// Groups are the names of the layer groups the layer is in, outermost first.
+	Groups []string
+	// Pass is the layer's pass index, which modifiers can be limited to.
+	Pass int
 	// Opacity scales the alpha of everything the layer draws.
 	Opacity float32
 	// Translation, Rotation (XYZ Euler, radians) and Scale place the layer's drawings in the object; Matrix is their transform.
@@ -89,6 +95,8 @@ type GreasePencilStyle struct {
 	// Mode is the line's kind: GPLine, GPDots or GPSquares; StrokeStyle and FillStyle say a stroke or fill is a texture or gradient rather than solid colour.
 	Mode                   int
 	StrokeStyle, FillStyle int
+	// Pass is the material's pass index, which modifiers can be limited to.
+	Pass int
 }
 
 // Material Grease Pencil line modes (MaterialGPencilStyle.mode), and the solid stroke and fill styles.
@@ -122,6 +130,7 @@ func readGPStyle(v Value) *GreasePencilStyle {
 		Stroke: flag&gpMatStrok != 0, Fill: flag&gpMatFill != 0, Hidden: flag&gpMatHide != 0,
 		Color: rgba("stroke_rgba"), FillColor: rgba("fill_rgba"),
 		Mode: int(st.Int("mode")), StrokeStyle: int(st.Int("stroke_style")), FillStyle: int(st.Int("fill_style")),
+		Pass: int(st.Int("index")),
 	}
 }
 
@@ -137,8 +146,11 @@ const (
 	gpDrawing       = 0
 )
 
-// curveDomain is the curve domain of a curves geometry's attributes.
-const curveDomain = 4
+// curveDomain is the curve domain of a curves geometry's attributes, and layerDomain the layer domain of a Grease Pencil's.
+const (
+	curveDomain = 4
+	layerDomain = 6
+)
 
 func init() {
 	objectReaders["grease_pencil"] = func(r *reader, o *Object, data Value) {
@@ -178,7 +190,14 @@ func (r *reader) greasePencil(object string, v Value) *GreasePencil {
 		gp.Drawings = append(gp.Drawings, r.drawing(object, f.ViewAs(b, "GreasePencilDrawing").Sub("geometry")))
 	}
 	if root := v.Deref("root_group_ptr"); root != nil {
-		r.layerTree(gp, object, f.ViewAs(root, "GreasePencilLayerTreeGroup"), false)
+		r.layerTree(gp, object, f.ViewAs(root, "GreasePencilLayerTreeGroup"), false, nil)
+	}
+	for _, a := range r.attrs(v, [][]string{nil, nil, nil, nil, nil, nil, {"layers_data"}}, nil) {
+		if a.domain == layerDomain && a.name == "pass_index" && a.kind == "int32" {
+			for i, p := range r.int32s(&a, len(gp.Layers), 1) {
+				gp.Layers[i].Pass = int(p)
+			}
+		}
 	}
 	for _, p := range f.Pointers(v.Deref("material_array")) {
 		var mat *Material
@@ -193,18 +212,18 @@ func (r *reader) greasePencil(object string, v Value) *GreasePencil {
 	return gp
 }
 
-// layerTree adds the layers of group g to gp in drawing order, hidden when the group or one it is in is hidden.
-func (r *reader) layerTree(gp *GreasePencil, object string, g Value, hidden bool) {
+// layerTree adds the layers of group g to gp in drawing order, hidden when the group or one it is in is hidden; groups names the groups g is in and g itself, outermost first.
+func (r *reader) layerTree(gp *GreasePencil, object string, g Value, hidden bool, groups []string) {
 	for _, c := range g.List("children") {
 		node := c.As("GreasePencilLayerTreeNode")
 		flag := node.Int("flag")
 		hide := hidden || flag&gpNodeHide != 0
 		if node.Int("type") != gpNodeLayer {
-			r.layerTree(gp, object, c.As("GreasePencilLayerTreeGroup"), hide)
+			r.layerTree(gp, object, c.As("GreasePencilLayerTreeGroup"), hide, append(slices.Clip(groups), node.CString("name")))
 			continue
 		}
 		v := c.As("GreasePencilLayer")
-		l := GreasePencilLayer{Name: node.CString("name"), Hidden: hide, Opacity: float32(v.Float("opacity"))}
+		l := GreasePencilLayer{Name: node.CString("name"), Hidden: hide, Groups: groups, Opacity: float32(v.Float("opacity"))}
 		for i := range 3 {
 			l.Translation[i] = float32(at(v.Floats("translation"), i))
 			l.Rotation[i] = float32(at(v.Floats("rotation"), i))

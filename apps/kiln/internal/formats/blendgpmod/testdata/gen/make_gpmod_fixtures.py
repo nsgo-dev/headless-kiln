@@ -1,0 +1,161 @@
+# Builds testdata/gpmod_<suffix>.blend, one Grease Pencil object per modifier setting, all sharing one drawing of two layers (an open wave with varying radius, opacity and vertex colour, a short 3D stroke, a cyclic filled square and an open stroke, the second layer moved and turned), and gpmod_<suffix>.json, the strokes Blender evaluates for each object at frame 1, layer by layer, so blendgpmod's output can be held to Blender's.
+#
+#   timeout 300 Blender -b --factory-startup --python make_gpmod_fixtures.py -- <testdata dir> <suffix>
+import bpy
+import json
+import math
+import os
+import sys
+
+args = sys.argv[sys.argv.index("--") + 1:]
+OUT, SUFFIX = args[0], args[1]
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.context.preferences.filepaths.save_version = 0
+scene = bpy.context.scene
+scene.frame_start, scene.frame_end = 1, 20
+
+
+def gp_material(name, stroke, fill=None, pass_index=0):
+    m = bpy.data.materials.new(name)
+    bpy.data.materials.create_gpencil_data(m)
+    g = m.grease_pencil
+    g.color = stroke
+    g.show_fill = fill is not None
+    if fill is not None:
+        g.fill_color = fill
+    g.pass_index = pass_index
+    return m
+
+
+ink = gp_material("Ink", (0.05, 0.1, 0.6, 1))
+paper = gp_material("Paper", (0.2, 0.2, 0.2, 1), fill=(0.9, 0.6, 0.1, 0.8), pass_index=3)
+
+base = bpy.data.grease_pencils.new("Base")
+base.materials.append(ink)
+base.materials.append(paper)
+
+
+def stroke(d, points, material=0, cyclic=False, radius=0.02, opacity=1.0, colors=None, fill=None, fill_opacity=None):
+    d.add_strokes([len(points)])
+    s = d.strokes[len(d.strokes) - 1]
+    s.material_index, s.cyclic = material, cyclic
+    if fill:
+        s.fill_color = fill
+    if fill_opacity is not None:
+        s.fill_opacity = fill_opacity
+    for i, p in enumerate(s.points):
+        p.position = points[i]
+        p.radius = radius(i) if callable(radius) else radius
+        p.opacity = opacity(i) if callable(opacity) else opacity
+        if colors:
+            p.vertex_color = colors[i % len(colors)]
+
+
+wave = [(-1 + 2 * i / 9, 0.3 * math.sin(i * 0.7), 0.05 * i) for i in range(10)]
+a = base.layers.new("A")
+d = a.frames.new(1).drawing
+stroke(d, wave, radius=lambda i: 0.01 + 0.003 * i, opacity=lambda i: 1 - 0.05 * i, colors=[(1, 0, 0, 0.5), (0, 1, 0, 0.25), (0, 0, 1, 0)])
+stroke(d, [(0.2, -0.5, 0), (0.5, -0.4, 0.1), (0.7, -0.6, 0.3)], radius=0.03)
+b = base.layers.new("B")
+b.pass_index = 2
+b.translation = (0.3, 0.1, 0.0)
+b.rotation = (0.0, 0.0, 0.3)
+d = b.frames.new(1).drawing
+stroke(d, [(-0.4, -0.4, 0), (0.4, -0.4, 0), (0.5, 0.4, 0), (-0.4, 0.4, 0)], material=1, cyclic=True, fill=(0.1, 0.7, 0.3, 0.5), fill_opacity=0.6)
+stroke(d, [(-0.8, 0.6, 0), (-0.2, 0.7, 0), (0.3, 0.9, 0), (0.6, 0.8, 0), (0.9, 1.1, 0)], radius=0.015, opacity=0.8)
+
+pivot = bpy.data.objects.new("Pivot", None)
+pivot.location = (0.3, 0.2, 0.1)
+pivot.rotation_euler = (0.0, 0.0, 0.4)
+pivot.scale = (1.0, 1.2, 1.0)
+scene.collection.objects.link(pivot)
+
+OBJECTS = []
+
+
+def obj(name, kind, **props):
+    ob = bpy.data.objects.new(name, base)
+    scene.collection.objects.link(ob)
+    if kind:
+        m = ob.modifiers.new(kind, kind)
+        for k, v in props.items():
+            if k == "material_filter":
+                v = bpy.data.materials[v]
+            elif k in ("object", "offset_object"):
+                v = bpy.data.objects[v]
+            setattr(m, k, v)
+    OBJECTS.append(ob)
+    return ob
+
+
+obj("Plain", None)
+obj("Thickness", "GREASE_PENCIL_THICKNESS", thickness_factor=2.5)
+obj("ThicknessUniform", "GREASE_PENCIL_THICKNESS", use_uniform_thickness=True, thickness=0.04)
+obj("Opacity", "GREASE_PENCIL_OPACITY", color_factor=0.4)
+obj("OpacityHigh", "GREASE_PENCIL_OPACITY", color_factor=1.1)
+obj("OpacityStroke", "GREASE_PENCIL_OPACITY", color_mode="STROKE", color_factor=0.7, material_filter="Paper", invert_material_filter=True)
+obj("OpacityFill", "GREASE_PENCIL_OPACITY", color_mode="FILL", color_factor=0.3)
+obj("OpacityUniform", "GREASE_PENCIL_OPACITY", use_uniform_opacity=True, color_factor=0.6)
+obj("Tint", "GREASE_PENCIL_TINT", color=(1, 0.5, 0), factor=0.4)
+obj("TintMaterialPass", "GREASE_PENCIL_TINT", color=(0.2, 1, 0.2), factor=0.5, use_material_pass_filter=True, material_pass_filter=3)
+obj("TintLayerPassInvert", "GREASE_PENCIL_TINT", color=(0.2, 1, 0.2), factor=1.0, use_layer_pass_filter=True, layer_pass_filter=2, invert_layer_pass_filter=True)
+obj("TintFill", "GREASE_PENCIL_TINT", color=(0, 0.2, 1), factor=0.7, color_mode="FILL")
+obj("Color", "GREASE_PENCIL_COLOR", hue=0.3, saturation=1.4, value=0.8)
+obj("ColorStroke", "GREASE_PENCIL_COLOR", hue=0.6, saturation=0.5, value=1.3, color_mode="STROKE")
+obj("OffsetLayer", "GREASE_PENCIL_OFFSET", location=(0.1, -0.2, 0.3), rotation=(0.2, 0.1, 0.5), scale=(0.2, -0.1, 0.3), tree_node_filter="A")
+obj("OffsetLayerMode", "GREASE_PENCIL_OFFSET", offset_mode="LAYER", stroke_location=(0.1, 0, 0.2), stroke_rotation=(0, 0, 0.3), stroke_scale=(0.5, 0, 0), stroke_step=1)
+obj("OffsetStrokeMode", "GREASE_PENCIL_OFFSET", offset_mode="STROKE", stroke_location=(0.1, 0.05, 0), stroke_rotation=(0.1, 0, 0.2), stroke_scale=(0.2, 0.2, 0.2), stroke_step=2, stroke_start_offset=1)
+obj("OffsetMaterialMode", "GREASE_PENCIL_OFFSET", offset_mode="MATERIAL", stroke_location=(0, 0.3, 0), stroke_scale=(0.1, 0.1, 0.1), stroke_step=1)
+obj("OffsetBoth", "GREASE_PENCIL_OFFSET", offset_mode="LAYER", location=(0.1, 0, 0), rotation=(0, 0, 0.2), scale=(0.1, 0.1, 0.1), stroke_location=(0, 0.2, 0), stroke_rotation=(0.3, 0, 0), stroke_scale=(0.2, 0, 0), stroke_step=1)
+obj("OffsetRandom", "GREASE_PENCIL_OFFSET", stroke_location=(0.1, 0.1, 0.1), seed=5)
+obj("OffsetMaterial", "GREASE_PENCIL_OFFSET", location=(0.0, 0.5, 0), material_filter="Paper")
+obj("OffsetInvert", "GREASE_PENCIL_OFFSET", location=(0.3, 0, 0), tree_node_filter="A", invert_layer_filter=True)
+obj("OffsetPass", "GREASE_PENCIL_OFFSET", location=(0, 0, 0.4), use_layer_pass_filter=True, layer_pass_filter=2)
+obj("MirrorX", "GREASE_PENCIL_MIRROR", use_axis_x=True)
+obj("MirrorYZ", "GREASE_PENCIL_MIRROR", use_axis_x=False, use_axis_y=True, use_axis_z=True)
+obj("MirrorObject", "GREASE_PENCIL_MIRROR", use_axis_x=True, use_axis_y=True, object="Pivot")
+obj("ArrayObject", "GREASE_PENCIL_ARRAY", count=3, use_relative_offset=False, use_object_offset=True, offset_object="Pivot")
+obj("ArrayMaterial", "GREASE_PENCIL_ARRAY", count=2, constant_offset=(0, 0, 0.5), use_constant_offset=True, use_relative_offset=False, replace_material=2)
+obj("Array", "GREASE_PENCIL_ARRAY", count=3, use_relative_offset=False, use_constant_offset=True, constant_offset=(0.5, 0.1, 0))
+obj("ArrayRelative", "GREASE_PENCIL_ARRAY", count=2, relative_offset=(1, 0.5, 0))
+obj("Smooth", "GREASE_PENCIL_SMOOTH", factor=0.6, step=2)
+obj("SmoothAll", "GREASE_PENCIL_SMOOTH", factor=0.8, step=3, use_edit_strength=True, use_edit_thickness=True, use_smooth_ends=True)
+obj("Subdiv", "GREASE_PENCIL_SUBDIV", level=2)
+obj("SubdivSimple", "GREASE_PENCIL_SUBDIV", level=1, subdivision_type="SIMPLE")
+obj("SimplifyFixed", "GREASE_PENCIL_SIMPLIFY", mode="FIXED", step=1)
+obj("SimplifyAdaptive", "GREASE_PENCIL_SIMPLIFY", mode="ADAPTIVE", factor=0.05)
+obj("SimplifySample", "GREASE_PENCIL_SIMPLIFY", mode="SAMPLE", length=0.2)
+obj("SimplifyMerge", "GREASE_PENCIL_SIMPLIFY", mode="MERGE", distance=0.3)
+obj("Length", "GREASE_PENCIL_LENGTH", start_factor=0.2, end_factor=-0.3)
+obj("LengthAbsolute", "GREASE_PENCIL_LENGTH", mode="ABSOLUTE", start_length=0.1, end_length=0.2)
+obj("Multiply", "GREASE_PENCIL_MULTIPLY", duplicates=2, distance=0.05, offset=0.3)
+obj("Envelope", "GREASE_PENCIL_ENVELOPE", spread=3)
+obj("Outline", "GREASE_PENCIL_OUTLINE", thickness=2, sample_length=0.0)
+obj("Noise", "GREASE_PENCIL_NOISE", factor=0.5, factor_strength=0.3, factor_thickness=0.2, seed=3)
+obj("BuildSequential", "GREASE_PENCIL_BUILD", mode="SEQUENTIAL", start_delay=0, length=10)
+
+golden = {"blender": bpy.app.version_string, "objects": {}}
+scene.frame_set(1)
+dg = bpy.context.evaluated_depsgraph_get()
+for ob in OBJECTS:
+    ev = ob.evaluated_get(dg).data
+    layers = []
+    for layer in ev.layers:
+        fr = layer.get_frame_at(1)
+        strokes = []
+        if fr:
+            for s in fr.drawing.strokes:
+                strokes.append({
+                    "cyclic": s.cyclic, "material": s.material_index, "fill_color": [round(x, 6) for x in s.fill_color], "fill_opacity": round(s.fill_opacity, 6),
+                    "points": [[round(x, 6) for x in (*p.position, p.radius, p.opacity, *p.vertex_color)] for p in s.points],
+                })
+        layers.append({"name": layer.name, "strokes": strokes})
+    golden["objects"][ob.name] = layers
+
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, f"gpmod_{SUFFIX}.blend"), compress=True)
+# One line per object keeps the golden file short and its diffs readable.
+with open(os.path.join(OUT, f"gpmod_{SUFFIX}.json"), "w") as f:
+    f.write('{"blender": %s, "objects": {\n' % json.dumps(golden["blender"]))
+    f.write(",\n".join("%s: %s" % (json.dumps(k), json.dumps(v, separators=(",", ":"))) for k, v in golden["objects"].items()))
+    f.write("\n}}\n")
