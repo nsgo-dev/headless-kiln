@@ -400,18 +400,17 @@ func (m *Mesh) strength(f int32) int32 {
 	return 0
 }
 
-// storeCustomNormals rounds the mesh's custom normals as Blender stores the ones a modifier sets: each smooth corner's normal in its fan's frame, as a 16-bit fraction of the fan's polar angle and of the turn about the pole, an azimuth within about 0.014 radians (a cosine within 1e-4) of the first edge's taken as on it.
+// storeCustomNormals rounds the mesh's custom normals as Blender stores the ones a modifier sets: each corner's normal in its fan's frame (a flat face's corner a fan of its own), as a 16-bit fraction of the fan's polar angle and of the turn about the pole, an azimuth within about 0.014 radians (a cosine within 1e-4) of the first edge's taken as on it.
 func (m *Mesh) storeCustomNormals() {
 	if len(m.CustomNormals) != len(m.CornerVerts) {
 		return
 	}
 	fs := m.newFans(true, 0)
 	base := m.fanNormals(fs)
-	t := fs.t
 	done := make([]bool, len(m.CornerVerts))
 	quantize := func(x float64) int16 { return int16(math.Round(max(-1, min(1, x)) * 32767)) }
 	for c := range m.CornerVerts {
-		if done[c] || fs.flat[t.face[c]] {
+		if done[c] {
 			continue
 		}
 		fan, closed := m.fanOrder(fs, int32(c))
