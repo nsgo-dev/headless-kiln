@@ -75,7 +75,7 @@ The larger areas (`cad`, `render`, `anim`, `media`, `author`, `scene`, `cli`) ar
 - `.kiln-pipeline/<file>.json` beside a pipeline file records what `kiln pipeline build` last built, deciding what reruns.
 - A `kiln link` output records in its `asset.extras.kilnLink` the hashes of the link's overrides and source it was built from, deciding what rebuilds.
 - `<scene>.lightmaps.yaml` is written by `kiln bake` and loaded with its scene.
-- `<model>.edgemarks.json` beside a model carries its edge creases, bevel weights and sharp marks, named by world-space end positions, from `kiln edgemark` through `kiln subdiv`, `kiln bevel` and `kiln edgesplit` (`internal/formats/edgemarks`), since glTF has no edge data.
+- `<model>.edgemarks.json` beside a model carries its edge creases, bevel weights and sharp marks, named by world-space end positions, from `kiln edgemark` through `kiln subdiv`, `kiln bevel` and `kiln edgesplit` (`internal/formats/edgemarks`), since glTF has no edge data; a `.blend` file's conversion writes it from the file's marks, and its UV seams as `<model>.seams.json` for `kiln uv -seams edges:<file>`.
 
 ## Verification
 
