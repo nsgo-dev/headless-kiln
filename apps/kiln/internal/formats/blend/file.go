@@ -1,0 +1,289 @@
+// Package blend reads Blender .blend files without Blender: the file's blocks as written, typed by the SDNA catalogue the file carries, so struct layouts come from the file rather than from one Blender version (Parse, Value), and on top of that the scene's objects, meshes, materials, armatures and shape keys (Read). It reads the legacy 12-byte header with 4- or 8-byte pointers in either byte order and the large header Blender 5.0 and later write, and gzip- and zstd-compressed files; zstd goes through the decoder debug/elf carries for compressed sections, as the standard library has no public one. Besides the standard library it imports only polymesh, for its matrix type.
+//
+// What the reader does not convert it reports as a Warning instead of dropping it silently, and three tables are where a follow-up extends it, each with its one fallback for an unknown entry:
+//   - objectReaders reads an object's data by object type (mesh, armature, empty); another type is reported and imported as an empty node.
+//   - surfaceShaders reads a material from the shader linked to its output (Principled BSDF), and inputSources follows a node linked into a shader input (image texture, colour attribute, normal map, separate colour); another shader leaves the material at its viewport colour, and another input node leaves the input at its own value, both reported.
+//   - Modifiers are read as they are, each with its SDNA view, and evaluated by the importer (sceneimport's blendModifiers), which reports those it cannot evaluate.
+//
+// CornerNormals ports Blender's corner normal computation, sharp edges and faces, auto smooth and custom normals included.
+package blend
+
+import (
+	"bytes"
+	"compress/gzip"
+	"encoding/binary"
+	"errors"
+	"fmt"
+	"io"
+	"strconv"
+)
+
+// File is a parsed .blend file: its header, every block in file order and the SDNA catalogue that types them.
+type File struct {
+	// Version is the Blender version that wrote the file, such as 293 for 2.93 or 502 for 5.2.
+	Version int
+	// FormatVersion is the file format version of a large header (1 for Blender 5.0's), 0 for the legacy header.
+	FormatVersion int
+	// PointerSize is 4 or 8; Order the byte order of every number in the file.
+	PointerSize int
+	Order       binary.ByteOrder
+	// Compression is "", "gzip" or "zstd": how the file on disk was compressed.
+	Compression string
+	Blocks      []*Block
+	SDNA        *SDNA
+	// ids maps the old pointer of every ID block (and other block not owned by an ID, such as GLOB) to it; data maps each ID block's own data blocks by old pointer, since Blender 5 reuses old pointers across IDs.
+	ids  map[uint64]*Block
+	data map[*Block]map[uint64]*Block
+	all  map[uint64]*Block
+}
+
+// Block is one file block: its four-character code, the address it had in memory when written (the old pointer other blocks name it by), the SDNA struct its data holds Count of, and the data itself.
+type Block struct {
+	Code   string
+	OldPtr uint64
+	// SDNAIndex indexes File.SDNA.Structs.
+	SDNAIndex int
+	Count     int
+	Data      []byte
+	// Owner is the ID block this data block belongs to: the last ID block before it; nil for an ID block and for blocks before the first ID.
+	Owner *Block
+}
+
+// IsID reports whether the block holds an ID: a two-letter code such as OB or ME, padded with zeros.
+func (b *Block) IsID() bool {
+	return len(b.Code) == 4 && b.Code[2] == 0 && b.Code[3] == 0 && b.Code[0] != 0
+}
+
+// ErrNotBlend is returned for data that is not a .blend file.
+var ErrNotBlend = errors.New("blend: not a Blender .blend file")
+
+// Parse parses the bytes of a .blend file, decompressing a gzip or zstd one first.
+func Parse(data []byte) (*File, error) {
+	f := &File{}
+	switch {
+	case len(data) >= 2 && data[0] == 0x1f && data[1] == 0x8b:
+		zr, err := gzip.NewReader(bytes.NewReader(data))
+		if err != nil {
+			return nil, fmt.Errorf("blend: gzip: %w", err)
+		}
+		if data, err = io.ReadAll(zr); err != nil {
+			return nil, fmt.Errorf("blend: gzip: %w", err)
+		}
+		f.Compression = "gzip"
+	case len(data) >= 4 && binary.LittleEndian.Uint32(data) == zstdMagic:
+		var err error
+		if data, err = decompressZstd(data); err != nil {
+			return nil, fmt.Errorf("blend: zstd: %w", err)
+		}
+		f.Compression = "zstd"
+	}
+	if len(data) < 12 || string(data[:7]) != "BLENDER" {
+		return nil, ErrNotBlend
+	}
+	off, large, err := f.header(data)
+	if err != nil {
+		return nil, err
+	}
+	var owner *Block
+	for {
+		b, n, length, err := f.bhead(data, off, large)
+		if err != nil {
+			return nil, err
+		}
+		off += n
+		if b.Code == "ENDB" {
+			f.Blocks = append(f.Blocks, b)
+			break
+		}
+		if length > len(data)-off {
+			return nil, fmt.Errorf("blend: block %q at %d runs past the end of the file", b.Code, off)
+		}
+		b.Data = data[off : off+length : off+length]
+		off += length
+		if b.IsID() {
+			owner = b
+		} else if b.Code == "DATA" {
+			b.Owner = owner
+		}
+		f.Blocks = append(f.Blocks, b)
+		if off >= len(data) {
+			break
+		}
+	}
+	for _, b := range f.Blocks {
+		if b.Code == "DNA1" {
+			if f.SDNA, err = parseSDNA(b.Data, f.Order, f.PointerSize); err != nil {
+				return nil, err
+			}
+		}
+	}
+	if f.SDNA == nil {
+		return nil, errors.New("blend: the file has no DNA1 block")
+	}
+	f.index()
+	return f, nil
+}
+
+// header reads the file header: BLENDER, then the pointer size (_ for 4, - for 8), byte order (v little, V big) and a three-digit version; or, from Blender 5.0, BLENDER, a two-digit header size, -, a two-digit format version, v and a four-digit version.
+func (f *File) header(data []byte) (int, bool, error) {
+	if c := data[7]; c >= '0' && c <= '9' {
+		size, err := strconv.Atoi(string(data[7:9]))
+		if err != nil || size < 17 || len(data) < size || data[9] != '-' || data[12] != 'v' {
+			return 0, false, fmt.Errorf("blend: unknown file header %q", data[:min(len(data), 17)])
+		}
+		fv, err1 := strconv.Atoi(string(data[10:12]))
+		v, err2 := strconv.Atoi(string(data[13:17]))
+		if err1 != nil || err2 != nil {
+			return 0, false, fmt.Errorf("blend: unknown file header %q", data[:17])
+		}
+		if fv != 1 {
+			return 0, false, fmt.Errorf("blend: file format version %d is newer than this reader knows (1)", fv)
+		}
+		f.FormatVersion, f.Version, f.PointerSize, f.Order = fv, v, 8, binary.LittleEndian
+		return size, true, nil
+	}
+	switch data[7] {
+	case '_':
+		f.PointerSize = 4
+	case '-':
+		f.PointerSize = 8
+	default:
+		return 0, false, fmt.Errorf("blend: unknown pointer size %q in the header", data[7])
+	}
+	switch data[8] {
+	case 'v':
+		f.Order = binary.LittleEndian
+	case 'V':
+		f.Order = binary.BigEndian
+	default:
+		return 0, false, fmt.Errorf("blend: unknown byte order %q in the header", data[8])
+	}
+	v, err := strconv.Atoi(string(data[9:12]))
+	if err != nil {
+		return 0, false, fmt.Errorf("blend: unknown version %q in the header", data[9:12])
+	}
+	f.Version = v
+	return 12, false, nil
+}
+
+// bhead reads the block header at off and returns the block without its data, the header's length and the data's. The legacy header is code, length, old pointer, SDNA index and count; the large one code, SDNA index, old pointer, then 64-bit length and count.
+func (f *File) bhead(data []byte, off int, large bool) (*Block, int, int, error) {
+	o := f.Order
+	need := 16 + f.PointerSize
+	if large {
+		need = 32
+	}
+	if off+need > len(data) {
+		return nil, 0, 0, fmt.Errorf("blend: the file ends inside a block header at %d (no ENDB block)", off)
+	}
+	b := &Block{Code: string(data[off : off+4])}
+	var length, count int64
+	if large {
+		b.SDNAIndex = int(int32(o.Uint32(data[off+4:])))
+		b.OldPtr = o.Uint64(data[off+8:])
+		length, count = int64(o.Uint64(data[off+16:])), int64(o.Uint64(data[off+24:]))
+	} else {
+		length = int64(int32(o.Uint32(data[off+4:])))
+		p := off + 8
+		if f.PointerSize == 8 {
+			b.OldPtr = o.Uint64(data[p:])
+		} else {
+			b.OldPtr = uint64(o.Uint32(data[p:]))
+		}
+		p += f.PointerSize
+		b.SDNAIndex = int(int32(o.Uint32(data[p:])))
+		count = int64(int32(o.Uint32(data[p+4:])))
+	}
+	if length < 0 || length > int64(len(data)) || count < 0 || count > int64(len(data))+1 {
+		return nil, 0, 0, fmt.Errorf("blend: block %q at %d has a bad length %d or count %d", b.Code, off, length, count)
+	}
+	b.Count = int(count)
+	return b, need, int(length), nil
+}
+
+func (f *File) index() {
+	f.ids = map[uint64]*Block{}
+	f.data = map[*Block]map[uint64]*Block{}
+	f.all = map[uint64]*Block{}
+	for _, b := range f.Blocks {
+		if _, dup := f.all[b.OldPtr]; !dup {
+			f.all[b.OldPtr] = b
+		}
+		if b.Owner != nil {
+			m := f.data[b.Owner]
+			if m == nil {
+				m = map[uint64]*Block{}
+				f.data[b.Owner] = m
+			}
+			if _, dup := m[b.OldPtr]; !dup {
+				m[b.OldPtr] = b
+			}
+			continue
+		}
+		if b.Code != "DATA" && b.Code != "DNA1" && b.Code != "ENDB" {
+			f.ids[b.OldPtr] = b
+		}
+	}
+}
+
+// Resolve returns the block an old pointer read from block from names: one of the data blocks of from's ID first, as Blender reads each ID's data on its own, then an ID or other top-level block, then any block. It returns nil for a null or dangling pointer.
+func (f *File) Resolve(from *Block, ptr uint64) *Block {
+	if ptr == 0 {
+		return nil
+	}
+	if from != nil {
+		owner := from
+		if from.Owner != nil {
+			owner = from.Owner
+		}
+		if b := f.data[owner][ptr]; b != nil {
+			return b
+		}
+	}
+	if b := f.ids[ptr]; b != nil {
+		return b
+	}
+	return f.all[ptr]
+}
+
+// ResolveID returns the block a pointer to an ID names: an ID or other top-level block first, then any block.
+func (f *File) ResolveID(ptr uint64) *Block {
+	if ptr == 0 {
+		return nil
+	}
+	if b := f.ids[ptr]; b != nil {
+		return b
+	}
+	return f.all[ptr]
+}
+
+// isID reports whether the SDNA type is an ID or a struct that starts with one.
+func (f *File) isID(typ string) bool {
+	if typ == "ID" {
+		return true
+	}
+	st := f.SDNA.Lookup(typ)
+	return st != nil && len(st.Fields) > 0 && st.Fields[0].Type == "ID"
+}
+
+// Struct returns the SDNA struct the block holds, nil for raw data.
+func (f *File) Struct(b *Block) *Struct {
+	if b.SDNAIndex < 0 || b.SDNAIndex >= len(f.SDNA.Structs) {
+		return nil
+	}
+	return f.SDNA.Structs[b.SDNAIndex]
+}
+
+// BlocksByCode returns the blocks with code, such as "OB\x00\x00", in file order.
+func (f *File) BlocksByCode(code string) []*Block {
+	var out []*Block
+	for _, b := range f.Blocks {
+		if b.Code == code {
+			out = append(out, b)
+		}
+	}
+	return out
+}
+
+// IDCode returns the four-byte block code of a two-letter ID code such as "OB".
+func IDCode(two string) string { return two + "\x00\x00" }

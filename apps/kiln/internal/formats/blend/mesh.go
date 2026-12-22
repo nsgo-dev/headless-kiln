@@ -1,0 +1,476 @@
+package blend
+
+import (
+	"math"
+	"strings"
+)
+
+// Attribute domains, as Blender numbers them.
+const (
+	domainPoint = iota
+	domainEdge
+	domainFace
+	domainCorner
+)
+
+// attr is one mesh attribute or CustomData layer: its name, domain, kind and the block holding its data, or one value for the whole domain.
+type attr struct {
+	name   string
+	domain int
+	// kind is bool, int8, int16_2d, int32, int32_2d, float, float2, float3, byte_color, float_color, or the SDNA struct of a legacy layer (MVert, MEdge, MPoly, MLoop, MLoopUV, MLoopCol, MDeformVert).
+	kind   string
+	block  *Block
+	single bool
+	// active and render say the layer is its type's active or render layer.
+	active, render bool
+}
+
+// attrTypes are Blender 5's attribute types by number (bke::AttrType).
+var attrTypes = []string{"bool", "int8", "int16_2d", "int32", "int32_2d", "float", "float2", "float3", "float4x4", "byte_color", "float_color", "quaternion", "string"}
+
+// layerTypes are the CustomData layer types a mesh's generic attributes and legacy layers use, by number (eCustomDataType).
+var layerTypes = map[int64]string{0: "MVert", 2: "MDeformVert", 3: "MEdge", 10: "float", 11: "int32", 16: "MLoopUV", 17: "byte_color", 25: "MPoly", 26: "MLoop", 41: "custom_normal", 45: "int8", 46: "int32_2d", 47: "float_color", 48: "float3", 49: "float2", 50: "bool"}
+
+// kindSizes are the bytes per element of each generic kind.
+var kindSizes = map[string]int{"bool": 1, "int8": 1, "int16_2d": 4, "int32": 4, "int32_2d": 8, "float": 4, "float2": 8, "float3": 12, "float4x4": 64, "byte_color": 4, "float_color": 16, "quaternion": 16, "custom_normal": 4}
+
+func (r *reader) mesh(v Value) *Mesh {
+	if m := r.meshes[v.Block()]; m != nil {
+		return m
+	}
+	f := r.f
+	m := &Mesh{Name: v.IDName(), Value: v}
+	r.meshes[v.Block()] = m
+	if v.Sub("id").Ptr("lib") != 0 {
+		r.warn("linked_library", m.Name, "the mesh is linked from another file and is left out%s", keepGLTF)
+		return m
+	}
+	counts := [4]int{int(v.Int("totvert", "verts_num")), int(v.Int("totedge", "edges_num")), int(v.Int("totpoly", "faces_num")), int(v.Int("totloop", "corners_num"))}
+	var attrs []attr
+	// Blender 5 keeps generic attributes in an attribute storage, and the rest (vertex weights) in CustomData.
+	if st := v.Sub("attribute_storage"); st.Valid() {
+		if ab := st.Deref("dna_attributes"); ab != nil {
+			n := int(st.Int("dna_attributes_num"))
+			for i, a := range f.Elems(ab) {
+				if i >= n {
+					break
+				}
+				at := attr{domain: int(a.Int("domain"))}
+				if nb := a.Deref("name"); nb != nil {
+					at.name = cString(nb.Data)
+				}
+				t := int(a.Int("data_type"))
+				if t < 0 || t >= len(attrTypes) {
+					continue
+				}
+				at.kind = attrTypes[t]
+				switch a.Int("storage_type") {
+				case 0:
+					at.block = f.ViewAs(a.Deref("data"), "AttributeArray").Deref("data")
+				case 1:
+					at.block, at.single = f.ViewAs(a.Deref("data"), "AttributeSingle").Deref("data"), true
+				}
+				if at.block != nil {
+					attrs = append(attrs, at)
+				}
+			}
+		}
+	}
+	for d, names := range [][]string{{"vdata", "vert_data"}, {"edata", "edge_data"}, {"pdata", "face_data"}, {"ldata", "corner_data"}} {
+		cd := v.Sub(names...)
+		lb := cd.Deref("layers")
+		if lb == nil {
+			continue
+		}
+		layers := f.Elems(lb)
+		if len(layers) == 0 {
+			layers = []Value{f.ViewAs(lb, "CustomDataLayer")}
+		}
+		n := int(cd.Int("totlayer"))
+		seenType := map[int64]int{}
+		for i, l := range layers {
+			if i >= n || !l.Valid() {
+				break
+			}
+			typ := l.Int("type")
+			kind, ok := layerTypes[typ]
+			idx := seenType[typ]
+			seenType[typ]++
+			if !ok {
+				continue
+			}
+			at := attr{name: l.String("name"), domain: d, kind: kind, block: l.Deref("data"), active: int64(idx) == l.Int("active"), render: int64(idx) == l.Int("active_rnd")}
+			if at.block != nil {
+				attrs = append(attrs, at)
+			}
+		}
+	}
+	find := func(domain int, name string, kinds ...string) *attr {
+		for i := range attrs {
+			a := &attrs[i]
+			if a.domain != domain || (name != "" && a.name != name) {
+				continue
+			}
+			for _, k := range kinds {
+				if a.kind == k {
+					return a
+				}
+			}
+		}
+		return nil
+	}
+	// Positions, faces and corners: the generic attributes of 3.5 and later, else the MVert, MPoly and MLoop structs before them.
+	if a := find(domainPoint, "position", "float3"); a != nil {
+		fs := r.floats(a, counts[domainPoint], 3)
+		m.Positions = make([][3]float32, counts[domainPoint])
+		for i := range m.Positions {
+			m.Positions[i] = [3]float32{fs[i*3], fs[i*3+1], fs[i*3+2]}
+		}
+	} else if a := find(domainPoint, "", "MVert"); a != nil {
+		for _, mv := range f.ElemsAs(a.block, "MVert") {
+			co := mv.Floats("co")
+			m.Positions = append(m.Positions, [3]float32{float32(at(co, 0)), float32(at(co, 1)), float32(at(co, 2))})
+		}
+	}
+	if len(m.Positions) != counts[domainPoint] {
+		r.warn("mesh", m.Name, "the mesh's %d vertex positions could not be read", counts[domainPoint])
+		return &Mesh{Name: m.Name, Value: v}
+	}
+	if offs := v.Deref("poly_offset_indices", "face_offset_indices"); offs != nil && counts[domainFace] > 0 {
+		m.FaceOffsets = f.Int32s(offs)
+		if len(m.FaceOffsets) > counts[domainFace]+1 {
+			m.FaceOffsets = m.FaceOffsets[:counts[domainFace]+1]
+		}
+	}
+	var polys []Value
+	if a := find(domainFace, "", "MPoly"); a != nil && m.FaceOffsets == nil {
+		polys = f.ElemsAs(a.block, "MPoly")
+		m.FaceOffsets = make([]int32, 0, len(polys)+1)
+		for _, p := range polys {
+			m.FaceOffsets = append(m.FaceOffsets, int32(p.Int("loopstart")))
+		}
+		m.FaceOffsets = append(m.FaceOffsets, int32(counts[domainCorner]))
+	}
+	if a := find(domainCorner, ".corner_vert", "int32"); a != nil {
+		m.CornerVerts = r.int32s(a, counts[domainCorner], 1)
+	} else if a := find(domainCorner, "", "MLoop"); a != nil {
+		for _, l := range f.ElemsAs(a.block, "MLoop") {
+			m.CornerVerts = append(m.CornerVerts, int32(l.Int("v")))
+		}
+	}
+	if counts[domainFace] > 0 && (len(m.FaceOffsets) != counts[domainFace]+1 || len(m.CornerVerts) != counts[domainCorner]) {
+		if counts[domainCorner] == 0 && v.Int("totface") > 0 {
+			r.warn("mesh", m.Name, "the mesh only has the tessellated faces of Blender before 2.63 and is left out; open and save it in a newer Blender")
+		} else {
+			r.warn("mesh", m.Name, "the mesh's faces could not be read")
+		}
+		return &Mesh{Name: m.Name, Value: v, Positions: m.Positions}
+	}
+	if !r.checkFaces(m) {
+		return &Mesh{Name: m.Name, Value: v, Positions: m.Positions}
+	}
+	if a := find(domainEdge, ".edge_verts", "int32_2d"); a != nil {
+		es := r.int32s(a, counts[domainEdge], 2)
+		for i := 0; i+1 < len(es); i += 2 {
+			m.Edges = append(m.Edges, [2]int32{es[i], es[i+1]})
+		}
+	} else if a := find(domainEdge, "", "MEdge"); a != nil {
+		for _, e := range f.ElemsAs(a.block, "MEdge") {
+			m.Edges = append(m.Edges, [2]int32{int32(e.Int("v1")), int32(e.Int("v2"))})
+			if e.Int("flag")&(1<<9) != 0 {
+				if m.SharpEdges == nil {
+					m.SharpEdges = make([]bool, counts[domainEdge])
+				}
+				m.SharpEdges[len(m.Edges)-1] = true
+			}
+		}
+	}
+	if a := find(domainEdge, "sharp_edge", "bool"); a != nil {
+		m.SharpEdges = r.bools(a, counts[domainEdge])
+	}
+	if a := find(domainFace, "sharp_face", "bool"); a != nil {
+		m.SharpFaces = r.bools(a, counts[domainFace])
+	} else if polys != nil {
+		m.SharpFaces = make([]bool, len(polys))
+		for i, p := range polys {
+			m.SharpFaces[i] = p.Int("flag")&1 == 0
+		}
+	}
+	if a := find(domainFace, "material_index", "int32"); a != nil {
+		m.MaterialIndex = r.int32s(a, counts[domainFace], 1)
+	} else if polys != nil {
+		m.MaterialIndex = make([]int32, len(polys))
+		for i, p := range polys {
+			m.MaterialIndex[i] = int32(p.Int("mat_nr"))
+		}
+	}
+	if f.Version < 401 && v.Int("flag")&(1<<5) != 0 {
+		m.AutoSmooth, m.AutoSmoothAngle = true, v.Float("smoothresh", "smoothresh_legacy")
+	}
+	r.uvs(m, v, attrs, counts[domainCorner])
+	r.colors(m, v, attrs, counts)
+	if a := find(domainCorner, "custom_normal", "float3"); a != nil {
+		fs := r.floats(a, counts[domainCorner], 3)
+		m.CustomNormals = make([][3]float32, counts[domainCorner])
+		for i := range m.CustomNormals {
+			m.CustomNormals[i] = [3]float32{fs[i*3], fs[i*3+1], fs[i*3+2]}
+		}
+	} else if a := find(domainCorner, "", "custom_normal", "int16_2d"); a != nil && (a.kind == "custom_normal" || a.name == "custom_normal") {
+		if b := r.raw(a, counts[domainCorner], 4); b != nil {
+			m.CustomNormalData = make([][2]int16, counts[domainCorner])
+			for i := range m.CustomNormalData {
+				m.CustomNormalData[i] = [2]int16{int16(f.Order.Uint16(b[i*4:])), int16(f.Order.Uint16(b[i*4+2:]))}
+			}
+		}
+	} else if a := find(domainPoint, "custom_normal", "float3", "int16_2d"); a != nil {
+		r.warn("custom_normals", m.Name, "the mesh's custom normals per vertex are left out; its normals are computed from its faces and sharp edges%s", keepGLTF)
+	}
+	if a := find(domainPoint, "", "MDeformVert"); a != nil {
+		dverts := f.ElemsAs(a.block, "MDeformVert")
+		if len(dverts) == counts[domainPoint] {
+			m.Weights = make([][]Weight, len(dverts))
+			for i, dv := range dverts {
+				for _, w := range f.ElemsAs(dv.Deref("dw"), "MDeformWeight") {
+					m.Weights[i] = append(m.Weights[i], Weight{Group: int(w.Int("def_nr")), Weight: float32(w.Float("weight"))})
+				}
+			}
+		}
+	}
+	for _, g := range v.List("vertex_group_names") {
+		m.VertexGroups = append(m.VertexGroups, g.String("name"))
+	}
+	r.shapeKeys(m, v.Get("key"))
+	for _, p := range f.Pointers(v.Deref("mat")) {
+		var mat *Material
+		if b := f.ResolveID(p); b != nil {
+			mat = r.material(f.View(b))
+		}
+		m.Materials = append(m.Materials, mat)
+	}
+	if n := int(v.Int("totcol")); len(m.Materials) > n {
+		m.Materials = m.Materials[:n]
+	}
+	return m
+}
+
+// checkFaces reports whether the faces' offsets rise and every corner names a vertex.
+func (r *reader) checkFaces(m *Mesh) bool {
+	for i := 1; i < len(m.FaceOffsets); i++ {
+		if m.FaceOffsets[i] < m.FaceOffsets[i-1] || int(m.FaceOffsets[i]) > len(m.CornerVerts) {
+			r.warn("mesh", m.Name, "face %d's corners are out of range; the mesh is left out", i-1)
+			return false
+		}
+	}
+	if len(m.FaceOffsets) > 0 && m.FaceOffsets[0] != 0 {
+		r.warn("mesh", m.Name, "the first face does not start at corner 0; the mesh is left out")
+		return false
+	}
+	for _, c := range m.CornerVerts {
+		if c < 0 || int(c) >= len(m.Positions) {
+			r.warn("mesh", m.Name, "a corner names vertex %d of %d; the mesh is left out", c, len(m.Positions))
+			return false
+		}
+	}
+	return true
+}
+
+// uvs reads the UV maps: float2 corner attributes from 3.5, MLoopUV layers before; the render one first.
+func (r *reader) uvs(m *Mesh, v Value, attrs []attr, corners int) {
+	render := ""
+	if b := v.Deref("default_uv_map_attribute"); b != nil {
+		render = cString(b.Data)
+	}
+	for i := range attrs {
+		a := &attrs[i]
+		if a.domain != domainCorner || strings.HasPrefix(a.name, ".") {
+			continue
+		}
+		var uv UVMap
+		switch a.kind {
+		case "float2":
+			fs := r.floats(a, corners, 2)
+			if fs == nil {
+				continue
+			}
+			uv = UVMap{Name: a.name, Data: make([][2]float32, corners)}
+			for c := range uv.Data {
+				uv.Data[c] = [2]float32{fs[c*2], fs[c*2+1]}
+			}
+		case "MLoopUV":
+			els := r.f.ElemsAs(a.block, "MLoopUV")
+			if len(els) != corners {
+				continue
+			}
+			uv = UVMap{Name: a.name, Data: make([][2]float32, corners)}
+			for c, e := range els {
+				x := e.Floats("uv")
+				uv.Data[c] = [2]float32{float32(at(x, 0)), float32(at(x, 1))}
+			}
+		default:
+			continue
+		}
+		if a.name == render || (render == "" && a.render) {
+			m.UVs = append([]UVMap{uv}, m.UVs...)
+		} else {
+			m.UVs = append(m.UVs, uv)
+		}
+	}
+}
+
+// colors reads the colour attributes: byte colours (sRGB) and float colours (linear) per vertex or corner, as linear RGBA; the render one first.
+func (r *reader) colors(m *Mesh, v Value, attrs []attr, counts [4]int) {
+	render := ""
+	for _, n := range []string{"default_color_attribute", "active_color_attribute"} {
+		if b := v.Deref(n); b != nil && render == "" {
+			render = cString(b.Data)
+		}
+	}
+	for i := range attrs {
+		a := &attrs[i]
+		if (a.domain != domainPoint && a.domain != domainCorner) || strings.HasPrefix(a.name, ".") {
+			continue
+		}
+		n := counts[a.domain]
+		var data [][4]float32
+		switch a.kind {
+		case "byte_color":
+			b := r.raw(a, n, 4)
+			if b == nil {
+				continue
+			}
+			data = make([][4]float32, n)
+			for k := range data {
+				data[k] = [4]float32{srgbToLinear(b[k*4]), srgbToLinear(b[k*4+1]), srgbToLinear(b[k*4+2]), float32(b[k*4+3]) / 255}
+			}
+		case "float_color":
+			fs := r.floats(a, n, 4)
+			if fs == nil {
+				continue
+			}
+			data = make([][4]float32, n)
+			for k := range data {
+				data[k] = [4]float32{fs[k*4], fs[k*4+1], fs[k*4+2], fs[k*4+3]}
+			}
+		default:
+			continue
+		}
+		c := ColorAttribute{Name: a.name, Corner: a.domain == domainCorner, Data: data}
+		if a.name == render || (render == "" && a.render && a.kind == "byte_color" && a.domain == domainCorner) {
+			m.Colors = append([]ColorAttribute{c}, m.Colors...)
+		} else {
+			m.Colors = append(m.Colors, c)
+		}
+	}
+}
+
+func srgbToLinear(b byte) float32 {
+	c := float64(b) / 255
+	if c <= 0.04045 {
+		return float32(c / 12.92)
+	}
+	return float32(math.Pow((c+0.055)/1.055, 2.4))
+}
+
+// raw returns n elements of size bytes of an attribute's data, repeating a single value, or nil when the data does not hold them.
+func (r *reader) raw(a *attr, n, size int) []byte {
+	if a.single {
+		if len(a.block.Data) < size {
+			return nil
+		}
+		out := make([]byte, n*size)
+		for i := range n {
+			copy(out[i*size:], a.block.Data[:size])
+		}
+		return out
+	}
+	if len(a.block.Data) < n*size {
+		r.warn("mesh_attribute", a.name, "the attribute holds %d bytes, fewer than its %d elements need", len(a.block.Data), n)
+		return nil
+	}
+	return a.block.Data[:n*size]
+}
+
+func (r *reader) floats(a *attr, n, width int) []float32 {
+	b := r.raw(a, n, 4*width)
+	if b == nil {
+		return nil
+	}
+	out := make([]float32, n*width)
+	for i := range out {
+		out[i] = math.Float32frombits(r.f.Order.Uint32(b[i*4:]))
+	}
+	return out
+}
+
+func (r *reader) int32s(a *attr, n, width int) []int32 {
+	b := r.raw(a, n, 4*width)
+	if b == nil {
+		return nil
+	}
+	out := make([]int32, n*width)
+	for i := range out {
+		out[i] = int32(r.f.Order.Uint32(b[i*4:]))
+	}
+	return out
+}
+
+func (r *reader) bools(a *attr, n int) []bool {
+	b := r.raw(a, n, 1)
+	if b == nil {
+		return nil
+	}
+	out := make([]bool, n)
+	for i := range out {
+		out[i] = b[i] != 0
+	}
+	return out
+}
+
+// shapeKeys reads a mesh's relative shape keys, the reference key first.
+func (r *reader) shapeKeys(m *Mesh, key Value) {
+	if !key.Valid() {
+		return
+	}
+	blocks := key.List("block")
+	if len(blocks) == 0 {
+		return
+	}
+	if key.Int("type") != 1 {
+		r.warn("shape_keys", m.Name, "absolute shape keys are left out%s", keepGLTF)
+		return
+	}
+	ref := key.Deref("refkey")
+	var keys []ShapeKey
+	refIndex := 0
+	for i, kb := range blocks {
+		if kb.Block() == ref {
+			refIndex = i
+		}
+		k := ShapeKey{Name: kb.String("name"), Value: float32(kb.Float("curval")), Relative: int(kb.Int("relative")), Mute: kb.Int("flag")&1 != 0}
+		fs := r.f.Float32s(kb.Deref("data"))
+		if len(fs) < 3*len(m.Positions) {
+			r.warn("shape_keys", m.Name, "shape key %s holds %d of the mesh's %d vertices and is left out", k.Name, len(fs)/3, len(m.Positions))
+			continue
+		}
+		k.Positions = make([][3]float32, len(m.Positions))
+		for v := range k.Positions {
+			k.Positions[v] = [3]float32{fs[v*3], fs[v*3+1], fs[v*3+2]}
+		}
+		keys = append(keys, k)
+	}
+	if len(keys) != len(blocks) {
+		return
+	}
+	if refIndex != 0 {
+		keys[0], keys[refIndex] = keys[refIndex], keys[0]
+		for i := range keys {
+			switch keys[i].Relative {
+			case 0:
+				keys[i].Relative = refIndex
+			case refIndex:
+				keys[i].Relative = 0
+			}
+		}
+	}
+	m.ShapeKeys = keys
+}
