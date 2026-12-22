@@ -37,6 +37,8 @@ const (
 	SubdivLoop    SubdivScheme = "loop"
 	SubdivCatmull SubdivScheme = "catmull"
 	SubdivSimple  SubdivScheme = "simple"
+	// SubdivPoke splits every triangle into three around its centroid, moved along the face normal by SubdivOptions.PokeOffset, as Blender's Poke Faces does.
+	SubdivPoke SubdivScheme = "poke"
 )
 
 // ParseSubdivScheme validates a subdivision scheme string.
@@ -48,8 +50,10 @@ func ParseSubdivScheme(s string) (SubdivScheme, error) {
 		return SubdivCatmull, nil
 	case SubdivSimple:
 		return SubdivSimple, nil
+	case SubdivPoke:
+		return SubdivPoke, nil
 	default:
-		return "", fmt.Errorf("unknown scheme %q (want loop, catmull or simple)", s)
+		return "", fmt.Errorf("unknown scheme %q (want loop, catmull, simple or poke)", s)
 	}
 }
 
@@ -65,6 +69,8 @@ type SubdivOptions struct {
 	PinBoundaries bool
 	// KeepNormals interpolates the input normals onto the new vertices instead of recomputing smooth and creased normals; parts without normals still get computed ones.
 	KeepNormals bool
+	// PokeOffset moves each centre the poke scheme adds along its face normal, in metres; other schemes take 0.
+	PokeOffset float64
 }
 
 // DefaultSubdivOptions returns the default subdivision options (Loop, 1 level, 180° smooth all, 0 Taubin iterations).
@@ -101,6 +107,12 @@ func (o *SubdivOptions) Normalize() error {
 	if o.SmoothIterations < 0 {
 		return fmt.Errorf("subdiv: smooth iterations must be >= 0, got %d", o.SmoothIterations)
 	}
+	if math.IsNaN(o.PokeOffset) || math.IsInf(o.PokeOffset, 0) {
+		return fmt.Errorf("subdiv: poke offset must be finite, got %v", o.PokeOffset)
+	}
+	if o.PokeOffset != 0 && o.Scheme != SubdivPoke {
+		return fmt.Errorf("subdiv: poke offset needs the poke scheme, got %s", o.Scheme)
+	}
 	return nil
 }
 
@@ -125,6 +137,7 @@ type SubdivReport struct {
 	SmoothIterations int          `json:"smoothIterations"`
 	PinBoundaries    bool         `json:"pinBoundaries,omitempty"`
 	KeepNormals      bool         `json:"keepNormals,omitempty"`
+	PokeOffset       float64      `json:"pokeOffset,omitempty"`
 	Parts            int          `json:"parts"`
 	CreaseEdgeCount  int          `json:"creaseEdgeCount"`
 	// MarkedEdges counts the input edges Options.Marks matched.
@@ -170,6 +183,7 @@ func SubdivBuiltMarks(b *scenemodel.Built, opts SubdivOptions) (SubdivReport, []
 		SmoothIterations: opts.SmoothIterations,
 		PinBoundaries:    opts.PinBoundaries,
 		KeepNormals:      opts.KeepNormals,
+		PokeOffset:       opts.PokeOffset,
 	}
 
 	var bMin, bMax [3]float64
@@ -408,6 +422,7 @@ func subdivSeamMesh(sm *authormeshchair.SeamMesh, opts SubdivOptions, world func
 		SmoothIterations: opts.SmoothIterations,
 		PinBoundaries:    opts.PinBoundaries,
 		KeepNormals:      opts.KeepNormals,
+		PokeOffset:       opts.PokeOffset,
 		Before: SubdivMetrics{
 			Vertices:  len(sm.Positions),
 			Triangles: len(sm.Tris),
@@ -448,6 +463,11 @@ func subdivSeamMesh(sm *authormeshchair.SeamMesh, opts SubdivOptions, world func
 		}
 	case SubdivCatmull:
 		posID, creases = subdivCatmullAllLevels(sm, posID, creases, opts.Levels, opts.PinBoundaries)
+	case SubdivPoke:
+		// Poking keeps every edge, so creases and marks stay on the edges they were on.
+		for range opts.Levels {
+			posID = subdivPokeStep(sm, posID, opts.PokeOffset)
+		}
 	}
 
 	if opts.SmoothIterations > 0 {
@@ -599,6 +619,38 @@ func subdivSimpleStep(sm *authormeshchair.SeamMesh, posID []uint32, creases subd
 	}
 	sm.Tris = newTris
 	return posID, nextCreases
+}
+
+// subdivPokeStep splits every triangle into three around a new vertex at its centroid, moved offset metres along the face normal, with its attributes averaged from the three corners.
+func subdivPokeStep(sm *authormeshchair.SeamMesh, posID []uint32, offset float64) []uint32 {
+	posCoords, pCount := BuildPosCoords(sm.Positions, posID)
+	nextPosID := uint32(pCount)
+	newTris := make([][3]uint32, 0, len(sm.Tris)*3)
+	for _, t := range sm.Tris {
+		v0, v1, v2 := t[0], t[1], t[2]
+		a, b, c := posCoords[posID[v0]], posCoords[posID[v1]], posCoords[posID[v2]]
+		centre := [3]float64{(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3}
+		if offset != 0 {
+			e1 := [3]float64{b[0] - a[0], b[1] - a[1], b[2] - a[2]}
+			e2 := [3]float64{c[0] - a[0], c[1] - a[1], c[2] - a[2]}
+			n := [3]float64{e1[1]*e2[2] - e1[2]*e2[1], e1[2]*e2[0] - e1[0]*e2[2], e1[0]*e2[1] - e1[1]*e2[0]}
+			if l := math.Sqrt(n[0]*n[0] + n[1]*n[1] + n[2]*n[2]); l > 1e-12 {
+				for i := range 3 {
+					centre[i] += n[i] / l * offset
+				}
+			}
+		}
+		vc := sm.SubdivAppendInterpolatedVertex(centre, []uint32{v0, v1, v2})
+		posID = append(posID, nextPosID)
+		nextPosID++
+		newTris = append(newTris,
+			[3]uint32{v0, v1, vc},
+			[3]uint32{v1, v2, vc},
+			[3]uint32{v2, v0, vc},
+		)
+	}
+	sm.Tris = newTris
+	return posID
 }
 
 // subdivLoopStep performs one classic Loop subdivision pass with boundary and crease rules.

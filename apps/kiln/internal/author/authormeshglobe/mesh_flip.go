@@ -125,7 +125,10 @@ func mflpNormalizeOptions(o *MeshFlipOptions) error {
 }
 
 type mflpPrimRef struct {
-	part       *scenemodel.Part
+	part *scenemodel.Part
+	// drawable and partIndex locate part, for its morph targets.
+	drawable   *scenemodel.Drawable
+	partIndex  int
 	hasWM      bool
 	wm         math3d.Mat4
 	vertOffset int
@@ -233,6 +236,8 @@ func FlipMeshBuilt(b *scenemodel.Built, opts MeshFlipOptions) (MeshFlipReport, e
 			tc := mflpTriCount(&p.Mesh)
 			prims = append(prims, mflpPrimRef{
 				part:       p,
+				drawable:   d,
+				partIndex:  pi,
 				hasWM:      hasWM,
 				wm:         wm,
 				vertOffset: totalVerts,
@@ -404,6 +409,11 @@ func FlipMeshBuilt(b *scenemodel.Built, opts MeshFlipOptions) (MeshFlipReport, e
 		// Flip vertex normals (when not recomputing) and tangent handedness w -> -w.
 		hasNormals := len(m.Normals) == n
 		hasTangents := len(m.Tangents) == n
+		var morphs []scenemodel.MorphTarget
+		if hasNormals && !opts.RecomputeNormals {
+			morphs = pr.drawable.MorphTargets(pr.partIndex)
+		}
+		morphFlipped := false
 		if primHasFlip || opts.Mode == MeshFlipModeFlip {
 			for i := range n {
 				flipVert := opts.Mode == MeshFlipModeFlip
@@ -420,10 +430,22 @@ func FlipMeshBuilt(b *scenemodel.Built, opts MeshFlipOptions) (MeshFlipReport, e
 						Y: mflpCleanZero(-m.Normals[i].Y),
 						Z: mflpCleanZero(-m.Normals[i].Z),
 					}
+					// A morph target's normal delta flips with the normal it adds to.
+					for _, mt := range morphs {
+						if len(mt.Normals) == n {
+							mt.Normals[i] = math3d.Vec3{X: mflpCleanZero(-mt.Normals[i].X), Y: mflpCleanZero(-mt.Normals[i].Y), Z: mflpCleanZero(-mt.Normals[i].Z)}
+							morphFlipped = true
+						}
+					}
 				}
 				if hasTangents {
 					m.Tangents[i].W = mflpCleanZero(-m.Tangents[i].W)
 				}
+			}
+		}
+		if morphFlipped {
+			if err := pr.drawable.SetMorphTargets(pr.partIndex, morphs); err != nil {
+				return MeshFlipReport{}, fmt.Errorf("meshflip: %w", err)
 			}
 		}
 

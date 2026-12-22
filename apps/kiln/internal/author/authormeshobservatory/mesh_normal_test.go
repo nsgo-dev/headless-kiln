@@ -5,6 +5,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -415,5 +416,39 @@ func TestMeshNormalInvalidOptions(t *testing.T) {
 	}
 	if _, err := EditMeshNormalsGLB("in.glb", "", DefaultMeshNormalOptions()); err == nil {
 		t.Fatalf("expected error for empty output path")
+	}
+}
+
+// Flat shading splits vertices and remaps morph targets onto them, as the former kiln topo -op flat did.
+func TestMeshNormalFlatKeepsMorphTargets(t *testing.T) {
+	b := mnrmModMakeIndexedCubeBuilt(false)
+	d := b.Drawables[0]
+	n := len(d.Parts[0].Mesh.Positions)
+	deltas := make([]math3d.Vec3, n)
+	normals := make([]math3d.Vec3, n)
+	for i := range n {
+		deltas[i] = math3d.Vec3{Y: float32(i)}
+		normals[i] = math3d.Vec3{X: float32(i)}
+	}
+	if err := d.SetMorphTargets(0, []scenemodel.MorphTarget{{Name: "lift", Positions: deltas, Normals: normals}}); err != nil {
+		t.Fatal(err)
+	}
+	orig := append([]math3d.Vec3(nil), d.Parts[0].Mesh.Positions...)
+	opts := DefaultMeshNormalOptions()
+	opts.Mode = "flat"
+	if _, err := EditMeshNormalsBuilt(b, opts); err != nil {
+		t.Fatal(err)
+	}
+	m := d.Parts[0].Mesh
+	targets := d.MorphTargets(0)
+	if len(m.Positions) != 36 || len(targets) != 1 || targets[0].Name != "lift" || len(targets[0].Positions) != 36 || len(targets[0].Normals) != 36 {
+		t.Fatalf("morph targets after flat shading: %d vertices, %+v", len(m.Positions), targets)
+	}
+	// Each split vertex carries the deltas of the corner it was split from.
+	for i, p := range m.Positions {
+		src := slices.Index(orig, p)
+		if targets[0].Positions[i] != deltas[src] || targets[0].Normals[i] != normals[src] {
+			t.Fatalf("vertex %d from corner %d: deltas %v %v, want %v %v", i, src, targets[0].Positions[i], targets[0].Normals[i], deltas[src], normals[src])
+		}
 	}
 }

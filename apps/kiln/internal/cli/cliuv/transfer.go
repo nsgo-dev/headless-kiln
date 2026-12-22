@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authornormal"
@@ -32,7 +31,7 @@ import (
 var TransferCommand = &cliassemble2.Command{
 	Name:    "transfer",
 	Args:    "<target.glb|.gltf|.obj|.stl|scene.yaml>",
-	Summary: "Transfer vertex normals, UV0 coordinates, vertex colours or skin weights from a source mesh or bounding ellipsoid onto a target mesh",
+	Summary: "Transfer vertex normals, UV0 coordinates, vertex colours or skin weights from a source mesh onto a target mesh",
 	Define:  defineTransfer,
 }
 
@@ -55,28 +54,16 @@ type TransferResult struct {
 
 func defineTransfer(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 	var (
-		fromPath   string
-		fromSphere bool
-		fromBounds bool
-		fromRadial bool
-		fromHemi   bool
-		centerStr  string
-		upBias     float64
-		attrsStr   string
-		mix        float64
-		maxDist    float64
-		mapping    string
-		smooth     int
-		out        string
-		asJSON     bool
+		fromPath string
+		attrsStr string
+		mix      float64
+		maxDist  float64
+		mapping  string
+		smooth   int
+		out      string
+		asJSON   bool
 	)
-	fs.StringVar(&fromPath, "from", "", "source mesh or scene `file` (.glb, .gltf, .obj, .stl or *.scene.yaml) to sample attributes from")
-	fs.BoolVar(&fromSphere, "from-sphere", false, "transfer smooth radial normals from the target mesh's own bounding ellipsoid instead of a source file")
-	fs.BoolVar(&fromBounds, "from-bounds", false, "alias for -from-sphere")
-	fs.BoolVar(&fromRadial, "from-radial", false, "point every normal away from -center instead of sampling a source file, for stylized foliage and blobs")
-	fs.BoolVar(&fromHemi, "from-hemisphere", false, "point every normal away from -center and up by -up-bias instead of sampling a source file, for stylized foliage")
-	fs.StringVar(&centerStr, "center", "", "`x,y,z` centre for -from-radial and -from-hemisphere (default the bounding-box centre, or its bottom centre for -from-hemisphere)")
-	fs.Float64Var(&upBias, "up-bias", authornormal.DefaultNormalTransferUpBias, "upward +Y `bias` added to -from-hemisphere normals")
+	fs.StringVar(&fromPath, "from", "", "source mesh or scene `file` (.glb, .gltf, .obj, .stl or *.scene.yaml) to sample attributes from (required); kiln normaledit makes radial, ellipsoid and hemisphere normals without a source")
 	fs.StringVar(&attrsStr, "attrs", "normals", "comma-separated `attributes` to transfer: normals, uv, colors, skin (the source's skeleton binding, skin weights and clips)")
 	fs.Float64Var(&mix, "mix", 1.0, "blend `factor` in [0, 1] (0 keeps target attributes, 1 replaces with transferred values)")
 	fs.Float64Var(&maxDist, "max-dist", 0, "maximum world-space search distance in `metres` (0 unlimited); unmatched skin vertices keep the target's weights on shared joints, else the nearest source vertices'")
@@ -96,37 +83,12 @@ func defineTransfer(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			err   error
 		)
 
-		useSphere := fromSphere || fromBounds
 		fromPath = strings.TrimSpace(fromPath)
-		sources := 0
-		for _, set := range []bool{fromPath != "", useSphere, fromRadial, fromHemi} {
-			if set {
-				sources++
-			}
-		}
-		if sources > 1 {
-			return clicore.Usagef("pass only one of -from, -from-sphere / -from-bounds, -from-radial and -from-hemisphere")
-		}
-		if sources == 0 {
-			return clicore.Usagef("transfer needs -from <source>, -from-sphere / -from-bounds, -from-radial or -from-hemisphere")
+		if fromPath == "" {
+			return clicore.Usagef("transfer needs -from <source>; kiln normaledit makes radial, ellipsoid and hemisphere normals without one")
 		}
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
-		if set["center"] && !fromRadial && !fromHemi {
-			return clicore.Usagef("-center only applies to -from-radial and -from-hemisphere")
-		}
-		if set["up-bias"] && !fromHemi {
-			return clicore.Usagef("-up-bias only applies to -from-hemisphere")
-		}
-		if math.IsNaN(upBias) || math.IsInf(upBias, 0) {
-			return clicore.Usagef("-up-bias must be finite, got %v", upBias)
-		}
-		var center [3]float64
-		if set["center"] {
-			if center, err = parseTransferCenter(centerStr); err != nil {
-				return clicore.Usagef("-center: %v", err)
-			}
-		}
 
 		attrs, err = scenemesh.ParseTransferAttrs(attrsStr)
 		if err != nil {
@@ -140,10 +102,10 @@ func defineTransfer(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		}
 		normalsOnly := len(attrs) == 1 && attrs[0] == scenemesh.TransferNormals
 		// -mapping nearest with -attrs normals alone copies the nearest source vertex's normal, as the former kiln normalxfer -mode nearest-vertex did.
-		nearestVertexNormals := normalsOnly && fromPath != "" && set["mapping"] && skinMapping == scenelod.SkinMapNearest
+		nearestVertexNormals := normalsOnly && set["mapping"] && skinMapping == scenelod.SkinMapNearest
 		if !wantSkin {
 			var skinFlags []string
-			if set["mapping"] && (!normalsOnly || fromPath == "" || skinMapping == scenelod.SkinMapProjected) {
+			if set["mapping"] && (!normalsOnly || skinMapping == scenelod.SkinMapProjected) {
 				skinFlags = append(skinFlags, "-mapping")
 			}
 			if set["smooth"] {
@@ -155,13 +117,6 @@ func defineTransfer(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		}
 		if smooth < 0 {
 			return clicore.Usagef("-smooth must be non-negative, got %d", smooth)
-		}
-		if useSphere || fromRadial || fromHemi {
-			for _, attr := range attrs {
-				if attr != scenemesh.TransferNormals {
-					return clicore.Usagef("-from-sphere, -from-bounds, -from-radial and -from-hemisphere only support -attrs normals, got %q", attr)
-				}
-			}
 		}
 		if math.IsNaN(mix) || math.IsInf(mix, 0) || mix < 0 || mix > 1 {
 			return clicore.Usagef("-mix must be in [0, 1], got %v", mix)
@@ -185,20 +140,11 @@ func defineTransfer(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			return clicore.Usagef("-attrs skin writes a skin and its clips, which a .%s output does not keep; -o %q must end with .glb, .fbx, .dae, .usda or .usdz", format, out)
 		}
 
-		mode := "surface"
-		switch {
-		case useSphere:
-			mode = "bounds"
-		case fromRadial:
-			mode = "radial"
-		case fromHemi:
-			mode = "hemisphere"
-		}
 		doc := TransferResult{
 			JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "transfer"},
 			Target:     targetPath,
 			Source:     fromPath,
-			Mode:       mode,
+			Mode:       "surface",
 			Format:     format,
 			Mix:        mix,
 		}
@@ -212,43 +158,27 @@ func defineTransfer(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
 
-		var sourceBuilt *scenemodel.Built
-		if fromPath != "" {
-			sourceScene, sds, err := climesh.LoadMeshInput(fromPath)
-			if err != nil && sourceScene == nil {
-				return fmt.Errorf("-from %s: %w", fromPath, err)
-			}
-			doc.Diagnostics = append(doc.Diagnostics, sds...)
-			if diag.HasErrors(sds) || sourceScene == nil || sourceScene.Built == nil {
-				return a.Finish(asJSON, &doc, &doc.JSONResult)
-			}
-			sourceBuilt = sourceScene.Built
-			if wantSkin && !scenelod.HasSkin(sourceBuilt) {
-				return clicore.Usagef("-attrs skin needs a skinned -from source; %s has no skin", fromPath)
-			}
+		sourceScene, sds, err := climesh.LoadMeshInput(fromPath)
+		if err != nil && sourceScene == nil {
+			return fmt.Errorf("-from %s: %w", fromPath, err)
+		}
+		doc.Diagnostics = append(doc.Diagnostics, sds...)
+		if diag.HasErrors(sds) || sourceScene == nil || sourceScene.Built == nil {
+			return a.Finish(asJSON, &doc, &doc.JSONResult)
+		}
+		sourceBuilt := sourceScene.Built
+		if wantSkin && !scenelod.HasSkin(sourceBuilt) {
+			return clicore.Usagef("-attrs skin needs a skinned -from source; %s has no skin", fromPath)
 		}
 
 		var rep scenemesh.TransferReport
-		var normalMode authornormal.NormalTransferMode
-		switch {
-		case fromRadial:
-			normalMode = authornormal.NormalTransferRadial
-		case fromHemi:
-			normalMode = authornormal.NormalTransferHemisphere
-		case nearestVertexNormals:
-			normalMode = authornormal.NormalTransferNearestVertex
+		if nearestVertexNormals {
 			doc.Mapping = string(skinMapping)
-		}
-		if normalMode != "" {
 			nrep, err := authornormal.NormalTransferBuilt(targetScene.Built, sourceBuilt, authornormal.NormalTransferOptions{
-				Mode:              normalMode,
+				Mode:              authornormal.NormalTransferNearestVertex,
 				Blend:             mix,
 				BlendSet:          true,
 				MaxDist:           maxDist,
-				Center:            center,
-				CenterSet:         set["center"],
-				UpBias:            upBias,
-				UpBiasSet:         true,
 				RecalcTangents:    true,
 				RecalcTangentsSet: true,
 			})
@@ -258,10 +188,9 @@ func defineTransfer(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			rep = scenemesh.TransferReport{TotalVertices: nrep.VerticesTotal, MatchedVertices: nrep.VerticesTransferred, UnmatchedVertices: nrep.VerticesSkipped, PartsProcessed: nrep.Parts}
 		} else if len(surfaceAttrs) > 0 {
 			if rep, err = scenemeshtransfer.TransferAttributes(targetScene.Built, sourceBuilt, scenemesh.TransferOptions{
-				Attrs:      surfaceAttrs,
-				Mix:        mix,
-				MaxDist:    maxDist,
-				FromSphere: useSphere,
+				Attrs:   surfaceAttrs,
+				Mix:     mix,
+				MaxDist: maxDist,
 			}); err != nil {
 				return err
 			}
@@ -355,21 +284,4 @@ func defineTransfer(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		}
 		return a.Finish(asJSON, &doc, &doc.JSONResult)
 	}
-}
-
-// parseTransferCenter parses the x,y,z centre of -center.
-func parseTransferCenter(s string) ([3]float64, error) {
-	parts := strings.Split(s, ",")
-	if len(parts) != 3 {
-		return [3]float64{}, fmt.Errorf("want x,y,z, got %q", s)
-	}
-	var out [3]float64
-	for i, part := range parts {
-		v, err := strconv.ParseFloat(strings.TrimSpace(part), 64)
-		if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
-			return [3]float64{}, fmt.Errorf("invalid coordinate %q in %q", part, s)
-		}
-		out[i] = v
-	}
-	return out, nil
 }

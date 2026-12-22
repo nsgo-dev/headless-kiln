@@ -14,8 +14,7 @@ import (
 )
 
 // TransferAttributes transfers per-vertex attributes (normals, UV0, vertex colors)
-// onto visible meshes of target, either by nearest-surface barycentric interpolation
-// from source or from target's own bounding ellipsoid when opts.FromSphere is set.
+// onto visible meshes of target by nearest-surface barycentric interpolation from source.
 // Tangents are regenerated in glTF convention whenever normals or UVs change on a
 // part with UVs.
 func TransferAttributes(target, source *scenemodel.Built, opts scenemesh.TransferOptions) (scenemesh.TransferReport, error) {
@@ -57,18 +56,8 @@ func TransferAttributes(target, source *scenemodel.Built, opts scenemesh.Transfe
 
 	report := scenemesh.TransferReport{Attrs: attrNames}
 
-	if opts.FromSphere {
-		if wantUV || wantColors {
-			return scenemesh.TransferReport{}, errors.New("transfer: bounding-ellipsoid mode only supports normals")
-		}
-		if err := transferNormalsFromBounds(target, opts.Mix, &report); err != nil {
-			return scenemesh.TransferReport{}, err
-		}
-		return report, nil
-	}
-
 	if source == nil {
-		return scenemesh.TransferReport{}, errors.New("transfer: source scene is required when not using bounding-ellipsoid mode")
+		return scenemesh.TransferReport{}, errors.New("transfer: source scene is required")
 	}
 
 	srcData, err := scenemesh.BuildTransferSource(source, wantUV, wantColors)
@@ -216,109 +205,4 @@ func TransferAttributes(target, source *scenemodel.Built, opts scenemesh.Transfe
 
 	report.MaxDistance = maxMatchedDist
 	return report, nil
-}
-
-// transferNormalsFromBounds assigns smooth radial normals derived from the target's
-// combined world-space bounding ellipsoid.
-func transferNormalsFromBounds(target *scenemodel.Built, mixF float64, report *scenemesh.TransferReport) error {
-	bmin := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
-	bmax := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
-	anyVert := false
-	for _, d := range target.Drawables {
-		if d == nil || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
-			continue
-		}
-		wm := d.Node.WorldMatrix()
-		for pi := range d.Parts {
-			for _, pos := range d.Parts[pi].Mesh.Positions {
-				w := wm.TransformPoint(pos)
-				anyVert = true
-				bmin[0], bmax[0] = min(bmin[0], float64(w.X)), max(bmax[0], float64(w.X))
-				bmin[1], bmax[1] = min(bmin[1], float64(w.Y)), max(bmax[1], float64(w.Y))
-				bmin[2], bmax[2] = min(bmin[2], float64(w.Z)), max(bmax[2], float64(w.Z))
-			}
-		}
-	}
-	if !anyVert {
-		return nil
-	}
-
-	center := [3]float64{
-		0.5 * (bmin[0] + bmax[0]),
-		0.5 * (bmin[1] + bmax[1]),
-		0.5 * (bmin[2] + bmax[2]),
-	}
-	radii := [3]float64{
-		0.5 * (bmax[0] - bmin[0]),
-		0.5 * (bmax[1] - bmin[1]),
-		0.5 * (bmax[2] - bmin[2]),
-	}
-	maxR := max(radii[0], max(radii[1], max(radii[2], 1e-6)))
-	for a := range 3 {
-		if radii[a] < 1e-6 {
-			radii[a] = maxR
-		}
-	}
-
-	mix := float32(mixF)
-	for _, d := range target.Drawables {
-		if d == nil || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
-			continue
-		}
-		wm := d.Node.WorldMatrix()
-		worldToLocalN := wm.Mat3().Transpose()
-		for pi := range d.Parts {
-			p := &d.Parts[pi]
-			m := &p.Mesh
-			n := len(m.Positions)
-			if n == 0 {
-				continue
-			}
-			report.PartsProcessed++
-			report.TotalVertices += n
-
-			hadNormals := len(m.Normals) == n
-			if !hadNormals {
-				m.Normals = make([]math3d.Vec3, n)
-				for i := range m.Normals {
-					m.Normals[i] = math3d.Vec3{Y: 1}
-				}
-			}
-
-			partMatched := 0
-			for vi := range n {
-				wp := wm.TransformPoint(m.Positions[vi])
-				rx := (float64(wp.X) - center[0]) / radii[0]
-				ry := (float64(wp.Y) - center[1]) / radii[1]
-				rz := (float64(wp.Z) - center[2]) / radii[2]
-				lenSq := rx*rx + ry*ry + rz*rz
-				if lenSq <= 1e-18 {
-					report.UnmatchedVertices++
-					continue
-				}
-				invLen := 1.0 / math.Sqrt(lenSq)
-				wn := math3d.Vec3{
-					X: float32(rx * invLen),
-					Y: float32(ry * invLen),
-					Z: float32(rz * invLen),
-				}
-				ln := worldToLocalN.MulVec3(wn)
-				if ln.LenSq() <= 1e-12 {
-					report.UnmatchedVertices++
-					continue
-				}
-				ln = ln.Norm()
-				m.Normals[vi] = scenemesh.BlendNormal(m.Normals[vi], ln, mix, hadNormals)
-				report.MatchedVertices++
-				partMatched++
-			}
-
-			if partMatched > 0 && len(m.UVs) == n {
-				if err := sceneuvpack.RegeneratePartTangents(m); err != nil {
-					return fmt.Errorf("transfer: regenerate tangents on %q: %w", d.Object, err)
-				}
-			}
-		}
-	}
-	return nil
 }

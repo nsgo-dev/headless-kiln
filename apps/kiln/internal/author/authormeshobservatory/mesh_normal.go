@@ -193,7 +193,14 @@ func EditMeshNormalsBuilt(b *scenemodel.Built, opts MeshNormalOptions) (MeshNorm
 				Skin:         p.Skin,
 				MorphTargets: morphs,
 			}
+			origN := len(p.Mesh.Positions)
 			mnrmModProcessPrimitive(&p.Mesh, att, opts, &rep)
+			// Flat and autosmooth split vertices: carry the morph targets, remapped onto the split vertices, over to the new vertex count.
+			if len(morphs) > 0 && len(p.Mesh.Positions) != origN {
+				if err := d.SetMorphTargets(pi, att.MorphTargets); err != nil {
+					return MeshNormalReport{}, fmt.Errorf("meshnormal: %w", err)
+				}
+			}
 			p.VertexColors = att.VertexColors
 			if len(p.VertexColors) == len(p.Mesh.Positions) && len(p.Mesh.LinearColors) == len(p.Mesh.Positions) {
 				p.Mesh.LinearColors = p.VertexColors

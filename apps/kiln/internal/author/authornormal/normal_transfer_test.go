@@ -150,88 +150,20 @@ func TestNormalTransferNearestVertexAndMaxDist(t *testing.T) {
 	}
 }
 
-func TestNormalTransferRadial(t *testing.T) {
-	cube := makeShrinkwrapCube(1.0, 2)
-
-	out, rep, err := NormalTransferMesh(cube, nil, NormalTransferOptions{
-		Mode: NormalTransferRadial,
-	})
-	if err != nil {
-		t.Fatalf("NormalTransferMesh radial: %v", err)
-	}
-	if rep.Mode != string(NormalTransferRadial) || rep.VerticesTransferred != len(cube.Positions) || rep.VerticesSkipped != 0 {
-		t.Fatalf("unexpected radial report: %+v", rep)
-	}
-
-	for i, pos := range out.Positions {
-		expected := nxferNorm3([3]float64{float64(pos.X), float64(pos.Y), float64(pos.Z)}, [3]float64{0, 1, 0})
-		nm := out.Normals[i]
-		got := [3]float64{float64(nm.X), float64(nm.Y), float64(nm.Z)}
-		dot := nxferDot3(expected, got)
-		if dot <= 0.999 {
-			t.Fatalf("vertex %d: dot(N, normalize(P-C)) = %.6f, want > 0.999", i, dot)
-		}
-	}
-
-	// Custom center override.
-	customCenter := [3]float64{0, -2, 0}
-	outCustom, _, err := NormalTransferMesh(cube, nil, NormalTransferOptions{
-		Mode:      NormalTransferRadial,
-		Center:    customCenter,
-		CenterSet: true,
-	})
-	if err != nil {
-		t.Fatalf("NormalTransferMesh radial custom center: %v", err)
-	}
-	for i, pos := range outCustom.Positions {
-		dir := [3]float64{float64(pos.X) - customCenter[0], float64(pos.Y) - customCenter[1], float64(pos.Z) - customCenter[2]}
-		expected := nxferNorm3(dir, [3]float64{0, 1, 0})
-		nm := outCustom.Normals[i]
-		dot := nxferDot3(expected, [3]float64{float64(nm.X), float64(nm.Y), float64(nm.Z)})
-		if dot <= 0.999 {
-			t.Fatalf("custom center vertex %d: dot = %.6f, want > 0.999", i, dot)
-		}
-	}
-}
-
-func TestNormalTransferHemisphere(t *testing.T) {
-	cube := makeShrinkwrapCube(1.0, 2)
-
-	out, rep, err := NormalTransferMesh(cube, nil, NormalTransferOptions{
-		Mode:      NormalTransferHemisphere,
-		UpBias:    0.35,
-		UpBiasSet: true,
-	})
-	if err != nil {
-		t.Fatalf("NormalTransferMesh hemisphere: %v", err)
-	}
-	if rep.Mode != string(NormalTransferHemisphere) || rep.VerticesTransferred != len(cube.Positions) {
-		t.Fatalf("unexpected hemisphere report: %+v", rep)
-	}
-	for i, nm := range out.Normals {
-		if nm.Y <= 0 {
-			t.Fatalf("vertex %d: hemisphere normal Y = %.6f, want > 0 (normal=%v)", i, nm.Y, nm)
-		}
-		l := math.Sqrt(float64(nm.X)*float64(nm.X) + float64(nm.Y)*float64(nm.Y) + float64(nm.Z)*float64(nm.Z))
-		if math.Abs(l-1.0) > 1e-4 {
-			t.Fatalf("vertex %d: non-unit normal length %.6f", i, l)
-		}
-	}
-}
-
 func TestNormalTransferBlend(t *testing.T) {
 	cube := makeShrinkwrapCube(1.0, 2)
+	sphere := makeTestUVSphere(1.2, 16, 24)
 
-	_, repFull, err := NormalTransferMesh(cube, nil, NormalTransferOptions{
-		Mode:     NormalTransferRadial,
+	_, repFull, err := NormalTransferMesh(cube, &sphere, NormalTransferOptions{
+		Mode:     NormalTransferNearestSurface,
 		Blend:    1.0,
 		BlendSet: true,
 	})
 	if err != nil {
 		t.Fatalf("blend 1.0: %v", err)
 	}
-	_, repHalf, err := NormalTransferMesh(cube, nil, NormalTransferOptions{
-		Mode:     NormalTransferRadial,
+	_, repHalf, err := NormalTransferMesh(cube, &sphere, NormalTransferOptions{
+		Mode:     NormalTransferNearestSurface,
 		Blend:    0.5,
 		BlendSet: true,
 	})

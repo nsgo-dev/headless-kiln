@@ -20,7 +20,12 @@ const (
 	NormalEditRadial NormalEditMode = "radial"
 	// NormalEditDirectional points normals toward a target point, or all parallel to the offset-to-target direction.
 	NormalEditDirectional NormalEditMode = "directional"
+	// NormalEditHemisphere points normals away from a center with their downward part dropped and an upward bias added in world space, for stylized foliage lit like a dome.
+	NormalEditHemisphere NormalEditMode = "hemisphere"
 )
+
+// DefaultNormalEditUpBias is the world +Y bias hemisphere mode adds before normalizing.
+const DefaultNormalEditUpBias = 0.35
 
 // NormalEditMix selects how the new normals combine with the existing ones before the factor blend.
 type NormalEditMix string
@@ -37,10 +42,10 @@ func ParseNormalEditMode(s string) (NormalEditMode, error) {
 	switch m := NormalEditMode(strings.ToLower(strings.TrimSpace(s))); m {
 	case "":
 		return NormalEditRadial, nil
-	case NormalEditRadial, NormalEditDirectional:
+	case NormalEditRadial, NormalEditDirectional, NormalEditHemisphere:
 		return m, nil
 	}
-	return "", fmt.Errorf("unknown mode %q (want radial or directional)", s)
+	return "", fmt.Errorf("unknown mode %q (want radial, directional or hemisphere)", s)
 }
 
 // ParseNormalEditMix validates a Normal Edit mix mode name; "" is copy.
@@ -61,6 +66,10 @@ type NormalEditOptions struct {
 	TargetNode *scene3d.Node
 	// Center is a world-space point used as TargetNode's origin would be.
 	Center *[3]float64
+	// CenterBounds centres on the visible meshes' world bounding box instead of Center, on its bottom centre in hemisphere mode; hemisphere mode without TargetNode or Center always does.
+	CenterBounds bool
+	// UpBias is the world +Y bias hemisphere mode adds to each direction before normalizing it.
+	UpBias float64
 	// Offset moves the radial center from the object origin when there is no target, and is the point parallel directional normals start from.
 	Offset [3]float64
 	// Size is the radial ellipsoid's half extents; nil takes half of each object's bounding box, as Blender does.
@@ -112,10 +121,16 @@ func (o *NormalEditOptions) Validate() error {
 	if !finite(o.MixLimitDeg) || o.MixLimitDeg < 0 || o.MixLimitDeg > 180 {
 		return fmt.Errorf("mix limit must be in [0, 180] degrees, got %v", o.MixLimitDeg)
 	}
-	if o.TargetNode != nil && o.Center != nil {
-		return errors.New("a target node and a center are exclusive")
+	if (o.TargetNode != nil && o.Center != nil) || (o.CenterBounds && (o.TargetNode != nil || o.Center != nil)) {
+		return errors.New("a target node, a center and the bounds center are exclusive")
 	}
-	if o.Mode == NormalEditDirectional && o.TargetNode == nil && o.Center == nil {
+	if !finite(o.UpBias) {
+		return fmt.Errorf("up bias must be finite, got %v", o.UpBias)
+	}
+	if o.UpBias != 0 && o.Mode != NormalEditHemisphere {
+		return errors.New("an up bias needs hemisphere mode")
+	}
+	if o.Mode == NormalEditDirectional && o.TargetNode == nil && o.Center == nil && !o.CenterBounds {
 		return errors.New("directional mode needs a target node or a center")
 	}
 	vecs := [][3]float64{o.Offset}
@@ -157,6 +172,15 @@ func NormalEditBuilt(b *scenemodel.Built, o NormalEditOptions) (NormalEditReport
 		world, hasPoint = [3]float64{float64(w.X), float64(w.Y), float64(w.Z)}, true
 	case o.Center != nil:
 		world, hasPoint = *o.Center, true
+	case o.CenterBounds || o.Mode == NormalEditHemisphere:
+		bMin, bMax, ok := nxferBuiltWorldBounds(b)
+		if !ok {
+			return rep, errors.New("normaledit: no visible part has vertices")
+		}
+		world, hasPoint = [3]float64{0.5 * (bMin[0] + bMax[0]), 0.5 * (bMin[1] + bMax[1]), 0.5 * (bMin[2] + bMax[2])}, true
+		if o.Mode == NormalEditHemisphere {
+			world[1] = bMin[1]
+		}
 	}
 
 	limit := o.MixLimitDeg * math.Pi / 180
@@ -206,7 +230,7 @@ func NormalEditBuilt(b *scenemodel.Built, o NormalEditOptions) (NormalEditReport
 
 		for _, p := range parts {
 			rep.Parts++
-			st := nedApplyPart(p, o, point, size, parallel, limit)
+			st := nedApplyPart(p, o, point, size, parallel, limit, d.Node.WorldMatrix().Mat3())
 			if st.edited > 0 {
 				p.MeshID, p.LODs = nextID, nil
 				nextID++
@@ -280,6 +304,16 @@ func NormalEditRadialNormal(p, center, size, fallback [3]float64) [3]float64 {
 	return nxferNorm3([3]float64{d[0] / (size[0] * size[0]), d[1] / (size[1] * size[1]), d[2] / (size[2] * size[2])}, fallback)
 }
 
+// nedHemisphereNormal is the hemisphere mode's normal at local position p: the world direction from center to p with its downward part dropped and upBias added to its Y, carried back into local space as a normal is and normalized. A zero direction keeps fallback.
+func nedHemisphereNormal(p, center [3]float64, upBias float64, toWorld math3d.Mat3, fallback [3]float64) [3]float64 {
+	d := nxferSub3(p, center)
+	w := toWorld.MulVec3(math3d.Vec3{X: float32(d[0]), Y: float32(d[1]), Z: float32(d[2])})
+	dir := [3]float64{float64(w.X), math.Max(float64(w.Y), 0) + upBias, float64(w.Z)}
+	// A normal's world direction is the inverse transpose of the local one, so the local normal is the transpose times the world direction.
+	l := toWorld.Transpose().MulVec3(math3d.Vec3{X: float32(dir[0]), Y: float32(dir[1]), Z: float32(dir[2])})
+	return nxferNorm3([3]float64{float64(l.X), float64(l.Y), float64(l.Z)}, fallback)
+}
+
 // NormalEditMixNormal combines the new normal with the old one by mix, then turns old toward the result by fac, capped so the final normal is at most limit radians from old (limit >= π does not cap), as Blender's mix_normals does.
 func NormalEditMixNormal(mix NormalEditMix, old, neu [3]float64, fac, limit float64) [3]float64 {
 	switch mix {
@@ -304,7 +338,8 @@ type nedStats struct {
 	sumAngle, maxAngle           float64
 }
 
-func nedApplyPart(p *scenemodel.Part, o NormalEditOptions, point, size, parallel [3]float64, limit float64) nedStats {
+// nedApplyPart edits part p's normals in its object's space; toWorld turns directions of that space into world space, for hemisphere mode's world up.
+func nedApplyPart(p *scenemodel.Part, o NormalEditOptions, point, size, parallel [3]float64, limit float64, toWorld math3d.Mat3) nedStats {
 	m := &p.Mesh
 	n := len(m.Positions)
 	st := nedStats{total: n}
@@ -343,6 +378,8 @@ func nedApplyPart(p *scenemodel.Part, o NormalEditOptions, point, size, parallel
 		switch {
 		case o.Mode == NormalEditRadial:
 			neu = NormalEditRadialNormal(pos[i], point, size, old[i])
+		case o.Mode == NormalEditHemisphere:
+			neu = nedHemisphereNormal(pos[i], point, o.UpBias, toWorld, old[i])
 		case o.Parallel:
 			neu = nxferNorm3(parallel, old[i])
 		default:

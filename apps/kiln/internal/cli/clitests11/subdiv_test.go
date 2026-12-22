@@ -171,6 +171,9 @@ func TestSubdivCLIUsageErrors(t *testing.T) {
 		{"subdiv", inPath, "-levels", "5"},
 		{"subdiv", inPath, "-crease-angle", "200"},
 		{"subdiv", inPath, "-smooth", "-1"},
+		{"subdiv", inPath, "-poke-offset", "0.1"},
+		{"subdiv", inPath, "-scheme", "simple", "-poke-offset", "0.1"},
+		{"subdiv", inPath, "-scheme", "poke", "-poke-offset", "NaN"},
 	}
 	for _, argv := range cases {
 		var stdout, stderr bytes.Buffer
@@ -232,5 +235,46 @@ func TestSubdivCLIPinBoundariesAndKeptNormals(t *testing.T) {
 		if math.Abs(float64(n.Y)-0.6) > 1e-4 || math.Abs(float64(n.Z)-0.8) > 1e-4 {
 			t.Fatalf("kept normal %v, want the input's (0, 0.6, 0.8)", n)
 		}
+	}
+}
+
+// The poke operation of the former kiln topo: every triangle splits into three around its centre, moved out along the face normal by -poke-offset.
+func TestSubdivCLIPoke(t *testing.T) {
+	dir := t.TempDir()
+	inPath := filepath.Join(dir, "cube.glb")
+	clitest2.WriteTransformedTestGLB(t, inPath, "cube", clitest3.MakeCLISubdivCube(), math3d.TransformIdentity())
+
+	run := func(name string, args ...string) clitintmask.SubdivResult {
+		t.Helper()
+		outPath := filepath.Join(dir, name+".glb")
+		var stdout, stderr bytes.Buffer
+		if code := cliassetgraph.Run(append([]string{"subdiv", inPath, "-o", outPath, "-json", "-scheme", "poke"}, args...), nil, &stdout, &stderr); code != clicore.ExitOK {
+			t.Fatalf("kiln subdiv -scheme poke %v exit=%d stderr=%s", args, code, stderr.String())
+		}
+		var doc clitintmask.SubdivResult
+		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+			t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
+		}
+		return doc
+	}
+
+	flat := run("flat")
+	if flat.Scheme != "poke" || flat.Before.Triangles != 12 || flat.After.Triangles != 36 || flat.After.Vertices != flat.Before.Vertices+12 || flat.PokeOffset != 0 {
+		t.Fatalf("poke report %+v", flat.SubdivReport)
+	}
+	for axis := range 3 {
+		if math.Abs(flat.Bounds.Max[axis]-0.5) > 1e-5 {
+			t.Fatalf("poke without an offset moved the bounds: %+v", flat.Bounds)
+		}
+	}
+	if twice := run("twice", "-levels", "2"); twice.After.Triangles != 108 {
+		t.Fatalf("poke -levels 2 report %+v", twice.SubdivReport)
+	}
+	out := run("out", "-poke-offset", "0.1")
+	if out.After.Triangles != 36 || out.PokeOffset != 0.1 {
+		t.Fatalf("poke -poke-offset report %+v", out.SubdivReport)
+	}
+	if math.Abs(out.Bounds.Max[0]-0.6) > 1e-4 {
+		t.Fatalf("poke -poke-offset 0.1 max X = %v, want 0.6", out.Bounds.Max[0])
 	}
 }

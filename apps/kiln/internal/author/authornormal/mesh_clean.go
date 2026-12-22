@@ -30,6 +30,7 @@ const (
 
 	mcleanMinNormalLen = 1e-6
 	mcleanUnitNormTol  = 1e-4
+	mcleanTangentTol   = 1e-5
 )
 
 // MeshCleanOptions configures CleanBuiltMesh.
@@ -49,6 +50,10 @@ type MeshCleanOptions struct {
 	RemoveDuplicates bool
 	// FixNormals replaces missing, NaN, Inf and near-zero normals with smooth face normals and normalizes the rest.
 	FixNormals bool
+	// FixNaN replaces NaN and Inf in positions, normals, tangents, UVs, colours and skin weights with 0 before every other pass.
+	FixNaN bool
+	// FixTangents makes existing tangents unit length and perpendicular to their normals, with w -1 or +1, after FixNormals.
+	FixTangents bool
 }
 
 // DefaultMeshCleanOptions returns the default Blender-style mesh cleanup settings.
@@ -84,6 +89,8 @@ type MeshCleanReport struct {
 	MaterialsAfter         int `json:"materialsAfter"`
 	EmptyPrimitivesRemoved int `json:"emptyPrimitivesRemoved"`
 	NormalsFixed           int `json:"normalsFixed,omitempty"`
+	NaNsFixed              int `json:"nansFixed,omitempty"`
+	TangentsFixed          int `json:"tangentsFixed,omitempty"`
 }
 
 func mcleanValidateOptions(o *MeshCleanOptions) error {
@@ -265,6 +272,11 @@ func mcleanPart(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, opts Me
 		}
 	}
 
+	// Pass 0: Replace NaN and Inf values, so the passes below see finite geometry.
+	if opts.FixNaN {
+		rep.NaNsFixed += mcleanFixNaN(m, att)
+	}
+
 	// Pass 1: Merge by Distance.
 	if opts.Weld > 0 {
 		rep.VerticesWelded += mcleanWeldVertices(m, att, opts)
@@ -296,6 +308,126 @@ func mcleanPart(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments, opts Me
 	if opts.FixNormals {
 		rep.NormalsFixed += mcleanFixNormals(m)
 	}
+
+	// Pass 6: Orthonormalize existing tangents against the normals.
+	if opts.FixTangents {
+		rep.TangentsFixed += mcleanFixTangents(m)
+	}
+}
+
+// mcleanFixNaN sets every NaN or Inf component of the positions, normals, tangents, UVs, colours and skin weights to 0 and returns how many it set.
+func mcleanFixNaN(m *render3d.Mesh, att *scenemesh.VertexFetchAttachments) int {
+	fixed := 0
+	fix := func(v *float32) {
+		if f := float64(*v); math.IsNaN(f) || math.IsInf(f, 0) {
+			*v = 0
+			fixed++
+		}
+	}
+	for i := range m.Positions {
+		fix(&m.Positions[i].X)
+		fix(&m.Positions[i].Y)
+		fix(&m.Positions[i].Z)
+	}
+	for i := range m.Normals {
+		fix(&m.Normals[i].X)
+		fix(&m.Normals[i].Y)
+		fix(&m.Normals[i].Z)
+	}
+	vec2s := func(s []math3d.Vec2) {
+		for i := range s {
+			fix(&s[i].X)
+			fix(&s[i].Y)
+		}
+	}
+	vec4s := func(s []math3d.Vec4) {
+		for i := range s {
+			fix(&s[i].X)
+			fix(&s[i].Y)
+			fix(&s[i].Z)
+			fix(&s[i].W)
+		}
+	}
+	vec2s(m.UVs)
+	vec2s(m.UV2s)
+	vec4s(m.Tangents)
+	vec4s(m.LinearColors)
+	if att != nil {
+		// The part's vertex colours often share the mesh's linear colours; fix them once.
+		if len(att.VertexColors) > 0 && (len(m.LinearColors) == 0 || &att.VertexColors[0] != &m.LinearColors[0]) {
+			vec4s(att.VertexColors)
+		}
+		if att.Skin != nil {
+			vec4s(att.Skin.Weights)
+		}
+	}
+	return fixed
+}
+
+// mcleanFixTangents makes every existing tangent unit length and perpendicular to its normal by Gram-Schmidt, with w -1 or +1, replacing one it cannot orthonormalize with a vector perpendicular to the normal, and returns how many it changed.
+func mcleanFixTangents(m *render3d.Mesh) int {
+	n := len(m.Positions)
+	if len(m.Tangents) != n || n == 0 {
+		return 0
+	}
+	unit := func(v [3]float64) ([3]float64, bool) {
+		l := math.Sqrt(v[0]*v[0] + v[1]*v[1] + v[2]*v[2])
+		if l <= 1e-12 || math.IsNaN(l) || math.IsInf(l, 0) {
+			return [3]float64{}, false
+		}
+		return [3]float64{v[0] / l, v[1] / l, v[2] / l}, true
+	}
+	var faceNormals []math3d.Vec3
+	fixed := 0
+	for i := range n {
+		var nv [3]float64
+		ok := false
+		if len(m.Normals) == n {
+			nv, ok = unit(mcleanNorm64(m.Normals[i]))
+		}
+		if !ok {
+			if faceNormals == nil {
+				tmp := render3d.Mesh{Positions: m.Positions, Indices: m.Indices}
+				mcleanFixNormals(&tmp)
+				faceNormals = tmp.Normals
+			}
+			nv = mcleanNorm64(faceNormals[i])
+		}
+		t := m.Tangents[i]
+		tv := [3]float64{float64(t.X), float64(t.Y), float64(t.Z)}
+		tw := float64(t.W)
+		finite := mcleanIsFiniteVec3(math3d.Vec3{X: t.X, Y: t.Y, Z: t.Z}) && !math.IsNaN(tw) && !math.IsInf(tw, 0)
+		w := 1.0
+		if finite && tw < 0 {
+			w = -1
+		}
+		if finite {
+			l := math.Sqrt(tv[0]*tv[0] + tv[1]*tv[1] + tv[2]*tv[2])
+			d := nv[0]*tv[0] + nv[1]*tv[1] + nv[2]*tv[2]
+			if math.Abs(l-1) <= mcleanTangentTol && math.Abs(d) <= mcleanTangentTol && math.Abs(tw-w) <= mcleanTangentTol {
+				continue
+			}
+		}
+		tu, ok := [3]float64{}, false
+		if finite {
+			d := nv[0]*tv[0] + nv[1]*tv[1] + nv[2]*tv[2]
+			tu, ok = unit([3]float64{tv[0] - nv[0]*d, tv[1] - nv[1]*d, tv[2] - nv[2]*d})
+		}
+		if !ok {
+			// Any vector perpendicular to the normal: X projected off it, or Y when the normal is near X.
+			ref := [3]float64{1, 0, 0}
+			if math.Abs(nv[0]) >= 0.9 {
+				ref = [3]float64{0, 1, 0}
+			}
+			d := nv[0]*ref[0] + nv[1]*ref[1] + nv[2]*ref[2]
+			if tu, ok = unit([3]float64{ref[0] - nv[0]*d, ref[1] - nv[1]*d, ref[2] - nv[2]*d}); !ok {
+				tu = [3]float64{1, 0, 0}
+			}
+		}
+		m.Tangents[i] = math3d.Vec4{X: mcleanCleanZero(float32(tu[0])), Y: mcleanCleanZero(float32(tu[1])), Z: mcleanCleanZero(float32(tu[2])), W: float32(w)}
+		fixed++
+	}
+	return fixed
 }
 
 // mcleanWeldVertices spatially hashes vertices within opts.Weld distance and merges duplicates
