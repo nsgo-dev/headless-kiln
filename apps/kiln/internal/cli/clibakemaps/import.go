@@ -41,4 +41,6 @@ type ImportResult struct {
 	Cutscene string `json:"cutscene,omitempty"`
 	// MaterialFiles are the material files written beside the scene: the floor's and, with -look toon, the one laid over the model.
 	MaterialFiles []string `json:"materialFiles,omitempty"`
+	// SoundFiles are the files written beside the scene for a .blend file staged with -look blend: each speaker's sound and the sound resource its emitter plays.
+	SoundFiles []string `json:"soundFiles,omitempty"`
 }

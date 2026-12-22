@@ -22,6 +22,8 @@ type importLook struct {
 const (
 	LookPBR  = "pbr"
 	LookToon = "toon"
+	// LookBlend stages a .blend file's own scene: its world, colour management, cameras, lights, light probes and speakers.
+	LookBlend = "blend"
 )
 
 var importLooks = map[string]importLook{
@@ -130,9 +132,14 @@ outline:
 func ParseLook(s string) (importLook, error) {
 	l, ok := importLooks[strings.ToLower(strings.TrimSpace(s))]
 	if !ok {
-		return importLook{}, clicore.Usagef("-look must be %s or %s, got %q", LookPBR, LookToon, s)
+		return importLook{}, clicore.Usagef("-look must be %s, %s or, for a .blend file, %s, got %q", LookPBR, LookToon, LookBlend, s)
 	}
 	return l, nil
+}
+
+// StagedLook is the look of a .blend file staged with -look blend: the file brings its own environment and lights, and a floor asked for is the physically based one.
+func StagedLook() importLook {
+	return importLook{Floor: importLooks[LookPBR].Floor}
 }
 
 // materialRef is the object keys that lay the material file name over a model's own materials.

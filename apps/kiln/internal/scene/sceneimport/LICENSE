@@ -1,0 +1,10 @@
+This package is licensed under the Apache License, Version 2.0, the license of this repository (see LICENSE at its root).
+
+The staging of a .blend scene in blendstage.go follows how the Cycles renderer (https://github.com/blender/blender, intern/cycles, tag v5.2.0), Copyright 2011-2023 Blender Foundation and Blender Authors, licensed under the Apache License, Version 2.0, reads a scene, rewritten in Go and reduced to what a scene file holds:
+
+- intern/cycles/blender/light.cpp and intern/cycles/scene/light.cpp, for a light's strength from its colour, power, exposure and temperature and the radiance of point, spot, sun and area lights;
+- intern/cycles/kernel/light/spot.h, for the cone a spot light's blend fades over;
+- intern/cycles/blender/camera.cpp and intern/cycles/scene/camera.cpp, for the sensor fit, the orthographic scale, the aperture of an f-number and the distance of a focus object;
+- intern/cycles/blender/light_linking.cpp, for which objects a light's receiver and blocker collections take in.
+
+What Blender's colour management, world mist, light probes and speakers mean was taken from the Blender manual and Blender's Python API and matched to the values Blender 5.2 reports by the generator in testdata/gen, without using Blender's GPL source.
