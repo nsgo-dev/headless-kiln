@@ -3,6 +3,7 @@ package clitests4
 import (
 	"bytes"
 	"encoding/json"
+	"math"
 	"os"
 	"path/filepath"
 	"testing"
@@ -10,6 +11,8 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clidraw"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 func TestCurveCLIInlinePointsAndDeterminism(t *testing.T) {
@@ -133,6 +136,65 @@ func TestCurveCLIUsageErrors(t *testing.T) {
 		code := cliassetgraph.Run(args, bytes.NewReader(nil), &out, &errBuf)
 		if code != clicore.ExitUsage {
 			t.Errorf("args %v: expected ExitUsage (%d), got %d (stderr=%s)", args, clicore.ExitUsage, code, errBuf.String())
+		}
+	}
+}
+
+// TestCurveCLIPresetsAndMaterial sweeps every built-in pipe path and names the material, as kiln meshpipe did before it merged into kiln curve.
+func TestCurveCLIPresetsAndMaterial(t *testing.T) {
+	dir := t.TempDir()
+	run := func(args ...string) clidraw.CurveResult {
+		t.Helper()
+		var out, errBuf bytes.Buffer
+		if code := cliassetgraph.Run(append([]string{"curve"}, append(args, "-json")...), bytes.NewReader(nil), &out, &errBuf); code != clicore.ExitOK {
+			t.Fatalf("curve %v exited %d: stderr=%s stdout=%s", args, code, errBuf.String(), out.String())
+		}
+		var doc clidraw.CurveResult
+		if err := json.Unmarshal(out.Bytes(), &doc); err != nil {
+			t.Fatalf("decode json: %v\n%s", err, out.String())
+		}
+		return doc
+	}
+
+	wantPoints := map[string]int{"l-bend": 3, "u-bend": 4, "s-curve": 4, "arch": 5, "coil": 17}
+	for _, name := range scenescatter.CurvePresets {
+		doc := run("-preset", name, "-radius", "0.1", "-segments", "8", "-o", filepath.Join(dir, name+".glb"))
+		if doc.Stats.ControlPoints != wantPoints[name] || !(doc.Stats.ArcLength > 0) || !doc.Stats.Caps || doc.Stats.Triangles == 0 {
+			t.Errorf("-preset %s: unexpected stats %+v", name, doc.Stats)
+		}
+	}
+	// The L bend runs 1 m up and 1 m across, so its polyline is 2 m long.
+	if doc := run("-preset", "l-bend", "-spline", "polyline", "-o", filepath.Join(dir, "l.glb")); math.Abs(doc.Stats.ArcLength-2) > 1e-6 {
+		t.Errorf("polyline l-bend arc length = %v, want 2", doc.Stats.ArcLength)
+	}
+
+	outPath := filepath.Join(dir, "brass.glb")
+	run("-preset", "coil", "-taper", "0.5", "-material", "brass_pipe", "-color", "#d97706", "-metallic", "0.35", "-roughness", "0.45", "-o", outPath)
+	raw, err := os.ReadFile(outPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := gltf.Load(raw, nil)
+	if err != nil {
+		t.Fatalf("gltf.Load: %v", err)
+	}
+	if len(doc.Materials) != 1 {
+		t.Fatalf("want one material, got %d", len(doc.Materials))
+	}
+	if m := doc.Materials[0]; m.Name != "brass_pipe" || math.Abs(float64(m.MetallicFactor)-0.35) > 1e-6 || math.Abs(float64(m.RoughnessFactor)-0.45) > 1e-6 {
+		t.Errorf("material = %q metallic %v roughness %v, want brass_pipe 0.35 0.45", m.Name, m.MetallicFactor, m.RoughnessFactor)
+	}
+
+	for _, args := range [][]string{
+		{"curve", "-preset", "spiral", "-o", filepath.Join(dir, "x.glb")},
+		{"curve", "-preset", "l-bend", "-points", "0,0,0;1,0,0", "-o", filepath.Join(dir, "x.glb")},
+		{"curve", "-preset", "l-bend", "-from-mesh", "m.glb", "-o", filepath.Join(dir, "x.glb")},
+		{"curve", "-preset", "l-bend", "-metallic", "2", "-o", filepath.Join(dir, "x.glb")},
+		{"curve", "-preset", "l-bend", "-deform", "m.glb", "-material", "m", "-o", filepath.Join(dir, "x.glb")},
+	} {
+		var out, errBuf bytes.Buffer
+		if code := cliassetgraph.Run(args, bytes.NewReader(nil), &out, &errBuf); code == clicore.ExitOK {
+			t.Errorf("args %v: expected failure, got exit 0", args)
 		}
 	}
 }

@@ -144,3 +144,42 @@ func TestScatterCLIUsageErrors(t *testing.T) {
 		}
 	}
 }
+
+// TestScatterCLISinkAndSlopeOnPlanes keeps the checks of kiln meshscatter, merged into kiln scatter: a flat ground takes every requested instance sunk by -sink, inside -scale-range, and a vertical wall above -max-slope takes none.
+func TestScatterCLISinkAndSlopeOnPlanes(t *testing.T) {
+	dir := t.TempDir()
+	ground := clitest3.WriteTestOBJ(t, dir, "ground.obj", "v -5 0 -5\nv 5 0 -5\nv 5 0 5\nv -5 0 5\nf 1 4 3\nf 1 3 2\n")
+	wall := clitest3.WriteTestOBJ(t, dir, "wall.obj", "v -5 0 0\nv 5 0 0\nv 5 5 0\nv -5 5 0\nf 1 2 3\nf 1 3 4\n")
+	run := func(surface string, args ...string) clispatial.ScatterResult {
+		t.Helper()
+		var out, errBuf bytes.Buffer
+		if code := cliassetgraph.Run(append([]string{"scatter", surface, "-points-only", "-json"}, args...), bytes.NewReader(nil), &out, &errBuf); code != clicore.ExitOK {
+			t.Fatalf("scatter exited %d: stderr=%s", code, errBuf.String())
+		}
+		var doc clispatial.ScatterResult
+		if err := json.Unmarshal(out.Bytes(), &doc); err != nil {
+			t.Fatalf("decode json: %v\n%s", err, out.String())
+		}
+		return doc
+	}
+
+	doc := run(ground, "-count", "10", "-seed", "7", "-min-dist", "0.5", "-max-slope", "45", "-min-height", "-1", "-max-height", "1", "-scale-range", "0.9,1.1", "-sink", "0.02")
+	if doc.Stats.PlacedCount != 10 || len(doc.Points) != 10 {
+		t.Fatalf("placed %d points, want 10: %+v", len(doc.Points), doc.Stats)
+	}
+	for i, p := range doc.Points {
+		if math.Abs(p.Pos[1]+0.02) > 1e-9 || p.Scale < 0.9 || p.Scale > 1.1 {
+			t.Errorf("point %d at y %v scale %v, want y -0.02 and scale in [0.9, 1.1]", i, p.Pos[1], p.Scale)
+		}
+		for j := range i {
+			q := doc.Points[j]
+			if math.Hypot(p.Pos[0]-q.Pos[0], p.Pos[2]-q.Pos[2]) < 0.5-1e-9 {
+				t.Errorf("points %d and %d closer than -min-dist 0.5", j, i)
+			}
+		}
+	}
+
+	if doc := run(wall, "-count", "10", "-max-slope", "45"); doc.Stats.PlacedCount != 0 || doc.Stats.EligibleArea != 0 {
+		t.Fatalf("a vertical wall above -max-slope 45 took points: %+v", doc.Stats)
+	}
+}

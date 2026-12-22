@@ -139,6 +139,7 @@ func BuildCurveMesh(spec scenescatter.CurveMeshSpec) (*sceneclothedit1.Scene, sc
 		return nil, scenescatter.CurveMeshStats{}, err
 	}
 	mat := scenemodel.Material{
+		Name:        norm.Material,
 		BaseColor:   baseColor,
 		Roughness:   float32(*norm.Roughness),
 		Metallic:    float32(*norm.Metallic),
@@ -173,7 +174,7 @@ func BuildCurveMesh(spec scenescatter.CurveMeshSpec) (*sceneclothedit1.Scene, sc
 	sc := &sceneclothedit1.Scene{
 		Path:          nodeName + ".curve.glb",
 		Built:         built,
-		MaterialNames: map[uint32]string{1: nodeName + "_mat"},
+		MaterialNames: map[uint32]string{1: scenescatter.CurveMaterialName(norm)},
 	}
 	stats := scenescatter.CurveMeshStats{
 		Spline:          norm.Spline,

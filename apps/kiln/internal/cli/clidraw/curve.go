@@ -60,6 +60,10 @@ func defineCurve(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 		uvScale         float64
 		vertexColorT    bool
 		color           string
+		material        string
+		metallic        float64
+		roughness       float64
+		preset          string
 		deformPath      string
 		deformAxis      string
 		deformOffset    float64
@@ -72,6 +76,7 @@ func defineCurve(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 		asJSON          bool
 	)
 	fs.StringVar(&pointsStr, "points", "", "semicolon-separated `x,y,z` control points (e.g. \"0,0,0;1,0.5,0;2,0,0\")")
+	fs.StringVar(&preset, "preset", "", "use the control points of a built-in pipe path `name` instead of -points: "+strings.Join(scenescatter.CurvePresets, ", "))
 	fs.StringVar(&profile, "profile", scenescatter.CurveProfileCircle, "bevel cross-section `profile`: circle, rect, ribbon or custom")
 	fs.StringVar(&spline, "spline", scenescatter.CurveSplineCatmullRom, "spline interpolation `type`: catmull-rom, bezier, polyline or nurbs")
 	fs.Float64Var(&radius, "radius", scenescatter.DefaultCurveRadius, "tube radius in `metres` for -profile circle")
@@ -91,6 +96,9 @@ func defineCurve(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&uvScale, "uv-scale", 1, "V texture tiling `repeats` per metre of cumulative arc length")
 	fs.BoolVar(&vertexColorT, "vertex-color-t", false, "write normalized arc-length t in [0,1] to vertex color R (and profile u to G)")
 	fs.StringVar(&color, "color", scenescatter.DefaultCurveColor, "material base sRGB `#rrggbb` color")
+	fs.Float64Var(&metallic, "metallic", 0, "material metallic `factor` in [0, 1]")
+	fs.Float64Var(&roughness, "roughness", scenescatter.DefaultCurveRoughness, "material roughness `factor` in [0, 1]")
+	fs.StringVar(&material, "material", "", "material `name` written to the .glb (default unnamed)")
 	fs.StringVar(&deformPath, "deform", "", "deform an input `.glb`/`.gltf`/`.obj`/`.stl` mesh along the curve instead of sweeping a profile")
 	fs.StringVar(&deformAxis, "deform-axis", scenescatter.CurveDeformAxisZ, "source mesh forward `axis` mapped along curve arc length: x, y or z (with -deform)")
 	fs.Float64Var(&deformOffset, "deform-offset", 0, "starting arc-length `offset` in metres along the curve (with -deform)")
@@ -133,14 +141,27 @@ func defineCurve(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 				base := filepath.Base(inputPath)
 				spec.Name = strings.TrimSuffix(strings.TrimSuffix(base, ".yaml"), ".curve")
 			}
-		} else if !set["points"] && !set["from-mesh"] {
-			return clicore.Usagef("curve needs a curve YAML file, -points \"x,y,z;...\" or -from-mesh <model>")
+		} else if !set["points"] && !set["preset"] && !set["from-mesh"] {
+			return clicore.Usagef("curve needs a curve YAML file, -points \"x,y,z;...\", -preset <name> or -from-mesh <model>")
 		}
 
 		if set["points"] {
+			if set["preset"] {
+				return clicore.Usagef("-points and -preset both give the control points; use one")
+			}
 			pts, err := scenescatter.ParseCurvePointsFlag(pointsStr)
 			if err != nil {
 				return clicore.Usagef("-points: %v", err)
+			}
+			spec.Points = pts
+		}
+		if set["preset"] {
+			if set["from-mesh"] {
+				return clicore.Usagef("-preset cannot be combined with -from-mesh, which takes points from the mesh edges")
+			}
+			pts, ok := scenescatter.CurvePresetPoints(preset)
+			if !ok {
+				return clicore.Usagef("-preset must be one of %s, got %q", strings.Join(scenescatter.CurvePresets, ", "), preset)
 			}
 			spec.Points = pts
 		}
@@ -212,11 +233,29 @@ func defineCurve(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 		if set["color"] {
 			spec.Color = color
 		}
+		if set["metallic"] {
+			v := metallic
+			spec.Metallic = &v
+		}
+		if set["roughness"] {
+			v := roughness
+			spec.Roughness = &v
+		}
+		if set["material"] {
+			spec.Material = material
+		}
 
 		if handled, err := fromMesh.Run(a, set, spec, inputPath, out, asJSON); handled || err != nil {
 			return err
 		}
 
+		if deformPath != "" {
+			for _, mf := range []string{"material", "metallic", "roughness"} {
+				if set[mf] {
+					return clicore.Usagef("-%s sets the swept profile's material; -deform keeps the mesh's own materials", mf)
+				}
+			}
+		}
 		if deformPath == "" {
 			for _, df := range []string{"deform-axis", "deform-offset", "stretch-to-fit", "array-fit-curve", "array-count", "array-gap", "rigid-instances"} {
 				if set[df] {

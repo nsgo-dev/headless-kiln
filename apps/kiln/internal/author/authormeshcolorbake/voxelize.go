@@ -35,11 +35,13 @@ const (
 // VoxelizeOptions configures VoxelizeScene and VoxelizeBuilt.
 type VoxelizeOptions struct {
 	Resolution int
-	Solid      bool
-	Greedy     bool
-	Palette    int
-	BakedAO    bool
-	Name       string
+	// Cell, when > 0, is the voxel edge in metres and overrides Resolution; no axis may then exceed MaxVoxelResolution voxels.
+	Cell    float64
+	Solid   bool
+	Greedy  bool
+	Palette int
+	BakedAO bool
+	Name    string
 }
 
 // DefaultVoxelizeOptions returns the default voxelizer configuration.
@@ -101,6 +103,9 @@ func normalizeVoxelizeOptions(opts VoxelizeOptions) (VoxelizeOptions, error) {
 	if opts.Resolution < MinVoxelResolution || opts.Resolution > MaxVoxelResolution {
 		return VoxelizeOptions{}, fmt.Errorf("voxelize: resolution must be between %d and %d, got %d", MinVoxelResolution, MaxVoxelResolution, opts.Resolution)
 	}
+	if math.IsNaN(opts.Cell) || math.IsInf(opts.Cell, 0) || opts.Cell < 0 {
+		return VoxelizeOptions{}, fmt.Errorf("voxelize: cell must be finite and >= 0, got %v", opts.Cell)
+	}
 	if opts.Palette < 0 || opts.Palette > MaxVoxelPalette {
 		return VoxelizeOptions{}, fmt.Errorf("voxelize: palette must be between 0 and %d, got %d", MaxVoxelPalette, opts.Palette)
 	}
@@ -158,12 +163,21 @@ func VoxelizeBuilt(built *scenemodel.Built, opts VoxelizeOptions) (*VoxelizeResu
 	}
 
 	cell := longest / float64(opts.Resolution)
+	if opts.Cell > 0 {
+		cell = opts.Cell
+	}
 	var dims [3]int
 	var origin cadcore.Vec3
 	center := bb.Min.Add(bb.Max).Scale(0.5)
 	for a := range 3 {
 		dims[a] = max(1, int(math.Ceil(ext.Axis(a)/cell-1e-9)))
+		if dims[a] > MaxVoxelResolution {
+			return nil, fmt.Errorf("voxelize: a %.6g m voxel needs %d voxels along axis %d, more than %d", cell, dims[a], a, MaxVoxelResolution)
+		}
 		origin.SetAxis(a, center.Axis(a)-float64(dims[a])*cell*0.5)
+	}
+	if opts.Cell > 0 {
+		opts.Resolution = max(dims[0], dims[1], dims[2])
 	}
 
 	grid := newVoxelArtGrid(dims, origin, cell)

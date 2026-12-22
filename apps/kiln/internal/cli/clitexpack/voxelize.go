@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshcolorbake"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshweld"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
@@ -19,6 +20,8 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/voxworld"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/voxwrite"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneboids"
 	"github.com/nsgo-dev/nsgo-game/pkg/voxel"
 )
@@ -35,8 +38,10 @@ type VoxelizeCommandResult struct {
 	Input  string `json:"input"`
 	Output string `json:"output,omitempty"`
 	Bytes  int    `json:"bytes,omitempty"`
-	// VoxelizeReport describes the voxelized mesh; a .vox input written as a world is not voxelized and leaves it out.
+	// VoxelizeReport describes the voxelized mesh; a .vox input written as a world, or a mesh voxelized with -keep-materials, leaves it out.
 	*authormeshcolorbake.VoxelizeReport
+	// Blocks describes a mesh voxelized with -keep-materials: its grid, voxels, the block faces written and culled, and the bevel.
+	Blocks *authormeshweld.MeshVoxelReport `json:"blocks,omitempty"`
 	// Vox describes a MagicaVoxel .vox output: its models, palette and palette error.
 	Vox *voxwrite.Report `json:"vox,omitempty"`
 	// SourceVox describes a .vox input read as a world's voxels.
@@ -54,6 +59,8 @@ func defineVoxelize(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		greedy  bool
 		palette int
 		bakedAO bool
+		keepMat bool
+		bevel   float64
 		outPath string
 		jsonOut bool
 
@@ -68,9 +75,11 @@ func defineVoxelize(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 	fs.BoolVar(&greedy, "greedy", true, "merge coplanar adjacent visible voxel faces of matching color into maximal rectangular quads")
 	fs.IntVar(&palette, "palette", 0, fmt.Sprintf("quantize voxel colors into at most `N` palette entries via median-cut + k-means (0 preserves exact colors, max %d)", authormeshcolorbake.MaxVoxelPalette))
 	fs.BoolVar(&bakedAO, "baked-ao", false, "bake 4-neighbor corner ambient occlusion into COLOR_0 to darken concave voxel creases")
+	fs.BoolVar(&keepMat, "keep-materials", false, "give each voxel the material of the nearest source triangle instead of a sampled colour: a .glb gets one primitive of block faces per material, a .vox or world one swatch per material, keeping emissive, glass and metal")
+	fs.Float64Var(&bevel, "bevel", 0, "with -keep-materials, inset each block face of a .glb by this `factor` of the voxel, from 0 to 0.2, for stylized seams between blocks")
 	fs.StringVar(&outPath, "o", "", "output `file`: voxel art .glb, a MagicaVoxel .vox of the voxels and a palette of at most 255 colours, or an NSGo Game voxel world .voxel.yaml with one block type per colour (default out/<name>-voxel.glb)")
 	fs.IntVar(&chunkSize, "chunk-size", voxel.DefaultChunkSize, fmt.Sprintf("a .voxel.yaml world's chunk edge in blocks `N`, a power of two from %d to %d", voxel.MinChunkSize, voxel.MaxChunkSize))
-	fs.Float64Var(&voxelSize, "voxel-size", 0, "a .voxel.yaml world's block edge in world `units` (default a mesh's voxel cell in metres, 1 for a .vox)")
+	fs.Float64Var(&voxelSize, "voxel-size", 0, "voxel edge in world `units`: for a .glb or .vox, the voxel cell in metres, overriding -res; for a .voxel.yaml world, its block edge (default a mesh's voxel cell in metres, 1 for a .vox)")
 	fs.StringVar(&materialBy, "material-by", string(voxworld.ByColor), "how a .voxel.yaml world's blocks share a materialId: `color` gives each block its own, kind one per MagicaVoxel material type (diffuse 1, metal 2, glass 3, emit 4)")
 	fs.StringVar(&nonSolid, "nonsolid", "", "comma-separated `#rrggbb` colours whose .voxel.yaml blocks are nonSolid, out of collision and default raycasts")
 	fs.StringVar(&matDir, "materials", "", "`dir` for a .voxel.yaml world's NSGo material files, <materialId>.material.yaml each (default <world>.materials beside the world)")
@@ -105,11 +114,29 @@ func defineVoxelize(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		if isVox && bakedAO {
 			return clicore.Usagef("-baked-ao shades the .glb's vertex colours; a .vox keeps each voxel's own colour")
 		}
+		if math.IsNaN(bevel) || math.IsInf(bevel, 0) || bevel < 0 || bevel > 0.2 {
+			return clicore.Usagef("-bevel must be from 0 to 0.2, got %v", bevel)
+		}
+		if keepMat {
+			for _, f := range []string{"greedy", "palette", "baked-ao"} {
+				if set[f] {
+					return clicore.Usagef("-%s works on sampled colours; -keep-materials writes each voxel's source material", f)
+				}
+			}
+			if bevel > 0 && (isVox || isWorld) {
+				return clicore.Usagef("-bevel insets the .glb's block faces; -o %s holds whole voxels", outPath)
+			}
+		} else if set["bevel"] {
+			return clicore.Usagef("-bevel insets the block faces of -keep-materials")
+		}
 		if isWorld {
 			return voxelizeWorld(a, set, inPath, outPath, jsonOut, worldFlags{
-				chunkSize: chunkSize, voxelSize: voxelSize, materialBy: materialBy, nonSolid: nonSolid, matDir: matDir,
+				chunkSize: chunkSize, voxelSize: voxelSize, materialBy: materialBy, nonSolid: nonSolid, matDir: matDir, keepMaterials: keepMat,
 				mesh: authormeshcolorbake.VoxelizeOptions{Resolution: res, Solid: solid, Greedy: greedy, Palette: palette, Name: stem + "_voxels"},
 			})
+		}
+		if !(voxelSize >= 0) || math.IsInf(voxelSize, 0) {
+			return clicore.Usagef("-voxel-size must be a positive number of metres, got %v", voxelSize)
 		}
 		for _, f := range worldOnlyFlags {
 			if set[f] {
@@ -133,8 +160,13 @@ func defineVoxelize(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			return a.FinishReport(jsonOut, &rep, &rep.JSONResult, nil)
 		}
 
+		if keepMat {
+			return voxelizeBlocks(a, sc, &rep, isVox, jsonOut, authormeshweld.MeshVoxelOptions{Resolution: res, VoxelSize: voxelSize, Solid: solid, Bevel: bevel, KeepMaterials: true})
+		}
+
 		vres, err := authormeshcolorbake.VoxelizeScene(sc, authormeshcolorbake.VoxelizeOptions{
 			Resolution: res,
+			Cell:       voxelSize,
 			Solid:      solid,
 			Greedy:     greedy,
 			Palette:    palette,
@@ -179,23 +211,58 @@ func defineVoxelize(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 // worldExt is the suffix of an NSGo Game voxel world file.
 const worldExt = ".voxel.yaml"
 
-var worldOnlyFlags = []string{"chunk-size", "voxel-size", "material-by", "nonsolid", "materials"}
+var worldOnlyFlags = []string{"chunk-size", "material-by", "nonsolid", "materials"}
 
 type worldFlags struct {
-	chunkSize  int
-	voxelSize  float64
-	materialBy string
-	nonSolid   string
-	matDir     string
-	mesh       authormeshcolorbake.VoxelizeOptions
+	chunkSize     int
+	voxelSize     float64
+	materialBy    string
+	nonSolid      string
+	matDir        string
+	keepMaterials bool
+	mesh          authormeshcolorbake.VoxelizeOptions
+}
+
+// voxelizeBlocks writes the block hull of a mesh voxelized with -keep-materials: a .glb of its exposed block faces, one primitive per source material, or a .vox of its voxels, one swatch per material.
+func voxelizeBlocks(a *cliassemble2.App, sc *sceneclothedit1.Scene, rep *VoxelizeCommandResult, isVox, jsonOut bool, opts authormeshweld.MeshVoxelOptions) error {
+	brep, grid, err := authormeshweld.VoxelMeshBuiltGrid(sc.Built, opts)
+	if err != nil {
+		return err
+	}
+	var data []byte
+	if isVox {
+		var vrep voxwrite.Report
+		if data, vrep, err = voxwrite.Encode(grid); err != nil {
+			return err
+		}
+		rep.Vox = &vrep
+	} else if data, _, err = sceneexportglb.ExportGLB(sc.Built, nil); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(rep.Output), 0o755); err != nil {
+		return err
+	}
+	if err := mediaexr.WriteFile(rep.Output, data); err != nil {
+		return err
+	}
+	rep.Bytes = len(data)
+	rep.Blocks = &brep
+	return a.FinishReport(jsonOut, rep, &rep.JSONResult, func(w io.Writer) {
+		fmt.Fprintf(w, "voxelize %s: %d voxels (%dx%dx%d, cell %.4g m), %d block faces, %d culled, tris %d->%d\n",
+			rep.Output, brep.VoxelsOccupied, brep.GridX, brep.GridY, brep.GridZ, brep.VoxelSize,
+			brep.FacesEmitted, brep.InternalFacesCulled, brep.TrianglesBefore, brep.TrianglesAfter)
+		if v := rep.Vox; v != nil {
+			fmt.Fprintf(w, "  .vox: %d models, %d palette entries, %d materials\n", v.Models, v.Palette, v.Materials)
+		}
+	})
 }
 
 // voxelizeWorld writes the voxels of a mesh, or of a .vox file cell for cell, as an NSGo Game voxel world and its material files.
 func voxelizeWorld(a *cliassemble2.App, set map[string]bool, inPath, outPath string, jsonOut bool, f worldFlags) error {
 	isVoxIn := strings.EqualFold(filepath.Ext(inPath), ".vox")
 	switch {
-	case isVoxIn && (set["res"] || set["solid"] || set["greedy"] || set["palette"] || set["baked-ao"]):
-		return clicore.Usagef("a .vox file becomes a world voxel for voxel; -res, -solid, -greedy, -palette and -baked-ao voxelize a mesh")
+	case isVoxIn && (set["res"] || set["solid"] || set["greedy"] || set["palette"] || set["baked-ao"] || set["keep-materials"]):
+		return clicore.Usagef("a .vox file becomes a world voxel for voxel; -res, -solid, -greedy, -palette, -baked-ao and -keep-materials voxelize a mesh")
 	case set["baked-ao"]:
 		return clicore.Usagef("-baked-ao shades the .glb's vertex colours; a world's blocks keep their own colour and the game lights them")
 	case !voxel.ValidChunkSize(f.chunkSize):
@@ -255,14 +322,26 @@ func voxelizeWorld(a *cliassemble2.App, set map[string]bool, inPath, outPath str
 		if diag.HasErrors(rep.Diagnostics) || sc == nil || sc.Built == nil {
 			return a.FinishReport(jsonOut, &rep, &rep.JSONResult, nil)
 		}
-		vres, err := authormeshcolorbake.VoxelizeScene(sc, f.mesh)
-		if err != nil {
-			return err
-		}
-		rep.VoxelizeReport = &vres.Report
-		grid = vres.VoxGrid()
-		if voxelSize == 0 {
-			voxelSize = float32(vres.Report.VoxelSize)
+		if f.keepMaterials {
+			brep, g, err := authormeshweld.VoxelMeshBuiltGrid(sc.Built, authormeshweld.MeshVoxelOptions{Resolution: f.mesh.Resolution, Solid: f.mesh.Solid, KeepMaterials: true})
+			if err != nil {
+				return err
+			}
+			rep.Blocks = &brep
+			grid = g
+			if voxelSize == 0 {
+				voxelSize = float32(brep.VoxelSize)
+			}
+		} else {
+			vres, err := authormeshcolorbake.VoxelizeScene(sc, f.mesh)
+			if err != nil {
+				return err
+			}
+			rep.VoxelizeReport = &vres.Report
+			grid = vres.VoxGrid()
+			if voxelSize == 0 {
+				voxelSize = float32(vres.Report.VoxelSize)
+			}
 		}
 	}
 

@@ -53,6 +53,7 @@ func CurveFormat() (*formspec.Format, error) {
 			"CurveMeshSpec.color":           {Default: "'" + DefaultCurveColor + "'"},
 			"CurveMeshSpec.roughness":       {Default: num(DefaultCurveRoughness), Doc: "0..1"},
 			"CurveMeshSpec.metallic":        {Doc: "0..1"},
+			"CurveMeshSpec.material":        {Doc: "material name written to the mesh; default unnamed"},
 			"CurveMeshSpec.profileClosed":   {Doc: "custom; default with 3 or more points"},
 			"CurveMeshSpec.profilePoints":   {Unit: "m", Doc: "custom cross-section [x, y], at least 2"},
 			"CurveMeshSpec.points":          {Required: true, Doc: "at least 2: [x, y, z] or a mapping"},
