@@ -1,4 +1,4 @@
-# Builds testdata/deform/deform2_<suffix>.blend, objects running the deform modifiers of the second deform set (Wave, hooks and warps aimed at bones, custom falloff curves, and the rest as they are added); deform2_<suffix>.json, where Blender moves every vertex of each mesh object, in the object's own space and vertex order, and of each shape-keyed one with a key at full value; and deform2_<suffix>.glb, Blender's glTF export with modifiers applied, so the evaluators and the importer can be held to Blender's.
+# Builds testdata/deform/deform2_<suffix>.blend, objects running the deform modifiers of the second deform set (Wave, hooks and warps aimed at bones, custom falloff curves, Corrective and Laplacian Smooth, and the rest as they are added); deform2_<suffix>.json, where Blender moves every vertex of each mesh object, in the object's own space and vertex order, and of each shape-keyed one with a key at full value; and deform2_<suffix>.glb, Blender's glTF export with modifiers applied, so the evaluators and the importer can be held to Blender's.
 #
 #   timeout 120 Blender -b --factory-startup --python make_deform2_fixtures.py -- <testdata dir>/deform <suffix>
 import bmesh
@@ -151,6 +151,82 @@ def build_bones():
     falloff_curve(m, [(0, 0), (0.5, 0.9), (1, 1)])
 
 
+def bumpy(i, x, y):
+    # A deterministic bump field with per-vertex jitter, so smoothing has something to remove.
+    return 0.25 * math.sin(2 * x) * math.cos(1.5 * y) + 0.06 * math.sin(i * 12.9898)
+
+
+def mixed_mesh(name, n=6, size=3.0):
+    # A grid of quads with two cells split into triangles and two merged into a hexagon, every vertex jittered.
+    verts, faces = [], []
+    for j in range(n + 1):
+        for i in range(n + 1):
+            x, y = size * i / n - size / 2, size * j / n - size / 2
+            k = j * (n + 1) + i
+            inner = 0 < i < n and 0 < j < n
+            verts.append((x + inner * 0.08 * math.sin(k * 3.1), y + inner * 0.08 * math.cos(k * 1.7), bumpy(k, x, y)))
+    for j in range(n):
+        for i in range(n):
+            a = j * (n + 1) + i
+            b, c, d = a + 1, a + n + 2, a + n + 1
+            if (i, j) in ((1, 1), (4, 2)):
+                faces += [(a, b, c), (a, c, d)]
+            elif (i, j) == (2, 3):
+                faces.append((a, b, b + 1, c + 1, c, d))
+            elif (i, j) != (3, 3):
+                faces.append((a, b, c, d))
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(verts, [], faces)
+    return me
+
+
+def build_smoothing():
+    ob = link(bpy.data.objects.new("CorrectiveOrco", grid_mesh("CorrectiveOrcoMesh", 10, 3.0)))
+    ob.location = (0, -16, 0)
+    for v in ob.data.vertices:
+        v.co.z = bumpy(v.index, v.co.x, v.co.y)
+    ob.shape_key_add(name="Basis")
+    k = ob.shape_key_add(name="Lift")
+    k.value = 0.0
+    for i, p in enumerate(k.data):
+        p.co.z += 0.3 * math.cos(p.co.x * 2)
+    ramp_group(ob, "Soft", 1, -1.5, 1.5)
+    m = ob.modifiers.new("Bend", "SIMPLE_DEFORM")
+    m.deform_method, m.deform_axis, m.angle = "BEND", "Z", 1.1
+    m = ob.modifiers.new("Corrective", "CORRECTIVE_SMOOTH")
+    m.iterations, m.factor, m.scale, m.vertex_group = 4, 0.5, 0.9, "Soft"
+
+    ob = link(bpy.data.objects.new("CorrectiveBind", grid_mesh("CorrectiveBindMesh", 10, 3.0)))
+    ob.location = (4, -16, 0)
+    for v in ob.data.vertices:
+        v.co.z = bumpy(v.index + 7, v.co.x, v.co.y)
+    tw = ob.modifiers.new("Twist", "SIMPLE_DEFORM")
+    tw.deform_method, tw.deform_axis, tw.angle = "TWIST", "X", 0.6
+    m = ob.modifiers.new("Corrective", "CORRECTIVE_SMOOTH")
+    m.rest_source, m.smooth_type, m.use_pin_boundary, m.iterations, m.factor = "BIND", "LENGTH_WEIGHTED", True, 6, 0.45
+    with bpy.context.temp_override(object=ob, active_object=ob):
+        bpy.ops.object.correctivesmooth_bind(modifier="Corrective")
+    tw.angle = 1.3
+
+    ob = link(bpy.data.objects.new("CorrectiveOnly", mixed_mesh("CorrectiveOnlyMesh")))
+    ob.location = (8, -16, 0)
+    m = ob.modifiers.new("Corrective", "CORRECTIVE_SMOOTH")
+    m.use_only_smooth, m.iterations, m.factor = True, 3, 0.6
+
+    ob = link(bpy.data.objects.new("LaplacianClosed", cube_mesh("LaplacianClosedMesh", (1.4, 1, 0.8), 3)))
+    ob.location = (0, -20, 0)
+    for v in ob.data.vertices:
+        v.co *= 1 + 0.08 * math.sin(v.index * 12.9898)
+    ramp_group(ob, "Keep", 0, -0.7, 0.7)
+    m = ob.modifiers.new("Laplacian", "LAPLACIANSMOOTH")
+    m.iterations, m.lambda_factor, m.use_y, m.vertex_group, m.invert_vertex_group = 3, 0.4, False, "Keep", True
+
+    ob = link(bpy.data.objects.new("LaplacianOpen", mixed_mesh("LaplacianOpenMesh")))
+    ob.location = (4, -20, 0)
+    m = ob.modifiers.new("Laplacian", "LAPLACIANSMOOTH")
+    m.iterations, m.lambda_factor, m.lambda_border, m.use_normalized, m.use_volume_preserve = 2, 0.05, 0.3, False, False
+
+
 def deformed(ob):
     deps = bpy.context.evaluated_depsgraph_get()
     ev = ob.evaluated_get(deps)
@@ -177,6 +253,7 @@ def keyed():
 
 build_wave()
 build_bones()
+build_smoothing()
 # The wave modifiers run at the frame the file is saved on.
 scene.frame_set(9)
 bpy.context.view_layer.update()
