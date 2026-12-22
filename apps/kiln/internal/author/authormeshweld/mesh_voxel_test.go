@@ -219,10 +219,10 @@ func TestMeshVoxelExplicitVoxelSize(t *testing.T) {
 		t.Fatalf("unexpected report: %+v", rep)
 	}
 
-	// Exceeding 128 cells per axis must fail safely.
+	// Exceeding 256 cells per axis must fail safely.
 	b2 := mvxlMakeUnitCubeBuilt(0, 0, 0, 1, 1, 1)
 	if _, err := VoxelMeshBuilt(b2, MeshVoxelOptions{VoxelSize: 0.001, Solid: true}); err == nil {
-		t.Fatalf("expected error when grid exceeds 128 per axis")
+		t.Fatalf("expected error when grid exceeds 256 per axis")
 	}
 }
 
@@ -332,7 +332,7 @@ func TestMeshVoxelInvalidOptions(t *testing.T) {
 	badOpts := []MeshVoxelOptions{
 		{Resolution: 0},
 		{Resolution: 1},
-		{Resolution: 97},
+		{Resolution: 257},
 		{Resolution: 16, VoxelSize: -0.1},
 		{Resolution: 16, VoxelSize: math.NaN()},
 		{Resolution: 16, VoxelSize: math.Inf(1)},

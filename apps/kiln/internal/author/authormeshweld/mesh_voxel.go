@@ -24,8 +24,8 @@ import (
 const (
 	mvxlDefaultResolution = 16
 	mvxlMinResolution     = 2
-	mvxlMaxResolution     = 96
-	mvxlMaxGridAxis       = 128
+	mvxlMaxResolution     = 256
+	mvxlMaxGridAxis       = 256
 
 	mvxlMinBevel = 0.0
 	mvxlMaxBevel = 0.2
@@ -39,11 +39,11 @@ const (
 // MeshVoxelOptions configures VoxelMeshBuilt and VoxelMeshFile.
 type MeshVoxelOptions struct {
 	// Resolution is the voxel grid division count along the mesh's longest
-	// bounding-box axis (2..96, default 16). Ignored when VoxelSize > 0.
+	// bounding-box axis (2..256, default 16). Ignored when VoxelSize > 0.
 	Resolution int
 	// VoxelSize is an optional explicit cubic voxel edge length in meters
 	// (>= 0, default 0). When > 0 it overrides Resolution; each grid axis is
-	// capped at 128 cells.
+	// capped at 256 cells.
 	VoxelSize float64
 	// Solid fills the enclosed interior volume via Z-column scanline parity so
 	// the output is a solid block hull with no interior cavities (default true).
@@ -154,6 +154,11 @@ func (fb *mvxlFaceBuilder) AddQuad(p0, p1, p2, p3, n [3]float64) {
 func VoxelMeshBuilt(b *scenemodel.Built, opts MeshVoxelOptions) (MeshVoxelReport, error) {
 	rep, _, err := voxelMeshBuilt(b, opts, false)
 	return rep, err
+}
+
+// VoxelMeshBuiltGrid is VoxelMeshBuilt, also returning the voxels, one swatch per material, for a MagicaVoxel .vox file or an NSGo Game voxel world.
+func VoxelMeshBuiltGrid(b *scenemodel.Built, opts MeshVoxelOptions) (MeshVoxelReport, *voxwrite.Grid, error) {
+	return voxelMeshBuilt(b, opts, true)
 }
 
 // voxelMeshBuilt is VoxelMeshBuilt, also returning the voxels for a .vox file when vox is set.

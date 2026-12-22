@@ -94,6 +94,6 @@ func BuildCurvesFromMeshPaths(spec scenescatter.CurveMeshSpec, paths []scenescat
 	}
 	total.ArcLength = scenescatter.Round6(total.ArcLength)
 	out.Path = spec.Name + ".curve.glb"
-	out.MaterialNames = map[uint32]string{1: spec.Name + "_mat"}
+	out.MaterialNames = map[uint32]string{1: scenescatter.CurveMaterialName(spec)}
 	return out, total, nil
 }

@@ -105,6 +105,7 @@ type CurveMeshSpec struct {
 	Color           string              `yaml:"color,omitempty" json:"color,omitempty"`
 	Roughness       *float64            `yaml:"roughness,omitempty" json:"roughness,omitempty"`
 	Metallic        *float64            `yaml:"metallic,omitempty" json:"metallic,omitempty"`
+	Material        string              `yaml:"material,omitempty" json:"material,omitempty"`
 	ProfileClosed   *bool               `yaml:"profileClosed,omitempty" json:"profileClosed,omitempty"`
 	ProfilePoints   [][2]float64        `yaml:"profilePoints,omitempty" json:"profilePoints,omitempty"`
 	Points          []CurveControlPoint `yaml:"points" json:"points"`
@@ -981,4 +982,12 @@ func CVecNormalize(v [3]float64) [3]float64 {
 		return [3]float64{0, 1, 0}
 	}
 	return [3]float64{v[0] / l, v[1] / l, v[2] / l}
+}
+
+// CurveMaterialName is the name a curve's scene gives its material: spec's material, else <name>_mat.
+func CurveMaterialName(spec CurveMeshSpec) string {
+	if spec.Material != "" {
+		return spec.Material
+	}
+	return spec.Name + "_mat"
 }
