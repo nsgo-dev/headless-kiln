@@ -78,7 +78,7 @@ kiln render  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.
 kiln frames  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.cutscene.yaml -loop -size 480x270 -ss 2 -gif
 ```
 
-除 `mcp`、`schema` 和 `spec` 外每个命令都支持 `-json`，并在 stdout 输出恰好一个 JSON 文档（失败时亦然）。运行 `kiln help <命令>` 或查看[命令参考](../../docs/public/en/cli-reference.md)获取完整参数。
+除 `mcp`、`schema` 和 `spec` 外每个命令都支持 `-json`，并在 stdout 输出恰好一个 JSON 文档（失败时亦然）。运行 `kiln help` 查看各用途的核心命令，`kiln help -search "<任务>"` 查找适合某个任务的命令，`kiln help <命令>` 或[命令参考](../../docs/public/en/cli-reference.md)查看完整参数。
 
 | 命令 | 用途 |
 | --- | --- |

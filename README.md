@@ -78,7 +78,7 @@ kiln render  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.
 kiln frames  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.cutscene.yaml -loop -size 480x270 -ss 2 -gif
 ```
 
-Every command but `mcp`, `schema` and `spec` accepts `-json` and prints exactly one JSON document to stdout, including on failure. Run `kiln help <command>` or see the [Command reference](docs/public/en/cli-reference.md) for all flags.
+Every command but `mcp`, `schema` and `spec` accepts `-json` and prints exactly one JSON document to stdout, including on failure. Run `kiln help` for the core commands of each purpose, `kiln help -search "<task>"` for the commands that fit a task, and `kiln help <command>` or the [Command reference](docs/public/en/cli-reference.md) for all flags.
 
 | Command | Purpose |
 | --- | --- |
