@@ -5,6 +5,7 @@ package blend
 import (
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"math"
 	"slices"
 
@@ -23,8 +24,8 @@ const (
 	weightStep   = 9
 )
 
-// weightFalloff maps a weight in [0, 1] through a falloff, as the Vertex Weight modifiers do; curve is the custom curve.
-func weightFalloff(kind int64, w float64, curve *blendfunc.CurveMapping) (float64, error) {
+// weightFalloff maps a weight in [0, 1] through a falloff, as the Vertex Weight modifiers do; curve is the custom curve and random the vertex's random number in [0, 1), which the random falloff multiplies the weight by.
+func weightFalloff(kind int64, w float64, curve *blendfunc.CurveMapping, random float64) (float64, error) {
 	switch kind {
 	case weightLinear:
 		return w, nil
@@ -47,9 +48,20 @@ func weightFalloff(kind int64, w float64, curve *blendfunc.CurveMapping) (float6
 		}
 		return 0, nil
 	case weightRandom:
-		return 0, errors.New("the random falloff is not evaluated")
+		return w * random, nil
 	}
 	return 0, fmt.Errorf("falloff type %d is not evaluated", kind)
+}
+
+// vertexRandom returns a random number in [0, 1) for vertex v of the object named name, the same on every evaluation. Blender draws the random falloff's numbers from a generator seeded per object whose sequence is not reproduced here; these are uniform over the same range, so a random falloff keeps its distribution but not Blender's values.
+func vertexRandom(name string, v int) float64 {
+	h := fnv.New64a()
+	h.Write([]byte(name))
+	x := h.Sum64() + uint64(v)*0x9e3779b97f4a7c15
+	x = (x ^ x>>30) * 0xbf58476d1ce4e5b9
+	x = (x ^ x>>27) * 0x94d049bb133111eb
+	x ^= x >> 31
+	return float64(x>>11) / (1 << 53)
 }
 
 // curveMappingOf reads a CurveMapping's first curve.
@@ -124,13 +136,21 @@ func (m *Mesh) withWeights(t weightTable) *Mesh {
 	return &out
 }
 
-// weightMask returns each vertex's influence: the constant times its weight in the mask group (inverted or not), or the constant alone without one. A texture mask is an error.
-func weightMask(o *Object, m *Mesh, v Value, invert bool) ([]float64, error) {
-	if v.Ptr("mask_texture") != 0 {
-		return nil, errors.New("a texture influence is not evaluated")
-	}
+// weightMask returns each vertex's influence: the constant times its value of the mask texture when there is one, otherwise times its weight in the mask group (inverted or not), or the constant alone without either. The group is ignored when there is a texture.
+func weightMask(o *Object, m *Mesh, md Modifier, invert bool) ([]float64, error) {
+	v := md.Value
 	c := v.Float("mask_constant")
 	out := make([]float64, len(m.Positions))
+	if v.Ptr("mask_texture") != 0 {
+		tex, err := textureInfluence(o, m, md)
+		if err != nil {
+			return nil, err
+		}
+		for i, x := range tex {
+			out[i] = c * x
+		}
+		return out, nil
+	}
 	w, _, ok := groupMembers(o, m, v.String("mask_defgrp_name"))
 	for i := range out {
 		out[i] = c
@@ -180,7 +200,7 @@ func weightEditModifier(o *Object, m *Mesh, md Modifier) (*Mesh, error) {
 		return m, nil
 	}
 	flags := v.Int("edit_flags")
-	mask, err := weightMask(o, m, v, flags&weightEditInvertMask != 0)
+	mask, err := weightMask(o, m, md, flags&weightEditInvertMask != 0)
 	if err != nil {
 		return nil, err
 	}
@@ -196,7 +216,7 @@ func weightEditModifier(o *Object, m *Mesh, md Modifier) (*Mesh, error) {
 		if !in[i] {
 			org[i] = def
 		}
-		f, err := weightFalloff(v.Int("falloff_type"), max(0, min(1, org[i])), curve)
+		f, err := weightFalloff(v.Int("falloff_type"), max(0, min(1, org[i])), curve, vertexRandom(o.Name, i))
 		if err != nil {
 			return nil, err
 		}
@@ -247,7 +267,7 @@ const (
 	mixInvertB    = 8
 )
 
-// weightMixModifier combines each chosen vertex's weights in groups A and B (the default weights where it is in neither) by the mix mode, mixes the vertex's A weight towards that by its influence, with Normalize maps the results onto [0, 1] by their least and greatest, and writes them, clamped to [0, 1], to group A. The vertices are all, those in A, in B, in either or in both.
+// weightMixModifier combines each chosen vertex's weights in groups A and B (the default weight for a group it is not in, either one less itself when inverted) by the mix mode, mixes the vertex's A weight (inverted or not) towards that by its influence, with Normalize maps the results onto [0, 1] by their least and greatest, and writes them, clamped to [0, 1], to group A. The vertices are all, those in A, in B, in either or in both.
 func weightMixModifier(o *Object, m *Mesh, md Modifier) (*Mesh, error) {
 	v := md.Value
 	names := groupNames(o, m)
@@ -256,16 +276,13 @@ func weightMixModifier(o *Object, m *Mesh, md Modifier) (*Mesh, error) {
 		return m, nil
 	}
 	flag, mode, set := v.Int("flag"), v.Int("mix_mode"), v.Int("mix_set")
-	if flag&(mixInvertA|mixInvertB) != 0 {
-		return nil, errors.New("inverting group A or B is not evaluated")
-	}
 	if mode < mixSet || mode > mixMax {
 		return nil, fmt.Errorf("mix mode %d is not evaluated", mode)
 	}
 	if set < mixAll || set > mixAnd {
 		return nil, fmt.Errorf("vertex set %d is not evaluated", set)
 	}
-	mask, err := weightMask(o, m, v, flag&mixInvertMask != 0)
+	mask, err := weightMask(o, m, md, flag&mixInvertMask != 0)
 	if err != nil {
 		return nil, err
 	}
@@ -298,6 +315,12 @@ func weightMixModifier(o *Object, m *Mesh, md Modifier) (*Mesh, error) {
 		}
 		if !inB {
 			wb = db
+		}
+		if flag&mixInvertA != 0 {
+			wa = 1 - wa
+		}
+		if flag&mixInvertB != 0 {
+			wb = 1 - wb
 		}
 		a[i] = wa
 		switch mode {
@@ -364,7 +387,7 @@ func weightProximityModifier(o *Object, m *Mesh, md Modifier) (*Mesh, error) {
 		return m, nil
 	}
 	flags, mode := v.Int("proximity_flags"), v.Int("proximity_mode")
-	mask, err := weightMask(o, m, v, flags&proximityInvertMask != 0)
+	mask, err := weightMask(o, m, md, flags&proximityInvertMask != 0)
 	if err != nil {
 		return nil, err
 	}
@@ -402,7 +425,7 @@ func weightProximityModifier(o *Object, m *Mesh, md Modifier) (*Mesh, error) {
 		case d > lo:
 			x = 1
 		}
-		f, err := weightFalloff(v.Int("falloff_type"), max(0, min(1, x)), curve)
+		f, err := weightFalloff(v.Int("falloff_type"), max(0, min(1, x)), curve, vertexRandom(o.Name, i))
 		if err != nil {
 			return nil, err
 		}
