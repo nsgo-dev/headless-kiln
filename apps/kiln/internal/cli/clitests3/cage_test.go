@@ -144,11 +144,59 @@ func TestCageCLIUsageErrors(t *testing.T) {
 		{"cage", "a.glb", "-padding", "-0.01"},
 		{"cage", "a.glb", "-smooth", "-1"},
 		{"cage", "a.glb", "-o", "out.txt"},
+		{"cage", "a.glb", "-max-offset", "-0.5"},
+		{"cage", "a.glb", "-max-offset", "NaN"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer
 		if code := cliassetgraph.Run(args, bytes.NewReader(nil), &stdout, &stderr); code != clicore.ExitUsage {
 			t.Errorf("Run(%v) = %d, want ExitUsage (%d); stderr=%s", args, code, clicore.ExitUsage, stderr.String())
 		}
+	}
+}
+
+// TestCageCLIRelativeAndMaxOffset covers the flags kiln cage took over from kiln meshcage: -relative reads -offset as a fraction of the low-poly diagonal, and -max-offset caps the auto-fitted offsets.
+func TestCageCLIRelativeAndMaxOffset(t *testing.T) {
+	dir := t.TempDir()
+	lowPath := filepath.Join(dir, "low.glb")
+	highPath := filepath.Join(dir, "high.glb")
+	clitest2.WriteTransformedTestGLB(t, lowPath, "low",
+		makeCLIBoxMeshWithUVs(math3d.Vec3{X: -0.5, Y: -0.5, Z: -0.5}, math3d.Vec3{X: 0.5, Y: 0.5, Z: 0.5}),
+		math3d.TransformIdentity(),
+	)
+	clitest2.WriteTransformedTestGLB(t, highPath, "high",
+		makeCLIBoxMeshWithUVs(math3d.Vec3{X: -0.62, Y: -0.62, Z: -0.62}, math3d.Vec3{X: 0.62, Y: 0.62, Z: 0.62}),
+		math3d.TransformIdentity(),
+	)
+
+	run := func(args ...string) cliassetgraph.CageResult {
+		t.Helper()
+		var stdout, stderr bytes.Buffer
+		args = append([]string{"cage", lowPath, "-json"}, args...)
+		if code := cliassetgraph.Run(args, bytes.NewReader(nil), &stdout, &stderr); code != clicore.ExitOK {
+			t.Fatalf("kiln %v failed (%d): stderr=%s stdout=%s", args, code, stderr.String(), stdout.String())
+		}
+		var doc cliassetgraph.CageResult
+		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+			t.Fatalf("unmarshal cage JSON: %v\n%s", err, stdout.String())
+		}
+		return doc
+	}
+
+	rel := run("-offset", "0.1", "-relative", "-o", filepath.Join(dir, "rel.glb"))
+	if want := 0.1 * math.Sqrt(3); math.Abs(rel.MinOffset-want) > 1e-6 || math.Abs(rel.MaxOffset-want) > 1e-6 {
+		t.Fatalf("-relative offsets = [%g, %g], want %g", rel.MinOffset, rel.MaxOffset, want)
+	}
+
+	fit := run("-high", highPath, "-padding", "0.01", "-o", filepath.Join(dir, "fit.glb"))
+	if fit.MaxOffset <= 0.1 {
+		t.Fatalf("auto-fit max offset = %g, want > 0.1", fit.MaxOffset)
+	}
+	capped := run("-high", highPath, "-padding", "0.01", "-max-offset", "0.05", "-o", filepath.Join(dir, "capped.glb"))
+	if capped.MaxOffset > 0.05+1e-9 {
+		t.Fatalf("-max-offset 0.05 max offset = %g", capped.MaxOffset)
+	}
+	if capped.EnclosedHighVertsPct == nil || *capped.EnclosedHighVertsPct >= *fit.EnclosedHighVertsPct {
+		t.Fatalf("capped cage encloses %v%% of the high-poly vertices, want fewer than the uncapped %v%%", capped.EnclosedHighVertsPct, *fit.EnclosedHighVertsPct)
 	}
 }

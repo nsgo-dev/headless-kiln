@@ -34,6 +34,10 @@ type BakeCageOptions struct {
 	Smooth int
 	// SmoothSet distinguishes an explicit Smooth of 0 from the default.
 	SmoothSet bool
+	// Relative multiplies Offset by the bounding-box diagonal of the low-poly mesh, so Offset is a fraction of the model's size.
+	Relative bool
+	// MaxOffset caps every vertex's extrusion distance in metres after fitting and smoothing; 0 leaves it unlimited.
+	MaxOffset float64
 }
 
 // BakeCageReport summarizes a generated baking cage mesh.
@@ -45,6 +49,8 @@ type BakeCageReport struct {
 	MaxOffset            float64  `json:"maxOffset"`
 	MeanOffset           float64  `json:"meanOffset"`
 	EnclosedHighVertsPct *float64 `json:"enclosedHighVertsPct,omitempty"`
+	// LODVertices counts the vertices of the parts' coarser detail levels, which follow the cage of the finest level.
+	LODVertices int `json:"lodVertices,omitempty"`
 }
 
 // DefaultBakeCagePadding is the default safety margin in metres added when auto-fitting to a high-poly mesh.
@@ -54,6 +60,7 @@ const DefaultBakeCagePadding = 0.005
 const DefaultBakeCageSmooth = 2
 
 type cagePartRef struct {
+	d      *scenemodel.Drawable
 	part   *scenemodel.Part
 	pl     bakePlacement
 	detNeg bool
@@ -80,6 +87,9 @@ func BuildBakeCage(low *scenemodel.Built, opts BakeCageOptions) (BakeCageReport,
 	if opts.Smooth < 0 {
 		return BakeCageReport{}, fmt.Errorf("cage: smooth passes must be non-negative, got %d", opts.Smooth)
 	}
+	if math.IsNaN(opts.MaxOffset) || math.IsInf(opts.MaxOffset, 0) || opts.MaxOffset < 0 {
+		return BakeCageReport{}, fmt.Errorf("cage: max offset must be finite and non-negative, got %v", opts.MaxOffset)
+	}
 
 	padding := opts.Padding
 	if !opts.PaddingSet && padding == 0 {
@@ -104,6 +114,7 @@ func BuildBakeCage(low *scenemodel.Built, opts BakeCageOptions) (BakeCageReport,
 			}
 			pl := NewBakePlacement(d, p, lowJMs)
 			parts = append(parts, cagePartRef{
+				d:      d,
 				part:   p,
 				pl:     pl,
 				detNeg: Mat4LinearDet(pl.World) < 0,
@@ -142,6 +153,10 @@ func BuildBakeCage(low *scenemodel.Built, opts BakeCageOptions) (BakeCageReport,
 	diagLen := math.Sqrt(scenecore3.Dot3(diagVec, diagVec))
 	if diagLen < 1e-6 {
 		diagLen = 1e-4
+	}
+	offset := opts.Offset
+	if opts.Relative {
+		offset *= diagLen
 	}
 
 	// Spatially weld coincident vertices in deterministic part/vertex order so hard-edge and
@@ -292,7 +307,7 @@ func BuildBakeCage(low *scenemodel.Built, opts BakeCageOptions) (BakeCageReport,
 	var highVerts [][3]float64
 
 	if opts.High == nil {
-		baseOff := opts.Offset
+		baseOff := offset
 		if baseOff <= 0 {
 			baseOff = 0.02 * diagLen
 		}
@@ -306,7 +321,7 @@ func BuildBakeCage(low *scenemodel.Built, opts BakeCageOptions) (BakeCageReport,
 		}
 		highVerts = hVerts
 
-		floorOff := max(opts.Offset, padding)
+		floorOff := max(offset, padding)
 		for w := range nWelded {
 			reqOffset[w] = floorOff
 		}
@@ -375,7 +390,7 @@ func BuildBakeCage(low *scenemodel.Built, opts BakeCageOptions) (BakeCageReport,
 		// 2. Shoot outward rays from each low-poly welded vertex along weldedNorm against highBVH
 		// to catch high-poly faces passing over a low-poly vertex without nearby high-poly vertices.
 		highBVH := scenecore8.NewSurfaceBVH(highTris)
-		searchMax := max(0.25*diagLen, opts.Offset*2.0)
+		searchMax := max(0.25*diagLen, offset*2.0)
 		for w := range nWelded {
 			orig := weldedPos[w]
 			dir := weldedNorm[w]
@@ -395,6 +410,12 @@ func BuildBakeCage(low *scenemodel.Built, opts BakeCageOptions) (BakeCageReport,
 					reqOffset[w] = req
 				}
 			}
+		}
+	}
+
+	if opts.MaxOffset > 0 {
+		for w := range reqOffset {
+			reqOffset[w] = min(reqOffset[w], opts.MaxOffset)
 		}
 	}
 
@@ -418,6 +439,9 @@ func BuildBakeCage(low *scenemodel.Built, opts BakeCageOptions) (BakeCageReport,
 				smoothed := 0.5*offsets[w] + 0.5*(sum/float64(len(nbrs)))
 				if opts.High != nil && smoothed < reqOffset[w] {
 					smoothed = reqOffset[w]
+				}
+				if opts.MaxOffset > 0 {
+					smoothed = min(smoothed, opts.MaxOffset)
 				}
 				next[w] = smoothed
 			}
@@ -504,6 +528,7 @@ func BuildBakeCage(low *scenemodel.Built, opts BakeCageOptions) (BakeCageReport,
 		MinOffset:      minOff,
 		MaxOffset:      maxOff,
 		MeanOffset:     sumOff / float64(totalVerts),
+		LODVertices:    extrudeCageLODs(parts, lowTris, lowTriMeta, weldedNorm, offsets, lowJMs),
 	}
 
 	// When a high-poly mesh is provided, measure what percentage of its vertices are enclosed by the cage.
@@ -650,4 +675,73 @@ func measureCageEnclosurePct(
 		}
 	}
 	return 100.0 * float64(enclosed) / float64(len(highVerts))
+}
+
+// extrudeCageLODs moves every vertex of the parts' coarser detail levels by the cage of the finest level: the offset and normal interpolated at the closest point of the finest level's surface, so each level's cage matches the finest one wherever they share a surface. It returns the number of level vertices moved.
+func extrudeCageLODs(parts []cagePartRef, lowTris [][3][3]float64, lowTriMeta []cageTriMeta, weldedNorm [][3]float64, offsets []float64, jms map[*scenemodel.Skin][]math3d.Mat4) int {
+	hasLODs := false
+	for _, pr := range parts {
+		if len(pr.part.LODs) > 0 {
+			hasLODs = true
+			break
+		}
+	}
+	if !hasLODs || len(lowTris) == 0 {
+		return 0
+	}
+	lowBVH := scenecore8.NewSurfaceBVH(lowTris)
+	moved := 0
+	for _, pr := range parts {
+		for li := range pr.part.LODs {
+			lod := &pr.part.LODs[li]
+			m := &lod.Mesh
+			if len(m.Positions) == 0 {
+				continue
+			}
+			lp := scenemodel.Part{Mesh: lod.Mesh, Skin: lod.Skin}
+			pl := NewBakePlacement(pr.d, &lp, jms)
+			m.Normals = make([]math3d.Vec3, len(m.Positions))
+			for i, vp := range m.Positions {
+				wm := pl.At(i)
+				wp3 := wm.TransformPoint(vp)
+				wp := [3]float64{float64(wp3.X), float64(wp3.Y), float64(wp3.Z)}
+				n := [3]float64{0, 1, 0}
+				off := 0.0
+				if ti, _ := lowBVH.Closest(wp, nil); ti >= 0 {
+					tri := &lowTris[ti]
+					meta := &lowTriMeta[ti]
+					_, u, v := scenecore4.ClosestPointOnTri(wp, tri[0], tri[1], tri[2])
+					bw := [3]float64{1 - u - v, u, v}
+					var acc [3]float64
+					for k := range 3 {
+						acc = scenecore1.Add3(acc, scenesculpt.Scale3(weldedNorm[meta.wids[k]], bw[k]))
+						off += offsets[meta.wids[k]] * bw[k]
+					}
+					if scenecore3.Dot3(acc, acc) > 1e-24 {
+						n = scenesculpt.Unit3(acc)
+					} else {
+						n = meta.faceN
+					}
+				}
+				cw := scenecore1.Add3(wp, scenesculpt.Scale3(n, off))
+				ln := n
+				if inv, ok := wm.Inverse(); ok {
+					m.Positions[i] = inv.TransformPoint(math3d.Vec3{X: float32(cw[0]), Y: float32(cw[1]), Z: float32(cw[2])})
+					if nm, okN := scenecore1.WorldNormalMatrix(inv); okN {
+						ln = scenesculpt.Unit3(scenecore1.MulMat3Vec(nm, n))
+					}
+				} else {
+					m.Positions[i] = math3d.Vec3{
+						X: float32(float64(vp.X) + n[0]*off),
+						Y: float32(float64(vp.Y) + n[1]*off),
+						Z: float32(float64(vp.Z) + n[2]*off),
+					}
+				}
+				m.Normals[i] = math3d.Vec3{X: float32(ln[0]), Y: float32(ln[1]), Z: float32(ln[2])}
+			}
+			m.Tangents = nil
+			moved += len(m.Positions)
+		}
+	}
+	return moved
 }

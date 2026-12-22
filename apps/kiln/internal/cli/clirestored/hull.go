@@ -22,7 +22,7 @@ import (
 var hullCommand = &cliassemble2.Command{
 	Name:    "hull",
 	Args:    "<model.glb|.gltf|.obj|.stl>",
-	Summary: "Generate tight low-poly physics collision hulls (convex, multi-box, box, capsule or sphere) with game-engine naming and manifest",
+	Summary: "Generate tight low-poly physics collision hulls (convex, multi-box, box, oriented box, capsule, cylinder or sphere) with game-engine naming and manifest",
 	Define:  defineHull,
 }
 
@@ -44,15 +44,19 @@ func defineHull(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		perPart      bool
 		name         string
 		manifestPath string
+		axisStr      string
+		segments     int
 		outPath      string
 		jsonOut      bool
 	)
-	fs.StringVar(&modeStr, "mode", string(authormeshchest.PhysicsHullModeConvex), "collider `mode`: convex (exact 3D QuickHull), boxes (greedy-merged voxel multi-box decomposition), box (single AABB), capsule (tight dominant-axis capsule) or sphere (tight bounding sphere)")
+	fs.StringVar(&modeStr, "mode", string(authormeshchest.PhysicsHullModeConvex), "collider `mode`: convex (exact 3D QuickHull), boxes (greedy-merged voxel multi-box decomposition), box (single AABB), obb (box along the principal axes, with its rotation in the manifest), capsule (tight dominant-axis capsule), cylinder (tight capped cylinder, named UCX_ as a convex mesh) or sphere (tight bounding sphere)")
 	fs.IntVar(&resolution, "resolution", authormeshchest.DefaultPhysicsHullResolution, fmt.Sprintf("voxel grid resolution `N` along the longest axis for boxes mode (%d-%d)", authormeshchest.MinPhysicsHullResolution, authormeshchest.MaxPhysicsHullResolution))
 	fs.IntVar(&maxBoxes, "max-boxes", authormeshchest.DefaultPhysicsHullMaxBoxes, fmt.Sprintf("maximum number of axis-aligned boxes `N` for boxes mode (1-%d)", authormeshchest.MaxPhysicsHullBoxes))
 	fs.Float64Var(&margin, "margin", 0, "physics skin margin in `metres` (>= 0) inflating colliders outward")
 	fs.BoolVar(&perPart, "per-part", false, "generate separate colliders per disconnected mesh part")
 	fs.StringVar(&name, "name", authormeshchest.DefaultPhysicsHullName, "base `name` for exported glTF collider nodes (e.g. UCX_<name>_00, UBX_<name>_00, UCP_<name>_00, USP_<name>_00)")
+	fs.StringVar(&axisStr, "axis", "auto", "`axis` of capsule and cylinder colliders: auto (the tightest of X, Y, Z and the principal axis), x, y or z")
+	fs.IntVar(&segments, "segments", 0, fmt.Sprintf("radial `segments` of sphere, capsule and cylinder colliders (%d-%d; 0 keeps an icosphere for spheres and %d for capsules and cylinders)", authormeshchest.MinPhysicsHullSegments, authormeshchest.MaxPhysicsHullSegments, authormeshchest.DefaultPhysicsHullSegments))
 	fs.StringVar(&manifestPath, "manifest", "", "optional output engine-ready collider manifest JSON `file` (e.g. colliders.json)")
 	fs.StringVar(&outPath, "o", "", "output multi-node collider `.glb` `file` (default out/<name>-hull.glb)")
 	fs.BoolVar(&jsonOut, "json", false, "write one JSON document to stdout, also on failure")
@@ -73,6 +77,19 @@ func defineHull(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		}
 		if math.IsNaN(margin) || math.IsInf(margin, 0) || margin < 0 {
 			return clicore.Usagef("-margin must be >= 0, got %v", margin)
+		}
+		axis, err := authormeshchest.ParsePhysicsHullAxis(axisStr)
+		if err != nil {
+			return clicore.Usagef("-axis: %v", err)
+		}
+		if axis != "auto" && mode != authormeshchest.PhysicsHullModeCapsule && mode != authormeshchest.PhysicsHullModeCylinder {
+			return clicore.Usagef("-axis applies to -mode capsule or cylinder, not %s", mode)
+		}
+		if segments != 0 && (segments < authormeshchest.MinPhysicsHullSegments || segments > authormeshchest.MaxPhysicsHullSegments) {
+			return clicore.Usagef("-segments must be between %d and %d, got %d", authormeshchest.MinPhysicsHullSegments, authormeshchest.MaxPhysicsHullSegments, segments)
+		}
+		if segments != 0 && mode != authormeshchest.PhysicsHullModeSphere && mode != authormeshchest.PhysicsHullModeCapsule && mode != authormeshchest.PhysicsHullModeCylinder {
+			return clicore.Usagef("-segments applies to -mode sphere, capsule or cylinder, not %s", mode)
 		}
 
 		inPath := args[0]
@@ -111,6 +128,8 @@ func defineHull(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			Margin:     margin,
 			PerPart:    perPart,
 			Name:       name,
+			Axis:       axis,
+			Segments:   segments,
 		})
 		if err != nil {
 			return err
@@ -145,8 +164,8 @@ func defineHull(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		rep.PhysicsHullReport = res.Report
 		return a.FinishReport(jsonOut, &rep, &rep.JSONResult, func(w io.Writer) {
 			r := res.Report
-			fmt.Fprintf(w, "hull %s: %d collider(s), %d input tris -> %d collider tris, volume %.4g\n",
-				r.Mode, r.HullsCount, r.InputTriangles, r.ColliderTriangles, r.ColliderVolume)
+			fmt.Fprintf(w, "hull %s: %d collider(s), %d input tris -> %d collider tris, volume %.4g, tightness %.3f\n",
+				r.Mode, r.HullsCount, r.InputTriangles, r.ColliderTriangles, r.ColliderVolume, r.Tightness)
 			tw := tabwriter.NewWriter(w, 0, 2, 2, ' ', 0)
 			fmt.Fprintln(tw, "NAME\tTYPE\tVERTS\tTRIS\tVOLUME")
 			for _, h := range r.Hulls {

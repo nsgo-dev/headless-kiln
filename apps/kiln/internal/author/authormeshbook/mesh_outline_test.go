@@ -396,7 +396,7 @@ func TestMeshOutlineInvalidOptions(t *testing.T) {
 		}
 	}
 
-	badColors := []string{"", "141418", "#123", "#12345", "#1234567", "#zzzzzz", "red"}
+	badColors := []string{"", "14141", "#123", "#12345", "#1234567", "#zzzzzz", "red"}
 	for _, col := range badColors {
 		opts := DefaultMeshOutlineOptions()
 		opts.Color = col
@@ -410,5 +410,88 @@ func TestMeshOutlineInvalidOptions(t *testing.T) {
 	}
 	if _, err := OutlineMeshGLB("in.glb", "", DefaultMeshOutlineOptions()); err == nil {
 		t.Fatalf("expected error for empty output path")
+	}
+}
+
+// moutJitterCubeFaces moves the four vertices of face f of a hard-edged cube by f*step on every axis, so the split corners of neighbouring faces no longer coincide exactly.
+func moutJitterCubeFaces(b *scenemodel.Built, step float32) {
+	m := &b.Drawables[0].Parts[0].Mesh
+	for i := range m.Positions {
+		d := float32(i/4) * step
+		m.Positions[i].X += d
+		m.Positions[i].Y += d
+		m.Positions[i].Z += d
+	}
+}
+
+// moutMaxCornerSpread returns the largest distance between the extruded outline vertices of split vertices whose original positions round to the same corner at 1 mm.
+func moutMaxCornerSpread(orig []math3d.Vec3, out []math3d.Vec3) float64 {
+	groups := map[[3]int64][]math3d.Vec3{}
+	for i, p := range orig {
+		k := [3]int64{int64(math.Round(float64(p.X) * 1e3)), int64(math.Round(float64(p.Y) * 1e3)), int64(math.Round(float64(p.Z) * 1e3))}
+		groups[k] = append(groups[k], out[i])
+	}
+	spread := 0.0
+	for _, g := range groups {
+		for _, a := range g {
+			for _, c := range g {
+				dx, dy, dz := float64(a.X-c.X), float64(a.Y-c.Y), float64(a.Z-c.Z)
+				spread = max(spread, math.Sqrt(dx*dx+dy*dy+dz*dz))
+			}
+		}
+	}
+	return spread
+}
+
+func TestMeshOutlineWeldTolJoinsNearCoincidentCorners(t *testing.T) {
+	run := func(weldTol float64) float64 {
+		t.Helper()
+		b := moutBuildHardEdgedUnitCube()
+		moutJitterCubeFaces(b, 2e-5)
+		orig := append([]math3d.Vec3(nil), b.Drawables[0].Parts[0].Mesh.Positions...)
+		opts := DefaultMeshOutlineOptions()
+		opts.Thickness = 0.06
+		opts.WeldTol = weldTol
+		if _, err := OutlineMeshBuilt(b, opts); err != nil {
+			t.Fatalf("OutlineMeshBuilt(weldTol=%v): %v", weldTol, err)
+		}
+		return moutMaxCornerSpread(orig, b.Drawables[0].Parts[1].Mesh.Positions)
+	}
+	if spread := run(0); spread < 0.01 {
+		t.Fatalf("default weld tolerance spread = %v, want corners cracked open by the 1e-4 jitter", spread)
+	}
+	if spread := run(1e-3); spread > 2e-4 {
+		t.Fatalf("weld tolerance 1e-3 spread = %v, want corners closed", spread)
+	}
+}
+
+func TestMeshOutlineDefaultWeldTolMatchesZero(t *testing.T) {
+	outline := func(weldTol float64) []math3d.Vec3 {
+		b := moutBuildHardEdgedUnitCube()
+		opts := DefaultMeshOutlineOptions()
+		opts.WeldTol = weldTol
+		if _, err := OutlineMeshBuilt(b, opts); err != nil {
+			t.Fatalf("OutlineMeshBuilt: %v", err)
+		}
+		return b.Drawables[0].Parts[1].Mesh.Positions
+	}
+	a, c := outline(0), outline(DefaultMeshOutlineWeldTol)
+	for i := range a {
+		if a[i] != c[i] {
+			t.Fatalf("vertex %d: weld-tol 0 gives %v, default gives %v", i, a[i], c[i])
+		}
+	}
+}
+
+func TestMeshOutlineColorWithoutHash(t *testing.T) {
+	canon, lin, err := moutParseHexColor("1A1A24")
+	if err != nil || canon != "#1a1a24" {
+		t.Fatalf("moutParseHexColor(1A1A24) = %q, %v", canon, err)
+	}
+	if _, want, _ := moutParseHexColor("#1a1a24"); lin != want {
+		t.Fatalf("colour without # = %v, want %v", lin, want)
+	}
+	if _, _, err := moutParseHexColor("black"); err == nil {
+		t.Fatal("moutParseHexColor(black) succeeded")
 	}
 }

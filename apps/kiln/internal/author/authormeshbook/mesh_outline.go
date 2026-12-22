@@ -25,7 +25,9 @@ const (
 	moutDefaultColor     = "#141418"
 	moutDefaultMaterial  = "outline"
 	moutWeldScale        = 1e5
-	moutEps              = 1e-12
+	// DefaultMeshOutlineWeldTol is the default spatial weld tolerance in metres that joins coincident vertices before smooth normals are averaged.
+	DefaultMeshOutlineWeldTol = 1.0 / moutWeldScale
+	moutEps                   = 1e-12
 )
 
 // MeshOutlineOptions configures OutlineMeshBuilt and OutlineMeshGLB
@@ -46,6 +48,8 @@ type MeshOutlineOptions struct {
 	// ShellOnly outputs only the inverted-hull outline shell without the original
 	// mesh submeshes when true (default false).
 	ShellOnly bool
+	// WeldTol is the spatial weld tolerance in metres that joins coincident vertices so they share one smooth normal (> 0; 0 means DefaultMeshOutlineWeldTol).
+	WeldTol float64
 }
 
 // DefaultMeshOutlineOptions returns the default inverted-hull outline options.
@@ -98,6 +102,9 @@ func moutNormalizeOptions(o *MeshOutlineOptions) (math3d.Vec4, error) {
 	if !moutIsFiniteFloat(o.Thickness) || o.Thickness <= 0 {
 		return math3d.Vec4{}, fmt.Errorf("meshoutline: thickness must be finite and > 0, got %v", o.Thickness)
 	}
+	if !moutIsFiniteFloat(o.WeldTol) || o.WeldTol < 0 {
+		return math3d.Vec4{}, fmt.Errorf("meshoutline: weld-tol must be finite and > 0, got %v", o.WeldTol)
+	}
 	canonColor, linearRGBA, err := moutParseHexColor(o.Color)
 	if err != nil {
 		return math3d.Vec4{}, err
@@ -113,6 +120,9 @@ func moutNormalizeOptions(o *MeshOutlineOptions) (math3d.Vec4, error) {
 
 func moutParseHexColor(raw string) (string, math3d.Vec4, error) {
 	s := strings.TrimSpace(raw)
+	if len(s) == 6 && s[0] != '#' {
+		s = "#" + s
+	}
 	if len(s) != 7 || s[0] != '#' {
 		return "", math3d.Vec4{}, fmt.Errorf("meshoutline: color %q must be #RRGGBB", raw)
 	}
@@ -184,9 +194,9 @@ func OutlineMeshBuilt(b *scenemodel.Built, opts MeshOutlineOptions) (MeshOutline
 	var beforeMin, beforeMax [3]float64
 	hasBeforeBounds := false
 
-	// Pass 1: collect visible parts, compute input bounds, and weld vertices by
-	// 1e-5 quantized world position so hard-surface corners stay crack-free.
+	// Pass 1: collect visible parts, compute input bounds, and weld vertices by world position quantized to WeldTol so hard-surface corners stay crack-free.
 	keyToSpatial := make(map[moutPosKey]int)
+	weldScale := moutWeldScaleFor(opts.WeldTol)
 	numSpatial := 0
 
 	for di, d := range b.Drawables {
@@ -238,7 +248,7 @@ func OutlineMeshBuilt(b *scenemodel.Built, opts MeshOutlineOptions) (MeshOutline
 				if moutIsFiniteVec3(wp) {
 					moutIncludeBounds(worldPos[i], &beforeMin, &beforeMax, &hasBeforeBounds)
 				}
-				key := moutQuantizePos(wx, wy, wz)
+				key := moutQuantizePosScale(wx, wy, wz, weldScale)
 				sid, ok := keyToSpatial[key]
 				if !ok {
 					sid = numSpatial
@@ -572,11 +582,24 @@ func moutNodeVisible(n *scene3d.Node) bool {
 }
 
 func moutQuantizePos(x, y, z float64) moutPosKey {
+	return moutQuantizePosScale(x, y, z, moutWeldScale)
+}
+
+// moutQuantizePosScale quantizes a world position to the weld grid of 1/scale metres.
+func moutQuantizePosScale(x, y, z, scale float64) moutPosKey {
 	return moutPosKey{
-		X: int64(math.Round(x * moutWeldScale)),
-		Y: int64(math.Round(y * moutWeldScale)),
-		Z: int64(math.Round(z * moutWeldScale)),
+		X: int64(math.Round(x * scale)),
+		Y: int64(math.Round(y * scale)),
+		Z: int64(math.Round(z * scale)),
 	}
+}
+
+// moutWeldScaleFor returns the weld grid scale for a weld tolerance, keeping the exact default scale for the default tolerance.
+func moutWeldScaleFor(weldTol float64) float64 {
+	if weldTol <= 0 || weldTol == DefaultMeshOutlineWeldTol {
+		return moutWeldScale
+	}
+	return 1 / weldTol
 }
 
 func moutExtractTriangles(m *render3d.Mesh) [][3]int {
