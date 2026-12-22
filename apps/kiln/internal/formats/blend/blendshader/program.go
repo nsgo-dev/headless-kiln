@@ -2,8 +2,6 @@ package blendshader
 
 import (
 	"fmt"
-
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 )
 
 // The flattened graph compiles into a program: one step per node reachable from the material output's Surface, in dependency order, each reading and writing registers. Steps whose inputs do not vary over the surface run once at compile time, so constant parts of a graph fold into values; the rest run once per texel.
@@ -142,7 +140,7 @@ type compiler struct {
 	// wrote is the step that writes each value register, for the bump node's height evaluation.
 	wrote    map[int32]int
 	opts     Options
-	textures map[*blend.Block]*texture
+	textures map[*node]*texture
 	// users holds, for each node the material output reaches, the names and identifiers of its outputs that a reached node reads.
 	users map[*node]map[string]bool
 }
@@ -161,7 +159,7 @@ type compileFor struct {
 }
 
 func compile(g *graph, opts Options, warn func(kind, format string, args ...any), cf compileFor) *compiler {
-	c := &compiler{g: g, p: &program{surface: -1, volume: -1, displace: -1, bumpStep: -1, uvNames: []string{""}, needUV: map[int]bool{}, needColor: map[int]bool{}, tangentMaps: map[int]bool{}}, reg: map[*output]int32{}, creg: map[*output]int32{}, wrote: map[int32]int{}, done: map[*node]bool{}, busy: map[*node]bool{}, warned: map[string]bool{}, warn: warn, opts: opts, textures: map[*blend.Block]*texture{}}
+	c := &compiler{g: g, p: &program{surface: -1, volume: -1, displace: -1, bumpStep: -1, uvNames: []string{""}, needUV: map[int]bool{}, needColor: map[int]bool{}, tangentMaps: map[int]bool{}}, reg: map[*output]int32{}, creg: map[*output]int32{}, wrote: map[int32]int{}, done: map[*node]bool{}, busy: map[*node]bool{}, warned: map[string]bool{}, warn: warn, opts: opts, textures: map[*node]*texture{}}
 	c.findUsers(cf.displace)
 	if g.output != nil {
 		x := &nc{c: c, n: g.output}

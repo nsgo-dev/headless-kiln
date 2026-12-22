@@ -51,20 +51,6 @@ func usesNodes(v Value, version int) bool {
 	return nt.Valid() && (version >= 500 || v.Int("use_nodes") != 0) && len(nt.List("nodes")) > 0
 }
 
-// Image is an image a material uses: its path as Blender stores it (// for the .blend's directory) and, for a packed image, its file's bytes.
-type Image struct {
-	Name   string
-	Path   string
-	Packed []byte
-	// ColorSpace is the colour space Blender reads the image's pixels in, such as sRGB or Non-Color; AlphaMode is how it reads its alpha: straight, premul, channel_packed or none.
-	ColorSpace string
-	AlphaMode  string
-	block      *Block
-}
-
-// Block returns the image's data-block, which identifies it across the materials that use it.
-func (img *Image) Block() *Block { return img.block }
-
 func (r *reader) material(v Value) *Material {
 	if m := r.mats[v.Block()]; m != nil {
 		return m
@@ -95,46 +81,6 @@ func (r *reader) material(v Value) *Material {
 	// A material that does not use nodes Blender draws in its viewport colour.
 	m.Nodes = usesNodes(v, r.f.Version)
 	return m
-}
-
-// ReadImage reads the image data-block v views, or returns nil and why it cannot: the image is generated in Blender, or has neither a file nor packed data.
-func ReadImage(v Value) (*Image, string) {
-	// An image of a library is named by a path relative to the library.
-	img := &Image{Name: v.IDName(), Path: v.f.mainPath(v.String("filepath", "name")), block: v.Block(), ColorSpace: "sRGB", AlphaMode: "straight"}
-	if cs := v.Sub("colorspace_settings").String("name"); cs != "" {
-		img.ColorSpace = cs
-	}
-	if a := v.Int("alpha_mode"); a >= 0 && a < 4 {
-		// IMA_ALPHA_STRAIGHT, IMA_ALPHA_PREMUL, IMA_ALPHA_CHANNEL_PACKED, IMA_ALPHA_IGNORE.
-		img.AlphaMode = []string{"straight", "premul", "channel_packed", "none"}[a]
-	}
-	pf := Value{}
-	for _, ip := range v.List("packedfiles") {
-		if p := ip.Get("packedfile"); p.Valid() {
-			pf = p
-			break
-		}
-	}
-	if !pf.Valid() {
-		pf = v.Get("packedfile")
-	}
-	if pf.Valid() {
-		if b := pf.Deref("data"); b != nil {
-			n := int(pf.Int("size"))
-			if n <= 0 || n > len(b.Data) {
-				n = len(b.Data)
-			}
-			img.Packed = b.Data[:n]
-		}
-	}
-	if v.Int("source") == 4 {
-		// IMA_SRC_GENERATED
-		return nil, "the image is generated in Blender"
-	}
-	if img.Packed == nil && img.Path == "" {
-		return nil, "the image has no file"
-	}
-	return img, ""
 }
 
 // String describes the material for reports.

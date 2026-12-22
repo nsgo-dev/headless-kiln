@@ -113,8 +113,8 @@ func triangulate(pts [][3]float64) [][3]int {
 	return [][3]int{{0, 1, 2}, {0, 2, 3}}
 }
 
-// prepare triangulates the slot's faces as Blender does and reads the layers p names.
-func prepare(S *Surface, p *program) *surface {
+// prepare triangulates the slot's faces, those in the UDIM tile when it is not 0, as Blender does and reads the layers p names.
+func prepare(S *Surface, p *program, tile int) *surface {
 	s := &surface{Surface: S, world: S.World}
 	if inv, ok := S.World.Inverse(); ok {
 		s.inv = inv
@@ -136,7 +136,7 @@ func prepare(S *Surface, p *program) *surface {
 		if m.MaterialIndex != nil {
 			slot = int(max(0, min(m.MaterialIndex[f], int32(nSlots-1))))
 		}
-		if slot != S.Slot {
+		if slot != S.Slot || (tile != 0 && FaceTile(m, f) != tile) {
 			continue
 		}
 		pts = pts[:0]
@@ -437,3 +437,18 @@ func (s *surface) differentials(p *point, uvs [][2]float32, w, h int) {
 }
 
 func finite32(f float32) bool { return !math.IsNaN(float64(f)) && !math.IsInf(float64(f), 0) }
+
+// FaceTile returns the UDIM tile face f of m lies in: the tile of the centre of its corners in the render UV map (UDIMTile), 1001 when the mesh has no UV map.
+func FaceTile(m *blend.Mesh, f int) int {
+	if len(m.UVs) == 0 {
+		return 1001
+	}
+	uv := m.UVs[0].Data
+	a, b := m.Face(f)
+	var u, v float32
+	for c := a; c < b; c++ {
+		u, v = u+uv[c][0], v+uv[c][1]
+	}
+	n := float32(max(b-a, 1))
+	return UDIMTile(u/n, v/n)
+}

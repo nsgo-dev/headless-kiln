@@ -18,6 +18,8 @@ type Options struct {
 	Size int
 	// Warn reports a node kiln does not evaluate as Blender does, or a map glTF has no place for.
 	Warn func(kind, detail string)
+	// Frame is the scene's current frame, which picks the frame of an image sequence, and FrameStart and FrameEnd its frame range, over which a sequence that plays is reported.
+	Frame, FrameStart, FrameEnd int
 }
 
 // DefaultSize is the size of the maps of a material that samples no image.
@@ -207,11 +209,41 @@ type Map struct {
 }
 
 // Bake evaluates the material over surf, the faces of one object's material slot; surf may be nil when NeedsMesh is false, and the material is then evaluated over the whole UV square.
-func (s *Shader) Bake(surf *Surface) *Result {
+func (s *Shader) Bake(surf *Surface) *Result { return s.BakeTile(surf, 0) }
+
+// UDIM reports whether the material samples a tiled (UDIM) image. glTF has no tiled textures, so such a material is baked once for each tile its faces lie in (BakeTile), with the faces' UVs moved into the UV square, as Blender's glTF exporter splits it.
+func (s *Shader) UDIM() bool {
+	for _, t := range s.c.textures {
+		if t != nil && t.tiles != nil {
+			return true
+		}
+	}
+	return false
+}
+
+// UDIMTile returns the tile of a tiled image the UV coordinates u, v fall in, 1001 for the UV square, numbered as Blender numbers tiles: 1001 plus the whole units right plus ten for each unit up. Coordinates left of or below the tiles, or ten units or more right, give 1001.
+func UDIMTile(u, v float32) int {
+	tx, ty := int(math.Floor(float64(u))), int(math.Floor(float64(v)))
+	if tx < 0 || ty < 0 || tx >= 10 {
+		return 1001
+	}
+	return 1001 + tx + 10*ty
+}
+
+// tileOffset is the corner of tile's square in UV space, 0, 0 for tile 0.
+func tileOffset(tile int) (float32, float32) {
+	if tile < 1001 {
+		return 0, 0
+	}
+	return float32((tile - 1001) % 10), float32((tile - 1001) / 10)
+}
+
+// BakeTile is Bake over the faces of surf whose render UVs centre in a tile of the UDIM grid (UDIMTile), with the maps covering that tile's square and the material's own images passed through as that tile's; tile 0 is Bake.
+func (s *Shader) BakeTile(surf *Surface, tile int) *Result {
 	p := s.p
 	r := &Result{NormalScale: 1}
 	var varying [numChannels]bool
-	pass := s.passThrough(surf, &varying)
+	pass := s.passThrough(surf, &varying, tile)
 	surfVaries := p.surface >= 0 && p.cvary[p.surface]
 	if s.principled == nil {
 		for ch := range numChannels {
@@ -242,7 +274,7 @@ func (s *Shader) Bake(surf *Surface) *Result {
 	}
 	w, h := s.size()
 	r.W, r.H = w, h
-	b := s.bake(surf, w, h, varying, pass)
+	b := s.bakeTile(surf, w, h, varying, pass, tile)
 	if b == nil {
 		return r
 	}
@@ -297,15 +329,15 @@ func (s *Shader) constant(in *input) vec {
 	return vec{}
 }
 
-// imageMap returns the map of an input fed straight by an image's Color (or the output out), sampled at the render UV map with flat projection, as glTF samples a texture; nil when it is fed otherwise. data says whether the image must be read as data or as sRGB colour.
-func (s *Shader) imageMap(in *input, out string, data bool) (*Map, *node) {
+// imageMap returns the map of an input fed straight by an image's Color (or the output out), sampled at the render UV map with flat projection, as glTF samples a texture, with the node and its texture (of tile, for a tiled image); nil when it is fed otherwise. data says whether the image must be read as data or as sRGB colour.
+func (s *Shader) imageMap(in *input, out string, data bool, tile int) (*Map, *node, *texture) {
 	if in == nil || in.src == nil || in.src.node.idname != "ShaderNodeTexImage" || in.src.name != out {
-		return nil, nil
+		return nil, nil, nil
 	}
 	n := in.src.node
 	st := n.v.Get("storage")
 	if st.Int("projection") != projFlat {
-		return nil, nil
+		return nil, nil, nil
 	}
 	if v := n.socket("Vector"); v != nil && v.src != nil {
 		o := v.src
@@ -313,19 +345,32 @@ func (s *Shader) imageMap(in *input, out string, data bool) (*Map, *node) {
 		case o.node.idname == "ShaderNodeTexCoord" && o.name == "UV":
 		case o.node.idname == "ShaderNodeUVMap" && o.node.v.Get("storage").String("uv_map") == "":
 		default:
-			return nil, nil
+			return nil, nil, nil
 		}
 	}
-	iv := n.v.Get("id")
-	if !iv.Valid() {
-		return nil, nil
+	t := s.c.textures[n]
+	if t != nil && t.tiles != nil {
+		t = t.tiles[max(tile, 1001)]
 	}
-	t := s.c.textures[iv.Block()]
 	if t == nil || t.missing || t.data != data || (!data && !t.srgb) {
-		return nil, nil
+		return nil, nil, nil
 	}
 	ext := []string{"repeat", "extend", "clip", "mirror"}[min(max(int(st.Int("extension")), 0), 3)]
-	return &Map{Source: t.img, Closest: st.Int("interpolation") == interpClosest, Extension: ext}, n
+	return &Map{Source: t.img, Closest: st.Int("interpolation") == interpClosest, Extension: ext}, n, t
+}
+
+// colorAsStored reports whether the Color output of an image node with texture t is the image's colour as its file stores it, which glTF takes as straight colour: always for an opaque image or data, for straight alpha only when the node's Alpha is used, since Cycles otherwise gives the colour times alpha, never for premultiplied alpha, which Blender divides out of the bytes before Cycles reads them, and always for channel-packed or ignored alpha.
+func (s *Shader) colorAsStored(n *node, t *texture) bool {
+	if t.opaque || t.data {
+		return true
+	}
+	switch t.img.AlphaMode {
+	case "straight":
+		return s.c.used(n)["Alpha"]
+	case "premul":
+		return false
+	}
+	return true
 }
 
 // vertexColorMap marks a base colour passed through as the mesh's colour attribute.
@@ -354,7 +399,7 @@ func (s *Shader) VertexColor() (name string, ok bool) {
 }
 
 // passThrough finds, for a lone Principled BSDF, which channels vary and which of them are an image as it is: a base colour (with that image's alpha, or a constant alpha), an emission colour at a constant strength, and a tangent-space normal map of a Non-Color image at a constant strength.
-func (s *Shader) passThrough(surf *Surface, varying *[numChannels]bool) [numChannels]*Map {
+func (s *Shader) passThrough(surf *Surface, varying *[numChannels]bool, tile int) [numChannels]*Map {
 	var pass [numChannels]*Map
 	pn := s.principled
 	if pn == nil {
@@ -377,18 +422,19 @@ func (s *Shader) passThrough(surf *Surface, varying *[numChannels]bool) [numChan
 		}
 	}
 	if varying[chBase] && pass[chBase] == nil {
-		if m, img := s.imageMap(sock("Base Color"), "Color", false); m != nil {
+		if m, img, t := s.imageMap(sock("Base Color"), "Color", false, tile); m != nil && s.colorAsStored(img, t) {
 			alpha := sock("Alpha")
+			// glTF multiplies the texture's alpha into a blended material's: it must be the image's alpha as Cycles reads it, or the material's alpha one, which keeps it opaque.
 			switch {
-			case !varying[chAlpha]:
+			case !varying[chAlpha] && (t.opaque || alpha == nil || s.constant(alpha).X >= 1):
 				pass[chBase] = m
-			case alpha != nil && alpha.src != nil && alpha.src.node == img && alpha.src.name == "Alpha":
+			case alpha != nil && alpha.src != nil && alpha.src.node == img && alpha.src.name == "Alpha" && (t.opaque || t.img.AlphaMode == "straight" || t.img.AlphaMode == "channel_packed"):
 				pass[chBase], pass[chAlpha] = m, m
 			}
 		}
 	}
 	if varying[chEmit] && !s.inputVaries("Emission Strength") {
-		if m, _ := s.imageMap(sock("Emission Color"), "Color", false); m != nil {
+		if m, img, t := s.imageMap(sock("Emission Color"), "Color", false, tile); m != nil && s.colorAsStored(img, t) {
 			pass[chEmit] = m
 		}
 	}
@@ -398,7 +444,7 @@ func (s *Shader) passThrough(surf *Surface, varying *[numChannels]bool) [numChan
 			st := nm.v.Get("storage")
 			strength := nm.socket("Strength")
 			if st.Int("space") == nmTangent && st.String("uv_map") == "" && st.Int("convention") == 0 && strength != nil && !(strength.src != nil && s.p.vary[s.c.reg[strength.src]]) {
-				if m, _ := s.imageMap(nm.socket("Color"), "Color", true); m != nil {
+				if m, _, _ := s.imageMap(nm.socket("Color"), "Color", true, tile); m != nil {
 					pass[chNormal] = m
 				}
 			}
@@ -479,6 +525,12 @@ type texelRef struct {
 
 // bake evaluates the program at every texel the surface covers in its render UV map, or at every texel of the UV square without a surface.
 func (s *Shader) bake(surf *Surface, w, h int, varying [numChannels]bool, pass [numChannels]*Map) *baked {
+	return s.bakeTile(surf, w, h, varying, pass, 0)
+}
+
+// bakeTile is bake over the faces in a tile of the UDIM grid and its square, tile 0 being bake.
+func (s *Shader) bakeTile(surf *Surface, w, h int, varying [numChannels]bool, pass [numChannels]*Map, tile int) *baked {
+	tu, tv := tileOffset(tile)
 	p := s.p
 	var sf *surface
 	refs := make([]texelRef, w*h)
@@ -486,7 +538,7 @@ func (s *Shader) bake(surf *Surface, w, h int, varying [numChannels]bool, pass [
 		refs[i].tri = -1
 	}
 	if surf != nil {
-		sf = prepare(surf, p)
+		sf = prepare(surf, p, tile)
 		s.reportMissing(sf)
 		if len(sf.uvs) == 0 || sf.uvs[0] == nil {
 			s.warn("shader_node", "%s has no UV map to bake the material's maps over; its factors are used", surf.Name)
@@ -497,7 +549,7 @@ func (s *Shader) bake(surf *Surface, w, h int, varying [numChannels]bool, pass [
 				sf.ctan[0] = sf.tangents(sf.uvs[0])
 			}
 		}
-		rasterize(sf, w, h, refs)
+		rasterize(sf, w, h, refs, tu, tv)
 	} else {
 		for i := range refs {
 			refs[i].tri = 0
@@ -534,7 +586,7 @@ func (s *Shader) bake(surf *Surface, w, h int, varying [numChannels]bool, pass [
 						sf.fill(pt, int(ref.tri), ref.bary)
 						sf.differentials(pt, sf.uvs[0], w, h)
 					} else {
-						*pt = point{N: vec{Z: 1}, Ng: vec{Z: 1}, Nsmooth: vec{Z: 1}, Nobj: vec{Z: 1}, uv: []vec{{X: (float32(x) + 0.5) / float32(w), Y: (float32(y) + 0.5) / float32(h)}}}
+						*pt = point{N: vec{Z: 1}, Ng: vec{Z: 1}, Nsmooth: vec{Z: 1}, Nobj: vec{Z: 1}, uv: []vec{{X: tu + (float32(x)+0.5)/float32(w), Y: tv + (float32(y)+0.5)/float32(h)}}}
 					}
 					copy(e.vals, p.vals)
 					copy(e.clos, p.clos)
@@ -595,14 +647,14 @@ func tangentNormal(p *point, n vec, dst []float32) {
 	dst[0], dst[1], dst[2] = c.X, c.Y, c.Z
 }
 
-// rasterize finds, for each texel whose centre a triangle covers in the render UV map, the last such triangle and the barycentric coordinates there, as Blender's bake fills its pixels.
-func rasterize(sf *surface, w, h int, refs []texelRef) {
+// rasterize finds, for each texel whose centre a triangle covers in the render UV map moved back by tu, tv, the last such triangle and the barycentric coordinates there, as Blender's bake fills its pixels.
+func rasterize(sf *surface, w, h int, refs []texelRef, tu, tv float32) {
 	uv := sf.uvs[0]
 	for ti, t := range sf.tris {
 		a, b, c := uv[t.c[0]], uv[t.c[1]], uv[t.c[2]]
-		ax, ay := a[0]*float32(w), a[1]*float32(h)
-		bx, by := b[0]*float32(w), b[1]*float32(h)
-		cx, cy := c[0]*float32(w), c[1]*float32(h)
+		ax, ay := (a[0]-tu)*float32(w), (a[1]-tv)*float32(h)
+		bx, by := (b[0]-tu)*float32(w), (b[1]-tv)*float32(h)
+		cx, cy := (c[0]-tu)*float32(w), (c[1]-tv)*float32(h)
 		det := (bx-ax)*(cy-ay) - (cx-ax)*(by-ay)
 		if det == 0 {
 			continue
