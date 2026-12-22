@@ -244,6 +244,9 @@ func (m *Mesh) CornerNormals(version int) [][3]float32 {
 }
 
 // splitsShading reports whether anything in the mesh splits its shading: a flat face, a sharp edge or custom normals stored in fan space.
+// SplitsShading reports whether anything splits the mesh's shading at its corners: a flat face, a sharp edge or custom normals, so Blender gives its corners normals of their own rather than its vertices'.
+func (m *Mesh) SplitsShading() bool { return m.splitsShading() }
+
 func (m *Mesh) splitsShading() bool {
 	return slices.Contains(m.SharpFaces, true) || slices.Contains(m.SharpEdges, true) || len(m.CustomNormalData) == len(m.CornerVerts)
 }

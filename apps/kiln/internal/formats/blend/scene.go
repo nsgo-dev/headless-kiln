@@ -25,6 +25,8 @@ type Scene struct {
 	Width, Height float64
 	// Camera is the scene's active camera object, nil for none.
 	Camera *Object
+	// World is the scene's world, nil for none.
+	World *World
 	// Actions lists every action an object or shape keys of the scene play, actively or in the NLA, each once.
 	Actions []*Action
 	// Warnings names what the file holds that Read left out, each with the object or data it belongs to.
@@ -355,6 +357,9 @@ func (f *File) SceneOptions(opts Options) (*Scene, error) {
 	if scene.Valid() {
 		if b := scene.Deref("camera"); b != nil {
 			r.sc.Camera = r.objects[b]
+		}
+		if w := scene.Get("world"); w.Valid() {
+			r.sc.World = ReadWorld(w, r.f.Version)
 		}
 	}
 	return r.sc, nil

@@ -52,9 +52,12 @@ type program struct {
 	vary []bool
 	// cvary marks the closure registers a varying step writes.
 	cvary []bool
-	// surface is the closure register of the material output's Surface, -1 for none.
-	surface int32
-	needs   needs
+	// surface and volume are the closure registers of the output's Surface and Volume, -1 for none; displace is the value register of the displacement the output's Displacement reads, -1 for none.
+	surface, volume, displace int32
+	// bump is set when the displacement is turned into a bump of the shading normal, which the step bumpStep runs, before every step that shades the surface.
+	bump     *bumpEval
+	bumpStep int
+	needs    needs
 	// uvNames are the UV maps the program reads by slot, the render map ("") first; colorNames the colour attributes, "" for the render one. needUV and needColor mark the slots a node reads for itself rather than through an Attribute node, whose attrs say which slot pair each reads; tangentMaps marks the UV maps tangents are needed for.
 	uvNames     []string
 	colorNames  []string
@@ -152,26 +155,52 @@ type nc struct {
 	vary  bool
 }
 
-func compile(g *graph, opts Options, warn func(kind, format string, args ...any)) *compiler {
-	c := &compiler{g: g, p: &program{surface: -1, uvNames: []string{""}, needUV: map[int]bool{}, needColor: map[int]bool{}, tangentMaps: map[int]bool{}}, reg: map[*output]int32{}, creg: map[*output]int32{}, wrote: map[int32]int{}, done: map[*node]bool{}, busy: map[*node]bool{}, warned: map[string]bool{}, warn: warn, opts: opts, textures: map[*blend.Block]*texture{}}
-	c.findUsers()
+// compileFor says which of the output's inputs compile evaluates: the Displacement when a material is displaced, and as a bump of the normal when it bumps.
+type compileFor struct {
+	displace, bump bool
+}
+
+func compile(g *graph, opts Options, warn func(kind, format string, args ...any), cf compileFor) *compiler {
+	c := &compiler{g: g, p: &program{surface: -1, volume: -1, displace: -1, bumpStep: -1, uvNames: []string{""}, needUV: map[int]bool{}, needColor: map[int]bool{}, tangentMaps: map[int]bool{}}, reg: map[*output]int32{}, creg: map[*output]int32{}, wrote: map[int32]int{}, done: map[*node]bool{}, busy: map[*node]bool{}, warned: map[string]bool{}, warn: warn, opts: opts, textures: map[*blend.Block]*texture{}}
+	c.findUsers(cf.displace)
 	if g.output != nil {
-		if in := g.output.socket("Surface"); in != nil {
-			x := &nc{c: c, n: g.output}
-			o := x.closure(in)
-			if o.emit {
-				// A value linked straight into the output becomes an emission, as for any shader input.
-				r := x.cout()
-				val := o.val
-				x.run(func(e *ectx) { e.clos[r] = closure{emit: e.v(val)} })
-				c.p.surface = r
-			} else {
-				c.p.surface = o.reg
+		x := &nc{c: c, n: g.output}
+		if cf.displace {
+			if in := g.output.socket("Displacement"); in != nil && in.src != nil && in.src.typ.data() {
+				o := x.in(in)
+				o.to = sockVector
+				r := x.outReg(-1)
+				x.run(func(e *ectx) { e.vals[r] = e.v(o) })
+				c.p.vary[r], c.wrote[r] = x.vary, len(c.p.steps)-1
+				c.p.displace = r
+				if cf.bump {
+					c.bumpFromDisplacement()
+				}
 			}
 		}
+		c.p.surface = x.shaderInput("Surface")
+		c.p.volume = x.shaderInput("Volume")
 	}
 	c.fold()
 	return c
+}
+
+// shaderInput compiles the output's shader input of the name and returns its closure register, -1 for none.
+func (x *nc) shaderInput(name string) int32 {
+	in := x.n.socket(name)
+	if in == nil {
+		return -1
+	}
+	o := x.closure(in)
+	if !o.emit {
+		return o.reg
+	}
+	// A value linked straight into the output becomes an emission, as for any shader input.
+	r := x.cout()
+	val := o.val
+	x.run(func(e *ectx) { e.clos[r] = closure{emit: e.v(val)} })
+	x.c.p.cvary[r] = x.vary
+	return r
 }
 
 // fold runs the steps that do not vary once, so their registers hold their constant values, and drops them from the program.
@@ -179,7 +208,10 @@ func (c *compiler) fold() {
 	p := c.p
 	e := &ectx{vals: p.vals, clos: p.clos, p: &point{}, scratch: map[*bumpEval][]vec{}}
 	var kept []step
-	for _, s := range p.steps {
+	for i, s := range p.steps {
+		if i == p.bumpStep {
+			p.bumpStep = len(kept)
+		}
 		if s.vary {
 			kept = append(kept, s)
 			continue
@@ -239,8 +271,8 @@ func (c *compiler) node(n *node) {
 	c.once("shader_node", "kind:"+n.idname, "the %s node is not evaluated; the inputs it feeds keep their own values", trimKind(n.idname))
 }
 
-// findUsers walks the nodes the material output reaches, as Cycles keeps only those, and records which of their outputs are read.
-func (c *compiler) findUsers() {
+// findUsers walks the nodes the output reaches through its Surface and Volume, and its Displacement when displace is set, as Cycles keeps only those, and records which of their outputs are read.
+func (c *compiler) findUsers(displace bool) {
 	c.users = map[*node]map[string]bool{}
 	seen := map[*node]bool{}
 	var walk func(n *node)
@@ -250,7 +282,7 @@ func (c *compiler) findUsers() {
 		}
 		seen[n] = true
 		for _, in := range n.in {
-			if in.src == nil || !in.avail || (n == c.g.output && in.name != "Surface") {
+			if in.src == nil || !in.avail || (n == c.g.output && in.name != "Surface" && in.name != "Volume" && (in.name != "Displacement" || !displace)) {
 				continue
 			}
 			o := in.src

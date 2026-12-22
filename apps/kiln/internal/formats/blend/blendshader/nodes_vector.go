@@ -257,30 +257,11 @@ func bumpNode(x *nc) {
 			hx = e.shifted(be, p.shift(width, 0))
 			hy = e.shifted(be, p.shift(0, width))
 		}
-		// The surface's differentials as Cycles' bake rebuilds them from their compact size: two perpendicular steps of that length across the geometric normal.
-		a, b := makeOrthonormals(p.Ng)
-		dx, dy := a.Scale(p.dP), b.Scale(p.dP)
-		rx, ry := dy.Cross(nin), nin.Cross(dx)
-		det := dx.Dot(rx)
-		grad := rx.Scale(hx - hc).Add(ry.Scale(hy - hc))
 		scale := e.f(dist)
 		if invert {
 			scale = -scale
 		}
-		s := max(e.f(strength), 0)
-		sign := float32(1)
-		if det < 0 {
-			sign = -1
-		} else if det == 0 {
-			sign = 0
-		}
-		out := safeNormalize(nin.Scale(width * float32(math.Abs(float64(det)))).Sub(grad.Scale(scale * sign)))
-		if isZero(out) {
-			out = nin
-		} else {
-			out = out.Scale(s).Add(nin.Scale(1 - s)).Normalize()
-		}
-		e.vals[r] = out
+		e.vals[r] = bumpNormal(p, nin, width, scale, e.f(strength), hc, hx, hy)
 	})
 }
 

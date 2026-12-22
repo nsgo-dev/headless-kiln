@@ -49,10 +49,9 @@ func Compile(m *blend.Material, opts Options) *Shader {
 	s.g.resolve()
 	if s.g.output == nil {
 		s.warn("shader_node", "the material has no material output; it draws black")
-	} else if d := s.g.output.socket("Displacement"); d != nil && d.src != nil {
-		s.warn("shader_node", "the material output's Displacement is not evaluated, neither as displacement nor as the bump Cycles makes of it")
 	}
-	s.c = compile(s.g, opts, s.warn)
+	// Cycles makes a bump of the displacement unless the material only moves its vertices.
+	s.c = compile(s.g, opts, s.warn, compileFor{displace: true, bump: m.Displacement != blend.DisplaceTrue})
 	s.p = s.c.p
 	s.p.matIndex = float32(m.Value.Int("index"))
 	if s.g.output != nil {
@@ -89,11 +88,13 @@ const (
 	chFilmIOR
 	chSSS
 	chSSSRadius
+	chDT
+	chDTColor
 	numChannels
 )
 
 // channelWidth is the number of components of each channel.
-var channelWidth = [numChannels]int{chBase: 3, chAlpha: 1, chMetal: 1, chRough: 1, chNormal: 3, chEmit: 3, chCoat: 1, chCoatRough: 1, chCoatNormal: 3, chSheen: 3, chSheenRough: 1, chTrans: 1, chIOR: 1, chSpec: 1, chSpecTint: 3, chAniso: 1, chAnisoRot: 1, chFilm: 1, chFilmIOR: 1, chSSS: 1, chSSSRadius: 3}
+var channelWidth = [numChannels]int{chBase: 3, chAlpha: 1, chMetal: 1, chRough: 1, chNormal: 3, chEmit: 3, chCoat: 1, chCoatRough: 1, chCoatNormal: 3, chSheen: 3, chSheenRough: 1, chTrans: 1, chIOR: 1, chSpec: 1, chSpecTint: 3, chAniso: 1, chAnisoRot: 1, chFilm: 1, chFilmIOR: 1, chSSS: 1, chSSSRadius: 3, chDT: 1, chDTColor: 3}
 
 // channelInputs names the Principled BSDF inputs each channel reads.
 var channelInputs = [numChannels][]string{
@@ -146,6 +147,10 @@ func (l *lobes) get(ch int, out []float32) {
 		out[0] = l.sss
 	case chSSSRadius:
 		set3(l.sssRadius.Scale(l.sssScale))
+	case chDT:
+		out[0] = l.dt
+	case chDTColor:
+		set3(l.dtColor)
 	}
 }
 
@@ -175,10 +180,21 @@ type Result struct {
 	ThinFilm, ThinFilmIOR float32
 	Subsurface            float32
 	SubsurfaceRadius      [3]float32
+	// Translucency is the diffuse transmission the Translucent BSDF gives, KHR_materials_diffuse_transmission's factor, and TranslucencyColor its colour.
+	Translucency      float32
+	TranslucencyColor [3]float32
+	// Volume is the absorption of the material's volume, nil for none.
+	Volume *Volume
 
 	// The maps, nil for none: BaseColor (sRGB RGB, linear alpha), MetallicRoughness (roughness in green, metalness in blue), Normal and CoatNormal (tangent space), Emission (sRGB), Coat (coat in red, its roughness in green), Sheen (sRGB colour, roughness in alpha) and Transmission (red).
 	BaseColorMap, MetallicRoughnessMap, NormalMap, EmissionMap *Map
 	CoatMap, CoatNormalMap, SheenMap, TransmissionMap          *Map
+}
+
+// Volume is a material's volume as KHR_materials_volume holds it: the colour white light keeps after AttenuationDistance in the medium.
+type Volume struct {
+	AttenuationColor    [3]float32
+	AttenuationDistance float32
 }
 
 // Map is one map of a Result: the material's own image when the map is that image as it is, or a baked image.
@@ -202,8 +218,14 @@ func (s *Shader) Bake(surf *Surface) *Result {
 			varying[ch] = surfVaries
 		}
 	}
+	if p.bump != nil {
+		// The bump of the displacement tilts the normal every BSDF without a normal of its own shades with, so the normals are baked whatever feeds them.
+		varying[chNormal], varying[chCoatNormal] = true, true
+		pass[chNormal] = nil
+	}
 	uniform := s.uniform()
 	setFactors(r, &uniform)
+	s.volume(r)
 	need := false
 	for ch := range numChannels {
 		if varying[ch] && pass[ch] == nil {
@@ -421,6 +443,7 @@ func setFactors(r *Result, l *lobes) {
 	r.Subsurface = clamp01(l.sss)
 	rad := l.sssRadius.Scale(l.sssScale)
 	r.SubsurfaceRadius = [3]float32{rad.X, rad.Y, rad.Z}
+	r.Translucency, r.TranslucencyColor = clamp01(l.dt), [3]float32{l.dtColor.X, l.dtColor.Y, l.dtColor.Z}
 }
 
 // size is Options.Size, else the largest image the material samples, else DefaultSize.
@@ -915,6 +938,44 @@ func (s *Shader) collect(r *Result, b *baked, varying [numChannels]bool, pass [n
 	if b.ch[chSSSRadius] != nil {
 		f := avg(chSSSRadius, "subsurface radius")
 		r.SubsurfaceRadius = [3]float32{f[0], f[1], f[2]}
+	}
+	if b.ch[chDT] != nil {
+		r.Translucency = clamp01(avg(chDT, "translucency")[0])
+	}
+	if b.ch[chDTColor] != nil {
+		f := avg(chDTColor, "translucent colour")
+		r.TranslucencyColor = [3]float32{f[0], f[1], f[2]}
+	}
+}
+
+// volume sets r's volume from the material output's Volume: the extinction of its absorption and scattering, as the attenuation glTF draws through a transmissive surface. A surface the material leaves unlinked passes light straight into the volume, as Cycles renders a volume without a surface: fully transmissive, with no refraction.
+func (s *Shader) volume(r *Result) {
+	p := s.p
+	if p.volume < 0 {
+		return
+	}
+	if p.cvary[p.volume] {
+		s.warn("shader_node", "the volume varies through the object; glTF's volume is uniform, so it is left out")
+		return
+	}
+	c := p.clos[p.volume]
+	if c.vemit.X > 0 || c.vemit.Y > 0 || c.vemit.Z > 0 {
+		s.warn("shader_node", "the volume's emission is left out; glTF's volume does not glow")
+	}
+	top := max(c.ext.X, c.ext.Y, c.ext.Z)
+	if top <= 0 {
+		return
+	}
+	if c.scat.X > 0 || c.scat.Y > 0 || c.scat.Z > 0 {
+		s.warn("shader_node", "the volume's scattering is drawn as absorption: glTF's volume only attenuates the light passing through")
+	}
+	// The distance at which the most attenuated channel keeps 1/e.
+	d := 1 / top
+	at := func(k float32) float32 { return float32(math.Exp(-float64(k * d))) }
+	r.Volume = &Volume{AttenuationColor: [3]float32{at(c.ext.X), at(c.ext.Y), at(c.ext.Z)}, AttenuationDistance: d}
+	if p.surface < 0 {
+		r.BaseColor = [4]float32{1, 1, 1, 1}
+		r.Metallic, r.Roughness, r.Transmission, r.IOR = 0, 0, 1, 1
 	}
 }
 

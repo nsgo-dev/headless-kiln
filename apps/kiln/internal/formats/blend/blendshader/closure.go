@@ -28,6 +28,13 @@ type closure struct {
 
 	sss, sssScale float32
 	sssRadius     vec
+
+	// dt is the weight of diffuse transmission, as the Translucent BSDF gives it, and dtColor its colour times that weight.
+	dt      float32
+	dtColor vec
+
+	// ext, scat and vemit are a volume shader's extinction and scattering coefficients and the light it emits, per unit of length.
+	ext, scat, vemit vec
 }
 
 func (c closure) scale(k float32) closure {
@@ -40,6 +47,8 @@ func (c closure) scale(k float32) closure {
 	c.aniso, c.anisoRot = c.aniso*k, c.anisoRot*k
 	c.film, c.filmIOR = c.film*k, c.filmIOR*k
 	c.sss, c.sssScale, c.sssRadius = c.sss*k, c.sssScale*k, c.sssRadius.Scale(k)
+	c.dt, c.dtColor = c.dt*k, c.dtColor.Scale(k)
+	c.ext, c.scat, c.vemit = c.ext.Scale(k), c.scat.Scale(k), c.vemit.Scale(k)
 	return c
 }
 
@@ -53,6 +62,8 @@ func (c closure) add(d closure) closure {
 	c.aniso, c.anisoRot = c.aniso+d.aniso, c.anisoRot+d.anisoRot
 	c.film, c.filmIOR = c.film+d.film, c.filmIOR+d.filmIOR
 	c.sss, c.sssScale, c.sssRadius = c.sss+d.sss, c.sssScale+d.sssScale, c.sssRadius.Add(d.sssRadius)
+	c.dt, c.dtColor = c.dt+d.dt, c.dtColor.Add(d.dtColor)
+	c.ext, c.scat, c.vemit = c.ext.Add(d.ext), c.scat.Add(d.scat), c.vemit.Add(d.vemit)
 	return c
 }
 
@@ -74,6 +85,9 @@ type lobes struct {
 	film, filmIOR   float32
 	sss, sssScale   float32
 	sssRadius       vec
+	// dt is the diffuse transmission and dtColor its colour.
+	dt      float32
+	dtColor vec
 }
 
 // resolve divides out the closure's weights: alpha is what transparency leaves, and a closure with no opaque BSDF is black, as an emission alone is. n is the shading normal the BSDFs' normals average to, the point's own when they have none.
@@ -100,6 +114,10 @@ func (c closure) resolve(pointN vec) lobes {
 	l.aniso, l.anisoRot = c.aniso*k, c.anisoRot*k
 	l.film, l.filmIOR = c.film*k, c.filmIOR*k
 	l.sss, l.sssScale, l.sssRadius = c.sss*k, c.sssScale*k, c.sssRadius.Scale(k)
+	l.dt = c.dt * k
+	if c.dt > 0 {
+		l.dtColor = c.dtColor.Scale(1 / c.dt)
+	}
 	return l
 }
 

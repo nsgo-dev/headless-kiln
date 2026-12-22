@@ -13,6 +13,7 @@ import (
 
 func init() {
 	register(imageTexture, "ShaderNodeTexImage")
+	register(environmentTexture, "ShaderNodeTexEnvironment")
 }
 
 // texture is an image as Cycles samples it: RGBA per texel, row 0 at the bottom.
@@ -72,8 +73,9 @@ func loadTexture(img *blend.Image, pix image.Image) *texture {
 	// Cycles associates the alpha of an image stored straight, unless it reads the image as data or its alpha is channel packed or ignored.
 	associate := !data && img.AlphaMode == "straight"
 	deep := false
+	fl, _ := pix.(*FloatImage)
 	switch pix.(type) {
-	case *image.NRGBA64, *image.RGBA64, *image.Gray16:
+	case *image.NRGBA64, *image.RGBA64, *image.Gray16, *FloatImage:
 		deep = true
 	}
 	for y := range t.h {
@@ -92,8 +94,13 @@ func loadTexture(img *blend.Image, pix image.Image) *texture {
 				t.px[o], t.px[o+1], t.px[o+2], t.px[o+3] = float32(r)/255, float32(g)/255, float32(bl)/255, float32(a)/255
 				continue
 			}
-			c := color.NRGBA64Model.Convert(pix.At(b.Min.X+x, b.Min.Y+y)).(color.NRGBA64)
-			v := [4]float32{float32(c.R) / 65535, float32(c.G) / 65535, float32(c.B) / 65535, float32(c.A) / 65535}
+			var v [4]float32
+			if fl != nil {
+				copy(v[:], fl.Pix[(y*fl.W+x)*4:])
+			} else {
+				c := color.NRGBA64Model.Convert(pix.At(b.Min.X+x, b.Min.Y+y)).(color.NRGBA64)
+				v = [4]float32{float32(c.R) / 65535, float32(c.G) / 65535, float32(c.B) / 65535, float32(c.A) / 65535}
+			}
 			if srgb && !data {
 				v[0], v[1], v[2] = srgbToLinear(v[0]), srgbToLinear(v[1]), srgbToLinear(v[2])
 			}
@@ -108,6 +115,23 @@ func loadTexture(img *blend.Image, pix image.Image) *texture {
 	}
 	t.srgb = srgb && !data && !deep
 	return t
+}
+
+// FloatImage is an image of floating-point RGBA, top row first, as an HDR or OpenEXR file decodes; Options.Image returns one for such a file, which Cycles keeps in float. At clamps it to 16 bits for code that reads it as an ordinary image.
+type FloatImage struct {
+	W, H int
+	Pix  []float32
+}
+
+func (f *FloatImage) ColorModel() color.Model { return color.NRGBA64Model }
+func (f *FloatImage) Bounds() image.Rectangle { return image.Rect(0, 0, f.W, f.H) }
+func (f *FloatImage) At(x, y int) color.Color {
+	if !(image.Point{X: x, Y: y}.In(f.Bounds())) {
+		return color.NRGBA64{}
+	}
+	q := func(v float32) uint16 { return uint16(min(max(v, 0), 1)*65535 + 0.5) }
+	p := f.Pix[(y*f.W+x)*4:]
+	return color.NRGBA64{R: q(p[0]), G: q(p[1]), B: q(p[2]), A: q(p[3])}
 }
 
 func (t *texture) texel(x, y int) [4]float32 {
@@ -406,4 +430,43 @@ func imageTexture(x *nc) {
 		}
 		e.vals[col], e.vals[alpha] = vec{X: f[0], Y: f[1], Z: f[2]}, vec{X: f[3]}
 	})
+}
+
+// environmentTexture is Cycles' svm_node_tex_environment: the image looked up along a direction, by default the point's position, which in a world is the ray's direction, in the equirectangular or mirror ball projection, repeating.
+func environmentTexture(x *nc) {
+	st := x.n.v.Get("storage")
+	proj, interp := int(st.Int("projection")), int(st.Int("interpolation"))
+	t := x.c.texture(x)
+	co := x.point(srcPosition, "Vector")
+	tm := texMapping(st.Sub("base").Sub("tex_mapping"))
+	col := x.out("Color")
+	if t == nil {
+		x.run(func(e *ectx) { e.vals[col] = vec{} })
+		return
+	}
+	x.c.p.needs.images = true
+	x.run(func(e *ectx) {
+		u, v := environmentUV(mapped(e, co, tm), proj)
+		// Cycles never unassociates the environment's alpha, so an image with alpha gives its colour times its alpha.
+		f := t.lookup(u, v, interp, extRepeat, false)
+		e.vals[col] = vec{X: f[0], Y: f[1], Z: f[2]}
+	})
+}
+
+// environmentUV is Cycles' svm_node_tex_environment_projection with direction_to_equirectangular and direction_to_mirrorball (kernel/camera/projection.h).
+func environmentUV(co vec, proj int) (float32, float32) {
+	co = co.SafeNormalize()
+	if proj == 0 {
+		if co == (vec{}) {
+			return 0, 0
+		}
+		u := (float32(math.Atan2(float64(co.Y), float64(co.X))) - math.Pi) / (-2 * math.Pi)
+		v := (float32(math.Acos(float64(co.Z/co.Len()))) - math.Pi) / -math.Pi
+		return u, v
+	}
+	co.Y--
+	if div := 2 * float32(math.Sqrt(float64(max(-0.5*co.Y, 0)))); div > 0 {
+		co = co.Scale(1 / div)
+	}
+	return 0.5 * (co.X + 1), 0.5 * (co.Z + 1)
 }
