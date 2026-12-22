@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"flag"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -12,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/edgemarks"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/renderpasses"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneimport"
 )
 
@@ -72,7 +74,10 @@ func WriteEdgeMarks(out string, marks []edgemarks.Edge) (string, error) {
 // SeamsSuffix is appended to a model's path to name the edges file of the UV seams its .blend source marks, which kiln uv -seams edges:<file> cuts along.
 const SeamsSuffix = ".seams.json"
 
-// WriteBlendSidecars writes beside the GLB at out what the conversion of a .blend file found that glTF has no place for: its edge creases, bevel weights and sharp marks as the edge marks sidecar, and its UV seams as an edges file for kiln uv -seams edges:<file>. It returns the paths it wrote, none when the file marks no edge.
+// WorldSuffix is appended to a model's path to name the Radiance HDR image of its .blend source's world, baked to the equirectangular layout an hdr sky reads.
+const WorldSuffix = ".world.hdr"
+
+// WriteBlendSidecars writes beside the GLB at out what the conversion of a .blend file found that glTF has no place for: its edge creases, bevel weights and sharp marks as the edge marks sidecar, its UV seams as an edges file for kiln uv -seams edges:<file>, and its world as an HDR image. It returns the paths it wrote, none when the file marks no edge and has no world.
 func WriteBlendSidecars(out string, rep sceneimport.Report) ([]string, error) {
 	var paths []string
 	if len(rep.EdgeMarks) > 0 {
@@ -105,6 +110,14 @@ func WriteBlendSidecars(out string, rep sceneimport.Report) ([]string, error) {
 		}
 		p := out + SeamsSuffix
 		if err := mediaexr.WriteFile(p, append(data, '\n')); err != nil {
+			return nil, err
+		}
+		paths = append(paths, p)
+	}
+	if w := rep.World; w != nil {
+		p := out + WorldSuffix
+		img := &renderpasses.LinearImage{Width: w.Width, Height: w.Height, Pix: w.Pix}
+		if err := mediaexr.WriteFileAtomic(p, func(wr io.Writer) error { return renderpasses.EncodeHDR(wr, img) }); err != nil {
 			return nil, err
 		}
 		paths = append(paths, p)

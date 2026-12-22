@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"image"
 	"io/fs"
 	"maps"
 	"math"
@@ -106,6 +107,7 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 	b, anims, err := bd.build(bi.ix)
 	if err == nil {
 		rep.EdgeMarks, rep.Seams = bi.edgeMarks()
+		rep.World = bi.world()
 	}
 	return b, anims, rep, bi, err
 }
@@ -358,7 +360,23 @@ func (bi *blendImport) cameraDoc(c *blend.Camera) *sceneformat.Camera3DDoc {
 func (bi *blendImport) lightDoc(o *blend.Object) *sceneformat.LightDoc {
 	l := o.Light
 	intensity := l.Energy * math.Exp2(l.Exposure)
-	doc := &sceneformat.LightDoc{Color: linearHex(l.Color)}
+	col := l.Color
+	if l.Nodes {
+		// Cycles multiplies the light by the emission of its node tree, which Blender's glTF exporter leaves out; the colour keeps its hue and the rest goes to the intensity, as a light's colour holds no more than 1.
+		k := blendshader.LightEmission(l, blendshader.Options{Warn: func(kind, detail string) { bi.bd.drop(kind, o.Name, detail) }})
+		top := 0.0
+		for i := range col {
+			col[i] *= float64(k[i])
+			top = max(top, col[i])
+		}
+		if top > 1 {
+			for i := range col {
+				col[i] /= top
+			}
+			intensity *= top
+		}
+	}
+	doc := &sceneformat.LightDoc{Color: linearHex(col)}
 	switch l.Type {
 	case "sun":
 		doc.Kind = sceneformat.LightDirectional
@@ -730,6 +748,7 @@ func (bi *blendImport) meshObject(o *blend.Object) ixDraw {
 		m = out
 	}
 	normals := m.CornerNormals(bi.sc.Version)
+	m, normals, undisplaced := bi.displace(o, m, normals)
 	var uv [][2]float32
 	if len(m.UVs) > 0 {
 		uv = m.UVs[0].Data
@@ -822,7 +841,7 @@ func (bi *blendImport) meshObject(o *blend.Object) ixDraw {
 		mi := -1
 		if i < len(slots) && slots[i] != nil {
 			var colors bool
-			mi, colors = bi.slotMaterial(o, slots[i], m, normals, i, nSlots)
+			mi, colors = bi.slotMaterial(o, slots[i], m, normals, undisplaced, i, nSlots)
 			if colors && col != nil {
 				colorMats[mi] = true
 			}
@@ -833,6 +852,57 @@ func (bi *blendImport) meshObject(o *blend.Object) ixDraw {
 	bi.morphs[o] = d.morph
 	d.skin = bi.skin(o, m)
 	return d
+}
+
+// world bakes the scene's world, nil for none, to an equirectangular image as wide as the widest image its nodes sample, at most 4096 texels, else 1024, or 64 for a world of one colour.
+func (bi *blendImport) world() *WorldImage {
+	w := bi.sc.World
+	if w == nil {
+		return nil
+	}
+	name := "world " + w.Name
+	cw := blendshader.CompileWorld(w, blendshader.Options{
+		Image: func(img *blend.Image) (image.Image, error) {
+			if tex := bi.image(img, name); tex != nil {
+				return tex.Image, nil
+			}
+			return nil, nil
+		},
+		Warn: func(kind, detail string) { bi.bd.drop(kind, name, detail) },
+	})
+	width := 1024
+	if iw := cw.ImageWidth(); iw > 0 {
+		width = min(iw, 4096)
+	}
+	if _, ok := cw.Constant(); ok {
+		width = 64
+	}
+	width = max(width&^1, 2)
+	return &WorldImage{Name: w.Name, Width: width, Height: width / 2, Pix: cw.Equirect(width, width/2)}
+}
+
+// displace moves the vertices of m, the object's evaluated mesh, by the displacement of its materials whose method moves them, as Cycles does before it renders, and returns the moved mesh, its corner normals and the positions before the move; m and normals come back unchanged, with no positions, when no material displaces it.
+func (bi *blendImport) displace(o *blend.Object, m *blend.Mesh, normals [][3]float32) (*blend.Mesh, [][3]float32, [][3]float32) {
+	shaders := make([]*blendshader.Shader, max(1, len(o.Materials)))
+	moves := false
+	for i, mt := range o.Materials {
+		if mt == nil || !mt.Nodes {
+			continue
+		}
+		if sh := bi.shader(mt); sh.Displaces() {
+			shaders[i], moves = sh, true
+		}
+	}
+	if !moves {
+		return m, normals, nil
+	}
+	d := blendshader.DisplaceMesh(blendshader.Surface{Name: o.Name, Mesh: m, Normals: normals, World: o.World, Slots: len(shaders), Object: o, Rays: blendRays, Tangents: mikkTangents}, shaders)
+	if d == nil {
+		return m, normals, nil
+	}
+	moved := *m
+	moved.Positions = d.Positions
+	return &moved, d.Normals, m.Positions
 }
 
 // shapeKeys gives im the mesh's shape keys but the reference key as morph targets, each the offset from the key it is relative to, at its value (0 when muted).

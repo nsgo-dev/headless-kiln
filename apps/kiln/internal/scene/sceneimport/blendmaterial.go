@@ -58,8 +58,8 @@ func (bi *blendImport) vertexColor(slots []*blend.Material) (name string, ok boo
 	return "", false
 }
 
-// slotMaterial returns the scene material slot of object o draws with, converting it the first time; mesh, normals and slots are the object's evaluated mesh, its corner normals and its slot count. colors reports whether the material multiplies the mesh's colours.
-func (bi *blendImport) slotMaterial(o *blend.Object, mt *blend.Material, mesh *blend.Mesh, normals [][3]float32, slot, slots int) (mi int, colors bool) {
+// slotMaterial returns the scene material slot of object o draws with, converting it the first time; mesh, normals and slots are the object's evaluated mesh, its corner normals and its slot count, and undisplaced the mesh's positions before its materials displaced it, nil when they did not. colors reports whether the material multiplies the mesh's colours.
+func (bi *blendImport) slotMaterial(o *blend.Object, mt *blend.Material, mesh *blend.Mesh, normals, undisplaced [][3]float32, slot, slots int) (mi int, colors bool) {
 	if !mt.Nodes {
 		key := blendMatKey{m: mt}
 		if i, ok := bi.mats[key]; ok {
@@ -72,7 +72,7 @@ func (bi *blendImport) slotMaterial(o *blend.Object, mt *blend.Material, mesh *b
 	var surf *blendshader.Surface
 	if sh.NeedsMesh() {
 		key.o = o
-		surf = &blendshader.Surface{Name: o.Name, Mesh: mesh, Normals: normals, World: o.World, Slot: slot, Slots: slots, Tangents: mikkTangents, Object: o, Rays: blendRays}
+		surf = &blendshader.Surface{Name: o.Name, Mesh: mesh, Normals: normals, World: o.World, Slot: slot, Slots: slots, Tangents: mikkTangents, Object: o, Rays: blendRays, Undisplaced: undisplaced}
 	}
 	if i, ok := bi.mats[key]; ok {
 		return i, bi.colorMats[i]
@@ -84,6 +84,10 @@ func (bi *blendImport) slotMaterial(o *blend.Object, mt *blend.Material, mesh *b
 	}
 	bi.named[name] = true
 	out := bi.bakedMaterial(mt, r, name)
+	if v := r.Volume; v != nil {
+		// KHR_materials_volume's thickness is in the mesh's units; the mesh's thinnest extent stands for how far light crosses it, read from the first object that uses a material shared by several.
+		out.Volume = scenemodel.MaterialVolume{ThicknessFactor: meshThickness(mesh), AttenuationDistance: v.AttenuationDistance, AttenuationColor: math3d.Vec3{X: v.AttenuationColor[0], Y: v.AttenuationColor[1], Z: v.AttenuationColor[2]}}
+	}
 	i := bi.addMaterial(key, out)
 	bi.colorMats[i] = r.VertexColor
 	if ext := blendExtensions(r); ext != nil {
@@ -142,7 +146,12 @@ func (bi *blendImport) bakedMaterial(m *blend.Material, r *blendshader.Result, n
 	out.TransmissionTexture = bi.mapTexture(r.TransmissionMap, name, "transmission")
 	out.IOR = r.IOR
 	if r.Sheen != [3]float32{} {
-		out.Sheen = render3d.SheenFeature{Color: r.Sheen, Roughness: r.SheenRoughness}
+		// glTF's sheen colour stays within [0, 1], where Cycles' sheen tint may go beyond.
+		sc := r.Sheen
+		for i := range sc {
+			sc[i] = min(max(sc[i], 0), 1)
+		}
+		out.Sheen = render3d.SheenFeature{Color: sc, Roughness: r.SheenRoughness}
 		if sheen := bi.mapTexture(r.SheenMap, name, "sheen"); sheen != nil {
 			out.SheenColorTexture, out.SheenRoughnessTexture = sheen, sheen
 		}
@@ -151,6 +160,10 @@ func (bi *blendImport) bakedMaterial(m *blend.Material, r *blendshader.Result, n
 		// Blender's subsurface scatters the base colour as far as its radius, scaled, reaches; glTF takes one distance.
 		rad := r.SubsurfaceRadius
 		out.Subsurface = render3d.SubsurfaceFeature{Amount: r.Subsurface, Color: [3]float32{c[0], c[1], c[2]}, Radius: (rad[0] + rad[1] + rad[2]) / 3}
+	}
+	if r.Subsurface == 0 && r.Translucency > 0 {
+		// The Translucent BSDF passes light diffusely through a thin surface, KHR_materials_diffuse_transmission without a volume.
+		out.Subsurface = render3d.SubsurfaceFeature{Amount: r.Translucency, Color: r.TranslucencyColor}
 	}
 	if r.Anisotropy > 0 {
 		out.Anisotropy = render3d.AnisotropyFeature{Strength: r.Anisotropy, Rotation: r.AnisotropyRotation * 2 * math.Pi}
@@ -249,4 +262,18 @@ func blendExtensions(r *blendshader.Result) map[string]any {
 		return nil
 	}
 	return ext
+}
+
+// meshThickness returns the smallest extent of m's bounds, 0 for no mesh.
+func meshThickness(m *blend.Mesh) float32 {
+	if m == nil || len(m.Positions) == 0 {
+		return 0
+	}
+	lo, hi := m.Positions[0], m.Positions[0]
+	for _, p := range m.Positions {
+		for i := range 3 {
+			lo[i], hi[i] = min(lo[i], p[i]), max(hi[i], p[i])
+		}
+	}
+	return min(hi[0]-lo[0], hi[1]-lo[1], hi[2]-lo[2])
 }
