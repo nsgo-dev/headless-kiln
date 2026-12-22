@@ -7,6 +7,7 @@ import (
 	"image"
 	"math"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
@@ -37,6 +38,8 @@ type CADBakeAOOptions struct {
 	// Strength is glTF occlusionTexture.strength in [0, 1] (0 defaults to 1.0 unless SetStrength is true).
 	Strength    float64
 	SetStrength bool
+	// Device traces the rays: cpu (bit-exact per GOARCH, the default when empty), gpu or auto, as sceneassembly.OpenAOTracer opens them.
+	Device string
 }
 
 // CADBakeAOResult summarizes the geometric crevice AO bake across all baked parts.
@@ -48,6 +51,8 @@ type CADBakeAOResult struct {
 	MeanAO   float64 `json:"meanAO"`
 	MinAO    float64 `json:"minAO"`
 	Parts    int     `json:"parts"`
+	// Device is the device that traced the rays.
+	Device rendercore.DeviceInfo `json:"-"`
 }
 
 // BakeCADAO traces deterministic cosine-weighted hemisphere rays against the full CAD assembly BVH
@@ -107,6 +112,11 @@ func BakeCADAO(ctx context.Context, b *scenemodel.Built, opts CADBakeAOOptions) 
 	}
 
 	bvh, _ := ProjectBVH(parts)
+	tracer, err := sceneassembly.OpenAOTracer(opts.Device, bvh)
+	if err != nil {
+		return CADBakeAOResult{}, fmt.Errorf("cad bake-ao: %w", err)
+	}
+	defer tracer.Close()
 	diagLen := max(bvh.Diag, 1e-4)
 	aoDist := opts.Distance
 	if aoDist <= 0 {
@@ -157,46 +167,44 @@ func BakeCADAO(ctx context.Context, b *scenemodel.Built, opts CADBakeAOOptions) 
 		}
 
 		aoBuf := make([]float32, size*size*3)
-		if err := scenesculpt.ParallelCtx(ctx, size, func(y int) {
-			for x := range size {
-				if (x&63) == 0 && ctx.Err() != nil {
-					return
-				}
-				o := y*size + x
-				own := owner[o]
-				bw, t, ok := scenesculpt.AtlasTexelBary(size, meshes, tris, own, x, y)
-				if !ok {
-					continue
-				}
-				bw = clampBary3(bw)
-				var hitPos, nh [3]float64
-				for k := range 3 {
-					vi := t.Idx[k]
-					w := bw[k]
-					p, n := pp.Pos[vi], pp.Nrm[vi]
-					hitPos[0] += w * p[0]
-					hitPos[1] += w * p[1]
-					hitPos[2] += w * p[2]
-					nh[0] += w * n[0]
-					nh[1] += w * n[1]
-					nh[2] += w * n[2]
-				}
-				geomN := triGeomN[AtlasOwnerTri(own)]
-				if scenecore3.Dot3(nh, nh) > 1e-18 {
-					nh = scenesculpt.Unit3(nh)
-				} else {
-					nh = geomN
-				}
-				if scenecore3.Dot3(nh, geomN) < 0 {
-					geomN = scenesculpt.Scale3(geomN, -1)
-				}
-				ao := 1.0
-				if len(bvh.Tris) > 0 {
-					ao = sceneassembly.TraceHitAO(bvh, hitPos, nh, geomN, aoDist, aoEps, samples, x, y, partIdx)
-				}
-				ao32 := float32(ao)
-				aoBuf[3*o], aoBuf[3*o+1], aoBuf[3*o+2] = ao32, ao32, ao32
+		if err := tracer.Each(ctx, size*size, func(o int, trace sceneassembly.AOTrace) {
+			own := owner[o]
+			if own == scenesculpt.AtlasUncovered {
+				return
 			}
+			x, y := o%size, o/size
+			bw, t, ok := scenesculpt.AtlasTexelBary(size, meshes, tris, own, x, y)
+			if !ok {
+				return
+			}
+			bw = clampBary3(bw)
+			var hitPos, nh [3]float64
+			for k := range 3 {
+				vi := t.Idx[k]
+				w := bw[k]
+				p, n := pp.Pos[vi], pp.Nrm[vi]
+				hitPos[0] += w * p[0]
+				hitPos[1] += w * p[1]
+				hitPos[2] += w * p[2]
+				nh[0] += w * n[0]
+				nh[1] += w * n[1]
+				nh[2] += w * n[2]
+			}
+			geomN := triGeomN[AtlasOwnerTri(own)]
+			if scenecore3.Dot3(nh, nh) > 1e-18 {
+				nh = scenesculpt.Unit3(nh)
+			} else {
+				nh = geomN
+			}
+			if scenecore3.Dot3(nh, geomN) < 0 {
+				geomN = scenesculpt.Scale3(geomN, -1)
+			}
+			ao := 1.0
+			if len(bvh.Tris) > 0 {
+				ao = trace.HitAO(hitPos, nh, geomN, aoDist, aoEps, samples, x, y, partIdx)
+			}
+			ao32 := float32(ao)
+			aoBuf[3*o], aoBuf[3*o+1], aoBuf[3*o+2] = ao32, ao32, ao32
 		}); err != nil {
 			return CADBakeAOResult{}, err
 		}
@@ -295,6 +303,7 @@ func BakeCADAO(ctx context.Context, b *scenemodel.Built, opts CADBakeAOOptions) 
 		MeanAO:   math.Round(meanAO*1e4) / 1e4,
 		MinAO:    math.Round(minAO*1e4) / 1e4,
 		Parts:    len(parts),
+		Device:   tracer.Device,
 	}, nil
 }
 

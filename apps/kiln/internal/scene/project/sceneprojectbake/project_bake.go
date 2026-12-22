@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemeshops"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/project/sceneproject"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneassembly"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -352,7 +353,7 @@ func ProjectBake(ctx context.Context, b *scenemodel.Built, views []sceneproject.
 			regions = sceneproject.DelightRegionsOf(fillLin, group)
 		}
 		if opts.Delight > 0 {
-			ao, err := sceneproject.ProjectVertexAO(ctx, parts, bvh, sceneproject.DelightAOReach*diagLen, 1e-4*diagLen)
+			ao, err := sceneproject.ProjectVertexAO(ctx, parts, sceneassembly.CPUAOTracer(bvh), sceneproject.DelightAOReach*diagLen, 1e-4*diagLen)
 			if err != nil {
 				return sceneproject.ProjectResult{}, err
 			}

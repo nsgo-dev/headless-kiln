@@ -9,7 +9,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneassembly"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
@@ -26,8 +25,8 @@ type visibilitySplit struct {
 	cost     int
 }
 
-// refineCADVisibility only inserts points in the original planes, so every pass can trace the original BVH. Work is bounded even if the requested cap is much higher than the source count.
-func refineCADVisibility(ctx context.Context, m *render3d.Mesh, bvh *sceneassembly.BakeBVH, values []float32, reach, eps float64, limit int) ([]float32, error) {
+// refineCADVisibility only inserts points in the original planes, so every pass can trace the original BVH through tr. Work is bounded even if the requested cap is much higher than the source count.
+func refineCADVisibility(ctx context.Context, m *render3d.Mesh, tr *sceneassembly.AOTracer, values []float32, reach, eps float64, limit int) ([]float32, error) {
 	// Separate indexed UV/normal corners can represent a single geometric edge. Schedule the split once across all its incident faces.
 	const passes = 6
 	for pass := 0; pass < passes && len(m.Indices)/3 < limit; pass++ {
@@ -36,36 +35,34 @@ func refineCADVisibility(ctx context.Context, m *render3d.Mesh, bvh *sceneassemb
 		}
 		count := len(m.Indices) / 3
 		probes := make([]visibilityProbe, 4*count)
-		err := scenesculpt.ParallelChunksCtx(ctx, count, func(lo, hi int) {
-			for f := lo; f < hi; f++ {
-				tri := m.Indices[3*f : 3*f+3]
-				a, b, c := m.Positions[tri[0]], m.Positions[tri[1]], m.Positions[tri[2]]
-				area := b.Sub(a).Cross(c.Sub(a)).Len()
-				if area == 0 {
-					continue
+		err := tr.Each(ctx, count, func(f int, trace sceneassembly.AOTrace) {
+			tri := m.Indices[3*f : 3*f+3]
+			a, b, c := m.Positions[tri[0]], m.Positions[tri[1]], m.Positions[tri[2]]
+			area := b.Sub(a).Cross(c.Sub(a)).Len()
+			if area == 0 {
+				return
+			}
+			for k := range 4 {
+				i, j := tri[k%3], tri[(k+1)%3]
+				p := &probes[4*f+k]
+				p.pos = m.Positions[i].Add(m.Positions[j])
+				p.normal = m.Normals[i].Add(m.Normals[j])
+				linear := values[i] + values[j]
+				weight := float32(.5)
+				if k == 3 {
+					p.pos = p.pos.Add(c)
+					p.normal = p.normal.Add(m.Normals[tri[2]])
+					linear += values[tri[2]]
+					weight = 1.0 / 3
 				}
-				for k := range 4 {
-					i, j := tri[k%3], tri[(k+1)%3]
-					p := &probes[4*f+k]
-					p.pos = m.Positions[i].Add(m.Positions[j])
-					p.normal = m.Normals[i].Add(m.Normals[j])
-					linear := values[i] + values[j]
-					weight := float32(.5)
-					if k == 3 {
-						p.pos = p.pos.Add(c)
-						p.normal = p.normal.Add(m.Normals[tri[2]])
-						linear += values[tri[2]]
-						weight = 1.0 / 3
-					}
-					p.pos = p.pos.Scale(weight)
-					p.normal = p.normal.Norm()
-					n := scenecore3.V64(p.normal)
-					p.value = float32(sceneassembly.TraceHitAO(bvh, scenecore3.V64(p.pos), n, n, reach, eps, delightAORays, 4*f+k, pass, 0))
-					// Favor large visible differences, ignoring variation of only a few rays between neighbouring samples.
-					residual := float32(math.Abs(float64(p.value - linear*weight)))
-					if residual > .09 {
-						p.priority = area * residual
-					}
+				p.pos = p.pos.Scale(weight)
+				p.normal = p.normal.Norm()
+				n := scenecore3.V64(p.normal)
+				p.value = float32(trace.HitAO(scenecore3.V64(p.pos), n, n, reach, eps, delightAORays, 4*f+k, pass, 0))
+				// Favor large visible differences, ignoring variation of only a few rays between neighbouring samples.
+				residual := float32(math.Abs(float64(p.value - linear*weight)))
+				if residual > .09 {
+					p.priority = area * residual
 				}
 			}
 		})

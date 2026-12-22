@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
@@ -107,6 +108,8 @@ type VColorOptions struct {
 	Gamma float64
 	// Ramp, when set, tints a scalar Bake field after inversion from Ramp[0] at 0 to Ramp[1] at 1, alpha included.
 	Ramp *[2]math3d.Vec4
+	// Device traces the ao rays: cpu (bit-exact per GOARCH, the default when empty), gpu or auto.
+	Device string
 	// Mix, when HasMix, blends the result with the existing COLOR_0 (opaque white where there is none): 0 keeps the existing colours and 1 the baked ones.
 	Mix    float64
 	HasMix bool
@@ -126,6 +129,8 @@ type VColorReport struct {
 	MaterialsBaked int               `json:"materialsBaked,omitempty"`
 	MinColor       [4]float64        `json:"minColor"`
 	MaxColor       [4]float64        `json:"maxColor"`
+	// Device is the device that traced the ao rays, empty without them.
+	Device rendercore.DeviceInfo `json:"-"`
 }
 
 // ParseVColorField parses a field name (ao, ao-height, curvature, dirty, height, slope, radial, position, normal, basecolor, random, solid, solid:#rrggbb[aa], or #rrggbb[aa]).
@@ -432,44 +437,52 @@ func ComputeWorldNormals(m *render3d.Mesh, wPos [][3]float64, normalMat math3d.M
 	return out
 }
 
-// computeVertexAO traces deterministic cosine-weighted hemisphere rays per vertex against bvh.
+// computeVertexAO traces deterministic cosine-weighted hemisphere rays per vertex against bvh, the vertices in parallel; each vertex's value depends only on its own rays.
 func ComputeVertexAO(bvh *scenecore7.SurfaceBVH, wPos, wNorm [][3]float64, topo *WeldedTopo, samples int, eps, maxDist float64, partIndex int) []float64 {
 	n := len(wPos)
 	ao := make([]float64, n)
 	invSamples := 1.0 / float64(samples)
-	for vi := range n {
-		p := wPos[vi]
-		nrm := wNorm[vi]
-		t, b := vcolorOrthoBasis(nrm)
-		// Offset along the welded smooth normal so rays at hard-edged concave creases start
-		// strictly off all incident faces instead of lying on an adjacent perpendicular wall.
-		biasNorm := nrm
-		if topo != nil && vi < len(topo.vertToWeld) {
-			wn := topo.weldNorm[topo.vertToWeld[vi]]
-			if scenecore3.Dot3(wn, nrm) > 0 {
-				biasNorm = wn
-			}
-		}
-		origin := scenecore1.Add3(p, scenesculpt.Scale3(biasNorm, eps))
-		phi0 := vcolorHashAngle(partIndex, vi)
-
+	scenesculpt.Parallel(n, func(vi int) {
+		dirs := make([][3]float64, samples)
+		origin := VertexAORays(wPos, wNorm, topo, eps, partIndex, vi, dirs)
 		unoccluded := 0
-		for s := range samples {
-			u1 := (float64(s) + 0.5) * invSamples
-			u2 := radicalInverseVdC(uint32(s))
-			r := math.Sqrt(u1)
-			theta := 2.0*math.Pi*u2 + phi0
-			lx := r * math.Cos(theta)
-			ly := r * math.Sin(theta)
-			lz := math.Sqrt(max(0.0, 1.0-u1))
-			dir := scenecore1.Add3(scenecore1.Add3(scenesculpt.Scale3(t, lx), scenesculpt.Scale3(b, ly)), scenesculpt.Scale3(nrm, lz))
+		for _, dir := range dirs {
 			if !bvh.AnyHit(origin, dir, 1e-6, maxDist, -1) {
 				unoccluded++
 			}
 		}
 		ao[vi] = float64(unoccluded) * invSamples
-	}
+	})
 	return ao
+}
+
+// VertexAORays fills dirs with the cosine-weighted hemisphere directions ComputeVertexAO traces from vertex vi and returns the origin they share.
+func VertexAORays(wPos, wNorm [][3]float64, topo *WeldedTopo, eps float64, partIndex, vi int, dirs [][3]float64) [3]float64 {
+	invSamples := 1.0 / float64(len(dirs))
+	p := wPos[vi]
+	nrm := wNorm[vi]
+	t, b := vcolorOrthoBasis(nrm)
+	// Offset along the welded smooth normal so rays at hard-edged concave creases start strictly off all incident faces instead of lying on an adjacent perpendicular wall.
+	biasNorm := nrm
+	if topo != nil && vi < len(topo.vertToWeld) {
+		wn := topo.weldNorm[topo.vertToWeld[vi]]
+		if scenecore3.Dot3(wn, nrm) > 0 {
+			biasNorm = wn
+		}
+	}
+	origin := scenecore1.Add3(p, scenesculpt.Scale3(biasNorm, eps))
+	phi0 := vcolorHashAngle(partIndex, vi)
+	for s := range dirs {
+		u1 := (float64(s) + 0.5) * invSamples
+		u2 := radicalInverseVdC(uint32(s))
+		r := math.Sqrt(u1)
+		theta := 2.0*math.Pi*u2 + phi0
+		lx := r * math.Cos(theta)
+		ly := r * math.Sin(theta)
+		lz := math.Sqrt(max(0.0, 1.0-u1))
+		dirs[s] = scenecore1.Add3(scenecore1.Add3(scenesculpt.Scale3(t, lx), scenesculpt.Scale3(b, ly)), scenesculpt.Scale3(nrm, lz))
+	}
+	return origin
 }
 
 func vcolorOrthoBasis(n [3]float64) (t, b [3]float64) {
