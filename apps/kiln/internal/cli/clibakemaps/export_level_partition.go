@@ -32,7 +32,7 @@ func ParseCellBudget(s string) (int64, error) {
 	return n, nil
 }
 
-// PartitionLevel streams the NSGo Game level among files, the output of ExportLevel for the level name: it measures every prototype .glb the scene places, its bounds and the GPU memory kiln glbbudget estimates for it, partitions <name>.scene.yaml with worldpartition.Apply, kiln hlod's proxies in the far grid, and adds <name>.partition.png, the preview around spec's source or the level's middle. It returns the files with the scene rewritten and the preview's name.
+// PartitionLevel streams the NSGo Game level among files, the output of ExportLevel for the level name: it measures every prototype .glb the scene places, its bounds and the GPU memory kiln check -max-vram-mb estimates for it, partitions <name>.scene.yaml with worldpartition.Apply, kiln hlod's proxies in the far grid, and adds <name>.partition.png, the preview around spec's source or the level's middle. It returns the files with the scene rewritten and the preview's name.
 func PartitionLevel(files []authormeshislands.DestructExportFile, name string, spec worldpartition.Spec, budget int64) ([]authormeshislands.DestructExportFile, *worldpartition.Report, string, error) {
 	sceneName := name + ".scene.yaml"
 	si := -1
