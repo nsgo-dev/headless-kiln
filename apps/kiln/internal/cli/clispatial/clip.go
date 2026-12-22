@@ -82,9 +82,13 @@ const (
 	ClipFace      = "face"
 	ClipGraph     = "graph"
 	ClipSprings   = "springs"
-	// ClipMixRemoved is the operation clip layer absorbed: the same NLA layering under a second name.
-	ClipMixRemoved = "mix"
 )
+
+// ClipRemoved maps each removed clip operation to the message running it fails with: what to run instead.
+var ClipRemoved = map[string]string{
+	"mix":        "clip mix was merged into clip layer: run kiln clip layer with the same flags",
+	"rootmotion": "clip rootmotion was merged into kiln rootmotion: run kiln rootmotion <model.glb> -clip <clip> -fps 30 -o <out.glb>, with -mode inplace for -mode in-place, -mode extract -target-root <bone> for -mode extract -root-bone <bone> (kiln rootmotion's -root-bone names the hips, which -map found), -lock-yaw for -bake-yaw and no flag for -fix-flips, as it always unwraps quaternion flips; it rewrites the clip instead of writing a -name copy, so clone the clip first with kiln animcopy -clone <clip>=<copy> to keep it, and bake a rig's springs into the result with kiln clip springs -clip <clip>",
+}
 
 // clipCommon are the flags every clip operation takes.
 var ClipCommon = []string{"o", "name", "fps", "json", "springs", "spring-loop", "expressions"}
@@ -109,7 +113,6 @@ type ClipResult struct {
 	FCurve       *animbvh.FCurveReport              `json:"fcurve,omitempty"`
 	Tween        *animbvh.TweenReport               `json:"tween,omitempty"`
 	Constrain    *animconstraints.ConstrainReport   `json:"constrain,omitempty"`
-	RootMotion   *animrootmotion.RootMotionReport   `json:"rootMotion,omitempty"`
 	SpeedCurve   *animrootmotion.SpeedCurveReport   `json:"speedCurve,omitempty"`
 	MotionDB     *animclipedit.MotionDatabaseReport `json:"motionDatabase,omitempty"`
 	MotionSearch *animclipedit.MotionSearchReport   `json:"motionSearch,omitempty"`

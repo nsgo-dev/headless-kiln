@@ -3,16 +3,13 @@ package animconstraints
 import (
 	"encoding/json"
 	"math"
-	"slices"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animbvh"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animclipedit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animrootmotion"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
-	"github.com/nsgo-dev/nsgo-game/pkg/anim3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
@@ -94,140 +91,6 @@ func makeRootMotionTestDoc(t *testing.T, withRoot bool) *gltf.Document {
 				},
 			},
 		},
-	}
-}
-
-func TestRootMotionInPlace(t *testing.T) {
-	doc := makeRootMotionTestDoc(t, false)
-	an, rep, err := animrootmotion.ExtractRootMotion(doc, animrootmotion.RootMotionOptions{
-		Clip:    "walk_turn",
-		Mode:    animrootmotion.RootMotionInPlace,
-		BakeYaw: true,
-		FPS:     20,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if rep.Mode != animrootmotion.RootMotionInPlace || rep.HipsBone != "Hips" {
-		t.Fatalf("unexpected report header: %+v", rep)
-	}
-	if math.Abs(rep.Displacement[0]-1.0) > 1e-4 || math.Abs(rep.Displacement[1]) > 1e-6 || math.Abs(rep.Displacement[2]-2.0) > 1e-4 {
-		t.Fatalf("unexpected displacement: %v", rep.Displacement)
-	}
-	wantSpeed := math.Hypot(1.0, 2.0)
-	if math.Abs(rep.AvgSpeed-wantSpeed) > 1e-2 || rep.PeakHorizSpeed < rep.AvgSpeed-1e-4 {
-		t.Fatalf("unexpected speeds: avg=%g peak=%g want~=%g", rep.AvgSpeed, rep.PeakHorizSpeed, wantSpeed)
-	}
-	if math.Abs(rep.YawDeltaDeg-90.0) > 0.5 {
-		t.Fatalf("unexpected yawDeltaDeg: %g (want ~90)", rep.YawDeltaDeg)
-	}
-	if len(an.Events) != 2 || an.Events[0].Name != "step_l" || an.Events[1].Name != "step_r" {
-		t.Fatalf("events not preserved: %+v", an.Events)
-	}
-
-	// Hips translation channel must have zero X and Z, while preserving Y bounce (~1.0 at midframe).
-	posCh, ok := findChannel(an, 0, "translation")
-	if !ok {
-		t.Fatal("missing hips translation channel")
-	}
-	maxY := float32(0)
-	for k := range len(an.Times) {
-		v := animbvh.ReadVec3(posCh.Values, k)
-		if math.Abs(float64(v.X)) > 1e-4 || math.Abs(float64(v.Z)) > 1e-4 {
-			t.Errorf("frame %d: hips XZ not zeroed: %v", k, v)
-		}
-		if v.Y > maxY {
-			maxY = v.Y
-		}
-	}
-	if maxY < 0.99 {
-		t.Errorf("hips Y bounce lost: maxY=%g", maxY)
-	}
-
-	// Hips rotation channel must have near-zero yaw across all frames when BakeYaw is true.
-	rotCh, ok := findChannel(an, 0, "rotation")
-	if !ok {
-		t.Fatal("missing hips rotation channel")
-	}
-	for k := range len(an.Times) {
-		yaw := animrootmotion.ExtractYaw(animbvh.ReadQuat(rotCh.Values, k)) * 180 / math.Pi
-		if math.Abs(yaw) > 0.5 {
-			t.Errorf("frame %d: hips yaw not stripped: %g deg", k, yaw)
-		}
-	}
-
-	// Morph weights must be preserved.
-	if _, ok := findChannel(an, 2, "weights"); !ok {
-		t.Fatal("morph weights channel not preserved")
-	}
-}
-
-func TestRootMotionExtract(t *testing.T) {
-	doc := makeRootMotionTestDoc(t, true)
-	an, rep, err := animrootmotion.ExtractRootMotion(doc, animrootmotion.RootMotionOptions{
-		Clip:     "walk_turn",
-		Mode:     animrootmotion.RootMotionExtract,
-		BakeYaw:  true,
-		RootBone: "Root",
-		FPS:      20,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if rep.Mode != animrootmotion.RootMotionExtract || rep.RootBone != "Root" || rep.HipsBone != "Hips" {
-		t.Fatalf("unexpected report: %+v", rep)
-	}
-
-	// Root (node 0) must carry the extracted XZ translation and Y yaw.
-	rootPos, ok := findChannel(an, 0, "translation")
-	if !ok {
-		t.Fatal("missing Root translation channel")
-	}
-	last := len(an.Times) - 1
-	endRootPos := animbvh.ReadVec3(rootPos.Values, last)
-	if math.Abs(float64(endRootPos.X-1.0)) > 1e-3 || math.Abs(float64(endRootPos.Y)) > 1e-5 || math.Abs(float64(endRootPos.Z-2.0)) > 1e-3 {
-		t.Fatalf("unexpected Root end translation: %v", endRootPos)
-	}
-	rootRot, ok := findChannel(an, 0, "rotation")
-	if !ok {
-		t.Fatal("missing Root rotation channel")
-	}
-	endRootYaw := animrootmotion.ExtractYaw(animbvh.ReadQuat(rootRot.Values, last)) * 180 / math.Pi
-	if math.Abs(endRootYaw-90.0) > 0.5 {
-		t.Fatalf("unexpected Root end yaw: %g deg", endRootYaw)
-	}
-
-	// Hips (node 1) must have zero local XZ and zero local yaw.
-	hipsPos, ok := findChannel(an, 1, "translation")
-	if !ok {
-		t.Fatal("missing Hips translation channel")
-	}
-	for k := range len(an.Times) {
-		v := animbvh.ReadVec3(hipsPos.Values, k)
-		if math.Abs(float64(v.X)) > 1e-4 || math.Abs(float64(v.Z)) > 1e-4 {
-			t.Errorf("frame %d: Hips local XZ not zeroed: %v", k, v)
-		}
-	}
-
-	// Reconstructed world pose of Hips (Root * Hips) must match original world pose at every frame.
-	rig, err := anim3d.NewRigAllSkins(doc)
-	if err != nil {
-		t.Fatal(err)
-	}
-	rp := animclipedit.NewRigPose(rig)
-	hipsRot, _ := findChannel(an, 1, "rotation")
-	for k, ts := range an.Times {
-		u := float64(ts)
-		wantPos := math3d.Vec3{X: float32(1.0 * u), Y: float32(0.9 + 0.1*math.Sin(u*math.Pi)), Z: float32(2.0 * u)}
-		local := slices.Clone(rp.RestLocal)
-		local[0].Pos = animbvh.ReadVec3(rootPos.Values, k)
-		local[0].Rot = animbvh.ReadQuat(rootRot.Values, k)
-		local[1].Pos = animbvh.ReadVec3(hipsPos.Values, k)
-		local[1].Rot = animbvh.ReadQuat(hipsRot.Values, k)
-		g := rp.Globals(local)
-		if d := g[1].Pos.Sub(wantPos).Len(); d > 2e-2 {
-			t.Errorf("frame %d (t=%.3f): reconstructed Hips world pos %v != want %v (err %g)", k, ts, g[1].Pos, wantPos, d)
-		}
 	}
 }
 
