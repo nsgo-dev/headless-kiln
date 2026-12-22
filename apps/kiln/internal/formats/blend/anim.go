@@ -37,6 +37,8 @@ type FCurve struct {
 	Discrete     bool
 	// Integer rounds the curve's value to a whole number, as for an integer property.
 	Integer bool
+	// Driver is what sets a driver's curve, nil for an animation curve.
+	Driver *Driver
 	// Modifiers are the curve's F-curve modifiers, top first.
 	Modifiers []FModifier
 }
@@ -58,6 +60,8 @@ type AnimData struct {
 	ActBlend     int
 	ActInfluence float64
 	Tracks       []NLATrack
+	// Drivers are the ID's driven properties' curves.
+	Drivers []*FCurve
 	// NLAOff is set when the ID's NLA is switched off, and SoloTrack when one track plays alone (the track with Solo).
 	NLAOff, SoloTrack bool
 }
@@ -163,7 +167,7 @@ func (r *reader) action(v Value) *Action {
 					continue
 				}
 				for _, fc := range bag.Array("fcurve_array", "fcurve_array_num") {
-					s.Curves = append(s.Curves, r.fcurve(a, fc))
+					s.Curves = append(s.Curves, r.fcurve(a.Name, fc))
 				}
 			}
 		}
@@ -172,7 +176,7 @@ func (r *reader) action(v Value) *Action {
 	s := &Slot{IDType: idTypeCode(v.Int("idroot"))}
 	a.Slots = []*Slot{s}
 	for _, fc := range v.List("curves") {
-		s.Curves = append(s.Curves, r.fcurve(a, fc))
+		s.Curves = append(s.Curves, r.fcurve(a.Name, fc))
 	}
 	return a
 }
@@ -185,12 +189,13 @@ func idTypeCode(n int64) string {
 	return string([]byte{byte(n), byte(n >> 8)})
 }
 
-func (r *reader) fcurve(a *Action, v Value) *FCurve {
+// fcurve reads an F-curve of owner, an action or the drivers of an ID, which warnings name.
+func (r *reader) fcurve(owner string, v Value) *FCurve {
 	c := &FCurve{Path: v.CString("rna_path"), Index: int(v.Int("array_index")), LinearExtend: v.Int("extend") == fcurveExtendLin, Discrete: v.Int("flag")&fcurveDiscrete != 0, Integer: v.Int("flag")&fcurveInteger != 0}
 	for _, mv := range v.List("modifiers") {
 		m := r.fmodifier(mv)
 		if !m.Muted && (m.Type == fmodNoise || m.Type == fmodSmooth || m.Type < fmodGenerator || m.Type > fmodSmooth) {
-			r.warn("animation", a.Name, "the %s F-curve modifier on %s[%d] is not applied", fmodName(m.Type), c.Path, c.Index)
+			r.warn("animation", owner, "the %s F-curve modifier on %s[%d] is not applied", fmodName(m.Type), c.Path, c.Index)
 		}
 		c.Modifiers = append(c.Modifiers, m)
 	}
@@ -232,6 +237,12 @@ func (r *reader) animData(v Value) *AnimData {
 	)
 	flag := adt.Int("flag")
 	d := &AnimData{Action: r.action(adt.Get("action")), SlotHandle: int(adt.Int("slot_handle")), ActBlend: int(adt.Int("act_blendmode")), ActInfluence: adt.Float("act_influence"), NLAOff: flag&adtNLAOff != 0, SoloTrack: flag&adtSolo != 0}
+	for _, fc := range adt.List("drivers") {
+		c := r.fcurve(v.IDName(), fc)
+		if c.Driver = r.driver(fc.Get("driver")); c.Driver != nil {
+			d.Drivers = append(d.Drivers, c)
+		}
+	}
 	for _, tv := range adt.List("nla_tracks") {
 		t := NLATrack{Name: tv.String("name"), Mute: tv.Int("flag")&trackMuted != 0, Solo: tv.Int("flag")&trackSolo != 0}
 		for _, sv := range tv.List("strips") {

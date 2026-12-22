@@ -2,7 +2,7 @@
 #
 #   timeout 120 Blender -b --factory-startup --python make_fixtures.py -- <testdata dir> <suffix> [glb] [only=<scene>,...]
 #
-# <suffix> names the Blender the files come from (b293, b42, b52); "glb" also writes Blender's own glTF export of each file beside it, for the cross-check test, and only= remakes just the scenes it names (basic, rigged, modifier, normals, scene, pose, modstack, deform, attrmod, fcurve, nla, fmod). Every file is written uncompressed, and the basic scene also with the compression that Blender version writes (gzip before 3.0, zstd after).
+# <suffix> names the Blender the files come from (b293, b42, b52); "glb" also writes Blender's own glTF export of each file beside it, for the cross-check test, and only= remakes just the scenes it names (basic, rigged, modifier, normals, scene, pose, modstack, deform, attrmod, fcurve, nla, fmod, driver). Every file is written uncompressed, and the basic scene also with the compression that Blender version writes (gzip before 3.0, zstd after).
 import bmesh
 import bpy
 import json
@@ -1436,6 +1436,207 @@ def fmod_truth():
     }
 
 
+# The frames the driver fixture is evaluated at.
+DRIVER_FRAMES = (1, 3.5, 6, 8.25, 11, 14)
+
+
+def build_driver():
+    # Objects, bones, a camera and shape keys that keyed actions move, and an empty Driven whose custom properties drivers set from them: each driver type, the simple expressions Blender evaluates without Python and one it cannot, and every variable type in each space; golden.json records the values Blender drives at a few frames.
+    sc = bpy.context.scene
+    sc.frame_start, sc.frame_end = 1, 14
+    sc["level"] = 0.75
+    src = link(bpy.data.objects.new("Src", None))
+    src.rotation_mode = "XZY"
+    src["amount"] = 0.0
+    for frame, loc, rot, scl, amount in ((1, (0, 1, 0), (0, 0, 0), (1, 1, 1), 0.5), (11, (4, -1, 2), (0.6, 0.3, 1.4), (2, 0.5, 1.5), 3.0)):
+        src.location, src.rotation_euler, src.scale, src["amount"] = loc, rot, scl, amount
+        for path in ("location", "rotation_euler", "scale", '["amount"]'):
+            src.keyframe_insert(path, frame=frame)
+    holder = link(bpy.data.objects.new("Holder", None))
+    holder.location = (1, 2, 0)
+    holder.rotation_euler = (0, 0, 0.5)
+    holder.scale = (2, 2, 2)
+    child = link(bpy.data.objects.new("Child", None))
+    child.parent = holder
+    child.matrix_parent_inverse = Matrix.Translation((0.5, 0, 0))
+    for frame, x in ((1, 0.0), (11, 3.0)):
+        child.location = (x, 1, 0.5)
+        child.keyframe_insert("location", frame=frame)
+    child.rotation_euler = (0.3, 0, 0)
+    arm = bpy.data.armatures.new("RigData")
+    rig = link(bpy.data.objects.new("Rig", arm))
+    rig.location = (0, 0, 1)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    root = arm.edit_bones.new("root")
+    root.head, root.tail = (0, 0, 0), (0, 0, 1)
+    limb = arm.edit_bones.new("limb")
+    limb.head, limb.tail, limb.roll = (0, 0, 1), (0.6, 0, 1.6), 0.3
+    limb.parent = root
+    bpy.ops.object.mode_set(mode="OBJECT")
+    pr, pl = rig.pose.bones["root"], rig.pose.bones["limb"]
+    pl.rotation_mode = "XYZ"
+    for frame, a in ((1, 0.0), (11, 1.0)):
+        pr.rotation_quaternion = (math.cos(a / 2), 0, 0, math.sin(a / 2))
+        pr.location = (0, a * 0.5, 0)
+        pl.rotation_euler = (a * 0.8, 0, -a * 0.4)
+        pl.scale = (1 + a, 1, 1)
+        pr.keyframe_insert("rotation_quaternion", frame=frame)
+        pr.keyframe_insert("location", frame=frame)
+        pl.keyframe_insert("rotation_euler", frame=frame)
+        pl.keyframe_insert("scale", frame=frame)
+    cam = link(bpy.data.objects.new("Cam", bpy.data.cameras.new("CamData")))
+    sc.camera = cam
+    for frame, x in ((1, -2.0), (11, 2.0)):
+        cam.location = (x, -5, 1)
+        cam.keyframe_insert("location", frame=frame)
+    cam.data.lens = 40
+    blob = link(bpy.data.objects.new("Blob", box_mesh("BlobMesh")))
+    blob.shape_key_add(name="Basis")
+    smile = blob.shape_key_add(name="Smile", from_mix=False)
+    for frame, v in ((1, 0.1), (11, 0.9)):
+        smile.value = v
+        smile.keyframe_insert("value", frame=frame)
+
+    driven = link(bpy.data.objects.new("Driven", None))
+    targets = {"Src": src, "Child": child, "Holder": holder, "Rig": rig, "Cam": cam, "CamData": cam.data, "Key": blob.data.shape_keys, "Scene": sc}
+
+    def drive(name, kind, variables, expression=""):
+        # variables lists (name, type, targets), each target a dict of DriverTarget settings with id naming one of targets.
+        driven[name] = 0.0
+        d = driven.driver_add('["%s"]' % name).driver
+        d.type = kind
+        if kind == "SCRIPTED":
+            d.expression = expression
+        for vname, vtype, tgts in variables:
+            v = d.variables.new()
+            v.name, v.type = vname, vtype
+            for t, settings in zip(v.targets, tgts):
+                for attr, value in settings.items():
+                    if attr == "id":
+                        if vtype == "SINGLE_PROP":
+                            t.id_type = {"Key": "KEY", "Scene": "SCENE", "CamData": "CAMERA"}.get(value, "OBJECT")
+                        t.id = targets[value]
+                    else:
+                        setattr(t, attr, value)
+        return d
+
+    a = ("a", "SINGLE_PROP", ({"id": "Src", "data_path": "location.x"},))
+    b = ("b", "SINGLE_PROP", ({"id": "Src", "data_path": '["amount"]'},))
+    for kind in ("AVERAGE", "SUM", "MIN", "MAX"):
+        drive("type_" + kind, kind, (a, b))
+    expressions = {
+        "arith": "a + b * 2 - 1 / (b + 1)",
+        "frame": "frame / 10",
+        "trig": "sin(frame) * a + cos(b) - tan(0.3)",
+        "ternary": "a if a > b else b",
+        "minmax": "max(a, b, 0.5) - min(a, b)",
+        "clamp": "clamp(a, 0, 1) + clamp(b)",
+        "lerp": "lerp(a, b, 0.25) + smoothstep(0, 10, frame)",
+        "consts": "pi * 2 - radians(90) + degrees(0.1) + True - False",
+        "rounding": "floor(a * 3) + ceil(b) + trunc(-1.5) + round(a) + int(b) + abs(-a) + fabs(-b)",
+        "logic": "(a > 1 and b < 2) + (not a > 1 or b > 2) * 2",
+        "compare": "(a == b) + (a != b) * 2 + (a <= b) * 4 + (a >= b) * 8 + (a < b) * 16",
+        "inverse": "atan2(a, b) + asin(0.5) + acos(b / 4) + atan(a)",
+        "powers": "exp(0.1 * a) + log(b + 1) + sqrt(abs(a)) + pow(2, a) + fmod(frame, 3) + log(8, 2)",
+        "nested": "-(a - b) * -2 + (a + (b * (frame - 1))) / 3",
+        "python": "a ** 2",
+    }
+    for name, e in expressions.items():
+        drive("expr_" + name, "SCRIPTED", (a, b), e)
+    singles = {
+        "rot": ("Src", "rotation_euler[2]"),
+        "scale": ("Src", "scale.x"),
+        "bone": ("Rig", 'pose.bones["root"].rotation_quaternion[3]'),
+        "bone_loc": ("Rig", 'pose.bones["root"].location[1]'),
+        "key": ("Key", 'key_blocks["Smile"].value'),
+        "lens": ("CamData", "lens"),
+        "scene": ("Scene", "frame_current"),
+        "scene_prop": ("Scene", '["level"]'),
+    }
+    for name, (target, path) in singles.items():
+        drive("single_" + name, "SUM", (("v", "SINGLE_PROP", ({"id": target, "data_path": path},)),))
+    drive("single_fallback", "SUM", (("v", "SINGLE_PROP", ({"id": "Src", "data_path": '["missing"]', "use_fallback_value": True, "fallback_value": 2.5},)),))
+    channels = ("LOC_X", "LOC_Y", "LOC_Z", "ROT_X", "ROT_Y", "ROT_Z", "ROT_W", "SCALE_X", "SCALE_Z", "SCALE_AVG")
+    for space in ("WORLD_SPACE", "TRANSFORM_SPACE", "LOCAL_SPACE"):
+        for ch in channels:
+            for target, bone in (("Src", ""), ("Child", ""), ("Rig", "limb")):
+                drive("tf_%s_%s_%s" % (target + (bone and "_" + bone), space, ch), "SUM", (("v", "TRANSFORMS", ({"id": target, "bone_target": bone, "transform_type": ch, "transform_space": space},)),))
+    for mode in ("XYZ", "ZXY", "QUATERNION", "SWING_TWIST_Y"):
+        for ch in ("ROT_X", "ROT_Y", "ROT_W"):
+            drive("rotmode_%s_%s" % (mode, ch), "SUM", (("v", "TRANSFORMS", ({"id": "Src", "transform_type": ch, "rotation_mode": mode},)),))
+    drive("rotdiff", "SUM", (("v", "ROTATION_DIFF", ({"id": "Src"}, {"id": "Child"})),))
+    drive("rotdiff_bones", "SUM", (("v", "ROTATION_DIFF", ({"id": "Rig", "bone_target": "root"}, {"id": "Rig", "bone_target": "limb"})),))
+    for space in ("WORLD_SPACE", "TRANSFORM_SPACE", "LOCAL_SPACE"):
+        drive("distance_" + space, "SUM", (("v", "LOC_DIFF", ({"id": "Src", "transform_space": space}, {"id": "Child", "transform_space": space})),))
+        drive("distance_bones_" + space, "SUM", (("v", "LOC_DIFF", ({"id": "Rig", "bone_target": "limb", "transform_space": space}, {"id": "Cam", "transform_space": space})),))
+    drive("context_camera", "SUM", (("v", "CONTEXT_PROP", ({"context_property": "ACTIVE_SCENE", "data_path": "camera.location.x"},)),))
+    drive("context_scene", "SUM", (("v", "CONTEXT_PROP", ({"context_property": "ACTIVE_SCENE", "data_path": '["level"]'},)),))
+    drive("context_fallback", "SUM", (("v", "CONTEXT_PROP", ({"context_property": "ACTIVE_VIEW_LAYER", "data_path": '["nothing"]', "use_fallback_value": True, "fallback_value": -1.5},)),))
+    # A driver's own curve maps its value: keys, and a generator.
+    driven["mapped_keys"] = 0.0
+    fc = driven.driver_add('["mapped_keys"]')
+    fc.driver.type = "SCRIPTED"
+    fc.driver.expression = "frame"
+    for m in list(fc.modifiers):
+        fc.modifiers.remove(m)
+    for f, v in ((0, 0), (5, 10), (12, 4)):
+        fc.keyframe_points.insert(f, v).interpolation = "LINEAR"
+    driven["mapped_gen"] = 0.0
+    fc = driven.driver_add('["mapped_gen"]')
+    fc.driver.type = "SCRIPTED"
+    fc.driver.expression = "frame"
+    for m in list(fc.modifiers):
+        fc.modifiers.remove(m)
+    gen = fc.modifiers.new("GENERATOR")
+    gen.poly_order, gen.coefficients[0], gen.coefficients[1] = 1, 1, 0.5
+    # Drivers on what the importer shows: an object's place and a shape key's value.
+    drv = link(bpy.data.objects.new("Follower", None))
+    d = drv.driver_add("location", 0).driver
+    d.type = "SCRIPTED"
+    d.expression = "a * 2"
+    v = d.variables.new()
+    v.name, v.type = "a", "TRANSFORMS"
+    v.targets[0].id, v.targets[0].transform_type = src, "LOC_Y"
+    kb = blob.data.shape_keys.key_blocks["Smile"]
+    frown = blob.shape_key_add(name="Frown", from_mix=False)
+    d = frown.driver_add("value").driver
+    d.type = "SCRIPTED"
+    d.expression = "1 - s"
+    v = d.variables.new()
+    v.name, v.type = "s", "SINGLE_PROP"
+    v.targets[0].id_type, v.targets[0].id, v.targets[0].data_path = "KEY", blob.data.shape_keys, 'key_blocks["Smile"].value'
+    sc.frame_set(6)
+
+
+def driver_truth():
+    sc = bpy.context.scene
+    driven, follower, key = bpy.data.objects["Driven"], bpy.data.objects["Follower"], bpy.data.objects["Blob"].data.shape_keys
+    names = sorted(k for k in driven.keys() if not k.startswith("_"))
+    values = {n: [] for n in names}
+    values["Follower.location[0]"], values["Frown.value"] = [], []
+    for f in DRIVER_FRAMES:
+        whole = math.floor(f)
+        sc.frame_set(whole, subframe=f - whole)
+        for n in names:
+            values[n].append(round(driven[n], 6))
+        values["Follower.location[0]"].append(round(follower.location[0], 6))
+        values["Frown.value"].append(round(key.key_blocks["Frown"].value, 6))
+    sc.frame_set(6)
+
+    def enum(struct, prop):
+        return {e.identifier: e.value for e in getattr(bpy.types, struct).bl_rna.properties[prop].enum_items}
+
+    drivers = {fc.data_path: fc.driver for fc in driven.animation_data.drivers}
+    return {
+        "blender": bpy.app.version_string,
+        "enums": {"driver": enum("Driver", "type"), "variable": enum("DriverVariable", "type"), "channel": enum("DriverTarget", "transform_type"), "rotation": enum("DriverTarget", "rotation_mode"), "space": enum("DriverTarget", "transform_space"), "context": enum("DriverTarget", "context_property")},
+        "frames": list(DRIVER_FRAMES),
+        "values": values,
+        "simple": {p.strip('["]'): d.is_simple_expression for p, d in drivers.items() if d.type == "SCRIPTED"},
+    }
+
+
 # The frames the nla fixture is evaluated at.
 NLA_FRAMES = [i * 0.5 for i in range(-4, 81)]
 
@@ -1664,7 +1865,7 @@ golden = {}
 if os.path.exists(golden_path):
     with open(golden_path) as f:
         golden = json.load(f)
-for kind, build in (("basic", build_basic), ("rigged", build_rigged), ("modifier", build_modifier), ("normals", build_normals), ("scene", build_scene), ("pose", build_pose), ("modstack", build_modstack), ("deform", build_deform), ("attrmod", build_attrmod), ("fcurve", build_fcurve), ("nla", build_nla), ("fmod", build_fmod)):
+for kind, build in (("basic", build_basic), ("rigged", build_rigged), ("modifier", build_modifier), ("normals", build_normals), ("scene", build_scene), ("pose", build_pose), ("modstack", build_modstack), ("deform", build_deform), ("attrmod", build_attrmod), ("fcurve", build_fcurve), ("nla", build_nla), ("fmod", build_fmod), ("driver", build_driver)):
     if ONLY and kind not in ONLY[0]:
         continue
     reset()
@@ -1713,6 +1914,10 @@ for kind, build in (("basic", build_basic), ("rigged", build_rigged), ("modifier
     if kind == "nla":
         # The nla fixture is checked against what Blender evaluates each object's NLA to.
         golden[name] = nla_truth()
+        continue
+    if kind == "driver":
+        # The driver fixture is checked against the values Blender's drivers set.
+        golden[name] = driver_truth()
         continue
     if kind == "fmod":
         # The fmod fixture is checked against what Blender evaluates each modified curve at.

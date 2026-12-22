@@ -267,3 +267,68 @@ func TestFModifiersMatchBlender(t *testing.T) {
 		})
 	}
 }
+
+// TestDriversMatchBlender evaluates the driver fixtures, which drive custom properties, an object's location and a shape key with each driver and variable type, every transform space, channel and rotation mode, and the simple expressions, at the frames Blender evaluated them at, within 1e-4; an expression outside the simple subset must be reported rather than evaluated.
+func TestDriversMatchBlender(t *testing.T) {
+	type driverGolden struct {
+		Blender string
+		Enums   map[string]map[string]int
+		Frames  []float64
+		Values  map[string][]float64
+		Simple  map[string]bool
+	}
+	want := map[string]map[string]int{
+		"driver":   {"AVERAGE": driverAverage, "SCRIPTED": driverScripted, "SUM": driverSum, "MIN": driverMin, "MAX": driverMax},
+		"variable": {"SINGLE_PROP": varSingleProp, "ROTATION_DIFF": varRotDiff, "LOC_DIFF": varLocDiff, "TRANSFORMS": varTransforms, "CONTEXT_PROP": varContext},
+		"channel":  {"LOC_X": chanLocX, "LOC_Y": chanLocX + 1, "LOC_Z": chanLocX + 2, "ROT_X": chanRotX, "ROT_Y": chanRotX + 1, "ROT_Z": chanRotX + 2, "SCALE_X": chanScaleX, "SCALE_Y": chanScaleX + 1, "SCALE_Z": chanScaleX + 2, "SCALE_AVG": chanScaleAvg, "ROT_W": chanRotW},
+		"rotation": {"AUTO": rotModeAuto, "XYZ": 1, "XZY": 2, "YXZ": 3, "YZX": 4, "ZXY": 5, "ZYX": 6, "QUATERNION": rotModeQuaternion, "SWING_TWIST_X": rotModeSwingX, "SWING_TWIST_Y": rotModeSwingX + 1, "SWING_TWIST_Z": rotModeSwingX + 2},
+		"space":    {"WORLD_SPACE": spaceWorld, "TRANSFORM_SPACE": spaceTransform, "LOCAL_SPACE": spaceLocal},
+		"context":  {"ACTIVE_SCENE": 0, "ACTIVE_VIEW_LAYER": 1},
+	}
+	goldens := goldenKinds[driverGolden](t, "driver_")
+	for _, name := range sortedKeys(goldens) {
+		g := goldens[name]
+		t.Run(name, func(t *testing.T) {
+			for enum, ids := range g.Enums {
+				for id, n := range ids {
+					if w, ok := want[enum][id]; !ok || w != n {
+						t.Errorf("%s %s is %d in Blender %s, %d here", enum, id, n, g.Blender, w)
+					}
+				}
+			}
+			sc := readFixture(t, name)
+			driven, follower, blob := findObject(t, sc, "Driven"), findObject(t, sc, "Follower"), findObject(t, sc, "Blob")
+			for i, frame := range g.Frames {
+				st := sc.Evaluate(frame)
+				reported := map[string]bool{}
+				for _, p := range st.Problems {
+					reported[p.Target+" "+p.Detail] = true
+				}
+				for _, prop := range sortedKeys(g.Values) {
+					var got float64
+					switch prop {
+					case "Follower.location[0]":
+						got = st.Objects[follower].Transform.Loc[0]
+					case "Frown.value":
+						got = st.Objects[blob].Keys["Frown"]
+					default:
+						got = st.Objects[driven].Props[prop]
+					}
+					if simple, ok := g.Simple[prop]; ok && !simple {
+						found := false
+						for p := range reported {
+							found = found || strings.Contains(p, `["`+prop+`"]`)
+						}
+						if !found {
+							t.Errorf("frame %g: %s is not a simple expression but was not reported", frame, prop)
+						}
+						continue
+					}
+					if w := g.Values[prop][i]; math.Abs(got-w) > 1e-4 {
+						t.Errorf("frame %g: %s = %.6f, Blender %.6f", frame, prop, got, w)
+					}
+				}
+			}
+		})
+	}
+}

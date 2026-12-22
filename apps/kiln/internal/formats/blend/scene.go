@@ -31,6 +31,8 @@ type Scene struct {
 	Actions []*Action
 	// Warnings names what the file holds that Read left out, each with the object or data it belongs to.
 	Warnings []Warning
+	// Value views the scene's struct, for its custom properties and what Read does not take out.
+	Value Value
 }
 
 // Warning is one thing Read left out or approximated.
@@ -294,7 +296,7 @@ func (f *File) SceneOptions(opts Options) (*Scene, error) {
 	}
 	var obs []*Block
 	if scene.Valid() {
-		r.sc.Name = scene.IDName()
+		r.sc.Name, r.sc.Value = scene.IDName(), scene
 		rd := scene.Sub("r")
 		r.sc.FPS = 24
 		if fps, base := rd.Float("frs_sec"), rd.Float("frs_sec_base"); fps > 0 && base > 0 {
