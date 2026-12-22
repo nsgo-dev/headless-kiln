@@ -72,6 +72,14 @@ func TestConvertVox(t *testing.T) {
 		t.Fatalf("loadMeshInput .vox: %v %v", err, ds)
 	}
 
+	// An -o the scene could not reference the model from is refused before the converted GLB is written beside the model.
+	if code, _, stderr := clitest1.RunCapture(t, "import", in, "-o", filepath.Join(dir, "elsewhere", "crate.scene.yaml")); code != clicore.ExitUsage {
+		t.Fatalf("import -o outside the model's directory: exit %d, want usage (%s)", code, strings.TrimSpace(stderr))
+	}
+	if _, err := os.Stat(in + ".glb"); !os.IsNotExist(err) {
+		t.Fatalf("import with a refused -o wrote %s.glb: %v", in, err)
+	}
+
 	code, st, stderr := clitest1.RunCapture(t, "import", in, "-o", filepath.Join(dir, "crate.scene.yaml"), "-json")
 	if code != clicore.ExitOK {
 		t.Fatalf("import: exit %d\n%s\n%s", code, st, stderr)
