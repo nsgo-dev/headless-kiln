@@ -7,7 +7,7 @@ order: 50
 
 <!-- Code generated from kiln's command table by `go test ./internal/cli/clitests8 -run TestReference -update` in apps/kiln. DO NOT EDIT. -->
 
-The commands of `kiln`, with their usage lines and flags, generated from the command table so they always match `kiln help`. The hundreds named `mesh…` and `tex…`, mostly procedural generators, are on [Mesh commands](cli-reference-mesh.md) and [Texture commands](cli-reference-texture.md); this page holds the rest.
+The commands of `kiln`, with their usage lines and flags, generated from the command table so they always match `kiln help`. The mesh and texture tools, named `mesh…` and `tex…`, are on [Mesh commands](cli-reference-mesh.md) and [Texture commands](cli-reference-texture.md), and the procedural generators `kiln gen` runs on [Mesh generators](cli-reference-gen-mesh.md) and [Texture generators](cli-reference-gen-texture.md); this page holds the rest.
 
 For every command, flags may come before or after the scene file (`kiln check scene.yaml -json`), and `--` ends the flags. Exit codes: 0 for success or help, 1 when the command fails or reports an error-severity diagnostic, 2 when it is called wrongly. With `-json`, stdout carries exactly one JSON document, also on failure. [Authoring scenes](authoring.md) explains the files these commands read and every diagnostic code they report.
 
@@ -1217,10 +1217,10 @@ kiln assets [flags] search <words...> | get <source>:<id> | thumb <source>:<id> 
 
 ## kiln gen
 
-Generate concept images and character turnarounds with an OpenAI-compatible images API and 3D models with Tencent Hunyuan 3D, cached so a rerun never pays twice, each file with a provenance sidecar.
+Generate an asset from nothing: a mesh or texture from kiln's catalog of procedural generators (kiln gen -list and kiln gen -search find one, kiln gen mesh \<kind> -h shows its flags), or, from paid services, concept images and character turnarounds with an OpenAI-compatible images API and 3D models with Tencent Hunyuan 3D, cached so a rerun never pays twice, each file with a provenance sidecar.
 
 ```sh
-kiln gen [flags] image <prompt...|file.character.yaml> | turnaround <file.character.yaml|prompt...> | model <front.png|views dir> | keys set|list|remove|base <provider> [url]
+kiln gen [flags] mesh|tex <kind> [generator flags] | -list [mesh|tex] | -search <words> [mesh|tex] | image <prompt...|file.character.yaml> | turnaround <file.character.yaml|prompt...> | model <front.png|views dir> | keys set|list|remove|base <provider> [url]
 ```
 
 | Flag | Default | Description |
@@ -1233,6 +1233,7 @@ kiln gen [flags] image <prompt...|file.character.yaml> | turnaround <file.charac
 | `-format format` | `GLB` | model: result format the provider exports and kiln downloads; GLB is what kiln import and kiln rig read |
 | `-front file` |  | turnaround: existing front image file to draw the other views from instead of generating one |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-list` |  | list the catalog's generators, or one family's (mesh or tex), with what each makes |
 | `-model model` |  | provider model: an image model such as gpt-image-2 (the default), or hy-3d-3.1 (the default), hy-3d-3.0 or hy-3d-express for model |
 | `-no-open` |  | keys set: never offer to open the key page |
 | `-o string` |  | image: PNG file (default out/gen/\<prompt hash>.png); turnaround: directory of \<view>.png (default out/\<name>-views); model: .glb file (default \<views dir>.glb or \<front>.glb) |
@@ -1241,6 +1242,7 @@ kiln gen [flags] image <prompt...|file.character.yaml> | turnaround <file.charac
 | `-poll duration` | `10s` | model: how often to poll the job (duration) |
 | `-quality quality` |  | image quality: low, medium, high or auto (default the character's image.quality, else high) |
 | `-ref file` |  | reference image file to edit from (/v1/images/edits) instead of generating from the prompt alone; repeatable |
+| `-search words` |  | rank the catalog's generators, or one family's, by how well their kind and summary match these words |
 | `-size WxH` |  | image WxH, such as 1024x1536, or auto (default the character's image.size, else 1024x1536) |
 | `-timeout duration` | `30m0s` | give up after this duration; a submitted model job is resumed by the next run |
 | `-view type=url\|file` |  | model: extra view type=url\|file for Hunyuan's multi\_view\_images (back, left, right, top, bottom, left\_front or right\_front); a local file is published with KILN\_GEN\_UPLOAD\_CMD; repeatable |
@@ -13402,7 +13404,7 @@ kiln winery [flags]
 Show the core commands by purpose, every command with -all, the commands that fit a task with -search, or one command's flags.
 
 ```sh
-kiln help [flags] [command]
+kiln help [flags] [command | gen mesh|tex <kind>]
 ```
 
 | Flag | Default | Description |
