@@ -260,6 +260,13 @@ func (bi *blendImport) read() {
 			bi.bd.drop("object_type", o.Name, "a speaker has no glTF counterpart and is an empty node of the GLB; kiln import plays its sound from a sound emitter of the scene file")
 		case o.LightProbe != nil:
 			bi.bd.drop("object_type", o.Name, "a light probe has no glTF counterpart and is an empty node of the GLB; kiln import draws a sphere or volume probe as a reflection probe or probe grid of the scene file")
+		case o.Volume != nil:
+			// NSGo Game's scene files have analytic fog volumes only, which a density grid cannot fill.
+			detail := "a volume has no glTF counterpart and is left out of the GLB; a Volume to Mesh modifier on a mesh object meshes what its Mesh to Volume modifiers make"
+			if (o.Volume.File != "" || o.Volume.Packed) && !slices.ContainsFunc(o.Modifiers, func(md blend.Modifier) bool { return md.Viewport && md.Kind == "meshtovolume" }) {
+				detail = "a volume has no glTF counterpart and is left out of the GLB, and kiln does not read its OpenVDB file yet (https://github.com/nsgo-dev/nsgo-game/issues/4791)"
+			}
+			bi.bd.drop("object_type", o.Name, detail)
 		}
 	}
 	for _, o := range bi.sc.Objects {
@@ -801,8 +808,13 @@ func (bi *blendImport) draw(o *blend.Object) (ixDraw, bool) {
 	switch {
 	case o.PointCloud != nil && len(o.PointCloud.Positions) > 0:
 		d = bi.pointCloud(o)
-	case o.Mesh != nil && len(o.Mesh.Positions) > 0:
-		d = bi.meshDraw(o, bi.modified(o))
+	case o.Mesh != nil && (len(o.Mesh.Positions) > 0 || len(o.Modifiers) > 0):
+		// An empty mesh draws what its modifiers make, as a Volume to Mesh modifier does.
+		m := bi.modified(o)
+		if len(m.Positions) == 0 {
+			return ixDraw{}, false
+		}
+		d = bi.meshDraw(o, m)
 	default:
 		return ixDraw{}, false
 	}
