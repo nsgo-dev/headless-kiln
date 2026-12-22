@@ -2,6 +2,7 @@ package blend
 
 import (
 	"math"
+	"sort"
 	"strings"
 )
 
@@ -34,6 +35,8 @@ type FCurve struct {
 	// LinearExtend extends the curve past its ends along its end slopes instead of holding the end values; Discrete holds each key's value until the next.
 	LinearExtend bool
 	Discrete     bool
+	// Integer rounds the curve's value to a whole number, as for an integer property.
+	Integer bool
 	// Modifiers counts the curve's F-curve modifiers, which Eval does not apply.
 	Modifiers int
 }
@@ -42,7 +45,7 @@ type FCurve struct {
 type Keyframe struct {
 	Frame, Value float64
 	Left, Right  [2]float64
-	// Interp is Blender's eBezTriple_Interpolation (0 constant, 1 linear, 2 Bezier, 3 and up the easing curves); Easing its eBezTriple_Easing.
+	// Interp is the interpolation to the next key (interpConstant, interpLinear, interpBezier or an easing curve) and Easing its easing mode, numbered as bpy's Keyframe.interpolation and Keyframe.easing enums; Back, Amplitude and Period shape the Back and Elastic easings.
 	Interp, Easing          int
 	Back, Amplitude, Period float64
 }
@@ -118,6 +121,7 @@ func (a *Action) Range() (start, end float64) {
 // action flags (bAction.flag) and F-curve flags (FCurve.flag) Read uses.
 const (
 	actFrameRange   = 1 << 12
+	fcurveInteger   = 1 << 11
 	fcurveDiscrete  = 1 << 13
 	fcurveExtendLin = 1
 )
@@ -181,7 +185,7 @@ func idTypeCode(n int64) string {
 }
 
 func (r *reader) fcurve(a *Action, v Value) *FCurve {
-	c := &FCurve{Path: v.CString("rna_path"), Index: int(v.Int("array_index")), LinearExtend: v.Int("extend") == fcurveExtendLin, Discrete: v.Int("flag")&fcurveDiscrete != 0, Modifiers: len(v.List("modifiers"))}
+	c := &FCurve{Path: v.CString("rna_path"), Index: int(v.Int("array_index")), LinearExtend: v.Int("extend") == fcurveExtendLin, Discrete: v.Int("flag")&fcurveDiscrete != 0, Integer: v.Int("flag")&fcurveInteger != 0, Modifiers: len(v.List("modifiers"))}
 	if c.Modifiers > 0 {
 		r.warn("animation", a.Name, "the F-curve modifiers on %s[%d] are not applied", c.Path, c.Index)
 	}
@@ -302,53 +306,63 @@ func (d *AnimData) Layers(frame float64) []Layer {
 	return out
 }
 
-// NLA strip extend modes (NLASTRIP_EXTEND_*).
+// ---- NLA strip lookup ----
+//
+// at and layer were written from the Blender manual's NLA pages and the behaviour of Blender 4.2 and 5.2 observed through bpy (the nla fixtures in testdata), without reference to Blender's source.
+
+// NLA strip extend modes (NLAStrip.Extend), numbered as bpy's NlaStrip.extrapolation enum numbers them; the third, Nothing, holds no frame.
 const (
 	extendHold, extendHoldForward = 0, 1
 )
 
-// at returns the strip t plays at frame: the strip over it, else the last strip before it that holds forward, else the first strip after it when that one holds backwards too, as Blender's nlastrips_ctime_get_strip finds it.
+// at returns what track t plays at frame. A strip plays over its frames, the earlier of two touching strips on the frame they share. Between strips, the strip just before holds its last frame when it extends forward (Hold or Hold Forward), and before every strip the first holds its first frame when it extends with Hold; nothing plays otherwise. A muted strip plays nothing, and neither the strip before it nor after it plays in its place.
 func (t NLATrack) at(frame float64) (Layer, bool) {
-	var hold *NLAStrip
+	var s *NLAStrip
+	var at float64
 	for i := range t.Strips {
-		s := &t.Strips[i]
-		if s.Mute || s.Action == nil {
+		x := &t.Strips[i]
+		if frame >= x.Start && frame <= x.End {
+			s, at = x, frame
+			break
+		}
+		if x.End < frame {
+			// The last strip ending before the frame, so far, holds it if nothing covers it.
+			s, at = nil, x.End
+			if x.Extend == extendHold || x.Extend == extendHoldForward {
+				s = x
+			}
 			continue
 		}
-		switch {
-		case frame >= s.Start && frame <= s.End:
-			return s.layer(frame), true
-		case frame > s.End && (s.Extend == extendHold || s.Extend == extendHoldForward):
-			hold = s
-		case frame < s.Start && hold == nil && i == 0 && s.Extend == extendHold:
-			return s.layer(s.Start), true
+		if i == 0 && x.Extend == extendHold {
+			s, at = x, x.Start
 		}
+		break
 	}
-	if hold != nil {
-		return hold.layer(hold.End), true
+	if s == nil || s.Mute || s.Action == nil {
+		return Layer{}, false
 	}
-	return Layer{}, false
+	return s.layer(at), true
 }
 
-// layer maps a scene frame within s to its action's frame, through the strip's scale and repeats (nlastrip_get_frame_actionclip).
+// layer maps a scene frame from the strip's start to its end to the action frame it plays: the frames since the start, slowed by the strip's scale, wrap around the action's range for each repeat, except that the strip's end plays the end of its last repeat (the action's last frame after whole repeats) rather than wrapping back; a reversed strip plays the range backwards.
 func (s *NLAStrip) layer(frame float64) Layer {
 	scale := s.Scale
 	if scale == 0 {
 		scale = 1
 	}
 	length := s.ActEnd - s.ActStart
-	var f float64
-	switch {
-	case length <= 0:
-		f = s.ActStart
-	case frame >= s.End:
-		// The end of the last repeat plays the action's last frame rather than wrapping to its first.
-		f = s.ActEnd
-	default:
-		f = s.ActStart + math.Mod(frame-s.Start, length*scale)/scale
+	var into float64
+	if length > 0 {
+		played := (frame - s.Start) / scale
+		cycles := played / length
+		into = played - math.Floor(cycles)*length
+		if frame >= s.End && played > 0 && math.Abs(cycles-math.Round(cycles)) < 1e-6 {
+			into = length
+		}
 	}
+	f := s.ActStart + into
 	if s.Reverse {
-		f = s.ActEnd - (f - s.ActStart)
+		f = s.ActEnd - into
 	}
 	return Layer{Action: s.Action, SlotHandle: s.SlotHandle, Frame: f, Blend: s.Blend, Influence: s.Influence}
 }
@@ -491,4 +505,284 @@ func readTransform(v Value) Transform {
 	}
 	t.RotMode = int(v.Int("rotmode"))
 	return t
+}
+
+// ---- F-curve evaluation ----
+//
+// Eval and its helpers were written from the Blender manual (Graph Editor: F-Curve properties, interpolation, easing and extrapolation), Robert Penner's easing equations (BSD license, see LICENSE in this directory), textbook cubic Bezier math, and the behaviour of Blender 4.2 and 5.2 observed through bpy's FCurve.evaluate, without reference to Blender's source; the fcurve fixtures in testdata hold it to that behaviour.
+
+// Keyframe interpolations (Keyframe.Interp), numbered as bpy's Keyframe.interpolation enum numbers them.
+const (
+	interpConstant = 0
+	interpLinear   = 1
+	interpBezier   = 2
+	interpBack     = 3
+	interpBounce   = 4
+	interpCirc     = 5
+	interpCubic    = 6
+	interpElastic  = 7
+	interpExpo     = 8
+	interpQuad     = 9
+	interpQuart    = 10
+	interpQuint    = 11
+	interpSine     = 12
+)
+
+// Easing modes (Keyframe.Easing), numbered as bpy's Keyframe.easing enum numbers them.
+const (
+	easeAuto  = 0
+	easeIn    = 1
+	easeOut   = 2
+	easeInOut = 3
+)
+
+// Eval returns the curve's value at frame: its keyframes interpolated and extrapolated, else its baked samples joined by straight lines and held past either end. A discrete curve steps from key to key, and a curve of whole numbers is rounded.
+func (c *FCurve) Eval(frame float64) float64 {
+	var v float64
+	switch {
+	case len(c.Keys) > 0 && c.Discrete:
+		return c.Keys[max(c.keyBefore(frame), 0)].Value
+	case len(c.Keys) > 0:
+		v = c.evalKeys(frame)
+	case len(c.Samples) > 0:
+		v = evalSamples(c.Samples, frame)
+	}
+	if c.Integer {
+		v = math.Round(v)
+	}
+	return v
+}
+
+// keyBefore returns the index of the last key at or before frame, -1 when frame comes before every key; of keys on one frame, the last wins.
+func (c *FCurve) keyBefore(frame float64) int {
+	return sort.Search(len(c.Keys), func(i int) bool { return c.Keys[i].Frame > frame }) - 1
+}
+
+func (c *FCurve) evalKeys(frame float64) float64 {
+	first, last := c.Keys[0], c.Keys[len(c.Keys)-1]
+	if frame <= first.Frame {
+		return first.Value + c.endSlope(true)*(frame-first.Frame)
+	}
+	if frame >= last.Frame {
+		return last.Value + c.endSlope(false)*(frame-last.Frame)
+	}
+	i := c.keyBefore(frame)
+	return segment(c.Keys[i], c.Keys[i+1], frame)
+}
+
+// endSlope returns how steeply the curve carries on past its first (start) or last key: flat unless it extends linearly; then flat past a constant key, along the line to its neighbour past a linear key, and along its outer handle past any other.
+func (c *FCurve) endSlope(start bool) float64 {
+	if !c.LinearExtend {
+		return 0
+	}
+	n := len(c.Keys)
+	k, handle := c.Keys[n-1], c.Keys[n-1].Right
+	if start {
+		k, handle = c.Keys[0], c.Keys[0].Left
+	}
+	switch k.Interp {
+	case interpConstant:
+		return 0
+	case interpLinear:
+		if n < 2 {
+			return 0
+		}
+		a, b := c.Keys[0], c.Keys[1]
+		if !start {
+			a, b = c.Keys[n-2], c.Keys[n-1]
+		}
+		return slope(a.Frame, a.Value, b.Frame, b.Value)
+	}
+	return slope(handle[0], handle[1], k.Frame, k.Value)
+}
+
+// slope returns the slope of the line through two points, zero when it stands upright.
+func slope(x0, y0, x1, y1 float64) float64 {
+	if x1 == x0 {
+		return 0
+	}
+	return (y1 - y0) / (x1 - x0)
+}
+
+// segment interpolates between keys a and b, a before b, at a frame between them, by a's interpolation.
+func segment(a, b Keyframe, frame float64) float64 {
+	t, d, c := frame-a.Frame, b.Frame-a.Frame, b.Value-a.Value
+	switch a.Interp {
+	case interpConstant:
+		return a.Value
+	case interpLinear:
+		return a.Value + c*t/d
+	case interpBack, interpBounce, interpCirc, interpCubic, interpElastic, interpExpo, interpQuad, interpQuart, interpQuint, interpSine:
+		return a.Value + ease(a, t, c, d)
+	}
+	return bezier(a, b, frame)
+}
+
+// bezier evaluates the cubic Bezier segment from key a through a's right handle and b's left handle to key b at frame. A curve must not run back in time, so a handle reaching further from its key than the segment is long, forward or back, is first shortened along its direction to that length; forward handles within it keep the frame from decreasing however they cross.
+func bezier(a, b Keyframe, frame float64) float64 {
+	p0, p3 := [2]float64{a.Frame, a.Value}, [2]float64{b.Frame, b.Value}
+	p1, p2 := clampHandle(p0, a.Right, p3[0]-p0[0]), clampHandle(p3, b.Left, p3[0]-p0[0])
+	t := solveBezier(p0[0], p1[0], p2[0], p3[0], frame)
+	return cubicBezier(p0[1], p1[1], p2[1], p3[1], t)
+}
+
+// clampHandle shortens the handle h of the key at p, keeping its direction, so that it reaches at most span frames from the key, forward or back.
+func clampHandle(p, h [2]float64, span float64) [2]float64 {
+	if reach := math.Abs(h[0] - p[0]); reach > span {
+		f := span / reach
+		return [2]float64{p[0] + (h[0]-p[0])*f, p[1] + (h[1]-p[1])*f}
+	}
+	return h
+}
+
+// cubicBezier returns the Bernstein form of a cubic with control values p0 to p3 at t.
+func cubicBezier(p0, p1, p2, p3, t float64) float64 {
+	s := 1 - t
+	return s*s*s*p0 + 3*s*s*t*p1 + 3*s*t*t*p2 + t*t*t*p3
+}
+
+// solveBezier returns a t in [0, 1] at which the cubic with control values x0 to x3 reaches x, for x between x0 and x3: Newton's method, falling back to bisection whenever a step leaves the bracket the cubic crosses x in.
+func solveBezier(x0, x1, x2, x3, x float64) float64 {
+	lo, hi := 0.0, 1.0
+	t := (x - x0) / (x3 - x0)
+	for range 64 {
+		fx := cubicBezier(x0, x1, x2, x3, t) - x
+		if fx == 0 {
+			return t
+		}
+		if fx < 0 {
+			lo = t
+		} else {
+			hi = t
+		}
+		s := 1 - t
+		dx := 3 * (s*s*(x1-x0) + 2*s*t*(x2-x1) + t*t*(x3-x2))
+		next := t - fx/dx
+		if dx <= 0 || !(next > lo && next < hi) {
+			next = (lo + hi) / 2
+		}
+		if math.Abs(next-t) < 1e-15 {
+			return next
+		}
+		t = next
+	}
+	return t
+}
+
+// evalSamples joins baked samples, one a frame in order, by straight lines and holds the end ones past either end.
+func evalSamples(s [][2]float64, frame float64) float64 {
+	n := len(s)
+	if frame <= s[0][0] {
+		return s[0][1]
+	}
+	if frame >= s[n-1][0] {
+		return s[n-1][1]
+	}
+	i := sort.Search(n, func(i int) bool { return s[i][0] > frame }) - 1
+	a, b := s[i], s[i+1]
+	return a[1] + (b[1]-a[1])*(frame-a[0])/(b[0]-a[0])
+}
+
+// ease returns how far a segment eased by key k has moved after t of its d frames toward a change of c, by Robert Penner's easing equations. Automatic easing eases in for the plain easings and out for the dynamic effects (Back, Bounce, Elastic), as the manual describes.
+func ease(k Keyframe, t, c, d float64) float64 {
+	mode := k.Easing
+	if mode == easeAuto {
+		mode = easeIn
+		if k.Interp == interpBack || k.Interp == interpBounce || k.Interp == interpElastic {
+			mode = easeOut
+		}
+	}
+	if mode == easeInOut {
+		// Penner widens Back's overshoot and Elastic's default period for easing both ways.
+		k.Back *= 1.525
+		if k.Period == 0 {
+			k.Period = d * 0.3 * 1.5
+		}
+	}
+	in := func(t float64) float64 { return easeInCurve(k, t, c, d) }
+	switch mode {
+	case easeOut:
+		// Easing out runs easing in backwards: the change left to make, mirrored in time.
+		return c - in(d-t)
+	case easeInOut:
+		// The first half eases in over half the change, the second eases out over the rest.
+		if t < d/2 {
+			return easeInCurve(k, 2*t, c, d) / 2
+		}
+		return c/2 + (c-easeInCurve(k, 2*d-2*t, c, d))/2
+	}
+	return in(t)
+}
+
+// easeInCurve is the ease-in form of k's easing: the change made after t of d frames toward c.
+func easeInCurve(k Keyframe, t, c, d float64) float64 {
+	u := t / d
+	switch k.Interp {
+	case interpSine:
+		return c * (1 - math.Cos(u*math.Pi/2))
+	case interpQuad:
+		return c * u * u
+	case interpCubic:
+		return c * u * u * u
+	case interpQuart:
+		return c * u * u * u * u
+	case interpQuint:
+		return c * u * u * u * u * u
+	case interpExpo:
+		// Penner's exponential starts at 2^-10 of the change, not zero; it is stretched to start at zero and still reach the change.
+		const floor = 1.0 / 1024
+		return c * (math.Pow(2, 10*(u-1)) - floor) / (1 - floor)
+	case interpCirc:
+		return -c * (math.Sqrt(1-u*u) - 1)
+	case interpBack:
+		s := k.Back
+		return c * u * u * ((s+1)*u - s)
+	case interpBounce:
+		return c - bounceOut(d-t, c, d)
+	case interpElastic:
+		return elasticIn(t, c, d, k.Amplitude, k.Period)
+	}
+	return c * u
+}
+
+// bounceOut is Penner's bounce: four parabolic arcs, each a quarter as high as the last, landing on the change c.
+func bounceOut(t, c, d float64) float64 {
+	u := t / d
+	switch {
+	case u < 1/2.75:
+		return c * (7.5625 * u * u)
+	case u < 2/2.75:
+		u -= 1.5 / 2.75
+		return c * (7.5625*u*u + 0.75)
+	case u < 2.5/2.75:
+		u -= 2.25 / 2.75
+		return c * (7.5625*u*u + 0.9375)
+	}
+	u -= 2.625 / 2.75
+	return c * (7.5625*u*u + 0.984375)
+}
+
+// elasticIn is Penner's elastic ease-in: a sine of period p frames, 0.3 of the segment when unset, whose amplitude grows exponentially to a and which is phased to land on the change c. An amplitude smaller than the change is kept, signed like the change, rather than raised to it as Penner does, and instead grows linearly to the change over the last quarter period, so the curve still lands on c.
+func elasticIn(t, c, d, a, p float64) float64 {
+	if t <= 0 {
+		return 0
+	}
+	if t >= d {
+		return c
+	}
+	if p == 0 {
+		p = d * 0.3
+	}
+	s := p / 4
+	small := a < math.Abs(c)
+	if !small {
+		s = p / (2 * math.Pi) * math.Asin(c/a)
+	} else if c < 0 {
+		a = -a
+	}
+	r := t - d // frames left, negative
+	if small && r > -s {
+		a += (c - a) * (r + s) / s
+	}
+	return -a * math.Pow(2, 10*r/d) * math.Sin((r-s)*2*math.Pi/p)
 }
