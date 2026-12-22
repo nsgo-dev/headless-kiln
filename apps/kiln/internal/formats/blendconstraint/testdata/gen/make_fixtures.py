@@ -1,0 +1,433 @@
+# Builds testdata/constraints_b52.blend, one case per constraint setup, and testdata/constraints_b52.json, the world matrix Blender gives every object and the pose matrix it gives every pose bone at each frame of the scene, with the Blender that runs it, so they can be made again:
+#
+#   timeout 600 Blender -b --factory-startup --python make_fixtures.py -- <testdata dir>
+#
+# Every case is a few objects named after it: an owner carrying the constraint, or an armature whose bones carry it, and the targets it reads, keyed over the frames so each frame poses them differently. Only Blender's Python API and what it gives back are used, so the fixtures record what Blender does without reference to its source code.
+import bpy
+import json
+import math
+import os
+import sys
+
+ARGS = sys.argv[sys.argv.index("--") + 1 :]
+OUT = os.path.abspath(ARGS[0])
+FRAMES = range(1, 7)
+
+CASES = []
+
+
+def case(fn):
+    CASES.append(fn)
+    return fn
+
+
+def reset():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    sc = bpy.context.scene
+    sc.frame_start, sc.frame_end = FRAMES[0], FRAMES[-1]
+    sc.render.fps = 24
+
+
+def empty(name, loc=(0, 0, 0), rot=(0, 0, 0), scale=(1, 1, 1), parent=None):
+    o = bpy.data.objects.new(name, None)
+    bpy.context.scene.collection.objects.link(o)
+    o.location, o.rotation_euler, o.scale = loc, rot, scale
+    if parent is not None:
+        o.parent = parent
+    return o
+
+
+def linear(o):
+    o = o.id_data
+    a = o.animation_data.action if o.animation_data else None
+    if a is None:
+        return
+    for layer in a.layers:
+        for strip in layer.strips:
+            for bag in strip.channelbags:
+                for fc in bag.fcurves:
+                    for k in fc.keyframe_points:
+                        k.interpolation = "LINEAR"
+
+
+def wobble(o, base, amp, path="location"):
+    """Keys path through six values around base."""
+    vals = []
+    for i, f in enumerate(FRAMES):
+        vals.append(tuple(base[k] + amp[k] * math.sin(1.3 * i + k) for k in range(3)))
+    for f, v in zip(FRAMES, vals):
+        setattr(o, path, v)
+        o.keyframe_insert(path, frame=f)
+    linear(o)
+
+
+def target(name, x):
+    t = empty(name, loc=(x + 1, 0.5, 0.3), rot=(0.2, -0.3, 0.4), scale=(1.2, 0.8, 1.1))
+    wobble(t, (x + 1, 0.5, 0.3), (0.6, 0.4, 0.5))
+    wobble(t, (0.2, -0.3, 0.4), (0.5, 0.4, 0.6), "rotation_euler")
+    wobble(t, (1.2, 0.8, 1.1), (0.2, 0.15, 0.25), "scale")
+    return t
+
+
+def owner(name, x):
+    o = empty(name, loc=(x, -0.4, 0.2), rot=(0.1, 0.25, -0.3), scale=(0.9, 1.1, 1.3))
+    wobble(o, (x, -0.4, 0.2), (0.3, 0.2, 0.25))
+    wobble(o, (0.1, 0.25, -0.3), (0.3, 0.2, 0.25), "rotation_euler")
+    return o
+
+
+def armature(name, x):
+    """A three-bone chain with rolled, offset bones, its bones posed and keyed over the frames."""
+    arm = bpy.data.armatures.new(name)
+    ao = bpy.data.objects.new(name, arm)
+    bpy.context.scene.collection.objects.link(ao)
+    ao.location, ao.rotation_euler, ao.scale = (x, 1.5, 0), (0.1, 0, 0.3), (1, 1.1, 0.9)
+    bpy.context.view_layer.objects.active = ao
+    bpy.ops.object.mode_set(mode="EDIT")
+    a = arm.edit_bones.new("root")
+    a.head, a.tail, a.roll = (0, 0, 0), (0.1, 0.2, 1), 0.3
+    b = arm.edit_bones.new("mid")
+    b.head, b.tail, b.roll, b.parent = (0.2, 0.2, 1.1), (0.3, -0.2, 2), -0.5, a
+    c = arm.edit_bones.new("tip")
+    c.head, c.tail, c.roll, c.parent = (0.3, -0.2, 2), (0.6, -0.1, 2.7), 0.2, b
+    c.use_connect = True
+    d = arm.edit_bones.new("ctl")
+    d.head, d.tail, d.roll = (1, 0.5, 1.5), (1.2, 0.6, 2.1), 0.1
+    bpy.ops.object.mode_set(mode="OBJECT")
+    for i, pb in enumerate(ao.pose.bones):
+        pb.rotation_mode = "XYZ"
+        wobble(pb, (0.05 * i, 0, 0), (0.1, 0.15, 0.1))
+        wobble(pb, (0.1 * i, -0.1, 0.2), (0.3, 0.25, 0.2), "rotation_euler")
+        wobble(pb, (1, 1, 1), (0.1, 0.05, 0.1), "scale")
+    return ao
+
+
+def add(owner, typ, **props):
+    c = owner.constraints.new(typ)
+    for k, v in props.items():
+        setattr(c, k, v)
+    return c
+
+
+# ---- object owners ----
+
+
+@case
+def obj_copy_location(x):
+    t = target("obj_copy_location_t", x)
+    o = owner("obj_copy_location", x)
+    add(o, "COPY_LOCATION", target=t, use_offset=True, invert_y=True, use_z=False, influence=0.7)
+
+
+@case
+def obj_copy_rotation(x):
+    t = target("obj_copy_rotation_t", x)
+    o = owner("obj_copy_rotation", x)
+    add(o, "COPY_ROTATION", target=t, euler_order="XZY", mix_mode="ADD", invert_x=True)
+    o2 = owner("obj_copy_rotation_b", x + 0.5)
+    add(o2, "COPY_ROTATION", target=t, mix_mode="BEFORE", use_y=False)
+    o3 = owner("obj_copy_rotation_c", x + 1)
+    add(o3, "COPY_ROTATION", target=t, mix_mode="AFTER", influence=0.4)
+
+
+@case
+def obj_copy_scale(x):
+    t = target("obj_copy_scale_t", x)
+    o = owner("obj_copy_scale", x)
+    add(o, "COPY_SCALE", target=t, power=0.5, use_offset=True, use_add=True)
+    o2 = owner("obj_copy_scale_b", x + 0.5)
+    add(o2, "COPY_SCALE", target=t, use_make_uniform=True, use_y=False)
+
+
+@case
+def obj_copy_transforms(x):
+    t = target("obj_copy_transforms_t", x)
+    for i, mix in enumerate(["REPLACE", "BEFORE_FULL", "BEFORE", "BEFORE_SPLIT", "AFTER_FULL", "AFTER", "AFTER_SPLIT"]):
+        o = owner("obj_copy_transforms_%d" % i, x + 0.3 * i)
+        add(o, "COPY_TRANSFORMS", target=t, mix_mode=mix, influence=0.8 if i % 2 else 1.0)
+
+
+@case
+def obj_limits(x):
+    o = owner("obj_limit_location", x)
+    add(o, "LIMIT_LOCATION", use_min_x=True, min_x=x + 0.1, use_max_y=True, max_y=-0.45, use_max_z=True, max_z=0.3)
+    o = owner("obj_limit_rotation", x + 0.5)
+    add(o, "LIMIT_ROTATION", use_limit_x=True, min_x=0.05, max_x=0.2, use_limit_z=True, min_z=-0.4, max_z=-0.2, euler_order="ZXY")
+    o = owner("obj_limit_scale", x + 1)
+    add(o, "LIMIT_SCALE", use_min_x=True, min_x=1.0, use_max_z=True, max_z=1.2, influence=0.6)
+    t = target("obj_limit_distance_t", x)
+    for i, mode in enumerate(["LIMITDIST_INSIDE", "LIMITDIST_OUTSIDE", "LIMITDIST_ONSURFACE"]):
+        o = owner("obj_limit_distance_%d" % i, x + 0.4 * i)
+        add(o, "LIMIT_DISTANCE", target=t, limit_mode=mode, distance=1.0)
+
+
+@case
+def obj_tracking(x):
+    t = target("obj_track_t", x)
+    o = owner("obj_track_to", x)
+    add(o, "TRACK_TO", target=t, track_axis="TRACK_NEGATIVE_Z", up_axis="UP_Y")
+    o = owner("obj_track_to_b", x + 0.4)
+    add(o, "TRACK_TO", target=t, track_axis="TRACK_X", up_axis="UP_Z", use_target_z=True)
+    o = owner("obj_damped_track", x + 0.8)
+    add(o, "DAMPED_TRACK", target=t, track_axis="TRACK_NEGATIVE_X")
+    o = owner("obj_locked_track", x + 1.2)
+    add(o, "LOCKED_TRACK", target=t, track_axis="TRACK_Y", lock_axis="LOCK_Z")
+    o = owner("obj_stretch_to", x + 1.6)
+    add(o, "STRETCH_TO", target=t, volume="VOLUME_XZX", keep_axis="PLANE_X")
+
+
+@case
+def obj_child_of(x):
+    t = target("obj_child_of_t", x)
+    o = owner("obj_child_of", x)
+    c = add(o, "CHILD_OF", target=t)
+    c.inverse_matrix = t.matrix_world.inverted()
+    o = owner("obj_child_of_b", x + 0.5)
+    add(o, "CHILD_OF", target=t, use_rotation_y=False, use_scale_x=False, set_inverse_pending=False)
+
+
+@case
+def obj_misc(x):
+    t = target("obj_misc_t", x)
+    o = owner("obj_floor", x)
+    add(o, "FLOOR", target=t, floor_location="FLOOR_Z", offset=0.1)
+    o = owner("obj_maintain_volume", x + 0.5)
+    o.scale = (1.4, 0.7, 1.2)
+    add(o, "MAINTAIN_VOLUME", free_axis="SAMEVOL_Z", volume=1.3)
+    o = owner("obj_pivot", x + 1)
+    add(o, "PIVOT", target=t, offset=(0.2, 0, 0.1))
+    o = owner("obj_transform", x + 1.5)
+    add(o, "TRANSFORM", target=t, map_from="ROTATION", map_to="LOCATION", from_min_x_rot=-1, from_max_x_rot=1, to_min_x=-2, to_max_x=2, map_to_y_from="Z", from_min_z_rot=-1, from_max_z_rot=1, to_min_y=0.5, to_max_y=-0.5)
+    o = owner("obj_transform_b", x + 2)
+    add(o, "TRANSFORM", target=t, map_from="LOCATION", map_to="ROTATION", from_min_x=x, from_max_x=x + 2, to_min_x_rot=0, to_max_x_rot=1.5, mix_mode_rot="AFTER", use_motion_extrapolate=True)
+
+
+@case
+def obj_spaces(x):
+    p = empty("obj_spaces_parent", loc=(x, 0, 1), rot=(0.4, 0.1, -0.2), scale=(1, 1.5, 0.8))
+    t = target("obj_spaces_t", x)
+    o = owner("obj_spaces", x)
+    o.parent = p
+    add(o, "COPY_LOCATION", target=t, owner_space="LOCAL", target_space="LOCAL")
+    o = owner("obj_spaces_b", x + 0.5)
+    o.parent = p
+    add(o, "COPY_ROTATION", target=t, owner_space="LOCAL", target_space="WORLD")
+    add(o, "LIMIT_LOCATION", owner_space="LOCAL", use_max_x=True, max_x=0.2)
+    c = empty("obj_spaces_custom", loc=(x, 1, 0), rot=(0, 0.5, 0.2))
+    o = owner("obj_spaces_c", x + 1)
+    add(o, "COPY_SCALE", target=t, owner_space="CUSTOM", target_space="CUSTOM", space_object=c)
+
+
+# ---- bone owners ----
+
+
+@case
+def bone_copy(x):
+    ao = armature("bone_copy", x)
+    pb = ao.pose.bones
+    add(pb["tip"], "COPY_LOCATION", target=ao, subtarget="ctl", head_tail=0.5, owner_space="POSE", target_space="POSE")
+    add(pb["mid"], "COPY_ROTATION", target=ao, subtarget="ctl", owner_space="LOCAL", target_space="LOCAL", mix_mode="ADD", influence=0.5)
+    add(pb["root"], "COPY_SCALE", target=ao, subtarget="ctl", owner_space="LOCAL_WITH_PARENT", target_space="LOCAL_WITH_PARENT")
+
+
+@case
+def bone_track(x):
+    ao = armature("bone_track", x)
+    t = target("bone_track_t", x)
+    pb = ao.pose.bones
+    add(pb["mid"], "DAMPED_TRACK", target=t)
+    add(pb["tip"], "STRETCH_TO", target=ao, subtarget="ctl", head_tail=1.0)
+    add(pb["root"], "TRACK_TO", target=t, track_axis="TRACK_Y", up_axis="UP_Z")
+
+
+@case
+def bone_world(x):
+    ao = armature("bone_world", x)
+    t = target("bone_world_t", x)
+    pb = ao.pose.bones
+    add(pb["mid"], "COPY_TRANSFORMS", target=t, mix_mode="AFTER", owner_space="WORLD", target_space="WORLD")
+    add(pb["tip"], "LIMIT_ROTATION", owner_space="LOCAL", use_limit_x=True, min_x=-0.1, max_x=0.1)
+    add(pb["ctl"], "CHILD_OF", target=ao, subtarget="mid")
+    add(pb["ctl"], "COPY_LOCATION", target=ao, subtarget="root", target_space="LOCAL_OWNER_ORIENT", owner_space="LOCAL", use_offset=True, influence=0.5)
+
+
+@case
+def influence(x):
+    t = target("influence_t", x)
+    o = owner("influence_obj", x)
+    ao = armature("influence_rig", x + 0.5)
+    for c in (add(o, "COPY_LOCATION", target=t), add(ao.pose.bones["mid"], "COPY_ROTATION", target=t)):
+        for f, v in zip(FRAMES, (0, 0.3, 1, 0.6, 0.1, 0.8)):
+            c.influence = v
+            c.keyframe_insert("influence", frame=f)
+    linear(o)
+    linear(ao)
+
+
+# ---- actions, armatures ----
+
+
+def keep_action(o):
+    """Takes the action keyed on o off it, keeps it in the file and removes o, returning the action and its slot."""
+    ad = o.id_data.animation_data
+    act, slot = ad.action, ad.action_slot
+    act.use_fake_user = True
+    ad.action = None
+    bpy.data.objects.remove(o.id_data)
+    return act, slot
+
+
+def object_action(name):
+    d = empty(name)
+    wobble(d, (0.2, -0.1, 0.3), (0.5, 0.3, 0.4))
+    wobble(d, (0.1, 0.2, -0.1), (0.4, 0.3, 0.5), "rotation_euler")
+    wobble(d, (1, 1, 1), (0.2, 0.1, 0.15), "scale")
+    return keep_action(d)
+
+
+def set_action(c, act, slot, **props):
+    """Points the Action constraint c at act, played from frame 1 to 6; a rotation channel's min and max are in degrees."""
+    c.action = act
+    if hasattr(c, "action_slot"):
+        c.action_slot = slot
+    c.frame_start, c.frame_end = 1, 6
+    for k, v in props.items():
+        setattr(c, k, v)
+    return c
+
+
+@case
+def obj_action(x):
+    act, slot = object_action("obj_action_src")
+    t = target("obj_action_t", x)
+    modes = [
+        ("BEFORE_FULL", dict(transform_channel="LOCATION_X", target_space="WORLD", min=x + 0.5, max=x + 1.5)),
+        ("AFTER", dict(transform_channel="ROTATION_Z", target_space="LOCAL", min=-10, max=50)),
+        ("BEFORE_SPLIT", dict(transform_channel="SCALE_Y", target_space="LOCAL", min=0.7, max=1.0, influence=0.6)),
+        ("REPLACE", dict(use_eval_time=True, eval_time=0.35)),
+        ("AFTER_SPLIT", dict(transform_channel="LOCATION_Y", target_space="LOCAL", min=0.2, max=0.9)),
+        ("AFTER_FULL", dict(transform_channel="ROTATION_X", target_space="WORLD", min=-15, max=35)),
+        ("BEFORE", dict(transform_channel="SCALE_Z", target_space="WORLD", min=0.9, max=1.3)),
+    ]
+    for i, (mode, props) in enumerate(modes):
+        o = owner("obj_action_%d" % i, x + 0.1 * i)
+        set_action(add(o, "ACTION", target=t, owner_space="LOCAL"), act, slot, mix_mode=mode, **props)
+
+
+@case
+def bone_action(x):
+    act, slot = keep_action(armature("bone_action_src", x))
+    oact, oslot = object_action("bone_action_osrc")
+    ao = armature("bone_action", x)
+    t = target("bone_action_t", x)
+    pb = ao.pose.bones
+    set_action(add(pb["mid"], "ACTION", target=t, transform_channel="LOCATION_Z", target_space="LOCAL", min=-0.1, max=0.8), act, slot)
+    set_action(add(pb["tip"], "ACTION", target=ao, subtarget="ctl", transform_channel="ROTATION_Y", target_space="LOCAL", min=-20, max=20, mix_mode="AFTER_FULL"), act, slot)
+    set_action(add(pb["ctl"], "ACTION", target=t, transform_channel="LOCATION_X", target_space="WORLD", min=x + 0.6, max=x + 1.4, use_bone_object_action=True), oact, oslot)
+
+
+@case
+def obj_armature(x):
+    ao = armature("obj_armature_rig", x)
+    # Preserve Volume is matched for bones without shear (root and ctl have no parent to shear them) of an armature object without scale.
+    rig = armature("obj_armature_rig2", x + 0.2)
+    rig.scale = (1, 1, 1)
+    cases = [(ao, False, False, (("root", 0.5), ("mid", 0.3), ("tip", 0.4))), (rig, True, False, (("root", 0.5), ("ctl", 0.4))), (ao, False, True, (("mid", 0.2), ("tip", 0.3)))]
+    for i, (a, pv, cur, bones) in enumerate(cases):
+        o = owner("obj_armature_%d" % i, x + 0.3 * i)
+        c = add(o, "ARMATURE", use_deform_preserve_volume=pv, use_current_location=cur)
+        for bone, w in bones:
+            t = c.targets.new()
+            t.target, t.subtarget, t.weight = a, bone, w
+
+
+@case
+def bone_armature(x):
+    rig = armature("bone_armature_rig", x)
+    ao = armature("bone_armature", x + 0.5)
+    c = add(ao.pose.bones["ctl"], "ARMATURE")
+    for bone, w in (("mid", 0.7), ("ctl", 0.3)):
+        t = c.targets.new()
+        t.target, t.subtarget, t.weight = rig, bone, w
+
+
+@case
+def bone_ik(x):
+    t = target("bone_ik_t", x)
+    pole = target("bone_ik_pole", x + 2)
+    ao = armature("bone_ik", x)
+    add(ao.pose.bones["tip"], "IK", target=t, pole_target=pole, pole_angle=0.4, chain_count=2)
+    ao2 = armature("bone_ik_free", x + 0.5)
+    t2 = target("bone_ik_free_t", x - 1.5)
+    add(ao2.pose.bones["tip"], "IK", target=t2, use_tail=False)
+
+
+def target_mesh(name, x):
+    """A low icosphere, turned, scaled and keyed, with a point vector, a face quaternion and a point matrix attribute."""
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=0.8)
+    o = bpy.context.active_object
+    o.name = o.data.name = name
+    o.location, o.rotation_euler, o.scale = (x + 1, 0.3, 0.2), (0.3, 0.1, -0.2), (1.2, 0.9, 1.1)
+    wobble(o, (x + 1, 0.3, 0.2), (0.3, 0.2, 0.25))
+    wobble(o, (0.3, 0.1, -0.2), (0.2, 0.3, 0.2), "rotation_euler")
+    me = o.data
+    a = me.attributes.new("offset", "FLOAT_VECTOR", "POINT")
+    for i, d in enumerate(a.data):
+        d.vector = (0.1 * i, -0.05 * i, 0.2)
+    q = me.attributes.new("turn", "QUATERNION", "FACE")
+    for i, d in enumerate(q.data):
+        d.value = (math.cos(0.1 * i), math.sin(0.1 * i), 0, 0)
+    m = me.attributes.new("frame", "FLOAT4X4", "POINT")
+    for i, d in enumerate(m.data):
+        d.value = ((1, 0, 0, 0), (0, math.cos(0.2 * i), math.sin(0.2 * i), 0), (0, -math.sin(0.2 * i), math.cos(0.2 * i), 0), (0.1 * i, 0.2, -0.1, 1))
+    return o
+
+
+@case
+def shrinkwrap(x):
+    t = target_mesh("shrinkwrap_t", x)
+    for i, (kind, props) in enumerate([("NEAREST_SURFACE", dict(distance=0.1)), ("NEAREST_VERTEX", dict()), ("PROJECT", dict(project_axis="NEG_Z", project_limit=0)), ("NEAREST_SURFACE", dict(wrap_mode="OUTSIDE", distance=0.05)), ("NEAREST_SURFACE", dict(wrap_mode="INSIDE", distance=0.02)), ("NEAREST_VERTEX", dict(wrap_mode="OUTSIDE_SURFACE", distance=0.08))]):
+        o = owner("shrinkwrap_%d" % i, x + 0.2 * i)
+        add(o, "SHRINKWRAP", target=t, shrinkwrap_type=kind, **props)
+
+
+@case
+def geometry_attribute(x):
+    t = target_mesh("geometry_attribute_t", x)
+    for i, props in enumerate([dict(), dict(attribute_name="offset", sample_index=5), dict(attribute_name="turn", data_type="QUATERNION", domain="FACE", sample_index=3), dict(attribute_name="frame", data_type="FLOAT4X4", sample_index=2, mix_mode="AFTER_FULL", apply_target_transform=False), dict(attribute_name="frame", data_type="FLOAT4X4", sample_index=7, mix_mode="BEFORE_SPLIT", mix_rot=False), dict(attribute_name="frame", data_type="FLOAT4X4", sample_index=4, mix_mode="BEFORE_FULL", apply_target_transform=True), dict(attribute_name="frame", data_type="FLOAT4X4", sample_index=9, mix_mode="AFTER_SPLIT", mix_scl=False)]):
+        o = owner("geometry_attribute_%d" % i, x + 0.2 * i)
+        add(o, "GEOMETRY_ATTRIBUTE", target=t, **props)
+
+
+def main():
+    reset()
+    for i, fn in enumerate(CASES):
+        fn(i * 6.0)
+    # A cube hanging from a constrained bone gives the importer a mesh to draw and checks a child of a constrained bone.
+    me = bpy.data.meshes.new("cube")
+    v = [(x, y, z) for x in (-0.1, 0.1) for y in (-0.1, 0.1) for z in (-0.1, 0.1)]
+    me.from_pydata(v, [], [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)])
+    cube = bpy.data.objects.new("cube", me)
+    bpy.context.scene.collection.objects.link(cube)
+    cube.parent, cube.parent_type, cube.parent_bone = bpy.data.objects["bone_copy"], "BONE", "tip"
+    cube.location = (0.2, 0.1, -0.3)
+    sc = bpy.context.scene
+    sc.frame_set(3)
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "constraints_b52.blend"), compress=True)
+    if os.path.exists(os.path.join(OUT, "constraints_b52.blend1")):
+        os.remove(os.path.join(OUT, "constraints_b52.blend1"))
+    golden = {"blender": bpy.app.version_string, "frames": {}}
+    for f in FRAMES:
+        sc.frame_set(f)
+        objs = {}
+        for o in sc.objects:
+            e = {"world": [round(v, 6) for col in o.matrix_world.col for v in col]}
+            if o.pose is not None:
+                e["pose"] = {pb.name: [round(v, 6) for col in pb.matrix.col for v in col] for pb in o.pose.bones}
+            objs[o.name] = e
+        golden["frames"][str(f)] = objs
+    with open(os.path.join(OUT, "constraints_b52.json"), "w") as fh:
+        json.dump(golden, fh, separators=(",", ":"))
+
+
+main()
