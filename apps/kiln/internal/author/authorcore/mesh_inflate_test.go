@@ -2,11 +2,8 @@ package authorcore
 
 import (
 	"math"
-	"os"
-	"path/filepath"
 	"testing"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -291,28 +288,6 @@ func TestMeshInflateDeterminismAndGLBRoundTrip(t *testing.T) {
 			t.Fatalf("non-deterministic vertex %d: %+v vs %+v", i, p1[i], p2[i])
 		}
 	}
-
-	// GLB round-trip test.
-	dir := t.TempDir()
-	inPath := filepath.Join(dir, "in.glb")
-	outPath := filepath.Join(dir, "out.glb")
-	glbBytes, _, err := sceneexportglb.ExportGLB(minfMakeHardEdgedCubeBuilt(), nil)
-	if err != nil {
-		t.Fatalf("export input glb: %v", err)
-	}
-	if err := os.WriteFile(inPath, glbBytes, 0o644); err != nil {
-		t.Fatalf("write input glb: %v", err)
-	}
-	repGLB, err := InflateMeshGLB(inPath, outPath, opts)
-	if err != nil {
-		t.Fatalf("InflateMeshGLB: %v", err)
-	}
-	if repGLB.Input != inPath || repGLB.Output != outPath || repGLB.UniquePositions != 8 {
-		t.Fatalf("unexpected GLB report: %+v", repGLB)
-	}
-	if _, err := os.Stat(outPath); err != nil {
-		t.Fatalf("output glb missing: %v", err)
-	}
 }
 
 func TestMeshInflateInvalidOptions(t *testing.T) {
@@ -337,11 +312,5 @@ func TestMeshInflateInvalidOptions(t *testing.T) {
 
 	if _, err := ParseMeshInflateAxes(""); err == nil {
 		t.Fatal("expected error for empty axes")
-	}
-	if _, err := InflateMeshGLB("", "/tmp/out.glb", DefaultMeshInflateOptions()); err == nil {
-		t.Fatal("expected error for empty input path")
-	}
-	if _, err := InflateMeshGLB("/tmp/in.glb", "", DefaultMeshInflateOptions()); err == nil {
-		t.Fatal("expected error for empty output path")
 	}
 }

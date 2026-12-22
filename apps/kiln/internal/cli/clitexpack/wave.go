@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorseamrepair"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
@@ -37,6 +38,8 @@ type WaveResult struct {
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
 	authorseamrepair.WaveReport
+	// GroundOffsetY is how far -keep-grounded moved the result along Y, in metres.
+	GroundOffsetY float64 `json:"groundOffsetY,omitempty"`
 }
 
 func defineWave(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
@@ -55,6 +58,9 @@ func defineWave(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		pinBoundaries bool
 		recalcNormals bool
 		hardAngleDeg  float64
+		limitsStr     string
+		limitAxisStr  string
+		keepGrounded  bool
 		out           string
 		asJSON        bool
 	)
@@ -72,6 +78,9 @@ func defineWave(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.BoolVar(&pinBoundaries, "pin-boundaries", false, "keep open mesh boundary edges fixed at their original positions")
 	fs.BoolVar(&recalcNormals, "recalc-normals", true, "recompute unit normals and glTF tangents after deformation")
 	fs.Float64Var(&hardAngleDeg, "hard-angle", authorseamrepair.DefaultWaveHardAngleDeg, "dihedral crease angle threshold in `degrees` (0-180) for -recalc-normals")
+	fs.StringVar(&limitsStr, "limits", "0,1", "normalized `min,max` span in [0, 1] along -limit-axis of the vertices to move; the others stay put")
+	fs.StringVar(&limitAxisStr, "limit-axis", "y", "`axis` of -limits: x, y or z")
+	fs.BoolVar(&keepGrounded, "keep-grounded", false, "move the result along Y so its lowest vertex is back at the height the lowest vertex had")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+clibakemaps.MeshFormatExts+" (default out/<name>-wave.glb)")
 	fbxSmoothing := clibakemaps.DefineFBXSmoothing(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -131,6 +140,10 @@ func defineWave(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		if math.IsNaN(hardAngleDeg) || math.IsInf(hardAngleDeg, 0) || hardAngleDeg < 0 || hardAngleDeg > 180 {
 			return clicore.Usagef("-hard-angle must be in [0, 180], got %v", hardAngleDeg)
 		}
+		span, err := authorcore.ParseAxisSpan(limitAxisStr, limitsStr)
+		if err != nil {
+			return clicore.Usagef("-limits and -limit-axis: %v", err)
+		}
 
 		inPath := args[0]
 		stem := strings.TrimSuffix(filepath.Base(inPath), filepath.Ext(inPath))
@@ -160,6 +173,7 @@ func defineWave(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
 
+		floorY, grounded := authorseamrepair.BuiltMinY(sc.Built)
 		rep, err := authorseamrepair.WaveBuilt(sc.Built, authorseamrepair.WaveOptions{
 			Mode:             mode,
 			Amplitude:        amplitude,
@@ -182,11 +196,17 @@ func defineWave(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			RecalcNormalsSet: true,
 			HardAngleDeg:     hardAngleDeg,
 			HardAngleSet:     true,
+			Span:             span,
 		})
 		if err != nil {
 			return err
 		}
 		doc.WaveReport = rep
+		if keepGrounded && grounded {
+			doc.GroundOffsetY = authorseamrepair.GroundBuilt(sc.Built, floorY)
+			doc.Bounds.Min[1] += doc.GroundOffsetY
+			doc.Bounds.Max[1] += doc.GroundOffsetY
+		}
 
 		var outBytes []byte
 		var sidecars []sceneexportmesh.MeshFile

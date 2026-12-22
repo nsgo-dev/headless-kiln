@@ -127,7 +127,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `cap` | `meshcap` |
 | `mirror` | `meshmirror`, `meshsymmetry` and `symmetrize` |
 | `bisect` | `meshslice` and `meshcut` |
-| `bend` | `meshbend`, `meshtaper` and `meshtwist` |
+| `bend` | `meshbend`, `meshtaper`, `meshtwist`, `deform` and `meshshear` |
 | `cast` | `meshspherize` |
 | `wave` | `meshwave` |
 | `displace` | `meshdisplace` and `meshnoise` |

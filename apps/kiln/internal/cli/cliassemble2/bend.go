@@ -24,7 +24,7 @@ import (
 var BendCommand = &Command{
 	Name:    "bend",
 	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
-	Summary: "Deform meshes with a Blender Simple Deform modifier (bend, twist, taper, or stretch) with axis limits, axis locks, progression curves, and normal recomputation",
+	Summary: "Deform meshes with a Blender Simple Deform modifier (bend, twist, taper, or stretch) or a shear, with axis limits, axis locks, progression curves, and normal recomputation",
 	Define:  defineBend,
 }
 
@@ -36,6 +36,8 @@ type BendResult struct {
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
 	authorseamrepair.BendReport
+	// GroundOffsetY is how far -keep-grounded moved the result along Y, in metres.
+	GroundOffsetY float64 `json:"groundOffsetY,omitempty"`
 }
 
 func defineBend(a *App, fs *flag.FlagSet) func(args []string) error {
@@ -43,6 +45,7 @@ func defineBend(a *App, fs *flag.FlagSet) func(args []string) error {
 		modeStr       string
 		axisStr       string
 		bendAxisStr   string
+		shearAxisStr  string
 		curveStr      string
 		pivotStr      string
 		angleDeg      float64
@@ -53,22 +56,25 @@ func defineBend(a *App, fs *flag.FlagSet) func(args []string) error {
 		lockZ         bool
 		recalcNormals bool
 		hardAngleDeg  float64
+		keepGrounded  bool
 		out           string
 		asJSON        bool
 	)
-	fs.StringVar(&modeStr, "mode", string(authorseamrepair.BendModeBend), "Simple Deform `mode`: bend, twist, taper or stretch")
+	fs.StringVar(&modeStr, "mode", string(authorseamrepair.BendModeBend), "Simple Deform `mode`: bend, twist, taper, stretch or shear")
 	fs.StringVar(&axisStr, "axis", string(authorseamrepair.BendAxisY), "primary deformation `axis`: y, x or z")
 	fs.StringVar(&bendAxisStr, "bend-axis", "", "transverse `axis` the mesh curves toward in -mode bend: x, y or z, other than -axis (default x, or y for -axis x)")
+	fs.StringVar(&shearAxisStr, "shear-axis", "", "`axis` the mesh slides along in -mode shear: x, y or z, other than -axis (default x, or y for -axis x)")
 	fs.StringVar(&curveStr, "curve", string(authorseamrepair.BendCurveLinear), "progression `curve` of -mode twist and taper along the span: linear, smooth, quadratic or bulge")
-	fs.StringVar(&pivotStr, "pivot", string(authorseamrepair.BendPivotCenter), "transverse `centre` to bend, twist and scale around: center (bounding box) or origin (world)")
-	fs.Float64Var(&angleDeg, "angle", authorseamrepair.DefaultBendAngleDeg, "total bend or twist `angle` in degrees (used by bend and twist)")
-	fs.Float64Var(&factor, "factor", authorseamrepair.DefaultBendFactor, "deformation `factor` (used by taper and stretch)")
+	fs.StringVar(&pivotStr, "pivot", string(authorseamrepair.BendPivotCenter), "transverse `centre` to bend, twist and scale around: center (bounding box) or origin (world); in -mode shear the plane along -axis that stays put: center (middle of -limits), origin or min (lower limit)")
+	fs.Float64Var(&angleDeg, "angle", authorseamrepair.DefaultBendAngleDeg, "total bend or twist `angle` in degrees (used by bend and twist); in -mode shear, when set, the shear angle within (-85, 85) that replaces -factor with its tangent")
+	fs.Float64Var(&factor, "factor", authorseamrepair.DefaultBendFactor, "deformation `factor` (used by taper and stretch, and by shear as the slope: metres along -shear-axis per metre along -axis)")
 	fs.StringVar(&limitsStr, "limits", "0,1", "normalized `min,max` span in [0, 1] along -axis to clamp deformation")
 	fs.BoolVar(&lockX, "lock-x", false, "lock X-axis scaling during taper and stretch")
 	fs.BoolVar(&lockY, "lock-y", false, "lock Y-axis scaling during taper and stretch")
 	fs.BoolVar(&lockZ, "lock-z", false, "lock Z-axis scaling during taper and stretch")
 	fs.BoolVar(&recalcNormals, "recalc-normals", true, "recompute unit normals and glTF tangents after deformation")
 	fs.Float64Var(&hardAngleDeg, "hard-angle", authorseamrepair.DefaultBendHardAngleDeg, "dihedral crease angle threshold in `degrees` (0-180) for -recalc-normals")
+	fs.BoolVar(&keepGrounded, "keep-grounded", false, "move the result along Y so its lowest vertex is back at the height the lowest vertex had")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+clibakemaps.MeshFormatExts+" (default out/<name>-bend.glb)")
 	fbxSmoothing := clibakemaps.DefineFBXSmoothing(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -98,6 +104,18 @@ func defineBend(a *App, fs *flag.FlagSet) func(args []string) error {
 				return clicore.Usagef("-bend-axis %s must differ from -axis %s", bendAxis, axis)
 			}
 		}
+		var shearAxis authorseamrepair.BendAxis
+		if strings.TrimSpace(shearAxisStr) != "" {
+			if shearAxis, err = authorseamrepair.ParseBendAxis(shearAxisStr); err != nil {
+				return clicore.Usagef("-shear-axis: %v", err)
+			}
+			if mode != authorseamrepair.BendModeShear {
+				return clicore.Usagef("-shear-axis applies to -mode shear, not %s", mode)
+			}
+			if shearAxis == axis {
+				return clicore.Usagef("-shear-axis %s must differ from -axis %s", shearAxis, axis)
+			}
+		}
 		curve, err := authorseamrepair.ParseBendCurve(curveStr)
 		if err != nil {
 			return clicore.Usagef("-curve: %v", err)
@@ -109,11 +127,25 @@ func defineBend(a *App, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clicore.Usagef("-pivot: %v", err)
 		}
+		if pivot == authorseamrepair.BendPivotMin && mode != authorseamrepair.BendModeShear {
+			return clicore.Usagef("-pivot min applies to -mode shear, not %s", mode)
+		}
 		if math.IsNaN(angleDeg) || math.IsInf(angleDeg, 0) {
 			return clicore.Usagef("-angle must be finite, got %v", angleDeg)
 		}
 		if math.IsNaN(factor) || math.IsInf(factor, 0) {
 			return clicore.Usagef("-factor must be finite, got %v", factor)
+		}
+		if mode == authorseamrepair.BendModeShear {
+			angleSet := false
+			fs.Visit(func(f *flag.Flag) { angleSet = angleSet || f.Name == "angle" })
+			if angleSet {
+				if math.Abs(angleDeg) >= 85 {
+					return clicore.Usagef("-angle must be within (-85, 85) for -mode shear, got %v", angleDeg)
+				}
+				factor = math.Tan(angleDeg * math.Pi / 180)
+			}
+			angleDeg = math.Atan(factor) * 180 / math.Pi
 		}
 		limits, err := authorseamrepair.ParseBendLimits(limitsStr)
 		if err != nil {
@@ -151,10 +183,12 @@ func defineBend(a *App, fs *flag.FlagSet) func(args []string) error {
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
 
+		floorY, grounded := authorseamrepair.BuiltMinY(sc.Built)
 		rep, err := authorseamrepair.BendBuilt(sc.Built, authorseamrepair.BendOptions{
 			Mode:             mode,
 			Axis:             axis,
 			BendAxis:         bendAxis,
+			ShearAxis:        shearAxis,
 			Curve:            curve,
 			Pivot:            pivot,
 			AngleDeg:         angleDeg,
@@ -176,6 +210,11 @@ func defineBend(a *App, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		doc.BendReport = rep
+		if keepGrounded && grounded {
+			doc.GroundOffsetY = authorseamrepair.GroundBuilt(sc.Built, floorY)
+			doc.BoundsAfter.Min[1] += doc.GroundOffsetY
+			doc.BoundsAfter.Max[1] += doc.GroundOffsetY
+		}
 
 		var outBytes []byte
 		var sidecars []sceneexportmesh.MeshFile

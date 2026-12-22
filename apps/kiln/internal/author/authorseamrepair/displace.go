@@ -158,6 +158,8 @@ type DisplaceOptions struct {
 	PinBottom bool
 	// PinMargin is the height fraction in [MinDisplacePinMargin, MaxDisplacePinMargin] of the PinBottom ramp (0 means DefaultDisplacePinMargin).
 	PinMargin float64
+	// Span restricts the displacement to the vertices within a normalized span of the bounding box along one axis; the zero value moves every vertex.
+	Span authorcore.AxisSpan
 }
 
 func (o *DisplaceOptions) Normalize() error {
@@ -631,6 +633,9 @@ func dispApplyPart(w *dispPartWork, center, bMin, bMax [3]float64, hm *dispHeigh
 
 	for g := range numGroups {
 		if opts.PinBoundaries && isBoundary[g] {
+			continue
+		}
+		if !opts.Span.Contains(groupPos[g], bMin, bMax) {
 			continue
 		}
 

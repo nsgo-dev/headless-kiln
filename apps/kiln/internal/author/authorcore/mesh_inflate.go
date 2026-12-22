@@ -4,15 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"os"
-	"path/filepath"
 	"strings"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -28,7 +21,7 @@ const (
 	minfEps           = 1e-12
 )
 
-// MeshInflateOptions configures InflateMeshBuilt and InflateMeshGLB.
+// MeshInflateOptions configures InflateMeshBuilt.
 type MeshInflateOptions struct {
 	// Amount is the signed offset distance in metres along welded vertex normals
 	// (positive = inflate/fatten, negative = shrink/deflate, default 0.02).
@@ -47,6 +40,8 @@ type MeshInflateOptions struct {
 	// RecomputeNormals optionally recomputes smooth vertex normals (and refreshes
 	// tangents when present) after displacement (default false).
 	RecomputeNormals bool
+	// Span restricts the offset to the vertices within a normalized span of the bounding box along one axis; the zero value moves every vertex.
+	Span AxisSpan
 }
 
 // DefaultMeshInflateOptions returns the default shrink/fatten options.
@@ -70,7 +65,7 @@ func ParseMeshInflateAxes(s string) (string, error) {
 	return mask.Canonical(), nil
 }
 
-// MeshInflateReport summarizes an InflateMeshBuilt or InflateMeshGLB run.
+// MeshInflateReport summarizes an InflateMeshBuilt run; kiln meshinflate fills in Input and Output.
 type MeshInflateReport struct {
 	Input               string     `json:"input,omitempty"`
 	Output              string     `json:"output,omitempty"`
@@ -265,6 +260,8 @@ func InflateMeshBuilt(b *scenemodel.Built, opts MeshInflateOptions) (MeshInflate
 	primarySpatialSeen := make(map[int]struct{})
 	minY := math.Inf(1)
 	hasMinY := false
+	spanMin := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
+	spanMax := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
 
 	for ri := range refs {
 		ref := &refs[ri]
@@ -300,6 +297,10 @@ func InflateMeshBuilt(b *scenemodel.Built, opts MeshInflateOptions) (MeshInflate
 					minY = wy
 					hasMinY = true
 				}
+				for k, v := range ref.worldPos[i] {
+					spanMin[k] = math.Min(spanMin[k], v)
+					spanMax[k] = math.Max(spanMax[k], v)
+				}
 			}
 		}
 		if !ref.isLOD {
@@ -323,7 +324,7 @@ func InflateMeshBuilt(b *scenemodel.Built, opts MeshInflateOptions) (MeshInflate
 			spatialLocked[sid] = true
 			continue
 		}
-		if opts.Amount == 0 {
+		if opts.Amount == 0 || !opts.Span.Contains(p, spanMin, spanMax) {
 			continue
 		}
 
@@ -438,68 +439,6 @@ func InflateMeshBuilt(b *scenemodel.Built, opts MeshInflateOptions) (MeshInflate
 		rep.BoundsMin = minfCleanVec3_64(finalMin)
 		rep.BoundsMax = minfCleanVec3_64(finalMax)
 	}
-	return rep, nil
-}
-
-// InflateMeshGLB loads inPath, applies seam-welded shrink/fatten displacement
-// along vertex normals, updates bounds and optionally recomputes normals, and
-// writes the resulting GLB atomically to outPath.
-func InflateMeshGLB(inPath, outPath string, opts MeshInflateOptions) (MeshInflateReport, error) {
-	if strings.TrimSpace(inPath) == "" {
-		return MeshInflateReport{}, errors.New("meshinflate: input path is required")
-	}
-	if strings.TrimSpace(outPath) == "" {
-		return MeshInflateReport{}, errors.New("meshinflate: output path is required")
-	}
-	if _, err := minfNormalizeOptions(&opts); err != nil {
-		return MeshInflateReport{}, err
-	}
-
-	absIn, err := filepath.Abs(inPath)
-	if err != nil {
-		return MeshInflateReport{}, fmt.Errorf("meshinflate: resolve %s: %w", inPath, err)
-	}
-	if _, err := os.Stat(absIn); err != nil {
-		return MeshInflateReport{}, fmt.Errorf("meshinflate: %w", err)
-	}
-
-	sc, ds, err := sceneclothedit1.LoadModelFS(os.DirFS(filepath.Dir(absIn)), filepath.Base(absIn), scenecore2.ImportOptions{})
-	if err != nil {
-		return MeshInflateReport{}, fmt.Errorf("meshinflate: load %s: %w", inPath, err)
-	}
-	if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
-		for _, d := range ds {
-			if d.Severity == diag.Error {
-				return MeshInflateReport{}, fmt.Errorf("meshinflate: load %s: %s", inPath, d.Message)
-			}
-		}
-		return MeshInflateReport{}, fmt.Errorf("meshinflate: load %s: empty scene", inPath)
-	}
-
-	var modelAnims []scenemodel.GLBAnimation
-	clips, _ := scenefbx.ModelClips(sc.Built, 30)
-	for _, mc := range clips {
-		modelAnims = append(modelAnims, mc.Animation)
-	}
-
-	rep, err := InflateMeshBuilt(sc.Built, opts)
-	if err != nil {
-		return MeshInflateReport{}, err
-	}
-
-	glbBytes, _, err := sceneexportglb.ExportGLB(sc.Built, modelAnims)
-	if err != nil {
-		return MeshInflateReport{}, fmt.Errorf("meshinflate: export glb: %w", err)
-	}
-	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshInflateReport{}, fmt.Errorf("meshinflate: mkdir: %w", err)
-	}
-	if err := minfWriteFileAtomic(outPath, glbBytes); err != nil {
-		return MeshInflateReport{}, fmt.Errorf("meshinflate: write %s: %w", outPath, err)
-	}
-
-	rep.Input = inPath
-	rep.Output = outPath
 	return rep, nil
 }
 
@@ -815,31 +754,4 @@ func minfIncludeBounds(p [3]float64, bMin, bMax *[3]float64, hasBounds *bool) {
 	bMax[0] = max(bMax[0], p[0])
 	bMax[1] = max(bMax[1], p[1])
 	bMax[2] = max(bMax[2], p[2])
-}
-
-func minfWriteFileAtomic(path string, data []byte) error {
-	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".meshinflate-*.tmp")
-	if err != nil {
-		return err
-	}
-	tmpName := tmp.Name()
-	cleanup := true
-	defer func() {
-		if cleanup {
-			_ = os.Remove(tmpName)
-		}
-	}()
-	if _, err := tmp.Write(data); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	if err := os.Rename(tmpName, path); err != nil {
-		return err
-	}
-	cleanup = false
-	return nil
 }
