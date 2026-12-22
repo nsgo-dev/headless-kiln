@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"fmt"
 	"io/fs"
+	"maps"
 	"math"
 	"path"
 	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendmod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -20,8 +22,12 @@ import (
 // IsBlend reports whether name is a Blender .blend file.
 func IsBlend(name string) bool { return strings.EqualFold(path.Ext(name), ".blend") }
 
-// blendModifiers evaluate Blender modifiers on an object's mesh in stack order, by blend.Modifier.Kind (the modifier's SDNA struct name without ModifierData, lower case: subsurf, mirror, array...): blend.Modifiers, each given the mesh the modifiers before it made and returning the mesh it makes, with its weights and shape keys carried along. A modifier on in the viewport whose kind has no entry, or whose evaluator returns an error for a setting it does not cover, is reported for its object and skipped, the mesh going on as it was; the armature modifier skins the mesh instead (blendImport.skin), after the others as Blender's glTF exporter does when it applies modifiers, and a geometry nodes modifier is reported as such.
-var blendModifiers = blend.Modifiers
+// blendModifiers evaluate Blender modifiers on an object's mesh in stack order, by blend.Modifier.Kind (the modifier's SDNA struct name without ModifierData, lower case: subsurf, mirror, array...): blend.Modifiers and the deform modifiers of blendmod.Modifiers, each given the mesh the modifiers before it made and returning the mesh it makes, with its weights and shape keys carried along. A modifier on in the viewport whose kind has no entry, or whose evaluator returns an error for a setting it does not cover, is reported for its object and skipped, the mesh going on as it was; the armature modifier skins the mesh instead (blendImport.skin), after the others as Blender's glTF exporter does when it applies modifiers, and a geometry nodes modifier is reported as such.
+var blendModifiers = func() map[string]func(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error) {
+	all := maps.Clone(blend.Modifiers)
+	maps.Copy(all, blendmod.Modifiers)
+	return all
+}()
 
 // BlendOptions are how ReadBlend and ConvertBlend read a .blend file.
 type BlendOptions struct {
