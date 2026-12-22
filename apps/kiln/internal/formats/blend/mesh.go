@@ -48,65 +48,7 @@ func (r *reader) mesh(v Value) *Mesh {
 		return m
 	}
 	counts := [4]int{int(v.Int("totvert", "verts_num")), int(v.Int("totedge", "edges_num")), int(v.Int("totpoly", "faces_num")), int(v.Int("totloop", "corners_num"))}
-	var attrs []attr
-	// Blender 5 keeps generic attributes in an attribute storage, and the rest (vertex weights) in CustomData.
-	if st := v.Sub("attribute_storage"); st.Valid() {
-		if ab := st.Deref("dna_attributes"); ab != nil {
-			n := int(st.Int("dna_attributes_num"))
-			for i, a := range f.Elems(ab) {
-				if i >= n {
-					break
-				}
-				at := attr{domain: int(a.Int("domain"))}
-				if nb := a.Deref("name"); nb != nil {
-					at.name = cString(nb.Data)
-				}
-				t := int(a.Int("data_type"))
-				if t < 0 || t >= len(attrTypes) {
-					continue
-				}
-				at.kind = attrTypes[t]
-				switch a.Int("storage_type") {
-				case 0:
-					at.block = f.ViewAs(a.Deref("data"), "AttributeArray").Deref("data")
-				case 1:
-					at.block, at.single = f.ViewAs(a.Deref("data"), "AttributeSingle").Deref("data"), true
-				}
-				if at.block != nil || emptyUVMap(at, counts) {
-					attrs = append(attrs, at)
-				}
-			}
-		}
-	}
-	for d, names := range [][]string{{"vdata", "vert_data"}, {"edata", "edge_data"}, {"pdata", "face_data"}, {"ldata", "corner_data"}} {
-		cd := v.Sub(names...)
-		lb := cd.Deref("layers")
-		if lb == nil {
-			continue
-		}
-		layers := f.Elems(lb)
-		if len(layers) == 0 {
-			layers = []Value{f.ViewAs(lb, "CustomDataLayer")}
-		}
-		n := int(cd.Int("totlayer"))
-		seenType := map[int64]int{}
-		for i, l := range layers {
-			if i >= n || !l.Valid() {
-				break
-			}
-			typ := l.Int("type")
-			kind, ok := layerTypes[typ]
-			idx := seenType[typ]
-			seenType[typ]++
-			if !ok {
-				continue
-			}
-			at := attr{name: l.String("name"), domain: d, kind: kind, block: l.Deref("data"), active: int64(idx) == l.Int("active"), render: int64(idx) == l.Int("active_rnd")}
-			if at.block != nil || emptyUVMap(at, counts) {
-				attrs = append(attrs, at)
-			}
-		}
-	}
+	attrs := r.attrs(v, [][]string{{"vdata", "vert_data"}, {"edata", "edge_data"}, {"pdata", "face_data"}, {"ldata", "corner_data"}}, func(a attr) bool { return emptyUVMap(a, counts) })
 	find := func(domain int, name string, kinds ...string) *attr {
 		for i := range attrs {
 			a := &attrs[i]
@@ -260,6 +202,71 @@ func (r *reader) mesh(v Value) *Mesh {
 		m.Materials = m.Materials[:n]
 	}
 	return m
+}
+
+// attrs lists the generic attributes of the geometry v views, a mesh's or a point cloud's: those Blender 5 keeps in its attribute storage, then the CustomData layers of each domain, customData naming each domain's CustomData field by its old and new names in domain order; an attribute without data is left out unless keepEmpty, when set, keeps it.
+func (r *reader) attrs(v Value, customData [][]string, keepEmpty func(attr) bool) []attr {
+	f := r.f
+	var attrs []attr
+	// Blender 5 keeps generic attributes in an attribute storage, and the rest (vertex weights) in CustomData.
+	if st := v.Sub("attribute_storage"); st.Valid() {
+		if ab := st.Deref("dna_attributes"); ab != nil {
+			n := int(st.Int("dna_attributes_num"))
+			for i, a := range f.Elems(ab) {
+				if i >= n {
+					break
+				}
+				at := attr{domain: int(a.Int("domain"))}
+				if nb := a.Deref("name"); nb != nil {
+					at.name = cString(nb.Data)
+				}
+				t := int(a.Int("data_type"))
+				if t < 0 || t >= len(attrTypes) {
+					continue
+				}
+				at.kind = attrTypes[t]
+				switch a.Int("storage_type") {
+				case 0:
+					at.block = f.ViewAs(a.Deref("data"), "AttributeArray").Deref("data")
+				case 1:
+					at.block, at.single = f.ViewAs(a.Deref("data"), "AttributeSingle").Deref("data"), true
+				}
+				if at.block != nil || keepEmpty != nil && keepEmpty(at) {
+					attrs = append(attrs, at)
+				}
+			}
+		}
+	}
+	for d, names := range customData {
+		cd := v.Sub(names...)
+		lb := cd.Deref("layers")
+		if lb == nil {
+			continue
+		}
+		layers := f.Elems(lb)
+		if len(layers) == 0 {
+			layers = []Value{f.ViewAs(lb, "CustomDataLayer")}
+		}
+		n := int(cd.Int("totlayer"))
+		seenType := map[int64]int{}
+		for i, l := range layers {
+			if i >= n || !l.Valid() {
+				break
+			}
+			typ := l.Int("type")
+			kind, ok := layerTypes[typ]
+			idx := seenType[typ]
+			seenType[typ]++
+			if !ok {
+				continue
+			}
+			at := attr{name: l.String("name"), domain: d, kind: kind, block: l.Deref("data"), active: int64(idx) == l.Int("active"), render: int64(idx) == l.Int("active_rnd")}
+			if at.block != nil || keepEmpty != nil && keepEmpty(at) {
+				attrs = append(attrs, at)
+			}
+		}
+	}
+	return attrs
 }
 
 // checkFaces reports whether the faces' offsets rise and every corner names a vertex.
@@ -672,3 +679,88 @@ func pickZero[T any](s []T, src []int32) []T {
 
 // EdgeKey is the edge between vertices a and b as Derive and the generate modifiers match edges: its vertices in increasing order.
 func EdgeKey(a, b int32) [2]int32 { return edgeKey(a, b) }
+
+// PointCloud is a point cloud's points: a position and radius each, and the generic point attributes it stores but these.
+type PointCloud struct {
+	Name      string
+	Positions [][3]float32
+	// Radius is each point's radius, 0.01 for every point when the point cloud stores none, as Blender draws it.
+	Radius []float32
+	// Attributes holds the point cloud's other point attributes, in the file's order, as Mesh.Attributes holds a mesh's.
+	Attributes []Attribute
+	// Materials are the point cloud's own material slots.
+	Materials []*Material
+	Value     Value
+}
+
+// defaultPointRadius is the radius Blender gives a point without a radius attribute.
+const defaultPointRadius = 0.01
+
+func init() {
+	objectReaders["point_cloud"] = func(r *reader, o *Object, data Value) {
+		if !data.Valid() {
+			return
+		}
+		o.PointCloud = r.pointCloud(data)
+		o.Materials = r.slots(o.Value, o.PointCloud.Materials)
+	}
+}
+
+func (r *reader) pointCloud(v Value) *PointCloud {
+	defer r.within(v.Block())()
+	pc := &PointCloud{Name: v.IDName(), Value: v}
+	if v.Sub("id").Ptr("lib") != 0 {
+		r.warn("linked_library", pc.Name, "the point cloud is linked from another file and is left out%s", keepGLTF)
+		return pc
+	}
+	n := int(v.Int("totpoint", "points_num"))
+	for _, a := range r.attrs(v, [][]string{{"pdata", "point_data"}}, nil) {
+		if a.domain != domainPoint {
+			continue
+		}
+		switch {
+		case a.name == "position" && a.kind == "float3":
+			if fs := r.floats(&a, n, 3); fs != nil {
+				pc.Positions = make([][3]float32, n)
+				for i := range pc.Positions {
+					pc.Positions[i] = [3]float32{fs[i*3], fs[i*3+1], fs[i*3+2]}
+				}
+			}
+		case a.name == "radius" && a.kind == "float":
+			pc.Radius = r.floats(&a, n, 1)
+		default:
+			comps, ok := kindComponents[a.kind]
+			if !ok {
+				continue
+			}
+			out := Attribute{Name: a.name, Domain: domainNames[domainPoint], Type: a.kind, Components: comps}
+			if comps > 0 {
+				if out.Values = r.attrValues(&a, n, comps); out.Values == nil {
+					continue
+				}
+			}
+			pc.Attributes = append(pc.Attributes, out)
+		}
+	}
+	if len(pc.Positions) != n {
+		r.warn("point_cloud", pc.Name, "the point cloud's %d point positions could not be read", n)
+		return &PointCloud{Name: pc.Name, Value: v}
+	}
+	if pc.Radius == nil {
+		pc.Radius = make([]float32, n)
+		for i := range pc.Radius {
+			pc.Radius[i] = defaultPointRadius
+		}
+	}
+	for _, p := range r.f.Pointers(v.Deref("mat")) {
+		var mat *Material
+		if b := r.f.ResolveID(p); b != nil {
+			mat = r.material(r.f.View(b))
+		}
+		pc.Materials = append(pc.Materials, mat)
+	}
+	if k := int(v.Int("totcol")); len(pc.Materials) > k {
+		pc.Materials = pc.Materials[:k]
+	}
+	return pc
+}

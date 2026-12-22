@@ -72,6 +72,8 @@ type Object struct {
 	// Speaker and LightProbe are a speaker's or light probe's data.
 	Speaker    *Speaker
 	LightProbe *LightProbe
+	// PointCloud is a point cloud's points.
+	PointCloud *PointCloud
 	// Instance is the collection an empty instances, nil for none.
 	Instance *Collection
 	// Duplis are the copies of its children a mesh object instances on its vertices or faces; InstancedBy is the object whose copies stand for this one, which Blender then hides where it is, and HideInstancer says the instancing object itself is hidden in renders.
