@@ -1,8 +1,11 @@
 package blend
 
 import (
+	"encoding/json"
 	"math"
 	"os"
+	"sort"
+	"strings"
 	"testing"
 )
 
@@ -47,6 +50,159 @@ func TestLayersSkipMutedTracks(t *testing.T) {
 				for i, l := range got {
 					if l.Action.Name != layers[i].action || math.Abs(l.Frame-layers[i].frame) > 1e-9 || l.Blend != 0 || l.Influence != 1 {
 						t.Errorf("%s layer %d: %s at frame %v (blend %d, influence %v), want %s at frame %v", obj, i, l.Action.Name, l.Frame, l.Blend, l.Influence, layers[i].action, layers[i].frame)
+					}
+				}
+			}
+		})
+	}
+}
+
+// goldenKinds returns the golden.json entries whose names start with prefix, decoded into new values of T, by name.
+func goldenKinds[T any](t *testing.T, prefix string) map[string]*T {
+	t.Helper()
+	data, err := os.ReadFile("testdata/golden.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var all map[string]json.RawMessage
+	if err := json.Unmarshal(data, &all); err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]*T{}
+	for name, raw := range all {
+		if strings.HasPrefix(name, prefix) {
+			v := new(T)
+			if err := json.Unmarshal(raw, v); err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+			out[name] = v
+		}
+	}
+	if len(out) == 0 {
+		t.Fatalf("golden.json has no %s entries", prefix)
+	}
+	return out
+}
+
+func findObject(t *testing.T, sc *Scene, name string) *Object {
+	t.Helper()
+	for _, o := range sc.Objects {
+		if o.Name == name {
+			return o
+		}
+	}
+	t.Fatalf("object %s missing", name)
+	return nil
+}
+
+func sortedKeys[V any](m map[string]V) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+// TestFCurveMatchesBlender evaluates every curve of the fcurve fixtures, which key each interpolation, easing and extrapolation, free handles that need shortening, baked samples and discrete and integer properties, at the frames Blender evaluated them at, within 1e-5.
+func TestFCurveMatchesBlender(t *testing.T) {
+	type fcurveGolden struct {
+		Blender       string
+		Interpolation map[string]int
+		Easing        map[string]int
+		Frames        []float64
+		Curves        map[string][]float64
+	}
+	interps := map[string]int{"CONSTANT": interpConstant, "LINEAR": interpLinear, "BEZIER": interpBezier, "BACK": interpBack, "BOUNCE": interpBounce, "CIRC": interpCirc, "CUBIC": interpCubic, "ELASTIC": interpElastic, "EXPO": interpExpo, "QUAD": interpQuad, "QUART": interpQuart, "QUINT": interpQuint, "SINE": interpSine}
+	easings := map[string]int{"AUTO": easeAuto, "EASE_IN": easeIn, "EASE_OUT": easeOut, "EASE_IN_OUT": easeInOut}
+	goldens := goldenKinds[fcurveGolden](t, "fcurve_")
+	for _, name := range sortedKeys(goldens) {
+		g := goldens[name]
+		t.Run(name, func(t *testing.T) {
+			for id, n := range g.Interpolation {
+				if want, ok := interps[id]; !ok || want != n {
+					t.Errorf("interpolation %s is %d in Blender %s, %d here", id, n, g.Blender, want)
+				}
+			}
+			for id, n := range g.Easing {
+				if want, ok := easings[id]; !ok || want != n {
+					t.Errorf("easing %s is %d in Blender %s, %d here", id, n, g.Blender, want)
+				}
+			}
+			o := findObject(t, readFixture(t, name), "Curves")
+			slot := o.Anim.Action.SlotFor(o.Anim.SlotHandle, "OB")
+			curves := map[string]*FCurve{}
+			for _, c := range slot.Curves {
+				curves[c.Path] = c
+			}
+			if len(curves) != len(g.Curves) {
+				t.Errorf("%d curves, want %d", len(curves), len(g.Curves))
+			}
+			worst, worstAt := 0.0, ""
+			for _, path := range sortedKeys(g.Curves) {
+				c := curves[path]
+				if c == nil {
+					t.Errorf("curve %s missing", path)
+					continue
+				}
+				bad := 0
+				for i, f := range g.Frames {
+					want, got := g.Curves[path][i], c.Eval(f)
+					d := math.Abs(got - want)
+					if d > worst {
+						worst, worstAt = d, path
+					}
+					if d > 1e-5 && bad < 3 {
+						bad++
+						t.Errorf("%s at frame %g: %.6f, want %.6f", path, f, got, want)
+					}
+				}
+			}
+			t.Logf("largest error %.2g (%s) over %d curves", worst, worstAt, len(g.Curves))
+		})
+	}
+}
+
+// TestNLAMatchesBlender plays the nla fixtures, whose objects hold a property only NLA strips of an action valued at its own frame animate, through Layers and Eval, and checks the value against what Blender evaluated at each frame: which strip plays in gaps, before and after strips in each extend mode, over and under other tracks, with muted and solo tracks and strips, and at what action frame a repeated, scaled or reversed strip plays.
+func TestNLAMatchesBlender(t *testing.T) {
+	type nlaGolden struct {
+		Blender string
+		Extend  map[string]int
+		Frames  []float64
+		Values  map[string][]float64
+	}
+	goldens := goldenKinds[nlaGolden](t, "nla_")
+	for _, name := range sortedKeys(goldens) {
+		g := goldens[name]
+		t.Run(name, func(t *testing.T) {
+			if g.Extend["HOLD"] != extendHold || g.Extend["HOLD_FORWARD"] != extendHoldForward {
+				t.Errorf("extend modes %v in Blender %s, want HOLD %d and HOLD_FORWARD %d", g.Extend, g.Blender, extendHold, extendHoldForward)
+			}
+			sc := readFixture(t, name)
+			for _, obName := range sortedKeys(g.Values) {
+				o := findObject(t, sc, obName)
+				bad := 0
+				for i, f := range g.Frames {
+					// A property the NLA animates falls back to its default, 0, where no strip plays; with the NLA off it keeps the -100 the generator wrote.
+					v := 0.0
+					if o.Anim.NLAOff {
+						v = -100
+					}
+					for _, l := range o.Anim.Layers(f) {
+						if l.Blend != 0 {
+							t.Fatalf("%s: blend mode %d, want replace", obName, l.Blend)
+						}
+						var c *FCurve
+						for _, x := range l.Action.SlotFor(l.SlotHandle, "OB").Curves {
+							if x.Path == `["v"]` {
+								c = x
+							}
+						}
+						v += (c.Eval(l.Frame) - v) * l.Influence
+					}
+					if want := g.Values[obName][i]; math.Abs(v-want) > 1e-5 && bad < 3 {
+						bad++
+						t.Errorf("%s at frame %g: %g, want %g", obName, f, v, want)
 					}
 				}
 			}

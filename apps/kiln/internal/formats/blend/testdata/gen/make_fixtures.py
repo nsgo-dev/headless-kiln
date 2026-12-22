@@ -2,7 +2,7 @@
 #
 #   timeout 120 Blender -b --factory-startup --python make_fixtures.py -- <testdata dir> <suffix> [glb] [only=<scene>,...]
 #
-# <suffix> names the Blender the files come from (b293, b42, b52); "glb" also writes Blender's own glTF export of each file beside it, for the cross-check test, and only= remakes just the scenes it names (basic, rigged, modifier, normals, scene, pose, modstack, deform). Every file is written uncompressed, and the basic scene also with the compression that Blender version writes (gzip before 3.0, zstd after).
+# <suffix> names the Blender the files come from (b293, b42, b52); "glb" also writes Blender's own glTF export of each file beside it, for the cross-check test, and only= remakes just the scenes it names (basic, rigged, modifier, normals, scene, pose, modstack, deform, fcurve, nla). Every file is written uncompressed, and the basic scene also with the compression that Blender version writes (gzip before 3.0, zstd after).
 import bmesh
 import bpy
 import json
@@ -894,6 +894,224 @@ def build_pose():
     sc.frame_set(7)
 
 
+# The frames every F-curve of the fcurve fixture is evaluated at: before, between and after its keys, on and off whole frames.
+FCURVE_FRAMES = [round(-3 + 0.2 * i, 6) for i in range(81)]
+EASINGS = ("SINE", "QUAD", "CUBIC", "QUART", "QUINT", "EXPO", "CIRC", "BACK", "BOUNCE", "ELASTIC")
+EASE_MODES = ("AUTO", "EASE_IN", "EASE_OUT", "EASE_IN_OUT")
+
+
+def fcurve_new(ob, path):
+    # An F-curve of ob's action animating path; a layered action (4.4 and later) keeps it in the channel bag of ob's slot.
+    act = ob.animation_data.action
+    if V >= (4, 4, 0):
+        from bpy_extras import anim_utils
+        return anim_utils.action_ensure_channelbag_for_slot(act, ob.animation_data.action_slot).fcurves.new(path)
+    return act.fcurves.new(path)
+
+
+def keyed_curve(ob, name, keys, extrapolation="CONSTANT", handles="AUTO_CLAMPED"):
+    # A curve on ob's custom property name through keys, each (frame, value) or (frame, value, settings): interpolation ip, easing, back, amplitude, period, and free handles hl and hr as points.
+    ob[name] = 0.0
+    fc = fcurve_new(ob, '["%s"]' % name)
+    for k in keys:
+        kp = fc.keyframe_points.insert(k[0], k[1])
+        kp.handle_left_type = kp.handle_right_type = handles
+        o = k[2] if len(k) > 2 else {}
+        kp.interpolation = o.get("ip", "BEZIER")
+        kp.easing = o.get("ease", "AUTO")
+        for attr in ("back", "amplitude", "period"):
+            if attr in o:
+                setattr(kp, attr, o[attr])
+    fc.extrapolation = extrapolation
+    fc.update()
+    # Free handles are placed after the curve is sorted and its automatic handles worked out, exactly where the case puts them.
+    for kp, k in zip(fc.keyframe_points, keys):
+        o = k[2] if len(k) > 2 else {}
+        if "hl" in o or "hr" in o:
+            kp.handle_left_type = kp.handle_right_type = "FREE"
+            if "hl" in o:
+                kp.handle_left = o["hl"]
+            if "hr" in o:
+                kp.handle_right = o["hr"]
+    return fc
+
+
+def build_fcurve():
+    # One empty whose custom properties are keyed through every interpolation, easing, extrapolation and handle shape, and a few curves baked to samples or holding discrete values; golden.json records what Blender evaluates each at.
+    ob = link(bpy.data.objects.new("Curves", None))
+    ob.animation_data_create()
+    act = bpy.data.actions.new("Curves")
+    ob.animation_data.action = act
+    if V >= (4, 4, 0) and ob.animation_data.action_slot is None:
+        ob.animation_data.action_slot = act.slots.new("OBJECT", "Curves")
+    # Every easing and mode over a rise, a fall and a flat stretch.
+    for ip in EASINGS:
+        for ease in EASE_MODES:
+            o = {"ip": ip, "ease": ease}
+            keyed_curve(ob, "ease_%s_%s" % (ip, ease), ((0, 1, o), (5, 4, o), (8, -2, o), (10, -2, o)))
+    # Back's overshoot, and Elastic's amplitude below and above the change and its period.
+    for back in (0.0, 0.5, 3.0):
+        for ease in EASE_MODES[1:]:
+            o = {"ip": "BACK", "ease": ease, "back": back}
+            keyed_curve(ob, "back_%g_%s" % (back, ease), ((0, 1, o), (6, 4, o), (10, 0, o)))
+    for amp in (0.0, 1.0, 6.0):
+        for period in (0.0, 1.5, 4.1, 9.0):
+            for ease in EASE_MODES[1:]:
+                o = {"ip": "ELASTIC", "ease": ease, "amplitude": amp, "period": period}
+                keyed_curve(ob, "elastic_%g_%g_%s" % (amp, period, ease), ((0, 1, o), (6, 4, o), (10, 0, o)))
+    # Bezier segments: automatic handles of each kind, and free handles that reach past the next key, point back in time, stand upright or nearly step.
+    pts = ((0, 0), (2, 3), (3.5, 1), (6, 1.5), (7, -2), (10, 2))
+    for handles in ("AUTO_CLAMPED", "AUTO", "VECTOR", "ALIGNED"):
+        keyed_curve(ob, "bezier_%s" % handles, pts, handles=handles)
+    free = {
+        "overlong_right": ({"hr": (12, 5)}, {"hl": (6, 4)}),
+        "overlong_left": ({"hr": (2, 0)}, {"hl": (-4, -3)}),
+        "overlong_both": ({"hr": (10, 6)}, {"hl": (-2, -3)}),
+        "crossing": ({"hr": (6, 5)}, {"hl": (2, -1)}),
+        "backward": ({"hr": (-2, 3)}, {"hl": (10, 1)}),
+        "upright": ({"hr": (0, 4)}, {"hl": (8, -2)}),
+        "step": ({"hr": (7.5, 0)}, {"hl": (0.5, 4)}),
+        "backward_long": ({"hr": (-12, 3)}, {"hl": (20, 1)}),
+        "flat": ({"hr": (0, 0)}, {"hl": (8, 4)}),
+    }
+    for name, (a, b) in free.items():
+        keyed_curve(ob, "free_%s" % name, ((0, 0, a), (8, 4, b)))
+    keyed_curve(ob, "close_keys", ((0, 0), (0.05, 3), (0.1, 1), (10, 2)))
+    # Two keys on one frame, which inserting would merge: the second is keyed a frame later and moved back.
+    fc = keyed_curve(ob, "same_frame", ((2, 0, {"ip": "LINEAR"}), (5, 3, {"ip": "LINEAR"}), (6, 7, {"ip": "LINEAR"}), (9, 1, {"ip": "LINEAR"})))
+    fc.keyframe_points[2].co.x = 5
+    # Extrapolation past each end, for each pairing of the end segments' interpolations, with free end handles that slope.
+    ends = ("CONSTANT", "LINEAR", "BEZIER", "SINE")
+    for a in ends:
+        for b in ends:
+            for c in ends:
+                # The end handles, the end segments and the handles on the far side of each end key all slope differently.
+                keys = ((1, 2, {"ip": a, "hl": (0, 0.5), "hr": (2, 3)}), (5, 7, {"ip": b}), (9, 3, {"ip": c, "hl": (8, 4.5), "hr": (10, 1)}))
+                keyed_curve(ob, "extend_%s_%s_%s" % (a, b, c), keys, extrapolation="LINEAR")
+        keyed_curve(ob, "hold_%s" % a, ((1, 2, {"ip": a, "hl": (0, 1), "hr": (2, 3.5)}), (9, 3, {"ip": a, "hl": (8, 4.5), "hr": (10, 1)})))
+    for ip in ("CONSTANT", "LINEAR", "BEZIER"):
+        keyed_curve(ob, "single_%s" % ip, ((4, 2, {"ip": ip, "hl": (3, 1), "hr": (5, 4)}),), extrapolation="LINEAR")
+    keyed_curve(ob, "single_auto", ((4, 2),), extrapolation="LINEAR")
+    keyed_curve(ob, "extend_upright", ((1, 2, {"hl": (1, 0), "hr": (1, 3)}), (9, 3, {"hl": (9, 4), "hr": (9, 1)})), extrapolation="LINEAR")
+    keyed_curve(ob, "extend_auto", pts, extrapolation="LINEAR")
+    keyed_curve(ob, "extend_auto_linear", tuple((f, v, {"ip": "LINEAR"}) for f, v in pts), extrapolation="LINEAR")
+    # Curves baked to one sample a frame.
+    for extrapolation in ("CONSTANT", "LINEAR"):
+        fc = keyed_curve(ob, "sampled_%s" % extrapolation, pts, extrapolation=extrapolation)
+        fc.convert_to_samples(0, 10)
+    fc = keyed_curve(ob, "sampled_part", pts, extrapolation="LINEAR")
+    fc.convert_to_samples(2, 7)
+    # Properties that hold only whole values: a boolean, an enum and an integer.
+    for frame, hide in ((0, False), (4, True), (8, False)):
+        ob.hide_render = hide
+        ob.keyframe_insert("hide_render", frame=frame)
+    for frame, mode in ((0, "XYZ"), (3, "ZXY"), (7, "QUATERNION")):
+        ob.rotation_mode = mode
+        ob.keyframe_insert("rotation_mode", frame=frame)
+    for frame, count in ((0, 0), (6, 10), (9, 3)):
+        ob["count"] = count
+        ob.keyframe_insert('["count"]', frame=frame)
+    ob.hide_render = False
+    ob.rotation_mode = "XYZ"
+
+
+def fcurve_truth():
+    ob = bpy.data.objects["Curves"]
+    act = ob.animation_data.action
+    if V >= (4, 4, 0):
+        from bpy_extras import anim_utils
+        fcurves = anim_utils.action_get_channelbag_for_slot(act, ob.animation_data.action_slot).fcurves
+    else:
+        fcurves = act.fcurves
+    K = bpy.types.Keyframe.bl_rna.properties
+    return {
+        "blender": bpy.app.version_string,
+        "interpolation": {e.identifier: e.value for e in K["interpolation"].enum_items},
+        "easing": {e.identifier: e.value for e in K["easing"].enum_items},
+        "frames": FCURVE_FRAMES,
+        "curves": {fc.data_path: [round(fc.evaluate(f), 6) for f in FCURVE_FRAMES] for fc in fcurves},
+    }
+
+
+# The frames the nla fixture is evaluated at.
+NLA_FRAMES = [i * 0.5 for i in range(-4, 81)]
+
+
+def build_nla():
+    # Objects whose custom property v is played only through NLA strips of Ramp, an action whose value is the action frame, so what Blender evaluates names the strip that plays and the frame it plays: strips with gaps between them in each extend mode, tracks that overlap, muted and solo tracks and strips, and a strip that repeats, scales and reverses.
+    ramp = bpy.data.actions.new("Ramp")
+    holder = link(bpy.data.objects.new("RampHolder", None))
+    holder["v"] = 0.0
+    holder.animation_data_create()
+    holder.animation_data.action = ramp
+    if V >= (4, 4, 0) and holder.animation_data.action_slot is None:
+        holder.animation_data.action_slot = ramp.slots.new("OBJECT", "Ramp")
+    keyed = fcurve_new(holder, '["v"]')
+    for f in (1, 41):
+        keyed.keyframe_points.insert(f, f).interpolation = "LINEAR"
+    keyed.extrapolation = "LINEAR"
+    holder.animation_data.action = None
+    bpy.data.objects.remove(holder)
+
+    def nla_object(name, tracks, solo=None, use_nla=True):
+        # tracks lists each track bottom first as (muted, strips), each strip (start, action start, action end, extend, settings).
+        ob = link(bpy.data.objects.new("N_" + name, None))
+        ob["v"] = 0.0
+        ob.animation_data_create()
+        made = []
+        for muted, strips in tracks:
+            track = ob.animation_data.nla_tracks.new()
+            for i, (start, a0, a1, extend, *rest) in enumerate(strips):
+                strip = track.strips.new("%s_%d" % (name, i), start, ramp)
+                if hasattr(strip, "action_slot") and ramp.slots:
+                    strip.action_slot = ramp.slots[0]
+                strip.action_frame_start, strip.action_frame_end = a0, a1
+                strip.frame_end = start + (a1 - a0)
+                for attr, value in (rest[0] if rest else {}).items():
+                    setattr(strip, attr, value)
+                strip.extrapolation = extend
+            track.mute = muted
+            made.append(track)
+        if solo is not None:
+            made[solo].is_solo = True
+        ob.animation_data.use_nla = use_nla
+        return ob
+
+    for a in ("HOLD", "HOLD_FORWARD", "NOTHING"):
+        nla_object("one_" + a, [(False, [(10, 1, 11, a)])])
+        for b in ("HOLD", "HOLD_FORWARD", "NOTHING"):
+            nla_object("gap_%s_%s" % (a, b), [(False, [(4, 1, 6, a), (15, 11, 16, b)])])
+    nla_object("three", [(False, [(2, 1, 4, "HOLD"), (8, 5, 8, "NOTHING"), (14, 9, 12, "HOLD_FORWARD"), (24, 13, 16, "NOTHING")])])
+    nla_object("touching", [(False, [(2, 1, 6, "HOLD"), (7, 11, 16, "HOLD_FORWARD")])])
+    nla_object("overlap", [(False, [(1, 1, 11, "HOLD")]), (False, [(6, 21, 31, "HOLD_FORWARD")])])
+    nla_object("overlap_nothing", [(False, [(1, 1, 11, "HOLD")]), (False, [(6, 21, 31, "NOTHING")])])
+    nla_object("muted_track", [(False, [(1, 1, 11, "HOLD")]), (True, [(6, 21, 31, "HOLD")])])
+    nla_object("muted_strip", [(False, [(2, 1, 6, "HOLD"), (8, 11, 14, "HOLD_FORWARD", {"mute": True}), (16, 21, 26, "NOTHING")])])
+    nla_object("solo", [(False, [(1, 1, 11, "HOLD")]), (False, [(6, 21, 31, "HOLD")]), (False, [(10, 31, 36, "NOTHING")])], solo=1)
+    nla_object("nla_off", [(False, [(1, 1, 11, "HOLD")])], use_nla=False)
+    nla_object("repeat", [(False, [(3, 1, 6, "HOLD", {"repeat": 2.5})])])
+    nla_object("repeat_whole", [(False, [(3, 1, 6, "HOLD", {"repeat": 2.0})])])
+    nla_object("repeat_scale_reverse", [(False, [(3, 1, 6, "HOLD", {"scale": 1.5, "repeat": 2.0, "use_reverse": True})])])
+    nla_object("scale", [(False, [(3, 1, 6, "HOLD", {"scale": 2.0})])])
+    nla_object("reverse", [(False, [(3, 1, 11, "HOLD", {"use_reverse": True})])])
+
+
+def nla_truth():
+    sc = bpy.context.scene
+    obs = sorted((ob for ob in sc.objects if ob.name.startswith("N_")), key=lambda o: o.name)
+    out = {ob.name: [] for ob in obs}
+    for f in NLA_FRAMES:
+        # A value no strip plays shows up as the sentinel written before the frame is evaluated.
+        for ob in obs:
+            ob["v"] = -100.0
+        whole = math.floor(f)
+        sc.frame_set(whole, subframe=f - whole)
+        for ob in obs:
+            out[ob.name].append(round(ob["v"], 6))
+    S = bpy.types.NlaStrip.bl_rna.properties
+    return {"blender": bpy.app.version_string, "extend": {e.identifier: e.value for e in S["extrapolation"].enum_items}, "frames": NLA_FRAMES, "values": out}
+
+
 def cylinder_mesh(name, seg=8):
     # An 8-sided cylinder with a top n-gon and a bottom fan of triangles, so its normals take quads, triangles and an n-gon.
     verts = [(math.cos(2 * math.pi * s / seg), math.sin(2 * math.pi * s / seg), z) for z in (0, 1) for s in range(seg)]
@@ -1043,7 +1261,7 @@ golden = {}
 if os.path.exists(golden_path):
     with open(golden_path) as f:
         golden = json.load(f)
-for kind, build in (("basic", build_basic), ("rigged", build_rigged), ("modifier", build_modifier), ("normals", build_normals), ("scene", build_scene), ("pose", build_pose), ("modstack", build_modstack), ("deform", build_deform)):
+for kind, build in (("basic", build_basic), ("rigged", build_rigged), ("modifier", build_modifier), ("normals", build_normals), ("scene", build_scene), ("pose", build_pose), ("modstack", build_modstack), ("deform", build_deform), ("fcurve", build_fcurve), ("nla", build_nla)):
     if ONLY and kind not in ONLY[0]:
         continue
     reset()
@@ -1077,6 +1295,14 @@ for kind, build in (("basic", build_basic), ("rigged", build_rigged), ("modifier
         golden[name] = {"blender": bpy.app.version_string, "deformed": {ob.name: deformed_truth(ob) for ob in bpy.context.scene.objects if ob.type == "MESH"}, "keyed": keyed_truth()}
         if WRITE_GLB:
             bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + ".glb"), export_format="GLB", export_apply=True)
+        continue
+    if kind == "fcurve":
+        # The fcurve fixture is checked against what Blender evaluates each curve at.
+        golden[name] = fcurve_truth()
+        continue
+    if kind == "nla":
+        # The nla fixture is checked against what Blender evaluates each object's NLA to.
+        golden[name] = nla_truth()
         continue
     golden[name] = truth()
     if WRITE_GLB and kind in ("basic", "rigged"):
