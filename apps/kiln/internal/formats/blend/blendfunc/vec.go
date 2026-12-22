@@ -31,7 +31,7 @@ func (a Vec3) Neg() Vec3            { return Vec3{-a.X, -a.Y, -a.Z} }
 func (a Vec3) Abs() Vec3            { return Vec3{fabsf(a.X), fabsf(a.Y), fabsf(a.Z)} }
 func (a Vec3) Splat(s float32) Vec3 { return Vec3{s, s, s} }
 func (a Vec3) Cross(b Vec3) Vec3 {
-	return Vec3{a.Y*b.Z - a.Z*b.Y, a.Z*b.X - a.X*b.Z, a.X*b.Y - a.Y*b.X}
+	return Vec3{float32(a.Y*b.Z) - float32(a.Z*b.Y), float32(a.Z*b.X) - float32(a.X*b.Z), float32(a.X*b.Y) - float32(a.Y*b.X)}
 }
 func (a Vec3) Map(f func(float32) float32) Vec3 { return Vec3{f(a.X), f(a.Y), f(a.Z)} }
 

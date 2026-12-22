@@ -123,7 +123,8 @@ func newCheckerTol(t *testing.T, name string, tol float64) *checker {
 func (c *checker) near(out string, i int, got, want float32) {
 	d := math.Abs(float64(got) - float64(want))
 	scale := math.Max(1, math.Abs(float64(want)))
-	if got == want || (math.IsNaN(float64(got)) && math.IsNaN(float64(want))) || d <= c.tol*scale {
+	inf := math.IsInf(float64(got), 0) || math.IsInf(float64(want), 0)
+	if got == want || (math.IsNaN(float64(got)) && math.IsNaN(float64(want))) || (!inf && d <= c.tol*scale) {
 		return
 	}
 	c.bad++
