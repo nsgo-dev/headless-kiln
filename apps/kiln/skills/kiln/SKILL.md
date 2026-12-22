@@ -13,7 +13,7 @@ Kiln builds 3D models from YAML files you write, renders them to PNG so you can 
 - Pass `-json` when you read a result programmatically: stdout then carries exactly one JSON document, also on failure. Exit code 0 is success, 1 a failure or an error diagnostic, 2 a wrong call.
 - Work from cheap to expensive: `kiln check` and `kiln inspect` take well under a second; renders take seconds to a minute, more for big meshes and sizes. Keep renders small while iterating.
 - Look at every PNG you produce. A model is done only when you have seen it from every side and it matches what was asked.
-- Most commands write to `out/` unless `-o` says otherwise; `kiln import`, `kiln clip` and `kiln retarget` write beside their input. Read the written path from the command's output.
+- Most commands write to `out/` unless `-o` says otherwise; `kiln import`, `kiln clip` and `kiln retarget` write beside their input. Read the written path from the command's output. Keep intermediate files in the working directory, not `/tmp`.
 
 ## Workflow
 
@@ -23,7 +23,7 @@ Kiln builds 3D models from YAML files you write, renders them to PNG so you can 
 - Organic shapes (creatures, characters, rocks): write a `*.sculpt.yaml` (`kiln spec sculpt`) and build it with `kiln sculpt`, holding it to [Sculpt quality](#sculpt-quality).
 - Hard-surface and mechanical parts: write a `*.cad.yaml` (`kiln spec cad`) and build it with `kiln cad`; `kiln draw` gives a dimensioned drawing to check measurements.
 - Combine sculpted and CAD parts with procedural materials in a `*.assembly.yaml` (`kiln spec assembly`), built with `kiln assemble`.
-- Existing models: `kiln import` turns a .glb, .gltf, .obj, .stl, binary .fbx, USD .usda/.usdz, Collada .dae, Alembic .abc cache (moving points as a morph-target clip), MagicaVoxel .vox, .ply mesh, Quake/TrenchBroom .map level or VRM .vrm avatar into a ready-to-render scene, `kiln convert` turns an .fbx, .usda, .usdz, .dae, .abc, .vox, .ply, .map or .vrm into a .glb for a scene's `model:` (a .vrm's expressions as morph targets named for them and its springs as `VRMC_springBone`, which `kiln vrm` writes back), `kiln export scene.yaml -o level.map` writes convex meshes back as TrenchBroom brushes, and every command that takes a model file (`render`, `rig`, `retarget -from`, `bvh`, `vrm`, `mesh` and the rest) reads any of these but a .vrm directly, `lighting` and `camera` writing it as `<model>.glb` beside their scene; `kiln gsplat` cleans 3D Gaussian splat captures (.ply, .splat) and meshes them with `-mesh`; `kiln assets` searches free model, material and HDRI libraries and downloads with the licence. Repair, decimate, unwrap or make LODs with `kiln mesh`. Fix part of an existing mesh with brush strokes (draw, clay, inflate, crease, grab, flatten, smooth, pinch) with `kiln meshsculpt`.
+- Existing models: `kiln import` turns a .glb, .gltf, .obj, .stl, binary .fbx, USD .usda/.usdz, Collada .dae, Alembic .abc cache (moving points as a morph-target clip), MagicaVoxel .vox, .ply mesh, Quake/TrenchBroom .map level or VRM .vrm avatar into a ready-to-render scene, `kiln convert` turns an .fbx, .usda, .usdz, .dae, .abc, .vox, .ply, .map or .vrm into a .glb for a scene's `model:`, `kiln export scene.yaml -o level.map` writes convex meshes back as TrenchBroom brushes, and every command that takes a model file (`render`, `rig`, `retarget -from`, `bvh`, `vrm`, `mesh` and the rest) reads any of these but a .vrm directly, `lighting` and `camera` writing it as `<model>.glb` beside their scene; `kiln gsplat` cleans 3D Gaussian splat captures (.ply, .splat) and meshes them with `-mesh`; `kiln assets` searches free model, material and HDRI libraries and downloads with the licence. Repair, decimate, unwrap or make LODs with `kiln mesh`. Fix part of an existing mesh with brush strokes (draw, clay, inflate, crease, grab, flatten, smooth, pinch) with `kiln meshsculpt`.
 - Stock props, vehicles, buildings and materials: `kiln gen -search "<words>"` finds one of kiln's procedural generators, `kiln gen mesh <kind> -h` or `kiln gen tex <kind> -h` shows its flags, and `kiln gen mesh <kind>` or `kiln gen tex <kind>` with those flags makes the model or texture; tools that change a model or image stay commands of their own, such as `kiln meshclean` and `kiln texblur`.
 - Materials and textures: `kiln texture` synthesises tileable PBR maps, `kiln material` previews a material on a shader ball.
 
@@ -51,7 +51,7 @@ Carry detail and colour onto the shipping mesh: `kiln bakemaps` projects a high-
 
 ### 6. Rig
 
-`kiln rig <model>` fits a humanoid (T-, A- or I-pose), quadruped, bird, serpent, hexapod or spider skeleton to an unskinned mesh and weights it. Add `-chains` for loose hair or a skirt, and `-preview` to render the weights; look at that preview before animating. A sculpt can also carry its own bones (`kiln spec sculpt`).
+`kiln rig <model>` fits a humanoid (T-, A- or I-pose), quadruped, bird, serpent, hexapod or spider skeleton to an unskinned mesh and weights it. Add `-chains` for loose hair or a skirt, and `-preview <file.png>` to render the weights (`kiln rig knight.glb -preview weights.png`); look at it before animating. A sculpt can also carry its own bones (`kiln spec sculpt`).
 
 ### 7. Animate
 
@@ -61,7 +61,7 @@ Carry detail and colour onto the shipping mesh: `kiln bakemaps` projects a high-
 
 ### 8. Export
 
-`kiln export <scene>` writes .glb (with each `-anim` cutscene as a named clip), .fbx (skins, blend shapes and each clip as an animation stack, for Unity and Unreal), .obj, .stl, .3mf, .step, or .usda and .usdz (with one clip, picked by `-clip`, as UsdSkel and transform time samples). Check the exported file with `kiln check` and `kiln views` as well.
+`kiln export <scene>` writes .glb (with each `-anim` cutscene as a named clip), .fbx (skins, blend shapes and each clip as an animation stack, for Unity and Unreal), .obj, .stl, .3mf, .step, or .usda and .usdz (with one clip, picked by `-clip`, as UsdSkel and transform time samples). Check an export with `kiln check` and `kiln views` too; neither reads .step.
 
 ### 9. Present
 
