@@ -299,3 +299,42 @@ func TestStackEngineStepValidation(t *testing.T) {
 		}
 	}
 }
+
+// TestStackCLIUVWarp runs a uv_warp step through kiln stack and checks the written UVs moved by its offset and scale about its centre.
+func TestStackCLIUVWarp(t *testing.T) {
+	dir := t.TempDir()
+	inPath := filepath.Join(dir, "quad.glb")
+	stackPath := filepath.Join(dir, "uv.modifiers.yaml")
+	outGLB := filepath.Join(dir, "out.glb")
+	mesh := render3d.Mesh{
+		Positions: []math3d.Vec3{{X: 0, Z: 0}, {X: 0, Z: 1}, {X: 1, Z: 1}, {X: 1, Z: 0}},
+		Normals:   []math3d.Vec3{{Y: 1}, {Y: 1}, {Y: 1}, {Y: 1}},
+		UVs:       []math3d.Vec2{{X: 0, Y: 0}, {X: 0, Y: 1}, {X: 1, Y: 1}, {X: 1, Y: 0}},
+		Indices:   []uint32{0, 1, 2, 0, 2, 3},
+	}
+	clitest3.WriteTestGLB(t, inPath, "quad", mesh, nil)
+	if err := os.WriteFile(stackPath, []byte("modifiers:\n  - type: uv_warp\n    uvWarp: {center: [0, 0], offset: [0.25, 0], scale: [2, 1]}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	if code := cliassetgraph.Run([]string{"stack", inPath, "-stack", stackPath, "-o", outGLB}, nil, &stdout, &stderr); code != clicore.ExitOK {
+		t.Fatalf("stack exit=%d stderr=%s", code, stderr.String())
+	}
+	reloaded, _, err := climesh.LoadMeshInput(outGLB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := reloaded.Built.Drawables[0].Parts[0].Mesh
+	for i, p := range got.Positions {
+		for j, q := range mesh.Positions {
+			if p.Sub(q).Len() > 1e-6 {
+				continue
+			}
+			// U moves by the offset, then doubles about U = 0; V stays.
+			want := math3d.Vec2{X: (mesh.UVs[j].X + 0.25) * 2, Y: mesh.UVs[j].Y}
+			if got.UVs[i].Sub(want).Len() > 1e-6 {
+				t.Errorf("vertex at %v: uv %v, want %v", p, got.UVs[i], want)
+			}
+		}
+	}
+}

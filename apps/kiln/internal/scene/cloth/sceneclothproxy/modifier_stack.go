@@ -28,6 +28,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvabf"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvproject"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/uv/sceneuvtransform"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -189,6 +190,7 @@ const (
 	ModEdgeSplit      ModifierType = "edge_split"
 	ModWeightedNormal ModifierType = "weighted_normal"
 	ModUVProject      ModifierType = "uv_project"
+	ModUVWarp         ModifierType = "uv_warp"
 	ModVColor         ModifierType = "vcolor"
 	ModLattice        ModifierType = "lattice"
 	ModVWeight        ModifierType = "vweight"
@@ -293,6 +295,9 @@ type ModifierStep struct {
 
 	// Warp configures a warp step; the step's mask weights it.
 	Warp *WarpSpec `yaml:"warp,omitempty"`
+
+	// UVWarp configures a uv_warp step; the step's mask weights it.
+	UVWarp *UVWarpSpec `yaml:"uvWarp,omitempty"`
 
 	// Boolean, Bevel, Remesh, Wireframe, CatmullClark and Scatter configure the engine steps of the same type, each with its standalone command's flags.
 	Boolean      *sceneclothstack.BooleanStep      `yaml:"boolean,omitempty"`
@@ -533,7 +538,7 @@ func EvaluateVertexMask(m render3d.Mesh, bounds math3d.AABB, spec scenecore5.Mas
 
 func modifierSupportsMask(t ModifierType) bool {
 	switch t {
-	case ModSmooth, ModTaper, ModTwist, ModBend, ModShear, ModStretch, ModCast, ModWave, ModDisplace, ModShrinkwrap, ModLattice, ModWarp, ModAttribute:
+	case ModSmooth, ModTaper, ModTwist, ModBend, ModShear, ModStretch, ModCast, ModWave, ModDisplace, ModShrinkwrap, ModLattice, ModWarp, ModUVWarp, ModAttribute:
 		return true
 	default:
 		return false
@@ -630,6 +635,7 @@ func validateStepBlocks(t ModifierType, s ModifierStep) error {
 		{ModCatmullClark, s.CatmullClark != nil, "catmullClark"},
 		{ModScatter, s.Scatter != nil, "scatter"},
 		{ModAttribute, s.Attribute != nil, "attribute"},
+		{ModUVWarp, s.UVWarp != nil, "uvWarp"},
 	}
 	for _, bl := range blocks {
 		if bl.set && bl.t != t {
@@ -880,6 +886,11 @@ func validateModifierStep(spec *ModifierStackSpec, t ModifierType, s ModifierSte
 			return errors.New("warp requires a warp block")
 		}
 		return ValidateWarpSpec(*s.Warp)
+	case ModUVWarp:
+		if s.UVWarp == nil {
+			return errors.New("uv_warp requires a uvWarp block")
+		}
+		return ValidateUVWarpSpec(*s.UVWarp)
 	case ModBoolean:
 		if s.Boolean == nil || strings.TrimSpace(s.Boolean.Cutter) == "" {
 			return errors.New("boolean requires a boolean block with cutter")
@@ -1438,6 +1449,30 @@ func applyStackStep(ctx context.Context, b *scenemodel.Built, spec *ModifierStac
 				}
 			}
 			return warpMesh(m, x, weights), nil
+		})
+
+	case ModUVWarp:
+		// The frames are read before the meshes enter world space, which may move their nodes.
+		opts, err := resolveUVWarp(b, *s.UVWarp)
+		if err != nil {
+			return err
+		}
+		return forEachWorldPart(ctx, b, "uv_warp", mm, func(d *scenemodel.Drawable, pi int, m render3d.Mesh, bounds math3d.AABB) (render3d.Mesh, error) {
+			if len(m.UVs) != len(m.Positions) {
+				return m, nil
+			}
+			var weights []float64
+			if mask != nil {
+				var err error
+				if weights, err = mask.weights(d, pi, m, bounds); err != nil {
+					return m, err
+				}
+			}
+			out := scenecore2.CloneMesh(m)
+			if err := sceneuvtransform.WarpUVs(out.UVs, opts, weights); err != nil {
+				return m, err
+			}
+			return out, nil
 		})
 
 	default:
