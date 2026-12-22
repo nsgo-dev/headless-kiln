@@ -7,7 +7,7 @@ require (
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/nsgo-dev/nsgo v0.7.0
 	github.com/nsgo-dev/nsgo-game v0.7.1-0.20261221131043-353ca0cb1425
-	github.com/zalando/go-keyring v0.2.8
+	github.com/zalando/go-keyring v0.2.9
 	go.yaml.in/yaml/v3 v3.0.6
 	golang.org/x/image v0.49.0
 	golang.org/x/term v0.49.0
