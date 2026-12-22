@@ -1,4 +1,4 @@
-// Package blendmod evaluates Blender's deform modifiers on a .blend mesh: Simple Deform, Cast, Smooth, Hook, Lattice and Warp. Each moves the mesh's vertices and keeps everything else, its faces, attributes and weights, as Blender's do.
+// Package blendmod evaluates Blender's deform modifiers on a .blend mesh: Simple Deform, Cast, Smooth, Hook (to an object or a bone), Lattice, Warp (between objects or bones) and Wave, with the custom falloff curves of hooks and warps. Each moves the mesh's vertices and keeps everything else, its faces, attributes and weights, as Blender's do.
 //
 // The evaluators are written from Blender's manual and from the meshes Blender itself evaluates for the fixtures testdata/gen/make_fixtures.py makes, which the tests compare against; no Blender source was read to write them.
 package blendmod
@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendfunc"
 )
 
 // Modifiers evaluate the deform modifiers by blend.Modifier.Kind, as blend.Modifiers do the others: each takes the object, the mesh the modifiers before it made and the modifier, and returns the mesh with its vertices, and its shape keys' positions, moved. A setting an evaluator does not cover is an error naming it, which the importer reports.
@@ -18,6 +19,7 @@ var Modifiers = map[string]func(o *blend.Object, m *blend.Mesh, md blend.Modifie
 	"hook":         Hook,
 	"lattice":      Lattice,
 	"warp":         Warp,
+	"wave":         Wave,
 }
 
 // moved returns a copy of m with every position, and every shape key position, moved by f, given the vertex and its position.
@@ -89,8 +91,8 @@ func localTo(o, target *blend.Object) (to, from blend.Mat4) {
 	return to, from
 }
 
-// falloff weighs a vertex at distance d from a hook's centre or a warp's source by the falloff type, as Blender's falloff menu names them: none, sharp, smooth, root, linear, constant, sphere and inverse square. A radius of 0 or less leaves every vertex at full weight.
-func falloff(kind int64, d, radius float64) float64 {
+// falloff weighs a vertex at distance d from a hook's centre or a warp's source by the falloff type, as Blender's falloff menu names them: none, custom curve (curve, mapping one less d over the radius), sharp, smooth, root, linear, constant, sphere and inverse square. A radius of 0 or less leaves every vertex at full weight.
+func falloff(kind int64, curve *blendfunc.CurveMapping, d, radius float64) float64 {
 	if kind == falloffNone || radius <= 0 {
 		return 1
 	}
@@ -111,6 +113,10 @@ func falloff(kind int64, d, radius float64) float64 {
 		return math.Sqrt(t * (2 - t))
 	case falloffInverseSquare:
 		return t * (2 - t)
+	case falloffCurve:
+		if curve != nil {
+			return float64(curve.Evaluate(0, float32(t)))
+		}
 	}
 	return 1
 }
@@ -135,3 +141,37 @@ func lerp3(a, b [3]float64, t float64) [3]float64 {
 func f64(p [3]float32) [3]float64 { return [3]float64{float64(p[0]), float64(p[1]), float64(p[2])} }
 
 func sqrt3(d [3]float64) float64 { return math.Sqrt(d[0]*d[0] + d[1]*d[1] + d[2]*d[2]) }
+
+// falloffCurveOf reads the custom falloff curve of a hook or warp whose falloff type is the curve, nil otherwise.
+func falloffCurveOf(v blend.Value, kind int64) *blendfunc.CurveMapping {
+	if kind != falloffCurve {
+		return nil
+	}
+	return curveMapping(v.Get("curfalloff"))
+}
+
+// curveMapping reads a CurveMapping's first curve, its clip rectangle and its extrapolation; an absent or empty curve passes values through.
+func curveMapping(v blend.Value) *blendfunc.CurveMapping {
+	m := &blendfunc.CurveMapping{}
+	var c blendfunc.CurveMap
+	if v.Valid() {
+		m.Extrapolate, m.Clip = v.Int("flag")&2 != 0, v.Int("flag")&1 != 0
+		clip := v.Sub("clipr")
+		m.ClipMin = [2]float32{float32(clip.Float("xmin")), float32(clip.Float("ymin"))}
+		m.ClipMax = [2]float32{float32(clip.Float("xmax")), float32(clip.Float("ymax"))}
+		cm := v.Index(0, "cm")
+		pts := cm.Elems("curve")
+		pts = pts[:min(len(pts), max(0, int(cm.Int("totpoint"))))]
+		for _, pv := range pts {
+			// The flag's bits 2 and 4 are the point's handle type.
+			c.Points = append(c.Points, blendfunc.CurvePoint{X: float32(pv.Float("x")), Y: float32(pv.Float("y")), Handle: blendfunc.CurveHandle(pv.Int("flag") & 6)})
+		}
+	}
+	if len(c.Points) == 0 {
+		c.Points = []blendfunc.CurvePoint{{X: 0, Y: 0}, {X: 1, Y: 1}}
+		m.ClipMax = [2]float32{1, 1}
+	}
+	m.Curves = []blendfunc.CurveMap{c}
+	m.Init()
+	return m
+}

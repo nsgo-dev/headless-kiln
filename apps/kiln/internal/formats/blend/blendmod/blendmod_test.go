@@ -19,7 +19,6 @@ func TestDeformMatchesBlender(t *testing.T) {
 		t.Fatal("deform_b52 has no deformed meshes in golden.json")
 	}
 	reported := map[string]string{
-		"Wavy":       "wave",
 		"WarpVolume": "preserving volume",
 	}
 	seen := 0
@@ -84,7 +83,7 @@ type deformGolden struct {
 
 func loadFixture(t *testing.T) (*blend.Scene, deformGolden) {
 	t.Helper()
-	data, err := os.ReadFile("../testdata/deform_b52.blend")
+	data, err := os.ReadFile("../testdata/deform/deform_b52.blend")
 	if err != nil {
 		t.Fatal(err)
 	}
