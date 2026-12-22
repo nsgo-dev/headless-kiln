@@ -107,6 +107,8 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 		draws:     map[*blend.Object]ixDraw{},
 		shown:     map[*blend.Object]blend.Transform{},
 		evaluated: map[*ixMesh]blendSource{},
+		current:   opts.Pose == PoseCurrent,
+		gpKeys:    map[*blend.Object][]gpKey{},
 	}
 	// Blender's glTF exporter writes the scene as it is at frame 0, its armatures in rest pose; -pose current takes the frame the file was saved on, bones posed.
 	frame := 0.0
@@ -198,6 +200,10 @@ type blendImport struct {
 	spheres bool
 	// cons holds the scene's constraint stacks, which pose and clips bake.
 	cons *blendconstraint.Stacks
+	// current says the scene is read at the frame the file was saved on (PoseCurrent).
+	current bool
+	// gpKeys holds the nodes that draw each Grease Pencil object's keys.
+	gpKeys map[*blend.Object][]gpKey
 }
 
 func (bi *blendImport) read() {
@@ -272,6 +278,11 @@ func (bi *blendImport) read() {
 	for _, o := range bi.sc.Objects {
 		if n := bi.nodes[o]; n != nil && len(o.Duplis) > 0 {
 			bi.duplis(o, n)
+		}
+	}
+	for _, o := range bi.sc.Objects {
+		if n := bi.nodes[o]; n != nil && o.GreasePencil != nil {
+			bi.greasePencil(o, n)
 		}
 	}
 	for _, o := range bi.sc.Objects {
@@ -811,9 +822,6 @@ func (bi *blendImport) draw(o *blend.Object) (ixDraw, bool) {
 	}
 	var d ixDraw
 	switch {
-	case o.GreasePencil != nil:
-		bi.bd.drop("object_type", o.Name, "the Grease Pencil object's strokes are not converted and are left out")
-		return ixDraw{}, false
 	case o.PointCloud != nil && len(o.PointCloud.Positions) > 0:
 		d = bi.pointCloud(o)
 	case o.Mesh != nil && (len(o.Mesh.Positions) > 0 || len(o.Modifiers) > 0):

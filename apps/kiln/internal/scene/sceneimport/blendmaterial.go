@@ -22,6 +22,8 @@ type blendMatKey struct {
 	m    *blend.Material
 	o    *blend.Object
 	tile int
+	// gp is the part of a Grease Pencil material, gpStroke or gpFill, 0 for a material drawn on a mesh.
+	gp int
 }
 
 // shader returns m's compiled node tree, compiling it the first time.
