@@ -72,7 +72,7 @@ type NormalEditOptions struct {
 	UpBias float64
 	// Offset moves the radial center from the object origin when there is no target, and is the point parallel directional normals start from.
 	Offset [3]float64
-	// Size is the radial ellipsoid's half extents; nil takes half of each object's bounding box, as Blender does.
+	// Size is the radial ellipsoid's half extents; nil takes half of each object's bounding box without a target node or center and a sphere with one, as Blender does.
 	Size *[3]float64
 	// Parallel makes every directional normal the same: the direction from Offset to the target.
 	Parallel bool
@@ -221,7 +221,7 @@ func NormalEditBuilt(b *scenemodel.Built, o NormalEditOptions) (NormalEditReport
 		}
 		var size [3]float64
 		if o.Mode == NormalEditRadial {
-			size = nedSize(parts, o.Size)
+			size = nedSize(parts, o.Size, hasPoint)
 		}
 		var parallel [3]float64
 		if o.Mode == NormalEditDirectional && o.Parallel {
@@ -265,10 +265,13 @@ func nedUnder(n, anc *scene3d.Node) bool {
 	return false
 }
 
-// nedSize returns the radial ellipsoid's half extents: explicit, or half the object's bounding box, a flat axis taking the largest other half extent (1 for a point).
-func nedSize(parts []*scenemodel.Part, explicit *[3]float64) [3]float64 {
+// nedSize returns the radial ellipsoid's half extents: explicit; a unit sphere when the center is a target point, since Blender's radial normals then point straight away from the target; or half the object's bounding box, a flat axis taking the largest other half extent (1 for a point).
+func nedSize(parts []*scenemodel.Part, explicit *[3]float64, target bool) [3]float64 {
 	if explicit != nil {
 		return *explicit
+	}
+	if target {
+		return [3]float64{1, 1, 1}
 	}
 	bMin := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
 	bMax := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
@@ -314,7 +317,56 @@ func nedHemisphereNormal(p, center [3]float64, upBias float64, toWorld math3d.Ma
 	return nxferNorm3([3]float64{float64(l.X), float64(l.Y), float64(l.Z)}, fallback)
 }
 
+// NormalEditMixNormal combines the existing unit normal old with the generated unit normal neu and turns old toward the result, as the Normal Edit modifier's Mix Mode, Mix Factor and Max Angle settings describe. Copy takes neu, add old+neu, subtract neu-old and multiply their per-axis product; the combination is normalized, a zero one leaving old as it is. The final normal lies on the great circle from old to the combination, fac of the way along it (spherical interpolation, which matches Blender's observed output), and never more than limit radians from old.
+func NormalEditMixNormal(mix NormalEditMix, old, neu [3]float64, fac, limit float64) [3]float64 {
+	if fac <= 0 {
+		return old
+	}
+	var m [3]float64
+	switch mix {
+	case NormalEditAdd:
+		m = [3]float64{old[0] + neu[0], old[1] + neu[1], old[2] + neu[2]}
+	case NormalEditSubtract:
+		m = nxferSub3(neu, old)
+	case NormalEditMultiply:
+		m = [3]float64{old[0] * neu[0], old[1] * neu[1], old[2] * neu[2]}
+	default:
+		m = neu
+	}
+	m = nxferNorm3(m, old)
 
+	// The turn happens in the plane of old and m: split m into its part along old and the unit direction across it.
+	cosA := nxferDot3(old, m)
+	across := [3]float64{m[0] - cosA*old[0], m[1] - cosA*old[1], m[2] - cosA*old[2]}
+	sinA := math.Sqrt(nxferDot3(across, across))
+	angle := math.Atan2(sinA, cosA)
+	turn := min(angle*fac, limit)
+	if turn >= angle {
+		return m
+	}
+	var dir [3]float64
+	if sinA > 1e-12 {
+		dir = [3]float64{across[0] / sinA, across[1] / sinA, across[2] / sinA}
+	} else {
+		// m is opposite old, so every direction across old is as short a way round; take a fixed one.
+		dir = nedPerpendicular(old)
+	}
+	s, c := math.Sincos(turn)
+	return nxferNorm3([3]float64{old[0]*c + dir[0]*s, old[1]*c + dir[1]*s, old[2]*c + dir[2]*s}, old)
+}
+
+// nedPerpendicular returns a unit vector at right angles to the unit vector v, crossing it with the world axis it is least aligned with.
+func nedPerpendicular(v [3]float64) [3]float64 {
+	k := 0
+	for a := 1; a < 3; a++ {
+		if math.Abs(v[a]) < math.Abs(v[k]) {
+			k = a
+		}
+	}
+	var axis [3]float64
+	axis[k] = 1
+	return nxferNorm3(nxferCross3(v, axis), [3]float64{0, 0, 1})
+}
 
 type nedStats struct {
 	total, edited                int

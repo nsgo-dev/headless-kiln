@@ -31,7 +31,7 @@ const (
 	MaxMeshCacheKeys = 100000
 
 	meshCacheTargetPrefix = "meshcache_"
-	// meshCacheSnapEps is Blender's FRAME_SNAP_EPS: a frame this close to a whole cache frame reads that frame alone.
+	// meshCacheSnapEps is how far past a whole cache frame a linear read still takes that frame alone, as Blender's Mesh Cache modifier is seen to do (testdata/mesh_cache.json).
 	meshCacheSnapEps = 0.0001
 )
 
@@ -256,8 +256,6 @@ func normalize3(v [3]float64) [3]float64 {
 	}
 	return [3]float64{v[0] / l, v[1] / l, v[2] / l}
 }
-
-
 
 // meshCacheShapedPart is a part's rest shape and the shape every cache frame gives it, in its node's space.
 type meshCacheShapedPart struct {
@@ -495,6 +493,27 @@ func ApplyMeshCacheGLB(b *scenemodel.Built, c *MeshCache, o MeshCacheApplyOption
 	rep.Clip, rep.FPS, rep.Keys, rep.MorphTargets = o.Clip, o.FPS, len(keys), len(used)
 	rep.Duration = float64(last) / float64(o.FPS)
 	return glb, rep, nil
+}
+
+// meshCacheRange returns the two cache frames of n that cache frame f reads and the share a of the second. Without linear interpolation it reads the nearest frame, halves rounding up; with it, the frames on either side of f, a frame less than meshCacheSnapEps past a whole frame reading that frame alone. Frames before the first or after the last read the first or last.
+func meshCacheRange(f float64, linear bool, n int) (int, int, float64) {
+	last := n - 1
+	if last <= 0 || f <= 0 {
+		return 0, 0, 0
+	}
+	if f >= float64(last) {
+		return last, last, 0
+	}
+	if !linear {
+		i := min(int(math.Floor(f+0.5)), last)
+		return i, i, 0
+	}
+	i := int(math.Floor(f))
+	a := f - float64(i)
+	if a < meshCacheSnapEps {
+		return i, i, 0
+	}
+	return i, i + 1, a
 }
 
 // meshCacheWeightChannels keys the weights of every exported mesh node carrying cache targets, read back from mesh.extras.targetNames so the channels follow the exporter's node layout.
