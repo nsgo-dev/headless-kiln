@@ -6,8 +6,10 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"math"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -42,6 +44,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetemple"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenetopology"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 // inspectCommand reports what a scene built, measured on the CPU, with every diagnostic.
@@ -71,6 +74,8 @@ type InspectResult struct {
 	Lightmaps *scenescatter.LightmapInfo `json:"lightmaps,omitempty"`
 	// Variants are a .glb or .gltf model's KHR_materials_variants, which kiln render -variant draws.
 	Variants []authorbuild.MaterialVariantInfo `json:"variants,omitempty"`
+	// Clips are the glTF animation clips of the models the scene loads, the names kiln render -clip and kiln clip take.
+	Clips []clipInfo `json:"clips,omitempty"`
 	// Skins has one record per skin of the scene, glTF and envelope alike; present with -skins.
 	Skins []scenecore6.SkinInfo `json:"skins,omitempty"`
 	// Animation is what the sweep over every frame measured; present with -anim.
@@ -117,6 +122,36 @@ type inspectScene struct {
 	WorldBounds *scenecore4.Box      `json:"worldBounds,omitempty"`
 	// Asset is what check -budget measures: the visible parts, of the .glb a model file builds.
 	Asset *scenecore4.AssetStats `json:"asset,omitempty"`
+}
+
+// clipInfo is one glTF animation clip of a model: the scene object that loads the model, the clip's name (animation<N> for the Nth clip when the file names none), its length in seconds and how many channels it keys, node and KHR_animation_pointer alike.
+type clipInfo struct {
+	Model    string  `json:"model"`
+	Name     string  `json:"name"`
+	Duration float64 `json:"duration"`
+	Channels int     `json:"channels"`
+}
+
+// modelClips lists the glTF animation clips of every model b loads, models by object ID, clips in file order.
+func modelClips(b *scenemodel.Built) []clipInfo {
+	if b == nil {
+		return nil
+	}
+	var out []clipInfo
+	for _, id := range slices.Sorted(maps.Keys(b.Models)) {
+		m := b.Models[id]
+		if m == nil || m.Doc == nil {
+			continue
+		}
+		for i, an := range m.Doc.Animations {
+			name := an.Name
+			if name == "" {
+				name = fmt.Sprintf("animation%d", i)
+			}
+			out = append(out, clipInfo{Model: id, Name: name, Duration: clicore.Round4(an.Duration), Channels: len(an.Channels) + len(an.Pointers)})
+		}
+	}
+	return out
 }
 
 // inspectRender is what kiln inspect -render measured on one rendered frame.
@@ -331,6 +366,7 @@ func defineInspect(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		doc.Diagnostics = append(doc.Diagnostics, in.PoseFindings(ids)...)
 		doc.Scene.Counts, doc.Scene.WorldBounds, doc.Scene.Asset = &rep.Counts, rep.WorldBounds, sceneprop.MeasureAsset(in.Sc)
 		doc.Camera, doc.Nodes, doc.Lights, doc.Islands, doc.Lightmaps = rep.Camera, rep.Nodes, rep.Lights, rep.Islands, rep.Lightmaps
+		doc.Clips = modelClips(in.Sc.Built)
 		if len(pickPts) > 0 {
 			cam := opts.Camera
 			if cam == nil {
@@ -665,9 +701,15 @@ func writeInspectSummary(w io.Writer, doc *InspectResult) {
 			fmt.Fprintf(w, ", texel density spread %gx", as.TexelSpread)
 		}
 		fmt.Fprintln(w)
+		if len(as.MaterialNames) > 0 {
+			fmt.Fprintf(w, "  materials: %s\n", strings.Join(as.MaterialNames, ", "))
+		}
 		for _, t := range as.Textures {
 			fmt.Fprintf(w, "  texture %s: %dx%d %s\n", t.Name, t.Width, t.Height, strings.Join(t.Slots, ", "))
 		}
+	}
+	for _, cl := range doc.Clips {
+		fmt.Fprintf(w, "clip %s: %g s, %d channels\n", cl.Name, cl.Duration, cl.Channels)
 	}
 	if cam := doc.Camera; cam != nil {
 		fmt.Fprintf(w, "camera: %s at %s looking %s\n", cam.Object, clicore.FmtVec(cam.Position), clicore.FmtVec(cam.Forward))

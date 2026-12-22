@@ -41,7 +41,10 @@ func MeasureAsset(s *sceneclothedit1.Scene) *scenecore4.AssetStats {
 		}
 		st.Vertices += len(m.Positions)
 		st.DrawCalls++
-		mats[p.MaterialID] = true
+		if !mats[p.MaterialID] {
+			mats[p.MaterialID] = true
+			st.MaterialNames = append(st.MaterialNames, p.MaterialExportName())
+		}
 		var largest *scenecore1.TextureInfo
 		for _, sl := range scenecore1.MaterialSlots(&p.Material) {
 			if sl.Tex == nil {

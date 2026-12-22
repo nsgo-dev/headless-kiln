@@ -161,7 +161,21 @@ func TestStagedCommandsReadImportedModels(t *testing.T) {
 	forEach(t, "inspect", ms, func(t *testing.T, m importedModel, in, out string) map[string]any {
 		return jsonOf(t, kiln(t, "inspect", in, "-json"), in)
 	}, func(t *testing.T, m importedModel, src, glb map[string]any, _, _ string) {
-		sameFields(t, "inspect", src, glb, "scene")
+		sameFields(t, "inspect", src, glb, "scene", "clips")
+	})
+	// kiln check loads the model as kiln inspect does, not as a scene document it would fail to decode.
+	forEach(t, "check", ms, func(t *testing.T, m importedModel, in, out string) map[string]any {
+		_, stdout, _ := clitest1.RunCapture(t, "check", in, "-json")
+		return jsonOf(t, stdout, in)
+	}, func(t *testing.T, m importedModel, src, glb map[string]any, _, _ string) {
+		if src["command"] != "check" || src["error"] != nil {
+			t.Errorf("kiln check %s: %v", m.src, src)
+		}
+		for _, k := range []string{"ok", "diagnostics"} {
+			if !reflect.DeepEqual(src[k], glb[k]) {
+				t.Errorf("kiln check %s: %s %v differs from the converted .glb's %v", m.src, k, src[k], glb[k])
+			}
+		}
 	})
 }
 

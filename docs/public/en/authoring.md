@@ -1447,6 +1447,7 @@ kiln renders, checks, inspects and exports the pose, and the skinned sleeve's bo
 scene: 4 objects, 1 drawables, 2048 triangles, 1 lights, 2 cameras
 bounds: [-0.5, -0.4, -0.5] to [0.5, 1.6, 0.5]
 asset: 2048 triangles, 1122 vertices, 1 materials, 1 draw calls, 3 bones, 0 morphs, 0 textures
+  materials: material_0
 camera: view at [0, 0.8, 4] looking [0, 0, -1]
 light: key directional
 islands: 1, 0 not grounded

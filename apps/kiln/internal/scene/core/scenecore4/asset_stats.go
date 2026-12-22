@@ -21,6 +21,8 @@ type AssetStats struct {
 	// Morphs counts distinct morph target names.
 	Morphs   int                      `json:"morphs"`
 	Textures []scenecore1.TextureInfo `json:"textures"`
+	// MaterialNames names the materials Materials counts, in the order the parts first draw them, each as kiln export names it in a .glb.
+	MaterialNames []string `json:"materialNames,omitempty"`
 	// TextureBytes estimates the textures in GPU memory as uncompressed RGBA8 and CompressedTextureBytes as 4x4 block-compressed (BC7 or ASTC 4x4, one byte per texel), each with a full mip chain, which engines generate for 3D textures.
 	TextureBytes           int64 `json:"textureBytes"`
 	CompressedTextureBytes int64 `json:"compressedTextureBytes"`
