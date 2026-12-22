@@ -28,6 +28,8 @@ type ObjectState struct {
 	Props     map[string]float64
 	// Influence holds each constraint influence animation or a driver sets, by the constraint's path: constraints["Name"] on the object or pose.bones["Bone"].constraints["Name"] on a bone.
 	Influence map[string]float64
+	// Data holds the values animation sets on the object's data by path, such as a curve's eval_time.
+	Data      map[string]float64
 	Moved     bool
 	PoseMoved map[string]bool
 	KeysMoved bool
@@ -40,7 +42,7 @@ func (sc *Scene) Evaluate(frame float64) *State {
 		st.ids[sc.Value.block] = sc
 	}
 	for _, o := range sc.Objects {
-		os := &ObjectState{Transform: o.Transform, Pose: map[string]Transform{}, Keys: map[string]float64{}, Props: map[string]float64{}, Influence: map[string]float64{}, PoseMoved: map[string]bool{}}
+		os := &ObjectState{Transform: o.Transform, Pose: map[string]Transform{}, Keys: map[string]float64{}, Props: map[string]float64{}, Influence: map[string]float64{}, Data: map[string]float64{}, PoseMoved: map[string]bool{}}
 		for name, t := range o.Pose {
 			os.Pose[name] = t
 		}
@@ -115,6 +117,25 @@ func (st *State) animate(o *Object, os *ObjectState) {
 					}
 					os.Influence[key] = v
 				}
+			}
+		}
+	}
+	if o.DataAnim != nil {
+		for _, l := range o.DataAnim.Layers(st.Frame) {
+			s := l.Action.SlotFor(l.SlotHandle, "CU")
+			if s == nil {
+				continue
+			}
+			w := layerWeight(l)
+			for _, c := range s.Curves {
+				if c.Index != 0 {
+					continue
+				}
+				v := c.Eval(l.Frame)
+				if prev, set := os.Data[c.Path]; set {
+					v = prev + (v-prev)*w
+				}
+				os.Data[c.Path] = v
 			}
 		}
 	}

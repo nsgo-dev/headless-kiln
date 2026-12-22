@@ -327,7 +327,7 @@ type solveCtx struct {
 // needsTarget names the constraints that do nothing without a target; optionalTarget those that run with a missing one.
 var needsTarget = map[string]bool{
 	"copy_location": true, "copy_rotation": true, "copy_scale": true, "copy_transforms": true, "limit_distance": true, "track_to": true, "damped_track": true, "locked_track": true, "stretch_to": true, "ik": true, "geometry_attribute": true, "shrinkwrap": true,
-	"child_of": true, "floor": true, "transform": true, "armature": true,
+	"child_of": true, "floor": true, "transform": true, "armature": true, "follow_path": true, "clamp_to": true, "spline_ik": true,
 }
 
 var optionalTarget = map[string]bool{"pivot": true, "action": true}

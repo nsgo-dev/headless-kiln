@@ -13,7 +13,38 @@ const (
 	armatureCurrentLoc     = 4
 )
 
-// armature moves its owner with its target bones as an Armature modifier moves a vertex: by each bone's pose relative to its rest, in proportion to its weight, the weights each held to at most one and then scaled to sum to one, as Blender 5.2 does. Preserve Volume blends the bones as dual quaternions: each bone's scale in its rest axes is taken out about the owner's location, as a vertex scales about itself, and blended apart from the rigid rest, which matches Blender for armature objects without scale.
+// envelope is a bone's envelope in its armature's rest space: the segment from its head to its tail, the radius at either end, which runs evenly between them and rounds off past the ends, and the distance it falls off over beyond that. The bone's envelope weight, which the Armature modifier multiplies by, the constraint leaves out.
+type envelope struct {
+	head, tail             vec3
+	radHead, radTail, dist float64
+}
+
+// envelopeOf is bone b's envelope; its envelope weight is left out.
+func envelopeOf(b *blend.Bone) envelope {
+	e := b.Envelope
+	return envelope{head: vec3(b.Head), tail: vec3(b.Tail), radHead: e.HeadRadius, radTail: e.TailRadius, dist: e.Distance}
+}
+
+// at is the envelope's weight at p, in the armature's rest space: one inside the radius, falling off as one less the square of how far past the radius p is over the falloff distance, to nothing at its end.
+func (e envelope) at(p vec3) float64 {
+	seg := e.tail.sub(e.head)
+	t := 0.0
+	if l2 := seg.dot(seg); l2 > 0 {
+		t = min(max(p.sub(e.head).dot(seg)/l2, 0), 1)
+	}
+	rad := e.radHead + (e.radTail-e.radHead)*t
+	d := p.sub(e.head.add(seg.scale(t))).length()
+	switch {
+	case d <= rad:
+		return 1
+	case d < rad+e.dist:
+		f := (d - rad) / e.dist
+		return 1 - f*f
+	}
+	return 0
+}
+
+// armature moves its owner with its target bones as an Armature modifier moves a vertex: by each bone's pose relative to its rest, in proportion to its weight, the weights each held to at most one, times each bone's envelope weight at the owner with Multiply by Envelope, and then scaled to sum to one, as Blender 5.2 does. Preserve Volume blends the bones as dual quaternions: each bone's scale in its rest axes is taken out about the owner's location, as a vertex scales about itself, and blended apart from the rigid rest, which matches Blender for armature objects without scale.
 func armature(x *solveCtx) (blend.Mat4, bool) {
 	var lin, scl blend.Mat4
 	var dq dualQuat
@@ -29,6 +60,12 @@ func armature(x *solveCtx) (blend.Mat4, bool) {
 			continue
 		}
 		aw := x.sv.world(t.Object)
+		if x.c.Data.Int("flag")&armatureEnvelopes != 0 {
+			w *= envelopeOf(b).at(transformPoint(invert(aw), p))
+			if w <= 0 {
+				continue
+			}
+		}
 		pm := x.sv.bone(t.Object, b)
 		d := aw.Mul(pm).Mul(invert(b.Rest)).Mul(invert(aw))
 		rest := normalized3(aw.Mul(b.Rest))

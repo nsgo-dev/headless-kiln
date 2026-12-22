@@ -85,6 +85,27 @@ func Decode(data []byte) (*Archive, *DecodeReport, error) {
 	return out, d.rep, nil
 }
 
+// XformSamples reads the Xform object o of info by itself: its matrix relative to its parent's, column-major for column vectors, at each sample of its operations' values, one when they do not change, with each sample's time in seconds, nil for one sample. It does not look at o's parent, so a transform that does not inherit its parent's reads as relative to it all the same.
+func XformSamples(info *ArchiveInfo, o *Object) ([][16]float64, []float64, error) {
+	d := &decoder{info: info, rep: &DecodeReport{}}
+	x, _, err := d.xform(o, o.Name, nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	if len(x.Matrices) < 2 {
+		return x.Matrices, nil, nil
+	}
+	vals := o.Prop(".xform").Prop(".vals")
+	if int(vals.TimeSampling) >= len(info.TimeSamplings) {
+		return nil, nil, fmt.Errorf("alembic: xform %s names time sampling %d of %d", o.Name, vals.TimeSampling, len(info.TimeSamplings))
+	}
+	times, err := sampleTimes(info.TimeSamplings[vals.TimeSampling], len(x.Matrices))
+	if err != nil {
+		return nil, nil, err
+	}
+	return x.Matrices, times, nil
+}
+
 // rateOf is the frame rate of a uniform sampling's time per cycle: the shortest decimal whose inverse is that time, so the 1/29.97 Encode writes for 29.97 fps reads back as 29.97 rather than as 1/(1/29.97).
 func rateOf(timePerCycle float64) float64 {
 	fps := 1 / timePerCycle

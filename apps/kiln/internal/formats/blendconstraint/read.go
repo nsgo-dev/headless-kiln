@@ -70,11 +70,16 @@ type Stacks struct {
 	Warnings []blend.Warning
 	sc       *blend.Scene
 	byBlock  map[*blend.Block]*blend.Object
+	paths    map[*blend.Object]*curvePath
+	// caches holds the transform each Transform Cache constraint streams, nil for one without a cache file.
+	caches map[*Constraint]*xformCache
+	// clips holds the movie clips the tracking constraints read, by block.
+	clips map[*blend.Block]*movieClip
 }
 
 // Read reads the constraint stacks of the scene's objects and pose bones.
 func Read(sc *blend.Scene) *Stacks {
-	s := &Stacks{Objects: map[*blend.Object][]*Constraint{}, Bones: map[*blend.Object]map[string][]*Constraint{}, sc: sc, byBlock: map[*blend.Block]*blend.Object{}}
+	s := &Stacks{Objects: map[*blend.Object][]*Constraint{}, Bones: map[*blend.Object]map[string][]*Constraint{}, sc: sc, byBlock: map[*blend.Block]*blend.Object{}, paths: map[*blend.Object]*curvePath{}, caches: map[*Constraint]*xformCache{}, clips: map[*blend.Block]*movieClip{}}
 	for _, o := range sc.Objects {
 		if b := o.Value.Block(); b != nil {
 			s.byBlock[b] = o
@@ -148,9 +153,6 @@ func (s *Stacks) stack(o *blend.Object, bone string, list []blend.Value) []*Cons
 		}
 		if c.Kind == "armature" && !c.Off {
 			flag := d.Int("flag")
-			if flag&armatureEnvelopes != 0 {
-				s.warn(owner, fmt.Sprintf("the armature constraint %q uses its target weights alone, without the bones' envelopes", c.Name))
-			}
 			if flag&armaturePreserveVolume != 0 {
 				for _, t := range c.Targets {
 					if t.Object != nil && scaled(t.Object) {
@@ -165,18 +167,27 @@ func (s *Stacks) stack(o *blend.Object, bone string, list []blend.Value) []*Cons
 		}
 		if c.Kind == "shrinkwrap" && !c.Off {
 			switch {
-			case d.Int("shrinkType") != shrinkSurface && d.Int("shrinkType") != shrinkVertex:
-				s.warn(owner, fmt.Sprintf("the shrinkwrap constraint %q projects, which kiln does not evaluate, so it leaves its owner as it is", c.Name))
-			case d.Int("flag")&shrinkTrackNormal != 0:
-				s.warn(owner, fmt.Sprintf("the shrinkwrap constraint %q aligns its owner to the surface normal, which is approximated", c.Name))
-			case d.Int("shrinkMode") == wrapAbove:
-				s.warn(owner, fmt.Sprintf("the shrinkwrap constraint %q wraps above the surface, which is approximated as outside it", c.Name))
-			case d.Int("shrinkType") == shrinkSurface && d.Int("shrinkMode") != wrapOnSurface && smoothMesh(c.Targets[0].Object):
+			case d.Int("shrinkType") == shrinkProject && d.Int("shrinkMode") == wrapAbove:
+				s.warn(owner, fmt.Sprintf("the shrinkwrap constraint %q projects above the surface, which is approximated", c.Name))
+			case d.Int("shrinkType") == shrinkSurface && d.Int("shrinkMode") != wrapOnSurface && d.Int("shrinkMode") != wrapAbove && smoothMesh(c.Targets[0].Object):
 				s.warn(owner, fmt.Sprintf("the shrinkwrap constraint %q keeps its distance along the smooth normals of %s, which is approximated", c.Name, c.Targets[0].Object.Name))
 			}
 		}
 		if (c.Kind == "shrinkwrap" || c.Kind == "geometry_attribute") && !c.Off && c.Targets[0].Object != nil && len(c.Targets[0].Object.Modifiers) > 0 {
 			s.warn(owner, fmt.Sprintf("the %s constraint %q reads %s's mesh before its modifiers", c.Kind, c.Name, c.Targets[0].Object.Name))
+		}
+		if c.Kind == "spline_ik" && !c.Off {
+			s.splineWarnings(o, bone, owner, c)
+		}
+		if c.Kind == "transform_cache" && !c.Off {
+			xc, err := s.readCache(c)
+			if err != nil {
+				s.warn(owner, fmt.Sprintf("the transform_cache constraint %q leaves its owner as it is: %v", c.Name, err))
+			}
+			s.caches[c] = xc
+		}
+		if (c.Kind == "follow_track" || c.Kind == "camera_solver" || c.Kind == "object_solver") && !c.Off {
+			s.trackingWarnings(owner, c)
 		}
 		if c.Kind == "ik" && !c.Off {
 			s.warn(owner, fmt.Sprintf("the ik constraint %q is approximated: kiln turns the chain until it reaches the target and faces the pole, where Blender's solvers may stop short or turn the bones otherwise", c.Name))
