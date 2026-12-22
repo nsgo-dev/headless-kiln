@@ -141,6 +141,18 @@ func defineImport(a *App, fs *flag.FlagSet) func(args []string) error {
 			return err
 		}
 		stem := strings.TrimSuffix(filepath.Base(absModel), filepath.Ext(absModel))
+		// -o is checked before a model that is converted writes its GLB beside it, which the scene then references from the same directory.
+		if out == "" {
+			out = filepath.Join(filepath.Dir(modelPath), stem+".scene.yaml")
+		}
+		absOut, err := filepath.Abs(out)
+		if err != nil {
+			return err
+		}
+		outDir := filepath.Dir(absOut)
+		if rel, err := filepath.Rel(outDir, absModel); err != nil || strings.HasPrefix(rel, "..") {
+			return clicore.Usagef("-o %q must be in the model's directory or an ancestor of it so the scene can reference %q without '..'", out, modelPath)
+		}
 		var converted string
 		var fbxRep *scenefbx.FBXReport
 		var voxRep *sceneboids.VoxReport
@@ -237,17 +249,9 @@ func defineImport(a *App, fs *flag.FlagSet) func(args []string) error {
 			*rep = &r
 		}
 		modelDir := filepath.Dir(absModel)
-		if out == "" {
-			out = filepath.Join(filepath.Dir(modelPath), stem+".scene.yaml")
-		}
-		absOut, err := filepath.Abs(out)
+		relModel, err := filepath.Rel(outDir, absModel)
 		if err != nil {
 			return err
-		}
-		outDir := filepath.Dir(absOut)
-		relModel, err := filepath.Rel(outDir, absModel)
-		if err != nil || strings.HasPrefix(relModel, "..") {
-			return clicore.Usagef("-o %q must be in the model's directory or an ancestor of it so the scene can reference %q without '..'", out, modelPath)
 		}
 		relModel = filepath.ToSlash(relModel)
 
