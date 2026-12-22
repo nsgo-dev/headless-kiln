@@ -185,7 +185,7 @@ func ConvertUSD(fsys fs.FS, name string) ([]byte, Report, error) {
 	return glb, rep, nil
 }
 
-// ModelFS returns fsys with the USD, Collada, Alembic or 3MF file name converted to a GLB served beside it under the returned name (name with .glb appended), so the scene loader reads it as any .glb; for any other file it returns fsys and name unchanged and a nil report.
+// ModelFS returns fsys with the USD, Collada, Alembic, 3MF or .blend file name converted to a GLB served beside it under the returned name (name with .glb appended), so the scene loader reads it as any .glb; for any other file it returns fsys and name unchanged and a nil report.
 func ModelFS(fsys fs.FS, name string) (fs.FS, string, *Report, error) {
 	var glb []byte
 	var rep Report
@@ -211,6 +211,12 @@ func ModelFS(fsys fs.FS, name string) (fs.FS, string, *Report, error) {
 			return nil, "", nil, err
 		}
 		glb, rep, err = Convert3MF(data)
+	case IsBlend(name):
+		var data []byte
+		if data, err = fs.ReadFile(fsys, name); err != nil {
+			return nil, "", nil, err
+		}
+		glb, rep, err = ConvertBlend(data, fsys, path.Dir(name))
 	default:
 		return fsys, name, nil, nil
 	}
