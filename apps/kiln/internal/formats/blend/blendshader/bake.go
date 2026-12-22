@@ -53,7 +53,7 @@ func Compile(m *blend.Material, opts Options) *Shader {
 		s.warn("shader_node", "the material has no material output; it draws black")
 	}
 	// Cycles makes a bump of the displacement unless the material only moves its vertices.
-	s.c = compile(s.g, opts, s.warn, compileFor{displace: true, bump: m.Displacement != blend.DisplaceTrue})
+	s.c = compile(s.g, opts, s.warn, compileFor{displace: true, bump: m.Displacement != blend.DisplaceTrue, moves: m.Displacement != blend.DisplaceBump})
 	s.p = s.c.p
 	s.p.matIndex = float32(m.Value.Int("index"))
 	if s.g.output != nil {

@@ -125,6 +125,9 @@ const (
 	nmBlenderWorld  = 4
 )
 
+// nmBaseOriginal is the Normal Map node's base that is the normal and tangent of the mesh before its displacement (Cycles' NODE_NORMAL_MAP_BASE_ORIGINAL); Blender's default, 1, is the displaced mesh's.
+const nmBaseOriginal = 0
+
 func normalMap(x *nc) {
 	st := x.n.v.Get("storage")
 	space := int(st.Int("space"))
@@ -140,8 +143,9 @@ func normalMap(x *nc) {
 		ti = x.c.uvIndex(uvName)
 		x.c.p.needUV[ti] = true
 		x.c.p.tangentMaps[ti] = true
-		if st.Int("base") == 1 {
-			x.approx("base", "the displaced base normal is read as the undisplaced one, as no displacement is evaluated")
+		// The surface's normals and tangents are the displaced mesh's, which Blender's default base reads; the original base differs from them only on a mesh the displacement moves.
+		if st.Int("base") == nmBaseOriginal && x.c.moves {
+			x.approx("base", "the original base normal is read as the displaced one, as the tangents are made from the displaced mesh")
 		}
 	}
 	x.run(func(e *ectx) {

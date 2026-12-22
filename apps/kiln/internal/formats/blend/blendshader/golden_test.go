@@ -8,6 +8,7 @@ import (
 	_ "image/png"
 	"math"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
@@ -229,4 +230,29 @@ func kilnTexel(b *baked, gb goldenBake, i int) [3]float32 {
 		return read(chEmit)
 	}
 	return read(inputChannels[gb.Input])
+}
+
+// TestNormalMapBaseUndisplaced checks that a Normal Map node on Blender's default base, the displaced mesh's normal, reports nothing on a material that does not displace its mesh, where the displaced and the original normals are one.
+func TestNormalMapBaseUndisplaced(t *testing.T) {
+	sc, _ := loadShaderFixture(t)
+	seen := 0
+	for _, o := range sc.Objects {
+		switch o.Name {
+		case "normal_bump", "normal_sphere", "normal_mirror":
+		default:
+			continue
+		}
+		seen++
+		sh := Compile(o.Materials[0], Options{Image: decodePacked, Warn: func(kind, detail string) {
+			if strings.Contains(detail, "base normal") {
+				t.Errorf("%s: %s: %s", o.Name, kind, detail)
+			}
+		}})
+		if sh.Displaces() {
+			t.Errorf("%s: the material displaces its mesh", o.Name)
+		}
+	}
+	if seen != 3 {
+		t.Fatalf("found %d of the 3 normal map materials", seen)
+	}
 }
