@@ -257,9 +257,9 @@ func (bi *blendImport) read() {
 		}
 		switch {
 		case o.Speaker != nil:
-			bi.bd.drop("object_type", o.Name, "a speaker has no glTF counterpart and is an empty node of the GLB; kiln import plays its sound from a sound emitter of the scene file")
+			bi.bd.drop("object_type", o.Name, "a speaker has no glTF counterpart and is left out of the GLB, its node kept only as the parent of objects under it; kiln import plays its sound from a sound emitter of the scene file")
 		case o.LightProbe != nil:
-			bi.bd.drop("object_type", o.Name, "a light probe has no glTF counterpart and is an empty node of the GLB; kiln import draws a sphere or volume probe as a reflection probe or probe grid of the scene file")
+			bi.bd.drop("object_type", o.Name, "a light probe has no glTF counterpart and is left out of the GLB, its node kept only as the parent of objects under it; kiln import draws a sphere or volume probe as a reflection probe or probe grid of the scene file")
 		case o.Volume != nil:
 			// NSGo Game's scene files have analytic fog volumes only, which a density grid cannot fill (https://github.com/nsgo-dev/nsgo-game/issues/4869).
 			detail := "a volume has no glTF counterpart and is left out of the GLB, as a scene file's fog volumes take no density grid (https://github.com/nsgo-dev/nsgo-game/issues/4869); a Volume to Mesh modifier on a mesh object meshes what its Mesh to Volume modifiers make"

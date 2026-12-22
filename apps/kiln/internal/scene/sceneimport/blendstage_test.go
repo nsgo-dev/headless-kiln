@@ -4,10 +4,12 @@ import (
 	"encoding/json"
 	"math"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
 
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
@@ -416,6 +418,35 @@ func TestBlendStageMatchesBlender(t *testing.T) {
 			}
 		case o.Sound != nil:
 			near(o.ID+" sound near at half scale", float64(o.Sound.Near), float64(full.Sound.Near)/2, 1e-6)
+		}
+	}
+}
+
+// TestBlendSpeakersAndProbesLeftOutOfGLB holds the reports for speakers and light probes to what ExportGLB does with them: their nodes, which draw nothing and parent nothing in testdata/stage_b52.blend, are pruned.
+func TestBlendSpeakersAndProbesLeftOutOfGLB(t *testing.T) {
+	data, err := os.ReadFile("testdata/stage_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	glb, rep, err := ConvertBlend(data, fstest.MapFS{}, ".", BlendOptions{BakeSize: 8})
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := gltf.Load(glb, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	nodes := map[string]bool{}
+	for _, n := range doc.Nodes {
+		nodes[n.Name] = true
+	}
+	for _, name := range []string{"Quiet", "Speaker", "BoxProbe", "PlaneProbe", "SphereProbe", "VolumeProbe"} {
+		if nodes[name] {
+			t.Errorf("the GLB has a node %s", name)
+		}
+		i := slices.IndexFunc(rep.Dropped, func(d Drop) bool { return d.Kind == "object_type" && d.Target == name })
+		if i < 0 || !strings.Contains(rep.Dropped[i].Detail, "is left out of the GLB") {
+			t.Errorf("%s: no object_type drop saying it is left out of the GLB", name)
 		}
 	}
 }
