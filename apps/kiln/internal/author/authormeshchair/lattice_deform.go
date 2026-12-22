@@ -302,38 +302,7 @@ func (g *latticeGrid) rest(i, j, k int) [3]float64 {
 	return p
 }
 
-// latticeWeights returns Blender's key_curve_position_weights for parameter t in [0, 1) between points 1 and 2 of a 4-point window.
-func latticeWeights(t float64, interp string) [4]float64 {
-	switch interp {
-	case "linear":
-		return [4]float64{0, 1 - t, t, 0}
-	case "smooth":
-		s := t * t * (3 - 2*t)
-		return [4]float64{0, 1 - s, s, 0}
-	case "cardinal", "catmull-rom":
-		fc := latdCardinalTension
-		if interp == "catmull-rom" {
-			fc = 0.5
-		}
-		t2 := t * t
-		t3 := t2 * t
-		return [4]float64{
-			-fc*t3 + 2*fc*t2 - fc*t,
-			(2-fc)*t3 + (fc-3)*t2 + 1,
-			(fc-2)*t3 + (3-2*fc)*t2 + fc*t,
-			fc*t3 - fc*t2,
-		}
-	default: // bspline
-		t2 := t * t
-		t3 := t2 * t
-		return [4]float64{
-			-t3/6 + t2/2 - t/2 + 1.0/6,
-			t3/2 - t2 + 2.0/3,
-			-t3/2 + t2/2 + t/2 + 1.0/6,
-			t3 / 6,
-		}
-	}
-}
+
 
 func (g *latticeGrid) axisWeights(a int, x float64) (int, [4]float64) {
 	if g.res[a] == 1 {
