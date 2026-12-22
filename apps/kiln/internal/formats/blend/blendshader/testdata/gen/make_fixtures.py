@@ -26,7 +26,7 @@ def reset():
     sc.cycles.device = "CPU"
     sc.cycles.samples = 1
     sc.render.bake.margin = 0
-    sc.render.bake.use_clear = True
+    sc.render.bake.use_clear = False
 
 
 # ---- images ----
@@ -1029,9 +1029,9 @@ def bake(ob, mat, kind, w, h):
         o.select_set(o == ob)
     bpy.context.view_layer.objects.active = ob
     if kind == "NORMAL":
-        bpy.ops.object.bake(type="NORMAL", normal_space="TANGENT", margin=0, use_clear=True)
+        bpy.ops.object.bake(type="NORMAL", normal_space="TANGENT", margin=0, use_clear=False)
     else:
-        bpy.ops.object.bake(type=kind, margin=0, use_clear=True)
+        bpy.ops.object.bake(type=kind, margin=0, use_clear=False)
     px = list(img.pixels)
     mat.node_tree.nodes.remove(t)
     rows = []
