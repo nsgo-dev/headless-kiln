@@ -84,7 +84,7 @@ kiln texpack [flags]
 | `-r source` |  | red channel source: \<file>\[:r\|g\|b\|a\|luma\], optional ~ prefix to invert, or constant 0..1 |
 | `-renormalize` |  | re-normalize every normal pixel to unit length 1.0 |
 | `-roughness source` |  | roughness source for -preset (defaults to 1.0) |
-| `-size WxH` |  | output size WxH (defaults to the largest input image size) |
+| `-size N\|WxH` |  | output size N\|WxH (defaults to the largest input image size) |
 
 ## kiln texaudit
 

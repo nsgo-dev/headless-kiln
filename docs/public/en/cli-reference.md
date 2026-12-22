@@ -150,7 +150,7 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-sharpen strength` |  | unsharp-mask sharpen strength in \[0, 1\] (0 disables) |
 | `-shift x,y` |  | lens shift x,y as fractions of the frame's longer side, as Blender's camera shift: positive x moves the frame right and the subject left, positive y moves it up; the image moves without changing perspective (each -10 to 10; not with -panorama) |
 | `-shutter F` | `0.5` | shutter open fraction F of one frame interval (0 \< F \<= 1; needs -anim) |
-| `-size WxH` | `960x540` | output size WxH. On -device cpu, NSGo's software GPU uses every core and a frame costs as much for its triangles as for its pixels: 16,000 triangles at 480x270 take a few seconds, 540,000 about a minute |
+| `-size N\|WxH` | `960x540` | output size N\|WxH. On -device cpu, NSGo's software GPU uses every core and a frame costs as much for its triangles as for its pixels: 16,000 triangles at 480x270 take a few seconds, 540,000 about a minute |
 | `-skeleton` |  | overlay X-ray armature bones and joint diamonds for skinned rigs (or parent-child rig links) |
 | `-sky model` |  | override the scene sky and IBL with a procedural physical sky model: nishita (Cycles Rayleigh + Mie + ozone atmosphere); excludes -hdri |
 | `-sky-preset preset` |  | Nishita physical sky preset: noon, golden-hour, sunset, overcast or twilight (implies -sky nishita) |
@@ -289,7 +289,7 @@ kiln frames [flags] <scene.yaml>
 | `-sheet` | `true` | write contact.png, every rendered frame in a grid labelled with its number |
 | `-shift x,y` |  | lens shift x,y as fractions of the frame's longer side, as Blender's camera shift: positive x moves the frame right and the subject left, positive y moves it up; the image moves without changing perspective (each -10 to 10; not with -panorama) |
 | `-shutter F` | `0.5` | shutter open fraction F of one frame interval (0 \< F \<= 1; needs -anim) |
-| `-size WxH` | `960x540` | output size WxH. On -device cpu, NSGo's software GPU uses every core and a frame costs as much for its triangles as for its pixels: 16,000 triangles at 480x270 take a few seconds, 540,000 about a minute |
+| `-size N\|WxH` | `960x540` | output size N\|WxH. On -device cpu, NSGo's software GPU uses every core and a frame costs as much for its triangles as for its pixels: 16,000 triangles at 480x270 take a few seconds, 540,000 about a minute |
 | `-skeleton` |  | overlay X-ray armature bones and joint diamonds for skinned rigs (or parent-child rig links) |
 | `-sky model` |  | override the scene sky and IBL with a procedural physical sky model: nishita (Cycles Rayleigh + Mie + ozone atmosphere); excludes -hdri |
 | `-sky-preset preset` |  | Nishita physical sky preset: noon, golden-hour, sunset, overcast or twilight (implies -sky nishita) |
@@ -344,7 +344,7 @@ kiln storyboard [flags] <scene.yaml>
 | `-msaa N` |  | multisample count N, 1 or 4: 4 smooths triangle edges about as well as -ss 2 for about 15% more time than 1, where -ss 2 takes 4 times as long; 0 follows the scene's environment.antialiasing, where msaa2x and msaa4x give 4 (the software GPU has no 2x) and anything else 1 |
 | `-o file` |  | storyboard sheet PNG file (default out/\<scene name>-storyboard.png) |
 | `-shadow-res texels` |  | width and height in texels of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it |
-| `-size WxH` | `480x270` | size WxH of each panel |
+| `-size N\|WxH` | `480x270` | size N\|WxH of each panel |
 | `-ss N` | `1` | supersampling factor N (1-3): render at W\*N x H\*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame on the cpu |
 
 ## kiln views
@@ -380,7 +380,7 @@ kiln views [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembl
 | `-probes mode` | `auto` | unbaked reflectionProbe and lightProbeGrid mode: auto or off |
 | `-shading mode` | `lit` | shading mode: lit, anime, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao or weights |
 | `-shadow-res texels` |  | width and height in texels of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it |
-| `-size WxH` | `320x240` | size WxH of each view tile; the sheet is -cols tiles wide and as many rows as the views need, with 2 px between tiles, and its labels grow with the tiles |
+| `-size N\|WxH` | `320x240` | size N\|WxH of each view tile; the sheet is -cols tiles wide and as many rows as the views need, with 2 px between tiles, and its labels grow with the tiles |
 | `-ss N` | `1` | supersampling factor N (1-3): render at W\*N x H\*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame on the cpu |
 | `-studio` |  | override scene lighting with a calibrated 3-point studio lookdev rig |
 | `-t seconds` |  | pose time in seconds, from 0 to the length of -anim; excludes -frame |
@@ -427,7 +427,7 @@ kiln turntable [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.ass
 | `-shading mode` | `lit` | shading mode: lit, anime, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao or weights |
 | `-shadow-res texels` |  | directional and spot shadow-map resolution in texels (0 is 512) |
 | `-sheet` | `true` | write contact.png with every turntable frame labelled by number |
-| `-size WxH` | `480x270` | output size WxH |
+| `-size N\|WxH` | `480x270` | output size N\|WxH |
 | `-ss N` | `1` | supersampling factor N (1-3) |
 | `-studio` |  | override scene lighting with a calibrated 3-point studio lookdev rig |
 | `-target id` |  | optional object id (and descendants) to orbit instead of the scene's subject: every visible object except planes, such as a floor, ground, wall or backdrop, unless the scene holds nothing else |
@@ -468,7 +468,7 @@ kiln showcase [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.asse
 | `-probes mode` | `auto` | unbaked reflectionProbe and lightProbeGrid mode: auto or off |
 | `-shadow-catcher-opacity float` | `0.65` | maximum shadow alpha in (0, 1\] for the hero ground shadow catcher |
 | `-shadow-res texels` |  | width and height in texels of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it |
-| `-size WxH` | `1280x720` | output showcase sheet size WxH (default 1280x720, min 160x90) |
+| `-size N\|WxH` | `1280x720` | output showcase sheet size N\|WxH (default 1280x720, min 160x90) |
 | `-ss N` | `1` | supersampling factor N (1-3): render at W\*N x H\*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame on the cpu |
 | `-studio-preset preset` | `3-point` | studio lighting preset: 3-point, rembrandt, rim, product, outdoor, dramatic or flat |
 | `-studio-rotate degrees` |  | rotate the studio lighting rig around world Y in degrees |
@@ -558,7 +558,7 @@ kiln sprite [flags] [<scene.yaml>]
 | `-ppm N` |  | -fit scale for every subject: pixels per metre N, or shared for the largest at which every subject fits (default each subject's own) |
 | `-projection preset` |  | orthographic projection preset that sets -elevation: isometric (true isometric, 35.264 degrees down) or dimetric (2:1 pixel-art dimetric, 30 degrees down), as kiln render -view isometric and dimetric; with -start-angle 45 a subject's ground edges along X and Z line up with isometric or 2:1 tiles |
 | `-shading mode` | `lit` | shading mode: lit, anime, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao or weights |
-| `-size WxH` | `64x64` | per-frame sprite cell size WxH |
+| `-size N\|WxH` | `64x64` | per-frame sprite cell size N\|WxH |
 | `-ss N` | `1` | supersampling factor N (1-3) |
 | `-start-angle degrees` |  | azimuth angle in degrees of direction 0 (0 = +Z front) |
 | `-studio` |  | override scene lighting with a calibrated 3-point studio lookdev rig (one rig for subjects from different scene files) |
@@ -603,7 +603,7 @@ kiln animimpostor [flags] <rig.glb|.gltf|scene.yaml>
 | `-shader-blend` | `true` | blend the two nearest yaw views in the shaders instead of picking the nearest (hemi and octa grids always blend three) |
 | `-shader-out directory` |  | output directory for -shader files (default \<-o>/shaders) |
 | `-shading mode` | `lit` | albedo shading mode: lit, or unlit for base colour only; any kiln render -shading |
-| `-size WxH` | `64x128` | cell size WxH in pixels (default 64x128 for yaw, 64x64 for hemi and octa) |
+| `-size N\|WxH` | `64x128` | cell size N\|WxH in pixels (default 64x128 for yaw, 64x64 for hemi and octa) |
 | `-ss N` | `1` | supersampling factor N (1-3) |
 | `-studio` |  | light the bake with a calibrated 3-point studio rig instead of the scene's lights |
 | `-views N` | `8` | yaw view count N (1-64), or the hemi or octa grid's N (2-32) |
@@ -764,7 +764,7 @@ kiln storeshots [flags] <frame.png | dir>... | <scene.yaml | file.glb>
 | `-device device` | `cpu` | render device: cpu (NSGo's software GPU, pixels bit-exact per GOARCH, so the asset is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, but pixels vary by GPU and driver; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). Every frame of a run renders on one device |
 | `-font file` | `bold` | caption font file, or an embedded Go font (regular, bold, italic, bolditalic, mono, monobold) |
 | `-font-fallback file` |  | fallback font file for runes the fonts before it lack; repeatable |
-| `-frame-size WxH` | `1080x1920` | with a scene, the WxH each camera renders at |
+| `-frame-size N\|WxH` | `1080x1920` | with a scene, the N\|WxH each camera renders at |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-locales locales` |  | comma-separated locales of -strings to write (default every locale of the tables) |
 | `-o directory` |  | output directory (default out/storeshots) |
@@ -793,7 +793,7 @@ kiln sky [flags]
 | `-o file` |  | output equirectangular skybox file (.hdr, .exr or .png; required) |
 | `-ozone-density multiplier` | `1` | stratospheric ozone absorption density multiplier (0..10) |
 | `-preset preset` |  | sky atmosphere preset: noon, golden-hour, sunset, overcast or twilight (explicit sun/atmosphere flags override) |
-| `-size WxH` | `512x256` | output skybox size WxH (default 512x256) |
+| `-size N\|WxH` | `512x256` | output skybox size N\|WxH (default 512x256) |
 | `-sun-at YYYY-MM-DDThh:mm±hh:mm` |  | place the sun at a local date and time with its UTC offset, YYYY-MM-DDThh:mm±hh:mm (or Z), seen from -geo; north is -Z and east +X; excludes -sun-elevation and -sun-azimuth |
 | `-sun-azimuth degrees` | `135` | sun azimuth angle in degrees (0..360; 0=+X, 90=+Z) |
 | `-sun-disc` | `true` | render the visible solar disc with limb darkening |
@@ -833,16 +833,16 @@ kiln ibl [flags] [env.hdr|.exr]
 | `-brdf-lut file` |  | output 2D split-sum GGX BRDF integration LUT file (.png or .exr) |
 | `-exposure EV` |  | exposure compensation in EV stops for .png tone-mapping |
 | `-irradiance file` |  | output diffuse irradiance equirectangular map file (.hdr, .exr or .png) |
-| `-irradiance-size WxH` | `64x32` | diffuse irradiance map size WxH (default 64x32) |
+| `-irradiance-size N\|WxH` | `64x32` | diffuse irradiance map size N\|WxH (default 64x32) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lut-size pixels` | `128` | width and height in pixels for -brdf-lut (16-1024) |
 | `-mips levels` | `5` | number of GGX prefilter roughness mip levels (1-10) |
 | `-prefilter-dir directory` |  | output directory for GGX prefiltered specular roughness mip chain (mip\_0..mip\_N) |
 | `-prefilter-format format` | `hdr` | image format for prefiltered mips in -prefilter-dir: hdr, exr or png |
-| `-prefilter-size WxH` | `128x64` | base (mip 0) resolution WxH for -prefilter-dir (default 128x64) |
+| `-prefilter-size N\|WxH` | `128x64` | base (mip 0) resolution N\|WxH for -prefilter-dir (default 128x64) |
 | `-samples samples` | `64` | Hammersley GGX importance samples per texel for prefilter and BRDF LUT (1-4096) |
 | `-sky-preset preset` |  | generate a Nishita physical sky preset (noon, golden-hour, sunset, overcast or twilight) instead of reading an environment file |
-| `-sky-size WxH` | `256x128` | equirectangular resolution WxH when generating a sky via -sky-preset (default 256x128) |
+| `-sky-size N\|WxH` | `256x128` | equirectangular resolution N\|WxH when generating a sky via -sky-preset (default 256x128) |
 | `-tonemap curve` | `aces` | tone-mapping curve for .png irradiance/prefilter outputs: none, reinhard, aces, neutral, agx or falsecolor |
 
 ## kiln probes
@@ -910,7 +910,7 @@ kiln material [flags] [file.material.yaml | -export engines model.glb]
 | `-seed seed` |  | procedural texture random seed (needs -preset) |
 | `-shading-map glob=role` |  | -export: character shading roles by material name, glob=role pairs such as 'Body\*=skin,Eye\*=eye,Lash\*=hair,Teeth=none' (roles skin, eye, hair or none; ahead of extras.kiln\_shading and the roles names imply) |
 | `-shape shape` | `sphere` | preview geometry shape: sphere, box, torus, cylinder, capsule or plane |
-| `-size WxH` | `480x480` | output preview size WxH |
+| `-size N\|WxH` | `480x480` | output preview size N\|WxH |
 | `-spp N` | `64` | path tracer samples per pixel N (1-65536; needs -renderer pathtrace) |
 | `-ss N` | `1` | supersampling factor N (1-3) |
 | `-tex-size N\|WxH` | `512` | procedural texture size N\|WxH in texels, each side a power of two in 64..4096 (needs -preset) |
@@ -1243,7 +1243,7 @@ kiln gen [flags] mesh|tex <kind> [generator flags] | -list [mesh|tex] | -search 
 | `-quality quality` |  | image quality: low, medium, high or auto (default the character's image.quality, else high) |
 | `-ref file` |  | reference image file to edit from (/v1/images/edits) instead of generating from the prompt alone; repeatable |
 | `-search words` |  | rank the catalog's generators, or one family's, by how well their kind and summary match these words |
-| `-size WxH` |  | image WxH, such as 1024x1536, or auto (default the character's image.size, else 1024x1536) |
+| `-size N\|WxH` |  | image N\|WxH, such as 1024x1536, or auto (default the character's image.size, else 1024x1536) |
 | `-timeout duration` | `30m0s` | give up after this duration; a submitted model job is resumed by the next run |
 | `-view type=url\|file` |  | model: extra view type=url\|file for Hunyuan's multi\_view\_images (back, left, right, top, bottom, left\_front or right\_front); a local file is published with KILN\_GEN\_UPLOAD\_CMD; repeatable |
 | `-views views` |  | turnaround: comma-separated views to draw: front, back, left, right, left\_front, right\_front (default the character's views, else front,back,left,right) |
@@ -1303,7 +1303,7 @@ kiln character [flags] <file.character.yaml>
 | `-o dir` |  | output dir (default out/\<name>) |
 | `-poll duration` | `10s` | how often to poll the model job (duration) |
 | `-regenerate` |  | redo every step and pay again for the views and the model, ignoring the cache |
-| `-size WxH` | `720x960` | turntable and review frame size WxH |
+| `-size N\|WxH` | `720x960` | turntable and review frame size N\|WxH |
 | `-ss N` | `2` | supersampling factor N (1-3) of the turntable and review frames, which also use 4x multisampling; on -device cpu 2 makes a 720x960 frame take about a minute and a half, so lower it there to save time |
 | `-timeout duration` | `1h0m0s` | give up after this duration; a rerun resumes a submitted model job |
 | `-until step` |  | stop after the step named: views, model, mesh, texture, toon, rig, expressions, clips, export, scene, turntable, review |
@@ -1329,7 +1329,7 @@ kiln import [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.
 | `-normalize-size metres` |  | uniformly scale the model so its largest dimension equals metres (0 keeps native size) |
 | `-o file` |  | output scene YAML file (default \<model dir>/\<model stem>.scene.yaml) |
 | `-preview file` |  | optional preview PNG file to render immediately after import |
-| `-size WxH` | `480x360` | preview PNG size WxH (used with -preview) |
+| `-size N\|WxH` | `480x360` | preview PNG size N\|WxH (used with -preview) |
 | `-unit unit` |  | length unit the model is in: m, cm, mm or in (default mm for .stl, which carries no unit, and m for the others; an .fbx, USD, Collada or 3MF file states its own) |
 | `-up axis` |  | the model's up axis, y or z, turned to the scene's +Y (default z for .stl, as slicers and CAD tools write it, and y for the others; an .fbx, USD, Collada or 3MF file states its own) |
 
@@ -1923,7 +1923,7 @@ kiln sculpt [flags] <file.sculpt.yaml>
 | `-preview-shape name` |  | draw the -preview with the shape name from the file's shapes at full weight; the file still writes every shape at weight 0 |
 | `-resolution resolution` |  | override voxel grid resolution along the longest axis (12-1024; 0 uses file value or 48) |
 | `-seed N` |  | replace a \*.sculpt.yaml or \*.assembly.yaml file's seed, which keys its rand, randint and jitter calls, with N |
-| `-size WxH` | `480x480` | preview PNG size WxH (used with -preview) |
+| `-size N\|WxH` | `480x480` | preview PNG size N\|WxH (used with -preview) |
 | `-smooth N` | `2` | post-extraction Taubin smoothing iterations N (0-50) of the main surface; a separate group's shells take the group's smooth |
 | `-target-tris N` |  | optional QEM decimation target triangle count N, overriding the file's triangles (excludes -decimate) |
 | `-unwrap-uv` |  | generate non-overlapping planar UV charts on the sculpted mesh |
@@ -2036,7 +2036,7 @@ kiln cad [flags] <file.cad.yaml>
 | `-palette-atlas` |  | pack opaque CAD parts into one .glb primitive with shared colour and metallic-roughness swatches, replacing part nodes and overlapping same-colour UV charts; refuses alpha, emission, transmission, coat, sheen and subsurface |
 | `-param name=value` |  | set a \*.cad.yaml, \*.sculpt.yaml or \*.assembly.yaml file's top-level param to name=value, in the file's units; repeatable |
 | `-preview file` |  | optional studio MatCap/clay preview PNG file to render immediately |
-| `-size WxH` | `480x480` | preview PNG size WxH (used with -preview) |
+| `-size N\|WxH` | `480x480` | preview PNG size N\|WxH (used with -preview) |
 | `-unwrap-uv` |  | generate non-overlapping UV charts on the exported mesh, planar or unfolded flat per part, whichever gives its least-resolved triangles more texels; .glb, .obj, .fbx, .usda and .usdz output always has them |
 | `-uv-size texels` | `1024` | scale the UV charts to fill the UV square and keep 8 texels between them for a texture of texels per side, a power of two from 64 to 4096, whatever the size of the model; .stl, .3mf and .step output needs -unwrap-uv |
 | `-vertex-ao strength` |  | bake ambient occlusion into linear COLOR\_0 on a palette atlas, with strength from 0 (off) to 1 |
@@ -3394,7 +3394,7 @@ kiln rig [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae>
 | `-preview file` |  | also render the skin weights to PNG file: each vertex in the colour of its bones, blended by weight, the colours listed with the bones in -json, so a joint that pulls on the wrong part shows |
 | `-remap file` |  | remap the skeleton and deterministically fold vertex skin weights onto a compact target hierarchy described by a YAML file (see kiln spec rigremap), preserving separate primitives, materials and facial morph targets |
 | `-segments N` | `8` | with -template serpent, the spine bones N from the neck to the tail's base (3-32) |
-| `-size WxH` | `480x480` | -preview size WxH |
+| `-size N\|WxH` | `480x480` | -preview size N\|WxH |
 | `-smooth-factor factor` | `0.5` | blend factor (0-1) per iteration for -smooth-weights |
 | `-smooth-weights iterations` |  | run iterations passes of Laplacian smoothing on vertex skin weights across mesh neighbors, keeping the top 4 influences normalized to 1.0 |
 | `-template template` | `humanoid` | skeleton template to fit: humanoid, standing in a T-, A- or I-pose; quadruped, standing on four legs; bird, standing on two legs with its wings spread or folded; serpent, lying along its length; hexapod or spider, standing on six or eight legs splayed from its body; each facing the -front axis |
@@ -3779,7 +3779,7 @@ kiln inspect [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assem
 | `-section-svg file` |  | also draw the -section loops to an SVG file |
 | `-seed N` |  | replace a \*.sculpt.yaml or \*.assembly.yaml file's seed, which keys its rand, randint and jitter calls, with N |
 | `-shadow-res texels` |  | width and height in texels of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it |
-| `-size WxH` | `960x540` | output size WxH. On -device cpu, NSGo's software GPU uses every core and a frame costs as much for its triangles as for its pixels: 16,000 triangles at 480x270 take a few seconds, 540,000 about a minute |
+| `-size N\|WxH` | `960x540` | output size N\|WxH. On -device cpu, NSGo's software GPU uses every core and a frame costs as much for its triangles as for its pixels: 16,000 triangles at 480x270 take a few seconds, 540,000 about a minute |
 | `-skins` |  | add one record per skin: its joints with their glTF names, the ids a cutscene names them by, parents, rest positions and weight shares, its parts, vertices, most influences per vertex and weight problems |
 | `-ss N` | `1` | supersampling factor N (1-3): render at W\*N x H\*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame on the cpu |
 | `-t seconds` |  | pose time in seconds, from 0 to the length of -anim; excludes -frame |
@@ -3843,7 +3843,7 @@ kiln check [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assembl
 | `-require-watertight` |  | fail if any visible mesh is non-watertight or has inverted winding |
 | `-seed N` |  | replace a \*.sculpt.yaml or \*.assembly.yaml file's seed, which keys its rand, randint and jitter calls, with N |
 | `-shadow-res texels` |  | width and height in texels of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it |
-| `-size WxH` | `960x540` | viewport WxH the framing checks measure against, such as the size you will render at; nothing is rendered |
+| `-size N\|WxH` | `960x540` | viewport N\|WxH the framing checks measure against, such as the size you will render at; nothing is rendered |
 
 ## kiln gltfcheck
 
@@ -3885,7 +3885,7 @@ kiln flashcheck [flags] <frames-dir|frame.png...|anim.gif|sheet.png|scene.yaml>
 | `-plot file` |  | write a PNG file strip of each frame's colour, mean luminance, flashing area and failing windows |
 | `-report format` |  | also write the findings as a CI report in format junit (JUnit XML) or sarif (SARIF 2.1.0, for GitHub code scanning); the exit status is unchanged |
 | `-report-out file` |  | with -report, the file to write the report to (default stdout, where the command's own output then goes to stderr) |
-| `-size WxH` |  | with -anim, render size WxH (default 320x180) |
+| `-size N\|WxH` |  | with -anim, render size N\|WxH (default 320x180) |
 | `-viewing preset` | `tv` | preset -area is a share of: tv, the whole frame as ITU-R BT.1702 measures a screen, or desktop, any 10 degree field, a third of the frame across as WCAG's 341x256 of 1024x768 |
 
 ## kiln assetgraph
@@ -4324,7 +4324,7 @@ kiln fantasymap [flags]
 | `-o file` | `fantasymap.png` | output PNG file |
 | `-sea share` | `0.55` | share of the map under water, which sets the sea level |
 | `-seed seed` | `1` | random seed; the same flags and seed write the same bytes |
-| `-size WxH` | `1536x1024` | image size WxH in pixels; with -from and no -size, the heightmap's aspect at 1536 pixels across its longer side |
+| `-size N\|WxH` | `1536x1024` | image size N\|WxH in pixels; with -from and no -size, the heightmap's aspect at 1536 pixels across its longer side |
 | `-style style` | `parchment` | drawing style: parchment, atlas, ink |
 | `-towns number` | `24` | number of towns and villages besides the capitals (0..400) |
 | `-worldmap file` |  | also write the settlements as an NSGo Game worldmap YAML file: one room and marker per settlement |
@@ -4881,7 +4881,7 @@ kiln shader [flags]
 | `-scale N` | `8` | integer tiling frequency N for hatch patterns (1-64) |
 | `-seed seed` | `1` | deterministic integer seed for hatch patterns |
 | `-shadow-color #rrggbb` | `#2d2444` | toon-ramp shadow hex #rrggbb |
-| `-size N` |  | optional texture size N or WxH (defaults: 256x16 toon-ramp, 256x256 2D toon-ramp, 512 matcap, 256 hatch/rim-lut) |
+| `-size N\|WxH` |  | optional texture size N\|WxH (defaults: 256x16 toon-ramp, 256x256 2D toon-ramp, 512 matcap, 256 hatch/rim-lut) |
 | `-softness 0..1` | `0.08` | band / rim transition softness 0..1 (0 = crisp step) |
 | `-specular-color #rrggbb` |  | optional toon-ramp specular highlight hex #rrggbb (defaults to #ffffff for 4+ bands) |
 | `-threshold 0..1` | `0.5` | stylized rim-light cutoff 0..1 (0 = smooth Fresnel) |
@@ -10827,7 +10827,7 @@ kiln dismember [flags] <rigged.glb|.gltf|scene.yaml>
 | `-pieces dir` |  | also write each severed limb as a standalone .glb in dir, re-rooted at its cut joint, for spawning as a physics prop |
 | `-preview file` |  | also render the character with its limbs severed to PNG file, each piece pulled away from its stump |
 | `-sever joints` |  | -preview: comma-separated cut joints shown severed (default every cut) |
-| `-size WxH` | `640x480` | -preview size WxH |
+| `-size N\|WxH` | `640x480` | -preview size N\|WxH |
 | `-spread share` | `0.18` | -preview: how far severed pieces are pulled away, as a share of the character's height |
 
 ## kiln hidemask
@@ -10957,7 +10957,7 @@ kiln tileset [flags] <kit dir>
 | `-nsgo file` |  | also write a version 2 NSGo Game YAML tileset file (.tileset.yaml) naming the sheet by its path from the project (the nearest directory above holding game.yaml): each tile's collision polygons traced from its alpha on physics layer collision and as its default shapes, a blob or cardinal terrain NSGo Game's ApplyAutotile places as kiln tilemap does (none for wang-corner, which NSGo Game cannot autotile), navigation polygons on layer walk for -view top, a surface custom data layer of -terrain, the -frames of every animated tile as its animation, and the -weight of the open-terrain tile and each center variant, which stay out of the terrain since it holds one tile per neighbourhood |
 | `-o file` |  | output sheet PNG file (default out/\<kit>-tileset.png); the tile metadata is written beside it as .json |
 | `-one-way` |  | make the ledge tiles, one tile thick with the terrain on neither their north nor south side, one-way platforms for a side-view game in the -nsgo and -tiled files; blob and wang-edge layouts |
-| `-size WxH` |  | cell WxH in pixels (default 32x32 for top, 64x64 for iso); top needs a square cell, iso a width divisible by 4 and a height of at least half the width |
+| `-size N\|WxH` |  | cell N\|WxH in pixels (default 32x32 for top, 64x64 for iso); top needs a square cell, iso a width divisible by 4 and a height of at least half the width |
 | `-ss N` | `2` | supersampling factor N (1-3); it smooths edges without letting the transparent background into a tile's border pixels |
 | `-studio-preset preset` | `outdoor` | studio lighting preset, the same for every tile: product, 3-point, rembrandt, rim, outdoor, dramatic or flat |
 | `-studio-rotate degrees` |  | rotate the studio lighting rig around world Y in degrees |
@@ -11051,7 +11051,7 @@ kiln parallax [flags] [<file.glb | scene.yaml | file.cad.yaml | file.sculpt.yaml
 | `-preview-steps count` | `4` | count of camera positions in preview.png, panning one layer width (0 skips it) |
 | `-projection projection` | `perspective` | camera projection: perspective or ortho; scroll factors assume a panning perspective camera at the same place either way |
 | `-res-path directory` |  | Godot directory holding the layer PNGs, as parallax.tscn references them (default res://\<output directory name>) |
-| `-size WxH` | `1024x512` | layer size WxH in pixels |
+| `-size N\|WxH` | `1024x512` | layer size N\|WxH in pixels |
 | `-spacing spacing` | `inverse` | band spacing: inverse (even steps of scroll factor) or linear (even steps of depth) |
 | `-split mode` | `object` | how scene geometry joins a band, by mode: object (each object whole, in the band of its bounds' centre) or depth (the camera's clip planes cut geometry at band edges, for terrain and other meshes that span bands) |
 | `-ss N` | `1` | supersampling factor N (1-3) |
@@ -11797,14 +11797,14 @@ kiln cardtable [flags] [zones.cardtable.yaml]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-card-size WxH` | `250x350` | card WxH in board units, which are playmat pixels; the default is kiln cardface's face, so its images fill the slots (a zone list's card\_size unless set) |
+| `-card-size N\|WxH` | `250x350` | card N\|WxH in board units, which are playmat pixels; the default is kiln cardface's face, so its images fill the slots (a zone list's card\_size unless set) |
 | `-felt colour` | `#1f5e3d` | playmat felt colour, '#rrggbb' |
 | `-field cards` |  | cards in each player's field row for -preset duel (default 5) or tabletop (default 4) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o directory` |  | output directory for board.yaml, table.cardtable.yaml, playmat.png and preview.png (default out/\<preset or zone list>-table) |
 | `-players count` |  | count of players for -preset: duel 2, tabletop 1 to 4 (default 2), poker 2 to 9 (default 6) |
 | `-preset name` |  | table name to lay out without a zone list: solitaire, duel, tabletop, poker |
-| `-table-size WxH` |  | table and playmat WxH in pixels (default the smallest table that holds the preset, or the zone list's table\_size, else its zones' extent) |
+| `-table-size N\|WxH` |  | table and playmat N\|WxH in pixels (default the smallest table that holds the preset, or the zone list's table\_size, else its zones' extent) |
 | `-with-cards directory` |  | kiln cardface output directory to deal into the slots as preview.png: its \<id>.png faces in name order and back.png for face-down cards |
 
 ## kiln portrait
@@ -11878,7 +11878,7 @@ kiln tilemap [flags]
 | `-rooms N` | `6` | N rooms of a bsp plan, 1-64 |
 | `-rules file` |  | write the adjacency -gen wfc lays out by as an NSGo Game WFC rule set file (.yaml, as procgen.ParseRules reads), so a game lays out new ground layers of the tileset with procgen.WFC, each cell of its grid one cell of the layer: a tile per tile that fits a neighbourhood (flipped and turned ones too with -flip), named as the -o scene's tile layer rows place it (local ID and flips h, v, d), and . for an empty cell, every other tile walkable, tiles of one neighbourhood sharing its weight; with any -gen, orthogonal maps only, since NSGo Game's rules pair cells left and right or up and down, and without -gen wfc's solid border, which procgen.WFC does not pin |
 | `-seed seed` | `1` | random seed for the plan and for picking among tiles that fit a cell equally well |
-| `-size WxH` | `48x32` | map WxH in tiles, up to 1024 a side (bsp up to 128, less one for wang-corner tilesets); -gen ascii takes the map's size |
+| `-size N\|WxH` | `48x32` | map N\|WxH in tiles, up to 1024 a side (bsp up to 128, less one for wang-corner tilesets); -gen ascii takes the map's size |
 | `-stagger-axis axis` |  | axis a staggered or hexagonal map shifts: y shifts every other row sideways, x every other column down (default y, or the axis the hexagons need: y for pointy tops, x for flat) |
 | `-stagger-index odd` | `odd` | which rows or columns a staggered or hexagonal map shifts: odd or even |
 | `-stairs-to scene[@x,y]` |  | where the stairs' -events map event transfers the player, scene\[@x,y\]: a scene path, optionally with the tile cell (column and row from the top left) the player lands on, or @x,y alone for a cell on the same map; required when the map has stairs |
@@ -12950,7 +12950,7 @@ kiln orm [flags]
 | `-preset preset` | `gltf` | packing preset: gltf, unity-hdrp, unity-urp, mrao, albedo-alpha or custom |
 | `-r expr` |  | red channel expr for -preset custom: path, inv:\<path> or constant 0..1 |
 | `-roughness file` |  | roughness grayscale PNG file (auto-inverted to smoothness for unity-hdrp/unity-urp) |
-| `-size WxH` |  | target output WxH or square N in pixels (defaults to largest input map) |
+| `-size N\|WxH` |  | target output N\|WxH in pixels (defaults to largest input map) |
 | `-smoothness file` |  | smoothness grayscale PNG file (auto-inverted to roughness for gltf/mrao) |
 | `-unpack file` |  | packed RGBA PNG file to split into individual maps (unpack mode) |
 
