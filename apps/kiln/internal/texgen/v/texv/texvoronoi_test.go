@@ -78,7 +78,7 @@ func TestTexVoronoiCLIUsageErrors(t *testing.T) {
 		{"texvoronoi", "-metric", "hamming", "-o", outPath},
 		{"texvoronoi", "-size", "8", "-o", outPath},
 		{"texvoronoi", "-width", "0", "-o", outPath},
-		{"texvoronoi", "-height", "4096", "-o", outPath},
+		{"texvoronoi", "-height", "4097", "-o", outPath},
 		{"texvoronoi", "-scale", "0", "-o", outPath},
 		{"texvoronoi", "-scale", "256", "-o", outPath},
 		{"texvoronoi", "-randomness", "-0.1", "-o", outPath},
@@ -93,6 +93,55 @@ func TestTexVoronoiCLIUsageErrors(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {
 			t.Fatalf("args %v: got exit %d, want ExitUsage (%d); stderr=%s", args, code, ExitUsage, stderr.String())
+		}
+	}
+}
+
+func TestTexVoronoiCLIOctavesAndNormalize(t *testing.T) {
+	dir := t.TempDir()
+	run := func(name string, args ...string) (tvorResult, []byte) {
+		t.Helper()
+		out := filepath.Join(dir, name)
+		var stdout, stderr bytes.Buffer
+		if code := Run(append([]string{"texvoronoi", "-size", "32", "-scale", "4", "-o", out, "-json"}, args...), nil, &stdout, &stderr); code != ExitOK {
+			t.Fatalf("texvoronoi %v: exit %d, stderr=%s", args, code, stderr.String())
+		}
+		var doc tvorResult
+		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+			t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
+		}
+		return doc, clikittest.ReadNRGBA(t, out).Pix
+	}
+
+	base, basePix := run("f1.png")
+	if base.Octaves != 0 || base.Normalize {
+		t.Fatalf("default doc reports fBm or normalize: %+v", base)
+	}
+	if doc, pix := run("one.png", "-octaves", "1"); doc.Octaves != 0 || !bytes.Equal(pix, basePix) {
+		t.Fatal("-octaves 1 differs from the default")
+	}
+	fbm, fbmPix := run("fbm.png", "-octaves", "4")
+	if fbm.Octaves != 4 || bytes.Equal(fbmPix, basePix) {
+		t.Fatalf("-octaves 4 did not add detail: %+v", fbm)
+	}
+
+	// -normalize stretches the crackle (F2 - F1) feature to the full range.
+	norm, normPix := run("norm.png", "-feature", "crackle", "-normalize")
+	if !norm.Normalize {
+		t.Fatalf("unexpected -normalize doc: %+v", norm)
+	}
+	lo, hi := uint8(255), uint8(0)
+	for i := 0; i < len(normPix); i += 4 {
+		lo, hi = min(lo, normPix[i]), max(hi, normPix[i])
+	}
+	if lo != 0 || hi != 255 {
+		t.Fatalf("-normalize spans %d..%d, want 0..255", lo, hi)
+	}
+
+	for _, args := range [][]string{{"-octaves", "0"}, {"-octaves", "7"}, {"-size", "4097"}} {
+		var stdout, stderr bytes.Buffer
+		if code := Run(append([]string{"texvoronoi", "-o", filepath.Join(dir, "x.png")}, args...), nil, &stdout, &stderr); code != ExitUsage {
+			t.Fatalf("texvoronoi %v: exit %d, want ExitUsage", args, code)
 		}
 	}
 }

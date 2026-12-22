@@ -31,6 +31,9 @@ func tcrvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		contrast   float64
 		directX    bool
 		tile       bool
+		multiScale bool
+		blur       float64
+		invert     bool
 		out        string
 		asJSON     bool
 	)
@@ -41,6 +44,9 @@ func tcrvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&contrast, "contrast", 1.0, "output tonal `contrast` (>0)")
 	fs.BoolVar(&directX, "directx", false, "flip normal map green channel for DirectX (-Y-up) tangent-space normal maps")
 	fs.BoolVar(&tile, "tile", true, "enable periodic toroidal wrapping for seamless tileable textures")
+	fs.BoolVar(&multiScale, "multi-scale", false, "average every dyadic sampling scale 1, 2, 4, ... up to -radius instead of blending -radius with -radius/2")
+	fs.Float64Var(&blur, "blur", 0, "Gaussian post-smoothing `sigma` in pixels (>=0, 0 disables)")
+	fs.BoolVar(&invert, "invert", false, "invert the output mask")
 	fs.StringVar(&out, "o", "", "output 8-bit grayscale RGBA PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -76,6 +82,10 @@ func tcrvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-contrast must be greater than 0, got %v", contrast)
 		}
 
+		if math.IsNaN(blur) || math.IsInf(blur, 0) || blur < 0 {
+			return clikit.Usagef("-blur must be >= 0, got %v", blur)
+		}
+
 		opts := mediatexdelight.DefaultTexCurvOptions()
 		opts.InputMode = inMode
 		opts.OutputMode = outMode
@@ -84,6 +94,9 @@ func tcrvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.Contrast = contrast
 		opts.DirectX = directX
 		opts.Tileable = tile
+		opts.MultiScale = multiScale
+		opts.Blur = blur
+		opts.Invert = invert
 
 		report, err := mediatexdelight.BakeTexCurvFile(args[0], out, opts)
 		if err != nil {

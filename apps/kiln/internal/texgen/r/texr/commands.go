@@ -15,7 +15,6 @@ var Commands = []*clikit.Command{
 	TexroofingCommand,
 	TexrotateCommand,
 	TexroughCommand,
-	TexroughnessCommand,
 	TexrubbergridCommand,
 	TexrubbermatCommand,
 	TexruneCommand,

@@ -34,6 +34,8 @@ func tvorDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		smoothness float64
 		seed       int64
 		invert     bool
+		octaves    int
+		normalize  bool
 		colorA     string
 		colorB     string
 		out        string
@@ -51,6 +53,8 @@ func tvorDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&smoothness, "smoothness", mediatexwear.DefaultTexVoronoiSmoothness, fmt.Sprintf("polynomial smoothing `radius` for smooth-f1 (%g..%g)", mediatexwear.MinTexVoronoiSmoothness, mediatexwear.MaxTexVoronoiSmoothness))
 	fs.Int64Var(&seed, "seed", mediatexwear.DefaultTexVoronoiSeed, "deterministic integer `seed`")
 	fs.BoolVar(&invert, "invert", false, "invert output values (1 - v)")
+	fs.IntVar(&octaves, "octaves", mediatexwear.DefaultTexVoronoiOctaves, fmt.Sprintf("fBm `octaves` (%d..%d) for scalar features: each adds the feature at twice the cell frequency and half the weight", mediatexwear.MinTexVoronoiOctaves, mediatexwear.MaxTexVoronoiOctaves))
+	fs.BoolVar(&normalize, "normalize", false, "stretch a scalar feature's values to the full range before -invert and the -color-a to -color-b tint")
 	fs.StringVar(&colorA, "color-a", mediatexwear.DefaultTexVoronoiColorA, "low-value `#RRGGBB` hex tint for grayscale modes")
 	fs.StringVar(&colorB, "color-b", mediatexwear.DefaultTexVoronoiColorB, "high-value `#RRGGBB` hex tint for grayscale modes")
 	fs.StringVar(&out, "o", "", "output Voronoi PNG `file` (required)")
@@ -101,6 +105,9 @@ func tvorDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err := tvorCheckIntRange("scale", scale, mediatexwear.MinTexVoronoiScale, mediatexwear.MaxTexVoronoiScale); err != nil {
 			return err
 		}
+		if err := tvorCheckIntRange("octaves", octaves, mediatexwear.MinTexVoronoiOctaves, mediatexwear.MaxTexVoronoiOctaves); err != nil {
+			return err
+		}
 		if err := tvorCheckFloatRange("randomness", randomness, mediatexwear.MinTexVoronoiRandomness, mediatexwear.MaxTexVoronoiRandomness); err != nil {
 			return err
 		}
@@ -122,6 +129,8 @@ func tvorDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Exponent:   exponent,
 			Seed:       seed,
 			Invert:     invert,
+			Octaves:    octaves,
+			Normalize:  normalize,
 			ColorA:     colorA,
 			ColorB:     colorB,
 		}

@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/color"
 	"math"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -315,5 +316,50 @@ func TestTexRoughFileAndErrors(t *testing.T) {
 		if _, _, err := SynthesizeTexRough(src, opts); err == nil {
 			t.Fatalf("case %d: expected validation error for %+v", i, opts)
 		}
+	}
+}
+
+func TestTexRoughPresetAndJPEG(t *testing.T) {
+	src := trghMakeGradientAlpha(24, 24)
+	for _, name := range ListTexRoughPresets() {
+		pMin, pMax, pVar, ok := TexRoughPresetValues(name)
+		if !ok {
+			t.Fatalf("preset %s is not known", name)
+		}
+		_, rep, err := SynthesizeTexRough(src, TexRoughOptions{Preset: name})
+		if err != nil {
+			t.Fatalf("preset %s: %v", name, err)
+		}
+		if rep.Min != pMin || rep.Max != pMax || rep.Preset != name {
+			t.Fatalf("preset %s: report %+v, want range [%v, %v]", name, rep, pMin, pMax)
+		}
+		if rep.MinValue < pMin-1.0/255 || rep.MaxValue > pMax+1.0/255 {
+			t.Fatalf("preset %s: values [%v, %v] escape [%v, %v]", name, rep.MinValue, rep.MaxValue, pMin, pMax)
+		}
+		if pVar <= 0 {
+			t.Fatalf("preset %s: variance weight %v", name, pVar)
+		}
+	}
+	// An explicit bound wins over the preset's.
+	_, rep, err := SynthesizeTexRough(src, TexRoughOptions{Preset: "metal", Max: 0.5, MaxSet: true})
+	if err != nil || rep.Min != 0.12 || rep.Max != 0.5 {
+		t.Fatalf("metal with -max 0.5: %+v, %v", rep, err)
+	}
+	if _, _, err := SynthesizeTexRough(src, TexRoughOptions{Preset: "glass"}); err == nil {
+		t.Fatal("expected an error for an unknown preset")
+	}
+
+	dir := t.TempDir()
+	inPath := filepath.Join(dir, "albedo.png")
+	if err := mediaexr.WritePNG(inPath, src); err != nil {
+		t.Fatal(err)
+	}
+	outPath := filepath.Join(dir, "rough.jpg")
+	if _, err := SynthesizeTexRoughFile(inPath, outPath, DefaultTexRoughOptions()); err != nil {
+		t.Fatalf("SynthesizeTexRoughFile to JPEG: %v", err)
+	}
+	data, err := os.ReadFile(outPath)
+	if err != nil || !bytes.HasPrefix(data, []byte{0xFF, 0xD8}) {
+		t.Fatalf("rough.jpg is not a JPEG: %v", err)
 	}
 }

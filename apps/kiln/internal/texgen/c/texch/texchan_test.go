@@ -104,3 +104,77 @@ func TestTexChanCLIUsageErrors(t *testing.T) {
 		}
 	}
 }
+
+// TestTexChanCLIExpressionsInvertAndLinear covers the channel expressions and inversion that kiln texchannel and kiln texinvert had before they were merged into texchan.
+func TestTexChanCLIExpressionsInvertAndLinear(t *testing.T) {
+	dir := t.TempDir()
+	inPath := filepath.Join(dir, "in.png")
+	src := image.NewNRGBA(image.Rect(0, 0, 2, 1))
+	src.SetNRGBA(0, 0, color.NRGBA{R: 100, G: 200, B: 50, A: 120})
+	src.SetNRGBA(1, 0, color.NRGBA{R: 30, G: 90, B: 180, A: 210})
+	clikittest.WriteNRGBA(t, inPath, src)
+
+	run := func(args ...string) (int, string, string) {
+		t.Helper()
+		var stdout, stderr bytes.Buffer
+		code := Run(append([]string{"texchan", inPath}, args...), nil, &stdout, &stderr)
+		return code, stdout.String(), stderr.String()
+	}
+
+	// Per-channel expressions with a constant and the 1- and ! prefixes.
+	exprOut := filepath.Join(dir, "expr.png")
+	code, stdout, stderr := run("-r", "1-g", "-g", "luma", "-b", "!0.25", "-a", "1", "-o", exprOut, "-json")
+	if code != ExitOK {
+		t.Fatalf("expressions exit %d: %s", code, stderr)
+	}
+	var doc tchnResult
+	if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"1-g", "luma", "0.75", "1"}; strings.Join(doc.Channels, ",") != strings.Join(want, ",") {
+		t.Fatalf("channels = %v, want %v", doc.Channels, want)
+	}
+	luma := uint8(math.Round((0.2126*100 + 0.7152*200 + 0.0722*50)))
+	if got := clikittest.ReadNRGBA(t, exprOut).NRGBAAt(0, 0); got != (color.NRGBA{R: 55, G: luma, B: 191, A: 255}) {
+		t.Fatalf("expression pixel = %+v, want {55 %d 191 255}", got, luma)
+	}
+
+	// avg, min and max of RGB, an expression replacing one -swizzle token, and -invert after both.
+	redOut := filepath.Join(dir, "reducers.png")
+	if code, _, stderr := run("-swizzle", "bgra", "-r", "avg", "-g", "min", "-invert", "rg", "-o", redOut); code != ExitOK {
+		t.Fatalf("reducers exit %d: %s", code, stderr)
+	}
+	if got := clikittest.ReadNRGBA(t, redOut).NRGBAAt(1, 0); got != (color.NRGBA{R: 155, G: 225, B: 30, A: 210}) {
+		t.Fatalf("reducer pixel = %+v, want {155 225 30 210}", got)
+	}
+
+	// -linear inverts colour in linear space and alpha as stored; without the new flags the text output stays as it was.
+	linOut := filepath.Join(dir, "linear.png")
+	code, stdout, stderr = run("-invert", "rgba", "-linear", "-o", linOut)
+	if code != ExitOK {
+		t.Fatalf("linear exit %d: %s", code, stderr)
+	}
+	if !strings.Contains(stdout, "channels=1-r,1-g,1-b,1-a, linear)") {
+		t.Fatalf("linear text output = %q", stdout)
+	}
+	lin := clikittest.ReadNRGBA(t, linOut).NRGBAAt(0, 0)
+	// sRGB 200 is 0.578 linear, so its linear inverse 0.422 encodes to about 172 rather than 55.
+	if lin.G < 168 || lin.G > 176 || lin.A != 135 {
+		t.Fatalf("linear pixel = %+v, want G about 172 and A 135", lin)
+	}
+	plainOut := filepath.Join(dir, "plain.png")
+	if code, stdout, _ := run("-o", plainOut); code != ExitOK || strings.Contains(stdout, "channels=") || strings.Contains(stdout, ", linear") {
+		t.Fatalf("plain run: exit %d, stdout %q", code, stdout)
+	}
+
+	for _, args := range [][]string{
+		{"-r", "foo", "-o", plainOut},
+		{"-g", "1.5", "-o", plainOut},
+		{"-b", "1-", "-o", plainOut},
+		{"-invert", "rx", "-o", plainOut},
+	} {
+		if code, _, _ := run(args...); code != ExitUsage {
+			t.Errorf("texchan %v: exit %d, want ExitUsage", args, code)
+		}
+	}
+}

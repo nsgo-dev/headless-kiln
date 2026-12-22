@@ -5,6 +5,10 @@ import (
 	"encoding/json"
 	"image"
 	"image/color"
+	"image/draw"
+	"image/jpeg"
+	"image/png"
+	"io"
 	"math"
 	"os"
 	"path/filepath"
@@ -208,7 +212,7 @@ func TestSplatCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"splat"},
 		{"splat", "-out-dir", tmp},
-		{"splat", "-heightmap", filepath.Join(tmp, "missing.png"), "-biome", "tundra", "-out-dir", tmp},
+		{"splat", "-heightmap", filepath.Join(tmp, "missing.png"), "-biome", "jungle", "-out-dir", tmp},
 		{"splat", "-heightmap", filepath.Join(tmp, "missing.png"), "-contrast", "0", "-out-dir", tmp},
 		{"splat", "-heightmap", filepath.Join(tmp, "missing.png"), "-noise", "2.0", "-out-dir", tmp},
 	}
@@ -273,4 +277,116 @@ func TestSplatEightLayersUseTwoMaps(t *testing.T) {
 	if m := string(clitest3.ReadFile(t, filepath.Join(four, "splat.json"))); strings.Contains(m, "splatmap1") || strings.Contains(m, `"map"`) {
 		t.Fatalf("4-layer manifest gained 8-layer keys:\n%s", m)
 	}
+}
+
+// TestSplatSingleFileWrapAndTundra covers what kiln texsplat and texsplatmap did before they were merged into splat: -o for the splatmap alone, -wrap for a tiling heightmap, the tundra biome and a JPEG heightmap.
+func TestSplatSingleFileWrapAndTundra(t *testing.T) {
+	tmp := t.TempDir()
+	hmPath := filepath.Join(tmp, "height.png")
+	writeTestHeightmapPNG(t, hmPath, 24, 24)
+	run := func(args ...string) clitexpack.SplatResult {
+		t.Helper()
+		var stdout, stderr bytes.Buffer
+		if code := cliassetgraph.Run(append([]string{"splat", "-json"}, args...), strings.NewReader(""), &stdout, &stderr); code != clicore.ExitOK {
+			t.Fatalf("splat %v: exit %d: %s", args, code, stderr.String())
+		}
+		var doc clitexpack.SplatResult
+		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+			t.Fatalf("decode json: %v", err)
+		}
+		return doc
+	}
+
+	// -o writes the splatmap alone, the same one -out-dir writes, and no splat.json.
+	single := filepath.Join(tmp, "single", "splat.png")
+	doc := run("-heightmap", hmPath, "-biome", "tundra", "-o", single)
+	if doc.Splatmap != single || doc.ManifestFile != "" || doc.OutDir != "" || doc.Mode != "splatmap" || doc.Biome != "tundra" {
+		t.Fatalf("unexpected -o result: %+v", doc)
+	}
+	if names := []string{doc.Layers[0].Name, doc.Layers[3].Name}; names[0] != "lichen_grass" || names[1] != "snow" {
+		t.Fatalf("tundra layers = %v", names)
+	}
+	if _, err := os.Stat(filepath.Join(tmp, "single", "splat.json")); !os.IsNotExist(err) {
+		t.Fatalf("-o wrote splat.json: %v", err)
+	}
+	dirDoc := run("-heightmap", hmPath, "-biome", "tundra", "-out-dir", filepath.Join(tmp, "dir"))
+	a, err := os.ReadFile(single)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(dirDoc.Splatmap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(a, b) {
+		t.Fatal("-o and -out-dir wrote different splatmaps")
+	}
+
+	// Tundra snow reaches lower than alpine snow.
+	alpine := run("-heightmap", hmPath, "-o", filepath.Join(tmp, "alpine.png"))
+	if doc.Layers[3].CoveragePct <= alpine.Layers[3].CoveragePct {
+		t.Fatalf("tundra snow %.2f%% <= alpine snow %.2f%%", doc.Layers[3].CoveragePct, alpine.Layers[3].CoveragePct)
+	}
+
+	// -wrap samples slopes across the borders, which changes the splatmap's edge columns only.
+	wrapped := filepath.Join(tmp, "wrap.png")
+	if doc := run("-heightmap", hmPath, "-wrap", "-o", wrapped); !doc.Wrap {
+		t.Fatalf("unexpected -wrap result: %+v", doc)
+	}
+	clamped := splatReadNRGBA(t, filepath.Join(tmp, "alpine.png"))
+	wrapImg := splatReadNRGBA(t, wrapped)
+	edgeDiff := false
+	for y := 2; y < 22; y++ {
+		if wrapImg.NRGBAAt(0, y) != clamped.NRGBAAt(0, y) {
+			edgeDiff = true
+		}
+		for x := 2; x < 22; x++ {
+			if wrapImg.NRGBAAt(x, y) != clamped.NRGBAAt(x, y) {
+				t.Fatalf("-wrap changed interior pixel (%d, %d)", x, y)
+			}
+		}
+	}
+	if !edgeDiff {
+		t.Fatal("-wrap left the edge column unchanged")
+	}
+
+	// A JPEG heightmap reads like a PNG one.
+	jpgPath := filepath.Join(tmp, "height.jpg")
+	if err := mediaexr.WriteFileAtomic(jpgPath, func(w io.Writer) error {
+		return jpeg.Encode(w, splatReadNRGBA(t, hmPath), &jpeg.Options{Quality: 95})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if doc := run("-heightmap", jpgPath, "-o", filepath.Join(tmp, "fromjpg.png")); doc.Width != 24 || doc.Height != 24 {
+		t.Fatalf("unexpected JPEG heightmap result: %+v", doc)
+	}
+
+	for i, args := range [][]string{
+		{"splat", "-heightmap", hmPath, "-o", single, "-out-dir", tmp},
+		{"splat", "-heightmap", hmPath, "-o", single, "-bake"},
+		{"splat", "-splatmap", single, "-o", filepath.Join(tmp, "x.png")},
+		{"splat", "-splatmap", single, "-wrap", "-out-dir", tmp},
+		{"splat", "-heightmap", hmPath, "-o", single, "-rules", "0-1:0-1,0-1:0-1,0-1:0-1,0-1:0-1,0-1:0-1"},
+	} {
+		var stdout, stderr bytes.Buffer
+		if code := cliassetgraph.Run(args, strings.NewReader(""), &stdout, &stderr); code != clicore.ExitUsage {
+			t.Fatalf("case %d (%v): exit %d, want ExitUsage; stderr %s", i, args, code, stderr.String())
+		}
+	}
+}
+
+func splatReadNRGBA(t *testing.T, path string) *image.NRGBA {
+	t.Helper()
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	img, err := png.Decode(f)
+	if err != nil {
+		t.Fatalf("decode %s: %v", path, err)
+	}
+	out := image.NewNRGBA(img.Bounds())
+	draw.Draw(out, out.Bounds(), img, img.Bounds().Min, draw.Src)
+	return out
 }

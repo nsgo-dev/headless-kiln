@@ -128,3 +128,102 @@ func TestTexSeamCLIUsageErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestTexSeamCLIPortedModes(t *testing.T) {
+	dir := t.TempDir()
+	inPath := filepath.Join(dir, "grad.png")
+	src := tsmlTestGradientNRGBA(32, 16)
+	clikittest.WriteNRGBA(t, inPath, src)
+	run := func(args ...string) tsmlResult {
+		t.Helper()
+		var stdout, stderr bytes.Buffer
+		if code := Run(append([]string{"texseam", inPath, "-json"}, args...), nil, &stdout, &stderr); code != ExitOK {
+			t.Fatalf("texseam %v: exit %d, stderr=%s", args, code, stderr.String())
+		}
+		var doc tsmlResult
+		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+			t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
+		}
+		return doc
+	}
+
+	// -double-size writes the image beside its mirror copies: twice the size, with the original in the top-left quadrant.
+	out := filepath.Join(dir, "double.png")
+	doc := run("-mode", "mirror", "-double-size", "-o", out)
+	if doc.Width != 64 || doc.Height != 32 || !doc.DoubleSize || doc.After.OverallSeamMAE != 0 {
+		t.Fatalf("unexpected -double-size doc: %+v", doc)
+	}
+	got := clikittest.ReadNRGBA(t, out)
+	if got.Bounds().Dx() != 64 || got.Bounds().Dy() != 32 || got.NRGBAAt(3, 5) != src.NRGBAAt(3, 5) || got.NRGBAAt(63-3, 31-5) != src.NRGBAAt(3, 5) {
+		t.Fatalf("-double-size did not mirror the image into four quadrants")
+	}
+
+	// -mode offset rolls the image by -px-x and -shift-y without blending.
+	out = filepath.Join(dir, "offset.png")
+	doc = run("-mode", "offset", "-px-x", "5", "-shift-y", "0.25", "-o", out)
+	if doc.OffsetX != 5 || doc.OffsetY != 4 || doc.Width != 32 || doc.Height != 16 {
+		t.Fatalf("unexpected offset doc: %+v", doc)
+	}
+	got = clikittest.ReadNRGBA(t, out)
+	if got.NRGBAAt(5, 4) != src.NRGBAAt(0, 0) || got.NRGBAAt(4, 3) != src.NRGBAAt(31, 15) {
+		t.Fatalf("offset mode did not roll the image by (5, 4)")
+	}
+
+	// -center-seam rolls the healed tile by half on each axis.
+	plain := filepath.Join(dir, "plain.png")
+	run("-o", plain)
+	out = filepath.Join(dir, "center.png")
+	if doc = run("-center-seam", "-o", out); !doc.CenterSeam {
+		t.Fatalf("unexpected -center-seam doc: %+v", doc)
+	}
+	a, b := clikittest.ReadNRGBA(t, plain), clikittest.ReadNRGBA(t, out)
+	if b.NRGBAAt(16, 8) != a.NRGBAAt(0, 0) || b.NRGBAAt(0, 0) != a.NRGBAAt(16, 8) {
+		t.Fatalf("-center-seam did not roll the result by half a tile")
+	}
+
+	// -sharpness changes the blend; 1 is the default curve.
+	if doc = run("-sharpness", "1", "-o", filepath.Join(dir, "s1.png")); doc.Sharpness != 0 {
+		t.Fatalf("-sharpness 1 should match the default and stay out of the report: %+v", doc)
+	}
+	sharp := filepath.Join(dir, "sharp.png")
+	if doc = run("-sharpness", "3", "-o", sharp); doc.Sharpness != 3 || doc.ReductionPct < 90 {
+		t.Fatalf("unexpected -sharpness 3 doc: %+v", doc)
+	}
+	if bytes.Equal(clikittest.ReadNRGBA(t, sharp).Pix, a.Pix) {
+		t.Fatal("-sharpness 3 left the blend unchanged")
+	}
+
+	// -high-pass evens out a lighting gradient: the left and right halves of the result end up closer in brightness.
+	hp := filepath.Join(dir, "hp.png")
+	if doc = run("-high-pass", "1", "-mode", "edge", "-o", hp); doc.HighPass != 1 {
+		t.Fatalf("unexpected -high-pass doc: %+v", doc)
+	}
+	flat := filepath.Join(dir, "flat.png")
+	run("-mode", "edge", "-o", flat)
+	halves := func(img *image.NRGBA) float64 {
+		var l, r float64
+		for y := range 16 {
+			for x := range 8 {
+				l += float64(img.NRGBAAt(8+x, y).R)
+				r += float64(img.NRGBAAt(16+x, y).R)
+			}
+		}
+		return math.Abs(r - l)
+	}
+	if halves(clikittest.ReadNRGBA(t, hp)) >= halves(clikittest.ReadNRGBA(t, flat)) {
+		t.Fatal("-high-pass did not even out the horizontal gradient")
+	}
+
+	for _, args := range [][]string{
+		{"-double-size", "-o", filepath.Join(dir, "x.png")},
+		{"-px-x", "3", "-o", filepath.Join(dir, "x.png")},
+		{"-audit", "-high-pass", "1"},
+		{"-sharpness", "0", "-o", filepath.Join(dir, "x.png")},
+		{"-mode", "offset", "-shift-x", "1", "-o", filepath.Join(dir, "x.png")},
+	} {
+		var stdout, stderr bytes.Buffer
+		if code := Run(append([]string{"texseam", inPath}, args...), nil, &stdout, &stderr); code != ExitUsage {
+			t.Fatalf("texseam %v: exit %d, want ExitUsage", args, code)
+		}
+	}
+}

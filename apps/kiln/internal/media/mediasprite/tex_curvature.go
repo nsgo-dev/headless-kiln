@@ -149,7 +149,7 @@ func TexCurvature(img image.Image, opts TexCurvatureOptions) (*image.NRGBA, TexC
 	}
 
 	if cfg.blur > 0 {
-		values = tcrvMapGaussianBlur(values, w, h, cfg.blur, cfg.wrap)
+		values = GaussianBlurField(values, w, h, cfg.blur, cfg.wrap)
 	}
 
 	out := image.NewNRGBA(image.Rect(0, 0, w, h))
@@ -313,7 +313,8 @@ func tcrvMapAccumDivergence(dst, nxBuf, nyBuf []float64, w, h, step int, wrap bo
 	}
 }
 
-func tcrvMapGaussianBlur(src []float64, w, h int, sigma float64, wrap bool) []float64 {
+// GaussianBlurField blurs a w x h field of values in [0, 1] with a separable Gaussian of standard deviation sigma pixels, wrapping around the borders when wrap is set and clamping to them otherwise, and clamps the result to [0, 1].
+func GaussianBlurField(src []float64, w, h int, sigma float64, wrap bool) []float64 {
 	half := max(1, int(math.Ceil(3.0*sigma)))
 	kernel := make([]float64, 2*half+1)
 	inv2s2 := 1.0 / (2.0 * sigma * sigma)

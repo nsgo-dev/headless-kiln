@@ -21,9 +21,7 @@ var Commands = []*clikit.Command{
 	TexwoodgrainCommand,
 	TexwoodplankCommand,
 	TexwoodshinglesCommand,
-	TexworleyCommand,
 	TexwovenburlapCommand,
 	TexwovenrattanCommand,
-	TexwrapCommand,
 	TexwroughtironCommand,
 }

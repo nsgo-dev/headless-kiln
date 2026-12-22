@@ -161,7 +161,6 @@ var (
 	MechCommand         = cliassemble2.FromKit(cmdm.MechCommand)
 	MergesetCommand     = cliassemble2.FromKit(cmdm.MergesetCommand)
 	MineCommand         = cliassemble2.FromKit(cmdm.MineCommand)
-	mipchainCommand     = cliassemble2.FromKit(cmdm.MipchainCommand)
 	ModularCommand      = cliassemble2.FromKit(cmdm.ModularCommand)
 	monasteryCommand    = cliassemble2.FromKit(cmdm.MonasteryCommand)
 	MovelistCommand     = cliassemble2.FromKit(cmdm.MovelistCommand)

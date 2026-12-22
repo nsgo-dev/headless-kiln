@@ -336,9 +336,9 @@ func TestTexVoronoiValidationErrors(t *testing.T) {
 		{"bad feature", func(o *TexVoronoiOptions) { o.Feature = "worley" }},
 		{"bad metric", func(o *TexVoronoiOptions) { o.Metric = "cosine" }},
 		{"width too small", func(o *TexVoronoiOptions) { o.Width = 8 }},
-		{"width too large", func(o *TexVoronoiOptions) { o.Width = 4096 }},
+		{"width too large", func(o *TexVoronoiOptions) { o.Width = 4097 }},
 		{"height too small", func(o *TexVoronoiOptions) { o.Height = 8 }},
-		{"height too large", func(o *TexVoronoiOptions) { o.Height = 4096 }},
+		{"height too large", func(o *TexVoronoiOptions) { o.Height = 4097 }},
 		{"scale negative", func(o *TexVoronoiOptions) { o.Scale = -1 }},
 		{"scale too large", func(o *TexVoronoiOptions) { o.Scale = 256 }},
 		{"randomness negative", func(o *TexVoronoiOptions) { o.Randomness = -0.1 }},
@@ -364,5 +364,23 @@ func TestTexVoronoiValidationErrors(t *testing.T) {
 
 	if _, err := GenerateTexVoronoiFile("", DefaultTexVoronoiOptions()); err == nil {
 		t.Fatalf("expected error for empty output path")
+	}
+}
+
+func TestTexVoronoiWideAndFBMPeriodic(t *testing.T) {
+	opts := DefaultTexVoronoiOptions()
+	opts.Width, opts.Height = MaxTexVoronoiDim, MinTexVoronoiDim
+	opts.Scale = 2
+	if _, rep, err := GenerateTexVoronoi(opts); err != nil || rep.Width != 4096 {
+		t.Fatalf("4096-wide texture: %+v, %v", rep, err)
+	}
+
+	// Every fBm layer has an integer frequency, so the sum stays periodic: sampling one period further gives the same value.
+	for _, feature := range []TexVoronoiFeature{TexVoronoiF1, TexVoronoiCrackle, TexVoronoiDistanceToEdge} {
+		a := tvorFBM(0, 4, feature, TexVoronoiEuclidean, 0.3, 0.7, 3, 1, 0.25, 2, 5)
+		b := tvorFBM(0, 4, feature, TexVoronoiEuclidean, 1.3, 0.7, 3, 1, 0.25, 2, 5)
+		if math.Abs(a-b) > 1e-9 {
+			t.Fatalf("%s fBm is not periodic: %v vs %v", feature, a, b)
+		}
 	}
 }

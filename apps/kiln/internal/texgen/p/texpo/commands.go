@@ -7,5 +7,4 @@ import "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 var Commands = []*clikit.Command{
 	TexpoolwaterCommand,
 	TexporcelainCommand,
-	TexposterCommand,
 }

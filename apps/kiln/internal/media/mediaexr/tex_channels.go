@@ -9,6 +9,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -32,6 +33,12 @@ type TexChannelOptions struct {
 	// Unpremultiply divides output RGB by output alpha (clamped to [0, 1], zero when alpha is 0).
 	// Mutually exclusive with Premultiply.
 	Unpremultiply bool
+	// Exprs replaces the swizzle token of output R, G, B and A with an expression where non-empty: a swizzle token, luma, avg, min or max of RGB, a constant in [0, 1], or any of them after a 1- or ! prefix that inverts it.
+	Exprs [4]string
+	// Invert lists the output channels, a subset of r, g, b and a, whose swizzle token or expression is inverted.
+	Invert string
+	// Linear inverts every value derived from R, G or B in linear space, through the sRGB transfer curves, instead of as stored; the alpha source and constants invert as stored.
+	Linear bool
 }
 
 // TexChannelReport summarizes a completed channel swizzle / conversion operation.
@@ -45,6 +52,9 @@ type TexChannelReport struct {
 	Renormalized  bool       `json:"renormalized,omitempty"`
 	AlphaInjected bool       `json:"alphaInjected,omitempty"`
 	ChannelMeans  [4]float64 `json:"channelMeans"`
+	// Channels are the expressions that made output R, G, B and A, set only when Exprs or Invert changed the swizzle.
+	Channels []string `json:"channels,omitempty"`
+	Linear   bool     `json:"linear,omitempty"`
 }
 
 // ParseTexChannelSwizzle validates a 4-token channel swizzle specification and
@@ -77,6 +87,10 @@ func TransformTextureChannels(src image.Image, alphaMask image.Image, opts TexCh
 		return nil, TexChannelReport{}, fmt.Errorf("media: premultiply and unpremultiply are mutually exclusive")
 	}
 	swizzle, err := ParseTexChannelSwizzle(opts.Swizzle)
+	if err != nil {
+		return nil, TexChannelReport{}, fmt.Errorf("media: %w", err)
+	}
+	exprs, err := tchnResolveExprs(swizzle, opts.Exprs, opts.Invert)
 	if err != nil {
 		return nil, TexChannelReport{}, fmt.Errorf("media: %w", err)
 	}
@@ -119,10 +133,10 @@ func TransformTextureChannels(src image.Image, alphaMask image.Image, opts TexCh
 			sa := float64(srcNRGBA.Pix[so+3]) / 255.0
 			sl := tchnLuma(sr, sg, sb)
 
-			r := tchnEvalToken(swizzle[0], sr, sg, sb, sa, sl)
-			g := tchnEvalToken(swizzle[1], sr, sg, sb, sa, sl)
-			b := tchnEvalToken(swizzle[2], sr, sg, sb, sa, sl)
-			a := tchnEvalToken(swizzle[3], sr, sg, sb, sa, sl)
+			r := exprs[0].eval(sr, sg, sb, sa, sl, opts.Linear)
+			g := exprs[1].eval(sr, sg, sb, sa, sl, opts.Linear)
+			b := exprs[2].eval(sr, sg, sb, sa, sl, opts.Linear)
+			a := exprs[3].eval(sr, sg, sb, sa, sl, opts.Linear)
 
 			if opts.FlipNormalY {
 				g = 1.0 - g
@@ -196,6 +210,10 @@ func TransformTextureChannels(src image.Image, alphaMask image.Image, opts TexCh
 			tchnRound4(sums[3] / denom),
 		},
 	}
+	if opts.Exprs != [4]string{} || strings.TrimSpace(opts.Invert) != "" {
+		rep.Channels = []string{exprs[0].String(), exprs[1].String(), exprs[2].String(), exprs[3].String()}
+	}
+	rep.Linear = opts.Linear
 	return out, rep, nil
 }
 
@@ -249,35 +267,200 @@ func tchnValidToken(ch byte) bool {
 	}
 }
 
-func tchnEvalToken(ch byte, r, g, b, a, l float64) float64 {
-	switch ch {
-	case 'r':
-		return r
-	case 'g':
-		return g
-	case 'b':
-		return b
-	case 'a':
-		return a
-	case 'l':
-		return l
-	case 'R':
-		return 1.0 - r
-	case 'G':
-		return 1.0 - g
-	case 'B':
-		return 1.0 - b
-	case 'A':
-		return 1.0 - a
-	case 'L':
-		return 1.0 - l
-	case '0':
-		return 0.0
-	case '1':
-		return 1.0
-	default:
-		return 0.0
+// tchnExpr is the value of one output channel: a source, read from the input pixel or a constant, and whether it is inverted.
+type tchnExpr struct {
+	// src is r, g, b or a for a channel, l for luma, v for avg, n for min, x for max, or c for the constant val.
+	src    byte
+	invert bool
+	val    float64
+}
+
+// ParseTexChannelExpr validates a channel expression, a swizzle token (r, g, b, a, l, 0, 1, or uppercase R, G, B, A, L to invert), luma, avg, min or max of RGB, or a constant in [0, 1], each optionally after a 1- or ! prefix that inverts it, and returns it in canonical form, such as 1-r or 0.75.
+func ParseTexChannelExpr(raw string) (string, error) {
+	e, err := tchnParseExpr(raw)
+	if err != nil {
+		return "", err
 	}
+	return e.String(), nil
+}
+
+// ParseTexChannelInvert validates a set of output channels to invert, a subset of r, g, b and a.
+func ParseTexChannelInvert(raw string) (string, error) {
+	mask, err := tchnParseInvert(raw)
+	if err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	for i, c := range "rgba" {
+		if mask[i] {
+			b.WriteRune(c)
+		}
+	}
+	return b.String(), nil
+}
+
+func tchnParseInvert(raw string) ([4]bool, error) {
+	var mask [4]bool
+	for _, c := range strings.ToLower(strings.TrimSpace(raw)) {
+		i := strings.IndexRune("rgba", c)
+		if i < 0 {
+			return mask, fmt.Errorf("invert %q has invalid channel %q (want a subset of r, g, b, a)", raw, c)
+		}
+		mask[i] = true
+	}
+	return mask, nil
+}
+
+// tchnResolveExprs builds the expressions of the four output channels: the swizzle token of each, replaced by its expression where one is given, then inverted where invert names the channel.
+func tchnResolveExprs(swizzle string, exprs [4]string, invert string) ([4]tchnExpr, error) {
+	mask, err := tchnParseInvert(invert)
+	if err != nil {
+		return [4]tchnExpr{}, err
+	}
+	var out [4]tchnExpr
+	for i := range 4 {
+		raw := swizzle[i : i+1]
+		if strings.TrimSpace(exprs[i]) != "" {
+			raw = exprs[i]
+		}
+		e, err := tchnParseExpr(raw)
+		if err != nil {
+			return [4]tchnExpr{}, fmt.Errorf("%s channel: %w", "rgba"[i:i+1], err)
+		}
+		if mask[i] {
+			e = e.flip()
+		}
+		out[i] = e
+	}
+	return out, nil
+}
+
+func tchnParseExpr(raw string) (tchnExpr, error) {
+	s := strings.TrimSpace(raw)
+	invert := false
+	if rest, ok := strings.CutPrefix(s, "1-"); ok {
+		invert, s = true, strings.TrimSpace(rest)
+	} else if rest, ok := strings.CutPrefix(s, "!"); ok {
+		invert, s = true, strings.TrimSpace(rest)
+	}
+	if s == "" {
+		return tchnExpr{}, fmt.Errorf("expression %q has no operand", raw)
+	}
+	var e tchnExpr
+	if len(s) == 1 && tchnValidToken(s[0]) {
+		switch c := s[0]; c {
+		case '0', '1':
+			e = tchnExpr{src: 'c', val: float64(c - '0')}
+		case 'R', 'G', 'B', 'A', 'L':
+			e = tchnExpr{src: c + ('a' - 'A'), invert: true}
+		default:
+			e = tchnExpr{src: c}
+		}
+	} else {
+		switch strings.ToLower(s) {
+		case "luma":
+			e = tchnExpr{src: 'l'}
+		case "avg":
+			e = tchnExpr{src: 'v'}
+		case "min":
+			e = tchnExpr{src: 'n'}
+		case "max":
+			e = tchnExpr{src: 'x'}
+		default:
+			v, err := strconv.ParseFloat(s, 64)
+			if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+				return tchnExpr{}, fmt.Errorf("expression %q is not a channel (r, g, b, a, l, luma, avg, min, max) or a constant", raw)
+			}
+			if v < 0 || v > 1 {
+				return tchnExpr{}, fmt.Errorf("constant %g in %q is outside [0, 1]", v, raw)
+			}
+			e = tchnExpr{src: 'c', val: v}
+		}
+	}
+	if invert {
+		e = e.flip()
+	}
+	return e, nil
+}
+
+// flip inverts the expression: a constant becomes 1 minus itself, any other source toggles its inversion.
+func (e tchnExpr) flip() tchnExpr {
+	if e.src == 'c' {
+		e.val = 1 - e.val
+	} else {
+		e.invert = !e.invert
+	}
+	return e
+}
+
+func (e tchnExpr) String() string {
+	var name string
+	switch e.src {
+	case 'c':
+		return strconv.FormatFloat(math.Round(e.val*1e6)/1e6, 'f', -1, 64)
+	case 'l':
+		name = "luma"
+	case 'v':
+		name = "avg"
+	case 'n':
+		name = "min"
+	case 'x':
+		name = "max"
+	default:
+		name = string(e.src)
+	}
+	if e.invert {
+		return "1-" + name
+	}
+	return name
+}
+
+// eval returns the expression's value for one pixel of channels r, g, b, a and luma l in [0, 1]; with linear, a value derived from RGB is inverted in linear space.
+func (e tchnExpr) eval(r, g, b, a, l float64, linear bool) float64 {
+	var v float64
+	switch e.src {
+	case 'c':
+		return e.val
+	case 'r':
+		v = r
+	case 'g':
+		v = g
+	case 'b':
+		v = b
+	case 'a':
+		v = a
+	case 'l':
+		v = l
+	case 'v':
+		v = (r + g + b) / 3
+	case 'n':
+		v = min(r, g, b)
+	case 'x':
+		v = max(r, g, b)
+	}
+	if !e.invert {
+		return v
+	}
+	if linear && e.src != 'a' {
+		return tchnLinearToSRGB(1 - tchnSRGBToLinear(v))
+	}
+	return 1.0 - v
+}
+
+func tchnSRGBToLinear(c float64) float64 {
+	c = tchnClamp01(c)
+	if c <= 0.04045 {
+		return c / 12.92
+	}
+	return math.Pow((c+0.055)/1.055, 2.4)
+}
+
+func tchnLinearToSRGB(c float64) float64 {
+	c = tchnClamp01(c)
+	if c <= 0.0031308 {
+		return 12.92 * c
+	}
+	return 1.055*math.Pow(c, 1.0/2.4) - 0.055
 }
 
 func tchnLuma(r, g, b float64) float64 {

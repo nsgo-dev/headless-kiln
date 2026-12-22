@@ -9,7 +9,6 @@ var Commands = []*clikit.Command{
 	TexchainlinkfenceCommand,
 	TexchainmailCommand,
 	TexchanCommand,
-	TexchannelCommand,
 	TexchannelmixCommand,
 	TexcheckerCommand,
 	TexcheckerplateCommand,

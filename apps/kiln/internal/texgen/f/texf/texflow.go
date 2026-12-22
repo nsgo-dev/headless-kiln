@@ -49,7 +49,7 @@ func tflwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&sizeStr, "size", "", fmt.Sprintf("shorthand output size `N|WxH` in pixels (%d..%d; overridden by -width/-height)", mediatrimsheet.MinTexFlowDim, mediatrimsheet.MaxTexFlowDim))
 	fs.IntVar(&scale, "scale", mediatrimsheet.DefaultTexFlowScale, fmt.Sprintf("integer periodic curl frequency `scale` (%d..%d)", mediatrimsheet.MinTexFlowScale, mediatrimsheet.MaxTexFlowScale))
 	fs.IntVar(&octaves, "octaves", mediatrimsheet.DefaultTexFlowOctaves, fmt.Sprintf("periodic curl fBM `octaves` (%d..%d)", mediatrimsheet.MinTexFlowOctaves, mediatrimsheet.MaxTexFlowOctaves))
-	fs.Float64Var(&strength, "strength", mediatrimsheet.DefaultTexFlowStrength, fmt.Sprintf("velocity field magnitude `multiplier` (> 0..%g)", mediatrimsheet.MaxTexFlowStrength))
+	fs.Float64Var(&strength, "strength", mediatrimsheet.DefaultTexFlowStrength, fmt.Sprintf("velocity field magnitude `multiplier` (non-zero, -%g..%g; negative reverses the flow)", mediatrimsheet.MaxTexFlowStrength, mediatrimsheet.MaxTexFlowStrength))
 	fs.Float64Var(&turbulence, "turbulence", mediatrimsheet.DefaultTexFlowTurbulence, fmt.Sprintf("curl eddy perturbation `amount` (%g..%g)", mediatrimsheet.MinTexFlowTurbulence, mediatrimsheet.MaxTexFlowTurbulence))
 	fs.Float64Var(&angle, "angle", mediatrimsheet.DefaultTexFlowAngle, "flow direction `degrees` (river heading or radial rotation)")
 	fs.Float64Var(&spiral, "spiral", mediatrimsheet.DefaultTexFlowSpiral, fmt.Sprintf("inward/outward vortex `spiral` factor (%g..%g)", mediatrimsheet.MinTexFlowSpiral, mediatrimsheet.MaxTexFlowSpiral))
@@ -101,8 +101,8 @@ func tflwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err := tflwCheckIntRange("octaves", octaves, mediatrimsheet.MinTexFlowOctaves, mediatrimsheet.MaxTexFlowOctaves); err != nil {
 			return err
 		}
-		if math.IsNaN(strength) || math.IsInf(strength, 0) || strength <= 0 || strength > mediatrimsheet.MaxTexFlowStrength {
-			return clikit.Usagef("-strength must be > 0 and <= %g, got %v", mediatrimsheet.MaxTexFlowStrength, strength)
+		if math.IsNaN(strength) || math.IsInf(strength, 0) || strength == 0 || math.Abs(strength) > mediatrimsheet.MaxTexFlowStrength {
+			return clikit.Usagef("-strength must be non-zero and within [-%g, %g], got %v", mediatrimsheet.MaxTexFlowStrength, mediatrimsheet.MaxTexFlowStrength, strength)
 		}
 		if err := tflwCheckFloatRange("turbulence", turbulence, mediatrimsheet.MinTexFlowTurbulence, mediatrimsheet.MaxTexFlowTurbulence); err != nil {
 			return err

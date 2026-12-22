@@ -8,5 +8,4 @@ var Commands = []*clikit.Command{
 	TexiceCommand,
 	TexicecrackCommand,
 	TexiceglacierCommand,
-	TexinvertCommand,
 }

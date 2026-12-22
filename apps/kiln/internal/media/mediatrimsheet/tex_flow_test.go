@@ -11,8 +11,8 @@ import (
 
 func TestTexFlowParseAndList(t *testing.T) {
 	modes := ListTexFlowModes()
-	if len(modes) != 5 {
-		t.Fatalf("expected 5 texflow modes, got %d (%v)", len(modes), modes)
+	if len(modes) != 6 {
+		t.Fatalf("expected 6 texflow modes, got %d (%v)", len(modes), modes)
 	}
 	for _, name := range modes {
 		got, err := ParseTexFlowMode("  " + name + " ")
@@ -205,14 +205,14 @@ func TestTexFlowValidationErrors(t *testing.T) {
 	}{
 		{"bad-mode", func(o *TexFlowOptions) { o.Mode = "bogus" }},
 		{"width-low", func(o *TexFlowOptions) { o.Width = 8 }},
-		{"width-high", func(o *TexFlowOptions) { o.Width = 4096 }},
+		{"width-high", func(o *TexFlowOptions) { o.Width = 4097 }},
 		{"height-low", func(o *TexFlowOptions) { o.Height = 4 }},
-		{"height-high", func(o *TexFlowOptions) { o.Height = 4096 }},
+		{"height-high", func(o *TexFlowOptions) { o.Height = 4097 }},
 		{"scale-low", func(o *TexFlowOptions) { o.Scale = -1 }},
 		{"scale-high", func(o *TexFlowOptions) { o.Scale = 128 }},
 		{"octaves-low", func(o *TexFlowOptions) { o.Octaves = -1 }},
-		{"octaves-high", func(o *TexFlowOptions) { o.Octaves = 8 }},
-		{"strength-neg", func(o *TexFlowOptions) { o.Strength = -0.5 }},
+		{"octaves-high", func(o *TexFlowOptions) { o.Octaves = 9 }},
+		{"strength-low", func(o *TexFlowOptions) { o.Strength = -17 }},
 		{"strength-high", func(o *TexFlowOptions) { o.Strength = 32 }},
 		{"strength-nan", func(o *TexFlowOptions) { o.Strength = math.NaN() }},
 		{"turbulence-neg", func(o *TexFlowOptions) { o.Turbulence = -0.1 }},

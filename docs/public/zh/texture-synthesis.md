@@ -5,7 +5,7 @@ group: 指南
 order: 48
 ---
 
-`kiln texseamless` 和 `kiln texwrap` 通过混合或镜像图像自身的边缘让它可平铺，这会在接缝附近留下重影，而且只能保持原图尺寸。`kiln texsynth` 则用样本的碎片拼出一张新贴图，特征保持完整，贴图也可以是任意尺寸。
+`kiln texseam` 通过混合或镜像图像自身的边缘让它可平铺，这会在接缝附近留下重影，而且只能保持原图尺寸或最多放大一倍。`kiln texsynth` 则用样本的碎片拼出一张新贴图，特征保持完整，贴图也可以是任意尺寸。
 
 ## 拼贴一张贴图
 
@@ -45,7 +45,7 @@ kiln texsynth -mode stochastic -in rocks_tile.png -companion normal=rocks_tile_n
 | `godot` | `kiln_stochastic.gdshader` | Godot 4 空间着色器，按贴图名填充 albedo、法线贴图、粗糙度、金属度、AO 或自发光。 |
 | `wgsl` | `kiln_stochastic.wgsl` | NSGo Game 自定义材质着色器，以无光照方式绘制基础贴图。 |
 
-- 输入应当已经可平铺：先拼贴它，或者先运行 `kiln texseamless`。
+- 输入应当已经可平铺：先拼贴它，或者先运行 `kiln texseam`。
 - 默认开启的 `-decorrelate` 会像论文那样沿每张贴图的主颜色轴重映射，这样各通道独立混合时不会产生贴图中从未有过的颜色。
 - 以线性数据而非 sRGB 导入 T 和查找表：T 使用重复寻址并生成 mipmap，查找表不生成 mipmap。着色器会在查找之后解码 sRGB 基础贴图（`-srgb`）。
 - 查找表没有像 Deliot 和 Heitz 那样按 mip 级别预滤波，所以远处贴图的对比度会向其中位颜色偏移。

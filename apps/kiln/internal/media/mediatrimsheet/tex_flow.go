@@ -20,6 +20,8 @@ const (
 	TexFlowVortex    TexFlowMode = "vortex"
 	TexFlowRadial    TexFlowMode = "radial"
 	TexFlowWaterfall TexFlowMode = "waterfall"
+	// TexFlowWaves is a lattice of interfering sine currents along the axes and diagonals, with phases from the seed and -scale periods across the tile.
+	TexFlowWaves TexFlowMode = "waves"
 )
 
 const (
@@ -27,13 +29,13 @@ const (
 	DefaultTexFlowWidth      = 512
 	DefaultTexFlowHeight     = 512
 	MinTexFlowDim            = 16
-	MaxTexFlowDim            = 2048
+	MaxTexFlowDim            = 4096
 	DefaultTexFlowScale      = 4
 	MinTexFlowScale          = 1
 	MaxTexFlowScale          = 64
 	DefaultTexFlowOctaves    = 3
 	MinTexFlowOctaves        = 1
-	MaxTexFlowOctaves        = 6
+	MaxTexFlowOctaves        = 8
 	DefaultTexFlowStrength   = 1.0
 	MaxTexFlowStrength       = 16.0
 	DefaultTexFlowTurbulence = 0.35
@@ -57,6 +59,7 @@ func ListTexFlowModes() []string {
 		string(TexFlowVortex),
 		string(TexFlowRadial),
 		string(TexFlowWaterfall),
+		string(TexFlowWaves),
 	}
 }
 
@@ -68,7 +71,8 @@ func ParseTexFlowMode(raw string) (TexFlowMode, error) {
 		TexFlowRiver,
 		TexFlowVortex,
 		TexFlowRadial,
-		TexFlowWaterfall:
+		TexFlowWaterfall,
+		TexFlowWaves:
 		return m, nil
 	default:
 		return "", fmt.Errorf("unknown texflow mode %q (want %s)", raw, strings.Join(ListTexFlowModes(), ", "))
@@ -191,8 +195,8 @@ func GenerateTexFlow(opts TexFlowOptions) (*image.NRGBA, TexFlowReport, error) {
 	if strength == 0 {
 		strength = DefaultTexFlowStrength
 	}
-	if math.IsNaN(strength) || math.IsInf(strength, 0) || strength <= 0 || strength > MaxTexFlowStrength {
-		return nil, TexFlowReport{}, fmt.Errorf("media: strength must be > 0 and <= %g, got %v", MaxTexFlowStrength, strength)
+	if math.IsNaN(strength) || math.IsInf(strength, 0) || math.Abs(strength) > MaxTexFlowStrength {
+		return nil, TexFlowReport{}, fmt.Errorf("media: strength must be non-zero and within [-%g, %g], got %v", MaxTexFlowStrength, MaxTexFlowStrength, strength)
 	}
 
 	turbulence := opts.Turbulence
@@ -402,6 +406,20 @@ func tflwEval(opts TexFlowOptions, u, v float64) (float64, float64) {
 		}
 		return sx * opts.Strength, sy * opts.Strength
 
+	case TexFlowWaves:
+		twoPi := 2 * math.Pi
+		freq := twoPi * float64(opts.Scale)
+		ph1 := tflwHash2F(11, 0, opts.Seed) * twoPi
+		ph2 := tflwHash2F(23, 0, opts.Seed) * twoPi
+		ph3 := tflwHash2F(37, 0, opts.Seed) * twoPi
+		ph4 := tflwHash2F(53, 0, opts.Seed) * twoPi
+		a1 := freq*u + ph1
+		a2 := freq*v + ph2
+		a3 := freq*(u+v) + ph3
+		a4 := freq*(u-v) + ph4
+		vx := 0.55*math.Sin(a2) + 0.30*math.Cos(a3) + 0.20*math.Sin(a4)
+		vy := 0.55*math.Cos(a1) - 0.30*math.Cos(a3) + 0.20*math.Sin(a4)
+		return vx * opts.Strength, vy * opts.Strength
 	case TexFlowWaterfall:
 		// Elongated periodic vertical streaks combined with downward flow and splash curl.
 		streakFreqX := opts.Scale * 2

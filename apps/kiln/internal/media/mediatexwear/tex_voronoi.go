@@ -41,7 +41,7 @@ const (
 	DefaultTexVoronoiWidth      = 512
 	DefaultTexVoronoiHeight     = 512
 	MinTexVoronoiDim            = 16
-	MaxTexVoronoiDim            = 2048
+	MaxTexVoronoiDim            = 4096
 	DefaultTexVoronoiScale      = 8
 	MinTexVoronoiScale          = 1
 	MaxTexVoronoiScale          = 128
@@ -55,6 +55,9 @@ const (
 	MinTexVoronoiExponent       = 0.25
 	MaxTexVoronoiExponent       = 16.0
 	DefaultTexVoronoiSeed       = int64(1)
+	DefaultTexVoronoiOctaves    = 1
+	MinTexVoronoiOctaves        = 1
+	MaxTexVoronoiOctaves        = 6
 	DefaultTexVoronoiColorA     = "#000000"
 	DefaultTexVoronoiColorB     = "#ffffff"
 )
@@ -125,6 +128,10 @@ type TexVoronoiOptions struct {
 	Invert     bool
 	ColorA     string
 	ColorB     string
+	// Octaves sums this many layers of a scalar feature, each at twice the cell frequency and half the weight of the one before (fBm); 0 or 1 is a single layer. Cell colour has one layer.
+	Octaves int
+	// Normalize stretches a scalar feature's values to the full 0..1 range before tinting.
+	Normalize bool
 }
 
 // DefaultTexVoronoiOptions returns TexVoronoiOptions populated with defaults.
@@ -162,6 +169,8 @@ type TexVoronoiReport struct {
 	HorizSeamMAE float64 `json:"horizSeamMAE"`
 	VertSeamMAE  float64 `json:"vertSeamMAE"`
 	SeamMAE      float64 `json:"seamMAE"`
+	Octaves      int     `json:"octaves,omitempty"`
+	Normalize    bool    `json:"normalize,omitempty"`
 }
 
 type tvorSample struct {
@@ -252,17 +261,48 @@ func GenerateTexVoronoi(opts TexVoronoiOptions) (*image.NRGBA, TexVoronoiReport,
 		return nil, TexVoronoiReport{}, fmt.Errorf("media: color-b: %w", err)
 	}
 
+	octaves := opts.Octaves
+	if octaves == 0 {
+		octaves = DefaultTexVoronoiOctaves
+	}
+	if octaves < MinTexVoronoiOctaves || octaves > MaxTexVoronoiOctaves {
+		return nil, TexVoronoiReport{}, fmt.Errorf("media: octaves must be between %d and %d, got %d", MinTexVoronoiOctaves, MaxTexVoronoiOctaves, octaves)
+	}
+
 	img := image.NewNRGBA(image.Rect(0, 0, w, h))
 	invW := 1.0 / float64(w)
 	invH := 1.0 / float64(h)
 
-	lumaSum := 0.0
+	samples := make([]tvorSample, w*h)
+	lo, hi := math.Inf(1), math.Inf(-1)
 	for y := range h {
 		v := (float64(y) + 0.5) * invH
-		rowOff := y * img.Stride
 		for x := range w {
 			u := (float64(x) + 0.5) * invW
 			s := tvorEval(feature, metric, u, v, scale, randomness, smoothness, exponent, opts.Seed)
+			if octaves > 1 && !s.isRGB {
+				s.scalar = tvorFBM(s.scalar, octaves, feature, metric, u, v, scale, randomness, smoothness, exponent, opts.Seed)
+			}
+			samples[y*w+x] = s
+			lo, hi = min(lo, s.scalar), max(hi, s.scalar)
+		}
+	}
+	if opts.Normalize && feature != TexVoronoiCellColor {
+		span := hi - lo
+		for i := range samples {
+			if span > 1e-12 {
+				samples[i].scalar = (samples[i].scalar - lo) / span
+			} else {
+				samples[i].scalar = 0
+			}
+		}
+	}
+
+	lumaSum := 0.0
+	for y := range h {
+		rowOff := y * img.Stride
+		for x := range w {
+			s := samples[y*w+x]
 
 			var rgb [3]float64
 			if s.isRGB {
@@ -312,6 +352,10 @@ func GenerateTexVoronoi(opts TexVoronoiOptions) (*image.NRGBA, TexVoronoiReport,
 		HorizSeamMAE: hSeam,
 		VertSeamMAE:  vSeam,
 		SeamMAE:      0.5 * (hSeam + vSeam),
+		Normalize:    opts.Normalize && feature != TexVoronoiCellColor,
+	}
+	if octaves > 1 && feature != TexVoronoiCellColor {
+		report.Octaves = octaves
 	}
 	return img, report, nil
 }
@@ -355,6 +399,18 @@ func tvorEval(feature TexVoronoiFeature, metric TexVoronoiMetric, u, v float64, 
 	default:
 		return tvorEvalF1F2(feature, metric, ix, iy, lx, ly, scale, randomness, exponent, seed)
 	}
+}
+
+// tvorFBM sums octaves layers of a scalar feature whose first layer is first, each further layer at twice the cell frequency, half the weight and its own seed, and divides by the total weight; doubling an integer frequency keeps every layer periodic.
+func tvorFBM(first float64, octaves int, feature TexVoronoiFeature, metric TexVoronoiMetric, u, v float64, scale int, randomness, smoothness, exponent float64, seed int64) float64 {
+	sum, norm, amp := first, 1.0, 1.0
+	for o := 1; o < octaves; o++ {
+		amp *= 0.5
+		scale *= 2
+		sum += amp * tvorEval(feature, metric, u, v, scale, randomness, smoothness, exponent, seed+int64(o)*7919).scalar
+		norm += amp
+	}
+	return sum / norm
 }
 
 // tvorFeaturePoint returns the deterministic jittered offset inside [0, 1]^2 for a wrapped cell (cx, cy).

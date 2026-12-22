@@ -54,7 +54,7 @@ func TestLFSPointerInputsFailClearly(t *testing.T) {
 		{"model, load error", []string{"animaudit", glb}, glb, "4d7a214614ab", "482113 bytes"},
 		{"model, reported diagnostics", []string{"inspect", glb}, glb, "4d7a214614ab", "482113 bytes"},
 		{"model, validator", []string{"gltfcheck", glb}, glb, "4d7a214614ab", "482113 bytes"},
-		{"image", []string{"diff", png, png}, png, "b5bb9d8014a0", "20480 bytes"},
+		{"image", []string{"texdiff", png, png}, png, "b5bb9d8014a0", "20480 bytes"},
 		{"image, own decoder", []string{"heightmap", "-o", filepath.Join(tmp, "h.glb"), png}, png, "b5bb9d8014a0", "20480 bytes"},
 		{"sound, was a usage error", []string{"rumble", wav}, wav, "7d865e959b24", "88244 bytes"},
 		{"sound in a directory", []string{"rumble", sounds}, filepath.Join(sounds, "step.wav"), "7d865e959b24", "88244 bytes"},
@@ -80,7 +80,7 @@ func TestLFSPointerInputsFailClearly(t *testing.T) {
 // TestLFSPointerInputJSONEnvelope checks that the -json failure envelope carries the pointer error too.
 func TestLFSPointerInputJSONEnvelope(t *testing.T) {
 	png := lfsFixture(t, "albedo.png")
-	code, stdout, stderr := clitest1.RunCapture(t, "diff", "-json", png, png)
+	code, stdout, stderr := clitest1.RunCapture(t, "texdiff", "-json", png, png)
 	if code != clicore.ExitFailed {
 		t.Fatalf("exit %d; stderr:\n%s", code, stderr)
 	}
@@ -96,8 +96,8 @@ func TestLFSPointerInputJSONEnvelope(t *testing.T) {
 // TestLFSGuardLeavesRealFiles runs the same loaders on real files, which no pointer check touches.
 func TestLFSGuardLeavesRealFiles(t *testing.T) {
 	ref := filepath.Join("testdata", "gltf-compare-ref.png")
-	if code, _, stderr := clitest1.RunCapture(t, "diff", ref, ref); code != clicore.ExitOK {
-		t.Errorf("diff of a real PNG: exit %d\n%s", code, stderr)
+	if code, _, stderr := clitest1.RunCapture(t, "texdiff", ref, ref); code != clicore.ExitOK {
+		t.Errorf("texdiff of a real PNG: exit %d\n%s", code, stderr)
 	}
 	if code, _, stderr := clitest1.RunCapture(t, "inspect", filepath.Join("testdata", "assets-tiny.glb")); code != clicore.ExitOK || strings.Contains(stderr, "LFS") {
 		t.Errorf("inspect of a real GLB: exit %d\n%s", code, stderr)

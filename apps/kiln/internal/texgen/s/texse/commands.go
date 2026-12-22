@@ -6,6 +6,5 @@ import "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 // Commands are the package's commands.
 var Commands = []*clikit.Command{
 	TexseamCommand,
-	TexseamlessCommand,
 	TexsequinCommand,
 }

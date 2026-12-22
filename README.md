@@ -94,7 +94,7 @@ Every command but `mcp`, `schema` and `spec` accepts `-json` and prints exactly 
 | `import`, `convert`, `gsplat`, `mesh`, `export` | Import models, convert `.fbx`, `.usda`, `.usdz`, `.dae`, `.abc`, `.3mf`, `.vox`, `.ply`, VRM `.vrm` avatars and Quake/TrenchBroom `.map` levels to `.glb`, clean Gaussian splat captures or mesh them, run mesh/LOD modifiers or export `.glb`, `.fbx`, `.dae`, `.obj`, `.stl`, `.ply`, `.3mf`, `.step`, `.usda`, `.usdz`, `.abc` and brush `.map` levels. |
 | `sculpt`, `cad`, `assemble` | Build organic `*.sculpt.yaml` meshes, parametric `*.cad.yaml` hard-surface parts or hybrid `*.assembly.yaml` assets. |
 | `draw` | Write a dimensioned SVG engineering drawing: third-angle views with hidden lines, bore and boss callouts and a title block. |
-| `uv`, `scopes`, `diff` | Audit UV layouts, inspect exposure/clipping histograms or diff two PNG renders. |
+| `uv`, `scopes`, `texdiff` | Audit UV layouts, inspect exposure/clipping histograms or diff two renders. |
 | `reference`, `compare`, `fit` | Turn a concept sheet into reference masks and a `*.reference.yaml`, compare silhouettes against it or direct `-ref-*` images, and fit sculpt or CAD parameters. |
 | `preview` | Show a model or scene in the `kiln-preview` desktop window, reusing the open window. |
 | `mcp` | Serve `check`, `inspect`, `build`, `render`, `views` and `compare` as MCP tools over stdio. |

@@ -20,6 +20,7 @@ const (
 	SplatBiomeVolcanic SplatBiome = "volcanic"
 	SplatBiomeCoastal  SplatBiome = "coastal"
 	SplatBiomeForest   SplatBiome = "forest"
+	SplatBiomeTundra   SplatBiome = "tundra"
 
 	DefaultSplatBiome          = SplatBiomeAlpine
 	DefaultSplatContrast       = 0.2
@@ -48,6 +49,7 @@ func SplatBiomes() []string {
 		string(SplatBiomeVolcanic),
 		string(SplatBiomeCoastal),
 		string(SplatBiomeForest),
+		string(SplatBiomeTundra),
 	}
 }
 
@@ -58,7 +60,7 @@ func ParseSplatBiome(s string) (SplatBiome, error) {
 		return DefaultSplatBiome, nil
 	}
 	switch v {
-	case SplatBiomeAlpine, SplatBiomeDesert, SplatBiomeVolcanic, SplatBiomeCoastal, SplatBiomeForest:
+	case SplatBiomeAlpine, SplatBiomeDesert, SplatBiomeVolcanic, SplatBiomeCoastal, SplatBiomeForest, SplatBiomeTundra:
 		return v, nil
 	default:
 		return "", fmt.Errorf("unknown biome %q (want %s)", s, strings.Join(SplatBiomes(), ", "))
@@ -110,6 +112,14 @@ func BiomeLayerRules(biome SplatBiome) [4]SplatLayerRule {
 			{Name: "mud_loam", MinAltitude: 0.0, MaxAltitude: 0.38, MinSlope: 0.0, MaxSlope: 0.28, ConcavityBias: 0.45, Weight: 1.15, Falloff: 0.12, HeightBias: -0.04},
 			{Name: "granite_rock", MinAltitude: 0.0, MaxAltitude: 1.0, MinSlope: 0.30, MaxSlope: 1.0, ConcavityBias: -0.30, Weight: 1.3, Falloff: 0.12, HeightBias: 0.10},
 			{Name: "leaf_litter", MinAltitude: 0.45, MaxAltitude: 1.0, MinSlope: 0.0, MaxSlope: 0.42, ConcavityBias: 0.10, Weight: 1.05, Falloff: 0.14, HeightBias: 0.0},
+		}
+	case SplatBiomeTundra:
+		// Snow reaches far lower than in alpine terrain, over lichen-covered lowlands and boggy hollows.
+		return [4]SplatLayerRule{
+			{Name: "lichen_grass", MinAltitude: 0.0, MaxAltitude: 0.44, MinSlope: 0.0, MaxSlope: 0.34, ConcavityBias: 0.05, Weight: 1.05, Falloff: 0.14, HeightBias: 0.0},
+			{Name: "frost_rock", MinAltitude: 0.0, MaxAltitude: 1.0, MinSlope: 0.30, MaxSlope: 1.0, ConcavityBias: -0.30, Weight: 1.3, Falloff: 0.12, HeightBias: 0.10},
+			{Name: "permafrost_mud", MinAltitude: 0.0, MaxAltitude: 0.24, MinSlope: 0.0, MaxSlope: 0.22, ConcavityBias: 0.45, Weight: 1.15, Falloff: 0.10, HeightBias: -0.04},
+			{Name: "snow", MinAltitude: 0.40, MaxAltitude: 1.0, MinSlope: 0.0, MaxSlope: 0.50, ConcavityBias: 0.05, Weight: 1.2, Falloff: 0.12, HeightBias: 0.03},
 		}
 	default: // SplatBiomeAlpine
 		return [4]SplatLayerRule{
@@ -236,6 +246,8 @@ type SplatGenerateOptions struct {
 	Seed         int64
 	// Maps holds the data maps that rule conditions test, each the size of Heightmap.
 	Maps map[SplatMap]image.Image
+	// Wrap samples slope and concavity across the heightmap's opposite borders, for a heightmap that tiles, instead of clamping at its edges.
+	Wrap bool
 }
 
 // SplatGenerateResult holds the generated normalized splatmaps and terrain statistics.
@@ -321,7 +333,7 @@ func GenerateSplatmap(opts SplatGenerateOptions) (*SplatGenerateResult, error) {
 	for y := 0; y < h; y++ {
 		for x := 0; x < w; x++ {
 			alt := heights[y*w+x]
-			slope, conc := sampleHeightFeatures(heights, w, h, x, y, heightScale, heightScaleZ)
+			slope, conc := sampleHeightFeatures(heights, w, h, x, y, heightScale, heightScaleZ, opts.Wrap)
 
 			sumAlt += alt
 			sumSlope += slope
@@ -943,6 +955,13 @@ func biomeProceduralSpecs(biome SplatBiome) [4]proceduralLayerSpec {
 			{name: "granite_rock", colorA: [3]float64{0.30, 0.31, 0.33}, colorB: [3]float64{0.56, 0.57, 0.58}, roughness: 0.82, roughVar: 0.12, metallic: 0.03, pattern: "rock", freq: 6, normalGain: 4.6, heightBias: 0.10},
 			{name: "leaf_litter", colorA: [3]float64{0.33, 0.21, 0.11}, colorB: [3]float64{0.58, 0.39, 0.20}, roughness: 0.86, roughVar: 0.10, metallic: 0.0, pattern: "grass", freq: 10, normalGain: 2.8, heightBias: 0.0},
 		}
+	case SplatBiomeTundra:
+		return [4]proceduralLayerSpec{
+			{name: "lichen_grass", colorA: [3]float64{0.30, 0.31, 0.20}, colorB: [3]float64{0.52, 0.50, 0.34}, roughness: 0.86, roughVar: 0.10, metallic: 0.0, pattern: "grass", freq: 8, normalGain: 2.4, heightBias: 0.0},
+			{name: "frost_rock", colorA: [3]float64{0.30, 0.32, 0.36}, colorB: [3]float64{0.58, 0.61, 0.66}, roughness: 0.80, roughVar: 0.12, metallic: 0.02, pattern: "rock", freq: 6, normalGain: 4.8, heightBias: 0.10},
+			{name: "permafrost_mud", colorA: [3]float64{0.20, 0.17, 0.14}, colorB: [3]float64{0.38, 0.34, 0.29}, roughness: 0.58, roughVar: 0.16, metallic: 0.0, pattern: "mud", freq: 6, normalGain: 2.6, heightBias: -0.04},
+			{name: "snow", colorA: [3]float64{0.82, 0.87, 0.93}, colorB: [3]float64{0.97, 0.98, 1.00}, roughness: 0.66, roughVar: 0.10, metallic: 0.0, pattern: "snow", freq: 5, normalGain: 1.6, heightBias: 0.03},
+		}
 	default: // SplatBiomeAlpine
 		return [4]proceduralLayerSpec{
 			{name: "meadow", colorA: [3]float64{0.21, 0.36, 0.16}, colorB: [3]float64{0.44, 0.58, 0.26}, roughness: 0.82, roughVar: 0.10, metallic: 0.0, pattern: "grass", freq: 8, normalGain: 2.6, heightBias: 0.0},
@@ -1106,12 +1125,16 @@ func splatHeightScaleZ(scaleZ, heightScale float64) (float64, error) {
 	return scaleZ, nil
 }
 
-// sampleHeightFeatures returns the slope and concavity at x, y; heightScale scales differences between columns and heightScaleZ between rows, and concavity takes their mean.
-func sampleHeightFeatures(heights []float64, w, h, x, y int, heightScale, heightScaleZ float64) (slope, concavity float64) {
+// sampleHeightFeatures returns the slope and concavity at x, y; heightScale scales differences between columns and heightScaleZ between rows, and concavity takes their mean; wrap samples across the opposite borders instead of clamping at them.
+func sampleHeightFeatures(heights []float64, w, h, x, y int, heightScale, heightScaleZ float64, wrap bool) (slope, concavity float64) {
 	xm := clampInt(x-1, 0, w-1)
 	xp := clampInt(x+1, 0, w-1)
 	ym := clampInt(y-1, 0, h-1)
 	yp := clampInt(y+1, 0, h-1)
+	if wrap {
+		xm, xp = (x-1+w)%w, (x+1)%w
+		ym, yp = (y-1+h)%h, (y+1)%h
+	}
 
 	hC := heights[y*w+x]
 	hL := heights[y*w+xm]

@@ -34,9 +34,11 @@ func trghDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		gamma          float64
 		gloss          bool
 		tile           bool
+		preset         string
 		out            string
 		asJSON         bool
 	)
+	fs.StringVar(&preset, "preset", "", "material `preset` whose roughness range and variance weight replace the defaults of -min, -max and -variance-weight: "+strings.Join(mediatexsandstone.ListTexRoughPresets(), ", "))
 	fs.Float64Var(&minRough, "min", 0.2, "minimum PBR roughness `value` (0..1)")
 	fs.Float64Var(&maxRough, "max", 0.85, "maximum PBR roughness `value` (0..1)")
 	fs.BoolVar(&invertLuma, "invert-luma", true, "invert Rec.709 luminance so darker crevices are rougher and brighter highlights are smoother")
@@ -47,7 +49,7 @@ func trghDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&gamma, "gamma", 1.0, "roughness signal `gamma` (>0)")
 	fs.BoolVar(&gloss, "gloss", false, "output inverted glossiness (1 - roughness) for specular-gloss workflows")
 	fs.BoolVar(&tile, "tile", true, "enable seamless periodic wrapping for tileable game textures")
-	fs.StringVar(&out, "o", "", "output 8-bit grayscale RGBA PNG `file` (required)")
+	fs.StringVar(&out, "o", "", "output 8-bit grayscale RGBA PNG or JPEG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -56,6 +58,23 @@ func trghDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("texrough needs -o for the output file")
+		}
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if preset != "" {
+			pMin, pMax, pVar, ok := mediatexsandstone.TexRoughPresetValues(preset)
+			if !ok {
+				return clikit.Usagef("-preset must be one of %s, got %q", strings.Join(mediatexsandstone.ListTexRoughPresets(), ", "), preset)
+			}
+			if !set["min"] {
+				minRough = pMin
+			}
+			if !set["max"] {
+				maxRough = pMax
+			}
+			if !set["variance-weight"] {
+				varianceWeight = pVar
+			}
 		}
 		if err := trghCheckFlagRange("min", minRough, 0.0, 1.0); err != nil {
 			return err
@@ -93,6 +112,7 @@ func trghDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.Gamma = gamma
 		opts.Gloss = gloss
 		opts.Tileable = tile
+		opts.Preset = preset
 
 		report, err := mediatexsandstone.SynthesizeTexRoughFile(args[0], out, opts)
 		if err != nil {

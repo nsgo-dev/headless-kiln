@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
@@ -27,16 +28,29 @@ const (
 	TexQuantPaletteCGA       TexQuantPalette = "cga"
 	TexQuantPaletteC64       TexQuantPalette = "c64"
 	TexQuantPalettePS15Bit   TexQuantPalette = "ps1-5bit"
+	TexQuantPaletteSweetie16 TexQuantPalette = "sweetie16"
+	TexQuantPaletteSepia     TexQuantPalette = "sepia"
+	TexQuantPalette1Bit      TexQuantPalette = "1bit"
+	// TexQuantPaletteGrayscale builds Colors evenly spaced grays.
+	TexQuantPaletteGrayscale TexQuantPalette = "grayscale"
+	// TexQuantPaletteLevels rounds each channel to Levels evenly spaced steps instead of matching a palette.
+	TexQuantPaletteLevels TexQuantPalette = "levels"
+	// TexQuantPaletteCustom maps to the comma-separated #RRGGBB colors of TexQuantOptions.CustomColors.
+	TexQuantPaletteCustom TexQuantPalette = "custom"
 )
 
 // TexQuantDither names a dithering algorithm applied during texture quantization.
 type TexQuantDither string
 
 const (
-	TexQuantDitherNone   TexQuantDither = "none"
-	TexQuantDitherBayer4 TexQuantDither = "bayer4"
-	TexQuantDitherBayer8 TexQuantDither = "bayer8"
-	TexQuantDitherFloyd  TexQuantDither = "floyd"
+	TexQuantDitherNone       TexQuantDither = "none"
+	TexQuantDitherBayer4     TexQuantDither = "bayer4"
+	TexQuantDitherBayer8     TexQuantDither = "bayer8"
+	TexQuantDitherFloyd      TexQuantDither = "floyd"
+	TexQuantDitherBayer2     TexQuantDither = "bayer2"
+	TexQuantDitherAtkinson   TexQuantDither = "atkinson"
+	TexQuantDitherStucki     TexQuantDither = "stucki"
+	TexQuantDitherSierraLite TexQuantDither = "sierra-lite"
 )
 
 // ListTexQuantPalettes returns all supported quantization palettes in deterministic order.
@@ -49,6 +63,11 @@ func ListTexQuantPalettes() []TexQuantPalette {
 		TexQuantPaletteCGA,
 		TexQuantPaletteC64,
 		TexQuantPalettePS15Bit,
+		TexQuantPaletteSweetie16,
+		TexQuantPaletteSepia,
+		TexQuantPalette1Bit,
+		TexQuantPaletteGrayscale,
+		TexQuantPaletteLevels,
 	}
 }
 
@@ -62,10 +81,16 @@ func ParseTexQuantPalette(s string) (TexQuantPalette, error) {
 		TexQuantPaletteNES,
 		TexQuantPaletteCGA,
 		TexQuantPaletteC64,
-		TexQuantPalettePS15Bit:
+		TexQuantPalettePS15Bit,
+		TexQuantPaletteSweetie16,
+		TexQuantPaletteSepia,
+		TexQuantPalette1Bit,
+		TexQuantPaletteGrayscale,
+		TexQuantPaletteLevels,
+		TexQuantPaletteCustom:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown palette %q (want median-cut, gameboy, pico8, nes, cga, c64 or ps1-5bit)", s)
+		return "", fmt.Errorf("unknown palette %q (want median-cut, gameboy, pico8, nes, cga, c64, ps1-5bit, sweetie16, sepia, 1bit, grayscale, levels or custom)", s)
 	}
 }
 
@@ -76,6 +101,10 @@ func ListTexQuantDithers() []TexQuantDither {
 		TexQuantDitherBayer4,
 		TexQuantDitherBayer8,
 		TexQuantDitherFloyd,
+		TexQuantDitherBayer2,
+		TexQuantDitherAtkinson,
+		TexQuantDitherStucki,
+		TexQuantDitherSierraLite,
 	}
 }
 
@@ -83,17 +112,16 @@ func ListTexQuantDithers() []TexQuantDither {
 func ParseTexQuantDither(s string) (TexQuantDither, error) {
 	d := TexQuantDither(strings.ToLower(strings.TrimSpace(s)))
 	switch d {
-	case TexQuantDitherNone, TexQuantDitherBayer4, TexQuantDitherBayer8, TexQuantDitherFloyd:
+	case TexQuantDitherNone, TexQuantDitherBayer4, TexQuantDitherBayer8, TexQuantDitherFloyd,
+		TexQuantDitherBayer2, TexQuantDitherAtkinson, TexQuantDitherStucki, TexQuantDitherSierraLite:
 		return d, nil
 	default:
-		return "", fmt.Errorf("unknown dither %q (want none, bayer4, bayer8 or floyd)", s)
+		return "", fmt.Errorf("unknown dither %q (want none, bayer2, bayer4, bayer8, floyd, atkinson, stucki or sierra-lite)", s)
 	}
 }
 
 // TexQuantOptions configures QuantizeTextureImage and QuantizeTextureFile.
-// Use DefaultTexQuantOptions when overriding boolean or float defaults to zero
-// (such as Strength: 0 or PreserveAlpha: false); a bare zero-value TexQuantOptions{}
-// defaults to median-cut (16 colors), bayer4 dithering at strength 1.0, with alpha preserved.
+// Use DefaultTexQuantOptions when overriding boolean or float defaults to zero (such as Strength: 0, PreserveAlpha: false or AlphaThreshold: 0); a bare zero-value TexQuantOptions{} defaults to median-cut (16 colors), bayer4 dithering at strength 1.0, with alpha preserved.
 type TexQuantOptions struct {
 	Palette          TexQuantPalette
 	Colors           int
@@ -102,20 +130,45 @@ type TexQuantOptions struct {
 	StrengthSet      bool
 	PreserveAlpha    bool
 	PreserveAlphaSet bool
+	// CustomColors is the comma-separated #RRGGBB list of TexQuantPaletteCustom, up to 256 colors.
+	CustomColors string
+	// Levels is the number of steps per channel of TexQuantPaletteLevels (2..64); 0 means 6.
+	Levels int
+	// Serpentine alternates the scan direction on odd rows for the error-diffusion dithers.
+	Serpentine bool
+	// PixelSize averages blocks of PixelSize x PixelSize pixels into one macro-pixel before quantizing; 0 means 1.
+	PixelSize int
+	// AlphaThreshold is the lowest alpha a pixel needs to count in the median-cut palette and, with BinaryAlpha, to stay opaque (0..255); it defaults to 1 unless AlphaThresholdSet.
+	AlphaThreshold    int
+	AlphaThresholdSet bool
+	// BinaryAlpha snaps alpha to 255 at or above AlphaThreshold and to 0 below it.
+	BinaryAlpha bool
+	// AlphaDither dithers alpha to 0 or 255 with the same dither as the colors.
+	AlphaDither bool
 }
 
 // DefaultTexQuantOptions returns quantization options with all defaults explicitly set.
 func DefaultTexQuantOptions() TexQuantOptions {
 	return TexQuantOptions{
-		Palette:          TexQuantPaletteMedianCut,
-		Colors:           16,
-		Dither:           TexQuantDitherBayer4,
-		Strength:         1.0,
-		StrengthSet:      true,
-		PreserveAlpha:    true,
-		PreserveAlphaSet: true,
+		Palette:           TexQuantPaletteMedianCut,
+		Colors:            16,
+		Dither:            TexQuantDitherBayer4,
+		Strength:          1.0,
+		StrengthSet:       true,
+		PreserveAlpha:     true,
+		PreserveAlphaSet:  true,
+		Levels:            tqntDefaultLevels,
+		PixelSize:         1,
+		AlphaThreshold:    1,
+		AlphaThresholdSet: true,
 	}
 }
+
+const (
+	tqntDefaultLevels = 6
+	tqntMinLevels     = 2
+	tqntMaxLevels     = 64
+)
 
 // TexQuantReport summarizes a texture quantization pass.
 type TexQuantReport struct {
@@ -128,6 +181,13 @@ type TexQuantReport struct {
 	UniqueColorsBefore int      `json:"uniqueColorsBefore"`
 	UniqueColorsAfter  int      `json:"uniqueColorsAfter"`
 	PaletteHex         []string `json:"paletteHex"`
+	// Levels, PixelSize, Serpentine, BinaryAlpha, AlphaThreshold and AlphaDither appear only when the matching option is in use.
+	Levels         int  `json:"levels,omitempty"`
+	PixelSize      int  `json:"pixelSize,omitempty"`
+	Serpentine     bool `json:"serpentine,omitempty"`
+	BinaryAlpha    bool `json:"binaryAlpha,omitempty"`
+	AlphaThreshold int  `json:"alphaThreshold,omitempty"`
+	AlphaDither    bool `json:"alphaDither,omitempty"`
 }
 
 type tqntRGB struct {
@@ -140,11 +200,18 @@ type tqntColorCount struct {
 }
 
 type tqntResolved struct {
-	palette       TexQuantPalette
-	colors        int
-	dither        TexQuantDither
-	strength      float64
-	preserveAlpha bool
+	palette        TexQuantPalette
+	colors         int
+	dither         TexQuantDither
+	strength       float64
+	preserveAlpha  bool
+	custom         []tqntRGB
+	levels         int
+	serpentine     bool
+	pixelSize      int
+	alphaThreshold uint8
+	binaryAlpha    bool
+	alphaDither    bool
 }
 
 var tqntPresetPalettes = map[TexQuantPalette][]tqntRGB{
@@ -214,6 +281,83 @@ var tqntPresetPalettes = map[TexQuantPalette][]tqntRGB{
 		{120, 105, 196}, // #7869C4
 		{159, 159, 159}, // #9F9F9F
 	},
+	TexQuantPaletteSweetie16: {
+		{0x1a, 0x1c, 0x2c},
+		{0x5d, 0x27, 0x5d},
+		{0xb1, 0x3e, 0x53},
+		{0xef, 0x7d, 0x57},
+		{0xff, 0xcd, 0x75},
+		{0xa7, 0xf0, 0x70},
+		{0x38, 0xb7, 0x64},
+		{0x25, 0x71, 0x79},
+		{0x29, 0x36, 0x6f},
+		{0x3b, 0x5d, 0xc9},
+		{0x41, 0xa6, 0xf6},
+		{0x73, 0xef, 0xf7},
+		{0xf4, 0xf4, 0xf4},
+		{0x94, 0xb0, 0xc2},
+		{0x56, 0x6c, 0x86},
+		{0x33, 0x3c, 0x57},
+	},
+	TexQuantPaletteSepia: {
+		{0x1f, 0x14, 0x0c},
+		{0x42, 0x2b, 0x1a},
+		{0x6e, 0x4b, 0x30},
+		{0x9e, 0x72, 0x4d},
+		{0xcf, 0xa5, 0x7a},
+		{0xf2, 0xde, 0xc1},
+	},
+	TexQuantPalette1Bit: {
+		{0x14, 0x12, 0x18},
+		{0xf2, 0xef, 0xe6},
+	},
+}
+
+var tqntBayer2 = [2][2]int{
+	{0, 2},
+	{3, 1},
+}
+
+// tqntTap is one neighbour of an error-diffusion kernel: the share of the error pushed dx pixels along the scan and dy rows down.
+type tqntTap struct {
+	dx, dy int
+	weight float64
+}
+
+var tqntKernels = map[TexQuantDither][]tqntTap{
+	TexQuantDitherFloyd: {
+		{1, 0, 7.0 / 16.0},
+		{-1, 1, 3.0 / 16.0},
+		{0, 1, 5.0 / 16.0},
+		{1, 1, 1.0 / 16.0},
+	},
+	TexQuantDitherAtkinson: {
+		{1, 0, 1.0 / 8.0},
+		{2, 0, 1.0 / 8.0},
+		{-1, 1, 1.0 / 8.0},
+		{0, 1, 1.0 / 8.0},
+		{1, 1, 1.0 / 8.0},
+		{0, 2, 1.0 / 8.0},
+	},
+	TexQuantDitherStucki: {
+		{1, 0, 8.0 / 42.0},
+		{2, 0, 4.0 / 42.0},
+		{-2, 1, 2.0 / 42.0},
+		{-1, 1, 4.0 / 42.0},
+		{0, 1, 8.0 / 42.0},
+		{1, 1, 4.0 / 42.0},
+		{2, 1, 2.0 / 42.0},
+		{-2, 2, 1.0 / 42.0},
+		{-1, 2, 2.0 / 42.0},
+		{0, 2, 4.0 / 42.0},
+		{1, 2, 2.0 / 42.0},
+		{2, 2, 1.0 / 42.0},
+	},
+	TexQuantDitherSierraLite: {
+		{1, 0, 2.0 / 4.0},
+		{-1, 1, 1.0 / 4.0},
+		{0, 1, 1.0 / 4.0},
+	},
 }
 
 var tqntBayer4 = [4][4]int{
@@ -253,23 +397,56 @@ func QuantizeTextureImage(src image.Image, opts TexQuantOptions) (*image.NRGBA, 
 
 	uniqueBefore := tqntCountUniqueRGB(in)
 
+	work := in
+	if cfg.pixelSize > 1 {
+		work = tqntPixelate(in, cfg.pixelSize)
+	}
+
 	var palette []tqntRGB
-	isPS1 := cfg.palette == TexQuantPalettePS15Bit
-	if !isPS1 {
-		if cfg.palette == TexQuantPaletteMedianCut {
-			palette = tqntMedianCut(in, cfg.colors)
-		} else {
+	var quant func(r, g, b float64) tqntRGB
+	var spread float64
+	perChannel := false
+	switch cfg.palette {
+	case TexQuantPalettePS15Bit:
+		perChannel = true
+		quant = tqntQuantize5Bit
+		spread = 255.0 / 31.0
+	case TexQuantPaletteLevels:
+		perChannel = true
+		steps := float64(cfg.levels - 1)
+		quant = func(r, g, b float64) tqntRGB {
+			return tqntRGB{tqntQuantizeLevel(r, steps), tqntQuantizeLevel(g, steps), tqntQuantizeLevel(b, steps)}
+		}
+		spread = 255.0 / steps
+	default:
+		switch cfg.palette {
+		case TexQuantPaletteMedianCut:
+			palette = tqntMedianCut(work, cfg.colors, cfg.alphaThreshold)
+		case TexQuantPaletteGrayscale:
+			palette = make([]tqntRGB, cfg.colors)
+			for i := range palette {
+				v := uint8(math.Round(float64(i) * 255.0 / float64(cfg.colors-1)))
+				palette[i] = tqntRGB{v, v, v}
+			}
+		case TexQuantPaletteCustom:
+			palette = append([]tqntRGB(nil), cfg.custom...)
+		default:
 			srcPal := tqntPresetPalettes[cfg.palette]
 			palette = make([]tqntRGB, len(srcPal))
 			copy(palette, srcPal)
 		}
+		quant = func(r, g, b float64) tqntRGB { return tqntNearestPalette(r, g, b, palette) }
+		spread = tqntOrderedSpread(len(palette))
 	}
 
-	out := tqntApplyQuantize(in, palette, isPS1, cfg)
+	out := tqntApplyQuantize(work, quant, spread, cfg)
+	if cfg.pixelSize > 1 {
+		out = tqntUnpixelate(out, cfg.pixelSize, w, h)
+	}
 	uniqueAfter := tqntCountUniqueRGB(out)
 
 	var paletteHex []string
-	if isPS1 {
+	if perChannel {
 		paletteHex = tqntUniqueRGBHex(out, 256)
 	} else {
 		paletteHex = make([]string, len(palette))
@@ -286,6 +463,18 @@ func QuantizeTextureImage(src image.Image, opts TexQuantOptions) (*image.NRGBA, 
 		UniqueColorsBefore: uniqueBefore,
 		UniqueColorsAfter:  uniqueAfter,
 		PaletteHex:         paletteHex,
+		Serpentine:         cfg.serpentine,
+		BinaryAlpha:        cfg.binaryAlpha,
+		AlphaDither:        cfg.alphaDither,
+	}
+	if cfg.palette == TexQuantPaletteLevels {
+		report.Levels = cfg.levels
+	}
+	if cfg.pixelSize > 1 {
+		report.PixelSize = cfg.pixelSize
+	}
+	if cfg.binaryAlpha {
+		report.AlphaThreshold = int(cfg.alphaThreshold)
 	}
 	return out, report, nil
 }
@@ -391,13 +580,87 @@ func tqntResolveOptions(opts TexQuantOptions) (tqntResolved, error) {
 		preserveAlpha = true
 	}
 
+	var custom []tqntRGB
+	if pal == TexQuantPaletteCustom {
+		var err error
+		if custom, err = tqntParseColors(opts.CustomColors); err != nil {
+			return tqntResolved{}, err
+		}
+	}
+
+	levels := opts.Levels
+	if levels == 0 {
+		levels = tqntDefaultLevels
+	}
+	if levels < tqntMinLevels || levels > tqntMaxLevels {
+		return tqntResolved{}, fmt.Errorf("media: levels must be between %d and %d, got %d", tqntMinLevels, tqntMaxLevels, levels)
+	}
+
+	pixelSize := opts.PixelSize
+	if pixelSize == 0 {
+		pixelSize = 1
+	}
+	if pixelSize < 1 {
+		return tqntResolved{}, fmt.Errorf("media: pixel size must be at least 1, got %d", pixelSize)
+	}
+
+	alphaThreshold := opts.AlphaThreshold
+	if !opts.AlphaThresholdSet && alphaThreshold == 0 {
+		alphaThreshold = 1
+	}
+	if alphaThreshold < 0 || alphaThreshold > 255 {
+		return tqntResolved{}, fmt.Errorf("media: alpha threshold must be between 0 and 255, got %d", alphaThreshold)
+	}
+	if opts.BinaryAlpha && opts.AlphaDither {
+		return tqntResolved{}, fmt.Errorf("media: binary alpha and alpha dither are exclusive")
+	}
+	if !preserveAlpha && (opts.BinaryAlpha || opts.AlphaDither) {
+		return tqntResolved{}, fmt.Errorf("media: binary alpha and alpha dither need the input alpha preserved")
+	}
+
 	return tqntResolved{
-		palette:       pal,
-		colors:        colors,
-		dither:        dither,
-		strength:      strength,
-		preserveAlpha: preserveAlpha,
+		palette:        pal,
+		colors:         colors,
+		dither:         dither,
+		strength:       strength,
+		preserveAlpha:  preserveAlpha,
+		custom:         custom,
+		levels:         levels,
+		serpentine:     opts.Serpentine,
+		pixelSize:      pixelSize,
+		alphaThreshold: uint8(alphaThreshold),
+		binaryAlpha:    opts.BinaryAlpha,
+		alphaDither:    opts.AlphaDither,
 	}, nil
+}
+
+// CheckTexQuantColors reports whether spec is a valid TexQuantOptions.CustomColors list.
+func CheckTexQuantColors(spec string) error {
+	_, err := tqntParseColors(spec)
+	return err
+}
+
+// tqntParseColors parses a comma-separated list of #RRGGBB colors (the # is optional), up to 256 of them, keeping their order.
+func tqntParseColors(spec string) ([]tqntRGB, error) {
+	trimmed := strings.TrimSpace(spec)
+	if trimmed == "" {
+		return nil, fmt.Errorf("media: a custom palette needs at least one #RRGGBB color")
+	}
+	parts := strings.Split(trimmed, ",")
+	if len(parts) > 256 {
+		return nil, fmt.Errorf("media: a custom palette has at most 256 colors, got %d", len(parts))
+	}
+	out := make([]tqntRGB, 0, len(parts))
+	for _, raw := range parts {
+		tok := strings.TrimSpace(raw)
+		hex := strings.TrimPrefix(tok, "#")
+		v, err := strconv.ParseUint(hex, 16, 32)
+		if len(hex) != 6 || err != nil {
+			return nil, fmt.Errorf("media: invalid color %q in custom palette (want #RRGGBB)", tok)
+		}
+		out = append(out, tqntRGB{uint8(v >> 16), uint8(v >> 8), uint8(v)})
+	}
+	return out, nil
 }
 
 func tqntCountUniqueRGB(img *image.NRGBA) int {
@@ -515,7 +778,7 @@ func (b tqntBucket) widestChannel() int {
 	return 2
 }
 
-func tqntMedianCut(img *image.NRGBA, target int) []tqntRGB {
+func tqntMedianCut(img *image.NRGBA, target int, alphaThreshold uint8) []tqntRGB {
 	w, h := img.Bounds().Dx(), img.Bounds().Dy()
 	histOpaque := make(map[uint32]int, 256)
 	histAll := make(map[uint32]int, 256)
@@ -525,7 +788,7 @@ func tqntMedianCut(img *image.NRGBA, target int) []tqntRGB {
 			po := row + x*4
 			key := uint32(img.Pix[po+0])<<16 | uint32(img.Pix[po+1])<<8 | uint32(img.Pix[po+2])
 			histAll[key]++
-			if img.Pix[po+3] > 0 {
+			if img.Pix[po+3] >= alphaThreshold {
 				histOpaque[key]++
 			}
 		}
@@ -721,10 +984,7 @@ func tqntNearestPalette(r, g, b float64, palette []tqntRGB) tqntRGB {
 	return palette[bestIdx]
 }
 
-func tqntOrderedSpread(paletteLen int, isPS1 bool) float64 {
-	if isPS1 {
-		return 255.0 / 31.0
-	}
+func tqntOrderedSpread(paletteLen int) float64 {
 	if paletteLen < 2 {
 		return 0
 	}
@@ -738,12 +998,34 @@ func tqntOrderedSpread(paletteLen int, isPS1 bool) float64 {
 	return spread
 }
 
-func tqntApplyQuantize(in *image.NRGBA, palette []tqntRGB, isPS1 bool, cfg tqntResolved) *image.NRGBA {
+// tqntQuantizeLevel rounds v (0..255) to the nearest of steps+1 evenly spaced levels.
+func tqntQuantizeLevel(v, steps float64) uint8 {
+	return tqntClampByte(math.Round(math.Round(tqntClamp255(v)*steps/255.0) * 255.0 / steps))
+}
+
+// tqntAlpha returns the output alpha of a pixel whose input alpha is a when alpha is not dithered.
+func tqntAlpha(a uint8, cfg tqntResolved) uint8 {
+	switch {
+	case !cfg.preserveAlpha:
+		return 255
+	case cfg.binaryAlpha && a >= cfg.alphaThreshold:
+		return 255
+	case cfg.binaryAlpha:
+		return 0
+	}
+	return a
+}
+
+func tqntApplyQuantize(in *image.NRGBA, quant func(r, g, b float64) tqntRGB, spread float64, cfg tqntResolved) *image.NRGBA {
 	w, h := in.Bounds().Dx(), in.Bounds().Dy()
 	out := image.NewNRGBA(image.Rect(0, 0, w, h))
 
-	if cfg.dither == TexQuantDitherFloyd && cfg.strength > 0 {
+	if kernel := tqntKernels[cfg.dither]; kernel != nil && cfg.strength > 0 {
 		buf := make([]float64, w*h*3)
+		var bufA []float64
+		if cfg.alphaDither {
+			bufA = make([]float64, w*h)
+		}
 		for y := range h {
 			so := y * in.Stride
 			rowOff := y * w * 3
@@ -753,63 +1035,56 @@ func tqntApplyQuantize(in *image.NRGBA, palette []tqntRGB, isPS1 bool, cfg tqntR
 				buf[bi+0] = float64(in.Pix[po+0])
 				buf[bi+1] = float64(in.Pix[po+1])
 				buf[bi+2] = float64(in.Pix[po+2])
+				if bufA != nil {
+					bufA[y*w+x] = float64(in.Pix[po+3])
+				}
 			}
 		}
 
 		for y := range h {
 			so := y * in.Stride
 			do := y * out.Stride
-			rowOff := y * w * 3
-			for x := range w {
-				bi := rowOff + x*3
+			xStart, xEnd, dir := 0, w, 1
+			if cfg.serpentine && y&1 == 1 {
+				xStart, xEnd, dir = w-1, -1, -1
+			}
+			for x := xStart; x != xEnd; x += dir {
+				bi := (y*w + x) * 3
 				r := tqntClamp255(buf[bi+0])
 				g := tqntClamp255(buf[bi+1])
 				b := tqntClamp255(buf[bi+2])
-
-				var q tqntRGB
-				if isPS1 {
-					q = tqntQuantize5Bit(r, g, b)
-				} else {
-					q = tqntNearestPalette(r, g, b, palette)
-				}
+				q := quant(r, g, b)
 
 				qo := do + x*4
 				out.Pix[qo+0] = q.r
 				out.Pix[qo+1] = q.g
 				out.Pix[qo+2] = q.b
-				if cfg.preserveAlpha {
-					out.Pix[qo+3] = in.Pix[so+x*4+3]
+
+				var ea float64
+				if bufA != nil {
+					a := tqntClamp255(bufA[y*w+x])
+					if a >= 127.5 {
+						out.Pix[qo+3] = 255
+					}
+					ea = (a - float64(out.Pix[qo+3])) * cfg.strength
 				} else {
-					out.Pix[qo+3] = 255
+					out.Pix[qo+3] = tqntAlpha(in.Pix[so+x*4+3], cfg)
 				}
 
 				er := (r - float64(q.r)) * cfg.strength
 				eg := (g - float64(q.g)) * cfg.strength
 				eb := (b - float64(q.b)) * cfg.strength
-
-				if x+1 < w {
-					ni := bi + 3
-					buf[ni+0] += er * (7.0 / 16.0)
-					buf[ni+1] += eg * (7.0 / 16.0)
-					buf[ni+2] += eb * (7.0 / 16.0)
-				}
-				if y+1 < h {
-					nextRow := (y + 1) * w * 3
-					if x > 0 {
-						ni := nextRow + (x-1)*3
-						buf[ni+0] += er * (3.0 / 16.0)
-						buf[ni+1] += eg * (3.0 / 16.0)
-						buf[ni+2] += eb * (3.0 / 16.0)
+				for _, tap := range kernel {
+					nx, ny := x+tap.dx*dir, y+tap.dy
+					if nx < 0 || nx >= w || ny >= h {
+						continue
 					}
-					ni := nextRow + x*3
-					buf[ni+0] += er * (5.0 / 16.0)
-					buf[ni+1] += eg * (5.0 / 16.0)
-					buf[ni+2] += eb * (5.0 / 16.0)
-					if x+1 < w {
-						ni2 := nextRow + (x+1)*3
-						buf[ni2+0] += er * (1.0 / 16.0)
-						buf[ni2+1] += eg * (1.0 / 16.0)
-						buf[ni2+2] += eb * (1.0 / 16.0)
+					ni := (ny*w + nx) * 3
+					buf[ni+0] += er * tap.weight
+					buf[ni+1] += eg * tap.weight
+					buf[ni+2] += eb * tap.weight
+					if bufA != nil {
+						bufA[ny*w+nx] += ea * tap.weight
 					}
 				}
 			}
@@ -817,7 +1092,7 @@ func tqntApplyQuantize(in *image.NRGBA, palette []tqntRGB, isPS1 bool, cfg tqntR
 		return out
 	}
 
-	spread := tqntOrderedSpread(len(palette), isPS1) * cfg.strength
+	spread *= cfg.strength
 	for y := range h {
 		so := y * in.Stride
 		do := y * out.Stride
@@ -827,9 +1102,11 @@ func tqntApplyQuantize(in *image.NRGBA, palette []tqntRGB, isPS1 bool, cfg tqntR
 			g := float64(in.Pix[po+1])
 			b := float64(in.Pix[po+2])
 
+			var threshold float64
 			if cfg.strength > 0 {
-				var threshold float64
 				switch cfg.dither {
+				case TexQuantDitherBayer2:
+					threshold = (float64(tqntBayer2[y&1][x&1])+0.5)/4.0 - 0.5
 				case TexQuantDitherBayer4:
 					threshold = (float64(tqntBayer4[y&3][x&3])+0.5)/16.0 - 0.5
 				case TexQuantDitherBayer8:
@@ -843,22 +1120,57 @@ func tqntApplyQuantize(in *image.NRGBA, palette []tqntRGB, isPS1 bool, cfg tqntR
 				}
 			}
 
-			var q tqntRGB
-			if isPS1 {
-				q = tqntQuantize5Bit(r, g, b)
-			} else {
-				q = tqntNearestPalette(r, g, b, palette)
-			}
-
+			q := quant(r, g, b)
 			qo := do + x*4
 			out.Pix[qo+0] = q.r
 			out.Pix[qo+1] = q.g
 			out.Pix[qo+2] = q.b
-			if cfg.preserveAlpha {
-				out.Pix[qo+3] = in.Pix[po+3]
+			if cfg.alphaDither {
+				if float64(in.Pix[po+3])+threshold*255.0*cfg.strength >= 127.5 {
+					out.Pix[qo+3] = 255
+				}
 			} else {
-				out.Pix[qo+3] = 255
+				out.Pix[qo+3] = tqntAlpha(in.Pix[po+3], cfg)
 			}
+		}
+	}
+	return out
+}
+
+// tqntPixelate averages each size x size block of in into one pixel, the last row and column of blocks covering what is left.
+func tqntPixelate(in *image.NRGBA, size int) *image.NRGBA {
+	w, h := in.Bounds().Dx(), in.Bounds().Dy()
+	bw, bh := (w+size-1)/size, (h+size-1)/size
+	out := image.NewNRGBA(image.Rect(0, 0, bw, bh))
+	for by := range bh {
+		for bx := range bw {
+			var sum [4]float64
+			n := 0
+			for y := by * size; y < min(by*size+size, h); y++ {
+				for x := bx * size; x < min(bx*size+size, w); x++ {
+					po := y*in.Stride + x*4
+					for c := range 4 {
+						sum[c] += float64(in.Pix[po+c])
+					}
+					n++
+				}
+			}
+			do := by*out.Stride + bx*4
+			for c := range 4 {
+				out.Pix[do+c] = tqntClampByte(math.Round(sum[c] / float64(n)))
+			}
+		}
+	}
+	return out
+}
+
+// tqntUnpixelate scales the macro-pixels of small back up to w x h by repeating each one over its block.
+func tqntUnpixelate(small *image.NRGBA, size, w, h int) *image.NRGBA {
+	out := image.NewNRGBA(image.Rect(0, 0, w, h))
+	for y := range h {
+		for x := range w {
+			so := (y/size)*small.Stride + (x/size)*4
+			copy(out.Pix[y*out.Stride+x*4:y*out.Stride+x*4+4], small.Pix[so:so+4])
 		}
 	}
 	return out
