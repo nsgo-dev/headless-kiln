@@ -7,7 +7,6 @@ import "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 var Commands = []*clikit.Command{
 	MeshscaffoldingCommand,
 	MeshscarecrowCommand,
-	MeshscatterCommand,
 	MeshschoolbusCommand,
 	MeshscooterCommand,
 	MeshscoreboardCommand,

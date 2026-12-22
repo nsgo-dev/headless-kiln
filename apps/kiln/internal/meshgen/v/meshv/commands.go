@@ -16,6 +16,5 @@ var Commands = []*clikit.Command{
 	MeshvikingboatCommand,
 	MeshviolinCommand,
 	MeshvolcanoCommand,
-	MeshvoxelCommand,
 	MeshvrmachineCommand,
 }

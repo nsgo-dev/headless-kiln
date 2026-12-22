@@ -24,7 +24,6 @@ var Duplicates = []Duplicate{
 	{"symmetrize", "mirror", "mirror -bisect clips and mirrors one half with the same seam weld and UV options, reads any model or scene and writes every mesh format"},
 	{"meshslice", "bisect", "it also cuts through a point or at a fraction of the bounds, reads any model or scene and writes every mesh format"},
 	{"meshcut", "bisect", "it also cuts through a point, reads any model or scene and writes every mesh format"},
-	{"meshscatter", "scatter", "it adds density maps and textures, placement rules, several weighted instances and engine export"},
 	{"meshmerge", "merge", "it deduplicates materials with their textures and lays the inputs out in a row or grid; use meshmerge only to weld duplicate vertices or recompute normals"},
 	{"meshsplit", "split", "it also splits into face sets bounded by creases and writes a manifest.json"},
 	{"explode", "meshexplode", "it also separates single faces and keeps the central part still; use explode only to set the weld tolerance that joins islands"},
@@ -34,8 +33,6 @@ var Duplicates = []Duplicate{
 	{"meshrot", "meshtransform", "it bakes rotation, scale, translation, axis and unit conversion in one pass; use meshrot only to rotate about the centre or bottom or for its cardinal presets"},
 	{"skinprune", "meshskinfix", "it also repairs out-of-range joints, gives unweighted vertices a fallback joint and sorts influences; use skinprune only to quantize weights or store them as 8- or 16-bit integers"},
 	{"meshskincheck", "rigcheck", "it also repairs weights, checks humanoid bones, reads every model format and writes JUnit or SARIF reports; use meshskincheck only to fail a model without a skin"},
-	{"meshpipe", "curve", "curve -profile circle sweeps the same tube along Catmull-Rom, Bezier or NURBS curves with taper and twist; use meshpipe only for its path presets"},
-	{"meshvoxel", "voxelize", "it greedy-meshes, bakes AO, writes NSGo Game voxel worlds and palettes and reads any model; use meshvoxel only to keep each source material on its blocks and in a .vox"},
 }
 
 // Merged is a command that did the job of another and was removed once that command had all it did; running it, asking for its help or naming it in a pipeline step or plan fails with what to run instead.
@@ -89,6 +86,9 @@ var MergedCommands = []Merged{
 	{"collider", "hull", "run it with -mode box for its default -shape aabb, -mode obb for obb and -mode boxes -max-boxes 8 for multi-box; -json-out is -manifest, -margin and -segments keep their names, and hull always writes the collider GLB"},
 	{"meshcage", "cage", "run it with -offset 0.02 for its default -push; -push is -offset, -margin is -padding, -smooth-passes is -smooth, -max-push is -max-offset, -high and -relative keep their names, and cage always writes smooth extrusion normals in place of -recompute-normals"},
 	{"outline3d", "meshoutline", "run it with -thickness 0.015 -color '#111114' -material outline_hull for its defaults; -thickness, -color, -shell-only and -weld-tol keep their names"},
+	{"meshvoxel", "voxelize", "run it with -keep-materials -res 16 for its defaults; -resolution is -res, -voxel-size, -solid and -bevel keep their names, and -keep-materials=false is voxelize's own sampled colours, without -bevel"},
+	{"meshscatter", "scatter", "pass -surface as the argument and -prop as -instance, adding -count 32 -scale-range 0.8,1.2 for its defaults; -min-y and -max-y are -min-height and -max-height, -align-normal is -normal-align, -random-yaw is -yaw-random, -scale-min A -scale-max B is -scale-range A,B, and -sink S, which moved along the surface normal, is -sink -S along the instance's up axis"},
+	{"meshpipe", "curve", "run it with -radius 0.1 -segments 8 -color '#7a8490' -metallic 0.35 -roughness 0.45 -material pipe for its defaults, adding -preset l-bend when it had no -points; -preset keeps its name, -sides is -profile-segments, -steps is -segments, -smooth=false is -spline polyline, -cap is -caps, -uv-tile-v is -uv-scale and -end-radius E is -taper E/R for -radius R"},
 }
 
 // MergedInto returns the entry of MergedCommands for the command name, if name was merged into another command.

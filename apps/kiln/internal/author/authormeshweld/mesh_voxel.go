@@ -93,16 +93,16 @@ type MeshVoxelReport struct {
 
 func mvxlValidateOptions(o *MeshVoxelOptions) error {
 	if !mvxlIsFinite(o.VoxelSize) || o.VoxelSize < 0 {
-		return fmt.Errorf("meshvoxel: voxel-size must be finite and >= 0, got %v", o.VoxelSize)
+		return fmt.Errorf("voxelize: voxel-size must be finite and >= 0, got %v", o.VoxelSize)
 	}
 	if o.VoxelSize == 0 {
 		if o.Resolution < mvxlMinResolution || o.Resolution > mvxlMaxResolution {
-			return fmt.Errorf("meshvoxel: resolution must be in [%d, %d], got %d",
+			return fmt.Errorf("voxelize: resolution must be in [%d, %d], got %d",
 				mvxlMinResolution, mvxlMaxResolution, o.Resolution)
 		}
 	}
 	if !mvxlIsFinite(o.Bevel) || o.Bevel < mvxlMinBevel || o.Bevel > mvxlMaxBevel {
-		return fmt.Errorf("meshvoxel: bevel must be finite and in [%.1f, %.1f], got %v",
+		return fmt.Errorf("voxelize: bevel must be finite and in [%.1f, %.1f], got %v",
 			mvxlMinBevel, mvxlMaxBevel, o.Bevel)
 	}
 	return nil
@@ -164,7 +164,7 @@ func VoxelMeshBuiltGrid(b *scenemodel.Built, opts MeshVoxelOptions) (MeshVoxelRe
 // voxelMeshBuilt is VoxelMeshBuilt, also returning the voxels for a .vox file when vox is set.
 func voxelMeshBuilt(b *scenemodel.Built, opts MeshVoxelOptions, vox bool) (MeshVoxelReport, *voxwrite.Grid, error) {
 	if b == nil {
-		return MeshVoxelReport{}, nil, errors.New("meshvoxel: nil built scene")
+		return MeshVoxelReport{}, nil, errors.New("voxelize: nil built scene")
 	}
 	if err := mvxlValidateOptions(&opts); err != nil {
 		return MeshVoxelReport{}, nil, err
@@ -172,7 +172,7 @@ func voxelMeshBuilt(b *scenemodel.Built, opts MeshVoxelOptions, vox bool) (MeshV
 
 	tris, materials, primCount, bbMin, bbMax, hasBounds := mvxlExtractWorldTriangles(b, opts.KeepMaterials)
 	if primCount == 0 || len(tris) == 0 || !hasBounds {
-		return MeshVoxelReport{}, nil, errors.New("meshvoxel: input mesh has no triangles")
+		return MeshVoxelReport{}, nil, errors.New("voxelize: input mesh has no triangles")
 	}
 
 	ext := [3]float64{
@@ -182,7 +182,7 @@ func voxelMeshBuilt(b *scenemodel.Built, opts MeshVoxelOptions, vox bool) (MeshV
 	}
 	maxExtent := max(ext[0], ext[1], ext[2])
 	if !(maxExtent > mvxlEps) {
-		return MeshVoxelReport{}, nil, errors.New("meshvoxel: input mesh has degenerate bounding box")
+		return MeshVoxelReport{}, nil, errors.New("voxelize: input mesh has degenerate bounding box")
 	}
 
 	var voxelSize float64
@@ -197,7 +197,7 @@ func voxelMeshBuilt(b *scenemodel.Built, opts MeshVoxelOptions, vox bool) (MeshV
 		dims[a] = max(1, int(math.Ceil(ext[a]/voxelSize-1e-9)))
 		if dims[a] > mvxlMaxGridAxis {
 			return MeshVoxelReport{}, nil, fmt.Errorf(
-				"meshvoxel: grid axis %d requires %d voxels at voxel-size %.6g (max %d per axis)",
+				"voxelize: grid axis %d requires %d voxels at voxel-size %.6g (max %d per axis)",
 				a, dims[a], voxelSize, mvxlMaxGridAxis)
 		}
 	}
@@ -388,7 +388,7 @@ func voxelMeshBuilt(b *scenemodel.Built, opts MeshVoxelOptions, vox bool) (MeshV
 	}
 
 	if voxelsOccupied == 0 || facesEmitted == 0 {
-		return MeshVoxelReport{}, nil, errors.New("meshvoxel: voxelization produced no occupied voxels")
+		return MeshVoxelReport{}, nil, errors.New("voxelize: voxelization produced no occupied voxels")
 	}
 
 	// Build replacement parts in deterministic material order.
@@ -414,7 +414,7 @@ func voxelMeshBuilt(b *scenemodel.Built, opts MeshVoxelOptions, vox bool) (MeshV
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("voxels")
 	if err := root.AddChild(node); err != nil {
-		return MeshVoxelReport{}, nil, fmt.Errorf("meshvoxel: build scene graph: %w", err)
+		return MeshVoxelReport{}, nil, fmt.Errorf("voxelize: build scene graph: %w", err)
 	}
 	b.Layers = map[string]*scene3d.Node{"main": root}
 	b.Objects = map[string]*scene3d.Node{"voxels": node}
@@ -455,10 +455,10 @@ func voxelMeshBuilt(b *scenemodel.Built, opts MeshVoxelOptions, vox bool) (MeshV
 // VoxelMeshFile loads inPath, voxelizes the mesh onto a cubic grid and writes it atomically to outPath: a MagicaVoxel .vox of the voxels when outPath ends in .vox (see mvxlVoxGrid), else a GLB of their exposed faces.
 func VoxelMeshFile(inPath, outPath string, opts MeshVoxelOptions) (MeshVoxelReport, error) {
 	if strings.TrimSpace(inPath) == "" {
-		return MeshVoxelReport{}, errors.New("meshvoxel: input path is required")
+		return MeshVoxelReport{}, errors.New("voxelize: input path is required")
 	}
 	if strings.TrimSpace(outPath) == "" {
-		return MeshVoxelReport{}, errors.New("meshvoxel: output path is required")
+		return MeshVoxelReport{}, errors.New("voxelize: output path is required")
 	}
 	if err := mvxlValidateOptions(&opts); err != nil {
 		return MeshVoxelReport{}, err
@@ -466,23 +466,23 @@ func VoxelMeshFile(inPath, outPath string, opts MeshVoxelOptions) (MeshVoxelRepo
 
 	absIn, err := filepath.Abs(inPath)
 	if err != nil {
-		return MeshVoxelReport{}, fmt.Errorf("meshvoxel: resolve %s: %w", inPath, err)
+		return MeshVoxelReport{}, fmt.Errorf("voxelize: resolve %s: %w", inPath, err)
 	}
 	if _, err := os.Stat(absIn); err != nil {
-		return MeshVoxelReport{}, fmt.Errorf("meshvoxel: %w", err)
+		return MeshVoxelReport{}, fmt.Errorf("voxelize: %w", err)
 	}
 
 	sc, ds, err := sceneclothedit1.LoadModelFS(os.DirFS(filepath.Dir(absIn)), filepath.Base(absIn), scenecore2.ImportOptions{})
 	if err != nil {
-		return MeshVoxelReport{}, fmt.Errorf("meshvoxel: load %s: %w", inPath, err)
+		return MeshVoxelReport{}, fmt.Errorf("voxelize: load %s: %w", inPath, err)
 	}
 	if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
 		for _, d := range ds {
 			if d.Severity == diag.Error {
-				return MeshVoxelReport{}, fmt.Errorf("meshvoxel: load %s: %s", inPath, d.Message)
+				return MeshVoxelReport{}, fmt.Errorf("voxelize: load %s: %s", inPath, d.Message)
 			}
 		}
-		return MeshVoxelReport{}, fmt.Errorf("meshvoxel: load %s: empty scene", inPath)
+		return MeshVoxelReport{}, fmt.Errorf("voxelize: load %s: empty scene", inPath)
 	}
 
 	isVox := strings.EqualFold(filepath.Ext(outPath), ".vox")
@@ -495,17 +495,17 @@ func VoxelMeshFile(inPath, outPath string, opts MeshVoxelOptions) (MeshVoxelRepo
 	if isVox {
 		var vrep voxwrite.Report
 		if data, vrep, err = voxwrite.Encode(grid); err != nil {
-			return MeshVoxelReport{}, fmt.Errorf("meshvoxel: %w", err)
+			return MeshVoxelReport{}, fmt.Errorf("voxelize: %w", err)
 		}
 		rep.Vox = &vrep
 	} else if data, _, err = sceneexportglb.ExportGLB(sc.Built, nil); err != nil {
-		return MeshVoxelReport{}, fmt.Errorf("meshvoxel: export glb: %w", err)
+		return MeshVoxelReport{}, fmt.Errorf("voxelize: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshVoxelReport{}, fmt.Errorf("meshvoxel: mkdir: %w", err)
+		return MeshVoxelReport{}, fmt.Errorf("voxelize: mkdir: %w", err)
 	}
 	if err := mvxlWriteFileAtomic(outPath, data); err != nil {
-		return MeshVoxelReport{}, fmt.Errorf("meshvoxel: write %s: %w", outPath, err)
+		return MeshVoxelReport{}, fmt.Errorf("voxelize: write %s: %w", outPath, err)
 	}
 
 	rep.Input = inPath
@@ -936,7 +936,7 @@ func mvxlCleanVec3_64(v [3]float64) [3]float64 {
 
 func mvxlWriteFileAtomic(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".meshvoxel-*.tmp")
+	tmp, err := os.CreateTemp(dir, ".voxelize-*.tmp")
 	if err != nil {
 		return err
 	}
