@@ -280,7 +280,7 @@ kiln texresize [flags] <input.glb>
 
 ## kiln texblur
 
-Blur or sharpen PBR textures with Gaussian, box, bilateral, directional or unsharp filters.
+Blur or sharpen PBR textures with Gaussian, box, bilateral, directional, zoom or spin blurs, or unsharp, high-pass or Laplacian sharpening.
 
 ```sh
 kiln texblur [flags] <input-image>
@@ -288,15 +288,23 @@ kiln texblur [flags] <input-image>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-amount strength` | `1` | sharpening strength for unsharp mode (0..5.0) |
-| `-angle degrees` |  | motion blur direction in degrees for directional mode |
+| `-amount strength` | `1` | sharpening strength for unsharp, highpass and laplacian modes (0..100) |
+| `-angle degrees` |  | motion blur direction in degrees for directional mode, or the arc of spin mode (0 is 15 there) |
+| `-center-x x` | `0.5` | normalized horizontal centre x of zoom and spin modes |
+| `-center-y y` | `0.5` | normalized vertical centre y of zoom and spin modes |
+| `-iterations passes` | `1` | passes of a blur mode (1..8) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `gaussian` | blur mode (gaussian, box, bilateral, directional or unsharp) |
+| `-luma-only` |  | sharpen luminance only, keeping each pixel's chroma, in unsharp, highpass and laplacian modes |
+| `-mode mode` | `gaussian` | filter mode: gaussian, box, bilateral, directional, zoom (radial towards -center-x,-center-y) or spin (rotational around it) blur; unsharp sharpening, highpass (the 0.5-centred detail layer) or laplacian (3x3 8-neighbour sharpening) |
 | `-o file` |  | output PNG or JPEG file (required) |
+| `-premultiply` |  | filter a blur mode in premultiplied alpha, so transparent pixels do not bleed their colour into opaque ones; with -preserve-alpha=false the alpha is blurred too |
 | `-preserve-alpha` | `true` | keep the original alpha channel unmodified |
-| `-radius pixels` | `2` | filter radius in pixels (0.5..64) |
+| `-radius pixels` | `2` | filter radius in pixels (0.5..64): the Gaussian sigma of gaussian, unsharp and highpass, the half-width of box and directional, and the bilateral window (twice it without -sigma-space); unused by zoom, spin and laplacian |
+| `-samples taps` |  | bilinear taps of directional, zoom and spin modes (2..128); 0 takes one per pixel step for directional and 16 for zoom and spin |
 | `-sigma-color value` | `0.15` | range sigma value for bilateral mode (0.01..1.0) |
-| `-threshold threshold` |  | luma threshold for unsharp mode (0..1) |
+| `-sigma-space pixels` |  | spatial Gaussian sigma in pixels for bilateral mode (0.1..64), making -radius the window's half-width; 0 uses -radius as the sigma |
+| `-strength fraction` | `0.15` | zoom blur length as a fraction of the distance to the centre (0..1) |
+| `-threshold threshold` |  | minimum luma detail threshold for unsharp, highpass and laplacian modes (0..1) |
 | `-tile` |  | wrap coordinates toroidally so seamless textures stay tileable across borders |
 
 ## kiln texdiff
@@ -311,13 +319,14 @@ kiln texdiff [flags] <image-a> <image-b>
 | --- | --- | --- |
 | `-amplify factor` | `8` | visual error amplification factor (1..64) |
 | `-compare-alpha` |  | include the alpha channel in metrics and mismatch detection |
+| `-fail-on-diff` |  | exit 1 when any pixel differs beyond -tol, whatever -max-mismatch-pct and -min-psnr allow |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-mismatch-pct P` | `0.5` | maximum mismatched pixel percentage P (0..100) for pass |
 | `-min-psnr dB` |  | minimum PSNR in dB for pass (0 disables) |
 | `-o file` |  | optional output PNG file for the visual diff image |
 | `-strict` |  | exit non-zero when the comparison fails thresholds |
 | `-tol N` | `3` | per-channel mismatch tolerance N (0..255) |
-| `-visual mode` | `heatmap` | visual diff mode (heatmap, abs, overlay or side-by-side) |
+| `-visual mode` | `heatmap` | visual diff mode (heatmap, abs, overlay, side-by-side or panel, a labelled A \| B \| DIFF sheet with the mismatched pixels boxed) |
 
 ## kiln textransform
 
@@ -418,17 +427,19 @@ kiln texvoronoi [flags]
 | `-color-b #RRGGBB` | `#ffffff` | high-value #RRGGBB hex tint for grayscale modes |
 | `-exponent exponent` | `2` | Minkowski distance exponent (0.25..16) |
 | `-feature feature` | `f1` | Voronoi feature (f1, f2, smooth-f1, distance-to-edge, cell-color, crackle) |
-| `-height height` |  | output texture height in pixels (16..2048; defaults to -size) |
+| `-height height` |  | output texture height in pixels (16..4096; defaults to -size) |
 | `-invert` |  | invert output values (1 - v) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-metric metric` | `euclidean` | distance metric (euclidean, manhattan, chebyshev, minkowski) |
+| `-normalize` |  | stretch a scalar feature's values to the full range before -invert and the -color-a to -color-b tint |
 | `-o file` |  | output Voronoi PNG file (required) |
+| `-octaves octaves` | `1` | fBm octaves (1..6) for scalar features: each adds the feature at twice the cell frequency and half the weight |
 | `-randomness amount` | `1` | cell point jitter amount (0..1) |
 | `-scale frequency` | `8` | integer periodic cell grid frequency (1..128) |
 | `-seed seed` | `1` | deterministic integer seed |
-| `-size pixels` | `512` | square texture pixels (16..2048) when -width or -height is unset |
+| `-size pixels` | `512` | square texture pixels (16..4096) when -width or -height is unset |
 | `-smoothness radius` | `0.25` | polynomial smoothing radius for smooth-f1 (0..1) |
-| `-width width` |  | output texture width in pixels (16..2048; defaults to -size) |
+| `-width width` |  | output texture width in pixels (16..4096; defaults to -size) |
 
 ## kiln texwave
 
@@ -607,7 +618,8 @@ kiln texrough [flags] <input-image>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max value` | `0.85` | maximum PBR roughness value (0..1) |
 | `-min value` | `0.2` | minimum PBR roughness value (0..1) |
-| `-o file` |  | output 8-bit grayscale RGBA PNG file (required) |
+| `-o file` |  | output 8-bit grayscale RGBA PNG or JPEG file (required) |
+| `-preset preset` |  | material preset whose roughness range and variance weight replace the defaults of -min, -max and -variance-weight: metal, stone, wood, plastic, fabric, wet |
 | `-radius radius` | `2` | local variance window radius in pixels (1..32) |
 | `-tile` | `true` | enable seamless periodic wrapping for tileable game textures |
 | `-variance-weight weight` | `0.35` | local micro-contrast variance weight (0..1) |
@@ -647,11 +659,14 @@ kiln texcurv [flags] <input-image>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-blur sigma` |  | Gaussian post-smoothing sigma in pixels (>=0, 0 disables) |
 | `-contrast contrast` | `1` | output tonal contrast (>0) |
 | `-directx` |  | flip normal map green channel for DirectX (-Y-up) tangent-space normal maps |
 | `-input kind` | `height` | input map kind: height (luminance heightmap) or normal (tangent-space normal map) |
+| `-invert` |  | invert the output mask |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `signed` | output curvature mode: signed (0.5 flat), convex (edge-wear mask), or concave (cavity grime mask) |
+| `-multi-scale` |  | average every dyadic sampling scale 1, 2, 4, ... up to -radius instead of blending -radius with -radius/2 |
 | `-o file` |  | output 8-bit grayscale RGBA PNG file (required) |
 | `-radius radius` | `2` | multi-scale curvature sampling radius in pixels (1..16) |
 | `-strength strength` | `4` | curvature amplitude strength multiplier (>0) |
@@ -672,18 +687,18 @@ kiln texflow [flags]
 | `-center-x center` | `0.5` | normalized horizontal center for vortex/radial modes (0..1) |
 | `-center-y center` | `0.5` | normalized vertical center for vortex/radial modes (0..1) |
 | `-flip-y` |  | invert green channel Y velocity for DirectX vs OpenGL UV conventions |
-| `-height pixels` | `512` | output height in pixels (16..2048) |
+| `-height pixels` | `512` | output height in pixels (16..4096) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `curl` | flow field mode (curl, river, vortex, radial, waterfall) |
+| `-mode mode` | `curl` | flow field mode (curl, river, vortex, radial, waterfall, waves) |
 | `-o file` |  | output flow-map PNG file (required) |
-| `-octaves octaves` | `3` | periodic curl fBM octaves (1..6) |
+| `-octaves octaves` | `3` | periodic curl fBM octaves (1..8) |
 | `-scale scale` | `4` | integer periodic curl frequency scale (1..64) |
 | `-seed seed` | `1` | deterministic RNG seed |
-| `-size N\|WxH` |  | shorthand output size N\|WxH in pixels (16..2048; overridden by -width/-height) |
+| `-size N\|WxH` |  | shorthand output size N\|WxH in pixels (16..4096; overridden by -width/-height) |
 | `-spiral spiral` |  | inward/outward vortex spiral factor (-1..1) |
-| `-strength multiplier` | `1` | velocity field magnitude multiplier (> 0..16) |
+| `-strength multiplier` | `1` | velocity field magnitude multiplier (non-zero, -16..16; negative reverses the flow) |
 | `-turbulence amount` | `0.35` | curl eddy perturbation amount (0..8) |
-| `-width pixels` | `512` | output width in pixels (16..2048) |
+| `-width pixels` | `512` | output width in pixels (16..4096) |
 
 ## kiln texsdf
 
@@ -795,62 +810,6 @@ kiln texdelight [flags] <input-image>
 | `-target-luma luminance` |  | explicit target mean luminance in (0..1\] (0 preserves the input mean luminance) |
 | `-tile` | `true` | enable periodic toroidal wrapping for seamless tileable textures |
 
-## kiln texsharpen
-
-Sharpen or isolate high-frequency detail in a texture with unsharp mask, high-pass, or Laplacian filtering.
-
-```sh
-kiln texsharpen [flags] <input-image>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-amount amount` | `1` | sharpening amount multiplier (>=0) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-luma-only` |  | sharpen luminance only while preserving original chroma ratios |
-| `-mode mode` | `unsharp` | sharpening mode: unsharp (Gaussian unsharp mask), highpass (0.5-centered detail layer), or laplacian (3x3 8-neighbor kernel) |
-| `-o file` |  | output 8-bit RGBA PNG file (required) |
-| `-radius radius` | `2` | Gaussian blur radius in pixels for unsharp and highpass modes (1..32) |
-| `-threshold threshold` |  | minimum detail difference threshold before sharpening (0..1) |
-| `-tile` | `true` | enable periodic toroidal wrapping for seamless tileable textures |
-
-## kiln texbilateral
-
-Apply an edge-preserving bilateral denoise and painterly paint-smoothing filter to a texture.
-
-```sh
-kiln texbilateral [flags] <input-image>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-iterations passes` | `1` | number of bilateral filter passes (1..8; 3-5 for stylized paint smoothing) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output 8-bit RGBA PNG file (required) |
-| `-preserve-alpha` | `true` | preserve the input alpha channel verbatim instead of filtering it |
-| `-radius radius` | `3` | spatial kernel radius in pixels (1..12) |
-| `-sigma-color sigma` | `0.15` | color range sigma in normalized \[0..1\] RGB distance ((0..1\]) |
-| `-sigma-space sigma` | `2` | spatial Gaussian sigma in pixels (>0) |
-| `-tile` | `true` | enable periodic toroidal wrapping for seamless tileable textures |
-
-## kiln texinvert
-
-Invert selected RGBA channels, flip OpenGL/DirectX normal map Y, or swizzle PBR texture channels.
-
-```sh
-kiln texinvert [flags] <input-image>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-channels string` |  | channels to invert as a subset of r,g,b,a (e.g. g, rgb, a, rgba; defaults to rgb when -preset is custom and -swizzle is empty) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-linear` |  | invert RGB channels in linear space using sRGB transfer curves |
-| `-o file` |  | output 8-bit RGBA PNG file (required) |
-| `-preset preset` | `custom` | inversion preset: custom, normal-y (OpenGL\<->DirectX Y-flip), rough-to-gloss, gloss-to-rough, alpha, rgb, or rgba |
-| `-renormalize-normal` |  | renormalize RGB as a unit tangent-space normal with nz >= 0 after channel operations |
-| `-swizzle mapping` |  | 4-character output channel mapping from r,g,b,a,R,G,B,A,0,1 (uppercase inverts, e.g. rGb1, bgra, rrr1) |
-
 ## kiln texvignette
 
 Apply a radial, box, or superellipse vignette, alpha border fade, or decal falloff mask to a texture.
@@ -874,47 +833,6 @@ kiln texvignette [flags] <input-image>
 | `-shape shape` | `circle` | falloff shape: circle (elliptical radial), box (rectangular Chebyshev), or superellipse (rounded-rect Lp norm) |
 | `-softness width` | `0.35` | transition width in (0..1\] from inner radius to full falloff |
 | `-strength strength` | `1` | maximum falloff strength in \[0..1\] |
-
-## kiln texwrap
-
-Tile a texture seamlessly via toroidal offset, raised-cosine cross-seam blend, or 2x2 mirroring.
-
-```sh
-kiln texwrap [flags] <input-image>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-expand` |  | double output dimensions (2x2) in mirror mode instead of preserving input size |
-| `-feather width` | `0.25` | raised-cosine cross-seam feather width fraction in (0..0.5\] for blend mode |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `blend` | wrap mode: blend (cross-seam feather heal), offset (toroidal roll), or mirror (2x2 mirrored tile) |
-| `-o file` |  | output 8-bit RGBA PNG file (required) |
-| `-px-x pixels` |  | horizontal toroidal offset in pixels for offset mode (overrides -shift-x when set) |
-| `-px-y pixels` |  | vertical toroidal offset in pixels for offset mode (overrides -shift-y when set) |
-| `-shift-x fraction` | `0.5` | horizontal toroidal offset fraction in \[0..1) for offset mode |
-| `-shift-y fraction` | `0.5` | vertical toroidal offset fraction in \[0..1) for offset mode |
-| `-unroll` | `true` | roll blended output back so the original composition stays centered |
-
-## kiln texposter
-
-Quantize, palette-map, pixelate, and ordered-dither a texture into a retro or pixel-art style.
-
-```sh
-kiln texposter [flags] <input-image>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-alpha-cut threshold` |  | alpha cutout threshold (0 preserves alpha; >0 snaps alpha to 0/255) |
-| `-colors colors` |  | comma-separated #RRGGBB hex colors for -palette custom |
-| `-dither matrix` | `bayer4` | ordered dithering matrix: none, bayer2, bayer4, or bayer8 |
-| `-dither-strength strength` | `0.35` | ordered dithering strength (0..1) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-levels steps` | `6` | per-channel quantization steps for -palette levels (2..64) |
-| `-o file` |  | output 8-bit RGBA PNG file (required) |
-| `-palette mode` | `levels` | palette mode: levels (uniform channel steps), gameboy, pico8, sweetie16, cga, sepia, or custom |
-| `-pixel-size size` | `1` | macro-pixel block size in pixels before palette mapping (>=1) |
 
 ## kiln texcrop
 
@@ -940,28 +858,6 @@ kiln texcrop [flags] <input-image>
 | `-width pixels` |  | explicit crop width in pixels (>0; disables -auto) |
 | `-x pixels` |  | explicit crop origin X in pixels (>=0) |
 | `-y pixels` |  | explicit crop origin Y in pixels (>=0) |
-
-## kiln texsplat
-
-Synthesize a normalized 4-layer RGBA terrain splat weight map from a heightmap.
-
-```sh
-kiln texsplat [flags] <heightmap.png>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-blend width` | `0.12` | smoothstep transition width in \[0.01..0.5\] between material bands (overrides preset) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-noise amplitude` | `0.06` | deterministic 2D value-noise breakup amplitude in \[0..0.5\] (overrides preset) |
-| `-o file` |  | output 8-bit RGBA PNG file (required) |
-| `-preset preset` | `alpine` | biome preset: alpine, desert, volcanic, coastal, or tundra |
-| `-rock-slope threshold` | `0.35` | normalized Sobel slope threshold in \[0..1\] above which rock/cliff dominates (overrides preset) |
-| `-sand-height threshold` | `0.25` | normalized elevation threshold in \[0..1\] below which sand/dirt dominates (overrides preset) |
-| `-seed seed` | `1` | deterministic RNG/noise seed |
-| `-snow-height threshold` | `0.72` | normalized elevation threshold in \[0..1\] above which snow/peak dominates (overrides preset) |
-| `-strength multiplier` | `4` | height-to-slope Sobel multiplier in \[0.1..20\] (overrides preset) |
-| `-wrap` |  | wrap Sobel gradient sampling at edges for seamless tiling |
 
 ## kiln texgrid
 
@@ -1196,25 +1092,6 @@ kiln texclouds [flags]
 | `-softness softness` | `0.35` | cloud edge transition softness (0.05..1) |
 | `-warp strength` | `0.6` | domain-warp turbulence strength (0..4) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
-
-## kiln texdither
-
-Apply error-diffusion or ordered dithering with retro console palettes to a texture.
-
-```sh
-kiln texdither [flags] <input.png>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-alpha-dither` |  | dither alpha channel to binary 0/255 |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-levels levels` | `4` | per-channel quantization levels when -palette uniform (2..64) |
-| `-method algorithm` | `floyd-steinberg` | dithering algorithm: floyd-steinberg, atkinson, stucki, sierra-lite, bayer4, or bayer8 |
-| `-o file` |  | output 8-bit RGBA PNG file (required) |
-| `-palette palette` | `uniform` | target color palette: uniform, 1bit, gameboy, pico8, cga, or c64 |
-| `-serpentine` | `true` | alternate scanline direction on odd rows for error diffusion |
-| `-strength strength` | `1` | error diffusion or ordered dither strength (0..1) |
 
 ## kiln texedge
 
@@ -2400,26 +2277,6 @@ kiln texslice [flags]
 | `-spacing pixels` |  | gap in pixels between adjacent cells (>=0) |
 | `-trim` |  | trim transparent border (alpha == 0) per frame |
 
-## kiln texchannel
-
-Swizzle, invert, extract luminance from, or remap RGBA texture channels with expressions and constants.
-
-```sh
-kiln texchannel [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-a expr` |  | output A channel expr (default "a") |
-| `-b expr` |  | output B channel expr (default "b") |
-| `-g expr` |  | output G channel expr (default "g") |
-| `-in file` |  | input PNG or JPEG file (required) |
-| `-invert channels` |  | output channels from r,g,b,a to invert after mapping (e.g. g, rgb, rgba) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output 8-bit RGBA PNG file (required) |
-| `-r expr` |  | output R channel expr (default "r": r, g, b, a, luma, avg, min, max, constant in \[0,1\], or 1-/! prefix) |
-| `-swizzle swizzle` |  | 4-character channel swizzle from r,g,b,a,0,1 (e.g. bgra, rrr1, grb1) overriding unset -r/-g/-b/-a |
-
 ## kiln texnormal2height
 
 Reconstruct a grayscale height or displacement map from a tangent-space normal map via multi-scale Poisson integration.
@@ -2439,66 +2296,6 @@ kiln texnormal2height [flags]
 | `-out file` |  | output grayscale heightmap PNG or JPEG file (required) |
 | `-scale multiplier` | `1` | height scale multiplier (>0) before clamping to \[0, 1\] |
 | `-wrap` | `true` | use seamless toroidal boundary conditions |
-
-## kiln texpad
-
-Dilate UV island border colors into empty texture gutters with iterative dilation or Voronoi bleed.
-
-```sh
-kiln texpad [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-alpha-threshold threshold` |  | alpha threshold in \[0..254\]: pixels with alpha > threshold are UV island foreground |
-| `-in file` |  | input PNG or JPEG file (required) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `dilate` | padding mode: dilate (iterative 8-neighbor RGB average) or voronoi (nearest valid pixel) |
-| `-out file` |  | output 8-bit RGBA PNG file (required) |
-| `-pixels pixels` | `16` | dilation margin in pixels (>=0; 0 fills the entire empty gutter) |
-| `-preserve-alpha` |  | keep original gutter alpha while writing bled RGB (false sets padded pixels to A=255) |
-| `-wrap` |  | wrap padding toroidally across opposite image borders |
-
-## kiln texcurvature
-
-Derive convex edge-wear and concave cavity curvature masks from a tangent-space normal map.
-
-```sh
-kiln texcurvature [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-blur radius` |  | optional Gaussian post-smoothing radius in pixels (>=0) |
-| `-flip-y` |  | flip normal map green channel for DirectX (-Y) normal maps |
-| `-in file` |  | input tangent-space normal map file (required) |
-| `-invert` |  | invert output mask |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `both` | curvature output mode: both (0.5 flat), convex (edge wear), or concave (cavity) |
-| `-multi-scale` |  | combine dyadic sample scales (1, 2, 4, ...) up to -radius |
-| `-out file` |  | output 8-bit grayscale RGBA PNG file (required) |
-| `-radius radius` | `1` | sample step radius in pixels (1..16) |
-| `-strength strength` | `1` | curvature contrast strength multiplier (>0) |
-| `-wrap` | `true` | enable seamless toroidal border sampling |
-
-## kiln texseamless
-
-Convert a texture into a seamlessly tileable game texture using half-offset cross-blend, mirror symmetry, or border feathering.
-
-```sh
-kiln texseamless [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-double-size` |  | output a 2W x 2H 4-quadrant mirror tile when -mode mirror is selected |
-| `-feather fraction` | `0.25` | blend or border feather width as a fraction of texture size in (0, 0.5\] |
-| `-high-pass float` |  | low-frequency lighting equalization (>= 0; 0 disables, 0..1 sets blend strength with auto radius, >1 sets blur radius in pixels) |
-| `-in file` |  | input image file (required) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `blend` | tiling synthesis mode: blend (half-offset cosine cross-blend), mirror (2x2 mirror fold), or edge (border feather) |
-| `-out file` |  | output 8-bit RGBA PNG file (required) |
-| `-sharpness sharpness` | `1` | mask transition curve sharpness (> 0) |
 
 ## kiln texsynth
 
@@ -2547,6 +2344,7 @@ kiln texmip [flags]
 | `-format format` |  | block format of -o and -dds: bc1, bc3, bc4, bc5, bc7, etc2, etc2-rgba, eac-r11, eac-rg11, astc4x4; BC4 and EAC R11 store red, BC5 and EAC RG11 red and green, and these four are linear only (default -role's format, else UASTC for -o) |
 | `-in file` |  | input PNG or JPEG file (required) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-manifest file` |  | optional output JSON file holding the report: each level's size, file and alpha coverage, and the source, filter and outputs |
 | `-max-levels levels` |  | maximum number of mip levels to generate (0 = full chain) |
 | `-min-size pixels` | `1` | stop once both width and height are \<= pixels (>= 1) |
 | `-normal-map` |  | treat input as tangent-space normal map and renormalize each mip pixel to unit length |
@@ -2561,29 +2359,6 @@ kiln texmip [flags]
 | `-strip file` |  | optional output PNG file packing all mip levels side-by-side horizontally |
 | `-target platform` | `desktop` | platform of -role's format: desktop or mobile |
 | `-wrap` | `true` | wrap coordinates toroidally at texture borders for tileable textures |
-
-## kiln texroughness
-
-Synthesize a physically bounded PBR roughness or Unity smoothness map from an albedo or height texture.
-
-```sh
-kiln texroughness [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-contrast multiplier` | `1` | roughness contrast multiplier around 0.5 (>0) |
-| `-in file` |  | input albedo or height texture file (required) |
-| `-invert-luma` | `true` | invert luminance so dark crevices are rougher than bright ridges |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-max bound` | `0.85` | maximum roughness bound in \[0, 1\] (overrides preset when set) |
-| `-min bound` | `0.15` | minimum roughness bound in \[0, 1\] (overrides preset when set) |
-| `-out file` |  | output grayscale RGBA PNG or JPEG file (required) |
-| `-preset preset` | `custom` | material roughness preset (custom, metal, stone, wood, plastic, fabric, wet) |
-| `-radius radius` | `2` | local micro-variance neighborhood radius in pixels (1..16) |
-| `-smoothness` |  | output Unity-style smoothness map (1 - roughness) |
-| `-variance weight` | `0.3` | local micro-variance blend weight in \[0, 1\] (overrides preset when set) |
-| `-wrap` | `true` | wrap neighborhood sampling toroidally for tileable textures |
 
 ## kiln texunpack
 
@@ -2628,51 +2403,6 @@ kiln texemissive [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex tint multiplied onto extracted emissive pixels |
 | `-tolerance tolerance` | `0.25` | Euclidean RGB distance tolerance in (0, 1.74\] for color mode |
 | `-wrap` | `true` | wrap glow blur seamlessly across image borders for tileable textures |
-
-## kiln texflowmap
-
-Synthesize RG-encoded 2D UV flowmaps (curl, swirl, radial, river, waves) for water, lava, and VFX shaders.
-
-```sh
-kiln texflowmap [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-angle degrees` |  | flow direction degrees for river mode |
-| `-encode-speed` | `true` | encode normalized flow speed in blue channel (false writes 128) |
-| `-flip-y` |  | negate green-channel Y velocity for DirectX/Unreal UV convention |
-| `-height height` | `256` | output texture height in pixels (16..4096) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `curl` | flow pattern mode (curl, swirl, radial, river, waves) |
-| `-octaves octaves` | `3` | periodic FBM octaves (1..8) |
-| `-out file` |  | output flowmap PNG file (required) |
-| `-scale scale` | `4` | noise/wave frequency scale (> 0, rounded to integer periods) |
-| `-seed seed` | `1` | deterministic integer seed |
-| `-strength strength` | `1` | flow velocity strength (-4..4, non-zero) |
-| `-turbulence amount` | `0.35` | periodic curl turbulence amount for river mode (0..1) |
-| `-width width` | `256` | output texture width in pixels (16..4096) |
-
-## kiln texquantize
-
-Quantize a sprite or texture to an N-color median-cut, retro preset, or custom palette with optional dithering.
-
-```sh
-kiln texquantize [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-alpha-threshold value` | `128` | minimum alpha value included in quantization and binary cutout (0..255) |
-| `-binary-alpha` |  | snap output alpha to 0 or 255 at -alpha-threshold instead of preserving alpha |
-| `-colors count` | `16` | target palette color count for median-cut or grayscale (2..256) |
-| `-dither mode` | `none` | dithering mode: none, bayer4, or floyd |
-| `-dither-strength strength` | `0.5` | dithering strength (0..1) |
-| `-in file` |  | input PNG or JPEG file (required) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-out file` |  | output 8-bit RGBA PNG file (required) |
-| `-palette colors` |  | comma-separated #RRGGBB hex colors when -preset custom |
-| `-preset preset` | `median-cut` | palette preset: median-cut, gameboy, pico8, cga, grayscale, or custom |
 
 ## kiln textrim
 
@@ -2825,28 +2555,6 @@ kiln texrotate [flags]
 | `-out file` |  | output 8-bit RGBA PNG file (required) |
 | `-pivot-x pivot` | `0.5` | normalized horizontal rotation pivot in \[0..1\] |
 | `-pivot-y pivot` | `0.5` | normalized vertical rotation pivot in \[0..1\] |
-
-## kiln texsplatmap
-
-Generate a normalized 4-layer RGBA terrain splatmap (sand, grass, rock slope, snow) from a grayscale heightmap.
-
-```sh
-kiln texsplatmap [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-blend width` | `0.08` | smoothstep transition band width in \`(0..0.5\]\` |
-| `-height-scale scale` | `16` | Sobel gradient height scale factor (> 0) |
-| `-in file` |  | input grayscale heightmap PNG/JPEG file (required) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-noise amount` | `0.05` | organic boundary noise breakup amount in \`\[0..0.5\]\` |
-| `-out file` |  | output 8-bit RGBA PNG splatmap file (required) |
-| `-rock-slope [0..1]` | `0.38` | minimum normalized slope for cliff/rock B layer in \[0..1\] |
-| `-sand-max [0..1]` | `0.25` | maximum normalized elevation for lowland/sand R layer in \[0..1\] |
-| `-seed seed` | `1` | deterministic noise seed |
-| `-snow-min [0..1]` | `0.78` | minimum normalized elevation for highland/snow A layer in \[0..1\] |
-| `-wrap` |  | wrap Sobel neighborhood across tile borders for seamless heightmaps |
 
 ## kiln texcolorgrade
 
@@ -3359,29 +3067,6 @@ kiln texgrayscale [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color multiplied onto grayscale values |
 | `-weights r,g,b` | `0.2126,0.7152,0.0722` | comma-separated r,g,b channel-mixer weights for weights mode |
 
-## kiln texblur2d
-
-Apply premultiplied-alpha Gaussian, box, directional motion, radial zoom, or rotational spin blur to a 2D texture.
-
-```sh
-kiln texblur2d [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-angle degrees` |  | motion direction or spin arc in degrees (spin defaults to 15 when 0) |
-| `-center-x x` | `0.5` | normalized horizontal origin x for zoom and spin modes |
-| `-center-y y` | `0.5` | normalized vertical origin y for zoom and spin modes |
-| `-in file` |  | input PNG or JPEG file (required) |
-| `-iterations passes` | `1` | box blur passes (1..8) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `gaussian` | blur mode: gaussian, box, motion, zoom, or spin |
-| `-out file` |  | output 8-bit RGBA PNG file (required) |
-| `-radius pixels` | `3` | blur radius in pixels (> 0; sigma for gaussian, half-width for box, length for motion) |
-| `-samples samples` | `16` | bilinear samples for motion, zoom, and spin modes (2..128) |
-| `-strength strength` | `0.15` | radial zoom strength (0..1; must be > 0 for zoom) |
-| `-wrap` |  | wrap coordinates toroidally for seamless tiling textures |
-
 ## kiln texpixelscale
 
 Upscale pixel-art sprites and tilesets by integer factors using Nearest, Scale2x/EPX, Scale3x, or Eagle2x.
@@ -3504,29 +3189,6 @@ kiln texcolorblind [flags]
 | `-out file` |  | output 8-bit RGBA PNG file (required) |
 | `-severity severity` | `1` | deficiency or correction severity in \[0..1\] |
 | `-type type` | `deuteranopia` | deficiency type: protanopia, deuteranopia, tritanopia, or achromatopsia |
-
-## kiln texworley
-
-Synthesize seamless tileable Worley and Voronoi cellular noise textures (F1, F2, F2-F1, distance-to-edge, smooth-F1, cell-color).
-
-```sh
-kiln texworley [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-cells count` | `8` | periodic toroidal cell grid count (1..128) |
-| `-height height` | `256` | output texture height in pixels (16..4096) |
-| `-invert` |  | invert output values |
-| `-jitter jitter` | `1` | feature point randomness jitter inside each cell (0..1) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-metric metric` | `euclidean` | distance metric (euclidean, manhattan, or chebyshev) |
-| `-mode mode` | `f1` | cellular synthesis mode (f1, f2, f2-f1, edge, smooth-f1, or cell-color) |
-| `-octaves octaves` | `1` | FBM octaves for scalar modes (1..6) |
-| `-out file` |  | output cellular noise texture PNG file (required) |
-| `-seed seed` | `1` | deterministic integer seed |
-| `-smoothness smoothness` | `0.25` | smooth-minimum smoothness for smooth-f1 mode (0..1) |
-| `-width width` | `256` | output texture width in pixels (16..4096) |
 
 ## kiln texchannelmix
 
@@ -8091,23 +7753,6 @@ kiln texbevel [flags] <input-image>
 | `-strength strength` | `6` | normal gradient strength multiplier (0.1..32) |
 | `-width pixels` | `8` | bevel inset width in pixels (1..128) |
 
-## kiln texbleed
-
-Extrude opaque edge RGB colors into transparent pixels while preserving alpha to prevent bilinear and mipmap halos.
-
-```sh
-kiln texbleed [flags] <input-image>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-alpha-cutoff threshold` |  | alpha threshold (0..254): pixels with alpha \<= threshold receive bled RGB |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output PNG file (required) |
-| `-preserve-alpha` | `true` | keep the original alpha channel unchanged (false sets bled pixels to A=255 for inspection) |
-| `-radius pixels` |  | maximum dilation passes in pixels (0 flood-fills the entire transparent region) |
-| `-tile` |  | wrap 8-neighbor lookups across opposite edges for seamless textures |
-
 ## kiln texblend
 
 Composite two textures with Blender Mix modes or Reoriented Normal Mapping (RNM).
@@ -8153,11 +7798,17 @@ kiln texchan [flags] <input-image>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-a expr` |  | output A channel expr replacing its -swizzle token (see -r) |
 | `-alpha file` |  | grayscale/luminance mask file to inject into the output alpha channel (bilinearly resized if needed) |
+| `-b expr` |  | output B channel expr replacing its -swizzle token (see -r) |
 | `-flip-normal-y` |  | invert green channel (255 - g) to convert between OpenGL (+Y) and DirectX (-Y) normal maps |
+| `-g expr` |  | output G channel expr replacing its -swizzle token (see -r) |
+| `-invert channels` |  | output channels from r, g, b, a to invert after -swizzle and the channel expressions (e.g. g, rgb, rgba) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-linear` |  | invert values derived from RGB in linear space through the sRGB transfer curves, keeping perceived midtones; alpha and constants invert as stored |
 | `-o file` |  | output PNG file (required) |
 | `-premul` |  | premultiply output RGB channels by output alpha (excludes -unpremul) |
+| `-r expr` |  | output R channel expr replacing its -swizzle token: a token, luma, avg, min or max of RGB, or a constant in \[0,1\], each optionally after a 1- or ! prefix that inverts it |
 | `-renormalize` |  | renormalize RGB channels as a unit tangent-space normal vector |
 | `-swizzle spec` | `rgba` | 4-token output RGBA channel spec using r, g, b, a, l (luminance), 0, 1, or uppercase R, G, B, A, L to invert |
 | `-unpremul` |  | unpremultiply output RGB channels by output alpha (excludes -premul) |
@@ -8314,7 +7965,7 @@ kiln texoutline [flags] <input-image>
 
 ## kiln texquant
 
-Quantize textures to N colors or retro console palettes with optional dithering.
+Quantize textures to N colors, retro console or custom palettes or per-channel levels, with ordered or error-diffusion dithering and optional pixelation.
 
 ```sh
 kiln texquant [flags] <input-image>
@@ -8322,12 +7973,18 @@ kiln texquant [flags] <input-image>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-colors N` | `16` | target color count N for median-cut palette (2..256) |
-| `-dither mode` | `bayer4` | dithering mode (none, bayer4, bayer8 or floyd) |
+| `-alpha-dither` |  | dither alpha to 0 or 255 with -dither, cutting at 128 |
+| `-alpha-threshold value` | `1` | lowest alpha value counted in the median-cut palette and kept opaque by -binary-alpha (0..255) |
+| `-binary-alpha` |  | snap alpha to 255 at or above -alpha-threshold and to 0 below it |
+| `-colors N` | `16` | target color count N for the median-cut and grayscale palettes (2..256) |
+| `-dither mode` | `bayer4` | dithering mode: none, bayer2, bayer4 or bayer8 (ordered), or floyd, atkinson, stucki or sierra-lite (error diffusion) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-levels steps` | `6` | quantization steps per channel for -palette levels (2..64) |
 | `-o file` |  | output PNG or JPEG file (required) |
-| `-palette palette` | `median-cut` | quantization palette (median-cut, gameboy, pico8, nes, cga, c64 or ps1-5bit) |
+| `-palette palette` | `median-cut` | quantization palette: median-cut, gameboy, pico8, nes, cga, c64, ps1-5bit, sweetie16, sepia, 1bit, grayscale (-colors evenly spaced grays), levels (-levels steps per channel) or a comma-separated #RRGGBB list |
+| `-pixel-size N` | `1` | average blocks of NxN pixels into one macro-pixel before quantizing (1 keeps every pixel) |
 | `-preserve-alpha` | `true` | preserve input alpha channel in output |
+| `-serpentine` |  | alternate the scan direction on odd rows for the error-diffusion dithers |
 | `-strength strength` | `1` | dithering strength (0..1) |
 
 ## kiln texramp
@@ -8365,10 +8022,18 @@ kiln texseam [flags] <input-image>
 | --- | --- | --- |
 | `-audit` |  | measure border seam error without writing an output image |
 | `-axis axis` | `xy` | tiling axis (xy, x or y) |
+| `-center-seam` |  | roll the result by half a tile on each tiling axis so the healed seam sits in the middle for inspection |
+| `-double-size` |  | with -mode mirror, write the image beside its mirror copies, twice the size on each tiling axis, instead of folding it into the input size |
+| `-high-pass strength` |  | even out low-frequency lighting before tiling: 0 disables it, up to 1 is the strength with a blur radius of a quarter of the shorter side, and above 1 is the blur radius in pixels |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `blend` | seamless synthesis mode (blend, mirror or edge) |
+| `-mode mode` | `blend` | seamless synthesis mode: blend (half-offset cross-blend), mirror (mirror fold), edge (border feather) or offset (toroidal roll that moves the seam inside the tile, without blending) |
 | `-o file` |  | output PNG or JPEG file (required unless -audit) |
 | `-overlap fraction` | `0.25` | border feathering overlap fraction (0.05..0.5) |
+| `-px-x pixels` |  | with -mode offset, horizontal roll in pixels, replacing -shift-x |
+| `-px-y pixels` |  | with -mode offset, vertical roll in pixels, replacing -shift-y |
+| `-sharpness sharpness` | `1` | blend and edge transition curve sharpness (> 0; above 1 steepens the raised cosine, below 1 softens it) |
+| `-shift-x fraction` | `0.5` | with -mode offset, horizontal roll as a fraction of the width in \[0, 1) |
+| `-shift-y fraction` | `0.5` | with -mode offset, vertical roll as a fraction of the height in \[0, 1) |
 
 ## kiln texsheet
 
