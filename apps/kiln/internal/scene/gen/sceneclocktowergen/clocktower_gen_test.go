@@ -1,4 +1,4 @@
-package sceneclothproxy
+package sceneclocktowergen
 
 import (
 	"bytes"

@@ -8,10 +8,11 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/gen/sceneclocktowergen"
+
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothproxy"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -58,16 +59,16 @@ func clktDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&preset, "type", sceneclothproxy.DefaultClocktowerType,
-		fmt.Sprintf("clocktower prop `preset`: %s", strings.Join(sceneclothproxy.ClocktowerTypes(), ", ")))
-	fs.StringVar(&style, "style", sceneclothproxy.DefaultClocktowerStyle,
-		fmt.Sprintf("material and lighting `style`: %s", strings.Join(sceneclothproxy.ClocktowerStyles(), ", ")))
+	fs.StringVar(&preset, "type", sceneclocktowergen.DefaultClocktowerType,
+		fmt.Sprintf("clocktower prop `preset`: %s", strings.Join(sceneclocktowergen.ClocktowerTypes(), ", ")))
+	fs.StringVar(&style, "style", sceneclocktowergen.DefaultClocktowerStyle,
+		fmt.Sprintf("material and lighting `style`: %s", strings.Join(sceneclocktowergen.ClocktowerStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")
 	fs.StringVar(&sceneOut, "scene", "",
 		"optional NSGo Game v4 `.scene.yaml` path with style-matched clocktower lighting")
-	fs.Int64Var(&seed, "seed", sceneclothproxy.DefaultClocktowerSeed,
+	fs.Int64Var(&seed, "seed", sceneclocktowergen.DefaultClocktowerSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -108,7 +109,7 @@ func clktDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		opts := sceneclothproxy.ClocktowerOptions{
+		opts := sceneclocktowergen.ClocktowerOptions{
 			Type:   preset,
 			Style:  style,
 			Width:  width,
@@ -117,7 +118,7 @@ func clktDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Seed:   seed,
 		}
 
-		built, report, err := sceneclothproxy.BuildClocktower(opts)
+		built, report, err := sceneclocktowergen.BuildClocktower(opts)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
@@ -140,7 +141,7 @@ func clktDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if err != nil {
 				relGLB = out
 			}
-			sceneYAML, err := sceneclothproxy.BuildClocktowerSceneYAML(filepath.ToSlash(relGLB), report)
+			sceneYAML, err := sceneclocktowergen.BuildClocktowerSceneYAML(filepath.ToSlash(relGLB), report)
 			if err != nil {
 				return err
 			}

@@ -8,7 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothproxy"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/gen/scenecarpentergen"
+
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
@@ -63,8 +64,8 @@ func TestCarpenterCLISingleJSONAndScene(t *testing.T) {
 
 func TestCarpenterCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := sceneclothproxy.CarpenterStyles()
-	for i, preset := range sceneclothproxy.CarpenterTypes() {
+	styles := scenecarpentergen.CarpenterStyles()
+	for i, preset := range scenecarpentergen.CarpenterTypes() {
 		style := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer

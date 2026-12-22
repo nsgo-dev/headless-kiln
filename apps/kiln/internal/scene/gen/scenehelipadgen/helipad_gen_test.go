@@ -1,4 +1,4 @@
-package sceneclothproxy
+package scenehelipadgen
 
 import (
 	"bytes"
@@ -7,30 +7,31 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
-func TestBuildCaravanAllPresets(t *testing.T) {
-	presets := CaravanTypes()
+func TestBuildHelipadAllPresets(t *testing.T) {
+	presets := HelipadTypes()
 	if len(presets) != 8 {
-		t.Fatalf("expected 8 caravan presets, got %d: %v", len(presets), presets)
+		t.Fatalf("expected 8 helipad presets, got %d: %v", len(presets), presets)
 	}
 
 	for _, preset := range presets {
 		t.Run(preset, func(t *testing.T) {
-			built, report, err := BuildCaravan(CaravanOptions{
+			built, report, err := BuildHelipad(HelipadOptions{
 				Type:  preset,
-				Style: CaravanStyleSamarkandCrimson,
+				Style: HelipadStyleRooftopCivil,
 				Seed:  7,
 			})
 			if err != nil {
-				t.Fatalf("BuildCaravan(%s): %v", preset, err)
+				t.Fatalf("BuildHelipad(%s): %v", preset, err)
 			}
 			if report.Type != preset {
 				t.Errorf("report.Type = %q, want %q", report.Type, preset)
 			}
-			if report.Style != CaravanStyleSamarkandCrimson {
-				t.Errorf("report.Style = %q, want %q", report.Style, CaravanStyleSamarkandCrimson)
+			if report.Style != HelipadStyleRooftopCivil {
+				t.Errorf("report.Style = %q, want %q", report.Style, HelipadStyleRooftopCivil)
 			}
 			if report.Vertices < 48 || report.Triangles < 24 {
 				t.Errorf("%s: unexpectedly small mesh: verts=%d tris=%d", preset, report.Vertices, report.Triangles)
@@ -41,12 +42,13 @@ func TestBuildCaravanAllPresets(t *testing.T) {
 			if !report.HasTangents {
 				t.Errorf("%s: expected HasTangents=true", preset)
 			}
-			if len(report.Materials) < 5 {
-				t.Errorf("%s: expected at least 5 distinct PBR materials, got %v", preset, report.Materials)
+			if len(report.Materials) < 4 {
+				t.Errorf("%s: expected at least 4 distinct PBR materials, got %v", preset, report.Materials)
 			}
 
-			// Verify unit normals, finite attributes, matching lengths, and emissive accents.
+			// Verify unit normals, finite attributes, matching lengths, emissive materials, and translucent kiosk glass.
 			hasEmissive := false
+			hasAlphaGlass := false
 			for _, d := range built.Drawables {
 				for _, part := range d.Parts {
 					m := part.Mesh
@@ -70,10 +72,16 @@ func TestBuildCaravanAllPresets(t *testing.T) {
 					if part.Material.Emissive.X > 0 || part.Material.Emissive.Y > 0 || part.Material.Emissive.Z > 0 {
 						hasEmissive = true
 					}
+					if part.Material.Name == "kiosk_glass" && part.Material.AlphaMode == render3d.AlphaBlend {
+						hasAlphaGlass = true
+					}
 				}
 			}
 			if !hasEmissive {
-				t.Errorf("%s: expected at least one emissive lantern or ember material", preset)
+				t.Errorf("%s: expected at least one emissive material", preset)
+			}
+			if (preset == HelipadTypeControlKiosk || preset == HelipadTypeRooftopHelipad) && !hasAlphaGlass {
+				t.Errorf("%s: expected translucent AlphaBlend kiosk_glass material", preset)
 			}
 
 			// Verify flush y = 0 grounding.
@@ -101,9 +109,9 @@ func TestBuildCaravanAllPresets(t *testing.T) {
 			}
 
 			// Build and validate companion NSGo Game v4 .scene.yaml.
-			sceneYAML, err := BuildCaravanSceneYAML(preset+".glb", report)
+			sceneYAML, err := BuildHelipadSceneYAML(preset+".glb", report)
 			if err != nil {
-				t.Fatalf("BuildCaravanSceneYAML(%s): %v", preset, err)
+				t.Fatalf("BuildHelipadSceneYAML(%s): %v", preset, err)
 			}
 			parsed, err := sceneformat.ParseWith(sceneYAML, sceneformat.ParseOptions{File: preset + ".scene.yaml"})
 			if err != nil {
@@ -116,62 +124,62 @@ func TestBuildCaravanAllPresets(t *testing.T) {
 				t.Fatalf("sceneformat.Validate(%s): %v", preset, err)
 			}
 			if parsed.Environment == nil || parsed.Environment.Fog == nil || parsed.Environment.Sky == nil {
-				t.Errorf("%s scene missing caravan sky or fog environment", preset)
+				t.Errorf("%s scene missing helipad sky or fog environment", preset)
 			}
 		})
 	}
 }
 
-func TestBuildCaravanAllStyles(t *testing.T) {
-	styles := CaravanStyles()
+func TestBuildHelipadAllStyles(t *testing.T) {
+	styles := HelipadStyles()
 	if len(styles) != 4 {
-		t.Fatalf("expected 4 caravan styles, got %d: %v", len(styles), styles)
+		t.Fatalf("expected 4 helipad styles, got %d: %v", len(styles), styles)
 	}
 
 	seen := make(map[[9]int]string)
 	for _, style := range styles {
-		built, report, err := BuildCaravan(CaravanOptions{
-			Type:  CaravanTypeCaravanCamp,
+		built, report, err := BuildHelipad(HelipadOptions{
+			Type:  HelipadTypeLandingDeck,
 			Style: style,
 			Seed:  3,
 		})
 		if err != nil {
-			t.Fatalf("BuildCaravan(style=%s): %v", style, err)
+			t.Fatalf("BuildHelipad(style=%s): %v", style, err)
 		}
 		if report.Style != style {
 			t.Fatalf("report.Style = %q, want %q", report.Style, style)
 		}
-		var silk, brass, lantern [3]int
-		var foundSilk, foundBrass, foundLantern bool
+		var deck, steel, led [3]int
+		var foundDeck, foundSteel, foundLED bool
 		for _, part := range built.Drawables[0].Parts {
 			switch part.Material.Name {
-			case "silk_canopy":
-				foundSilk = true
-				silk = [3]int{
+			case "non_skid_deck":
+				foundDeck = true
+				deck = [3]int{
 					int(math.Round(float64(part.Material.BaseColor.X) * 100)),
 					int(math.Round(float64(part.Material.BaseColor.Y) * 100)),
 					int(math.Round(float64(part.Material.BaseColor.Z) * 100)),
 				}
-			case "hammered_brass":
-				foundBrass = true
-				brass = [3]int{
+			case "galvanized_steel":
+				foundSteel = true
+				steel = [3]int{
 					int(math.Round(float64(part.Material.BaseColor.X) * 100)),
 					int(math.Round(float64(part.Material.BaseColor.Y) * 100)),
 					int(math.Round(float64(part.Material.BaseColor.Z) * 100)),
 				}
-			case "lantern_glow":
-				foundLantern = true
-				lantern = [3]int{
+			case "led_green":
+				foundLED = true
+				led = [3]int{
 					int(math.Round(float64(part.Material.Emissive.X) * 100)),
 					int(math.Round(float64(part.Material.Emissive.Y) * 100)),
 					int(math.Round(float64(part.Material.Emissive.Z) * 100)),
 				}
 			}
 		}
-		if !foundSilk || !foundBrass || !foundLantern {
-			t.Fatalf("style=%s missing expected materials (silk=%v brass=%v lantern=%v)", style, foundSilk, foundBrass, foundLantern)
+		if !foundDeck || !foundSteel || !foundLED {
+			t.Fatalf("style=%s missing expected materials (deck=%v steel=%v led=%v)", style, foundDeck, foundSteel, foundLED)
 		}
-		key := [9]int{silk[0], silk[1], silk[2], brass[0], brass[1], brass[2], lantern[0], lantern[1], lantern[2]}
+		key := [9]int{deck[0], deck[1], deck[2], steel[0], steel[1], steel[2], led[0], led[1], led[2]}
 		if prev, dup := seen[key]; dup {
 			t.Errorf("style=%s palette collides with %s: %v", style, prev, key)
 		}
@@ -179,27 +187,27 @@ func TestBuildCaravanAllStyles(t *testing.T) {
 	}
 }
 
-func TestBuildCaravanDeterminismAndDimensions(t *testing.T) {
-	opts := CaravanOptions{
-		Type:   CaravanTypeCaravanCamp,
-		Style:  CaravanStyleSaharaIndigo,
-		Width:  11.0,
-		Depth:  9.2,
-		Height: 3.6,
+func TestBuildHelipadDeterminismAndDimensions(t *testing.T) {
+	opts := HelipadOptions{
+		Type:   HelipadTypeRooftopHelipad,
+		Style:  HelipadStyleOffshoreDeck,
+		Width:  19.0,
+		Depth:  19.5,
+		Height: 6.5,
 		Seed:   42,
 	}
-	b1, r1, err := BuildCaravan(opts)
+	b1, r1, err := BuildHelipad(opts)
 	if err != nil {
-		t.Fatalf("BuildCaravan 1: %v", err)
+		t.Fatalf("BuildHelipad 1: %v", err)
 	}
 	glb1, _, err := sceneexportglb.ExportGLB(b1, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB 1: %v", err)
 	}
 
-	b2, r2, err := BuildCaravan(opts)
+	b2, r2, err := BuildHelipad(opts)
 	if err != nil {
-		t.Fatalf("BuildCaravan 2: %v", err)
+		t.Fatalf("BuildHelipad 2: %v", err)
 	}
 	glb2, _, err := sceneexportglb.ExportGLB(b2, nil)
 	if err != nil {
@@ -207,48 +215,38 @@ func TestBuildCaravanDeterminismAndDimensions(t *testing.T) {
 	}
 
 	if !bytes.Equal(glb1, glb2) {
-		t.Fatalf("BuildCaravan output is not deterministic for identical options")
+		t.Fatalf("BuildHelipad is not deterministic across identical runs")
 	}
 	if r1.Vertices != r2.Vertices || r1.Triangles != r2.Triangles {
-		t.Fatalf("reports differ between runs: %+v vs %+v", r1, r2)
+		t.Fatalf("report mismatch across deterministic runs: %+v vs %+v", r1, r2)
 	}
-	if math.Abs(r1.Bounds.Min[1]) > 1e-3 {
-		t.Errorf("scaled minY = %v, want 0", r1.Bounds.Min[1])
+	if math.Abs(r1.Width-opts.Width) > 0.65 {
+		t.Errorf("width = %v, want near %v", r1.Width, opts.Width)
 	}
-
-	// Verify distinct seeds vary procedural geometry (sack proportions, canopy sag, ember cluster).
-	bSeedA, _, err := BuildCaravan(CaravanOptions{Type: CaravanTypeSpiceCart, Seed: 1})
-	if err != nil {
-		t.Fatalf("BuildCaravan seed 1: %v", err)
+	if math.Abs(r1.Depth-opts.Depth) > 0.65 {
+		t.Errorf("depth = %v, want near %v", r1.Depth, opts.Depth)
 	}
-	bSeedB, _, err := BuildCaravan(CaravanOptions{Type: CaravanTypeSpiceCart, Seed: 99})
-	if err != nil {
-		t.Fatalf("BuildCaravan seed 99: %v", err)
-	}
-	glbA, _, _ := sceneexportglb.ExportGLB(bSeedA, nil)
-	glbB, _, _ := sceneexportglb.ExportGLB(bSeedB, nil)
-	if bytes.Equal(glbA, glbB) {
-		t.Errorf("expected distinct seeds to vary spice-cart procedural geometry")
+	if math.Abs(r1.Height-opts.Height) > 0.65 {
+		t.Errorf("height = %v, want near %v", r1.Height, opts.Height)
 	}
 }
 
-func TestBuildCaravanValidationErrors(t *testing.T) {
+func TestBuildHelipadValidationErrors(t *testing.T) {
 	cases := []struct {
 		name string
-		opts CaravanOptions
+		opts HelipadOptions
 	}{
-		{"unknown type", CaravanOptions{Type: "mirage-palace"}},
-		{"unknown style", CaravanOptions{Style: "neon-oasis"}},
-		{"negative width", CaravanOptions{Width: -1}},
-		{"negative depth", CaravanOptions{Depth: -0.5}},
-		{"negative height", CaravanOptions{Height: -2}},
-		{"NaN width", CaravanOptions{Width: math.NaN()}},
-		{"Inf height", CaravanOptions{Height: math.Inf(1)}},
+		{"unknown type", HelipadOptions{Type: "aircraft-carrier"}},
+		{"unknown style", HelipadOptions{Style: "neon-cyber"}},
+		{"negative width", HelipadOptions{Width: -1}},
+		{"negative depth", HelipadOptions{Depth: -2}},
+		{"negative height", HelipadOptions{Height: -3}},
+		{"NaN width", HelipadOptions{Width: math.NaN()}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if _, _, err := BuildCaravan(tc.opts); err == nil {
-				t.Fatalf("BuildCaravan(%+v) succeeded, want error", tc.opts)
+			if _, _, err := BuildHelipad(tc.opts); err == nil {
+				t.Errorf("expected error for %s, got nil", tc.name)
 			}
 		})
 	}

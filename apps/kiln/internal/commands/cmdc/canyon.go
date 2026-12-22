@@ -8,10 +8,11 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/gen/scenecanyongen"
+
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothproxy"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -59,16 +60,16 @@ func cnynDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON     bool
 	)
 
-	fs.StringVar(&canyonType, "type", sceneclothproxy.DefaultCanyonType,
-		fmt.Sprintf("canyon or frontier prop `preset`: %s", strings.Join(sceneclothproxy.CanyonTypes(), ", ")))
-	fs.StringVar(&style, "style", sceneclothproxy.DefaultCanyonStyle,
-		fmt.Sprintf("rock strata and lighting `style`: %s", strings.Join(sceneclothproxy.CanyonStyles(), ", ")))
+	fs.StringVar(&canyonType, "type", scenecanyongen.DefaultCanyonType,
+		fmt.Sprintf("canyon or frontier prop `preset`: %s", strings.Join(scenecanyongen.CanyonTypes(), ", ")))
+	fs.StringVar(&style, "style", scenecanyongen.DefaultCanyonStyle,
+		fmt.Sprintf("rock strata and lighting `style`: %s", strings.Join(scenecanyongen.CanyonStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override asset width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override asset depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override asset height in `metres` (0 uses preset default)")
 	fs.StringVar(&sceneOut, "scene", "",
 		"optional NSGo Game v4 `.scene.yaml` path with desert canyon lighting")
-	fs.Int64Var(&seed, "seed", sceneclothproxy.DefaultCanyonSeed,
+	fs.Int64Var(&seed, "seed", scenecanyongen.DefaultCanyonSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -109,7 +110,7 @@ func cnynDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		opts := sceneclothproxy.CanyonOptions{
+		opts := scenecanyongen.CanyonOptions{
 			Type:   canyonType,
 			Style:  style,
 			Width:  width,
@@ -118,7 +119,7 @@ func cnynDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Seed:   seed,
 		}
 
-		builtScene, report, err := sceneclothproxy.BuildCanyon(opts)
+		builtScene, report, err := scenecanyongen.BuildCanyon(opts)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
@@ -141,7 +142,7 @@ func cnynDefineCommand(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if err != nil {
 				relGLB = out
 			}
-			sceneYAML, err := sceneclothproxy.BuildCanyonSceneYAML(filepath.ToSlash(relGLB), report)
+			sceneYAML, err := scenecanyongen.BuildCanyonSceneYAML(filepath.ToSlash(relGLB), report)
 			if err != nil {
 				return err
 			}
