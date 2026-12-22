@@ -226,6 +226,12 @@ func EvalModifierGeometry(env *Env, o *blend.Object, m *blend.Mesh, md blend.Mod
 	}
 	e := *env
 	e.Object = o
+	if sc := md.Scene; sc != nil {
+		e.Frame = sc.Frame
+		if sc.FPS > 0 {
+			e.Time = sc.Frame / sc.FPS
+		}
+	}
 	outs, err := Evaluate(&e, t, ModifierInputs(t, md, &Geometry{Mesh: FromBlend(m)}))
 	if err != nil {
 		return nil, err
@@ -240,7 +246,11 @@ func EvalModifierGeometry(env *Env, o *blend.Object, m *blend.Mesh, md blend.Mod
 	if result == nil {
 		return nil, ErrNoGeometry
 	}
-	return StoreOutputs(result, t, outs, readIDProps(md.Value.Sub("settings").Get("properties")))
+	result, err = StoreOutputs(result, t, outs, readIDProps(md.Value.Sub("settings").Get("properties")))
+	if err != nil {
+		return nil, err
+	}
+	return StripAnonymous(result), nil
 }
 
 // StoreOutputs returns g with each field output of tree t that the modifier names an attribute for stored on the output's domain of every component of g that has that domain.

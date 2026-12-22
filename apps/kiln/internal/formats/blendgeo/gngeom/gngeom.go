@@ -1,0 +1,177 @@
+// Package gngeom evaluates the geometry basics of Blender's geometry nodes: the Switch, Index Switch and Menu Switch nodes, the scene and mesh inputs, the attribute nodes (Store, Capture, Remove and Rename Attribute, Domain Size), the setters of positions, IDs, radii, material indices, smoothness and names, Join Geometry, Separate Components, Transform Geometry and Points.
+//
+// Written from the Blender manual and the values Blender 5.2 evaluates for testdata/gen/make_geom_fixtures.py, without reference to Blender's source code.
+package gngeom
+
+import (
+	"math"
+	"slices"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
+)
+
+// Nodes returns the node types the package evaluates.
+func Nodes() gn.Registry {
+	return gn.Registry{
+		"GeometryNodeSwitch":              {Exec: switchNode},
+		"GeometryNodeIndexSwitch":         {Exec: indexSwitch},
+		"GeometryNodeMenuSwitch":          {Exec: menuSwitch},
+		"GeometryNodeInputSceneTime":      {Exec: sceneTime},
+		"GeometryNodeIsViewport":          {Exec: isViewport},
+		"GeometryNodeWarning":             {Exec: warning},
+		"GeometryNodeViewer":              {Exec: func(*gn.Exec) error { return nil }},
+		"GeometryNodeInputEdgeSmooth":     {Exec: edgeSmooth},
+		"GeometryNodeInputShadeSmooth":    {Exec: shadeSmooth},
+		"GeometryNodeInputMaterialIndex":  {Exec: namedInput("Material Index", "material_index", gn.TInt)},
+		"GeometryNodeInputRadius":         {Exec: namedInput("Radius", "radius", gn.TFloat)},
+		"GeometryNodeAttributeDomainSize": {Exec: domainSize},
+		"GeometryNodeStoreNamedAttribute": {Exec: storeNamedAttribute},
+		"GeometryNodeCaptureAttribute":    {Exec: captureAttribute},
+		"GeometryNodeRemoveAttribute":     {Exec: removeAttribute},
+		"GeometryNodeRenameAttribute":     {Exec: renameAttribute},
+		"GeometryNodeSetID":               {Exec: setID, Implicit: map[string]gn.Implicit{"ID": gn.ImplicitIndex}},
+		"GeometryNodeSetMaterialIndex":    {Exec: setMaterialIndex},
+		"GeometryNodeSetPointRadius":      {Exec: setPointRadius},
+		"GeometryNodeSetShadeSmooth":      {Exec: setShadeSmooth},
+		"GeometryNodeSetGeometryName":     {Exec: setGeometryName},
+		"GeometryNodeSetPosition":         {Exec: setPosition, Implicit: map[string]gn.Implicit{"Position": gn.ImplicitPosition}},
+		"GeometryNodeJoinGeometry":        {Exec: joinGeometry},
+		"GeometryNodeSeparateComponents":  {Exec: separateComponents},
+		"GeometryNodeTransform":           {Exec: transformGeometry},
+		"GeometryNodePoints":              {Exec: points},
+	}
+}
+
+// write returns a copy of component comp with attribute name set, on domain d as data type dt, to value where sel is true. Elsewhere an attribute of that domain and type keeps its values and a new one is the type's default: zero, or the identity rotation. A built-in attribute of another domain or type is left as it is, as Blender refuses to write it.
+func write(comp gn.Component, name string, d gn.Domain, dt gn.DataType, sel, value *gn.Field) (gn.Component, error) {
+	if b, ok := gn.Builtin(comp, name); ok && (b.Domain != d || b.DataType != dt) {
+		return comp, nil
+	}
+	if !slices.Contains(gn.Domains(comp), d) {
+		return comp, nil
+	}
+	ctx := gn.NewContext(comp, d)
+	s, err := ctx.Eval(sel)
+	if err != nil {
+		return nil, err
+	}
+	v, err := ctx.Eval(value)
+	if err != nil {
+		return nil, err
+	}
+	t := dt.Type()
+	v = Quantize(dt, gn.ConvertArray(v, t))
+	n := ctx.N
+	var data *gn.Array
+	if old := comp.Attrs().Get(name); old != nil && old.Domain == d && old.DataType == dt && old.Data.Len() == n {
+		data = old.Data.Expand(n)
+		if data == old.Data {
+			data = clone(data)
+		}
+	} else {
+		data = Default(t, n)
+	}
+	for i := range n {
+		if s.Bool(i) {
+			data.Copy(i, v, i)
+		}
+	}
+	out := gn.CopyComponent(comp)
+	out.Attrs().Set(&gn.Attribute{Name: name, Domain: d, DataType: dt, Data: data})
+	return out, nil
+}
+
+// Default returns n values of type t as a new attribute holds them: zero, the identity rotation for a rotation and the zero matrix for a matrix.
+func Default(t gn.Type, n int) *gn.Array {
+	out := gn.NewArray(t, n)
+	if t == gn.TRotation {
+		for i := range n {
+			out.SetQuat(i, gn.QuatIdentity)
+		}
+	}
+	return out
+}
+
+func clone(a *gn.Array) *gn.Array {
+	return &gn.Array{Type: a.Type, F: slices.Clone(a.F), I: slices.Clone(a.I), B: slices.Clone(a.B), S: slices.Clone(a.S)}
+}
+
+// Quantize returns values a, of the field type data type dt evaluates as, rounded to what dt holds: 8-bit integers clamped, 2D vectors without Z, and byte colours as 8-bit sRGB with 8-bit alpha.
+func Quantize(dt gn.DataType, a *gn.Array) *gn.Array {
+	switch dt {
+	case gn.DInt8:
+		out := clone(a)
+		for i, v := range out.I {
+			out.I[i] = min(127, max(-128, v))
+		}
+		return out
+	case gn.DFloat2:
+		out := clone(a)
+		for i := 2; i < len(out.F); i += 3 {
+			out.F[i] = 0
+		}
+		return out
+	case gn.DByteColor:
+		out := clone(a)
+		for i := range out.F {
+			c := float64(min(1, max(0, out.F[i])))
+			if i%4 == 3 {
+				out.F[i] = float32(math.Round(c*255) / 255)
+				continue
+			}
+			out.F[i] = srgbToLinear(math.Round(linearToSRGB(c) * 255))
+		}
+		return out
+	}
+	return a
+}
+
+func linearToSRGB(c float64) float64 {
+	if c <= 0.0031308 {
+		return c * 12.92
+	}
+	return 1.055*math.Pow(c, 1/2.4) - 0.055
+}
+
+func srgbToLinear(b float64) float32 {
+	c := b / 255
+	if c <= 0.04045 {
+		return float32(c / 12.92)
+	}
+	return float32(math.Pow((c+0.055)/1.055, 2.4))
+}
+
+// pointDomain is the domain component c keeps its points on: the instance domain of instances, the point domain of the others.
+func pointDomain(c gn.Component) gn.Domain {
+	if _, ok := c.(*gn.Instances); ok {
+		return gn.Instance
+	}
+	return gn.Point
+}
+
+// eachComponent returns g with every component replaced by what fn makes of it.
+func eachComponent(g *gn.Geometry, fn func(c gn.Component) (gn.Component, error)) (*gn.Geometry, error) {
+	out := g.Copy()
+	for _, c := range g.Components() {
+		nc, err := fn(c)
+		if err != nil {
+			return nil, err
+		}
+		out = out.Replace(nc)
+	}
+	return out, nil
+}
+
+// geometryNode reads geometry input key, sets output key to what fn makes of each of its components, and so evaluates the setter nodes.
+func geometryNode(x *gn.Exec, key string, fn func(c gn.Component) (gn.Component, error)) error {
+	g, err := x.Geometry(key)
+	if err != nil {
+		return err
+	}
+	out, err := eachComponent(g, fn)
+	if err != nil {
+		return err
+	}
+	x.Set(key, gn.GeometryValue(out))
+	return nil
+}
