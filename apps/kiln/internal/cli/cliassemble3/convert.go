@@ -62,6 +62,7 @@ func defineConvert(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		pivot     string
 		colors    string
 		mapScale  float64
+		pose      string
 	)
 	fs.StringVar(&out, "o", "", "output .glb `file` (default <input dir>/<input stem>.glb)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -69,6 +70,7 @@ func defineConvert(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.StringVar(&pivot, "voxel-pivot", string(sceneboids.VoxPivotBottomCenter), "where a .vox's voxels sit: bottom-center stands them on the origin, center centres them on it, origin keeps MagicaVoxel's")
 	fs.StringVar(&colors, "voxel-colors", string(sceneboids.VoxColorsVertex), "how a .vox carries its palette: vertex colours, or texture, a 16x16 palette texture its faces' UVs point into")
 	climesh.DefineMapScale(fs, &mapScale)
+	climesh.DefinePose(fs, &pose)
 	return func(args []string) error {
 		if len(args) != 1 {
 			return clicore.Usagef("convert takes one model file, got %d arguments", len(args))
@@ -78,6 +80,10 @@ func defineConvert(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			return clicore.Usagef("convert reads a .fbx, .usda, .usdz, .usd, .dae, .abc, .3mf, .blend, .vox, .ply, .map, .vrm, .gltf, .obj, .stl or .glb model, got %q", in)
 		}
 		mapOpts, err := climesh.MapScaleOptions(fs, in, mapScale)
+		if err != nil {
+			return err
+		}
+		blendOpts, err := climesh.BlendOptions(fs, in, pose)
 		if err != nil {
 			return err
 		}
@@ -184,7 +190,7 @@ func defineConvert(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			}
 			glb = data
 		} else if climesh.IsBlend(in) {
-			data, rep, err := climesh.ConvertBlendFile(in)
+			data, rep, err := climesh.ConvertBlendFile(in, blendOpts)
 			doc.Blend = &rep
 			if err != nil {
 				return fail(err)

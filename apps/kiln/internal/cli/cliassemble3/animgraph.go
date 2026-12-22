@@ -130,9 +130,9 @@ func defineAnimGraph(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 					if ent.IsDir() {
 						continue
 					}
-					// A directory gives the files that carry clips: glTF, FBX, USD and Collada.
+					// A directory gives the files that carry clips: glTF, FBX, USD, Collada and Blender.
 					switch strings.ToLower(filepath.Ext(ent.Name())) {
-					case ".glb", ".gltf", ".fbx", ".usda", ".usdz", ".usd", ".dae":
+					case ".glb", ".gltf", ".fbx", ".usda", ".usdz", ".usd", ".dae", ".blend":
 						dirFiles = append(dirFiles, filepath.Join(arg, ent.Name()))
 					}
 				}
@@ -146,7 +146,7 @@ func defineAnimGraph(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			paths = append(paths, arg)
 		}
 		if len(paths) == 0 {
-			return fail(fmt.Errorf("no .glb, .gltf, .fbx, USD or Collada files found in %v", args))
+			return fail(fmt.Errorf("no .glb, .gltf, .fbx, USD, Collada or .blend files found in %v", args))
 		}
 		doc.Inputs = paths
 

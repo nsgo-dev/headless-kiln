@@ -1328,6 +1328,7 @@ kiln import [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.
 | `-map-scale metres` | `0.03125` | metres one unit of a .map spans; the default, 1/32, stands Quake's 56-unit player 1.75 m tall and TrenchBroom's 16-unit grid at half a metre, as func\_godot imports them |
 | `-normalize-size metres` |  | uniformly scale the model so its largest dimension equals metres (0 keeps native size) |
 | `-o file` |  | output scene YAML file (default \<model dir>/\<model stem>.scene.yaml) |
+| `-pose string` | `rest` | pose of a .blend model: rest, the scene at frame 0 with its armatures in rest pose, as Blender's glTF exporter writes it, or current, the scene and its armatures as Blender shows them at the frame the file was saved on, with its active actions and unmuted NLA tracks |
 | `-preview file` |  | optional preview PNG file to render immediately after import |
 | `-size N\|WxH` | `480x360` | preview PNG size N\|WxH (used with -preview) |
 | `-unit unit` |  | length unit the model is in: m, cm, mm or in (default mm for .stl, which carries no unit, and m for the others; an .fbx, USD, Collada, 3MF or .blend file states its own) |
@@ -1364,6 +1365,7 @@ kiln convert [flags] <model.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-map-scale metres` | `0.03125` | metres one unit of a .map spans; the default, 1/32, stands Quake's 56-unit player 1.75 m tall and TrenchBroom's 16-unit grid at half a metre, as func\_godot imports them |
 | `-o file` |  | output .glb file (default \<input dir>/\<input stem>.glb) |
+| `-pose string` | `rest` | pose of a .blend model: rest, the scene at frame 0 with its armatures in rest pose, as Blender's glTF exporter writes it, or current, the scene and its armatures as Blender shows them at the frame the file was saved on, with its active actions and unmuted NLA tracks |
 | `-voxel-colors string` | `vertex` | how a .vox carries its palette: vertex colours, or texture, a 16x16 palette texture its faces' UVs point into |
 | `-voxel-pivot string` | `bottom-center` | where a .vox's voxels sit: bottom-center stands them on the origin, center centres them on it, origin keeps MagicaVoxel's |
 | `-voxel-size metres` | `0.1` | edge of one voxel of a .vox in metres |
@@ -3137,7 +3139,7 @@ kiln retarget [flags] -from <clips.glb|.gltf|.fbx|.usda|.usdz|.dae|.bvh> -to <ri
 | `-bone-map map` |  | direct source-to-target bone map for any skeleton, instead of humanoid roles: comma-separated src=dst pairs with base..tip=base..tip for chains of any length, or a YAML or JSON file of the same pairs, such as a kiln retargetmap -target -map file |
 | `-clip names` |  | comma-separated source clip names (default every named clip); for a .bvh, the name its motion is written as (default the file's stem) |
 | `-fps second` | `30` | keyframes per second of the written clips |
-| `-from file` |  | source model file (.glb, .gltf, .fbx, .usda, .usdz or .dae, such as a Mixamo download) whose animations to carry over, or a .bvh motion capture |
+| `-from file` |  | source model file (.glb, .gltf, .fbx, .usda, .usdz, .dae or .blend, such as a Mixamo download) whose animations to carry over, or a .bvh motion capture |
 | `-from-map file` | `auto` | source bone map: auto, or a boneMap YAML file |
 | `-hand-target target` | `source-relative` | with -ik hands, the target the hands keep hold of: source-relative moves the left hand to where the source's left hand is in its right hand's space, prop=\<joint> moves each hand not carrying the prop joint, which both models must have, to where the source's hand is in its space |
 | `-ik passes` |  | contact passes to run after retargeting with rigik's two-bone solver, comma-separated: feet pins each foot through the source's contacts to where the source foot stands, scaled by the hip scale; hands keeps the source's hand relationship given by -hand-target |

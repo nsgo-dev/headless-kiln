@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
@@ -49,6 +50,7 @@ func defineImport(a *App, fs *flag.FlagSet) func(args []string) error {
 		lookName      string
 		asJSON        bool
 		mapScale      float64
+		pose          string
 	)
 	fs.StringVar(&out, "o", "", "output scene YAML `file` (default <model dir>/<model stem>.scene.yaml)")
 	fs.StringVar(&preview, "preview", "", "optional preview PNG `file` to render immediately after import")
@@ -62,6 +64,7 @@ func defineImport(a *App, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&up, "up", "", "the model's up `axis`, y or z, turned to the scene's +Y (default z for .stl, as slicers and CAD tools write it, and y for the others; an .fbx, USD, Collada, 3MF or .blend file states its own)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	climesh.DefineMapScale(fs, &mapScale)
+	climesh.DefinePose(fs, &pose)
 	return func(args []string) error {
 		if len(args) != 1 {
 			return clicore.Usagef("import takes one model file (.glb, .gltf, .obj, .stl, .fbx, .usda, .usdz, .dae, .abc, .3mf, .blend, .vox, .ply, .map or .vrm), got %d arguments", len(args))
@@ -72,6 +75,10 @@ func defineImport(a *App, fs *flag.FlagSet) func(args []string) error {
 			return clicore.Usagef("model %q must end with .glb, .gltf, .obj, .stl, .fbx, .usda, .usdz, .usd, .dae, .abc, .3mf, .blend, .vox, .ply, .map or .vrm", modelPath)
 		}
 		mapOpts, err := climesh.MapScaleOptions(fs, modelPath, mapScale)
+		if err != nil {
+			return err
+		}
+		blendOpts, err := climesh.BlendOptions(fs, modelPath, pose)
 		if err != nil {
 			return err
 		}
@@ -200,7 +207,8 @@ func defineImport(a *App, fs *flag.FlagSet) func(args []string) error {
 			case climesh.Is3MF(absModel):
 				convert, rep = climesh.Convert3MFFile, &threeMFRep
 			case climesh.IsBlend(absModel):
-				convert, rep = climesh.ConvertBlendFile, &blendRep
+				convert = func(p string) ([]byte, sceneimport.Report, error) { return climesh.ConvertBlendFile(p, blendOpts) }
+				rep = &blendRep
 			}
 			glb, r, err := convert(absModel)
 			if err != nil {
@@ -436,6 +444,11 @@ layers:
 			return err
 		}
 		doc.Scene = out
+		if blendRep != nil && len(blendRep.ActiveClips) > 0 {
+			if doc.Cutscene, err = writeActiveClips(out, clicore.SanitizeFilePart(stem), blendRep.ActiveClips); err != nil {
+				return err
+			}
+		}
 
 		if preview != "" {
 			psc, pds, perr := sceneclothedit1.Load(out, scenecore2.LoadOptions{})
@@ -464,6 +477,9 @@ layers:
 
 		if !asJSON {
 			fmt.Fprintln(a.Stdout, out)
+			if doc.Cutscene != "" {
+				fmt.Fprintln(a.Stdout, doc.Cutscene)
+			}
 			if doc.Preview != "" {
 				fmt.Fprintln(a.Stdout, doc.Preview)
 			}
@@ -480,4 +496,22 @@ func VRMDroppedDiagnostics(path string, dropped []scenelod.VRMDropped) []diag.Di
 			Message: fmt.Sprintf("%s on %s: %s", d.Kind, d.Target, d.Detail)})
 	}
 	return out
+}
+
+// writeActiveClips writes <scene stem>.cutscene.yaml beside the scene at scenePath: a track per clip that loops it on the model object target from the start, the cutscene as long as the longest clip, so kiln frames -anim plays what Blender plays. It stands in for a starting clip on the model object, which NSGo Game's scene files have no field for (https://github.com/nsgo-dev/nsgo-game/issues/4819).
+func writeActiveClips(scenePath, target string, clips []sceneimport.ActiveClip) (string, error) {
+	sec := func(d float64) string { return strconv.FormatFloat(d, 'f', -1, 64) + "s" }
+	length := 0.0
+	for _, c := range clips {
+		length = max(length, c.Duration)
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "version: 2\nkind: timeline\nscene: %q\nlength: %s\ntracks:\n", filepath.Base(scenePath), sec(length))
+	for i, c := range clips {
+		fmt.Fprintf(&b, "  - id: active%d\n    kind: animation\n    target: %s\n    clips:\n      - {start: 0s, duration: %s, gltfClip: %q, loop: true}\n", i+1, target, sec(c.Duration), c.Name)
+	}
+	base := filepath.Base(scenePath)
+	stem := strings.TrimSuffix(strings.TrimSuffix(base, ".yaml"), ".scene")
+	p := filepath.Join(filepath.Dir(scenePath), stem+".cutscene.yaml")
+	return p, os.WriteFile(p, []byte(b.String()), 0o644)
 }

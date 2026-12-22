@@ -37,6 +37,8 @@ type ImportResult struct {
 	ThreeMF   *sceneimport.Report       `json:"threeMF,omitempty"`
 	Blend     *sceneimport.Report       `json:"blend,omitempty"`
 	VRM       *scenelod.VRMImportReport `json:"vrm,omitempty"`
+	// Cutscene is the cutscene written beside the scene that plays, looping, the clips a .blend file's objects and shape keys play as their active action (Blend.ActiveClips), as the scene file has no field for a model's starting clip.
+	Cutscene string `json:"cutscene,omitempty"`
 	// MaterialFiles are the material files written beside the scene: the floor's and, with -look toon, the one laid over the model.
 	MaterialFiles []string `json:"materialFiles,omitempty"`
 }
