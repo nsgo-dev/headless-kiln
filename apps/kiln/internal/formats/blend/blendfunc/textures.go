@@ -165,15 +165,15 @@ func MagicTexture(vector Vec3, scale float32, depth int, distortion float32) (fl
 // GradientType is the Gradient Texture's gradient_type.
 type GradientType int
 
-// Gradient types in Blender's order.
+// Gradient types as Blender stores them (SHD_BLEND_*), which is also Cycles' order.
 const (
 	GradientLinear GradientType = iota
 	GradientQuadratic
 	GradientEasing
 	GradientDiagonal
-	GradientSpherical
-	GradientQuadraticSphere
 	GradientRadial
+	GradientQuadraticSphere
+	GradientSpherical
 )
 
 // GradientTexture returns the Gradient node's Factor, clamped to [0, 1]; its Color is that value in every channel.

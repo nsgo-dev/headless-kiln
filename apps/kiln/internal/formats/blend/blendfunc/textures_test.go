@@ -44,7 +44,7 @@ func TestTexturesMatchBlender(t *testing.T) {
 				c.near("fac", i, f, fac[i])
 				c.nearColor("color", i, Color{col.X, col.Y, col.Z, 1}, color.color(i))
 			case "gradient":
-				f := GradientTexture(GradientType(p.i("type")), v)
+				f := GradientTexture(goldenGradient[p.i("type")], v)
 				c.near("fac", i, f, fac[i])
 				if color != nil {
 					c.nearColor("color", i, Color{f, f, f, 1}, color.color(i))
@@ -68,3 +68,6 @@ func TestTexturesMatchBlender(t *testing.T) {
 		c.done()
 	}
 }
+
+// goldenGradient is the type of each gradient case, numbered in the order testdata/gen/textures.py lists the types.
+var goldenGradient = []GradientType{GradientLinear, GradientQuadratic, GradientEasing, GradientDiagonal, GradientSpherical, GradientQuadraticSphere, GradientRadial}
