@@ -2,7 +2,7 @@
 #
 #   timeout 120 Blender -b --factory-startup --python make_fixtures.py -- <testdata dir> <suffix> [glb] [only=<scene>,...]
 #
-# <suffix> names the Blender the files come from (b293, b42, b52); "glb" also writes Blender's own glTF export of each file beside it, for the cross-check test, and only= remakes just the scenes it names (basic, rigged, modifier, normals, scene, pose, modstack, deform, attrmod, fcurve, nla). Every file is written uncompressed, and the basic scene also with the compression that Blender version writes (gzip before 3.0, zstd after).
+# <suffix> names the Blender the files come from (b293, b42, b52); "glb" also writes Blender's own glTF export of each file beside it, for the cross-check test, and only= remakes just the scenes it names (basic, rigged, modifier, normals, scene, pose, modstack, deform, attrmod, fcurve, nla, fmod). Every file is written uncompressed, and the basic scene also with the compression that Blender version writes (gzip before 3.0, zstd after).
 import bmesh
 import bpy
 import json
@@ -1347,6 +1347,95 @@ def fcurve_truth():
     }
 
 
+# The frames the fmod fixture is evaluated at, far enough past the keys for cycles to repeat twice each way.
+FMOD_FRAMES = [round(-12 + 0.4 * i, 6) for i in range(81)]
+
+
+def build_fmod():
+    # One empty whose custom properties are keyed by one curve and shaped by F-curve modifiers: each kind with its settings, their frame range, blending and influence, muted ones and short stacks; golden.json records what Blender evaluates each curve at.
+    ob = link(bpy.data.objects.new("Modded", None))
+    ob.animation_data_create()
+    act = bpy.data.actions.new("Modded")
+    ob.animation_data.action = act
+    if V >= (4, 4, 0) and ob.animation_data.action_slot is None:
+        ob.animation_data.action_slot = act.slots.new("OBJECT", "Modded")
+    base = ((0, 0), (3, 2.5), (5, 1), (8, 2))
+
+    def curve(name, mods, keys=base):
+        # mods lists (type, settings) pairs, applied in order; envelope settings may hold points as (frame, min, max).
+        fc = keyed_curve(ob, name, keys)
+        for kind, settings in mods:
+            m = fc.modifiers.new(kind)
+            for attr, value in settings.items():
+                if attr == "points":
+                    for frame, lo, hi in value:
+                        pt = m.control_points.add(frame)
+                        pt.min, pt.max = lo, hi
+                elif attr == "coefficients":
+                    for i, c in enumerate(value):
+                        m.coefficients[i] = c
+                else:
+                    setattr(m, attr, value)
+        return fc
+
+    curve("gen_expanded", [("GENERATOR", {"poly_order": 2, "coefficients": (1, 0.5, -0.1)})])
+    curve("gen_expanded_add", [("GENERATOR", {"use_additive": True, "poly_order": 3, "coefficients": (0, 0.2, 0, 0.01)})])
+    curve("gen_factorised", [("GENERATOR", {"mode": "POLYNOMIAL_FACTORISED", "poly_order": 2, "coefficients": (1, 2, 0.5, -1)})])
+    curve("gen_factorised_add", [("GENERATOR", {"mode": "POLYNOMIAL_FACTORISED", "use_additive": True, "poly_order": 1, "coefficients": (0.3, -0.5)})])
+    curve("gen_alone", [("GENERATOR", {"poly_order": 1, "coefficients": (2, -0.25)})], keys=())
+    for fn in ("SIN", "COS", "TAN", "SQRT", "LN", "SINC"):
+        # The tangent is kept clear of its poles, where single precision decides the value.
+        curve("fn_" + fn, [("FNGENERATOR", {"function_type": fn, "amplitude": 1.5, "phase_multiplier": 0.05 if fn == "TAN" else 0.7, "phase_offset": 0.3, "value_offset": 0.2})])
+    curve("fn_SIN_add", [("FNGENERATOR", {"function_type": "SIN", "use_additive": True, "amplitude": 0.5, "phase_multiplier": 2, "phase_offset": -1})])
+    curve("env_points", [("ENVELOPE", {"reference_value": 1, "default_min": -1, "default_max": 1, "points": ((0, -2, 2), (6, -0.5, 3))})])
+    curve("env_one_point", [("ENVELOPE", {"reference_value": 0.5, "default_min": 0, "default_max": 2, "points": ((4, -1, 1),)})])
+    curve("env_none", [("ENVELOPE", {"reference_value": 1, "default_min": -1, "default_max": 1})])
+    for before, after, nb, na in (("REPEAT", "REPEAT", 0, 0), ("REPEAT_OFFSET", "REPEAT_OFFSET", 0, 0), ("MIRROR", "MIRROR", 0, 0), ("NONE", "REPEAT", 0, 0), ("REPEAT_OFFSET", "NONE", 0, 0), ("REPEAT_OFFSET", "MIRROR", 1, 2), ("MIRROR", "REPEAT", 2, 1)):
+        curve("cycles_%s_%s_%d_%d" % (before, after, nb, na), [("CYCLES", {"mode_before": before, "mode_after": after, "cycles_before": nb, "cycles_after": na})])
+    curve("limits_x", [("LIMITS", {"use_min_x": True, "min_x": 2, "use_max_x": True, "max_x": 6})])
+    curve("limits_y", [("LIMITS", {"use_min_y": True, "min_y": 0.5, "use_max_y": True, "max_y": 1.5})])
+    curve("limits_min", [("LIMITS", {"use_min_x": True, "min_x": 4, "use_min_y": True, "min_y": 1.2})])
+    curve("stepped", [("STEPPED", {"frame_step": 2})])
+    curve("stepped_offset", [("STEPPED", {"frame_step": 1.5, "frame_offset": 0.5})])
+    curve("stepped_range", [("STEPPED", {"frame_step": 2, "use_frame_start": True, "frame_start": 2, "use_frame_end": True, "frame_end": 6})])
+    # Settings every modifier shares: a frame range blended in and out, influence and muting.
+    gen = {"use_additive": True, "poly_order": 0, "coefficients": (3,)}
+    curve("range", [("GENERATOR", dict(gen, use_restricted_range=True, frame_start=2, frame_end=6))])
+    curve("range_blend", [("GENERATOR", dict(gen, use_restricted_range=True, frame_start=1, frame_end=7, blend_in=2, blend_out=1.5))])
+    curve("influence", [("GENERATOR", dict(gen, use_influence=True, influence=0.4))])
+    curve("influence_range", [("FNGENERATOR", {"function_type": "SIN", "use_influence": True, "influence": 0.5, "use_restricted_range": True, "frame_start": 0, "frame_end": 8, "blend_in": 3})])
+    curve("muted", [("GENERATOR", dict(gen, mute=True))])
+    curve("cycles_range", [("CYCLES", {"use_restricted_range": True, "frame_start": -4, "frame_end": 12})])
+    curve("stepped_influence", [("STEPPED", {"frame_step": 2, "use_influence": True, "influence": 0.5})])
+    curve("limits_influence", [("LIMITS", {"use_max_y": True, "max_y": 1, "use_influence": True, "influence": 0.5})])
+    # Stacks, applied top first: cycles then an offset, a generator clamped, stepped cycles and a function over an envelope.
+    curve("stack_cycles_gen", [("CYCLES", {}), ("GENERATOR", {"use_additive": True, "poly_order": 1, "coefficients": (0, 0.1)})])
+    curve("stack_gen_limits", [("GENERATOR", {"use_additive": True, "poly_order": 1, "coefficients": (0, 0.3)}), ("LIMITS", {"use_max_y": True, "max_y": 3})])
+    curve("stack_cycles_stepped", [("CYCLES", {}), ("STEPPED", {"frame_step": 1.5})])
+    curve("stack_stepped_limits", [("STEPPED", {"frame_step": 2}), ("LIMITS", {"use_min_x": True, "min_x": 3})])
+    curve("stack_env_fn", [("ENVELOPE", {"reference_value": 1, "default_min": -1, "default_max": 1, "points": ((2, -0.5, 0.5),)}), ("FNGENERATOR", {"function_type": "COS", "use_additive": True, "amplitude": 0.3})])
+
+
+def fmod_truth():
+    ob = bpy.data.objects["Modded"]
+    act = ob.animation_data.action
+    if V >= (4, 4, 0):
+        from bpy_extras import anim_utils
+        fcurves = anim_utils.action_get_channelbag_for_slot(act, ob.animation_data.action_slot).fcurves
+    else:
+        fcurves = act.fcurves
+
+    def enum(struct, prop):
+        return {e.identifier: e.value for e in getattr(bpy.types, struct).bl_rna.properties[prop].enum_items}
+
+    return {
+        "blender": bpy.app.version_string,
+        "enums": {"type": enum("FModifier", "type"), "generator": enum("FModifierGenerator", "mode"), "function": enum("FModifierFunctionGenerator", "function_type"), "cycles": enum("FModifierCycles", "mode_before")},
+        "frames": FMOD_FRAMES,
+        "curves": {fc.data_path: [round(fc.evaluate(f), 6) for f in FMOD_FRAMES] for fc in fcurves},
+    }
+
+
 # The frames the nla fixture is evaluated at.
 NLA_FRAMES = [i * 0.5 for i in range(-4, 81)]
 
@@ -1575,7 +1664,7 @@ golden = {}
 if os.path.exists(golden_path):
     with open(golden_path) as f:
         golden = json.load(f)
-for kind, build in (("basic", build_basic), ("rigged", build_rigged), ("modifier", build_modifier), ("normals", build_normals), ("scene", build_scene), ("pose", build_pose), ("modstack", build_modstack), ("deform", build_deform), ("attrmod", build_attrmod), ("fcurve", build_fcurve), ("nla", build_nla)):
+for kind, build in (("basic", build_basic), ("rigged", build_rigged), ("modifier", build_modifier), ("normals", build_normals), ("scene", build_scene), ("pose", build_pose), ("modstack", build_modstack), ("deform", build_deform), ("attrmod", build_attrmod), ("fcurve", build_fcurve), ("nla", build_nla), ("fmod", build_fmod)):
     if ONLY and kind not in ONLY[0]:
         continue
     reset()
@@ -1624,6 +1713,10 @@ for kind, build in (("basic", build_basic), ("rigged", build_rigged), ("modifier
     if kind == "nla":
         # The nla fixture is checked against what Blender evaluates each object's NLA to.
         golden[name] = nla_truth()
+        continue
+    if kind == "fmod":
+        # The fmod fixture is checked against what Blender evaluates each modified curve at.
+        golden[name] = fmod_truth()
         continue
     golden[name] = truth()
     if WRITE_GLB and kind in ("basic", "rigged"):

@@ -209,3 +209,61 @@ func TestNLAMatchesBlender(t *testing.T) {
 		})
 	}
 }
+
+// TestFModifiersMatchBlender evaluates every curve of the fmod fixtures, each shaped by F-curve modifiers alone, in frame ranges, at partial influence, muted or stacked, at the frames Blender evaluated them at, within 1e-5 or, for the large values a polynomial or a tangent reaches, 2e-5 of the value, as Blender works in single precision.
+func TestFModifiersMatchBlender(t *testing.T) {
+	type fmodGolden struct {
+		Blender string
+		Enums   map[string]map[string]int
+		Frames  []float64
+		Curves  map[string][]float64
+	}
+	want := map[string]map[string]int{
+		"type":      {"GENERATOR": fmodGenerator, "FNGENERATOR": fmodFunction, "ENVELOPE": fmodEnvelope, "CYCLES": fmodCycles, "NOISE": fmodNoise, "LIMITS": fmodLimits, "STEPPED": fmodStepped, "SMOOTH": fmodSmooth, "NULL": 0},
+		"generator": {"POLYNOMIAL": 0, "POLYNOMIAL_FACTORISED": 1},
+		"function":  {"SIN": fnSin, "COS": fnCos, "TAN": fnTan, "SQRT": fnSqrt, "LN": fnLn, "SINC": fnSinc},
+		"cycles":    {"NONE": cycleNone, "REPEAT": cycleRepeat, "REPEAT_OFFSET": cycleOffset, "MIRROR": cycleMirror},
+	}
+	goldens := goldenKinds[fmodGolden](t, "fmod_")
+	for _, name := range sortedKeys(goldens) {
+		g := goldens[name]
+		t.Run(name, func(t *testing.T) {
+			for enum, ids := range g.Enums {
+				for id, n := range ids {
+					if w, ok := want[enum][id]; !ok || w != n {
+						t.Errorf("%s %s is %d in Blender %s, %d here", enum, id, n, g.Blender, w)
+					}
+				}
+			}
+			o := findObject(t, readFixture(t, name), "Modded")
+			curves := map[string]*FCurve{}
+			for _, c := range o.Anim.Action.SlotFor(o.Anim.SlotHandle, "OB").Curves {
+				curves[c.Path] = c
+			}
+			if len(curves) != len(g.Curves) {
+				t.Errorf("%d curves, want %d", len(curves), len(g.Curves))
+			}
+			worst, worstAt := 0.0, ""
+			for _, path := range sortedKeys(g.Curves) {
+				c := curves[path]
+				if c == nil {
+					t.Errorf("curve %s missing", path)
+					continue
+				}
+				bad := 0
+				for i, f := range g.Frames {
+					want, got := g.Curves[path][i], c.Eval(f)
+					d := math.Abs(got - want)
+					if d > worst {
+						worst, worstAt = d, path
+					}
+					if d > max(1e-5, 2e-5*math.Abs(want)) && bad < 3 {
+						bad++
+						t.Errorf("%s at frame %g: %.6f, want %.6f", path, f, got, want)
+					}
+				}
+			}
+			t.Logf("largest error %.2g (%s) over %d curves", worst, worstAt, len(g.Curves))
+		})
+	}
+}
