@@ -81,8 +81,10 @@ func ParseMatSwapAlphaMode(raw string) (string, error) {
 // Only fields explicitly set (non-empty strings or Has* == true) modify targeted materials.
 // Explicit flags override values applied by Preset.
 type MatSwapOptions struct {
-	Slot                string
-	Preset              MatSwapPreset
+	Slot   string
+	Preset MatSwapPreset
+	// Library, when set, replaces each picked slot's material with a calibrated library material before Preset and the other overrides apply.
+	Library             *MatSwapLibrary
 	Color               string
 	Tint                string
 	Alpha               float64
@@ -108,6 +110,7 @@ type MatSwapOptions struct {
 // HasAnyOverride reports whether at least one preset or direct PBR override is configured.
 func (o MatSwapOptions) HasAnyOverride() bool {
 	return strings.TrimSpace(string(o.Preset)) != "" ||
+		o.Library != nil ||
 		strings.TrimSpace(o.Color) != "" ||
 		strings.TrimSpace(o.Tint) != "" ||
 		o.HasAlpha ||
@@ -146,11 +149,13 @@ type MatSwapSlotReport struct {
 
 // MatSwapReport summarizes a ListGLBMaterials or SwapGLBMaterials run.
 type MatSwapReport struct {
-	MaterialsTotal    int                 `json:"materialsTotal"`
-	MaterialsModified int                 `json:"materialsModified"`
-	Preset            string              `json:"preset,omitempty"`
-	SlotSelector      string              `json:"slotSelector,omitempty"`
-	Slots             []MatSwapSlotReport `json:"slots"`
+	MaterialsTotal    int    `json:"materialsTotal"`
+	MaterialsModified int    `json:"materialsModified"`
+	Preset            string `json:"preset,omitempty"`
+	// Library is the calibrated library material that replaced the picked slots.
+	Library      string              `json:"library,omitempty"`
+	SlotSelector string              `json:"slotSelector,omitempty"`
+	Slots        []MatSwapSlotReport `json:"slots"`
 	// MaterialsCreated counts the materials EnsureGLBMaterial added to a GLB that had none.
 	MaterialsCreated int `json:"materialsCreated,omitempty"`
 	// Variants lists the KHR_materials_variants entries a -variant run added.
@@ -308,6 +313,11 @@ func SwapGLBMaterials(glbBytes []byte, opts MatSwapOptions) ([]byte, MatSwapRepo
 			return nil, MatSwapReport{}, fmt.Errorf("matswap: update extensionsUsed: %w", err)
 		}
 	}
+	if opts.Library != nil {
+		if err := mswapListLibraryExtensions(c.doc, mats); err != nil {
+			return nil, MatSwapReport{}, fmt.Errorf("matswap: update extensionsUsed: %w", err)
+		}
+	}
 
 	outGLB, err := mswapPackGLB(c)
 	if err != nil {
@@ -370,6 +380,9 @@ func mswapApply(mats []map[string]json.RawMessage, opts MatSwapOptions) (MatSwap
 		Preset:         string(opts.Preset),
 		SlotSelector:   selector,
 		Slots:          make([]MatSwapSlotReport, 0, len(mats)),
+	}
+	if opts.Library != nil {
+		rep.Library = opts.Library.Name
 	}
 
 	usedEmissiveExt := false
@@ -748,6 +761,11 @@ func mswapApplyToMaterial(
 	explicitTint [3]float64,
 	explicitEmissive [3]float64,
 ) (bool, error) {
+	if opts.Library != nil {
+		if err := mswapReplaceWithLibrary(mat, opts.Library); err != nil {
+			return false, err
+		}
+	}
 	pbr := mswapReadPBR(mat)
 
 	baseColor := [4]float64{1, 1, 1, 1}
