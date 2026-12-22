@@ -4,7 +4,7 @@ import (
 	"image"
 	"image/color"
 	"math"
-	"strings"
+	"strconv"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 )
@@ -25,6 +25,10 @@ type texture struct {
 	srgb, data bool
 	// missing is set for an image that could not be loaded, which Cycles draws magenta.
 	missing bool
+	// opaque is set when every texel's alpha is one.
+	opaque bool
+	// tiles holds a tiled (UDIM) image's tiles by number, nil for any other image; the texture itself then holds no texels.
+	tiles map[int]*texture
 }
 
 // Image projections, interpolations and extensions as NodeTexImage stores them.
@@ -43,96 +47,109 @@ const (
 	extMirror = 3
 )
 
-// colorSpaceKind sorts a colour space name into how Cycles reads it: sRGB, scene linear or data, and whether kiln knows it.
-func colorSpaceKind(name string) (srgb, data, known bool) {
-	n := strings.ToLower(name)
-	switch {
-	case n == "srgb" || n == "srgb eotf" || n == "srgb 2.2":
-		return true, false, true
-	case strings.Contains(n, "non-color") || strings.Contains(n, "raw") || strings.Contains(n, "data"):
-		return false, true, true
-	case n == "linear" || n == "linear rec.709" || n == "linear rec.709 (srgb)" || n == "scene_linear":
-		return false, false, true
-	}
-	return true, false, false
-}
-
-// loadTexture converts img's decoded pixels as Cycles stores them; pix nil makes a missing image.
+// loadTexture converts img's decoded pixels as Cycles stores them; pix nil makes a missing image. A *blend.FloatImage keeps its values unclamped.
 func loadTexture(img *blend.Image, pix image.Image) *texture {
 	t := &texture{img: img}
 	if pix == nil || pix.Bounds().Empty() {
 		t.missing = true
 		return t
 	}
-	srgb, data, _ := colorSpaceKind(img.ColorSpace)
+	cs := colorSpaceOf(img.ColorSpace)
+	data, srgb := cs.data, cs.srgb
 	t.data = data
 	b := pix.Bounds()
 	t.w, t.h = b.Dx(), b.Dy()
 	t.px = make([]float32, t.w*t.h*4)
+	t.opaque = true
 	ignore := img.AlphaMode == "none"
 	// Cycles associates the alpha of an image stored straight, unless it reads the image as data or its alpha is channel packed or ignored.
 	associate := !data && img.AlphaMode == "straight"
-	deep := false
 	fl, _ := pix.(*FloatImage)
+	deep := false
 	switch pix.(type) {
 	case *image.NRGBA64, *image.RGBA64, *image.Gray16, *FloatImage:
 		deep = true
+	}
+	// Blender divides the alpha out of the bytes of an 8-bit image stored premultiplied before Cycles reads them, which Cycles still takes as premultiplied: it does not associate them, and divides the alpha out again where the node's Alpha is used. This was measured from Cycles bakes.
+	unpremul := !data && !deep && img.AlphaMode == "premul"
+	readByte := func(x, y int) (r, g, bl, a uint32) {
+		c := color.NRGBAModel.Convert(pix.At(b.Min.X+x, b.Min.Y+y)).(color.NRGBA)
+		r, g, bl, a = uint32(c.R), uint32(c.G), uint32(c.B), uint32(c.A)
+		if unpremul {
+			r, g, bl = unpremultiplyByte(r, a), unpremultiplyByte(g, a), unpremultiplyByte(bl, a)
+		}
+		return r, g, bl, a
+	}
+	// A space Cycles converts on load is converted from straight values before the alpha is associated: Cycles associates first and unassociates around the conversion, which comes to the same.
+	conv := cs.convert
+	if data {
+		conv = nil
 	}
 	for y := range t.h {
 		row := (t.h - 1 - y) * t.w * 4
 		for x := range t.w {
 			o := row + x*4
-			if !deep {
-				c := color.NRGBAModel.Convert(pix.At(b.Min.X+x, b.Min.Y+y)).(color.NRGBA)
-				r, g, bl, a := uint32(c.R), uint32(c.G), uint32(c.B), uint32(c.A)
+			if !deep && conv == nil {
+				r, g, bl, a := readByte(x, y)
 				if associate {
 					r, g, bl = r*a/255, g*a/255, bl*a/255
 				}
 				if ignore {
 					a = 255
 				}
+				t.opaque = t.opaque && a == 255
 				t.px[o], t.px[o+1], t.px[o+2], t.px[o+3] = float32(r)/255, float32(g)/255, float32(bl)/255, float32(a)/255
 				continue
 			}
 			var v [4]float32
-			if fl != nil {
+			switch {
+			case fl != nil:
 				copy(v[:], fl.Pix[(y*fl.W+x)*4:])
-			} else {
+			case deep:
 				c := color.NRGBA64Model.Convert(pix.At(b.Min.X+x, b.Min.Y+y)).(color.NRGBA64)
 				v = [4]float32{float32(c.R) / 65535, float32(c.G) / 65535, float32(c.B) / 65535, float32(c.A) / 65535}
+			default:
+				r, g, bl, a := readByte(x, y)
+				v = [4]float32{float32(r) / 255, float32(g) / 255, float32(bl) / 255, float32(a) / 255}
 			}
-			if srgb && !data {
+			switch {
+			case conv != nil && img.AlphaMode == "premul" && v[3] > 0 && v[3] != 1:
+				// Stored associated, the colour is converted unassociated and associated again.
+				rgb := conv([3]float32{v[0] / v[3], v[1] / v[3], v[2] / v[3]})
+				v[0], v[1], v[2] = rgb[0]*v[3], rgb[1]*v[3], rgb[2]*v[3]
+			case conv != nil:
+				rgb := conv([3]float32{v[0], v[1], v[2]})
+				v[0], v[1], v[2] = rgb[0], rgb[1], rgb[2]
+			case srgb && !data:
 				v[0], v[1], v[2] = srgbToLinear(v[0]), srgbToLinear(v[1]), srgbToLinear(v[2])
 			}
 			if ignore {
 				v[3] = 1
 			}
+			t.opaque = t.opaque && v[3] == 1
 			if !data && img.AlphaMode != "channel_packed" && img.AlphaMode != "premul" {
 				v[0], v[1], v[2] = v[0]*v[3], v[1]*v[3], v[2]*v[3]
 			}
 			copy(t.px[o:o+4], v[:])
 		}
 	}
-	t.srgb = srgb && !data && !deep
+	t.srgb = srgb && !data && !deep && conv == nil
 	return t
 }
 
-// FloatImage is an image of floating-point RGBA, top row first, as an HDR or OpenEXR file decodes; Options.Image returns one for such a file, which Cycles keeps in float. At clamps it to 16 bits for code that reads it as an ordinary image.
-type FloatImage struct {
-	W, H int
-	Pix  []float32
+// unpremultiplyByte divides alpha a out of the byte c, rounding to the nearest byte within 255: a colour where the alpha is zero comes out full.
+func unpremultiplyByte(c, a uint32) uint32 {
+	switch {
+	case a == 0 && c == 0:
+		return 0
+	case a == 0:
+		return 255
+	}
+	return min((c*255+a/2)/a, 255)
 }
 
-func (f *FloatImage) ColorModel() color.Model { return color.NRGBA64Model }
-func (f *FloatImage) Bounds() image.Rectangle { return image.Rect(0, 0, f.W, f.H) }
-func (f *FloatImage) At(x, y int) color.Color {
-	if !(image.Point{X: x, Y: y}.In(f.Bounds())) {
-		return color.NRGBA64{}
-	}
-	q := func(v float32) uint16 { return uint16(min(max(v, 0), 1)*65535 + 0.5) }
-	p := f.Pix[(y*f.W+x)*4:]
-	return color.NRGBA64{R: q(p[0]), G: q(p[1]), B: q(p[2]), A: q(p[3])}
-}
+// FloatImage is an image of floating-point RGBA, top row first; Options.Image returns one for an HDR or OpenEXR file.
+type FloatImage = blend.FloatImage
 
 func (t *texture) texel(x, y int) [4]float32 {
 	o := (y*t.w + x) * 4
@@ -262,8 +279,16 @@ func cubicWeights(t float32) [4]float32 {
 	}
 }
 
-// lookup is Cycles' svm_image_texture: the filtered value, its alpha unassociated when the node's Alpha is used, then decoded from sRGB.
+// lookup is Cycles' svm_image_texture: the filtered value, its alpha unassociated when the node's Alpha is used, then decoded from sRGB. A tiled image samples the tile whose square holds u, v, at u, v within it, or draws magenta where it has no tile, as Cycles' kernel_image_udim_map picks it: by the coordinates' whole parts, cut towards zero, within ten tiles across.
 func (t *texture) lookup(u, v float32, interp, ext int, unassociate bool) [4]float32 {
+	if t.tiles != nil {
+		tx, ty := int(u), int(v)
+		tile := t.tiles[1001+10*ty+tx]
+		if tx < 0 || ty < 0 || tx >= 10 || tile == nil {
+			return [4]float32{1, 0, 1, 1}
+		}
+		return tile.lookup(u-float32(tx), v-float32(ty), interp, ext, unassociate)
+	}
 	r := t.sample(u, v, interp, ext)
 	if unassociate && r[3] != 1 && r[3] != 0 {
 		r[0], r[1], r[2] = r[0]/r[3], r[1]/r[3], r[2]/r[3]
@@ -339,36 +364,89 @@ func boxWeights(n vec, blend float32) vec {
 	return w
 }
 
-// texture returns the node's image as Cycles samples it, loading each image once per compile; nil when the node has no image.
+// texture returns the node's image as Cycles samples it, loading each picture once per compile; nil when the node has no image. A sequence gives the frame its image user shows at the scene's frame; a tiled image a texture of its tiles.
 func (c *compiler) texture(x *nc) *texture {
-	iv := x.n.v.Get("id")
-	if !iv.Valid() {
-		return nil
-	}
-	if t := c.textures[iv.Block()]; t != nil {
+	if t, ok := c.textures[x.n]; ok {
 		return t
 	}
+	iv := x.n.v.Get("id")
+	if !iv.Valid() {
+		c.textures[x.n] = nil
+		return nil
+	}
 	img, why := blend.ReadImage(iv)
+	if img == nil {
+		c.once("texture", "img:"+iv.IDName(), "the image %s cannot be read: %s; it draws magenta, as Cycles draws an image it cannot load", iv.IDName(), why)
+		img = &blend.Image{Name: iv.IDName(), ColorSpace: "sRGB", AlphaMode: "straight"}
+	}
+	if img.Source == "sequence" {
+		img = c.sequenceFrame(img, x.n.v.Get("storage").Sub("iuser"))
+	}
+	var t *texture
+	if img.Source == "tiled" {
+		t = &texture{img: img, tiles: map[int]*texture{}, opaque: true, data: colorSpaceOf(img.ColorSpace).data}
+		for _, n := range img.Tiles {
+			ti := img.TileImage(n)
+			if ti == nil {
+				c.once("texture", "img:"+img.Name+"#"+strconv.Itoa(n), "tile %d of the image %s has no file or packed data; it draws magenta, as Cycles draws a tile it cannot load", n, img.Name)
+				continue
+			}
+			tt := c.picture(ti)
+			t.tiles[n] = tt
+			t.opaque = t.opaque && tt.opaque
+		}
+	} else {
+		t = c.picture(img)
+	}
+	c.textures[x.n] = t
+	return t
+}
+
+// picture loads one picture: a file, a frame of a sequence, a tile or a generated image, once per compile.
+func (c *compiler) picture(img *blend.Image) *texture {
+	key := img.Key()
+	for _, t := range c.p.images {
+		if t.img.Key() == key {
+			return t
+		}
+	}
 	var pix image.Image
 	switch {
-	case img == nil:
-		c.once("texture", "img:"+iv.IDName(), "the image %s cannot be read: %s; Cycles draws it magenta", iv.IDName(), why)
-		img = &blend.Image{Name: iv.IDName(), ColorSpace: "sRGB", AlphaMode: "straight"}
-	case c.opts.Image == nil:
+	case img.Generated != nil:
+		g := img.Generated
+		if pix = g.Pixels(); pix == nil {
+			c.once("texture", "img:"+key, "the generated image %s is %dx%d, too large to draw; it draws magenta", img.Name, g.Width, g.Height)
+		} else if g.Kind == "color_grid" {
+			c.once("texture", "img:"+key, "the generated colour grid %s is drawn without the letter and number Blender writes in each square", img.Name)
+		}
+	case img.Block() == nil || c.opts.Image == nil:
 	default:
 		var err error
 		pix, err = c.opts.Image(img)
 		if err != nil {
-			c.once("texture", "img:"+img.Name, "the image %s cannot be loaded: %v; Cycles draws it magenta", img.Name, err)
+			c.once("texture", "img:"+key, "the image %s cannot be loaded: %v; Cycles draws it magenta", img.Name, err)
 		}
 	}
-	if _, _, known := colorSpaceKind(img.ColorSpace); !known && pix != nil {
-		c.once("texture", "cs:"+img.Name, "the image %s is in the colour space %q, which is read as sRGB", img.Name, img.ColorSpace)
+	if cs := colorSpaceOf(img.ColorSpace); !cs.known && pix != nil {
+		c.once("texture", "cs:"+img.ColorSpace, "the image %s is in the colour space %q, which is read as sRGB", img.Name, img.ColorSpace)
 	}
 	t := loadTexture(img, pix)
-	c.textures[iv.Block()] = t
 	c.p.images = append(c.p.images, t)
 	return t
+}
+
+// sequenceFrame returns the frame of the image sequence img that the image user iuser shows at the scene's frame, reporting when the sequence plays other frames over the scene's frame range, since glTF has no animated textures.
+func (c *compiler) sequenceFrame(img *blend.Image, iuser blend.Value) *blend.Image {
+	f := blend.SequenceFrame(iuser, c.opts.Frame)
+	lo, hi := f, f
+	for s := c.opts.FrameStart; s <= c.opts.FrameEnd && s-c.opts.FrameStart < 100000; s++ {
+		g := blend.SequenceFrame(iuser, s)
+		lo, hi = min(lo, g), max(hi, g)
+	}
+	if lo != hi {
+		c.once("texture", "seq:"+img.Name+":"+strconv.Itoa(f), "the image sequence %s plays its frames %d to %d over the scene's frames %d to %d; glTF has no animated textures, so its frame %d, which the scene's current frame %d shows, is used", img.Name, lo, hi, c.opts.FrameStart, c.opts.FrameEnd, f, c.opts.Frame)
+	}
+	return img.FrameImage(f)
 }
 
 func imageTexture(x *nc) {

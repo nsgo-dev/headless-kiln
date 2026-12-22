@@ -168,7 +168,7 @@ func DisplaceMesh(surf Surface, shaders []*Shader) *Displaced {
 		}
 		sl := surf
 		sl.Slot, sl.Slots = slot, nSlots
-		sf := prepare(&sl, sh.p)
+		sf := prepare(&sl, sh.p, 0)
 		prepared[slot] = sf
 		steps[slot] = sh.c.heightSteps(sh.p.displace)
 		for ti, t := range sf.tris {

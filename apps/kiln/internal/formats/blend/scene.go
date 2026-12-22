@@ -29,6 +29,8 @@ type Scene struct {
 	World *World
 	// Actions lists every action an object or shape keys of the scene play, actively or in the NLA, each once.
 	Actions []*Action
+	// WorkingSpace is the colour space of the file's colours and of Cycles' shading, Linear Rec.709 unless the file sets another (Blender 5.0 and later).
+	WorkingSpace string
 	// Warnings names what the file holds that Read left out, each with the object or data it belongs to.
 	Warnings []Warning
 	// Value views the scene's struct, for its custom properties and what Read does not take out.
@@ -284,10 +286,18 @@ func (f *File) SceneOptions(opts Options) (*Scene, error) {
 	r := &reader{f: f, sc: &Scene{Version: f.Version}, objects: map[*Block]*Object{}, meshes: map[*Block]*Mesh{}, mats: map[*Block]*Material{}, images: map[*Block]*Image{}, arms: map[*Block]*Armature{}, actions: map[*Block]*Action{}, cols: map[*Block]*Collection{}, seen: map[string]bool{}, open: opts.Open, fonts: map[*Block]*blendtext.Font{}, libs: map[string]*File{}, libIDs: map[*File]map[string]*Block{}, linking: map[*Block]bool{}}
 	r.link(f, "")
 	var scene Value
+	r.sc.WorkingSpace = "Linear Rec.709"
 	for _, b := range f.BlocksByCode("GLOB") {
-		if s := f.View(b).Get("curscene"); s.Valid() {
+		g := f.View(b)
+		if s := g.Get("curscene"); s.Valid() {
 			scene = s
 		}
+		if ws := g.String("colorspace_scene_linear_name"); ws != "" {
+			r.sc.WorkingSpace = ws
+		}
+	}
+	if r.sc.WorkingSpace != "Linear Rec.709" {
+		r.warn("color_space", r.sc.WorkingSpace, "the file's working colour space is %s; kiln reads its colours as Linear Rec.709, the space glTF takes them in", r.sc.WorkingSpace)
 	}
 	if !scene.Valid() {
 		if scs := f.BlocksByCode(IDCode("SC")); len(scs) > 0 {
