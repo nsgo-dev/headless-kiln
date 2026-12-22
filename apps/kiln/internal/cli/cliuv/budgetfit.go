@@ -46,7 +46,7 @@ var BudgetfitCommand = &cliassemble2.Command{
 	Define:  defineBudgetFit,
 }
 
-// Budget metrics, named as kiln glbbudget names its violations.
+// Budget metrics, named as authorglb.CheckGLBBudget names its violations.
 const (
 	BfFile       = "file_bytes"
 	bfVRAM       = "total_vram_bytes"
@@ -75,7 +75,7 @@ const bfMorphThreshold = 1e-4
 // bfMinDecimateRatio is the smallest fraction of its triangles one decimation keeps; another pass may go further.
 const bfMinDecimateRatio = 0.05
 
-// budgetfitMetrics is what kiln glbbudget measures of a GLB, as budgetfit reports it before and after each step.
+// budgetfitMetrics is what authorglb.MeasureGLBBudget measures of a GLB, as budgetfit reports it before and after each step.
 type budgetfitMetrics struct {
 	FileBytes     int64 `json:"fileBytes"`
 	VRAMBytes     int64 `json:"vramBytes"`
@@ -137,7 +137,7 @@ type budgetfitResult struct {
 	Quality  *BudgetfitQuality        `json:"quality,omitempty"`
 }
 
-// budgetfitLimitsDoc is one profile's entry in a -budget file; a field left out keeps the profile's limit.
+// budgetfitLimitsDoc is one profile's entry in a -budget-file; a field left out keeps the profile's limit.
 type budgetfitLimitsDoc = glbrules.BudgetLimits
 
 func defineBudgetFit(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
@@ -149,8 +149,10 @@ func defineBudgetFit(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		asJSON     bool
 		qflags     bfQualityFlags
 	)
-	fs.StringVar(&profileStr, "profile", "", "comma-separated platform `profiles` to fit: "+scenepreflight.PlatformProfileNames()+", or a profile the -budget file defines")
-	fs.StringVar(&budgetFile, "budget", "", "YAML `file` mapping profile names to limits (maxTriangles, maxDrawCalls, maxMaterials, maxBones, maxInfluences, maxTextureDim, maxFileMB, maxVramMB) that override a platform profile's, or define a new profile whose other limits are unchecked")
+	fs.StringVar(&profileStr, "profile", "", "comma-separated platform `profiles` to fit: "+scenepreflight.PlatformProfileNames()+", the per-asset budgets kiln check -budget holds a model to, or a profile the -budget-file defines")
+	var oldBudget string
+	fs.StringVar(&oldBudget, "budget", "", "the limits `file`, now -budget-file; -budget names a platform preset on kiln check, so budgetfit takes its platforms with -profile")
+	fs.StringVar(&budgetFile, "budget-file", "", "YAML `file` mapping profile names to limits (maxTriangles, maxDrawCalls, maxMaterials, maxBones, maxInfluences, maxTextureDim, maxFileMB, maxVramMB) that override a platform profile's, or define a new profile whose other limits are unchecked")
 	fs.StringVar(&outDir, "out-dir", "", "`directory` for <stem>.<profile>.glb and its <stem>.<profile>.json report")
 	fs.IntVar(&maxPasses, "max-passes", 4, "most `passes` through the reduction steps per profile")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -163,6 +165,9 @@ func defineBudgetFit(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		inPath := args[0]
 		if !strings.EqualFold(filepath.Ext(inPath), ".glb") {
 			return clicore.Usagef("budgetfit input %q must end with .glb", inPath)
+		}
+		if oldBudget != "" {
+			return clicore.Usagef("-budget %s: pass the limits file as -budget-file %s; budgetfit takes its platform profiles with -profile", oldBudget, oldBudget)
 		}
 		if strings.TrimSpace(outDir) == "" {
 			return clicore.Usagef("budgetfit requires -out-dir <dir>")
@@ -256,7 +261,7 @@ func defineBudgetFit(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 	}
 }
 
-// readBudgetFitFile reads the -budget file, if any: limits by profile name.
+// readBudgetFitFile reads the -budget-file, if any: limits by profile name.
 func readBudgetFitFile(path string) (map[string]budgetfitLimitsDoc, error) {
 	if strings.TrimSpace(path) == "" {
 		return nil, nil
@@ -267,19 +272,19 @@ func readBudgetFitFile(path string) (map[string]budgetfitLimitsDoc, error) {
 	}
 	out, err := glbrules.ParseBudgetFile(raw)
 	if err != nil {
-		return nil, clicore.Usagef("-budget %s: %v", path, err)
+		return nil, clicore.Usagef("-budget-file %s: %v", path, err)
 	}
 	return out, nil
 }
 
-// budgetFitLimits returns the limits of the profile name: a platform profile's, with what the -budget file sets for it over them, or only what the file sets.
+// budgetFitLimits returns the limits of the profile name: a platform profile's, with what the -budget-file sets for it over them, or only what the file sets.
 func budgetFitLimits(name string, overrides map[string]budgetfitLimitsDoc) (authorglb.GLBBudgetLimits, error) {
 	var l authorglb.GLBBudgetLimits
 	o, inFile := overrides[name]
 	if p, err := authorglb.ParseGLBBudgetProfile(name); err == nil {
 		l = authorglb.GLBBudgetLimitsForProfile(p)
 	} else if !inFile {
-		return l, fmt.Errorf("unknown profile %q (want %s, or a profile the -budget file defines)", name, scenepreflight.PlatformProfileNames())
+		return l, fmt.Errorf("unknown profile %q (want %s, or a profile the -budget-file defines)", name, scenepreflight.PlatformProfileNames())
 	}
 	ints := []struct {
 		v   *int
@@ -584,7 +589,7 @@ func (f *budgetFitter) textures(pass int) error {
 	return f.Apply(pass, BfStepTextures, why, fmt.Sprintf("longest side %dpx -> %dpx", f.rep.MaxTextureDim, size), out)
 }
 
-// bfTexVRAM is the VRAM kiln glbbudget counts for a w x h image: mipmapped RGBA8.
+// bfTexVRAM is the VRAM authorglb.MeasureGLBBudget counts for a w x h image: mipmapped RGBA8.
 func bfTexVRAM(w, h int) int64 { return int64(w) * int64(h) * 4 * 4 / 3 }
 
 // bfScaled is the size of a w x h image whose longer side is at most s, keeping its aspect ratio, as scene.CompactGLBTextures scales it.

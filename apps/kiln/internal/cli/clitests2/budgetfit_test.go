@@ -409,7 +409,7 @@ func TestBudgetFitTextures(t *testing.T) {
 	if err := os.WriteFile(budget, []byte("lowvram:\n  maxVramMB: 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	doc := runBudgetFit(t, clicore.ExitOK, in, "-profile", "mobile,lowvram", "-budget", budget, "-out-dir", dir)
+	doc := runBudgetFit(t, clicore.ExitOK, in, "-profile", "mobile,lowvram", "-budget-file", budget, "-out-dir", dir)
 	// Mobile caps texture size at 1024px, which also fits its VRAM; 1 MiB of VRAM takes 256px, the largest power of two whose mip chain fits.
 	for i, want := range []int{1024, 256} {
 		p := doc.Profiles[i]
@@ -447,7 +447,7 @@ func TestBudgetFitUnreachable(t *testing.T) {
 	if err := os.WriteFile(budget, []byte("tiny:\n  maxFileMB: 0.0005\n  maxTriangles: 400\nmobile:\n  maxBones: 3\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	doc := runBudgetFit(t, clicore.ExitFailed, in, "-profile", "tiny,mobile", "-budget", budget, "-out-dir", dir, "-max-passes", "2")
+	doc := runBudgetFit(t, clicore.ExitFailed, in, "-profile", "tiny,mobile", "-budget-file", budget, "-out-dir", dir, "-max-passes", "2")
 	if doc.OK || !strings.Contains(doc.Error, "tiny still over budget") || strings.Contains(doc.Error, "mobile still") {
 		t.Fatalf("error = %q, want tiny alone over budget", doc.Error)
 	}
@@ -490,6 +490,11 @@ func TestBudgetFitUsage(t *testing.T) {
 			t.Errorf("budgetfit %v exit %d, want %d (%s)", args, code, clicore.ExitUsage, stderr.String())
 		}
 	}
+	// The limits file was -budget, which kiln check uses for a platform preset; it fails with the flag that took its place.
+	var stdout, stderr bytes.Buffer
+	if code := cliassetgraph.Run([]string{"budgetfit", in, "-profile", "mobile", "-budget", "limits.yaml", "-out-dir", dir}, nil, &stdout, &stderr); code != clicore.ExitUsage || !strings.Contains(stderr.String(), "-budget-file limits.yaml") {
+		t.Errorf("budgetfit -budget <file>: exit %d, stderr %q; want a usage error naming -budget-file", code, stderr.String())
+	}
 }
 
 func TestBudgetFitMorphPrune(t *testing.T) {
@@ -504,7 +509,7 @@ func TestBudgetFitMorphPrune(t *testing.T) {
 	if err := os.WriteFile(budget, fmt.Appendf(nil, "tight:\n  maxVramMB: %.12f\n", float64(rep.TotalVRAMBytes-1)/(1024*1024)), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	doc := runBudgetFit(t, clicore.ExitOK, in, "-profile", "tight", "-budget", budget, "-out-dir", dir)
+	doc := runBudgetFit(t, clicore.ExitOK, in, "-profile", "tight", "-budget-file", budget, "-out-dir", dir)
 	p := doc.Profiles[0]
 	if !p.Passed || !slices.Equal(budgetFitStepNames(p), []string{cliuv.BfStepMorphs}) || !strings.Contains(p.Steps[0].Detail, "tiny") {
 		t.Fatalf("tight = %+v, want one morph-prune step removing tiny", p)
