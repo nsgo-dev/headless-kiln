@@ -14,7 +14,6 @@ var Commands = []*clikit.Command{
 	MeshpinballCommand,
 	MeshpinballpropCommand,
 	MeshpingpongCommand,
-	MeshpipeCommand,
 	MeshpipeorganCommand,
 	MeshpirateshipCommand,
 	MeshpitstopCommand,
