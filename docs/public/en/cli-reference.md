@@ -6147,12 +6147,10 @@ kiln ecosystem [flags] <terrain.glb>
 
 ## kiln shrinkwrap
 
-Wrap a source mesh onto a target surface using a Blender-style Shrinkwrap modifier (nearest, project, outside, inside) with BVH acceleration, offset, blend and normal transfer.
-
-Preferred over `kiln meshshrinkwrap`.
+Wrap a source mesh onto a target surface using a Blender-style Shrinkwrap modifier (nearest, project, outside, inside) with BVH acceleration, offset, blend and normal transfer, or drape it onto a terrain heightmap.
 
 ```sh
-kiln shrinkwrap [flags] <source.glb> <target.glb>
+kiln shrinkwrap [flags] <source.glb> <target.glb|heightmap.png|.r16|.raw|.r32|.hgt|.asc|.tif|.exr>
 ```
 
 | Flag | Default | Description |
@@ -6162,12 +6160,16 @@ kiln shrinkwrap [flags] <source.glb> <target.glb>
 | `-both-sides` |  | in -mode project, cast rays in both +axis and -axis directions and keep the nearest hit |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-hard-angle degrees` | `45` | dihedral crease angle threshold in degrees (0-180) for -recalc-normals |
+| `-heightmap-res C` |  | heightmap target: samples C or \`CxR\` of a .r16, .raw or .r32 file that is not square |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-dist metres` |  | maximum snap or projection distance in metres (0 = unlimited) |
 | `-mode mode` | `nearest` | wrap mode: nearest, project, outside or inside |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<source>-shrinkwrap.glb) |
 | `-offset metres` | `0.002` | surface standoff distance in metres along the target normal (positive = outward) |
+| `-preserve-height` |  | keep each vertex's height above the source's lowest point so 3D objects drape without flattening (-mode project along a fixed -axis, or a heightmap target) |
 | `-recalc-normals` |  | recompute smooth/creased normals and tangents after wrapping |
+| `-terrain-height metres` | `1` | heightmap target: elevation in metres of the heightmap's full value (default the relief of a metric elevation file) |
+| `-terrain-size metres` |  | heightmap target: world XZ extent in metres, centred on the origin (0 fits the source's XZ bounds, or the footprint of a metric elevation file) |
 | `-transfer-normals` |  | blend/copy target surface normals at hit points onto wrapped vertices |
 
 ## kiln wrap
@@ -6663,8 +6665,6 @@ kiln solidify [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 Smooth meshes with Blender-style Taubin, Laplacian, or HC volume-preserving filters, or sharpen their detail, without shrinking silhouettes or cracking UV seams.
 
-Preferred over `kiln meshrelax`.
-
 ```sh
 kiln smooth [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 ```
@@ -6679,17 +6679,16 @@ kiln smooth [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-hard-angle degrees` | `60` | crease angle threshold in degrees (0-180) when recalculating normals |
 | `-iterations iterations` | `5` | smoothing iterations (1-200) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode algorithm` | `taubin` | smoothing algorithm: taubin (volume-preserving lambda/mu), laplacian (cotangent-weighted), hc (Vollmer-Mencl-Muller corrective smooth), or sharpen (the inverse: exaggerate detail away from a Taubin low-pass by -factor) |
+| `-mode algorithm` | `taubin` | smoothing algorithm: taubin (volume-preserving lambda/mu), laplacian (cotangent-weighted unless -weight uniform), hc (Vollmer-Mencl-Muller corrective smooth), or sharpen (the inverse: exaggerate detail away from a Taubin low-pass by -factor) |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-smooth.glb) |
 | `-pin-boundaries` | `true` | lock open mesh boundary vertices so tile borders and hems stay exact |
 | `-preserve-volume` |  | apply global post-pass volume restoration scaling around centroid for closed shells |
 | `-recalc-normals` | `true` | recompute smooth/hard-angle unit normals and glTF tangents after smoothing |
+| `-weight weights` | `cotangent` | neighbour weights for -mode laplacian: cotangent (keeps triangles in place along the surface) or uniform (umbrella average that also evens out triangle sizes) |
 
 ## kiln displace
 
 Displace mesh vertices with procedural 3D noise (fbm, ridged, voronoi, wave, cellular) or a PNG heightmap texture while keeping UV seams watertight.
-
-Preferred over `kiln meshdisplace` and `kiln meshnoise`.
 
 ```sh
 kiln displace [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
@@ -6697,21 +6696,25 @@ kiln displace [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-channel channel` | `luma` | -texture heightmap channel: luma, r, g, b or a |
 | `-direction direction` | `normal` | displacement direction: normal, x, y, z or radial |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-hard-angle degrees` | `60` | dihedral crease angle threshold in degrees (0-180) for -recalc-normals |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-midlevel value` | `0.5` | neutral height value in \[0, 1\] producing zero displacement (\< carves inward, > pushes outward) |
-| `-noise mode` | `fbm` | procedural 3D noise mode: fbm, ridged, voronoi, wave or cellular |
+| `-noise mode` | `fbm` | procedural 3D noise mode: fbm, ridged, voronoi, wave, cellular or turbulence |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-displace.glb) |
 | `-octaves count` | `4` | octave count for procedural 3D noise (1-16) |
+| `-pin-bottom` |  | keep the base on the ground: ramp displacement in over the lowest -pin-margin of the height and move no vertex below the lowest Y |
 | `-pin-boundaries` |  | keep open mesh boundary edges fixed at their original positions |
+| `-pin-margin fraction` | `0.15` | height fraction (0.01-0.5) of the -pin-bottom ramp |
 | `-recalc-normals` | `true` | recompute unit normals and glTF tangents after displacement |
 | `-scale frequency` | `2` | spatial frequency for procedural 3D noise (> 0) |
 | `-seed seed` | `1` | deterministic seed for procedural 3D noise |
 | `-strength metres` | `0.1` | displacement amplitude in metres |
 | `-texture file` |  | external PNG heightmap file sampled in UV space (TEXCOORD\_0, Rec.709 luminance); mutually exclusive with -noise |
 | `-uv-scale scale` | `1` | UV tiling scale for -texture heightmap sampling (> 0) |
+| `-wrap` | `true` | tile the -texture heightmap across UVs outside \[0, 1\] (false clamps them to its edges) |
 
 ## kiln farm
 
@@ -7125,8 +7128,6 @@ kiln wnormals [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 Project or morph meshes toward a sphere, cylinder, or cuboid with Blender-style factor, radius, limit-radius, and axis controls.
 
-Preferred over `kiln meshspherize`.
-
 ```sh
 kiln cast [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 ```
@@ -7135,7 +7136,7 @@ kiln cast [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | --- | --- | --- |
 | `-axes xyz` | `xyz` | subset of xyz axes to allow vertex deformation along |
 | `-axis axis` | `y` | cylinder axis for -shape cylinder: x, y, or z |
-| `-center x,y,z` |  | optional x,y,z cast center override in metres (default mesh bounding-box center) |
+| `-center center` | `bounds` | cast center: bounds (the mesh bounding-box centre), centroid (the mean of its distinct vertex positions), origin, or an x,y,z point in metres |
 | `-factor factor` | `0.5` | blend factor toward target shape (supports negative and >1 overshoot values) |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-hard-angle degrees` | `60` | crease angle threshold in degrees (0-180) when recalculating normals |
@@ -7169,9 +7170,7 @@ kiln coral [flags]
 
 ## kiln wave
 
-Deform meshes with a Blender-style Wave modifier (radial ripples, linear swells, or steepened Gerstner ocean waves) while keeping UV seams watertight.
-
-Preferred over `kiln meshwave`.
+Deform meshes with a Blender-style Wave modifier (radial ripples, linear swells, steepened Gerstner ocean waves, or crossed waves) while keeping UV seams watertight.
 
 ```sh
 kiln wave [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
@@ -7182,13 +7181,13 @@ kiln wave [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-amplitude metres` | `0.15` | peak wave height in metres |
 | `-axis axis` | `y` | displacement axis: y, x, z or normal |
 | `-damping rate` |  | exponential distance decay rate (>= 0, exp(-damping\*d)) |
-| `-dir direction` | `+x` | travel direction for linear and gerstner modes (+x, -x, z, -z, xz or x,y,z) |
+| `-dir direction` | `+x` | travel direction for linear, gerstner and crossed modes (+x, -x, z, -z, xz or x,y,z) |
 | `-dir-angle angle` |  | travel angle in degrees within the plane perpendicular to -axis (overrides -dir) |
 | `-falloff-radius radius` |  | smoothstep cutoff radius in metres (>= 0, 0 = unlimited) |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-hard-angle degrees` | `60` | dihedral crease angle threshold in degrees (0-180) for -recalc-normals |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `radial` | wave propagation mode: radial, linear or gerstner |
+| `-mode mode` | `radial` | wave propagation mode: radial, linear, gerstner or crossed (two linear waves at right angles) |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-wave.glb) |
 | `-origin x,y,z` |  | optional wave source x,y,z in metres (default mesh bounding-box center) |
 | `-phase radians` |  | phase offset in radians for stepping wave frames |
@@ -7370,9 +7369,7 @@ kiln starship [flags]
 
 ## kiln bend
 
-Deform meshes with a Blender Simple Deform modifier (bend, twist, taper, or stretch) with axis limits, axis locks, and normal recomputation.
-
-Preferred over `kiln meshbend`, `kiln meshtaper` and `kiln meshtwist`.
+Deform meshes with a Blender Simple Deform modifier (bend, twist, taper, or stretch) with axis limits, axis locks, progression curves, and normal recomputation.
 
 ```sh
 kiln bend [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
@@ -7382,6 +7379,8 @@ kiln bend [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | --- | --- | --- |
 | `-angle angle` | `45` | total bend or twist angle in degrees (used by bend and twist) |
 | `-axis axis` | `y` | primary deformation axis: y, x or z |
+| `-bend-axis axis` |  | transverse axis the mesh curves toward in -mode bend: x, y or z, other than -axis (default x, or y for -axis x) |
+| `-curve curve` | `linear` | progression curve of -mode twist and taper along the span: linear, smooth, quadratic or bulge |
 | `-factor factor` | `0.5` | deformation factor (used by taper and stretch) |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-hard-angle degrees` | `60` | dihedral crease angle threshold in degrees (0-180) for -recalc-normals |
@@ -7392,6 +7391,7 @@ kiln bend [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-lock-z` |  | lock Z-axis scaling during taper and stretch |
 | `-mode mode` | `bend` | Simple Deform mode: bend, twist, taper or stretch |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-bend.glb) |
+| `-pivot centre` | `center` | transverse centre to bend, twist and scale around: center (bounding box) or origin (world) |
 | `-recalc-normals` | `true` | recompute unit normals and glTF tangents after deformation |
 
 ## kiln animmirror
@@ -9722,8 +9722,6 @@ kiln loopcut [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 Deform a model with a fitted u,v,w control-point lattice (Blender Lattice modifier).
 
-Preferred over `kiln meshlattice`.
-
 ```sh
 kiln lattice [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 ```
@@ -9731,16 +9729,24 @@ kiln lattice [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-axis axis` | `y` | preset long axis: x, y or z |
+| `-back-scale-y scale` | `1` | cage: height scale above the box bottom of the back (min z) corners (> 0) |
+| `-bottom-scale-x scale` | `1` | cage: X scale of the bottom 4 lattice box corners about its centre (> 0) |
+| `-bottom-scale-z scale` | `1` | cage: Z scale of the bottom 4 lattice box corners about its centre (> 0) |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
+| `-front-scale-y scale` | `1` | cage: height scale above the box bottom of the front (max z) corners (> 0) |
 | `-group substrings` |  | deform only objects whose object or node name contains one of these comma-separated substrings; the lattice fits them alone |
-| `-interp interpolation` | `bspline` | interpolation between control points: linear, cardinal, catmull-rom or bspline |
+| `-interp interpolation` | `bspline` | interpolation between control points: linear, smooth (smoothstep), cardinal, catmull-rom or bspline |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-lattice.glb) |
 | `-points i,j,k:dx,dy,dz;...` |  | control point offsets in metres as i,j,k:dx,dy,dz;..., added to the preset |
 | `-points-file file` |  | JSON file with an array of {"i","j","k","offset":\[dx,dy,dz\]} control point offsets |
-| `-preset displacement` | `none` | procedural control-point displacement: none, bulge, pinch, taper or twist |
+| `-preset displacement` | `none` | procedural control-point displacement: none, bulge, pinch, taper or twist along -axis, or the cage presets cartoon-lean, keystone, wedge, squash-stretch or perspective |
 | `-res u,v,w` | `2,2,2` | control points along x,y,z as u,v,w, each 1-64 |
-| `-strength strength` | `0.5` | preset strength in \[-10, 10\]; for twist, the far end's turn in half turns |
+| `-strength strength` | `0.5` | preset and cage strength in \[-10, 10\]; for twist, the far end's turn in half turns |
+| `-top-scale-x scale` | `1` | cage: X scale of the top 4 lattice box corners about its centre (> 0) |
+| `-top-scale-z scale` | `1` | cage: Z scale of the top 4 lattice box corners about its centre (> 0) |
+| `-top-shift-x offset` |  | cage: X offset in metres of the top 4 lattice box corners |
+| `-top-shift-z offset` |  | cage: Z offset in metres of the top 4 lattice box corners |
 
 ## kiln unsubdiv
 

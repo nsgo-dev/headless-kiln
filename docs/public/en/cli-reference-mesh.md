@@ -320,71 +320,6 @@ kiln meshinflate [flags] <input.glb>
 | `-o file` |  | output GLB file (required) |
 | `-recompute-normals` |  | recompute smooth vertex normals after displacement |
 
-## kiln meshtaper
-
-Taper GLB meshes smoothly along an axis with configurable limits and falloff curves.
-
-Prefer `kiln bend`: bend -mode taper runs Blender's Simple Deform taper, reads any model or scene and writes every mesh format; use meshtaper only for its falloff curves.
-
-```sh
-kiln meshtaper [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-axis axis` | `y` | primary taper axis: x, y or z (case-insensitive) |
-| `-curve curve` | `linear` | falloff curve: linear, smooth, quadratic or bulge |
-| `-factor factor` | `0.5` | taper factor (negative narrows, positive flares) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-limit-max limit` | `1` | upper deform limit along axis in (limit-min, 1\] |
-| `-limit-min limit` |  | lower deform limit along axis in \[0, limit-max) |
-| `-lock-axis axis` |  | optional transverse axis to keep unscaled: x, y or z (must differ from -axis) |
-| `-o file` |  | output GLB file (required) |
-| `-recompute-normals` | `true` | recompute smooth vertex normals after tapering |
-
-## kiln meshtwist
-
-Helically twist GLB meshes around an axis with configurable deform limits.
-
-Prefer `kiln bend`: bend -mode twist runs Blender's Simple Deform twist, reads any model or scene and writes every mesh format; use meshtwist only for its progression curves.
-
-```sh
-kiln meshtwist [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-angle degrees` | `90` | total twist degrees across the active deform range (\[-3600, 3600\]) |
-| `-axis axis` | `y` | twist axis: x, y or z (case-insensitive) |
-| `-center` | `true` | twist around the mesh bounding-box center on the transverse axes |
-| `-curve curve` | `linear` | twist progression curve: linear, smooth or ease-in |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-limit-max limit` | `1` | normalized upper deform limit along the twist axis ((limit-min, 1\]) |
-| `-limit-min limit` |  | normalized lower deform limit along the twist axis (\[0, 1)) |
-| `-o file` |  | output GLB file (required) |
-| `-recompute-normals` | `true` | recompute smooth vertex normals after twisting |
-
-## kiln meshbend
-
-Bend GLB meshes smoothly into circular arcs along a configurable axis and direction.
-
-Prefer `kiln bend`: it runs Blender's Simple Deform with axis locks and crease-aware normals, reads any model or scene and writes every mesh format; use meshbend only to choose the axis the mesh curves toward.
-
-```sh
-kiln meshbend [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-angle angle` | `90` | total bend arc angle in degrees across the active deform span \[-360, 360\] |
-| `-axis axis` | `x` | longitudinal axis along which the mesh stretches: x, y or z |
-| `-bend-axis axis` |  | transverse axis toward which the mesh curves: x, y or z (default: y for x/z, z for y) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-limit-max fraction` | `1` | upper deform limit fraction in (0, 1\] along -axis |
-| `-limit-min fraction` |  | lower deform limit fraction in \[0, 1) along -axis |
-| `-o file` |  | output GLB file (required) |
-| `-recompute-normals` | `true` | recompute smooth vertex normals after bending |
-
 ## kiln meshshear
 
 Shear or slant GLB meshes along any axis pair with Blender-style deform limits.
@@ -405,52 +340,6 @@ kiln meshshear [flags] <input.glb>
 | `-pivot plane` | `min` | zero-displacement reference plane: min, center or origin |
 | `-recompute-normals` | `true` | recompute smooth vertex normals after shearing |
 | `-shear-axis axis` |  | displacement axis: x, y or z (default: auto perpendicular axis) |
-
-## kiln meshspherize
-
-Cast or spherize GLB meshes onto a sphere, cylinder or cuboid (Blender Cast / To Sphere).
-
-Prefer `kiln cast`: it adds a limit radius and an explicit centre, reads any model or scene and writes every mesh format; use meshspherize only to centre on the vertex centroid.
-
-```sh
-kiln meshspherize [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-axes axes` | `xyz` | spatial axes mask: combination of x, y, z (case-insensitive) |
-| `-axis axis` | `y` | cylinder alignment axis: x, y or z (used when -shape cylinder) |
-| `-center center` | `bounds` | projection center: bounds, centroid or origin |
-| `-factor factor` | `1` | blend factor between original (0) and target shape (1), range \[-1, 2\] |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output GLB file (required) |
-| `-radius metres` |  | target radius in metres (0 uses mean radial distance from center) |
-| `-recompute-normals` | `true` | recompute smooth vertex normals after projection |
-| `-shape shape` | `sphere` | target projection shape: sphere, cylinder or cuboid |
-
-## kiln meshwave
-
-Deform GLB meshes with radial, linear, or crossed sinusoidal waves (Blender Wave modifier).
-
-Prefer `kiln wave`: it adds Gerstner waves and damping, reads any model or scene and writes every mesh format; use meshwave only for crossed waves.
-
-```sh
-kiln meshwave [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-amplitude metres` | `0.15` | wave peak amplitude in metres |
-| `-axis axis` | `y` | displacement axis: x, y, or z (case-insensitive) |
-| `-falloff metres` |  | radial attenuation cutoff radius in metres (>= 0; 0 disables falloff) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `radial` | wave mode: radial, linear, or crossed |
-| `-o file` |  | output GLB file (required) |
-| `-phase cycles` |  | phase offset in cycles (0..1 wraps seamlessly) |
-| `-pin-borders` |  | lock perimeter vertices near transverse bounding-box edges to zero displacement |
-| `-recompute-normals` | `true` | recompute smooth vertex normals after wave deformation |
-| `-wave-axis axis` |  | propagation axis for linear mode: x, y, or z (default perpendicular to -axis) |
-| `-wavelength metres` | `1` | wave crest-to-crest period in metres (> 0) |
 
 ## kiln meshcenter
 
@@ -515,51 +404,6 @@ kiln meshflatten [flags] <input.glb>
 | `-side side` | `min` | which side of the plane to flatten: min, max or both |
 | `-strength strength` | `1` | blend strength toward the target plane in \[0, 1\] (1 = strictly planar) |
 
-## kiln meshrelax
-
-Smooth or relax GLB meshes with seam-welded Taubin or Laplacian passes.
-
-Prefer `kiln smooth`: it adds HC smoothing, volume restoration and sharpening, reads any model or scene and writes every mesh format.
-
-```sh
-kiln meshrelax [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-axes axes` | `xyz` | spatial axes mask: combination of x, y, z (case-insensitive) |
-| `-factor lambda` | `0.5` | smoothing step lambda (0.01..1.0) |
-| `-iterations iterations` | `5` | number of smoothing iterations (1..100) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-method method` | `taubin` | smoothing method: taubin (volume-preserving) or laplacian |
-| `-o file` |  | output GLB file (required) |
-| `-pin-boundaries` | `true` | lock open boundary edges so terrain tiles and shells keep border alignment |
-| `-recompute-normals` | `true` | recompute smooth vertex normals after relaxing |
-
-## kiln meshdisplace
-
-Displace GLB mesh vertices from a PNG heightmap along welded normals or an axis.
-
-Prefer `kiln displace`: it displaces by a heightmap or procedural noise, reads any model or scene and writes every mesh format; use meshdisplace only to sample one channel of the heightmap or clamp its UVs.
-
-```sh
-kiln meshdisplace [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-channel channel` | `luma` | heightmap channel: luma, r, g, b, or a |
-| `-direction direction` | `normal` | displacement direction: normal, x, y, or z |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-map file` |  | heightmap PNG file (required) |
-| `-midlevel value` | `0.5` | heightmap value in \[0, 1\] producing zero displacement |
-| `-o file` |  | output GLB file (required) |
-| `-pin-borders` |  | lock open boundary edges to zero displacement |
-| `-recompute-normals` | `true` | recompute smooth vertex normals after displacement |
-| `-strength metres` | `0.1` | signed displacement scale in metres (negative carves inward) |
-| `-uv-scale scale` | `1` | UV tiling scale multiplier (> 0) |
-| `-wrap` | `true` | wrap UVs modulo 1.0 for seamless tiling (false clamps to \[0, 1\]) |
-
 ## kiln meshmirror
 
 Mirror a mesh across X, Y and/or Z planes with optional seam clipping, UV flipping and normal recomputation.
@@ -605,33 +449,6 @@ kiln meshextrude [flags] <input.glb>
 | `-seed seed` | `1` | deterministic RNG seed for -select random and -jitter |
 | `-select filter` | `all` | face filter: all, up, down, sides, or random |
 
-## kiln meshlattice
-
-Deform GLB meshes with an 8-corner free-form lattice cage and stylized presets.
-
-Prefer `kiln lattice`: it fits a lattice of any resolution with per-point offsets, presets and interpolation, reads any model or scene and writes every mesh format; use meshlattice only for its eight-corner cage scales and stylized presets.
-
-```sh
-kiln meshlattice [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-back-scale-y scale` | `1` | Y height scale of the back (z=min) cage corners (> 0) |
-| `-bottom-scale-x scale` | `1` | X scale of the bottom 4 cage corners (> 0) |
-| `-bottom-scale-z scale` | `1` | Z scale of the bottom 4 cage corners (> 0) |
-| `-front-scale-y scale` | `1` | Y height scale of the front (z=max) cage corners (> 0) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output GLB file (required) |
-| `-preset preset` | `custom` | stylized lattice preset: custom, cartoon-lean, keystone, wedge, squash-stretch or perspective |
-| `-recompute-normals` | `true` | recompute smooth vertex normals after lattice deformation |
-| `-smooth` |  | ease cage (u,v,w) coordinates with smoothstep for organic S-curved transitions |
-| `-strength strength` | `1` | blend strength multiplier on cage displacements in \[0, 2\] |
-| `-top-scale-x scale` | `1` | X scale of the top 4 cage corners (> 0) |
-| `-top-scale-z scale` | `1` | Z scale of the top 4 cage corners (> 0) |
-| `-top-shift-x offset` |  | X offset in meters applied to the top 4 cage corners |
-| `-top-shift-z offset` |  | Z offset in meters applied to the top 4 cage corners |
-
 ## kiln meshvoxel
 
 Voxelize GLB meshes into cubic block hulls with exposed-face extraction, or into a MagicaVoxel .vox.
@@ -651,32 +468,6 @@ kiln meshvoxel [flags] <input.glb>
 | `-resolution divisions` | `16` | voxel grid divisions along the longest bounding axis (2..96) |
 | `-solid` | `true` | fill enclosed interior volume via Z-column parity for a solid block hull |
 | `-voxel-size length` |  | explicit cubic voxel edge length in meters (> 0 overrides -resolution, max 128 cells per axis) |
-
-## kiln meshshrinkwrap
-
-Conform a GLB mesh onto a target GLB surface or terrain heightmap.
-
-Prefer `kiln shrinkwrap`: it adds Blender's project, outside and inside modes, normal transfer and a distance limit, and writes every mesh format; use meshshrinkwrap only to drape onto a terrain heightmap.
-
-```sh
-kiln meshshrinkwrap [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-axis axis` | `y` | projection axis for project mode: x, y, or z |
-| `-heightmap file` |  | target terrain heightmap file (mutually exclusive with -target): 8/16-bit PNG, 16-bit .r16 (Unreal) or .raw (Unity), float .r32, or elevations in metres from SRTM .hgt, Esri ASCII .asc, GeoTIFF .tif or single-channel .exr, whose relief and footprint set -terrain-height and -terrain-size unless given |
-| `-heightmap-res C` |  | samples C or \`CxR\` of a -heightmap .r16, .raw or .r32 file that is not square |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-method method` |  | wrap method: nearest or project (default nearest for -target, project for -heightmap) |
-| `-o file` |  | output GLB file (required) |
-| `-offset metres` |  | signed surface clearance in metres along the surface normal or projection axis |
-| `-preserve-height` |  | preserve each vertex's original elevation above the mesh base when draping |
-| `-recompute-normals` | `true` | recompute smooth vertex normals after wrapping |
-| `-strength factor` | `1` | blend factor in \[0, 1\] between original and wrapped positions |
-| `-target file` |  | target surface GLB file (mutually exclusive with -heightmap) |
-| `-terrain-height metres` | `1` | peak vertical elevation in metres for heightmap value 1.0 |
-| `-terrain-size metres` |  | world XZ extent of the heightmap in metres (0 fits to source mesh XZ bounds) |
 
 ## kiln meshskirt
 
@@ -21210,27 +21001,3 @@ kiln meshchuckwagon [flags]
 | `-spokes spokes` | `12` | number of radial wheel spokes (6..24) |
 | `-style style` | `western` | wagon style: western, merchant, or caravan |
 | `-width width` | `1.85` | wagon body width in meters (> 0) |
-
-## kiln meshnoise
-
-Displace GLB surface vertices with deterministic 3D procedural noise (fbm, ridged, voronoi, turbulence) without tearing UV seams.
-
-Prefer `kiln displace`: displace -noise has fbm, ridged, voronoi, wave and cellular noise, reads any model or scene and writes every mesh format; use meshnoise only for turbulence or to keep the base on the ground.
-
-```sh
-kiln meshnoise [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-amp metres` | `0.05` | displacement amplitude in metres (>= 0) |
-| `-axis axis` | `normal` | displacement axis: normal, x, y, z or radial |
-| `-freq frequency` | `2` | spatial frequency of the 3D noise field (> 0) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-octaves count` | `4` | fractal octave count (1-8) |
-| `-pin-bottom` |  | keep minY vertices flush on the ground with a smooth height ramp |
-| `-pin-margin fraction` | `0.15` | normalized bottom height fraction (0.01-0.50) for -pin-bottom ramp |
-| `-recalc-normals` | `true` | recompute smooth normals and glTF tangents after displacement |
-| `-seed seed` | `1` | deterministic noise seed |
-| `-type type` | `fbm` | procedural 3D noise type: fbm, ridged, voronoi or turbulence |
