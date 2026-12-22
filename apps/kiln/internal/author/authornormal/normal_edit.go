@@ -314,23 +314,7 @@ func nedHemisphereNormal(p, center [3]float64, upBias float64, toWorld math3d.Ma
 	return nxferNorm3([3]float64{float64(l.X), float64(l.Y), float64(l.Z)}, fallback)
 }
 
-// NormalEditMixNormal combines the new normal with the old one by mix, then turns old toward the result by fac, capped so the final normal is at most limit radians from old (limit >= π does not cap), as Blender's mix_normals does.
-func NormalEditMixNormal(mix NormalEditMix, old, neu [3]float64, fac, limit float64) [3]float64 {
-	switch mix {
-	case NormalEditAdd:
-		neu = nxferNorm3([3]float64{neu[0] + old[0], neu[1] + old[1], neu[2] + old[2]}, old)
-	case NormalEditSubtract:
-		neu = nxferNorm3(nxferSub3(neu, old), old)
-	case NormalEditMultiply:
-		neu = nxferNorm3([3]float64{neu[0] * old[0], neu[1] * old[1], neu[2] * old[2]}, old)
-	}
-	if limit < math.Pi {
-		if angle := math.Acos(nxferClamp(nxferDot3(old, neu), -1, 1)); angle > 1e-12 {
-			fac = min(fac, limit/angle)
-		}
-	}
-	return nxferSlerpNormal(old, neu, fac)
-}
+
 
 type nedStats struct {
 	total, edited                int

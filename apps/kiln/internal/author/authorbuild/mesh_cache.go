@@ -257,25 +257,7 @@ func normalize3(v [3]float64) [3]float64 {
 	return [3]float64{v[0] / l, v[1] / l, v[2] / l}
 }
 
-// meshCacheRange is Blender's MOD_meshcache_calc_range: the cache frames to blend at a fractional frame and the weight of the second, clamped to the cache.
-func meshCacheRange(frame float64, linear bool, n int) (int, int, float64) {
-	if !linear {
-		i := min(max(int(math.Floor(frame+0.5)), 0), n-1)
-		return i, i, 0
-	}
-	f := math.Floor(frame)
-	i0, i1, a := int(f), int(f), 0.0
-	if frame-f > meshCacheSnapEps {
-		i1, a = i0+1, frame-f
-	}
-	switch {
-	case i0 >= n || i1 >= n:
-		return n - 1, n - 1, 0
-	case i0 < 0:
-		return 0, 0, 0
-	}
-	return i0, i1, a
-}
+
 
 // meshCacheShapedPart is a part's rest shape and the shape every cache frame gives it, in its node's space.
 type meshCacheShapedPart struct {

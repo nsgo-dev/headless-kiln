@@ -385,64 +385,12 @@ func (s VWeightSpec) Resolve() (VwResolved, error) {
 	return r, nil
 }
 
-// vwFalloff maps x in [0, 1] as Blender's weightvg_do_map does, then inverts it when asked; rnd is the vertex's uniform random number in [0, 1) for the random falloff.
-func VwFalloff(f VWeightFalloff, curve mediatexdelight.ToneCurve, invert bool, x, rnd float64) float64 {
-	switch f {
-	case VWeightCurve:
-		x = curve.Eval(x)
-	case VWeightSharp:
-		x = x * x
-	case VWeightSmooth:
-		x = 3*x*x - 2*x*x*x
-	case VWeightRoot:
-		x = math.Sqrt(max(x, 0))
-	case VWeightSphere:
-		x = math.Sqrt(max(2*x-x*x, 0))
-	case VWeightRandom:
-		x = rnd * x
-	case VWeightStep:
-		if x >= 0.5 {
-			x = 1
-		} else {
-			x = 0
-		}
-	}
-	if invert {
-		return 1 - x
-	}
-	return x
-}
+
 
 // vwMixFloor keeps divide away from zero, as Blender's MOD_WVG_ZEROFLOOR does.
 const vwMixFloor = 1e-32
 
-// vwMix combines a and b as Blender's mix_weight does.
-func VwMix(mode VWeightMixMode, a, b float64) float64 {
-	switch mode {
-	case VWeightMixAdd:
-		return a + b
-	case VWeightMixSubtract:
-		return a - b
-	case VWeightMixMultiply:
-		return a * b
-	case VWeightMixDivide:
-		if b < 0 && b > -vwMixFloor {
-			b = -vwMixFloor
-		} else if b >= 0 && b < vwMixFloor {
-			b = vwMixFloor
-		}
-		return a / b
-	case VWeightMixDifference:
-		return math.Abs(a - b)
-	case VWeightMixAverage:
-		return (a + b) / 2
-	case VWeightMixMin:
-		return min(a, b)
-	case VWeightMixMax:
-		return max(a, b)
-	}
-	return b
-}
+
 
 // vwSelected reports whether the mix set takes a vertex with the given memberships.
 func VwSelected(set VWeightSet, inA, inB bool) bool {
@@ -459,31 +407,7 @@ func VwSelected(set VWeightSet, inA, inB bool) bool {
 	return inA && inB
 }
 
-// vwDistanceWeight maps distance d to a weight as Blender's proximity do_map does: minD to 0, maxD to 1, linear between, a step at maxD when they are equal.
-func VwDistanceWeight(d, minD, maxD float64) float64 {
-	switch {
-	case maxD == minD:
-		if d >= maxD {
-			return 1
-		}
-		return 0
-	case maxD > minD:
-		if d >= maxD {
-			return 1
-		}
-		if d <= minD {
-			return 0
-		}
-	default:
-		if d <= maxD {
-			return 1
-		}
-		if d >= minD {
-			return 0
-		}
-	}
-	return (d - minD) / (maxD - minD)
-}
+
 
 // vwRandom is a uniform number in [0, 1) for the i-th vertex the modifier visits, a function of seed and i alone.
 func VwRandom(seed int64, i int) float64 {
