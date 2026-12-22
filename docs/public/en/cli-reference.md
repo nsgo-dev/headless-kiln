@@ -10430,6 +10430,7 @@ kiln liquidsim [flags] <scene.yaml|model.glb>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-device device` | `cpu` | device the solver's substeps run on: cpu (float64, bit-exact per GOARCH, so the flipbook is the same on every machine), gpu (float32 compute shaders on the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; several times faster on fine grids, and its liquid follows the cpu's within a few percent of volume; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback) |
 | `-domain glob` | `domain*` | glob naming the one node whose bounds are the closed simulation box (Blender's Domain) |
 | `-fps rate` | `24` | frame rate of the simulation and clip (1-240) |
 | `-frames N` | `48` | baked frames N, frame 0 the initial state (1-1000) |
