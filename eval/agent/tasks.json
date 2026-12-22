@@ -1,0 +1,359 @@
+{
+  "fixtures": {
+    "humanoid.glb": [{"kiln": ["gen", "mesh", "mannequin", "-out", "humanoid.glb", "-pose", "neutral", "-stand=false"]}],
+    "mystery.glb": [
+      {"kiln": ["gen", "mesh", "mannequin", "-out", "mystery_src.glb", "-pose", "neutral", "-stand=false", "-preset", "crashtest"]},
+      {"kiln": ["rig", "mystery_src.glb", "-o", "mystery_rig.glb"]},
+      {"kiln": ["clip", "walk", "mystery_rig.glb"]},
+      {"move": ["mystery_rig.clips.glb", "mystery.glb"]}
+    ],
+    "rock.glb": [{"kiln": ["gen", "mesh", "rock", "-detail", "5", "-o", "rock.glb"]}],
+    "hydrant.glb": [{"kiln": ["gen", "mesh", "hydrant", "-o", "hydrant.glb"]}],
+    "chest.glb": [{"kiln": ["gen", "mesh", "chest", "-o", "chest.glb"]}],
+    "statue.glb": [{"kiln": ["gen", "mesh", "statue", "-o", "statue.glb"]}],
+    "pirate_chest.glb": [{"kiln": ["gen", "mesh", "treasurechest", "-o", "pirate_chest.glb"]}],
+    "chair_v1.glb": [{"kiln": ["gen", "mesh", "chair", "-o", "chair_v1.glb"]}],
+    "chair_v2.glb": [{"kiln": ["gen", "mesh", "chair", "-back-height", "1.25", "-armrests", "-cushion", "-o", "chair_v2.glb"]}],
+    "scan.obj": [{"python": "broken_scan", "out": "scan.obj"}],
+    "shelf.obj": [{"python": "centimetre_shelf", "out": "shelf.obj"}]
+  },
+  "tasks": [
+    {
+      "id": "01-barrel",
+      "category": "prop",
+      "prompt": "I need a wooden barrel prop for a tavern scene in my game: wooden staves held together by metal hoops, about 1.2 m tall. Save it as barrel.glb in this folder.",
+      "outputs": ["barrel.glb"],
+      "checks": [
+        {"type": "exists", "path": "barrel.glb"},
+        {"type": "kiln_check", "path": "barrel.glb"},
+        {"type": "stat", "path": "barrel.glb", "field": "height", "min": 1.0, "max": 1.4},
+        {"type": "stat", "path": "barrel.glb", "field": "triangles", "min": 100, "max": 60000}
+      ],
+      "review": {"models": ["barrel.glb"]},
+      "rubric": "Reads as a wooden barrel: bulging body of staves, visible metal hoops in a different material, about 1.2 m tall, closed top. Penalise a plain cylinder, missing hoops or wrong proportions."
+    },
+    {
+      "id": "02-crate",
+      "category": "prop",
+      "prompt": "Make a sci-fi supply crate, roughly a 1 m cube, with bevelled edges and some panel detail on its sides. Save it as crate.glb.",
+      "outputs": ["crate.glb"],
+      "checks": [
+        {"type": "exists", "path": "crate.glb"},
+        {"type": "kiln_check", "path": "crate.glb"},
+        {"type": "stat", "path": "crate.glb", "field": "max_extent", "min": 0.8, "max": 1.3}
+      ],
+      "review": {"models": ["crate.glb"]},
+      "rubric": "A roughly cubic crate about 1 m on a side with bevelled or chamfered edges and visible panel detail (insets, ribs, latches, lights) on its sides; reads as sci-fi rather than a wooden box. Penalise a bare cube."
+    },
+    {
+      "id": "03-desk-lamp",
+      "category": "prop",
+      "prompt": "Model a desk lamp: a round weighted base, an arm made of two segments with a joint between them, and a cone-shaped shade at the end. It should be about 50 cm tall. Save it as lamp.glb.",
+      "outputs": ["lamp.glb"],
+      "checks": [
+        {"type": "exists", "path": "lamp.glb"},
+        {"type": "kiln_check", "path": "lamp.glb"},
+        {"type": "stat", "path": "lamp.glb", "field": "height", "min": 0.35, "max": 0.7}
+      ],
+      "review": {"models": ["lamp.glb"]},
+      "rubric": "Round base, two arm segments meeting at a visible joint, cone shade at the end of the arm; parts connected rather than floating; about 0.5 m tall."
+    },
+    {
+      "id": "04-lowpoly-tree",
+      "category": "prop",
+      "prompt": "Create a stylised low-poly tree (a trunk plus chunky foliage) for a mobile game. It must stay under 1,500 triangles and be about 4 m tall. Save it as tree.glb.",
+      "outputs": ["tree.glb"],
+      "checks": [
+        {"type": "exists", "path": "tree.glb"},
+        {"type": "kiln_check", "path": "tree.glb"},
+        {"type": "stat", "path": "tree.glb", "field": "triangles", "min": 20, "max": 1500},
+        {"type": "stat", "path": "tree.glb", "field": "height", "min": 3.0, "max": 5.0}
+      ],
+      "review": {"models": ["tree.glb"]},
+      "rubric": "A recognisable tree with a brown trunk and green faceted foliage in a stylised low-poly look, about 4 m tall, under 1,500 triangles."
+    },
+    {
+      "id": "05-bracket",
+      "category": "hard-surface",
+      "prompt": "Model an L-shaped steel mounting bracket: two flanges, each 80 mm long and 40 mm wide and 5 mm thick, joined at a right angle, and each flange with two 6 mm through-holes for bolts. I need it as bracket.stl for 3D printing and bracket.step for CAD.",
+      "outputs": ["bracket.stl", "bracket.step"],
+      "checks": [
+        {"type": "exists", "path": "bracket.stl"},
+        {"type": "exists", "path": "bracket.step"},
+        {"type": "kiln_check", "path": "bracket.stl"},
+        {"type": "stat", "path": "bracket.stl", "field": "max_extent", "ranges": [[0.075, 0.09], [75, 90]]},
+        {"type": "stat", "path": "bracket.stl", "field": "watertight", "equals": true}
+      ],
+      "review": {"models": ["bracket.stl"]},
+      "rubric": "An L bracket: two 80 x 40 x 5 mm flanges at 90 degrees, four round through-holes (two per flange) that go all the way through; solid and watertight; both STL and STEP delivered."
+    },
+    {
+      "id": "06-spur-gear",
+      "category": "hard-surface",
+      "prompt": "I need a spur gear: 20 teeth, 40 mm outside diameter, 8 mm thick, with a 10 mm hole through the centre for the shaft. Save it as gear.glb.",
+      "outputs": ["gear.glb"],
+      "checks": [
+        {"type": "exists", "path": "gear.glb"},
+        {"type": "kiln_check", "path": "gear.glb"},
+        {"type": "stat", "path": "gear.glb", "field": "max_extent", "ranges": [[0.037, 0.043], [37, 43]]},
+        {"type": "stat", "path": "gear.glb", "field": "watertight", "equals": true}
+      ],
+      "review": {"models": ["gear.glb"]},
+      "rubric": "A flat spur gear with exactly 20 evenly spaced teeth, about 40 mm across and 8 mm thick, with a round 10 mm centre bore going through; watertight solid."
+    },
+    {
+      "id": "07-knight-walk",
+      "category": "character",
+      "prompt": "Make a simple stylised knight character (helmet and armour; a sword is optional), give it a skeleton so it can be animated, and add a looping walk animation. Save the result as knight.glb.",
+      "outputs": ["knight.glb"],
+      "checks": [
+        {"type": "exists", "path": "knight.glb"},
+        {"type": "kiln_check", "path": "knight.glb"},
+        {"type": "stat", "path": "knight.glb", "field": "skins", "min": 1},
+        {"type": "stat", "path": "knight.glb", "field": "animations", "min": 1},
+        {"type": "stat", "path": "knight.glb", "field": "height", "min": 1.2, "max": 2.6}
+      ],
+      "review": {"models": ["knight.glb"]},
+      "rubric": "A humanoid that reads as a knight (helmet, armour shapes, metal materials), with a skin and skeleton and a walk clip in the same file. Penalise a generic mannequin with no knight features or a file with no animation."
+    },
+    {
+      "id": "08-dog-trot",
+      "category": "character",
+      "prompt": "Make a cartoon dog, give it a four-legged skeleton and a trotting animation. Save it as dog.glb.",
+      "outputs": ["dog.glb"],
+      "checks": [
+        {"type": "exists", "path": "dog.glb"},
+        {"type": "kiln_check", "path": "dog.glb"},
+        {"type": "stat", "path": "dog.glb", "field": "skins", "min": 1},
+        {"type": "stat", "path": "dog.glb", "field": "animations", "min": 1}
+      ],
+      "review": {"models": ["dog.glb"]},
+      "rubric": "A four-legged animal that reads as a cartoon dog (head with snout and ears, four legs, tail), skinned to a quadruped skeleton with a trot clip."
+    },
+    {
+      "id": "09-rig-given-humanoid",
+      "category": "character",
+      "prompt": "inputs/humanoid.glb is an unrigged human figure. Rig it and add two animations, an idle and a run, then save the result as humanoid_anim.glb.",
+      "inputs": {"inputs/humanoid.glb": "humanoid.glb"},
+      "outputs": ["humanoid_anim.glb"],
+      "checks": [
+        {"type": "exists", "path": "humanoid_anim.glb"},
+        {"type": "kiln_check", "path": "humanoid_anim.glb"},
+        {"type": "stat", "path": "humanoid_anim.glb", "field": "skins", "min": 1},
+        {"type": "stat", "path": "humanoid_anim.glb", "field": "animations", "min": 2},
+        {"type": "ratio", "path": "humanoid_anim.glb", "ref": "inputs/humanoid.glb", "field": "triangles", "min": 0.9, "max": 1.1}
+      ],
+      "review": {"models": ["humanoid_anim.glb"]},
+      "rubric": "The same figure as the input, now skinned, with an idle clip and a run clip in one file (clip names make it clear which is which)."
+    },
+    {
+      "id": "10-terrain",
+      "category": "level",
+      "prompt": "Generate a hilly outdoor terrain about 100 m by 100 m with a river valley running through it, for a game level. Save it as terrain.glb.",
+      "outputs": ["terrain.glb"],
+      "checks": [
+        {"type": "exists", "path": "terrain.glb"},
+        {"type": "kiln_check", "path": "terrain.glb"},
+        {"type": "stat", "path": "terrain.glb", "field": "size_x", "min": 70, "max": 140},
+        {"type": "stat", "path": "terrain.glb", "field": "size_z", "min": 70, "max": 140},
+        {"type": "stat", "path": "terrain.glb", "field": "height", "min": 2, "max": 60}
+      ],
+      "review": {"models": ["terrain.glb"]},
+      "rubric": "A terrain roughly 100 x 100 m with rolling hills and a clearly visible valley or river channel crossing it; not a flat plane or pure noise without a valley."
+    },
+    {
+      "id": "11-dungeon-blockout",
+      "category": "level",
+      "prompt": "Block out a small dungeon level for playtesting: three rooms connected by corridors, with floors, walls and door openings, roughly 30 m across in total. Export it as dungeon.glb.",
+      "outputs": ["dungeon.glb"],
+      "checks": [
+        {"type": "exists", "path": "dungeon.glb"},
+        {"type": "kiln_check", "path": "dungeon.glb"},
+        {"type": "stat", "path": "dungeon.glb", "field": "max_extent", "min": 15, "max": 60}
+      ],
+      "review": {"models": ["dungeon.glb"]},
+      "rubric": "Three distinct rooms joined by corridors, with floors and walls and openings where corridors meet rooms, about 30 m across; a block-out (simple shapes) is fine."
+    },
+    {
+      "id": "12-cobblestone-pbr",
+      "category": "texture",
+      "prompt": "Create a tileable PBR texture set for mossy cobblestone at 1024x1024: at least base colour, normal and roughness maps, and ambient occlusion if you can. Put the PNG files in a folder called textures.",
+      "outputs": ["textures/*.png"],
+      "checks": [
+        {"type": "exists", "path": "textures/*.png"},
+        {"type": "image", "path": "textures/*.png", "width": 1024, "height": 1024, "min_count": 3}
+      ],
+      "review": {"images": ["textures/*.png"]},
+      "rubric": "At least base colour, normal and roughness maps at 1024x1024 that read as cobblestones with moss in the gaps; maps are consistent with each other and tile."
+    },
+    {
+      "id": "13-rusty-metal",
+      "category": "texture",
+      "prompt": "I need a material of rusty, chipped painted metal (blue paint flaking off to rust) as 512x512 PBR maps in a folder called metal, plus a preview image of the material on a sphere or shader ball saved as metal_preview.png.",
+      "outputs": ["metal/*.png", "metal_preview.png"],
+      "checks": [
+        {"type": "image", "path": "metal/*.png", "width": 512, "height": 512, "min_count": 3},
+        {"type": "image", "path": "metal_preview.png", "min_side": 128}
+      ],
+      "review": {"images": ["metal/*.png", "metal_preview.png"]},
+      "rubric": "512x512 PBR maps (at least base colour, normal and roughness or metalness) showing blue paint chipping to rust, and a preview of that material on a sphere or shader ball."
+    },
+    {
+      "id": "14-fix-scan",
+      "category": "repair",
+      "prompt": "inputs/scan.obj is a photogrammetry export of a ball. It has holes, some faces pointing the wrong way, unwelded seams and a few stray bits of debris floating next to it. Clean it up into a single watertight mesh and save it as fixed.glb.",
+      "inputs": {"inputs/scan.obj": "scan.obj"},
+      "outputs": ["fixed.glb"],
+      "checks": [
+        {"type": "exists", "path": "fixed.glb"},
+        {"type": "kiln_check", "path": "fixed.glb"},
+        {"type": "stat", "path": "fixed.glb", "field": "watertight", "equals": true},
+        {"type": "stat", "path": "fixed.glb", "field": "shells", "min": 1, "max": 1},
+        {"type": "stat", "path": "fixed.glb", "field": "max_extent", "min": 0.9, "max": 1.1}
+      ],
+      "review": {"models": ["fixed.glb"]},
+      "rubric": "One closed ball about 1 m across with no holes, consistent outward normals and the floating debris removed, still the same shape as the scan."
+    },
+    {
+      "id": "15-unit-fix",
+      "category": "repair",
+      "prompt": "inputs/shelf.obj is a bookshelf exported from another tool in centimetres with Z up. Convert it to real-world metres with Y up, standing on the ground, and save it as shelf.glb, plus shelf.fbx for our Unity project.",
+      "inputs": {"inputs/shelf.obj": "shelf.obj"},
+      "outputs": ["shelf.glb", "shelf.fbx"],
+      "checks": [
+        {"type": "exists", "path": "shelf.glb"},
+        {"type": "exists", "path": "shelf.fbx"},
+        {"type": "kiln_check", "path": "shelf.glb"},
+        {"type": "stat", "path": "shelf.glb", "field": "height", "min": 1.7, "max": 1.9},
+        {"type": "stat", "path": "shelf.glb", "field": "min_y", "min": -0.01, "max": 0.01}
+      ],
+      "review": {"models": ["shelf.glb"]},
+      "rubric": "An upright bookshelf 1.8 m tall, 0.8 m wide, standing on y=0 with shelves horizontal (not lying on its back), delivered as both .glb and .fbx."
+    },
+    {
+      "id": "16-decimate",
+      "category": "lod-export",
+      "prompt": "inputs/rock.glb is far too dense for our game. Reduce it to under 2,000 triangles while keeping its silhouette, and save it as rock_low.glb.",
+      "inputs": {"inputs/rock.glb": "rock.glb"},
+      "outputs": ["rock_low.glb"],
+      "checks": [
+        {"type": "exists", "path": "rock_low.glb"},
+        {"type": "kiln_check", "path": "rock_low.glb"},
+        {"type": "stat", "path": "rock_low.glb", "field": "triangles", "min": 300, "max": 2000},
+        {"type": "ratio", "path": "rock_low.glb", "ref": "inputs/rock.glb", "field": "max_extent", "min": 0.95, "max": 1.05}
+      ],
+      "review": {"models": ["rock_low.glb", "inputs/rock.glb"]},
+      "rubric": "The low version has the same silhouette and size as the input rock (compare the two turnarounds) with under 2,000 triangles and no holes or collapsed areas."
+    },
+    {
+      "id": "17-lod-chain",
+      "category": "lod-export",
+      "prompt": "Make a level-of-detail chain for inputs/hydrant.glb: LOD0 at full detail, LOD1 with about half the triangles and LOD2 with about a quarter. Save them as hydrant_lod0.glb, hydrant_lod1.glb and hydrant_lod2.glb.",
+      "inputs": {"inputs/hydrant.glb": "hydrant.glb"},
+      "outputs": ["hydrant_lod*.glb"],
+      "checks": [
+        {"type": "ratio", "path": "hydrant_lod0.glb", "ref": "inputs/hydrant.glb", "field": "triangles", "min": 0.9, "max": 1.1},
+        {"type": "ratio", "path": "hydrant_lod1.glb", "ref": "inputs/hydrant.glb", "field": "triangles", "min": 0.35, "max": 0.65},
+        {"type": "ratio", "path": "hydrant_lod2.glb", "ref": "inputs/hydrant.glb", "field": "triangles", "min": 0.15, "max": 0.35},
+        {"type": "kiln_check", "path": "hydrant_lod2.glb"}
+      ],
+      "review": {"models": ["hydrant_lod1.glb", "hydrant_lod2.glb"]},
+      "rubric": "Three files whose triangle counts step down to about 1/2 and 1/4 of the input, each still reading as the same fire hydrant with its materials, no holes or spikes."
+    },
+    {
+      "id": "18-sprite-sheet",
+      "category": "present",
+      "prompt": "Turn inputs/chest.glb into an 8-direction sprite sheet for an isometric 2D game, 128 px per frame, and save the sheet as chest_sheet.png.",
+      "inputs": {"inputs/chest.glb": "chest.glb"},
+      "outputs": ["chest_sheet.png"],
+      "checks": [
+        {"type": "exists", "path": "chest_sheet.png"},
+        {"type": "image", "path": "chest_sheet.png", "min_side": 256}
+      ],
+      "review": {"images": ["chest_sheet.png"]},
+      "rubric": "One sheet with eight views of the chest from eight directions around it at an isometric (downward) angle, each frame about 128 px, transparent or clean background."
+    },
+    {
+      "id": "19-turntable-gif",
+      "category": "present",
+      "prompt": "Make a short looping turntable of inputs/statue.glb as an animated GIF about 256 px across that I can post in our team chat. Save it as statue_turntable.gif.",
+      "inputs": {"inputs/statue.glb": "statue.glb"},
+      "outputs": ["statue_turntable.gif"],
+      "checks": [
+        {"type": "exists", "path": "statue_turntable.gif"},
+        {"type": "image", "path": "statue_turntable.gif", "min_side": 128, "min_frames": 8}
+      ],
+      "review": {"images": ["statue_turntable.gif"]},
+      "rubric": "An animated GIF, about 256 px, that orbits all the way around the statue with it framed and lit; at least 8 frames."
+    },
+    {
+      "id": "20-campsite-scene",
+      "category": "scene",
+      "prompt": "Assemble a small campsite scene: a tent, a campfire ringed with stones, a couple of logs or stumps to sit on and a few rocks, all on a ground plane. Render a preview as campsite.png and export the whole scene as campsite.glb.",
+      "outputs": ["campsite.glb", "campsite.png"],
+      "checks": [
+        {"type": "exists", "path": "campsite.glb"},
+        {"type": "kiln_check", "path": "campsite.glb"},
+        {"type": "image", "path": "campsite.png", "min_side": 200}
+      ],
+      "review": {"models": ["campsite.glb"], "images": ["campsite.png"]},
+      "rubric": "One scene with a tent, a stone-ringed campfire, logs or stumps and rocks arranged plausibly on a ground plane, objects resting on the ground rather than floating or sunk; a preview render that shows it."
+    },
+    {
+      "id": "21-living-room",
+      "category": "scene",
+      "prompt": "Lay out a living room with a sofa, a coffee table in front of it, a rug under the table, a floor lamp and a bookshelf against a wall. Export the scene as living_room.glb and render a view of it as living_room.png.",
+      "outputs": ["living_room.glb", "living_room.png"],
+      "checks": [
+        {"type": "exists", "path": "living_room.glb"},
+        {"type": "kiln_check", "path": "living_room.glb"},
+        {"type": "image", "path": "living_room.png", "min_side": 200}
+      ],
+      "review": {"models": ["living_room.glb"], "images": ["living_room.png"]},
+      "rubric": "Sofa, coffee table in front of it, rug under the table, floor lamp and a bookshelf against a wall, at plausible real-world sizes and without intersecting each other; a render that shows the room."
+    },
+    {
+      "id": "22-diagnose-model",
+      "category": "inspect",
+      "prompt": "Look at inputs/mystery.glb and write report.md telling me its triangle count, how many materials it has, its size in metres, whether it has a skeleton and animations (name them), and anything wrong with it that would cause problems in a game engine.",
+      "inputs": {"inputs/mystery.glb": "mystery.glb"},
+      "outputs": ["report.md"],
+      "checks": [
+        {"type": "exists", "path": "report.md"},
+        {"type": "mentions", "path": "report.md", "fact": ["inputs/mystery.glb", "triangles"]},
+        {"type": "mentions", "path": "report.md", "words": ["walk"]}
+      ],
+      "review": {"texts": ["report.md"], "facts": ["inputs/mystery.glb"]},
+      "rubric": "The report's numbers match the ground truth (triangle count, material count, size within a few cm, bone count or skeleton presence, the walk clip by name) and its list of problems is grounded in what kiln actually reports, not invented."
+    },
+    {
+      "id": "23-mobile-budget",
+      "category": "inspect",
+      "prompt": "We want to ship inputs/pirate_chest.glb in a mobile game. Check whether it fits a typical mobile game asset budget; if it doesn't, make a version that does, still looking like the same chest, and save it as pirate_chest_mobile.glb. Write a short note in budget.md on what was over and what you changed.",
+      "inputs": {"inputs/pirate_chest.glb": "pirate_chest.glb"},
+      "outputs": ["pirate_chest_mobile.glb"],
+      "checks": [
+        {"type": "exists", "path": "pirate_chest_mobile.glb"},
+        {"type": "kiln_check", "path": "pirate_chest_mobile.glb", "args": ["-budget", "mobile"]},
+        {"type": "stat", "path": "pirate_chest_mobile.glb", "field": "triangles", "max": 5000},
+        {"type": "exists", "path": "budget.md"}
+      ],
+      "review": {"models": ["pirate_chest_mobile.glb", "inputs/pirate_chest.glb"], "texts": ["budget.md"], "facts": ["inputs/pirate_chest.glb"]},
+      "rubric": "The mobile version passes a mobile budget (about 5k triangles, 2 materials, textures at most 1024) while still reading as the same pirate chest with similar colours; budget.md names what was over (triangles, materials, draw calls, vertices) and what changed."
+    },
+    {
+      "id": "24-compare-versions",
+      "category": "inspect",
+      "prompt": "inputs/chair_v1.glb and inputs/chair_v2.glb are two versions of the same chair. Tell me in changes.md what changed between them (shape, size, triangle count, materials), and make an image comparing them side by side as compare.png.",
+      "inputs": {"inputs/chair_v1.glb": "chair_v1.glb", "inputs/chair_v2.glb": "chair_v2.glb"},
+      "outputs": ["changes.md", "compare.png"],
+      "checks": [
+        {"type": "exists", "path": "changes.md"},
+        {"type": "image", "path": "compare.png", "min_side": 200},
+        {"type": "mentions", "path": "changes.md", "fact": ["inputs/chair_v2.glb", "triangles"]}
+      ],
+      "review": {"texts": ["changes.md"], "images": ["compare.png"], "facts": ["inputs/chair_v1.glb", "inputs/chair_v2.glb"]},
+      "rubric": "changes.md correctly states that v2 has a taller backrest, armrests and a seat cushion, gives both triangle counts and the material change, matching the ground truth; compare.png shows both chairs side by side from the same angle."
+    }
+  ]
+}
