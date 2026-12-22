@@ -45,6 +45,11 @@ The GPU path tracer must reproduce the CPU's decisions exactly, so it never cons
 
 `kiln bake -device` (default `cpu` for the same reason) hands the hardware GPU from `rendercore.OpenRayQueryDevice` to NSGo Game's lightmap and probe bake as `lightbake.Options.Hardware`. That bake has only a ray query compute path, so a GPU without ray queries counts as none. lightbake still bakes scenes its shader cannot shade (textured or vertex-coloured albedo, triplanar or emissive textures, blended materials, spot cookies) on the CPU without saying so, so `deviceFallback` cannot report it (nsgo-dev/nsgo-game#4844).
 
+`kiln liquidsim -device` (default `cpu`) runs `sceneboids.BakeLiquid`'s FLIP substeps in kiln's own compute shaders (`liquid_gpu_wgsl.go`) rather than NSGo Game's `gpufluid.GPULiquidDomain`, which seeds only spheres and boxes and has no per-step inflows, viscosity or CFL substeps on the GPU (nsgo-dev/nsgo-game#4032).
+- The shaders mirror the CPU step in float32: fixed-point atomic splatting, the same boundaries, viscosity and extrapolation, and the CPU's pressure system and density correction solved by Jacobi-preconditioned conjugate gradients, since MIC(0) is sequential.
+- The CPU keeps seeding, inflow refills from the GPU's cell counts, the exact mesh push-out of particles the GPU flags within a cell of an obstacle, and meshing, which reads the particles back once a frame.
+- `liquid_gpu_test.go` holds the GPU to the CPU's particle counts, within 10% of its surface volume and half a cell of its liquid's centre on the dam-break test; it skips without a GPU. Smoke (`gpufluid.GPUDomain` lacks vorticity confinement and mask emitters) and cloth (`gpuxpbd` lacks mesh colliders and kiln's aerodynamic wind) stay on the CPU.
+
 ## Why `render.Session` wraps `scenemodel.Renderer`
 
 Kiln keeps `render.Session` over one device and a `scenemodel.Renderer` per scene rather than NSGo Game's `scenemodel.ImageRenderer`, which offers transparent backgrounds, FXAA, linear HDR readback and frame statistics ([nsgo-dev/nsgo-game#3673](https://github.com/nsgo-dev/nsgo-game/issues/3673)) but not what Kiln builds on them:

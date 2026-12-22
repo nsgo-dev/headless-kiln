@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneboids"
 )
 
@@ -29,6 +30,8 @@ var LiquidsimCommand = &cliassemble2.Command{
 
 type LiquidsimResult struct {
 	clicore.JSONResult
+	// DeviceDoc is where the solver ran (-device).
+	clicore.DeviceDoc
 	Input string                     `json:"input"`
 	File  string                     `json:"file,omitempty"`
 	Bytes int                        `json:"bytes,omitempty"`
@@ -48,6 +51,7 @@ func defineLiquidsim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 		meshSmoothing, meshScale, inflowFrames int
 		seed                                   int64
 		asJSON                                 bool
+		device                                 string
 	)
 	fs.StringVar(&out, "o", "", "output `file` (.glb): one node per frame and a STEP scale clip that shows them in turn (default out/<name>-liquid.glb)")
 	fs.StringVar(&domain, "domain", "domain*", "`glob` naming the one node whose bounds are the closed simulation box (Blender's Domain)")
@@ -67,6 +71,7 @@ func defineLiquidsim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 	fs.IntVar(&inflowFrames, "inflow-frames", 0, "stop the inflows after `N` frames (0 keeps them on)")
 	fs.StringVar(&particlesDir, "particles", "", "also write each frame's particles to `dir` as binary PLY point clouds with velocities")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	fs.StringVar(&device, "device", rendercore.DeviceCPU, "`device` the solver's substeps run on: cpu (float64, bit-exact per GOARCH, so the flipbook is the same on every machine), gpu (float32 compute shaders on the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; several times faster on fine grids, and its liquid follows the cpu's within a few percent of volume; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback)")
 
 	return func(args []string) error {
 		if len(args) != 1 {
@@ -98,6 +103,10 @@ func defineLiquidsim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 			if _, err := path.Match(g[1], ""); err != nil {
 				return clicore.Usagef("%s %q is not a valid glob: %v", g[0], g[1], err)
 			}
+		}
+		dev, err := clicore.ParseDeviceFlag(device)
+		if err != nil {
+			return err
 		}
 		gravity, err := parseRigidVec("-gravity", gravityStr)
 		if err != nil {
@@ -131,6 +140,14 @@ func defineLiquidsim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 		if diag.HasErrors(ds) {
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
+		hw, info, err := rendercore.OpenComputeDevice(dev)
+		if err != nil {
+			return fail(err)
+		}
+		if hw != nil {
+			defer hw.Close()
+		}
+		doc.DeviceDoc = clicore.DeviceDocOf(info)
 		bake, err := sceneboids.BakeLiquid(sc, sceneboids.LiquidSimOptions{
 			Domain:         domain,
 			Liquid:         liquid,
@@ -148,6 +165,7 @@ func defineLiquidsim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 			Velocity:       velocity,
 			InflowFrames:   inflowFrames,
 			KeepParticles:  particlesDir != "",
+			Hardware:       hw,
 		})
 		if err != nil {
 			return fail(err)
