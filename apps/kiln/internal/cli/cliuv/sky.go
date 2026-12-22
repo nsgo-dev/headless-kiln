@@ -65,7 +65,7 @@ func defineSky(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 		sunAt        climesh.SunAtFlags
 	)
 	fs.StringVar(&out, "o", "", "output equirectangular skybox `file` (.hdr, .exr or .png; required)")
-	fs.Var(&sz, "size", "output skybox size `WxH` (default 512x256)")
+	fs.Var(&sz, "size", "output skybox size `N|WxH` (default 512x256)")
 	fs.StringVar(&preset, "preset", "", "sky atmosphere `preset`: noon, golden-hour, sunset, overcast or twilight (explicit sun/atmosphere flags override)")
 	fs.Float64Var(&sunElevation, "sun-elevation", def.SunElevationDeg, "sun elevation angle above the horizon in `degrees` (-5..90)")
 	fs.Float64Var(&sunAzimuth, "sun-azimuth", def.SunAzimuthDeg, "sun azimuth angle in `degrees` (0..360; 0=+X, 90=+Z)")

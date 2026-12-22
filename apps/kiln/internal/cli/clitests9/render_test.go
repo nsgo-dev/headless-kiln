@@ -123,7 +123,7 @@ func TestRenderUsageErrors(t *testing.T) {
 		{"-t beyond time.Duration", []string{clitest1.SpinScene, "-anim", clitest1.SpinAnim, "-t", "1e10"}, "-t 1e+10 is past the end of testdata/spin.cutscene.yaml, which is 250ms long"},
 		{"-fps without -anim", []string{clitest1.SpinScene, "-fps", "24"}, "-fps"},
 		{"-loop without -anim", []string{clitest1.SpinScene, "-loop"}, "-loop"},
-		{"bad size", []string{clitest1.SpinScene, "-size", "32"}, "want WxH"},
+		{"bad size", []string{clitest1.SpinScene, "-size", "32x"}, "want N or WxH"},
 		{"zero size", []string{clitest1.SpinScene, "-size", "0x18"}, "between 1 and"},
 		{"too large with -ss", []string{clitest1.SpinScene, "-size", "4000x10", "-ss", "3"}, "larger than 8192x8192"},
 	}

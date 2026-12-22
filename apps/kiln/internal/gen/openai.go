@@ -216,6 +216,14 @@ func maskKey(key string) string {
 	return "****" + key[len(key)-4:]
 }
 
+// SquareImageSize returns s with a single side N written out as NxN, the form the images API takes; any other s is returned as it is.
+func SquareImageSize(s string) string {
+	if n, err := strconv.Atoi(s); err == nil {
+		return s + "x" + strconv.Itoa(n)
+	}
+	return s
+}
+
 // ValidImageSize checks -size: auto or WxH.
 func ValidImageSize(s string) error {
 	if s == "" || s == "auto" {
@@ -225,7 +233,7 @@ func ValidImageSize(s string) error {
 	wi, e1 := strconv.Atoi(w)
 	hi, e2 := strconv.Atoi(h)
 	if !ok || e1 != nil || e2 != nil || wi < 1 || hi < 1 {
-		return fmt.Errorf("want auto or WxH such as 1024x1536, got %q", s)
+		return fmt.Errorf("want auto, N or WxH such as 1024 or 1024x1536, got %q", s)
 	}
 	return nil
 }

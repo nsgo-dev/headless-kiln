@@ -100,14 +100,14 @@ func AddCommon(fs *flag.FlagSet, pose, renders bool) *Common {
 	c := &Common{Size: Size{W: 960, H: 540}, Ss: 1, Fxaa: "auto", FogShadowSamples: 4, pose: pose, Renders: renders}
 	fs.StringVar(&c.AssetRoot, "asset-root", "", AssetRootUsage)
 	if renders {
-		fs.Var(&c.Size, "size", "output size `WxH`. On -device cpu, NSGo's software GPU uses every core and a frame costs as much for its triangles as for its pixels: 16,000 triangles at 480x270 take a few seconds, 540,000 about a minute")
+		fs.Var(&c.Size, "size", "output size `N|WxH`. On -device cpu, NSGo's software GPU uses every core and a frame costs as much for its triangles as for its pixels: 16,000 triangles at 480x270 take a few seconds, 540,000 about a minute")
 		fs.IntVar(&c.Ss, "ss", 1, fmt.Sprintf("supersampling factor `N` (1-%d): render at W*N x H*N, then average each NxN block. The cost grows by N^2: 960x540 with -ss 2 takes about 16 s per frame on the cpu", MaxSS))
 		fs.IntVar(&c.Msaa, "msaa", 0, "multisample count `N`, 1 or 4: 4 smooths triangle edges about as well as -ss 2 for about 15% more time than 1, where -ss 2 takes 4 times as long; 0 follows the scene's environment.antialiasing, where msaa2x and msaa4x give 4 (the software GPU has no 2x) and anything else 1")
 		fs.StringVar(&c.Fxaa, "fxaa", "auto", "FXAA post-process `mode` (auto, on or off): auto follows the scene's environment.antialiasing: fxaa; runs on the final WxH image and stacks with -msaa and -ss")
 		fs.IntVar(&c.FogShadowSamples, "fog-shadow-samples", 4, fmt.Sprintf("directional shadow samples `N` per local fog volume ray (0-%d, 0 disables light shafts); only used when the scene has fog volumes and a shadowed directional light", render3d.MaxFogVolumeShadowSamples))
 		AddDeviceFlag(fs, &c.Device)
 	} else {
-		fs.Var(&c.Size, "size", "viewport `WxH` the framing checks measure against, such as the size you will render at; nothing is rendered")
+		fs.Var(&c.Size, "size", "viewport `N|WxH` the framing checks measure against, such as the size you will render at; nothing is rendered")
 	}
 	fs.IntVar(&c.Shadow, "shadow-res", 0, "width and height in `texels` of the directional and spot shadow maps, a power of two from 16 to 8192; 0 is 512. The coarse-shadow check measures against it")
 	fs.StringVar(&c.Anim, "anim", "", "timeline cutscene `file` (*.cutscene.yaml, NSGo Game's format) that animates the scene; its scene field names the scene argument")
@@ -202,20 +202,20 @@ func (c *Common) Validate(fs *flag.FlagSet) error {
 	return nil
 }
 
-// size is a -size flag value, WxH in pixels.
+// Size is a -size flag value in pixels: WxH, or N for NxN as kiln texture takes it.
 type Size struct{ W, H int }
 
 func (s *Size) String() string { return strconv.Itoa(s.W) + "x" + strconv.Itoa(s.H) }
 
 func (s *Size) Set(v string) error {
-	ws, hs, ok := strings.Cut(strings.ToLower(v), "x")
+	ws, hs, ok := strings.Cut(strings.ToLower(strings.TrimSpace(v)), "x")
 	if !ok {
-		return fmt.Errorf("want WxH, such as 960x540")
+		hs = ws
 	}
 	w, errW := strconv.Atoi(ws)
 	h, errH := strconv.Atoi(hs)
 	if errW != nil || errH != nil {
-		return fmt.Errorf("want WxH with whole numbers, such as 960x540")
+		return fmt.Errorf("want N or WxH with whole numbers, such as 512 or 960x540")
 	}
 	if w < 1 || h < 1 || w > MaxEdge || h > MaxEdge {
 		return fmt.Errorf("width and height must be between 1 and %d", MaxEdge)

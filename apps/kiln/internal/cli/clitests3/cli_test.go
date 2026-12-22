@@ -134,7 +134,7 @@ func TestErrorsGoToStderr(t *testing.T) {
 func TestUsageErrorsAreShort(t *testing.T) {
 	withProbe(t)
 	_, _, stderr := clitest1.RunCapture(t, "probe", "-size", "big", "ok")
-	want := "invalid value \"big\" for flag -size: want WxH, such as 960x540\nusage: kiln probe [flags] <mode> [args]\n  -size WxH\n"
+	want := "invalid value \"big\" for flag -size: want N or WxH with whole numbers, such as 512 or 960x540\nusage: kiln probe [flags] <mode> [args]\n  -size N|WxH\n"
 	if !strings.HasPrefix(stderr, want) || !strings.HasSuffix(stderr, "Run 'kiln help probe' for all its flags.\n") || strings.Contains(stderr, "Flags:") {
 		t.Errorf("bad flag value stderr = %q", stderr)
 	}
@@ -240,7 +240,7 @@ func TestJSONStdoutIsOneDocument(t *testing.T) {
 		{"reported without document", []string{"probe", "report", "-json"}, clicore.ExitFailed, false, "the command failed; see stderr"},
 		{"reported with document", []string{"probe", "report-json", "-json"}, clicore.ExitFailed, false, ""},
 		{"usage error from command", []string{"probe", "-json", "what"}, clicore.ExitUsage, false, `unknown mode "what"`},
-		{"flag parse error before -json", []string{"probe", "-size", "big", "-json", "ok"}, clicore.ExitUsage, false, `invalid value "big" for flag -size: want WxH, such as 960x540`},
+		{"flag parse error before -json", []string{"probe", "-size", "big", "-json", "ok"}, clicore.ExitUsage, false, `invalid value "big" for flag -size: want N or WxH with whole numbers, such as 512 or 960x540`},
 		{"unknown flag", []string{"probe", "-json", "-nope", "ok"}, clicore.ExitUsage, false, "flag provided but not defined: -nope"},
 		{"validation error", []string{"probe", "-json=true", "-ss", "9", "ok"}, clicore.ExitUsage, false, "-ss must be between 1 and 3, got 9"},
 	}
@@ -343,8 +343,13 @@ func TestCommonFlags(t *testing.T) {
 				t.Errorf("got %+v", *c)
 			}
 		}},
-		{name: "size without x", args: []string{"-size", "960"}, wantErr: `invalid value "960" for flag -size: want WxH, such as 960x540`},
-		{name: "size not numbers", args: []string{"-size", "axb"}, wantErr: "want WxH with whole numbers"},
+		{name: "size N is square", args: []string{"-size", "96"}, check: func(t *testing.T, c *clicore.Common) {
+			if c.Size != (clicore.Size{W: 96, H: 96}) {
+				t.Errorf("-size 96 gave %+v, want 96x96", c.Size)
+			}
+		}},
+		{name: "size not numbers", args: []string{"-size", "axb"}, wantErr: "want N or WxH with whole numbers"},
+		{name: "size missing height", args: []string{"-size", "960x"}, wantErr: "want N or WxH with whole numbers"},
 		{name: "size zero", args: []string{"-size", "0x10"}, wantErr: "between 1 and 8192"},
 		{name: "size too big", args: []string{"-size", "9000x10"}, wantErr: "between 1 and 8192"},
 		{name: "ss too big", args: []string{"-ss", "4"}, wantErr: "-ss must be between 1 and 3, got 4"},

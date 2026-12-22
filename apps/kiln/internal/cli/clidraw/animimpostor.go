@@ -85,7 +85,7 @@ func defineAnimimpostor(a *cliassemble2.App, fs *flag.FlagSet) func(args []strin
 	fs.IntVar(&frames, "frames", 8, fmt.Sprintf("frames `N` per clip (1-%d), spread over the clip and stopping a step short of a looping clip's end", animimpostor.MaxFrames))
 	fs.Float64Var(&fps, "fps", 0, "sample every clip at `rate` frames per second instead of -frames (0 uses -frames)")
 	fs.StringVar(&loop, "loop", animimpostor.LoopAuto, "which clips loop: auto (those whose last pose, root travel aside, matches the first), all, none, or comma-separated clip `names`")
-	fs.Var(&sz, "size", "cell size `WxH` in pixels (default 64x128 for yaw, 64x64 for hemi and octa)")
+	fs.Var(&sz, "size", "cell size `N|WxH` in pixels (default 64x128 for yaw, 64x64 for hemi and octa)")
 	fs.IntVar(&margin, "margin", 1, "pixels `N` kept clear around the character in every cell")
 	fs.IntVar(&maxAtlas, "max-atlas", 4096, fmt.Sprintf("largest atlas page edge in `pixels` (%d-%d); frames that do not fit go on more pages, the layers of a texture array", animimpostor.MinAtlasEdge, animimpostor.MaxAtlasEdge))
 	fs.StringVar(&rootMotion, "root-motion", animimpostor.RootInPlace, "root travel `mode`: in-place keeps the root's X and Z at rest in every cell and writes each frame's travel to the JSON, keep leaves it in the cells")

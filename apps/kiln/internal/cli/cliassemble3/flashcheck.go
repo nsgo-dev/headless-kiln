@@ -81,7 +81,7 @@ func defineFlashcheck(a *cliassemble2.App, fs *flag.FlagSet) func([]string) erro
 	fs.StringVar(&f.bg, "bg", "000000", "`RRGGBB` colour transparent pixels show over")
 	fs.StringVar(&f.plot, "plot", "", "write a PNG `file` strip of each frame's colour, mean luminance, flashing area and failing windows")
 	fs.StringVar(&f.anim, "anim", "", "timeline cutscene `file` that animates the scene argument, rendered as kiln frames renders it")
-	fs.StringVar(&f.size, "size", "", "with -anim, render size `WxH` (default "+flashcheckSize+")")
+	fs.StringVar(&f.size, "size", "", "with -anim, render size `N|WxH` (default "+flashcheckSize+")")
 	fs.StringVar(&f.camera, "camera", "", "with -anim, render through the camera with this `id`")
 	fs.StringVar(&f.device, "device", "", "with -anim, the render `device` kiln frames takes: cpu, gpu or auto")
 	fs.BoolVar(&f.asJSON, "json", false, "write one JSON document to stdout, also on failure")

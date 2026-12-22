@@ -157,7 +157,7 @@ func defineRig(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 	fs.StringVar(&mouthLine, "mouth-line", "auto", "with -face-bones jaw, lips or cheeks, the mouth line: auto finds the lips' open seam or the fold between them on the lower face, or `y=<h>` gives its height in metres in the output's frame")
 	fs.StringVar(&orient, "orient", "world", "joint rest `axes`: world keeps the world axes; bone turns each joint's +Y along its bone with +Z to the front, as a sculpt's orient: bone")
 	fs.StringVar(&preview, "preview", "", "also render the skin weights to PNG `file`: each vertex in the colour of its bones, blended by weight, the colours listed with the bones in -json, so a joint that pulls on the wrong part shows")
-	fs.Var(&prevSz, "size", "-preview size `WxH`")
+	fs.Var(&prevSz, "size", "-preview size `N|WxH`")
 	fs.StringVar(&view, "view", "", "look at the -preview from the `preset` front, back, right (or side), left, top, bottom, isometric, dimetric (orthographic) or iso, or from az,el in degrees, instead of the studio camera at 32,22")
 	fs.BoolVar(&compactHair, "compact-hair", false, "with hair chains, fit up to five side and back chains without separate cheek or crown chains")
 	fs.BoolVar(&compactSkirt, "compact-skirt", false, "with skirt chains, fit four diagonal sectors instead of eight")

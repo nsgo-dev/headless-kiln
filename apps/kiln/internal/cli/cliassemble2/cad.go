@@ -71,7 +71,7 @@ func defineCAD(a *App, fs *flag.FlagSet) func(args []string) error {
 	fbxSmoothing := clibakemaps.DefineFBXSmoothing(fs)
 	fs.StringVar(&preview, "preview", "", "optional studio MatCap/clay preview PNG `file` to render immediately")
 	fs.BoolVar(&fast, "fast", false, "use the multi-core CPU fast preview rasterizer for -preview")
-	fs.Var(&prevSz, "size", "preview PNG size `WxH` (used with -preview)")
+	fs.Var(&prevSz, "size", "preview PNG size `N|WxH` (used with -preview)")
 	fs.BoolVar(&bakeAO, "bake-ao", false, "bake geometric crevice ambient occlusion per part into each .glb material's occlusion/ORM texture")
 	fs.IntVar(&aoSize, "ao-size", sceneproject.DefaultCADBakeAOSize, "baked crevice occlusion texture size in `texels` per side, a power of two from 64 to 4096 (needs -bake-ao)")
 	fs.IntVar(&aoSamples, "ao-samples", sceneproject.DefaultCADBakeAOSamples, "deterministic hemisphere ray samples per texel `N` for -bake-ao (1..256)")

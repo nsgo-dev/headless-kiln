@@ -68,7 +68,7 @@ func defineDismember(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 	fs.StringVar(&sever, "sever", "", "-preview: comma-separated cut `joints` shown severed (default every cut)")
 	fs.StringVar(&focus, "focus", "", "-preview: frame the stump of this cut `joint` up close")
 	fs.Float64Var(&spread, "spread", 0.18, "-preview: how far severed pieces are pulled away, as a `share` of the character's height")
-	fs.Var(&size, "size", "-preview size `WxH`")
+	fs.Var(&size, "size", "-preview size `N|WxH`")
 	clicore.AddDeviceFlag(fs, &device)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

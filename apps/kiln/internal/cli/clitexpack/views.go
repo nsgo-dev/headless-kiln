@@ -63,7 +63,7 @@ func defineViews(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	c := clicore.AddCommon(fs, true, true)
 	c.Size = clicore.Size{W: 320, H: 240}
 	sizeFlag := fs.Lookup("size")
-	sizeFlag.Usage = "size `WxH` of each view tile; the sheet is -cols tiles wide and as many rows as the views need, with 2 px between tiles, and its labels grow with the tiles"
+	sizeFlag.Usage = "size `N|WxH` of each view tile; the sheet is -cols tiles wide and as many rows as the views need, with 2 px between tiles, and its labels grow with the tiles"
 	sizeFlag.DefValue = c.Size.String()
 	fs.Var(&c.Vars.Params, "param", clicore.ParamUsage)
 	fs.BoolVar(&c.Vars.NoCache, "no-cache", false, clicore.NoCacheUsage)

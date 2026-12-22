@@ -52,7 +52,7 @@ func defineImport(a *App, fs *flag.FlagSet) func(args []string) error {
 	)
 	fs.StringVar(&out, "o", "", "output scene YAML `file` (default <model dir>/<model stem>.scene.yaml)")
 	fs.StringVar(&preview, "preview", "", "optional preview PNG `file` to render immediately after import")
-	fs.Var(&previewSz, "size", "preview PNG size `WxH` (used with -preview)")
+	fs.Var(&previewSz, "size", "preview PNG size `N|WxH` (used with -preview)")
 	fs.BoolVar(&center, "center", true, "center the imported model horizontally at X=0, Z=0 (default false for a .map, whose origin places its level)")
 	fs.BoolVar(&ground, "ground", true, "place the bottom of the imported model at Y=0 (default false for a .map)")
 	fs.BoolVar(&floor, "floor", true, "add a ground plane under the imported model, wide enough for kiln turntable and fading out before its edge, with its material in <scene stem>.floor.material.yaml (default false for a .map, which has floors of its own)")

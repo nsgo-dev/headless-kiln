@@ -56,7 +56,7 @@ func defineStoryboard(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 	c := clicore.AddCommon(fs, false, true)
 	c.Size = clicore.Size{W: 480, H: 270}
 	sizeFlag := fs.Lookup("size")
-	sizeFlag.Usage = "size `WxH` of each panel"
+	sizeFlag.Usage = "size `N|WxH` of each panel"
 	sizeFlag.DefValue = c.Size.String()
 	var (
 		out, animatic string
