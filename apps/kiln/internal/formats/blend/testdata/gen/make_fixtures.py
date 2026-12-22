@@ -850,6 +850,20 @@ def build_attrmod():
             m.projectors[0].object = empty("ProjectorTop", (27, 9, 3), (0.1, 0, 0))
             m.projectors[1].object = empty("ProjectorSide", (30, 9, 0.5), (0, math.radians(80), 0))
 
+    # Cameras fitted to the image's height or width, with their lenses shifted.
+    for name, loc, kind, fit, aspect in (("UVProjectShift", (27, 12, 0), "PERSP", "VERTICAL", (1, 1.6)), ("UVProjectOrthoFit", (27, 15, 0), "ORTHO", "HORIZONTAL", (1, 1.4))):
+        ob = link(bpy.data.objects.new(name, proj.copy()))
+        ob.location, ob.rotation_euler = loc, (0.1, 0, 0.2)
+        m = ob.modifiers.new("UVProject", "UV_PROJECT")
+        m.uv_layer = "UVMap"
+        cam = bpy.data.cameras.new(name + "Lens")
+        cam.type, cam.sensor_fit, cam.lens, cam.ortho_scale = kind, fit, 40, 2.8
+        cam.shift_x, cam.shift_y = 0.1, -0.07
+        co = link(bpy.data.objects.new(name + "Projector", cam))
+        co.location, co.rotation_euler = (loc[0] + 0.4, loc[1] - 0.2, 3), (0.1, -0.05, 0.2)
+        m.projectors[0].object = co
+        m.aspect_x, m.aspect_y, m.scale_x, m.scale_y = aspect[0], aspect[1], 1.2, 0.9
+
     wm = bumpy_grid("WarpMesh", 3, 2.0, 80, 0.1)
     ob = link(bpy.data.objects.new("UVWarpBasic", wm))
     ob.location = (30, 0, 0)

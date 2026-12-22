@@ -28,7 +28,7 @@ func (m *Mesh) withUVs(i int, data [][2]float32) *Mesh {
 	return &out
 }
 
-// uvProjectModifier projects each face's corners through a projector object into the UV map: through a camera's lens, by perspective or orthographically, stretched by the aspect ratio and divided by the scale, or for any other object straight down its Z axis, its X and Y from -1 to 1 filling the map from 0 to 1. With several projectors each face takes the one whose Z axis is nearest its normal.
+// uvProjectModifier projects each face's corners through a projector object into the UV map: through a camera's lens, by perspective or orthographically, fitted to the image's width or height as the camera's sensor fit says, stretched by the aspect ratio, divided by the scale and moved by the camera's shift, or for any other object straight down its Z axis, its X and Y from -1 to 1 filling the map from 0 to 1. With several projectors each face takes the one whose Z axis is nearest its normal.
 func uvProjectModifier(o *Object, m *Mesh, md Modifier) (*Mesh, error) {
 	v := md.Value
 	layer := m.uvLayer(v.String("uvlayer_name"))
@@ -63,8 +63,8 @@ func uvProjectModifier(o *Object, m *Mesh, md Modifier) (*Mesh, error) {
 		lenses[i] = lens{view: inv.Mul(o.World), axis: norm3(p.World.Vector([3]float64{0, 0, 1}))}
 		if p.Type == "camera" && p.Camera != nil {
 			c := p.Camera
-			if c.Panoramic || c.ShiftX != 0 || c.ShiftY != 0 || c.SensorFit != 0 {
-				return nil, fmt.Errorf("camera %s: only a perspective or orthographic lens fitted automatically, without shift, is evaluated", p.Name)
+			if c.Panoramic {
+				return nil, fmt.Errorf("camera %s: a panoramic lens is not evaluated", p.Name)
 			}
 			lenses[i].cam = c
 		}
@@ -90,15 +90,23 @@ func uvProjectModifier(o *Object, m *Mesh, md Modifier) (*Mesh, error) {
 					half := l.cam.OrthoScale / 2
 					x, y = x/half, y/half
 				} else {
-					half := l.cam.SensorX / 2 / l.cam.Lens
+					sensor := l.cam.SensorX
+					if l.cam.SensorFit == 2 {
+						sensor = l.cam.SensorY
+					}
+					half := sensor / 2 / l.cam.Lens
 					x, y = x/-q[2]/half, y/-q[2]/half
 				}
-				if aspect[0] > aspect[1] {
+				// The lens spans the image's width when the camera fits its sensor horizontally, or automatically to an image at least as wide as it is tall, and its height otherwise; the shift is in those units too.
+				shift := [2]float64{l.cam.ShiftX, l.cam.ShiftY}
+				if l.cam.SensorFit == 1 || (l.cam.SensorFit == 0 && aspect[0] >= aspect[1]) {
 					y *= aspect[0] / aspect[1]
+					shift[1] *= aspect[0] / aspect[1]
 				} else {
 					x *= aspect[1] / aspect[0]
+					shift[0] *= aspect[1] / aspect[0]
 				}
-				x, y = x/scale[0], y/scale[1]
+				x, y = x/scale[0]-2*shift[0], y/scale[1]-2*shift[1]
 			}
 			data[c] = [2]float32{float32(x*0.5 + 0.5), float32(y*0.5 + 0.5)}
 		}
