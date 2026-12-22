@@ -876,7 +876,7 @@ kiln meshanalysis [flags] <input.glb>
 | `-sharp-max degrees` | `180` | and at most this many degrees |
 | `-sharp-min degrees` | `90` | flag edges whose faces meet at least this many degrees apart |
 | `-show analysis` |  | analysis the preview colours (default the first one run; needs -o) |
-| `-size WxH` | `640x360` | preview size WxH (needs -o) |
+| `-size N\|WxH` | `640x360` | preview size N\|WxH (needs -o) |
 | `-thickness-max metres` | `0.1` | and at most this thick, in metres |
 | `-thickness-min metres` |  | flag walls at least this thick, in metres |
 | `-thickness-samples N` | `1` | thickness rays cast per face, N in \[1, 64\]; the thinnest wins |
