@@ -19,7 +19,7 @@ import (
 	"github.com/nsgo-dev/nsgo/gpu"
 )
 
-// NSGo Game traverses its path tracer's rays on the GPU (lightbake.RenderCamera with CameraRenderOptions.Hardware) but exports neither its tree nor a ray batch query, so the bake packs its own BVH for the same fragment-shader traversal; see https://github.com/nsgo-dev/nsgo-game/issues/4453.
+// NSGo Game's batched ray query, lightbake.BVH.TraceBatch from https://github.com/nsgo-dev/nsgo-game/issues/4453, traces one double-sided float32 BVH in a fragment shader and has no per-ray facing test, tie flags or ray queries, so the bake keeps its own traversal of its float64 BVHs.
 
 const (
 	// bakeGPUWidth is how many rays one row of the hit texture answers, and bakeGPURows the rows of the largest one, so one dispatch traces up to bakeGPUCap rays.
@@ -40,6 +40,9 @@ const (
 	// bakeGPUMaxIndex is the largest index the tree stores exactly in a float32.
 	bakeGPUMaxIndex = 1 << 24
 )
+
+// bakeRayQuery lets tests hold a bake on a GPU with ray queries to the fragment-shader traversal.
+var bakeRayQuery = true
 
 // errBakeGPUStopped ends the workers still running after another one failed.
 var errBakeGPUStopped = errors.New("bakemaps: GPU bake stopped")
@@ -136,6 +139,8 @@ type bakeGPU struct {
 	group   *gpu.BindGroup
 	pipe    *gpu.Pipeline
 	targets []*gpu.Texture // hit textures 1, 2, 4, ... bakeGPURows rows high
+	// rq traces the rays with native ray queries instead of the fragment shader, on a GPU that has them.
+	rq *bakeRQ
 }
 
 // bakeGPURoot is where a BVH's header sits in the tree, and the centre its positions are stored relative to.
@@ -144,8 +149,8 @@ type bakeGPURoot struct {
 	center [3]float64
 }
 
-// newBakeGPU uploads bvhs to hw and prepares the traversal, taking over hw: it is closed on failure and by close.
-func newBakeGPU(hw *gpu.HardwareRenderer, bvhs []*BakeBVH) (g *bakeGPU, err error) {
+// newBakeGPU uploads bvhs to hw and prepares the traversal, with ray queries when rayQuery is set and they work on hw and in the fragment shader otherwise, taking over hw: it is closed on failure and by close.
+func newBakeGPU(hw *gpu.HardwareRenderer, bvhs []*BakeBVH, rayQuery bool) (g *bakeGPU, err error) {
 	g = &bakeGPU{hw: hw, dev: hw.Device()}
 	defer func() {
 		if err != nil {
@@ -155,6 +160,15 @@ func newBakeGPU(hw *gpu.HardwareRenderer, bvhs []*BakeBVH) (g *bakeGPU, err erro
 	}()
 	if !g.dev.Features().StorageBuffers {
 		return nil, errors.New("the bake's GPU traversal needs fragment storage buffers")
+	}
+	if g.rays, err = g.dev.CreateBuffer(nil, gpu.BufferDesc{Size: bakeGPUCap * bakeGPURayBytes, Usage: gpu.UsageStorage | gpu.UsageCopyDst}); err != nil {
+		return nil, err
+	}
+	if rayQuery {
+		// A GPU whose ray queries fail to build still traverses in the fragment shader.
+		if g.rq, err = newBakeRQ(g, bvhs); err == nil {
+			return g, nil
+		}
 	}
 	tree, roots, err := bakeGPUTree(bvhs)
 	if err != nil {
@@ -169,9 +183,6 @@ func newBakeGPU(hw *gpu.HardwareRenderer, bvhs []*BakeBVH) (g *bakeGPU, err erro
 		return nil, err
 	}
 	if g.geom, err = g.dev.CreateBuffer(nil, gpu.BufferDesc{Size: uint64(len(tree)), Usage: gpu.UsageStorage, Data: tree}); err != nil {
-		return nil, err
-	}
-	if g.rays, err = g.dev.CreateBuffer(nil, gpu.BufferDesc{Size: bakeGPUCap * bakeGPURayBytes, Usage: gpu.UsageStorage | gpu.UsageCopyDst}); err != nil {
 		return nil, err
 	}
 	for rows := 1; rows <= bakeGPURows; rows *= 2 {
@@ -205,6 +216,9 @@ func newBakeGPU(hw *gpu.HardwareRenderer, bvhs []*BakeBVH) (g *bakeGPU, err erro
 
 // close releases the GPU resources and the renderer.
 func (g *bakeGPU) close() {
+	if g.rq != nil {
+		g.rq.close()
+	}
 	if g.pipe != nil {
 		g.pipe.Close()
 	}
@@ -498,15 +512,20 @@ func bakeGPUPick(out []byte, k int) (id int, tied bool) {
 	return int(px[0]) | int(px[1])<<8 | int(px[2])<<16 - 1, px[3] == 0
 }
 
-// dispatch traces d's rays on the GPU into d.out, one RGBA8 texel per slot.
+// dispatch traces d's rays on the GPU into d.out, four bytes per slot: an RGBA8 texel of the fragment shader's hit texture, or a word of the ray queries' hit buffer in the same layout.
 func (g *bakeGPU) dispatch(d *bakeDispatch) error {
 	slots := len(d.input) / bakeGPURayBytes
+	g.dev.WriteBuffer(g.rays, 0, d.input)
+	if g.rq != nil {
+		var err error
+		d.out, err = g.rq.dispatch(g, slots, d.out)
+		return err
+	}
 	ti := 0
 	for bakeGPUWidth<<ti < slots {
 		ti++
 	}
 	tex := g.targets[ti]
-	g.dev.WriteBuffer(g.rays, 0, d.input)
 	enc := g.dev.BeginEncoder()
 	pass := enc.BeginRenderPass(gpu.RenderPassDesc{ColorAttachments: []gpu.ColorAttachment{{Texture: tex, LoadOp: gpu.LoadClear, StoreOp: gpu.StoreStore}}})
 	pass.SetPipeline(g.pipe)
@@ -565,7 +584,7 @@ func openBakeGPU(request string, bvhs []*BakeBVH) (*bakeGPU, rendercore.DeviceIn
 	if err != nil || hw == nil {
 		return nil, info, err
 	}
-	g, err := newBakeGPU(hw, bvhs)
+	g, err := newBakeGPU(hw, bvhs, bakeRayQuery && rendercore.PathRayQuery(hw))
 	if err != nil {
 		if request == rendercore.DeviceGPU {
 			return nil, rendercore.DeviceInfo{}, fmt.Errorf("%w: %v", rendercore.ErrNoHardwareGPU, err)
