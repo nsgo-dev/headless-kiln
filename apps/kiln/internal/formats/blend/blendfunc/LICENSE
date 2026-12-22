@@ -1,0 +1,32 @@
+The shader-node functions of this package are a Go port of the Cycles render kernel (https://github.com/blender/cycles, tag v5.2.0, src/kernel/svm and src/util/hash.h), Copyright 2011-2022 Blender Foundation, licensed under the Apache License, Version 2.0, the license of this repository (see LICENSE at its root). The code was modified: rewritten in Go in float32, with the per-dimension functions folded into one, explicit rounding in place of the compiler's choice of fused multiply-adds, and Blender's geometry-node conventions where they differ from Cycles'.
+
+The Perlin noise core (perlin.go, from src/kernel/svm/noise.h) adapts Open Shading Language and is distributed under the following license, the BSD 3-Clause license.
+
+Copyright (c) 2009-2010 Sony Pictures Imageworks Inc., et al. All Rights Reserved.
+Copyright (c) 2011-2022 Blender Foundation.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+* Redistributions of source code must retain the above copyright
+  notice, this list of conditions and the following disclaimer.
+* Redistributions in binary form must reproduce the above copyright
+  notice, this list of conditions and the following disclaimer in the
+  documentation and/or other materials provided with the distribution.
+* Neither the name of Sony Pictures Imageworks nor the names of its
+  contributors may be used to endorse or promote products derived from
+  this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+Colour ramps, curve mappings and the legacy Texture data-blocks have no Cycles counterpart under a compatible license; they were implemented independently from Blender's documented behaviour and matched to Blender 5.2's outputs by the generators in testdata/gen, without using Blender's GPL source.
