@@ -358,3 +358,24 @@ func TestRefusesOtherKilnFiles(t *testing.T) {
 		}
 	}
 }
+
+// TestInspectListsClipsAndMaterials holds kiln inspect to naming a model's animation clips, with their lengths and channels, and its materials, so an agent need not read the glTF itself.
+func TestInspectListsClipsAndMaterials(t *testing.T) {
+	_, doc, stdout := inspectDoc(t, clitest2.RetargetKnight)
+	if len(doc.Clips) != 12 {
+		t.Fatalf("clips = %+v, want the knight's 12", doc.Clips)
+	}
+	if c := doc.Clips[1]; c.Model != "knight" || c.Name != "Walk" || c.Duration != 0.8 || c.Channels != 8 {
+		t.Errorf("second clip = %+v, want knight's Walk, 0.8 s over 8 channels", c)
+	}
+	if doc.Scene.Asset == nil || !slices.Contains(doc.Scene.Asset.MaterialNames, "SteelArmor") || len(doc.Scene.Asset.MaterialNames) != doc.Scene.Asset.Materials {
+		t.Errorf("asset = %+v, want the SteelArmor material among one name per material", doc.Scene.Asset)
+	}
+	if !strings.Contains(stdout, `"name": "Walk"`) || !strings.Contains(stdout, `"materialNames"`) {
+		t.Errorf("JSON lacks the clips or material names:\n%.600s", stdout)
+	}
+	code, text, stderr := clitest1.RunCapture(t, "inspect", clitest2.RetargetKnight)
+	if code != clicore.ExitOK || !strings.Contains(text, "\nclip Walk: 0.8 s, 8 channels\n") || !strings.Contains(text, "  materials: ") {
+		t.Errorf("kiln inspect: exit %d, stdout %q, stderr %q", code, text, stderr)
+	}
+}

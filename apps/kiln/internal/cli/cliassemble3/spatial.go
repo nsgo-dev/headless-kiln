@@ -138,6 +138,7 @@ func inspectModel(a *cliassemble2.App, fs *flag.FlagSet, c *clicore.Common, path
 	if doc.Variants, err = clispatial.ModelVariants(path); err != nil {
 		return err
 	}
+	doc.Clips = modelClips(sc.Built)
 	if b, ok, _ := scenecore8.TargetBounds(sc.Built, ""); ok {
 		doc.Scene.WorldBounds = &scenecore4.Box{Min: scenecore2.Vec{clicore.Round4(b.Min.X), clicore.Round4(b.Min.Y), clicore.Round4(b.Min.Z)}, Max: scenecore2.Vec{clicore.Round4(b.Max.X), clicore.Round4(b.Max.Y), clicore.Round4(b.Max.Z)}}
 	}
