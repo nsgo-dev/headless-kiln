@@ -1790,8 +1790,6 @@ kiln pivot [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 Transfer vertex normals, UV0 coordinates, vertex colours or skin weights from a source mesh or bounding ellipsoid onto a target mesh.
 
-Preferred over `kiln normalxfer`.
-
 ```sh
 kiln transfer [flags] <target.glb|.gltf|.obj|.stl|scene.yaml>
 ```
@@ -1799,16 +1797,20 @@ kiln transfer [flags] <target.glb|.gltf|.obj|.stl|scene.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-attrs attributes` | `normals` | comma-separated attributes to transfer: normals, uv, colors, skin (the source's skeleton binding, skin weights and clips) |
+| `-center x,y,z` |  | x,y,z centre for -from-radial and -from-hemisphere (default the bounding-box centre, or its bottom centre for -from-hemisphere) |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-from file` |  | source mesh or scene file (.glb, .gltf, .obj, .stl or \*.scene.yaml) to sample attributes from |
 | `-from-bounds` |  | alias for -from-sphere |
+| `-from-hemisphere` |  | point every normal away from -center and up by -up-bias instead of sampling a source file, for stylized foliage |
+| `-from-radial` |  | point every normal away from -center instead of sampling a source file, for stylized foliage and blobs |
 | `-from-sphere` |  | transfer smooth radial normals from the target mesh's own bounding ellipsoid instead of a source file |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-mapping mapping` | `nearest-face-interpolated` | skin vertex mapping: nearest (nearest vertex), nearest-face-interpolated or projected (ray along the normal) |
+| `-mapping mapping` | `nearest-face-interpolated` | vertex mapping: nearest (nearest vertex), nearest-face-interpolated or projected (ray along the normal); with -attrs normals alone only nearest and nearest-face-interpolated |
 | `-max-dist metres` |  | maximum world-space search distance in metres (0 unlimited); unmatched skin vertices keep the target's weights on shared joints, else the nearest source vertices' |
 | `-mix factor` | `1` | blend factor in \[0, 1\] (0 keeps target attributes, 1 replaces with transferred values) |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-transferred.glb) |
 | `-smooth passes` |  | skin weight smoothing passes over the target's topology |
+| `-up-bias bias` | `0.35` | upward +Y bias added to -from-hemisphere normals |
 
 ## kiln garment
 
@@ -1833,9 +1835,7 @@ kiln garment [flags] <file.pattern.yaml>
 
 ## kiln vcolor
 
-Bake geometric fields (AO, curvature, height, slope, position, normal, solid), the material's base colour or a random value per loose part into COLOR\_0 vertex colours with RGBA channel packing.
-
-Preferred over `kiln vcol`, `kiln vtxbake` and `kiln meshcolorbake`.
+Bake geometric fields (AO, curvature, height, slope, radial distance, position, normal, solid), the material's base colour or a random value per loose part into COLOR\_0 vertex colours with RGBA channel packing, colour ramps and blending.
 
 ```sh
 kiln vcolor [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
@@ -1846,15 +1846,18 @@ kiln vcolor [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 | `-a field` |  | field to pack into the alpha channel of COLOR\_0 (one of -bake's; basecolor gives its own channel, random one value per loose part) |
 | `-ao-distance metres` |  | maximum world-space ray distance for ao in metres (0 unlimited) |
 | `-b field` |  | field to pack into the blue channel of COLOR\_0 (one of -bake's; basecolor gives its own channel, random one value per loose part) |
-| `-bake field` |  | single field to bake into RGB (ao, curvature, dirty, height, slope, position, normal, random, solid or solid:#rrggbb\[aa\]) or RGBA (basecolor, which then clears the material's base colour factor and texture); excludes -r/-g/-b/-a |
+| `-bake field` |  | single field to bake into RGB (ao, ao-height, curvature, dirty, height, slope, radial, position, normal, random, solid or solid:#rrggbb\[aa\]) or RGBA (basecolor, which then clears the material's base colour factor and texture); excludes -r/-g/-b/-a |
 | `-color #rrggbb` |  | uniform #rrggbb or \`#rrggbbaa\` hex colour for solid mode (default #ffffff) |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-g field` |  | field to pack into the green channel of COLOR\_0 (one of -bake's; basecolor gives its own channel, random one value per loose part) |
+| `-gamma power` | `1` | raise each value to the power after -levels and before -invert (above 1 darkens the mid-tones) |
 | `-invert` |  | invert RGB channels (1 - c) after baking and smoothing |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-levels min,max` |  | remap contrast range as min,max (for example 0.2,0.8) |
+| `-mix factor` | `1` | blend factor in \[0, 1\] from the existing COLOR\_0 (white where there is none) at 0 to the baked colours at 1 |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-vcolor.glb) |
 | `-r field` |  | field to pack into the red channel of COLOR\_0 (one of -bake's; basecolor gives its own channel, random one value per loose part) |
+| `-ramp #rrggbb,#rrggbb` |  | two #rrggbb,#rrggbb colours to tint a grey -bake field with, the first at 0 and the second at 1, after -invert |
 | `-samples N` | `32` | hemisphere ray count N per vertex for ao baking (16-128) |
 | `-seed seed` |  | seed of the random field's per-island values |
 | `-smooth iterations` |  | Laplacian vertex colour smoothing iterations across mesh neighbours |
@@ -2818,8 +2821,6 @@ kiln vehicle [flags]
 
 Project a surface-conforming mesh decal onto a curved 3D mesh.
 
-Preferred over `kiln meshdecal`.
-
 ```sh
 kiln decal [flags] <target>
 ```
@@ -2832,6 +2833,7 @@ kiln decal [flags] <target>
 | `-depth-layer layer` |  | write the decal material's glTF extras.depthLayer, the coplanar draw layer (-16 to 16) NSGo Game draws it on over the target's 0, beside -offset (0 writes none) |
 | `-dir dx,dy,dz` |  | projection direction dx,dy,dz (default: auto-aimed from -pos toward target center) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-angle degrees` |  | drop grid points whose surface normal turns more than this many degrees (0-180) from the reversed projection direction, keeping the decal off steep and back faces (0 = no limit) |
 | `-name name` | `decal` | node and material name for the decal part |
 | `-normal` |  | align projection direction to the negated target surface normal at the center hit point |
 | `-o .glb` |  | output .glb file (required) |
@@ -6737,31 +6739,6 @@ kiln farm [flags]
 | `-type preset` | `barn` | rural farm preset: barn, windmill, well, scarecrow, haystack, farm-cart, crop-plot, farmstead |
 | `-width metres` |  | optional width override in metres (> 0; 0 uses preset default) |
 
-## kiln vcol
-
-Bake Blender-style vertex colors and game-shader masks (height, ao, slope, wind, curvature, island) into glTF COLOR\_0 with single-channel packing.
-
-Prefer `kiln vcolor`: it bakes more fields, packs one into each RGBA channel and reads any model or scene; use vcol only for -mode wind or a two-colour height tint.
-
-```sh
-kiln vcol [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-bottom-color #rrggbb` |  | optional #rrggbb tint at min Y for -mode height |
-| `-channel channel` | `rgba` | target COLOR\_0 channel: rgba, r, g, b or a |
-| `-contrast multiplier` | `1` | contrast multiplier around 0.5 (>= 0) |
-| `-invert` |  | invert baked values (1 - v) after contrast |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `height` | baking mode: height, ao, slope, wind, curvature or island |
-| `-o .glb` |  | required output .glb path |
-| `-radius distance` |  | maximum AO ray distance in metres (0 = auto 20% of mesh diagonal) |
-| `-samples count` | `16` | hemisphere ray count per vertex for -mode ao |
-| `-slope-softness softness` | `0.5` | transition softness (> 0) for -mode slope |
-| `-slope-threshold threshold` | `0.5` | normal.Y threshold in \[-1, 1\] for -mode slope |
-| `-top-color #rrggbb` |  | optional #rrggbb tint at max Y for -mode height |
-
 ## kiln lab
 
 Generate procedural sci-fi research lab equipment, cryo-pods, server racks and bio-containment kits.
@@ -6886,29 +6863,6 @@ kiln screw [flags]
 | `-smooth-normals` | `true` | smooth radial and profile normals with crease preservation at sharp profile corners |
 | `-steps N` | `24` | angular segments N per turn (clamped 3-256) |
 
-## kiln normalxfer
-
-Transfer or generate custom split vertex normals from a source proxy mesh (nearest-surface, nearest-vertex) or stylized foliage projection (radial, hemisphere) with tangent recalculation.
-
-Prefer `kiln transfer`: it also transfers UVs, vertex colours and skin weights and reads a scene as the source; use normalxfer only for hemisphere foliage normals.
-
-```sh
-kiln normalxfer [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-blend factor` | `1` | spherical blend factor in \[0, 1\] between original and transferred normals (1 = full transfer) |
-| `-center x,y,z` |  | optional x,y,z center override for radial or hemisphere mode (defaults to bounding-box center, or bottom-center for hemisphere) |
-| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-max-dist metres` |  | maximum distance in metres from the source proxy beyond which vertices keep their original normals (0 = unlimited) |
-| `-mode mode` |  | normal transfer mode: nearest-surface, nearest-vertex, radial or hemisphere (default nearest-surface with -source, else radial) |
-| `-o file` |  | required output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz |
-| `-recalc-tangents` | `true` | recompute glTF tangents so normal maps align with the new custom normals |
-| `-source file` |  | source proxy mesh file for nearest-surface or nearest-vertex normal transfer |
-| `-up-bias bias` | `0.35` | upward +Y bias for hemisphere foliage shading mode |
-
 ## kiln merge
 
 Join two or more GLB assets into one optimized GLB with optional row/grid layout, PBR material deduplication, and draw-call batching by material.
@@ -6975,8 +6929,6 @@ kiln arctic [flags]
 
 Inspect, override or reskin PBR material slots in a GLB with presets or direct parameter flags.
 
-Preferred over `kiln meshmatassign`.
-
 ```sh
 kiln matswap [flags] <input.glb>
 ```
@@ -6984,8 +6936,10 @@ kiln matswap [flags] <input.glb>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-alpha [0, 1]` | `1` | base color alpha override in \[0, 1\] |
+| `-alpha-cutoff cutoff` | `0.5` | glTF alpha cutoff in \[0, 1\] below which -alpha-mode mask discards |
 | `-alpha-mode mode` |  | glTF alpha mode: opaque, mask or blend |
-| `-color #RRGGBB` |  | base color RGB override #RRGGBB or \`RRGGBB\` |
+| `-color #RRGGBB` |  | base color override #RRGGBB or \`RRGGBB\`, or \`#RRGGBBAA\` to set the alpha too unless -alpha does |
+| `-create` |  | when the GLB has no materials, add one named by -rename (default material) and assign it to every primitive before the overrides apply |
 | `-double-sided flag` |  | double-sided shading flag: true or false |
 | `-emissive #RRGGBB` |  | emissive color RGB override #RRGGBB or \`RRGGBB\` |
 | `-emissive-strength multiplier` | `1` | emissive intensity multiplier (>= 0, default 1.0 when -emissive is set) |
@@ -6994,6 +6948,7 @@ kiln matswap [flags] <input.glb>
 | `-metallic [0, 1]` |  | metallic factor override in \[0, 1\] |
 | `-o file` |  | output GLB file (required unless -list is set) |
 | `-preset preset` |  | built-in PBR skin preset: gold, chrome, obsidian, hologram, clay, damaged, frozen, molten |
+| `-rename name` |  | new name for the targeted slots, or for the material -create adds |
 | `-roughness [0, 1]` |  | roughness factor override in \[0, 1\] |
 | `-slot selector` | `*` | target material slot selector: \*, exact name, substring/glob or index list (e.g. 0,2) |
 | `-strip-textures` |  | remove baseColorTexture from targeted slots so color overrides show cleanly |
@@ -7067,8 +7022,6 @@ kiln animclip [flags] <model.glb>
 
 Generate strictly non-overlapping, gutter-padded, texel-proportional TEXCOORD\_1 (UV2) lightmap coordinates while keeping TEXCOORD\_0 untouched.
 
-Preferred over `kiln meshlightmap`.
-
 ```sh
 kiln lightmapuv [flags] <input.glb>
 ```
@@ -7076,10 +7029,11 @@ kiln lightmapuv [flags] <input.glb>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-angle degrees` | `66` | normal angle threshold in degrees in (0, 90) for planar chart partitioning |
+| `-channel channel` | `1` | UV channel to write: 1 (TEXCOORD\_1, keeping TEXCOORD\_0) or 0 (TEXCOORD\_0, keeping TEXCOORD\_1) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-margin texels` | `4` | bilinear gutter in texels at -resolution that no chart samples between any two charts, as kiln meshuvcheck -min-gutter-px measures it (>= 0) |
 | `-o file` |  | output GLB file (required, must end with .glb) |
-| `-overwrite` | `true` | overwrite existing TEXCOORD\_1 coordinates (set false to skip primitives that already have TEXCOORD\_1) |
+| `-overwrite` | `true` | overwrite existing lightmap coordinates (set false to skip primitives that already have the -channel) |
 | `-resolution pixels` | `1024` | target lightmap atlas pixels per side (8-16384) |
 
 ## kiln volcano
@@ -7200,8 +7154,6 @@ kiln wave [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 Project distortion-free world-scale triplanar (Blender Cube/Box) UVs onto a mesh.
 
-Preferred over `kiln meshuvproject`.
-
 ```sh
 kiln triplanar [flags] <input.glb>
 ```
@@ -7211,9 +7163,12 @@ kiln triplanar [flags] <input.glb>
 | `-channel channel` |  | target UV channel: 0 (TEXCOORD\_0) or 1 (TEXCOORD\_1) |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-keep-aspect` | `true` | preserve the aspect ratio with -normalize (false fills \[0, 1\] on each axis) |
+| `-local` |  | project each mesh in its own space instead of world space, ignoring its node's transform |
 | `-normalize` |  | remap projected UVs into \[0, 1\] while preserving aspect ratio |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-triplanar.glb) |
 | `-offset u,v` | `0,0` | UV offset as u,v |
+| `-outward` |  | lay out each face's UVs as seen from outside it, so the X and Y faces do not mirror their texture as Blender's Cube Projection does |
 | `-recalc-tangents` | `true` | regenerate glTF tangents so normal maps align with projected UVs |
 | `-rotate degrees` |  | UV rotation in degrees |
 | `-tile-size metres` | `1` | world-space metres per 0..1 UV tile (must be > 0) |
@@ -7435,8 +7390,6 @@ kiln blendshape [flags] <base.glb> [shape1.glb...]
 
 Transform, flip-V, tile, rotate, swap, or unit-square normalize UV coordinates on a mesh.
 
-Preferred over `kiln uvxform` and `kiln meshuvtransform`.
-
 ```sh
 kiln uvfix [flags] <input.glb>
 ```
@@ -7449,7 +7402,9 @@ kiln uvfix [flags] <input.glb>
 | `-flip-u` |  | mirror U coordinates (u' = 1 - u) |
 | `-flip-v` |  | mirror V coordinates (v' = 1 - v) for OpenGL/DirectX/glTF/OBJ conversion |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-keep-aspect` | `true` | preserve the UV aspect ratio with -normalize (false fills \[margin, 1-margin\] on each axis) |
 | `-margin inset` |  | uniform border inset in \[0, 0.5) used with -normalize |
+| `-material index` | `-1` | transform only the primitives with this material index (-1 transforms all) |
 | `-normalize` |  | uniformly remap UV bounds into \[margin, 1-margin\] preserving aspect ratio |
 | `-o file` |  | output GLB file (required, must end with .glb) |
 | `-offset du,dv` | `0,0` | UV translation as du,dv |
@@ -13747,53 +13702,6 @@ kiln unwrap [flags] <input.glb>
 | `-seam-angle degrees` |  | seam azimuth rotation around -axis in degrees (cylinder/sphere) |
 | `-tile u,v` | `1,1` | UV repeat multiplier as u,v or single float |
 | `-tile-size metres` |  | world-space metres per 1.0 UV tile for cylinder V and planar U/V (0 normalizes to \[0, 1\]) |
-
-## kiln uvxform
-
-Translate, scale/tile, rotate, flip, normalize or clamp UV coordinates on a GLB with optional material filtering.
-
-Prefer `kiln uvfix`: it also copies UVs to TEXCOORD\_1, swaps channels and normalizes inside a margin; use uvxform only to transform the primitives of one material.
-
-```sh
-kiln uvxform [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-channel channel` |  | UV channel to transform: 0 (TEXCOORD\_0) or 1 (TEXCOORD\_1) |
-| `-clamp` |  | clamp output UV coordinates into \[0, 1\] after transforms |
-| `-flip-u` |  | mirror U coordinates around -pivot (2\*pivotU - u) |
-| `-flip-v` |  | mirror V coordinates around -pivot (2\*pivotV - v) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-material index` | `-1` | restrict transform to primitives with this material index (-1 transforms all primitives) |
-| `-normalize` |  | remap UV bounding box into \[0, 1\] before applying transforms |
-| `-o file` |  | output GLB file (required, must end with .glb) |
-| `-offset u,v` | `0,0` | UV translation as u,v |
-| `-pivot u,v` | `0.5,0.5` | UV pivot u,v for -flip-u, -flip-v, -scale and -rotate |
-| `-recalc-tangents` | `true` | recompute glTF tangents on transformed primitives when -channel is 0 |
-| `-rotate degrees` |  | counter-clockwise UV rotation in degrees around -pivot |
-| `-scale su,sv` | `1,1` | UV scale/tiling as su,sv or uniform \`s\` around -pivot |
-
-## kiln vtxbake
-
-Bake procedural vertex color masks (ao, curvature, height, slope, island or 4-channel pack) into glTF COLOR\_0.
-
-Prefer `kiln vcolor`: it bakes the same fields and more, packs any of them into each RGBA channel and reads any model or scene.
-
-```sh
-kiln vtxbake [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-contrast multiplier` | `1` | contrast multiplier around 0.5 (0.1-4.0) |
-| `-invert` |  | invert baked channel values (1 - v) after contrast |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `ao` | vertex bake mode: ao, curvature, height, slope, island or pack (R=AO G=Curvature B=Height A=Slope) |
-| `-o .glb` |  | required output .glb path |
-| `-radius distance` |  | maximum AO ray distance in metres (0 = auto 0.25 \* bounding diagonal) |
-| `-samples count` | `16` | hemisphere ray count per vertex for ao/pack (4-64) |
-| `-seed seed` | `1` | deterministic seed for -mode island colors |
 
 ## kiln weld
 
