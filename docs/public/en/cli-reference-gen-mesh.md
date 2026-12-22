@@ -8131,7 +8131,7 @@ kiln gen mesh grenade [flags]
 
 ## kiln gen mesh grid
 
-Generate a subdivided terrain or floor grid GLB with optional heightmap displacement and perimeter skirt.
+Generate a subdivided terrain or floor grid GLB with optional heightmap displacement, smoothing, perimeter skirt or solid slab base and albedo texture.
 
 ```sh
 kiln gen mesh grid [flags]
@@ -8139,18 +8139,23 @@ kiln gen mesh grid [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-albedo file` |  | PNG or JPEG file embedded as the material's base colour texture |
 | `-base-y metres` |  | base elevation offset in metres |
-| `-color #RRGGBB` | `#889977` | base sRGB #RRGGBB material colour |
+| `-color #RRGGBB` | `#889977` | base sRGB #RRGGBB material colour (white when -albedo is set) |
 | `-depth depth` | `10` | grid world Z depth centered at 0 (> 0) |
 | `-height-scale metres` | `2` | maximum vertical displacement metres when -heightmap is set (>= 0) |
 | `-heightmap file` |  | optional heightmap file for vertical displacement: 8/16-bit PNG or JPEG, 16-bit .r16 (Unreal) or .raw (Unity), float .r32, or elevations in metres from SRTM .hgt, Esri ASCII .asc, GeoTIFF .tif or single-channel .exr, whose relief and footprint set -height-scale, -width and -depth unless given |
 | `-heightmap-res C` |  | samples C or CxR of a -heightmap .r16, .raw or .r32 file that is not square |
+| `-invert` |  | invert the -heightmap samples (1 - h), turning peaks into pits |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material name` | `terrain` | glTF material name |
 | `-o file` |  | output GLB file (required) |
+| `-roughness factor` | `0.85` | PBR roughness factor in \[0, 1\] |
 | `-segs-x int` | `32` | quad subdivisions along X in \[1, 512\] |
 | `-segs-z int` | `32` | quad subdivisions along Z in \[1, 512\] |
 | `-skirt depth` |  | downward perimeter skirt depth below base-y (>= 0) |
+| `-smooth passes` |  | Laplacian smoothing passes (0-10) over the -heightmap elevations |
+| `-solid-base depth` |  | close the grid into a watertight slab depth metres below base-y, with side walls and a flat bottom (>= 0; excludes -skirt) |
 | `-uv-tile-u float` | `1` | UV repeat count along U (> 0) |
 | `-uv-tile-v float` | `1` | UV repeat count along V (> 0) |
 | `-width width` | `10` | grid world X width centered at 0 (> 0) |
@@ -18430,30 +18435,6 @@ kiln gen mesh walkietalkie [flags]
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-screen` | `true` | enable backlit LCD display and glowing status LEDs |
 | `-seed seed` | `1` | deterministic PRNG seed for antenna flex and control variation |
-
-## kiln gen mesh wall
-
-Generate modular game-level wall pieces (solid, doorway, window, archway, corner) with optional trim moldings and seamless world-space UVs.
-
-```sh
-kiln gen mesh wall [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-color #RRGGBB` | `#b8b0a4` | wall material sRGB #RRGGBB base color |
-| `-height height` | `3` | wall height in metres (> 0) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output GLB file (required) |
-| `-opening-height height` |  | opening height in metres (0 uses style default: 2.2 doorway/archway, 1.2 window) |
-| `-opening-width width` |  | opening width in metres (0 uses style default: 1.2 doorway/archway, 1.4 window) |
-| `-sill-height height` | `1` | window sill height in metres (>= 0) |
-| `-style style` | `solid` | wall module style: solid, doorway, window, archway, or corner |
-| `-thickness thickness` | `0.3` | wall thickness in metres (> 0) |
-| `-trim` |  | add baseboard, crown molding, and opening frame casing in a dedicated trim material |
-| `-trim-color #RRGGBB` | `#5a4a3c` | trim material sRGB #RRGGBB base color |
-| `-uv-scale float` | `1` | metres per world-space UV repeat (> 0) |
-| `-width width` | `4` | wall width in metres (> 0) |
 
 ## kiln gen mesh warbanner
 
