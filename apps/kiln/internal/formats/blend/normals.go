@@ -273,7 +273,7 @@ func (m *Mesh) vertexShading() [][3]float64 {
 	return out
 }
 
-// fanNormals shades each corner with its fan's normal, or its face's for a flat face, then applies the custom normals stored in fan space.
+// fanNormals shades each corner with its fan's normal, or its face's for a flat face, then applies the custom normals stored in fan space, a flat face's included.
 func (m *Mesh) fanNormals(fs *fans) [][3]float64 {
 	t := fs.t
 	sum := make([][3]float64, len(m.CornerVerts))
@@ -300,12 +300,11 @@ func (m *Mesh) fanNormals(fs *fans) [][3]float64 {
 	return out
 }
 
-// decodeCustomNormals replaces each smooth corner's normal by the custom normal stored for it relative to its fan.
+// decodeCustomNormals replaces each corner's normal by the custom normal stored for it relative to its fan, a flat face's corner being a fan of its own, as Blender 5.2 shades one.
 func (m *Mesh) decodeCustomNormals(fs *fans, normals [][3]float64) {
-	t := fs.t
 	done := make([]bool, len(m.CornerVerts))
 	for c := range m.CornerVerts {
-		if done[c] || fs.flat[t.face[c]] {
+		if done[c] {
 			continue
 		}
 		fan, closed := m.fanOrder(fs, int32(c))
