@@ -112,3 +112,59 @@ func keys[V any](m map[string]V) []string {
 	slices.Sort(out)
 	return out
 }
+
+// TestBlendGreasePencilClip plays the Grease Pencil fixture's keys: its clip shows each key's node from its frame until the layer's next key, swapping at once, is an active clip, and the animated layer opacity is reported.
+func TestBlendGreasePencilClip(t *testing.T) {
+	data, err := os.ReadFile(blendTestdata + "gpencil/gpencil_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	glb, rep, err := ConvertBlend(data, fstest.MapFS{}, ".", BlendOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(rep.ActiveClips, func(c ActiveClip) bool { return c.Name == "Drawing drawings" }) {
+		t.Errorf("active clips %+v, want Drawing drawings", rep.ActiveClips)
+	}
+	if !slices.ContainsFunc(rep.Dropped, func(d Drop) bool { return d.Kind == "animation" && strings.Contains(d.Detail, `layers["Lines"].opacity`) }) {
+		t.Errorf("the animated layer opacity is not reported: %+v", rep.Dropped)
+	}
+	doc, err := gltf.Load(glb, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var clip *gltf.Animation
+	for i := range doc.Animations {
+		if doc.Animations[i].Name == "Drawing drawings" {
+			clip = &doc.Animations[i]
+		}
+	}
+	if clip == nil {
+		t.Fatal("no clip Drawing drawings")
+	}
+	// The scene plays frames 1 to 9 at 24 fps from time 0, frame f at f/24.
+	shown := func(frame float64) []string {
+		var out []string
+		for _, s := range clip.Sample(float32(frame / 24)) {
+			if s.Path == gltf.PathScale && s.Scale.Len() > 0.5 {
+				out = append(out, doc.Nodes[s.Node].Name)
+			}
+		}
+		slices.Sort(out)
+		return out
+	}
+	for _, c := range []struct {
+		frame float64
+		want  []string
+	}{
+		{1, []string{"Lines frame 1", "Shapes frame 1"}},
+		{4.99, []string{"Lines frame 1", "Shapes frame 1"}},
+		{5, []string{"Lines frame 5", "Shapes frame 1"}},
+		{8.99, []string{"Lines frame 5", "Shapes frame 1"}},
+		{9, []string{"Lines frame 9", "Shapes frame 9"}},
+	} {
+		if got := shown(c.frame); !slices.Equal(got, c.want) {
+			t.Errorf("frame %v shows %v, want %v", c.frame, got, c.want)
+		}
+	}
+}
