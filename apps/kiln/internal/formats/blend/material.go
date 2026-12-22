@@ -15,6 +15,8 @@ type Material struct {
 	DoubleSided bool
 	// Displacement is how Cycles uses the material output's Displacement: DisplaceBump, DisplaceTrue or DisplaceBoth.
 	Displacement string
+	// GreasePencil is the material's Grease Pencil stroke and fill settings, nil for a material without them.
+	GreasePencil *GreasePencilStyle
 	Value        Value
 }
 
@@ -67,6 +69,7 @@ func (r *reader) material(v Value) *Material {
 	}
 	m.BaseColor = [4]float32{float32(v.Float("r")), float32(v.Float("g")), float32(v.Float("b")), float32(v.Float("a"))}
 	m.Metallic, m.Roughness = float32(v.Float("metallic")), float32(v.Float("roughness"))
+	m.GreasePencil = readGPStyle(v)
 	// The material is double-sided unless it culls back faces (use_backface_culling, MA_BL_CULL_BACKFACE), as Blender's glTF exporter decides.
 	const cullBackface = 1 << 2
 	m.DoubleSided = v.Int("blend_flag")&cullBackface == 0

@@ -811,6 +811,9 @@ func (bi *blendImport) draw(o *blend.Object) (ixDraw, bool) {
 	}
 	var d ixDraw
 	switch {
+	case o.GreasePencil != nil:
+		bi.bd.drop("object_type", o.Name, "the Grease Pencil object's strokes are not converted and are left out")
+		return ixDraw{}, false
 	case o.PointCloud != nil && len(o.PointCloud.Positions) > 0:
 		d = bi.pointCloud(o)
 	case o.Mesh != nil && (len(o.Mesh.Positions) > 0 || len(o.Modifiers) > 0):

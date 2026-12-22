@@ -78,6 +78,8 @@ type Object struct {
 	Volume *Volume
 	// PointCloud is a point cloud's points.
 	PointCloud *PointCloud
+	// GreasePencil is a Grease Pencil object's layers and drawings.
+	GreasePencil *GreasePencil
 	// Instance is the collection an empty instances, nil for none.
 	Instance *Collection
 	// Duplis are the copies of its children a mesh object instances on its vertices or faces; InstancedBy is the object whose copies stand for this one, which Blender then hides where it is, and HideInstancer says the instancing object itself is hidden in renders.

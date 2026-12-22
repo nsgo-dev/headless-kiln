@@ -1,7 +1,7 @@
 // Package blend reads Blender .blend files without Blender: the file's blocks as written, typed by the SDNA catalogue the file carries, so struct layouts come from the file rather than from one Blender version (Parse, Value), and on top of that the scene's objects, meshes, materials, armatures and shape keys (Read). It reads the legacy 12-byte header with 4- or 8-byte pointers in either byte order and the large header Blender 5.0 and later write, and gzip- and zstd-compressed files; zstd goes through the decoder debug/elf carries for compressed sections, as the standard library has no public one. Besides the standard library it imports only polymesh, for its matrix type, blendcurve, which meshes curve and surface objects, and blendtext, which lays out text objects' glyphs for blendcurve, with Go Regular standing in for Blender's built-in font.
 //
 // What the reader does not convert it reports as a Warning instead of dropping it silently, and three tables are where a follow-up extends it, each with its one fallback for an unknown entry:
-//   - objectReaders reads an object's data by object type (mesh, armature, empty, curve and surface, which blendcurve turns into meshes, text, which blendtext lays out for blendcurve, and metaball, which blendmeta polygonizes once every object is placed); another type is reported and imported as an empty node.
+//   - objectReaders reads an object's data by object type (mesh, armature, empty, curve and surface, which blendcurve turns into meshes, text, which blendtext lays out for blendcurve, metaball, which blendmeta polygonizes once every object is placed, and Grease Pencil, read as its layers, keys and strokes); another type is reported and imported as an empty node.
 //   - surfaceShaders reads a material from the shader linked to its output (Principled BSDF), and inputSources follows a node linked into a shader input (image texture, colour attribute, normal map, separate colour); another shader leaves the material at its viewport colour, and another input node leaves the input at its own value, both reported.
 //   - Modifiers evaluates a modifier by kind (mirror, array, weld, edge split, displace), each written from Blender's manual and matched to the meshes Blender evaluates, not from its source, and returning an error for a setting it does not cover; the importer runs them in stack order and reports a modifier without an entry, or whose evaluator errs, and goes on without it; the subpackage blendmod's Modifiers add the deform modifiers (simple deform, cast, smooth, hook, lattice, warp) the same way.
 //
@@ -11,6 +11,7 @@ package blend
 import (
 	"bytes"
 	"compress/gzip"
+	"debug/elf"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -323,3 +324,52 @@ func (f *File) BlocksByCode(code string) []*Block {
 
 // IDCode returns the four-byte block code of a two-letter ID code such as "OB".
 func IDCode(two string) string { return two + "\x00\x00" }
+
+// zstdMagic opens a Zstandard frame, which Blender 3.0 and later compress files with.
+const zstdMagic = 0xFD2FB528
+
+// decompressZstd decompresses a Zstandard stream of one or more frames, skipping skippable frames such as the seek table Blender appends. The standard library's only Zstandard decoder is the one debug/elf uses for compressed ELF sections, so the stream is wrapped as the one compressed section of a minimal in-memory ELF file and read back through it; it holds every frame Blender writes (whose windows are at most a few megabytes), and needs no module beyond the standard library.
+func decompressZstd(data []byte) ([]byte, error) {
+	const (
+		ehdrSize = 64
+		shdrSize = 64
+		chdrSize = 24
+	)
+	le := binary.LittleEndian
+	secOff := ehdrSize
+	secSize := chdrSize + len(data)
+	shOff := secOff + secSize
+	shOff = (shOff + 7) &^ 7
+	buf := make([]byte, shOff+2*shdrSize)
+	copy(buf, []byte{0x7f, 'E', 'L', 'F', byte(elf.ELFCLASS64), byte(elf.ELFDATA2LSB), byte(elf.EV_CURRENT)})
+	le.PutUint16(buf[16:], uint16(elf.ET_REL))
+	le.PutUint16(buf[18:], uint16(elf.EM_X86_64))
+	le.PutUint32(buf[20:], uint32(elf.EV_CURRENT))
+	le.PutUint64(buf[40:], uint64(shOff))
+	le.PutUint16(buf[52:], ehdrSize)
+	le.PutUint16(buf[58:], shdrSize)
+	le.PutUint16(buf[60:], 2)
+	// The compression header: type, reserved, uncompressed size (unknown; the reader stops at the stream's end) and alignment.
+	le.PutUint32(buf[secOff:], uint32(elf.COMPRESS_ZSTD))
+	le.PutUint64(buf[secOff+8:], uint64(1)<<62)
+	le.PutUint64(buf[secOff+16:], 1)
+	copy(buf[secOff+chdrSize:], data)
+	sh := buf[shOff+shdrSize:]
+	le.PutUint32(sh[4:], uint32(elf.SHT_PROGBITS))
+	le.PutUint64(sh[8:], uint64(elf.SHF_COMPRESSED))
+	le.PutUint64(sh[24:], uint64(secOff))
+	le.PutUint64(sh[32:], uint64(secSize))
+	le.PutUint64(sh[48:], 1)
+	ef, err := elf.NewFile(bytes.NewReader(buf))
+	if err != nil {
+		return nil, err
+	}
+	if len(ef.Sections) != 2 {
+		return nil, fmt.Errorf("the decoder found %d sections", len(ef.Sections))
+	}
+	out, err := io.ReadAll(ef.Sections[1].Open())
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
