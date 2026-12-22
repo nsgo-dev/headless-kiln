@@ -368,12 +368,12 @@ kiln texao [flags] <heightmap-image>
 | `-strength strength` | `1` | occlusion strength multiplier (>=0) |
 | `-tile` | `true` | enable periodic toroidal wrapping for tileable game heightmaps |
 
-## kiln texrough
+## kiln texroughness
 
 Synthesize a physically calibrated PBR roughness or gloss map from an albedo or heightmap texture.
 
 ```sh
-kiln texrough [flags] <input-image>
+kiln texroughness [flags] <input-image>
 ```
 
 | Flag | Default | Description |
@@ -417,12 +417,12 @@ kiln texmetallic [flags] <albedo-image>
 | `-threshold threshold` | `0.5` | luminance threshold for threshold mode (0..1) |
 | `-tile` | `true` | enable periodic toroidal wrapping for tileable game textures |
 
-## kiln texcurv
+## kiln texcurvature
 
 Bake a signed curvature, convexity edge-wear, or concave cavity map from a heightmap or normal map.
 
 ```sh
-kiln texcurv [flags] <input-image>
+kiln texcurvature [flags] <input-image>
 ```
 
 | Flag | Default | Description |
@@ -1838,12 +1838,12 @@ kiln texbounds [flags] <input-image>
 | `-pow2` |  | expand trimmed canvas centered up to the next power-of-two width and height when writing -o |
 | `-square` |  | pad trimmed canvas centered to a square (max(w,h) x max(w,h)) when writing -o |
 
-## kiln texchan
+## kiln texchannel
 
 Swizzle, invert, extract or combine RGBA texture channels and convert normal map Y polarity.
 
 ```sh
-kiln texchan [flags] <input-image>
+kiln texchannel [flags] <input-image>
 ```
 
 | Flag | Default | Description |
@@ -1988,12 +1988,12 @@ kiln texoutline [flags] <input-image>
 | `-shadow-dy pixels` |  | drop shadow vertical offset in pixels |
 | `-shadow-opacity opacity` | `0.5` | drop shadow opacity (0..1) |
 
-## kiln texquant
+## kiln texquantize
 
 Quantize textures to N colors, retro console or custom palettes or per-channel levels, with ordered or error-diffusion dithering and optional pixelation.
 
 ```sh
-kiln texquant [flags] <input-image>
+kiln texquantize [flags] <input-image>
 ```
 
 | Flag | Default | Description |
@@ -2012,12 +2012,12 @@ kiln texquant [flags] <input-image>
 | `-serpentine` |  | alternate the scan direction on odd rows for the error-diffusion dithers |
 | `-strength strength` | `1` | dithering strength (0..1) |
 
-## kiln texseam
+## kiln texseamless
 
 Make textures seamlessly tileable or audit border seam error.
 
 ```sh
-kiln texseam [flags] <input-image>
+kiln texseamless [flags] <input-image>
 ```
 
 | Flag | Default | Description |

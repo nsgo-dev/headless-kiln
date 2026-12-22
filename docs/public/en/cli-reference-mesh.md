@@ -125,7 +125,9 @@ kiln meshclean [flags] <input.glb>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-drop-empty` | `true` | remove primitives with zero remaining triangles after cleanup |
+| `-fix-nan` |  | set NaN and Inf in positions, normals, tangents, UVs, colours and skin weights to 0 before the other passes |
 | `-fix-normals` |  | replace missing, NaN, Inf and near-zero normals with smooth face normals and normalize the rest |
+| `-fix-tangents` |  | make existing tangents unit length and perpendicular to their normals, with w -1 or +1 |
 | `-fix-winding` | `true` | flip closed inside-out mesh shells (negative signed volume) and recompute their normals and tangents |
 | `-ignore-seams` |  | weld vertices within -weld distance even across hard edges and UV seams |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -237,26 +239,6 @@ kiln meshinflate [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-lock-base` |  | lock vertices near minY so grounded meshes stay flush on the base plane |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (required) |
 | `-recompute-normals` |  | recompute smooth vertex normals after displacement |
-
-## kiln meshnormalize
-
-Sanitize and normalize GLB mesh geometry, normals, tangents, skin weights, UVs, and degenerate triangles.
-
-```sh
-kiln meshnormalize [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-area-eps float` | `1e-10` | degenerate triangle area threshold (>= 0) |
-| `-clamp-uvs` |  | clamp TEXCOORD\_0 coordinates into \[0, 1\] |
-| `-drop-degenerates` | `true` | remove triangles with repeated indices or area below -area-eps |
-| `-fix-nan` | `true` | replace NaN and Inf position or attribute values with 0.0 |
-| `-fix-normals` | `true` | normalize non-unit normals and replace zero or NaN normals with face normals |
-| `-fix-tangents` | `true` | orthonormalize existing TANGENT vectors against normals and enforce w in {-1, +1} |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-normalize-weights` | `true` | normalize WEIGHTS\_0 skinning weights to sum to 1.0 |
-| `-o file` |  | output GLB file (required) |
 
 ## kiln meshflatten
 
@@ -482,24 +464,6 @@ kiln meshtransform [flags] <input.glb>
 | `-scale s` | `1,1,1` | uniform s or per-axis sx,sy,sz scale (non-zero on all axes) |
 | `-translate x,y,z` | `0,0,0` | translation x,y,z applied after scale and rotation |
 | `-units preset` | `none` | physical unit preset: none, cm-to-m, mm-to-m, m-to-cm, m-to-mm, inch-to-m or ft-to-m |
-
-## kiln meshuvpack
-
-Repack GLB UV islands into \[0, 1\] with gutter margins, optional 90-degree rotation, and uniform texel-density normalization.
-
-```sh
-kiln meshuvpack [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-copy-from-uv0` |  | copy UV0 into UV1 before packing when -uv-channel=1 and UV1 is missing |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-margin float` | `0.01` | normalized UV gutter margin in \[0, 0.25) between islands and around borders |
-| `-normalize-scale` | `true` | normalize each island scale by sqrt(worldArea / uvArea) for uniform texel density |
-| `-o file` |  | output GLB file (required) |
-| `-rotate` | `true` | allow 90-degree island rotation during packing to improve utilization |
-| `-uv-channel int` |  | UV channel to pack: 0 (TEXCOORD\_0) or 1 (TEXCOORD\_1) |
 
 ## kiln meshoutline
 

@@ -1152,7 +1152,7 @@ kiln vat [flags] <rig.glb|.gltf|scene.yaml>
 | `-frames N` |  | explicit sampled frame count N spanning the clip duration (0 derives N from duration \* fps) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-width pixels` | `4096` | maximum VAT texture width in pixels before wrapping vertices onto multiple rows per frame (1-16384) |
-| `-mode mode` | `soft` | bake mode: soft writes one texel per vertex (pos and norm textures); rigid writes one texel per rigid piece (pos and rot textures), for rigidbody, fracture or destruct output and node animation; bones writes three texels per bone (a bones texture of skinning matrices) and keeps the mesh's joints and weights, for GPU crowds |
+| `-mode mode` | `soft` | bake mode: soft writes one texel per vertex (pos and norm textures); rigid writes one texel per rigid piece (pos and rot textures), for rigidbody or destruct output and node animation; bones writes three texels per bone (a bones texture of skinning matrices) and keeps the mesh's joints and weights, for GPU crowds |
 | `-nsgo` |  | also write an NSGo Game player into the bundle's nsgo directory: kiln\_vat.wgsl, a \<name>.material.yaml binding the textures and vat.json's constants, \<name>.glb (the rest-pose mesh as one primitive in texel order), and beside vat.json a \<name>.scene.yaml drawing it; soft mode only, and png8, the default with it, since NSGo Game reads textures at 8 bits |
 | `-nsgo-time seconds` |  | playback time in seconds the -nsgo material starts at (its vat\_time param, which a game sets each frame), so kiln render shows that pose |
 | `-object id` |  | optional object id (and descendants) to bake instead of the whole scene |
@@ -1796,7 +1796,7 @@ kiln pivot [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 ## kiln transfer
 
-Transfer vertex normals, UV0 coordinates, vertex colours or skin weights from a source mesh or bounding ellipsoid onto a target mesh.
+Transfer vertex normals, UV0 coordinates, vertex colours or skin weights from a source mesh onto a target mesh.
 
 ```sh
 kiln transfer [flags] <target.glb|.gltf|.obj|.stl|scene.yaml>
@@ -1805,20 +1805,14 @@ kiln transfer [flags] <target.glb|.gltf|.obj|.stl|scene.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-attrs attributes` | `normals` | comma-separated attributes to transfer: normals, uv, colors, skin (the source's skeleton binding, skin weights and clips) |
-| `-center x,y,z` |  | x,y,z centre for -from-radial and -from-hemisphere (default the bounding-box centre, or its bottom centre for -from-hemisphere) |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
-| `-from file` |  | source mesh or scene file (.glb, .gltf, .obj, .stl or \*.scene.yaml) to sample attributes from |
-| `-from-bounds` |  | alias for -from-sphere |
-| `-from-hemisphere` |  | point every normal away from -center and up by -up-bias instead of sampling a source file, for stylized foliage |
-| `-from-radial` |  | point every normal away from -center instead of sampling a source file, for stylized foliage and blobs |
-| `-from-sphere` |  | transfer smooth radial normals from the target mesh's own bounding ellipsoid instead of a source file |
+| `-from file` |  | source mesh or scene file (.glb, .gltf, .obj, .stl or \*.scene.yaml) to sample attributes from (required); kiln normaledit makes radial, ellipsoid and hemisphere normals without a source |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mapping mapping` | `nearest-face-interpolated` | vertex mapping: nearest (nearest vertex), nearest-face-interpolated or projected (ray along the normal); with -attrs normals alone only nearest and nearest-face-interpolated |
 | `-max-dist metres` |  | maximum world-space search distance in metres (0 unlimited); unmatched skin vertices keep the target's weights on shared joints, else the nearest source vertices' |
 | `-mix factor` | `1` | blend factor in \[0, 1\] (0 keeps target attributes, 1 replaces with transferred values) |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-transferred.glb) |
 | `-smooth passes` |  | skin weight smoothing passes over the target's topology |
-| `-up-bias bias` | `0.35` | upward +Y bias added to -from-hemisphere normals |
 
 ## kiln garment
 
@@ -1869,29 +1863,6 @@ kiln vcolor [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 | `-samples N` | `32` | hemisphere ray count N per vertex for ao baking (16-128) |
 | `-seed seed` |  | seed of the random field's per-island values |
 | `-smooth iterations` |  | Laplacian vertex colour smoothing iterations across mesh neighbours |
-
-## kiln fracture
-
-Fracture a watertight 3D mesh into game-ready Voronoi shards with per-shard rigid-body origins.
-
-```sh
-kiln fracture [flags] <input.glb|.gltf|.obj|.stl>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-density kg/m^3` | `1000` | material density in kg/m^3 used to compute each shard's mass (> 0) |
-| `-explode metres` |  | outward visual preview offset in metres (>= 0) from the mesh center |
-| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
-| `-impact x,y,z` |  | optional impact point x,y,z in metres to cluster smaller shards around |
-| `-impact-bias float` | `0.7` | clustering strength in \[0, 1\] around -impact (used when -impact is set) |
-| `-inner-color #rrggbb` | `#c4b9a8` | sRGB hex #rrggbb color for newly created interior cut faces (material fracture\_inner) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-margin metres` |  | gap between adjacent shards in metres (>= 0) so rigid bodies do not interpenetrate on spawn |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-fracture.glb) |
-| `-pieces N` | `8` | number of Voronoi fracture shards N (>= 1) |
-| `-repair` | `true` | automatically weld, orient and close non-watertight input meshes before fracturing |
-| `-seed seed` | `1` | deterministic RNG seed for Voronoi point placement |
 
 ## kiln chip
 
@@ -2246,10 +2217,10 @@ kiln skinmesh [flags] [spec.skin.yaml]
 
 ## kiln haircard
 
-Generate real-time game hair-card strips from style presets or guide curves, or concentric fur-shell layers.
+Generate real-time game hair-card strips from style presets or guide curves.
 
 ```sh
-kiln haircard [flags] [input.glb]
+kiln haircard [flags]
 ```
 
 | Flag | Default | Description |
@@ -2260,20 +2231,18 @@ kiln haircard [flags] [input.glb]
 | `-child-radius metres` |  | root scatter radius in metres for simple children or a single guide (0 scales with head size, -children) |
 | `-children N` |  | child strands N grown from the guides (0-1024; 0 puts one card on each guide, -guides) |
 | `-clump factor` |  | clump factor in \[-1, 1\]: pull child tips toward their nearest guide, or spread them when negative (-children) |
-| `-color #rrggbb` |  | material base sRGB #rrggbb color (defaults to #3b2618 for cards; preserves source material for fur-shells) |
+| `-color #rrggbb` |  | material base sRGB #rrggbb color (defaults to #3b2618) |
 | `-curl factor` |  | helical wave curl amplitude factor (>= 0; omit for style default, -mode cards) |
 | `-gravity factor` |  | gravity droop strength factor (omit for style default, -mode cards) |
-| `-gravity-droop metres` |  | downward Y droop in metres at the outermost fur shell, scaling with h^2 (-mode fur-shells) |
 | `-groom file` |  | also write the cards' centrelines as an Alembic groom file .abc for Unreal's groom importer: one linear curve per card with the card's width at each point and a root UV projected about the head's centre, and with -children the guides as guide curves; Y up in metres, so import it at scale 100 (-mode cards) |
 | `-guides file` |  | guide curves YAML file (guides: a list of kiln curve documents, each drawn root to tip) to grow cards along instead of a -style preset (-mode cards) |
 | `-head file` |  | custom head mesh file (.glb/.gltf/.obj/.stl) to conform hair-card roots and drape over (-mode cards) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-kink metres` |  | kink curl radius in metres around each child's axis (-children) |
 | `-kink-freq turns` |  | kink curl turns along a child (0 uses 2, -kink) |
-| `-layers N` | `8` | concentric shell layer count N (2-64, -mode fur-shells) |
-| `-length metres` |  | strand length in metres for -mode cards (0 uses style default), or outer fur offset in metres for -mode fur-shells (0 uses 0.04) |
+| `-length metres` |  | strand length in metres for -mode cards (0 uses style default) |
 | `-length-random fraction` |  | random child shortening fraction in \[0, 1\] (-children) |
-| `-mode mode` | `cards` | generation mode: cards or fur-shells |
+| `-mode mode` | `cards` | generation mode: cards (the fur shells -mode fur-shells made are kiln fur -hair-mask) |
 | `-o .glb` |  | output .glb file (required), with the shader masks in the \_HAIR\_MASK VEC3 attribute instead of COLOR\_0 |
 | `-roughness metres` |  | seeded per-child waviness at the tip in metres (-children) |
 | `-seed seed` | `42` | deterministic RNG seed (-mode cards) |
@@ -2577,6 +2546,7 @@ kiln arch [flags]
 | `-steps N` | `12` | stair step count N (2-64) |
 | `-thickness metres` | `0.25` | wall and floor slab thickness in metres |
 | `-trim-color #rrggbb` | `#8c7d6b` | trim material base sRGB #rrggbb color |
+| `-uv-scale metres` | `1` | metres one UV repeat spans on every face (> 0) |
 | `-wall-color #rrggbb` | `#d4cfc5` | wall material base sRGB #rrggbb color |
 | `-window-height metres` |  | window opening height in metres (0 uses default) |
 | `-window-width metres` |  | window opening width in metres (0 uses default) |
@@ -3325,7 +3295,7 @@ kiln cloth-separate [flags] <file.scene.yaml>
 
 ## kiln clothsim
 
-Simulate draped cloth and wind-blown flags or banners with PBD.
+Simulate draped cloth, wind-blown flags or banners and cloth that follows an animated body with PBD, as a static or morph-animated GLB, a Vertex Animation Texture (VAT) bundle, an Alembic cache or a skinned simbones mesh.
 
 ```sh
 kiln clothsim [flags] [input]
@@ -3334,11 +3304,14 @@ kiln clothsim [flags] [input]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-animate` |  | bake frames as morph-target keyframe animation with a glTF weights channel |
+| `-body file` |  | skinned body file (.glb, .gltf or scene.yaml) the cloth follows through -clip, turning on -animate: it collides with capsules fitted to the body's bones, kept -thickness clear of them, its pinned vertices follow their joints, and one frame is captured per clip frame at -fps |
+| `-clip name` |  | -body: embedded clip name to play (default the first) |
 | `-collide file` |  | optional collision obstacle mesh file (.glb, .gltf, .obj or .stl) |
 | `-color #rrggbb` |  | double-sided PBR base color #rrggbb (empty uses preset default or input material) |
 | `-damping damping` | `0.04` | per-frame velocity damping in \[0.01, 0.5\] |
 | `-floor-y Y` |  | optional horizontal floor plane Y coordinate in metres |
 | `-fluid-density density` |  | density in kg/l of fluid inside (positive, weighing the bottom down) or outside (negative, buoyancy) for a hydrostatic pressure gradient |
+| `-format format` | `glb` | output format: glb writes -o; vat and abc turn on -animate, vat writing a soft Vertex Animation Texture bundle into -out-dir as kiln vat does and abc an Alembic geometry cache sampled at -fps to -o |
 | `-fps fps` | `24` | simulation and animation fps (1-120) |
 | `-frames frames` |  | simulation frames (0 uses 60 static or 24 with -animate; max 600) |
 | `-gravity gravity` | `-9.81` | vertical gravity acceleration in m/s^2 |
@@ -3347,8 +3320,10 @@ kiln clothsim [flags] [input]
 | `-internal-springs` |  | tie each vertex to the opposite side of a closed mesh along its inward normal, as Blender's Internal Springs |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-loop` |  | smoothly blend the last 25% of frames into frame 0 for a seamless loop (needs -animate) |
-| `-o .glb` |  | output .glb file (required) |
-| `-pin mode` |  | pinned vertices mode: top, left, right, corners, top-corners, none (empty uses preset default) |
+| `-o file` |  | output file: the .glb, or the .abc of -format abc (required except for -format vat) |
+| `-out-dir directory` |  | output directory of -format vat: textures, mesh.glb and vat.json |
+| `-pin mode` |  | pinned vertices mode: top, left, right, corners, top-corners, none, bottom, vcolor, auto (empty uses preset default, or top for an input mesh); vcolor pins the input mesh's vertices whose COLOR\_0 red is 0 and weighs down those between 0 and 1, and auto is vcolor when some red is below 0.5, else the default |
+| `-pin-joint name` |  | -body: joint name every pinned vertex follows (default each the heaviest joint of the nearest body vertex) |
 | `-preset preset` |  | built-in cloth sheet preset: flag, banner, drape, curtain (default flag when no input mesh is given) |
 | `-pressure pressure` |  | uniform internal air pressure of a closed mesh, positive inflates; any pressure flag turns pressure on, which also holds the rest (or -target-volume) volume |
 | `-pressure-factor factor` | `1` | Blender's pressure\_factor, the same factor as -pressure-scale under its Python name |
@@ -3362,14 +3337,16 @@ kiln clothsim [flags] [input]
 | `-self-impulse-clamp speed` |  | Blender's Impulse Clamping: the largest separation speed in m/s one self contact may add (0 is off) |
 | `-self-vgroup channel` |  | leave input-mesh vertices with a positive weight in a channel out of self collision: joint:\<name> or color:r\|g\|b\|a |
 | `-shrink-min factor` |  | Blender's Shrinking Factor: springs rest at 1 - factor of their modelled length, in \[-1, 1) |
+| `-simbones N` |  | convert the animation into a skinned mesh of N fitted bones (1-256), as kiln simbones does, for engines without vertex animation, turning on -animate (0 is off, -format glb only) |
 | `-size W,H` |  | cloth sheet W,H in metres for built-in presets (empty uses preset default) |
 | `-stiffness stiffness` | `0.9` | PBD constraint stiffness in \[0, 1\] |
 | `-substeps substeps` | `4` | PBD solver substeps per frame (1-64) |
 | `-target-volume volume` |  | volume in cubic metres the pressure holds (0 is the rest volume) |
 | `-tear-max n` |  | at most n springs break per frame, for stable tears (0 is unlimited; needs -tear-threshold) |
 | `-tear-threshold ratio` |  | stretch ratio (> 1) past which a spring breaks; the mesh splits along edges whose spring broke (0 is off) |
-| `-thickness thickness` | `0.01` | collision surface offset thickness in metres (>= 0) |
+| `-thickness thickness` | `0.01` | collision surface offset thickness in metres (>= 0), also the clearance from the -body's capsules |
 | `-turbulence turbulence` | `0.3` | Perlin wind turbulence intensity (>= 0, relative to wind speed) |
+| `-warmup frames` |  | settle frames (0-600) simulated before the first captured frame; with -body they move it from its rest pose to the clip's first frame |
 | `-wind vx,vy,vz` | `0,0,0` | wind velocity vector vx,vy,vz in m/s |
 
 ## kiln rig
@@ -3571,7 +3548,7 @@ kiln uv [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 | `-audit-uv2` |  | audit TEXCOORD\_1 (UV2s) lightmap readiness (shorthand for -channel 1) |
 | `-axis axis` | `y` | symmetry axis (x, y or z) for -project cylinder and -project sphere |
 | `-blend factor` |  | factor (0-1) blending the original UVs back in after -minimize-stretch |
-| `-channel channel` |  | UV channel to audit and render (0 = TEXCOORD\_0, 1 = TEXCOORD\_1) |
+| `-channel channel` |  | UV channel to audit and render, and with -pack the one to pack (0 = TEXCOORD\_0, 1 = TEXCOORD\_1, packed alone, leaving TEXCOORD\_0 as it is) |
 | `-copy-uv src:dst` |  | copy UV channel src:dst (0:1 or 1:0) |
 | `-drop-uv2` |  | strip TEXCOORD\_1 (UV2s) from meshes to save VRAM |
 | `-edge-length-mode mode` | `length-average` | grid spacing mode for -project follow-quads: even, length or length-average |
@@ -3584,6 +3561,7 @@ kiln uv [flags] <scene.yaml|model.glb|.gltf|.obj|.stl>
 | `-isolate ids` |  | comma-separated object ids to isolate |
 | `-iterations sweeps` | `100` | relaxation sweeps for -minimize-stretch (1-10000) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-keep-scale` |  | with -pack, keep each UV island's size relative to the others instead of giving every island the same texel density per metre |
 | `-margin margin` | `4` | pixel margin between packed UV islands and atlas border (0-256) |
 | `-margin-audit` |  | audit minimum pixel gutter between distinct UV islands and from the \[0,1\]^2 border against -min-gutter-px at -tex-size |
 | `-merge-overlapping` |  | with -pack, keep UV islands that overlap stacked by packing them as one (Blender's Merge Overlapping), for mirrored or repeated parts sharing texels |
@@ -4458,17 +4436,22 @@ kiln destruct [flags] <prop.glb|.gltf|.obj|.stl>
 | `-chunks N` | `12` | number of Voronoi fracture chunks N (>= 1) |
 | `-connectivity` |  | record each chunk's neighbours at its level by shared cut-face area, with the bond's area, centroid and strength |
 | `-damage-thresholds thresholds` |  | per-level damage thresholds d1,d2,... for Unreal's Geometry Collection |
+| `-density kg/m^3` |  | material density in kg/m^3 (> 0) for every chunk's mass, in place of the -material preset's (0 keeps the preset's) |
 | `-explode-preview metres` |  | optional outward exploded-view spacing in metres (>= 0) for inspection |
 | `-export engines` |  | write import files for the engines unreal, unity, godot, nsgo (comma-separated) |
+| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
+| `-format format` | `glb` | mesh format of the intact and fractured files, which the manifest names: glb, obj, stl, ply, 3mf, step, fbx, dae, usda or usdz; the -export files stay .glb |
 | `-impact x,y,z` |  | optional impact point x,y,z in metres to cluster finer shards and orient explosion directions |
 | `-inner-color #rrggbb` |  | optional sRGB hex #rrggbb color for interior cut faces (defaults to material preset) |
 | `-inner-roughness float` |  | optional PBR roughness in \[0, 1\] for interior cut faces (defaults to material preset) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-level-pieces pieces` |  | Voronoi pieces per level n1,n2,... (default -chunks for level 1, 4 below it) |
 | `-levels N` |  | fracture hierarchy depth N in \[1, 4\]: each level fractures every chunk of the level above, recording level and parent per chunk |
+| `-margin metres` |  | gap between neighbouring chunks in metres (>= 0), at every level, so rigid bodies do not interpenetrate on spawn |
 | `-material preset` | `wood` | material physics preset: wood, stone, glass, metal, ceramic, concrete |
 | `-out-dir directory` |  | output directory for intact.glb, fractured.glb and destruct.json (default out/\<name>-destruct) |
 | `-radial-bias float` | `0.7` | clustering strength in \[0, 1\] concentrating finer shards near -impact |
+| `-repair` | `true` | weld, orient and close a non-watertight input before fracturing; with -repair=false such an input fails |
 | `-seed seed` | `1` | deterministic RNG seed for Voronoi chunk placement |
 
 ## kiln damage
@@ -4628,37 +4611,6 @@ kiln waterbody [flags]
 | `-type type` | `river` | waterbody type: river, waterfall, pond |
 | `-width metres` | `4` | river or waterfall surface width in metres (> 0) |
 | `-with-bed` |  | include sunken riverbed/bank channel or shoreline basin mesh |
-
-## kiln clothbake
-
-Bake deterministic wind-cloth simulation into morph-target animation GLB, Vertex Animation Texture (VAT) bundle or Alembic geometry cache.
-
-```sh
-kiln clothbake [flags] <cloth.glb|.gltf|.obj|.stl|scene.yaml>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-body file` |  | skinned body file (.glb, .gltf or scene.yaml) the cloth follows through -clip: it collides with capsules fitted to the body's bones, its pinned vertices follow their joints, and the bake keys one frame per clip frame at -fps |
-| `-clip name` |  | -body: embedded clip name to play (default the first) |
-| `-damping damping` | `0.04` | per-frame velocity damping in \[0, 0.99\] |
-| `-format format` | `morph` | export format: morph, vat, or abc, an Alembic geometry cache sampled from the morph bake's clip at -fps |
-| `-fps fps` | `24` | simulation and playback fps (1-120) |
-| `-frames frames` | `24` | captured animation frames (2-600) |
-| `-gravity gravity` | `-9.81` | vertical gravity acceleration in m/s^2 |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-loop` |  | cross-fade tail frames smoothly into frame 0 for a seamless cycle |
-| `-o file` |  | output file: the .glb -format morph writes (required unless -out-dir is set), or the .abc -format abc writes (required) |
-| `-out-dir directory` |  | output directory for -format vat bundle (vat\_pos.png, vat\_norm.png, clothbake.json and base .glb) |
-| `-pin mode` | `auto` | vertex pinning mode: auto, vcolor, top, bottom, left, right, corners (auto uses COLOR\_0.R==0 pins when present, else top) |
-| `-pin-joint name` |  | -body: joint name every pinned vertex follows (default each the heaviest joint of the nearest body vertex) |
-| `-seed seed` |  | deterministic integer seed for wind turbulence |
-| `-simbones N` |  | convert the morph bake into a skinned mesh of N fitted bones (1-256), as kiln simbones does, for engines without vertex animation (0 is off) |
-| `-stiffness stiffness` | `0.9` | PBD constraint stiffness in \[0, 1\] |
-| `-thickness metres` | `0.01` | -body: clearance in metres the cloth keeps from the body's capsules |
-| `-turbulence turbulence` | `0.3` | Perlin wind turbulence intensity (>= 0) |
-| `-warmup frames` | `24` | pre-capture settle frames (0-600) |
-| `-wind vx,vy,vz` | `2,0,0` | wind velocity vector vx,vy,vz in m/s |
 
 ## kiln clothmask
 
@@ -4831,6 +4783,7 @@ kiln fur [flags] <model.glb|scene.yaml>
 | `-density-map file` |  | density mask: a PNG or JPEG file sampled at the UVs, or vertex.r, vertex.g, vertex.b or vertex.a for a vertex colour channel; dark thins the strands out |
 | `-format format` | `glb` | format: glb for the shells alone, or nsgo for an NSGo Game scene whose object carries strand fur near the camera and the shells beyond -lod-distance |
 | `-gravity share` |  | how far the tips bend down -Y, as a share of -length, 0-1 |
+| `-hair-mask` |  | also write each layer's shell masks, its height h from 0 at the base to 1 at the outer shell, the taper 1-h and the root occlusion 0.25+0.75h, in the \_HAIR\_MASK VEC3 attribute, for a custom shell shader |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length metres` | `0.03` | fur length in metres |
 | `-length-map file` |  | length mask file or vertex channel, as -density-map: dark shortens the fur |
@@ -4840,7 +4793,7 @@ kiln fur [flags] <model.glb|scene.yaml>
 | `-object id` |  | scene object id to groom, for a scene input |
 | `-root-color #rrggbb` | `#3b2a1a` | sRGB #rrggbb colour at the roots |
 | `-seed seed` | `1` | strand seed |
-| `-shells count` | `16` | shell layer count over the base, 8-32 |
+| `-shells count` | `16` | shell layer count over the base, 1-64 |
 | `-tex-size pixels` | `256` | strand mask pixels across, a power of two 64-1024, a strand every 8 |
 | `-tip-color #rrggbb` | `#c8a070` | sRGB #rrggbb colour at the tips |
 | `-tip-width metres` |  | strand tip width in metres, 0 for pointed tips |
@@ -5809,7 +5762,7 @@ kiln bevel [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 ## kiln subdiv
 
-Subdivide meshes with Loop, Catmull-Clark or Simple subdivision, crease-angle and edge-mark creases and optional Taubin volume-preserving smoothing.
+Subdivide meshes with Loop, Catmull-Clark or Simple subdivision or poke every face around its centre, with crease-angle and edge-mark creases and optional Taubin volume-preserving smoothing.
 
 ```sh
 kiln subdiv [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
@@ -5824,8 +5777,9 @@ kiln subdiv [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-levels levels` | `1` | subdivision levels (1-4) |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-subdiv.glb) |
 | `-pin-boundaries` |  | keep vertices on open boundaries where they are in loop and catmull subdivision, so open shells and terrain patches stay flush along their borders |
+| `-poke-offset metres` |  | move each centre -scheme poke adds along its face normal by metres (negative pushes it in) |
 | `-recompute-normals` | `true` | recompute smooth normals split at -crease-angle; false interpolates the input normals onto the new vertices |
-| `-scheme scheme` | `loop` | subdivision scheme: loop (smooth triangles with crease rules), catmull (quad reconstruction + Catmull-Clark) or simple (exact 1-to-4 midpoint split) |
+| `-scheme scheme` | `loop` | subdivision scheme: loop (smooth triangles with crease rules), catmull (quad reconstruction + Catmull-Clark), simple (exact 1-to-4 midpoint split) or poke (1-to-3 split around each face's centre) |
 | `-smooth iterations` |  | optional post-subdivision Taubin volume-preserving smoothing iterations (>= 0) |
 
 ## kiln multires
@@ -9612,7 +9566,7 @@ kiln softbody [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-damping damping` | `0.5` | edge spring damping in \[0, 1\] |
 | `-drop height` |  | drop the model from this height in metres onto the ground at frame 0 |
 | `-field spec` |  | Blender force field spec type\[:key=value,...\], repeatable: type force, wind, vortex, turbulence, drag, harmonic; keys shape (point, plane), origin=x,y,z, direction=x,y,z (the axis, default +y), strength (N on 1 kg; positive force repels), noise, seed, size (turbulence), linear and quadratic (drag), damping (harmonic), falloff (none, sphere, tube), power, minDistance, maxDistance; pushes every free point, divided by -mass |
-| `-format format` | `morph` | export format: morph, vat (vat writes clothbake's bundle layout) |
+| `-format format` | `morph` | export format: morph, vat |
 | `-fps fps` | `24` | simulation and playback fps (1-120) |
 | `-frames frames` |  | baked frames (0 covers the clip, or 48 for a static model; max 600) |
 | `-friction friction` | `0.5` | media (air) friction slowing every point, in \[0, 50\] |
@@ -9651,7 +9605,7 @@ kiln rigidbody [flags] <scene.yaml|model.glb>
 | `-bounciness e` |  | default restitution e in \[0, 1\]; a contact uses the larger of both bodies' |
 | `-clip name` | `rigidbody` | name of the baked clip |
 | `-collections collections` | `1` | default collision collections, comma-separated numbers from 1 to 20: two bodies collide only when they share one, as Blender's Collision Collections; the -ground plane collides with all |
-| `-connect type` |  | link every pair of touching active bodies, such as kiln fracture shards, with a constraint of this type: fixed, point, hinge, slider, piston, generic, generic\_spring, motor (Blender's Connect) |
+| `-connect type` |  | link every pair of touching active bodies, such as kiln destruct chunks, with a constraint of this type: fixed, point, hinge, slider, piston, generic, generic\_spring, motor (Blender's Connect) |
 | `-connect-pattern pattern` | `all` | -connect pattern: all links every touching pair, nearest only the shortest links that still join each touching cluster |
 | `-connect-threshold impulse` | `10` | breaking impulse in N\*s of each -connect link per substep; 0 makes them unbreakable |
 | `-connect-tolerance metres` | `0.01` | widest gap in metres between two colliders that -connect still treats as touching |
@@ -10427,7 +10381,7 @@ kiln splineik [flags] <input.glb>
 
 ## kiln normaledit
 
-Run Blender's Normal Edit modifier: radial (ellipsoid around a center) or directional (toward a target) custom normals, mixed with the existing ones by factor, angle limit and vertex group.
+Run Blender's Normal Edit modifier: radial (ellipsoid around a center), directional (toward a target) or hemisphere (dome-like foliage) custom normals, mixed with the existing ones by factor, angle limit and vertex group.
 
 ```sh
 kiln normaledit [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
@@ -10435,20 +10389,21 @@ kiln normaledit [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-center x,y,z` |  | world-space x,y,z point used as -target's origin would be |
+| `-center x,y,z` |  | world-space x,y,z point used as -target's origin would be, or bounds for the centre of the visible meshes' bounding box (its bottom centre in -mode hemisphere) |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-invert-vgroup` |  | use 1 - the -vgroup weight |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mix mode` | `copy` | how new normals combine with the existing ones: mode copy, add, subtract or multiply |
 | `-mix-factor factor` | `1` | blend factor in \[0, 1\] from the existing normals (0) to the mixed ones (1) |
 | `-mix-limit degrees` | `180` | largest angle in degrees (0-180) a normal may turn; 180 does not limit |
-| `-mode mode` | `radial` | mode: radial (away from a center) or directional (toward -target or -center) |
+| `-mode mode` | `radial` | mode: radial (away from a center), directional (toward -target or -center) or hemisphere (away from a center and up by -up-bias in world space, for stylized foliage; the center defaults to the bottom centre of the bounding box) |
 | `-no-polynors` |  | lock polygon normals: keep the triangles' winding and flip normals that face away from their faces, instead of flipping triangles |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-normaledit.glb) |
 | `-offset x,y,z` |  | x,y,z in each object's space: radial center without -target or -center, and the start of -parallel directions (default 0,0,0) |
 | `-parallel` |  | directional: make every normal the direction from -offset to the target |
 | `-size x,y,z` |  | radial ellipsoid half extents x,y,z in object space (default half the object's bounding box) |
-| `-target node` |  | node whose origin is the radial center or directional target; its own meshes are left alone |
+| `-target node` |  | node whose origin is the radial or hemisphere center or the directional target; its own meshes are left alone |
+| `-up-bias bias` | `0.35` | world +Y bias added to each -mode hemisphere direction before normalizing |
 | `-vgroup channel` |  | channel scaling -mix-factor per vertex: joint:\<name> (skin weight) or color:r\|g\|b\|a (COLOR\_0 channel) |
 
 ## kiln hook
@@ -10937,7 +10892,7 @@ kiln helperbone [flags] <input.glb>
 
 ## kiln simbones
 
-Convert vertex animation, such as a clothbake, softbody or meshcache morph-target bake, into a skinned mesh driven by N fitted rigid bones (skinning decomposition, as Houdini's Skinning Converter and Dem Bones) for engines that play skeletons but not vertex animation.
+Convert vertex animation, such as a clothsim, softbody or meshcache morph-target bake, into a skinned mesh driven by N fitted rigid bones (skinning decomposition, as Houdini's Skinning Converter and Dem Bones) for engines that play skeletons but not vertex animation.
 
 ```sh
 kiln simbones [flags] <animated.glb|.gltf|scene.yaml>
@@ -12690,30 +12645,6 @@ kiln heightbake [flags] <heightmap-image>
 | `-strength multiplier` | `4` | normal gradient multiplier (0.1..32) |
 | `-tile` | `true` | wrap coordinates toroidally so seamless heightmaps stay tileable across borders |
 
-## kiln heightmap
-
-Convert an 8-bit or 16-bit PNG heightmap into a 3D terrain or relief mesh with optional albedo texture, edge skirts or solid slab base.
-
-```sh
-kiln heightmap [flags] <height.png>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-albedo .png` |  | optional albedo .png texture embedded as the glTF material's baseColorTexture |
-| `-color #RRGGBB` |  | optional sRGB hex fallback material colour #RRGGBB when -albedo is omitted (default #a8a298) |
-| `-depth metres` | `20` | terrain extent along Z in metres (> 0) |
-| `-height metres` | `5` | peak elevation in metres for luminance 1.0 (> 0) |
-| `-invert` |  | invert normalized height values (1 - h) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-resolution N` | `64` | subdivided grid cells N per axis (clamped 4-256) |
-| `-roughness f` | `0.85` | PBR roughness factor f in \[0, 1\] |
-| `-skirt metres` |  | downward vertical border skirt depth in metres (>= 0; mutually exclusive with -solid-base) |
-| `-smooth N` |  | Laplacian heightfield smoothing passes N before mesh emission (clamped 0-10) |
-| `-solid-base metres` |  | watertight relief slab base depth below y = 0 in metres (>= 0; mutually exclusive with -skirt) |
-| `-width metres` | `20` | terrain extent along X in metres (> 0) |
-
 ## kiln hull
 
 Generate tight low-poly physics collision hulls (convex, multi-box, box, oriented box, capsule, cylinder or sphere) with game-engine naming and manifest.
@@ -13283,24 +13214,6 @@ kiln theater [flags]
 | `-style style` | `opera-crimson` | material style: opera-crimson, art-deco-gold, indie-noir, concert-neon |
 | `-type preset` | `proscenium-stage` | theater preset: proscenium-stage, velvet-seats, spotlight-rig, ticket-marquee, orchestra-stand, projector-booth, velvet-curtain, grand-auditorium |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln topo
-
-Apply Blender Edit Mode mesh topology and shading operations (subdivide, poke, flat, smooth, flip).
-
-```sh
-kiln topo [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-levels count` | `1` | subdivision level count (1-4, used by subdivide) |
-| `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-topo.glb) |
-| `-op op` | `subdivide` | topology or shading op: subdivide, poke, flat, smooth or flip |
-| `-poke-offset metres` |  | outward centroid offset in metres along each face normal (used by poke) |
-| `-recalc-tangents` | `true` | recompute glTF tangents after topology or normal updates |
 
 ## kiln unwrap
 
