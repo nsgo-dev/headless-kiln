@@ -1,6 +1,10 @@
 package legacytex
 
-import "math"
+import (
+	"math"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendfunc"
+)
 
 // Type is a Texture data-block's type, numbered as Blender stores it (Tex.type).
 type Type int
@@ -60,6 +64,9 @@ type Texture struct {
 
 	FlipAxis bool // Blend: swap x and y
 
+	// NoiseSeed seeds the Noise texture. Blender draws it from a per-thread random generator on every call, so its values cannot be reproduced; this package hashes the point and seed instead, keeping Blender's value set and distribution and making the result deterministic.
+	NoiseSeed uint32
+
 	// Musgrave
 	H, Lacunarity, Octaves, Offset, Gain float32
 	// Musgrave and Voronoi output scale (noise_intensity).
@@ -100,7 +107,7 @@ type Result struct {
 	HasColor  bool
 }
 
-// Evaluate samples the texture at p, as Blender's Texture.evaluate and the Displace, Wave and Warp modifiers do. Image textures are evaluated by EvaluateImage and Noise textures by NoiseSource.
+// Evaluate samples the texture at p, as Blender's Texture.evaluate and the Displace, Wave and Warp modifiers do. Image textures are evaluated by EvaluateImage.
 func (t *Texture) Evaluate(p [3]float32) Result {
 	var r Result
 	x, y, z := p[0], p[1], p[2]
@@ -128,6 +135,9 @@ func (t *Texture) Evaluate(p [3]float32) Result {
 		t.blend(x, y, z, &r)
 	case Stucci:
 		r.Intensity = t.stucci(x, y, z)
+	case Noise:
+		r.Intensity = t.noise(x, y, z)
+		t.briCont(&r)
 	case Musgrave, VoronoiTex, DistortedNoise:
 		s := 1 / t.NoiseSize
 		x, y, z = x*s, y*s, z*s
@@ -384,4 +394,18 @@ func (t *Texture) voronoi(x, y, z float32, r *Result) {
 	r.RGBA[3] = 1
 	r.HasColor = true
 	t.briContRGB(r)
+}
+
+// noise is the Noise texture: depth+1 random two-bit values multiplied together, over 3^(depth+1).
+func (t *Texture) noise(x, y, z float32) float32 {
+	ran := blendfunc.HashUint4(math.Float32bits(x), math.Float32bits(y), math.Float32bits(z), t.NoiseSeed) >> 1
+	shift := 29
+	val := int32(ran>>shift) & 3
+	div := float32(3)
+	for loop := t.NoiseDepth; loop > 0 && shift >= 2; loop-- {
+		shift -= 2
+		val *= int32(ran>>shift) & 3
+		div *= 3
+	}
+	return float32(val) / div
 }
