@@ -29,7 +29,7 @@ func defineGen(a *App, fs *flag.FlagSet) func(args []string) error {
 	o := &clicore.GenOpts{}
 	fs.StringVar(&o.Out, "o", "", "image: PNG file (default out/gen/<prompt hash>.png); turnaround: directory of <view>.png (default out/<name>-views); model: .glb file (default <views dir>.glb or <front>.glb)")
 	fs.StringVar(&o.Model, "model", "", "provider `model`: an image model such as gpt-image-2 (the default), or hy-3d-3.1 (the default), hy-3d-3.0 or hy-3d-express for model")
-	fs.StringVar(&o.Size, "size", "", "image `WxH`, such as 1024x1536, or auto (default the character's image.size, else 1024x1536)")
+	fs.StringVar(&o.Size, "size", "", "image `N|WxH`, such as 1024x1536, or auto (default the character's image.size, else 1024x1536)")
 	fs.StringVar(&o.Quality, "quality", "", "image `quality`: low, medium, high or auto (default the character's image.quality, else high)")
 	fs.StringVar(&o.Background, "background", "", "image `background`: transparent, opaque or auto; left to the model when empty")
 	fs.Var(&o.Refs, "ref", "reference image `file` to edit from (/v1/images/edits) instead of generating from the prompt alone; repeatable")
@@ -74,6 +74,7 @@ func defineGen(a *App, fs *flag.FlagSet) func(args []string) error {
 		if strings.HasPrefix(op, "keys ") {
 			return a.genKeys(op, rest, o)
 		}
+		o.Size = gen.SquareImageSize(o.Size)
 		if err := gen.ValidImageSize(o.Size); err != nil {
 			return clicore.Usagef("-size: %v", err)
 		}

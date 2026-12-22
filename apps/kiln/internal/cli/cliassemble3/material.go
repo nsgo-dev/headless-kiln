@@ -75,7 +75,7 @@ func defineMaterial(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		heightDepth  float64
 	)
 	clicore.AddDeviceFlag(fs, &device)
-	fs.Var(&sz, "size", "output preview size `WxH`")
+	fs.Var(&sz, "size", "output preview size `N|WxH`")
 	fs.StringVar(&out, "o", "", "output PNG `file` (default out/<material name>-preview.png)")
 	fs.StringVar(&shape, "shape", "sphere", "preview geometry `shape`: sphere, box, torus, cylinder, capsule or plane")
 	fs.StringVar(&rootDir, "root", "", "project root `dir` for resolving textures inside the material file (default auto-detected)")

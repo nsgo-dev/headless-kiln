@@ -117,7 +117,7 @@ func defineTilemap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.StringVar(&staggerAxis, "stagger-axis", "", "`axis` a staggered or hexagonal map shifts: y shifts every other row sideways, x every other column down (default y, or the axis the hexagons need: y for pointy tops, x for flat)")
 	fs.StringVar(&staggerIndex, "stagger-index", tilemap.Odd, "which rows or columns a staggered or hexagonal map shifts: `odd` or even")
 	fs.StringVar(&mapPath, "map", "", "ASCII map `file` in kiln dungeon's characters for -gen ascii: # wall, . floor, space void, and D door, P pillar (solid), S stairs, C chest, L light and @ player, which also mark the decor layer")
-	fs.Var(&mapSize, "size", fmt.Sprintf("map `WxH` in tiles, up to %d a side (bsp up to 128, less one for wang-corner tilesets); -gen ascii takes the map's size", maxTilemapEdge))
+	fs.Var(&mapSize, "size", fmt.Sprintf("map `N|WxH` in tiles, up to %d a side (bsp up to 128, less one for wang-corner tilesets); -gen ascii takes the map's size", maxTilemapEdge))
 	fs.Int64Var(&seed, "seed", 1, "random `seed` for the plan and for picking among tiles that fit a cell equally well")
 	fs.IntVar(&rooms, "rooms", scenespline.DefaultDungeonRooms, "`N` rooms of a bsp plan, 1-64")
 	fs.StringVar(&caveStyle, "style", scenevertex.DefaultCaveStyle, "cave `style` of a cave plan: "+strings.Join(scenevertex.CaveStyles(), ", "))

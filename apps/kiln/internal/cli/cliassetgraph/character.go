@@ -37,7 +37,7 @@ func defineCharacter(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 	fs.StringVar(&until, "until", "", "stop after the `step` named: "+strings.Join(clicore.CharacterSteps, ", "))
 	fs.BoolVar(&mp4, "mp4", true, "write the turntable as anim.mp4 when ffmpeg is on PATH, else as anim.gif")
 	fs.IntVar(&frames, "frames", 36, "turntable frames `N`")
-	fs.Var(&tsize, "size", "turntable and review frame size `WxH`")
+	fs.Var(&tsize, "size", "turntable and review frame size `N|WxH`")
 	fs.IntVar(&ss, "ss", 2, fmt.Sprintf("supersampling factor `N` (1-%d) of the turntable and review frames, which also use 4x multisampling; on -device cpu 2 makes a 720x960 frame take about a minute and a half, so lower it there to save time", clicore.MaxSS))
 	var device string
 	clicore.AddDeviceFlag(fs, &device)

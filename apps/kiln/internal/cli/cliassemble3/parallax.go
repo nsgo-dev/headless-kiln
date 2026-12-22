@@ -73,7 +73,7 @@ func defineParallax(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 	fs.Float64Var(&fov, "fov", 30, "vertical field of view in `degrees` for -projection perspective")
 	fs.Float64Var(&distance, "distance", 0, "camera `distance` from the scene's centre (0 fits every object's height at its own distance)")
 	fs.Float64Var(&plane, "plane", 0, "camera `distance` of the gameplay plane, which scrolls at factor 1 (0 is the nearest geometry, or for -image the nearest pixel)")
-	fs.Var(&sz, "size", "layer size `WxH` in pixels")
+	fs.Var(&sz, "size", "layer size `N|WxH` in pixels")
 	fs.StringVar(&tile, "tile", clicore.ParallaxTileBlend, "horizontal wrap `mode`: blend (crossfade an overlap strip across the seam so each layer repeats every W pixels) or none")
 	fs.Float64Var(&overlap, "overlap", 0.125, "-tile blend overlap as a `fraction` of the width in (0, 0.45]")
 	fs.Float64Var(&haze, "haze", 0.5, "atmospheric tint `amount` of the farthest layer in [0, 1]; nearer layers get less, by exponential extinction")

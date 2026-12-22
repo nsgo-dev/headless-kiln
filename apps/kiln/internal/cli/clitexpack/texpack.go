@@ -79,7 +79,7 @@ func defineTexpack(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.Float64Var(&normalStrength, "normal-strength", 1.0, "scale normal XY tangent slope by `factor` (>= 0) and re-normalize; 0 flattens to (0,0,1)")
 	fs.BoolVar(&renormalize, "renormalize", false, "re-normalize every normal pixel to unit length 1.0")
 	fs.StringVar(&inPath, "in", "", "input image `file` for standalone -dilate, -size or -pot processing")
-	fs.Var(&targetSize, "size", "output size `WxH` (defaults to the largest input image size)")
+	fs.Var(&targetSize, "size", "output size `N|WxH` (defaults to the largest input image size)")
 	fs.BoolVar(&pot, "pot", false, "round output width and height up to the next power of two")
 	fs.IntVar(&dilate, "dilate", 0, "extend non-transparent island RGB outward by `N` pixels into transparent background to prevent mipmap seams")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

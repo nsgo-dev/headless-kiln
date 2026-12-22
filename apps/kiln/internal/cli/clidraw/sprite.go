@@ -208,7 +208,7 @@ func defineSprite(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		impostorMode string
 		cutout       string
 	)
-	fs.Var(&sz, "size", "per-frame sprite cell size `WxH`")
+	fs.Var(&sz, "size", "per-frame sprite cell size `N|WxH`")
 	fs.StringVar(&out, "o", "", "output spritesheet PNG `file` (default out/<scene name>-sprite.png, or out/subjects-sprite.png without a scene); writes sibling .json atlas")
 	fs.Var(&clips, "anim", "timeline cutscene (*.cutscene.yaml) to bake every frame of per direction: one `file`, or repeat as name=file to put several clips in one atlas, their frames and tags named <name>_<direction>")
 	fs.IntVar(&fps, "fps", animcore.DefaultFPS, fmt.Sprintf("frames per second `N` of -anim (1-%d)", animcore.MaxFPS))

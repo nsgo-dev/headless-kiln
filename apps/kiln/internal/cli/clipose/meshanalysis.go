@@ -56,7 +56,7 @@ func manDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 	fs.StringVar(&failOn, "fail-on", "", "comma-separated `list` of analyses that fail the command when they flag anything")
 	fs.StringVar(&out, "o", "", "write a heatmap preview `png` of one analysis, flagged faces blue (mild) to red (worst), the rest grey")
 	fs.StringVar(&show, "show", "", "`analysis` the preview colours (default the first one run; needs -o)")
-	fs.Var(&sz, "size", "preview size `WxH` (needs -o)")
+	fs.Var(&sz, "size", "preview size `N|WxH` (needs -o)")
 	fs.Float64Var(&az, "az", 35, "preview camera azimuth in `degrees` (needs -o)")
 	fs.Float64Var(&el, "el", 25, "preview camera elevation in `degrees`, negative to look from below (needs -o)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

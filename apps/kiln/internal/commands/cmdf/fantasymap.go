@@ -40,10 +40,13 @@ type fantasymapResult struct {
 // parseSize reads a WxH size.
 func parseSize(s string) (int, int, error) {
 	a, b, ok := strings.Cut(strings.ToLower(strings.TrimSpace(s)), "x")
+	if !ok {
+		b = a
+	}
 	w, err1 := strconv.Atoi(a)
 	h, err2 := strconv.Atoi(b)
-	if !ok || err1 != nil || err2 != nil {
-		return 0, 0, fmt.Errorf("-size wants WxH in pixels, such as 1536x1024, got %q", s)
+	if err1 != nil || err2 != nil {
+		return 0, 0, fmt.Errorf("-size wants N or WxH in pixels, such as 1024 or 1536x1024, got %q", s)
 	}
 	return w, h, nil
 }
@@ -63,7 +66,7 @@ func fantasymapDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON    bool
 	)
 	fs.Uint64Var(&seed, "seed", 1, "random `seed`; the same flags and seed write the same bytes")
-	fs.StringVar(&size, "size", fmt.Sprintf("%dx%d", fantasymap.DefaultWidth, fantasymap.DefaultHeight), "image size `WxH` in pixels; with -from and no -size, the heightmap's aspect at 1536 pixels across its longer side")
+	fs.StringVar(&size, "size", fmt.Sprintf("%dx%d", fantasymap.DefaultWidth, fantasymap.DefaultHeight), "image size `N|WxH` in pixels; with -from and no -size, the heightmap's aspect at 1536 pixels across its longer side")
 	fs.StringVar(&from, "from", "", "heightmap `file` to draw instead of generating one: a 8- or 16-bit PNG, such as kiln terrain's, or an elevation grid kiln terrain -heightmap reads")
 	fs.Float64Var(&sea, "sea", fantasymap.DefaultSea, "`share` of the map under water, which sets the sea level")
 	fs.IntVar(&kingdoms, "kingdoms", fantasymap.DefaultKingdoms, fmt.Sprintf("`number` of kingdoms, each grown from a capital (1..%d)", fantasymap.MaxKingdoms))

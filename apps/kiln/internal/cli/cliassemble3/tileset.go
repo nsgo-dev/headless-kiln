@@ -59,7 +59,7 @@ func defineTileset(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.StringVar(&out, "o", "", "output sheet PNG `file` (default out/<kit>-tileset.png); the tile metadata is written beside it as .json")
 	fs.StringVar(&layoutStr, "layout", string(tileset.Blob), "autotile `layout`: blob (47 tiles matching sides and corners), wang-corner (16 tiles matching corners) or wang-edge (16 tiles matching sides)")
 	fs.StringVar(&view, "view", "top", "camera `view`: top (orthographic, straight down, north up) or iso (2:1 isometric from the south-east, the floor diamond along the bottom of each cell)")
-	fs.Var(&cell, "size", "cell `WxH` in pixels (default 32x32 for top, 64x64 for iso); top needs a square cell, iso a width divisible by 4 and a height of at least half the width")
+	fs.Var(&cell, "size", "cell `N|WxH` in pixels (default 32x32 for top, 64x64 for iso); top needs a square cell, iso a width divisible by 4 and a height of at least half the width")
 	fs.Float64Var(&cellMetres, "cell", 1, "the kit's cell edge in `metres`: each piece covers -cell/2..cell/2 in X and Z around its origin, its floor at y = 0")
 	fs.IntVar(&columns, "columns", 0, "tiles per sheet row (default 8 for blob, 4 for the Wang layouts)")
 	fs.StringVar(&terrain, "terrain", "ground", "terrain `name` in the Godot and Tiled files")

@@ -112,7 +112,7 @@ func defineShowcase(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 	c := clicore.AddCommon(fs, true, true)
 	c.Size = clicore.Size{W: showcaseDefaultW, H: showcaseDefaultH}
 	sizeFlag := fs.Lookup("size")
-	sizeFlag.Usage = "output showcase sheet size `WxH` (default 1280x720, min 160x90)"
+	sizeFlag.Usage = "output showcase sheet size `N|WxH` (default 1280x720, min 160x90)"
 	sizeFlag.DefValue = c.Size.String()
 	fs.Var(&c.Vars.Params, "param", clicore.ParamUsage)
 	fs.BoolVar(&c.Vars.NoCache, "no-cache", false, clicore.NoCacheUsage)

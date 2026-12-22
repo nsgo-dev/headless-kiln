@@ -93,7 +93,7 @@ func defineTurntable(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		device           string
 		dofIn            climesh.DofFlags
 	)
-	fs.Var(&sz, "size", "output size `WxH`")
+	fs.Var(&sz, "size", "output size `N|WxH`")
 	fs.IntVar(&ss, "ss", 1, fmt.Sprintf("supersampling factor `N` (1-%d)", clicore.MaxSS))
 	fs.IntVar(&msaa, "msaa", 0, "multisample count `N`, 1 or 4 (0 follows the scene)")
 	fs.StringVar(&fxaa, "fxaa", "auto", "FXAA post-process `mode`: auto, on or off")
