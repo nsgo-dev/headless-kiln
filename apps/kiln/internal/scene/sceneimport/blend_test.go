@@ -292,6 +292,42 @@ func TestConvertBlendModifiersMatchBlenderGLTF(t *testing.T) {
 	compareGLBParts(t, got, wantParts)
 }
 
+// TestConvertBlendDeformMatchesBlenderGLTF converts the deform fixture, whose objects run the Simple Deform, Cast, Smooth, Hook, Lattice and Warp modifiers alone and stacked, and compares it with Blender 5.2's glTF export of it with modifiers applied: every mesh's triangles, world bounds and distinct vertices. The two objects whose modifier settings kiln does not evaluate are reported and left out of the comparison, as is the shape-keyed one: Blender's exporter writes a mesh with shape keys from its undeformed keys, where kiln deforms each key as Blender shows it (blendmod's TestDeformShapeKeys).
+func TestConvertBlendDeformMatchesBlenderGLTF(t *testing.T) {
+	glb, rep := convertFixture(t, "deform_b52")
+	unevaluated := map[string]bool{"Wavy": false, "WarpVolume": false}
+	for _, d := range rep.Dropped {
+		if d.Kind == "object_type" && strings.HasSuffix(d.Target, "Cage") {
+			// The lattices themselves are not drawn.
+			continue
+		}
+		if _, ok := unevaluated[d.Target]; !ok || d.Kind != "modifier" {
+			t.Errorf("dropped %+v", d)
+			continue
+		}
+		unevaluated[d.Target] = true
+	}
+	for name, dropped := range unevaluated {
+		if !dropped {
+			t.Errorf("%s's modifier is not reported", name)
+		}
+	}
+	_, got := loadGLBParts(t, glb)
+	want, err := os.ReadFile(blendTestdata + "deform_b52.glb")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, wantParts := loadGLBParts(t, want)
+	if keyed := got["Keyed"]; len(keyed) != 1 || !slices.Equal(keyed[0].targets, []string{"Swell"}) {
+		t.Errorf("Keyed: %+v, want one part with the morph target Swell", keyed)
+	}
+	for _, name := range []string{"Wavy", "WarpVolume", "Keyed"} {
+		delete(got, name)
+		delete(wantParts, name)
+	}
+	compareGLBParts(t, got, wantParts)
+}
+
 // TestConvertBlendSceneMatchesBlenderGLTF converts the scene fixture of Blender 4.2 and 5.2 and compares each with that Blender's glTF export of it in its Actions mode: the meshes of the hierarchy, of collection instances and of objects in excluded or disabled collections where they are in the world, the cameras and lights with their nodes, and each action's clip by name and duration, the nodes it moves where they are at every frame and the morph weights it keys.
 func TestConvertBlendSceneMatchesBlenderGLTF(t *testing.T) {
 	// Blender 4.2 keeps an action per ID, so its shape keys play their own; 5.2 keys bones and shape keys through two slots of one action.
