@@ -1,0 +1,189 @@
+# Builds testdata/deform/deform2_<suffix>.blend, objects running the deform modifiers of the second deform set (Wave, hooks and warps aimed at bones, custom falloff curves, and the rest as they are added); deform2_<suffix>.json, where Blender moves every vertex of each mesh object, in the object's own space and vertex order, and of each shape-keyed one with a key at full value; and deform2_<suffix>.glb, Blender's glTF export with modifiers applied, so the evaluators and the importer can be held to Blender's.
+#
+#   timeout 120 Blender -b --factory-startup --python make_deform2_fixtures.py -- <testdata dir>/deform <suffix>
+import bmesh
+import bpy
+import json
+import math
+import os
+import sys
+
+from mathutils import Matrix, Vector
+
+args = sys.argv[sys.argv.index("--") + 1:]
+OUT, SUFFIX = args[0], args[1]
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.context.preferences.filepaths.save_version = 0
+scene = bpy.context.scene
+
+
+def link(ob):
+    scene.collection.objects.link(ob)
+    return ob
+
+
+def grid_mesh(name, n=8, size=2.0, z=None):
+    verts, faces = [], []
+    for j in range(n + 1):
+        for i in range(n + 1):
+            x, y = size * i / n - size / 2, size * j / n - size / 2
+            verts.append((x, y, z(x, y) if z else 0.0))
+    for j in range(n):
+        for i in range(n):
+            a = j * (n + 1) + i
+            faces.append((a, a + 1, a + n + 2, a + n + 1))
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(verts, [], faces)
+    return me
+
+
+def cube_mesh(name, size=(1, 1, 1), cuts=4):
+    # A box of the given size whose faces are cut into a grid, so a deform modifier has vertices to move.
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=cuts, use_grid_fill=True)
+    for v in bm.verts:
+        v.co = Vector((v.co.x * size[0], v.co.y * size[1], v.co.z * size[2]))
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    return me
+
+
+def ramp_group(ob, name, axis, lo, hi):
+    # A vertex group weighing each vertex by where it lies between lo and hi along axis.
+    g = ob.vertex_groups.new(name=name)
+    for v in ob.data.vertices:
+        w = min(max((v.co[axis] - lo) / (hi - lo), 0.0), 1.0)
+        if w > 0:
+            g.add([v.index], round(w, 3), "REPLACE")
+    return g
+
+
+def empty(name, loc, rot=(0, 0, 0), scale=(1, 1, 1)):
+    e = link(bpy.data.objects.new(name, None))
+    e.location, e.rotation_euler, e.scale = loc, rot, scale
+    return e
+
+
+def falloff_curve(m, points):
+    # Sets the modifier's custom falloff curve to the given points.
+    cm = m.falloff_curve if hasattr(m, "falloff_curve") else m.map_curve
+    cv = cm.curves[0]
+    while len(cv.points) > 2:
+        cv.points.remove(cv.points[1])
+    cv.points[0].location, cv.points[-1].location = points[0], points[-1]
+    for p in points[1:-1]:
+        cv.points.new(*p)
+    cm.update()
+
+
+def build_wave():
+    ob = link(bpy.data.objects.new("WaveRadial", grid_mesh("WaveRadialMesh", 16, 6.0)))
+    ob.modifiers.new("Wave", "WAVE")
+
+    ob = link(bpy.data.objects.new("WaveLine", grid_mesh("WaveLineMesh", 16, 6.0)))
+    ob.location = (8, 0, 0)
+    m = ob.modifiers.new("Wave", "WAVE")
+    m.use_y, m.use_cyclic, m.speed, m.width, m.narrowness, m.height = False, False, -0.3, 1.2, 1.1, 0.4
+    m.start_position_x, m.start_position_y, m.falloff_radius = 1.0, -0.5, 2.5
+    m.time_offset, m.lifetime, m.damping_time = 2, 4, 8
+
+    ob = link(bpy.data.objects.new("WaveNormal", grid_mesh("WaveNormalMesh", 12, 6.0, lambda x, y: 0.2 * math.sin(x) * y)))
+    ob.location, ob.rotation_euler = (0, 8, 0.3), (0.2, 0.1, 0.4)
+    for p in ob.data.polygons:
+        p.use_smooth = True
+    ramp_group(ob, "Fade", 0, -3, 3)
+    m = ob.modifiers.new("Wave", "WAVE")
+    m.use_normal, m.use_normal_z = True, False
+    m.start_position_object = empty("WaveStart", (2, 9.5, 0))
+    m.vertex_group, m.invert_vertex_group = "Fade", True
+
+    ob = link(bpy.data.objects.new("WaveTexture", grid_mesh("WaveTextureMesh", 4, 2.0)))
+    ob.location = (8, 8, 0)
+    m = ob.modifiers.new("Wave", "WAVE")
+    m.texture = bpy.data.textures.new("WaveNoise", "CLOUDS")
+
+
+def build_bones():
+    arm = bpy.data.armatures.new("RigData")
+    rig = link(bpy.data.objects.new("Rig", arm))
+    rig.location = (0.5, -8.3, 0.2)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    b = arm.edit_bones.new("Root")
+    b.head, b.tail = (0, 0, 0), (0, 0, 1)
+    c = arm.edit_bones.new("Tip")
+    c.head, c.tail, c.parent = (0, 0, 1), (0.5, 0, 1.5), b
+    bpy.ops.object.mode_set(mode="OBJECT")
+    pb = rig.pose.bones["Root"]
+    pb.rotation_mode, pb.rotation_euler = "XYZ", (0.3, 0, 0.2)
+    pc = rig.pose.bones["Tip"]
+    pc.location, pc.rotation_quaternion = (0.1, 0.2, 0), (0.9, 0.2, 0.1, 0.3)
+
+    ob = link(bpy.data.objects.new("HookBone", grid_mesh("HookBoneMesh", 8, 2.0)))
+    ob.location = (0.2, -8, 0.5)
+    m = ob.modifiers.new("Hook", "HOOK")
+    m.object, m.subtarget = rig, "Tip"
+    m.vertex_indices_set(list(range(0, 81, 2)))
+    m.matrix_inverse = Matrix.Translation((0.3, -0.2, 0.1)) @ Matrix.Rotation(0.4, 4, "X")
+
+    ob = link(bpy.data.objects.new("HookCurve", grid_mesh("HookCurveMesh", 8, 2.0)))
+    ob.location = (3, -8, 0)
+    ramp_group(ob, "Grip", 0, -2, 1)
+    m = ob.modifiers.new("Hook", "HOOK")
+    m.object, m.vertex_group = empty("HookCurveTarget", (3.3, -7.8, 0.6), (0.2, 0.1, -0.3)), "Grip"
+    m.falloff_type, m.falloff_radius, m.center = "CURVE", 1.6, (0.2, 0.1, 0)
+    falloff_curve(m, [(0, 0.1), (0.3, 0.8), (1, 0.6)])
+
+    ob = link(bpy.data.objects.new("WarpBones", grid_mesh("WarpBonesMesh", 8, 2.0)))
+    ob.location = (0, -11, 0)
+    m = ob.modifiers.new("Warp", "WARP")
+    m.object_from, m.bone_from, m.object_to, m.bone_to = rig, "Root", rig, "Tip"
+    m.falloff_type, m.falloff_radius, m.strength = "SMOOTH", 3.0, 0.7
+
+    ob = link(bpy.data.objects.new("WarpCurve", grid_mesh("WarpCurveMesh", 8, 3.0)))
+    ob.location = (3, -11, 0)
+    m = ob.modifiers.new("Warp", "WARP")
+    m.object_from, m.object_to = empty("WarpCurveFrom", (3.2, -11, 0.1)), empty("WarpCurveTo", (3.5, -10.6, 0.8), (0.3, 0, 0.4))
+    m.falloff_type, m.falloff_radius = "CURVE", 1.4
+    falloff_curve(m, [(0, 0), (0.5, 0.9), (1, 1)])
+
+
+def deformed(ob):
+    deps = bpy.context.evaluated_depsgraph_get()
+    ev = ob.evaluated_get(deps)
+    me = ev.to_mesh()
+    out = [[round(x, 6) + 0.0 for x in v.co] for v in me.vertices]
+    ev.to_mesh_clear()
+    return out
+
+
+def keyed():
+    # Where Blender moves each vertex of each shape-keyed mesh with one key at full value, by object/key name.
+    out = {}
+    for ob in scene.objects:
+        if ob.type != "MESH" or not ob.data.shape_keys:
+            continue
+        for kb in ob.data.shape_keys.key_blocks[1:]:
+            was, kb.value = kb.value, 1.0
+            bpy.context.view_layer.update()
+            out[ob.name + "/" + kb.name] = deformed(ob)
+            kb.value = was
+    bpy.context.view_layer.update()
+    return out
+
+
+build_wave()
+build_bones()
+# The wave modifiers run at the frame the file is saved on.
+scene.frame_set(9)
+bpy.context.view_layer.update()
+truth = {"blender": bpy.app.version_string, "deformed": {ob.name: deformed(ob) for ob in scene.objects if ob.type == "MESH"}, "keyed": keyed()}
+os.makedirs(OUT, exist_ok=True)
+bpy.data.libraries.write(os.path.join(OUT, "deform2_%s.blend" % SUFFIX), {scene}, path_remap="NONE", compress=False)
+bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "deform2_%s.glb" % SUFFIX), export_format="GLB", export_apply=True)
+with open(os.path.join(OUT, "deform2_%s.json" % SUFFIX), "w") as f:
+    json.dump(truth, f, separators=(",", ":"))
+    f.write("\n")

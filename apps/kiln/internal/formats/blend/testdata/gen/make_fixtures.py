@@ -1871,7 +1871,9 @@ for kind, build in (("basic", build_basic), ("rigged", build_rigged), ("modifier
     reset()
     build()
     name = kind + "_" + SUFFIX
-    save(name)
+    # The deform fixture lives in testdata/deform beside make_deform2_fixtures.py's, keeping testdata's own listing short.
+    path = ("deform/" if kind == "deform" else "") + name
+    save(path)
     if kind == "basic":
         save(name + "_compressed", compress=True)
     if kind == "scene":
@@ -1898,7 +1900,7 @@ for kind, build in (("basic", build_basic), ("rigged", build_rigged), ("modifier
         bpy.context.view_layer.update()
         golden[name] = {"blender": bpy.app.version_string, "deformed": {ob.name: deformed_truth(ob) for ob in bpy.context.scene.objects if ob.type == "MESH"}, "keyed": keyed_truth()}
         if WRITE_GLB:
-            bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + ".glb"), export_format="GLB", export_apply=True)
+            bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, path + ".glb"), export_format="GLB", export_apply=True)
         continue
     if kind == "attrmod":
         # The attribute modifier fixture is checked against the meshes Blender evaluates, the triangles it draws quads with, and its glTF export with modifiers applied.

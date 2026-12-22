@@ -96,13 +96,16 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 		shown:     map[*blend.Object]blend.Transform{},
 		evaluated: map[*ixMesh]blendSource{},
 	}
-	bi.read()
 	// Blender's glTF exporter writes the scene as it is at frame 0, its armatures in rest pose; -pose current takes the frame the file was saved on, bones posed.
 	frame := 0.0
 	if opts.Pose == PoseCurrent {
 		frame = sc.Frame
 		rep.Pose, rep.Frame = PoseCurrent, &sc.Frame
 	}
+	at := *sc
+	at.Frame = frame
+	bi.at = &at
+	bi.read()
 	bi.pose(frame, opts.Pose == PoseCurrent)
 	bi.clips()
 	rep.ActiveClips = bi.activeClips()
@@ -139,7 +142,9 @@ func ConvertBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) ([]byt
 }
 
 type blendImport struct {
-	sc   *blend.Scene
+	sc *blend.Scene
+	// at is the scene as the modifiers see it: at frame 0 in rest pose, as Blender's glTF exporter evaluates time-dependent modifiers such as Wave, or at the file's frame with -pose current.
+	at   *blend.Scene
 	bd   *builder
 	ix   *ixScene
 	tex  *textures
@@ -774,6 +779,7 @@ func (bi *blendImport) meshObject(o *blend.Object) ixDraw {
 			bi.bd.drop("modifier", o.Name, fmt.Sprintf("the %s modifier %q is not evaluated; the mesh is read without it; export glTF from Blender to keep it", md.Kind, md.Name))
 			continue
 		}
+		md.Scene = bi.at
 		out, err := eval(o, m, md)
 		if errors.Is(err, blend.ErrNodeGroup) {
 			bi.bd.drop("geometry_nodes", o.Name, fmt.Sprintf("the geometry nodes modifier %q is not evaluated: %v; the mesh is read without it; export glTF from Blender to keep it", md.Name, err))

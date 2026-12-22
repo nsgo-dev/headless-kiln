@@ -1,0 +1,82 @@
+package blendmod
+
+import (
+	"encoding/json"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
+)
+
+// TestDeform2MatchesBlender runs every object's modifiers of the second deform fixture (testdata/gen/make_deform2_fixtures.py) and compares each vertex with where Blender 5.2 moves it, within 1e-4 of the mesh's bounding-box diagonal; the objects with settings kiln reports must fail with an error naming them.
+func TestDeform2MatchesBlender(t *testing.T) {
+	sc, golden := loadDeform2(t)
+	reported := map[string]string{
+		"WaveTexture": "texture",
+	}
+	seen := 0
+	for _, o := range sc.Objects {
+		if o.Mesh == nil {
+			continue
+		}
+		seen++
+		t.Run(o.Name, func(t *testing.T) {
+			m, err := evaluate(o)
+			if msg, ok := reported[o.Name]; ok {
+				if err == nil || !strings.Contains(err.Error(), msg) {
+					t.Fatalf("got error %v, want one naming %q", err, msg)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			checkPositions(t, o.Name, m.Positions, golden.Deformed[o.Name])
+		})
+	}
+	if seen != len(golden.Deformed) {
+		t.Errorf("the fixture has %d mesh objects, its golden %d", seen, len(golden.Deformed))
+	}
+	byName := map[string]*blend.Object{}
+	for _, o := range sc.Objects {
+		byName[o.Name] = o
+	}
+	for name, w := range golden.Keyed {
+		obName, keyName, _ := strings.Cut(name, "/")
+		m, err := evaluate(byName[obName])
+		if err != nil {
+			t.Fatal(err)
+		}
+		k := slices.IndexFunc(m.ShapeKeys, func(k blend.ShapeKey) bool { return k.Name == keyName })
+		if k < 0 {
+			t.Fatalf("%s: no shape key", name)
+		}
+		checkPositions(t, name, m.ShapeKeys[k].Positions, w)
+	}
+}
+
+func loadDeform2(t *testing.T) (*blend.Scene, deformGolden) {
+	t.Helper()
+	data, err := os.ReadFile("../testdata/deform/deform2_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sc, err := blend.Read(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile("../testdata/deform/deform2_b52.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var golden deformGolden
+	if err := json.Unmarshal(raw, &golden); err != nil {
+		t.Fatal(err)
+	}
+	if len(golden.Deformed) == 0 {
+		t.Fatal("deform2_b52.json has no deformed meshes")
+	}
+	return sc, golden
+}
