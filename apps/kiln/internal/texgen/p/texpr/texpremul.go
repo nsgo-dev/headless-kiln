@@ -35,7 +35,7 @@ func tprmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outPath, "out", "", "output 8-bit RGBA PNG `file` (required)")
 	fs.StringVar(&modeStr, "mode", mediatexsandstone.TexPremulModePremultiply, "alpha `mode`: premultiply, unpremultiply, bleed, or flatten")
 	fs.BoolVar(&linear, "linear", false, "perform premultiply, unpremultiply, and flatten in linear light (sRGB <-> linear)")
-	fs.IntVar(&bleed, "bleed", 0, "anti-halo RGB dilation `iterations` into alpha==0 pixels (>=0; defaults to 8 in bleed mode)")
+	fs.IntVar(&bleed, "bleed", 0, "bleed and unpremultiply modes: anti-halo RGB dilation `iterations` into alpha==0 pixels (>=0; defaults to 8 in bleed mode)")
 	fs.StringVar(&bgColor, "bg-color", "#000000", "matte background `#RRGGBB` color for flatten mode")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -55,6 +55,9 @@ func tprmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if bleed < 0 {
 			return clikit.Usagef("-bleed must be >= 0, got %d", bleed)
+		}
+		if why := mediatexsandstone.TexPremulBleedReason(mode); bleed > 0 && why != "" {
+			return clikit.Usagef("-bleed applies to -mode bleed and unpremultiply only, not %s: %s", mode, why)
 		}
 
 		opts := mediatexsandstone.DefaultTexPremulOptions()

@@ -320,6 +320,17 @@ func TexPremulFile(inPath, outPath string, opts TexPremulOptions) (TexPremulRepo
 	return report, nil
 }
 
+// TexPremulBleedReason says why a color bleed means nothing in mode, premultiply or flatten, or returns "" when mode bleeds.
+func TexPremulBleedReason(mode string) string {
+	switch mode {
+	case TexPremulModePremultiply:
+		return "premultiplied alpha writes every transparent pixel as 0,0,0,0"
+	case TexPremulModeFlatten:
+		return "flattening onto the matte leaves no transparent pixel"
+	}
+	return ""
+}
+
 func tprmResolveOptions(opts TexPremulOptions) (tprmResolved, error) {
 	mode, err := ParseTexPremulMode(opts.Mode)
 	if err != nil {
@@ -327,6 +338,9 @@ func tprmResolveOptions(opts TexPremulOptions) (tprmResolved, error) {
 	}
 	if opts.Bleed < 0 {
 		return tprmResolved{}, fmt.Errorf("media: bleed must be >= 0, got %d", opts.Bleed)
+	}
+	if opts.Bleed > 0 && (mode == TexPremulModePremultiply || mode == TexPremulModeFlatten) {
+		return tprmResolved{}, fmt.Errorf("media: bleed applies to the bleed and unpremultiply modes only, not %s: %s", mode, TexPremulBleedReason(mode))
 	}
 	bleed := opts.Bleed
 	if mode == TexPremulModeBleed && bleed == 0 {

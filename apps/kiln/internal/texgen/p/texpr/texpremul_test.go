@@ -150,4 +150,13 @@ func TestTexPremulCLIUsageErrors(t *testing.T) {
 				args, ExitUsage, code, stdout.String(), stderr.String())
 		}
 	}
+
+	// A bleed has nothing to fill once premultiply zeroes transparent pixels or flatten leaves none, so asking for one is an error rather than a no-op.
+	for _, mode := range []string{"premultiply", "flatten"} {
+		var stdout, stderr bytes.Buffer
+		args := []string{"texpremul", "-in", inPath, "-out", outPath, "-mode", mode, "-bleed", "4"}
+		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage || !strings.Contains(stderr.String(), "-bleed applies to -mode bleed and unpremultiply only") {
+			t.Fatalf("args %v: exit %d, stderr %q, want a usage error about -bleed", args, code, stderr.String())
+		}
+	}
 }
