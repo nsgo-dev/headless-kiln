@@ -1,6 +1,6 @@
-# Builds testdata/inst_<suffix>.blend, objects instanced on a mesh's vertices and faces (with and without alignment to the vertex normals and the faces' scale, and with the instancing object hidden) and objects parented to a vertex, to three vertices and, relatively, to a posed bone; inst_<suffix>.json, the world matrix Blender evaluates for each object and each instance; and inst_<suffix>.glb, Blender's glTF export of the file, so the reader and the importer can be held to both.
+# Builds testdata/inst/inst_<suffix>.blend, objects instanced on a mesh's vertices and faces (with and without alignment to the vertex normals and the faces' scale, and with the instancing object hidden) and objects parented to a vertex, to three vertices and, relatively, to a posed bone; inst_<suffix>.json, the world matrix Blender evaluates for each object and each instance; and inst_<suffix>.glb, Blender's glTF export of the file, so the reader and the importer can be held to both.
 #
-#   timeout 120 Blender -b --factory-startup --python make_instance_fixtures.py -- <testdata dir> <suffix>
+#   timeout 120 Blender -b --factory-startup --python make_instance_fixtures.py -- <testdata dir>/inst <suffix>
 import bmesh
 import bpy
 import json

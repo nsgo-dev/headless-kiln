@@ -30,7 +30,7 @@ type attrGolden struct {
 
 func readAttrGolden(t *testing.T) attrGolden {
 	t.Helper()
-	data, err := os.ReadFile("testdata/attrs_b52.json")
+	data, err := os.ReadFile("testdata/attrs/attrs_b52.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +47,7 @@ var blenderTypes = map[string]string{"BOOLEAN": "bool", "INT8": "int8", "INT16_2
 // TestAttributesMatchBlender reads the attribute fixture and holds every mesh's generic attributes, of every type on every domain, to the values Blender's Python API reads (byte colours within 1e-6 of its linear conversion), and its edge and vertex creases, bevel weights, sharp edges and seams to Blender's.
 func TestAttributesMatchBlender(t *testing.T) {
 	g := readAttrGolden(t)
-	sc := readFixture(t, "attrs_b52")
+	sc := readFixture(t, "attrs/attrs_b52")
 	for _, w := range sc.Warnings {
 		t.Errorf("warning: %+v", w)
 	}
