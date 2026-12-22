@@ -1117,8 +1117,6 @@ kiln bakemaps [flags] [high-poly-file]
 
 Generate a topology-exact smooth-normal baking cage mesh (optionally auto-fitted to enclose a high-poly mesh) for kiln bakemaps -cage.
 
-Preferred over `kiln meshcage`.
-
 ```sh
 kiln cage [flags] <low-poly-file>
 ```
@@ -1128,9 +1126,11 @@ kiln cage [flags] <low-poly-file>
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-high file` |  | optional high-poly mesh file (.glb, .gltf, .obj, .stl, \*.scene.yaml, \*.cad.yaml or \*.sculpt.yaml) to auto-fit the cage envelope around |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-max-offset metres` |  | cap every vertex's extrusion distance at metres after auto-fitting and smoothing (0 leaves it unlimited) |
 | `-o file` |  | output cage mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-cage.glb) |
 | `-offset metres` |  | base outward extrusion distance along averaged smooth normals in metres (0 defaults to 2% of diagonal without -high, or local auto-fit with -high) |
 | `-padding metres` | `0.005` | extra outward safety margin in metres added when auto-fitting to -high |
+| `-relative` |  | read -offset as a fraction of the low-poly bounding-box diagonal instead of metres |
 | `-smooth passes` | `2` | envelope-preserving Laplacian smoothing passes on the per-vertex offset field (0 disables) |
 
 ## kiln vat
@@ -1415,26 +1415,25 @@ kiln sdfbake [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 
 Optimize mesh triangle order for GPU vertex cache (Forsyth), overdraw and vertex-fetch locality, stripping degenerates and reporting ACMR/ATVR.
 
-Preferred over `kiln meshoptimize`.
-
 ```sh
 kiln optimize [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-cache` | `true` | reorder triangles for the post-transform vertex cache with Tom Forsyth's linear-speed algorithm |
 | `-cache-size N` | `16` | FIFO post-transform vertex cache size N for ACMR/ATVR reporting (1-128) |
 | `-dedup` |  | merge vertices whose position, normal, tangent, UV, color, skin and morph deltas match exactly before reordering |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
+| `-fetch` | `true` | reorder vertices by first use for sequential vertex-fetch reads |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-optimized.glb) |
 | `-overdraw factor` |  | after cache ordering, draw triangle clusters outside-in to cut pixel overdraw, letting ACMR grow by up to factor (1-3, typically 1.05; 0 disables) |
+| `-tune-cache` |  | order triangles for a cache of -cache-size entries (8-64) rather than Forsyth's standard 32 |
 
 ## kiln lodgen
 
 Generate a calibrated, GPU-optimized game-engine LOD chain with surface deviation error and screen-size transition thresholds.
-
-Preferred over `kiln meshlod`.
 
 ```sh
 kiln lodgen [flags] <model.glb|.gltf|.obj|.stl|.fbx|scene.yaml>
@@ -1457,12 +1456,15 @@ kiln lodgen [flags] <model.glb|.gltf|.obj|.stl|.fbx|scene.yaml>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material-lod spec` |  | material LOD spec level\[:size\],...: from the first level named on, bake each decimated level's materials into one material with one atlas set (base color, normal, and ORM and emissive where LOD0 has them), rebaked from LOD0's surface so the normal atlas keeps the relief the decimation lost, such as 2 or 2:1024,3:512; a level's atlas is the power-of-two width it names (64-4096), else half the previous level's, 1024 for the first |
 | `-max-error bound` |  | optional QEM simplification error bound (0 disables) |
+| `-min-tris triangles` |  | fewest triangles a decimated level keeps, shared among the parts by their triangles (0 sets no floor) |
 | `-o file` |  | combined multi-LOD output file ending in .glb containing \<name>\_LOD0, \<name>\_LOD1, ... |
 | `-out-dir directory` |  | output directory for per-level \<stem>\_LOD\<n>.glb files and lods.json manifest (default out/\<stem>-lods when -o is unset) |
 | `-pixel-error pixels` | `1.5` | screen-space geometric error pixels at 1080p used to calibrate screenSize thresholds |
 | `-pixel-pop N` |  | set each level's screenSize from rendered pops instead of surface deviation: render it against the level before it, clay-shaded on the CPU, from -pixel-views turntable views at -pixel-steps screen sizes, and switch at the largest size where fewer than N pixels change at 1080p (0 disables) |
 | `-pixel-steps N` | `7` | -pixel-pop screen sizes N measured, spaced evenly in log scale from 1/64 of the screen height to all of it (2-16) |
 | `-pixel-views N` | `3` | -pixel-pop turntable views N (1-16) |
+| `-prefix prefix` |  | file name prefix of the -out-dir level files, \<prefix>\_LOD\<n>.glb (default the input's stem) |
+| `-preserve-borders` |  | lock the open border vertices of unskinned parts so modular and terrain tiles never crack at coarser levels; excludes -max-error |
 | `-preset name` | `prop` | LOD ratio preset name (hero, prop, foliage or mobile); ignored when -ratios is set |
 | `-ratios ratios` |  | explicit comma-separated decreasing triangle ratios in (0, 1\], such as 1.0,0.5,0.25,0.1 |
 | `-vertex-ao` |  | bake ambient occlusion into every geometry level's vertices, consistent across the chain so the shading does not pop where levels switch |
@@ -1516,8 +1518,6 @@ kiln collision [flags] <model.glb|.gltf|.obj|.stl>
 
 Extract a walkable navigation mesh (slope, headroom, connected regions, convex polygons, area types and costs, agent-radius erosion) and export its pathfinding graph, overlay .glb or Godot, Unity, Unreal and NSGo Game navigation.
 
-Preferred over `kiln meshnavmesh`.
-
 ```sh
 kiln navmesh [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
 ```
@@ -1531,11 +1531,16 @@ kiln navmesh [flags] <level.glb|.gltf|.obj|.stl|.scene.yaml>
 | `-areas` |  | tag each polygon with an area from its material's kiln surfacetype tag, else its name: walk, road (concrete, gravel), rough (sand, snow), hazard (ice), unwalkable (water); paths weigh each metre by its area's cost |
 | `-asset-root directory` |  | resolve 3D scene assets from project directory (defaults to the scene directory) |
 | `-engine engines` |  | engines, separated by commas, to write navigation for: godot (\<stem>.navmesh.tres NavigationMesh, with areas a .tscn of one NavigationRegion3D per area), unity (JSON and an editor script that bakes NavMeshData with the areas), unreal (JSON and a Python script placing NavModifierVolumes with NavArea classes; needs areas) or nsgo (\<stem>.navmesh.yaml as navbake3d.Parse reads it, steps as off-mesh links, a \<stem>.navmesh.scene.yaml naming it, and with areas \<stem>.navmesh.areas.json of NavArea ids and costs) |
-| `-glb .glb` |  | export a translucent visual walkable NavMesh .glb lifted by 0.02 m |
+| `-glb .glb` |  | export a translucent visual walkable NavMesh .glb lifted by -glb-lift |
+| `-glb-color #RRGGBB` |  | -glb: draw every polygon in one #RRGGBB colour instead of one per region or area |
+| `-glb-lift metres` | `0.02` | -glb: lift the overlay along +Y by metres so it does not z-fight the level |
+| `-glb-material name` |  | -glb: draw every polygon in one material of this name (default navmesh with -glb-color) instead of one per region or area |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-slope degrees` | `45` | maximum walkable slope angle from +Y in degrees (0-89.9) |
 | `-max-step metres` | `0.4` | maximum vertical step height between adjacent walkable ledges in metres |
+| `-max-y metres` |  | leave out walkable triangles whose centre lies above this world height in metres |
 | `-min-area m2` | `0.5` | minimum connected walkable region area in m2; smaller islands are pruned |
+| `-min-y metres` |  | leave out walkable triangles whose centre lies below this world height in metres, such as to keep one floor |
 | `-no-merge` |  | keep raw walkable triangles instead of merging coplanar faces into convex polygons |
 | `-o file` |  | output navigation polygon and adjacency graph JSON file |
 | `-out-dir directory` |  | directory for the -engine files (default: the -o file's directory) |
@@ -2104,8 +2109,6 @@ kiln kitbash [flags] <spec.kitbash.yaml>
 
 Distribute instanced meshes across a surface with Poisson-disk sampling.
 
-Preferred over `kiln meshscatter`.
-
 ```sh
 kiln scatter [flags] <surface>
 ```
@@ -2169,8 +2172,6 @@ kiln settle [flags]
 
 Sweep a bevel profile or deform/array a 3D mesh along a spline curve.
 
-Preferred over `kiln meshpipe`.
-
 ```sh
 kiln curve [flags] [curve.yaml]
 ```
@@ -2193,13 +2194,17 @@ kiln curve [flags] [curve.yaml]
 | `-from-mesh-edges mode` | `boundary` | edges to chain with -from-mesh, by mode: boundary (open rims) or sharp (rims plus creases of at least -from-mesh-angle) |
 | `-height metres` | `0.1` | cross-section height in metres for -profile rect |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-material name` |  | material name written to the .glb (default unnamed) |
+| `-metallic factor` |  | material metallic factor in \[0, 1\] |
 | `-o .glb` |  | output .glb file (required) |
 | `-order order` | `4` | NURBS order 2-6, one more than the degree (with -spline nurbs) |
 | `-points x,y,z` |  | semicolon-separated x,y,z control points (e.g. "0,0,0;1,0.5,0;2,0,0") |
+| `-preset name` |  | use the control points of a built-in pipe path name instead of -points: l-bend, u-bend, s-curve, arch, coil |
 | `-profile profile` | `circle` | bevel cross-section profile: circle, rect, ribbon or custom |
 | `-profile-segments N` | `12` | radial segments N for -profile circle |
 | `-radius metres` | `0.05` | tube radius in metres for -profile circle |
 | `-rigid-instances` |  | place rigid unbent instances oriented along the curve tangent instead of bending vertices (with -deform) |
+| `-roughness factor` | `0.6` | material roughness factor in \[0, 1\] |
 | `-sag metres` |  | catenary gravity droop in metres along -Y between control points |
 | `-save-curves dir` |  | also write each chained path as a curve YAML into dir (with -from-mesh) |
 | `-segments N` | `16` | subdivisions N per control-point span |
@@ -6068,8 +6073,6 @@ kiln lowpoly [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 
 Convert a 3D mesh into greedy-meshed voxel art, a MagicaVoxel .vox or an NSGo Game voxel world with sampled colors, palette quantization and optional corner AO.
 
-Preferred over `kiln meshvoxel`.
-
 ```sh
 kiln voxelize [flags] <model.glb|.gltf|.obj|.stl|.vox>
 ```
@@ -6077,9 +6080,11 @@ kiln voxelize [flags] <model.glb|.gltf|.obj|.stl|.vox>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-baked-ao` |  | bake 4-neighbor corner ambient occlusion into COLOR\_0 to darken concave voxel creases |
+| `-bevel factor` |  | with -keep-materials, inset each block face of a .glb by this factor of the voxel, from 0 to 0.2, for stylized seams between blocks |
 | `-chunk-size N` | `16` | a .voxel.yaml world's chunk edge in blocks N, a power of two from 4 to 64 |
 | `-greedy` | `true` | merge coplanar adjacent visible voxel faces of matching color into maximal rectangular quads |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-keep-materials` |  | give each voxel the material of the nearest source triangle instead of a sampled colour: a .glb gets one primitive of block faces per material, a .vox or world one swatch per material, keeping emissive, glass and metal |
 | `-material-by color` | `color` | how a .voxel.yaml world's blocks share a materialId: color gives each block its own, kind one per MagicaVoxel material type (diffuse 1, metal 2, glass 3, emit 4) |
 | `-materials dir` |  | dir for a .voxel.yaml world's NSGo material files, \<materialId>.material.yaml each (default \<world>.materials beside the world) |
 | `-nonsolid #rrggbb` |  | comma-separated #rrggbb colours whose .voxel.yaml blocks are nonSolid, out of collision and default raycasts |
@@ -6087,7 +6092,7 @@ kiln voxelize [flags] <model.glb|.gltf|.obj|.stl|.vox>
 | `-palette N` |  | quantize voxel colors into at most N palette entries via median-cut + k-means (0 preserves exact colors, max 256) |
 | `-res N` | `32` | voxel grid resolution N along the longest bounding axis (2-256) |
 | `-solid` | `true` | flood-fill enclosed interior voxels so solid models have zero hollow backfaces |
-| `-voxel-size units` |  | a .voxel.yaml world's block edge in world units (default a mesh's voxel cell in metres, 1 for a .vox) |
+| `-voxel-size units` |  | voxel edge in world units: for a .glb or .vox, the voxel cell in metres, overriding -res; for a .voxel.yaml world, its block edge (default a mesh's voxel cell in metres, 1 for a .vox) |
 
 ## kiln udim
 
@@ -7580,25 +7585,6 @@ kiln outpost [flags]
 | `-style style` | `nasa-white` | material and lighting style: nasa-white, mars-ochre, lunar-titanium, cyber-frontier |
 | `-type preset` | `hab-dome` | planetary outpost prop preset: hab-dome, airlock-module, mars-rover, hydro-pod, comms-array, solar-wing, cargo-pod, planetary-base |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln outline3d
-
-Generate a watertight cel-shaded inverted-hull 3D outline shell around a mesh.
-
-Prefer `kiln meshoutline`: it names the outline material, scales the thickness by the model's size and skips hidden nodes; use outline3d only to set the weld tolerance for smoothed corners.
-
-```sh
-kiln outline3d [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-color color` | `#111114` | outline ink hex color (#RRGGBB) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output GLB file (required) |
-| `-shell-only` |  | output only the inverted outline shell without the original mesh |
-| `-thickness metres` | `0.015` | outward outline shell inflation in metres (> 0) |
-| `-weld-tol metres` | `1e-05` | spatial weld tolerance in metres for smooth corner normal averaging (> 0) |
 
 ## kiln bookstore
 
@@ -12731,26 +12717,6 @@ kiln clinic [flags]
 | `-type preset` | `hospital-bed` | hospital/clinic prop preset: hospital-bed, iv-stand, vital-monitor, med-cabinet, operating-lamp, exam-table, wheelchair, med-bay |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
 
-## kiln collider
-
-Fit lightweight game-engine physics collider primitives (aabb, obb, sphere, capsule, multi-box) to a mesh.
-
-Prefer `kiln hull`: it also builds exact convex hulls, writes every collider as a mesh with engine names, splits colliders per part and reads glTF, OBJ and STL; use collider only for an oriented bounding box.
-
-```sh
-kiln collider [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-json-out .json` |  | optional engine-ready collider descriptor .json output file |
-| `-margin metres` |  | outward inflation margin in metres (>= 0) |
-| `-max-boxes N` | `8` | maximum number of boxes N for multi-box decomposition (>= 1) |
-| `-o .glb` |  | optional visual collider preview .glb output file |
-| `-segments segments` | `16` | radial tessellation segments for sphere and capsule preview meshes (>= 4) |
-| `-shape shape` | `aabb` | collider shape: aabb, obb, sphere, capsule, multi-box |
-
 ## kiln dilate
 
 Extend UV island colors into empty margins (Blender bake padding and alpha bleed).
@@ -13019,9 +12985,7 @@ kiln heightmap [flags] <height.png>
 
 ## kiln hull
 
-Generate tight low-poly physics collision hulls (convex, multi-box, box, capsule or sphere) with game-engine naming and manifest.
-
-Preferred over `kiln meshcollider` and `kiln collider`.
+Generate tight low-poly physics collision hulls (convex, multi-box, box, oriented box, capsule, cylinder or sphere) with game-engine naming and manifest.
 
 ```sh
 kiln hull [flags] <model.glb|.gltf|.obj|.stl>
@@ -13029,15 +12993,17 @@ kiln hull [flags] <model.glb|.gltf|.obj|.stl>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-axis axis` | `auto` | axis of capsule and cylinder colliders: auto (the tightest of X, Y, Z and the principal axis), x, y or z |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-manifest file` |  | optional output engine-ready collider manifest JSON file (e.g. colliders.json) |
 | `-margin metres` |  | physics skin margin in metres (>= 0) inflating colliders outward |
 | `-max-boxes N` | `16` | maximum number of axis-aligned boxes N for boxes mode (1-256) |
-| `-mode mode` | `convex` | collider mode: convex (exact 3D QuickHull), boxes (greedy-merged voxel multi-box decomposition), box (single AABB), capsule (tight dominant-axis capsule) or sphere (tight bounding sphere) |
+| `-mode mode` | `convex` | collider mode: convex (exact 3D QuickHull), boxes (greedy-merged voxel multi-box decomposition), box (single AABB), obb (box along the principal axes, with its rotation in the manifest), capsule (tight dominant-axis capsule), cylinder (tight capped cylinder, named UCX\_ as a convex mesh) or sphere (tight bounding sphere) |
 | `-name name` | `collider` | base name for exported glTF collider nodes (e.g. UCX\_\<name>\_00, UBX\_\<name>\_00, UCP\_\<name>\_00, USP\_\<name>\_00) |
 | `-o .glb` |  | output multi-node collider .glb \`file\` (default out/\<name>-hull.glb) |
 | `-per-part` |  | generate separate colliders per disconnected mesh part |
 | `-resolution N` | `12` | voxel grid resolution N along the longest axis for boxes mode (2-64) |
+| `-segments segments` |  | radial segments of sphere, capsule and cylinder colliders (4-128; 0 keeps an icosphere for spheres and 16 for capsules and cylinders) |
 
 ## kiln inset
 

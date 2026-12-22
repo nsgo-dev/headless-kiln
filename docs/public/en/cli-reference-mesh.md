@@ -449,26 +449,6 @@ kiln meshextrude [flags] <input.glb>
 | `-seed seed` | `1` | deterministic RNG seed for -select random and -jitter |
 | `-select filter` | `all` | face filter: all, up, down, sides, or random |
 
-## kiln meshvoxel
-
-Voxelize GLB meshes into cubic block hulls with exposed-face extraction, or into a MagicaVoxel .vox.
-
-Prefer `kiln voxelize`: it greedy-meshes, bakes AO, writes NSGo Game voxel worlds and palettes and reads any model; use meshvoxel only to keep each source material on its blocks and in a .vox.
-
-```sh
-kiln meshvoxel [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-bevel factor` |  | micro-gap face inset factor in \[0.0, 0.2\] for stylized block seams |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-keep-materials` | `true` | assign each voxel the material of the nearest intersecting source triangle |
-| `-o file` |  | output file (required): a .glb of the exposed block faces, or a MagicaVoxel .vox of the voxels when it ends in .vox |
-| `-resolution divisions` | `16` | voxel grid divisions along the longest bounding axis (2..96) |
-| `-solid` | `true` | fill enclosed interior volume via Z-column parity for a solid block hull |
-| `-voxel-size length` |  | explicit cubic voxel edge length in meters (> 0 overrides -resolution, max 128 cells per axis) |
-
 ## kiln meshskirt
 
 Extrude a downward grounding skirt along open mesh boundary edges.
@@ -556,55 +536,6 @@ kiln meshdecimate [flags] <input.glb>
 | `-vgroup channel` |  | per-vertex weight channel whose weighted vertices resist collapse: joint:\<name> (that joint's skin weights) or color:r\|g\|b\|a (a COLOR\_0 channel) |
 | `-vgroup-factor f` | `1` | strength f in \[0..1000\] of -vgroup: a weighted edge's cost is scaled by 1 + f\*(w0+w1) |
 
-## kiln meshcollider
-
-Generate watertight low-poly physics collision proxy meshes from a GLB.
-
-Prefer `kiln hull`: it adds multi-box decomposition, per-part colliders and an engine manifest, and reads glTF, OBJ and STL; use meshcollider only for a cylinder, to choose the capsule's axis or to set the tessellation.
-
-```sh
-kiln meshcollider [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-axis axis` | `y` | primary axis (x, y, z) for capsule and cylinder |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-margin margin` |  | uniform outward collision padding margin in meters (>= 0) |
-| `-name name` | `UCX_collider` | collider node and mesh name inside the exported GLB (e.g. UCX\_prop) |
-| `-o file` |  | output GLB file (required) |
-| `-segments segments` | `16` | tessellation segments for sphere, capsule, and cylinder (6..64) |
-| `-shape shape` | `hull` | collision proxy shape: hull, box, sphere, capsule, or cylinder |
-
-## kiln meshscatter
-
-Scatter instanced prop GLBs across a surface mesh with Poisson-disk spacing and slope/elevation filters.
-
-Prefer `kiln scatter`: it adds density maps and textures, placement rules, several weighted instances and engine export.
-
-```sh
-kiln meshscatter [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-align-normal [0, 1]` |  | blend prop +Y from world +Y (0) to surface normal (1) in \[0, 1\] |
-| `-count instances` | `32` | target number of prop instances (>= 1) |
-| `-include-surface` |  | include the original surface mesh alongside scattered props |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-max-slope degrees` | `90` | maximum surface slope angle from +Y in degrees (\[0, 180\]) |
-| `-max-y metres` |  | optional maximum world-Y elevation in metres |
-| `-min-dist metres` |  | Poisson-disk minimum Euclidean spacing in metres (>= 0) |
-| `-min-y metres` |  | optional minimum world-Y elevation in metres |
-| `-o file` |  | output GLB file (required) |
-| `-prop file` |  | prop GLB file to instance across the surface (required) |
-| `-random-yaw` | `true` | apply random \[0, 360) degree rotation around local up axis |
-| `-scale-max factor` | `1.2` | maximum uniform random scale factor (>= scale-min) |
-| `-scale-min factor` | `0.8` | minimum uniform random scale factor (> 0) |
-| `-seed seed` | `1` | deterministic PRNG seed |
-| `-sink metres` |  | offset along surface normal in metres (negative sinks prop into surface) |
-| `-surface file` |  | surface terrain or mesh GLB file to scatter onto (required) |
-
 ## kiln meshinfo
 
 Inspect GLB geometry, topology, watertightness, UV bounds, surface area, volume, and game-asset budget gates.
@@ -682,27 +613,6 @@ kiln meshtangent [flags] <input.glb>
 | `-recompute-normals` |  | recompute smooth angle-weighted vertex normals before tangent generation |
 | `-uv-channel channel` |  | UV attribute channel to derive tangents from (0 or 1) |
 | `-weight mode` | `angle` | triangle tangent weighting mode: angle (MikkTSpace), area, or uniform |
-
-## kiln meshlod
-
-Generate a multi-level LOD GLB chain (LOD0..LODn) via QEM edge-collapse decimation and write a screen-height manifest.
-
-Prefer `kiln lodgen`: it calibrates each level's screen size from its surface deviation or rendered pops, optimizes every level for the GPU, adds ratio presets, an error bound, a far billboard level, material and bone LODs and a combined output, and reads any model or scene; use meshlod only to lock open borders so modular tiles do not crack or to set a per-level triangle floor.
-
-```sh
-kiln meshlod [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-manifest file` |  | optional JSON manifest output file path |
-| `-min-tris int` | `4` | minimum triangle count floor per LOD level (>= 1) |
-| `-out-dir directory` |  | output directory for generated \<prefix>\_LOD\<n>.glb files (required) |
-| `-prefix prefix` |  | output filename prefix (default derived from input filename stem) |
-| `-preserve-borders` | `true` | lock open boundary vertices so modular and terrain tiles never crack at lower LODs |
-| `-ratios ratios` | `1.0,0.5,0.25,0.12` | comma-separated non-increasing target triangle ratios in (0, 1\] |
-| `-recompute-normals` | `true` | recompute smooth weighted vertex normals on decimated LODs |
 
 ## kiln meshmerge
 
@@ -851,8 +761,6 @@ kiln meshuvpack [flags] <input.glb>
 
 Generate a crack-free inverted-hull anime/cel-shaded outline shell along welded smooth normals for GLB meshes.
 
-Preferred over `kiln outline3d`.
-
 ```sh
 kiln meshoutline [flags] <input.glb>
 ```
@@ -866,28 +774,7 @@ kiln meshoutline [flags] <input.glb>
 | `-relative` |  | scale -thickness proportionally by the input bounding-box diagonal |
 | `-shell-only` |  | output only the inverted-hull outline shell without original submeshes |
 | `-thickness distance` | `0.02` | outline extrusion distance in metres (> 0, or fraction of bbox diagonal with -relative) |
-
-## kiln meshcage
-
-Generate a topology-preserving smooth-normal baking cage for a low-poly GLB mesh.
-
-Prefer `kiln cage`: it reads any model or scene, fits to a high-poly mesh in any of those formats and writes every mesh format; use meshcage only to clamp the push per vertex.
-
-```sh
-kiln meshcage [flags] <low.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-high file` |  | optional high-poly source GLB file for automatic envelope fitting |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-margin distance` | `0.005` | extra clearance distance beyond high-poly protrusions during auto-fit (>= 0) |
-| `-max-push distance` |  | maximum per-vertex push distance in metres (0 disables clamping) |
-| `-o file` |  | output cage GLB file (required) |
-| `-push distance` | `0.02` | base outward extrusion distance along welded smooth normals (>= 0) |
-| `-recompute-normals` | `true` | recompute smooth cage vertex normals after extrusion |
-| `-relative` |  | scale -push by the low-poly bounding box diagonal |
-| `-smooth-passes passes` | `2` | Laplacian smoothing passes on per-vertex push scalar (0-16) |
+| `-weld-tol metres` | `1e-05` | spatial weld tolerance in metres joining coincident vertices before smooth normals are averaged, so corners stay closed (> 0) |
 
 ## kiln meshbillboard
 
@@ -1015,29 +902,6 @@ kiln meshskincheck [flags] <input.glb>
 | `-strict-weights` | `true` | fail on unnormalized, zero, negative, NaN weights or out-of-range joint indices |
 | `-tolerance float` | `0.001` | maximum allowed \|sum(weights) - 1.0\| per skinned vertex |
 
-## kiln meshnavmesh
-
-Extract a walkable AI navigation mesh from a level GLB using slope, ceiling clearance, and region-area filters.
-
-Prefer `kiln navmesh`: it erodes by the agent radius, marks area types and costs, exports to game engines and reads any model or scene; use meshnavmesh only to colour the overlay or limit it to a height band.
-
-```sh
-kiln meshnavmesh [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-agent-height metres` |  | minimum vertical +Y overhead clearance in metres (>= 0, 0 disables ceiling raycast) |
-| `-color #RRGGBB` | `#22ccff` | NavMesh material #RRGGBB hex color |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-material name` | `navmesh` | NavMesh material name inside the exported GLB |
-| `-max-slope degrees` | `45` | maximum walkable surface slope angle from +Y in degrees (\[0, 89.9\]) |
-| `-max-y metres` |  | optional maximum world-Y elevation in metres |
-| `-min-area square-metres` |  | minimum connected walkable region area in square-metres (>= 0) |
-| `-min-y metres` |  | optional minimum world-Y elevation in metres |
-| `-o file` |  | output NavMesh GLB file (required) |
-| `-y-offset metres` | `0.02` | upward +Y overlay lift in metres (>= 0) |
-
 ## kiln meshskinfix
 
 Clean, prune, limit per-vertex bone influences, repair out-of-range joints, and renormalize skin weights in a rigged GLB.
@@ -1078,25 +942,6 @@ kiln meshsymmetry [flags] <input.glb>
 | `-recompute-normals` |  | recompute smooth area-weighted normals across the welded center seam |
 | `-shift-uv offset` |  | optional U offset added to the mirrored half UVs (e.g. 1.0 for UDIM+1 baking) |
 | `-weld tolerance` | `0.0001` | center-plane snap tolerance in metres (>= 0) |
-
-## kiln meshoptimize
-
-Optimize GLB triangle order for GPU post-transform vertex-cache locality (Forsyth ACMR/ATVR), vertex-fetch order, and duplicate vertices.
-
-Prefer `kiln optimize`: it adds outside-in overdraw ordering, reads any model or scene and writes every mesh format.
-
-```sh
-kiln meshoptimize [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-cache` | `true` | reorder triangles with Tom Forsyth linear-speed vertex-cache optimization |
-| `-cache-size N` | `32` | simulated GPU vertex-cache size N (8-64) |
-| `-dedup` | `true` | merge identical-attribute vertices and drop unreferenced vertices before cache optimization |
-| `-fetch` | `true` | reorder vertex buffers by first appearance for sequential GPU vertex-fetch reads |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output GLB file (required) |
 
 ## kiln meshlets
 
@@ -1318,33 +1163,6 @@ kiln meshdouble [flags] <input.glb>
 | `-mode mode` | `geometry` | conversion mode: geometry (duplicate flipped back faces) or material (set glTF doubleSided=true) |
 | `-o file` |  | output GLB file (required) |
 | `-offset offset` |  | back-face separation offset in metres along -normal (>= 0, geometry mode) |
-
-## kiln meshpipe
-
-Sweep a twist-free 3D pipe, cable, duct, or hose along control points or a preset into a GLB mesh.
-
-Prefer `kiln curve`: curve -profile circle sweeps the same tube along Catmull-Rom, Bezier or NURBS curves with taper and twist; use meshpipe only for its path presets.
-
-```sh
-kiln meshpipe [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-cap` | `true` | cap open start and end circles (ignored when -closed is set) |
-| `-closed` |  | close the path seamlessly into a loop |
-| `-color color` | `#7a8490` | base PBR material hex color (#RRGGBB) |
-| `-end-radius radius` |  | optional end radius in meters for tapered pipes (0 uses -radius) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-material name` | `pipe` | embedded PBR material name |
-| `-o file` |  | output GLB file (required) |
-| `-points x,y,z` |  | semicolon-separated 3D x,y,z control points in meters (e.g. "0,0,0;0,2,0;2,2,0") |
-| `-preset preset` | `l-bend` | built-in 3D path preset (ignored when -points is set): l-bend, u-bend, s-curve, arch, coil |
-| `-radius radius` | `0.1` | tube cross-section radius in meters (> 0) |
-| `-sides segments` | `12` | radial cross-section segments (3..64) |
-| `-smooth` | `true` | subdivide path with a centripetal Catmull-Rom spline |
-| `-steps steps` | `8` | spline subdivision steps per segment when -smooth is enabled (1..64) |
-| `-uv-tile-v scale` | `1` | UV V-coordinate scale per meter of arc length (> 0) |
 
 ## kiln meshwall
 
