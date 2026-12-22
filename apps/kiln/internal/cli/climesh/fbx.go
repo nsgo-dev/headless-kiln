@@ -177,12 +177,12 @@ func Convert3MFFile(path string) ([]byte, sceneimport.Report, error) {
 func IsBlend(path string) bool { return sceneimport.IsBlend(path) }
 
 // ConvertBlendFile converts the .blend file at path to GLB bytes, reading the images it does not pack from beside it.
-func ConvertBlendFile(path string) ([]byte, sceneimport.Report, error) {
+func ConvertBlendFile(path string, opts sceneimport.BlendOptions) ([]byte, sceneimport.Report, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, sceneimport.Report{}, err
 	}
-	return sceneimport.ConvertBlend(data, os.DirFS(filepath.Dir(path)), ".")
+	return sceneimport.ConvertBlend(data, os.DirFS(filepath.Dir(path)), ".", opts)
 }
 
 // ImportGLB converts the model file at path that is not glTF to GLB bytes: an .fbx, .vox, .ply, .map, USD, Collada, Alembic, 3MF or .blend file as kiln convert converts it with its default flags, and an .obj or .stl through the scene loader, with its clips. ok is false for a .glb or .gltf, which a caller reads as it is.
@@ -205,7 +205,7 @@ func ImportGLB(path string) (glb []byte, ok bool, err error) {
 	case Is3MF(path):
 		glb, _, err = Convert3MFFile(path)
 	case IsBlend(path):
-		glb, _, err = ConvertBlendFile(path)
+		glb, _, err = ConvertBlendFile(path, sceneimport.BlendOptions{})
 	case isOBJOrSTL(path):
 		var sc *sceneclothedit1.Scene
 		if sc, _, err = LoadAssetScene(path); err != nil {
