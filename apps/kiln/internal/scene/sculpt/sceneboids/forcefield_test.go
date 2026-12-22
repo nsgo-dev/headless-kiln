@@ -1,7 +1,9 @@
 package sceneboids
 
 import (
+	"encoding/json"
 	"math"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -111,6 +113,48 @@ func TestForceFieldFalloff(t *testing.T) {
 	if got := plane.ForceAt([3]float64{50, 1, -50}, zero, 0)[1]; math.Abs(got-0.5) > 1e-12 {
 		t.Errorf("plane falloff 1 m from the plane = %v, want 0.5", got)
 	}
+}
+
+// TestForceFieldFalloffMatchesBlender checks the falloff weights against Blender 5.2's force fields as testdata/gen/forcefield_falloff_blender.py records them, with the field's axis along +z.
+func TestForceFieldFalloffMatchesBlender(t *testing.T) {
+	data, err := os.ReadFile("testdata/forcefield_falloff_blender.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var golden struct {
+		Cases []struct {
+			Name string `json:"name"`
+			Kiln struct {
+				Shape       string  `json:"shape"`
+				Falloff     string  `json:"falloff"`
+				Power       float64 `json:"power"`
+				MinDistance float64 `json:"minDistance"`
+				MaxDistance float64 `json:"maxDistance"`
+			} `json:"kiln"`
+			Points  [][3]float64 `json:"points"`
+			Weights []float64    `json:"weights"`
+		} `json:"cases"`
+	}
+	if err := json.Unmarshal(data, &golden); err != nil {
+		t.Fatal(err)
+	}
+	var zero [3]float64
+	worst := 0.0
+	for _, c := range golden.Cases {
+		k := c.Kiln
+		f := scenesculpt.ForceField{Type: scenesculpt.ForceFieldForce, Shape: k.Shape, Direction: [3]float64{0, 0, 1}, Strength: 1, Falloff: k.Falloff, Power: k.Power, MinDistance: k.MinDistance, MaxDistance: k.MaxDistance}
+		if err := f.Validate(); err != nil {
+			t.Fatalf("%s: %v", c.Name, err)
+		}
+		for i, p := range c.Points {
+			got := scenesculpt.Norm3(f.ForceAt(p, zero, 0))
+			worst = max(worst, math.Abs(got-c.Weights[i]))
+			if math.Abs(got-c.Weights[i]) > 1e-4 {
+				t.Errorf("%s at %v: weight %v, Blender %v", c.Name, p, got, c.Weights[i])
+			}
+		}
+	}
+	t.Logf("max error against Blender: %.3g", worst)
 }
 
 func TestForceFieldNoise(t *testing.T) {

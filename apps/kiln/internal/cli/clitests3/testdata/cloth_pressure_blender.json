@@ -1,0 +1,168 @@
+{
+ "blender": "5.2.0 LTS",
+ "runs": {
+  "drop_fluid_0.001": {
+   "cloth": {
+    "fluid_density": 0.001,
+    "use_pressure": true
+   },
+   "finalHeight": 0.5357444137334824,
+   "finalVolume": 0.09064206705635426,
+   "floor": true,
+   "frames": 40,
+   "gravity": true,
+   "restVolume": 0.09500250374343824,
+   "targetRatio": 0
+  },
+  "drop_fluid_1": {
+   "cloth": {
+    "fluid_density": 1,
+    "quality": 20,
+    "use_pressure": true
+   },
+   "finalHeight": 0.27853426337242126,
+   "finalVolume": 0.05133784128335953,
+   "floor": true,
+   "frames": 40,
+   "gravity": true,
+   "restVolume": 0.09500250374343824,
+   "targetRatio": 0
+  },
+  "drop_internal": {
+   "cloth": {
+    "use_internal_springs": true
+   },
+   "finalHeight": 0.5697393864393234,
+   "finalVolume": 0.09457053916072025,
+   "floor": true,
+   "frames": 40,
+   "gravity": true,
+   "restVolume": 0.09500250374343823,
+   "targetRatio": 0
+  },
+  "drop_internal_short": {
+   "cloth": {
+    "internal_spring_max_length": 0.01,
+    "use_internal_springs": true
+   },
+   "finalHeight": 0.5345035046339035,
+   "finalVolume": 0.09032250868769263,
+   "floor": true,
+   "frames": 40,
+   "gravity": true,
+   "restVolume": 0.09500250374343824,
+   "targetRatio": 0
+  },
+  "drop_plain": {
+   "cloth": {},
+   "finalHeight": 0.5338868945837021,
+   "finalVolume": 0.09045016989597071,
+   "floor": true,
+   "frames": 40,
+   "gravity": true,
+   "restVolume": 0.09500250374343824,
+   "targetRatio": 0
+  },
+  "drop_pressure": {
+   "cloth": {
+    "use_pressure": true
+   },
+   "finalHeight": 0.5380772799253464,
+   "finalVolume": 0.09103337967521449,
+   "floor": true,
+   "frames": 40,
+   "gravity": true,
+   "restVolume": 0.09500250374343824,
+   "targetRatio": 0
+  },
+  "drop_pressure_q20": {
+   "cloth": {
+    "quality": 20,
+    "use_pressure": true
+   },
+   "finalHeight": 0.5425356924533844,
+   "finalVolume": 0.09140803967693996,
+   "floor": true,
+   "frames": 40,
+   "gravity": true,
+   "restVolume": 0.09500250374343824,
+   "targetRatio": 0
+  },
+  "drop_scale0": {
+   "cloth": {
+    "pressure_factor": 0,
+    "use_pressure": true
+   },
+   "finalHeight": 0.5346112549304962,
+   "finalVolume": 0.0903212700555822,
+   "floor": true,
+   "frames": 40,
+   "gravity": true,
+   "restVolume": 0.09500250374343826,
+   "targetRatio": 0
+  },
+  "drop_uniform1_scale20": {
+   "cloth": {
+    "pressure_factor": 20,
+    "uniform_pressure_force": 1,
+    "use_pressure": true
+   },
+   "finalHeight": 0.7025377154350281,
+   "finalVolume": 0.1389604549720645,
+   "floor": true,
+   "frames": 40,
+   "gravity": true,
+   "restVolume": 0.09500250374343823,
+   "targetRatio": 0
+  },
+  "float_plain": {
+   "cloth": {},
+   "finalHeight": 0.6000000238418579,
+   "finalVolume": 0.09500250374343824,
+   "floor": false,
+   "frames": 20,
+   "gravity": false,
+   "restVolume": 0.09500250374343824,
+   "targetRatio": 0
+  },
+  "float_target_0.8": {
+   "cloth": {
+    "pressure_factor": 5,
+    "use_pressure": true
+   },
+   "finalHeight": 0.6000414788722992,
+   "finalVolume": 0.09022294443828595,
+   "floor": false,
+   "frames": 40,
+   "gravity": false,
+   "restVolume": 0.09500250374343826,
+   "targetRatio": 0.8
+  },
+  "float_target_1.25": {
+   "cloth": {
+    "pressure_factor": 5,
+    "use_pressure": true
+   },
+   "finalHeight": 0.6103586554527283,
+   "finalVolume": 0.09770486388491767,
+   "floor": false,
+   "frames": 40,
+   "gravity": false,
+   "restVolume": 0.09500250374343824,
+   "targetRatio": 1.25
+  },
+  "float_uniform2": {
+   "cloth": {
+    "uniform_pressure_force": 2,
+    "use_pressure": true
+   },
+   "finalHeight": 0.6190214157104492,
+   "finalVolume": 0.09996111288046486,
+   "floor": false,
+   "frames": 20,
+   "gravity": false,
+   "restVolume": 0.09500250374343826,
+   "targetRatio": 0
+  }
+ }
+}

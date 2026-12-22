@@ -11,7 +11,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
-// Blender cloth's Pressure, Internal Springs and Shrinking for SimulateCloth. The pressure difference follows Blender's cloth_calc_force; how it moves the cloth is PBD's volume constraint (see project).
+// Blender cloth's Pressure, Internal Springs and Shrinking for SimulateCloth, as the Blender manual's Cloth > Physical Properties > Pressure section describes them. The pressure difference treats the enclosed air as an ideal gas at the Pressure Scale's ambient pressure (Boyle's law) plus the uniform and hydrostatic terms the manual lists; how it moves the cloth is a position-based volume constraint (Müller et al. 2007, Position Based Dynamics; see Project).
 
 const (
 	DefaultClothPressureScale              = 1.0
@@ -25,6 +25,7 @@ const (
 	clothPressureClampExtra = 200.0
 	clothPressureEpsilon    = 1e-6
 	clothFluidDensityScale  = 1000.0 // kg/l to kg/m^3
+	clothPascalsPerKPa      = 1000.0
 )
 
 // ClothPressure is Blender cloth's Pressure panel. A non-nil ClothSimOptions.Pressure turns it on, which, as in Blender, also holds the mesh at its rest (or target) volume.
@@ -193,16 +194,83 @@ type InternalClothPressure struct {
 	refVol float64
 }
 
-// triWeights is Blender's cloth_get_pressure_weights: false skips a triangle with a zero-weight corner.
+// NewClothPressure prepares the pressure solve for the cloth mesh m at rest. The triangles' winding sets Orient, so a mesh wound inward still inflates under positive pressure.
+func NewClothPressure(norm *ClothPressureNorm, m *scenecore1.ClothMeshData) *InternalClothPressure {
+	n := len(m.Particles)
+	cp := &InternalClothPressure{norm: norm, tris: m.ParticleTris, Orient: 1, Closed: clothMeshClosed(m.ParticleTris), grads: make([][3]float64, n)}
+	if norm.Channel != nil && m.VertWeights != nil {
+		cp.weights = ClothParticleWeights(m)
+	}
+	if norm.FluidDensity != 0 {
+		cp.hydro = make([]float64, n)
+	}
+	if cp.Volume(m.Particles, false) < 0 {
+		cp.Orient = -1
+	}
+	cp.RestVol = cp.Orient * cp.Volume(m.Particles, true)
+	cp.InitVol = cp.RestVol
+	if norm.targetVolume > 0 {
+		cp.InitVol = norm.targetVolume
+	}
+	area := 0.0
+	for _, t := range m.ParticleTris {
+		p := m.Particles
+		c := scenecore3.Cross3(scenecore3.Sub3(p[t[1]], p[t[0]]), scenecore3.Sub3(p[t[2]], p[t[0]]))
+		area += 0.5 * math.Sqrt(scenecore3.Dot3(c, c))
+	}
+	// A sphere of surface area A has radius sqrt(A/(4*pi)) and volume A^1.5/(6*sqrt(pi)).
+	cp.refVol = math.Pow(area, 1.5) / (6 * math.Sqrt(math.Pi))
+	return cp
+}
+
+// triWeights returns the pressure weights of triangle t's corners and whether the triangle takes part: without a vertex group every triangle does at full weight, and with one a triangle with a zero-weight corner is left out of both the pressure and the volume, as the manual's Pressure Vertex Group describes.
 func (cp *InternalClothPressure) triWeights(t [3]int) ([3]float64, bool) {
 	if cp.weights == nil {
 		return [3]float64{1, 1, 1}, true
 	}
 	w := [3]float64{cp.weights[t[0]], cp.weights[t[1]], cp.weights[t[2]]}
-	if w[0] == 0 || w[1] == 0 || w[2] == 0 {
-		return w, false
+	return w, w[0] > 0 && w[1] > 0 && w[2] > 0
+}
+
+// pressure returns the pressure difference between inside and outside in kPa, positive pushing out, and, with a fluid density, the extra hydrostatic pressure at each particle (nil without one).
+//
+// The air inside is an ideal gas at the ambient pressure Scale when the volume is at its target, so at volume V it is at Scale*target/V and pushes out by Scale*(target/V - 1); Uniform adds Uniform*Scale. The ratio is capped at clothPressureClampExtra so a collapsed or inverted mesh pushes back hard but finitely. A mesh without a rest volume, such as a flat sheet, has no volume term.
+//
+// Fluid of density rho (kg/l) inside weighs on the walls with rho*g*depth below its top surface, the highest particle against gravity; a negative density makes it the buoyancy of fluid outside. gravity is the signed acceleration along y in m/s^2.
+func (cp *InternalClothPressure) pressure(pos [][3]float64, gravity float64) (float64, []float64) {
+	n := cp.norm
+	diff := n.Uniform
+	if cp.InitVol > clothPressureEpsilon*cp.refVol {
+		v := cp.Orient * cp.Volume(pos, true)
+		ratio := clothPressureClampExtra
+		if v > 0 {
+			ratio = min(cp.InitVol/v, clothPressureClampExtra)
+		}
+		diff += ratio - 1
 	}
-	return w, true
+	diff *= n.Scale
+	if cp.hydro == nil || gravity == 0 {
+		return diff, nil
+	}
+	// The fluid's top is the particle furthest against gravity, where gravity*y is smallest; the pressure grows along gravity from there.
+	top := math.Inf(1)
+	for _, p := range pos {
+		top = min(top, gravity*p[1])
+	}
+	k := n.FluidDensity * clothFluidDensityScale / clothPascalsPerKPa
+	for i, p := range pos {
+		cp.hydro[i] = k * (gravity*p[1] - top)
+	}
+	return diff, cp.hydro
+}
+
+// ClothHash01 maps key and salt to a deterministic value in [0, 1) with the public-domain SplitMix64 finaliser (Steele, Lea and Flood 2014), for jitter that must not depend on a random source.
+func ClothHash01(key, salt uint64) float64 {
+	z := key*0x9e3779b97f4a7c15 + salt + 0x9e3779b97f4a7c15
+	z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9
+	z = (z ^ (z >> 27)) * 0x94d049bb133111eb
+	z ^= z >> 31
+	return float64(z>>11) / (1 << 53)
 }
 
 // volume sums the signed tetrahedra from the particles' centroid to each weighted triangle, oriented outward. The centroid makes an open mesh's volume translation-invariant; on a closed mesh it equals the enclosed volume.
@@ -226,75 +294,6 @@ func (cp *InternalClothPressure) Volume(pos [][3]float64, weighted bool) float64
 		vol6 += scenecore3.Dot3(a, scenecore3.Cross3(b, d))
 	}
 	return vol6 / 6
-}
-
-func NewClothPressure(norm *ClothPressureNorm, m *scenecore1.ClothMeshData) *InternalClothPressure {
-	cp := &InternalClothPressure{norm: norm, tris: m.ParticleTris, Orient: 1, Closed: clothMeshClosed(m.ParticleTris)}
-	if norm.Channel != nil {
-		cp.weights = ClothParticleWeights(m)
-	}
-	if cp.Volume(m.Particles, false) < 0 {
-		cp.Orient = -1
-	}
-	cp.RestVol = cp.Orient * cp.Volume(m.Particles, true)
-	cp.InitVol = cp.RestVol
-	if norm.targetVolume > 0 {
-		cp.InitVol = norm.targetVolume
-	}
-	if norm.FluidDensity != 0 {
-		cp.hydro = make([]float64, len(m.Particles))
-	}
-	cp.grads = make([][3]float64, len(m.Particles))
-	area := 0.0
-	for _, t := range m.ParticleTris {
-		cr := scenecore3.Cross3(scenecore3.Sub3(m.Particles[t[1]], m.Particles[t[0]]), scenecore3.Sub3(m.Particles[t[2]], m.Particles[t[0]]))
-		area += 0.5 * math.Sqrt(scenecore3.Dot3(cr, cr))
-	}
-	cp.refVol = math.Pow(area, 1.5) / (6 * math.Sqrt(math.Pi))
-	return cp
-}
-
-// pressure is Blender's pressure difference (cloth_calc_force in SIM_mass_spring.cc): the volume term V_target / V - 1, clamped to |pressure| + 200, plus the uniform pressure, times the pressure scale, less the area-weighted mean of the hydrostatic field it fills into cp.hydro.
-func (cp *InternalClothPressure) pressure(pos [][3]float64, gravity float64) (float64, []float64) {
-	n := cp.norm
-	diff := 0.0
-	volumeFactor := 1.0
-	if cp.InitVol > clothPressureEpsilon {
-		if vol := cp.Orient * cp.Volume(pos, true); math.Abs(vol) > 1e-12 {
-			volumeFactor = cp.InitVol / vol
-			diff = min(volumeFactor-1, math.Abs(n.Uniform)+clothPressureClampExtra)
-		}
-	}
-	diff = (diff + n.Uniform) * n.Scale
-	if n.FluidDensity == 0 {
-		return diff, nil
-	}
-	density := n.FluidDensity * clothFluidDensityScale
-	g := [3]float64{0, gravity, 0}
-	if density > 0 {
-		// Fluid inside keeps its mass as the volume changes. Blender also subtracts the cloth's average acceleration from gravity here; against PBD's collision projections that feedback spikes on contact and tips the cloth over, so it is left out.
-		density *= volumeFactor
-	}
-	grad := [3]float64{g[0] * density, g[1] * density, g[2] * density}
-	hydro := cp.hydro
-	for i, p := range pos {
-		hydro[i] = scenecore3.Dot3(p, grad)
-	}
-	total, area := 0.0, 0.0
-	for _, t := range cp.tris {
-		w, ok := cp.triWeights(t)
-		if !ok {
-			continue
-		}
-		cr := scenecore3.Cross3(scenecore3.Sub3(pos[t[1]], pos[t[0]]), scenecore3.Sub3(pos[t[2]], pos[t[0]]))
-		a := 0.5 * math.Sqrt(scenecore3.Dot3(cr, cr))
-		total += (hydro[t[0]]*w[0] + hydro[t[1]]*w[1] + hydro[t[2]]*w[2]) * a / 3
-		area += a
-	}
-	if area > 0 {
-		diff -= total / area
-	}
-	return diff, hydro
 }
 
 // project moves the particles once along the volume gradient by the pressure at each, as one Gauss-Seidel step of a PBD volume constraint. Blender integrates pressure * area * normal as a force against soft springs; PBD distance constraints are close to inextensible against forces, so the pressure instead asks for a volume change of clothPressureCompliance * pressure of the cloth's reference volume per iteration, capped at clothPressureMaxStep, and the distance constraints push back by the cloth's stiffness.
@@ -359,15 +358,4 @@ func (cp *InternalClothPressure) Project(pos [][3]float64, invMass []float64, gr
 		pos[i][1] += g[1]*s - drift[1]
 		pos[i][2] += g[2]*s - drift[2]
 	}
-}
-
-// clothHash01 is a deterministic hash of (i, k) into [0, 1), standing in for Blender's BLI_hash_int_01.
-func ClothHash01(i, k uint64) float64 {
-	h := i*0x9e3779b97f4a7c15 ^ (k+1)*0xbf58476d1ce4e5b9
-	h ^= h >> 30
-	h *= 0xbf58476d1ce4e5b9
-	h ^= h >> 27
-	h *= 0x94d049bb133111eb
-	h ^= h >> 31
-	return float64(h>>11) / float64(1<<53)
 }
