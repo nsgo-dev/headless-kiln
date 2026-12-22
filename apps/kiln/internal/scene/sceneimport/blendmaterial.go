@@ -9,6 +9,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendshader"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/surface/scenesurfacequery"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -71,7 +72,7 @@ func (bi *blendImport) slotMaterial(o *blend.Object, mt *blend.Material, mesh *b
 	var surf *blendshader.Surface
 	if sh.NeedsMesh() {
 		key.o = o
-		surf = &blendshader.Surface{Name: o.Name, Mesh: mesh, Normals: normals, World: o.World, Slot: slot, Slots: slots, Tangents: mikkTangents}
+		surf = &blendshader.Surface{Name: o.Name, Mesh: mesh, Normals: normals, World: o.World, Slot: slot, Slots: slots, Tangents: mikkTangents, Object: o, Rays: blendRays}
 	}
 	if i, ok := bi.mats[key]; ok {
 		return i, bi.colorMats[i]
@@ -222,6 +223,11 @@ func mikkTangents(positions, normals [][3]float32, uvs [][2]float32) [][4]float3
 		out[i] = [4]float32{t.X, t.Y, t.Z, t.W}
 	}
 	return out
+}
+
+// blendRays traces the rays of the Ambient Occlusion and Bevel nodes with kiln's surface query.
+func blendRays(tris [][3][3]float64) func(o, d [3]float64, maxT float64, hit func(tri int, t float64) bool) {
+	return scenesurfacequery.NewSurfaceQuery(tris).Hits
 }
 
 // blendExtensions returns the glTF material extensions scenemodel.ExportGLB does not write, which ConvertBlend adds to its GLB: KHR_materials_specular, KHR_materials_iridescence and KHR_materials_anisotropy, each only when it differs from glTF's default.

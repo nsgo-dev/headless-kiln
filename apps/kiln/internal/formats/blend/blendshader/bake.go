@@ -54,6 +54,7 @@ func Compile(m *blend.Material, opts Options) *Shader {
 	}
 	s.c = compile(s.g, opts, s.warn)
 	s.p = s.c.p
+	s.p.matIndex = float32(m.Value.Int("index"))
 	if s.g.output != nil {
 		if in := s.g.output.socket("Surface"); in != nil && in.src != nil && in.src.node.idname == "ShaderNodeBsdfPrincipled" {
 			s.principled = in.src.node

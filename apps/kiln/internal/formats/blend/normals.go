@@ -114,6 +114,16 @@ func (m *Mesh) cornerAngle(t *corners, c int32) float64 {
 	return angle3(a, b)
 }
 
+// VertexNormals returns each vertex's normal as Blender computes it: its faces' normals weighted by the angle each makes at it, whatever their shading.
+func (m *Mesh) VertexNormals() [][3]float32 {
+	vn := m.vertexNormals()
+	out := make([][3]float32, len(vn))
+	for i, n := range vn {
+		out[i] = [3]float32{float32(n[0]), float32(n[1]), float32(n[2])}
+	}
+	return out
+}
+
 // vertexNormals returns each vertex's normal: its faces' normals weighted by the angle each makes at it, whatever their shading.
 func (m *Mesh) vertexNormals() [][3]float64 {
 	t := m.corners()

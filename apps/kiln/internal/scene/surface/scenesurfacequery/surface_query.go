@@ -47,6 +47,16 @@ func (q *SurfaceQuery) Raycast(o, d [3]float64, maxT float64) (t float64, normal
 	return best, triUnitNormal(&q.b.Tris[bestTri]), true
 }
 
+// Hits calls hit for each triangle, by its index in the triangles the query was made from, that o + t·d meets from either side at t in [0, maxT], in no particular order, until hit returns false.
+func (q *SurfaceQuery) Hits(o, d [3]float64, maxT float64, hit func(tri int, t float64) bool) {
+	q.b.Walk(o, d, 0, maxT, func(ti int32) bool {
+		if h, ok := scenecore6.RayTri(o, d, &q.b.Tris[ti]); ok && h >= 0 && h <= maxT {
+			return hit(int(ti), h)
+		}
+		return true
+	})
+}
+
 func triUnitNormal(t *[3][3]float64) [3]float64 {
 	n := scenecore3.Cross3(scenecore3.Sub3(t[1], t[0]), scenecore3.Sub3(t[2], t[0]))
 	l := scenesculpt.Norm3(n)

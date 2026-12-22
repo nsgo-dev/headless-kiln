@@ -1,10 +1,25 @@
 The node evaluation of this package is a Go port of parts of the Cycles renderer (https://github.com/blender/cycles, tag v5.2.0), Copyright 2011-2022 Blender Foundation and 2024-2025 Blender Authors, licensed under the Apache License, Version 2.0, the license of this repository (see LICENSE at its root). The code was modified: rewritten in Go in float32, as a register program evaluated per texel, and reduced to the parameters glTF's materials hold. The ported files are:
 
-- src/kernel/svm: image.h, mapping.h, mapping_util.h, vector_rotate.h, vector_transform.h, tex_coord.h, displace.h, attribute.h, vertex_color.h, fresnel.h, mix.h, invert.h, gamma.h, brightness.h, hsv.h, ramp.h, ramp_util.h, sepcomb_color.h and convert.h (image.go and the nodes_*.go files);
+- src/kernel/svm: image.h, mapping.h, mapping_util.h, vector_rotate.h, vector_transform.h, tex_coord.h, displace.h, attribute.h, vertex_color.h, fresnel.h, mix.h, invert.h, gamma.h, brightness.h, hsv.h, ramp.h, ramp_util.h, sepcomb_color.h, convert.h, geometry.h, ao.h and bevel.h, and wireframe.h, which adapts Open Shading Language under the BSD 3-Clause license below (image.go, raytrace.go and the nodes_*.go files);
+- src/util/hash.h and src/util/disjoint_set.h, for the Object Info node's random number and the islands of Random Per Island (nodes_geometry.go);
 - src/kernel/device/cpu/image.h, src/util/image_metadata.cpp and src/blender/image.cpp, for how images are stored, filtered and decoded (image.go);
-- src/scene/shader_graph.cpp (refine_bump_nodes) and src/scene/shader_nodes.cpp, for the bump node's height taps and the nodes' constant folding (nodes_vector.go, program.go);
-- src/blender/shader.cpp and src/blender/util.h, for how Blender's nodes, colour ramps, curve mappings and texture space reach Cycles (graph.go, nodes_color.go, surface.go);
-- src/kernel/integrator/init_from_bake.h, for the texel differentials the bump node steps by (surface.go);
-- src/kernel/geom/triangle.h, src/kernel/geom/primitive.h and src/kernel/geom/object.h, for the geometric, smooth and object-space normals of a bake sample and how its attributes are interpolated (surface.go).
+- src/scene/shader_graph.cpp (refine_bump_nodes, default_inputs) and src/scene/shader_nodes.cpp, for the bump node's height taps, the nodes' constant folding, their default inputs and the texture mapping's transform (nodes_vector.go, nodes_texture.go, program.go);
+- src/blender/shader.cpp and src/blender/util.h, for how Blender's nodes, colour ramps, curve mappings and texture space reach Cycles (graph.go, nodes_color.go, nodes_texture.go, surface.go);
+- src/blender/mesh.cpp and src/blender/object.cpp, for the pointiness and random per island attributes and the object data the Object Info node reads (nodes_geometry.go);
+- src/kernel/integrator/init_from_bake.h, for the texel differentials the bump and wireframe nodes step by and the direction a bake looks along (surface.go, nodes_geometry.go);
+- src/kernel/geom/triangle.h, src/kernel/geom/primitive.h and src/kernel/geom/object.h, for the geometric, smooth and object-space normals of a bake sample, how its attributes are interpolated and the tangent made from Generated coordinates (surface.go, nodes_geometry.go).
 
 The reduction of shaders to glTF's lobes, the tangent-space normal bake, the quad triangulation and the reading of Blender's node data were written independently from glTF's specification, the notes on baking in MikkTSpace's mikktspace.h (Morten S. Mikkelsen, zlib licence), the Blender manual and Blender's Python API, and matched to the maps Blender 5.2 bakes with Cycles by the generator in testdata/gen, without using Blender's GPL source.
+
+The wireframe of svm/wireframe.h is distributed under the following license, the BSD 3-Clause license.
+
+Copyright (c) 2009-2010 Sony Pictures Imageworks Inc., et al. All Rights Reserved.
+Copyright (c) 2011-2022 Blender Foundation.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+* Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+* Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+* Neither the name of Sony Pictures Imageworks nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.

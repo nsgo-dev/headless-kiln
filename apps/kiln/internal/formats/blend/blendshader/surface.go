@@ -18,6 +18,10 @@ type Surface struct {
 	World polymesh.Mat4
 	// Slot is the material slot whose faces are baked, of Slots slots; a face's slot index is clamped into range, as Blender renders it.
 	Slot, Slots int
+	// Object is the object the surface belongs to, whose colour and pass index the Object Info node reads; nil reads Blender's defaults. The node's random number comes from Name, the object's name, as Cycles derives it.
+	Object *blend.Object
+	// Rays indexes triangles for the rays the Ambient Occlusion and Bevel nodes trace: given the object's triangles in world space, it returns a function calling hit for the triangles the ray o + t·d meets at t in [0, maxT], in any order, until hit returns false. Nil traces nothing, so ambient occlusion reads as unoccluded and a bevel as the point's own normal.
+	Rays func(tris [][3][3]float64) func(o, d [3]float64, maxT float64, hit func(tri int, t float64) bool)
 	// Tangents returns MikkTSpace tangents for triangles given as consecutive corners, one per corner, in glTF's convention: xyz the tangent, w the sign that turns cross(normal, tangent) toward decreasing V of UVs laid out as glTF reads an image. Nil leaves normal maps in tangent space unperturbed.
 	Tangents func(positions, normals [][3]float32, uvs [][2]float32) [][4]float32
 }
@@ -35,7 +39,7 @@ type point struct {
 	col     [][4]float32
 	tan     []vec
 	tsign   []float32
-	// dP is the size of a texel on the surface, the compact differential of Cycles' bake.
+	// dP is the compact differential of Cycles' bake: half the size of a texel on the surface.
 	dP float32
 	// tri and bary locate the point on its triangle, and du, dv are the barycentric steps of unit moves along the two directions makeOrthonormals gives around Ng, for the bump node.
 	tri    int
@@ -76,6 +80,12 @@ type surface struct {
 	uvs  [][][2]float32
 	cols []*blend.ColorAttribute
 	ctan [][][4]float32
+	// pointy and islands are Cycles' pointiness and random per island attributes per vertex, nil unless the program reads them; rt is the surface's whole object for the rays the program traces, nil when it traces none.
+	pointy, islands []float32
+	rt              *rayScene
+	// obColor, obIndex and obRandom are the Object Info node's colour and alpha, pass index and random number.
+	obColor           [4]float32
+	obIndex, obRandom float32
 }
 
 func vec3(a [3]float32) vec      { return vec{X: a[0], Y: a[1], Z: a[2]} }
@@ -166,6 +176,7 @@ func prepare(S *Surface, p *program) *surface {
 			s.ctan[i] = s.tangents(uv)
 		}
 	}
+	s.prepareObject(p)
 	return s
 }
 
@@ -391,7 +402,8 @@ func (s *surface) differentials(p *point, uvs [][2]float32, w, h int) {
 		dyb := [2]float32{-b / det / float32(h), a / det / float32(h)}
 		dPdx := e1.Scale(dxb[0]).Add(e2.Scale(dxb[1]))
 		dPdy := e1.Scale(dyb[0]).Add(e2.Scale(dyb[1]))
-		p.dP = 0.5 * (dPdx.Len() + dPdy.Len())
+		// Blender's bake hands Cycles differentials of half a texel step, so their compact size, the mean of their lengths, is half the texel's: measured with the Wireframe node's pixel size, whose bands it sets.
+		p.dP = 0.25 * (dPdx.Len() + dPdy.Len())
 	}
 	// The barycentric steps of unit moves along the two directions around Ng, by Cramer's rule in the triangle's plane.
 	ax, ay := makeOrthonormals(p.Ng)
