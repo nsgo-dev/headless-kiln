@@ -1,6 +1,6 @@
-// Package blendmod evaluates Blender's deform modifiers on a .blend mesh: Simple Deform, Cast, Smooth, Hook (to an object or a bone), Lattice, Warp (between objects or bones), Wave, Corrective Smooth, Laplacian Smooth, Curve and Shrinkwrap, with the custom falloff curves of hooks and warps. Each moves the mesh's vertices and keeps everything else, its faces, attributes and weights, as Blender's do.
+// Package blendmod evaluates Blender's deform modifiers on a .blend mesh: Simple Deform, Cast, Smooth, Hook (to an object or a bone), Lattice, Warp (between objects or bones), Wave, Corrective Smooth, Laplacian Smooth, Curve, Shrinkwrap, and Mesh Deform and Surface Deform from their bind data, with the custom falloff curves of hooks and warps. Each moves the mesh's vertices and keeps everything else, its faces, attributes and weights, as Blender's do.
 //
-// The evaluators are written from Blender's manual and from the meshes Blender itself evaluates for the fixtures testdata/gen/make_fixtures.py and make_deform2_fixtures.py make, which the tests compare against; no Blender source was read to write them.
+// The evaluators are written from Blender's manual and from the meshes Blender itself evaluates for the fixtures testdata/gen/make_fixtures.py, make_deform2_fixtures.py and make_deform3_fixtures.py make, which the tests compare against; no Blender source was read to write them.
 package blendmod
 
 import (
@@ -24,6 +24,9 @@ var Modifiers = map[string]func(o *blend.Object, m *blend.Mesh, md blend.Modifie
 	"laplaciansmooth":  LaplacianSmooth,
 	"curve":            CurveDeform,
 	"shrinkwrap":       Shrinkwrap,
+	"meshdeform":       MeshDeform,
+	"surfacedeform":    SurfaceDeform,
+	"laplaciandeform":  LaplacianDeform,
 }
 
 // moved returns a copy of m with every position, and every shape key position, moved by f, given the vertex and its position.
