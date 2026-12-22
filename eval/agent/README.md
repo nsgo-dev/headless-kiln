@@ -11,6 +11,7 @@ python3 eval/agent/run.py --kiln /path/to/kiln                   # all 24 tasks,
 python3 eval/agent/run.py --kiln /path/to/kiln --only '0[1-4]-*'  # some tasks
 python3 eval/agent/run.py --kiln /path/to/kiln --agent codex      # Codex instead of Claude Code
 python3 eval/agent/run.py --kiln /path/to/kiln --rescore <run-id> # checks, judge and summary again, no agent
+python3 eval/agent/run.py --kiln /path/to/kiln --rescore <run-id> --keep-judge  # summary only
 ```
 
 Python 3 standard library only. `--model`, `--judge-model` (default `sonnet`), `--jobs`, `--timeout` (seconds per task, default 900), `--max-turns` (80), `--max-task-usd` (3) and `--max-run-usd` (60, stops starting tasks once the run's projected agent cost is over it) tune a run; `--no-judge` skips the judge.
@@ -31,7 +32,7 @@ Machine checks (`type`): `exists`, `kiln_check` (`kiln check` exits 0, with opti
 ## What is measured
 
 - The agent runs as `claude -p` with `--dangerously-skip-permissions`, no user settings, MCP servers or skills, a turn cap, a per-task dollar cap and a timeout; `kiln` on its `PATH` is a wrapper (`kiln_wrapper.py`) that logs every call's arguments, exit code, time and output tails before passing them through, so the kiln usage figures are the same for every agent.
-- Per task: machine checks, a judge score, kiln calls, failed calls (exit code not 0), usage errors (exit 2), retries of a failed command, `kiln help`/`-h`/`spec` calls, `help -search` and `gen -search` queries, undefined flags tried, moved/merged/prefer hints shown, turns, tokens, cost and wall time.
+- Per task: machine checks, a judge score, kiln calls, failed calls (exit code not 0, except `kiln check` reporting a diagnostic such as an exceeded budget on a sound file, counted as a finding instead), usage errors (exit 2), retries of a failed command, `kiln help`/`-h`/`spec` calls, `help -search` and `gen -search` queries, undefined flags tried, moved/merged/prefer hints shown, shell commands that ran the agent's own scripts (a sign kiln lacked something) or touched `/tmp` (shared between parallel tasks, so a source of cross-talk), turns, tokens, cost and wall time.
 - The judge is `claude -p --model sonnet` with only the Read tool. It sees the task, rubric, machine check results, file listing, text outputs, ground truth about the inputs and a six-view sheet the harness renders on the CPU of each output model, and returns `{score 0-5, reasons}`. A task with no output file scores 0 without a judge call.
 - A task passes when every machine check passes and the judge scores 3 or more. `summary.md` reports the pass rate, machine pass rate, mean judge score, median kiln errors per task, the commands that fail most with an example, undefined flags, tasks that hit a moved/merged hint and help-search use.
 

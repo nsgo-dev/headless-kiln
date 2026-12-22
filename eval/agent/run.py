@@ -49,6 +49,9 @@ STRIP_ENV_PREFIXES = (
 )
 ISOLATION = ["--setting-sources", "project", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence"]
 HINT_RE = re.compile(r"moved to kiln [\w -]+|was merged into kiln \w+|\(prefer kiln [^)]+\)")
+DIAG_RE = re.compile(r": error (budget-exceeded|pbr-|coplanar|clearance|wall-|skin-|rig-|anim-)")
+TMP_RE = re.compile(r"(?<![\w.])/tmp\b")
+SCRIPT_RE = re.compile(r"\b(python3?|node|perl|ruby)\b")
 FLAG_RE = re.compile(r"flag provided but not defined: (-[\w.-]+)")
 print_lock = threading.Lock()
 
@@ -311,7 +314,7 @@ def agent_cmd(args, prompt, work):
 
 
 def parse_stream(path, agent):
-    stats = {"turns": None, "cost_usd": None, "tokens": {}, "tool_calls": {}, "tool_errors": 0, "bash_commands": [], "result_subtype": None, "final_text": ""}
+    stats = {"turns": None, "cost_usd": None, "tokens": {}, "tool_calls": {}, "tool_errors": 0, "bash_commands": [], "result_subtype": None, "final_text": "", "model": None}
     if not os.path.exists(path):
         return stats
     for line in open(path, encoding="utf-8", errors="replace"):
@@ -334,6 +337,8 @@ def parse_stream(path, agent):
                 stats["final_text"] = item.get("text", "")
             continue
         t = ev.get("type")
+        if t == "system" and ev.get("subtype") == "init":
+            stats["model"] = ev.get("model")
         if t == "assistant":
             for c in ev.get("message", {}).get("content", []) or []:
                 if c.get("type") == "tool_use":
@@ -380,7 +385,7 @@ def kiln_usage(log_path):
     if os.path.exists(log_path):
         calls = [json.loads(line) for line in open(log_path, encoding="utf-8") if line.strip()]
     failures, hints, searches, bad_flags = [], [], [], []
-    retries = 0
+    retries = findings = 0
     for i, c in enumerate(calls):
         argv = c["argv"]
         if argv[:1] == ["help"] and "-search" in argv:
@@ -391,7 +396,10 @@ def kiln_usage(log_path):
             searches.append("gen: " + " ".join(argv[idx + 1 :]))
         for m in HINT_RE.findall(c["stdout_tail"] + c["stderr_tail"]):
             hints.append({"argv": argv, "hint": m})
-        if c["rc"] != 0:
+        if c["rc"] == 1 and argv[:1] == ["check"] and not c["stderr_tail"].strip() and DIAG_RE.search(c["stdout_tail"]):
+            # kiln check exits 1 when it finds an error in a well-formed file, such as an over-budget model: that is the command working, not the agent failing.
+            findings += 1
+        elif c["rc"] != 0:
             err = first_error(c)
             failures.append({"key": cmd_key(argv), "argv": argv, "rc": c["rc"], "error": err})
             bad_flags += FLAG_RE.findall(c["stderr_tail"] + c["stdout_tail"])
@@ -404,6 +412,7 @@ def kiln_usage(log_path):
         "help_searches": searches,
         "failures": failures,
         "errors": len(failures),
+        "check_findings": findings,
         "usage_errors": sum(1 for f in failures if f["rc"] == 2),
         "retries": retries,
         "bad_flags": bad_flags,
@@ -453,7 +462,7 @@ def judge(args, kiln, task, work, rec, checks):
             listing.append("%s (%d bytes)" % (os.path.relpath(full, work), os.path.getsize(full)))
     prompt = "\n\n".join(
         [
-            "You grade whether a coding agent finished a 3D asset task using the kiln command line. Judge the result, not the effort.",
+            "You grade whether a coding agent finished a 3D asset task using the kiln command line. Judge the result, not the effort: only the deliverables the task names count, so do not open the agent's drafts and previews in other folders, which may show versions it later replaced.",
             "TASK GIVEN TO THE AGENT:\n" + task["prompt"],
             "RUBRIC:\n" + task["rubric"],
             "MACHINE CHECKS (already run by the harness):\n" + "\n".join("- %s: %s (%s)" % (c["check"], "pass" if c["pass"] else "FAIL", c["detail"]) for c in checks),
@@ -543,6 +552,7 @@ def run_task(args, kiln, task, run_dir, bindir, fixdir, budget):
         json.dump(meta, open(os.path.join(rec, "meta.json"), "w"), indent=1)
     meta = json.load(open(os.path.join(rec, "meta.json")))
     stream = parse_stream(os.path.join(rec, "agent.jsonl"), meta["agent"])
+    shell = stream["bash_commands"]
     usage = kiln_usage(os.path.join(rec, "kiln.jsonl"))
     cache, checks = {}, []
     for check in task["checks"]:
@@ -554,7 +564,9 @@ def run_task(args, kiln, task, run_dir, bindir, fixdir, budget):
         checks.append({"check": label.strip(), "pass": ok, "detail": detail})
     machine_pass = all(c["pass"] for c in checks)
     any_output = any(matches(work, p) for p in task.get("outputs", []))
-    if args.no_judge:
+    if args.keep_judge and os.path.exists(result_path):
+        verdict = json.load(open(result_path))["judge"]
+    elif args.no_judge:
         verdict = {"score": None, "reasons": "judge disabled"}
     elif not any_output:
         verdict = {"score": 0, "reasons": "no expected output file was written", "cost_usd": 0}
@@ -567,8 +579,11 @@ def run_task(args, kiln, task, run_dir, bindir, fixdir, budget):
         "checks": checks,
         "judge": verdict,
         "pass": machine_pass and (verdict.get("score") or 0) >= 3,
-        "agent": {k: stream[k] for k in ("turns", "cost_usd", "tokens", "tool_calls", "tool_errors", "result_subtype")},
-        "bash_commands": len(stream["bash_commands"]),
+        "agent": {k: stream[k] for k in ("model", "turns", "cost_usd", "tokens", "tool_calls", "tool_errors", "result_subtype")},
+        "bash_commands": len(shell),
+        # Signs the agent worked around kiln or outside its folder: its own scripts, and paths under /tmp, which parallel tasks share.
+        "script_commands": sum(1 for c in shell if SCRIPT_RE.search(c)),
+        "tmp_commands": sum(1 for c in shell if TMP_RE.search(c)),
         "kiln": usage,
         "wall_s": meta["wall_s"],
         "timed_out": meta["timed_out"],
@@ -614,12 +629,21 @@ def summarize(run_dir, results, args):
     agg = {
         "run": os.path.basename(run_dir),
         "agent": args.agent,
-        "model": args.model or "default",
+        "model": args.model or next((r["agent"].get("model") for r in results if r["agent"].get("model")), "default"),
         "tasks": n,
         "pass_rate": sum(r["pass"] for r in results) / n if n else 0,
         "machine_pass_rate": sum(r["machine_pass"] for r in results) / n if n else 0,
         "mean_judge": statistics.mean(scores) if scores else None,
         "median_kiln_errors": statistics.median(errors) if errors else None,
+        "kiln_calls": sum(r["kiln"]["calls"] for r in results),
+        "kiln_errors": sum(errors),
+        "usage_errors": sum(r["kiln"]["usage_errors"] for r in results),
+        "retries": sum(r["kiln"]["retries"] for r in results),
+        "check_findings": sum(r["kiln"].get("check_findings", 0) for r in results),
+        "tasks_with_own_scripts": [r["id"] for r in results if r.get("script_commands")],
+        "tasks_using_tmp": [r["id"] for r in results if r.get("tmp_commands")],
+        "median_turns": statistics.median([r["agent"]["turns"] or 0 for r in results]) if results else None,
+        "median_wall_s": statistics.median([r["wall_s"] for r in results]) if results else None,
         "agent_cost_usd": round(agent_cost, 2),
         "judge_cost_usd": round(judge_cost, 2),
         "top_failing_commands": sorted(fail_keys.items(), key=lambda kv: -kv[1])[:10],
@@ -639,8 +663,13 @@ def summarize(run_dir, results, args):
         "| Machine checks pass rate | %.0f%% |" % (100 * agg["machine_pass_rate"]),
         "| Mean judge score (0-5) | %s |" % (("%.2f" % agg["mean_judge"]) if agg["mean_judge"] is not None else "-"),
         "| Median kiln errors per task | %s |" % agg["median_kiln_errors"],
+        "| Kiln calls / failed / usage errors (exit 2) / retried | %d / %d / %d / %d |" % (agg["kiln_calls"], agg["kiln_errors"], agg["usage_errors"], agg["retries"]),
+        "| kiln check findings (exit 1 on a sound file, not counted as errors) | %d |" % agg["check_findings"],
+        "| Median turns / wall time per task | %s / %ss |" % (agg["median_turns"], agg["median_wall_s"]),
         "| Tasks using help or gen -search / queries | %d / %d |" % (agg["help_search"]["tasks_using"], agg["help_search"]["queries"]),
         "| Tasks that hit a moved/merged/prefer hint | %d |" % len(agg["tasks_with_hints"]),
+        "| Tasks where the agent ran its own scripts (python, node, ...) | %d: %s |" % (len(agg["tasks_with_own_scripts"]), ", ".join(agg["tasks_with_own_scripts"]) or "-"),
+        "| Tasks whose shell commands touched /tmp (shared between parallel tasks) | %d: %s |" % (len(agg["tasks_using_tmp"]), ", ".join(agg["tasks_using_tmp"]) or "-"),
         "| Agent cost / judge cost | $%.2f / $%.2f |" % (agg["agent_cost_usd"], agg["judge_cost_usd"]),
         "",
         "| Task | Category | Checks | Judge | Kiln calls | Errors | Help | Turns | Cost | Time |",
@@ -649,8 +678,8 @@ def summarize(run_dir, results, args):
     for r in sorted(results, key=lambda r: r["id"]):
         passed = sum(c["pass"] for c in r["checks"])
         lines.append(
-            "| %s | %s | %d/%d | %s | %d | %d | %d | %s | $%.2f | %dm%s |"
-            % (r["id"], r["category"], passed, len(r["checks"]), r["judge"].get("score"), r["kiln"]["calls"], r["kiln"]["errors"], r["kiln"]["help_calls"], r["agent"]["turns"], r["agent"]["cost_usd"] or 0, r["wall_s"] // 60, " (timeout)" if r["timed_out"] else "")
+            "| %s | %s | %d/%d | %s | %d | %d | %d | %s | $%.2f | %ds%s |"
+            % (r["id"], r["category"], passed, len(r["checks"]), r["judge"].get("score"), r["kiln"]["calls"], r["kiln"]["errors"], r["kiln"]["help_calls"], r["agent"]["turns"], r["agent"]["cost_usd"] or 0, r["wall_s"], " (timeout)" if r["timed_out"] else "")
         )
     lines += ["", "## Top failing commands", ""]
     lines += ["- `%s` x%d, e.g. `%s`" % (k, v, fail_examples[k].replace("`", "'")) for k, v in agg["top_failing_commands"]] or ["- none"]
@@ -680,6 +709,7 @@ def main():
     ap.add_argument("--max-turns", type=int, default=80)
     ap.add_argument("--max-task-usd", type=float, default=3.0)
     ap.add_argument("--max-run-usd", type=float, default=60.0, help="stop starting tasks once the projected agent cost of the run exceeds this")
+    ap.add_argument("--keep-judge", action="store_true", help="with --rescore, reuse the earlier judge verdicts")
     ap.add_argument("--rescore", default=None, metavar="RUN_ID", help="re-run checks, judge and summary of an existing run without the agent")
     args = ap.parse_args()
 
