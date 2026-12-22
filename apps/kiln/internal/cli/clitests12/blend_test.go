@@ -112,7 +112,7 @@ func TestBlendFileCommands(t *testing.T) {
 	if code != clicore.ExitOK {
 		t.Fatalf("convert modifier: exit %d\n%s\n%s", code, st, stderr)
 	}
-	for _, want := range []string{"left out geometry_nodes on GN", "left out modifier on Smooth", "left out object_type on Label"} {
+	for _, want := range []string{"left out geometry_nodes on GN", "left out modifier on Smooth", "left out text on Label"} {
 		if !strings.Contains(st, want) {
 			t.Errorf("convert modifier: no %q in\n%s", want, st)
 		}
