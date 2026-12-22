@@ -8,11 +8,6 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
-	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
-	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
-	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
-	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
-	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
 func TestMaterialPresetsPhysicalCalibration(t *testing.T) {
@@ -168,85 +163,6 @@ func TestResolveMaterialPresetAdjustments(t *testing.T) {
 	}
 	if zeroed.Emissive.X != 0 || zeroed.Emissive.Y != 0 || zeroed.Emissive.Z != 0 {
 		t.Errorf("zeroed emissive = %v, want zero", zeroed.Emissive)
-	}
-}
-
-func makeTwoSlotTestBuilt() *scenemodel.Built {
-	boxA := makeArrayTestBox("Body", 1)
-	boxB := makeArrayTestBox("Trim", 2)
-	boxA.Drawables[0].Parts[0].Material.BaseColor = math3d.Vec4{X: 0.2, Y: 0.3, Z: 0.4, W: 1}
-	boxA.Drawables[0].Parts[0].Material.Roughness = 0.7
-	boxA.Drawables[0].Parts[0].Material.Metallic = 0.0
-
-	boxB.Drawables[0].Object = "trim"
-	boxB.Drawables[0].Node = scene3d.NewNode("trim")
-	boxB.Drawables[0].Parts[0].Material.BaseColor = math3d.Vec4{X: 0.8, Y: 0.8, Z: 0.8, W: 1}
-	boxB.Drawables[0].Parts[0].Material.Roughness = 0.5
-	boxB.Drawables[0].Parts[0].Material.Metallic = 0.1
-
-	return &scenemodel.Built{
-		Nodes3D: sceneformat.Nodes3D{
-			Objects: map[string]*scene3d.Node{
-				"box":  boxA.Drawables[0].Node,
-				"trim": boxB.Drawables[0].Node,
-			},
-		},
-		Drawables: []*scenemodel.Drawable{boxA.Drawables[0], boxB.Drawables[0]},
-		Meshes:    2,
-		Materials: 2,
-	}
-}
-
-func TestApplyMaterialPresetSlotPreservesOtherSlots(t *testing.T) {
-	b := makeTwoSlotTestBuilt()
-	origBody := b.Drawables[0].Parts[0].Material
-	origPosCount := len(b.Drawables[1].Parts[0].Mesh.Positions)
-	origUVCount := len(b.Drawables[1].Parts[0].Mesh.UVs)
-
-	rep, err := ApplyMaterialPreset(b, MaterialApplyOptions{
-		Preset: "gold",
-		Slot:   "Trim",
-	})
-	if err != nil {
-		t.Fatalf("ApplyMaterialPreset by name: %v", err)
-	}
-	if rep.TotalSlots != 2 || len(rep.MatchedSlots) != 1 || rep.MatchedSlots[0] != "Trim" || rep.ModifiedParts != 1 {
-		t.Fatalf("unexpected report: %+v", rep)
-	}
-	// Body slot untouched.
-	if b.Drawables[0].Parts[0].Material != origBody {
-		t.Errorf("unrelated slot Body was modified: got %+v, want %+v", b.Drawables[0].Parts[0].Material, origBody)
-	}
-	// Trim slot updated to gold while keeping slot name and geometry/UVs.
-	trimMat := b.Drawables[1].Parts[0].Material
-	if trimMat.Name != "Trim" {
-		t.Errorf("slot name = %q, want Trim", trimMat.Name)
-	}
-	if trimMat.Metallic != 1.0 || math.Abs(float64(trimMat.Roughness)-0.18) > 1e-5 {
-		t.Errorf("trim material not updated to gold: metallic=%v roughness=%v", trimMat.Metallic, trimMat.Roughness)
-	}
-	if len(b.Drawables[1].Parts[0].Mesh.Positions) != origPosCount || len(b.Drawables[1].Parts[0].Mesh.UVs) != origUVCount {
-		t.Errorf("geometry/UVs altered during material apply")
-	}
-
-	// Apply by 0-based index 0 (Body) to clear-glass.
-	rep2, err := ApplyMaterialPreset(b, MaterialApplyOptions{
-		Preset: "clear-glass",
-		Slot:   "0",
-	})
-	if err != nil {
-		t.Fatalf("ApplyMaterialPreset by index: %v", err)
-	}
-	if len(rep2.MatchedSlots) != 1 || rep2.MatchedSlots[0] != "Body" {
-		t.Fatalf("unexpected report2: %+v", rep2)
-	}
-	bodyMat := b.Drawables[0].Parts[0].Material
-	if bodyMat.AlphaMode != render3d.AlphaBlend || math.Abs(float64(bodyMat.IOR)-1.5) > 1e-5 {
-		t.Errorf("body material not updated to clear-glass: alphaMode=%v ior=%v", bodyMat.AlphaMode, bodyMat.IOR)
-	}
-	// Trim still gold.
-	if b.Drawables[1].Parts[0].Material.Metallic != 1.0 {
-		t.Errorf("Trim slot lost gold metallic after updating slot 0")
 	}
 }
 

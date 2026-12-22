@@ -13,6 +13,7 @@ import (
 	"text/tabwriter"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorbuild"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authornormal"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
@@ -22,7 +23,7 @@ import (
 var MatswapCommand = &cliassemble2.Command{
 	Name:    "matswap",
 	Args:    "<input.glb>",
-	Summary: "Inspect, override or reskin PBR material slots in a GLB with presets or direct parameter flags",
+	Summary: "Inspect, override or reskin PBR material slots in a GLB with presets, physically calibrated library materials or direct parameter flags",
 	Define:  defineMatSwap,
 }
 
@@ -39,6 +40,9 @@ type MatswapResult struct {
 type matswapOverrides struct {
 	slot             string
 	preset           string
+	library          string
+	roughnessDelta   float64
+	emissiveScale    float64
 	colorHex         string
 	tintHex          string
 	alpha            float64
@@ -54,7 +58,7 @@ type matswapOverrides struct {
 }
 
 // matswapOverrideFlags names the flags matswapOverrides defines; -slot is left out because it selects rather than overrides.
-var matswapOverrideFlags = []string{"preset", "color", "tint", "alpha", "metallic", "roughness", "emissive", "emissive-strength", "alpha-mode", "alpha-cutoff", "double-sided", "strip-textures", "rename"}
+var matswapOverrideFlags = []string{"preset", "library", "roughness-delta", "emissive-scale", "color", "tint", "alpha", "metallic", "roughness", "emissive", "emissive-strength", "alpha-mode", "alpha-cutoff", "double-sided", "strip-textures", "rename"}
 
 // define registers m's flags on fs; with args set, each records itself there as it is parsed.
 func (m *matswapOverrides) Define(fs *flag.FlagSet, args *[]matswapArg) {
@@ -68,6 +72,9 @@ func (m *matswapOverrides) Define(fs *flag.FlagSet, args *[]matswapArg) {
 	}
 	str(&m.slot, "slot", "*", "target material slot `selector`: *, exact name, substring/glob or index list (e.g. 0,2)")
 	str(&m.preset, "preset", "", "built-in PBR skin `preset`: "+strings.Join(authorbuild.MatSwapPresetNames(), ", "))
+	str(&m.library, "library", "", "calibrated library `material` from kiln matlib -list that replaces the targeted slots' materials, textures included, before the other flags apply: "+strings.Join(authornormal.MaterialPresetNames(), ", "))
+	num(&m.roughnessDelta, "roughness-delta", 0, "-library: roughness `delta` added to the library material's, clamped to [0, 1]")
+	num(&m.emissiveScale, "emissive-scale", 1, "-library: `multiplier` (>= 0) of the library material's emission")
 	str(&m.colorHex, "color", "", "base color override `#RRGGBB` or RRGGBB, or #RRGGBBAA to set the alpha too unless -alpha does")
 	str(&m.tintHex, "tint", "", "non-destructive base color tint multiplier `#RRGGBB` or RRGGBB")
 	num(&m.alpha, "alpha", 1, "base color alpha override in `[0, 1]`")
@@ -91,6 +98,20 @@ func (m *matswapOverrides) Options(set map[string]bool) (authorbuild.MatSwapOpti
 	parsedAlphaMode, err := authorbuild.ParseMatSwapAlphaMode(m.alphaMode)
 	if err != nil {
 		return authorbuild.MatSwapOptions{}, clicore.Usagef("-alpha-mode: %v", err)
+	}
+
+	var library *authorbuild.MatSwapLibrary
+	if set["library"] {
+		var err error
+		if library, err = matswapLibrary(m.library, m.roughnessDelta, m.emissiveScale, set["emissive-scale"]); err != nil {
+			return authorbuild.MatSwapOptions{}, err
+		}
+	} else {
+		for _, f := range []string{"roughness-delta", "emissive-scale"} {
+			if set[f] {
+				return authorbuild.MatSwapOptions{}, clicore.Usagef("-%s adjusts a -library material", f)
+			}
+		}
 	}
 
 	var doubleSided bool
@@ -124,6 +145,7 @@ func (m *matswapOverrides) Options(set map[string]bool) (authorbuild.MatSwapOpti
 	return authorbuild.MatSwapOptions{
 		Slot:                m.slot,
 		Preset:              parsedPreset,
+		Library:             library,
 		Color:               m.colorHex,
 		Tint:                m.tintHex,
 		Alpha:               m.alpha,
@@ -143,6 +165,58 @@ func (m *matswapOverrides) Options(set map[string]bool) (authorbuild.MatSwapOpti
 		AlphaCutoff:         m.alphaCutoff,
 		HasAlphaCutoff:      set["alpha-cutoff"],
 	}, nil
+}
+
+// matswapLibrary resolves the calibrated library material name with its roughness and emission adjustments into the material -library gives the targeted slots.
+func matswapLibrary(name string, roughnessDelta, emissiveScale float64, emissiveScaleSet bool) (*authorbuild.MatSwapLibrary, error) {
+	preset, ok := authornormal.LookupMaterialPreset(name)
+	if !ok {
+		return nil, clicore.Usagef("-library: unknown material %q (want one of %s)", name, strings.Join(authornormal.MaterialPresetNames(), ", "))
+	}
+	mat, err := authornormal.ResolveMaterialPreset(preset, authornormal.MaterialAdjustOptions{
+		RoughnessDelta:   roughnessDelta,
+		EmissiveScale:    emissiveScale,
+		HasEmissiveScale: emissiveScaleSet,
+	})
+	if err != nil {
+		return nil, clicore.Usagef("%v", err)
+	}
+	alphaMode, err := authorbuild.ParseMatSwapAlphaMode(preset.AlphaMode)
+	if err != nil {
+		return nil, err
+	}
+	return &authorbuild.MatSwapLibrary{
+		Name:               preset.Name,
+		BaseColor:          [4]float64{float64(mat.BaseColor.X), float64(mat.BaseColor.Y), float64(mat.BaseColor.Z), float64(mat.BaseColor.W)},
+		Metallic:           float64(mat.Metallic),
+		Roughness:          float64(mat.Roughness),
+		IOR:                float64(mat.IOR),
+		Transmission:       float64(mat.Transmission),
+		Clearcoat:          float64(mat.Clearcoat),
+		ClearcoatRoughness: float64(mat.ClearcoatRoughness),
+		AlphaMode:          alphaMode,
+		AlphaCutoff:        float64(mat.AlphaCutoff),
+		DoubleSided:        mat.DoubleSided,
+		Emissive:           [3]float64{float64(mat.Emissive.X), float64(mat.Emissive.Y), float64(mat.Emissive.Z)},
+	}, nil
+}
+
+// matswapTagShading tags the materials named in rep that a -library material with a character shading role replaced, as kiln material -export reads them.
+func matswapTagShading(glb []byte, rep authorbuild.MatSwapReport) ([]byte, error) {
+	if rep.Library == "" {
+		return glb, nil
+	}
+	preset, ok := authornormal.LookupMaterialPreset(rep.Library)
+	if !ok || preset.Shading == nil {
+		return glb, nil
+	}
+	var names []string
+	for _, s := range rep.Slots {
+		if s.Modified {
+			names = append(names, s.Name)
+		}
+	}
+	return authornormal.TagShadingGLB(glb, names, preset.Shading.Role)
 }
 
 // matswapArg is one override flag as given on the command line, kept in order so each -variant takes the flags after it.
@@ -325,7 +399,27 @@ func defineMatSwap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 				return err
 			}
 			swap = func(in []byte) ([]byte, authorbuild.MatSwapReport, error) {
-				return authorbuild.SwapGLBMaterialVariants(in, base, vars)
+				out, rep, err := authorbuild.SwapGLBMaterialVariants(in, base, vars)
+				if err != nil {
+					return nil, rep, err
+				}
+				if out, err = matswapTagShading(out, rep); err != nil {
+					return nil, rep, err
+				}
+				for i, v := range vars {
+					if v.Options.Library == nil {
+						continue
+					}
+					slots := make([]authorbuild.MatSwapSlotReport, len(rep.Variants[i].Slots))
+					for k, sl := range rep.Variants[i].Slots {
+						sl.Modified = true
+						slots[k] = sl
+					}
+					if out, err = matswapTagShading(out, authorbuild.MatSwapReport{Library: v.Options.Library.Name, Slots: slots}); err != nil {
+						return nil, rep, err
+					}
+				}
+				return out, rep, nil
 			}
 		} else {
 			opts, err := m.Options(set)
@@ -333,10 +427,15 @@ func defineMatSwap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 				return err
 			}
 			if !opts.HasAnyOverride() {
-				return clicore.Usagef("matswap requires -preset or at least one PBR override flag (-color, -tint, -alpha, -metallic, -roughness, -emissive, -emissive-strength, -alpha-mode, -alpha-cutoff, -double-sided, -strip-textures, -rename)")
+				return clicore.Usagef("matswap requires -preset, -library or at least one PBR override flag (-color, -tint, -alpha, -metallic, -roughness, -emissive, -emissive-strength, -alpha-mode, -alpha-cutoff, -double-sided, -strip-textures, -rename)")
 			}
 			swap = func(in []byte) ([]byte, authorbuild.MatSwapReport, error) {
-				return authorbuild.SwapGLBMaterials(in, opts)
+				out, rep, err := authorbuild.SwapGLBMaterials(in, opts)
+				if err != nil {
+					return nil, rep, err
+				}
+				out, err = matswapTagShading(out, rep)
+				return out, rep, err
 			}
 		}
 
@@ -433,7 +532,7 @@ func matswapVariantGroups(order []matswapArg) (*authorbuild.MatSwapOptions, []au
 			return nil, nil, err
 		}
 		if !opts.HasAnyOverride() {
-			return nil, nil, clicore.Usagef("-variant %s needs -preset or at least one PBR override flag after it", names[i])
+			return nil, nil, clicore.Usagef("-variant %s needs -preset, -library or at least one PBR override flag after it", names[i])
 		}
 		vars = append(vars, authorbuild.MatSwapVariant{Name: names[i], Options: opts})
 	}
@@ -459,6 +558,9 @@ func printMatSwapSummary(w io.Writer, out string, size int, rep authorbuild.MatS
 	if len(rep.Variants) > 0 && rep.SlotSelector == "" {
 		fmt.Fprintf(w, "wrote %s (%d bytes): %d variants over %d unchanged materials\n",
 			out, size, len(rep.Variants), rep.MaterialsTotal)
+	} else if rep.Library != "" {
+		fmt.Fprintf(w, "wrote %s (%d bytes): modified %d/%d materials (library=%s, slot=%s)\n",
+			out, size, rep.MaterialsModified, rep.MaterialsTotal, rep.Library, rep.SlotSelector)
 	} else if rep.Preset != "" {
 		fmt.Fprintf(w, "wrote %s (%d bytes): modified %d/%d materials (preset=%s, slot=%s)\n",
 			out, size, rep.MaterialsModified, rep.MaterialsTotal, rep.Preset, rep.SlotSelector)

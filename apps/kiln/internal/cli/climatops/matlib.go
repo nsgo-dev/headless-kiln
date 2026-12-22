@@ -12,7 +12,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authornormal"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliuv"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -20,8 +19,7 @@ import (
 
 var MatlibCommand = &cliassemble2.Command{
 	Name:    "matlib",
-	Args:    "[input.glb]",
-	Summary: "Inspect, apply or swatch physically calibrated game PBR material presets on GLB assets",
+	Summary: "List physically calibrated game PBR material presets or build a lookdev swatch of one; kiln matswap -library applies one to a model",
 	Define:  defineMatLib,
 }
 
@@ -31,15 +29,6 @@ type MatlibListResult struct {
 	Category  string                        `json:"category,omitempty"`
 	Count     int                           `json:"count"`
 	Presets   []authornormal.MaterialPreset `json:"presets"`
-}
-
-type MatlibApplyResult struct {
-	clicore.JSONResult
-	Operation string `json:"operation"`
-	Model     string `json:"model"`
-	File      string `json:"file,omitempty"`
-	Bytes     int    `json:"bytes,omitempty"`
-	authornormal.MaterialApplyReport
 }
 
 type MatlibSwatchResult struct {
@@ -54,9 +43,7 @@ func defineMatLib(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	var (
 		list           bool
 		categoryRaw    string
-		applyPreset    string
 		swatchPreset   string
-		slot           string
 		tint           string
 		roughnessDelta float64
 		emissiveScale  float64
@@ -66,13 +53,11 @@ func defineMatLib(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 
 	fs.BoolVar(&list, "list", false, "list physically calibrated PBR material presets and exit")
 	fs.StringVar(&categoryRaw, "category", "", "list: filter presets by `category`: metals, natural, scifi or character")
-	fs.StringVar(&applyPreset, "apply", "", "apply calibrated PBR `preset` to <input.glb> ("+strings.Join(authornormal.MaterialPresetNames(), ", ")+")")
-	fs.StringVar(&swatchPreset, "swatch", "", "generate a lookdev shader-ball swatch GLB for `preset`")
-	fs.StringVar(&slot, "slot", "", "apply: target material slot `name-or-index` (default updates all slots)")
-	fs.StringVar(&tint, "tint", "", "apply/swatch: sRGB hex base color multiplier `#RRGGBB` or #RRGGBBAA")
-	fs.Float64Var(&roughnessDelta, "roughness-delta", 0, "apply/swatch: additive roughness offset `delta` clamped to [0, 1]")
-	fs.Float64Var(&emissiveScale, "emissive-scale", 1, "apply/swatch: emissive intensity `multiplier` (>= 0)")
-	fs.StringVar(&out, "o", "", "output GLB `file` for -apply or -swatch")
+	fs.StringVar(&swatchPreset, "swatch", "", "generate a lookdev shader-ball swatch GLB for `preset` ("+strings.Join(authornormal.MaterialPresetNames(), ", ")+"); kiln matswap -library <preset> applies one to a model")
+	fs.StringVar(&tint, "tint", "", "swatch: sRGB hex base color multiplier `#RRGGBB` or #RRGGBBAA")
+	fs.Float64Var(&roughnessDelta, "roughness-delta", 0, "swatch: additive roughness offset `delta` clamped to [0, 1]")
+	fs.Float64Var(&emissiveScale, "emissive-scale", 1, "swatch: emissive intensity `multiplier` (>= 0)")
+	fs.StringVar(&out, "o", "", "output GLB `file` for -swatch")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -83,24 +68,21 @@ func defineMatLib(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if list {
 			modes++
 		}
-		if strings.TrimSpace(applyPreset) != "" {
-			modes++
-		}
 		if strings.TrimSpace(swatchPreset) != "" {
 			modes++
 		}
 		if modes == 0 {
-			return clicore.Usagef("matlib requires one of -list, -apply <preset> or -swatch <preset>")
+			return clicore.Usagef("matlib requires -list or -swatch <preset>; kiln matswap -library <preset> -o <out.glb> <input.glb> applies a preset to a model")
 		}
 		if modes > 1 {
-			return clicore.Usagef("-list, -apply and -swatch are mutually exclusive")
+			return clicore.Usagef("-list and -swatch are mutually exclusive")
 		}
 
 		if list {
 			if len(args) != 0 {
 				return clicore.Usagef("matlib -list takes no positional arguments, got %d", len(args))
 			}
-			for _, f := range []string{"slot", "tint", "roughness-delta", "emissive-scale", "o"} {
+			for _, f := range []string{"tint", "roughness-delta", "emissive-scale", "o"} {
 				if set[f] {
 					return clicore.Usagef("-%s is not used with -list", f)
 				}
@@ -146,110 +128,48 @@ func defineMatLib(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			HasEmissiveScale: set["emissive-scale"],
 		}
 
-		if strings.TrimSpace(swatchPreset) != "" {
-			if len(args) != 0 {
-				return clicore.Usagef("matlib -swatch takes no positional arguments, got %d", len(args))
-			}
-			if set["slot"] {
-				return clicore.Usagef("-slot is only used with -apply")
-			}
-			preset, ok := authornormal.LookupMaterialPreset(swatchPreset)
-			if !ok {
-				return clicore.Usagef("-swatch: unknown material preset %q", swatchPreset)
-			}
-			built, rep, err := authornormal.BuildMaterialSwatch(preset.Name, adj)
-			if err != nil {
-				return clicore.Usagef("%v", err)
-			}
-			if out == "" {
-				out = filepath.Join("out", preset.Name+"-swatch.glb")
-			}
-			glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
-			if err != nil {
-				return fmt.Errorf("matlib swatch export: %w", err)
-			}
-			if preset.Shading != nil {
-				if glbBytes, err = authornormal.TagShadingGLB(glbBytes, []string{preset.Name}, preset.Shading.Role); err != nil {
-					return fmt.Errorf("matlib swatch export: %w", err)
-				}
-			}
-			if err := cliuv.WriteBytesAtomic(out, glbBytes); err != nil {
-				return err
-			}
-			doc := MatlibSwatchResult{
-				JSONResult: clicore.JSONResult{
-					Version:     clicore.JsonVersion,
-					Command:     "matlib",
-					Diagnostics: []diag.Diagnostic{},
-				},
-				Operation:    "swatch",
-				File:         out,
-				Bytes:        len(glbBytes),
-				SwatchReport: rep,
-			}
-			return a.FinishReport(asJSON, &doc, &doc.JSONResult, func(w io.Writer) {
-				fmt.Fprintf(w, "%s (preset=%s, verts=%d, tris=%d, %d bytes)\n",
-					out, rep.Preset, rep.Vertices, rep.Triangles, doc.Bytes)
-			})
+		if len(args) != 0 {
+			return clicore.Usagef("matlib -swatch takes no positional arguments, got %d; kiln matswap -library <preset> applies a preset to a model", len(args))
 		}
-
-		// -apply mode
-		if len(args) != 1 {
-			return clicore.Usagef("matlib -apply takes one input model file, got %d arguments", len(args))
-		}
-		preset, ok := authornormal.LookupMaterialPreset(applyPreset)
+		preset, ok := authornormal.LookupMaterialPreset(swatchPreset)
 		if !ok {
-			return clicore.Usagef("-apply: unknown material preset %q", applyPreset)
+			return clicore.Usagef("-swatch: unknown material preset %q", swatchPreset)
 		}
-		if _, err := authornormal.ResolveMaterialPreset(preset, adj); err != nil {
+		built, rep, err := authornormal.BuildMaterialSwatch(preset.Name, adj)
+		if err != nil {
 			return clicore.Usagef("%v", err)
 		}
-
-		modelPath := args[0]
 		if out == "" {
-			out = filepath.Join("out", clicore.SceneBase(modelPath)+"-"+preset.Name+".glb")
+			out = filepath.Join("out", preset.Name+"-swatch.glb")
 		}
-
-		sc, ds, err := climesh.LoadMeshInput(modelPath)
-		if err != nil && sc == nil {
-			return err
-		}
-		doc := MatlibApplyResult{
-			JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "matlib", Diagnostics: ds},
-			Operation:  "apply",
-			Model:      modelPath,
-		}
-		if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
-			return a.Finish(asJSON, &doc, &doc.JSONResult)
-		}
-
-		rep, err := authornormal.ApplyMaterialPreset(sc.Built, authornormal.MaterialApplyOptions{
-			Preset:                preset.Name,
-			Slot:                  slot,
-			MaterialAdjustOptions: adj,
-		})
+		glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 		if err != nil {
-			return err
-		}
-		glbBytes, err := matOpsGLB(sc.Built)
-		if err != nil {
-			return err
+			return fmt.Errorf("matlib swatch export: %w", err)
 		}
 		if preset.Shading != nil {
-			if glbBytes, err = authornormal.TagShadingGLB(glbBytes, rep.MatchedSlots, preset.Shading.Role); err != nil {
-				return fmt.Errorf("matlib apply: %w", err)
+			if glbBytes, err = authornormal.TagShadingGLB(glbBytes, []string{preset.Name}, preset.Shading.Role); err != nil {
+				return fmt.Errorf("matlib swatch export: %w", err)
 			}
 		}
 		if err := cliuv.WriteBytesAtomic(out, glbBytes); err != nil {
 			return err
 		}
-		doc.MaterialApplyReport = rep
-		doc.File = out
-		doc.Bytes = len(glbBytes)
+		doc := MatlibSwatchResult{
+			JSONResult: clicore.JSONResult{
+				Version:     clicore.JsonVersion,
+				Command:     "matlib",
+				Diagnostics: []diag.Diagnostic{},
+			},
+			Operation:    "swatch",
+			File:         out,
+			Bytes:        len(glbBytes),
+			SwatchReport: rep,
+		}
 		return a.FinishReport(asJSON, &doc, &doc.JSONResult, func(w io.Writer) {
-			fmt.Fprintf(w, "%s (preset=%s, slots=%d/%d, parts=%d, %d bytes)\n",
-				out, rep.Preset, len(rep.MatchedSlots), rep.TotalSlots, rep.ModifiedParts, doc.Bytes)
+			fmt.Fprintf(w, "%s (preset=%s, verts=%d, tris=%d, %d bytes)\n",
+				out, rep.Preset, rep.Vertices, rep.Triangles, doc.Bytes)
 		})
+
 	}
 }
 

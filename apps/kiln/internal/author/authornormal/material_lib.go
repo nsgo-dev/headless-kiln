@@ -1,11 +1,9 @@
 package authornormal
 
 import (
-	"errors"
 	"fmt"
 	"math"
 	"sort"
-	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormorph"
@@ -454,24 +452,6 @@ type MaterialAdjustOptions struct {
 	HasEmissiveScale bool
 }
 
-// MaterialApplyOptions configures ApplyMaterialPreset.
-type MaterialApplyOptions struct {
-	Preset string
-	// Slot optionally selects one material slot by exact name or 0-based index.
-	// When empty, every material slot in the model is updated.
-	Slot string
-	MaterialAdjustOptions
-}
-
-// MaterialApplyReport summarizes what ApplyMaterialPreset changed.
-type MaterialApplyReport struct {
-	Preset        string   `json:"preset"`
-	Category      string   `json:"category"`
-	TotalSlots    int      `json:"totalSlots"`
-	MatchedSlots  []string `json:"matchedSlots"`
-	ModifiedParts int      `json:"modifiedParts"`
-}
-
 // SwatchReport summarizes a generated lookdev material swatch GLB.
 type SwatchReport struct {
 	Preset    string `json:"preset"`
@@ -539,125 +519,6 @@ func ResolveMaterialPreset(preset MaterialPreset, adj MaterialAdjustOptions) (sc
 		mat.AlphaCutoff = 0.5
 	}
 	return mat, nil
-}
-
-// ApplyMaterialPreset applies a calibrated PBR preset to all material slots or one
-// named/indexed slot in b, preserving geometry, UVs, skinning, animations and unrelated slots.
-func ApplyMaterialPreset(b *scenemodel.Built, opts MaterialApplyOptions) (MaterialApplyReport, error) {
-	var rep MaterialApplyReport
-	if b == nil {
-		return rep, errors.New("author: nil built scene")
-	}
-	preset, ok := LookupMaterialPreset(opts.Preset)
-	if !ok {
-		return rep, fmt.Errorf("unknown material preset %q (available: %s)", opts.Preset, strings.Join(MaterialPresetNames(), ", "))
-	}
-	resolved, err := ResolveMaterialPreset(preset, opts.MaterialAdjustOptions)
-	if err != nil {
-		return rep, err
-	}
-
-	hydrateBuiltMaterialNames(b)
-
-	type slotEntry struct {
-		index int
-		id    uint32
-		name  string
-	}
-	var slots []slotEntry
-	seenID := map[uint32]bool{}
-	for _, d := range b.Drawables {
-		if d == nil {
-			continue
-		}
-		for pi := range d.Parts {
-			p := &d.Parts[pi]
-			if !seenID[p.MaterialID] {
-				seenID[p.MaterialID] = true
-				slots = append(slots, slotEntry{
-					index: len(slots),
-					id:    p.MaterialID,
-					name:  p.Material.Name,
-				})
-			}
-		}
-	}
-
-	rep.Preset = preset.Name
-	rep.Category = string(preset.Category)
-	rep.TotalSlots = len(slots)
-
-	if len(slots) == 0 {
-		return rep, errors.New("model has no material slots")
-	}
-
-	selectedIDs := map[uint32]bool{}
-	slotFilter := strings.TrimSpace(opts.Slot)
-	if slotFilter == "" {
-		for _, s := range slots {
-			selectedIDs[s.id] = true
-			rep.MatchedSlots = append(rep.MatchedSlots, s.name)
-		}
-	} else {
-		// Exact slot name match first.
-		for _, s := range slots {
-			if s.name == slotFilter {
-				selectedIDs[s.id] = true
-				rep.MatchedSlots = append(rep.MatchedSlots, s.name)
-			}
-		}
-		// Fallback to 0-based numeric slot index.
-		if len(selectedIDs) == 0 {
-			if idx, perr := strconv.Atoi(slotFilter); perr == nil {
-				if idx < 0 || idx >= len(slots) {
-					return rep, fmt.Errorf("material slot index %d out of range [0, %d] (available: %s)", idx, len(slots)-1, formatSlotChoices(slots))
-				}
-				s := slots[idx]
-				selectedIDs[s.id] = true
-				rep.MatchedSlots = append(rep.MatchedSlots, s.name)
-			} else {
-				return rep, fmt.Errorf("material slot %q not found (available: %s)", slotFilter, formatSlotChoices(slots))
-			}
-		}
-	}
-
-	for _, d := range b.Drawables {
-		if d == nil {
-			continue
-		}
-		for pi := range d.Parts {
-			p := &d.Parts[pi]
-			if !selectedIDs[p.MaterialID] {
-				continue
-			}
-			updated := resolved
-			if p.Material.Name != "" {
-				updated.Name = p.Material.Name
-			}
-			p.Material = updated
-			rep.ModifiedParts++
-		}
-	}
-	return rep, nil
-}
-
-func formatSlotChoices[T interface {
-	~struct {
-		index int
-		id    uint32
-		name  string
-	}
-}](slots []T) string {
-	parts := make([]string, len(slots))
-	for i, s := range slots {
-		v := struct {
-			index int
-			id    uint32
-			name  string
-		}(s)
-		parts[i] = fmt.Sprintf("%d:%s", v.index, v.name)
-	}
-	return strings.Join(parts, ", ")
 }
 
 // hydrateBuiltMaterialNames fills empty Material.Name fields from source glTF materials

@@ -504,6 +504,15 @@ func SwapGLBMaterialVariants(glbBytes []byte, base *MatSwapOptions, variants []M
 			return nil, MatSwapReport{}, fmt.Errorf("matswap: update extensionsUsed: %w", err)
 		}
 	}
+	usesLibrary := base != nil && base.Library != nil
+	for _, v := range variants {
+		usesLibrary = usesLibrary || v.Options.Library != nil
+	}
+	if usesLibrary {
+		if err := mswapListLibraryExtensions(c.doc, mats); err != nil {
+			return nil, MatSwapReport{}, fmt.Errorf("matswap: update extensionsUsed: %w", err)
+		}
+	}
 	out, err := mswapPackGLB(c)
 	if err != nil {
 		return nil, MatSwapReport{}, fmt.Errorf("matswap: %w", err)
