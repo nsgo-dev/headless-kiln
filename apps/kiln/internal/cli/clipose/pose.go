@@ -137,7 +137,7 @@ func definePose(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return clicore.Usagef("pose takes an operation (%s) and a rig .glb, or a single .glb to bake, got %q", strings.Join(ops, ", "), args)
 		}
 		if op == poseOpRenameRemoved {
-			return clicore.Usagef("pose rename was removed: rename bones with kiln animrename -node-map old=new,... -o <out.glb>, or rename a humanoid skeleton to an engine's convention with kiln retargetmap -to mixamo|unreal|unity|rigify|vrm")
+			return clicore.Usagef("pose rename was removed: -map old=new,... is kiln animrename -node-map old=new,... -o <out.glb>, and -preset mixamo-to-vrm or vrm-to-unity is kiln retargetmap -to unity, which names a humanoid's other bones as the presets did, then kiln animrename -node-map for the thumbs, which VRM 1.0 names Metacarpal, Proximal and Distal and Unity Proximal, Intermediate and Distal (LeftThumbProximal=LeftThumbMetacarpal,LeftThumbIntermediate=LeftThumbProximal and the same on the right for mixamo-to-vrm)")
 		}
 		allowed, ok := poseOpFlags[op]
 		if !ok {
