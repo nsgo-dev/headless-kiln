@@ -277,6 +277,21 @@ func TestReadBlendReportsWhatItLeavesOut(t *testing.T) {
 	}
 }
 
+// TestConvertBlendModifiersMatchBlenderGLTF converts the modifier stack fixture, whose objects run the mirror, array, weld, edge split and displace modifiers alone and stacked, and compares it with Blender 5.2's glTF export of it with modifiers applied: every mesh's triangles, world bounds and distinct vertices.
+func TestConvertBlendModifiersMatchBlenderGLTF(t *testing.T) {
+	glb, rep := convertFixture(t, "modstack_b52")
+	if len(rep.Dropped) != 0 {
+		t.Errorf("dropped %+v", rep.Dropped)
+	}
+	_, got := loadGLBParts(t, glb)
+	want, err := os.ReadFile(blendTestdata + "modstack_b52.glb")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, wantParts := loadGLBParts(t, want)
+	compareGLBParts(t, got, wantParts)
+}
+
 // TestConvertBlendSceneMatchesBlenderGLTF converts the scene fixture of Blender 4.2 and 5.2 and compares each with that Blender's glTF export of it in its Actions mode: the meshes of the hierarchy, of collection instances and of objects in excluded or disabled collections where they are in the world, the cameras and lights with their nodes, and each action's clip by name and duration, the nodes it moves where they are at every frame and the morph weights it keys.
 func TestConvertBlendSceneMatchesBlenderGLTF(t *testing.T) {
 	// Blender 4.2 keeps an action per ID, so its shape keys play their own; 5.2 keys bones and shape keys through two slots of one action.
