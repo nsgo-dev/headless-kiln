@@ -155,6 +155,21 @@ func TestGPUFramesUseOneReplica(t *testing.T) {
 	}
 }
 
+// TestPathtraceAutoRendersOnCPU checks that -device auto path-traces on the CPU, where the path tracer is faster, and says so rather than blaming a missing GPU.
+func TestPathtraceAutoRendersOnCPU(t *testing.T) {
+	code, stdout, stderr := clitest1.RunCapture(t, "render", clitest1.SpinScene, "-renderer", "pathtrace", "-spp", "1", "-size", "32x18", "-device", "auto", "-json", "-o", filepath.Join(t.TempDir(), "r.png"))
+	if code != clicore.ExitOK {
+		t.Fatalf("exit %d: %s %s", code, stdout, stderr)
+	}
+	var doc climesh.RenderResult
+	if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if doc.Device != rendercore.DeviceCPU || doc.DeviceFallback != rendercore.PathTracerOnCPU {
+		t.Errorf("device %q fallback %q; want cpu with %q", doc.Device, doc.DeviceFallback, rendercore.PathTracerOnCPU)
+	}
+}
+
 func TestPathtraceRequiresRequestedGPU(t *testing.T) {
 	code, stdout, stderr := clitest1.RunCapture(t, "render", clitest1.SpinScene, "-renderer", "pathtrace", "-spp", "1", "-size", "32x18", "-device", "gpu", "-json", "-o", filepath.Join(t.TempDir(), "r.png"))
 	if code != clicore.ExitFailed || !strings.Contains(stdout, "-device gpu: no hardware GPU is available") {
