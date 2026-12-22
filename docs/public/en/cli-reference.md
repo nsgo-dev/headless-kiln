@@ -138,7 +138,7 @@ kiln render [flags] <scene.yaml | file.cad.yaml | file.sculpt.yaml | file.assemb
 | `-passes passes` |  | comma-separated AOV passes to write in one run (beauty, unlit, depth, normal, id, ao, position, uv, material-id, mist, roughness, metallic, emission, albedo, diffuse, specular, velocity/motion, cryptomatte, variance, or all); writes \<out>.\<pass>.png or packs all passes as named channels into one file when -format exr, and records idMap/materialIDMap/cryptomatteManifest when id/material-id/cryptomatte are included |
 | `-probes mode` | `auto` | unbaked reflectionProbe and lightProbeGrid mode: auto (bake at authored pose, cached by scene hash) or off |
 | `-region X,Y,W,H` |  | crop render to sub-rectangle X,Y,W,H in output pixels (0 \<= X,Y; W,H > 0; inside -size), matching full-frame projection and shadows |
-| `-renderer backend` | `raster` | renderer backend: raster (software GPU) or pathtrace (offline path tracer with optional GPU traversal. Explicit -device gpu also batches supported direct lighting and shadows on hardware) |
+| `-renderer backend` | `raster` | renderer backend: raster (software GPU) or pathtrace (offline path tracer on the cpu, also under -device auto, since its GPU traversal is slower; -device gpu traverses its rays and batches supported direct lighting and shadows on the hardware GPU) |
 | `-saturation multiplier` | `1` | color saturation multiplier (non-negative, default 1; 0 grayscale, >1 more vivid) |
 | `-seed seed` | `1` | path tracer deterministic random seed (positive), and the seed of a \*.sculpt.yaml or \*.assembly.yaml input's rand, randint and jitter calls; with the raster renderer, only the latter |
 | `-sensor WxH` |  | camera sensor size WxH in mm that -focal-length is measured against, fitted to the frame by -sensor-fit, each side 0.1 to 1000 (default 36x24 when -sensor-fit is set; needs -focal-length; not with -panorama) |
@@ -276,7 +276,7 @@ kiln frames [flags] <scene.yaml>
 | `-probes mode` | `auto` | unbaked reflectionProbe and lightProbeGrid mode: auto (bake at authored pose, cached by scene hash) or off |
 | `-range A:B` |  | render frames A:B only, 1-based and inclusive |
 | `-region X,Y,W,H` |  | crop render to sub-rectangle X,Y,W,H in output pixels (0 \<= X,Y; W,H > 0; inside -size), matching full-frame projection and shadows |
-| `-renderer backend` | `raster` | renderer backend: raster (software GPU) or pathtrace (offline path tracer with optional GPU traversal. Explicit -device gpu also batches supported direct lighting and shadows on hardware) |
+| `-renderer backend` | `raster` | renderer backend: raster (software GPU) or pathtrace (offline path tracer on the cpu, also under -device auto, since its GPU traversal is slower; -device gpu traverses its rays and batches supported direct lighting and shadows on the hardware GPU) |
 | `-saturation multiplier` | `1` | color saturation multiplier (non-negative, default 1; 0 grayscale, >1 more vivid) |
 | `-seed seed` | `1` | path tracer deterministic random seed (positive; needs -renderer pathtrace) |
 | `-sensor WxH` |  | camera sensor size WxH in mm that -focal-length is measured against, fitted to the frame by -sensor-fit, each side 0.1 to 1000 (default 36x24 when -sensor-fit is set; needs -focal-length; not with -panorama) |
@@ -904,7 +904,7 @@ kiln material [flags] [file.material.yaml | -export engines model.glb]
 | `-o file` |  | output PNG file (default out/\<material name>-preview.png) |
 | `-out-dir directory` |  | output directory for -export: textures/, one directory per engine and materials.json (default out/\<model>-materials) |
 | `-preset preset` |  | procedural PBR surface preset to synthesize and preview instead of a \*.material.yaml file (brushed-metal, painted-metal, leather, wood, fabric, stone, brick, tiles, planks, cobblestone, metal-plate, stylized-flat, stylized-toon) |
-| `-renderer backend` | `raster` | renderer backend: raster or pathtrace (offline path tracer with optional GPU traversal. Explicit -device gpu also batches supported direct lighting and shadows on hardware) |
+| `-renderer backend` | `raster` | renderer backend: raster or pathtrace (offline path tracer on the cpu, also under -device auto, since its GPU traversal is slower; -device gpu traverses its rays and batches supported direct lighting and shadows on the hardware GPU) |
 | `-root dir` |  | project root dir for resolving textures inside the material file (default auto-detected) |
 | `-scale multiplier` | `1` | procedural pattern frequency multiplier (> 0; needs -preset) |
 | `-seed seed` |  | procedural texture random seed (needs -preset) |

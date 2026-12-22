@@ -582,7 +582,7 @@ func runBatchJob(
 	var sess *renderanime.Session
 	var info rendercore.DeviceInfo
 	if o.Renderer == climesh.RendererPathtrace {
-		hw, selected, openErr := rendercore.OpenPathDevice(c.SessionDevice())
+		hw, selected, openErr := rendercore.OpenPathTracer(c.SessionDevice())
 		if openErr != nil {
 			return batchJobResult{Name: name, Scene: scenePath}, openErr
 		}

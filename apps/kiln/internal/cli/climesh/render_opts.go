@@ -223,7 +223,7 @@ func AddOutputFlags(fs *flag.FlagSet) *OutputFlags {
 	fs.Float64Var(&o.targetTD, "target-td", float64(rendercore.DefaultTargetTexelDensity), "target texel density in `px/m` for -shading texel-density (default 512; needs -shading texel-density)")
 	fs.IntVar(&o.tdTexSize, "td-tex-size", rendercore.DefaultTexelDensityTexSize, "fallback texture size in `px` for untextured materials in -shading texel-density (default 1024; needs -shading texel-density)")
 	fs.BoolVar(&o.Fast, "fast", false, "use the multi-core CPU fast high-poly preview rasterizer instead of the full software GPU pipeline (supports lit, anime, clay, matcap, normal, silhouette, unlit and depth shading)")
-	fs.StringVar(&o.Renderer, "renderer", RendererRaster, "renderer `backend`: raster (software GPU) or pathtrace (offline path tracer with optional GPU traversal. Explicit -device gpu also batches supported direct lighting and shadows on hardware)")
+	fs.StringVar(&o.Renderer, "renderer", RendererRaster, "renderer `backend`: raster (software GPU) or pathtrace (offline path tracer on the cpu, also under -device auto, since its GPU traversal is slower; -device gpu traverses its rays and batches supported direct lighting and shadows on the hardware GPU)")
 	fs.Float64Var(&o.Adaptive, "adaptive", 0, AdaptiveHelp)
 	fs.IntVar(&o.Spp, "spp", 64, fmt.Sprintf("path tracer samples per pixel `N` (1-%d; needs -renderer pathtrace)", lightbake.MaxCameraSamples))
 	fs.IntVar(&o.Bounces, "bounces", 3, fmt.Sprintf("path tracer indirect bounces `N` (0-%d; needs -renderer pathtrace)", lightbake.MaxCameraBounces))

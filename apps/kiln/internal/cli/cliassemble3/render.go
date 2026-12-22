@@ -193,7 +193,7 @@ func defineRender(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			doc.MSAA = 1
 			c.PinDevice(c.CpuDevice(clicore.ReasonFast))
 		} else {
-			hw, info, openErr := rendercore.OpenPathDevice(c.SessionDevice())
+			hw, info, openErr := rendercore.OpenPathTracer(c.SessionDevice())
 			if openErr != nil {
 				return openErr
 			}
