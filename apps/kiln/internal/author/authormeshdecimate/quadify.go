@@ -318,36 +318,7 @@ func quadifyDrawable(d *scenemodel.Drawable, opts QuadifyOptions, rep *QuadifyRe
 	}
 }
 
-// qfQuadError is Blender's quad_calc_error for the quad loop v: the sum of non-planarity (normals of both diagonal splits), corner deviation from right angles and concavity (area mismatch of the two splits), each in [0, 1]; lower is better.
-func qfQuadError(v [4]math3d.Vec3) float64 {
-	p := [4][3]float64{}
-	for i := range 4 {
-		p[i] = [3]float64{float64(v[i].X), float64(v[i].Y), float64(v[i].Z)}
-	}
-	var e float64
 
-	splitAngle := func(a, b, c, d [3]float64) float64 {
-		n1 := qfTriNormal(a, b, c)
-		n2 := qfTriNormal(a, c, d)
-		return qfAngle(n1, n2)
-	}
-	e += (splitAngle(p[0], p[1], p[2], p[3]) + splitAngle(p[1], p[2], p[3], p[0])) / (2 * math.Pi)
-
-	var corner float64
-	for i := range 4 {
-		corner += math.Abs(qfAngle(qfSub(p[i], p[(i+1)%4]), qfSub(p[(i+1)%4], p[(i+2)%4])) - math.Pi/2)
-	}
-	e += corner / (2 * math.Pi)
-
-	areaA := qfTriArea(p[0], p[1], p[2]) + qfTriArea(p[0], p[2], p[3])
-	areaB := qfTriArea(p[1], p[2], p[3]) + qfTriArea(p[3], p[0], p[1])
-	if hi := max(areaA, areaB); hi > 0 {
-		e += 1 - min(areaA, areaB)/hi
-	} else {
-		e++
-	}
-	return e
-}
 
 // qfShapeOK reports whether every corner of the quad loop is within shapeRad of a right angle, Blender's Max Shape Angle test.
 func qfShapeOK(v [4]math3d.Vec3, shapeRad float64) bool {

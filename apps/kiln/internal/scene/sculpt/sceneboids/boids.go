@@ -601,64 +601,7 @@ func (s *boidSim) rule(name string, i int, t float64) ([3]float64, bool) {
 	return v, false
 }
 
-// brain evaluates boid i's rules as Blender's boid_brain does for its ruleset type.
-func (s *boidSim) brain(i int, t float64) [3]float64 {
-	o := s.opts
-	v := s.vel[i]
-	steer := func(w [3]float64, weight float64) [3]float64 {
-		return scenecore1.Add3(v, scenesculpt.Scale3(scenecore3.Sub3(w, v), weight))
-	}
-	switch o.Eval {
-	case BoidEvalRandom:
-		var total float64
-		for _, r := range o.Rules {
-			total += r.Weight
-		}
-		pick := s.rng.Float64() * total
-		for k, r := range o.Rules {
-			if pick -= r.Weight; pick < 0 || k == len(o.Rules)-1 {
-				if r.Weight == 0 {
-					continue
-				}
-				if w, ok := s.rule(r.Rule, i, t); ok {
-					s.decisions[r.Rule]++
-					return w
-				}
-				return v
-			}
-		}
-		return v
-	case BoidEvalAverage:
-		var sum [3]float64
-		var total float64
-		for _, r := range o.Rules {
-			if r.Weight == 0 {
-				continue
-			}
-			if w, ok := s.rule(r.Rule, i, t); ok {
-				s.decisions[r.Rule]++
-				sum, total = scenecore1.Add3(sum, scenesculpt.Scale3(w, r.Weight)), total+r.Weight
-			}
-		}
-		if total == 0 {
-			return v
-		}
-		return scenesculpt.Scale3(sum, 1/total)
-	default:
-		// Fuzzy: the first rule whose wanted velocity differs from the current one by more than fuzziness times its speed decides.
-		limit := o.Fuzziness * scenesculpt.Norm3(v)
-		for _, r := range o.Rules {
-			if r.Weight == 0 {
-				continue
-			}
-			if w, ok := s.rule(r.Rule, i, t); ok && scenesculpt.Norm3(scenecore3.Sub3(w, v)) > limit {
-				s.decisions[r.Rule]++
-				return steer(w, r.Weight)
-			}
-		}
-		return v
-	}
-}
+
 
 // turn rotates the unit vector from toward the unit vector to by at most maxAngle radians.
 func boidTurn(from, to [3]float64, maxAngle float64) [3]float64 {
