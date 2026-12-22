@@ -8,6 +8,9 @@ const archerOBJ = "testdata/archer.obj"
 // skirtHandOBJ is archerOBJ's body with its hands drawn in to a flared skirt fused to its waist, sculpted from testdata/skirthand.sculpt.yaml, its left hand, at the wrist (0.28, 0.88, 0.02), resting on a band 3 to 6 cm off the skirt that wraps from front to back between y = 0.73 and 0.87 and meets the body only at the hand, as a generated model fuses a hand to the garment it touches.
 const skirtHandOBJ = "testdata/skirthand.obj"
 
+// mannequinOBJ is the 1.77 m fashion mannequin of kiln gen mesh mannequin -pose neutral -stand=false, facing +Z and built of separate shells that overlap: the torso, the neck, the head, each arm from shoulder to hand, each leg from hip to ankle, each knee ball and each foot's two parts. Its hands hang beside its thighs, the wrists at (±0.265, 0.85, 0.02), its elbows at (±0.255, 1.12), its knees at y = 0.48 and its ankles at 0.08.
+const mannequinOBJ = "testdata/mannequin.obj"
+
 func TestHeldPropsBindRigidly(t *testing.T) {
 	m := loadOBJ(t, archerOBJ)
 	r, err := Humanoid(m, Options{})
@@ -78,5 +81,41 @@ func TestHandOnGarmentHoldsNothing(t *testing.T) {
 	}
 	if len(r.Props) > 0 {
 		t.Fatalf("props = %+v, want none", r.Props)
+	}
+}
+
+func TestShellsBesideTheHandAreBody(t *testing.T) {
+	// Each leg's shell lies within the reach of the hand hanging beside it, and meets the torso's only near there, as a staff of its own meets the hand: the legs, knee balls and feet were held by the hands, and the fit run again without them put the knees and ankles at the crotch.
+	m := loadOBJ(t, mannequinOBJ)
+	r, err := Humanoid(m, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Props) > 0 {
+		t.Fatalf("props = %+v, want none", r.Props)
+	}
+	if r.FallbackVertices > 0 {
+		t.Errorf("%d vertices reached by no bone", r.FallbackVertices)
+	}
+	lm := landmarks(r)
+	for name, want := range map[string][3]float64{
+		"elbow.L": {0.255, 1.12, 0}, "wrist.L": {0.265, 0.85, 0.02}, "knee.L": {0.1, 0.48, 0}, "ankle.L": {0.1, 0.08, 0},
+		"elbow.R": {-0.255, 1.12, 0}, "wrist.R": {-0.265, 0.85, 0.02}, "knee.R": {-0.1, 0.48, 0}, "ankle.R": {-0.1, 0.08, 0},
+	} {
+		if d := length(sub(lm[name].Pos, want)); d > 0.05 || lm[name].Source != Detected {
+			t.Errorf("%s at %v (%s), %.3f m from %v", name, lm[name].Pos, lm[name].Source, d, want)
+		}
+	}
+	// The hands end at y = 0.744: nothing below them is the hands'.
+	left, right := boneIndex(t, "LeftHand"), boneIndex(t, "RightHand")
+	for v, p := range m.Positions {
+		if p[1] >= 0.7 {
+			continue
+		}
+		for k, j := range r.Influences[v].Joints {
+			if r.Influences[v].Weights[k] > 0 && (j == left || j == right) {
+				t.Fatalf("vertex %v below the hands has influence %+v", p, r.Influences[v])
+			}
+		}
 	}
 }
