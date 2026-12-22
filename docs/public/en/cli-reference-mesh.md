@@ -140,29 +140,6 @@ kiln meshclean [flags] <input.glb>
 | `-uv-eps float` | `0.0001` | UV seam threshold for -weld |
 | `-weld metres` | `1e-05` | spatial vertex weld distance in metres (0 disables) |
 
-## kiln meshpivot
-
-Align a GLB mesh origin and ground pivot to a bounding-box preset, vertex centroid, or custom point.
-
-Prefer `kiln pivot`: it adds unit and axis conversion, a fit height and grid snapping, reads any model or scene and writes every mesh format; use meshpivot only to put the origin at the bounding box's max corner.
-
-```sh
-kiln meshpivot [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-centroid` |  | use vertex centroid instead of bounding-box center when -preset is center |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output GLB file (required) |
-| `-offset-x metres` |  | fine X translation offset in metres added after the preset shift |
-| `-offset-y metres` |  | fine Y translation offset in metres added after the preset shift |
-| `-offset-z metres` |  | fine Z translation offset in metres added after the preset shift |
-| `-preset preset` | `bottom-center` | pivot alignment preset: bottom-center, center, top-center, min-corner, max-corner, front-bottom, back-bottom or custom |
-| `-x metres` |  | custom pivot X coordinate in metres when -preset is custom |
-| `-y metres` |  | custom pivot Y coordinate in metres when -preset is custom |
-| `-z metres` |  | custom pivot Z coordinate in metres when -preset is custom |
-
 ## kiln meshflip
 
 Flip triangle winding, auto-orient connected shells outward or inward, and optionally recompute crease-aware vertex normals.
@@ -179,47 +156,6 @@ kiln meshflip [flags] <input.glb>
 | `-o file` |  | output GLB file (required) |
 | `-recompute-normals` |  | recalculate angle-weighted smooth/creased vertex normals after winding orientation |
 | `-weld-tol metres` | `1e-05` | spatial weld tolerance in metres for connected-shell adjacency (> 0) |
-
-## kiln meshscale
-
-Bake physical-unit conversion, uniform or non-uniform scaling, and mirrored winding fixes into a GLB mesh.
-
-Prefer `kiln meshtransform`: it bakes scale, rotation, translation, axis and unit conversion in one pass; use meshscale only to scale about the centre or bottom, or to convert from feet or to millimetres.
-
-```sh
-kiln meshscale [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output GLB file (required) |
-| `-pivot pivot` | `origin` | scaling reference pivot: origin, center or bottom-center |
-| `-scale factor` | `1` | uniform scale factor applied to axes without an explicit override |
-| `-sx factor` |  | optional X-axis scale factor overriding -scale |
-| `-sy factor` |  | optional Y-axis scale factor overriding -scale |
-| `-sz factor` |  | optional Z-axis scale factor overriding -scale |
-| `-unit preset` | `none` | physical unit conversion preset: none, cm-to-m, mm-to-m, inch-to-m, ft-to-m, m-to-cm or m-to-mm |
-
-## kiln meshrot
-
-Rotate a GLB mesh by an axis-up preset and extrinsic XYZ Euler angles around a chosen pivot.
-
-Prefer `kiln meshtransform`: it bakes rotation, scale, translation, axis and unit conversion in one pass; use meshrot only to rotate about the centre or bottom or for its cardinal presets.
-
-```sh
-kiln meshrot [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output GLB file (required) |
-| `-pivot pivot` | `origin` | rotation pivot: origin, center or bottom-center |
-| `-preset preset` | `none` | axis-up or cardinal preset applied before Euler angles: none, z-up-to-y-up, y-up-to-z-up, flip-front, quarter-y or neg-quarter-y |
-| `-rx degrees` |  | extrinsic X-axis Euler rotation in degrees |
-| `-ry degrees` |  | extrinsic Y-axis Euler rotation in degrees |
-| `-rz degrees` |  | extrinsic Z-axis Euler rotation in degrees |
 
 ## kiln meshbounds
 
@@ -318,28 +254,6 @@ kiln meshshear [flags] <input.glb>
 | `-pivot plane` | `min` | zero-displacement reference plane: min, center or origin |
 | `-recompute-normals` | `true` | recompute smooth vertex normals after shearing |
 | `-shear-axis axis` |  | displacement axis: x, y or z (default: auto perpendicular axis) |
-
-## kiln meshcenter
-
-Center a GLB mesh to the origin, anchor it vertically, and optionally fit it to a target meter size.
-
-Prefer `kiln pivot`: it moves the origin to the bottom, centre, top or centroid, scales to a height, reads any model or scene and writes every mesh format; use meshcenter only to fit the size along X, Z or the longest axis.
-
-```sh
-kiln meshcenter [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-anchor anchor` | `bottom` | vertical Y anchor: bottom (minY=0), center (midY=0), top (maxY=0) or keep |
-| `-fit-axis axis` | `max` | extent axis matched by -fit-size: max, x, y or z |
-| `-fit-size metres` |  | optional uniform target size in metres (0 disables scaling) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `bounds` | horizontal XZ centering mode: bounds (bounding-box midpoint), centroid (mean vertex) or keep |
-| `-o file` |  | output GLB file (required) |
-| `-offset-x metres` |  | post-centering world X offset in metres |
-| `-offset-y metres` |  | post-centering world Y offset in metres |
-| `-offset-z metres` |  | post-centering world Z offset in metres |
 
 ## kiln meshnormalize
 
@@ -570,22 +484,21 @@ kiln meshuvcheck [flags] <input.glb>
 
 Bake translation, Euler rotation, scale, axis conversion, and unit scaling into a GLB mesh.
 
-Preferred over `kiln meshscale` and `kiln meshrot`.
-
 ```sh
 kiln meshtransform [flags] <input.glb>
 ```
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-axis-convert preset` | `none` | coordinate-system preset: none, z-up-to-y-up, y-up-to-z-up or flip-z |
+| `-axis-convert preset` | `none` | coordinate-system or cardinal-turn preset applied before -scale and -rotate: none, z-up-to-y-up, y-up-to-z-up, flip-z, flip-front (180 degrees about Y), quarter-y (+90) or neg-quarter-y (-90) |
 | `-ground` |  | shift Y after transforming so the minimum Y bound sits at 0 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
+| `-pivot point` | `origin` | point the units, axis conversion, scale and rotation keep fixed: origin, or the center or bottom-center of the bounding box before the transform |
 | `-rotate rx,ry,rz` | `0,0,0` | XYZ Euler rotation rx,ry,rz in degrees |
 | `-scale s` | `1,1,1` | uniform s or per-axis \`sx,sy,sz\` scale (non-zero on all axes) |
 | `-translate x,y,z` | `0,0,0` | translation x,y,z applied after scale and rotation |
-| `-units preset` | `none` | physical unit preset: none, cm-to-m, mm-to-m, m-to-cm or inch-to-m |
+| `-units preset` | `none` | physical unit preset: none, cm-to-m, mm-to-m, m-to-cm, m-to-mm, inch-to-m or ft-to-m |
 
 ## kiln meshuvpack
 
@@ -732,29 +645,9 @@ kiln meshstrip [flags] <input.glb>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 
-## kiln meshskincheck
-
-Validate rigged GLB bone weights, joint index bounds, influence counts, unused joints, and GPU skinning joint budgets.
-
-Prefer `kiln rigcheck`: it also repairs weights, checks humanoid bones, reads every model format and writes JUnit or SARIF reports; use meshskincheck only to fail a model without a skin.
-
-```sh
-kiln meshskincheck [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-max-joints N` |  | fail if total joint count exceeds N (0 disables) |
-| `-require-skin` |  | fail if the GLB has no skins |
-| `-strict-weights` | `true` | fail on unnormalized, zero, negative, NaN weights or out-of-range joint indices |
-| `-tolerance float` | `0.001` | maximum allowed \|sum(weights) - 1.0\| per skinned vertex |
-
 ## kiln meshskinfix
 
 Clean, prune, limit per-vertex bone influences, repair out-of-range joints, and renormalize skin weights in a rigged GLB.
-
-Preferred over `kiln skinprune`.
 
 ```sh
 kiln meshskinfix [flags] <input.glb>
@@ -767,7 +660,9 @@ kiln meshskinfix [flags] <input.glb>
 | `-max-influences [1, 4]` | `4` | maximum bone influences per vertex in \[1, 4\] |
 | `-o file` |  | output GLB file (required) |
 | `-prune threshold` | `0.001` | prune bone weights strictly below threshold in \[0, 0.5\] |
+| `-quantize N` |  | snap weights to whole steps of 1/N that still sum to 1 (0 disables, e.g. 255 for 8-bit) |
 | `-sort` | `true` | sort each vertex's (joint, weight) pairs descending by weight |
+| `-weight-format format` | `float` | WEIGHTS\_0 storage format: float, or normalized u8 or u16 summing exactly to 255 or 65535 per vertex, which also narrows JOINTS\_0 to u8 when joint indices fit |
 
 ## kiln meshlets
 

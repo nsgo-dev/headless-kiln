@@ -1769,8 +1769,6 @@ kiln stack [flags] <input.glb|.gltf|.obj|.stl|scene.yaml>
 
 Set model origin/pivot, bake transforms, normalize scale/units and convert game-engine axes.
 
-Preferred over `kiln meshpivot` and `kiln meshcenter`.
-
 ```sh
 kiln pivot [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 ```
@@ -1780,11 +1778,14 @@ kiln pivot [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-apply-transforms` |  | bake every drawable node's world transform into mesh vertices and reset node TRS to identity (always enabled, except that a skinned or animated .glb written as .glb keeps its nodes, bones and clips) |
 | `-cursor x,y,z` |  | world-space point x,y,z moved to (0, 0, 0) when -origin cursor is set |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
+| `-fit-axis axis` | `max` | extent axis -fit-size matches: max (the longest), x, y or z |
 | `-fit-height metres` |  | scale uniformly so total Y height equals target metres (> 0) |
+| `-fit-size metres` |  | scale uniformly so the -fit-axis extent equals target metres (> 0); cannot be combined with -fit-height |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-pivot.glb) |
 | `-offset x,y,z` |  | explicit translation x,y,z applied after -origin |
-| `-origin mode` | `bottom-center` | origin mode moved to world (0, 0, 0): bottom-center, center, centroid, top-center, front-bottom, back-bottom, min-corner, keep or cursor |
+| `-origin mode` | `bottom-center` | origin mode moved to world (0, 0, 0): bottom-center, center, centroid, top-center, front-bottom, back-bottom, min-corner, max-corner, keep or cursor |
+| `-origin-y level` |  | replace the height of the -origin point with the level bottom, center or top of the bounds, or keep to leave Y where it is |
 | `-rotate-y degrees` |  | rotate mesh around the Y axis by degrees (e.g. 180 to flip -Z/+Z forward) |
 | `-scale factor` | `1` | uniform scale multiplier factor (> 0) |
 | `-snap-grid step` |  | quantize vertex coordinates to the nearest multiple of step (metres, > 0) and recompute normals |
@@ -6608,8 +6609,6 @@ kiln cyber [flags]
 ## kiln rigcheck
 
 Audit game-engine rig/skinning integrity and optionally auto-repair vertex weights.
-
-Preferred over `kiln meshskincheck`.
 
 ```sh
 kiln rigcheck [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.vox|.ply|.map>
@@ -13449,25 +13448,6 @@ kiln ski [flags]
 | `-style style` | `swiss-timber` | visual style: swiss-timber, modern-alpine, retro-80s, night-powder |
 | `-type preset` | `lift-tower` | ski resort preset: lift-tower, gondola-cabin, ski-rack, chalet-hearth, snow-cannon, trail-signpost, timber-deck, alpine-station |
 | `-width metres` |  | override prop width in metres (0 uses preset default) |
-
-## kiln skinprune
-
-Limit per-vertex bone influences, clean tiny skin weights, quantize and re-normalize a GLB.
-
-Prefer `kiln meshskinfix`: it also repairs out-of-range joints, gives unweighted vertices a fallback joint and sorts influences; use skinprune only to quantize weights or store them as 8- or 16-bit integers.
-
-```sh
-kiln skinprune [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-max-influences N` | `4` | maximum active bone influences per vertex N (1..4) |
-| `-o file` |  | output file (.glb) |
-| `-quantize N` |  | quantize weights to integer steps of 1/N (0 disables, e.g. 255 for 8-bit) |
-| `-threshold threshold` | `0.01` | drop weights below threshold while keeping the strongest bone |
-| `-weight-format format` | `float` | WEIGHTS\_0 storage format: float, or normalized u8 or u16 summing exactly to 255 or 65535 per vertex, which also narrows JOINTS\_0 to u8 when joint indices fit |
 
 ## kiln snap
 
