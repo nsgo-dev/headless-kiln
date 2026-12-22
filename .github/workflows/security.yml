@@ -1,0 +1,49 @@
+name: Security
+
+# Runs govulncheck on apps/kiln and apps/preview: it reports only the known vulnerabilities whose affected functions the code can reach. New advisories appear without any change here, so it runs every Monday an hour before the Release workflow, and on every change to a go.mod or go.sum; it does not run on other pull requests, which a new advisory would otherwise fail for reasons they did not cause.
+
+on:
+  schedule:
+    - cron: "0 2 * * 1"
+  push:
+    branches:
+      - main
+    paths:
+      - "apps/*/go.mod"
+      - "apps/*/go.sum"
+      - .github/workflows/security.yml
+  pull_request:
+    paths:
+      - "apps/*/go.mod"
+      - "apps/*/go.sum"
+      - .github/workflows/security.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  govulncheck:
+    runs-on: ${{ vars.NSGO_TEST_RUNNER && format('{0}--{1}', vars.NSGO_TEST_RUNNER, github.run_id) || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [kiln, preview]
+    defaults:
+      run:
+        working-directory: apps/${{ matrix.module }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: apps/kiln/go.mod
+          cache: false
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
