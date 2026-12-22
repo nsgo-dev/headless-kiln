@@ -4,12 +4,15 @@ import (
 	"bytes"
 	"encoding/json"
 	"go/ast"
+	"go/build"
 	"go/importer"
 	"go/parser"
 	"go/token"
 	"go/types"
 	"math"
+	"os/exec"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/input"
@@ -454,6 +457,14 @@ func TestGoSourceTypeChecks(t *testing.T) {
 		f, err := parser.ParseFile(fset, "rumble.go", src, parser.ParseComments)
 		if err != nil {
 			t.Fatalf("%v\n%s", err, src)
+		}
+		if build.Default.GOROOT == "" {
+			// A test binary built with -trimpath has no GOROOT of its own, so ask the go command for the source importer.
+			out, err := exec.Command("go", "env", "GOROOT").Output()
+			if err != nil {
+				t.Skipf("no GOROOT for the source importer: %v", err)
+			}
+			build.Default.GOROOT = strings.TrimSpace(string(out))
 		}
 		std := importer.ForCompiler(fset, "source", nil)
 		timePkg, err := std.Import("time")
