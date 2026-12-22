@@ -1,0 +1,330 @@
+package blend
+
+import (
+	"math"
+)
+
+// Value is a typed view of one struct in a block: its bytes read through the SDNA struct the file gives it, so fields are found by name rather than by an offset fixed to one Blender version. The zero Value is invalid; every read of it, or of a field it lacks, returns the zero value.
+type Value struct {
+	f     *File
+	block *Block
+	st    *Struct
+	data  []byte
+}
+
+// View returns the first struct of block b; Elems returns all of them.
+func (f *File) View(b *Block) Value {
+	if b == nil {
+		return Value{}
+	}
+	st := f.Struct(b)
+	if st == nil || st.Size == 0 || len(b.Data) < st.Size {
+		return Value{f: f, block: b}
+	}
+	return Value{f: f, block: b, st: st, data: b.Data[:st.Size]}
+}
+
+// Elems returns every struct the block holds, as many as fit in its data.
+func (f *File) Elems(b *Block) []Value {
+	if b == nil {
+		return nil
+	}
+	st := f.Struct(b)
+	if st == nil || st.Size == 0 {
+		return nil
+	}
+	n := len(b.Data) / st.Size
+	out := make([]Value, n)
+	for i := range out {
+		out[i] = Value{f: f, block: b, st: st, data: b.Data[i*st.Size : (i+1)*st.Size]}
+	}
+	return out
+}
+
+// ElemsAs returns every struct named name that fits in block b, laid over its data whatever struct the block's header names, for arrays whose type the pointer to them implies.
+func (f *File) ElemsAs(b *Block, name string) []Value {
+	st := f.SDNA.Lookup(name)
+	if b == nil || st == nil || st.Size == 0 {
+		return nil
+	}
+	if own := f.Struct(b); own == st {
+		return f.Elems(b)
+	}
+	n := len(b.Data) / st.Size
+	out := make([]Value, n)
+	for i := range out {
+		out[i] = Value{f: f, block: b, st: st, data: b.Data[i*st.Size : (i+1)*st.Size]}
+	}
+	return out
+}
+
+// ViewAs returns the struct named name laid over the start of block b, for data written raw whose type the pointer to it implies.
+func (f *File) ViewAs(b *Block, name string) Value {
+	st := f.SDNA.Lookup(name)
+	if b == nil || st == nil || len(b.Data) < st.Size {
+		return Value{}
+	}
+	return Value{f: f, block: b, st: st, data: b.Data[:st.Size]}
+}
+
+// Valid reports whether the value views a struct.
+func (v Value) Valid() bool { return v.st != nil }
+
+// Type is the SDNA struct name of the value, such as Object.
+func (v Value) Type() string {
+	if v.st == nil {
+		return ""
+	}
+	return v.st.Name
+}
+
+// Block is the block the value lies in.
+func (v Value) Block() *Block { return v.block }
+
+// Has reports whether the struct has a field with any of the names.
+func (v Value) Has(names ...string) bool { return v.st.Field(names...) != nil }
+
+func (v Value) field(names []string) *Field {
+	if v.st == nil {
+		return nil
+	}
+	return v.st.Field(names...)
+}
+
+// Int reads the first element of an integer, char or floating field, truncated.
+func (v Value) Int(names ...string) int64 {
+	fd := v.field(names)
+	if fd == nil || fd.Pointer {
+		return 0
+	}
+	_, i := v.f.num(fd.Type, v.data[fd.Offset:fd.Offset+fd.Elem])
+	return i
+}
+
+// Float reads the first element of a numeric field.
+func (v Value) Float(names ...string) float64 {
+	fd := v.field(names)
+	if fd == nil || fd.Pointer {
+		return 0
+	}
+	x, _ := v.f.num(fd.Type, v.data[fd.Offset:fd.Offset+fd.Elem])
+	return x
+}
+
+// Floats reads every element of a numeric array field, such as loc[3] or obmat[4][4] in memory order.
+func (v Value) Floats(names ...string) []float64 {
+	fd := v.field(names)
+	if fd == nil || fd.Pointer {
+		return nil
+	}
+	out := make([]float64, fd.Count())
+	for i := range out {
+		o := fd.Offset + i*fd.Elem
+		out[i], _ = v.f.num(fd.Type, v.data[o:o+fd.Elem])
+	}
+	return out
+}
+
+// String reads a char array field up to its first zero byte.
+func (v Value) String(names ...string) string {
+	fd := v.field(names)
+	if fd == nil || fd.Pointer {
+		return ""
+	}
+	return cString(v.data[fd.Offset : fd.Offset+fd.Size])
+}
+
+func cString(b []byte) string {
+	for i, c := range b {
+		if c == 0 {
+			return string(b[:i])
+		}
+	}
+	return string(b)
+}
+
+// Ptr reads the first pointer of a pointer field.
+func (v Value) Ptr(names ...string) uint64 {
+	fd := v.field(names)
+	if fd == nil || !fd.Pointer {
+		return 0
+	}
+	return v.f.ptr(v.data[fd.Offset:])
+}
+
+// Deref returns the block the pointer field names, nil for a null or dangling pointer. A pointer to an ID (a struct that starts with one) is looked up among the file's IDs first, any other among the data blocks of the value's own ID first.
+func (v Value) Deref(names ...string) *Block {
+	fd := v.field(names)
+	if fd == nil || !fd.Pointer {
+		return nil
+	}
+	p := v.f.ptr(v.data[fd.Offset:])
+	if v.f.isID(fd.Type) {
+		return v.f.ResolveID(p)
+	}
+	return v.f.Resolve(v.block, p)
+}
+
+// Get returns the struct the pointer field names, viewed as the block's own struct or, for raw data, as the field's type.
+func (v Value) Get(names ...string) Value {
+	b := v.Deref(names...)
+	if b == nil {
+		return Value{}
+	}
+	if out := v.f.View(b); out.Valid() {
+		return out
+	}
+	return v.f.ViewAs(b, v.field(names).Type)
+}
+
+// Sub returns an embedded struct field, such as an Object's id, as a value of its own.
+func (v Value) Sub(names ...string) Value {
+	fd := v.field(names)
+	if fd == nil || fd.Pointer {
+		return Value{}
+	}
+	st := v.f.SDNA.Lookup(fd.Type)
+	if st == nil || st.Size > fd.Size {
+		return Value{}
+	}
+	return Value{f: v.f, block: v.block, st: st, data: v.data[fd.Offset : fd.Offset+st.Size]}
+}
+
+// Index returns element i of an embedded struct array field, such as a CustomData's layers when stored inline.
+func (v Value) Index(i int, names ...string) Value {
+	fd := v.field(names)
+	if fd == nil || fd.Pointer || i < 0 || i >= fd.Count() {
+		return Value{}
+	}
+	st := v.f.SDNA.Lookup(fd.Type)
+	if st == nil {
+		return Value{}
+	}
+	o := fd.Offset + i*st.Size
+	return Value{f: v.f, block: v.block, st: st, data: v.data[o : o+st.Size]}
+}
+
+// List returns the structs of the ListBase field, following each one's next pointer from first, as Blender links them: every list element starts with its next and prev pointers, so next is read at the element's start, embedded header struct or not.
+func (v Value) List(names ...string) []Value {
+	lb := v.Sub(names...)
+	if !lb.Valid() {
+		return nil
+	}
+	var out []Value
+	seen := map[*Block]bool{}
+	for b := lb.Deref("first"); b != nil && !seen[b]; {
+		seen[b] = true
+		el := v.f.View(b)
+		if !el.Valid() || len(el.data) < v.f.PointerSize {
+			break
+		}
+		out = append(out, el)
+		b = v.f.Resolve(b, v.f.ptr(el.data))
+	}
+	return out
+}
+
+// IDName returns the name of the ID a value holds, without its two-letter code: Cube for OBCube.
+func (v Value) IDName() string {
+	id := v.Sub("id")
+	if !id.Valid() {
+		return ""
+	}
+	n := id.String("name")
+	if len(n) < 2 {
+		return n
+	}
+	return n[2:]
+}
+
+// Pointers reads block b as an array of pointers, as a Mesh's mat array is written.
+func (f *File) Pointers(b *Block) []uint64 {
+	if b == nil {
+		return nil
+	}
+	n := len(b.Data) / f.PointerSize
+	out := make([]uint64, n)
+	for i := range out {
+		out[i] = f.ptr(b.Data[i*f.PointerSize:])
+	}
+	return out
+}
+
+func (f *File) ptr(b []byte) uint64 {
+	if f.PointerSize == 8 {
+		return f.Order.Uint64(b)
+	}
+	return uint64(f.Order.Uint32(b))
+}
+
+// num reads one number of an SDNA primitive type.
+func (f *File) num(typ string, b []byte) (float64, int64) {
+	o := f.Order
+	switch typ {
+	case "char", "int8_t":
+		v := int64(int8(b[0]))
+		if typ == "char" {
+			v = int64(b[0])
+		}
+		return float64(v), v
+	case "uchar", "uint8_t", "bool":
+		return float64(b[0]), int64(b[0])
+	case "short", "int16_t":
+		v := int64(int16(o.Uint16(b)))
+		return float64(v), v
+	case "ushort", "uint16_t":
+		v := int64(o.Uint16(b))
+		return float64(v), v
+	case "int", "int32_t", "long":
+		if len(b) >= 8 && typ == "long" {
+			v := int64(o.Uint64(b))
+			return float64(v), v
+		}
+		v := int64(int32(o.Uint32(b)))
+		return float64(v), v
+	case "uint", "uint32_t", "ulong":
+		if len(b) >= 8 && typ == "ulong" {
+			v := o.Uint64(b)
+			return float64(v), int64(v)
+		}
+		v := int64(o.Uint32(b))
+		return float64(v), v
+	case "int64_t":
+		v := int64(o.Uint64(b))
+		return float64(v), v
+	case "uint64_t":
+		v := o.Uint64(b)
+		return float64(v), int64(v)
+	case "float":
+		x := float64(math.Float32frombits(o.Uint32(b)))
+		return x, int64(x)
+	case "double":
+		x := math.Float64frombits(o.Uint64(b))
+		return x, int64(x)
+	}
+	return 0, 0
+}
+
+// Float32s reads block b's data as float32s, as raw arrays such as positions are written.
+func (f *File) Float32s(b *Block) []float32 {
+	if b == nil {
+		return nil
+	}
+	out := make([]float32, len(b.Data)/4)
+	for i := range out {
+		out[i] = math.Float32frombits(f.Order.Uint32(b.Data[i*4:]))
+	}
+	return out
+}
+
+// Int32s reads block b's data as int32s.
+func (f *File) Int32s(b *Block) []int32 {
+	if b == nil {
+		return nil
+	}
+	out := make([]int32, len(b.Data)/4)
+	for i := range out {
+		out[i] = int32(f.Order.Uint32(b.Data[i*4:]))
+	}
+	return out
+}

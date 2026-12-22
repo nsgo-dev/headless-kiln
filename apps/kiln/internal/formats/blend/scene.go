@@ -1,0 +1,464 @@
+package blend
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+)
+
+// Scene is what Read takes from a .blend file: the objects of its active scene with their world transforms, meshes, materials and armatures, and what it could not read.
+type Scene struct {
+	// Version is the Blender version that wrote the file, such as 502 for 5.2.
+	Version int
+	// Name is the scene's name.
+	Name string
+	// Objects lists every object of the scene's collections, each after its parent.
+	Objects []*Object
+	// Warnings names what the file holds that Read left out, each with the object or data it belongs to.
+	Warnings []Warning
+}
+
+// Warning is one thing Read left out or approximated.
+type Warning struct {
+	Kind   string
+	Target string
+	Detail string
+}
+
+// Object is one scene object.
+type Object struct {
+	// Name is the object's name without the OB code; DataName its data's name without its code, such as the mesh's.
+	Name     string
+	DataName string
+	// Type is the object's kind: empty, mesh, curve, surface, text, metaball, light, camera, speaker, light_probe, lattice, armature, grease_pencil, curves, point_cloud or volume.
+	Type   string
+	Parent *Object
+	// ParentBone names the bone of the parent armature a bone-parented object follows.
+	ParentBone string
+	// Local is the transform relative to the parent, Blender's parent inverse included; World the object's world transform, in Blender's Z-up frame.
+	Local, World Mat4
+	Mesh         *Mesh
+	Armature     *Armature
+	// Skeleton is the armature object an Armature modifier, or an armature parent of the old skeletal kind, deforms the object's mesh with.
+	Skeleton *Object
+	// Modifiers lists the object's modifiers in stack order, the Armature modifier included.
+	Modifiers []Modifier
+	// VertexGroups names the mesh's vertex groups in index order.
+	VertexGroups []string
+	// Materials holds the material of each slot, the object's own where the slot links to the object, nil for an empty slot.
+	Materials []*Material
+	// Value views the object's struct, for what Read does not take out.
+	Value Value
+}
+
+// Modifier is one modifier of an object.
+type Modifier struct {
+	Name string
+	// Type is the modifier's SDNA struct, such as SubsurfModifierData; Kind the short name kiln reports it by, such as subsurf.
+	Type string
+	Kind string
+	// Viewport and Render say whether the modifier is on in the viewport and in renders.
+	Viewport, Render bool
+	Value            Value
+}
+
+// Mesh is a mesh's geometry as Blender keeps it: positions per vertex, faces as runs of corners, and attributes per vertex, edge, face or corner.
+type Mesh struct {
+	Name      string
+	Positions [][3]float32
+	// FaceOffsets holds the first corner of each face and, last, the corner count; face f's corners are CornerVerts[FaceOffsets[f]:FaceOffsets[f+1]].
+	FaceOffsets []int32
+	CornerVerts []int32
+	// Edges are the vertex pairs of the edges, nil when the file stores none.
+	Edges [][2]int32
+	// SharpEdges marks the edges set sharp, and SharpFaces the faces shaded flat; nil when none are.
+	SharpEdges []bool
+	SharpFaces []bool
+	// MaterialIndex is each face's material slot, nil for all in slot 0.
+	MaterialIndex []int32
+	// UVs are the UV maps, per corner, the active (rendered) one first.
+	UVs []UVMap
+	// Colors are the colour attributes, linear RGBA per vertex or per corner, the active render one first.
+	Colors []ColorAttribute
+	// CustomNormals holds a free custom normal per corner, nil when the mesh has none stored that way; CustomNormalData the custom normals Blender encodes in each corner's fan space, which CornerNormals decodes.
+	CustomNormals    [][3]float32
+	CustomNormalData [][2]int16
+	// AutoSmooth and AutoSmoothAngle are the auto smooth setting of meshes from before Blender 4.1: edges between faces further apart than the angle (radians) are shaded sharp.
+	AutoSmooth      bool
+	AutoSmoothAngle float64
+	// Weights holds each vertex's vertex group weights, nil for a mesh without any.
+	Weights [][]Weight
+	// VertexGroups names the vertex groups of a mesh from Blender 3.0 or later.
+	VertexGroups []string
+	// ShapeKeys are the mesh's shape keys, the reference (basis) key first, each a full set of positions.
+	ShapeKeys []ShapeKey
+	// Materials are the mesh's own material slots.
+	Materials []*Material
+	Value     Value
+}
+
+// UVMap is one UV map, per corner, V up as Blender has it.
+type UVMap struct {
+	Name string
+	Data [][2]float32
+}
+
+// ColorAttribute is one colour attribute; Corner says it is per corner rather than per vertex.
+type ColorAttribute struct {
+	Name   string
+	Corner bool
+	Data   [][4]float32
+}
+
+// Weight is one vertex group's weight on a vertex.
+type Weight struct {
+	Group  int
+	Weight float32
+}
+
+// ShapeKey is one shape key: its positions per vertex, its value and the key it is relative to.
+type ShapeKey struct {
+	Name      string
+	Value     float32
+	Relative  int
+	Mute      bool
+	Positions [][3]float32
+}
+
+// Faces is the mesh's face count.
+func (m *Mesh) Faces() int { return max(0, len(m.FaceOffsets)-1) }
+
+// Face returns face f's corners' range.
+func (m *Mesh) Face(f int) (int, int) { return int(m.FaceOffsets[f]), int(m.FaceOffsets[f+1]) }
+
+// Armature is an armature's bones in rest pose.
+type Armature struct {
+	Name  string
+	Bones []*Bone
+}
+
+// Bone is one bone: its rest transform in armature space (Blender's arm_mat, the bone's Y axis along it from head to tail) and its parent.
+type Bone struct {
+	Name   string
+	Parent *Bone
+	Rest   Mat4
+	Head   [3]float64
+	Tail   [3]float64
+	Length float64
+	// Deform is false for a bone set not to deform.
+	Deform bool
+}
+
+// Read parses a .blend file and takes out its active scene.
+func Read(data []byte) (*Scene, error) {
+	f, err := Parse(data)
+	if err != nil {
+		return nil, err
+	}
+	return f.Scene()
+}
+
+type reader struct {
+	f       *File
+	sc      *Scene
+	objects map[*Block]*Object
+	meshes  map[*Block]*Mesh
+	mats    map[*Block]*Material
+	images  map[*Block]*Image
+	arms    map[*Block]*Armature
+	seen    map[string]bool
+}
+
+func (r *reader) warn(kind, target, format string, args ...any) {
+	w := Warning{Kind: kind, Target: target, Detail: fmt.Sprintf(format, args...)}
+	key := w.Kind + "\x00" + w.Target + "\x00" + w.Detail
+	if r.seen[key] {
+		return
+	}
+	r.seen[key] = true
+	r.sc.Warnings = append(r.sc.Warnings, w)
+}
+
+// keepGLTF ends each warning about data Read leaves out.
+const keepGLTF = "; export glTF from Blender to keep it"
+
+// Scene takes out the file's active scene: the one the file was saved showing, else its first.
+func (f *File) Scene() (*Scene, error) {
+	r := &reader{f: f, sc: &Scene{Version: f.Version}, objects: map[*Block]*Object{}, meshes: map[*Block]*Mesh{}, mats: map[*Block]*Material{}, images: map[*Block]*Image{}, arms: map[*Block]*Armature{}, seen: map[string]bool{}}
+	var scene Value
+	for _, b := range f.BlocksByCode("GLOB") {
+		if s := f.View(b).Get("curscene"); s.Valid() {
+			scene = s
+		}
+	}
+	if !scene.Valid() {
+		if scs := f.BlocksByCode(IDCode("SC")); len(scs) > 0 {
+			scene = f.View(scs[0])
+		}
+	}
+	for _, b := range f.BlocksByCode(IDCode("LI")) {
+		lib := f.View(b)
+		r.warn("linked_library", lib.IDName(), "data linked from %s is not in this file and is left out%s", lib.String("filepath", "name"), keepGLTF)
+	}
+	var obs []*Block
+	if scene.Valid() {
+		r.sc.Name = scene.IDName()
+		seenOb := map[*Block]bool{}
+		seenCol := map[*Block]bool{}
+		var walk func(col Value)
+		walk = func(col Value) {
+			if !col.Valid() || seenCol[col.Block()] {
+				return
+			}
+			seenCol[col.Block()] = true
+			for _, co := range col.List("gobject") {
+				if b := co.Deref("ob"); b != nil && !seenOb[b] {
+					seenOb[b] = true
+					obs = append(obs, b)
+				}
+			}
+			for _, cc := range col.List("children") {
+				walk(cc.Get("collection"))
+			}
+		}
+		walk(scene.Get("master_collection"))
+		// A file from before 2.80 keeps its objects in the scene's bases.
+		for _, base := range scene.List("base") {
+			if b := base.Deref("object"); b != nil && !seenOb[b] {
+				seenOb[b] = true
+				obs = append(obs, b)
+			}
+		}
+	} else {
+		obs = f.BlocksByCode(IDCode("OB"))
+	}
+	for _, b := range obs {
+		r.object(b)
+	}
+	// Order parents before children, keeping file order otherwise.
+	var ordered []*Object
+	placed := map[*Object]bool{}
+	var place func(o *Object)
+	place = func(o *Object) {
+		if placed[o] {
+			return
+		}
+		placed[o] = true
+		if o.Parent != nil {
+			place(o.Parent)
+		}
+		ordered = append(ordered, o)
+	}
+	for _, b := range obs {
+		place(r.objects[b])
+	}
+	r.sc.Objects = ordered
+	for _, o := range ordered {
+		r.world(o, map[*Object]bool{})
+	}
+	return r.sc, nil
+}
+
+// objectTypes names Blender's object types by their number.
+var objectTypes = map[int64]string{0: "empty", 1: "mesh", 2: "curve", 3: "surface", 4: "text", 5: "metaball", 10: "light", 11: "camera", 12: "speaker", 13: "light_probe", 22: "lattice", 25: "armature", 26: "grease_pencil", 27: "curves", 28: "point_cloud", 29: "volume", 30: "grease_pencil"}
+
+func (r *reader) object(b *Block) *Object {
+	if o := r.objects[b]; o != nil {
+		return o
+	}
+	v := r.f.View(b)
+	o := &Object{Name: v.IDName(), Value: v, Local: Identity(), World: Identity()}
+	r.objects[b] = o
+	if v.Sub("id").Ptr("lib") != 0 {
+		r.warn("linked_library", o.Name, "the object is linked from another file and is left out%s", keepGLTF)
+	}
+	t, ok := objectTypes[v.Int("type")]
+	if !ok {
+		t = fmt.Sprintf("type_%d", v.Int("type"))
+	}
+	o.Type = t
+	data := v.Get("data")
+	o.DataName = data.IDName()
+	if p := v.Deref("parent"); p != nil && r.f.View(p).Valid() {
+		o.Parent = r.object(p)
+	}
+	r.local(o, v)
+	for _, md := range v.List("modifiers") {
+		o.Modifiers = append(o.Modifiers, r.modifier(md))
+	}
+	for _, g := range v.List("defbase") {
+		o.VertexGroups = append(o.VertexGroups, g.String("name"))
+	}
+	if read := objectReaders[o.Type]; read != nil {
+		read(r, o, data)
+	} else {
+		r.warn("object_type", o.Name, "a %s object is not imported%s", strings.ReplaceAll(o.Type, "_", " "), keepGLTF)
+	}
+	for _, md := range o.Modifiers {
+		if md.Kind == "armature" && (md.Viewport || md.Render) {
+			if sk := md.Value.Deref("object"); sk != nil {
+				o.Skeleton = r.object(sk)
+			}
+		}
+	}
+	if o.Skeleton == nil && o.Parent != nil && o.Parent.Type == "armature" && v.Int("partype")&15 == parSkel {
+		o.Skeleton = o.Parent
+	}
+	return o
+}
+
+// objectReaders read each object type's data into its Object, by Object.Type: a mesh's geometry and material slots, an armature's bones. An object type without an entry is reported once, named, and imported as an empty node; a follow-up that converts curves, text or metaballs to meshes adds an entry here that sets Object.Mesh.
+var objectReaders = map[string]func(r *reader, o *Object, data Value){
+	"mesh": func(r *reader, o *Object, data Value) {
+		if !data.Valid() {
+			return
+		}
+		o.Mesh = r.mesh(data)
+		if len(o.Mesh.VertexGroups) > 0 {
+			o.VertexGroups = o.Mesh.VertexGroups
+		}
+		o.Materials = r.slots(o.Value, o.Mesh.Materials)
+	},
+	"armature": func(r *reader, o *Object, data Value) {
+		if data.Valid() {
+			o.Armature = r.armature(data)
+		}
+	},
+	"empty": func(r *reader, o *Object, data Value) {
+		if o.Value.Ptr("dup_group", "instance_collection") != 0 && o.Value.Int("transflag")&0x100 != 0 {
+			r.warn("collection_instance", o.Name, "the collection it instances is left out%s", keepGLTF)
+		}
+	},
+}
+
+const (
+	parObject = 0
+	parSkel   = 4
+	parVert1  = 5
+	parVert3  = 6
+	parBone   = 7
+)
+
+// local sets o.Local from the object's location, rotation (in its rotation mode, with the delta transforms) and scale, after its parent inverse.
+func (r *reader) local(o *Object, v Value) {
+	loc, dloc := v.Floats("loc"), v.Floats("dloc")
+	t := [3]float64{at(loc, 0) + at(dloc, 0), at(loc, 1) + at(dloc, 1), at(loc, 2) + at(dloc, 2)}
+	size := v.Floats("scale", "size")
+	if size == nil {
+		size = []float64{1, 1, 1}
+	}
+	dscale := v.Floats("dscale")
+	if dscale == nil {
+		dscale = []float64{1, 1, 1}
+	}
+	s := [3]float64{at(size, 0) * at(dscale, 0), at(size, 1) * at(dscale, 1), at(size, 2) * at(dscale, 2)}
+	var rot, drot rot3
+	switch mode := v.Int("rotmode"); {
+	case mode > 0:
+		rot, drot = eulerRot(v.Floats("rot"), int(mode)), eulerRot(v.Floats("drot"), int(mode))
+	case mode == -1:
+		rot, drot = axisAngleRot(v.Floats("rotAxis"), v.Float("rotAngle")), axisAngleRot(v.Floats("drotAxis"), v.Float("drotAngle"))
+	default:
+		rot, drot = quatRot(v.Floats("quat")), quatRot(v.Floats("dquat"))
+	}
+	o.Local = compose(t, drot.mul(rot), s)
+	if o.Parent != nil {
+		o.Local = mat4From(v.Floats("parentinv")).Mul(o.Local)
+		switch pt := v.Int("partype") & 15; pt {
+		case parObject, parSkel:
+		case parBone:
+			o.ParentBone = v.String("parsubstr")
+		case parVert1, parVert3:
+			r.warn("parent", o.Name, "the object is parented to vertices of %s; it follows the parent object instead", o.Parent.Name)
+		default:
+			r.warn("parent", o.Name, "parent type %d is read as an object parent", pt)
+		}
+	}
+}
+
+// world sets o.World: the parent's world transform (for a bone parent, the bone's at its tail) times o.Local.
+func (r *reader) world(o *Object, busy map[*Object]bool) Mat4 {
+	if o.Parent == nil || busy[o] {
+		o.World = o.Local
+		return o.World
+	}
+	busy[o] = true
+	pw := r.world(o.Parent, busy)
+	if o.ParentBone != "" && o.Parent.Armature != nil {
+		found := false
+		for _, b := range o.Parent.Armature.Bones {
+			if b.Name != o.ParentBone {
+				continue
+			}
+			bm := b.Rest
+			bm[12] += bm[4] * b.Length
+			bm[13] += bm[5] * b.Length
+			bm[14] += bm[6] * b.Length
+			pw = pw.Mul(bm)
+			found = true
+			r.warn("parent", o.Name, "the object follows bone %s in its rest pose", b.Name)
+			break
+		}
+		if !found {
+			r.warn("parent", o.Name, "the parent bone %s is not in %s; the object follows the armature", o.ParentBone, o.Parent.Name)
+		}
+	}
+	o.World = pw.Mul(o.Local)
+	return o.World
+}
+
+// slots resolves each material slot: the object's material where the slot links to the object, the mesh's otherwise.
+func (r *reader) slots(ob Value, meshMats []*Material) []*Material {
+	n := int(ob.Int("totcol"))
+	obMats := r.f.Pointers(ob.Deref("mat"))
+	bits := ob.Deref("matbits")
+	out := make([]*Material, max(n, len(meshMats)))
+	for i := range out {
+		if i < len(meshMats) {
+			out[i] = meshMats[i]
+		}
+		if bits != nil && i < len(bits.Data) && bits.Data[i] != 0 && i < len(obMats) {
+			if b := r.f.ResolveID(obMats[i]); b != nil {
+				out[i] = r.material(r.f.View(b))
+			}
+		}
+	}
+	return out
+}
+
+func (r *reader) modifier(md Value) Modifier {
+	head := md.Sub("modifier")
+	if !head.Valid() {
+		head = md
+	}
+	mode := head.Int("mode")
+	m := Modifier{Name: head.String("name"), Type: md.Type(), Viewport: mode&1 != 0, Render: mode&2 != 0, Value: md}
+	m.Kind = strings.ToLower(strings.TrimSuffix(m.Type, "ModifierData"))
+	return m
+}
+
+func (r *reader) armature(v Value) *Armature {
+	if a := r.arms[v.Block()]; a != nil {
+		return a
+	}
+	a := &Armature{Name: v.IDName()}
+	r.arms[v.Block()] = a
+	var walk func(list []Value, parent *Bone)
+	walk = func(list []Value, parent *Bone) {
+		for _, bv := range list {
+			b := &Bone{Name: bv.String("name"), Parent: parent, Rest: mat4From(bv.Floats("arm_mat")), Length: bv.Float("length"), Deform: bv.Int("flag")&(1<<22) == 0}
+			h, t := bv.Floats("arm_head"), bv.Floats("arm_tail")
+			b.Head = [3]float64{at(h, 0), at(h, 1), at(h, 2)}
+			b.Tail = [3]float64{at(t, 0), at(t, 1), at(t, 2)}
+			a.Bones = append(a.Bones, b)
+			walk(bv.List("childbase"), b)
+		}
+	}
+	walk(v.List("bonebase"), nil)
+	return a
+}
+
+// boneIndex returns the index of the bone named name, -1 if there is none.
+func (a *Armature) boneIndex(name string) int {
+	return slices.IndexFunc(a.Bones, func(b *Bone) bool { return b.Name == name })
+}
