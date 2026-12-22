@@ -10,12 +10,11 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 )
 
-// Mesh Sequence Cache read flags and cache file settings.
+// Mesh Sequence Cache read flags.
 const (
-	seqReadVerts   = 1
-	seqReadFaces   = 2
-	seqReadUVs     = 4
-	seqOverrideFrm = 1
+	seqReadVerts = 1
+	seqReadFaces = 2
+	seqReadUVs   = 4
 )
 
 // MeshSequenceCache is Blender's Mesh Sequence Cache modifier on an Alembic cache: it reads the PolyMesh at the modifier's object path, from the archive the modifier's cache file names, at the sample for the scene's time (the frame less the cache file's frame offset, or its own frame when it overrides the scene's, over the frame rate): the last sample at or before that time. With Faces read the mesh becomes the cache's (its faces' corners turned from Alembic's clockwise order, its UV map read when UVs are, and every other attribute dropped); with Vertices alone only the positions change, which needs as many vertices. Positions turn from Alembic's Y up into Blender's Z up and are scaled by the cache file's scale.
@@ -55,7 +54,7 @@ func MeshSequenceCache(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blen
 		return nil, fmt.Errorf("the cache's object %s is not a polygon mesh", v.String("object_path"))
 	}
 	f := frame(md) - cf.Float("frame_offset")
-	if cf.Int("flag")&seqOverrideFrm != 0 {
+	if cf.Int("override_frame") != 0 {
 		f = cf.Float("frame")
 	}
 	p := geom.Prop("P")
