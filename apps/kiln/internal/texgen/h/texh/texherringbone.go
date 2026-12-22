@@ -128,7 +128,7 @@ func thrrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&out, "out", "", "output `directory` (writes albedo/normal/roughness/ao/height PNGs) or `.png` file prefix (required)")
+	fs.StringVar(&out, "out", "", "output `directory` (writes albedo/normal/roughness/ao/height PNGs) or .png file prefix (required)")
 	fs.StringVar(&style, "style", thrrgDefaultStyle, "herringbone material `style` ("+strings.Join(thrrgStyleNames, ", ")+")")
 	fs.IntVar(&size, "size", thrrgDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", thrrgMinSize, thrrgMaxSize))
 	fs.IntVar(&repeat, "repeat", thrrgDefaultRepeat, fmt.Sprintf("herringbone pattern `repeats` across the tile (%d..%d)", thrrgMinRepeat, thrrgMaxRepeat))

@@ -122,7 +122,7 @@ func tmsglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&out, "out", "", "output `directory` (writes albedo/normal/roughness/ao/height PNGs) or `.png` file prefix (required)")
+	fs.StringVar(&out, "out", "", "output `directory` (writes albedo/normal/roughness/ao/height PNGs) or .png file prefix (required)")
 	fs.StringVar(&style, "style", tmsglDefaultStyle, "glass mosaic `style` ("+strings.Join(tmsglStyleNames, ", ")+")")
 	fs.IntVar(&size, "size", tmsglDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", tmsglMinSize, tmsglMaxSize))
 	fs.IntVar(&repeat, "repeat", tmsglDefaultRepeat, fmt.Sprintf("pattern `repeats` across the tile (%d..%d)", tmsglMinRepeat, tmsglMaxRepeat))

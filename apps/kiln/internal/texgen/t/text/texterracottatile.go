@@ -138,7 +138,7 @@ func ttrctxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&out, "out", "", "output `directory` (writes albedo/normal/roughness/ao/height PNGs) or `.png` file prefix (required)")
+	fs.StringVar(&out, "out", "", "output `directory` (writes albedo/normal/roughness/ao/height PNGs) or .png file prefix (required)")
 	fs.StringVar(&style, "style", ttrctxDefaultStyle, "terracotta tile `style` ("+strings.Join(ttrctxStyleNames, ", ")+")")
 	fs.IntVar(&size, "size", ttrctxDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", ttrctxMinSize, ttrctxMaxSize))
 	fs.IntVar(&repeat, "repeat", ttrctxDefaultRepeat, fmt.Sprintf("terracotta tile `repeats` across the texture (%d..%d)", ttrctxMinRepeat, ttrctxMaxRepeat))

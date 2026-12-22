@@ -126,11 +126,11 @@ func tmcrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON    bool
 	)
 
-	fs.StringVar(&outPrefix, "out", "", "output `directory` or file `prefix` for PBR PNG maps (required)")
+	fs.StringVar(&outPrefix, "out", "", "output `directory` or file prefix for PBR PNG maps (required)")
 	fs.StringVar(&style, "style", tmcrmDefaultStyle, "knotted-cord pattern `style` ("+strings.Join(tmcrmStyles, ", ")+")")
 	fs.IntVar(&size, "size", tmcrmDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tmcrmMinSize, tmcrmMaxSize))
 	fs.IntVar(&repeat, "repeat", tmcrmDefaultRepeat, fmt.Sprintf("lattice or column pattern `repeats` per tile (%d..%d)", tmcrmMinRepeat, tmcrmMaxRepeat))
-	fs.StringVar(&tint, "tint", "", "optional cord `#RRGGBB` hex color or named `tint` (natural, ecru, hemp, terracotta, indigo, olive, charcoal)")
+	fs.StringVar(&tint, "tint", "", "optional cord `#RRGGBB` hex color or named tint (natural, ecru, hemp, terracotta, indigo, olive, charcoal)")
 	fs.Float64Var(&wear, "wear", tmcrmDefaultWear, fmt.Sprintf("fiber fraying, fuzz, and weathering `intensity` (%g..%g)", tmcrmMinWear, tmcrmMaxWear))
 	fs.Int64Var(&seed, "seed", tmcrmDefaultSeed, "deterministic integer `seed` for twist, fiber, and wear variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

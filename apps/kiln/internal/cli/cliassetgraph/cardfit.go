@@ -53,7 +53,7 @@ func defineCardfit(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		perFrame, union, asJSON                      bool
 		unity                                        clikit.UnityPackage
 	)
-	fs.StringVar(&in, "in", "", "input sprite sheet or flipbook `PNG`, or a model `.glb`/`.gltf` of quad cards (required)")
+	fs.StringVar(&in, "in", "", "input `file`: a sprite sheet or flipbook PNG, or a model .glb/.gltf of quad cards (required)")
 	fs.StringVar(&grid, "grid", "", "sheet grid `CxR` of equal frames, named <image>_<index> row by row as Unity's grid slicing names them (default the whole image as one frame)")
 	fs.StringVar(&framesPath, "frames", "", "sprite atlas JSON `file` listing the frames: TexturePacker JSON Hash or Array, as kiln sprite writes, or Kiln's atlas format")
 	fs.IntVar(&verts, "verts", mediasprite.DefaultCardfitVerts, "most polygon `vertices`: 4, 6 or 8 (Unreal's SubUV cutouts take 4 or 8)")

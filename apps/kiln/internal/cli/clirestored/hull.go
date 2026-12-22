@@ -58,7 +58,7 @@ func defineHull(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.StringVar(&axisStr, "axis", "auto", "`axis` of capsule and cylinder colliders: auto (the tightest of X, Y, Z and the principal axis), x, y or z")
 	fs.IntVar(&segments, "segments", 0, fmt.Sprintf("radial `segments` of sphere, capsule and cylinder colliders (%d-%d; 0 keeps an icosphere for spheres and %d for capsules and cylinders)", authormeshchest.MinPhysicsHullSegments, authormeshchest.MaxPhysicsHullSegments, authormeshchest.DefaultPhysicsHullSegments))
 	fs.StringVar(&manifestPath, "manifest", "", "optional output engine-ready collider manifest JSON `file` (e.g. colliders.json)")
-	fs.StringVar(&outPath, "o", "", "output multi-node collider `.glb` `file` (default out/<name>-hull.glb)")
+	fs.StringVar(&outPath, "o", "", "output multi-node collider .glb `file` (default out/<name>-hull.glb)")
 	fs.BoolVar(&jsonOut, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {

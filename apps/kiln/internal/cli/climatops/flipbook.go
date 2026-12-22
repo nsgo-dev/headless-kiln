@@ -61,7 +61,7 @@ func defineFlipbook(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 	fs.IntVar(&cellSize, "cell-size", mediatrimsheet.DefaultFlipbookCellSize, fmt.Sprintf("square cell resolution in `pixels` (%d-%d)", mediatrimsheet.MinFlipbookCellSize, mediatrimsheet.MaxFlipbookCellSize))
 	fs.IntVar(&fps, "fps", mediatrimsheet.DefaultFlipbookFPS, "playback frame rate `N` recorded in metadata (1-240)")
 	fs.Int64Var(&seed, "seed", 0, "deterministic integer `seed` for procedural turbulence and particles")
-	fs.StringVar(&colorHex, "color", "", "optional sRGB hex tint `#rrggbb` or `#rgb` (defaults to effect palette, e.g. #ff6622 for fire)")
+	fs.StringVar(&colorHex, "color", "", "optional sRGB hex tint `#rrggbb` or #rgb (defaults to effect palette, e.g. #ff6622 for fire)")
 	fs.BoolVar(&loop, "loop", false, "seamlessly loop animation across frames (defaults to true for fire/smoke/ripple/magic-ring/caustics, false for explosion/sparks)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

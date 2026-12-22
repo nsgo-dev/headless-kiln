@@ -129,7 +129,7 @@ func tslvpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&styleStr, "style", tslvpStyleSterling, "silver plate `style` ("+strings.Join(tslvpStyles, ", ")+")")
 	fs.IntVar(&size, "size", tslvpDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tslvpMinSize, tslvpMaxSize))
 	fs.IntVar(&repeat, "repeat", tslvpDefaultRepeat, fmt.Sprintf("integer periodic motif `repeat` across the tile (%d..%d)", tslvpMinRepeat, tslvpMaxRepeat))
-	fs.StringVar(&tintStr, "tint", "", "optional `#RRGGBB` or `#RGB` hex color override for the silver alloy")
+	fs.StringVar(&tintStr, "tint", "", "optional `#RRGGBB` or #RGB hex color override for the silver alloy")
 	fs.Float64Var(&wear, "wear", tslvpDefaultWear, fmt.Sprintf("surface handling smudge, patina, and scratch `wear` (%g..%g)", tslvpMinWear, tslvpMaxWear))
 	fs.Int64Var(&seed, "seed", tslvpDefaultSeed, "deterministic integer `seed` for surface variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

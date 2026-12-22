@@ -62,17 +62,17 @@ func defineTerrainTile(a *cliassemble2.App, fs *flag.FlagSet) func([]string) err
 	)
 
 	fs.StringVar(&heightmapPath, "heightmap", "", terrainHeightmapUsage+" (overrides procedural generation)")
-	fs.StringVar(&heightmapRes, "heightmap-res", "", "samples `C` or `CxR` of a -heightmap .r16, .raw or .r32 file that is not square")
+	fs.StringVar(&heightmapRes, "heightmap-res", "", "samples `C` or CxR of a -heightmap .r16, .raw or .r32 file that is not square")
 	fs.StringVar(&preset, "preset", string(sceneterraingen.DefaultTerrainPreset),
 		fmt.Sprintf("procedural terrain `preset`: %s", strings.Join(sceneterraingen.TerrainPresets(), ", ")))
-	fs.StringVar(&sizeStr, "size", strconv.FormatFloat(sceneterraingen.DefaultTerrainTileSize, 'f', -1, 64), "world footprint `W` or `WxD` in metres (e.g. 128 or 256x128)")
+	fs.StringVar(&sizeStr, "size", strconv.FormatFloat(sceneterraingen.DefaultTerrainTileSize, 'f', -1, 64), "world footprint `W` or WxD in metres (e.g. 128 or 256x128)")
 	fs.Float64Var(&height, "height", sceneterraingen.DefaultTerrainTileHeight, "maximum terrain elevation in `metres` (> 0)")
 	fs.Int64Var(&seed, "seed", 0, "deterministic integer `seed` for procedural terrain")
 	fs.Float64Var(&roughness, "roughness", sceneterraingen.DefaultTerrainTileRoughness, "procedural surface `roughness` (fBm persistence) in [0, 1]")
 	fs.IntVar(&octaves, "octaves", sceneterraingen.DefaultTerrainOctaves, fmt.Sprintf("procedural noise octave count `N` (1-%d)", sceneterraingen.MaxTerrainOctaves))
 	fs.Float64Var(&scale, "scale", sceneterraingen.DefaultTerrainScale, "procedural noise frequency `scale` (> 0)")
 	fs.StringVar(&tilesStr, "tiles", fmt.Sprintf("%dx%d", sceneterraingen.DefaultTerrainTileCount, sceneterraingen.DefaultTerrainTileCount),
-		fmt.Sprintf("tile grid dimensions `N` or `NxM` (%d-%d per axis)", sceneterraingen.MinTerrainTileCount, sceneterraingen.MaxTerrainTileCount))
+		fmt.Sprintf("tile grid dimensions `N` or NxM (%d-%d per axis)", sceneterraingen.MinTerrainTileCount, sceneterraingen.MaxTerrainTileCount))
 	fs.IntVar(&tileRes, "tile-res", sceneterraingen.DefaultTerrainTileRes, fmt.Sprintf("grid cells per tile per axis at LOD0 `N` (%d-%d)", sceneterraingen.MinTerrainTileRes, sceneterraingen.MaxTerrainTileRes))
 	fs.IntVar(&lods, "lods", sceneterraingen.DefaultTerrainTileLODs, fmt.Sprintf("halving-resolution LOD count per tile `N` (%d-%d)", sceneterraingen.MinTerrainTileLODs, sceneterraingen.MaxTerrainTileLODs))
 	fs.Float64Var(&skirt, "skirt", sceneterraingen.DefaultTerrainTileSkirt, "downward boundary skirt depth in `metres` (>= 0; 0 disables skirts)")

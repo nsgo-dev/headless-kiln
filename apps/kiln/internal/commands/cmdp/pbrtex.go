@@ -40,7 +40,7 @@ func definePBRTex(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&size, "size", mediasprite.DefaultPBRTileSize, fmt.Sprintf("square texture `pixels` (%d-%d)", mediasprite.MinPBRTileSize, mediasprite.MaxPBRTileSize))
 	fs.IntVar(&scale, "scale", mediasprite.DefaultPBRTileScale, fmt.Sprintf("integer pattern repeat `count` (%d-%d) preserving exact 2D periodicity", mediasprite.MinPBRTileScale, mediasprite.MaxPBRTileScale))
 	fs.Float64Var(&wear, "wear", mediasprite.DefaultPBRTileWear, "weathering, grime and edge-wear `amount` (0..1)")
-	fs.StringVar(&tint, "tint", "", "optional hex RGB albedo tint multiplier (`#RRGGBB` or `#RGB`)")
+	fs.StringVar(&tint, "tint", "", "optional hex RGB albedo tint multiplier (`#RRGGBB` or #RGB)")
 	fs.BoolVar(&directX, "directx", false, "use DirectX (-Y-up) normal map convention instead of OpenGL (+Y-up)")
 	fs.Int64Var(&seed, "seed", mediasprite.DefaultPBRTileSeed, "deterministic RNG `seed`")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for the 7 PNG maps (required)")

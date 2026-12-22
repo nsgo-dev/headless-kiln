@@ -30,10 +30,10 @@ var CollisionCommand = &Command{
 
 func defineCollision(a *App, fs *flag.FlagSet) func(args []string) error {
 	ragdoll := fs.Bool("ragdoll", false, "generate per-bone ragdoll colliders, mass distribution and anatomical joint limits for a rigged character")
-	out := fs.String("o", "", "output `file` (`*.ragdoll.yaml` with `-ragdoll`, or `.glb` with `-mode`)")
-	mass := fs.Float64("mass", collision.DefaultRagdollMass, "total character mass in `kg` for `-ragdoll` segment mass distribution")
-	glbOut := fs.String("glb", "", "optional `.glb` `file` to write with fitted ragdoll bone colliders embedded as collision-only nodes")
-	modeStr := fs.String("mode", "", "collider `mode` for `.glb` export: hull, box, capsule, decompose[:N] or bones[:capsule|box]")
+	out := fs.String("o", "", "output `file` (*.ragdoll.yaml with -ragdoll, or .glb with -mode)")
+	mass := fs.Float64("mass", collision.DefaultRagdollMass, "total character mass in `kg` for -ragdoll segment mass distribution")
+	glbOut := fs.String("glb", "", "optional .glb `file` to write with fitted ragdoll bone colliders embedded as collision-only nodes")
+	modeStr := fs.String("mode", "", "collider `mode` for .glb export: hull, box, capsule, decompose[:N] or bones[:capsule|box]")
 	jsonOut := fs.Bool("json", false, "write a JSON report to stdout")
 	export := fs.String("export", "", "write physics assets of the -ragdoll fit for the `engines` "+strings.Join(authormeshislands.RagdollExportEngines, ", ")+" (comma-separated): a sidecar and script building the engine's ragdoll for Unreal, Unity and Godot, an NSGo Game scene of bodies and joints for nsgo")
 	outDir := fs.String("out-dir", "", "output `directory` for -export")

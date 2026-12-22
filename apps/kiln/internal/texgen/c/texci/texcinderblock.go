@@ -101,7 +101,7 @@ func tcndbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&styleStr, "style", tcndbDefaultStyle, "cinderblock wall `style` ("+strings.Join(tcndbStyles, ", ")+")")
 	fs.IntVar(&size, "size", tcndbDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", tcndbMinSize, tcndbMaxSize))
 	fs.IntVar(&repeat, "repeat", tcndbDefaultRepeat, fmt.Sprintf("running-bond block column `repeats` per tile (%d..%d)", tcndbMinRepeat, tcndbMaxRepeat))
-	fs.StringVar(&tintHex, "tint", "", "optional base concrete or paint `#RRGGBB` hex `color` override")
+	fs.StringVar(&tintHex, "tint", "", "optional base concrete or paint `#RRGGBB` hex color override")
 	fs.Float64Var(&wear, "wear", tcndbDefaultWear, fmt.Sprintf("weathering, scuffing, chipping, and grime `intensity` (%g..%g)", tcndbMinWear, tcndbMaxWear))
 	fs.Int64Var(&seed, "seed", tcndbDefaultSeed, "deterministic integer `seed` for block, pore, and stain variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

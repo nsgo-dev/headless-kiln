@@ -112,7 +112,7 @@ func tprqwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&styleStr, "style", tprqwDefaultStyle, "parquet wood flooring `style` ("+strings.Join(tprqwStyles, ", ")+")")
 	fs.IntVar(&size, "size", tprqwDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tprqwMinSize, tprqwMaxSize))
 	fs.IntVar(&repeat, "repeat", tprqwDefaultRepeat, fmt.Sprintf("parquet pattern `repeats` per tile (%d..%d)", tprqwMinRepeat, tprqwMaxRepeat))
-	fs.StringVar(&tintHex, "tint", "", "optional wood stain `#RRGGBB` hex `color` override")
+	fs.StringVar(&tintHex, "tint", "", "optional wood stain `#RRGGBB` hex color override")
 	fs.Float64Var(&wear, "wear", tprqwDefaultWear, fmt.Sprintf("varnish scuff, patina, and joint wear `intensity` (%g..%g)", tprqwMinWear, tprqwMaxWear))
 	fs.Int64Var(&seed, "seed", tprqwDefaultSeed, "deterministic integer `seed` for wood grain and board variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

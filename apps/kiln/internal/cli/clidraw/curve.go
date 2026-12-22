@@ -99,7 +99,7 @@ func defineCurve(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&metallic, "metallic", 0, "material metallic `factor` in [0, 1]")
 	fs.Float64Var(&roughness, "roughness", scenescatter.DefaultCurveRoughness, "material roughness `factor` in [0, 1]")
 	fs.StringVar(&material, "material", "", "material `name` written to the .glb (default unnamed)")
-	fs.StringVar(&deformPath, "deform", "", "deform an input `.glb`/`.gltf`/`.obj`/`.stl` mesh along the curve instead of sweeping a profile")
+	fs.StringVar(&deformPath, "deform", "", "deform an input .glb/.gltf/.obj/.stl mesh `file` along the curve instead of sweeping a profile")
 	fs.StringVar(&deformAxis, "deform-axis", scenescatter.CurveDeformAxisZ, "source mesh forward `axis` mapped along curve arc length: x, y or z (with -deform)")
 	fs.Float64Var(&deformOffset, "deform-offset", 0, "starting arc-length `offset` in metres along the curve (with -deform)")
 	fs.BoolVar(&stretchToFit, "stretch-to-fit", false, "stretch the deformed mesh or tiled array to span the full curve arc length (with -deform)")

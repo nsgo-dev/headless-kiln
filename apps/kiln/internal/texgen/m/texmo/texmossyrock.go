@@ -147,7 +147,7 @@ func tmsrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&styleStr, "style", tmsrkDefaultStyle, "mossy rock surface `style` ("+strings.Join(tmsrkValidStyles, ", ")+")")
 	fs.IntVar(&size, "size", tmsrkDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tmsrkMinSize, tmsrkMaxSize))
 	fs.IntVar(&repeat, "repeat", tmsrkDefaultRepeat, fmt.Sprintf("macro boulder or masonry `repeats` per tile (%d..%d)", tmsrkMinRepeat, tmsrkMaxRepeat))
-	fs.StringVar(&tint, "tint", "", "optional `#RGB` or `#RRGGBB` hex color tint blended onto albedo")
+	fs.StringVar(&tint, "tint", "", "optional `#RGB` or #RRGGBB hex color tint blended onto albedo")
 	fs.Float64Var(&wear, "wear", tmsrkDefaultWear, "weathering, moss spread, and erosion `wear` factor (0..1; uses style default when omitted)")
 	fs.Int64Var(&seed, "seed", tmsrkDefaultSeed, "deterministic integer `seed`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

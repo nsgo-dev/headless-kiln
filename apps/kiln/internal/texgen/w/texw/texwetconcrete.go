@@ -126,7 +126,7 @@ func twtcnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&styleStr, "style", twtcnDefaultStyle, "wet concrete surface `style` ("+strings.Join(twtcnValidStyles, ", ")+")")
 	fs.IntVar(&size, "size", twtcnDefaultSize, fmt.Sprintf("square output texture `size` in pixels (%d..%d)", twtcnMinSize, twtcnMaxSize))
 	fs.IntVar(&repeat, "repeat", twtcnDefaultRepeat, fmt.Sprintf("concrete slab `repeat` count per tile (%d..%d)", twtcnMinRepeat, twtcnMaxRepeat))
-	fs.StringVar(&tintHex, "tint", "", "optional base concrete `#RRGGBB` hex color `override`")
+	fs.StringVar(&tintHex, "tint", "", "optional base concrete `#RRGGBB` hex color override")
 	fs.Float64Var(&wear, "wear", twtcnDefaultWear, fmt.Sprintf("puddle coverage, wetness contrast, and surface wear `factor` (%g..%g)", twtcnMinWear, twtcnMaxWear))
 	fs.Int64Var(&seed, "seed", twtcnDefaultSeed, "deterministic integer `seed` for slab variation, cracks, and puddles")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

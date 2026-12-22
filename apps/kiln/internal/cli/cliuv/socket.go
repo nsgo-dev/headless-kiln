@@ -54,7 +54,7 @@ func defineSocket(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.StringVar(&autoPreset, "auto", "", "auto-place standard game-engine hardpoints for `preset`: "+strings.Join(authormeshislands.AutoSocketPresets, ", "))
 	fs.BoolVar(&validate, "validate", false, "validate socket empty nodes for duplicate names, non-unit scale, non-normalized rotation and unreachable nodes")
 	fs.StringVar(&manifest, "manifest", "", "export an engine-ready JSON socket manifest to `file`")
-	fs.StringVar(&out, "o", "", "output `.glb` `file` (default out/<name>-sockets.glb when modifying sockets)")
+	fs.StringVar(&out, "o", "", "output .glb `file` (default out/<name>-sockets.glb when modifying sockets)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {

@@ -41,7 +41,7 @@ func tgradDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&typeStr, "type", string(mediatexheight2normal.DefaultTexGradientType), "gradient `type` ("+strings.Join(mediatexheight2normal.ListTexGradientTypes(), ", ")+")")
-	fs.StringVar(&stops, "stops", mediatexheight2normal.DefaultTexGradientStops, "comma-separated `#RRGGBB`, `#RRGGBBAA`, or `pos:#RRGGBB` color ramp stops")
+	fs.StringVar(&stops, "stops", mediatexheight2normal.DefaultTexGradientStops, "comma-separated #RRGGBB, #RRGGBBAA, or pos:#RRGGBB color ramp `stops`")
 	fs.BoolVar(&dither, "dither", false, "apply ordered 4x4 Bayer dithering to reduce 8-bit banding")
 	fs.Float64Var(&angle, "angle", mediatexheight2normal.DefaultTexGradientAngle, "rotation `degrees` around gradient center")
 	fs.Float64Var(&centerX, "center-x", mediatexheight2normal.DefaultTexGradientCenterX, fmt.Sprintf("normalized center `x` coordinate (%g..%g)", mediatexheight2normal.MinTexGradientCenter, mediatexheight2normal.MaxTexGradientCenter))

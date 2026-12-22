@@ -42,7 +42,7 @@ func txfmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&flipV, "flip-v", false, "flip image vertically")
 	fs.IntVar(&rotateDeg, "rotate", 0, "clockwise rotation `degrees` (0, 90, 180 or 270)")
 	fs.StringVar(&tileStr, "tile", "1x1", "tile repeat `NxM` (each 1..16)")
-	fs.StringVar(&padStr, "pad", "", "canvas padding `l,t,r,b` or uniform `N` in pixels (>= 0)")
+	fs.StringVar(&padStr, "pad", "", "canvas padding `l,t,r,b` or uniform N in pixels (>= 0)")
 	fs.StringVar(&padMode, "pad-mode", "transparent", "pad fill `mode` (transparent, clamp, #RRGGBB or #RRGGBBAA)")
 	fs.StringVar(&out, "o", "", "output PNG or JPEG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

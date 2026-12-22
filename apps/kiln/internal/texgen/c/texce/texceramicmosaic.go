@@ -114,7 +114,7 @@ func tcrmcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&styleStr, "style", tcrmcDefaultStyle, "ceramic or tesserae mosaic `style` ("+strings.Join(tcrmcStyles, ", ")+")")
 	fs.IntVar(&size, "size", tcrmcDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tcrmcMinSize, tcrmcMaxSize))
 	fs.IntVar(&repeat, "repeat", tcrmcDefaultRepeat, fmt.Sprintf("mosaic pattern `repeat` count per tile axis (%d..%d)", tcrmcMinRepeat, tcrmcMaxRepeat))
-	fs.StringVar(&tintHex, "tint", "", "optional `#RRGGBB` hex color `tint` override for mosaic glaze or stone")
+	fs.StringVar(&tintHex, "tint", "", "optional `#RRGGBB` hex color tint override for mosaic glaze or stone")
 	fs.Float64Var(&wear, "wear", tcrmcDefaultWear, fmt.Sprintf("aging, crazing, chipping, and grime `wear` (%g..%g)", tcrmcMinWear, tcrmcMaxWear))
 	fs.Int64Var(&seed, "seed", tcrmcDefaultSeed, "deterministic integer `seed` for tile variation and weathering")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

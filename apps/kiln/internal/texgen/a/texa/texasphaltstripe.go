@@ -104,7 +104,7 @@ func taspsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&style, "style", "highway", "road asphalt stripe `style` ("+strings.Join(taspsStyles, ", ")+")")
 	fs.IntVar(&size, "size", taspsDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", taspsMinSize, taspsMaxSize))
 	fs.IntVar(&repeat, "repeat", taspsDefaultRepeat, fmt.Sprintf("lane or stripe pattern `repeats` per tile (%d..%d)", taspsMinRepeat, taspsMaxRepeat))
-	fs.StringVar(&tint, "tint", "", "optional `#RRGGBB` hex `color` override for road marking paint")
+	fs.StringVar(&tint, "tint", "", "optional `#RRGGBB` hex color override for road marking paint")
 	fs.Float64Var(&wear, "wear", taspsDefaultWear, "surface `wear`, paint chipping, tire scuffing, and crack weathering factor (0..1)")
 	fs.Int64Var(&seed, "seed", taspsDefaultSeed, "deterministic integer `seed` for aggregate, cracks, and wear variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

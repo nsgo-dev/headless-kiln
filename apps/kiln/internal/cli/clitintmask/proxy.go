@@ -50,11 +50,11 @@ func defineProxy(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.StringVar(&modeStr, "mode", string(authormeshchest.ProxyModeVHACD), "collider decomposition `mode`: vhacd (recursive BSP/voxel-PCA convex hulls), boxes (compound oriented boxes) or capsules (compound capsules/spheres)")
 	fs.IntVar(&maxHulls, "max-hulls", authormeshchest.DefaultProxyMaxHulls, fmt.Sprintf("maximum number of compound colliders `N` (1-%d)", authormeshchest.MaxProxyHulls))
 	fs.IntVar(&maxHullVerts, "max-hull-verts", authormeshchest.DefaultProxyMaxHullVerts, fmt.Sprintf("maximum vertices per convex hull `N` (%d-%d, 64 for PhysX/Jolt/Bullet compliance)", authormeshchest.MinProxyHullVerts, authormeshchest.MaxProxyHullVerts))
-	fs.Float64Var(&concavity, "concavity", authormeshchest.DefaultProxyConcavity, "stop splitting a part when `(hullVolume - voxelVolume) / hullVolume` drops below `threshold` (0-1)")
+	fs.Float64Var(&concavity, "concavity", authormeshchest.DefaultProxyConcavity, "stop splitting a part when (hullVolume - voxelVolume) / hullVolume drops below `threshold` (0-1)")
 	fs.IntVar(&resolution, "resolution", authormeshchest.DefaultProxyResolution, fmt.Sprintf("voxel grid resolution `N` along the longest bounding axis (%d-%d)", authormeshchest.MinProxyResolution, authormeshchest.MaxProxyResolution))
 	fs.StringVar(&prefix, "prefix", authormeshchest.DefaultProxyPrefix, "node name `prefix` for exported colliders (e.g. UCX -> UCX_<base>_00)")
 	fs.StringVar(&manifestPath, "manifest", "", "optional output collider manifest JSON `file` (e.g. colliders.json)")
-	fs.StringVar(&outPath, "o", "", "output multi-node collider `.glb` `file` (e.g. colliders.glb)")
+	fs.StringVar(&outPath, "o", "", "output multi-node collider .glb `file` (e.g. colliders.glb)")
 	fs.BoolVar(&jsonOut, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {

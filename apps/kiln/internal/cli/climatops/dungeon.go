@@ -103,7 +103,7 @@ func defineDungeon(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&wallThickness, "wall-thickness", scenespline.DefaultDungeonWallThickness, "wall slab and doorway thickness in `metres`")
 	fs.Int64Var(&seed, "seed", scenespline.DefaultDungeonSeed, "deterministic RNG `seed` for procedural generation")
 	fs.BoolVar(&ceiling, "ceiling", false, "generate ceiling slabs over walkable cells")
-	fs.StringVar(&sceneOut, "scene-out", "", "optional `.scene.yaml` file referencing the exported `.glb` with point lights at every L marker")
+	fs.StringVar(&sceneOut, "scene-out", "", "optional .scene.yaml `file` referencing the exported .glb with point lights at every L marker")
 	fs.StringVar(&floorColor, "floor-color", scenespline.DefaultDungeonFloorColor, "floor material base sRGB `#rrggbb` color")
 	fs.StringVar(&wallColor, "wall-color", scenespline.DefaultDungeonWallColor, "wall material base sRGB `#rrggbb` color")
 	fs.StringVar(&trimColor, "trim-color", scenespline.DefaultDungeonTrimColor, "trim material base sRGB `#rrggbb` color")

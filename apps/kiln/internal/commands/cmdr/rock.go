@@ -72,7 +72,7 @@ func defineRock(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		fmt.Sprintf("Voronoi planar fracture facet count `N` (0-%d; omit for preset default)", sceneperf.MaxRockFacets))
 	fs.Float64Var(&roughnessGeo, "roughness-geo", 0, "FBM/ridged geometric roughness `amplitude` (0-1.5; omit for preset default)")
 	fs.Float64Var(&strata, "strata", 0, "horizontal geological strata ledge `strength` (0-2.0; omit for preset default)")
-	fs.StringVar(&scaleStr, "scale", "", "non-uniform proportions `sx,sy,sz` or uniform `s` (omit for preset default)")
+	fs.StringVar(&scaleStr, "scale", "", "non-uniform proportions `sx,sy,sz` or uniform s (omit for preset default)")
 	fs.BoolVar(&flatBottom, "flat-bottom", true, "flatten the base so the rock sits solidly on terrain (defaults false for asteroid unless set)")
 	fs.BoolVar(&mossVColor, "moss-vcolor", true, "bake COLOR_0 vertex colors (R=upward moss/snow slope, G=crevice AO, B=height, A=1)")
 	fs.StringVar(&color, "color", "", "material base sRGB `#rrggbb` color (empty uses preset default)")

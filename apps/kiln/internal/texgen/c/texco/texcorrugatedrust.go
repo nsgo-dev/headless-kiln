@@ -108,7 +108,7 @@ func tcrgrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&style, "style", tcrgrDefaultStyle, "corrugated weathered metal `style` ("+strings.Join(tcrgrStyleNames, ", ")+")")
 	fs.IntVar(&size, "size", tcrgrDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", tcrgrMinSize, tcrgrMaxSize))
 	fs.IntVar(&repeat, "repeat", tcrgrDefaultRepeat, fmt.Sprintf("corrugation tile `repeat` density across the sheet (%d..%d)", tcrgrMinRepeat, tcrgrMaxRepeat))
-	fs.StringVar(&tint, "tint", "", "optional base metal or paint `#RRGGBB` hex `color` override")
+	fs.StringVar(&tint, "tint", "", "optional base metal or paint `#RRGGBB` hex color override")
 	fs.Float64Var(&wear, "wear", tcrgrDefaultWear, fmt.Sprintf("corrosion, flaking, oxidation, and denting `intensity` (%g..%g)", tcrgrMinWear, tcrgrMaxWear))
 	fs.Int64Var(&seed, "seed", tcrgrDefaultSeed, "deterministic integer `seed` for corrosion, spangle, and weathering")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

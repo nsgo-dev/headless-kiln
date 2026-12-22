@@ -73,7 +73,7 @@ func defineVFX(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&radiusTop, "radius-top", 0, "vortex top radius in `metres` (default 1.0)")
 	fs.Float64Var(&twistDeg, "twist-deg", scenevfx.DefaultVFXTwistDeg, "vortex spiral twist angle in `degrees` from bottom to top")
 	fs.BoolVar(&hemi, "hemi", false, "build aura as a ground hemisphere dome (y >= 0) instead of a full sphere shell")
-	fs.StringVar(&color, "color", scenevfx.DefaultVFXColor, "sRGB material base and emissive color `#rrggbb` or `#rrggbbaa`")
+	fs.StringVar(&color, "color", scenevfx.DefaultVFXColor, "sRGB material base and emissive color `#rrggbb` or #rrggbbaa")
 	fs.Float64Var(&emissive, "emissive", scenevfx.DefaultVFXEmissive, "emissive intensity `multiplier` (>= 0)")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

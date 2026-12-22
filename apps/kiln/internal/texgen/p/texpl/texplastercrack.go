@@ -102,7 +102,7 @@ func tplscDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&styleStr, "style", tplscDefaultStyle, "plaster degradation `style` ("+strings.Join(tplscStyles, ", ")+")")
 	fs.IntVar(&size, "size", tplscDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tplscMinSize, tplscMaxSize))
 	fs.IntVar(&repeat, "repeat", tplscDefaultRepeat, fmt.Sprintf("base seamless tile pattern `repeat` frequency (%d..%d)", tplscMinRepeat, tplscMaxRepeat))
-	fs.StringVar(&tintHex, "tint", "", "optional base plaster `#RRGGBB` hex `color` override")
+	fs.StringVar(&tintHex, "tint", "", "optional base plaster `#RRGGBB` hex color override")
 	fs.Float64Var(&wear, "wear", tplscDefaultWear, fmt.Sprintf("cracking, spalling, lath exposure, and mold/damp `intensity` (%g..%g)", tplscMinWear, tplscMaxWear))
 	fs.Int64Var(&seed, "seed", tplscDefaultSeed, "deterministic integer `seed` for cracks, spalling, wood grain, and stains")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

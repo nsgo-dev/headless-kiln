@@ -111,7 +111,7 @@ func trbrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&style, "style", "coin", "rubber flooring `style` ("+strings.Join(trbrgStyles, ", ")+")")
 	fs.IntVar(&size, "size", trbrgDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", trbrgMinSize, trbrgMaxSize))
 	fs.IntVar(&repeat, "repeat", trbrgDefaultRepeat, fmt.Sprintf("pattern `repeats` per tile (%d..%d)", trbrgMinRepeat, trbrgMaxRepeat))
-	fs.StringVar(&tint, "tint", "", "optional `#RRGGBB` or `#RGB` hex base rubber color override")
+	fs.StringVar(&tint, "tint", "", "optional `#RRGGBB` or #RGB hex base rubber color override")
 	fs.Float64Var(&wear, "wear", trbrgDefaultWear, "surface `wear`, scuffing, and dust accumulation factor (0..1)")
 	fs.Int64Var(&seed, "seed", trbrgDefaultSeed, "deterministic integer `seed` for grain, scuff, and dust variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

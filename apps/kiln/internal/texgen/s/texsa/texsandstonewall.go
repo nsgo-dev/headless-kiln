@@ -128,7 +128,7 @@ func tsndwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&styleStr, "style", tsndwDefaultStyle, "sandstone masonry `style` ("+strings.Join(tsndwValidStyles, ", ")+")")
 	fs.IntVar(&size, "size", tsndwDefaultSize, fmt.Sprintf("square output texture `size` in pixels (%d..%d)", tsndwMinSize, tsndwMaxSize))
 	fs.IntVar(&repeat, "repeat", tsndwDefaultRepeat, fmt.Sprintf("masonry course `repeat` factor per tile (%d..%d)", tsndwMinRepeat, tsndwMaxRepeat))
-	fs.StringVar(&tintHex, "tint", "", "optional base sandstone `#RRGGBB` hex color `override`")
+	fs.StringVar(&tintHex, "tint", "", "optional base sandstone `#RRGGBB` hex color override")
 	fs.Float64Var(&wear, "wear", tsndwDefaultWear, fmt.Sprintf("wind erosion, plaster spalling, and mortar recession `factor` (%g..%g)", tsndwMinWear, tsndwMaxWear))
 	fs.Int64Var(&seed, "seed", tsndwDefaultSeed, "deterministic integer `seed` for block layout, strata, and erosion")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

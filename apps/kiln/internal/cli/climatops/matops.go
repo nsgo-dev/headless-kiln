@@ -96,7 +96,7 @@ func defineMatOps(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.Float64Var(&tol, "tol", scenelod.DefaultMaterialMergeTolerance, "merge: per-channel PBR parameter `tolerance` (>= 0)")
 	fs.BoolVar(&joinParts, "join-parts", false, "merge: concatenate compatible static rigid parts sharing a material to reduce draw calls")
 	fs.StringVar(&matchPattern, "match", "", "edit: material slot `name` or glob pattern (such as \"*\" or \"Steel_*\")")
-	fs.StringVar(&colorHex, "color", "", "edit: sRGB base color override `#rrggbb` or `#rrggbbaa`")
+	fs.StringVar(&colorHex, "color", "", "edit: sRGB base color override `#rrggbb` or #rrggbbaa")
 	fs.Float64Var(&roughness, "roughness", -1, "edit: perceptual roughness override in `[0, 1]`")
 	fs.Float64Var(&metallic, "metallic", -1, "edit: metalness override in `[0, 1]`")
 	fs.StringVar(&emissiveHex, "emissive", "", "edit: sRGB emissive color override `#rrggbb`")

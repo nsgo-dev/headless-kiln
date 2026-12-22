@@ -123,7 +123,7 @@ func tandzDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&styleStr, "style", tandzDefaultStyle, "anodized metal `style` (gunmetal, titanium, cobalt)")
 	fs.IntVar(&size, "size", tandzDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", tandzMinSize, tandzMaxSize))
 	fs.IntVar(&repeat, "repeat", tandzDefaultRepeat, fmt.Sprintf("machined panel or rib tiling `repeat` count (%d..%d)", tandzMinRepeat, tandzMaxRepeat))
-	fs.StringVar(&tintHex, "tint", "", "optional `#RRGGBB` hex `color` override for the anodized alloy dye")
+	fs.StringVar(&tintHex, "tint", "", "optional `#RRGGBB` hex color override for the anodized alloy dye")
 	fs.Float64Var(&wear, "wear", tandzDefaultWear, fmt.Sprintf("edge abrasion and micro-scratch `wear` intensity (%g..%g)", tandzMinWear, tandzMaxWear))
 	fs.Int64Var(&seed, "seed", tandzDefaultSeed, "deterministic integer `seed` for grain, scratches, and heat-tint variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

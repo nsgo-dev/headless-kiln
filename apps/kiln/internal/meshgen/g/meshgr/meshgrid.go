@@ -51,7 +51,7 @@ func mgrdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&segsX, "segs-x", defaults.SegsX, "quad subdivisions along X in [1, 512]")
 	fs.IntVar(&segsZ, "segs-z", defaults.SegsZ, "quad subdivisions along Z in [1, 512]")
 	fs.StringVar(&heightmapPath, "heightmap", "", "optional heightmap `file` for vertical displacement: 8/16-bit PNG or JPEG, 16-bit .r16 (Unreal) or .raw (Unity), float .r32, or elevations in metres from SRTM .hgt, Esri ASCII .asc, GeoTIFF .tif or single-channel .exr, whose relief and footprint set -height-scale, -width and -depth unless given")
-	fs.StringVar(&heightmapRes, "heightmap-res", "", "samples `C` or `CxR` of a -heightmap .r16, .raw or .r32 file that is not square")
+	fs.StringVar(&heightmapRes, "heightmap-res", "", "samples `C` or CxR of a -heightmap .r16, .raw or .r32 file that is not square")
 	fs.Float64Var(&heightScale, "height-scale", defaults.HeightScale, "maximum vertical displacement `metres` when -heightmap is set (>= 0)")
 	fs.Float64Var(&baseY, "base-y", defaults.BaseY, "base elevation offset in `metres`")
 	fs.Float64Var(&uvTileU, "uv-tile-u", defaults.UVTileU, "UV repeat count along U (> 0)")

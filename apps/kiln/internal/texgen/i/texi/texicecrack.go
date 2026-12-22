@@ -109,7 +109,7 @@ func ticrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&styleStr, "style", ticrkDefaultStyle, "cracked ice `style` ("+strings.Join(ticrkStyles, ", ")+")")
 	fs.IntVar(&size, "size", ticrkDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", ticrkMinSize, ticrkMaxSize))
 	fs.IntVar(&repeat, "repeat", ticrkDefaultRepeat, fmt.Sprintf("periodic fracture cell `repeat` count per tile (%d..%d)", ticrkMinRepeat, ticrkMaxRepeat))
-	fs.StringVar(&tintHex, "tint", "", "optional `#RRGGBB` hex ice tint `color` override")
+	fs.StringVar(&tintHex, "tint", "", "optional `#RRGGBB` hex ice tint color override")
 	fs.Float64Var(&wear, "wear", ticrkDefaultWear, fmt.Sprintf("fracture weathering, frost, and scratch `intensity` (%g..%g)", ticrkMinWear, ticrkMaxWear))
 	fs.Int64Var(&seed, "seed", ticrkDefaultSeed, "deterministic integer `seed` for fracture and crystal variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

@@ -94,8 +94,8 @@ func mdskoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&height, "height", 0, "desk surface `height` in meters (0 uses style default)")
 	fs.IntVar(&drawers, "drawers", mdskoDefaultDrawers, "pedestal `drawers` per side for executive/detective (1..4)")
 	fs.StringVar(&material, "material", "", "material `preset`: mahogany, walnut, oak, modern-white, or noir-steel (default depends on style)")
-	fs.BoolVar(&lamp, "lamp", true, "include banker or desk `lamp` (defaults to false for standing)")
-	fs.BoolVar(&clutter, "clutter", true, "include desktop `clutter` props (books, folders, phone, mug, keyboard/mouse)")
+	fs.BoolVar(&lamp, "lamp", true, "include banker or desk lamp (defaults to false for standing)")
+	fs.BoolVar(&clutter, "clutter", true, "include desktop clutter props (books, folders, phone, mug, keyboard/mouse)")
 	fs.Int64Var(&seed, "seed", mdskoDefaultSeed, "deterministic PRNG `seed` for subtle prop placement variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

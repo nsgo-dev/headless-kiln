@@ -115,7 +115,7 @@ func tbrbwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&style, "style", tbrbwDefaultStyle, "barbed wire `style` ("+strings.Join(tbrbwStyles, ", ")+")")
 	fs.IntVar(&size, "size", tbrbwDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tbrbwMinSize, tbrbwMaxSize))
 	fs.IntVar(&repeat, "repeat", tbrbwDefaultRepeat, fmt.Sprintf("wire run `repeats` per tile (%d..%d)", tbrbwMinRepeat, tbrbwMaxRepeat))
-	fs.StringVar(&tint, "tint", "", "optional `#RRGGBB` hex `color` override for wire tint")
+	fs.StringVar(&tint, "tint", "", "optional `#RRGGBB` hex color override for wire tint")
 	fs.Float64Var(&wear, "wear", tbrbwDefaultWear, fmt.Sprintf("corrosion, grime, and scratch `wear` intensity (%g..%g)", tbrbwMinWear, tbrbwMaxWear))
 	fs.Int64Var(&seed, "seed", tbrbwDefaultSeed, "deterministic integer `seed` for weathering and variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

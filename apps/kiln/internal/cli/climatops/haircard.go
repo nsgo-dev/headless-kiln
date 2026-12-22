@@ -78,7 +78,7 @@ func defineHairCard(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 	fs.StringVar(&headPath, "head", "", "custom head mesh `file` (.glb/.gltf/.obj/.stl) to conform hair-card roots and drape over (-mode cards)")
 	fs.IntVar(&strands, "strands", scenescatter.DefaultHairCardStrands, fmt.Sprintf("number of hair-card strands `N` (1-%d, -mode cards)", scenescatter.MaxHairCardStrands))
 	fs.Float64Var(&width, "width", 0, "hair-card ribbon width in `metres` (0 scales with head size and style, -mode cards)")
-	fs.Float64Var(&length, "length", 0, fmt.Sprintf("strand length in `metres` for -mode cards (0 uses style default), or outer fur offset in `metres` for -mode fur-shells (0 uses %.2f)", scenescatter.DefaultFurShellLength))
+	fs.Float64Var(&length, "length", 0, fmt.Sprintf("strand length in `metres` for -mode cards (0 uses style default), or outer fur offset in metres for -mode fur-shells (0 uses %.2f)", scenescatter.DefaultFurShellLength))
 	fs.IntVar(&segments, "segments", scenescatter.DefaultHairCardSegments, fmt.Sprintf("lengthwise subdivisions `N` per hair-card strand (%d-%d, -mode cards)", scenescatter.MinHairCardSegments, scenescatter.MaxHairCardSegments))
 	fs.Float64Var(&curl, "curl", 0, "helical wave curl amplitude `factor` (>= 0; omit for style default, -mode cards)")
 	fs.Float64Var(&gravity, "gravity", 0, "gravity droop strength `factor` (omit for style default, -mode cards)")

@@ -113,7 +113,7 @@ func thxmsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&style, "style", thxmsDefaultStyle, "hexagonal mesh `style` ("+strings.Join(thxmsStyles, ", ")+")")
 	fs.IntVar(&size, "size", thxmsDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", thxmsMinSize, thxmsMaxSize))
 	fs.IntVar(&repeat, "repeat", thxmsDefaultRepeat, fmt.Sprintf("hexagonal cell `repeats` across tile (%d..%d)", thxmsMinRepeat, thxmsMaxRepeat))
-	fs.StringVar(&tint, "tint", "", "optional `#RRGGBB` hex color `tint` override")
+	fs.StringVar(&tint, "tint", "", "optional `#RRGGBB` hex color tint override")
 	fs.Float64Var(&wear, "wear", thxmsDefaultWear, fmt.Sprintf("surface wear, scratches, and edge abrasion `intensity` (%g..%g)", thxmsMinWear, thxmsMaxWear))
 	fs.Int64Var(&seed, "seed", thxmsDefaultSeed, "deterministic integer `seed` for grain, wear, and cell variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

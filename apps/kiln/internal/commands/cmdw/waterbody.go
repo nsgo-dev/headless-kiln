@@ -54,7 +54,7 @@ func defineWaterbody(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 	fs.StringVar(&wbType, "type", string(scenewaterbody.DefaultWaterbodyType),
 		fmt.Sprintf("waterbody `type`: %s", strings.Join(scenewaterbody.WaterbodyTypes(), ", ")))
-	fs.StringVar(&pointsStr, "points", "", "semicolon-separated 3D `x,y,z` or 2D `x,z` spline points for river (optional; defaults to a meandering river)")
+	fs.StringVar(&pointsStr, "points", "", "semicolon-separated 3D x,y,z or 2D x,z spline `points` for river (optional; defaults to a meandering river)")
 	fs.Float64Var(&width, "width", scenewaterbody.DefaultWaterbodyWidth, "river or waterfall surface width in `metres` (> 0)")
 	fs.Float64Var(&bankWidth, "bank-width", scenewaterbody.DefaultWaterbodyBankWidth, "river bank width per side in `metres` for -with-bed (>= 0)")
 	fs.Float64Var(&height, "height", scenewaterbody.DefaultWaterbodyHeight, "waterfall drop height in `metres` (> 0)")

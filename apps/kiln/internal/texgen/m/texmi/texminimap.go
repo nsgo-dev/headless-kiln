@@ -38,12 +38,12 @@ func tmmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&inPath, "in", "", "input grayscale heightmap PNG/JPEG `file` (required)")
 	fs.StringVar(&outPath, "out", "", "output 8-bit opaque RGBA PNG minimap `file` (required)")
 	fs.StringVar(&style, "style", defaults.Style, "cartography `style` (topo, parchment, tactical or satellite)")
-	fs.Float64Var(&waterLevel, "water-level", defaults.WaterLevel, "sea-level elevation `threshold` in `[0..1]`")
-	fs.IntVar(&contours, "contours", defaults.Contours, "number of topographic contour `bands` in `[0..64]` (`0` disables)")
-	fs.Float64Var(&hillshade, "hillshade", defaults.Hillshade, "directional sun relief shading `strength` in `[0..1]`")
+	fs.Float64Var(&waterLevel, "water-level", defaults.WaterLevel, "sea-level elevation `threshold` in [0..1]")
+	fs.IntVar(&contours, "contours", defaults.Contours, "number of topographic contour `bands` in [0..64] (0 disables)")
+	fs.Float64Var(&hillshade, "hillshade", defaults.Hillshade, "directional sun relief shading `strength` in [0..1]")
 	fs.Float64Var(&heightScale, "height-scale", defaults.HeightScale, "relief gradient height `scale` (> 0)")
-	fs.Float64Var(&sunAzimuth, "sun-azimuth", defaults.SunAzimuth, "sun light `azimuth` in degrees (`315` = NW)")
-	fs.IntVar(&gridLines, "grid", defaults.GridLines, "tactical map grid `divisions` in `[0..32]` (`0` disables)")
+	fs.Float64Var(&sunAzimuth, "sun-azimuth", defaults.SunAzimuth, "sun light `azimuth` in degrees (315 = NW)")
+	fs.IntVar(&gridLines, "grid", defaults.GridLines, "tactical map grid `divisions` in [0..32] (0 disables)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {

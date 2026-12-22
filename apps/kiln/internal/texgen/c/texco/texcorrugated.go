@@ -143,7 +143,7 @@ func txcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&depth, "depth", txcrDefaultDepth, fmt.Sprintf("corrugation profile relief `depth` (%g..%g)", txcrMinDepth, txcrMaxDepth))
 	fs.Float64Var(&wear, "wear", txcrDefaultWear, fmt.Sprintf("rust, paint chipping, dents, and grime `intensity` (%g..%g)", txcrMinWear, txcrMaxWear))
 	fs.IntVar(&seams, "seams", txcrDefaultSeams, fmt.Sprintf("horizontal sheet overlap `seams` per tile (%d..%d)", txcrMinSeams, txcrMaxSeams))
-	fs.StringVar(&colorHex, "color", "", "optional base paint or metal tint `#RRGGBB` hex `color` override")
+	fs.StringVar(&colorHex, "color", "", "optional base paint or metal tint `#RRGGBB` hex color override")
 	fs.Int64Var(&seed, "seed", txcrDefaultSeed, "deterministic integer `seed` for spangle, rust, and weathering")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

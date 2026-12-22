@@ -52,8 +52,8 @@ func definePortal(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		jsonOut        bool
 	)
 	fs.StringVar(&outPath, "o", "", "output room zones, doorway portals and PVS matrix JSON `file`")
-	fs.StringVar(&occluderPath, "occluder", "", "export greedy-meshed conservative occluder proxy `.glb` `file`")
-	fs.StringVar(&debugMeshPath, "debug-mesh", "", "export translucent color-coded room AABBs and glowing portal quads `.glb` `file`")
+	fs.StringVar(&occluderPath, "occluder", "", "export greedy-meshed conservative occluder proxy .glb `file`")
+	fs.StringVar(&debugMeshPath, "debug-mesh", "", "export translucent color-coded room AABBs and glowing portal quads .glb `file`")
 	fs.Float64Var(&cellSize, "cell-size", scenelighting.DefaultPortalCellSize, "voxelization cell edge size in `metres`")
 	fs.Float64Var(&shrink, "shrink", scenelighting.DefaultPortalShrink, "conservative inward erosion margin for the occluder proxy in `metres`")
 	fs.Float64Var(&minPortalWidth, "min-portal-width", scenelighting.DefaultPortalMinWidth, "minimum doorway/portal opening width in `metres`")

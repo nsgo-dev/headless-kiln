@@ -191,7 +191,7 @@ func defineUV(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&copyUVStr, "copy-uv", "", "copy UV channel `src:dst` (0:1 or 1:0)")
 	fs.BoolVar(&swapUV, "swap-uv", false, "swap UV0 (TEXCOORD_0) and UV1 (TEXCOORD_1) and regenerate tangents for the new UV0")
 	fs.BoolVar(&dropUV2, "drop-uv2", false, "strip TEXCOORD_1 (UV2s) from meshes to save VRAM")
-	fs.IntVar(&channel, "channel", 0, "UV channel to audit and render (`0` = TEXCOORD_0, `1` = TEXCOORD_1)")
+	fs.IntVar(&channel, "channel", 0, "UV `channel` to audit and render (0 = TEXCOORD_0, 1 = TEXCOORD_1)")
 	fs.BoolVar(&auditUV2, "audit-uv2", false, "audit TEXCOORD_1 (UV2s) lightmap readiness (shorthand for -channel 1)")
 	fs.BoolVar(&stretchFlag, "stretch", false, "render stretch heatmap PNG (shorthand for -heatmap stretch)")
 	fs.StringVar(&heatmap, "heatmap", "coverage", "UV PNG visualization `mode`: coverage or stretch")

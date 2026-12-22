@@ -108,7 +108,7 @@ func tpntcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&styleStr, "style", tpntcDefaultStyle, "chipped paint surface `style` (industrial, wood, military)")
 	fs.IntVar(&size, "size", tpntcDefaultSize, fmt.Sprintf("square texture resolution `pixels` (%d..%d)", tpntcMinSize, tpntcMaxSize))
 	fs.IntVar(&repeat, "repeat", tpntcDefaultRepeat, fmt.Sprintf("periodic pattern `repeat` count per tile (%d..%d)", tpntcMinRepeat, tpntcMaxRepeat))
-	fs.StringVar(&tintHex, "tint", "", "optional `#RRGGBB` hex `color` override for the top paint coat")
+	fs.StringVar(&tintHex, "tint", "", "optional `#RRGGBB` hex color override for the top paint coat")
 	fs.Float64Var(&wear, "wear", tpntcDefaultWear, fmt.Sprintf("peeling, chipping, and weathering `intensity` (%g..%g)", tpntcMinWear, tpntcMaxWear))
 	fs.Int64Var(&seed, "seed", tpntcDefaultSeed, "deterministic integer `seed` for flake pattern, grain, and corrosion")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

@@ -39,7 +39,7 @@ func mtrnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&translateStr, "translate", "0,0,0", "translation `x,y,z` applied after scale and rotation")
 	fs.StringVar(&rotateStr, "rotate", "0,0,0", "XYZ Euler rotation `rx,ry,rz` in degrees")
-	fs.StringVar(&scaleStr, "scale", "1,1,1", "uniform `s` or per-axis `sx,sy,sz` scale (non-zero on all axes)")
+	fs.StringVar(&scaleStr, "scale", "1,1,1", "uniform `s` or per-axis sx,sy,sz scale (non-zero on all axes)")
 	fs.StringVar(&axisStr, "axis-convert", "none", "coordinate-system or cardinal-turn `preset` applied before -scale and -rotate: none, z-up-to-y-up, y-up-to-z-up, flip-z, flip-front (180 degrees about Y), quarter-y (+90) or neg-quarter-y (-90)")
 	fs.StringVar(&unitsStr, "units", "none", "physical unit `preset`: none, cm-to-m, mm-to-m, m-to-cm, m-to-mm, inch-to-m or ft-to-m")
 	fs.StringVar(&pivotStr, "pivot", authormeshuvcopy.MeshTransformPivotOrigin, "`point` the units, axis conversion, scale and rotation keep fixed: origin, or the center or bottom-center of the bounding box before the transform")

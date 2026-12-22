@@ -121,7 +121,7 @@ func tbrkhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&styleStr, "style", tbrkhDefaultStyle, "herringbone brick paver `style` ("+strings.Join(tbrkhStyles, ", ")+")")
 	fs.IntVar(&size, "size", tbrkhDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tbrkhMinSize, tbrkhMaxSize))
 	fs.IntVar(&repeat, "repeat", tbrkhDefaultRepeat, fmt.Sprintf("periodic herringbone `repeat` count per tile (%d..%d)", tbrkhMinRepeat, tbrkhMaxRepeat))
-	fs.StringVar(&tintHex, "tint", "", "optional base brick `#RRGGBB` hex color `tint` override")
+	fs.StringVar(&tintHex, "tint", "", "optional base brick `#RRGGBB` hex color tint override")
 	fs.Float64Var(&wear, "wear", tbrkhDefaultWear, fmt.Sprintf("weathering, edge chipping, and joint sand/grime `wear` (%g..%g)", tbrkhMinWear, tbrkhMaxWear))
 	fs.Int64Var(&seed, "seed", tbrkhDefaultSeed, "deterministic integer `seed` for brick firing, chipping, and mortar variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
