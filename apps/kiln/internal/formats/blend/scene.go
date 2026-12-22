@@ -105,6 +105,10 @@ type Modifier struct {
 	// Objects holds the objects the modifier names by field, such as a mirror's mirror_ob, with their world transforms.
 	Objects map[string]*Object
 	Value   Value
+	// Scene is the scene the modifier is read in, whose current frame and frame rate a modifier that changes over time, such as Build or Mesh Cache, is evaluated at.
+	Scene *Scene
+	// Open reads a file the modifier names, such as a mesh cache, by its path as Blender saved it, // standing for the directory of the .blend it is in; nil when Options.Open is.
+	Open func(path string) ([]byte, error)
 }
 
 // Mesh is a mesh's geometry as Blender keeps it: positions per vertex, faces as runs of corners, and attributes per vertex, edge, face or corner.
@@ -696,6 +700,10 @@ func (r *reader) modifier(md Value) Modifier {
 	mode := head.Int("mode")
 	m := Modifier{Name: head.String("name"), Type: md.Type(), Viewport: mode&1 != 0, Render: mode&2 != 0, Value: md}
 	m.Kind = strings.ToLower(strings.TrimSuffix(m.Type, "ModifierData"))
+	m.Scene = r.sc
+	if open, f := r.open, md.f; open != nil {
+		m.Open = func(p string) ([]byte, error) { return open(f.mainPath(p)) }
+	}
 	if st := r.f.SDNA.Lookup(m.Type); st != nil {
 		for _, fd := range st.Fields {
 			if fd.Type != "Object" || !fd.Pointer {
