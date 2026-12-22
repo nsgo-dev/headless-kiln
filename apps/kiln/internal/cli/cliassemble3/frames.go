@@ -235,6 +235,11 @@ func defineFrames(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				defer hw.Close()
 			}
 			c.PinDevice(info)
+			closeDenoiser, err := climesh.OpenDenoiser(c, o.Denoises())
+			if err != nil {
+				return err
+			}
+			defer closeDenoiser()
 		} else if o.Fast {
 			m.Renderer = "fast"
 			m.MSAA = 1
@@ -253,6 +258,7 @@ func defineFrames(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			defer sess.Close()
 		}
 		m.SetDevice(c.Pinned.Device, c.Pinned.Backend, c.Pinned.Adapter, c.Pinned.Fallback)
+		m.DenoiseDevice = c.DenoiseDevice
 		a.WarnDevice(*c.Pinned)
 		build := replicaBuilder(scenePath, c, o, in.Sc, climesh.SceneOverrides(o))
 		pool := climesh.NewSubframePool(build)

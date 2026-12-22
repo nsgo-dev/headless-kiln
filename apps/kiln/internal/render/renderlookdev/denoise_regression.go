@@ -32,9 +32,11 @@ func RegressionFilterRadiance(b *scenemodel.Built, src, posBuf, normBuf []math3d
 	copy(guideIn, src)
 	guide := AtrousFilterRadiance(b, guideIn, posBuf, normBuf, objBuf, w, h)
 	guideLog := make([]float64, nPix)
-	for i, c := range guide {
-		guideLog[i] = logLuma(c)
-	}
+	parallelRows(h, func(y0, y1 int) {
+		for i := y0 * w; i < y1*w; i++ {
+			guideLog[i] = logLuma(guide[i])
+		}
+	})
 	// The colour weight's width follows the noise left in the guide, measured the way the À-Trous filter measures its input's, with a floor so a clean guide still lets a fit span gentle gradients.
 	sigma := math.Max(logLumaNoise(guide, objBuf, normBuf, w, h)*4, regressionColorSigmaFloor)
 	invTwoSigC := 1 / (2 * sigma * sigma)

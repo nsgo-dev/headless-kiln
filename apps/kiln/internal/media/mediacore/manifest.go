@@ -85,6 +85,8 @@ type Manifest struct {
 	DeviceFallback string `json:"deviceFallback,omitempty"`
 	GOARCH         string `json:"goarch"`
 	GoVersion      string `json:"goVersion"`
+	// DenoiseDevice is where -denoise filtered each path-traced frame, cpu or gpu.
+	DenoiseDevice string `json:"denoiseDevice,omitempty"`
 	// Rendered lists the frames actually rendered, in frame order; with -range or -only it is a subset of 1..Frames.
 	Rendered []ManifestFrame `json:"rendered"`
 	// GIF, ContactSheet and MP4 are the file names of those outputs in the frames directory, empty when not written.

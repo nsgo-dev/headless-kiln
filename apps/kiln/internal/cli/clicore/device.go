@@ -23,6 +23,8 @@ type DeviceDoc struct {
 	DeviceAdapter string `json:"deviceAdapter,omitempty"`
 	// DeviceFallback says why a -device gpu or auto render ran on the cpu.
 	DeviceFallback string `json:"deviceFallback,omitempty"`
+	// DenoiseDevice is where -denoise filtered the path-traced image, cpu or gpu.
+	DenoiseDevice string `json:"denoiseDevice,omitempty"`
 }
 
 func DeviceDocOf(info rendercore.DeviceInfo) DeviceDoc {

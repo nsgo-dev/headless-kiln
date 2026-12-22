@@ -4,6 +4,7 @@ import (
 	"image"
 	"math"
 	"slices"
+	"sync"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d/lightbake"
@@ -11,10 +12,16 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// DenoiseCameraImage applies the deterministic denoise filter to linear HDR path-traced radiance ci, guided by exact float32 world-position, world-normal and object-ID G-buffers.
+// DenoiseCameraImage applies the deterministic denoise filter to linear HDR path-traced radiance ci on the CPU, guided by exact float32 world-position, world-normal and object-ID G-buffers.
 func DenoiseCameraImage(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH int, region image.Rectangle, ci *lightbake.CameraImage, filter DenoiseFilter) *lightbake.CameraImage {
+	out, _ := DenoiseCameraImageOn(nil, b, cam, fullW, fullH, region, ci, filter)
+	return out
+}
+
+// DenoiseCameraImageOn is DenoiseCameraImage on g, or on the CPU when g is nil, which never fails.
+func DenoiseCameraImageOn(g *DenoiseGPU, b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH int, region image.Rectangle, ci *lightbake.CameraImage, filter DenoiseFilter) (*lightbake.CameraImage, error) {
 	if ci == nil || ci.Width <= 0 || ci.Height <= 0 || len(ci.Pix) != ci.Width*ci.Height {
-		return ci
+		return ci, nil
 	}
 	if region.Empty() {
 		region = image.Rect(0, 0, fullW, fullH)
@@ -25,8 +32,11 @@ func DenoiseCameraImage(b *scenemodel.Built, cam *scene3d.Camera, fullW, fullH i
 	// Copy input radiance, since the filters may overwrite it.
 	src := make([]math3d.Vec3, w*h)
 	copy(src, ci.Pix)
-	filtered := FilterRadiance(filter, b, src, posBuf, normBuf, objBuf, w, h)
-	return &lightbake.CameraImage{Width: w, Height: h, Pix: filtered}
+	filtered, err := FilterRadianceOn(g, filter, b, src, posBuf, normBuf, objBuf, w, h)
+	if err != nil {
+		return nil, err
+	}
+	return &lightbake.CameraImage{Width: w, Height: h, Pix: filtered}, nil
 }
 
 // denoiseGBuffer rasterizes the exact float32 world-position, world-normal and object-ID (drawable index + 1, 0 for background) buffers of the w x h region of a fullW x fullH view through cam.
@@ -231,51 +241,58 @@ func denoisePosScale(b *scenemodel.Built) float64 {
 // clampFireflies returns a copy of src in which every object pixel more than 3x brighter (in luminance) than the average of its same-object 3x3 neighbours, of which it needs at least 4, is scaled down to that bound.
 func clampFireflies(src []math3d.Vec3, objBuf []uint32, w, h int) []math3d.Vec3 {
 	dst := make([]math3d.Vec3, w*h)
-	for y := range h {
-		for x := range w {
-			idx := y*w + x
-			c := src[idx]
-			if objBuf[idx] == 0 {
-				dst[idx] = c
+	parallelRows(h, func(y0, y1 int) {
+		for y := y0; y < y1; y++ {
+			clampFireflyRow(src, dst, objBuf, w, h, y)
+		}
+	})
+	return dst
+}
+
+// clampFireflyRow clamps the pixels of row y of src into dst.
+func clampFireflyRow(src, dst []math3d.Vec3, objBuf []uint32, w, h, y int) {
+	for x := range w {
+		idx := y*w + x
+		c := src[idx]
+		if objBuf[idx] == 0 {
+			dst[idx] = c
+			continue
+		}
+		// Clamp extreme single-pixel spikes > 3x neighborhood average of same-object pixels.
+		var sumL float64
+		var cnt int
+		for dy := -1; dy <= 1; dy++ {
+			ny := y + dy
+			if ny < 0 || ny >= h {
 				continue
 			}
-			// Clamp extreme single-pixel spikes > 3x neighborhood average of same-object pixels.
-			var sumL float64
-			var cnt int
-			for dy := -1; dy <= 1; dy++ {
-				ny := y + dy
-				if ny < 0 || ny >= h {
+			for dx := -1; dx <= 1; dx++ {
+				if dx == 0 && dy == 0 {
 					continue
 				}
-				for dx := -1; dx <= 1; dx++ {
-					if dx == 0 && dy == 0 {
-						continue
-					}
-					nx := x + dx
-					if nx < 0 || nx >= w {
-						continue
-					}
-					nIdx := ny*w + nx
-					if objBuf[nIdx] != objBuf[idx] {
-						continue
-					}
-					sumL += Vec3Luma(src[nIdx])
-					cnt++
+				nx := x + dx
+				if nx < 0 || nx >= w {
+					continue
 				}
-			}
-			l := Vec3Luma(c)
-			if cnt >= 4 {
-				avg := sumL / float64(cnt)
-				capL := math.Max(avg*3.0, 0.25)
-				if l > capL && l > 1e-6 {
-					scale := float32(capL / l)
-					c = c.Scale(scale)
+				nIdx := ny*w + nx
+				if objBuf[nIdx] != objBuf[idx] {
+					continue
 				}
+				sumL += Vec3Luma(src[nIdx])
+				cnt++
 			}
-			dst[idx] = c
 		}
+		l := Vec3Luma(c)
+		if cnt >= 4 {
+			avg := sumL / float64(cnt)
+			capL := math.Max(avg*3.0, 0.25)
+			if l > capL && l > 1e-6 {
+				scale := float32(capL / l)
+				c = c.Scale(scale)
+			}
+		}
+		dst[idx] = c
 	}
-	return dst
 }
 
 // logLuma is the natural log of c's luminance, floored so black pixels compare as a finite, very dark value.
@@ -285,63 +302,114 @@ func logLuma(c math3d.Vec3) float64 {
 
 // logLumaNoise estimates the per-pixel noise of img as a standard deviation of log luminance: the median absolute difference between horizontally and vertically adjacent pixels on the same object facing the same way, scaled to a Gaussian sigma. Real edges inside a surface, such as shadow boundaries, are a small fraction of those pairs, so the median measures the sampling noise rather than the edges.
 func logLumaNoise(img []math3d.Vec3, objBuf []uint32, normBuf []math3d.Vec3, w, h int) float64 {
-	diffs := make([]float64, 0, 2*w*h)
-	pair := func(a, b int) {
-		if objBuf[a] == 0 || objBuf[a] != objBuf[b] || normBuf[a].Dot(normBuf[b]) < 0.99 {
-			return
-		}
-		diffs = append(diffs, math.Abs(logLuma(img[a])-logLuma(img[b])))
-	}
-	for y := range h {
-		for x := range w {
-			i := y*w + x
-			if x+1 < w {
-				pair(i, i+1)
+	// Each band of rows collects its own pairs; only their median matters, which does not depend on their order.
+	var mu sync.Mutex
+	var bands [][]float64
+	parallelRows(h, func(y0, y1 int) {
+		var diffs []float64
+		pair := func(a, b int) {
+			if objBuf[a] == 0 || objBuf[a] != objBuf[b] || normBuf[a].Dot(normBuf[b]) < 0.99 {
+				return
 			}
-			if y+1 < h {
-				pair(i, i+w)
+			diffs = append(diffs, math.Abs(logLuma(img[a])-logLuma(img[b])))
+		}
+		for y := y0; y < y1; y++ {
+			for x := range w {
+				i := y*w + x
+				if x+1 < w {
+					pair(i, i+1)
+				}
+				if y+1 < h {
+					pair(i, i+w)
+				}
 			}
 		}
-	}
+		mu.Lock()
+		bands = append(bands, diffs)
+		mu.Unlock()
+	})
+	diffs := slices.Concat(bands...)
 	if len(diffs) == 0 {
 		return 0
 	}
-	slices.Sort(diffs)
 	// The difference of two independent Gaussian samples has sigma*sqrt(2), and its median absolute value is 0.6745 times that.
-	return diffs[len(diffs)/2] / (0.6745 * math.Sqrt2)
+	return selectNth(diffs, len(diffs)/2) / (0.6745 * math.Sqrt2)
 }
 
 // logLumaGuide returns each pixel's log luminance, or with median set the median over its 3x3 neighbours on the same object facing the same way.
 func logLumaGuide(img []math3d.Vec3, objBuf []uint32, normBuf []math3d.Vec3, w, h int, median bool) []float64 {
 	out := make([]float64, w*h)
-	var win [9]float64
-	for y := range h {
-		for x := range w {
-			i := y*w + x
-			if !median || objBuf[i] == 0 {
-				out[i] = logLuma(img[i])
-				continue
-			}
-			n := 0
-			for dy := -1; dy <= 1; dy++ {
-				for dx := -1; dx <= 1; dx++ {
-					nx, ny := x+dx, y+dy
-					if nx < 0 || ny < 0 || nx >= w || ny >= h {
-						continue
-					}
-					j := ny*w + nx
-					if objBuf[j] != objBuf[i] || normBuf[j].Dot(normBuf[i]) < 0.99 {
-						continue
-					}
-					win[n] = logLuma(img[j])
-					n++
+	parallelRows(h, func(y0, y1 int) {
+		var win [9]float64
+		for y := y0; y < y1; y++ {
+			for x := range w {
+				i := y*w + x
+				if !median || objBuf[i] == 0 {
+					out[i] = logLuma(img[i])
+					continue
 				}
+				n := 0
+				for dy := -1; dy <= 1; dy++ {
+					for dx := -1; dx <= 1; dx++ {
+						nx, ny := x+dx, y+dy
+						if nx < 0 || ny < 0 || nx >= w || ny >= h {
+							continue
+						}
+						j := ny*w + nx
+						if objBuf[j] != objBuf[i] || normBuf[j].Dot(normBuf[i]) < 0.99 {
+							continue
+						}
+						win[n] = logLuma(img[j])
+						n++
+					}
+				}
+				slices.Sort(win[:n])
+				out[i] = win[n/2]
 			}
-			slices.Sort(win[:n])
-			out[i] = win[n/2]
+		}
+	})
+	return out
+}
+
+// selectNth returns the value a sorted copy of v would hold at index k, reordering v in place: a quickselect with median-of-three pivots, linear on average.
+func selectNth(v []float64, k int) float64 {
+	lo, hi := 0, len(v)-1
+	for lo < hi {
+		mid := lo + (hi-lo)/2
+		if v[mid] < v[lo] {
+			v[mid], v[lo] = v[lo], v[mid]
+		}
+		if v[hi] < v[lo] {
+			v[hi], v[lo] = v[lo], v[hi]
+		}
+		if v[hi] < v[mid] {
+			v[hi], v[mid] = v[mid], v[hi]
+		}
+		pivot := v[mid]
+		i, j := lo, hi
+		for i <= j {
+			for v[i] < pivot {
+				i++
+			}
+			for pivot < v[j] {
+				j--
+			}
+			if i <= j {
+				v[i], v[j] = v[j], v[i]
+				i++
+				j--
+			}
+		}
+		switch {
+		case k <= j:
+			hi = j
+		case k >= i:
+			lo = i
+		default:
+			return v[k]
 		}
 	}
-	return out
+	return v[k]
 }
 
 func Vec3Luma(c math3d.Vec3) float64 {

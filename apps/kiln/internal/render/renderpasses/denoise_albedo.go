@@ -10,7 +10,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// DenoiseCameraImageWithOptions denoises linear HDR path-traced radiance ci according to opts. When opts.AlbedoDemodulation is false, it matches DenoiseCameraImage with opts.Filter exactly.
+// DenoiseCameraImageWithOptions denoises linear HDR path-traced radiance ci according to opts. When opts.AlbedoDemodulation is false, it matches DenoiseCameraImageOn with opts.GPU and opts.Filter exactly. Only the GPU filter fails.
 func DenoiseCameraImageWithOptions(
 	b *scenemodel.Built,
 	cam *scene3d.Camera,
@@ -18,12 +18,12 @@ func DenoiseCameraImageWithOptions(
 	region image.Rectangle,
 	ci *lightbake.CameraImage,
 	opts renderlookdev.DenoiseOptions,
-) *lightbake.CameraImage {
+) (*lightbake.CameraImage, error) {
 	if !opts.AlbedoDemodulation {
-		return renderlookdev.DenoiseCameraImage(b, cam, fullW, fullH, region, ci, opts.Filter)
+		return renderlookdev.DenoiseCameraImageOn(opts.GPU, b, cam, fullW, fullH, region, ci, opts.Filter)
 	}
 	if ci == nil || ci.Width <= 0 || ci.Height <= 0 || len(ci.Pix) != ci.Width*ci.Height {
-		return ci
+		return ci, nil
 	}
 	if region.Empty() {
 		region = image.Rect(0, 0, fullW, fullH)
@@ -35,7 +35,7 @@ func DenoiseCameraImageWithOptions(
 
 	gb := RenderGBuffer(b, cam, fullW, fullH, region)
 	if gb == nil || gb.W != ci.Width || gb.H != ci.Height {
-		return renderlookdev.DenoiseCameraImage(b, cam, fullW, fullH, region, ci, opts.Filter)
+		return renderlookdev.DenoiseCameraImageOn(opts.GPU, b, cam, fullW, fullH, region, ci, opts.Filter)
 	}
 
 	w, h := ci.Width, ci.Height
@@ -62,7 +62,10 @@ func DenoiseCameraImageWithOptions(
 		}
 	}
 
-	filtered := renderlookdev.FilterRadiance(opts.Filter, b, irrad, gb.Pos, gb.Normal, gb.ObjID, w, h)
+	filtered, err := renderlookdev.FilterRadianceOn(opts.GPU, opts.Filter, b, irrad, gb.Pos, gb.Normal, gb.ObjID, w, h)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]math3d.Vec3, nPix)
 	for i := range nPix {
 		if gb.ObjID[i] == 0 {
@@ -77,5 +80,5 @@ func DenoiseCameraImageWithOptions(
 			Z: f.Z * d.Z,
 		}
 	}
-	return &lightbake.CameraImage{Width: w, Height: h, Pix: out}
+	return &lightbake.CameraImage{Width: w, Height: h, Pix: out}, nil
 }

@@ -202,8 +202,14 @@ func defineRender(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				defer hw.Close()
 			}
 			c.PinDevice(info)
+			closeDenoiser, err := climesh.OpenDenoiser(c, o.Denoises())
+			if err != nil {
+				return err
+			}
+			defer closeDenoiser()
 		}
 		doc.DeviceDoc = clicore.DeviceDocOf(*c.Pinned)
+		doc.DenoiseDevice = c.DenoiseDevice
 		a.WarnDevice(*c.Pinned)
 		warnedFOV := false
 		var (

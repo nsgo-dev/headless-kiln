@@ -64,7 +64,7 @@ func TestDenoiseAlbedoPreservesCheckerboardTexture(t *testing.T) {
 
 	// 1. Legacy DenoiseCameraImage and AlbedoDemodulation=false must be bit-exact identical.
 	rawA := renderlookdev.DenoiseCameraImage(b, cam, w, h, region, ci, renderlookdev.DenoiseFilterATrous)
-	rawB := DenoiseCameraImageWithOptions(b, cam, w, h, region, ci, renderlookdev.DenoiseOptions{Filter: renderlookdev.DenoiseFilterATrous, AlbedoDemodulation: false})
+	rawB := cpuDenoise(t, b, cam, w, h, region, ci, renderlookdev.DenoiseOptions{Filter: renderlookdev.DenoiseFilterATrous, AlbedoDemodulation: false})
 	for i := range rawA.Pix {
 		if rawA.Pix[i] != rawB.Pix[i] {
 			t.Fatalf("AlbedoDemodulation=false differed from DenoiseCameraImage at %d: %v vs %v", i, rawA.Pix[i], rawB.Pix[i])
@@ -72,8 +72,8 @@ func TestDenoiseAlbedoPreservesCheckerboardTexture(t *testing.T) {
 	}
 
 	// 2. Albedo-demodulated denoise must be deterministic and far closer to clean ground truth than both noisy input and raw denoise.
-	alb1 := DenoiseCameraImageWithOptions(b, cam, w, h, region, ci, renderlookdev.DenoiseOptions{Filter: renderlookdev.DenoiseFilterATrous, AlbedoDemodulation: true})
-	alb2 := DenoiseCameraImageWithOptions(b, cam, w, h, region, ci, renderlookdev.DenoiseOptions{Filter: renderlookdev.DenoiseFilterATrous, AlbedoDemodulation: true})
+	alb1 := cpuDenoise(t, b, cam, w, h, region, ci, renderlookdev.DenoiseOptions{Filter: renderlookdev.DenoiseFilterATrous, AlbedoDemodulation: true})
+	alb2 := cpuDenoise(t, b, cam, w, h, region, ci, renderlookdev.DenoiseOptions{Filter: renderlookdev.DenoiseFilterATrous, AlbedoDemodulation: true})
 	for i := range alb1.Pix {
 		if alb1.Pix[i] != alb2.Pix[i] {
 			t.Fatalf("albedo denoise not deterministic at pixel %d: %v vs %v", i, alb1.Pix[i], alb2.Pix[i])
@@ -118,7 +118,7 @@ func TestDenoiseAlbedoDarkSurfaceClamp(t *testing.T) {
 		pix[i] = math3d.Vec3{X: 0.5, Y: 0.5, Z: 0.5}
 	}
 	ci := &lightbake.CameraImage{Width: w, Height: h, Pix: pix}
-	out := DenoiseCameraImageWithOptions(b, cam, w, h, region, ci, renderlookdev.DenoiseOptions{Filter: renderlookdev.DenoiseFilterATrous, AlbedoDemodulation: true})
+	out := cpuDenoise(t, b, cam, w, h, region, ci, renderlookdev.DenoiseOptions{Filter: renderlookdev.DenoiseFilterATrous, AlbedoDemodulation: true})
 	center := out.Pix[(h/2)*w+(w/2)]
 	if math.IsNaN(float64(center.X)) || math.IsInf(float64(center.X), 0) || center.X < 0.4 || center.X > 0.6 {
 		t.Fatalf("black surface denoised center = %v, want ~0.5 without NaN/energy loss", center)
@@ -162,4 +162,14 @@ func noisyChecker(gb *GBuffer) (clean, noisy []math3d.Vec3) {
 		}
 	}
 	return clean, noisy
+}
+
+// cpuDenoise runs DenoiseCameraImageWithOptions with opts on the CPU, which never fails.
+func cpuDenoise(t *testing.T, b *scenemodel.Built, cam *scene3d.Camera, w, h int, region image.Rectangle, ci *lightbake.CameraImage, opts renderlookdev.DenoiseOptions) *lightbake.CameraImage {
+	t.Helper()
+	out, err := DenoiseCameraImageWithOptions(b, cam, w, h, region, ci, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
 }
