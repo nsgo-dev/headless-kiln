@@ -188,6 +188,19 @@ func (v Value) Deref(names ...string) *Block {
 	return v.f.Resolve(v.block, p)
 }
 
+// DerefAt returns the block element i of the pointer array field names points to, such as one of a point cache frame's data arrays (void *data[8]); nil for a null or dangling pointer or an index out of range.
+func (v Value) DerefAt(i int, names ...string) *Block {
+	fd := v.field(names)
+	if fd == nil || !fd.Pointer || i < 0 || i >= fd.Count() {
+		return nil
+	}
+	p := v.f.ptr(v.data[fd.Offset+i*fd.Elem:])
+	if v.f.isID(fd.Type) {
+		return v.f.ResolveID(p)
+	}
+	return v.f.Resolve(v.block, p)
+}
+
 // Get returns the struct the pointer field names, viewed as the block's own struct or, for raw data, as the field's type.
 func (v Value) Get(names ...string) Value {
 	b := v.Deref(names...)

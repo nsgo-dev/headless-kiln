@@ -18,6 +18,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendconstraint"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgen"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendsim"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
@@ -27,12 +28,13 @@ import (
 // IsBlend reports whether name is a Blender .blend file.
 func IsBlend(name string) bool { return strings.EqualFold(path.Ext(name), ".blend") }
 
-// blendModifiers evaluate Blender modifiers on an object's mesh in stack order, by blend.Modifier.Kind (the modifier's SDNA struct name without ModifierData, lower case: subsurf, mirror, array...): blend.Modifiers, the deform modifiers of blendmod.Modifiers, the generate and cache modifiers of blendgen.Modifiers and the Geometry Nodes modifier of blendgeo.Modifiers, each given the mesh the modifiers before it made and returning the mesh it makes, with its weights and shape keys carried along. A modifier on in the viewport whose kind has no entry, or whose evaluator returns an error for a setting it does not cover, is reported for its object and skipped, the mesh going on as it was; the armature modifier skins the mesh instead (blendImport.skin), after the others as Blender's glTF exporter does when it applies modifiers, and a geometry nodes modifier whose group has a node kiln does not evaluate (blend.ErrNodeGroup) is reported with the node.
+// blendModifiers evaluate Blender modifiers on an object's mesh in stack order, by blend.Modifier.Kind (the modifier's SDNA struct name without ModifierData, lower case: subsurf, mirror, array...): blend.Modifiers, the deform modifiers of blendmod.Modifiers, the generate and cache modifiers of blendgen.Modifiers, the Geometry Nodes modifier of blendgeo.Modifiers and the baked Cloth and Soft Body modifiers of blendsim.Modifiers, each given the mesh the modifiers before it made and returning the mesh it makes, with its weights and shape keys carried along. A modifier on in the viewport whose kind has no entry, or whose evaluator returns an error for a setting it does not cover, is reported for its object and skipped, the mesh going on as it was; the armature modifier skins the mesh instead (blendImport.skin), after the others as Blender's glTF exporter does when it applies modifiers, and a geometry nodes modifier whose group has a node kiln does not evaluate (blend.ErrNodeGroup) is reported with the node.
 var blendModifiers = func() map[string]func(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error) {
 	all := maps.Clone(blend.Modifiers)
 	maps.Copy(all, blendmod.Modifiers)
 	maps.Copy(all, blendgen.Modifiers)
 	maps.Copy(all, blendgeo.Modifiers)
+	maps.Copy(all, blendsim.Modifiers)
 	return all
 }()
 
@@ -44,6 +46,8 @@ type BlendOptions struct {
 	BakeSize int
 	// PointCloud is how a point cloud object is drawn: PointCloudPoints (or empty), as a POINTS primitive of the GLB, or PointCloudSpheres, each point as a sphere of its radius.
 	PointCloud string
+	// FileName is the .blend's own file name, such as scene.blend, which names the directory Blender keeps a simulation's disk cache in (blendcache_scene); without it such caches are not found.
+	FileName string
 }
 
 // The poses BlendOptions.Pose takes.
@@ -80,7 +84,7 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 	if dir == "" || !fs.ValidPath(dir) {
 		dir = "."
 	}
-	sc, err := blend.ReadOptions(data, blend.Options{Open: func(p string) ([]byte, error) { return readBeside(fsys, dir, p) }})
+	sc, err := blend.ReadOptions(data, blend.Options{Open: func(p string) ([]byte, error) { return readBeside(fsys, dir, p) }, FileName: opts.FileName})
 	if err != nil {
 		return nil, nil, rep, nil, fmt.Errorf("scene: %w", err)
 	}
@@ -121,6 +125,7 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 	bi.readConstraints()
 	bi.pose(frame, opts.Pose == PoseCurrent)
 	bi.clips()
+	bi.simClip()
 	rep.ActiveClips = bi.activeClips()
 	b, anims, err := bd.build(bi.ix)
 	if err == nil {
@@ -184,8 +189,10 @@ type blendImport struct {
 	bakeSize  int
 	nodes     map[*blend.Object]*ixNode
 	joints    map[*blend.Object][]*ixNode
-	// morphs holds each mesh object's morph targets, which its shape key actions key.
+	// morphs holds each mesh object's shape keys' morph targets, which its shape key actions key.
 	morphs map[*blend.Object]*ixMorph
+	// sims holds the objects whose baked simulations simClip plays.
+	sims []simAnim
 	// draws holds each mesh object's drawable, which the copies of a collection it is in share.
 	draws map[*blend.Object]ixDraw
 	// oriented holds the camera and light objects whose own node is turned to aim as glTF does.
@@ -629,7 +636,7 @@ func boneLocal(b *blend.Bone, t blend.Transform) polymesh.Mat4 {
 	return rest.Mul(t.Matrix()).Mul(boneAxes)
 }
 
-// activeClips lists the clips of the actions the scene's objects and shape keys play as their active action, each once, in object order.
+// activeClips lists the clips of the actions the scene's objects and shape keys play as their active action, each once, in object order, then the clip of the baked simulations.
 func (bi *blendImport) activeClips() []ActiveClip {
 	made := map[string]float64{}
 	for _, c := range bi.ix.clips {
@@ -652,6 +659,10 @@ func (bi *blendImport) activeClips() []ActiveClip {
 		if o.Mesh != nil && bi.morphs[o] != nil {
 			add(o.Mesh.KeyAnim)
 		}
+	}
+	// Blender plays a baked simulation with the timeline, as it plays an active action.
+	if dur, ok := made[simClipName]; ok && len(bi.sims) > 0 {
+		out = append(out, ActiveClip{Name: simClipName, Duration: dur})
 	}
 	return out
 }
@@ -831,8 +842,16 @@ func (bi *blendImport) draw(o *blend.Object) (ixDraw, bool) {
 }
 
 // modified returns mesh object o's mesh after the modifiers kiln evaluates, reporting those it does not.
-func (bi *blendImport) modified(o *blend.Object) *blend.Mesh {
+func (bi *blendImport) modified(o *blend.Object) *blend.Mesh { return bi.modifiedAt(o, bi.at, true) }
+
+// modifiedAt is modified with the scene at, such as at another frame, reporting what it leaves out only when report is set.
+func (bi *blendImport) modifiedAt(o *blend.Object, at *blend.Scene, report bool) *blend.Mesh {
 	m := o.Mesh
+	drop := func(kind, detail string) {
+		if report {
+			bi.bd.drop(kind, o.Name, detail)
+		}
+	}
 	for _, md := range o.Modifiers {
 		if !md.Viewport {
 			continue
@@ -842,20 +861,22 @@ func (bi *blendImport) modified(o *blend.Object) *blend.Mesh {
 		}
 		eval := blendModifiers[md.Kind]
 		if eval == nil {
-			bi.bd.drop("modifier", o.Name, fmt.Sprintf("the %s modifier %q is not evaluated; the mesh is read without it; export glTF from Blender to keep it", md.Kind, md.Name))
+			drop("modifier", fmt.Sprintf("the %s modifier %q is not evaluated; the mesh is read without it; export glTF from Blender to keep it", md.Kind, md.Name))
 			continue
 		}
-		md.Scene = bi.at
+		md.Scene = at
 		out, err := eval(o, m, md)
 		if errors.Is(err, blend.ErrNodeGroup) {
-			bi.bd.drop("geometry_nodes", o.Name, fmt.Sprintf("the geometry nodes modifier %q is not evaluated: %v; the mesh is read without it; export glTF from Blender to keep it", md.Name, err))
+			drop("geometry_nodes", fmt.Sprintf("the geometry nodes modifier %q is not evaluated: %v; the mesh is read without it; export glTF from Blender to keep it", md.Name, err))
 			continue
 		}
 		if err != nil {
-			bi.bd.drop("modifier", o.Name, fmt.Sprintf("the %s modifier %q is left out: %v; the mesh is read without it; export glTF from Blender to keep it", md.Kind, md.Name, err))
+			drop("modifier", fmt.Sprintf("the %s modifier %q is left out: %v; the mesh is read without it; export glTF from Blender to keep it", md.Kind, md.Name, err))
 			continue
 		}
-		bi.lostMarks(o, md, m, out)
+		if report {
+			bi.lostMarks(o, md, m, out)
+		}
 		m = out
 	}
 	return m
@@ -892,6 +913,8 @@ func (bi *blendImport) meshDraw(o *blend.Object, m *blend.Mesh) ixDraw {
 		extra int32
 	}
 	var w polymesh.Welder[key]
+	// corners holds a corner of each vertex, whose normal is the vertex's.
+	var corners []int32
 	nSlots := max(1, len(slots))
 	groups := make([][]uint32, nSlots)
 	// tiles splits the faces of a slot whose material samples a tiled image by their UDIM tile: the slot's group takes the first tile met, each other tile a group appended for it, and the faces' UVs move by their tile into the UV square.
@@ -930,7 +953,11 @@ func (bi *blendImport) meshDraw(o *blend.Object, m *blend.Mesh) ixDraw {
 					}
 					kv.extra = table.id(row)
 				}
-				groups[g] = append(groups[g], w.Vertex(kv))
+				vi := w.Vertex(kv)
+				if int(vi) == len(corners) {
+					corners = append(corners, c)
+				}
+				groups[g] = append(groups[g], vi)
 			}
 		}
 	}
@@ -973,6 +1000,11 @@ func (bi *blendImport) meshDraw(o *blend.Object, m *blend.Mesh) ixDraw {
 	}
 	d.morph = bi.shapeKeys(o, m, im)
 	bi.morphs[o] = d.morph
+	base := m.Positions
+	if undisplaced != nil {
+		base = undisplaced
+	}
+	d.morph = bi.simTargets(o, base, corners, im, d.morph)
 	d.skin = bi.skin(o, m)
 	return d
 }

@@ -14,6 +14,8 @@ type Scene struct {
 	Version int
 	// Name is the scene's name.
 	Name string
+	// FileName is the .blend's file name as Options.FileName gives it, which Blender names a simulation's disk cache directory after (blendcache_<name without .blend>); empty when not given.
+	FileName string
 	// Objects lists every object of the scene's collections, each after its parent.
 	Objects []*Object
 	// FPS is the scene's frame rate; FrameStart and FrameEnd its frame range.
@@ -253,6 +255,8 @@ func Read(data []byte) (*Scene, error) {
 type Options struct {
 	// Open reads a file the .blend names by its path as Blender saved it, // standing for the .blend's directory, such as a text object's font that is not packed; nil leaves such files unread, and Read reports what goes without them.
 	Open func(path string) ([]byte, error)
+	// FileName is the .blend's own file name, such as scene.blend, which the file does not record; Scene.FileName carries it to what reads files named after it, such as a simulation's disk cache.
+	FileName string
 }
 
 // ReadOptions is Read with options.
@@ -311,7 +315,7 @@ func (f *File) Scene() (*Scene, error) { return f.SceneOptions(Options{}) }
 
 // SceneOptions is Scene with options.
 func (f *File) SceneOptions(opts Options) (*Scene, error) {
-	r := &reader{f: f, sc: &Scene{Version: f.Version}, objects: map[*Block]*Object{}, meshes: map[*Block]*Mesh{}, mats: map[*Block]*Material{}, images: map[*Block]*Image{}, arms: map[*Block]*Armature{}, actions: map[*Block]*Action{}, played: map[*Action]bool{}, cols: map[*Block]*Collection{}, seen: map[string]bool{}, open: opts.Open, fonts: map[*Block]*blendtext.Font{}, libs: map[string]*File{}, libIDs: map[*File]map[string]*Block{}, linking: map[*Block]bool{}}
+	r := &reader{f: f, sc: &Scene{Version: f.Version, FileName: opts.FileName}, objects: map[*Block]*Object{}, meshes: map[*Block]*Mesh{}, mats: map[*Block]*Material{}, images: map[*Block]*Image{}, arms: map[*Block]*Armature{}, actions: map[*Block]*Action{}, played: map[*Action]bool{}, cols: map[*Block]*Collection{}, seen: map[string]bool{}, open: opts.Open, fonts: map[*Block]*blendtext.Font{}, libs: map[string]*File{}, libIDs: map[*File]map[string]*Block{}, linking: map[*Block]bool{}}
 	r.link(f, "")
 	var scene Value
 	r.sc.WorkingSpace = "Linear Rec.709"

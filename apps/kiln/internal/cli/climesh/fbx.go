@@ -182,6 +182,9 @@ func ConvertBlendFile(path string, opts sceneimport.BlendOptions) ([]byte, scene
 	if err != nil {
 		return nil, sceneimport.Report{}, err
 	}
+	if opts.FileName == "" {
+		opts.FileName = filepath.Base(path)
+	}
 	return sceneimport.ConvertBlend(data, os.DirFS(filepath.Dir(path)), ".", opts)
 }
 

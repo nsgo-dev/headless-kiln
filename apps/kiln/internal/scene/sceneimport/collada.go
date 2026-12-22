@@ -216,7 +216,7 @@ func ModelFS(fsys fs.FS, name string) (fs.FS, string, *Report, error) {
 		if data, err = fs.ReadFile(fsys, name); err != nil {
 			return nil, "", nil, err
 		}
-		glb, rep, err = ConvertBlend(data, fsys, path.Dir(name), BlendOptions{})
+		glb, rep, err = ConvertBlend(data, fsys, path.Dir(name), BlendOptions{FileName: path.Base(name)})
 	default:
 		return fsys, name, nil, nil
 	}
