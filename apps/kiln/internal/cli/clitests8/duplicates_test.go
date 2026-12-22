@@ -44,7 +44,7 @@ func TestDuplicatesAreCommands(t *testing.T) {
 
 // TestHelpNamesPreferredCommand checks that every duplicate pair names its preferred command wherever kiln help shows either command: the listing and the help of the duplicate point at the preferred command, and the help of the preferred command names its duplicates.
 func TestHelpNamesPreferredCommand(t *testing.T) {
-	_, listing, _ := clitest1.RunCapture(t, "help")
+	_, listing, _ := clitest1.RunCapture(t, "help", "-all")
 	lines := map[string]string{}
 	for _, line := range strings.Split(listing, "\n") {
 		if fields := strings.Fields(line); len(fields) > 1 && strings.HasPrefix(line, "  ") {
@@ -53,7 +53,7 @@ func TestHelpNamesPreferredCommand(t *testing.T) {
 	}
 	for _, d := range clicore.Duplicates {
 		if want := "(prefer kiln " + d.Preferred + ")"; !strings.HasSuffix(lines[d.Name], want) {
-			t.Errorf("kiln help lists %s as %q, want it to end with %q", d.Name, lines[d.Name], want)
+			t.Errorf("kiln help -all lists %s as %q, want it to end with %q", d.Name, lines[d.Name], want)
 		}
 		code, stdout, stderr := clitest1.RunCapture(t, "help", d.Name)
 		if want := "\n\nPrefer kiln " + d.Preferred + ": " + d.Why + ".\n"; code != 0 || !strings.Contains(stdout, want) {
@@ -208,9 +208,9 @@ func TestMergedCommands(t *testing.T) {
 		if code, _, stderr := clitest1.RunCapture(t, "help", m.Name); code != clicore.ExitUsage || !strings.Contains(stderr, want) {
 			t.Errorf("kiln help %s: exit %d, stderr %q lacks %q", m.Name, code, stderr, want)
 		}
-		_, listing, _ := clitest1.RunCapture(t, "help")
+		_, listing, _ := clitest1.RunCapture(t, "help", "-all")
 		if regexp.MustCompile(`(?m)^  ` + m.Name + `\s`).MatchString(listing) {
-			t.Errorf("kiln help still lists %s", m.Name)
+			t.Errorf("kiln help -all still lists %s", m.Name)
 		}
 	}
 }
