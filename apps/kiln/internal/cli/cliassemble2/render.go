@@ -2,9 +2,9 @@ package cliassemble2
 
 import (
 	"errors"
-	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animimport"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authoruv"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
@@ -17,14 +17,8 @@ import (
 // loadRenderInputs loads the scene at scenePath through -camera, or stages a model file as loadModelScene does, and, with -anim, loads the cutscene and binds it to the built scene at -fps, with -loop. Problems in the files are diagnostics; the error is non-nil only when a file cannot be read, nothing explains why the scene was not built, or the cutscene's length does not fit the frame rate (a usage error).
 func LoadRenderInputs(scenePath string, c *clicore.Common) (*climesh.RenderInputs, error) {
 	// kiln's other YAML files would only fail the scene schema with every top-level key unknown, which hides the mistake.
-	for _, f := range []struct{ suffix, what, fix string }{
-		{".cutscene.yaml", "a cutscene", "pass it with -anim and the scene its scene field names as the argument"},
-		{".animation.yaml", "an animation clip", "play it from an animation track of a cutscene passed with -anim, and pass the scene as the argument"},
-		{".material.yaml", "a material", "name it in an object's material: in a scene and pass the scene"},
-	} {
-		if strings.HasSuffix(strings.ToLower(scenePath), f.suffix) {
-			return nil, clicore.Usagef("%q is %s, not a scene: %s", scenePath, f.what, f.fix)
-		}
+	if msg, ok := authoruv.NotSceneMessage(scenePath); ok {
+		return nil, clicore.Usagef("%s", msg)
 	}
 	if scenefbx.IsScene2DFile(scenePath) {
 		return nil, clicore.Usagef("%s is a 2D scene; kiln render, frames, inspect and check take 2D scenes, and the other commands 3D ones", scenePath)

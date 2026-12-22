@@ -17,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshbook"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshchest"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authoruv"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcompile"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
@@ -140,22 +141,21 @@ func checkWithEnv(env *authorbuild.SourceEnv, rawPath string, opts CheckOptions)
 		return &CheckResult{}, err
 	}
 
-	// Reject non-scene Kiln/game YAML files with helpful errors matching CLI.
-	lower := strings.ToLower(entryPath)
-	for _, f := range []struct{ suffix, what, fix string }{
-		{".cutscene.yaml", "a cutscene", "pass it with -anim and the scene its scene field names as the argument"},
-		{".animation.yaml", "an animation clip", "play it from an animation track of a cutscene passed with -anim, and pass the scene as the argument"},
-		{".material.yaml", "a material", "name it in an object's material: in a scene and pass the scene"},
-	} {
-		if strings.HasSuffix(lower, f.suffix) {
-			return &CheckResult{}, authorcore.UsageErrf("%q is %s, not a scene: %s", rawPath, f.what, f.fix)
-		}
+	// Reject kiln's and NSGo Game's other files with the errors the CLI gives.
+	if msg, ok := authoruv.NotSceneMessage(rawPath); ok {
+		return &CheckResult{}, authorcore.UsageErrf("%s", msg)
 	}
 
 	kind, ok := authorbuild.DetectKind(entryPath)
 	if !ok {
-		// Like kiln check, treat other YAML files as scene files so scene schema/parse reports them.
-		kind = authorbuild.KindScene
+		switch strings.ToLower(filepath.Ext(entryPath)) {
+		case ".yaml", ".yml", ".json", "":
+			// Like kiln check, treat other YAML files as scene files so scene schema/parse reports them.
+			kind = authorbuild.KindScene
+		default:
+			// Read as a scene, a binary model fails as undecodable YAML, which hides the mistake.
+			return &CheckResult{}, authorcore.UsageErrf("%q is no scene, Kiln source file or model Check reads: it reads YAML files and .glb, .gltf, .obj and .stl models; convert other models to .glb with kiln convert", rawPath)
+		}
 	}
 
 	if len(opts.Params) > 0 && kind != authorbuild.KindCAD && kind != authorbuild.KindSculpt && kind != authorbuild.KindAssembly {

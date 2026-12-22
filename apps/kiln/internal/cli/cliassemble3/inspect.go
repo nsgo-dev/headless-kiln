@@ -495,8 +495,8 @@ func defineCheck(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			}
 		}
 		bOpts = bOpts.Merge(limits)
-		// Share internal/author.Check with pkg/kiln.Check for everything not requiring CLI-only flags (-asset-root, -print, -anim-contacts, or model -budget).
-		if (c.AssetRoot == "" || clispatial.IsModelFile(path)) && !animContacts && ps == nil && (!bOpts.Active() || !clispatial.IsModelFile(path)) {
+		// Share internal/author.Check with pkg/kiln.Check for everything not requiring CLI-only flags (-asset-root, -print, -anim-contacts, or model -budget) or a model only the CLI converts (an .fbx, USD, Collada, Alembic, 3MF, .vox, .ply or .map file), which checkModel loads as kiln inspect does.
+		if (c.AssetRoot == "" || clispatial.IsModelFile(path)) && !animContacts && ps == nil && (!bOpts.Active() || !clispatial.IsModelFile(path)) && !clicore.IsConvertedModel(path) {
 			if clispatial.IsModelFile(path) {
 				if err := clispatial.RejectSceneFlags(fs, path); err != nil {
 					return err
