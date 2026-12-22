@@ -130,7 +130,40 @@ const (
 	fcurveExtendLin = 1
 )
 
+// action reads the action v views as one the scene plays, listing it in the scene's Actions.
 func (r *reader) action(v Value) *Action {
+	a := r.actionData(v)
+	if a != nil && !r.played[a] {
+		if r.played == nil {
+			r.played = map[*Action]bool{}
+		}
+		r.played[a] = true
+		r.sc.Actions = append(r.sc.Actions, a)
+	}
+	return a
+}
+
+// constraintActions reads the actions the Action constraints in the constraint lists play into the scene's ConstraintActions.
+func (r *reader) constraintActions(lists ...[]Value) {
+	for _, list := range lists {
+		for _, c := range list {
+			if c.Int("type") != constraintAction {
+				continue
+			}
+			if av := c.Get("data").Get("act"); av.Valid() {
+				if r.sc.ConstraintActions == nil {
+					r.sc.ConstraintActions = map[*Block]*Action{}
+				}
+				r.sc.ConstraintActions[av.Block()] = r.actionData(av)
+			}
+		}
+	}
+}
+
+// constraintAction is an Action constraint's bConstraint.type.
+const constraintAction = 12
+
+func (r *reader) actionData(v Value) *Action {
 	if !v.Valid() {
 		return nil
 	}
@@ -140,7 +173,6 @@ func (r *reader) action(v Value) *Action {
 	}
 	a := &Action{Name: v.IDName(), Value: v, ManualRange: v.Int("flag")&actFrameRange != 0, FrameStart: v.Float("frame_start"), FrameEnd: v.Float("frame_end")}
 	r.actions[v.Block()] = a
-	r.sc.Actions = append(r.sc.Actions, a)
 	if v.Has("layer_array") && v.Int("layer_array_num") > 0 {
 		slots := map[int]*Slot{}
 		for _, sv := range v.Array("slot_array", "slot_array_num") {

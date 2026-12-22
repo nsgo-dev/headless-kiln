@@ -29,6 +29,8 @@ type Scene struct {
 	World *World
 	// Actions lists every action an object or shape keys of the scene play, actively or in the NLA, each once.
 	Actions []*Action
+	// ConstraintActions holds the actions Action constraints play, by their data-block, apart from Actions unless an object plays them too.
+	ConstraintActions map[*Block]*Action
 	// WorkingSpace is the colour space of the file's colours and of Cycles' shading, Linear Rec.709 unless the file sets another (Blender 5.0 and later).
 	WorkingSpace string
 	// Warnings names what the file holds that Read left out, each with the object or data it belongs to.
@@ -226,6 +228,8 @@ type Bone struct {
 	Deform bool
 	// Relative is the bone's relative parenting: an object parented to it follows how the pose moves the bone from its rest, rather than the bone itself.
 	Relative bool
+	// Connected is a bone whose head stays on its parent's tail, so its pose location and anything constraints do to its location are ignored.
+	Connected bool
 }
 
 // Read parses a .blend file and takes out its active scene.
@@ -257,6 +261,7 @@ type reader struct {
 	images  map[*Block]*Image
 	arms    map[*Block]*Armature
 	actions map[*Block]*Action
+	played  map[*Action]bool
 	cols    map[*Block]*Collection
 	// refs holds the objects modifiers name, whose world transforms Scene works out with the scene's.
 	refs []*Object
@@ -294,7 +299,7 @@ func (f *File) Scene() (*Scene, error) { return f.SceneOptions(Options{}) }
 
 // SceneOptions is Scene with options.
 func (f *File) SceneOptions(opts Options) (*Scene, error) {
-	r := &reader{f: f, sc: &Scene{Version: f.Version}, objects: map[*Block]*Object{}, meshes: map[*Block]*Mesh{}, mats: map[*Block]*Material{}, images: map[*Block]*Image{}, arms: map[*Block]*Armature{}, actions: map[*Block]*Action{}, cols: map[*Block]*Collection{}, seen: map[string]bool{}, open: opts.Open, fonts: map[*Block]*blendtext.Font{}, libs: map[string]*File{}, libIDs: map[*File]map[string]*Block{}, linking: map[*Block]bool{}}
+	r := &reader{f: f, sc: &Scene{Version: f.Version}, objects: map[*Block]*Object{}, meshes: map[*Block]*Mesh{}, mats: map[*Block]*Material{}, images: map[*Block]*Image{}, arms: map[*Block]*Armature{}, actions: map[*Block]*Action{}, played: map[*Action]bool{}, cols: map[*Block]*Collection{}, seen: map[string]bool{}, open: opts.Open, fonts: map[*Block]*blendtext.Font{}, libs: map[string]*File{}, libIDs: map[*File]map[string]*Block{}, linking: map[*Block]bool{}}
 	r.link(f, "")
 	var scene Value
 	r.sc.WorkingSpace = "Linear Rec.709"
@@ -529,6 +534,12 @@ func (r *reader) object(b *Block) *Object {
 	}
 	r.local(o, v)
 	o.Anim = r.animData(v)
+	r.constraintActions(v.List("constraints"))
+	if pose := v.Get("pose"); pose.Valid() {
+		for _, pc := range pose.List("chanbase") {
+			r.constraintActions(pc.List("constraints"))
+		}
+	}
 	for _, md := range v.List("modifiers") {
 		o.Modifiers = append(o.Modifiers, r.modifier(md))
 	}
@@ -750,7 +761,7 @@ func (r *reader) armature(v Value) *Armature {
 	walk = func(list []Value, parent *Bone) {
 		for _, bv := range list {
 			flag := bv.Int("flag")
-			b := &Bone{Name: bv.String("name"), Parent: parent, Rest: mat4From(bv.Floats("arm_mat")), Length: bv.Float("length"), Deform: flag&(1<<22) == 0, Relative: flag&(1<<23) != 0}
+			b := &Bone{Name: bv.String("name"), Parent: parent, Rest: mat4From(bv.Floats("arm_mat")), Length: bv.Float("length"), Deform: flag&(1<<22) == 0, Relative: flag&(1<<23) != 0, Connected: flag&(1<<4) != 0}
 			h, t := bv.Floats("arm_head"), bv.Floats("arm_tail")
 			b.Head = [3]float64{at(h, 0), at(h, 1), at(h, 2)}
 			b.Tail = [3]float64{at(t, 0), at(t, 1), at(t, 2)}
