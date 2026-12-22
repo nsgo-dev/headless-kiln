@@ -141,3 +141,27 @@ func hasWeights(m *Mesh, groups []string, co []float64, want map[string]float64)
 	}
 	return false
 }
+
+// TestFlipSideName checks side-name flipping against what Blender 5.2's bpy.utils.flip_name returns for the same names.
+func TestFlipSideName(t *testing.T) {
+	for name, want := range map[string]string{
+		// A single side letter after a separator ending the name, or before one starting it.
+		"Arm.L": "Arm.R", "Arm.R": "Arm.L", "Arm.l": "Arm.r", "Arm_L": "Arm_R", "Arm-R": "Arm-L", "Arm L": "Arm R", "Arm. L": "Arm. R", "Arm..L": "Arm..R", "Arm._L": "Arm._R",
+		"L.Arm": "R.Arm", "R_Arm": "L_Arm", "l-arm": "r-arm", "r arm": "l arm", "l.x": "r.x",
+		// The end goes before the start, and only one side flips.
+		"Leg.L.R": "Leg.L.L", "R.L": "R.R", "R.x.L": "R.x.R", "Arm.left.L": "Arm.left.R", "Left.L": "Left.R",
+		// A numeric suffix stays and is not read as the side; it is a dot then characters that start and end with digits.
+		"Arm.L.001": "Arm.R.001", "Arm.L.0": "Arm.R.0", "Arm.L.9x9": "Arm.R.9x9", ".L.001": ".R.001", "Arm.003.L": "Arm.003.R", "arm.left.001": "arm.right.001", "xRight.001": "xLeft.001",
+		"Arm.L.001.002": "Arm.L.001.002", "Arm.L.1.1": "Arm.L.1.1", "Arm.L.01a": "Arm.L.01a", "Arm.L.-1": "Arm.L.-1", "Arm.L.1 ": "Arm.L.1 ", "Arm.L.": "Arm.L.",
+		// Left and right as words at the start or end of a name of six or more characters, right first, in the case they had.
+		"ArmLeft": "ArmRight", "ArmRight": "ArmLeft", "Armleft": "Armright", "ArmLEFT": "ArmRIGHT", "LeftArm": "RightArm", "leftArm": "rightArm", "Hand_right": "Hand_left", "Upright": "Upleft", "Rightish": "Leftish", "x.Right": "x.Left", "RIGHT.": "LEFT.",
+		"LeftRight": "LeftLeft", "Right.Left": "Left.Left", "RightxxRight": "LeftxxRight", "leftleft": "rightleft", "lEFT_hand": "right_hand", "LeFT_hand": "Right_hand", "LEft_hand": "RIGHT_hand",
+		"Left": "Left", "Right": "Right", "xLeft": "xLeft", "Lefty": "Lefty", "Left.001": "Left.001", "xLeft.001": "xLeft.001", "aLeftb": "aLeftb",
+		// No side.
+		"Arm": "Arm", "L": "L", ".L": ".L", "L.": "L.", "LR": "LR", "Arm.LL": "Arm.LL", "Arm.L_": "Arm.L_", "Arm_Lx": "Arm_Lx", "Arm.L ": "Arm.L ", "Arm:L": "Arm:L", "L:Arm": "L:Arm", "Lower": "Lower", "Arm.L001": "Arm.L001", "Arm.L1": "Arm.L1",
+	} {
+		if got := FlipSideName(name); got != want {
+			t.Errorf("FlipSideName(%q) = %q, want %q", name, got, want)
+		}
+	}
+}
