@@ -34,7 +34,7 @@ func (m *Mesh) Triangles(f int) [][3]int32 {
 	return out
 }
 
-// earClip triangulates a simple polygon, counterclockwise, by cutting off ears: going round from the first corner, a corner whose triangle with its neighbours turns left and holds no other corner is cut off, and the search goes on from the corner after the next one, so that ears are taken alternately round the polygon rather than fanning from one corner. This gives Blender's triangles for every convex polygon tried and for about nine in ten concave ones; the rest are cut on other diagonals. When no corner is an ear, as for a degenerate polygon, the current one is cut off anyway.
+// earClip triangulates a simple polygon, counterclockwise, by cutting off ears: going round from the first corner, a corner whose triangle with its neighbours turns left and holds no other corner is cut off, and the search goes on from the corner after the next one, so that ears are taken alternately round the polygon rather than fanning from one corner. Each time the search had to pass over corners that were not ears before finding one, other than for the first ear, it turns round and goes on the other way from the corner before the previous one. This gives Blender's triangles for every convex polygon tried and for about nine in ten strongly concave ones; the rest are cut on other diagonals. When no corner is an ear, as for a degenerate polygon, the current one is cut off anyway.
 func earClip(q [][2]float64) [][3]int {
 	n := len(q)
 	next, prev := make([]int, n), make([]int, n)
@@ -57,17 +57,30 @@ func earClip(q [][2]float64) [][3]int {
 		return true
 	}
 	out := make([][3]int, 0, n-2)
-	cur, tried := 0, 0
+	cur, tried, back := 0, 0, false
 	for left := n; left > 3; {
 		if tried < left && !ear(cur) {
-			cur, tried = next[cur], tried+1
+			if back {
+				cur = prev[cur]
+			} else {
+				cur = next[cur]
+			}
+			tried++
 			continue
 		}
 		p, x := prev[cur], next[cur]
 		out = append(out, [3]int{p, cur, x})
 		next[p], prev[x] = x, p
+		if tried > 0 && left < n {
+			back = !back
+		}
 		left--
-		cur, tried = next[x], 0
+		if back {
+			cur = prev[p]
+		} else {
+			cur = next[x]
+		}
+		tried = 0
 	}
 	return append(out, [3]int{prev[cur], cur, next[cur]})
 }
