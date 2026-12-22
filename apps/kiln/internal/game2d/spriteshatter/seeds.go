@@ -5,7 +5,7 @@ import (
 	"math/rand/v2"
 )
 
-// newRand is the generator kiln fracture seeds its Voronoi points with, so one -seed means the same draw in both.
+// newRand is the generator kiln destruct seeds its Voronoi points with, so one -seed means the same draw in both.
 func newRand(seed int64) *rand.Rand {
 	return rand.New(rand.NewPCG(uint64(seed), uint64(seed)^0x9e3779b97f4a7c15))
 }
@@ -22,7 +22,7 @@ func opaqueBounds(opaque []bool, w, h int) (x0, y0, x1, y1 float64) {
 	return
 }
 
-// scatterSeeds places n seeds on opaque pixels as kiln fracture places its 3D ones: uniformly over the opaque pixels' bounds, or, for the impactBias share of seeds when impact is set, at a power-law distance from impact that pulls them tighter around it as the bias grows. A point is kept only on an opaque pixel and away from every earlier seed; after 64 misses a seed goes on a random opaque pixel instead.
+// scatterSeeds places n seeds on opaque pixels as kiln destruct places its 3D ones: uniformly over the opaque pixels' bounds, or, for the impactBias share of seeds when impact is set, at a power-law distance from impact that pulls them tighter around it as the bias grows. A point is kept only on an opaque pixel and away from every earlier seed; after 64 misses a seed goes on a random opaque pixel instead.
 func scatterSeeds(opaque []bool, w, h, n int, seed int64, impact *Vec, impactBias float64) []Vec {
 	rng := newRand(seed)
 	x0, y0, x1, y1 := opaqueBounds(opaque, w, h)
