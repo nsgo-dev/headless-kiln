@@ -281,3 +281,6 @@ func mustType(name string) gn.DataType {
 
 // TestGeometryNodes holds the geometry basics (switches, attribute, domain and smooth inputs, capture, join, transform, set position and the other setters, points and scene time) to the geometry sets Blender evaluates.
 func TestGeometryNodes(t *testing.T) { checkGeometryFixture(t, "geom_b52") }
+
+// TestPrimitives holds the mesh primitives and Bounding Box to the meshes Blender makes: their vertex, edge, face and corner order, UV maps and cap and side selections.
+func TestPrimitives(t *testing.T) { checkGeometryFixture(t, "prim_b52") }

@@ -211,7 +211,7 @@ def record(path, names=None):
 
 
 def geometry_truth(gs, depth=0):
-    """Every component of geometry set gs: a mesh's face offsets and every attribute, its topology among them, but the selection; a point cloud's and curves' attributes, with the curves' offsets; and instances' attributes with what each reference places, recorded in turn."""
+    """Every component of geometry set gs: a mesh's face offsets and every attribute, its topology among them, but the selection and UV selection layers; a point cloud's and curves' attributes, with the curves' offsets; and instances' attributes with what each reference places, recorded in turn."""
     out = {"name": gs.name}
     me = gs.mesh
     if me is not None:
@@ -240,7 +240,7 @@ def geometry_truth(gs, depth=0):
 def component_attributes(attrs):
     out = {}
     for a in attrs:
-        if a.name.startswith(".select"):
+        if a.name.startswith((".select", ".uv_select")):
             continue
         rec = read_attribute(a)
         if rec is not None:
