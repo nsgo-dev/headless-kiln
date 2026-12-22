@@ -434,8 +434,8 @@ func TestWarnings(t *testing.T) {
 			}
 		}
 		slices.Sort(got)
-		// The text object Label uses Blender's built-in font, which is replaced and reported.
-		want := []string{"object_type Blob", "text Label"}
+		// The text object Label uses Blender's built-in font, which is replaced and reported; the metaball Blob is polygonized.
+		want := []string{"text Label"}
 		if !slices.Equal(got, want) {
 			t.Errorf("%s: warnings %v, want %v", v, got, want)
 		}

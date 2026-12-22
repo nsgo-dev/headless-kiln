@@ -399,7 +399,8 @@ The commands that take a model file read a Blender `.blend` file, without Blende
 - An empty instancing a collection carries copies of the collection's objects, unskinned and still.
 - Mirror, array, weld (all mode), edge split and displace modifiers, and the simple deform, cast, smooth, hook, lattice and warp deform modifiers, on in the viewport are evaluated in stack order as Blender evaluates them, carrying UVs, colours, weights and shape keys along, before the armature modifier skins the result as the exporter does when it applies modifiers; a setting kiln does not evaluate, such as a bisecting mirror, array caps, a displace texture, a hook to a bone or a volume-preserving warp, leaves that modifier out with a report.
 - Curve and NURBS surface objects become the meshes Blender evaluates for them, and so do text objects, laid out from their fonts, packed in the file or found by their `//` paths beside it, with their sizes, spacings, alignments, text box, styles, materials and the curve they follow; Blender's built-in font is replaced by Go Regular, reported, as is a text box's scale to fit, which is left out.
-- Other modifiers, geometry nodes (Smooth by Angle included), metaball and other objects that are not meshes, linked libraries and animated properties other than transforms and shape key values are left out, each reported under `dropped` with its object; export glTF from Blender to keep them.
+- Metaballs become the surface Blender polygonizes at their viewport resolution, each family of objects named alike but for a numeric suffix (`Blob`, `Blob.001`) as one mesh on the object whose name sorts first.
+- Other modifiers, geometry nodes (Smooth by Angle included), other objects that are not meshes, linked libraries and animated properties other than transforms and shape key values are left out, each reported under `dropped` with its object; export glTF from Blender to keep them.
 
 ### Alembic caches
 

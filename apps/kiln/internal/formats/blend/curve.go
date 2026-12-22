@@ -64,16 +64,7 @@ func (r *reader) setCurveMesh(o *Object, data Value, cm *blendcurve.Mesh) {
 		m.FaceOffsets, m.CornerVerts, m.SharpFaces = cm.FaceOffsets, cm.CornerVerts, cm.SharpFaces
 		m.UVs = []UVMap{{Name: "UVMap", Data: cm.UV}}
 	}
-	for _, p := range r.f.Pointers(data.Deref("mat")) {
-		var mat *Material
-		if b := r.f.ResolveID(p); b != nil {
-			mat = r.material(r.f.View(b))
-		}
-		m.Materials = append(m.Materials, mat)
-	}
-	if n := int(data.Int("totcol")); len(m.Materials) > n {
-		m.Materials = m.Materials[:n]
-	}
+	m.Materials = r.dataMaterials(data)
 	o.Mesh = m
 	o.Materials = r.slots(o.Value, m.Materials)
 }
@@ -245,4 +236,20 @@ func (r *reader) bevelProfile(ob Value) []blendcurve.Outline {
 		out = append(out, bo)
 	}
 	return out
+}
+
+// dataMaterials are the material slots of curve, text or metaball data.
+func (r *reader) dataMaterials(data Value) []*Material {
+	var mats []*Material
+	for _, p := range r.f.Pointers(data.Deref("mat")) {
+		var mat *Material
+		if b := r.f.ResolveID(p); b != nil {
+			mat = r.material(r.f.View(b))
+		}
+		mats = append(mats, mat)
+	}
+	if n := int(data.Int("totcol")); len(mats) > n {
+		mats = mats[:n]
+	}
+	return mats
 }

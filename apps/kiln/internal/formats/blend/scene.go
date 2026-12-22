@@ -226,6 +226,8 @@ type reader struct {
 	open       func(path string) ([]byte, error)
 	// fonts caches each font data-block as text objects read it, nil for one that could not be read.
 	fonts map[*Block]*blendtext.Font
+	// metaballs holds the metaball objects read, polygonized by family once every world transform is known.
+	metaballs []*Object
 }
 
 func (r *reader) warn(kind, target, format string, args ...any) {
@@ -322,6 +324,7 @@ func (f *File) SceneOptions(opts Options) (*Scene, error) {
 	for i := 0; i < len(r.instancers); i++ {
 		r.instance(r.instancers[i])
 	}
+	r.polygonizeMetaballs()
 	if scene.Valid() {
 		if b := scene.Deref("camera"); b != nil {
 			r.sc.Camera = r.objects[b]
@@ -482,7 +485,7 @@ func (r *reader) object(b *Block) *Object {
 	return o
 }
 
-// objectReaders read each object type's data into its Object, by Object.Type: a mesh's geometry and material slots, an armature's bones; curve.go and text.go add the types they turn into meshes. An object type without an entry is reported once, named, and imported as an empty node; a follow-up that converts another type to a mesh adds an entry that sets Object.Mesh.
+// objectReaders read each object type's data into its Object, by Object.Type: a mesh's geometry and material slots, an armature's bones; curve.go, text.go and meta.go add the types they turn into meshes. An object type without an entry is reported once, named, and imported as an empty node; a follow-up that converts another type to a mesh adds an entry that sets Object.Mesh.
 var objectReaders = map[string]func(r *reader, o *Object, data Value){
 	"mesh": func(r *reader, o *Object, data Value) {
 		if !data.Valid() {
