@@ -46,7 +46,7 @@ func absDiff(a, b uint8) int {
 	return int(b - a)
 }
 
-// TestTexCurvMultiScaleBlurInvert checks the flags kiln texcurvature had before it was merged into texcurv: -input normal with -multi-scale, -blur and -invert gives the mask texcurvature gave for the same normal map.
+// TestTexCurvMultiScaleBlurInvert checks the flags kiln texcurvature had before it was merged into texcurvature: -input normal with -multi-scale, -blur and -invert gives the mask texcurvature gave for the same normal map.
 func TestTexCurvMultiScaleBlurInvert(t *testing.T) {
 	dir := t.TempDir()
 	src := tcrvBumpNormal(32)
@@ -62,7 +62,7 @@ func TestTexCurvMultiScaleBlurInvert(t *testing.T) {
 		{"concave", mediasprite.TexCurvatureModeConcave, false},
 	} {
 		outPath := filepath.Join(dir, tc.mode+".png")
-		args := []string{"texcurv", inPath, "-input", "normal", "-mode", tc.mode, "-strength", "3", "-radius", "4", "-multi-scale", "-blur", "0.8", "-o", outPath, "-json"}
+		args := []string{"texcurvature", inPath, "-input", "normal", "-mode", tc.mode, "-strength", "3", "-radius", "4", "-multi-scale", "-blur", "0.8", "-o", outPath, "-json"}
 		if tc.invert {
 			args = append(args, "-invert")
 		}
@@ -94,13 +94,13 @@ func TestTexCurvMultiScaleBlurInvert(t *testing.T) {
 
 	// Without the new flags, the JSON report carries none of their fields.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texcurv", inPath, "-input", "normal", "-o", filepath.Join(dir, "plain.png"), "-json"}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"texcurvature", inPath, "-input", "normal", "-o", filepath.Join(dir, "plain.png"), "-json"}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("plain exit %d: %s", code, stderr.String())
 	}
 	if bytes.Contains(stdout.Bytes(), []byte(`"multiScale"`)) || bytes.Contains(stdout.Bytes(), []byte(`"blur"`)) || bytes.Contains(stdout.Bytes(), []byte(`"invert"`)) {
 		t.Fatalf("plain report has new fields: %s", stdout.String())
 	}
-	if code := Run([]string{"texcurv", inPath, "-blur", "-1", "-o", filepath.Join(dir, "bad.png")}, nil, &stdout, &stderr); code != ExitUsage {
+	if code := Run([]string{"texcurvature", inPath, "-blur", "-1", "-o", filepath.Join(dir, "bad.png")}, nil, &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("-blur -1: exit %d, want ExitUsage", code)
 	}
 }

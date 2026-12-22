@@ -141,9 +141,12 @@ func Resolve(args []string) (*Generator, []string, error) {
 	return nil, nil, fmt.Errorf("%s", unknownKind(family, kind))
 }
 
-// unknownKind says that family has no generator kind, and names the generators that match it best.
+// unknownKind says that family has no generator kind, and what to run instead: the command it was merged into, or the generators that match it best.
 func unknownKind(family, kind string) string {
 	msg := fmt.Sprintf("kiln gen has no %s generator %q", family, kind)
+	if merged := clicore.MergedMessage(family + kind); merged != "" {
+		return msg + "; " + merged
+	}
 	if trimmed, ok := strings.CutPrefix(kind, family); ok && Lookup(family, trimmed) != nil {
 		return msg + fmt.Sprintf("; did you mean kiln gen %s %s?", family, trimmed)
 	}

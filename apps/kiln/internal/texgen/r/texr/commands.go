@@ -24,5 +24,5 @@ var Generators = []*clikit.Command{
 var Tools = []*clikit.Command{
 	TexresizeCommand,
 	TexrotateCommand,
-	TexroughCommand,
+	TexroughnessCommand,
 }

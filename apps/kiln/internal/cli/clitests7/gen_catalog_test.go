@@ -185,6 +185,7 @@ func TestGenMoved(t *testing.T) {
 		{[]string{"texredclay"}, "kiln texredclay moved to kiln gen tex redclay"},
 		{[]string{"gen", "mesh"}, "kiln gen mesh takes a kind"},
 		{[]string{"gen", "mesh", "backho"}, `kiln gen has no mesh generator "backho"; did you mean kiln gen mesh backhoe`},
+		{[]string{"gen", "mesh", "wall"}, `kiln gen has no mesh generator "wall"; kiln meshwall was merged into kiln arch: `},
 		{[]string{"gen", "mesh", "meshbackhoe"}, "did you mean kiln gen mesh backhoe?"},
 		{[]string{"gen", "tex", "backhoe"}, `kiln gen has no tex generator "backhoe"`},
 		{[]string{"gen", "-json", "mesh", "backhoe"}, "put the generator's flags after its kind"},
@@ -197,7 +198,7 @@ func TestGenMoved(t *testing.T) {
 		}
 	}
 	// Tools of the mesh and texture families stay commands.
-	for _, name := range []string{"meshclean", "meshdecimate", "texblur", "texquant"} {
+	for _, name := range []string{"meshclean", "meshdecimate", "texblur", "texquantize"} {
 		if cliassetgraph.Lookup(name) == nil {
 			t.Errorf("kiln %s is no longer a command", name)
 		}

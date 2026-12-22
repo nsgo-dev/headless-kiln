@@ -10,8 +10,8 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexsandstone"
 )
 
-var TexquantCommand = &clikit.Command{
-	Name:    "texquant",
+var TexquantizeCommand = &clikit.Command{
+	Name:    "texquantize",
 	Args:    "<input-image>",
 	Summary: "Quantize textures to N colors, retro console or custom palettes or per-channel levels, with ordered or error-diffusion dithering and optional pixelation",
 	Define:  tqntDefine,
@@ -54,10 +54,10 @@ func tqntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 1 {
-			return clikit.Usagef("texquant takes one input image, got %d arguments", len(args))
+			return clikit.Usagef("texquantize takes one input image, got %d arguments", len(args))
 		}
 		if strings.TrimSpace(out) == "" {
-			return clikit.Usagef("texquant needs -o <output-image>")
+			return clikit.Usagef("texquantize needs -o <output-image>")
 		}
 		var customColors string
 		if strings.ContainsAny(paletteStr, "#,") {
@@ -122,7 +122,7 @@ func tqntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := tqntResult{
-			Result:         clikit.Result{Version: clikit.JSONVersion, Command: "texquant"},
+			Result:         clikit.Result{Version: clikit.JSONVersion, Command: "texquantize"},
 			TexQuantReport: report,
 		}
 		if !asJSON {

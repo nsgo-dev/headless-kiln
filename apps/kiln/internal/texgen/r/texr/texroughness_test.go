@@ -32,7 +32,7 @@ func TestTexRoughCLIOperations(t *testing.T) {
 	outPath := filepath.Join(dir, "rough.png")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texrough", inPath,
+		"texroughness", inPath,
 		"-min", "0.15",
 		"-max", "0.9",
 		"-invert-luma=true",
@@ -45,14 +45,14 @@ func TestTexRoughCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texrough exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("texroughness exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc trghResult
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texrough" || doc.Width != 40 || doc.Height != 40 || doc.Min != 0.15 || doc.Max != 0.9 || doc.Gloss || !doc.Tileable {
+	if !doc.OK || doc.Command != "texroughness" || doc.Width != 40 || doc.Height != 40 || doc.Min != 0.15 || doc.Max != 0.9 || doc.Gloss || !doc.Tileable {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
 	if doc.Output != outPath {
@@ -76,12 +76,12 @@ func TestTexRoughCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texrough", inPath,
+		"texroughness", inPath,
 		"-gloss",
 		"-tile=false",
 		"-o", glossOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texrough gloss exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("texroughness gloss exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), glossOut) || !strings.Contains(stdout.String(), "gloss=") || !strings.Contains(stdout.String(), "tile=false") {
 		t.Fatalf("unexpected text output: %q", stdout.String())
@@ -95,16 +95,16 @@ func TestTexRoughCLIUsageErrors(t *testing.T) {
 	clikittest.WriteNRGBA(t, inPath, clikittest.SolidNRGBA(8, 8, color.NRGBA{R: 128, G: 128, B: 128, A: 255}))
 
 	cases := [][]string{
-		{"texrough"},
-		{"texrough", inPath},
-		{"texrough", inPath, "-min", "-0.1", "-o", outPath},
-		{"texrough", inPath, "-max", "1.2", "-o", outPath},
-		{"texrough", inPath, "-min", "0.8", "-max", "0.3", "-o", outPath},
-		{"texrough", inPath, "-variance-weight", "1.5", "-o", outPath},
-		{"texrough", inPath, "-edge-polish", "-1.5", "-o", outPath},
-		{"texrough", inPath, "-radius", "0", "-o", outPath},
-		{"texrough", inPath, "-contrast", "0", "-o", outPath},
-		{"texrough", inPath, "-gamma", "-0.5", "-o", outPath},
+		{"texroughness"},
+		{"texroughness", inPath},
+		{"texroughness", inPath, "-min", "-0.1", "-o", outPath},
+		{"texroughness", inPath, "-max", "1.2", "-o", outPath},
+		{"texroughness", inPath, "-min", "0.8", "-max", "0.3", "-o", outPath},
+		{"texroughness", inPath, "-variance-weight", "1.5", "-o", outPath},
+		{"texroughness", inPath, "-edge-polish", "-1.5", "-o", outPath},
+		{"texroughness", inPath, "-radius", "0", "-o", outPath},
+		{"texroughness", inPath, "-contrast", "0", "-o", outPath},
+		{"texroughness", inPath, "-gamma", "-0.5", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -129,8 +129,8 @@ func TestTexRoughCLIPresetAndJPEG(t *testing.T) {
 
 	outPath := filepath.Join(dir, "rough.jpg")
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texrough", inPath, "-preset", "stone", "-max", "0.9", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texrough -preset stone exit %d, stderr=%s", code, stderr.String())
+	if code := Run([]string{"texroughness", inPath, "-preset", "stone", "-max", "0.9", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("texroughness -preset stone exit %d, stderr=%s", code, stderr.String())
 	}
 	var doc trghResult
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
@@ -148,7 +148,7 @@ func TestTexRoughCLIPresetAndJPEG(t *testing.T) {
 		t.Fatalf("rough.jpg does not decode as JPEG: %v", err)
 	}
 
-	if code := Run([]string{"texrough", inPath, "-preset", "glass", "-o", filepath.Join(dir, "x.png")}, nil, &stdout, &stderr); code != ExitUsage {
-		t.Fatalf("texrough -preset glass: exit %d, want ExitUsage", code)
+	if code := Run([]string{"texroughness", inPath, "-preset", "glass", "-o", filepath.Join(dir, "x.png")}, nil, &stdout, &stderr); code != ExitUsage {
+		t.Fatalf("texroughness -preset glass: exit %d, want ExitUsage", code)
 	}
 }

@@ -34,14 +34,14 @@ func TestTexSeamCLIOperations(t *testing.T) {
 	// Blend mode with -json.
 	blendOut := filepath.Join(dir, "blend.png")
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texseam", inPath, "-mode", "blend", "-overlap", "0.25", "-json", "-o", blendOut}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texseam blend exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+	if code := Run([]string{"texseamless", inPath, "-mode", "blend", "-overlap", "0.25", "-json", "-o", blendOut}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("texseamless blend exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 	var doc tsmlResult
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texseam" || doc.Mode != "blend" || doc.Axis != "xy" || doc.Width != 32 || doc.Height != 32 || doc.Output != blendOut {
+	if !doc.OK || doc.Command != "texseamless" || doc.Mode != "blend" || doc.Axis != "xy" || doc.Width != 32 || doc.Height != 32 || doc.Output != blendOut {
 		t.Fatalf("unexpected blend doc: %+v", doc)
 	}
 	if doc.After.OverallSeamMAE >= doc.Before.OverallSeamMAE*0.1 || doc.ReductionPct < 90.0 {
@@ -56,8 +56,8 @@ func TestTexSeamCLIOperations(t *testing.T) {
 	mirrorOut := filepath.Join(dir, "mirror.jpg")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"texseam", inPath, "-mode", "mirror", "-o", mirrorOut}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texseam mirror exit %d, stderr=%s", code, stderr.String())
+	if code := Run([]string{"texseamless", inPath, "-mode", "mirror", "-o", mirrorOut}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("texseamless mirror exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), mirrorOut) {
 		t.Fatalf("expected output path in stdout, got %q", stdout.String())
@@ -67,8 +67,8 @@ func TestTexSeamCLIOperations(t *testing.T) {
 	edgeOut := filepath.Join(dir, "edge_x.png")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"texseam", inPath, "-mode", "edge", "-axis", "x", "-json", "-o", edgeOut}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texseam edge exit %d, stderr=%s", code, stderr.String())
+	if code := Run([]string{"texseamless", inPath, "-mode", "edge", "-axis", "x", "-json", "-o", edgeOut}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("texseamless edge exit %d, stderr=%s", code, stderr.String())
 	}
 	var edgeDoc tsmlResult
 	if err := json.Unmarshal(stdout.Bytes(), &edgeDoc); err != nil {
@@ -81,8 +81,8 @@ func TestTexSeamCLIOperations(t *testing.T) {
 	// Audit mode without -o.
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"texseam", inPath, "-audit", "-json"}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texseam audit exit %d, stderr=%s", code, stderr.String())
+	if code := Run([]string{"texseamless", inPath, "-audit", "-json"}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("texseamless audit exit %d, stderr=%s", code, stderr.String())
 	}
 	var auditDoc tsmlResult
 	if err := json.Unmarshal(stdout.Bytes(), &auditDoc); err != nil {
@@ -95,8 +95,8 @@ func TestTexSeamCLIOperations(t *testing.T) {
 	// Audit mode in plain text does not write a file.
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"texseam", inPath, "-audit"}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texseam audit text exit %d, stderr=%s", code, stderr.String())
+	if code := Run([]string{"texseamless", inPath, "-audit"}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("texseamless audit text exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "audit") {
 		t.Fatalf("expected audit summary in stdout, got %q", stdout.String())
@@ -113,12 +113,12 @@ func TestTexSeamCLIUsageErrors(t *testing.T) {
 	clikittest.WriteNRGBA(t, inPath, clikittest.SolidNRGBA(8, 8, color.NRGBA{R: 128, G: 128, B: 128, A: 255}))
 
 	cases := [][]string{
-		{"texseam"},
-		{"texseam", inPath},
-		{"texseam", inPath, "-mode", "unknown", "-o", outPath},
-		{"texseam", inPath, "-overlap", "0.01", "-o", outPath},
-		{"texseam", inPath, "-overlap", "0.75", "-o", outPath},
-		{"texseam", inPath, "-axis", "z", "-o", outPath},
+		{"texseamless"},
+		{"texseamless", inPath},
+		{"texseamless", inPath, "-mode", "unknown", "-o", outPath},
+		{"texseamless", inPath, "-overlap", "0.01", "-o", outPath},
+		{"texseamless", inPath, "-overlap", "0.75", "-o", outPath},
+		{"texseamless", inPath, "-axis", "z", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -137,8 +137,8 @@ func TestTexSeamCLIPortedModes(t *testing.T) {
 	run := func(args ...string) tsmlResult {
 		t.Helper()
 		var stdout, stderr bytes.Buffer
-		if code := Run(append([]string{"texseam", inPath, "-json"}, args...), nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("texseam %v: exit %d, stderr=%s", args, code, stderr.String())
+		if code := Run(append([]string{"texseamless", inPath, "-json"}, args...), nil, &stdout, &stderr); code != ExitOK {
+			t.Fatalf("texseamless %v: exit %d, stderr=%s", args, code, stderr.String())
 		}
 		var doc tsmlResult
 		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
@@ -222,8 +222,8 @@ func TestTexSeamCLIPortedModes(t *testing.T) {
 		{"-mode", "offset", "-shift-x", "1", "-o", filepath.Join(dir, "x.png")},
 	} {
 		var stdout, stderr bytes.Buffer
-		if code := Run(append([]string{"texseam", inPath}, args...), nil, &stdout, &stderr); code != ExitUsage {
-			t.Fatalf("texseam %v: exit %d, want ExitUsage", args, code)
+		if code := Run(append([]string{"texseamless", inPath}, args...), nil, &stdout, &stderr); code != ExitUsage {
+			t.Fatalf("texseamless %v: exit %d, want ExitUsage", args, code)
 		}
 	}
 }

@@ -35,7 +35,7 @@ func TestTexCurvCLIOperations(t *testing.T) {
 	outPath := filepath.Join(dir, "curv.png")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texcurv", inPath,
+		"texcurvature", inPath,
 		"-input", "height",
 		"-mode", "signed",
 		"-radius", "3",
@@ -45,14 +45,14 @@ func TestTexCurvCLIOperations(t *testing.T) {
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texcurv exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("texcurvature exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc tcrvResult
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texcurv" || doc.Width != 32 || doc.Height != 32 ||
+	if !doc.OK || doc.Command != "texcurvature" || doc.Width != 32 || doc.Height != 32 ||
 		doc.InputMode != "height" || doc.OutputMode != "signed" || doc.Radius != 3 || !doc.Tileable {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -83,14 +83,14 @@ func TestTexCurvCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texcurv", normPath,
+		"texcurvature", normPath,
 		"-input", "normal",
 		"-mode", "convex",
 		"-directx",
 		"-tile=false",
 		"-o", convexOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texcurv normal exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("texcurvature normal exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), convexOut) || !strings.Contains(stdout.String(), "input=normal") || !strings.Contains(stdout.String(), "mode=convex") || !strings.Contains(stdout.String(), "tile=false") {
 		t.Fatalf("unexpected text output: %q", stdout.String())
@@ -104,14 +104,14 @@ func TestTexCurvCLIUsageErrors(t *testing.T) {
 	clikittest.WriteNRGBA(t, inPath, clikittest.SolidNRGBA(8, 8, color.NRGBA{R: 128, G: 128, B: 128, A: 255}))
 
 	cases := [][]string{
-		{"texcurv"},
-		{"texcurv", inPath},
-		{"texcurv", inPath, "-input", "albedo", "-o", outPath},
-		{"texcurv", inPath, "-mode", "mask", "-o", outPath},
-		{"texcurv", inPath, "-radius", "0", "-o", outPath},
-		{"texcurv", inPath, "-radius", "17", "-o", outPath},
-		{"texcurv", inPath, "-strength", "0", "-o", outPath},
-		{"texcurv", inPath, "-contrast", "-1", "-o", outPath},
+		{"texcurvature"},
+		{"texcurvature", inPath},
+		{"texcurvature", inPath, "-input", "albedo", "-o", outPath},
+		{"texcurvature", inPath, "-mode", "mask", "-o", outPath},
+		{"texcurvature", inPath, "-radius", "0", "-o", outPath},
+		{"texcurvature", inPath, "-radius", "17", "-o", outPath},
+		{"texcurvature", inPath, "-strength", "0", "-o", outPath},
+		{"texcurvature", inPath, "-contrast", "-1", "-o", outPath},
 	}
 
 	for _, args := range cases {

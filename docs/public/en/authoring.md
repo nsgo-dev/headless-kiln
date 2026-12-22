@@ -167,15 +167,15 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `gen mesh grid` | `heightmap` |
 | `uv` | `meshuvpack` |
 | `arch` | `meshwall` |
-| `texquant` | `texquantize`, `texposter` and `texdither` |
+| `texquantize` | `texquant`, `texposter` and `texdither` |
 | `splat` | `texsplat` and `texsplatmap` |
-| `texseam` | `texseamless` and `texwrap` |
-| `texrough` | `texroughness` |
+| `texseamless` | `texseam` and `texwrap` |
+| `texroughness` | `texrough` |
 | `gen tex voronoi` | `texworley` |
 | `trimpack` | `trimtex` |
 | `texdiff` | `diff` |
-| `texchan` | `texchannel` and `texinvert` |
-| `texcurv` | `texcurvature` |
+| `texchannel` | `texchan` and `texinvert` |
+| `texcurvature` | `texcurv` |
 | `gen tex flow` | `texflowmap` |
 | `texblur` | `texblur2d`, `texbilateral` and `texsharpen` |
 | `dilate` | `texpad` and `texbleed` |

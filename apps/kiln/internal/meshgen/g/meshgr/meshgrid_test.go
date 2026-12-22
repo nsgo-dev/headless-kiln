@@ -166,7 +166,7 @@ func TestMeshGridCLIErrors(t *testing.T) {
 func mgrdCLIRun(t *testing.T, outPath string, args ...string) (map[string]any, *gltf.Document) {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
-	if code := Run(append([]string{"meshgrid", "-o", outPath, "-json"}, args...), nil, &stdout, &stderr); code != ExitOK {
+	if code := Run(append([]string{"gen", "mesh", "grid", "-o", outPath, "-json"}, args...), nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("meshgrid %v: exit %d, stderr=%s", args, code, stderr.String())
 	}
 	var doc map[string]any
@@ -193,7 +193,7 @@ func TestMeshGridCLINeutralFlagsKeepOutput(t *testing.T) {
 		t.Helper()
 		out := filepath.Join(dir, name)
 		var stdout, stderr bytes.Buffer
-		if code := Run(append([]string{"meshgrid", "-o", out}, args...), nil, &stdout, &stderr); code != ExitOK {
+		if code := Run(append([]string{"gen", "mesh", "grid", "-o", out}, args...), nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("meshgrid %v: exit %d, stderr=%s", args, code, stderr.String())
 		}
 		data, err := os.ReadFile(out)
@@ -283,7 +283,7 @@ func TestMeshGridCLIHeightmapFlags(t *testing.T) {
 		{"-roughness", "1.5"},
 	} {
 		var stdout, stderr bytes.Buffer
-		if code := Run(append([]string{"meshgrid", "-o", filepath.Join(dir, "bad.glb")}, args...), nil, &stdout, &stderr); code != ExitUsage {
+		if code := Run(append([]string{"gen", "mesh", "grid", "-o", filepath.Join(dir, "bad.glb")}, args...), nil, &stdout, &stderr); code != ExitUsage {
 			t.Errorf("meshgrid %v: exit %d, want %d (stderr=%s)", args, code, ExitUsage, stderr.String())
 		}
 	}
