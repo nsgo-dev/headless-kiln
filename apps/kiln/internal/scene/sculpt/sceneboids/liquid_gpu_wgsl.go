@@ -887,7 +887,7 @@ fn lq_reduce_speed(@builtin(local_invocation_index) lid: u32) {
 }
 `
 
-// liquidGPUReduce, liquidGPUPartials and liquidGPUSlots are the workgroup reductions liquidGPUWGSL's {{reduce}}, {{partials a b}} and {{slots a b n}} expand to inside each entry point: NSGo's WGSL compiler accepts workgroupBarrier and var<workgroup> only in the body of a @compute entry point, not in the functions it calls (internal/shader/wgsl/pipeline.go:1339).
+// liquidGPUReduce, liquidGPUPartials and liquidGPUSlots are the workgroup reductions liquidGPUWGSL's {{reduce}}, {{partials a b}} and {{slots a b n}} expand to inside each entry point: NSGo's WGSL compiler accepts workgroupBarrier only in the body of a @compute entry point, not in the functions it calls (https://github.com/nsgo-dev/nsgo/issues/5453).
 const (
 	liquidGPUReduce = `workgroupBarrier();
 	for (var s = 128u; s > 0u; s = s >> 1u) {
