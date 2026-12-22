@@ -69,6 +69,9 @@ type Report struct {
 	Seams     [][2][3]float64  `json:"-"`
 	// World is a .blend scene's world baked to an equirectangular image, which glTF has no place for: the importer's callers write it beside the GLB as a Radiance HDR file an hdr sky reads.
 	World *WorldImage `json:"-"`
+	// Render is what a .blend file sets for its renders, and Stage how kiln import stages its scene around the GLB.
+	Render *BlendRender `json:"render,omitempty"`
+	Stage  *BlendStage  `json:"-"`
 }
 
 // WorldImage is a world baked to an equirectangular image of linear RGBA, top row first, laid out as NSGo Game's hdr sky reads it.

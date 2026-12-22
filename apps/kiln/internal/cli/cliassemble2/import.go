@@ -1,6 +1,7 @@
 package cliassemble2
 
 import (
+	"bytes"
 	"flag"
 	"fmt"
 	"math"
@@ -28,6 +29,8 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenelighting"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenepagoda"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneboids"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
+	"go.yaml.in/yaml/v3"
 )
 
 var ImportCommand = &Command{
@@ -56,10 +59,10 @@ func defineImport(a *App, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&out, "o", "", "output scene YAML `file` (default <model dir>/<model stem>.scene.yaml)")
 	fs.StringVar(&preview, "preview", "", "optional preview PNG `file` to render immediately after import")
 	fs.Var(&previewSz, "size", "preview PNG size `N|WxH` (used with -preview)")
-	fs.BoolVar(&center, "center", true, "center the imported model horizontally at X=0, Z=0 (default false for a .map, whose origin places its level)")
-	fs.BoolVar(&ground, "ground", true, "place the bottom of the imported model at Y=0 (default false for a .map)")
-	fs.BoolVar(&floor, "floor", true, "add a ground plane under the imported model, wide enough for kiln turntable and fading out before its edge, with its material in <scene stem>.floor.material.yaml (default false for a .map, which has floors of its own)")
-	fs.StringVar(&lookName, "look", "", "`look` of the lights, backdrop and materials: pbr renders the model's own materials under a physically based rig, and is refused for a model whose materials carry toon looks; toon lights it for toon shading and, unless every material of the model carries a toon look of its own (as kiln mesh -toon writes), lays <scene stem>.toon.material.yaml (two cel bands with a lavender shadow colour, an outline and a soft rim) over its textures with materialOverlay (default toon for a model whose materials carry toon looks, else pbr)")
+	fs.BoolVar(&center, "center", true, "center the imported model horizontally at X=0, Z=0 (default false for a .map, whose origin places its level, and a .blend file staged with -look blend)")
+	fs.BoolVar(&ground, "ground", true, "place the bottom of the imported model at Y=0 (default false for a .map and a .blend file staged with -look blend)")
+	fs.BoolVar(&floor, "floor", true, "add a ground plane under the imported model, wide enough for kiln turntable and fading out before its edge, with its material in <scene stem>.floor.material.yaml (default false for a .map, which has floors of its own, and a .blend file staged with -look blend)")
+	fs.StringVar(&lookName, "look", "", "`look` of the lights, backdrop and materials: pbr renders the model's own materials under a physically based rig, and is refused for a model whose materials carry toon looks; toon lights it for toon shading and, unless every material of the model carries a toon look of its own (as kiln mesh -toon writes), lays <scene stem>.toon.material.yaml (two cel bands with a lavender shadow colour, an outline and a soft rim) over its textures with materialOverlay; blend, for a .blend file, stages its own scene as Cycles renders it, where the file places it: its world as an hdr sky and its volume or mist pass as fog, its view transform, exposure and gamma, its unit scale, and its cameras, lights with their light linking, sphere and volume light probes, and speakers, whose sounds it writes beside the scene (default blend for a .blend file with a world, camera, light, light probe or speaker, toon for a model whose materials carry toon looks, else pbr)")
 	fs.Float64Var(&normalizeSize, "normalize-size", 0, "uniformly scale the model so its largest dimension equals `metres` (0 keeps native size)")
 	fs.StringVar(&unit, "unit", "", "length `unit` the model is in: m, cm, mm or in (default mm for .stl, which carries no unit, and m for the others; an .fbx, USD, Collada, 3MF or .blend file states its own)")
 	fs.StringVar(&up, "up", "", "the model's up `axis`, y or z, turned to the scene's +Y (default z for .stl, as slicers and CAD tools write it, and y for the others; an .fbx, USD, Collada, 3MF or .blend file states its own)")
@@ -118,7 +121,12 @@ func defineImport(a *App, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(normalizeSize) || math.IsInf(normalizeSize, 0) || normalizeSize < 0 {
 			return clicore.Usagef("-normalize-size must be non-negative metres, got %v", normalizeSize)
 		}
-		if lookName != "" {
+		lookName = strings.ToLower(strings.TrimSpace(lookName))
+		if lookName == clibakemaps.LookBlend {
+			if !climesh.IsBlend(modelPath) {
+				return clicore.Usagef("-look blend stages a .blend file's own scene, and %s is not a .blend file", modelPath)
+			}
+		} else if lookName != "" {
 			if _, err := clibakemaps.ParseLook(lookName); err != nil {
 				return err
 			}
@@ -283,7 +291,17 @@ layers:
 		if mdl := sc.Built.Models["asset"]; mdl != nil {
 			ownToon = scenefbx.HasToonMaterials(mdl.Doc)
 		}
+		// A .blend file with a world, camera, light, light probe or speaker is staged as Blender renders it, where it places its objects.
+		var stage *sceneimport.BlendStage
+		if blendRep != nil && blendRep.Stage != nil && (lookName == clibakemaps.LookBlend || lookName == "" && !ownToon && blendRep.Stage.Stages()) {
+			stage = blendRep.Stage
+			lookName = clibakemaps.LookBlend
+			set := map[string]bool{}
+			fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+			center, ground, floor = center && set["center"], ground && set["ground"], floor && set["floor"]
+		}
 		switch {
+		case stage != nil:
 		case lookName == "" && ownToon:
 			lookName = clibakemaps.LookToon
 		case lookName == "":
@@ -292,9 +310,11 @@ layers:
 			// Every render draws the looks a model's materials carry, which a physically based rig blows out to white.
 			return clicore.Usagef("-look pbr cannot stage %s: its materials carry toon looks of their own (kiln mesh -toon), which every render draws; use -look toon, or import the model from before -toon", modelPath)
 		}
-		look, err := clibakemaps.ParseLook(lookName)
-		if err != nil {
-			return err
+		look := clibakemaps.StagedLook()
+		if stage == nil {
+			if look, err = clibakemaps.ParseLook(lookName); err != nil {
+				return err
+			}
 		}
 		if ownToon {
 			look.Model = ""
@@ -303,6 +323,10 @@ layers:
 		// Measure bounds and animation clips.
 		bounds, ok, _ := scenecore8.TargetBounds(sc.Built, "asset")
 		scale := 1.0
+		if stage != nil && stage.Render.UnitScale > 0 {
+			// A Blender unit is the scene's unit scale in metres.
+			scale = stage.Render.UnitScale
+		}
 		var offset [3]float64
 		var finalBounds *scenecore4.Box
 		if ok {
@@ -398,10 +422,25 @@ layers:
 		var b strings.Builder
 		fmt.Fprintf(&b, "version: 4\nname: %s\n", clicore.SanitizeFilePart(stem))
 		b.WriteString(look.Environment)
+		var staged, modelObjects []sceneformat.ObjectDoc
+		var stageFiles []sceneimport.StageFile
+		if stage != nil {
+			used := map[string]bool{"cam": !stage.HasCamera(), "ground": floor, clicore.SanitizeFilePart(stem): !stage.Split()}
+			modelObjects = stage.ModelObjects(relModel, scale, offset, used)
+			var env *sceneformat.EnvironmentDoc
+			env, staged, stageFiles = stage.Docs(scale, offset, relModel+climesh.WorldSuffix, sceneStem+".", used)
+			y, err := stagedYAML(map[string]any{"environment": env}, "")
+			if err != nil {
+				return err
+			}
+			b.WriteString(y)
+		}
 		b.WriteString("layers:\n  - name: main\n    objects:\n")
-		fmt.Fprintf(&b, "      - id: cam\n        x: %.4g\n        \"y\": %.4g\n        posZ: %.4g\n        rotX: %.4g\n        rotY: %.4g\n        camera:\n          fov: 40\n%s          current: true\n",
-			clicore.Round4(float32(camPos[0])), clicore.Round4(float32(camPos[1])), clicore.Round4(float32(camPos[2])),
-			clicore.Round4(float32(camPitch)), clicore.Round4(float32(camYaw)), scenecore2.ImportCameraNearYAML(camNear))
+		if stage == nil || !stage.HasCamera() {
+			fmt.Fprintf(&b, "      - id: cam\n        x: %.4g\n        \"y\": %.4g\n        posZ: %.4g\n        rotX: %.4g\n        rotY: %.4g\n        camera:\n          fov: 40\n%s          current: true\n",
+				clicore.Round4(float32(camPos[0])), clicore.Round4(float32(camPos[1])), clicore.Round4(float32(camPos[2])),
+				clicore.Round4(float32(camPitch)), clicore.Round4(float32(camYaw)), scenecore2.ImportCameraNearYAML(camNear))
+		}
 		b.WriteString(look.Lights)
 		if floor {
 			fmt.Fprintf(&b, "      - id: ground\n        scaleX: %.4g\n        scaleZ: %.4g\n        mesh: plane\n        material: %q\n", floorSize, floorSize, floorMat)
@@ -425,11 +464,25 @@ layers:
 				}
 			}
 			b.WriteString(climesh.MapImportYAML(mapRep, clicore.SanitizeFilePart(stem), place.String(), relModel, look.MaterialRef(modelMat), used))
+		} else if len(modelObjects) > 0 {
+			// Light links put each root object of the model on the render layers of the lights that reach it.
+			y, err := stagedYAML(modelObjects, "      ")
+			if err != nil {
+				return err
+			}
+			b.WriteString(y)
 		} else {
 			fmt.Fprintf(&b, "      - id: %s\n", clicore.SanitizeFilePart(stem))
 			b.WriteString(place.String())
 			fmt.Fprintf(&b, "        model: %q\n", relModel)
 			b.WriteString(look.MaterialRef(modelMat))
+		}
+		if len(staged) > 0 {
+			y, err := stagedYAML(staged, "      ")
+			if err != nil {
+				return err
+			}
+			b.WriteString(y)
 		}
 
 		if err := os.MkdirAll(outDir, 0o755); err != nil {
@@ -445,12 +498,32 @@ layers:
 			}
 			doc.MaterialFiles = append(doc.MaterialFiles, p)
 		}
+		for _, f := range stageFiles {
+			p := filepath.Join(outDir, filepath.FromSlash(f.Path))
+			if err := mediaexr.WriteFile(p, f.Data); err != nil {
+				return err
+			}
+			doc.SoundFiles = append(doc.SoundFiles, p)
+		}
 		if err := os.WriteFile(out, []byte(b.String()), 0o644); err != nil {
 			return err
 		}
 		doc.Scene = out
-		if blendRep != nil && len(blendRep.ActiveClips) > 0 {
-			if doc.Cutscene, err = writeActiveClips(out, clicore.SanitizeFilePart(stem), blendRep.ActiveClips); err != nil {
+		if stage != nil {
+			blendRep.Dropped = append(blendRep.Dropped, stage.Dropped...)
+		}
+		switch {
+		case blendRep == nil || len(blendRep.ActiveClips) == 0:
+		case len(modelObjects) > 0:
+			blendRep.Dropped = append(blendRep.Dropped, sceneimport.Drop{Kind: "animation", Target: stem, Detail: "the active actions are not played in a cutscene, as light links split the model into an object per root node"})
+		case stage != nil:
+			// The staged scene plays the scene's frame range once, as Blender renders its animation.
+			offset, length := stage.ClipTiming()
+			if doc.Cutscene, err = writeActiveClips(out, clicore.SanitizeFilePart(stem), blendRep.ActiveClips, offset, length); err != nil {
+				return err
+			}
+		default:
+			if doc.Cutscene, err = writeActiveClips(out, clicore.SanitizeFilePart(stem), blendRep.ActiveClips, 0, 0); err != nil {
 				return err
 			}
 		}
@@ -462,7 +535,12 @@ layers:
 			}
 			doc.Diagnostics = append(doc.Diagnostics, pds...)
 			if !diag.HasErrors(pds) && psc != nil && psc.Built != nil {
-				sess, serr := renderanime.NewSession(psc.Built, rendercore.Options{W: previewSz.W, H: previewSz.H, MSAA: 4})
+				// Depth of field, which a staged .blend camera may have, renders single-sampled.
+				msaa := 4
+				if rendercore.AnyCameraHasDOF(psc.Built) {
+					msaa = 1
+				}
+				sess, serr := renderanime.NewSession(psc.Built, rendercore.Options{W: previewSz.W, H: previewSz.H, MSAA: msaa})
 				if serr != nil {
 					return serr
 				}
@@ -503,20 +581,46 @@ func VRMDroppedDiagnostics(path string, dropped []scenelod.VRMDropped) []diag.Di
 	return out
 }
 
-// writeActiveClips writes <scene stem>.cutscene.yaml beside the scene at scenePath: a track per clip that loops it on the model object target from the start, the cutscene as long as the longest clip, so kiln frames -anim plays what Blender plays. It stands in for a starting clip on the model object, which NSGo Game's scene files have no field for (https://github.com/nsgo-dev/nsgo-game/issues/4819).
-func writeActiveClips(scenePath, target string, clips []sceneimport.ActiveClip) (string, error) {
+// writeActiveClips writes <scene stem>.cutscene.yaml beside the scene at scenePath: a track per clip that plays it on the model object target from the start, so kiln frames -anim plays what Blender plays. With a length, the cutscene plays that long from offset into each clip once, as Blender renders the scene's frame range; without one, each clip loops from its start, the cutscene as long as the longest. It stands in for a starting clip on the model object, which NSGo Game's scene files have no field for (https://github.com/nsgo-dev/nsgo-game/issues/4819).
+func writeActiveClips(scenePath, target string, clips []sceneimport.ActiveClip, offset, length float64) (string, error) {
 	sec := func(d float64) string { return strconv.FormatFloat(d, 'f', -1, 64) + "s" }
-	length := 0.0
-	for _, c := range clips {
-		length = max(length, c.Duration)
+	ranged := length > 0
+	if !ranged {
+		for _, c := range clips {
+			length = max(length, c.Duration)
+		}
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "version: 2\nkind: timeline\nscene: %q\nlength: %s\ntracks:\n", filepath.Base(scenePath), sec(length))
 	for i, c := range clips {
-		fmt.Fprintf(&b, "  - id: active%d\n    kind: animation\n    target: %s\n    clips:\n      - {start: 0s, duration: %s, gltfClip: %q, loop: true}\n", i+1, target, sec(c.Duration), c.Name)
+		fmt.Fprintf(&b, "  - id: active%d\n    kind: animation\n    target: %s\n    clips:\n", i+1, target)
+		if ranged {
+			// A clip holds its last key past its end, as Blender holds an action's.
+			fmt.Fprintf(&b, "      - {start: 0s, duration: %s, gltfClip: %q, clipOffset: %s}\n", sec(length), c.Name, sec(min(offset, c.Duration)))
+		} else {
+			fmt.Fprintf(&b, "      - {start: 0s, duration: %s, gltfClip: %q, loop: true}\n", sec(c.Duration), c.Name)
+		}
 	}
 	base := filepath.Base(scenePath)
 	stem := strings.TrimSuffix(strings.TrimSuffix(base, ".yaml"), ".scene")
 	p := filepath.Join(filepath.Dir(scenePath), stem+".cutscene.yaml")
 	return p, os.WriteFile(p, []byte(b.String()), 0o644)
+}
+
+// stagedYAML writes v as YAML indented two spaces a level, each line after indent.
+func stagedYAML(v any, indent string) (string, error) {
+	var buf bytes.Buffer
+	enc := yaml.NewEncoder(&buf)
+	enc.SetIndent(2)
+	if err := enc.Encode(v); err != nil {
+		return "", err
+	}
+	if err := enc.Close(); err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	for line := range strings.Lines(buf.String()) {
+		b.WriteString(indent + line)
+	}
+	return b.String(), nil
 }

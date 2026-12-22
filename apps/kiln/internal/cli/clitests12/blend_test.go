@@ -1,8 +1,10 @@
 package clitests12
 
 import (
+	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -10,6 +12,9 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneimport"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
+	"go.yaml.in/yaml/v3"
 )
 
 // TestBlendFileCommands runs a Blender 5.2 file with a skinned, shape-keyed body through convert, import, inspect and check, the commands that take a model file reading it as they read an .fbx, a file saved mid-animation through -pose current and the cutscene import writes for its active actions, and a file with what kiln leaves out through convert's report.
@@ -106,6 +111,19 @@ func TestBlendFileCommands(t *testing.T) {
 	if code, st, stderr := clitest1.RunCapture(t, "frames", imp.Scene, "-anim", imp.Cutscene, "-fps", "2", "-size", "16x9", "-device", "cpu", "-o", filepath.Join(dir, "frames"), "-sheet=false"); code != clicore.ExitOK {
 		t.Errorf("frames -anim of the import's cutscene: exit %d\n%s\n%s", code, st, stderr)
 	}
+	// Staged as Blender renders it, the cutscene plays the scene's frame range, 1 to 30 at 24 fps, once.
+	code, st, stderr = clitest1.RunCapture(t, "import", posed, "-pose", "current", "-look", "blend", "-o", filepath.Join(dir, "staged.scene.yaml"), "-json")
+	if code != clicore.ExitOK {
+		t.Fatalf("import -look blend: exit %d\n%s\n%s", code, st, stderr)
+	}
+	imp = clibakemaps.ImportResult{}
+	clitest1.DecodeOne(t, st, &imp)
+	if cut, err = os.ReadFile(imp.Cutscene); err != nil || !strings.Contains(string(cut), "length: 1.2083333333333333s") || !strings.Contains(string(cut), "clipOffset: 0.041666666666666664s") || strings.Contains(string(cut), "loop: true") {
+		t.Errorf("import -look blend: cutscene %v\n%s", err, cut)
+	}
+	if code, st, stderr := clitest1.RunCapture(t, "frames", imp.Scene, "-anim", imp.Cutscene, "-fps", "2", "-size", "16x9", "-device", "cpu", "-o", filepath.Join(dir, "staged-frames"), "-sheet=false"); code != clicore.ExitOK {
+		t.Errorf("frames -anim of the staged cutscene: exit %d\n%s\n%s", code, st, stderr)
+	}
 
 	modifier := copyFixture("modifier_b52.blend")
 	code, st, stderr = clitest1.RunCapture(t, "convert", modifier, "-o", filepath.Join(dir, "modifier.glb"))
@@ -116,5 +134,96 @@ func TestBlendFileCommands(t *testing.T) {
 		if !strings.Contains(st, want) {
 			t.Errorf("convert modifier: no %q in\n%s", want, st)
 		}
+	}
+}
+
+// TestBlendSceneImport imports testdata/stage_b52.blend of the .blend importer, which kiln import stages as Blender renders it by default: the scene file passes kiln check, renders a preview through its camera's depth of field, and holds the file's world, colour management, unit scale, cameras, linked lights, light probes and speakers, while -look pbr stages the model under kiln's own rig instead.
+func TestBlendSceneImport(t *testing.T) {
+	dir := t.TempDir()
+	data, err := os.ReadFile(filepath.Join("..", "scene", "sceneimport", "testdata", "stage_b52.blend"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := filepath.Join(dir, "stage.blend")
+	if err := os.WriteFile(in, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, st, stderr := clitest1.RunCapture(t, "import", in, "-preview", filepath.Join(dir, "preview.png"), "-size", "16x9", "-json")
+	if code != clicore.ExitOK {
+		t.Fatalf("import: exit %d\n%s\n%s", code, st, stderr)
+	}
+	var imp clibakemaps.ImportResult
+	clitest1.DecodeOne(t, st, &imp)
+	if r := imp.Blend.Render; r == nil || r.Width != 640 || r.Height != 360 || r.FrameStart != 10 || r.FrameEnd != 70 || r.UnitScale != 0.5 || math.Abs(r.FPS-30/1.001) > 1e-5 {
+		t.Errorf("render settings %+v", imp.Blend.Render)
+	}
+	if imp.Scale != 0.5 || imp.Preview == "" || len(imp.SoundFiles) != 4 {
+		t.Errorf("import result: scale %g, preview %q, sound files %q", imp.Scale, imp.Preview, imp.SoundFiles)
+	}
+	for _, p := range imp.SoundFiles {
+		if _, err := os.Stat(p); err != nil {
+			t.Error(err)
+		}
+	}
+	if code, st, stderr := clitest1.RunCapture(t, "check", imp.Scene); code != clicore.ExitOK {
+		t.Errorf("check: exit %d\n%s\n%s", code, st, stderr)
+	}
+	raw, err := os.ReadFile(imp.Scene)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc sceneformat.SceneDoc
+	if err := yaml.Unmarshal(raw, &doc); err != nil {
+		t.Fatal(err)
+	}
+	env := doc.Environment
+	if env == nil || env.Sky == nil || env.Sky.Kind != sceneformat.SkyHDR || env.Tonemapping != sceneformat.TonemapAgX || env.Exposure == nil || math.Abs(float64(*env.Exposure)-math.Sqrt2) > 1e-5 || env.Fog == nil || math.Abs(float64(env.Fog.Density)-0.04) > 1e-6 {
+		t.Fatalf("environment %+v\n%s", env, raw)
+	}
+	if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(env.Sky.HDR))); err != nil {
+		t.Errorf("sky: %v", err)
+	}
+	objects := map[string]sceneformat.ObjectDoc{}
+	for _, l := range doc.Layers {
+		for _, o := range l.Objects {
+			objects[o.ID] = o
+		}
+	}
+	for _, id := range []string{"cam", "key_light", "fill_light", "ground", "stage", "PlaneProbe"} {
+		if _, ok := objects[id]; ok {
+			t.Errorf("staged scene has object %s", id)
+		}
+	}
+	cam, spot, lit, speaker := objects["Camera"].Camera, objects["Spot"].Light, objects["Lit"], objects["Speaker"].Sound
+	if cam == nil || !cam.Current || cam.FocalLength == nil || *cam.FocalLength != 35 || cam.Near == nil || math.Abs(float64(*cam.Near)-0.025) > 1e-6 || cam.DOF == nil {
+		t.Errorf("camera %+v", cam)
+	}
+	if spot == nil || spot.LightMask == 0 || spot.LightMask&lit.Layers == 0 || spot.LightMask&objects["Floor"].Layers != 0 && objects["Floor"].Layers != 0 || spot.LightMask&1 != 0 {
+		t.Errorf("spot light %+v, Lit on layers %b, Floor on %b", spot, lit.Layers, objects["Floor"].Layers)
+	}
+	if lit.Model == "" || lit.ModelNode != "Lit" || objects["VolumeProbe"].LightProbeGrid == nil || objects["SphereProbe"].ReflectionProbe == nil {
+		t.Errorf("Lit %+v, probes %+v %+v", lit, objects["VolumeProbe"], objects["SphereProbe"])
+	}
+	if speaker == nil || !speaker.Autoplay || speaker.Rolloff != "exponential" || math.Abs(float64(speaker.Near)-1) > 1e-6 {
+		t.Errorf("speaker %+v", speaker)
+	}
+	if !slices.ContainsFunc(imp.Blend.Dropped, func(d sceneimport.Drop) bool { return d.Kind == "color_management" && d.Target == "AgX - Punchy" }) {
+		t.Errorf("no drop of the look in %+v", imp.Blend.Dropped)
+	}
+
+	// -look pbr stages the model under kiln's rig, and -look blend takes only a .blend file.
+	code, st, stderr = clitest1.RunCapture(t, "import", in, "-look", "pbr", "-o", filepath.Join(dir, "pbr.scene.yaml"))
+	if code != clicore.ExitOK {
+		t.Fatalf("import -look pbr: exit %d\n%s\n%s", code, st, stderr)
+	}
+	pbr, err := os.ReadFile(filepath.Join(dir, "pbr.scene.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(pbr), "id: key_light") || strings.Contains(string(pbr), "id: Speaker") {
+		t.Errorf("import -look pbr:\n%s", pbr)
+	}
+	if code, _, _ := clitest1.RunCapture(t, "import", imp.Converted, "-look", "blend"); code != clicore.ExitUsage {
+		t.Errorf("import -look blend of a .glb: exit %d, want usage", code)
 	}
 }

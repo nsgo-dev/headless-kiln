@@ -110,6 +110,8 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 	if err == nil {
 		rep.EdgeMarks, rep.Seams = bi.edgeMarks()
 		rep.World = bi.world()
+		rep.Stage = bi.stage(rep.World)
+		rep.Render = &rep.Stage.Render
 	}
 	return b, anims, rep, bi, err
 }
@@ -216,6 +218,12 @@ func (bi *blendImport) read() {
 	for _, o := range bi.sc.Objects {
 		if bi.nodes[o] != nil && bi.lens(o, bi.nodes[o]) {
 			bi.oriented[o] = true
+		}
+		switch {
+		case o.Speaker != nil:
+			bi.bd.drop("object_type", o.Name, "a speaker has no glTF counterpart and is an empty node of the GLB; kiln import plays its sound from a sound emitter of the scene file")
+		case o.LightProbe != nil:
+			bi.bd.drop("object_type", o.Name, "a light probe has no glTF counterpart and is an empty node of the GLB; kiln import draws a sphere or volume probe as a reflection probe or probe grid of the scene file")
 		}
 	}
 	for _, o := range bi.sc.Objects {
@@ -361,23 +369,8 @@ func (bi *blendImport) cameraDoc(c *blend.Camera) *sceneformat.Camera3DDoc {
 // lightDoc is o's light as Blender's glTF exporter writes it in its default standard lighting mode: a sun's strength as lux (W/m² × 683 lm/W), a point or spot light's watts as candela (W / 4π × 683 lm/W), both scaled by the exposure, and a spot's cone. Its colour is the light's linear colour as 8-bit sRGB, all a scene light holds, so it reaches the GLB within 0.005 of Blender's (https://github.com/nsgo-dev/nsgo-game/issues/4842). An area light, which glTF has no light for, is reported and left out.
 func (bi *blendImport) lightDoc(o *blend.Object) *sceneformat.LightDoc {
 	l := o.Light
-	intensity := l.Energy * math.Exp2(l.Exposure)
-	col := l.Color
-	if l.Nodes {
-		// Cycles multiplies the light by the emission of its node tree, which Blender's glTF exporter leaves out; the colour keeps its hue and the rest goes to the intensity, as a light's colour holds no more than 1.
-		k := blendshader.LightEmission(l, blendshader.Options{Warn: func(kind, detail string) { bi.bd.drop(kind, o.Name, detail) }})
-		top := 0.0
-		for i := range col {
-			col[i] *= float64(k[i])
-			top = max(top, col[i])
-		}
-		if top > 1 {
-			for i := range col {
-				col[i] /= top
-			}
-			intensity *= top
-		}
-	}
+	col, scale := bi.lightColour(o)
+	intensity := l.Energy * math.Exp2(l.Exposure) * scale
 	doc := &sceneformat.LightDoc{Color: linearHex(col)}
 	switch l.Type {
 	case "sun":
@@ -394,7 +387,7 @@ func (bi *blendImport) lightDoc(o *blend.Object) *sceneformat.LightDoc {
 		*doc.OuterCone = float32(outer * 180 / math.Pi)
 		doc.InnerCone = float32((outer - outer*l.SpotBlend) * 180 / math.Pi)
 	default:
-		bi.bd.drop("light", o.Name, "an area light has no glTF light and is left out; export glTF from Blender to keep it as Blender approximates it")
+		bi.bd.drop("light", o.Name, "an area light has no glTF light and is left out of the GLB; kiln import draws it as an area light of the scene file")
 		return nil
 	}
 	v := float32(intensity)
