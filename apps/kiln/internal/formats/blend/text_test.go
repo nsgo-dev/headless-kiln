@@ -185,6 +185,18 @@ func quadKey(pos [][3]float64, fv []int32, mat int32) [3]float64 {
 
 // matchPoints pairs each point of want with an unused point of got within tol, returning how many found none and the largest distance of those that did.
 func matchPoints(got, want [][3]float64, tol float64) (int, float64) {
+	pair, worst := pairPoints(got, want, tol)
+	unmatched := 0
+	for _, i := range pair {
+		if i < 0 {
+			unmatched++
+		}
+	}
+	return unmatched, worst
+}
+
+// pairPoints pairs each point of want with the nearest unused point of got within tol, -1 for none, returning the pairing and the largest distance paired.
+func pairPoints(got, want [][3]float64, tol float64) ([]int, float64) {
 	cell := func(p [3]float64) [3]int64 {
 		return [3]int64{int64(math.Floor(p[0] / tol)), int64(math.Floor(p[1] / tol)), int64(math.Floor(p[2] / tol))}
 	}
@@ -194,8 +206,9 @@ func matchPoints(got, want [][3]float64, tol float64) (int, float64) {
 		grid[c] = append(grid[c], i)
 	}
 	used := make([]bool, len(got))
-	unmatched, worst := 0, 0.0
-	for _, w := range want {
+	pair := make([]int, len(want))
+	worst := 0.0
+	for wi, w := range want {
 		c := cell(w)
 		best, bd := -1, math.Inf(1)
 		for dx := int64(-1); dx <= 1; dx++ {
@@ -214,12 +227,11 @@ func matchPoints(got, want [][3]float64, tol float64) (int, float64) {
 				}
 			}
 		}
-		if best < 0 {
-			unmatched++
-			continue
+		pair[wi] = best
+		if best >= 0 {
+			used[best] = true
+			worst = max(worst, bd)
 		}
-		used[best] = true
-		worst = max(worst, bd)
 	}
-	return unmatched, worst
+	return pair, worst
 }
