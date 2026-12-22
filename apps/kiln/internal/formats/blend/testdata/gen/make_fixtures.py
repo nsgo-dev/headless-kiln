@@ -2,12 +2,13 @@
 #
 #   timeout 120 Blender -b --factory-startup --python make_fixtures.py -- <testdata dir> <suffix> [glb] [only=<scene>,...]
 #
-# <suffix> names the Blender the files come from (b293, b42, b52); "glb" also writes Blender's own glTF export of each file beside it, for the cross-check test, and only= remakes just the scenes it names (basic, rigged, modifier, normals, scene, pose, modstack, deform, fcurve, nla). Every file is written uncompressed, and the basic scene also with the compression that Blender version writes (gzip before 3.0, zstd after).
+# <suffix> names the Blender the files come from (b293, b42, b52); "glb" also writes Blender's own glTF export of each file beside it, for the cross-check test, and only= remakes just the scenes it names (basic, rigged, modifier, normals, scene, pose, modstack, deform, attrmod, fcurve, nla). Every file is written uncompressed, and the basic scene also with the compression that Blender version writes (gzip before 3.0, zstd after).
 import bmesh
 import bpy
 import json
 import math
 import os
+import random
 import struct
 import sys
 import tempfile
@@ -594,6 +595,319 @@ def build_deform():
     ob.location = (15, 3, 0)
     m = ob.modifiers.new("Warp", "WARP")
     m.object_from, m.object_to, m.use_volume_preserve = empty("WarpVolumeFrom", (15, 3, 0)), empty("WarpVolumeTo", (15.3, 3, 0.4)), True
+
+
+def bumpy_grid(name, n=4, size=2.0, seed=1, amp=0.3):
+    # A grid whose vertices are jittered off the plane, so its quads are not flat and their diagonals matter.
+    rnd = random.Random(seed)
+    me = grid_mesh(name, n, size, lambda x, y: round(rnd.uniform(-amp, amp), 4))
+    for p in me.polygons:
+        p.use_smooth = True
+    return me
+
+
+def smooth_by_angle(ob, angle, ignore=False, pin=True):
+    # The Smooth by Angle node group from Blender's essentials, as Object > Shade Auto Smooth adds it.
+    for o in bpy.context.scene.objects:
+        o.select_set(o == ob)
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.shade_auto_smooth(angle=angle)
+    m = ob.modifiers[-1]
+    m.properties.inputs.Socket_1.value = ignore
+    m.use_pin_to_last = pin
+    # Setting an input does not re-evaluate the object by itself.
+    m.show_viewport = False
+    m.show_viewport = True
+    return m
+
+
+def build_attrmod():
+    # Each object runs attribute, normal or UV modifiers kiln evaluates; attr_truth() records the mesh Blender evaluates for it.
+    rnd = random.Random(4)
+    me = cylinder_mesh("SbaCylinderMesh", 12)
+    ob = link(bpy.data.objects.new("SbaCylinder", me))
+    smooth_by_angle(ob, math.radians(40))
+
+    for name, ignore in (("SbaKeep", False), ("SbaIgnore", True)):
+        me = bumpy_grid(name + "Mesh", 5, 2.0, 7, 0.25)
+        mark_sharp(me, {(7, 8), (13, 19), (20, 21)})
+        for i in (3, 11, 17):
+            me.polygons[i].use_smooth = False
+        ob = link(bpy.data.objects.new(name, me))
+        ob.location = (3, 3 * (name == "SbaIgnore"), 0)
+        smooth_by_angle(ob, math.radians(25), ignore)
+
+    me = bumpy_grid("SbaStackMesh", 3, 1.0, 9, 0.2)
+    ob = link(bpy.data.objects.new("SbaStack", me))
+    ob.location = (0, 3, 0)
+    smooth_by_angle(ob, math.radians(20), pin=False)
+    m = ob.modifiers.new("Mirror", "MIRROR")
+    m.use_mirror_merge = False
+
+    for k, (name, method) in enumerate((("TriBeauty", "BEAUTY"), ("TriFixed", "FIXED"), ("TriAlternate", "FIXED_ALTERNATE"), ("TriShortest", "SHORTEST_DIAGONAL"), ("TriLongest", "LONGEST_DIAGONAL"))):
+        ob = link(bpy.data.objects.new(name, bumpy_grid(name + "Mesh", 4, 2.0, 20 + k, 0.35)))
+        ob.location = (6, 3 * k, 0)
+        m = ob.modifiers.new("Triangulate", "TRIANGULATE")
+        m.quad_method = method
+    # N-gons, a concave one among them, cut by ear clipping above the minimum vertex count; the quads stay.
+    ng = bpy.data.meshes.new("TriNgonMesh")
+    ng.from_pydata([(0, 0, 0), (1, 0, 0), (1.5, 0.8, 0), (1, 1.6, 0), (0, 1.6, 0), (-0.5, 0.8, 0), (2.5, 0, 0), (3.5, 0, 0), (3.5, 1.6, 0), (3, 0.6, 0), (2.5, 1.6, 0), (1, -1, 0), (0, -1, 0)], [], [(0, 1, 2, 3, 4, 5), (6, 7, 8, 9, 10), (12, 11, 1, 0)])
+    add_uvs(ng)
+    ob = link(bpy.data.objects.new("TriNgon", ng))
+    ob.location = (9, 0, 0)
+    m = ob.modifiers.new("Triangulate", "TRIANGULATE")
+    m.ngon_method, m.min_vertices = "CLIP", 5
+    me = cylinder_mesh("TriKeepMesh", 8)
+    me.normals_split_custom_set([tuple((Vector(me.vertices[l.vertex_index].co) - Vector((0, 0, 0.3))).normalized()) for l in me.loops])
+    ob = link(bpy.data.objects.new("TriKeep", me))
+    ob.location = (9, 3, 0)
+    m = ob.modifiers.new("Triangulate", "TRIANGULATE")
+    m.keep_custom_normals = True
+
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=10, v_segments=6, radius=1)
+    for v in bm.verts:
+        v.co = Vector((v.co.x * 1.6 + 0.2, v.co.y + 0.1, v.co.z * 0.6 - 0.1))
+    sphere = bpy.data.meshes.new("NormalSphere")
+    bm.to_mesh(sphere)
+    bm.free()
+    for p in sphere.polygons:
+        p.use_smooth = True
+    add_uvs(sphere)
+    ob = link(bpy.data.objects.new("NormalRadial", sphere))
+    ob.location = (12, 0, 0)
+    m = ob.modifiers.new("NormalEdit", "NORMAL_EDIT")
+    m.mode, m.offset = "RADIAL", (0.3, -0.2, 0.1)
+    tgt = empty("NormalAim", (13.5, 4, 1.5))
+    ob = link(bpy.data.objects.new("NormalTarget", sphere.copy()))
+    ob.location, ob.rotation_euler = (12, 3, 0), (0.2, 0.1, 0.4)
+    m = ob.modifiers.new("NormalEdit", "NORMAL_EDIT")
+    m.mode, m.target = "RADIAL", tgt
+    ob = link(bpy.data.objects.new("NormalDirectional", sphere.copy()))
+    ob.location = (12, 6, 0)
+    ramp_group(ob, "Fade", 0, -1.4, 1.8)
+    m = ob.modifiers.new("NormalEdit", "NORMAL_EDIT")
+    m.mode, m.target, m.mix_mode, m.mix_factor, m.vertex_group, m.no_polynors_fix = "DIRECTIONAL", tgt, "ADD", 0.6, "Fade", False
+    ob = link(bpy.data.objects.new("NormalParallel", sphere.copy()))
+    ob.location = (12, 9, 0)
+    m = ob.modifiers.new("NormalEdit", "NORMAL_EDIT")
+    m.mode, m.target, m.use_direction_parallel, m.mix_limit, m.no_polynors_fix = "DIRECTIONAL", tgt, True, math.radians(50), True
+
+    for k, (name, mode, weight) in enumerate((("WeightedArea", "FACE_AREA", 70), ("WeightedAngle", "CORNER_ANGLE", 30), ("WeightedFace", "FACE_AREA_WITH_ANGLE", 50))):
+        me = bumpy_grid(name + "Mesh", 5, 2.0, 40 + k, 0.3)
+        rk = random.Random(50 + k)
+        for v in me.vertices:
+            v.co.x += round(rk.uniform(-0.12, 0.12), 4)
+            v.co.y += round(rk.uniform(-0.12, 0.12), 4)
+        ob = link(bpy.data.objects.new(name, me))
+        ob.location = (15, 3 * k, 0)
+        m = ob.modifiers.new("WeightedNormal", "WEIGHTED_NORMAL")
+        m.mode, m.weight = mode, weight
+        if name == "WeightedAngle":
+            mark_sharp(me, {(7, 8), (8, 14), (14, 15)})
+            m.keep_sharp = True
+            ramp_group(ob, "Part", 1, -0.2, 0.2)
+            m.vertex_group = "Part"
+        if name == "WeightedFace":
+            # Weak, medium and strong, as Set Face Strength stores them.
+            strength = me.attributes.new("__mod_weightednormals_faceweight", "INT", "FACE")
+            strength.data.foreach_set("value", [((i % 3) - 1) * 16384 for i in range(len(me.polygons))])
+            m.use_face_influence = True
+
+    strip = bpy.data.meshes.new("WeightStrip")
+    n = 10
+    strip.from_pydata([(i * 0.3, y, 0) for y in (0, 0.5) for i in range(n + 1)], [], [(i, i + 1, n + 2 + i, n + 1 + i) for i in range(n)])
+    def weighted(name, loc):
+        ob = link(bpy.data.objects.new(name, strip.copy()))
+        ob.location = loc
+        a, b, mk = ob.vertex_groups.new(name="A"), ob.vertex_groups.new(name="B"), ob.vertex_groups.new(name="Mask")
+        for i in range(2 * n + 2):
+            if i % 4 != 3:
+                a.add([i], round(0.15 + 0.7 * ((i * 3) % 11) / 10, 3), "REPLACE")
+            if i % 3 == 0:
+                b.add([i], round(0.1 + 0.8 * ((i * 7) % 11) / 10, 3), "REPLACE")
+            mk.add([i], round(0.2 + 0.6 * (i % 5) / 4, 3), "REPLACE")
+        return ob
+    ob = weighted("VWEditCurve", (18, 0, 0))
+    m = ob.modifiers.new("VWEdit", "VERTEX_WEIGHT_EDIT")
+    m.vertex_group, m.falloff_type, m.default_weight = "A", "CURVE", 0.45
+    cm = m.map_curve
+    c = cm.curves[0]
+    c.points[0].location, c.points[1].location = (0, 0.1), (1, 0.9)
+    c.points.new(0.4, 0.7)
+    cm.update()
+    m.use_add, m.add_threshold, m.use_remove, m.remove_threshold = True, 0.05, True, 0.33
+    m.mask_vertex_group = "Mask"
+    ob = weighted("VWEditSmooth", (18, 1, 0))
+    m = ob.modifiers.new("VWEdit", "VERTEX_WEIGHT_EDIT")
+    m.vertex_group, m.falloff_type, m.invert_falloff, m.mask_constant, m.normalize = "A", "SMOOTH", True, 0.7, True
+    ob = weighted("VWEditSphere", (18, 2, 0))
+    m = ob.modifiers.new("VWEdit", "VERTEX_WEIGHT_EDIT")
+    m.vertex_group, m.falloff_type, m.default_weight, m.use_add, m.normalize = "B", "ICON_SPHERECURVE", 0.3, True, True
+    ob = weighted("VWMix", (18, 3, 0))
+    m = ob.modifiers.new("VWMix", "VERTEX_WEIGHT_MIX")
+    m.vertex_group_a, m.vertex_group_b, m.mix_set, m.mix_mode, m.default_weight_b, m.mask_constant = "A", "B", "OR", "SUB", 0.2, 0.8
+    ob = weighted("VWMixAll", (18, 4, 0))
+    m = ob.modifiers.new("VWMix", "VERTEX_WEIGHT_MIX")
+    m.vertex_group_a, m.vertex_group_b, m.mix_set, m.mix_mode, m.default_weight_a, m.normalize, m.invert_mask_vertex_group, m.mask_vertex_group = "B", "A", "ALL", "AVG", 0.35, True, True, "Mask"
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=0.8)
+    probe = bpy.data.meshes.new("ProbeMesh")
+    bm.to_mesh(probe)
+    bm.free()
+    near = link(bpy.data.objects.new("Probe", probe))
+    near.location, near.rotation_euler = (19.2, 6.3, 0.4), (0.3, 0.2, 0.1)
+    ob = weighted("VWProxGeom", (18, 6, 0))
+    m = ob.modifiers.new("VWProx", "VERTEX_WEIGHT_PROXIMITY")
+    m.vertex_group, m.target, m.proximity_mode, m.proximity_geometry, m.min_dist, m.max_dist, m.falloff_type = "A", near, "GEOMETRY", {"EDGE", "FACE"}, 0.2, 1.6, "ICON_SPHERECURVE"
+    ob = weighted("VWProxVerts", (18, 7, 0))
+    m = ob.modifiers.new("VWProx", "VERTEX_WEIGHT_PROXIMITY")
+    m.vertex_group, m.target, m.proximity_mode, m.proximity_geometry, m.min_dist, m.max_dist, m.falloff_type, m.mask_constant = "B", near, "GEOMETRY", {"VERTEX"}, 2.0, 0.3, "SHARP", 0.6
+    ob = weighted("VWProxObject", (18, 8, 0))
+    m = ob.modifiers.new("VWProx", "VERTEX_WEIGHT_PROXIMITY")
+    m.vertex_group, m.target, m.proximity_mode, m.min_dist, m.max_dist = "A", empty("ProxCentre", (19, 9.5, 0.5)), "OBJECT", 0.5, 3.0
+
+    ob = weighted("MaskGroup", (21, 0, 0))
+    m = ob.modifiers.new("Mask", "MASK")
+    m.vertex_group, m.threshold = "A", 0.3
+    ob = weighted("MaskInvert", (21, 1, 0))
+    m = ob.modifiers.new("Mask", "MASK")
+    m.vertex_group, m.threshold, m.invert_vertex_group = "B", 0.2, True
+    arm = bpy.data.armatures.new("MaskRigData")
+    rig = link(bpy.data.objects.new("MaskRig", arm))
+    rig.location = (21, 2, 0)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    for bn, x in (("A", 0), ("B", 1.5)):
+        eb = arm.edit_bones.new(bn)
+        eb.head, eb.tail = (x, 0, 0), (x + 1, 0, 0)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    for pb in rig.pose.bones:
+        pb.select = pb.name == "B"
+    ob = weighted("MaskArmature", (21, 2, 0))
+    m = ob.modifiers.new("Mask", "MASK")
+    m.mode, m.armature, m.threshold = "ARMATURE", rig, 0.25
+
+    # Data transfer from a coarser source mesh beside each target.
+    src = bumpy_grid("TransferSourceMesh", 3, 2.0, 60, 0.1)
+    src_ob = link(bpy.data.objects.new("TransferSource", src))
+    src_ob.location = (24.05, 0.03, -0.1)
+    heat = src_ob.vertex_groups.new(name="Heat")
+    for v in src.vertices:
+        heat.add([v.index], round((v.co.x + 1) / 2 * 0.9 + 0.05, 3), "REPLACE")
+    mark_sharp(src, {(0, 1), (1, 5), (5, 6), (9, 10), (10, 14)})
+    ob = link(bpy.data.objects.new("TransferWeights", bumpy_grid("TransferWeightsMesh", 5, 2.0, 61, 0.05)))
+    ob.location = (24, 0, 0)
+    dh = ob.vertex_groups.new(name="Heat")
+    for v in ob.data.vertices:
+        if v.index % 3:
+            dh.add([v.index], round(0.2 + 0.6 * ((v.index * 5) % 7) / 6, 3), "REPLACE")
+    m = ob.modifiers.new("DataTransfer", "DATA_TRANSFER")
+    m.object, m.use_vert_data, m.data_types_verts, m.vert_mapping, m.mix_mode, m.mix_factor = src_ob, True, {"VGROUP_WEIGHTS"}, "NEAREST", "ADD", 0.5
+    me = bumpy_grid("TransferSharpMesh", 5, 2.0, 62, 0.05)
+    me.attributes.new("sharp_edge", "BOOLEAN", "EDGE")
+    ob = link(bpy.data.objects.new("TransferSharp", me))
+    ob.location = (24, 0, 0.2)
+    m = ob.modifiers.new("DataTransfer", "DATA_TRANSFER")
+    m.object, m.use_edge_data, m.data_types_edges, m.edge_mapping = src_ob, True, {"SHARP_EDGE"}, "NEAREST"
+    twin_src = bumpy_grid("TransferTwinMesh", 3, 2.0, 63, 0.2)
+    add_colors(twin_src)
+    for p in twin_src.polygons:
+        p.use_smooth = p.index % 2 == 0
+    uv = twin_src.uv_layers[0]
+    for d in uv.data:
+        d.uv = (d.uv[0] * 0.5 + 0.1, d.uv[1] * 0.25 + 0.3)
+    twin = link(bpy.data.objects.new("TransferTwin", twin_src))
+    twin.location = (24, 3, 0)
+    me = bumpy_grid("TransferTopologyMesh", 3, 2.0, 63, 0.2)
+    add_colors(me)
+    ob = link(bpy.data.objects.new("TransferTopology", me))
+    ob.location = (24, 6, 0)
+    m = ob.modifiers.new("DataTransfer", "DATA_TRANSFER")
+    m.object, m.use_poly_data, m.data_types_polys, m.poly_mapping = twin, True, {"SMOOTH"}, "TOPOLOGY"
+    m.use_loop_data, m.data_types_loops, m.loop_mapping = True, {"UV", "COLOR_CORNER"}, "TOPOLOGY"
+
+    proj = bumpy_grid("ProjectMesh", 4, 2.0, 70, 0.2)
+    for name, loc in (("UVProjectEmpty", (27, 0, 0)), ("UVProjectCamera", (27, 3, 0)), ("UVProjectOrtho", (27, 6, 0)), ("UVProjectMulti", (27, 9, 0))):
+        ob = link(bpy.data.objects.new(name, proj.copy()))
+        ob.location, ob.rotation_euler = loc, (0.1, 0, 0.2)
+        m = ob.modifiers.new("UVProject", "UV_PROJECT")
+        m.uv_layer = "UVMap"
+        if name == "UVProjectEmpty":
+            m.projectors[0].object = empty("ProjectorEmpty", (27.3, -0.2, 2), (0.2, 0.1, 0.4), (1.5, 1, 1))
+        elif name in ("UVProjectCamera", "UVProjectOrtho"):
+            cam = bpy.data.cameras.new(name + "Lens")
+            if name == "UVProjectOrtho":
+                cam.type, cam.ortho_scale = "ORTHO", 2.5
+            else:
+                cam.lens = 35
+            co = link(bpy.data.objects.new(name + "Projector", cam))
+            co.location, co.rotation_euler = (loc[0] + 0.5, loc[1] - 0.3, 3), (0.15, 0.1, 0.3)
+            m.projectors[0].object = co
+            m.aspect_x, m.aspect_y, m.scale_x, m.scale_y = 1.6, 1, 1.25, 0.8
+        else:
+            m.projector_count = 2
+            m.projectors[0].object = empty("ProjectorTop", (27, 9, 3), (0.1, 0, 0))
+            m.projectors[1].object = empty("ProjectorSide", (30, 9, 0.5), (0, math.radians(80), 0))
+
+    wm = bumpy_grid("WarpMesh", 3, 2.0, 80, 0.1)
+    ob = link(bpy.data.objects.new("UVWarpBasic", wm))
+    ob.location = (30, 0, 0)
+    ramp_group(ob, "Side", 0, -1, 1)
+    m = ob.modifiers.new("UVWarp", "UV_WARP")
+    m.center, m.offset, m.scale, m.rotation, m.vertex_group = (0.3, 0.4), (0.1, -0.2), (1.5, 0.7), 0.5, "Side"
+    ob = link(bpy.data.objects.new("UVWarpObjects", wm.copy()))
+    ob.location = (30, 3, 0)
+    m = ob.modifiers.new("UVWarp", "UV_WARP")
+    m.object_from = empty("WarpUVFrom", (30.5, 3.2, 0.3), (0.1, 0.2, 0.3), (1.2, 0.9, 1.1))
+    m.object_to = empty("WarpUVTo", (30.1, 2.7, 0.6), (0.3, -0.1, 0.5), (0.8, 1.3, 1))
+    m.center, m.offset, m.scale, m.rotation, m.axis_u, m.axis_v = (0.6, 0.2), (0.05, 0.1), (1.1, 0.9), 0.3, "Y", "Z"
+    arm = bpy.data.armatures.new("WarpRigData")
+    rig = link(bpy.data.objects.new("WarpRig", arm))
+    rig.location = (30, 6, 0)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    eb = arm.edit_bones.new("Handle")
+    eb.head, eb.tail = (0, 0, 0), (0, 0, 1)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    pb = rig.pose.bones["Handle"]
+    pb.location, pb.rotation_mode, pb.rotation_euler = (0.2, 0.1, 0), "XYZ", (0.3, 0.1, 0.5)
+    ob = link(bpy.data.objects.new("UVWarpBone", wm.copy()))
+    ob.location = (30, 6, 0)
+    m = ob.modifiers.new("UVWarp", "UV_WARP")
+    m.object_from, m.bone_from, m.object_to = rig, "Handle", empty("WarpBoneTo", (30.2, 6.1, 0.4))
+
+    # Quads Blender splits on either diagonal when it draws them: convex and bent ones on 0-2, those folded at corner 1 or 3 on 1-3.
+    qs = bpy.data.meshes.new("QuadSplitMesh")
+    qs.from_pydata([(0, 0, 0), (1, 0, 0.3), (1, 1, 0), (0, 1, 0.2), (2, 0, 0), (2.6, 0.4, 0), (3, 0, 0), (3, 1, 0), (4, 0, 0), (5, 0, 0), (5, 1, 0), (4.7, 0.3, 0), (6.7, 0.6, 0), (7, 0, 0), (7, 1, 0), (6, 1, 0), (8, 0, 0), (9, 0, 0), (8.3, 0.3, 0), (8, 1, 0)], [], [(0, 1, 2, 3), (4, 5, 6, 7), (8, 9, 10, 11), (12, 13, 14, 15), (16, 17, 18, 19)])
+    add_colors(qs)
+    link(bpy.data.objects.new("QuadSplit", qs)).location = (33, 0, 0)
+
+
+def attr_truth(ob):
+    # The mesh Blender evaluates for ob, as evaluated_truth records it, and every corner's position with its first colour attribute's colour.
+    out = evaluated_truth(ob)
+    deps = bpy.context.evaluated_depsgraph_get()
+    ev = ob.evaluated_get(deps)
+    me = ev.to_mesh()
+    cols = [a for a in me.color_attributes]
+    if cols:
+        a = cols[0]
+        r = lambda v: [round(x, 4) + 0.0 for x in v]
+        rows = []
+        for li, loop in enumerate(me.loops):
+            c = a.data[li].color if a.domain == "CORNER" else a.data[loop.vertex_index].color
+            rows.append(r(me.vertices[loop.vertex_index].co) + r(c))
+        out["colors"] = sorted(rows)
+    ev.to_mesh_clear()
+    return out
+
+
+def quad_split_truth(ob):
+    # The corners of the triangles Blender draws each face of ob's own mesh with.
+    me = ob.data
+    me.calc_loop_triangles()
+    return [list(t.loops) for t in me.loop_triangles]
 
 
 def keyed_truth():
@@ -1261,7 +1575,7 @@ golden = {}
 if os.path.exists(golden_path):
     with open(golden_path) as f:
         golden = json.load(f)
-for kind, build in (("basic", build_basic), ("rigged", build_rigged), ("modifier", build_modifier), ("normals", build_normals), ("scene", build_scene), ("pose", build_pose), ("modstack", build_modstack), ("deform", build_deform), ("fcurve", build_fcurve), ("nla", build_nla)):
+for kind, build in (("basic", build_basic), ("rigged", build_rigged), ("modifier", build_modifier), ("normals", build_normals), ("scene", build_scene), ("pose", build_pose), ("modstack", build_modstack), ("deform", build_deform), ("attrmod", build_attrmod), ("fcurve", build_fcurve), ("nla", build_nla)):
     if ONLY and kind not in ONLY[0]:
         continue
     reset()
@@ -1293,6 +1607,13 @@ for kind, build in (("basic", build_basic), ("rigged", build_rigged), ("modifier
         # The deform fixture is checked against where Blender moves each vertex and against its glTF export with modifiers applied.
         bpy.context.view_layer.update()
         golden[name] = {"blender": bpy.app.version_string, "deformed": {ob.name: deformed_truth(ob) for ob in bpy.context.scene.objects if ob.type == "MESH"}, "keyed": keyed_truth()}
+        if WRITE_GLB:
+            bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + ".glb"), export_format="GLB", export_apply=True)
+        continue
+    if kind == "attrmod":
+        # The attribute modifier fixture is checked against the meshes Blender evaluates, the triangles it draws quads with, and its glTF export with modifiers applied.
+        bpy.context.view_layer.update()
+        golden[name] = {"blender": bpy.app.version_string, "evaluated": {ob.name: attr_truth(ob) for ob in bpy.context.scene.objects if ob.type == "MESH"}, "quadSplit": quad_split_truth(bpy.data.objects["QuadSplit"])}
         if WRITE_GLB:
             bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + ".glb"), export_format="GLB", export_apply=True)
         continue

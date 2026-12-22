@@ -293,6 +293,67 @@ func TestConvertBlendModifiersMatchBlenderGLTF(t *testing.T) {
 	compareGLBParts(t, got, wantParts)
 }
 
+// TestConvertBlendAttributeModifiersMatchBlenderGLTF converts the attribute modifier fixture, whose objects run the Smooth by Angle node group, Triangulate, Normal Edit, Weighted Normal, the vertex weight modifiers, Mask, Data Transfer, UV Project and UV Warp, and compares it with Blender 5.2's glTF export of it with modifiers applied: every mesh's triangles, world bounds and distinct vertices. Nothing is reported left out, the geometry nodes modifiers included.
+func TestConvertBlendAttributeModifiersMatchBlenderGLTF(t *testing.T) {
+	glb, rep := convertFixture(t, "attrmod_b52")
+	for _, d := range rep.Dropped {
+		if d.Kind != "object_type" {
+			t.Errorf("dropped %+v", d)
+		}
+	}
+	_, got := loadGLBParts(t, glb)
+	want, err := os.ReadFile(blendTestdata + "attrmod_b52.glb")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, wantParts := loadGLBParts(t, want)
+	// Blender stores the custom normals the normal modifiers set in 16 bits, so they round either way at the third decimal.
+	snapCorners(got, wantParts, 1.5e-3)
+	compareGLBParts(t, got, wantParts)
+}
+
+// snapCorners replaces each corner of got that the same node of want lacks by one of want's corners within tol in every number, so that compareGLBParts sees values that round differently as equal.
+func snapCorners(got, want map[string][]glbPart, tol float64) {
+	nums := func(c string) []float64 {
+		var out []float64
+		for _, f := range strings.FieldsFunc(c, func(r rune) bool { return r == ' ' || r == ',' || r == 'n' || r == 'u' || r == 'v' }) {
+			var x float64
+			fmt.Sscan(f, &x)
+			out = append(out, x)
+		}
+		return out
+	}
+	near := func(a, b string) bool {
+		x, y := nums(a), nums(b)
+		if len(x) != len(y) {
+			return false
+		}
+		for i := range x {
+			if math.Abs(x[i]-y[i]) > tol {
+				return false
+			}
+		}
+		return true
+	}
+	for node, parts := range got {
+		var pool []string
+		for _, w := range want[node] {
+			pool = append(pool, w.corners...)
+		}
+		for i := range parts {
+			for k, c := range parts[i].corners {
+				if slices.Contains(pool, c) {
+					continue
+				}
+				if j := slices.IndexFunc(pool, func(w string) bool { return near(c, w) }); j >= 0 {
+					parts[i].corners[k] = pool[j]
+				}
+			}
+			slices.Sort(parts[i].corners)
+		}
+	}
+}
+
 // TestConvertBlendDeformMatchesBlenderGLTF converts the deform fixture, whose objects run the Simple Deform, Cast, Smooth, Hook, Lattice and Warp modifiers alone and stacked, and compares it with Blender 5.2's glTF export of it with modifiers applied: every mesh's triangles, world bounds and distinct vertices. The two objects whose modifier settings kiln does not evaluate are reported and left out of the comparison, as is the shape-keyed one: Blender's exporter writes a mesh with shape keys from its undeformed keys, where kiln deforms each key as Blender shows it (blendmod's TestDeformShapeKeys).
 func TestConvertBlendDeformMatchesBlenderGLTF(t *testing.T) {
 	glb, rep := convertFixture(t, "deform_b52")
