@@ -253,7 +253,6 @@ var (
 	TrapCommand         = cliassemble2.FromKit(cmdt.TrapCommand)
 	TreeCommand         = cliassemble2.FromKit(cmdt.TreeCommand)
 	TrimpackCommand     = cliassemble2.FromKit(cmdt.TrimpackCommand)
-	trimtexCommand      = cliassemble2.FromKit(cmdt.TrimtexCommand)
 	TurretCommand       = cliassemble2.FromKit(cmdt.TurretCommand)
 	VetclinicCommand    = cliassemble2.FromKit(cmdv.VetclinicCommand)
 	VfxCommand          = cliassemble2.FromKit(cmdv.VfxCommand)
