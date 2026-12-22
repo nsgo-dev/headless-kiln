@@ -13,7 +13,42 @@ type Material struct {
 	// AlphaCutoff is the alpha threshold of a material from before Blender 4.2 set to Alpha Clip, 0 for any other.
 	AlphaCutoff float32
 	DoubleSided bool
-	Value       Value
+	// Displacement is how Cycles uses the material output's Displacement: DisplaceBump, DisplaceTrue or DisplaceBoth.
+	Displacement string
+	Value        Value
+}
+
+// The displacement methods a material takes, as Material.Displacement holds them.
+const (
+	// DisplaceBump shades the surface with a bump the displacement makes, leaving the mesh as it is.
+	DisplaceBump = "bump"
+	// DisplaceTrue moves the mesh's vertices by the displacement.
+	DisplaceTrue = "displacement"
+	// DisplaceBoth moves the vertices and shades with the bump as well.
+	DisplaceBoth = "both"
+)
+
+// World is a scene's world: the background and lighting Cycles shades from its node tree, or its colour when it uses no nodes.
+type World struct {
+	Name string
+	// Color is the world's horizon colour, linear RGB, which Blender draws when the world uses no nodes.
+	Color [3]float32
+	// Nodes is set when Cycles shades the world with its node tree (Value's nodetree).
+	Nodes bool
+	Value Value
+}
+
+// ReadWorld reads the world data-block v of a file Blender version wrote.
+func ReadWorld(v Value, version int) *World {
+	w := &World{Name: v.IDName(), Value: v, Color: [3]float32{float32(v.Float("horr")), float32(v.Float("horg")), float32(v.Float("horb"))}}
+	w.Nodes = usesNodes(v, version)
+	return w
+}
+
+// usesNodes reports whether the material, world or light v is shaded with its node tree: before 5.0 only when use_nodes is on, and only when the tree has nodes, an empty tree being how Blender 5 marks one that uses none.
+func usesNodes(v Value, version int) bool {
+	nt := v.Get("nodetree")
+	return nt.Valid() && (version >= 500 || v.Int("use_nodes") != 0) && len(nt.List("nodes")) > 0
 }
 
 // Image is an image a material uses: its path as Blender stores it (// for the .blend's directory) and, for a packed image, its file's bytes.
@@ -35,8 +70,15 @@ func (r *reader) material(v Value) *Material {
 		return m
 	}
 	defer r.within(v.Block())()
-	m := &Material{Name: v.IDName(), Value: v}
+	m := &Material{Name: v.IDName(), Value: v, Displacement: DisplaceBump}
 	r.mats[v.Block()] = m
+	// displacement_method is MA_DISPLACEMENT_BUMP (0), MA_DISPLACEMENT_DISPLACE (1) or MA_DISPLACEMENT_BOTH (2).
+	switch v.Int("displacement_method") {
+	case 1:
+		m.Displacement = DisplaceTrue
+	case 2:
+		m.Displacement = DisplaceBoth
+	}
 	m.BaseColor = [4]float32{float32(v.Float("r")), float32(v.Float("g")), float32(v.Float("b")), float32(v.Float("a"))}
 	m.Metallic, m.Roughness = float32(v.Float("metallic")), float32(v.Float("roughness"))
 	// The material is double-sided unless it culls back faces (use_backface_culling, MA_BL_CULL_BACKFACE), as Blender's glTF exporter decides.
@@ -50,9 +92,8 @@ func (r *reader) material(v Value) *Material {
 		r.warn("linked_library", m.Name, "the material is linked from another file; its viewport colour is used%s", keepGLTF)
 		return m
 	}
-	nt := v.Get("nodetree")
-	// Before 5.0 a material draws its nodes only when use_nodes is on; an empty tree is how Blender 5 marks a material that does not use nodes, which Blender draws in its viewport colour.
-	m.Nodes = nt.Valid() && (r.f.Version >= 500 || v.Int("use_nodes") != 0) && len(nt.List("nodes")) > 0
+	// A material that does not use nodes Blender draws in its viewport colour.
+	m.Nodes = usesNodes(v, r.f.Version)
 	return m
 }
 

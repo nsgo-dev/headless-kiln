@@ -24,6 +24,8 @@ type Surface struct {
 	Rays func(tris [][3][3]float64) func(o, d [3]float64, maxT float64, hit func(tri int, t float64) bool)
 	// Tangents returns MikkTSpace tangents for triangles given as consecutive corners, one per corner, in glTF's convention: xyz the tangent, w the sign that turns cross(normal, tangent) toward decreasing V of UVs laid out as glTF reads an image. Nil leaves normal maps in tangent space unperturbed.
 	Tangents func(positions, normals [][3]float32, uvs [][2]float32) [][4]float32
+	// Undisplaced are the mesh's vertex positions before its materials displaced it (see DisplaceMesh), which Cycles reads Generated coordinates and the automatic texture space from; nil when the mesh was not displaced.
+	Undisplaced [][3]float32
 }
 
 // point is what the shader reads of the surface at one texel: positions and normals in world and object space, the mesh's texture space coordinate, the UV maps and colour attributes the program names, and MikkTSpace tangents of its UV maps.
@@ -218,7 +220,15 @@ func (s *surface) fill(p *point, ti int, bary [3]float32) {
 		p.N, p.Nsmooth = p.Ng, s.toObject(xformNormal, p.Ng)
 	}
 	p.Nobj = s.toObject(xformNormal, p.N)
-	p.gen = vec{X: p.Pobj.X*s.texScale[0] - s.texLoc[0], Y: p.Pobj.Y*s.texScale[1] - s.texLoc[1], Z: p.Pobj.Z*s.texScale[2] - s.texLoc[2]}
+	g := p.Pobj
+	if u := s.Undisplaced; u != nil {
+		var a [3]vec
+		for k, c := range t.c {
+			a[k] = vec3(u[m.CornerVerts[c]])
+		}
+		g = mix(a)
+	}
+	p.gen = vec{X: g.X*s.texScale[0] - s.texLoc[0], Y: g.Y*s.texScale[1] - s.texLoc[1], Z: g.Z*s.texScale[2] - s.texLoc[2]}
 
 	p.uv = resize(p.uv, len(s.uvs))
 	for i, uv := range s.uvs {
@@ -318,9 +328,13 @@ func (s *surface) texSpace() {
 			}
 		}
 	}
-	if auto && len(m.Positions) > 0 {
-		lo, hi := m.Positions[0], m.Positions[0]
-		for _, p := range m.Positions {
+	ps := m.Positions
+	if s.Undisplaced != nil {
+		ps = s.Undisplaced
+	}
+	if auto && len(ps) > 0 {
+		lo, hi := ps[0], ps[0]
+		for _, p := range ps {
 			for i := range 3 {
 				lo[i], hi[i] = min(lo[i], p[i]), max(hi[i], p[i])
 			}

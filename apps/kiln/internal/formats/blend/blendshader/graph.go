@@ -137,11 +137,14 @@ func socketDefault(s blend.Value) vec {
 }
 
 // materialOutput returns the material output Cycles renders with: the active one for all engines or Cycles, else the first such.
-func materialOutput(t *treeInst) *node {
+func materialOutput(t *treeInst) *node { return shaderOutput(t, "ShaderNodeOutputMaterial") }
+
+// shaderOutput returns the output node of kind idname Cycles renders the tree with: the active one among those not for EEVEE alone, else the first of them.
+func shaderOutput(t *treeInst, idname string) *node {
 	var first, active *node
 	for _, n := range t.nodes {
 		// custom1 is the output's target: 0 all, 1 EEVEE, 2 Cycles.
-		if n.idname != "ShaderNodeOutputMaterial" || n.v.Int("custom1") == 1 {
+		if n.idname != idname || n.v.Int("custom1") == 1 {
 			continue
 		}
 		if first == nil {

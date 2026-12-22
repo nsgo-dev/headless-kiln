@@ -46,6 +46,9 @@ type Light struct {
 	// SpotSize is a spot's full cone angle in radians; SpotBlend the fraction of it that fades.
 	SpotSize, SpotBlend float64
 	Radius              float64
+	// Nodes is set when Cycles shades the light with its node tree (Value's nodetree).
+	Nodes bool
+	Value Value
 }
 
 var lightTypes = map[int64]string{0: "point", 1: "sun", 2: "spot", 4: "area"}
@@ -78,7 +81,9 @@ func (r *reader) light(v Value) *Light {
 		// energy_new is the light's power since 2.80; the older energy field is a deprecated scale.
 		Energy: v.Float("energy_new"), Exposure: v.Float("exposure"),
 		SpotSize: v.Float("spotsize"), SpotBlend: v.Float("spotblend"), Radius: v.Float("radius", "area_size"),
+		Value: v,
 	}
+	l.Nodes = usesNodes(v, r.f.Version)
 	if l.Type == "" {
 		l.Type = "point"
 		r.warn("light", l.Name, "light type %d is read as a point light", v.Int("type"))
