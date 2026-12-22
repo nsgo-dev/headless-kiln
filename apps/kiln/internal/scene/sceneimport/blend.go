@@ -161,6 +161,10 @@ type blendImport struct {
 func (bi *blendImport) read() {
 	var boneParented []*blend.Object
 	for _, o := range bi.sc.Objects {
+		if o.InstancedBy != nil {
+			// An object its parent instances on its vertices or faces is hidden where it is; its copies hang from the parent (blendImport.duplis).
+			continue
+		}
 		n := &ixNode{name: o.Name, m: o.Local}
 		bi.nodes[o] = n
 		parent := bi.nodes[o.Parent]
@@ -179,7 +183,7 @@ func (bi *blendImport) read() {
 		parent.kids = append(parent.kids, n)
 	}
 	for _, o := range bi.sc.Objects {
-		if o.Armature != nil {
+		if o.Armature != nil && bi.nodes[o] != nil {
 			bi.addJoints(o, bi.nodes[o])
 		}
 	}
@@ -201,18 +205,63 @@ func (bi *blendImport) read() {
 		parent.kids = append(parent.kids, n)
 	}
 	for _, o := range bi.sc.Objects {
-		if o.Instance != nil {
+		if o.Instance != nil && bi.nodes[o] != nil {
 			bi.instance(o, bi.nodes[o], nil)
 		}
 	}
 	for _, o := range bi.sc.Objects {
-		if bi.lens(o, bi.nodes[o]) {
+		if bi.nodes[o] != nil && bi.lens(o, bi.nodes[o]) {
 			bi.oriented[o] = true
 		}
 	}
 	for _, o := range bi.sc.Objects {
-		if d, ok := bi.draw(o); ok {
-			bi.nodes[o].draws = append(bi.nodes[o].draws, d)
+		if n := bi.nodes[o]; n != nil && len(o.Duplis) > 0 {
+			bi.duplis(o, n)
+		}
+	}
+	for _, o := range bi.sc.Objects {
+		if n := bi.nodes[o]; n != nil && !o.HideInstancer {
+			if d, ok := bi.draw(o); ok {
+				n.draws = append(n.draws, d)
+			}
+		}
+	}
+}
+
+// duplis adds the copies of its children that mesh object o instances on its vertices or faces below its node n, as Blender's glTF exporter does: each at its world transform, drawing its mesh unskinned, with the collection it instances, and not animated.
+func (bi *blendImport) duplis(o *blend.Object, n *ixNode) {
+	inv, ok := o.World.Inverse()
+	if !ok {
+		bi.bd.drop("instance", o.Name, "the object's transform has no inverse; the copies of its children it instances are left out")
+		return
+	}
+	reported := map[*blend.Object]bool{}
+	for _, d := range o.Duplis {
+		c := d.Object
+		in := &ixNode{name: c.Name, m: inv.Mul(d.World)}
+		n.kids = append(n.kids, in)
+		if c.Instance != nil {
+			bi.instance(c, in, nil)
+		}
+		bi.lens(c, in)
+		if dr, ok := bi.draw(c); ok {
+			if dr.skin != nil {
+				dr.skin = nil
+				if !reported[c] {
+					bi.bd.drop("skin", c.Name, fmt.Sprintf("the copies of the mesh that %s instances are left in their rest pose, unskinned", o.Name))
+				}
+			}
+			in.draws = append(in.draws, dr)
+		}
+		if reported[c] {
+			continue
+		}
+		reported[c] = true
+		if c.Anim.Actions() != nil {
+			bi.bd.drop("animation", c.Name, fmt.Sprintf("the copies of the object that %s instances are not animated", o.Name))
+		}
+		if len(c.Duplis) > 0 {
+			bi.bd.drop("instance", c.Name, fmt.Sprintf("the copies of the object that %s instances do not instance its own children in turn", o.Name))
 		}
 	}
 }
