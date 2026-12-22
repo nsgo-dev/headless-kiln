@@ -110,40 +110,48 @@ func TestPoseSaveApplyMirrorRenameAndBonesCLI(t *testing.T) {
 		t.Fatalf("unexpected bake result: %+v", bakeRes)
 	}
 
-	// 5. kiln pose rename with -map and -preset.
+	// 5. kiln animrename -node-map renames bones exactly, swaps pairs and refuses duplicate joint names.
 	renamedPath := filepath.Join(dir, "renamed.glb")
-	firstBone := bonesRes.Skeleton.Bones[0].Name
-	code, stdout, stderr = clitest1.RunCapture(t, "pose", "rename", rigPath,
-		"-map", firstBone+"=mixamorig:Hips",
+	firstBone, secondBone := bonesRes.Skeleton.Bones[0].Name, bonesRes.Skeleton.Bones[1].Name
+	code, stdout, stderr = clitest1.RunCapture(t, "animrename", rigPath,
+		"-node-map", firstBone+"=mixamorig:Hips",
 		"-o", renamedPath,
 		"-json",
 	)
 	if code != clicore.ExitOK {
-		t.Fatalf("pose rename -map failed (%d): %s", code, stderr)
+		t.Fatalf("animrename -node-map failed (%d): %s", code, stderr)
 	}
-	var renameRes clipose.PoseResult
+	var renameRes struct {
+		OK          bool `json:"ok"`
+		NodeRenames []struct {
+			From string `json:"from"`
+			To   string `json:"to"`
+		} `json:"nodeRenames"`
+	}
 	if err := json.Unmarshal([]byte(stdout), &renameRes); err != nil {
 		t.Fatalf("unmarshal rename json: %v\n%s", err, stdout)
 	}
-	if !renameRes.OK || renameRes.Rename == nil || len(renameRes.Rename.Renamed) != 1 || renameRes.Rename.Renamed[0].To != "mixamorig:Hips" {
+	if !renameRes.OK || len(renameRes.NodeRenames) != 1 || renameRes.NodeRenames[0].From != firstBone || renameRes.NodeRenames[0].To != "mixamorig:Hips" {
 		t.Fatalf("unexpected rename result: %+v", renameRes)
 	}
 
-	vrmNamedPath := filepath.Join(dir, "vrm_named.glb")
-	code, stdout, stderr = clitest1.RunCapture(t, "pose", "rename", renamedPath,
-		"-preset", "mixamo-to-vrm",
-		"-o", vrmNamedPath,
-		"-json",
-	)
+	swappedPath := filepath.Join(dir, "swapped.glb")
+	code, _, stderr = clitest1.RunCapture(t, "animrename", rigPath, "-node-map", firstBone+"="+secondBone+","+secondBone+"="+firstBone, "-o", swappedPath)
 	if code != clicore.ExitOK {
-		t.Fatalf("pose rename -preset failed (%d): %s", code, stderr)
+		t.Fatalf("animrename -node-map swap failed (%d): %s", code, stderr)
 	}
-	var presetRes clipose.PoseResult
-	if err := json.Unmarshal([]byte(stdout), &presetRes); err != nil {
-		t.Fatalf("unmarshal preset json: %v\n%s", err, stdout)
+	_, stdout, _ = clitest1.RunCapture(t, "pose", "bones", swappedPath, "-json")
+	var swapped clipose.PoseResult
+	if err := json.Unmarshal([]byte(stdout), &swapped); err != nil {
+		t.Fatalf("unmarshal swapped bones json: %v\n%s", err, stdout)
 	}
-	if !presetRes.OK || presetRes.Rename == nil || len(presetRes.Rename.Renamed) != 1 || presetRes.Rename.Renamed[0].To != "Hips" {
-		t.Fatalf("unexpected preset rename result: %+v", presetRes)
+	if swapped.Skeleton == nil || swapped.Skeleton.Bones[0].Name != secondBone || swapped.Skeleton.Bones[1].Name != firstBone {
+		t.Fatalf("swap did not exchange %q and %q: %+v", firstBone, secondBone, swapped.Skeleton)
+	}
+
+	code, _, _ = clitest1.RunCapture(t, "animrename", rigPath, "-node-map", firstBone+"="+secondBone, "-o", filepath.Join(dir, "dup.glb"))
+	if code != clicore.ExitFailed {
+		t.Fatalf("animrename -node-map onto another joint's name: exit %d, want %d", code, clicore.ExitFailed)
 	}
 }
 
@@ -160,7 +168,7 @@ func TestPoseCLIUsageErrors(t *testing.T) {
 		{"wrong flag for bones", []string{"pose", "bones", "-mirror", rigPath}},
 		{"apply missing pose", []string{"pose", "apply", rigPath}},
 		{"apply mutually exclusive", []string{"pose", "apply", rigPath, "-pose", "x.yaml", "-as-clip", "a", "-bake-rest"}},
-		{"rename missing map and preset", []string{"pose", "rename", rigPath}},
+		{"rename removed", []string{"pose", "rename", rigPath}},
 		{"save t and frame", []string{"pose", "save", rigPath, "-clip", "walk", "-t", "0.1", "-frame", "2"}},
 		{"bake invalid ratio", []string{"pose", rigPath, "-ratio", "1.5"}},
 		{"bake negative time", []string{"pose", rigPath, "-time", "-0.1"}},

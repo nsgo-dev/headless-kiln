@@ -30,6 +30,7 @@ func arnmDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		addClipPrefix   string
 		stripNodePrefix string
 		nodeReplaceRaw  string
+		nodeMapRaw      string
 		lowercaseClips  bool
 		dedup           bool
 		out             string
@@ -40,6 +41,7 @@ func arnmDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.StringVar(&addClipPrefix, "add-clip-prefix", "", "prepend `prefix` to all animation clip names")
 	fs.StringVar(&stripNodePrefix, "strip-node-prefix", "", "strip `prefix` from matching node/bone names (e.g. 'mixamorig:' or 'ValveBiped.Bip01_')")
 	fs.StringVar(&nodeReplaceRaw, "node-replace", "", "comma-separated `old=new` substring replacement pairs for node/bone names (e.g. '.L=_l,.R=_r')")
+	fs.StringVar(&nodeMapRaw, "node-map", "", "comma-separated `old=new` exact node/bone rename pairs, matched on the original names before -strip-node-prefix and -node-replace, so A=B,B=A swaps (e.g. 'Bone.001=Hips,Bone.002=Spine'); kiln retargetmap -to renames a humanoid skeleton to an engine's convention")
 	fs.BoolVar(&lowercaseClips, "lowercase-clips", false, "normalize clip names to lowercase snake/kebab-safe names")
 	fs.BoolVar(&dedup, "dedup", true, "disambiguate duplicate clip names by appending _2, _3, ... (when false, duplicates fail)")
 	fs.StringVar(&out, "o", "", "output `file` (.glb), required")
@@ -69,6 +71,11 @@ func arnmDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			return clicore.Usagef("-node-replace: %v", err)
 		}
 
+		nodeMap, err := animcore.ParseAnimRenamePairs(nodeMapRaw, false)
+		if err != nil {
+			return clicore.Usagef("-node-map: %v", err)
+		}
+
 		doc := arnmResult{
 			JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "animrename"},
 		}
@@ -83,6 +90,7 @@ func arnmDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			AddClipPrefix:   addClipPrefix,
 			StripNodePrefix: stripNodePrefix,
 			NodeReplace:     nodeReplace,
+			NodeMap:         nodeMap,
 			LowercaseClips:  lowercaseClips,
 			Dedup:           dedup,
 			DedupExplicit:   true,
