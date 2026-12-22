@@ -232,6 +232,14 @@ type Bone struct {
 	Relative bool
 	// Connected is a bone whose head stays on its parent's tail, so its pose location and anything constraints do to its location are ignored.
 	Connected bool
+	// Envelope is the bone's deform envelope, which an armature modifier with bone envelopes on weighs vertices by.
+	Envelope Envelope
+}
+
+// Envelope is a bone's deform envelope: full weight within the radii about its head and tail (interpolated along it), falling off over Distance beyond them, scaled by Weight; Multiply makes the envelope scale the bone's vertex group weights.
+type Envelope struct {
+	HeadRadius, TailRadius, Distance, Weight float64
+	Multiply                                 bool
 }
 
 // Read parses a .blend file and takes out its active scene.
@@ -767,6 +775,7 @@ func (r *reader) armature(v Value) *Armature {
 			h, t := bv.Floats("arm_head"), bv.Floats("arm_tail")
 			b.Head = [3]float64{at(h, 0), at(h, 1), at(h, 2)}
 			b.Tail = [3]float64{at(t, 0), at(t, 1), at(t, 2)}
+			b.Envelope = Envelope{HeadRadius: bv.Float("rad_head"), TailRadius: bv.Float("rad_tail"), Distance: bv.Float("dist"), Weight: bv.Float("weight"), Multiply: flag&(1<<11) != 0}
 			a.Bones = append(a.Bones, b)
 			walk(bv.List("childbase"), b)
 		}

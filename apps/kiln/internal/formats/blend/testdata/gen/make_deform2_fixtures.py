@@ -1,4 +1,4 @@
-# Builds testdata/deform/deform2_<suffix>.blend, objects running the deform modifiers of the second deform set (Wave, hooks and warps aimed at bones, custom falloff curves, Corrective and Laplacian Smooth, Curve, Shrinkwrap, and the rest as they are added); deform2_<suffix>.json, where Blender moves every vertex of each mesh object, in the object's own space and vertex order, and of each shape-keyed one with a key at full value; and deform2_<suffix>.glb, Blender's glTF export with modifiers applied, so the evaluators and the importer can be held to Blender's.
+# Builds testdata/deform/deform2_<suffix>.blend, objects running the deform modifiers of the second deform set (Wave, hooks and warps aimed at bones, custom falloff curves, Corrective and Laplacian Smooth, Curve, Shrinkwrap, the armature modifier's envelopes and settings, and the rest as they are added); deform2_<suffix>.json, where Blender moves every vertex of each mesh object, in the object's own space and vertex order, and of each shape-keyed one with a key at full value; and deform2_<suffix>.glb, Blender's glTF export with modifiers applied, so the evaluators and the importer can be held to Blender's.
 #
 #   timeout 120 Blender -b --factory-startup --python make_deform2_fixtures.py -- <testdata dir>/deform <suffix>
 import bmesh
@@ -358,6 +358,68 @@ def build_shrinkwrap():
     shrink(ob, ground, "TARGET_PROJECT")
 
 
+def build_armature_options():
+    # An armature whose bones carry envelopes, posed, and meshes its modifier deforms by envelopes, vertex groups or both, and with the settings a glTF skin cannot hold.
+    arm = bpy.data.armatures.new("EnvRigData")
+    rig = link(bpy.data.objects.new("EnvRig", arm))
+    rig.location = (0, -44, 0)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    specs = [("Root", (0, -1.5, 0), (0, -0.4, 0), None, 0.3, 0.15, 0.5, 1.0), ("Mid", (0, -0.4, 0), (0.2, 0.6, 0.1), "Root", 0.3, 0.12, 0.4, 0.8), ("Tip", (0.3, 0.8, 0), (0.1, 1.6, 0.2), "Mid", 0.1, 0.2, 0.3, 0.6)]
+    for name, head, tail, parent, rh, rt, dist, weight in specs:
+        b = arm.edit_bones.new(name)
+        b.head, b.tail = head, tail
+        if parent:
+            b.parent = arm.edit_bones[parent]
+            b.use_connect = name == "Mid"
+        b.head_radius, b.tail_radius, b.envelope_distance, b.envelope_weight = rh, rt, dist, weight
+    bpy.ops.object.mode_set(mode="OBJECT")
+    arm.bones["Tip"].use_envelope_multiply = True
+    for name, rot in (("Root", (0.2, 0, 0.1)), ("Mid", (0.4, 0.1, -0.3)), ("Tip", (-0.3, 0.2, 0.5))):
+        pb = rig.pose.bones[name]
+        pb.rotation_mode, pb.rotation_euler = "XYZ", rot
+
+    def armed(name, groups, envelopes):
+        ob = link(bpy.data.objects.new(name, cube_mesh(name + "Mesh", (1.2, 3.4, 0.8), 6)))
+        ob.location = rig.location
+        for b in ("Root", "Mid", "Tip"):
+            ob.vertex_groups.new(name=b)
+        m = ob.modifiers.new("Armature", "ARMATURE")
+        m.object, m.use_vertex_groups, m.use_bone_envelopes = rig, groups, envelopes
+        return ob, m
+
+    armed("ArmEnvelope", False, True)
+    ob, m = armed("ArmMixed", True, True)
+    for v in ob.data.vertices:
+        if v.co.y < -0.6:
+            ob.vertex_groups["Root"].add([v.index], 0.9, "REPLACE")
+        elif v.co.y > 0.9:
+            ob.vertex_groups["Tip"].add([v.index], 0.7, "REPLACE")
+            ob.vertex_groups["Mid"].add([v.index], 0.3, "REPLACE")
+    armed("ArmNoDeform", False, False)
+    ob, m = armed("ArmVolume", True, False)
+    for v in ob.data.vertices:
+        ob.vertex_groups["Mid"].add([v.index], 1.0, "REPLACE")
+    m.use_deform_preserve_volume = True
+    ob, m = armed("ArmMulti", True, False)
+    for v in ob.data.vertices:
+        ob.vertex_groups["Root"].add([v.index], 1.0, "REPLACE")
+    m.use_multi_modifier = True
+    ob, m = armed("ArmLimited", True, False)
+    for v in ob.data.vertices:
+        ob.vertex_groups["Tip"].add([v.index], 1.0, "REPLACE")
+    m.vertex_group = "Root"
+
+
+def world_deformed(ob):
+    deps = bpy.context.evaluated_depsgraph_get()
+    ev = ob.evaluated_get(deps)
+    me = ev.to_mesh()
+    out = [[round(x, 6) + 0.0 for x in ev.matrix_world @ v.co] for v in me.vertices]
+    ev.to_mesh_clear()
+    return out
+
+
 def deformed(ob):
     deps = bpy.context.evaluated_depsgraph_get()
     ev = ob.evaluated_get(deps)
@@ -387,10 +449,11 @@ build_bones()
 build_smoothing()
 build_curves()
 build_shrinkwrap()
+build_armature_options()
 # The wave modifiers run at the frame the file is saved on.
 scene.frame_set(9)
 bpy.context.view_layer.update()
-truth = {"blender": bpy.app.version_string, "deformed": {ob.name: deformed(ob) for ob in scene.objects if ob.type == "MESH"}, "keyed": keyed()}
+truth = {"blender": bpy.app.version_string, "deformed": {ob.name: deformed(ob) for ob in scene.objects if ob.type == "MESH"}, "keyed": keyed(), "posed": {ob.name: world_deformed(ob) for ob in scene.objects if ob.name.startswith("Arm")}}
 os.makedirs(OUT, exist_ok=True)
 bpy.data.libraries.write(os.path.join(OUT, "deform2_%s.blend" % SUFFIX), {scene}, path_remap="NONE", compress=False)
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "deform2_%s.glb" % SUFFIX), export_format="GLB", export_apply=True)

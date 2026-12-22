@@ -414,7 +414,12 @@ func TestConvertBlendDeformMatchesBlenderGLTF(t *testing.T) {
 func TestConvertBlendDeform2MatchesBlenderGLTF(t *testing.T) {
 	glb, rep := convertFixture(t, "deform/deform2_b52")
 	unevaluated := map[string]bool{"WaveTexture": false, "ShrinkTargetNormal": false}
+	// TestConvertBlendArmatureOptionsMatchBlender holds the armature modifier's options and their reports.
+	armature := map[string]string{"ArmVolume": "skin", "ArmMulti": "skin", "ArmLimited": "skin", "EnvRig": "skin_unweighted"}
 	for _, d := range rep.Dropped {
+		if armature[d.Target] == d.Kind {
+			continue
+		}
 		if _, ok := unevaluated[d.Target]; !ok || d.Kind != "modifier" {
 			t.Errorf("dropped %+v", d)
 			continue
@@ -437,6 +442,13 @@ func TestConvertBlendDeform2MatchesBlenderGLTF(t *testing.T) {
 	for name := range unevaluated {
 		delete(got, name)
 		delete(wantParts, name)
+	}
+	// Blender's exporter writes no envelope weights and puts a mesh it cannot weigh by the armature's location a second time, so the armature's meshes are held to Blender's own deformation instead.
+	for name := range got {
+		if strings.HasPrefix(name, "Arm") {
+			delete(got, name)
+			delete(wantParts, name)
+		}
 	}
 	// Normals within a few 1e-6 of Blender's still round either way at the third decimal.
 	snapCorners(got, wantParts, 1.5e-3)

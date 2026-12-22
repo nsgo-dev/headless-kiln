@@ -688,10 +688,10 @@ func (bi *blendImport) pose(frame float64, bones bool) {
 		return out
 	}
 	for _, o := range bi.sc.Objects {
+		poses := map[string]blend.Transform{}
 		if n := bi.nodes[o]; n != nil && o.Anim != nil {
 			ls := layers(o, o.Anim, "OB")
 			t := o.Transform
-			poses := map[string]blend.Transform{}
 			for _, l := range ls {
 				blend.Apply(l.ch.Object, l.frame, &t)
 				if o.Armature == nil || !bones {
@@ -721,11 +721,16 @@ func (bi *blendImport) pose(frame float64, bones bool) {
 				n.m = bi.objectLocal(o, t)
 				bi.shown[o] = t
 			}
-			if o.Armature != nil {
-				for j, b := range o.Armature.Bones {
-					if p, ok := poses[b.Name]; ok && j < len(bi.joints[o]) {
-						bi.joints[o][j].m = boneLocal(b, p)
-					}
+		}
+		// A bone no layer keys stays in the pose the file was saved in, as Blender shows it.
+		if o.Armature != nil && bones {
+			for j, b := range o.Armature.Bones {
+				p, ok := poses[b.Name]
+				if !ok {
+					p = bonePose(o, b)
+				}
+				if j < len(bi.joints[o]) {
+					bi.joints[o][j].m = boneLocal(b, p)
 				}
 			}
 		}
@@ -1055,13 +1060,34 @@ func roundNormal(n [3]float32) [3]float32 {
 	return n
 }
 
-// skin binds the mesh to the bones of the armature its armature modifier names: each deforming bone's vertex group weighs on the vertices, the inverse bind matrix taking world space to the bone's rest frame.
+// skin binds the mesh to the bones of the armature its armature modifier names, weighing each vertex as the modifier does: by the vertex groups of the deforming bones (each times how much the bone's envelope holds the vertex, where the bone multiplies them) when they are on and the vertex is in one, else by the bones' envelopes when those are on. The inverse bind matrix takes world space to each bone's rest frame. The modifier's settings a glTF skin cannot hold (preserving volume, its own vertex group, multi-modifier) are reported.
 func (bi *blendImport) skin(o *blend.Object, m *blend.Mesh) *ixSkin {
 	sk := o.Skeleton
 	if sk == nil || sk.Armature == nil || bi.joints[sk] == nil {
 		return nil
 	}
-	if m.Weights == nil {
+	groups, envelopes := true, false
+	for _, md := range o.Modifiers {
+		if md.Kind != "armature" || !md.Viewport || md.Objects["object"] != sk {
+			continue
+		}
+		flag := md.Value.Int("deformflag")
+		groups, envelopes = flag&armatureGroups != 0, flag&armatureEnvelopes != 0
+		if flag&armaturePreserveVolume != 0 {
+			bi.bd.drop("skin", o.Name, fmt.Sprintf("the armature modifier %q preserves volume, which a glTF skin cannot; the mesh is skinned linearly", md.Name))
+		}
+		if md.Value.Int("multi") != 0 {
+			bi.bd.drop("skin", o.Name, fmt.Sprintf("the armature modifier %q is a multi-modifier, which a glTF skin cannot be; the mesh is skinned from its undeformed positions", md.Name))
+		}
+		if g := md.Value.String("defgrp_name"); g != "" && slices.Contains(o.VertexGroups, g) {
+			bi.bd.drop("skin", o.Name, fmt.Sprintf("the armature modifier %q is limited by the vertex group %q, which a glTF skin cannot be; the whole mesh is skinned", md.Name, g))
+		}
+		break
+	}
+	if !groups && !envelopes {
+		return nil
+	}
+	if !envelopes && m.Weights == nil {
 		bi.bd.drop("skin", o.Name, "the armature modifier has no vertex groups to weigh the mesh by; the mesh follows its object")
 		return nil
 	}
@@ -1086,15 +1112,80 @@ func (bi *blendImport) skin(o *blend.Object, m *blend.Mesh) *ixSkin {
 			}
 		}
 	}
+	skInv, _ := sk.World.Inverse()
+	toArmature := skInv.Mul(o.World)
 	out.weights = make([][]ixInfluence, len(m.Positions))
-	for v, ws := range m.Weights {
-		for _, x := range ws {
-			if x.Group >= 0 && x.Group < len(group) && group[x.Group] >= 0 && x.Weight > 0 {
-				out.weights[v] = append(out.weights[v], ixInfluence{joint: group[x.Group], weight: float64(x.Weight)})
+	for v := range m.Positions {
+		var p [3]float64
+		if envelopes {
+			p = toArmature.Point([3]float64{float64(m.Positions[v][0]), float64(m.Positions[v][1]), float64(m.Positions[v][2])})
+		}
+		if groups && v < len(m.Weights) {
+			for _, x := range m.Weights[v] {
+				if x.Group < 0 || x.Group >= len(group) || group[x.Group] < 0 || x.Weight <= 0 {
+					continue
+				}
+				j := group[x.Group]
+				w := float64(x.Weight)
+				if b := sk.Armature.Bones[j]; envelopes && b.Envelope.Multiply {
+					w *= envelopeFalloff(b, p)
+				}
+				if w > 0 {
+					out.weights[v] = append(out.weights[v], ixInfluence{joint: j, weight: w})
+				}
+			}
+			if slices.ContainsFunc(m.Weights[v], func(x blend.Weight) bool {
+				return x.Group >= 0 && x.Group < len(group) && group[x.Group] >= 0 && x.Weight > 0
+			}) {
+				continue
+			}
+		}
+		if envelopes {
+			for j, b := range sk.Armature.Bones {
+				if !b.Deform {
+					continue
+				}
+				if w := b.Envelope.Weight * envelopeFalloff(b, p); w > 0 {
+					out.weights[v] = append(out.weights[v], ixInfluence{joint: j, weight: w})
+				}
 			}
 		}
 	}
 	return out
+}
+
+// The armature modifier's deform flags.
+const (
+	armatureGroups         = 1
+	armatureEnvelopes      = 2
+	armaturePreserveVolume = 4
+)
+
+// envelopeFalloff is how much bone b's envelope holds p in armature space, before the bone's envelope weight: 1 within the radius about the closest point of the bone (the head and tail radii interpolated along it), falling off as one less the square of how far past the radius p is over the envelope distance, and 0 beyond that. A bone that multiplies its vertex group weights by its envelope scales them by this alone, leaving its envelope weight out.
+func envelopeFalloff(b *blend.Bone, p [3]float64) float64 {
+	e := b.Envelope
+	ax := [3]float64{b.Tail[0] - b.Head[0], b.Tail[1] - b.Head[1], b.Tail[2] - b.Head[2]}
+	l2 := ax[0]*ax[0] + ax[1]*ax[1] + ax[2]*ax[2]
+	t := 0.0
+	if l2 > 0 {
+		t = ((p[0]-b.Head[0])*ax[0] + (p[1]-b.Head[1])*ax[1] + (p[2]-b.Head[2])*ax[2]) / l2
+		t = max(0, min(1, t))
+	}
+	var d2 float64
+	for k := range 3 {
+		x := p[k] - (b.Head[k] + t*ax[k])
+		d2 += x * x
+	}
+	d := math.Sqrt(d2)
+	rad := e.HeadRadius + t*(e.TailRadius-e.HeadRadius)
+	switch {
+	case d <= rad:
+		return 1
+	case e.Distance <= 0 || d >= rad+e.Distance:
+		return 0
+	}
+	x := (d - rad) / e.Distance
+	return 1 - x*x
 }
 
 func clamp32(v float32) float32 { return float32(clamp01(float64(v))) }
