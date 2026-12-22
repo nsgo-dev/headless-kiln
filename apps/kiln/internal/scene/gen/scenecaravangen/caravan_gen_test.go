@@ -1,4 +1,4 @@
-package sceneclothproxy
+package scenecaravangen
 
 import (
 	"bytes"
@@ -10,27 +10,27 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
-func TestBuildCarpenterAllPresets(t *testing.T) {
-	presets := CarpenterTypes()
+func TestBuildCaravanAllPresets(t *testing.T) {
+	presets := CaravanTypes()
 	if len(presets) != 8 {
-		t.Fatalf("expected 8 carpenter presets, got %d: %v", len(presets), presets)
+		t.Fatalf("expected 8 caravan presets, got %d: %v", len(presets), presets)
 	}
 
 	for _, preset := range presets {
 		t.Run(preset, func(t *testing.T) {
-			built, report, err := BuildCarpenter(CarpenterOptions{
+			built, report, err := BuildCaravan(CaravanOptions{
 				Type:  preset,
-				Style: CarpenterStyleHeritageMaple,
+				Style: CaravanStyleSamarkandCrimson,
 				Seed:  7,
 			})
 			if err != nil {
-				t.Fatalf("BuildCarpenter(%s): %v", preset, err)
+				t.Fatalf("BuildCaravan(%s): %v", preset, err)
 			}
 			if report.Type != preset {
 				t.Errorf("report.Type = %q, want %q", report.Type, preset)
 			}
-			if report.Style != CarpenterStyleHeritageMaple {
-				t.Errorf("report.Style = %q, want %q", report.Style, CarpenterStyleHeritageMaple)
+			if report.Style != CaravanStyleSamarkandCrimson {
+				t.Errorf("report.Style = %q, want %q", report.Style, CaravanStyleSamarkandCrimson)
 			}
 			if report.Vertices < 48 || report.Triangles < 24 {
 				t.Errorf("%s: unexpectedly small mesh: verts=%d tris=%d", preset, report.Vertices, report.Triangles)
@@ -45,7 +45,7 @@ func TestBuildCarpenterAllPresets(t *testing.T) {
 				t.Errorf("%s: expected at least 5 distinct PBR materials, got %v", preset, report.Materials)
 			}
 
-			// Verify unit normals, finite attributes, matching lengths, and emissive shop lamps.
+			// Verify unit normals, finite attributes, matching lengths, and emissive accents.
 			hasEmissive := false
 			for _, d := range built.Drawables {
 				for _, part := range d.Parts {
@@ -73,7 +73,7 @@ func TestBuildCarpenterAllPresets(t *testing.T) {
 				}
 			}
 			if !hasEmissive {
-				t.Errorf("%s: expected at least one emissive shop lamp material", preset)
+				t.Errorf("%s: expected at least one emissive lantern or ember material", preset)
 			}
 
 			// Verify flush y = 0 grounding.
@@ -101,9 +101,9 @@ func TestBuildCarpenterAllPresets(t *testing.T) {
 			}
 
 			// Build and validate companion NSGo Game v4 .scene.yaml.
-			sceneYAML, err := BuildCarpenterSceneYAML(preset+".glb", report)
+			sceneYAML, err := BuildCaravanSceneYAML(preset+".glb", report)
 			if err != nil {
-				t.Fatalf("BuildCarpenterSceneYAML(%s): %v", preset, err)
+				t.Fatalf("BuildCaravanSceneYAML(%s): %v", preset, err)
 			}
 			parsed, err := sceneformat.ParseWith(sceneYAML, sceneformat.ParseOptions{File: preset + ".scene.yaml"})
 			if err != nil {
@@ -116,62 +116,62 @@ func TestBuildCarpenterAllPresets(t *testing.T) {
 				t.Fatalf("sceneformat.Validate(%s): %v", preset, err)
 			}
 			if parsed.Environment == nil || parsed.Environment.Fog == nil || parsed.Environment.Sky == nil {
-				t.Errorf("%s scene missing carpenter sky or fog environment", preset)
+				t.Errorf("%s scene missing caravan sky or fog environment", preset)
 			}
 		})
 	}
 }
 
-func TestBuildCarpenterAllStyles(t *testing.T) {
-	styles := CarpenterStyles()
+func TestBuildCaravanAllStyles(t *testing.T) {
+	styles := CaravanStyles()
 	if len(styles) != 4 {
-		t.Fatalf("expected 4 carpenter styles, got %d: %v", len(styles), styles)
+		t.Fatalf("expected 4 caravan styles, got %d: %v", len(styles), styles)
 	}
 
 	seen := make(map[[9]int]string)
 	for _, style := range styles {
-		built, report, err := BuildCarpenter(CarpenterOptions{
-			Type:  CarpenterTypeJoinerWorkbench,
+		built, report, err := BuildCaravan(CaravanOptions{
+			Type:  CaravanTypeCaravanCamp,
 			Style: style,
 			Seed:  3,
 		})
 		if err != nil {
-			t.Fatalf("BuildCarpenter(style=%s): %v", style, err)
+			t.Fatalf("BuildCaravan(style=%s): %v", style, err)
 		}
 		if report.Style != style {
 			t.Fatalf("report.Style = %q, want %q", report.Style, style)
 		}
-		var bench, iron, lamp [3]int
-		var foundBench, foundIron, foundLamp bool
+		var silk, brass, lantern [3]int
+		var foundSilk, foundBrass, foundLantern bool
 		for _, part := range built.Drawables[0].Parts {
 			switch part.Material.Name {
-			case "laminated_maple":
-				foundBench = true
-				bench = [3]int{
+			case "silk_canopy":
+				foundSilk = true
+				silk = [3]int{
 					int(math.Round(float64(part.Material.BaseColor.X) * 100)),
 					int(math.Round(float64(part.Material.BaseColor.Y) * 100)),
 					int(math.Round(float64(part.Material.BaseColor.Z) * 100)),
 				}
-			case "cast_iron_paint":
-				foundIron = true
-				iron = [3]int{
+			case "hammered_brass":
+				foundBrass = true
+				brass = [3]int{
 					int(math.Round(float64(part.Material.BaseColor.X) * 100)),
 					int(math.Round(float64(part.Material.BaseColor.Y) * 100)),
 					int(math.Round(float64(part.Material.BaseColor.Z) * 100)),
 				}
-			case "shop_lamp_warm":
-				foundLamp = true
-				lamp = [3]int{
+			case "lantern_glow":
+				foundLantern = true
+				lantern = [3]int{
 					int(math.Round(float64(part.Material.Emissive.X) * 100)),
 					int(math.Round(float64(part.Material.Emissive.Y) * 100)),
 					int(math.Round(float64(part.Material.Emissive.Z) * 100)),
 				}
 			}
 		}
-		if !foundBench || !foundIron || !foundLamp {
-			t.Fatalf("style=%s missing expected materials (bench=%v iron=%v lamp=%v)", style, foundBench, foundIron, foundLamp)
+		if !foundSilk || !foundBrass || !foundLantern {
+			t.Fatalf("style=%s missing expected materials (silk=%v brass=%v lantern=%v)", style, foundSilk, foundBrass, foundLantern)
 		}
-		key := [9]int{bench[0], bench[1], bench[2], iron[0], iron[1], iron[2], lamp[0], lamp[1], lamp[2]}
+		key := [9]int{silk[0], silk[1], silk[2], brass[0], brass[1], brass[2], lantern[0], lantern[1], lantern[2]}
 		if prev, dup := seen[key]; dup {
 			t.Errorf("style=%s palette collides with %s: %v", style, prev, key)
 		}
@@ -179,27 +179,27 @@ func TestBuildCarpenterAllStyles(t *testing.T) {
 	}
 }
 
-func TestBuildCarpenterDeterminismAndDimensions(t *testing.T) {
-	opts := CarpenterOptions{
-		Type:   CarpenterTypeCarpenterShop,
-		Style:  CarpenterStyleWalnutLuthier,
-		Width:  8.4,
-		Depth:  6.8,
+func TestBuildCaravanDeterminismAndDimensions(t *testing.T) {
+	opts := CaravanOptions{
+		Type:   CaravanTypeCaravanCamp,
+		Style:  CaravanStyleSaharaIndigo,
+		Width:  11.0,
+		Depth:  9.2,
 		Height: 3.6,
 		Seed:   42,
 	}
-	b1, r1, err := BuildCarpenter(opts)
+	b1, r1, err := BuildCaravan(opts)
 	if err != nil {
-		t.Fatalf("BuildCarpenter 1: %v", err)
+		t.Fatalf("BuildCaravan 1: %v", err)
 	}
 	glb1, _, err := sceneexportglb.ExportGLB(b1, nil)
 	if err != nil {
 		t.Fatalf("ExportGLB 1: %v", err)
 	}
 
-	b2, r2, err := BuildCarpenter(opts)
+	b2, r2, err := BuildCaravan(opts)
 	if err != nil {
-		t.Fatalf("BuildCarpenter 2: %v", err)
+		t.Fatalf("BuildCaravan 2: %v", err)
 	}
 	glb2, _, err := sceneexportglb.ExportGLB(b2, nil)
 	if err != nil {
@@ -207,7 +207,7 @@ func TestBuildCarpenterDeterminismAndDimensions(t *testing.T) {
 	}
 
 	if !bytes.Equal(glb1, glb2) {
-		t.Fatalf("BuildCarpenter output is not deterministic for identical options")
+		t.Fatalf("BuildCaravan output is not deterministic for identical options")
 	}
 	if r1.Vertices != r2.Vertices || r1.Triangles != r2.Triangles {
 		t.Fatalf("reports differ between runs: %+v vs %+v", r1, r2)
@@ -216,39 +216,39 @@ func TestBuildCarpenterDeterminismAndDimensions(t *testing.T) {
 		t.Errorf("scaled minY = %v, want 0", r1.Bounds.Min[1])
 	}
 
-	// Verify distinct seeds vary procedural geometry (vise handle, lumber stacks, plank offsets).
-	bSeedA, _, err := BuildCarpenter(CarpenterOptions{Type: CarpenterTypeLumberRack, Seed: 1})
+	// Verify distinct seeds vary procedural geometry (sack proportions, canopy sag, ember cluster).
+	bSeedA, _, err := BuildCaravan(CaravanOptions{Type: CaravanTypeSpiceCart, Seed: 1})
 	if err != nil {
-		t.Fatalf("BuildCarpenter seed 1: %v", err)
+		t.Fatalf("BuildCaravan seed 1: %v", err)
 	}
-	bSeedB, _, err := BuildCarpenter(CarpenterOptions{Type: CarpenterTypeLumberRack, Seed: 99})
+	bSeedB, _, err := BuildCaravan(CaravanOptions{Type: CaravanTypeSpiceCart, Seed: 99})
 	if err != nil {
-		t.Fatalf("BuildCarpenter seed 99: %v", err)
+		t.Fatalf("BuildCaravan seed 99: %v", err)
 	}
 	glbA, _, _ := sceneexportglb.ExportGLB(bSeedA, nil)
 	glbB, _, _ := sceneexportglb.ExportGLB(bSeedB, nil)
 	if bytes.Equal(glbA, glbB) {
-		t.Errorf("expected distinct seeds to vary lumber-rack procedural geometry")
+		t.Errorf("expected distinct seeds to vary spice-cart procedural geometry")
 	}
 }
 
-func TestBuildCarpenterValidationErrors(t *testing.T) {
+func TestBuildCaravanValidationErrors(t *testing.T) {
 	cases := []struct {
 		name string
-		opts CarpenterOptions
+		opts CaravanOptions
 	}{
-		{"unknown type", CarpenterOptions{Type: "table-router"}},
-		{"unknown style", CarpenterOptions{Style: "neon-plywood"}},
-		{"negative width", CarpenterOptions{Width: -1}},
-		{"negative depth", CarpenterOptions{Depth: -0.5}},
-		{"negative height", CarpenterOptions{Height: -2}},
-		{"NaN width", CarpenterOptions{Width: math.NaN()}},
-		{"Inf height", CarpenterOptions{Height: math.Inf(1)}},
+		{"unknown type", CaravanOptions{Type: "mirage-palace"}},
+		{"unknown style", CaravanOptions{Style: "neon-oasis"}},
+		{"negative width", CaravanOptions{Width: -1}},
+		{"negative depth", CaravanOptions{Depth: -0.5}},
+		{"negative height", CaravanOptions{Height: -2}},
+		{"NaN width", CaravanOptions{Width: math.NaN()}},
+		{"Inf height", CaravanOptions{Height: math.Inf(1)}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if _, _, err := BuildCarpenter(tc.opts); err == nil {
-				t.Fatalf("BuildCarpenter(%+v) succeeded, want error", tc.opts)
+			if _, _, err := BuildCaravan(tc.opts); err == nil {
+				t.Fatalf("BuildCaravan(%+v) succeeded, want error", tc.opts)
 			}
 		})
 	}

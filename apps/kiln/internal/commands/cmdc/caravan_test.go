@@ -8,7 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothproxy"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/gen/scenecaravangen"
+
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
@@ -63,8 +64,8 @@ func TestCaravanCLISingleJSONAndScene(t *testing.T) {
 
 func TestCaravanCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	styles := sceneclothproxy.CaravanStyles()
-	for i, preset := range sceneclothproxy.CaravanTypes() {
+	styles := scenecaravangen.CaravanStyles()
+	for i, preset := range scenecaravangen.CaravanTypes() {
 		style := styles[i%len(styles)]
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer

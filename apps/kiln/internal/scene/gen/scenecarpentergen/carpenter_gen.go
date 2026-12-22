@@ -1,4 +1,4 @@
-package sceneclothproxy
+package scenecarpentergen
 
 import (
 	"fmt"

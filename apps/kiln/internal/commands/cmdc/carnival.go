@@ -8,10 +8,11 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/gen/scenecarnivalgen"
+
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothproxy"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -57,16 +58,16 @@ func carnDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&carnType, "type", sceneclothproxy.DefaultCarnivalType,
-		fmt.Sprintf("carnival `preset`: %s", strings.Join(sceneclothproxy.CarnivalTypes(), ", ")))
-	fs.StringVar(&style, "style", sceneclothproxy.DefaultCarnivalStyle,
-		fmt.Sprintf("material `style`: %s", strings.Join(sceneclothproxy.CarnivalStyles(), ", ")))
+	fs.StringVar(&carnType, "type", scenecarnivalgen.DefaultCarnivalType,
+		fmt.Sprintf("carnival `preset`: %s", strings.Join(scenecarnivalgen.CarnivalTypes(), ", ")))
+	fs.StringVar(&style, "style", scenecarnivalgen.DefaultCarnivalStyle,
+		fmt.Sprintf("material `style`: %s", strings.Join(scenecarnivalgen.CarnivalStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")
 	fs.StringVar(&sceneOut, "scene", "",
 		"optional NSGo Game v4 `.scene.yaml` path with fairground dusk, summer, neon or haunted lighting")
-	fs.Int64Var(&seed, "seed", sceneclothproxy.DefaultCarnivalSeed,
+	fs.Int64Var(&seed, "seed", scenecarnivalgen.DefaultCarnivalSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -107,7 +108,7 @@ func carnDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		opts := sceneclothproxy.CarnivalOptions{
+		opts := scenecarnivalgen.CarnivalOptions{
 			Type:   carnType,
 			Style:  style,
 			Width:  width,
@@ -116,7 +117,7 @@ func carnDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Seed:   seed,
 		}
 
-		builtScene, carnRep, err := sceneclothproxy.BuildCarnival(opts)
+		builtScene, carnRep, err := scenecarnivalgen.BuildCarnival(opts)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
@@ -139,7 +140,7 @@ func carnDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if err != nil {
 				relGLB = out
 			}
-			sceneYAML, err := sceneclothproxy.BuildCarnivalSceneYAML(filepath.ToSlash(relGLB), carnRep)
+			sceneYAML, err := scenecarnivalgen.BuildCarnivalSceneYAML(filepath.ToSlash(relGLB), carnRep)
 			if err != nil {
 				return err
 			}

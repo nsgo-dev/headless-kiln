@@ -9,13 +9,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothproxy"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/gen/scenecarnivalgen"
+
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
 func TestCarnivalCLIAllPresets(t *testing.T) {
 	dir := t.TempDir()
-	for _, preset := range sceneclothproxy.CarnivalTypes() {
+	for _, preset := range scenecarnivalgen.CarnivalTypes() {
 		t.Run(preset, func(t *testing.T) {
 			outPath := filepath.Join(dir, preset+".glb")
 			var stdout, stderr bytes.Buffer

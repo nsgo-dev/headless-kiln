@@ -8,10 +8,11 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/gen/scenehelipadgen"
+
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothproxy"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
@@ -59,16 +60,16 @@ func hlpdDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&preset, "type", sceneclothproxy.DefaultHelipadType,
-		fmt.Sprintf("helipad prop `preset`: %s", strings.Join(sceneclothproxy.HelipadTypes(), ", ")))
-	fs.StringVar(&style, "style", sceneclothproxy.DefaultHelipadStyle,
-		fmt.Sprintf("material and lighting `style`: %s", strings.Join(sceneclothproxy.HelipadStyles(), ", ")))
+	fs.StringVar(&preset, "type", scenehelipadgen.DefaultHelipadType,
+		fmt.Sprintf("helipad prop `preset`: %s", strings.Join(scenehelipadgen.HelipadTypes(), ", ")))
+	fs.StringVar(&style, "style", scenehelipadgen.DefaultHelipadStyle,
+		fmt.Sprintf("material and lighting `style`: %s", strings.Join(scenehelipadgen.HelipadStyles(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")
 	fs.StringVar(&sceneOut, "scene", "",
 		"optional NSGo Game v4 `.scene.yaml` path with style-matched rooftop helipad lighting")
-	fs.Int64Var(&seed, "seed", sceneclothproxy.DefaultHelipadSeed,
+	fs.Int64Var(&seed, "seed", scenehelipadgen.DefaultHelipadSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -109,7 +110,7 @@ func hlpdDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-height must be positive, got %v", height)
 		}
 
-		opts := sceneclothproxy.HelipadOptions{
+		opts := scenehelipadgen.HelipadOptions{
 			Type:   preset,
 			Style:  style,
 			Width:  width,
@@ -118,7 +119,7 @@ func hlpdDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			Seed:   seed,
 		}
 
-		built, report, err := sceneclothproxy.BuildHelipad(opts)
+		built, report, err := scenehelipadgen.BuildHelipad(opts)
 		if err != nil {
 			return clikit.Usagef("%v", err)
 		}
@@ -141,7 +142,7 @@ func hlpdDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			if err != nil {
 				relGLB = out
 			}
-			sceneYAML, err := sceneclothproxy.BuildHelipadSceneYAML(filepath.ToSlash(relGLB), report)
+			sceneYAML, err := scenehelipadgen.BuildHelipadSceneYAML(filepath.ToSlash(relGLB), report)
 			if err != nil {
 				return err
 			}
