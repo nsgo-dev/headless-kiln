@@ -34,6 +34,12 @@ type CurveMap struct {
 	built              bool
 }
 
+// The bits of a stored CurveMapping's flag, as files saved from Blender show them: clip to the clip rectangle, and extend the end slopes (Extend set to Extrapolated) rather than hold the end values.
+const (
+	CurveMappingClip        = 1
+	CurveMappingExtrapolate = 16
+)
+
 // CurveMapping is a set of curves with their shared settings: one curve for Float Curve, X, Y and Z for Vector Curves, and R, G, B and the combined C for RGB Curves.
 type CurveMapping struct {
 	Curves      []CurveMap

@@ -150,6 +150,16 @@ def build_bones():
     m.falloff_type, m.falloff_radius = "CURVE", 1.4
     falloff_curve(m, [(0, 0), (0.5, 0.9), (1, 1)])
 
+    # A falloff curve that extends its end slopes, its points short of 0 and 1 so the extension moves the vertices.
+    ob = link(bpy.data.objects.new("HookCurveExtend", grid_mesh("HookCurveExtendMesh", 8, 2.0)))
+    ob.location = (6, -8, 0)
+    m = ob.modifiers.new("Hook", "HOOK")
+    m.object = empty("HookCurveExtendTarget", (6.3, -7.8, 0.6), (0.2, 0.1, -0.3))
+    m.vertex_indices_set(list(range(81)))
+    m.falloff_type, m.falloff_radius = "CURVE", 1.6
+    m.falloff_curve.extend = "EXTRAPOLATED"
+    falloff_curve(m, [(0.2, 0.1), (0.7, 0.9)])
+
 
 def bumpy(i, x, y):
     # A deterministic bump field with per-vertex jitter, so smoothing has something to remove.

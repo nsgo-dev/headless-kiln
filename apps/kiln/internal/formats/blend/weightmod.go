@@ -69,7 +69,7 @@ func curveMappingOf(v Value) *blendfunc.CurveMapping {
 	if !v.Valid() {
 		return nil
 	}
-	m := &blendfunc.CurveMapping{Extrapolate: v.Int("flag")&2 != 0, Clip: v.Int("flag")&1 != 0}
+	m := &blendfunc.CurveMapping{Extrapolate: v.Int("flag")&blendfunc.CurveMappingExtrapolate != 0, Clip: v.Int("flag")&blendfunc.CurveMappingClip != 0}
 	clip := v.Sub("clipr")
 	m.ClipMin = [2]float32{float32(clip.Float("xmin")), float32(clip.Float("ymin"))}
 	m.ClipMax = [2]float32{float32(clip.Float("xmax")), float32(clip.Float("ymax"))}
