@@ -75,24 +75,7 @@ func decodePacked(img *blend.Image) (image.Image, error) {
 	return pix, err
 }
 
-// testTangents is the importer's MikkTSpace: NSGo Game's, on an unindexed mesh.
-func testTangents(positions, normals [][3]float32, uvs [][2]float32) [][4]float32 {
-	var m render3d.Mesh
-	for i := range positions {
-		p, n, uv := positions[i], normals[i], uvs[i]
-		m.Positions = append(m.Positions, math3d.Vec3{X: p[0], Y: p[1], Z: p[2]})
-		m.Normals = append(m.Normals, math3d.Vec3{X: n[0], Y: n[1], Z: n[2]})
-		m.UVs = append(m.UVs, math3d.Vec2{X: uv[0], Y: uv[1]})
-	}
-	if err := m.GenerateMikkTSpaceTangents(); err != nil {
-		return nil
-	}
-	out := make([][4]float32, len(m.Tangents))
-	for i, v := range m.Tangents {
-		out[i] = [4]float32{v.X, v.Y, v.Z, v.W}
-	}
-	return out
-}
+
 
 func encodeSRGB(v float32) float32 {
 	v = clamp01(v)

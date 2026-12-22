@@ -207,24 +207,7 @@ func (bi *blendImport) image(img *blend.Image, user string) *scenemodel.Texture 
 	return tex
 }
 
-// mikkTangents gives blendshader MikkTSpace tangents per triangle corner, as NSGo Game generates them for an unindexed mesh.
-func mikkTangents(positions, normals [][3]float32, uvs [][2]float32) [][4]float32 {
-	var m render3d.Mesh
-	for i := range positions {
-		p, n, uv := positions[i], normals[i], uvs[i]
-		m.Positions = append(m.Positions, math3d.Vec3{X: p[0], Y: p[1], Z: p[2]})
-		m.Normals = append(m.Normals, math3d.Vec3{X: n[0], Y: n[1], Z: n[2]})
-		m.UVs = append(m.UVs, math3d.Vec2{X: uv[0], Y: uv[1]})
-	}
-	if err := m.GenerateMikkTSpaceTangents(); err != nil || len(m.Tangents) != len(positions) {
-		return nil
-	}
-	out := make([][4]float32, len(m.Tangents))
-	for i, t := range m.Tangents {
-		out[i] = [4]float32{t.X, t.Y, t.Z, t.W}
-	}
-	return out
-}
+
 
 // blendExtensions returns the glTF material extensions scenemodel.ExportGLB does not write, which ConvertBlend adds to its GLB: KHR_materials_specular, KHR_materials_iridescence and KHR_materials_anisotropy, each only when it differs from glTF's default.
 func blendExtensions(r *blendshader.Result) map[string]any {

@@ -169,22 +169,7 @@ func prepare(S *Surface, p *program) *surface {
 	return s
 }
 
-// tangents runs MikkTSpace over the triangles with the UV map uv, returning tangents per triangle corner in Blender's convention: the sign turns cross(normal, tangent) toward increasing V.
-func (s *surface) tangents(uv [][2]float32) [][4]float32 {
-	n := len(s.tris) * 3
-	pos, nrm, uvs := make([][3]float32, n), make([][3]float32, n), make([][2]float32, n)
-	for i, t := range s.tris {
-		for k, c := range t.c {
-			pos[i*3+k] = s.Mesh.Positions[s.Mesh.CornerVerts[c]]
-			if c < len(s.Normals) {
-				nrm[i*3+k] = s.Normals[c]
-			}
-			// glTF reads V down; the tangents' sign in that convention is MikkTSpace's sign on Blender's V-up UVs.
-			uvs[i*3+k] = [2]float32{uv[c][0], 1 - uv[c][1]}
-		}
-	}
-	return s.Tangents(pos, nrm, uvs)
-}
+
 
 // texSpace reads the mesh's texture space, Blender's own for a mesh whose texture space is not automatic and otherwise its bounds, as Cycles' mesh_texture_space scales it into Generated coordinates.
 func (s *surface) texSpace() {
@@ -261,77 +246,7 @@ func (s *surface) mulNormal(v vec) vec {
 	return vec64([3]float64{m[0]*x + m[1]*y + m[2]*z, m[3]*x + m[4]*y + m[5]*z, m[6]*x + m[7]*y + m[8]*z})
 }
 
-// fill sets p to the point at barycentric b of triangle ti.
-func (s *surface) fill(p *point, ti int, b [3]float32) {
-	t := s.tris[ti]
-	p.s, p.tri, p.bary = s, ti, b
-	var pobj, nsm vec
-	for k, c := range t.c {
-		pobj = pobj.Add(s.pos(c).Scale(b[k]))
-		if c < len(s.Normals) {
-			nsm = nsm.Add(vec3(s.Normals[c]).Scale(b[k]))
-		}
-	}
-	p0, p1, p2 := s.pos(t.c[0]), s.pos(t.c[1]), s.pos(t.c[2])
-	ngObj := safeNormalize(p1.Sub(p0).Cross(p2.Sub(p0)))
-	if isZero(nsm) {
-		nsm = ngObj
-	}
-	p.Pobj, p.Nsmooth = pobj, nsm
-	p.P = vec64(s.world.Point(arr64(pobj)))
-	p.Ng = safeNormalize(s.mulNormal(ngObj))
-	p.N = safeNormalize(s.mulNormal(nsm))
-	p.Nobj = s.toObject(xformNormal, p.N)
-	p.gen = vec{X: pobj.X*s.texScale[0] - s.texLoc[0], Y: pobj.Y*s.texScale[1] - s.texLoc[1], Z: pobj.Z*s.texScale[2] - s.texLoc[2]}
-	p.uv = resize(p.uv, len(s.uvs))
-	for i, uv := range s.uvs {
-		var v vec
-		if uv != nil {
-			for k, c := range t.c {
-				v = v.Add(vec2(uv[c]).Scale(b[k]))
-			}
-		}
-		p.uv[i] = v
-	}
-	if cap(p.col) < len(s.cols) {
-		p.col = make([][4]float32, len(s.cols))
-	}
-	p.col = p.col[:len(s.cols)]
-	for i, col := range s.cols {
-		var v [4]float32
-		if col != nil {
-			for k, c := range t.c {
-				e := c
-				if !col.Corner {
-					e = int(s.Mesh.CornerVerts[c])
-				}
-				d := col.Data[e]
-				for j := range v {
-					v[j] += d[j] * b[k]
-				}
-			}
-		}
-		p.col[i] = v
-	}
-	p.tan, p.tsign = resize(p.tan, len(s.ctan)), p.tsign[:0]
-	for i, ct := range s.ctan {
-		var tv vec
-		var sign float32
-		if ct != nil {
-			for k := range 3 {
-				g := ct[ti*3+k]
-				tv = tv.Add(vec{X: g[0], Y: g[1], Z: g[2]}.Scale(b[k]))
-				sign += g[3] * b[k]
-			}
-		}
-		p.tan[i] = tv
-		if sign < 0 {
-			p.tsign = append(p.tsign, -1)
-		} else {
-			p.tsign = append(p.tsign, 1)
-		}
-	}
-}
+
 
 func resize(v []vec, n int) []vec {
 	if cap(v) < n {
