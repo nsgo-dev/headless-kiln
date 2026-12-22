@@ -1,4 +1,4 @@
-// Package glbrules holds the file formats of kiln surfacetype -types, kiln namelint -rules and kiln budgetfit -budget, which override authorglb's built-in surfaces, naming rules and platform budgets. It imports only formspec, so authoruv, which authorglb depends on, can describe them.
+// Package glbrules holds the file formats of kiln surfacetype -types, kiln namelint -rules and kiln budgetfit -budget-file, which override authorglb's built-in surfaces, naming rules and platform budgets. It imports only formspec, so authoruv, which authorglb depends on, can describe them.
 package glbrules
 
 import (
@@ -78,7 +78,7 @@ type NameKindRuleFile struct {
 	Case          *string  `yaml:"case"`
 }
 
-// BudgetLimits is one profile's entry in a -budget file; a field left out keeps the profile's limit.
+// BudgetLimits is one profile's entry in a -budget-file; a field left out keeps the profile's limit.
 type BudgetLimits struct {
 	MaxTriangles  *int     `yaml:"maxTriangles"`
 	MaxDrawCalls  *int     `yaml:"maxDrawCalls"`
@@ -90,7 +90,7 @@ type BudgetLimits struct {
 	MaxVRAMMB     *float64 `yaml:"maxVramMB"`
 }
 
-// ParseBudgetFile decodes a -budget file strictly: limits by profile name, the names lower-cased.
+// ParseBudgetFile decodes a -budget-file strictly: limits by profile name, the names lower-cased.
 func ParseBudgetFile(data []byte) (map[string]BudgetLimits, error) {
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)

@@ -92,7 +92,7 @@ func writeQualityFixture(t *testing.T, dir string) []string {
 	if err := os.WriteFile(budget, []byte("mobile:\n  maxTriangles: 1200\n  maxDrawCalls: 3\n  maxVramMB: 1.5\nweb:\n  maxTriangles: 3000\n  maxDrawCalls: 4\n  maxVramMB: 3\ndesktop:\n  maxTriangles: 20000\n  maxDrawCalls: 8\n  maxVramMB: 8\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	return []string{in, "-profile", "desktop,mobile,web", "-budget", budget, "-out-dir", filepath.Join(dir, "out"), "-quality-config", filepath.Join(dir, "out", "quality.yaml"), "-quality-atlases", filepath.Join(dir, "hud.json"), "-quality-particles", sparks + "," + effect}
+	return []string{in, "-profile", "desktop,mobile,web", "-budget-file", budget, "-out-dir", filepath.Join(dir, "out"), "-quality-config", filepath.Join(dir, "out", "quality.yaml"), "-quality-atlases", filepath.Join(dir, "hud.json"), "-quality-particles", sparks + "," + effect}
 }
 
 func TestBudgetFitQualityConfig(t *testing.T) {
@@ -230,7 +230,7 @@ func TestBudgetFitQualityDiagnostics(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := filepath.Join(dir, "quality.yaml")
-	doc := runBudgetFitQuality(t, in, "-profile", "roomy,tight", "-budget", budget, "-out-dir", dir, "-quality-config", out, "-quality-particles", sparks, "-quality-tiers", "low=tight,medium=roomy,high=roomy")
+	doc := runBudgetFitQuality(t, in, "-profile", "roomy,tight", "-budget-file", budget, "-out-dir", dir, "-quality-config", out, "-quality-particles", sparks, "-quality-tiers", "low=tight,medium=roomy,high=roomy")
 	codes := map[string]diag.Diagnostic{}
 	for _, d := range doc.Diagnostics {
 		codes[d.Code] = d

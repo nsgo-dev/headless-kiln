@@ -89,7 +89,7 @@ textureSuffixes:
 remove: [skeleton]
 `
 
-// BudgetFitFormat describes the kiln budgetfit -budget file, reflected from BudgetLimits, for kiln spec budgetfit.
+// BudgetFitFormat describes the kiln budgetfit -budget-file, reflected from BudgetLimits, for kiln spec budgetfit.
 func BudgetFitFormat() (*formspec.Format, error) {
 	root, _, err := formspec.FromStruct(reflect.TypeFor[BudgetLimits](), formspec.StructOptions{
 		Name: func(string) string { return "Limits" },
@@ -106,7 +106,7 @@ func BudgetFitFormat() (*formspec.Format, error) {
 	}
 	return &formspec.Format{
 		Name:  "budgetfit",
-		Title: "kiln budgetfit: *.budgetfit.yaml, platform budgets a model is reduced to fit; fit with kiln budgetfit <model.glb> -profile <names> -budget <file> -out-dir <dir>",
+		Title: "kiln budgetfit: *.budgetfit.yaml, platform budgets a model is reduced to fit; fit with kiln budgetfit <model.glb> -profile <names> -budget-file <file> -out-dir <dir>",
 		Notes: []string{
 			"Types: i integer, n number. Every key is optional, >= 0, and 0 leaves the metric unchecked.",
 			"Profile names ignore case. The name of a platform profile kiln budgetfit -profile lists overrides that profile's limits with those given; any other name defines a profile checking only those given.",
