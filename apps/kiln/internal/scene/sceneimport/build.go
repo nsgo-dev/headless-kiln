@@ -57,7 +57,7 @@ type Report struct {
 	// MorphTargets counts the morph targets of every mesh.
 	MorphTargets int      `json:"morphTargets,omitempty"`
 	Clips        []string `json:"clips,omitempty"`
-	// ActiveClips names the clips of the actions a .blend file's objects and shape keys play as their active action, which Blender shows; Pose is "current" when the model is posed as Blender shows it at the scene's frame Frame.
+	// ActiveClips names the clips of the actions a .blend file's objects and shape keys play as their active action, and the clip of its baked simulations, which Blender shows; Pose is "current" when the model is posed as Blender shows it at the scene's frame Frame.
 	ActiveClips []ActiveClip `json:"activeClips,omitempty"`
 	Pose        string       `json:"pose,omitempty"`
 	Frame       *float64     `json:"frame,omitempty"`

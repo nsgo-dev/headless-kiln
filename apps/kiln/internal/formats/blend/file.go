@@ -328,6 +328,9 @@ func IDCode(two string) string { return two + "\x00\x00" }
 // zstdMagic opens a Zstandard frame, which Blender 3.0 and later compress files with.
 const zstdMagic = 0xFD2FB528
 
+// DecompressZstd is decompressZstd, for the other files Blender compresses with Zstandard, such as a simulation's disk cache.
+func DecompressZstd(data []byte) ([]byte, error) { return decompressZstd(data) }
+
 // decompressZstd decompresses a Zstandard stream of one or more frames, skipping skippable frames such as the seek table Blender appends. The standard library's only Zstandard decoder is the one debug/elf uses for compressed ELF sections, so the stream is wrapped as the one compressed section of a minimal in-memory ELF file and read back through it; it holds every frame Blender writes (whose windows are at most a few megabytes), and needs no module beyond the standard library.
 func decompressZstd(data []byte) ([]byte, error) {
 	const (
