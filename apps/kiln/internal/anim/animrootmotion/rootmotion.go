@@ -22,13 +22,11 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
-// Clip operations and modes for root-motion extraction and speed-curve remapping.
+// The speed-curve clip operation and its curves, and RootMotionInPlace, the spelling of ProcessGLBRootMotion's inplace mode that kiln rootmotion also takes.
 const (
-	EditRootMotion = "rootmotion"
 	EditSpeedCurve = "speedcurve"
 
 	RootMotionInPlace = "in-place"
-	RootMotionExtract = "extract"
 
 	SpeedCurveEaseIn    = "ease-in"
 	SpeedCurveEaseOut   = "ease-out"
@@ -36,43 +34,6 @@ const (
 	SpeedCurveHitstop   = "hitstop"
 	SpeedCurveCustom    = "custom"
 )
-
-// RootMotionOptions configures ExtractRootMotion.
-type RootMotionOptions struct {
-	// Clip names the animation clip in the document.
-	Clip string
-	// Mode is RootMotionInPlace (default) or RootMotionExtract.
-	Mode string
-	// BakeYaw strips or extracts Y-axis yaw rotation in addition to horizontal XZ translation.
-	BakeYaw bool
-	// RootBone names the target root bone for RootMotionExtract (default "Root").
-	RootBone string
-	// FixFlips unwraps any 180/360-degree quaternion hemisphere flips across consecutive frames.
-	FixFlips bool
-	// Map maps humanoid roles to rig bone names; nil infers from VRM metadata or bone names.
-	Map *anim3d.BoneMap
-	// FPS is the output sample rate in frames per second.
-	FPS int
-}
-
-// RootMotionReport describes what ExtractRootMotion produced.
-type RootMotionReport struct {
-	Source         string               `json:"source"`
-	Mode           string               `json:"mode"`
-	HipsBone       string               `json:"hipsBone"`
-	RootBone       string               `json:"rootBone,omitempty"`
-	RootCreated    bool                 `json:"rootCreated,omitempty"`
-	BakeYaw        bool                 `json:"bakeYaw,omitempty"`
-	FixFlips       bool                 `json:"fixFlips,omitempty"`
-	FlipsFixed     int                  `json:"flipsFixed,omitempty"`
-	Duration       float64              `json:"duration"`
-	Frames         int                  `json:"frames"`
-	Displacement   [3]float64           `json:"displacement"`
-	PeakHorizSpeed float64              `json:"peakHorizSpeed"`
-	AvgSpeed       float64              `json:"avgSpeed"`
-	YawDeltaDeg    float64              `json:"yawDeltaDeg"`
-	Events         []animcore.GaitEvent `json:"events,omitempty"`
-}
 
 // SpeedCurvePoint is one normalized control point (U: output time in [0,1], S: source time in [0,1]).
 type SpeedCurvePoint struct {
@@ -109,20 +70,6 @@ type SpeedCurveReport struct {
 	HitstopHold    float64              `json:"hitstopHold,omitempty"`
 	Points         []SpeedCurvePoint    `json:"points,omitempty"`
 	Events         []animcore.GaitEvent `json:"events,omitempty"`
-}
-
-// FindHipsNode resolves the hips/pelvis joint node index on doc, using boneMap, inferred humanoid roles, name matching, or falling back to the first skeleton root.
-func FindHipsNode(doc *gltf.Document, m *anim3d.BoneMap) (int, string, error) {
-	rig, err := anim3d.NewRigAllSkins(doc)
-	if err != nil {
-		return -1, "", err
-	}
-	rp := animclipedit.NewRigPose(rig)
-	hips := findHipsJoint(doc, rig, rp, m)
-	if hips < 0 {
-		return -1, "", errors.New("rootmotion: could not locate a hips or root bone on the rig")
-	}
-	return hips, rig.BoneName(hips), nil
 }
 
 func findHipsJoint(doc *gltf.Document, rig *anim3d.Rig, rp *animclipedit.RigPose, m *anim3d.BoneMap) int {
@@ -309,181 +256,6 @@ func packGLBBytes(jsonBytes, binBytes []byte) []byte {
 		out = append(out, binBytes...)
 	}
 	return out
-}
-
-// ExtractRootMotion strips horizontal hips motion (in-place) or extracts it onto a dedicated root bone (extract), preserving vertical motion, morph weights and clip events.
-func ExtractRootMotion(doc *gltf.Document, o RootMotionOptions) (scenecore4.GLBNodeAnimation, RootMotionReport, error) {
-	mode := o.Mode
-	if mode == "" {
-		mode = RootMotionInPlace
-	}
-	rootName := o.RootBone
-	if rootName == "" {
-		rootName = "Root"
-	}
-	rep := RootMotionReport{
-		Source:   o.Clip,
-		Mode:     mode,
-		BakeYaw:  o.BakeYaw,
-		FixFlips: o.FixFlips,
-	}
-	var none scenecore4.GLBNodeAnimation
-	if o.FPS <= 0 {
-		return none, rep, errors.New("clip rootmotion: fps must be positive")
-	}
-	if mode != RootMotionInPlace && mode != RootMotionExtract {
-		return none, rep, fmt.Errorf("clip rootmotion: unknown mode %q (want in-place or extract)", mode)
-	}
-	ai := animcore.FindAnimationIndex(doc, o.Clip)
-	if ai < 0 {
-		return none, rep, fmt.Errorf("clip rootmotion: the model has no clip %q (it has %v)", o.Clip, animcore.AvailableClipNames(doc))
-	}
-	rig, err := anim3d.NewRigAllSkins(doc)
-	if err != nil {
-		return none, rep, fmt.Errorf("clip rootmotion: %w", err)
-	}
-	rp := animclipedit.NewRigPose(rig)
-	hips := findHipsJoint(doc, rig, rp, o.Map)
-	if hips < 0 {
-		return none, rep, errors.New("clip rootmotion: could not locate a hips or root bone on the rig")
-	}
-	rep.HipsBone = rig.BoneName(hips)
-
-	rootIdx := -1
-	if mode == RootMotionExtract {
-		for p := rp.Parents[hips]; p >= 0; p = rp.Parents[p] {
-			if strings.EqualFold(rig.BoneName(p), rootName) {
-				rootIdx = p
-				break
-			}
-		}
-		if rootIdx < 0 && rp.Parents[hips] >= 0 {
-			p := rp.Parents[hips]
-			for rp.Parents[p] >= 0 {
-				p = rp.Parents[p]
-			}
-			rootIdx = p
-		}
-		if rootIdx < 0 {
-			return none, rep, fmt.Errorf("clip rootmotion: -mode extract requires a parent root bone above %q (call EnsureGLBRootBone first)", rep.HipsBone)
-		}
-		rep.RootBone = rig.BoneName(rootIdx)
-	}
-
-	player, err := anim3d.NewPlayer(doc)
-	if err == nil {
-		err = player.Play(ai)
-	}
-	if err != nil {
-		return none, rep, fmt.Errorf("clip rootmotion: %w", err)
-	}
-	player.SetLoop(false)
-	srcClip, err := anim3d.ClipFromGLTF(doc, ai)
-	if err != nil {
-		return none, rep, fmt.Errorf("clip rootmotion: %w", err)
-	}
-
-	dur := player.Duration().Seconds()
-	if dur <= 0 {
-		return none, rep, fmt.Errorf("clip rootmotion: %q has no length", o.Clip)
-	}
-
-	c := animcore.SampledClip{Times: animcore.FrameTimes(dur, o.FPS)}
-	n := len(c.Times)
-	c.Frames = make([][]math3d.Transform, n)
-	globals := make([][]math3d.Transform, n)
-	for k, t := range c.Times {
-		player.Seek(time.Duration(math.Round(min(dur, max(0, t)) * float64(time.Second))))
-		c.Frames[k] = slices.Clone(player.LocalTransforms())
-		globals[k] = rp.Globals(c.Frames[k])
-	}
-
-	// Extract unwrapped hips yaw and horizontal kinematics.
-	yaws := make([]float64, n)
-	var totalHorizDist, peakSpeed float64
-	for k := range n {
-		rawYaw := ExtractYaw(globals[k][hips].Rot)
-		if k == 0 {
-			yaws[0] = rawYaw
-		} else {
-			yaws[k] = yaws[k-1] + wrapPi(rawYaw-ExtractYaw(globals[k-1][hips].Rot))
-			dp := globals[k][hips].Pos.Sub(globals[k-1][hips].Pos)
-			stepDist := math.Hypot(float64(dp.X), float64(dp.Z))
-			totalHorizDist += stepDist
-			if dt := c.Times[k] - c.Times[k-1]; dt > 1e-9 {
-				peakSpeed = max(peakSpeed, stepDist/dt)
-			}
-		}
-	}
-
-	p0 := globals[0][hips].Pos
-	pEnd := globals[n-1][hips].Pos
-	p0xz := math3d.Vec3{X: p0.X, Y: 0, Z: p0.Z}
-	rep.Displacement = [3]float64{animcore.R6(float64(pEnd.X - p0.X)), 0, animcore.R6(float64(pEnd.Z - p0.Z))}
-	rep.PeakHorizSpeed = animcore.R6(peakSpeed)
-	rep.AvgSpeed = animcore.R6(totalHorizDist / dur)
-	rep.YawDeltaDeg = animcore.R6((yaws[n-1] - yaws[0]) * 180.0 / math.Pi)
-
-	for k := range n {
-		pk := globals[k][hips].Pos
-		qYaw := math3d.QuatIdentity()
-		if o.BakeYaw {
-			qYaw = animcore.RotY(yaws[k] - yaws[0])
-		}
-		if mode == RootMotionInPlace {
-			newHipsG := globals[k][hips]
-			newHipsG.Pos = math3d.Vec3{X: p0.X, Y: pk.Y, Z: p0.Z}
-			if o.BakeYaw {
-				newHipsG.Rot = qYaw.Inverse().Mul(newHipsG.Rot).Norm()
-			}
-			parentG := rp.ParentG(globals[k], hips)
-			c.Frames[k][hips].Pos = parentG.Inverse().TransformPoint(newHipsG.Pos)
-			c.Frames[k][hips].Rot = parentG.Rot.Inverse().Mul(newHipsG.Rot).Norm()
-		} else {
-			// Factor world horizontal motion M_k onto rootIdx while preserving exact world pose of hips and all descendants.
-			mk := math3d.Transform{
-				Pos:   math3d.Vec3{X: pk.X, Y: 0, Z: pk.Z}.Sub(qYaw.RotateVec3(p0xz)),
-				Rot:   qYaw,
-				Scale: math3d.Vec3{X: 1, Y: 1, Z: 1},
-			}
-			newRootG := mk.Mul(globals[0][rootIdx])
-			rootParentG := rp.ParentG(globals[k], rootIdx)
-			c.Frames[k][rootIdx] = rootParentG.Inverse().Mul(newRootG)
-			c.Frames[k][rootIdx].Rot = c.Frames[k][rootIdx].Rot.Norm()
-
-			gAfter := rp.Globals(c.Frames[k])
-			hipsParentG := rp.ParentG(gAfter, hips)
-			c.Frames[k][hips] = hipsParentG.Inverse().Mul(globals[k][hips])
-			c.Frames[k][hips].Rot = c.Frames[k][hips].Rot.Norm()
-		}
-	}
-
-	an := rp.Animation("", c)
-	sampleMorphsAt(&an, doc, ai, c.Times, func(t float64) float64 { return t })
-
-	if o.FixFlips {
-		srcFlips := countSourceQuatFlips(doc, ai)
-		outFlips := FixQuatFlips(&an)
-		rep.FlipsFixed = srcFlips + outFlips
-	}
-
-	for _, ev := range srcClip.Events {
-		t := float64(ev.Time)
-		if t >= -1e-6 && t <= dur+1e-6 {
-			an.Events = append(an.Events, scenecore2.GLBClipEvent{
-				Time:    float32(animcore.R6(min(dur, max(0, t)))),
-				Name:    ev.Name,
-				Payload: ev.Payload,
-				Data:    ev.Data,
-			})
-		}
-	}
-	slices.SortStableFunc(an.Events, func(a, b scenecore2.GLBClipEvent) int { return cmp.Compare(a.Time, b.Time) })
-	for _, e := range an.Events {
-		rep.Events = append(rep.Events, animcore.GaitEvent{Time: float64(e.Time), Name: e.Name, Payload: e.Payload})
-	}
-	rep.Duration, rep.Frames = animcore.R6(dur), n
-	return an, rep, nil
 }
 
 // extractYaw extracts the Y-axis twist (yaw) angle in radians from q.

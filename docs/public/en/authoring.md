@@ -183,7 +183,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `animspeed` | `animspeedscale` |
 | `animbake` | `animdecimate`, `animdedup` and `animresamp` |
 | `animmirror` | `animmirrorx` |
-| `rootmotion` | `animrootmotion` |
+| `rootmotion` | `animrootmotion` and `clip rootmotion` |
 | `animstat` | `animinfo` |
 | `animtrim` | `animcrop` |
 | `animoffset` | `animphase` |

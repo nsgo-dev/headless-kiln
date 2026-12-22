@@ -460,3 +460,76 @@ func TestRootMotionExtExplicitBoneAndDeterminism(t *testing.T) {
 		t.Error("expected error for missing -clip")
 	}
 }
+
+// TestRootMotionExtUnwrapsFlips checks that every rotation channel ProcessGLBRootMotion writes takes the short way round between keys, the job clip rootmotion -fix-flips did, keeping each key's orientation.
+func TestRootMotionExtUnwrapsFlips(t *testing.T) {
+	glb := buildRootMotionTestGLB(t, "Hips", false, true, 1.5, 3.0, 0.12, 60.0, 1.0, 11)
+	// Negate the spine's rotation keys 2 and 5 in the BIN chunk: the same orientations in the opposite hemisphere.
+	jLen := int(binary.LittleEndian.Uint32(glb[12:16]))
+	var doc struct {
+		Animations []struct {
+			Samplers []struct {
+				Output int `json:"output"`
+			} `json:"samplers"`
+		} `json:"animations"`
+		Accessors []struct {
+			BufferView int `json:"bufferView"`
+		} `json:"accessors"`
+		BufferViews []struct {
+			ByteOffset int `json:"byteOffset"`
+		} `json:"bufferViews"`
+	}
+	if err := json.Unmarshal(glb[20:20+jLen], &doc); err != nil {
+		t.Fatal(err)
+	}
+	bin := glb[20+jLen+8:]
+	off := doc.BufferViews[doc.Accessors[doc.Animations[0].Samplers[2].Output].BufferView].ByteOffset
+	for _, k := range []int{2, 5} {
+		for m := range 4 {
+			p := off + k*16 + m*4
+			binary.LittleEndian.PutUint32(bin[p:], math.Float32bits(-math.Float32frombits(binary.LittleEndian.Uint32(bin[p:]))))
+		}
+	}
+
+	// spineRot reads the spine's rotation keys from a written clip.
+	spineRot := func(b []byte) []float32 {
+		t.Helper()
+		d, err := gltf.Load(b, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, ch := range d.Animations[0].Channels {
+			if ch.TargetNode == 1 && ch.Path == gltf.PathRotation {
+				return ch.Values
+			}
+		}
+		t.Fatal("no spine rotation channel")
+		return nil
+	}
+	for _, mode := range []string{RootMotionExtInPlace, RootMotionExtExtract} {
+		out, _, err := ProcessGLBRootMotion(glb, RootMotionExtOptions{Mode: mode, LockXZ: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		before, after := make([]float32, 11*4), spineRot(out)
+		for i := range before {
+			before[i] = math.Float32frombits(binary.LittleEndian.Uint32(bin[off+i*4:]))
+		}
+		flips := 0
+		for k := range len(after) / 4 {
+			a := animcore.ReadQuat64(after, k)
+			if b := animcore.ReadQuat64(before, k); math.Abs(math.Abs(a.Dot(b))-1) > 1e-6 {
+				t.Errorf("%s: key %d changed orientation: %v -> %v", mode, k, b, a)
+			}
+			if k > 0 && animcore.ReadQuat64(after, k-1).Dot(a) < 0 {
+				t.Errorf("%s: key %d is in the opposite hemisphere from key %d", mode, k, k-1)
+			}
+			if k > 0 && animcore.ReadQuat64(before, k-1).Dot(animcore.ReadQuat64(before, k)) < 0 {
+				flips++
+			}
+		}
+		if flips != 4 {
+			t.Fatalf("the source has %d sign changes between keys, want 4, into and out of each negated key", flips)
+		}
+	}
+}
