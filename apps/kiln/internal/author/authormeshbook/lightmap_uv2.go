@@ -55,8 +55,10 @@ type LightmapUVOptions struct {
 	HasMargin bool
 	// AngleDeg is the maximum angle in degrees in (0, 90) between adjacent face normals in the same chart (defaults to 66.0 when 0).
 	AngleDeg float64
-	// Overwrite replaces existing TEXCOORD_1 when true; when false, primitives that already have TEXCOORD_1 are left untouched.
+	// Overwrite replaces existing lightmap coordinates when true; when false, primitives that already have the target channel are left untouched.
 	Overwrite bool
+	// UV0 writes the lightmap coordinates into TEXCOORD_0 instead of TEXCOORD_1, keeping any TEXCOORD_1 the primitives have.
+	UV0 bool
 }
 
 // DefaultLightmapUVOptions returns Blender-style Lightmap Pack defaults (1024px, 4px margin, 66 deg, overwrite=true).
@@ -88,6 +90,10 @@ type LightmapUVReport struct {
 	VerticesAfter     int `json:"verticesAfter"`
 	Triangles         int `json:"triangles"`
 	SkippedPrimitives int `json:"skippedPrimitives,omitempty"`
+	// Channel is the UV channel the lightmap coordinates went into: 1 for TEXCOORD_1, or 0.
+	Channel int `json:"channel"`
+	// TexelDensity is the lightmap texels per world metre at Resolution, before charts are enlarged to a texel.
+	TexelDensity float64 `json:"texelDensity"`
 }
 
 type lmuvPartRef struct {
@@ -177,7 +183,7 @@ func GenerateLightmapUV2(b *scenemodel.Built, opts LightmapUVOptions) (LightmapU
 			totalVertsBefore += nOrig
 			totalTriangles += triCount
 
-			if !opts.Overwrite && len(p.Mesh.UV2s) == nOrig && nOrig > 0 {
+			if !opts.Overwrite && len(lmuvTarget(&p.Mesh, opts.UV0)) == nOrig && nOrig > 0 {
 				skippedPrimitives++
 				totalVertsAfter += nOrig
 				continue
@@ -216,7 +222,7 @@ func GenerateLightmapUV2(b *scenemodel.Built, opts LightmapUVOptions) (LightmapU
 
 		chartMeta := lmuvProjectCharts(worldPos, tris, triNormals, triAreas, triChart, numCharts)
 
-		outMesh, srcIdx, vertLocalChart, hadUV0 := lmuvSplitVerticesForCharts(&p.Mesh, tris, triChart)
+		outMesh, srcIdx, vertLocalChart, hadUV0 := lmuvSplitVerticesForCharts(&p.Mesh, tris, triChart, opts.UV0)
 		p.Mesh = outMesh
 		if srcIdx != nil {
 			p.VertexColors = lmuvExpandVec4(p.VertexColors, srcIdx, nOrig)
@@ -283,6 +289,10 @@ func GenerateLightmapUV2(b *scenemodel.Built, opts LightmapUVOptions) (LightmapU
 		VerticesAfter:     totalVertsAfter,
 		Triangles:         totalTriangles,
 		SkippedPrimitives: skippedPrimitives,
+		Channel:           1,
+	}
+	if opts.UV0 {
+		rep.Channel = 0
 	}
 
 	if len(allCharts) == 0 {
@@ -310,10 +320,16 @@ func GenerateLightmapUV2(b *scenemodel.Built, opts LightmapUVOptions) (LightmapU
 		}
 	}
 
-	// Write packed UV2 coordinates into each mesh's UV2s slice, preserving UVs (TEXCOORD_0).
+	rep.TexelDensity = scale * float64(res)
+
+	// Write packed coordinates into each mesh's target channel, preserving the other one.
 	for _, ref := range refs {
 		m := &ref.drawable.Parts[ref.partIdx].Mesh
-		m.UV2s = make([]math3d.Vec2, len(m.Positions))
+		if opts.UV0 {
+			m.UVs = make([]math3d.Vec2, len(m.Positions))
+		} else {
+			m.UV2s = make([]math3d.Vec2, len(m.Positions))
+		}
 	}
 
 	chartBoxes := make([][4]float64, len(allCharts))
@@ -347,7 +363,7 @@ func GenerateLightmapUV2(b *scenemodel.Built, opts LightmapUVOptions) (LightmapU
 				vv = 1
 			}
 			uv2 := math3d.Vec2{X: float32(u), Y: float32(vv)}
-			m.UV2s[v] = uv2
+			lmuvTarget(m, opts.UV0)[v] = uv2
 			fu, fv := float64(uv2.X), float64(uv2.Y)
 			box[0] = min(box[0], fu)
 			box[1] = min(box[1], fv)
@@ -360,7 +376,7 @@ func GenerateLightmapUV2(b *scenemodel.Built, opts LightmapUVOptions) (LightmapU
 	// Ensure glTF 2.0 TEXCOORD_1 export succeeds for primitives that had no TEXCOORD_0 at all:
 	// preserve existing TEXCOORD_0 100% untouched, and only synthesize zero TEXCOORD_0 when absent.
 	for _, ref := range refs {
-		if !ref.hadUV0 {
+		if !ref.hadUV0 && !opts.UV0 {
 			m := &ref.drawable.Parts[ref.partIdx].Mesh
 			m.UVs = make([]math3d.Vec2, len(m.Positions))
 		}
@@ -371,7 +387,8 @@ func GenerateLightmapUV2(b *scenemodel.Built, opts LightmapUVOptions) (LightmapU
 	outOfBounds := 0
 	for _, ref := range refs {
 		m := &ref.drawable.Parts[ref.partIdx].Mesh
-		for _, uv2 := range m.UV2s {
+		target := lmuvTarget(m, opts.UV0)
+		for _, uv2 := range target {
 			u, v := float64(uv2.X), float64(uv2.Y)
 			if math.IsNaN(u) || math.IsInf(u, 0) || math.IsNaN(v) || math.IsInf(v, 0) || u < 0 || u > 1 || v < 0 || v > 1 {
 				outOfBounds++
@@ -379,7 +396,7 @@ func GenerateLightmapUV2(b *scenemodel.Built, opts LightmapUVOptions) (LightmapU
 		}
 		tris := LmuvExtractTriangles(m)
 		for _, tri := range tris {
-			a, bb, c := m.UV2s[tri[0]], m.UV2s[tri[1]], m.UV2s[tri[2]]
+			a, bb, c := target[tri[0]], target[tri[1]], target[tri[2]]
 			area := 0.5 * math.Abs(float64(bb.X-a.X)*float64(c.Y-a.Y)-float64(bb.Y-a.Y)*float64(c.X-a.X))
 			totalUVArea += area
 		}
@@ -389,6 +406,14 @@ func GenerateLightmapUV2(b *scenemodel.Built, opts LightmapUVOptions) (LightmapU
 	rep.OutOfBoundsVerts = outOfBounds
 	rep.MinChartTexelGapPx = lmuvMinTexelGapPx(chartBoxes, res)
 	return rep, nil
+}
+
+// lmuvTarget returns the channel the lightmap coordinates go into: TEXCOORD_0 when uv0, else TEXCOORD_1.
+func lmuvTarget(m *render3d.Mesh, uv0 bool) []math3d.Vec2 {
+	if uv0 {
+		return m.UVs
+	}
+	return m.UV2s
 }
 
 // lmuvChartScale returns the world-to-UV scale of each chart axis: the shared atlas scale, raised per axis to minSide so that no chart is narrower than one texel.
@@ -1219,8 +1244,10 @@ func lmuvConvexHull2D(pts [][2]float64) [][2]float64 {
 
 // lmuvSplitVerticesForCharts duplicates vertices only where a vertex is shared
 // across two or more distinct lightmap charts, preserving all vertex attributes.
-func lmuvSplitVerticesForCharts(m *render3d.Mesh, tris [][3]int, triChart []int) (out render3d.Mesh, srcIdx []int, vertChart []int, hadUV0 bool) {
+// lmuvSplitVerticesForCharts splits the vertices of m that charts share. It keeps TEXCOORD_0 and, when keepUV2 (the coordinates go into TEXCOORD_0), TEXCOORD_1.
+func lmuvSplitVerticesForCharts(m *render3d.Mesh, tris [][3]int, triChart []int, keepUV2 bool) (out render3d.Mesh, srcIdx []int, vertChart []int, hadUV0 bool) {
 	nOrig := len(m.Positions)
+	hasUV2 := keepUV2 && len(m.UV2s) == nOrig && nOrig > 0
 	hasNorm := len(m.Normals) == nOrig && nOrig > 0
 	hasTan := len(m.Tangents) == nOrig && nOrig > 0
 	hadUV0 = len(m.UVs) == nOrig && nOrig > 0
@@ -1272,6 +1299,9 @@ func lmuvSplitVerticesForCharts(m *render3d.Mesh, tris [][3]int, triChart []int)
 	if hadUV0 {
 		out.UVs = make([]math3d.Vec2, 0, nOrig)
 	}
+	if hasUV2 {
+		out.UV2s = make([]math3d.Vec2, 0, nOrig)
+	}
 	if hasColor {
 		out.Colors = make([]core.Color, 0, nOrig)
 	}
@@ -1303,6 +1333,9 @@ func lmuvSplitVerticesForCharts(m *render3d.Mesh, tris [][3]int, triChart []int)
 			}
 			if hadUV0 {
 				out.UVs = append(out.UVs, m.UVs[src])
+			}
+			if hasUV2 {
+				out.UV2s = append(out.UV2s, m.UV2s[src])
 			}
 			if hasColor {
 				out.Colors = append(out.Colors, m.Colors[src])

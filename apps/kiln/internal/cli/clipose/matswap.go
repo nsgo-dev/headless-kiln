@@ -49,10 +49,12 @@ type matswapOverrides struct {
 	alphaMode        string
 	doubleSidedStr   string
 	stripTextures    bool
+	rename           string
+	alphaCutoff      float64
 }
 
 // matswapOverrideFlags names the flags matswapOverrides defines; -slot is left out because it selects rather than overrides.
-var matswapOverrideFlags = []string{"preset", "color", "tint", "alpha", "metallic", "roughness", "emissive", "emissive-strength", "alpha-mode", "double-sided", "strip-textures"}
+var matswapOverrideFlags = []string{"preset", "color", "tint", "alpha", "metallic", "roughness", "emissive", "emissive-strength", "alpha-mode", "alpha-cutoff", "double-sided", "strip-textures", "rename"}
 
 // define registers m's flags on fs; with args set, each records itself there as it is parsed.
 func (m *matswapOverrides) Define(fs *flag.FlagSet, args *[]matswapArg) {
@@ -66,7 +68,7 @@ func (m *matswapOverrides) Define(fs *flag.FlagSet, args *[]matswapArg) {
 	}
 	str(&m.slot, "slot", "*", "target material slot `selector`: *, exact name, substring/glob or index list (e.g. 0,2)")
 	str(&m.preset, "preset", "", "built-in PBR skin `preset`: "+strings.Join(authorbuild.MatSwapPresetNames(), ", "))
-	str(&m.colorHex, "color", "", "base color RGB override `#RRGGBB` or `RRGGBB`")
+	str(&m.colorHex, "color", "", "base color override `#RRGGBB` or `RRGGBB`, or `#RRGGBBAA` to set the alpha too unless -alpha does")
 	str(&m.tintHex, "tint", "", "non-destructive base color tint multiplier `#RRGGBB` or `RRGGBB`")
 	num(&m.alpha, "alpha", 1, "base color alpha override in `[0, 1]`")
 	num(&m.metallic, "metallic", 0, "metallic factor override in `[0, 1]`")
@@ -74,8 +76,10 @@ func (m *matswapOverrides) Define(fs *flag.FlagSet, args *[]matswapArg) {
 	str(&m.emissiveHex, "emissive", "", "emissive color RGB override `#RRGGBB` or `RRGGBB`")
 	num(&m.emissiveStrength, "emissive-strength", 1, "emissive intensity `multiplier` (>= 0, default 1.0 when -emissive is set)")
 	str(&m.alphaMode, "alpha-mode", "", "glTF alpha `mode`: opaque, mask or blend")
+	num(&m.alphaCutoff, "alpha-cutoff", 0.5, "glTF alpha `cutoff` in [0, 1] below which -alpha-mode mask discards")
 	str(&m.doubleSidedStr, "double-sided", "", "double-sided shading `flag`: true or false")
 	fs.Var(&recordedBool{p: &m.stripTextures, name: "strip-textures", args: args}, "strip-textures", "remove baseColorTexture from targeted slots so color overrides show cleanly")
+	str(&m.rename, "rename", "", "new `name` for the targeted slots, or for the material -create adds")
 }
 
 // options validates m, whose flags named in set were given, into material swap options.
@@ -113,6 +117,9 @@ func (m *matswapOverrides) Options(set map[string]bool) (authorbuild.MatSwapOpti
 	if set["emissive-strength"] && (math.IsNaN(m.emissiveStrength) || math.IsInf(m.emissiveStrength, 0) || m.emissiveStrength < 0) {
 		return authorbuild.MatSwapOptions{}, clicore.Usagef("-emissive-strength must be >= 0, got %v", m.emissiveStrength)
 	}
+	if set["alpha-cutoff"] && (math.IsNaN(m.alphaCutoff) || math.IsInf(m.alphaCutoff, 0) || m.alphaCutoff < 0 || m.alphaCutoff > 1) {
+		return authorbuild.MatSwapOptions{}, clicore.Usagef("-alpha-cutoff must be in [0, 1], got %v", m.alphaCutoff)
+	}
 
 	return authorbuild.MatSwapOptions{
 		Slot:                m.slot,
@@ -132,6 +139,9 @@ func (m *matswapOverrides) Options(set map[string]bool) (authorbuild.MatSwapOpti
 		HasDoubleSided:      set["double-sided"],
 		AlphaMode:           parsedAlphaMode,
 		StripTextures:       m.stripTextures,
+		Rename:              m.rename,
+		AlphaCutoff:         m.alphaCutoff,
+		HasAlphaCutoff:      set["alpha-cutoff"],
 	}, nil
 }
 
@@ -248,6 +258,7 @@ func matswapGroup(args []matswapArg) (authorbuild.MatSwapOptions, error) {
 func defineMatSwap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 	var (
 		list   bool
+		create bool
 		m      matswapOverrides
 		out    string
 		asJSON bool
@@ -257,6 +268,7 @@ func defineMatSwap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 
 	fs.BoolVar(&list, "list", false, "list every material slot's PBR parameters and exit (no -o required)")
 	m.Define(fs, &order)
+	fs.BoolVar(&create, "create", false, "when the GLB has no materials, add one named by -rename (default material) and assign it to every primitive before the overrides apply")
 	fs.Var(&variants, "variant", "add a KHR_materials_variants `name` to the one output GLB, repeatable: the -slot and override flags after it, up to the next -variant, make its materials from copies of the slots they pick, and the flags before the first -variant change the base materials")
 	fs.StringVar(&out, "o", "", "output GLB `file` (required unless -list is set)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -271,7 +283,7 @@ func defineMatSwap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 
 		if list {
-			for _, name := range append(append([]string{}, matswapOverrideFlags...), "variant", "o") {
+			for _, name := range append(append([]string{}, matswapOverrideFlags...), "variant", "create", "o") {
 				if set[name] {
 					return clicore.Usagef("-%s is not used with -list", name)
 				}
@@ -321,7 +333,7 @@ func defineMatSwap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 				return err
 			}
 			if !opts.HasAnyOverride() {
-				return clicore.Usagef("matswap requires -preset or at least one PBR override flag (-color, -tint, -alpha, -metallic, -roughness, -emissive, -emissive-strength, -alpha-mode, -double-sided, -strip-textures)")
+				return clicore.Usagef("matswap requires -preset or at least one PBR override flag (-color, -tint, -alpha, -metallic, -roughness, -emissive, -emissive-strength, -alpha-mode, -alpha-cutoff, -double-sided, -strip-textures, -rename)")
 			}
 			swap = func(in []byte) ([]byte, authorbuild.MatSwapReport, error) {
 				return authorbuild.SwapGLBMaterials(in, opts)
@@ -332,9 +344,18 @@ func defineMatSwap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		if err != nil {
 			return fmt.Errorf("read %s: %w", inPath, err)
 		}
+		created := false
+		if create {
+			if inBytes, created, err = authorbuild.EnsureGLBMaterial(inBytes, matswapBaseRename(order)); err != nil {
+				return err
+			}
+		}
 		outBytes, rep, err := swap(inBytes)
 		if err != nil {
 			return err
+		}
+		if created {
+			rep.MaterialsCreated = 1
 		}
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 			return err
@@ -359,6 +380,20 @@ func defineMatSwap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			printMatSwapSummary(w, out, len(outBytes), rep)
 		})
 	}
+}
+
+// matswapBaseRename returns the -rename given before the first -variant, which names the material -create adds; variants rename only their copies.
+func matswapBaseRename(order []matswapArg) string {
+	name := ""
+	for _, a := range order {
+		if a.name == "variant" {
+			break
+		}
+		if a.name == "rename" {
+			name = a.value
+		}
+	}
+	return name
 }
 
 // matswapVariantGroups splits the override flags, in command-line order, at each -variant: those before the first change the base materials, nil when there are none, and each variant takes those after it.

@@ -75,6 +75,8 @@ type DecalOptions struct {
 	ColorHex string
 	// DecalOnly exports only the conformed decal mesh without the target mesh.
 	DecalOnly bool
+	// MaxAngle drops grid hits whose surface normal turns more than MaxAngle degrees from the reversed projection direction, so the decal does not smear over steep or back-facing faces; zero keeps every hit.
+	MaxAngle float64
 }
 
 // DecalBounds is the world-space axis-aligned bounding box of the generated decal mesh.
@@ -87,6 +89,7 @@ type DecalBounds struct {
 type DecalReport struct {
 	Name          string      `json:"name"`
 	HitVertices   int         `json:"hitVertices"`
+	AngleRejected int         `json:"angleRejected,omitempty"`
 	TotalVertices int         `json:"totalVertices"`
 	Vertices      int         `json:"vertices"`
 	Triangles     int         `json:"triangles"`
@@ -229,14 +232,20 @@ func ProjectMeshDecal(target *sceneclothedit1.Scene, opts DecalOptions) (*scenec
 		refT = allHitTs[len(allHitTs)/2]
 	}
 
-	// Filter hits by distance from the reference hit plane.
+	// Filter hits by distance from the reference hit plane, and by surface angle when MaxAngle is set.
 	valid := make([]bool, totalVerts)
-	hitCount := 0
+	hitCount, angleRejected := 0, 0
+	minCos := math.Cos(opts.MaxAngle * math.Pi / 180)
 	for i, h := range hits {
-		if h.ok && math.Abs(h.t-refT) <= effDepth+1e-9 {
-			valid[i] = true
-			hitCount++
+		if !h.ok || math.Abs(h.t-refT) > effDepth+1e-9 {
+			continue
 		}
+		if opts.MaxAngle > 0 && -scenecore3.Dot3(h.normal, dir) < minCos {
+			angleRejected++
+			continue
+		}
+		valid[i] = true
+		hitCount++
 	}
 
 	// Emit triangles whose three vertices all lie within depth, compacting vertex indices.
@@ -313,6 +322,7 @@ func ProjectMeshDecal(target *sceneclothedit1.Scene, opts DecalOptions) (*scenec
 	report := DecalReport{
 		Name:          name,
 		HitVertices:   hitCount,
+		AngleRejected: angleRejected,
 		TotalVertices: totalVerts,
 		Vertices:      len(positions),
 		Triangles:     triCount,
@@ -369,6 +379,9 @@ func validateDecalOptions(opts *DecalOptions) error {
 	}
 	if math.IsNaN(opts.Depth) || math.IsInf(opts.Depth, 0) || opts.Depth < 0 {
 		return fmt.Errorf("scene: decal depth must be finite and >= 0, got %v", opts.Depth)
+	}
+	if math.IsNaN(opts.MaxAngle) || opts.MaxAngle < 0 || opts.MaxAngle > 180 {
+		return fmt.Errorf("scene: decal max-angle must be in [0, 180], got %v", opts.MaxAngle)
 	}
 	return nil
 }

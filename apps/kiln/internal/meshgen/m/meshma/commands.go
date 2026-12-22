@@ -15,6 +15,5 @@ var Commands = []*clikit.Command{
 	MeshmanaforgeCommand,
 	MeshmanholecoverCommand,
 	MeshmannequinCommand,
-	MeshmatassignCommand,
 	MeshmausoleumCommand,
 }

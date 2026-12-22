@@ -35,7 +35,21 @@ const (
 	VColorBaseColor VColorField = "basecolor"
 	// VColorRandom is one deterministic random value per loose part (connected after welding UV and hard-edge splits), as Blender's Random per Island, for per-instance shader variation.
 	VColorRandom VColorField = "random"
+	// VColorRadial is the horizontal distance from the vertical axis through the centre of the model's bounds, 1 at the farthest vertex: with height and random, the inputs of a foliage wind shader.
+	VColorRadial VColorField = "radial"
+	// VColorAOHeight is ambient occlusion times height, darkening what is both occluded and low.
+	VColorAOHeight VColorField = "ao-height"
 )
+
+// IsScalarVColorField reports whether f bakes one grey value per vertex, which -ramp can tint.
+func IsScalarVColorField(f VColorField) bool {
+	switch f {
+	case VColorAO, VColorCurvature, VColorDirty, VColorHeight, VColorSlope, VColorRadial, VColorAOHeight:
+		return true
+	default:
+		return false
+	}
+}
 
 const (
 	DefaultVColorAOSamples = 32
@@ -89,6 +103,13 @@ type VColorOptions struct {
 	LevelsMax float64
 	// Seed varies the per-island values of the random field.
 	Seed int64
+	// Gamma raises each channel levels covers to this power after levels; 0 or 1 leaves the values as they are.
+	Gamma float64
+	// Ramp, when set, tints a scalar Bake field after inversion from Ramp[0] at 0 to Ramp[1] at 1, alpha included.
+	Ramp *[2]math3d.Vec4
+	// Mix, when HasMix, blends the result with the existing COLOR_0 (opaque white where there is none): 0 keeps the existing colours and 1 the baked ones.
+	Mix    float64
+	HasMix bool
 }
 
 // VColorReport summarizes what BakeVertexColors computed and wrote.
@@ -107,7 +128,7 @@ type VColorReport struct {
 	MaxColor       [4]float64        `json:"maxColor"`
 }
 
-// ParseVColorField parses a field name (ao, curvature, dirty, height, slope, position, normal, basecolor, random, solid, solid:#rrggbb[aa], or #rrggbb[aa]).
+// ParseVColorField parses a field name (ao, ao-height, curvature, dirty, height, slope, radial, position, normal, basecolor, random, solid, solid:#rrggbb[aa], or #rrggbb[aa]).
 func ParseVColorField(raw string) (VColorField, *VColorSolidValue, error) {
 	s := strings.TrimSpace(raw)
 	if s == "" {
@@ -129,10 +150,10 @@ func ParseVColorField(raw string) (VColorField, *VColorSolidValue, error) {
 		return VColorSolid, &col, nil
 	}
 	switch VColorField(lower) {
-	case VColorAO, VColorCurvature, VColorDirty, VColorHeight, VColorSlope, VColorPosition, VColorNormal, VColorBaseColor, VColorRandom, VColorSolid:
+	case VColorAO, VColorAOHeight, VColorCurvature, VColorDirty, VColorHeight, VColorSlope, VColorRadial, VColorPosition, VColorNormal, VColorBaseColor, VColorRandom, VColorSolid:
 		return VColorField(lower), nil, nil
 	default:
-		return VColorNone, nil, fmt.Errorf("unknown vertex color field %q (want ao, curvature, dirty, height, slope, position, normal, basecolor, random or solid)", s)
+		return VColorNone, nil, fmt.Errorf("unknown vertex color field %q (want ao, ao-height, curvature, dirty, height, slope, radial, position, normal, basecolor, random or solid)", s)
 	}
 }
 
@@ -194,7 +215,7 @@ func ParseVColorLevels(raw string) (float64, float64, error) {
 
 func IsValidVColorField(f VColorField) bool {
 	switch f {
-	case VColorNone, VColorAO, VColorCurvature, VColorDirty, VColorHeight, VColorSlope, VColorPosition, VColorNormal, VColorBaseColor, VColorRandom, VColorSolid:
+	case VColorNone, VColorAO, VColorAOHeight, VColorCurvature, VColorDirty, VColorHeight, VColorSlope, VColorRadial, VColorPosition, VColorNormal, VColorBaseColor, VColorRandom, VColorSolid:
 		return true
 	default:
 		return false
@@ -220,6 +241,8 @@ type VcolorPartData struct {
 	Base []math3d.Vec4 `json:"-" yaml:"-" xml:"-"`
 	// random holds the random field per vertex: one RGB triple per island, R doubling as its scalar.
 	Random [][3]float64 `json:"-" yaml:"-" xml:"-"`
+	// Radial holds the radial field per vertex.
+	Radial []float64 `json:"-" yaml:"-" xml:"-"`
 }
 
 func EvalBakeRGB(
@@ -242,6 +265,12 @@ func EvalBakeRGB(
 		return math3d.Vec4{X: v, Y: v, Z: v, W: 1}
 	case VColorSlope:
 		v := float32(VcolorClamp01(pd.WNorm[vi][1]))
+		return math3d.Vec4{X: v, Y: v, Z: v, W: 1}
+	case VColorRadial:
+		v := float32(pd.Radial[vi])
+		return math3d.Vec4{X: v, Y: v, Z: v, W: 1}
+	case VColorAOHeight:
+		v := float32(VcolorClamp01(aoVals[vi]) * evalHeight(pd.WPos[vi][1], globalMinY, globalSpanY))
 		return math3d.Vec4{X: v, Y: v, Z: v, W: 1}
 	case VColorPosition:
 		pos := pd.Part.Mesh.Positions[vi]
@@ -289,6 +318,10 @@ func EvalChannelScalar(
 		return evalHeight(pd.WPos[vi][1], globalMinY, globalSpanY)
 	case VColorSlope:
 		return VcolorClamp01(pd.WNorm[vi][1])
+	case VColorRadial:
+		return pd.Radial[vi]
+	case VColorAOHeight:
+		return VcolorClamp01(aoVals[vi]) * evalHeight(pd.WPos[vi][1], globalMinY, globalSpanY)
 	case VColorPosition:
 		pos := pd.Part.Mesh.Positions[vi]
 		nx := normAxis(float64(pos.X), pd.ObjMin[0], pd.ObjMax[0])

@@ -51,6 +51,9 @@ func TestLightmapUVCLI(t *testing.T) {
 	if doc.MinChartTexelGapPx < 3.9 {
 		t.Fatalf("minChartTexelGapPx = %.2f, want >= 3.9", doc.MinChartTexelGapPx)
 	}
+	if doc.Channel != 1 || doc.TexelDensity <= 0 {
+		t.Fatalf("channel = %d, texelDensity = %v, want TEXCOORD_1 and a positive density", doc.Channel, doc.TexelDensity)
+	}
 
 	// Reload exported GLB and verify TEXCOORD_1 is present on every primitive.
 	raw, err := os.ReadFile(outPath)
@@ -83,6 +86,39 @@ func TestLightmapUVCLI(t *testing.T) {
 		t.Fatalf("expected non-empty stdout summary")
 	}
 
+	// 2b. -channel 0 (from the former kiln meshlightmap -uv-channel 0) packs into TEXCOORD_0 and keeps the TEXCOORD_1 step 1 wrote.
+	outUV0 := filepath.Join(dir, "cube_uv0.glb")
+	stdout.Reset()
+	stderr.Reset()
+	code = cliassetgraph.Run([]string{"lightmapuv", outPath, "-channel", "0", "-o", outUV0, "-json"}, nil, &stdout, &stderr)
+	if code != clicore.ExitOK {
+		t.Fatalf("lightmapuv -channel 0 exited %d: stderr=%s", code, stderr.String())
+	}
+	var uv0Doc climatops.LightmapuvResult
+	if err := json.Unmarshal(stdout.Bytes(), &uv0Doc); err != nil {
+		t.Fatalf("unmarshal -channel 0 JSON: %v", err)
+	}
+	if uv0Doc.Channel != 0 || uv0Doc.OutOfBoundsVerts != 0 {
+		t.Fatalf("-channel 0 report = %+v", uv0Doc.LightmapUVReport)
+	}
+	raw, err = os.ReadFile(outUV0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gd, err = gltf.Load(raw, nil); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range gd.Meshes[0].Primitives {
+		if len(p.TexCoords0) != len(p.Positions) || len(p.TexCoords1) != len(p.Positions) {
+			t.Fatalf("-channel 0 primitive has %d TEXCOORD_0 and %d TEXCOORD_1 for %d vertices", len(p.TexCoords0), len(p.TexCoords1), len(p.Positions))
+		}
+		for _, uv := range p.TexCoords0 {
+			if uv.X < 0 || uv.X > 1 || uv.Y < 0 || uv.Y > 1 {
+				t.Fatalf("-channel 0 TEXCOORD_0 %v lies outside the atlas", uv)
+			}
+		}
+	}
+
 	// 3. Invalid resolution / margin / angle / missing -o errors.
 	cases := []struct {
 		name string
@@ -98,6 +134,7 @@ func TestLightmapUVCLI(t *testing.T) {
 		{"angle 90", []string{"lightmapuv", inPath, "-angle", "90", "-o", outPath}},
 		{"angle negative", []string{"lightmapuv", inPath, "-angle", "-10", "-o", outPath}},
 		{"no input", []string{"lightmapuv", "-o", outPath}},
+		{"bad channel", []string{"lightmapuv", inPath, "-channel", "2", "-o", outPath}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -24,7 +24,6 @@ var Duplicates = []Duplicate{
 	{"symmetrize", "mirror", "mirror -bisect clips and mirrors one half with the same seam weld and UV options, reads any model or scene and writes every mesh format"},
 	{"meshslice", "bisect", "it also cuts through a point or at a fraction of the bounds, reads any model or scene and writes every mesh format"},
 	{"meshcut", "bisect", "it also cuts through a point, reads any model or scene and writes every mesh format"},
-	{"meshdecal", "decal", "it takes a texture, aims itself at the target, aligns to the surface normal and sets NSGo Game's decal draw layer; use meshdecal only to skip faces steeper than a maximum angle"},
 	{"meshscatter", "scatter", "it adds density maps and textures, placement rules, several weighted instances and engine export"},
 	{"meshmerge", "merge", "it deduplicates materials with their textures and lays the inputs out in a row or grid; use meshmerge only to weld duplicate vertices or recompute normals"},
 	{"meshsplit", "split", "it also splits into face sets bounded by creases and writes a manifest.json"},
@@ -40,18 +39,9 @@ var Duplicates = []Duplicate{
 	{"meshscale", "meshtransform", "it bakes scale, rotation, translation, axis and unit conversion in one pass; use meshscale only to scale about the centre or bottom, or to convert from feet or to millimetres"},
 	{"meshrot", "meshtransform", "it bakes rotation, scale, translation, axis and unit conversion in one pass; use meshrot only to rotate about the centre or bottom or for its cardinal presets"},
 	{"meshnavmesh", "navmesh", "it erodes by the agent radius, marks area types and costs, exports to game engines and reads any model or scene; use meshnavmesh only to colour the overlay or limit it to a height band"},
-	{"normalxfer", "transfer", "it also transfers UVs, vertex colours and skin weights and reads a scene as the source; use normalxfer only for hemisphere foliage normals"},
 	{"skinprune", "meshskinfix", "it also repairs out-of-range joints, gives unweighted vertices a fallback joint and sorts influences; use skinprune only to quantize weights or store them as 8- or 16-bit integers"},
 	{"meshskincheck", "rigcheck", "it also repairs weights, checks humanoid bones, reads every model format and writes JUnit or SARIF reports; use meshskincheck only to fail a model without a skin"},
-	{"meshlightmap", "lightmapuv", "it keeps the gutter kiln meshuvcheck measures and can keep lightmap UVs a primitive already has; use meshlightmap only to write lightmap UVs into TEXCOORD_0"},
-	{"meshuvproject", "triplanar", "it projects box UVs at world scale onto either UV channel with an offset and rotation, and writes every mesh format; for planar, cylindrical or spherical UVs run kiln unwrap"},
-	{"uvxform", "uvfix", "it also copies UVs to TEXCOORD_1, swaps channels and normalizes inside a margin; use uvxform only to transform the primitives of one material"},
-	{"meshuvtransform", "uvfix", "it also clamps, copies UVs to TEXCOORD_1 and swaps channels"},
-	{"vcol", "vcolor", "it bakes more fields, packs one into each RGBA channel and reads any model or scene; use vcol only for -mode wind or a two-colour height tint"},
-	{"vtxbake", "vcolor", "it bakes the same fields and more, packs any of them into each RGBA channel and reads any model or scene"},
-	{"meshcolorbake", "vcolor", "it bakes the same fields and more, packs them into the RGBA channels and reads any model or scene; use meshcolorbake only to tint a field between two colours"},
 	{"meshpipe", "curve", "curve -profile circle sweeps the same tube along Catmull-Rom, Bezier or NURBS curves with taper and twist; use meshpipe only for its path presets"},
-	{"meshmatassign", "matswap", "it also lists slots, picks them by name, glob or index, applies presets and tints, and writes material variants; use meshmatassign only to rename materials or create one where there is none"},
 	{"meshvoxel", "voxelize", "it greedy-meshes, bakes AO, writes NSGo Game voxel worlds and palettes and reads any model; use meshvoxel only to keep each source material on its blocks and in a .vox"},
 }
 
@@ -89,6 +79,16 @@ var MergedCommands = []Merged{
 	{"meshtwist", "bend", "run it with -mode twist -angle 90, negating -angle with -axis y; -curve ease-in is -curve quadratic, -center=false is -pivot origin, -limit-min A -limit-max B is -limits A,B and -recompute-normals is -recalc-normals"},
 	{"meshlattice", "lattice", "run it with -interp linear and the same -preset, -strength and cage flags, adding -strength 1 when it had none; -preset custom is -preset none and -smooth is -interp smooth"},
 	{"meshshrinkwrap", "shrinkwrap", "pass its -target or -heightmap file as the second argument; -method is -mode, -method project -axis y is -mode project -axis +y -both-sides, -strength is -blend, its default -recompute-normals is -recalc-normals, -offset defaults to 0.002 rather than 0, and -terrain-size, -terrain-height, -heightmap-res and -preserve-height keep their names"},
+	{"uvxform", "uvfix", "run it with -pivot 0.5,0.5, its default; -flip-u and -flip-v are a negative -scale factor on that axis, as it flipped around the pivot before scaling, -normalize is a first pass of kiln uvfix -normalize -keep-aspect=false, and -material, -clamp and -recalc-tangents keep their names"},
+	{"meshuvtransform", "uvfix", "run it with -pivot 0.5,0.5, its default; -scale-u and -scale-v are -scale u,v, -offset-u and -offset-v are -offset u,v, -pivot-u and -pivot-v are -pivot u,v, -flip-u and -flip-v negate that axis's -offset as it flipped after offsetting, -normalize, -margin and -keep-aspect keep their names, and -recompute-tangents is -recalc-tangents, which defaults to true instead of false"},
+	{"meshuvproject", "triplanar", "run its box mode with -local -outward and -tile-size 1/scale, as -scale counted tiles per metre; -normalize is -normalize -keep-aspect=false over the whole model instead of each primitive, -recompute-tangents is -recalc-tangents, and its planar, cylindrical and spherical modes are kiln unwrap -mode planar, cylinder or sphere with -axis and -tile-size 1/scale"},
+	{"meshlightmap", "lightmapuv", "run it with -resolution 512, its default; -uv-channel is -channel, -pad-pixels is -margin, and -angle keeps its name but must be below 90"},
+	{"meshmatassign", "matswap", "add -create to make a material for a model that has none, as it did; -match is -slot, which prefers an exact name before a substring, -double-sided takes true or false, and -rename, -alpha, -alpha-cutoff and the other material flags keep their names"},
+	{"vcol", "vcolor", "-mode is -bake, and -mode wind is -r height -g radial -b random and -mode island is -bake random; -channel r is -r with the field, -contrast c is -levels 0.5-0.5/c,0.5+0.5/c, -slope-threshold t with -slope-softness s is -bake slope -levels t,t+s, -bottom-color and -top-color are -ramp, and -radius is -ao-distance, which defaults to unlimited instead of a fifth of the diagonal, with -samples at least 16"},
+	{"vtxbake", "vcolor", "-mode is -bake, and -mode pack is -r ao -g curvature -b height -a slope and -mode island is -bake random with -seed; -contrast c is -levels 0.5-0.5/c,0.5+0.5/c, and -radius is -ao-distance, which defaults to unlimited instead of a quarter of the diagonal, with -samples at least 16"},
+	{"meshcolorbake", "vcolor", "-mode is -bake and -contrast is -gamma; -color-a and -color-b are -ramp, which it defaulted to #1E293B,#FFFFFF, -mix and -invert keep their names, and -radius is -ao-distance, which defaults to unlimited instead of half the diagonal"},
+	{"normalxfer", "transfer", "-source is -from and -blend is -mix; -mode nearest-vertex is -mapping nearest, -mode radial and hemisphere are -from-radial and -from-hemisphere with -center and -up-bias, and transfer always recalculates tangents"},
+	{"meshdecal", "decal", "-origin is -pos, -width and -height are -size w,h, -roll is -rot, -material is -name and -include-surface=false, its default, is -decal-only; -max-angle defaulted to 80 instead of no limit, and decal conforms a -subdiv grid where it clipped triangles to a box"},
 }
 
 // MergedInto returns the entry of MergedCommands for the command name, if name was merged into another command.

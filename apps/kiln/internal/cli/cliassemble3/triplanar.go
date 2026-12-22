@@ -47,6 +47,9 @@ func defineTriplanar(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		offsetStr      string
 		channel        int
 		normalize      bool
+		keepAspect     bool
+		local          bool
+		outward        bool
 		recalcTangents bool
 		asJSON         bool
 	)
@@ -57,6 +60,9 @@ func defineTriplanar(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 	fs.StringVar(&offsetStr, "offset", "0,0", "UV offset as `u,v`")
 	fs.IntVar(&channel, "channel", 0, "target UV `channel`: 0 (TEXCOORD_0) or 1 (TEXCOORD_1)")
 	fs.BoolVar(&normalize, "normalize", false, "remap projected UVs into [0, 1] while preserving aspect ratio")
+	fs.BoolVar(&keepAspect, "keep-aspect", true, "preserve the aspect ratio with -normalize (false fills [0, 1] on each axis)")
+	fs.BoolVar(&local, "local", false, "project each mesh in its own space instead of world space, ignoring its node's transform")
+	fs.BoolVar(&outward, "outward", false, "lay out each face's UVs as seen from outside it, so the X and Y faces do not mirror their texture as Blender's Cube Projection does")
 	fs.BoolVar(&recalcTangents, "recalc-tangents", true, "regenerate glTF tangents so normal maps align with projected UVs")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -112,6 +118,9 @@ func defineTriplanar(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			Offset:         offset,
 			Channel:        channel,
 			Normalize:      normalize,
+			Stretch:        !keepAspect,
+			Local:          local,
+			Outward:        outward,
 			RecalcTangents: recalcTangents,
 		})
 		if err != nil {

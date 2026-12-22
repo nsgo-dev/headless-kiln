@@ -43,6 +43,12 @@ type TriplanarUVOptions struct {
 	Channel int
 	// Normalize remaps projected UVs into [0, 1] while preserving aspect ratio.
 	Normalize bool
+	// Stretch makes Normalize fill [0, 1] on each axis on its own instead of preserving the aspect ratio.
+	Stretch bool
+	// Local projects each mesh in its own space instead of world space, so the UVs ignore the node's transform.
+	Local bool
+	// Outward lays out each face's UVs as seen from outside it, so no face shows its texture mirrored; by default the X and Y faces mirror theirs, as Blender's Cube Projection does.
+	Outward bool
 	// RecalcTangents regenerates glTF-convention tangents after projection so normal maps align with the projected UVs.
 	RecalcTangents bool
 }
@@ -146,6 +152,9 @@ func ProjectBuiltTriplanarUV(b *scenemodel.Built, opts TriplanarUVOptions) (Trip
 			continue
 		}
 		wm := d.Node.WorldMatrix()
+		if opts.Local {
+			wm = math3d.Mat4Identity()
+		}
 		for pi := range d.Parts {
 			p := &d.Parts[pi]
 			nPos := len(p.Mesh.Positions)
@@ -235,7 +244,7 @@ func ProjectBuiltTriplanarUV(b *scenemodel.Built, opts TriplanarUVOptions) (Trip
 						continue
 					}
 
-					uv := tripuvProjectPoint(worldPos[vi], plane, tileSize)
+					uv := tripuvProjectPoint(worldPos[vi], plane, tileSize, opts.Outward)
 					u, v := uv[0], uv[1]
 					if hasRot {
 						u, v = u*cosR-v*sinR, u*sinR+v*cosR
@@ -332,7 +341,15 @@ func ProjectBuiltTriplanarUV(b *scenemodel.Built, opts TriplanarUVOptions) (Trip
 			}
 			for i, uv := range w.uvs {
 				var nu, nv float64
-				if maxSpan > 1e-12 {
+				switch {
+				case opts.Stretch:
+					if spanU > 1e-12 {
+						nu = (uv[0] - minU) / spanU
+					}
+					if spanV > 1e-12 {
+						nv = (uv[1] - minV) / spanV
+					}
+				case maxSpan > 1e-12:
 					nu = (uv[0] - minU) / maxSpan
 					nv = (uv[1] - minV) / maxSpan
 				}
@@ -428,8 +445,21 @@ func tripuvDominantPlane(n [3]float64) tripuvPlane {
 	}
 }
 
-func tripuvProjectPoint(p [3]float64, plane tripuvPlane, tileSize float64) [2]float64 {
+// tripuvProjectPoint projects p onto plane at tileSize metres per tile; outward negates the axis that the X and Y faces otherwise mirror.
+func tripuvProjectPoint(p [3]float64, plane tripuvPlane, tileSize float64, outward bool) [2]float64 {
 	inv := 1.0 / tileSize
+	if outward {
+		switch plane {
+		case tripuvPlanePosX:
+			return [2]float64{-p[2] * inv, p[1] * inv}
+		case tripuvPlaneNegX:
+			return [2]float64{p[2] * inv, p[1] * inv}
+		case tripuvPlanePosY:
+			return [2]float64{p[0] * inv, -p[2] * inv}
+		case tripuvPlaneNegY:
+			return [2]float64{p[0] * inv, p[2] * inv}
+		}
+	}
 	switch plane {
 	case tripuvPlanePosX:
 		return [2]float64{p[2] * inv, p[1] * inv}

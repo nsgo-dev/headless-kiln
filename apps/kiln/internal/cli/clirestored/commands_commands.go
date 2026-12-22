@@ -35,7 +35,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdsu"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdsw"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdt"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdu"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdv"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/commands/cmdw"
 )
@@ -259,7 +258,6 @@ var (
 	TrimpackCommand     = cliassemble2.FromKit(cmdt.TrimpackCommand)
 	trimtexCommand      = cliassemble2.FromKit(cmdt.TrimtexCommand)
 	TurretCommand       = cliassemble2.FromKit(cmdt.TurretCommand)
-	uvxformCommand      = cliassemble2.FromKit(cmdu.UvxformCommand)
 	VetclinicCommand    = cliassemble2.FromKit(cmdv.VetclinicCommand)
 	VfxCommand          = cliassemble2.FromKit(cmdv.VfxCommand)
 	VfxtrailCommand     = cliassemble2.FromKit(cmdv.VfxtrailCommand)

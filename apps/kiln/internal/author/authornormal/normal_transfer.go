@@ -78,32 +78,32 @@ type NormalTransferOptions struct {
 func (o *NormalTransferOptions) nxferNormalize(hasSource bool) error {
 	mode, err := ParseNormalTransferMode(string(o.Mode), hasSource)
 	if err != nil {
-		return fmt.Errorf("normalxfer: %w", err)
+		return fmt.Errorf("transfer: %w", err)
 	}
 	o.Mode = mode
 
 	if o.Mode.NeedsSource() && !hasSource {
-		return fmt.Errorf("normalxfer: mode %q requires a source proxy mesh", o.Mode)
+		return fmt.Errorf("transfer: mode %q requires a source proxy mesh", o.Mode)
 	}
 	if !o.BlendSet && o.Blend == 0 {
 		o.Blend = DefaultNormalTransferBlend
 	}
 	if math.IsNaN(o.Blend) || math.IsInf(o.Blend, 0) || o.Blend < 0 || o.Blend > 1 {
-		return fmt.Errorf("normalxfer: blend must be in [0, 1], got %v", o.Blend)
+		return fmt.Errorf("transfer: blend must be in [0, 1], got %v", o.Blend)
 	}
 	if math.IsNaN(o.MaxDist) || math.IsInf(o.MaxDist, 0) || o.MaxDist < 0 {
-		return fmt.Errorf("normalxfer: max-dist must be >= 0, got %v", o.MaxDist)
+		return fmt.Errorf("transfer: max-dist must be >= 0, got %v", o.MaxDist)
 	}
 	if !o.UpBiasSet && o.UpBias == 0 {
 		o.UpBias = DefaultNormalTransferUpBias
 	}
 	if math.IsNaN(o.UpBias) || math.IsInf(o.UpBias, 0) {
-		return fmt.Errorf("normalxfer: up-bias must be finite, got %v", o.UpBias)
+		return fmt.Errorf("transfer: up-bias must be finite, got %v", o.UpBias)
 	}
 	if o.CenterSet {
 		for a := range 3 {
 			if math.IsNaN(o.Center[a]) || math.IsInf(o.Center[a], 0) {
-				return fmt.Errorf("normalxfer: center must be finite, got %v", o.Center)
+				return fmt.Errorf("transfer: center must be finite, got %v", o.Center)
 			}
 		}
 	}
@@ -181,7 +181,7 @@ func NormalTransferMesh(target render3d.Mesh, source *render3d.Mesh, opts Normal
 		return render3d.Mesh{}, NormalTransferReport{}, err
 	}
 	if len(target.Positions) == 0 {
-		return render3d.Mesh{}, NormalTransferReport{}, errors.New("normalxfer: target mesh has no vertices")
+		return render3d.Mesh{}, NormalTransferReport{}, errors.New("transfer: target mesh has no vertices")
 	}
 
 	var src *nxferSource
@@ -222,7 +222,7 @@ func NormalTransferMesh(target render3d.Mesh, source *render3d.Mesh, opts Normal
 // source may be nil for radial and hemisphere modes.
 func NormalTransferBuilt(target, source *scenemodel.Built, opts NormalTransferOptions) (NormalTransferReport, error) {
 	if target == nil {
-		return NormalTransferReport{}, errors.New("normalxfer: nil target scene")
+		return NormalTransferReport{}, errors.New("transfer: nil target scene")
 	}
 	hasSource := source != nil
 	if err := opts.nxferNormalize(hasSource); err != nil {
@@ -242,7 +242,7 @@ func NormalTransferBuilt(target, source *scenemodel.Built, opts NormalTransferOp
 	if !opts.CenterSet && (opts.Mode == NormalTransferRadial || opts.Mode == NormalTransferHemisphere) {
 		bMin, bMax, ok := nxferBuiltWorldBounds(target)
 		if !ok {
-			return NormalTransferReport{}, errors.New("normalxfer: target mesh has no visible vertices")
+			return NormalTransferReport{}, errors.New("transfer: target mesh has no visible vertices")
 		}
 		center = nxferDefaultCenter(bMin, bMax, opts.Mode)
 	}
@@ -265,7 +265,7 @@ func NormalTransferBuilt(target, source *scenemodel.Built, opts NormalTransferOp
 		}
 	}
 	if parts == 0 {
-		return NormalTransferReport{}, errors.New("normalxfer: target mesh has no visible vertices")
+		return NormalTransferReport{}, errors.New("transfer: target mesh has no visible vertices")
 	}
 
 	rep := NormalTransferReport{
@@ -399,7 +399,7 @@ func nxferRefreshTangents(m *render3d.Mesh) {
 
 func nxferBuildSourceFromMesh(m *render3d.Mesh, mode NormalTransferMode) (*nxferSource, error) {
 	if m == nil || len(m.Positions) == 0 {
-		return nil, errors.New("normalxfer: source proxy mesh has no vertices")
+		return nil, errors.New("transfer: source proxy mesh has no vertices")
 	}
 	wPos := make([][3]float64, len(m.Positions))
 	for i, pos := range m.Positions {
@@ -505,7 +505,7 @@ func nxferAppendSourceTris(dst *[]nxferTri, m *render3d.Mesh, wPos, wNorm [][3]f
 func nxferFinalizeSource(src *nxferSource, mode NormalTransferMode) (*nxferSource, error) {
 	if mode == NormalTransferNearestVertex {
 		if len(src.verts) == 0 {
-			return nil, errors.New("normalxfer: source proxy mesh has no visible vertices")
+			return nil, errors.New("transfer: source proxy mesh has no visible vertices")
 		}
 		src.vertIndices = make([]int, len(src.verts))
 		for i := range src.verts {
@@ -517,7 +517,7 @@ func nxferFinalizeSource(src *nxferSource, mode NormalTransferMode) (*nxferSourc
 	}
 
 	if len(src.tris) == 0 {
-		return nil, errors.New("normalxfer: source proxy mesh has no non-degenerate visible triangles")
+		return nil, errors.New("transfer: source proxy mesh has no non-degenerate visible triangles")
 	}
 	src.triIndices = make([]int, len(src.tris))
 	for i := range src.tris {

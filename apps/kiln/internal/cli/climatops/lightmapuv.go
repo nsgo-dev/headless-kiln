@@ -40,6 +40,7 @@ func defineLightmapUV(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 		margin     int
 		angle      float64
 		overwrite  bool
+		channel    int
 		out        string
 		asJSON     bool
 	)
@@ -47,7 +48,8 @@ func defineLightmapUV(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 	fs.IntVar(&resolution, "resolution", authormeshbook.DefaultLightmapUVResolution, "target lightmap atlas `pixels` per side (8-16384)")
 	fs.IntVar(&margin, "margin", authormeshbook.DefaultLightmapUVMarginPx, "bilinear gutter in `texels` at -resolution that no chart samples between any two charts, as kiln meshuvcheck -min-gutter-px measures it (>= 0)")
 	fs.Float64Var(&angle, "angle", authormeshbook.DefaultLightmapUVAngleDeg, "normal angle threshold in `degrees` in (0, 90) for planar chart partitioning")
-	fs.BoolVar(&overwrite, "overwrite", true, "overwrite existing TEXCOORD_1 coordinates (set false to skip primitives that already have TEXCOORD_1)")
+	fs.BoolVar(&overwrite, "overwrite", true, "overwrite existing lightmap coordinates (set false to skip primitives that already have the -channel)")
+	fs.IntVar(&channel, "channel", 1, "UV `channel` to write: 1 (TEXCOORD_1, keeping TEXCOORD_0) or 0 (TEXCOORD_0, keeping TEXCOORD_1)")
 	fs.StringVar(&out, "o", "", "output GLB `file` (required, must end with .glb)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -70,6 +72,9 @@ func defineLightmapUV(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 		if math.IsNaN(angle) || math.IsInf(angle, 0) || angle <= 0 || angle >= 90 {
 			return clicore.Usagef("-angle must be in (0, 90) degrees, got %v", angle)
 		}
+		if channel != 0 && channel != 1 {
+			return clicore.Usagef("-channel must be 0 or 1, got %d", channel)
+		}
 
 		inputPath := args[0]
 		sc, ds, err := climesh.LoadMeshInput(inputPath)
@@ -90,6 +95,7 @@ func defineLightmapUV(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 			HasMargin:  true,
 			AngleDeg:   angle,
 			Overwrite:  overwrite,
+			UV0:        channel == 0,
 		}
 		rep, err := authormeshbook.GenerateLightmapUV2(sc.Built, opts)
 		if err != nil {
@@ -120,10 +126,10 @@ func defineLightmapUV(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 
 		if !asJSON {
 			fmt.Fprintf(a.Stdout,
-				"%s (charts=%d enlarged=%d res=%dpx margin=%dpx angle=%.1fdeg coverage=%.1f%% minGap=%.2fpx verts %d->%d tris=%d, %d bytes)\n",
+				"%s (TEXCOORD_%d charts=%d enlarged=%d res=%dpx margin=%dpx angle=%.1fdeg coverage=%.1f%% density=%.1fpx/m minGap=%.2fpx verts %d->%d tris=%d, %d bytes)\n",
 				out,
-				rep.Charts, rep.EnlargedCharts, rep.Resolution, rep.MarginPx, rep.AngleDeg,
-				rep.Coverage*100, rep.MinChartTexelGapPx,
+				rep.Channel, rep.Charts, rep.EnlargedCharts, rep.Resolution, rep.MarginPx, rep.AngleDeg,
+				rep.Coverage*100, rep.TexelDensity, rep.MinChartTexelGapPx,
 				rep.VerticesBefore, rep.VerticesAfter, rep.Triangles,
 				len(outBytes),
 			)
