@@ -974,3 +974,24 @@ func dirSizeBytes(t *testing.T, root string) int64 {
 	}
 	return total
 }
+
+// TestCheckFSRefusesFilesItCannotRead holds CheckFS to a clear error, not a scene's YAML decode error, for a binary model it does not read, a STEP file and another of kiln's formats.
+func TestCheckFSRefusesFilesItCannotRead(t *testing.T) {
+	fsys := fstest.MapFS{
+		"shelf.fbx":             &fstest.MapFile{Data: []byte("Kaydara FBX Binary  \x00\x1a\x00")},
+		"bracket.step":          &fstest.MapFile{Data: []byte("ISO-10303-21;\nHEADER;\n")},
+		"staves.texture.yaml":   &fstest.MapFile{Data: []byte("version: 1\nsize: 512\n")},
+		"hand.fist-l.pose.yaml": &fstest.MapFile{Data: []byte("version: 1\n")},
+	}
+	for name, want := range map[string]string{
+		"shelf.fbx":             "convert other models to .glb with kiln convert",
+		"bracket.step":          "is a STEP file, which kiln writes but does not read",
+		"staves.texture.yaml":   "is a texture, not a scene",
+		"hand.fist-l.pose.yaml": "kiln spec pose lists its keys",
+	} {
+		_, err := kiln.CheckFS(context.Background(), fsys, name, kiln.CheckOptions{})
+		if err == nil || !strings.Contains(err.Error(), want) || strings.Contains(err.Error(), "yaml:") {
+			t.Errorf("CheckFS(%s) err = %v, want one containing %q", name, err, want)
+		}
+	}
+}

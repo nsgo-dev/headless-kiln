@@ -333,7 +333,7 @@ func TestInspectCameraTrack(t *testing.T) {
 	}
 }
 
-// TestRefusesOtherKilnFiles checks that a cutscene, animation clip or material passed where a scene is expected is a usage error that says what the file is and how to pass it, not a schema error for each of its top-level keys.
+// TestRefusesOtherKilnFiles checks that a cutscene, animation clip, material, texture or other kiln file, or a STEP file kiln only writes, passed where a scene is expected is a usage error that says what the file is and how to pass it, not a schema error for each of its top-level keys.
 func TestRefusesOtherKilnFiles(t *testing.T) {
 	for _, tt := range []struct {
 		file, want string
@@ -342,6 +342,9 @@ func TestRefusesOtherKilnFiles(t *testing.T) {
 		{"ride.cutscene.yaml", "is a cutscene, not a scene: pass it with -anim", []string{"check", "inspect"}},
 		{"spin.animation.yaml", "is an animation clip, not a scene", []string{"check", "inspect"}},
 		{"Chrome.Material.yaml", "is a material, not a scene", []string{"check", "inspect", "render"}},
+		{"staves.texture.yaml", "is a texture, not a scene: make its maps and material with kiln texture", []string{"check", "inspect", "render"}},
+		{"hand.fist-l.pose.yaml", "is a *.pose.yaml file, not a scene: pose library entries", []string{"check", "inspect"}},
+		{"bracket.step", "is a STEP file, which kiln writes but does not read", []string{"check", "inspect", "render"}},
 	} {
 		path := filepath.Join(t.TempDir(), tt.file)
 		if err := os.WriteFile(path, []byte("version: 1\n"), 0o644); err != nil {
