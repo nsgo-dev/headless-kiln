@@ -143,6 +143,8 @@ type compiler struct {
 	textures map[*node]*texture
 	// users holds, for each node the material output reaches, the names and identifiers of its outputs that a reached node reads.
 	users map[*node]map[string]bool
+	// moves is set when the displacement, compiled before the surface, moves the mesh's vertices.
+	moves bool
 }
 
 // nc is the compile context of one node: its inputs as operands, its outputs as registers, and the step it adds.
@@ -156,6 +158,8 @@ type nc struct {
 // compileFor says which of the output's inputs compile evaluates: the Displacement when a material is displaced, and as a bump of the normal when it bumps.
 type compileFor struct {
 	displace, bump bool
+	// moves is set when the material's displacement method moves the vertices, which a displacement then does.
+	moves bool
 }
 
 func compile(g *graph, opts Options, warn func(kind, format string, args ...any), cf compileFor) *compiler {
@@ -171,6 +175,7 @@ func compile(g *graph, opts Options, warn func(kind, format string, args ...any)
 				x.run(func(e *ectx) { e.vals[r] = e.v(o) })
 				c.p.vary[r], c.wrote[r] = x.vary, len(c.p.steps)-1
 				c.p.displace = r
+				c.moves = cf.moves
 				if cf.bump {
 					c.bumpFromDisplacement()
 				}
