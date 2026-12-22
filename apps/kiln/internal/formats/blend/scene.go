@@ -67,6 +67,11 @@ type Object struct {
 	Armature *Armature
 	Camera   *Camera
 	Light    *Light
+	// Receivers and Blockers are a light's light and shadow linking collections, nil for none.
+	Receivers, Blockers *LightLink
+	// Speaker and LightProbe are a speaker's or light probe's data.
+	Speaker    *Speaker
+	LightProbe *LightProbe
 	// Instance is the collection an empty instances, nil for none.
 	Instance *Collection
 	// Duplis are the copies of its children a mesh object instances on its vertices or faces; InstancedBy is the object whose copies stand for this one, which Blender then hides where it is, and HideInstancer says the instancing object itself is hidden in renders.
@@ -358,6 +363,7 @@ func (f *File) SceneOptions(opts Options) (*Scene, error) {
 		place(r.objects[b])
 	}
 	r.sc.Objects = ordered
+	r.focusObjects()
 	for _, o := range ordered {
 		r.world(o, map[*Object]bool{})
 	}
@@ -370,6 +376,7 @@ func (f *File) SceneOptions(opts Options) (*Scene, error) {
 		r.instance(r.instancers[i])
 	}
 	r.polygonizeMetaballs()
+	r.lightLinks()
 	if scene.Valid() {
 		if b := scene.Deref("camera"); b != nil {
 			r.sc.Camera = r.objects[b]
