@@ -99,6 +99,8 @@ func TestGenSearch(t *testing.T) {
 		{"red clay texture", "", "tex/redclay"},
 		{"clay", "tex", "tex/redclay"},
 		{"tree", "mesh", "mesh/tree"},
+		{"rug", "", "tex/carpet"},
+		{"carpet", "", "tex/carpet"},
 	}
 	for _, c := range cases {
 		args := []string{"gen", "-search", c.query, "-json"}
@@ -126,6 +128,38 @@ func TestGenSearch(t *testing.T) {
 	code, stdout, _ := clitest1.RunCapture(t, "gen", "-search", "zzzqqq")
 	if code != clicore.ExitOK || !strings.Contains(stdout, "No generator matches") {
 		t.Errorf("a search that matches nothing: exit %d, %q", code, stdout)
+	}
+}
+
+// TestGenSearchWholeWordsFirst ranks a generator whose kind or summary has the query as a whole word above one whose kind only holds it inside a word, or is held inside it: rug is in corrugated and car in carpet.
+func TestGenSearchWholeWordsFirst(t *testing.T) {
+	for _, c := range []struct {
+		query          string
+		whole, partial []string
+	}{
+		{"rug", []string{"tex/carpet", "tex/carpetpersian"}, []string{"tex/corrugated", "tex/corrugatedtin", "tex/corrugatedrust"}},
+		{"carpet", []string{"tex/carpet", "tex/carpetpersian"}, []string{"mesh/car"}},
+	} {
+		score := map[string]int{}
+		for _, m := range cligen.Search(c.query, "") {
+			score[m.Family+"/"+m.Kind] = m.Score
+		}
+		for _, w := range c.whole {
+			if score[w] == 0 {
+				t.Errorf("kiln gen -search %s does not find %s: %v", c.query, w, score)
+			}
+			for _, p := range c.partial {
+				if score[p] >= score[w] {
+					t.Errorf("kiln gen -search %s scores %s %d, not below %s %d", c.query, p, score[p], w, score[w])
+				}
+			}
+		}
+		// A whole word of a summary alone scores 10; a match inside a word scores less.
+		for _, p := range c.partial {
+			if score[p] >= 10 {
+				t.Errorf("kiln gen -search %s scores %s %d, a whole summary word's score or more", c.query, p, score[p])
+			}
+		}
 	}
 }
 
