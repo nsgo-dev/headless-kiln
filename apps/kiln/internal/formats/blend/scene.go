@@ -88,7 +88,9 @@ type Modifier struct {
 	Kind string
 	// Viewport and Render say whether the modifier is on in the viewport and in renders.
 	Viewport, Render bool
-	Value            Value
+	// Objects holds the objects the modifier names by field, such as a mirror's mirror_ob, with their world transforms.
+	Objects map[string]*Object
+	Value   Value
 }
 
 // Mesh is a mesh's geometry as Blender keeps it: positions per vertex, faces as runs of corners, and attributes per vertex, edge, face or corner.
@@ -126,6 +128,8 @@ type Mesh struct {
 	// Materials are the mesh's own material slots.
 	Materials []*Material
 	Value     Value
+	// version is the Blender version that wrote the mesh, which its normals depend on.
+	version int
 }
 
 // UVMap is one UV map, per corner, V up as Blender has it.
@@ -199,6 +203,8 @@ type reader struct {
 	arms    map[*Block]*Armature
 	actions map[*Block]*Action
 	cols    map[*Block]*Collection
+	// refs holds the objects modifiers name, whose world transforms Scene works out with the scene's.
+	refs []*Object
 	// skip holds the objects of the glTF_not_exported collection.
 	skip map[*Block]bool
 	// instancers holds the empties that instance a collection, resolved once the scene's own objects are read.
@@ -288,6 +294,9 @@ func (f *File) Scene() (*Scene, error) {
 	}
 	r.sc.Objects = ordered
 	for _, o := range ordered {
+		r.world(o, map[*Object]bool{})
+	}
+	for _, o := range r.refs {
 		r.world(o, map[*Object]bool{})
 	}
 	// Reading an instanced collection's objects may find more instancers, which the loop takes in turn.
@@ -578,6 +587,19 @@ func (r *reader) modifier(md Value) Modifier {
 	mode := head.Int("mode")
 	m := Modifier{Name: head.String("name"), Type: md.Type(), Viewport: mode&1 != 0, Render: mode&2 != 0, Value: md}
 	m.Kind = strings.ToLower(strings.TrimSuffix(m.Type, "ModifierData"))
+	if st := r.f.SDNA.Lookup(m.Type); st != nil {
+		for _, fd := range st.Fields {
+			if fd.Type == "Object" && fd.Pointer && fd.Dims == nil {
+				if b := md.Deref(fd.Name); b != nil && r.f.View(b).Valid() {
+					if m.Objects == nil {
+						m.Objects = map[string]*Object{}
+					}
+					m.Objects[fd.Name] = r.object(b)
+					r.refs = append(r.refs, m.Objects[fd.Name])
+				}
+			}
+		}
+	}
 	return m
 }
 
