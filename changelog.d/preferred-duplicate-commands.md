@@ -1,3 +1,3 @@
 ### Changed
 
-- `kiln help`, each command's help, the command reference and the authoring guide name the preferred command of every pair of mesh commands that do the same job, such as `subdiv` over `meshsubdiv`, `wire` over `meshwireframe` and `remesh` over `meshremesh` (#2761 by @houko)
+- `kiln help <command>`, pipeline steps and plan generators that name a merged command fail with the command and flags to use instead, like running the command itself (#2761, #2775 by @houko)
