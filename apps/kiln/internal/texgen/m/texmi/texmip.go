@@ -1,10 +1,12 @@
 package texmi
 
 import (
+	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
 	"math"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -12,6 +14,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediacore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexspecaa"
 )
 
@@ -24,6 +27,8 @@ var TexmipCommand = &clikit.Command{
 type tmipResult struct {
 	clikit.Result
 	mediacore.TexMipReport
+	// Manifest is the -manifest file holding the report.
+	Manifest string `json:"manifest,omitempty"`
 }
 
 func tmipDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
@@ -40,6 +45,7 @@ func tmipDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		maxLevels   int
 		prefix      string
 		stripPath   string
+		manifest    string
 		ktx2Path    string
 		ddsPath     string
 		format      string
@@ -72,6 +78,7 @@ func tmipDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&smoothness, "smoothness", false, "with -roughness-from-normal, the channel holds smoothness (1 - roughness), as Unity mask maps do")
 	fs.Float64Var(&strength, "strength", 1, "with -roughness-from-normal, scale of the variance added to alpha squared (`k`, >= 0)")
 	fs.StringVar(&stripPath, "strip", "", "optional output PNG `file` packing all mip levels side-by-side horizontally")
+	fs.StringVar(&manifest, "manifest", "", "optional output JSON `file` holding the report: each level's size, file and alpha coverage, and the source, filter and outputs")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -190,6 +197,19 @@ func tmipDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return err
 		}
+		if manifest != "" {
+			if err := os.MkdirAll(filepath.Dir(manifest), 0o755); err != nil {
+				return err
+			}
+			if err := mediaexr.WriteFileAtomic(manifest, func(w io.Writer) error {
+				enc := json.NewEncoder(w)
+				enc.SetIndent("", "  ")
+				enc.SetEscapeHTML(false)
+				return enc.Encode(report)
+			}); err != nil {
+				return err
+			}
+		}
 
 		doc := tmipResult{
 			Result: clikit.Result{
@@ -198,11 +218,15 @@ func tmipDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 				Diagnostics: []diag.Diagnostic{},
 			},
 			TexMipReport: report,
+			Manifest:     manifest,
 		}
 		return a.FinishReport(asJSON, &doc, &doc.Result, func(w io.Writer) {
 			dest, extra := report.OutDir, ""
 			if report.Strip != "" {
 				extra = ", strip=" + report.Strip
+			}
+			if manifest != "" {
+				extra += ", manifest=" + manifest
 			}
 			for _, o := range [][2]string{{"ktx2", report.KTX2}, {"dds", report.DDS}} {
 				switch {

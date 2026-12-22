@@ -259,3 +259,74 @@ func TestTexChannelFileRoundTrip(t *testing.T) {
 		t.Fatalf("decoded output pixel = %+v, want {255 255 128 64}", got)
 	}
 }
+
+func TestTexChannelExpressionsAndInvert(t *testing.T) {
+	src := image.NewNRGBA(image.Rect(0, 0, 2, 1))
+	src.SetNRGBA(0, 0, color.NRGBA{R: 100, G: 200, B: 50, A: 120})
+	src.SetNRGBA(1, 0, color.NRGBA{R: 30, G: 90, B: 180, A: 210})
+
+	out, rep, err := TransformTextureChannels(src, nil, TexChannelOptions{Exprs: [4]string{"1-g", "luma", "!0.25", "1"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := rep.Channels; len(got) != 4 || got[0] != "1-g" || got[1] != "luma" || got[2] != "0.75" || got[3] != "1" {
+		t.Fatalf("Channels = %v, want [1-g luma 0.75 1]", got)
+	}
+	wantLuma := uint8(math.Round(0.2126*100 + 0.7152*200 + 0.0722*50))
+	if got := out.NRGBAAt(0, 0); got != (color.NRGBA{R: 55, G: wantLuma, B: 191, A: 255}) {
+		t.Fatalf("pixel (0,0) = %+v", got)
+	}
+
+	// Reducers, a swizzle token kept where no expression is given, and -invert toggling an inverted source and flipping a constant.
+	out, rep, err = TransformTextureChannels(src, nil, TexChannelOptions{Swizzle: "Rgb0", Exprs: [4]string{"", "avg", "max", ""}, Invert: "rgba"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := rep.Channels; got[0] != "r" || got[1] != "1-avg" || got[2] != "1-max" || got[3] != "1" {
+		t.Fatalf("Channels = %v, want [r 1-avg 1-max 1]", got)
+	}
+	if got := out.NRGBAAt(1, 0); got != (color.NRGBA{R: 30, G: 155, B: 75, A: 255}) {
+		t.Fatalf("pixel (1,0) = %+v, want {30 155 75 255}", got)
+	}
+
+	// The swizzle alone leaves Channels unset, so the report reads as before.
+	if _, rep, err := TransformTextureChannels(src, nil, TexChannelOptions{Swizzle: "bgra"}); err != nil || rep.Channels != nil || rep.Linear {
+		t.Fatalf("swizzle only: err %v, report %+v", err, rep)
+	}
+
+	for _, opts := range []TexChannelOptions{
+		{Exprs: [4]string{"x"}},
+		{Exprs: [4]string{"", "2"}},
+		{Exprs: [4]string{"", "", "!"}},
+		{Invert: "q"},
+	} {
+		if _, _, err := TransformTextureChannels(src, nil, opts); err == nil {
+			t.Errorf("TransformTextureChannels(%+v) = nil error", opts)
+		}
+	}
+}
+
+func TestTexChannelLinearInvert(t *testing.T) {
+	src := image.NewNRGBA(image.Rect(0, 0, 1, 1))
+	src.SetNRGBA(0, 0, color.NRGBA{R: 0, G: 128, B: 255, A: 128})
+	out, rep, err := TransformTextureChannels(src, nil, TexChannelOptions{Invert: "rgba", Linear: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !rep.Linear {
+		t.Fatal("report.Linear = false")
+	}
+	p := out.NRGBAAt(0, 0)
+	// Endpoints map exactly; sRGB 128 (about 0.216 linear) inverts to about 0.784 linear, about 229 in sRGB; alpha inverts as stored.
+	if p.R != 255 || p.B != 0 || p.G < 225 || p.G > 233 || p.A != 127 {
+		t.Fatalf("linear invert = %+v, want R 255, G about 229, B 0, A 127", p)
+	}
+	// An inverted alpha source stays linear even with -linear, wherever it goes.
+	out, _, err = TransformTextureChannels(src, nil, TexChannelOptions{Swizzle: "Aaaa", Linear: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := out.NRGBAAt(0, 0).R; got != 127 {
+		t.Fatalf("inverted alpha source = %d, want 127", got)
+	}
+}

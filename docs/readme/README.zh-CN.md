@@ -94,7 +94,7 @@ kiln frames  examples/pelican/pelican.scene.yaml -anim examples/pelican/pelican.
 | `import`、`convert`、`gsplat`、`mesh`、`export` | 导入模型、将 `.fbx`、`.usda`、`.usdz`、`.dae`、`.abc`、`.3mf`、`.vox`、`.ply`、VRM `.vrm` 虚拟形象与 Quake/TrenchBroom `.map` 关卡转为 `.glb`、清理高斯泼溅（Gaussian splat）采集结果或将其转为网格、运行网格与 LOD 修改器，或导出 `.glb`、`.fbx`、`.dae`、`.obj`、`.stl`、`.ply`、`.3mf`、`.step`、`.usda`、`.usdz`、`.abc` 与笔刷 `.map` 关卡。 |
 | `sculpt`、`cad`、`assemble` | 构建有机 `*.sculpt.yaml` 网格、参数化 `*.cad.yaml` 硬表面零件，或混合 `*.assembly.yaml` 资产。 |
 | `draw` | 输出带尺寸标注的 SVG 工程图：第三角投影视图、虚线隐藏线、孔与凸台标注和标题栏。 |
-| `uv`、`scopes`、`diff` | 审计 UV 布局、分析曝光与直方图，或逐像素对比两张 PNG。 |
+| `uv`、`scopes`、`texdiff` | 审计 UV 布局、分析曝光与直方图，或逐像素对比两张渲染图。 |
 | `reference`、`compare`、`fit` | 将概念图或三视图转换为参考遮罩与 `*.reference.yaml`，对照它或直接 `-ref-*` 图片衡量轮廓偏差，并拟合雕刻或 CAD 参数。 |
 | `preview` | 在 `kiln-preview` 桌面窗口中显示模型或场景，复用已打开的窗口。 |
 | `mcp` | 通过 stdio 把 `check`、`inspect`、`build`、`render`、`views` 和 `compare` 作为 MCP 工具提供。 |

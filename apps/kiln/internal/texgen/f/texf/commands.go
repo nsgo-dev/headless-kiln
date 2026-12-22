@@ -14,7 +14,6 @@ var Commands = []*clikit.Command{
 	TexflipCommand,
 	TexflipbookCommand,
 	TexflowCommand,
-	TexflowmapCommand,
 	TexfoamCommand,
 	TexfoammatCommand,
 	TexfoliageCommand,

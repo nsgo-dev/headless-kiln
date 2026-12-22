@@ -3,8 +3,9 @@ package mediatexsandstone
 import (
 	"fmt"
 	"image"
-	_ "image/jpeg"
+	"image/jpeg"
 	_ "image/png"
+	"io"
 	"math"
 	"os"
 	"path/filepath"
@@ -20,7 +21,9 @@ import (
 // Tileable: false); a bare zero-value TexRoughOptions{} applies all defaults
 // (Min=0.2, Max=0.85, InvertLuma=true, VarianceWeight=0.35, EdgePolish=-0.15,
 // Radius=2, Contrast=1.0, Gamma=1.0, Gloss=false, Tileable=true).
+// Preset, when set, names a material from ListTexRoughPresets whose bounds and variance weight replace the defaults of Min, Max and VarianceWeight that are not set.
 type TexRoughOptions struct {
+	Preset            string
 	Min               float64
 	MinSet            bool
 	Max               float64
@@ -80,9 +83,36 @@ type TexRoughReport struct {
 	MaxValue  float64 `json:"maxValue"`
 	Gloss     bool    `json:"gloss"`
 	Tileable  bool    `json:"tileable"`
+	Preset    string  `json:"preset,omitempty"`
+}
+
+// texRoughPreset is the roughness range and micro-variance weight of a material.
+type texRoughPreset struct {
+	min, max, varianceWeight float64
+}
+
+var texRoughPresets = map[string]texRoughPreset{
+	"metal":   {min: 0.12, max: 0.45, varianceWeight: 0.45},
+	"stone":   {min: 0.60, max: 0.95, varianceWeight: 0.35},
+	"wood":    {min: 0.35, max: 0.80, varianceWeight: 0.30},
+	"plastic": {min: 0.20, max: 0.55, varianceWeight: 0.20},
+	"fabric":  {min: 0.75, max: 0.98, varianceWeight: 0.25},
+	"wet":     {min: 0.04, max: 0.30, varianceWeight: 0.35},
+}
+
+// ListTexRoughPresets returns the material presets of TexRoughOptions.Preset in canonical order.
+func ListTexRoughPresets() []string {
+	return []string{"metal", "stone", "wood", "plastic", "fabric", "wet"}
+}
+
+// TexRoughPresetValues returns the roughness range and micro-variance weight of a material preset, or false when name is not one.
+func TexRoughPresetValues(name string) (minRough, maxRough, varianceWeight float64, ok bool) {
+	p, ok := texRoughPresets[strings.ToLower(strings.TrimSpace(name))]
+	return p.min, p.max, p.varianceWeight, ok
 }
 
 type trghResolved struct {
+	preset         string
 	min            float64
 	max            float64
 	invertLuma     bool
@@ -203,13 +233,12 @@ func SynthesizeTexRough(src image.Image, opts TexRoughOptions) (*image.NRGBA, Te
 		MaxValue:  trghRound6(maxVal),
 		Gloss:     cfg.gloss,
 		Tileable:  cfg.tileable,
+		Preset:    cfg.preset,
 	}
 	return out, report, nil
 }
 
-// SynthesizeTexRoughFile reads an image from inPath, synthesizes a PBR
-// roughness (or gloss) map, and atomically writes the 8-bit grayscale RGBA PNG
-// to outPath.
+// SynthesizeTexRoughFile reads an image from inPath, synthesizes a PBR roughness (or gloss) map, and atomically writes the 8-bit grayscale RGBA image to outPath as PNG, or as JPEG for a .jpg or .jpeg path.
 func SynthesizeTexRoughFile(inPath, outPath string, opts TexRoughOptions) (TexRoughReport, error) {
 	if strings.TrimSpace(inPath) == "" {
 		return TexRoughReport{}, fmt.Errorf("media: input path is empty")
@@ -220,8 +249,11 @@ func SynthesizeTexRoughFile(inPath, outPath string, opts TexRoughOptions) (TexRo
 	if _, err := trghResolveOptions(opts); err != nil {
 		return TexRoughReport{}, err
 	}
-	if ext := strings.ToLower(filepath.Ext(outPath)); ext != ".png" {
-		return TexRoughReport{}, fmt.Errorf("media: unsupported output extension %q (want .png)", ext)
+	ext := strings.ToLower(filepath.Ext(outPath))
+	switch ext {
+	case ".png", ".jpg", ".jpeg":
+	default:
+		return TexRoughReport{}, fmt.Errorf("media: unsupported output extension %q (want .png, .jpg or .jpeg)", ext)
 	}
 
 	f, err := os.Open(inPath)
@@ -243,7 +275,14 @@ func SynthesizeTexRoughFile(inPath, outPath string, opts TexRoughOptions) (TexRo
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return TexRoughReport{}, fmt.Errorf("media: mkdir %s: %w", filepath.Dir(outPath), err)
 	}
-	if err := mediaexr.WritePNG(outPath, outImg); err != nil {
+	if ext == ".png" {
+		err = mediaexr.WritePNG(outPath, outImg)
+	} else {
+		err = mediaexr.WriteFileAtomic(outPath, func(w io.Writer) error {
+			return jpeg.Encode(w, outImg, &jpeg.Options{Quality: 92})
+		})
+	}
+	if err != nil {
 		return TexRoughReport{}, err
 	}
 
@@ -253,6 +292,23 @@ func SynthesizeTexRoughFile(inPath, outPath string, opts TexRoughOptions) (TexRo
 }
 
 func trghResolveOptions(opts TexRoughOptions) (trghResolved, error) {
+	preset := strings.ToLower(strings.TrimSpace(opts.Preset))
+	if preset != "" {
+		pMin, pMax, pVar, ok := TexRoughPresetValues(preset)
+		if !ok {
+			return trghResolved{}, fmt.Errorf("media: unknown roughness preset %q (want %s)", opts.Preset, strings.Join(ListTexRoughPresets(), ", "))
+		}
+		if !opts.MinSet {
+			opts.Min, opts.MinSet = pMin, true
+		}
+		if !opts.MaxSet {
+			opts.Max, opts.MaxSet = pMax, true
+		}
+		if !opts.VarianceWeightSet {
+			opts.VarianceWeight, opts.VarianceWeightSet = pVar, true
+		}
+	}
+
 	minVal := opts.Min
 	if !opts.MinSet && minVal == 0 {
 		minVal = 0.2
@@ -323,6 +379,7 @@ func trghResolveOptions(opts TexRoughOptions) (trghResolved, error) {
 	}
 
 	return trghResolved{
+		preset:         preset,
 		min:            minVal,
 		max:            maxVal,
 		invertLuma:     invertLuma,

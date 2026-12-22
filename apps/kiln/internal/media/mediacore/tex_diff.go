@@ -23,6 +23,8 @@ const (
 	TexDiffVisualAbs        TexDiffVisual = "abs"
 	TexDiffVisualOverlay    TexDiffVisual = "overlay"
 	TexDiffVisualSideBySide TexDiffVisual = "side-by-side"
+	// TexDiffVisualPanel is a labelled A | B | DIFF sheet whose DIFF panel shows mismatched pixels in a magenta-red heat over B's dimmed grayscale, boxed in cyan.
+	TexDiffVisualPanel TexDiffVisual = "panel"
 )
 
 // ListTexDiffVisuals returns all supported visual diff modes in deterministic order.
@@ -32,6 +34,7 @@ func ListTexDiffVisuals() []TexDiffVisual {
 		TexDiffVisualAbs,
 		TexDiffVisualOverlay,
 		TexDiffVisualSideBySide,
+		TexDiffVisualPanel,
 	}
 }
 
@@ -42,10 +45,11 @@ func ParseTexDiffVisual(s string) (TexDiffVisual, error) {
 	case TexDiffVisualHeatmap,
 		TexDiffVisualAbs,
 		TexDiffVisualOverlay,
-		TexDiffVisualSideBySide:
+		TexDiffVisualSideBySide,
+		TexDiffVisualPanel:
 		return v, nil
 	default:
-		return "", fmt.Errorf("unknown visual mode %q (want heatmap, abs, overlay or side-by-side)", s)
+		return "", fmt.Errorf("unknown visual mode %q (want heatmap, abs, overlay, side-by-side or panel)", s)
 	}
 }
 
@@ -95,7 +99,9 @@ type TexDiffReport struct {
 	MismatchedPixels int     `json:"mismatchedPixels"`
 	TotalPixels      int     `json:"totalPixels"`
 	MismatchPct      float64 `json:"mismatchPct"`
-	Pass             bool    `json:"pass"`
+	// DiffBBox is the bounding box of the mismatched pixels as x, y, width, height; empty when none mismatch.
+	DiffBBox []int `json:"diffBBox,omitempty"`
+	Pass     bool  `json:"pass"`
 }
 
 type tdifResolved struct {
@@ -150,6 +156,8 @@ func DiffTextureImages(a, b image.Image, opts TexDiffOptions) (*image.NRGBA, Tex
 		sumSq            float64
 		maxChannelDiff   int
 		mismatchedPixels int
+		minX, minY       = w, h
+		maxX, maxY       = -1, -1
 	)
 
 	for y := range h {
@@ -187,6 +195,8 @@ func DiffTextureImages(a, b image.Image, opts TexDiffOptions) (*image.NRGBA, Tex
 			}
 			if pMax > cfg.channelTol {
 				mismatchedPixels++
+				minX, minY = min(minX, x), min(minY, y)
+				maxX, maxY = max(maxX, x), max(maxY, y)
 			}
 		}
 	}
@@ -205,7 +215,16 @@ func DiffTextureImages(a, b image.Image, opts TexDiffOptions) (*image.NRGBA, Tex
 	mismatchPct := float64(mismatchedPixels) / float64(totalPixels) * 100.0
 	pass := mismatchPct <= cfg.maxMismatchPct && (cfg.minPSNR <= 0 || psnr >= cfg.minPSNR)
 
-	vis := tdifRenderVisual(imgA, imgB, cfg)
+	var bbox []int
+	if mismatchedPixels > 0 {
+		bbox = []int{minX, minY, maxX - minX + 1, maxY - minY + 1}
+	}
+	var vis *image.NRGBA
+	if cfg.visual == TexDiffVisualPanel {
+		vis = tdifRenderPanel(imgA, imgB, cfg, bbox)
+	} else {
+		vis = tdifRenderVisual(imgA, imgB, cfg)
+	}
 
 	report := TexDiffReport{
 		Width:            w,
@@ -218,6 +237,7 @@ func DiffTextureImages(a, b image.Image, opts TexDiffOptions) (*image.NRGBA, Tex
 		MismatchedPixels: mismatchedPixels,
 		TotalPixels:      totalPixels,
 		MismatchPct:      mismatchPct,
+		DiffBBox:         bbox,
 		Pass:             pass,
 	}
 	return vis, report, nil
@@ -494,4 +514,33 @@ func tdifRenderVisual(imgA, imgB *image.NRGBA, cfg tdifResolved) *image.NRGBA {
 	}
 
 	return out
+}
+
+// tdifRenderPanel builds the labelled A | B | DIFF sheet: the DIFF panel marks each pixel that mismatches beyond the channel tolerance and draws a cyan box around them, the bounding box bbox (x, y, width, height), when any do.
+func tdifRenderPanel(imgA, imgB *image.NRGBA, cfg tdifResolved, bbox []int) *image.NRGBA {
+	w, h := imgA.Bounds().Dx(), imgA.Bounds().Dy()
+	panelA := image.NewRGBA(image.Rect(0, 0, w, h))
+	panelB := image.NewRGBA(image.Rect(0, 0, w, h))
+	panelDiff := image.NewRGBA(image.Rect(0, 0, w, h))
+	for y := range h {
+		for x := range w {
+			offA := y*imgA.Stride + x*4
+			offB := y*imgB.Stride + x*4
+			pMax := 0
+			for c := range 3 {
+				pMax = max(pMax, tdifAbsDiff8(imgA.Pix[offA+c], imgB.Pix[offB+c]))
+			}
+			if cfg.compareAlpha {
+				pMax = max(pMax, tdifAbsDiff8(imgA.Pix[offA+3], imgB.Pix[offB+3]))
+			}
+			cb := toRGBA8(imgB.At(x, y))
+			panelA.SetRGBA(x, y, toRGBA8(imgA.At(x, y)))
+			panelB.SetRGBA(x, y, cb)
+			panelDiff.SetRGBA(x, y, diffPanelPixel(pMax > cfg.channelTol, pMax, cb))
+		}
+	}
+	if len(bbox) == 4 {
+		drawDiffBBox(panelDiff, bbox[0], bbox[1], bbox[0]+bbox[2]-1, bbox[1]+bbox[3]-1)
+	}
+	return mediatexpack.InternalToNRGBA(LabeledSheet([]*image.RGBA{panelA, panelB, panelDiff}, []string{"A", "B", "DIFF"}, 3))
 }

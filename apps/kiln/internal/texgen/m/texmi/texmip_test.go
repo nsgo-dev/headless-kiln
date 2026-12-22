@@ -279,3 +279,55 @@ func TestTexMipBlockFormatsAndRoles(t *testing.T) {
 		}
 	}
 }
+
+// TestTexMipManifest covers -manifest, the JSON report kiln mipchain wrote as mipchain.json: it holds what -json prints of the chain, in a directory it creates, and leaves the default output alone.
+func TestTexMipManifest(t *testing.T) {
+	dir := t.TempDir()
+	inPath := filepath.Join(dir, "in.png")
+	tmipWriteTestPNG(t, inPath, 8, 4)
+	outDir := filepath.Join(dir, "mips")
+	manifest := filepath.Join(dir, "meta", "mipchain.json")
+
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"texmip", "-in", inPath, "-out-dir", outDir, "-wrap=false", "-manifest", manifest, "-json"}, strings.NewReader(""), &stdout, &stderr); code != ExitOK {
+		t.Fatalf("texmip -manifest: exit %d, stderr=%s", code, stderr.String())
+	}
+	var doc tmipResult
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatalf("unmarshal stdout: %v\n%s", err, stdout.String())
+	}
+	if doc.Manifest != manifest {
+		t.Fatalf("report names manifest %q, want %q", doc.Manifest, manifest)
+	}
+	data, err := os.ReadFile(manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var written struct {
+		OutDir     string `json:"outDir"`
+		LevelCount int    `json:"levelCount"`
+		Levels     []struct {
+			Width, Height int
+			Filename      string
+		} `json:"levels"`
+	}
+	if err := json.Unmarshal(data, &written); err != nil {
+		t.Fatalf("unmarshal manifest: %v\n%s", err, data)
+	}
+	if written.OutDir != outDir || written.LevelCount != 4 || len(written.Levels) != 4 || written.Levels[3].Width != 1 || written.Levels[3].Filename != "mip_3.png" {
+		t.Fatalf("unexpected manifest: %s", data)
+	}
+	for _, l := range written.Levels {
+		if _, err := os.Stat(filepath.Join(outDir, l.Filename)); err != nil {
+			t.Fatalf("manifest names %s, which was not written: %v", l.Filename, err)
+		}
+	}
+	if !strings.Contains(stdout.String(), `"manifest"`) {
+		t.Fatalf("expected the manifest path in -json output")
+	}
+
+	stdout.Reset()
+	if code := Run([]string{"texmip", "-in", inPath, "-out-dir", outDir}, strings.NewReader(""), &stdout, &stderr); code != ExitOK || strings.Contains(stdout.String(), "manifest") {
+		t.Fatalf("plain texmip: exit %d, stdout %q mentions a manifest", code, stdout.String())
+	}
+}

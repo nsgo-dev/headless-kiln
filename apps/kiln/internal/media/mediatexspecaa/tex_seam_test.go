@@ -27,8 +27,8 @@ func tsmlTestGradient(w, h int) *image.NRGBA {
 
 func TestTexSeamModesAndParse(t *testing.T) {
 	modes := ListTexSeamModes()
-	if len(modes) != 3 {
-		t.Fatalf("expected 3 modes, got %d (%v)", len(modes), modes)
+	if len(modes) != 4 {
+		t.Fatalf("expected 4 modes, got %d (%v)", len(modes), modes)
 	}
 	for _, m := range modes {
 		parsed, err := ParseTexSeamMode(" " + string(m) + " ")
@@ -268,5 +268,27 @@ func TestTexSeamValidationErrors(t *testing.T) {
 	}
 	if _, err := MakeSeamlessFile(inPath, filepath.Join(dir, "out.bmp"), TexSeamOptions{}); err == nil {
 		t.Fatalf("expected error for unsupported output extension")
+	}
+}
+
+func TestTexSeamOffsetRollsWithoutBlending(t *testing.T) {
+	src := tsmlTestGradient(16, 8)
+	opts := DefaultTexSeamOptions()
+	opts.Mode = TexSeamOffset
+	opts.Axis = "x"
+	out, rep, err := MakeSeamlessImage(src, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// -axis x rolls by half the width only.
+	if rep.OffsetX != 8 || rep.OffsetY != 0 {
+		t.Fatalf("unexpected offsets: %+v", rep)
+	}
+	for y := range 8 {
+		for x := range 16 {
+			if out.NRGBAAt(x, y) != src.NRGBAAt((x+8)%16, y) {
+				t.Fatalf("pixel (%d, %d) is not the rolled source", x, y)
+			}
+		}
 	}
 }

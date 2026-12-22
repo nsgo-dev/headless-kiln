@@ -6,6 +6,8 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit/clikittest"
 	"image"
 	"image/color"
+	"image/jpeg"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -110,5 +112,43 @@ func TestTexRoughCLIUsageErrors(t *testing.T) {
 		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {
 			t.Fatalf("args %v: got exit %d, want ExitUsage (%d); stderr=%s", args, code, ExitUsage, stderr.String())
 		}
+	}
+}
+
+func TestTexRoughCLIPresetAndJPEG(t *testing.T) {
+	dir := t.TempDir()
+	inPath := filepath.Join(dir, "albedo.png")
+	src := image.NewNRGBA(image.Rect(0, 0, 24, 24))
+	for y := range 24 {
+		for x := range 24 {
+			v := uint8((x * 255) / 23)
+			src.SetNRGBA(x, y, color.NRGBA{R: v, G: v, B: v, A: 255})
+		}
+	}
+	clikittest.WriteNRGBA(t, inPath, src)
+
+	outPath := filepath.Join(dir, "rough.jpg")
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"texrough", inPath, "-preset", "stone", "-max", "0.9", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("texrough -preset stone exit %d, stderr=%s", code, stderr.String())
+	}
+	var doc trghResult
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
+	}
+	// stone's minimum applies, while the explicit -max overrides its 0.95.
+	if doc.Preset != "stone" || doc.Min != 0.6 || doc.Max != 0.9 || doc.Output != outPath {
+		t.Fatalf("unexpected doc: %+v", doc)
+	}
+	data, err := os.ReadFile(outPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := jpeg.Decode(bytes.NewReader(data)); err != nil {
+		t.Fatalf("rough.jpg does not decode as JPEG: %v", err)
+	}
+
+	if code := Run([]string{"texrough", inPath, "-preset", "glass", "-o", filepath.Join(dir, "x.png")}, nil, &stdout, &stderr); code != ExitUsage {
+		t.Fatalf("texrough -preset glass: exit %d, want ExitUsage", code)
 	}
 }

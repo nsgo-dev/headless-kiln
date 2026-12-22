@@ -33,7 +33,7 @@ Run `kiln check <file>` after every edit and fix every error before rendering. `
 ### 3. Review from every side
 
 - `kiln views <file>` renders front, right, back, left, top and iso on one labelled sheet. Read it after every meaningful change; one angle hides most mistakes.
-- `kiln render` makes a single shot, `kiln uv` shows the UV layout and its problems, `kiln scopes` measures exposure, and `kiln diff` compares two renders.
+- `kiln render` makes a single shot, `kiln uv` shows the UV layout and its problems, `kiln scopes` measures exposure, and `kiln texdiff` compares two renders.
 
 ### 4. Match concept pictures
 

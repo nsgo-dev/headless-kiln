@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediasprite"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexpack"
 )
 
@@ -41,6 +42,12 @@ type TexCurvOptions struct {
 	DirectX     bool
 	Tileable    bool
 	TileableSet bool
+	// MultiScale averages the curvature of every dyadic sampling scale 1, 2, 4, ... up to Radius instead of blending Radius with Radius/2.
+	MultiScale bool
+	// Blur smooths the output mask with a Gaussian of this standard deviation in pixels before it is inverted and quantized; 0 disables it.
+	Blur float64
+	// Invert writes 1 minus the mask.
+	Invert bool
 }
 
 // DefaultTexCurvOptions returns curvature baking options with all defaults explicitly set.
@@ -78,6 +85,9 @@ type TexCurvReport struct {
 	MaxCurvature    float64 `json:"maxCurvature"`
 	ConvexFraction  float64 `json:"convexFraction"`
 	ConcaveFraction float64 `json:"concaveFraction"`
+	MultiScale      bool    `json:"multiScale,omitempty"`
+	Blur            float64 `json:"blur,omitempty"`
+	Invert          bool    `json:"invert,omitempty"`
 }
 
 type tcrvResolved struct {
@@ -88,6 +98,9 @@ type tcrvResolved struct {
 	contrast   float64
 	directX    bool
 	tileable   bool
+	multiScale bool
+	blur       float64
+	invert     bool
 }
 
 // BakeTexCurv computes a deterministic curvature, convexity (edge-wear), or
@@ -111,9 +124,9 @@ func BakeTexCurv(src image.Image, opts TexCurvOptions) (*image.NRGBA, TexCurvRep
 	var raw []float64
 	switch cfg.inputMode {
 	case TexCurvInputHeight:
-		raw = tcrvCurvatureFromHeight(in, w, h, cfg.radius, cfg.tileable)
+		raw = tcrvCurvatureFromHeight(in, w, h, cfg.radius, cfg.multiScale, cfg.tileable)
 	case TexCurvInputNormal:
-		raw = tcrvCurvatureFromNormal(in, w, h, cfg.radius, cfg.directX, cfg.tileable)
+		raw = tcrvCurvatureFromNormal(in, w, h, cfg.radius, cfg.multiScale, cfg.directX, cfg.tileable)
 	}
 
 	n := w * h
@@ -127,33 +140,38 @@ func BakeTexCurv(src image.Image, opts TexCurvOptions) (*image.NRGBA, TexCurvRep
 
 	const tcrvDeadband = 1e-5
 
+	values := make([]float64, n)
+	for i, c := range raw {
+		if c > tcrvDeadband {
+			convexCount++
+		} else if c < -tcrvDeadband {
+			concaveCount++
+		}
+		signed := mediatexpack.Clamp01(0.5 + 0.5*c*cfg.strength)
+		if cfg.contrast != 1.0 {
+			signed = mediatexpack.Clamp01((signed-0.5)*cfg.contrast + 0.5)
+		}
+		switch cfg.outputMode {
+		case TexCurvModeSigned:
+			values[i] = signed
+		case TexCurvModeConvex:
+			values[i] = mediatexpack.Clamp01((signed - 0.5) * 2.0)
+		case TexCurvModeConcave:
+			values[i] = mediatexpack.Clamp01((0.5 - signed) * 2.0)
+		}
+	}
+	if cfg.blur > 0 {
+		values = mediasprite.GaussianBlurField(values, w, h, cfg.blur, cfg.tileable)
+	}
 	for y := range h {
 		sRow := y * in.Stride
 		dRow := y * out.Stride
 		row := y * w
 		for x := range w {
-			c := raw[row+x]
-			if c > tcrvDeadband {
-				convexCount++
-			} else if c < -tcrvDeadband {
-				concaveCount++
+			val := values[row+x]
+			if cfg.invert {
+				val = 1.0 - val
 			}
-
-			signed := mediatexpack.Clamp01(0.5 + 0.5*c*cfg.strength)
-			if cfg.contrast != 1.0 {
-				signed = mediatexpack.Clamp01((signed-0.5)*cfg.contrast + 0.5)
-			}
-
-			var val float64
-			switch cfg.outputMode {
-			case TexCurvModeSigned:
-				val = signed
-			case TexCurvModeConvex:
-				val = mediatexpack.Clamp01((signed - 0.5) * 2.0)
-			case TexCurvModeConcave:
-				val = mediatexpack.Clamp01((0.5 - signed) * 2.0)
-			}
-
 			q := mediatexpack.QuantizeU8(val)
 			qf := float64(q) / 255.0
 			sumVal += qf
@@ -163,7 +181,6 @@ func BakeTexCurv(src image.Image, opts TexCurvOptions) (*image.NRGBA, TexCurvRep
 			if qf > maxVal {
 				maxVal = qf
 			}
-
 			dOff := dRow + x*4
 			out.Pix[dOff+0] = q
 			out.Pix[dOff+1] = q
@@ -171,7 +188,6 @@ func BakeTexCurv(src image.Image, opts TexCurvOptions) (*image.NRGBA, TexCurvRep
 			out.Pix[dOff+3] = in.Pix[sRow+x*4+3]
 		}
 	}
-
 	report := TexCurvReport{
 		Width:           w,
 		Height:          h,
@@ -187,6 +203,9 @@ func BakeTexCurv(src image.Image, opts TexCurvOptions) (*image.NRGBA, TexCurvRep
 		MaxCurvature:    tcrvRound6(maxVal),
 		ConvexFraction:  tcrvRound6(float64(convexCount) / float64(n)),
 		ConcaveFraction: tcrvRound6(float64(concaveCount) / float64(n)),
+		MultiScale:      cfg.multiScale,
+		Blur:            cfg.blur,
+		Invert:          cfg.invert,
 	}
 	return out, report, nil
 }
@@ -285,6 +304,9 @@ func tcrvResolveOptions(opts TexCurvOptions) (tcrvResolved, error) {
 	if !opts.TileableSet {
 		tileable = true
 	}
+	if math.IsNaN(opts.Blur) || math.IsInf(opts.Blur, 0) || opts.Blur < 0 {
+		return tcrvResolved{}, fmt.Errorf("media: blur must be >= 0, got %v", opts.Blur)
+	}
 
 	return tcrvResolved{
 		inputMode:  inputMode,
@@ -294,13 +316,16 @@ func tcrvResolveOptions(opts TexCurvOptions) (tcrvResolved, error) {
 		contrast:   contrast,
 		directX:    opts.DirectX,
 		tileable:   tileable,
+		multiScale: opts.MultiScale,
+		blur:       opts.Blur,
+		invert:     opts.Invert,
 	}, nil
 }
 
 // tcrvCurvatureFromHeight computes multi-scale Difference-of-Gaussians /
 // Laplacian mean curvature (h(x,y) - boxBlur(h, r)) from Rec.709 luminance.
 // Convex ridges and peaks yield positive values; concave crevices yield negative values.
-func tcrvCurvatureFromHeight(in *image.NRGBA, w, h, radius int, tileable bool) []float64 {
+func tcrvCurvatureFromHeight(in *image.NRGBA, w, h, radius int, multiScale, tileable bool) []float64 {
 	n := w * h
 	heights := make([]float64, n)
 	for y := range h {
@@ -315,8 +340,22 @@ func tcrvCurvatureFromHeight(in *image.NRGBA, w, h, radius int, tileable bool) [
 		}
 	}
 
-	blurCoarse := tcrvBoxBlur(heights, w, h, radius, tileable)
 	out := make([]float64, n)
+	if multiScale {
+		scales := tcrvScales(radius)
+		for _, r := range scales {
+			blur := tcrvBoxBlur(heights, w, h, r, tileable)
+			for i := range n {
+				out[i] += heights[i] - blur[i]
+			}
+		}
+		inv := 1.0 / float64(len(scales))
+		for i := range n {
+			out[i] *= inv
+		}
+		return out
+	}
+	blurCoarse := tcrvBoxBlur(heights, w, h, radius, tileable)
 	if radius <= 1 {
 		for i := range n {
 			out[i] = heights[i] - blurCoarse[i]
@@ -369,7 +408,7 @@ func tcrvBoxBlur(src []float64, w, h, radius int, tileable bool) []float64 {
 // (dNx/dx + dNy/dy in OpenGL +Y-up tangent space, i.e. -(dNx/dx_neg + dNy/dy_img))
 // where convex domes/ridges are positive and concave pits/grooves are negative.
 // Setting directX flips the green channel for DirectX (-Y-up) normal maps.
-func tcrvCurvatureFromNormal(in *image.NRGBA, w, h, radius int, directX, tileable bool) []float64 {
+func tcrvCurvatureFromNormal(in *image.NRGBA, w, h, radius int, multiScale, directX, tileable bool) []float64 {
 	n := w * h
 	nxBuf := make([]float64, n)
 	nyBuf := make([]float64, n)
@@ -387,6 +426,21 @@ func tcrvCurvatureFromNormal(in *image.NRGBA, w, h, radius int, directX, tileabl
 		}
 	}
 
+	if multiScale {
+		scales := tcrvScales(radius)
+		out := make([]float64, n)
+		for _, r := range scales {
+			div := tcrvNormalDivergence(nxBuf, nyBuf, w, h, r, tileable)
+			for i := range n {
+				out[i] += div[i]
+			}
+		}
+		inv := 1.0 / float64(len(scales))
+		for i := range n {
+			out[i] *= inv
+		}
+		return out
+	}
 	coarse := tcrvNormalDivergence(nxBuf, nyBuf, w, h, radius, tileable)
 	if radius <= 1 {
 		return coarse
@@ -417,6 +471,15 @@ func tcrvNormalDivergence(nxBuf, nyBuf []float64, w, h, step int, tileable bool)
 		}
 	}
 	return out
+}
+
+// tcrvScales are the dyadic sampling scales 1, 2, 4, ... up to radius.
+func tcrvScales(radius int) []int {
+	var scales []int
+	for r := 1; r <= radius; r *= 2 {
+		scales = append(scales, r)
+	}
+	return scales
 }
 
 func tcrvCoord(i, n int, tileable bool) int {

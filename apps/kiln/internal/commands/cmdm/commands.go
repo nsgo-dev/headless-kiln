@@ -15,7 +15,6 @@ var Commands = []*clikit.Command{
 	MechCommand,
 	MergesetCommand,
 	MineCommand,
-	MipchainCommand,
 	ModularCommand,
 	MonasteryCommand,
 	MovelistCommand,

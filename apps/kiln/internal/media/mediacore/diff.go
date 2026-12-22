@@ -84,15 +84,7 @@ func CompareImages(a, b image.Image, threshold int, makeVisual bool) (*DiffMetri
 			if makeVisual {
 				imgA.SetRGBA(x, y, ca)
 				imgB.SetRGBA(x, y, cb)
-				if changed {
-					// 4x amplified bright magenta-red heatmap so subtle differences stand out clearly.
-					amp := min(255, pMax*4+64)
-					diffVis.SetRGBA(x, y, color.RGBA{R: uint8(amp), G: uint8(min(255, pMax)), B: uint8(min(255, amp/2)), A: 255})
-				} else {
-					// Dimmed grayscale context from image B.
-					luma := uint8((uint32(cb.R)*77 + uint32(cb.G)*150 + uint32(cb.B)*29) >> 10)
-					diffVis.SetRGBA(x, y, color.RGBA{R: luma, G: luma, B: luma, A: 255})
-				}
+				diffVis.SetRGBA(x, y, diffPanelPixel(changed, pMax, cb))
 			}
 		}
 	}
@@ -118,16 +110,7 @@ func CompareImages(a, b image.Image, threshold int, makeVisual bool) (*DiffMetri
 	if diffPixels > 0 {
 		m.DiffBBox = []int{minX, minY, maxX - minX + 1, maxY - minY + 1}
 		if makeVisual {
-			// Draw a 1 px cyan bounding box around changed pixels on the DIFF panel.
-			boxCol := color.RGBA{R: 0, G: 229, B: 255, A: 255}
-			for x := minX; x <= maxX; x++ {
-				diffVis.SetRGBA(x, minY, boxCol)
-				diffVis.SetRGBA(x, maxY, boxCol)
-			}
-			for y := minY; y <= maxY; y++ {
-				diffVis.SetRGBA(minX, y, boxCol)
-				diffVis.SetRGBA(maxX, y, boxCol)
-			}
+			drawDiffBBox(diffVis, minX, minY, maxX, maxY)
 		}
 	}
 	var visual *image.RGBA
@@ -135,6 +118,29 @@ func CompareImages(a, b image.Image, threshold int, makeVisual bool) (*DiffMetri
 		visual = LabeledSheet([]*image.RGBA{imgA, imgB, diffVis}, []string{"A", "B", "DIFF"}, 3)
 	}
 	return m, visual, nil
+}
+
+// diffPanelPixel colours one pixel of the DIFF panel: a changed pixel in a 4x amplified magenta-red heat scaled by its largest channel difference pMax, so subtle differences stand out, and an unchanged one in the dimmed grayscale of image B for context.
+func diffPanelPixel(changed bool, pMax int, cb color.RGBA) color.RGBA {
+	if changed {
+		amp := min(255, pMax*4+64)
+		return color.RGBA{R: uint8(amp), G: uint8(min(255, pMax)), B: uint8(min(255, amp/2)), A: 255}
+	}
+	luma := uint8((uint32(cb.R)*77 + uint32(cb.G)*150 + uint32(cb.B)*29) >> 10)
+	return color.RGBA{R: luma, G: luma, B: luma, A: 255}
+}
+
+// drawDiffBBox draws a 1 px cyan box on the DIFF panel around the changed pixels, which span minX..maxX and minY..maxY inclusive.
+func drawDiffBBox(img *image.RGBA, minX, minY, maxX, maxY int) {
+	boxCol := color.RGBA{R: 0, G: 229, B: 255, A: 255}
+	for x := minX; x <= maxX; x++ {
+		img.SetRGBA(x, minY, boxCol)
+		img.SetRGBA(x, maxY, boxCol)
+	}
+	for y := minY; y <= maxY; y++ {
+		img.SetRGBA(minX, y, boxCol)
+		img.SetRGBA(maxX, y, boxCol)
+	}
 }
 
 func toRGBA8(c color.Color) color.RGBA {

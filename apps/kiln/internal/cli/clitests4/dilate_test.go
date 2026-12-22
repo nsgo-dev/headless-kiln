@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"image"
 	"image/color"
+	"image/jpeg"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -133,5 +135,58 @@ func TestDilateCLIUsageErrors(t *testing.T) {
 		if code := cliassetgraph.Run(args, nil, &stdout, &stderr); code != clicore.ExitUsage {
 			t.Fatalf("args %v: got exit %d, want ExitUsage (%d); stderr=%s", args, code, clicore.ExitUsage, stderr.String())
 		}
+	}
+}
+
+// TestDilateCLITexpadAndTexbleedJobs covers what kiln texpad and texbleed did, which dilate took over: -alpha-threshold picks the gutter, -wrap pads across the opposite edge as their -wrap and -tile did, -margin bounds the passes, and the input may be a JPEG.
+func TestDilateCLITexpadAndTexbleedJobs(t *testing.T) {
+	dir := t.TempDir()
+	in := filepath.Join(dir, "edge.png")
+	src := image.NewNRGBA(image.Rect(0, 0, 8, 4))
+	for y := range 4 {
+		src.SetNRGBA(0, y, color.NRGBA{R: 200, G: 40, B: 10, A: 255})
+		src.SetNRGBA(1, y, color.NRGBA{R: 9, G: 9, B: 9, A: 5})
+	}
+	clitest3.WriteTestNRGBA(t, in, src)
+
+	for _, wrap := range []bool{false, true} {
+		out := filepath.Join(dir, "out.png")
+		args := []string{"dilate", in, "-alpha-threshold", "10", "-margin", "1", "-o", out}
+		if wrap {
+			args = append(args, "-wrap")
+		}
+		var stdout, stderr bytes.Buffer
+		if code := cliassetgraph.Run(args, nil, &stdout, &stderr); code != clicore.ExitOK {
+			t.Fatalf("%v: exit %d, stderr=%s", args, code, stderr.String())
+		}
+		got := clitest3.ReadTestNRGBA(t, out)
+		want := color.NRGBA{R: 200, G: 40, B: 10, A: 5}
+		if p := got.NRGBAAt(1, 2); p != want {
+			t.Fatalf("wrap=%t: gutter pixel below the threshold = %+v, want %+v with its alpha kept", wrap, p, want)
+		}
+		if p := got.NRGBAAt(2, 2); p.R != 0 {
+			t.Fatalf("wrap=%t: pixel beyond -margin 1 was filled: %+v", wrap, p)
+		}
+		if p := got.NRGBAAt(7, 2); (p.R == 200) != wrap {
+			t.Fatalf("wrap=%t: pixel across the left edge = %+v", wrap, p)
+		}
+	}
+
+	jpg := filepath.Join(dir, "photo.jpg")
+	f, err := os.Create(jpg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := jpeg.Encode(f, clitest3.SolidNRGBA(8, 8, color.NRGBA{R: 120, G: 120, B: 120, A: 255}), nil); err != nil {
+		t.Fatal(err)
+	}
+	f.Close()
+	out := filepath.Join(dir, "photo.png")
+	var stdout, stderr bytes.Buffer
+	if code := cliassetgraph.Run([]string{"dilate", jpg, "-json", "-o", out}, nil, &stdout, &stderr); code != clicore.ExitOK {
+		t.Fatalf("dilate of a JPEG: exit %d, stderr=%s", code, stderr.String())
+	}
+	if got := clitest3.ReadTestNRGBA(t, out); got.Bounds().Dx() != 8 || got.NRGBAAt(4, 4).A != 255 {
+		t.Fatalf("dilate of a JPEG wrote %v", got.Bounds())
 	}
 }

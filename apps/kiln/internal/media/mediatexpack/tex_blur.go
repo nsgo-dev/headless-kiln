@@ -1,6 +1,7 @@
 package mediatexpack
 
 import (
+	"errors"
 	"fmt"
 	"image"
 	"image/jpeg"
@@ -23,6 +24,14 @@ const (
 	TexBlurBilateral   TexBlurMode = "bilateral"
 	TexBlurDirectional TexBlurMode = "directional"
 	TexBlurUnsharp     TexBlurMode = "unsharp"
+	// TexBlurZoom averages samples along the line to (CenterX, CenterY), a radial zoom blur.
+	TexBlurZoom TexBlurMode = "zoom"
+	// TexBlurSpin averages samples along the arc of AngleDeg around (CenterX, CenterY), a rotational blur.
+	TexBlurSpin TexBlurMode = "spin"
+	// TexBlurHighPass writes the detail layer 0.5 + Amount*(image - Gaussian blur) instead of adding it to the image.
+	TexBlurHighPass TexBlurMode = "highpass"
+	// TexBlurLaplacian sharpens with the 3x3 Laplacian: the image plus Amount times its difference from the mean of its 8 neighbours.
+	TexBlurLaplacian TexBlurMode = "laplacian"
 )
 
 // ListTexBlurModes returns all supported texture blur modes in deterministic order.
@@ -33,7 +42,16 @@ func ListTexBlurModes() []TexBlurMode {
 		TexBlurBilateral,
 		TexBlurDirectional,
 		TexBlurUnsharp,
+		TexBlurZoom,
+		TexBlurSpin,
+		TexBlurHighPass,
+		TexBlurLaplacian,
 	}
+}
+
+// TexBlurIsSharpen reports whether mode sharpens or extracts detail (unsharp, highpass, laplacian) rather than blurring.
+func TexBlurIsSharpen(mode TexBlurMode) bool {
+	return mode == TexBlurUnsharp || mode == TexBlurHighPass || mode == TexBlurLaplacian
 }
 
 // ParseTexBlurMode parses a texture blur mode name.
@@ -44,12 +62,23 @@ func ParseTexBlurMode(s string) (TexBlurMode, error) {
 		TexBlurBox,
 		TexBlurBilateral,
 		TexBlurDirectional,
-		TexBlurUnsharp:
+		TexBlurUnsharp,
+		TexBlurZoom,
+		TexBlurSpin,
+		TexBlurHighPass,
+		TexBlurLaplacian:
 		return mode, nil
 	default:
-		return "", fmt.Errorf("unknown mode %q (want gaussian, box, bilateral, directional or unsharp)", s)
+		return "", fmt.Errorf("unknown mode %q (want gaussian, box, bilateral, directional, zoom, spin, unsharp, highpass or laplacian)", s)
 	}
 }
+
+// Limits of TexBlurOptions shared with the kiln texblur flags.
+const (
+	TexBlurMaxAmount     = 100.0
+	TexBlurMaxIterations = 8
+	TexBlurMaxSamples    = 128
+)
 
 // TexBlurOptions configures BlurTextureImage and BlurTextureFile.
 // Use DefaultTexBlurOptions when overriding fields to zero (such as Amount: 0 or
@@ -68,6 +97,23 @@ type TexBlurOptions struct {
 	Tile             bool
 	PreserveAlpha    bool
 	PreserveAlphaSet bool
+	// SigmaSpace is the spatial sigma of the bilateral mode in pixels, with Radius the half-width of its window; 0 uses Radius as the sigma and twice it as the window.
+	SigmaSpace float64
+	// Iterations repeats a blur mode (not a sharpening one) this many times; 0 runs it once.
+	Iterations int
+	// Samples is the tap count of the directional, zoom and spin modes (2..128); 0 uses 2*ceil(Radius)+1 for directional and 16 for zoom and spin.
+	Samples int
+	// Strength is the zoom mode's blur length as a fraction of the distance to the centre, in (0, 1]; 0 without StrengthSet uses 0.15.
+	Strength    float64
+	StrengthSet bool
+	// CenterX and CenterY are the normalized origin of the zoom and spin modes; without CenterSet both are 0.5.
+	CenterX   float64
+	CenterY   float64
+	CenterSet bool
+	// Premultiply filters a blur mode in premultiplied alpha, so transparent pixels do not bleed their colour into opaque ones.
+	Premultiply bool
+	// LumaOnly sharpens luminance alone and keeps each pixel's chroma, in the unsharp, highpass and laplacian modes.
+	LumaOnly bool
 }
 
 // DefaultTexBlurOptions returns blur options with all defaults explicitly set.
@@ -99,6 +145,14 @@ type TexBlurReport struct {
 	Tile           bool    `json:"tile"`
 	MeanLumaBefore float64 `json:"meanLumaBefore"`
 	MeanLumaAfter  float64 `json:"meanLumaAfter"`
+	// The fields below appear only when their option applies and differs from the default.
+	SigmaSpace    float64   `json:"sigmaSpace,omitempty"`
+	Iterations    int       `json:"iterations,omitempty"`
+	Samples       int       `json:"samples,omitempty"`
+	Strength      float64   `json:"strength,omitempty"`
+	Center        []float64 `json:"center,omitempty"`
+	Premultiplied bool      `json:"premultiplied,omitempty"`
+	LumaOnly      bool      `json:"lumaOnly,omitempty"`
 }
 
 type tblrResolved struct {
@@ -110,6 +164,14 @@ type tblrResolved struct {
 	threshold     float64
 	tile          bool
 	preserveAlpha bool
+	sigmaSpace    float64
+	iterations    int
+	samples       int
+	strength      float64
+	centerX       float64
+	centerY       float64
+	premultiply   bool
+	lumaOnly      bool
 }
 
 // BlurTextureImage applies deterministic CPU texture blurring or unsharp mask
@@ -151,19 +213,19 @@ func BlurTextureImage(src image.Image, opts TexBlurOptions) (*image.NRGBA, TexBl
 	}
 
 	var filtered []float64
-	switch cfg.mode {
-	case TexBlurGaussian:
-		filtered = tblrGaussian(buf, w, h, cfg.radius, cfg.tile)
-	case TexBlurBox:
-		filtered = tblrBox(buf, w, h, cfg.radius, cfg.tile)
-	case TexBlurBilateral:
-		filtered = tblrBilateral(buf, w, h, cfg.radius, cfg.sigmaColor, cfg.tile)
-	case TexBlurDirectional:
-		filtered = tblrDirectional(buf, w, h, cfg.radius, cfg.angleDeg, cfg.tile)
-	case TexBlurUnsharp:
-		filtered = tblrUnsharp(buf, w, h, cfg.radius, cfg.amount, cfg.threshold, cfg.tile, cfg.preserveAlpha)
-	default:
-		return nil, TexBlurReport{}, fmt.Errorf("media: unsupported blur mode %q", cfg.mode)
+	if TexBlurIsSharpen(cfg.mode) {
+		filtered = tblrSharpen(buf, w, h, cfg)
+	} else {
+		filtered = buf
+		if cfg.premultiply {
+			filtered = tblrPremultiply(buf)
+		}
+		for range cfg.iterations {
+			filtered = tblrBlurPass(filtered, w, h, cfg)
+		}
+		if cfg.premultiply {
+			tblrUnpremultiply(filtered)
+		}
 	}
 
 	out := image.NewNRGBA(image.Rect(0, 0, w, h))
@@ -199,6 +261,21 @@ func BlurTextureImage(src image.Image, opts TexBlurOptions) (*image.NRGBA, TexBl
 		Tile:           cfg.tile,
 		MeanLumaBefore: sumLumaBefore / n,
 		MeanLumaAfter:  sumLumaAfter / n,
+		SigmaSpace:     cfg.sigmaSpace,
+		Premultiplied:  cfg.premultiply,
+		LumaOnly:       cfg.lumaOnly,
+	}
+	if cfg.iterations > 1 {
+		report.Iterations = cfg.iterations
+	}
+	if cfg.mode == TexBlurZoom || cfg.mode == TexBlurSpin {
+		report.Samples = cfg.samples
+		report.Center = []float64{cfg.centerX, cfg.centerY}
+	} else if cfg.mode == TexBlurDirectional {
+		report.Samples = cfg.samples
+	}
+	if cfg.mode == TexBlurZoom {
+		report.Strength = cfg.strength
 	}
 	return out, report, nil
 }
@@ -260,6 +337,14 @@ func BlurTextureFile(inPath, outPath string, opts TexBlurOptions) (TexBlurReport
 	return report, nil
 }
 
+// CheckTexBlurOptions reports the first option BlurTextureImage would reject, without the "media: " prefix, so a command can report it as a usage error.
+func CheckTexBlurOptions(opts TexBlurOptions) error {
+	if _, err := tblrResolveOptions(opts); err != nil {
+		return errors.New(strings.TrimPrefix(err.Error(), "media: "))
+	}
+	return nil
+}
+
 func tblrResolveOptions(opts TexBlurOptions) (tblrResolved, error) {
 	mode := opts.Mode
 	if strings.TrimSpace(string(mode)) == "" {
@@ -296,7 +381,7 @@ func tblrResolveOptions(opts TexBlurOptions) (tblrResolved, error) {
 	if !opts.AmountSet && amount == 0 {
 		amount = 1.0
 	}
-	if err := tblrCheckRange("amount", amount, 0.0, 5.0); err != nil {
+	if err := tblrCheckRange("amount", amount, 0.0, TexBlurMaxAmount); err != nil {
 		return tblrResolved{}, err
 	}
 
@@ -309,15 +394,84 @@ func tblrResolveOptions(opts TexBlurOptions) (tblrResolved, error) {
 		preserveAlpha = true
 	}
 
+	blur := !TexBlurIsSharpen(mode)
+	iterations := opts.Iterations
+	if iterations == 0 {
+		iterations = 1
+	}
+	if iterations < 1 || iterations > TexBlurMaxIterations {
+		return tblrResolved{}, fmt.Errorf("media: iterations must be between 1 and %d, got %d", TexBlurMaxIterations, iterations)
+	}
+	if iterations > 1 && !blur {
+		return tblrResolved{}, fmt.Errorf("media: iterations repeat a blur mode, not %s", mode)
+	}
+
+	if opts.SigmaSpace != 0 {
+		if err := tblrCheckRange("sigma-space", opts.SigmaSpace, 0.1, 64.0); err != nil {
+			return tblrResolved{}, err
+		}
+		if mode != TexBlurBilateral {
+			return tblrResolved{}, fmt.Errorf("media: sigma-space applies to the bilateral mode, not %s", mode)
+		}
+	}
+
+	samples := opts.Samples
+	if samples != 0 {
+		if samples < 2 || samples > TexBlurMaxSamples {
+			return tblrResolved{}, fmt.Errorf("media: samples must be between 2 and %d, got %d", TexBlurMaxSamples, samples)
+		}
+		if mode != TexBlurDirectional && mode != TexBlurZoom && mode != TexBlurSpin {
+			return tblrResolved{}, fmt.Errorf("media: samples applies to the directional, zoom and spin modes, not %s", mode)
+		}
+	} else if mode == TexBlurZoom || mode == TexBlurSpin {
+		samples = 16
+	}
+
+	strength := opts.Strength
+	if !opts.StrengthSet && strength == 0 {
+		strength = 0.15
+	}
+	if mode == TexBlurZoom && (math.IsNaN(strength) || strength <= 0 || strength > 1) {
+		return tblrResolved{}, fmt.Errorf("media: strength must be in (0, 1] for the zoom mode, got %v", strength)
+	}
+
+	centerX, centerY := 0.5, 0.5
+	if opts.CenterSet {
+		centerX, centerY = opts.CenterX, opts.CenterY
+	}
+	if math.IsNaN(centerX) || math.IsInf(centerX, 0) || math.IsNaN(centerY) || math.IsInf(centerY, 0) {
+		return tblrResolved{}, fmt.Errorf("media: center must be finite, got %v,%v", centerX, centerY)
+	}
+
+	angle := opts.AngleDeg
+	if mode == TexBlurSpin && angle == 0 {
+		angle = 15
+	}
+
+	if opts.Premultiply && !blur {
+		return tblrResolved{}, fmt.Errorf("media: premultiply applies to the blur modes, not %s", mode)
+	}
+	if opts.LumaOnly && blur {
+		return tblrResolved{}, fmt.Errorf("media: luma-only applies to the unsharp, highpass and laplacian modes, not %s", mode)
+	}
+
 	return tblrResolved{
 		mode:          mode,
 		radius:        radius,
 		sigmaColor:    sigmaColor,
-		angleDeg:      opts.AngleDeg,
+		angleDeg:      angle,
 		amount:        amount,
 		threshold:     opts.Threshold,
 		tile:          opts.Tile,
 		preserveAlpha: preserveAlpha,
+		sigmaSpace:    opts.SigmaSpace,
+		iterations:    iterations,
+		samples:       samples,
+		strength:      strength,
+		centerX:       centerX,
+		centerY:       centerY,
+		premultiply:   opts.Premultiply,
+		lumaOnly:      opts.LumaOnly,
 	}, nil
 }
 
@@ -439,12 +593,18 @@ func tblrBox(src []float64, w, h int, radius float64, tile bool) []float64 {
 	return tblrConvolveSeparable(src, w, h, kernel, tile)
 }
 
-func tblrBilateral(src []float64, w, h int, radius, sigmaColor float64, tile bool) []float64 {
-	half := int(math.Ceil(2.0 * radius))
+// tblrBilateral filters with a spatial Gaussian of sigmaSpace over a disc of radius pixels, or, when sigmaSpace is 0, of sigma radius over a disc of twice it.
+func tblrBilateral(src []float64, w, h int, radius, sigmaSpace, sigmaColor float64, tile bool) []float64 {
+	sigma := sigmaSpace
+	half := int(math.Ceil(radius))
+	if sigmaSpace == 0 {
+		sigma = radius
+		half = int(math.Ceil(2.0 * radius))
+	}
 	if half < 1 {
 		half = 1
 	}
-	inv2s2 := 1.0 / (2.0 * radius * radius)
+	inv2s2 := 1.0 / (2.0 * sigma * sigma)
 	inv2c2 := 1.0 / (2.0 * sigmaColor * sigmaColor)
 	r2Max := half * half
 
@@ -531,18 +691,26 @@ func tblrSampleBilinear(src []float64, w, h int, fx, fy float64, tile bool) (r, 
 	return r, g, b, a
 }
 
-func tblrDirectional(src []float64, w, h int, radius, angleDeg float64, tile bool) []float64 {
+// tblrDirectional averages taps along angleDeg from -radius to +radius: samples evenly spaced taps, or one per pixel step when samples is 0.
+func tblrDirectional(src []float64, w, h int, radius, angleDeg float64, samples int, tile bool) []float64 {
 	rad := angleDeg * math.Pi / 180.0
 	dx := math.Cos(rad)
 	dy := math.Sin(rad)
 
-	steps := int(math.Ceil(radius))
-	if steps < 1 {
-		steps = 1
+	var offsets []float64
+	if samples > 0 {
+		offsets = make([]float64, samples)
+		for s := range samples {
+			offsets[s] = (2*float64(s)/float64(samples-1) - 1) * radius
+		}
+	} else {
+		steps := max(int(math.Ceil(radius)), 1)
+		stepScale := radius / float64(steps)
+		for s := -steps; s <= steps; s++ {
+			offsets = append(offsets, float64(s)*stepScale)
+		}
 	}
-	count := float64(2*steps + 1)
-	invCount := 1.0 / count
-	stepScale := radius / float64(steps)
+	invCount := 1.0 / float64(len(offsets))
 
 	dst := make([]float64, w*h*4)
 	for y := range h {
@@ -551,8 +719,7 @@ func tblrDirectional(src []float64, w, h int, radius, angleDeg float64, tile boo
 		for x := range w {
 			fx := float64(x)
 			var sr, sg, sb, sa float64
-			for s := -steps; s <= steps; s++ {
-				t := float64(s) * stepScale
+			for _, t := range offsets {
 				r, g, b, a := tblrSampleBilinear(src, w, h, fx+t*dx, fy+t*dy, tile)
 				sr += r
 				sg += g
@@ -569,26 +736,183 @@ func tblrDirectional(src []float64, w, h int, radius, angleDeg float64, tile boo
 	return dst
 }
 
-func tblrUnsharp(src []float64, w, h int, radius, amount, threshold float64, tile, preserveAlpha bool) []float64 {
-	blurred := tblrGaussian(src, w, h, radius, tile)
+// tblrBlurPass runs one pass of a blur mode.
+func tblrBlurPass(src []float64, w, h int, cfg tblrResolved) []float64 {
+	switch cfg.mode {
+	case TexBlurBox:
+		return tblrBox(src, w, h, cfg.radius, cfg.tile)
+	case TexBlurBilateral:
+		return tblrBilateral(src, w, h, cfg.radius, cfg.sigmaSpace, cfg.sigmaColor, cfg.tile)
+	case TexBlurDirectional:
+		return tblrDirectional(src, w, h, cfg.radius, cfg.angleDeg, cfg.samples, cfg.tile)
+	case TexBlurZoom:
+		return tblrZoom(src, w, h, cfg)
+	case TexBlurSpin:
+		return tblrSpin(src, w, h, cfg)
+	default:
+		return tblrGaussian(src, w, h, cfg.radius, cfg.tile)
+	}
+}
+
+// tblrZoom averages cfg.samples taps on the line from each pixel towards the centre, covering cfg.strength of the distance.
+func tblrZoom(src []float64, w, h int, cfg tblrResolved) []float64 {
+	cx := cfg.centerX * float64(w-1)
+	cy := cfg.centerY * float64(h-1)
+	scales := make([]float64, cfg.samples)
+	for s := range cfg.samples {
+		scales[s] = 1.0 - cfg.strength*(float64(s)/float64(cfg.samples-1))
+	}
+	return tblrRadialTaps(src, w, h, cfg.tile, func(x, y float64, emit func(sx, sy float64)) {
+		vx, vy := x-cx, y-cy
+		for _, sc := range scales {
+			emit(cx+vx*sc, cy+vy*sc)
+		}
+	}, cfg.samples)
+}
+
+// tblrSpin averages cfg.samples taps on the arc of cfg.angleDeg degrees around the centre, centred on each pixel.
+func tblrSpin(src []float64, w, h int, cfg tblrResolved) []float64 {
+	cx := cfg.centerX * float64(w-1)
+	cy := cfg.centerY * float64(h-1)
+	arc := cfg.angleDeg * math.Pi / 180.0
+	cosT := make([]float64, cfg.samples)
+	sinT := make([]float64, cfg.samples)
+	for s := range cfg.samples {
+		theta := (float64(s)/float64(cfg.samples-1) - 0.5) * arc
+		cosT[s], sinT[s] = math.Cos(theta), math.Sin(theta)
+	}
+	return tblrRadialTaps(src, w, h, cfg.tile, func(x, y float64, emit func(sx, sy float64)) {
+		vx, vy := x-cx, y-cy
+		for s := range cosT {
+			emit(cx+vx*cosT[s]-vy*sinT[s], cy+vx*sinT[s]+vy*cosT[s])
+		}
+	}, cfg.samples)
+}
+
+// tblrRadialTaps averages, for each pixel, the bilinear samples that taps emits.
+func tblrRadialTaps(src []float64, w, h int, tile bool, taps func(x, y float64, emit func(sx, sy float64)), count int) []float64 {
+	inv := 1.0 / float64(count)
+	dst := make([]float64, w*h*4)
+	for y := range h {
+		for x := range w {
+			var sr, sg, sb, sa float64
+			taps(float64(x), float64(y), func(sx, sy float64) {
+				r, g, b, a := tblrSampleBilinear(src, w, h, sx, sy, tile)
+				sr += r
+				sg += g
+				sb += b
+				sa += a
+			})
+			o := (y*w + x) * 4
+			dst[o+0] = sr * inv
+			dst[o+1] = sg * inv
+			dst[o+2] = sb * inv
+			dst[o+3] = sa * inv
+		}
+	}
+	return dst
+}
+
+// tblrPremultiply returns a copy of src with colour multiplied by alpha.
+func tblrPremultiply(src []float64) []float64 {
+	dst := make([]float64, len(src))
+	for i := 0; i < len(src); i += 4 {
+		a := src[i+3]
+		dst[i+0] = src[i+0] * a
+		dst[i+1] = src[i+1] * a
+		dst[i+2] = src[i+2] * a
+		dst[i+3] = a
+	}
+	return dst
+}
+
+// tblrUnpremultiply divides colour by alpha in place, leaving fully transparent pixels black.
+func tblrUnpremultiply(buf []float64) {
+	for i := 0; i < len(buf); i += 4 {
+		a := Clamp01(buf[i+3])
+		if a > 1e-6 {
+			buf[i+0] = Clamp01(buf[i+0] / a)
+			buf[i+1] = Clamp01(buf[i+1] / a)
+			buf[i+2] = Clamp01(buf[i+2] / a)
+		} else {
+			buf[i+0], buf[i+1], buf[i+2] = 0, 0, 0
+		}
+		buf[i+3] = a
+	}
+}
+
+// tblrNeighborAvg8 returns the mean of each pixel's 8 neighbours.
+func tblrNeighborAvg8(src []float64, w, h int, tile bool) []float64 {
+	dst := make([]float64, w*h*4)
+	for y := range h {
+		for x := range w {
+			o := (y*w + x) * 4
+			for dy := -1; dy <= 1; dy++ {
+				for dx := -1; dx <= 1; dx++ {
+					if dx == 0 && dy == 0 {
+						continue
+					}
+					n := (tblrIndex(y+dy, h, tile)*w + tblrIndex(x+dx, w, tile)) * 4
+					for c := range 4 {
+						dst[o+c] += src[n+c] * 0.125
+					}
+				}
+			}
+		}
+	}
+	return dst
+}
+
+// tblrSharpen runs the unsharp, highpass and laplacian modes: the detail is the image minus a Gaussian blur of cfg.radius, or minus the mean of the 8 neighbours for laplacian, and it applies where the luma detail reaches cfg.threshold.
+func tblrSharpen(src []float64, w, h int, cfg tblrResolved) []float64 {
+	var ref []float64
+	if cfg.mode == TexBlurLaplacian {
+		ref = tblrNeighborAvg8(src, w, h, cfg.tile)
+	} else {
+		ref = tblrGaussian(src, w, h, cfg.radius, cfg.tile)
+	}
+	amount, threshold := cfg.amount, cfg.threshold
+	highPass := cfg.mode == TexBlurHighPass
 	dst := make([]float64, w*h*4)
 	for i := 0; i < len(src); i += 4 {
 		r, g, b, a := src[i+0], src[i+1], src[i+2], src[i+3]
-		br, bg, bb, ba := blurred[i+0], blurred[i+1], blurred[i+2], blurred[i+3]
-
-		lumaDiff := math.Abs(tblrLuma(r, g, b) - tblrLuma(br, bg, bb))
-		if lumaDiff >= threshold {
+		br, bg, bb, ba := ref[i+0], ref[i+1], ref[i+2], ref[i+3]
+		y0, yb := tblrLuma(r, g, b), tblrLuma(br, bg, bb)
+		apply := math.Abs(y0-yb) >= threshold
+		switch {
+		case highPass && cfg.lumaOnly:
+			d := 0.0
+			if apply {
+				d = y0 - yb
+			}
+			v := Clamp01(0.5 + amount*d)
+			dst[i+0], dst[i+1], dst[i+2] = v, v, v
+		case highPass:
+			var dr, dg, db float64
+			if apply {
+				dr, dg, db = r-br, g-bg, b-bb
+			}
+			dst[i+0] = Clamp01(0.5 + amount*dr)
+			dst[i+1] = Clamp01(0.5 + amount*dg)
+			dst[i+2] = Clamp01(0.5 + amount*db)
+		case !apply:
+			dst[i+0], dst[i+1], dst[i+2] = r, g, b
+		case cfg.lumaOnly:
+			y1 := Clamp01(y0 + amount*(y0-yb))
+			if y0 > 1e-6 {
+				scale := y1 / y0
+				dst[i+0] = Clamp01(r * scale)
+				dst[i+1] = Clamp01(g * scale)
+				dst[i+2] = Clamp01(b * scale)
+			} else {
+				dst[i+0], dst[i+1], dst[i+2] = y1, y1, y1
+			}
+		default:
 			dst[i+0] = Clamp01(r + amount*(r-br))
 			dst[i+1] = Clamp01(g + amount*(g-bg))
 			dst[i+2] = Clamp01(b + amount*(b-bb))
-		} else {
-			dst[i+0] = r
-			dst[i+1] = g
-			dst[i+2] = b
 		}
-		if preserveAlpha {
-			dst[i+3] = a
-		} else if math.Abs(a-ba) >= threshold {
+		if !cfg.preserveAlpha && !highPass && math.Abs(a-ba) >= threshold {
 			dst[i+3] = Clamp01(a + amount*(a-ba))
 		} else {
 			dst[i+3] = a

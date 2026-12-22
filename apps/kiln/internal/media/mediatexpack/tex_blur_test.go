@@ -33,8 +33,8 @@ func tblrTestVariance(img *image.NRGBA, x0, y0, x1, y1 int) float64 {
 
 func TestTexBlurModeParseAndList(t *testing.T) {
 	modes := ListTexBlurModes()
-	if len(modes) != 5 {
-		t.Fatalf("ListTexBlurModes len = %d, want 5", len(modes))
+	if len(modes) != 9 {
+		t.Fatalf("ListTexBlurModes len = %d, want 9", len(modes))
 	}
 	for _, m := range modes {
 		got, err := ParseTexBlurMode(" " + string(m) + " ")
@@ -391,7 +391,7 @@ func TestTexBlurValidationErrors(t *testing.T) {
 		{AngleDeg: math.NaN()},
 		{AngleDeg: math.Inf(1)},
 		{Amount: -0.1, AmountSet: true},
-		{Amount: 5.5, AmountSet: true},
+		{Amount: 100.5, AmountSet: true},
 		{Threshold: -0.1},
 		{Threshold: 1.2},
 	}

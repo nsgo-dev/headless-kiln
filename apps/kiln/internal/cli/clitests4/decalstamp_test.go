@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clidraw"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitexpack"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -154,10 +154,7 @@ func TestDecalStampCLICustomPNGAndBackfaceCutoff(t *testing.T) {
 		t.Fatalf("coveragePercent = %v, want > 0", doc.CoveragePercent)
 	}
 
-	gotImg, err := clitexpack.ReadPNGImage(outPNG)
-	if err != nil {
-		t.Fatalf("read output png: %v", err)
-	}
+	gotImg := clitest2.DecodePNGFile(t, outPNG)
 	fr, fg, fb, _ := gotImg.At(21, 32).RGBA()
 	if fr>>8 < 240 || fg>>8 > 15 || fb>>8 > 15 {
 		t.Fatalf("front face pixel = (%d,%d,%d), want red", fr>>8, fg>>8, fb>>8)
@@ -203,10 +200,7 @@ func TestDecalStampCLIPresetBulletHoleAndOutGLB(t *testing.T) {
 	}
 
 	for _, p := range []string{outPNG, outNorm, outORM} {
-		img, err := clitexpack.ReadPNGImage(p)
-		if err != nil {
-			t.Fatalf("read %s: %v", p, err)
-		}
+		img := clitest2.DecodePNGFile(t, p)
 		if img.Bounds().Dx() != 128 || img.Bounds().Dy() != 128 {
 			t.Fatalf("%s bounds = %v, want 128x128", p, img.Bounds())
 		}

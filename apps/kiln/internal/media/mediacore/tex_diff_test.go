@@ -8,6 +8,8 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -26,8 +28,8 @@ func tdifTestSolid(w, h int, c color.NRGBA) *image.NRGBA {
 
 func TestTexDiffVisualParseAndList(t *testing.T) {
 	visuals := ListTexDiffVisuals()
-	if len(visuals) != 4 {
-		t.Fatalf("ListTexDiffVisuals len = %d, want 4", len(visuals))
+	if len(visuals) != 5 {
+		t.Fatalf("ListTexDiffVisuals len = %d, want 5", len(visuals))
 	}
 	for _, v := range visuals {
 		got, err := ParseTexDiffVisual("  " + strings.ToUpper(string(v)) + " ")
@@ -43,6 +45,49 @@ func TestTexDiffVisualParseAndList(t *testing.T) {
 	}
 }
 
+// TestTexDiffPanel checks the labelled A | B | DIFF sheet: A and B copied, the DIFF panel in B's dimmed luma where nothing mismatches, heat where pixels do, and a cyan box around them.
+func TestTexDiffPanel(t *testing.T) {
+	w, h := 40, 30
+	a := tdifTestSolid(w, h, color.NRGBA{R: 100, G: 120, B: 140, A: 255})
+	b := tdifTestSolid(w, h, color.NRGBA{R: 100, G: 120, B: 140, A: 255})
+	for y := 20; y <= 24; y++ {
+		for x := 25; x <= 31; x++ {
+			b.SetNRGBA(x, y, color.NRGBA{R: 120, G: 130, B: 140, A: 255})
+		}
+	}
+	opts := DefaultTexDiffOptions()
+	opts.Visual = TexDiffVisualPanel
+	vis, rep, err := DiffTextureImages(a, b, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(rep.DiffBBox, []int{25, 20, 7, 5}) || rep.MismatchedPixels != 35 {
+		t.Fatalf("report = %+v", rep)
+	}
+	// Three panels with 2 px gaps.
+	if vis.Bounds().Dx() != 3*w+4 || vis.Bounds().Dy() != h {
+		t.Fatalf("panel bounds = %v", vis.Bounds())
+	}
+	diffX := 2 * (w + 2)
+	for _, tc := range []struct {
+		x, y int
+		want color.NRGBA
+	}{
+		{w - 1, h - 1, a.NRGBAAt(w-1, h-1)},
+		{w + 2 + 28, 22, b.NRGBAAt(28, 22)},
+		// Rec. 601 luma of (100, 120, 140) is 29.
+		{diffX + 10, h - 1, color.NRGBA{R: 29, G: 29, B: 29, A: 255}},
+		// A changed pixel inside the box: max channel difference 20, so R 4*20+64, G 20, B (4*20+64)/2.
+		{diffX + 28, 22, color.NRGBA{R: 144, G: 20, B: 72, A: 255}},
+		{diffX + 25, 20, color.NRGBA{R: 0, G: 229, B: 255, A: 255}},
+		{diffX + 31, 24, color.NRGBA{R: 0, G: 229, B: 255, A: 255}},
+	} {
+		if got := vis.NRGBAAt(tc.x, tc.y); got != tc.want {
+			t.Errorf("panel pixel (%d,%d) = %+v, want %+v", tc.x, tc.y, got, tc.want)
+		}
+	}
+}
+
 func TestTexDiffIdenticalImages(t *testing.T) {
 	a := tdifTestSolid(16, 12, color.NRGBA{R: 120, G: 80, B: 200, A: 255})
 	b := tdifTestSolid(16, 12, color.NRGBA{R: 120, G: 80, B: 200, A: 255})
@@ -53,6 +98,9 @@ func TestTexDiffIdenticalImages(t *testing.T) {
 	}
 	if !rep.Pass {
 		t.Fatalf("expected Pass=true for identical images: %+v", rep)
+	}
+	if rep.DiffBBox != nil {
+		t.Fatalf("identical images have DiffBBox %v, want none", rep.DiffBBox)
 	}
 	if rep.MAE != 0 || rep.RMSE != 0 || rep.PSNR != 99.99 {
 		t.Fatalf("expected MAE=0 RMSE=0 PSNR=99.99, got MAE=%v RMSE=%v PSNR=%v", rep.MAE, rep.RMSE, rep.PSNR)
@@ -165,13 +213,20 @@ func TestTexDiffAllVisualModesAndDeterminism(t *testing.T) {
 		if err != nil {
 			t.Fatalf("mode %s run 2: %v", mode, err)
 		}
-		if rep1 != rep2 || !bytes.Equal(vis1.Pix, vis2.Pix) {
+		if !reflect.DeepEqual(rep1, rep2) || !bytes.Equal(vis1.Pix, vis2.Pix) {
 			t.Fatalf("mode %s is not deterministic", mode)
 		}
 
 		wantW := w
-		if mode == TexDiffVisualSideBySide {
+		switch mode {
+		case TexDiffVisualSideBySide:
 			wantW = w * 3
+		case TexDiffVisualPanel:
+			// Three labelled panels with 2 px gaps.
+			wantW = w*3 + 4
+		}
+		if !slices.Equal(rep1.DiffBBox, []int{2, 3, 1, 1}) {
+			t.Fatalf("mode %s DiffBBox = %v, want [2 3 1 1]", mode, rep1.DiffBBox)
 		}
 		if vis1.Bounds().Dx() != wantW || vis1.Bounds().Dy() != h {
 			t.Fatalf("mode %s bounds = %v, want %dx%d", mode, vis1.Bounds(), wantW, h)

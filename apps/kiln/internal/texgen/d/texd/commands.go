@@ -17,7 +17,6 @@ var Commands = []*clikit.Command{
 	TexdiamondCommand,
 	TexdiffCommand,
 	TexdirtCommand,
-	TexditherCommand,
 	TexdotsCommand,
 	TexdryearthCommand,
 }

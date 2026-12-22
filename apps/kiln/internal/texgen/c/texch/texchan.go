@@ -31,6 +31,9 @@ func tchnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		alphaPath   string
 		premul      bool
 		unpremul    bool
+		exprs       [4]string
+		invert      string
+		linear      bool
 		out         string
 		asJSON      bool
 	)
@@ -41,6 +44,12 @@ func tchnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&alphaPath, "alpha", "", "grayscale/luminance mask `file` to inject into the output alpha channel (bilinearly resized if needed)")
 	fs.BoolVar(&premul, "premul", false, "premultiply output RGB channels by output alpha (excludes -unpremul)")
 	fs.BoolVar(&unpremul, "unpremul", false, "unpremultiply output RGB channels by output alpha (excludes -premul)")
+	fs.StringVar(&exprs[0], "r", "", "output R channel `expr` replacing its -swizzle token: a token, luma, avg, min or max of RGB, or a constant in [0,1], each optionally after a 1- or ! prefix that inverts it")
+	fs.StringVar(&exprs[1], "g", "", "output G channel `expr` replacing its -swizzle token (see -r)")
+	fs.StringVar(&exprs[2], "b", "", "output B channel `expr` replacing its -swizzle token (see -r)")
+	fs.StringVar(&exprs[3], "a", "", "output A channel `expr` replacing its -swizzle token (see -r)")
+	fs.StringVar(&invert, "invert", "", "output `channels` from r, g, b, a to invert after -swizzle and the channel expressions (e.g. g, rgb, rgba)")
+	fs.BoolVar(&linear, "linear", false, "invert values derived from RGB in linear space through the sRGB transfer curves, keeping perceived midtones; alpha and constants invert as stored")
 	fs.StringVar(&out, "o", "", "output PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -59,6 +68,17 @@ func tchnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-swizzle: %v", err)
 		}
 
+		for i, e := range exprs {
+			if strings.TrimSpace(e) == "" {
+				continue
+			}
+			if _, err := mediaexr.ParseTexChannelExpr(e); err != nil {
+				return clikit.Usagef("-%s: %v", "rgba"[i:i+1], err)
+			}
+		}
+		if _, err := mediaexr.ParseTexChannelInvert(invert); err != nil {
+			return clikit.Usagef("-invert: %v", err)
+		}
 		opts := mediaexr.TexChannelOptions{
 			Swizzle:       canonicalSwizzle,
 			FlipNormalY:   flipNormalY,
@@ -66,6 +86,9 @@ func tchnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			AlphaMaskPath: alphaPath,
 			Premultiply:   premul,
 			Unpremultiply: unpremul,
+			Exprs:         exprs,
+			Invert:        invert,
+			Linear:        linear,
 		}
 		rep, err := mediaexr.TransformTextureChannelsFile(args[0], out, opts)
 		if err != nil {
@@ -88,6 +111,12 @@ func tchnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 func tchnPrintSummary(w io.Writer, rep mediaexr.TexChannelReport) {
 	var extras []string
+	if rep.Channels != nil {
+		extras = append(extras, "channels="+strings.Join(rep.Channels, ","))
+	}
+	if rep.Linear {
+		extras = append(extras, "linear")
+	}
 	if rep.FlipNormalY {
 		extras = append(extras, "flip-normal-y")
 	}

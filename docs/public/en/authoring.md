@@ -115,7 +115,7 @@ kiln lineup -backdrop level-dusk.png hero.assembly.yaml enemy.glb -report sarif 
 
 ### Duplicate mesh commands
 
-Some mesh operations used to have two or more commands, often a plain name and a `mesh…` name such as `subdiv` and `meshsubdiv`. Each was merged into the command in the left column, which does the job of the commands beside it and, unlike most of them, reads any model or scene and writes every mesh format. A removed command fails, as a command, a `kiln help` topic or a pipeline or plan step, with the flags that do its job on the command that replaced it. Commands of one name and different subjects, such as the interior props of `bakery` and the shopfronts of `meshbakery`, were never duplicates, nor were generators: two generators of one subject, such as `stairs` and `meshstairs` or `terrain` and `meshterrain`, build different styles with different options, so neither does the job of the other. Image commands, such as `diff` and `texdiff`, which both compare two images, are outside this table.
+Some mesh and texture operations used to have two or more commands, often a plain name and a `mesh…` name such as `subdiv` and `meshsubdiv`, or a short and a long `tex…` name such as `texquant` and `texquantize`. Each was merged into the command in the left column, which does the job of the commands beside it; a mesh command there, unlike most of the ones it replaced, reads any model or scene and writes every mesh format. A removed command fails, as a command, a `kiln help` topic or a pipeline or plan step, with the flags that do its job on the command that replaced it. Commands of one name and different subjects, such as the interior props of `bakery` and the shopfronts of `meshbakery`, were never duplicates, nor were two generators of one subject that build different styles with different options, such as `stairs` and `meshstairs` or `terrain` and `meshterrain`, since neither does the job of the other.
 
 | Run | Instead of |
 | --- | --- |
@@ -164,6 +164,18 @@ Some mesh operations used to have two or more commands, often a plain name and a
 | `curve` | `meshpipe` |
 | `matswap` | `meshmatassign` |
 | `voxelize` | `meshvoxel` |
+| `texquant` | `texquantize`, `texposter` and `texdither` |
+| `splat` | `texsplat` and `texsplatmap` |
+| `texseam` | `texseamless` and `texwrap` |
+| `texrough` | `texroughness` |
+| `texvoronoi` | `texworley` |
+| `texdiff` | `diff` |
+| `texchan` | `texchannel` and `texinvert` |
+| `texcurv` | `texcurvature` |
+| `texflow` | `texflowmap` |
+| `texblur` | `texblur2d`, `texbilateral` and `texsharpen` |
+| `dilate` | `texpad` and `texbleed` |
+| `texmip` | `mipchain` |
 
 ## Scene files
 

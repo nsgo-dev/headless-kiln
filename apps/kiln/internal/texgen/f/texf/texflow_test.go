@@ -83,15 +83,15 @@ func TestTexFlowCLIUsageErrors(t *testing.T) {
 		{"texflow", "extra-arg", "-o", outPath},
 		{"texflow", "-mode", "unknown", "-o", outPath},
 		{"texflow", "-width", "8", "-o", outPath},
-		{"texflow", "-height", "4096", "-o", outPath},
+		{"texflow", "-height", "4097", "-o", outPath},
 		{"texflow", "-size", "not-a-size", "-o", outPath},
 		{"texflow", "-size", "8x8", "-o", outPath},
 		{"texflow", "-scale", "0", "-o", outPath},
 		{"texflow", "-scale", "100", "-o", outPath},
 		{"texflow", "-octaves", "0", "-o", outPath},
-		{"texflow", "-octaves", "7", "-o", outPath},
+		{"texflow", "-octaves", "9", "-o", outPath},
 		{"texflow", "-strength", "0", "-o", outPath},
-		{"texflow", "-strength", "-1", "-o", outPath},
+		{"texflow", "-strength", "-17", "-o", outPath},
 		{"texflow", "-turbulence", "-0.1", "-o", outPath},
 		{"texflow", "-spiral", "-1.5", "-o", outPath},
 		{"texflow", "-spiral", "1.5", "-o", outPath},
@@ -104,5 +104,45 @@ func TestTexFlowCLIUsageErrors(t *testing.T) {
 		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {
 			t.Fatalf("args %v: got exit %d, want ExitUsage (%d); stderr=%s", args, code, ExitUsage, stderr.String())
 		}
+	}
+}
+
+// TestTexFlowWavesAndReversedFlow covers what kiln texflowmap had before it was merged into texflow: the waves mode, a negative -strength that reverses the flow, eight octaves and the speed-free blue channel.
+func TestTexFlowWavesAndReversedFlow(t *testing.T) {
+	dir := t.TempDir()
+	run := func(name string, args ...string) (tflwResult, string) {
+		t.Helper()
+		out := filepath.Join(dir, name)
+		var stdout, stderr bytes.Buffer
+		if code := Run(append([]string{"texflow", "-size", "32", "-o", out, "-json"}, args...), nil, &stdout, &stderr); code != ExitOK {
+			t.Fatalf("texflow %v: exit %d, stderr=%s", args, code, stderr.String())
+		}
+		var doc tflwResult
+		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+			t.Fatal(err)
+		}
+		return doc, out
+	}
+
+	waves, wavesPath := run("waves.png", "-mode", "waves", "-blue-speed=false")
+	if waves.Mode != "waves" || waves.MeanSpeed <= 0.05 || waves.SeamMAE > 0.08 {
+		t.Fatalf("waves report = %+v", waves.TexFlowReport)
+	}
+	img := clikittest.ReadNRGBA(t, wavesPath)
+	for i := 2; i < len(img.Pix); i += 4 {
+		if img.Pix[i] != 128 {
+			t.Fatalf("-blue-speed=false wrote blue %d, want 128", img.Pix[i])
+		}
+	}
+
+	// River at angle 0 flows +X; a negative strength flows -X.
+	_, fwd := run("fwd.png", "-mode", "river", "-turbulence", "0")
+	_, back := run("back.png", "-mode", "river", "-turbulence", "0", "-strength", "-1")
+	if f, b := clikittest.ReadNRGBA(t, fwd).NRGBAAt(3, 3), clikittest.ReadNRGBA(t, back).NRGBAAt(3, 3); f.R != 255 || b.R != 0 || f.G != 128 || b.G != 128 {
+		t.Fatalf("river forward %+v, reversed %+v; want R 255 and 0 with G 128", f, b)
+	}
+
+	if doc, _ := run("oct8.png", "-octaves", "8"); doc.Octaves != 8 {
+		t.Fatalf("-octaves 8 report = %+v", doc.TexFlowReport)
 	}
 }

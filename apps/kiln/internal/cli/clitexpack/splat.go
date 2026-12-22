@@ -66,21 +66,23 @@ type SplatManifest struct {
 
 type SplatResult struct {
 	clicore.JSONResult
-	Mode         string                       `json:"mode"`
-	Biome        string                       `json:"biome"`
-	Width        int                          `json:"width"`
-	Height       int                          `json:"height"`
-	Contrast     float64                      `json:"contrast"`
-	Noise        float64                      `json:"noise,omitempty"`
-	Tiling       float64                      `json:"tiling,omitempty"`
-	Seed         int64                        `json:"seed"`
-	OutDir       string                       `json:"outDir"`
+	Mode     string  `json:"mode"`
+	Biome    string  `json:"biome"`
+	Width    int     `json:"width"`
+	Height   int     `json:"height"`
+	Contrast float64 `json:"contrast"`
+	Noise    float64 `json:"noise,omitempty"`
+	Tiling   float64 `json:"tiling,omitempty"`
+	Seed     int64   `json:"seed"`
+	// Wrap is set when -wrap sampled the heightmap across its borders.
+	Wrap         bool                         `json:"wrap,omitempty"`
+	OutDir       string                       `json:"outDir,omitempty"`
 	Splatmap     string                       `json:"splatmap,omitempty"`
 	Splatmap1    string                       `json:"splatmap1,omitempty"`
 	Albedo       string                       `json:"albedo,omitempty"`
 	Normal       string                       `json:"normal,omitempty"`
 	ORM          string                       `json:"orm,omitempty"`
-	ManifestFile string                       `json:"manifestFile"`
+	ManifestFile string                       `json:"manifestFile,omitempty"`
 	Maps         map[string]string            `json:"maps,omitempty"`
 	Layers       []splatLayerCoverage         `json:"layers"`
 	TerrainStats *splatTerrainStats           `json:"terrainStats,omitempty"`
@@ -106,6 +108,8 @@ func defineSplat(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 		normalStrength float64
 		seed           int64
 		outDir         string
+		outFile        string
+		wrap           bool
 		mapsSpec       string
 		asJSON         bool
 	)
@@ -129,20 +133,32 @@ func defineSplat(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 		fmt.Sprintf("procedural biome PBR tile resolution in `pixels` (%d-%d)", mediasprite.MinSplatLayerSize, mediasprite.MaxSplatLayerSize))
 	fs.Float64Var(&normalStrength, "normal-strength", mediasprite.DefaultSplatNormalStrength, "tangent-space normal slope `multiplier` (>= 0)")
 	fs.Int64Var(&seed, "seed", mediasprite.DefaultSplatSeed, "deterministic integer `seed` for edge breakup noise and procedural biome layers")
-	fs.StringVar(&outDir, "out-dir", "", "output `directory` for splatmap.png, splatmap1.png (5-8 layers), albedo.png, normal.png, orm.png and splat.json (required)")
+	fs.StringVar(&outDir, "out-dir", "", "output `directory` for splatmap.png, splatmap1.png (5-8 layers), albedo.png, normal.png, orm.png and splat.json (required unless -o)")
+	fs.StringVar(&outFile, "o", "", "write only the splatmap generated from -heightmap to this PNG `file`, without splat.json, instead of -out-dir; takes at most 4 layers and no baking")
+	fs.BoolVar(&wrap, "wrap", false, "sample -heightmap slope and concavity across its opposite borders, for a heightmap that tiles, instead of clamping at its edges")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
 		if len(args) != 0 {
 			return clicore.Usagef("splat takes no positional arguments, got %d", len(args))
 		}
-		if strings.TrimSpace(outDir) == "" {
-			return clicore.Usagef("splat needs -out-dir <dir>")
+		single := strings.TrimSpace(outFile) != ""
+		if single && strings.TrimSpace(outDir) != "" {
+			return clicore.Usagef("splat takes -o <splatmap.png> or -out-dir <dir>, not both")
+		}
+		if !single && strings.TrimSpace(outDir) == "" {
+			return clicore.Usagef("splat needs -out-dir <dir>, or -o <splatmap.png> for the splatmap alone")
 		}
 		hasHeightmap := strings.TrimSpace(heightmapPath) != ""
 		hasSplatmap := strings.TrimSpace(splatmapPath) != ""
 		if !hasHeightmap && !hasSplatmap {
 			return clicore.Usagef("splat needs -heightmap <height.png> and/or -splatmap <splatmap.png>")
+		}
+		if single && (hasSplatmap || !hasHeightmap || bakeComposite || strings.TrimSpace(layersSpec) != "") {
+			return clicore.Usagef("-o writes the splatmap generated from -heightmap alone; use -out-dir with -splatmap, -bake or -layers")
+		}
+		if wrap && !(hasHeightmap && !hasSplatmap) {
+			return clicore.Usagef("-wrap applies when generating a splatmap from -heightmap without -splatmap")
 		}
 		biome, err := mediasprite.ParseSplatBiome(biomeSpec)
 		if err != nil {
@@ -201,6 +217,9 @@ func defineSplat(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 		if hasSplatmap && len(splatPaths) > 2 {
 			return clicore.Usagef("-splatmap takes at most 2 comma-separated images, got %d", len(splatPaths))
 		}
+		if single && len(rules) > 4 {
+			return clicore.Usagef("-o writes one RGBA splatmap of at most 4 layers, but -rules has %d; use -out-dir for splatmap1.png", len(rules))
+		}
 		if hasHeightmap && !hasSplatmap && len(customLayers) > max(4, len(rules)) {
 			return clicore.Usagef("-layers lists %d layers but only %d have rules; add -rules entries for layers 5-%d", len(customLayers), max(4, len(rules)), len(customLayers))
 		}
@@ -244,8 +263,12 @@ func defineSplat(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			}
 		}
 
-		if err := os.MkdirAll(outDir, 0o755); err != nil {
-			return fmt.Errorf("create output directory %s: %w", outDir, err)
+		mkdir := outDir
+		if single {
+			mkdir = filepath.Dir(outFile)
+		}
+		if err := os.MkdirAll(mkdir, 0o755); err != nil {
+			return fmt.Errorf("create output directory %s: %w", mkdir, err)
 		}
 
 		doGenerate := hasHeightmap && !hasSplatmap
@@ -283,11 +306,15 @@ func defineSplat(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 				HeightScaleZ: heightScaleZ,
 				Seed:         seed,
 				Maps:         dataMaps,
+				Wrap:         wrap,
 			})
 			if err != nil {
 				return err
 			}
 			splatOutPath = filepath.Join(outDir, "splatmap.png")
+			if single {
+				splatOutPath = outFile
+			}
 			if err := mediaexr.WritePNG(splatOutPath, genRes.Splatmap); err != nil {
 				return err
 			}
@@ -402,16 +429,19 @@ func defineSplat(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			manifest.ORM = "orm.png"
 		}
 
-		manifestPath := filepath.Join(outDir, "splat.json")
-		var buf bytes.Buffer
-		enc := json.NewEncoder(&buf)
-		enc.SetIndent("", "  ")
-		enc.SetEscapeHTML(false)
-		if err := enc.Encode(manifest); err != nil {
-			return fmt.Errorf("encode splat.json: %w", err)
-		}
-		if err := mediaexr.WriteFile(manifestPath, buf.Bytes()); err != nil {
-			return err
+		var manifestPath string
+		if !single {
+			manifestPath = filepath.Join(outDir, "splat.json")
+			var buf bytes.Buffer
+			enc := json.NewEncoder(&buf)
+			enc.SetIndent("", "  ")
+			enc.SetEscapeHTML(false)
+			if err := enc.Encode(manifest); err != nil {
+				return fmt.Errorf("encode splat.json: %w", err)
+			}
+			if err := mediaexr.WriteFile(manifestPath, buf.Bytes()); err != nil {
+				return err
+			}
 		}
 
 		doc := SplatResult{
@@ -441,12 +471,21 @@ func defineSplat(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 		}
 		if doGenerate {
 			doc.Noise = noiseAmt
+			doc.Wrap = wrap
 		}
 		if doBake {
 			doc.Tiling = tiling
 		}
 
 		return a.FinishReport(asJSON, &doc, &doc.JSONResult, func(w io.Writer) {
+			if single {
+				fmt.Fprintf(w, "splat %s (%s, %dx%d px, contrast=%.2f) -> %s\n", mode, biome, width, height, contrast, outFile)
+				printTerrainHeightSource(w, heightSource)
+				for _, lc := range layerCov {
+					fmt.Fprintf(w, "  %s %-15s %.2f%%\n", lc.Channel, lc.Name, lc.CoveragePct)
+				}
+				return
+			}
 			var outs []string
 			if splatOutPath != "" {
 				outs = append(outs, "splatmap.png")
