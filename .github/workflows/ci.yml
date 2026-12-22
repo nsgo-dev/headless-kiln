@@ -1,6 +1,6 @@
 name: CI
 
-# Vets apps/kiln and runs its tests on macOS, Windows and Linux for every push to main, and on Linux for every pull request; the renders are pure Go on the CPU, so they need no GPU on the runners. A pull request adds the macOS and Windows legs only when .github/scripts/desktop-scope.sh finds a change that can behave differently there, because those legs take the organization's shared hosted runners (about 20, 5 of them macOS) from every other repository; they then vet and build everything but test only the changed packages (see the scope job).
+# Vets apps/kiln and apps/preview and runs their tests on macOS, Windows and Linux for every push to main, and on Linux for every pull request; the Linux leg also fails when either go.mod needs go mod tidy, and the lint job checks the changelog.d fragments and the workflows. The renders are pure Go on the CPU, so they need no GPU on the runners. A pull request adds the macOS and Windows legs only when .github/scripts/desktop-scope.sh finds a change that can behave differently there, because those legs take the organization's shared hosted runners (about 20, 5 of them macOS) from every other repository; they then vet and build everything but test only the changed packages (see the scope job).
 
 on:
   push:
@@ -19,6 +19,25 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Fast checks that need no build: a malformed changelog.d fragment would otherwise only fail the weekly Release run, after the pull request that added it merged.
+  lint:
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
+    runs-on: ${{ vars.NSGO_TEST_RUNNER && format('{0}--{1}', vars.NSGO_TEST_RUNNER, github.run_id) || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Changelog fragments
+        # The same parser the Release workflow runs; without tags it plans from v0.0.0, which does not matter here.
+        run: python3 .github/scripts/release-plan.py auto "" "$RUNNER_TEMP/release-plan"
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: apps/kiln/go.mod
+          cache: false
+      - name: Workflows
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+
   scope:
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     # The Linux leg's Cirun VM rather than a hosted runner, so deciding costs no shared slot; fork pull requests get no repository variables and fall back to ubuntu-latest.
@@ -130,6 +149,13 @@ jobs:
         if: runner.os == 'Linux'
         working-directory: apps
         run: test -z "$(gofmt -l . | tee /dev/stderr)"
+      - name: Tidy
+        if: runner.os == 'Linux'
+        working-directory: apps
+        run: |
+          for m in kiln preview; do
+            (cd "$m" && go mod tidy -diff) || { echo "::error file=apps/$m/go.mod::run go mod tidy in apps/$m"; exit 1; }
+          done
       - name: Vet
         timeout-minutes: ${{ runner.os == 'macOS' && 45 || 30 }}
         run: go vet ./...
@@ -150,6 +176,15 @@ jobs:
           go test -timeout 30m $PACKAGES || rc=$?
           echo finished=true >> "$GITHUB_OUTPUT"
           exit "$rc"
+      # The desktop viewer the Release workflow ships beside kiln; it builds on apps/kiln through a replace directive, so with the kiln packages cached it takes a minute or two.
+      - name: Preview
+        timeout-minutes: 20
+        working-directory: apps/preview
+        # bash stops at a failing vet; Windows' default pwsh would only report the last command's exit code.
+        shell: bash
+        run: |
+          go vet ./...
+          go test -timeout 10m ./...
       # A golden image test that fails writes what it drew and the difference beside the golden; keep them, so a mismatch that only one architecture or system produces can be looked at without rebuilding there.
       - name: Upload golden mismatches
         if: failure() && steps.test.outputs.finished == 'true'
