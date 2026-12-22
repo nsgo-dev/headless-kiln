@@ -1,6 +1,6 @@
 # Rendering and determinism
 
-Kiln renders headless without a window. By default (`-device auto`) it rasterizes on NSGo's headless hardware renderer where there is a GPU, and otherwise, or with `-device cpu`, on NSGo's software GPU device. Offline path tracing (`-renderer pathtrace`) uses NSGo Game's `lightbake.RenderCameraImage`, shading on the CPU with optional GPU ray traversal.
+Kiln renders headless without a window. By default (`-device auto`) it rasterizes on NSGo's headless hardware renderer where there is a GPU, and otherwise, or with `-device cpu`, on NSGo's software GPU device. Offline path tracing (`-renderer pathtrace`) uses NSGo Game's `lightbake.RenderCameraImage`, shading on the CPU with optional GPU ray traversal. `rendercore.OpenPathTracer` keeps `-device auto` path tracing on the CPU, because NSGo Game's GPU traversal, fragment-shader and ray query alike, shades each ray on one host goroutine and waits for the GPU after every batch of 4096 rays, which is slower than its parallel CPU tracer; `-device gpu` uses the fragment-shader traversal, the faster of the two.
 
 The GPU path tracer must reproduce the CPU's decisions exactly, so it never consumes a random sample the CPU would not:
 
@@ -38,6 +38,7 @@ The GPU path tracer must reproduce the CPU's decisions exactly, so it never cons
 - On the GPU, a fragment shader traverses a float32 copy of the BVH, one ray per fragment, with slack on boxes, ray intervals and barycentrics. Positions and ray origins are stored relative to the BVH's centre, so float32 error scales with the mesh's size rather than its distance from the origin. It returns only the triangle it picks.
   - The CPU intersects that triangle again in float64 and keeps the hit when it accepts it. Otherwise, or when the hit lies on an edge another triangle shares, or the shader flags another candidate within float32 precision of it (marked in the hit's alpha byte), it traverses the BVH itself, which also keeps the CPU's lower-index rule for duplicated faces.
   - A GPU hit can differ from the CPU's only where float32 error makes the shader miss the CPU's closest triangle, at a ray grazing it or its edge: it then reports the triangle behind it, or none. That stays under 0.1% of texels; `sceneassembly`'s tests link `pkg/kiln/gpu` to hold that and skip without a GPU.
+- On a GPU with ray queries, a compute shader traces the same ray records against one BLAS per BVH instead (`bakemaps_rayquery.go`). Every candidate reaches the shader, which applies the facing test and flags ties as the fragment shader does, so the CPU checks its picks the same way; the tests run both traversals.
 - Each worker goroutine keeps 512 texels in flight as coroutines, each waiting on its own batch of rays. The calling goroutine owns the device and runs one batch at a time.
 - Without a GPU that has fragment storage buffers, or with a BVH too large to index in float32, `auto` bakes on the CPU and records why; `gpu` fails.
 

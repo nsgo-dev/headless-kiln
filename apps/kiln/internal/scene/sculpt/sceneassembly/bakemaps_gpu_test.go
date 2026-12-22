@@ -15,16 +15,27 @@ import (
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/pkg/kiln/gpu"
 )
 
-// TestBakeGPUShaderCompiles holds the traversal shader to WGSL NSGo compiles, also on machines without a GPU.
+// TestBakeGPUShaderCompiles holds the traversal shaders to WGSL NSGo compiles, also on machines without a GPU.
 func TestBakeGPUShaderCompiles(t *testing.T) {
-	if _, err := gpu.CompileWGSL(bakeGPUWGSL); err != nil {
-		t.Fatal(err)
+	for _, src := range []string{bakeGPUWGSL, bakeRQWGSL} {
+		if _, err := gpu.CompileWGSL(src); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 
-// openTestBakeGPU uploads bvhs to the hardware GPU, skipping the test on machines without one that runs the traversal.
-func openTestBakeGPU(t *testing.T, bvhs ...*BakeBVH) *bakeGPU {
+// bakeTraversals are the GPU traversals a bake runs: the fragment shader, and ray queries where the GPU has them.
+var bakeTraversals = []struct {
+	name     string
+	rayQuery bool
+}{{"fragment", false}, {"rayquery", true}}
+
+// openTestBakeGPU uploads bvhs to the hardware GPU for the traversal rayQuery picks, holding later bakes of the test to it, and skips the test on machines without a GPU that runs it.
+func openTestBakeGPU(t *testing.T, rayQuery bool, bvhs ...*BakeBVH) *bakeGPU {
 	t.Helper()
+	old := bakeRayQuery
+	bakeRayQuery = rayQuery
+	t.Cleanup(func() { bakeRayQuery = old })
 	g, info, err := openBakeGPU(rendercore.DeviceAuto, bvhs)
 	if err != nil {
 		t.Fatal(err)
@@ -33,27 +44,32 @@ func openTestBakeGPU(t *testing.T, bvhs ...*BakeBVH) *bakeGPU {
 		t.Skipf("no hardware GPU runs the bake traversal: %s", info.Fallback)
 	}
 	t.Cleanup(g.close)
+	if rayQuery && g.rq == nil {
+		t.Skipf("the %s GPU %q traces no ray queries", info.Backend, info.Adapter)
+	}
 	return g
 }
 
-// TestBakeGPURaysMatchCPU traces random rays of every kind the bake casts on the GPU and the CPU, against the test scene plus a duplicate of its pillar and a copy offset by about two float32 steps, as kitbashed meshes have, at the origin and tens of kilometres from it, where float32 positions are coarse: every hit the GPU reports must be the CPU's, triangle and all, and it may miss only a few grazing ones.
+// TestBakeGPURaysMatchCPU traces random rays of every kind the bake casts on the GPU, with each traversal, and the CPU, against the test scene plus a duplicate of its pillar and a copy offset by about two float32 steps, as kitbashed meshes have, at the origin and tens of kilometres from it, where float32 positions are coarse: every hit the GPU reports must be the CPU's, triangle and all, and it may miss only a few grazing ones.
 func TestBakeGPURaysMatchCPU(t *testing.T) {
-	for _, at := range []float32{0, 1e4, 1e5} {
-		t.Run(strconv.FormatFloat(float64(at), 'g', -1, 32), func(t *testing.T) {
-			testBakeGPURaysMatchCPU(t, math3d.Vec3{X: at, Y: at, Z: at})
-		})
+	for _, tr := range bakeTraversals {
+		for _, at := range []float32{0, 1e4, 1e5} {
+			t.Run(tr.name+"/"+strconv.FormatFloat(float64(at), 'g', -1, 32), func(t *testing.T) {
+				testBakeGPURaysMatchCPU(t, tr.rayQuery, math3d.Vec3{X: at, Y: at, Z: at})
+			})
+		}
 	}
 }
 
 // testBakeGPURaysMatchCPU runs TestBakeGPURaysMatchCPU with the scene and the rays moved by at.
-func testBakeGPURaysMatchCPU(t *testing.T, at math3d.Vec3) {
+func testBakeGPURaysMatchCPU(t *testing.T, rayQuery bool, at math3d.Vec3) {
 	lo, hi := math3d.Vec3{X: 1.15, Y: -1, Z: -0.4}.Add(at), math3d.Vec3{X: 1.6, Y: 1, Z: 0.4}.Add(at)
 	shift := math3d.Vec3{X: 2.5e-7, Y: 2.5e-7, Z: 2.5e-7}
 	high := bakeTestBuilt([]string{"ball_high", "pillar_high", "pillar_dup", "pillar_near"},
 		bakeTestSphere(at, 1, 0.04, 9, 96, 48),
 		bakeTestBox(lo, hi), bakeTestBox(lo, hi), bakeTestBox(lo.Add(shift), hi.Add(shift)))
 	bvh := buildHighPolyBVH(high, BakeIDMaterial)
-	g := openTestBakeGPU(t, bvh)
+	g := openTestBakeGPU(t, rayQuery, bvh)
 
 	rng := rand.New(rand.NewPCG(1, 2))
 	unit := func() [3]float64 {
@@ -147,10 +163,19 @@ func bakeMapDiffering(a, b []uint8, stride int) int {
 	return differ
 }
 
-// TestBakeMapsGPUMatchesCPU bakes on the GPU and the CPU, with every kind of ray the bake casts, part matching, a bevel that traces on the CPU between GPU batches, and 16-bit maps, and holds every GPU map to bakeGPUMaxDiffering.
+// TestBakeMapsGPUMatchesCPU bakes on the GPU, with each traversal, and the CPU, with every kind of ray the bake casts, part matching, a bevel that traces on the CPU between GPU batches, and 16-bit maps, and holds every GPU map to bakeGPUMaxDiffering.
 func TestBakeMapsGPUMatchesCPU(t *testing.T) {
+	for _, tr := range bakeTraversals {
+		t.Run(tr.name, func(t *testing.T) {
+			testBakeMapsGPUMatchesCPU(t, tr.rayQuery)
+		})
+	}
+}
+
+// testBakeMapsGPUMatchesCPU runs TestBakeMapsGPUMatchesCPU with the traversal rayQuery picks.
+func testBakeMapsGPUMatchesCPU(t *testing.T, rayQuery bool) {
 	probe, _ := bakeTestScenes()
-	openTestBakeGPU(t, buildHighPolyBVH(probe, BakeIDMaterial))
+	openTestBakeGPU(t, rayQuery, buildHighPolyBVH(probe, BakeIDMaterial))
 	maps := func(spec string) BakeMapSet {
 		m, err := ParseBakeMaps(spec)
 		if err != nil {
