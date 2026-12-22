@@ -56,20 +56,20 @@ func VectorMath(op VectorMathOp, a, b, c Vec3, scale float32) (Vec3, float32) {
 	case VectorMathSubtract:
 		return a.Sub(b), 0
 	case VectorMathMultiply:
-		return a.Mul(b), 0
+		return mulR3(a, b), 0
 	case VectorMathDivide:
 		return vmZip(a, b, safeDivide), 0
 	case VectorMathCrossProduct:
-		return a.Cross(b), 0
+		return Vec3{float32(a.Y*b.Z) - float32(a.Z*b.Y), float32(a.Z*b.X) - float32(a.X*b.Z), float32(a.X*b.Y) - float32(a.Y*b.X)}, 0
 	case VectorMathProject:
 		l := b.Dot(b)
 		if l != 0 {
-			return b.Scale(a.Dot(b) / l), 0
+			return scaleR3(b, a.Dot(b)/l), 0
 		}
 		return Vec3{}, 0
 	case VectorMathReflect:
 		n := b.SafeNormalize()
-		return a.Sub(n.Scale(2).Scale(a.Dot(n))), 0
+		return a.Sub(scaleR3(scaleR3(n, 2), a.Dot(n))), 0
 	case VectorMathRefract:
 		n := b.SafeNormalize()
 		d := n.Dot(a)
@@ -77,14 +77,14 @@ func VectorMath(op VectorMathOp, a, b, c Vec3, scale float32) (Vec3, float32) {
 		if k < 0 {
 			return Vec3{}, 0
 		}
-		return a.Scale(scale).Sub(n.Scale(float32(scale*d) + sqrtf(k))), 0
+		return scaleR3(a, scale).Sub(scaleR3(n, float32(scale*d)+sqrtf(k))), 0
 	case VectorMathFaceforward:
 		if c.Dot(b) < 0 {
 			return a, 0
 		}
 		return a.Neg(), 0
 	case VectorMathMultiplyAdd:
-		return a.Mul(b).Add(c), 0
+		return mulR3(a, b).Add(c), 0
 	case VectorMathDotProduct:
 		return Vec3{}, a.Dot(b)
 	case VectorMathDistance:
@@ -92,7 +92,7 @@ func VectorMath(op VectorMathOp, a, b, c Vec3, scale float32) (Vec3, float32) {
 	case VectorMathLength:
 		return Vec3{}, a.Len()
 	case VectorMathScale:
-		return a.Scale(scale), 0
+		return scaleR3(a, scale), 0
 	case VectorMathNormalize:
 		return a.SafeNormalize(), 0
 	case VectorMathSnap:

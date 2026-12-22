@@ -32,7 +32,6 @@ for suffix, kind, width in (("", "float", N), ("v", "vec3", 3 * N)):
         h.set_input(name + suffix, kind, vals)
 
 for dt, suffix, kind in (("FLOAT", "", "float"), ("FLOAT_VECTOR", "v", "vec3")):
-    sock = "" if dt == "FLOAT" else "_FLOAT3"
     names = ["Value" if dt == "FLOAT" else "Vector", "From Min", "From Max", "To Min", "To Max", "Steps"]
     for e in bpy.types.ShaderNodeMapRange.bl_rna.properties["interpolation_type"].enum_items:
         for clamp in (False, True):

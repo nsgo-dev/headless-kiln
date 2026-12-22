@@ -99,7 +99,7 @@ func wrapf(value, max, min float32) float32 {
 
 func pingpongf(a, b float32) float32 {
 	if b != 0 {
-		return fabsf(float32(fractf((a-b)/(b*2))*b*2) - b)
+		return fabsf(float32(float32(fractf((a-b)/(b*2))*b)*2) - b)
 	}
 	return 0
 }

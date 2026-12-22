@@ -16,12 +16,12 @@ const (
 // smoothstepSafe is smoothstep through a safe division, so an empty range gives 0.
 func smoothstepSafe(edge0, edge1, x float32) float32 {
 	x = clampf(safeDivide(x-edge0, edge1-edge0), 0, 1)
-	return (3 - float32(2*x)) * (x * x)
+	return float32((3 - float32(2*x)) * (x * x))
 }
 
 func smootherstep(edge0, edge1, x float32) float32 {
 	x = clampf(safeDivide(x-edge0, edge1-edge0), 0, 1)
-	return x * x * x * (float32(x*(float32(x*6)-15)) + 10)
+	return float32(x * x * x * (float32(x*(float32(x*6)-15)) + 10))
 }
 
 // MapRange is the Map Range node in Float mode. clamp limits Linear and Stepped results to the target range.
