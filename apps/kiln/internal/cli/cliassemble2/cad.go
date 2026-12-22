@@ -2,6 +2,7 @@ package cliassemble2
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"image"
@@ -65,6 +66,7 @@ func defineCAD(a *App, fs *flag.FlagSet) func(args []string) error {
 		ground       bool
 		critique     bool
 		colStr       string
+		device       string
 		asJSON       bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+clibakemaps.MeshFormatExts+" (default out/<name>.glb)")
@@ -79,6 +81,7 @@ func defineCAD(a *App, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&aoDistance, "ao-distance", 0, "maximum ambient occlusion ray length in `metres` (0 uses 8% of the diagonal for -vertex-ao or 15% for -bake-ao)")
 	fs.IntVar(&aoTriangles, "ao-triangles", 0, "refine vertex occlusion up to `N` total GLB triangles without smoothing the shape (0 off)")
 	fs.Float64Var(&vertexAO, "vertex-ao", 0, "bake ambient occlusion into linear COLOR_0 on a palette atlas, with `strength` from 0 (off) to 1")
+	fs.StringVar(&device, "device", rendercore.DeviceCPU, "`device` that traces the -bake-ao and -vertex-ao rays: cpu (bit-exact per GOARCH, so the model is the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer, with ray queries where it has them; faster, and its occlusion matches the cpu's but at rays grazing an edge; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback). -preview always renders on the cpu")
 	fs.BoolVar(&paletteAtlas, "palette-atlas", false, "pack opaque CAD parts into one .glb primitive with shared colour and metallic-roughness swatches, replacing part nodes and overlapping same-colour UV charts; refuses alpha, emission, transmission, coat, sheen and subsurface")
 	fs.BoolVar(&unwrapUV, "unwrap-uv", false, "generate non-overlapping UV charts on the exported mesh, planar or unfolded flat per part, whichever gives its least-resolved triangles more texels; .glb, .obj, .fbx, .usda and .usdz output always has them")
 	fs.IntVar(&uvSize, "uv-size", climesh.DefaultUVSize, "scale the UV charts to fill the UV square and keep 8 texels between them for a texture of `texels` per side, a power of two from 64 to 4096, whatever the size of the model; .stl, .3mf and .step output needs -unwrap-uv")
@@ -94,6 +97,10 @@ func defineCAD(a *App, fs *flag.FlagSet) func(args []string) error {
 			return clicore.Usagef("cad takes one *.cad.yaml file, got %d arguments", len(args))
 		}
 		inPath := args[0]
+		device, err := clicore.ParseDeviceFlag(device)
+		if err != nil {
+			return err
+		}
 		colMode, err := clicore.ParseCollisionFlag(colStr)
 		if err != nil {
 			return err
@@ -233,10 +240,15 @@ func defineCAD(a *App, fs *flag.FlagSet) func(args []string) error {
 			scenelod.NameMaterials(sc.Built, sc.MaterialNames)
 			built := sc.Built
 			if paletteAtlas {
-				built, err = sceneproject.PackCADPalette(context.Background(), sc.Built, parsed.Name, sceneproject.CADVertexAO{Strength: float32(vertexAO), Distance: aoDistance, Triangles: aoTriangles})
+				var info rendercore.DeviceInfo
+				built, info, err = sceneproject.PackCADPalette(context.Background(), sc.Built, parsed.Name, sceneproject.CADVertexAO{Strength: float32(vertexAO), Distance: aoDistance, Triangles: aoTriangles, Device: device})
+				if errors.Is(err, rendercore.ErrNoHardwareGPU) {
+					return err
+				}
 				if err != nil {
 					return clicore.Usagef("-palette-atlas: %v", err)
 				}
+				doc.DeviceDoc = clicore.DeviceDocOf(info)
 			}
 			if bakeAO {
 				aoRes, err := sceneproject.BakeCADAO(context.Background(), built, sceneproject.CADBakeAOOptions{
@@ -245,11 +257,13 @@ func defineCAD(a *App, fs *flag.FlagSet) func(args []string) error {
 					Distance:    aoDistance,
 					Strength:    aoStrength,
 					SetStrength: set["ao-strength"],
+					Device:      device,
 				})
 				if err != nil {
 					return err
 				}
 				doc.BakedAO = &aoRes
+				doc.DeviceDoc = clicore.DeviceDocOf(aoRes.Device)
 			}
 			if aoTriangles > 0 {
 				mesh := built.Drawables[0].Parts[0].Mesh

@@ -33,16 +33,14 @@ const (
 	delightLightnessKey = 0.25
 )
 
-// projectVertexAO is every part vertex's ambient occlusion over the parts' own surface: the share of delightAORays cosine-weighted rays from the vertex, along its normal, that leave without meeting surface within reach.
-func ProjectVertexAO(ctx context.Context, parts []ProjectPart, bvh *sceneassembly.BakeBVH, reach, eps float64) ([][]float32, error) {
+// projectVertexAO is every part vertex's ambient occlusion over the parts' own surface, traced by tr: the share of delightAORays cosine-weighted rays from the vertex, along its normal, that leave without meeting surface within reach.
+func ProjectVertexAO(ctx context.Context, parts []ProjectPart, tr *sceneassembly.AOTracer, reach, eps float64) ([][]float32, error) {
 	out := make([][]float32, len(parts))
 	for pi, pp := range parts {
 		ao := make([]float32, len(pp.Pos))
-		if err := scenesculpt.ParallelChunksCtx(ctx, len(pp.Pos), func(lo, hi int) {
-			for v := lo; v < hi; v++ {
-				n := pp.Nrm[v]
-				ao[v] = float32(sceneassembly.TraceHitAO(bvh, pp.Pos[v], n, n, reach, eps, delightAORays, v, pi, 0))
-			}
+		if err := tr.Each(ctx, len(pp.Pos), func(v int, trace sceneassembly.AOTrace) {
+			n := pp.Nrm[v]
+			ao[v] = float32(trace.HitAO(pp.Pos[v], n, n, reach, eps, delightAORays, v, pi, 0))
 		}); err != nil {
 			return nil, err
 		}

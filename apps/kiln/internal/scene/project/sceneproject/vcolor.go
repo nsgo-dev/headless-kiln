@@ -2,10 +2,12 @@ package sceneproject
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"fmt"
 	"math"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
@@ -15,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevetclinic"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneassembly"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
@@ -218,14 +221,32 @@ func BakeVertexColors(built *scenemodel.Built, opts scenevetclinic.VColorOptions
 	}
 
 	var bvh *scenecore7.SurfaceBVH
+	var tracer *sceneassembly.AOTracer
 	var aoEps, aoMaxDist float64
 	if needAO {
-		bvh = scenecore8.NewSurfaceBVH(allTris)
 		diag := scenevetclinic.VcolorVec3Len(scenecore3.Sub3(globalMax, globalMin))
 		aoEps = max(1e-4, diag*1e-4)
 		aoMaxDist = opts.AODistance
 		if aoMaxDist <= 0 {
 			aoMaxDist = math.Inf(1)
+		}
+		report.Device = rendercore.CPUDeviceInfo(opts.Device, "")
+		if opts.Device != "" && opts.Device != rendercore.DeviceCPU {
+			var err error
+			tracer, err = sceneassembly.OpenAOTracer(opts.Device, sceneassembly.NewTriangleBVH(allTris))
+			if err != nil {
+				return scenevetclinic.VColorReport{}, fmt.Errorf("vcolor: %w", err)
+			}
+			defer tracer.Close()
+			report.Device = tracer.Device
+			if tracer.Device.Device == rendercore.DeviceCPU {
+				// Without a GPU, auto keeps the CPU's own traversal, bit-exact per GOARCH.
+				tracer.Close()
+				tracer = nil
+			}
+		}
+		if tracer == nil {
+			bvh = scenecore8.NewSurfaceBVH(allTris)
 		}
 	}
 
@@ -253,7 +274,14 @@ func BakeVertexColors(built *scenemodel.Built, opts scenevetclinic.VColorOptions
 
 		var aoVals []float64
 		if needAO {
-			aoVals = scenevetclinic.ComputeVertexAO(bvh, pd.WPos, pd.WNorm, topo, samples, aoEps, aoMaxDist, pd.PartIndex)
+			if tracer != nil {
+				var err error
+				if aoVals, err = traceVertexAO(tracer, pd.WPos, pd.WNorm, topo, samples, aoEps, aoMaxDist, pd.PartIndex); err != nil {
+					return scenevetclinic.VColorReport{}, fmt.Errorf("vcolor: %w", err)
+				}
+			} else {
+				aoVals = scenevetclinic.ComputeVertexAO(bvh, pd.WPos, pd.WNorm, topo, samples, aoEps, aoMaxDist, pd.PartIndex)
+			}
 		}
 
 		var curvVals []float64
@@ -441,4 +469,17 @@ func vcolorRadial(parts []scenevetclinic.VcolorPartData, lo, hi [3]float64) {
 			parts[i].Radial[vi] = scenevetclinic.VcolorClamp01(r / maxR)
 		}
 	}
+}
+
+// traceVertexAO is scenevetclinic.ComputeVertexAO with its rays traced by tr, which may trace them on the GPU.
+func traceVertexAO(tr *sceneassembly.AOTracer, wPos, wNorm [][3]float64, topo *scenevetclinic.WeldedTopo, samples int, eps, maxDist float64, partIndex int) ([]float64, error) {
+	// No hit lies farther from a ray's origin, which sits within eps of the surface, than the surface's diagonal plus eps, so an unlimited ray stops there and reaches the GPU finite.
+	tMax := min(maxDist, 2*(tr.Diag()+eps))
+	ao := make([]float64, len(wPos))
+	err := tr.Each(context.Background(), len(wPos), func(vi int, trace sceneassembly.AOTrace) {
+		dirs := make([][3]float64, samples)
+		origin := scenevetclinic.VertexAORays(wPos, wNorm, topo, eps, partIndex, vi, dirs)
+		ao[vi] = float64(samples-trace.Occluded(origin, dirs, 1e-6, tMax)) / float64(samples)
+	})
+	return ao, err
 }

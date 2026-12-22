@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportsolid"
@@ -40,6 +41,8 @@ type VcolorResult struct {
 	Format   string   `json:"format,omitempty"`
 	Bytes    int      `json:"bytes,omitempty"`
 	scenevetclinic.VColorReport
+	// DeviceDoc is the device that traced the ao rays, absent without them.
+	clicore.DeviceDoc
 }
 
 func defineVColor(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
@@ -60,6 +63,7 @@ func defineVColor(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		rampStr    string
 		mix        float64
 		out        string
+		device     string
 		asJSON     bool
 	)
 	fs.StringVar(&bakeStr, "bake", "", "single `field` to bake into RGB (ao, ao-height, curvature, dirty, height, slope, radial, position, normal, random, solid or solid:#rrggbb[aa]) or RGBA (basecolor, which then clears the material's base colour factor and texture); excludes -r/-g/-b/-a")
@@ -79,6 +83,7 @@ func defineVColor(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.Float64Var(&mix, "mix", 1, "blend `factor` in [0, 1] from the existing COLOR_0 (white where there is none) at 0 to the baked colours at 1")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+clibakemaps.MeshFormatExts+" (default out/<name>-vcolor.glb)")
 	fbxSmoothing := clibakemaps.DefineFBXSmoothing(fs)
+	fs.StringVar(&device, "device", rendercore.DeviceCPU, "`device` that traces the ao rays: cpu (bit-exact per GOARCH, so the colours are the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer, with ray queries where it has them; faster on large meshes, and its occlusion matches the cpu's but at rays grazing an edge; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -86,8 +91,13 @@ func defineVColor(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			return clicore.Usagef("vcolor takes one input mesh or scene file, got %d arguments", len(args))
 		}
 		inPath := args[0]
+		device, err := clicore.ParseDeviceFlag(device)
+		if err != nil {
+			return err
+		}
 
 		opts := scenevetclinic.VColorOptions{
+			Device:     device,
 			Samples:    samples,
 			AODistance: aoDistance,
 			Smooth:     smooth,
@@ -219,6 +229,9 @@ func defineVColor(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			rep.MaxColor[k] = clispatial.Sig6(rep.MaxColor[k])
 		}
 		doc.VColorReport = rep
+		if rep.Device.Device != "" {
+			doc.DeviceDoc = clicore.DeviceDocOf(rep.Device)
+		}
 
 		var outBytes []byte
 		var sidecars []sceneexportmesh.MeshFile

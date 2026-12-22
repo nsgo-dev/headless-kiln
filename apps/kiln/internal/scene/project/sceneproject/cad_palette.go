@@ -7,8 +7,10 @@ import (
 	"image/color"
 	"image/draw"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/lod/scenelod"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/sceneassembly"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -19,10 +21,13 @@ type CADVertexAO struct {
 	Strength  float32
 	Distance  float64
 	Triangles int
+	// Device traces the occlusion rays: cpu (bit-exact per GOARCH, the default when empty), gpu or auto, as sceneassembly.OpenAOTracer opens them.
+	Device string
 }
 
-// PackCADPalette takes the rigid, identity-transformed parts of an unwrapped CAD build. It leaves the part scene intact for topology diagnostics and collision fitting.
-func PackCADPalette(ctx context.Context, b *scenemodel.Built, name string, ao CADVertexAO) (*scenemodel.Built, error) {
+// PackCADPalette takes the rigid, identity-transformed parts of an unwrapped CAD build. It leaves the part scene intact for topology diagnostics and collision fitting, and returns the device that traced the vertex occlusion, empty without it.
+func PackCADPalette(ctx context.Context, b *scenemodel.Built, name string, ao CADVertexAO) (*scenemodel.Built, rendercore.DeviceInfo, error) {
+	var device rendercore.DeviceInfo
 	type swatch struct{ base, orm color.NRGBA }
 	var parts []scenemodel.Part
 	var cells []int
@@ -32,10 +37,10 @@ func PackCADPalette(ctx context.Context, b *scenemodel.Built, name string, ao CA
 			m := p.Material
 			c := m.BaseColor
 			if c.W != 1 || m.Transmission != 0 || m.Clearcoat != 0 || m.Sheen.Color != [3]float32{} || m.Subsurface.Amount != 0 || m.Emissive != (math3d.Vec3{}) {
-				return nil, fmt.Errorf("material %q on %q needs more than opaque base colour, roughness and metallic", m.Name, d.Object)
+				return nil, rendercore.DeviceInfo{}, fmt.Errorf("material %q on %q needs more than opaque base colour, roughness and metallic", m.Name, d.Object)
 			}
 			if len(p.Mesh.UVs) != len(p.Mesh.Positions) {
-				return nil, fmt.Errorf("part %q has no UV charts", d.Object)
+				return nil, rendercore.DeviceInfo{}, fmt.Errorf("part %q has no UV charts", d.Object)
 			}
 			s := swatch{
 				color.NRGBA{R: scenesculpt.LinearToSRGBByte(float64(c.X)), G: scenesculpt.LinearToSRGBByte(float64(c.Y)), B: scenesculpt.LinearToSRGBByte(float64(c.Z)), A: 255},
@@ -52,7 +57,7 @@ func PackCADPalette(ctx context.Context, b *scenemodel.Built, name string, ao CA
 	}
 	const tile = 16
 	if len(index) == 0 || len(index) > (4096/tile)*(4096/tile) {
-		return nil, fmt.Errorf("expected 1 to 65536 distinct swatches, got %d", len(index))
+		return nil, rendercore.DeviceInfo{}, fmt.Errorf("expected 1 to 65536 distinct swatches, got %d", len(index))
 	}
 	// Allocate power-of-two rows in input order. Keep each chart inside the central half of its swatch for bilinear and mip filtering.
 	cols, rows := 1, 1
@@ -85,14 +90,14 @@ func PackCADPalette(ctx context.Context, b *scenemodel.Built, name string, ao CA
 	}
 	packed := sceneclothedit2.WrapSculptAsScene(name, []scenemodel.Part{merged}).Built
 	if ao.Triangles > 0 && ao.Triangles < len(merged.Mesh.Indices)/3 {
-		return nil, fmt.Errorf("-ao-triangles %d is below the input's %d triangles", ao.Triangles, len(merged.Mesh.Indices)/3)
+		return nil, rendercore.DeviceInfo{}, fmt.Errorf("-ao-triangles %d is below the input's %d triangles", ao.Triangles, len(merged.Mesh.Indices)/3)
 	}
 	if ao.Strength > 0 {
 		// Palette UVs overlap. Bake on the packed mesh so neighbouring parts shadow one another without changing the shared swatches.
 		surfaces := CollectProjectParts(packed)
 		bvh, _ := ProjectBVH(surfaces)
 		if len(surfaces) != 1 || len(bvh.Tris) == 0 {
-			return nil, fmt.Errorf("vertex occlusion needs a nondegenerate opaque surface")
+			return nil, rendercore.DeviceInfo{}, fmt.Errorf("vertex occlusion needs a nondegenerate opaque surface")
 		}
 		span := max(bvh.Diag, 1e-4)
 		reach := ao.Distance
@@ -100,15 +105,21 @@ func PackCADPalette(ctx context.Context, b *scenemodel.Built, name string, ao CA
 			reach = DelightAOReach * span
 		}
 		eps := min(1e-4*span, reach*.01)
-		visibility, err := ProjectVertexAO(ctx, surfaces, bvh, reach, eps)
+		tracer, err := sceneassembly.OpenAOTracer(ao.Device, bvh)
 		if err != nil {
-			return nil, err
+			return nil, rendercore.DeviceInfo{}, err
+		}
+		defer tracer.Close()
+		device = tracer.Device
+		visibility, err := ProjectVertexAO(ctx, surfaces, tracer, reach, eps)
+		if err != nil {
+			return nil, rendercore.DeviceInfo{}, err
 		}
 		values := visibility[0]
 		if ao.Triangles > len(merged.Mesh.Indices)/3 {
-			values, err = refineCADVisibility(ctx, &surfaces[0].P.Mesh, bvh, values, reach, eps, ao.Triangles)
+			values, err = refineCADVisibility(ctx, &surfaces[0].P.Mesh, tracer, values, reach, eps, ao.Triangles)
 			if err != nil {
-				return nil, err
+				return nil, rendercore.DeviceInfo{}, err
 			}
 		}
 		colors := make([]math3d.Vec4, len(values))
@@ -118,5 +129,5 @@ func PackCADPalette(ctx context.Context, b *scenemodel.Built, name string, ao CA
 		}
 		surfaces[0].P.VertexColors = colors
 	}
-	return packed, nil
+	return packed, device, nil
 }

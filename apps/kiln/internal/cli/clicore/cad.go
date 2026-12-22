@@ -36,6 +36,8 @@ type CadPartSummary struct {
 
 type CadResult struct {
 	JSONResult
+	// DeviceDoc is the device that traced -bake-ao or -vertex-ao, absent without them.
+	DeviceDoc
 	Input         string                                `json:"input"`
 	File          string                                `json:"file,omitempty"`
 	Sidecars      []string                              `json:"sidecars,omitempty"`

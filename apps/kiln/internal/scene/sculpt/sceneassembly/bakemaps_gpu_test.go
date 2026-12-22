@@ -273,3 +273,108 @@ func TestBakeMapsDeviceFallback(t *testing.T) {
 		t.Fatal("unknown device accepted")
 	}
 }
+
+// TestAOTracerGPUMatchesCPU traces the occlusion of points on a floor around a box and before a wall with each GPU traversal and the CPU. The CPU tracer gives TraceHitAO's values bit for bit; the GPU's agree but for a ray or two at a few points, where a ray grazes an edge.
+func TestAOTracerGPUMatchesCPU(t *testing.T) {
+	var tris [][3][3]float64
+	quad := func(a, b, c, d [3]float64) { tris = append(tris, [3][3]float64{a, b, c}, [3][3]float64{a, c, d}) }
+	quad([3]float64{-2, 0, -2}, [3]float64{-2, 0, 2}, [3]float64{2, 0, 2}, [3]float64{2, 0, -2})
+	quad([3]float64{-2, 0, -1.5}, [3]float64{2, 0, -1.5}, [3]float64{2, 2, -1.5}, [3]float64{-2, 2, -1.5})
+	lo, hi := [3]float64{-0.5, 0, -0.5}, [3]float64{0.5, 1, 0.5}
+	corner := func(i int) [3]float64 {
+		return [3]float64{[2]float64{lo[0], hi[0]}[i&1], [2]float64{lo[1], hi[1]}[i>>1&1], [2]float64{lo[2], hi[2]}[i>>2&1]}
+	}
+	for _, f := range [][4]int{{0, 2, 3, 1}, {4, 5, 7, 6}, {0, 1, 5, 4}, {2, 6, 7, 3}, {0, 4, 6, 2}, {1, 3, 7, 5}} {
+		quad(corner(f[0]), corner(f[1]), corner(f[2]), corner(f[3]))
+	}
+	bvh := NewTriangleBVH(tris)
+	if len(bvh.Tris) != len(tris) {
+		t.Fatalf("NewTriangleBVH kept %d of %d triangles", len(bvh.Tris), len(tris))
+	}
+
+	const side, samples = 48, 32
+	up := [3]float64{0, 1, 0}
+	var points [][3]float64
+	for z := range side {
+		for x := range side {
+			p := [3]float64{-1.9 + 3.8*float64(x)/side, 0, -1.4 + 3.3*float64(z)/side}
+			if math.Abs(p[0]) > 0.52 || math.Abs(p[2]) > 0.52 {
+				points = append(points, p)
+			}
+		}
+	}
+	trace := func(tr *AOTracer) (hit []float64, occluded []int) {
+		hit, occluded = make([]float64, len(points)), make([]int, len(points))
+		dirs := make([][][3]float64, len(points))
+		for i := range points {
+			rng := rand.New(rand.NewPCG(uint64(i), 3))
+			for range samples {
+				d := [3]float64{2*rng.Float64() - 1, rng.Float64(), 2*rng.Float64() - 1}
+				l := math.Sqrt(d[0]*d[0] + d[1]*d[1] + d[2]*d[2])
+				dirs[i] = append(dirs[i], [3]float64{d[0] / l, d[1] / l, d[2] / l})
+			}
+		}
+		if err := tr.Each(t.Context(), len(points), func(i int, trace AOTrace) {
+			hit[i] = trace.HitAO(points[i], up, up, 2, 1e-4, samples, i, 0, 0)
+			occluded[i] = trace.Occluded([3]float64{points[i][0], 1e-4, points[i][2]}, dirs[i], 1e-6, 3)
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return hit, occluded
+	}
+
+	cpuHit, cpuOcc := trace(CPUAOTracer(bvh))
+	for i, p := range points {
+		if want := TraceHitAO(bvh, p, up, up, 2, 1e-4, samples, i, 0, 0); cpuHit[i] != want {
+			t.Fatalf("point %d: CPU tracer gives %v, TraceHitAO %v", i, cpuHit[i], want)
+		}
+	}
+	shaded := 0
+	for _, v := range cpuHit {
+		if v < 1 {
+			shaded++
+		}
+	}
+	if shaded < len(points)/4 {
+		t.Fatalf("only %d of %d points are occluded at all: the scene tests too little", shaded, len(points))
+	}
+
+	for _, tv := range bakeTraversals {
+		t.Run(tv.name, func(t *testing.T) {
+			old := bakeRayQuery
+			bakeRayQuery = tv.rayQuery
+			t.Cleanup(func() { bakeRayQuery = old })
+			tr, err := OpenAOTracer(rendercore.DeviceAuto, bvh)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer tr.Close()
+			if tr.g == nil {
+				t.Skipf("no hardware GPU runs the bake traversal: %s", tr.Device.Fallback)
+			}
+			if tv.rayQuery && tr.g.rq == nil {
+				t.Skipf("the %s GPU %q traces no ray queries", tr.Device.Backend, tr.Device.Adapter)
+			}
+			gpuHit, gpuOcc := trace(tr)
+			differ, worst := 0, 0
+			for i := range points {
+				d := max(int(math.Round(math.Abs(gpuHit[i]-cpuHit[i])*samples)), abs(gpuOcc[i]-cpuOcc[i]))
+				if d > 0 {
+					differ++
+					worst = max(worst, d)
+				}
+			}
+			t.Logf("%d of %d points differ, by at most %d of %d rays", differ, len(points), worst, samples)
+			if differ > len(points)/100 || worst > 2 {
+				t.Errorf("%d of %d points differ from the CPU, by up to %d of %d rays; want at most 1%% by 2 rays", differ, len(points), worst, samples)
+			}
+		})
+	}
+}
+
+func abs(v int) int {
+	if v < 0 {
+		return -v
+	}
+	return v
+}
