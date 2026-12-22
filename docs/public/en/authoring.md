@@ -169,6 +169,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `texseam` | `texseamless` and `texwrap` |
 | `texrough` | `texroughness` |
 | `texvoronoi` | `texworley` |
+| `trimpack` | `trimtex` |
 | `texdiff` | `diff` |
 | `texchan` | `texchannel` and `texinvert` |
 | `texcurv` | `texcurvature` |

@@ -1,123 +1,52 @@
 package mediatrimsheet
 
 import (
-	"bytes"
-	"encoding/json"
 	"fmt"
 	"image"
 	"math"
-	"os"
-	"path/filepath"
-	"strings"
-
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
-// TrimTexTheme names a built-in AAA procedural PBR trim-sheet theme.
-type TrimTexTheme string
-
+// The weathered trim-sheet styles: each lays bands of its own, derives ambient occlusion from the height field, and wears edges and grimes cavities by TrimSheetOptions.Wear.
 const (
-	TrimTexThemeSciFiPanel      TrimTexTheme = "scifi-panel"
-	TrimTexThemeMedievalStone   TrimTexTheme = "medieval-stone"
-	TrimTexThemeIndustrialMetal TrimTexTheme = "industrial-metal"
-	TrimTexThemeOrnateWood      TrimTexTheme = "ornate-wood"
-	TrimTexThemeCyberTrim       TrimTexTheme = "cyber-trim"
+	TrimStyleSciFiPanel      TrimStyle = "scifi-panel"
+	TrimStyleMedievalStone   TrimStyle = "medieval-stone"
+	TrimStyleIndustrialMetal TrimStyle = "industrial-metal"
+	TrimStyleOrnateWood      TrimStyle = "ornate-wood"
+	TrimStyleCyberTrim       TrimStyle = "cyber-trim"
 )
 
 const (
-	DefaultTrimTexTheme = TrimTexThemeSciFiPanel
-	DefaultTrimTexSize  = 512
-	MinTrimTexSize      = 64
-	MaxTrimTexSize      = 2048
-	DefaultTrimTexWear  = 0.3
-	DefaultTrimTexSeed  = int64(1)
+	// DefaultTrimWear is the edge wear, grime and roughness variation of a weathered style when TrimSheetOptions does not set one.
+	DefaultTrimWear = 0.3
+	// MaxWeatheredTrimSize bounds a weathered style's resolution, whose per-pixel material fields cost several times a plain style's memory.
+	MaxWeatheredTrimSize = 2048
 )
 
-// TrimTexThemes returns all 5 supported procedural PBR trim-sheet theme names in stable order.
-func TrimTexThemes() []string {
+// WeatheredTrimStyles returns the 5 weathered trim-sheet style names in stable order.
+func WeatheredTrimStyles() []string {
 	return []string{
-		string(TrimTexThemeSciFiPanel),
-		string(TrimTexThemeMedievalStone),
-		string(TrimTexThemeIndustrialMetal),
-		string(TrimTexThemeOrnateWood),
-		string(TrimTexThemeCyberTrim),
+		string(TrimStyleSciFiPanel),
+		string(TrimStyleMedievalStone),
+		string(TrimStyleIndustrialMetal),
+		string(TrimStyleOrnateWood),
+		string(TrimStyleCyberTrim),
 	}
 }
 
-// ParseTrimTexTheme validates and normalizes a procedural trim-sheet theme name.
-func ParseTrimTexTheme(raw string) (TrimTexTheme, error) {
-	t := TrimTexTheme(strings.ToLower(strings.TrimSpace(raw)))
-	switch t {
-	case TrimTexThemeSciFiPanel,
-		TrimTexThemeMedievalStone,
-		TrimTexThemeIndustrialMetal,
-		TrimTexThemeOrnateWood,
-		TrimTexThemeCyberTrim:
-		return t, nil
-	default:
-		return "", fmt.Errorf("unknown trimtex theme %q (want %s)", raw, strings.Join(TrimTexThemes(), ", "))
+// Weathered reports whether s is one of the weathered styles, which take a wear amount.
+func (s TrimStyle) Weathered() bool {
+	switch s {
+	case TrimStyleSciFiPanel, TrimStyleMedievalStone, TrimStyleIndustrialMetal, TrimStyleOrnateWood, TrimStyleCyberTrim:
+		return true
 	}
-}
-
-// TrimTexOptions configures GenerateTrimTex.
-type TrimTexOptions struct {
-	Theme   TrimTexTheme // theme preset (empty defaults to DefaultTrimTexTheme)
-	Size    int          // square output resolution in pixels (0 defaults to DefaultTrimTexSize, clamped 64..2048)
-	Wear    float64      // edge wear, grime, and roughness variation in [0, 1]
-	WearSet bool         // when false and Wear == 0, DefaultTrimTexWear is used
-	DirectX bool         // flip normal map green channel for DirectX/Unreal (-Y up)
-	Seed    int64        // deterministic integer seed
-}
-
-// TrimTexBand documents one horizontal UV band in trimsheet.json.
-type TrimTexBand struct {
-	Name     string  `json:"name"`
-	VMin     float64 `json:"vMin"`
-	VMax     float64 `json:"vMax"`
-	HeightPx int     `json:"heightPx"`
-	Material string  `json:"material"`
-}
-
-// TrimTexManifest is written to trimsheet.json alongside the generated PBR maps.
-type TrimTexManifest struct {
-	Theme     TrimTexTheme  `json:"theme"`
-	Size      int           `json:"size"`
-	Wear      float64       `json:"wear"`
-	DirectX   bool          `json:"directx"`
-	Seed      int64         `json:"seed"`
-	Albedo    string        `json:"albedo"`
-	Normal    string        `json:"normal"`
-	Roughness string        `json:"roughness"`
-	Metallic  string        `json:"metallic"`
-	AO        string        `json:"ao"`
-	Height    string        `json:"height"`
-	ORM       string        `json:"orm"`
-	Emissive  string        `json:"emissive,omitempty"`
-	Bands     []TrimTexBand `json:"bands"`
-}
-
-// TrimTexResult holds the synthesized horizontally-seamless PBR texture maps and band layout.
-type TrimTexResult struct {
-	Theme     TrimTexTheme
-	Size      int
-	Wear      float64
-	DirectX   bool
-	Seed      int64
-	Albedo    *image.NRGBA
-	Normal    *image.NRGBA
-	Roughness *image.NRGBA
-	Metallic  *image.NRGBA
-	AO        *image.NRGBA
-	Height    *image.NRGBA
-	ORM       *image.NRGBA
-	Emissive  *image.NRGBA // non-nil for themes with emissive strips (scifi-panel, cyber-trim)
-	Bands     []TrimTexBand
+	return false
 }
 
 type trmtxBandSpec struct {
 	name     string
 	weight   float64
 	material string
+	match    string // the kiln trim matcher of the band
 	eval     func(u, v float64, seed uint64) trmtxSample
 }
 
@@ -132,41 +61,23 @@ type trmtxSample struct {
 	wearMet  float64    // exposed edge metallic under wear
 }
 
-// GenerateTrimTex synthesizes a complete, horizontally-seamless multi-band PBR trim-sheet
-// texture set deterministically from opts using only the Go standard library.
-func GenerateTrimTex(opts TrimTexOptions) (*TrimTexResult, error) {
-	theme := opts.Theme
-	if strings.TrimSpace(string(theme)) == "" {
-		theme = DefaultTrimTexTheme
-	}
-	var err error
-	theme, err = ParseTrimTexTheme(string(theme))
-	if err != nil {
-		return nil, fmt.Errorf("media: %w", err)
-	}
-
+// generateWeatheredTrim synthesizes a weathered style's horizontally-seamless multi-band PBR trim sheet; GenerateTrimSheet has validated every option but the size, which a weathered style bounds tighter.
+func generateWeatheredTrim(style TrimStyle, opts TrimSheetOptions, worldWidth, normalStrength float64, bitDepth int) (*TrimSheetResult, error) {
 	sz := opts.Size
 	if sz == 0 {
-		sz = DefaultTrimTexSize
+		sz = DefaultTrimPackSize
 	}
-	if sz < MinTrimTexSize {
-		sz = MinTrimTexSize
-	}
-	if sz > MaxTrimTexSize {
-		sz = MaxTrimTexSize
+	if sz < MinTrimPackSize || sz > MaxWeatheredTrimSize {
+		return nil, fmt.Errorf("size must be between %d and %d for the weathered style %s, got %d", MinTrimPackSize, MaxWeatheredTrimSize, style, sz)
 	}
 
 	wear := opts.Wear
-	if !opts.WearSet && wear == 0 {
-		wear = DefaultTrimTexWear
+	if !opts.WearSet {
+		wear = DefaultTrimWear
 	}
-	if math.IsNaN(wear) || math.IsInf(wear, 0) {
-		return nil, fmt.Errorf("media: wear must be finite, got %v", opts.Wear)
-	}
-	wear = trmtxClamp01(wear)
 
-	specs, hasEmissive := trmtxThemeSpecs(theme)
-	bands, yRanges := trmtxLayoutBands(specs, sz)
+	specs, hasEmissive := trmtxThemeSpecs(style)
+	strips, yRanges := trmtxLayoutBands(specs, sz)
 
 	n := sz * sz
 	hf := make([]float64, n)
@@ -181,7 +92,7 @@ func GenerateTrimTex(opts TrimTexOptions) (*TrimTexResult, error) {
 		emi = make([][3]float64, n)
 	}
 
-	seedU := trmtxSeedHash(opts.Seed, theme)
+	seedU := trmtxSeedHash(opts.Seed, style)
 
 	// Pass 1: evaluate analytical PBR material fields per band.
 	for bi, spec := range specs {
@@ -217,8 +128,7 @@ func GenerateTrimTex(opts TrimTexOptions) (*TrimTexResult, error) {
 	}
 
 	// Pass 3: derive horizontally-wrapping 3x3 Scharr tangent-space normal map.
-	normalStrength := trmtxNormalStrength(theme, sz)
-	normalImg := trmtxHeightToNormal(hf, sz, normalStrength, opts.DirectX)
+	normalImg := trmtxHeightToNormal(hf, sz, trmtxNormalStrength(style, sz, normalStrength), opts.DirectX)
 
 	// Pass 4: quantize all output maps.
 	rect := image.Rect(0, 0, sz, sz)
@@ -226,7 +136,6 @@ func GenerateTrimTex(opts TrimTexOptions) (*TrimTexResult, error) {
 	roughImg := image.NewNRGBA(rect)
 	metalImg := image.NewNRGBA(rect)
 	aoImg := image.NewNRGBA(rect)
-	heightImg := image.NewNRGBA(rect)
 	ormImg := image.NewNRGBA(rect)
 	var emissiveImg *image.NRGBA
 	if hasEmissive {
@@ -240,37 +149,17 @@ func GenerateTrimTex(opts TrimTexOptions) (*TrimTexResult, error) {
 			idx := rowIdx + x
 			o := rowPix + x*4
 
-			ar := trmtxQuantU8(alb[idx][0])
-			ag := trmtxQuantU8(alb[idx][1])
-			ab := trmtxQuantU8(alb[idx][2])
-			albedoImg.Pix[o+0] = ar
-			albedoImg.Pix[o+1] = ag
-			albedoImg.Pix[o+2] = ab
+			albedoImg.Pix[o+0] = trmtxQuantU8(alb[idx][0])
+			albedoImg.Pix[o+1] = trmtxQuantU8(alb[idx][1])
+			albedoImg.Pix[o+2] = trmtxQuantU8(alb[idx][2])
 			albedoImg.Pix[o+3] = 255
 
 			rv := trmtxQuantU8(rgh[idx])
-			roughImg.Pix[o+0] = rv
-			roughImg.Pix[o+1] = rv
-			roughImg.Pix[o+2] = rv
-			roughImg.Pix[o+3] = 255
-
 			mv := trmtxQuantU8(met[idx])
-			metalImg.Pix[o+0] = mv
-			metalImg.Pix[o+1] = mv
-			metalImg.Pix[o+2] = mv
-			metalImg.Pix[o+3] = 255
-
 			av := trmtxQuantU8(finalAO[idx])
-			aoImg.Pix[o+0] = av
-			aoImg.Pix[o+1] = av
-			aoImg.Pix[o+2] = av
-			aoImg.Pix[o+3] = 255
-
-			hv := trmtxQuantU8(hf[idx])
-			heightImg.Pix[o+0] = hv
-			heightImg.Pix[o+1] = hv
-			heightImg.Pix[o+2] = hv
-			heightImg.Pix[o+3] = 255
+			setTrimGray(roughImg, o, rv)
+			setTrimGray(metalImg, o, mv)
+			setTrimGray(aoImg, o, av)
 
 			// glTF ORM packing: R=AO, G=Roughness, B=Metallic.
 			ormImg.Pix[o+0] = av
@@ -287,88 +176,29 @@ func GenerateTrimTex(opts TrimTexOptions) (*TrimTexResult, error) {
 		}
 	}
 
-	return &TrimTexResult{
-		Theme:     theme,
-		Size:      sz,
-		Wear:      wear,
-		DirectX:   opts.DirectX,
-		Seed:      opts.Seed,
-		Albedo:    albedoImg,
-		Normal:    normalImg,
-		Roughness: roughImg,
-		Metallic:  metalImg,
-		AO:        aoImg,
-		Height:    heightImg,
-		ORM:       ormImg,
-		Emissive:  emissiveImg,
-		Bands:     bands,
+	return &TrimSheetResult{
+		Style:      style,
+		Size:       sz,
+		WorldWidth: worldWidth,
+		Seed:       opts.Seed,
+		BitDepth:   bitDepth,
+		Wear:       wear,
+		DirectX:    opts.DirectX,
+		Albedo:     albedoImg,
+		Normal:     normalImg,
+		ORM:        ormImg,
+		Roughness:  roughImg,
+		Metallic:   metalImg,
+		AO:         aoImg,
+		Emissive:   emissiveImg,
+		Height:     encodeTrimHeightImage(sz, bitDepth, hf),
+		Strips:     strips,
 	}, nil
 }
 
-// WriteTrimTexDir writes all generated PBR maps and trimsheet.json atomically into outDir.
-func WriteTrimTexDir(outDir string, res *TrimTexResult) (*TrimTexManifest, error) {
-	if res == nil {
-		return nil, fmt.Errorf("media: trimtex result is nil")
-	}
-	if err := os.MkdirAll(outDir, 0o755); err != nil {
-		return nil, fmt.Errorf("media: create output directory %s: %w", outDir, err)
-	}
-
-	maps := []struct {
-		name string
-		img  *image.NRGBA
-	}{
-		{"albedo.png", res.Albedo},
-		{"normal.png", res.Normal},
-		{"roughness.png", res.Roughness},
-		{"metallic.png", res.Metallic},
-		{"ao.png", res.AO},
-		{"height.png", res.Height},
-		{"orm.png", res.ORM},
-	}
-	for _, m := range maps {
-		if err := mediaexr.WritePNG(filepath.Join(outDir, m.name), m.img); err != nil {
-			return nil, err
-		}
-	}
-
-	manifest := &TrimTexManifest{
-		Theme:     res.Theme,
-		Size:      res.Size,
-		Wear:      res.Wear,
-		DirectX:   res.DirectX,
-		Seed:      res.Seed,
-		Albedo:    "albedo.png",
-		Normal:    "normal.png",
-		Roughness: "roughness.png",
-		Metallic:  "metallic.png",
-		AO:        "ao.png",
-		Height:    "height.png",
-		ORM:       "orm.png",
-		Bands:     res.Bands,
-	}
-	if res.Emissive != nil {
-		if err := mediaexr.WritePNG(filepath.Join(outDir, "emissive.png"), res.Emissive); err != nil {
-			return nil, err
-		}
-		manifest.Emissive = "emissive.png"
-	}
-
-	var buf bytes.Buffer
-	enc := json.NewEncoder(&buf)
-	enc.SetIndent("", "  ")
-	enc.SetEscapeHTML(false)
-	if err := enc.Encode(manifest); err != nil {
-		return nil, fmt.Errorf("media: encode trimsheet.json: %w", err)
-	}
-	if err := mediaexr.WriteFile(filepath.Join(outDir, "trimsheet.json"), buf.Bytes()); err != nil {
-		return nil, err
-	}
-	return manifest, nil
-}
-
-func trmtxLayoutBands(specs []trmtxBandSpec, sz int) ([]TrimTexBand, [][2]int) {
-	bands := make([]TrimTexBand, len(specs))
+// trmtxLayoutBands splits the sheet's rows among specs by weight, at least one row each, and returns each band as a strip and its rows [y0, y1).
+func trmtxLayoutBands(specs []trmtxBandSpec, sz int) ([]TrimStripInfo, [][2]int) {
+	strips := make([]TrimStripInfo, len(specs))
 	ranges := make([][2]int, len(specs))
 	totalW := 0.0
 	for _, s := range specs {
@@ -389,28 +219,36 @@ func trmtxLayoutBands(specs []trmtxBandSpec, sz int) ([]TrimTexBand, [][2]int) {
 			yNext = sz - remaining
 		}
 		ranges[i] = [2]int{yPrev, yNext}
-		bands[i] = TrimTexBand{
-			Name:     s.name,
-			VMin:     float64(yPrev) / float64(sz),
-			VMax:     float64(yNext) / float64(sz),
-			HeightPx: yNext - yPrev,
-			Material: s.material,
+		strips[i] = TrimStripInfo{
+			Name:        s.name,
+			Description: s.material,
+			U0:          0,
+			V0:          float64(yPrev) / float64(sz),
+			U1:          1,
+			V1:          float64(yNext) / float64(sz),
+			TileU:       true,
+			Match:       s.match,
+			PixelRect:   [4]int{0, yPrev, sz, yNext - yPrev},
+			PixelY:      [2]int{yPrev, yNext},
 		}
 		yPrev = yNext
 	}
-	return bands, ranges
+	return strips, ranges
 }
 
-func trmtxNormalStrength(theme TrimTexTheme, sz int) float64 {
-	// Scale gradient strength gently with resolution so bevels read crisply across 64..2048.
+// trmtxNormalStrength returns the slope multiplier of style's normal map at sz pixels: base, or the style's own when base is 0, scaled gently with resolution so bevels read crisply at every size.
+func trmtxNormalStrength(style TrimStyle, sz int, base float64) float64 {
 	scale := math.Sqrt(float64(sz) / 512.0)
-	base := 4.5
-	switch theme {
-	case TrimTexThemeMedievalStone:
+	if base > 0 {
+		return base * scale
+	}
+	base = 4.5
+	switch style {
+	case TrimStyleMedievalStone:
 		base = 5.5
-	case TrimTexThemeOrnateWood:
+	case TrimStyleOrnateWood:
 		base = 4.0
-	case TrimTexThemeCyberTrim:
+	case TrimStyleCyberTrim:
 		base = 4.8
 	}
 	return base * scale
@@ -601,50 +439,50 @@ func trmtxApplyWear(
 	}
 }
 
-func trmtxThemeSpecs(theme TrimTexTheme) ([]trmtxBandSpec, bool) {
-	switch theme {
-	case TrimTexThemeSciFiPanel:
+func trmtxThemeSpecs(style TrimStyle) ([]trmtxBandSpec, bool) {
+	switch style {
+	case TrimStyleSciFiPanel:
 		return []trmtxBandSpec{
-			{name: "hull_plating", weight: 0.24, material: "painted-alloy", eval: trmtxSciFiHull},
-			{name: "bolt_rivet_strip", weight: 0.12, material: "steel", eval: trmtxSciFiBolts},
-			{name: "louvered_vent", weight: 0.18, material: "dark-metal", eval: trmtxSciFiVent},
-			{name: "hazard_stripe", weight: 0.12, material: "painted-metal", eval: trmtxSciFiHazard},
-			{name: "light_strip", weight: 0.12, material: "emissive-glass", eval: trmtxSciFiLight},
-			{name: "titanium_molding", weight: 0.22, material: "brushed-titanium", eval: trmtxSciFiMolding},
+			{name: "hull_plating", weight: 0.24, material: "painted-alloy", match: "sides", eval: trmtxSciFiHull},
+			{name: "bolt_rivet_strip", weight: 0.12, material: "steel", match: "narrow", eval: trmtxSciFiBolts},
+			{name: "louvered_vent", weight: 0.18, material: "dark-metal", match: "default", eval: trmtxSciFiVent},
+			{name: "hazard_stripe", weight: 0.12, material: "painted-metal", match: "narrow", eval: trmtxSciFiHazard},
+			{name: "light_strip", weight: 0.12, material: "emissive-glass", match: "narrow", eval: trmtxSciFiLight},
+			{name: "titanium_molding", weight: 0.22, material: "brushed-titanium", match: "top", eval: trmtxSciFiMolding},
 		}, true
-	case TrimTexThemeMedievalStone:
+	case TrimStyleMedievalStone:
 		return []trmtxBandSpec{
-			{name: "ashlar_course", weight: 0.24, material: "dressed-stone", eval: trmtxStoneAshlar},
-			{name: "dentil_molding", weight: 0.14, material: "carved-stone", eval: trmtxStoneDentil},
-			{name: "cornice_ledge", weight: 0.18, material: "carved-stone", eval: trmtxStoneCornice},
-			{name: "mortar_groove", weight: 0.10, material: "mortar", eval: trmtxStoneMortar},
-			{name: "stone_relief", weight: 0.16, material: "carved-stone", eval: trmtxStoneRelief},
-			{name: "plinth_base", weight: 0.18, material: "rough-stone", eval: trmtxStonePlinth},
+			{name: "ashlar_course", weight: 0.24, material: "dressed-stone", match: "sides", eval: trmtxStoneAshlar},
+			{name: "dentil_molding", weight: 0.14, material: "carved-stone", match: "narrow", eval: trmtxStoneDentil},
+			{name: "cornice_ledge", weight: 0.18, material: "carved-stone", match: "top", eval: trmtxStoneCornice},
+			{name: "mortar_groove", weight: 0.10, material: "mortar", match: "narrow", eval: trmtxStoneMortar},
+			{name: "stone_relief", weight: 0.16, material: "carved-stone", match: "default", eval: trmtxStoneRelief},
+			{name: "plinth_base", weight: 0.18, material: "rough-stone", match: "bottom", eval: trmtxStonePlinth},
 		}, false
-	case TrimTexThemeIndustrialMetal:
+	case TrimStyleIndustrialMetal:
 		return []trmtxBandSpec{
-			{name: "girder_flange", weight: 0.20, material: "structural-steel", eval: trmtxIndGirder},
-			{name: "diamond_plate", weight: 0.18, material: "tread-steel", eval: trmtxIndDiamond},
-			{name: "corrugated_steel", weight: 0.16, material: "galvanized-steel", eval: trmtxIndCorrugated},
-			{name: "hazard_chevron", weight: 0.12, material: "painted-steel", eval: trmtxIndHazard},
-			{name: "pipe_clamp", weight: 0.14, material: "cast-iron", eval: trmtxIndPipeClamp},
-			{name: "rusted_plate", weight: 0.20, material: "rusted-steel", eval: trmtxIndRusted},
+			{name: "girder_flange", weight: 0.20, material: "structural-steel", match: "narrow", eval: trmtxIndGirder},
+			{name: "diamond_plate", weight: 0.18, material: "tread-steel", match: "top", eval: trmtxIndDiamond},
+			{name: "corrugated_steel", weight: 0.16, material: "galvanized-steel", match: "sides", eval: trmtxIndCorrugated},
+			{name: "hazard_chevron", weight: 0.12, material: "painted-steel", match: "default", eval: trmtxIndHazard},
+			{name: "pipe_clamp", weight: 0.14, material: "cast-iron", match: "narrow", eval: trmtxIndPipeClamp},
+			{name: "rusted_plate", weight: 0.20, material: "rusted-steel", match: "bottom", eval: trmtxIndRusted},
 		}, false
-	case TrimTexThemeOrnateWood:
+	case TrimStyleOrnateWood:
 		return []trmtxBandSpec{
-			{name: "wainscoting_panel", weight: 0.28, material: "hardwood", eval: trmtxWoodWainscot},
-			{name: "bead_and_reel", weight: 0.16, material: "carved-wood", eval: trmtxWoodBeadReel},
-			{name: "tongue_and_groove", weight: 0.22, material: "timber", eval: trmtxWoodPlanks},
-			{name: "brass_inlay", weight: 0.12, material: "polished-brass", eval: trmtxWoodBrassInlay},
-			{name: "timber_baseboard", weight: 0.22, material: "dark-timber", eval: trmtxWoodBaseboard},
+			{name: "wainscoting_panel", weight: 0.28, material: "hardwood", match: "sides", eval: trmtxWoodWainscot},
+			{name: "bead_and_reel", weight: 0.16, material: "carved-wood", match: "narrow", eval: trmtxWoodBeadReel},
+			{name: "tongue_and_groove", weight: 0.22, material: "timber", match: "default", eval: trmtxWoodPlanks},
+			{name: "brass_inlay", weight: 0.12, material: "polished-brass", match: "narrow", eval: trmtxWoodBrassInlay},
+			{name: "timber_baseboard", weight: 0.22, material: "dark-timber", match: "bottom", eval: trmtxWoodBaseboard},
 		}, false
-	case TrimTexThemeCyberTrim:
+	case TrimStyleCyberTrim:
 		return []trmtxBandSpec{
-			{name: "carbon_plating", weight: 0.26, material: "carbon-fiber", eval: trmtxCyberCarbon},
-			{name: "neon_light_bars", weight: 0.16, material: "emissive-neon", eval: trmtxCyberNeon},
-			{name: "cable_conduit", weight: 0.18, material: "rubber-metal", eval: trmtxCyberConduit},
-			{name: "hex_mesh_grill", weight: 0.20, material: "perforated-metal", eval: trmtxCyberHexGrill},
-			{name: "anodized_bevels", weight: 0.20, material: "anodized-aluminum", eval: trmtxCyberAnodized},
+			{name: "carbon_plating", weight: 0.26, material: "carbon-fiber", match: "sides", eval: trmtxCyberCarbon},
+			{name: "neon_light_bars", weight: 0.16, material: "emissive-neon", match: "narrow", eval: trmtxCyberNeon},
+			{name: "cable_conduit", weight: 0.18, material: "rubber-metal", match: "narrow", eval: trmtxCyberConduit},
+			{name: "hex_mesh_grill", weight: 0.20, material: "perforated-metal", match: "default", eval: trmtxCyberHexGrill},
+			{name: "anodized_bevels", weight: 0.20, material: "anodized-aluminum", match: "top", eval: trmtxCyberAnodized},
 		}, true
 	default:
 		return nil, false
@@ -1422,10 +1260,10 @@ func trmtxCyberAnodized(u, v float64, seed uint64) trmtxSample {
 
 // --- Deterministic Periodic Math & Noise Helpers (trmtx prefix) ---
 
-func trmtxSeedHash(seed int64, theme TrimTexTheme) uint64 {
+func trmtxSeedHash(seed int64, style TrimStyle) uint64 {
 	h := trmtxMix64(uint64(seed) ^ 0x243f6a8885a308d3)
-	for i := range len(theme) {
-		h = trmtxMix64(h ^ uint64(theme[i])<<((i%8)*8))
+	for i := range len(style) {
+		h = trmtxMix64(h ^ uint64(style[i])<<((i%8)*8))
 	}
 	return h
 }

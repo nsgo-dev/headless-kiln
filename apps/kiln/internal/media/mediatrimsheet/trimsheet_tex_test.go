@@ -2,288 +2,223 @@ package mediatrimsheet
 
 import (
 	"bytes"
-	"encoding/json"
 	"image"
-	"image/png"
 	"math"
-	"os"
-	"path/filepath"
 	"testing"
-
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexpack"
 )
 
-func TestTrimsheetTexAllThemes(t *testing.T) {
+func TestTrimSheetWeatheredStyles(t *testing.T) {
 	const sz = 128
-	for _, themeStr := range TrimTexThemes() {
-		theme := TrimTexTheme(themeStr)
-		t.Run(themeStr, func(t *testing.T) {
-			res, err := GenerateTrimTex(TrimTexOptions{
-				Theme: theme,
-				Size:  sz,
-				Wear:  0.3,
-				Seed:  42,
-			})
+	for _, name := range WeatheredTrimStyles() {
+		style := TrimStyle(name)
+		t.Run(name, func(t *testing.T) {
+			if !style.Weathered() {
+				t.Fatalf("%s is not weathered", style)
+			}
+			res, err := GenerateTrimSheet(TrimSheetOptions{Style: style, Size: sz, Wear: 0.3, WearSet: true, Seed: 42})
 			if err != nil {
-				t.Fatalf("GenerateTrimTex(%s): %v", theme, err)
+				t.Fatalf("GenerateTrimSheet(%s): %v", style, err)
 			}
-			if res.Size != sz {
-				t.Fatalf("got size %d, want %d", res.Size, sz)
+			if res.Style != style || res.Size != sz || res.Wear != 0.3 || res.BitDepth != DefaultTrimPackBitDepth {
+				t.Fatalf("unexpected metadata: %s %d wear %v bit depth %d", res.Style, res.Size, res.Wear, res.BitDepth)
 			}
-
-			outDir := t.TempDir()
-			manifest, err := WriteTrimTexDir(outDir, res)
-			if err != nil {
-				t.Fatalf("WriteTrimTexDir(%s): %v", theme, err)
+			maps := map[string]image.Image{"albedo": res.Albedo, "normal": res.Normal, "orm": res.ORM, "roughness": res.Roughness, "metallic": res.Metallic, "ao": res.AO, "height": res.Height}
+			glows := style == TrimStyleSciFiPanel || style == TrimStyleCyberTrim
+			if (res.Emissive != nil) != glows {
+				t.Fatalf("%s emissive map present %v, want %v", style, res.Emissive != nil, glows)
 			}
-
-			requiredMaps := []string{
-				"albedo.png",
-				"normal.png",
-				"roughness.png",
-				"metallic.png",
-				"ao.png",
-				"height.png",
-				"orm.png",
+			if glows {
+				maps["emissive"] = res.Emissive
 			}
-			if theme == TrimTexThemeSciFiPanel || theme == TrimTexThemeCyberTrim {
-				if res.Emissive == nil || manifest.Emissive != "emissive.png" {
-					t.Fatalf("expected emissive map for theme %s", theme)
-				}
-				requiredMaps = append(requiredMaps, "emissive.png")
-			}
-
-			decoded := make(map[string]*image.NRGBA, len(requiredMaps))
-			for _, name := range requiredMaps {
-				p := filepath.Join(outDir, name)
-				f, err := os.Open(p)
-				if err != nil {
-					t.Fatalf("open %s: %v", name, err)
-				}
-				img, err := png.Decode(f)
-				f.Close()
-				if err != nil {
-					t.Fatalf("decode %s: %v", name, err)
-				}
-				if img.Bounds().Dx() != sz || img.Bounds().Dy() != sz {
-					t.Fatalf("%s bounds = %dx%d, want %dx%d", name, img.Bounds().Dx(), img.Bounds().Dy(), sz, sz)
-				}
-				decoded[name] = mediatexpack.InternalToNRGBA(img)
-			}
-
-			// Verify ORM packing matches AO (R), Roughness (G), Metallic (B).
-			orm := decoded["orm.png"]
-			ao := decoded["ao.png"]
-			rgh := decoded["roughness.png"]
-			met := decoded["metallic.png"]
-			for y := 0; y < sz; y += 7 {
-				for x := 0; x < sz; x += 7 {
-					op := orm.NRGBAAt(x, y)
-					if op.R != ao.NRGBAAt(x, y).R || op.G != rgh.NRGBAAt(x, y).R || op.B != met.NRGBAAt(x, y).R {
-						t.Fatalf("ORM mismatch at (%d,%d): orm=%+v ao=%d rgh=%d met=%d",
-							x, y, op, ao.NRGBAAt(x, y).R, rgh.NRGBAAt(x, y).R, met.NRGBAAt(x, y).R)
-					}
+			for label, img := range maps {
+				if b := img.Bounds(); b.Dx() != sz || b.Dy() != sz {
+					t.Fatalf("%s bounds %v, want %dx%d", label, b, sz, sz)
 				}
 			}
-
-			// Verify trimsheet.json decodes and bands cover [0, 1] contiguously.
-			rawJSON, err := os.ReadFile(filepath.Join(outDir, "trimsheet.json"))
-			if err != nil {
-				t.Fatalf("read trimsheet.json: %v", err)
+			if _, ok := res.Height.(*image.Gray16); !ok {
+				t.Fatalf("height is %T, want the default 16-bit *image.Gray16", res.Height)
 			}
-			var gotManifest TrimTexManifest
-			if err := json.Unmarshal(rawJSON, &gotManifest); err != nil {
-				t.Fatalf("unmarshal trimsheet.json: %v", err)
-			}
-			if gotManifest.Theme != theme || gotManifest.Size != sz {
-				t.Fatalf("manifest header mismatch: %+v", gotManifest)
-			}
-			if len(gotManifest.Bands) < 5 {
-				t.Fatalf("expected at least 5 bands for %s, got %d", theme, len(gotManifest.Bands))
-			}
-
-			totalPx := 0
-			for i, b := range gotManifest.Bands {
-				if b.Name == "" || b.Material == "" || b.HeightPx <= 0 {
-					t.Fatalf("invalid band[%d]: %+v", i, b)
-				}
-				if i == 0 && b.VMin != 0 {
-					t.Fatalf("first band vMin = %v, want 0", b.VMin)
-				}
-				if i > 0 && math.Abs(b.VMin-gotManifest.Bands[i-1].VMax) > 1e-12 {
-					t.Fatalf("non-contiguous bands %d..%d: prev vMax=%v cur vMin=%v", i-1, i, gotManifest.Bands[i-1].VMax, b.VMin)
-				}
-				if b.VMax <= b.VMin {
-					t.Fatalf("band[%d] inverted v range: [%v, %v]", i, b.VMin, b.VMax)
-				}
-				totalPx += b.HeightPx
-			}
-			if last := gotManifest.Bands[len(gotManifest.Bands)-1]; math.Abs(last.VMax-1.0) > 1e-12 {
-				t.Fatalf("last band vMax = %v, want 1.0", last.VMax)
-			}
-			if totalPx != sz {
-				t.Fatalf("sum of band heightPx = %d, want %d", totalPx, sz)
-			}
+			checkTrimORM(t, res)
+			checkTrimStrips(t, res, 5)
 		})
 	}
 }
 
-func TestTrimsheetTexHorizontalSeamlessness(t *testing.T) {
-	const sz = 128
-	for _, themeStr := range TrimTexThemes() {
-		theme := TrimTexTheme(themeStr)
-		t.Run(themeStr, func(t *testing.T) {
-			res, err := GenerateTrimTex(TrimTexOptions{
-				Theme: theme,
-				Size:  sz,
-				Wear:  0.3,
-				Seed:  7,
-			})
-			if err != nil {
-				t.Fatalf("GenerateTrimTex: %v", err)
-			}
-
-			var seamHeightDiff, adjHeightDiff float64
-			var seamAlbedoDiff, adjAlbedoDiff float64
-			for y := range sz {
-				h0 := float64(res.Height.NRGBAAt(0, y).R)
-				h1 := float64(res.Height.NRGBAAt(1, y).R)
-				hLast := float64(res.Height.NRGBAAt(sz-1, y).R)
-				seamHeightDiff += math.Abs(h0 - hLast)
-				adjHeightDiff += math.Abs(h0 - h1)
-
-				a0 := res.Albedo.NRGBAAt(0, y)
-				a1 := res.Albedo.NRGBAAt(1, y)
-				aLast := res.Albedo.NRGBAAt(sz-1, y)
-				seamAlbedoDiff += (math.Abs(float64(a0.R)-float64(aLast.R)) +
-					math.Abs(float64(a0.G)-float64(aLast.G)) +
-					math.Abs(float64(a0.B)-float64(aLast.B))) / 3.0
-				adjAlbedoDiff += (math.Abs(float64(a0.R)-float64(a1.R)) +
-					math.Abs(float64(a0.G)-float64(a1.G)) +
-					math.Abs(float64(a0.B)-float64(a1.B))) / 3.0
-			}
-			seamHeightDiff /= float64(sz)
-			adjHeightDiff /= float64(sz)
-			seamAlbedoDiff /= float64(sz)
-			adjAlbedoDiff /= float64(sz)
-
-			// Seam delta between x=0 and x=sz-1 must stay close to adjacent interior pixel delta.
-			if seamHeightDiff > math.Max(12.0, adjHeightDiff*2.5+2.0) {
-				t.Fatalf("height seam discontinuity: seam=%.2f adj=%.2f", seamHeightDiff, adjHeightDiff)
-			}
-			if seamAlbedoDiff > math.Max(12.0, adjAlbedoDiff*2.5+2.0) {
-				t.Fatalf("albedo seam discontinuity: seam=%.2f adj=%.2f", seamAlbedoDiff, adjAlbedoDiff)
-			}
-		})
-	}
-}
-
-func TestTrimsheetTexDirectXNormalFlip(t *testing.T) {
-	const sz = 128
-	gl, err := GenerateTrimTex(TrimTexOptions{
-		Theme:   TrimTexThemeSciFiPanel,
-		Size:    sz,
-		Wear:    0.3,
-		DirectX: false,
-		Seed:    1,
-	})
-	if err != nil {
-		t.Fatalf("GenerateTrimTex OpenGL: %v", err)
-	}
-	dx, err := GenerateTrimTex(TrimTexOptions{
-		Theme:   TrimTexThemeSciFiPanel,
-		Size:    sz,
-		Wear:    0.3,
-		DirectX: true,
-		Seed:    1,
-	})
-	if err != nil {
-		t.Fatalf("GenerateTrimTex DirectX: %v", err)
-	}
-
-	flippedCount := 0
-	for y := range sz {
-		for x := range sz {
-			pGL := gl.Normal.NRGBAAt(x, y)
-			pDX := dx.Normal.NRGBAAt(x, y)
-			if pGL.R != pDX.R || pGL.B != pDX.B {
-				t.Fatalf("normal R/B changed at (%d,%d): gl=%+v dx=%+v", x, y, pGL, pDX)
-			}
-			sumG := int(pGL.G) + int(pDX.G)
-			if sumG < 254 || sumG > 256 {
-				t.Fatalf("normal G not inverted at (%d,%d): gl.G=%d dx.G=%d (sum=%d)", x, y, pGL.G, pDX.G, sumG)
-			}
-			if math.Abs(float64(pGL.G)-float64(pDX.G)) > 20 {
-				flippedCount++
+// checkTrimORM holds the separate roughness, metallic and AO maps to the ORM's green, blue and red channels.
+func checkTrimORM(t *testing.T, res *TrimSheetResult) {
+	t.Helper()
+	for y := 0; y < res.Size; y += 7 {
+		for x := 0; x < res.Size; x += 7 {
+			o := res.ORM.NRGBAAt(x, y)
+			if o.R != res.AO.NRGBAAt(x, y).R || o.G != res.Roughness.NRGBAAt(x, y).R || o.B != res.Metallic.NRGBAAt(x, y).R {
+				t.Fatalf("%s ORM mismatch at (%d,%d): orm=%+v ao=%d rough=%d metal=%d", res.Style, x, y, o, res.AO.NRGBAAt(x, y).R, res.Roughness.NRGBAAt(x, y).R, res.Metallic.NRGBAAt(x, y).R)
 			}
 		}
 	}
-	if flippedCount == 0 {
-		t.Fatal("expected non-flat vertical normal slopes where DirectX flips green channel")
+}
+
+// checkTrimStrips holds the strips to contiguous full-width bands covering every row, each with a kiln trim matcher, and one of them the default.
+func checkTrimStrips(t *testing.T, res *TrimSheetResult, atLeast int) {
+	t.Helper()
+	if len(res.Strips) < atLeast {
+		t.Fatalf("%s has %d strips, want at least %d", res.Style, len(res.Strips), atLeast)
+	}
+	defaults, rows := 0, 0
+	for i, s := range res.Strips {
+		if s.Name == "" || s.Match == "" || s.U0 != 0 || s.U1 != 1 || !s.TileU || s.V1 <= s.V0 {
+			t.Fatalf("%s strip %d invalid: %+v", res.Style, i, s)
+		}
+		if i > 0 && math.Abs(s.V0-res.Strips[i-1].V1) > 1e-12 {
+			t.Fatalf("%s strips %d and %d are not contiguous", res.Style, i-1, i)
+		}
+		if s.Match == "default" {
+			defaults++
+		}
+		rows += s.PixelY[1] - s.PixelY[0]
+	}
+	if res.Strips[0].V0 != 0 || math.Abs(res.Strips[len(res.Strips)-1].V1-1) > 1e-12 || rows != res.Size {
+		t.Fatalf("%s strips cover [%v, %v] over %d rows, want [0, 1] over %d", res.Style, res.Strips[0].V0, res.Strips[len(res.Strips)-1].V1, rows, res.Size)
+	}
+	if defaults != 1 {
+		t.Fatalf("%s has %d default strips, want 1", res.Style, defaults)
 	}
 }
 
-func TestTrimsheetTexDeterminism(t *testing.T) {
-	opts := TrimTexOptions{
-		Theme: TrimTexThemeIndustrialMetal,
-		Size:  128,
-		Wear:  0.4,
-		Seed:  1337,
+func TestTrimSheetPlainStylesSplitORM(t *testing.T) {
+	for _, name := range TrimStyles() {
+		res, err := GenerateTrimSheet(TrimSheetOptions{Style: TrimStyle(name), Size: 64, Seed: 3})
+		if err != nil {
+			t.Fatalf("GenerateTrimSheet(%s): %v", name, err)
+		}
+		if res.Emissive != nil || res.Wear != 0 {
+			t.Fatalf("%s: plain styles have no emissive map or wear: %+v", name, res.Wear)
+		}
+		checkTrimORM(t, res)
+		checkTrimStrips(t, res, 6)
 	}
-	dirA := t.TempDir()
-	dirB := t.TempDir()
+}
 
-	resA, err := GenerateTrimTex(opts)
+func TestTrimSheetWeatheredSeamless(t *testing.T) {
+	const sz = 128
+	for _, name := range WeatheredTrimStyles() {
+		t.Run(name, func(t *testing.T) {
+			res, err := GenerateTrimSheet(TrimSheetOptions{Style: TrimStyle(name), Size: sz, Seed: 7, BitDepth: 8})
+			if err != nil {
+				t.Fatalf("GenerateTrimSheet: %v", err)
+			}
+			height := res.Height.(*image.Gray)
+			var seamHeightDiff, adjHeightDiff, seamAlbedoDiff, adjAlbedoDiff float64
+			for y := range sz {
+				h0, h1, hLast := float64(height.GrayAt(0, y).Y), float64(height.GrayAt(1, y).Y), float64(height.GrayAt(sz-1, y).Y)
+				seamHeightDiff += math.Abs(h0 - hLast)
+				adjHeightDiff += math.Abs(h0 - h1)
+				a0, a1, aLast := res.Albedo.NRGBAAt(0, y), res.Albedo.NRGBAAt(1, y), res.Albedo.NRGBAAt(sz-1, y)
+				seamAlbedoDiff += (math.Abs(float64(a0.R)-float64(aLast.R)) + math.Abs(float64(a0.G)-float64(aLast.G)) + math.Abs(float64(a0.B)-float64(aLast.B))) / 3
+				adjAlbedoDiff += (math.Abs(float64(a0.R)-float64(a1.R)) + math.Abs(float64(a0.G)-float64(a1.G)) + math.Abs(float64(a0.B)-float64(a1.B))) / 3
+			}
+			// The delta across the wrap from x=sz-1 to x=0 must stay close to the delta between adjacent interior pixels.
+			if seamHeightDiff/sz > math.Max(12, adjHeightDiff/sz*2.5+2) {
+				t.Fatalf("height seam discontinuity: seam=%.2f adj=%.2f", seamHeightDiff/sz, adjHeightDiff/sz)
+			}
+			if seamAlbedoDiff/sz > math.Max(12, adjAlbedoDiff/sz*2.5+2) {
+				t.Fatalf("albedo seam discontinuity: seam=%.2f adj=%.2f", seamAlbedoDiff/sz, adjAlbedoDiff/sz)
+			}
+		})
+	}
+}
+
+// TestTrimSheetDirectXNormalFlip flips only the normal map's green channel, for a weathered and a plain style alike.
+func TestTrimSheetDirectXNormalFlip(t *testing.T) {
+	const sz = 128
+	for _, style := range []TrimStyle{TrimStyleSciFiPanel, TrimStyleIndustrial} {
+		gl, err := GenerateTrimSheet(TrimSheetOptions{Style: style, Size: sz, Seed: 1})
+		if err != nil {
+			t.Fatalf("%s OpenGL: %v", style, err)
+		}
+		dx, err := GenerateTrimSheet(TrimSheetOptions{Style: style, Size: sz, Seed: 1, DirectX: true})
+		if err != nil {
+			t.Fatalf("%s DirectX: %v", style, err)
+		}
+		if !dx.DirectX || gl.DirectX {
+			t.Fatalf("%s results do not record -directx", style)
+		}
+		flipped := 0
+		for y := range sz {
+			for x := range sz {
+				pGL, pDX := gl.Normal.NRGBAAt(x, y), dx.Normal.NRGBAAt(x, y)
+				if pGL.R != pDX.R || pGL.B != pDX.B {
+					t.Fatalf("%s normal R/B changed at (%d,%d): gl=%+v dx=%+v", style, x, y, pGL, pDX)
+				}
+				if sum := int(pGL.G) + int(pDX.G); sum < 254 || sum > 256 {
+					t.Fatalf("%s normal G not inverted at (%d,%d): gl.G=%d dx.G=%d", style, x, y, pGL.G, pDX.G)
+				}
+				if math.Abs(float64(pGL.G)-float64(pDX.G)) > 20 {
+					flipped++
+				}
+			}
+		}
+		if flipped == 0 {
+			t.Fatalf("%s: expected sloped normals for -directx to flip", style)
+		}
+		if !bytes.Equal(gl.Albedo.Pix, dx.Albedo.Pix) {
+			t.Fatalf("%s: -directx changed the albedo", style)
+		}
+	}
+}
+
+func TestTrimSheetWeatheredDeterminismAndWear(t *testing.T) {
+	opts := TrimSheetOptions{Style: TrimStyleIndustrialMetal, Size: 128, Wear: 0.4, WearSet: true, Seed: 1337}
+	a, err := GenerateTrimSheet(opts)
 	if err != nil {
 		t.Fatalf("run A: %v", err)
 	}
-	if _, err := WriteTrimTexDir(dirA, resA); err != nil {
-		t.Fatalf("write A: %v", err)
-	}
-
-	resB, err := GenerateTrimTex(opts)
+	b, err := GenerateTrimSheet(opts)
 	if err != nil {
 		t.Fatalf("run B: %v", err)
 	}
-	if _, err := WriteTrimTexDir(dirB, resB); err != nil {
-		t.Fatalf("write B: %v", err)
-	}
-
-	files := []string{"albedo.png", "normal.png", "roughness.png", "metallic.png", "ao.png", "height.png", "orm.png", "trimsheet.json"}
-	for _, name := range files {
-		a, err := os.ReadFile(filepath.Join(dirA, name))
-		if err != nil {
-			t.Fatalf("read A/%s: %v", name, err)
-		}
-		b, err := os.ReadFile(filepath.Join(dirB, name))
-		if err != nil {
-			t.Fatalf("read B/%s: %v", name, err)
-		}
-		if !bytes.Equal(a, b) {
-			t.Fatalf("%s differed across identical seeded runs", name)
+	for label, pair := range map[string][2]*image.NRGBA{"albedo": {a.Albedo, b.Albedo}, "normal": {a.Normal, b.Normal}, "orm": {a.ORM, b.ORM}} {
+		if !bytes.Equal(pair[0].Pix, pair[1].Pix) {
+			t.Fatalf("%s differed across identical seeded runs", label)
 		}
 	}
-
-	// Verify a different seed changes the output.
 	opts.Seed = 9999
-	resC, err := GenerateTrimTex(opts)
+	c, err := GenerateTrimSheet(opts)
 	if err != nil {
 		t.Fatalf("run C: %v", err)
 	}
-	if bytes.Equal(resA.Albedo.Pix, resC.Albedo.Pix) {
-		t.Fatal("expected different seed to produce different albedo pixels")
+	if bytes.Equal(a.Albedo.Pix, c.Albedo.Pix) {
+		t.Fatal("a different seed gave the same albedo")
+	}
+	opts.Seed, opts.Wear = 1337, 0
+	d, err := GenerateTrimSheet(opts)
+	if err != nil {
+		t.Fatalf("run D: %v", err)
+	}
+	if d.Wear != 0 || bytes.Equal(a.Albedo.Pix, d.Albedo.Pix) {
+		t.Fatalf("an explicit wear of 0 should turn the wear off: wear %v", d.Wear)
+	}
+	unset, err := GenerateTrimSheet(TrimSheetOptions{Style: TrimStyleIndustrialMetal, Size: 64})
+	if err != nil || unset.Wear != DefaultTrimWear {
+		t.Fatalf("an unset wear should default to %v: %v, %v", DefaultTrimWear, unset, err)
 	}
 }
 
-func TestTrimsheetTexValidationAndClamp(t *testing.T) {
-	if _, err := GenerateTrimTex(TrimTexOptions{Theme: "not-a-theme", Size: 64}); err == nil {
-		t.Fatal("expected error for invalid theme")
+func TestTrimSheetWeatheredValidation(t *testing.T) {
+	cases := []struct {
+		name string
+		opts TrimSheetOptions
+	}{
+		{"wear on a plain style", TrimSheetOptions{Style: TrimStyleWood, Size: 64, WearSet: true, Wear: 0.5}},
+		{"wear above 1", TrimSheetOptions{Style: TrimStyleOrnateWood, Size: 64, WearSet: true, Wear: 1.5}},
+		{"weathered size above its bound", TrimSheetOptions{Style: TrimStyleCyberTrim, Size: MaxWeatheredTrimSize + 1}},
+		{"weathered size below the minimum", TrimSheetOptions{Style: TrimStyleCyberTrim, Size: 16}},
 	}
-	res, err := GenerateTrimTex(TrimTexOptions{Theme: TrimTexThemeOrnateWood, Size: 16})
-	if err != nil {
-		t.Fatalf("clamped small size failed: %v", err)
+	for _, tc := range cases {
+		if _, err := GenerateTrimSheet(tc.opts); err == nil {
+			t.Fatalf("%s: expected an error", tc.name)
+		}
 	}
-	if res.Size != MinTrimTexSize {
-		t.Fatalf("got clamped size %d, want %d", res.Size, MinTrimTexSize)
+	if _, err := ParseTrimStyle("Cyber-Trim"); err != nil {
+		t.Fatalf("ParseTrimStyle should take a weathered style in any case: %v", err)
 	}
 }

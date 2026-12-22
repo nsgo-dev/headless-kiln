@@ -21,6 +21,5 @@ var Commands = []*clikit.Command{
 	TrapCommand,
 	TreeCommand,
 	TrimpackCommand,
-	TrimtexCommand,
 	TurretCommand,
 }

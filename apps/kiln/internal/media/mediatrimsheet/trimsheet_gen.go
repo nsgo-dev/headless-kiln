@@ -31,7 +31,7 @@ const (
 	MaxTrimPackSize               = 4096
 )
 
-// TrimStyles returns all 4 supported procedural PBR trim-sheet style names in stable order.
+// TrimStyles returns the 4 plain procedural PBR trim-sheet style names in stable order; WeatheredTrimStyles returns the others.
 func TrimStyles() []string {
 	return []string{
 		string(TrimStyleSciFi),
@@ -47,9 +47,11 @@ func ParseTrimStyle(raw string) (TrimStyle, error) {
 	switch s {
 	case TrimStyleSciFi, TrimStyleMedieval, TrimStyleIndustrial, TrimStyleWood:
 		return s, nil
-	default:
-		return "", fmt.Errorf("unknown trimpack style %q (want %s)", raw, strings.Join(TrimStyles(), ", "))
 	}
+	if s.Weathered() {
+		return s, nil
+	}
+	return "", fmt.Errorf("unknown trimpack style %q (want %s)", raw, strings.Join(append(TrimStyles(), WeatheredTrimStyles()...), ", "))
 }
 
 // TrimSheetOptions configures procedural PBR trim-sheet synthesis.
@@ -58,8 +60,11 @@ type TrimSheetOptions struct {
 	Size           int       // square output resolution in pixels (0 defaults to DefaultTrimPackSize)
 	Seed           int64     // deterministic integer seed
 	WorldWidth     float64   // world-space U=1 width in meters for kiln trim metadata (<= 0 defaults to 1.0)
-	NormalStrength float64   // tangent-space normal slope multiplier (<= 0 defaults to DefaultTrimPackNormalStrength)
+	NormalStrength float64   // tangent-space normal slope multiplier (0 defaults to DefaultTrimPackNormalStrength, or a weathered style's own)
 	BitDepth       int       // height map PNG bit depth: 8 or 16 (0 defaults to DefaultTrimPackBitDepth)
+	Wear           float64   // a weathered style's edge wear, grime and roughness variation in [0, 1]
+	WearSet        bool      // Wear is set; otherwise a weathered style takes DefaultTrimWear, and a plain style refuses a set one
+	DirectX        bool      // flip the normal map's green channel for DirectX/Unreal (-Y up) instead of OpenGL (+Y up)
 }
 
 // TrimStripInfo records one horizontal trim band's exact UV bounds, pixel bounds,
@@ -80,16 +85,23 @@ type TrimStripInfo struct {
 // TrimSheetManifest is written to trimsheet.json alongside the PBR maps and carries
 // kiln trim-compatible strip layout metadata.
 type TrimSheetManifest struct {
-	Style    TrimStyle       `json:"style"`
-	Size     int             `json:"size"`
-	Width    float64         `json:"width"`
-	Seed     int64           `json:"seed"`
-	BitDepth int             `json:"bitDepth"`
-	Albedo   string          `json:"albedo"`
-	Normal   string          `json:"normal"`
-	ORM      string          `json:"orm"`
-	Height   string          `json:"height"`
-	Strips   []TrimStripInfo `json:"strips"`
+	Style     TrimStyle       `json:"style"`
+	Size      int             `json:"size"`
+	Width     float64         `json:"width"`
+	Seed      int64           `json:"seed"`
+	BitDepth  int             `json:"bitDepth"`
+	Wear      *float64        `json:"wear,omitempty"` // set for a weathered style only
+	DirectX   bool            `json:"directx"`
+	Albedo    string          `json:"albedo"`
+	Normal    string          `json:"normal"`
+	ORM       string          `json:"orm"`
+	Roughness string          `json:"roughness"`
+	Metallic  string          `json:"metallic"`
+	AO        string          `json:"ao"`
+	Emissive  string          `json:"emissive,omitempty"`
+	Height    string          `json:"height"`
+	Trim      string          `json:"trim"` // the *.trim.yaml kiln trim map -sheet reads
+	Strips    []TrimStripInfo `json:"strips"`
 }
 
 // TrimSheetResult holds the synthesized horizontally-tileable PBR maps and strip layout.
@@ -99,10 +111,16 @@ type TrimSheetResult struct {
 	WorldWidth float64
 	Seed       int64
 	BitDepth   int
+	Wear       float64 // a weathered style's wear; 0 for a plain style
+	DirectX    bool
 	Albedo     *image.NRGBA
 	Normal     *image.NRGBA
 	ORM        *image.NRGBA
-	Height     image.Image // *image.Gray or *image.Gray16
+	Roughness  *image.NRGBA // grayscale, ORM's green channel
+	Metallic   *image.NRGBA // grayscale, ORM's blue channel
+	AO         *image.NRGBA // grayscale, ORM's red channel
+	Emissive   *image.NRGBA // non-nil for the styles with glowing bands, scifi-panel and cyber-trim
+	Height     image.Image  // *image.Gray or *image.Gray16
 	Strips     []TrimStripInfo
 }
 
@@ -196,8 +214,8 @@ func trimStyleDefs(style TrimStyle) []trimStripDef {
 }
 
 // GenerateTrimSheet synthesizes a deterministic, horizontally seamless (U-tileable)
-// multi-band PBR trim sheet: albedo, OpenGL (+Y-up) tangent-space normal, ORM (R=AO, G=Roughness, B=Metallic),
-// grayscale height/displacement, and strip UV metadata compatible with kiln trim.
+// multi-band PBR trim sheet: albedo, OpenGL (+Y-up, or DirectX -Y-up) tangent-space normal, ORM (R=AO, G=Roughness, B=Metallic) and its three channels apart,
+// emissive for the styles that glow, grayscale height/displacement, and strip UV metadata compatible with kiln trim.
 func GenerateTrimSheet(opts TrimSheetOptions) (*TrimSheetResult, error) {
 	style := opts.Style
 	if strings.TrimSpace(string(style)) == "" {
@@ -208,6 +226,13 @@ func GenerateTrimSheet(opts TrimSheetOptions) (*TrimSheetResult, error) {
 		if err != nil {
 			return nil, err
 		}
+	}
+
+	if opts.WearSet && !style.Weathered() {
+		return nil, fmt.Errorf("wear applies to the weathered styles %s only, not %s", strings.Join(WeatheredTrimStyles(), ", "), style)
+	}
+	if math.IsNaN(opts.Wear) || opts.Wear < 0 || opts.Wear > 1 {
+		return nil, fmt.Errorf("wear must be between 0 and 1, got %v", opts.Wear)
 	}
 
 	size := opts.Size
@@ -226,12 +251,8 @@ func GenerateTrimSheet(opts TrimSheetOptions) (*TrimSheetResult, error) {
 		return nil, fmt.Errorf("width must be > 0, got %v", opts.WorldWidth)
 	}
 
-	normalStrength := opts.NormalStrength
-	if normalStrength == 0 {
-		normalStrength = DefaultTrimPackNormalStrength
-	}
-	if math.IsNaN(normalStrength) || math.IsInf(normalStrength, 0) || normalStrength <= 0 {
-		return nil, fmt.Errorf("normal-strength must be > 0, got %v", opts.NormalStrength)
+	if n := opts.NormalStrength; math.IsNaN(n) || math.IsInf(n, 0) || n < 0 {
+		return nil, fmt.Errorf("normal-strength must be > 0, got %v", n)
 	}
 
 	bitDepth := opts.BitDepth
@@ -240,6 +261,14 @@ func GenerateTrimSheet(opts TrimSheetOptions) (*TrimSheetResult, error) {
 	}
 	if bitDepth != 8 && bitDepth != 16 {
 		return nil, fmt.Errorf("bit-depth must be 8 or 16, got %d", bitDepth)
+	}
+
+	if style.Weathered() {
+		return generateWeatheredTrim(style, opts, worldWidth, opts.NormalStrength, bitDepth)
+	}
+	normalStrength := opts.NormalStrength
+	if normalStrength == 0 {
+		normalStrength = DefaultTrimPackNormalStrength
 	}
 
 	defs := trimStyleDefs(style)
@@ -287,6 +316,9 @@ func GenerateTrimSheet(opts TrimSheetOptions) (*TrimSheetResult, error) {
 	albedo := image.NewNRGBA(image.Rect(0, 0, size, size))
 	normal := image.NewNRGBA(image.Rect(0, 0, size, size))
 	orm := image.NewNRGBA(image.Rect(0, 0, size, size))
+	roughImg := image.NewNRGBA(image.Rect(0, 0, size, size))
+	metalImg := image.NewNRGBA(image.Rect(0, 0, size, size))
+	aoImg := image.NewNRGBA(image.Rect(0, 0, size, size))
 	fullHeight := make([]float64, size*size)
 
 	baseSeed := uint64(opts.Seed) ^ 0x9e3779b97f4a7c15
@@ -315,10 +347,14 @@ func GenerateTrimSheet(opts TrimSheetOptions) (*TrimSheetResult, error) {
 				albedo.Pix[aRow+off+2] = mediatexpack.QuantizeU8(b)
 				albedo.Pix[aRow+off+3] = 255
 
-				orm.Pix[oRow+off+0] = mediatexpack.QuantizeU8(ao)
-				orm.Pix[oRow+off+1] = mediatexpack.QuantizeU8(rough)
-				orm.Pix[oRow+off+2] = mediatexpack.QuantizeU8(metal)
+				av, rv, mv := mediatexpack.QuantizeU8(ao), mediatexpack.QuantizeU8(rough), mediatexpack.QuantizeU8(metal)
+				orm.Pix[oRow+off+0] = av
+				orm.Pix[oRow+off+1] = rv
+				orm.Pix[oRow+off+2] = mv
 				orm.Pix[oRow+off+3] = 255
+				setTrimGray(aoImg, oRow+off, av)
+				setTrimGray(roughImg, oRow+off, rv)
+				setTrimGray(metalImg, oRow+off, mv)
 
 				fullHeight[hRow+x] = mediatexpack.Clamp01(h)
 			}
@@ -326,7 +362,7 @@ func GenerateTrimSheet(opts TrimSheetOptions) (*TrimSheetResult, error) {
 
 		// Compute OpenGL (+Y-up) tangent-space normals for this strip:
 		// wrap X modulo size for seamless U tiling, clamp Y within [y0, y1-1] to prevent cross-strip bleed.
-		writeTrimStripNormals(normal, size, y0, y1, fullHeight, normalStrength)
+		writeTrimStripNormals(normal, size, y0, y1, fullHeight, normalStrength, opts.DirectX)
 	}
 
 	heightImg := encodeTrimHeightImage(size, bitDepth, fullHeight)
@@ -337,17 +373,21 @@ func GenerateTrimSheet(opts TrimSheetOptions) (*TrimSheetResult, error) {
 		WorldWidth: worldWidth,
 		Seed:       opts.Seed,
 		BitDepth:   bitDepth,
+		DirectX:    opts.DirectX,
 		Albedo:     albedo,
 		Normal:     normal,
 		ORM:        orm,
+		Roughness:  roughImg,
+		Metallic:   metalImg,
+		AO:         aoImg,
 		Height:     heightImg,
 		Strips:     strips,
 	}, nil
 }
 
-// writeTrimStripNormals computes OpenGL (+Y-up) tangent-space normals for a horizontal
+// writeTrimStripNormals computes OpenGL (+Y-up), or with directX DirectX (-Y-up), tangent-space normals for a horizontal
 // band [y0, y1) using a 3x3 Sobel operator that wraps horizontally in U and clamps vertically within the band.
-func writeTrimStripNormals(dst *image.NRGBA, size, y0, y1 int, fullHeight []float64, strength float64) {
+func writeTrimStripNormals(dst *image.NRGBA, size, y0, y1 int, fullHeight []float64, strength float64, directX bool) {
 	sample := func(x, y int) float64 {
 		x = ((x % size) + size) % size
 		if y < y0 {
@@ -378,6 +418,9 @@ func writeTrimStripNormals(dst *image.NRGBA, size, y0, y1 int, fullHeight []floa
 
 			nx := -gx * scale
 			ny := gy * scale // OpenGL +Y up (image y increases downward)
+			if directX {
+				ny = -ny
+			}
 			nz := 1.0
 			invLen := 1.0 / math.Sqrt(nx*nx+ny*ny+nz*nz)
 			nx *= invLen
@@ -391,6 +434,11 @@ func writeTrimStripNormals(dst *image.NRGBA, size, y0, y1 int, fullHeight []floa
 			dst.Pix[off+3] = 255
 		}
 	}
+}
+
+// setTrimGray writes v to the RGB of the opaque NRGBA pixel at offset o.
+func setTrimGray(img *image.NRGBA, o int, v uint8) {
+	img.Pix[o+0], img.Pix[o+1], img.Pix[o+2], img.Pix[o+3] = v, v, v, 255
 }
 
 func encodeTrimHeightImage(size, bitDepth int, field []float64) image.Image {

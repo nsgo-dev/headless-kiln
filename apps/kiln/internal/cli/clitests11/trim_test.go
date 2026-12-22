@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliuv"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatrimsheet"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -252,5 +253,39 @@ strips:
 	}
 	if !strings.Contains(stdout.String(), "cap tileu") || strings.Contains(stdout.String(), " wall ") {
 		t.Errorf("-tags edge output:\n%s", stdout.String())
+	}
+}
+
+// TestTrimpackSheetMaps runs kiln trim map -sheet on the sheet kiln trimpack writes, for every style: the sheet loads strictly, every face of the wall finds a strip, and the top faces take the top strip when the style has one.
+func TestTrimpackSheetMaps(t *testing.T) {
+	dir := t.TempDir()
+	inGLB := writeTrimTestWallGLB(t, dir)
+	for _, style := range append(mediatrimsheet.TrimStyles(), mediatrimsheet.WeatheredTrimStyles()...) {
+		t.Run(style, func(t *testing.T) {
+			outDir := filepath.Join(dir, style)
+			var stdout, stderr bytes.Buffer
+			if code := cliassetgraph.Run([]string{"trimpack", "-style", style, "-size", "64", "-width", "2", "-out-dir", outDir}, strings.NewReader(""), &stdout, &stderr); code != clicore.ExitOK {
+				t.Fatalf("kiln trimpack exited %d: %s", code, stderr.String())
+			}
+			stdout.Reset()
+			stderr.Reset()
+			outGLB := filepath.Join(outDir, "wall-trim.glb")
+			code := cliassetgraph.Run([]string{"trim", "map", inGLB, "-sheet", filepath.Join(outDir, "trimsheet.trim.yaml"), "-o", outGLB, "-json"}, strings.NewReader(""), &stdout, &stderr)
+			if code != clicore.ExitOK {
+				t.Fatalf("kiln trim map exited %d: stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+			}
+			var doc cliuv.TrimMapResult
+			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+				t.Fatalf("unmarshal json: %v\nraw=%s", err, stdout.String())
+			}
+			if !doc.OK || doc.Width != 2 || doc.Size != 64 || doc.TotalTriangles != 12 || doc.MappedTriangles != 12 {
+				t.Fatalf("unexpected trim map report: width %v size %d, %d of %d triangles mapped", doc.Width, doc.Size, doc.MappedTriangles, doc.TotalTriangles)
+			}
+			for _, s := range doc.Strips {
+				if s.Match == "top" && s.Triangles != 2 {
+					t.Fatalf("top strip %s took %d triangles, want the wall's 2 top ones", s.Name, s.Triangles)
+				}
+			}
+		})
 	}
 }
