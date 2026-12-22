@@ -64,12 +64,12 @@ func (c *Curve) Mesh() (*Mesh, error) {
 	var ferr error
 	if fill {
 		var polys [][]Vec3
-		var mats []int
+		var keys []fillKey
 		for _, side := range []bool{true, false} {
 			if (side && !c.Front) || (!side && !c.Back) {
 				continue
 			}
-			polys, mats = polys[:0], mats[:0]
+			polys, keys = polys[:0], keys[:0]
 			for pi := range paths {
 				p := &paths[pi]
 				if !p.Cyclic || len(p.Points) < 3 {
@@ -85,17 +85,21 @@ func (c *Curve) Mesh() (*Mesh, error) {
 					poly[i] = c.place(&p.Points[i], q, c.scaleAt(p, i))
 				}
 				polys = append(polys, poly)
-				mats = append(mats, c.Splines[p.Spline].Material)
+				keys = append(keys, fillKey{c.Splines[p.Spline].Material, c.Splines[p.Spline].FillGroup})
 			}
-			if len(polys) == 0 {
-				continue
+			// Each material's and fill group's outlines are filled on their own, a hole cut only from an outline of the same.
+			for _, g := range fillGroups(keys) {
+				var group [][]Vec3
+				for _, i := range g.of {
+					group = append(group, polys[i])
+				}
+				verts, tris, err := fillPolygons(group, side)
+				if err != nil {
+					ferr = err
+					continue
+				}
+				caps = append(caps, pending{verts: verts, tris: tris, mat: g.mat, sharp: true})
 			}
-			verts, tris, err := fillPolygons(polys, side)
-			if err != nil {
-				ferr = err
-				continue
-			}
-			caps = append(caps, pending{verts: verts, tris: tris, mat: mats[0], sharp: true})
 		}
 	}
 	var capList []pending
@@ -180,11 +184,11 @@ func (m *Mesh) grid(base int32, rows, cols int, cyclic, closed, sharp bool, mat 
 	}
 }
 
-// flatFill returns a 2D curve filled without bevel or extrude, as Blender's curve geometry fills it: one face up over the evaluated points of its closed splines.
+// flatFill returns a 2D curve filled without bevel or extrude, as Blender's curve geometry fills it: faces up over the evaluated points of its closed splines, one fill per material and fill group.
 func (c *Curve) flatFill() (*Mesh, error) {
 	m := &Mesh{}
 	var polys [][]Vec3
-	mat := -1
+	var keys []fillKey
 	for si := range c.Splines {
 		s := &c.Splines[si]
 		pts := s.Evaluate()
@@ -196,19 +200,46 @@ func (c *Curve) flatFill() (*Mesh, error) {
 			poly[i] = p.Pos
 		}
 		polys = append(polys, poly)
-		if mat < 0 {
-			mat = s.Material
+		keys = append(keys, fillKey{s.Material, s.FillGroup})
+	}
+	var ferr error
+	for _, g := range fillGroups(keys) {
+		var group [][]Vec3
+		for _, i := range g.of {
+			group = append(group, polys[i])
 		}
+		verts, tris, err := fillPolygons(group, true)
+		if err != nil {
+			ferr = err
+			continue
+		}
+		m.cap(verts, tris, true, g.mat)
 	}
-	if len(polys) == 0 {
-		return m, nil
+	return m, ferr
+}
+
+// fillKey is what keeps fills apart: a spline's material and fill group.
+type fillKey struct{ mat, group int }
+
+type fillGroup struct {
+	mat int
+	of  []int
+}
+
+// fillGroups groups the indices of keys by material and fill group, in the order each first appears.
+func fillGroups(keys []fillKey) []fillGroup {
+	var out []fillGroup
+	at := map[fillKey]int{}
+	for i, m := range keys {
+		k, ok := at[m]
+		if !ok {
+			k = len(out)
+			at[m] = k
+			out = append(out, fillGroup{mat: m.mat})
+		}
+		out[k].of = append(out[k].of, i)
 	}
-	verts, tris, err := fillPolygons(polys, true)
-	if err != nil {
-		return m, err
-	}
-	m.cap(verts, tris, true, mat)
-	return m, nil
+	return out
 }
 
 // cap adds a fill or cap: its own copy of its points and its triangles, flat or smooth, each corner's U its point's place along the outline.

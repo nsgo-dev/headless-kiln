@@ -36,7 +36,6 @@ func (r *reader) curveObject(o *Object, data Value, surface bool) {
 	if !data.Valid() {
 		return
 	}
-	name := data.IDName()
 	splines := r.splines(data)
 	r.checkKnots(o, data, splines)
 	var cm *blendcurve.Mesh
@@ -55,7 +54,12 @@ func (r *reader) curveObject(o *Object, data Value, surface bool) {
 			r.warn("curve", o.Name, "the 2D fill could not be triangulated and is left out (%v)%s", err, keepGLTF)
 		}
 	}
-	m := &Mesh{Name: name, Value: data, Positions: cm.Positions, Edges: cm.Edges, MaterialIndex: cm.MaterialIndex}
+	r.setCurveMesh(o, data, cm)
+}
+
+// setCurveMesh sets o.Mesh to the mesh blendcurve made of curve data and its material slots.
+func (r *reader) setCurveMesh(o *Object, data Value, cm *blendcurve.Mesh) {
+	m := &Mesh{Name: data.IDName(), Value: data, Positions: cm.Positions, Edges: cm.Edges, MaterialIndex: cm.MaterialIndex}
 	if cm.Faces() > 0 {
 		m.FaceOffsets, m.CornerVerts, m.SharpFaces = cm.FaceOffsets, cm.CornerVerts, cm.SharpFaces
 		m.UVs = []UVMap{{Name: "UVMap", Data: cm.UV}}
