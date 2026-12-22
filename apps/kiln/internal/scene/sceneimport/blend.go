@@ -822,6 +822,8 @@ func (bi *blendImport) meshObject(o *blend.Object) ixDraw {
 	var w polymesh.Welder[key]
 	nSlots := max(1, len(slots))
 	groups := make([][]uint32, nSlots)
+	// tiles splits the faces of a slot whose material samples a tiled image by their UDIM tile: the slot's group takes the first tile met, each other tile a group appended for it, and the faces' UVs move by their tile into the UV square.
+	tiles := newBlendTiles(nSlots, func(slot int) bool { return slot < len(slots) && bi.udimSlot(slots[slot]) })
 	for f := range m.Faces() {
 		a, b := m.Face(f)
 		if b-a < 3 {
@@ -831,12 +833,16 @@ func (bi *blendImport) meshObject(o *blend.Object) ixDraw {
 		if m.MaterialIndex != nil {
 			slot = int(max(0, min(m.MaterialIndex[f], int32(nSlots-1))))
 		}
+		g, tu, tv := tiles.group(m, f, slot)
+		for len(groups) <= g {
+			groups = append(groups, nil)
+		}
 		for _, t := range m.Triangles(f) {
 			for _, c := range t {
 				// Blender's exporter splits vertices on normals rounded to four decimals and on its own flipped UVs, so the same corners share a vertex.
 				kv := key{v: m.CornerVerts[c], n: roundNormal(normals[c])}
 				if uv != nil {
-					kv.uv = [2]float32{uv[c][0], 1 - uv[c][1]}
+					kv.uv = [2]float32{uv[c][0] - tu, 1 - (uv[c][1] - tv)}
 				}
 				if col != nil {
 					if col.Corner {
@@ -852,7 +858,7 @@ func (bi *blendImport) meshObject(o *blend.Object) ixDraw {
 					}
 					kv.extra = table.id(row)
 				}
-				groups[slot] = append(groups[slot], w.Vertex(kv))
+				groups[g] = append(groups[g], w.Vertex(kv))
 			}
 		}
 	}
@@ -881,11 +887,12 @@ func (bi *blendImport) meshObject(o *blend.Object) ixDraw {
 	}
 	colorMats := map[int]bool{}
 	d := ixDraw{mesh: im, colorMats: colorMats}
-	for i := range nSlots {
+	for gi := range groups {
+		i := tiles.slot(gi)
 		mi := -1
 		if i < len(slots) && slots[i] != nil {
 			var colors bool
-			mi, colors = bi.slotMaterial(o, slots[i], m, normals, undisplaced, i, nSlots)
+			mi, colors = bi.slotMaterial(o, slots[i], m, normals, undisplaced, i, nSlots, tiles.tile(gi))
 			if colors && col != nil {
 				colorMats[mi] = true
 			}
