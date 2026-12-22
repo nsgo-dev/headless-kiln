@@ -62,7 +62,7 @@ type Texture struct {
 	HardNoise  bool // noise_type HARD_NOISE
 	Turbulence float32
 
-	FlipAxis bool // Blend: swap x and y
+	FlipAxis bool // Blend and Image: swap x and y
 
 	// NoiseSeed seeds the Noise texture. Blender draws it from a per-thread random generator on every call, so its values cannot be reproduced; this package hashes the point and seed instead, keeping Blender's value set and distribution and making the result deterministic.
 	NoiseSeed uint32
@@ -81,6 +81,10 @@ type Texture struct {
 	Metric   Metric
 	Exponent float32
 
+	// Image
+	Image         *ImageBuffer
+	ImageSampling // the Image texture's settings
+
 	// Colour adjustments shared by every type.
 	Intensity, Contrast, Saturation float32 // intensity is Tex.bright
 	RGBFactor                       [3]float32
@@ -97,6 +101,10 @@ func Default(t Type) Texture {
 		H: 1, Lacunarity: 2, Octaves: 2, Offset: 1, Gain: 1, OutScale: 1,
 		Distortion: 1, Weights: [4]float32{1, 0, 0, 0}, Exponent: 2.5,
 		Intensity: 1, Contrast: 1, Saturation: 1, RGBFactor: [3]float32{1, 1, 1}, NoClamp: true,
+		ImageSampling: ImageSampling{
+			Interpolation: true, FilterSize: 1, Extension: Repeat, Repeat: [2]int{1, 1}, CheckerOdd: true,
+			Crop: [4]float32{0, 0, 1, 1}, UseAlpha: true,
+		},
 	}
 }
 
@@ -107,7 +115,7 @@ type Result struct {
 	HasColor  bool
 }
 
-// Evaluate samples the texture at p, as Blender's Texture.evaluate and the Displace, Wave and Warp modifiers do. Image textures are evaluated by EvaluateImage.
+// Evaluate samples the texture at p, as Blender's Texture.evaluate does (its alpha is Intensity); ForModifier turns the result into what the Displace, Wave and Warp modifiers read. Image textures map p's x and y from [-1, 1] onto the image.
 func (t *Texture) Evaluate(p [3]float32) Result {
 	var r Result
 	x, y, z := p[0], p[1], p[2]
@@ -138,6 +146,8 @@ func (t *Texture) Evaluate(p [3]float32) Result {
 	case Noise:
 		r.Intensity = t.noise(x, y, z)
 		t.briCont(&r)
+	case Image:
+		t.image(x, y, z, &r)
 	case Musgrave, VoronoiTex, DistortedNoise:
 		s := 1 / t.NoiseSize
 		x, y, z = x*s, y*s, z*s
@@ -155,6 +165,16 @@ func (t *Texture) Evaluate(p [3]float32) Result {
 	if t.Ramp != nil {
 		r.RGBA = t.Ramp(r.Intensity)
 		r.HasColor = true
+	}
+	return r
+}
+
+// ForModifier returns the result as Blender's modifiers read it (BKE_texture_get_value): a colour result's intensity becomes the average of its RGB, and an intensity result's RGB becomes its intensity.
+func (r Result) ForModifier() Result {
+	if r.HasColor {
+		r.Intensity = float32(float32(1.0/3.0) * (r.RGBA[0] + r.RGBA[1] + r.RGBA[2]))
+	} else {
+		r.RGBA[0], r.RGBA[1], r.RGBA[2] = r.Intensity, r.Intensity, r.Intensity
 	}
 	return r
 }

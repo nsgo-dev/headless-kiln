@@ -23,8 +23,6 @@ func textureFromParams(typ Type, p params) Texture {
 			t.SubType = int(f)
 		case "noise_basis_2":
 			t.Wave = Wave(f)
-		case "use_flip_axis":
-			t.FlipAxis = v == "VERTICAL"
 		case "noise_scale":
 			t.NoiseSize = float32(f)
 		case "noise_depth":
@@ -65,6 +63,42 @@ func textureFromParams(typ Type, p params) Texture {
 			t.RGBFactor[2] = float32(f)
 		case "use_clamp":
 			t.NoClamp = v == false
+		case "use_interpolation":
+			t.Interpolation = v == true
+		case "filter_size":
+			t.FilterSize = float32(f)
+		case "extension":
+			t.Extension = Extension(f)
+		case "repeat_x":
+			t.Repeat[0] = int(f)
+		case "repeat_y":
+			t.Repeat[1] = int(f)
+		case "use_mirror_x":
+			t.Mirror[0] = v == true
+		case "use_mirror_y":
+			t.Mirror[1] = v == true
+		case "use_checker_odd":
+			t.CheckerOdd = v == true
+		case "use_checker_even":
+			t.CheckerEven = v == true
+		case "checker_distance":
+			t.CheckerDistance = float32(f)
+		case "crop_min_x":
+			t.Crop[0] = float32(f)
+		case "crop_min_y":
+			t.Crop[1] = float32(f)
+		case "crop_max_x":
+			t.Crop[2] = float32(f)
+		case "crop_max_y":
+			t.Crop[3] = float32(f)
+		case "use_flip_axis":
+			t.FlipAxis = v == "VERTICAL" || v == true
+		case "use_alpha":
+			t.UseAlpha = v == true
+		case "use_calculate_alpha":
+			t.CalcAlpha = v == true
+		case "invert_alpha":
+			t.InvertAlpha = v == true
 		default:
 			panic("unknown texture param " + k)
 		}
