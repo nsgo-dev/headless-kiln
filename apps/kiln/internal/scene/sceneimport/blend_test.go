@@ -267,12 +267,13 @@ func TestReadBlendReportsWhatItLeavesOut(t *testing.T) {
 			got = append(got, d.Kind+" "+d.Target)
 		}
 		slices.Sort(got)
-		want := []string{"geometry_nodes GN", "modifier Smooth", "modifier Smooth", "object_type Blob", "object_type Label"}
+		// The text object Label is converted with Go Regular in place of Blender's built-in font, which is reported.
+		want := []string{"geometry_nodes GN", "modifier Smooth", "modifier Smooth", "object_type Blob", "text Label"}
 		if !slices.Equal(got, want) {
 			t.Errorf("%s: dropped %v, want %v", v, got, want)
 		}
-		if rep.Meshes != 2 || rep.Triangles != 24 {
-			t.Errorf("%s: %d meshes, %d triangles; want 2 cubes", v, rep.Meshes, rep.Triangles)
+		if rep.Meshes != 3 || rep.Triangles != 24+14 {
+			t.Errorf("%s: %d meshes, %d triangles; want 2 cubes and the 14 triangles of Hi", v, rep.Meshes, rep.Triangles)
 		}
 	}
 }
