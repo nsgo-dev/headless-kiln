@@ -403,7 +403,12 @@ func buildTestSkinnedGLB(t *testing.T) ([]byte, []testJointDef) {
 		"extensionsUsed": []string{"KHR_materials_unlit", "VRMC_springBone", "VRMC_vrm"},
 		"extensions": map[string]any{
 			"VRMC_springBone": map[string]any{"specVersion": "1.0"},
-			"VRMC_vrm":        map[string]any{"specVersion": "1.0"},
+			// VRM 1.0 requires meta and a humanoid, and NSGo Game's glTF loader holds files to them.
+			"VRMC_vrm": map[string]any{
+				"specVersion": "1.0",
+				"meta":        map[string]any{"name": "Fixture", "authors": []string{"Kiln"}, "licenseUrl": "https://vrm.dev/licenses/1.0/"},
+				"humanoid":    map[string]any{"humanBones": map[string]any{"hips": map[string]any{"node": 0}}},
+			},
 		},
 		"scene": 0,
 		"scenes": []map[string]any{

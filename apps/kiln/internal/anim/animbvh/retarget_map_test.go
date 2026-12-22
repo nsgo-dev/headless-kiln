@@ -341,6 +341,8 @@ func buildSyntheticHumanoidGLB(t *testing.T, opts syntheticRigOptions) []byte {
 		doc["extensions"] = map[string]any{
 			"VRMC_vrm": map[string]any{
 				"specVersion": "1.0",
+				// VRM 1.0 requires meta, and NSGo Game's glTF loader holds files to it.
+				"meta": map[string]any{"name": "Fixture", "authors": []string{"Kiln"}, "licenseUrl": "https://vrm.dev/licenses/1.0/"},
 				"humanoid": map[string]any{
 					"humanBones": humanBones,
 				},
