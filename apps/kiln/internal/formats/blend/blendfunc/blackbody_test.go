@@ -8,7 +8,7 @@ func TestBlackbodyMatchesBlender(t *testing.T) {
 	for _, tc := range g.Cases {
 		c := newChecker(t, tc.Name)
 		for i := 0; i < g.N; i++ {
-			c.nearF3("color", i, Blackbody(temp[i]), tc.Out["color"].vec3(i))
+			c.near3("color", i, Blackbody(temp[i]), tc.Out["color"].vec3(i))
 		}
 		c.done()
 	}

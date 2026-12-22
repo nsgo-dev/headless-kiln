@@ -15,9 +15,9 @@ func TestVectorMathMatchesBlender(t *testing.T) {
 		for i := 0; i < g.N; i++ {
 			v, f := VectorMath(op, a.vec3(i), b.vec3(i), cc.vec3(i), s[i])
 			if tc.Params.b("value") {
-				c.nearF("out", i, f, out[i])
+				c.near("out", i, f, out[i])
 			} else {
-				c.nearF3("out", i, v, out.vec3(i))
+				c.near3("out", i, v, out.vec3(i))
 			}
 		}
 		c.done()

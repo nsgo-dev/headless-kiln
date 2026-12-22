@@ -11,11 +11,11 @@ func TestMixMatchesBlender(t *testing.T) {
 		for i := 0; i < g.N; i++ {
 			switch tc.Params.s("kind") {
 			case "float":
-				c.nearF("out", i, MixFloat(fac[i], a[i], b[i], clamp), out[i])
+				c.near("out", i, MixFloat(fac[i], a[i], b[i], clamp), out[i])
 			case "vector":
-				c.nearF3("out", i, MixVector(fac[i], va.vec3(i), vb.vec3(i), clamp), out.vec3(i))
+				c.near3("out", i, MixVector(fac[i], va.vec3(i), vb.vec3(i), clamp), out.vec3(i))
 			default:
-				c.nearF3("out", i, MixVectorNonUniform(vfac.vec3(i), va.vec3(i), vb.vec3(i), clamp), out.vec3(i))
+				c.near3("out", i, MixVectorNonUniform(vfac.vec3(i), va.vec3(i), vb.vec3(i), clamp), out.vec3(i))
 			}
 		}
 		c.done()
@@ -30,7 +30,7 @@ func TestMixColorMatchesBlender(t *testing.T) {
 		out := tc.Out["out"]
 		for i := 0; i < g.N; i++ {
 			got := MixColor(BlendMode(tc.Params.i("mode")), fac[i], ca.color(i), cb.color(i), tc.Params.b("clamp_factor"), tc.Params.b("clamp_result"))
-			c.nearFColor("out", i, got, out.color(i))
+			c.nearColor("out", i, got, out.color(i))
 		}
 		c.done()
 	}

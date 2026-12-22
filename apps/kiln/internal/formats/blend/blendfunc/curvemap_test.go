@@ -35,15 +35,15 @@ func TestCurveMappingMatchesBlender(t *testing.T) {
 			}
 			switch tc.Params.s("kind") {
 			case "float":
-				c.nearF("out", i, FloatCurve(m, f, value[i]), out[i])
+				c.near("out", i, FloatCurve(m, f, value[i]), out[i])
 			case "vector":
-				c.nearF3("out", i, VectorCurves(m, f, vec.vec3(i)), out.vec3(i))
+				c.near3("out", i, VectorCurves(m, f, vec.vec3(i)), out.vec3(i))
 			default:
 				in, got, want := col.color(i), RGBCurves(m, f, col.color(i)), out.color(i)
-				c.nearF("out.r", i, composedNear(m, 0, in.R, got.R, want.R), want.R)
-				c.nearF("out.g", i, composedNear(m, 1, in.G, got.G, want.G), want.G)
-				c.nearF("out.b", i, composedNear(m, 2, in.B, got.B, want.B), want.B)
-				c.nearF("out.a", i, got.A, want.A)
+				c.near("out.r", i, composedNear(m, 0, in.R, got.R, want.R), want.R)
+				c.near("out.g", i, composedNear(m, 1, in.G, got.G, want.G), want.G)
+				c.near("out.b", i, composedNear(m, 2, in.B, got.B, want.B), want.B)
+				c.near("out.a", i, got.A, want.A)
 			}
 		}
 		c.done()

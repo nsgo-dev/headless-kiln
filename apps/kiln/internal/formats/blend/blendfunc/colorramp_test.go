@@ -25,8 +25,8 @@ func TestColorRampMatchesBlender(t *testing.T) {
 			c := newChecker(t, suite+"/"+tc.Name)
 			for i := 0; i < g.N; i++ {
 				got := r.Evaluate(fac[i])
-				c.nearF3("color", i, got.RGB(), tc.Out["color"].vec3(i))
-				c.nearF("alpha", i, got.A, tc.Out["alpha"][i])
+				c.near3("color", i, got.RGB(), tc.Out["color"].vec3(i))
+				c.near("alpha", i, got.A, tc.Out["alpha"][i])
 			}
 			c.done()
 		}
