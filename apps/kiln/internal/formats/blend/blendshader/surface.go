@@ -28,7 +28,7 @@ type point struct {
 	// P and N are the world position and shading normal, Ng the geometric normal; Pobj and Nobj are P and N in object space.
 	P, N, Ng   vec
 	Pobj, Nobj vec
-	// Nsmooth is the interpolated, unnormalised object-space normal a tangent-space normal map is built on.
+	// Nsmooth is the object-space normal a tangent-space normal map is built on: the corner normals interpolated and normalised, or the geometric normal on a flat face.
 	Nsmooth vec
 	gen     vec
 	uv      []vec
@@ -169,7 +169,126 @@ func prepare(S *Surface, p *program) *surface {
 	return s
 }
 
+// fill sets p to the surface at barycentric coordinates bary of triangle ti. It follows how Cycles (Apache-2.0, tag v5.2.0) sets up a bake sample: src/kernel/geom/triangle.h for the geometric normal of the world-space triangle, flipped under a mirroring transform, the smooth normal interpolated from corner normals moved to world space, and the normalised object-space normal the Normal Map node builds on; src/kernel/geom/primitive.h for corner and vertex attributes, interpolated linearly with weight bary[k] for corner k. A UV map's tangents and signs are interpolated as they are, unnormalised, as the Normal Map node reads them.
+func (s *surface) fill(p *point, ti int, bary [3]float32) {
+	t := s.tris[ti]
+	p.s, p.tri, p.bary = s, ti, bary
+	mix := func(a [3]vec) vec {
+		return a[0].Scale(bary[0]).Add(a[1].Scale(bary[1])).Add(a[2].Scale(bary[2]))
+	}
+	var obj, world [3]vec
+	for k, c := range t.c {
+		obj[k] = s.pos(c)
+		world[k] = vec64(s.world.Point(arr64(obj[k])))
+	}
+	p.Pobj, p.P = mix(obj), mix(world)
+	e1, e2 := world[1].Sub(world[0]), world[2].Sub(world[0])
+	if s.mirrored() {
+		e1, e2 = e2, e1
+	}
+	p.Ng = safeNormalize(e1.Cross(e2))
 
+	m := s.Mesh
+	smooth := t.face >= len(m.SharpFaces) || !m.SharpFaces[t.face]
+	if smooth && len(s.Normals) == len(m.CornerVerts) {
+		var nw, no [3]vec
+		for k, c := range t.c {
+			n := vec3(s.Normals[c])
+			nw[k], no[k] = s.toWorld(xformNormal, n), safeNormalize(n)
+		}
+		p.N, p.Nsmooth = safeNormalize(mix(nw)), safeNormalize(mix(no))
+		if isZero(p.N) {
+			p.N = p.Ng
+		}
+		if isZero(p.Nsmooth) {
+			p.Nsmooth = s.toObject(xformNormal, p.Ng)
+		}
+	} else {
+		p.N, p.Nsmooth = p.Ng, s.toObject(xformNormal, p.Ng)
+	}
+	p.Nobj = s.toObject(xformNormal, p.N)
+	p.gen = vec{X: p.Pobj.X*s.texScale[0] - s.texLoc[0], Y: p.Pobj.Y*s.texScale[1] - s.texLoc[1], Z: p.Pobj.Z*s.texScale[2] - s.texLoc[2]}
+
+	p.uv = resize(p.uv, len(s.uvs))
+	for i, uv := range s.uvs {
+		p.uv[i] = vec{}
+		if uv != nil {
+			p.uv[i] = mix([3]vec{vec2(uv[t.c[0]]), vec2(uv[t.c[1]]), vec2(uv[t.c[2]])})
+		}
+	}
+	if cap(p.col) < len(s.cols) {
+		p.col = make([][4]float32, len(s.cols))
+	}
+	p.col = p.col[:len(s.cols)]
+	for i, a := range s.cols {
+		p.col[i] = [4]float32{}
+		if a == nil {
+			continue
+		}
+		for k, c := range t.c {
+			e := c
+			if !a.Corner {
+				e = int(m.CornerVerts[c])
+			}
+			if e >= len(a.Data) {
+				continue
+			}
+			for j := range 4 {
+				p.col[i][j] += bary[k] * a.Data[e][j]
+			}
+		}
+	}
+	p.tan = resize(p.tan, len(s.ctan))
+	if cap(p.tsign) < len(s.ctan) {
+		p.tsign = make([]float32, len(s.ctan))
+	}
+	p.tsign = p.tsign[:len(s.ctan)]
+	for i, ct := range s.ctan {
+		p.tan[i], p.tsign[i] = vec{}, 0
+		if ct == nil {
+			continue
+		}
+		for k := range 3 {
+			c := ct[3*ti+k]
+			p.tan[i] = p.tan[i].Add(vec{X: c[0], Y: c[1], Z: c[2]}.Scale(bary[k]))
+			p.tsign[i] += bary[k] * c[3]
+		}
+	}
+}
+
+// mirrored reports whether the object's transform turns the surface inside out, which reverses the winding its geometric normal is taken from.
+func (s *surface) mirrored() bool {
+	w := s.world
+	c0 := [3]float64{w[0], w[1], w[2]}
+	c1 := [3]float64{w[4], w[5], w[6]}
+	c2 := [3]float64{w[8], w[9], w[10]}
+	det := c0[0]*(c1[1]*c2[2]-c1[2]*c2[1]) - c1[0]*(c0[1]*c2[2]-c0[2]*c2[1]) + c2[0]*(c0[1]*c1[2]-c0[2]*c1[1])
+	return det < 0
+}
+
+// tangents returns MikkTSpace tangents of the UV map uv for the surface's triangles, three per triangle in order, from the object-space positions and corner normals. Blender's UVs run V up and Surface.Tangents takes them as glTF lays them out, V down, so V is flipped on the way in; the tangent is unchanged by the flip and the sign comes back as the Normal Map node reads it, +1 where the UVs are not mirrored. Nil when the surface gives no tangents.
+func (s *surface) tangents(uv [][2]float32) [][4]float32 {
+	if s.Tangents == nil {
+		return nil
+	}
+	n := 3 * len(s.tris)
+	pos, nrm, uvs := make([][3]float32, n), make([][3]float32, n), make([][2]float32, n)
+	for ti, t := range s.tris {
+		for k, c := range t.c {
+			i := 3*ti + k
+			pos[i] = s.Mesh.Positions[s.Mesh.CornerVerts[c]]
+			if c < len(s.Normals) {
+				nrm[i] = s.Normals[c]
+			}
+			uvs[i] = [2]float32{uv[c][0], 1 - uv[c][1]}
+		}
+	}
+	out := s.Tangents(pos, nrm, uvs)
+	if len(out) != n {
+		return nil
+	}
+	return out
+}
 
 // texSpace reads the mesh's texture space, Blender's own for a mesh whose texture space is not automatic and otherwise its bounds, as Cycles' mesh_texture_space scales it into Generated coordinates.
 func (s *surface) texSpace() {
@@ -245,8 +364,6 @@ func (s *surface) mulNormal(v vec) vec {
 	x, y, z := float64(v.X), float64(v.Y), float64(v.Z)
 	return vec64([3]float64{m[0]*x + m[1]*y + m[2]*z, m[3]*x + m[4]*y + m[5]*z, m[6]*x + m[7]*y + m[8]*z})
 }
-
-
 
 func resize(v []vec, n int) []vec {
 	if cap(v) < n {
