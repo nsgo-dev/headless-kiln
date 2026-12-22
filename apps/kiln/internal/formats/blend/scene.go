@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendtext"
 )
 
 // Scene is what Read takes from a .blend file: the objects of its active scene with their world transforms, meshes, materials and armatures, and what it could not read.
@@ -186,11 +188,22 @@ type Bone struct {
 
 // Read parses a .blend file and takes out its active scene.
 func Read(data []byte) (*Scene, error) {
+	return ReadOptions(data, Options{})
+}
+
+// Options are what reading a scene needs from outside the .blend file.
+type Options struct {
+	// Open reads a file the .blend names by its path as Blender saved it, // standing for the .blend's directory, such as a text object's font that is not packed; nil leaves such files unread, and Read reports what goes without them.
+	Open func(path string) ([]byte, error)
+}
+
+// ReadOptions is Read with options.
+func ReadOptions(data []byte, opts Options) (*Scene, error) {
 	f, err := Parse(data)
 	if err != nil {
 		return nil, err
 	}
-	return f.Scene()
+	return f.SceneOptions(opts)
 }
 
 type reader struct {
@@ -210,6 +223,9 @@ type reader struct {
 	// instancers holds the empties that instance a collection, resolved once the scene's own objects are read.
 	instancers []*Object
 	seen       map[string]bool
+	open       func(path string) ([]byte, error)
+	// fonts caches each font data-block as text objects read it, nil for one that could not be read.
+	fonts map[*Block]*blendtext.Font
 }
 
 func (r *reader) warn(kind, target, format string, args ...any) {
@@ -226,8 +242,11 @@ func (r *reader) warn(kind, target, format string, args ...any) {
 const keepGLTF = "; export glTF from Blender to keep it"
 
 // Scene takes out the file's active scene: the one the file was saved showing, else its first.
-func (f *File) Scene() (*Scene, error) {
-	r := &reader{f: f, sc: &Scene{Version: f.Version}, objects: map[*Block]*Object{}, meshes: map[*Block]*Mesh{}, mats: map[*Block]*Material{}, images: map[*Block]*Image{}, arms: map[*Block]*Armature{}, actions: map[*Block]*Action{}, cols: map[*Block]*Collection{}, seen: map[string]bool{}}
+func (f *File) Scene() (*Scene, error) { return f.SceneOptions(Options{}) }
+
+// SceneOptions is Scene with options.
+func (f *File) SceneOptions(opts Options) (*Scene, error) {
+	r := &reader{f: f, sc: &Scene{Version: f.Version}, objects: map[*Block]*Object{}, meshes: map[*Block]*Mesh{}, mats: map[*Block]*Material{}, images: map[*Block]*Image{}, arms: map[*Block]*Armature{}, actions: map[*Block]*Action{}, cols: map[*Block]*Collection{}, seen: map[string]bool{}, open: opts.Open, fonts: map[*Block]*blendtext.Font{}}
 	var scene Value
 	for _, b := range f.BlocksByCode("GLOB") {
 		if s := f.View(b).Get("curscene"); s.Valid() {
@@ -463,7 +482,7 @@ func (r *reader) object(b *Block) *Object {
 	return o
 }
 
-// objectReaders read each object type's data into its Object, by Object.Type: a mesh's geometry and material slots, an armature's bones. An object type without an entry is reported once, named, and imported as an empty node; a follow-up that converts curves, text or metaballs to meshes adds an entry here that sets Object.Mesh.
+// objectReaders read each object type's data into its Object, by Object.Type: a mesh's geometry and material slots, an armature's bones; curve.go and text.go add the types they turn into meshes. An object type without an entry is reported once, named, and imported as an empty node; a follow-up that converts another type to a mesh adds an entry that sets Object.Mesh.
 var objectReaders = map[string]func(r *reader, o *Object, data Value){
 	"mesh": func(r *reader, o *Object, data Value) {
 		if !data.Valid() {

@@ -59,8 +59,10 @@ type Spline struct {
 	Points []Point
 	U, V   Dir
 	// Smooth shades its faces smooth; Material is its material slot.
-	Smooth       bool
-	Material     int
+	Smooth   bool
+	Material int
+	// FillGroup keeps splines' 2D fills apart: closed splines are filled together, holes cut where one lies inside another, only with those of the same material and fill group. A text object gives each character its own, so overlapping characters fill as Blender fills them.
+	FillGroup    int
 	TiltInterp   Interp
 	RadiusInterp Interp
 }

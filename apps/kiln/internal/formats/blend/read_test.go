@@ -434,7 +434,8 @@ func TestWarnings(t *testing.T) {
 			}
 		}
 		slices.Sort(got)
-		want := []string{"object_type Blob", "object_type Label"}
+		// The text object Label uses Blender's built-in font, which is replaced and reported.
+		want := []string{"object_type Blob", "text Label"}
 		if !slices.Equal(got, want) {
 			t.Errorf("%s: warnings %v, want %v", v, got, want)
 		}
