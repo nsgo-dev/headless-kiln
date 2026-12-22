@@ -185,3 +185,23 @@ func PathRayQuery(hw *gpu.HardwareRenderer) bool {
 	d := hw.Device()
 	return d.SupportsRayQuery() && d.SupportsCompute()
 }
+
+// OpenRayQueryDevice opens the hardware GPU for work that traces only through native ray queries (BLAS/TLAS and a compute shader), such as NSGo Game's lightmap and probe bake, which has no fragment-shader traversal to fall back on. Without such a GPU, auto falls back to the CPU and records why, and gpu fails with ErrNoHardwareGPU.
+func OpenRayQueryDevice(request string) (*gpu.HardwareRenderer, DeviceInfo, error) {
+	if request == DeviceCPU || request == "" {
+		return nil, CPUDeviceInfo(request, ""), nil
+	}
+	hw, err := NewHardwareRenderer(1, 1, gpu.FormatUndefined)
+	if err == nil && !PathRayQuery(hw) {
+		hw.Close()
+		err = errors.New("the hardware GPU has no ray queries or compute shaders")
+	}
+	if err != nil {
+		if request == DeviceGPU {
+			return nil, DeviceInfo{}, fmt.Errorf("%w: %v", ErrNoHardwareGPU, err)
+		}
+		return nil, CPUDeviceInfo(request, err.Error()), nil
+	}
+	a := hw.Device().Adapter()
+	return hw, DeviceInfo{Requested: request, Device: DeviceGPU, Backend: string(a.API), Adapter: a.Description}, nil
+}

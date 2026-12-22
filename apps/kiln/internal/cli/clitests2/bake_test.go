@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/nsgo-game/pkg/gametest"
 )
 
@@ -24,7 +25,7 @@ func TestBakeLightmapsEndToEnd(t *testing.T) {
 	if code != clicore.ExitOK {
 		t.Fatalf("help bake exit %d", code)
 	}
-	for _, flagName := range []string{"-res", "-texels-per-unit", "-samples", "-bounces", "-padding", "-format", "-directional", "-denoise", "-seed", "-no-probes", "-out", "-json"} {
+	for _, flagName := range []string{"-res", "-texels-per-unit", "-samples", "-bounces", "-padding", "-format", "-directional", "-denoise", "-seed", "-no-probes", "-out", "-device", "-json"} {
 		if !strings.Contains(stdout, flagName) {
 			t.Errorf("help bake missing %s:\n%s", flagName, stdout)
 		}
@@ -54,6 +55,9 @@ func TestBakeLightmapsEndToEnd(t *testing.T) {
 	clitest1.DecodeOne(t, stdout, &bdoc)
 	if !bdoc.OK || bdoc.Command != "bake" || bdoc.Stats == nil || bdoc.Stats.Atlases < 1 || bdoc.Stats.Objects < 2 {
 		t.Fatalf("bake result = %+v", bdoc)
+	}
+	if bdoc.Device != rendercore.DeviceCPU || bdoc.DeviceFallback != "" {
+		t.Errorf("bake device = %q (fallback %q), want the cpu by default", bdoc.Device, bdoc.DeviceFallback)
 	}
 	if !strings.HasSuffix(bdoc.Sidecar, "room.lightmaps.yaml") {
 		t.Errorf("sidecar = %q, want room.lightmaps.yaml", bdoc.Sidecar)

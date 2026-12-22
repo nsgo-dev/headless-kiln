@@ -13,6 +13,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -21,7 +22,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// bakeCommand bakes deterministic CPU path-traced lightmaps and light probes beside a scene.
+// bakeCommand bakes path-traced lightmaps and light probes beside a scene, deterministically on the CPU or with native ray queries on the hardware GPU.
 var bakeCommand = &cliassemble2.Command{
 	Name:    "bake",
 	Args:    "<scene.yaml>",
@@ -39,6 +40,7 @@ type bakeStats struct {
 
 type BakeResult struct {
 	clicore.JSONResult
+	clicore.DeviceDoc
 	Scene   string     `json:"scene"`
 	Sidecar string     `json:"sidecar,omitempty"`
 	Files   []string   `json:"files,omitempty"`
@@ -58,6 +60,7 @@ func defineBake(a *cliassemble2.App, fsFlags *flag.FlagSet) func(args []string) 
 		seed        uint64
 		noProbes    bool
 		out         string
+		device      string
 		asJSON      bool
 	)
 	fsFlags.IntVar(&res, "res", 512, "lightmap atlas resolution in `texels`")
@@ -71,6 +74,7 @@ func defineBake(a *cliassemble2.App, fsFlags *flag.FlagSet) func(args []string) 
 	fsFlags.Uint64Var(&seed, "seed", 1, "deterministic path-tracer RNG `seed`")
 	fsFlags.BoolVar(&noProbes, "no-probes", false, "skip baking a LightProbeGrid for dynamic objects")
 	fsFlags.StringVar(&out, "out", "", "output *.lightmaps.yaml sidecar `file` relative to the scene directory (defaults to scene lightmaps: or <scene>.lightmaps.yaml)")
+	fsFlags.StringVar(&device, "device", rendercore.DeviceCPU, "`device` that path-traces the bake: cpu (bit-exact per GOARCH, so the lightmaps are the same on every machine), gpu (native ray queries on the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, its lightmaps match cpu ones within sampling noise; fails where there is none) or auto (gpu when there is one with ray queries, else cpu, recorded as deviceFallback). Scenes with textured or vertex-coloured albedo, triplanar or emissive textures, blended materials or spot cookies still bake on the cpu")
 	fsFlags.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -102,6 +106,10 @@ func defineBake(a *cliassemble2.App, fsFlags *flag.FlagSet) func(args []string) 
 		}
 		if seed == 0 {
 			return clicore.Usagef("-seed must be positive")
+		}
+		device, err := clicore.ParseDeviceFlag(device)
+		if err != nil {
+			return err
 		}
 
 		scenePath := args[0]
@@ -175,6 +183,17 @@ func defineBake(a *cliassemble2.App, fsFlags *flag.FlagSet) func(args []string) 
 		opts.Denoise = denoiseNorm
 		opts.Seed = seed
 		opts.GenerateProbeGrid = !noProbes
+
+		hw, info, err := rendercore.OpenRayQueryDevice(device)
+		if err != nil {
+			return err
+		}
+		if hw != nil {
+			defer hw.Close()
+			// lightbake bakes on the GPU only the scenes its compute shader can shade and quietly bakes the rest on the CPU without saying so (nsgo-dev/nsgo-game#4844), so deviceFallback cannot report it.
+			opts.Hardware = hw
+		}
+		doc.DeviceDoc = clicore.DeviceDocOf(info)
 
 		switch {
 		case relOut != "":
