@@ -1,19 +1,23 @@
 # Builds testdata/constraints_b52.blend, one case per constraint setup, and testdata/constraints_b52.json, the world matrix Blender gives every object and the pose matrix it gives every pose bone at each frame of the scene, with the Blender that runs it, so they can be made again:
 #
-#   timeout 600 Blender -b --factory-startup --python make_fixtures.py -- <testdata dir>
+#   timeout 600 Blender -b --factory-startup --python make_fixtures.py -- <testdata dir> [constraints_b52|paths_b52|tracking_b52]
 #
 # Every case is a few objects named after it: an owner carrying the constraint, or an armature whose bones carry it, and the targets it reads, keyed over the frames so each frame poses them differently. Only Blender's Python API and what it gives back are used, so the fixtures record what Blender does without reference to its source code.
 import bpy
 import json
 import math
+import mathutils
 import os
+import shutil
 import sys
 
 ARGS = sys.argv[sys.argv.index("--") + 1 :]
 OUT = os.path.abspath(ARGS[0])
 FRAMES = range(1, 7)
 
-CASES = []
+# Each fixture is its own list of cases, so adding to one leaves the other's file as it is.
+FIXTURES = {"constraints_b52": [], "paths_b52": [], "tracking_b52": []}
+CASES = FIXTURES["constraints_b52"]
 
 
 def case(fn):
@@ -399,10 +403,321 @@ def geometry_attribute(x):
         add(o, "GEOMETRY_ATTRIBUTE", target=t, **props)
 
 
+# ---- curves, caches, envelopes and projections (paths_b52) ----
+
+CASES = FIXTURES["paths_b52"]
+
+
+def curve(name, x, kind="BEZIER", cyclic=False, dims="3D"):
+    """A curve of one spline, tilted and of varying radius, its object turned, scaled and keyed."""
+    cu = bpy.data.curves.new(name, "CURVE")
+    cu.dimensions = dims
+    cu.resolution_u = 6
+    pts = [(0, 0, 0), (1.2, 0.4, 0.5), (2, 1.6, -0.3), (1.1, 2.6, 0.2), (0.2, 2.2, 0.6)]
+    if dims == "2D":
+        pts = [(p[0], p[1], 0) for p in pts]
+    sp = cu.splines.new(kind)
+    if kind == "BEZIER":
+        sp.bezier_points.add(len(pts) - 1)
+        for i, (b, p) in enumerate(zip(sp.bezier_points, pts)):
+            b.co = p
+            b.handle_left_type = b.handle_right_type = "AUTO"
+            b.tilt, b.radius = 0.3 * i, 1 + 0.25 * i
+    else:
+        sp.points.add(len(pts) - 1)
+        for i, (b, p) in enumerate(zip(sp.points, pts)):
+            b.co = (*p, 1)
+            b.tilt, b.radius = 0.3 * i, 1 + 0.25 * i
+        if kind == "NURBS":
+            sp.order_u, sp.use_endpoint_u = 3, True
+    sp.use_cyclic_u = cyclic
+    o = bpy.data.objects.new(name, cu)
+    bpy.context.scene.collection.objects.link(o)
+    o.location, o.rotation_euler, o.scale = (x, 0.2, 0.1), (0.2, -0.1, 0.3), (1.1, 0.9, 1.2)
+    wobble(o, (x, 0.2, 0.1), (0.2, 0.15, 0.1))
+    wobble(o, (0.2, -0.1, 0.3), (0.1, 0.15, 0.1), "rotation_euler")
+    return o
+
+
+def key_eval_time(cu, values):
+    for f, v in zip(FRAMES, values):
+        cu.eval_time = v
+        cu.keyframe_insert("eval_time", frame=f)
+    linear(cu)
+
+
+@case
+def follow_path(x):
+    c = curve("follow_path_c", x)
+    for i, props in enumerate([dict(use_fixed_location=True, offset_factor=0.3), dict(use_fixed_location=True, offset_factor=0.62, use_curve_follow=True), dict(use_fixed_location=True, offset_factor=0.85, use_curve_follow=True, use_curve_radius=True, forward_axis="TRACK_NEGATIVE_X", up_axis="UP_Y"), dict(use_curve_follow=True, offset=-12, forward_axis="FORWARD_Z", up_axis="UP_X"), dict(use_curve_follow=True, forward_axis="TRACK_NEGATIVE_Y", influence=0.6)]):
+        o = owner("follow_path_%d" % i, x + 0.2 * i)
+        add(o, "FOLLOW_PATH", target=c, **props)
+    key_eval_time(c.data, (-10, 15, 40, 70, 95, 120))
+    c.data.path_duration = 80
+
+
+@case
+def follow_path_kinds(x):
+    for i, (kind, cyclic, dims) in enumerate([("POLY", False, "3D"), ("NURBS", False, "3D"), ("BEZIER", True, "3D"), ("POLY", True, "2D"), ("BEZIER", False, "2D")]):
+        c = curve("follow_path_kinds_c%d" % i, x + i, kind, cyclic, dims)
+        key_eval_time(c.data, (-30, 10, 45, 90, 130, 170))
+        o = owner("follow_path_kinds_%d" % i, x + i)
+        add(o, "FOLLOW_PATH", target=c, use_curve_follow=True, use_curve_radius=i % 2 == 0)
+
+
+@case
+def clamp_to(x):
+    for i, (axis, cyclic, kind) in enumerate([("CLAMPTO_AUTO", False, "BEZIER"), ("CLAMPTO_X", False, "POLY"), ("CLAMPTO_Y", True, "BEZIER"), ("CLAMPTO_Z", False, "NURBS")]):
+        c = curve("clamp_to_c%d" % i, x + i, kind)
+        o = owner("clamp_to_%d" % i, x + i)
+        wobble(o, (x + i + 0.5, 1.0, 0.1), (1.5, 1.8, 0.6))
+        add(o, "CLAMP_TO", target=c, main_axis=axis, use_cyclic=cyclic)
+
+
+@case
+def spline_ik(x):
+    c = curve("spline_ik_c", x)
+    for i, props in enumerate([dict(), dict(use_chain_offset=True, use_curve_radius=False), dict(y_scale_mode="NONE", xz_scale_mode="BONE_ORIGINAL"), dict(y_scale_mode="BONE_ORIGINAL", xz_scale_mode="VOLUME_PRESERVE", bulge=0.7, use_bulge_min=True, bulge_min=0.97, use_bulge_max=True, bulge_max=1.01, bulge_smooth=0.3), dict(use_even_divisions=True, xz_scale_mode="INVERSE_PRESERVE"), dict(chain_count=2, y_scale_mode="BONE_ORIGINAL", use_original_scale=False), dict(y_scale_mode="NONE", xz_scale_mode="VOLUME_PRESERVE", use_original_scale=False)]):
+        ao = armature("spline_ik_%d" % i, x + 0.3 * i)
+        add(ao.pose.bones["tip"], "SPLINE_IK", target=c, chain_count=props.pop("chain_count", 3), **props)
+
+
+@case
+def shrinkwrap_project(x):
+    t = target_mesh("shrinkwrap_project_t", x)
+    cases = [
+        dict(project_axis="NEG_Z", project_axis_space="WORLD"),
+        dict(project_axis="NEG_Z", distance=0.1),
+        dict(project_axis="POS_Z", use_project_opposite=True, cull_face="BACK", distance=0.05, wrap_mode="INSIDE"),
+        dict(project_axis="NEG_Y", project_axis_space="WORLD", use_project_opposite=True, wrap_mode="ABOVE_SURFACE", distance=0.08),
+        dict(project_axis="NEG_Z", project_limit=1.2, wrap_mode="OUTSIDE_SURFACE", distance=0.1),
+        dict(project_axis="NEG_X", project_axis_space="WORLD", cull_face="FRONT", use_project_opposite=True, use_invert_cull=True, wrap_mode="OUTSIDE", distance=0.3),
+        dict(project_axis="NEG_Z", use_track_normal=True, track_axis="TRACK_Z"),
+    ]
+    for i, props in enumerate(cases):
+        o = owner("shrinkwrap_project_%d" % i, x + 1 + 0.15 * i)
+        o.location.z += 1.2
+        o.keyframe_insert("location", frame=1)
+        add(o, "SHRINKWRAP", target=t, shrinkwrap_type="PROJECT", **props)
+
+
+@case
+def shrinkwrap_normal(x):
+    t = target_mesh("shrinkwrap_normal_t", x)
+    cases = [
+        dict(shrinkwrap_type="NEAREST_SURFACE", use_track_normal=True, track_axis="TRACK_NEGATIVE_Y", distance=0.05),
+        dict(shrinkwrap_type="NEAREST_VERTEX", use_track_normal=True, track_axis="TRACK_X"),
+        dict(shrinkwrap_type="NEAREST_SURFACE", wrap_mode="ABOVE_SURFACE", distance=0.1),
+        dict(shrinkwrap_type="NEAREST_VERTEX", wrap_mode="ABOVE_SURFACE", distance=0.1),
+    ]
+    for i, props in enumerate(cases):
+        o = owner("shrinkwrap_normal_%d" % i, x + 0.2 * i)
+        add(o, "SHRINKWRAP", target=t, **props)
+
+
+@case
+def armature_envelope(x):
+    rig = armature("armature_envelope_rig", x)
+    # Preserve Volume is matched under an armature object without scale.
+    rig2 = armature("armature_envelope_rig2", x + 0.2)
+    rig2.scale = (1, 1, 1)
+    for r in (rig, rig2):
+        for i, b in enumerate(r.data.bones):
+            b.head_radius, b.tail_radius, b.envelope_distance, b.envelope_weight = 0.2 + 0.1 * i, 0.3, 0.6 + 0.2 * i, 1 - 0.15 * i
+    for i, (r, bones, pv) in enumerate([(rig, (("root", 1.0), ("mid", 0.8), ("tip", 0.6)), False), (rig2, (("root", 0.7), ("ctl", 1.0)), True)]):
+        o = owner("armature_envelope_%d" % i, x + 0.4 + 0.3 * i)
+        wobble(o, (x + 0.4 + 0.3 * i, 1.6, 1.2), (0.4, 0.3, 0.5))
+        c = add(o, "ARMATURE", use_bone_envelopes=True, use_deform_preserve_volume=pv)
+        for bone, w in bones:
+            t = c.targets.new()
+            t.target, t.subtarget, t.weight = r, bone, w
+    ao = armature("armature_envelope_b", x + 0.5)
+    c = add(ao.pose.bones["ctl"], "ARMATURE", use_bone_envelopes=True)
+    for bone, w in (("mid", 1.0), ("tip", 0.5)):
+        t = c.targets.new()
+        t.target, t.subtarget, t.weight = rig, bone, w
+
+
+@case
+def transform_cache(x):
+    src = empty("transform_cache_src", loc=(x, 0.2, 0.1), scale=(1, 1, 1.2))
+    wobble(src, (x, 0.2, 0.1), (0.3, 0.2, 0.25))
+    wobble(src, (0.2, -0.1, 0.4), (0.6, 0.4, 0.8), "rotation_euler")
+    kid = empty("transform_cache_kid", loc=(0.3, 0.5, 0), scale=(1, 1.4, 1), parent=src)
+    wobble(kid, (0.1, 0.3, -0.2), (0.5, 0.7, 0.4), "rotation_euler")
+    bpy.ops.object.select_all(action="DESELECT")
+    src.select_set(True)
+    kid.select_set(True)
+    abc = os.path.join(OUT, "transform_cache.abc")
+    bpy.ops.wm.alembic_export(filepath=abc, start=FRAMES[0], end=FRAMES[-1], selected=True, flatten=False)
+    bpy.ops.cachefile.open(filepath=abc)
+    cf = bpy.data.cache_files[-1]
+    cf.scale = 1.5
+    # Samples sit on whole frames, so an offset of half a frame reads between two.
+    off = cf.copy()
+    off.scale, off.frame_offset = 1, 0.5
+    ovr = cf.copy()
+    ovr.override_frame, ovr.frame = True, 2.5
+    root, child = "/transform_cache_src", "/transform_cache_src/transform_cache_kid"
+    o = owner("transform_cache_0", x + 0.4)
+    # The object path goes first: Blender 5.2 reads nothing for a root path set after the cache file.
+    add(o, "TRANSFORM_CACHE", object_path=root, cache_file=cf)
+    pp = empty("transform_cache_parent", loc=(x + 0.7, 0.5, 0.3), rot=(0.2, 0, 0.6))
+    o = owner("transform_cache_1", x + 0.7)
+    o.parent = pp
+    o.matrix_parent_inverse = mathutils.Matrix.Translation((0.2, -0.3, 0.1))
+    add(o, "COPY_LOCATION", target=src)
+    add(o, "TRANSFORM_CACHE", object_path=child, cache_file=off, influence=0.6)
+    o = owner("transform_cache_2", x + 1.0)
+    add(o, "TRANSFORM_CACHE", object_path=child, cache_file=ovr)
+    ao = armature("transform_cache_rig", x + 1.3)
+    add(ao.pose.bones["mid"], "TRANSFORM_CACHE", object_path=child, cache_file=cf)
+
+
+
+# ---- motion tracking ----
+
+CASES = FIXTURES["tracking_b52"]
+CLIP_SIZE = (320, 240)
+CLIP_FRAMES = 12
+
+
+def shot_camera(i):
+    """Where the camera that shot the clip is at clip frame i."""
+    a = i * 0.05
+    return mathutils.Matrix.Translation((a * 3, -8 + a, 0.5 + a)) @ mathutils.Euler((1.5708 + 0.1 * a, 0.05 * a, a * 0.5)).to_matrix().to_4x4()
+
+
+def shot_object(i):
+    """Where the tracked object is at clip frame i."""
+    a = i * 0.08
+    return mathutils.Matrix.Translation((a, 0.5 * a, 0.2)) @ mathutils.Euler((0.3 * a, 0.2, a)).to_matrix().to_4x4()
+
+
+def add_tracks(clip, tobj, pts, place):
+    """Tracks pts, placed at each clip frame by place, as the shot camera sees them, with the clip's own camera."""
+    cam = clip.tracking.camera
+    f = cam.focal_length / cam.sensor_width
+    w, h = CLIP_SIZE
+    for j, p in enumerate(pts):
+        t = tobj.tracks.new(name="T%d" % j, frame=1)
+        for i in range(1, CLIP_FRAMES + 1):
+            q = shot_camera(i).inverted() @ place(i, p)
+            mk = t.markers.find_frame(i) or t.markers.insert_frame(i)
+            mk.co = (0.5 - f * q.x / q.z, 0.5 - f * q.y / q.z * w / h)
+
+
+def solve(clip, tobj):
+    """Solves tobj's motion in a clip editor, which the solver needs."""
+    clip.tracking.objects.active = tobj
+    tobj.keyframe_a, tobj.keyframe_b = 1, 8
+    win = bpy.context.window_manager.windows[0]
+    area = win.screen.areas[0]
+    area.type = "CLIP_EDITOR"
+    sp = area.spaces.active
+    sp.clip = clip
+    reg = [r for r in area.regions if r.type == "WINDOW"][0]
+    with bpy.context.temp_override(window=win, area=area, region=reg, space_data=sp):
+        bpy.ops.clip.solve_camera()
+    assert tobj.reconstruction.is_valid
+
+
+def make_clip():
+    """A blank image sequence beside the .blend, so the file names it by a relative path, solved from tracks of points the shot camera sees still and points on a moving object. Blender reads the clip's size from its images while the fixture is made and saves it; main deletes them after."""
+    import random
+
+    d = os.path.join(OUT, "tracking_clip")
+    os.makedirs(d, exist_ok=True)
+    w, h = CLIP_SIZE
+    for i in range(1, CLIP_FRAMES + 1):
+        img = bpy.data.images.new("frame", w, h)
+        img.filepath_raw = os.path.join(d, "f%04d.png" % i)
+        img.file_format = "PNG"
+        img.save()
+        bpy.data.images.remove(img)
+    clip = bpy.data.movieclips.load(os.path.join(d, "f0001.png"))
+    rng = random.Random(1)
+    still = [mathutils.Vector((rng.uniform(-2, 2), rng.uniform(-2, 2), rng.uniform(-1, 1))) for _ in range(20)]
+    add_tracks(clip, clip.tracking.objects[0], still, lambda i, p: p)
+    solve(clip, clip.tracking.objects[0])
+    ob = clip.tracking.objects.new("Obj")
+    moving = [mathutils.Vector((rng.uniform(-0.5, 0.5), rng.uniform(-0.5, 0.5), rng.uniform(-0.5, 0.5))) for _ in range(12)]
+    add_tracks(clip, ob, moving, lambda i, p: shot_object(i) @ p)
+    solve(clip, ob)
+    return clip
+
+
+def tracking_camera(name, x, ortho=False):
+    cam = bpy.data.cameras.new(name)
+    cam.lens, cam.sensor_width, cam.shift_x, cam.shift_y = 40, 36, 0.05, -0.03
+    if ortho:
+        cam.type, cam.ortho_scale = "ORTHO", 5
+    o = bpy.data.objects.new(name, cam)
+    bpy.context.scene.collection.objects.link(o)
+    o.location, o.rotation_euler, o.scale = (x + 0.5, -6, 1), (1.4, 0, 0.2), (1, 1, 1.2)
+    wobble(o, (x + 0.5, -6, 1), (0.3, 0.2, 0.25))
+    return o
+
+
+@case
+def tracking(x):
+    sc = bpy.context.scene
+    # The render's aspect differs from the clip's, so the frame methods place a 2D track differently.
+    sc.render.resolution_x, sc.render.resolution_y = 360, 300
+    clip = make_clip()
+    clip.frame_start = 2
+    sc.active_clip = clip
+    cam = tracking_camera("tracking_cam", x)
+    ortho = tracking_camera("tracking_ortho", x + 0.3, ortho=True)
+    sc.camera = cam
+    clip.tracking.objects["Obj"].scale = 1.3
+    pp = empty("tracking_parent", loc=(x + 0.2, 0.5, 0.3), rot=(0.2, 0, 0.6))
+    o = owner("camera_solver_0", x + 0.4)
+    o.parent = pp
+    add(o, "CAMERA_SOLVER", use_active_clip=False, clip=clip)
+    o = owner("camera_solver_1", x + 0.6)
+    add(o, "CAMERA_SOLVER", influence=0.7)
+    o = owner("object_solver_0", x + 0.8)
+    add(o, "OBJECT_SOLVER", use_active_clip=False, clip=clip, object="Obj", camera=cam)
+    o = owner("object_solver_1", x + 1.0)
+    o.parent = pp
+    c = add(o, "OBJECT_SOLVER", object="Obj")
+    sc.frame_set(3)
+    with bpy.context.temp_override(constraint=c, object=o):
+        bpy.ops.constraint.objectsolver_set_inverse(constraint=c.name, owner="OBJECT")
+    plane = bpy.data.objects.new("tracking_depth", bpy.data.meshes.new("tracking_depth"))
+    sc.collection.objects.link(plane)
+    plane.data.from_pydata([(-20, -20, 0), (20, -20, 0), (20, 20, 0), (-20, 20, 0)], [], [(0, 1, 2, 3)])
+    plane.location, plane.rotation_euler = (0, 0, -0.5), (0.2, 0, 0)
+    follow = [
+        dict(track="T3", use_3d_position=True, camera=cam),
+        dict(track="T2", object="Obj", use_3d_position=True),
+        dict(track="T3", frame_method="STRETCH", camera=cam),
+        dict(track="T5", frame_method="FIT"),
+        dict(track="T7", frame_method="CROP", camera=cam),
+        dict(track="T4", object="Obj", camera=cam),
+        dict(track="T3", depth_object=plane, camera=cam),
+        dict(track="T6", camera=ortho, frame_method="FIT"),
+    ]
+    for i, props in enumerate(follow):
+        o = owner("follow_track_%d" % i, x + 1.2 + 0.2 * i)
+        if i == 2:
+            o.parent = pp
+        add(o, "FOLLOW_TRACK", use_active_clip=False, clip=clip, **props)
+
+
 def main():
+    name = ARGS[1] if len(ARGS) > 1 else "constraints_b52"
     reset()
-    for i, fn in enumerate(CASES):
+    for i, fn in enumerate(FIXTURES[name]):
         fn(i * 6.0)
+    if name == "constraints_b52":
+        cube()
+    save(name)
+    shutil.rmtree(os.path.join(OUT, "tracking_clip"), ignore_errors=True)
+
+
+def cube():
     # A cube hanging from a constrained bone gives the importer a mesh to draw and checks a child of a constrained bone.
     me = bpy.data.meshes.new("cube")
     v = [(x, y, z) for x in (-0.1, 0.1) for y in (-0.1, 0.1) for z in (-0.1, 0.1)]
@@ -411,11 +726,14 @@ def main():
     bpy.context.scene.collection.objects.link(cube)
     cube.parent, cube.parent_type, cube.parent_bone = bpy.data.objects["bone_copy"], "BONE", "tip"
     cube.location = (0.2, 0.1, -0.3)
+
+
+def save(name):
     sc = bpy.context.scene
     sc.frame_set(3)
-    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "constraints_b52.blend"), compress=True)
-    if os.path.exists(os.path.join(OUT, "constraints_b52.blend1")):
-        os.remove(os.path.join(OUT, "constraints_b52.blend1"))
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, name + ".blend"), compress=True)
+    if os.path.exists(os.path.join(OUT, name + ".blend1")):
+        os.remove(os.path.join(OUT, name + ".blend1"))
     golden = {"blender": bpy.app.version_string, "frames": {}}
     for f in FRAMES:
         sc.frame_set(f)
@@ -426,7 +744,7 @@ def main():
                 e["pose"] = {pb.name: [round(v, 6) for col in pb.matrix.col for v in col] for pb in o.pose.bones}
             objs[o.name] = e
         golden["frames"][str(f)] = objs
-    with open(os.path.join(OUT, "constraints_b52.json"), "w") as fh:
+    with open(os.path.join(OUT, name + ".json"), "w") as fh:
         json.dump(golden, fh, separators=(",", ":"))
 
 

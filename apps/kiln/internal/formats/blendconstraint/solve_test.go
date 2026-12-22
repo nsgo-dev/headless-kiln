@@ -2,9 +2,12 @@ package blendconstraint
 
 import (
 	"encoding/json"
+	"fmt"
 	"math"
 	"os"
+	"path/filepath"
 	"sort"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
@@ -25,7 +28,15 @@ func loadFixture(t *testing.T, name string) (*blend.Scene, golden) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sc, err := blend.Read(data)
+	// Files the fixture names, such as its Alembic cache, lie beside it.
+	open := func(p string) ([]byte, error) {
+		rel, ok := strings.CutPrefix(p, "//")
+		if !ok {
+			return nil, fmt.Errorf("%s is not relative to the .blend", p)
+		}
+		return os.ReadFile(filepath.Join("testdata", rel))
+	}
+	sc, err := blend.ReadOptions(data, blend.Options{Open: open})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,12 +59,18 @@ func maxDiff(a blend.Mat4, b []float64) float64 {
 	return d
 }
 
-// approximated names the fixture's armatures whose IK kiln approximates, which TestIKReachesTarget checks instead.
-var approximated = map[string]bool{"bone_ik": true, "bone_ik_free": true}
+// approximated names the fixtures' owners whose constraints kiln approximates: the armatures whose IK TestIKReachesTarget checks instead, and a projection above the surface.
+var approximated = map[string]bool{"bone_ik": true, "bone_ik_free": true, "shrinkwrap_project_3": true}
 
-// TestSolveMatchesBlender evaluates the fixture's constraints at every frame and compares every object's world matrix and every pose bone's matrix with Blender's within 1e-4.
+// TestSolveMatchesBlender evaluates each fixture's constraints at every frame and compares every object's world matrix and every pose bone's matrix with Blender's within 1e-4.
 func TestSolveMatchesBlender(t *testing.T) {
-	sc, g := loadFixture(t, "constraints_b52")
+	for _, name := range []string{"constraints_b52", "paths_b52", "tracking_b52"} {
+		t.Run(name, func(t *testing.T) { matchBlender(t, name) })
+	}
+}
+
+func matchBlender(t *testing.T, fixture string) {
+	sc, g := loadFixture(t, fixture)
 	st := Read(sc)
 	for _, w := range st.Warnings {
 		t.Logf("%s: %s", w.Target, w.Detail)

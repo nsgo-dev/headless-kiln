@@ -323,9 +323,26 @@ func interpolate(a, b blend.Mat4, t float64) blend.Mat4 {
 	if t <= 0 {
 		return a
 	}
+	return blendMat(a, b, t)
+}
+
+// blendMat is interpolate without its clamp, so a t outside 0 to 1 carries the blend on past a or b.
+func blendMat(a, b blend.Mat4, t float64) blend.Mat4 {
 	ra, pa := polar(to3(a))
 	rb, pb := polar(to3(b))
-	r := quatMat(slerp(matQuat(ra), matQuat(rb), t))
+	qa, qb := matQuat(ra), matQuat(rb)
+	q := slerp(qa, qb, t)
+	if t < 0 || t > 1 {
+		// Carried past a or b, the near-linear blend slerp takes for close rotations would drift, so the arc is followed exactly.
+		if qa.dot(qb) < 0 {
+			qb = quat{-qb[0], -qb[1], -qb[2], -qb[3]}
+		}
+		if th := math.Acos(min(qa.dot(qb), 1)); th > 1e-12 {
+			sa, sb := math.Sin((1-t)*th)/math.Sin(th), math.Sin(t*th)/math.Sin(th)
+			q = quat{qa[0]*sa + qb[0]*sb, qa[1]*sa + qb[1]*sb, qa[2]*sa + qb[2]*sb, qa[3]*sa + qb[3]*sb}
+		}
+	}
+	r := quatMat(q)
 	var p mat3
 	for i := range p {
 		p[i] = pa[i] + (pb[i]-pa[i])*t

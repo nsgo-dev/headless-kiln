@@ -1,6 +1,7 @@
 package sceneimport
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 
@@ -20,6 +21,34 @@ func (bi *blendImport) readConstraints() {
 	for _, w := range bi.cons.Warnings {
 		bi.bd.drop(w.Kind, w.Target, w.Detail)
 	}
+	// Clips are the actions objects play, so a constraint that moves its owner over time by itself, from a cache, a movie clip or a curve's path time, is baked only for an owner an action animates.
+	for _, o := range bi.sc.Objects {
+		if len(o.Anim.Actions()) > 0 {
+			continue
+		}
+		stacks := [][]*blendconstraint.Constraint{bi.cons.Objects[o]}
+		for _, cs := range bi.cons.Bones[o] {
+			stacks = append(stacks, cs)
+		}
+		for _, cs := range stacks {
+			for _, c := range cs {
+				if !c.Off && timeDriven(c) {
+					bi.bd.drop("animation", o.Name, fmt.Sprintf("its %s constraint %q moves it over time, which clips bake only for an object an action animates; it keeps the posed frame's place", c.Kind, c.Name))
+				}
+			}
+		}
+	}
+}
+
+// timeDriven reports whether c moves its owner as the frame changes whatever its targets do: a cache or motion tracking constraint, or a Follow Path along a curve whose path time is animated.
+func timeDriven(c *blendconstraint.Constraint) bool {
+	switch c.Kind {
+	case "transform_cache", "follow_track", "camera_solver", "object_solver":
+		return true
+	case "follow_path":
+		return len(c.Targets) > 0 && c.Targets[0].Object != nil && len(c.Targets[0].Object.DataAnim.Actions()) > 0
+	}
+	return false
 }
 
 // constrainPose places the node of every constrained object, and the joint of every constrained bone when bones is set, where its constraints put it at state st. A node below a constrained one keeps its own matrix, as Blender's children follow their parent's constrained matrix.

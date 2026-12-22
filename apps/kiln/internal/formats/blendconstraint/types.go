@@ -36,6 +36,13 @@ func init() {
 		"ik":                 ik,
 		"geometry_attribute": geometryAttribute,
 		"shrinkwrap":         shrinkwrap,
+		"follow_path":        followPath,
+		"clamp_to":           clampTo,
+		"spline_ik":          splineIK,
+		"transform_cache":    transformCache,
+		"follow_track":       followTrack,
+		"camera_solver":      cameraSolver,
+		"object_solver":      objectSolver,
 	}
 	for k := range solvers {
 		evaluated[k] = true

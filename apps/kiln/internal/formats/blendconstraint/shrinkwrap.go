@@ -19,9 +19,15 @@ const (
 	wrapAbove          = 4
 
 	shrinkTrackNormal = 4
+
+	// Projection flags (bShrinkwrapConstraint.flag).
+	projectOpposite   = 1
+	projectInvertCull = 2
+	projectCullFront  = 8
+	projectCullBack   = 16
 )
 
-// shrinkwrap moves its owner's location onto the target mesh in world space: to its nearest vertex or nearest surface point, kept the constraint's distance off it by its wrap mode, all in the target's own space as Blender searches it (along the face normal, or the blended vertex normals of a smooth face, which approximates Blender's), and with Align to Normal turns the track axis to the surface normal by the shortest rotation, which approximates Blender's. Projection is not evaluated; Read reports both.
+// shrinkwrap moves its owner's location onto the target mesh: to its nearest vertex or nearest surface point in the target's own space, or to where a ray cast along the projection axis meets it, then keeps the constraint's distance off it by its wrap mode: a nearest point along the face normal (the blended vertex normals of a smooth face, which approximates Blender's) or the line to the owner, a projection back along the ray in world space, in the projection space's units. Above Surface keeps it along the vertex normals blended across the face, which Blender 5.2 takes as the surface's normal on a flat face too; a projection above the surface is approximated. Align to Normal turns the track axis onto that normal, except for the nearest vertex, which Blender leaves turned as it is.
 func shrinkwrap(x *solveCtx) (blend.Mat4, bool) {
 	d := x.c.Data
 	t := x.c.Targets[0].Object
@@ -37,19 +43,28 @@ func shrinkwrap(x *solveCtx) (blend.Mat4, bool) {
 	}
 	w := x.world
 	p := transformPoint(invert(tw), translation(w))
-	var hit, normal vec3
+	var hit, normal, surface vec3
+	dist := d.Float("dist")
+	// The surface's normal, which Align to Normal turns to, is the vertex normals blended across the face, flat or smooth.
+	var vn []vec3
+	vertexNormal := func() []vec3 {
+		if vn == nil {
+			vn = vertexNormals(m, pts)
+		}
+		return vn
+	}
 	switch d.Int("shrinkType") {
 	case shrinkVertex:
-		best := math.Inf(1)
-		for _, q := range pts {
+		best, bi := math.Inf(1), 0
+		for i, q := range pts {
 			if l := q.sub(p).length(); l < best {
-				best, hit = l, q
+				best, hit, bi = l, q, i
 			}
 		}
 		normal = p.sub(hit).normalized()
+		_ = bi
 	case shrinkSurface:
 		best := math.Inf(1)
-		var vn []vec3
 		for f := 0; f+1 < len(m.FaceOffsets); f++ {
 			corners := m.CornerVerts[m.FaceOffsets[f]:m.FaceOffsets[f+1]]
 			for k := 1; k+1 < len(corners); k++ {
@@ -58,12 +73,11 @@ func shrinkwrap(x *solveCtx) (blend.Mat4, bool) {
 				if l := q.sub(p).length(); l < best {
 					best, hit = l, q
 					normal = b.sub(a).cross(c.sub(a)).normalized()
+					u, v, w := barycentric(q, a, b, c)
+					vn := vertexNormal()
+					surface = vn[corners[0]].scale(u).add(vn[corners[k]].scale(v)).add(vn[corners[k+1]].scale(w)).normalized()
 					if smooth(m, f) {
-						if vn == nil {
-							vn = vertexNormals(m, pts)
-						}
-						u, v, w := barycentric(q, a, b, c)
-						normal = vn[corners[0]].scale(u).add(vn[corners[k]].scale(v)).add(vn[corners[k+1]].scale(w)).normalized()
+						normal = surface
 					}
 				}
 			}
@@ -71,10 +85,23 @@ func shrinkwrap(x *solveCtx) (blend.Mat4, bool) {
 		if math.IsInf(best, 1) {
 			return x.own, false
 		}
+	case shrinkProject:
+		var ok bool
+		var scale float64
+		hit, normal, surface, scale, ok = x.project(m, pts, p, invert(tw))
+		if !ok {
+			return x.own, false
+		}
+		if d.Int("shrinkMode") != wrapAbove {
+			// A projection keeps its distance back along the ray in world space, in the projection space's units; above the surface it keeps it along the surface normal in the target's space.
+			p, hit = translation(w), transformPoint(tw, hit)
+			normal = to3(tw).apply(normal).normalized()
+			tw = identity()
+			dist *= scale
+		}
 	default:
 		return x.own, false
 	}
-	dist := d.Float("dist")
 	side := p.sub(hit).dot(normal)
 	out := p
 	switch d.Int("shrinkMode") {
@@ -86,8 +113,14 @@ func shrinkwrap(x *solveCtx) (blend.Mat4, bool) {
 		if side < dist {
 			out = hit.add(normal.scale(dist))
 		}
-	case wrapOutsideSurface, wrapAbove:
+	case wrapOutsideSurface:
 		out = hit.add(normal.scale(dist))
+	case wrapAbove:
+		n := normal
+		if d.Int("shrinkType") == shrinkSurface {
+			n = surface
+		}
+		out = hit.add(n.scale(dist))
 	default:
 		dir := p.sub(hit)
 		if l := dir.length(); l > 1e-12 {
@@ -98,16 +131,113 @@ func shrinkwrap(x *solveCtx) (blend.Mat4, bool) {
 	}
 	out = transformPoint(tw, out)
 	normal = inverse3(to3(tw)).transpose().apply(normal).normalized()
+	trackNormal := to3(invert(x.tarWorld[0])).transpose().apply(surface).normalized()
 	res := w
 	setTranslation(&res, out)
-	if d.Int("flag")&shrinkTrackNormal != 0 {
+	if d.Int("flag")&shrinkTrackNormal != 0 && surface.length() > 0 {
+		// The track axis turns by the shortest rotation onto the normal as Blender 5.2 carries it through the owner's axes: into them by the transpose of the owner's matrix, scale and all, and back out by the matrix.
 		axis := trackAxis(d.Int("trackAxis"))
 		r := to3(res)
-		cur := r.apply(axis).normalized()
-		turn := rotationBetween(cur, normal)
-		res = fromMat3(turn.mul(r), out)
+		to := r.apply(r.transpose().apply(trackNormal)).normalized()
+		res = fromMat3(rotationBetween(r.apply(axis).normalized(), to).mul(r), out)
 	}
 	return invert(x.space).Mul(res), true
+}
+
+// project casts a ray from p, in the target's space whose inverse world matrix is twi, along the constraint's projection axis in its projection space, and its opposite with Project Opposite, to the nearest face it meets within the projection limit (none for 0): the hit, and the direction the wrap modes keep their distance along, back toward where the ray came from, or the surface's normal for Above Surface. A nearest face the cull setting culls is no hit; Invert Cull swaps front and back for the opposite ray.
+func (x *solveCtx) project(m *blend.Mesh, pts []vec3, p vec3, twi blend.Mat4) (vec3, vec3, vec3, float64, bool) {
+	d := x.c.Data
+	space := to3(x.sv.spaceMat(x.owner, int(d.Int("projAxisSpace")), x.c))
+	if d.Int("projAxisSpace") == spaceLocal {
+		// The owner's own axes, scale included.
+		space = to3(x.world)
+	}
+	axis := space.apply(trackAxis(d.Int("projAxis")))
+	scale := axis.length()
+	dir := to3(twi).apply(axis).normalized()
+	if dir.length() == 0 {
+		return vec3{}, vec3{}, vec3{}, 0, false
+	}
+	flag := d.Int("flag")
+	cullFront, cullBack := flag&projectCullFront != 0, flag&projectCullBack != 0
+	type ray struct {
+		dir         vec3
+		front, back bool
+	}
+	rays := []ray{{dir, cullFront, cullBack}}
+	if flag&projectOpposite != 0 {
+		r := ray{dir.scale(-1), cullFront, cullBack}
+		if flag&projectInvertCull != 0 {
+			r.front, r.back = cullBack, cullFront
+		}
+		rays = append(rays, r)
+	}
+	tw := invert(twi)
+	pw := transformPoint(tw, p)
+	limit := d.Float("projLimit")
+	best := math.Inf(1)
+	var hit, normal, surface vec3
+	found := false
+	for _, r := range rays {
+		q, fn, sn, ok := raycast(m, pts, p, r.dir)
+		if !ok {
+			continue
+		}
+		facing := r.dir.dot(fn) < 0
+		if (facing && r.front) || (!facing && r.back) {
+			continue
+		}
+		l := transformPoint(tw, q).sub(pw).length()
+		if (limit > 0 && l > limit) || l >= best {
+			continue
+		}
+		best, hit, found, surface = l, q, true, sn
+		normal = r.dir.scale(-1)
+		if d.Int("shrinkMode") == wrapAbove {
+			normal = sn
+		}
+	}
+	return hit, normal, surface, scale, found
+}
+
+// raycast is the nearest point where the ray from p along dir meets a face of m, whose positions are pts, that face's normal, and the vertex normals blended across the face there, which Blender 5.2 takes as the surface's normal even on a flat face.
+func raycast(m *blend.Mesh, pts []vec3, p, dir vec3) (vec3, vec3, vec3, bool) {
+	best := math.Inf(1)
+	var normal, surface vec3
+	var vn []vec3
+	for f := 0; f+1 < len(m.FaceOffsets); f++ {
+		cs := m.CornerVerts[m.FaceOffsets[f]:m.FaceOffsets[f+1]]
+		for k := 1; k+1 < len(cs); k++ {
+			a, b, c := pts[cs[0]], pts[cs[k]], pts[cs[k+1]]
+			e1, e2 := b.sub(a), c.sub(a)
+			h := dir.cross(e2)
+			det := e1.dot(h)
+			if math.Abs(det) < 1e-12 {
+				continue
+			}
+			s := p.sub(a)
+			u := s.dot(h) / det
+			if u < 0 || u > 1 {
+				continue
+			}
+			qv := s.cross(e1)
+			v := dir.dot(qv) / det
+			if v < 0 || u+v > 1 {
+				continue
+			}
+			if t := e2.dot(qv) / det; t > 0 && t < best {
+				best, normal = t, e1.cross(e2).normalized()
+				if vn == nil {
+					vn = vertexNormals(m, pts)
+				}
+				surface = vn[cs[0]].scale(1 - u - v).add(vn[cs[k]].scale(u)).add(vn[cs[k+1]].scale(v)).normalized()
+			}
+		}
+	}
+	if math.IsInf(best, 1) {
+		return vec3{}, vec3{}, vec3{}, false
+	}
+	return p.add(dir.scale(best)), normal, surface, true
 }
 
 // closestOnTriangle is the point of triangle abc nearest p.

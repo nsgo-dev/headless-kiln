@@ -117,6 +117,9 @@ func (c *Curve) Paths() []Path {
 	return out
 }
 
+// Ends returns the spline's tangents at its start and end, zero for a cyclic spline: Follow Path turns its owner along them at an open path's ends, a 2D one's too, where the 2D sweep takes its end segments instead.
+func (p *Path) Ends() (start, end Vec3) { return p.start, p.end }
+
 // orient2D turns every closed 2D path clockwise, and every hole (inside an odd number of others) counter-clockwise, as the fill expects.
 func orient2D(paths []Path) {
 	for i := range paths {

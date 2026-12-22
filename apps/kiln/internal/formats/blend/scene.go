@@ -39,6 +39,16 @@ type Scene struct {
 	Warnings []Warning
 	// Value views the scene's struct, for its custom properties and what Read does not take out.
 	Value Value
+	// open is Options.Open, which ReadFile reads through.
+	open func(path string) ([]byte, error)
+}
+
+// ReadFile reads a file a path saved in v's .blend names, such as a cache file's, as Options.Open reads it, // standing for the directory of that .blend; it fails when Options.Open was nil.
+func (s *Scene) ReadFile(v Value, path string) ([]byte, error) {
+	if s.open == nil {
+		return nil, fmt.Errorf("%s is not read: files beside the .blend are not open to the import", path)
+	}
+	return s.open(v.f.mainPath(path))
 }
 
 // Warning is one thing Read left out or approximated.
@@ -65,6 +75,8 @@ type Object struct {
 	ParentInverse Mat4
 	// Anim is what animates the object: its action and NLA tracks.
 	Anim *AnimData
+	// DataAnim is what animates a curve object's data, such as its path time (eval_time), which Follow Path reads.
+	DataAnim *AnimData
 	// Pose holds an armature object's pose bones' transforms by bone name, the pose its actions animate from.
 	Pose     map[string]Transform
 	Mesh     *Mesh
@@ -315,7 +327,7 @@ func (f *File) Scene() (*Scene, error) { return f.SceneOptions(Options{}) }
 
 // SceneOptions is Scene with options.
 func (f *File) SceneOptions(opts Options) (*Scene, error) {
-	r := &reader{f: f, sc: &Scene{Version: f.Version, FileName: opts.FileName}, objects: map[*Block]*Object{}, meshes: map[*Block]*Mesh{}, mats: map[*Block]*Material{}, images: map[*Block]*Image{}, arms: map[*Block]*Armature{}, actions: map[*Block]*Action{}, played: map[*Action]bool{}, cols: map[*Block]*Collection{}, seen: map[string]bool{}, open: opts.Open, fonts: map[*Block]*blendtext.Font{}, libs: map[string]*File{}, libIDs: map[*File]map[string]*Block{}, linking: map[*Block]bool{}}
+	r := &reader{f: f, sc: &Scene{Version: f.Version, FileName: opts.FileName, open: opts.Open}, objects: map[*Block]*Object{}, meshes: map[*Block]*Mesh{}, mats: map[*Block]*Material{}, images: map[*Block]*Image{}, arms: map[*Block]*Armature{}, actions: map[*Block]*Action{}, played: map[*Action]bool{}, cols: map[*Block]*Collection{}, seen: map[string]bool{}, open: opts.Open, fonts: map[*Block]*blendtext.Font{}, libs: map[string]*File{}, libIDs: map[*File]map[string]*Block{}, linking: map[*Block]bool{}}
 	r.link(f, "")
 	var scene Value
 	r.sc.WorkingSpace = "Linear Rec.709"
@@ -550,6 +562,9 @@ func (r *reader) object(b *Block) *Object {
 	}
 	r.local(o, v)
 	o.Anim = r.animData(v)
+	if o.Type == "curve" && data.Valid() {
+		o.DataAnim = r.animData(data)
+	}
 	r.constraintActions(v.List("constraints"))
 	if pose := v.Get("pose"); pose.Valid() {
 		for _, pc := range pose.List("chanbase") {
