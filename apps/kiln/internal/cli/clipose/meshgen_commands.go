@@ -24,7 +24,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/t/meshta"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/t/meshtr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/u/meshu"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/v/meshv"
 )
 
 // The mesh tools of the internal/meshgen packages, as commands of kiln's table; the packages' generators are in the gen catalog (internal/cli/cligen).
@@ -56,5 +55,4 @@ var (
 	MeshtransformCommand = cliassemble2.FromKit(meshtr.MeshtransformCommand)
 	MeshuvcopyCommand    = cliassemble2.FromKit(meshu.MeshuvcopyCommand)
 	MeshuvtileCommand    = cliassemble2.FromKit(meshu.MeshuvtileCommand)
-	MeshvcolorCommand    = cliassemble2.FromKit(meshv.MeshvcolorCommand)
 )

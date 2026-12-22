@@ -229,3 +229,74 @@ func TestVertexColorGammaRampAndMix(t *testing.T) {
 		}
 	}
 }
+
+// TestVertexColorPaintFields covers what came from the former kiln vtxcolor and kiln meshvcolor: the noise, checker and material-id fields, -axis, -contrast and the multiply and add blends.
+func TestVertexColorPaintFields(t *testing.T) {
+	bake := func(opts scenevetclinic.VColorOptions) []math3d.Vec4 {
+		t.Helper()
+		b := rampTri()
+		if _, err := sceneproject.BakeVertexColors(b, opts); err != nil {
+			t.Fatalf("BakeVertexColors(%+v): %v", opts, err)
+		}
+		return b.Drawables[0].Parts[0].VertexColors
+	}
+
+	// rampTri's vertices sit at x 0, 2 and 1: cells (0,0,0) and (2,0,0) are even, (1,1,0) even too, and at scale 0.5 vertex 1 lands in (1,0,0), an odd cell.
+	vc := bake(scenevetclinic.VColorOptions{Bake: scenevetclinic.VColorChecker})
+	for vi, want := range []float64{1, 1, 1} {
+		vcolorNear(t, "checker", vc[vi], [4]float64{want, want, want, 1})
+	}
+	vc = bake(scenevetclinic.VColorOptions{Bake: scenevetclinic.VColorChecker, Scale: 0.5})
+	vcolorNear(t, "checker at scale 0.5", vc[1], [4]float64{0, 0, 0, 1})
+
+	a := bake(scenevetclinic.VColorOptions{Bake: scenevetclinic.VColorNoise, Seed: 1})
+	b := bake(scenevetclinic.VColorOptions{Bake: scenevetclinic.VColorNoise, Seed: 1})
+	c := bake(scenevetclinic.VColorOptions{Bake: scenevetclinic.VColorNoise, Seed: 2, Scale: 3.3})
+	for vi := range a {
+		if a[vi] != b[vi] {
+			t.Fatalf("noise is not deterministic at vertex %d: %v and %v", vi, a[vi], b[vi])
+		}
+		if a[vi].X < 0 || a[vi].X > 1 || a[vi].X != a[vi].Y {
+			t.Fatalf("noise at vertex %d = %v, want one grey value in [0, 1]", vi, a[vi])
+		}
+	}
+	if a[1] == c[1] && a[2] == c[2] {
+		t.Errorf("noise ignores -seed and -scale: %v", c)
+	}
+
+	vc = bake(scenevetclinic.VColorOptions{Bake: scenevetclinic.VColorMaterialID})
+	red := vcolorSRGB(0.90)
+	vcolorNear(t, "material-id of the first part", vc[0], [4]float64{red, vcolorSRGB(0.15), vcolorSRGB(0.15), 1})
+
+	// Along x the triangle spans 0..2, so vertex 2 at x 1 sits halfway.
+	vc = bake(scenevetclinic.VColorOptions{Bake: scenevetclinic.VColorHeight, Axis: "x"})
+	vcolorNear(t, "height along x", vc[2], [4]float64{0.5, 0.5, 0.5, 1})
+
+	vc = bake(scenevetclinic.VColorOptions{Bake: scenevetclinic.VColorHeight, Contrast: 2, HasContrast: true})
+	vcolorNear(t, "contrast 2 at height 0", vc[0], [4]float64{0, 0, 0, 1})
+	vcolorNear(t, "contrast 2 at height 0.5", vc[1], [4]float64{0.5, 0.5, 0.5, 1})
+
+	// Over the white of a mesh without colours, multiply keeps the field and add saturates it.
+	vc = bake(scenevetclinic.VColorOptions{Bake: scenevetclinic.VColorHeight, Blend: scenevetclinic.VColorBlendMultiply, Mix: 0.5, HasMix: true})
+	vcolorNear(t, "multiply at mix 0.5", vc[1], [4]float64{0.75, 0.75, 0.75, 1})
+	vc = bake(scenevetclinic.VColorOptions{Bake: scenevetclinic.VColorHeight, Blend: scenevetclinic.VColorBlendAdd})
+	vcolorNear(t, "add", vc[0], [4]float64{1, 1, 1, 1})
+
+	for _, opts := range []scenevetclinic.VColorOptions{
+		{Bake: scenevetclinic.VColorHeight, Axis: "w"},
+		{Bake: scenevetclinic.VColorHeight, Blend: "screen"},
+		{Bake: scenevetclinic.VColorNoise, Scale: -1},
+		{Bake: scenevetclinic.VColorHeight, Contrast: -1, HasContrast: true},
+	} {
+		if _, err := sceneproject.BakeVertexColors(rampTri(), opts); err == nil {
+			t.Errorf("BakeVertexColors(%+v) succeeded, want an error", opts)
+		}
+	}
+}
+
+func vcolorSRGB(s float64) float64 {
+	if s <= 0.04045 {
+		return s / 12.92
+	}
+	return math.Pow((s+0.055)/1.055, 2.4)
+}
