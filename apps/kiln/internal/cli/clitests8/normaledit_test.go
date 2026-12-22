@@ -92,6 +92,53 @@ func TestNormalEditCLI(t *testing.T) {
 		}
 	})
 
+	// The radial and hemisphere normals of the former kiln transfer -from-radial and -from-hemisphere, centred on the bounding box.
+	offBox := filepath.Join(dir, "offbox.glb")
+	clitest3.WriteTestGLB(t, offBox, "box", clitest2.MakeMeshDiffBoxMesh([3]float32{1, 1, 1}, [3]float32{3, 3, 3}), nil)
+	checkNormals := func(t *testing.T, out string, want func(p [3]float64) [3]float64) {
+		t.Helper()
+		sc, _, err := climesh.LoadMeshInput(out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := sc.Built.Drawables[0].Parts[0].Mesh
+		for i, p := range m.Positions {
+			w := want([3]float64{float64(p.X), float64(p.Y), float64(p.Z)})
+			l := math.Sqrt(w[0]*w[0] + w[1]*w[1] + w[2]*w[2])
+			n := m.Normals[i]
+			if math.Abs(float64(n.X)-w[0]/l) > 1e-5 || math.Abs(float64(n.Y)-w[1]/l) > 1e-5 || math.Abs(float64(n.Z)-w[2]/l) > 1e-5 {
+				t.Fatalf("vertex %d at %v: normal %v, want %v", i, p, n, w)
+			}
+		}
+	}
+
+	t.Run("radial from the bounds centre", func(t *testing.T) {
+		out := filepath.Join(dir, "bounds-radial.glb")
+		if code, _, stderr := clitest1.RunCapture(t, "normaledit", offBox, "-center", "bounds", "-size", "1,1,1", "-o", out); code != clicore.ExitOK {
+			t.Fatalf("exit %d: %s", code, stderr)
+		}
+		checkNormals(t, out, func(p [3]float64) [3]float64 { return [3]float64{p[0] - 2, p[1] - 2, p[2] - 2} })
+	})
+
+	t.Run("hemisphere from the bounds bottom centre", func(t *testing.T) {
+		out := filepath.Join(dir, "hemisphere.glb")
+		code, stdout, stderr := clitest1.RunCapture(t, "normaledit", offBox, "-mode", "hemisphere", "-up-bias", "0.5", "-o", out, "-json")
+		if code != clicore.ExitOK {
+			t.Fatalf("exit %d: %s", code, stderr)
+		}
+		var doc clipose.NormaleditResult
+		clitest1.DecodeOne(t, stdout, &doc)
+		if !doc.OK || doc.Mode != "hemisphere" || doc.VerticesEdited != len(box.Positions) {
+			t.Fatalf("doc %+v", doc)
+		}
+		checkNormals(t, out, func(p [3]float64) [3]float64 { return [3]float64{p[0] - 2, max(p[1]-1, 0) + 0.5, p[2] - 2} })
+		// The default -up-bias is 0.35.
+		if code, _, stderr := clitest1.RunCapture(t, "normaledit", offBox, "-mode", "hemisphere", "-o", out); code != clicore.ExitOK {
+			t.Fatalf("exit %d: %s", code, stderr)
+		}
+		checkNormals(t, out, func(p [3]float64) [3]float64 { return [3]float64{p[0] - 2, max(p[1]-1, 0) + 0.35, p[2] - 2} })
+	})
+
 	t.Run("text output", func(t *testing.T) {
 		out := filepath.Join(dir, "text.glb")
 		code, stdout, stderr := clitest1.RunCapture(t, "normaledit", in, "-mix", "add", "-mix-factor", "0.5", "-mix-limit", "10", "-o", out)
@@ -118,6 +165,12 @@ func TestNormalEditCLI(t *testing.T) {
 			{in, "-mode", "directional", "-center", "0,1,0", "-offset", "1,0,0"},
 			{in, "-mode", "directional", "-center", "0,1,0", "-size", "1,1,1"},
 			{in, "-invert-vgroup"},
+			{in, "-up-bias", "0.5"},
+			{in, "-mode", "hemisphere", "-up-bias", "NaN"},
+			{in, "-mode", "hemisphere", "-size", "1,1,1"},
+			{in, "-mode", "hemisphere", "-offset", "0,1,0"},
+			{in, "-mode", "hemisphere", "-parallel"},
+			{in, "-target", "box", "-center", "bounds"},
 		} {
 			if code, _, _ := clitest1.RunCapture(t, append(append([]string{"normaledit"}, args...), "-o", out)...); code != clicore.ExitUsage {
 				t.Fatalf("%v: exit %d, want usage", args, code)

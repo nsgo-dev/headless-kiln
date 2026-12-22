@@ -38,9 +38,6 @@ type TransferOptions struct {
 	// MaxDist limits transfers to vertices within this world-space distance (in metres)
 	// of the source surface. 0 means unlimited.
 	MaxDist float64
-	// FromSphere transfers smooth radial normals from the target's own bounding ellipsoid
-	// instead of sampling a source mesh (supports normals only).
-	FromSphere bool
 }
 
 // TransferReport summarizes what TransferAttributes modified.

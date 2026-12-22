@@ -415,3 +415,47 @@ func TestMeshFlipValidationErrors(t *testing.T) {
 		t.Fatal("expected error for empty output path")
 	}
 }
+
+// Flipping negates a morph target's normal deltas with the normals they add to, as the former kiln topo -op flip did, and keeps its position deltas.
+func TestMeshFlipNegatesMorphNormals(t *testing.T) {
+	m := mflpMakeBoxMesh(0, 0, 0, 1.0, false)
+	b := mflpWrapBuilt(scenemodel.Part{Mesh: m})
+	d := b.Drawables[0]
+	n := len(m.Positions)
+	deltas := make([]math3d.Vec3, n)
+	normals := make([]math3d.Vec3, n)
+	for i := range n {
+		deltas[i] = math3d.Vec3{Y: 0.5}
+		normals[i] = math3d.Vec3{X: 0.25, Z: -0.5}
+	}
+	if err := d.SetMorphTargets(0, []scenemodel.MorphTarget{{Name: "puff", Positions: deltas, Normals: normals}}); err != nil {
+		t.Fatal(err)
+	}
+	opts := DefaultMeshFlipOptions()
+	opts.Mode = MeshFlipModeFlip
+	if _, err := FlipMeshBuilt(b, opts); err != nil {
+		t.Fatal(err)
+	}
+	targets := d.MorphTargets(0)
+	if len(targets) != 1 || targets[0].Name != "puff" {
+		t.Fatalf("targets %+v", targets)
+	}
+	for i := range n {
+		if targets[0].Positions[i] != deltas[i] || targets[0].Normals[i] != (math3d.Vec3{X: -0.25, Z: 0.5}) {
+			t.Fatalf("vertex %d deltas %v %v, want %v and the negated normal delta", i, targets[0].Positions[i], targets[0].Normals[i], deltas[i])
+		}
+	}
+
+	// Recomputed normals leave the normal deltas alone.
+	b = mflpWrapBuilt(scenemodel.Part{Mesh: mflpMakeBoxMesh(0, 0, 0, 1.0, false)})
+	if err := b.Drawables[0].SetMorphTargets(0, []scenemodel.MorphTarget{{Name: "puff", Positions: deltas, Normals: normals}}); err != nil {
+		t.Fatal(err)
+	}
+	opts.RecomputeNormals = true
+	if _, err := FlipMeshBuilt(b, opts); err != nil {
+		t.Fatal(err)
+	}
+	if got := b.Drawables[0].MorphTargets(0); len(got) == 1 && len(got[0].Normals) == n && got[0].Normals[0] != normals[0] {
+		t.Fatalf("-recompute-normals negated the normal deltas: %v", got[0].Normals[0])
+	}
+}

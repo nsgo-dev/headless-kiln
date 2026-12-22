@@ -21,7 +21,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
-func TestTransferCLISurfaceAndBounds(t *testing.T) {
+func TestTransferCLISurface(t *testing.T) {
 	dir := t.TempDir()
 	srcPath := filepath.Join(dir, "source.glb")
 	dstPath := filepath.Join(dir, "target.glb")
@@ -92,39 +92,18 @@ func TestTransferCLISurfaceAndBounds(t *testing.T) {
 	if len(part.VertexColors) != 3 || part.VertexColors[0].Sub(math3d.Vec4{X: 1, Y: 0, Z: 0, W: 1}).Len() > 1e-2 {
 		t.Errorf("reloaded v0 color = %v, want red", part.VertexColors)
 	}
-
-	// Test -from-sphere shorthand.
-	outSphere := filepath.Join(dir, "sphere-normals.glb")
-	stdout.Reset()
-	stderr.Reset()
-	code = cliassetgraph.Run([]string{"transfer", dstPath, "-from-sphere", "-mix", "0.75", "-o", outSphere, "-json"}, nil, &stdout, &stderr)
-	if code != clicore.ExitOK {
-		t.Fatalf("transfer -from-sphere exit=%d stderr=%s", code, stderr.String())
-	}
-	var resSphere cliuv.TransferResult
-	if err := json.Unmarshal(stdout.Bytes(), &resSphere); err != nil {
-		t.Fatalf("unmarshal sphere json: %v", err)
-	}
-	if !resSphere.OK || resSphere.Mode != "bounds" || resSphere.MatchedVertices != 3 {
-		t.Fatalf("unexpected sphere result: %+v", resSphere)
-	}
 }
 
 func TestTransferCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"transfer"},
 		{"transfer", "a.glb"},
-		{"transfer", "a.glb", "-from", "b.glb", "-from-sphere"},
-		{"transfer", "a.glb", "-from-bounds", "-attrs", "uv"},
 		{"transfer", "a.glb", "-from", "b.glb", "-mix", "2.0"},
 		{"transfer", "a.glb", "-from", "b.glb", "-max-dist", "-1"},
-		{"transfer", "a.glb", "-from-radial", "-from-hemisphere"},
-		{"transfer", "a.glb", "-from", "b.glb", "-from-radial"},
-		{"transfer", "a.glb", "-from-radial", "-attrs", "uv"},
-		{"transfer", "a.glb", "-from", "b.glb", "-center", "0,0,0"},
-		{"transfer", "a.glb", "-from-radial", "-up-bias", "0.5"},
-		{"transfer", "a.glb", "-from-radial", "-center", "1,2"},
-		{"transfer", "a.glb", "-from-sphere", "-mapping", "nearest"},
+		// Radial, ellipsoid and hemisphere normals without a source moved to kiln normaledit.
+		{"transfer", "a.glb", "-from-sphere"},
+		{"transfer", "a.glb", "-from-radial"},
+		{"transfer", "a.glb", "-from-hemisphere", "-up-bias", "0.5"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer
@@ -203,7 +182,6 @@ func TestTransferCLISkinUsageErrors(t *testing.T) {
 		{"transfer", sleevePath, "-from", bodyPath, "-attrs", "skin", "-mapping", "polyinterp", "-o", out},
 		{"transfer", sleevePath, "-from", bodyPath, "-attrs", "skin", "-smooth", "-1", "-o", out},
 		{"transfer", sleevePath, "-from", bodyPath, "-attrs", "skin", "-o", filepath.Join(dir, "out.obj")},
-		{"transfer", sleevePath, "-from-sphere", "-attrs", "skin"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer
@@ -213,60 +191,21 @@ func TestTransferCLISkinUsageErrors(t *testing.T) {
 	}
 }
 
-// The radial, hemisphere and nearest-vertex normal transfers of the former kiln normalxfer.
-func TestTransferCLIRadialHemisphereAndNearestVertex(t *testing.T) {
+// The nearest-vertex normal transfer of the former kiln normalxfer.
+func TestTransferCLINearestVertex(t *testing.T) {
 	dir := t.TempDir()
 	spherePath := filepath.Join(dir, "sphere.glb")
 	boxPath := filepath.Join(dir, "box.glb")
 	clitest3.WriteTestGLB(t, spherePath, "sphere", clitest3.MakeShrinkwrapSphere(1.2, 20, 28), nil)
 	clitest3.WriteTestGLB(t, boxPath, "box", clitest2.MakeMeshDiffBoxMesh([3]float32{-0.8, -0.8, -0.8}, [3]float32{0.8, 0.8, 0.8}), nil)
 
-	// -from-radial points every normal away from the bounding-box centre.
-	outRadial := filepath.Join(dir, "radial.glb")
-	code, stdout, stderr := clitest1.RunCapture(t, "transfer", boxPath, "-from-radial", "-o", outRadial, "-json")
-	if code != clicore.ExitOK {
-		t.Fatalf("transfer -from-radial: exit %d, stderr=%s", code, stderr)
-	}
-	var res cliuv.TransferResult
-	clitest1.DecodeOne(t, stdout, &res)
-	if !res.OK || res.Mode != "radial" || res.TotalVertices == 0 || res.MatchedVertices != res.TotalVertices {
-		t.Fatalf("unexpected radial result: %+v", res)
-	}
-	reloaded, _, err := climesh.LoadMeshInput(outRadial)
-	if err != nil || reloaded == nil {
-		t.Fatalf("reload radial glb: %v", err)
-	}
-	mesh := reloaded.Built.Drawables[0].Parts[0].Mesh
-	for i, pos := range mesh.Positions {
-		pl := math.Sqrt(float64(pos.X)*float64(pos.X) + float64(pos.Y)*float64(pos.Y) + float64(pos.Z)*float64(pos.Z))
-		nm := mesh.Normals[i]
-		if dot := (float64(pos.X)*float64(nm.X) + float64(pos.Y)*float64(nm.Y) + float64(pos.Z)*float64(nm.Z)) / pl; dot <= 0.999 {
-			t.Fatalf("radial vertex %d: dot = %.6f, want > 0.999", i, dot)
-		}
-	}
-
-	// -from-hemisphere tilts every normal up from the bottom centre.
-	outHemi := filepath.Join(dir, "hemi.glb")
-	if code, _, stderr := clitest1.RunCapture(t, "transfer", boxPath, "-from-hemisphere", "-up-bias", "0.5", "-o", outHemi); code != clicore.ExitOK {
-		t.Fatalf("transfer -from-hemisphere: exit %d, stderr=%s", code, stderr)
-	}
-	reloaded, _, err = climesh.LoadMeshInput(outHemi)
-	if err != nil || reloaded == nil {
-		t.Fatalf("reload hemisphere glb: %v", err)
-	}
-	for i, nm := range reloaded.Built.Drawables[0].Parts[0].Mesh.Normals {
-		if nm.Y <= 0 {
-			t.Fatalf("hemisphere vertex %d: Y = %.6f, want > 0", i, nm.Y)
-		}
-	}
-
 	// -mapping nearest copies the nearest source vertex's normal, deterministically.
 	outA, outB := filepath.Join(dir, "nearest-a.glb"), filepath.Join(dir, "nearest-b.glb")
-	code, stdout, stderr = clitest1.RunCapture(t, "transfer", boxPath, "-from", spherePath, "-mapping", "nearest", "-o", outA, "-json")
+	code, stdout, stderr := clitest1.RunCapture(t, "transfer", boxPath, "-from", spherePath, "-mapping", "nearest", "-o", outA, "-json")
 	if code != clicore.ExitOK {
 		t.Fatalf("transfer -mapping nearest: exit %d, stderr=%s", code, stderr)
 	}
-	res = cliuv.TransferResult{}
+	var res cliuv.TransferResult
 	clitest1.DecodeOne(t, stdout, &res)
 	if !res.OK || res.Mode != "surface" || res.Mapping != "nearest" || res.MatchedVertices != res.TotalVertices {
 		t.Fatalf("unexpected nearest-vertex result: %+v", res)

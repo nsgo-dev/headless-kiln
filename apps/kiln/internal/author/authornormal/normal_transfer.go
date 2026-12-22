@@ -17,8 +17,6 @@ import (
 const (
 	// DefaultNormalTransferBlend is the default blend factor (full transfer).
 	DefaultNormalTransferBlend = 1.0
-	// DefaultNormalTransferUpBias is the default upward +Y bias for hemisphere foliage mode.
-	DefaultNormalTransferUpBias = 0.35
 
 	nxferBVHLeafSize = 8
 	nxferBVHMaxDepth = 60
@@ -30,35 +28,18 @@ type NormalTransferMode string
 const (
 	NormalTransferNearestSurface NormalTransferMode = "nearest-surface"
 	NormalTransferNearestVertex  NormalTransferMode = "nearest-vertex"
-	NormalTransferRadial         NormalTransferMode = "radial"
-	NormalTransferHemisphere     NormalTransferMode = "hemisphere"
 )
 
-// ParseNormalTransferMode validates a normal transfer mode name.
-// When s is empty, it defaults to nearest-surface if hasSource is true, otherwise radial.
-func ParseNormalTransferMode(s string, hasSource bool) (NormalTransferMode, error) {
+// ParseNormalTransferMode validates a normal transfer mode name; "" is nearest-surface. Radial, ellipsoid and hemisphere normals without a source are NormalEditBuilt's.
+func ParseNormalTransferMode(s string) (NormalTransferMode, error) {
 	switch NormalTransferMode(strings.ToLower(strings.TrimSpace(s))) {
-	case "":
-		if hasSource {
-			return NormalTransferNearestSurface, nil
-		}
-		return NormalTransferRadial, nil
-	case NormalTransferNearestSurface:
+	case "", NormalTransferNearestSurface:
 		return NormalTransferNearestSurface, nil
 	case NormalTransferNearestVertex:
 		return NormalTransferNearestVertex, nil
-	case NormalTransferRadial:
-		return NormalTransferRadial, nil
-	case NormalTransferHemisphere:
-		return NormalTransferHemisphere, nil
 	default:
-		return "", fmt.Errorf("unknown normal transfer mode %q (want nearest-surface, nearest-vertex, radial or hemisphere)", s)
+		return "", fmt.Errorf("unknown normal transfer mode %q (want nearest-surface or nearest-vertex)", s)
 	}
-}
-
-// NeedsSource reports whether the mode requires a source proxy mesh.
-func (m NormalTransferMode) NeedsSource() bool {
-	return m == NormalTransferNearestSurface || m == NormalTransferNearestVertex
 }
 
 // NormalTransferOptions configures NormalTransferMesh and NormalTransferBuilt.
@@ -67,22 +48,18 @@ type NormalTransferOptions struct {
 	Blend             float64
 	BlendSet          bool
 	MaxDist           float64
-	Center            [3]float64
-	CenterSet         bool
-	UpBias            float64
-	UpBiasSet         bool
 	RecalcTangents    bool
 	RecalcTangentsSet bool
 }
 
 func (o *NormalTransferOptions) nxferNormalize(hasSource bool) error {
-	mode, err := ParseNormalTransferMode(string(o.Mode), hasSource)
+	mode, err := ParseNormalTransferMode(string(o.Mode))
 	if err != nil {
 		return fmt.Errorf("transfer: %w", err)
 	}
 	o.Mode = mode
 
-	if o.Mode.NeedsSource() && !hasSource {
+	if !hasSource {
 		return fmt.Errorf("transfer: mode %q requires a source proxy mesh", o.Mode)
 	}
 	if !o.BlendSet && o.Blend == 0 {
@@ -93,19 +70,6 @@ func (o *NormalTransferOptions) nxferNormalize(hasSource bool) error {
 	}
 	if math.IsNaN(o.MaxDist) || math.IsInf(o.MaxDist, 0) || o.MaxDist < 0 {
 		return fmt.Errorf("transfer: max-dist must be >= 0, got %v", o.MaxDist)
-	}
-	if !o.UpBiasSet && o.UpBias == 0 {
-		o.UpBias = DefaultNormalTransferUpBias
-	}
-	if math.IsNaN(o.UpBias) || math.IsInf(o.UpBias, 0) {
-		return fmt.Errorf("transfer: up-bias must be finite, got %v", o.UpBias)
-	}
-	if o.CenterSet {
-		for a := range 3 {
-			if math.IsNaN(o.Center[a]) || math.IsInf(o.Center[a], 0) {
-				return fmt.Errorf("transfer: center must be finite, got %v", o.Center)
-			}
-		}
 	}
 	if !o.RecalcTangentsSet {
 		o.RecalcTangents = true
@@ -173,8 +137,7 @@ func (s *nxferStats) merge(o nxferStats) {
 	}
 }
 
-// NormalTransferMesh transfers or generates custom vertex normals on a single render3d.Mesh in local space.
-// source may be nil for radial and hemisphere modes.
+// NormalTransferMesh transfers custom vertex normals from source onto a single render3d.Mesh in local space.
 func NormalTransferMesh(target render3d.Mesh, source *render3d.Mesh, opts NormalTransferOptions) (render3d.Mesh, NormalTransferReport, error) {
 	hasSource := source != nil
 	if err := opts.nxferNormalize(hasSource); err != nil {
@@ -184,24 +147,13 @@ func NormalTransferMesh(target render3d.Mesh, source *render3d.Mesh, opts Normal
 		return render3d.Mesh{}, NormalTransferReport{}, errors.New("transfer: target mesh has no vertices")
 	}
 
-	var src *nxferSource
-	if opts.Mode.NeedsSource() {
-		var err error
-		src, err = nxferBuildSourceFromMesh(source, opts.Mode)
-		if err != nil {
-			return render3d.Mesh{}, NormalTransferReport{}, err
-		}
+	src, err := nxferBuildSourceFromMesh(source, opts.Mode)
+	if err != nil {
+		return render3d.Mesh{}, NormalTransferReport{}, err
 	}
 
-	out := nxferCloneMesh(target)
-	center := opts.Center
-	if !opts.CenterSet && (opts.Mode == NormalTransferRadial || opts.Mode == NormalTransferHemisphere) {
-		bMin, bMax := nxferMeshWorldBounds(&out, math3d.Mat4Identity())
-		center = nxferDefaultCenter(bMin, bMax, opts.Mode)
-	}
-
-	part := scenemodel.Part{Mesh: out}
-	stats := nxferApplyPart(&part, math3d.Mat4Identity(), src, center, opts)
+	part := scenemodel.Part{Mesh: nxferCloneMesh(target)}
+	stats := nxferApplyPart(&part, math3d.Mat4Identity(), src, opts)
 
 	rep := NormalTransferReport{
 		Mode:                string(opts.Mode),
@@ -218,8 +170,7 @@ func NormalTransferMesh(target render3d.Mesh, source *render3d.Mesh, opts Normal
 	return part.Mesh, rep, nil
 }
 
-// NormalTransferBuilt transfers or generates custom vertex normals across every visible drawable part of target in place.
-// source may be nil for radial and hemisphere modes.
+// NormalTransferBuilt transfers custom vertex normals from source across every visible drawable part of target in place.
 func NormalTransferBuilt(target, source *scenemodel.Built, opts NormalTransferOptions) (NormalTransferReport, error) {
 	if target == nil {
 		return NormalTransferReport{}, errors.New("transfer: nil target scene")
@@ -229,22 +180,9 @@ func NormalTransferBuilt(target, source *scenemodel.Built, opts NormalTransferOp
 		return NormalTransferReport{}, err
 	}
 
-	var src *nxferSource
-	if opts.Mode.NeedsSource() {
-		var err error
-		src, err = nxferBuildSourceFromBuilt(source, opts.Mode)
-		if err != nil {
-			return NormalTransferReport{}, err
-		}
-	}
-
-	center := opts.Center
-	if !opts.CenterSet && (opts.Mode == NormalTransferRadial || opts.Mode == NormalTransferHemisphere) {
-		bMin, bMax, ok := nxferBuiltWorldBounds(target)
-		if !ok {
-			return NormalTransferReport{}, errors.New("transfer: target mesh has no visible vertices")
-		}
-		center = nxferDefaultCenter(bMin, bMax, opts.Mode)
+	src, err := nxferBuildSourceFromBuilt(source, opts.Mode)
+	if err != nil {
+		return NormalTransferReport{}, err
 	}
 
 	var agg nxferStats
@@ -259,7 +197,7 @@ func NormalTransferBuilt(target, source *scenemodel.Built, opts NormalTransferOp
 			if len(p.Mesh.Positions) == 0 {
 				continue
 			}
-			ps := nxferApplyPart(p, wm, src, center, opts)
+			ps := nxferApplyPart(p, wm, src, opts)
 			agg.merge(ps)
 			parts++
 		}
@@ -283,17 +221,7 @@ func NormalTransferBuilt(target, source *scenemodel.Built, opts NormalTransferOp
 	return rep, nil
 }
 
-func nxferDefaultCenter(bMin, bMax [3]float64, mode NormalTransferMode) [3]float64 {
-	cx := 0.5 * (bMin[0] + bMax[0])
-	cy := 0.5 * (bMin[1] + bMax[1])
-	cz := 0.5 * (bMin[2] + bMax[2])
-	if mode == NormalTransferHemisphere {
-		cy = bMin[1]
-	}
-	return [3]float64{cx, cy, cz}
-}
-
-func nxferApplyPart(p *scenemodel.Part, wm math3d.Mat4, src *nxferSource, center [3]float64, opts NormalTransferOptions) nxferStats {
+func nxferApplyPart(p *scenemodel.Part, wm math3d.Mat4, src *nxferSource, opts NormalTransferOptions) nxferStats {
 	var stats nxferStats
 	m := &p.Mesh
 	n := len(m.Positions)
@@ -348,17 +276,6 @@ func nxferApplyPart(p *scenemodel.Part, wm math3d.Mat4, src *nxferSource, center
 			} else {
 				targetN = tn
 			}
-
-		case NormalTransferRadial:
-			dir := nxferSub3(wp, center)
-			targetN = nxferNorm3(dir, origN)
-
-		case NormalTransferHemisphere:
-			dx := wp[0] - center[0]
-			dy := wp[1] - center[1]
-			dz := wp[2] - center[2]
-			dir := [3]float64{dx, math.Max(dy, 0) + opts.UpBias, dz}
-			targetN = nxferNorm3(dir, [3]float64{0, 1, 0})
 		}
 
 		if skipped {

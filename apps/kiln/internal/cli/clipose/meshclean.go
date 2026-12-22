@@ -50,6 +50,8 @@ func defineMeshClean(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		dropEmpty            bool
 		removeDuplicates     bool
 		fixNormals           bool
+		fixNaN               bool
+		fixTangents          bool
 		asJSON               bool
 	)
 	fs.StringVar(&out, "o", "", "output GLB `file` (default out/<name>-cleaned.glb)")
@@ -66,6 +68,8 @@ func defineMeshClean(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 	fs.BoolVar(&stripUnusedMaterials, "strip-unused-materials", true, "drop materials not referenced by any remaining primitive and compact material indices")
 	fs.BoolVar(&dropEmpty, "drop-empty", true, "remove primitives with zero remaining triangles after cleanup")
 	fs.BoolVar(&fixNormals, "fix-normals", false, "replace missing, NaN, Inf and near-zero normals with smooth face normals and normalize the rest")
+	fs.BoolVar(&fixNaN, "fix-nan", false, "set NaN and Inf in positions, normals, tangents, UVs, colours and skin weights to 0 before the other passes")
+	fs.BoolVar(&fixTangents, "fix-tangents", false, "make existing tangents unit length and perpendicular to their normals, with w -1 or +1")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -135,6 +139,8 @@ func defineMeshClean(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			DropEmpty:            dropEmpty,
 			RemoveDuplicates:     removeDuplicates,
 			FixNormals:           fixNormals,
+			FixNaN:               fixNaN,
+			FixTangents:          fixTangents,
 		}
 
 		rep, err := authornormal.CleanBuiltMesh(sc.Built, opts)
@@ -161,6 +167,12 @@ func defineMeshClean(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			fixNote := ""
 			if fixNormals {
 				fixNote = fmt.Sprintf(", normals-fixed=%d", rep.NormalsFixed)
+			}
+			if fixNaN {
+				fixNote += fmt.Sprintf(", nans-fixed=%d", rep.NaNsFixed)
+			}
+			if fixTangents {
+				fixNote += fmt.Sprintf(", tangents-fixed=%d", rep.TangentsFixed)
 			}
 			fmt.Fprintf(a.Stdout,
 				"%s (verts %d->%d welded=%d loose=%d, tris %d->%d degen=%d dups=%d, shells-flipped=%d, mats %d->%d, empty-prims=%d%s, %d bytes)\n",

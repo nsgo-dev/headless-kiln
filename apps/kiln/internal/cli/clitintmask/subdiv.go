@@ -25,7 +25,7 @@ import (
 var SubdivCommand = &cliassemble2.Command{
 	Name:    "subdiv",
 	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
-	Summary: "Subdivide meshes with Loop, Catmull-Clark or Simple subdivision, crease-angle and edge-mark creases and optional Taubin volume-preserving smoothing",
+	Summary: "Subdivide meshes with Loop, Catmull-Clark or Simple subdivision or poke every face around its centre, with crease-angle and edge-mark creases and optional Taubin volume-preserving smoothing",
 	Define:  defineSubdiv,
 }
 
@@ -48,16 +48,18 @@ func defineSubdiv(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		smoothIters      int
 		pinBoundaries    bool
 		recomputeNormals bool
+		pokeOffset       float64
 		asJSON           bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+clibakemaps.MeshFormatExts+" (default out/<name>-subdiv.glb)")
 	fbxSmoothing := clibakemaps.DefineFBXSmoothing(fs)
-	fs.StringVar(&schemeStr, "scheme", string(authormeshdecimate.SubdivLoop), "subdivision `scheme`: loop (smooth triangles with crease rules), catmull (quad reconstruction + Catmull-Clark) or simple (exact 1-to-4 midpoint split)")
+	fs.StringVar(&schemeStr, "scheme", string(authormeshdecimate.SubdivLoop), "subdivision `scheme`: loop (smooth triangles with crease rules), catmull (quad reconstruction + Catmull-Clark), simple (exact 1-to-4 midpoint split) or poke (1-to-3 split around each face's centre)")
 	fs.IntVar(&levels, "levels", authormeshdecimate.DefaultSubdivLevels, fmt.Sprintf("subdivision `levels` (1-%d)", authormeshdecimate.MaxSubdivLevels))
 	fs.Float64Var(&creaseAngle, "crease-angle", authormeshdecimate.DefaultSubdivCreaseAngleDeg, "dihedral angle threshold in `degrees` (0-180) above which edges are marked as sharp creases; 180 smooths all edges")
 	fs.IntVar(&smoothIters, "smooth", 0, "optional post-subdivision Taubin volume-preserving smoothing `iterations` (>= 0)")
 	fs.BoolVar(&pinBoundaries, "pin-boundaries", false, "keep vertices on open boundaries where they are in loop and catmull subdivision, so open shells and terrain patches stay flush along their borders")
 	fs.BoolVar(&recomputeNormals, "recompute-normals", true, "recompute smooth normals split at -crease-angle; false interpolates the input normals onto the new vertices")
+	fs.Float64Var(&pokeOffset, "poke-offset", 0, "move each centre -scheme poke adds along its face normal by `metres` (negative pushes it in)")
 	edgeMarks := climesh.DefineEdgeMarks(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -77,6 +79,12 @@ func defineSubdiv(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		}
 		if smoothIters < 0 {
 			return clicore.Usagef("-smooth must be >= 0, got %d", smoothIters)
+		}
+		if math.IsNaN(pokeOffset) || math.IsInf(pokeOffset, 0) {
+			return clicore.Usagef("-poke-offset must be finite, got %v", pokeOffset)
+		}
+		if pokeOffset != 0 && scheme != authormeshdecimate.SubdivPoke {
+			return clicore.Usagef("-poke-offset needs -scheme poke")
 		}
 
 		inPath := args[0]
@@ -120,6 +128,7 @@ func defineSubdiv(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			Marks:            marks,
 			PinBoundaries:    pinBoundaries,
 			KeepNormals:      !recomputeNormals,
+			PokeOffset:       pokeOffset,
 		})
 		if err != nil {
 			return err

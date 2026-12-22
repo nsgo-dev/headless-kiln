@@ -3,6 +3,7 @@ package clipose
 import (
 	"flag"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -27,7 +28,7 @@ import (
 var NormaleditCommand = &cliassemble2.Command{
 	Name:    "normaledit",
 	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
-	Summary: "Run Blender's Normal Edit modifier: radial (ellipsoid around a center) or directional (toward a target) custom normals, mixed with the existing ones by factor, angle limit and vertex group",
+	Summary: "Run Blender's Normal Edit modifier: radial (ellipsoid around a center), directional (toward a target) or hemisphere (dome-like foliage) custom normals, mixed with the existing ones by factor, angle limit and vertex group",
 	Define:  defineNormalEdit,
 }
 
@@ -48,14 +49,16 @@ func defineNormalEdit(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 		offsetStr, sizeStr       string
 		parallel                 bool
 		mixFactor, mixLimit      float64
+		upBias                   float64
 		vgroup                   string
 		invertVGroup, noPolynors bool
 		out                      string
 		asJSON                   bool
 	)
-	fs.StringVar(&modeStr, "mode", string(authornormal.NormalEditRadial), "`mode`: radial (away from a center) or directional (toward -target or -center)")
-	fs.StringVar(&target, "target", "", "`node` whose origin is the radial center or directional target; its own meshes are left alone")
-	fs.StringVar(&centerStr, "center", "", "world-space `x,y,z` point used as -target's origin would be")
+	fs.StringVar(&modeStr, "mode", string(authornormal.NormalEditRadial), "`mode`: radial (away from a center), directional (toward -target or -center) or hemisphere (away from a center and up by -up-bias in world space, for stylized foliage; the center defaults to the bottom centre of the bounding box)")
+	fs.StringVar(&target, "target", "", "`node` whose origin is the radial or hemisphere center or the directional target; its own meshes are left alone")
+	fs.StringVar(&centerStr, "center", "", "world-space `x,y,z` point used as -target's origin would be, or bounds for the centre of the visible meshes' bounding box (its bottom centre in -mode hemisphere)")
+	fs.Float64Var(&upBias, "up-bias", authornormal.DefaultNormalEditUpBias, "world +Y `bias` added to each -mode hemisphere direction before normalizing")
 	fs.StringVar(&offsetStr, "offset", "", "`x,y,z` in each object's space: radial center without -target or -center, and the start of -parallel directions (default 0,0,0)")
 	fs.StringVar(&sizeStr, "size", "", "radial ellipsoid half extents `x,y,z` in object space (default half the object's bounding box)")
 	fs.BoolVar(&parallel, "parallel", false, "directional: make every normal the direction from -offset to the target")
@@ -92,12 +95,23 @@ func defineNormalEdit(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 		if target != "" && centerStr != "" {
 			return clicore.Usagef("-target and -center are exclusive")
 		}
-		if centerStr != "" {
+		if strings.TrimSpace(centerStr) == "bounds" {
+			opts.CenterBounds = true
+		} else if centerStr != "" {
 			c, err := clispatial.ParseVec3CSV(centerStr)
 			if err != nil {
-				return clicore.Usagef("-center: %v", err)
+				return clicore.Usagef("-center: %v (want x,y,z or bounds)", err)
 			}
 			opts.Center = &c
+		}
+		if clicore.FlagSet(fs, "up-bias") && mode != authornormal.NormalEditHemisphere {
+			return clicore.Usagef("-up-bias needs -mode hemisphere")
+		}
+		if math.IsNaN(upBias) || math.IsInf(upBias, 0) {
+			return clicore.Usagef("-up-bias must be finite, got %v", upBias)
+		}
+		if mode == authornormal.NormalEditHemisphere {
+			opts.UpBias = upBias
 		}
 		if offsetStr != "" {
 			if opts.Offset, err = clispatial.ParseVec3CSV(offsetStr); err != nil {
@@ -131,6 +145,16 @@ func defineNormalEdit(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 			}
 			if offsetStr != "" && !parallel {
 				return clicore.Usagef("-offset needs -parallel in -mode directional")
+			}
+		case authornormal.NormalEditHemisphere:
+			if parallel {
+				return clicore.Usagef("-parallel needs -mode directional")
+			}
+			if sizeStr != "" {
+				return clicore.Usagef("-size needs -mode radial")
+			}
+			if offsetStr != "" {
+				return clicore.Usagef("-offset does not apply to -mode hemisphere; pass -center")
 			}
 		}
 		if invertVGroup && vgroup == "" {

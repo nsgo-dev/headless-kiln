@@ -577,3 +577,46 @@ func TestMeshCleanFixNormals(t *testing.T) {
 		t.Fatalf("FixNormals off changed normals: %+v %v", rep, err)
 	}
 }
+
+// The NaN and tangent repairs of the former kiln meshnormalize.
+func TestMeshCleanFixNaNAndTangents(t *testing.T) {
+	nan := float32(math.NaN())
+	inf := float32(math.Inf(1))
+	m := render3d.Mesh{
+		Positions: []math3d.Vec3{{X: 0, Y: 0, Z: 0}, {X: 1, Y: 0, Z: 0}, {X: 0, Y: 1, Z: 0}},
+		Normals:   []math3d.Vec3{{Z: 1}, {Z: 1}, {Z: 1}},
+		UVs:       []math3d.Vec2{{X: nan}, {X: 1}, {Y: 1}},
+		// A tangent along the normal, a scaled one with w -3 and a NaN one.
+		Tangents: []math3d.Vec4{{X: 1, Z: 1, W: 1}, {X: 2, W: -3}, {X: nan, W: inf}},
+		Indices:  []uint32{0, 1, 2},
+	}
+	opts := DefaultMeshCleanOptions()
+	opts.FixNaN = true
+	opts.FixTangents = true
+	b := mcleanTestBuilt(scenemodel.Part{MeshID: 1, MaterialID: 1, Mesh: m})
+	rep, err := CleanBuiltMesh(b, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.NaNsFixed != 3 || rep.TangentsFixed != 3 {
+		t.Fatalf("NaNsFixed %d, TangentsFixed %d, want 3 and 3", rep.NaNsFixed, rep.TangentsFixed)
+	}
+	got := b.Drawables[0].Parts[0].Mesh
+	if got.UVs[0] != (math3d.Vec2{}) {
+		t.Fatalf("NaN UV = %v, want 0", got.UVs[0])
+	}
+	want := []math3d.Vec4{{X: 1, W: 1}, {X: 1, W: -1}, {X: 1, W: 1}}
+	for i, tg := range got.Tangents {
+		if math.Abs(float64(tg.X-want[i].X)) > 1e-6 || math.Abs(float64(tg.Y)) > 1e-6 || math.Abs(float64(tg.Z)) > 1e-6 || tg.W != want[i].W {
+			t.Fatalf("tangent %d = %v, want %v", i, tg, want[i])
+		}
+	}
+
+	// Off by default: the same mesh keeps its tangents.
+	b = mcleanTestBuilt(scenemodel.Part{MeshID: 1, MaterialID: 1, Mesh: render3d.Mesh{
+		Positions: m.Positions, Normals: m.Normals, Tangents: []math3d.Vec4{{X: 2, W: -3}, {X: 2, W: -3}, {X: 2, W: -3}}, Indices: m.Indices,
+	}})
+	if rep, err := CleanBuiltMesh(b, DefaultMeshCleanOptions()); err != nil || rep.TangentsFixed != 0 || rep.NaNsFixed != 0 || b.Drawables[0].Parts[0].Mesh.Tangents[0].X != 2 {
+		t.Fatalf("defaults changed tangents: %+v %v", rep, err)
+	}
+}

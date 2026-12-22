@@ -181,8 +181,24 @@ func TestMeshCleanCLI(t *testing.T) {
 	if code != clicore.ExitOK {
 		t.Fatalf("kiln meshclean text mode exited %d: stderr=%s", code, stderr.String())
 	}
-	if !strings.Contains(stdout.String(), "shells-flipped=1") {
+	if !strings.Contains(stdout.String(), "shells-flipped=1") || strings.Contains(stdout.String(), "nans-fixed") {
 		t.Fatalf("unexpected text output: %s", stdout.String())
+	}
+
+	// -fix-nan and -fix-tangents, off by default, leave a clean mesh's output as it was and report their counts.
+	outFixed := filepath.Join(dir, "cleaned-fixed.glb")
+	stdout.Reset()
+	stderr.Reset()
+	code = cliassetgraph.Run([]string{"meshclean", inPath, "-fix-nan", "-fix-tangents", "-o", outFixed}, nil, &stdout, &stderr)
+	if code != clicore.ExitOK {
+		t.Fatalf("kiln meshclean -fix-nan -fix-tangents exited %d: stderr=%s", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), ", nans-fixed=0, tangents-fixed=") {
+		t.Fatalf("unexpected -fix-nan -fix-tangents text output: %s", stdout.String())
+	}
+	plain, _ := os.ReadFile(outText)
+	if fixed, _ := os.ReadFile(outFixed); !bytes.Equal(plain, fixed) {
+		t.Fatal("-fix-nan -fix-tangents changed the output of a mesh without NaNs or crooked tangents")
 	}
 }
 

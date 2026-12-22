@@ -4,6 +4,8 @@ import (
 	"math"
 	"testing"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshdecimate"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
@@ -40,12 +42,10 @@ func mnoiTestSubdividedCube(t *testing.T, levels int) render3d.Mesh {
 	if levels <= 0 {
 		return base
 	}
-	sub, _, err := TopoMesh(base, TopoOptions{
-		Op:                TopoOpSubdivide,
-		Levels:            levels,
-		LevelsSet:         true,
-		RecalcTangents:    true,
-		RecalcTangentsSet: true,
+	sub, _, err := authormeshdecimate.SubdivMesh(base, authormeshdecimate.SubdivOptions{
+		Scheme:      authormeshdecimate.SubdivSimple,
+		Levels:      levels,
+		KeepNormals: true,
 	})
 	if err != nil {
 		t.Fatalf("subdivide test cube: %v", err)
@@ -105,7 +105,7 @@ func TestMeshNoiseAllTypesAndAxes(t *testing.T) {
 	for _, nt := range ListMeshNoiseTypes() {
 		for _, ax := range ListMeshNoiseAxes() {
 			t.Run(string(nt)+"_"+string(ax), func(t *testing.T) {
-				b := mnoiTestBuiltFromMesh(mtopoCloneMesh(baseCube))
+				b := mnoiTestBuiltFromMesh(scenecore2.CloneMesh(baseCube))
 				opts := DefaultMeshNoiseOptions()
 				opts.Type = nt
 				opts.Axis = ax
@@ -172,7 +172,7 @@ func TestMeshNoiseAllTypesAndAxes(t *testing.T) {
 
 func TestMeshNoiseAmplitudeZeroIdentity(t *testing.T) {
 	baseCube := mnoiTestSubdividedCube(t, 2)
-	b := mnoiTestBuiltFromMesh(mtopoCloneMesh(baseCube))
+	b := mnoiTestBuiltFromMesh(scenecore2.CloneMesh(baseCube))
 
 	opts := MeshNoiseOptions{
 		Type:             MeshNoiseTypeFBM,
@@ -225,7 +225,7 @@ func TestMeshNoiseUVSeamWatertight(t *testing.T) {
 	}
 
 	for _, nt := range ListMeshNoiseTypes() {
-		b := mnoiTestBuiltFromMesh(mtopoCloneMesh(baseCube))
+		b := mnoiTestBuiltFromMesh(scenecore2.CloneMesh(baseCube))
 		opts := DefaultMeshNoiseOptions()
 		opts.Type = nt
 		opts.Axis = MeshNoiseAxisNormal
@@ -257,7 +257,7 @@ func TestMeshNoiseUVSeamWatertight(t *testing.T) {
 
 func TestMeshNoisePinBottom(t *testing.T) {
 	baseCube := mnoiTestSubdividedCube(t, 2)
-	b := mnoiTestBuiltFromMesh(mtopoCloneMesh(baseCube))
+	b := mnoiTestBuiltFromMesh(scenecore2.CloneMesh(baseCube))
 
 	opts := DefaultMeshNoiseOptions()
 	opts.Type = MeshNoiseTypeRidged
@@ -301,14 +301,14 @@ func TestMeshNoisePinBottom(t *testing.T) {
 func TestMeshNoiseDifferentSeeds(t *testing.T) {
 	baseCube := mnoiTestSubdividedCube(t, 2)
 
-	b1 := mnoiTestBuiltFromMesh(mtopoCloneMesh(baseCube))
+	b1 := mnoiTestBuiltFromMesh(scenecore2.CloneMesh(baseCube))
 	opts1 := DefaultMeshNoiseOptions()
 	opts1.Seed = 1
 	if _, err := ApplyMeshNoiseBuilt(b1, opts1); err != nil {
 		t.Fatalf("seed 1: %v", err)
 	}
 
-	b2 := mnoiTestBuiltFromMesh(mtopoCloneMesh(baseCube))
+	b2 := mnoiTestBuiltFromMesh(scenecore2.CloneMesh(baseCube))
 	opts2 := DefaultMeshNoiseOptions()
 	opts2.Seed = 99
 	if _, err := ApplyMeshNoiseBuilt(b2, opts2); err != nil {

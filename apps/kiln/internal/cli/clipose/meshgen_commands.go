@@ -44,7 +44,6 @@ var (
 	MeshletsCommand      = cliassemble2.FromKit(meshle.MeshletsCommand)
 	MeshlodcheckCommand  = cliassemble2.FromKit(meshlo.MeshlodcheckCommand)
 	MeshnormalCommand    = cliassemble2.FromKit(meshn.MeshnormalCommand)
-	MeshnormalizeCommand = cliassemble2.FromKit(meshn.MeshnormalizeCommand)
 	MeshoutlineCommand   = cliassemble2.FromKit(mesho.MeshoutlineCommand)
 	MeshquantizeCommand  = cliassemble2.FromKit(meshq.MeshquantizeCommand)
 	MeshsculptCommand    = cliassemble2.FromKit(meshsc.MeshsculptCommand)
