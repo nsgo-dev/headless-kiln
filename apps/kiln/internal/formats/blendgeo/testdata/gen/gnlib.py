@@ -165,8 +165,10 @@ def read_attribute(a):
         field, width = "value", 4
     elif dt == "FLOAT4X4":
         field, width = "value", 16
-    elif dt in ("FLOAT2", "INT32_2D", "INT16_2D"):
+    elif dt == "FLOAT2":
         field, width = "vector", 2
+    elif dt in ("INT32_2D", "INT16_2D"):
+        field, width = "value", 2
     else:
         return None
     if dt in ("INT", "INT8", "INT32_2D", "INT16_2D"):
@@ -204,5 +206,55 @@ def record(path, names=None):
                 if a is not None:
                     rec["attributes"][name] = read_attribute(a)
         out["objects"][ob.name] = rec
+    with open(path, "w") as f:
+        json.dump(out, f, indent=0, sort_keys=True)
+
+
+def geometry_truth(gs, depth=0):
+    """Every component of geometry set gs: a mesh's face offsets and every attribute, its topology among them, but the selection; a point cloud's and curves' attributes, with the curves' offsets; and instances' attributes with what each reference places, recorded in turn."""
+    out = {"name": gs.name}
+    me = gs.mesh
+    if me is not None:
+        offs = [p.loop_start for p in me.polygons] + [len(me.loops)]
+        out["mesh"] = {"counts": [len(me.vertices), len(me.edges), len(me.polygons), len(me.loops)], "face_offsets": b64("i", offs), "attributes": component_attributes(me.attributes)}
+    if gs.pointcloud is not None:
+        out["pointcloud"] = {"attributes": component_attributes(gs.pointcloud.attributes)}
+    if gs.curves is not None:
+        cv = gs.curves
+        offs = [c.first_point_index for c in cv.curves] + [len(cv.points)]
+        out["curves"] = {"curve_offsets": b64("i", offs), "attributes": component_attributes(cv.attributes)}
+    ip = gs.instances_pointcloud()
+    if ip is not None:
+        refs = []
+        for r in gs.instance_references():
+            if isinstance(r, bpy.types.Object):
+                refs.append({"object": r.name})
+            elif isinstance(r, bpy.types.Collection):
+                refs.append({"collection": r.name})
+            elif depth < 4:
+                refs.append({"geometry": geometry_truth(r, depth + 1)})
+        out["instances"] = {"attributes": component_attributes(ip.attributes), "references": refs}
+    return out
+
+
+def component_attributes(attrs):
+    out = {}
+    for a in attrs:
+        if a.name.startswith(".select"):
+            continue
+        rec = read_attribute(a)
+        if rec is not None:
+            out[a.name] = rec
+    return out
+
+
+def record_geometry(path):
+    """Writes the whole geometry set each object with a modifier evaluates to: every component with all its attributes."""
+    dg = bpy.context.evaluated_depsgraph_get()
+    out = {"version": bpy.app.version_string, "objects": {}}
+    for ob in bpy.context.scene.objects:
+        if not ob.modifiers or ob.type != "MESH":
+            continue
+        out["objects"][ob.name] = geometry_truth(ob.evaluated_get(dg).evaluated_geometry())
     with open(path, "w") as f:
         json.dump(out, f, indent=0, sort_keys=True)

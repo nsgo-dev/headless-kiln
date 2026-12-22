@@ -1,0 +1,283 @@
+package blendgeo
+
+import (
+	"encoding/base64"
+	"encoding/binary"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
+)
+
+// geomGolden is what testdata/gen's record_geometry records of a fixture: per object, the whole geometry set its modifier evaluates to.
+type geomGolden struct {
+	Version string                `json:"version"`
+	Objects map[string]*geomTruth `json:"objects"`
+}
+
+// geomTruth is one geometry set: each component with every attribute, the topology of a mesh among them, and what each instance reference places.
+type geomTruth struct {
+	Name string `json:"name"`
+	Mesh *struct {
+		Counts      [4]int               `json:"counts"`
+		FaceOffsets string               `json:"face_offsets"`
+		Attributes  map[string]attrTruth `json:"attributes"`
+	} `json:"mesh"`
+	Pointcloud *struct {
+		Attributes map[string]attrTruth `json:"attributes"`
+	} `json:"pointcloud"`
+	Curves *struct {
+		CurveOffsets string               `json:"curve_offsets"`
+		Attributes   map[string]attrTruth `json:"attributes"`
+	} `json:"curves"`
+	Instances *struct {
+		Attributes map[string]attrTruth `json:"attributes"`
+		References []struct {
+			Object     string     `json:"object"`
+			Collection string     `json:"collection"`
+			Geometry   *geomTruth `json:"geometry"`
+		} `json:"references"`
+	} `json:"instances"`
+}
+
+type attrTruth struct {
+	Domain string `json:"domain"`
+	Type   string `json:"type"`
+	Data   string `json:"data"`
+}
+
+// checkGeometryFixture evaluates the Geometry Nodes modifier of every object of testdata/<name>.blend and compares the whole geometry set with what Blender evaluated, in testdata/<name>.json.
+func checkGeometryFixture(t *testing.T, name string) {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("testdata", name+".blend"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join("testdata", name+".json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want geomGolden
+	if err := json.Unmarshal(raw, &want); err != nil {
+		t.Fatal(err)
+	}
+	sc, err := blend.Read(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	objects := map[string]*blend.Object{}
+	for _, o := range sc.Objects {
+		objects[o.Name] = o
+	}
+	names := make([]string, 0, len(want.Objects))
+	for n := range want.Objects {
+		names = append(names, n)
+	}
+	slices.Sort(names)
+	for _, on := range names {
+		t.Run(on, func(t *testing.T) {
+			o := objects[on]
+			if o == nil || o.Mesh == nil {
+				t.Fatalf("the file has no mesh object %s", on)
+			}
+			m := o.Mesh
+			g := &gn.Geometry{Mesh: gn.FromBlend(m)}
+			for _, md := range o.Modifiers {
+				if md.Kind != "nodes" {
+					continue
+				}
+				g, err = gn.EvalModifierGeometry(env, o, m, md)
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			compareGeometry(t, "", g, want.Objects[on])
+		})
+	}
+}
+
+// compareGeometry compares geometry set g with Blender's, prefixing reports with where it is.
+func compareGeometry(t *testing.T, at string, g *gn.Geometry, w *geomTruth) {
+	t.Helper()
+	if g.Name != w.Name {
+		t.Errorf("%sname %q, Blender %q", at, g.Name, w.Name)
+	}
+	switch {
+	case w.Mesh == nil || w.Mesh.Counts == [4]int{}:
+		if g.Mesh != nil && g.Mesh.Verts() > 0 {
+			t.Errorf("%sa mesh of %d vertices, Blender none", at, g.Mesh.Verts())
+		}
+	case g.Mesh == nil:
+		t.Errorf("%sno mesh, Blender %v", at, w.Mesh.Counts)
+	default:
+		m := g.Mesh
+		got := [4]int{m.Size(gn.Point), m.Size(gn.Edge), m.Size(gn.Face), m.Size(gn.Corner)}
+		if got != w.Mesh.Counts {
+			t.Errorf("%smesh counts %v, Blender %v", at, got, w.Mesh.Counts)
+			break
+		}
+		compareInts(t, at+"face offsets", m.FaceOffsets, w.Mesh.FaceOffsets)
+		edges := gn.NewArray(gn.TIntVector, len(m.Edges))
+		for i, e := range m.Edges {
+			edges.SetIVec(i, gn.IVec3{e[0], e[1], 0})
+		}
+		builtin := map[string]*gn.Attribute{
+			".edge_verts":  {Name: ".edge_verts", Domain: gn.Edge, DataType: mustType("INT32_2D"), Data: edges},
+			".corner_vert": intAttr(".corner_vert", m.CornerVerts),
+			".corner_edge": intAttr(".corner_edge", gn.MeshCornerEdges(m)),
+		}
+		compareAttributes(t, at+"mesh ", m.Attrs(), w.Mesh.Attributes, builtin)
+	}
+	switch {
+	case w.Pointcloud == nil:
+		if g.Points != nil && g.Points.Size(gn.Point) > 0 {
+			t.Errorf("%sa point cloud of %d points, Blender none", at, g.Points.Size(gn.Point))
+		}
+	case g.Points == nil:
+		t.Errorf("%sno point cloud", at)
+	default:
+		compareAttributes(t, at+"points ", g.Points.Attrs(), w.Pointcloud.Attributes, nil)
+	}
+	switch {
+	case w.Curves == nil:
+		if g.Curves != nil && g.Curves.Size(gn.Curve) > 0 {
+			t.Errorf("%s%d curves, Blender none", at, g.Curves.Size(gn.Curve))
+		}
+	case g.Curves == nil:
+		t.Errorf("%sno curves", at)
+	default:
+		compareInts(t, at+"curve offsets", g.Curves.CurveOffsets, w.Curves.CurveOffsets)
+		compareAttributes(t, at+"curves ", g.Curves.Attrs(), w.Curves.Attributes, nil)
+	}
+	switch {
+	case w.Instances == nil:
+		if g.Instances != nil && g.Instances.Size(gn.Instance) > 0 {
+			t.Errorf("%s%d instances, Blender none", at, g.Instances.Size(gn.Instance))
+		}
+	case g.Instances == nil:
+		t.Errorf("%sno instances", at)
+	default:
+		in := g.Instances
+		pos := gn.NewArray(gn.TVector, len(in.Refs))
+		for i := range in.Refs {
+			mt := in.Transform(i)
+			pos.SetVec(i, gn.Vec3{X: mt[12], Y: mt[13], Z: mt[14]})
+		}
+		builtin := map[string]*gn.Attribute{
+			"position":         {Name: "position", Domain: gn.Instance, DataType: mustType("FLOAT_VECTOR"), Data: pos},
+			".reference_index": {Name: ".reference_index", Domain: gn.Instance, DataType: mustType("INT"), Data: &gn.Array{Type: gn.TInt, I: in.Refs}},
+		}
+		// Blender lists instance attributes on the points of its instances' point cloud.
+		compareAttributes(t, at+"instances ", in.Attrs(), w.Instances.Attributes, builtin, gn.Point)
+		if len(in.References) != len(w.Instances.References) {
+			t.Errorf("%s%d references, Blender %d", at, len(in.References), len(w.Instances.References))
+			return
+		}
+		for i, r := range in.References {
+			wr := w.Instances.References[i]
+			switch {
+			case wr.Geometry != nil:
+				if r.Geometry == nil {
+					t.Errorf("%sreference %d is not geometry", at, i)
+					continue
+				}
+				compareGeometry(t, at+"reference "+string(rune('0'+i))+": ", r.Geometry, wr.Geometry)
+			case wr.Object != "":
+				if r.Object == nil || r.Object.Name != wr.Object {
+					t.Errorf("%sreference %d is not the object %s", at, i, wr.Object)
+				}
+			case wr.Collection != "":
+				if !r.Collection.Valid() || r.Collection.IDName() != wr.Collection {
+					t.Errorf("%sreference %d is not the collection %s", at, i, wr.Collection)
+				}
+			}
+		}
+	}
+}
+
+// compareAttributes compares a component's attributes with Blender's, built-in ones Blender lists but the component holds apart taken from builtin; an attribute Blender has not is reported unless it is a hidden one. domainAs is the domain Blender lists them on when it is not their own.
+func compareAttributes(t *testing.T, at string, attrs *gn.Attributes, want map[string]attrTruth, builtin map[string]*gn.Attribute, domainAs ...gn.Domain) {
+	t.Helper()
+	names := make([]string, 0, len(want))
+	for n := range want {
+		names = append(names, n)
+	}
+	slices.Sort(names)
+	for _, n := range names {
+		wa := want[n]
+		a := builtin[n]
+		if a == nil {
+			a = attrs.Get(n)
+		}
+		if a == nil {
+			t.Errorf("%s%s: missing", at, n)
+			continue
+		}
+		d := a.Domain
+		if len(domainAs) > 0 {
+			d = domainAs[0]
+		}
+		if !strings.EqualFold(d.String(), wa.Domain) {
+			t.Errorf("%s%s: domain %s, Blender %s", at, n, d, wa.Domain)
+			continue
+		}
+		dt, _ := gn.DataTypeByName(wa.Type)
+		if a.DataType != dt {
+			t.Errorf("%s%s: type %s, Blender %s", at, n, a.DataType.Name(), wa.Type)
+			continue
+		}
+		data := a.Data
+		if dt == gn.DFloat2 {
+			// A 2D vector is held as a 3D one and stored without its Z.
+			data = &gn.Array{Type: gn.TFloat}
+			for i := range a.Data.Len() {
+				v := a.Data.Vec(i)
+				data.F = append(data.F, v.X, v.Y)
+			}
+		}
+		compare(t, at+n, data, wa.Data, floatTol)
+	}
+	for _, a := range attrs.List {
+		if _, ok := want[a.Name]; !ok && !strings.HasPrefix(a.Name, ".") {
+			t.Errorf("%s%s: Blender has no such attribute", at, a.Name)
+		}
+	}
+}
+
+func compareInts(t *testing.T, at string, got []int32, b64 string) {
+	t.Helper()
+	raw, err := base64.StdEncoding.DecodeString(b64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(raw)/4 != len(got) {
+		t.Errorf("%s: %d values, Blender %d", at, len(got), len(raw)/4)
+		return
+	}
+	for i, v := range got {
+		if w := int32(binary.LittleEndian.Uint32(raw[i*4:])); v != w {
+			t.Errorf("%s[%d] = %d, Blender %d", at, i, v, w)
+			return
+		}
+	}
+}
+
+func intAttr(name string, v []int32) *gn.Attribute {
+	return &gn.Attribute{Name: name, Domain: gn.Corner, DataType: mustType("INT"), Data: &gn.Array{Type: gn.TInt, I: v}}
+}
+
+func mustType(name string) gn.DataType {
+	dt, ok := gn.DataTypeByName(name)
+	if !ok {
+		panic(name)
+	}
+	return dt
+}
+
+// TestGeometryNodes holds the geometry basics (switches, attribute, domain and smooth inputs, capture, join, transform, set position and the other setters, points and scene time) to the geometry sets Blender evaluates.
+func TestGeometryNodes(t *testing.T) { checkGeometryFixture(t, "geom_b52") }
