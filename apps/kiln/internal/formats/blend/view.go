@@ -79,6 +79,17 @@ func (f *File) ViewAs(b *Block, name string) Value {
 	return Value{f: f, block: b, st: st, data: b.Data[:st.Size]}
 }
 
+// As returns the value's block viewed as the struct named name, for a value that starts its block and begins a larger struct, such as a node tree interface item that is a socket or a panel.
+func (v Value) As(name string) Value {
+	if v.f == nil {
+		return Value{}
+	}
+	return v.f.ViewAs(v.block, name)
+}
+
+// File is the file the value was read from, nil for the zero Value.
+func (v Value) File() *File { return v.f }
+
 // Valid reports whether the value views a struct.
 func (v Value) Valid() bool { return v.st != nil }
 

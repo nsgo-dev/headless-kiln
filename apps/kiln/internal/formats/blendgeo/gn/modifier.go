@@ -1,0 +1,303 @@
+package gn
+
+import (
+	"encoding/binary"
+	"errors"
+	"fmt"
+	"math"
+	"slices"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
+)
+
+// The Geometry Nodes modifier: its node group run on the object's geometry with the inputs the modifier sets, each a value or, for a field input set to read an attribute, that attribute; the group's first geometry output is the result, and each of its field outputs with an attribute name set on the modifier is stored on that geometry as an attribute on the output's domain.
+
+// ID property types, as files saved from Blender store them.
+const (
+	idpString = 0
+	idpInt    = 1
+	idpFloat  = 2
+	idpArray  = 5
+	idpGroup  = 6
+	idpID     = 7
+	idpDouble = 8
+	idpBool   = 10
+)
+
+// idProp is one ID property of the modifier's settings.
+type idProp struct {
+	typ    int64
+	nums   []float64
+	str    string
+	id     blend.Value
+	isBool bool
+}
+
+// readIDProps reads the properties of ID property group g by name.
+func readIDProps(g blend.Value) map[string]idProp {
+	out := map[string]idProp{}
+	if !g.Valid() || g.Int("type") != idpGroup {
+		return out
+	}
+	f := g.File()
+	for _, p := range g.Sub("data").List("group") {
+		d := p.Sub("data")
+		val, val2 := uint32(d.Int("val")), uint32(d.Int("val2"))
+		ip := idProp{typ: p.Int("type")}
+		switch ip.typ {
+		case idpInt, idpBool:
+			ip.nums = []float64{float64(int32(val))}
+			ip.isBool = ip.typ == idpBool
+		case idpFloat:
+			ip.nums = []float64{float64(math.Float32frombits(val))}
+		case idpDouble:
+			bits := uint64(val) | uint64(val2)<<32
+			if f.Order == binary.BigEndian {
+				bits = uint64(val2) | uint64(val)<<32
+			}
+			ip.nums = []float64{math.Float64frombits(bits)}
+		case idpString:
+			if b := d.Deref("pointer"); b != nil {
+				ip.str = cstr(b.Data)
+			}
+		case idpID:
+			ip.id = d.Get("pointer")
+		case idpArray:
+			b := d.Deref("pointer")
+			n := int(p.Int("len"))
+			if b == nil {
+				break
+			}
+			switch p.Int("subtype") {
+			case idpFloat:
+				for _, x := range f.Float32s(b) {
+					ip.nums = append(ip.nums, float64(x))
+				}
+			case idpInt, idpBool:
+				for _, x := range f.Int32s(b) {
+					ip.nums = append(ip.nums, float64(x))
+				}
+			case idpDouble:
+				for i := 0; i+8 <= len(b.Data); i += 8 {
+					ip.nums = append(ip.nums, math.Float64frombits(f.Order.Uint64(b.Data[i:])))
+				}
+			}
+			if len(ip.nums) > n {
+				ip.nums = ip.nums[:n]
+			}
+		default:
+			continue
+		}
+		out[p.String("name")] = ip
+	}
+	return out
+}
+
+func cstr(b []byte) string {
+	for i, c := range b {
+		if c == 0 {
+			return string(b[:i])
+		}
+	}
+	return string(b)
+}
+
+// propValue converts a modifier property to a value of the interface socket's type, false when it does not hold one.
+func propValue(p idProp, is *IfaceSocket) (Value, bool) {
+	num := func(i int) float64 {
+		if i < len(p.nums) {
+			return p.nums[i]
+		}
+		return 0
+	}
+	t := is.Type
+	switch {
+	case t.IsID():
+		if p.typ != idpID {
+			return Value{}, false
+		}
+		return Value{Type: t, ID: p.id}, true
+	case t == TString:
+		if p.typ != idpString {
+			return Value{}, false
+		}
+		return FieldValue(Single(StringValue(p.str))), true
+	case len(p.nums) == 0:
+		return Value{}, false
+	}
+	var a *Array
+	switch t {
+	case TFloat:
+		a = FloatValue(float32(num(0)))
+	case TInt:
+		a = IntValue(int32(num(0)))
+	case TBool:
+		a = BoolValue(num(0) != 0)
+	case TMenu:
+		a = MenuValue(int32(num(0)))
+	case TVector:
+		a = VecValue(Vec3{X: float32(num(0)), Y: float32(num(1)), Z: float32(num(2))})
+	case TColor:
+		a = ColorValue(Col{R: float32(num(0)), G: float32(num(1)), B: float32(num(2)), A: float32(num(3))})
+	case TRotation:
+		a = QuatValue(EulerToQuat(Vec3{X: float32(num(0)), Y: float32(num(1)), Z: float32(num(2))}))
+	case TIntVector:
+		a = IVecValue(IVec3{int32(num(0)), int32(num(1)), int32(num(2))})
+	default:
+		return Value{}, false
+	}
+	return FieldValue(Single(a)), true
+}
+
+// ModifierInputs returns the inputs the modifier gives tree t, by identifier: geometry g for the first geometry input, and for the others the modifier's value, or the attribute a field input is set to read.
+func ModifierInputs(t *Tree, md blend.Modifier, g *Geometry) map[string]Value {
+	props := readIDProps(md.Value.Sub("settings").Get("properties"))
+	in := map[string]Value{}
+	geometry := false
+	for _, is := range t.Inputs {
+		switch {
+		case is.Type == TGeometry:
+			if !geometry {
+				in[is.Identifier] = GeometryValue(g)
+				geometry = true
+			} else {
+				in[is.Identifier] = GeometryValue(&Geometry{})
+			}
+			continue
+		case is.Type.Data() && is.Type != TString && is.Type != TMenu && props[is.Identifier+"_use_attribute"].nums != nil && props[is.Identifier+"_use_attribute"].nums[0] != 0:
+			name := props[is.Identifier+"_attribute_name"].str
+			in[is.Identifier] = FieldValue(FromInput(is.Type, NamedInput{Name: name, Type: is.Type}))
+			continue
+		}
+		if p, ok := props[is.Identifier]; ok {
+			if v, ok := propValue(p, is); ok {
+				in[is.Identifier] = v
+				continue
+			}
+		}
+		if is.DefaultInput != 0 {
+			if mk := ImplicitFields[Implicit(is.DefaultInput)]; mk != nil {
+				in[is.Identifier] = FieldValue(mk())
+				continue
+			}
+		}
+		in[is.Identifier] = ifaceDefault(is)
+	}
+	return in
+}
+
+// ErrNoGeometry is returned for a modifier whose group has no Group Output node or no geometry output, which Blender evaluates to an empty mesh with a warning.
+var ErrNoGeometry = errors.New("the node group has no geometry output, which Blender evaluates to an empty mesh")
+
+// EvalModifier runs geometry nodes modifier md of object o on mesh m with the node types of env, returning the mesh it makes with its output attributes stored. A node kiln does not evaluate is an UnsupportedError.
+func EvalModifier(env *Env, o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error) {
+	if !md.Value.Get("node_group").Valid() {
+		return m, nil
+	}
+	result, err := EvalModifierGeometry(env, o, m, md)
+	if err != nil {
+		return nil, err
+	}
+	switch {
+	case result.Instances != nil && result.Instances.Size(Instance) > 0:
+		return nil, errors.New("the result has instances, which kiln does not realize yet")
+	case result.Curves != nil && result.Curves.Size(Point) > 0:
+		return nil, errors.New("the result has curves, which kiln does not mesh yet")
+	case result.Points != nil && result.Points.Size(Point) > 0:
+		return nil, errors.New("the result is a point cloud, which kiln does not write yet")
+	case result.Mesh == nil:
+		return &blend.Mesh{Name: m.Name, Materials: m.Materials}, nil
+	}
+	return result.Mesh.ToBlend(), nil
+}
+
+// EvalModifierGeometry is EvalModifier returning the geometry set the modifier makes.
+func EvalModifierGeometry(env *Env, o *blend.Object, m *blend.Mesh, md blend.Modifier) (*Geometry, error) {
+	group := md.Value.Get("node_group")
+	if !group.Valid() {
+		return &Geometry{Mesh: FromBlend(m)}, nil
+	}
+	t, err := ReadTree(group)
+	if err != nil {
+		return nil, err
+	}
+	if t.Out == nil {
+		return nil, ErrNoGeometry
+	}
+	e := *env
+	e.Object = o
+	outs, err := Evaluate(&e, t, ModifierInputs(t, md, &Geometry{Mesh: FromBlend(m)}))
+	if err != nil {
+		return nil, err
+	}
+	var result *Geometry
+	for _, is := range t.Outputs {
+		if is.Type == TGeometry {
+			result = outs[is.Identifier].Geometry
+			break
+		}
+	}
+	if result == nil {
+		return nil, ErrNoGeometry
+	}
+	return StoreOutputs(result, t, outs, readIDProps(md.Value.Sub("settings").Get("properties")))
+}
+
+// StoreOutputs returns g with each field output of tree t that the modifier names an attribute for stored on the output's domain of every component of g that has that domain.
+func StoreOutputs(g *Geometry, t *Tree, outs map[string]Value, props map[string]idProp) (*Geometry, error) {
+	g = g.Copy()
+	// Blender stores the outputs domain by domain, points first.
+	order := slices.Clone(t.Outputs)
+	slices.SortStableFunc(order, func(a, b *IfaceSocket) int { return int(a.Domain) - int(b.Domain) })
+	for _, is := range order {
+		if !is.Type.Data() || is.Type == TString || is.Type == TMenu {
+			continue
+		}
+		name := props[is.Identifier+"_attribute_name"].str
+		v := outs[is.Identifier]
+		if name == "" || v.Field == nil {
+			continue
+		}
+		if g.Mesh != nil && is.Domain <= Corner {
+			mesh := g.Mesh.Copy()
+			if err := store(mesh, &mesh.Attributes, name, is.Domain, v.Field); err != nil {
+				return nil, fmt.Errorf("the output %s: %w", is.Name, err)
+			}
+			g.Mesh = mesh
+		}
+		if g.Points != nil && is.Domain == Point {
+			pc := g.Points.Copy()
+			if err := store(pc, &pc.Attributes, name, is.Domain, v.Field); err != nil {
+				return nil, fmt.Errorf("the output %s: %w", is.Name, err)
+			}
+			g.Points = pc
+		}
+		if g.Curves != nil && (is.Domain == Point || is.Domain == Curve) {
+			cv := g.Curves.Copy()
+			if err := store(cv, &cv.Attributes, name, is.Domain, v.Field); err != nil {
+				return nil, fmt.Errorf("the output %s: %w", is.Name, err)
+			}
+			g.Curves = cv
+		}
+		if g.Instances != nil && is.Domain == Instance {
+			in := g.Instances.Copy()
+			if err := store(in, &in.Attributes, name, is.Domain, v.Field); err != nil {
+				return nil, fmt.Errorf("the output %s: %w", is.Name, err)
+			}
+			g.Instances = in
+		}
+	}
+	return g, nil
+}
+
+// store evaluates field f on domain d of comp and sets it as attribute name of attrs, in the data type a field of its type is stored as.
+func store(comp Component, attrs *Attributes, name string, d Domain, f *Field) error {
+	ctx := NewContext(comp, d)
+	a, err := ctx.EvalFull(f)
+	if err != nil {
+		return err
+	}
+	attrs.Remove(name)
+	attrs.Set(&Attribute{Name: name, Domain: d, DataType: DataTypeOf(f.Type), Data: a})
+	return nil
+}

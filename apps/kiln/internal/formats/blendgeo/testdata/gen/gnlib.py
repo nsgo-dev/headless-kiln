@@ -1,0 +1,198 @@
+"""Shared helpers for the geometry node fixture generators.
+
+Each generator builds objects whose Geometry Nodes modifier evaluates a small node tree on a test mesh and stores the results as the modifier's output attributes, saves the .blend file, and writes what Blender evaluates for every object as JSON: each output attribute's domain, data type and values, base64 little-endian float32 for float types, int32 for integer types and uint8 for booleans, so values round-trip exactly.
+"""
+
+import base64
+import json
+import random
+import struct
+
+import bmesh
+import bpy
+
+# The socket idname of each field type, and the attribute data type Blender stores it as.
+SOCKETS = {
+    "FLOAT": "NodeSocketFloat",
+    "INT": "NodeSocketInt",
+    "BOOLEAN": "NodeSocketBool",
+    "FLOAT_VECTOR": "NodeSocketVector",
+    "FLOAT_COLOR": "NodeSocketColor",
+    "QUATERNION": "NodeSocketRotation",
+    "FLOAT4X4": "NodeSocketMatrix",
+}
+DOMAINS = ["POINT", "EDGE", "FACE", "CORNER"]
+
+
+def reset():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.context.preferences.filepaths.save_version = 0
+
+
+def test_mesh(name):
+    """A mesh of quads, a triangle, a pentagon, a loose edge and a loose vertex, so every domain interpolation has an irregular case."""
+    me = bpy.data.meshes.new(name)
+    verts = [(x * 0.5, y * 0.5, 0.1 * x * y) for y in range(3) for x in range(4)]
+    verts += [(2.0, 0.5, 0.2), (2.5, 1.5, 0.0), (3.0, 3.0, 0.0), (3.5, 3.0, 0.3), (4.0, 4.0, 1.0)]
+    faces = [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (4, 5, 9, 8), (5, 6, 10, 9), (6, 7, 11, 10), (3, 12, 7), (7, 12, 13, 11, 14)]
+    edges = [(14, 15)]
+    me.from_pydata(verts, edges, faces)
+    me.update()
+    return me
+
+
+def add_object(name, me, loc=(0, 0, 0)):
+    ob = bpy.data.objects.new(name, me)
+    ob.location = loc
+    bpy.context.scene.collection.objects.link(ob)
+    return ob
+
+
+def f32(x):
+    return struct.unpack("<f", struct.pack("<f", x))[0]
+
+
+class Values:
+    """Seeded random attribute values of every type."""
+
+    def __init__(self, seed):
+        self.rng = random.Random(seed)
+
+    def one(self, dtype):
+        r = self.rng
+        if dtype == "FLOAT":
+            return f32(r.uniform(-2, 2))
+        if dtype == "INT":
+            return r.randint(-50, 50)
+        if dtype == "BOOLEAN":
+            return r.random() < 0.5
+        if dtype == "FLOAT_VECTOR":
+            return tuple(f32(r.uniform(-2, 2)) for _ in range(3))
+        if dtype == "FLOAT_COLOR":
+            return tuple(f32(r.uniform(0, 1)) for _ in range(4))
+        if dtype == "QUATERNION":
+            q = [r.gauss(0, 1) for _ in range(4)]
+            n = sum(x * x for x in q) ** 0.5
+            return tuple(f32(x / n) for x in q)
+        if dtype == "FLOAT4X4":
+            import mathutils
+            m = mathutils.Matrix.LocRotScale(
+                mathutils.Vector([r.uniform(-2, 2) for _ in range(3)]),
+                mathutils.Euler([r.uniform(-3, 3) for _ in range(3)]),
+                mathutils.Vector([r.uniform(0.5, 2) for _ in range(3)]),
+            )
+            return tuple(f32(m[row][col]) for col in range(4) for row in range(4))
+        raise ValueError(dtype)
+
+
+def set_attribute(me, name, dtype, domain, values):
+    a = me.attributes.new(name, dtype, domain)
+    field = {"FLOAT": "value", "INT": "value", "BOOLEAN": "value", "FLOAT_VECTOR": "vector", "FLOAT_COLOR": "color", "QUATERNION": "value", "FLOAT4X4": "value"}[dtype]
+    flat = []
+    for v in values:
+        if isinstance(v, tuple):
+            flat.extend(v)
+        else:
+            flat.append(v)
+    a.data.foreach_set(field, flat)
+    return a
+
+
+class Tree:
+    """A geometry node tree with a Geometry input and output, whose other outputs the modifier stores as attributes."""
+
+    def __init__(self, name):
+        self.t = bpy.data.node_groups.new(name, "GeometryNodeTree")
+        self.t.interface.new_socket("Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
+        self.t.interface.new_socket("Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
+        self.gin = self.node("NodeGroupInput")
+        self.gout = self.node("NodeGroupOutput")
+        self.link(self.gin.outputs[0], self.gout.inputs[0])
+        self.outputs = []
+
+    def node(self, idname, **props):
+        n = self.t.nodes.new(idname)
+        for k, v in props.items():
+            setattr(n, k, v)
+        return n
+
+    def link(self, a, b):
+        return self.t.links.new(a, b)
+
+    def output(self, name, socket, sock_type, domain="POINT"):
+        """Adds a group output of sock_type, stored on domain under attribute name, fed by socket."""
+        s = self.t.interface.new_socket(name, in_out="OUTPUT", socket_type=sock_type)
+        s.attribute_domain = domain
+        self.outputs.append((s.identifier, name))
+        self.gout = [n for n in self.t.nodes if n.bl_idname == "NodeGroupOutput"][0]
+        if socket is not None:
+            self.link(socket, self.gout.inputs[s.identifier])
+        return s
+
+    def attach(self, ob):
+        md = ob.modifiers.new("GeometryNodes", "NODES")
+        md.node_group = self.t
+        for ident, name in self.outputs:
+            getattr(md.properties.outputs, ident).attribute_name = name
+        return md
+
+
+def b64(fmt, vals):
+    return base64.b64encode(struct.pack("<%d%s" % (len(vals), fmt), *vals)).decode()
+
+
+def read_attribute(a):
+    n = len(a.data)
+    dt = a.data_type
+    if dt in ("FLOAT", "INT", "BOOLEAN", "INT8"):
+        field = "value"
+        width = 1
+    elif dt in ("FLOAT_VECTOR",):
+        field, width = "vector", 3
+    elif dt in ("FLOAT_COLOR", "BYTE_COLOR"):
+        field, width = "color", 4
+    elif dt == "QUATERNION":
+        field, width = "value", 4
+    elif dt == "FLOAT4X4":
+        field, width = "value", 16
+    elif dt in ("FLOAT2", "INT32_2D", "INT16_2D"):
+        field, width = "vector", 2
+    else:
+        return None
+    if dt in ("INT", "INT8", "INT32_2D", "INT16_2D"):
+        vals = [0] * (n * width)
+        a.data.foreach_get(field, vals)
+        data = b64("i", vals)
+    elif dt == "BOOLEAN":
+        vals = [False] * n
+        a.data.foreach_get(field, vals)
+        data = b64("B", [1 if v else 0 for v in vals])
+    else:
+        vals = [0.0] * (n * width)
+        a.data.foreach_get(field, vals)
+        data = b64("f", vals)
+    return {"domain": a.domain, "type": dt, "data": data}
+
+
+def record(path, names=None):
+    """Writes what Blender evaluates for each object with a modifier: its output attributes and its element counts."""
+    dg = bpy.context.evaluated_depsgraph_get()
+    out = {"version": bpy.app.version_string, "objects": {}}
+    for ob in bpy.context.scene.objects:
+        if not ob.modifiers or ob.type != "MESH":
+            continue
+        ev = ob.evaluated_get(dg).data
+        rec = {"counts": [len(ev.vertices), len(ev.edges), len(ev.polygons), len(ev.loops)], "attributes": {}}
+        for md in ob.modifiers:
+            if md.type != "NODES" or not md.node_group:
+                continue
+            for s in md.node_group.interface.items_tree:
+                if getattr(s, "in_out", None) != "OUTPUT" or s.socket_type == "NodeSocketGeometry":
+                    continue
+                name = getattr(md.properties.outputs, s.identifier).attribute_name
+                a = ev.attributes.get(name)
+                if a is not None:
+                    rec["attributes"][name] = read_attribute(a)
+        out["objects"][ob.name] = rec
+    with open(path, "w") as f:
+        json.dump(out, f, indent=0, sort_keys=True)

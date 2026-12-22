@@ -56,6 +56,16 @@ func (m *Mesh) faceNormal(f int) [3]float64 {
 	return norm3(n)
 }
 
+// FaceNormals returns every face's unit normal.
+func (m *Mesh) FaceNormals() [][3]float32 {
+	fn := m.faceNormals()
+	out := make([][3]float32, len(fn))
+	for i, n := range fn {
+		out[i] = [3]float32{float32(n[0]), float32(n[1]), float32(n[2])}
+	}
+	return out
+}
+
 // faceNormals returns every face's unit normal.
 func (m *Mesh) faceNormals() [][3]float64 {
 	out := make([][3]float64, m.Faces())
