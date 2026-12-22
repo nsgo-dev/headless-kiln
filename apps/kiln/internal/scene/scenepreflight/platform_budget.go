@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-// PlatformProfile names a per-asset platform budget. kiln glbbudget, kiln preflight and kiln budgetfit all read their limits from PlatformBudgetFor, so one asset is judged the same way by each.
+// PlatformProfile names a per-asset platform budget. kiln check -budget and kiln budgetfit both read their limits from PlatformBudgetFor, so one asset is judged the same way by each.
 type PlatformProfile string
 
 const (

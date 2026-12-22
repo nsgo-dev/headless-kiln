@@ -162,15 +162,15 @@ func TestPBRDuplicateEmissive(t *testing.T) {
 
 // TestBudgetMerge overrides a preset's limits with the ones set and adds the rules required.
 func TestBudgetMerge(t *testing.T) {
-	p, err := BudgetPreset("mobile")
-	if err != nil {
-		t.Fatal(err)
-	}
-	m := p.Merge(BudgetOptions{MaxTriangles: 9000, MaxTextureMB: 1.5, RequireGrounded: true})
-	if m.MaxTriangles != 9000 || m.MaxTextureMB != 1.5 || m.MaxVertices != p.MaxVertices || !m.RequireGrounded || !m.RequireUV {
+	p := BudgetOptions{Profile: "mobile", MaxTriangles: 15000, MaxVertices: 30000, MaxInfluences: 4, MaxFileMB: 5, RequireUV: true}
+	m := p.Merge(BudgetOptions{MaxTriangles: 9000, MaxTextureMB: 1.5, MaxVRAMMB: 8, RequireGrounded: true})
+	if m.MaxTriangles != 9000 || m.MaxTextureMB != 1.5 || m.MaxVRAMMB != 8 || m.MaxFileMB != 5 || m.MaxInfluences != 4 || m.MaxVertices != p.MaxVertices || m.Profile != "mobile" || !m.RequireGrounded || !m.RequireUV {
 		t.Errorf("merged = %+v", m)
 	}
-	if !(BudgetOptions{MaxTextureMB: math.NaN()}).Invalid() || (BudgetOptions{MaxTexelSpread: 2}).Invalid() {
-		t.Error("Invalid misjudges NaN or a positive limit")
+	if !(BudgetOptions{MaxTextureMB: math.NaN()}).Invalid() || !(BudgetOptions{MaxVRAMMB: -1}).Invalid() || (BudgetOptions{MaxTexelSpread: 2}).Invalid() {
+		t.Error("Invalid misjudges NaN, a negative or a positive limit")
+	}
+	if !(BudgetOptions{Profile: "web"}).Active() || !(BudgetOptions{MaxInfluences: 4}).GLBLimits() || (BudgetOptions{MaxTriangles: 4}).GLBLimits() {
+		t.Error("Active or GLBLimits misjudges a profile or a .glb limit")
 	}
 }

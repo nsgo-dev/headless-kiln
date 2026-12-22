@@ -204,39 +204,39 @@ func AuditGLBBudget(inPath string, opts GLBBudgetOptions) (GLBBudgetReport, erro
 		var err error
 		profile, err = ParseGLBBudgetProfile(string(profile))
 		if err != nil {
-			return GLBBudgetReport{}, fmt.Errorf("glbbudget: %w", err)
+			return GLBBudgetReport{}, fmt.Errorf("glb budget: %w", err)
 		}
 	}
 
 	if opts.MaxTriangles < 0 {
-		return GLBBudgetReport{}, fmt.Errorf("glbbudget: max-tris must be >= 0, got %d", opts.MaxTriangles)
+		return GLBBudgetReport{}, fmt.Errorf("glb budget: max-tris must be >= 0, got %d", opts.MaxTriangles)
 	}
 	if opts.MaxDrawCalls < 0 {
-		return GLBBudgetReport{}, fmt.Errorf("glbbudget: max-draw-calls must be >= 0, got %d", opts.MaxDrawCalls)
+		return GLBBudgetReport{}, fmt.Errorf("glb budget: max-draw-calls must be >= 0, got %d", opts.MaxDrawCalls)
 	}
 	if opts.MaxMaterials < 0 {
-		return GLBBudgetReport{}, fmt.Errorf("glbbudget: max-materials must be >= 0, got %d", opts.MaxMaterials)
+		return GLBBudgetReport{}, fmt.Errorf("glb budget: max-materials must be >= 0, got %d", opts.MaxMaterials)
 	}
 	if opts.MaxBones < 0 {
-		return GLBBudgetReport{}, fmt.Errorf("glbbudget: max-bones must be >= 0, got %d", opts.MaxBones)
+		return GLBBudgetReport{}, fmt.Errorf("glb budget: max-bones must be >= 0, got %d", opts.MaxBones)
 	}
 	if opts.MaxTexDim < 0 {
-		return GLBBudgetReport{}, fmt.Errorf("glbbudget: max-tex-dim must be >= 0, got %d", opts.MaxTexDim)
+		return GLBBudgetReport{}, fmt.Errorf("glb budget: max-tex-dim must be >= 0, got %d", opts.MaxTexDim)
 	}
 	if math.IsNaN(opts.MaxFileMB) || math.IsInf(opts.MaxFileMB, 0) || opts.MaxFileMB < 0 {
-		return GLBBudgetReport{}, fmt.Errorf("glbbudget: max-file-mb must be >= 0, got %v", opts.MaxFileMB)
+		return GLBBudgetReport{}, fmt.Errorf("glb budget: max-file-mb must be >= 0, got %v", opts.MaxFileMB)
 	}
 	if math.IsNaN(opts.MaxVRAMMB) || math.IsInf(opts.MaxVRAMMB, 0) || opts.MaxVRAMMB < 0 {
-		return GLBBudgetReport{}, fmt.Errorf("glbbudget: max-vram-mb must be >= 0, got %v", opts.MaxVRAMMB)
+		return GLBBudgetReport{}, fmt.Errorf("glb budget: max-vram-mb must be >= 0, got %v", opts.MaxVRAMMB)
 	}
 
 	if opts.MaxInfluences < 0 {
-		return GLBBudgetReport{}, fmt.Errorf("glbbudget: max-influences must be >= 0, got %d", opts.MaxInfluences)
+		return GLBBudgetReport{}, fmt.Errorf("glb budget: max-influences must be >= 0, got %d", opts.MaxInfluences)
 	}
 
 	glbBytes, err := os.ReadFile(inPath)
 	if err != nil {
-		return GLBBudgetReport{}, fmt.Errorf("glbbudget: read %s: %w", inPath, err)
+		return GLBBudgetReport{}, fmt.Errorf("glb budget: read %s: %w", inPath, err)
 	}
 	rep, err := MeasureGLBBudget(glbBytes)
 	if err != nil {
@@ -252,7 +252,7 @@ func AuditGLBBudget(inPath string, opts GLBBudgetOptions) (GLBBudgetReport, erro
 func MeasureGLBBudget(glbBytes []byte) (GLBBudgetReport, error) {
 	doc, jsonChunkBytes, binChunkBytes, binData, err := glbbParseGLB(glbBytes)
 	if err != nil {
-		return GLBBudgetReport{}, fmt.Errorf("glbbudget: %w", err)
+		return GLBBudgetReport{}, fmt.Errorf("glb budget: %w", err)
 	}
 
 	var (
@@ -408,7 +408,7 @@ type GLBImage struct {
 func GLBImages(glbBytes []byte) ([]GLBImage, error) {
 	doc, _, _, binData, err := glbbParseGLB(glbBytes)
 	if err != nil {
-		return nil, fmt.Errorf("glbbudget: %w", err)
+		return nil, fmt.Errorf("glb budget: %w", err)
 	}
 	var out []GLBImage
 	for _, img := range doc.Images {

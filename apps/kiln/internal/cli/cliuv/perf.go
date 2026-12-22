@@ -41,7 +41,7 @@ func definePerf(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		asJSON    bool
 		stream    perfStreamFlags
 	)
-	fs.StringVar(&targetStr, "target", string(sceneperf.PerfTargetDesktop), "target platform budget `preset`: mobile, web, vr, console or desktop")
+	fs.StringVar(&targetStr, "target", string(sceneperf.PerfTargetDesktop), "target platform `preset` of a whole scene's budget, all its instances at once: mobile, web, vr, console or desktop; kiln check -budget holds one asset to the per-asset budget of a platform")
 	fs.IntVar(&maxTris, "max-tris", 0, "override maximum instanced triangle `count` (0 uses preset)")
 	fs.IntVar(&maxDraws, "max-draws", 0, "override maximum draw call `count` (0 uses preset)")
 	fs.Float64Var(&maxVRAMMB, "max-vram-mb", 0, "override maximum VRAM budget in `MB` (0 uses preset)")

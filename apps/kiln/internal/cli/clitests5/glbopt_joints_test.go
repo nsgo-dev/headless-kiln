@@ -259,7 +259,7 @@ func isAncestorOrSelf(doc *gltf.Document, anc int, ancDoc *gltf.Document, i int)
 	return false
 }
 
-// TestGLBOptCLIMaxJointsKeepsPoseAndMorphs splits a 40-joint skinned strip with a morph target under -max-joints 16 and checks that glbbudget's joint limit then passes, that every draw references at most 16 joints of a skin binding them as the source does, that triangles are conserved and vertices only duplicated across draws, that the morph target and material survive on every draw, and that posing the split file at several frames puts every vertex where it puts the source's.
+// TestGLBOptCLIMaxJointsKeepsPoseAndMorphs splits a 40-joint skinned strip with a morph target under -max-joints 16 and checks that the per-skin joint limit of kiln check -max-skin-joints then passes, that every draw references at most 16 joints of a skin binding them as the source does, that triangles are conserved and vertices only duplicated across draws, that the morph target and material survive on every draw, and that posing the split file at several frames puts every vertex where it puts the source's.
 func TestGLBOptCLIMaxJointsKeepsPoseAndMorphs(t *testing.T) {
 	const joints, maxJoints = 40, 16
 	dir := t.TempDir()

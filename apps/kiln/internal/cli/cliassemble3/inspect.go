@@ -181,6 +181,10 @@ type CheckResult struct {
 	Collision *clicore.CollisionReport `json:"collision,omitempty"`
 	// AnimPenetration is the body capsules -anim-penetration fitted and what it found in each clip; present with -anim-penetration.
 	AnimPenetration *animconstraints.PenetrationReport `json:"animPenetration,omitempty"`
+	// BudgetScore is the score out of 100 of a model's -budget preset checks, budget limits and game-readiness checks alike: a passed check scores 1, a warning 0.6 and a failed check 0; present with a -budget preset on a model.
+	BudgetScore *int `json:"budgetScore,omitempty"`
+	// Fix is what -fix repaired and wrote; present with -fix.
+	Fix *CheckFixResult `json:"fix,omitempty"`
 }
 
 func defineInspect(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
@@ -451,18 +455,25 @@ func defineCheck(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		budgetPreset string
 		limits       sceneprop.BudgetOptions
 	)
-	fs.StringVar(&budgetPreset, "budget", "", "game-asset budget `preset`: mobile (5k tris, 10k verts, 2 mats, 8 draw calls, 64 bones, 1024 texels, 4 MiB textures), desktop (30k, 60k, 8, 32, 128, 2048, 32 MiB) or hero (100k, 200k, 16, 64, 256, 4096, 128 MiB); each also requires UVs and checks -pbr-ranges")
+	fs.StringVar(&budgetPreset, "budget", "", "per-asset platform budget `preset`, from the table kiln budgetfit fits to: "+budgetPresetHelp()+"; each also caps vertices at twice the triangles, requires UVs and checks -pbr-ranges, and on a model runs the platform's game-readiness checks (duplicate materials, unapplied transforms, UV0 outside 0..1, non-manifold edges and vertex-cache ACMR, skin weights) with a score out of 100. kiln perf -target holds a whole scene to a scene budget instead")
 	fs.IntVar(&limits.MaxTriangles, "max-tris", 0, "fail if visible triangle count exceeds `N` (overrides -budget)")
 	fs.IntVar(&limits.MaxVertices, "max-verts", 0, "fail if visible vertex count, after UV and normal seams split vertices, exceeds `N` (overrides -budget)")
 	fs.IntVar(&limits.MaxMaterials, "max-materials", 0, "fail if distinct material count exceeds `N` (overrides -budget)")
 	fs.IntVar(&limits.MaxDrawCalls, "max-draw-calls", 0, "fail if visible mesh parts, one draw call each, exceed `N` (overrides -budget)")
 	fs.IntVar(&limits.MaxBones, "max-bones", 0, "fail if total skin bone count exceeds `N` (overrides -budget)")
+	fs.IntVar(&limits.MaxSkinJoints, "max-skin-joints", 0, "fail if a skin has more than `N` joints, the bones one draw deforms with, as NSGo Game's 128-joint palette and mobile renderers limit them (overrides -budget)")
 	fs.IntVar(&limits.MaxTextureSize, "max-texture-size", 0, "fail if a texture's longer side exceeds `texels` (overrides -budget)")
 	fs.Float64Var(&limits.MaxTextureMB, "max-texture-mb", 0, "fail if the textures' estimated GPU memory, block-compressed (BC7 or ASTC 4x4, a byte per texel) with full mip chains, exceeds `MiB` (overrides -budget)")
 	fs.Float64Var(&limits.MaxTexelSpread, "max-texel-spread", 0, "fail if the highest texel density of a textured part is more than `ratio` times the lowest")
 	fs.BoolVar(&limits.RequireUV, "require-uv", false, "fail if any visible mesh part lacks UV coordinates")
 	fs.BoolVar(&limits.RequireWatertight, "require-watertight", false, "fail if any visible mesh is non-watertight or has inverted winding")
 	fs.BoolVar(&limits.RequireGrounded, "require-grounded", false, "fail if asset bottom minY deviates from y=0 by more than 0.01 m")
+	fs.Float64Var(&limits.MaxFileMB, "max-file-mb", 0, "fail if a model's .glb, or the .glb another model exports as, is larger than `MiB` (overrides -budget)")
+	fs.Float64Var(&limits.MaxVRAMMB, "max-vram-mb", 0, "fail if a model's geometry and mipmapped RGBA8 textures take more than `MiB` of GPU memory (overrides -budget)")
+	fs.IntVar(&limits.MaxInfluences, "max-influences", 0, "fail if a vertex of a model's skin has more than `N` bone influences (overrides -budget)")
+	var fix checkFix
+	fs.BoolVar(&fix.on, "fix", false, "with -budget, repair what a model's game-readiness checks can (bake unapplied transforms, merge duplicate materials and, over the draw-call budget, compatible rigid parts, limit and normalize skin weights, project missing UV0), write the model to -o and check it")
+	fs.StringVar(&fix.out, "o", "", "with -fix, the `file` (.glb) the repaired model is written to")
 	fs.BoolVar(&limits.PBRRanges, "pbr-ranges", false, "warn on materials whose mean base colour is outside the PBR albedo range (sRGB 30 to 240) or whose metalness is mostly neither 0 nor 1")
 	var animContacts bool
 	var animGround, animPlatform string
@@ -520,17 +531,23 @@ func defineCheck(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			return err
 		}
 		if limits.Invalid() {
-			return clicore.Usagef("budget limits (-max-tris, -max-verts, -max-materials, -max-draw-calls, -max-bones, -max-texture-size, -max-texture-mb, -max-texel-spread) must be non-negative")
+			return clicore.Usagef("budget limits (-max-tris, -max-verts, -max-materials, -max-draw-calls, -max-bones, -max-skin-joints, -max-texture-size, -max-texture-mb, -max-texel-spread, -max-file-mb, -max-vram-mb, -max-influences) must be non-negative")
 		}
 		var bOpts sceneprop.BudgetOptions
 		if strings.TrimSpace(budgetPreset) != "" {
 			var berr error
-			bOpts, berr = sceneprop.BudgetPreset(strings.ToLower(strings.TrimSpace(budgetPreset)))
+			bOpts, berr = authorglb.BudgetPreset(budgetPreset)
 			if berr != nil {
 				return clicore.Usagef("-budget: %v", berr)
 			}
 		}
 		bOpts = bOpts.Merge(limits)
+		if limits.GLBLimits() && !clispatial.IsModelFile(path) {
+			return clicore.Usagef("-max-file-mb, -max-vram-mb and -max-influences measure a model's .glb, and %s is not a model", path)
+		}
+		if err := fix.Validate(path, bOpts); err != nil {
+			return err
+		}
 		// Share internal/author.Check with pkg/kiln.Check for everything not requiring CLI-only flags (-asset-root, -print, -anim-contacts, or model -budget) or a model only the CLI converts (an .fbx, USD, Collada, Alembic, 3MF, .vox, .ply or .map file), which checkModel loads as kiln inspect does.
 		if (c.AssetRoot == "" || clispatial.IsModelFile(path)) && !animContacts && ps == nil && (!bOpts.Active() || !clispatial.IsModelFile(path)) && !clicore.IsConvertedModel(path) {
 			if clispatial.IsModelFile(path) {
@@ -564,16 +581,17 @@ func defineCheck(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 				return err
 			}
 			doc := CheckResult{
-				JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "check", Diagnostics: res.Diagnostics},
-				Scene:      path,
-				Anim:       c.Anim,
-				Collision:  res.Collision,
+				JSONResult:  clicore.JSONResult{Version: clicore.JsonVersion, Command: "check", Diagnostics: res.Diagnostics},
+				Scene:       path,
+				Anim:        c.Anim,
+				Collision:   res.Collision,
+				BudgetScore: res.BudgetScore,
 			}
 			penRun.Add(&doc)
-			return a.FinishReport(c.Json, &doc, &doc.JSONResult, func(w io.Writer) { clicore.WriteCollisionSummary(w, doc.Collision) })
+			return a.FinishReport(c.Json, &doc, &doc.JSONResult, doc.writeSummary(bOpts.Profile))
 		}
 		if clispatial.IsModelFile(path) {
-			return checkModel(a, fs, c, path, sf, ps, bOpts, colliderTol, lm, penRun)
+			return checkModel(a, fs, c, path, sf, ps, bOpts, fix, colliderTol, lm, penRun)
 		}
 		if animContacts && c.Anim == "" {
 			return clicore.Usagef("-anim-contacts needs -anim, the cutscene to sweep")
@@ -619,7 +637,7 @@ func defineCheck(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			}
 			diag.Sort(doc.Diagnostics)
 		}
-		return a.FinishReport(c.Json, &doc, &doc.JSONResult, func(w io.Writer) { clicore.WriteCollisionSummary(w, doc.Collision) })
+		return a.FinishReport(c.Json, &doc, &doc.JSONResult, doc.writeSummary(bOpts.Profile))
 	}
 	return func(args []string) error {
 		if err := c.Validate(fs); err != nil {
@@ -638,6 +656,9 @@ func defineCheck(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		if report.Active() {
 			a.Stdout = report.Stdout(stdout, a.Stderr)
 			a.OnResult = func(r *clicore.JSONResult) { last = r }
+		}
+		if many && fix.on {
+			return clicore.Usagef("-fix repairs one model, and check was given %d files", len(files))
 		}
 		if !many {
 			err = checkOne(a, files[0])

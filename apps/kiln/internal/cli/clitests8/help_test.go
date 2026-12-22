@@ -24,7 +24,7 @@ var helpEvalTasks = []struct {
 	{"reduce the triangle count of this model for mobile", []string{"lodgen", "budgetfit", "meshdecimate", "mesh"}},
 	{"make the texture tile without seams", []string{"texseamless"}},
 	{"add a walk cycle to my rigged character", []string{"clip"}},
-	{"check the glb fits a web budget", []string{"check", "glbbudget", "preflight"}},
+	{"check the glb fits a web budget", []string{"check"}},
 	{"convert an fbx from mixamo to glb", []string{"convert"}},
 	{"unwrap the UVs of my mesh", []string{"uv", "unwrap"}},
 	{"render a turnaround sheet of my model from every side", []string{"views"}},

@@ -20,7 +20,7 @@ type HelpGroup struct {
 // HelpGroups are the groups of kiln help in the order it lists them, chosen from the workflow the agent skill teaches; the last, other, holds the commands no rule of HelpGroupOf places.
 var HelpGroups = []HelpGroup{
 	{ID: "author", Title: "Author or import", Core: []string{"init", "spec", "sculpt", "cad", "assemble", "import", "convert", "assets"}},
-	{ID: "check", Title: "Check and inspect", Core: []string{"check", "inspect", "gltfcheck", "preflight", "perf"}},
+	{ID: "check", Title: "Check and inspect", Core: []string{"check", "inspect", "gltfcheck", "perf"}},
 	{ID: "review", Title: "Render and review", Core: []string{"views", "render", "turntable", "frames", "storyboard", "scopes", "texdiff"}},
 	{ID: "reference", Title: "Match reference art", Core: []string{"reference", "compare", "fit", "project"}},
 	{ID: "mesh", Title: "Mesh tools", Core: []string{"mesh", "meshclean", "remesh", "quadremesh", "lodgen", "boolean", "bevel", "subdiv", "mirror", "pivot", "merge"}},

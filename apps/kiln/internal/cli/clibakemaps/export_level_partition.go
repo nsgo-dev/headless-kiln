@@ -99,7 +99,7 @@ func PartitionLevel(files []authormeshislands.DestructExportFile, name string, s
 	return files, rep, preview, nil
 }
 
-// measureLevelModel is a prototype's bounds about its origin, as the scene builder places it, and kiln glbbudget's estimate of the GPU memory its geometry and mipmapped textures take.
+// measureLevelModel is a prototype's bounds about its origin, as the scene builder places it, and authorglb.MeasureGLBBudget's estimate, which kiln check -max-vram-mb holds a model to, of the GPU memory its geometry and mipmapped textures take.
 func measureLevelModel(glb []byte, file string) (worldpartition.Model, error) {
 	budget, err := authorglb.MeasureGLBBudget(glb)
 	if err != nil {
