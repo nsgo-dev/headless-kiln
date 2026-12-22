@@ -183,19 +183,18 @@ func cleanAngle(a float64) float64 {
 	return a
 }
 
-// fbxEulerCompatible returns the XYZ Euler angles naming the same rotation as e closest to prev, unwrapping each angle by whole turns and trying the flipped solution (x+180, 180-y, z+180), as Blender's compatible_euler keeps a curve from jumping.
+// FbxEulerCompatible returns the XYZ Euler angles in degrees that name the same rotation as e and lie nearest prev, the previous key's angles, so a curve of keys does not jump by a turn or flip between the two angle sets of one rotation. Every rotation has two such sets, (x, y, z) and (x+180, 180-y, z+180), each also valid with any whole turn added to an axis; the result is the candidate, unwrapped axis by axis to within half a turn of prev, whose summed absolute difference from prev is least, as Blender's compatible Euler conversion picks (observed through mathutils' Quaternion.to_euler with a compatible Euler).
 func FbxEulerCompatible(e, prev [3]float64) [3]float64 {
-	near := func(a, ref float64) float64 { return a - 360*math.Round((a-ref)/360) }
-	wrap := func(c [3]float64) [3]float64 {
-		return [3]float64{near(c[0], prev[0]), near(c[1], prev[1]), near(c[2], prev[2])}
+	best, bestDist := e, math.Inf(1)
+	for _, c := range [2][3]float64{e, {e[0] + 180, 180 - e[1], e[2] + 180}} {
+		dist := 0.0
+		for i := range c {
+			c[i] += 360 * math.Round((prev[i]-c[i])/360)
+			dist += math.Abs(c[i] - prev[i])
+		}
+		if dist < bestDist {
+			best, bestDist = c, dist
+		}
 	}
-	dist := func(c [3]float64) float64 {
-		return math.Abs(c[0]-prev[0]) + math.Abs(c[1]-prev[1]) + math.Abs(c[2]-prev[2])
-	}
-	a := wrap(e)
-	b := wrap([3]float64{e[0] + 180, 180 - e[1], e[2] + 180})
-	if dist(b) < dist(a) {
-		return b
-	}
-	return a
+	return best
 }

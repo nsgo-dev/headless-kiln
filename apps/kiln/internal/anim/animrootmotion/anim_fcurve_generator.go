@@ -115,26 +115,29 @@ func (m FCurveModifier) afcvWeighted() bool {
 	return (m.Influence != nil && *m.Influence != 1) || m.Start != nil || m.End != nil
 }
 
-// afcvWeight is the modifier's effect at frame, as Blender's eval_fmodifier_influence: zero outside the restricted range, ramping linearly over blendin and blendout frames at its ends.
+// afcvWeight is how much of the modifier applies at frame, as Blender's F-Curve modifier panel describes influence and restricted frame range: the influence, times 0 outside [Start, End] (each bound inclusive and optional), ramping linearly from 0 at Start to 1 over BlendIn frames and from 1 back to 0 at End over BlendOut frames. Blender's evaluation of a Generator under these settings, sampled through bpy, gives the same weights.
 func (m FCurveModifier) afcvWeight(frame float64) float64 {
 	w := 1.0
 	if m.Influence != nil {
 		w = *m.Influence
 	}
-	start, end := math.Inf(-1), math.Inf(1)
 	if m.Start != nil {
-		start = *m.Start
+		in := frame - *m.Start
+		if in < -afcvFrameEps {
+			return 0
+		}
+		if m.BlendIn > 0 && in < m.BlendIn {
+			w *= max(0, in) / m.BlendIn
+		}
 	}
 	if m.End != nil {
-		end = *m.End
-	}
-	switch {
-	case frame < start || frame > end:
-		return 0
-	case m.BlendIn > 0 && frame <= start+m.BlendIn:
-		return w * (frame - start) / m.BlendIn
-	case m.BlendOut > 0 && frame >= end-m.BlendOut:
-		return w * (end - frame) / m.BlendOut
+		out := *m.End - frame
+		if out < -afcvFrameEps {
+			return 0
+		}
+		if m.BlendOut > 0 && out < m.BlendOut {
+			w *= max(0, out) / m.BlendOut
+		}
 	}
 	return w
 }

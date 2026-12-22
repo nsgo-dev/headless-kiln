@@ -1,8 +1,10 @@
 package sceneexportfbx
 
 import (
+	"encoding/json"
 	"math"
 	"math/rand/v2"
+	"os"
 	"testing"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
@@ -28,4 +30,31 @@ func TestFBXEulerRoundTrip(t *testing.T) {
 			t.Fatalf("compatible Euler %v of %v names another rotation", flipped, e)
 		}
 	}
+}
+
+// TestFBXEulerCompatibleMatchesBlender checks FbxEulerCompatible against testdata/euler_compat_golden.json, Blender's compatible Euler conversion written by euler_compat_golden.py; Blender works in float32, hence the 1e-4 degree tolerance.
+func TestFBXEulerCompatibleMatchesBlender(t *testing.T) {
+	data, err := os.ReadFile("testdata/euler_compat_golden.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []struct{ E, Prev, Want [3]float64 }
+	if err := json.Unmarshal(data, &cases); err != nil {
+		t.Fatal(err)
+	}
+	worst := 0.0
+	for i, c := range cases {
+		got := FbxEulerCompatible(c.E, c.Prev)
+		for a := range 3 {
+			worst = max(worst, math.Abs(got[a]-c.Want[a]))
+		}
+		if !near3(got, c.Want, 1e-4) {
+			t.Errorf("case %d: FbxEulerCompatible(%v, %v) = %v, Blender gives %v", i, c.E, c.Prev, got, c.Want)
+		}
+	}
+	t.Logf("%d cases, max error %.3g degrees", len(cases), worst)
+}
+
+func near3(a, b [3]float64, eps float64) bool {
+	return math.Abs(a[0]-b[0]) <= eps && math.Abs(a[1]-b[1]) <= eps && math.Abs(a[2]-b[2]) <= eps
 }

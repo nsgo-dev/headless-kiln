@@ -129,7 +129,7 @@ type BoneConstraint struct {
 	UseLocation string `json:"useLocation,omitempty"`
 	UseRotation string `json:"useRotation,omitempty"`
 	UseScale    string `json:"useScale,omitempty"`
-	// MapFrom and MapTo are transformation's source and destination channels (location, rotation or scale, default location); rotations are Euler XYZ degrees.
+	// MapFrom and MapTo are transformation's source and destination channels (location, rotation or scale, default location); rotations are Euler XYZ degrees in Blender's order, turning about X first, then Y, then Z.
 	MapFrom string `json:"mapFrom,omitempty"`
 	MapTo   string `json:"mapTo,omitempty"`
 	// FromMin, FromMax, ToMin and ToMax are transformation's per-axis ranges (default 0, or 1 for scale).
