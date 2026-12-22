@@ -43,7 +43,7 @@ func stem(w string) string {
 	return w
 }
 
-// Search ranks the generators of family, or of every family when it is "", by how well their kind and summary match query, best first, and returns at most 20 that match at all. A word that is the kind scores most, one inside the kind next, and words of the summary least; a match of every word scores more. Ties go to the shorter kind, then to catalog order, so the ranking is the same on every run.
+// Search ranks the generators of family, or of every family when it is "", by how well their kind and summary match query, best first, and returns at most 20 that match at all. A word that is the kind scores most, one the kind starts or ends with next, a whole word of the summary next, and a word found only inside the kind or a summary word, or holding the kind, least; a match of every word scores more. Ties go to the shorter kind, then to catalog order, so the ranking is the same on every run.
 func Search(query, family string) []Match {
 	var terms []string
 	favour := ""
@@ -91,10 +91,12 @@ func scoreGenerator(g Generator, terms []string) int {
 		switch {
 		case g.Kind == t:
 			s = 100
-		case len(t) >= 3 && strings.Contains(g.Kind, t):
+		case len(t) >= 3 && (strings.HasPrefix(g.Kind, t) || strings.HasSuffix(g.Kind, t)):
+			// A kind joins words, so a word it starts or ends with is one of them, such as barrel in barrelstack.
 			s = 40
-		case len(g.Kind) >= 3 && strings.Contains(t, g.Kind):
-			s = 30
+		case len(t) >= 3 && strings.Contains(g.Kind, t), len(g.Kind) >= 3 && strings.Contains(t, g.Kind):
+			// Inside a word, or a word inside the term, is no whole word: rug in corrugated, car in carpet. It scores below a whole word of the summary.
+			s = 4
 		}
 		if summary[t] {
 			s += 10

@@ -36,7 +36,9 @@ const (
 	helpSynonymWeight = 0.5  // a synonym of a query word counts half as much as the word
 	helpFlagWeight    = 0.3  // a flag named like a query word counts this share of the word's IDF
 	helpNameExact     = 8.0  // the name is the word
-	helpNamePart      = 3.0  // the name holds the word, such as decimate in meshdecimate
+	helpNameWord      = 4.0  // a word of the name is the word, such as carpet in gen tex carpet
+	helpNamePart      = 3.0  // a word of the name starts or ends with the word, such as decimate in meshdecimate
+	helpNameInner     = 0.5  // the word is only inside a word of the name, such as rug in corrugated, which is no whole word
 	helpCoreBoost     = 1.3  // the overview lists the topic
 	helpGeneratorCut  = 0.55 // a generator, when the query does not ask to generate
 )
@@ -149,7 +151,8 @@ func helpStem(w string) string {
 // helpDoc is a topic as SearchHelp scores it.
 type helpDoc struct {
 	name   string
-	stem   string // the stem of the name
+	stem   string   // the stem of the name
+	words  []string // the words of the name
 	tf     map[string]int
 	flags  map[string]bool
 	length int
@@ -193,7 +196,7 @@ func SearchHelp(topics []HelpTopic, query string, limit int) []HelpMatch {
 	df := map[string]int{}
 	total := 0
 	for i, t := range topics {
-		d := helpDoc{name: strings.ToLower(t.Name), stem: helpStem(strings.ToLower(t.Name)), tf: map[string]int{}, flags: map[string]bool{}}
+		d := helpDoc{name: strings.ToLower(t.Name), stem: helpStem(strings.ToLower(t.Name)), words: helpWords(t.Name), tf: map[string]int{}, flags: map[string]bool{}}
 		for _, w := range append(helpWords(t.Name), helpWords(t.Summary)...) {
 			d.tf[helpStem(w)]++
 			d.length++
@@ -230,8 +233,14 @@ func SearchHelp(topics []HelpTopic, query string, limit int) []HelpMatch {
 			switch {
 			case d.stem == t.stem || d.name == t.word:
 				s += helpNameExact
-			case len(t.stem) >= 3 && strings.Contains(d.name, t.stem):
+			case slices.ContainsFunc(d.words, func(w string) bool { return helpStem(w) == t.stem }):
+				s += helpNameWord
+			case len(t.stem) >= 3 && slices.ContainsFunc(d.words, func(w string) bool {
+				return strings.HasPrefix(w, t.stem) || strings.HasSuffix(w, t.stem) || strings.HasSuffix(helpStem(w), t.stem)
+			}):
 				s += helpNamePart
+			case len(t.stem) >= 3 && strings.Contains(d.name, t.stem):
+				s += helpNameInner
 			}
 			score += t.weight * s
 		}

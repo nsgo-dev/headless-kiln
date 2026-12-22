@@ -83,6 +83,8 @@ var helpEvalTasks = []struct {
 	{"start a new character project from a template", []string{"init"}},
 	{"generate a wooden barrel prop", []string{"gen mesh barrel"}},
 	{"generate a red clay texture", []string{"gen tex redclay"}},
+	{"rug", []string{"gen tex carpet", "gen tex carpetpersian"}},
+	{"carpet", []string{"gen tex carpet", "gen tex carpetpersian"}},
 }
 
 // helpCommandExists reports whether kiln help -search may list name: a command of the table, or a generator of kiln gen such as gen mesh barrel.
@@ -154,6 +156,20 @@ func TestHelpSearchEval(t *testing.T) {
 	t.Logf("kiln help -search eval: top-1 %d/%d (%.1f%%), top-5 %d/%d (%.1f%%)", top1, n, 100*float64(top1)/float64(n), top5, n, 100*float64(top5)/float64(n))
 	if top5*10 < n*9 {
 		t.Errorf("top-5 hit rate %d/%d is below 90%%", top5, n)
+	}
+}
+
+// TestHelpSearchWholeWordsFirst ranks a topic whose name or summary has the query as a whole word above one whose name only holds it inside a word: rug finds the carpets before corrugated.
+func TestHelpSearchWholeWordsFirst(t *testing.T) {
+	got := helpSearchMatches(t, "rug")
+	carpet := slices.Index(got, "gen tex carpet")
+	if carpet < 0 {
+		t.Fatalf("kiln help -search rug: %v lacks gen tex carpet", got)
+	}
+	for i, name := range got {
+		if strings.HasPrefix(name, "gen tex corrugated") && i < carpet {
+			t.Errorf("kiln help -search rug ranks %s above gen tex carpet: %v", name, got)
+		}
 	}
 }
 
