@@ -186,7 +186,7 @@ func TestMeshYurtCLIOperations(t *testing.T) {
 	// JSON run with full flags.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshyurt",
+		"gen", "mesh", "yurt",
 		"-style", "steppe",
 		"-width", "5.8",
 		"-depth", "5.6",
@@ -206,7 +206,7 @@ func TestMeshYurtCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshyurt" || doc.Output != outSteppe ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outSteppe ||
 		doc.Style != "steppe" || doc.Segments != 24 || !doc.Ropes || !doc.Chimney || !doc.Banners ||
 		doc.Submeshes != 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -232,7 +232,7 @@ func TestMeshYurtCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshyurt",
+		"gen", "mesh", "yurt",
 		"-style", "nordic",
 		"-width", "5.2",
 		"-depth", "5.2",
@@ -262,15 +262,15 @@ func TestMeshYurtCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshyurt"},
-		{"meshyurt", "extra.glb", "-o", outPath},
-		{"meshyurt", "-style", "igloo", "-o", outPath},
-		{"meshyurt", "-width", "0", "-o", outPath},
-		{"meshyurt", "-width", "-2", "-o", outPath},
-		{"meshyurt", "-depth", "0", "-o", outPath},
-		{"meshyurt", "-height", "-1", "-o", outPath},
-		{"meshyurt", "-segments", "8", "-o", outPath},
-		{"meshyurt", "-segments", "64", "-o", outPath},
+		{"gen", "mesh", "yurt"},
+		{"gen", "mesh", "yurt", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "yurt", "-style", "igloo", "-o", outPath},
+		{"gen", "mesh", "yurt", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "yurt", "-width", "-2", "-o", outPath},
+		{"gen", "mesh", "yurt", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "yurt", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "yurt", "-segments", "8", "-o", outPath},
+		{"gen", "mesh", "yurt", "-segments", "64", "-o", outPath},
 	}
 
 	for _, args := range cases {

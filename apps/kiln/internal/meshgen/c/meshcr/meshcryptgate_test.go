@@ -164,7 +164,7 @@ func TestMeshCryptGateCLIJSONAndText(t *testing.T) {
 			outPath := filepath.Join(dir, st+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshcryptgate",
+				"gen", "mesh", "cryptgate",
 				"-o", outPath,
 				"-style", st,
 				"-width", "5.2",
@@ -199,7 +199,7 @@ func TestMeshCryptGateCLIJSONAndText(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshcryptgate" || doc.Style != st {
+			if !doc.OK || doc.Command != "gen" || doc.Style != st {
 				t.Fatalf("unexpected json doc: %+v", doc)
 			}
 			if doc.Width != 5.2 || doc.Depth != 1.8 || doc.Height != 4.9 || doc.Open != 0.5 || doc.Seed != 9 {
@@ -226,7 +226,7 @@ func TestMeshCryptGateCLIJSONAndText(t *testing.T) {
 	// Plain text output check
 	txtOut := filepath.Join(dir, "text.glb")
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"meshcryptgate", "-o", txtOut, "-style", "iron", "-open", "1"}, nil, &stdout, &stderr)
+	code := Run([]string{"gen", "mesh", "cryptgate", "-o", txtOut, "-style", "iron", "-open", "1"}, nil, &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("Run text exit %d, stderr=%s", code, stderr.String())
 	}
@@ -244,14 +244,14 @@ func TestMeshCryptGateCLIErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing_o", []string{"meshcryptgate"}, ExitUsage},
-		{"extra_arg", []string{"meshcryptgate", "-o", outPath, "extra"}, ExitUsage},
-		{"bad_style", []string{"meshcryptgate", "-o", outPath, "-style", "unknown"}, ExitUsage},
-		{"bad_width", []string{"meshcryptgate", "-o", outPath, "-width", "0"}, ExitUsage},
-		{"bad_depth", []string{"meshcryptgate", "-o", outPath, "-depth", "-1"}, ExitUsage},
-		{"bad_height", []string{"meshcryptgate", "-o", outPath, "-height", "0"}, ExitUsage},
-		{"open_low", []string{"meshcryptgate", "-o", outPath, "-open", "-0.1"}, ExitUsage},
-		{"open_high", []string{"meshcryptgate", "-o", outPath, "-open", "1.2"}, ExitUsage},
+		{"missing_o", []string{"gen", "mesh", "cryptgate"}, ExitUsage},
+		{"extra_arg", []string{"gen", "mesh", "cryptgate", "-o", outPath, "extra"}, ExitUsage},
+		{"bad_style", []string{"gen", "mesh", "cryptgate", "-o", outPath, "-style", "unknown"}, ExitUsage},
+		{"bad_width", []string{"gen", "mesh", "cryptgate", "-o", outPath, "-width", "0"}, ExitUsage},
+		{"bad_depth", []string{"gen", "mesh", "cryptgate", "-o", outPath, "-depth", "-1"}, ExitUsage},
+		{"bad_height", []string{"gen", "mesh", "cryptgate", "-o", outPath, "-height", "0"}, ExitUsage},
+		{"open_low", []string{"gen", "mesh", "cryptgate", "-o", outPath, "-open", "-0.1"}, ExitUsage},
+		{"open_high", []string{"gen", "mesh", "cryptgate", "-o", outPath, "-open", "1.2"}, ExitUsage},
 	}
 
 	for _, tc := range cases {

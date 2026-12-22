@@ -32,7 +32,7 @@ func TestMeshGrandPianoAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshgrandpiano",
+				"gen", "mesh", "grandpiano",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -46,7 +46,7 @@ func TestMeshGrandPianoAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshgrandpiano" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Seed != 42 || math.Abs(doc.Lid-0.75) > 1e-6 || !doc.Bench {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -175,7 +175,7 @@ func TestMeshGrandPianoLidBenchAndCustomDims(t *testing.T) {
 	outPath := filepath.Join(dir, "custom.glb")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshgrandpiano",
+		"gen", "mesh", "grandpiano",
 		"-style", "antique",
 		"-width", "1.65",
 		"-depth", "2.40",
@@ -203,7 +203,7 @@ func TestMeshGrandPianoDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshgrandpiano",
+			"gen", "mesh", "grandpiano",
 			"-style", "antique",
 			"-lid", "0.65",
 			"-bench=true",
@@ -232,15 +232,15 @@ func TestMeshGrandPianoCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshgrandpiano"},
-		{"meshgrandpiano", "extra.glb", "-o", outPath},
-		{"meshgrandpiano", "-style", "upright", "-o", outPath},
-		{"meshgrandpiano", "-width", "-1", "-o", outPath},
-		{"meshgrandpiano", "-width", "0.2", "-o", outPath},
-		{"meshgrandpiano", "-depth", "20", "-o", outPath},
-		{"meshgrandpiano", "-height", "-0.5", "-o", outPath},
-		{"meshgrandpiano", "-lid", "-0.1", "-o", outPath},
-		{"meshgrandpiano", "-lid", "1.5", "-o", outPath},
+		{"gen", "mesh", "grandpiano"},
+		{"gen", "mesh", "grandpiano", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "grandpiano", "-style", "upright", "-o", outPath},
+		{"gen", "mesh", "grandpiano", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "grandpiano", "-width", "0.2", "-o", outPath},
+		{"gen", "mesh", "grandpiano", "-depth", "20", "-o", outPath},
+		{"gen", "mesh", "grandpiano", "-height", "-0.5", "-o", outPath},
+		{"gen", "mesh", "grandpiano", "-lid", "-0.1", "-o", outPath},
+		{"gen", "mesh", "grandpiano", "-lid", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

@@ -34,7 +34,7 @@ func TestMeshAstrolabeAllPresetsAndFinishes(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshastrolabe",
+				"gen", "mesh", "astrolabe",
 				"-preset", tc.name,
 				"-finish", tc.finish,
 				"-rotation", "48.5",
@@ -51,7 +51,7 @@ func TestMeshAstrolabeAllPresetsAndFinishes(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshastrolabe" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected envelope: %+v", doc)
 			}
 			if doc.Preset != tc.name || doc.Finish != tc.finish || doc.Glow != tc.wantGlow {
@@ -92,7 +92,7 @@ func TestMeshAstrolabeFlagsAndDeterminism(t *testing.T) {
 	outA := filepath.Join(dir, "det_a.glb")
 	outB := filepath.Join(dir, "det_b.glb")
 	argsBase := []string{
-		"meshastrolabe",
+		"gen", "mesh", "astrolabe",
 		"-preset", "arcane",
 		"-finish", "gold",
 		"-scale", "1.5",
@@ -208,16 +208,16 @@ func TestMeshAstrolabeUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshastrolabe"},
-		{"meshastrolabe", "extra.glb", "-out", outPath},
-		{"meshastrolabe", "-preset", "invalid", "-out", outPath},
-		{"meshastrolabe", "-finish", "plastic", "-out", outPath},
-		{"meshastrolabe", "-scale", "0", "-out", outPath},
-		{"meshastrolabe", "-scale", "-1", "-out", outPath},
-		{"meshastrolabe", "-rotation", "-5", "-out", outPath},
-		{"meshastrolabe", "-rotation", "365", "-out", outPath},
-		{"meshastrolabe", "-rings", "1", "-out", outPath},
-		{"meshastrolabe", "-rings", "6", "-out", outPath},
+		{"gen", "mesh", "astrolabe"},
+		{"gen", "mesh", "astrolabe", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "astrolabe", "-preset", "invalid", "-out", outPath},
+		{"gen", "mesh", "astrolabe", "-finish", "plastic", "-out", outPath},
+		{"gen", "mesh", "astrolabe", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "astrolabe", "-scale", "-1", "-out", outPath},
+		{"gen", "mesh", "astrolabe", "-rotation", "-5", "-out", outPath},
+		{"gen", "mesh", "astrolabe", "-rotation", "365", "-out", outPath},
+		{"gen", "mesh", "astrolabe", "-rings", "1", "-out", outPath},
+		{"gen", "mesh", "astrolabe", "-rings", "6", "-out", outPath},
 	}
 
 	for _, args := range cases {

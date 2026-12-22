@@ -19,7 +19,7 @@ func TestMeshSpearCLIOperations(t *testing.T) {
 	// JSON run for classic winged spear.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshspear",
+		"gen", "mesh", "spear",
 		"-style", "spear",
 		"-length", "2.3",
 		"-blade-color", "#d0d8e0",
@@ -36,7 +36,7 @@ func TestMeshSpearCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshspear" || doc.Output != outSpear ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outSpear ||
 		doc.Style != "spear" || doc.Submeshes != 3 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -61,7 +61,7 @@ func TestMeshSpearCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshspear",
+		"gen", "mesh", "spear",
 		"-style", "scifi",
 		"-length", "2.5",
 		"-blade-color", "#38e8ff",
@@ -79,11 +79,11 @@ func TestMeshSpearCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshspear"},
-		{"meshspear", "extra.glb", "-o", outPath},
-		{"meshspear", "-style", "halberd", "-o", outPath},
-		{"meshspear", "-length", "0", "-o", outPath},
-		{"meshspear", "-length", "-2", "-o", outPath},
+		{"gen", "mesh", "spear"},
+		{"gen", "mesh", "spear", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "spear", "-style", "halberd", "-o", outPath},
+		{"gen", "mesh", "spear", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "spear", "-length", "-2", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -96,7 +96,7 @@ func TestMeshSpearCLIUsageErrors(t *testing.T) {
 	// Invalid hex colors fail in author layer (ExitFailed).
 	for _, flagName := range []string{"-blade-color", "-shaft-color", "-grip-color"} {
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{"meshspear", flagName, "bad", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+		if code := Run([]string{"gen", "mesh", "spear", flagName, "bad", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 			t.Fatalf("bad %s: got exit %d, want ExitFailed (%d); stderr=%s", flagName, code, ExitFailed, stderr.String())
 		}
 	}

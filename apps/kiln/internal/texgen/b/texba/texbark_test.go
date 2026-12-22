@@ -15,7 +15,7 @@ func TestTexBarkCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texbark",
+		"gen", "tex", "bark",
 		"-width", "96",
 		"-height", "64",
 		"-species", "oak",
@@ -33,7 +33,7 @@ func TestTexBarkCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texbark" || doc.Species != "oak" ||
+	if !doc.OK || doc.Command != "gen" || doc.Species != "oak" ||
 		doc.Width != 96 || doc.Height != 64 || doc.Scale != 6 || doc.Moss != 0.45 || doc.HeightMap {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -54,7 +54,7 @@ func TestTexBarkCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texbark",
+		"gen", "tex", "bark",
 		"-width", "64",
 		"-height", "64",
 		"-species", "birch",
@@ -84,20 +84,20 @@ func TestTexBarkCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texbark"},
-		{"texbark", "extra-arg", "-o", outPath},
-		{"texbark", "-species", "unknown", "-o", outPath},
-		{"texbark", "-width", "8", "-o", outPath},
-		{"texbark", "-width", "8192", "-o", outPath},
-		{"texbark", "-height", "8", "-o", outPath},
-		{"texbark", "-height", "8192", "-o", outPath},
-		{"texbark", "-scale", "1", "-o", outPath},
-		{"texbark", "-scale", "64", "-o", outPath},
-		{"texbark", "-depth", "0", "-o", outPath},
-		{"texbark", "-depth", "0.05", "-o", outPath},
-		{"texbark", "-depth", "1.5", "-o", outPath},
-		{"texbark", "-moss", "-0.1", "-o", outPath},
-		{"texbark", "-moss", "1.5", "-o", outPath},
+		{"gen", "tex", "bark"},
+		{"gen", "tex", "bark", "extra-arg", "-o", outPath},
+		{"gen", "tex", "bark", "-species", "unknown", "-o", outPath},
+		{"gen", "tex", "bark", "-width", "8", "-o", outPath},
+		{"gen", "tex", "bark", "-width", "8192", "-o", outPath},
+		{"gen", "tex", "bark", "-height", "8", "-o", outPath},
+		{"gen", "tex", "bark", "-height", "8192", "-o", outPath},
+		{"gen", "tex", "bark", "-scale", "1", "-o", outPath},
+		{"gen", "tex", "bark", "-scale", "64", "-o", outPath},
+		{"gen", "tex", "bark", "-depth", "0", "-o", outPath},
+		{"gen", "tex", "bark", "-depth", "0.05", "-o", outPath},
+		{"gen", "tex", "bark", "-depth", "1.5", "-o", outPath},
+		{"gen", "tex", "bark", "-moss", "-0.1", "-o", outPath},
+		{"gen", "tex", "bark", "-moss", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

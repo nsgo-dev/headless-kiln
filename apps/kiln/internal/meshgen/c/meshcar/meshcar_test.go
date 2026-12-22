@@ -30,7 +30,7 @@ func TestMeshCarCLIAllStylesJSON(t *testing.T) {
 			outPath := filepath.Join(dir, st.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshcar",
+				"gen", "mesh", "car",
 				"-o", outPath,
 				"-style", st.name,
 				"-json",
@@ -60,7 +60,7 @@ func TestMeshCarCLIAllStylesJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshcar" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != st.name || !doc.Lit || !doc.HasUVs {
@@ -97,7 +97,7 @@ func TestMeshCarCLITextAndOverrides(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshcar",
+		"gen", "mesh", "car",
 		"-o", outPath,
 		"-style", "sports",
 		"-length", "5.0",
@@ -127,13 +127,13 @@ func TestMeshCarCLIErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing_o", []string{"meshcar"}, ExitUsage},
-		{"extra_arg", []string{"meshcar", "-o", outPath, "extra"}, ExitUsage},
-		{"neg_length", []string{"meshcar", "-o", outPath, "-length", "-1"}, ExitUsage},
-		{"bad_style", []string{"meshcar", "-o", outPath, "-style", "tank"}, ExitFailed},
-		{"bad_body_color", []string{"meshcar", "-o", outPath, "-body-color", "nope"}, ExitFailed},
-		{"bad_glass_color", []string{"meshcar", "-o", outPath, "-glass-color", "#123"}, ExitFailed},
-		{"bad_wheel_color", []string{"meshcar", "-o", outPath, "-wheel-color", "zzzzzz"}, ExitFailed},
+		{"missing_o", []string{"gen", "mesh", "car"}, ExitUsage},
+		{"extra_arg", []string{"gen", "mesh", "car", "-o", outPath, "extra"}, ExitUsage},
+		{"neg_length", []string{"gen", "mesh", "car", "-o", outPath, "-length", "-1"}, ExitUsage},
+		{"bad_style", []string{"gen", "mesh", "car", "-o", outPath, "-style", "tank"}, ExitFailed},
+		{"bad_body_color", []string{"gen", "mesh", "car", "-o", outPath, "-body-color", "nope"}, ExitFailed},
+		{"bad_glass_color", []string{"gen", "mesh", "car", "-o", outPath, "-glass-color", "#123"}, ExitFailed},
+		{"bad_wheel_color", []string{"gen", "mesh", "car", "-o", outPath, "-wheel-color", "zzzzzz"}, ExitFailed},
 	}
 
 	for _, tc := range cases {

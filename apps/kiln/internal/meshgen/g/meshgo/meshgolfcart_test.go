@@ -213,7 +213,7 @@ func TestMeshGolfCartCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshgolfcart",
+		"gen", "mesh", "golfcart",
 		"-style", "course",
 		"-width", "1.25",
 		"-depth", "2.45",
@@ -231,7 +231,7 @@ func TestMeshGolfCartCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshgolfcart" || doc.Output != outCourse ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCourse ||
 		doc.Style != "course" || !doc.Roof || !doc.Lit ||
 		doc.Submeshes < 7 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -257,7 +257,7 @@ func TestMeshGolfCartCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshgolfcart",
+		"gen", "mesh", "golfcart",
 		"-style", "utility",
 		"-roof=false",
 		"-o", outUtility,
@@ -274,15 +274,15 @@ func TestMeshGolfCartCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshgolfcart"},
-		{"meshgolfcart", "extra.glb", "-o", outPath},
-		{"meshgolfcart", "-style", "unknown", "-o", outPath},
-		{"meshgolfcart", "-width", "0", "-o", outPath},
-		{"meshgolfcart", "-width", "-1.2", "-o", outPath},
-		{"meshgolfcart", "-depth", "0", "-o", outPath},
-		{"meshgolfcart", "-depth", "-2.0", "-o", outPath},
-		{"meshgolfcart", "-height", "0", "-o", outPath},
-		{"meshgolfcart", "-height", "-1.5", "-o", outPath},
+		{"gen", "mesh", "golfcart"},
+		{"gen", "mesh", "golfcart", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "golfcart", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "golfcart", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "golfcart", "-width", "-1.2", "-o", outPath},
+		{"gen", "mesh", "golfcart", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "golfcart", "-depth", "-2.0", "-o", outPath},
+		{"gen", "mesh", "golfcart", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "golfcart", "-height", "-1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

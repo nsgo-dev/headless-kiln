@@ -21,7 +21,7 @@ func TestMeshLiftAllPresets(t *testing.T) {
 			outPath := filepath.Join(dir, preset+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshlift",
+				"gen", "mesh", "lift",
 				"-preset", preset,
 				"-elevation", "0.5",
 				"-rails=true",
@@ -38,7 +38,7 @@ func TestMeshLiftAllPresets(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshlift" || doc.Output != outPath || doc.Preset != preset {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Preset != preset {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 6 || len(doc.Materials) != doc.Submeshes {
@@ -156,7 +156,7 @@ func TestMeshLiftElevationRailsScaleAndColors(t *testing.T) {
 		out := filepath.Join(dir, "lift_"+col+".glb")
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshlift",
+			"gen", "mesh", "lift",
 			"-preset", "palletjack",
 			"-color", col,
 			"-out", out,
@@ -177,7 +177,7 @@ func TestMeshLiftDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshlift",
+			"gen", "mesh", "lift",
 			"-preset", "enginehoist",
 			"-elevation", "0.65",
 			"-rails=true",
@@ -208,14 +208,14 @@ func TestMeshLiftCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshlift"},
-		{"meshlift", "extra.glb", "-out", outPath},
-		{"meshlift", "-preset", "forklift", "-out", outPath},
-		{"meshlift", "-scale", "0", "-out", outPath},
-		{"meshlift", "-scale", "-1.5", "-out", outPath},
-		{"meshlift", "-elevation", "-0.1", "-out", outPath},
-		{"meshlift", "-elevation", "1.2", "-out", outPath},
-		{"meshlift", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "lift"},
+		{"gen", "mesh", "lift", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "lift", "-preset", "forklift", "-out", outPath},
+		{"gen", "mesh", "lift", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "lift", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "lift", "-elevation", "-0.1", "-out", outPath},
+		{"gen", "mesh", "lift", "-elevation", "1.2", "-out", outPath},
+		{"gen", "mesh", "lift", "-color", "purple", "-out", outPath},
 	}
 
 	for _, args := range cases {

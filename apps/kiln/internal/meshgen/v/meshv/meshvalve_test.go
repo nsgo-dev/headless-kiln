@@ -21,7 +21,7 @@ func TestMeshValveAllPresetsAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, preset+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshvalve",
+				"gen", "mesh", "valve",
 				"-preset", preset,
 				"-spokes", "5",
 				"-gauge=true",
@@ -38,7 +38,7 @@ func TestMeshValveAllPresetsAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("preset %s: unmarshal json: %v\n%s", preset, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshvalve" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Preset != preset || doc.Spokes != 5 || !doc.Gauge || !doc.Flanges ||
 				doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 5 {
 				t.Fatalf("preset %s: unexpected doc: %+v", preset, doc)
@@ -117,7 +117,7 @@ func TestMeshValveFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshvalve",
+			"gen", "mesh", "valve",
 			"-preset", "christmas",
 			"-scale", "1.25",
 			"-spokes", "6",
@@ -164,7 +164,7 @@ func TestMeshValveFlagsAndDeterminism(t *testing.T) {
 		outColor := filepath.Join(dir, "color_"+color+".glb")
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshvalve",
+			"gen", "mesh", "valve",
 			"-preset", "gate",
 			"-color", color,
 			"-out", outColor,
@@ -182,14 +182,14 @@ func TestMeshValveCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshvalve"},
-		{"meshvalve", "extra.glb", "-out", outPath},
-		{"meshvalve", "-preset", "unknown", "-out", outPath},
-		{"meshvalve", "-scale", "0", "-out", outPath},
-		{"meshvalve", "-scale", "-1.5", "-out", outPath},
-		{"meshvalve", "-spokes", "3", "-out", outPath},
-		{"meshvalve", "-spokes", "7", "-out", outPath},
-		{"meshvalve", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "valve"},
+		{"gen", "mesh", "valve", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "valve", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "valve", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "valve", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "valve", "-spokes", "3", "-out", outPath},
+		{"gen", "mesh", "valve", "-spokes", "7", "-out", outPath},
+		{"gen", "mesh", "valve", "-color", "purple", "-out", outPath},
 	}
 
 	for _, args := range cases {

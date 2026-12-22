@@ -167,7 +167,7 @@ func TestMeshAltarStoneCLIOperations(t *testing.T) {
 	// JSON output run.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshaltarstone",
+		"gen", "mesh", "altarstone",
 		"-style", "cathedral",
 		"-width", "2.9",
 		"-depth", "1.6",
@@ -184,7 +184,7 @@ func TestMeshAltarStoneCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshaltarstone" || doc.Output != outCathedral ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCathedral ||
 		doc.Style != "cathedral" || !doc.Lit || doc.Submeshes != int(maltsSlotCount) ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -210,7 +210,7 @@ func TestMeshAltarStoneCLIOperations(t *testing.T) {
 	outObsidian := filepath.Join(dir, "obsidian_altar.glb")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"meshaltarstone", "-style", "obsidian", "-lit=false", "-o", outObsidian}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "altarstone", "-style", "obsidian", "-lit=false", "-o", outObsidian}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("meshaltarstone obsidian exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "style=obsidian") {
@@ -219,12 +219,12 @@ func TestMeshAltarStoneCLIOperations(t *testing.T) {
 
 	// Usage validation errors.
 	badCases := [][]string{
-		{"meshaltarstone"},
-		{"meshaltarstone", "-o", outCathedral, "extra"},
-		{"meshaltarstone", "-o", outCathedral, "-style", "unknown"},
-		{"meshaltarstone", "-o", outCathedral, "-width", "-1"},
-		{"meshaltarstone", "-o", outCathedral, "-depth", "-0.5"},
-		{"meshaltarstone", "-o", outCathedral, "-height", "-2"},
+		{"gen", "mesh", "altarstone"},
+		{"gen", "mesh", "altarstone", "-o", outCathedral, "extra"},
+		{"gen", "mesh", "altarstone", "-o", outCathedral, "-style", "unknown"},
+		{"gen", "mesh", "altarstone", "-o", outCathedral, "-width", "-1"},
+		{"gen", "mesh", "altarstone", "-o", outCathedral, "-depth", "-0.5"},
+		{"gen", "mesh", "altarstone", "-o", outCathedral, "-height", "-2"},
 	}
 	for _, args := range badCases {
 		stdout.Reset()

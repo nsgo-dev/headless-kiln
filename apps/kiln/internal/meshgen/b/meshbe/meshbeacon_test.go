@@ -17,7 +17,7 @@ func TestMeshBeaconCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshbeacon",
+		"gen", "mesh", "beacon",
 		"-style", "scifi",
 		"-height", "3.5",
 		"-radius", "0.8",
@@ -37,7 +37,7 @@ func TestMeshBeaconCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshbeacon" || doc.Output != outSciFi ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outSciFi ||
 		doc.Style != "scifi" || !doc.Active || !doc.Beam || doc.Materials != 4 ||
 		doc.Vertices == 0 || doc.Triangles == 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -72,7 +72,7 @@ func TestMeshBeaconCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshbeacon",
+			"gen", "mesh", "beacon",
 			"-style", tc.style,
 			"-active=" + tc.active,
 			"-o", out,
@@ -90,13 +90,13 @@ func TestMeshBeaconCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshbeacon"},
-		{"meshbeacon", "extra.glb", "-o", outPath},
-		{"meshbeacon", "-style", "obelisk", "-o", outPath},
-		{"meshbeacon", "-height", "0", "-o", outPath},
-		{"meshbeacon", "-height", "-2", "-o", outPath},
-		{"meshbeacon", "-radius", "0", "-o", outPath},
-		{"meshbeacon", "-radius", "-0.5", "-o", outPath},
+		{"gen", "mesh", "beacon"},
+		{"gen", "mesh", "beacon", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "beacon", "-style", "obelisk", "-o", outPath},
+		{"gen", "mesh", "beacon", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "beacon", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "beacon", "-radius", "0", "-o", outPath},
+		{"gen", "mesh", "beacon", "-radius", "-0.5", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -108,7 +108,7 @@ func TestMeshBeaconCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshbeacon", "-glow-color", "not-a-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "beacon", "-glow-color", "not-a-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

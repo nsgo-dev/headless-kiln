@@ -18,7 +18,7 @@ func TestMeshWatertowerCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshwatertower",
+		"gen", "mesh", "watertower",
 		"-preset", "rooftop",
 		"-tank-radius", "2.0",
 		"-tank-height", "4.0",
@@ -43,7 +43,7 @@ func TestMeshWatertowerCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshwatertower" || doc.Output != outRooftop ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outRooftop ||
 		doc.Preset != "rooftop" || doc.Legs != 4 || doc.Bands != 10 || !doc.Ladder ||
 		doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -69,7 +69,7 @@ func TestMeshWatertowerCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshwatertower",
+		"gen", "mesh", "watertower",
 		"-preset", "spheroid",
 		"-ladder=false",
 		"-o", outSpheroid,
@@ -88,18 +88,18 @@ func TestMeshWatertowerCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshwatertower"},
-		{"meshwatertower", "extra.glb", "-o", outPath},
-		{"meshwatertower", "-preset", "silo", "-o", outPath},
-		{"meshwatertower", "-tank-radius", "-1", "-o", outPath},
-		{"meshwatertower", "-tank-height", "-2", "-o", outPath},
-		{"meshwatertower", "-tower-height", "-3", "-o", outPath},
-		{"meshwatertower", "-legs", "2", "-o", outPath},
-		{"meshwatertower", "-legs", "17", "-o", outPath},
-		{"meshwatertower", "-bands", "-1", "-o", outPath},
-		{"meshwatertower", "-bands", "25", "-o", outPath},
-		{"meshwatertower", "-segments", "7", "-o", outPath},
-		{"meshwatertower", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "watertower"},
+		{"gen", "mesh", "watertower", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "watertower", "-preset", "silo", "-o", outPath},
+		{"gen", "mesh", "watertower", "-tank-radius", "-1", "-o", outPath},
+		{"gen", "mesh", "watertower", "-tank-height", "-2", "-o", outPath},
+		{"gen", "mesh", "watertower", "-tower-height", "-3", "-o", outPath},
+		{"gen", "mesh", "watertower", "-legs", "2", "-o", outPath},
+		{"gen", "mesh", "watertower", "-legs", "17", "-o", outPath},
+		{"gen", "mesh", "watertower", "-bands", "-1", "-o", outPath},
+		{"gen", "mesh", "watertower", "-bands", "25", "-o", outPath},
+		{"gen", "mesh", "watertower", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "watertower", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -111,7 +111,7 @@ func TestMeshWatertowerCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshwatertower", "-tank-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "watertower", "-tank-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad tank-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

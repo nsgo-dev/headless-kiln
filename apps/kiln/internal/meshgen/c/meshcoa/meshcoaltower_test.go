@@ -30,7 +30,7 @@ func TestMeshCoalTowerAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshcoaltower",
+				"gen", "mesh", "coaltower",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -44,7 +44,7 @@ func TestMeshCoalTowerAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshcoaltower" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Chutes || !doc.Ladder || !doc.Coal || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -144,7 +144,7 @@ func TestMeshCoalTowerFlagsAndDimensionOverrides(t *testing.T) {
 	outPath := filepath.Join(dir, "custom.glb")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshcoaltower",
+		"gen", "mesh", "coaltower",
 		"-style", "tipple",
 		"-width", "16.0",
 		"-depth", "11.0",
@@ -198,7 +198,7 @@ func TestMeshCoalTowerDeterminism(t *testing.T) {
 	for _, p := range []string{out1, out2} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshcoaltower",
+			"gen", "mesh", "coaltower",
 			"-style", "timber",
 			"-seed", "137",
 			"-o", p,
@@ -229,12 +229,12 @@ func TestMeshCoalTowerUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing output", []string{"meshcoaltower"}},
-		{"invalid style", []string{"meshcoaltower", "-style", "nuclear", "-o", outPath}},
-		{"invalid width", []string{"meshcoaltower", "-width", "0.5", "-o", outPath}},
-		{"invalid depth", []string{"meshcoaltower", "-depth", "120", "-o", outPath}},
-		{"invalid height", []string{"meshcoaltower", "-height", "-5", "-o", outPath}},
-		{"extra positional arg", []string{"meshcoaltower", "-o", outPath, "extra"}},
+		{"missing output", []string{"gen", "mesh", "coaltower"}},
+		{"invalid style", []string{"gen", "mesh", "coaltower", "-style", "nuclear", "-o", outPath}},
+		{"invalid width", []string{"gen", "mesh", "coaltower", "-width", "0.5", "-o", outPath}},
+		{"invalid depth", []string{"gen", "mesh", "coaltower", "-depth", "120", "-o", outPath}},
+		{"invalid height", []string{"gen", "mesh", "coaltower", "-height", "-5", "-o", outPath}},
+		{"extra positional arg", []string{"gen", "mesh", "coaltower", "-o", outPath, "extra"}},
 	}
 
 	for _, tc := range cases {

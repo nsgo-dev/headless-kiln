@@ -18,7 +18,7 @@ func TestTexGrimeCLIEndToEnd(t *testing.T) {
 	maskOut := filepath.Join(dir, "streaks.png")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texgrime",
+		"gen", "tex", "grime",
 		"-width", "64",
 		"-height", "64",
 		"-style", "streaks",
@@ -36,7 +36,7 @@ func TestTexGrimeCLIEndToEnd(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texgrime" || doc.Output != maskOut ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != maskOut ||
 		doc.Width != 64 || doc.Height != 64 || doc.Style != "streaks" ||
 		doc.Seed != 12 || doc.Composited || doc.MeanMask <= 0 || doc.GrimeFraction <= 0 {
 		t.Fatalf("unexpected standalone doc: %+v", doc)
@@ -65,7 +65,7 @@ func TestTexGrimeCLIEndToEnd(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texgrime",
+		"gen", "tex", "grime",
 		"-in", inPath,
 		"-style", "ground",
 		"-amount", "0.65",
@@ -91,7 +91,7 @@ func TestTexGrimeCLIEndToEnd(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texgrime",
+		"gen", "tex", "grime",
 		"-in", inPath,
 		"-style", "soot",
 		"-mask-only",
@@ -114,16 +114,16 @@ func TestTexGrimeCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texgrime"},
-		{"texgrime", "extra-arg", "-out", outPath},
-		{"texgrime", "-style", "bogus", "-out", outPath},
-		{"texgrime", "-width", "0", "-out", outPath},
-		{"texgrime", "-height", "-5", "-out", outPath},
-		{"texgrime", "-amount", "-0.1", "-out", outPath},
-		{"texgrime", "-amount", "1.5", "-out", outPath},
-		{"texgrime", "-scale", "0", "-out", outPath},
-		{"texgrime", "-streak-length", "2.0", "-out", outPath},
-		{"texgrime", "-color", "red", "-out", outPath},
+		{"gen", "tex", "grime"},
+		{"gen", "tex", "grime", "extra-arg", "-out", outPath},
+		{"gen", "tex", "grime", "-style", "bogus", "-out", outPath},
+		{"gen", "tex", "grime", "-width", "0", "-out", outPath},
+		{"gen", "tex", "grime", "-height", "-5", "-out", outPath},
+		{"gen", "tex", "grime", "-amount", "-0.1", "-out", outPath},
+		{"gen", "tex", "grime", "-amount", "1.5", "-out", outPath},
+		{"gen", "tex", "grime", "-scale", "0", "-out", outPath},
+		{"gen", "tex", "grime", "-streak-length", "2.0", "-out", outPath},
+		{"gen", "tex", "grime", "-color", "red", "-out", outPath},
 	}
 
 	for _, args := range cases {

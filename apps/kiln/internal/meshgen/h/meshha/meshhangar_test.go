@@ -19,7 +19,7 @@ func TestMeshHangarCLIOperations(t *testing.T) {
 	// JSON run for arched corrugated steel aircraft hangar.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshhangar",
+		"gen", "mesh", "hangar",
 		"-preset", "arched",
 		"-length", "26",
 		"-width", "22",
@@ -43,7 +43,7 @@ func TestMeshHangarCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshhangar" || doc.Output != outArched ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outArched ||
 		doc.Preset != "arched" || doc.Ribs != 7 || doc.Segments != 18 ||
 		doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -69,7 +69,7 @@ func TestMeshHangarCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshhangar",
+		"gen", "mesh", "hangar",
 		"-preset", "starship",
 		"-door-open", "0.8",
 		"-o", outStarship,
@@ -86,18 +86,18 @@ func TestMeshHangarCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshhangar"},
-		{"meshhangar", "extra.glb", "-o", outPath},
-		{"meshhangar", "-preset", "unknown", "-o", outPath},
-		{"meshhangar", "-length", "0", "-o", outPath},
-		{"meshhangar", "-width", "-5", "-o", outPath},
-		{"meshhangar", "-height", "0", "-o", outPath},
-		{"meshhangar", "-door-open", "-0.1", "-o", outPath},
-		{"meshhangar", "-door-open", "1.2", "-o", outPath},
-		{"meshhangar", "-ribs", "2", "-o", outPath},
-		{"meshhangar", "-ribs", "17", "-o", outPath},
-		{"meshhangar", "-segments", "5", "-o", outPath},
-		{"meshhangar", "-segments", "49", "-o", outPath},
+		{"gen", "mesh", "hangar"},
+		{"gen", "mesh", "hangar", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "hangar", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "hangar", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "hangar", "-width", "-5", "-o", outPath},
+		{"gen", "mesh", "hangar", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "hangar", "-door-open", "-0.1", "-o", outPath},
+		{"gen", "mesh", "hangar", "-door-open", "1.2", "-o", outPath},
+		{"gen", "mesh", "hangar", "-ribs", "2", "-o", outPath},
+		{"gen", "mesh", "hangar", "-ribs", "17", "-o", outPath},
+		{"gen", "mesh", "hangar", "-segments", "5", "-o", outPath},
+		{"gen", "mesh", "hangar", "-segments", "49", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -109,7 +109,7 @@ func TestMeshHangarCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshhangar", "-shell-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "hangar", "-shell-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad shell-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

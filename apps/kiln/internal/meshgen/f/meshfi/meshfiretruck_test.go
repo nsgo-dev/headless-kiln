@@ -18,7 +18,7 @@ func TestMeshFiretruckCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshfiretruck",
+		"gen", "mesh", "firetruck",
 		"-preset", "ladder",
 		"-ladder-angle", "40",
 		"-ladder-extend", "0.75",
@@ -40,7 +40,7 @@ func TestMeshFiretruckCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshfiretruck" || doc.Output != outLadder ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outLadder ||
 		doc.Preset != "ladder" || doc.Segments != 24 || doc.Seed != 7 ||
 		doc.Submeshes < 7 || doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Bytes <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -66,7 +66,7 @@ func TestMeshFiretruckCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshfiretruck",
+		"gen", "mesh", "firetruck",
 		"-preset", "airport",
 		"-o", outAirport,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -82,17 +82,17 @@ func TestMeshFiretruckCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshfiretruck"},
-		{"meshfiretruck", "extra.glb", "-o", outPath},
-		{"meshfiretruck", "-preset", "ambulance", "-o", outPath},
-		{"meshfiretruck", "-length", "-1", "-o", outPath},
-		{"meshfiretruck", "-width", "-1", "-o", outPath},
-		{"meshfiretruck", "-height", "-1", "-o", outPath},
-		{"meshfiretruck", "-ladder-angle", "95", "-o", outPath},
-		{"meshfiretruck", "-ladder-extend", "1.5", "-o", outPath},
-		{"meshfiretruck", "-ladder-yaw", "200", "-o", outPath},
-		{"meshfiretruck", "-segments", "7", "-o", outPath},
-		{"meshfiretruck", "-segments", "49", "-o", outPath},
+		{"gen", "mesh", "firetruck"},
+		{"gen", "mesh", "firetruck", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "firetruck", "-preset", "ambulance", "-o", outPath},
+		{"gen", "mesh", "firetruck", "-length", "-1", "-o", outPath},
+		{"gen", "mesh", "firetruck", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "firetruck", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "firetruck", "-ladder-angle", "95", "-o", outPath},
+		{"gen", "mesh", "firetruck", "-ladder-extend", "1.5", "-o", outPath},
+		{"gen", "mesh", "firetruck", "-ladder-yaw", "200", "-o", outPath},
+		{"gen", "mesh", "firetruck", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "firetruck", "-segments", "49", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -104,7 +104,7 @@ func TestMeshFiretruckCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshfiretruck", "-paint-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "firetruck", "-paint-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad paint-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

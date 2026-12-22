@@ -105,7 +105,7 @@ func TestTexQuiltedLeatherCLIJSONAndAllStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "ql_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texquiltedleather",
+				"gen", "tex", "quiltedleather",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -143,7 +143,7 @@ func TestTexQuiltedLeatherCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texquiltedleather" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Size != 64 || doc.Style != style || doc.Repeat != 4 || doc.Tint != "oxblood" || doc.Seed != 101 {
@@ -331,7 +331,7 @@ func TestTexQuiltedLeatherOutputModesAndTextOutput(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texquiltedleather",
+		"gen", "tex", "quiltedleather",
 		"-out", outDir,
 		"-style", "sportscar",
 		"-size", "32",
@@ -356,7 +356,7 @@ func TestTexQuiltedLeatherOutputModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texquiltedleather",
+		"gen", "tex", "quiltedleather",
 		"-out", pngPath,
 		"-style", "gambeson",
 		"-size", "32",
@@ -378,16 +378,16 @@ func TestTexQuiltedLeatherCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"texquiltedleather", "-json"}, ExitUsage},
-		{"positional-arg", []string{"texquiltedleather", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"texquiltedleather", "-out", out, "-style", "velvet", "-json"}, ExitUsage},
-		{"bad-tint", []string{"texquiltedleather", "-out", out, "-tint", "neon", "-json"}, ExitUsage},
-		{"small-size", []string{"texquiltedleather", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"texquiltedleather", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"zero-repeat", []string{"texquiltedleather", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"texquiltedleather", "-out", out, "-repeat", "32", "-json"}, ExitUsage},
-		{"negative-wear", []string{"texquiltedleather", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"texquiltedleather", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "quiltedleather", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "quiltedleather", "-out", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "quiltedleather", "-out", out, "-style", "velvet", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "quiltedleather", "-out", out, "-tint", "neon", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "quiltedleather", "-out", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "quiltedleather", "-out", out, "-size", "8192", "-json"}, ExitUsage},
+		{"zero-repeat", []string{"gen", "tex", "quiltedleather", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "quiltedleather", "-out", out, "-repeat", "32", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "quiltedleather", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "quiltedleather", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -405,7 +405,7 @@ func TestTexQuiltedLeatherCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texquiltedleather" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

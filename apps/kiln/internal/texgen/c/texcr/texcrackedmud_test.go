@@ -22,7 +22,7 @@ func TestTexCrackedMudCLIJSONAndAllStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "mud_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texcrackedmud",
+				"gen", "tex", "crackedmud",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -57,7 +57,7 @@ func TestTexCrackedMudCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texcrackedmud" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Size != 64 || doc.Style != style || doc.Repeat != 4 || doc.Seed != 101 {
@@ -269,7 +269,7 @@ func TestTexCrackedMudOutputPathModesAndTextOutput(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texcrackedmud",
+		"gen", "tex", "crackedmud",
 		"-out", outDir,
 		"-style", "alkali",
 		"-size", "32",
@@ -294,7 +294,7 @@ func TestTexCrackedMudOutputPathModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texcrackedmud",
+		"gen", "tex", "crackedmud",
 		"-out", pngPath,
 		"-size", "32",
 		"-repeat", "3",
@@ -318,16 +318,16 @@ func TestTexCrackedMudCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"texcrackedmud", "-json"}, ExitUsage},
-		{"positional-arg", []string{"texcrackedmud", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"texcrackedmud", "-out", out, "-style", "glacier", "-json"}, ExitUsage},
-		{"small-size", []string{"texcrackedmud", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"texcrackedmud", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"small-repeat", []string{"texcrackedmud", "-out", out, "-repeat", "1", "-json"}, ExitUsage},
-		{"large-repeat", []string{"texcrackedmud", "-out", out, "-repeat", "64", "-json"}, ExitUsage},
-		{"negative-wear", []string{"texcrackedmud", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"texcrackedmud", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
-		{"bad-tint", []string{"texcrackedmud", "-out", out, "-tint", "not-a-color", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "crackedmud", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "crackedmud", "-out", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "crackedmud", "-out", out, "-style", "glacier", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "crackedmud", "-out", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "crackedmud", "-out", out, "-size", "8192", "-json"}, ExitUsage},
+		{"small-repeat", []string{"gen", "tex", "crackedmud", "-out", out, "-repeat", "1", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "crackedmud", "-out", out, "-repeat", "64", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "crackedmud", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "crackedmud", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "crackedmud", "-out", out, "-tint", "not-a-color", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -345,7 +345,7 @@ func TestTexCrackedMudCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texcrackedmud" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

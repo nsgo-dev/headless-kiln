@@ -33,7 +33,7 @@ func TestMeshFloatingDockAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshfloatingdock",
+				"gen", "mesh", "floatingdock",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -47,7 +47,7 @@ func TestMeshFloatingDockAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshfloatingdock" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected doc metadata: %+v", doc)
 			}
 			if doc.Style != tc.name ||
@@ -203,7 +203,7 @@ func TestMeshFloatingDockDeterminismAndPlainOutput(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshfloatingdock",
+			"gen", "mesh", "floatingdock",
 			"-style", "barrel",
 			"-width", "3.4",
 			"-depth", "5.2",
@@ -234,7 +234,7 @@ func TestMeshFloatingDockDeterminismAndPlainOutput(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshfloatingdock",
+		"gen", "mesh", "floatingdock",
 		"-style", "barrel",
 		"-width", "3.4",
 		"-depth", "5.2",
@@ -259,18 +259,18 @@ func TestMeshFloatingDockUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "dock.glb")
 
 	cases := [][]string{
-		{"meshfloatingdock"},
-		{"meshfloatingdock", "extra.glb", "-o", outPath},
-		{"meshfloatingdock", "-o", filepath.Join(dir, "dock.obj")},
-		{"meshfloatingdock", "-style", "unknown", "-o", outPath},
-		{"meshfloatingdock", "-width", "0.5", "-o", outPath},
-		{"meshfloatingdock", "-width", "20", "-o", outPath},
-		{"meshfloatingdock", "-depth", "1.0", "-o", outPath},
-		{"meshfloatingdock", "-depth", "30", "-o", outPath},
-		{"meshfloatingdock", "-height", "0.1", "-o", outPath},
-		{"meshfloatingdock", "-height", "2.0", "-o", outPath},
-		{"meshfloatingdock", "-cleats", "-2", "-o", outPath},
-		{"meshfloatingdock", "-cleats", "13", "-o", outPath},
+		{"gen", "mesh", "floatingdock"},
+		{"gen", "mesh", "floatingdock", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "floatingdock", "-o", filepath.Join(dir, "dock.obj")},
+		{"gen", "mesh", "floatingdock", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "floatingdock", "-width", "0.5", "-o", outPath},
+		{"gen", "mesh", "floatingdock", "-width", "20", "-o", outPath},
+		{"gen", "mesh", "floatingdock", "-depth", "1.0", "-o", outPath},
+		{"gen", "mesh", "floatingdock", "-depth", "30", "-o", outPath},
+		{"gen", "mesh", "floatingdock", "-height", "0.1", "-o", outPath},
+		{"gen", "mesh", "floatingdock", "-height", "2.0", "-o", outPath},
+		{"gen", "mesh", "floatingdock", "-cleats", "-2", "-o", outPath},
+		{"gen", "mesh", "floatingdock", "-cleats", "13", "-o", outPath},
 	}
 
 	for _, args := range cases {

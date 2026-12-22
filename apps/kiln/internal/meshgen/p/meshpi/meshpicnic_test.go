@@ -21,7 +21,7 @@ func TestMeshPicnicAllPresetsAndValidity(t *testing.T) {
 		outPath := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshpicnic",
+			"gen", "mesh", "picnic",
 			"-preset", preset,
 			"-seed", "42",
 			"-json",
@@ -35,7 +35,7 @@ func TestMeshPicnicAllPresetsAndValidity(t *testing.T) {
 		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 			t.Fatalf("preset %s: unmarshal json: %v\n%s", preset, err, stdout.String())
 		}
-		if !doc.OK || doc.Command != "meshpicnic" || doc.Output != outPath || doc.Preset != preset {
+		if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Preset != preset {
 			t.Fatalf("preset %s: unexpected doc: %+v", preset, doc)
 		}
 		if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 3 {
@@ -115,7 +115,7 @@ func TestMeshPicnicFlagsAndFinishes(t *testing.T) {
 	outFull := filepath.Join(dir, "wood_full.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshpicnic",
+		"gen", "mesh", "picnic",
 		"-preset", "wood",
 		"-finish", "painted",
 		"-scale", "1.5",
@@ -148,7 +148,7 @@ func TestMeshPicnicFlagsAndFinishes(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshpicnic",
+			"gen", "mesh", "picnic",
 			"-preset", "octagon",
 			"-finish", fin,
 			"-cloth",
@@ -166,7 +166,7 @@ func TestMeshPicnicFlagsAndFinishes(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshpicnic",
+		"gen", "mesh", "picnic",
 		"-preset", "umbrella",
 		"-umbrella=false",
 		"-json",
@@ -191,7 +191,7 @@ func TestMeshPicnicDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshpicnic",
+			"gen", "mesh", "picnic",
 			"-preset", "blanket",
 			"-umbrella",
 			"-seed", "12345",
@@ -219,12 +219,12 @@ func TestMeshPicnicUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshpicnic"},
-		{"meshpicnic", "extra.glb", "-out", outPath},
-		{"meshpicnic", "-preset", "unknown", "-out", outPath},
-		{"meshpicnic", "-scale", "0", "-out", outPath},
-		{"meshpicnic", "-scale", "-2", "-out", outPath},
-		{"meshpicnic", "-finish", "marble", "-out", outPath},
+		{"gen", "mesh", "picnic"},
+		{"gen", "mesh", "picnic", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "picnic", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "picnic", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "picnic", "-scale", "-2", "-out", outPath},
+		{"gen", "mesh", "picnic", "-finish", "marble", "-out", outPath},
 	}
 
 	for _, args := range cases {

@@ -18,7 +18,7 @@ func TestMeshSatelliteCLIOperations(t *testing.T) {
 	// JSON run for orbital communications satellite.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshsatellite",
+		"gen", "mesh", "satellite",
 		"-preset", "comms",
 		"-body-radius", "0.90",
 		"-body-length", "1.90",
@@ -43,7 +43,7 @@ func TestMeshSatelliteCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshsatellite" || doc.Output != outComms ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outComms ||
 		doc.Preset != "comms" || doc.Segments != 24 || doc.Submeshes != 6 ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -66,7 +66,7 @@ func TestMeshSatelliteCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshsatellite",
+		"gen", "mesh", "satellite",
 		"-preset", "telescope",
 		"-deploy-angle", "15",
 		"-o", outScope,
@@ -83,18 +83,18 @@ func TestMeshSatelliteCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshsatellite"},
-		{"meshsatellite", "extra.glb", "-o", outPath},
-		{"meshsatellite", "-preset", "unknown", "-o", outPath},
-		{"meshsatellite", "-body-radius", "0", "-o", outPath},
-		{"meshsatellite", "-body-length", "-1", "-o", outPath},
-		{"meshsatellite", "-wing-span", "0", "-o", outPath},
-		{"meshsatellite", "-dish-radius", "-0.5", "-o", outPath},
-		{"meshsatellite", "-segments", "7", "-o", outPath},
-		{"meshsatellite", "-segments", "65", "-o", outPath},
-		{"meshsatellite", "-deploy-angle", "95", "-o", outPath},
-		{"meshsatellite", "-roughness", "0.01", "-o", outPath},
-		{"meshsatellite", "-metallic", "1.5", "-o", outPath},
+		{"gen", "mesh", "satellite"},
+		{"gen", "mesh", "satellite", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "satellite", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "satellite", "-body-radius", "0", "-o", outPath},
+		{"gen", "mesh", "satellite", "-body-length", "-1", "-o", outPath},
+		{"gen", "mesh", "satellite", "-wing-span", "0", "-o", outPath},
+		{"gen", "mesh", "satellite", "-dish-radius", "-0.5", "-o", outPath},
+		{"gen", "mesh", "satellite", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "satellite", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "satellite", "-deploy-angle", "95", "-o", outPath},
+		{"gen", "mesh", "satellite", "-roughness", "0.01", "-o", outPath},
+		{"gen", "mesh", "satellite", "-metallic", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -106,7 +106,7 @@ func TestMeshSatelliteCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshsatellite", "-foil-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "satellite", "-foil-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad foil-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

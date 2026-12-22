@@ -30,7 +30,7 @@ func TestMeshFishRackAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshfishrack",
+				"gen", "mesh", "fishrack",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -44,7 +44,7 @@ func TestMeshFishRackAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshfishrack" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Props || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -138,7 +138,7 @@ func TestMeshFishRackFlagsAndPropsToggle(t *testing.T) {
 	outPath := filepath.Join(dir, "custom.glb")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshfishrack",
+		"gen", "mesh", "fishrack",
 		"-style", "drying",
 		"-width", "4.0",
 		"-depth", "1.8",
@@ -174,7 +174,7 @@ func TestMeshFishRackDeterminism(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshfishrack",
+			"gen", "mesh", "fishrack",
 			"-style", "market",
 			"-seed", tc.seed,
 			"-o", tc.out,
@@ -208,14 +208,14 @@ func TestMeshFishRackCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshfishrack"},
-		{"meshfishrack", "extra.glb", "-o", outPath},
-		{"meshfishrack", "-style", "unknown", "-o", outPath},
-		{"meshfishrack", "-width", "-1", "-o", outPath},
-		{"meshfishrack", "-depth", "25", "-o", outPath},
-		{"meshfishrack", "-height", "-0.5", "-o", outPath},
-		{"meshfishrack", "-count", "-1", "-o", outPath},
-		{"meshfishrack", "-count", "99", "-o", outPath},
+		{"gen", "mesh", "fishrack"},
+		{"gen", "mesh", "fishrack", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "fishrack", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "fishrack", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "fishrack", "-depth", "25", "-o", outPath},
+		{"gen", "mesh", "fishrack", "-height", "-0.5", "-o", outPath},
+		{"gen", "mesh", "fishrack", "-count", "-1", "-o", outPath},
+		{"gen", "mesh", "fishrack", "-count", "99", "-o", outPath},
 	}
 
 	for _, args := range cases {

@@ -18,7 +18,7 @@ func TestMeshBallistaCLIJSON(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshballista",
+		"gen", "mesh", "ballista",
 		"-o", outPath,
 		"-style", "elven",
 		"-length", "2.4",
@@ -54,7 +54,7 @@ func TestMeshBallistaCLIJSON(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshballista" {
+	if !doc.OK || doc.Command != "gen" {
 		t.Fatalf("unexpected header: %+v", doc)
 	}
 	if doc.Style != "elven" || !doc.Loaded || doc.Seed != 7 {
@@ -89,7 +89,7 @@ func TestMeshBallistaCLITextAndStyles(t *testing.T) {
 		outPath := filepath.Join(dir, style+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshballista",
+			"gen", "mesh", "ballista",
 			"-o", outPath,
 			"-style", style,
 			"-loaded=false",
@@ -114,12 +114,12 @@ func TestMeshBallistaCLIUsageErrors(t *testing.T) {
 	dir := t.TempDir()
 	outPath := filepath.Join(dir, "bad.glb")
 	cases := [][]string{
-		{"meshballista"},
-		{"meshballista", "-o", outPath, "extra"},
-		{"meshballista", "-o", outPath, "-length", "0.1"},
-		{"meshballista", "-o", outPath, "-span", "0"},
-		{"meshballista", "-o", outPath, "-elevation", "60"},
-		{"meshballista", "-o", outPath, "-elevation", "-25"},
+		{"gen", "mesh", "ballista"},
+		{"gen", "mesh", "ballista", "-o", outPath, "extra"},
+		{"gen", "mesh", "ballista", "-o", outPath, "-length", "0.1"},
+		{"gen", "mesh", "ballista", "-o", outPath, "-span", "0"},
+		{"gen", "mesh", "ballista", "-o", outPath, "-elevation", "60"},
+		{"gen", "mesh", "ballista", "-o", outPath, "-elevation", "-25"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer
@@ -131,7 +131,7 @@ func TestMeshBallistaCLIUsageErrors(t *testing.T) {
 
 	// Unknown style returns ExitFailed from author validation.
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"meshballista", "-o", outPath, "-style", "catapult"}, nil, &stdout, &stderr)
+	code := Run([]string{"gen", "mesh", "ballista", "-o", outPath, "-style", "catapult"}, nil, &stdout, &stderr)
 	if code != ExitFailed {
 		t.Fatalf("unknown style exit = %d, want ExitFailed (%d)", code, ExitFailed)
 	}

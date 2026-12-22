@@ -29,7 +29,7 @@ func TestMeshArchBridgeAllStylesJSON(t *testing.T) {
 			outPath := filepath.Join(dir, tc.style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"mesharchbridge",
+				"gen", "mesh", "archbridge",
 				"-o", outPath,
 				"-style", tc.style,
 				"-width", "12",
@@ -46,7 +46,7 @@ func TestMeshArchBridgeAllStylesJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "mesharchbridge" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != tc.style || !doc.Lamps || !doc.HasEmissive {
@@ -161,7 +161,7 @@ func TestMeshArchBridgeDeterminismAndFlags(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"mesharchbridge", "-o", out, "-style", "venetian",
+			"gen", "mesh", "archbridge", "-o", out, "-style", "venetian",
 			"-width", "11", "-depth", "3.4", "-height", "3.1", "-seed", "42",
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("Run failed: code=%d stderr=%s", code, stderr.String())
@@ -226,15 +226,15 @@ func TestMeshArchBridgeCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"mesharchbridge"}},
-		{"extra_arg", []string{"mesharchbridge", "-o", outPath, "extra"}},
-		{"bad_style", []string{"mesharchbridge", "-o", outPath, "-style", "suspension"}},
-		{"bad_width_low", []string{"mesharchbridge", "-o", outPath, "-width", "1.0"}},
-		{"bad_width_high", []string{"mesharchbridge", "-o", outPath, "-width", "50.0"}},
-		{"bad_depth_low", []string{"mesharchbridge", "-o", outPath, "-depth", "0.2"}},
-		{"bad_depth_high", []string{"mesharchbridge", "-o", outPath, "-depth", "20.0"}},
-		{"bad_height_low", []string{"mesharchbridge", "-o", outPath, "-height", "0.5"}},
-		{"bad_height_high", []string{"mesharchbridge", "-o", outPath, "-height", "25.0"}},
+		{"missing_out", []string{"gen", "mesh", "archbridge"}},
+		{"extra_arg", []string{"gen", "mesh", "archbridge", "-o", outPath, "extra"}},
+		{"bad_style", []string{"gen", "mesh", "archbridge", "-o", outPath, "-style", "suspension"}},
+		{"bad_width_low", []string{"gen", "mesh", "archbridge", "-o", outPath, "-width", "1.0"}},
+		{"bad_width_high", []string{"gen", "mesh", "archbridge", "-o", outPath, "-width", "50.0"}},
+		{"bad_depth_low", []string{"gen", "mesh", "archbridge", "-o", outPath, "-depth", "0.2"}},
+		{"bad_depth_high", []string{"gen", "mesh", "archbridge", "-o", outPath, "-depth", "20.0"}},
+		{"bad_height_low", []string{"gen", "mesh", "archbridge", "-o", outPath, "-height", "0.5"}},
+		{"bad_height_high", []string{"gen", "mesh", "archbridge", "-o", outPath, "-height", "25.0"}},
 	}
 
 	for _, tc := range cases {

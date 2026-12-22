@@ -29,7 +29,7 @@ func TestMeshBeerBarrelAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshbeerbarrel",
+				"gen", "mesh", "beerbarrel",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -43,7 +43,7 @@ func TestMeshBeerBarrelAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshbeerbarrel" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Hoops != mbbrDefaultHoops ||
 				!doc.Props || doc.Segments != mbbrDefaultSegments || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
@@ -176,7 +176,7 @@ func TestMeshBeerBarrelDeterminism(t *testing.T) {
 
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
-		code := Run([]string{"meshbeerbarrel", "-style", "cluster", "-hoops", "6", "-seed", "99", "-o", out}, nil, &stdout, &stderr)
+		code := Run([]string{"gen", "mesh", "beerbarrel", "-style", "cluster", "-hoops", "6", "-seed", "99", "-o", out}, nil, &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("run failed: code=%d stderr=%s", code, stderr.String())
 		}
@@ -203,14 +203,14 @@ func TestMeshBeerBarrelValidationErrors(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"missing_out", []string{"meshbeerbarrel"}, "needs -o"},
-		{"extra_arg", []string{"meshbeerbarrel", "-o", out, "extra"}, "no positional arguments"},
-		{"bad_style", []string{"meshbeerbarrel", "-o", out, "-style", "bathtub"}, "-style must be"},
-		{"bad_width", []string{"meshbeerbarrel", "-o", out, "-width", "0.1"}, "-width must be"},
-		{"bad_depth", []string{"meshbeerbarrel", "-o", out, "-depth", "9.0"}, "-depth must be"},
-		{"bad_height", []string{"meshbeerbarrel", "-o", out, "-height", "-1"}, "-height must be"},
-		{"bad_hoops", []string{"meshbeerbarrel", "-o", out, "-hoops", "1"}, "-hoops must be"},
-		{"bad_segments", []string{"meshbeerbarrel", "-o", out, "-segments", "4"}, "-segments must be"},
+		{"missing_out", []string{"gen", "mesh", "beerbarrel"}, "needs -o"},
+		{"extra_arg", []string{"gen", "mesh", "beerbarrel", "-o", out, "extra"}, "no positional arguments"},
+		{"bad_style", []string{"gen", "mesh", "beerbarrel", "-o", out, "-style", "bathtub"}, "-style must be"},
+		{"bad_width", []string{"gen", "mesh", "beerbarrel", "-o", out, "-width", "0.1"}, "-width must be"},
+		{"bad_depth", []string{"gen", "mesh", "beerbarrel", "-o", out, "-depth", "9.0"}, "-depth must be"},
+		{"bad_height", []string{"gen", "mesh", "beerbarrel", "-o", out, "-height", "-1"}, "-height must be"},
+		{"bad_hoops", []string{"gen", "mesh", "beerbarrel", "-o", out, "-hoops", "1"}, "-hoops must be"},
+		{"bad_segments", []string{"gen", "mesh", "beerbarrel", "-o", out, "-segments", "4"}, "-segments must be"},
 	}
 
 	for _, tc := range cases {

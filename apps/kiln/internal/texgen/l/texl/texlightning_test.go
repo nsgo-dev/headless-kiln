@@ -16,7 +16,7 @@ func TestTexLightningCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texlightning",
+		"gen", "tex", "lightning",
 		"-width", "128",
 		"-height", "128",
 		"-mode", "orb",
@@ -37,7 +37,7 @@ func TestTexLightningCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texlightning" || doc.Mode != "orb" ||
+	if !doc.OK || doc.Command != "gen" || doc.Mode != "orb" ||
 		doc.Width != 128 || doc.Height != 128 || doc.Bolts != 4 || !doc.Alpha {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -58,7 +58,7 @@ func TestTexLightningCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texlightning",
+		"gen", "tex", "lightning",
 		"-width", "128",
 		"-height", "96",
 		"-mode", "arc",
@@ -87,22 +87,22 @@ func TestTexLightningCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	usageCases := [][]string{
-		{"texlightning"},
-		{"texlightning", "extra-arg", "-o", outPath},
-		{"texlightning", "-mode", "plasma", "-o", outPath},
-		{"texlightning", "-width", "32", "-o", outPath},
-		{"texlightning", "-width", "5000", "-o", outPath},
-		{"texlightning", "-height", "16", "-o", outPath},
-		{"texlightning", "-bolts", "0", "-o", outPath},
-		{"texlightning", "-bolts", "32", "-o", outPath},
-		{"texlightning", "-branches", "-1", "-o", outPath},
-		{"texlightning", "-branches", "64", "-o", outPath},
-		{"texlightning", "-jaggedness", "0.01", "-o", outPath},
-		{"texlightning", "-jaggedness", "1.5", "-o", outPath},
-		{"texlightning", "-thickness", "0.2", "-o", outPath},
-		{"texlightning", "-thickness", "20", "-o", outPath},
-		{"texlightning", "-glow", "0.5", "-o", outPath},
-		{"texlightning", "-glow", "100", "-o", outPath},
+		{"gen", "tex", "lightning"},
+		{"gen", "tex", "lightning", "extra-arg", "-o", outPath},
+		{"gen", "tex", "lightning", "-mode", "plasma", "-o", outPath},
+		{"gen", "tex", "lightning", "-width", "32", "-o", outPath},
+		{"gen", "tex", "lightning", "-width", "5000", "-o", outPath},
+		{"gen", "tex", "lightning", "-height", "16", "-o", outPath},
+		{"gen", "tex", "lightning", "-bolts", "0", "-o", outPath},
+		{"gen", "tex", "lightning", "-bolts", "32", "-o", outPath},
+		{"gen", "tex", "lightning", "-branches", "-1", "-o", outPath},
+		{"gen", "tex", "lightning", "-branches", "64", "-o", outPath},
+		{"gen", "tex", "lightning", "-jaggedness", "0.01", "-o", outPath},
+		{"gen", "tex", "lightning", "-jaggedness", "1.5", "-o", outPath},
+		{"gen", "tex", "lightning", "-thickness", "0.2", "-o", outPath},
+		{"gen", "tex", "lightning", "-thickness", "20", "-o", outPath},
+		{"gen", "tex", "lightning", "-glow", "0.5", "-o", outPath},
+		{"gen", "tex", "lightning", "-glow", "100", "-o", outPath},
 	}
 
 	for _, args := range usageCases {
@@ -114,14 +114,14 @@ func TestTexLightningCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails with ExitFailed and valid JSON failure envelope when -json is set.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texlightning", "-color", "#ZZZZZZ", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "tex", "lightning", "-color", "#ZZZZZZ", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("invalid color exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 	var failDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {
 		t.Fatalf("unmarshal failure json: %v\n%s", err, stdout.String())
 	}
-	if failDoc.OK || failDoc.Command != "texlightning" || failDoc.Error == "" {
+	if failDoc.OK || failDoc.Command != "gen" || failDoc.Error == "" {
 		t.Fatalf("unexpected failure json: %+v", failDoc)
 	}
 }

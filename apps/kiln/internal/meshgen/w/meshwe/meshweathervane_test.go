@@ -31,7 +31,7 @@ func TestMeshWeathervaneAllPresetsJSON(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshweathervane",
+				"gen", "mesh", "weathervane",
 				"-out", outPath,
 				"-preset", tc.name,
 				"-heading", "45",
@@ -46,7 +46,7 @@ func TestMeshWeathervaneAllPresetsJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshweathervane" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Preset != tc.name || doc.Finish != tc.defaultFinish {
@@ -139,7 +139,7 @@ func TestMeshWeathervaneFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshweathervane", "-out", out, "-preset", "cupola",
+			"gen", "mesh", "weathervane", "-out", out, "-preset", "cupola",
 			"-finish", "verdigris", "-heading", "210", "-seed", "42",
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("Run failed: code=%d stderr=%s", code, stderr.String())
@@ -212,14 +212,14 @@ func TestMeshWeathervaneCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"meshweathervane"}},
-		{"extra_arg", []string{"meshweathervane", "-out", outPath, "extra"}},
-		{"bad_preset", []string{"meshweathervane", "-out", outPath, "-preset", "gargoyle"}},
-		{"bad_finish", []string{"meshweathervane", "-out", outPath, "-finish", "plastic"}},
-		{"bad_scale_zero", []string{"meshweathervane", "-out", outPath, "-scale", "0"}},
-		{"bad_scale_huge", []string{"meshweathervane", "-out", outPath, "-scale", "100"}},
-		{"bad_heading_neg", []string{"meshweathervane", "-out", outPath, "-heading", "-5"}},
-		{"bad_heading_over", []string{"meshweathervane", "-out", outPath, "-heading", "400"}},
+		{"missing_out", []string{"gen", "mesh", "weathervane"}},
+		{"extra_arg", []string{"gen", "mesh", "weathervane", "-out", outPath, "extra"}},
+		{"bad_preset", []string{"gen", "mesh", "weathervane", "-out", outPath, "-preset", "gargoyle"}},
+		{"bad_finish", []string{"gen", "mesh", "weathervane", "-out", outPath, "-finish", "plastic"}},
+		{"bad_scale_zero", []string{"gen", "mesh", "weathervane", "-out", outPath, "-scale", "0"}},
+		{"bad_scale_huge", []string{"gen", "mesh", "weathervane", "-out", outPath, "-scale", "100"}},
+		{"bad_heading_neg", []string{"gen", "mesh", "weathervane", "-out", outPath, "-heading", "-5"}},
+		{"bad_heading_over", []string{"gen", "mesh", "weathervane", "-out", outPath, "-heading", "400"}},
 	}
 
 	for _, tc := range cases {

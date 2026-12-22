@@ -21,7 +21,7 @@ func TestMeshSpeakerStackAllPresets(t *testing.T) {
 			outPath := filepath.Join(dir, preset+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshspeakerstack",
+				"gen", "mesh", "speakerstack",
 				"-preset", preset,
 				"-cabs", "2",
 				"-grille",
@@ -39,7 +39,7 @@ func TestMeshSpeakerStackAllPresets(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", preset, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshspeakerstack" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Preset != preset || doc.Cabs != 2 || !doc.Grille || !doc.Lit ||
 				doc.Color != "black" || doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 5 {
 				t.Fatalf("unexpected doc for %s: %+v", preset, doc)
@@ -180,8 +180,8 @@ func TestMeshSpeakerStackDeterminismAndPlainCLI(t *testing.T) {
 	outA := filepath.Join(dir, "a.glb")
 	outB := filepath.Join(dir, "b.glb")
 
-	argsA := []string{"meshspeakerstack", "-preset", "wedge", "-cabs", "3", "-color", "tweed", "-seed", "42", "-out", outA}
-	argsB := []string{"meshspeakerstack", "-preset", "wedge", "-cabs", "3", "-color", "tweed", "-seed", "42", "-out", outB}
+	argsA := []string{"gen", "mesh", "speakerstack", "-preset", "wedge", "-cabs", "3", "-color", "tweed", "-seed", "42", "-out", outA}
+	argsB := []string{"gen", "mesh", "speakerstack", "-preset", "wedge", "-cabs", "3", "-color", "tweed", "-seed", "42", "-out", outB}
 
 	var stdoutA, stderrA, stdoutB, stderrB bytes.Buffer
 	if code := Run(argsA, nil, &stdoutA, &stderrA); code != ExitOK {
@@ -213,14 +213,14 @@ func TestMeshSpeakerStackUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshspeakerstack"},
-		{"meshspeakerstack", "extra.glb", "-out", outPath},
-		{"meshspeakerstack", "-preset", "unknown", "-out", outPath},
-		{"meshspeakerstack", "-scale", "0", "-out", outPath},
-		{"meshspeakerstack", "-scale", "-1.5", "-out", outPath},
-		{"meshspeakerstack", "-cabs", "0", "-out", outPath},
-		{"meshspeakerstack", "-cabs", "5", "-out", outPath},
-		{"meshspeakerstack", "-color", "neon", "-out", outPath},
+		{"gen", "mesh", "speakerstack"},
+		{"gen", "mesh", "speakerstack", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "speakerstack", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "speakerstack", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "speakerstack", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "speakerstack", "-cabs", "0", "-out", outPath},
+		{"gen", "mesh", "speakerstack", "-cabs", "5", "-out", outPath},
+		{"gen", "mesh", "speakerstack", "-color", "neon", "-out", outPath},
 	}
 
 	for _, args := range cases {

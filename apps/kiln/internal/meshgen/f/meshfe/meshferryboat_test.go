@@ -223,7 +223,7 @@ func TestMeshFerryboatCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshferryboat",
+		"gen", "mesh", "ferryboat",
 		"-style", "commuter",
 		"-width", "10.2",
 		"-depth", "28.0",
@@ -241,7 +241,7 @@ func TestMeshFerryboatCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshferryboat" || doc.Output != outCommuter ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCommuter ||
 		doc.Style != "commuter" || doc.Width != 10.2 || doc.Depth != 28.0 ||
 		doc.Height != 8.6 || !doc.Ramp || !doc.Lit || doc.Seed != 19 ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 {
@@ -265,7 +265,7 @@ func TestMeshFerryboatCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshferryboat",
+		"gen", "mesh", "ferryboat",
 		"-style", "heritage",
 		"-ramp=false",
 		"-lit=false",
@@ -281,15 +281,15 @@ func TestMeshFerryboatCLIOperations(t *testing.T) {
 
 	// Usage validation errors.
 	badCases := [][]string{
-		{"meshferryboat"},
-		{"meshferryboat", "-o", filepath.Join(dir, "x.glb"), "extra"},
-		{"meshferryboat", "-o", filepath.Join(dir, "x.glb"), "-style", "unknown"},
-		{"meshferryboat", "-o", filepath.Join(dir, "x.glb"), "-width", "1.0"},
-		{"meshferryboat", "-o", filepath.Join(dir, "x.glb"), "-width", "40.0"},
-		{"meshferryboat", "-o", filepath.Join(dir, "x.glb"), "-depth", "2.0"},
-		{"meshferryboat", "-o", filepath.Join(dir, "x.glb"), "-depth", "120.0"},
-		{"meshferryboat", "-o", filepath.Join(dir, "x.glb"), "-height", "1.0"},
-		{"meshferryboat", "-o", filepath.Join(dir, "x.glb"), "-height", "40.0"},
+		{"gen", "mesh", "ferryboat"},
+		{"gen", "mesh", "ferryboat", "-o", filepath.Join(dir, "x.glb"), "extra"},
+		{"gen", "mesh", "ferryboat", "-o", filepath.Join(dir, "x.glb"), "-style", "unknown"},
+		{"gen", "mesh", "ferryboat", "-o", filepath.Join(dir, "x.glb"), "-width", "1.0"},
+		{"gen", "mesh", "ferryboat", "-o", filepath.Join(dir, "x.glb"), "-width", "40.0"},
+		{"gen", "mesh", "ferryboat", "-o", filepath.Join(dir, "x.glb"), "-depth", "2.0"},
+		{"gen", "mesh", "ferryboat", "-o", filepath.Join(dir, "x.glb"), "-depth", "120.0"},
+		{"gen", "mesh", "ferryboat", "-o", filepath.Join(dir, "x.glb"), "-height", "1.0"},
+		{"gen", "mesh", "ferryboat", "-o", filepath.Join(dir, "x.glb"), "-height", "40.0"},
 	}
 	for _, args := range badCases {
 		stdout.Reset()

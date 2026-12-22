@@ -19,7 +19,7 @@ func TestTexChainmailCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texchainmail",
+		"gen", "tex", "chainmail",
 		"-width", "96",
 		"-height", "64",
 		"-pattern", "european",
@@ -47,7 +47,7 @@ func TestTexChainmailCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texchainmail" || doc.Pattern != "european" || doc.Mode != "albedo" ||
+	if !doc.OK || doc.Command != "gen" || doc.Pattern != "european" || doc.Mode != "albedo" ||
 		doc.Width != 96 || doc.Height != 64 || !doc.Transparent {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -93,7 +93,7 @@ func TestTexChainmailCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texchainmail",
+		"gen", "tex", "chainmail",
 		"-width", "64",
 		"-height", "64",
 		"-pattern", "scale",
@@ -116,15 +116,15 @@ func TestTexChainmailCLIValidation(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-o", []string{"texchainmail"}, ExitUsage},
-		{"positional-arg", []string{"texchainmail", "-o", outPath, "extra"}, ExitUsage},
-		{"bad-pattern", []string{"texchainmail", "-pattern", "platemail", "-o", outPath}, ExitUsage},
-		{"bad-mode", []string{"texchainmail", "-mode", "normal", "-o", outPath}, ExitUsage},
-		{"bad-width", []string{"texchainmail", "-width", "4", "-o", outPath}, ExitUsage},
-		{"bad-rows", []string{"texchainmail", "-rows", "0", "-o", outPath}, ExitUsage},
-		{"bad-wire", []string{"texchainmail", "-wire", "0.9", "-o", outPath}, ExitUsage},
-		{"bad-rust", []string{"texchainmail", "-rust", "2.0", "-o", outPath}, ExitUsage},
-		{"bad-hex-color", []string{"texchainmail", "-metal-color", "nope", "-o", outPath}, ExitFailed},
+		{"missing-o", []string{"gen", "tex", "chainmail"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "chainmail", "-o", outPath, "extra"}, ExitUsage},
+		{"bad-pattern", []string{"gen", "tex", "chainmail", "-pattern", "platemail", "-o", outPath}, ExitUsage},
+		{"bad-mode", []string{"gen", "tex", "chainmail", "-mode", "normal", "-o", outPath}, ExitUsage},
+		{"bad-width", []string{"gen", "tex", "chainmail", "-width", "4", "-o", outPath}, ExitUsage},
+		{"bad-rows", []string{"gen", "tex", "chainmail", "-rows", "0", "-o", outPath}, ExitUsage},
+		{"bad-wire", []string{"gen", "tex", "chainmail", "-wire", "0.9", "-o", outPath}, ExitUsage},
+		{"bad-rust", []string{"gen", "tex", "chainmail", "-rust", "2.0", "-o", outPath}, ExitUsage},
+		{"bad-hex-color", []string{"gen", "tex", "chainmail", "-metal-color", "nope", "-o", outPath}, ExitFailed},
 	}
 
 	for _, tc := range cases {

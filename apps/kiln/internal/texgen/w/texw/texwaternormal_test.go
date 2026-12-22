@@ -16,7 +16,7 @@ func TestTexWaterNormalCLIEndToEnd(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texwaternormal",
+		"gen", "tex", "waternormal",
 		"-out", outPath,
 		"-size", "64",
 		"-preset", "ocean",
@@ -35,7 +35,7 @@ func TestTexWaterNormalCLIEndToEnd(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texwaternormal" {
+	if !doc.OK || doc.Command != "gen" {
 		t.Fatalf("unexpected envelope: %+v", doc)
 	}
 	if doc.Output != outPath || doc.Size != 64 || doc.Preset != "ocean" || doc.Waves != 10 || !doc.FlipY || doc.Seed != 7 {
@@ -58,7 +58,7 @@ func TestTexWaterNormalCLIEndToEnd(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texwaternormal",
+		"gen", "tex", "waternormal",
 		"-out", rainPath,
 		"-size", "64",
 		"-preset", "rain",
@@ -75,15 +75,15 @@ func TestTexWaterNormalCLIErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	usageCases := [][]string{
-		{"texwaternormal"},
-		{"texwaternormal", "-out", outPath, "extra"},
-		{"texwaternormal", "-out", outPath, "-size", "16"},
-		{"texwaternormal", "-out", outPath, "-size", "4096"},
-		{"texwaternormal", "-out", outPath, "-preset", "lava"},
-		{"texwaternormal", "-out", outPath, "-waves", "1"},
-		{"texwaternormal", "-out", outPath, "-waves", "64"},
-		{"texwaternormal", "-out", outPath, "-strength", "0"},
-		{"texwaternormal", "-out", outPath, "-strength", "-0.5"},
+		{"gen", "tex", "waternormal"},
+		{"gen", "tex", "waternormal", "-out", outPath, "extra"},
+		{"gen", "tex", "waternormal", "-out", outPath, "-size", "16"},
+		{"gen", "tex", "waternormal", "-out", outPath, "-size", "4096"},
+		{"gen", "tex", "waternormal", "-out", outPath, "-preset", "lava"},
+		{"gen", "tex", "waternormal", "-out", outPath, "-waves", "1"},
+		{"gen", "tex", "waternormal", "-out", outPath, "-waves", "64"},
+		{"gen", "tex", "waternormal", "-out", outPath, "-strength", "0"},
+		{"gen", "tex", "waternormal", "-out", outPath, "-strength", "-0.5"},
 	}
 	for _, args := range usageCases {
 		var stdout, stderr bytes.Buffer
@@ -95,7 +95,7 @@ func TestTexWaterNormalCLIErrors(t *testing.T) {
 	// Unsupported output extension should fail with ExitFailed and valid JSON when -json is set.
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texwaternormal",
+		"gen", "tex", "waternormal",
 		"-out", filepath.Join(dir, "out.bmp"),
 		"-size", "64",
 		"-json",

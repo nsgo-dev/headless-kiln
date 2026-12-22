@@ -30,7 +30,7 @@ func TestMeshFuelTankerAllStyles(t *testing.T) {
 		t.Run(tc.style, func(t *testing.T) {
 			outPath := filepath.Join(dir, tc.style+".glb")
 			args := []string{
-				"meshfueltanker",
+				"gen", "mesh", "fueltanker",
 				"-style", tc.style,
 				"-material", tc.material,
 				"-json",
@@ -48,7 +48,7 @@ func TestMeshFuelTankerAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshfueltanker" || doc.Output != outPath || doc.Style != tc.style {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Style != tc.style {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.Material != tc.wantMat {
@@ -222,7 +222,7 @@ func TestMeshFuelTankerPlainOutput(t *testing.T) {
 	outPath := filepath.Join(dir, "airfield.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshfueltanker",
+		"gen", "mesh", "fueltanker",
 		"-style", "airfield",
 		"-material", "olive",
 		"-lit",
@@ -243,13 +243,13 @@ func TestMeshFuelTankerUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshfueltanker"},
-		{"meshfueltanker", "extra.glb", "-out", outPath},
-		{"meshfueltanker", "-style", "unknown", "-out", outPath},
-		{"meshfueltanker", "-material", "titanium", "-out", outPath},
-		{"meshfueltanker", "-length", "-1", "-out", outPath},
-		{"meshfueltanker", "-width", "-2", "-out", outPath},
-		{"meshfueltanker", "-height", "-3", "-out", outPath},
+		{"gen", "mesh", "fueltanker"},
+		{"gen", "mesh", "fueltanker", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "fueltanker", "-style", "unknown", "-out", outPath},
+		{"gen", "mesh", "fueltanker", "-material", "titanium", "-out", outPath},
+		{"gen", "mesh", "fueltanker", "-length", "-1", "-out", outPath},
+		{"gen", "mesh", "fueltanker", "-width", "-2", "-out", outPath},
+		{"gen", "mesh", "fueltanker", "-height", "-3", "-out", outPath},
 	}
 
 	for _, args := range cases {
@@ -260,7 +260,7 @@ func TestMeshFuelTankerUsageErrors(t *testing.T) {
 	}
 
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshfueltanker", "-h"}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "fueltanker", "-h"}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("-h: got exit %d, want ExitOK; stderr=%s", code, stderr.String())
 	}
 }

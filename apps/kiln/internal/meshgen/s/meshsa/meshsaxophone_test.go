@@ -19,7 +19,7 @@ func TestMeshSaxophoneCLIOperations(t *testing.T) {
 	// JSON run for alto saxophone on folding tripod stand.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshsaxophone",
+		"gen", "mesh", "saxophone",
 		"-preset", "alto",
 		"-scale", "1.1",
 		"-bell-radius", "1.05",
@@ -42,7 +42,7 @@ func TestMeshSaxophoneCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshsaxophone" || doc.Output != outAlto ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outAlto ||
 		doc.Preset != "alto" || doc.Segments != 20 || !doc.Keys || !doc.Stand ||
 		doc.Submeshes != 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -68,7 +68,7 @@ func TestMeshSaxophoneCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshsaxophone",
+		"gen", "mesh", "saxophone",
 		"-preset", "baritone",
 		"-stand=false",
 		"-o", outBari,
@@ -85,15 +85,15 @@ func TestMeshSaxophoneCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshsaxophone"},
-		{"meshsaxophone", "extra.glb", "-o", outPath},
-		{"meshsaxophone", "-preset", "clarinet", "-o", outPath},
-		{"meshsaxophone", "-scale", "0", "-o", outPath},
-		{"meshsaxophone", "-scale", "-1", "-o", outPath},
-		{"meshsaxophone", "-bell-radius", "0", "-o", outPath},
-		{"meshsaxophone", "-bell-radius", "-0.5", "-o", outPath},
-		{"meshsaxophone", "-segments", "7", "-o", outPath},
-		{"meshsaxophone", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "saxophone"},
+		{"gen", "mesh", "saxophone", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "saxophone", "-preset", "clarinet", "-o", outPath},
+		{"gen", "mesh", "saxophone", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "saxophone", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "saxophone", "-bell-radius", "0", "-o", outPath},
+		{"gen", "mesh", "saxophone", "-bell-radius", "-0.5", "-o", outPath},
+		{"gen", "mesh", "saxophone", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "saxophone", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -105,7 +105,7 @@ func TestMeshSaxophoneCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshsaxophone", "-brass-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "saxophone", "-brass-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad brass-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

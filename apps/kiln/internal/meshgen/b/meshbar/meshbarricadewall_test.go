@@ -195,7 +195,7 @@ func TestMeshBarricadeWallDeterminism(t *testing.T) {
 
 	argsFor := func(out string) []string {
 		return []string{
-			"meshbarricadewall",
+			"gen", "mesh", "barricadewall",
 			"-style", "concrete",
 			"-width", "3.4",
 			"-depth", "1.2",
@@ -240,7 +240,7 @@ func TestMeshBarricadeWallCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshbarricadewall",
+		"gen", "mesh", "barricadewall",
 		"-style", "scifi",
 		"-width", "2.8",
 		"-depth", "1.15",
@@ -262,7 +262,7 @@ func TestMeshBarricadeWallCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshbarricadewall" || doc.Output != outSciFi ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outSciFi ||
 		doc.Style != "scifi" || doc.TopRail != "chevron" || doc.Material != "tactical" ||
 		!doc.Viewport || !doc.Struts || !doc.Lit || doc.Submeshes < 9 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -288,7 +288,7 @@ func TestMeshBarricadeWallCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshbarricadewall",
+		"gen", "mesh", "barricadewall",
 		"-style", "sandbag",
 		"-damage", "0.4",
 		"-toprail", "none",
@@ -321,19 +321,19 @@ func TestMeshBarricadeWallCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshbarricadewall"},
-		{"meshbarricadewall", "extra.glb", "-out", outPath},
-		{"meshbarricadewall", "-style", "unknown", "-out", outPath},
-		{"meshbarricadewall", "-width", "0", "-out", outPath},
-		{"meshbarricadewall", "-width", "20", "-out", outPath},
-		{"meshbarricadewall", "-depth", "0.1", "-out", outPath},
-		{"meshbarricadewall", "-depth", "10", "-out", outPath},
-		{"meshbarricadewall", "-height", "0.2", "-out", outPath},
-		{"meshbarricadewall", "-height", "12", "-out", outPath},
-		{"meshbarricadewall", "-damage", "-0.1", "-out", outPath},
-		{"meshbarricadewall", "-damage", "1.5", "-out", outPath},
-		{"meshbarricadewall", "-toprail", "spikes", "-out", outPath},
-		{"meshbarricadewall", "-material", "marble", "-out", outPath},
+		{"gen", "mesh", "barricadewall"},
+		{"gen", "mesh", "barricadewall", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "barricadewall", "-style", "unknown", "-out", outPath},
+		{"gen", "mesh", "barricadewall", "-width", "0", "-out", outPath},
+		{"gen", "mesh", "barricadewall", "-width", "20", "-out", outPath},
+		{"gen", "mesh", "barricadewall", "-depth", "0.1", "-out", outPath},
+		{"gen", "mesh", "barricadewall", "-depth", "10", "-out", outPath},
+		{"gen", "mesh", "barricadewall", "-height", "0.2", "-out", outPath},
+		{"gen", "mesh", "barricadewall", "-height", "12", "-out", outPath},
+		{"gen", "mesh", "barricadewall", "-damage", "-0.1", "-out", outPath},
+		{"gen", "mesh", "barricadewall", "-damage", "1.5", "-out", outPath},
+		{"gen", "mesh", "barricadewall", "-toprail", "spikes", "-out", outPath},
+		{"gen", "mesh", "barricadewall", "-material", "marble", "-out", outPath},
 	}
 
 	for _, args := range cases {

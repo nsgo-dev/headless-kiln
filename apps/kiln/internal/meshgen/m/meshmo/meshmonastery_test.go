@@ -18,7 +18,7 @@ func TestMeshMonasteryCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshmonastery",
+		"gen", "mesh", "monastery",
 		"-preset", "abbey",
 		"-width", "20",
 		"-depth", "18",
@@ -43,7 +43,7 @@ func TestMeshMonasteryCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshmonastery" || doc.Output != outAbbey ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outAbbey ||
 		doc.Preset != "abbey" || doc.Bays != 6 || doc.Segments != 16 ||
 		doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -68,7 +68,7 @@ func TestMeshMonasteryCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshmonastery",
+		"gen", "mesh", "monastery",
 		"-preset", "zen",
 		"-width", "16",
 		"-depth", "16",
@@ -86,19 +86,19 @@ func TestMeshMonasteryCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshmonastery"},
-		{"meshmonastery", "extra.glb", "-o", outPath},
-		{"meshmonastery", "-preset", "castle", "-o", outPath},
-		{"meshmonastery", "-width", "0", "-o", outPath},
-		{"meshmonastery", "-depth", "-1", "-o", outPath},
-		{"meshmonastery", "-wall-height", "0", "-o", outPath},
-		{"meshmonastery", "-tower-height", "-2", "-o", outPath},
-		{"meshmonastery", "-bays", "1", "-o", outPath},
-		{"meshmonastery", "-bays", "11", "-o", outPath},
-		{"meshmonastery", "-roof-pitch", "5", "-o", outPath},
-		{"meshmonastery", "-roof-pitch", "70", "-o", outPath},
-		{"meshmonastery", "-segments", "7", "-o", outPath},
-		{"meshmonastery", "-segments", "49", "-o", outPath},
+		{"gen", "mesh", "monastery"},
+		{"gen", "mesh", "monastery", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "monastery", "-preset", "castle", "-o", outPath},
+		{"gen", "mesh", "monastery", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "monastery", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "monastery", "-wall-height", "0", "-o", outPath},
+		{"gen", "mesh", "monastery", "-tower-height", "-2", "-o", outPath},
+		{"gen", "mesh", "monastery", "-bays", "1", "-o", outPath},
+		{"gen", "mesh", "monastery", "-bays", "11", "-o", outPath},
+		{"gen", "mesh", "monastery", "-roof-pitch", "5", "-o", outPath},
+		{"gen", "mesh", "monastery", "-roof-pitch", "70", "-o", outPath},
+		{"gen", "mesh", "monastery", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "monastery", "-segments", "49", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -109,7 +109,7 @@ func TestMeshMonasteryCLIUsageErrors(t *testing.T) {
 	}
 
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshmonastery", "-wall-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "monastery", "-wall-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad wall-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

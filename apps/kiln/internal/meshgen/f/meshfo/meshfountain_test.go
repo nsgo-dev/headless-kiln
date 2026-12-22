@@ -20,7 +20,7 @@ func TestMeshFountainCLIAllStylesJSON(t *testing.T) {
 			out := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshfountain",
+				"gen", "mesh", "fountain",
 				"-style", style,
 				"-radius", "1.8",
 				"-height", "2.4",
@@ -56,7 +56,7 @@ func TestMeshFountainCLIAllStylesJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON (%s): %v\nraw=%s", style, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshfountain" || doc.Style != style {
+			if !doc.OK || doc.Command != "gen" || doc.Style != style {
 				t.Errorf("unexpected JSON envelope: %+v", doc)
 			}
 			if !doc.Water || doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Bytes <= 12 {
@@ -82,7 +82,7 @@ func TestMeshFountainCLINoWaterAndTextOutput(t *testing.T) {
 	out := filepath.Join(dir, "dry.glb")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshfountain",
+		"gen", "mesh", "fountain",
 		"-style", "tiered",
 		"-water=false",
 		"-o", out,
@@ -97,7 +97,7 @@ func TestMeshFountainCLINoWaterAndTextOutput(t *testing.T) {
 	var jsonOut, jsonErr bytes.Buffer
 	outDryJSON := filepath.Join(dir, "dry2.glb")
 	code = Run([]string{
-		"meshfountain",
+		"gen", "mesh", "fountain",
 		"-style", "modern",
 		"-tiers", "4",
 		"-water=false",
@@ -131,15 +131,15 @@ func TestMeshFountainCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{name: "missing -o", args: []string{"meshfountain"}},
-		{name: "bad ext", args: []string{"meshfountain", "-o", filepath.Join(dir, "out.obj")}},
-		{name: "positional arg", args: []string{"meshfountain", "-o", validOut, "extra"}},
-		{name: "bad style", args: []string{"meshfountain", "-o", validOut, "-style", "baroque"}},
-		{name: "bad radius", args: []string{"meshfountain", "-o", validOut, "-radius", "-2"}},
-		{name: "bad height", args: []string{"meshfountain", "-o", validOut, "-height", "0"}},
-		{name: "bad tiers", args: []string{"meshfountain", "-o", validOut, "-tiers", "9"}},
-		{name: "bad segments", args: []string{"meshfountain", "-o", validOut, "-segments", "2"}},
-		{name: "bad color", args: []string{"meshfountain", "-o", validOut, "-stone-color", "xyz"}},
+		{name: "missing -o", args: []string{"gen", "mesh", "fountain"}},
+		{name: "bad ext", args: []string{"gen", "mesh", "fountain", "-o", filepath.Join(dir, "out.obj")}},
+		{name: "positional arg", args: []string{"gen", "mesh", "fountain", "-o", validOut, "extra"}},
+		{name: "bad style", args: []string{"gen", "mesh", "fountain", "-o", validOut, "-style", "baroque"}},
+		{name: "bad radius", args: []string{"gen", "mesh", "fountain", "-o", validOut, "-radius", "-2"}},
+		{name: "bad height", args: []string{"gen", "mesh", "fountain", "-o", validOut, "-height", "0"}},
+		{name: "bad tiers", args: []string{"gen", "mesh", "fountain", "-o", validOut, "-tiers", "9"}},
+		{name: "bad segments", args: []string{"gen", "mesh", "fountain", "-o", validOut, "-segments", "2"}},
+		{name: "bad color", args: []string{"gen", "mesh", "fountain", "-o", validOut, "-stone-color", "xyz"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

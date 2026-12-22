@@ -21,7 +21,7 @@ func TestTexFoamMatAllStylesAndPBRMaps(t *testing.T) {
 
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texfoammat",
+				"gen", "tex", "foammat",
 				"-out", outDir,
 				"-style", style,
 				"-size", "64",
@@ -38,7 +38,7 @@ func TestTexFoamMatAllStylesAndPBRMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texfoammat" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected envelope: %+v", doc)
 			}
 			if doc.Out != outDir || doc.Style != style || doc.Size != 64 || doc.Repeat != 2 || doc.Seed != 42 {
@@ -97,7 +97,7 @@ func TestTexFoamMatTextOutput(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "text_out")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texfoammat",
+		"gen", "tex", "foammat",
 		"-out", outDir,
 		"-style", "dojo",
 		"-size", "64",
@@ -121,7 +121,7 @@ func TestTexFoamMatDeterminismAndSeamless(t *testing.T) {
 	runCase := func(dir, seed string) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"texfoammat",
+			"gen", "tex", "foammat",
 			"-out", dir,
 			"-style", "puzzle",
 			"-size", "64",
@@ -235,16 +235,16 @@ func TestTexFoamMatCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing-out", []string{"texfoammat", "-json"}},
-		{"extra-arg", []string{"texfoammat", "-out", outDir, "extra", "-json"}},
-		{"bad-style", []string{"texfoammat", "-out", outDir, "-style", "carpet", "-json"}},
-		{"small-size", []string{"texfoammat", "-out", outDir, "-size", "16", "-json"}},
-		{"large-size", []string{"texfoammat", "-out", outDir, "-size", "8192", "-json"}},
-		{"zero-repeat", []string{"texfoammat", "-out", outDir, "-repeat", "0", "-json"}},
-		{"high-repeat", []string{"texfoammat", "-out", outDir, "-repeat", "32", "-json"}},
-		{"neg-wear", []string{"texfoammat", "-out", outDir, "-wear", "-0.1", "-json"}},
-		{"high-wear", []string{"texfoammat", "-out", outDir, "-wear", "1.2", "-json"}},
-		{"bad-tint", []string{"texfoammat", "-out", outDir, "-tint", "not-hex", "-json"}},
+		{"missing-out", []string{"gen", "tex", "foammat", "-json"}},
+		{"extra-arg", []string{"gen", "tex", "foammat", "-out", outDir, "extra", "-json"}},
+		{"bad-style", []string{"gen", "tex", "foammat", "-out", outDir, "-style", "carpet", "-json"}},
+		{"small-size", []string{"gen", "tex", "foammat", "-out", outDir, "-size", "16", "-json"}},
+		{"large-size", []string{"gen", "tex", "foammat", "-out", outDir, "-size", "8192", "-json"}},
+		{"zero-repeat", []string{"gen", "tex", "foammat", "-out", outDir, "-repeat", "0", "-json"}},
+		{"high-repeat", []string{"gen", "tex", "foammat", "-out", outDir, "-repeat", "32", "-json"}},
+		{"neg-wear", []string{"gen", "tex", "foammat", "-out", outDir, "-wear", "-0.1", "-json"}},
+		{"high-wear", []string{"gen", "tex", "foammat", "-out", outDir, "-wear", "1.2", "-json"}},
+		{"bad-tint", []string{"gen", "tex", "foammat", "-out", outDir, "-tint", "not-hex", "-json"}},
 	}
 
 	for _, tc := range cases {
@@ -262,7 +262,7 @@ func TestTexFoamMatCLIUsageErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texfoammat" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

@@ -29,7 +29,7 @@ func TestMeshPowerCoreAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, tc.style+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshpowercore",
+				"gen", "mesh", "powercore",
 				"-style", tc.style,
 				"-core-color", tc.coreColor,
 				"-json",
@@ -42,7 +42,7 @@ func TestMeshPowerCoreAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshpowercore" || doc.Output != outPath || doc.Style != tc.style {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Style != tc.style {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.CoreColor != tc.coreColor || doc.Cells != tc.defaultCells {
@@ -182,7 +182,7 @@ func TestMeshPowerCorePlainOutput(t *testing.T) {
 	outPath := filepath.Join(dir, "portable.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshpowercore",
+		"gen", "mesh", "powercore",
 		"-style", "portable",
 		"-core-color", "green",
 		"-cells", "4",
@@ -203,15 +203,15 @@ func TestMeshPowerCoreUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshpowercore"},
-		{"meshpowercore", "extra.glb", "-o", outPath},
-		{"meshpowercore", "-style", "unknown", "-o", outPath},
-		{"meshpowercore", "-core-color", "purple", "-o", outPath},
-		{"meshpowercore", "-width", "-1", "-o", outPath},
-		{"meshpowercore", "-depth", "-0.5", "-o", outPath},
-		{"meshpowercore", "-height", "-2", "-o", outPath},
-		{"meshpowercore", "-cells", "1", "-o", outPath},
-		{"meshpowercore", "-cells", "13", "-o", outPath},
+		{"gen", "mesh", "powercore"},
+		{"gen", "mesh", "powercore", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "powercore", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "powercore", "-core-color", "purple", "-o", outPath},
+		{"gen", "mesh", "powercore", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "powercore", "-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "powercore", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "powercore", "-cells", "1", "-o", outPath},
+		{"gen", "mesh", "powercore", "-cells", "13", "-o", outPath},
 	}
 
 	for _, args := range cases {

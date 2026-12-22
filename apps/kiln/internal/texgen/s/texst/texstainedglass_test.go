@@ -18,7 +18,7 @@ func TestTexStainedGlassCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texstainedglass",
+		"gen", "tex", "stainedglass",
 		"-width", "96",
 		"-height", "96",
 		"-pattern", "rose",
@@ -41,7 +41,7 @@ func TestTexStainedGlassCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texstainedglass" ||
+	if !doc.OK || doc.Command != "gen" ||
 		doc.Pattern != "rose" || doc.Mode != "albedo" || doc.Palette != "royal" ||
 		doc.Width != 96 || doc.Height != 96 || doc.Petals != 12 || doc.LeadColor != "#14161a" {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -66,7 +66,7 @@ func TestTexStainedGlassCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texstainedglass",
+		"gen", "tex", "stainedglass",
 		"-width", "64",
 		"-height", "64",
 		"-pattern", "mosaic",
@@ -93,23 +93,23 @@ func TestTexStainedGlassCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texstainedglass"},
-		{"texstainedglass", "extra-arg", "-o", outPath},
-		{"texstainedglass", "-pattern", "unknown", "-o", outPath},
-		{"texstainedglass", "-mode", "unknown", "-o", outPath},
-		{"texstainedglass", "-palette", "unknown", "-o", outPath},
-		{"texstainedglass", "-width", "0", "-o", outPath},
-		{"texstainedglass", "-width", "8192", "-o", outPath},
-		{"texstainedglass", "-height", "-1", "-o", outPath},
-		{"texstainedglass", "-height", "8192", "-o", outPath},
-		{"texstainedglass", "-petals", "3", "-o", outPath},
-		{"texstainedglass", "-petals", "25", "-o", outPath},
-		{"texstainedglass", "-scale", "1", "-o", outPath},
-		{"texstainedglass", "-scale", "100", "-o", outPath},
-		{"texstainedglass", "-lead", "0.005", "-o", outPath},
-		{"texstainedglass", "-lead", "0.25", "-o", outPath},
-		{"texstainedglass", "-lead-color", "zzz", "-o", outPath},
-		{"texstainedglass", "-lead-color", "", "-o", outPath},
+		{"gen", "tex", "stainedglass"},
+		{"gen", "tex", "stainedglass", "extra-arg", "-o", outPath},
+		{"gen", "tex", "stainedglass", "-pattern", "unknown", "-o", outPath},
+		{"gen", "tex", "stainedglass", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "stainedglass", "-palette", "unknown", "-o", outPath},
+		{"gen", "tex", "stainedglass", "-width", "0", "-o", outPath},
+		{"gen", "tex", "stainedglass", "-width", "8192", "-o", outPath},
+		{"gen", "tex", "stainedglass", "-height", "-1", "-o", outPath},
+		{"gen", "tex", "stainedglass", "-height", "8192", "-o", outPath},
+		{"gen", "tex", "stainedglass", "-petals", "3", "-o", outPath},
+		{"gen", "tex", "stainedglass", "-petals", "25", "-o", outPath},
+		{"gen", "tex", "stainedglass", "-scale", "1", "-o", outPath},
+		{"gen", "tex", "stainedglass", "-scale", "100", "-o", outPath},
+		{"gen", "tex", "stainedglass", "-lead", "0.005", "-o", outPath},
+		{"gen", "tex", "stainedglass", "-lead", "0.25", "-o", outPath},
+		{"gen", "tex", "stainedglass", "-lead-color", "zzz", "-o", outPath},
+		{"gen", "tex", "stainedglass", "-lead-color", "", "-o", outPath},
 	}
 
 	for _, args := range cases {

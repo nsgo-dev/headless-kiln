@@ -45,7 +45,7 @@ func TestMeshJeepAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshjeep",
+				"gen", "mesh", "jeep",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -59,7 +59,7 @@ func TestMeshJeepAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshjeep" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Top || !doc.Lit || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -188,13 +188,13 @@ func TestMeshJeepDimensionScalingAndDeterminism(t *testing.T) {
 	outB := filepath.Join(dir, "b.glb")
 
 	argsA := []string{
-		"meshjeep", "-style", "trail",
+		"gen", "mesh", "jeep", "-style", "trail",
 		"-width", "2.1", "-depth", "4.4", "-height", "2.0",
 		"-top=true", "-lit=true", "-seed", "99",
 		"-o", outA,
 	}
 	argsB := []string{
-		"meshjeep", "-style", "trail",
+		"gen", "mesh", "jeep", "-style", "trail",
 		"-width", "2.1", "-depth", "4.4", "-height", "2.0",
 		"-top=true", "-lit=true", "-seed", "99",
 		"-o", outB,
@@ -249,15 +249,15 @@ func TestMeshJeepCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshjeep"},
-		{"meshjeep", "extra.glb", "-o", outPath},
-		{"meshjeep", "-style", "unknown", "-o", outPath},
-		{"meshjeep", "-width", "0.2", "-o", outPath},
-		{"meshjeep", "-width", "9.0", "-o", outPath},
-		{"meshjeep", "-depth", "0.5", "-o", outPath},
-		{"meshjeep", "-depth", "15.0", "-o", outPath},
-		{"meshjeep", "-height", "0.2", "-o", outPath},
-		{"meshjeep", "-height", "8.0", "-o", outPath},
+		{"gen", "mesh", "jeep"},
+		{"gen", "mesh", "jeep", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "jeep", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "jeep", "-width", "0.2", "-o", outPath},
+		{"gen", "mesh", "jeep", "-width", "9.0", "-o", outPath},
+		{"gen", "mesh", "jeep", "-depth", "0.5", "-o", outPath},
+		{"gen", "mesh", "jeep", "-depth", "15.0", "-o", outPath},
+		{"gen", "mesh", "jeep", "-height", "0.2", "-o", outPath},
+		{"gen", "mesh", "jeep", "-height", "8.0", "-o", outPath},
 	}
 
 	for _, args := range cases {

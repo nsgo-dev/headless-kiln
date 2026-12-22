@@ -33,7 +33,7 @@ func TestMeshCannonballAllPresets(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshcannonball",
+				"gen", "mesh", "cannonball",
 				"-preset", tc.name,
 				"-layers", "3",
 				"-seed", "42",
@@ -48,7 +48,7 @@ func TestMeshCannonballAllPresets(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshcannonball" || doc.Output != outPath || doc.Preset != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Preset != tc.name {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.ShotCount != tc.wantShots {
@@ -131,7 +131,7 @@ func TestMeshCannonballFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshcannonball",
+			"gen", "mesh", "cannonball",
 			"-preset", "pyramid",
 			"-layers", "4",
 			"-finish", "rusted",
@@ -204,14 +204,14 @@ func TestMeshCannonballCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcannonball"},
-		{"meshcannonball", "extra.glb", "-out", outPath},
-		{"meshcannonball", "-preset", "unknown", "-out", outPath},
-		{"meshcannonball", "-finish", "gold", "-out", outPath},
-		{"meshcannonball", "-scale", "0", "-out", outPath},
-		{"meshcannonball", "-scale", "-1.5", "-out", outPath},
-		{"meshcannonball", "-layers", "1", "-out", outPath},
-		{"meshcannonball", "-layers", "5", "-out", outPath},
+		{"gen", "mesh", "cannonball"},
+		{"gen", "mesh", "cannonball", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "cannonball", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "cannonball", "-finish", "gold", "-out", outPath},
+		{"gen", "mesh", "cannonball", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "cannonball", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "cannonball", "-layers", "1", "-out", outPath},
+		{"gen", "mesh", "cannonball", "-layers", "5", "-out", outPath},
 	}
 
 	for _, args := range cases {

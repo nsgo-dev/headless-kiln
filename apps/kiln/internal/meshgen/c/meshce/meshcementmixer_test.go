@@ -34,7 +34,7 @@ func TestMeshCementMixerAllStyles(t *testing.T) {
 			}
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshcementmixer",
+				"gen", "mesh", "cementmixer",
 				"-style", tc.style,
 				"-spin", mcmxrFmtFloat(tc.spin),
 				"-chute", mcmxrFmtFloat(tc.chute),
@@ -50,7 +50,7 @@ func TestMeshCementMixerAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshcementmixer" || doc.Output != outPath || doc.Style != tc.style {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Style != tc.style {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.Lit != tc.lit || doc.HasEmissive != tc.lit {
@@ -234,7 +234,7 @@ func TestMeshCementMixerPlainOutput(t *testing.T) {
 	outPath := filepath.Join(dir, "portable.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshcementmixer",
+		"gen", "mesh", "cementmixer",
 		"-style", "portable",
 		"-spin", "45",
 		"-chute", "10",
@@ -257,15 +257,15 @@ func TestMeshCementMixerUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcementmixer"},
-		{"meshcementmixer", "extra.glb", "-o", outPath},
-		{"meshcementmixer", "-style", "unknown", "-o", outPath},
-		{"meshcementmixer", "-width", "-1", "-o", outPath},
-		{"meshcementmixer", "-depth", "-0.5", "-o", outPath},
-		{"meshcementmixer", "-height", "-2", "-o", outPath},
-		{"meshcementmixer", "-chute", "-46", "-o", outPath},
-		{"meshcementmixer", "-chute", "46", "-o", outPath},
-		{"meshcementmixer", "-spin", "NaN", "-o", outPath},
+		{"gen", "mesh", "cementmixer"},
+		{"gen", "mesh", "cementmixer", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "cementmixer", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "cementmixer", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "cementmixer", "-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "cementmixer", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "cementmixer", "-chute", "-46", "-o", outPath},
+		{"gen", "mesh", "cementmixer", "-chute", "46", "-o", outPath},
+		{"gen", "mesh", "cementmixer", "-spin", "NaN", "-o", outPath},
 	}
 
 	for _, args := range cases {

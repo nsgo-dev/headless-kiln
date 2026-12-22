@@ -21,7 +21,7 @@ func TestMeshDisplayRackAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshdisplayrack",
+				"gen", "mesh", "displayrack",
 				"-style", style,
 				"-tiers", "4",
 				"-stocked=true",
@@ -38,7 +38,7 @@ func TestMeshDisplayRackAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", style, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshdisplayrack" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != style || doc.Tiers != 4 || !doc.Stocked || !doc.Lit || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", style, doc)
 			}
@@ -244,7 +244,7 @@ func TestMeshDisplayRackDeterminism(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshdisplayrack", "-style", "gondola", "-seed", pair.seed, "-o", pair.out,
+			"gen", "mesh", "displayrack", "-style", "gondola", "-seed", pair.seed, "-o", pair.out,
 		}, nil, &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("run seed=%s failed: %d %s", pair.seed, code, stderr.String())
@@ -282,37 +282,37 @@ func TestMeshDisplayRackValidationErrors(t *testing.T) {
 	}{
 		{
 			name:    "missing output",
-			args:    []string{"meshdisplayrack"},
+			args:    []string{"gen", "mesh", "displayrack"},
 			wantSub: "-o",
 		},
 		{
 			name:    "positional arg",
-			args:    []string{"meshdisplayrack", "-o", validOut, "extra"},
+			args:    []string{"gen", "mesh", "displayrack", "-o", validOut, "extra"},
 			wantSub: "positional",
 		},
 		{
 			name:    "invalid style",
-			args:    []string{"meshdisplayrack", "-o", validOut, "-style", "carousels"},
+			args:    []string{"gen", "mesh", "displayrack", "-o", validOut, "-style", "carousels"},
 			wantSub: "-style",
 		},
 		{
 			name:    "tiers too low",
-			args:    []string{"meshdisplayrack", "-o", validOut, "-tiers", "1"},
+			args:    []string{"gen", "mesh", "displayrack", "-o", validOut, "-tiers", "1"},
 			wantSub: "-tiers",
 		},
 		{
 			name:    "tiers too high",
-			args:    []string{"meshdisplayrack", "-o", validOut, "-tiers", "9"},
+			args:    []string{"gen", "mesh", "displayrack", "-o", validOut, "-tiers", "9"},
 			wantSub: "-tiers",
 		},
 		{
 			name:    "negative width",
-			args:    []string{"meshdisplayrack", "-o", validOut, "-width", "-1"},
+			args:    []string{"gen", "mesh", "displayrack", "-o", validOut, "-width", "-1"},
 			wantSub: "-width",
 		},
 		{
 			name:    "huge height",
-			args:    []string{"meshdisplayrack", "-o", validOut, "-height", "99"},
+			args:    []string{"gen", "mesh", "displayrack", "-o", validOut, "-height", "99"},
 			wantSub: "-height",
 		},
 	}

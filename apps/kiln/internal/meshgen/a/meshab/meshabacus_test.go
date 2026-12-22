@@ -32,7 +32,7 @@ func TestMeshAbacusAllPresets(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshabacus",
+				"gen", "mesh", "abacus",
 				"-preset", tc.name,
 				"-columns", "11",
 				"-value", "54321",
@@ -48,7 +48,7 @@ func TestMeshAbacusAllPresets(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshabacus" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Preset != tc.name || doc.Finish != tc.defaultFinish ||
 				doc.Columns != 11 || doc.Value != 54321 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 				t.Fatalf("unexpected doc: %+v", doc)
@@ -200,7 +200,7 @@ func TestMeshAbacusDeterminismAndPlainOutput(t *testing.T) {
 	outA := filepath.Join(dir, "a.glb")
 	outB := filepath.Join(dir, "b.glb")
 
-	args := []string{"meshabacus", "-preset", "merchant", "-columns", "13", "-value", "7731", "-stand", "-finish", "rosewood", "-seed", "42"}
+	args := []string{"gen", "mesh", "abacus", "-preset", "merchant", "-columns", "13", "-value", "7731", "-stand", "-finish", "rosewood", "-seed", "42"}
 	var stdoutA, stderrA bytes.Buffer
 	if code := Run(append(append([]string{}, args...), "-out", outA), nil, &stdoutA, &stderrA); code != ExitOK {
 		t.Fatalf("run A failed (%d): %s", code, stderrA.String())
@@ -232,15 +232,15 @@ func TestMeshAbacusCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshabacus"},
-		{"meshabacus", "extra.glb", "-out", outPath},
-		{"meshabacus", "-preset", "unknown", "-out", outPath},
-		{"meshabacus", "-finish", "plastic", "-out", outPath},
-		{"meshabacus", "-scale", "0", "-out", outPath},
-		{"meshabacus", "-scale", "-1", "-out", outPath},
-		{"meshabacus", "-columns", "6", "-out", outPath},
-		{"meshabacus", "-columns", "16", "-out", outPath},
-		{"meshabacus", "-value", "-5", "-out", outPath},
+		{"gen", "mesh", "abacus"},
+		{"gen", "mesh", "abacus", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "abacus", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "abacus", "-finish", "plastic", "-out", outPath},
+		{"gen", "mesh", "abacus", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "abacus", "-scale", "-1", "-out", outPath},
+		{"gen", "mesh", "abacus", "-columns", "6", "-out", outPath},
+		{"gen", "mesh", "abacus", "-columns", "16", "-out", outPath},
+		{"gen", "mesh", "abacus", "-value", "-5", "-out", outPath},
 	}
 
 	for _, args := range cases {

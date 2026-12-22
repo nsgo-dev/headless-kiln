@@ -15,7 +15,7 @@ func TestTexFlowCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texflow",
+		"gen", "tex", "flow",
 		"-mode", "curl",
 		"-size", "96x64",
 		"-scale", "4",
@@ -32,7 +32,7 @@ func TestTexFlowCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texflow" || doc.Mode != "curl" || doc.Width != 96 || doc.Height != 64 || doc.Scale != 4 || doc.Octaves != 3 {
+	if !doc.OK || doc.Command != "gen" || doc.Mode != "curl" || doc.Width != 96 || doc.Height != 64 || doc.Scale != 4 || doc.Octaves != 3 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
 	if doc.Output != outPath {
@@ -52,7 +52,7 @@ func TestTexFlowCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texflow",
+		"gen", "tex", "flow",
 		"-mode", "vortex",
 		"-size", "64",
 		"-spiral", "0.3",
@@ -79,24 +79,24 @@ func TestTexFlowCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texflow"},
-		{"texflow", "extra-arg", "-o", outPath},
-		{"texflow", "-mode", "unknown", "-o", outPath},
-		{"texflow", "-width", "8", "-o", outPath},
-		{"texflow", "-height", "4097", "-o", outPath},
-		{"texflow", "-size", "not-a-size", "-o", outPath},
-		{"texflow", "-size", "8x8", "-o", outPath},
-		{"texflow", "-scale", "0", "-o", outPath},
-		{"texflow", "-scale", "100", "-o", outPath},
-		{"texflow", "-octaves", "0", "-o", outPath},
-		{"texflow", "-octaves", "9", "-o", outPath},
-		{"texflow", "-strength", "0", "-o", outPath},
-		{"texflow", "-strength", "-17", "-o", outPath},
-		{"texflow", "-turbulence", "-0.1", "-o", outPath},
-		{"texflow", "-spiral", "-1.5", "-o", outPath},
-		{"texflow", "-spiral", "1.5", "-o", outPath},
-		{"texflow", "-center-x", "-0.1", "-o", outPath},
-		{"texflow", "-center-y", "1.5", "-o", outPath},
+		{"gen", "tex", "flow"},
+		{"gen", "tex", "flow", "extra-arg", "-o", outPath},
+		{"gen", "tex", "flow", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "flow", "-width", "8", "-o", outPath},
+		{"gen", "tex", "flow", "-height", "4097", "-o", outPath},
+		{"gen", "tex", "flow", "-size", "not-a-size", "-o", outPath},
+		{"gen", "tex", "flow", "-size", "8x8", "-o", outPath},
+		{"gen", "tex", "flow", "-scale", "0", "-o", outPath},
+		{"gen", "tex", "flow", "-scale", "100", "-o", outPath},
+		{"gen", "tex", "flow", "-octaves", "0", "-o", outPath},
+		{"gen", "tex", "flow", "-octaves", "9", "-o", outPath},
+		{"gen", "tex", "flow", "-strength", "0", "-o", outPath},
+		{"gen", "tex", "flow", "-strength", "-17", "-o", outPath},
+		{"gen", "tex", "flow", "-turbulence", "-0.1", "-o", outPath},
+		{"gen", "tex", "flow", "-spiral", "-1.5", "-o", outPath},
+		{"gen", "tex", "flow", "-spiral", "1.5", "-o", outPath},
+		{"gen", "tex", "flow", "-center-x", "-0.1", "-o", outPath},
+		{"gen", "tex", "flow", "-center-y", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -114,7 +114,7 @@ func TestTexFlowWavesAndReversedFlow(t *testing.T) {
 		t.Helper()
 		out := filepath.Join(dir, name)
 		var stdout, stderr bytes.Buffer
-		if code := Run(append([]string{"texflow", "-size", "32", "-o", out, "-json"}, args...), nil, &stdout, &stderr); code != ExitOK {
+		if code := Run(append([]string{"gen", "tex", "flow", "-size", "32", "-o", out, "-json"}, args...), nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("texflow %v: exit %d, stderr=%s", args, code, stderr.String())
 		}
 		var doc tflwResult

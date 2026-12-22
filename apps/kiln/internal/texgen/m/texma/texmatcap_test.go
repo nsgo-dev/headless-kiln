@@ -15,7 +15,7 @@ func TestTexMatcapCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texmatcap",
+		"gen", "tex", "matcap",
 		"-out", outPath,
 		"-size", "128",
 		"-preset", "chrome",
@@ -32,7 +32,7 @@ func TestTexMatcapCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texmatcap" || doc.Size != 128 || doc.Preset != "chrome" {
+	if !doc.OK || doc.Command != "gen" || doc.Size != 128 || doc.Preset != "chrome" {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
 	if doc.Output != outPath {
@@ -55,7 +55,7 @@ func TestTexMatcapCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texmatcap",
+		"gen", "tex", "matcap",
 		"-out", toonOut,
 		"-size", "64",
 		"-preset", "toon",
@@ -81,37 +81,37 @@ func TestTexMatcapCLIErrors(t *testing.T) {
 	}{
 		{
 			name:     "missing-out",
-			args:     []string{"texmatcap", "-preset", "clay"},
+			args:     []string{"gen", "tex", "matcap", "-preset", "clay"},
 			wantCode: ExitUsage,
 		},
 		{
 			name:     "extra-positional",
-			args:     []string{"texmatcap", "-out", outPath, "extra.png"},
+			args:     []string{"gen", "tex", "matcap", "-out", outPath, "extra.png"},
 			wantCode: ExitUsage,
 		},
 		{
 			name:     "invalid-preset",
-			args:     []string{"texmatcap", "-out", outPath, "-preset", "marble", "-json"},
+			args:     []string{"gen", "tex", "matcap", "-out", outPath, "-preset", "marble", "-json"},
 			wantCode: ExitUsage,
 		},
 		{
 			name:     "invalid-size",
-			args:     []string{"texmatcap", "-out", outPath, "-size", "16"},
+			args:     []string{"gen", "tex", "matcap", "-out", outPath, "-size", "16"},
 			wantCode: ExitUsage,
 		},
 		{
 			name:     "invalid-roughness",
-			args:     []string{"texmatcap", "-out", outPath, "-roughness", "0.001"},
+			args:     []string{"gen", "tex", "matcap", "-out", outPath, "-roughness", "0.001"},
 			wantCode: ExitUsage,
 		},
 		{
 			name:     "invalid-toon-steps",
-			args:     []string{"texmatcap", "-out", outPath, "-toon-steps", "1"},
+			args:     []string{"gen", "tex", "matcap", "-out", outPath, "-toon-steps", "1"},
 			wantCode: ExitUsage,
 		},
 		{
 			name:     "invalid-base-color",
-			args:     []string{"texmatcap", "-out", outPath, "-base-color", "not-a-color", "-json"},
+			args:     []string{"gen", "tex", "matcap", "-out", outPath, "-base-color", "not-a-color", "-json"},
 			wantCode: ExitFailed,
 		},
 	}

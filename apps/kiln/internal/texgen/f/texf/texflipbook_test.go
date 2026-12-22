@@ -16,7 +16,7 @@ func TestTexFlipbookCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texflipbook",
+		"gen", "tex", "flipbook",
 		"-out", outPath,
 		"-effect", "portal",
 		"-cols", "4",
@@ -33,7 +33,7 @@ func TestTexFlipbookCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texflipbook" || doc.Output != outPath ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 		doc.Effect != "portal" || doc.Cols != 4 || doc.Rows != 3 ||
 		doc.FrameCount != 12 || doc.CellSize != 32 ||
 		doc.Width != 128 || doc.Height != 96 || !doc.Looping || doc.Seed != 9 {
@@ -53,7 +53,7 @@ func TestTexFlipbookCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texflipbook",
+		"gen", "tex", "flipbook",
 		"-out", expOut,
 		"-cols", "2",
 		"-rows", "2",
@@ -75,15 +75,15 @@ func TestTexFlipbookCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	usageCases := [][]string{
-		{"texflipbook"},
-		{"texflipbook", "extra-arg", "-out", outPath},
-		{"texflipbook", "-effect", "unknown", "-out", outPath},
-		{"texflipbook", "-cols", "0", "-out", outPath},
-		{"texflipbook", "-cols", "17", "-out", outPath},
-		{"texflipbook", "-rows", "0", "-out", outPath},
-		{"texflipbook", "-rows", "17", "-out", outPath},
-		{"texflipbook", "-cell-size", "8", "-out", outPath},
-		{"texflipbook", "-cell-size", "1024", "-out", outPath},
+		{"gen", "tex", "flipbook"},
+		{"gen", "tex", "flipbook", "extra-arg", "-out", outPath},
+		{"gen", "tex", "flipbook", "-effect", "unknown", "-out", outPath},
+		{"gen", "tex", "flipbook", "-cols", "0", "-out", outPath},
+		{"gen", "tex", "flipbook", "-cols", "17", "-out", outPath},
+		{"gen", "tex", "flipbook", "-rows", "0", "-out", outPath},
+		{"gen", "tex", "flipbook", "-rows", "17", "-out", outPath},
+		{"gen", "tex", "flipbook", "-cell-size", "8", "-out", outPath},
+		{"gen", "tex", "flipbook", "-cell-size", "1024", "-out", outPath},
 	}
 
 	for _, args := range usageCases {
@@ -95,14 +95,14 @@ func TestTexFlipbookCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails with ExitFailed and valid JSON failure envelope when -json is set.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texflipbook", "-color", "#ZZZZZZ", "-out", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "tex", "flipbook", "-color", "#ZZZZZZ", "-out", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("invalid color exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 	var failDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {
 		t.Fatalf("unmarshal failure json: %v\n%s", err, stdout.String())
 	}
-	if failDoc.OK || failDoc.Command != "texflipbook" || failDoc.Error == "" {
+	if failDoc.OK || failDoc.Command != "gen" || failDoc.Error == "" {
 		t.Fatalf("unexpected failure json: %+v", failDoc)
 	}
 }

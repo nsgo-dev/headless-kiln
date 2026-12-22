@@ -33,7 +33,7 @@ func TestMeshDropshipAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshdropship",
+				"gen", "mesh", "dropship",
 				"-o", outPath,
 				"-style", style,
 				"-seed", "7",
@@ -47,7 +47,7 @@ func TestMeshDropshipAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshdropship" || doc.Style != style || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Style != style || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes != len(wantMats) {
@@ -137,7 +137,7 @@ func TestMeshDropshipFlagsAndDimensions(t *testing.T) {
 	outPath := filepath.Join(dir, "cargo.glb")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshdropship",
+		"gen", "mesh", "dropship",
 		"-o", outPath,
 		"-style", "cargo",
 		"-ramp-open",
@@ -241,13 +241,13 @@ func TestMeshDropshipValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_o", []string{"meshdropship", "-json"}},
-		{"bad_style", []string{"meshdropship", "-o", out, "-style", "shuttle", "-json"}},
-		{"bad_width", []string{"meshdropship", "-o", out, "-width", "1.0", "-json"}},
-		{"bad_depth", []string{"meshdropship", "-o", out, "-depth", "200", "-json"}},
-		{"bad_height", []string{"meshdropship", "-o", out, "-height", "-3", "-json"}},
-		{"bad_vtol", []string{"meshdropship", "-o", out, "-vtol-angle", "120", "-json"}},
-		{"extra_arg", []string{"meshdropship", "-o", out, "extra", "-json"}},
+		{"missing_o", []string{"gen", "mesh", "dropship", "-json"}},
+		{"bad_style", []string{"gen", "mesh", "dropship", "-o", out, "-style", "shuttle", "-json"}},
+		{"bad_width", []string{"gen", "mesh", "dropship", "-o", out, "-width", "1.0", "-json"}},
+		{"bad_depth", []string{"gen", "mesh", "dropship", "-o", out, "-depth", "200", "-json"}},
+		{"bad_height", []string{"gen", "mesh", "dropship", "-o", out, "-height", "-3", "-json"}},
+		{"bad_vtol", []string{"gen", "mesh", "dropship", "-o", out, "-vtol-angle", "120", "-json"}},
+		{"extra_arg", []string{"gen", "mesh", "dropship", "-o", out, "extra", "-json"}},
 	}
 
 	for _, tc := range cases {
@@ -261,7 +261,7 @@ func TestMeshDropshipValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid json error envelope: %v\nraw=%s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "meshdropship" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected error envelope: %+v", tc.name, doc)
 			}
 		})

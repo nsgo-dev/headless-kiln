@@ -24,7 +24,7 @@ func TestTexCanvasFabricAllStylesAndMaps(t *testing.T) {
 			outDir := filepath.Join(dir, style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texcanvasfabric",
+				"gen", "tex", "canvasfabric",
 				"-out", outDir,
 				"-style", style,
 				"-size", "64",
@@ -41,7 +41,7 @@ func TestTexCanvasFabricAllStylesAndMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texcanvasfabric" || doc.Style != style ||
+			if !doc.OK || doc.Command != "gen" || doc.Style != style ||
 				doc.Size != 64 || doc.Repeat != 2 || doc.Seed != 101 || doc.OutDir != outDir {
 				t.Fatalf("unexpected doc: %+v", doc)
 			}
@@ -163,7 +163,7 @@ func TestTexCanvasFabricSeamlessAndDeterminism(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"texcanvasfabric", "-out", item.out, "-style", "burlap", "-size", "48", "-repeat", "2", "-seed", item.seed,
+			"gen", "tex", "canvasfabric", "-out", item.out, "-style", "burlap", "-size", "48", "-repeat", "2", "-seed", item.seed,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("texcanvasfabric seed=%s exit=%d stderr=%s", item.seed, code, stderr.String())
 		}
@@ -210,7 +210,7 @@ func TestTexCanvasFabricWearAndTintVariations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texcanvasfabric", "-out", blueDir, "-style", "sailcloth", "-size", "48", "-tint", "#2244bb", "-wear", "0.1", "-json",
+		"gen", "tex", "canvasfabric", "-out", blueDir, "-style", "sailcloth", "-size", "48", "-tint", "#2244bb", "-wear", "0.1", "-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("blue tint failed: %d %s", code, stderr.String())
 	}
@@ -230,7 +230,7 @@ func TestTexCanvasFabricWearAndTintVariations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texcanvasfabric", "-out", redDir, "-style", "tent", "-size", "48", "-tint", "bb2222", "-wear", "0.1", "-json",
+		"gen", "tex", "canvasfabric", "-out", redDir, "-style", "tent", "-size", "48", "-tint", "bb2222", "-wear", "0.1", "-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("red tint failed: %d %s", code, stderr.String())
 	}
@@ -253,17 +253,17 @@ func TestTexCanvasFabricUsageErrors(t *testing.T) {
 	outDir := filepath.Join(dir, "err")
 
 	cases := [][]string{
-		{"texcanvasfabric"},
-		{"texcanvasfabric", "extra-arg", "-out", outDir},
-		{"texcanvasfabric", "-out", outDir, "-style", "silk"},
-		{"texcanvasfabric", "-out", outDir, "-size", "8"},
-		{"texcanvasfabric", "-out", outDir, "-size", "8192"},
-		{"texcanvasfabric", "-out", outDir, "-repeat", "0"},
-		{"texcanvasfabric", "-out", outDir, "-repeat", "64"},
-		{"texcanvasfabric", "-out", outDir, "-wear", "-0.1"},
-		{"texcanvasfabric", "-out", outDir, "-wear", "1.5"},
-		{"texcanvasfabric", "-out", outDir, "-tint", "#12345"},
-		{"texcanvasfabric", "-out", outDir, "-tint", "zzzzzz"},
+		{"gen", "tex", "canvasfabric"},
+		{"gen", "tex", "canvasfabric", "extra-arg", "-out", outDir},
+		{"gen", "tex", "canvasfabric", "-out", outDir, "-style", "silk"},
+		{"gen", "tex", "canvasfabric", "-out", outDir, "-size", "8"},
+		{"gen", "tex", "canvasfabric", "-out", outDir, "-size", "8192"},
+		{"gen", "tex", "canvasfabric", "-out", outDir, "-repeat", "0"},
+		{"gen", "tex", "canvasfabric", "-out", outDir, "-repeat", "64"},
+		{"gen", "tex", "canvasfabric", "-out", outDir, "-wear", "-0.1"},
+		{"gen", "tex", "canvasfabric", "-out", outDir, "-wear", "1.5"},
+		{"gen", "tex", "canvasfabric", "-out", outDir, "-tint", "#12345"},
+		{"gen", "tex", "canvasfabric", "-out", outDir, "-tint", "zzzzzz"},
 	}
 
 	for _, args := range cases {

@@ -216,7 +216,7 @@ func TestMeshForgeHearthCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshforgehearth",
+		"gen", "mesh", "forgehearth",
 		"-style", "medieval",
 		"-width", "1.9",
 		"-depth", "1.25",
@@ -234,7 +234,7 @@ func TestMeshForgeHearthCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshforgehearth" || doc.Output != outMedieval ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outMedieval ||
 		doc.Style != "medieval" || !doc.Lit || !doc.Bellows ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 7 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -260,7 +260,7 @@ func TestMeshForgeHearthCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshforgehearth",
+		"gen", "mesh", "forgehearth",
 		"-style", "portable",
 		"-bellows=false",
 		"-lit=false",
@@ -281,14 +281,14 @@ func TestMeshForgeHearthCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshforgehearth"},
-		{"meshforgehearth", "extra.glb", "-o", outPath},
-		{"meshforgehearth", "-style", "unknown", "-o", outPath},
-		{"meshforgehearth", "-width", "0", "-o", outPath},
-		{"meshforgehearth", "-width", "12", "-o", outPath},
-		{"meshforgehearth", "-depth", "0.1", "-o", outPath},
-		{"meshforgehearth", "-height", "0.5", "-o", outPath},
-		{"meshforgehearth", "-height", "20", "-o", outPath},
+		{"gen", "mesh", "forgehearth"},
+		{"gen", "mesh", "forgehearth", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "forgehearth", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "forgehearth", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "forgehearth", "-width", "12", "-o", outPath},
+		{"gen", "mesh", "forgehearth", "-depth", "0.1", "-o", outPath},
+		{"gen", "mesh", "forgehearth", "-height", "0.5", "-o", outPath},
+		{"gen", "mesh", "forgehearth", "-height", "20", "-o", outPath},
 	}
 
 	for _, args := range cases {

@@ -35,7 +35,7 @@ func TestMeshSkeeAllPresetsAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshskee",
+				"gen", "mesh", "skee",
 				"-preset", tc.name,
 				"-seed", "42",
 				"-json",
@@ -49,7 +49,7 @@ func TestMeshSkeeAllPresetsAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshskee" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected result header: %+v", doc)
 			}
 			if doc.Preset != tc.name || doc.Lanes != tc.wantLanes || doc.Theme != tc.wantTheme {
@@ -141,7 +141,7 @@ func TestMeshSkeeFlagsAndThemes(t *testing.T) {
 	outPlain := filepath.Join(dir, "custom.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshskee",
+		"gen", "mesh", "skee",
 		"-preset", "classic",
 		"-theme", "neon",
 		"-scale", "1.5",
@@ -268,17 +268,17 @@ func TestMeshSkeeCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshskee"},
-		{"meshskee", "extra.glb", "-out", outPath},
-		{"meshskee", "-preset", "unknown", "-out", outPath},
-		{"meshskee", "-theme", "unknown", "-out", outPath},
-		{"meshskee", "-scale", "0", "-out", outPath},
-		{"meshskee", "-scale", "-1", "-out", outPath},
-		{"meshskee", "-scale", "25", "-out", outPath},
-		{"meshskee", "-length", "0.5", "-out", outPath},
-		{"meshskee", "-length", "10.0", "-out", outPath},
-		{"meshskee", "-balls", "-1", "-out", outPath},
-		{"meshskee", "-balls", "10", "-out", outPath},
+		{"gen", "mesh", "skee"},
+		{"gen", "mesh", "skee", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "skee", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "skee", "-theme", "unknown", "-out", outPath},
+		{"gen", "mesh", "skee", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "skee", "-scale", "-1", "-out", outPath},
+		{"gen", "mesh", "skee", "-scale", "25", "-out", outPath},
+		{"gen", "mesh", "skee", "-length", "0.5", "-out", outPath},
+		{"gen", "mesh", "skee", "-length", "10.0", "-out", outPath},
+		{"gen", "mesh", "skee", "-balls", "-1", "-out", outPath},
+		{"gen", "mesh", "skee", "-balls", "10", "-out", outPath},
 	}
 
 	for _, args := range cases {

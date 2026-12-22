@@ -170,7 +170,7 @@ func TestMeshSniperNestDeterminism(t *testing.T) {
 
 	argsFor := func(out string) []string {
 		return []string{
-			"meshsnipernest",
+			"gen", "mesh", "snipernest",
 			"-style", "desert",
 			"-width", "3.2",
 			"-depth", "3.6",
@@ -212,7 +212,7 @@ func TestMeshSniperNestCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshsnipernest",
+		"gen", "mesh", "snipernest",
 		"-style", "urban",
 		"-width", "2.8",
 		"-depth", "3.2",
@@ -231,7 +231,7 @@ func TestMeshSniperNestCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshsnipernest" || doc.Output != outUrban ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outUrban ||
 		doc.Style != "urban" || doc.Material != "winter" || !doc.CamoNet || !doc.Props ||
 		doc.Submeshes < 10 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -257,7 +257,7 @@ func TestMeshSniperNestCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshsnipernest",
+		"gen", "mesh", "snipernest",
 		"-style", "forest",
 		"-camo-net=false",
 		"-props=true",
@@ -277,7 +277,7 @@ func TestMeshSniperNestCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshsnipernest",
+		"gen", "mesh", "snipernest",
 		"-style", "desert",
 		"-out", outDesert,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -297,16 +297,16 @@ func TestMeshSniperNestCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshsnipernest"},
-		{"meshsnipernest", "extra.glb", "-out", outPath},
-		{"meshsnipernest", "-style", "jungle", "-out", outPath},
-		{"meshsnipernest", "-material", "neon", "-out", outPath},
-		{"meshsnipernest", "-width", "0.5", "-out", outPath},
-		{"meshsnipernest", "-width", "12.0", "-out", outPath},
-		{"meshsnipernest", "-depth", "1.0", "-out", outPath},
-		{"meshsnipernest", "-depth", "15.0", "-out", outPath},
-		{"meshsnipernest", "-height", "0.4", "-out", outPath},
-		{"meshsnipernest", "-height", "12.0", "-out", outPath},
+		{"gen", "mesh", "snipernest"},
+		{"gen", "mesh", "snipernest", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "snipernest", "-style", "jungle", "-out", outPath},
+		{"gen", "mesh", "snipernest", "-material", "neon", "-out", outPath},
+		{"gen", "mesh", "snipernest", "-width", "0.5", "-out", outPath},
+		{"gen", "mesh", "snipernest", "-width", "12.0", "-out", outPath},
+		{"gen", "mesh", "snipernest", "-depth", "1.0", "-out", outPath},
+		{"gen", "mesh", "snipernest", "-depth", "15.0", "-out", outPath},
+		{"gen", "mesh", "snipernest", "-height", "0.4", "-out", outPath},
+		{"gen", "mesh", "snipernest", "-height", "12.0", "-out", outPath},
 	}
 
 	for _, args := range cases {

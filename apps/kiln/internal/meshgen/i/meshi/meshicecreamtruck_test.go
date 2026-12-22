@@ -31,7 +31,7 @@ func TestMeshIceCreamTruckAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshicecreamtruck",
+				"gen", "mesh", "icecreamtruck",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -45,7 +45,7 @@ func TestMeshIceCreamTruckAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshicecreamtruck" || doc.Output != outPath || doc.Style != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Style != tc.name {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if !doc.Open || !doc.Lit || !doc.HasEmissive {
@@ -131,7 +131,7 @@ func TestMeshIceCreamTruckFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshicecreamtruck",
+			"gen", "mesh", "icecreamtruck",
 			"-style", "retro",
 			"-width", "2.3",
 			"-depth", "5.8",
@@ -190,12 +190,12 @@ func TestMeshIceCreamTruckCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshicecreamtruck"},
-		{"meshicecreamtruck", "extra.glb", "-o", outPath},
-		{"meshicecreamtruck", "-style", "unknown", "-o", outPath},
-		{"meshicecreamtruck", "-width", "-1", "-o", outPath},
-		{"meshicecreamtruck", "-depth", "-2", "-o", outPath},
-		{"meshicecreamtruck", "-height", "-3", "-o", outPath},
+		{"gen", "mesh", "icecreamtruck"},
+		{"gen", "mesh", "icecreamtruck", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "icecreamtruck", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "icecreamtruck", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "icecreamtruck", "-depth", "-2", "-o", outPath},
+		{"gen", "mesh", "icecreamtruck", "-height", "-3", "-o", outPath},
 	}
 
 	for _, args := range cases {

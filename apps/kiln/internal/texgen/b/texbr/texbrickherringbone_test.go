@@ -21,7 +21,7 @@ func TestTexBrickHerringboneAllStylesAndMaps(t *testing.T) {
 			outDir := filepath.Join(dir, style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texbrickherringbone",
+				"gen", "tex", "brickherringbone",
 				"-out", outDir,
 				"-style", style,
 				"-size", "64",
@@ -38,7 +38,7 @@ func TestTexBrickHerringboneAllStylesAndMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texbrickherringbone" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected envelope: %+v", doc)
 			}
 			if doc.OutDir != outDir || doc.Style != style || doc.Size != 64 || doc.Repeat != 4 || doc.Seed != 101 {
@@ -113,7 +113,7 @@ func TestTexBrickHerringboneTextOutput(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "redclay_txt")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texbrickherringbone",
+		"gen", "tex", "brickherringbone",
 		"-out", outDir,
 		"-style", "redclay",
 		"-size", "32",
@@ -146,7 +146,7 @@ func TestTexBrickHerringboneDeterministicAndSeamless(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"texbrickherringbone",
+			"gen", "tex", "brickherringbone",
 			"-out", tc.out,
 			"-style", "charcoal",
 			"-size", "64",
@@ -286,17 +286,17 @@ func TestTexBrickHerringboneWearAndTintVariations(t *testing.T) {
 func TestTexBrickHerringboneCLIValidation(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "invalid")
 	cases := [][]string{
-		{"texbrickherringbone"},
-		{"texbrickherringbone", "extra-arg", "-out", outDir},
-		{"texbrickherringbone", "-out", outDir, "-style", "unknown"},
-		{"texbrickherringbone", "-out", outDir, "-size", "8"},
-		{"texbrickherringbone", "-out", outDir, "-size", "8192"},
-		{"texbrickherringbone", "-out", outDir, "-repeat", "0"},
-		{"texbrickherringbone", "-out", outDir, "-repeat", "32"},
-		{"texbrickherringbone", "-out", outDir, "-wear", "-0.1"},
-		{"texbrickherringbone", "-out", outDir, "-wear", "1.5"},
-		{"texbrickherringbone", "-out", outDir, "-tint", "not-hex"},
-		{"texbrickherringbone", "-out", outDir, "-tint", "#12345"},
+		{"gen", "tex", "brickherringbone"},
+		{"gen", "tex", "brickherringbone", "extra-arg", "-out", outDir},
+		{"gen", "tex", "brickherringbone", "-out", outDir, "-style", "unknown"},
+		{"gen", "tex", "brickherringbone", "-out", outDir, "-size", "8"},
+		{"gen", "tex", "brickherringbone", "-out", outDir, "-size", "8192"},
+		{"gen", "tex", "brickherringbone", "-out", outDir, "-repeat", "0"},
+		{"gen", "tex", "brickherringbone", "-out", outDir, "-repeat", "32"},
+		{"gen", "tex", "brickherringbone", "-out", outDir, "-wear", "-0.1"},
+		{"gen", "tex", "brickherringbone", "-out", outDir, "-wear", "1.5"},
+		{"gen", "tex", "brickherringbone", "-out", outDir, "-tint", "not-hex"},
+		{"gen", "tex", "brickherringbone", "-out", outDir, "-tint", "#12345"},
 	}
 
 	for _, args := range cases {

@@ -18,7 +18,7 @@ func TestTexCeramicCLIJSONAndMultiMaps(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texceramic",
+		"gen", "tex", "ceramic",
 		"-width", "64",
 		"-height", "64",
 		"-style", "azulejo",
@@ -45,7 +45,7 @@ func TestTexCeramicCLIJSONAndMultiMaps(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 	}
-	if doc.Command != "texceramic" || doc.Style != "azulejo" || doc.Mode != "albedo" {
+	if doc.Command != "gen" || doc.Style != "azulejo" || doc.Mode != "albedo" {
 		t.Fatalf("unexpected json report: %+v", doc)
 	}
 	if doc.Width != 64 || doc.Height != 64 || doc.Seed != 9 {
@@ -67,7 +67,7 @@ func TestTexCeramicCLIModesAndValidation(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texceramic",
+		"gen", "tex", "ceramic",
 		"-width", "32",
 		"-height", "32",
 		"-style", "scallop",
@@ -84,35 +84,35 @@ func TestTexCeramicCLIModesAndValidation(t *testing.T) {
 	// Missing -o
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"texceramic"}, nil, &stdout, &stderr); code == 0 {
+	if code := Run([]string{"gen", "tex", "ceramic"}, nil, &stdout, &stderr); code == 0 {
 		t.Fatalf("expected failure when -o is missing")
 	}
 
 	// Invalid -width
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"texceramic", "-width", "0", "-o", outPath}, nil, &stdout, &stderr); code == 0 {
+	if code := Run([]string{"gen", "tex", "ceramic", "-width", "0", "-o", outPath}, nil, &stdout, &stderr); code == 0 {
 		t.Fatalf("expected failure when -width is 0")
 	}
 
 	// Invalid -style
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"texceramic", "-style", "unknown", "-o", outPath}, nil, &stdout, &stderr); code == 0 {
+	if code := Run([]string{"gen", "tex", "ceramic", "-style", "unknown", "-o", outPath}, nil, &stdout, &stderr); code == 0 {
 		t.Fatalf("expected failure for unknown -style")
 	}
 
 	// Invalid -grout
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"texceramic", "-grout", "0.5", "-o", outPath}, nil, &stdout, &stderr); code == 0 {
+	if code := Run([]string{"gen", "tex", "ceramic", "-grout", "0.5", "-o", outPath}, nil, &stdout, &stderr); code == 0 {
 		t.Fatalf("expected failure for out-of-range -grout")
 	}
 
 	// Unexpected positional argument
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"texceramic", "-o", outPath, "extra"}, nil, &stdout, &stderr); code == 0 {
+	if code := Run([]string{"gen", "tex", "ceramic", "-o", outPath, "extra"}, nil, &stdout, &stderr); code == 0 {
 		t.Fatalf("expected failure for positional args")
 	}
 }

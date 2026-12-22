@@ -19,7 +19,7 @@ func TestMeshAltarCLIJSON(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"meshaltar", "-style", "temple", "-seed", "19", "-o", out, "-json",
+		"gen", "mesh", "altar", "-style", "temple", "-seed", "19", "-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("Run exit=%d, stderr=%s", code, stderr.String())
@@ -29,7 +29,7 @@ func TestMeshAltarCLIJSON(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal JSON: %v\nstdout=%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshaltar" || doc.File != out || doc.Bytes <= 0 {
+	if !doc.OK || doc.Command != "gen" || doc.File != out || doc.Bytes <= 0 {
 		t.Fatalf("unexpected maltResult: %+v", doc)
 	}
 	if doc.Style != authorcore.MeshAltarTemple || doc.Seed != 19 {
@@ -60,7 +60,7 @@ func TestMeshAltarCLIAllStyles(t *testing.T) {
 		out := filepath.Join(dir, string(style)+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshaltar", "-style", string(style), "-seed", "5", "-o", out,
+			"gen", "mesh", "altar", "-style", string(style), "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("meshaltar -style %s: exit=%d stderr=%s", style, code, stderr.String())
@@ -81,7 +81,7 @@ func TestMeshAltarCLITogglesAndColors(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"meshaltar",
+		"gen", "mesh", "altar",
 		"-style", "enchant",
 		"-width", "2.2",
 		"-depth", "1.1",
@@ -118,14 +118,14 @@ func TestMeshAltarCLIValidation(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "out.glb")
 	cases := [][]string{
-		{"meshaltar"},
-		{"meshaltar", "-o", filepath.Join(dir, "bad.obj")},
-		{"meshaltar", "-style", "unknown", "-o", out},
-		{"meshaltar", "-width", "-1", "-o", out},
-		{"meshaltar", "-depth", "0", "-o", out},
-		{"meshaltar", "-height", "-0.5", "-o", out},
-		{"meshaltar", "-stone-color", "zzzzzz", "-o", out},
-		{"meshaltar", "-o", out, "extra-arg"},
+		{"gen", "mesh", "altar"},
+		{"gen", "mesh", "altar", "-o", filepath.Join(dir, "bad.obj")},
+		{"gen", "mesh", "altar", "-style", "unknown", "-o", out},
+		{"gen", "mesh", "altar", "-width", "-1", "-o", out},
+		{"gen", "mesh", "altar", "-depth", "0", "-o", out},
+		{"gen", "mesh", "altar", "-height", "-0.5", "-o", out},
+		{"gen", "mesh", "altar", "-stone-color", "zzzzzz", "-o", out},
+		{"gen", "mesh", "altar", "-o", out, "extra-arg"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer

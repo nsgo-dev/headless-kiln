@@ -187,7 +187,7 @@ func TestMeshPagodaLanternCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshpagodalantern",
+		"gen", "mesh", "pagodalantern",
 		"-preset", "kasuga",
 		"-scale", "1.5",
 		"-lit=true",
@@ -204,7 +204,7 @@ func TestMeshPagodaLanternCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshpagodalantern" || doc.Output != outKasuga ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outKasuga ||
 		doc.Preset != "kasuga" || doc.Finish != "sandstone" || !doc.Lit || !doc.Moss ||
 		doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -230,7 +230,7 @@ func TestMeshPagodaLanternCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshpagodalantern",
+		"gen", "mesh", "pagodalantern",
 		"-preset", "pagoda",
 		"-tiers", "3",
 		"-out", outPagoda,
@@ -249,14 +249,14 @@ func TestMeshPagodaLanternCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshpagodalantern"},
-		{"meshpagodalantern", "extra.glb", "-out", outPath},
-		{"meshpagodalantern", "-preset", "unknown", "-out", outPath},
-		{"meshpagodalantern", "-scale", "0", "-out", outPath},
-		{"meshpagodalantern", "-scale", "-1", "-out", outPath},
-		{"meshpagodalantern", "-tiers", "0", "-out", outPath},
-		{"meshpagodalantern", "-tiers", "4", "-out", outPath},
-		{"meshpagodalantern", "-finish", "marble", "-out", outPath},
+		{"gen", "mesh", "pagodalantern"},
+		{"gen", "mesh", "pagodalantern", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "pagodalantern", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "pagodalantern", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "pagodalantern", "-scale", "-1", "-out", outPath},
+		{"gen", "mesh", "pagodalantern", "-tiers", "0", "-out", outPath},
+		{"gen", "mesh", "pagodalantern", "-tiers", "4", "-out", outPath},
+		{"gen", "mesh", "pagodalantern", "-finish", "marble", "-out", outPath},
 	}
 
 	for _, args := range cases {

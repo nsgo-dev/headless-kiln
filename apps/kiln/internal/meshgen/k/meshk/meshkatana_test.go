@@ -21,7 +21,7 @@ func TestMeshKatanaPresetsAndValidity(t *testing.T) {
 		outPath := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshkatana",
+			"gen", "mesh", "katana",
 			"-preset", preset,
 			"-seed", "42",
 			"-json",
@@ -35,7 +35,7 @@ func TestMeshKatanaPresetsAndValidity(t *testing.T) {
 		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 			t.Fatalf("preset %s: unmarshal json: %v\n%s", preset, err, stdout.String())
 		}
-		if !doc.OK || doc.Command != "meshkatana" || doc.Output != outPath || doc.Preset != preset {
+		if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Preset != preset {
 			t.Fatalf("preset %s: unexpected header doc=%+v", preset, doc)
 		}
 		if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 4 || doc.Bytes <= 0 {
@@ -131,7 +131,7 @@ func TestMeshKatanaFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshkatana", "-preset", "katana", "-tsuba", "floral", "-wrap", "crimson",
+			"gen", "mesh", "katana", "-preset", "katana", "-tsuba", "floral", "-wrap", "crimson",
 			"-curve", "1.4", "-scale", "1.2", "-stand", "-seed", "99", "-out", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("determinism run failed: %d stderr=%s", code, stderr.String())
@@ -210,7 +210,7 @@ func TestMeshKatanaFlagsAndDeterminism(t *testing.T) {
 	// Plain text CLI output check.
 	plainOut := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshkatana", "-preset", "tanto", "-saya=true", "-out", plainOut}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "katana", "-preset", "tanto", "-saya=true", "-out", plainOut}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("plain run exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), plainOut) || !strings.Contains(stdout.String(), "preset=tanto") {
@@ -223,15 +223,15 @@ func TestMeshKatanaCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshkatana"},
-		{"meshkatana", "extra.glb", "-out", outPath},
-		{"meshkatana", "-preset", "lightsaber", "-out", outPath},
-		{"meshkatana", "-scale", "0", "-out", outPath},
-		{"meshkatana", "-scale", "-1.5", "-out", outPath},
-		{"meshkatana", "-curve", "-0.1", "-out", outPath},
-		{"meshkatana", "-curve", "2.5", "-out", outPath},
-		{"meshkatana", "-tsuba", "spiked", "-out", outPath},
-		{"meshkatana", "-wrap", "neonpink", "-out", outPath},
+		{"gen", "mesh", "katana"},
+		{"gen", "mesh", "katana", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "katana", "-preset", "lightsaber", "-out", outPath},
+		{"gen", "mesh", "katana", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "katana", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "katana", "-curve", "-0.1", "-out", outPath},
+		{"gen", "mesh", "katana", "-curve", "2.5", "-out", outPath},
+		{"gen", "mesh", "katana", "-tsuba", "spiked", "-out", outPath},
+		{"gen", "mesh", "katana", "-wrap", "neonpink", "-out", outPath},
 	}
 
 	for _, args := range cases {

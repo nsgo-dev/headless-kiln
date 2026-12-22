@@ -61,7 +61,7 @@ func TestTexCopperPatinaCLIJSONAndAllStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "copper_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texcopperpatina",
+				"gen", "tex", "copperpatina",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -99,7 +99,7 @@ func TestTexCopperPatinaCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texcopperpatina" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Size != 64 || doc.Style != style || doc.Repeat != 2 || doc.Tint != "verdigris" || doc.Seed != 101 {
@@ -304,7 +304,7 @@ func TestTexCopperPatinaOutputPathModesAndTextOutput(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texcopperpatina",
+		"gen", "tex", "copperpatina",
 		"-out", outDir,
 		"-style", "riveted",
 		"-size", "32",
@@ -329,7 +329,7 @@ func TestTexCopperPatinaOutputPathModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texcopperpatina",
+		"gen", "tex", "copperpatina",
 		"-out", pngPath,
 		"-style", "statue",
 		"-size", "32",
@@ -352,16 +352,16 @@ func TestTexCopperPatinaCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"texcopperpatina", "-json"}, ExitUsage},
-		{"positional-arg", []string{"texcopperpatina", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"texcopperpatina", "-out", out, "-style", "brick", "-json"}, ExitUsage},
-		{"bad-tint", []string{"texcopperpatina", "-out", out, "-tint", "neon", "-json"}, ExitUsage},
-		{"small-size", []string{"texcopperpatina", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"texcopperpatina", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"small-repeat", []string{"texcopperpatina", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"texcopperpatina", "-out", out, "-repeat", "64", "-json"}, ExitUsage},
-		{"negative-wear", []string{"texcopperpatina", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"texcopperpatina", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "copperpatina", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "copperpatina", "-out", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "copperpatina", "-out", out, "-style", "brick", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "copperpatina", "-out", out, "-tint", "neon", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "copperpatina", "-out", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "copperpatina", "-out", out, "-size", "8192", "-json"}, ExitUsage},
+		{"small-repeat", []string{"gen", "tex", "copperpatina", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "copperpatina", "-out", out, "-repeat", "64", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "copperpatina", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "copperpatina", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -379,7 +379,7 @@ func TestTexCopperPatinaCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texcopperpatina" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

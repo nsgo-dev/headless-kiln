@@ -85,7 +85,7 @@ func TestMeshCatapultSiegeAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshcatapultsiege",
+				"gen", "mesh", "catapultsiege",
 				"-style", tc.name,
 				"-arm", "0.35",
 				"-lit=true",
@@ -101,7 +101,7 @@ func TestMeshCatapultSiegeAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshcatapultsiege" || doc.Output != outPath || doc.Submeshes < tc.minSubmeshes {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Submeshes < tc.minSubmeshes {
 				t.Fatalf("unexpected CLI JSON result: %+v", doc)
 			}
 
@@ -126,7 +126,7 @@ func TestMeshCatapultSiegeFlagsArmLitAndDeterminism(t *testing.T) {
 	outB := filepath.Join(dir, "det_b.glb")
 
 	args := []string{
-		"meshcatapultsiege",
+		"gen", "mesh", "catapultsiege",
 		"-style", "firepot",
 		"-width", "2.8",
 		"-depth", "4.2",
@@ -244,16 +244,16 @@ func TestMeshCatapultSiegeCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcatapultsiege"},
-		{"meshcatapultsiege", "extra.glb", "-o", outPath},
-		{"meshcatapultsiege", "-o", filepath.Join(dir, "out.obj")},
-		{"meshcatapultsiege", "-style", "trebuchet", "-o", outPath},
-		{"meshcatapultsiege", "-width", "0", "-o", outPath},
-		{"meshcatapultsiege", "-width", "-2", "-o", outPath},
-		{"meshcatapultsiege", "-depth", "0", "-o", outPath},
-		{"meshcatapultsiege", "-height", "-1", "-o", outPath},
-		{"meshcatapultsiege", "-arm", "-0.1", "-o", outPath},
-		{"meshcatapultsiege", "-arm", "1.1", "-o", outPath},
+		{"gen", "mesh", "catapultsiege"},
+		{"gen", "mesh", "catapultsiege", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "catapultsiege", "-o", filepath.Join(dir, "out.obj")},
+		{"gen", "mesh", "catapultsiege", "-style", "trebuchet", "-o", outPath},
+		{"gen", "mesh", "catapultsiege", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "catapultsiege", "-width", "-2", "-o", outPath},
+		{"gen", "mesh", "catapultsiege", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "catapultsiege", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "catapultsiege", "-arm", "-0.1", "-o", outPath},
+		{"gen", "mesh", "catapultsiege", "-arm", "1.1", "-o", outPath},
 	}
 
 	for _, args := range cases {

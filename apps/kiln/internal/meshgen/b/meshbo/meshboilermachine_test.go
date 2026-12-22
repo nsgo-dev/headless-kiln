@@ -21,7 +21,7 @@ func TestMeshBoilerMachineAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshboilermachine",
+				"gen", "mesh", "boilermachine",
 				"-style", style,
 				"-valves", "4",
 				"-lit=true",
@@ -36,7 +36,7 @@ func TestMeshBoilerMachineAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshboilermachine" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != style || doc.Valves != 4 || !doc.Lit ||
 				doc.Submeshes != 8 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 				t.Fatalf("unexpected doc for %s: %+v", style, doc)
@@ -128,7 +128,7 @@ func TestMeshBoilerMachineVariationsAndDeterminism(t *testing.T) {
 	// Determinism: identical flags and seed produce byte-identical GLBs.
 	outA := filepath.Join(dir, "det_a.glb")
 	outB := filepath.Join(dir, "det_b.glb")
-	argsBase := []string{"meshboilermachine", "-style", "steampunk", "-valves", "5", "-lit=true", "-seed", "99"}
+	argsBase := []string{"gen", "mesh", "boilermachine", "-style", "steampunk", "-valves", "5", "-lit=true", "-seed", "99"}
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		args := append(append([]string{}, argsBase...), "-o", out)
@@ -213,7 +213,7 @@ func TestMeshBoilerMachineVariationsAndDeterminism(t *testing.T) {
 	outPlain := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshboilermachine",
+		"gen", "mesh", "boilermachine",
 		"-style", "vertical",
 		"-valves", "2",
 		"-o", outPlain,
@@ -231,14 +231,14 @@ func TestMeshBoilerMachineCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshboilermachine"},
-		{"meshboilermachine", "extra.glb", "-o", outPath},
-		{"meshboilermachine", "-style", "nuclear", "-o", outPath},
-		{"meshboilermachine", "-width", "-1", "-o", outPath},
-		{"meshboilermachine", "-depth", "-0.5", "-o", outPath},
-		{"meshboilermachine", "-height", "-2", "-o", outPath},
-		{"meshboilermachine", "-valves", "-1", "-o", outPath},
-		{"meshboilermachine", "-valves", "9", "-o", outPath},
+		{"gen", "mesh", "boilermachine"},
+		{"gen", "mesh", "boilermachine", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "boilermachine", "-style", "nuclear", "-o", outPath},
+		{"gen", "mesh", "boilermachine", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "boilermachine", "-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "boilermachine", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "boilermachine", "-valves", "-1", "-o", outPath},
+		{"gen", "mesh", "boilermachine", "-valves", "9", "-o", outPath},
 	}
 
 	for _, args := range cases {

@@ -28,7 +28,7 @@ func TestMeshSeawallAllStylesJSON(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshseawall",
+				"gen", "mesh", "seawall",
 				"-o", outPath,
 				"-style", tc.name,
 				"-width", "10",
@@ -66,7 +66,7 @@ func TestMeshSeawallAllStylesJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshseawall" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != tc.name {
@@ -227,7 +227,7 @@ func TestMeshSeawallUsageErrorsAndPlainText(t *testing.T) {
 	goodOut := filepath.Join(dir, "plain.glb")
 
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"meshseawall", "-o", goodOut, "-style", "quay"}, nil, &stdout, &stderr)
+	code := Run([]string{"gen", "mesh", "seawall", "-o", goodOut, "-style", "quay"}, nil, &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("plain run exit %d, stderr=%s", code, stderr.String())
 	}
@@ -236,13 +236,13 @@ func TestMeshSeawallUsageErrorsAndPlainText(t *testing.T) {
 	}
 
 	badCases := [][]string{
-		{"meshseawall"},
-		{"meshseawall", "-o", goodOut, "extra"},
-		{"meshseawall", "-o", goodOut, "-style", "invalid"},
-		{"meshseawall", "-o", goodOut, "-width", "0.5"},
-		{"meshseawall", "-o", goodOut, "-depth", "100"},
-		{"meshseawall", "-o", goodOut, "-height", "0.2"},
-		{"meshseawall", "-o", goodOut, "-armor", "-1"},
+		{"gen", "mesh", "seawall"},
+		{"gen", "mesh", "seawall", "-o", goodOut, "extra"},
+		{"gen", "mesh", "seawall", "-o", goodOut, "-style", "invalid"},
+		{"gen", "mesh", "seawall", "-o", goodOut, "-width", "0.5"},
+		{"gen", "mesh", "seawall", "-o", goodOut, "-depth", "100"},
+		{"gen", "mesh", "seawall", "-o", goodOut, "-height", "0.2"},
+		{"gen", "mesh", "seawall", "-o", goodOut, "-armor", "-1"},
 	}
 	for _, args := range badCases {
 		stdout.Reset()

@@ -31,7 +31,7 @@ func TestMeshRowboatCraftAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshrowboatcraft",
+				"gen", "mesh", "rowboatcraft",
 				"-style", tc.name,
 				"-json",
 				"-o", outPath,
@@ -43,7 +43,7 @@ func TestMeshRowboatCraftAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshrowboatcraft" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected envelope: %+v", doc)
 			}
 			if doc.Style != tc.name || !doc.Oars {
@@ -155,7 +155,7 @@ func TestMeshRowboatCraftOarsToggleAndCustomDimensions(t *testing.T) {
 	outPath := filepath.Join(dir, "custom.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshrowboatcraft",
+		"gen", "mesh", "rowboatcraft",
 		"-style", "skiff",
 		"-width", "1.80",
 		"-depth", "4.40",
@@ -232,7 +232,7 @@ func TestMeshRowboatCraftDeterminism(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshrowboatcraft",
+			"gen", "mesh", "rowboatcraft",
 			"-style", "dinghy",
 			"-seed", tc.seed,
 			"-o", tc.out,
@@ -269,12 +269,12 @@ func TestMeshRowboatCraftValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"meshrowboatcraft"}},
-		{"bad_style", []string{"meshrowboatcraft", "-o", out, "-style", "galleon"}},
-		{"bad_width", []string{"meshrowboatcraft", "-o", out, "-width", "-1"}},
-		{"bad_depth", []string{"meshrowboatcraft", "-o", out, "-depth", "999"}},
-		{"bad_height", []string{"meshrowboatcraft", "-o", out, "-height", "0.01"}},
-		{"positional_arg", []string{"meshrowboatcraft", "-o", out, "extra"}},
+		{"missing_out", []string{"gen", "mesh", "rowboatcraft"}},
+		{"bad_style", []string{"gen", "mesh", "rowboatcraft", "-o", out, "-style", "galleon"}},
+		{"bad_width", []string{"gen", "mesh", "rowboatcraft", "-o", out, "-width", "-1"}},
+		{"bad_depth", []string{"gen", "mesh", "rowboatcraft", "-o", out, "-depth", "999"}},
+		{"bad_height", []string{"gen", "mesh", "rowboatcraft", "-o", out, "-height", "0.01"}},
+		{"positional_arg", []string{"gen", "mesh", "rowboatcraft", "-o", out, "extra"}},
 	}
 
 	for _, tc := range cases {

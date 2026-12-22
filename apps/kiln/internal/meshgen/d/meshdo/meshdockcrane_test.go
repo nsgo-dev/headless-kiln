@@ -172,7 +172,7 @@ func TestMeshDockCraneCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshdockcrane",
+		"gen", "mesh", "dockcrane",
 		"-style", "gantry",
 		"-boom-angle", "12",
 		"-trolley", "0.75",
@@ -190,7 +190,7 @@ func TestMeshDockCraneCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshdockcrane" || doc.Output != outGantry ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outGantry ||
 		doc.Style != "gantry" || !doc.HasEmissive || doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 7 {
 		t.Fatalf("unexpected json report: %+v", doc)
 	}
@@ -215,7 +215,7 @@ func TestMeshDockCraneCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshdockcrane",
+		"gen", "mesh", "dockcrane",
 		"-style", "treadwheel",
 		"-height", "12",
 		"-o", outTread,
@@ -232,18 +232,18 @@ func TestMeshDockCraneCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshdockcrane"},
-		{"meshdockcrane", "extra.glb", "-o", outPath},
-		{"meshdockcrane", "-style", "unknown", "-o", outPath},
-		{"meshdockcrane", "-width", "-1", "-o", outPath},
-		{"meshdockcrane", "-depth", "-2", "-o", outPath},
-		{"meshdockcrane", "-height", "-3", "-o", outPath},
-		{"meshdockcrane", "-boom-angle", "85", "-o", outPath},
-		{"meshdockcrane", "-boom-angle", "-20", "-o", outPath},
-		{"meshdockcrane", "-trolley", "0.05", "-o", outPath},
-		{"meshdockcrane", "-trolley", "1.2", "-o", outPath},
-		{"meshdockcrane", "-hoist", "0.05", "-o", outPath},
-		{"meshdockcrane", "-hoist", "0.95", "-o", outPath},
+		{"gen", "mesh", "dockcrane"},
+		{"gen", "mesh", "dockcrane", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "dockcrane", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "dockcrane", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "dockcrane", "-depth", "-2", "-o", outPath},
+		{"gen", "mesh", "dockcrane", "-height", "-3", "-o", outPath},
+		{"gen", "mesh", "dockcrane", "-boom-angle", "85", "-o", outPath},
+		{"gen", "mesh", "dockcrane", "-boom-angle", "-20", "-o", outPath},
+		{"gen", "mesh", "dockcrane", "-trolley", "0.05", "-o", outPath},
+		{"gen", "mesh", "dockcrane", "-trolley", "1.2", "-o", outPath},
+		{"gen", "mesh", "dockcrane", "-hoist", "0.05", "-o", outPath},
+		{"gen", "mesh", "dockcrane", "-hoist", "0.95", "-o", outPath},
 	}
 
 	for _, args := range cases {

@@ -33,7 +33,7 @@ func TestMeshMedkitPresetsAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshmedkit",
+				"gen", "mesh", "medkit",
 				"-preset", tc.name,
 				"-json",
 				"-out", outPath,
@@ -46,7 +46,7 @@ func TestMeshMedkitPresetsAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshmedkit" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected result header: %+v", doc)
 			}
 			if doc.Preset != tc.name || doc.Color != tc.defaultColor || doc.Open != tc.defaultOpen {
@@ -130,7 +130,7 @@ func TestMeshMedkitFlagsEmblemsColorsAndScale(t *testing.T) {
 		outPath := filepath.Join(dir, "emb_"+emb+".glb")
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshmedkit",
+			"gen", "mesh", "medkit",
 			"-preset", "classic",
 			"-open",
 			"-emblem", emb,
@@ -157,7 +157,7 @@ func TestMeshMedkitFlagsEmblemsColorsAndScale(t *testing.T) {
 	outBase := filepath.Join(dir, "scale1.glb")
 	outScaled := filepath.Join(dir, "scale25.glb")
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshmedkit", "-preset", "open", "-open=false", "-scale", "1.0", "-json", "-out", outBase}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "medkit", "-preset", "open", "-open=false", "-scale", "1.0", "-json", "-out", outBase}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("scale1 failed: %s", stderr.String())
 	}
 	var docBase mmdkResult
@@ -170,7 +170,7 @@ func TestMeshMedkitFlagsEmblemsColorsAndScale(t *testing.T) {
 
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"meshmedkit", "-preset", "open", "-open=false", "-scale", "2.5", "-json", "-out", outScaled}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "medkit", "-preset", "open", "-open=false", "-scale", "2.5", "-json", "-out", outScaled}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("scale25 failed: %s", stderr.String())
 	}
 	var docScaled mmdkResult
@@ -186,7 +186,7 @@ func TestMeshMedkitFlagsEmblemsColorsAndScale(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshmedkit",
+		"gen", "mesh", "medkit",
 		"-preset", "military",
 		"-open",
 		"-color", "scifi",
@@ -209,7 +209,7 @@ func TestMeshMedkitDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshmedkit",
+			"gen", "mesh", "medkit",
 			"-preset", "scifi",
 			"-open",
 			"-emblem", "caduceus",
@@ -241,14 +241,14 @@ func TestMeshMedkitUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -out", []string{"meshmedkit"}},
-		{"extra positional arg", []string{"meshmedkit", "-out", out, "extra"}},
-		{"bad preset", []string{"meshmedkit", "-preset", "medieval", "-out", out}},
-		{"bad emblem", []string{"meshmedkit", "-emblem", "skull", "-out", out}},
-		{"bad color", []string{"meshmedkit", "-color", "purple", "-out", out}},
-		{"zero scale", []string{"meshmedkit", "-scale", "0", "-out", out}},
-		{"negative scale", []string{"meshmedkit", "-scale", "-1", "-out", out}},
-		{"scale too large", []string{"meshmedkit", "-scale", "25", "-out", out}},
+		{"missing -out", []string{"gen", "mesh", "medkit"}},
+		{"extra positional arg", []string{"gen", "mesh", "medkit", "-out", out, "extra"}},
+		{"bad preset", []string{"gen", "mesh", "medkit", "-preset", "medieval", "-out", out}},
+		{"bad emblem", []string{"gen", "mesh", "medkit", "-emblem", "skull", "-out", out}},
+		{"bad color", []string{"gen", "mesh", "medkit", "-color", "purple", "-out", out}},
+		{"zero scale", []string{"gen", "mesh", "medkit", "-scale", "0", "-out", out}},
+		{"negative scale", []string{"gen", "mesh", "medkit", "-scale", "-1", "-out", out}},
+		{"scale too large", []string{"gen", "mesh", "medkit", "-scale", "25", "-out", out}},
 	}
 
 	for _, tc := range cases {

@@ -19,7 +19,7 @@ func TestMeshTrumpetCLIOperations(t *testing.T) {
 	// JSON run for classic B-flat jazz trumpet.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshtrumpet",
+		"gen", "mesh", "trumpet",
 		"-preset", "jazz",
 		"-scale", "1.1",
 		"-length", "0.50",
@@ -40,7 +40,7 @@ func TestMeshTrumpetCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshtrumpet" || doc.Output != outJazz ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outJazz ||
 		doc.Preset != "jazz" || doc.Valves != 3 || doc.Segments != 24 ||
 		doc.Submeshes != 3 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -66,7 +66,7 @@ func TestMeshTrumpetCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshtrumpet",
+		"gen", "mesh", "trumpet",
 		"-preset", "herald",
 		"-banner=true",
 		"-banner-color", "#9e1b24",
@@ -84,16 +84,16 @@ func TestMeshTrumpetCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshtrumpet"},
-		{"meshtrumpet", "extra.glb", "-o", outPath},
-		{"meshtrumpet", "-preset", "unknown", "-o", outPath},
-		{"meshtrumpet", "-scale", "0", "-o", outPath},
-		{"meshtrumpet", "-length", "-1", "-o", outPath},
-		{"meshtrumpet", "-bell-radius", "0", "-o", outPath},
-		{"meshtrumpet", "-valves", "-1", "-o", outPath},
-		{"meshtrumpet", "-valves", "5", "-o", outPath},
-		{"meshtrumpet", "-segments", "7", "-o", outPath},
-		{"meshtrumpet", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "trumpet"},
+		{"gen", "mesh", "trumpet", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "trumpet", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "trumpet", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "trumpet", "-length", "-1", "-o", outPath},
+		{"gen", "mesh", "trumpet", "-bell-radius", "0", "-o", outPath},
+		{"gen", "mesh", "trumpet", "-valves", "-1", "-o", outPath},
+		{"gen", "mesh", "trumpet", "-valves", "5", "-o", outPath},
+		{"gen", "mesh", "trumpet", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "trumpet", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -105,7 +105,7 @@ func TestMeshTrumpetCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshtrumpet", "-brass-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "trumpet", "-brass-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad brass-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

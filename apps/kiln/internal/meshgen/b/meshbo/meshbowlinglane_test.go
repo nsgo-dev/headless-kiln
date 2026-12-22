@@ -28,7 +28,7 @@ func TestMeshBowlingLaneAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshbowlinglane",
+				"gen", "mesh", "bowlinglane",
 				"-style", tc.name,
 				"-pins", "10",
 				"-balls", "4",
@@ -45,7 +45,7 @@ func TestMeshBowlingLaneAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshbowlinglane" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Pins != 10 || doc.Balls != 4 || !doc.Lit ||
 				doc.Vertices <= 0 || doc.Triangles <= 0 {
 				t.Fatalf("unexpected doc: %+v", doc)
@@ -133,7 +133,7 @@ func TestMeshBowlingLaneVariationsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshbowlinglane", "-style", "retro", "-pins", "10", "-balls", "6", "-seed", "42", "-o", out,
+			"gen", "mesh", "bowlinglane", "-style", "retro", "-pins", "10", "-balls", "6", "-seed", "42", "-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run failed: code=%d stderr=%s", code, stderr.String())
 		}
@@ -255,17 +255,17 @@ func TestMeshBowlingLaneCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshbowlinglane"},
-		{"meshbowlinglane", "extra.glb", "-o", outPath},
-		{"meshbowlinglane", "-style", "unknown", "-o", outPath},
-		{"meshbowlinglane", "-width", "0", "-o", outPath},
-		{"meshbowlinglane", "-width", "-2", "-o", outPath},
-		{"meshbowlinglane", "-depth", "0", "-o", outPath},
-		{"meshbowlinglane", "-height", "-1", "-o", outPath},
-		{"meshbowlinglane", "-pins", "-1", "-o", outPath},
-		{"meshbowlinglane", "-pins", "11", "-o", outPath},
-		{"meshbowlinglane", "-balls", "-1", "-o", outPath},
-		{"meshbowlinglane", "-balls", "9", "-o", outPath},
+		{"gen", "mesh", "bowlinglane"},
+		{"gen", "mesh", "bowlinglane", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "bowlinglane", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "bowlinglane", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "bowlinglane", "-width", "-2", "-o", outPath},
+		{"gen", "mesh", "bowlinglane", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "bowlinglane", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "bowlinglane", "-pins", "-1", "-o", outPath},
+		{"gen", "mesh", "bowlinglane", "-pins", "11", "-o", outPath},
+		{"gen", "mesh", "bowlinglane", "-balls", "-1", "-o", outPath},
+		{"gen", "mesh", "bowlinglane", "-balls", "9", "-o", outPath},
 	}
 
 	for _, args := range cases {

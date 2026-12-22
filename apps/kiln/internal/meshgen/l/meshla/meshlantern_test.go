@@ -18,7 +18,7 @@ func TestMeshLanternCLIJSON(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshlantern",
+		"gen", "mesh", "lantern",
 		"-o", outPath,
 		"-style", "medieval",
 		"-height", "0.55",
@@ -53,7 +53,7 @@ func TestMeshLanternCLIJSON(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshlantern" {
+	if !doc.OK || doc.Command != "gen" {
 		t.Fatalf("unexpected header: %+v", doc)
 	}
 	if doc.Style != "medieval" || math.Abs(doc.Height-0.55) > 1e-3 {
@@ -88,7 +88,7 @@ func TestMeshLanternCLIStylesText(t *testing.T) {
 	// Stone default height (1.4m)
 	stonePath := filepath.Join(dir, "toro.glb")
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"meshlantern", "-o", stonePath, "-style", "stone"}, nil, &stdout, &stderr)
+	code := Run([]string{"gen", "mesh", "lantern", "-o", stonePath, "-style", "stone"}, nil, &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("stone exit %d, stderr=%s", code, stderr.String())
 	}
@@ -100,7 +100,7 @@ func TestMeshLanternCLIStylesText(t *testing.T) {
 	paperPath := filepath.Join(dir, "chochin.glb")
 	stdout.Reset()
 	stderr.Reset()
-	code = Run([]string{"meshlantern", "-o", paperPath, "-style", "paper", "-lit=false", "-handle=false"}, nil, &stdout, &stderr)
+	code = Run([]string{"gen", "mesh", "lantern", "-o", paperPath, "-style", "paper", "-lit=false", "-handle=false"}, nil, &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("paper exit %d, stderr=%s", code, stderr.String())
 	}
@@ -112,7 +112,7 @@ func TestMeshLanternCLIStylesText(t *testing.T) {
 	wallPath := filepath.Join(dir, "wall.glb")
 	stdout.Reset()
 	stderr.Reset()
-	code = Run([]string{"meshlantern", "-o", wallPath, "-style", "wall"}, nil, &stdout, &stderr)
+	code = Run([]string{"gen", "mesh", "lantern", "-o", wallPath, "-style", "wall"}, nil, &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("wall exit %d, stderr=%s", code, stderr.String())
 	}
@@ -130,11 +130,11 @@ func TestMeshLanternCLIErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-o", []string{"meshlantern"}, ExitUsage},
-		{"positional-arg", []string{"meshlantern", "-o", outPath, "extra"}, ExitUsage},
-		{"negative-height", []string{"meshlantern", "-o", outPath, "-height", "-1"}, ExitUsage},
-		{"unknown-style", []string{"meshlantern", "-o", outPath, "-style", "laser"}, ExitFailed},
-		{"bad-color", []string{"meshlantern", "-o", outPath, "-frame-color", "nope"}, ExitFailed},
+		{"missing-o", []string{"gen", "mesh", "lantern"}, ExitUsage},
+		{"positional-arg", []string{"gen", "mesh", "lantern", "-o", outPath, "extra"}, ExitUsage},
+		{"negative-height", []string{"gen", "mesh", "lantern", "-o", outPath, "-height", "-1"}, ExitUsage},
+		{"unknown-style", []string{"gen", "mesh", "lantern", "-o", outPath, "-style", "laser"}, ExitFailed},
+		{"bad-color", []string{"gen", "mesh", "lantern", "-o", outPath, "-frame-color", "nope"}, ExitFailed},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -148,7 +148,7 @@ func TestMeshLanternCLIErrors(t *testing.T) {
 
 	// JSON failure envelope
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"meshlantern", "-o", outPath, "-style", "invalid", "-json"}, nil, &stdout, &stderr)
+	code := Run([]string{"gen", "mesh", "lantern", "-o", outPath, "-style", "invalid", "-json"}, nil, &stdout, &stderr)
 	if code != ExitFailed {
 		t.Fatalf("json failure exit %d, want %d", code, ExitFailed)
 	}
@@ -160,7 +160,7 @@ func TestMeshLanternCLIErrors(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {
 		t.Fatalf("unmarshal failure json: %v\nraw: %s", err, stdout.String())
 	}
-	if failDoc.OK || failDoc.Command != "meshlantern" || failDoc.Error == "" {
+	if failDoc.OK || failDoc.Command != "gen" || failDoc.Error == "" {
 		t.Fatalf("unexpected failure envelope: %+v", failDoc)
 	}
 }

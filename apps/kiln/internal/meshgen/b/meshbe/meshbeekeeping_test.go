@@ -195,7 +195,7 @@ func TestMeshBeekeepingCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshbeekeeping",
+		"gen", "mesh", "beekeeping",
 		"-style", "apiary",
 		"-width", "1.7",
 		"-depth", "0.95",
@@ -213,7 +213,7 @@ func TestMeshBeekeepingCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshbeekeeping" || doc.Output != outApiary ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outApiary ||
 		doc.Style != "apiary" || doc.Supers != 3 || !doc.Open ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 5 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -240,7 +240,7 @@ func TestMeshBeekeepingCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshbeekeeping",
+			"gen", "mesh", "beekeeping",
 			"-style", style,
 			"-open=true",
 			"-o", outPath,
@@ -265,15 +265,15 @@ func TestMeshBeekeepingCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshbeekeeping"},
-		{"meshbeekeeping", "extra.glb", "-o", outPath},
-		{"meshbeekeeping", "-style", "unknown", "-o", outPath},
-		{"meshbeekeeping", "-width", "0", "-o", outPath},
-		{"meshbeekeeping", "-width", "-1.2", "-o", outPath},
-		{"meshbeekeeping", "-depth", "0", "-o", outPath},
-		{"meshbeekeeping", "-height", "-0.5", "-o", outPath},
-		{"meshbeekeeping", "-supers", "0", "-o", outPath},
-		{"meshbeekeeping", "-supers", "6", "-o", outPath},
+		{"gen", "mesh", "beekeeping"},
+		{"gen", "mesh", "beekeeping", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "beekeeping", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "beekeeping", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "beekeeping", "-width", "-1.2", "-o", outPath},
+		{"gen", "mesh", "beekeeping", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "beekeeping", "-height", "-0.5", "-o", outPath},
+		{"gen", "mesh", "beekeeping", "-supers", "0", "-o", outPath},
+		{"gen", "mesh", "beekeeping", "-supers", "6", "-o", outPath},
 	}
 
 	for _, args := range cases {

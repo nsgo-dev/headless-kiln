@@ -19,7 +19,7 @@ func TestTexPaisleyCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texpaisley",
+		"gen", "tex", "paisley",
 		"-width", "96",
 		"-height", "96",
 		"-preset", "kashmir",
@@ -44,7 +44,7 @@ func TestTexPaisleyCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texpaisley" ||
+	if !doc.OK || doc.Command != "gen" ||
 		doc.Preset != "kashmir" || doc.Mode != "albedo" ||
 		doc.Width != 96 || doc.Height != 96 || doc.Scale != 1.5 ||
 		doc.MotifDensity != 0.75 || doc.WeaveDepth != 0.6 ||
@@ -72,7 +72,7 @@ func TestTexPaisleyCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texpaisley",
+		"gen", "tex", "paisley",
 		"-width", "64",
 		"-height", "64",
 		"-preset", "brocade",
@@ -97,24 +97,24 @@ func TestTexPaisleyCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texpaisley"},
-		{"texpaisley", "extra-arg", "-o", outPath},
-		{"texpaisley", "-preset", "unknown", "-o", outPath},
-		{"texpaisley", "-mode", "unknown", "-o", outPath},
-		{"texpaisley", "-width", "0", "-o", outPath},
-		{"texpaisley", "-width", "8192", "-o", outPath},
-		{"texpaisley", "-height", "-1", "-o", outPath},
-		{"texpaisley", "-height", "8192", "-o", outPath},
-		{"texpaisley", "-scale", "0.1", "-o", outPath},
-		{"texpaisley", "-scale", "5.0", "-o", outPath},
-		{"texpaisley", "-motif-density", "-0.1", "-o", outPath},
-		{"texpaisley", "-motif-density", "1.5", "-o", outPath},
-		{"texpaisley", "-weave-depth", "-0.1", "-o", outPath},
-		{"texpaisley", "-weave-depth", "1.5", "-o", outPath},
-		{"texpaisley", "-metallic-accent", "-0.1", "-o", outPath},
-		{"texpaisley", "-metallic-accent", "1.5", "-o", outPath},
-		{"texpaisley", "-wear", "-0.1", "-o", outPath},
-		{"texpaisley", "-wear", "1.5", "-o", outPath},
+		{"gen", "tex", "paisley"},
+		{"gen", "tex", "paisley", "extra-arg", "-o", outPath},
+		{"gen", "tex", "paisley", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "paisley", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "paisley", "-width", "0", "-o", outPath},
+		{"gen", "tex", "paisley", "-width", "8192", "-o", outPath},
+		{"gen", "tex", "paisley", "-height", "-1", "-o", outPath},
+		{"gen", "tex", "paisley", "-height", "8192", "-o", outPath},
+		{"gen", "tex", "paisley", "-scale", "0.1", "-o", outPath},
+		{"gen", "tex", "paisley", "-scale", "5.0", "-o", outPath},
+		{"gen", "tex", "paisley", "-motif-density", "-0.1", "-o", outPath},
+		{"gen", "tex", "paisley", "-motif-density", "1.5", "-o", outPath},
+		{"gen", "tex", "paisley", "-weave-depth", "-0.1", "-o", outPath},
+		{"gen", "tex", "paisley", "-weave-depth", "1.5", "-o", outPath},
+		{"gen", "tex", "paisley", "-metallic-accent", "-0.1", "-o", outPath},
+		{"gen", "tex", "paisley", "-metallic-accent", "1.5", "-o", outPath},
+		{"gen", "tex", "paisley", "-wear", "-0.1", "-o", outPath},
+		{"gen", "tex", "paisley", "-wear", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

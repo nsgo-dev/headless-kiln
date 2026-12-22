@@ -18,7 +18,7 @@ func TestMeshGeneratorCLIJSON(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshgenerator",
+		"gen", "mesh", "generator",
 		"-o", outPath,
 		"-style", "diesel",
 		"-scale", "1.25",
@@ -51,7 +51,7 @@ func TestMeshGeneratorCLIJSON(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshgenerator" {
+	if !doc.OK || doc.Command != "gen" {
 		t.Fatalf("unexpected header: %+v", doc)
 	}
 	if doc.Style != "diesel" || math.Abs(doc.Scale-1.25) > 1e-6 || !doc.Lit {
@@ -92,7 +92,7 @@ func TestMeshGeneratorCLIStylesText(t *testing.T) {
 		outPath := filepath.Join(dir, tc.style+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshgenerator",
+			"gen", "mesh", "generator",
 			"-o", outPath,
 			"-style", tc.style,
 			"-lit=" + tc.lit,
@@ -118,12 +118,12 @@ func TestMeshGeneratorCLIErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-o", []string{"meshgenerator"}, ExitUsage},
-		{"positional-arg", []string{"meshgenerator", "-o", outPath, "extra"}, ExitUsage},
-		{"scale-too-low", []string{"meshgenerator", "-o", outPath, "-scale", "0.25"}, ExitUsage},
-		{"scale-too-high", []string{"meshgenerator", "-o", outPath, "-scale", "2.5"}, ExitUsage},
-		{"unknown-style", []string{"meshgenerator", "-o", outPath, "-style", "solar"}, ExitFailed},
-		{"bad-color", []string{"meshgenerator", "-o", outPath, "-body-color", "nope"}, ExitFailed},
+		{"missing-o", []string{"gen", "mesh", "generator"}, ExitUsage},
+		{"positional-arg", []string{"gen", "mesh", "generator", "-o", outPath, "extra"}, ExitUsage},
+		{"scale-too-low", []string{"gen", "mesh", "generator", "-o", outPath, "-scale", "0.25"}, ExitUsage},
+		{"scale-too-high", []string{"gen", "mesh", "generator", "-o", outPath, "-scale", "2.5"}, ExitUsage},
+		{"unknown-style", []string{"gen", "mesh", "generator", "-o", outPath, "-style", "solar"}, ExitFailed},
+		{"bad-color", []string{"gen", "mesh", "generator", "-o", outPath, "-body-color", "nope"}, ExitFailed},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -137,7 +137,7 @@ func TestMeshGeneratorCLIErrors(t *testing.T) {
 
 	// JSON failure envelope
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"meshgenerator", "-o", outPath, "-style", "invalid", "-json"}, nil, &stdout, &stderr)
+	code := Run([]string{"gen", "mesh", "generator", "-o", outPath, "-style", "invalid", "-json"}, nil, &stdout, &stderr)
 	if code != ExitFailed {
 		t.Fatalf("json failure exit %d, want %d", code, ExitFailed)
 	}
@@ -149,7 +149,7 @@ func TestMeshGeneratorCLIErrors(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {
 		t.Fatalf("unmarshal failure json: %v\nraw: %s", err, stdout.String())
 	}
-	if failDoc.OK || failDoc.Command != "meshgenerator" || failDoc.Error == "" {
+	if failDoc.OK || failDoc.Command != "gen" || failDoc.Error == "" {
 		t.Fatalf("unexpected failure envelope: %+v", failDoc)
 	}
 }

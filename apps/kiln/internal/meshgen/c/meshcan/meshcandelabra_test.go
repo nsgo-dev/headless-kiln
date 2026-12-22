@@ -258,7 +258,7 @@ func TestMeshCandelabraCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshcandelabra",
+		"gen", "mesh", "candelabra",
 		"-preset", "table",
 		"-scale", "1.2",
 		"-arms", "5",
@@ -276,7 +276,7 @@ func TestMeshCandelabraCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshcandelabra" || doc.Output != outJSON ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outJSON ||
 		doc.Preset != "table" || doc.Finish != "silver" || doc.Arms != 5 ||
 		!doc.Lit || !doc.Drips || doc.Submeshes != 4 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -287,7 +287,7 @@ func TestMeshCandelabraCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshcandelabra",
+		"gen", "mesh", "candelabra",
 		"-preset", "melted",
 		"-finish", "iron",
 		"-arms", "7",
@@ -305,14 +305,14 @@ func TestMeshCandelabraCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcandelabra"},
-		{"meshcandelabra", "extra.glb", "-out", outPath},
-		{"meshcandelabra", "-preset", "unknown", "-out", outPath},
-		{"meshcandelabra", "-scale", "0", "-out", outPath},
-		{"meshcandelabra", "-scale", "-1.5", "-out", outPath},
-		{"meshcandelabra", "-arms", "4", "-out", outPath},
-		{"meshcandelabra", "-arms", "9", "-out", outPath},
-		{"meshcandelabra", "-finish", "plastic", "-out", outPath},
+		{"gen", "mesh", "candelabra"},
+		{"gen", "mesh", "candelabra", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "candelabra", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "candelabra", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "candelabra", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "candelabra", "-arms", "4", "-out", outPath},
+		{"gen", "mesh", "candelabra", "-arms", "9", "-out", outPath},
+		{"gen", "mesh", "candelabra", "-finish", "plastic", "-out", outPath},
 	}
 
 	for _, args := range cases {

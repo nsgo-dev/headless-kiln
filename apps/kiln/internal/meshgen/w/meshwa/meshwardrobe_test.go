@@ -32,7 +32,7 @@ func TestMeshWardrobeAllStylesAndGeometryValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshwardrobe",
+				"gen", "mesh", "wardrobe",
 				"-style", tc.name,
 				"-open", "0.25",
 				"-seed", "42",
@@ -47,7 +47,7 @@ func TestMeshWardrobeAllStylesAndGeometryValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshwardrobe" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || math.Abs(doc.Open-0.25) > 1e-6 || doc.Seed != 42 {
 				t.Fatalf("unexpected json report for %s: %+v", tc.name, doc)
 			}
@@ -201,7 +201,7 @@ func TestMeshWardrobeDeterminism(t *testing.T) {
 	run := func(out string, seed string) []byte {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshwardrobe",
+			"gen", "mesh", "wardrobe",
 			"-style", "victorian",
 			"-open", "0.55",
 			"-seed", seed,
@@ -240,14 +240,14 @@ func TestMeshWardrobeUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{name: "missing_output", args: []string{"meshwardrobe"}},
-		{name: "bad_style", args: []string{"meshwardrobe", "-o", outPath, "-style", "baroque"}},
-		{name: "open_negative", args: []string{"meshwardrobe", "-o", outPath, "-open", "-0.1"}},
-		{name: "open_above_one", args: []string{"meshwardrobe", "-o", outPath, "-open", "1.2"}},
-		{name: "width_too_small", args: []string{"meshwardrobe", "-o", outPath, "-width", "0.2"}},
-		{name: "depth_too_large", args: []string{"meshwardrobe", "-o", outPath, "-depth", "9.0"}},
-		{name: "height_too_small", args: []string{"meshwardrobe", "-o", outPath, "-height", "0.3"}},
-		{name: "extra_positional", args: []string{"meshwardrobe", "-o", outPath, "extra"}},
+		{name: "missing_output", args: []string{"gen", "mesh", "wardrobe"}},
+		{name: "bad_style", args: []string{"gen", "mesh", "wardrobe", "-o", outPath, "-style", "baroque"}},
+		{name: "open_negative", args: []string{"gen", "mesh", "wardrobe", "-o", outPath, "-open", "-0.1"}},
+		{name: "open_above_one", args: []string{"gen", "mesh", "wardrobe", "-o", outPath, "-open", "1.2"}},
+		{name: "width_too_small", args: []string{"gen", "mesh", "wardrobe", "-o", outPath, "-width", "0.2"}},
+		{name: "depth_too_large", args: []string{"gen", "mesh", "wardrobe", "-o", outPath, "-depth", "9.0"}},
+		{name: "height_too_small", args: []string{"gen", "mesh", "wardrobe", "-o", outPath, "-height", "0.3"}},
+		{name: "extra_positional", args: []string{"gen", "mesh", "wardrobe", "-o", outPath, "extra"}},
 	}
 
 	for _, tc := range cases {

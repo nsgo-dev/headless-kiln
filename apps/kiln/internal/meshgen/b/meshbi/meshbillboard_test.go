@@ -18,7 +18,7 @@ func TestMeshBillboardCLIOperations(t *testing.T) {
 	// JSON clump run with custom bend, subdiv-y, radial normals, material, and seed.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshbillboard",
+		"gen", "mesh", "billboard",
 		"-layout", "clump",
 		"-cards", "5",
 		"-width", "0.8",
@@ -40,7 +40,7 @@ func TestMeshBillboardCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshbillboard" || doc.Output != outClump ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outClump ||
 		doc.Layout != "clump" || doc.Cards != 5 || doc.SubdivY != 3 ||
 		doc.NormalMode != "radial" || doc.Triangles != 30 ||
 		!doc.DoubleSided || !doc.WindColors {
@@ -67,7 +67,7 @@ func TestMeshBillboardCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshbillboard",
+		"gen", "mesh", "billboard",
 		"-layout", "star",
 		"-cards", "4",
 		"-backfaces",
@@ -86,20 +86,20 @@ func TestMeshBillboardCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshbillboard"},
-		{"meshbillboard", "extra.glb", "-o", outPath},
-		{"meshbillboard", "-layout", "grid", "-o", outPath},
-		{"meshbillboard", "-layout", "star", "-cards", "1", "-o", outPath},
-		{"meshbillboard", "-layout", "star", "-cards", "13", "-o", outPath},
-		{"meshbillboard", "-layout", "clump", "-cards", "17", "-o", outPath},
-		{"meshbillboard", "-layout", "single", "-cards", "2", "-o", outPath},
-		{"meshbillboard", "-width", "0", "-o", outPath},
-		{"meshbillboard", "-height", "-1", "-o", outPath},
-		{"meshbillboard", "-subdiv-y", "0", "-o", outPath},
-		{"meshbillboard", "-subdiv-y", "9", "-o", outPath},
-		{"meshbillboard", "-bend", "1.5", "-o", outPath},
-		{"meshbillboard", "-spread", "-0.1", "-o", outPath},
-		{"meshbillboard", "-normal-mode", "tangent", "-o", outPath},
+		{"gen", "mesh", "billboard"},
+		{"gen", "mesh", "billboard", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "billboard", "-layout", "grid", "-o", outPath},
+		{"gen", "mesh", "billboard", "-layout", "star", "-cards", "1", "-o", outPath},
+		{"gen", "mesh", "billboard", "-layout", "star", "-cards", "13", "-o", outPath},
+		{"gen", "mesh", "billboard", "-layout", "clump", "-cards", "17", "-o", outPath},
+		{"gen", "mesh", "billboard", "-layout", "single", "-cards", "2", "-o", outPath},
+		{"gen", "mesh", "billboard", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "billboard", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "billboard", "-subdiv-y", "0", "-o", outPath},
+		{"gen", "mesh", "billboard", "-subdiv-y", "9", "-o", outPath},
+		{"gen", "mesh", "billboard", "-bend", "1.5", "-o", outPath},
+		{"gen", "mesh", "billboard", "-spread", "-0.1", "-o", outPath},
+		{"gen", "mesh", "billboard", "-normal-mode", "tangent", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -111,7 +111,7 @@ func TestMeshBillboardCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshbillboard", "-color", "not-a-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "billboard", "-color", "not-a-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

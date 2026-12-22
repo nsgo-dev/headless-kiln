@@ -19,7 +19,7 @@ func TestMeshBasketballCLIOperations(t *testing.T) {
 	// JSON run for NBA arena hydraulic hoop stanchion.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshbasketball",
+		"gen", "mesh", "basketball",
 		"-preset", "arena",
 		"-height", "3.05",
 		"-backboard-width", "1.83",
@@ -45,7 +45,7 @@ func TestMeshBasketballCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshbasketball" || doc.Output != outArena ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outArena ||
 		doc.Preset != "arena" || !doc.ShotClock || !doc.Ball || !doc.HasEmissive ||
 		doc.Submeshes < 8 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -71,7 +71,7 @@ func TestMeshBasketballCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshbasketball",
+		"gen", "mesh", "basketball",
 		"-preset", "streetball",
 		"-shot-clock=false",
 		"-ball=false",
@@ -91,16 +91,16 @@ func TestMeshBasketballCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshbasketball"},
-		{"meshbasketball", "extra.glb", "-o", outPath},
-		{"meshbasketball", "-preset", "unknown", "-o", outPath},
-		{"meshbasketball", "-height", "0", "-o", outPath},
-		{"meshbasketball", "-height", "-3", "-o", outPath},
-		{"meshbasketball", "-backboard-width", "0", "-o", outPath},
-		{"meshbasketball", "-backboard-height", "-1", "-o", outPath},
-		{"meshbasketball", "-rim-radius", "0", "-o", outPath},
-		{"meshbasketball", "-segments", "7", "-o", outPath},
-		{"meshbasketball", "-segments", "49", "-o", outPath},
+		{"gen", "mesh", "basketball"},
+		{"gen", "mesh", "basketball", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "basketball", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "basketball", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "basketball", "-height", "-3", "-o", outPath},
+		{"gen", "mesh", "basketball", "-backboard-width", "0", "-o", outPath},
+		{"gen", "mesh", "basketball", "-backboard-height", "-1", "-o", outPath},
+		{"gen", "mesh", "basketball", "-rim-radius", "0", "-o", outPath},
+		{"gen", "mesh", "basketball", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "basketball", "-segments", "49", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -112,7 +112,7 @@ func TestMeshBasketballCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshbasketball", "-rim-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "basketball", "-rim-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad rim-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

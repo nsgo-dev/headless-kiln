@@ -23,7 +23,7 @@ func TestTexGoldLeafCLIAllStylesAndMaps(t *testing.T) {
 			outDir := filepath.Join(dir, style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texgoldleaf",
+				"gen", "tex", "goldleaf",
 				"-out", outDir,
 				"-style", style,
 				"-size", "64",
@@ -40,7 +40,7 @@ func TestTexGoldLeafCLIAllStylesAndMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texgoldleaf" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.OutDir != outDir || doc.Style != style || doc.Size != 64 || doc.Repeat != 3 || doc.Seed != 77 {
@@ -110,7 +110,7 @@ func TestTexGoldLeafCLIAllStylesAndMaps(t *testing.T) {
 	textOut := filepath.Join(dir, "text_mode")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texgoldleaf",
+		"gen", "tex", "goldleaf",
 		"-out", textOut,
 		"-style", "hammered",
 		"-size", "32",
@@ -247,17 +247,17 @@ func TestTexGoldLeafCLIValidation(t *testing.T) {
 	outDir := filepath.Join(dir, "out")
 
 	cases := [][]string{
-		{"texgoldleaf"},
-		{"texgoldleaf", "extra-pos", "-out", outDir},
-		{"texgoldleaf", "-out", outDir, "-style", "rococo"},
-		{"texgoldleaf", "-out", outDir, "-size", "8"},
-		{"texgoldleaf", "-out", outDir, "-size", "8192"},
-		{"texgoldleaf", "-out", outDir, "-repeat", "0"},
-		{"texgoldleaf", "-out", outDir, "-repeat", "64"},
-		{"texgoldleaf", "-out", outDir, "-wear", "-0.1"},
-		{"texgoldleaf", "-out", outDir, "-wear", "1.5"},
-		{"texgoldleaf", "-out", outDir, "-tint", "not-a-color"},
-		{"texgoldleaf", "-out", outDir, "-tint", "#12345"},
+		{"gen", "tex", "goldleaf"},
+		{"gen", "tex", "goldleaf", "extra-pos", "-out", outDir},
+		{"gen", "tex", "goldleaf", "-out", outDir, "-style", "rococo"},
+		{"gen", "tex", "goldleaf", "-out", outDir, "-size", "8"},
+		{"gen", "tex", "goldleaf", "-out", outDir, "-size", "8192"},
+		{"gen", "tex", "goldleaf", "-out", outDir, "-repeat", "0"},
+		{"gen", "tex", "goldleaf", "-out", outDir, "-repeat", "64"},
+		{"gen", "tex", "goldleaf", "-out", outDir, "-wear", "-0.1"},
+		{"gen", "tex", "goldleaf", "-out", outDir, "-wear", "1.5"},
+		{"gen", "tex", "goldleaf", "-out", outDir, "-tint", "not-a-color"},
+		{"gen", "tex", "goldleaf", "-out", outDir, "-tint", "#12345"},
 	}
 
 	for _, args := range cases {
@@ -269,14 +269,14 @@ func TestTexGoldLeafCLIValidation(t *testing.T) {
 
 	// JSON failure envelope on usage error.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texgoldleaf", "-style", "invalid", "-out", outDir, "-json"}, strings.NewReader(""), &stdout, &stderr); code != ExitUsage {
+	if code := Run([]string{"gen", "tex", "goldleaf", "-style", "invalid", "-out", outDir, "-json"}, strings.NewReader(""), &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("json invalid style: got exit=%d want %d", code, ExitUsage)
 	}
 	var failDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {
 		t.Fatalf("unmarshal failure json: %v\n%s", err, stdout.String())
 	}
-	if failDoc.OK || failDoc.Command != "texgoldleaf" || failDoc.Error == "" {
+	if failDoc.OK || failDoc.Command != "gen" || failDoc.Error == "" {
 		t.Fatalf("unexpected failure envelope: %+v", failDoc)
 	}
 }

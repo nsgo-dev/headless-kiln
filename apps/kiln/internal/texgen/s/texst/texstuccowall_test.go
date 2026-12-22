@@ -22,7 +22,7 @@ func TestTexStuccoWallAllStylesAndMaps(t *testing.T) {
 			outDir := filepath.Join(dir, "stucco_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texstuccowall",
+				"gen", "tex", "stuccowall",
 				"-out", outDir,
 				"-style", style,
 				"-size", "64",
@@ -39,7 +39,7 @@ func TestTexStuccoWallAllStylesAndMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texstuccowall" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected envelope: %+v", doc)
 			}
 			if doc.OutDir != outDir || doc.Style != style || doc.Size != 64 || doc.Repeat != 3 || doc.Wear != 0.4 || doc.Seed != 101 {
@@ -231,7 +231,7 @@ func TestTexStuccoWallWearTintRepeatAndTextOutput(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "text_out")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texstuccowall",
+		"gen", "tex", "stuccowall",
 		"-out", outDir,
 		"-style", "adobe",
 		"-size", "48",
@@ -252,17 +252,17 @@ func TestTexStuccoWallCLIValidation(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "err_out")
 
 	cases := [][]string{
-		{"texstuccowall"},
-		{"texstuccowall", "extra-arg", "-out", outDir},
-		{"texstuccowall", "-out", outDir, "-style", "unknown"},
-		{"texstuccowall", "-out", outDir, "-size", "8"},
-		{"texstuccowall", "-out", outDir, "-size", "8192"},
-		{"texstuccowall", "-out", outDir, "-repeat", "0"},
-		{"texstuccowall", "-out", outDir, "-repeat", "64"},
-		{"texstuccowall", "-out", outDir, "-wear", "-0.1"},
-		{"texstuccowall", "-out", outDir, "-wear", "1.5"},
-		{"texstuccowall", "-out", outDir, "-tint", "not-a-color"},
-		{"texstuccowall", "-out", outDir, "-tint", "#12345"},
+		{"gen", "tex", "stuccowall"},
+		{"gen", "tex", "stuccowall", "extra-arg", "-out", outDir},
+		{"gen", "tex", "stuccowall", "-out", outDir, "-style", "unknown"},
+		{"gen", "tex", "stuccowall", "-out", outDir, "-size", "8"},
+		{"gen", "tex", "stuccowall", "-out", outDir, "-size", "8192"},
+		{"gen", "tex", "stuccowall", "-out", outDir, "-repeat", "0"},
+		{"gen", "tex", "stuccowall", "-out", outDir, "-repeat", "64"},
+		{"gen", "tex", "stuccowall", "-out", outDir, "-wear", "-0.1"},
+		{"gen", "tex", "stuccowall", "-out", outDir, "-wear", "1.5"},
+		{"gen", "tex", "stuccowall", "-out", outDir, "-tint", "not-a-color"},
+		{"gen", "tex", "stuccowall", "-out", outDir, "-tint", "#12345"},
 	}
 
 	for _, args := range cases {

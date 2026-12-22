@@ -18,7 +18,7 @@ func TestMeshPotionCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshpotion",
+		"gen", "mesh", "potion",
 		"-style", "elixir",
 		"-height", "0.30",
 		"-fill", "0.80",
@@ -38,7 +38,7 @@ func TestMeshPotionCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshpotion" || doc.Output != outPath {
+	if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 		t.Fatalf("unexpected result header: %+v", doc)
 	}
 	if doc.Style != "elixir" || !doc.Glow || !doc.Cork || doc.Submeshes != 4 || doc.Triangles <= 50 {
@@ -65,7 +65,7 @@ func TestMeshPotionCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshpotion",
+		"gen", "mesh", "potion",
 		"-style", "round",
 		"-fill", "0",
 		"-cork=false",
@@ -86,13 +86,13 @@ func TestMeshPotionCLIErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing output", []string{"meshpotion", "-style", "round"}},
-		{"extra positional arg", []string{"meshpotion", "extra.glb", "-o", outPath}},
-		{"unknown style", []string{"meshpotion", "-style", "cauldron", "-o", outPath}},
-		{"non-positive height", []string{"meshpotion", "-height", "0", "-o", outPath}},
-		{"fill above 1", []string{"meshpotion", "-fill", "1.5", "-o", outPath}},
-		{"fill below 0", []string{"meshpotion", "-fill", "-0.1", "-o", outPath}},
-		{"bad liquid color", []string{"meshpotion", "-liquid-color", "crimson", "-o", outPath}},
+		{"missing output", []string{"gen", "mesh", "potion", "-style", "round"}},
+		{"extra positional arg", []string{"gen", "mesh", "potion", "extra.glb", "-o", outPath}},
+		{"unknown style", []string{"gen", "mesh", "potion", "-style", "cauldron", "-o", outPath}},
+		{"non-positive height", []string{"gen", "mesh", "potion", "-height", "0", "-o", outPath}},
+		{"fill above 1", []string{"gen", "mesh", "potion", "-fill", "1.5", "-o", outPath}},
+		{"fill below 0", []string{"gen", "mesh", "potion", "-fill", "-0.1", "-o", outPath}},
+		{"bad liquid color", []string{"gen", "mesh", "potion", "-liquid-color", "crimson", "-o", outPath}},
 	}
 
 	for _, tc := range cases {

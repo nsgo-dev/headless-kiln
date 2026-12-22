@@ -186,7 +186,7 @@ func TestMeshLifeRingCLIOperations(t *testing.T) {
 	// JSON run for waterfront pier cabinet preset.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshlifering",
+		"gen", "mesh", "lifering",
 		"-preset", "cabinet",
 		"-scale", "1.1",
 		"-rope=true",
@@ -203,7 +203,7 @@ func TestMeshLifeRingCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshlifering" || doc.Output != outCab ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCab ||
 		doc.Preset != "cabinet" || doc.Color != "orange" || !doc.Rope || !doc.Post ||
 		doc.Submeshes < 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -229,7 +229,7 @@ func TestMeshLifeRingCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshlifering",
+		"gen", "mesh", "lifering",
 		"-preset", "pool",
 		"-out", outPool,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -248,12 +248,12 @@ func TestMeshLifeRingCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshlifering"},
-		{"meshlifering", "extra.glb", "-out", outPath},
-		{"meshlifering", "-preset", "unknown", "-out", outPath},
-		{"meshlifering", "-scale", "0", "-out", outPath},
-		{"meshlifering", "-scale", "-1.5", "-out", outPath},
-		{"meshlifering", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "lifering"},
+		{"gen", "mesh", "lifering", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "lifering", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "lifering", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "lifering", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "lifering", "-color", "purple", "-out", outPath},
 	}
 
 	for _, args := range cases {

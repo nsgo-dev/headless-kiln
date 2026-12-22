@@ -18,7 +18,7 @@ func TestMeshGazeboCLIOperations(t *testing.T) {
 	// JSON victorian run with custom dimensions and colors.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshgazebo",
+		"gen", "mesh", "gazebo",
 		"-style", "victorian",
 		"-radius", "2.6",
 		"-height", "4.5",
@@ -36,7 +36,7 @@ func TestMeshGazeboCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshgazebo" || doc.Output != outVictorian ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outVictorian ||
 		doc.Style != "victorian" || doc.Sides != 8 || !doc.Railings || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -58,7 +58,7 @@ func TestMeshGazeboCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshgazebo",
+		"gen", "mesh", "gazebo",
 		"-style", "pavilion",
 		"-railings=false",
 		"-o", outPavilion,
@@ -85,7 +85,7 @@ func TestMeshGazeboCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshgazebo",
+			"gen", "mesh", "gazebo",
 			"-style", tc.style,
 			"-json",
 			"-o", outPath,
@@ -110,14 +110,14 @@ func TestMeshGazeboCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -o", []string{"meshgazebo"}},
-		{"extra positional arg", []string{"meshgazebo", "-o", out, "extra"}},
-		{"bad style", []string{"meshgazebo", "-style", "igloo", "-o", out}},
-		{"radius too small", []string{"meshgazebo", "-radius", "0.2", "-o", out}},
-		{"height too large", []string{"meshgazebo", "-height", "25", "-o", out}},
-		{"sides too small", []string{"meshgazebo", "-sides", "3", "-o", out}},
-		{"sides too large", []string{"meshgazebo", "-sides", "14", "-o", out}},
-		{"bad body color", []string{"meshgazebo", "-body-color", "nothex", "-o", out}},
+		{"missing -o", []string{"gen", "mesh", "gazebo"}},
+		{"extra positional arg", []string{"gen", "mesh", "gazebo", "-o", out, "extra"}},
+		{"bad style", []string{"gen", "mesh", "gazebo", "-style", "igloo", "-o", out}},
+		{"radius too small", []string{"gen", "mesh", "gazebo", "-radius", "0.2", "-o", out}},
+		{"height too large", []string{"gen", "mesh", "gazebo", "-height", "25", "-o", out}},
+		{"sides too small", []string{"gen", "mesh", "gazebo", "-sides", "3", "-o", out}},
+		{"sides too large", []string{"gen", "mesh", "gazebo", "-sides", "14", "-o", out}},
+		{"bad body color", []string{"gen", "mesh", "gazebo", "-body-color", "nothex", "-o", out}},
 	}
 
 	for _, tc := range cases {

@@ -32,7 +32,7 @@ func TestMeshRadarConsoleAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshradarconsole",
+				"gen", "mesh", "radarconsole",
 				"-style", tc.name,
 				"-blips", "8",
 				"-sweep", "65",
@@ -48,7 +48,7 @@ func TestMeshRadarConsoleAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshradarconsole" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Material != tc.wantMaterial ||
 				doc.Blips != 8 || math.Abs(doc.Sweep-65) > 1e-6 || doc.Seed != 42 || !doc.Hood || !doc.Rack {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
@@ -273,47 +273,47 @@ func TestMeshRadarConsoleCLIValidationErrors(t *testing.T) {
 	}{
 		{
 			name: "missing_out",
-			args: []string{"meshradarconsole"},
+			args: []string{"gen", "mesh", "radarconsole"},
 			want: "-out",
 		},
 		{
 			name: "invalid_style",
-			args: []string{"meshradarconsole", "-out", outPath, "-style", "submarine"},
+			args: []string{"gen", "mesh", "radarconsole", "-out", outPath, "-style", "submarine"},
 			want: "-style",
 		},
 		{
 			name: "invalid_material",
-			args: []string{"meshradarconsole", "-out", outPath, "-material", "wood"},
+			args: []string{"gen", "mesh", "radarconsole", "-out", outPath, "-material", "wood"},
 			want: "-material",
 		},
 		{
 			name: "negative_width",
-			args: []string{"meshradarconsole", "-out", outPath, "-width", "-0.5"},
+			args: []string{"gen", "mesh", "radarconsole", "-out", outPath, "-width", "-0.5"},
 			want: "-width",
 		},
 		{
 			name: "excessive_height",
-			args: []string{"meshradarconsole", "-out", outPath, "-height", "9.0"},
+			args: []string{"gen", "mesh", "radarconsole", "-out", outPath, "-height", "9.0"},
 			want: "-height",
 		},
 		{
 			name: "blips_negative",
-			args: []string{"meshradarconsole", "-out", outPath, "-blips", "-1"},
+			args: []string{"gen", "mesh", "radarconsole", "-out", outPath, "-blips", "-1"},
 			want: "-blips",
 		},
 		{
 			name: "blips_too_many",
-			args: []string{"meshradarconsole", "-out", outPath, "-blips", "25"},
+			args: []string{"gen", "mesh", "radarconsole", "-out", outPath, "-blips", "25"},
 			want: "-blips",
 		},
 		{
 			name: "sweep_out_of_range",
-			args: []string{"meshradarconsole", "-out", outPath, "-sweep", "400"},
+			args: []string{"gen", "mesh", "radarconsole", "-out", outPath, "-sweep", "400"},
 			want: "-sweep",
 		},
 		{
 			name: "extra_positional",
-			args: []string{"meshradarconsole", "-out", outPath, "extra"},
+			args: []string{"gen", "mesh", "radarconsole", "-out", outPath, "extra"},
 			want: "positional",
 		},
 	}

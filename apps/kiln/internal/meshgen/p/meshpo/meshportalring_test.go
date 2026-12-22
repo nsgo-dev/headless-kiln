@@ -21,7 +21,7 @@ func TestMeshPortalRingAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, "portalring-"+style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshportalring",
+				"gen", "mesh", "portalring",
 				"-style", style,
 				"-width", "6.4",
 				"-depth", "2.6",
@@ -39,7 +39,7 @@ func TestMeshPortalRingAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nstdout=%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshportalring" || doc.Output != outPath || doc.Style != style {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Style != style {
 				t.Fatalf("unexpected report header: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes != 6 || len(doc.Materials) != 6 {
@@ -143,7 +143,7 @@ func TestMeshPortalRingDeterminismAndFlags(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshportalring",
+			"gen", "mesh", "portalring",
 			"-style", "crystal",
 			"-seed", "99",
 			"-o", out,
@@ -206,15 +206,15 @@ func TestMeshPortalRingUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshportalring"},
-		{"meshportalring", "extra.glb", "-o", outPath},
-		{"meshportalring", "-style", "unknown", "-o", outPath},
-		{"meshportalring", "-width", "0", "-o", outPath},
-		{"meshportalring", "-width", "201", "-o", outPath},
-		{"meshportalring", "-depth", "-1", "-o", outPath},
-		{"meshportalring", "-height", "0", "-o", outPath},
-		{"meshportalring", "-segments", "15", "-o", outPath},
-		{"meshportalring", "-segments", "97", "-o", outPath},
+		{"gen", "mesh", "portalring"},
+		{"gen", "mesh", "portalring", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "portalring", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "portalring", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "portalring", "-width", "201", "-o", outPath},
+		{"gen", "mesh", "portalring", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "portalring", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "portalring", "-segments", "15", "-o", outPath},
+		{"gen", "mesh", "portalring", "-segments", "97", "-o", outPath},
 	}
 
 	for _, args := range cases {

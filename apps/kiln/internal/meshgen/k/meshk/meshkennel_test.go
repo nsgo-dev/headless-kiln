@@ -29,7 +29,7 @@ func TestMeshKennelAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshkennel",
+				"gen", "mesh", "kennel",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -43,7 +43,7 @@ func TestMeshKennelAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshkennel" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != tc.name || !doc.Bowls || doc.Seed != 42 {
@@ -125,7 +125,7 @@ func TestMeshKennelFlagsAndDeterminism(t *testing.T) {
 	// Determinism check: identical inputs produce byte-identical GLB output.
 	outA := filepath.Join(dir, "det_a.glb")
 	outB := filepath.Join(dir, "det_b.glb")
-	argsBase := []string{"meshkennel", "-style", "medieval", "-width", "2.6", "-depth", "2.2", "-height", "2.3", "-bowls=true", "-seed", "77"}
+	argsBase := []string{"gen", "mesh", "kennel", "-style", "medieval", "-width", "2.6", "-depth", "2.2", "-height", "2.3", "-bowls=true", "-seed", "77"}
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		args := append(append([]string{}, argsBase...), "-o", out)
@@ -149,7 +149,7 @@ func TestMeshKennelFlagsAndDeterminism(t *testing.T) {
 	outSeed := filepath.Join(dir, "det_seed2.glb")
 	{
 		var stdout, stderr bytes.Buffer
-		args := []string{"meshkennel", "-style", "medieval", "-width", "2.6", "-depth", "2.2", "-height", "2.3", "-bowls=true", "-seed", "78", "-o", outSeed}
+		args := []string{"gen", "mesh", "kennel", "-style", "medieval", "-width", "2.6", "-depth", "2.2", "-height", "2.3", "-bowls=true", "-seed", "78", "-o", outSeed}
 		if code := Run(args, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("seed variation run exit %d: stderr=%s", code, stderr.String())
 		}
@@ -167,7 +167,7 @@ func TestMeshKennelFlagsAndDeterminism(t *testing.T) {
 	outWithBowls := filepath.Join(dir, "doghouse_bowls.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshkennel",
+		"gen", "mesh", "kennel",
 		"-style", "doghouse",
 		"-width", "1.6",
 		"-depth", "2.0",
@@ -189,7 +189,7 @@ func TestMeshKennelFlagsAndDeterminism(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshkennel",
+		"gen", "mesh", "kennel",
 		"-style", "doghouse",
 		"-width", "1.6",
 		"-depth", "2.0",
@@ -224,15 +224,15 @@ func TestMeshKennelCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshkennel"},
-		{"meshkennel", "extra.glb", "-o", outPath},
-		{"meshkennel", "-o", filepath.Join(dir, "bad.obj")},
-		{"meshkennel", "-style", "unknown", "-o", outPath},
-		{"meshkennel", "-width", "0.2", "-o", outPath},
-		{"meshkennel", "-width", "12.0", "-o", outPath},
-		{"meshkennel", "-depth", "-1.0", "-o", outPath},
-		{"meshkennel", "-height", "0.1", "-o", outPath},
-		{"meshkennel", "-height", "9.0", "-o", outPath},
+		{"gen", "mesh", "kennel"},
+		{"gen", "mesh", "kennel", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "kennel", "-o", filepath.Join(dir, "bad.obj")},
+		{"gen", "mesh", "kennel", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "kennel", "-width", "0.2", "-o", outPath},
+		{"gen", "mesh", "kennel", "-width", "12.0", "-o", outPath},
+		{"gen", "mesh", "kennel", "-depth", "-1.0", "-o", outPath},
+		{"gen", "mesh", "kennel", "-height", "0.1", "-o", outPath},
+		{"gen", "mesh", "kennel", "-height", "9.0", "-o", outPath},
 	}
 
 	for _, args := range cases {

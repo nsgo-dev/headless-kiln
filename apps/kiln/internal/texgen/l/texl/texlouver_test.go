@@ -21,7 +21,7 @@ func TestTexLouverCLIJSONAndAllStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "louver_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texlouver",
+				"gen", "tex", "louver",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -58,7 +58,7 @@ func TestTexLouverCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texlouver" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Size != 64 || doc.Style != style || doc.Repeat != 4 || doc.Seed != 101 || doc.Tint != "default" {
@@ -238,7 +238,7 @@ func TestTexLouverOutputPathModesAndTextOutput(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texlouver",
+		"gen", "tex", "louver",
 		"-out", outDir,
 		"-style", "stamped",
 		"-size", "32",
@@ -262,7 +262,7 @@ func TestTexLouverOutputPathModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texlouver",
+		"gen", "tex", "louver",
 		"-out", pngPath,
 		"-size", "32",
 		"-repeat", "4",
@@ -284,17 +284,17 @@ func TestTexLouverCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"texlouver", "-json"}, ExitUsage},
-		{"positional-arg", []string{"texlouver", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"texlouver", "-out", out, "-style", "brick", "-json"}, ExitUsage},
-		{"small-size", []string{"texlouver", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"texlouver", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"small-repeat", []string{"texlouver", "-out", out, "-repeat", "1", "-json"}, ExitUsage},
-		{"large-repeat", []string{"texlouver", "-out", out, "-repeat", "64", "-json"}, ExitUsage},
-		{"negative-wear", []string{"texlouver", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"texlouver", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
-		{"bad-tint", []string{"texlouver", "-out", out, "-tint", "magenta-ish", "-json"}, ExitUsage},
-		{"bad-hex-tint", []string{"texlouver", "-out", out, "-tint", "#zzzzzz", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "louver", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "louver", "-out", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "louver", "-out", out, "-style", "brick", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "louver", "-out", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "louver", "-out", out, "-size", "8192", "-json"}, ExitUsage},
+		{"small-repeat", []string{"gen", "tex", "louver", "-out", out, "-repeat", "1", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "louver", "-out", out, "-repeat", "64", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "louver", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "louver", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "louver", "-out", out, "-tint", "magenta-ish", "-json"}, ExitUsage},
+		{"bad-hex-tint", []string{"gen", "tex", "louver", "-out", out, "-tint", "#zzzzzz", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -312,7 +312,7 @@ func TestTexLouverCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texlouver" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

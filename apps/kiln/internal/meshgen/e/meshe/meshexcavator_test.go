@@ -19,7 +19,7 @@ func TestMeshExcavatorCLIOperations(t *testing.T) {
 	// JSON run for classic crawler excavator with custom articulation & colors.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshexcavator",
+		"gen", "mesh", "excavator",
 		"-preset", "crawler",
 		"-length", "4.6",
 		"-width", "2.9",
@@ -45,7 +45,7 @@ func TestMeshExcavatorCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshexcavator" || doc.Output != outCrawler ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCrawler ||
 		doc.Preset != "crawler" || doc.Segments != 20 || doc.CabYaw != 30 ||
 		doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Bytes <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -71,7 +71,7 @@ func TestMeshExcavatorCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshexcavator",
+		"gen", "mesh", "excavator",
 		"-preset", "wheeled",
 		"-o", outWheeled,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -87,18 +87,18 @@ func TestMeshExcavatorCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshexcavator"},
-		{"meshexcavator", "extra.glb", "-o", outPath},
-		{"meshexcavator", "-preset", "unknown", "-o", outPath},
-		{"meshexcavator", "-length", "-1", "-o", outPath},
-		{"meshexcavator", "-width", "-2", "-o", outPath},
-		{"meshexcavator", "-height", "-3", "-o", outPath},
-		{"meshexcavator", "-boom-angle", "120", "-o", outPath},
-		{"meshexcavator", "-stick-angle", "-200", "-o", outPath},
-		{"meshexcavator", "-bucket-angle", "90", "-o", outPath},
-		{"meshexcavator", "-cab-yaw", "400", "-o", outPath},
-		{"meshexcavator", "-segments", "5", "-o", outPath},
-		{"meshexcavator", "-segments", "49", "-o", outPath},
+		{"gen", "mesh", "excavator"},
+		{"gen", "mesh", "excavator", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "excavator", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "excavator", "-length", "-1", "-o", outPath},
+		{"gen", "mesh", "excavator", "-width", "-2", "-o", outPath},
+		{"gen", "mesh", "excavator", "-height", "-3", "-o", outPath},
+		{"gen", "mesh", "excavator", "-boom-angle", "120", "-o", outPath},
+		{"gen", "mesh", "excavator", "-stick-angle", "-200", "-o", outPath},
+		{"gen", "mesh", "excavator", "-bucket-angle", "90", "-o", outPath},
+		{"gen", "mesh", "excavator", "-cab-yaw", "400", "-o", outPath},
+		{"gen", "mesh", "excavator", "-segments", "5", "-o", outPath},
+		{"gen", "mesh", "excavator", "-segments", "49", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -110,7 +110,7 @@ func TestMeshExcavatorCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshexcavator", "-paint-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "excavator", "-paint-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad paint-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

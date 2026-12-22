@@ -19,7 +19,7 @@ func TestMeshColumnsCLIOperations(t *testing.T) {
 	// JSON run for classical colonnade preset.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshcolumns",
+		"gen", "mesh", "columns",
 		"-preset", "colonnade",
 		"-count", "5",
 		"-spacing", "2.6",
@@ -42,7 +42,7 @@ func TestMeshColumnsCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshcolumns" || doc.Output != outColonnade ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outColonnade ||
 		doc.Preset != "colonnade" || doc.Count != 5 || doc.Flutes != 20 || doc.Segments != 24 ||
 		doc.Submeshes != 4 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -68,7 +68,7 @@ func TestMeshColumnsCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshcolumns",
+		"gen", "mesh", "columns",
 		"-preset", "scifi",
 		"-count", "4",
 		"-o", outSciFi,
@@ -85,18 +85,18 @@ func TestMeshColumnsCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcolumns"},
-		{"meshcolumns", "extra.glb", "-o", outPath},
-		{"meshcolumns", "-preset", "unknown", "-o", outPath},
-		{"meshcolumns", "-count", "1", "-o", outPath},
-		{"meshcolumns", "-count", "17", "-o", outPath},
-		{"meshcolumns", "-spacing", "0", "-o", outPath},
-		{"meshcolumns", "-column-height", "-1", "-o", outPath},
-		{"meshcolumns", "-column-radius", "0", "-o", outPath},
-		{"meshcolumns", "-flutes", "4", "-o", outPath},
-		{"meshcolumns", "-damage", "1.5", "-o", outPath},
-		{"meshcolumns", "-segments", "7", "-o", outPath},
-		{"meshcolumns", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "columns"},
+		{"gen", "mesh", "columns", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "columns", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "columns", "-count", "1", "-o", outPath},
+		{"gen", "mesh", "columns", "-count", "17", "-o", outPath},
+		{"gen", "mesh", "columns", "-spacing", "0", "-o", outPath},
+		{"gen", "mesh", "columns", "-column-height", "-1", "-o", outPath},
+		{"gen", "mesh", "columns", "-column-radius", "0", "-o", outPath},
+		{"gen", "mesh", "columns", "-flutes", "4", "-o", outPath},
+		{"gen", "mesh", "columns", "-damage", "1.5", "-o", outPath},
+		{"gen", "mesh", "columns", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "columns", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -108,7 +108,7 @@ func TestMeshColumnsCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshcolumns", "-stone-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "columns", "-stone-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad stone-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

@@ -28,7 +28,7 @@ func TestMeshSewingLoomAllStylesValidAndGrounded(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshsewingloom",
+				"gen", "mesh", "sewingloom",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -42,7 +42,7 @@ func TestMeshSewingLoomAllStylesValidAndGrounded(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshsewingloom" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Props || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -236,7 +236,7 @@ func TestMeshSewingLoomCLIAndErrors(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshsewingloom",
+		"gen", "mesh", "sewingloom",
 		"-style", "tapestry",
 		"-tilt", "0.75",
 		"-o", outPath,
@@ -252,13 +252,13 @@ func TestMeshSewingLoomCLIAndErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"meshsewingloom", "-style", "quilt"}},
-		{"bad_style", []string{"meshsewingloom", "-style", "unknown", "-o", outPath}},
-		{"neg_width", []string{"meshsewingloom", "-width", "-1", "-o", outPath}},
-		{"neg_depth", []string{"meshsewingloom", "-depth", "-0.5", "-o", outPath}},
-		{"neg_height", []string{"meshsewingloom", "-height", "-2", "-o", outPath}},
-		{"bad_tilt", []string{"meshsewingloom", "-tilt", "1.5", "-o", outPath}},
-		{"extra_arg", []string{"meshsewingloom", "-o", outPath, "extra"}},
+		{"missing_out", []string{"gen", "mesh", "sewingloom", "-style", "quilt"}},
+		{"bad_style", []string{"gen", "mesh", "sewingloom", "-style", "unknown", "-o", outPath}},
+		{"neg_width", []string{"gen", "mesh", "sewingloom", "-width", "-1", "-o", outPath}},
+		{"neg_depth", []string{"gen", "mesh", "sewingloom", "-depth", "-0.5", "-o", outPath}},
+		{"neg_height", []string{"gen", "mesh", "sewingloom", "-height", "-2", "-o", outPath}},
+		{"bad_tilt", []string{"gen", "mesh", "sewingloom", "-tilt", "1.5", "-o", outPath}},
+		{"extra_arg", []string{"gen", "mesh", "sewingloom", "-o", outPath, "extra"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

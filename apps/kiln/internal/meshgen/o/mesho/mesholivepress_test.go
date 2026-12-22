@@ -212,7 +212,7 @@ func TestMeshOlivePressCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"mesholivepress",
+		"gen", "mesh", "olivepress",
 		"-style", "courtyard",
 		"-width", "2.4",
 		"-depth", "1.8",
@@ -230,7 +230,7 @@ func TestMeshOlivePressCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "mesholivepress" || doc.Output != outCourtyard ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCourtyard ||
 		doc.Style != "courtyard" || doc.Jars != 3 || math.Abs(doc.Press-0.75) > 1e-6 ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes != 6 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -256,7 +256,7 @@ func TestMeshOlivePressCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"mesholivepress",
+		"gen", "mesh", "olivepress",
 		"-style", "roman",
 		"-jars", "2",
 		"-o", outRoman,
@@ -273,17 +273,17 @@ func TestMeshOlivePressCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"mesholivepress"},
-		{"mesholivepress", "extra.glb", "-o", outPath},
-		{"mesholivepress", "-style", "unknown", "-o", outPath},
-		{"mesholivepress", "-width", "0", "-o", outPath},
-		{"mesholivepress", "-width", "25", "-o", outPath},
-		{"mesholivepress", "-depth", "0.2", "-o", outPath},
-		{"mesholivepress", "-height", "-1", "-o", outPath},
-		{"mesholivepress", "-press", "-0.1", "-o", outPath},
-		{"mesholivepress", "-press", "1.5", "-o", outPath},
-		{"mesholivepress", "-jars", "-1", "-o", outPath},
-		{"mesholivepress", "-jars", "9", "-o", outPath},
+		{"gen", "mesh", "olivepress"},
+		{"gen", "mesh", "olivepress", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "olivepress", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "olivepress", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "olivepress", "-width", "25", "-o", outPath},
+		{"gen", "mesh", "olivepress", "-depth", "0.2", "-o", outPath},
+		{"gen", "mesh", "olivepress", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "olivepress", "-press", "-0.1", "-o", outPath},
+		{"gen", "mesh", "olivepress", "-press", "1.5", "-o", outPath},
+		{"gen", "mesh", "olivepress", "-jars", "-1", "-o", outPath},
+		{"gen", "mesh", "olivepress", "-jars", "9", "-o", outPath},
 	}
 
 	for _, args := range cases {

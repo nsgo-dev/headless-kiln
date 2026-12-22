@@ -175,7 +175,7 @@ func TestMeshWindTurbineCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshwindturbine",
+		"gen", "mesh", "windturbine",
 		"-preset", "offshore",
 		"-scale", "1.1",
 		"-blades", "3",
@@ -193,7 +193,7 @@ func TestMeshWindTurbineCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshwindturbine" || doc.Output != outOffshore ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outOffshore ||
 		doc.Preset != "offshore" || doc.Finish != "offshore" || doc.Blades != 3 || !doc.Beacon ||
 		doc.Submeshes != 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -219,7 +219,7 @@ func TestMeshWindTurbineCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshwindturbine",
+		"gen", "mesh", "windturbine",
 		"-preset", "scifi",
 		"-blades", "5",
 		"-beacon=false",
@@ -240,16 +240,16 @@ func TestMeshWindTurbineCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshwindturbine"},
-		{"meshwindturbine", "extra.glb", "-out", outPath},
-		{"meshwindturbine", "-preset", "tidal", "-out", outPath},
-		{"meshwindturbine", "-scale", "0", "-out", outPath},
-		{"meshwindturbine", "-scale", "-1.5", "-out", outPath},
-		{"meshwindturbine", "-blades", "1", "-out", outPath},
-		{"meshwindturbine", "-blades", "7", "-out", outPath},
-		{"meshwindturbine", "-angle", "-1", "-out", outPath},
-		{"meshwindturbine", "-angle", "361", "-out", outPath},
-		{"meshwindturbine", "-finish", "chrome", "-out", outPath},
+		{"gen", "mesh", "windturbine"},
+		{"gen", "mesh", "windturbine", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "windturbine", "-preset", "tidal", "-out", outPath},
+		{"gen", "mesh", "windturbine", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "windturbine", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "windturbine", "-blades", "1", "-out", outPath},
+		{"gen", "mesh", "windturbine", "-blades", "7", "-out", outPath},
+		{"gen", "mesh", "windturbine", "-angle", "-1", "-out", outPath},
+		{"gen", "mesh", "windturbine", "-angle", "361", "-out", outPath},
+		{"gen", "mesh", "windturbine", "-finish", "chrome", "-out", outPath},
 	}
 
 	for _, args := range cases {

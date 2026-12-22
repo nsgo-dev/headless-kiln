@@ -30,7 +30,7 @@ func TestMeshPalletJackAllStylesJSON(t *testing.T) {
 			outPath := filepath.Join(dir, tc.style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshpalletjack",
+				"gen", "mesh", "palletjack",
 				"-out", outPath,
 				"-style", tc.style,
 				"-length", "1.75",
@@ -49,7 +49,7 @@ func TestMeshPalletJackAllStylesJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshpalletjack" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != tc.style || doc.Material != tc.wantMaterial || math.Abs(doc.Lift-0.45) > 1e-6 || !doc.Lit || doc.HasEmissive != tc.wantEmissive || doc.Seed != 7 {
@@ -93,7 +93,7 @@ func TestMeshPalletJackLiftLitAndMaterialVariations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshpalletjack",
+		"gen", "mesh", "palletjack",
 		"-out", outLow,
 		"-style", "scissor",
 		"-material", "galvanized",
@@ -111,7 +111,7 @@ func TestMeshPalletJackLiftLitAndMaterialVariations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshpalletjack",
+		"gen", "mesh", "palletjack",
 		"-out", outHigh,
 		"-style", "scissor",
 		"-material", "galvanized",
@@ -172,9 +172,9 @@ func TestMeshPalletJackDeterminismAndValidity(t *testing.T) {
 	outB := filepath.Join(dir, "b.glb")
 	outC := filepath.Join(dir, "c.glb")
 
-	argsA := []string{"meshpalletjack", "-out", outA, "-style", "manual", "-lift", "0.5", "-seed", "42", "-json"}
-	argsB := []string{"meshpalletjack", "-out", outB, "-style", "manual", "-lift", "0.5", "-seed", "42", "-json"}
-	argsC := []string{"meshpalletjack", "-out", outC, "-style", "manual", "-lift", "0.5", "-seed", "99", "-json"}
+	argsA := []string{"gen", "mesh", "palletjack", "-out", outA, "-style", "manual", "-lift", "0.5", "-seed", "42", "-json"}
+	argsB := []string{"gen", "mesh", "palletjack", "-out", outB, "-style", "manual", "-lift", "0.5", "-seed", "42", "-json"}
+	argsC := []string{"gen", "mesh", "palletjack", "-out", outC, "-style", "manual", "-lift", "0.5", "-seed", "99", "-json"}
 
 	for _, args := range [][]string{argsA, argsB, argsC} {
 		var outBuf, errBuf bytes.Buffer
@@ -259,16 +259,16 @@ func TestMeshPalletJackValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"meshpalletjack"}},
-		{"bad_ext", []string{"meshpalletjack", "-out", filepath.Join(dir, "out.obj")}},
-		{"bad_style", []string{"meshpalletjack", "-out", validOut, "-style", "forklift"}},
-		{"bad_material", []string{"meshpalletjack", "-out", validOut, "-material", "neon"}},
-		{"bad_length", []string{"meshpalletjack", "-out", validOut, "-length", "-1"}},
-		{"bad_width", []string{"meshpalletjack", "-out", validOut, "-width", "-0.5"}},
-		{"bad_height", []string{"meshpalletjack", "-out", validOut, "-height", "-0.2"}},
-		{"bad_lift_low", []string{"meshpalletjack", "-out", validOut, "-lift", "-0.1"}},
-		{"bad_lift_high", []string{"meshpalletjack", "-out", validOut, "-lift", "1.2"}},
-		{"extra_arg", []string{"meshpalletjack", "-out", validOut, "extra"}},
+		{"missing_out", []string{"gen", "mesh", "palletjack"}},
+		{"bad_ext", []string{"gen", "mesh", "palletjack", "-out", filepath.Join(dir, "out.obj")}},
+		{"bad_style", []string{"gen", "mesh", "palletjack", "-out", validOut, "-style", "forklift"}},
+		{"bad_material", []string{"gen", "mesh", "palletjack", "-out", validOut, "-material", "neon"}},
+		{"bad_length", []string{"gen", "mesh", "palletjack", "-out", validOut, "-length", "-1"}},
+		{"bad_width", []string{"gen", "mesh", "palletjack", "-out", validOut, "-width", "-0.5"}},
+		{"bad_height", []string{"gen", "mesh", "palletjack", "-out", validOut, "-height", "-0.2"}},
+		{"bad_lift_low", []string{"gen", "mesh", "palletjack", "-out", validOut, "-lift", "-0.1"}},
+		{"bad_lift_high", []string{"gen", "mesh", "palletjack", "-out", validOut, "-lift", "1.2"}},
+		{"extra_arg", []string{"gen", "mesh", "palletjack", "-out", validOut, "extra"}},
 	}
 
 	for _, tc := range cases {

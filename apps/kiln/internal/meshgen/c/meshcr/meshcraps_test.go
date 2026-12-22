@@ -28,7 +28,7 @@ func TestMeshCrapsStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshcraps",
+				"gen", "mesh", "craps",
 				"-style", tc.name,
 				"-width", "3.80",
 				"-depth", "1.55",
@@ -46,7 +46,7 @@ func TestMeshCrapsStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshcraps" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected result header: %+v", doc)
 			}
 			if doc.Style != tc.name || !doc.Props || doc.Seed != 7 {
@@ -126,7 +126,7 @@ func TestMeshCrapsPropsToggleCustomDimsAndPlainOutput(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshcraps",
+		"gen", "mesh", "craps",
 		"-style", "speakeasy",
 		"-width", "2.90",
 		"-depth", "1.30",
@@ -158,7 +158,7 @@ func TestMeshCrapsPropsToggleCustomDimsAndPlainOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshcraps",
+		"gen", "mesh", "craps",
 		"-style", "brass",
 		"-width", "2.40",
 		"-depth", "1.20",
@@ -210,12 +210,12 @@ func TestMeshCrapsCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcraps"},
-		{"meshcraps", "extra.glb", "-o", outPath},
-		{"meshcraps", "-style", "unknown", "-o", outPath},
-		{"meshcraps", "-width", "0", "-o", outPath},
-		{"meshcraps", "-depth", "-1.5", "-o", outPath},
-		{"meshcraps", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "craps"},
+		{"gen", "mesh", "craps", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "craps", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "craps", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "craps", "-depth", "-1.5", "-o", outPath},
+		{"gen", "mesh", "craps", "-height", "0", "-o", outPath},
 	}
 
 	for _, args := range cases {

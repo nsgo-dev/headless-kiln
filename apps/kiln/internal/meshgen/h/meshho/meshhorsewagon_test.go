@@ -223,7 +223,7 @@ func TestMeshHorseWagonCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshhorsewagon",
+		"gen", "mesh", "horsewagon",
 		"-style", "carriage",
 		"-width", "1.80",
 		"-depth", "3.90",
@@ -243,7 +243,7 @@ func TestMeshHorseWagonCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshhorsewagon" || doc.Output != outCarriage ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCarriage ||
 		doc.Style != "carriage" || doc.Spokes != 16 || !doc.Cargo || !doc.Lit ||
 		doc.Submeshes < 8 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -269,7 +269,7 @@ func TestMeshHorseWagonCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshhorsewagon",
+		"gen", "mesh", "horsewagon",
 		"-style", "buckboard",
 		"-cargo=false",
 		"-o", outBuckboard,
@@ -288,19 +288,19 @@ func TestMeshHorseWagonCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshhorsewagon"},
-		{"meshhorsewagon", "extra.glb", "-o", outPath},
-		{"meshhorsewagon", "-style", "unknown", "-o", outPath},
-		{"meshhorsewagon", "-width", "0.5", "-o", outPath},
-		{"meshhorsewagon", "-width", "5.0", "-o", outPath},
-		{"meshhorsewagon", "-depth", "1.0", "-o", outPath},
-		{"meshhorsewagon", "-depth", "9.0", "-o", outPath},
-		{"meshhorsewagon", "-height", "0.5", "-o", outPath},
-		{"meshhorsewagon", "-height", "6.0", "-o", outPath},
-		{"meshhorsewagon", "-spokes", "4", "-o", outPath},
-		{"meshhorsewagon", "-spokes", "24", "-o", outPath},
-		{"meshhorsewagon", "-steer", "-40", "-o", outPath},
-		{"meshhorsewagon", "-steer", "45", "-o", outPath},
+		{"gen", "mesh", "horsewagon"},
+		{"gen", "mesh", "horsewagon", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "horsewagon", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "horsewagon", "-width", "0.5", "-o", outPath},
+		{"gen", "mesh", "horsewagon", "-width", "5.0", "-o", outPath},
+		{"gen", "mesh", "horsewagon", "-depth", "1.0", "-o", outPath},
+		{"gen", "mesh", "horsewagon", "-depth", "9.0", "-o", outPath},
+		{"gen", "mesh", "horsewagon", "-height", "0.5", "-o", outPath},
+		{"gen", "mesh", "horsewagon", "-height", "6.0", "-o", outPath},
+		{"gen", "mesh", "horsewagon", "-spokes", "4", "-o", outPath},
+		{"gen", "mesh", "horsewagon", "-spokes", "24", "-o", outPath},
+		{"gen", "mesh", "horsewagon", "-steer", "-40", "-o", outPath},
+		{"gen", "mesh", "horsewagon", "-steer", "45", "-o", outPath},
 	}
 
 	for _, args := range cases {

@@ -21,7 +21,7 @@ func TestMeshFountainPlazaAllPresetsAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, preset+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshfountainplaza",
+				"gen", "mesh", "fountainplaza",
 				"-preset", preset,
 				"-benches", "4",
 				"-lamps", "4",
@@ -38,7 +38,7 @@ func TestMeshFountainPlazaAllPresetsAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshfountainplaza" || doc.Preset != preset || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Preset != preset || doc.Output != outPath {
 				t.Fatalf("unexpected doc metadata: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 6 {
@@ -114,7 +114,7 @@ func TestMeshFountainPlazaFlagsAndFinishes(t *testing.T) {
 		outPath := filepath.Join(dir, "fin-"+fin+".glb")
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshfountainplaza",
+			"gen", "mesh", "fountainplaza",
 			"-preset", "european",
 			"-finish", fin,
 			"-json",
@@ -168,7 +168,7 @@ func TestMeshFountainPlazaDeterminismAndPlainOutput(t *testing.T) {
 	outC := filepath.Join(dir, "c.glb")
 
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshfountainplaza", "-preset", "courtyard", "-seed", "42", "-out", outA}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "fountainplaza", "-preset", "courtyard", "-seed", "42", "-out", outA}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("run A failed: %s", stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outA) || !strings.Contains(stdout.String(), "preset=courtyard") {
@@ -177,13 +177,13 @@ func TestMeshFountainPlazaDeterminismAndPlainOutput(t *testing.T) {
 
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"meshfountainplaza", "-preset", "courtyard", "-seed", "42", "-out", outB}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "fountainplaza", "-preset", "courtyard", "-seed", "42", "-out", outB}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("run B failed: %s", stderr.String())
 	}
 
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"meshfountainplaza", "-preset", "courtyard", "-seed", "99", "-out", outC}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "fountainplaza", "-preset", "courtyard", "-seed", "99", "-out", outC}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("run C failed: %s", stderr.String())
 	}
 
@@ -212,17 +212,17 @@ func TestMeshFountainPlazaCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "plaza.glb")
 
 	cases := [][]string{
-		{"meshfountainplaza"},
-		{"meshfountainplaza", "extra", "-out", outPath},
-		{"meshfountainplaza", "-out", filepath.Join(dir, "plaza.obj")},
-		{"meshfountainplaza", "-preset", "unknown", "-out", outPath},
-		{"meshfountainplaza", "-scale", "0", "-out", outPath},
-		{"meshfountainplaza", "-scale", "-1.5", "-out", outPath},
-		{"meshfountainplaza", "-benches", "-1", "-out", outPath},
-		{"meshfountainplaza", "-benches", "7", "-out", outPath},
-		{"meshfountainplaza", "-lamps", "-1", "-out", outPath},
-		{"meshfountainplaza", "-lamps", "7", "-out", outPath},
-		{"meshfountainplaza", "-finish", "obsidian", "-out", outPath},
+		{"gen", "mesh", "fountainplaza"},
+		{"gen", "mesh", "fountainplaza", "extra", "-out", outPath},
+		{"gen", "mesh", "fountainplaza", "-out", filepath.Join(dir, "plaza.obj")},
+		{"gen", "mesh", "fountainplaza", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "fountainplaza", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "fountainplaza", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "fountainplaza", "-benches", "-1", "-out", outPath},
+		{"gen", "mesh", "fountainplaza", "-benches", "7", "-out", outPath},
+		{"gen", "mesh", "fountainplaza", "-lamps", "-1", "-out", outPath},
+		{"gen", "mesh", "fountainplaza", "-lamps", "7", "-out", outPath},
+		{"gen", "mesh", "fountainplaza", "-finish", "obsidian", "-out", outPath},
 	}
 
 	for _, args := range cases {

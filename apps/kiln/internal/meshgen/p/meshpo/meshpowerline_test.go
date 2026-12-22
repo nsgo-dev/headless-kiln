@@ -86,7 +86,7 @@ func TestMeshPowerlineAllPresetsAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshpowerline",
+				"gen", "mesh", "powerline",
 				"-preset", tc.name,
 				"-seed", "7",
 				"-json",
@@ -100,7 +100,7 @@ func TestMeshPowerlineAllPresetsAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshpowerline" || doc.Output != outPath || doc.Submeshes != 6 {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Submeshes != 6 {
 				t.Fatalf("unexpected CLI JSON result: %+v", doc)
 			}
 
@@ -125,7 +125,7 @@ func TestMeshPowerlineFlagsAndDeterminism(t *testing.T) {
 	outB := filepath.Join(dir, "det_b.glb")
 
 	args := []string{
-		"meshpowerline",
+		"gen", "mesh", "powerline",
 		"-preset", "woodpole",
 		"-tower-height", "12.5",
 		"-scale", "1.2",
@@ -215,14 +215,14 @@ func TestMeshPowerlineCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshpowerline"},
-		{"meshpowerline", "extra.glb", "-out", outPath},
-		{"meshpowerline", "-out", filepath.Join(dir, "out.obj")},
-		{"meshpowerline", "-preset", "nuclear", "-out", outPath},
-		{"meshpowerline", "-scale", "0", "-out", outPath},
-		{"meshpowerline", "-scale", "-1", "-out", outPath},
-		{"meshpowerline", "-tower-height", "-5", "-out", outPath},
-		{"meshpowerline", "-finish", "plastic", "-out", outPath},
+		{"gen", "mesh", "powerline"},
+		{"gen", "mesh", "powerline", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "powerline", "-out", filepath.Join(dir, "out.obj")},
+		{"gen", "mesh", "powerline", "-preset", "nuclear", "-out", outPath},
+		{"gen", "mesh", "powerline", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "powerline", "-scale", "-1", "-out", outPath},
+		{"gen", "mesh", "powerline", "-tower-height", "-5", "-out", outPath},
+		{"gen", "mesh", "powerline", "-finish", "plastic", "-out", outPath},
 	}
 
 	for _, args := range cases {

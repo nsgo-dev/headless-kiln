@@ -30,7 +30,7 @@ func TestMeshDumpsterBinStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshdumpsterbin",
+				"gen", "mesh", "dumpsterbin",
 				"-style", tc.name,
 				"-json",
 				"-out", outPath,
@@ -44,7 +44,7 @@ func TestMeshDumpsterBinStylesAndMeshValidity(t *testing.T) {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
 			cw, cd, ch := mdmpbCanonicalDims(tc.name)
-			if !doc.OK || doc.Command != "meshdumpsterbin" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Base != tc.defaultBase || doc.Material != tc.defaultMat ||
 				doc.Width != cw || doc.Depth != cd || doc.Height != ch ||
 				doc.Open != 0 || doc.Fill != 0 ||
@@ -126,7 +126,7 @@ func TestMeshDumpsterBinOptionsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshdumpsterbin",
+			"gen", "mesh", "dumpsterbin",
 			"-style", "alley",
 			"-width", "2.1",
 			"-depth", "1.5",
@@ -250,21 +250,21 @@ func TestMeshDumpsterBinCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshdumpsterbin"},
-		{"meshdumpsterbin", "extra.glb", "-out", outPath},
-		{"meshdumpsterbin", "-style", "unknown", "-out", outPath},
-		{"meshdumpsterbin", "-base", "tracks", "-out", outPath},
-		{"meshdumpsterbin", "-material", "chrome", "-out", outPath},
-		{"meshdumpsterbin", "-width", "0.2", "-out", outPath},
-		{"meshdumpsterbin", "-width", "12", "-out", outPath},
-		{"meshdumpsterbin", "-depth", "-1", "-out", outPath},
-		{"meshdumpsterbin", "-depth", "15", "-out", outPath},
-		{"meshdumpsterbin", "-height", "0.1", "-out", outPath},
-		{"meshdumpsterbin", "-height", "8", "-out", outPath},
-		{"meshdumpsterbin", "-open", "-0.1", "-out", outPath},
-		{"meshdumpsterbin", "-open", "1.5", "-out", outPath},
-		{"meshdumpsterbin", "-fill", "-0.2", "-out", outPath},
-		{"meshdumpsterbin", "-fill", "1.2", "-out", outPath},
+		{"gen", "mesh", "dumpsterbin"},
+		{"gen", "mesh", "dumpsterbin", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "dumpsterbin", "-style", "unknown", "-out", outPath},
+		{"gen", "mesh", "dumpsterbin", "-base", "tracks", "-out", outPath},
+		{"gen", "mesh", "dumpsterbin", "-material", "chrome", "-out", outPath},
+		{"gen", "mesh", "dumpsterbin", "-width", "0.2", "-out", outPath},
+		{"gen", "mesh", "dumpsterbin", "-width", "12", "-out", outPath},
+		{"gen", "mesh", "dumpsterbin", "-depth", "-1", "-out", outPath},
+		{"gen", "mesh", "dumpsterbin", "-depth", "15", "-out", outPath},
+		{"gen", "mesh", "dumpsterbin", "-height", "0.1", "-out", outPath},
+		{"gen", "mesh", "dumpsterbin", "-height", "8", "-out", outPath},
+		{"gen", "mesh", "dumpsterbin", "-open", "-0.1", "-out", outPath},
+		{"gen", "mesh", "dumpsterbin", "-open", "1.5", "-out", outPath},
+		{"gen", "mesh", "dumpsterbin", "-fill", "-0.2", "-out", outPath},
+		{"gen", "mesh", "dumpsterbin", "-fill", "1.2", "-out", outPath},
 	}
 
 	for _, args := range cases {

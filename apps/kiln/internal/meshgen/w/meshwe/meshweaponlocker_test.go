@@ -21,7 +21,7 @@ func TestMeshWeaponLockerAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshweaponlocker",
+				"gen", "mesh", "weaponlocker",
 				"-style", style,
 				"-width", "1.20",
 				"-depth", "0.62",
@@ -40,7 +40,7 @@ func TestMeshWeaponLockerAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshweaponlocker" || doc.Output != outPath || doc.Style != style {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Style != style {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 8 || doc.WeaponCount < 4 {
@@ -132,7 +132,7 @@ func TestMeshWeaponLockerOpenLitAndDimensions(t *testing.T) {
 	outPath := filepath.Join(dir, "custom.glb")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshweaponlocker",
+		"gen", "mesh", "weaponlocker",
 		"-style", "military",
 		"-width", "1.80",
 		"-depth", "0.80",
@@ -254,17 +254,17 @@ func TestMeshWeaponLockerCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshweaponlocker"},
-		{"meshweaponlocker", "extra.glb", "-o", outPath},
-		{"meshweaponlocker", "-style", "unknown", "-o", outPath},
-		{"meshweaponlocker", "-width", "0.2", "-o", outPath},
-		{"meshweaponlocker", "-width", "5.0", "-o", outPath},
-		{"meshweaponlocker", "-depth", "0.1", "-o", outPath},
-		{"meshweaponlocker", "-depth", "3.0", "-o", outPath},
-		{"meshweaponlocker", "-height", "0.5", "-o", outPath},
-		{"meshweaponlocker", "-height", "5.0", "-o", outPath},
-		{"meshweaponlocker", "-open", "-0.1", "-o", outPath},
-		{"meshweaponlocker", "-open", "1.5", "-o", outPath},
+		{"gen", "mesh", "weaponlocker"},
+		{"gen", "mesh", "weaponlocker", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "weaponlocker", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "weaponlocker", "-width", "0.2", "-o", outPath},
+		{"gen", "mesh", "weaponlocker", "-width", "5.0", "-o", outPath},
+		{"gen", "mesh", "weaponlocker", "-depth", "0.1", "-o", outPath},
+		{"gen", "mesh", "weaponlocker", "-depth", "3.0", "-o", outPath},
+		{"gen", "mesh", "weaponlocker", "-height", "0.5", "-o", outPath},
+		{"gen", "mesh", "weaponlocker", "-height", "5.0", "-o", outPath},
+		{"gen", "mesh", "weaponlocker", "-open", "-0.1", "-o", outPath},
+		{"gen", "mesh", "weaponlocker", "-open", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

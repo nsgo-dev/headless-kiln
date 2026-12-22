@@ -21,7 +21,7 @@ func TestTexDryEarthCLIAllStylesAndJSON(t *testing.T) {
 			prefix := filepath.Join(dir, "earth_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texdryearth",
+				"gen", "tex", "dryearth",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -38,7 +38,7 @@ func TestTexDryEarthCLIAllStylesAndJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texdryearth" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected envelope: %+v", doc)
 			}
 			if doc.Style != style || doc.Size != 64 || doc.Repeat != 3 || doc.Wear != 0.55 || doc.Seed != 101 {
@@ -147,7 +147,7 @@ func TestTexDryEarthDirectoryOutputAndTintTextMode(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texdryearth",
+		"gen", "tex", "dryearth",
 		"-out", outDir,
 		"-style", "hardpan",
 		"-size", "48",
@@ -203,7 +203,7 @@ func TestTexDryEarthDeterministicAndSeamless(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"texdryearth",
+			"gen", "tex", "dryearth",
 			"-out", tc.prefix,
 			"-style", "trail",
 			"-size", "64",
@@ -288,17 +288,17 @@ func TestTexDryEarthCLIValidation(t *testing.T) {
 	out := filepath.Join(dir, "earth")
 
 	cases := [][]string{
-		{"texdryearth"},
-		{"texdryearth", "unexpected-arg", "-out", out},
-		{"texdryearth", "-out", out, "-style", "mudflat"},
-		{"texdryearth", "-out", out, "-size", "8"},
-		{"texdryearth", "-out", out, "-size", "8192"},
-		{"texdryearth", "-out", out, "-repeat", "0"},
-		{"texdryearth", "-out", out, "-repeat", "32"},
-		{"texdryearth", "-out", out, "-wear", "-0.1"},
-		{"texdryearth", "-out", out, "-wear", "1.5"},
-		{"texdryearth", "-out", out, "-tint", "not-a-color"},
-		{"texdryearth", "-out", out, "-tint", "#12345"},
+		{"gen", "tex", "dryearth"},
+		{"gen", "tex", "dryearth", "unexpected-arg", "-out", out},
+		{"gen", "tex", "dryearth", "-out", out, "-style", "mudflat"},
+		{"gen", "tex", "dryearth", "-out", out, "-size", "8"},
+		{"gen", "tex", "dryearth", "-out", out, "-size", "8192"},
+		{"gen", "tex", "dryearth", "-out", out, "-repeat", "0"},
+		{"gen", "tex", "dryearth", "-out", out, "-repeat", "32"},
+		{"gen", "tex", "dryearth", "-out", out, "-wear", "-0.1"},
+		{"gen", "tex", "dryearth", "-out", out, "-wear", "1.5"},
+		{"gen", "tex", "dryearth", "-out", out, "-tint", "not-a-color"},
+		{"gen", "tex", "dryearth", "-out", out, "-tint", "#12345"},
 	}
 
 	for _, args := range cases {

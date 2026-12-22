@@ -68,7 +68,7 @@ func TestMeshGolemPedestalStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshgolempedestal",
+				"gen", "mesh", "golempedestal",
 				"-style", tc.name,
 				"-json",
 				"-o", outPath,
@@ -81,7 +81,7 @@ func TestMeshGolemPedestalStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshgolempedestal" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Tiers != mgpdDefaultTiers ||
 				doc.Pillars != mgpdDefaultPillars || !doc.Awakened ||
 				doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < tc.minMaterials {
@@ -133,7 +133,7 @@ func TestMeshGolemPedestalFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshgolempedestal",
+			"gen", "mesh", "golempedestal",
 			"-style", "clockwork",
 			"-width", "4.0",
 			"-depth", "3.6",
@@ -243,16 +243,16 @@ func TestMeshGolemPedestalInvalidFlags(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"meshgolempedestal"}},
-		{"positional_arg", []string{"meshgolempedestal", "-o", out, "extra"}},
-		{"bad_style", []string{"meshgolempedestal", "-o", out, "-style", "wood"}},
-		{"bad_width", []string{"meshgolempedestal", "-o", out, "-width", "0"}},
-		{"bad_depth", []string{"meshgolempedestal", "-o", out, "-depth", "-1"}},
-		{"bad_height", []string{"meshgolempedestal", "-o", out, "-height", "0"}},
-		{"tiers_low", []string{"meshgolempedestal", "-o", out, "-tiers", "0"}},
-		{"tiers_high", []string{"meshgolempedestal", "-o", out, "-tiers", "7"}},
-		{"pillars_low", []string{"meshgolempedestal", "-o", out, "-pillars", "-1"}},
-		{"pillars_high", []string{"meshgolempedestal", "-o", out, "-pillars", "9"}},
+		{"missing_out", []string{"gen", "mesh", "golempedestal"}},
+		{"positional_arg", []string{"gen", "mesh", "golempedestal", "-o", out, "extra"}},
+		{"bad_style", []string{"gen", "mesh", "golempedestal", "-o", out, "-style", "wood"}},
+		{"bad_width", []string{"gen", "mesh", "golempedestal", "-o", out, "-width", "0"}},
+		{"bad_depth", []string{"gen", "mesh", "golempedestal", "-o", out, "-depth", "-1"}},
+		{"bad_height", []string{"gen", "mesh", "golempedestal", "-o", out, "-height", "0"}},
+		{"tiers_low", []string{"gen", "mesh", "golempedestal", "-o", out, "-tiers", "0"}},
+		{"tiers_high", []string{"gen", "mesh", "golempedestal", "-o", out, "-tiers", "7"}},
+		{"pillars_low", []string{"gen", "mesh", "golempedestal", "-o", out, "-pillars", "-1"}},
+		{"pillars_high", []string{"gen", "mesh", "golempedestal", "-o", out, "-pillars", "9"}},
 	}
 
 	for _, tc := range cases {

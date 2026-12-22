@@ -19,7 +19,7 @@ func TestMeshHarvesterCLIOperations(t *testing.T) {
 	// JSON run for modern grain combine harvester.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshharvester",
+		"gen", "mesh", "harvester",
 		"-preset", "combine",
 		"-length", "9.0",
 		"-width", "3.5",
@@ -45,7 +45,7 @@ func TestMeshHarvesterCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshharvester" || doc.Output != outCombine ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCombine ||
 		doc.Preset != "combine" || doc.Segments != 20 || doc.Submeshes != 6 ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -71,7 +71,7 @@ func TestMeshHarvesterCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshharvester",
+		"gen", "mesh", "harvester",
 		"-preset", "spice",
 		"-header-width", "8.4",
 		"-o", outSpice,
@@ -88,15 +88,15 @@ func TestMeshHarvesterCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshharvester"},
-		{"meshharvester", "extra.glb", "-o", outPath},
-		{"meshharvester", "-preset", "unknown", "-o", outPath},
-		{"meshharvester", "-length", "0", "-o", outPath},
-		{"meshharvester", "-width", "-1", "-o", outPath},
-		{"meshharvester", "-height", "0", "-o", outPath},
-		{"meshharvester", "-header-width", "0", "-o", outPath},
-		{"meshharvester", "-segments", "7", "-o", outPath},
-		{"meshharvester", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "harvester"},
+		{"gen", "mesh", "harvester", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "harvester", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "harvester", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "harvester", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "harvester", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "harvester", "-header-width", "0", "-o", outPath},
+		{"gen", "mesh", "harvester", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "harvester", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -108,7 +108,7 @@ func TestMeshHarvesterCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshharvester", "-paint-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "harvester", "-paint-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad paint-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

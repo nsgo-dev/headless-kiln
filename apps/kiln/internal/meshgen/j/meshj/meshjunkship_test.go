@@ -288,7 +288,7 @@ func TestMeshJunkShipCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshjunkship",
+		"gen", "mesh", "junkship",
 		"-style", "war",
 		"-width", "5.4",
 		"-depth", "17.0",
@@ -306,7 +306,7 @@ func TestMeshJunkShipCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshjunkship" || doc.Output != outJSON ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outJSON ||
 		doc.Style != "war" || !doc.Lit || math.Abs(doc.Sail-0.9) > 1e-6 ||
 		doc.Submeshes != 10 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected JSON doc: %+v", doc)
@@ -320,7 +320,7 @@ func TestMeshJunkShipCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshjunkship",
+		"gen", "mesh", "junkship",
 		"-style", "river",
 		"-sail", "0.5",
 		"-lit=false",
@@ -340,15 +340,15 @@ func TestMeshJunkShipCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshjunkship"},
-		{"meshjunkship", "extra.glb", "-o", outPath},
-		{"meshjunkship", "-style", "galleon", "-o", outPath},
-		{"meshjunkship", "-width", "0", "-o", outPath},
-		{"meshjunkship", "-width", "-4", "-o", outPath},
-		{"meshjunkship", "-depth", "0", "-o", outPath},
-		{"meshjunkship", "-height", "-1", "-o", outPath},
-		{"meshjunkship", "-sail", "-0.1", "-o", outPath},
-		{"meshjunkship", "-sail", "1.1", "-o", outPath},
+		{"gen", "mesh", "junkship"},
+		{"gen", "mesh", "junkship", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "junkship", "-style", "galleon", "-o", outPath},
+		{"gen", "mesh", "junkship", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "junkship", "-width", "-4", "-o", outPath},
+		{"gen", "mesh", "junkship", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "junkship", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "junkship", "-sail", "-0.1", "-o", outPath},
+		{"gen", "mesh", "junkship", "-sail", "1.1", "-o", outPath},
 	}
 
 	for _, args := range cases {

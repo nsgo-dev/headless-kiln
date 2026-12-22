@@ -18,7 +18,7 @@ func TestMeshAirfieldCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshairfield",
+		"gen", "mesh", "airfield",
 		"-preset", "modern",
 		"-runway-length", "40",
 		"-runway-width", "12",
@@ -42,7 +42,7 @@ func TestMeshAirfieldCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshairfield" || doc.Output != outModern ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outModern ||
 		doc.Preset != "modern" || doc.LightPairs != 8 || !doc.Windsock ||
 		doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -67,7 +67,7 @@ func TestMeshAirfieldCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshairfield",
+		"gen", "mesh", "airfield",
 		"-preset", "bush",
 		"-windsock=false",
 		"-light-pairs", "4",
@@ -85,16 +85,16 @@ func TestMeshAirfieldCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshairfield"},
-		{"meshairfield", "extra.glb", "-o", outPath},
-		{"meshairfield", "-preset", "unknown", "-o", outPath},
-		{"meshairfield", "-runway-length", "0", "-o", outPath},
-		{"meshairfield", "-runway-width", "-2", "-o", outPath},
-		{"meshairfield", "-tower-height", "0", "-o", outPath},
-		{"meshairfield", "-light-pairs", "-1", "-o", outPath},
-		{"meshairfield", "-light-pairs", "25", "-o", outPath},
-		{"meshairfield", "-segments", "7", "-o", outPath},
-		{"meshairfield", "-segments", "49", "-o", outPath},
+		{"gen", "mesh", "airfield"},
+		{"gen", "mesh", "airfield", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "airfield", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "airfield", "-runway-length", "0", "-o", outPath},
+		{"gen", "mesh", "airfield", "-runway-width", "-2", "-o", outPath},
+		{"gen", "mesh", "airfield", "-tower-height", "0", "-o", outPath},
+		{"gen", "mesh", "airfield", "-light-pairs", "-1", "-o", outPath},
+		{"gen", "mesh", "airfield", "-light-pairs", "25", "-o", outPath},
+		{"gen", "mesh", "airfield", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "airfield", "-segments", "49", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -105,7 +105,7 @@ func TestMeshAirfieldCLIUsageErrors(t *testing.T) {
 	}
 
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshairfield", "-asphalt-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "airfield", "-asphalt-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad asphalt-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

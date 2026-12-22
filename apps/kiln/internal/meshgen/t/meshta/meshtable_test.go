@@ -23,7 +23,7 @@ func TestMeshTableCLIAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshtable",
+				"gen", "mesh", "table",
 				"-style", style,
 				"-length", "1.8",
 				"-width", "0.95",
@@ -40,7 +40,7 @@ func TestMeshTableCLIAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshtable" || doc.Style != style || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Style != style || doc.Output != outPath {
 				t.Fatalf("unexpected doc: %+v", doc)
 			}
 			if doc.Triangles <= 0 || doc.Vertices <= 0 || doc.Bytes <= 0 || doc.Parts < 2 {
@@ -78,7 +78,7 @@ func TestMeshTableCLIOptionsAndHumanOutput(t *testing.T) {
 	outWB := filepath.Join(dir, "wb_minimal.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshtable",
+		"gen", "mesh", "table",
 		"-style", "workbench",
 		"-shelf=false",
 		"-backboard=false",
@@ -103,7 +103,7 @@ func TestMeshTableCLIOptionsAndHumanOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshtable",
+		"gen", "mesh", "table",
 		"-style", "tavern",
 		"-shelf",
 		"-o", outHuman,
@@ -123,13 +123,13 @@ func TestMeshTableCLIErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_output", []string{"meshtable"}},
-		{"bad_extension", []string{"meshtable", "-o", filepath.Join(dir, "table.obj")}},
-		{"extra_positional", []string{"meshtable", "-o", out, "extra.glb"}},
-		{"unknown_style", []string{"meshtable", "-style", "hammock", "-o", out}},
-		{"bad_length", []string{"meshtable", "-length", "0", "-o", out}},
-		{"bad_planks", []string{"meshtable", "-planks", "0", "-o", out}},
-		{"bad_color", []string{"meshtable", "-top-color", "nope", "-o", out}},
+		{"missing_output", []string{"gen", "mesh", "table"}},
+		{"bad_extension", []string{"gen", "mesh", "table", "-o", filepath.Join(dir, "table.obj")}},
+		{"extra_positional", []string{"gen", "mesh", "table", "-o", out, "extra.glb"}},
+		{"unknown_style", []string{"gen", "mesh", "table", "-style", "hammock", "-o", out}},
+		{"bad_length", []string{"gen", "mesh", "table", "-length", "0", "-o", out}},
+		{"bad_planks", []string{"gen", "mesh", "table", "-planks", "0", "-o", out}},
+		{"bad_color", []string{"gen", "mesh", "table", "-top-color", "nope", "-o", out}},
 	}
 
 	for _, tc := range cases {
@@ -143,14 +143,14 @@ func TestMeshTableCLIErrors(t *testing.T) {
 
 	// Verify -json failure envelope
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshtable", "-style", "invalid", "-json", "-o", out}, nil, &stdout, &stderr); code != ExitUsage {
+	if code := Run([]string{"gen", "mesh", "table", "-style", "invalid", "-json", "-o", out}, nil, &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("json error exit %d, want %d", code, ExitUsage)
 	}
 	var errDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &errDoc); err != nil {
 		t.Fatalf("unmarshal json error: %v\n%s", err, stdout.String())
 	}
-	if errDoc.OK || errDoc.Command != "meshtable" || errDoc.Error == "" {
+	if errDoc.OK || errDoc.Command != "gen" || errDoc.Error == "" {
 		t.Fatalf("unexpected json error doc: %+v", errDoc)
 	}
 }

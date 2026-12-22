@@ -199,7 +199,7 @@ func TestMeshFlatbedTruckCLIExecutionAndErrors(t *testing.T) {
 	// JSON CLI execution.
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshflatbedtruck",
+		"gen", "mesh", "flatbedtruck",
 		"-o", outPath,
 		"-style", "utility",
 		"-width", "2.40",
@@ -234,7 +234,7 @@ func TestMeshFlatbedTruckCLIExecutionAndErrors(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshflatbedtruck" || doc.Output != outPath {
+	if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 		t.Fatalf("unexpected json header: %+v", doc)
 	}
 	if doc.Style != "utility" || math.Abs(doc.Width-2.40) > 1e-6 || math.Abs(doc.Depth-7.00) > 1e-6 || math.Abs(doc.Height-2.70) > 1e-6 || !doc.Loaded || !doc.Lit || doc.Seed != 19 {
@@ -261,7 +261,7 @@ func TestMeshFlatbedTruckCLIExecutionAndErrors(t *testing.T) {
 	plainOut := filepath.Join(dir, "farm.glb")
 	stdout.Reset()
 	stderr.Reset()
-	code = Run([]string{"meshflatbedtruck", "-o", plainOut, "-style", "farm", "-loaded=false", "-lit=false"}, nil, &stdout, &stderr)
+	code = Run([]string{"gen", "mesh", "flatbedtruck", "-o", plainOut, "-style", "farm", "-loaded=false", "-lit=false"}, nil, &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("Run plain exit %d, stderr=%s", code, stderr.String())
 	}
@@ -271,12 +271,12 @@ func TestMeshFlatbedTruckCLIExecutionAndErrors(t *testing.T) {
 
 	// Error cases.
 	errCases := [][]string{
-		{"meshflatbedtruck"},
-		{"meshflatbedtruck", "-o", filepath.Join(dir, "bad.glb"), "-style", "hovercraft"},
-		{"meshflatbedtruck", "-o", filepath.Join(dir, "bad.glb"), "-width", "0.5"},
-		{"meshflatbedtruck", "-o", filepath.Join(dir, "bad.glb"), "-depth", "99.0"},
-		{"meshflatbedtruck", "-o", filepath.Join(dir, "bad.glb"), "-height", "0.2"},
-		{"meshflatbedtruck", "-o", filepath.Join(dir, "bad.glb"), "extra_arg"},
+		{"gen", "mesh", "flatbedtruck"},
+		{"gen", "mesh", "flatbedtruck", "-o", filepath.Join(dir, "bad.glb"), "-style", "hovercraft"},
+		{"gen", "mesh", "flatbedtruck", "-o", filepath.Join(dir, "bad.glb"), "-width", "0.5"},
+		{"gen", "mesh", "flatbedtruck", "-o", filepath.Join(dir, "bad.glb"), "-depth", "99.0"},
+		{"gen", "mesh", "flatbedtruck", "-o", filepath.Join(dir, "bad.glb"), "-height", "0.2"},
+		{"gen", "mesh", "flatbedtruck", "-o", filepath.Join(dir, "bad.glb"), "extra_arg"},
 	}
 	for _, args := range errCases {
 		stdout.Reset()

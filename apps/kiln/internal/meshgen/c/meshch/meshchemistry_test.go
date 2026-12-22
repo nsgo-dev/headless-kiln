@@ -18,7 +18,7 @@ func TestMeshChemistryCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshchemistry",
+		"gen", "mesh", "chemistry",
 		"-preset", "distillation",
 		"-scale", "1.2",
 		"-width", "0.80",
@@ -42,7 +42,7 @@ func TestMeshChemistryCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshchemistry" || doc.Output != outDistill ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outDistill ||
 		doc.Preset != "distillation" || doc.Tubes != 6 || doc.Flasks != 2 ||
 		doc.Submeshes != 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -69,7 +69,7 @@ func TestMeshChemistryCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshchemistry",
+		"gen", "mesh", "chemistry",
 		"-preset", "alchemist",
 		"-tubes", "5",
 		"-flasks", "3",
@@ -87,18 +87,18 @@ func TestMeshChemistryCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshchemistry"},
-		{"meshchemistry", "extra.glb", "-o", outPath},
-		{"meshchemistry", "-preset", "unknown", "-o", outPath},
-		{"meshchemistry", "-scale", "0", "-o", outPath},
-		{"meshchemistry", "-width", "-0.5", "-o", outPath},
-		{"meshchemistry", "-height", "0", "-o", outPath},
-		{"meshchemistry", "-tubes", "1", "-o", outPath},
-		{"meshchemistry", "-tubes", "17", "-o", outPath},
-		{"meshchemistry", "-flasks", "0", "-o", outPath},
-		{"meshchemistry", "-flasks", "7", "-o", outPath},
-		{"meshchemistry", "-segments", "7", "-o", outPath},
-		{"meshchemistry", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "chemistry"},
+		{"gen", "mesh", "chemistry", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "chemistry", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "chemistry", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "chemistry", "-width", "-0.5", "-o", outPath},
+		{"gen", "mesh", "chemistry", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "chemistry", "-tubes", "1", "-o", outPath},
+		{"gen", "mesh", "chemistry", "-tubes", "17", "-o", outPath},
+		{"gen", "mesh", "chemistry", "-flasks", "0", "-o", outPath},
+		{"gen", "mesh", "chemistry", "-flasks", "7", "-o", outPath},
+		{"gen", "mesh", "chemistry", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "chemistry", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -109,7 +109,7 @@ func TestMeshChemistryCLIUsageErrors(t *testing.T) {
 	}
 
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshchemistry", "-fluid-a-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "chemistry", "-fluid-a-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad fluid-a-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

@@ -144,7 +144,7 @@ func TestMeshSubmersibleDeterminism(t *testing.T) {
 
 	argsFor := func(out string) []string {
 		return []string{
-			"meshsubmersible",
+			"gen", "mesh", "submersible",
 			"-style", "research",
 			"-width", "2.8",
 			"-depth", "4.8",
@@ -185,7 +185,7 @@ func TestMeshSubmersibleCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshsubmersible",
+		"gen", "mesh", "submersible",
 		"-style", "research",
 		"-width", "2.6",
 		"-depth", "4.6",
@@ -203,7 +203,7 @@ func TestMeshSubmersibleCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshsubmersible" || doc.Output != outResearch ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outResearch ||
 		doc.Style != "research" || !doc.Arms || !doc.Lit ||
 		doc.Submeshes != 7 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -230,7 +230,7 @@ func TestMeshSubmersibleCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshsubmersible",
+			"gen", "mesh", "submersible",
 			"-style", style,
 			"-arms=false",
 			"-lit=false",
@@ -259,15 +259,15 @@ func TestMeshSubmersibleCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshsubmersible"},
-		{"meshsubmersible", "extra.glb", "-o", outPath},
-		{"meshsubmersible", "-style", "unknown", "-o", outPath},
-		{"meshsubmersible", "-width", "0.5", "-o", outPath},
-		{"meshsubmersible", "-width", "20", "-o", outPath},
-		{"meshsubmersible", "-depth", "0.8", "-o", outPath},
-		{"meshsubmersible", "-depth", "25", "-o", outPath},
-		{"meshsubmersible", "-height", "0.5", "-o", outPath},
-		{"meshsubmersible", "-height", "15", "-o", outPath},
+		{"gen", "mesh", "submersible"},
+		{"gen", "mesh", "submersible", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "submersible", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "submersible", "-width", "0.5", "-o", outPath},
+		{"gen", "mesh", "submersible", "-width", "20", "-o", outPath},
+		{"gen", "mesh", "submersible", "-depth", "0.8", "-o", outPath},
+		{"gen", "mesh", "submersible", "-depth", "25", "-o", outPath},
+		{"gen", "mesh", "submersible", "-height", "0.5", "-o", outPath},
+		{"gen", "mesh", "submersible", "-height", "15", "-o", outPath},
 	}
 
 	for _, args := range cases {

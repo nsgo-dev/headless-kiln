@@ -18,7 +18,7 @@ func TestMeshChariotCLIOperations(t *testing.T) {
 	// JSON roman run with scythes, custom spokes, colors, and seed.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshchariot",
+		"gen", "mesh", "chariot",
 		"-style", "roman",
 		"-length", "1.9",
 		"-spokes", "12",
@@ -37,7 +37,7 @@ func TestMeshChariotCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshchariot" || doc.Output != outRoman ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outRoman ||
 		doc.Style != "roman" || doc.Length != 1.9 || doc.Spokes != 12 ||
 		!doc.Scythes || doc.Seed != 7 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -60,7 +60,7 @@ func TestMeshChariotCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshchariot",
+		"gen", "mesh", "chariot",
 		"-style", "carriage",
 		"-spokes", "14",
 		"-o", outCarriage,
@@ -79,7 +79,7 @@ func TestMeshChariotCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshchariot",
+			"gen", "mesh", "chariot",
 			"-style", st,
 			"-json",
 			"-o", outPath,
@@ -104,13 +104,13 @@ func TestMeshChariotCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_output", []string{"meshchariot"}},
-		{"positional_arg", []string{"meshchariot", "-o", outPath, "extra"}},
-		{"bad_style", []string{"meshchariot", "-style", "hovercraft", "-o", outPath}},
-		{"bad_length", []string{"meshchariot", "-length", "0.2", "-o", outPath}},
-		{"bad_spokes_low", []string{"meshchariot", "-spokes", "4", "-o", outPath}},
-		{"bad_spokes_high", []string{"meshchariot", "-spokes", "24", "-o", outPath}},
-		{"bad_color", []string{"meshchariot", "-body-color", "invalid", "-o", outPath}},
+		{"missing_output", []string{"gen", "mesh", "chariot"}},
+		{"positional_arg", []string{"gen", "mesh", "chariot", "-o", outPath, "extra"}},
+		{"bad_style", []string{"gen", "mesh", "chariot", "-style", "hovercraft", "-o", outPath}},
+		{"bad_length", []string{"gen", "mesh", "chariot", "-length", "0.2", "-o", outPath}},
+		{"bad_spokes_low", []string{"gen", "mesh", "chariot", "-spokes", "4", "-o", outPath}},
+		{"bad_spokes_high", []string{"gen", "mesh", "chariot", "-spokes", "24", "-o", outPath}},
+		{"bad_color", []string{"gen", "mesh", "chariot", "-body-color", "invalid", "-o", outPath}},
 	}
 
 	for _, tc := range cases {

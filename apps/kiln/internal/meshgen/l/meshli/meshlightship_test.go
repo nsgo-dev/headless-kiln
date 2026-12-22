@@ -100,7 +100,7 @@ func TestMeshLightshipAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshlightship",
+				"gen", "mesh", "lightship",
 				"-style", tc.name,
 				"-seed", "7",
 				"-json",
@@ -114,7 +114,7 @@ func TestMeshLightshipAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshlightship" || doc.Output != outPath || doc.Submeshes < tc.minMats {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Submeshes < tc.minMats {
 				t.Fatalf("unexpected CLI JSON result: %+v", doc)
 			}
 
@@ -140,7 +140,7 @@ func TestMeshLightshipLitToggleCustomDimsAndDeterminism(t *testing.T) {
 	outUnlit := filepath.Join(dir, "unlit.glb")
 
 	args := []string{
-		"meshlightship",
+		"gen", "mesh", "lightship",
 		"-style", "lightship",
 		"-width", "10.5",
 		"-depth", "38.0",
@@ -225,7 +225,7 @@ func TestMeshLightshipLitToggleCustomDimsAndDeterminism(t *testing.T) {
 	mlshCheckEmissive(len(unlitViews), false, func(n string) (float32, bool) { return mlshFindEmissive(unlitViews, n) })
 
 	var stdoutU, stderrU bytes.Buffer
-	if code := Run([]string{"meshlightship", "-style", "research", "-lit=false", "-o", outUnlit}, nil, &stdoutU, &stderrU); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "lightship", "-style", "research", "-lit=false", "-o", outUnlit}, nil, &stdoutU, &stderrU); code != ExitOK {
 		t.Fatalf("unlit CLI run failed: %d stderr=%s", code, stderrU.String())
 	}
 	if !strings.Contains(stdoutU.String(), "lit=false") {
@@ -243,15 +243,15 @@ func TestMeshLightshipCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshlightship"},
-		{"meshlightship", "extra.glb", "-o", outPath},
-		{"meshlightship", "-style", "unknown", "-o", outPath},
-		{"meshlightship", "-width", "0", "-o", outPath},
-		{"meshlightship", "-width", "-5", "-o", outPath},
-		{"meshlightship", "-depth", "0", "-o", outPath},
-		{"meshlightship", "-depth", "-10", "-o", outPath},
-		{"meshlightship", "-height", "0", "-o", outPath},
-		{"meshlightship", "-height", "-3", "-o", outPath},
+		{"gen", "mesh", "lightship"},
+		{"gen", "mesh", "lightship", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "lightship", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "lightship", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "lightship", "-width", "-5", "-o", outPath},
+		{"gen", "mesh", "lightship", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "lightship", "-depth", "-10", "-o", outPath},
+		{"gen", "mesh", "lightship", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "lightship", "-height", "-3", "-o", outPath},
 	}
 
 	for _, args := range cases {

@@ -29,7 +29,7 @@ func TestMeshSkullThroneAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshskullthrone",
+				"gen", "mesh", "skullthrone",
 				"-style", tc.name,
 				"-json",
 				"-o", outPath,
@@ -42,7 +42,7 @@ func TestMeshSkullThroneAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshskullthrone" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected result envelope: %+v", doc)
 			}
 			if doc.Style != tc.name || !doc.Dais || !doc.Braziers || !doc.Glow || !doc.HasEmissive {
@@ -171,7 +171,7 @@ func TestMeshSkullThroneFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshskullthrone",
+			"gen", "mesh", "skullthrone",
 			"-style", "bone",
 			"-width", "3.0",
 			"-depth", "2.6",
@@ -202,7 +202,7 @@ func TestMeshSkullThroneFlagsAndDeterminism(t *testing.T) {
 	outC := filepath.Join(dir, "det_c.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshskullthrone",
+		"gen", "mesh", "skullthrone",
 		"-style", "bone",
 		"-width", "3.0",
 		"-depth", "2.6",
@@ -254,13 +254,13 @@ func TestMeshSkullThroneCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -o", []string{"meshskullthrone"}},
-		{"non-glb -o", []string{"meshskullthrone", "-o", filepath.Join(dir, "bad.obj")}},
-		{"extra positional arg", []string{"meshskullthrone", "-o", out, "extra"}},
-		{"bad style", []string{"meshskullthrone", "-style", "wooden", "-o", out}},
-		{"width too small", []string{"meshskullthrone", "-width", "0.2", "-o", out}},
-		{"depth too large", []string{"meshskullthrone", "-depth", "20", "-o", out}},
-		{"height zero", []string{"meshskullthrone", "-height", "0", "-o", out}},
+		{"missing -o", []string{"gen", "mesh", "skullthrone"}},
+		{"non-glb -o", []string{"gen", "mesh", "skullthrone", "-o", filepath.Join(dir, "bad.obj")}},
+		{"extra positional arg", []string{"gen", "mesh", "skullthrone", "-o", out, "extra"}},
+		{"bad style", []string{"gen", "mesh", "skullthrone", "-style", "wooden", "-o", out}},
+		{"width too small", []string{"gen", "mesh", "skullthrone", "-width", "0.2", "-o", out}},
+		{"depth too large", []string{"gen", "mesh", "skullthrone", "-depth", "20", "-o", out}},
+		{"height zero", []string{"gen", "mesh", "skullthrone", "-height", "0", "-o", out}},
 	}
 
 	for _, tc := range cases {

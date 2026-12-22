@@ -22,7 +22,7 @@ func TestMeshKilnAllPresets(t *testing.T) {
 			outPath := filepath.Join(dir, preset+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshkiln",
+				"gen", "mesh", "kiln",
 				"-preset", preset,
 				"-scale", "1.0",
 				"-glow=true",
@@ -41,7 +41,7 @@ func TestMeshKilnAllPresets(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshkiln" || doc.Output != outPath || doc.Preset != preset {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Preset != preset {
 				t.Fatalf("unexpected result header: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 4 {
@@ -133,7 +133,7 @@ func TestMeshKilnFlagsAndFinishes(t *testing.T) {
 		outPath := filepath.Join(dir, "finish-"+finish+".glb")
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshkiln",
+			"gen", "mesh", "kiln",
 			"-preset", "beehive",
 			"-finish", finish,
 			"-out", outPath,
@@ -246,16 +246,16 @@ func TestMeshKilnCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshkiln"},
-		{"meshkiln", "extra.glb", "-out", outPath},
-		{"meshkiln", "-preset", "unknown", "-out", outPath},
-		{"meshkiln", "-finish", "plastic", "-out", outPath},
-		{"meshkiln", "-scale", "0", "-out", outPath},
-		{"meshkiln", "-scale", "-1.5", "-out", outPath},
-		{"meshkiln", "-pots", "-1", "-out", outPath},
-		{"meshkiln", "-pots", "9", "-out", outPath},
-		{"meshkiln", "-chimney", "0.4", "-out", outPath},
-		{"meshkiln", "-chimney", "2.1", "-out", outPath},
+		{"gen", "mesh", "kiln"},
+		{"gen", "mesh", "kiln", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "kiln", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "kiln", "-finish", "plastic", "-out", outPath},
+		{"gen", "mesh", "kiln", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "kiln", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "kiln", "-pots", "-1", "-out", outPath},
+		{"gen", "mesh", "kiln", "-pots", "9", "-out", outPath},
+		{"gen", "mesh", "kiln", "-chimney", "0.4", "-out", outPath},
+		{"gen", "mesh", "kiln", "-chimney", "2.1", "-out", outPath},
 	}
 
 	for _, args := range cases {

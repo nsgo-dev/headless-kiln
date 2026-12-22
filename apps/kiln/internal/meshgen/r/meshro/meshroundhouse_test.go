@@ -231,7 +231,7 @@ func TestMeshRoundhouseCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshroundhouse",
+		"gen", "mesh", "roundhouse",
 		"-style", "brick",
 		"-bays", "3",
 		"-width", "5.5",
@@ -250,7 +250,7 @@ func TestMeshRoundhouseCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshroundhouse" || doc.Output != outBrick ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outBrick ||
 		doc.Style != "brick" || doc.Bays != 3 || !doc.Open || !doc.Lit ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 8 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -264,7 +264,7 @@ func TestMeshRoundhouseCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshroundhouse",
+		"gen", "mesh", "roundhouse",
 		"-style", "industrial",
 		"-bays", "2",
 		"-lit=false",
@@ -282,17 +282,17 @@ func TestMeshRoundhouseCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshroundhouse"},
-		{"meshroundhouse", "extra.glb", "-o", outPath},
-		{"meshroundhouse", "-style", "gothic", "-o", outPath},
-		{"meshroundhouse", "-bays", "0", "-o", outPath},
-		{"meshroundhouse", "-bays", "6", "-o", outPath},
-		{"meshroundhouse", "-width", "1.0", "-o", outPath},
-		{"meshroundhouse", "-width", "20.0", "-o", outPath},
-		{"meshroundhouse", "-depth", "2.0", "-o", outPath},
-		{"meshroundhouse", "-depth", "60.0", "-o", outPath},
-		{"meshroundhouse", "-height", "1.0", "-o", outPath},
-		{"meshroundhouse", "-height", "30.0", "-o", outPath},
+		{"gen", "mesh", "roundhouse"},
+		{"gen", "mesh", "roundhouse", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "roundhouse", "-style", "gothic", "-o", outPath},
+		{"gen", "mesh", "roundhouse", "-bays", "0", "-o", outPath},
+		{"gen", "mesh", "roundhouse", "-bays", "6", "-o", outPath},
+		{"gen", "mesh", "roundhouse", "-width", "1.0", "-o", outPath},
+		{"gen", "mesh", "roundhouse", "-width", "20.0", "-o", outPath},
+		{"gen", "mesh", "roundhouse", "-depth", "2.0", "-o", outPath},
+		{"gen", "mesh", "roundhouse", "-depth", "60.0", "-o", outPath},
+		{"gen", "mesh", "roundhouse", "-height", "1.0", "-o", outPath},
+		{"gen", "mesh", "roundhouse", "-height", "30.0", "-o", outPath},
 	}
 
 	for _, args := range cases {

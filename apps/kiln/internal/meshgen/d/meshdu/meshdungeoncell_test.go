@@ -28,7 +28,7 @@ func TestMeshDungeonCellAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshdungeoncell",
+				"gen", "mesh", "dungeoncell",
 				"-style", tc.name,
 				"-width", "3.4",
 				"-depth", "3.1",
@@ -46,7 +46,7 @@ func TestMeshDungeonCellAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshdungeoncell" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Seed != 42 ||
 				doc.Vertices <= 0 || doc.Triangles <= 0 {
 				t.Fatalf("unexpected doc: %+v", doc)
@@ -154,7 +154,7 @@ func TestMeshDungeonCellMeshValidityAndOpen(t *testing.T) {
 	for _, out := range []string{out1, out2} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshdungeoncell",
+			"gen", "mesh", "dungeoncell",
 			"-style", "medieval",
 			"-open", "0.5",
 			"-seed", "99",
@@ -184,15 +184,15 @@ func TestMeshDungeonCellUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshdungeoncell"},
-		{"meshdungeoncell", "extra.glb", "-o", outPath},
-		{"meshdungeoncell", "-style", "unknown", "-o", outPath},
-		{"meshdungeoncell", "-width", "0", "-o", outPath},
-		{"meshdungeoncell", "-width", "-2", "-o", outPath},
-		{"meshdungeoncell", "-depth", "0", "-o", outPath},
-		{"meshdungeoncell", "-height", "-1", "-o", outPath},
-		{"meshdungeoncell", "-open", "-0.1", "-o", outPath},
-		{"meshdungeoncell", "-open", "1.1", "-o", outPath},
+		{"gen", "mesh", "dungeoncell"},
+		{"gen", "mesh", "dungeoncell", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "dungeoncell", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "dungeoncell", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "dungeoncell", "-width", "-2", "-o", outPath},
+		{"gen", "mesh", "dungeoncell", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "dungeoncell", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "dungeoncell", "-open", "-0.1", "-o", outPath},
+		{"gen", "mesh", "dungeoncell", "-open", "1.1", "-o", outPath},
 	}
 
 	for _, args := range cases {

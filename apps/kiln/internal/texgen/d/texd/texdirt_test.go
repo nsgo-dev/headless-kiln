@@ -19,7 +19,7 @@ func TestTexDirtCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texdirt",
+		"gen", "tex", "dirt",
 		"-width", "96",
 		"-height", "64",
 		"-style", "loam",
@@ -43,7 +43,7 @@ func TestTexDirtCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texdirt" || doc.Style != "loam" || doc.Mode != "albedo" ||
+	if !doc.OK || doc.Command != "gen" || doc.Style != "loam" || doc.Mode != "albedo" ||
 		doc.Width != 96 || doc.Height != 64 || doc.Scale != 6 || doc.Pebbles != 0.4 || doc.Wet != 0.35 || doc.Seed != 29 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -75,7 +75,7 @@ func TestTexDirtCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texdirt",
+		"gen", "tex", "dirt",
 		"-width", "64",
 		"-height", "64",
 		"-style", "cracked",
@@ -95,20 +95,20 @@ func TestTexDirtCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texdirt"},
-		{"texdirt", "extra-arg", "-o", outPath},
-		{"texdirt", "-style", "unknown", "-o", outPath},
-		{"texdirt", "-mode", "unknown", "-o", outPath},
-		{"texdirt", "-width", "0", "-o", outPath},
-		{"texdirt", "-width", "8192", "-o", outPath},
-		{"texdirt", "-height", "0", "-o", outPath},
-		{"texdirt", "-height", "8192", "-o", outPath},
-		{"texdirt", "-scale", "0.5", "-o", outPath},
-		{"texdirt", "-scale", "100", "-o", outPath},
-		{"texdirt", "-pebbles", "-0.1", "-o", outPath},
-		{"texdirt", "-pebbles", "1.5", "-o", outPath},
-		{"texdirt", "-wet", "-0.1", "-o", outPath},
-		{"texdirt", "-wet", "1.5", "-o", outPath},
+		{"gen", "tex", "dirt"},
+		{"gen", "tex", "dirt", "extra-arg", "-o", outPath},
+		{"gen", "tex", "dirt", "-style", "unknown", "-o", outPath},
+		{"gen", "tex", "dirt", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "dirt", "-width", "0", "-o", outPath},
+		{"gen", "tex", "dirt", "-width", "8192", "-o", outPath},
+		{"gen", "tex", "dirt", "-height", "0", "-o", outPath},
+		{"gen", "tex", "dirt", "-height", "8192", "-o", outPath},
+		{"gen", "tex", "dirt", "-scale", "0.5", "-o", outPath},
+		{"gen", "tex", "dirt", "-scale", "100", "-o", outPath},
+		{"gen", "tex", "dirt", "-pebbles", "-0.1", "-o", outPath},
+		{"gen", "tex", "dirt", "-pebbles", "1.5", "-o", outPath},
+		{"gen", "tex", "dirt", "-wet", "-0.1", "-o", outPath},
+		{"gen", "tex", "dirt", "-wet", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -120,14 +120,14 @@ func TestTexDirtCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails with ExitFailed and valid JSON failure envelope when -json is set.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texdirt", "-color1", "zzzzzz", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "tex", "dirt", "-color1", "zzzzzz", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("invalid color: expected ExitFailed, got %d", code)
 	}
 	var failDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {
 		t.Fatalf("expected valid JSON error envelope: %v\n%s", err, stdout.String())
 	}
-	if failDoc.OK || failDoc.Command != "texdirt" || failDoc.Error == "" {
+	if failDoc.OK || failDoc.Command != "gen" || failDoc.Error == "" {
 		t.Fatalf("unexpected fail envelope: %+v", failDoc)
 	}
 }

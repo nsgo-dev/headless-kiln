@@ -21,7 +21,7 @@ func TestMeshMedCabinetAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshmedcabinet",
+				"gen", "mesh", "medcabinet",
 				"-style", style,
 				"-open", "0.45",
 				"-lit=true",
@@ -37,7 +37,7 @@ func TestMeshMedCabinetAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\nraw: %s", style, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshmedcabinet" || doc.Style != style || doc.Output != outPath || !doc.Lit {
+			if !doc.OK || doc.Command != "gen" || doc.Style != style || doc.Output != outPath || !doc.Lit {
 				t.Fatalf("unexpected doc header for %s: %+v", style, doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes != 9 || len(doc.Materials) != 9 {
@@ -161,7 +161,7 @@ func TestMeshMedCabinetOpenLitAndCustomDimensions(t *testing.T) {
 	outPath := filepath.Join(dir, "custom_vintage.glb")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshmedcabinet",
+		"gen", "mesh", "medcabinet",
 		"-style", "vintage",
 		"-width", "0.95",
 		"-depth", "0.42",
@@ -223,15 +223,15 @@ func TestMeshMedCabinetValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"meshmedcabinet", "-style", "firstaid"}},
-		{"bad_style", []string{"meshmedcabinet", "-style", "medieval", "-o", validOut}},
-		{"bad_width_low", []string{"meshmedcabinet", "-width", "0.05", "-o", validOut}},
-		{"bad_width_high", []string{"meshmedcabinet", "-width", "5.0", "-o", validOut}},
-		{"bad_depth_high", []string{"meshmedcabinet", "-depth", "4.0", "-o", validOut}},
-		{"bad_height_neg", []string{"meshmedcabinet", "-height", "-1.0", "-o", validOut}},
-		{"bad_open_neg", []string{"meshmedcabinet", "-open", "-0.1", "-o", validOut}},
-		{"bad_open_high", []string{"meshmedcabinet", "-open", "1.5", "-o", validOut}},
-		{"extra_positional", []string{"meshmedcabinet", "-o", validOut, "extra"}},
+		{"missing_out", []string{"gen", "mesh", "medcabinet", "-style", "firstaid"}},
+		{"bad_style", []string{"gen", "mesh", "medcabinet", "-style", "medieval", "-o", validOut}},
+		{"bad_width_low", []string{"gen", "mesh", "medcabinet", "-width", "0.05", "-o", validOut}},
+		{"bad_width_high", []string{"gen", "mesh", "medcabinet", "-width", "5.0", "-o", validOut}},
+		{"bad_depth_high", []string{"gen", "mesh", "medcabinet", "-depth", "4.0", "-o", validOut}},
+		{"bad_height_neg", []string{"gen", "mesh", "medcabinet", "-height", "-1.0", "-o", validOut}},
+		{"bad_open_neg", []string{"gen", "mesh", "medcabinet", "-open", "-0.1", "-o", validOut}},
+		{"bad_open_high", []string{"gen", "mesh", "medcabinet", "-open", "1.5", "-o", validOut}},
+		{"extra_positional", []string{"gen", "mesh", "medcabinet", "-o", validOut, "extra"}},
 	}
 
 	for _, tc := range cases {

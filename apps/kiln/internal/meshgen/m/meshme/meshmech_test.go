@@ -19,7 +19,7 @@ func TestMeshMechCLIOperations(t *testing.T) {
 	// JSON run for assault battle-mech with custom pose and colors.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshmech",
+		"gen", "mesh", "mech",
 		"-preset", "assault",
 		"-height", "5.5",
 		"-torso-width", "1.15",
@@ -43,7 +43,7 @@ func TestMeshMechCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshmech" || doc.Output != outAssault ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outAssault ||
 		doc.Preset != "assault" || doc.Segments != 20 ||
 		doc.Submeshes != 4 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -69,7 +69,7 @@ func TestMeshMechCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshmech",
+		"gen", "mesh", "mech",
 		"-preset", "spider",
 		"-torso-yaw", "-30",
 		"-o", outSpider,
@@ -86,16 +86,16 @@ func TestMeshMechCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshmech"},
-		{"meshmech", "extra.glb", "-o", outPath},
-		{"meshmech", "-preset", "unknown", "-o", outPath},
-		{"meshmech", "-height", "-1", "-o", outPath},
-		{"meshmech", "-torso-width", "0.2", "-o", outPath},
-		{"meshmech", "-leg-length", "3.0", "-o", outPath},
-		{"meshmech", "-arm-length", "0.1", "-o", outPath},
-		{"meshmech", "-weapon-scale", "0.1", "-o", outPath},
-		{"meshmech", "-segments", "7", "-o", outPath},
-		{"meshmech", "-segments", "49", "-o", outPath},
+		{"gen", "mesh", "mech"},
+		{"gen", "mesh", "mech", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "mech", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "mech", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "mech", "-torso-width", "0.2", "-o", outPath},
+		{"gen", "mesh", "mech", "-leg-length", "3.0", "-o", outPath},
+		{"gen", "mesh", "mech", "-arm-length", "0.1", "-o", outPath},
+		{"gen", "mesh", "mech", "-weapon-scale", "0.1", "-o", outPath},
+		{"gen", "mesh", "mech", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "mech", "-segments", "49", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -107,7 +107,7 @@ func TestMeshMechCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshmech", "-armor-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "mech", "-armor-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad armor-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

@@ -18,7 +18,7 @@ func TestMeshGearCLIOperations(t *testing.T) {
 	// JSON spoked run with custom teeth, radius, thickness, bore, spokes, and PBR colors.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshgear",
+		"gen", "mesh", "gear",
 		"-style", "spoked",
 		"-teeth", "24",
 		"-radius", "0.65",
@@ -37,7 +37,7 @@ func TestMeshGearCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshgear" || doc.Output != outSpoked ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outSpoked ||
 		doc.Style != "spoked" || doc.Teeth != 24 || doc.Spokes != 6 ||
 		doc.Parts != 2 || doc.Materials != 2 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -60,7 +60,7 @@ func TestMeshGearCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshgear",
+		"gen", "mesh", "gear",
 		"-style", "helical",
 		"-teeth", "18",
 		"-skew", "-25",
@@ -80,21 +80,21 @@ func TestMeshGearCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshgear"},
-		{"meshgear", "extra.glb", "-o", outPath},
-		{"meshgear", "-style", "rack", "-o", outPath},
-		{"meshgear", "-teeth", "5", "-o", outPath},
-		{"meshgear", "-teeth", "65", "-o", outPath},
-		{"meshgear", "-radius", "0", "-o", outPath},
-		{"meshgear", "-thickness", "-0.1", "-o", outPath},
-		{"meshgear", "-bore", "0.01", "-o", outPath},
-		{"meshgear", "-bore", "0.6", "-o", outPath},
-		{"meshgear", "-spokes", "2", "-o", outPath},
-		{"meshgear", "-spokes", "9", "-o", outPath},
-		{"meshgear", "-skew", "-50", "-o", outPath},
-		{"meshgear", "-skew", "50", "-o", outPath},
-		{"meshgear", "-gear-color", "invalid", "-o", outPath},
-		{"meshgear", "-hub-color", "#1234", "-o", outPath},
+		{"gen", "mesh", "gear"},
+		{"gen", "mesh", "gear", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "gear", "-style", "rack", "-o", outPath},
+		{"gen", "mesh", "gear", "-teeth", "5", "-o", outPath},
+		{"gen", "mesh", "gear", "-teeth", "65", "-o", outPath},
+		{"gen", "mesh", "gear", "-radius", "0", "-o", outPath},
+		{"gen", "mesh", "gear", "-thickness", "-0.1", "-o", outPath},
+		{"gen", "mesh", "gear", "-bore", "0.01", "-o", outPath},
+		{"gen", "mesh", "gear", "-bore", "0.6", "-o", outPath},
+		{"gen", "mesh", "gear", "-spokes", "2", "-o", outPath},
+		{"gen", "mesh", "gear", "-spokes", "9", "-o", outPath},
+		{"gen", "mesh", "gear", "-skew", "-50", "-o", outPath},
+		{"gen", "mesh", "gear", "-skew", "50", "-o", outPath},
+		{"gen", "mesh", "gear", "-gear-color", "invalid", "-o", outPath},
+		{"gen", "mesh", "gear", "-hub-color", "#1234", "-o", outPath},
 	}
 
 	for _, args := range cases {

@@ -29,7 +29,7 @@ func TestMeshLevelCrossingAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshlevelcrossing",
+				"gen", "mesh", "levelcrossing",
 				"-style", tc.name,
 				"-width", "4.8",
 				"-depth", "1.3",
@@ -48,7 +48,7 @@ func TestMeshLevelCrossingAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshlevelcrossing" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != tc.name || !doc.Lit || doc.Submeshes < tc.minSubmeshes || doc.Vertices <= 0 || doc.Triangles <= 0 {
@@ -79,7 +79,7 @@ func TestMeshLevelCrossingAllStyles(t *testing.T) {
 	outPlain := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshlevelcrossing",
+		"gen", "mesh", "levelcrossing",
 		"-style", "japanese",
 		"-open", "0.5",
 		"-o", outPlain,
@@ -100,7 +100,7 @@ func TestMeshLevelCrossingOpenLitDeterminismAndIntegrity(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshlevelcrossing",
+			"gen", "mesh", "levelcrossing",
 			"-style", "american",
 			"-width", "5.0",
 			"-open", "0.35",
@@ -223,17 +223,17 @@ func TestMeshLevelCrossingCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshlevelcrossing"},
-		{"meshlevelcrossing", "extra.glb", "-o", outPath},
-		{"meshlevelcrossing", "-style", "unknown", "-o", outPath},
-		{"meshlevelcrossing", "-width", "0.5", "-o", outPath},
-		{"meshlevelcrossing", "-width", "20", "-o", outPath},
-		{"meshlevelcrossing", "-depth", "0.1", "-o", outPath},
-		{"meshlevelcrossing", "-depth", "9", "-o", outPath},
-		{"meshlevelcrossing", "-height", "1.0", "-o", outPath},
-		{"meshlevelcrossing", "-height", "12.0", "-o", outPath},
-		{"meshlevelcrossing", "-open", "-0.1", "-o", outPath},
-		{"meshlevelcrossing", "-open", "1.5", "-o", outPath},
+		{"gen", "mesh", "levelcrossing"},
+		{"gen", "mesh", "levelcrossing", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "levelcrossing", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "levelcrossing", "-width", "0.5", "-o", outPath},
+		{"gen", "mesh", "levelcrossing", "-width", "20", "-o", outPath},
+		{"gen", "mesh", "levelcrossing", "-depth", "0.1", "-o", outPath},
+		{"gen", "mesh", "levelcrossing", "-depth", "9", "-o", outPath},
+		{"gen", "mesh", "levelcrossing", "-height", "1.0", "-o", outPath},
+		{"gen", "mesh", "levelcrossing", "-height", "12.0", "-o", outPath},
+		{"gen", "mesh", "levelcrossing", "-open", "-0.1", "-o", outPath},
+		{"gen", "mesh", "levelcrossing", "-open", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

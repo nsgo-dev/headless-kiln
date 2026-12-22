@@ -29,7 +29,7 @@ func TestMeshCairnAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshcairn",
+				"gen", "mesh", "cairn",
 				"-style", tc.name,
 				"-json",
 				"-o", outPath,
@@ -41,7 +41,7 @@ func TestMeshCairnAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshcairn" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected envelope: %+v", doc)
 			}
 			if doc.Style != tc.name {
@@ -137,7 +137,7 @@ func TestMeshCairnFlagsGlowMossAndDimensions(t *testing.T) {
 	outPath := filepath.Join(dir, "custom.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshcairn",
+		"gen", "mesh", "cairn",
 		"-style", "burial",
 		"-width", "3.5",
 		"-depth", "3.2",
@@ -223,7 +223,7 @@ func TestMeshCairnDeterminism(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshcairn",
+			"gen", "mesh", "cairn",
 			"-style", "inukshuk",
 			"-seed", tc.seed,
 			"-o", tc.out,
@@ -260,14 +260,14 @@ func TestMeshCairnValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"meshcairn"}},
-		{"bad_style", []string{"meshcairn", "-o", out, "-style", "pyramid"}},
-		{"bad_width", []string{"meshcairn", "-o", out, "-width", "-1"}},
-		{"bad_depth", []string{"meshcairn", "-o", out, "-depth", "999"}},
-		{"bad_height", []string{"meshcairn", "-o", out, "-height", "0.01"}},
-		{"bad_moss_high", []string{"meshcairn", "-o", out, "-moss", "1.5"}},
-		{"bad_moss_low", []string{"meshcairn", "-o", out, "-moss", "-0.1"}},
-		{"positional_arg", []string{"meshcairn", "-o", out, "extra"}},
+		{"missing_out", []string{"gen", "mesh", "cairn"}},
+		{"bad_style", []string{"gen", "mesh", "cairn", "-o", out, "-style", "pyramid"}},
+		{"bad_width", []string{"gen", "mesh", "cairn", "-o", out, "-width", "-1"}},
+		{"bad_depth", []string{"gen", "mesh", "cairn", "-o", out, "-depth", "999"}},
+		{"bad_height", []string{"gen", "mesh", "cairn", "-o", out, "-height", "0.01"}},
+		{"bad_moss_high", []string{"gen", "mesh", "cairn", "-o", out, "-moss", "1.5"}},
+		{"bad_moss_low", []string{"gen", "mesh", "cairn", "-o", out, "-moss", "-0.1"}},
+		{"positional_arg", []string{"gen", "mesh", "cairn", "-o", out, "extra"}},
 	}
 
 	for _, tc := range cases {

@@ -29,7 +29,7 @@ func TestMeshRadarArrayStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshradararray",
+				"gen", "mesh", "radararray",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -43,7 +43,7 @@ func TestMeshRadarArrayStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshradararray" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Lit || !doc.HasEmissive || doc.Seed != 42 ||
 				math.Abs(doc.Yaw-mrdraDefaultYaw) > 1e-6 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
@@ -194,7 +194,7 @@ func TestMeshRadarArrayFlagsDeterminismAndValidation(t *testing.T) {
 	// Non-JSON text output works.
 	outTxt := filepath.Join(dir, "text.glb")
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshradararray", "-style", "airsearch", "-yaw", "-45", "-lit=false", "-o", outTxt}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "radararray", "-style", "airsearch", "-yaw", "-45", "-lit=false", "-o", outTxt}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("text output exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "style=airsearch") ||
@@ -206,14 +206,14 @@ func TestMeshRadarArrayFlagsDeterminismAndValidation(t *testing.T) {
 
 	// Validation error cases.
 	badCases := [][]string{
-		{"meshradararray"},
-		{"meshradararray", "-o", filepath.Join(dir, "x.glb"), "extra"},
-		{"meshradararray", "-o", filepath.Join(dir, "x.glb"), "-style", "unknown"},
-		{"meshradararray", "-o", filepath.Join(dir, "x.glb"), "-width", "-1"},
-		{"meshradararray", "-o", filepath.Join(dir, "x.glb"), "-depth", "200"},
-		{"meshradararray", "-o", filepath.Join(dir, "x.glb"), "-height", "0.1"},
-		{"meshradararray", "-o", filepath.Join(dir, "x.glb"), "-yaw", "181"},
-		{"meshradararray", "-o", filepath.Join(dir, "x.glb"), "-yaw", "-181"},
+		{"gen", "mesh", "radararray"},
+		{"gen", "mesh", "radararray", "-o", filepath.Join(dir, "x.glb"), "extra"},
+		{"gen", "mesh", "radararray", "-o", filepath.Join(dir, "x.glb"), "-style", "unknown"},
+		{"gen", "mesh", "radararray", "-o", filepath.Join(dir, "x.glb"), "-width", "-1"},
+		{"gen", "mesh", "radararray", "-o", filepath.Join(dir, "x.glb"), "-depth", "200"},
+		{"gen", "mesh", "radararray", "-o", filepath.Join(dir, "x.glb"), "-height", "0.1"},
+		{"gen", "mesh", "radararray", "-o", filepath.Join(dir, "x.glb"), "-yaw", "181"},
+		{"gen", "mesh", "radararray", "-o", filepath.Join(dir, "x.glb"), "-yaw", "-181"},
 	}
 	for _, args := range badCases {
 		var outBuf, errBuf bytes.Buffer

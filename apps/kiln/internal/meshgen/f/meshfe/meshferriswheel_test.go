@@ -19,7 +19,7 @@ func TestMeshFerrisWheelCLIOperations(t *testing.T) {
 	// JSON run for classic carnival Ferris wheel with custom parameters.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshferriswheel",
+		"gen", "mesh", "ferriswheel",
 		"-preset", "carnival",
 		"-radius", "11.0",
 		"-hub-height", "14.2",
@@ -43,7 +43,7 @@ func TestMeshFerrisWheelCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshferriswheel" || doc.Output != outCarnival ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCarnival ||
 		doc.Preset != "carnival" || doc.Radius != 11.0 || doc.HubHeight != 14.2 ||
 		doc.Gondolas != 12 || doc.Spokes != 12 || doc.Segments != 12 ||
 		doc.Submeshes != 6 || len(doc.Materials) != 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
@@ -70,7 +70,7 @@ func TestMeshFerrisWheelCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshferriswheel",
+		"gen", "mesh", "ferriswheel",
 		"-preset", "cyberpunk",
 		"-o", outCyber,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -86,17 +86,17 @@ func TestMeshFerrisWheelCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshferriswheel"},
-		{"meshferriswheel", "extra.glb", "-o", outPath},
-		{"meshferriswheel", "-preset", "carousel", "-o", outPath},
-		{"meshferriswheel", "-radius", "1.0", "-o", outPath},
-		{"meshferriswheel", "-radius", "90.0", "-o", outPath},
-		{"meshferriswheel", "-hub-height", "2.0", "-o", outPath},
-		{"meshferriswheel", "-gondolas", "2", "-o", outPath},
-		{"meshferriswheel", "-gondolas", "60", "-o", outPath},
-		{"meshferriswheel", "-spokes", "2", "-o", outPath},
-		{"meshferriswheel", "-segments", "4", "-o", outPath},
-		{"meshferriswheel", "-segments", "40", "-o", outPath},
+		{"gen", "mesh", "ferriswheel"},
+		{"gen", "mesh", "ferriswheel", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "ferriswheel", "-preset", "carousel", "-o", outPath},
+		{"gen", "mesh", "ferriswheel", "-radius", "1.0", "-o", outPath},
+		{"gen", "mesh", "ferriswheel", "-radius", "90.0", "-o", outPath},
+		{"gen", "mesh", "ferriswheel", "-hub-height", "2.0", "-o", outPath},
+		{"gen", "mesh", "ferriswheel", "-gondolas", "2", "-o", outPath},
+		{"gen", "mesh", "ferriswheel", "-gondolas", "60", "-o", outPath},
+		{"gen", "mesh", "ferriswheel", "-spokes", "2", "-o", outPath},
+		{"gen", "mesh", "ferriswheel", "-segments", "4", "-o", outPath},
+		{"gen", "mesh", "ferriswheel", "-segments", "40", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -108,7 +108,7 @@ func TestMeshFerrisWheelCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshferriswheel", "-rim-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "ferriswheel", "-rim-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad rim-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

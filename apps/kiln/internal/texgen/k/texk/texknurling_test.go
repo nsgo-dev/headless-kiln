@@ -20,7 +20,7 @@ func TestTexKnurlingCLIJSONAndAllStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "knurl_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texknurling",
+				"gen", "tex", "knurling",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -58,7 +58,7 @@ func TestTexKnurlingCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texknurling" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Size != 64 || doc.Style != style || doc.Repeat != 8 || doc.Seed != 101 {
@@ -229,7 +229,7 @@ func TestTexKnurlingOutputPathModesAndTextOutput(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texknurling",
+		"gen", "tex", "knurling",
 		"-out", outDir,
 		"-style", "straight",
 		"-size", "32",
@@ -254,7 +254,7 @@ func TestTexKnurlingOutputPathModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texknurling",
+		"gen", "tex", "knurling",
 		"-out", pngPath,
 		"-size", "32",
 		"-repeat", "4",
@@ -277,16 +277,16 @@ func TestTexKnurlingValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{name: "missing out", args: []string{"texknurling"}},
-		{name: "positional arg", args: []string{"texknurling", "-out", prefix, "extra"}},
-		{name: "invalid style", args: []string{"texknurling", "-out", prefix, "-style", "spiral"}},
-		{name: "invalid tint", args: []string{"texknurling", "-out", prefix, "-tint", "neonpink"}},
-		{name: "size too small", args: []string{"texknurling", "-out", prefix, "-size", "8"}},
-		{name: "size too large", args: []string{"texknurling", "-out", prefix, "-size", "8192"}},
-		{name: "repeat too small", args: []string{"texknurling", "-out", prefix, "-repeat", "1"}},
-		{name: "repeat too large", args: []string{"texknurling", "-out", prefix, "-repeat", "256"}},
-		{name: "wear negative", args: []string{"texknurling", "-out", prefix, "-wear", "-0.1"}},
-		{name: "wear above one", args: []string{"texknurling", "-out", prefix, "-wear", "1.5"}},
+		{name: "missing out", args: []string{"gen", "tex", "knurling"}},
+		{name: "positional arg", args: []string{"gen", "tex", "knurling", "-out", prefix, "extra"}},
+		{name: "invalid style", args: []string{"gen", "tex", "knurling", "-out", prefix, "-style", "spiral"}},
+		{name: "invalid tint", args: []string{"gen", "tex", "knurling", "-out", prefix, "-tint", "neonpink"}},
+		{name: "size too small", args: []string{"gen", "tex", "knurling", "-out", prefix, "-size", "8"}},
+		{name: "size too large", args: []string{"gen", "tex", "knurling", "-out", prefix, "-size", "8192"}},
+		{name: "repeat too small", args: []string{"gen", "tex", "knurling", "-out", prefix, "-repeat", "1"}},
+		{name: "repeat too large", args: []string{"gen", "tex", "knurling", "-out", prefix, "-repeat", "256"}},
+		{name: "wear negative", args: []string{"gen", "tex", "knurling", "-out", prefix, "-wear", "-0.1"}},
+		{name: "wear above one", args: []string{"gen", "tex", "knurling", "-out", prefix, "-wear", "1.5"}},
 	}
 
 	for _, tc := range cases {

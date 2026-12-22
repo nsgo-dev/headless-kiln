@@ -29,7 +29,7 @@ func TestMeshGoalpostAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, tc.style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshgoalpost",
+				"gen", "mesh", "goalpost",
 				"-style", tc.style,
 				"-seed", "42",
 				"-o", outPath,
@@ -43,7 +43,7 @@ func TestMeshGoalpostAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshgoalpost" || doc.Output != outPath || doc.Style != tc.style || !doc.Ball {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Style != tc.style || !doc.Ball {
 				t.Fatalf("unexpected result header: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < tc.minMats {
@@ -117,7 +117,7 @@ func TestMeshGoalpostBallToggleAndCustomDimensions(t *testing.T) {
 	outPlain := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshgoalpost",
+		"gen", "mesh", "goalpost",
 		"-style", "hockey",
 		"-width", "2.10",
 		"-depth", "1.30",
@@ -140,8 +140,8 @@ func TestMeshGoalpostDeterminismAndMeshValidity(t *testing.T) {
 	outA := filepath.Join(dir, "a.glb")
 	outB := filepath.Join(dir, "b.glb")
 
-	argsA := []string{"meshgoalpost", "-style", "football", "-seed", "99", "-o", outA}
-	argsB := []string{"meshgoalpost", "-style", "football", "-seed", "99", "-o", outB}
+	argsA := []string{"gen", "mesh", "goalpost", "-style", "football", "-seed", "99", "-o", outA}
+	argsB := []string{"gen", "mesh", "goalpost", "-style", "football", "-seed", "99", "-o", outB}
 
 	var stdout, stderr bytes.Buffer
 	if code := Run(argsA, nil, &stdout, &stderr); code != ExitOK {
@@ -214,16 +214,16 @@ func TestMeshGoalpostUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	badCases := [][]string{
-		{"meshgoalpost"},
-		{"meshgoalpost", "extra.glb", "-o", outPath},
-		{"meshgoalpost", "-style", "lacrosse", "-o", outPath},
-		{"meshgoalpost", "-width", "0.2", "-o", outPath},
-		{"meshgoalpost", "-width", "20.0", "-o", outPath},
-		{"meshgoalpost", "-depth", "0.1", "-o", outPath},
-		{"meshgoalpost", "-depth", "10.0", "-o", outPath},
-		{"meshgoalpost", "-height", "0.2", "-o", outPath},
-		{"meshgoalpost", "-height", "25.0", "-o", outPath},
-		{"meshgoalpost", "-width", "NaN", "-o", outPath},
+		{"gen", "mesh", "goalpost"},
+		{"gen", "mesh", "goalpost", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "goalpost", "-style", "lacrosse", "-o", outPath},
+		{"gen", "mesh", "goalpost", "-width", "0.2", "-o", outPath},
+		{"gen", "mesh", "goalpost", "-width", "20.0", "-o", outPath},
+		{"gen", "mesh", "goalpost", "-depth", "0.1", "-o", outPath},
+		{"gen", "mesh", "goalpost", "-depth", "10.0", "-o", outPath},
+		{"gen", "mesh", "goalpost", "-height", "0.2", "-o", outPath},
+		{"gen", "mesh", "goalpost", "-height", "25.0", "-o", outPath},
+		{"gen", "mesh", "goalpost", "-width", "NaN", "-o", outPath},
 	}
 
 	for _, args := range badCases {

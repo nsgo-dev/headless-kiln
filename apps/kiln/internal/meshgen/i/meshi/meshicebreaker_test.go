@@ -197,7 +197,7 @@ func TestMeshIcebreakerCLIJSONAndText(t *testing.T) {
 			outPath := filepath.Join(dir, st+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshicebreaker",
+				"gen", "mesh", "icebreaker",
 				"-o", outPath,
 				"-style", st,
 				"-width", "22",
@@ -216,7 +216,7 @@ func TestMeshIcebreakerCLIJSONAndText(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshicebreaker" || doc.Style != st {
+			if !doc.OK || doc.Command != "gen" || doc.Style != st {
 				t.Fatalf("unexpected json doc: %+v", doc)
 			}
 			if doc.Width != 22 || doc.Depth != 104 || doc.Height != 34 || !doc.Helipad || !doc.Lit || doc.Seed != 9 {
@@ -246,7 +246,7 @@ func TestMeshIcebreakerCLIJSONAndText(t *testing.T) {
 	// Plain text output check with toggles disabled.
 	txtOut := filepath.Join(dir, "text.glb")
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"meshicebreaker", "-o", txtOut, "-style", "nuclear", "-helipad=false", "-lit=false"}, nil, &stdout, &stderr)
+	code := Run([]string{"gen", "mesh", "icebreaker", "-o", txtOut, "-style", "nuclear", "-helipad=false", "-lit=false"}, nil, &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("Run text exit %d, stderr=%s", code, stderr.String())
 	}
@@ -266,13 +266,13 @@ func TestMeshIcebreakerCLIErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing_o", []string{"meshicebreaker"}, ExitUsage},
-		{"extra_arg", []string{"meshicebreaker", "-o", outPath, "extra"}, ExitUsage},
-		{"bad_style", []string{"meshicebreaker", "-o", outPath, "-style", "submarine"}, ExitUsage},
-		{"bad_width_zero", []string{"meshicebreaker", "-o", outPath, "-width", "0"}, ExitUsage},
-		{"bad_width_neg", []string{"meshicebreaker", "-o", outPath, "-width", "-5"}, ExitUsage},
-		{"bad_depth_zero", []string{"meshicebreaker", "-o", outPath, "-depth", "0"}, ExitUsage},
-		{"bad_height_neg", []string{"meshicebreaker", "-o", outPath, "-height", "-10"}, ExitUsage},
+		{"missing_o", []string{"gen", "mesh", "icebreaker"}, ExitUsage},
+		{"extra_arg", []string{"gen", "mesh", "icebreaker", "-o", outPath, "extra"}, ExitUsage},
+		{"bad_style", []string{"gen", "mesh", "icebreaker", "-o", outPath, "-style", "submarine"}, ExitUsage},
+		{"bad_width_zero", []string{"gen", "mesh", "icebreaker", "-o", outPath, "-width", "0"}, ExitUsage},
+		{"bad_width_neg", []string{"gen", "mesh", "icebreaker", "-o", outPath, "-width", "-5"}, ExitUsage},
+		{"bad_depth_zero", []string{"gen", "mesh", "icebreaker", "-o", outPath, "-depth", "0"}, ExitUsage},
+		{"bad_height_neg", []string{"gen", "mesh", "icebreaker", "-o", outPath, "-height", "-10"}, ExitUsage},
 	}
 
 	for _, tc := range cases {

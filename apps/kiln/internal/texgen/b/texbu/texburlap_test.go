@@ -20,7 +20,7 @@ func TestTexBurlapCLIJSONAndAllStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "burlap_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texburlap",
+				"gen", "tex", "burlap",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -57,7 +57,7 @@ func TestTexBurlapCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texburlap" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Size != 64 || doc.Repeat != 4 || doc.Style != style || doc.Seed != 101 {
@@ -238,7 +238,7 @@ func TestTexBurlapOutputPathModesAndTextOutput(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texburlap",
+		"gen", "tex", "burlap",
 		"-out", outDir,
 		"-style", "sandbag",
 		"-size", "32",
@@ -263,7 +263,7 @@ func TestTexBurlapOutputPathModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texburlap",
+		"gen", "tex", "burlap",
 		"-out", pngPath,
 		"-size", "32",
 		"-repeat", "2",
@@ -285,16 +285,16 @@ func TestTexBurlapCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"texburlap", "-json"}, ExitUsage},
-		{"positional-arg", []string{"texburlap", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"texburlap", "-out", out, "-style", "silk", "-json"}, ExitUsage},
-		{"small-size", []string{"texburlap", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"texburlap", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"small-repeat", []string{"texburlap", "-out", out, "-repeat", "1", "-json"}, ExitUsage},
-		{"large-repeat", []string{"texburlap", "-out", out, "-repeat", "128", "-json"}, ExitUsage},
-		{"negative-wear", []string{"texburlap", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"texburlap", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
-		{"bad-tint", []string{"texburlap", "-out", out, "-tint", "notacolor", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "burlap", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "burlap", "-out", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "burlap", "-out", out, "-style", "silk", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "burlap", "-out", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "burlap", "-out", out, "-size", "8192", "-json"}, ExitUsage},
+		{"small-repeat", []string{"gen", "tex", "burlap", "-out", out, "-repeat", "1", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "burlap", "-out", out, "-repeat", "128", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "burlap", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "burlap", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "burlap", "-out", out, "-tint", "notacolor", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -312,7 +312,7 @@ func TestTexBurlapCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texburlap" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

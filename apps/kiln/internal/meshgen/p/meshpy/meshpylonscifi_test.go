@@ -31,7 +31,7 @@ func TestMeshPylonSciFiStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshpylonscifi",
+				"gen", "mesh", "pylonscifi",
 				"-style", style,
 				"-seed", "42",
 				"-json",
@@ -45,7 +45,7 @@ func TestMeshPylonSciFiStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", style, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshpylonscifi" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != style || !doc.Lit || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", style, doc)
 			}
@@ -133,7 +133,7 @@ func TestMeshPylonSciFiStylesAndValidity(t *testing.T) {
 	// Plain text output check.
 	outPlain := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshpylonscifi", "-style", "relay", "-o", outPlain}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "pylonscifi", "-style", "relay", "-o", outPlain}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("plain run exit %d: %s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPlain) || !strings.Contains(stdout.String(), "style=relay") || !strings.Contains(stdout.String(), "lit=true") {
@@ -252,14 +252,14 @@ func TestMeshPylonSciFiUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshpylonscifi"},
-		{"meshpylonscifi", "extra.glb", "-o", outPath},
-		{"meshpylonscifi", "-style", "unknown", "-o", outPath},
-		{"meshpylonscifi", "-width", "0.1", "-o", outPath},
-		{"meshpylonscifi", "-width", "99", "-o", outPath},
-		{"meshpylonscifi", "-depth", "-1", "-o", outPath},
-		{"meshpylonscifi", "-height", "0.5", "-o", outPath},
-		{"meshpylonscifi", "-height", "50", "-o", outPath},
+		{"gen", "mesh", "pylonscifi"},
+		{"gen", "mesh", "pylonscifi", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "pylonscifi", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "pylonscifi", "-width", "0.1", "-o", outPath},
+		{"gen", "mesh", "pylonscifi", "-width", "99", "-o", outPath},
+		{"gen", "mesh", "pylonscifi", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "pylonscifi", "-height", "0.5", "-o", outPath},
+		{"gen", "mesh", "pylonscifi", "-height", "50", "-o", outPath},
 	}
 
 	for _, args := range cases {

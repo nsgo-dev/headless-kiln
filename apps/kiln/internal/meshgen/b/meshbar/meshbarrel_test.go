@@ -19,7 +19,7 @@ func TestMeshBarrelCLIOperations(t *testing.T) {
 	// JSON run for explosive style with custom colors, hoops, segments, and seed.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshbarrel",
+		"gen", "mesh", "barrel",
 		"-style", "explosive",
 		"-height", "1.0",
 		"-radius", "0.32",
@@ -39,7 +39,7 @@ func TestMeshBarrelCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshbarrel" || doc.Output != outExplosive ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outExplosive ||
 		doc.Style != "explosive" || doc.Hoops != 2 || doc.Segments != 24 ||
 		doc.OpenTop || doc.Vertices == 0 || doc.Triangles == 0 || len(doc.Materials) != 3 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -62,7 +62,7 @@ func TestMeshBarrelCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshbarrel",
+		"gen", "mesh", "barrel",
 		"-style", "wooden",
 		"-open-top",
 		"-o", outWood,
@@ -78,7 +78,7 @@ func TestMeshBarrelCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshbarrel",
+		"gen", "mesh", "barrel",
 		"-style", "oildrum",
 		"-json",
 		"-o", outDrum,
@@ -103,16 +103,16 @@ func TestMeshBarrelCLIValidationErrors(t *testing.T) {
 		args []string
 		want int
 	}{
-		{"missing output", []string{"meshbarrel"}, ExitUsage},
-		{"extra positional", []string{"meshbarrel", "-o", outPath, "extra"}, ExitUsage},
-		{"invalid style", []string{"meshbarrel", "-style", "box", "-o", outPath}, ExitUsage},
-		{"invalid height", []string{"meshbarrel", "-height", "0", "-o", outPath}, ExitUsage},
-		{"invalid radius", []string{"meshbarrel", "-radius", "-0.5", "-o", outPath}, ExitUsage},
-		{"bulge negative", []string{"meshbarrel", "-bulge", "-0.1", "-o", outPath}, ExitUsage},
-		{"bulge too large", []string{"meshbarrel", "-bulge", "0.5", "-o", outPath}, ExitUsage},
-		{"hoops too many", []string{"meshbarrel", "-hoops", "20", "-o", outPath}, ExitUsage},
-		{"segments too few", []string{"meshbarrel", "-segments", "4", "-o", outPath}, ExitUsage},
-		{"bad body color", []string{"meshbarrel", "-body-color", "nope", "-o", outPath}, ExitFailed},
+		{"missing output", []string{"gen", "mesh", "barrel"}, ExitUsage},
+		{"extra positional", []string{"gen", "mesh", "barrel", "-o", outPath, "extra"}, ExitUsage},
+		{"invalid style", []string{"gen", "mesh", "barrel", "-style", "box", "-o", outPath}, ExitUsage},
+		{"invalid height", []string{"gen", "mesh", "barrel", "-height", "0", "-o", outPath}, ExitUsage},
+		{"invalid radius", []string{"gen", "mesh", "barrel", "-radius", "-0.5", "-o", outPath}, ExitUsage},
+		{"bulge negative", []string{"gen", "mesh", "barrel", "-bulge", "-0.1", "-o", outPath}, ExitUsage},
+		{"bulge too large", []string{"gen", "mesh", "barrel", "-bulge", "0.5", "-o", outPath}, ExitUsage},
+		{"hoops too many", []string{"gen", "mesh", "barrel", "-hoops", "20", "-o", outPath}, ExitUsage},
+		{"segments too few", []string{"gen", "mesh", "barrel", "-segments", "4", "-o", outPath}, ExitUsage},
+		{"bad body color", []string{"gen", "mesh", "barrel", "-body-color", "nope", "-o", outPath}, ExitFailed},
 	}
 
 	for _, tc := range cases {
@@ -126,14 +126,14 @@ func TestMeshBarrelCLIValidationErrors(t *testing.T) {
 
 	// -json error envelope on usage error.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshbarrel", "-style", "invalid", "-json", "-o", outPath}, nil, &stdout, &stderr); code != ExitUsage {
+	if code := Run([]string{"gen", "mesh", "barrel", "-style", "invalid", "-json", "-o", outPath}, nil, &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("json invalid style exit %d, want %d", code, ExitUsage)
 	}
 	var errDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &errDoc); err != nil {
 		t.Fatalf("unmarshal json error: %v\n%s", err, stdout.String())
 	}
-	if errDoc.OK || errDoc.Command != "meshbarrel" || errDoc.Error == "" {
+	if errDoc.OK || errDoc.Command != "gen" || errDoc.Error == "" {
 		t.Fatalf("unexpected error doc: %+v", errDoc)
 	}
 }

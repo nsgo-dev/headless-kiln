@@ -21,7 +21,7 @@ func TestMeshClapperboardAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshclapperboard",
+				"gen", "mesh", "clapperboard",
 				"-style", style,
 				"-seed", "42",
 				"-o", outPath,
@@ -35,7 +35,7 @@ func TestMeshClapperboardAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshclapperboard" || doc.Output != outPath || doc.Style != style {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Style != style {
 				t.Fatalf("unexpected result header: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 5 {
@@ -108,7 +108,7 @@ func TestMeshClapperboardOpenStandAndDimensions(t *testing.T) {
 	outPlain := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshclapperboard",
+		"gen", "mesh", "clapperboard",
 		"-style", "timecode",
 		"-width", "0.36",
 		"-height", "0.30",
@@ -134,8 +134,8 @@ func TestMeshClapperboardDeterminismAndMeshValidity(t *testing.T) {
 	outA := filepath.Join(dir, "a.glb")
 	outB := filepath.Join(dir, "b.glb")
 
-	argsA := []string{"meshclapperboard", "-style", "timecode", "-open", "0.45", "-seed", "99", "-o", outA}
-	argsB := []string{"meshclapperboard", "-style", "timecode", "-open", "0.45", "-seed", "99", "-o", outB}
+	argsA := []string{"gen", "mesh", "clapperboard", "-style", "timecode", "-open", "0.45", "-seed", "99", "-o", outA}
+	argsB := []string{"gen", "mesh", "clapperboard", "-style", "timecode", "-open", "0.45", "-seed", "99", "-o", outB}
 
 	var stdout, stderr bytes.Buffer
 	if code := Run(argsA, nil, &stdout, &stderr); code != ExitOK {
@@ -232,14 +232,14 @@ func TestMeshClapperboardUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing output", []string{"meshclapperboard"}},
-		{"positional arg", []string{"meshclapperboard", "-o", out, "extra"}},
-		{"bad style", []string{"meshclapperboard", "-style", "neon", "-o", out}},
-		{"open negative", []string{"meshclapperboard", "-open", "-0.1", "-o", out}},
-		{"open too large", []string{"meshclapperboard", "-open", "1.5", "-o", out}},
-		{"width too small", []string{"meshclapperboard", "-width", "0.05", "-o", out}},
-		{"height too large", []string{"meshclapperboard", "-height", "2.5", "-o", out}},
-		{"depth too small", []string{"meshclapperboard", "-depth", "0.001", "-o", out}},
+		{"missing output", []string{"gen", "mesh", "clapperboard"}},
+		{"positional arg", []string{"gen", "mesh", "clapperboard", "-o", out, "extra"}},
+		{"bad style", []string{"gen", "mesh", "clapperboard", "-style", "neon", "-o", out}},
+		{"open negative", []string{"gen", "mesh", "clapperboard", "-open", "-0.1", "-o", out}},
+		{"open too large", []string{"gen", "mesh", "clapperboard", "-open", "1.5", "-o", out}},
+		{"width too small", []string{"gen", "mesh", "clapperboard", "-width", "0.05", "-o", out}},
+		{"height too large", []string{"gen", "mesh", "clapperboard", "-height", "2.5", "-o", out}},
+		{"depth too small", []string{"gen", "mesh", "clapperboard", "-depth", "0.001", "-o", out}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

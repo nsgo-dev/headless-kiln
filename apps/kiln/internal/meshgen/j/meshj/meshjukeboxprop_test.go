@@ -30,7 +30,7 @@ func TestMeshJukeboxPropAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, tc.style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshjukeboxprop",
+				"gen", "mesh", "jukeboxprop",
 				"-style", tc.style,
 				"-lit=true",
 				"-seed", "7",
@@ -45,7 +45,7 @@ func TestMeshJukeboxPropAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshjukeboxprop" || doc.Output != outPath || doc.Style != tc.style {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Style != tc.style {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.Material != tc.wantMat {
@@ -204,7 +204,7 @@ func TestMeshJukeboxPropMaterialsLitAndDimensions(t *testing.T) {
 	out := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshjukeboxprop",
+		"gen", "mesh", "jukeboxprop",
 		"-style", "classic",
 		"-material", "chrome",
 		"-lit=false",
@@ -254,13 +254,13 @@ func TestMeshJukeboxPropCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshjukeboxprop"},
-		{"meshjukeboxprop", "extra.glb", "-out", outPath},
-		{"meshjukeboxprop", "-style", "unknown", "-out", outPath},
-		{"meshjukeboxprop", "-material", "marble", "-out", outPath},
-		{"meshjukeboxprop", "-width", "-1", "-out", outPath},
-		{"meshjukeboxprop", "-depth", "-0.5", "-out", outPath},
-		{"meshjukeboxprop", "-height", "-2", "-out", outPath},
+		{"gen", "mesh", "jukeboxprop"},
+		{"gen", "mesh", "jukeboxprop", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "jukeboxprop", "-style", "unknown", "-out", outPath},
+		{"gen", "mesh", "jukeboxprop", "-material", "marble", "-out", outPath},
+		{"gen", "mesh", "jukeboxprop", "-width", "-1", "-out", outPath},
+		{"gen", "mesh", "jukeboxprop", "-depth", "-0.5", "-out", outPath},
+		{"gen", "mesh", "jukeboxprop", "-height", "-2", "-out", outPath},
 	}
 
 	for _, args := range cases {

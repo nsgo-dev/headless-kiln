@@ -179,7 +179,7 @@ func TestMeshSpellCircleCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshspellcircle",
+		"gen", "mesh", "spellcircle",
 		"-style", "arcane",
 		"-width", "3.5",
 		"-depth", "3.5",
@@ -197,7 +197,7 @@ func TestMeshSpellCircleCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshspellcircle" || doc.Output != outPath ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 		doc.Style != "arcane" || !doc.Glow || !doc.Props || !doc.HasEmissive ||
 		doc.Submeshes < 4 || doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Bytes <= 0 {
 		t.Fatalf("unexpected json doc: %+v", doc)
@@ -228,13 +228,13 @@ func TestMeshSpellCircleValidationErrors(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"missing out", []string{"meshspellcircle"}, "-o"},
-		{"non-glb out", []string{"meshspellcircle", "-o", filepath.Join(dir, "bad.obj")}, ".glb"},
-		{"bad style", []string{"meshspellcircle", "-o", validOut, "-style", "bogus"}, "-style"},
-		{"zero width", []string{"meshspellcircle", "-o", validOut, "-width", "0"}, "-width"},
-		{"neg depth", []string{"meshspellcircle", "-o", validOut, "-depth", "-1"}, "-depth"},
-		{"neg height", []string{"meshspellcircle", "-o", validOut, "-height", "-0.5"}, "-height"},
-		{"extra positional", []string{"meshspellcircle", "-o", validOut, "extra"}, "positional"},
+		{"missing out", []string{"gen", "mesh", "spellcircle"}, "-o"},
+		{"non-glb out", []string{"gen", "mesh", "spellcircle", "-o", filepath.Join(dir, "bad.obj")}, ".glb"},
+		{"bad style", []string{"gen", "mesh", "spellcircle", "-o", validOut, "-style", "bogus"}, "-style"},
+		{"zero width", []string{"gen", "mesh", "spellcircle", "-o", validOut, "-width", "0"}, "-width"},
+		{"neg depth", []string{"gen", "mesh", "spellcircle", "-o", validOut, "-depth", "-1"}, "-depth"},
+		{"neg height", []string{"gen", "mesh", "spellcircle", "-o", validOut, "-height", "-0.5"}, "-height"},
+		{"extra positional", []string{"gen", "mesh", "spellcircle", "-o", validOut, "extra"}, "positional"},
 	}
 
 	for _, tc := range cases {

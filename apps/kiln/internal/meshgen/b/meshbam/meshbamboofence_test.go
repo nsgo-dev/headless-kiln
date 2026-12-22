@@ -36,7 +36,7 @@ func TestMeshBambooFenceAllPresetsAndFinishes(t *testing.T) {
 
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshbamboofence",
+			"gen", "mesh", "bamboofence",
 			"-out", outPath,
 			"-preset", preset,
 			"-finish", finish,
@@ -52,7 +52,7 @@ func TestMeshBambooFenceAllPresetsAndFinishes(t *testing.T) {
 		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 			t.Fatalf("preset=%s unmarshal json: %v\n%s", preset, err, stdout.String())
 		}
-		if !doc.OK || doc.Command != "meshbamboofence" || doc.Output != outPath ||
+		if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 			doc.Preset != preset || doc.Finish != finish || !doc.Knots ||
 			doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes != 5 {
 			t.Fatalf("preset=%s unexpected doc: %+v", preset, doc)
@@ -91,7 +91,7 @@ func TestMeshBambooFenceFlagsAndScale(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshbamboofence",
+		"gen", "mesh", "bamboofence",
 		"-out", outNoKnots,
 		"-preset", "kenninji",
 		"-finish", "golden",
@@ -129,7 +129,7 @@ func TestMeshBambooFenceFlagsAndScale(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"meshbamboofence",
+		"gen", "mesh", "bamboofence",
 		"-out", outPlain,
 		"-preset", "roof",
 		"-finish", "mossy",
@@ -220,16 +220,16 @@ func TestMeshBambooFenceCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshbamboofence"},
-		{"meshbamboofence", "extra.glb", "-out", outPath},
-		{"meshbamboofence", "-preset", "unknown", "-out", outPath},
-		{"meshbamboofence", "-finish", "plastic", "-out", outPath},
-		{"meshbamboofence", "-scale", "0", "-out", outPath},
-		{"meshbamboofence", "-scale", "-1", "-out", outPath},
-		{"meshbamboofence", "-length", "0.2", "-out", outPath},
-		{"meshbamboofence", "-length", "25", "-out", outPath},
-		{"meshbamboofence", "-fence-height", "0.1", "-out", outPath},
-		{"meshbamboofence", "-fence-height", "9.0", "-out", outPath},
+		{"gen", "mesh", "bamboofence"},
+		{"gen", "mesh", "bamboofence", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "bamboofence", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "bamboofence", "-finish", "plastic", "-out", outPath},
+		{"gen", "mesh", "bamboofence", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "bamboofence", "-scale", "-1", "-out", outPath},
+		{"gen", "mesh", "bamboofence", "-length", "0.2", "-out", outPath},
+		{"gen", "mesh", "bamboofence", "-length", "25", "-out", outPath},
+		{"gen", "mesh", "bamboofence", "-fence-height", "0.1", "-out", outPath},
+		{"gen", "mesh", "bamboofence", "-fence-height", "9.0", "-out", outPath},
 	}
 
 	for _, args := range cases {

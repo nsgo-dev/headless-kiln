@@ -63,7 +63,7 @@ func TestMeshTrainBufferStylesAndGeometry(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
-			code := Run([]string{"meshtrainbuffer", "-style", tc.name, "-json", "-o", outPath}, nil, &stdout, &stderr)
+			code := Run([]string{"gen", "mesh", "trainbuffer", "-style", tc.name, "-json", "-o", outPath}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("meshtrainbuffer %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
@@ -72,7 +72,7 @@ func TestMeshTrainBufferStylesAndGeometry(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshtrainbuffer" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected result envelope: %+v", doc)
 			}
 			if doc.Style != tc.name || !doc.Lamp {
@@ -165,7 +165,7 @@ func TestMeshTrainBufferFlagsAndOverrides(t *testing.T) {
 	outCustom := filepath.Join(dir, "custom.glb")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshtrainbuffer",
+		"gen", "mesh", "trainbuffer",
 		"-style", "hydraulic",
 		"-width", "3.2",
 		"-depth", "4.5",
@@ -199,7 +199,7 @@ func TestMeshTrainBufferFlagsAndOverrides(t *testing.T) {
 	outPlain := filepath.Join(dir, "plain.glb")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"meshtrainbuffer", "-style", "timber", "-o", outPlain}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "trainbuffer", "-style", "timber", "-o", outPlain}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("plain timber exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPlain) || !strings.Contains(stdout.String(), "style=timber") {
@@ -212,8 +212,8 @@ func TestMeshTrainBufferDeterminism(t *testing.T) {
 	outA := filepath.Join(dir, "a.glb")
 	outB := filepath.Join(dir, "b.glb")
 
-	argsA := []string{"meshtrainbuffer", "-style", "steel", "-seed", "77", "-o", outA}
-	argsB := []string{"meshtrainbuffer", "-style", "steel", "-seed", "77", "-o", outB}
+	argsA := []string{"gen", "mesh", "trainbuffer", "-style", "steel", "-seed", "77", "-o", outA}
+	argsB := []string{"gen", "mesh", "trainbuffer", "-style", "steel", "-seed", "77", "-o", outB}
 
 	var stdout, stderr bytes.Buffer
 	if code := Run(argsA, nil, &stdout, &stderr); code != ExitOK {
@@ -243,14 +243,14 @@ func TestMeshTrainBufferUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshtrainbuffer"},
-		{"meshtrainbuffer", "extra.glb", "-o", outPath},
-		{"meshtrainbuffer", "-style", "unknown", "-o", outPath},
-		{"meshtrainbuffer", "-width", "0.5", "-o", outPath},
-		{"meshtrainbuffer", "-depth", "0.5", "-o", outPath},
-		{"meshtrainbuffer", "-height", "0.2", "-o", outPath},
-		{"meshtrainbuffer", "-gauge", "0.2", "-o", outPath},
-		{"meshtrainbuffer", "-width", "1.5", "-gauge", "1.435", "-o", outPath},
+		{"gen", "mesh", "trainbuffer"},
+		{"gen", "mesh", "trainbuffer", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "trainbuffer", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "trainbuffer", "-width", "0.5", "-o", outPath},
+		{"gen", "mesh", "trainbuffer", "-depth", "0.5", "-o", outPath},
+		{"gen", "mesh", "trainbuffer", "-height", "0.2", "-o", outPath},
+		{"gen", "mesh", "trainbuffer", "-gauge", "0.2", "-o", outPath},
+		{"gen", "mesh", "trainbuffer", "-width", "1.5", "-gauge", "1.435", "-o", outPath},
 	}
 
 	for _, args := range cases {

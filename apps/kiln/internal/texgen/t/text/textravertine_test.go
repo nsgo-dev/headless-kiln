@@ -20,7 +20,7 @@ func TestTexTravertineCLIAllStylesAndMaps(t *testing.T) {
 			outDir := filepath.Join(t.TempDir(), style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"textravertine",
+				"gen", "tex", "travertine",
 				"-out", outDir,
 				"-style", style,
 				"-size", "64",
@@ -57,7 +57,7 @@ func TestTexTravertineCLIAllStylesAndMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "textravertine" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Style != style || doc.Size != 64 || doc.Repeat != 2 || doc.Tint != "roman" || doc.Seed != 101 {
@@ -118,7 +118,7 @@ func TestTexTravertineTintsAndFilePrefix(t *testing.T) {
 		outDir := filepath.Join(t.TempDir(), strings.TrimPrefix(tint, "#"))
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"textravertine",
+			"gen", "tex", "travertine",
 			"-out", outDir,
 			"-style", "ashlar",
 			"-size", "48",
@@ -149,7 +149,7 @@ func TestTexTravertineTintsAndFilePrefix(t *testing.T) {
 	outPNG := filepath.Join(dir, "travertine.png")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"textravertine",
+		"gen", "tex", "travertine",
 		"-out", outPNG,
 		"-style", "versailles",
 		"-size", "48",
@@ -185,7 +185,7 @@ func TestTexTravertineDeterminismAndSeedVariation(t *testing.T) {
 	runOnce := func(outDir string, seed string) map[string][]byte {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"textravertine",
+			"gen", "tex", "travertine",
 			"-out", outDir,
 			"-style", "veincut",
 			"-size", "48",
@@ -285,17 +285,17 @@ func TestTexTravertineCLIValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing-out", []string{"textravertine", "-json"}},
-		{"positional-arg", []string{"textravertine", "-out", outDir, "extra", "-json"}},
-		{"bad-style", []string{"textravertine", "-out", outDir, "-style", "basalt", "-json"}},
-		{"bad-tint", []string{"textravertine", "-out", outDir, "-tint", "magenta", "-json"}},
-		{"bad-hex-tint", []string{"textravertine", "-out", outDir, "-tint", "#12345Z", "-json"}},
-		{"size-too-small", []string{"textravertine", "-out", outDir, "-size", "8", "-json"}},
-		{"size-too-large", []string{"textravertine", "-out", outDir, "-size", "4096", "-json"}},
-		{"repeat-too-small", []string{"textravertine", "-out", outDir, "-repeat", "0", "-json"}},
-		{"repeat-too-large", []string{"textravertine", "-out", outDir, "-repeat", "32", "-json"}},
-		{"wear-negative", []string{"textravertine", "-out", outDir, "-wear", "-0.1", "-json"}},
-		{"wear-over-one", []string{"textravertine", "-out", outDir, "-wear", "1.5", "-json"}},
+		{"missing-out", []string{"gen", "tex", "travertine", "-json"}},
+		{"positional-arg", []string{"gen", "tex", "travertine", "-out", outDir, "extra", "-json"}},
+		{"bad-style", []string{"gen", "tex", "travertine", "-out", outDir, "-style", "basalt", "-json"}},
+		{"bad-tint", []string{"gen", "tex", "travertine", "-out", outDir, "-tint", "magenta", "-json"}},
+		{"bad-hex-tint", []string{"gen", "tex", "travertine", "-out", outDir, "-tint", "#12345Z", "-json"}},
+		{"size-too-small", []string{"gen", "tex", "travertine", "-out", outDir, "-size", "8", "-json"}},
+		{"size-too-large", []string{"gen", "tex", "travertine", "-out", outDir, "-size", "4096", "-json"}},
+		{"repeat-too-small", []string{"gen", "tex", "travertine", "-out", outDir, "-repeat", "0", "-json"}},
+		{"repeat-too-large", []string{"gen", "tex", "travertine", "-out", outDir, "-repeat", "32", "-json"}},
+		{"wear-negative", []string{"gen", "tex", "travertine", "-out", outDir, "-wear", "-0.1", "-json"}},
+		{"wear-over-one", []string{"gen", "tex", "travertine", "-out", outDir, "-wear", "1.5", "-json"}},
 	}
 
 	for _, tc := range cases {
@@ -313,7 +313,7 @@ func TestTexTravertineCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "textravertine" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

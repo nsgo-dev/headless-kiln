@@ -19,7 +19,7 @@ func TestMeshKayakCLIOperations(t *testing.T) {
 	// JSON run for ocean touring kayak with explicit colors and paddle.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshkayak",
+		"gen", "mesh", "kayak",
 		"-preset", "touring",
 		"-length", "5.20",
 		"-width", "0.60",
@@ -44,7 +44,7 @@ func TestMeshKayakCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshkayak" || doc.Output != outTouring ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outTouring ||
 		doc.Preset != "touring" || doc.Segments != 24 || !doc.Paddle || doc.Cockpits != 1 ||
 		doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -70,7 +70,7 @@ func TestMeshKayakCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshkayak",
+		"gen", "mesh", "kayak",
 		"-preset", "fishing",
 		"-paddle=false",
 		"-o", outFishing,
@@ -90,17 +90,17 @@ func TestMeshKayakCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshkayak"},
-		{"meshkayak", "extra.glb", "-o", outPath},
-		{"meshkayak", "-preset", "unknown", "-o", outPath},
-		{"meshkayak", "-length", "0.5", "-o", outPath},
-		{"meshkayak", "-length", "10.0", "-o", outPath},
-		{"meshkayak", "-width", "0.2", "-o", outPath},
-		{"meshkayak", "-depth", "0.1", "-o", outPath},
-		{"meshkayak", "-rocker", "0.8", "-o", outPath},
-		{"meshkayak", "-cockpits", "3", "-o", outPath},
-		{"meshkayak", "-segments", "7", "-o", outPath},
-		{"meshkayak", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "kayak"},
+		{"gen", "mesh", "kayak", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "kayak", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "kayak", "-length", "0.5", "-o", outPath},
+		{"gen", "mesh", "kayak", "-length", "10.0", "-o", outPath},
+		{"gen", "mesh", "kayak", "-width", "0.2", "-o", outPath},
+		{"gen", "mesh", "kayak", "-depth", "0.1", "-o", outPath},
+		{"gen", "mesh", "kayak", "-rocker", "0.8", "-o", outPath},
+		{"gen", "mesh", "kayak", "-cockpits", "3", "-o", outPath},
+		{"gen", "mesh", "kayak", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "kayak", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -112,7 +112,7 @@ func TestMeshKayakCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshkayak", "-hull-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "kayak", "-hull-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad hull-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

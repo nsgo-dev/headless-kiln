@@ -32,7 +32,7 @@ func TestMeshWashingMachineAllPresets(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshwashingmachine",
+				"gen", "mesh", "washingmachine",
 				"-preset", tc.name,
 				"-json",
 				"-out", outPath,
@@ -45,7 +45,7 @@ func TestMeshWashingMachineAllPresets(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshwashingmachine" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Preset != tc.name || doc.Color != tc.wantColor {
@@ -118,7 +118,7 @@ func TestMeshWashingMachineFlagsAndDeterminism(t *testing.T) {
 	// Determinism check: identical inputs produce byte-identical GLB files.
 	outA := filepath.Join(dir, "det_a.glb")
 	outB := filepath.Join(dir, "det_b.glb")
-	argsBase := []string{"meshwashingmachine", "-preset", "frontload", "-open", "-basket", "-color", "black", "-seed", "42", "-scale", "1.25"}
+	argsBase := []string{"gen", "mesh", "washingmachine", "-preset", "frontload", "-open", "-basket", "-color", "black", "-seed", "42", "-scale", "1.25"}
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		args := append(append([]string{}, argsBase...), "-out", out)
@@ -176,7 +176,7 @@ func TestMeshWashingMachineFlagsAndDeterminism(t *testing.T) {
 	outPlain := filepath.Join(dir, "topload_open.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshwashingmachine",
+		"gen", "mesh", "washingmachine",
 		"-preset", "topload",
 		"-open",
 		"-basket",
@@ -202,12 +202,12 @@ func TestMeshWashingMachineCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshwashingmachine"},
-		{"meshwashingmachine", "extra.glb", "-out", outPath},
-		{"meshwashingmachine", "-preset", "dishwasher", "-out", outPath},
-		{"meshwashingmachine", "-scale", "0", "-out", outPath},
-		{"meshwashingmachine", "-scale", "-1.5", "-out", outPath},
-		{"meshwashingmachine", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "washingmachine"},
+		{"gen", "mesh", "washingmachine", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "washingmachine", "-preset", "dishwasher", "-out", outPath},
+		{"gen", "mesh", "washingmachine", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "washingmachine", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "washingmachine", "-color", "purple", "-out", outPath},
 	}
 
 	for _, args := range cases {

@@ -152,7 +152,7 @@ func TestMeshExosuitCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshexosuit",
+		"gen", "mesh", "exosuit",
 		"-style", "loader",
 		"-height", "2.8",
 		"-segments", "16",
@@ -167,7 +167,7 @@ func TestMeshExosuitCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshexosuit" || doc.Output != outLoader ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outLoader ||
 		doc.Style != "loader" || doc.Segments != 16 || doc.Seed != 7 ||
 		doc.Submeshes < 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -193,7 +193,7 @@ func TestMeshExosuitCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshexosuit",
+		"gen", "mesh", "exosuit",
 		"-style", "frame",
 		"-o", outFrame,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -209,14 +209,14 @@ func TestMeshExosuitCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshexosuit"},
-		{"meshexosuit", "extra.glb", "-o", outPath},
-		{"meshexosuit", "-style", "unknown", "-o", outPath},
-		{"meshexosuit", "-width", "-1", "-o", outPath},
-		{"meshexosuit", "-depth", "-0.5", "-o", outPath},
-		{"meshexosuit", "-height", "-2", "-o", outPath},
-		{"meshexosuit", "-segments", "7", "-o", outPath},
-		{"meshexosuit", "-segments", "33", "-o", outPath},
+		{"gen", "mesh", "exosuit"},
+		{"gen", "mesh", "exosuit", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "exosuit", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "exosuit", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "exosuit", "-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "exosuit", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "exosuit", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "exosuit", "-segments", "33", "-o", outPath},
 	}
 
 	for _, args := range cases {

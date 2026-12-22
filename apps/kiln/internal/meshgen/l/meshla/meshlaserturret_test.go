@@ -28,7 +28,7 @@ func TestMeshLaserTurretStylesAndValidity(t *testing.T) {
 			out := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshlaserturret",
+				"gen", "mesh", "laserturret",
 				"-style", tc.name,
 				"-yaw", "25",
 				"-elev", "15",
@@ -46,7 +46,7 @@ func TestMeshLaserTurretStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshlaserturret" || doc.Output != out || doc.Style != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != out || doc.Style != tc.name {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if !doc.Lit || !doc.HasEmissive {
@@ -139,7 +139,7 @@ func TestMeshLaserTurretDeterminismAndVariations(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshlaserturret",
+			"gen", "mesh", "laserturret",
 			"-style", "orbital",
 			"-width", "4.0",
 			"-depth", "4.8",
@@ -249,16 +249,16 @@ func TestMeshLaserTurretUsageErrorsAndHelp(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"meshlaserturret"}},
-		{"bad_style", []string{"meshlaserturret", "-out", out, "-style", "unknown"}},
-		{"bad_material", []string{"meshlaserturret", "-out", out, "-material", "wood"}},
-		{"width_low", []string{"meshlaserturret", "-out", out, "-width", "0.1"}},
-		{"depth_high", []string{"meshlaserturret", "-out", out, "-depth", "99"}},
-		{"height_zero", []string{"meshlaserturret", "-out", out, "-height", "0"}},
-		{"yaw_out_of_range", []string{"meshlaserturret", "-out", out, "-yaw", "200"}},
-		{"elev_too_low", []string{"meshlaserturret", "-out", out, "-elev", "-60"}},
-		{"elev_too_high", []string{"meshlaserturret", "-out", out, "-elev", "85"}},
-		{"extra_positional", []string{"meshlaserturret", "-out", out, "extra"}},
+		{"missing_out", []string{"gen", "mesh", "laserturret"}},
+		{"bad_style", []string{"gen", "mesh", "laserturret", "-out", out, "-style", "unknown"}},
+		{"bad_material", []string{"gen", "mesh", "laserturret", "-out", out, "-material", "wood"}},
+		{"width_low", []string{"gen", "mesh", "laserturret", "-out", out, "-width", "0.1"}},
+		{"depth_high", []string{"gen", "mesh", "laserturret", "-out", out, "-depth", "99"}},
+		{"height_zero", []string{"gen", "mesh", "laserturret", "-out", out, "-height", "0"}},
+		{"yaw_out_of_range", []string{"gen", "mesh", "laserturret", "-out", out, "-yaw", "200"}},
+		{"elev_too_low", []string{"gen", "mesh", "laserturret", "-out", out, "-elev", "-60"}},
+		{"elev_too_high", []string{"gen", "mesh", "laserturret", "-out", out, "-elev", "85"}},
+		{"extra_positional", []string{"gen", "mesh", "laserturret", "-out", out, "extra"}},
 	}
 
 	for _, tc := range cases {
@@ -273,11 +273,11 @@ func TestMeshLaserTurretUsageErrorsAndHelp(t *testing.T) {
 
 	// Verify -h displays help cleanly (never overridden).
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"meshlaserturret", "-h"}, nil, &stdout, &stderr)
+	code := Run([]string{"gen", "mesh", "laserturret", "-h"}, nil, &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("-h failed: exit=%d stderr=%s", code, stderr.String())
 	}
-	if !strings.Contains(stderr.String(), "meshlaserturret") {
+	if !strings.Contains(stderr.String(), "usage: kiln gen mesh laserturret") {
 		t.Fatalf("expected usage in stderr for -h, got: %q", stderr.String())
 	}
 }

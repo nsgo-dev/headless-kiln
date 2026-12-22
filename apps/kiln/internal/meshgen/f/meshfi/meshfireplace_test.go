@@ -20,7 +20,7 @@ func TestMeshFireplaceCLIOperations(t *testing.T) {
 	// JSON run for stone hearth with custom dimensions, colors, and seed.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshfireplace",
+		"gen", "mesh", "fireplace",
 		"-style", "stone",
 		"-width", "2.0",
 		"-height", "2.6",
@@ -40,7 +40,7 @@ func TestMeshFireplaceCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshfireplace" || doc.Output != outStone ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outStone ||
 		doc.Style != "stone" || !doc.Lit || !doc.Chimney ||
 		math.Abs(doc.Width-2.0) > 1e-6 || math.Abs(doc.Height-2.6) > 1e-6 ||
 		doc.Vertices == 0 || doc.Triangles == 0 || len(doc.Materials) < 6 {
@@ -64,7 +64,7 @@ func TestMeshFireplaceCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshfireplace",
+		"gen", "mesh", "fireplace",
 		"-style", "modern",
 		"-lit=false",
 		"-chimney=false",
@@ -82,7 +82,7 @@ func TestMeshFireplaceCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshfireplace",
+		"gen", "mesh", "fireplace",
 		"-style", "stove",
 		"-json",
 		"-o", outStove,
@@ -102,7 +102,7 @@ func TestMeshFireplaceCLIOperations(t *testing.T) {
 		out := filepath.Join(dir, st+".glb")
 		stdout.Reset()
 		stderr.Reset()
-		if code := Run([]string{"meshfireplace", "-style", st, "-o", out}, nil, &stdout, &stderr); code != ExitOK {
+		if code := Run([]string{"gen", "mesh", "fireplace", "-style", st, "-o", out}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("meshfireplace %s exit %d, stderr=%s", st, code, stderr.String())
 		}
 	}
@@ -117,14 +117,14 @@ func TestMeshFireplaceCLIValidationErrors(t *testing.T) {
 		args []string
 		want int
 	}{
-		{"missing output", []string{"meshfireplace"}, ExitUsage},
-		{"extra positional", []string{"meshfireplace", "-o", outPath, "extra"}, ExitUsage},
-		{"invalid style", []string{"meshfireplace", "-style", "bonfire", "-o", outPath}, ExitUsage},
-		{"invalid width", []string{"meshfireplace", "-width", "0", "-o", outPath}, ExitUsage},
-		{"negative height", []string{"meshfireplace", "-height", "-1.5", "-o", outPath}, ExitUsage},
-		{"bad stone color", []string{"meshfireplace", "-stone-color", "nope", "-o", outPath}, ExitFailed},
-		{"bad trim color", []string{"meshfireplace", "-trim-color", "#12", "-o", outPath}, ExitFailed},
-		{"bad fire color", []string{"meshfireplace", "-fire-color", "orange", "-o", outPath}, ExitFailed},
+		{"missing output", []string{"gen", "mesh", "fireplace"}, ExitUsage},
+		{"extra positional", []string{"gen", "mesh", "fireplace", "-o", outPath, "extra"}, ExitUsage},
+		{"invalid style", []string{"gen", "mesh", "fireplace", "-style", "bonfire", "-o", outPath}, ExitUsage},
+		{"invalid width", []string{"gen", "mesh", "fireplace", "-width", "0", "-o", outPath}, ExitUsage},
+		{"negative height", []string{"gen", "mesh", "fireplace", "-height", "-1.5", "-o", outPath}, ExitUsage},
+		{"bad stone color", []string{"gen", "mesh", "fireplace", "-stone-color", "nope", "-o", outPath}, ExitFailed},
+		{"bad trim color", []string{"gen", "mesh", "fireplace", "-trim-color", "#12", "-o", outPath}, ExitFailed},
+		{"bad fire color", []string{"gen", "mesh", "fireplace", "-fire-color", "orange", "-o", outPath}, ExitFailed},
 	}
 
 	for _, tc := range cases {
@@ -138,14 +138,14 @@ func TestMeshFireplaceCLIValidationErrors(t *testing.T) {
 
 	// -json error envelope on usage error.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshfireplace", "-style", "invalid", "-json", "-o", outPath}, nil, &stdout, &stderr); code != ExitUsage {
+	if code := Run([]string{"gen", "mesh", "fireplace", "-style", "invalid", "-json", "-o", outPath}, nil, &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("json invalid style exit %d, want %d", code, ExitUsage)
 	}
 	var errDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &errDoc); err != nil {
 		t.Fatalf("unmarshal json error: %v\n%s", err, stdout.String())
 	}
-	if errDoc.OK || errDoc.Command != "meshfireplace" || errDoc.Error == "" {
+	if errDoc.OK || errDoc.Command != "gen" || errDoc.Error == "" {
 		t.Fatalf("unexpected error doc: %+v", errDoc)
 	}
 }

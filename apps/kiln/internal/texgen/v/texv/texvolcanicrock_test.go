@@ -105,7 +105,7 @@ func TestTexVolcanicRockCLIJSONAndAllStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "vr_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texvolcanicrock",
+				"gen", "tex", "volcanicrock",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -143,7 +143,7 @@ func TestTexVolcanicRockCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texvolcanicrock" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Size != 64 || doc.Style != style || doc.Repeat != 2 || doc.Tint != "charcoal" || doc.Seed != 101 {
@@ -331,7 +331,7 @@ func TestTexVolcanicRockOutputModesAndTextOutput(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texvolcanicrock",
+		"gen", "tex", "volcanicrock",
 		"-out", outDir,
 		"-style", "magma",
 		"-size", "32",
@@ -356,7 +356,7 @@ func TestTexVolcanicRockOutputModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texvolcanicrock",
+		"gen", "tex", "volcanicrock",
 		"-out", pngPath,
 		"-style", "obsidian",
 		"-size", "32",
@@ -378,16 +378,16 @@ func TestTexVolcanicRockCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"texvolcanicrock", "-json"}, ExitUsage},
-		{"positional-arg", []string{"texvolcanicrock", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"texvolcanicrock", "-out", out, "-style", "granite", "-json"}, ExitUsage},
-		{"bad-tint", []string{"texvolcanicrock", "-out", out, "-tint", "purple", "-json"}, ExitUsage},
-		{"small-size", []string{"texvolcanicrock", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"texvolcanicrock", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"zero-repeat", []string{"texvolcanicrock", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"texvolcanicrock", "-out", out, "-repeat", "32", "-json"}, ExitUsage},
-		{"negative-wear", []string{"texvolcanicrock", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"texvolcanicrock", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "volcanicrock", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "volcanicrock", "-out", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "volcanicrock", "-out", out, "-style", "granite", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "volcanicrock", "-out", out, "-tint", "purple", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "volcanicrock", "-out", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "volcanicrock", "-out", out, "-size", "8192", "-json"}, ExitUsage},
+		{"zero-repeat", []string{"gen", "tex", "volcanicrock", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "volcanicrock", "-out", out, "-repeat", "32", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "volcanicrock", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "volcanicrock", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -405,7 +405,7 @@ func TestTexVolcanicRockCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texvolcanicrock" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

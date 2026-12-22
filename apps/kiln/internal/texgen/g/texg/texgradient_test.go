@@ -15,7 +15,7 @@ func TestTexGradientCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texgradient",
+		"gen", "tex", "gradient",
 		"-type", "quadratic-sphere",
 		"-stops", "0:#112233,0.5:#ff6600,1:#ffffff",
 		"-dither",
@@ -37,7 +37,7 @@ func TestTexGradientCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texgradient" || doc.Type != "quadratic-sphere" || doc.Repeat != "clamp" ||
+	if !doc.OK || doc.Command != "gen" || doc.Type != "quadratic-sphere" || doc.Repeat != "clamp" ||
 		doc.Width != 96 || doc.Height != 64 || doc.StopCount != 3 || !doc.Dither || !doc.AlphaFromFac {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -55,7 +55,7 @@ func TestTexGradientCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texgradient",
+		"gen", "tex", "gradient",
 		"-type", "diamond",
 		"-repeat", "pingpong",
 		"-invert",
@@ -78,17 +78,17 @@ func TestTexGradientCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texgradient"},
-		{"texgradient", "extra-arg", "-o", outPath},
-		{"texgradient", "-type", "unknown", "-o", outPath},
-		{"texgradient", "-repeat", "mirror", "-o", outPath},
-		{"texgradient", "-size", "0", "-o", outPath},
-		{"texgradient", "-width", "0", "-o", outPath},
-		{"texgradient", "-height", "8192", "-o", outPath},
-		{"texgradient", "-center-x", "-0.1", "-o", outPath},
-		{"texgradient", "-center-y", "1.5", "-o", outPath},
-		{"texgradient", "-scale", "0", "-o", outPath},
-		{"texgradient", "-scale", "-2", "-o", outPath},
+		{"gen", "tex", "gradient"},
+		{"gen", "tex", "gradient", "extra-arg", "-o", outPath},
+		{"gen", "tex", "gradient", "-type", "unknown", "-o", outPath},
+		{"gen", "tex", "gradient", "-repeat", "mirror", "-o", outPath},
+		{"gen", "tex", "gradient", "-size", "0", "-o", outPath},
+		{"gen", "tex", "gradient", "-width", "0", "-o", outPath},
+		{"gen", "tex", "gradient", "-height", "8192", "-o", outPath},
+		{"gen", "tex", "gradient", "-center-x", "-0.1", "-o", outPath},
+		{"gen", "tex", "gradient", "-center-y", "1.5", "-o", outPath},
+		{"gen", "tex", "gradient", "-scale", "0", "-o", outPath},
+		{"gen", "tex", "gradient", "-scale", "-2", "-o", outPath},
 	}
 
 	for _, args := range cases {

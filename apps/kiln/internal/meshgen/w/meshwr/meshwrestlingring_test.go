@@ -30,7 +30,7 @@ func TestMeshWrestlingRingAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshwrestlingring",
+				"gen", "mesh", "wrestlingring",
 				"-style", tc.style,
 				"-lit",
 				"-seed", "42",
@@ -45,7 +45,7 @@ func TestMeshWrestlingRingAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.style, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshwrestlingring" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.style || doc.Ropes != tc.wantRopes || !doc.Lit || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.style, doc)
 			}
@@ -141,7 +141,7 @@ func TestMeshWrestlingRingFlagsAndDeterminism(t *testing.T) {
 	outB := filepath.Join(dir, "b.glb")
 	for _, p := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
-		code := Run([]string{"meshwrestlingring", "-style", "lucha", "-lit=true", "-seed", "99", "-o", p}, nil, &stdout, &stderr)
+		code := Run([]string{"gen", "mesh", "wrestlingring", "-style", "lucha", "-lit=true", "-seed", "99", "-o", p}, nil, &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("determinism run failed (%d): %s", code, stderr.String())
 		}
@@ -168,12 +168,12 @@ func TestMeshWrestlingRingUsageErrors(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"missing_out", []string{"meshwrestlingring"}, "-o"},
-		{"bad_style", []string{"meshwrestlingring", "-o", out, "-style", "cage"}, "-style"},
-		{"neg_width", []string{"meshwrestlingring", "-o", out, "-width", "-1"}, "-width"},
-		{"neg_depth", []string{"meshwrestlingring", "-o", out, "-depth", "-1"}, "-depth"},
-		{"neg_height", []string{"meshwrestlingring", "-o", out, "-height", "-1"}, "-height"},
-		{"extra_arg", []string{"meshwrestlingring", "-o", out, "extra"}, "positional"},
+		{"missing_out", []string{"gen", "mesh", "wrestlingring"}, "-o"},
+		{"bad_style", []string{"gen", "mesh", "wrestlingring", "-o", out, "-style", "cage"}, "-style"},
+		{"neg_width", []string{"gen", "mesh", "wrestlingring", "-o", out, "-width", "-1"}, "-width"},
+		{"neg_depth", []string{"gen", "mesh", "wrestlingring", "-o", out, "-depth", "-1"}, "-depth"},
+		{"neg_height", []string{"gen", "mesh", "wrestlingring", "-o", out, "-height", "-1"}, "-height"},
+		{"extra_arg", []string{"gen", "mesh", "wrestlingring", "-o", out, "extra"}, "positional"},
 	}
 
 	for _, tc := range cases {

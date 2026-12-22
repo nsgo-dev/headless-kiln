@@ -33,7 +33,7 @@ func TestMeshWarpCoreAllPresets(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshwarpcore",
+				"gen", "mesh", "warpcore",
 				"-preset", tc.name,
 				"-seed", "42",
 				"-json",
@@ -47,7 +47,7 @@ func TestMeshWarpCoreAllPresets(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshwarpcore" || doc.Preset != tc.name || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Preset != tc.name || doc.Output != outPath {
 				t.Fatalf("unexpected result header: %+v", doc)
 			}
 			if doc.Color != tc.defaultColor || doc.Finish != tc.defaultFinish {
@@ -149,7 +149,7 @@ func TestMeshWarpCoreFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshwarpcore",
+			"gen", "mesh", "warpcore",
 			"-preset", "column",
 			"-scale", "1.5",
 			"-rings", "9",
@@ -201,7 +201,7 @@ func TestMeshWarpCoreFlagsAndDeterminism(t *testing.T) {
 	outUnlit := filepath.Join(dir, "unlit.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshwarpcore",
+		"gen", "mesh", "warpcore",
 		"-preset", "critical",
 		"-lit=false",
 		"-color", "amber",
@@ -225,15 +225,15 @@ func TestMeshWarpCoreCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshwarpcore"},
-		{"meshwarpcore", "extra.glb", "-out", outPath},
-		{"meshwarpcore", "-preset", "unknown", "-out", outPath},
-		{"meshwarpcore", "-scale", "0", "-out", outPath},
-		{"meshwarpcore", "-scale", "-1.5", "-out", outPath},
-		{"meshwarpcore", "-rings", "3", "-out", outPath},
-		{"meshwarpcore", "-rings", "11", "-out", outPath},
-		{"meshwarpcore", "-color", "magenta", "-out", outPath},
-		{"meshwarpcore", "-finish", "wood", "-out", outPath},
+		{"gen", "mesh", "warpcore"},
+		{"gen", "mesh", "warpcore", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "warpcore", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "warpcore", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "warpcore", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "warpcore", "-rings", "3", "-out", outPath},
+		{"gen", "mesh", "warpcore", "-rings", "11", "-out", outPath},
+		{"gen", "mesh", "warpcore", "-color", "magenta", "-out", outPath},
+		{"gen", "mesh", "warpcore", "-finish", "wood", "-out", outPath},
 	}
 
 	for _, args := range cases {

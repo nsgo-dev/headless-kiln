@@ -21,7 +21,7 @@ func TestMeshFurnaceCLIAllStylesJSON(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshfurnace",
+				"gen", "mesh", "furnace",
 				"-style", style,
 				"-height", "2.4",
 				"-radius", "0.8",
@@ -37,7 +37,7 @@ func TestMeshFurnaceCLIAllStylesJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nstdout=%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshfurnace" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected envelope: %+v", doc.Result)
 			}
 			if doc.Style != style || doc.Triangles == 0 || doc.Vertices == 0 || !doc.HasEmissive {
@@ -60,7 +60,7 @@ func TestMeshFurnaceCLIUnlitAndTextOutput(t *testing.T) {
 	outPath := filepath.Join(dir, "unlit.glb")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshfurnace",
+		"gen", "mesh", "furnace",
 		"-style", "dwarven",
 		"-lit=false",
 		"-body-color", "#4b4b52",
@@ -81,10 +81,10 @@ func TestMeshFurnaceCLIUsageAndValidationErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	usageCases := [][]string{
-		{"meshfurnace"},
-		{"meshfurnace", "extra.glb", "-o", outPath},
-		{"meshfurnace", "-height", "0", "-o", outPath},
-		{"meshfurnace", "-radius", "0", "-o", outPath},
+		{"gen", "mesh", "furnace"},
+		{"gen", "mesh", "furnace", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "furnace", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "furnace", "-radius", "0", "-o", outPath},
 	}
 	for _, args := range usageCases {
 		var stdout, stderr bytes.Buffer
@@ -94,7 +94,7 @@ func TestMeshFurnaceCLIUsageAndValidationErrors(t *testing.T) {
 	}
 
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshfurnace", "-style", "unknown", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "furnace", "-style", "unknown", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("invalid style exit %d, want ExitFailed (%d)", code, ExitFailed)
 	}
 	var env clikit.Result

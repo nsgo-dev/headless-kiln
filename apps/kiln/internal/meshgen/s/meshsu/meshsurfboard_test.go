@@ -32,7 +32,7 @@ func TestMeshSurfboardAllPresets(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshsurfboard",
+				"gen", "mesh", "surfboard",
 				"-preset", tc.name,
 				"-json",
 				"-out", outPath,
@@ -44,7 +44,7 @@ func TestMeshSurfboardAllPresets(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshsurfboard" || doc.Output != outPath || doc.Preset != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Preset != tc.name {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.Fins != tc.defaultFins {
@@ -235,7 +235,7 @@ func TestMeshSurfboardFlagsAndDeterminism(t *testing.T) {
 	dir := t.TempDir()
 	outA := filepath.Join(dir, "a.glb")
 	outB := filepath.Join(dir, "b.glb")
-	argsBase := []string{"meshsurfboard", "-preset", "rack", "-boards", "5", "-stripe", "tropical", "-seed", "42"}
+	argsBase := []string{"gen", "mesh", "surfboard", "-preset", "rack", "-boards", "5", "-stripe", "tropical", "-seed", "42"}
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		args := append(append([]string{}, argsBase...), "-out", out)
@@ -262,7 +262,7 @@ func TestMeshSurfboardCLIPlainAndErrors(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshsurfboard",
+		"gen", "mesh", "surfboard",
 		"-preset", "windsurf",
 		"-fins", "1",
 		"-stripe", "neon",
@@ -276,16 +276,16 @@ func TestMeshSurfboardCLIPlainAndErrors(t *testing.T) {
 	}
 
 	cases := [][]string{
-		{"meshsurfboard"},
-		{"meshsurfboard", "extra.glb", "-out", outPath},
-		{"meshsurfboard", "-preset", "kayak", "-out", outPath},
-		{"meshsurfboard", "-scale", "0", "-out", outPath},
-		{"meshsurfboard", "-scale", "-1.5", "-out", outPath},
-		{"meshsurfboard", "-fins", "0", "-out", outPath},
-		{"meshsurfboard", "-fins", "5", "-out", outPath},
-		{"meshsurfboard", "-boards", "1", "-out", outPath},
-		{"meshsurfboard", "-boards", "7", "-out", outPath},
-		{"meshsurfboard", "-stripe", "plaid", "-out", outPath},
+		{"gen", "mesh", "surfboard"},
+		{"gen", "mesh", "surfboard", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "surfboard", "-preset", "kayak", "-out", outPath},
+		{"gen", "mesh", "surfboard", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "surfboard", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "surfboard", "-fins", "0", "-out", outPath},
+		{"gen", "mesh", "surfboard", "-fins", "5", "-out", outPath},
+		{"gen", "mesh", "surfboard", "-boards", "1", "-out", outPath},
+		{"gen", "mesh", "surfboard", "-boards", "7", "-out", outPath},
+		{"gen", "mesh", "surfboard", "-stripe", "plaid", "-out", outPath},
 	}
 	for _, args := range cases {
 		stdout.Reset()

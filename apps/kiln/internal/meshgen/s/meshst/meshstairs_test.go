@@ -18,7 +18,7 @@ func TestMeshStairsCLIEndToEnd(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshstairs",
+		"gen", "mesh", "stairs",
 		"-layout", "spiral",
 		"-steps", "16",
 		"-width", "1.4",
@@ -37,7 +37,7 @@ func TestMeshStairsCLIEndToEnd(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshstairs" || doc.Output != outPath ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 		doc.Layout != "spiral" || doc.Steps != 16 || !doc.Solid || !doc.Railings ||
 		doc.Vertices == 0 || doc.Triangles == 0 ||
 		math.Abs(doc.StepRise-0.25) > 1e-6 {
@@ -61,7 +61,7 @@ func TestMeshStairsCLIEndToEnd(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshstairs",
+		"gen", "mesh", "stairs",
 		"-layout", "l-turn",
 		"-steps", "10",
 		"-solid=false",
@@ -81,16 +81,16 @@ func TestMeshStairsCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshstairs"},
-		{"meshstairs", "extra.glb", "-o", outPath},
-		{"meshstairs", "-layout", "bogus", "-o", outPath},
-		{"meshstairs", "-steps", "1", "-o", outPath},
-		{"meshstairs", "-width", "0", "-o", outPath},
-		{"meshstairs", "-height", "-2", "-o", outPath},
-		{"meshstairs", "-depth", "0", "-o", outPath},
-		{"meshstairs", "-layout", "spiral", "-spiral-deg", "0", "-o", outPath},
-		{"meshstairs", "-color", "bad", "-o", outPath},
-		{"meshstairs", "-rail-color", "#xyz123", "-o", outPath},
+		{"gen", "mesh", "stairs"},
+		{"gen", "mesh", "stairs", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "stairs", "-layout", "bogus", "-o", outPath},
+		{"gen", "mesh", "stairs", "-steps", "1", "-o", outPath},
+		{"gen", "mesh", "stairs", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "stairs", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "stairs", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "stairs", "-layout", "spiral", "-spiral-deg", "0", "-o", outPath},
+		{"gen", "mesh", "stairs", "-color", "bad", "-o", outPath},
+		{"gen", "mesh", "stairs", "-rail-color", "#xyz123", "-o", outPath},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer

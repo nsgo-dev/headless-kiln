@@ -20,7 +20,7 @@ func TestTexThatchCLIJSONAndMultiMap(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texthatch",
+		"gen", "tex", "thatch",
 		"-o", outAlbedo,
 		"-out-normal", outNormal,
 		"-out-roughness", outRough,
@@ -68,7 +68,7 @@ func TestTexThatchCLIJSONAndMultiMap(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texthatch" {
+	if !doc.OK || doc.Command != "gen" {
 		t.Fatalf("unexpected JSON envelope: %+v", doc)
 	}
 	if doc.Width != 64 || doc.Height != 64 || doc.Preset != "mossy" || doc.Mode != "albedo" || doc.Tiers != 4 || doc.Seed != 77 {
@@ -103,7 +103,7 @@ func TestTexThatchCLIModesAndTextOutput(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texthatch",
+		"gen", "tex", "thatch",
 		"-o", out,
 		"-width", "32",
 		"-height", "32",
@@ -130,16 +130,16 @@ func TestTexThatchCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-o", []string{"texthatch", "-json"}, ExitUsage},
-		{"positional-arg", []string{"texthatch", "-o", out, "extra", "-json"}, ExitUsage},
-		{"bad-preset", []string{"texthatch", "-o", out, "-preset", "bamboo", "-json"}, ExitUsage},
-		{"bad-mode", []string{"texthatch", "-o", out, "-mode", "metallic", "-json"}, ExitUsage},
-		{"zero-width", []string{"texthatch", "-o", out, "-width", "0", "-json"}, ExitUsage},
-		{"bad-scale", []string{"texthatch", "-o", out, "-scale", "10.0", "-json"}, ExitUsage},
-		{"bad-tiers", []string{"texthatch", "-o", out, "-tiers", "0", "-json"}, ExitUsage},
-		{"bad-density", []string{"texthatch", "-o", out, "-stalk-density", "0.1", "-json"}, ExitUsage},
-		{"bad-weathering", []string{"texthatch", "-o", out, "-weathering", "1.5", "-json"}, ExitUsage},
-		{"bad-moss", []string{"texthatch", "-o", out, "-moss-amount", "-0.2", "-json"}, ExitUsage},
+		{"missing-o", []string{"gen", "tex", "thatch", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "thatch", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-preset", []string{"gen", "tex", "thatch", "-o", out, "-preset", "bamboo", "-json"}, ExitUsage},
+		{"bad-mode", []string{"gen", "tex", "thatch", "-o", out, "-mode", "metallic", "-json"}, ExitUsage},
+		{"zero-width", []string{"gen", "tex", "thatch", "-o", out, "-width", "0", "-json"}, ExitUsage},
+		{"bad-scale", []string{"gen", "tex", "thatch", "-o", out, "-scale", "10.0", "-json"}, ExitUsage},
+		{"bad-tiers", []string{"gen", "tex", "thatch", "-o", out, "-tiers", "0", "-json"}, ExitUsage},
+		{"bad-density", []string{"gen", "tex", "thatch", "-o", out, "-stalk-density", "0.1", "-json"}, ExitUsage},
+		{"bad-weathering", []string{"gen", "tex", "thatch", "-o", out, "-weathering", "1.5", "-json"}, ExitUsage},
+		{"bad-moss", []string{"gen", "tex", "thatch", "-o", out, "-moss-amount", "-0.2", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -157,7 +157,7 @@ func TestTexThatchCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texthatch" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

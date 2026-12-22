@@ -30,7 +30,7 @@ func TestMeshRadioDishAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshradiodish",
+				"gen", "mesh", "radiodish",
 				"-style", tc.name,
 				"-yaw", "25",
 				"-elev", "40",
@@ -47,7 +47,7 @@ func TestMeshRadioDishAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshradiodish" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != tc.name || doc.Material != tc.wantMat || doc.Ribs != 12 || !doc.Lit {
@@ -146,7 +146,7 @@ func TestMeshRadioDishOrientationRibsLitAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshradiodish",
+			"gen", "mesh", "radiodish",
 			"-style", "observatory",
 			"-diameter", "10",
 			"-height", "7.5",
@@ -291,16 +291,16 @@ func TestMeshRadioDishUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"meshradiodish"}},
-		{"positional_arg", []string{"meshradiodish", "-out", out, "extra"}},
-		{"bad_style", []string{"meshradiodish", "-out", out, "-style", "orbital"}},
-		{"bad_material", []string{"meshradiodish", "-out", out, "-material", "neon"}},
-		{"neg_diameter", []string{"meshradiodish", "-out", out, "-diameter", "-1"}},
-		{"neg_height", []string{"meshradiodish", "-out", out, "-height", "-2"}},
-		{"elev_too_low", []string{"meshradiodish", "-out", out, "-elev", "-5"}},
-		{"elev_too_high", []string{"meshradiodish", "-out", out, "-elev", "95"}},
-		{"ribs_too_low", []string{"meshradiodish", "-out", out, "-ribs", "3"}},
-		{"ribs_too_high", []string{"meshradiodish", "-out", out, "-ribs", "40"}},
+		{"missing_out", []string{"gen", "mesh", "radiodish"}},
+		{"positional_arg", []string{"gen", "mesh", "radiodish", "-out", out, "extra"}},
+		{"bad_style", []string{"gen", "mesh", "radiodish", "-out", out, "-style", "orbital"}},
+		{"bad_material", []string{"gen", "mesh", "radiodish", "-out", out, "-material", "neon"}},
+		{"neg_diameter", []string{"gen", "mesh", "radiodish", "-out", out, "-diameter", "-1"}},
+		{"neg_height", []string{"gen", "mesh", "radiodish", "-out", out, "-height", "-2"}},
+		{"elev_too_low", []string{"gen", "mesh", "radiodish", "-out", out, "-elev", "-5"}},
+		{"elev_too_high", []string{"gen", "mesh", "radiodish", "-out", out, "-elev", "95"}},
+		{"ribs_too_low", []string{"gen", "mesh", "radiodish", "-out", out, "-ribs", "3"}},
+		{"ribs_too_high", []string{"gen", "mesh", "radiodish", "-out", out, "-ribs", "40"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

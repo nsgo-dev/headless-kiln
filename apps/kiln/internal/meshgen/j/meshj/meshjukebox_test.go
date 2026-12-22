@@ -19,7 +19,7 @@ func TestMeshJukeboxCLIOperations(t *testing.T) {
 	// JSON run for classic 1946 Wurlitzer jukebox.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshjukebox",
+		"gen", "mesh", "jukebox",
 		"-preset", "wurlitzer",
 		"-width", "0.86",
 		"-depth", "0.70",
@@ -43,7 +43,7 @@ func TestMeshJukeboxCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshjukebox" || doc.Output != outWurlitzer ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outWurlitzer ||
 		doc.Preset != "wurlitzer" || doc.Buttons != 24 || doc.Records != 12 || doc.Segments != 24 ||
 		doc.Submeshes != 7 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -69,7 +69,7 @@ func TestMeshJukeboxCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshjukebox",
+		"gen", "mesh", "jukebox",
 		"-preset", "steampunk",
 		"-o", outSteampunk,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -85,18 +85,18 @@ func TestMeshJukeboxCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshjukebox"},
-		{"meshjukebox", "extra.glb", "-o", outPath},
-		{"meshjukebox", "-preset", "unknown", "-o", outPath},
-		{"meshjukebox", "-width", "-1", "-o", outPath},
-		{"meshjukebox", "-depth", "-0.5", "-o", outPath},
-		{"meshjukebox", "-height", "-2", "-o", outPath},
-		{"meshjukebox", "-buttons", "2", "-o", outPath},
-		{"meshjukebox", "-buttons", "41", "-o", outPath},
-		{"meshjukebox", "-records", "-1", "-o", outPath},
-		{"meshjukebox", "-records", "25", "-o", outPath},
-		{"meshjukebox", "-segments", "7", "-o", outPath},
-		{"meshjukebox", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "jukebox"},
+		{"gen", "mesh", "jukebox", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "jukebox", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "jukebox", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "jukebox", "-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "jukebox", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "jukebox", "-buttons", "2", "-o", outPath},
+		{"gen", "mesh", "jukebox", "-buttons", "41", "-o", outPath},
+		{"gen", "mesh", "jukebox", "-records", "-1", "-o", outPath},
+		{"gen", "mesh", "jukebox", "-records", "25", "-o", outPath},
+		{"gen", "mesh", "jukebox", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "jukebox", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -108,7 +108,7 @@ func TestMeshJukeboxCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshjukebox", "-neon-a-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "jukebox", "-neon-a-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad neon-a-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

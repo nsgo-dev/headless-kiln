@@ -87,7 +87,7 @@ func TestTexGranitePolishAllStylesAndMaps(t *testing.T) {
 			outDir := filepath.Join(dir, style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texgranitepolish",
+				"gen", "tex", "granitepolish",
 				"-out", outDir,
 				"-style", style,
 				"-size", "64",
@@ -104,7 +104,7 @@ func TestTexGranitePolishAllStylesAndMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("style %s: unmarshal JSON: %v\n%s", style, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texgranitepolish" ||
+			if !doc.OK || doc.Command != "gen" ||
 				doc.Style != style || doc.Size != 64 || doc.Repeat != 3 || doc.Seed != 42 {
 				t.Fatalf("style %s: unexpected doc: %+v", style, doc)
 			}
@@ -197,7 +197,7 @@ func TestTexGranitePolishSeamlessAndDeterministic(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"texgranitepolish",
+			"gen", "tex", "granitepolish",
 			"-out", tc.outDir,
 			"-style", "labradorite",
 			"-size", "64",
@@ -375,7 +375,7 @@ func TestTexGranitePolishWearTintAndRepeat(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "text_out")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texgranitepolish",
+		"gen", "tex", "granitepolish",
 		"-out", outDir,
 		"-style", "rose",
 		"-size", "32",
@@ -397,18 +397,18 @@ func TestTexGranitePolishCLIValidation(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "out")
 
 	cases := [][]string{
-		{"texgranitepolish"},
-		{"texgranitepolish", "unexpected-arg", "-out", outDir},
-		{"texgranitepolish", "-out", outDir, "-style", "obsidian"},
-		{"texgranitepolish", "-out", outDir, "-size", "8"},
-		{"texgranitepolish", "-out", outDir, "-size", "8192"},
-		{"texgranitepolish", "-out", outDir, "-repeat", "0"},
-		{"texgranitepolish", "-out", outDir, "-repeat", "64"},
-		{"texgranitepolish", "-out", outDir, "-wear", "-0.1"},
-		{"texgranitepolish", "-out", outDir, "-wear", "1.5"},
-		{"texgranitepolish", "-out", outDir, "-wear", "NaN"},
-		{"texgranitepolish", "-out", outDir, "-tint", "#123"},
-		{"texgranitepolish", "-out", outDir, "-tint", "ZZZZZZ"},
+		{"gen", "tex", "granitepolish"},
+		{"gen", "tex", "granitepolish", "unexpected-arg", "-out", outDir},
+		{"gen", "tex", "granitepolish", "-out", outDir, "-style", "obsidian"},
+		{"gen", "tex", "granitepolish", "-out", outDir, "-size", "8"},
+		{"gen", "tex", "granitepolish", "-out", outDir, "-size", "8192"},
+		{"gen", "tex", "granitepolish", "-out", outDir, "-repeat", "0"},
+		{"gen", "tex", "granitepolish", "-out", outDir, "-repeat", "64"},
+		{"gen", "tex", "granitepolish", "-out", outDir, "-wear", "-0.1"},
+		{"gen", "tex", "granitepolish", "-out", outDir, "-wear", "1.5"},
+		{"gen", "tex", "granitepolish", "-out", outDir, "-wear", "NaN"},
+		{"gen", "tex", "granitepolish", "-out", outDir, "-tint", "#123"},
+		{"gen", "tex", "granitepolish", "-out", outDir, "-tint", "ZZZZZZ"},
 	}
 
 	for _, args := range cases {
@@ -421,14 +421,14 @@ func TestTexGranitePolishCLIValidation(t *testing.T) {
 
 	// Verify -json failure envelope on usage error.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texgranitepolish", "-style", "bad", "-out", outDir, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
+	if code := Run([]string{"gen", "tex", "granitepolish", "-style", "bad", "-out", outDir, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("json usage error: got exit=%d, want %d", code, ExitUsage)
 	}
 	var env clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &env); err != nil {
 		t.Fatalf("unmarshal failure JSON: %v\n%s", err, stdout.String())
 	}
-	if env.OK || env.Command != "texgranitepolish" || env.Error == "" {
+	if env.OK || env.Command != "gen" || env.Error == "" {
 		t.Fatalf("unexpected failure JSON envelope: %+v", env)
 	}
 }

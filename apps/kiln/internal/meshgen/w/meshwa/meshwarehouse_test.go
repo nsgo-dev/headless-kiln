@@ -19,7 +19,7 @@ func TestMeshWarehouseCLIOperations(t *testing.T) {
 	// JSON run for logistics warehouse preset.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshwarehouse",
+		"gen", "mesh", "warehouse",
 		"-preset", "logistics",
 		"-length", "26",
 		"-width", "15",
@@ -43,7 +43,7 @@ func TestMeshWarehouseCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshwarehouse" || doc.Output != outLogistics ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outLogistics ||
 		doc.Preset != "logistics" || doc.DockBays != 4 || doc.Segments != 20 ||
 		doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -69,7 +69,7 @@ func TestMeshWarehouseCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshwarehouse",
+		"gen", "mesh", "warehouse",
 		"-preset", "scifi",
 		"-dock-bays", "2",
 		"-door-open", "0.5",
@@ -87,20 +87,20 @@ func TestMeshWarehouseCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshwarehouse"},
-		{"meshwarehouse", "extra.glb", "-o", outPath},
-		{"meshwarehouse", "-preset", "unknown", "-o", outPath},
-		{"meshwarehouse", "-length", "0", "-o", outPath},
-		{"meshwarehouse", "-width", "-2", "-o", outPath},
-		{"meshwarehouse", "-height", "0", "-o", outPath},
-		{"meshwarehouse", "-dock-bays", "0", "-o", outPath},
-		{"meshwarehouse", "-dock-bays", "13", "-o", outPath},
-		{"meshwarehouse", "-roof-pitch", "4", "-o", outPath},
-		{"meshwarehouse", "-roof-pitch", "61", "-o", outPath},
-		{"meshwarehouse", "-door-open", "-0.1", "-o", outPath},
-		{"meshwarehouse", "-door-open", "1.1", "-o", outPath},
-		{"meshwarehouse", "-segments", "7", "-o", outPath},
-		{"meshwarehouse", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "warehouse"},
+		{"gen", "mesh", "warehouse", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "warehouse", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "warehouse", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "warehouse", "-width", "-2", "-o", outPath},
+		{"gen", "mesh", "warehouse", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "warehouse", "-dock-bays", "0", "-o", outPath},
+		{"gen", "mesh", "warehouse", "-dock-bays", "13", "-o", outPath},
+		{"gen", "mesh", "warehouse", "-roof-pitch", "4", "-o", outPath},
+		{"gen", "mesh", "warehouse", "-roof-pitch", "61", "-o", outPath},
+		{"gen", "mesh", "warehouse", "-door-open", "-0.1", "-o", outPath},
+		{"gen", "mesh", "warehouse", "-door-open", "1.1", "-o", outPath},
+		{"gen", "mesh", "warehouse", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "warehouse", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -112,7 +112,7 @@ func TestMeshWarehouseCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshwarehouse", "-wall-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "warehouse", "-wall-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad wall-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

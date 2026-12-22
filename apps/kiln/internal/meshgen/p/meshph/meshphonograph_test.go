@@ -41,7 +41,7 @@ func TestMeshPhonographAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshphonograph",
+				"gen", "mesh", "phonograph",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -55,7 +55,7 @@ func TestMeshPhonographAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshphonograph" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < tc.minSubmesh {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -149,7 +149,7 @@ func TestMeshPhonographGeometryAndFlags(t *testing.T) {
 	outCustom := filepath.Join(dir, "custom.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshphonograph",
+		"gen", "mesh", "phonograph",
 		"-style", "victrola",
 		"-width", "0.60",
 		"-depth", "0.55",
@@ -190,7 +190,7 @@ func TestMeshPhonographDeterminism(t *testing.T) {
 	for _, out := range []string{out1, out2} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshphonograph",
+			"gen", "mesh", "phonograph",
 			"-style", "gramophone",
 			"-horn-angle", "-20",
 			"-segments", "24",
@@ -219,16 +219,16 @@ func TestMeshPhonographCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshphonograph"},
-		{"meshphonograph", "extra.glb", "-o", outPath},
-		{"meshphonograph", "-style", "unknown", "-o", outPath},
-		{"meshphonograph", "-width", "-1", "-o", outPath},
-		{"meshphonograph", "-depth", "-0.5", "-o", outPath},
-		{"meshphonograph", "-height", "-2", "-o", outPath},
-		{"meshphonograph", "-lid-angle", "-5", "-o", outPath},
-		{"meshphonograph", "-lid-angle", "120", "-o", outPath},
-		{"meshphonograph", "-segments", "7", "-o", outPath},
-		{"meshphonograph", "-segments", "49", "-o", outPath},
+		{"gen", "mesh", "phonograph"},
+		{"gen", "mesh", "phonograph", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "phonograph", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "phonograph", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "phonograph", "-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "phonograph", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "phonograph", "-lid-angle", "-5", "-o", outPath},
+		{"gen", "mesh", "phonograph", "-lid-angle", "120", "-o", outPath},
+		{"gen", "mesh", "phonograph", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "phonograph", "-segments", "49", "-o", outPath},
 	}
 
 	for _, args := range cases {

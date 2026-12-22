@@ -30,7 +30,7 @@ func TestMeshTicketMachineStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshticketmachine",
+				"gen", "mesh", "ticketmachine",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -43,7 +43,7 @@ func TestMeshTicketMachineStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshticketmachine" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Canopy || doc.Segments != mtkmDefaultSegments ||
 				doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < tc.minMaterials {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
@@ -129,7 +129,7 @@ func TestMeshTicketMachineFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshticketmachine",
+			"gen", "mesh", "ticketmachine",
 			"-style", "japanese",
 			"-canopy=true",
 			"-segments", "20",
@@ -192,14 +192,14 @@ func TestMeshTicketMachineUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshticketmachine"},
-		{"meshticketmachine", "extra.glb", "-o", outPath},
-		{"meshticketmachine", "-style", "unknown", "-o", outPath},
-		{"meshticketmachine", "-width", "-0.5", "-o", outPath},
-		{"meshticketmachine", "-depth", "-1", "-o", outPath},
-		{"meshticketmachine", "-height", "-2", "-o", outPath},
-		{"meshticketmachine", "-segments", "7", "-o", outPath},
-		{"meshticketmachine", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "ticketmachine"},
+		{"gen", "mesh", "ticketmachine", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "ticketmachine", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "ticketmachine", "-width", "-0.5", "-o", outPath},
+		{"gen", "mesh", "ticketmachine", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "ticketmachine", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "ticketmachine", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "ticketmachine", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {

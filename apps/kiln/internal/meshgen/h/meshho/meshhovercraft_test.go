@@ -19,7 +19,7 @@ func TestMeshHovercraftCLIOperations(t *testing.T) {
 	// JSON run for military LCAC hovercraft.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshhovercraft",
+		"gen", "mesh", "hovercraft",
 		"-preset", "military",
 		"-length", "22.0",
 		"-width", "11.5",
@@ -42,7 +42,7 @@ func TestMeshHovercraftCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshhovercraft" || doc.Output != outMilitary ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outMilitary ||
 		doc.Preset != "military" || doc.FanCount != 2 || doc.Segments != 24 ||
 		doc.Submeshes != 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -68,7 +68,7 @@ func TestMeshHovercraftCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshhovercraft",
+		"gen", "mesh", "hovercraft",
 		"-preset", "scifi",
 		"-o", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -84,16 +84,16 @@ func TestMeshHovercraftCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshhovercraft"},
-		{"meshhovercraft", "extra.glb", "-o", outPath},
-		{"meshhovercraft", "-preset", "unknown", "-o", outPath},
-		{"meshhovercraft", "-length", "-1", "-o", outPath},
-		{"meshhovercraft", "-width", "-1", "-o", outPath},
-		{"meshhovercraft", "-height", "-1", "-o", outPath},
-		{"meshhovercraft", "-skirt-height", "-0.5", "-o", outPath},
-		{"meshhovercraft", "-fan-count", "5", "-o", outPath},
-		{"meshhovercraft", "-segments", "7", "-o", outPath},
-		{"meshhovercraft", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "hovercraft"},
+		{"gen", "mesh", "hovercraft", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "hovercraft", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "hovercraft", "-length", "-1", "-o", outPath},
+		{"gen", "mesh", "hovercraft", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "hovercraft", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "hovercraft", "-skirt-height", "-0.5", "-o", outPath},
+		{"gen", "mesh", "hovercraft", "-fan-count", "5", "-o", outPath},
+		{"gen", "mesh", "hovercraft", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "hovercraft", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -105,7 +105,7 @@ func TestMeshHovercraftCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshhovercraft", "-hull-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "hovercraft", "-hull-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad hull-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

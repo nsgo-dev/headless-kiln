@@ -20,7 +20,7 @@ func TestTexPatinaAllStylesAndSeamless(t *testing.T) {
 
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texpatina",
+				"gen", "tex", "patina",
 				"-out", out,
 				"-style", style,
 				"-size", "64",
@@ -55,7 +55,7 @@ func TestTexPatinaAllStylesAndSeamless(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("style %s: unmarshal JSON: %v\nraw: %s", style, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texpatina" || doc.Style != style {
+			if !doc.OK || doc.Command != "gen" || doc.Style != style {
 				t.Fatalf("style %s: unexpected JSON envelope: %+v", style, doc)
 			}
 			if doc.Size != 64 || doc.Repeat != 2 || doc.Seed != 42 {
@@ -186,7 +186,7 @@ func TestTexPatinaDeterminismAndSeedVariation(t *testing.T) {
 	run := func(out string, seed string) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"texpatina",
+			"gen", "tex", "patina",
 			"-out", out,
 			"-style", "riveted",
 			"-size", "48",
@@ -238,16 +238,16 @@ func TestTexPatinaCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"texpatina", "-json"}, ExitUsage},
-		{"positional-arg", []string{"texpatina", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"texpatina", "-out", out, "-style", "marble", "-json"}, ExitUsage},
-		{"small-size", []string{"texpatina", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"texpatina", "-out", out, "-size", "4096", "-json"}, ExitUsage},
-		{"small-repeat", []string{"texpatina", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"texpatina", "-out", out, "-repeat", "32", "-json"}, ExitUsage},
-		{"bad-wear-low", []string{"texpatina", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"bad-wear-high", []string{"texpatina", "-out", out, "-wear", "1.2", "-json"}, ExitUsage},
-		{"bad-tint", []string{"texpatina", "-out", out, "-tint", "not-a-color", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "patina", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "patina", "-out", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "patina", "-out", out, "-style", "marble", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "patina", "-out", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "patina", "-out", out, "-size", "4096", "-json"}, ExitUsage},
+		{"small-repeat", []string{"gen", "tex", "patina", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "patina", "-out", out, "-repeat", "32", "-json"}, ExitUsage},
+		{"bad-wear-low", []string{"gen", "tex", "patina", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"bad-wear-high", []string{"gen", "tex", "patina", "-out", out, "-wear", "1.2", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "patina", "-out", out, "-tint", "not-a-color", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -265,7 +265,7 @@ func TestTexPatinaCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texpatina" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

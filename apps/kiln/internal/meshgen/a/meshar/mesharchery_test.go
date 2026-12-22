@@ -157,7 +157,7 @@ func TestMeshArcheryCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"mesharchery",
+		"gen", "mesh", "archery",
 		"-preset", "range",
 		"-theme", "medieval",
 		"-scale", "1.1",
@@ -175,7 +175,7 @@ func TestMeshArcheryCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "mesharchery" || doc.Output != outJSON ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outJSON ||
 		doc.Preset != "range" || doc.Theme != "medieval" ||
 		doc.Arrows != 6 || doc.Bows != 2 || !doc.Quiver ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 5 {
@@ -199,7 +199,7 @@ func TestMeshArcheryCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"mesharchery",
+		"gen", "mesh", "archery",
 		"-preset", "kyudo",
 		"-theme", "kyudo",
 		"-arrows", "3",
@@ -219,16 +219,16 @@ func TestMeshArcheryCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"mesharchery"},
-		{"mesharchery", "extra.glb", "-out", outPath},
-		{"mesharchery", "-preset", "unknown", "-out", outPath},
-		{"mesharchery", "-theme", "neon", "-out", outPath},
-		{"mesharchery", "-scale", "0", "-out", outPath},
-		{"mesharchery", "-scale", "-1", "-out", outPath},
-		{"mesharchery", "-arrows", "-1", "-out", outPath},
-		{"mesharchery", "-arrows", "13", "-out", outPath},
-		{"mesharchery", "-bows", "-1", "-out", outPath},
-		{"mesharchery", "-bows", "5", "-out", outPath},
+		{"gen", "mesh", "archery"},
+		{"gen", "mesh", "archery", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "archery", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "archery", "-theme", "neon", "-out", outPath},
+		{"gen", "mesh", "archery", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "archery", "-scale", "-1", "-out", outPath},
+		{"gen", "mesh", "archery", "-arrows", "-1", "-out", outPath},
+		{"gen", "mesh", "archery", "-arrows", "13", "-out", outPath},
+		{"gen", "mesh", "archery", "-bows", "-1", "-out", outPath},
+		{"gen", "mesh", "archery", "-bows", "5", "-out", outPath},
 	}
 
 	for _, args := range cases {

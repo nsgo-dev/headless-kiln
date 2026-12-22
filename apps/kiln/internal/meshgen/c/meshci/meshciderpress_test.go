@@ -29,7 +29,7 @@ func TestMeshCiderPressStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshciderpress",
+				"gen", "mesh", "ciderpress",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -43,7 +43,7 @@ func TestMeshCiderPressStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshciderpress" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Apples || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -171,7 +171,7 @@ func TestMeshCiderPressFlagsDeterminismAndValidation(t *testing.T) {
 	// Non-JSON text output works.
 	outTxt := filepath.Join(dir, "text.glb")
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshciderpress", "-style", "tabletop", "-o", outTxt}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "ciderpress", "-style", "tabletop", "-o", outTxt}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("text output exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "style=tabletop") || !strings.Contains(stdout.String(), outTxt) {
@@ -180,12 +180,12 @@ func TestMeshCiderPressFlagsDeterminismAndValidation(t *testing.T) {
 
 	// Validation error cases.
 	badCases := [][]string{
-		{"meshciderpress"},
-		{"meshciderpress", "-o", filepath.Join(dir, "x.glb"), "extra"},
-		{"meshciderpress", "-o", filepath.Join(dir, "x.glb"), "-style", "unknown"},
-		{"meshciderpress", "-o", filepath.Join(dir, "x.glb"), "-width", "-1"},
-		{"meshciderpress", "-o", filepath.Join(dir, "x.glb"), "-depth", "99"},
-		{"meshciderpress", "-o", filepath.Join(dir, "x.glb"), "-height", "0.01"},
+		{"gen", "mesh", "ciderpress"},
+		{"gen", "mesh", "ciderpress", "-o", filepath.Join(dir, "x.glb"), "extra"},
+		{"gen", "mesh", "ciderpress", "-o", filepath.Join(dir, "x.glb"), "-style", "unknown"},
+		{"gen", "mesh", "ciderpress", "-o", filepath.Join(dir, "x.glb"), "-width", "-1"},
+		{"gen", "mesh", "ciderpress", "-o", filepath.Join(dir, "x.glb"), "-depth", "99"},
+		{"gen", "mesh", "ciderpress", "-o", filepath.Join(dir, "x.glb"), "-height", "0.01"},
 	}
 	for _, args := range badCases {
 		var outBuf, errBuf bytes.Buffer

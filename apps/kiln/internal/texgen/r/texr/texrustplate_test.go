@@ -221,7 +221,7 @@ func TestTexRustPlateCLIDirectoryPrefixAndJSON(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texrustplate",
+		"gen", "tex", "rustplate",
 		"-out", outDir,
 		"-style", "peeling",
 		"-size", "64",
@@ -251,7 +251,7 @@ func TestTexRustPlateCLIDirectoryPrefixAndJSON(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texrustplate" {
+	if !doc.OK || doc.Command != "gen" {
 		t.Fatalf("unexpected JSON envelope: %+v", doc)
 	}
 	if doc.Style != "peeling" || doc.Size != 64 || doc.Repeat != 3 || doc.Tint != "#3a7d8c" || doc.Seed != 77 {
@@ -284,7 +284,7 @@ func TestTexRustPlateCLIDirectoryPrefixAndJSON(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texrustplate",
+		"gen", "tex", "rustplate",
 		"-out", pngPrefix,
 		"-style", "flaked",
 		"-size", "32",
@@ -314,18 +314,18 @@ func TestTexRustPlateCLIDirectoryPrefixAndJSON(t *testing.T) {
 func TestTexRustPlateCLIValidationErrors(t *testing.T) {
 	outPath := filepath.Join(t.TempDir(), "rust")
 	cases := [][]string{
-		{"texrustplate"},
-		{"texrustplate", "extra", "-out", outPath},
-		{"texrustplate", "-out", outPath, "-style", "unknown"},
-		{"texrustplate", "-out", outPath, "-size", "16"},
-		{"texrustplate", "-out", outPath, "-size", "4096"},
-		{"texrustplate", "-out", outPath, "-repeat", "0"},
-		{"texrustplate", "-out", outPath, "-repeat", "32"},
-		{"texrustplate", "-out", outPath, "-wear", "-0.1"},
-		{"texrustplate", "-out", outPath, "-wear", "1.5"},
-		{"texrustplate", "-out", outPath, "-tint", "not-a-hex"},
-		{"texrustplate", "-out", outPath, "-tint", "#12345"},
-		{"texrustplate", "-out", outPath, "-tint", "#zzzzzz"},
+		{"gen", "tex", "rustplate"},
+		{"gen", "tex", "rustplate", "extra", "-out", outPath},
+		{"gen", "tex", "rustplate", "-out", outPath, "-style", "unknown"},
+		{"gen", "tex", "rustplate", "-out", outPath, "-size", "16"},
+		{"gen", "tex", "rustplate", "-out", outPath, "-size", "4096"},
+		{"gen", "tex", "rustplate", "-out", outPath, "-repeat", "0"},
+		{"gen", "tex", "rustplate", "-out", outPath, "-repeat", "32"},
+		{"gen", "tex", "rustplate", "-out", outPath, "-wear", "-0.1"},
+		{"gen", "tex", "rustplate", "-out", outPath, "-wear", "1.5"},
+		{"gen", "tex", "rustplate", "-out", outPath, "-tint", "not-a-hex"},
+		{"gen", "tex", "rustplate", "-out", outPath, "-tint", "#12345"},
+		{"gen", "tex", "rustplate", "-out", outPath, "-tint", "#zzzzzz"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer

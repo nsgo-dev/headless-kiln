@@ -29,7 +29,7 @@ func TestMeshGrainMillAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshgrainmill",
+				"gen", "mesh", "grainmill",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -43,7 +43,7 @@ func TestMeshGrainMillAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshgrainmill" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Props || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -187,7 +187,7 @@ func TestMeshGrainMillDeterminismAndCLI(t *testing.T) {
 	// Plain-text stdout mode.
 	plainOut := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshgrainmill", "-style", "millstone", "-o", plainOut}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "grainmill", "-style", "millstone", "-o", plainOut}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("plain mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), plainOut) || !strings.Contains(stdout.String(), "style=millstone") {
@@ -196,12 +196,12 @@ func TestMeshGrainMillDeterminismAndCLI(t *testing.T) {
 
 	// Usage validation errors.
 	badCases := [][]string{
-		{"meshgrainmill"},
-		{"meshgrainmill", "-o", filepath.Join(dir, "bad.glb"), "extra"},
-		{"meshgrainmill", "-o", filepath.Join(dir, "bad.glb"), "-style", "windmill"},
-		{"meshgrainmill", "-o", filepath.Join(dir, "bad.glb"), "-width", "0.1"},
-		{"meshgrainmill", "-o", filepath.Join(dir, "bad.glb"), "-depth", "9.0"},
-		{"meshgrainmill", "-o", filepath.Join(dir, "bad.glb"), "-height", "-1"},
+		{"gen", "mesh", "grainmill"},
+		{"gen", "mesh", "grainmill", "-o", filepath.Join(dir, "bad.glb"), "extra"},
+		{"gen", "mesh", "grainmill", "-o", filepath.Join(dir, "bad.glb"), "-style", "windmill"},
+		{"gen", "mesh", "grainmill", "-o", filepath.Join(dir, "bad.glb"), "-width", "0.1"},
+		{"gen", "mesh", "grainmill", "-o", filepath.Join(dir, "bad.glb"), "-depth", "9.0"},
+		{"gen", "mesh", "grainmill", "-o", filepath.Join(dir, "bad.glb"), "-height", "-1"},
 	}
 	for _, args := range badCases {
 		var out, errBuf bytes.Buffer

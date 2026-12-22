@@ -223,7 +223,7 @@ func TestMeshPulpitCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshpulpit",
+		"gen", "mesh", "pulpit",
 		"-style", "cathedral",
 		"-width", "2.25",
 		"-depth", "2.05",
@@ -241,7 +241,7 @@ func TestMeshPulpitCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshpulpit" || doc.Output != outCathedral ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCathedral ||
 		doc.Style != "cathedral" || !doc.Book || !doc.Lit || !doc.HasEmissive ||
 		doc.Submeshes != 8 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected json doc: %+v", doc)
@@ -264,7 +264,7 @@ func TestMeshPulpitCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshpulpit",
+		"gen", "mesh", "pulpit",
 		"-style", "gothic",
 		"-book=false",
 		"-lit=false",
@@ -284,7 +284,7 @@ func TestMeshPulpitCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshpulpit",
+		"gen", "mesh", "pulpit",
 		"-style", "rostrum",
 		"-o", outRostrum,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -304,12 +304,12 @@ func TestMeshPulpitCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshpulpit"},
-		{"meshpulpit", "-o", outPath, "extra"},
-		{"meshpulpit", "-o", outPath, "-style", "baroque"},
-		{"meshpulpit", "-o", outPath, "-width", "-1"},
-		{"meshpulpit", "-o", outPath, "-depth", "0.05"},
-		{"meshpulpit", "-o", outPath, "-height", "99"},
+		{"gen", "mesh", "pulpit"},
+		{"gen", "mesh", "pulpit", "-o", outPath, "extra"},
+		{"gen", "mesh", "pulpit", "-o", outPath, "-style", "baroque"},
+		{"gen", "mesh", "pulpit", "-o", outPath, "-width", "-1"},
+		{"gen", "mesh", "pulpit", "-o", outPath, "-depth", "0.05"},
+		{"gen", "mesh", "pulpit", "-o", outPath, "-height", "99"},
 	}
 
 	for _, args := range cases {

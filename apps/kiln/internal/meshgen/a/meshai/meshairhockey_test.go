@@ -35,7 +35,7 @@ func TestMeshAirHockeyAllPresets(t *testing.T) {
 			out := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshairhockey",
+				"gen", "mesh", "airhockey",
 				"-preset", tc.name,
 				"-seed", "42",
 				"-json",
@@ -49,7 +49,7 @@ func TestMeshAirHockeyAllPresets(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshairhockey" || doc.Output != out {
+			if !doc.OK || doc.Command != "gen" || doc.Output != out {
 				t.Fatalf("unexpected envelope: %+v", doc)
 			}
 			if doc.Preset != tc.name || doc.Arch != tc.wantArch || doc.Strikers != tc.wantStrikers ||
@@ -112,8 +112,8 @@ func TestMeshAirHockeyFlagsAndMeshValidity(t *testing.T) {
 		return doc
 	}
 
-	docArch := runJSON("meshairhockey", "-preset", "arcade", "-arch=true", "-strikers", "4", "-pucks", "3", "-theme", "ice", "-scale", "1.5", "-seed", "7", "-json", "-out", outWithArch)
-	docNoArch := runJSON("meshairhockey", "-preset", "arcade", "-arch=false", "-strikers", "2", "-pucks", "1", "-theme", "classic", "-scale", "1.0", "-seed", "7", "-json", "-out", outNoArch)
+	docArch := runJSON("gen", "mesh", "airhockey", "-preset", "arcade", "-arch=true", "-strikers", "4", "-pucks", "3", "-theme", "ice", "-scale", "1.5", "-seed", "7", "-json", "-out", outWithArch)
+	docNoArch := runJSON("gen", "mesh", "airhockey", "-preset", "arcade", "-arch=false", "-strikers", "2", "-pucks", "1", "-theme", "classic", "-scale", "1.0", "-seed", "7", "-json", "-out", outNoArch)
 
 	if !docArch.Arch || docArch.Strikers != 4 || docArch.Pucks != 3 || docArch.Theme != "ice" || math.Abs(docArch.Scale-1.5) > 1e-6 {
 		t.Fatalf("unexpected docArch: %+v", docArch)
@@ -174,7 +174,7 @@ func TestMeshAirHockeyFlagsAndMeshValidity(t *testing.T) {
 	// Plain text output smoke test.
 	outPlain := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshairhockey", "-preset", "retro", "-out", outPlain}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "airhockey", "-preset", "retro", "-out", outPlain}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("plain run exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPlain) || !strings.Contains(stdout.String(), "preset=retro") || !strings.Contains(stdout.String(), "theme=retro") {
@@ -189,7 +189,7 @@ func TestMeshAirHockeyDeterminism(t *testing.T) {
 
 	args := func(out string) []string {
 		return []string{
-			"meshairhockey",
+			"gen", "mesh", "airhockey",
 			"-preset", "fourplayer",
 			"-theme", "neon",
 			"-strikers", "4",
@@ -227,17 +227,17 @@ func TestMeshAirHockeyUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshairhockey"},
-		{"meshairhockey", "extra.glb", "-out", outPath},
-		{"meshairhockey", "-preset", "unknown", "-out", outPath},
-		{"meshairhockey", "-scale", "0", "-out", outPath},
-		{"meshairhockey", "-scale", "-1.5", "-out", outPath},
-		{"meshairhockey", "-strikers", "0", "-out", outPath},
-		{"meshairhockey", "-strikers", "3", "-out", outPath},
-		{"meshairhockey", "-strikers", "6", "-out", outPath},
-		{"meshairhockey", "-pucks", "0", "-out", outPath},
-		{"meshairhockey", "-pucks", "5", "-out", outPath},
-		{"meshairhockey", "-theme", "lava", "-out", outPath},
+		{"gen", "mesh", "airhockey"},
+		{"gen", "mesh", "airhockey", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "airhockey", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "airhockey", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "airhockey", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "airhockey", "-strikers", "0", "-out", outPath},
+		{"gen", "mesh", "airhockey", "-strikers", "3", "-out", outPath},
+		{"gen", "mesh", "airhockey", "-strikers", "6", "-out", outPath},
+		{"gen", "mesh", "airhockey", "-pucks", "0", "-out", outPath},
+		{"gen", "mesh", "airhockey", "-pucks", "5", "-out", outPath},
+		{"gen", "mesh", "airhockey", "-theme", "lava", "-out", outPath},
 	}
 
 	for _, args := range cases {

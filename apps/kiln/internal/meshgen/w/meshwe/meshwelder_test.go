@@ -21,7 +21,7 @@ func TestMeshWelderAllPresets(t *testing.T) {
 			outPath := filepath.Join(dir, preset+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshwelder",
+				"gen", "mesh", "welder",
 				"-preset", preset,
 				"-seed", "7",
 				"-json",
@@ -34,7 +34,7 @@ func TestMeshWelderAllPresets(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshwelder" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Preset != preset || !doc.Helmet || !doc.Cables ||
 				doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 5 {
 				t.Fatalf("unexpected doc for %s: %+v", preset, doc)
@@ -136,7 +136,7 @@ func TestMeshWelderFlagsAndColors(t *testing.T) {
 		outPath := filepath.Join(dir, "mig-"+c+".glb")
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshwelder",
+			"gen", "mesh", "welder",
 			"-preset", "mig",
 			"-color", c,
 			"-scale", "1.25",
@@ -161,7 +161,7 @@ func TestMeshWelderDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshwelder", "-preset", "robot", "-seed", "42", "-out", out,
+			"gen", "mesh", "welder", "-preset", "robot", "-seed", "42", "-out", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run %s failed: %s", out, stderr.String())
 		}
@@ -185,12 +185,12 @@ func TestMeshWelderUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshwelder"},
-		{"meshwelder", "extra.glb", "-out", outPath},
-		{"meshwelder", "-preset", "unknown", "-out", outPath},
-		{"meshwelder", "-scale", "0", "-out", outPath},
-		{"meshwelder", "-scale", "-1.5", "-out", outPath},
-		{"meshwelder", "-color", "neonpink", "-out", outPath},
+		{"gen", "mesh", "welder"},
+		{"gen", "mesh", "welder", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "welder", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "welder", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "welder", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "welder", "-color", "neonpink", "-out", outPath},
 	}
 
 	for _, args := range cases {

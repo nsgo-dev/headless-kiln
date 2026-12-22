@@ -22,7 +22,7 @@ func TestMeshMaildropAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshmaildrop",
+				"gen", "mesh", "maildrop",
 				"-style", style,
 				"-seed", "42",
 				"-json",
@@ -36,7 +36,7 @@ func TestMeshMaildropAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", style, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshmaildrop" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != style || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", style, doc)
 			}
@@ -126,7 +126,7 @@ func TestMeshMaildropDeterministicOutput(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshmaildrop",
+			"gen", "mesh", "maildrop",
 			"-style", "japanese",
 			"-open-angle", "20",
 			"-seed", "1234",
@@ -160,13 +160,13 @@ func TestMeshMaildropUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"meshmaildrop"}},
-		{"positional_arg", []string{"meshmaildrop", "-o", out, "extra"}},
-		{"invalid_style", []string{"meshmaildrop", "-o", out, "-style", "unknown"}},
-		{"negative_width", []string{"meshmaildrop", "-o", out, "-width", "-1"}},
-		{"too_small_depth", []string{"meshmaildrop", "-o", out, "-depth", "0.05"}},
-		{"too_large_height", []string{"meshmaildrop", "-o", out, "-height", "99"}},
-		{"open_angle_out_of_range", []string{"meshmaildrop", "-o", out, "-open-angle", "90"}},
+		{"missing_out", []string{"gen", "mesh", "maildrop"}},
+		{"positional_arg", []string{"gen", "mesh", "maildrop", "-o", out, "extra"}},
+		{"invalid_style", []string{"gen", "mesh", "maildrop", "-o", out, "-style", "unknown"}},
+		{"negative_width", []string{"gen", "mesh", "maildrop", "-o", out, "-width", "-1"}},
+		{"too_small_depth", []string{"gen", "mesh", "maildrop", "-o", out, "-depth", "0.05"}},
+		{"too_large_height", []string{"gen", "mesh", "maildrop", "-o", out, "-height", "99"}},
+		{"open_angle_out_of_range", []string{"gen", "mesh", "maildrop", "-o", out, "-open-angle", "90"}},
 	}
 
 	for _, tc := range cases {

@@ -21,7 +21,7 @@ func TestTexPorcelainCLIJSONAndAllStyles(t *testing.T) {
 			outDir := filepath.Join(baseDir, "porcelain_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texporcelain",
+				"gen", "tex", "porcelain",
 				"-out", outDir,
 				"-style", style,
 				"-size", "64",
@@ -57,7 +57,7 @@ func TestTexPorcelainCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texporcelain" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Size != 64 || doc.Style != style || doc.Repeat != 3 || doc.Seed != 101 || doc.OutDir != outDir {
@@ -130,7 +130,7 @@ func TestTexPorcelainTextOutput(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "bone_text")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texporcelain",
+		"gen", "tex", "porcelain",
 		"-out", outDir,
 		"-style", "bone",
 		"-size", "32",
@@ -200,7 +200,7 @@ func TestTexPorcelainWearAndTintVariations(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "tinted_bone")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texporcelain",
+		"gen", "tex", "porcelain",
 		"-out", outDir,
 		"-style", "bone",
 		"-size", "48",
@@ -286,17 +286,17 @@ func TestTexPorcelainValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing out", []string{"texporcelain"}},
-		{"positional arg", []string{"texporcelain", "-out", "foo", "extra"}},
-		{"bad style", []string{"texporcelain", "-out", "foo", "-style", "terracotta"}},
-		{"bad tint short", []string{"texporcelain", "-out", "foo", "-tint", "#FFF"}},
-		{"bad tint hex", []string{"texporcelain", "-out", "foo", "-tint", "#GGGGGG"}},
-		{"size too small", []string{"texporcelain", "-out", "foo", "-size", "8"}},
-		{"size too large", []string{"texporcelain", "-out", "foo", "-size", "8192"}},
-		{"repeat too small", []string{"texporcelain", "-out", "foo", "-repeat", "0"}},
-		{"repeat too large", []string{"texporcelain", "-out", "foo", "-repeat", "64"}},
-		{"wear negative", []string{"texporcelain", "-out", "foo", "-wear", "-0.1"}},
-		{"wear over one", []string{"texporcelain", "-out", "foo", "-wear", "1.5"}},
+		{"missing out", []string{"gen", "tex", "porcelain"}},
+		{"positional arg", []string{"gen", "tex", "porcelain", "-out", "foo", "extra"}},
+		{"bad style", []string{"gen", "tex", "porcelain", "-out", "foo", "-style", "terracotta"}},
+		{"bad tint short", []string{"gen", "tex", "porcelain", "-out", "foo", "-tint", "#FFF"}},
+		{"bad tint hex", []string{"gen", "tex", "porcelain", "-out", "foo", "-tint", "#GGGGGG"}},
+		{"size too small", []string{"gen", "tex", "porcelain", "-out", "foo", "-size", "8"}},
+		{"size too large", []string{"gen", "tex", "porcelain", "-out", "foo", "-size", "8192"}},
+		{"repeat too small", []string{"gen", "tex", "porcelain", "-out", "foo", "-repeat", "0"}},
+		{"repeat too large", []string{"gen", "tex", "porcelain", "-out", "foo", "-repeat", "64"}},
+		{"wear negative", []string{"gen", "tex", "porcelain", "-out", "foo", "-wear", "-0.1"}},
+		{"wear over one", []string{"gen", "tex", "porcelain", "-out", "foo", "-wear", "1.5"}},
 	}
 
 	for _, tc := range cases {

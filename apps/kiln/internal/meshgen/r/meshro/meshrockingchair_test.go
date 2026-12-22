@@ -316,7 +316,7 @@ func TestMeshRockingChairCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshrockingchair",
+		"gen", "mesh", "rockingchair",
 		"-style", "wicker",
 		"-width", "0.80",
 		"-depth", "1.02",
@@ -334,7 +334,7 @@ func TestMeshRockingChairCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshrockingchair" || doc.Output != outWicker ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outWicker ||
 		doc.Style != "wicker" || !doc.Blanket || math.Abs(doc.Tilt-6.5) > 1e-6 ||
 		doc.Submeshes != 7 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected json doc: %+v", doc)
@@ -357,7 +357,7 @@ func TestMeshRockingChairCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshrockingchair",
+		"gen", "mesh", "rockingchair",
 		"-style", "porch",
 		"-tilt", "-5",
 		"-blanket=false",
@@ -377,15 +377,15 @@ func TestMeshRockingChairCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshrockingchair"},
-		{"meshrockingchair", "-o", outPath, "extra"},
-		{"meshrockingchair", "-o", outPath, "-style", "recliner"},
-		{"meshrockingchair", "-o", outPath, "-width", "-1"},
-		{"meshrockingchair", "-o", outPath, "-width", "0.05"},
-		{"meshrockingchair", "-o", outPath, "-depth", "10.0"},
-		{"meshrockingchair", "-o", outPath, "-height", "0.10"},
-		{"meshrockingchair", "-o", outPath, "-tilt", "15"},
-		{"meshrockingchair", "-o", outPath, "-tilt", "-13"},
+		{"gen", "mesh", "rockingchair"},
+		{"gen", "mesh", "rockingchair", "-o", outPath, "extra"},
+		{"gen", "mesh", "rockingchair", "-o", outPath, "-style", "recliner"},
+		{"gen", "mesh", "rockingchair", "-o", outPath, "-width", "-1"},
+		{"gen", "mesh", "rockingchair", "-o", outPath, "-width", "0.05"},
+		{"gen", "mesh", "rockingchair", "-o", outPath, "-depth", "10.0"},
+		{"gen", "mesh", "rockingchair", "-o", outPath, "-height", "0.10"},
+		{"gen", "mesh", "rockingchair", "-o", outPath, "-tilt", "15"},
+		{"gen", "mesh", "rockingchair", "-o", outPath, "-tilt", "-13"},
 	}
 
 	for _, args := range cases {

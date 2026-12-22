@@ -17,7 +17,7 @@ func TestMeshLaunchsiteCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshlaunchsite",
+		"gen", "mesh", "launchsite",
 		"-preset", "orbital",
 		"-pad-radius", "16",
 		"-tower-height", "30",
@@ -41,7 +41,7 @@ func TestMeshLaunchsiteCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshlaunchsite" || doc.Output != outOrbital ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outOrbital ||
 		doc.Preset != "orbital" || doc.SwingArms != 4 || doc.Masts != 4 ||
 		doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -64,7 +64,7 @@ func TestMeshLaunchsiteCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshlaunchsite",
+		"gen", "mesh", "launchsite",
 		"-preset", "silo",
 		"-door-open", "0.75",
 		"-o", outSilo,
@@ -81,16 +81,16 @@ func TestMeshLaunchsiteCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshlaunchsite"},
-		{"meshlaunchsite", "extra.glb", "-o", outPath},
-		{"meshlaunchsite", "-preset", "unknown", "-o", outPath},
-		{"meshlaunchsite", "-pad-radius", "0", "-o", outPath},
-		{"meshlaunchsite", "-tower-height", "-2", "-o", outPath},
-		{"meshlaunchsite", "-swing-arms", "13", "-o", outPath},
-		{"meshlaunchsite", "-masts", "-1", "-o", outPath},
-		{"meshlaunchsite", "-door-open", "1.5", "-o", outPath},
-		{"meshlaunchsite", "-segments", "7", "-o", outPath},
-		{"meshlaunchsite", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "launchsite"},
+		{"gen", "mesh", "launchsite", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "launchsite", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "launchsite", "-pad-radius", "0", "-o", outPath},
+		{"gen", "mesh", "launchsite", "-tower-height", "-2", "-o", outPath},
+		{"gen", "mesh", "launchsite", "-swing-arms", "13", "-o", outPath},
+		{"gen", "mesh", "launchsite", "-masts", "-1", "-o", outPath},
+		{"gen", "mesh", "launchsite", "-door-open", "1.5", "-o", outPath},
+		{"gen", "mesh", "launchsite", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "launchsite", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -101,7 +101,7 @@ func TestMeshLaunchsiteCLIUsageErrors(t *testing.T) {
 	}
 
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshlaunchsite", "-glow-color", "cyan", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "launchsite", "-glow-color", "cyan", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad glow-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

@@ -81,7 +81,7 @@ func TestTexWroughtIronCLIJSONAndAllStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "wi_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texwroughtiron",
+				"gen", "tex", "wroughtiron",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -119,7 +119,7 @@ func TestTexWroughtIronCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texwroughtiron" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Size != 64 || doc.Style != style || doc.Repeat != 2 || doc.Tint != "charcoal" || doc.Seed != 101 {
@@ -321,7 +321,7 @@ func TestTexWroughtIronOutputModesAndTextOutput(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texwroughtiron",
+		"gen", "tex", "wroughtiron",
 		"-out", outDir,
 		"-style", "scrollwork",
 		"-size", "32",
@@ -346,7 +346,7 @@ func TestTexWroughtIronOutputModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texwroughtiron",
+		"gen", "tex", "wroughtiron",
 		"-out", pngPath,
 		"-style", "lattice",
 		"-size", "32",
@@ -368,16 +368,16 @@ func TestTexWroughtIronCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"texwroughtiron", "-json"}, ExitUsage},
-		{"positional-arg", []string{"texwroughtiron", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"texwroughtiron", "-out", out, "-style", "wood", "-json"}, ExitUsage},
-		{"bad-tint", []string{"texwroughtiron", "-out", out, "-tint", "purple", "-json"}, ExitUsage},
-		{"small-size", []string{"texwroughtiron", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"texwroughtiron", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"zero-repeat", []string{"texwroughtiron", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"texwroughtiron", "-out", out, "-repeat", "32", "-json"}, ExitUsage},
-		{"negative-wear", []string{"texwroughtiron", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"texwroughtiron", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "wroughtiron", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "wroughtiron", "-out", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "wroughtiron", "-out", out, "-style", "wood", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "wroughtiron", "-out", out, "-tint", "purple", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "wroughtiron", "-out", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "wroughtiron", "-out", out, "-size", "8192", "-json"}, ExitUsage},
+		{"zero-repeat", []string{"gen", "tex", "wroughtiron", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "wroughtiron", "-out", out, "-repeat", "32", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "wroughtiron", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "wroughtiron", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -395,7 +395,7 @@ func TestTexWroughtIronCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texwroughtiron" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

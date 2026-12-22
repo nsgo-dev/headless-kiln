@@ -28,7 +28,7 @@ func TestMeshSiegeTowerAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshsiegetower",
+				"gen", "mesh", "siegetower",
 				"-style", tc.name,
 				"-json",
 				"-o", outPath,
@@ -41,7 +41,7 @@ func TestMeshSiegeTowerAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshsiegetower" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected result header: %+v", doc)
 			}
 			if doc.Style != tc.name {
@@ -195,7 +195,7 @@ func TestMeshSiegeTowerDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshsiegetower",
+			"gen", "mesh", "siegetower",
 			"-style", "ironclad",
 			"-floors", "4",
 			"-wheels", "3",
@@ -230,15 +230,15 @@ func TestMeshSiegeTowerUsageErrors(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"missing_out", []string{"meshsiegetower"}, "-o"},
-		{"bad_style", []string{"meshsiegetower", "-o", outPath, "-style", "catapult"}, "-style"},
-		{"bad_width", []string{"meshsiegetower", "-o", outPath, "-width", "1.0"}, "-width"},
-		{"bad_depth", []string{"meshsiegetower", "-o", outPath, "-depth", "99.0"}, "-depth"},
-		{"bad_height", []string{"meshsiegetower", "-o", outPath, "-height", "2.0"}, "-height"},
-		{"bad_floors", []string{"meshsiegetower", "-o", outPath, "-floors", "1"}, "-floors"},
-		{"bad_drawbridge", []string{"meshsiegetower", "-o", outPath, "-drawbridge", "120"}, "-drawbridge"},
-		{"bad_wheels", []string{"meshsiegetower", "-o", outPath, "-wheels", "4"}, "-wheels"},
-		{"positional", []string{"meshsiegetower", "-o", outPath, "extra"}, "positional"},
+		{"missing_out", []string{"gen", "mesh", "siegetower"}, "-o"},
+		{"bad_style", []string{"gen", "mesh", "siegetower", "-o", outPath, "-style", "catapult"}, "-style"},
+		{"bad_width", []string{"gen", "mesh", "siegetower", "-o", outPath, "-width", "1.0"}, "-width"},
+		{"bad_depth", []string{"gen", "mesh", "siegetower", "-o", outPath, "-depth", "99.0"}, "-depth"},
+		{"bad_height", []string{"gen", "mesh", "siegetower", "-o", outPath, "-height", "2.0"}, "-height"},
+		{"bad_floors", []string{"gen", "mesh", "siegetower", "-o", outPath, "-floors", "1"}, "-floors"},
+		{"bad_drawbridge", []string{"gen", "mesh", "siegetower", "-o", outPath, "-drawbridge", "120"}, "-drawbridge"},
+		{"bad_wheels", []string{"gen", "mesh", "siegetower", "-o", outPath, "-wheels", "4"}, "-wheels"},
+		{"positional", []string{"gen", "mesh", "siegetower", "-o", outPath, "extra"}, "positional"},
 	}
 
 	for _, tc := range cases {

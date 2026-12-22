@@ -32,7 +32,7 @@ func TestMeshLoadingDockAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshloadingdock",
+				"gen", "mesh", "loadingdock",
 				"-style", tc.name,
 				"-material", tc.material,
 				"-open", "0.4",
@@ -48,7 +48,7 @@ func TestMeshLoadingDockAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshloadingdock" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Material != tc.material || !doc.Lit || !doc.HasEmissive || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -144,10 +144,10 @@ func TestMeshLoadingDockVariationsAndDeterminism(t *testing.T) {
 	p1 := filepath.Join(dir, "det1.glb")
 	p2 := filepath.Join(dir, "det2.glb")
 	var out1, err1, out2, err2 bytes.Buffer
-	if code := Run([]string{"meshloadingdock", "-style", "warehouse", "-material", "weathered", "-seed", "99", "-out", p1}, nil, &out1, &err1); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "loadingdock", "-style", "warehouse", "-material", "weathered", "-seed", "99", "-out", p1}, nil, &out1, &err1); code != ExitOK {
 		t.Fatalf("det1 exit %d: %s", code, err1.String())
 	}
-	if code := Run([]string{"meshloadingdock", "-style", "warehouse", "-material", "weathered", "-seed", "99", "-out", p2}, nil, &out2, &err2); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "loadingdock", "-style", "warehouse", "-material", "weathered", "-seed", "99", "-out", p2}, nil, &out2, &err2); code != ExitOK {
 		t.Fatalf("det2 exit %d: %s", code, err2.String())
 	}
 	b1, err := os.ReadFile(p1)
@@ -242,16 +242,16 @@ func TestMeshLoadingDockCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshloadingdock"},
-		{"meshloadingdock", "extra.glb", "-out", outPath},
-		{"meshloadingdock", "-style", "unknown", "-out", outPath},
-		{"meshloadingdock", "-material", "wood", "-out", outPath},
-		{"meshloadingdock", "-width", "1.5", "-out", outPath},
-		{"meshloadingdock", "-width", "20.0", "-out", outPath},
-		{"meshloadingdock", "-depth", "1.0", "-out", outPath},
-		{"meshloadingdock", "-height", "1.5", "-out", outPath},
-		{"meshloadingdock", "-open", "-0.1", "-out", outPath},
-		{"meshloadingdock", "-open", "1.2", "-out", outPath},
+		{"gen", "mesh", "loadingdock"},
+		{"gen", "mesh", "loadingdock", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "loadingdock", "-style", "unknown", "-out", outPath},
+		{"gen", "mesh", "loadingdock", "-material", "wood", "-out", outPath},
+		{"gen", "mesh", "loadingdock", "-width", "1.5", "-out", outPath},
+		{"gen", "mesh", "loadingdock", "-width", "20.0", "-out", outPath},
+		{"gen", "mesh", "loadingdock", "-depth", "1.0", "-out", outPath},
+		{"gen", "mesh", "loadingdock", "-height", "1.5", "-out", outPath},
+		{"gen", "mesh", "loadingdock", "-open", "-0.1", "-out", outPath},
+		{"gen", "mesh", "loadingdock", "-open", "1.2", "-out", outPath},
 	}
 
 	for _, args := range cases {

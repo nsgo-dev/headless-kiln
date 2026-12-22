@@ -22,7 +22,7 @@ func TestMeshWarhammerAllPresets(t *testing.T) {
 			outPath := filepath.Join(dir, preset+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshwarhammer",
+				"gen", "mesh", "warhammer",
 				"-out", outPath,
 				"-preset", preset,
 				"-seed", "11",
@@ -36,7 +36,7 @@ func TestMeshWarhammerAllPresets(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshwarhammer" || doc.Preset != preset || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Preset != preset || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 4 {
@@ -79,7 +79,7 @@ func TestMeshWarhammerFinishesAndFlags(t *testing.T) {
 			outPath := filepath.Join(dir, finish+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshwarhammer",
+				"gen", "mesh", "warhammer",
 				"-out", outPath,
 				"-preset", "dwarven",
 				"-finish", finish,
@@ -243,7 +243,7 @@ func TestMeshWarhammerCLIPlainTextAndErrors(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshwarhammer",
+		"gen", "mesh", "warhammer",
 		"-out", outPath,
 		"-preset", "nordic",
 		"-finish", "darkiron",
@@ -257,15 +257,15 @@ func TestMeshWarhammerCLIPlainTextAndErrors(t *testing.T) {
 	}
 
 	errCases := [][]string{
-		{"meshwarhammer"},
-		{"meshwarhammer", "-out", outPath, "extra"},
-		{"meshwarhammer", "-out", outPath, "-preset", "katana"},
-		{"meshwarhammer", "-out", outPath, "-finish", "plastic"},
-		{"meshwarhammer", "-out", outPath, "-scale", "0.05"},
-		{"meshwarhammer", "-out", outPath, "-scale", "12.0"},
-		{"meshwarhammer", "-out", outPath, "-length", "-1"},
-		{"meshwarhammer", "-out", outPath, "-length", "0.1"},
-		{"meshwarhammer", "-out", outPath, "-length", "5.0"},
+		{"gen", "mesh", "warhammer"},
+		{"gen", "mesh", "warhammer", "-out", outPath, "extra"},
+		{"gen", "mesh", "warhammer", "-out", outPath, "-preset", "katana"},
+		{"gen", "mesh", "warhammer", "-out", outPath, "-finish", "plastic"},
+		{"gen", "mesh", "warhammer", "-out", outPath, "-scale", "0.05"},
+		{"gen", "mesh", "warhammer", "-out", outPath, "-scale", "12.0"},
+		{"gen", "mesh", "warhammer", "-out", outPath, "-length", "-1"},
+		{"gen", "mesh", "warhammer", "-out", outPath, "-length", "0.1"},
+		{"gen", "mesh", "warhammer", "-out", outPath, "-length", "5.0"},
 	}
 	for _, args := range errCases {
 		stdout.Reset()

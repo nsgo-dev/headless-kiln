@@ -15,7 +15,7 @@ func TestTexMetalCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texmetal",
+		"gen", "tex", "metal",
 		"-width", "96",
 		"-height", "64",
 		"-pattern", "diamond-plate",
@@ -33,7 +33,7 @@ func TestTexMetalCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texmetal" || doc.Pattern != "diamond-plate" || doc.Preset != "copper" ||
+	if !doc.OK || doc.Command != "gen" || doc.Pattern != "diamond-plate" || doc.Preset != "copper" ||
 		doc.Width != 96 || doc.Height != 64 || doc.Scale != 6 || doc.HeightMap {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -54,7 +54,7 @@ func TestTexMetalCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texmetal",
+		"gen", "tex", "metal",
 		"-width", "64",
 		"-height", "64",
 		"-pattern", "riveted",
@@ -85,18 +85,18 @@ func TestTexMetalCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texmetal"},
-		{"texmetal", "extra-arg", "-o", outPath},
-		{"texmetal", "-pattern", "unknown", "-o", outPath},
-		{"texmetal", "-preset", "unknown", "-o", outPath},
-		{"texmetal", "-width", "8", "-o", outPath},
-		{"texmetal", "-width", "8192", "-o", outPath},
-		{"texmetal", "-height", "8", "-o", outPath},
-		{"texmetal", "-height", "8192", "-o", outPath},
-		{"texmetal", "-scale", "1", "-o", outPath},
-		{"texmetal", "-scale", "128", "-o", outPath},
-		{"texmetal", "-wear", "-0.1", "-o", outPath},
-		{"texmetal", "-wear", "1.5", "-o", outPath},
+		{"gen", "tex", "metal"},
+		{"gen", "tex", "metal", "extra-arg", "-o", outPath},
+		{"gen", "tex", "metal", "-pattern", "unknown", "-o", outPath},
+		{"gen", "tex", "metal", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "metal", "-width", "8", "-o", outPath},
+		{"gen", "tex", "metal", "-width", "8192", "-o", outPath},
+		{"gen", "tex", "metal", "-height", "8", "-o", outPath},
+		{"gen", "tex", "metal", "-height", "8192", "-o", outPath},
+		{"gen", "tex", "metal", "-scale", "1", "-o", outPath},
+		{"gen", "tex", "metal", "-scale", "128", "-o", outPath},
+		{"gen", "tex", "metal", "-wear", "-0.1", "-o", outPath},
+		{"gen", "tex", "metal", "-wear", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

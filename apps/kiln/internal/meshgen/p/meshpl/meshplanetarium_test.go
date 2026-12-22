@@ -21,7 +21,7 @@ func TestMeshPlanetariumAllStylesJSON(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshplanetarium",
+				"gen", "mesh", "planetarium",
 				"-o", outPath,
 				"-style", style,
 				"-width", "2.6",
@@ -40,7 +40,7 @@ func TestMeshPlanetariumAllStylesJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshplanetarium" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != style || doc.Seed != 42 || !doc.Lit || math.Abs(doc.Tilt-40) > 1e-6 {
@@ -138,7 +138,7 @@ func TestMeshPlanetariumDeterminismTiltAndLit(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshplanetarium",
+			"gen", "mesh", "planetarium",
 			"-o", out,
 			"-style", "zeiss",
 			"-tilt", "45",
@@ -277,15 +277,15 @@ func TestMeshPlanetariumCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshplanetarium"},
-		{"meshplanetarium", "extra.glb", "-o", outPath},
-		{"meshplanetarium", "-style", "unknown", "-o", outPath},
-		{"meshplanetarium", "-width", "0.1", "-o", outPath},
-		{"meshplanetarium", "-width", "25", "-o", outPath},
-		{"meshplanetarium", "-depth", "0", "-o", outPath},
-		{"meshplanetarium", "-height", "-1", "-o", outPath},
-		{"meshplanetarium", "-tilt", "-5", "-o", outPath},
-		{"meshplanetarium", "-tilt", "95", "-o", outPath},
+		{"gen", "mesh", "planetarium"},
+		{"gen", "mesh", "planetarium", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "planetarium", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "planetarium", "-width", "0.1", "-o", outPath},
+		{"gen", "mesh", "planetarium", "-width", "25", "-o", outPath},
+		{"gen", "mesh", "planetarium", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "planetarium", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "planetarium", "-tilt", "-5", "-o", outPath},
+		{"gen", "mesh", "planetarium", "-tilt", "95", "-o", outPath},
 	}
 
 	for _, args := range cases {

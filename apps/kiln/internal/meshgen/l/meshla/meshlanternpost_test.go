@@ -29,7 +29,7 @@ func TestMeshLanternPostAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, tc.style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshlanternpost",
+				"gen", "mesh", "lanternpost",
 				"-style", tc.style,
 				"-lit=true",
 				"-seed", "7",
@@ -44,7 +44,7 @@ func TestMeshLanternPostAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshlanternpost" || doc.Output != outPath || doc.Style != tc.style {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Style != tc.style {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if !doc.Lit || !doc.HasEmissive {
@@ -183,7 +183,7 @@ func TestMeshLanternPostLitToggleAndDimensions(t *testing.T) {
 	out := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshlanternpost",
+		"gen", "mesh", "lanternpost",
 		"-style", "victorian",
 		"-height", "3.4",
 		"-lit=false",
@@ -205,7 +205,7 @@ func TestMeshLanternPostDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshlanternpost",
+			"gen", "mesh", "lanternpost",
 			"-style", "timber",
 			"-height", "3.3",
 			"-lit=true",
@@ -218,7 +218,7 @@ func TestMeshLanternPostDeterminism(t *testing.T) {
 	{
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshlanternpost",
+			"gen", "mesh", "lanternpost",
 			"-style", "timber",
 			"-height", "3.3",
 			"-lit=true",
@@ -254,12 +254,12 @@ func TestMeshLanternPostCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshlanternpost"},
-		{"meshlanternpost", "extra.glb", "-o", outPath},
-		{"meshlanternpost", "-style", "cyberpunk", "-o", outPath},
-		{"meshlanternpost", "-height", "-1.0", "-o", outPath},
-		{"meshlanternpost", "-width", "-0.5", "-o", outPath},
-		{"meshlanternpost", "-depth", "-0.2", "-o", outPath},
+		{"gen", "mesh", "lanternpost"},
+		{"gen", "mesh", "lanternpost", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "lanternpost", "-style", "cyberpunk", "-o", outPath},
+		{"gen", "mesh", "lanternpost", "-height", "-1.0", "-o", outPath},
+		{"gen", "mesh", "lanternpost", "-width", "-0.5", "-o", outPath},
+		{"gen", "mesh", "lanternpost", "-depth", "-0.2", "-o", outPath},
 	}
 
 	for _, args := range cases {

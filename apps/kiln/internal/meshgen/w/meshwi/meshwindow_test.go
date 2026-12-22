@@ -18,7 +18,7 @@ func TestMeshWindowCLIOperations(t *testing.T) {
 	// JSON arched window run with custom dimensions, panes, and colors.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshwindow",
+		"gen", "mesh", "window",
 		"-style", "arched",
 		"-width", "1.6",
 		"-height", "2.0",
@@ -37,7 +37,7 @@ func TestMeshWindowCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshwindow" || doc.Output != outArched ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outArched ||
 		doc.Style != "arched" || doc.PanesX != 3 || doc.PanesY != 2 ||
 		!doc.IncludeGlass || doc.Submeshes != 3 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -60,7 +60,7 @@ func TestMeshWindowCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshwindow",
+		"gen", "mesh", "window",
 		"-style", "industrial",
 		"-panes-x", "3",
 		"-panes-y", "3",
@@ -94,16 +94,16 @@ func TestMeshWindowCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshwindow"},
-		{"meshwindow", "extra.glb", "-o", outPath},
-		{"meshwindow", "-style", "bay", "-o", outPath},
-		{"meshwindow", "-width", "0", "-o", outPath},
-		{"meshwindow", "-height", "-1", "-o", outPath},
-		{"meshwindow", "-depth", "0", "-o", outPath},
-		{"meshwindow", "-panes-x", "0", "-o", outPath},
-		{"meshwindow", "-panes-x", "9", "-o", outPath},
-		{"meshwindow", "-panes-y", "0", "-o", outPath},
-		{"meshwindow", "-panes-y", "9", "-o", outPath},
+		{"gen", "mesh", "window"},
+		{"gen", "mesh", "window", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "window", "-style", "bay", "-o", outPath},
+		{"gen", "mesh", "window", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "window", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "window", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "window", "-panes-x", "0", "-o", outPath},
+		{"gen", "mesh", "window", "-panes-x", "9", "-o", outPath},
+		{"gen", "mesh", "window", "-panes-y", "0", "-o", outPath},
+		{"gen", "mesh", "window", "-panes-y", "9", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -115,12 +115,12 @@ func TestMeshWindowCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex colors fail in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshwindow", "-frame-color", "not-a-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "window", "-frame-color", "not-a-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad frame-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"meshwindow", "-glass-color", "#123", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "window", "-glass-color", "#123", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad glass-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

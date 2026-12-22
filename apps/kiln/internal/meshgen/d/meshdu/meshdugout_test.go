@@ -188,7 +188,7 @@ func TestMeshDugoutCLIOperationsAndErrors(t *testing.T) {
 	// JSON output run.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshdugout",
+		"gen", "mesh", "dugout",
 		"-style", "soccer",
 		"-width", "6.4",
 		"-depth", "2.4",
@@ -205,7 +205,7 @@ func TestMeshDugoutCLIOperationsAndErrors(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshdugout" || doc.Output != outSoccer ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outSoccer ||
 		doc.Style != "soccer" || !doc.Gear || doc.Seed != 11 ||
 		doc.Submeshes < 7 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -219,7 +219,7 @@ func TestMeshDugoutCLIOperationsAndErrors(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshdugout",
+		"gen", "mesh", "dugout",
 		"-style", "park",
 		"-width", "5.5",
 		"-depth", "2.0",
@@ -237,13 +237,13 @@ func TestMeshDugoutCLIOperationsAndErrors(t *testing.T) {
 
 	// CLI usage errors must return ExitUsage.
 	badCases := [][]string{
-		{"meshdugout"},
-		{"meshdugout", "-o", filepath.Join(dir, "x.glb"), "extra-arg"},
-		{"meshdugout", "-style", "cricket", "-o", filepath.Join(dir, "x.glb")},
-		{"meshdugout", "-width", "0", "-o", filepath.Join(dir, "x.glb")},
-		{"meshdugout", "-width", "99", "-o", filepath.Join(dir, "x.glb")},
-		{"meshdugout", "-depth", "0.5", "-o", filepath.Join(dir, "x.glb")},
-		{"meshdugout", "-height", "1.0", "-o", filepath.Join(dir, "x.glb")},
+		{"gen", "mesh", "dugout"},
+		{"gen", "mesh", "dugout", "-o", filepath.Join(dir, "x.glb"), "extra-arg"},
+		{"gen", "mesh", "dugout", "-style", "cricket", "-o", filepath.Join(dir, "x.glb")},
+		{"gen", "mesh", "dugout", "-width", "0", "-o", filepath.Join(dir, "x.glb")},
+		{"gen", "mesh", "dugout", "-width", "99", "-o", filepath.Join(dir, "x.glb")},
+		{"gen", "mesh", "dugout", "-depth", "0.5", "-o", filepath.Join(dir, "x.glb")},
+		{"gen", "mesh", "dugout", "-height", "1.0", "-o", filepath.Join(dir, "x.glb")},
 	}
 	for _, args := range badCases {
 		stdout.Reset()

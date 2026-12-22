@@ -29,7 +29,7 @@ func TestMeshGyrocopterAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, tc.style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshgyrocopter",
+				"gen", "mesh", "gyrocopter",
 				"-style", tc.style,
 				"-spin", "25",
 				"-lit=true",
@@ -45,7 +45,7 @@ func TestMeshGyrocopterAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshgyrocopter" || doc.Output != outPath || doc.Style != tc.style {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Style != tc.style {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if !doc.Lit || !doc.HasEmissive || math.Abs(doc.Spin-25) > 1e-4 {
@@ -200,7 +200,7 @@ func TestMeshGyrocopterSpinLitAndDimensions(t *testing.T) {
 	out := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshgyrocopter",
+		"gen", "mesh", "gyrocopter",
 		"-style", "scrap",
 		"-spin", "60",
 		"-lit=false",
@@ -222,7 +222,7 @@ func TestMeshGyrocopterDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshgyrocopter",
+			"gen", "mesh", "gyrocopter",
 			"-style", "scrap",
 			"-spin", "30",
 			"-lit=true",
@@ -235,7 +235,7 @@ func TestMeshGyrocopterDeterminism(t *testing.T) {
 	{
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshgyrocopter",
+			"gen", "mesh", "gyrocopter",
 			"-style", "scrap",
 			"-spin", "30",
 			"-lit=true",
@@ -271,14 +271,14 @@ func TestMeshGyrocopterCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshgyrocopter"},
-		{"meshgyrocopter", "extra.glb", "-o", outPath},
-		{"meshgyrocopter", "-style", "helicopter", "-o", outPath},
-		{"meshgyrocopter", "-height", "-1.0", "-o", outPath},
-		{"meshgyrocopter", "-width", "-0.5", "-o", outPath},
-		{"meshgyrocopter", "-depth", "-0.2", "-o", outPath},
-		{"meshgyrocopter", "-spin", "NaN", "-o", outPath},
-		{"meshgyrocopter", "-spin", "Inf", "-o", outPath},
+		{"gen", "mesh", "gyrocopter"},
+		{"gen", "mesh", "gyrocopter", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "gyrocopter", "-style", "helicopter", "-o", outPath},
+		{"gen", "mesh", "gyrocopter", "-height", "-1.0", "-o", outPath},
+		{"gen", "mesh", "gyrocopter", "-width", "-0.5", "-o", outPath},
+		{"gen", "mesh", "gyrocopter", "-depth", "-0.2", "-o", outPath},
+		{"gen", "mesh", "gyrocopter", "-spin", "NaN", "-o", outPath},
+		{"gen", "mesh", "gyrocopter", "-spin", "Inf", "-o", outPath},
 	}
 
 	for _, args := range cases {

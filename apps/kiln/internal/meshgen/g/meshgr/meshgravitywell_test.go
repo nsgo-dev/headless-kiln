@@ -200,7 +200,7 @@ func TestMeshGravityWellCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshgravitywell",
+		"gen", "mesh", "gravitywell",
 		"-style", "core",
 		"-width", "4.8",
 		"-depth", "4.8",
@@ -220,7 +220,7 @@ func TestMeshGravityWellCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshgravitywell" || doc.Style != "core" {
+	if !doc.OK || doc.Command != "gen" || doc.Style != "core" {
 		t.Fatalf("unexpected json result: %+v", doc)
 	}
 	if doc.Rings != 4 || doc.Pylons != 5 || doc.FieldColor != "#1fe0ff" || !doc.Active {
@@ -243,7 +243,7 @@ func TestMeshGravityWellCLIOperations(t *testing.T) {
 	outLift := filepath.Join(dir, "lift.glb")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"meshgravitywell", "-style", "lift", "-o", outLift}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "gravitywell", "-style", "lift", "-o", outLift}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("meshgravitywell lift exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "style=lift") {
@@ -252,13 +252,13 @@ func TestMeshGravityWellCLIOperations(t *testing.T) {
 
 	// Usage error cases.
 	badCases := [][]string{
-		{"meshgravitywell"},
-		{"meshgravitywell", "-o", outLift, "extra"},
-		{"meshgravitywell", "-o", outLift, "-style", "unknown"},
-		{"meshgravitywell", "-o", outLift, "-width", "-1"},
-		{"meshgravitywell", "-o", outLift, "-rings", "1"},
-		{"meshgravitywell", "-o", outLift, "-pylons", "12"},
-		{"meshgravitywell", "-o", outLift, "-field-color", "notacolor"},
+		{"gen", "mesh", "gravitywell"},
+		{"gen", "mesh", "gravitywell", "-o", outLift, "extra"},
+		{"gen", "mesh", "gravitywell", "-o", outLift, "-style", "unknown"},
+		{"gen", "mesh", "gravitywell", "-o", outLift, "-width", "-1"},
+		{"gen", "mesh", "gravitywell", "-o", outLift, "-rings", "1"},
+		{"gen", "mesh", "gravitywell", "-o", outLift, "-pylons", "12"},
+		{"gen", "mesh", "gravitywell", "-o", outLift, "-field-color", "notacolor"},
 	}
 	for _, args := range badCases {
 		stdout.Reset()

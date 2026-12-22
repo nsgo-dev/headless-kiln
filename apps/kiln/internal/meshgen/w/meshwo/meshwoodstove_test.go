@@ -188,7 +188,7 @@ func TestMeshWoodstoveCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshwoodstove",
+		"gen", "mesh", "woodstove",
 		"-style", "nordic",
 		"-width", "0.85",
 		"-depth", "0.72",
@@ -205,7 +205,7 @@ func TestMeshWoodstoveCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshwoodstove" || doc.Output != outNordic ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outNordic ||
 		doc.Style != "nordic" || !doc.Lit || !doc.HasEmissive ||
 		doc.Submeshes != 8 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected json doc: %+v", doc)
@@ -228,7 +228,7 @@ func TestMeshWoodstoveCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshwoodstove",
+		"gen", "mesh", "woodstove",
 		"-style", "range",
 		"-lit=false",
 		"-o", outRange,
@@ -247,12 +247,12 @@ func TestMeshWoodstoveCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshwoodstove"},
-		{"meshwoodstove", "extra.glb", "-o", outPath},
-		{"meshwoodstove", "-style", "unknown", "-o", outPath},
-		{"meshwoodstove", "-width", "-1", "-o", outPath},
-		{"meshwoodstove", "-depth", "0.01", "-o", outPath},
-		{"meshwoodstove", "-height", "999", "-o", outPath},
+		{"gen", "mesh", "woodstove"},
+		{"gen", "mesh", "woodstove", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "woodstove", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "woodstove", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "woodstove", "-depth", "0.01", "-o", outPath},
+		{"gen", "mesh", "woodstove", "-height", "999", "-o", outPath},
 	}
 
 	for _, args := range cases {

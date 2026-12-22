@@ -187,7 +187,7 @@ func TestMeshSubstationCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshsubstation",
+		"gen", "mesh", "substation",
 		"-preset", "yard",
 		"-scale", "1.5",
 		"-fence=true",
@@ -205,7 +205,7 @@ func TestMeshSubstationCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshsubstation" || doc.Output != outYard ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outYard ||
 		doc.Preset != "yard" || doc.Finish != "rusted" || doc.Scale != 1.5 ||
 		!doc.Fence || !doc.Wires || !doc.Glow || !doc.HasEmissive ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 6 || doc.Bytes <= 0 {
@@ -232,7 +232,7 @@ func TestMeshSubstationCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshsubstation",
+		"gen", "mesh", "substation",
 		"-preset", "padmount",
 		"-finish", "green",
 		"-glow=false",
@@ -253,13 +253,13 @@ func TestMeshSubstationCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshsubstation"},
-		{"meshsubstation", "extra.glb", "-out", outPath},
-		{"meshsubstation", "-preset", "unknown", "-out", outPath},
-		{"meshsubstation", "-finish", "neon", "-out", outPath},
-		{"meshsubstation", "-scale", "0", "-out", outPath},
-		{"meshsubstation", "-scale", "-2", "-out", outPath},
-		{"meshsubstation", "-scale", "NaN", "-out", outPath},
+		{"gen", "mesh", "substation"},
+		{"gen", "mesh", "substation", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "substation", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "substation", "-finish", "neon", "-out", outPath},
+		{"gen", "mesh", "substation", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "substation", "-scale", "-2", "-out", outPath},
+		{"gen", "mesh", "substation", "-scale", "NaN", "-out", outPath},
 	}
 
 	for _, args := range cases {

@@ -161,7 +161,7 @@ func TestMeshBoathouseCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshboathouse",
+		"gen", "mesh", "boathouse",
 		"-style", "nordic",
 		"-width", "6.2",
 		"-depth", "8.8",
@@ -179,7 +179,7 @@ func TestMeshBoathouseCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshboathouse" || doc.Output != outNordic ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outNordic ||
 		doc.Style != "nordic" || !doc.Lit || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -201,7 +201,7 @@ func TestMeshBoathouseCLIOperations(t *testing.T) {
 	outText := filepath.Join(dir, "lakeside.glb")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"meshboathouse", "-o", outText}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "boathouse", "-o", outText}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("meshboathouse text exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "style=lakeside") {
@@ -213,13 +213,13 @@ func TestMeshBoathouseCLIOperations(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"meshboathouse", "-style", "lakeside"}},
-		{"bad_style", []string{"meshboathouse", "-o", filepath.Join(dir, "bad.glb"), "-style", "floating"}},
-		{"bad_width", []string{"meshboathouse", "-o", filepath.Join(dir, "bad.glb"), "-width", "1.0"}},
-		{"bad_depth", []string{"meshboathouse", "-o", filepath.Join(dir, "bad.glb"), "-depth", "99.0"}},
-		{"bad_height", []string{"meshboathouse", "-o", filepath.Join(dir, "bad.glb"), "-height", "0.5"}},
-		{"bad_piling", []string{"meshboathouse", "-o", filepath.Join(dir, "bad.glb"), "-piling-height", "10.0"}},
-		{"positional_arg", []string{"meshboathouse", "-o", filepath.Join(dir, "bad.glb"), "extra"}},
+		{"missing_out", []string{"gen", "mesh", "boathouse", "-style", "lakeside"}},
+		{"bad_style", []string{"gen", "mesh", "boathouse", "-o", filepath.Join(dir, "bad.glb"), "-style", "floating"}},
+		{"bad_width", []string{"gen", "mesh", "boathouse", "-o", filepath.Join(dir, "bad.glb"), "-width", "1.0"}},
+		{"bad_depth", []string{"gen", "mesh", "boathouse", "-o", filepath.Join(dir, "bad.glb"), "-depth", "99.0"}},
+		{"bad_height", []string{"gen", "mesh", "boathouse", "-o", filepath.Join(dir, "bad.glb"), "-height", "0.5"}},
+		{"bad_piling", []string{"gen", "mesh", "boathouse", "-o", filepath.Join(dir, "bad.glb"), "-piling-height", "10.0"}},
+		{"positional_arg", []string{"gen", "mesh", "boathouse", "-o", filepath.Join(dir, "bad.glb"), "extra"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			stdout.Reset()

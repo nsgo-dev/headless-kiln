@@ -21,7 +21,7 @@ func TestTexQuiltAllStylesAndPBRMaps(t *testing.T) {
 			prefix := filepath.Join(dir, "quilt_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texquilt",
+				"gen", "tex", "quilt",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -38,7 +38,7 @@ func TestTexQuiltAllStylesAndPBRMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texquilt" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Style != style || doc.Size != 64 || doc.Repeat != 4 || doc.Seed != 101 {
@@ -170,7 +170,7 @@ func TestTexQuiltDeterminismAndParameters(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texquilt",
+		"gen", "tex", "quilt",
 		"-out", outDir,
 		"-style", "diamond",
 		"-size", "48",
@@ -194,7 +194,7 @@ func TestTexQuiltDeterminismAndParameters(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texquilt",
+		"gen", "tex", "quilt",
 		"-out", hexPrefix,
 		"-style", "channel",
 		"-size", "48",
@@ -229,17 +229,17 @@ func TestTexQuiltCLIValidationErrors(t *testing.T) {
 	outPrefix := filepath.Join(dir, "bad")
 
 	cases := [][]string{
-		{"texquilt"},
-		{"texquilt", "extra-positional", "-out", outPrefix},
-		{"texquilt", "-out", outPrefix, "-style", "unknown"},
-		{"texquilt", "-out", outPrefix, "-size", "8"},
-		{"texquilt", "-out", outPrefix, "-size", "8192"},
-		{"texquilt", "-out", outPrefix, "-repeat", "0"},
-		{"texquilt", "-out", outPrefix, "-repeat", "64"},
-		{"texquilt", "-out", outPrefix, "-wear", "-0.1"},
-		{"texquilt", "-out", outPrefix, "-wear", "1.5"},
-		{"texquilt", "-out", outPrefix, "-tint", "not-a-color"},
-		{"texquilt", "-out", outPrefix, "-tint", "#12345"},
+		{"gen", "tex", "quilt"},
+		{"gen", "tex", "quilt", "extra-positional", "-out", outPrefix},
+		{"gen", "tex", "quilt", "-out", outPrefix, "-style", "unknown"},
+		{"gen", "tex", "quilt", "-out", outPrefix, "-size", "8"},
+		{"gen", "tex", "quilt", "-out", outPrefix, "-size", "8192"},
+		{"gen", "tex", "quilt", "-out", outPrefix, "-repeat", "0"},
+		{"gen", "tex", "quilt", "-out", outPrefix, "-repeat", "64"},
+		{"gen", "tex", "quilt", "-out", outPrefix, "-wear", "-0.1"},
+		{"gen", "tex", "quilt", "-out", outPrefix, "-wear", "1.5"},
+		{"gen", "tex", "quilt", "-out", outPrefix, "-tint", "not-a-color"},
+		{"gen", "tex", "quilt", "-out", outPrefix, "-tint", "#12345"},
 	}
 
 	for _, args := range cases {

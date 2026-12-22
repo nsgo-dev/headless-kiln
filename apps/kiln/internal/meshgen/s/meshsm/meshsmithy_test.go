@@ -21,7 +21,7 @@ func TestMeshSmithyAllStylesJSON(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshsmithy",
+				"gen", "mesh", "smithy",
 				"-o", outPath,
 				"-style", style,
 				"-width", "3.4",
@@ -39,7 +39,7 @@ func TestMeshSmithyAllStylesJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshsmithy" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != style || !doc.Lit || !doc.HasEmissive || doc.Seed != 7 {
@@ -81,7 +81,7 @@ func TestMeshSmithyLitToggleAndTextOutput(t *testing.T) {
 	outPath := filepath.Join(dir, "unlit.glb")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshsmithy",
+		"gen", "mesh", "smithy",
 		"-o", outPath,
 		"-style", "village",
 		"-lit=false",
@@ -131,9 +131,9 @@ func TestMeshSmithyDeterminismAndValidity(t *testing.T) {
 	outB := filepath.Join(dir, "b.glb")
 	outC := filepath.Join(dir, "c.glb")
 
-	argsA := []string{"meshsmithy", "-o", outA, "-style", "village", "-seed", "42", "-json"}
-	argsB := []string{"meshsmithy", "-o", outB, "-style", "village", "-seed", "42", "-json"}
-	argsC := []string{"meshsmithy", "-o", outC, "-style", "village", "-seed", "99", "-json"}
+	argsA := []string{"gen", "mesh", "smithy", "-o", outA, "-style", "village", "-seed", "42", "-json"}
+	argsB := []string{"gen", "mesh", "smithy", "-o", outB, "-style", "village", "-seed", "42", "-json"}
+	argsC := []string{"gen", "mesh", "smithy", "-o", outC, "-style", "village", "-seed", "99", "-json"}
 
 	for _, args := range [][]string{argsA, argsB, argsC} {
 		var outBuf, errBuf bytes.Buffer
@@ -210,13 +210,13 @@ func TestMeshSmithyValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"meshsmithy"}},
-		{"bad_ext", []string{"meshsmithy", "-o", filepath.Join(dir, "out.obj")}},
-		{"bad_style", []string{"meshsmithy", "-o", validOut, "-style", "elven"}},
-		{"bad_width", []string{"meshsmithy", "-o", validOut, "-width", "0"}},
-		{"bad_depth", []string{"meshsmithy", "-o", validOut, "-depth", "-1"}},
-		{"bad_height", []string{"meshsmithy", "-o", validOut, "-height", "0"}},
-		{"extra_arg", []string{"meshsmithy", "-o", validOut, "extra"}},
+		{"missing_out", []string{"gen", "mesh", "smithy"}},
+		{"bad_ext", []string{"gen", "mesh", "smithy", "-o", filepath.Join(dir, "out.obj")}},
+		{"bad_style", []string{"gen", "mesh", "smithy", "-o", validOut, "-style", "elven"}},
+		{"bad_width", []string{"gen", "mesh", "smithy", "-o", validOut, "-width", "0"}},
+		{"bad_depth", []string{"gen", "mesh", "smithy", "-o", validOut, "-depth", "-1"}},
+		{"bad_height", []string{"gen", "mesh", "smithy", "-o", validOut, "-height", "0"}},
+		{"extra_arg", []string{"gen", "mesh", "smithy", "-o", validOut, "extra"}},
 	}
 
 	for _, tc := range cases {

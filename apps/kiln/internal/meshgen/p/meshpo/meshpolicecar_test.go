@@ -19,7 +19,7 @@ func TestMeshPolicecarCLIOperations(t *testing.T) {
 	// JSON run for classic black-and-white patrol cruiser.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshpolicecar",
+		"gen", "mesh", "policecar",
 		"-preset", "cruiser",
 		"-length", "5.20",
 		"-width", "1.98",
@@ -45,7 +45,7 @@ func TestMeshPolicecarCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshpolicecar" || doc.Output != outCruiser ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCruiser ||
 		doc.Preset != "cruiser" || doc.Segments != 24 || !doc.PushBar || doc.Antennas != 2 ||
 		doc.Submeshes != 8 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -71,7 +71,7 @@ func TestMeshPolicecarCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshpolicecar",
+		"gen", "mesh", "policecar",
 		"-preset", "spinner",
 		"-push-bar=false",
 		"-antennas", "1",
@@ -89,17 +89,17 @@ func TestMeshPolicecarCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshpolicecar"},
-		{"meshpolicecar", "extra.glb", "-o", outPath},
-		{"meshpolicecar", "-preset", "tank", "-o", outPath},
-		{"meshpolicecar", "-length", "-1", "-o", outPath},
-		{"meshpolicecar", "-width", "-0.5", "-o", outPath},
-		{"meshpolicecar", "-height", "-2", "-o", outPath},
-		{"meshpolicecar", "-wheel-radius", "-0.1", "-o", outPath},
-		{"meshpolicecar", "-antennas", "-1", "-o", outPath},
-		{"meshpolicecar", "-antennas", "7", "-o", outPath},
-		{"meshpolicecar", "-segments", "7", "-o", outPath},
-		{"meshpolicecar", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "policecar"},
+		{"gen", "mesh", "policecar", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "policecar", "-preset", "tank", "-o", outPath},
+		{"gen", "mesh", "policecar", "-length", "-1", "-o", outPath},
+		{"gen", "mesh", "policecar", "-width", "-0.5", "-o", outPath},
+		{"gen", "mesh", "policecar", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "policecar", "-wheel-radius", "-0.1", "-o", outPath},
+		{"gen", "mesh", "policecar", "-antennas", "-1", "-o", outPath},
+		{"gen", "mesh", "policecar", "-antennas", "7", "-o", outPath},
+		{"gen", "mesh", "policecar", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "policecar", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -111,7 +111,7 @@ func TestMeshPolicecarCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshpolicecar", "-primary-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "policecar", "-primary-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad primary-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

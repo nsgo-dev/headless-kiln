@@ -159,7 +159,7 @@ func TestMeshTotemDeterminism(t *testing.T) {
 	run := func(out string, seed string) []byte {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshtotem",
+			"gen", "mesh", "totem",
 			"-style", "cedar",
 			"-width", "0.9",
 			"-depth", "0.9",
@@ -195,7 +195,7 @@ func TestMeshTotemCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshtotem",
+		"gen", "mesh", "totem",
 		"-style", "cedar",
 		"-width", "0.85",
 		"-depth", "0.85",
@@ -213,7 +213,7 @@ func TestMeshTotemCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshtotem" || doc.Output != outCedar ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCedar ||
 		doc.Style != "cedar" || doc.Tiers != 3 || !doc.Wings ||
 		doc.Submeshes < 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -240,7 +240,7 @@ func TestMeshTotemCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshtotem",
+			"gen", "mesh", "totem",
 			"-style", st,
 			"-tiers", "4",
 			"-o", outPath,
@@ -258,14 +258,14 @@ func TestMeshTotemCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshtotem"},
-		{"meshtotem", "extra.glb", "-o", outPath},
-		{"meshtotem", "-style", "unknown", "-o", outPath},
-		{"meshtotem", "-width", "0", "-o", outPath},
-		{"meshtotem", "-depth", "-0.5", "-o", outPath},
-		{"meshtotem", "-height", "0", "-o", outPath},
-		{"meshtotem", "-tiers", "1", "-o", outPath},
-		{"meshtotem", "-tiers", "6", "-o", outPath},
+		{"gen", "mesh", "totem"},
+		{"gen", "mesh", "totem", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "totem", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "totem", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "totem", "-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "totem", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "totem", "-tiers", "1", "-o", outPath},
+		{"gen", "mesh", "totem", "-tiers", "6", "-o", outPath},
 	}
 
 	for _, args := range cases {

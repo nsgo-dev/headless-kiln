@@ -19,7 +19,7 @@ func TestMeshFenceCLIOperations(t *testing.T) {
 	// End-to-end JSON run with multi-bay segments and custom colors.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshfence",
+		"gen", "mesh", "fence",
 		"-style", "iron",
 		"-length", "2.5",
 		"-height", "1.6",
@@ -37,7 +37,7 @@ func TestMeshFenceCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshfence" || doc.Output != outIron ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outIron ||
 		doc.Style != "iron" || doc.Segments != 3 || doc.Submeshes != 2 ||
 		math.Abs(doc.TotalLength-7.5) > 1e-9 || math.Abs(doc.BoundsMin[1]) > 1e-5 ||
 		math.Abs(doc.BoundsMax[1]-1.6) > 1e-4 || doc.Vertices == 0 || doc.Triangles == 0 {
@@ -61,7 +61,7 @@ func TestMeshFenceCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshfence",
+		"gen", "mesh", "fence",
 		"-style", "barrier",
 		"-length", "3.0",
 		"-height", "1.1",
@@ -82,15 +82,15 @@ func TestMeshFenceCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshfence"},
-		{"meshfence", "extra.glb", "-o", outPath},
-		{"meshfence", "-style", "hedge", "-o", outPath},
-		{"meshfence", "-length", "0", "-o", outPath},
-		{"meshfence", "-height", "-1", "-o", outPath},
-		{"meshfence", "-segments", "0", "-o", outPath},
-		{"meshfence", "-segments", "33", "-o", outPath},
-		{"meshfence", "-pickets", "1", "-o", outPath},
-		{"meshfence", "-pickets", "65", "-o", outPath},
+		{"gen", "mesh", "fence"},
+		{"gen", "mesh", "fence", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "fence", "-style", "hedge", "-o", outPath},
+		{"gen", "mesh", "fence", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "fence", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "fence", "-segments", "0", "-o", outPath},
+		{"gen", "mesh", "fence", "-segments", "33", "-o", outPath},
+		{"gen", "mesh", "fence", "-pickets", "1", "-o", outPath},
+		{"gen", "mesh", "fence", "-pickets", "65", "-o", outPath},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer
@@ -101,7 +101,7 @@ func TestMeshFenceCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshfence", "-color", "bad", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "fence", "-color", "bad", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad color exit %d, want ExitFailed (stderr=%s)", code, stderr.String())
 	}
 }

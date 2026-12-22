@@ -18,7 +18,7 @@ func TestMeshCourthouseCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshcourthouse",
+		"gen", "mesh", "courthouse",
 		"-preset", "classical",
 		"-length", "26",
 		"-width", "18",
@@ -43,7 +43,7 @@ func TestMeshCourthouseCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshcourthouse" || doc.Output != outClassical ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outClassical ||
 		doc.Preset != "classical" || doc.Columns != 6 || doc.Steps != 8 ||
 		doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -69,7 +69,7 @@ func TestMeshCourthouseCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshcourthouse",
+		"gen", "mesh", "courthouse",
 		"-preset", "courtroom",
 		"-length", "18",
 		"-width", "14",
@@ -88,19 +88,19 @@ func TestMeshCourthouseCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcourthouse"},
-		{"meshcourthouse", "extra.glb", "-o", outPath},
-		{"meshcourthouse", "-preset", "unknown", "-o", outPath},
-		{"meshcourthouse", "-length", "0", "-o", outPath},
-		{"meshcourthouse", "-width", "-2", "-o", outPath},
-		{"meshcourthouse", "-height", "0", "-o", outPath},
-		{"meshcourthouse", "-tower-height", "-1", "-o", outPath},
-		{"meshcourthouse", "-columns", "1", "-o", outPath},
-		{"meshcourthouse", "-columns", "13", "-o", outPath},
-		{"meshcourthouse", "-steps", "0", "-o", outPath},
-		{"meshcourthouse", "-steps", "17", "-o", outPath},
-		{"meshcourthouse", "-segments", "7", "-o", outPath},
-		{"meshcourthouse", "-segments", "49", "-o", outPath},
+		{"gen", "mesh", "courthouse"},
+		{"gen", "mesh", "courthouse", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "courthouse", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "courthouse", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "courthouse", "-width", "-2", "-o", outPath},
+		{"gen", "mesh", "courthouse", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "courthouse", "-tower-height", "-1", "-o", outPath},
+		{"gen", "mesh", "courthouse", "-columns", "1", "-o", outPath},
+		{"gen", "mesh", "courthouse", "-columns", "13", "-o", outPath},
+		{"gen", "mesh", "courthouse", "-steps", "0", "-o", outPath},
+		{"gen", "mesh", "courthouse", "-steps", "17", "-o", outPath},
+		{"gen", "mesh", "courthouse", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "courthouse", "-segments", "49", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -111,7 +111,7 @@ func TestMeshCourthouseCLIUsageErrors(t *testing.T) {
 	}
 
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshcourthouse", "-stone-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "courthouse", "-stone-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad stone-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

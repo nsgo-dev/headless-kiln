@@ -19,7 +19,7 @@ func TestMeshDrumkitCLIOperations(t *testing.T) {
 	// JSON run for 5-piece rock acoustic drum kit.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshdrumkit",
+		"gen", "mesh", "drumkit",
 		"-preset", "rock",
 		"-scale", "1.0",
 		"-bass-radius", "0.28",
@@ -43,7 +43,7 @@ func TestMeshDrumkitCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshdrumkit" || doc.Output != outRock ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outRock ||
 		doc.Preset != "rock" || doc.Toms != 3 || doc.Cymbals != 3 || !doc.Throne ||
 		doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -69,7 +69,7 @@ func TestMeshDrumkitCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshdrumkit",
+		"gen", "mesh", "drumkit",
 		"-preset", "taiko",
 		"-throne=false",
 		"-o", outTaiko,
@@ -88,16 +88,16 @@ func TestMeshDrumkitCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshdrumkit"},
-		{"meshdrumkit", "extra.glb", "-o", outPath},
-		{"meshdrumkit", "-preset", "symphony", "-o", outPath},
-		{"meshdrumkit", "-scale", "0", "-o", outPath},
-		{"meshdrumkit", "-scale", "-1", "-o", outPath},
-		{"meshdrumkit", "-bass-radius", "-0.1", "-o", outPath},
-		{"meshdrumkit", "-toms", "9", "-o", outPath},
-		{"meshdrumkit", "-cymbals", "9", "-o", outPath},
-		{"meshdrumkit", "-segments", "7", "-o", outPath},
-		{"meshdrumkit", "-segments", "49", "-o", outPath},
+		{"gen", "mesh", "drumkit"},
+		{"gen", "mesh", "drumkit", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "drumkit", "-preset", "symphony", "-o", outPath},
+		{"gen", "mesh", "drumkit", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "drumkit", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "drumkit", "-bass-radius", "-0.1", "-o", outPath},
+		{"gen", "mesh", "drumkit", "-toms", "9", "-o", outPath},
+		{"gen", "mesh", "drumkit", "-cymbals", "9", "-o", outPath},
+		{"gen", "mesh", "drumkit", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "drumkit", "-segments", "49", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -109,7 +109,7 @@ func TestMeshDrumkitCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshdrumkit", "-shell-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "drumkit", "-shell-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad shell-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

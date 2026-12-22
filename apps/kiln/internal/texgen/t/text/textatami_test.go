@@ -41,7 +41,7 @@ func TestTexTatamiCLIJSONAndAllStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "tatami_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"textatami",
+				"gen", "tex", "tatami",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -78,7 +78,7 @@ func TestTexTatamiCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "textatami" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Size != 64 || doc.Style != style || doc.Repeat != 1 || doc.Tint != "fresh" || doc.Seed != 101 {
@@ -239,7 +239,7 @@ func TestTexTatamiOutputPathModesAndTextOutput(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"textatami",
+		"gen", "tex", "tatami",
 		"-out", outDir,
 		"-style", "dojo",
 		"-size", "32",
@@ -264,7 +264,7 @@ func TestTexTatamiOutputPathModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"textatami",
+		"gen", "tex", "tatami",
 		"-out", pngPath,
 		"-size", "32",
 		"-repeat", "1",
@@ -286,16 +286,16 @@ func TestTexTatamiCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"textatami", "-json"}, ExitUsage},
-		{"positional-arg", []string{"textatami", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"textatami", "-out", out, "-style", "bamboo", "-json"}, ExitUsage},
-		{"bad-tint", []string{"textatami", "-out", out, "-tint", "purple", "-json"}, ExitUsage},
-		{"small-size", []string{"textatami", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"textatami", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"small-repeat", []string{"textatami", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"textatami", "-out", out, "-repeat", "32", "-json"}, ExitUsage},
-		{"negative-wear", []string{"textatami", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"textatami", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "tatami", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "tatami", "-out", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "tatami", "-out", out, "-style", "bamboo", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "tatami", "-out", out, "-tint", "purple", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "tatami", "-out", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "tatami", "-out", out, "-size", "8192", "-json"}, ExitUsage},
+		{"small-repeat", []string{"gen", "tex", "tatami", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "tatami", "-out", out, "-repeat", "32", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "tatami", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "tatami", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -313,7 +313,7 @@ func TestTexTatamiCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "textatami" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

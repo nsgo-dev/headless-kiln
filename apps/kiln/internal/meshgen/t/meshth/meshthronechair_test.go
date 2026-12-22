@@ -205,7 +205,7 @@ func TestMeshThroneChairCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshthronechair",
+		"gen", "mesh", "thronechair",
 		"-style", "iron",
 		"-width", "2.90",
 		"-depth", "2.60",
@@ -222,7 +222,7 @@ func TestMeshThroneChairCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshthronechair" || doc.Output != outIron ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outIron ||
 		doc.Style != "iron" || !doc.Dais ||
 		doc.Submeshes != 7 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected json doc: %+v", doc)
@@ -245,7 +245,7 @@ func TestMeshThroneChairCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshthronechair",
+		"gen", "mesh", "thronechair",
 		"-style", "royal",
 		"-dais=false",
 		"-o", outRoyal,
@@ -264,13 +264,13 @@ func TestMeshThroneChairCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshthronechair"},
-		{"meshthronechair", "-o", outPath, "extra"},
-		{"meshthronechair", "-o", outPath, "-style", "elven"},
-		{"meshthronechair", "-o", outPath, "-width", "-1"},
-		{"meshthronechair", "-o", outPath, "-width", "0.05"},
-		{"meshthronechair", "-o", outPath, "-depth", "99"},
-		{"meshthronechair", "-o", outPath, "-height", "0.05"},
+		{"gen", "mesh", "thronechair"},
+		{"gen", "mesh", "thronechair", "-o", outPath, "extra"},
+		{"gen", "mesh", "thronechair", "-o", outPath, "-style", "elven"},
+		{"gen", "mesh", "thronechair", "-o", outPath, "-width", "-1"},
+		{"gen", "mesh", "thronechair", "-o", outPath, "-width", "0.05"},
+		{"gen", "mesh", "thronechair", "-o", outPath, "-depth", "99"},
+		{"gen", "mesh", "thronechair", "-o", outPath, "-height", "0.05"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer

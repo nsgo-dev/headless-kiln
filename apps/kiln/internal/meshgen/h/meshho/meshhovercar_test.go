@@ -22,7 +22,7 @@ func TestMeshHoverCarAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshhovercar",
+				"gen", "mesh", "hovercar",
 				"-o", outPath,
 				"-style", style,
 				"-seed", "7",
@@ -36,7 +36,7 @@ func TestMeshHoverCarAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshhovercar" || doc.Style != style || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Style != style || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 6 {
@@ -103,7 +103,7 @@ func TestMeshHoverCarCustomDimsAndHover(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshhovercar",
+		"gen", "mesh", "hovercar",
 		"-o", outPath,
 		"-style", "sedan",
 		"-width", "2.4",
@@ -170,18 +170,18 @@ func TestMeshHoverCarUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshhovercar"},
-		{"meshhovercar", "extra.glb", "-o", outPath},
-		{"meshhovercar", "-style", "unknown", "-o", outPath},
-		{"meshhovercar", "-width", "-1", "-o", outPath},
-		{"meshhovercar", "-width", "0.5", "-o", outPath},
-		{"meshhovercar", "-width", "7.0", "-o", outPath},
-		{"meshhovercar", "-depth", "1.0", "-o", outPath},
-		{"meshhovercar", "-depth", "15.0", "-o", outPath},
-		{"meshhovercar", "-height", "0.2", "-o", outPath},
-		{"meshhovercar", "-height", "6.0", "-o", outPath},
-		{"meshhovercar", "-hover", "-0.1", "-o", outPath},
-		{"meshhovercar", "-hover", "3.0", "-o", outPath},
+		{"gen", "mesh", "hovercar"},
+		{"gen", "mesh", "hovercar", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "hovercar", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "hovercar", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "hovercar", "-width", "0.5", "-o", outPath},
+		{"gen", "mesh", "hovercar", "-width", "7.0", "-o", outPath},
+		{"gen", "mesh", "hovercar", "-depth", "1.0", "-o", outPath},
+		{"gen", "mesh", "hovercar", "-depth", "15.0", "-o", outPath},
+		{"gen", "mesh", "hovercar", "-height", "0.2", "-o", outPath},
+		{"gen", "mesh", "hovercar", "-height", "6.0", "-o", outPath},
+		{"gen", "mesh", "hovercar", "-hover", "-0.1", "-o", outPath},
+		{"gen", "mesh", "hovercar", "-hover", "3.0", "-o", outPath},
 	}
 
 	for _, args := range cases {

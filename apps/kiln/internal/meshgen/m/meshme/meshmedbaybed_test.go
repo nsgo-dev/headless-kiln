@@ -273,7 +273,7 @@ func TestMeshMedbayBedCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshmedbaybed",
+		"gen", "mesh", "medbaybed",
 		"-style", "biobed",
 		"-length", "2.25",
 		"-width", "1.02",
@@ -294,7 +294,7 @@ func TestMeshMedbayBedCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshmedbaybed" || doc.Output != outBiobed ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outBiobed ||
 		doc.Style != "biobed" || doc.Length != 2.25 || doc.Width != 1.02 ||
 		doc.Height != 0.82 || doc.Incline != 25 || !doc.Rails || !doc.IV || !doc.Lit ||
 		doc.Material != "titanium" || doc.Seed != 19 ||
@@ -319,7 +319,7 @@ func TestMeshMedbayBedCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshmedbaybed",
+		"gen", "mesh", "medbaybed",
 		"-style", "field",
 		"-incline", "12",
 		"-rails=false",
@@ -336,18 +336,18 @@ func TestMeshMedbayBedCLIOperations(t *testing.T) {
 
 	// Usage validation errors.
 	badCases := [][]string{
-		{"meshmedbaybed"},
-		{"meshmedbaybed", "-out", filepath.Join(dir, "x.glb"), "extra"},
-		{"meshmedbaybed", "-out", filepath.Join(dir, "x.glb"), "-style", "unknown"},
-		{"meshmedbaybed", "-out", filepath.Join(dir, "x.glb"), "-length", "0.5"},
-		{"meshmedbaybed", "-out", filepath.Join(dir, "x.glb"), "-length", "5.0"},
-		{"meshmedbaybed", "-out", filepath.Join(dir, "x.glb"), "-width", "0.2"},
-		{"meshmedbaybed", "-out", filepath.Join(dir, "x.glb"), "-width", "3.0"},
-		{"meshmedbaybed", "-out", filepath.Join(dir, "x.glb"), "-height", "0.1"},
-		{"meshmedbaybed", "-out", filepath.Join(dir, "x.glb"), "-height", "2.5"},
-		{"meshmedbaybed", "-out", filepath.Join(dir, "x.glb"), "-incline", "-5"},
-		{"meshmedbaybed", "-out", filepath.Join(dir, "x.glb"), "-incline", "75"},
-		{"meshmedbaybed", "-out", filepath.Join(dir, "x.glb"), "-material", "wood"},
+		{"gen", "mesh", "medbaybed"},
+		{"gen", "mesh", "medbaybed", "-out", filepath.Join(dir, "x.glb"), "extra"},
+		{"gen", "mesh", "medbaybed", "-out", filepath.Join(dir, "x.glb"), "-style", "unknown"},
+		{"gen", "mesh", "medbaybed", "-out", filepath.Join(dir, "x.glb"), "-length", "0.5"},
+		{"gen", "mesh", "medbaybed", "-out", filepath.Join(dir, "x.glb"), "-length", "5.0"},
+		{"gen", "mesh", "medbaybed", "-out", filepath.Join(dir, "x.glb"), "-width", "0.2"},
+		{"gen", "mesh", "medbaybed", "-out", filepath.Join(dir, "x.glb"), "-width", "3.0"},
+		{"gen", "mesh", "medbaybed", "-out", filepath.Join(dir, "x.glb"), "-height", "0.1"},
+		{"gen", "mesh", "medbaybed", "-out", filepath.Join(dir, "x.glb"), "-height", "2.5"},
+		{"gen", "mesh", "medbaybed", "-out", filepath.Join(dir, "x.glb"), "-incline", "-5"},
+		{"gen", "mesh", "medbaybed", "-out", filepath.Join(dir, "x.glb"), "-incline", "75"},
+		{"gen", "mesh", "medbaybed", "-out", filepath.Join(dir, "x.glb"), "-material", "wood"},
 	}
 	for _, args := range badCases {
 		stdout.Reset()

@@ -31,7 +31,7 @@ func TestMeshSprinklerHeadStylesAndValidity(t *testing.T) {
 			out := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshsprinklerhead",
+				"gen", "mesh", "sprinklerhead",
 				"-style", tc.name,
 				"-seed", "7",
 				"-json",
@@ -45,7 +45,7 @@ func TestMeshSprinklerHeadStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshsprinklerhead" || doc.Output != out || doc.Style != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != out || doc.Style != tc.name {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.Cage != tc.wantCage || doc.Pipe != tc.wantPipe || doc.Material != tc.wantMat {
@@ -137,7 +137,7 @@ func TestMeshSprinklerHeadDeterminismAndOptions(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshsprinklerhead",
+			"gen", "mesh", "sprinklerhead",
 			"-style", "pendent",
 			"-width", "0.30",
 			"-depth", "0.26",
@@ -220,15 +220,15 @@ func TestMeshSprinklerHeadUsageErrors(t *testing.T) {
 	out := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshsprinklerhead"},
-		{"meshsprinklerhead", "extra.glb", "-out", out},
-		{"meshsprinklerhead", "-style", "unknown", "-out", out},
-		{"meshsprinklerhead", "-material", "wood", "-out", out},
-		{"meshsprinklerhead", "-width", "0.01", "-out", out},
-		{"meshsprinklerhead", "-width", "10.0", "-out", out},
-		{"meshsprinklerhead", "-depth", "-0.2", "-out", out},
-		{"meshsprinklerhead", "-height", "0.01", "-out", out},
-		{"meshsprinklerhead", "-height", "9.5", "-out", out},
+		{"gen", "mesh", "sprinklerhead"},
+		{"gen", "mesh", "sprinklerhead", "extra.glb", "-out", out},
+		{"gen", "mesh", "sprinklerhead", "-style", "unknown", "-out", out},
+		{"gen", "mesh", "sprinklerhead", "-material", "wood", "-out", out},
+		{"gen", "mesh", "sprinklerhead", "-width", "0.01", "-out", out},
+		{"gen", "mesh", "sprinklerhead", "-width", "10.0", "-out", out},
+		{"gen", "mesh", "sprinklerhead", "-depth", "-0.2", "-out", out},
+		{"gen", "mesh", "sprinklerhead", "-height", "0.01", "-out", out},
+		{"gen", "mesh", "sprinklerhead", "-height", "9.5", "-out", out},
 	}
 
 	for _, args := range cases {

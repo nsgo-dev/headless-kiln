@@ -18,7 +18,7 @@ func TestMeshTrackCLIOperations(t *testing.T) {
 	// JSON curved railroad run with custom colors and dimensions.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshtrack",
+		"gen", "mesh", "track",
 		"-style", "railroad",
 		"-length", "8.0",
 		"-curve", "45",
@@ -35,7 +35,7 @@ func TestMeshTrackCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshtrack" || doc.Output != outRailroad ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outRailroad ||
 		doc.Style != "railroad" || doc.Length != 8.0 || doc.Curve != 45.0 ||
 		!doc.Ballast || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -58,7 +58,7 @@ func TestMeshTrackCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshtrack",
+		"gen", "mesh", "track",
 		"-style", "minecart",
 		"-o", outMinecart,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -76,7 +76,7 @@ func TestMeshTrackCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshtrack",
+		"gen", "mesh", "track",
 		"-style", "monorail",
 		"-glow=false",
 		"-json",
@@ -97,7 +97,7 @@ func TestMeshTrackCLIOperations(t *testing.T) {
 		out := filepath.Join(dir, st+".glb")
 		stdout.Reset()
 		stderr.Reset()
-		if code := Run([]string{"meshtrack", "-style", st, "-json", "-o", out}, nil, &stdout, &stderr); code != ExitOK {
+		if code := Run([]string{"gen", "mesh", "track", "-style", st, "-json", "-o", out}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("meshtrack %s exit %d, stderr=%s", st, code, stderr.String())
 		}
 		var stDoc mtrkResult
@@ -118,12 +118,12 @@ func TestMeshTrackCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -o", []string{"meshtrack", "-style", "railroad"}},
-		{"positional arg", []string{"meshtrack", "extra", "-o", out}},
-		{"invalid style", []string{"meshtrack", "-style", "maglev", "-o", out}},
-		{"invalid length", []string{"meshtrack", "-length", "0.2", "-o", out}},
-		{"invalid gauge", []string{"meshtrack", "-gauge", "0.1", "-o", out}},
-		{"invalid curve", []string{"meshtrack", "-curve", "120", "-o", out}},
+		{"missing -o", []string{"gen", "mesh", "track", "-style", "railroad"}},
+		{"positional arg", []string{"gen", "mesh", "track", "extra", "-o", out}},
+		{"invalid style", []string{"gen", "mesh", "track", "-style", "maglev", "-o", out}},
+		{"invalid length", []string{"gen", "mesh", "track", "-length", "0.2", "-o", out}},
+		{"invalid gauge", []string{"gen", "mesh", "track", "-gauge", "0.1", "-o", out}},
+		{"invalid curve", []string{"gen", "mesh", "track", "-curve", "120", "-o", out}},
 	}
 
 	for _, tc := range cases {

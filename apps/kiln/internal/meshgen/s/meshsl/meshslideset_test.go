@@ -206,7 +206,7 @@ func TestMeshSlideSetCLIOperations(t *testing.T) {
 	// JSON output run for poolside water slide.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshslideset",
+		"gen", "mesh", "slideset",
 		"-style", "water",
 		"-width", "1.9",
 		"-depth", "4.0",
@@ -224,7 +224,7 @@ func TestMeshSlideSetCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshslideset" || doc.Output != outWater ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outWater ||
 		doc.Style != "water" || doc.Steps != 8 || doc.Waves != 3 || doc.Seed != 11 ||
 		doc.Submeshes < 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -238,7 +238,7 @@ func TestMeshSlideSetCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshslideset",
+		"gen", "mesh", "slideset",
 		"-style", "classic",
 		"-steps", "6",
 		"-waves", "2",
@@ -256,16 +256,16 @@ func TestMeshSlideSetCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshslideset"},
-		{"meshslideset", "extra.glb", "-o", outPath},
-		{"meshslideset", "-style", "unknown", "-o", outPath},
-		{"meshslideset", "-width", "0", "-o", outPath},
-		{"meshslideset", "-depth", "-1", "-o", outPath},
-		{"meshslideset", "-height", "0", "-o", outPath},
-		{"meshslideset", "-steps", "2", "-o", outPath},
-		{"meshslideset", "-steps", "21", "-o", outPath},
-		{"meshslideset", "-waves", "0", "-o", outPath},
-		{"meshslideset", "-waves", "9", "-o", outPath},
+		{"gen", "mesh", "slideset"},
+		{"gen", "mesh", "slideset", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "slideset", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "slideset", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "slideset", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "slideset", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "slideset", "-steps", "2", "-o", outPath},
+		{"gen", "mesh", "slideset", "-steps", "21", "-o", outPath},
+		{"gen", "mesh", "slideset", "-waves", "0", "-o", outPath},
+		{"gen", "mesh", "slideset", "-waves", "9", "-o", outPath},
 	}
 
 	for _, args := range cases {

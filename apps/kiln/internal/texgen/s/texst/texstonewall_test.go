@@ -20,7 +20,7 @@ func TestTexStoneWallCLIAllPresetsAndMaps(t *testing.T) {
 			outDir := filepath.Join(t.TempDir(), preset)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texstonewall",
+				"gen", "tex", "stonewall",
 				"-out", outDir,
 				"-preset", preset,
 				"-size", "64",
@@ -58,7 +58,7 @@ func TestTexStoneWallCLIAllPresetsAndMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texstonewall" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Preset != preset || doc.Size != 64 || doc.Rows != 6 || doc.Seed != 101 {
@@ -116,7 +116,7 @@ func TestTexStoneWallCLIFilePrefixAndTextOutput(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texstonewall",
+		"gen", "tex", "stonewall",
 		"-out", outPNG,
 		"-preset", "ruin",
 		"-size", "48",
@@ -153,7 +153,7 @@ func TestTexStoneWallDeterminismAndSeedVariation(t *testing.T) {
 	runOnce := func(outDir string, seed string) map[string][]byte {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"texstonewall",
+			"gen", "tex", "stonewall",
 			"-out", outDir,
 			"-preset", "dungeon",
 			"-size", "48",
@@ -232,19 +232,19 @@ func TestTexStoneWallCLIValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing-out", []string{"texstonewall", "-json"}},
-		{"positional-arg", []string{"texstonewall", "-out", outDir, "extra", "-json"}},
-		{"bad-preset", []string{"texstonewall", "-out", outDir, "-preset", "marble", "-json"}},
-		{"size-too-small", []string{"texstonewall", "-out", outDir, "-size", "8", "-json"}},
-		{"size-too-large", []string{"texstonewall", "-out", outDir, "-size", "4096", "-json"}},
-		{"rows-too-small", []string{"texstonewall", "-out", outDir, "-rows", "1", "-json"}},
-		{"rows-too-large", []string{"texstonewall", "-out", outDir, "-rows", "64", "-json"}},
-		{"mortar-too-small", []string{"texstonewall", "-out", outDir, "-mortar", "0.001", "-json"}},
-		{"mortar-too-large", []string{"texstonewall", "-out", outDir, "-mortar", "0.5", "-json"}},
-		{"moss-negative", []string{"texstonewall", "-out", outDir, "-moss", "-0.1", "-json"}},
-		{"moss-over-one", []string{"texstonewall", "-out", outDir, "-moss", "1.5", "-json"}},
-		{"weathering-negative", []string{"texstonewall", "-out", outDir, "-weathering", "-0.2", "-json"}},
-		{"weathering-over-one", []string{"texstonewall", "-out", outDir, "-weathering", "1.2", "-json"}},
+		{"missing-out", []string{"gen", "tex", "stonewall", "-json"}},
+		{"positional-arg", []string{"gen", "tex", "stonewall", "-out", outDir, "extra", "-json"}},
+		{"bad-preset", []string{"gen", "tex", "stonewall", "-out", outDir, "-preset", "marble", "-json"}},
+		{"size-too-small", []string{"gen", "tex", "stonewall", "-out", outDir, "-size", "8", "-json"}},
+		{"size-too-large", []string{"gen", "tex", "stonewall", "-out", outDir, "-size", "4096", "-json"}},
+		{"rows-too-small", []string{"gen", "tex", "stonewall", "-out", outDir, "-rows", "1", "-json"}},
+		{"rows-too-large", []string{"gen", "tex", "stonewall", "-out", outDir, "-rows", "64", "-json"}},
+		{"mortar-too-small", []string{"gen", "tex", "stonewall", "-out", outDir, "-mortar", "0.001", "-json"}},
+		{"mortar-too-large", []string{"gen", "tex", "stonewall", "-out", outDir, "-mortar", "0.5", "-json"}},
+		{"moss-negative", []string{"gen", "tex", "stonewall", "-out", outDir, "-moss", "-0.1", "-json"}},
+		{"moss-over-one", []string{"gen", "tex", "stonewall", "-out", outDir, "-moss", "1.5", "-json"}},
+		{"weathering-negative", []string{"gen", "tex", "stonewall", "-out", outDir, "-weathering", "-0.2", "-json"}},
+		{"weathering-over-one", []string{"gen", "tex", "stonewall", "-out", outDir, "-weathering", "1.2", "-json"}},
 	}
 
 	for _, tc := range cases {
@@ -262,7 +262,7 @@ func TestTexStoneWallCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texstonewall" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

@@ -213,7 +213,7 @@ func TestMeshBoomMicCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshboommic",
+		"gen", "mesh", "boommic",
 		"-style", "soundcart",
 		"-width", "0.84",
 		"-depth", "0.64",
@@ -232,7 +232,7 @@ func TestMeshBoomMicCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshboommic" || doc.Output != outCart ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCart ||
 		doc.Style != "soundcart" || !doc.Lit || !doc.HasEmissive ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 8 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -246,7 +246,7 @@ func TestMeshBoomMicCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshboommic",
+		"gen", "mesh", "boommic",
 		"-style", "field",
 		"-lit=false",
 		"-o", outField,
@@ -263,16 +263,16 @@ func TestMeshBoomMicCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshboommic"},
-		{"meshboommic", "extra.glb", "-o", outPath},
-		{"meshboommic", "-style", "unknown", "-o", outPath},
-		{"meshboommic", "-width", "0", "-o", outPath},
-		{"meshboommic", "-width", "-1", "-o", outPath},
-		{"meshboommic", "-depth", "99", "-o", outPath},
-		{"meshboommic", "-height", "0.05", "-o", outPath},
-		{"meshboommic", "-reach", "0.1", "-o", outPath},
-		{"meshboommic", "-angle", "90", "-o", outPath},
-		{"meshboommic", "-angle", "-60", "-o", outPath},
+		{"gen", "mesh", "boommic"},
+		{"gen", "mesh", "boommic", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "boommic", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "boommic", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "boommic", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "boommic", "-depth", "99", "-o", outPath},
+		{"gen", "mesh", "boommic", "-height", "0.05", "-o", outPath},
+		{"gen", "mesh", "boommic", "-reach", "0.1", "-o", outPath},
+		{"gen", "mesh", "boommic", "-angle", "90", "-o", outPath},
+		{"gen", "mesh", "boommic", "-angle", "-60", "-o", outPath},
 	}
 
 	for _, args := range cases {

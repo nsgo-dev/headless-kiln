@@ -187,7 +187,7 @@ func TestMeshBathyscapheCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshbathyscaphe",
+		"gen", "mesh", "bathyscaphe",
 		"-preset", "research",
 		"-scale", "1.25",
 		"-arms=true",
@@ -205,7 +205,7 @@ func TestMeshBathyscapheCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshbathyscaphe" || doc.Output != outJSON ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outJSON ||
 		doc.Preset != "research" || doc.Color != "orange" || doc.Seed != 99 ||
 		doc.Submeshes != 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -231,7 +231,7 @@ func TestMeshBathyscapheCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshbathyscaphe",
+		"gen", "mesh", "bathyscaphe",
 		"-preset", "scifi",
 		"-out", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -247,13 +247,13 @@ func TestMeshBathyscapheCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshbathyscaphe"},
-		{"meshbathyscaphe", "extra.glb", "-out", outPath},
-		{"meshbathyscaphe", "-preset", "unknown", "-out", outPath},
-		{"meshbathyscaphe", "-scale", "0", "-out", outPath},
-		{"meshbathyscaphe", "-scale", "-2", "-out", outPath},
-		{"meshbathyscaphe", "-scale", "101", "-out", outPath},
-		{"meshbathyscaphe", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "bathyscaphe"},
+		{"gen", "mesh", "bathyscaphe", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "bathyscaphe", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "bathyscaphe", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "bathyscaphe", "-scale", "-2", "-out", outPath},
+		{"gen", "mesh", "bathyscaphe", "-scale", "101", "-out", outPath},
+		{"gen", "mesh", "bathyscaphe", "-color", "purple", "-out", outPath},
 	}
 
 	for _, args := range cases {

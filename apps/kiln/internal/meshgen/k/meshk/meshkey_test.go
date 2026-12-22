@@ -18,7 +18,7 @@ func TestMeshKeyCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshkey",
+		"gen", "mesh", "key",
 		"-style", "ornate",
 		"-length", "0.18",
 		"-teeth", "4",
@@ -35,7 +35,7 @@ func TestMeshKeyCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshkey" || doc.Output != outPath {
+	if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 		t.Fatalf("unexpected result header: %+v", doc)
 	}
 	if doc.Style != "ornate" || doc.Teeth != 4 || !doc.Gem || doc.Seed != 77 || doc.Submeshes != 2 || doc.Triangles <= 50 {
@@ -63,7 +63,7 @@ func TestMeshKeyCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshkey",
+		"gen", "mesh", "key",
 		"-style", "ornate",
 		"-gem=false",
 		"-json",
@@ -84,7 +84,7 @@ func TestMeshKeyCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshkey",
+		"gen", "mesh", "key",
 		"-style", "keycard",
 		"-teeth", "5",
 		"-o", cardOut,
@@ -104,14 +104,14 @@ func TestMeshKeyCLIErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing output", []string{"meshkey", "-style", "skeleton"}},
-		{"extra positional arg", []string{"meshkey", "extra.glb", "-o", outPath}},
-		{"unknown style", []string{"meshkey", "-style", "latch", "-o", outPath}},
-		{"non-positive length", []string{"meshkey", "-length", "0", "-o", outPath}},
-		{"teeth too low", []string{"meshkey", "-teeth", "1", "-o", outPath}},
-		{"teeth too high", []string{"meshkey", "-teeth", "7", "-o", outPath}},
-		{"bad metal color", []string{"meshkey", "-metal-color", "iron", "-o", outPath}},
-		{"bad accent color", []string{"meshkey", "-accent-color", "#zzzzzz", "-o", outPath}},
+		{"missing output", []string{"gen", "mesh", "key", "-style", "skeleton"}},
+		{"extra positional arg", []string{"gen", "mesh", "key", "extra.glb", "-o", outPath}},
+		{"unknown style", []string{"gen", "mesh", "key", "-style", "latch", "-o", outPath}},
+		{"non-positive length", []string{"gen", "mesh", "key", "-length", "0", "-o", outPath}},
+		{"teeth too low", []string{"gen", "mesh", "key", "-teeth", "1", "-o", outPath}},
+		{"teeth too high", []string{"gen", "mesh", "key", "-teeth", "7", "-o", outPath}},
+		{"bad metal color", []string{"gen", "mesh", "key", "-metal-color", "iron", "-o", outPath}},
+		{"bad accent color", []string{"gen", "mesh", "key", "-accent-color", "#zzzzzz", "-o", outPath}},
 	}
 
 	for _, tc := range cases {

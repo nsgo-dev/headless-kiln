@@ -18,7 +18,7 @@ func TestMeshShieldCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshshield",
+		"gen", "mesh", "shield",
 		"-style", "tower",
 		"-width", "0.7",
 		"-height", "1.1",
@@ -37,7 +37,7 @@ func TestMeshShieldCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshshield" || doc.Output != outPath ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 		doc.Style != "tower" || doc.Submeshes != 3 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -62,7 +62,7 @@ func TestMeshShieldCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshshield",
+		"gen", "mesh", "shield",
 		"-style", "scifi",
 		"-o", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -78,15 +78,15 @@ func TestMeshShieldCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshshield"},
-		{"meshshield", "extra.glb", "-o", outPath},
-		{"meshshield", "-style", "buckler", "-o", outPath},
-		{"meshshield", "-width", "-0.5", "-o", outPath},
-		{"meshshield", "-height", "-1", "-o", outPath},
-		{"meshshield", "-curvature", "-0.1", "-o", outPath},
-		{"meshshield", "-curvature", "0.8", "-o", outPath},
-		{"meshshield", "-thickness", "0", "-o", outPath},
-		{"meshshield", "-thickness", "-0.02", "-o", outPath},
+		{"gen", "mesh", "shield"},
+		{"gen", "mesh", "shield", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "shield", "-style", "buckler", "-o", outPath},
+		{"gen", "mesh", "shield", "-width", "-0.5", "-o", outPath},
+		{"gen", "mesh", "shield", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "shield", "-curvature", "-0.1", "-o", outPath},
+		{"gen", "mesh", "shield", "-curvature", "0.8", "-o", outPath},
+		{"gen", "mesh", "shield", "-thickness", "0", "-o", outPath},
+		{"gen", "mesh", "shield", "-thickness", "-0.02", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -98,7 +98,7 @@ func TestMeshShieldCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshshield", "-face-color", "not-a-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "shield", "-face-color", "not-a-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

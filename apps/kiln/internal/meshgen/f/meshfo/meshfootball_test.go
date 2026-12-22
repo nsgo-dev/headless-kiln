@@ -31,7 +31,7 @@ func TestMeshFootballAllPresets(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshfootball",
+				"gen", "mesh", "football",
 				"-preset", tc.name,
 				"-seed", "42",
 				"-json",
@@ -45,7 +45,7 @@ func TestMeshFootballAllPresets(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshfootball" || doc.Preset != tc.name || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Preset != tc.name || doc.Output != outPath {
 				t.Fatalf("unexpected result header: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < tc.minMaterials {
@@ -133,7 +133,7 @@ func TestMeshFootballFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshfootball",
+			"gen", "mesh", "football",
 			"-preset", "endzone",
 			"-width", "6.2",
 			"-crossbar", "3.2",
@@ -164,10 +164,10 @@ func TestMeshFootballFlagsAndDeterminism(t *testing.T) {
 	outSled2 := filepath.Join(dir, "sled2.glb")
 	outSled6 := filepath.Join(dir, "sled6.glb")
 	var out2, out6, errBuf bytes.Buffer
-	if code := Run([]string{"meshfootball", "-preset", "sled", "-pads", "2", "-json", "-out", outSled2}, nil, &out2, &errBuf); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "football", "-preset", "sled", "-pads", "2", "-json", "-out", outSled2}, nil, &out2, &errBuf); code != ExitOK {
 		t.Fatalf("sled2 exit %d: %s", code, errBuf.String())
 	}
-	if code := Run([]string{"meshfootball", "-preset", "sled", "-pads", "6", "-json", "-out", outSled6}, nil, &out6, &errBuf); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "football", "-preset", "sled", "-pads", "6", "-json", "-out", outSled6}, nil, &out6, &errBuf); code != ExitOK {
 		t.Fatalf("sled6 exit %d: %s", code, errBuf.String())
 	}
 	var doc2, doc6 mfblResult
@@ -185,7 +185,7 @@ func TestMeshFootballFlagsAndDeterminism(t *testing.T) {
 	outNoExtras := filepath.Join(dir, "endzone_bare.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshfootball",
+		"gen", "mesh", "football",
 		"-preset", "endzone",
 		"-pylons=false",
 		"-balls", "0",
@@ -208,16 +208,16 @@ func TestMeshFootballCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshfootball"},
-		{"meshfootball", "extra.glb", "-out", outPath},
-		{"meshfootball", "-preset", "invalid", "-out", outPath},
-		{"meshfootball", "-width", "-1", "-out", outPath},
-		{"meshfootball", "-crossbar", "-0.5", "-out", outPath},
-		{"meshfootball", "-upright", "-2", "-out", outPath},
-		{"meshfootball", "-balls", "-1", "-out", outPath},
-		{"meshfootball", "-balls", "25", "-out", outPath},
-		{"meshfootball", "-pads", "0", "-out", outPath},
-		{"meshfootball", "-pads", "9", "-out", outPath},
+		{"gen", "mesh", "football"},
+		{"gen", "mesh", "football", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "football", "-preset", "invalid", "-out", outPath},
+		{"gen", "mesh", "football", "-width", "-1", "-out", outPath},
+		{"gen", "mesh", "football", "-crossbar", "-0.5", "-out", outPath},
+		{"gen", "mesh", "football", "-upright", "-2", "-out", outPath},
+		{"gen", "mesh", "football", "-balls", "-1", "-out", outPath},
+		{"gen", "mesh", "football", "-balls", "25", "-out", outPath},
+		{"gen", "mesh", "football", "-pads", "0", "-out", outPath},
+		{"gen", "mesh", "football", "-pads", "9", "-out", outPath},
 	}
 
 	for _, args := range cases {

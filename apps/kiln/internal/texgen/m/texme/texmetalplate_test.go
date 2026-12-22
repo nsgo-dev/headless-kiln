@@ -18,7 +18,7 @@ func TestTexMetalPlateCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texmetalplate",
+		"gen", "tex", "metalplate",
 		"-pattern", "riveted",
 		"-mode", "albedo",
 		"-width", "64",
@@ -44,7 +44,7 @@ func TestTexMetalPlateCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texmetalplate" || doc.Pattern != "riveted" || doc.Mode != "albedo" ||
+	if !doc.OK || doc.Command != "gen" || doc.Pattern != "riveted" || doc.Mode != "albedo" ||
 		doc.Width != 64 || doc.Height != 64 || doc.Rows != 4 || doc.Cols != 4 || !doc.Rivets {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -67,7 +67,7 @@ func TestTexMetalPlateCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texmetalplate",
+		"gen", "tex", "metalplate",
 		"-pattern", "scifi",
 		"-mode", "height",
 		"-width", "48",
@@ -91,23 +91,23 @@ func TestTexMetalPlateCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texmetalplate"},
-		{"texmetalplate", "extra-arg", "-o", outPath},
-		{"texmetalplate", "-pattern", "unknown", "-o", outPath},
-		{"texmetalplate", "-mode", "unknown", "-o", outPath},
-		{"texmetalplate", "-width", "0", "-o", outPath},
-		{"texmetalplate", "-height", "-5", "-o", outPath},
-		{"texmetalplate", "-width", "8192", "-o", outPath},
-		{"texmetalplate", "-rows", "0", "-o", outPath},
-		{"texmetalplate", "-cols", "100", "-o", outPath},
-		{"texmetalplate", "-seam", "-0.01", "-o", outPath},
-		{"texmetalplate", "-seam", "0.25", "-o", outPath},
-		{"texmetalplate", "-rust", "-0.1", "-o", outPath},
-		{"texmetalplate", "-rust", "1.5", "-o", outPath},
-		{"texmetalplate", "-scratches", "-0.1", "-o", outPath},
-		{"texmetalplate", "-scratches", "1.5", "-o", outPath},
-		{"texmetalplate", "-base-color", "invalid", "-o", outPath},
-		{"texmetalplate", "-rust-color", "#12345", "-o", outPath},
+		{"gen", "tex", "metalplate"},
+		{"gen", "tex", "metalplate", "extra-arg", "-o", outPath},
+		{"gen", "tex", "metalplate", "-pattern", "unknown", "-o", outPath},
+		{"gen", "tex", "metalplate", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "metalplate", "-width", "0", "-o", outPath},
+		{"gen", "tex", "metalplate", "-height", "-5", "-o", outPath},
+		{"gen", "tex", "metalplate", "-width", "8192", "-o", outPath},
+		{"gen", "tex", "metalplate", "-rows", "0", "-o", outPath},
+		{"gen", "tex", "metalplate", "-cols", "100", "-o", outPath},
+		{"gen", "tex", "metalplate", "-seam", "-0.01", "-o", outPath},
+		{"gen", "tex", "metalplate", "-seam", "0.25", "-o", outPath},
+		{"gen", "tex", "metalplate", "-rust", "-0.1", "-o", outPath},
+		{"gen", "tex", "metalplate", "-rust", "1.5", "-o", outPath},
+		{"gen", "tex", "metalplate", "-scratches", "-0.1", "-o", outPath},
+		{"gen", "tex", "metalplate", "-scratches", "1.5", "-o", outPath},
+		{"gen", "tex", "metalplate", "-base-color", "invalid", "-o", outPath},
+		{"gen", "tex", "metalplate", "-rust-color", "#12345", "-o", outPath},
 	}
 
 	for _, args := range cases {

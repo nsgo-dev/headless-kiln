@@ -54,7 +54,7 @@ func TestTexLinenCLIJSONAndAllStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "linen_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texlinen",
+				"gen", "tex", "linen",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -71,7 +71,7 @@ func TestTexLinenCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texlinen" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Size != 64 || doc.Style != style || doc.Repeat != 6 || doc.Seed != 101 {
@@ -280,7 +280,7 @@ func TestTexLinenOutputPathModesAndTextOutput(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texlinen",
+		"gen", "tex", "linen",
 		"-out", outDir,
 		"-style", "sailcloth",
 		"-size", "32",
@@ -305,7 +305,7 @@ func TestTexLinenOutputPathModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texlinen",
+		"gen", "tex", "linen",
 		"-out", pngPath,
 		"-style", "damask",
 		"-size", "32",
@@ -326,16 +326,16 @@ func TestTexLinenCLIUsageErrors(t *testing.T) {
 	outPrefix := filepath.Join(dir, "err_linen")
 
 	cases := [][]string{
-		{"texlinen"},
-		{"texlinen", "extra-arg", "-out", outPrefix},
-		{"texlinen", "-out", outPrefix, "-style", "unknown"},
-		{"texlinen", "-out", outPrefix, "-size", "8"},
-		{"texlinen", "-out", outPrefix, "-size", "4096"},
-		{"texlinen", "-out", outPrefix, "-repeat", "1"},
-		{"texlinen", "-out", outPrefix, "-repeat", "128"},
-		{"texlinen", "-out", outPrefix, "-wear", "-0.1"},
-		{"texlinen", "-out", outPrefix, "-wear", "1.5"},
-		{"texlinen", "-out", outPrefix, "-tint", "not-a-color"},
+		{"gen", "tex", "linen"},
+		{"gen", "tex", "linen", "extra-arg", "-out", outPrefix},
+		{"gen", "tex", "linen", "-out", outPrefix, "-style", "unknown"},
+		{"gen", "tex", "linen", "-out", outPrefix, "-size", "8"},
+		{"gen", "tex", "linen", "-out", outPrefix, "-size", "4096"},
+		{"gen", "tex", "linen", "-out", outPrefix, "-repeat", "1"},
+		{"gen", "tex", "linen", "-out", outPrefix, "-repeat", "128"},
+		{"gen", "tex", "linen", "-out", outPrefix, "-wear", "-0.1"},
+		{"gen", "tex", "linen", "-out", outPrefix, "-wear", "1.5"},
+		{"gen", "tex", "linen", "-out", outPrefix, "-tint", "not-a-color"},
 	}
 
 	for _, args := range cases {

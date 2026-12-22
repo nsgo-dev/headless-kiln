@@ -33,7 +33,7 @@ func TestMeshAnchorAllPresets(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshanchor",
+				"gen", "mesh", "anchor",
 				"-preset", tc.name,
 				"-seed", "42",
 				"-json",
@@ -47,7 +47,7 @@ func TestMeshAnchorAllPresets(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshanchor" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Preset != tc.name || doc.Finish != tc.wantFinish ||
 				doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < tc.minSubmesh {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
@@ -160,7 +160,7 @@ func TestMeshAnchorFlagsAndFinishes(t *testing.T) {
 		outPath := filepath.Join(dir, "finish-"+finish+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshanchor",
+			"gen", "mesh", "anchor",
 			"-preset", "stockless",
 			"-finish", finish,
 			"-chain=false",
@@ -184,7 +184,7 @@ func TestMeshAnchorDeterminism(t *testing.T) {
 	for _, out := range []string{out1, out2} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshanchor",
+			"gen", "mesh", "anchor",
 			"-preset", "shipwreck",
 			"-finish", "barnacle",
 			"-scale", "1.35",
@@ -213,12 +213,12 @@ func TestMeshAnchorCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshanchor"},
-		{"meshanchor", "extra.glb", "-out", outPath},
-		{"meshanchor", "-preset", "unknown", "-out", outPath},
-		{"meshanchor", "-scale", "0", "-out", outPath},
-		{"meshanchor", "-scale", "-1.5", "-out", outPath},
-		{"meshanchor", "-finish", "chrome", "-out", outPath},
+		{"gen", "mesh", "anchor"},
+		{"gen", "mesh", "anchor", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "anchor", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "anchor", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "anchor", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "anchor", "-finish", "chrome", "-out", outPath},
 	}
 
 	for _, args := range cases {

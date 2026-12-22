@@ -154,7 +154,7 @@ func TestMeshNeonPanelCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshneonpanel",
+		"gen", "mesh", "neonpanel",
 		"-style", "marquee",
 		"-width", "3.6",
 		"-depth", "0.5",
@@ -170,7 +170,7 @@ func TestMeshNeonPanelCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshneonpanel" || doc.Output != outMarquee ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outMarquee ||
 		doc.Style != "marquee" || doc.Width != 3.6 || doc.Depth != 0.5 || doc.Height != 1.5 ||
 		doc.Seed != 7 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -193,7 +193,7 @@ func TestMeshNeonPanelCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshneonpanel",
+		"gen", "mesh", "neonpanel",
 		"-o", outVert,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("meshneonpanel vertical exit %d, stderr=%s", code, stderr.String())
@@ -211,12 +211,12 @@ func TestMeshNeonPanelCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -o", []string{"meshneonpanel"}},
-		{"extra positional arg", []string{"meshneonpanel", "-o", out, "extra"}},
-		{"bad style", []string{"meshneonpanel", "-style", "hologram", "-o", out}},
-		{"negative width", []string{"meshneonpanel", "-width", "-1", "-o", out}},
-		{"negative depth", []string{"meshneonpanel", "-depth", "-0.5", "-o", out}},
-		{"negative height", []string{"meshneonpanel", "-height", "-2", "-o", out}},
+		{"missing -o", []string{"gen", "mesh", "neonpanel"}},
+		{"extra positional arg", []string{"gen", "mesh", "neonpanel", "-o", out, "extra"}},
+		{"bad style", []string{"gen", "mesh", "neonpanel", "-style", "hologram", "-o", out}},
+		{"negative width", []string{"gen", "mesh", "neonpanel", "-width", "-1", "-o", out}},
+		{"negative depth", []string{"gen", "mesh", "neonpanel", "-depth", "-0.5", "-o", out}},
+		{"negative height", []string{"gen", "mesh", "neonpanel", "-height", "-2", "-o", out}},
 	}
 
 	for _, tc := range cases {

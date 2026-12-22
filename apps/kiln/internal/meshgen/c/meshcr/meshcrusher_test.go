@@ -21,7 +21,7 @@ func TestMeshCrusherAllPresetsJSON(t *testing.T) {
 			outPath := filepath.Join(dir, preset+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshcrusher",
+				"gen", "mesh", "crusher",
 				"-out", outPath,
 				"-preset", preset,
 				"-scale", "1.0",
@@ -38,7 +38,7 @@ func TestMeshCrusherAllPresetsJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshcrusher" || doc.Preset != preset || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Preset != preset || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Materials < 4 {
@@ -121,7 +121,7 @@ func TestMeshCrusherFlagsAndColors(t *testing.T) {
 		outPath := filepath.Join(dir, "jaw_"+c+".glb")
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshcrusher",
+			"gen", "mesh", "crusher",
 			"-out", outPath,
 			"-preset", "jaw",
 			"-color", c,
@@ -179,7 +179,7 @@ func TestMeshCrusherDeterminism(t *testing.T) {
 	run := func(out string, seed string) []byte {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshcrusher",
+			"gen", "mesh", "crusher",
 			"-out", out,
 			"-preset", "shredder",
 			"-color", "industrial",
@@ -212,12 +212,12 @@ func TestMeshCrusherCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshcrusher"},
-		{"meshcrusher", "-out", outPath, "extra"},
-		{"meshcrusher", "-out", outPath, "-preset", "unknown"},
-		{"meshcrusher", "-out", outPath, "-scale", "0"},
-		{"meshcrusher", "-out", outPath, "-scale", "-1.5"},
-		{"meshcrusher", "-out", outPath, "-color", "magenta"},
+		{"gen", "mesh", "crusher"},
+		{"gen", "mesh", "crusher", "-out", outPath, "extra"},
+		{"gen", "mesh", "crusher", "-out", outPath, "-preset", "unknown"},
+		{"gen", "mesh", "crusher", "-out", outPath, "-scale", "0"},
+		{"gen", "mesh", "crusher", "-out", outPath, "-scale", "-1.5"},
+		{"gen", "mesh", "crusher", "-out", outPath, "-color", "magenta"},
 	}
 
 	for _, args := range cases {

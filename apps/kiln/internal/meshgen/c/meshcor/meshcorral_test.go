@@ -171,7 +171,7 @@ func TestMeshCorralCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshcorral",
+		"gen", "mesh", "corral",
 		"-style", "western",
 		"-width", "8.5",
 		"-depth", "6.5",
@@ -188,7 +188,7 @@ func TestMeshCorralCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshcorral" || doc.Output != outWestern ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outWestern ||
 		doc.Style != "western" || doc.Submeshes < 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -213,7 +213,7 @@ func TestMeshCorralCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshcorral",
+		"gen", "mesh", "corral",
 		"-style", "medieval",
 		"-open", "0.25",
 		"-o", outMed,
@@ -232,15 +232,15 @@ func TestMeshCorralCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcorral"},
-		{"meshcorral", "extra.glb", "-o", outPath},
-		{"meshcorral", "-style", "unknown", "-o", outPath},
-		{"meshcorral", "-width", "0", "-o", outPath},
-		{"meshcorral", "-width", "-2", "-o", outPath},
-		{"meshcorral", "-depth", "0", "-o", outPath},
-		{"meshcorral", "-height", "-1", "-o", outPath},
-		{"meshcorral", "-open", "-0.1", "-o", outPath},
-		{"meshcorral", "-open", "1.1", "-o", outPath},
+		{"gen", "mesh", "corral"},
+		{"gen", "mesh", "corral", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "corral", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "corral", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "corral", "-width", "-2", "-o", outPath},
+		{"gen", "mesh", "corral", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "corral", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "corral", "-open", "-0.1", "-o", outPath},
+		{"gen", "mesh", "corral", "-open", "1.1", "-o", outPath},
 	}
 
 	for _, args := range cases {

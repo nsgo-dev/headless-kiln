@@ -175,7 +175,7 @@ func TestMeshClimbingFrameCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshclimbingframe",
+		"gen", "mesh", "climbingframe",
 		"-style", "dome",
 		"-width", "3.6",
 		"-depth", "3.6",
@@ -192,7 +192,7 @@ func TestMeshClimbingFrameCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshclimbingframe" || doc.Output != outDome ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outDome ||
 		doc.Style != "dome" || doc.Rungs != 8 || doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 5 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -205,7 +205,7 @@ func TestMeshClimbingFrameCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshclimbingframe",
+		"gen", "mesh", "climbingframe",
 		"-style", "monkeybars",
 		"-rungs", "9",
 		"-o", outBars,
@@ -222,14 +222,14 @@ func TestMeshClimbingFrameCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshclimbingframe"},
-		{"meshclimbingframe", "extra.glb", "-o", outPath},
-		{"meshclimbingframe", "-style", "unknown", "-o", outPath},
-		{"meshclimbingframe", "-width", "0", "-o", outPath},
-		{"meshclimbingframe", "-depth", "-1", "-o", outPath},
-		{"meshclimbingframe", "-height", "0", "-o", outPath},
-		{"meshclimbingframe", "-rungs", "2", "-o", outPath},
-		{"meshclimbingframe", "-rungs", "25", "-o", outPath},
+		{"gen", "mesh", "climbingframe"},
+		{"gen", "mesh", "climbingframe", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "climbingframe", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "climbingframe", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "climbingframe", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "climbingframe", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "climbingframe", "-rungs", "2", "-o", outPath},
+		{"gen", "mesh", "climbingframe", "-rungs", "25", "-o", outPath},
 	}
 
 	for _, args := range cases {

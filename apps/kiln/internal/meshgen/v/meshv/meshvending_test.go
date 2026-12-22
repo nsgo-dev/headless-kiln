@@ -19,7 +19,7 @@ func TestMeshVendingCLIOperations(t *testing.T) {
 	// JSON run for Japanese drink vending machine.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshvending",
+		"gen", "mesh", "vending",
 		"-style", "drink",
 		"-width", "1.1",
 		"-depth", "0.8",
@@ -40,7 +40,7 @@ func TestMeshVendingCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshvending" || doc.Output != outDrink ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outDrink ||
 		doc.Style != "drink" || !doc.Lit || !doc.Stocked ||
 		doc.Submeshes != 4 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -66,7 +66,7 @@ func TestMeshVendingCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshvending",
+		"gen", "mesh", "vending",
 		"-style", "scifi",
 		"-lit=false",
 		"-stocked=false",
@@ -83,7 +83,7 @@ func TestMeshVendingCLIOperations(t *testing.T) {
 		out := filepath.Join(dir, style+".glb")
 		stdout.Reset()
 		stderr.Reset()
-		if code := Run([]string{"meshvending", "-style", style, "-o", out}, nil, &stdout, &stderr); code != ExitOK {
+		if code := Run([]string{"gen", "mesh", "vending", "-style", style, "-o", out}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("meshvending %s exit %d, stderr=%s", style, code, stderr.String())
 		}
 	}
@@ -94,12 +94,12 @@ func TestMeshVendingCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshvending"},
-		{"meshvending", "extra.glb", "-o", outPath},
-		{"meshvending", "-style", "arcade", "-o", outPath},
-		{"meshvending", "-width", "0", "-o", outPath},
-		{"meshvending", "-depth", "-0.5", "-o", outPath},
-		{"meshvending", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "vending"},
+		{"gen", "mesh", "vending", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "vending", "-style", "arcade", "-o", outPath},
+		{"gen", "mesh", "vending", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "vending", "-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "vending", "-height", "0", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -111,7 +111,7 @@ func TestMeshVendingCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshvending", "-body-color", "bad", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "vending", "-body-color", "bad", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

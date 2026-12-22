@@ -16,7 +16,7 @@ func TestTexCobbleCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texcobble",
+		"gen", "tex", "cobble",
 		"-width", "96",
 		"-height", "64",
 		"-pattern", "flagstone",
@@ -34,7 +34,7 @@ func TestTexCobbleCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texcobble" || doc.Pattern != "flagstone" || doc.Preset != "mossy-ruin" ||
+	if !doc.OK || doc.Command != "gen" || doc.Pattern != "flagstone" || doc.Preset != "mossy-ruin" ||
 		doc.Width != 96 || doc.Height != 64 || doc.Scale != 5 || doc.HeightMap {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -55,7 +55,7 @@ func TestTexCobbleCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texcobble",
+		"gen", "tex", "cobble",
 		"-width", "64",
 		"-height", "64",
 		"-pattern", "ashlar",
@@ -82,19 +82,19 @@ func TestTexCobbleCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	usageCases := [][]string{
-		{"texcobble"},
-		{"texcobble", "extra-arg", "-o", outPath},
-		{"texcobble", "-pattern", "unknown", "-o", outPath},
-		{"texcobble", "-preset", "unknown", "-o", outPath},
-		{"texcobble", "-width", "8", "-o", outPath},
-		{"texcobble", "-width", "5000", "-o", outPath},
-		{"texcobble", "-height", "4", "-o", outPath},
-		{"texcobble", "-scale", "1", "-o", outPath},
-		{"texcobble", "-scale", "64", "-o", outPath},
-		{"texcobble", "-mortar", "0.01", "-o", outPath},
-		{"texcobble", "-mortar", "0.6", "-o", outPath},
-		{"texcobble", "-moss", "-0.1", "-o", outPath},
-		{"texcobble", "-moss", "1.5", "-o", outPath},
+		{"gen", "tex", "cobble"},
+		{"gen", "tex", "cobble", "extra-arg", "-o", outPath},
+		{"gen", "tex", "cobble", "-pattern", "unknown", "-o", outPath},
+		{"gen", "tex", "cobble", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "cobble", "-width", "8", "-o", outPath},
+		{"gen", "tex", "cobble", "-width", "5000", "-o", outPath},
+		{"gen", "tex", "cobble", "-height", "4", "-o", outPath},
+		{"gen", "tex", "cobble", "-scale", "1", "-o", outPath},
+		{"gen", "tex", "cobble", "-scale", "64", "-o", outPath},
+		{"gen", "tex", "cobble", "-mortar", "0.01", "-o", outPath},
+		{"gen", "tex", "cobble", "-mortar", "0.6", "-o", outPath},
+		{"gen", "tex", "cobble", "-moss", "-0.1", "-o", outPath},
+		{"gen", "tex", "cobble", "-moss", "1.5", "-o", outPath},
 	}
 
 	for _, args := range usageCases {
@@ -106,14 +106,14 @@ func TestTexCobbleCLIUsageErrors(t *testing.T) {
 
 	// Missing -o with -json still returns ExitUsage and writes a JSON failure document.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texcobble", "-json"}, nil, &stdout, &stderr); code != ExitUsage {
+	if code := Run([]string{"gen", "tex", "cobble", "-json"}, nil, &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("missing -o exit %d, want ExitUsage (%d); stderr=%s", code, ExitUsage, stderr.String())
 	}
 	var failDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {
 		t.Fatalf("unmarshal failure json: %v\n%s", err, stdout.String())
 	}
-	if failDoc.OK || failDoc.Command != "texcobble" || failDoc.Error == "" {
+	if failDoc.OK || failDoc.Command != "gen" || failDoc.Error == "" {
 		t.Fatalf("unexpected failure json: %+v", failDoc)
 	}
 }

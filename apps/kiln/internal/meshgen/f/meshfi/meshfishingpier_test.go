@@ -86,7 +86,7 @@ func TestMeshFishingPierAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshfishingpier",
+				"gen", "mesh", "fishingpier",
 				"-style", tc.name,
 				"-seed", "7",
 				"-json",
@@ -100,7 +100,7 @@ func TestMeshFishingPierAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshfishingpier" || doc.Output != outPath || doc.Submeshes < tc.minSubmeshes {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Submeshes < tc.minSubmeshes {
 				t.Fatalf("unexpected CLI JSON result: %+v", doc)
 			}
 
@@ -125,7 +125,7 @@ func TestMeshFishingPierFlagsAndDeterminism(t *testing.T) {
 	outB := filepath.Join(dir, "det_b.glb")
 
 	args := []string{
-		"meshfishingpier",
+		"gen", "mesh", "fishingpier",
 		"-style", "coastal",
 		"-width", "4.8",
 		"-depth", "12.0",
@@ -217,16 +217,16 @@ func TestMeshFishingPierCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshfishingpier"},
-		{"meshfishingpier", "extra.glb", "-o", outPath},
-		{"meshfishingpier", "-o", filepath.Join(dir, "out.obj")},
-		{"meshfishingpier", "-style", "marina", "-o", outPath},
-		{"meshfishingpier", "-width", "0", "-o", outPath},
-		{"meshfishingpier", "-width", "-2", "-o", outPath},
-		{"meshfishingpier", "-depth", "0", "-o", outPath},
-		{"meshfishingpier", "-height", "-1", "-o", outPath},
-		{"meshfishingpier", "-scale", "0", "-o", outPath},
-		{"meshfishingpier", "-scale", "-1.5", "-o", outPath},
+		{"gen", "mesh", "fishingpier"},
+		{"gen", "mesh", "fishingpier", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "fishingpier", "-o", filepath.Join(dir, "out.obj")},
+		{"gen", "mesh", "fishingpier", "-style", "marina", "-o", outPath},
+		{"gen", "mesh", "fishingpier", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "fishingpier", "-width", "-2", "-o", outPath},
+		{"gen", "mesh", "fishingpier", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "fishingpier", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "fishingpier", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "fishingpier", "-scale", "-1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

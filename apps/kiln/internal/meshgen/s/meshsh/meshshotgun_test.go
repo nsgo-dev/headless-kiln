@@ -79,14 +79,14 @@ func TestMeshShotgunAllPresetsAndGeometry(t *testing.T) {
 			// Verify CLI execution and GLB loadability.
 			outPath := filepath.Join(dir, preset+".glb")
 			var stdout, stderr bytes.Buffer
-			if code := Run([]string{"meshshotgun", "-preset", preset, "-out", outPath, "-json"}, nil, &stdout, &stderr); code != ExitOK {
+			if code := Run([]string{"gen", "mesh", "shotgun", "-preset", preset, "-out", outPath, "-json"}, nil, &stdout, &stderr); code != ExitOK {
 				t.Fatalf("CLI preset %s failed (exit %d): stderr=%s stdout=%s", preset, code, stderr.String(), stdout.String())
 			}
 			var doc mshgResult
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", preset, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshshotgun" || doc.Preset != preset || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Preset != preset || doc.Output != outPath {
 				t.Fatalf("unexpected JSON result for %s: %+v", preset, doc)
 			}
 
@@ -112,7 +112,7 @@ func TestMeshShotgunFlagsAndAttachments(t *testing.T) {
 	baseOut := filepath.Join(dir, "base.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshshotgun",
+		"gen", "mesh", "shotgun",
 		"-preset", "pump",
 		"-shells", "0",
 		"-saddle=false",
@@ -136,7 +136,7 @@ func TestMeshShotgunFlagsAndAttachments(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshshotgun",
+		"gen", "mesh", "shotgun",
 		"-preset", "pump",
 		"-shells", "8",
 		"-saddle",
@@ -176,7 +176,7 @@ func TestMeshShotgunFlagsAndAttachments(t *testing.T) {
 	} {
 		stdout.Reset()
 		stderr.Reset()
-		if code := Run([]string{"meshshotgun", "-preset", "sawedoff", "-shells", "0", "-scale", tc.scale, "-out", tc.out, "-json"}, nil, &stdout, &stderr); code != ExitOK {
+		if code := Run([]string{"gen", "mesh", "shotgun", "-preset", "sawedoff", "-shells", "0", "-scale", tc.scale, "-out", tc.out, "-json"}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("scale %s failed: %s", tc.scale, stderr.String())
 		}
 		if err := json.Unmarshal(stdout.Bytes(), tc.dst); err != nil {
@@ -193,7 +193,7 @@ func TestMeshShotgunFlagsAndAttachments(t *testing.T) {
 	tacOut := filepath.Join(dir, "tac.glb")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"meshshotgun", "-preset", "tactical", "-out", tacOut}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "shotgun", "-preset", "tactical", "-out", tacOut}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("tactical plain run failed: %s", stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "preset=tactical") ||
@@ -206,7 +206,7 @@ func TestMeshShotgunFlagsAndAttachments(t *testing.T) {
 	tacBareOut := filepath.Join(dir, "tac_bare.glb")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"meshshotgun", "-preset", "tactical", "-saddle=false", "-heatshield=false", "-out", tacBareOut, "-json"}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "shotgun", "-preset", "tactical", "-saddle=false", "-heatshield=false", "-out", tacBareOut, "-json"}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("tactical bare run failed: %s", stderr.String())
 	}
 	var tacBare mshgResult
@@ -224,7 +224,7 @@ func TestMeshShotgunFinishesAndDeterminism(t *testing.T) {
 	for _, fin := range finishes {
 		outPath := filepath.Join(dir, "fin_"+fin+".glb")
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{"meshshotgun", "-preset", "double", "-finish", fin, "-out", outPath}, nil, &stdout, &stderr); code != ExitOK {
+		if code := Run([]string{"gen", "mesh", "shotgun", "-preset", "double", "-finish", fin, "-out", outPath}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("finish %s failed: %s", fin, stderr.String())
 		}
 	}
@@ -242,7 +242,7 @@ func TestMeshShotgunFinishesAndDeterminism(t *testing.T) {
 		{outC, "100"},
 	} {
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{"meshshotgun", "-preset", "drum", "-shells", "6", "-seed", pair.seed, "-out", pair.out}, nil, &stdout, &stderr); code != ExitOK {
+		if code := Run([]string{"gen", "mesh", "shotgun", "-preset", "drum", "-shells", "6", "-seed", pair.seed, "-out", pair.out}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("determinism run failed: %s", stderr.String())
 		}
 	}
@@ -271,14 +271,14 @@ func TestMeshShotgunCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshshotgun"},
-		{"meshshotgun", "extra.glb", "-out", outPath},
-		{"meshshotgun", "-preset", "unknown", "-out", outPath},
-		{"meshshotgun", "-finish", "gold", "-out", outPath},
-		{"meshshotgun", "-scale", "0", "-out", outPath},
-		{"meshshotgun", "-scale", "-1.5", "-out", outPath},
-		{"meshshotgun", "-shells", "-1", "-out", outPath},
-		{"meshshotgun", "-shells", "13", "-out", outPath},
+		{"gen", "mesh", "shotgun"},
+		{"gen", "mesh", "shotgun", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "shotgun", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "shotgun", "-finish", "gold", "-out", outPath},
+		{"gen", "mesh", "shotgun", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "shotgun", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "shotgun", "-shells", "-1", "-out", outPath},
+		{"gen", "mesh", "shotgun", "-shells", "13", "-out", outPath},
 	}
 
 	for _, args := range cases {

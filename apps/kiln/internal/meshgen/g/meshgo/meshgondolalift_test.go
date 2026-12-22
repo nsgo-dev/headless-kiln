@@ -28,7 +28,7 @@ func TestMeshGondolaLiftStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshgondolalift",
+				"gen", "mesh", "gondolalift",
 				"-style", tc.name,
 				"-json",
 				"-o", outPath,
@@ -41,7 +41,7 @@ func TestMeshGondolaLiftStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshgondolalift" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Width != mgdlfDefaultWidth ||
 				doc.Depth != mgdlfDefaultDepth || doc.Height != mgdlfDefaultHeight ||
 				doc.Open || doc.Lit ||
@@ -124,7 +124,7 @@ func TestMeshGondolaLiftOpenLitAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshgondolalift",
+			"gen", "mesh", "gondolalift",
 			"-style", "urban",
 			"-width", "2.6",
 			"-depth", "2.2",
@@ -233,15 +233,15 @@ func TestMeshGondolaLiftCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshgondolalift"},
-		{"meshgondolalift", "extra.glb", "-o", outPath},
-		{"meshgondolalift", "-style", "unknown", "-o", outPath},
-		{"meshgondolalift", "-width", "0", "-o", outPath},
-		{"meshgondolalift", "-width", "12", "-o", outPath},
-		{"meshgondolalift", "-depth", "0.2", "-o", outPath},
-		{"meshgondolalift", "-depth", "10", "-o", outPath},
-		{"meshgondolalift", "-height", "0.5", "-o", outPath},
-		{"meshgondolalift", "-height", "15", "-o", outPath},
+		{"gen", "mesh", "gondolalift"},
+		{"gen", "mesh", "gondolalift", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "gondolalift", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "gondolalift", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "gondolalift", "-width", "12", "-o", outPath},
+		{"gen", "mesh", "gondolalift", "-depth", "0.2", "-o", outPath},
+		{"gen", "mesh", "gondolalift", "-depth", "10", "-o", outPath},
+		{"gen", "mesh", "gondolalift", "-height", "0.5", "-o", outPath},
+		{"gen", "mesh", "gondolalift", "-height", "15", "-o", outPath},
 	}
 
 	for _, args := range cases {

@@ -15,7 +15,7 @@ func TestTexBrickCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texbrick",
+		"gen", "tex", "brick",
 		"-mode", "color",
 		"-width", "96",
 		"-height", "64",
@@ -43,7 +43,7 @@ func TestTexBrickCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texbrick" || doc.Mode != "color" ||
+	if !doc.OK || doc.Command != "gen" || doc.Mode != "color" ||
 		doc.Width != 96 || doc.Height != 64 || doc.Cols != 4 || doc.Rows != 8 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -63,7 +63,7 @@ func TestTexBrickCLIOperations(t *testing.T) {
 	heightOut := filepath.Join(dir, "brick_height.png")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"texbrick", "-mode", "height", "-size", "64", "-o", heightOut}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "tex", "brick", "-mode", "height", "-size", "64", "-o", heightOut}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texbrick text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), heightOut) || !strings.Contains(stdout.String(), "mode=height") {
@@ -80,26 +80,26 @@ func TestTexBrickCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texbrick"},
-		{"texbrick", "extra-arg", "-o", outPath},
-		{"texbrick", "-mode", "unknown", "-o", outPath},
-		{"texbrick", "-size", "8", "-o", outPath},
-		{"texbrick", "-width", "0", "-o", outPath},
-		{"texbrick", "-height", "4096", "-o", outPath},
-		{"texbrick", "-cols", "0", "-o", outPath},
-		{"texbrick", "-rows", "0", "-o", outPath},
-		{"texbrick", "-offset", "-0.1", "-o", outPath},
-		{"texbrick", "-offset", "1.5", "-o", outPath},
-		{"texbrick", "-offset-freq", "0", "-o", outPath},
-		{"texbrick", "-squash", "0", "-o", outPath},
-		{"texbrick", "-squash-freq", "0", "-o", outPath},
-		{"texbrick", "-mortar", "-0.1", "-o", outPath},
-		{"texbrick", "-mortar", "0.5", "-o", outPath},
-		{"texbrick", "-mortar-smooth", "1.5", "-o", outPath},
-		{"texbrick", "-bias", "-1.5", "-o", outPath},
-		{"texbrick", "-bias", "1.5", "-o", outPath},
-		{"texbrick", "-wear", "-0.1", "-o", outPath},
-		{"texbrick", "-wear", "1.5", "-o", outPath},
+		{"gen", "tex", "brick"},
+		{"gen", "tex", "brick", "extra-arg", "-o", outPath},
+		{"gen", "tex", "brick", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "brick", "-size", "8", "-o", outPath},
+		{"gen", "tex", "brick", "-width", "0", "-o", outPath},
+		{"gen", "tex", "brick", "-height", "4096", "-o", outPath},
+		{"gen", "tex", "brick", "-cols", "0", "-o", outPath},
+		{"gen", "tex", "brick", "-rows", "0", "-o", outPath},
+		{"gen", "tex", "brick", "-offset", "-0.1", "-o", outPath},
+		{"gen", "tex", "brick", "-offset", "1.5", "-o", outPath},
+		{"gen", "tex", "brick", "-offset-freq", "0", "-o", outPath},
+		{"gen", "tex", "brick", "-squash", "0", "-o", outPath},
+		{"gen", "tex", "brick", "-squash-freq", "0", "-o", outPath},
+		{"gen", "tex", "brick", "-mortar", "-0.1", "-o", outPath},
+		{"gen", "tex", "brick", "-mortar", "0.5", "-o", outPath},
+		{"gen", "tex", "brick", "-mortar-smooth", "1.5", "-o", outPath},
+		{"gen", "tex", "brick", "-bias", "-1.5", "-o", outPath},
+		{"gen", "tex", "brick", "-bias", "1.5", "-o", outPath},
+		{"gen", "tex", "brick", "-wear", "-0.1", "-o", outPath},
+		{"gen", "tex", "brick", "-wear", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

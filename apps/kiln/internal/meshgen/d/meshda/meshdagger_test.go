@@ -221,7 +221,7 @@ func TestMeshDaggerCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshdagger",
+		"gen", "mesh", "dagger",
 		"-preset", "ritual",
 		"-finish", "arcane",
 		"-scale", "1.5",
@@ -239,7 +239,7 @@ func TestMeshDaggerCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshdagger" || doc.Output != outRitual ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outRitual ||
 		doc.Preset != "ritual" || doc.Finish != "arcane" || !doc.Sheath || !doc.Stand ||
 		doc.Count != 1 || doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -262,7 +262,7 @@ func TestMeshDaggerCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshdagger",
+		"gen", "mesh", "dagger",
 		"-preset", "kunai",
 		"-finish", "obsidian",
 		"-count", "3",
@@ -282,14 +282,14 @@ func TestMeshDaggerCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshdagger"},
-		{"meshdagger", "extra.glb", "-out", outPath},
-		{"meshdagger", "-preset", "unknown", "-out", outPath},
-		{"meshdagger", "-finish", "bronze", "-out", outPath},
-		{"meshdagger", "-scale", "0", "-out", outPath},
-		{"meshdagger", "-scale", "-1", "-out", outPath},
-		{"meshdagger", "-count", "0", "-out", outPath},
-		{"meshdagger", "-count", "4", "-out", outPath},
+		{"gen", "mesh", "dagger"},
+		{"gen", "mesh", "dagger", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "dagger", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "dagger", "-finish", "bronze", "-out", outPath},
+		{"gen", "mesh", "dagger", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "dagger", "-scale", "-1", "-out", outPath},
+		{"gen", "mesh", "dagger", "-count", "0", "-out", outPath},
+		{"gen", "mesh", "dagger", "-count", "4", "-out", outPath},
 	}
 
 	for _, args := range cases {

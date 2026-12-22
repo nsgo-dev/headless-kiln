@@ -186,7 +186,7 @@ func TestMeshBeerTapCLIOperations(t *testing.T) {
 	// JSON run for classic tbar preset.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshbeertap",
+		"gen", "mesh", "beertap",
 		"-preset", "tbar",
 		"-scale", "1.1",
 		"-taps", "5",
@@ -204,7 +204,7 @@ func TestMeshBeerTapCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshbeertap" || doc.Output != outTBar ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outTBar ||
 		doc.Preset != "tbar" || doc.Finish != "brass" || doc.Taps != 5 || doc.Pints != 3 ||
 		!doc.Lit || !doc.HasEmissive || doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 7 {
 		t.Fatalf("unexpected json result: %+v", doc)
@@ -230,7 +230,7 @@ func TestMeshBeerTapCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshbeertap",
+		"gen", "mesh", "beertap",
 		"-preset", "cyber",
 		"-taps", "4",
 		"-pints", "2",
@@ -251,16 +251,16 @@ func TestMeshBeerTapCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshbeertap"},
-		{"meshbeertap", "extra.glb", "-out", outPath},
-		{"meshbeertap", "-preset", "unknown", "-out", outPath},
-		{"meshbeertap", "-scale", "0", "-out", outPath},
-		{"meshbeertap", "-scale", "-1.5", "-out", outPath},
-		{"meshbeertap", "-taps", "1", "-out", outPath},
-		{"meshbeertap", "-taps", "7", "-out", outPath},
-		{"meshbeertap", "-pints", "-1", "-out", outPath},
-		{"meshbeertap", "-pints", "5", "-out", outPath},
-		{"meshbeertap", "-finish", "wood", "-out", outPath},
+		{"gen", "mesh", "beertap"},
+		{"gen", "mesh", "beertap", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "beertap", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "beertap", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "beertap", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "beertap", "-taps", "1", "-out", outPath},
+		{"gen", "mesh", "beertap", "-taps", "7", "-out", outPath},
+		{"gen", "mesh", "beertap", "-pints", "-1", "-out", outPath},
+		{"gen", "mesh", "beertap", "-pints", "5", "-out", outPath},
+		{"gen", "mesh", "beertap", "-finish", "wood", "-out", outPath},
 	}
 
 	for _, args := range cases {

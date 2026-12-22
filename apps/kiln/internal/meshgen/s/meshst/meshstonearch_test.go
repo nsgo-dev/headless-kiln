@@ -191,7 +191,7 @@ func TestMeshStoneArchCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshstonearch",
+		"gen", "mesh", "stonearch",
 		"-style", "gothic",
 		"-width", "6.0",
 		"-depth", "2.0",
@@ -207,7 +207,7 @@ func TestMeshStoneArchCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshstonearch" || doc.Output != outGothic ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outGothic ||
 		doc.Style != "gothic" || doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected json doc: %+v", doc)
 	}
@@ -229,7 +229,7 @@ func TestMeshStoneArchCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshstonearch",
+		"gen", "mesh", "stonearch",
 		"-style", "canyon",
 		"-o", outCanyon,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -246,15 +246,15 @@ func TestMeshStoneArchCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshstonearch"},
-		{"meshstonearch", "extra.glb", "-o", outPath},
-		{"meshstonearch", "-style", "unknown", "-o", outPath},
-		{"meshstonearch", "-width", "0", "-o", outPath},
-		{"meshstonearch", "-width", "100", "-o", outPath},
-		{"meshstonearch", "-depth", "0.1", "-o", outPath},
-		{"meshstonearch", "-depth", "50", "-o", outPath},
-		{"meshstonearch", "-height", "0.5", "-o", outPath},
-		{"meshstonearch", "-height", "99", "-o", outPath},
+		{"gen", "mesh", "stonearch"},
+		{"gen", "mesh", "stonearch", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "stonearch", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "stonearch", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "stonearch", "-width", "100", "-o", outPath},
+		{"gen", "mesh", "stonearch", "-depth", "0.1", "-o", outPath},
+		{"gen", "mesh", "stonearch", "-depth", "50", "-o", outPath},
+		{"gen", "mesh", "stonearch", "-height", "0.5", "-o", outPath},
+		{"gen", "mesh", "stonearch", "-height", "99", "-o", outPath},
 	}
 
 	for _, args := range cases {

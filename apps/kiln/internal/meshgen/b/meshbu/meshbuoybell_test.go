@@ -30,7 +30,7 @@ func TestMeshBuoyBellAllStylesJSON(t *testing.T) {
 			outPath := filepath.Join(dir, tc.style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshbuoybell",
+				"gen", "mesh", "buoybell",
 				"-o", outPath,
 				"-style", tc.style,
 				"-width", "2.8",
@@ -48,7 +48,7 @@ func TestMeshBuoyBellAllStylesJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshbuoybell" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != tc.style || doc.Color != tc.defaultColor || !doc.Lit || doc.Seed != 42 {
@@ -155,7 +155,7 @@ func TestMeshBuoyBellDeterminismAndLitToggle(t *testing.T) {
 	for _, p := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshbuoybell", "-o", p, "-style", "bell", "-color", "green", "-width", "3.0", "-depth", "2.4", "-height", "6.0", "-seed", "99",
+			"gen", "mesh", "buoybell", "-o", p, "-style", "bell", "-color", "green", "-width", "3.0", "-depth", "2.4", "-height", "6.0", "-seed", "99",
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("Run exit %d, stderr=%s", code, stderr.String())
 		}
@@ -211,14 +211,14 @@ func TestMeshBuoyBellCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshbuoybell"},
-		{"meshbuoybell", "-o", filepath.Join(dir, "bad.obj")},
-		{"meshbuoybell", "-o", outPath, "extra"},
-		{"meshbuoybell", "-o", outPath, "-style", "unknown"},
-		{"meshbuoybell", "-o", outPath, "-color", "purple"},
-		{"meshbuoybell", "-o", outPath, "-width", "0.1"},
-		{"meshbuoybell", "-o", outPath, "-depth", "99"},
-		{"meshbuoybell", "-o", outPath, "-height", "0"},
+		{"gen", "mesh", "buoybell"},
+		{"gen", "mesh", "buoybell", "-o", filepath.Join(dir, "bad.obj")},
+		{"gen", "mesh", "buoybell", "-o", outPath, "extra"},
+		{"gen", "mesh", "buoybell", "-o", outPath, "-style", "unknown"},
+		{"gen", "mesh", "buoybell", "-o", outPath, "-color", "purple"},
+		{"gen", "mesh", "buoybell", "-o", outPath, "-width", "0.1"},
+		{"gen", "mesh", "buoybell", "-o", outPath, "-depth", "99"},
+		{"gen", "mesh", "buoybell", "-o", outPath, "-height", "0"},
 	}
 
 	for _, args := range cases {

@@ -193,7 +193,7 @@ func TestMeshGunpowderCLIOperations(t *testing.T) {
 	// JSON output run.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshgunpowder",
+		"gen", "mesh", "gunpowder",
 		"-preset", "blasting",
 		"-scale", "1.25",
 		"-lit=true",
@@ -210,7 +210,7 @@ func TestMeshGunpowderCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshgunpowder" || doc.Output != outJSON ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outJSON ||
 		doc.Preset != "blasting" || doc.Hoops != 6 || doc.Color != "yellow" || !doc.Lit ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 5 {
 		t.Fatalf("unexpected json doc: %+v", doc)
@@ -224,7 +224,7 @@ func TestMeshGunpowderCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshgunpowder",
+		"gen", "mesh", "gunpowder",
 		"-preset", "horn",
 		"-color", "naval",
 		"-lit=false",
@@ -244,14 +244,14 @@ func TestMeshGunpowderCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshgunpowder"},
-		{"meshgunpowder", "extra.glb", "-out", outPath},
-		{"meshgunpowder", "-preset", "unknown", "-out", outPath},
-		{"meshgunpowder", "-scale", "0", "-out", outPath},
-		{"meshgunpowder", "-scale", "-1.5", "-out", outPath},
-		{"meshgunpowder", "-hoops", "3", "-out", outPath},
-		{"meshgunpowder", "-hoops", "5", "-out", outPath},
-		{"meshgunpowder", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "gunpowder"},
+		{"gen", "mesh", "gunpowder", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "gunpowder", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "gunpowder", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "gunpowder", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "gunpowder", "-hoops", "3", "-out", outPath},
+		{"gen", "mesh", "gunpowder", "-hoops", "5", "-out", outPath},
+		{"gen", "mesh", "gunpowder", "-color", "purple", "-out", outPath},
 	}
 
 	for _, args := range cases {

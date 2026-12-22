@@ -32,7 +32,7 @@ func TestMeshKitchenIslandAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshkitchenisland",
+				"gen", "mesh", "kitchenisland",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -46,7 +46,7 @@ func TestMeshKitchenIslandAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshkitchenisland" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Props || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -180,7 +180,7 @@ func TestMeshKitchenIslandPropsAndDimensions(t *testing.T) {
 	outPath := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshkitchenisland",
+		"gen", "mesh", "kitchenisland",
 		"-style", "farmhouse",
 		"-width", "2.6",
 		"-depth", "1.1",
@@ -205,7 +205,7 @@ func TestMeshKitchenIslandDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshkitchenisland",
+			"gen", "mesh", "kitchenisland",
 			"-style", "chef",
 			"-width", "2.6",
 			"-depth", "1.1",
@@ -241,15 +241,15 @@ func TestMeshKitchenIslandCLIUsageErrors(t *testing.T) {
 		args    []string
 		wantSub string
 	}{
-		{"missing_out", []string{"meshkitchenisland"}, "-o"},
-		{"positional_arg", []string{"meshkitchenisland", "extra.glb", "-o", outPath}, "positional"},
-		{"bad_style", []string{"meshkitchenisland", "-style", "victorian", "-o", outPath}, "-style"},
-		{"width_too_small", []string{"meshkitchenisland", "-width", "0.5", "-o", outPath}, "-width"},
-		{"width_too_large", []string{"meshkitchenisland", "-width", "9.0", "-o", outPath}, "-width"},
-		{"depth_too_small", []string{"meshkitchenisland", "-depth", "0.2", "-o", outPath}, "-depth"},
-		{"depth_too_large", []string{"meshkitchenisland", "-depth", "5.0", "-o", outPath}, "-depth"},
-		{"height_too_small", []string{"meshkitchenisland", "-height", "0.3", "-o", outPath}, "-height"},
-		{"height_too_large", []string{"meshkitchenisland", "-height", "2.5", "-o", outPath}, "-height"},
+		{"missing_out", []string{"gen", "mesh", "kitchenisland"}, "-o"},
+		{"positional_arg", []string{"gen", "mesh", "kitchenisland", "extra.glb", "-o", outPath}, "positional"},
+		{"bad_style", []string{"gen", "mesh", "kitchenisland", "-style", "victorian", "-o", outPath}, "-style"},
+		{"width_too_small", []string{"gen", "mesh", "kitchenisland", "-width", "0.5", "-o", outPath}, "-width"},
+		{"width_too_large", []string{"gen", "mesh", "kitchenisland", "-width", "9.0", "-o", outPath}, "-width"},
+		{"depth_too_small", []string{"gen", "mesh", "kitchenisland", "-depth", "0.2", "-o", outPath}, "-depth"},
+		{"depth_too_large", []string{"gen", "mesh", "kitchenisland", "-depth", "5.0", "-o", outPath}, "-depth"},
+		{"height_too_small", []string{"gen", "mesh", "kitchenisland", "-height", "0.3", "-o", outPath}, "-height"},
+		{"height_too_large", []string{"gen", "mesh", "kitchenisland", "-height", "2.5", "-o", outPath}, "-height"},
 	}
 
 	for _, tc := range cases {

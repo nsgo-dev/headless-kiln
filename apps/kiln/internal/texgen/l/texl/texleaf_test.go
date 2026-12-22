@@ -21,7 +21,7 @@ func TestTexLeafAllPresetsAndPBRMaps(t *testing.T) {
 
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texleaf",
+				"gen", "tex", "leaf",
 				"-out", outPrefix,
 				"-preset", preset,
 				"-size", "64",
@@ -59,7 +59,7 @@ func TestTexLeafAllPresetsAndPBRMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("preset=%s: unmarshal JSON: %v\nraw: %s", preset, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texleaf" || doc.Preset != preset || doc.Size != 64 || doc.Density != 80 || doc.Seed != 101 {
+			if !doc.OK || doc.Command != "gen" || doc.Preset != preset || doc.Size != 64 || doc.Density != 80 || doc.Seed != 101 {
 				t.Fatalf("preset=%s: unexpected JSON report: %+v", preset, doc)
 			}
 			if doc.LeafCount < 10 || doc.LeafCoverage < 0.25 {
@@ -102,7 +102,7 @@ func TestTexLeafDeterminismAndSeedVariation(t *testing.T) {
 	run := func(out string, seed string) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"texleaf",
+			"gen", "tex", "leaf",
 			"-out", out,
 			"-preset", "autumn",
 			"-size", "64",
@@ -269,7 +269,7 @@ func TestTexLeafOutputPathModesAndTextOutput(t *testing.T) {
 	// Directory mode: -out <existing-dir>
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texleaf",
+		"gen", "tex", "leaf",
 		"-out", dir,
 		"-preset", "tropical",
 		"-size", "32",
@@ -297,17 +297,17 @@ func TestTexLeafCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"texleaf", "-json"}, ExitUsage},
-		{"positional-arg", []string{"texleaf", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-preset", []string{"texleaf", "-out", out, "-preset", "cactus", "-json"}, ExitUsage},
-		{"size-too-small", []string{"texleaf", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"size-too-large", []string{"texleaf", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"density-too-small", []string{"texleaf", "-out", out, "-density", "2", "-json"}, ExitUsage},
-		{"density-too-large", []string{"texleaf", "-out", out, "-density", "5000", "-json"}, ExitUsage},
-		{"wet-negative", []string{"texleaf", "-out", out, "-wet", "-0.1", "-json"}, ExitUsage},
-		{"wet-over-one", []string{"texleaf", "-out", out, "-wet", "1.5", "-json"}, ExitUsage},
-		{"veins-negative", []string{"texleaf", "-out", out, "-veins", "-0.2", "-json"}, ExitUsage},
-		{"veins-over-one", []string{"texleaf", "-out", out, "-veins", "1.2", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "leaf", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "leaf", "-out", out, "extra", "-json"}, ExitUsage},
+		{"bad-preset", []string{"gen", "tex", "leaf", "-out", out, "-preset", "cactus", "-json"}, ExitUsage},
+		{"size-too-small", []string{"gen", "tex", "leaf", "-out", out, "-size", "8", "-json"}, ExitUsage},
+		{"size-too-large", []string{"gen", "tex", "leaf", "-out", out, "-size", "8192", "-json"}, ExitUsage},
+		{"density-too-small", []string{"gen", "tex", "leaf", "-out", out, "-density", "2", "-json"}, ExitUsage},
+		{"density-too-large", []string{"gen", "tex", "leaf", "-out", out, "-density", "5000", "-json"}, ExitUsage},
+		{"wet-negative", []string{"gen", "tex", "leaf", "-out", out, "-wet", "-0.1", "-json"}, ExitUsage},
+		{"wet-over-one", []string{"gen", "tex", "leaf", "-out", out, "-wet", "1.5", "-json"}, ExitUsage},
+		{"veins-negative", []string{"gen", "tex", "leaf", "-out", out, "-veins", "-0.2", "-json"}, ExitUsage},
+		{"veins-over-one", []string{"gen", "tex", "leaf", "-out", out, "-veins", "1.2", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -325,7 +325,7 @@ func TestTexLeafCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texleaf" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

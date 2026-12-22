@@ -164,7 +164,7 @@ func TestMeshDisplayCaseCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshdisplaycase",
+		"gen", "mesh", "displaycase",
 		"-preset", "museum",
 		"-finish", "marble",
 		"-artifact", "crown",
@@ -181,7 +181,7 @@ func TestMeshDisplayCaseCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshdisplaycase" || doc.Output != outMuseum ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outMuseum ||
 		doc.Preset != "museum" || doc.Finish != "marble" || doc.Artifact != "crown" || !doc.Lit ||
 		doc.Submeshes != 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -207,7 +207,7 @@ func TestMeshDisplayCaseCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshdisplaycase",
+		"gen", "mesh", "displaycase",
 		"-preset", "scifi",
 		"-lit=false",
 		"-out", outSciFi,
@@ -224,14 +224,14 @@ func TestMeshDisplayCaseCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshdisplaycase"},
-		{"meshdisplaycase", "extra.glb", "-out", outPath},
-		{"meshdisplaycase", "-preset", "aquarium", "-out", outPath},
-		{"meshdisplaycase", "-scale", "0", "-out", outPath},
-		{"meshdisplaycase", "-scale", "-1", "-out", outPath},
-		{"meshdisplaycase", "-scale", "100", "-out", outPath},
-		{"meshdisplaycase", "-artifact", "sword", "-out", outPath},
-		{"meshdisplaycase", "-finish", "plastic", "-out", outPath},
+		{"gen", "mesh", "displaycase"},
+		{"gen", "mesh", "displaycase", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "displaycase", "-preset", "aquarium", "-out", outPath},
+		{"gen", "mesh", "displaycase", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "displaycase", "-scale", "-1", "-out", outPath},
+		{"gen", "mesh", "displaycase", "-scale", "100", "-out", outPath},
+		{"gen", "mesh", "displaycase", "-artifact", "sword", "-out", outPath},
+		{"gen", "mesh", "displaycase", "-finish", "plastic", "-out", outPath},
 	}
 
 	for _, args := range cases {

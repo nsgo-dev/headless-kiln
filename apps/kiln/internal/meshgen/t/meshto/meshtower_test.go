@@ -18,7 +18,7 @@ func TestMeshTowerCLIJSONAndGLB(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshtower",
+		"gen", "mesh", "tower",
 		"-o", outPath,
 		"-style", "castle",
 		"-height", "10",
@@ -54,7 +54,7 @@ func TestMeshTowerCLIJSONAndGLB(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshtower" || doc.Style != "castle" {
+	if !doc.OK || doc.Command != "gen" || doc.Style != "castle" {
 		t.Fatalf("unexpected header: %+v", doc)
 	}
 	if doc.Roof || doc.Merlons != 12 || doc.Seed != 19 {
@@ -87,7 +87,7 @@ func TestMeshTowerCLIAllStylesTextOutput(t *testing.T) {
 		t.Run(style, func(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
-			code := Run([]string{"meshtower", "-o", outPath, "-style", style}, nil, &stdout, &stderr)
+			code := Run([]string{"gen", "mesh", "tower", "-o", outPath, "-style", style}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("style %s exit %d, stderr=%s", style, code, stderr.String())
 			}
@@ -110,12 +110,12 @@ func TestMeshTowerCLIUsageErrors(t *testing.T) {
 		args     []string
 		wantExit int
 	}{
-		{"missing-o", []string{"meshtower"}, ExitUsage},
-		{"extra-pos-arg", []string{"meshtower", "-o", outPath, "extra"}, ExitUsage},
-		{"bad-height", []string{"meshtower", "-o", outPath, "-height", "0"}, ExitUsage},
-		{"bad-radius", []string{"meshtower", "-o", outPath, "-radius", "-1"}, ExitUsage},
-		{"bad-merlons", []string{"meshtower", "-o", outPath, "-merlons", "4"}, ExitUsage},
-		{"bad-style", []string{"meshtower", "-o", outPath, "-style", "unknown"}, ExitFailed},
+		{"missing-o", []string{"gen", "mesh", "tower"}, ExitUsage},
+		{"extra-pos-arg", []string{"gen", "mesh", "tower", "-o", outPath, "extra"}, ExitUsage},
+		{"bad-height", []string{"gen", "mesh", "tower", "-o", outPath, "-height", "0"}, ExitUsage},
+		{"bad-radius", []string{"gen", "mesh", "tower", "-o", outPath, "-radius", "-1"}, ExitUsage},
+		{"bad-merlons", []string{"gen", "mesh", "tower", "-o", outPath, "-merlons", "4"}, ExitUsage},
+		{"bad-style", []string{"gen", "mesh", "tower", "-o", outPath, "-style", "unknown"}, ExitFailed},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

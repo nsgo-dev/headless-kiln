@@ -20,7 +20,7 @@ func TestTexBambooCLIJSONAndMultiMap(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texbamboo",
+		"gen", "tex", "bamboo",
 		"-o", outAlbedo,
 		"-out-normal", outNormal,
 		"-out-roughness", outRough,
@@ -69,7 +69,7 @@ func TestTexBambooCLIJSONAndMultiMap(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texbamboo" {
+	if !doc.OK || doc.Command != "gen" {
 		t.Fatalf("unexpected JSON envelope: %+v", doc)
 	}
 	if doc.Width != 64 || doc.Height != 64 || doc.Preset != "fence" || doc.Mode != "albedo" || doc.Seed != 77 {
@@ -105,7 +105,7 @@ func TestTexBambooCLIModesAndTextOutput(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texbamboo",
+		"gen", "tex", "bamboo",
 		"-o", out,
 		"-width", "32",
 		"-height", "32",
@@ -132,16 +132,16 @@ func TestTexBambooCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-o", []string{"texbamboo", "-json"}, ExitUsage},
-		{"positional-arg", []string{"texbamboo", "-o", out, "extra", "-json"}, ExitUsage},
-		{"bad-preset", []string{"texbamboo", "-o", out, "-preset", "wicker", "-json"}, ExitUsage},
-		{"bad-mode", []string{"texbamboo", "-o", out, "-mode", "metallic", "-json"}, ExitUsage},
-		{"small-width", []string{"texbamboo", "-o", out, "-width", "4", "-json"}, ExitUsage},
-		{"bad-poles", []string{"texbamboo", "-o", out, "-poles", "1", "-json"}, ExitUsage},
-		{"bad-node-freq", []string{"texbamboo", "-o", out, "-node-freq", "25", "-json"}, ExitUsage},
-		{"bad-fiber", []string{"texbamboo", "-o", out, "-fiber-strength", "2.0", "-json"}, ExitUsage},
-		{"bad-weathering", []string{"texbamboo", "-o", out, "-weathering", "-0.5", "-json"}, ExitUsage},
-		{"bad-gloss", []string{"texbamboo", "-o", out, "-gloss", "1.5", "-json"}, ExitUsage},
+		{"missing-o", []string{"gen", "tex", "bamboo", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "bamboo", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-preset", []string{"gen", "tex", "bamboo", "-o", out, "-preset", "wicker", "-json"}, ExitUsage},
+		{"bad-mode", []string{"gen", "tex", "bamboo", "-o", out, "-mode", "metallic", "-json"}, ExitUsage},
+		{"small-width", []string{"gen", "tex", "bamboo", "-o", out, "-width", "4", "-json"}, ExitUsage},
+		{"bad-poles", []string{"gen", "tex", "bamboo", "-o", out, "-poles", "1", "-json"}, ExitUsage},
+		{"bad-node-freq", []string{"gen", "tex", "bamboo", "-o", out, "-node-freq", "25", "-json"}, ExitUsage},
+		{"bad-fiber", []string{"gen", "tex", "bamboo", "-o", out, "-fiber-strength", "2.0", "-json"}, ExitUsage},
+		{"bad-weathering", []string{"gen", "tex", "bamboo", "-o", out, "-weathering", "-0.5", "-json"}, ExitUsage},
+		{"bad-gloss", []string{"gen", "tex", "bamboo", "-o", out, "-gloss", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -159,7 +159,7 @@ func TestTexBambooCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texbamboo" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

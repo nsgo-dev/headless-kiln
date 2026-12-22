@@ -33,7 +33,7 @@ func TestMeshWhiteboardPresetsAndGeometry(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshwhiteboard",
+				"gen", "mesh", "whiteboard",
 				"-preset", tc.name,
 				"-notes", "8",
 				"-strings=true",
@@ -50,7 +50,7 @@ func TestMeshWhiteboardPresetsAndGeometry(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshwhiteboard" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected envelope: %+v", doc)
 			}
 			if doc.Preset != tc.name || doc.Finish != tc.wantFinish {
@@ -246,7 +246,7 @@ func TestMeshWhiteboardCLIPlainAndUsageErrors(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshwhiteboard",
+		"gen", "mesh", "whiteboard",
 		"-preset", "heist",
 		"-finish", "black",
 		"-scale", "1.1",
@@ -263,14 +263,14 @@ func TestMeshWhiteboardCLIPlainAndUsageErrors(t *testing.T) {
 	}
 
 	cases := [][]string{
-		{"meshwhiteboard"},
-		{"meshwhiteboard", "extra.glb", "-out", outPath},
-		{"meshwhiteboard", "-preset", "unknown", "-out", outPath},
-		{"meshwhiteboard", "-scale", "0", "-out", outPath},
-		{"meshwhiteboard", "-scale", "-1", "-out", outPath},
-		{"meshwhiteboard", "-notes", "-1", "-out", outPath},
-		{"meshwhiteboard", "-notes", "17", "-out", outPath},
-		{"meshwhiteboard", "-finish", "marble", "-out", outPath},
+		{"gen", "mesh", "whiteboard"},
+		{"gen", "mesh", "whiteboard", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "whiteboard", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "whiteboard", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "whiteboard", "-scale", "-1", "-out", outPath},
+		{"gen", "mesh", "whiteboard", "-notes", "-1", "-out", outPath},
+		{"gen", "mesh", "whiteboard", "-notes", "17", "-out", outPath},
+		{"gen", "mesh", "whiteboard", "-finish", "marble", "-out", outPath},
 	}
 	for _, args := range cases {
 		stdout.Reset()

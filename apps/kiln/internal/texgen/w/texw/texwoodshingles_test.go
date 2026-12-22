@@ -22,7 +22,7 @@ func TestTexWoodShinglesAllStylesAndMaps(t *testing.T) {
 			outDir := filepath.Join(dir, style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texwoodshingles",
+				"gen", "tex", "woodshingles",
 				"-out", outDir,
 				"-style", style,
 				"-size", "64",
@@ -39,7 +39,7 @@ func TestTexWoodShinglesAllStylesAndMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texwoodshingles" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected envelope: %+v", doc)
 			}
 			if doc.OutDir != outDir || doc.Style != style || doc.Size != 64 || doc.Repeat != 4 || doc.Seed != 101 {
@@ -121,7 +121,7 @@ func TestTexWoodShinglesTextOutput(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "cedar_txt")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texwoodshingles",
+		"gen", "tex", "woodshingles",
 		"-out", outDir,
 		"-style", "cedar",
 		"-size", "32",
@@ -154,7 +154,7 @@ func TestTexWoodShinglesDeterministicAndSeamless(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"texwoodshingles",
+			"gen", "tex", "woodshingles",
 			"-out", tc.out,
 			"-style", "scalloped",
 			"-size", "64",
@@ -305,17 +305,17 @@ func TestTexWoodShinglesWearAndTintVariations(t *testing.T) {
 func TestTexWoodShinglesCLIValidation(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "invalid")
 	cases := [][]string{
-		{"texwoodshingles"},
-		{"texwoodshingles", "extra-arg", "-out", outDir},
-		{"texwoodshingles", "-out", outDir, "-style", "unknown"},
-		{"texwoodshingles", "-out", outDir, "-size", "8"},
-		{"texwoodshingles", "-out", outDir, "-size", "8192"},
-		{"texwoodshingles", "-out", outDir, "-repeat", "0"},
-		{"texwoodshingles", "-out", outDir, "-repeat", "32"},
-		{"texwoodshingles", "-out", outDir, "-wear", "-0.1"},
-		{"texwoodshingles", "-out", outDir, "-wear", "1.5"},
-		{"texwoodshingles", "-out", outDir, "-tint", "not-hex"},
-		{"texwoodshingles", "-out", outDir, "-tint", "#12345"},
+		{"gen", "tex", "woodshingles"},
+		{"gen", "tex", "woodshingles", "extra-arg", "-out", outDir},
+		{"gen", "tex", "woodshingles", "-out", outDir, "-style", "unknown"},
+		{"gen", "tex", "woodshingles", "-out", outDir, "-size", "8"},
+		{"gen", "tex", "woodshingles", "-out", outDir, "-size", "8192"},
+		{"gen", "tex", "woodshingles", "-out", outDir, "-repeat", "0"},
+		{"gen", "tex", "woodshingles", "-out", outDir, "-repeat", "32"},
+		{"gen", "tex", "woodshingles", "-out", outDir, "-wear", "-0.1"},
+		{"gen", "tex", "woodshingles", "-out", outDir, "-wear", "1.5"},
+		{"gen", "tex", "woodshingles", "-out", outDir, "-tint", "not-hex"},
+		{"gen", "tex", "woodshingles", "-out", outDir, "-tint", "#12345"},
 	}
 
 	for _, args := range cases {

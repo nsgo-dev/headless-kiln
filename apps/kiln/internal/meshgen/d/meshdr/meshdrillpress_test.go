@@ -189,7 +189,7 @@ func TestMeshDrillPressCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshdrillpress",
+		"gen", "mesh", "drillpress",
 		"-preset", "floor",
 		"-scale", "1.1",
 		"-vise=true",
@@ -206,7 +206,7 @@ func TestMeshDrillPressCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshdrillpress" || doc.Output != outFloor ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outFloor ||
 		doc.Preset != "floor" || doc.Color != "green" || !doc.Vise || !doc.Guard ||
 		doc.Seed != 9 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected json doc: %+v", doc)
@@ -229,7 +229,7 @@ func TestMeshDrillPressCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshdrillpress",
+		"gen", "mesh", "drillpress",
 		"-preset", "scifi",
 		"-vise=false",
 		"-guard=false",
@@ -253,12 +253,12 @@ func TestMeshDrillPressCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -out", []string{"meshdrillpress"}},
-		{"extra positional arg", []string{"meshdrillpress", "-out", out, "extra"}},
-		{"invalid preset", []string{"meshdrillpress", "-preset", "laser", "-out", out}},
-		{"scale zero", []string{"meshdrillpress", "-scale", "0", "-out", out}},
-		{"scale too large", []string{"meshdrillpress", "-scale", "15", "-out", out}},
-		{"invalid color", []string{"meshdrillpress", "-color", "purple", "-out", out}},
+		{"missing -out", []string{"gen", "mesh", "drillpress"}},
+		{"extra positional arg", []string{"gen", "mesh", "drillpress", "-out", out, "extra"}},
+		{"invalid preset", []string{"gen", "mesh", "drillpress", "-preset", "laser", "-out", out}},
+		{"scale zero", []string{"gen", "mesh", "drillpress", "-scale", "0", "-out", out}},
+		{"scale too large", []string{"gen", "mesh", "drillpress", "-scale", "15", "-out", out}},
+		{"invalid color", []string{"gen", "mesh", "drillpress", "-color", "purple", "-out", out}},
 	}
 
 	for _, tc := range cases {

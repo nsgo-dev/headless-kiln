@@ -19,7 +19,7 @@ func TestMeshChessboardCLIOperations(t *testing.T) {
 	// JSON run for Staunton tournament chessboard with clock and all 32 pieces.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshchessboard",
+		"gen", "mesh", "chessboard",
 		"-preset", "staunton",
 		"-board-size", "0.52",
 		"-height", "0.05",
@@ -43,7 +43,7 @@ func TestMeshChessboardCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshchessboard" || doc.Output != outStaunton ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outStaunton ||
 		doc.Preset != "staunton" || doc.Segments != 16 || !doc.Pieces || !doc.Clock ||
 		doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -69,7 +69,7 @@ func TestMeshChessboardCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshchessboard",
+		"gen", "mesh", "chessboard",
 		"-preset", "holo",
 		"-clock=false",
 		"-o", outHolo,
@@ -86,15 +86,15 @@ func TestMeshChessboardCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshchessboard"},
-		{"meshchessboard", "extra.glb", "-o", outPath},
-		{"meshchessboard", "-preset", "unknown", "-o", outPath},
-		{"meshchessboard", "-board-size", "0", "-o", outPath},
-		{"meshchessboard", "-board-size", "-0.5", "-o", outPath},
-		{"meshchessboard", "-height", "-1", "-o", outPath},
-		{"meshchessboard", "-piece-scale", "0", "-o", outPath},
-		{"meshchessboard", "-segments", "7", "-o", outPath},
-		{"meshchessboard", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "chessboard"},
+		{"gen", "mesh", "chessboard", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "chessboard", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "chessboard", "-board-size", "0", "-o", outPath},
+		{"gen", "mesh", "chessboard", "-board-size", "-0.5", "-o", outPath},
+		{"gen", "mesh", "chessboard", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "chessboard", "-piece-scale", "0", "-o", outPath},
+		{"gen", "mesh", "chessboard", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "chessboard", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -106,7 +106,7 @@ func TestMeshChessboardCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshchessboard", "-frame-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "chessboard", "-frame-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad frame-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

@@ -17,7 +17,7 @@ func TestTexRampCLIOperations(t *testing.T) {
 	linOut := filepath.Join(dir, "linear.png")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texramp",
+		"gen", "tex", "ramp",
 		"-type", "linear",
 		"-width", "32",
 		"-height", "16",
@@ -35,7 +35,7 @@ func TestTexRampCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texramp" || doc.Type != "linear" || doc.Width != 32 || doc.Height != 16 || doc.StopCount != 3 || doc.AngleDeg != 90 || doc.Gamma != 1.5 || doc.Output != linOut {
+	if !doc.OK || doc.Command != "gen" || doc.Type != "linear" || doc.Width != 32 || doc.Height != 16 || doc.StopCount != 3 || doc.AngleDeg != 90 || doc.Gamma != 1.5 || doc.Output != linOut {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
 	gotLin := clikittest.ReadNRGBA(t, linOut)
@@ -51,7 +51,7 @@ func TestTexRampCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texramp",
+		"gen", "tex", "ramp",
 		"-type", "radial",
 		"-width", "33",
 		"-height", "33",
@@ -75,7 +75,7 @@ func TestTexRampCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texramp",
+		"gen", "tex", "ramp",
 		"-type", "grid",
 		"-width", "64",
 		"-height", "64",
@@ -100,20 +100,20 @@ func TestTexRampCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texramp"},
-		{"texramp", "extra-arg", "-o", outPath},
-		{"texramp", "-type", "bogus", "-o", outPath},
-		{"texramp", "-width", "0", "-o", outPath},
-		{"texramp", "-width", "5000", "-o", outPath},
-		{"texramp", "-height", "0", "-o", outPath},
-		{"texramp", "-gamma", "0.05", "-o", outPath},
-		{"texramp", "-gamma", "9.0", "-o", outPath},
-		{"texramp", "-cells", "1", "-o", outPath},
-		{"texramp", "-cells", "256", "-o", outPath},
-		{"texramp", "-line-width", "0", "-o", outPath},
-		{"texramp", "-line-width", "32", "-o", outPath},
-		{"texramp", "-stops", "#ffffff", "-o", outPath},
-		{"texramp", "-stops", "nothex,#ffffff", "-o", outPath},
+		{"gen", "tex", "ramp"},
+		{"gen", "tex", "ramp", "extra-arg", "-o", outPath},
+		{"gen", "tex", "ramp", "-type", "bogus", "-o", outPath},
+		{"gen", "tex", "ramp", "-width", "0", "-o", outPath},
+		{"gen", "tex", "ramp", "-width", "5000", "-o", outPath},
+		{"gen", "tex", "ramp", "-height", "0", "-o", outPath},
+		{"gen", "tex", "ramp", "-gamma", "0.05", "-o", outPath},
+		{"gen", "tex", "ramp", "-gamma", "9.0", "-o", outPath},
+		{"gen", "tex", "ramp", "-cells", "1", "-o", outPath},
+		{"gen", "tex", "ramp", "-cells", "256", "-o", outPath},
+		{"gen", "tex", "ramp", "-line-width", "0", "-o", outPath},
+		{"gen", "tex", "ramp", "-line-width", "32", "-o", outPath},
+		{"gen", "tex", "ramp", "-stops", "#ffffff", "-o", outPath},
+		{"gen", "tex", "ramp", "-stops", "nothex,#ffffff", "-o", outPath},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer
@@ -128,7 +128,7 @@ func TestTexRampCLIGradient(t *testing.T) {
 	dir := t.TempDir()
 	grad := filepath.Join(dir, "fire.gradient.yaml")
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"texramp", "-width", "8", "-height", "8", "-stops", "#000000,#ff4000:0.5,#ffffff", "-gradient", grad, "-o", filepath.Join(dir, "fire.png"), "-json"}, nil, &stdout, &stderr)
+	code := Run([]string{"gen", "tex", "ramp", "-width", "8", "-height", "8", "-stops", "#000000,#ff4000:0.5,#ffffff", "-gradient", grad, "-o", filepath.Join(dir, "fire.png"), "-json"}, nil, &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("texramp -gradient exit %d, stderr=%s", code, stderr.String())
 	}
@@ -141,7 +141,7 @@ func TestTexRampCLIGradient(t *testing.T) {
 	}
 	for _, args := range [][]string{{"-gradient", filepath.Join(dir, "fire.yaml")}, {"-type", "checker", "-gradient", grad}} {
 		stderr.Reset()
-		code := Run(append([]string{"texramp", "-o", filepath.Join(dir, "x.png")}, args...), nil, &stdout, &stderr)
+		code := Run(append([]string{"gen", "tex", "ramp", "-o", filepath.Join(dir, "x.png")}, args...), nil, &stdout, &stderr)
 		if code != ExitUsage || !strings.Contains(stderr.String(), "-gradient") {
 			t.Errorf("texramp %v: exit %d, stderr=%s", args, code, stderr.String())
 		}

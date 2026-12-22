@@ -205,7 +205,7 @@ func TestMeshBalloonCartCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshballooncart",
+		"gen", "mesh", "ballooncart",
 		"-style", "park",
 		"-width", "1.3",
 		"-depth", "0.8",
@@ -223,7 +223,7 @@ func TestMeshBalloonCartCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshballooncart" || doc.Output != outPark ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outPark ||
 		doc.Style != "park" || doc.Balloons != 16 || !doc.Lit ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 10 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -249,7 +249,7 @@ func TestMeshBalloonCartCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshballooncart",
+		"gen", "mesh", "ballooncart",
 		"-style", "festival",
 		"-balloons", "22",
 		"-o", outFest,
@@ -266,15 +266,15 @@ func TestMeshBalloonCartCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshballooncart"},
-		{"meshballooncart", "extra.glb", "-o", outPath},
-		{"meshballooncart", "-style", "unknown", "-o", outPath},
-		{"meshballooncart", "-width", "0.2", "-o", outPath},
-		{"meshballooncart", "-width", "6.0", "-o", outPath},
-		{"meshballooncart", "-depth", "0.1", "-o", outPath},
-		{"meshballooncart", "-height", "0.5", "-o", outPath},
-		{"meshballooncart", "-balloons", "0", "-o", outPath},
-		{"meshballooncart", "-balloons", "100", "-o", outPath},
+		{"gen", "mesh", "ballooncart"},
+		{"gen", "mesh", "ballooncart", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "ballooncart", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "ballooncart", "-width", "0.2", "-o", outPath},
+		{"gen", "mesh", "ballooncart", "-width", "6.0", "-o", outPath},
+		{"gen", "mesh", "ballooncart", "-depth", "0.1", "-o", outPath},
+		{"gen", "mesh", "ballooncart", "-height", "0.5", "-o", outPath},
+		{"gen", "mesh", "ballooncart", "-balloons", "0", "-o", outPath},
+		{"gen", "mesh", "ballooncart", "-balloons", "100", "-o", outPath},
 	}
 
 	for _, args := range cases {

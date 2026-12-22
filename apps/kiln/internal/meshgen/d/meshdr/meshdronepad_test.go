@@ -30,7 +30,7 @@ func TestMeshDronePadStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshdronepad",
+				"gen", "mesh", "dronepad",
 				"-style", tc.name,
 				"-json",
 				"-o", outPath,
@@ -43,7 +43,7 @@ func TestMeshDronePadStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshdronepad" || doc.Output != outPath || doc.Style != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Style != tc.name {
 				t.Fatalf("unexpected result header: %+v", doc)
 			}
 			if math.Abs(doc.Width-tc.wantW) > 1e-6 || math.Abs(doc.Depth-tc.wantD) > 1e-6 || math.Abs(doc.Height-tc.wantH) > 1e-6 {
@@ -135,7 +135,7 @@ func TestMeshDronePadFlagsDeterminismAndOptions(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshdronepad",
+			"gen", "mesh", "dronepad",
 			"-style", "charging",
 			"-width", "4.0",
 			"-depth", "3.6",
@@ -190,15 +190,15 @@ func TestMeshDronePadCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshdronepad"},
-		{"meshdronepad", "extra.glb", "-o", outPath},
-		{"meshdronepad", "-style", "unknown", "-o", outPath},
-		{"meshdronepad", "-width", "0", "-o", outPath},
-		{"meshdronepad", "-width", "-2", "-o", outPath},
-		{"meshdronepad", "-depth", "0", "-o", outPath},
-		{"meshdronepad", "-height", "-0.5", "-o", outPath},
-		{"meshdronepad", "-open", "-0.1", "-o", outPath},
-		{"meshdronepad", "-open", "1.5", "-o", outPath},
+		{"gen", "mesh", "dronepad"},
+		{"gen", "mesh", "dronepad", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "dronepad", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "dronepad", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "dronepad", "-width", "-2", "-o", outPath},
+		{"gen", "mesh", "dronepad", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "dronepad", "-height", "-0.5", "-o", outPath},
+		{"gen", "mesh", "dronepad", "-open", "-0.1", "-o", outPath},
+		{"gen", "mesh", "dronepad", "-open", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

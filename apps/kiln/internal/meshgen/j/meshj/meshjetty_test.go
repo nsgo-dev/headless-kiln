@@ -19,7 +19,7 @@ func TestMeshJettyCLIOperations(t *testing.T) {
 	// JSON run for rocky coastal breakwater jetty.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshjetty",
+		"gen", "mesh", "jetty",
 		"-preset", "breakwater",
 		"-length", "20",
 		"-width", "4.0",
@@ -42,7 +42,7 @@ func TestMeshJettyCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshjetty" || doc.Output != outBreakwater ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outBreakwater ||
 		doc.Preset != "breakwater" || doc.ArmorCount != 28 || doc.Lanterns != 4 ||
 		doc.Submeshes < 3 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -68,7 +68,7 @@ func TestMeshJettyCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshjetty",
+		"gen", "mesh", "jetty",
 		"-preset", "tropical",
 		"-length", "16",
 		"-width", "3.2",
@@ -88,16 +88,16 @@ func TestMeshJettyCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshjetty"},
-		{"meshjetty", "extra.glb", "-o", outPath},
-		{"meshjetty", "-preset", "unknown", "-o", outPath},
-		{"meshjetty", "-length", "2", "-o", outPath},
-		{"meshjetty", "-width", "0.5", "-o", outPath},
-		{"meshjetty", "-height", "0.1", "-o", outPath},
-		{"meshjetty", "-armor-count", "-1", "-o", outPath},
-		{"meshjetty", "-lanterns", "45", "-o", outPath},
-		{"meshjetty", "-segments", "5", "-o", outPath},
-		{"meshjetty", "-segments", "33", "-o", outPath},
+		{"gen", "mesh", "jetty"},
+		{"gen", "mesh", "jetty", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "jetty", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "jetty", "-length", "2", "-o", outPath},
+		{"gen", "mesh", "jetty", "-width", "0.5", "-o", outPath},
+		{"gen", "mesh", "jetty", "-height", "0.1", "-o", outPath},
+		{"gen", "mesh", "jetty", "-armor-count", "-1", "-o", outPath},
+		{"gen", "mesh", "jetty", "-lanterns", "45", "-o", outPath},
+		{"gen", "mesh", "jetty", "-segments", "5", "-o", outPath},
+		{"gen", "mesh", "jetty", "-segments", "33", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -109,7 +109,7 @@ func TestMeshJettyCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshjetty", "-stone-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "jetty", "-stone-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad stone-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

@@ -18,7 +18,7 @@ func TestTexCircuitryCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texcircuitry",
+		"gen", "tex", "circuitry",
 		"-o", outAlbedo,
 		"-width", "128",
 		"-height", "96",
@@ -40,7 +40,7 @@ func TestTexCircuitryCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texcircuitry" || doc.Style != "cyberpunk" || doc.Mode != "albedo" {
+	if !doc.OK || doc.Command != "gen" || doc.Style != "cyberpunk" || doc.Mode != "albedo" {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
 	if doc.Width != 128 || doc.Height != 96 || doc.Grid != 16 || doc.Chips != 3 || doc.Seed != 2026 {
@@ -65,7 +65,7 @@ func TestTexCircuitryCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texcircuitry",
+		"gen", "tex", "circuitry",
 		"-o", outAlien,
 		"-width", "64",
 		"-height", "64",
@@ -89,21 +89,21 @@ func TestTexCircuitryCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texcircuitry"},
-		{"texcircuitry", "extra-pos", "-o", outPath},
-		{"texcircuitry", "-o", outPath, "-width", "0"},
-		{"texcircuitry", "-o", outPath, "-height", "-5"},
-		{"texcircuitry", "-o", outPath, "-style", "unknown"},
-		{"texcircuitry", "-o", outPath, "-mode", "roughness"},
-		{"texcircuitry", "-o", outPath, "-grid", "4"},
-		{"texcircuitry", "-o", outPath, "-grid", "100"},
-		{"texcircuitry", "-o", outPath, "-density", "0.1"},
-		{"texcircuitry", "-o", outPath, "-density", "1.2"},
-		{"texcircuitry", "-o", outPath, "-chips", "-1"},
-		{"texcircuitry", "-o", outPath, "-chips", "20"},
-		{"texcircuitry", "-o", outPath, "-bg-color", "bad"},
-		{"texcircuitry", "-o", outPath, "-trace-color", "#12345"},
-		{"texcircuitry", "-o", outPath, "-pad-color", "#GGGGGG"},
+		{"gen", "tex", "circuitry"},
+		{"gen", "tex", "circuitry", "extra-pos", "-o", outPath},
+		{"gen", "tex", "circuitry", "-o", outPath, "-width", "0"},
+		{"gen", "tex", "circuitry", "-o", outPath, "-height", "-5"},
+		{"gen", "tex", "circuitry", "-o", outPath, "-style", "unknown"},
+		{"gen", "tex", "circuitry", "-o", outPath, "-mode", "roughness"},
+		{"gen", "tex", "circuitry", "-o", outPath, "-grid", "4"},
+		{"gen", "tex", "circuitry", "-o", outPath, "-grid", "100"},
+		{"gen", "tex", "circuitry", "-o", outPath, "-density", "0.1"},
+		{"gen", "tex", "circuitry", "-o", outPath, "-density", "1.2"},
+		{"gen", "tex", "circuitry", "-o", outPath, "-chips", "-1"},
+		{"gen", "tex", "circuitry", "-o", outPath, "-chips", "20"},
+		{"gen", "tex", "circuitry", "-o", outPath, "-bg-color", "bad"},
+		{"gen", "tex", "circuitry", "-o", outPath, "-trace-color", "#12345"},
+		{"gen", "tex", "circuitry", "-o", outPath, "-pad-color", "#GGGGGG"},
 	}
 
 	for _, args := range cases {

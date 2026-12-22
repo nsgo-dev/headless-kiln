@@ -18,7 +18,7 @@ func TestMeshMiningrigCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshminingrig",
+		"gen", "mesh", "miningrig",
 		"-preset", "bucketwheel",
 		"-length", "30",
 		"-width", "10",
@@ -43,7 +43,7 @@ func TestMeshMiningrigCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshminingrig" || doc.Output != outBagger ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outBagger ||
 		doc.Preset != "bucketwheel" || doc.Buckets != 14 || doc.Segments != 16 ||
 		doc.Submeshes != 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -69,7 +69,7 @@ func TestMeshMiningrigCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshminingrig",
+		"gen", "mesh", "miningrig",
 		"-preset", "headframe",
 		"-o", outHeadframe,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -85,7 +85,7 @@ func TestMeshMiningrigCLIAllPresets(t *testing.T) {
 	for _, preset := range []string{"bucketwheel", "headframe", "drillrig", "scifi", "stampmill"} {
 		out := filepath.Join(dir, preset+".glb")
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{"meshminingrig", "-preset", preset, "-json", "-o", out}, nil, &stdout, &stderr); code != ExitOK {
+		if code := Run([]string{"gen", "mesh", "miningrig", "-preset", preset, "-json", "-o", out}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("preset %s failed with exit %d: %s", preset, code, stderr.String())
 		}
 		var doc mmngResult
@@ -103,17 +103,17 @@ func TestMeshMiningrigCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshminingrig"},
-		{"meshminingrig", "extra.glb", "-o", outPath},
-		{"meshminingrig", "-preset", "unknown", "-o", outPath},
-		{"meshminingrig", "-length", "0", "-o", outPath},
-		{"meshminingrig", "-width", "-2", "-o", outPath},
-		{"meshminingrig", "-height", "0", "-o", outPath},
-		{"meshminingrig", "-wheel-radius", "-1", "-o", outPath},
-		{"meshminingrig", "-boom-angle", "90", "-o", outPath},
-		{"meshminingrig", "-buckets", "2", "-o", outPath},
-		{"meshminingrig", "-segments", "5", "-o", outPath},
-		{"meshminingrig", "-segments", "49", "-o", outPath},
+		{"gen", "mesh", "miningrig"},
+		{"gen", "mesh", "miningrig", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "miningrig", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "miningrig", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "miningrig", "-width", "-2", "-o", outPath},
+		{"gen", "mesh", "miningrig", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "miningrig", "-wheel-radius", "-1", "-o", outPath},
+		{"gen", "mesh", "miningrig", "-boom-angle", "90", "-o", outPath},
+		{"gen", "mesh", "miningrig", "-buckets", "2", "-o", outPath},
+		{"gen", "mesh", "miningrig", "-segments", "5", "-o", outPath},
+		{"gen", "mesh", "miningrig", "-segments", "49", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -125,7 +125,7 @@ func TestMeshMiningrigCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshminingrig", "-steel-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "miningrig", "-steel-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad steel-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

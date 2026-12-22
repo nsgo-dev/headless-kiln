@@ -168,7 +168,7 @@ func TestMeshJetpackCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshjetpack",
+		"gen", "mesh", "jetpack",
 		"-preset", "bounty",
 		"-finish", "bounty",
 		"-scale", "1.1",
@@ -185,7 +185,7 @@ func TestMeshJetpackCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshjetpack" || doc.Output != outPath ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 		doc.Preset != "bounty" || doc.Finish != "bounty" || !doc.Wings || !doc.Glow ||
 		doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected json doc: %+v", doc)
@@ -211,7 +211,7 @@ func TestMeshJetpackCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshjetpack",
+		"gen", "mesh", "jetpack",
 		"-preset", "steampunk",
 		"-out", outSteam,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -227,12 +227,12 @@ func TestMeshJetpackCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshjetpack"},
-		{"meshjetpack", "extra.glb", "-out", outPath},
-		{"meshjetpack", "-preset", "unknown", "-out", outPath},
-		{"meshjetpack", "-finish", "wood", "-out", outPath},
-		{"meshjetpack", "-scale", "0", "-out", outPath},
-		{"meshjetpack", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "jetpack"},
+		{"gen", "mesh", "jetpack", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "jetpack", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "jetpack", "-finish", "wood", "-out", outPath},
+		{"gen", "mesh", "jetpack", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "jetpack", "-scale", "-1.5", "-out", outPath},
 	}
 
 	for _, args := range cases {

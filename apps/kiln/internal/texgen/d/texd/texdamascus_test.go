@@ -23,7 +23,7 @@ func TestTexDamascusCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texdamascus",
+		"gen", "tex", "damascus",
 		"-size", "96",
 		"-style", "steel",
 		"-mode", "albedo",
@@ -48,7 +48,7 @@ func TestTexDamascusCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texdamascus" ||
+	if !doc.OK || doc.Command != "gen" ||
 		doc.Style != "steel" || doc.Mode != "albedo" ||
 		doc.Width != 96 || doc.Height != 96 || doc.Layers != 12 ||
 		doc.Warp != 0.85 || doc.Etch != 0.7 || doc.Hammer != 0.3 || doc.Seed != 42 {
@@ -95,7 +95,7 @@ func TestTexDamascusCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texdamascus",
+		"gen", "tex", "damascus",
 		"-width", "80",
 		"-height", "48",
 		"-style", "valyrian",
@@ -124,7 +124,7 @@ func TestTexDamascusStylesSeamlessAndDeterministic(t *testing.T) {
 		p := filepath.Join(dir, name+".png")
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"texdamascus",
+			"gen", "tex", "damascus",
 			"-size", "128",
 			"-style", style,
 			"-seed", strings.TrimSpace(txdmsFormatInt64(seed)),
@@ -229,22 +229,22 @@ func TestTexDamascusCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texdamascus"},
-		{"texdamascus", "extra-arg", "-o", outPath},
-		{"texdamascus", "-style", "unknown", "-o", outPath},
-		{"texdamascus", "-mode", "unknown", "-o", outPath},
-		{"texdamascus", "-size", "8", "-o", outPath},
-		{"texdamascus", "-size", "8192", "-o", outPath},
-		{"texdamascus", "-width", "8", "-o", outPath},
-		{"texdamascus", "-height", "8192", "-o", outPath},
-		{"texdamascus", "-layers", "1", "-o", outPath},
-		{"texdamascus", "-layers", "64", "-o", outPath},
-		{"texdamascus", "-warp", "-0.1", "-o", outPath},
-		{"texdamascus", "-warp", "3.0", "-o", outPath},
-		{"texdamascus", "-etch", "-0.1", "-o", outPath},
-		{"texdamascus", "-etch", "1.5", "-o", outPath},
-		{"texdamascus", "-hammer", "-0.1", "-o", outPath},
-		{"texdamascus", "-hammer", "1.5", "-o", outPath},
+		{"gen", "tex", "damascus"},
+		{"gen", "tex", "damascus", "extra-arg", "-o", outPath},
+		{"gen", "tex", "damascus", "-style", "unknown", "-o", outPath},
+		{"gen", "tex", "damascus", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "damascus", "-size", "8", "-o", outPath},
+		{"gen", "tex", "damascus", "-size", "8192", "-o", outPath},
+		{"gen", "tex", "damascus", "-width", "8", "-o", outPath},
+		{"gen", "tex", "damascus", "-height", "8192", "-o", outPath},
+		{"gen", "tex", "damascus", "-layers", "1", "-o", outPath},
+		{"gen", "tex", "damascus", "-layers", "64", "-o", outPath},
+		{"gen", "tex", "damascus", "-warp", "-0.1", "-o", outPath},
+		{"gen", "tex", "damascus", "-warp", "3.0", "-o", outPath},
+		{"gen", "tex", "damascus", "-etch", "-0.1", "-o", outPath},
+		{"gen", "tex", "damascus", "-etch", "1.5", "-o", outPath},
+		{"gen", "tex", "damascus", "-hammer", "-0.1", "-o", outPath},
+		{"gen", "tex", "damascus", "-hammer", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

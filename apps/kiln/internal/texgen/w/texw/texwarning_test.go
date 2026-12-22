@@ -18,7 +18,7 @@ func TestTexWarningCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texwarning",
+		"gen", "tex", "warning",
 		"-width", "64",
 		"-height", "64",
 		"-style", "stripes",
@@ -41,7 +41,7 @@ func TestTexWarningCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texwarning" || doc.Style != "stripes" || doc.Mode != "albedo" ||
+	if !doc.OK || doc.Command != "gen" || doc.Style != "stripes" || doc.Mode != "albedo" ||
 		doc.Width != 64 || doc.Height != 64 || doc.Stripes != 6 || doc.Seed != 17 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -64,7 +64,7 @@ func TestTexWarningCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texwarning",
+		"gen", "tex", "warning",
 		"-width", "48",
 		"-height", "48",
 		"-style", "airlock",
@@ -83,16 +83,16 @@ func TestTexWarningCLIUsageErrors(t *testing.T) {
 	out := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texwarning"},
-		{"texwarning", "extra-arg", "-o", out},
-		{"texwarning", "-style", "invalid", "-o", out},
-		{"texwarning", "-mode", "invalid", "-o", out},
-		{"texwarning", "-width", "0", "-o", out},
-		{"texwarning", "-height", "-8", "-o", out},
-		{"texwarning", "-stripes", "1", "-o", out},
-		{"texwarning", "-stripes", "30", "-o", out},
-		{"texwarning", "-wear", "-0.1", "-o", out},
-		{"texwarning", "-wear", "1.5", "-o", out},
+		{"gen", "tex", "warning"},
+		{"gen", "tex", "warning", "extra-arg", "-o", out},
+		{"gen", "tex", "warning", "-style", "invalid", "-o", out},
+		{"gen", "tex", "warning", "-mode", "invalid", "-o", out},
+		{"gen", "tex", "warning", "-width", "0", "-o", out},
+		{"gen", "tex", "warning", "-height", "-8", "-o", out},
+		{"gen", "tex", "warning", "-stripes", "1", "-o", out},
+		{"gen", "tex", "warning", "-stripes", "30", "-o", out},
+		{"gen", "tex", "warning", "-wear", "-0.1", "-o", out},
+		{"gen", "tex", "warning", "-wear", "1.5", "-o", out},
 	}
 
 	for _, args := range cases {

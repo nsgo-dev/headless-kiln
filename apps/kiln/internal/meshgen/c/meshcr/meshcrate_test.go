@@ -18,7 +18,7 @@ func TestMeshCrateCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshcrate",
+		"gen", "mesh", "crate",
 		"-style", "scifi",
 		"-width", "1.5",
 		"-height", "0.8",
@@ -35,7 +35,7 @@ func TestMeshCrateCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshcrate" || doc.Output != outScifi ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outScifi ||
 		doc.Style != "scifi" || doc.Submeshes != 3 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -60,7 +60,7 @@ func TestMeshCrateCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshcrate",
+		"gen", "mesh", "crate",
 		"-style", "crate",
 		"-o", outCrate,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -76,12 +76,12 @@ func TestMeshCrateCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcrate"},
-		{"meshcrate", "extra.glb", "-o", outPath},
-		{"meshcrate", "-style", "unknown", "-o", outPath},
-		{"meshcrate", "-width", "0", "-o", outPath},
-		{"meshcrate", "-height", "-1", "-o", outPath},
-		{"meshcrate", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "crate"},
+		{"gen", "mesh", "crate", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "crate", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "crate", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "crate", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "crate", "-depth", "0", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -93,13 +93,13 @@ func TestMeshCrateCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshcrate", "-color", "bad-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "crate", "-color", "bad-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"meshcrate", "-trim-color", "#12345", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "crate", "-trim-color", "#12345", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad trim-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

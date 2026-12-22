@@ -16,7 +16,7 @@ func TestTexScratchesCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texscratches",
+		"gen", "tex", "scratches",
 		"-width", "128",
 		"-height", "96",
 		"-mode", "cracks",
@@ -37,7 +37,7 @@ func TestTexScratchesCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texscratches" || doc.Mode != "cracks" ||
+	if !doc.OK || doc.Command != "gen" || doc.Mode != "cracks" ||
 		doc.Width != 128 || doc.Height != 96 || doc.Count != 90 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -64,7 +64,7 @@ func TestTexScratchesCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texscratches",
+		"gen", "tex", "scratches",
 		"-width", "64",
 		"-height", "64",
 		"-mode", "directional",
@@ -90,23 +90,23 @@ func TestTexScratchesCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	usageCases := [][]string{
-		{"texscratches"},
-		{"texscratches", "extra-arg", "-o", outPath},
-		{"texscratches", "-mode", "unknown", "-o", outPath},
-		{"texscratches", "-width", "8", "-o", outPath},
-		{"texscratches", "-width", "5000", "-o", outPath},
-		{"texscratches", "-height", "4", "-o", outPath},
-		{"texscratches", "-count", "0", "-o", outPath},
-		{"texscratches", "-count", "6000", "-o", outPath},
-		{"texscratches", "-min-len", "0", "-o", outPath},
-		{"texscratches", "-max-len", "1.5", "-o", outPath},
-		{"texscratches", "-min-len", "0.5", "-max-len", "0.2", "-o", outPath},
-		{"texscratches", "-line-width", "0.1", "-o", outPath},
-		{"texscratches", "-line-width", "30", "-o", outPath},
-		{"texscratches", "-curvature", "-0.1", "-o", outPath},
-		{"texscratches", "-curvature", "3.0", "-o", outPath},
-		{"texscratches", "-spread", "-1", "-o", outPath},
-		{"texscratches", "-spread", "200", "-o", outPath},
+		{"gen", "tex", "scratches"},
+		{"gen", "tex", "scratches", "extra-arg", "-o", outPath},
+		{"gen", "tex", "scratches", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "scratches", "-width", "8", "-o", outPath},
+		{"gen", "tex", "scratches", "-width", "5000", "-o", outPath},
+		{"gen", "tex", "scratches", "-height", "4", "-o", outPath},
+		{"gen", "tex", "scratches", "-count", "0", "-o", outPath},
+		{"gen", "tex", "scratches", "-count", "6000", "-o", outPath},
+		{"gen", "tex", "scratches", "-min-len", "0", "-o", outPath},
+		{"gen", "tex", "scratches", "-max-len", "1.5", "-o", outPath},
+		{"gen", "tex", "scratches", "-min-len", "0.5", "-max-len", "0.2", "-o", outPath},
+		{"gen", "tex", "scratches", "-line-width", "0.1", "-o", outPath},
+		{"gen", "tex", "scratches", "-line-width", "30", "-o", outPath},
+		{"gen", "tex", "scratches", "-curvature", "-0.1", "-o", outPath},
+		{"gen", "tex", "scratches", "-curvature", "3.0", "-o", outPath},
+		{"gen", "tex", "scratches", "-spread", "-1", "-o", outPath},
+		{"gen", "tex", "scratches", "-spread", "200", "-o", outPath},
 	}
 
 	for _, args := range usageCases {
@@ -118,14 +118,14 @@ func TestTexScratchesCLIUsageErrors(t *testing.T) {
 
 	// JSON failure envelope on usage error with -json.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texscratches", "-mode", "nope", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
+	if code := Run([]string{"gen", "tex", "scratches", "-mode", "nope", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("invalid mode with -json exit %d, want ExitUsage (%d); stderr=%s", code, ExitUsage, stderr.String())
 	}
 	var failDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {
 		t.Fatalf("unmarshal failure json: %v\n%s", err, stdout.String())
 	}
-	if failDoc.OK || failDoc.Command != "texscratches" || failDoc.Error == "" {
+	if failDoc.OK || failDoc.Command != "gen" || failDoc.Error == "" {
 		t.Fatalf("unexpected failure json: %+v", failDoc)
 	}
 }

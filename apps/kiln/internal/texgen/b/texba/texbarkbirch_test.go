@@ -24,7 +24,7 @@ func TestTexBarkBirchAllStylesAndCLIJSON(t *testing.T) {
 			outDir := filepath.Join(dir, "birch_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texbarkbirch",
+				"gen", "tex", "barkbirch",
 				"-out", outDir,
 				"-style", style,
 				"-size", "64",
@@ -41,7 +41,7 @@ func TestTexBarkBirchAllStylesAndCLIJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw=%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texbarkbirch" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected envelope: %+v", doc)
 			}
 			if doc.Style != style || doc.Size != 64 || doc.Repeat != 3 || doc.Seed != 101 || doc.OutDir != outDir {
@@ -133,7 +133,7 @@ func TestTexBarkBirchAllStylesAndCLIJSON(t *testing.T) {
 	textDir := filepath.Join(dir, "text_out")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texbarkbirch",
+		"gen", "tex", "barkbirch",
 		"-out", textDir,
 		"-style", "peeling",
 		"-size", "32",
@@ -162,7 +162,7 @@ func TestTexBarkBirchSeamlessAndDeterministic(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"texbarkbirch",
+			"gen", "tex", "barkbirch",
 			"-out", tc.outDir,
 			"-style", "peeling",
 			"-size", "64",
@@ -314,17 +314,17 @@ func TestTexBarkBirchCLIUsageErrors(t *testing.T) {
 	outDir := filepath.Join(dir, "out")
 
 	cases := [][]string{
-		{"texbarkbirch"},
-		{"texbarkbirch", "extra", "-out", outDir},
-		{"texbarkbirch", "-out", outDir, "-style", "oak"},
-		{"texbarkbirch", "-out", outDir, "-size", "8"},
-		{"texbarkbirch", "-out", outDir, "-size", "8192"},
-		{"texbarkbirch", "-out", outDir, "-repeat", "0"},
-		{"texbarkbirch", "-out", outDir, "-repeat", "64"},
-		{"texbarkbirch", "-out", outDir, "-wear", "-0.1"},
-		{"texbarkbirch", "-out", outDir, "-wear", "1.5"},
-		{"texbarkbirch", "-out", outDir, "-tint", "not-a-color"},
-		{"texbarkbirch", "-out", outDir, "-tint", "#12345"},
+		{"gen", "tex", "barkbirch"},
+		{"gen", "tex", "barkbirch", "extra", "-out", outDir},
+		{"gen", "tex", "barkbirch", "-out", outDir, "-style", "oak"},
+		{"gen", "tex", "barkbirch", "-out", outDir, "-size", "8"},
+		{"gen", "tex", "barkbirch", "-out", outDir, "-size", "8192"},
+		{"gen", "tex", "barkbirch", "-out", outDir, "-repeat", "0"},
+		{"gen", "tex", "barkbirch", "-out", outDir, "-repeat", "64"},
+		{"gen", "tex", "barkbirch", "-out", outDir, "-wear", "-0.1"},
+		{"gen", "tex", "barkbirch", "-out", outDir, "-wear", "1.5"},
+		{"gen", "tex", "barkbirch", "-out", outDir, "-tint", "not-a-color"},
+		{"gen", "tex", "barkbirch", "-out", outDir, "-tint", "#12345"},
 	}
 
 	for _, args := range cases {

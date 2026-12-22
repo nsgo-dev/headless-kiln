@@ -21,7 +21,7 @@ func TestMeshOvenAllPresets(t *testing.T) {
 			outPath := filepath.Join(dir, preset+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshoven",
+				"gen", "mesh", "oven",
 				"-preset", preset,
 				"-lit=true",
 				"-cookware=true",
@@ -38,7 +38,7 @@ func TestMeshOvenAllPresets(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshoven" || doc.Preset != preset || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Preset != preset || doc.Output != outPath {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 4 {
@@ -75,7 +75,7 @@ func TestMeshOvenFlagsColorsAndScale(t *testing.T) {
 		outPath := filepath.Join(dir, "range_"+c+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshoven",
+			"gen", "mesh", "oven",
 			"-preset", "range",
 			"-color", c,
 			"-scale", "1.5",
@@ -184,12 +184,12 @@ func TestMeshOvenCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "oven.glb")
 
 	cases := [][]string{
-		{"meshoven"},
-		{"meshoven", "extra.glb", "-out", outPath},
-		{"meshoven", "-preset", "microwave", "-out", outPath},
-		{"meshoven", "-scale", "0", "-out", outPath},
-		{"meshoven", "-scale", "-1.5", "-out", outPath},
-		{"meshoven", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "oven"},
+		{"gen", "mesh", "oven", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "oven", "-preset", "microwave", "-out", outPath},
+		{"gen", "mesh", "oven", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "oven", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "oven", "-color", "purple", "-out", outPath},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer

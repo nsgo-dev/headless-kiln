@@ -16,7 +16,7 @@ func TestTexPatternCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texpattern",
+		"gen", "tex", "pattern",
 		"-type", "hex",
 		"-width", "96",
 		"-height", "96",
@@ -38,7 +38,7 @@ func TestTexPatternCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texpattern" || doc.Type != "hex" || doc.Width != 96 || doc.Height != 96 || doc.Scale != 3 {
+	if !doc.OK || doc.Command != "gen" || doc.Type != "hex" || doc.Width != 96 || doc.Height != 96 || doc.Scale != 3 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
 	if doc.Output != outPath || doc.HeightOut != heightPath {
@@ -58,7 +58,7 @@ func TestTexPatternCLIOperations(t *testing.T) {
 	weaveOut := filepath.Join(dir, "weave.png")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"texpattern", "-type", "weave", "-width", "64", "-height", "64", "-o", weaveOut}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "tex", "pattern", "-type", "weave", "-width", "64", "-height", "64", "-o", weaveOut}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texpattern text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), weaveOut) || !strings.Contains(stdout.String(), "type=weave") {
@@ -71,17 +71,17 @@ func TestTexPatternCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texpattern"},
-		{"texpattern", "extra-arg", "-o", outPath},
-		{"texpattern", "-type", "unknown", "-o", outPath},
-		{"texpattern", "-width", "8", "-o", outPath},
-		{"texpattern", "-height", "4096", "-o", outPath},
-		{"texpattern", "-scale", "0", "-o", outPath},
-		{"texpattern", "-scale", "64", "-o", outPath},
-		{"texpattern", "-grout", "-0.1", "-o", outPath},
-		{"texpattern", "-grout", "0.5", "-o", outPath},
-		{"texpattern", "-variation", "-0.1", "-o", outPath},
-		{"texpattern", "-variation", "0.8", "-o", outPath},
+		{"gen", "tex", "pattern"},
+		{"gen", "tex", "pattern", "extra-arg", "-o", outPath},
+		{"gen", "tex", "pattern", "-type", "unknown", "-o", outPath},
+		{"gen", "tex", "pattern", "-width", "8", "-o", outPath},
+		{"gen", "tex", "pattern", "-height", "4096", "-o", outPath},
+		{"gen", "tex", "pattern", "-scale", "0", "-o", outPath},
+		{"gen", "tex", "pattern", "-scale", "64", "-o", outPath},
+		{"gen", "tex", "pattern", "-grout", "-0.1", "-o", outPath},
+		{"gen", "tex", "pattern", "-grout", "0.5", "-o", outPath},
+		{"gen", "tex", "pattern", "-variation", "-0.1", "-o", outPath},
+		{"gen", "tex", "pattern", "-variation", "0.8", "-o", outPath},
 	}
 
 	for _, args := range cases {

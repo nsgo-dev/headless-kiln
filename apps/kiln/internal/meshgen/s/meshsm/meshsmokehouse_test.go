@@ -30,7 +30,7 @@ func TestMeshSmokehouseAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshsmokehouse",
+				"gen", "mesh", "smokehouse",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -44,7 +44,7 @@ func TestMeshSmokehouseAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshsmokehouse" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Lit || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -194,7 +194,7 @@ func TestMeshSmokehouseDeterminism(t *testing.T) {
 
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{"meshsmokehouse", "-style", "timber", "-seed", "99", "-o", out}, nil, &stdout, &stderr); code != ExitOK {
+		if code := Run([]string{"gen", "mesh", "smokehouse", "-style", "timber", "-seed", "99", "-o", out}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run failed: %d stderr=%s", code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), "style=timber") {
@@ -220,13 +220,13 @@ func TestMeshSmokehouseValidationErrors(t *testing.T) {
 	out := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshsmokehouse"},
-		{"meshsmokehouse", "-o", out, "extra"},
-		{"meshsmokehouse", "-o", out, "-style", "invalid"},
-		{"meshsmokehouse", "-o", out, "-open", "1.5"},
-		{"meshsmokehouse", "-o", out, "-open", "-0.1"},
-		{"meshsmokehouse", "-o", out, "-width", "-1"},
-		{"meshsmokehouse", "-o", out, "-height", "20"},
+		{"gen", "mesh", "smokehouse"},
+		{"gen", "mesh", "smokehouse", "-o", out, "extra"},
+		{"gen", "mesh", "smokehouse", "-o", out, "-style", "invalid"},
+		{"gen", "mesh", "smokehouse", "-o", out, "-open", "1.5"},
+		{"gen", "mesh", "smokehouse", "-o", out, "-open", "-0.1"},
+		{"gen", "mesh", "smokehouse", "-o", out, "-width", "-1"},
+		{"gen", "mesh", "smokehouse", "-o", out, "-height", "20"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer

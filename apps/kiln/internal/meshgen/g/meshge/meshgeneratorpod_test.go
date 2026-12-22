@@ -29,7 +29,7 @@ func TestMeshGeneratorPodAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshgeneratorpod",
+				"gen", "mesh", "generatorpod",
 				"-style", tc.name,
 				"-width", "1.8",
 				"-depth", "1.05",
@@ -46,7 +46,7 @@ func TestMeshGeneratorPodAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshgeneratorpod" || doc.Style != tc.name || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Style != tc.name || doc.Output != outPath {
 				t.Fatalf("unexpected result header: %+v", doc)
 			}
 			if doc.Material != tc.wantDefaultMat || !doc.Lit || !doc.HasEmissive {
@@ -151,7 +151,7 @@ func TestMeshGeneratorPodVariationsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshgeneratorpod",
+			"gen", "mesh", "generatorpod",
 			"-style", "diesel",
 			"-material", "desert",
 			"-seed", "42",
@@ -181,7 +181,7 @@ func TestMeshGeneratorPodVariationsAndDeterminism(t *testing.T) {
 	outSeed := filepath.Join(dir, "diesel_seed.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshgeneratorpod",
+		"gen", "mesh", "generatorpod",
 		"-style", "diesel",
 		"-material", "desert",
 		"-seed", "105",
@@ -239,15 +239,15 @@ func TestMeshGeneratorPodCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshgeneratorpod"},
-		{"meshgeneratorpod", "extra.glb", "-out", outPath},
-		{"meshgeneratorpod", "-style", "unknown", "-out", outPath},
-		{"meshgeneratorpod", "-material", "unknown", "-out", outPath},
-		{"meshgeneratorpod", "-width", "0", "-out", outPath},
-		{"meshgeneratorpod", "-depth", "-1", "-out", outPath},
-		{"meshgeneratorpod", "-height", "0", "-out", outPath},
-		{"meshgeneratorpod", "-width", "NaN", "-out", outPath},
-		{"meshgeneratorpod", "-height", "Inf", "-out", outPath},
+		{"gen", "mesh", "generatorpod"},
+		{"gen", "mesh", "generatorpod", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "generatorpod", "-style", "unknown", "-out", outPath},
+		{"gen", "mesh", "generatorpod", "-material", "unknown", "-out", outPath},
+		{"gen", "mesh", "generatorpod", "-width", "0", "-out", outPath},
+		{"gen", "mesh", "generatorpod", "-depth", "-1", "-out", outPath},
+		{"gen", "mesh", "generatorpod", "-height", "0", "-out", outPath},
+		{"gen", "mesh", "generatorpod", "-width", "NaN", "-out", outPath},
+		{"gen", "mesh", "generatorpod", "-height", "Inf", "-out", outPath},
 	}
 
 	for _, args := range cases {

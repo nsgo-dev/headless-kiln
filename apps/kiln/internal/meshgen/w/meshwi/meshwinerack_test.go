@@ -21,7 +21,7 @@ func TestMeshWineRackAllPresets(t *testing.T) {
 			outPath := filepath.Join(dir, preset+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshwinerack",
+				"gen", "mesh", "winerack",
 				"-preset", preset,
 				"-rows", "4",
 				"-cols", "5",
@@ -39,7 +39,7 @@ func TestMeshWineRackAllPresets(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshwinerack" || doc.Output != outPath || doc.Preset != preset {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Preset != preset {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 5 || doc.Bottles <= 0 || doc.GlassCount <= 0 {
@@ -87,7 +87,7 @@ func TestMeshWineRackFinishesAndFlags(t *testing.T) {
 			outPath := filepath.Join(dir, finish+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshwinerack",
+				"gen", "mesh", "winerack",
 				"-preset", "cellar",
 				"-finish", finish,
 				"-scale", "1.25",
@@ -211,18 +211,18 @@ func TestMeshWineRackCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshwinerack"},
-		{"meshwinerack", "extra.glb", "-out", outPath},
-		{"meshwinerack", "-preset", "unknown", "-out", outPath},
-		{"meshwinerack", "-scale", "0", "-out", outPath},
-		{"meshwinerack", "-scale", "-1", "-out", outPath},
-		{"meshwinerack", "-rows", "1", "-out", outPath},
-		{"meshwinerack", "-rows", "7", "-out", outPath},
-		{"meshwinerack", "-cols", "2", "-out", outPath},
-		{"meshwinerack", "-cols", "9", "-out", outPath},
-		{"meshwinerack", "-fill", "0.1", "-out", outPath},
-		{"meshwinerack", "-fill", "1.1", "-out", outPath},
-		{"meshwinerack", "-finish", "plastic", "-out", outPath},
+		{"gen", "mesh", "winerack"},
+		{"gen", "mesh", "winerack", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "winerack", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "winerack", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "winerack", "-scale", "-1", "-out", outPath},
+		{"gen", "mesh", "winerack", "-rows", "1", "-out", outPath},
+		{"gen", "mesh", "winerack", "-rows", "7", "-out", outPath},
+		{"gen", "mesh", "winerack", "-cols", "2", "-out", outPath},
+		{"gen", "mesh", "winerack", "-cols", "9", "-out", outPath},
+		{"gen", "mesh", "winerack", "-fill", "0.1", "-out", outPath},
+		{"gen", "mesh", "winerack", "-fill", "1.1", "-out", outPath},
+		{"gen", "mesh", "winerack", "-finish", "plastic", "-out", outPath},
 	}
 
 	for _, args := range cases {

@@ -18,7 +18,7 @@ func TestTexMetalGridCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texmetalgrid",
+		"gen", "tex", "metalgrid",
 		"-width", "96",
 		"-height", "96",
 		"-style", "chainlink",
@@ -42,7 +42,7 @@ func TestTexMetalGridCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texmetalgrid" || doc.Style != "chainlink" || doc.Mode != "albedo" ||
+	if !doc.OK || doc.Command != "gen" || doc.Style != "chainlink" || doc.Mode != "albedo" ||
 		doc.Width != 96 || doc.Height != 96 || doc.Scale != 8 || !doc.Transparent || doc.Seed != 17 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -85,7 +85,7 @@ func TestTexMetalGridCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texmetalgrid",
+		"gen", "tex", "metalgrid",
 		"-width", "64",
 		"-height", "64",
 		"-style", "hexgrille",
@@ -111,20 +111,20 @@ func TestTexMetalGridCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texmetalgrid"},
-		{"texmetalgrid", "extra-arg", "-o", outPath},
-		{"texmetalgrid", "-style", "unknown", "-o", outPath},
-		{"texmetalgrid", "-mode", "unknown", "-o", outPath},
-		{"texmetalgrid", "-width", "0", "-o", outPath},
-		{"texmetalgrid", "-width", "8192", "-o", outPath},
-		{"texmetalgrid", "-height", "0", "-o", outPath},
-		{"texmetalgrid", "-height", "8192", "-o", outPath},
-		{"texmetalgrid", "-scale", "0", "-o", outPath},
-		{"texmetalgrid", "-scale", "128", "-o", outPath},
-		{"texmetalgrid", "-thickness", "0.02", "-o", outPath},
-		{"texmetalgrid", "-thickness", "0.75", "-o", outPath},
-		{"texmetalgrid", "-rust", "-0.1", "-o", outPath},
-		{"texmetalgrid", "-rust", "1.5", "-o", outPath},
+		{"gen", "tex", "metalgrid"},
+		{"gen", "tex", "metalgrid", "extra-arg", "-o", outPath},
+		{"gen", "tex", "metalgrid", "-style", "unknown", "-o", outPath},
+		{"gen", "tex", "metalgrid", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "metalgrid", "-width", "0", "-o", outPath},
+		{"gen", "tex", "metalgrid", "-width", "8192", "-o", outPath},
+		{"gen", "tex", "metalgrid", "-height", "0", "-o", outPath},
+		{"gen", "tex", "metalgrid", "-height", "8192", "-o", outPath},
+		{"gen", "tex", "metalgrid", "-scale", "0", "-o", outPath},
+		{"gen", "tex", "metalgrid", "-scale", "128", "-o", outPath},
+		{"gen", "tex", "metalgrid", "-thickness", "0.02", "-o", outPath},
+		{"gen", "tex", "metalgrid", "-thickness", "0.75", "-o", outPath},
+		{"gen", "tex", "metalgrid", "-rust", "-0.1", "-o", outPath},
+		{"gen", "tex", "metalgrid", "-rust", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

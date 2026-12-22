@@ -31,7 +31,7 @@ func TestMeshChairliftAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, "chairlift-"+tc.style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshchairlift",
+				"gen", "mesh", "chairlift",
 				"-style", tc.style,
 				"-width", tc.width,
 				"-depth", "1.3",
@@ -50,7 +50,7 @@ func TestMeshChairliftAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nstdout=%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshchairlift" || doc.Output != outPath || doc.Style != tc.style || doc.Seats != tc.seats || !doc.Bar {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Style != tc.style || doc.Seats != tc.seats || !doc.Bar {
 				t.Fatalf("unexpected report header: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes != tc.wantMats || len(doc.Materials) != tc.wantMats {
@@ -153,7 +153,7 @@ func TestMeshChairliftDeterminismAndVariations(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshchairlift",
+			"gen", "mesh", "chairlift",
 			"-style", "bubble",
 			"-seats", "6",
 			"-seed", "77",
@@ -221,15 +221,15 @@ func TestMeshChairliftCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshchairlift"},
-		{"meshchairlift", "extra.glb", "-o", outPath},
-		{"meshchairlift", "-style", "gondola", "-o", outPath},
-		{"meshchairlift", "-width", "0", "-o", outPath},
-		{"meshchairlift", "-width", "101", "-o", outPath},
-		{"meshchairlift", "-depth", "-1", "-o", outPath},
-		{"meshchairlift", "-height", "0", "-o", outPath},
-		{"meshchairlift", "-seats", "1", "-o", outPath},
-		{"meshchairlift", "-seats", "7", "-o", outPath},
+		{"gen", "mesh", "chairlift"},
+		{"gen", "mesh", "chairlift", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "chairlift", "-style", "gondola", "-o", outPath},
+		{"gen", "mesh", "chairlift", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "chairlift", "-width", "101", "-o", outPath},
+		{"gen", "mesh", "chairlift", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "chairlift", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "chairlift", "-seats", "1", "-o", outPath},
+		{"gen", "mesh", "chairlift", "-seats", "7", "-o", outPath},
 	}
 
 	for _, args := range cases {

@@ -19,7 +19,7 @@ func TestMeshKitchenCLIOperations(t *testing.T) {
 	outCounter := filepath.Join(dir, "counter.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshkitchen",
+		"gen", "mesh", "kitchen",
 		"-style", "counter",
 		"-width", "1.8",
 		"-depth", "0.7",
@@ -38,7 +38,7 @@ func TestMeshKitchenCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshkitchen" || doc.Output != outCounter ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCounter ||
 		doc.Style != "counter" || doc.Width != 1.8 || doc.Depth != 0.7 || doc.Height != 0.92 ||
 		doc.Vertices == 0 || doc.Triangles == 0 || len(doc.Materials) < 3 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -64,7 +64,7 @@ func TestMeshKitchenCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshkitchen",
+		"gen", "mesh", "kitchen",
 		"-style", "bar",
 		"-o", outBar,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -80,12 +80,12 @@ func TestMeshKitchenCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshkitchen"},
-		{"meshkitchen", "extra.glb", "-o", outPath},
-		{"meshkitchen", "-style", "microwave", "-o", outPath},
-		{"meshkitchen", "-width", "-0.5", "-o", outPath},
-		{"meshkitchen", "-depth", "-1", "-o", outPath},
-		{"meshkitchen", "-height", "-0.1", "-o", outPath},
+		{"gen", "mesh", "kitchen"},
+		{"gen", "mesh", "kitchen", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "kitchen", "-style", "microwave", "-o", outPath},
+		{"gen", "mesh", "kitchen", "-width", "-0.5", "-o", outPath},
+		{"gen", "mesh", "kitchen", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "kitchen", "-height", "-0.1", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -97,7 +97,7 @@ func TestMeshKitchenCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshkitchen", "-body-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "kitchen", "-body-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad body color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

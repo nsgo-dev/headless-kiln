@@ -197,7 +197,7 @@ func TestMeshPrinterOfficeCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshprinteroffice",
+		"gen", "mesh", "printeroffice",
 		"-style", "copier",
 		"-material", "cleanroom",
 		"-width", "0.70",
@@ -217,7 +217,7 @@ func TestMeshPrinterOfficeCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshprinteroffice" || doc.Output != outCopier ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCopier ||
 		doc.Style != "copier" || doc.Material != "cleanroom" || !doc.Open || !doc.Lit || !doc.Paper ||
 		!doc.HasEmissive || doc.Submeshes < 8 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -243,7 +243,7 @@ func TestMeshPrinterOfficeCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshprinteroffice",
+		"gen", "mesh", "printeroffice",
 		"-style", "plotter",
 		"-lit=false",
 		"-out", outPlotter,
@@ -257,7 +257,7 @@ func TestMeshPrinterOfficeCLIOperations(t *testing.T) {
 	// Verify -h remains reserved for help.
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"meshprinteroffice", "-h"}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "printeroffice", "-h"}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("meshprinteroffice -h exit %d, stderr=%s", code, stderr.String())
 	}
 }
@@ -267,15 +267,15 @@ func TestMeshPrinterOfficeCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshprinteroffice"},
-		{"meshprinteroffice", "extra.glb", "-out", outPath},
-		{"meshprinteroffice", "-style", "laserjet", "-out", outPath},
-		{"meshprinteroffice", "-style", "jammed", "-out", outPath},
-		{"meshprinteroffice", "-style", "copier_jammed", "-out", outPath},
-		{"meshprinteroffice", "-material", "marble", "-out", outPath},
-		{"meshprinteroffice", "-width", "0", "-out", outPath},
-		{"meshprinteroffice", "-depth", "-0.5", "-out", outPath},
-		{"meshprinteroffice", "-height", "99", "-out", outPath},
+		{"gen", "mesh", "printeroffice"},
+		{"gen", "mesh", "printeroffice", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "printeroffice", "-style", "laserjet", "-out", outPath},
+		{"gen", "mesh", "printeroffice", "-style", "jammed", "-out", outPath},
+		{"gen", "mesh", "printeroffice", "-style", "copier_jammed", "-out", outPath},
+		{"gen", "mesh", "printeroffice", "-material", "marble", "-out", outPath},
+		{"gen", "mesh", "printeroffice", "-width", "0", "-out", outPath},
+		{"gen", "mesh", "printeroffice", "-depth", "-0.5", "-out", outPath},
+		{"gen", "mesh", "printeroffice", "-height", "99", "-out", outPath},
 	}
 
 	for _, args := range cases {
@@ -417,7 +417,7 @@ func TestMeshPrinterOfficeNewStylesFlags(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	out := filepath.Join(dir, "cli_desktop.glb")
-	if code := Run([]string{"meshprinteroffice", "-style", "desktop", "-out", out}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "printeroffice", "-style", "desktop", "-out", out}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("meshprinteroffice desktop exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "style=desktop") || !strings.Contains(stdout.String(), "material=office") {

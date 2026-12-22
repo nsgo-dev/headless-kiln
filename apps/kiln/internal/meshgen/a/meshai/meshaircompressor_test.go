@@ -197,7 +197,7 @@ func TestMeshAirCompressorCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshaircompressor",
+		"gen", "mesh", "aircompressor",
 		"-style", "horizontal",
 		"-length", "1.3",
 		"-width", "0.62",
@@ -215,7 +215,7 @@ func TestMeshAirCompressorCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshaircompressor" || doc.Output != outPath ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 		doc.Style != "horizontal" || doc.Material != "green" || !doc.Hose || doc.Seed != 99 ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 10 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -237,13 +237,13 @@ func TestMeshAirCompressorCLIOperations(t *testing.T) {
 		args    []string
 		wantErr string
 	}{
-		{"missing -out", []string{"meshaircompressor"}, "-out"},
-		{"positional arg", []string{"meshaircompressor", "-out", filepath.Join(dir, "p.glb"), "extra"}, "positional"},
-		{"unknown style", []string{"meshaircompressor", "-style", "unknown", "-out", filepath.Join(dir, "s.glb")}, "-style"},
-		{"unknown material", []string{"meshaircompressor", "-material", "chrome", "-out", filepath.Join(dir, "m.glb")}, "-material"},
-		{"negative length", []string{"meshaircompressor", "-length", "-1", "-out", filepath.Join(dir, "l.glb")}, "-length"},
-		{"negative width", []string{"meshaircompressor", "-width", "-0.5", "-out", filepath.Join(dir, "w.glb")}, "-width"},
-		{"negative height", []string{"meshaircompressor", "-height", "-2", "-out", filepath.Join(dir, "ht.glb")}, "-height"},
+		{"missing -out", []string{"gen", "mesh", "aircompressor"}, "-out"},
+		{"positional arg", []string{"gen", "mesh", "aircompressor", "-out", filepath.Join(dir, "p.glb"), "extra"}, "positional"},
+		{"unknown style", []string{"gen", "mesh", "aircompressor", "-style", "unknown", "-out", filepath.Join(dir, "s.glb")}, "-style"},
+		{"unknown material", []string{"gen", "mesh", "aircompressor", "-material", "chrome", "-out", filepath.Join(dir, "m.glb")}, "-material"},
+		{"negative length", []string{"gen", "mesh", "aircompressor", "-length", "-1", "-out", filepath.Join(dir, "l.glb")}, "-length"},
+		{"negative width", []string{"gen", "mesh", "aircompressor", "-width", "-0.5", "-out", filepath.Join(dir, "w.glb")}, "-width"},
+		{"negative height", []string{"gen", "mesh", "aircompressor", "-height", "-2", "-out", filepath.Join(dir, "ht.glb")}, "-height"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

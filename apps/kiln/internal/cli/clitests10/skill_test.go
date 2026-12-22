@@ -19,6 +19,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cligen"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clirestored"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formspec"
@@ -256,6 +257,18 @@ func TestSkillCommands(t *testing.T) {
 			continue
 		}
 		c := cliassetgraph.Lookup(name)
+		if name == "gen" && len(words) > 1 && cligen.IsFamily(words[1]) {
+			// kiln gen <family> <kind> names a generator, whose flags follow its kind.
+			if len(words) < 3 || strings.HasPrefix(words[2], "<") {
+				continue
+			}
+			g, _, err := cligen.Resolve(words[1:])
+			if err != nil {
+				t.Errorf("the skill names `kiln %s`: %v", m[1], err)
+				continue
+			}
+			c, words = g.Named(), append([]string{g.Name()}, words[3:]...)
+		}
 		if c == nil {
 			t.Errorf("the skill names `kiln %s`, which is no command", m[1])
 			continue
@@ -287,7 +300,8 @@ func TestSkillCommands(t *testing.T) {
 	}
 	// A flag named on its own, such as `-json`, must belong to some command.
 	for _, m := range skillFlagSpan.FindAllStringSubmatch(string(text), -1) {
-		if !slices.ContainsFunc(cliassetgraph.Commands, func(c *cliassemble2.Command) bool { return flagsOf(c).Lookup(m[1]) != nil }) {
+		if !slices.ContainsFunc(cliassetgraph.Commands, func(c *cliassemble2.Command) bool { return flagsOf(c).Lookup(m[1]) != nil }) &&
+			!slices.ContainsFunc(cligen.Catalog, func(g cligen.Generator) bool { return flagsOf(g.Named()).Lookup(m[1]) != nil }) {
 			t.Errorf("the skill names `-%s`, which no command has", m[1])
 		}
 	}

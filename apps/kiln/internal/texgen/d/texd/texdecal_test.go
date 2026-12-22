@@ -16,7 +16,7 @@ func TestTexDecalCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texdecal",
+		"gen", "tex", "decal",
 		"-width", "128",
 		"-height", "96",
 		"-type", "bullet-hole",
@@ -35,7 +35,7 @@ func TestTexDecalCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texdecal" || doc.Type != "bullet-hole" ||
+	if !doc.OK || doc.Command != "gen" || doc.Type != "bullet-hole" ||
 		doc.Width != 128 || doc.Height != 96 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -62,7 +62,7 @@ func TestTexDecalCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texdecal",
+		"gen", "tex", "decal",
 		"-width", "96",
 		"-height", "96",
 		"-type", "glass-crack",
@@ -84,18 +84,18 @@ func TestTexDecalCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	usageCases := [][]string{
-		{"texdecal"},
-		{"texdecal", "extra-arg", "-o", outPath},
-		{"texdecal", "-type", "unknown", "-o", outPath},
-		{"texdecal", "-width", "16", "-o", outPath},
-		{"texdecal", "-width", "5000", "-o", outPath},
-		{"texdecal", "-height", "8", "-o", outPath},
-		{"texdecal", "-radius", "0.05", "-o", outPath},
-		{"texdecal", "-radius", "0.99", "-o", outPath},
-		{"texdecal", "-intensity", "0.05", "-o", outPath},
-		{"texdecal", "-intensity", "1.5", "-o", outPath},
-		{"texdecal", "-detail", "1", "-o", outPath},
-		{"texdecal", "-detail", "100", "-o", outPath},
+		{"gen", "tex", "decal"},
+		{"gen", "tex", "decal", "extra-arg", "-o", outPath},
+		{"gen", "tex", "decal", "-type", "unknown", "-o", outPath},
+		{"gen", "tex", "decal", "-width", "16", "-o", outPath},
+		{"gen", "tex", "decal", "-width", "5000", "-o", outPath},
+		{"gen", "tex", "decal", "-height", "8", "-o", outPath},
+		{"gen", "tex", "decal", "-radius", "0.05", "-o", outPath},
+		{"gen", "tex", "decal", "-radius", "0.99", "-o", outPath},
+		{"gen", "tex", "decal", "-intensity", "0.05", "-o", outPath},
+		{"gen", "tex", "decal", "-intensity", "1.5", "-o", outPath},
+		{"gen", "tex", "decal", "-detail", "1", "-o", outPath},
+		{"gen", "tex", "decal", "-detail", "100", "-o", outPath},
 	}
 
 	for _, args := range usageCases {
@@ -107,14 +107,14 @@ func TestTexDecalCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails with ExitFailed and valid JSON failure envelope when -json is set.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texdecal", "-color", "#ZZZZZZ", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "tex", "decal", "-color", "#ZZZZZZ", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("invalid color exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 	var failDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {
 		t.Fatalf("unmarshal failure json: %v\n%s", err, stdout.String())
 	}
-	if failDoc.OK || failDoc.Command != "texdecal" || failDoc.Error == "" {
+	if failDoc.OK || failDoc.Command != "gen" || failDoc.Error == "" {
 		t.Fatalf("unexpected failure json: %+v", failDoc)
 	}
 }

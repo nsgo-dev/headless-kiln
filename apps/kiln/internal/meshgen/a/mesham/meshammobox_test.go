@@ -146,7 +146,7 @@ func TestMeshAmmoBoxCLIOperations(t *testing.T) {
 	outSciFi := filepath.Join(dir, "scifi.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshammobox",
+		"gen", "mesh", "ammobox",
 		"-preset", "scifi",
 		"-finish", "scifi",
 		"-scale", "1.2",
@@ -163,7 +163,7 @@ func TestMeshAmmoBoxCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshammobox" || doc.Output != outSciFi ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outSciFi ||
 		doc.Preset != "scifi" || doc.Finish != "scifi" || !doc.Open ||
 		doc.Rounds != 16 || doc.Seed != 9 || doc.Submeshes < 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -191,7 +191,7 @@ func TestMeshAmmoBoxCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshammobox",
+			"gen", "mesh", "ammobox",
 			"-preset", "can",
 			"-finish", fin,
 			"-rounds", "6",
@@ -211,14 +211,14 @@ func TestMeshAmmoBoxCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshammobox"},
-		{"meshammobox", "extra.glb", "-out", outPath},
-		{"meshammobox", "-preset", "unknown", "-out", outPath},
-		{"meshammobox", "-scale", "0", "-out", outPath},
-		{"meshammobox", "-scale", "-1.5", "-out", outPath},
-		{"meshammobox", "-rounds", "-1", "-out", outPath},
-		{"meshammobox", "-rounds", "25", "-out", outPath},
-		{"meshammobox", "-finish", "chrome", "-out", outPath},
+		{"gen", "mesh", "ammobox"},
+		{"gen", "mesh", "ammobox", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "ammobox", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "ammobox", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "ammobox", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "ammobox", "-rounds", "-1", "-out", outPath},
+		{"gen", "mesh", "ammobox", "-rounds", "25", "-out", outPath},
+		{"gen", "mesh", "ammobox", "-finish", "chrome", "-out", outPath},
 	}
 
 	for _, args := range cases {

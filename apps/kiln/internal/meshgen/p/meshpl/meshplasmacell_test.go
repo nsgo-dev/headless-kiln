@@ -187,7 +187,7 @@ func TestMeshPlasmaCellCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshplasmacell",
+		"gen", "mesh", "plasmacell",
 		"-style", "drum",
 		"-plasma", "amber",
 		"-charge", "0.9",
@@ -204,7 +204,7 @@ func TestMeshPlasmaCellCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshplasmacell" || doc.Output != outJSON ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outJSON ||
 		doc.Style != "drum" || doc.Plasma != "amber" || doc.Ribs != 6 ||
 		!doc.HasEmissive || doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 8 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -227,7 +227,7 @@ func TestMeshPlasmaCellCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshplasmacell",
+		"gen", "mesh", "plasmacell",
 		"-style", "canister",
 		"-plasma", "cyan",
 		"-o", outCanister,
@@ -244,19 +244,19 @@ func TestMeshPlasmaCellCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshplasmacell"},
-		{"meshplasmacell", "extra.glb", "-o", outPath},
-		{"meshplasmacell", "-style", "unknown", "-o", outPath},
-		{"meshplasmacell", "-plasma", "ultraviolet", "-o", outPath},
-		{"meshplasmacell", "-width", "-0.5", "-o", outPath},
-		{"meshplasmacell", "-depth", "-1", "-o", outPath},
-		{"meshplasmacell", "-height", "-0.1", "-o", outPath},
-		{"meshplasmacell", "-charge", "-0.1", "-o", outPath},
-		{"meshplasmacell", "-charge", "1.2", "-o", outPath},
-		{"meshplasmacell", "-ribs", "1", "-o", outPath},
-		{"meshplasmacell", "-ribs", "13", "-o", outPath},
-		{"meshplasmacell", "-segments", "4", "-o", outPath},
-		{"meshplasmacell", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "plasmacell"},
+		{"gen", "mesh", "plasmacell", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "plasmacell", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "plasmacell", "-plasma", "ultraviolet", "-o", outPath},
+		{"gen", "mesh", "plasmacell", "-width", "-0.5", "-o", outPath},
+		{"gen", "mesh", "plasmacell", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "plasmacell", "-height", "-0.1", "-o", outPath},
+		{"gen", "mesh", "plasmacell", "-charge", "-0.1", "-o", outPath},
+		{"gen", "mesh", "plasmacell", "-charge", "1.2", "-o", outPath},
+		{"gen", "mesh", "plasmacell", "-ribs", "1", "-o", outPath},
+		{"gen", "mesh", "plasmacell", "-ribs", "13", "-o", outPath},
+		{"gen", "mesh", "plasmacell", "-segments", "4", "-o", outPath},
+		{"gen", "mesh", "plasmacell", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {

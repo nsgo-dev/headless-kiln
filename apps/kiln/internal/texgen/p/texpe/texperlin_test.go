@@ -15,7 +15,7 @@ func TestTexPerlinCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texperlin",
+		"gen", "tex", "perlin",
 		"-out", outPath,
 		"-width", "96",
 		"-height", "64",
@@ -37,7 +37,7 @@ func TestTexPerlinCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texperlin" || doc.Mode != "warped" ||
+	if !doc.OK || doc.Command != "gen" || doc.Mode != "warped" ||
 		doc.Width != 96 || doc.Height != 64 || doc.Scale != 6 || doc.Octaves != 5 || doc.Seed != 17 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -58,7 +58,7 @@ func TestTexPerlinCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texperlin",
+		"gen", "tex", "perlin",
 		"-out", rgbOut,
 		"-width", "64",
 		"-height", "64",
@@ -87,52 +87,52 @@ func TestTexPerlinCLIErrors(t *testing.T) {
 	}{
 		{
 			name:     "missing-out",
-			args:     []string{"texperlin", "-mode", "fbm"},
+			args:     []string{"gen", "tex", "perlin", "-mode", "fbm"},
 			wantCode: ExitUsage,
 		},
 		{
 			name:     "extra-positional",
-			args:     []string{"texperlin", "-out", outPath, "extra.png"},
+			args:     []string{"gen", "tex", "perlin", "-out", outPath, "extra.png"},
 			wantCode: ExitUsage,
 		},
 		{
 			name:     "invalid-mode",
-			args:     []string{"texperlin", "-out", outPath, "-mode", "simplex", "-json"},
+			args:     []string{"gen", "tex", "perlin", "-out", outPath, "-mode", "simplex", "-json"},
 			wantCode: ExitUsage,
 		},
 		{
 			name:     "invalid-width",
-			args:     []string{"texperlin", "-out", outPath, "-width", "8"},
+			args:     []string{"gen", "tex", "perlin", "-out", outPath, "-width", "8"},
 			wantCode: ExitUsage,
 		},
 		{
 			name:     "invalid-height",
-			args:     []string{"texperlin", "-out", outPath, "-height", "8192"},
+			args:     []string{"gen", "tex", "perlin", "-out", outPath, "-height", "8192"},
 			wantCode: ExitUsage,
 		},
 		{
 			name:     "invalid-scale",
-			args:     []string{"texperlin", "-out", outPath, "-scale", "0"},
+			args:     []string{"gen", "tex", "perlin", "-out", outPath, "-scale", "0"},
 			wantCode: ExitUsage,
 		},
 		{
 			name:     "invalid-octaves",
-			args:     []string{"texperlin", "-out", outPath, "-octaves", "9"},
+			args:     []string{"gen", "tex", "perlin", "-out", outPath, "-octaves", "9"},
 			wantCode: ExitUsage,
 		},
 		{
 			name:     "invalid-persistence",
-			args:     []string{"texperlin", "-out", outPath, "-persistence", "0"},
+			args:     []string{"gen", "tex", "perlin", "-out", outPath, "-persistence", "0"},
 			wantCode: ExitUsage,
 		},
 		{
 			name:     "invalid-lacunarity",
-			args:     []string{"texperlin", "-out", outPath, "-lacunarity", "5"},
+			args:     []string{"gen", "tex", "perlin", "-out", outPath, "-lacunarity", "5"},
 			wantCode: ExitUsage,
 		},
 		{
 			name:     "invalid-warp",
-			args:     []string{"texperlin", "-out", outPath, "-warp", "4.5"},
+			args:     []string{"gen", "tex", "perlin", "-out", outPath, "-warp", "4.5"},
 			wantCode: ExitUsage,
 		},
 	}

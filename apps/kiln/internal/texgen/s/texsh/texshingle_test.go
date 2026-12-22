@@ -20,7 +20,7 @@ func TestTexShingleCLIJSONAndMultiMap(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texshingle",
+		"gen", "tex", "shingle",
 		"-o", outAlbedo,
 		"-out-normal", outNormal,
 		"-out-roughness", outRough,
@@ -69,7 +69,7 @@ func TestTexShingleCLIJSONAndMultiMap(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texshingle" {
+	if !doc.OK || doc.Command != "gen" {
 		t.Fatalf("unexpected JSON envelope: %+v", doc)
 	}
 	if doc.Width != 64 || doc.Height != 64 || doc.Preset != "fishscale" || doc.Mode != "albedo" || doc.Seed != 77 {
@@ -104,7 +104,7 @@ func TestTexShingleCLITextOutputAndModes(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texshingle",
+		"gen", "tex", "shingle",
 		"-o", out,
 		"-width", "32",
 		"-height", "32",
@@ -130,16 +130,16 @@ func TestTexShingleCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-o", []string{"texshingle", "-json"}, ExitUsage},
-		{"positional-arg", []string{"texshingle", "-o", out, "extra", "-json"}, ExitUsage},
-		{"bad-preset", []string{"texshingle", "-o", out, "-preset", "bamboo", "-json"}, ExitUsage},
-		{"bad-mode", []string{"texshingle", "-o", out, "-mode", "metallic", "-json"}, ExitUsage},
-		{"small-width", []string{"texshingle", "-o", out, "-width", "4", "-json"}, ExitUsage},
-		{"bad-rows", []string{"texshingle", "-o", out, "-rows", "1", "-json"}, ExitUsage},
-		{"bad-overlap", []string{"texshingle", "-o", out, "-overlap", "0.95", "-json"}, ExitUsage},
-		{"bad-grain", []string{"texshingle", "-o", out, "-grain-strength", "2.0", "-json"}, ExitUsage},
-		{"bad-weathering", []string{"texshingle", "-o", out, "-weathering", "-0.1", "-json"}, ExitUsage},
-		{"bad-moss", []string{"texshingle", "-o", out, "-moss-amount", "1.5", "-json"}, ExitUsage},
+		{"missing-o", []string{"gen", "tex", "shingle", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "shingle", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-preset", []string{"gen", "tex", "shingle", "-o", out, "-preset", "bamboo", "-json"}, ExitUsage},
+		{"bad-mode", []string{"gen", "tex", "shingle", "-o", out, "-mode", "metallic", "-json"}, ExitUsage},
+		{"small-width", []string{"gen", "tex", "shingle", "-o", out, "-width", "4", "-json"}, ExitUsage},
+		{"bad-rows", []string{"gen", "tex", "shingle", "-o", out, "-rows", "1", "-json"}, ExitUsage},
+		{"bad-overlap", []string{"gen", "tex", "shingle", "-o", out, "-overlap", "0.95", "-json"}, ExitUsage},
+		{"bad-grain", []string{"gen", "tex", "shingle", "-o", out, "-grain-strength", "2.0", "-json"}, ExitUsage},
+		{"bad-weathering", []string{"gen", "tex", "shingle", "-o", out, "-weathering", "-0.1", "-json"}, ExitUsage},
+		{"bad-moss", []string{"gen", "tex", "shingle", "-o", out, "-moss-amount", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -157,7 +157,7 @@ func TestTexShingleCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texshingle" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

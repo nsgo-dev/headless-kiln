@@ -19,7 +19,7 @@ func TestTexFeltCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texfelt",
+		"gen", "tex", "felt",
 		"-width", "96",
 		"-height", "96",
 		"-preset", "baize",
@@ -44,7 +44,7 @@ func TestTexFeltCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texfelt" ||
+	if !doc.OK || doc.Command != "gen" ||
 		doc.Preset != "baize" || doc.Mode != "albedo" ||
 		doc.Width != 96 || doc.Height != 96 || doc.Scale != 1.5 ||
 		doc.FiberDensity != 0.75 || doc.Fuzz != 0.6 || doc.Pilling != 0.2 || doc.Wear != 0.4 ||
@@ -71,7 +71,7 @@ func TestTexFeltCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texfelt",
+		"gen", "tex", "felt",
 		"-width", "64",
 		"-height", "64",
 		"-preset", "acoustic",
@@ -96,24 +96,24 @@ func TestTexFeltCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texfelt"},
-		{"texfelt", "extra-arg", "-o", outPath},
-		{"texfelt", "-preset", "unknown", "-o", outPath},
-		{"texfelt", "-mode", "unknown", "-o", outPath},
-		{"texfelt", "-width", "0", "-o", outPath},
-		{"texfelt", "-width", "8192", "-o", outPath},
-		{"texfelt", "-height", "-1", "-o", outPath},
-		{"texfelt", "-height", "8192", "-o", outPath},
-		{"texfelt", "-scale", "0.1", "-o", outPath},
-		{"texfelt", "-scale", "10", "-o", outPath},
-		{"texfelt", "-fiber-density", "-0.1", "-o", outPath},
-		{"texfelt", "-fiber-density", "1.5", "-o", outPath},
-		{"texfelt", "-fuzz", "-0.1", "-o", outPath},
-		{"texfelt", "-fuzz", "1.5", "-o", outPath},
-		{"texfelt", "-pilling", "-0.1", "-o", outPath},
-		{"texfelt", "-pilling", "1.5", "-o", outPath},
-		{"texfelt", "-wear", "-0.1", "-o", outPath},
-		{"texfelt", "-wear", "1.5", "-o", outPath},
+		{"gen", "tex", "felt"},
+		{"gen", "tex", "felt", "extra-arg", "-o", outPath},
+		{"gen", "tex", "felt", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "felt", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "felt", "-width", "0", "-o", outPath},
+		{"gen", "tex", "felt", "-width", "8192", "-o", outPath},
+		{"gen", "tex", "felt", "-height", "-1", "-o", outPath},
+		{"gen", "tex", "felt", "-height", "8192", "-o", outPath},
+		{"gen", "tex", "felt", "-scale", "0.1", "-o", outPath},
+		{"gen", "tex", "felt", "-scale", "10", "-o", outPath},
+		{"gen", "tex", "felt", "-fiber-density", "-0.1", "-o", outPath},
+		{"gen", "tex", "felt", "-fiber-density", "1.5", "-o", outPath},
+		{"gen", "tex", "felt", "-fuzz", "-0.1", "-o", outPath},
+		{"gen", "tex", "felt", "-fuzz", "1.5", "-o", outPath},
+		{"gen", "tex", "felt", "-pilling", "-0.1", "-o", outPath},
+		{"gen", "tex", "felt", "-pilling", "1.5", "-o", outPath},
+		{"gen", "tex", "felt", "-wear", "-0.1", "-o", outPath},
+		{"gen", "tex", "felt", "-wear", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

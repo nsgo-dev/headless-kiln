@@ -80,14 +80,14 @@ func TestMeshFuelPumpAllStylesAndGeometry(t *testing.T) {
 
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
-			if code := Run([]string{"meshfuelpump", "-style", style, "-out", outPath, "-json"}, nil, &stdout, &stderr); code != ExitOK {
+			if code := Run([]string{"gen", "mesh", "fuelpump", "-style", style, "-out", outPath, "-json"}, nil, &stdout, &stderr); code != ExitOK {
 				t.Fatalf("CLI style %s failed (exit %d): stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
 			}
 			var doc mflpmResult
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", style, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshfuelpump" || doc.Style != style || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Style != style || doc.Output != outPath {
 				t.Fatalf("unexpected JSON result for %s: %+v", style, doc)
 			}
 
@@ -114,7 +114,7 @@ func TestMeshFuelPumpMaterialsLitBaseAndDimensions(t *testing.T) {
 		t.Run("material_"+preset, func(t *testing.T) {
 			outPath := filepath.Join(dir, "mat_"+preset+".glb")
 			var stdout, stderr bytes.Buffer
-			if code := Run([]string{"meshfuelpump", "-style", "modern", "-material", preset, "-out", outPath, "-json"}, nil, &stdout, &stderr); code != ExitOK {
+			if code := Run([]string{"gen", "mesh", "fuelpump", "-style", "modern", "-material", preset, "-out", outPath, "-json"}, nil, &stdout, &stderr); code != ExitOK {
 				t.Fatalf("material %s failed: %s", preset, stderr.String())
 			}
 			var doc mflpmResult
@@ -175,7 +175,7 @@ func TestMeshFuelPumpMaterialsLitBaseAndDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	dimOut := filepath.Join(dir, "scaled.glb")
 	if code := Run([]string{
-		"meshfuelpump", "-style", "ev",
+		"gen", "mesh", "fuelpump", "-style", "ev",
 		"-width", "1.4", "-depth", "0.8", "-height", "2.5",
 		"-out", dimOut, "-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -195,7 +195,7 @@ func TestMeshFuelPumpMaterialsLitBaseAndDimensions(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	plainOut := filepath.Join(dir, "plain.glb")
-	if code := Run([]string{"meshfuelpump", "-style", "retro", "-lit=false", "-base=false", "-out", plainOut}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "fuelpump", "-style", "retro", "-lit=false", "-base=false", "-out", plainOut}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("plain run failed: %s", stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "style=retro") || !strings.Contains(stdout.String(), "lit=false") || !strings.Contains(stdout.String(), "base=false") {
@@ -218,7 +218,7 @@ func TestMeshFuelPumpDeterminism(t *testing.T) {
 		{outC, "102"},
 	} {
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{"meshfuelpump", "-style", "modern", "-seed", pair.seed, "-out", pair.out}, nil, &stdout, &stderr); code != ExitOK {
+		if code := Run([]string{"gen", "mesh", "fuelpump", "-style", "modern", "-seed", pair.seed, "-out", pair.out}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("determinism run failed: %s", stderr.String())
 		}
 	}
@@ -247,13 +247,13 @@ func TestMeshFuelPumpCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshfuelpump"},
-		{"meshfuelpump", "extra.glb", "-out", outPath},
-		{"meshfuelpump", "-style", "diesel", "-out", outPath},
-		{"meshfuelpump", "-material", "wood", "-out", outPath},
-		{"meshfuelpump", "-width", "-1", "-out", outPath},
-		{"meshfuelpump", "-depth", "-0.5", "-out", outPath},
-		{"meshfuelpump", "-height", "-2", "-out", outPath},
+		{"gen", "mesh", "fuelpump"},
+		{"gen", "mesh", "fuelpump", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "fuelpump", "-style", "diesel", "-out", outPath},
+		{"gen", "mesh", "fuelpump", "-material", "wood", "-out", outPath},
+		{"gen", "mesh", "fuelpump", "-width", "-1", "-out", outPath},
+		{"gen", "mesh", "fuelpump", "-depth", "-0.5", "-out", outPath},
+		{"gen", "mesh", "fuelpump", "-height", "-2", "-out", outPath},
 	}
 
 	for _, args := range cases {

@@ -18,7 +18,7 @@ func TestMeshContainerCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshcontainer",
+		"gen", "mesh", "container",
 		"-style", "open",
 		"-ribs", "18",
 		"-body-color", "#9e2a2b",
@@ -34,7 +34,7 @@ func TestMeshContainerCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshcontainer" || doc.Output != outPath {
+	if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 		t.Fatalf("unexpected result header: %+v", doc)
 	}
 	if doc.Style != "open" || doc.DoorAngle != 110 || doc.Ribs != 18 || doc.Submeshes < 4 || doc.Triangles <= 100 {
@@ -62,7 +62,7 @@ func TestMeshContainerCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshcontainer",
+			"gen", "mesh", "container",
 			"-style", style,
 			"-o", styleOut,
 		}, nil, &stdout, &stderr); code != ExitOK {
@@ -78,7 +78,7 @@ func TestMeshContainerCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshcontainer",
+		"gen", "mesh", "container",
 		"-style", "open",
 		"-door-angle", "0",
 		"-json",
@@ -103,14 +103,14 @@ func TestMeshContainerCLIErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing output", []string{"meshcontainer", "-style", "iso20"}},
-		{"extra positional arg", []string{"meshcontainer", "extra.glb", "-o", outPath}},
-		{"unknown style", []string{"meshcontainer", "-style", "crate", "-o", outPath}},
-		{"negative length", []string{"meshcontainer", "-length", "-2", "-o", outPath}},
-		{"door angle out of range", []string{"meshcontainer", "-door-angle", "180", "-o", outPath}},
-		{"ribs out of range", []string{"meshcontainer", "-ribs", "1", "-o", outPath}},
-		{"bad body color", []string{"meshcontainer", "-body-color", "notacolor", "-o", outPath}},
-		{"bad trim color", []string{"meshcontainer", "-trim-color", "#1234", "-o", outPath}},
+		{"missing output", []string{"gen", "mesh", "container", "-style", "iso20"}},
+		{"extra positional arg", []string{"gen", "mesh", "container", "extra.glb", "-o", outPath}},
+		{"unknown style", []string{"gen", "mesh", "container", "-style", "crate", "-o", outPath}},
+		{"negative length", []string{"gen", "mesh", "container", "-length", "-2", "-o", outPath}},
+		{"door angle out of range", []string{"gen", "mesh", "container", "-door-angle", "180", "-o", outPath}},
+		{"ribs out of range", []string{"gen", "mesh", "container", "-ribs", "1", "-o", outPath}},
+		{"bad body color", []string{"gen", "mesh", "container", "-body-color", "notacolor", "-o", outPath}},
+		{"bad trim color", []string{"gen", "mesh", "container", "-trim-color", "#1234", "-o", outPath}},
 	}
 
 	for _, tc := range cases {

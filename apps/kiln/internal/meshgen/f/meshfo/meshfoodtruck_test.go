@@ -186,7 +186,7 @@ func TestMeshFoodTruckCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshfoodtruck",
+		"gen", "mesh", "foodtruck",
 		"-preset", "taco",
 		"-scale", "1.1",
 		"-open=true",
@@ -204,7 +204,7 @@ func TestMeshFoodTruckCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshfoodtruck" || doc.Output != outTaco ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outTaco ||
 		doc.Preset != "taco" || doc.Color != "yellow" || !doc.Open || !doc.Lit || !doc.Sign ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 5 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -230,7 +230,7 @@ func TestMeshFoodTruckCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshfoodtruck",
+		"gen", "mesh", "foodtruck",
 		"-preset", "coffee",
 		"-color", "mint",
 		"-out", outCoffee,
@@ -247,12 +247,12 @@ func TestMeshFoodTruckCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshfoodtruck"},
-		{"meshfoodtruck", "extra.glb", "-out", outPath},
-		{"meshfoodtruck", "-preset", "unknown", "-out", outPath},
-		{"meshfoodtruck", "-scale", "0", "-out", outPath},
-		{"meshfoodtruck", "-scale", "-1.5", "-out", outPath},
-		{"meshfoodtruck", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "foodtruck"},
+		{"gen", "mesh", "foodtruck", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "foodtruck", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "foodtruck", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "foodtruck", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "foodtruck", "-color", "purple", "-out", outPath},
 	}
 
 	for _, args := range cases {

@@ -28,7 +28,7 @@ func TestMeshClockworkOrreryAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshclockworkorrery",
+				"gen", "mesh", "clockworkorrery",
 				"-style", tc.name,
 				"-width", "1.4",
 				"-depth", "1.4",
@@ -47,7 +47,7 @@ func TestMeshClockworkOrreryAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshclockworkorrery" || doc.Style != tc.name || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Style != tc.name || doc.Output != outPath {
 				t.Fatalf("unexpected result header: %+v", doc)
 			}
 			if !doc.Lit || !doc.HasEmissive || doc.Planets != 6 || math.Abs(doc.Phase-45.0) > 1e-3 {
@@ -151,7 +151,7 @@ func TestMeshClockworkOrreryVariationsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshclockworkorrery",
+			"gen", "mesh", "clockworkorrery",
 			"-style", "grand",
 			"-planets", "5",
 			"-phase", "30",
@@ -180,7 +180,7 @@ func TestMeshClockworkOrreryVariationsAndDeterminism(t *testing.T) {
 	outPhase := filepath.Join(dir, "grand_phase.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshclockworkorrery",
+		"gen", "mesh", "clockworkorrery",
 		"-style", "grand",
 		"-planets", "5",
 		"-phase", "150",
@@ -225,16 +225,16 @@ func TestMeshClockworkOrreryCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshclockworkorrery"},
-		{"meshclockworkorrery", "extra.glb", "-o", outPath},
-		{"meshclockworkorrery", "-style", "unknown", "-o", outPath},
-		{"meshclockworkorrery", "-width", "0", "-o", outPath},
-		{"meshclockworkorrery", "-depth", "-1", "-o", outPath},
-		{"meshclockworkorrery", "-height", "0", "-o", outPath},
-		{"meshclockworkorrery", "-planets", "2", "-o", outPath},
-		{"meshclockworkorrery", "-planets", "9", "-o", outPath},
-		{"meshclockworkorrery", "-phase", "NaN", "-o", outPath},
-		{"meshclockworkorrery", "-phase", "Inf", "-o", outPath},
+		{"gen", "mesh", "clockworkorrery"},
+		{"gen", "mesh", "clockworkorrery", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "clockworkorrery", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "clockworkorrery", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "clockworkorrery", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "clockworkorrery", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "clockworkorrery", "-planets", "2", "-o", outPath},
+		{"gen", "mesh", "clockworkorrery", "-planets", "9", "-o", outPath},
+		{"gen", "mesh", "clockworkorrery", "-phase", "NaN", "-o", outPath},
+		{"gen", "mesh", "clockworkorrery", "-phase", "Inf", "-o", outPath},
 	}
 
 	for _, args := range cases {

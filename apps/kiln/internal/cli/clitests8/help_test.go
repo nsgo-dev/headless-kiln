@@ -9,6 +9,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cligen"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 )
 
@@ -80,6 +81,16 @@ var helpEvalTasks = []struct {
 	{"break a mesh into voronoi fracture pieces", []string{"fracture"}},
 	{"show the yaml format reference for sculpt files", []string{"spec"}},
 	{"start a new character project from a template", []string{"init"}},
+	{"generate a wooden barrel prop", []string{"gen mesh barrel"}},
+	{"generate a red clay texture", []string{"gen tex redclay"}},
+}
+
+// helpCommandExists reports whether kiln help -search may list name: a command of the table, or a generator of kiln gen such as gen mesh barrel.
+func helpCommandExists(name string) bool {
+	if f := strings.Fields(name); len(f) == 3 && f[0] == "gen" {
+		return cligen.Lookup(f[1], f[2]) != nil
+	}
+	return cliassetgraph.Lookup(name) != nil
 }
 
 // helpSearchMatches runs kiln help -search query -json and returns the names it ranks, best first.
@@ -119,7 +130,7 @@ func TestHelpSearchEval(t *testing.T) {
 	top1, top5 := 0, 0
 	for _, task := range helpEvalTasks {
 		for _, w := range task.want {
-			if cliassetgraph.Lookup(w) == nil {
+			if !helpCommandExists(w) {
 				t.Errorf("task %q expects kiln %s, which is no command", task.task, w)
 			}
 		}
@@ -150,7 +161,7 @@ func TestHelpSearchEval(t *testing.T) {
 func TestHelpSearchNeverListsMergedCommands(t *testing.T) {
 	for _, m := range clicore.MergedCommands {
 		for _, name := range helpSearchMatches(t, m.Name) {
-			if name != "help" && cliassetgraph.Lookup(name) == nil {
+			if name != "help" && !helpCommandExists(name) {
 				t.Errorf("kiln help -search %s lists %s, which is no command", m.Name, name)
 			}
 		}
@@ -208,7 +219,7 @@ func TestHelpOverview(t *testing.T) {
 			}
 		}
 	}
-	for _, want := range []string{"kiln help -search", "kiln help -all", "kiln help <command>"} {
+	for _, want := range []string{"kiln help -search", "kiln help -all", "kiln help <command>", "kiln gen -search"} {
 		if !strings.Contains(stdout, want) {
 			t.Errorf("the overview does not mention %s", want)
 		}
@@ -275,6 +286,11 @@ func TestHelpJSON(t *testing.T) {
 	}
 	if err := json.Unmarshal([]byte(stdout), &usage); code != clicore.ExitOK || err != nil || !usage.OK || usage.Name != "render" || !strings.HasPrefix(usage.Usage, "kiln render ") || len(usage.Flags) == 0 {
 		t.Errorf("kiln help render -json: exit %d, %v\n%.400s", code, err, stdout)
+	}
+	usage.Name, usage.Usage, usage.Flags = "", "", nil
+	code, stdout, _ = clitest1.RunCapture(t, "help", "gen", "mesh", "barrel", "-json")
+	if err := json.Unmarshal([]byte(stdout), &usage); code != clicore.ExitOK || err != nil || !usage.OK || usage.Name != "gen mesh barrel" || !strings.HasPrefix(usage.Usage, "kiln gen mesh barrel ") || len(usage.Flags) == 0 {
+		t.Errorf("kiln help gen mesh barrel -json: exit %d, %v\n%.400s", code, err, stdout)
 	}
 	code, stdout, _ = clitest1.RunCapture(t, "help", "bogus", "-json")
 	var failure struct {

@@ -18,7 +18,7 @@ func TestMeshFortressCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshfortress",
+		"gen", "mesh", "fortress",
 		"-preset", "starfort",
 		"-radius", "20",
 		"-wall-height", "6.5",
@@ -39,7 +39,7 @@ func TestMeshFortressCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshfortress" || doc.Output != outStar ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outStar ||
 		doc.Preset != "starfort" || doc.BastionCount != 5 || !doc.Towers ||
 		doc.Submeshes != 4 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -65,7 +65,7 @@ func TestMeshFortressCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshfortress",
+		"gen", "mesh", "fortress",
 		"-preset", "scifi",
 		"-bastions", "6",
 		"-towers=false",
@@ -85,17 +85,17 @@ func TestMeshFortressCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshfortress"},
-		{"meshfortress", "extra.glb", "-o", outPath},
-		{"meshfortress", "-preset", "unknown", "-o", outPath},
-		{"meshfortress", "-radius", "0", "-o", outPath},
-		{"meshfortress", "-radius", "-5", "-o", outPath},
-		{"meshfortress", "-wall-height", "0", "-o", outPath},
-		{"meshfortress", "-bastions", "2", "-o", outPath},
-		{"meshfortress", "-bastions", "13", "-o", outPath},
-		{"meshfortress", "-bastion-depth", "-1", "-o", outPath},
-		{"meshfortress", "-segments", "5", "-o", outPath},
-		{"meshfortress", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "fortress"},
+		{"gen", "mesh", "fortress", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "fortress", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "fortress", "-radius", "0", "-o", outPath},
+		{"gen", "mesh", "fortress", "-radius", "-5", "-o", outPath},
+		{"gen", "mesh", "fortress", "-wall-height", "0", "-o", outPath},
+		{"gen", "mesh", "fortress", "-bastions", "2", "-o", outPath},
+		{"gen", "mesh", "fortress", "-bastions", "13", "-o", outPath},
+		{"gen", "mesh", "fortress", "-bastion-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "fortress", "-segments", "5", "-o", outPath},
+		{"gen", "mesh", "fortress", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -106,7 +106,7 @@ func TestMeshFortressCLIUsageErrors(t *testing.T) {
 	}
 
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshfortress", "-wall-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "fortress", "-wall-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad wall-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

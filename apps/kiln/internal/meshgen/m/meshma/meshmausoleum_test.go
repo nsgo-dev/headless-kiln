@@ -18,7 +18,7 @@ func TestMeshMausoleumCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshmausoleum",
+		"gen", "mesh", "mausoleum",
 		"-preset", "classical",
 		"-width", "6.0",
 		"-depth", "7.5",
@@ -43,7 +43,7 @@ func TestMeshMausoleumCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshmausoleum" || doc.Output != outClassical ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outClassical ||
 		doc.Preset != "classical" || doc.Steps != 4 || doc.Columns != 6 ||
 		doc.Segments != 18 || doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -69,7 +69,7 @@ func TestMeshMausoleumCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshmausoleum",
+		"gen", "mesh", "mausoleum",
 		"-preset", "rotunda",
 		"-columns", "8",
 		"-o", outRotunda,
@@ -86,20 +86,20 @@ func TestMeshMausoleumCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshmausoleum"},
-		{"meshmausoleum", "extra.glb", "-o", outPath},
-		{"meshmausoleum", "-preset", "unknown", "-o", outPath},
-		{"meshmausoleum", "-width", "0", "-o", outPath},
-		{"meshmausoleum", "-depth", "-2", "-o", outPath},
-		{"meshmausoleum", "-height", "0", "-o", outPath},
-		{"meshmausoleum", "-steps", "0", "-o", outPath},
-		{"meshmausoleum", "-steps", "9", "-o", outPath},
-		{"meshmausoleum", "-columns", "1", "-o", outPath},
-		{"meshmausoleum", "-columns", "17", "-o", outPath},
-		{"meshmausoleum", "-door-open", "-0.1", "-o", outPath},
-		{"meshmausoleum", "-door-open", "1.2", "-o", outPath},
-		{"meshmausoleum", "-segments", "5", "-o", outPath},
-		{"meshmausoleum", "-segments", "49", "-o", outPath},
+		{"gen", "mesh", "mausoleum"},
+		{"gen", "mesh", "mausoleum", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "mausoleum", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "mausoleum", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "mausoleum", "-depth", "-2", "-o", outPath},
+		{"gen", "mesh", "mausoleum", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "mausoleum", "-steps", "0", "-o", outPath},
+		{"gen", "mesh", "mausoleum", "-steps", "9", "-o", outPath},
+		{"gen", "mesh", "mausoleum", "-columns", "1", "-o", outPath},
+		{"gen", "mesh", "mausoleum", "-columns", "17", "-o", outPath},
+		{"gen", "mesh", "mausoleum", "-door-open", "-0.1", "-o", outPath},
+		{"gen", "mesh", "mausoleum", "-door-open", "1.2", "-o", outPath},
+		{"gen", "mesh", "mausoleum", "-segments", "5", "-o", outPath},
+		{"gen", "mesh", "mausoleum", "-segments", "49", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -111,7 +111,7 @@ func TestMeshMausoleumCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshmausoleum", "-stone-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "mausoleum", "-stone-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad stone-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

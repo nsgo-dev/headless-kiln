@@ -25,7 +25,7 @@ func TestTexAgedConcreteAllStylesAndPBRMaps(t *testing.T) {
 
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texagedconcrete",
+				"gen", "tex", "agedconcrete",
 				"-out", outPrefix,
 				"-style", style,
 				"-size", "64",
@@ -63,7 +63,7 @@ func TestTexAgedConcreteAllStylesAndPBRMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("style=%s: unmarshal JSON: %v\nraw: %s", style, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texagedconcrete" || doc.Style != style || doc.Size != 64 || doc.Repeat != 4 || doc.Tint != "natural" || doc.Seed != 101 {
+			if !doc.OK || doc.Command != "gen" || doc.Style != style || doc.Size != 64 || doc.Repeat != 4 || doc.Tint != "natural" || doc.Seed != 101 {
 				t.Fatalf("style=%s: unexpected JSON report: %+v", style, doc)
 			}
 			if doc.MeanLuminance < 0.18 || doc.MeanLuminance > 0.80 {
@@ -151,7 +151,7 @@ func TestTexAgedConcreteDeterminismAndSeedVariation(t *testing.T) {
 	run := func(out string, seed string) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"texagedconcrete",
+			"gen", "tex", "agedconcrete",
 			"-out", out,
 			"-style", "formwork",
 			"-size", "64",
@@ -315,7 +315,7 @@ func TestTexAgedConcreteOutputPathModesAndTextOutput(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texagedconcrete",
+		"gen", "tex", "agedconcrete",
 		"-out", dir,
 		"-style", "bunker",
 		"-size", "32",
@@ -344,16 +344,16 @@ func TestTexAgedConcreteCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"texagedconcrete", "-json"}, ExitUsage},
-		{"positional-arg", []string{"texagedconcrete", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"texagedconcrete", "-out", out, "-style", "stucco", "-json"}, ExitUsage},
-		{"bad-tint", []string{"texagedconcrete", "-out", out, "-tint", "neon", "-json"}, ExitUsage},
-		{"size-too-small", []string{"texagedconcrete", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"size-too-large", []string{"texagedconcrete", "-out", out, "-size", "4096", "-json"}, ExitUsage},
-		{"repeat-too-small", []string{"texagedconcrete", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"repeat-too-large", []string{"texagedconcrete", "-out", out, "-repeat", "16", "-json"}, ExitUsage},
-		{"wear-negative", []string{"texagedconcrete", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"wear-over-one", []string{"texagedconcrete", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "agedconcrete", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "agedconcrete", "-out", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "agedconcrete", "-out", out, "-style", "stucco", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "agedconcrete", "-out", out, "-tint", "neon", "-json"}, ExitUsage},
+		{"size-too-small", []string{"gen", "tex", "agedconcrete", "-out", out, "-size", "8", "-json"}, ExitUsage},
+		{"size-too-large", []string{"gen", "tex", "agedconcrete", "-out", out, "-size", "4096", "-json"}, ExitUsage},
+		{"repeat-too-small", []string{"gen", "tex", "agedconcrete", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"repeat-too-large", []string{"gen", "tex", "agedconcrete", "-out", out, "-repeat", "16", "-json"}, ExitUsage},
+		{"wear-negative", []string{"gen", "tex", "agedconcrete", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"wear-over-one", []string{"gen", "tex", "agedconcrete", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -371,7 +371,7 @@ func TestTexAgedConcreteCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texagedconcrete" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

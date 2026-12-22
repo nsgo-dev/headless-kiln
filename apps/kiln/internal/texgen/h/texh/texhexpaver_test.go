@@ -20,7 +20,7 @@ func TestTexHexPaverCLIAllStylesAndMaps(t *testing.T) {
 			outDir := filepath.Join(t.TempDir(), style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texhexpaver",
+				"gen", "tex", "hexpaver",
 				"-out", outDir,
 				"-style", style,
 				"-size", "64",
@@ -57,7 +57,7 @@ func TestTexHexPaverCLIAllStylesAndMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texhexpaver" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Style != style || doc.Size != 64 || doc.Repeat != 4 || doc.Seed != 101 {
@@ -121,7 +121,7 @@ func TestTexHexPaverCLIFilePrefixTintAndTextOutput(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texhexpaver",
+		"gen", "tex", "hexpaver",
 		"-out", outPNG,
 		"-style", "terracotta",
 		"-size", "48",
@@ -158,7 +158,7 @@ func TestTexHexPaverDeterminismAndSeedVariation(t *testing.T) {
 	runOnce := func(outDir string, seed string) map[string][]byte {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"texhexpaver",
+			"gen", "tex", "hexpaver",
 			"-out", outDir,
 			"-style", "mossy",
 			"-size", "48",
@@ -235,16 +235,16 @@ func TestTexHexPaverCLIValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing-out", []string{"texhexpaver", "-json"}},
-		{"positional-arg", []string{"texhexpaver", "-out", outDir, "extra", "-json"}},
-		{"bad-style", []string{"texhexpaver", "-out", outDir, "-style", "marble", "-json"}},
-		{"size-too-small", []string{"texhexpaver", "-out", outDir, "-size", "8", "-json"}},
-		{"size-too-large", []string{"texhexpaver", "-out", outDir, "-size", "4096", "-json"}},
-		{"repeat-too-small", []string{"texhexpaver", "-out", outDir, "-repeat", "1", "-json"}},
-		{"repeat-too-large", []string{"texhexpaver", "-out", outDir, "-repeat", "32", "-json"}},
-		{"bad-tint", []string{"texhexpaver", "-out", outDir, "-tint", "nothex", "-json"}},
-		{"wear-negative", []string{"texhexpaver", "-out", outDir, "-wear", "-0.1", "-json"}},
-		{"wear-over-one", []string{"texhexpaver", "-out", outDir, "-wear", "1.5", "-json"}},
+		{"missing-out", []string{"gen", "tex", "hexpaver", "-json"}},
+		{"positional-arg", []string{"gen", "tex", "hexpaver", "-out", outDir, "extra", "-json"}},
+		{"bad-style", []string{"gen", "tex", "hexpaver", "-out", outDir, "-style", "marble", "-json"}},
+		{"size-too-small", []string{"gen", "tex", "hexpaver", "-out", outDir, "-size", "8", "-json"}},
+		{"size-too-large", []string{"gen", "tex", "hexpaver", "-out", outDir, "-size", "4096", "-json"}},
+		{"repeat-too-small", []string{"gen", "tex", "hexpaver", "-out", outDir, "-repeat", "1", "-json"}},
+		{"repeat-too-large", []string{"gen", "tex", "hexpaver", "-out", outDir, "-repeat", "32", "-json"}},
+		{"bad-tint", []string{"gen", "tex", "hexpaver", "-out", outDir, "-tint", "nothex", "-json"}},
+		{"wear-negative", []string{"gen", "tex", "hexpaver", "-out", outDir, "-wear", "-0.1", "-json"}},
+		{"wear-over-one", []string{"gen", "tex", "hexpaver", "-out", outDir, "-wear", "1.5", "-json"}},
 	}
 
 	for _, tc := range cases {
@@ -262,7 +262,7 @@ func TestTexHexPaverCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texhexpaver" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

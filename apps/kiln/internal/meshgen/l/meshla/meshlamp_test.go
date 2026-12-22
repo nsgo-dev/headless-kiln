@@ -18,7 +18,7 @@ func TestMeshLampCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshlamp",
+		"gen", "mesh", "lamp",
 		"-style", "scifi",
 		"-height", "2.5",
 		"-body-color", "#1f242b",
@@ -34,7 +34,7 @@ func TestMeshLampCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshlamp" || doc.Output != outSciFi ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outSciFi ||
 		doc.Style != "scifi" || doc.Submeshes != 2 ||
 		doc.GlowColor != "#33ddff" || doc.GlowStrength != 3.0 ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 {
@@ -61,7 +61,7 @@ func TestMeshLampCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshlamp",
+		"gen", "mesh", "lamp",
 		"-o", outStreet,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("meshlamp plain exit %d, stderr=%s", code, stderr.String())
@@ -78,11 +78,11 @@ func TestMeshLampCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshlamp"},
-		{"meshlamp", "extra.glb", "-o", outPath},
-		{"meshlamp", "-style", "chandelier", "-o", outPath},
-		{"meshlamp", "-height", "-1", "-o", outPath},
-		{"meshlamp", "-glow-strength", "-0.5", "-o", outPath},
+		{"gen", "mesh", "lamp"},
+		{"gen", "mesh", "lamp", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "lamp", "-style", "chandelier", "-o", outPath},
+		{"gen", "mesh", "lamp", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "lamp", "-glow-strength", "-0.5", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -94,8 +94,8 @@ func TestMeshLampCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	for _, badFlag := range [][]string{
-		{"meshlamp", "-body-color", "invalid", "-o", outPath},
-		{"meshlamp", "-glow-color", "#12345", "-o", outPath},
+		{"gen", "mesh", "lamp", "-body-color", "invalid", "-o", outPath},
+		{"gen", "mesh", "lamp", "-glow-color", "#12345", "-o", outPath},
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run(badFlag, nil, &stdout, &stderr); code != ExitFailed {

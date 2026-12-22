@@ -228,7 +228,7 @@ func TestMeshTrafficLightCLIOperations(t *testing.T) {
 	// JSON run with full flags.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshtrafficlight",
+		"gen", "mesh", "trafficlight",
 		"-preset", "mastarm",
 		"-scale", "1.2",
 		"-state", "red",
@@ -246,7 +246,7 @@ func TestMeshTrafficLightCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshtrafficlight" || doc.Output != outMast ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outMast ||
 		doc.Preset != "mastarm" || doc.State != "red" || doc.Color != "yellow" ||
 		doc.Seed != 9 || !doc.Ped || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -269,7 +269,7 @@ func TestMeshTrafficLightCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshtrafficlight",
+		"gen", "mesh", "trafficlight",
 		"-preset", "cyber",
 		"-state", "green",
 		"-out", outCyber,
@@ -288,15 +288,15 @@ func TestMeshTrafficLightCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshtrafficlight"},
-		{"meshtrafficlight", "extra.glb", "-out", outPath},
-		{"meshtrafficlight", "-preset", "unknown", "-out", outPath},
-		{"meshtrafficlight", "-scale", "0", "-out", outPath},
-		{"meshtrafficlight", "-scale", "25", "-out", outPath},
-		{"meshtrafficlight", "-state", "blinking", "-out", outPath},
-		{"meshtrafficlight", "-arm-len", "0.5", "-out", outPath},
-		{"meshtrafficlight", "-arm-len", "20", "-out", outPath},
-		{"meshtrafficlight", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "trafficlight"},
+		{"gen", "mesh", "trafficlight", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "trafficlight", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "trafficlight", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "trafficlight", "-scale", "25", "-out", outPath},
+		{"gen", "mesh", "trafficlight", "-state", "blinking", "-out", outPath},
+		{"gen", "mesh", "trafficlight", "-arm-len", "0.5", "-out", outPath},
+		{"gen", "mesh", "trafficlight", "-arm-len", "20", "-out", outPath},
+		{"gen", "mesh", "trafficlight", "-color", "purple", "-out", outPath},
 	}
 
 	for _, args := range cases {

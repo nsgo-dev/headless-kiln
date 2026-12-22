@@ -28,7 +28,7 @@ func TestMeshDiningChairAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshdiningchair",
+				"gen", "mesh", "diningchair",
 				"-style", tc.name,
 				"-seed", "7",
 				"-json",
@@ -42,7 +42,7 @@ func TestMeshDiningChairAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshdiningchair" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Cushion ||
 				doc.Vertices <= 0 || doc.Triangles <= 0 {
 				t.Fatalf("unexpected doc: %+v", doc)
@@ -128,7 +128,7 @@ func TestMeshDiningChairFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshdiningchair", "-style", "bistro", "-seed", "42", "-o", out,
+			"gen", "mesh", "diningchair", "-style", "bistro", "-seed", "42", "-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run failed: code=%d stderr=%s", code, stderr.String())
 		}
@@ -202,14 +202,14 @@ func TestMeshDiningChairCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshdiningchair"},
-		{"meshdiningchair", "extra.glb", "-o", outPath},
-		{"meshdiningchair", "-style", "unknown", "-o", outPath},
-		{"meshdiningchair", "-width", "0", "-o", outPath},
-		{"meshdiningchair", "-width", "-0.5", "-o", outPath},
-		{"meshdiningchair", "-depth", "0", "-o", outPath},
-		{"meshdiningchair", "-height", "0", "-o", outPath},
-		{"meshdiningchair", "-height", "-1.2", "-o", outPath},
+		{"gen", "mesh", "diningchair"},
+		{"gen", "mesh", "diningchair", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "diningchair", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "diningchair", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "diningchair", "-width", "-0.5", "-o", outPath},
+		{"gen", "mesh", "diningchair", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "diningchair", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "diningchair", "-height", "-1.2", "-o", outPath},
 	}
 
 	for _, args := range cases {

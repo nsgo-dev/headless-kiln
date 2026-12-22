@@ -34,7 +34,7 @@ func TestMeshSchoolBusAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshschoolbus",
+				"gen", "mesh", "schoolbus",
 				"-o", outPath,
 				"-style", style,
 				"-seed", "7",
@@ -48,7 +48,7 @@ func TestMeshSchoolBusAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshschoolbus" || doc.Style != style || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Style != style || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes != len(wantMats) {
@@ -155,7 +155,7 @@ func TestMeshSchoolBusFlagsAndDimensions(t *testing.T) {
 	outPath := filepath.Join(dir, "short.glb")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshschoolbus",
+		"gen", "mesh", "schoolbus",
 		"-o", outPath,
 		"-style", "short",
 		"-stop",
@@ -259,16 +259,16 @@ func TestMeshSchoolBusValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing output", []string{"meshschoolbus"}},
-		{"positional arg", []string{"meshschoolbus", "-o", out, "extra"}},
-		{"invalid style", []string{"meshschoolbus", "-o", out, "-style", "doubledecker"}},
-		{"width too small", []string{"meshschoolbus", "-o", out, "-width", "0.5"}},
-		{"width too large", []string{"meshschoolbus", "-o", out, "-width", "10.0"}},
-		{"depth too small", []string{"meshschoolbus", "-o", out, "-depth", "1.0"}},
-		{"depth too large", []string{"meshschoolbus", "-o", out, "-depth", "50.0"}},
-		{"height too small", []string{"meshschoolbus", "-o", out, "-height", "1.0"}},
-		{"height too large", []string{"meshschoolbus", "-o", out, "-height", "12.0"}},
-		{"negative width", []string{"meshschoolbus", "-o", out, "-width", "-2.0"}},
+		{"missing output", []string{"gen", "mesh", "schoolbus"}},
+		{"positional arg", []string{"gen", "mesh", "schoolbus", "-o", out, "extra"}},
+		{"invalid style", []string{"gen", "mesh", "schoolbus", "-o", out, "-style", "doubledecker"}},
+		{"width too small", []string{"gen", "mesh", "schoolbus", "-o", out, "-width", "0.5"}},
+		{"width too large", []string{"gen", "mesh", "schoolbus", "-o", out, "-width", "10.0"}},
+		{"depth too small", []string{"gen", "mesh", "schoolbus", "-o", out, "-depth", "1.0"}},
+		{"depth too large", []string{"gen", "mesh", "schoolbus", "-o", out, "-depth", "50.0"}},
+		{"height too small", []string{"gen", "mesh", "schoolbus", "-o", out, "-height", "1.0"}},
+		{"height too large", []string{"gen", "mesh", "schoolbus", "-o", out, "-height", "12.0"}},
+		{"negative width", []string{"gen", "mesh", "schoolbus", "-o", out, "-width", "-2.0"}},
 	}
 
 	for _, tc := range cases {

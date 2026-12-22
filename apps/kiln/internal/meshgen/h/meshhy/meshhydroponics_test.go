@@ -30,7 +30,7 @@ func TestMeshHydroponicsAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshhydroponics",
+				"gen", "mesh", "hydroponics",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -44,7 +44,7 @@ func TestMeshHydroponicsAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshhydroponics" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != tc.name || doc.Tiers != tc.wantTiers || !doc.Lit || !doc.Glass || !doc.Plants || !doc.HasEmissive {
@@ -129,7 +129,7 @@ func TestMeshHydroponicsFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshhydroponics",
+			"gen", "mesh", "hydroponics",
 			"-style", "pod",
 			"-width", "2.4",
 			"-depth", "1.3",
@@ -209,14 +209,14 @@ func TestMeshHydroponicsCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshhydroponics"},
-		{"meshhydroponics", "extra.glb", "-o", outPath},
-		{"meshhydroponics", "-style", "unknown", "-o", outPath},
-		{"meshhydroponics", "-width", "-1", "-o", outPath},
-		{"meshhydroponics", "-depth", "-0.5", "-o", outPath},
-		{"meshhydroponics", "-height", "-2", "-o", outPath},
-		{"meshhydroponics", "-tiers", "-1", "-o", outPath},
-		{"meshhydroponics", "-tiers", "7", "-o", outPath},
+		{"gen", "mesh", "hydroponics"},
+		{"gen", "mesh", "hydroponics", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "hydroponics", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "hydroponics", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "hydroponics", "-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "hydroponics", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "hydroponics", "-tiers", "-1", "-o", outPath},
+		{"gen", "mesh", "hydroponics", "-tiers", "7", "-o", outPath},
 	}
 
 	for _, args := range cases {

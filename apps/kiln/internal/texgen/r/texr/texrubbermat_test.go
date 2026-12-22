@@ -36,7 +36,7 @@ func TestTexRubberMatCLIJSONAndAllStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "rm_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texrubbermat",
+				"gen", "tex", "rubbermat",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -73,7 +73,7 @@ func TestTexRubberMatCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texrubbermat" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Size != 64 || doc.Style != style || doc.Repeat != 2 || doc.Tint != "charcoal" || doc.Seed != 101 {
@@ -246,7 +246,7 @@ func TestTexRubberMatTintsAndOutputPathModes(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texrubbermat",
+		"gen", "tex", "rubbermat",
 		"-out", outDir,
 		"-style", "ribbed",
 		"-size", "32",
@@ -271,7 +271,7 @@ func TestTexRubberMatTintsAndOutputPathModes(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texrubbermat",
+		"gen", "tex", "rubbermat",
 		"-out", pngPath,
 		"-style", "drainage",
 		"-size", "32",
@@ -295,17 +295,17 @@ func TestTexRubberMatCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"texrubbermat", "-json"}, ExitUsage},
-		{"positional-arg", []string{"texrubbermat", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"texrubbermat", "-out", out, "-style", "wood", "-json"}, ExitUsage},
-		{"bad-tint", []string{"texrubbermat", "-out", out, "-tint", "magenta", "-json"}, ExitUsage},
-		{"bad-hex-tint", []string{"texrubbermat", "-out", out, "-tint", "#zzzzzz", "-json"}, ExitUsage},
-		{"small-size", []string{"texrubbermat", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"texrubbermat", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"small-repeat", []string{"texrubbermat", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"texrubbermat", "-out", out, "-repeat", "64", "-json"}, ExitUsage},
-		{"negative-wear", []string{"texrubbermat", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"texrubbermat", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "rubbermat", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "rubbermat", "-out", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "rubbermat", "-out", out, "-style", "wood", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "rubbermat", "-out", out, "-tint", "magenta", "-json"}, ExitUsage},
+		{"bad-hex-tint", []string{"gen", "tex", "rubbermat", "-out", out, "-tint", "#zzzzzz", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "rubbermat", "-out", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "rubbermat", "-out", out, "-size", "8192", "-json"}, ExitUsage},
+		{"small-repeat", []string{"gen", "tex", "rubbermat", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "rubbermat", "-out", out, "-repeat", "64", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "rubbermat", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "rubbermat", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -323,7 +323,7 @@ func TestTexRubberMatCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texrubbermat" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

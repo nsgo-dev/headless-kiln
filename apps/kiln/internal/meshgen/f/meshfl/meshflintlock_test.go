@@ -205,7 +205,7 @@ func TestMeshFlintlockCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshflintlock",
+		"gen", "mesh", "flintlock",
 		"-preset", "dueling",
 		"-finish", "gilded",
 		"-scale", "1.1",
@@ -222,7 +222,7 @@ func TestMeshFlintlockCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshflintlock" || doc.Output != outDueling ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outDueling ||
 		doc.Preset != "dueling" || doc.Finish != "gilded" || !doc.Stand ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 5 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -245,7 +245,7 @@ func TestMeshFlintlockCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshflintlock",
+		"gen", "mesh", "flintlock",
 		"-preset", "double",
 		"-finish", "silver",
 		"-out", outDouble,
@@ -262,12 +262,12 @@ func TestMeshFlintlockCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshflintlock"},
-		{"meshflintlock", "extra.glb", "-out", outPath},
-		{"meshflintlock", "-preset", "laser", "-out", outPath},
-		{"meshflintlock", "-finish", "plastic", "-out", outPath},
-		{"meshflintlock", "-scale", "0", "-out", outPath},
-		{"meshflintlock", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "flintlock"},
+		{"gen", "mesh", "flintlock", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "flintlock", "-preset", "laser", "-out", outPath},
+		{"gen", "mesh", "flintlock", "-finish", "plastic", "-out", outPath},
+		{"gen", "mesh", "flintlock", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "flintlock", "-scale", "-1.5", "-out", outPath},
 	}
 
 	for _, args := range cases {

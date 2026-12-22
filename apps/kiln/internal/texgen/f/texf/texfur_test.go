@@ -16,7 +16,7 @@ func TestTexFurCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texfur",
+		"gen", "tex", "fur",
 		"-width", "128",
 		"-height", "96",
 		"-mode", "tiger",
@@ -35,7 +35,7 @@ func TestTexFurCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texfur" || doc.Mode != "tiger" || doc.Preset != "bengal-orange" ||
+	if !doc.OK || doc.Command != "gen" || doc.Mode != "tiger" || doc.Preset != "bengal-orange" ||
 		doc.Width != 128 || doc.Height != 96 || doc.Scale != 6 || doc.HeightMap {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -59,7 +59,7 @@ func TestTexFurCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texfur",
+		"gen", "tex", "fur",
 		"-width", "64",
 		"-height", "64",
 		"-mode", "wool",
@@ -90,19 +90,19 @@ func TestTexFurCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	usageCases := [][]string{
-		{"texfur"},
-		{"texfur", "extra-arg", "-o", outPath},
-		{"texfur", "-mode", "unknown", "-o", outPath},
-		{"texfur", "-preset", "unknown", "-o", outPath},
-		{"texfur", "-width", "16", "-o", outPath},
-		{"texfur", "-width", "5000", "-o", outPath},
-		{"texfur", "-height", "16", "-o", outPath},
-		{"texfur", "-scale", "1", "-o", outPath},
-		{"texfur", "-scale", "64", "-o", outPath},
-		{"texfur", "-density", "0.05", "-o", outPath},
-		{"texfur", "-density", "1.5", "-o", outPath},
-		{"texfur", "-wave", "-0.1", "-o", outPath},
-		{"texfur", "-wave", "1.5", "-o", outPath},
+		{"gen", "tex", "fur"},
+		{"gen", "tex", "fur", "extra-arg", "-o", outPath},
+		{"gen", "tex", "fur", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "fur", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "fur", "-width", "16", "-o", outPath},
+		{"gen", "tex", "fur", "-width", "5000", "-o", outPath},
+		{"gen", "tex", "fur", "-height", "16", "-o", outPath},
+		{"gen", "tex", "fur", "-scale", "1", "-o", outPath},
+		{"gen", "tex", "fur", "-scale", "64", "-o", outPath},
+		{"gen", "tex", "fur", "-density", "0.05", "-o", outPath},
+		{"gen", "tex", "fur", "-density", "1.5", "-o", outPath},
+		{"gen", "tex", "fur", "-wave", "-0.1", "-o", outPath},
+		{"gen", "tex", "fur", "-wave", "1.5", "-o", outPath},
 	}
 
 	for _, args := range usageCases {
@@ -114,14 +114,14 @@ func TestTexFurCLIUsageErrors(t *testing.T) {
 
 	// JSON failure envelope on usage error.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texfur", "-mode", "bad", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
+	if code := Run([]string{"gen", "tex", "fur", "-mode", "bad", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("invalid mode exit %d, want ExitUsage (%d); stderr=%s", code, ExitUsage, stderr.String())
 	}
 	var failDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {
 		t.Fatalf("unmarshal failure json: %v\n%s", err, stdout.String())
 	}
-	if failDoc.OK || failDoc.Command != "texfur" || failDoc.Error == "" {
+	if failDoc.OK || failDoc.Command != "gen" || failDoc.Error == "" {
 		t.Fatalf("unexpected failure json: %+v", failDoc)
 	}
 }

@@ -193,7 +193,7 @@ func TestMeshArtilleryGunCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshartillerygun",
+		"gen", "mesh", "artillerygun",
 		"-style", "railgun",
 		"-width", "3.4",
 		"-length", "9.2",
@@ -210,7 +210,7 @@ func TestMeshArtilleryGunCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshartillerygun" || doc.Output != outRail ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outRail ||
 		doc.Style != "railgun" || doc.Material != "scifi_dark" || doc.Elev != 28 ||
 		math.Abs(doc.Width-3.4) > 1e-3 || math.Abs(doc.Length-9.2) > 1e-3 ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 8 {
@@ -234,7 +234,7 @@ func TestMeshArtilleryGunCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshartillerygun",
+		"gen", "mesh", "artillerygun",
 		"-style", "wwii",
 		"-elev", "12",
 		"-material", "desert",
@@ -252,18 +252,18 @@ func TestMeshArtilleryGunCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshartillerygun"},
-		{"meshartillerygun", "extra.glb", "-out", outPath},
-		{"meshartillerygun", "-style", "unknown", "-out", outPath},
-		{"meshartillerygun", "-width", "0.5", "-out", outPath},
-		{"meshartillerygun", "-width", "9.5", "-out", outPath},
-		{"meshartillerygun", "-length", "1.0", "-out", outPath},
-		{"meshartillerygun", "-length", "20.0", "-out", outPath},
-		{"meshartillerygun", "-height", "0.4", "-out", outPath},
-		{"meshartillerygun", "-height", "8.0", "-out", outPath},
-		{"meshartillerygun", "-elev", "-10", "-out", outPath},
-		{"meshartillerygun", "-elev", "85", "-out", outPath},
-		{"meshartillerygun", "-material", "neon_pink", "-out", outPath},
+		{"gen", "mesh", "artillerygun"},
+		{"gen", "mesh", "artillerygun", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "artillerygun", "-style", "unknown", "-out", outPath},
+		{"gen", "mesh", "artillerygun", "-width", "0.5", "-out", outPath},
+		{"gen", "mesh", "artillerygun", "-width", "9.5", "-out", outPath},
+		{"gen", "mesh", "artillerygun", "-length", "1.0", "-out", outPath},
+		{"gen", "mesh", "artillerygun", "-length", "20.0", "-out", outPath},
+		{"gen", "mesh", "artillerygun", "-height", "0.4", "-out", outPath},
+		{"gen", "mesh", "artillerygun", "-height", "8.0", "-out", outPath},
+		{"gen", "mesh", "artillerygun", "-elev", "-10", "-out", outPath},
+		{"gen", "mesh", "artillerygun", "-elev", "85", "-out", outPath},
+		{"gen", "mesh", "artillerygun", "-material", "neon_pink", "-out", outPath},
 	}
 
 	for _, args := range cases {

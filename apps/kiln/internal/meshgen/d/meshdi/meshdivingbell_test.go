@@ -32,7 +32,7 @@ func TestMeshDivingBellAllPresets(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshdivingbell",
+				"gen", "mesh", "divingbell",
 				"-preset", tc.name,
 				"-seed", "42",
 				"-json",
@@ -46,7 +46,7 @@ func TestMeshDivingBellAllPresets(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshdivingbell" || doc.Output != outPath || doc.Preset != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Preset != tc.name {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.Finish != tc.defFinish {
@@ -87,7 +87,7 @@ func TestMeshDivingBellFlagsAndFinishes(t *testing.T) {
 		outPath := filepath.Join(dir, "finish_"+fin+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshdivingbell",
+			"gen", "mesh", "divingbell",
 			"-preset", "bathysphere",
 			"-finish", fin,
 			"-scale", "2.0",
@@ -133,7 +133,7 @@ func TestMeshDivingBellFlagsAndFinishes(t *testing.T) {
 	outPlain := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshdivingbell",
+		"gen", "mesh", "divingbell",
 		"-preset", "gantry",
 		"-tanks=true",
 		"-out", outPlain,
@@ -156,7 +156,7 @@ func TestMeshDivingBellDeterminismAndMeshValidity(t *testing.T) {
 	run := func(out string, seed string) {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshdivingbell",
+			"gen", "mesh", "divingbell",
 			"-preset", "wrecked",
 			"-seed", seed,
 			"-tanks=true",
@@ -240,13 +240,13 @@ func TestMeshDivingBellUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "bell.glb")
 
 	cases := [][]string{
-		{"meshdivingbell"},
-		{"meshdivingbell", "extra.glb", "-out", outPath},
-		{"meshdivingbell", "-out", filepath.Join(dir, "bell.obj")},
-		{"meshdivingbell", "-preset", "submarine", "-out", outPath},
-		{"meshdivingbell", "-finish", "gold", "-out", outPath},
-		{"meshdivingbell", "-scale", "0", "-out", outPath},
-		{"meshdivingbell", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "divingbell"},
+		{"gen", "mesh", "divingbell", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "divingbell", "-out", filepath.Join(dir, "bell.obj")},
+		{"gen", "mesh", "divingbell", "-preset", "submarine", "-out", outPath},
+		{"gen", "mesh", "divingbell", "-finish", "gold", "-out", outPath},
+		{"gen", "mesh", "divingbell", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "divingbell", "-scale", "-1.5", "-out", outPath},
 	}
 
 	for _, args := range cases {

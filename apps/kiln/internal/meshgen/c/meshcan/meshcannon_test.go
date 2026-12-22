@@ -18,7 +18,7 @@ func TestMeshCannonCLIJSONAndGLB(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshcannon",
+		"gen", "mesh", "cannon",
 		"-o", outPath,
 		"-style", "scifi",
 		"-length", "2.4",
@@ -52,7 +52,7 @@ func TestMeshCannonCLIJSONAndGLB(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshcannon" {
+	if !doc.OK || doc.Command != "gen" {
 		t.Fatalf("unexpected header: %+v", doc)
 	}
 	if doc.Style != "scifi" || doc.Length != 2.4 || doc.Elevation != 20 || !doc.Ammo || doc.Seed != 99 {
@@ -84,7 +84,7 @@ func TestMeshCannonCLIMortarDefaultAndText(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshcannon",
+		"gen", "mesh", "cannon",
 		"-o", outPath,
 		"-style", "mortar",
 	}, nil, &stdout, &stderr)
@@ -106,12 +106,12 @@ func TestMeshCannonCLIUsageErrors(t *testing.T) {
 		args []string
 		want int
 	}{
-		{"missing -o", []string{"meshcannon"}, ExitUsage},
-		{"positional arg", []string{"meshcannon", "-o", outPath, "extra"}, ExitUsage},
-		{"bad style", []string{"meshcannon", "-o", outPath, "-style", "catapult"}, ExitUsage},
-		{"bad length", []string{"meshcannon", "-o", outPath, "-length", "0.05"}, ExitUsage},
-		{"bad elevation", []string{"meshcannon", "-o", outPath, "-elevation", "80"}, ExitUsage},
-		{"bad color", []string{"meshcannon", "-o", outPath, "-barrel-color", "xyz"}, ExitFailed},
+		{"missing -o", []string{"gen", "mesh", "cannon"}, ExitUsage},
+		{"positional arg", []string{"gen", "mesh", "cannon", "-o", outPath, "extra"}, ExitUsage},
+		{"bad style", []string{"gen", "mesh", "cannon", "-o", outPath, "-style", "catapult"}, ExitUsage},
+		{"bad length", []string{"gen", "mesh", "cannon", "-o", outPath, "-length", "0.05"}, ExitUsage},
+		{"bad elevation", []string{"gen", "mesh", "cannon", "-o", outPath, "-elevation", "80"}, ExitUsage},
+		{"bad color", []string{"gen", "mesh", "cannon", "-o", outPath, "-barrel-color", "xyz"}, ExitFailed},
 	}
 
 	for _, tc := range cases {

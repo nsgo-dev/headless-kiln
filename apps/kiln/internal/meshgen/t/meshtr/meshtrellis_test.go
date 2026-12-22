@@ -30,7 +30,7 @@ func TestMeshTrellisAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshtrellis",
+				"gen", "mesh", "trellis",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -44,7 +44,7 @@ func TestMeshTrellisAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshtrellis" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Vines || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -176,7 +176,7 @@ func TestMeshTrellisDeterminismAndErrors(t *testing.T) {
 		{outC, "100"},
 	} {
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{"meshtrellis", "-style", "vineyard", "-seed", tc.seed, "-o", tc.path}, nil, &stdout, &stderr); code != ExitOK {
+		if code := Run([]string{"gen", "mesh", "trellis", "-style", "vineyard", "-seed", tc.seed, "-o", tc.path}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("meshtrellis seed %s failed: %s", tc.seed, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), tc.path) || !strings.Contains(stdout.String(), "style=vineyard") {
@@ -205,12 +205,12 @@ func TestMeshTrellisDeterminismAndErrors(t *testing.T) {
 
 	// Usage errors
 	badCases := [][]string{
-		{"meshtrellis"},
-		{"meshtrellis", "-o", filepath.Join(dir, "x.glb"), "extra"},
-		{"meshtrellis", "-o", filepath.Join(dir, "x.glb"), "-style", "pergola"},
-		{"meshtrellis", "-o", filepath.Join(dir, "x.glb"), "-width", "0.1"},
-		{"meshtrellis", "-o", filepath.Join(dir, "x.glb"), "-depth", "99"},
-		{"meshtrellis", "-o", filepath.Join(dir, "x.glb"), "-height", "-2"},
+		{"gen", "mesh", "trellis"},
+		{"gen", "mesh", "trellis", "-o", filepath.Join(dir, "x.glb"), "extra"},
+		{"gen", "mesh", "trellis", "-o", filepath.Join(dir, "x.glb"), "-style", "pergola"},
+		{"gen", "mesh", "trellis", "-o", filepath.Join(dir, "x.glb"), "-width", "0.1"},
+		{"gen", "mesh", "trellis", "-o", filepath.Join(dir, "x.glb"), "-depth", "99"},
+		{"gen", "mesh", "trellis", "-o", filepath.Join(dir, "x.glb"), "-height", "-2"},
 	}
 	for _, args := range badCases {
 		var stdout, stderr bytes.Buffer

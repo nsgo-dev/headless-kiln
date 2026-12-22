@@ -23,7 +23,7 @@ func TestTexForestFloorStylesAndJSON(t *testing.T) {
 			prefix := filepath.Join(dir, "ff_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texforestfloor",
+				"gen", "tex", "forestfloor",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -56,7 +56,7 @@ func TestTexForestFloorStylesAndJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texforestfloor" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Style != style || doc.Size != 64 || doc.Repeat != 4 || doc.Seed != 42 {
@@ -261,7 +261,7 @@ func TestTexForestFloorOutputModesTintAndWear(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texforestfloor",
+		"gen", "tex", "forestfloor",
 		"-out", outDir,
 		"-style", "needles",
 		"-size", "32",
@@ -287,7 +287,7 @@ func TestTexForestFloorOutputModesTintAndWear(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texforestfloor",
+		"gen", "tex", "forestfloor",
 		"-out", pngPath,
 		"-style", "humus",
 		"-size", "32",
@@ -319,17 +319,17 @@ func TestTexForestFloorCLIUsageErrors(t *testing.T) {
 	out := filepath.Join(dir, "ff")
 
 	cases := [][]string{
-		{"texforestfloor"},
-		{"texforestfloor", "extra-arg", "-out", out},
-		{"texforestfloor", "-out", out, "-style", "desert"},
-		{"texforestfloor", "-out", out, "-size", "16"},
-		{"texforestfloor", "-out", out, "-size", "8192"},
-		{"texforestfloor", "-out", out, "-repeat", "0"},
-		{"texforestfloor", "-out", out, "-repeat", "64"},
-		{"texforestfloor", "-out", out, "-wear", "-0.1"},
-		{"texforestfloor", "-out", out, "-wear", "1.5"},
-		{"texforestfloor", "-out", out, "-tint", "not-a-color"},
-		{"texforestfloor", "-out", out, "-tint", "#12345"},
+		{"gen", "tex", "forestfloor"},
+		{"gen", "tex", "forestfloor", "extra-arg", "-out", out},
+		{"gen", "tex", "forestfloor", "-out", out, "-style", "desert"},
+		{"gen", "tex", "forestfloor", "-out", out, "-size", "16"},
+		{"gen", "tex", "forestfloor", "-out", out, "-size", "8192"},
+		{"gen", "tex", "forestfloor", "-out", out, "-repeat", "0"},
+		{"gen", "tex", "forestfloor", "-out", out, "-repeat", "64"},
+		{"gen", "tex", "forestfloor", "-out", out, "-wear", "-0.1"},
+		{"gen", "tex", "forestfloor", "-out", out, "-wear", "1.5"},
+		{"gen", "tex", "forestfloor", "-out", out, "-tint", "not-a-color"},
+		{"gen", "tex", "forestfloor", "-out", out, "-tint", "#12345"},
 	}
 
 	for _, args := range cases {

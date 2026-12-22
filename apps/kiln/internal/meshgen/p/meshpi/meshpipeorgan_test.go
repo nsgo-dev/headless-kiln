@@ -220,7 +220,7 @@ func TestMeshPipeOrganCLIOperations(t *testing.T) {
 	// JSON output run.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshpipeorgan",
+		"gen", "mesh", "pipeorgan",
 		"-style", "cathedral",
 		"-width", "5.4",
 		"-depth", "2.4",
@@ -239,7 +239,7 @@ func TestMeshPipeOrganCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshpipeorgan" || doc.Output != outCathedral ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCathedral ||
 		doc.Style != "cathedral" || doc.Pipes != 41 || doc.Manuals != 4 ||
 		!doc.Lit || !doc.HasEmissive || doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 8 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -253,7 +253,7 @@ func TestMeshPipeOrganCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshpipeorgan",
+		"gen", "mesh", "pipeorgan",
 		"-style", "manor",
 		"-lit=false",
 		"-o", outManor,
@@ -272,16 +272,16 @@ func TestMeshPipeOrganCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshpipeorgan"},
-		{"meshpipeorgan", "extra.glb", "-o", outPath},
-		{"meshpipeorgan", "-style", "unknown", "-o", outPath},
-		{"meshpipeorgan", "-width", "0", "-o", outPath},
-		{"meshpipeorgan", "-depth", "-1", "-o", outPath},
-		{"meshpipeorgan", "-height", "0.1", "-o", outPath},
-		{"meshpipeorgan", "-pipes", "5", "-o", outPath},
-		{"meshpipeorgan", "-pipes", "99", "-o", outPath},
-		{"meshpipeorgan", "-manuals", "0", "-o", outPath},
-		{"meshpipeorgan", "-manuals", "5", "-o", outPath},
+		{"gen", "mesh", "pipeorgan"},
+		{"gen", "mesh", "pipeorgan", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "pipeorgan", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "pipeorgan", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "pipeorgan", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "pipeorgan", "-height", "0.1", "-o", outPath},
+		{"gen", "mesh", "pipeorgan", "-pipes", "5", "-o", outPath},
+		{"gen", "mesh", "pipeorgan", "-pipes", "99", "-o", outPath},
+		{"gen", "mesh", "pipeorgan", "-manuals", "0", "-o", outPath},
+		{"gen", "mesh", "pipeorgan", "-manuals", "5", "-o", outPath},
 	}
 
 	for _, args := range cases {

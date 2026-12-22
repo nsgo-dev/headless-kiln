@@ -19,7 +19,7 @@ func TestMeshArcadeCLIOperations(t *testing.T) {
 	// JSON run for upright 2P lit cabinet with custom colors.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"mesharcade",
+		"gen", "mesh", "arcade",
 		"-style", "upright",
 		"-players", "2",
 		"-lit=true",
@@ -37,7 +37,7 @@ func TestMeshArcadeCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "mesharcade" || doc.Output != outUpright ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outUpright ||
 		doc.Style != "upright" || doc.Players != 2 || !doc.Lit || doc.Seed != 7 ||
 		doc.Submeshes != 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -71,7 +71,7 @@ func TestMeshArcadeCLIOperations(t *testing.T) {
 		out := filepath.Join(dir, tc.style+".glb")
 		stdout.Reset()
 		stderr.Reset()
-		argv := append([]string{"mesharcade"}, tc.args...)
+		argv := append([]string{"gen", "mesh", "arcade"}, tc.args...)
 		argv = append(argv, "-o", out)
 		if code := Run(argv, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("mesharcade %s exit %d, stderr=%s", tc.style, code, stderr.String())
@@ -87,11 +87,11 @@ func TestMeshArcadeCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"mesharcade"},
-		{"mesharcade", "extra.glb", "-o", outPath},
-		{"mesharcade", "-style", "jukebox", "-o", outPath},
-		{"mesharcade", "-players", "0", "-o", outPath},
-		{"mesharcade", "-players", "3", "-o", outPath},
+		{"gen", "mesh", "arcade"},
+		{"gen", "mesh", "arcade", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "arcade", "-style", "jukebox", "-o", outPath},
+		{"gen", "mesh", "arcade", "-players", "0", "-o", outPath},
+		{"gen", "mesh", "arcade", "-players", "3", "-o", outPath},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer
@@ -103,7 +103,7 @@ func TestMeshArcadeCLIUsageErrors(t *testing.T) {
 	// Invalid hex color fails in author layer (ExitFailed).
 	for _, flagName := range []string{"-body-color", "-trim-color", "-screen-color"} {
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{"mesharcade", flagName, "bad", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+		if code := Run([]string{"gen", "mesh", "arcade", flagName, "bad", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 			t.Fatalf("bad %s: got exit %d, want ExitFailed (%d); stderr=%s", flagName, code, ExitFailed, stderr.String())
 		}
 	}

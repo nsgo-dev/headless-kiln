@@ -16,7 +16,7 @@ func TestTexPlasterCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texplaster",
+		"gen", "tex", "plaster",
 		"-width", "128",
 		"-height", "96",
 		"-mode", "peeling",
@@ -35,7 +35,7 @@ func TestTexPlasterCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texplaster" || doc.Mode != "peeling" ||
+	if !doc.OK || doc.Command != "gen" || doc.Mode != "peeling" ||
 		doc.Preset != "haunted-teal" || doc.Width != 128 || doc.Height != 96 ||
 		doc.Scale != 4 || doc.HeightMap {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -60,7 +60,7 @@ func TestTexPlasterCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texplaster",
+		"gen", "tex", "plaster",
 		"-width", "64",
 		"-height", "64",
 		"-mode", "adobe",
@@ -93,19 +93,19 @@ func TestTexPlasterCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	usageCases := [][]string{
-		{"texplaster"},
-		{"texplaster", "extra-arg", "-o", outPath},
-		{"texplaster", "-mode", "unknown", "-o", outPath},
-		{"texplaster", "-preset", "unknown", "-o", outPath},
-		{"texplaster", "-width", "8", "-o", outPath},
-		{"texplaster", "-width", "5000", "-o", outPath},
-		{"texplaster", "-height", "4", "-o", outPath},
-		{"texplaster", "-scale", "0", "-o", outPath},
-		{"texplaster", "-scale", "64", "-o", outPath},
-		{"texplaster", "-roughness", "-0.1", "-o", outPath},
-		{"texplaster", "-roughness", "1.5", "-o", outPath},
-		{"texplaster", "-damage", "-0.1", "-o", outPath},
-		{"texplaster", "-damage", "1.5", "-o", outPath},
+		{"gen", "tex", "plaster"},
+		{"gen", "tex", "plaster", "extra-arg", "-o", outPath},
+		{"gen", "tex", "plaster", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "plaster", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "plaster", "-width", "8", "-o", outPath},
+		{"gen", "tex", "plaster", "-width", "5000", "-o", outPath},
+		{"gen", "tex", "plaster", "-height", "4", "-o", outPath},
+		{"gen", "tex", "plaster", "-scale", "0", "-o", outPath},
+		{"gen", "tex", "plaster", "-scale", "64", "-o", outPath},
+		{"gen", "tex", "plaster", "-roughness", "-0.1", "-o", outPath},
+		{"gen", "tex", "plaster", "-roughness", "1.5", "-o", outPath},
+		{"gen", "tex", "plaster", "-damage", "-0.1", "-o", outPath},
+		{"gen", "tex", "plaster", "-damage", "1.5", "-o", outPath},
 	}
 
 	for _, args := range usageCases {
@@ -117,14 +117,14 @@ func TestTexPlasterCLIUsageErrors(t *testing.T) {
 
 	// Usage error with -json still emits a valid JSON failure envelope.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texplaster", "-mode", "invalid", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
+	if code := Run([]string{"gen", "tex", "plaster", "-mode", "invalid", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("invalid mode exit %d, want ExitUsage (%d); stderr=%s", code, ExitUsage, stderr.String())
 	}
 	var failDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {
 		t.Fatalf("unmarshal failure json: %v\n%s", err, stdout.String())
 	}
-	if failDoc.OK || failDoc.Command != "texplaster" || failDoc.Error == "" {
+	if failDoc.OK || failDoc.Command != "gen" || failDoc.Error == "" {
 		t.Fatalf("unexpected failure json: %+v", failDoc)
 	}
 }

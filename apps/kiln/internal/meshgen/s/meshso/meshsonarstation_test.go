@@ -32,7 +32,7 @@ func TestMeshSonarStationAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshsonarstation",
+				"gen", "mesh", "sonarstation",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -46,7 +46,7 @@ func TestMeshSonarStationAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshsonarstation" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Recorder != tc.wantRecorder || doc.Seed != 42 ||
 				!doc.Headphones || !doc.Lit || !doc.HasEmissive {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
@@ -241,37 +241,37 @@ func TestMeshSonarStationCLIValidationErrors(t *testing.T) {
 	}{
 		{
 			name: "missing_output",
-			args: []string{"meshsonarstation"},
+			args: []string{"gen", "mesh", "sonarstation"},
 			want: "-out",
 		},
 		{
 			name: "invalid_style",
-			args: []string{"meshsonarstation", "-out", outPath, "-style", "radar"},
+			args: []string{"gen", "mesh", "sonarstation", "-out", outPath, "-style", "radar"},
 			want: "-style",
 		},
 		{
 			name: "invalid_material",
-			args: []string{"meshsonarstation", "-out", outPath, "-material", "wood"},
+			args: []string{"gen", "mesh", "sonarstation", "-out", outPath, "-material", "wood"},
 			want: "-material",
 		},
 		{
 			name: "invalid_recorder",
-			args: []string{"meshsonarstation", "-out", outPath, "-recorder", "tape"},
+			args: []string{"gen", "mesh", "sonarstation", "-out", outPath, "-recorder", "tape"},
 			want: "-recorder",
 		},
 		{
 			name: "negative_width",
-			args: []string{"meshsonarstation", "-out", outPath, "-width", "-0.5"},
+			args: []string{"gen", "mesh", "sonarstation", "-out", outPath, "-width", "-0.5"},
 			want: "-width",
 		},
 		{
 			name: "oversized_height",
-			args: []string{"meshsonarstation", "-out", outPath, "-height", "9.0"},
+			args: []string{"gen", "mesh", "sonarstation", "-out", outPath, "-height", "9.0"},
 			want: "-height",
 		},
 		{
 			name: "extra_positional",
-			args: []string{"meshsonarstation", "-out", outPath, "extra"},
+			args: []string{"gen", "mesh", "sonarstation", "-out", outPath, "extra"},
 			want: "positional",
 		},
 	}

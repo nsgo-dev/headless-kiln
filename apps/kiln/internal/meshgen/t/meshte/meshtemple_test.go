@@ -19,7 +19,7 @@ func TestMeshTempleCLIOperations(t *testing.T) {
 	// JSON run for Greek Parthenon temple.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshtemple",
+		"gen", "mesh", "temple",
 		"-preset", "greek",
 		"-length", "18",
 		"-width", "12",
@@ -44,7 +44,7 @@ func TestMeshTempleCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshtemple" || doc.Output != outGreek ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outGreek ||
 		doc.Preset != "greek" || doc.ColumnsX != 6 || doc.ColumnsZ != 10 || doc.Steps != 3 ||
 		doc.Submeshes != 4 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -70,7 +70,7 @@ func TestMeshTempleCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshtemple",
+		"gen", "mesh", "temple",
 		"-preset", "asian",
 		"-steps", "4",
 		"-o", outAsian,
@@ -87,22 +87,22 @@ func TestMeshTempleCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshtemple"},
-		{"meshtemple", "extra.glb", "-o", outPath},
-		{"meshtemple", "-preset", "unknown", "-o", outPath},
-		{"meshtemple", "-length", "0", "-o", outPath},
-		{"meshtemple", "-width", "-2", "-o", outPath},
-		{"meshtemple", "-height", "0", "-o", outPath},
-		{"meshtemple", "-columns-x", "1", "-o", outPath},
-		{"meshtemple", "-columns-x", "17", "-o", outPath},
-		{"meshtemple", "-columns-z", "1", "-o", outPath},
-		{"meshtemple", "-columns-z", "25", "-o", outPath},
-		{"meshtemple", "-steps", "0", "-o", outPath},
-		{"meshtemple", "-steps", "13", "-o", outPath},
-		{"meshtemple", "-damage", "-0.1", "-o", outPath},
-		{"meshtemple", "-damage", "1.5", "-o", outPath},
-		{"meshtemple", "-segments", "5", "-o", outPath},
-		{"meshtemple", "-segments", "49", "-o", outPath},
+		{"gen", "mesh", "temple"},
+		{"gen", "mesh", "temple", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "temple", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "temple", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "temple", "-width", "-2", "-o", outPath},
+		{"gen", "mesh", "temple", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "temple", "-columns-x", "1", "-o", outPath},
+		{"gen", "mesh", "temple", "-columns-x", "17", "-o", outPath},
+		{"gen", "mesh", "temple", "-columns-z", "1", "-o", outPath},
+		{"gen", "mesh", "temple", "-columns-z", "25", "-o", outPath},
+		{"gen", "mesh", "temple", "-steps", "0", "-o", outPath},
+		{"gen", "mesh", "temple", "-steps", "13", "-o", outPath},
+		{"gen", "mesh", "temple", "-damage", "-0.1", "-o", outPath},
+		{"gen", "mesh", "temple", "-damage", "1.5", "-o", outPath},
+		{"gen", "mesh", "temple", "-segments", "5", "-o", outPath},
+		{"gen", "mesh", "temple", "-segments", "49", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -114,7 +114,7 @@ func TestMeshTempleCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshtemple", "-stone-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "temple", "-stone-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad stone-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

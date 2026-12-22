@@ -104,7 +104,7 @@ func TestTexCorrugatedTinCLIJSONAndAllStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "ct_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texcorrugatedtin",
+				"gen", "tex", "corrugatedtin",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -142,7 +142,7 @@ func TestTexCorrugatedTinCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texcorrugatedtin" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Size != 64 || doc.Style != style || doc.Repeat != 4 || doc.Tint != "zinc" || doc.Seed != 101 {
@@ -321,7 +321,7 @@ func TestTexCorrugatedTinOutputModesAndTextOutput(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texcorrugatedtin",
+		"gen", "tex", "corrugatedtin",
 		"-out", outDir,
 		"-style", "painted",
 		"-size", "32",
@@ -346,7 +346,7 @@ func TestTexCorrugatedTinOutputModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texcorrugatedtin",
+		"gen", "tex", "corrugatedtin",
 		"-out", pngPath,
 		"-style", "rusted",
 		"-size", "32",
@@ -368,16 +368,16 @@ func TestTexCorrugatedTinCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"texcorrugatedtin", "-json"}, ExitUsage},
-		{"positional-arg", []string{"texcorrugatedtin", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"texcorrugatedtin", "-out", out, "-style", "wood", "-json"}, ExitUsage},
-		{"bad-tint", []string{"texcorrugatedtin", "-out", out, "-tint", "purple", "-json"}, ExitUsage},
-		{"small-size", []string{"texcorrugatedtin", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"texcorrugatedtin", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"zero-repeat", []string{"texcorrugatedtin", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"texcorrugatedtin", "-out", out, "-repeat", "32", "-json"}, ExitUsage},
-		{"negative-wear", []string{"texcorrugatedtin", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"texcorrugatedtin", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "corrugatedtin", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "corrugatedtin", "-out", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "corrugatedtin", "-out", out, "-style", "wood", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "corrugatedtin", "-out", out, "-tint", "purple", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "corrugatedtin", "-out", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "corrugatedtin", "-out", out, "-size", "8192", "-json"}, ExitUsage},
+		{"zero-repeat", []string{"gen", "tex", "corrugatedtin", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "corrugatedtin", "-out", out, "-repeat", "32", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "corrugatedtin", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "corrugatedtin", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -395,7 +395,7 @@ func TestTexCorrugatedTinCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texcorrugatedtin" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

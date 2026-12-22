@@ -29,7 +29,7 @@ func TestMeshStonehengeAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshstonehenge",
+				"gen", "mesh", "stonehenge",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -42,7 +42,7 @@ func TestMeshStonehengeAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshstonehenge" || doc.Output != outPath || doc.Style != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Style != tc.name {
 				t.Fatalf("unexpected doc: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < tc.minSubmeshes {
@@ -181,7 +181,7 @@ func TestMeshStonehengeRuinedAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshstonehenge",
+			"gen", "mesh", "stonehenge",
 			"-style", "arcane",
 			"-width", "22",
 			"-depth", "22",
@@ -214,15 +214,15 @@ func TestMeshStonehengeCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshstonehenge"},
-		{"meshstonehenge", "extra.glb", "-o", outPath},
-		{"meshstonehenge", "-o", filepath.Join(dir, "bad.obj")},
-		{"meshstonehenge", "-style", "unknown", "-o", outPath},
-		{"meshstonehenge", "-width", "0", "-o", outPath},
-		{"meshstonehenge", "-depth", "-5", "-o", outPath},
-		{"meshstonehenge", "-height", "0", "-o", outPath},
-		{"meshstonehenge", "-ruined", "-0.1", "-o", outPath},
-		{"meshstonehenge", "-ruined", "1.5", "-o", outPath},
+		{"gen", "mesh", "stonehenge"},
+		{"gen", "mesh", "stonehenge", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "stonehenge", "-o", filepath.Join(dir, "bad.obj")},
+		{"gen", "mesh", "stonehenge", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "stonehenge", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "stonehenge", "-depth", "-5", "-o", outPath},
+		{"gen", "mesh", "stonehenge", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "stonehenge", "-ruined", "-0.1", "-o", outPath},
+		{"gen", "mesh", "stonehenge", "-ruined", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

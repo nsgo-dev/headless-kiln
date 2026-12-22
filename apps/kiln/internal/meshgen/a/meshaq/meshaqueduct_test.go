@@ -19,7 +19,7 @@ func TestMeshAqueductCLIOperations(t *testing.T) {
 	// JSON run for Roman two-tier stone aqueduct.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshaqueduct",
+		"gen", "mesh", "aqueduct",
 		"-preset", "roman",
 		"-bays", "4",
 		"-tiers", "2",
@@ -44,7 +44,7 @@ func TestMeshAqueductCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshaqueduct" || doc.Output != outRoman ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outRoman ||
 		doc.Preset != "roman" || doc.Bays != 4 || doc.Tiers != 2 ||
 		doc.Submeshes != 4 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -70,7 +70,7 @@ func TestMeshAqueductCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshaqueduct",
+		"gen", "mesh", "aqueduct",
 		"-preset", "arcane",
 		"-bays", "3",
 		"-tiers", "2",
@@ -88,20 +88,20 @@ func TestMeshAqueductCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshaqueduct"},
-		{"meshaqueduct", "extra.glb", "-o", outPath},
-		{"meshaqueduct", "-preset", "unknown", "-o", outPath},
-		{"meshaqueduct", "-bays", "0", "-o", outPath},
-		{"meshaqueduct", "-bays", "17", "-o", outPath},
-		{"meshaqueduct", "-tiers", "0", "-o", outPath},
-		{"meshaqueduct", "-tiers", "4", "-o", outPath},
-		{"meshaqueduct", "-bay-span", "0", "-o", outPath},
-		{"meshaqueduct", "-height", "-1", "-o", outPath},
-		{"meshaqueduct", "-width", "0", "-o", outPath},
-		{"meshaqueduct", "-water-level", "1.5", "-o", outPath},
-		{"meshaqueduct", "-damage", "-0.2", "-o", outPath},
-		{"meshaqueduct", "-segments", "5", "-o", outPath},
-		{"meshaqueduct", "-segments", "49", "-o", outPath},
+		{"gen", "mesh", "aqueduct"},
+		{"gen", "mesh", "aqueduct", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "aqueduct", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "aqueduct", "-bays", "0", "-o", outPath},
+		{"gen", "mesh", "aqueduct", "-bays", "17", "-o", outPath},
+		{"gen", "mesh", "aqueduct", "-tiers", "0", "-o", outPath},
+		{"gen", "mesh", "aqueduct", "-tiers", "4", "-o", outPath},
+		{"gen", "mesh", "aqueduct", "-bay-span", "0", "-o", outPath},
+		{"gen", "mesh", "aqueduct", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "aqueduct", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "aqueduct", "-water-level", "1.5", "-o", outPath},
+		{"gen", "mesh", "aqueduct", "-damage", "-0.2", "-o", outPath},
+		{"gen", "mesh", "aqueduct", "-segments", "5", "-o", outPath},
+		{"gen", "mesh", "aqueduct", "-segments", "49", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -113,7 +113,7 @@ func TestMeshAqueductCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshaqueduct", "-stone-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "aqueduct", "-stone-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad stone-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

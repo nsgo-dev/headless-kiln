@@ -28,7 +28,7 @@ func TestMeshMechBayStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshmechbay",
+				"gen", "mesh", "mechbay",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -41,7 +41,7 @@ func TestMeshMechBayStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshmechbay" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Vertices <= 0 || doc.Triangles <= 0 ||
 				doc.Submeshes < tc.minMats {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
@@ -122,7 +122,7 @@ func TestMeshMechBayFlagsAndDeterminism(t *testing.T) {
 	outC := filepath.Join(dir, "bay_c.glb")
 
 	argsA := []string{
-		"meshmechbay",
+		"gen", "mesh", "mechbay",
 		"-style", "gantry",
 		"-width", "18",
 		"-depth", "15",
@@ -133,7 +133,7 @@ func TestMeshMechBayFlagsAndDeterminism(t *testing.T) {
 		"-o", outA,
 	}
 	argsB := []string{
-		"meshmechbay",
+		"gen", "mesh", "mechbay",
 		"-style", "gantry",
 		"-width", "18",
 		"-depth", "15",
@@ -144,7 +144,7 @@ func TestMeshMechBayFlagsAndDeterminism(t *testing.T) {
 		"-o", outB,
 	}
 	argsC := []string{
-		"meshmechbay",
+		"gen", "mesh", "mechbay",
 		"-style", "gantry",
 		"-width", "18",
 		"-depth", "15",
@@ -201,15 +201,15 @@ func TestMeshMechBayUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshmechbay"},
-		{"meshmechbay", "extra.glb", "-o", outPath},
-		{"meshmechbay", "-style", "unknown", "-o", outPath},
-		{"meshmechbay", "-width", "2", "-o", outPath},
-		{"meshmechbay", "-width", "50", "-o", outPath},
-		{"meshmechbay", "-depth", "2", "-o", outPath},
-		{"meshmechbay", "-height", "4", "-o", outPath},
-		{"meshmechbay", "-tiers", "0", "-o", outPath},
-		{"meshmechbay", "-tiers", "9", "-o", outPath},
+		{"gen", "mesh", "mechbay"},
+		{"gen", "mesh", "mechbay", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "mechbay", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "mechbay", "-width", "2", "-o", outPath},
+		{"gen", "mesh", "mechbay", "-width", "50", "-o", outPath},
+		{"gen", "mesh", "mechbay", "-depth", "2", "-o", outPath},
+		{"gen", "mesh", "mechbay", "-height", "4", "-o", outPath},
+		{"gen", "mesh", "mechbay", "-tiers", "0", "-o", outPath},
+		{"gen", "mesh", "mechbay", "-tiers", "9", "-o", outPath},
 	}
 
 	for _, args := range cases {

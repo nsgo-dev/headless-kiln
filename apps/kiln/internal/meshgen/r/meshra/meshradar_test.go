@@ -19,7 +19,7 @@ func TestMeshRadarCLIOperations(t *testing.T) {
 	// JSON dish run with custom pose and colors.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshradar",
+		"gen", "mesh", "radar",
 		"-style", "dish",
 		"-radius", "1.8",
 		"-yaw", "45",
@@ -37,7 +37,7 @@ func TestMeshRadarCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshradar" || doc.Output != outDish ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outDish ||
 		doc.Style != "dish" || math.Abs(doc.Radius-1.8) > 1e-6 ||
 		math.Abs(doc.Yaw-45) > 1e-6 || math.Abs(doc.Elevation-50) > 1e-6 ||
 		!doc.HasEmissive || doc.Triangles <= 0 {
@@ -61,7 +61,7 @@ func TestMeshRadarCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshradar",
+		"gen", "mesh", "radar",
 		"-style", "military",
 		"-yaw", "-30",
 		"-o", outMilitary,
@@ -87,7 +87,7 @@ func TestMeshRadarCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshradar",
+			"gen", "mesh", "radar",
 			"-style", tc.style,
 			"-json",
 			"-o", out,
@@ -112,14 +112,14 @@ func TestMeshRadarCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -o", []string{"meshradar"}},
-		{"extra positional arg", []string{"meshradar", "-o", out, "extra"}},
-		{"bad style", []string{"meshradar", "-style", "subspace", "-o", out}},
-		{"radius too small", []string{"meshradar", "-radius", "0.05", "-o", out}},
-		{"radius too large", []string{"meshradar", "-radius", "99", "-o", out}},
-		{"yaw out of range", []string{"meshradar", "-yaw", "220", "-o", out}},
-		{"elevation out of range", []string{"meshradar", "-elevation", "90", "-o", out}},
-		{"bad dish color", []string{"meshradar", "-dish-color", "nothex", "-o", out}},
+		{"missing -o", []string{"gen", "mesh", "radar"}},
+		{"extra positional arg", []string{"gen", "mesh", "radar", "-o", out, "extra"}},
+		{"bad style", []string{"gen", "mesh", "radar", "-style", "subspace", "-o", out}},
+		{"radius too small", []string{"gen", "mesh", "radar", "-radius", "0.05", "-o", out}},
+		{"radius too large", []string{"gen", "mesh", "radar", "-radius", "99", "-o", out}},
+		{"yaw out of range", []string{"gen", "mesh", "radar", "-yaw", "220", "-o", out}},
+		{"elevation out of range", []string{"gen", "mesh", "radar", "-elevation", "90", "-o", out}},
+		{"bad dish color", []string{"gen", "mesh", "radar", "-dish-color", "nothex", "-o", out}},
 	}
 
 	for _, tc := range cases {

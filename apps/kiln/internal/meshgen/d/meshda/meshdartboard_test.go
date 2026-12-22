@@ -189,7 +189,7 @@ func TestMeshDartboardCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshdartboard",
+		"gen", "mesh", "dartboard",
 		"-preset", "pubwall",
 		"-wood", "mahogany",
 		"-darts", "5",
@@ -207,7 +207,7 @@ func TestMeshDartboardCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshdartboard" || doc.Output != outCab ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCab ||
 		doc.Preset != "pubwall" || doc.Wood != "mahogany" || doc.Darts != 5 ||
 		doc.Doors != 140 || !doc.Surround || doc.Seed != 11 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -218,7 +218,7 @@ func TestMeshDartboardCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshdartboard",
+		"gen", "mesh", "dartboard",
 		"-preset", "electronic",
 		"-darts", "3",
 		"-out", outElec,
@@ -235,16 +235,16 @@ func TestMeshDartboardCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshdartboard"},
-		{"meshdartboard", "extra.glb", "-out", outPath},
-		{"meshdartboard", "-preset", "unknown", "-out", outPath},
-		{"meshdartboard", "-wood", "bamboo", "-out", outPath},
-		{"meshdartboard", "-scale", "0", "-out", outPath},
-		{"meshdartboard", "-scale", "25", "-out", outPath},
-		{"meshdartboard", "-darts", "-1", "-out", outPath},
-		{"meshdartboard", "-darts", "10", "-out", outPath},
-		{"meshdartboard", "-doors", "-5", "-out", outPath},
-		{"meshdartboard", "-doors", "175", "-out", outPath},
+		{"gen", "mesh", "dartboard"},
+		{"gen", "mesh", "dartboard", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "dartboard", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "dartboard", "-wood", "bamboo", "-out", outPath},
+		{"gen", "mesh", "dartboard", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "dartboard", "-scale", "25", "-out", outPath},
+		{"gen", "mesh", "dartboard", "-darts", "-1", "-out", outPath},
+		{"gen", "mesh", "dartboard", "-darts", "10", "-out", outPath},
+		{"gen", "mesh", "dartboard", "-doors", "-5", "-out", outPath},
+		{"gen", "mesh", "dartboard", "-doors", "175", "-out", outPath},
 	}
 
 	for _, args := range cases {

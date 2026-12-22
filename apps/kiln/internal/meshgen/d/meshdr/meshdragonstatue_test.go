@@ -21,7 +21,7 @@ func TestMeshDragonStatueAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshdragonstatue",
+				"gen", "mesh", "dragonstatue",
 				"-style", style,
 				"-height", "3.4",
 				"-plinth=true",
@@ -38,7 +38,7 @@ func TestMeshDragonStatueAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshdragonstatue" || doc.Output != outPath || doc.Style != style {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Style != style {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 4 || doc.Materials < 4 {
@@ -120,7 +120,7 @@ func TestMeshDragonStatueDimensionsTogglesAndDeterminism(t *testing.T) {
 	for _, p := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshdragonstatue", "-style", "imperial", "-height", "4.0", "-seed", "77", "-o", p,
+			"gen", "mesh", "dragonstatue", "-style", "imperial", "-height", "4.0", "-seed", "77", "-o", p,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("meshdragonstatue determinism run exit %d: %s", code, stderr.String())
 		}
@@ -196,14 +196,14 @@ func TestMeshDragonStatueCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshdragonstatue"},
-		{"meshdragonstatue", "extra.glb", "-o", outPath},
-		{"meshdragonstatue", "-o", filepath.Join(dir, "out.obj")},
-		{"meshdragonstatue", "-style", "unknown", "-o", outPath},
-		{"meshdragonstatue", "-height", "0", "-o", outPath},
-		{"meshdragonstatue", "-height", "99", "-o", outPath},
-		{"meshdragonstatue", "-width", "-1", "-o", outPath},
-		{"meshdragonstatue", "-depth", "50", "-o", outPath},
+		{"gen", "mesh", "dragonstatue"},
+		{"gen", "mesh", "dragonstatue", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "dragonstatue", "-o", filepath.Join(dir, "out.obj")},
+		{"gen", "mesh", "dragonstatue", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "dragonstatue", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "dragonstatue", "-height", "99", "-o", outPath},
+		{"gen", "mesh", "dragonstatue", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "dragonstatue", "-depth", "50", "-o", outPath},
 	}
 
 	for _, args := range cases {

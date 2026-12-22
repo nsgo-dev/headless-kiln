@@ -19,7 +19,7 @@ func TestMeshBeehiveCLIOperations(t *testing.T) {
 	outLang := filepath.Join(dir, "langstroth.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshbeehive",
+		"gen", "mesh", "beehive",
 		"-style", "langstroth",
 		"-boxes", "3",
 		"-honey=true",
@@ -37,7 +37,7 @@ func TestMeshBeehiveCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshbeehive" || doc.Output != outLang ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outLang ||
 		doc.Style != "langstroth" || doc.Boxes != 3 || !doc.Honey ||
 		doc.Seed != 17 || doc.Vertices == 0 || doc.Triangles == 0 ||
 		len(doc.Materials) != 3 {
@@ -65,7 +65,7 @@ func TestMeshBeehiveCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshbeehive",
+			"gen", "mesh", "beehive",
 			"-style", st,
 			"-json",
 			"-o", outFile,
@@ -96,7 +96,7 @@ func TestMeshBeehiveCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshbeehive",
+		"gen", "mesh", "beehive",
 		"-style", "skep",
 		"-honey=false",
 		"-o", outPlain,
@@ -115,11 +115,11 @@ func TestMeshBeehiveCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshbeehive"},
-		{"meshbeehive", "extra.glb", "-o", outPath},
-		{"meshbeehive", "-style", "anthill", "-o", outPath},
-		{"meshbeehive", "-boxes", "0", "-o", outPath},
-		{"meshbeehive", "-boxes", "5", "-o", outPath},
+		{"gen", "mesh", "beehive"},
+		{"gen", "mesh", "beehive", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "beehive", "-style", "anthill", "-o", outPath},
+		{"gen", "mesh", "beehive", "-boxes", "0", "-o", outPath},
+		{"gen", "mesh", "beehive", "-boxes", "5", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -132,7 +132,7 @@ func TestMeshBeehiveCLIUsageErrors(t *testing.T) {
 	// Invalid hex colors fail in author layer (ExitFailed).
 	for _, flagName := range []string{"-body-color", "-roof-color", "-honey-color"} {
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{"meshbeehive", flagName, "not-hex", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+		if code := Run([]string{"gen", "mesh", "beehive", flagName, "not-hex", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 			t.Fatalf("%s bad hex: got exit %d, want ExitFailed (%d); stderr=%s", flagName, code, ExitFailed, stderr.String())
 		}
 	}

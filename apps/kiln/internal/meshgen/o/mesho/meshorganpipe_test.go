@@ -32,7 +32,7 @@ func TestMeshOrganPipeAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshorganpipe",
+				"gen", "mesh", "organpipe",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -46,7 +46,7 @@ func TestMeshOrganPipeAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshorganpipe" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Bench || !doc.Lit || !doc.HasEmissive || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -175,7 +175,7 @@ func TestMeshOrganPipeBenchLitTogglesAndDimensions(t *testing.T) {
 	outPath := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshorganpipe",
+		"gen", "mesh", "organpipe",
 		"-style", "calliope",
 		"-bench=false",
 		"-lit=false",
@@ -210,7 +210,7 @@ func TestMeshOrganPipeDeterminism(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshorganpipe",
+			"gen", "mesh", "organpipe",
 			"-style", "gothic",
 			"-seed", tc.seed,
 			"-o", tc.out,
@@ -244,15 +244,15 @@ func TestMeshOrganPipeCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshorganpipe"},
-		{"meshorganpipe", "extra.glb", "-o", outPath},
-		{"meshorganpipe", "-style", "synth", "-o", outPath},
-		{"meshorganpipe", "-width", "0.5", "-o", outPath},
-		{"meshorganpipe", "-width", "25", "-o", outPath},
-		{"meshorganpipe", "-depth", "-1", "-o", outPath},
-		{"meshorganpipe", "-depth", "9", "-o", outPath},
-		{"meshorganpipe", "-height", "1.0", "-o", outPath},
-		{"meshorganpipe", "-height", "20", "-o", outPath},
+		{"gen", "mesh", "organpipe"},
+		{"gen", "mesh", "organpipe", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "organpipe", "-style", "synth", "-o", outPath},
+		{"gen", "mesh", "organpipe", "-width", "0.5", "-o", outPath},
+		{"gen", "mesh", "organpipe", "-width", "25", "-o", outPath},
+		{"gen", "mesh", "organpipe", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "organpipe", "-depth", "9", "-o", outPath},
+		{"gen", "mesh", "organpipe", "-height", "1.0", "-o", outPath},
+		{"gen", "mesh", "organpipe", "-height", "20", "-o", outPath},
 	}
 
 	for _, args := range cases {

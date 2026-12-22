@@ -19,7 +19,7 @@ func TestMeshSmithCLIOperations(t *testing.T) {
 	// JSON run for medieval village blacksmith smithy.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshsmith",
+		"gen", "mesh", "smith",
 		"-preset", "medieval",
 		"-length", "6.8",
 		"-width", "4.8",
@@ -44,7 +44,7 @@ func TestMeshSmithCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshsmith" || doc.Output != outMedieval ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outMedieval ||
 		doc.Preset != "medieval" || doc.Segments != 16 || !doc.Porch ||
 		doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -70,7 +70,7 @@ func TestMeshSmithCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshsmith",
+		"gen", "mesh", "smith",
 		"-preset", "arcane",
 		"-porch=false",
 		"-o", outArcane,
@@ -87,17 +87,17 @@ func TestMeshSmithCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshsmith"},
-		{"meshsmith", "extra.glb", "-o", outPath},
-		{"meshsmith", "-preset", "unknown", "-o", outPath},
-		{"meshsmith", "-length", "0", "-o", outPath},
-		{"meshsmith", "-width", "-1", "-o", outPath},
-		{"meshsmith", "-height", "0", "-o", outPath},
-		{"meshsmith", "-roof-pitch", "3", "-o", outPath},
-		{"meshsmith", "-roof-pitch", "70", "-o", outPath},
-		{"meshsmith", "-chimney-height", "0", "-o", outPath},
-		{"meshsmith", "-segments", "7", "-o", outPath},
-		{"meshsmith", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "smith"},
+		{"gen", "mesh", "smith", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "smith", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "smith", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "smith", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "smith", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "smith", "-roof-pitch", "3", "-o", outPath},
+		{"gen", "mesh", "smith", "-roof-pitch", "70", "-o", outPath},
+		{"gen", "mesh", "smith", "-chimney-height", "0", "-o", outPath},
+		{"gen", "mesh", "smith", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "smith", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -109,7 +109,7 @@ func TestMeshSmithCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshsmith", "-glow-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "smith", "-glow-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad glow-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

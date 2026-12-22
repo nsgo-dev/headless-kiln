@@ -21,7 +21,7 @@ func TestMeshWaystoneAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshwaystone",
+				"gen", "mesh", "waystone",
 				"-style", style,
 				"-seed", "42",
 				"-json",
@@ -35,7 +35,7 @@ func TestMeshWaystoneAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", style, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshwaystone" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != style || !doc.Active || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", style, doc)
 			}
@@ -204,16 +204,16 @@ func TestMeshWaystoneDeterminismAndPlainOutput(t *testing.T) {
 	out3 := filepath.Join(dir, "c.glb")
 
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshwaystone", "-style", "leyline", "-seed", "99", "-active=false", "-o", out1}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "waystone", "-style", "leyline", "-seed", "99", "-active=false", "-o", out1}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("run 1 failed: %s", stderr.String())
 	}
 	if !strings.Contains(stdout.String(), out1) || !strings.Contains(stdout.String(), "style=leyline") || !strings.Contains(stdout.String(), "active=false") {
 		t.Fatalf("unexpected plain output: %q", stdout.String())
 	}
-	if code := Run([]string{"meshwaystone", "-style", "leyline", "-seed", "99", "-active=false", "-o", out2}, nil, &bytes.Buffer{}, &bytes.Buffer{}); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "waystone", "-style", "leyline", "-seed", "99", "-active=false", "-o", out2}, nil, &bytes.Buffer{}, &bytes.Buffer{}); code != ExitOK {
 		t.Fatalf("run 2 failed")
 	}
-	if code := Run([]string{"meshwaystone", "-style", "leyline", "-seed", "100", "-active=false", "-o", out3}, nil, &bytes.Buffer{}, &bytes.Buffer{}); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "waystone", "-style", "leyline", "-seed", "100", "-active=false", "-o", out3}, nil, &bytes.Buffer{}, &bytes.Buffer{}); code != ExitOK {
 		t.Fatalf("run 3 failed")
 	}
 
@@ -245,12 +245,12 @@ func TestMeshWaystoneValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"meshwaystone"}},
-		{"bad_style", []string{"meshwaystone", "-o", outPath, "-style", "obelisk"}},
-		{"bad_width", []string{"meshwaystone", "-o", outPath, "-width", "0.1"}},
-		{"bad_depth", []string{"meshwaystone", "-o", outPath, "-depth", "99"}},
-		{"bad_height", []string{"meshwaystone", "-o", outPath, "-height", "0.2"}},
-		{"extra_arg", []string{"meshwaystone", "-o", outPath, "extra"}},
+		{"missing_out", []string{"gen", "mesh", "waystone"}},
+		{"bad_style", []string{"gen", "mesh", "waystone", "-o", outPath, "-style", "obelisk"}},
+		{"bad_width", []string{"gen", "mesh", "waystone", "-o", outPath, "-width", "0.1"}},
+		{"bad_depth", []string{"gen", "mesh", "waystone", "-o", outPath, "-depth", "99"}},
+		{"bad_height", []string{"gen", "mesh", "waystone", "-o", outPath, "-height", "0.2"}},
+		{"extra_arg", []string{"gen", "mesh", "waystone", "-o", outPath, "extra"}},
 	}
 
 	for _, tc := range cases {

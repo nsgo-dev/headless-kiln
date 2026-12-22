@@ -29,7 +29,7 @@ func TestMeshDrydockAllStylesJSON(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshdrydock",
+				"gen", "mesh", "drydock",
 				"-o", outPath,
 				"-style", tc.name,
 				"-width", "20",
@@ -48,7 +48,7 @@ func TestMeshDrydockAllStylesJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshdrydock" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != tc.name || doc.Width != 20 || doc.Depth != 40 || doc.Height != 12 ||
@@ -148,7 +148,7 @@ func TestMeshDrydockFlagsAndDeterminism(t *testing.T) {
 	for _, p := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshdrydock", "-o", p, "-style", "orbital", "-width", "24", "-depth", "48", "-height", "14", "-blocks", "10", "-seed", "99",
+			"gen", "mesh", "drydock", "-o", p, "-style", "orbital", "-width", "24", "-depth", "48", "-height", "14", "-blocks", "10", "-seed", "99",
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("Run exit %d, stderr=%s", code, stderr.String())
 		}
@@ -218,17 +218,17 @@ func TestMeshDrydockUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshdrydock"},
-		{"meshdrydock", "extra.glb", "-o", outPath},
-		{"meshdrydock", "-style", "unknown", "-o", outPath},
-		{"meshdrydock", "-width", "2", "-o", outPath},
-		{"meshdrydock", "-width", "80", "-o", outPath},
-		{"meshdrydock", "-depth", "5", "-o", outPath},
-		{"meshdrydock", "-depth", "200", "-o", outPath},
-		{"meshdrydock", "-height", "1", "-o", outPath},
-		{"meshdrydock", "-height", "50", "-o", outPath},
-		{"meshdrydock", "-blocks", "2", "-o", outPath},
-		{"meshdrydock", "-blocks", "33", "-o", outPath},
+		{"gen", "mesh", "drydock"},
+		{"gen", "mesh", "drydock", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "drydock", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "drydock", "-width", "2", "-o", outPath},
+		{"gen", "mesh", "drydock", "-width", "80", "-o", outPath},
+		{"gen", "mesh", "drydock", "-depth", "5", "-o", outPath},
+		{"gen", "mesh", "drydock", "-depth", "200", "-o", outPath},
+		{"gen", "mesh", "drydock", "-height", "1", "-o", outPath},
+		{"gen", "mesh", "drydock", "-height", "50", "-o", outPath},
+		{"gen", "mesh", "drydock", "-blocks", "2", "-o", outPath},
+		{"gen", "mesh", "drydock", "-blocks", "33", "-o", outPath},
 	}
 
 	for _, args := range cases {

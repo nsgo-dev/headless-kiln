@@ -122,7 +122,7 @@ func TestMeshPatrolBoatDeterminism(t *testing.T) {
 
 	mptrbArgs := func(out string) []string {
 		return []string{
-			"meshpatrolboat",
+			"gen", "mesh", "patrolboat",
 			"-style", "stealth",
 			"-length", "14.5",
 			"-beam", "4.1",
@@ -163,7 +163,7 @@ func TestMeshPatrolBoatCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshpatrolboat",
+		"gen", "mesh", "patrolboat",
 		"-style", "gunboat",
 		"-length", "12.4",
 		"-beam", "3.6",
@@ -181,7 +181,7 @@ func TestMeshPatrolBoatCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshpatrolboat" || doc.Output != outGunboat ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outGunboat ||
 		doc.Style != "gunboat" || doc.Material != "olive" || !doc.Lit || !doc.HasEmissive ||
 		doc.Submeshes < 11 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -207,7 +207,7 @@ func TestMeshPatrolBoatCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshpatrolboat",
+		"gen", "mesh", "patrolboat",
 		"-style", "coastguard",
 		"-out", outRIB,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -225,16 +225,16 @@ func TestMeshPatrolBoatCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshpatrolboat"},
-		{"meshpatrolboat", "extra.glb", "-out", outPath},
-		{"meshpatrolboat", "-style", "unknown", "-out", outPath},
-		{"meshpatrolboat", "-material", "wood", "-out", outPath},
-		{"meshpatrolboat", "-length", "2.0", "-out", outPath},
-		{"meshpatrolboat", "-length", "40.0", "-out", outPath},
-		{"meshpatrolboat", "-beam", "0.5", "-out", outPath},
-		{"meshpatrolboat", "-beam", "12.0", "-out", outPath},
-		{"meshpatrolboat", "-height", "0.8", "-out", outPath},
-		{"meshpatrolboat", "-height", "12.0", "-out", outPath},
+		{"gen", "mesh", "patrolboat"},
+		{"gen", "mesh", "patrolboat", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "patrolboat", "-style", "unknown", "-out", outPath},
+		{"gen", "mesh", "patrolboat", "-material", "wood", "-out", outPath},
+		{"gen", "mesh", "patrolboat", "-length", "2.0", "-out", outPath},
+		{"gen", "mesh", "patrolboat", "-length", "40.0", "-out", outPath},
+		{"gen", "mesh", "patrolboat", "-beam", "0.5", "-out", outPath},
+		{"gen", "mesh", "patrolboat", "-beam", "12.0", "-out", outPath},
+		{"gen", "mesh", "patrolboat", "-height", "0.8", "-out", outPath},
+		{"gen", "mesh", "patrolboat", "-height", "12.0", "-out", outPath},
 	}
 
 	for _, args := range cases {

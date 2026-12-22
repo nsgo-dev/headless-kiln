@@ -31,7 +31,7 @@ func TestMeshShogiTableStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshshogitable",
+				"gen", "mesh", "shogitable",
 				"-style", tc.name,
 				"-seed", "7",
 				"-json",
@@ -45,7 +45,7 @@ func TestMeshShogiTableStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshshogitable" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected result header: %+v", doc)
 			}
 			if doc.Style != tc.name || doc.Width != tc.wantWidth || doc.Depth != tc.wantDepth ||
@@ -167,7 +167,7 @@ func TestMeshShogiTablePiecesToggleCustomDimsAndDeterminism(t *testing.T) {
 	runArgs := func(out string, seed string) string {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshshogitable",
+			"gen", "mesh", "shogitable",
 			"-style", "club",
 			"-width", "1.20",
 			"-depth", "0.94",
@@ -218,12 +218,12 @@ func TestMeshShogiTableValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"meshshogitable"}},
-		{"positional_arg", []string{"meshshogitable", "-o", out, "extra"}},
-		{"bad_style", []string{"meshshogitable", "-o", out, "-style", "tatami"}},
-		{"bad_width", []string{"meshshogitable", "-o", out, "-width", "-0.5"}},
-		{"bad_depth", []string{"meshshogitable", "-o", out, "-depth", "0"}},
-		{"bad_height", []string{"meshshogitable", "-o", out, "-height", "-1"}},
+		{"missing_out", []string{"gen", "mesh", "shogitable"}},
+		{"positional_arg", []string{"gen", "mesh", "shogitable", "-o", out, "extra"}},
+		{"bad_style", []string{"gen", "mesh", "shogitable", "-o", out, "-style", "tatami"}},
+		{"bad_width", []string{"gen", "mesh", "shogitable", "-o", out, "-width", "-0.5"}},
+		{"bad_depth", []string{"gen", "mesh", "shogitable", "-o", out, "-depth", "0"}},
+		{"bad_height", []string{"gen", "mesh", "shogitable", "-o", out, "-height", "-1"}},
 	}
 
 	for _, tc := range cases {

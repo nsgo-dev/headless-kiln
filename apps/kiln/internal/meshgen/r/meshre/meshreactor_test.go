@@ -18,7 +18,7 @@ func TestMeshReactorCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshreactor",
+		"gen", "mesh", "reactor",
 		"-preset", "tokamak",
 		"-radius", "1.8",
 		"-height", "3.6",
@@ -41,7 +41,7 @@ func TestMeshReactorCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshreactor" || doc.Output != outTokamak ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outTokamak ||
 		doc.Preset != "tokamak" || doc.CoilCount != 14 || doc.PipeCount != 6 ||
 		doc.Rings != 5 || doc.Segments != 24 || doc.Submeshes != 5 ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 {
@@ -68,7 +68,7 @@ func TestMeshReactorCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshreactor",
+		"gen", "mesh", "reactor",
 		"-preset", "compact",
 		"-radius", "1.2",
 		"-height", "1.8",
@@ -86,19 +86,19 @@ func TestMeshReactorCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshreactor"},
-		{"meshreactor", "extra.glb", "-o", outPath},
-		{"meshreactor", "-preset", "unknown", "-o", outPath},
-		{"meshreactor", "-radius", "0", "-o", outPath},
-		{"meshreactor", "-height", "-2", "-o", outPath},
-		{"meshreactor", "-coils", "3", "-o", outPath},
-		{"meshreactor", "-coils", "33", "-o", outPath},
-		{"meshreactor", "-pipes", "1", "-o", outPath},
-		{"meshreactor", "-pipes", "17", "-o", outPath},
-		{"meshreactor", "-rings", "1", "-o", outPath},
-		{"meshreactor", "-rings", "17", "-o", outPath},
-		{"meshreactor", "-segments", "7", "-o", outPath},
-		{"meshreactor", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "reactor"},
+		{"gen", "mesh", "reactor", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "reactor", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "reactor", "-radius", "0", "-o", outPath},
+		{"gen", "mesh", "reactor", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "reactor", "-coils", "3", "-o", outPath},
+		{"gen", "mesh", "reactor", "-coils", "33", "-o", outPath},
+		{"gen", "mesh", "reactor", "-pipes", "1", "-o", outPath},
+		{"gen", "mesh", "reactor", "-pipes", "17", "-o", outPath},
+		{"gen", "mesh", "reactor", "-rings", "1", "-o", outPath},
+		{"gen", "mesh", "reactor", "-rings", "17", "-o", outPath},
+		{"gen", "mesh", "reactor", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "reactor", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -110,7 +110,7 @@ func TestMeshReactorCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshreactor", "-core-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "reactor", "-core-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad core-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

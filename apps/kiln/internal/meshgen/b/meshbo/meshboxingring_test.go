@@ -164,7 +164,7 @@ func TestMeshBoxingRingCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshboxingring",
+		"gen", "mesh", "boxingring",
 		"-style", "championship",
 		"-width", "7.2",
 		"-depth", "7.2",
@@ -183,7 +183,7 @@ func TestMeshBoxingRingCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshboxingring" || doc.Output != outPath ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 		doc.Style != "championship" || doc.Ropes != 4 || !doc.Steps || !doc.Stools ||
 		doc.Submeshes < 7 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -209,7 +209,7 @@ func TestMeshBoxingRingCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshboxingring",
+		"gen", "mesh", "boxingring",
 		"-style", "vintage",
 		"-ropes", "3",
 		"-steps=false",
@@ -232,14 +232,14 @@ func TestMeshBoxingRingCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_output", []string{"meshboxingring"}},
-		{"positional_arg", []string{"meshboxingring", "-o", outPath, "extra"}},
-		{"bad_style", []string{"meshboxingring", "-o", outPath, "-style", "octagon"}},
-		{"bad_width_low", []string{"meshboxingring", "-o", outPath, "-width", "1.5"}},
-		{"bad_depth_high", []string{"meshboxingring", "-o", outPath, "-depth", "20.0"}},
-		{"bad_height_neg", []string{"meshboxingring", "-o", outPath, "-height", "-0.5"}},
-		{"bad_ropes_low", []string{"meshboxingring", "-o", outPath, "-ropes", "1"}},
-		{"bad_ropes_high", []string{"meshboxingring", "-o", outPath, "-ropes", "6"}},
+		{"missing_output", []string{"gen", "mesh", "boxingring"}},
+		{"positional_arg", []string{"gen", "mesh", "boxingring", "-o", outPath, "extra"}},
+		{"bad_style", []string{"gen", "mesh", "boxingring", "-o", outPath, "-style", "octagon"}},
+		{"bad_width_low", []string{"gen", "mesh", "boxingring", "-o", outPath, "-width", "1.5"}},
+		{"bad_depth_high", []string{"gen", "mesh", "boxingring", "-o", outPath, "-depth", "20.0"}},
+		{"bad_height_neg", []string{"gen", "mesh", "boxingring", "-o", outPath, "-height", "-0.5"}},
+		{"bad_ropes_low", []string{"gen", "mesh", "boxingring", "-o", outPath, "-ropes", "1"}},
+		{"bad_ropes_high", []string{"gen", "mesh", "boxingring", "-o", outPath, "-ropes", "6"}},
 	}
 
 	for _, tc := range cases {

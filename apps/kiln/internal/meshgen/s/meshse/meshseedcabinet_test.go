@@ -21,7 +21,7 @@ func TestMeshSeedCabinetAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshseedcabinet",
+				"gen", "mesh", "seedcabinet",
 				"-style", style,
 				"-open", "3",
 				"-seed", "42",
@@ -36,7 +36,7 @@ func TestMeshSeedCabinetAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\nraw: %s", style, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshseedcabinet" || doc.Style != style || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Style != style || doc.Output != outPath {
 				t.Fatalf("unexpected doc header for %s: %+v", style, doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes != 8 || len(doc.Materials) != 8 {
@@ -145,7 +145,7 @@ func TestMeshSeedCabinetGridOpenAndDimensionVariations(t *testing.T) {
 	outPath := filepath.Join(dir, "custom.glb")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshseedcabinet",
+		"gen", "mesh", "seedcabinet",
 		"-style", "botanical",
 		"-width", "2.1",
 		"-depth", "0.75",
@@ -207,15 +207,15 @@ func TestMeshSeedCabinetValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"meshseedcabinet", "-style", "apothecary"}},
-		{"bad_style", []string{"meshseedcabinet", "-style", "modern", "-o", validOut}},
-		{"bad_width_low", []string{"meshseedcabinet", "-width", "0.1", "-o", validOut}},
-		{"bad_depth_high", []string{"meshseedcabinet", "-depth", "9.0", "-o", validOut}},
-		{"bad_height_neg", []string{"meshseedcabinet", "-height", "-1.0", "-o", validOut}},
-		{"bad_cols", []string{"meshseedcabinet", "-cols", "99", "-o", validOut}},
-		{"bad_rows_neg", []string{"meshseedcabinet", "-rows", "-2", "-o", validOut}},
-		{"bad_open_neg", []string{"meshseedcabinet", "-open", "-1", "-o", validOut}},
-		{"extra_positional", []string{"meshseedcabinet", "-o", validOut, "extra"}},
+		{"missing_out", []string{"gen", "mesh", "seedcabinet", "-style", "apothecary"}},
+		{"bad_style", []string{"gen", "mesh", "seedcabinet", "-style", "modern", "-o", validOut}},
+		{"bad_width_low", []string{"gen", "mesh", "seedcabinet", "-width", "0.1", "-o", validOut}},
+		{"bad_depth_high", []string{"gen", "mesh", "seedcabinet", "-depth", "9.0", "-o", validOut}},
+		{"bad_height_neg", []string{"gen", "mesh", "seedcabinet", "-height", "-1.0", "-o", validOut}},
+		{"bad_cols", []string{"gen", "mesh", "seedcabinet", "-cols", "99", "-o", validOut}},
+		{"bad_rows_neg", []string{"gen", "mesh", "seedcabinet", "-rows", "-2", "-o", validOut}},
+		{"bad_open_neg", []string{"gen", "mesh", "seedcabinet", "-open", "-1", "-o", validOut}},
+		{"extra_positional", []string{"gen", "mesh", "seedcabinet", "-o", validOut, "extra"}},
 	}
 
 	for _, tc := range cases {

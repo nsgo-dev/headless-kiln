@@ -24,7 +24,7 @@ func TestTexDiamondPresetsAndMaps(t *testing.T) {
 			outPrefix := filepath.Join(dir, "plate_"+preset)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texdiamond",
+				"gen", "tex", "diamond",
 				"-out", outPrefix,
 				"-preset", preset,
 				"-size", "64",
@@ -46,7 +46,7 @@ func TestTexDiamondPresetsAndMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texdiamond" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected envelope: %+v", doc)
 			}
 			if doc.Preset != preset || doc.Size != 64 || doc.Cells != 4 || doc.Seed != 123 {
@@ -118,7 +118,7 @@ func TestTexDiamondDeterminismAndSeed(t *testing.T) {
 	run := func(out string, seed string) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"texdiamond",
+			"gen", "tex", "diamond",
 			"-out", out,
 			"-preset", "rusted",
 			"-size", "48",
@@ -226,7 +226,7 @@ func TestTexDiamondDirectoryOutputAndTextMode(t *testing.T) {
 	dir := t.TempDir()
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texdiamond",
+		"gen", "tex", "diamond",
 		"-out", dir,
 		"-preset", "fivebar",
 		"-size", "32",
@@ -253,17 +253,17 @@ func TestTexDiamondValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing-out", []string{"texdiamond", "-json"}},
-		{"positional-arg", []string{"texdiamond", "-out", out, "extra", "-json"}},
-		{"bad-preset", []string{"texdiamond", "-out", out, "-preset", "wood", "-json"}},
-		{"small-size", []string{"texdiamond", "-out", out, "-size", "8", "-json"}},
-		{"large-size", []string{"texdiamond", "-out", out, "-size", "8192", "-json"}},
-		{"zero-cells", []string{"texdiamond", "-out", out, "-cells", "0", "-json"}},
-		{"large-cells", []string{"texdiamond", "-out", out, "-cells", "100", "-json"}},
-		{"neg-wear", []string{"texdiamond", "-out", out, "-wear", "-0.1", "-json"}},
-		{"high-wear", []string{"texdiamond", "-out", out, "-wear", "1.5", "-json"}},
-		{"neg-relief", []string{"texdiamond", "-out", out, "-relief", "-0.1", "-json"}},
-		{"high-relief", []string{"texdiamond", "-out", out, "-relief", "2.5", "-json"}},
+		{"missing-out", []string{"gen", "tex", "diamond", "-json"}},
+		{"positional-arg", []string{"gen", "tex", "diamond", "-out", out, "extra", "-json"}},
+		{"bad-preset", []string{"gen", "tex", "diamond", "-out", out, "-preset", "wood", "-json"}},
+		{"small-size", []string{"gen", "tex", "diamond", "-out", out, "-size", "8", "-json"}},
+		{"large-size", []string{"gen", "tex", "diamond", "-out", out, "-size", "8192", "-json"}},
+		{"zero-cells", []string{"gen", "tex", "diamond", "-out", out, "-cells", "0", "-json"}},
+		{"large-cells", []string{"gen", "tex", "diamond", "-out", out, "-cells", "100", "-json"}},
+		{"neg-wear", []string{"gen", "tex", "diamond", "-out", out, "-wear", "-0.1", "-json"}},
+		{"high-wear", []string{"gen", "tex", "diamond", "-out", out, "-wear", "1.5", "-json"}},
+		{"neg-relief", []string{"gen", "tex", "diamond", "-out", out, "-relief", "-0.1", "-json"}},
+		{"high-relief", []string{"gen", "tex", "diamond", "-out", out, "-relief", "2.5", "-json"}},
 	}
 
 	for _, tc := range cases {
@@ -281,7 +281,7 @@ func TestTexDiamondValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texdiamond" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

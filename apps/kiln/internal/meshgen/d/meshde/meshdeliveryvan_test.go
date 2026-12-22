@@ -80,14 +80,14 @@ func TestMeshDeliveryVanAllStylesAndGeometry(t *testing.T) {
 
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
-			if code := Run([]string{"meshdeliveryvan", "-style", style, "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitOK {
+			if code := Run([]string{"gen", "mesh", "deliveryvan", "-style", style, "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitOK {
 				t.Fatalf("CLI style %s failed (exit %d): stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
 			}
 			var doc mdlvnResult
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", style, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshdeliveryvan" || doc.Style != style || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Style != style || doc.Output != outPath {
 				t.Fatalf("unexpected JSON result for %s: %+v", style, doc)
 			}
 
@@ -117,7 +117,7 @@ func TestMeshDeliveryVanOpenLitAndDimensions(t *testing.T) {
 
 			var closedDoc, openDoc mdlvnResult
 			var stdout, stderr bytes.Buffer
-			if code := Run([]string{"meshdeliveryvan", "-style", style, "-open=false", "-o", closedOut, "-json"}, nil, &stdout, &stderr); code != ExitOK {
+			if code := Run([]string{"gen", "mesh", "deliveryvan", "-style", style, "-open=false", "-o", closedOut, "-json"}, nil, &stdout, &stderr); code != ExitOK {
 				t.Fatalf("%s closed failed: %s", style, stderr.String())
 			}
 			if err := json.Unmarshal(stdout.Bytes(), &closedDoc); err != nil {
@@ -126,7 +126,7 @@ func TestMeshDeliveryVanOpenLitAndDimensions(t *testing.T) {
 
 			stdout.Reset()
 			stderr.Reset()
-			if code := Run([]string{"meshdeliveryvan", "-style", style, "-open=true", "-o", openOut, "-json"}, nil, &stdout, &stderr); code != ExitOK {
+			if code := Run([]string{"gen", "mesh", "deliveryvan", "-style", style, "-open=true", "-o", openOut, "-json"}, nil, &stdout, &stderr); code != ExitOK {
 				t.Fatalf("%s open failed: %s", style, stderr.String())
 			}
 			if err := json.Unmarshal(stdout.Bytes(), &openDoc); err != nil {
@@ -186,7 +186,7 @@ func TestMeshDeliveryVanOpenLitAndDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	dimOut := filepath.Join(dir, "scaled.glb")
 	if code := Run([]string{
-		"meshdeliveryvan", "-style", "box",
+		"gen", "mesh", "deliveryvan", "-style", "box",
 		"-width", "2.6", "-depth", "7.0", "-height", "3.4",
 		"-o", dimOut, "-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -206,7 +206,7 @@ func TestMeshDeliveryVanOpenLitAndDimensions(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	plainOut := filepath.Join(dir, "plain.glb")
-	if code := Run([]string{"meshdeliveryvan", "-style", "camper", "-lit=false", "-o", plainOut}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "deliveryvan", "-style", "camper", "-lit=false", "-o", plainOut}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("plain run failed: %s", stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "style=camper") || !strings.Contains(stdout.String(), "lit=false") {
@@ -229,7 +229,7 @@ func TestMeshDeliveryVanDeterminism(t *testing.T) {
 		{outC, "102"},
 	} {
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{"meshdeliveryvan", "-style", "courier", "-seed", pair.seed, "-o", pair.out}, nil, &stdout, &stderr); code != ExitOK {
+		if code := Run([]string{"gen", "mesh", "deliveryvan", "-style", "courier", "-seed", pair.seed, "-o", pair.out}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("determinism run failed: %s", stderr.String())
 		}
 	}
@@ -258,12 +258,12 @@ func TestMeshDeliveryVanCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshdeliveryvan"},
-		{"meshdeliveryvan", "extra.glb", "-o", outPath},
-		{"meshdeliveryvan", "-style", "sedan", "-o", outPath},
-		{"meshdeliveryvan", "-width", "-1", "-o", outPath},
-		{"meshdeliveryvan", "-depth", "-0.5", "-o", outPath},
-		{"meshdeliveryvan", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "deliveryvan"},
+		{"gen", "mesh", "deliveryvan", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "deliveryvan", "-style", "sedan", "-o", outPath},
+		{"gen", "mesh", "deliveryvan", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "deliveryvan", "-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "deliveryvan", "-height", "-2", "-o", outPath},
 	}
 
 	for _, args := range cases {

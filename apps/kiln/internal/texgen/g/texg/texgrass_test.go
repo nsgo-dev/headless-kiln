@@ -16,7 +16,7 @@ func TestTexGrassCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texgrass",
+		"gen", "tex", "grass",
 		"-width", "128",
 		"-height", "96",
 		"-mode", "autumn",
@@ -35,7 +35,7 @@ func TestTexGrassCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texgrass" || doc.Mode != "autumn" || doc.Preset != "autumn-gold" ||
+	if !doc.OK || doc.Command != "gen" || doc.Mode != "autumn" || doc.Preset != "autumn-gold" ||
 		doc.Width != 128 || doc.Height != 96 || doc.HeightMap {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -59,7 +59,7 @@ func TestTexGrassCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texgrass",
+		"gen", "tex", "grass",
 		"-width", "64",
 		"-height", "64",
 		"-mode", "moss",
@@ -90,19 +90,19 @@ func TestTexGrassCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	usageCases := [][]string{
-		{"texgrass"},
-		{"texgrass", "extra-arg", "-o", outPath},
-		{"texgrass", "-mode", "unknown", "-o", outPath},
-		{"texgrass", "-preset", "unknown", "-o", outPath},
-		{"texgrass", "-width", "8", "-o", outPath},
-		{"texgrass", "-width", "5000", "-o", outPath},
-		{"texgrass", "-height", "4", "-o", outPath},
-		{"texgrass", "-density", "0.05", "-o", outPath},
-		{"texgrass", "-density", "1.5", "-o", outPath},
-		{"texgrass", "-scale", "1", "-o", outPath},
-		{"texgrass", "-scale", "64", "-o", outPath},
-		{"texgrass", "-flowers", "-0.1", "-o", outPath},
-		{"texgrass", "-flowers", "1.5", "-o", outPath},
+		{"gen", "tex", "grass"},
+		{"gen", "tex", "grass", "extra-arg", "-o", outPath},
+		{"gen", "tex", "grass", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "grass", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "grass", "-width", "8", "-o", outPath},
+		{"gen", "tex", "grass", "-width", "5000", "-o", outPath},
+		{"gen", "tex", "grass", "-height", "4", "-o", outPath},
+		{"gen", "tex", "grass", "-density", "0.05", "-o", outPath},
+		{"gen", "tex", "grass", "-density", "1.5", "-o", outPath},
+		{"gen", "tex", "grass", "-scale", "1", "-o", outPath},
+		{"gen", "tex", "grass", "-scale", "64", "-o", outPath},
+		{"gen", "tex", "grass", "-flowers", "-0.1", "-o", outPath},
+		{"gen", "tex", "grass", "-flowers", "1.5", "-o", outPath},
 	}
 
 	for _, args := range usageCases {
@@ -114,14 +114,14 @@ func TestTexGrassCLIUsageErrors(t *testing.T) {
 
 	// JSON failure envelope on usage error.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texgrass", "-mode", "bad", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
+	if code := Run([]string{"gen", "tex", "grass", "-mode", "bad", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("invalid mode exit %d, want ExitUsage (%d); stderr=%s", code, ExitUsage, stderr.String())
 	}
 	var failDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {
 		t.Fatalf("unmarshal failure json: %v\n%s", err, stdout.String())
 	}
-	if failDoc.OK || failDoc.Command != "texgrass" || failDoc.Error == "" {
+	if failDoc.OK || failDoc.Command != "gen" || failDoc.Error == "" {
 		t.Fatalf("unexpected failure json: %+v", failDoc)
 	}
 }

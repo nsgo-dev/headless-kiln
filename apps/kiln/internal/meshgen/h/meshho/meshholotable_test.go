@@ -227,7 +227,7 @@ func TestMeshHoloTableCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshholotable",
+		"gen", "mesh", "holotable",
 		"-preset", "planet",
 		"-scale", "1.2",
 		"-holo-color", "cyan",
@@ -245,7 +245,7 @@ func TestMeshHoloTableCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshholotable" || doc.Output != outPlanet ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outPlanet ||
 		doc.Preset != "planet" || doc.HoloColor != "cyan" || doc.Finish != "titanium" ||
 		!doc.Lit || !doc.Rings || doc.Vertices <= 0 || doc.Triangles <= 0 || len(doc.Materials) != 6 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -271,7 +271,7 @@ func TestMeshHoloTableCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshholotable",
+		"gen", "mesh", "holotable",
 		"-preset", "relic",
 		"-out", outRelic,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -289,7 +289,7 @@ func TestMeshHoloTableCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshholotable",
+		"gen", "mesh", "holotable",
 		"-preset", "off",
 		"-json",
 		"-out", outOff,
@@ -310,14 +310,14 @@ func TestMeshHoloTableCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshholotable"},
-		{"meshholotable", "extra.glb", "-out", outPath},
-		{"meshholotable", "-preset", "unknown", "-out", outPath},
-		{"meshholotable", "-scale", "0", "-out", outPath},
-		{"meshholotable", "-scale", "-1", "-out", outPath},
-		{"meshholotable", "-scale", "25", "-out", outPath},
-		{"meshholotable", "-holo-color", "magenta", "-out", outPath},
-		{"meshholotable", "-finish", "wood", "-out", outPath},
+		{"gen", "mesh", "holotable"},
+		{"gen", "mesh", "holotable", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "holotable", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "holotable", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "holotable", "-scale", "-1", "-out", outPath},
+		{"gen", "mesh", "holotable", "-scale", "25", "-out", outPath},
+		{"gen", "mesh", "holotable", "-holo-color", "magenta", "-out", outPath},
+		{"gen", "mesh", "holotable", "-finish", "wood", "-out", outPath},
 	}
 
 	for _, args := range cases {

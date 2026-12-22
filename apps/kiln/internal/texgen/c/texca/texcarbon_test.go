@@ -18,7 +18,7 @@ func TestTexCarbonCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texcarbon",
+		"gen", "tex", "carbon",
 		"-width", "96",
 		"-height", "64",
 		"-style", "twill",
@@ -41,7 +41,7 @@ func TestTexCarbonCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texcarbon" || doc.Style != "twill" || doc.Mode != "albedo" ||
+	if !doc.OK || doc.Command != "gen" || doc.Style != "twill" || doc.Mode != "albedo" ||
 		doc.Width != 96 || doc.Height != 64 || doc.Scale != 8 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -75,7 +75,7 @@ func TestTexCarbonCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texcarbon",
+		"gen", "tex", "carbon",
 		"-width", "64",
 		"-height", "64",
 		"-style", "forged",
@@ -99,15 +99,15 @@ func TestTexCarbonCLIValidation(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-o", []string{"texcarbon"}, ExitUsage},
-		{"positional-arg", []string{"texcarbon", "-o", outPath, "extra"}, ExitUsage},
-		{"bad-style", []string{"texcarbon", "-style", "fiberglass", "-o", outPath}, ExitUsage},
-		{"bad-mode", []string{"texcarbon", "-mode", "normal", "-o", outPath}, ExitUsage},
-		{"bad-width", []string{"texcarbon", "-width", "4", "-o", outPath}, ExitUsage},
-		{"bad-scale", []string{"texcarbon", "-scale", "0", "-o", outPath}, ExitUsage},
-		{"bad-clearcoat", []string{"texcarbon", "-clearcoat", "1.5", "-o", outPath}, ExitUsage},
-		{"bad-color1", []string{"texcarbon", "-color1", "nope", "-o", outPath}, ExitFailed},
-		{"bad-color2", []string{"texcarbon", "-color2", "#12345", "-o", outPath}, ExitFailed},
+		{"missing-o", []string{"gen", "tex", "carbon"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "carbon", "-o", outPath, "extra"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "carbon", "-style", "fiberglass", "-o", outPath}, ExitUsage},
+		{"bad-mode", []string{"gen", "tex", "carbon", "-mode", "normal", "-o", outPath}, ExitUsage},
+		{"bad-width", []string{"gen", "tex", "carbon", "-width", "4", "-o", outPath}, ExitUsage},
+		{"bad-scale", []string{"gen", "tex", "carbon", "-scale", "0", "-o", outPath}, ExitUsage},
+		{"bad-clearcoat", []string{"gen", "tex", "carbon", "-clearcoat", "1.5", "-o", outPath}, ExitUsage},
+		{"bad-color1", []string{"gen", "tex", "carbon", "-color1", "nope", "-o", outPath}, ExitFailed},
+		{"bad-color2", []string{"gen", "tex", "carbon", "-color2", "#12345", "-o", outPath}, ExitFailed},
 	}
 
 	for _, tc := range cases {

@@ -28,7 +28,7 @@ func TestMeshCathedralArchStylesAndGeometry(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshcathedralarch",
+				"gen", "mesh", "cathedralarch",
 				"-style", tc.name,
 				"-width", "6.4",
 				"-depth", "5.0",
@@ -45,7 +45,7 @@ func TestMeshCathedralArchStylesAndGeometry(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshcathedralarch" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected envelope: %+v", doc)
 			}
 			if doc.Style != tc.name || doc.Stone != "limestone" || !doc.Lit || doc.Segments != mctaDefaultSegments {
@@ -133,7 +133,7 @@ func TestMeshCathedralArchFlagsAndDeterminism(t *testing.T) {
 		out := filepath.Join(dir, "arch_"+st+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshcathedralarch",
+			"gen", "mesh", "cathedralarch",
 			"-style", "cloister",
 			"-stone", st,
 			"-segments", "16",
@@ -186,7 +186,7 @@ func TestMeshCathedralArchFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{detA, detB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshcathedralarch",
+			"gen", "mesh", "cathedralarch",
 			"-style", "rose",
 			"-width", "7.0",
 			"-depth", "4.5",
@@ -217,15 +217,15 @@ func TestMeshCathedralArchUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcathedralarch"},
-		{"meshcathedralarch", "extra.glb", "-o", outPath},
-		{"meshcathedralarch", "-style", "unknown", "-o", outPath},
-		{"meshcathedralarch", "-width", "0", "-o", outPath},
-		{"meshcathedralarch", "-depth", "-2", "-o", outPath},
-		{"meshcathedralarch", "-height", "0", "-o", outPath},
-		{"meshcathedralarch", "-stone", "brick", "-o", outPath},
-		{"meshcathedralarch", "-segments", "7", "-o", outPath},
-		{"meshcathedralarch", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "cathedralarch"},
+		{"gen", "mesh", "cathedralarch", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "cathedralarch", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "cathedralarch", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "cathedralarch", "-depth", "-2", "-o", outPath},
+		{"gen", "mesh", "cathedralarch", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "cathedralarch", "-stone", "brick", "-o", outPath},
+		{"gen", "mesh", "cathedralarch", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "cathedralarch", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {

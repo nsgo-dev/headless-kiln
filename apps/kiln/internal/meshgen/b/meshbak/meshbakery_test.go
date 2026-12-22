@@ -18,7 +18,7 @@ func TestMeshBakeryCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshbakery",
+		"gen", "mesh", "bakery",
 		"-preset", "parisian",
 		"-width", "6.8",
 		"-depth", "5.0",
@@ -44,7 +44,7 @@ func TestMeshBakeryCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshbakery" || doc.Output != outParisian ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outParisian ||
 		doc.Preset != "parisian" || doc.Tables != 3 || doc.Segments != 16 || !doc.Chimney ||
 		doc.Submeshes < 7 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -70,7 +70,7 @@ func TestMeshBakeryCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshbakery",
+		"gen", "mesh", "bakery",
 		"-preset", "modern",
 		"-chimney=false",
 		"-tables", "1",
@@ -88,17 +88,17 @@ func TestMeshBakeryCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshbakery"},
-		{"meshbakery", "extra.glb", "-o", outPath},
-		{"meshbakery", "-preset", "unknown", "-o", outPath},
-		{"meshbakery", "-width", "0", "-o", outPath},
-		{"meshbakery", "-depth", "-2", "-o", outPath},
-		{"meshbakery", "-height", "0", "-o", outPath},
-		{"meshbakery", "-awning-depth", "-0.5", "-o", outPath},
-		{"meshbakery", "-tables", "-1", "-o", outPath},
-		{"meshbakery", "-tables", "7", "-o", outPath},
-		{"meshbakery", "-segments", "5", "-o", outPath},
-		{"meshbakery", "-segments", "49", "-o", outPath},
+		{"gen", "mesh", "bakery"},
+		{"gen", "mesh", "bakery", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "bakery", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "bakery", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "bakery", "-depth", "-2", "-o", outPath},
+		{"gen", "mesh", "bakery", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "bakery", "-awning-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "bakery", "-tables", "-1", "-o", outPath},
+		{"gen", "mesh", "bakery", "-tables", "7", "-o", outPath},
+		{"gen", "mesh", "bakery", "-segments", "5", "-o", outPath},
+		{"gen", "mesh", "bakery", "-segments", "49", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -110,7 +110,7 @@ func TestMeshBakeryCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshbakery", "-wall-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "bakery", "-wall-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad wall-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

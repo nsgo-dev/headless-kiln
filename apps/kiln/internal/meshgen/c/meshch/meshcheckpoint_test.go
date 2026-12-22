@@ -265,7 +265,7 @@ func TestMeshCheckpointCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshcheckpoint",
+		"gen", "mesh", "checkpoint",
 		"-style", "military",
 		"-preset", "olive",
 		"-width", "9.2",
@@ -285,7 +285,7 @@ func TestMeshCheckpointCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshcheckpoint" || doc.Output != outMil ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outMil ||
 		doc.Style != "military" || doc.Preset != "olive" || !doc.Lit || !doc.Spikes ||
 		doc.Open != 0.5 || doc.Submeshes != 8 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -311,7 +311,7 @@ func TestMeshCheckpointCLIOperations(t *testing.T) {
 	stderr.Reset()
 	outSci := filepath.Join(dir, "scifi.glb")
 	if code := Run([]string{
-		"meshcheckpoint",
+		"gen", "mesh", "checkpoint",
 		"-style", "scifi",
 		"-out", outSci,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -323,13 +323,13 @@ func TestMeshCheckpointCLIOperations(t *testing.T) {
 
 	// Validation error cases.
 	badCases := [][]string{
-		{"meshcheckpoint"},
-		{"meshcheckpoint", "-out", filepath.Join(dir, "x.glb"), "extra"},
-		{"meshcheckpoint", "-style", "medieval", "-out", filepath.Join(dir, "x.glb")},
-		{"meshcheckpoint", "-preset", "neon", "-out", filepath.Join(dir, "x.glb")},
-		{"meshcheckpoint", "-width", "-2", "-out", filepath.Join(dir, "x.glb")},
-		{"meshcheckpoint", "-open", "1.5", "-out", filepath.Join(dir, "x.glb")},
-		{"meshcheckpoint", "-open", "-0.1", "-out", filepath.Join(dir, "x.glb")},
+		{"gen", "mesh", "checkpoint"},
+		{"gen", "mesh", "checkpoint", "-out", filepath.Join(dir, "x.glb"), "extra"},
+		{"gen", "mesh", "checkpoint", "-style", "medieval", "-out", filepath.Join(dir, "x.glb")},
+		{"gen", "mesh", "checkpoint", "-preset", "neon", "-out", filepath.Join(dir, "x.glb")},
+		{"gen", "mesh", "checkpoint", "-width", "-2", "-out", filepath.Join(dir, "x.glb")},
+		{"gen", "mesh", "checkpoint", "-open", "1.5", "-out", filepath.Join(dir, "x.glb")},
+		{"gen", "mesh", "checkpoint", "-open", "-0.1", "-out", filepath.Join(dir, "x.glb")},
 	}
 	for _, args := range badCases {
 		stdout.Reset()

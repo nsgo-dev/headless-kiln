@@ -45,9 +45,9 @@ func TestGltfcheckSweep(t *testing.T) {
 		{"vehicle", func(*testing.T) []string { return []string{"vehicle", "-o", out("vehicle")} }, ""},
 		{"crystal", func(*testing.T) []string { return []string{"crystal", "-o", out("crystal")} }, ""},
 		{"dungeon", func(*testing.T) []string { return []string{"dungeon", "-o", out("dungeon")} }, ""},
-		{"meshtree", func(*testing.T) []string { return []string{"meshtree", "-o", out("meshtree")} }, ""},
-		{"meshcrate", func(*testing.T) []string { return []string{"meshcrate", "-o", out("meshcrate")} }, ""},
-		{"meshsword", func(*testing.T) []string { return []string{"meshsword", "-o", out("meshsword")} }, ""},
+		{"meshtree", func(*testing.T) []string { return []string{"gen", "mesh", "tree", "-o", out("meshtree")} }, ""},
+		{"meshcrate", func(*testing.T) []string { return []string{"gen", "mesh", "crate", "-o", out("meshcrate")} }, ""},
+		{"meshsword", func(*testing.T) []string { return []string{"gen", "mesh", "sword", "-o", out("meshsword")} }, ""},
 		{"cad", func(t *testing.T) []string {
 			return []string{"cad", clitest1.WriteTestFile(t, filepath.Join(t.TempDir(), "box.cad.yaml"), boxCAD(1)), "-o", out("cad")}
 		}, ""},

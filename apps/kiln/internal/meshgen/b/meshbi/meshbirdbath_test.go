@@ -32,7 +32,7 @@ func TestMeshBirdbathAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshbirdbath",
+				"gen", "mesh", "birdbath",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -46,7 +46,7 @@ func TestMeshBirdbathAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshbirdbath" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Water || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -175,7 +175,7 @@ func TestMeshBirdbathDeterminism(t *testing.T) {
 		{outC, "100"},
 	} {
 		var stdout, stderr bytes.Buffer
-		code := Run([]string{"meshbirdbath", "-style", "tiered", "-seed", tc.seed, "-o", tc.out}, nil, &stdout, &stderr)
+		code := Run([]string{"gen", "mesh", "birdbath", "-style", "tiered", "-seed", tc.seed, "-o", tc.out}, nil, &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("run seed %s failed: %d stderr=%s", tc.seed, code, stderr.String())
 		}
@@ -212,32 +212,32 @@ func TestMeshBirdbathUsageErrors(t *testing.T) {
 	}{
 		{
 			name:    "missing output",
-			args:    []string{"meshbirdbath", "-style", "classical"},
+			args:    []string{"gen", "mesh", "birdbath", "-style", "classical"},
 			wantSub: "needs -o",
 		},
 		{
 			name:    "invalid style",
-			args:    []string{"meshbirdbath", "-style", "marble", "-o", outPath},
+			args:    []string{"gen", "mesh", "birdbath", "-style", "marble", "-o", outPath},
 			wantSub: "-style must be",
 		},
 		{
 			name:    "invalid width",
-			args:    []string{"meshbirdbath", "-width", "0.05", "-o", outPath},
+			args:    []string{"gen", "mesh", "birdbath", "-width", "0.05", "-o", outPath},
 			wantSub: "-width must be",
 		},
 		{
 			name:    "invalid depth",
-			args:    []string{"meshbirdbath", "-depth", "9.0", "-o", outPath},
+			args:    []string{"gen", "mesh", "birdbath", "-depth", "9.0", "-o", outPath},
 			wantSub: "-depth must be",
 		},
 		{
 			name:    "invalid height",
-			args:    []string{"meshbirdbath", "-height", "0.1", "-o", outPath},
+			args:    []string{"gen", "mesh", "birdbath", "-height", "0.1", "-o", outPath},
 			wantSub: "-height must be",
 		},
 		{
 			name:    "positional arg",
-			args:    []string{"meshbirdbath", "-o", outPath, "extra"},
+			args:    []string{"gen", "mesh", "birdbath", "-o", outPath, "extra"},
 			wantSub: "takes no positional arguments",
 		},
 	}

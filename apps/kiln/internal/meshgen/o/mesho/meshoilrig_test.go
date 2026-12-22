@@ -19,7 +19,7 @@ func TestMeshOilrigCLIOperations(t *testing.T) {
 	// JSON run for offshore drilling platform.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshoilrig",
+		"gen", "mesh", "oilrig",
 		"-preset", "offshore",
 		"-length", "38",
 		"-width", "28",
@@ -45,7 +45,7 @@ func TestMeshOilrigCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshoilrig" || doc.Output != outOffshore ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outOffshore ||
 		doc.Preset != "offshore" || doc.Legs != 4 || !doc.Flare || !doc.Helipad ||
 		doc.Segments != 14 || doc.Submeshes != 5 || !doc.HasEmissive ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 {
@@ -72,7 +72,7 @@ func TestMeshOilrigCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshoilrig",
+		"gen", "mesh", "oilrig",
 		"-preset", "pumpjack",
 		"-flare=false",
 		"-o", outPumpjack,
@@ -91,17 +91,17 @@ func TestMeshOilrigCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshoilrig"},
-		{"meshoilrig", "extra.glb", "-o", outPath},
-		{"meshoilrig", "-preset", "unknown", "-o", outPath},
-		{"meshoilrig", "-length", "-1", "-o", outPath},
-		{"meshoilrig", "-width", "-2", "-o", outPath},
-		{"meshoilrig", "-deck-height", "-3", "-o", outPath},
-		{"meshoilrig", "-derrick-height", "-4", "-o", outPath},
-		{"meshoilrig", "-legs", "2", "-o", outPath},
-		{"meshoilrig", "-legs", "9", "-o", outPath},
-		{"meshoilrig", "-segments", "5", "-o", outPath},
-		{"meshoilrig", "-segments", "33", "-o", outPath},
+		{"gen", "mesh", "oilrig"},
+		{"gen", "mesh", "oilrig", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "oilrig", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "oilrig", "-length", "-1", "-o", outPath},
+		{"gen", "mesh", "oilrig", "-width", "-2", "-o", outPath},
+		{"gen", "mesh", "oilrig", "-deck-height", "-3", "-o", outPath},
+		{"gen", "mesh", "oilrig", "-derrick-height", "-4", "-o", outPath},
+		{"gen", "mesh", "oilrig", "-legs", "2", "-o", outPath},
+		{"gen", "mesh", "oilrig", "-legs", "9", "-o", outPath},
+		{"gen", "mesh", "oilrig", "-segments", "5", "-o", outPath},
+		{"gen", "mesh", "oilrig", "-segments", "33", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -113,7 +113,7 @@ func TestMeshOilrigCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshoilrig", "-steel-color", "notacolor", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "oilrig", "-steel-color", "notacolor", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad steel-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

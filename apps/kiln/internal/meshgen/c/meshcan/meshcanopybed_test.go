@@ -31,7 +31,7 @@ func TestMeshCanopyBedAllStylesAndGeometryValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshcanopybed",
+				"gen", "mesh", "canopybed",
 				"-style", tc.name,
 				"-drapes=true",
 				"-seed", "23",
@@ -46,7 +46,7 @@ func TestMeshCanopyBedAllStylesAndGeometryValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshcanopybed" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Drapes || doc.Seed != 23 {
 				t.Fatalf("unexpected json report for %s: %+v", tc.name, doc)
 			}
@@ -215,32 +215,32 @@ func TestMeshCanopyBedValidationErrors(t *testing.T) {
 	}{
 		{
 			name: "missing output",
-			args: []string{"meshcanopybed"},
+			args: []string{"gen", "mesh", "canopybed"},
 			want: "-o",
 		},
 		{
 			name: "unexpected positional arg",
-			args: []string{"meshcanopybed", "-o", outPath, "extra"},
+			args: []string{"gen", "mesh", "canopybed", "-o", outPath, "extra"},
 			want: "positional",
 		},
 		{
 			name: "invalid style",
-			args: []string{"meshcanopybed", "-o", outPath, "-style", "cyberpunk"},
+			args: []string{"gen", "mesh", "canopybed", "-o", outPath, "-style", "cyberpunk"},
 			want: "-style",
 		},
 		{
 			name: "width too small",
-			args: []string{"meshcanopybed", "-o", outPath, "-width", "0.2"},
+			args: []string{"gen", "mesh", "canopybed", "-o", outPath, "-width", "0.2"},
 			want: "-width",
 		},
 		{
 			name: "depth negative",
-			args: []string{"meshcanopybed", "-o", outPath, "-depth", "-1.5"},
+			args: []string{"gen", "mesh", "canopybed", "-o", outPath, "-depth", "-1.5"},
 			want: "-depth",
 		},
 		{
 			name: "height too large",
-			args: []string{"meshcanopybed", "-o", outPath, "-height", "25"},
+			args: []string{"gen", "mesh", "canopybed", "-o", outPath, "-height", "25"},
 			want: "-height",
 		},
 	}

@@ -202,7 +202,7 @@ func TestMeshTurbineJetDeterminism(t *testing.T) {
 
 	argsFor := func(out string) []string {
 		return []string{
-			"meshturbinejet",
+			"gen", "mesh", "turbinejet",
 			"-style", "fighter",
 			"-length", "5.5",
 			"-diameter", "1.4",
@@ -244,7 +244,7 @@ func TestMeshTurbineJetCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshturbinejet",
+		"gen", "mesh", "turbinejet",
 		"-style", "plasma",
 		"-blades", "16",
 		"-mount", "stand",
@@ -261,7 +261,7 @@ func TestMeshTurbineJetCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshturbinejet" || doc.Output != outJSON ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outJSON ||
 		doc.Style != "plasma" || doc.Blades != 16 || doc.Mount != "stand" ||
 		doc.Material != "scifi" || !doc.Lit || !doc.HasEmissive ||
 		doc.Submeshes < 8 || doc.Vertices <= 0 || doc.Triangles <= 0 {
@@ -275,7 +275,7 @@ func TestMeshTurbineJetCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	outText := filepath.Join(dir, "turbofan.glb")
-	if code := Run([]string{"meshturbinejet", "-out", outText}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "turbinejet", "-out", outText}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("meshturbinejet plain exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "style=turbofan") {
@@ -284,14 +284,14 @@ func TestMeshTurbineJetCLIOperations(t *testing.T) {
 
 	// Error handling / usage validation.
 	badCases := [][]string{
-		{"meshturbinejet"},
-		{"meshturbinejet", "-out", filepath.Join(dir, "x.glb"), "extra"},
-		{"meshturbinejet", "-out", filepath.Join(dir, "x.glb"), "-style", "propeller"},
-		{"meshturbinejet", "-out", filepath.Join(dir, "x.glb"), "-length", "0.2"},
-		{"meshturbinejet", "-out", filepath.Join(dir, "x.glb"), "-diameter", "20"},
-		{"meshturbinejet", "-out", filepath.Join(dir, "x.glb"), "-blades", "2"},
-		{"meshturbinejet", "-out", filepath.Join(dir, "x.glb"), "-mount", "ceiling"},
-		{"meshturbinejet", "-out", filepath.Join(dir, "x.glb"), "-material", "wood"},
+		{"gen", "mesh", "turbinejet"},
+		{"gen", "mesh", "turbinejet", "-out", filepath.Join(dir, "x.glb"), "extra"},
+		{"gen", "mesh", "turbinejet", "-out", filepath.Join(dir, "x.glb"), "-style", "propeller"},
+		{"gen", "mesh", "turbinejet", "-out", filepath.Join(dir, "x.glb"), "-length", "0.2"},
+		{"gen", "mesh", "turbinejet", "-out", filepath.Join(dir, "x.glb"), "-diameter", "20"},
+		{"gen", "mesh", "turbinejet", "-out", filepath.Join(dir, "x.glb"), "-blades", "2"},
+		{"gen", "mesh", "turbinejet", "-out", filepath.Join(dir, "x.glb"), "-mount", "ceiling"},
+		{"gen", "mesh", "turbinejet", "-out", filepath.Join(dir, "x.glb"), "-material", "wood"},
 	}
 	for _, args := range badCases {
 		stdout.Reset()

@@ -21,7 +21,7 @@ func TestMeshSurfboardRackAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshsurfboardrack",
+				"gen", "mesh", "surfboardrack",
 				"-style", style,
 				"-boards", "4",
 				"-seed", "42",
@@ -36,7 +36,7 @@ func TestMeshSurfboardRackAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", style, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshsurfboardrack" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != style || doc.Boards != 4 || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", style, doc)
 			}
@@ -208,7 +208,7 @@ func TestMeshSurfboardRackCLIValidation(t *testing.T) {
 	// Plain-text happy path.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshsurfboardrack",
+		"gen", "mesh", "surfboardrack",
 		"-style", "shack",
 		"-width", "2.0",
 		"-depth", "0.8",
@@ -227,14 +227,14 @@ func TestMeshSurfboardRackCLIValidation(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -o", []string{"meshsurfboardrack"}},
-		{"extra positional", []string{"meshsurfboardrack", "-o", outPath, "extra"}},
-		{"bad style", []string{"meshsurfboardrack", "-o", outPath, "-style", "unknown"}},
-		{"bad boards low", []string{"meshsurfboardrack", "-o", outPath, "-boards", "0"}},
-		{"bad boards high", []string{"meshsurfboardrack", "-o", outPath, "-boards", "9"}},
-		{"bad width", []string{"meshsurfboardrack", "-o", outPath, "-width", "0.1"}},
-		{"bad depth", []string{"meshsurfboardrack", "-o", outPath, "-depth", "-1"}},
-		{"bad height", []string{"meshsurfboardrack", "-o", outPath, "-height", "10"}},
+		{"missing -o", []string{"gen", "mesh", "surfboardrack"}},
+		{"extra positional", []string{"gen", "mesh", "surfboardrack", "-o", outPath, "extra"}},
+		{"bad style", []string{"gen", "mesh", "surfboardrack", "-o", outPath, "-style", "unknown"}},
+		{"bad boards low", []string{"gen", "mesh", "surfboardrack", "-o", outPath, "-boards", "0"}},
+		{"bad boards high", []string{"gen", "mesh", "surfboardrack", "-o", outPath, "-boards", "9"}},
+		{"bad width", []string{"gen", "mesh", "surfboardrack", "-o", outPath, "-width", "0.1"}},
+		{"bad depth", []string{"gen", "mesh", "surfboardrack", "-o", outPath, "-depth", "-1"}},
+		{"bad height", []string{"gen", "mesh", "surfboardrack", "-o", outPath, "-height", "10"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

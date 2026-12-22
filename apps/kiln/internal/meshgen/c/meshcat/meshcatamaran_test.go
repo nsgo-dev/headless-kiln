@@ -187,7 +187,7 @@ func TestMeshCatamaranDeterminism(t *testing.T) {
 
 	argsFor := func(out string) []string {
 		return []string{
-			"meshcatamaran",
+			"gen", "mesh", "catamaran",
 			"-style", "cruiser",
 			"-width", "7.0",
 			"-depth", "14.0",
@@ -228,7 +228,7 @@ func TestMeshCatamaranCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshcatamaran",
+		"gen", "mesh", "catamaran",
 		"-style", "beach",
 		"-rudders", "12.5",
 		"-seed", "7",
@@ -242,7 +242,7 @@ func TestMeshCatamaranCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshcatamaran" || doc.Output != outJSON ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outJSON ||
 		doc.Style != "beach" || !doc.Sails || doc.Rudders != 12.5 ||
 		doc.Submeshes < 7 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected json doc: %+v", doc)
@@ -256,7 +256,7 @@ func TestMeshCatamaranCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshcatamaran",
+		"gen", "mesh", "catamaran",
 		"-style", "polynesian",
 		"-sails=false",
 		"-o", outPlain,
@@ -275,18 +275,18 @@ func TestMeshCatamaranCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcatamaran"},
-		{"meshcatamaran", "extra.glb", "-o", outPath},
-		{"meshcatamaran", "-style", "trimaran", "-o", outPath},
-		{"meshcatamaran", "-width", "0.5", "-o", outPath},
-		{"meshcatamaran", "-width", "41", "-o", outPath},
-		{"meshcatamaran", "-width", "-2", "-o", outPath},
-		{"meshcatamaran", "-depth", "1.0", "-o", outPath},
-		{"meshcatamaran", "-depth", "65", "-o", outPath},
-		{"meshcatamaran", "-height", "1.0", "-o", outPath},
-		{"meshcatamaran", "-height", "50", "-o", outPath},
-		{"meshcatamaran", "-rudders", "-31", "-o", outPath},
-		{"meshcatamaran", "-rudders", "31", "-o", outPath},
+		{"gen", "mesh", "catamaran"},
+		{"gen", "mesh", "catamaran", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "catamaran", "-style", "trimaran", "-o", outPath},
+		{"gen", "mesh", "catamaran", "-width", "0.5", "-o", outPath},
+		{"gen", "mesh", "catamaran", "-width", "41", "-o", outPath},
+		{"gen", "mesh", "catamaran", "-width", "-2", "-o", outPath},
+		{"gen", "mesh", "catamaran", "-depth", "1.0", "-o", outPath},
+		{"gen", "mesh", "catamaran", "-depth", "65", "-o", outPath},
+		{"gen", "mesh", "catamaran", "-height", "1.0", "-o", outPath},
+		{"gen", "mesh", "catamaran", "-height", "50", "-o", outPath},
+		{"gen", "mesh", "catamaran", "-rudders", "-31", "-o", outPath},
+		{"gen", "mesh", "catamaran", "-rudders", "31", "-o", outPath},
 	}
 
 	for _, args := range cases {

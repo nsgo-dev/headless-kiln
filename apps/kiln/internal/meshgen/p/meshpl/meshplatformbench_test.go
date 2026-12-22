@@ -30,7 +30,7 @@ func TestMeshPlatformBenchAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshplatformbench",
+				"gen", "mesh", "platformbench",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -44,7 +44,7 @@ func TestMeshPlatformBenchAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshplatformbench" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Lit || doc.Slats != mplbnDefaultSlats || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -245,7 +245,7 @@ func TestMeshPlatformBenchCLIValidation(t *testing.T) {
 
 	// Plain text output path.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshplatformbench", "-style", "victorian", "-lit=false", "-o", out}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "platformbench", "-style", "victorian", "-lit=false", "-o", out}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("plain run exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), out) || !strings.Contains(stdout.String(), "style=victorian") || !strings.Contains(stdout.String(), "lit=false") {
@@ -256,15 +256,15 @@ func TestMeshPlatformBenchCLIValidation(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_output", []string{"meshplatformbench"}},
-		{"bad_style", []string{"meshplatformbench", "-style", "gothic", "-o", out}},
-		{"bad_width_low", []string{"meshplatformbench", "-width", "0.5", "-o", out}},
-		{"bad_width_high", []string{"meshplatformbench", "-width", "9.0", "-o", out}},
-		{"bad_depth", []string{"meshplatformbench", "-depth", "0.2", "-o", out}},
-		{"bad_height", []string{"meshplatformbench", "-height", "0.4", "-o", out}},
-		{"bad_slats_low", []string{"meshplatformbench", "-slats", "1", "-o", out}},
-		{"bad_slats_high", []string{"meshplatformbench", "-slats", "20", "-o", out}},
-		{"extra_positional", []string{"meshplatformbench", "-o", out, "extra"}},
+		{"missing_output", []string{"gen", "mesh", "platformbench"}},
+		{"bad_style", []string{"gen", "mesh", "platformbench", "-style", "gothic", "-o", out}},
+		{"bad_width_low", []string{"gen", "mesh", "platformbench", "-width", "0.5", "-o", out}},
+		{"bad_width_high", []string{"gen", "mesh", "platformbench", "-width", "9.0", "-o", out}},
+		{"bad_depth", []string{"gen", "mesh", "platformbench", "-depth", "0.2", "-o", out}},
+		{"bad_height", []string{"gen", "mesh", "platformbench", "-height", "0.4", "-o", out}},
+		{"bad_slats_low", []string{"gen", "mesh", "platformbench", "-slats", "1", "-o", out}},
+		{"bad_slats_high", []string{"gen", "mesh", "platformbench", "-slats", "20", "-o", out}},
+		{"extra_positional", []string{"gen", "mesh", "platformbench", "-o", out, "extra"}},
 	}
 
 	for _, tc := range cases {

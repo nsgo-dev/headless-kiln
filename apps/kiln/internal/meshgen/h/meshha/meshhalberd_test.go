@@ -21,7 +21,7 @@ func TestMeshHalberdAllPresetsAndGrounding(t *testing.T) {
 			outPath := filepath.Join(dir, preset+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshhalberd",
+				"gen", "mesh", "halberd",
 				"-preset", preset,
 				"-length", "2.25",
 				"-scale", "1.0",
@@ -39,7 +39,7 @@ func TestMeshHalberdAllPresetsAndGrounding(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshhalberd" || doc.Preset != preset || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Preset != preset || doc.Output != outPath {
 				t.Fatalf("unexpected doc metadata: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes != 6 {
@@ -129,7 +129,7 @@ func TestMeshHalberdFlagsAndDeterminism(t *testing.T) {
 	// Determinism: two identical runs produce byte-identical GLBs.
 	out1 := filepath.Join(dir, "det1.glb")
 	out2 := filepath.Join(dir, "det2.glb")
-	argsBase := []string{"meshhalberd", "-preset", "guandao", "-finish", "darkiron", "-length", "2.4", "-scale", "1.2", "-tassel=true", "-rack=true", "-seed", "99"}
+	argsBase := []string{"gen", "mesh", "halberd", "-preset", "guandao", "-finish", "darkiron", "-length", "2.4", "-scale", "1.2", "-tassel=true", "-rack=true", "-seed", "99"}
 	for _, out := range []string{out1, out2} {
 		var stdout, stderr bytes.Buffer
 		args := append(append([]string(nil), argsBase...), "-out", out)
@@ -181,7 +181,7 @@ func TestMeshHalberdFlagsAndDeterminism(t *testing.T) {
 	for _, fin := range finishes {
 		out := filepath.Join(dir, "fin-"+fin+".glb")
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{"meshhalberd", "-preset", "ceremonial", "-finish", fin, "-out", out}, nil, &stdout, &stderr); code != ExitOK {
+		if code := Run([]string{"gen", "mesh", "halberd", "-preset", "ceremonial", "-finish", fin, "-out", out}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("finish %s failed: exit=%d stderr=%s", fin, code, stderr.String())
 		}
 	}
@@ -192,14 +192,14 @@ func TestMeshHalberdCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "halberd.glb")
 
 	cases := [][]string{
-		{"meshhalberd"},
-		{"meshhalberd", "extra", "-out", outPath},
-		{"meshhalberd", "-preset", "unknown", "-out", outPath},
-		{"meshhalberd", "-finish", "plastic", "-out", outPath},
-		{"meshhalberd", "-scale", "0", "-out", outPath},
-		{"meshhalberd", "-scale", "-1", "-out", outPath},
-		{"meshhalberd", "-length", "0", "-out", outPath},
-		{"meshhalberd", "-length", "-2.0", "-out", outPath},
+		{"gen", "mesh", "halberd"},
+		{"gen", "mesh", "halberd", "extra", "-out", outPath},
+		{"gen", "mesh", "halberd", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "halberd", "-finish", "plastic", "-out", outPath},
+		{"gen", "mesh", "halberd", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "halberd", "-scale", "-1", "-out", outPath},
+		{"gen", "mesh", "halberd", "-length", "0", "-out", outPath},
+		{"gen", "mesh", "halberd", "-length", "-2.0", "-out", outPath},
 	}
 
 	for _, args := range cases {

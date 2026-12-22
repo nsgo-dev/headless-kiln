@@ -31,7 +31,7 @@ func TestMeshRocketCLIAllStylesJSON(t *testing.T) {
 			outPath := filepath.Join(dir, st.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshrocket",
+				"gen", "mesh", "rocket",
 				"-o", outPath,
 				"-style", st.name,
 				"-json",
@@ -60,7 +60,7 @@ func TestMeshRocketCLIAllStylesJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshrocket" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != st.name || doc.Height != st.wantHeight || doc.Fins != st.wantFins || !doc.Lit {
@@ -98,7 +98,7 @@ func TestMeshRocketCLITextAndOverrides(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshrocket",
+		"gen", "mesh", "rocket",
 		"-o", outPath,
 		"-style", "booster",
 		"-height", "18.5",
@@ -129,15 +129,15 @@ func TestMeshRocketCLIErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing_o", []string{"meshrocket"}, ExitUsage},
-		{"extra_arg", []string{"meshrocket", "-o", outPath, "extra"}, ExitUsage},
-		{"neg_height", []string{"meshrocket", "-o", outPath, "-height", "-3"}, ExitUsage},
-		{"fins_too_low", []string{"meshrocket", "-o", outPath, "-fins", "2"}, ExitUsage},
-		{"fins_too_high", []string{"meshrocket", "-o", outPath, "-fins", "7"}, ExitUsage},
-		{"bad_style", []string{"meshrocket", "-o", outPath, "-style", "saucer"}, ExitFailed},
-		{"bad_hull_color", []string{"meshrocket", "-o", outPath, "-hull-color", "nope"}, ExitFailed},
-		{"bad_trim_color", []string{"meshrocket", "-o", outPath, "-trim-color", "#12"}, ExitFailed},
-		{"bad_glow_color", []string{"meshrocket", "-o", outPath, "-glow-color", "gggggg"}, ExitFailed},
+		{"missing_o", []string{"gen", "mesh", "rocket"}, ExitUsage},
+		{"extra_arg", []string{"gen", "mesh", "rocket", "-o", outPath, "extra"}, ExitUsage},
+		{"neg_height", []string{"gen", "mesh", "rocket", "-o", outPath, "-height", "-3"}, ExitUsage},
+		{"fins_too_low", []string{"gen", "mesh", "rocket", "-o", outPath, "-fins", "2"}, ExitUsage},
+		{"fins_too_high", []string{"gen", "mesh", "rocket", "-o", outPath, "-fins", "7"}, ExitUsage},
+		{"bad_style", []string{"gen", "mesh", "rocket", "-o", outPath, "-style", "saucer"}, ExitFailed},
+		{"bad_hull_color", []string{"gen", "mesh", "rocket", "-o", outPath, "-hull-color", "nope"}, ExitFailed},
+		{"bad_trim_color", []string{"gen", "mesh", "rocket", "-o", outPath, "-trim-color", "#12"}, ExitFailed},
+		{"bad_glow_color", []string{"gen", "mesh", "rocket", "-o", outPath, "-glow-color", "gggggg"}, ExitFailed},
 	}
 
 	for _, tc := range cases {

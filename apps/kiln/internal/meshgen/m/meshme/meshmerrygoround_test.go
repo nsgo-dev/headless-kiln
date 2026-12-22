@@ -214,7 +214,7 @@ func TestMeshMerryGoRoundCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshmerrygoround",
+		"gen", "mesh", "merrygoround",
 		"-style", "fairground",
 		"-radius", "2.1",
 		"-bars", "6",
@@ -230,7 +230,7 @@ func TestMeshMerryGoRoundCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshmerrygoround" || doc.Output != outFair ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outFair ||
 		doc.Style != "fairground" || doc.Bars != 6 || doc.Spin != 30 ||
 		math.Abs(doc.Radius-2.1) > 1e-3 || doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 6 {
 		t.Fatalf("unexpected json doc: %+v", doc)
@@ -253,7 +253,7 @@ func TestMeshMerryGoRoundCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshmerrygoround",
+		"gen", "mesh", "merrygoround",
 		"-style", "seated",
 		"-bars", "5",
 		"-o", outSeated,
@@ -270,17 +270,17 @@ func TestMeshMerryGoRoundCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshmerrygoround"},
-		{"meshmerrygoround", "extra.glb", "-o", outPath},
-		{"meshmerrygoround", "-style", "unknown", "-o", outPath},
-		{"meshmerrygoround", "-radius", "0.2", "-o", outPath},
-		{"meshmerrygoround", "-radius", "6.0", "-o", outPath},
-		{"meshmerrygoround", "-height", "0.2", "-o", outPath},
-		{"meshmerrygoround", "-height", "7.0", "-o", outPath},
-		{"meshmerrygoround", "-bars", "2", "-o", outPath},
-		{"meshmerrygoround", "-bars", "9", "-o", outPath},
-		{"meshmerrygoround", "-spin", "400", "-o", outPath},
-		{"meshmerrygoround", "-spin", "-400", "-o", outPath},
+		{"gen", "mesh", "merrygoround"},
+		{"gen", "mesh", "merrygoround", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "merrygoround", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "merrygoround", "-radius", "0.2", "-o", outPath},
+		{"gen", "mesh", "merrygoround", "-radius", "6.0", "-o", outPath},
+		{"gen", "mesh", "merrygoround", "-height", "0.2", "-o", outPath},
+		{"gen", "mesh", "merrygoround", "-height", "7.0", "-o", outPath},
+		{"gen", "mesh", "merrygoround", "-bars", "2", "-o", outPath},
+		{"gen", "mesh", "merrygoround", "-bars", "9", "-o", outPath},
+		{"gen", "mesh", "merrygoround", "-spin", "400", "-o", outPath},
+		{"gen", "mesh", "merrygoround", "-spin", "-400", "-o", outPath},
 	}
 
 	for _, args := range cases {

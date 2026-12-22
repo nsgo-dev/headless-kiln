@@ -38,7 +38,7 @@ func TestMeshZigguratStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshziggurat",
+				"gen", "mesh", "ziggurat",
 				"-style", tc.style,
 				"-tiers", "4",
 				"-lit=true",
@@ -54,7 +54,7 @@ func TestMeshZigguratStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.style, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshziggurat" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.style || doc.Tiers != 4 || !doc.Lit || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.style, doc)
 			}
@@ -252,15 +252,15 @@ func TestMeshZigguratUsageErrors(t *testing.T) {
 	out := filepath.Join(dir, "err.glb")
 
 	badCases := [][]string{
-		{"meshziggurat"},
-		{"meshziggurat", "-o", out, "extra"},
-		{"meshziggurat", "-o", out, "-style", "aztec"},
-		{"meshziggurat", "-o", out, "-width", "2.0"},
-		{"meshziggurat", "-o", out, "-width", "99.0"},
-		{"meshziggurat", "-o", out, "-depth", "3.0"},
-		{"meshziggurat", "-o", out, "-height", "2.0"},
-		{"meshziggurat", "-o", out, "-tiers", "2"},
-		{"meshziggurat", "-o", out, "-tiers", "8"},
+		{"gen", "mesh", "ziggurat"},
+		{"gen", "mesh", "ziggurat", "-o", out, "extra"},
+		{"gen", "mesh", "ziggurat", "-o", out, "-style", "aztec"},
+		{"gen", "mesh", "ziggurat", "-o", out, "-width", "2.0"},
+		{"gen", "mesh", "ziggurat", "-o", out, "-width", "99.0"},
+		{"gen", "mesh", "ziggurat", "-o", out, "-depth", "3.0"},
+		{"gen", "mesh", "ziggurat", "-o", out, "-height", "2.0"},
+		{"gen", "mesh", "ziggurat", "-o", out, "-tiers", "2"},
+		{"gen", "mesh", "ziggurat", "-o", out, "-tiers", "8"},
 	}
 	for _, args := range badCases {
 		var stdout, stderr bytes.Buffer
@@ -273,7 +273,7 @@ func TestMeshZigguratUsageErrors(t *testing.T) {
 	// Plain text output smoke check.
 	var stdout, stderr bytes.Buffer
 	okOut := filepath.Join(dir, "plain.glb")
-	if code := Run([]string{"meshziggurat", "-style", "mayan", "-tiers", "5", "-lit=false", "-o", okOut}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "ziggurat", "-style", "mayan", "-tiers", "5", "-lit=false", "-o", okOut}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("plain run failed: code=%d stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), okOut) || !strings.Contains(stdout.String(), "style=mayan") || !strings.Contains(stdout.String(), "tiers=5") || !strings.Contains(stdout.String(), "lit=false") {

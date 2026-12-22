@@ -15,7 +15,7 @@ func TestTexCarpetCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texcarpet",
+		"gen", "tex", "carpet",
 		"-width", "96",
 		"-height", "64",
 		"-pattern", "persian",
@@ -34,7 +34,7 @@ func TestTexCarpetCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texcarpet" || doc.Pattern != "persian" || doc.Preset != "crimson-gold" ||
+	if !doc.OK || doc.Command != "gen" || doc.Pattern != "persian" || doc.Preset != "crimson-gold" ||
 		doc.Width != 96 || doc.Height != 64 || doc.Scale != 2 || doc.HeightMap {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -55,7 +55,7 @@ func TestTexCarpetCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texcarpet",
+		"gen", "tex", "carpet",
 		"-width", "64",
 		"-height", "64",
 		"-pattern", "tatami",
@@ -81,18 +81,18 @@ func TestTexCarpetCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texcarpet"},
-		{"texcarpet", "extra-arg", "-o", outPath},
-		{"texcarpet", "-pattern", "unknown", "-o", outPath},
-		{"texcarpet", "-preset", "unknown", "-o", outPath},
-		{"texcarpet", "-width", "8", "-o", outPath},
-		{"texcarpet", "-height", "8192", "-o", outPath},
-		{"texcarpet", "-scale", "0", "-o", outPath},
-		{"texcarpet", "-scale", "64", "-o", outPath},
-		{"texcarpet", "-pile", "-0.1", "-o", outPath},
-		{"texcarpet", "-pile", "1.5", "-o", outPath},
-		{"texcarpet", "-wear", "-0.1", "-o", outPath},
-		{"texcarpet", "-wear", "1.5", "-o", outPath},
+		{"gen", "tex", "carpet"},
+		{"gen", "tex", "carpet", "extra-arg", "-o", outPath},
+		{"gen", "tex", "carpet", "-pattern", "unknown", "-o", outPath},
+		{"gen", "tex", "carpet", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "carpet", "-width", "8", "-o", outPath},
+		{"gen", "tex", "carpet", "-height", "8192", "-o", outPath},
+		{"gen", "tex", "carpet", "-scale", "0", "-o", outPath},
+		{"gen", "tex", "carpet", "-scale", "64", "-o", outPath},
+		{"gen", "tex", "carpet", "-pile", "-0.1", "-o", outPath},
+		{"gen", "tex", "carpet", "-pile", "1.5", "-o", outPath},
+		{"gen", "tex", "carpet", "-wear", "-0.1", "-o", outPath},
+		{"gen", "tex", "carpet", "-wear", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

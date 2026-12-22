@@ -20,7 +20,7 @@ func TestTexBasaltCLIAllStylesAndMaps(t *testing.T) {
 			outDir := filepath.Join(t.TempDir(), style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texbasalt",
+				"gen", "tex", "basalt",
 				"-out", outDir,
 				"-style", style,
 				"-size", "64",
@@ -58,7 +58,7 @@ func TestTexBasaltCLIAllStylesAndMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texbasalt" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Style != style || doc.Size != 64 || doc.Repeat != 3 || doc.Tint != "charcoal" || doc.Seed != 101 {
@@ -120,7 +120,7 @@ func TestTexBasaltCLIAllStylesAndMaps(t *testing.T) {
 		outDir := filepath.Join(t.TempDir(), tint)
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"texbasalt", "-out", outDir, "-style", "columnar", "-size", "48", "-tint", tint, "-json",
+			"gen", "tex", "basalt", "-out", outDir, "-style", "columnar", "-size", "48", "-tint", tint, "-json",
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("tint=%s exit=%d stderr=%s", tint, code, stderr.String())
@@ -144,7 +144,7 @@ func TestTexBasaltCLIFilePrefixAndTextOutput(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texbasalt",
+		"gen", "tex", "basalt",
 		"-out", outPNG,
 		"-style", "cliff",
 		"-size", "48",
@@ -181,7 +181,7 @@ func TestTexBasaltDeterminismAndSeedVariation(t *testing.T) {
 	runOnce := func(outDir, seed string) map[string][]byte {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"texbasalt",
+			"gen", "tex", "basalt",
 			"-out", outDir,
 			"-style", "vesicular",
 			"-size", "48",
@@ -268,16 +268,16 @@ func TestTexBasaltCLIValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing-out", []string{"texbasalt", "-json"}},
-		{"positional-arg", []string{"texbasalt", "-out", outDir, "extra", "-json"}},
-		{"bad-style", []string{"texbasalt", "-out", outDir, "-style", "granite", "-json"}},
-		{"bad-tint", []string{"texbasalt", "-out", outDir, "-tint", "neon", "-json"}},
-		{"size-too-small", []string{"texbasalt", "-out", outDir, "-size", "8", "-json"}},
-		{"size-too-large", []string{"texbasalt", "-out", outDir, "-size", "4096", "-json"}},
-		{"repeat-too-small", []string{"texbasalt", "-out", outDir, "-repeat", "0", "-json"}},
-		{"repeat-too-large", []string{"texbasalt", "-out", outDir, "-repeat", "32", "-json"}},
-		{"wear-negative", []string{"texbasalt", "-out", outDir, "-wear", "-0.1", "-json"}},
-		{"wear-over-one", []string{"texbasalt", "-out", outDir, "-wear", "1.5", "-json"}},
+		{"missing-out", []string{"gen", "tex", "basalt", "-json"}},
+		{"positional-arg", []string{"gen", "tex", "basalt", "-out", outDir, "extra", "-json"}},
+		{"bad-style", []string{"gen", "tex", "basalt", "-out", outDir, "-style", "granite", "-json"}},
+		{"bad-tint", []string{"gen", "tex", "basalt", "-out", outDir, "-tint", "neon", "-json"}},
+		{"size-too-small", []string{"gen", "tex", "basalt", "-out", outDir, "-size", "8", "-json"}},
+		{"size-too-large", []string{"gen", "tex", "basalt", "-out", outDir, "-size", "4096", "-json"}},
+		{"repeat-too-small", []string{"gen", "tex", "basalt", "-out", outDir, "-repeat", "0", "-json"}},
+		{"repeat-too-large", []string{"gen", "tex", "basalt", "-out", outDir, "-repeat", "32", "-json"}},
+		{"wear-negative", []string{"gen", "tex", "basalt", "-out", outDir, "-wear", "-0.1", "-json"}},
+		{"wear-over-one", []string{"gen", "tex", "basalt", "-out", outDir, "-wear", "1.5", "-json"}},
 	}
 
 	for _, tc := range cases {
@@ -295,7 +295,7 @@ func TestTexBasaltCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texbasalt" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

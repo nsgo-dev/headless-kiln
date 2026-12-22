@@ -19,7 +19,7 @@ func TestMeshGliderCLIOperations(t *testing.T) {
 	// JSON run for competition sailplane.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshglider",
+		"gen", "mesh", "glider",
 		"-preset", "sailplane",
 		"-wingspan", "16.0",
 		"-length", "7.0",
@@ -41,7 +41,7 @@ func TestMeshGliderCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshglider" || doc.Output != outSailplane ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outSailplane ||
 		doc.Preset != "sailplane" || doc.Segments != 24 || !doc.Winglets ||
 		doc.Submeshes < 4 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -67,7 +67,7 @@ func TestMeshGliderCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshglider",
+		"gen", "mesh", "glider",
 		"-preset", "scifi",
 		"-winglets=false",
 		"-glow-color", "#00f0ff",
@@ -85,16 +85,16 @@ func TestMeshGliderCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshglider"},
-		{"meshglider", "extra.glb", "-o", outPath},
-		{"meshglider", "-preset", "unknown", "-o", outPath},
-		{"meshglider", "-wingspan", "-2", "-o", outPath},
-		{"meshglider", "-wingspan", "50", "-o", outPath},
-		{"meshglider", "-length", "-1", "-o", outPath},
-		{"meshglider", "-dihedral", "45", "-o", outPath},
-		{"meshglider", "-sweep-angle", "60", "-o", outPath},
-		{"meshglider", "-segments", "7", "-o", outPath},
-		{"meshglider", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "glider"},
+		{"gen", "mesh", "glider", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "glider", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "glider", "-wingspan", "-2", "-o", outPath},
+		{"gen", "mesh", "glider", "-wingspan", "50", "-o", outPath},
+		{"gen", "mesh", "glider", "-length", "-1", "-o", outPath},
+		{"gen", "mesh", "glider", "-dihedral", "45", "-o", outPath},
+		{"gen", "mesh", "glider", "-sweep-angle", "60", "-o", outPath},
+		{"gen", "mesh", "glider", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "glider", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -106,7 +106,7 @@ func TestMeshGliderCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshglider", "-wing-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "glider", "-wing-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad wing-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

@@ -21,7 +21,7 @@ func TestMeshStreetcarAllPresets(t *testing.T) {
 			outPath := filepath.Join(dir, preset+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshstreetcar",
+				"gen", "mesh", "streetcar",
 				"-preset", preset,
 				"-pantograph",
 				"-tracks",
@@ -38,7 +38,7 @@ func TestMeshStreetcarAllPresets(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("preset %s: unmarshal json: %v\n%s", preset, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshstreetcar" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Preset != preset || !doc.Pantograph || !doc.Tracks || !doc.Lit ||
 				doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 8 || doc.Bytes <= 0 {
 				t.Fatalf("preset %s: unexpected doc: %+v", preset, doc)
@@ -104,7 +104,7 @@ func TestMeshStreetcarFlagsAndColors(t *testing.T) {
 	outBare := filepath.Join(dir, "bare.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshstreetcar",
+		"gen", "mesh", "streetcar",
 		"-preset", "euro",
 		"-pantograph=false",
 		"-tracks=false",
@@ -134,7 +134,7 @@ func TestMeshStreetcarFlagsAndColors(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshstreetcar",
+			"gen", "mesh", "streetcar",
 			"-preset", "vintage",
 			"-color", c,
 			"-out", outColor,
@@ -200,13 +200,13 @@ func TestMeshStreetcarUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshstreetcar"},
-		{"meshstreetcar", "extra.glb", "-out", outPath},
-		{"meshstreetcar", "-out", filepath.Join(dir, "out.obj")},
-		{"meshstreetcar", "-preset", "monorail", "-out", outPath},
-		{"meshstreetcar", "-scale", "0", "-out", outPath},
-		{"meshstreetcar", "-scale", "-2", "-out", outPath},
-		{"meshstreetcar", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "streetcar"},
+		{"gen", "mesh", "streetcar", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "streetcar", "-out", filepath.Join(dir, "out.obj")},
+		{"gen", "mesh", "streetcar", "-preset", "monorail", "-out", outPath},
+		{"gen", "mesh", "streetcar", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "streetcar", "-scale", "-2", "-out", outPath},
+		{"gen", "mesh", "streetcar", "-color", "purple", "-out", outPath},
 	}
 
 	for _, args := range cases {

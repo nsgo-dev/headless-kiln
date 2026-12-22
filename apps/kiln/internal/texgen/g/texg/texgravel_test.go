@@ -18,7 +18,7 @@ func TestTexGravelCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texgravel",
+		"gen", "tex", "gravel",
 		"-width", "96",
 		"-height", "64",
 		"-style", "river",
@@ -42,7 +42,7 @@ func TestTexGravelCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texgravel" || doc.Style != "river" || doc.Mode != "albedo" ||
+	if !doc.OK || doc.Command != "gen" || doc.Style != "river" || doc.Mode != "albedo" ||
 		doc.Width != 96 || doc.Height != 64 || doc.Scale != 10 || doc.Wet != 0.6 || doc.Seed != 23 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -74,7 +74,7 @@ func TestTexGravelCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texgravel",
+		"gen", "tex", "gravel",
 		"-width", "64",
 		"-height", "64",
 		"-style", "scree",
@@ -93,18 +93,18 @@ func TestTexGravelCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texgravel"},
-		{"texgravel", "extra-arg", "-o", outPath},
-		{"texgravel", "-style", "unknown", "-o", outPath},
-		{"texgravel", "-mode", "unknown", "-o", outPath},
-		{"texgravel", "-width", "0", "-o", outPath},
-		{"texgravel", "-width", "8192", "-o", outPath},
-		{"texgravel", "-height", "0", "-o", outPath},
-		{"texgravel", "-height", "8192", "-o", outPath},
-		{"texgravel", "-scale", "1", "-o", outPath},
-		{"texgravel", "-scale", "128", "-o", outPath},
-		{"texgravel", "-wet", "-0.1", "-o", outPath},
-		{"texgravel", "-wet", "1.5", "-o", outPath},
+		{"gen", "tex", "gravel"},
+		{"gen", "tex", "gravel", "extra-arg", "-o", outPath},
+		{"gen", "tex", "gravel", "-style", "unknown", "-o", outPath},
+		{"gen", "tex", "gravel", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "gravel", "-width", "0", "-o", outPath},
+		{"gen", "tex", "gravel", "-width", "8192", "-o", outPath},
+		{"gen", "tex", "gravel", "-height", "0", "-o", outPath},
+		{"gen", "tex", "gravel", "-height", "8192", "-o", outPath},
+		{"gen", "tex", "gravel", "-scale", "1", "-o", outPath},
+		{"gen", "tex", "gravel", "-scale", "128", "-o", outPath},
+		{"gen", "tex", "gravel", "-wet", "-0.1", "-o", outPath},
+		{"gen", "tex", "gravel", "-wet", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

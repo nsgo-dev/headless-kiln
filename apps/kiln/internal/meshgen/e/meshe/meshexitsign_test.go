@@ -21,7 +21,7 @@ func TestMeshExitSignAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshexitsign",
+				"gen", "mesh", "exitsign",
 				"-style", style,
 				"-mount", "ceiling",
 				"-arrow", "both",
@@ -39,7 +39,7 @@ func TestMeshExitSignAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshexitsign" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != style || doc.Mount != "ceiling" || doc.Arrow != "both" ||
 				!doc.Lit || !doc.Lamps ||
 				doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 8 {
@@ -187,7 +187,7 @@ func TestMeshExitSignMountsLampsLitAndMaterials(t *testing.T) {
 	outPath := filepath.Join(dir, "runningman-plain.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshexitsign",
+		"gen", "mesh", "exitsign",
 		"-style", "runningman",
 		"-mount", "wall",
 		"-arrow", "left",
@@ -214,7 +214,7 @@ func TestMeshExitSignDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshexitsign", "-style", "scifi", "-mount", "chain", "-seed", "42", "-out", out,
+			"gen", "mesh", "exitsign", "-style", "scifi", "-mount", "chain", "-seed", "42", "-out", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run %s failed: %s", out, stderr.String())
 		}
@@ -238,15 +238,15 @@ func TestMeshExitSignUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshexitsign"},
-		{"meshexitsign", "extra.glb", "-out", outPath},
-		{"meshexitsign", "-style", "unknown", "-out", outPath},
-		{"meshexitsign", "-mount", "roof", "-out", outPath},
-		{"meshexitsign", "-arrow", "up", "-out", outPath},
-		{"meshexitsign", "-material", "wood", "-out", outPath},
-		{"meshexitsign", "-width", "0", "-out", outPath},
-		{"meshexitsign", "-depth", "-0.1", "-out", outPath},
-		{"meshexitsign", "-height", "0", "-out", outPath},
+		{"gen", "mesh", "exitsign"},
+		{"gen", "mesh", "exitsign", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "exitsign", "-style", "unknown", "-out", outPath},
+		{"gen", "mesh", "exitsign", "-mount", "roof", "-out", outPath},
+		{"gen", "mesh", "exitsign", "-arrow", "up", "-out", outPath},
+		{"gen", "mesh", "exitsign", "-material", "wood", "-out", outPath},
+		{"gen", "mesh", "exitsign", "-width", "0", "-out", outPath},
+		{"gen", "mesh", "exitsign", "-depth", "-0.1", "-out", outPath},
+		{"gen", "mesh", "exitsign", "-height", "0", "-out", outPath},
 	}
 
 	for _, args := range cases {

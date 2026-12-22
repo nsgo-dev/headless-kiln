@@ -156,7 +156,7 @@ func TestMeshDJBoothCLIOperationsAndDeterminism(t *testing.T) {
 	outDiffSeed := filepath.Join(dir, "club_seed99.glb")
 
 	runArgs := func(out string, extra ...string) (int, string, string) {
-		args := append([]string{"meshdjbooth", "-out", out}, extra...)
+		args := append([]string{"gen", "mesh", "djbooth", "-out", out}, extra...)
 		var stdout, stderr bytes.Buffer
 		code := Run(args, nil, &stdout, &stderr)
 		return code, stdout.String(), stderr.String()
@@ -171,7 +171,7 @@ func TestMeshDJBoothCLIOperationsAndDeterminism(t *testing.T) {
 	if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout)
 	}
-	if !doc.OK || doc.Command != "meshdjbooth" || doc.Output != outA ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outA ||
 		doc.Preset != "club" || doc.Color != "neon" || !doc.Lit || !doc.Monitors || !doc.Laptop ||
 		doc.Seed != 11 || doc.Submeshes != 7 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected json result: %+v", doc)
@@ -233,12 +233,12 @@ func TestMeshDJBoothCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshdjbooth"},
-		{"meshdjbooth", "extra.glb", "-out", outPath},
-		{"meshdjbooth", "-preset", "unknown", "-out", outPath},
-		{"meshdjbooth", "-color", "rainbow", "-out", outPath},
-		{"meshdjbooth", "-scale", "0", "-out", outPath},
-		{"meshdjbooth", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "djbooth"},
+		{"gen", "mesh", "djbooth", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "djbooth", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "djbooth", "-color", "rainbow", "-out", outPath},
+		{"gen", "mesh", "djbooth", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "djbooth", "-scale", "-1.5", "-out", outPath},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer

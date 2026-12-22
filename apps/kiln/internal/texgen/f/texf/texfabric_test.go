@@ -15,7 +15,7 @@ func TestTexFabricCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texfabric",
+		"gen", "tex", "fabric",
 		"-width", "96",
 		"-height", "64",
 		"-weave", "tartan",
@@ -35,7 +35,7 @@ func TestTexFabricCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texfabric" || doc.Weave != "tartan" || doc.Preset != "crimson-tartan" ||
+	if !doc.OK || doc.Command != "gen" || doc.Weave != "tartan" || doc.Preset != "crimson-tartan" ||
 		doc.Width != 96 || doc.Height != 64 || doc.Threads != 32 || doc.HeightMap {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -56,7 +56,7 @@ func TestTexFabricCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texfabric",
+		"gen", "tex", "fabric",
 		"-width", "64",
 		"-height", "64",
 		"-weave", "chainmail",
@@ -82,16 +82,16 @@ func TestTexFabricCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texfabric"},
-		{"texfabric", "extra-arg", "-o", outPath},
-		{"texfabric", "-weave", "unknown", "-o", outPath},
-		{"texfabric", "-preset", "unknown", "-o", outPath},
-		{"texfabric", "-width", "8", "-o", outPath},
-		{"texfabric", "-height", "8192", "-o", outPath},
-		{"texfabric", "-threads", "2", "-o", outPath},
-		{"texfabric", "-threads", "512", "-o", outPath},
-		{"texfabric", "-roughness", "-0.1", "-o", outPath},
-		{"texfabric", "-roughness", "1.5", "-o", outPath},
+		{"gen", "tex", "fabric"},
+		{"gen", "tex", "fabric", "extra-arg", "-o", outPath},
+		{"gen", "tex", "fabric", "-weave", "unknown", "-o", outPath},
+		{"gen", "tex", "fabric", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "fabric", "-width", "8", "-o", outPath},
+		{"gen", "tex", "fabric", "-height", "8192", "-o", outPath},
+		{"gen", "tex", "fabric", "-threads", "2", "-o", outPath},
+		{"gen", "tex", "fabric", "-threads", "512", "-o", outPath},
+		{"gen", "tex", "fabric", "-roughness", "-0.1", "-o", outPath},
+		{"gen", "tex", "fabric", "-roughness", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

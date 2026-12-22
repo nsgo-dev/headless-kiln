@@ -161,7 +161,7 @@ func TestMeshGridCLIFromDEM(t *testing.T) {
 		t.Helper()
 		out := filepath.Join(dir, name+".glb")
 		var doc result
-		runKilnJSON(t, &doc, append([]string{"meshgrid", "-o", out, "-heightmap", hm, "-segs-x", "16", "-segs-z", "12"}, extra...)...)
+		runKilnJSON(t, &doc, append([]string{"gen", "mesh", "grid", "-o", out, "-heightmap", hm, "-segs-x", "16", "-segs-z", "12"}, extra...)...)
 		return doc, glbPositions(t, out)
 	}
 
@@ -198,7 +198,7 @@ func TestMeshGridCLIFromDEM(t *testing.T) {
 		t.Fatalf("explicit -width and -height-scale ignored: %+v", over)
 	}
 
-	assertBadHeightmapRes(t, r16, png, "meshgrid", "-o", filepath.Join(dir, "bad.glb"))
+	assertBadHeightmapRes(t, r16, png, "gen", "mesh", "grid", "-o", filepath.Join(dir, "bad.glb"))
 }
 
 // TestShrinkwrapCLIFromDEM: draping onto an .r16 matches the same 16-bit PNG, and an Esri ASCII grid drapes in metres over its own footprint, centred at the origin.
@@ -207,7 +207,7 @@ func TestShrinkwrapCLIFromDEM(t *testing.T) {
 	png, r16, asc := writeDEMFixtures(t, dir)
 	flat := filepath.Join(dir, "flat.glb")
 	var flatDoc struct{ Vertices int }
-	runKilnJSON(t, &flatDoc, "meshgrid", "-o", flat, "-width", "16", "-depth", "12", "-segs-x", "8", "-segs-z", "6")
+	runKilnJSON(t, &flatDoc, "gen", "mesh", "grid", "-o", flat, "-width", "16", "-depth", "12", "-segs-x", "8", "-segs-z", "6")
 
 	type result struct {
 		VerticesWrapped int
@@ -374,7 +374,7 @@ func TestHeightmapCLIRGBTIFFMatchesPNG(t *testing.T) {
 		file string
 	}{
 		{"meshgrid", func(hm, out string) []string {
-			return []string{"meshgrid", "-heightmap", hm, "-segs-x", "15", "-segs-z", "11", "-o", filepath.Join(out, "g.glb")}
+			return []string{"gen", "mesh", "grid", "-heightmap", hm, "-segs-x", "15", "-segs-z", "11", "-o", filepath.Join(out, "g.glb")}
 		}, "g.glb"},
 		{"splat", func(hm, out string) []string { return []string{"splat", "-heightmap", hm, "-out-dir", out} }, "splatmap.png"},
 		{"terrain", func(hm, out string) []string {

@@ -18,7 +18,7 @@ func TestTexCinderBlockCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texcinderblock",
+		"gen", "tex", "cinderblock",
 		"-out", outDir,
 		"-style", "raw",
 		"-size", "64",
@@ -34,7 +34,7 @@ func TestTexCinderBlockCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texcinderblock" ||
+	if !doc.OK || doc.Command != "gen" ||
 		doc.Style != "raw" || doc.Size != 64 || doc.Repeat != 4 ||
 		doc.Wear != 0.4 || doc.Seed != 17 || doc.OutDir != outDir {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -87,7 +87,7 @@ func TestTexCinderBlockCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texcinderblock",
+		"gen", "tex", "cinderblock",
 		"-out", paintedDir,
 		"-style", "painted",
 		"-size", "64",
@@ -162,7 +162,7 @@ func TestTexCinderBlockDeterministicAndSeamless(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"texcinderblock",
+			"gen", "tex", "cinderblock",
 			"-out", tc.out,
 			"-style", "weathered",
 			"-size", "64",
@@ -299,17 +299,17 @@ func TestTexCinderBlockCLIValidation(t *testing.T) {
 	outDir := filepath.Join(dir, "out")
 
 	cases := [][]string{
-		{"texcinderblock"},
-		{"texcinderblock", "extra-arg", "-out", outDir},
-		{"texcinderblock", "-style", "unknown", "-out", outDir},
-		{"texcinderblock", "-size", "8", "-out", outDir},
-		{"texcinderblock", "-size", "8192", "-out", outDir},
-		{"texcinderblock", "-repeat", "0", "-out", outDir},
-		{"texcinderblock", "-repeat", "64", "-out", outDir},
-		{"texcinderblock", "-wear", "-0.1", "-out", outDir},
-		{"texcinderblock", "-wear", "1.5", "-out", outDir},
-		{"texcinderblock", "-tint", "not-hex", "-out", outDir},
-		{"texcinderblock", "-tint", "#12345", "-out", outDir},
+		{"gen", "tex", "cinderblock"},
+		{"gen", "tex", "cinderblock", "extra-arg", "-out", outDir},
+		{"gen", "tex", "cinderblock", "-style", "unknown", "-out", outDir},
+		{"gen", "tex", "cinderblock", "-size", "8", "-out", outDir},
+		{"gen", "tex", "cinderblock", "-size", "8192", "-out", outDir},
+		{"gen", "tex", "cinderblock", "-repeat", "0", "-out", outDir},
+		{"gen", "tex", "cinderblock", "-repeat", "64", "-out", outDir},
+		{"gen", "tex", "cinderblock", "-wear", "-0.1", "-out", outDir},
+		{"gen", "tex", "cinderblock", "-wear", "1.5", "-out", outDir},
+		{"gen", "tex", "cinderblock", "-tint", "not-hex", "-out", outDir},
+		{"gen", "tex", "cinderblock", "-tint", "#12345", "-out", outDir},
 	}
 
 	for _, args := range cases {

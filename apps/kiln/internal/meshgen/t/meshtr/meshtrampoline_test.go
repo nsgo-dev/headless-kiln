@@ -227,7 +227,7 @@ func TestMeshTrampolineCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshtrampoline",
+		"gen", "mesh", "trampoline",
 		"-preset", "backyard",
 		"-radius", "2.1",
 		"-net=true",
@@ -245,7 +245,7 @@ func TestMeshTrampolineCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshtrampoline" || doc.Output != outBackyard ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outBackyard ||
 		doc.Preset != "backyard" || doc.Springs != 40 || doc.PadColor != "yellow" ||
 		!doc.Net || !doc.Ladder || doc.Submeshes != 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -268,7 +268,7 @@ func TestMeshTrampolineCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshtrampoline",
+		"gen", "mesh", "trampoline",
 		"-preset", "water",
 		"-net=false",
 		"-pad-color", "red",
@@ -286,15 +286,15 @@ func TestMeshTrampolineCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshtrampoline"},
-		{"meshtrampoline", "extra.glb", "-out", outPath},
-		{"meshtrampoline", "-preset", "invalid", "-out", outPath},
-		{"meshtrampoline", "-radius", "-1", "-out", outPath},
-		{"meshtrampoline", "-radius", "0.1", "-out", outPath},
-		{"meshtrampoline", "-radius", "20", "-out", outPath},
-		{"meshtrampoline", "-springs", "4", "-out", outPath},
-		{"meshtrampoline", "-springs", "200", "-out", outPath},
-		{"meshtrampoline", "-pad-color", "purple", "-out", outPath},
+		{"gen", "mesh", "trampoline"},
+		{"gen", "mesh", "trampoline", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "trampoline", "-preset", "invalid", "-out", outPath},
+		{"gen", "mesh", "trampoline", "-radius", "-1", "-out", outPath},
+		{"gen", "mesh", "trampoline", "-radius", "0.1", "-out", outPath},
+		{"gen", "mesh", "trampoline", "-radius", "20", "-out", outPath},
+		{"gen", "mesh", "trampoline", "-springs", "4", "-out", outPath},
+		{"gen", "mesh", "trampoline", "-springs", "200", "-out", outPath},
+		{"gen", "mesh", "trampoline", "-pad-color", "purple", "-out", outPath},
 	}
 
 	for _, args := range cases {

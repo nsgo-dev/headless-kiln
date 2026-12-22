@@ -202,7 +202,7 @@ func TestMeshAmmoCrateCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshammocrate",
+		"gen", "mesh", "ammocrate",
 		"-style", "scifi",
 		"-width", "1.05",
 		"-depth", "0.60",
@@ -220,7 +220,7 @@ func TestMeshAmmoCrateCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshammocrate" || doc.Output != outSciFi ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outSciFi ||
 		doc.Style != "scifi" || !doc.Lit || !doc.HasEmissive ||
 		math.Abs(doc.Open-0.75) > 1e-6 || doc.Submeshes != 8 ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 {
@@ -244,7 +244,7 @@ func TestMeshAmmoCrateCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshammocrate",
+		"gen", "mesh", "ammocrate",
 		"-style", "tactical",
 		"-open", "0.40",
 		"-lit=false",
@@ -264,14 +264,14 @@ func TestMeshAmmoCrateCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshammocrate"},
-		{"meshammocrate", "extra.glb", "-o", outPath},
-		{"meshammocrate", "-style", "unknown", "-o", outPath},
-		{"meshammocrate", "-width", "-1", "-o", outPath},
-		{"meshammocrate", "-depth", "0.01", "-o", outPath},
-		{"meshammocrate", "-height", "999", "-o", outPath},
-		{"meshammocrate", "-open", "-0.1", "-o", outPath},
-		{"meshammocrate", "-open", "1.5", "-o", outPath},
+		{"gen", "mesh", "ammocrate"},
+		{"gen", "mesh", "ammocrate", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "ammocrate", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "ammocrate", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "ammocrate", "-depth", "0.01", "-o", outPath},
+		{"gen", "mesh", "ammocrate", "-height", "999", "-o", outPath},
+		{"gen", "mesh", "ammocrate", "-open", "-0.1", "-o", outPath},
+		{"gen", "mesh", "ammocrate", "-open", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

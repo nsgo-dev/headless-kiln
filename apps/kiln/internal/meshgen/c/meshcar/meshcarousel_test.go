@@ -18,7 +18,7 @@ func TestMeshCarouselCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshcarousel",
+		"gen", "mesh", "carousel",
 		"-preset", "victorian",
 		"-radius", "4.5",
 		"-height", "5.8",
@@ -43,7 +43,7 @@ func TestMeshCarouselCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshcarousel" || doc.Output != outVictorian ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outVictorian ||
 		doc.Preset != "victorian" || doc.Mounts != 10 || doc.Rings != 2 ||
 		doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -69,7 +69,7 @@ func TestMeshCarouselCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshcarousel",
+		"gen", "mesh", "carousel",
 		"-preset", "steampunk",
 		"-o", outSteampunk,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -85,15 +85,15 @@ func TestMeshCarouselCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcarousel"},
-		{"meshcarousel", "extra.glb", "-o", outPath},
-		{"meshcarousel", "-preset", "ferris", "-o", outPath},
-		{"meshcarousel", "-radius", "0.2", "-o", outPath},
-		{"meshcarousel", "-height", "0", "-o", outPath},
-		{"meshcarousel", "-mounts", "1", "-o", outPath},
-		{"meshcarousel", "-rings", "4", "-o", outPath},
-		{"meshcarousel", "-roof-pitch", "0.01", "-o", outPath},
-		{"meshcarousel", "-segments", "8", "-o", outPath},
+		{"gen", "mesh", "carousel"},
+		{"gen", "mesh", "carousel", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "carousel", "-preset", "ferris", "-o", outPath},
+		{"gen", "mesh", "carousel", "-radius", "0.2", "-o", outPath},
+		{"gen", "mesh", "carousel", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "carousel", "-mounts", "1", "-o", outPath},
+		{"gen", "mesh", "carousel", "-rings", "4", "-o", outPath},
+		{"gen", "mesh", "carousel", "-roof-pitch", "0.01", "-o", outPath},
+		{"gen", "mesh", "carousel", "-segments", "8", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -105,7 +105,7 @@ func TestMeshCarouselCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshcarousel", "-canopy-a", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "carousel", "-canopy-a", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad canopy-a: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

@@ -29,7 +29,7 @@ func TestMeshRuneAltarStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshrunealtar",
+				"gen", "mesh", "runealtar",
 				"-style", tc.name,
 				"-json",
 				"-o", outPath,
@@ -42,7 +42,7 @@ func TestMeshRuneAltarStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshrunealtar" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Pillars != tc.defaultPillars ||
 				doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < tc.minMaterials {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
@@ -120,7 +120,7 @@ func TestMeshRuneAltarFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshrunealtar",
+			"gen", "mesh", "runealtar",
 			"-style", "obsidian",
 			"-width", "3.0",
 			"-depth", "2.8",
@@ -181,16 +181,16 @@ func TestMeshRuneAltarUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshrunealtar"},
-		{"meshrunealtar", "extra.glb", "-o", outPath},
-		{"meshrunealtar", "-style", "unknown", "-o", outPath},
-		{"meshrunealtar", "-width", "0", "-o", outPath},
-		{"meshrunealtar", "-width", "-2", "-o", outPath},
-		{"meshrunealtar", "-depth", "0", "-o", outPath},
-		{"meshrunealtar", "-height", "-1", "-o", outPath},
-		{"meshrunealtar", "-pillars", "1", "-o", outPath},
-		{"meshrunealtar", "-pillars", "9", "-o", outPath},
-		{"meshrunealtar", "-glow", "-0.5", "-o", outPath},
+		{"gen", "mesh", "runealtar"},
+		{"gen", "mesh", "runealtar", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "runealtar", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "runealtar", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "runealtar", "-width", "-2", "-o", outPath},
+		{"gen", "mesh", "runealtar", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "runealtar", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "runealtar", "-pillars", "1", "-o", outPath},
+		{"gen", "mesh", "runealtar", "-pillars", "9", "-o", outPath},
+		{"gen", "mesh", "runealtar", "-glow", "-0.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

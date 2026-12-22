@@ -21,7 +21,7 @@ func TestMeshBookbinderyAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshbookbindery",
+				"gen", "mesh", "bookbindery",
 				"-style", style,
 				"-books", "6",
 				"-press", "0.75",
@@ -37,7 +37,7 @@ func TestMeshBookbinderyAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", style, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshbookbindery" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != style || doc.Books != 6 || math.Abs(doc.Press-0.75) > 1e-6 || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", style, doc)
 			}
@@ -204,7 +204,7 @@ func TestMeshBookbinderyDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshbookbindery",
+			"gen", "mesh", "bookbindery",
 			"-style", "workshop",
 			"-width", "1.4",
 			"-depth", "0.8",
@@ -240,16 +240,16 @@ func TestMeshBookbinderyCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshbookbindery"},
-		{"meshbookbindery", "extra.glb", "-o", outPath},
-		{"meshbookbindery", "-style", "unknown", "-o", outPath},
-		{"meshbookbindery", "-width", "0.1", "-o", outPath},
-		{"meshbookbindery", "-depth", "9.0", "-o", outPath},
-		{"meshbookbindery", "-height", "0", "-o", outPath},
-		{"meshbookbindery", "-books", "0", "-o", outPath},
-		{"meshbookbindery", "-books", "100", "-o", outPath},
-		{"meshbookbindery", "-press", "-0.1", "-o", outPath},
-		{"meshbookbindery", "-press", "1.5", "-o", outPath},
+		{"gen", "mesh", "bookbindery"},
+		{"gen", "mesh", "bookbindery", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "bookbindery", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "bookbindery", "-width", "0.1", "-o", outPath},
+		{"gen", "mesh", "bookbindery", "-depth", "9.0", "-o", outPath},
+		{"gen", "mesh", "bookbindery", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "bookbindery", "-books", "0", "-o", outPath},
+		{"gen", "mesh", "bookbindery", "-books", "100", "-o", outPath},
+		{"gen", "mesh", "bookbindery", "-press", "-0.1", "-o", outPath},
+		{"gen", "mesh", "bookbindery", "-press", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

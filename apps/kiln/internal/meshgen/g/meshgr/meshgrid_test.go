@@ -45,7 +45,7 @@ func TestMeshGridCLI(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshgrid",
+		"gen", "mesh", "grid",
 		"-o", outPath,
 		"-width", "12",
 		"-depth", "8",
@@ -83,7 +83,7 @@ func TestMeshGridCLI(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshgrid" {
+	if !doc.OK || doc.Command != "gen" {
 		t.Fatalf("unexpected header: %+v", doc)
 	}
 	if !doc.UsedHeightmap {
@@ -120,7 +120,7 @@ func TestMeshGridCLITextAndFlat(t *testing.T) {
 	outPath := filepath.Join(dir, "floor.glb")
 
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"meshgrid", "-o", outPath, "-segs-x", "4", "-segs-z", "4"}, nil, &stdout, &stderr)
+	code := Run([]string{"gen", "mesh", "grid", "-o", outPath, "-segs-x", "4", "-segs-z", "4"}, nil, &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("Run exit %d, stderr=%s", code, stderr.String())
 	}
@@ -141,13 +141,13 @@ func TestMeshGridCLIErrors(t *testing.T) {
 		args []string
 		want int
 	}{
-		{"missing -o", []string{"meshgrid"}, ExitUsage},
-		{"extra positional arg", []string{"meshgrid", "-o", outPath, "extra.glb"}, ExitUsage},
-		{"zero width", []string{"meshgrid", "-o", outPath, "-width", "0"}, ExitUsage},
-		{"bad segs-x", []string{"meshgrid", "-o", outPath, "-segs-x", "999"}, ExitUsage},
-		{"negative skirt", []string{"meshgrid", "-o", outPath, "-skirt", "-1"}, ExitUsage},
-		{"bad color", []string{"meshgrid", "-o", outPath, "-color", "zzzz"}, ExitFailed},
-		{"missing heightmap", []string{"meshgrid", "-o", outPath, "-heightmap", filepath.Join(dir, "missing.png")}, ExitFailed},
+		{"missing -o", []string{"gen", "mesh", "grid"}, ExitUsage},
+		{"extra positional arg", []string{"gen", "mesh", "grid", "-o", outPath, "extra.glb"}, ExitUsage},
+		{"zero width", []string{"gen", "mesh", "grid", "-o", outPath, "-width", "0"}, ExitUsage},
+		{"bad segs-x", []string{"gen", "mesh", "grid", "-o", outPath, "-segs-x", "999"}, ExitUsage},
+		{"negative skirt", []string{"gen", "mesh", "grid", "-o", outPath, "-skirt", "-1"}, ExitUsage},
+		{"bad color", []string{"gen", "mesh", "grid", "-o", outPath, "-color", "zzzz"}, ExitFailed},
+		{"missing heightmap", []string{"gen", "mesh", "grid", "-o", outPath, "-heightmap", filepath.Join(dir, "missing.png")}, ExitFailed},
 	}
 
 	for _, tc := range cases {

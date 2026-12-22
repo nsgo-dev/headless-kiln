@@ -28,7 +28,7 @@ func TestMeshLighthousePropStylesAndValidity(t *testing.T) {
 			out := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshlighthouseprop",
+				"gen", "mesh", "lighthouseprop",
 				"-style", tc.name,
 				"-height", "24",
 				"-base-radius", "3.4",
@@ -45,7 +45,7 @@ func TestMeshLighthousePropStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshlighthouseprop" || doc.Output != out || doc.Style != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != out || doc.Style != tc.name {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if !doc.Lit || !doc.HasEmissive {
@@ -134,7 +134,7 @@ func TestMeshLighthousePropDeterminismAndVariations(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshlighthouseprop",
+			"gen", "mesh", "lighthouseprop",
 			"-style", "coastal",
 			"-height", "26",
 			"-base-radius", "3.6",
@@ -208,14 +208,14 @@ func TestMeshLighthousePropUsageErrors(t *testing.T) {
 	out := filepath.Join(dir, "bad.glb")
 
 	mlghtCases := [][]string{
-		{"meshlighthouseprop"},
-		{"meshlighthouseprop", "-out", out, "extra"},
-		{"meshlighthouseprop", "-out", out, "-style", "pagoda"},
-		{"meshlighthouseprop", "-out", out, "-material", "marble"},
-		{"meshlighthouseprop", "-out", out, "-height", "2.0"},
-		{"meshlighthouseprop", "-out", out, "-height", "120.0"},
-		{"meshlighthouseprop", "-out", out, "-base-radius", "0.5"},
-		{"meshlighthouseprop", "-out", out, "-base-radius", "20.0"},
+		{"gen", "mesh", "lighthouseprop"},
+		{"gen", "mesh", "lighthouseprop", "-out", out, "extra"},
+		{"gen", "mesh", "lighthouseprop", "-out", out, "-style", "pagoda"},
+		{"gen", "mesh", "lighthouseprop", "-out", out, "-material", "marble"},
+		{"gen", "mesh", "lighthouseprop", "-out", out, "-height", "2.0"},
+		{"gen", "mesh", "lighthouseprop", "-out", out, "-height", "120.0"},
+		{"gen", "mesh", "lighthouseprop", "-out", out, "-base-radius", "0.5"},
+		{"gen", "mesh", "lighthouseprop", "-out", out, "-base-radius", "20.0"},
 	}
 
 	for _, args := range mlghtCases {

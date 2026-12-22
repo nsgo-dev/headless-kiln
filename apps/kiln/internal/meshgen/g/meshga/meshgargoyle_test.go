@@ -21,7 +21,7 @@ func TestMeshGargoyleAllPresetsAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, preset+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshgargoyle",
+				"gen", "mesh", "gargoyle",
 				"-preset", preset,
 				"-out", outPath,
 				"-json",
@@ -34,7 +34,7 @@ func TestMeshGargoyleAllPresetsAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshgargoyle" || doc.Output != outPath || doc.Preset != preset {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Preset != preset {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 3 || doc.Bytes <= 0 {
@@ -131,7 +131,7 @@ func TestMeshGargoyleFlagsFinishesAndDeterminism(t *testing.T) {
 		outPath := filepath.Join(dir, "finish-"+finish+".glb")
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshgargoyle",
+			"gen", "mesh", "gargoyle",
 			"-preset", "perched",
 			"-finish", finish,
 			"-out", outPath,
@@ -157,7 +157,7 @@ func TestMeshGargoyleFlagsFinishesAndDeterminism(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	if code := Run([]string{
-		"meshgargoyle", "-preset", "winged", "-wingspan", "0.7", "-scale", "1.0", "-json", "-out", narrowOut,
+		"gen", "mesh", "gargoyle", "-preset", "winged", "-wingspan", "0.7", "-scale", "1.0", "-json", "-out", narrowOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("narrow winged exit %d: %s", code, stderr.String())
 	}
@@ -169,7 +169,7 @@ func TestMeshGargoyleFlagsFinishesAndDeterminism(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshgargoyle", "-preset", "winged", "-wingspan", "1.6", "-scale", "2.0", "-glow", "-moss", "-seed", "42", "-json", "-out", wideOut,
+		"gen", "mesh", "gargoyle", "-preset", "winged", "-wingspan", "1.6", "-scale", "2.0", "-glow", "-moss", "-seed", "42", "-json", "-out", wideOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("wide winged exit %d: %s", code, stderr.String())
 	}
@@ -193,7 +193,7 @@ func TestMeshGargoyleFlagsFinishesAndDeterminism(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshgargoyle", "-preset", "awakened", "-wingspan", "1.25", "-moss", "-seed", "99", "-out", p,
+			"gen", "mesh", "gargoyle", "-preset", "awakened", "-wingspan", "1.25", "-moss", "-seed", "99", "-out", p,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("determinism run %s failed: %s", p, stderr.String())
 		}
@@ -219,15 +219,15 @@ func TestMeshGargoyleCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshgargoyle"},
-		{"meshgargoyle", "extra.glb", "-out", outPath},
-		{"meshgargoyle", "-out", filepath.Join(dir, "bad.obj")},
-		{"meshgargoyle", "-preset", "dragon", "-out", outPath},
-		{"meshgargoyle", "-finish", "marble", "-out", outPath},
-		{"meshgargoyle", "-scale", "0", "-out", outPath},
-		{"meshgargoyle", "-scale", "25", "-out", outPath},
-		{"meshgargoyle", "-wingspan", "0.2", "-out", outPath},
-		{"meshgargoyle", "-wingspan", "2.5", "-out", outPath},
+		{"gen", "mesh", "gargoyle"},
+		{"gen", "mesh", "gargoyle", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "gargoyle", "-out", filepath.Join(dir, "bad.obj")},
+		{"gen", "mesh", "gargoyle", "-preset", "dragon", "-out", outPath},
+		{"gen", "mesh", "gargoyle", "-finish", "marble", "-out", outPath},
+		{"gen", "mesh", "gargoyle", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "gargoyle", "-scale", "25", "-out", outPath},
+		{"gen", "mesh", "gargoyle", "-wingspan", "0.2", "-out", outPath},
+		{"gen", "mesh", "gargoyle", "-wingspan", "2.5", "-out", outPath},
 	}
 
 	for _, args := range cases {

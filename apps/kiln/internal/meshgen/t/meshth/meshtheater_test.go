@@ -18,7 +18,7 @@ func TestMeshTheaterCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshtheater",
+		"gen", "mesh", "theater",
 		"-preset", "opera",
 		"-length", "24",
 		"-width", "18",
@@ -43,7 +43,7 @@ func TestMeshTheaterCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshtheater" || doc.Output != outOpera ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outOpera ||
 		doc.Preset != "opera" || doc.Tiers != 3 || doc.Columns != 6 ||
 		doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -69,7 +69,7 @@ func TestMeshTheaterCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshtheater",
+		"gen", "mesh", "theater",
 		"-preset", "concert",
 		"-tiers", "4",
 		"-o", outConcert,
@@ -86,20 +86,20 @@ func TestMeshTheaterCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshtheater"},
-		{"meshtheater", "extra.glb", "-o", outPath},
-		{"meshtheater", "-preset", "unknown", "-o", outPath},
-		{"meshtheater", "-length", "0", "-o", outPath},
-		{"meshtheater", "-width", "-2", "-o", outPath},
-		{"meshtheater", "-height", "0", "-o", outPath},
-		{"meshtheater", "-tiers", "0", "-o", outPath},
-		{"meshtheater", "-tiers", "7", "-o", outPath},
-		{"meshtheater", "-columns", "1", "-o", outPath},
-		{"meshtheater", "-columns", "17", "-o", outPath},
-		{"meshtheater", "-curtain-open", "-0.1", "-o", outPath},
-		{"meshtheater", "-curtain-open", "1.5", "-o", outPath},
-		{"meshtheater", "-segments", "7", "-o", outPath},
-		{"meshtheater", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "theater"},
+		{"gen", "mesh", "theater", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "theater", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "theater", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "theater", "-width", "-2", "-o", outPath},
+		{"gen", "mesh", "theater", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "theater", "-tiers", "0", "-o", outPath},
+		{"gen", "mesh", "theater", "-tiers", "7", "-o", outPath},
+		{"gen", "mesh", "theater", "-columns", "1", "-o", outPath},
+		{"gen", "mesh", "theater", "-columns", "17", "-o", outPath},
+		{"gen", "mesh", "theater", "-curtain-open", "-0.1", "-o", outPath},
+		{"gen", "mesh", "theater", "-curtain-open", "1.5", "-o", outPath},
+		{"gen", "mesh", "theater", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "theater", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -110,7 +110,7 @@ func TestMeshTheaterCLIUsageErrors(t *testing.T) {
 	}
 
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshtheater", "-stone-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "theater", "-stone-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad stone-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

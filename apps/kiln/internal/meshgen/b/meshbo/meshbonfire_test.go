@@ -30,7 +30,7 @@ func TestMeshBonfireAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshbonfire",
+				"gen", "mesh", "bonfire",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -44,7 +44,7 @@ func TestMeshBonfireAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshbonfire" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Lit || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -174,7 +174,7 @@ func TestMeshBonfireDeterminismAndSeeds(t *testing.T) {
 		{outC, "202"},
 	} {
 		var stdout, stderr bytes.Buffer
-		code := Run([]string{"meshbonfire", "-style", "souls", "-seed", tc.seed, "-o", tc.out}, nil, &stdout, &stderr)
+		code := Run([]string{"gen", "mesh", "bonfire", "-style", "souls", "-seed", tc.seed, "-o", tc.out}, nil, &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("run seed %s failed (%d): %s", tc.seed, code, stderr.String())
 		}
@@ -212,12 +212,12 @@ func TestMeshBonfireUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"meshbonfire"}},
-		{"bad_style", []string{"meshbonfire", "-o", out, "-style", "volcano"}},
-		{"bad_width", []string{"meshbonfire", "-o", out, "-width", "0.1"}},
-		{"bad_depth", []string{"meshbonfire", "-o", out, "-depth", "99"}},
-		{"bad_height", []string{"meshbonfire", "-o", out, "-height", "-1"}},
-		{"extra_arg", []string{"meshbonfire", "-o", out, "extra"}},
+		{"missing_out", []string{"gen", "mesh", "bonfire"}},
+		{"bad_style", []string{"gen", "mesh", "bonfire", "-o", out, "-style", "volcano"}},
+		{"bad_width", []string{"gen", "mesh", "bonfire", "-o", out, "-width", "0.1"}},
+		{"bad_depth", []string{"gen", "mesh", "bonfire", "-o", out, "-depth", "99"}},
+		{"bad_height", []string{"gen", "mesh", "bonfire", "-o", out, "-height", "-1"}},
+		{"extra_arg", []string{"gen", "mesh", "bonfire", "-o", out, "extra"}},
 	}
 
 	for _, tc := range cases {

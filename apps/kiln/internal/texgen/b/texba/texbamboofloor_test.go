@@ -21,7 +21,7 @@ func TestTexBambooFloorCLIJSONAndAllStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "bamboo_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texbamboofloor",
+				"gen", "tex", "bamboofloor",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -58,7 +58,7 @@ func TestTexBambooFloorCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texbamboofloor" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Size != 64 || doc.Style != style || doc.Repeat != 4 || doc.Seed != 101 || doc.Tint != "default" {
@@ -238,7 +238,7 @@ func TestTexBambooFloorOutputPathModesAndTextOutput(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texbamboofloor",
+		"gen", "tex", "bamboofloor",
 		"-out", outDir,
 		"-style", "parquet",
 		"-size", "32",
@@ -262,7 +262,7 @@ func TestTexBambooFloorOutputPathModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texbamboofloor",
+		"gen", "tex", "bamboofloor",
 		"-out", pngPath,
 		"-size", "32",
 		"-repeat", "4",
@@ -284,17 +284,17 @@ func TestTexBambooFloorCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"texbamboofloor", "-json"}, ExitUsage},
-		{"positional-arg", []string{"texbamboofloor", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"texbamboofloor", "-out", out, "-style", "marble", "-json"}, ExitUsage},
-		{"small-size", []string{"texbamboofloor", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"texbamboofloor", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"small-repeat", []string{"texbamboofloor", "-out", out, "-repeat", "1", "-json"}, ExitUsage},
-		{"large-repeat", []string{"texbamboofloor", "-out", out, "-repeat", "64", "-json"}, ExitUsage},
-		{"negative-wear", []string{"texbamboofloor", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"texbamboofloor", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
-		{"bad-tint", []string{"texbamboofloor", "-out", out, "-tint", "chartreuse-ish", "-json"}, ExitUsage},
-		{"bad-hex-tint", []string{"texbamboofloor", "-out", out, "-tint", "#zzzzzz", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "bamboofloor", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "bamboofloor", "-out", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "bamboofloor", "-out", out, "-style", "marble", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "bamboofloor", "-out", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "bamboofloor", "-out", out, "-size", "8192", "-json"}, ExitUsage},
+		{"small-repeat", []string{"gen", "tex", "bamboofloor", "-out", out, "-repeat", "1", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "bamboofloor", "-out", out, "-repeat", "64", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "bamboofloor", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "bamboofloor", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "bamboofloor", "-out", out, "-tint", "chartreuse-ish", "-json"}, ExitUsage},
+		{"bad-hex-tint", []string{"gen", "tex", "bamboofloor", "-out", out, "-tint", "#zzzzzz", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -312,7 +312,7 @@ func TestTexBambooFloorCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texbamboofloor" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

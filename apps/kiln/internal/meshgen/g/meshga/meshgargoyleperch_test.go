@@ -202,7 +202,7 @@ func TestMeshGargoylePerchCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshgargoyleperch",
+		"gen", "mesh", "gargoyleperch",
 		"-style", "horned",
 		"-wings", "0.85",
 		"-lit=1",
@@ -217,7 +217,7 @@ func TestMeshGargoylePerchCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshgargoyleperch" || doc.Output != outHorned ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outHorned ||
 		doc.Style != "horned" || math.Abs(doc.Wings-0.85) > 1e-6 || !doc.Lit || doc.Seed != 19 ||
 		doc.Submeshes < 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected json result: %+v", doc)
@@ -243,7 +243,7 @@ func TestMeshGargoylePerchCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshgargoyleperch",
+		"gen", "mesh", "gargoyleperch",
 		"-style", "mossy",
 		"-wings", "0.40",
 		"-lit=0",
@@ -264,14 +264,14 @@ func TestMeshGargoylePerchCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{name: "missing_o", args: []string{"meshgargoyleperch"}},
-		{name: "bad_style", args: []string{"meshgargoyleperch", "-o", outPath, "-style", "unknown"}},
-		{name: "neg_width", args: []string{"meshgargoyleperch", "-o", outPath, "-width", "-1"}},
-		{name: "neg_depth", args: []string{"meshgargoyleperch", "-o", outPath, "-depth", "-0.5"}},
-		{name: "neg_height", args: []string{"meshgargoyleperch", "-o", outPath, "-height", "-2"}},
-		{name: "wings_neg", args: []string{"meshgargoyleperch", "-o", outPath, "-wings", "-0.1"}},
-		{name: "wings_gt1", args: []string{"meshgargoyleperch", "-o", outPath, "-wings", "1.2"}},
-		{name: "extra_pos", args: []string{"meshgargoyleperch", "-o", outPath, "extra"}},
+		{name: "missing_o", args: []string{"gen", "mesh", "gargoyleperch"}},
+		{name: "bad_style", args: []string{"gen", "mesh", "gargoyleperch", "-o", outPath, "-style", "unknown"}},
+		{name: "neg_width", args: []string{"gen", "mesh", "gargoyleperch", "-o", outPath, "-width", "-1"}},
+		{name: "neg_depth", args: []string{"gen", "mesh", "gargoyleperch", "-o", outPath, "-depth", "-0.5"}},
+		{name: "neg_height", args: []string{"gen", "mesh", "gargoyleperch", "-o", outPath, "-height", "-2"}},
+		{name: "wings_neg", args: []string{"gen", "mesh", "gargoyleperch", "-o", outPath, "-wings", "-0.1"}},
+		{name: "wings_gt1", args: []string{"gen", "mesh", "gargoyleperch", "-o", outPath, "-wings", "1.2"}},
+		{name: "extra_pos", args: []string{"gen", "mesh", "gargoyleperch", "-o", outPath, "extra"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

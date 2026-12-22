@@ -199,7 +199,7 @@ func TestMeshCampChairCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshcampchair",
+		"gen", "mesh", "campchair",
 		"-style", "adirondack",
 		"-mug=true",
 		"-seed", "7",
@@ -213,7 +213,7 @@ func TestMeshCampChairCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshcampchair" || doc.Output != outPath ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 		doc.Style != "adirondack" || doc.Folded || !doc.Mug ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 4 {
 		t.Fatalf("unexpected json doc: %+v", doc)
@@ -236,7 +236,7 @@ func TestMeshCampChairCLIOperations(t *testing.T) {
 	stderr.Reset()
 	outFolded := filepath.Join(dir, "folding_stowed.glb")
 	if code := Run([]string{
-		"meshcampchair",
+		"gen", "mesh", "campchair",
 		"-style", "folding",
 		"-folded",
 		"-o", outFolded,
@@ -256,12 +256,12 @@ func TestMeshCampChairCLIValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing output", []string{"meshcampchair"}},
-		{"positional arg", []string{"meshcampchair", "-o", outPath, "extra"}},
-		{"bad style", []string{"meshcampchair", "-style", "beanbag", "-o", outPath}},
-		{"width out of range", []string{"meshcampchair", "-width", "0.05", "-o", outPath}},
-		{"depth out of range", []string{"meshcampchair", "-depth", "9.0", "-o", outPath}},
-		{"height out of range", []string{"meshcampchair", "-height", "0.1", "-o", outPath}},
+		{"missing output", []string{"gen", "mesh", "campchair"}},
+		{"positional arg", []string{"gen", "mesh", "campchair", "-o", outPath, "extra"}},
+		{"bad style", []string{"gen", "mesh", "campchair", "-style", "beanbag", "-o", outPath}},
+		{"width out of range", []string{"gen", "mesh", "campchair", "-width", "0.05", "-o", outPath}},
+		{"depth out of range", []string{"gen", "mesh", "campchair", "-depth", "9.0", "-o", outPath}},
+		{"height out of range", []string{"gen", "mesh", "campchair", "-height", "0.1", "-o", outPath}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

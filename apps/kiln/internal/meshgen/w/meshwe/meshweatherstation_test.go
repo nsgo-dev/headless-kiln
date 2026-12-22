@@ -28,7 +28,7 @@ func TestMeshWeatherStationAllStylesJSON(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshweatherstation",
+				"gen", "mesh", "weatherstation",
 				"-o", outPath,
 				"-style", tc.name,
 				"-heading", "45",
@@ -43,7 +43,7 @@ func TestMeshWeatherStationAllStylesJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshweatherstation" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != tc.name {
@@ -137,7 +137,7 @@ func TestMeshWeatherStationDimensionsBeaconAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshweatherstation", "-o", out, "-style", "planetary",
+			"gen", "mesh", "weatherstation", "-o", out, "-style", "planetary",
 			"-width", "2.4", "-depth", "2.2", "-height", "4.0",
 			"-heading", "75", "-seed", "42",
 		}, nil, &stdout, &stderr); code != ExitOK {
@@ -208,12 +208,12 @@ func TestMeshWeatherStationCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_o", []string{"meshweatherstation"}},
-		{"extra_arg", []string{"meshweatherstation", "-o", outPath, "extra"}},
-		{"bad_style", []string{"meshweatherstation", "-o", outPath, "-style", "radar"}},
-		{"bad_width_neg", []string{"meshweatherstation", "-o", outPath, "-width", "-1"}},
-		{"bad_depth_tiny", []string{"meshweatherstation", "-o", outPath, "-depth", "0.05"}},
-		{"bad_height_huge", []string{"meshweatherstation", "-o", outPath, "-height", "100"}},
+		{"missing_o", []string{"gen", "mesh", "weatherstation"}},
+		{"extra_arg", []string{"gen", "mesh", "weatherstation", "-o", outPath, "extra"}},
+		{"bad_style", []string{"gen", "mesh", "weatherstation", "-o", outPath, "-style", "radar"}},
+		{"bad_width_neg", []string{"gen", "mesh", "weatherstation", "-o", outPath, "-width", "-1"}},
+		{"bad_depth_tiny", []string{"gen", "mesh", "weatherstation", "-o", outPath, "-depth", "0.05"}},
+		{"bad_height_huge", []string{"gen", "mesh", "weatherstation", "-o", outPath, "-height", "100"}},
 	}
 
 	for _, tc := range cases {

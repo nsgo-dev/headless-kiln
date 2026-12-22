@@ -30,7 +30,7 @@ func TestMeshRaisedBedAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshraisedbed",
+				"gen", "mesh", "raisedbed",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -44,7 +44,7 @@ func TestMeshRaisedBedAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshraisedbed" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Plants || doc.Seed != 42 {
 				t.Fatalf("unexpected doc header for %s: %+v", tc.name, doc)
 			}
@@ -165,7 +165,7 @@ func TestMeshRaisedBedPlantsToggleAndDimensions(t *testing.T) {
 	outPath := filepath.Join(dir, "wide-cedar.glb")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshraisedbed",
+		"gen", "mesh", "raisedbed",
 		"-style", "cedar",
 		"-width", "3.6",
 		"-depth", "1.6",
@@ -218,7 +218,7 @@ func TestMeshRaisedBedDeterminism(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshraisedbed",
+			"gen", "mesh", "raisedbed",
 			"-style", "corrugated",
 			"-width", "2.4",
 			"-depth", "1.2",
@@ -255,15 +255,15 @@ func TestMeshRaisedBedCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshraisedbed"},
-		{"meshraisedbed", "extra.glb", "-o", outPath},
-		{"meshraisedbed", "-style", "brick", "-o", outPath},
-		{"meshraisedbed", "-width", "0.2", "-o", outPath},
-		{"meshraisedbed", "-width", "12", "-o", outPath},
-		{"meshraisedbed", "-depth", "0.1", "-o", outPath},
-		{"meshraisedbed", "-depth", "9", "-o", outPath},
-		{"meshraisedbed", "-height", "0.05", "-o", outPath},
-		{"meshraisedbed", "-height", "3.0", "-o", outPath},
+		{"gen", "mesh", "raisedbed"},
+		{"gen", "mesh", "raisedbed", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "raisedbed", "-style", "brick", "-o", outPath},
+		{"gen", "mesh", "raisedbed", "-width", "0.2", "-o", outPath},
+		{"gen", "mesh", "raisedbed", "-width", "12", "-o", outPath},
+		{"gen", "mesh", "raisedbed", "-depth", "0.1", "-o", outPath},
+		{"gen", "mesh", "raisedbed", "-depth", "9", "-o", outPath},
+		{"gen", "mesh", "raisedbed", "-height", "0.05", "-o", outPath},
+		{"gen", "mesh", "raisedbed", "-height", "3.0", "-o", outPath},
 	}
 
 	for _, args := range cases {

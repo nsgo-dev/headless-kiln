@@ -206,7 +206,7 @@ func TestMeshGarbageTruckCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshgarbagetruck",
+		"gen", "mesh", "garbagetruck",
 		"-style", "sideloader",
 		"-width", "2.55",
 		"-depth", "8.90",
@@ -224,7 +224,7 @@ func TestMeshGarbageTruckCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshgarbagetruck" || doc.Output != outSide ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outSide ||
 		doc.Style != "sideloader" || doc.Width != 2.55 || doc.Depth != 8.90 || doc.Height != 3.30 ||
 		!doc.Active || !doc.Lit || !doc.HasEmissive || doc.Seed != 7 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -247,7 +247,7 @@ func TestMeshGarbageTruckCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshgarbagetruck",
+		"gen", "mesh", "garbagetruck",
 		"-o", outRear,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("meshgarbagetruck rearloader exit %d, stderr=%s", code, stderr.String())
@@ -262,12 +262,12 @@ func TestMeshGarbageTruckCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshgarbagetruck"},
-		{"meshgarbagetruck", "extra.glb", "-o", outPath},
-		{"meshgarbagetruck", "-style", "compactor", "-o", outPath},
-		{"meshgarbagetruck", "-width", "-1", "-o", outPath},
-		{"meshgarbagetruck", "-depth", "-0.5", "-o", outPath},
-		{"meshgarbagetruck", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "garbagetruck"},
+		{"gen", "mesh", "garbagetruck", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "garbagetruck", "-style", "compactor", "-o", outPath},
+		{"gen", "mesh", "garbagetruck", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "garbagetruck", "-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "garbagetruck", "-height", "-2", "-o", outPath},
 	}
 
 	for _, args := range cases {

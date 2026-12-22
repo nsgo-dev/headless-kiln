@@ -18,7 +18,7 @@ func TestMeshSolarCLIOperations(t *testing.T) {
 	// JSON tracker run with custom panels, tilt, yaw, and colors.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshsolar",
+		"gen", "mesh", "solar",
 		"-style", "tracker",
 		"-panels", "4",
 		"-tilt", "42.5",
@@ -36,7 +36,7 @@ func TestMeshSolarCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshsolar" || doc.Output != outTracker ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outTracker ||
 		doc.Style != "tracker" || doc.Panels != 4 || doc.Tilt != 42.5 || doc.Yaw != -35 ||
 		doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -59,7 +59,7 @@ func TestMeshSolarCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshsolar",
+		"gen", "mesh", "solar",
 		"-o", outArray,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("meshsolar array exit %d, stderr=%s", code, stderr.String())
@@ -76,7 +76,7 @@ func TestMeshSolarCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshsolar",
+			"gen", "mesh", "solar",
 			"-style", st,
 			"-panels", "2",
 			"-tilt", "25",
@@ -103,15 +103,15 @@ func TestMeshSolarCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -o", []string{"meshsolar"}},
-		{"extra positional arg", []string{"meshsolar", "-o", out, "extra"}},
-		{"bad style", []string{"meshsolar", "-style", "nuclear", "-o", out}},
-		{"panels too low", []string{"meshsolar", "-panels", "0", "-o", out}},
-		{"panels too high", []string{"meshsolar", "-panels", "9", "-o", out}},
-		{"tilt negative", []string{"meshsolar", "-tilt", "-1", "-o", out}},
-		{"tilt too high", []string{"meshsolar", "-tilt", "90", "-o", out}},
-		{"yaw out of range", []string{"meshsolar", "-yaw", "220", "-o", out}},
-		{"bad cell color", []string{"meshsolar", "-cell-color", "nothex", "-o", out}},
+		{"missing -o", []string{"gen", "mesh", "solar"}},
+		{"extra positional arg", []string{"gen", "mesh", "solar", "-o", out, "extra"}},
+		{"bad style", []string{"gen", "mesh", "solar", "-style", "nuclear", "-o", out}},
+		{"panels too low", []string{"gen", "mesh", "solar", "-panels", "0", "-o", out}},
+		{"panels too high", []string{"gen", "mesh", "solar", "-panels", "9", "-o", out}},
+		{"tilt negative", []string{"gen", "mesh", "solar", "-tilt", "-1", "-o", out}},
+		{"tilt too high", []string{"gen", "mesh", "solar", "-tilt", "90", "-o", out}},
+		{"yaw out of range", []string{"gen", "mesh", "solar", "-yaw", "220", "-o", out}},
+		{"bad cell color", []string{"gen", "mesh", "solar", "-cell-color", "nothex", "-o", out}},
 	}
 
 	for _, tc := range cases {

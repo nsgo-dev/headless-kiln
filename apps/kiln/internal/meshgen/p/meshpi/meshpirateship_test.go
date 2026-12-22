@@ -21,7 +21,7 @@ func TestMeshPirateShipAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshpirateship",
+				"gen", "mesh", "pirateship",
 				"-style", style,
 				"-seed", "42",
 				"-json",
@@ -35,7 +35,7 @@ func TestMeshPirateShipAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshpirateship" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != style || !doc.Sails || !doc.Lit ||
 				doc.Submeshes != 8 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 				t.Fatalf("unexpected doc for %s: %+v", style, doc)
@@ -119,7 +119,7 @@ func TestMeshPirateShipFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshpirateship",
+			"gen", "mesh", "pirateship",
 			"-style", "galleon",
 			"-width", "7.50",
 			"-depth", "25.00",
@@ -194,18 +194,18 @@ func TestMeshPirateShipCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshpirateship"},
-		{"meshpirateship", "extra.glb", "-o", outPath},
-		{"meshpirateship", "-style", "unknown", "-o", outPath},
-		{"meshpirateship", "-width", "-1", "-o", outPath},
-		{"meshpirateship", "-width", "1.0", "-o", outPath},
-		{"meshpirateship", "-width", "25.0", "-o", outPath},
-		{"meshpirateship", "-depth", "-5", "-o", outPath},
-		{"meshpirateship", "-depth", "4.0", "-o", outPath},
-		{"meshpirateship", "-depth", "80.0", "-o", outPath},
-		{"meshpirateship", "-height", "-2", "-o", outPath},
-		{"meshpirateship", "-height", "2.0", "-o", outPath},
-		{"meshpirateship", "-height", "60.0", "-o", outPath},
+		{"gen", "mesh", "pirateship"},
+		{"gen", "mesh", "pirateship", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "pirateship", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "pirateship", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "pirateship", "-width", "1.0", "-o", outPath},
+		{"gen", "mesh", "pirateship", "-width", "25.0", "-o", outPath},
+		{"gen", "mesh", "pirateship", "-depth", "-5", "-o", outPath},
+		{"gen", "mesh", "pirateship", "-depth", "4.0", "-o", outPath},
+		{"gen", "mesh", "pirateship", "-depth", "80.0", "-o", outPath},
+		{"gen", "mesh", "pirateship", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "pirateship", "-height", "2.0", "-o", outPath},
+		{"gen", "mesh", "pirateship", "-height", "60.0", "-o", outPath},
 	}
 
 	for _, args := range cases {

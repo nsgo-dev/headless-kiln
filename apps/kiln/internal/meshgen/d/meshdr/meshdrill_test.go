@@ -19,7 +19,7 @@ func TestMeshDrillCLIOperations(t *testing.T) {
 	// JSON run for TBM preset.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshdrill",
+		"gen", "mesh", "drill",
 		"-preset", "tbm",
 		"-radius", "3.0",
 		"-length", "12.0",
@@ -42,7 +42,7 @@ func TestMeshDrillCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshdrill" || doc.Output != outTBM ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outTBM ||
 		doc.Preset != "tbm" || doc.Flutes != 6 || doc.Segments != 24 ||
 		doc.Submeshes != 5 || !doc.HasEmissive || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -68,7 +68,7 @@ func TestMeshDrillCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshdrill",
+		"gen", "mesh", "drill",
 		"-preset", "handheld",
 		"-flutes", "2",
 		"-bit-twist", "4.0",
@@ -86,18 +86,18 @@ func TestMeshDrillCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshdrill"},
-		{"meshdrill", "extra.glb", "-o", outPath},
-		{"meshdrill", "-preset", "unknown", "-o", outPath},
-		{"meshdrill", "-radius", "-1", "-o", outPath},
-		{"meshdrill", "-length", "-1", "-o", outPath},
-		{"meshdrill", "-height", "-1", "-o", outPath},
-		{"meshdrill", "-flutes", "1", "-o", outPath},
-		{"meshdrill", "-flutes", "13", "-o", outPath},
-		{"meshdrill", "-bit-twist", "0.1", "-o", outPath},
-		{"meshdrill", "-bit-twist", "9.0", "-o", outPath},
-		{"meshdrill", "-segments", "7", "-o", outPath},
-		{"meshdrill", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "drill"},
+		{"gen", "mesh", "drill", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "drill", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "drill", "-radius", "-1", "-o", outPath},
+		{"gen", "mesh", "drill", "-length", "-1", "-o", outPath},
+		{"gen", "mesh", "drill", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "drill", "-flutes", "1", "-o", outPath},
+		{"gen", "mesh", "drill", "-flutes", "13", "-o", outPath},
+		{"gen", "mesh", "drill", "-bit-twist", "0.1", "-o", outPath},
+		{"gen", "mesh", "drill", "-bit-twist", "9.0", "-o", outPath},
+		{"gen", "mesh", "drill", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "drill", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -109,7 +109,7 @@ func TestMeshDrillCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshdrill", "-paint-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "drill", "-paint-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad paint-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

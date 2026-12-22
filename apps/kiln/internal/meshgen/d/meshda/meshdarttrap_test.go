@@ -21,7 +21,7 @@ func TestMeshDartTrapAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, st+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshdarttrap",
+				"gen", "mesh", "darttrap",
 				"-style", st,
 				"-width", "1.8",
 				"-depth", "1.4",
@@ -38,7 +38,7 @@ func TestMeshDartTrapAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", st, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshdarttrap" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != st || !doc.Trigger || !doc.Armed || !doc.Glow || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", st, doc)
 			}
@@ -175,7 +175,7 @@ func TestMeshDartTrapFlagsAndDimensions(t *testing.T) {
 	outPath := filepath.Join(dir, "arrow_custom.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshdarttrap",
+		"gen", "mesh", "darttrap",
 		"-style", "arrow",
 		"-width", "2.4",
 		"-depth", "1.8",
@@ -203,7 +203,7 @@ func TestMeshDartTrapDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshdarttrap",
+			"gen", "mesh", "darttrap",
 			"-style", "saw",
 			"-width", "2.0",
 			"-depth", "1.6",
@@ -233,15 +233,15 @@ func TestMeshDartTrapCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshdarttrap"},
-		{"meshdarttrap", "extra.glb", "-o", outPath},
-		{"meshdarttrap", "-style", "spike", "-o", outPath},
-		{"meshdarttrap", "-width", "0.2", "-o", outPath},
-		{"meshdarttrap", "-width", "10", "-o", outPath},
-		{"meshdarttrap", "-depth", "0.1", "-o", outPath},
-		{"meshdarttrap", "-depth", "9", "-o", outPath},
-		{"meshdarttrap", "-height", "0.3", "-o", outPath},
-		{"meshdarttrap", "-height", "9", "-o", outPath},
+		{"gen", "mesh", "darttrap"},
+		{"gen", "mesh", "darttrap", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "darttrap", "-style", "spike", "-o", outPath},
+		{"gen", "mesh", "darttrap", "-width", "0.2", "-o", outPath},
+		{"gen", "mesh", "darttrap", "-width", "10", "-o", outPath},
+		{"gen", "mesh", "darttrap", "-depth", "0.1", "-o", outPath},
+		{"gen", "mesh", "darttrap", "-depth", "9", "-o", outPath},
+		{"gen", "mesh", "darttrap", "-height", "0.3", "-o", outPath},
+		{"gen", "mesh", "darttrap", "-height", "9", "-o", outPath},
 	}
 
 	for _, args := range cases {

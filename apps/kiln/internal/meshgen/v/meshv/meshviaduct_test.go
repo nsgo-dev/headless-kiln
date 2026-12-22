@@ -19,7 +19,7 @@ func TestMeshViaductCLIOperations(t *testing.T) {
 	// JSON run for curved Victorian masonry railway viaduct.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshviaduct",
+		"gen", "mesh", "viaduct",
 		"-preset", "railway",
 		"-spans", "3",
 		"-span-length", "14",
@@ -43,7 +43,7 @@ func TestMeshViaductCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshviaduct" || doc.Output != outRailway ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outRailway ||
 		doc.Preset != "railway" || doc.Spans != 3 || doc.Segments != 16 ||
 		doc.Submeshes != 4 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -69,7 +69,7 @@ func TestMeshViaductCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshviaduct",
+		"gen", "mesh", "viaduct",
 		"-preset", "maglev",
 		"-spans", "2",
 		"-curve-angle", "-25",
@@ -87,18 +87,18 @@ func TestMeshViaductCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshviaduct"},
-		{"meshviaduct", "extra.glb", "-o", outPath},
-		{"meshviaduct", "-preset", "unknown", "-o", outPath},
-		{"meshviaduct", "-spans", "0", "-o", outPath},
-		{"meshviaduct", "-spans", "13", "-o", outPath},
-		{"meshviaduct", "-span-length", "0", "-o", outPath},
-		{"meshviaduct", "-height", "-5", "-o", outPath},
-		{"meshviaduct", "-deck-width", "0", "-o", outPath},
-		{"meshviaduct", "-curve-angle", "130", "-o", outPath},
-		{"meshviaduct", "-damage", "1.5", "-o", outPath},
-		{"meshviaduct", "-segments", "5", "-o", outPath},
-		{"meshviaduct", "-segments", "49", "-o", outPath},
+		{"gen", "mesh", "viaduct"},
+		{"gen", "mesh", "viaduct", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "viaduct", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "viaduct", "-spans", "0", "-o", outPath},
+		{"gen", "mesh", "viaduct", "-spans", "13", "-o", outPath},
+		{"gen", "mesh", "viaduct", "-span-length", "0", "-o", outPath},
+		{"gen", "mesh", "viaduct", "-height", "-5", "-o", outPath},
+		{"gen", "mesh", "viaduct", "-deck-width", "0", "-o", outPath},
+		{"gen", "mesh", "viaduct", "-curve-angle", "130", "-o", outPath},
+		{"gen", "mesh", "viaduct", "-damage", "1.5", "-o", outPath},
+		{"gen", "mesh", "viaduct", "-segments", "5", "-o", outPath},
+		{"gen", "mesh", "viaduct", "-segments", "49", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -110,7 +110,7 @@ func TestMeshViaductCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshviaduct", "-stone-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "viaduct", "-stone-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad stone-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

@@ -20,7 +20,7 @@ func TestTexDamagedPlasterCLIAllStylesAndMaps(t *testing.T) {
 			outDir := filepath.Join(t.TempDir(), style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texdamagedplaster",
+				"gen", "tex", "damagedplaster",
 				"-out", outDir,
 				"-style", style,
 				"-size", "64",
@@ -57,7 +57,7 @@ func TestTexDamagedPlasterCLIAllStylesAndMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texdamagedplaster" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Style != style || doc.Size != 64 || doc.Repeat != 4 || doc.Tint != "natural" || doc.Seed != 101 {
@@ -133,7 +133,7 @@ func TestTexDamagedPlasterFilePrefixTintAndTextOutput(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texdamagedplaster",
+		"gen", "tex", "damagedplaster",
 		"-out", outPNG,
 		"-style", "stucco",
 		"-size", "48",
@@ -210,7 +210,7 @@ func TestTexDamagedPlasterDeterminismAndSeedVariation(t *testing.T) {
 	runOnce := func(outDir string, seed string) map[string][]byte {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"texdamagedplaster",
+			"gen", "tex", "damagedplaster",
 			"-out", outDir,
 			"-style", "lath",
 			"-size", "48",
@@ -331,17 +331,17 @@ func TestTexDamagedPlasterCLIValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing-out", []string{"texdamagedplaster", "-json"}},
-		{"positional-arg", []string{"texdamagedplaster", "-out", outDir, "extra", "-json"}},
-		{"bad-style", []string{"texdamagedplaster", "-out", outDir, "-style", "concrete", "-json"}},
-		{"bad-tint", []string{"texdamagedplaster", "-out", outDir, "-tint", "magenta", "-json"}},
-		{"bad-hex-tint", []string{"texdamagedplaster", "-out", outDir, "-tint", "#zzzzzz", "-json"}},
-		{"size-too-small", []string{"texdamagedplaster", "-out", outDir, "-size", "8", "-json"}},
-		{"size-too-large", []string{"texdamagedplaster", "-out", outDir, "-size", "4096", "-json"}},
-		{"repeat-too-small", []string{"texdamagedplaster", "-out", outDir, "-repeat", "0", "-json"}},
-		{"repeat-too-large", []string{"texdamagedplaster", "-out", outDir, "-repeat", "64", "-json"}},
-		{"wear-negative", []string{"texdamagedplaster", "-out", outDir, "-wear", "-0.1", "-json"}},
-		{"wear-over-one", []string{"texdamagedplaster", "-out", outDir, "-wear", "1.5", "-json"}},
+		{"missing-out", []string{"gen", "tex", "damagedplaster", "-json"}},
+		{"positional-arg", []string{"gen", "tex", "damagedplaster", "-out", outDir, "extra", "-json"}},
+		{"bad-style", []string{"gen", "tex", "damagedplaster", "-out", outDir, "-style", "concrete", "-json"}},
+		{"bad-tint", []string{"gen", "tex", "damagedplaster", "-out", outDir, "-tint", "magenta", "-json"}},
+		{"bad-hex-tint", []string{"gen", "tex", "damagedplaster", "-out", outDir, "-tint", "#zzzzzz", "-json"}},
+		{"size-too-small", []string{"gen", "tex", "damagedplaster", "-out", outDir, "-size", "8", "-json"}},
+		{"size-too-large", []string{"gen", "tex", "damagedplaster", "-out", outDir, "-size", "4096", "-json"}},
+		{"repeat-too-small", []string{"gen", "tex", "damagedplaster", "-out", outDir, "-repeat", "0", "-json"}},
+		{"repeat-too-large", []string{"gen", "tex", "damagedplaster", "-out", outDir, "-repeat", "64", "-json"}},
+		{"wear-negative", []string{"gen", "tex", "damagedplaster", "-out", outDir, "-wear", "-0.1", "-json"}},
+		{"wear-over-one", []string{"gen", "tex", "damagedplaster", "-out", outDir, "-wear", "1.5", "-json"}},
 	}
 
 	for _, tc := range cases {
@@ -359,7 +359,7 @@ func TestTexDamagedPlasterCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texdamagedplaster" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

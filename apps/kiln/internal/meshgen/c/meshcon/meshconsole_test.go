@@ -19,7 +19,7 @@ func TestMeshConsoleCLIOperations(t *testing.T) {
 	// JSON run for starship bridge console.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshconsole",
+		"gen", "mesh", "console",
 		"-preset", "bridge",
 		"-width", "2.10",
 		"-depth", "0.95",
@@ -44,7 +44,7 @@ func TestMeshConsoleCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshconsole" || doc.Output != outBridge ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outBridge ||
 		doc.Preset != "bridge" || doc.Screens != 3 || doc.Buttons != 36 || doc.Faders != 4 ||
 		doc.Segments != 20 || doc.Submeshes != 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -70,7 +70,7 @@ func TestMeshConsoleCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshconsole",
+		"gen", "mesh", "console",
 		"-preset", "retro",
 		"-screens", "1",
 		"-buttons", "40",
@@ -88,20 +88,20 @@ func TestMeshConsoleCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshconsole"},
-		{"meshconsole", "extra.glb", "-o", outPath},
-		{"meshconsole", "-preset", "unknown", "-o", outPath},
-		{"meshconsole", "-width", "0", "-o", outPath},
-		{"meshconsole", "-depth", "-0.5", "-o", outPath},
-		{"meshconsole", "-height", "0", "-o", outPath},
-		{"meshconsole", "-screens", "-1", "-o", outPath},
-		{"meshconsole", "-screens", "7", "-o", outPath},
-		{"meshconsole", "-buttons", "-1", "-o", outPath},
-		{"meshconsole", "-buttons", "97", "-o", outPath},
-		{"meshconsole", "-faders", "-1", "-o", outPath},
-		{"meshconsole", "-faders", "33", "-o", outPath},
-		{"meshconsole", "-segments", "7", "-o", outPath},
-		{"meshconsole", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "console"},
+		{"gen", "mesh", "console", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "console", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "console", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "console", "-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "console", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "console", "-screens", "-1", "-o", outPath},
+		{"gen", "mesh", "console", "-screens", "7", "-o", outPath},
+		{"gen", "mesh", "console", "-buttons", "-1", "-o", outPath},
+		{"gen", "mesh", "console", "-buttons", "97", "-o", outPath},
+		{"gen", "mesh", "console", "-faders", "-1", "-o", outPath},
+		{"gen", "mesh", "console", "-faders", "33", "-o", outPath},
+		{"gen", "mesh", "console", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "console", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -113,7 +113,7 @@ func TestMeshConsoleCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshconsole", "-chassis-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "console", "-chassis-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad chassis-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

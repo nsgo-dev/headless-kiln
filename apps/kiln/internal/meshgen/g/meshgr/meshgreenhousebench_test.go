@@ -31,7 +31,7 @@ func TestMeshGreenhouseBenchAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshgreenhousebench",
+				"gen", "mesh", "greenhousebench",
 				"-style", tc.name,
 				"-pots", "6",
 				"-seed", "42",
@@ -46,7 +46,7 @@ func TestMeshGreenhouseBenchAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshgreenhousebench" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Pots != 6 || doc.Lit || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -211,7 +211,7 @@ func TestMeshGreenhouseBenchDeterministicOutput(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshgreenhousebench",
+			"gen", "mesh", "greenhousebench",
 			"-style", "victorian",
 			"-width", "1.8",
 			"-depth", "0.75",
@@ -248,15 +248,15 @@ func TestMeshGreenhouseBenchCLIValidationErrors(t *testing.T) {
 		args    []string
 		wantSub string
 	}{
-		{"missing output", []string{"meshgreenhousebench"}, "-o"},
-		{"positional arg", []string{"meshgreenhousebench", "-o", outPath, "extra"}, "positional"},
-		{"bad style", []string{"meshgreenhousebench", "-o", outPath, "-style", "tropical"}, "-style"},
-		{"width too small", []string{"meshgreenhousebench", "-o", outPath, "-width", "0.2"}, "-width"},
-		{"width too large", []string{"meshgreenhousebench", "-o", outPath, "-width", "9.0"}, "-width"},
-		{"depth too small", []string{"meshgreenhousebench", "-o", outPath, "-depth", "0.1"}, "-depth"},
-		{"height too small", []string{"meshgreenhousebench", "-o", outPath, "-height", "0.2"}, "-height"},
-		{"pots negative", []string{"meshgreenhousebench", "-o", outPath, "-pots", "-1"}, "-pots"},
-		{"pots too large", []string{"meshgreenhousebench", "-o", outPath, "-pots", "99"}, "-pots"},
+		{"missing output", []string{"gen", "mesh", "greenhousebench"}, "-o"},
+		{"positional arg", []string{"gen", "mesh", "greenhousebench", "-o", outPath, "extra"}, "positional"},
+		{"bad style", []string{"gen", "mesh", "greenhousebench", "-o", outPath, "-style", "tropical"}, "-style"},
+		{"width too small", []string{"gen", "mesh", "greenhousebench", "-o", outPath, "-width", "0.2"}, "-width"},
+		{"width too large", []string{"gen", "mesh", "greenhousebench", "-o", outPath, "-width", "9.0"}, "-width"},
+		{"depth too small", []string{"gen", "mesh", "greenhousebench", "-o", outPath, "-depth", "0.1"}, "-depth"},
+		{"height too small", []string{"gen", "mesh", "greenhousebench", "-o", outPath, "-height", "0.2"}, "-height"},
+		{"pots negative", []string{"gen", "mesh", "greenhousebench", "-o", outPath, "-pots", "-1"}, "-pots"},
+		{"pots too large", []string{"gen", "mesh", "greenhousebench", "-o", outPath, "-pots", "99"}, "-pots"},
 	}
 
 	for _, tc := range cases {

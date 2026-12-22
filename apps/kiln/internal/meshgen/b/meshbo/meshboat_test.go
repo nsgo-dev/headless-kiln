@@ -18,7 +18,7 @@ func TestMeshBoatCLIJSON(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshboat",
+		"gen", "mesh", "boat",
 		"-o", outPath,
 		"-style", "rowboat",
 		"-length", "4.0",
@@ -56,7 +56,7 @@ func TestMeshBoatCLIJSON(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshboat" || doc.Style != "rowboat" {
+	if !doc.OK || doc.Command != "gen" || doc.Style != "rowboat" {
 		t.Fatalf("unexpected header: %+v", doc)
 	}
 	if !doc.Oars || !doc.Sail || doc.Seed != 7 {
@@ -88,7 +88,7 @@ func TestMeshBoatCLILongboatDefaultSail(t *testing.T) {
 	outNoSail := filepath.Join(dir, "longboat_nosail.glb")
 
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"meshboat", "-o", outDefault, "-style", "longboat", "-json"}, nil, &stdout, &stderr)
+	code := Run([]string{"gen", "mesh", "boat", "-o", outDefault, "-style", "longboat", "-json"}, nil, &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("longboat default exit %d, stderr=%s", code, stderr.String())
 	}
@@ -105,7 +105,7 @@ func TestMeshBoatCLILongboatDefaultSail(t *testing.T) {
 
 	stdout.Reset()
 	stderr.Reset()
-	code = Run([]string{"meshboat", "-o", outNoSail, "-style", "longboat", "-sail=false", "-json"}, nil, &stdout, &stderr)
+	code = Run([]string{"gen", "mesh", "boat", "-o", outNoSail, "-style", "longboat", "-sail=false", "-json"}, nil, &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("longboat -sail=false exit %d, stderr=%s", code, stderr.String())
 	}
@@ -126,7 +126,7 @@ func TestMeshBoatCLITextAndOtherStyles(t *testing.T) {
 	for _, style := range []string{"canoe", "raft", "skiff"} {
 		outPath := filepath.Join(dir, style+".glb")
 		var stdout, stderr bytes.Buffer
-		code := Run([]string{"meshboat", "-o", outPath, "-style", style, "-oars=false"}, nil, &stdout, &stderr)
+		code := Run([]string{"gen", "mesh", "boat", "-o", outPath, "-style", style, "-oars=false"}, nil, &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("%s exit %d, stderr=%s", style, code, stderr.String())
 		}
@@ -143,11 +143,11 @@ func TestMeshBoatCLIUsageErrors(t *testing.T) {
 	dir := t.TempDir()
 	outPath := filepath.Join(dir, "err.glb")
 	cases := [][]string{
-		{"meshboat"},
-		{"meshboat", "-o", outPath, "extra"},
-		{"meshboat", "-o", outPath, "-length", "0"},
-		{"meshboat", "-o", outPath, "-beam", "-1"},
-		{"meshboat", "-o", outPath, "-style", "submarine"},
+		{"gen", "mesh", "boat"},
+		{"gen", "mesh", "boat", "-o", outPath, "extra"},
+		{"gen", "mesh", "boat", "-o", outPath, "-length", "0"},
+		{"gen", "mesh", "boat", "-o", outPath, "-beam", "-1"},
+		{"gen", "mesh", "boat", "-o", outPath, "-style", "submarine"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer

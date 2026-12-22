@@ -28,7 +28,7 @@ func TestMeshHouseboatAllStylesJSON(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshhouseboat",
+				"gen", "mesh", "houseboat",
 				"-o", outPath,
 				"-style", tc.name,
 				"-width", "4.8",
@@ -64,7 +64,7 @@ func TestMeshHouseboatAllStylesJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshhouseboat" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != tc.name || !doc.Lit {
@@ -275,7 +275,7 @@ func TestMeshHouseboatUsageErrorsAndPlainText(t *testing.T) {
 	goodOut := filepath.Join(dir, "plain.glb")
 
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"meshhouseboat", "-o", goodOut, "-style", "bayou", "-lit=false"}, nil, &stdout, &stderr)
+	code := Run([]string{"gen", "mesh", "houseboat", "-o", goodOut, "-style", "bayou", "-lit=false"}, nil, &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("plain run exit %d, stderr=%s", code, stderr.String())
 	}
@@ -284,15 +284,15 @@ func TestMeshHouseboatUsageErrorsAndPlainText(t *testing.T) {
 	}
 
 	badCases := [][]string{
-		{"meshhouseboat"},
-		{"meshhouseboat", "-o", goodOut, "extra"},
-		{"meshhouseboat", "-o", goodOut, "-style", "invalid"},
-		{"meshhouseboat", "-o", goodOut, "-width", "1.0"},
-		{"meshhouseboat", "-o", goodOut, "-width", "25"},
-		{"meshhouseboat", "-o", goodOut, "-depth", "2.0"},
-		{"meshhouseboat", "-o", goodOut, "-depth", "50"},
-		{"meshhouseboat", "-o", goodOut, "-height", "1.0"},
-		{"meshhouseboat", "-o", goodOut, "-height", "15"},
+		{"gen", "mesh", "houseboat"},
+		{"gen", "mesh", "houseboat", "-o", goodOut, "extra"},
+		{"gen", "mesh", "houseboat", "-o", goodOut, "-style", "invalid"},
+		{"gen", "mesh", "houseboat", "-o", goodOut, "-width", "1.0"},
+		{"gen", "mesh", "houseboat", "-o", goodOut, "-width", "25"},
+		{"gen", "mesh", "houseboat", "-o", goodOut, "-depth", "2.0"},
+		{"gen", "mesh", "houseboat", "-o", goodOut, "-depth", "50"},
+		{"gen", "mesh", "houseboat", "-o", goodOut, "-height", "1.0"},
+		{"gen", "mesh", "houseboat", "-o", goodOut, "-height", "15"},
 	}
 	for _, args := range badCases {
 		stdout.Reset()

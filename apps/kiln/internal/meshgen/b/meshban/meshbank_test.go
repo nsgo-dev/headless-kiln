@@ -19,7 +19,7 @@ func TestMeshBankCLIOperations(t *testing.T) {
 	// JSON run for neoclassical grand bank.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshbank",
+		"gen", "mesh", "bank",
 		"-preset", "classical",
 		"-width", "16",
 		"-depth", "12",
@@ -43,7 +43,7 @@ func TestMeshBankCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshbank" || doc.Output != outClassical ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outClassical ||
 		doc.Preset != "classical" || doc.Columns != 6 || doc.Steps != 5 ||
 		doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -69,7 +69,7 @@ func TestMeshBankCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshbank",
+		"gen", "mesh", "bank",
 		"-preset", "vault",
 		"-vault-open", "0.75",
 		"-o", outVault,
@@ -86,20 +86,20 @@ func TestMeshBankCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshbank"},
-		{"meshbank", "extra.glb", "-o", outPath},
-		{"meshbank", "-preset", "unknown", "-o", outPath},
-		{"meshbank", "-width", "0", "-o", outPath},
-		{"meshbank", "-depth", "-1", "-o", outPath},
-		{"meshbank", "-height", "0", "-o", outPath},
-		{"meshbank", "-columns", "1", "-o", outPath},
-		{"meshbank", "-columns", "17", "-o", outPath},
-		{"meshbank", "-steps", "0", "-o", outPath},
-		{"meshbank", "-steps", "13", "-o", outPath},
-		{"meshbank", "-vault-open", "-0.1", "-o", outPath},
-		{"meshbank", "-vault-open", "1.5", "-o", outPath},
-		{"meshbank", "-segments", "7", "-o", outPath},
-		{"meshbank", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "bank"},
+		{"gen", "mesh", "bank", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "bank", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "bank", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "bank", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "bank", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "bank", "-columns", "1", "-o", outPath},
+		{"gen", "mesh", "bank", "-columns", "17", "-o", outPath},
+		{"gen", "mesh", "bank", "-steps", "0", "-o", outPath},
+		{"gen", "mesh", "bank", "-steps", "13", "-o", outPath},
+		{"gen", "mesh", "bank", "-vault-open", "-0.1", "-o", outPath},
+		{"gen", "mesh", "bank", "-vault-open", "1.5", "-o", outPath},
+		{"gen", "mesh", "bank", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "bank", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -111,7 +111,7 @@ func TestMeshBankCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshbank", "-stone-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "bank", "-stone-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad stone-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

@@ -18,7 +18,7 @@ func TestMeshPolicestationCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshpolicestation",
+		"gen", "mesh", "policestation",
 		"-preset", "precinct",
 		"-width", "18.0",
 		"-depth", "12.0",
@@ -43,7 +43,7 @@ func TestMeshPolicestationCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshpolicestation" || doc.Output != outPrecinct ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outPrecinct ||
 		doc.Preset != "precinct" || doc.Stories != 3 || doc.Bollards != 8 || doc.Segments != 20 ||
 		doc.Submeshes != 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -69,7 +69,7 @@ func TestMeshPolicestationCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshpolicestation",
+		"gen", "mesh", "policestation",
 		"-preset", "koban",
 		"-bollards", "2",
 		"-o", outKoban,
@@ -86,19 +86,19 @@ func TestMeshPolicestationCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshpolicestation"},
-		{"meshpolicestation", "extra.glb", "-o", outPath},
-		{"meshpolicestation", "-preset", "unknown", "-o", outPath},
-		{"meshpolicestation", "-width", "-1", "-o", outPath},
-		{"meshpolicestation", "-depth", "-2", "-o", outPath},
-		{"meshpolicestation", "-height", "-3", "-o", outPath},
-		{"meshpolicestation", "-stories", "-1", "-o", outPath},
-		{"meshpolicestation", "-stories", "13", "-o", outPath},
-		{"meshpolicestation", "-antenna-height", "-1", "-o", outPath},
-		{"meshpolicestation", "-bollards", "-1", "-o", outPath},
-		{"meshpolicestation", "-bollards", "25", "-o", outPath},
-		{"meshpolicestation", "-segments", "7", "-o", outPath},
-		{"meshpolicestation", "-segments", "49", "-o", outPath},
+		{"gen", "mesh", "policestation"},
+		{"gen", "mesh", "policestation", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "policestation", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "policestation", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "policestation", "-depth", "-2", "-o", outPath},
+		{"gen", "mesh", "policestation", "-height", "-3", "-o", outPath},
+		{"gen", "mesh", "policestation", "-stories", "-1", "-o", outPath},
+		{"gen", "mesh", "policestation", "-stories", "13", "-o", outPath},
+		{"gen", "mesh", "policestation", "-antenna-height", "-1", "-o", outPath},
+		{"gen", "mesh", "policestation", "-bollards", "-1", "-o", outPath},
+		{"gen", "mesh", "policestation", "-bollards", "25", "-o", outPath},
+		{"gen", "mesh", "policestation", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "policestation", "-segments", "49", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -110,7 +110,7 @@ func TestMeshPolicestationCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshpolicestation", "-blue-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "policestation", "-blue-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad blue-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

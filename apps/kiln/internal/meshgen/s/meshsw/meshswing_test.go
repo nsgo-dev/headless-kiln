@@ -20,7 +20,7 @@ func TestMeshSwingCLIAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshswing",
+				"gen", "mesh", "swing",
 				"-style", style,
 				"-width", "3.6",
 				"-height", "2.5",
@@ -39,7 +39,7 @@ func TestMeshSwingCLIAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {
 				t.Fatalf("unmarshal JSON stdout: %v\nraw: %s", err, stdout.String())
 			}
-			if !res.OK || res.Command != "meshswing" || res.Style != style {
+			if !res.OK || res.Command != "gen" || res.Style != style {
 				t.Fatalf("unexpected JSON result: %+v", res)
 			}
 			if res.Output != outPath || res.Vertices <= 0 || res.Triangles <= 0 || res.Submeshes != 3 {
@@ -63,7 +63,7 @@ func TestMeshSwingCLIHumanOutput(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"meshswing",
+		"gen", "mesh", "swing",
 		"-style", "park",
 		"-seats", "2",
 		"-o", outPath,
@@ -84,16 +84,16 @@ func TestMeshSwingCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing o", []string{"meshswing", "-style", "park"}},
-		{"positional arg", []string{"meshswing", "extra", "-o", outPath}},
-		{"bad style", []string{"meshswing", "-style", "trampoline", "-o", outPath}},
-		{"non-positive width", []string{"meshswing", "-width", "0", "-o", outPath}},
-		{"non-positive height", []string{"meshswing", "-height", "-2", "-o", outPath}},
-		{"seats too high", []string{"meshswing", "-seats", "5", "-o", outPath}},
-		{"seats too low", []string{"meshswing", "-seats", "0", "-o", outPath}},
-		{"angle out of range", []string{"meshswing", "-swing-angle", "50", "-o", outPath}},
-		{"bad frame color", []string{"meshswing", "-frame-color", "blue", "-o", outPath}},
-		{"bad seat color", []string{"meshswing", "-seat-color", "#123", "-o", outPath}},
+		{"missing o", []string{"gen", "mesh", "swing", "-style", "park"}},
+		{"positional arg", []string{"gen", "mesh", "swing", "extra", "-o", outPath}},
+		{"bad style", []string{"gen", "mesh", "swing", "-style", "trampoline", "-o", outPath}},
+		{"non-positive width", []string{"gen", "mesh", "swing", "-width", "0", "-o", outPath}},
+		{"non-positive height", []string{"gen", "mesh", "swing", "-height", "-2", "-o", outPath}},
+		{"seats too high", []string{"gen", "mesh", "swing", "-seats", "5", "-o", outPath}},
+		{"seats too low", []string{"gen", "mesh", "swing", "-seats", "0", "-o", outPath}},
+		{"angle out of range", []string{"gen", "mesh", "swing", "-swing-angle", "50", "-o", outPath}},
+		{"bad frame color", []string{"gen", "mesh", "swing", "-frame-color", "blue", "-o", outPath}},
+		{"bad seat color", []string{"gen", "mesh", "swing", "-seat-color", "#123", "-o", outPath}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

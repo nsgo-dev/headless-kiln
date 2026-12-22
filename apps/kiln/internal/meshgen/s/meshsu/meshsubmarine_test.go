@@ -17,7 +17,7 @@ func TestMeshSubmarineCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshsubmarine",
+		"gen", "mesh", "submarine",
 		"-style", "research",
 		"-length", "6.2",
 		"-lit",
@@ -34,7 +34,7 @@ func TestMeshSubmarineCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshsubmarine" || doc.Output != outResearch ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outResearch ||
 		doc.Style != "research" || doc.Length != 6.2 || !doc.Lit ||
 		doc.Submeshes != 4 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -57,7 +57,7 @@ func TestMeshSubmarineCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshsubmarine",
+		"gen", "mesh", "submarine",
 		"-style", "naval",
 		"-lit=false",
 		"-o", outNaval,
@@ -77,10 +77,10 @@ func TestMeshSubmarineCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "sub.glb")
 
 	cases := [][]string{
-		{"meshsubmarine"},
-		{"meshsubmarine", "extra.glb", "-o", outPath},
-		{"meshsubmarine", "-style", "unknown", "-o", outPath},
-		{"meshsubmarine", "-length", "-5", "-o", outPath},
+		{"gen", "mesh", "submarine"},
+		{"gen", "mesh", "submarine", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "submarine", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "submarine", "-length", "-5", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -92,7 +92,7 @@ func TestMeshSubmarineCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshsubmarine", "-glass-color", "not-hex", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "submarine", "-glass-color", "not-hex", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

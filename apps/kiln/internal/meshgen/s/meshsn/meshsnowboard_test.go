@@ -31,7 +31,7 @@ func TestMeshSnowboardPresetsAndValidity(t *testing.T) {
 			out := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshsnowboard",
+				"gen", "mesh", "snowboard",
 				"-preset", tc.name,
 				"-theme", "alpine",
 				"-stance", "duck",
@@ -47,7 +47,7 @@ func TestMeshSnowboardPresetsAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshsnowboard" || doc.Output != out || doc.Preset != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != out || doc.Preset != tc.name {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < tc.minSubmeshes {
@@ -129,7 +129,7 @@ func TestMeshSnowboardFlagsThemesAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshsnowboard", "-preset", "rack", "-boards", "5", "-theme", "retro", "-stance", "regular", "-seed", "42", "-out", out,
+			"gen", "mesh", "snowboard", "-preset", "rack", "-boards", "5", "-theme", "retro", "-stance", "regular", "-seed", "42", "-out", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("rack run failed: exit=%d stderr=%s", code, stderr.String())
 		}
@@ -209,15 +209,15 @@ func TestMeshSnowboardCLIUsageErrors(t *testing.T) {
 	out := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshsnowboard"},
-		{"meshsnowboard", "extra.glb", "-out", out},
-		{"meshsnowboard", "-preset", "unknown", "-out", out},
-		{"meshsnowboard", "-scale", "0", "-out", out},
-		{"meshsnowboard", "-scale", "11", "-out", out},
-		{"meshsnowboard", "-boards", "1", "-out", out},
-		{"meshsnowboard", "-boards", "7", "-out", out},
-		{"meshsnowboard", "-stance", "sideways", "-out", out},
-		{"meshsnowboard", "-theme", "lava", "-out", out},
+		{"gen", "mesh", "snowboard"},
+		{"gen", "mesh", "snowboard", "extra.glb", "-out", out},
+		{"gen", "mesh", "snowboard", "-preset", "unknown", "-out", out},
+		{"gen", "mesh", "snowboard", "-scale", "0", "-out", out},
+		{"gen", "mesh", "snowboard", "-scale", "11", "-out", out},
+		{"gen", "mesh", "snowboard", "-boards", "1", "-out", out},
+		{"gen", "mesh", "snowboard", "-boards", "7", "-out", out},
+		{"gen", "mesh", "snowboard", "-stance", "sideways", "-out", out},
+		{"gen", "mesh", "snowboard", "-theme", "lava", "-out", out},
 	}
 
 	for _, args := range cases {

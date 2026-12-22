@@ -22,7 +22,7 @@ func TestTexGravelRoadCLIAllStylesAndPBRMaps(t *testing.T) {
 			prefix := filepath.Join(dir, "gravel_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texgravelroad",
+				"gen", "tex", "gravelroad",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -39,7 +39,7 @@ func TestTexGravelRoadCLIAllStylesAndPBRMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texgravelroad" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected envelope: %+v", doc)
 			}
 			if doc.Style != style || doc.Size != 64 || doc.Repeat != 6 || doc.Seed != 101 || doc.Wear != 0.45 {
@@ -205,7 +205,7 @@ func TestTexGravelRoadDeterminismTintAndOutputModes(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texgravelroad",
+		"gen", "tex", "gravelroad",
 		"-out", outDir,
 		"-style", "ballast",
 		"-size", "32",
@@ -230,7 +230,7 @@ func TestTexGravelRoadDeterminismTintAndOutputModes(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texgravelroad",
+		"gen", "tex", "gravelroad",
 		"-out", pngOut,
 		"-style", "pea",
 		"-size", "32",
@@ -248,17 +248,17 @@ func TestTexGravelRoadCLIValidation(t *testing.T) {
 	outPrefix := filepath.Join(dir, "out")
 
 	cases := [][]string{
-		{"texgravelroad"},
-		{"texgravelroad", "extra-arg", "-out", outPrefix},
-		{"texgravelroad", "-style", "unknown", "-out", outPrefix},
-		{"texgravelroad", "-size", "8", "-out", outPrefix},
-		{"texgravelroad", "-size", "8192", "-out", outPrefix},
-		{"texgravelroad", "-repeat", "1", "-out", outPrefix},
-		{"texgravelroad", "-repeat", "128", "-out", outPrefix},
-		{"texgravelroad", "-wear", "-0.1", "-out", outPrefix},
-		{"texgravelroad", "-wear", "1.5", "-out", outPrefix},
-		{"texgravelroad", "-tint", "not-a-color", "-out", outPrefix},
-		{"texgravelroad", "-tint", "#12345", "-out", outPrefix},
+		{"gen", "tex", "gravelroad"},
+		{"gen", "tex", "gravelroad", "extra-arg", "-out", outPrefix},
+		{"gen", "tex", "gravelroad", "-style", "unknown", "-out", outPrefix},
+		{"gen", "tex", "gravelroad", "-size", "8", "-out", outPrefix},
+		{"gen", "tex", "gravelroad", "-size", "8192", "-out", outPrefix},
+		{"gen", "tex", "gravelroad", "-repeat", "1", "-out", outPrefix},
+		{"gen", "tex", "gravelroad", "-repeat", "128", "-out", outPrefix},
+		{"gen", "tex", "gravelroad", "-wear", "-0.1", "-out", outPrefix},
+		{"gen", "tex", "gravelroad", "-wear", "1.5", "-out", outPrefix},
+		{"gen", "tex", "gravelroad", "-tint", "not-a-color", "-out", outPrefix},
+		{"gen", "tex", "gravelroad", "-tint", "#12345", "-out", outPrefix},
 	}
 
 	for _, args := range cases {

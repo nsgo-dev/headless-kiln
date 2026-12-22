@@ -18,7 +18,7 @@ func TestMeshQuadbikeCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshquadbike",
+		"gen", "mesh", "quadbike",
 		"-preset", "utility",
 		"-length", "2.20",
 		"-width", "1.20",
@@ -43,7 +43,7 @@ func TestMeshQuadbikeCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshquadbike" || doc.Output != outUtility ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outUtility ||
 		doc.Preset != "utility" || doc.Wheels != 4 || !doc.Racks ||
 		doc.SteerAngle != 15 || doc.Submeshes != 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -69,7 +69,7 @@ func TestMeshQuadbikeCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshquadbike",
+		"gen", "mesh", "quadbike",
 		"-preset", "amphibious",
 		"-racks=false",
 		"-o", outAmphib,
@@ -89,16 +89,16 @@ func TestMeshQuadbikeCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshquadbike"},
-		{"meshquadbike", "extra.glb", "-o", outPath},
-		{"meshquadbike", "-preset", "snowmobile", "-o", outPath},
-		{"meshquadbike", "-length", "0", "-o", outPath},
-		{"meshquadbike", "-width", "-1", "-o", outPath},
-		{"meshquadbike", "-height", "0", "-o", outPath},
-		{"meshquadbike", "-wheel-radius", "0", "-o", outPath},
-		{"meshquadbike", "-steer-angle", "40", "-o", outPath},
-		{"meshquadbike", "-segments", "7", "-o", outPath},
-		{"meshquadbike", "-segments", "49", "-o", outPath},
+		{"gen", "mesh", "quadbike"},
+		{"gen", "mesh", "quadbike", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "quadbike", "-preset", "snowmobile", "-o", outPath},
+		{"gen", "mesh", "quadbike", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "quadbike", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "quadbike", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "quadbike", "-wheel-radius", "0", "-o", outPath},
+		{"gen", "mesh", "quadbike", "-steer-angle", "40", "-o", outPath},
+		{"gen", "mesh", "quadbike", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "quadbike", "-segments", "49", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -110,7 +110,7 @@ func TestMeshQuadbikeCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshquadbike", "-paint-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "quadbike", "-paint-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad paint-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

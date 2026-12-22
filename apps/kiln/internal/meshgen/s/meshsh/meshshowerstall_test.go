@@ -29,7 +29,7 @@ func TestMeshShowerStallAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshshowerstall",
+				"gen", "mesh", "showerstall",
 				"-style", tc.name,
 				"-seed", "7",
 				"-json",
@@ -43,7 +43,7 @@ func TestMeshShowerStallAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshshowerstall" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Vertices <= 0 || doc.Triangles <= 0 {
 				t.Fatalf("unexpected doc: %+v", doc)
 			}
@@ -136,7 +136,7 @@ func TestMeshShowerStallVariationsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshshowerstall", "-style", "modern", "-open", "0.5", "-seed", "42", "-o", out,
+			"gen", "mesh", "showerstall", "-style", "modern", "-open", "0.5", "-seed", "42", "-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run failed: code=%d stderr=%s", code, stderr.String())
 		}
@@ -219,14 +219,14 @@ func TestMeshShowerStallCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshshowerstall"},
-		{"meshshowerstall", "extra.glb", "-o", outPath},
-		{"meshshowerstall", "-style", "unknown", "-o", outPath},
-		{"meshshowerstall", "-width", "-0.5", "-o", outPath},
-		{"meshshowerstall", "-depth", "-1", "-o", outPath},
-		{"meshshowerstall", "-height", "-0.8", "-o", outPath},
-		{"meshshowerstall", "-open", "-0.1", "-o", outPath},
-		{"meshshowerstall", "-open", "1.2", "-o", outPath},
+		{"gen", "mesh", "showerstall"},
+		{"gen", "mesh", "showerstall", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "showerstall", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "showerstall", "-width", "-0.5", "-o", outPath},
+		{"gen", "mesh", "showerstall", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "showerstall", "-height", "-0.8", "-o", outPath},
+		{"gen", "mesh", "showerstall", "-open", "-0.1", "-o", outPath},
+		{"gen", "mesh", "showerstall", "-open", "1.2", "-o", outPath},
 	}
 
 	for _, args := range cases {

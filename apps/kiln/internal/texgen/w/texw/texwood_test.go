@@ -15,7 +15,7 @@ func TestTexWoodCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texwood",
+		"gen", "tex", "wood",
 		"-width", "96",
 		"-height", "64",
 		"-pattern", "planks",
@@ -36,7 +36,7 @@ func TestTexWoodCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texwood" || doc.Pattern != "planks" || doc.Preset != "walnut" ||
+	if !doc.OK || doc.Command != "gen" || doc.Pattern != "planks" || doc.Preset != "walnut" ||
 		doc.Width != 96 || doc.Height != 64 || doc.HeightMap {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -57,7 +57,7 @@ func TestTexWoodCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texwood",
+		"gen", "tex", "wood",
 		"-width", "64",
 		"-height", "64",
 		"-pattern", "herringbone",
@@ -87,24 +87,24 @@ func TestTexWoodCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texwood"},
-		{"texwood", "extra-arg", "-o", outPath},
-		{"texwood", "-pattern", "unknown", "-o", outPath},
-		{"texwood", "-preset", "unknown", "-o", outPath},
-		{"texwood", "-width", "8", "-o", outPath},
-		{"texwood", "-width", "8192", "-o", outPath},
-		{"texwood", "-height", "8", "-o", outPath},
-		{"texwood", "-height", "8192", "-o", outPath},
-		{"texwood", "-planks-x", "0", "-o", outPath},
-		{"texwood", "-planks-x", "64", "-o", outPath},
-		{"texwood", "-planks-y", "0", "-o", outPath},
-		{"texwood", "-planks-y", "128", "-o", outPath},
-		{"texwood", "-rings", "0.5", "-o", outPath},
-		{"texwood", "-rings", "150", "-o", outPath},
-		{"texwood", "-distortion", "-0.1", "-o", outPath},
-		{"texwood", "-distortion", "25", "-o", outPath},
-		{"texwood", "-seam", "-0.1", "-o", outPath},
-		{"texwood", "-seam", "0.5", "-o", outPath},
+		{"gen", "tex", "wood"},
+		{"gen", "tex", "wood", "extra-arg", "-o", outPath},
+		{"gen", "tex", "wood", "-pattern", "unknown", "-o", outPath},
+		{"gen", "tex", "wood", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "wood", "-width", "8", "-o", outPath},
+		{"gen", "tex", "wood", "-width", "8192", "-o", outPath},
+		{"gen", "tex", "wood", "-height", "8", "-o", outPath},
+		{"gen", "tex", "wood", "-height", "8192", "-o", outPath},
+		{"gen", "tex", "wood", "-planks-x", "0", "-o", outPath},
+		{"gen", "tex", "wood", "-planks-x", "64", "-o", outPath},
+		{"gen", "tex", "wood", "-planks-y", "0", "-o", outPath},
+		{"gen", "tex", "wood", "-planks-y", "128", "-o", outPath},
+		{"gen", "tex", "wood", "-rings", "0.5", "-o", outPath},
+		{"gen", "tex", "wood", "-rings", "150", "-o", outPath},
+		{"gen", "tex", "wood", "-distortion", "-0.1", "-o", outPath},
+		{"gen", "tex", "wood", "-distortion", "25", "-o", outPath},
+		{"gen", "tex", "wood", "-seam", "-0.1", "-o", outPath},
+		{"gen", "tex", "wood", "-seam", "0.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

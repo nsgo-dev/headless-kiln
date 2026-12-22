@@ -208,7 +208,7 @@ func TestMeshParkingMeterCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshparkingmeter",
+		"gen", "mesh", "parkingmeter",
 		"-preset", "kiosk",
 		"-scale", "1.0",
 		"-expired=false",
@@ -225,7 +225,7 @@ func TestMeshParkingMeterCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshparkingmeter" || doc.Output != outKiosk ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outKiosk ||
 		doc.Preset != "kiosk" || doc.Expired || !doc.Solar || doc.Color != "gray" ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 6 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -251,7 +251,7 @@ func TestMeshParkingMeterCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshparkingmeter",
+		"gen", "mesh", "parkingmeter",
 		"-preset", "barrier",
 		"-color", "yellow",
 		"-out", outBarrier,
@@ -270,12 +270,12 @@ func TestMeshParkingMeterCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshparkingmeter"},
-		{"meshparkingmeter", "extra.glb", "-out", outPath},
-		{"meshparkingmeter", "-preset", "unknown", "-out", outPath},
-		{"meshparkingmeter", "-scale", "0", "-out", outPath},
-		{"meshparkingmeter", "-scale", "-1.5", "-out", outPath},
-		{"meshparkingmeter", "-color", "neon", "-out", outPath},
+		{"gen", "mesh", "parkingmeter"},
+		{"gen", "mesh", "parkingmeter", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "parkingmeter", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "parkingmeter", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "parkingmeter", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "parkingmeter", "-color", "neon", "-out", outPath},
 	}
 
 	for _, args := range cases {

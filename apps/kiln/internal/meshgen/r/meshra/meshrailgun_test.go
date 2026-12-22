@@ -21,7 +21,7 @@ func TestMeshRailgunAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshrailgun",
+				"gen", "mesh", "railgun",
 				"-style", style,
 				"-seed", "42",
 				"-json",
@@ -35,7 +35,7 @@ func TestMeshRailgunAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("style %s unmarshal json: %v\n%s", style, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshrailgun" || doc.Style != style || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Style != style || doc.Output != outPath {
 				t.Fatalf("style %s unexpected doc: %+v", style, doc)
 			}
 			if !doc.HasEmissive || doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 5 {
@@ -124,7 +124,7 @@ func TestMeshRailgunFlagsAndDimensions(t *testing.T) {
 	outCustom := filepath.Join(dir, "custom_naval.glb")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshrailgun",
+		"gen", "mesh", "railgun",
 		"-style", "naval",
 		"-width", "4.0",
 		"-depth", "10.0",
@@ -148,7 +148,7 @@ func TestMeshRailgunFlagsAndDimensions(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"meshrailgun",
+		"gen", "mesh", "railgun",
 		"-style", "tripod",
 		"-width", "1.8",
 		"-depth", "2.6",
@@ -183,7 +183,7 @@ func TestMeshRailgunDeterminism(t *testing.T) {
 		out := filepath.Join(dir, name+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshrailgun",
+			"gen", "mesh", "railgun",
 			"-style", style,
 			"-seed", seed,
 			"-o", out,
@@ -216,18 +216,18 @@ func TestMeshRailgunUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshrailgun"},
-		{"meshrailgun", "extra.glb", "-o", outPath},
-		{"meshrailgun", "-style", "plasma", "-o", outPath},
-		{"meshrailgun", "-width", "-1", "-o", outPath},
-		{"meshrailgun", "-depth", "-2", "-o", outPath},
-		{"meshrailgun", "-height", "-0.5", "-o", outPath},
-		{"meshrailgun", "-elevation", "-20", "-o", outPath},
-		{"meshrailgun", "-elevation", "75", "-o", outPath},
-		{"meshrailgun", "-coils", "1", "-o", outPath},
-		{"meshrailgun", "-coils", "25", "-o", outPath},
-		{"meshrailgun", "-charge", "-0.1", "-o", outPath},
-		{"meshrailgun", "-charge", "2.5", "-o", outPath},
+		{"gen", "mesh", "railgun"},
+		{"gen", "mesh", "railgun", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "railgun", "-style", "plasma", "-o", outPath},
+		{"gen", "mesh", "railgun", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "railgun", "-depth", "-2", "-o", outPath},
+		{"gen", "mesh", "railgun", "-height", "-0.5", "-o", outPath},
+		{"gen", "mesh", "railgun", "-elevation", "-20", "-o", outPath},
+		{"gen", "mesh", "railgun", "-elevation", "75", "-o", outPath},
+		{"gen", "mesh", "railgun", "-coils", "1", "-o", outPath},
+		{"gen", "mesh", "railgun", "-coils", "25", "-o", outPath},
+		{"gen", "mesh", "railgun", "-charge", "-0.1", "-o", outPath},
+		{"gen", "mesh", "railgun", "-charge", "2.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

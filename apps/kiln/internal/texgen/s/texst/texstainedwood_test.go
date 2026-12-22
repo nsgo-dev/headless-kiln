@@ -20,7 +20,7 @@ func TestTexStainedWoodCLIJSONAndAllStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "wood_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texstainedwood",
+				"gen", "tex", "stainedwood",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -58,7 +58,7 @@ func TestTexStainedWoodCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texstainedwood" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Style != style || doc.Size != 64 || doc.Repeat != 4 || doc.Tint != "espresso" || doc.Seed != 101 {
@@ -222,7 +222,7 @@ func TestTexStainedWoodOutputPathModesAndTextOutput(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texstainedwood",
+		"gen", "tex", "stainedwood",
 		"-out", outDir,
 		"-style", "charred",
 		"-size", "32",
@@ -247,7 +247,7 @@ func TestTexStainedWoodOutputPathModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texstainedwood",
+		"gen", "tex", "stainedwood",
 		"-out", pngPath,
 		"-style", "barnwood",
 		"-size", "32",
@@ -273,16 +273,16 @@ func TestTexStainedWoodCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"texstainedwood", "-json"}, ExitUsage},
-		{"positional-arg", []string{"texstainedwood", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"texstainedwood", "-out", out, "-style", "bamboo", "-json"}, ExitUsage},
-		{"bad-tint", []string{"texstainedwood", "-out", out, "-tint", "neon", "-json"}, ExitUsage},
-		{"small-size", []string{"texstainedwood", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"texstainedwood", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"small-repeat", []string{"texstainedwood", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"texstainedwood", "-out", out, "-repeat", "64", "-json"}, ExitUsage},
-		{"negative-wear", []string{"texstainedwood", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"texstainedwood", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "stainedwood", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "stainedwood", "-out", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "stainedwood", "-out", out, "-style", "bamboo", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "stainedwood", "-out", out, "-tint", "neon", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "stainedwood", "-out", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "stainedwood", "-out", out, "-size", "8192", "-json"}, ExitUsage},
+		{"small-repeat", []string{"gen", "tex", "stainedwood", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "stainedwood", "-out", out, "-repeat", "64", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "stainedwood", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "stainedwood", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -300,7 +300,7 @@ func TestTexStainedWoodCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texstainedwood" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

@@ -17,7 +17,7 @@ func TestMeshPortalCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshportal",
+		"gen", "mesh", "portal",
 		"-style", "stargate",
 		"-radius", "1.8",
 		"-chevrons", "8",
@@ -37,7 +37,7 @@ func TestMeshPortalCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshportal" || doc.Output != outGate ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outGate ||
 		doc.Style != "stargate" || doc.Chevrons != 8 || !doc.Active || !doc.Steps ||
 		doc.Submeshes != 3 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -60,7 +60,7 @@ func TestMeshPortalCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshportal",
+		"gen", "mesh", "portal",
 		"-style", "telepad",
 		"-active=false",
 		"-steps=false",
@@ -79,13 +79,13 @@ func TestMeshPortalCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "portal.glb")
 
 	cases := [][]string{
-		{"meshportal"},
-		{"meshportal", "extra.glb", "-o", outPath},
-		{"meshportal", "-style", "unknown", "-o", outPath},
-		{"meshportal", "-radius", "0", "-o", outPath},
-		{"meshportal", "-radius", "-2", "-o", outPath},
-		{"meshportal", "-chevrons", "3", "-o", outPath},
-		{"meshportal", "-chevrons", "13", "-o", outPath},
+		{"gen", "mesh", "portal"},
+		{"gen", "mesh", "portal", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "portal", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "portal", "-radius", "0", "-o", outPath},
+		{"gen", "mesh", "portal", "-radius", "-2", "-o", outPath},
+		{"gen", "mesh", "portal", "-chevrons", "3", "-o", outPath},
+		{"gen", "mesh", "portal", "-chevrons", "13", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -97,7 +97,7 @@ func TestMeshPortalCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshportal", "-vortex-color", "not-hex", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "portal", "-vortex-color", "not-hex", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

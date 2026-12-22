@@ -20,7 +20,7 @@ func TestTexCircuitBoardCLIJSONAndAllStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "pcb_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texcircuitboard",
+				"gen", "tex", "circuitboard",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -54,7 +54,7 @@ func TestTexCircuitBoardCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texcircuitboard" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Size != 64 || doc.Style != style || doc.Repeat != 1 || doc.Seed != 101 {
@@ -234,7 +234,7 @@ func TestTexCircuitBoardOutputPathModesAndTextOutput(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texcircuitboard",
+		"gen", "tex", "circuitboard",
 		"-out", outDir,
 		"-style", "cyber",
 		"-size", "32",
@@ -259,7 +259,7 @@ func TestTexCircuitBoardOutputPathModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texcircuitboard",
+		"gen", "tex", "circuitboard",
 		"-out", pngPath,
 		"-size", "32",
 		"-repeat", "1",
@@ -281,16 +281,16 @@ func TestTexCircuitBoardCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"texcircuitboard", "-json"}, ExitUsage},
-		{"positional-arg", []string{"texcircuitboard", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"texcircuitboard", "-out", out, "-style", "wood", "-json"}, ExitUsage},
-		{"bad-tint", []string{"texcircuitboard", "-out", out, "-tint", "not-a-hex", "-json"}, ExitUsage},
-		{"small-size", []string{"texcircuitboard", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"texcircuitboard", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"small-repeat", []string{"texcircuitboard", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"texcircuitboard", "-out", out, "-repeat", "32", "-json"}, ExitUsage},
-		{"negative-wear", []string{"texcircuitboard", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"texcircuitboard", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "circuitboard", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "circuitboard", "-out", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "circuitboard", "-out", out, "-style", "wood", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "circuitboard", "-out", out, "-tint", "not-a-hex", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "circuitboard", "-out", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "circuitboard", "-out", out, "-size", "8192", "-json"}, ExitUsage},
+		{"small-repeat", []string{"gen", "tex", "circuitboard", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "circuitboard", "-out", out, "-repeat", "32", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "circuitboard", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "circuitboard", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -308,7 +308,7 @@ func TestTexCircuitBoardCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texcircuitboard" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

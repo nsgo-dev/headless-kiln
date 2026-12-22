@@ -18,7 +18,7 @@ func TestMeshForgeCLIOperations(t *testing.T) {
 	// JSON alchemy run with custom colors, scale, and seed.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshforge",
+		"gen", "mesh", "forge",
 		"-style", "alchemy",
 		"-scale", "1.25",
 		"-wood-color", "#5a3b26",
@@ -35,7 +35,7 @@ func TestMeshForgeCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshforge" || doc.Output != outAlchemy ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outAlchemy ||
 		doc.Style != "alchemy" || !doc.Stocked || !doc.HasEmissive ||
 		doc.Seed != 11 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -58,7 +58,7 @@ func TestMeshForgeCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshforge",
+		"gen", "mesh", "forge",
 		"-style", "weaponrack",
 		"-stocked=false",
 		"-o", outRack,
@@ -77,7 +77,7 @@ func TestMeshForgeCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshforge",
+			"gen", "mesh", "forge",
 			"-style", st,
 			"-json",
 			"-o", outSt,
@@ -102,13 +102,13 @@ func TestMeshForgeCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -o", []string{"meshforge"}},
-		{"extra positional arg", []string{"meshforge", "-o", out, "extra"}},
-		{"bad style", []string{"meshforge", "-style", "furnace", "-o", out}},
-		{"scale too small", []string{"meshforge", "-scale", "0.2", "-o", out}},
-		{"scale too large", []string{"meshforge", "-scale", "3.5", "-o", out}},
-		{"bad wood color", []string{"meshforge", "-wood-color", "nothex", "-o", out}},
-		{"bad accent color", []string{"meshforge", "-accent-color", "#1234", "-o", out}},
+		{"missing -o", []string{"gen", "mesh", "forge"}},
+		{"extra positional arg", []string{"gen", "mesh", "forge", "-o", out, "extra"}},
+		{"bad style", []string{"gen", "mesh", "forge", "-style", "furnace", "-o", out}},
+		{"scale too small", []string{"gen", "mesh", "forge", "-scale", "0.2", "-o", out}},
+		{"scale too large", []string{"gen", "mesh", "forge", "-scale", "3.5", "-o", out}},
+		{"bad wood color", []string{"gen", "mesh", "forge", "-wood-color", "nothex", "-o", out}},
+		{"bad accent color", []string{"gen", "mesh", "forge", "-accent-color", "#1234", "-o", out}},
 	}
 
 	for _, tc := range cases {

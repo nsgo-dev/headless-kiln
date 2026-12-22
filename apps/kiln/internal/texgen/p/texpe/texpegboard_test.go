@@ -22,7 +22,7 @@ func TestTexPegboardCLIJSONAndAllStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "pb_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texpegboard",
+				"gen", "tex", "pegboard",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -60,7 +60,7 @@ func TestTexPegboardCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texpegboard" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Style != style || doc.Size != 64 || doc.Repeat != 4 || doc.Seed != 101 {
@@ -242,7 +242,7 @@ func TestTexPegboardOutputPathModesAndTextOutput(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texpegboard",
+		"gen", "tex", "pegboard",
 		"-out", outDir,
 		"-style", "hex",
 		"-size", "32",
@@ -266,7 +266,7 @@ func TestTexPegboardOutputPathModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texpegboard",
+		"gen", "tex", "pegboard",
 		"-out", pngPath,
 		"-size", "32",
 		"-repeat", "4",
@@ -288,16 +288,16 @@ func TestTexPegboardCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"texpegboard", "-json"}, ExitUsage},
-		{"positional-arg", []string{"texpegboard", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"texpegboard", "-out", out, "-style", "wood", "-json"}, ExitUsage},
-		{"bad-tint", []string{"texpegboard", "-out", out, "-tint", "not-a-color", "-json"}, ExitUsage},
-		{"small-size", []string{"texpegboard", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"texpegboard", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"small-repeat", []string{"texpegboard", "-out", out, "-repeat", "1", "-json"}, ExitUsage},
-		{"large-repeat", []string{"texpegboard", "-out", out, "-repeat", "128", "-json"}, ExitUsage},
-		{"negative-wear", []string{"texpegboard", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"texpegboard", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "pegboard", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "pegboard", "-out", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "pegboard", "-out", out, "-style", "wood", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "pegboard", "-out", out, "-tint", "not-a-color", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "pegboard", "-out", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "pegboard", "-out", out, "-size", "8192", "-json"}, ExitUsage},
+		{"small-repeat", []string{"gen", "tex", "pegboard", "-out", out, "-repeat", "1", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "pegboard", "-out", out, "-repeat", "128", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "pegboard", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "pegboard", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -315,7 +315,7 @@ func TestTexPegboardCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texpegboard" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

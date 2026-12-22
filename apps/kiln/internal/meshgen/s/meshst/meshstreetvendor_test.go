@@ -171,7 +171,7 @@ func TestMeshStreetVendorCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshstreetvendor",
+		"gen", "mesh", "streetvendor",
 		"-style", "yatai",
 		"-width", "2.5",
 		"-depth", "1.4",
@@ -188,7 +188,7 @@ func TestMeshStreetVendorCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshstreetvendor" || doc.Output != outYatai ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outYatai ||
 		doc.Style != "yatai" || !doc.Lit || !doc.Stools || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -213,7 +213,7 @@ func TestMeshStreetVendorCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshstreetvendor",
+		"gen", "mesh", "streetvendor",
 		"-style", "crepe",
 		"-o", outCrepe,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -225,10 +225,10 @@ func TestMeshStreetVendorCLIOperations(t *testing.T) {
 
 	// Usage error cases.
 	badCases := [][]string{
-		{"meshstreetvendor"},
-		{"meshstreetvendor", "-o", filepath.Join(dir, "bad.glb"), "extra"},
-		{"meshstreetvendor", "-o", filepath.Join(dir, "bad.glb"), "-style", "unknown"},
-		{"meshstreetvendor", "-o", filepath.Join(dir, "bad.glb"), "-width", "-1"},
+		{"gen", "mesh", "streetvendor"},
+		{"gen", "mesh", "streetvendor", "-o", filepath.Join(dir, "bad.glb"), "extra"},
+		{"gen", "mesh", "streetvendor", "-o", filepath.Join(dir, "bad.glb"), "-style", "unknown"},
+		{"gen", "mesh", "streetvendor", "-o", filepath.Join(dir, "bad.glb"), "-width", "-1"},
 	}
 	for _, args := range badCases {
 		stdout.Reset()

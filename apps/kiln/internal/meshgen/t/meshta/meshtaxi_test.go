@@ -18,7 +18,7 @@ func TestMeshTaxiCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshtaxi",
+		"gen", "mesh", "taxi",
 		"-preset", "nyc",
 		"-length", "4.75",
 		"-width", "1.90",
@@ -43,7 +43,7 @@ func TestMeshTaxiCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshtaxi" || doc.Output != outNYC ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outNYC ||
 		doc.Preset != "nyc" || doc.Segments != 20 || !doc.RoofSign || !doc.Checkered ||
 		doc.Submeshes < 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -69,7 +69,7 @@ func TestMeshTaxiCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshtaxi",
+		"gen", "mesh", "taxi",
 		"-preset", "tuktuk",
 		"-roof-sign=false",
 		"-checkered=false",
@@ -89,15 +89,15 @@ func TestMeshTaxiCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshtaxi"},
-		{"meshtaxi", "extra.glb", "-o", outPath},
-		{"meshtaxi", "-preset", "unknown", "-o", outPath},
-		{"meshtaxi", "-length", "-1", "-o", outPath},
-		{"meshtaxi", "-width", "-1", "-o", outPath},
-		{"meshtaxi", "-height", "-1", "-o", outPath},
-		{"meshtaxi", "-wheel-radius", "-0.1", "-o", outPath},
-		{"meshtaxi", "-segments", "7", "-o", outPath},
-		{"meshtaxi", "-segments", "49", "-o", outPath},
+		{"gen", "mesh", "taxi"},
+		{"gen", "mesh", "taxi", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "taxi", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "taxi", "-length", "-1", "-o", outPath},
+		{"gen", "mesh", "taxi", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "taxi", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "taxi", "-wheel-radius", "-0.1", "-o", outPath},
+		{"gen", "mesh", "taxi", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "taxi", "-segments", "49", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -109,7 +109,7 @@ func TestMeshTaxiCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshtaxi", "-paint-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "taxi", "-paint-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad paint-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

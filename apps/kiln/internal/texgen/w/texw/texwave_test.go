@@ -15,7 +15,7 @@ func TestTexWaveCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texwave",
+		"gen", "tex", "wave",
 		"-type", "bands",
 		"-direction", "diagonal",
 		"-profile", "saw",
@@ -39,7 +39,7 @@ func TestTexWaveCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texwave" || doc.Type != "bands" || doc.Direction != "diagonal" || doc.Profile != "saw" || doc.Width != 96 || doc.Height != 64 || doc.Scale != 5 {
+	if !doc.OK || doc.Command != "gen" || doc.Type != "bands" || doc.Direction != "diagonal" || doc.Profile != "saw" || doc.Width != 96 || doc.Height != 64 || doc.Scale != 5 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
 	if doc.Output != outPath {
@@ -59,7 +59,7 @@ func TestTexWaveCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texwave",
+		"gen", "tex", "wave",
 		"-type", "rings",
 		"-profile", "triangle",
 		"-size", "64",
@@ -78,27 +78,27 @@ func TestTexWaveCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texwave"},
-		{"texwave", "extra-arg", "-o", outPath},
-		{"texwave", "-type", "unknown", "-o", outPath},
-		{"texwave", "-direction", "z", "-o", outPath},
-		{"texwave", "-profile", "square", "-o", outPath},
-		{"texwave", "-width", "8", "-o", outPath},
-		{"texwave", "-height", "4096", "-o", outPath},
-		{"texwave", "-size", "not-a-size", "-o", outPath},
-		{"texwave", "-size", "8x8", "-o", outPath},
-		{"texwave", "-scale", "0", "-o", outPath},
-		{"texwave", "-scale", "100", "-o", outPath},
-		{"texwave", "-distortion", "-1", "-o", outPath},
-		{"texwave", "-distortion", "64", "-o", outPath},
-		{"texwave", "-detail", "0", "-o", outPath},
-		{"texwave", "-detail", "12", "-o", outPath},
-		{"texwave", "-detail-scale", "0", "-o", outPath},
-		{"texwave", "-detail-scale", "32", "-o", outPath},
-		{"texwave", "-detail-roughness", "-0.1", "-o", outPath},
-		{"texwave", "-detail-roughness", "1.5", "-o", outPath},
-		{"texwave", "-color-a", "badhex", "-o", outPath},
-		{"texwave", "-color-b", "#12345", "-o", outPath},
+		{"gen", "tex", "wave"},
+		{"gen", "tex", "wave", "extra-arg", "-o", outPath},
+		{"gen", "tex", "wave", "-type", "unknown", "-o", outPath},
+		{"gen", "tex", "wave", "-direction", "z", "-o", outPath},
+		{"gen", "tex", "wave", "-profile", "square", "-o", outPath},
+		{"gen", "tex", "wave", "-width", "8", "-o", outPath},
+		{"gen", "tex", "wave", "-height", "4096", "-o", outPath},
+		{"gen", "tex", "wave", "-size", "not-a-size", "-o", outPath},
+		{"gen", "tex", "wave", "-size", "8x8", "-o", outPath},
+		{"gen", "tex", "wave", "-scale", "0", "-o", outPath},
+		{"gen", "tex", "wave", "-scale", "100", "-o", outPath},
+		{"gen", "tex", "wave", "-distortion", "-1", "-o", outPath},
+		{"gen", "tex", "wave", "-distortion", "64", "-o", outPath},
+		{"gen", "tex", "wave", "-detail", "0", "-o", outPath},
+		{"gen", "tex", "wave", "-detail", "12", "-o", outPath},
+		{"gen", "tex", "wave", "-detail-scale", "0", "-o", outPath},
+		{"gen", "tex", "wave", "-detail-scale", "32", "-o", outPath},
+		{"gen", "tex", "wave", "-detail-roughness", "-0.1", "-o", outPath},
+		{"gen", "tex", "wave", "-detail-roughness", "1.5", "-o", outPath},
+		{"gen", "tex", "wave", "-color-a", "badhex", "-o", outPath},
+		{"gen", "tex", "wave", "-color-b", "#12345", "-o", outPath},
 	}
 
 	for _, args := range cases {

@@ -32,7 +32,7 @@ func TestMeshWatchpostAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshwatchpost",
+				"gen", "mesh", "watchpost",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -46,7 +46,7 @@ func TestMeshWatchpostAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshwatchpost" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Lit || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -173,7 +173,7 @@ func TestMeshWatchpostCustomDimsLitAndDeterminism(t *testing.T) {
 		{p3, "91"},
 	} {
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{"meshwatchpost", "-style", "scrap", "-seed", item.seed, "-o", item.path}, nil, &stdout, &stderr); code != ExitOK {
+		if code := Run([]string{"gen", "mesh", "watchpost", "-style", "scrap", "-seed", item.seed, "-o", item.path}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run %s failed (%d): %s", item.path, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), item.path) || !strings.Contains(stdout.String(), "style=scrap") {
@@ -205,12 +205,12 @@ func TestMeshWatchpostUsageErrors(t *testing.T) {
 	out := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshwatchpost"},
-		{"meshwatchpost", "-o", out, "extra"},
-		{"meshwatchpost", "-o", out, "-style", "unknown"},
-		{"meshwatchpost", "-o", out, "-width", "0.5"},
-		{"meshwatchpost", "-o", out, "-depth", "99"},
-		{"meshwatchpost", "-o", out, "-height", "1.0"},
+		{"gen", "mesh", "watchpost"},
+		{"gen", "mesh", "watchpost", "-o", out, "extra"},
+		{"gen", "mesh", "watchpost", "-o", out, "-style", "unknown"},
+		{"gen", "mesh", "watchpost", "-o", out, "-width", "0.5"},
+		{"gen", "mesh", "watchpost", "-o", out, "-depth", "99"},
+		{"gen", "mesh", "watchpost", "-o", out, "-height", "1.0"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer

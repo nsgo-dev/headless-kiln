@@ -32,7 +32,7 @@ func TestMeshBridgeArchAllStyles(t *testing.T) {
 		t.Run(tc.style, func(t *testing.T) {
 			outPath := filepath.Join(dir, tc.style+".glb")
 			args := []string{
-				"meshbridgearch",
+				"gen", "mesh", "bridgearch",
 				"-style", tc.style,
 				"-arches", tc.arches,
 				"-json",
@@ -54,7 +54,7 @@ func TestMeshBridgeArchAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshbridgearch" || doc.Output != outPath || doc.Style != tc.style {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Style != tc.style {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.Arches != tc.wantArches || doc.Material != tc.wantMat {
@@ -237,7 +237,7 @@ func TestMeshBridgeArchPlainOutput(t *testing.T) {
 	outPath := filepath.Join(dir, "timber.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshbridgearch",
+		"gen", "mesh", "bridgearch",
 		"-style", "timber",
 		"-material", "cedar",
 		"-arches", "2",
@@ -259,15 +259,15 @@ func TestMeshBridgeArchUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshbridgearch"},
-		{"meshbridgearch", "extra.glb", "-out", outPath},
-		{"meshbridgearch", "-style", "unknown", "-out", outPath},
-		{"meshbridgearch", "-material", "marble", "-out", outPath},
-		{"meshbridgearch", "-length", "-1", "-out", outPath},
-		{"meshbridgearch", "-width", "-2", "-out", outPath},
-		{"meshbridgearch", "-height", "-3", "-out", outPath},
-		{"meshbridgearch", "-arches", "-1", "-out", outPath},
-		{"meshbridgearch", "-arches", "7", "-out", outPath},
+		{"gen", "mesh", "bridgearch"},
+		{"gen", "mesh", "bridgearch", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "bridgearch", "-style", "unknown", "-out", outPath},
+		{"gen", "mesh", "bridgearch", "-material", "marble", "-out", outPath},
+		{"gen", "mesh", "bridgearch", "-length", "-1", "-out", outPath},
+		{"gen", "mesh", "bridgearch", "-width", "-2", "-out", outPath},
+		{"gen", "mesh", "bridgearch", "-height", "-3", "-out", outPath},
+		{"gen", "mesh", "bridgearch", "-arches", "-1", "-out", outPath},
+		{"gen", "mesh", "bridgearch", "-arches", "7", "-out", outPath},
 	}
 
 	for _, args := range cases {

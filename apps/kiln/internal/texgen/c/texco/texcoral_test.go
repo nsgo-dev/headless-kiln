@@ -19,7 +19,7 @@ func TestTexCoralCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texcoral",
+		"gen", "tex", "coral",
 		"-width", "96",
 		"-height", "96",
 		"-preset", "brain",
@@ -44,7 +44,7 @@ func TestTexCoralCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texcoral" ||
+	if !doc.OK || doc.Command != "gen" ||
 		doc.Preset != "brain" || doc.Mode != "albedo" ||
 		doc.Width != 96 || doc.Height != 96 || doc.Seed != 7 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -69,7 +69,7 @@ func TestTexCoralCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texcoral",
+		"gen", "tex", "coral",
 		"-width", "64",
 		"-height", "64",
 		"-preset", "honeycomb",
@@ -94,24 +94,24 @@ func TestTexCoralCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texcoral"},
-		{"texcoral", "extra-arg", "-o", outPath},
-		{"texcoral", "-preset", "unknown", "-o", outPath},
-		{"texcoral", "-mode", "unknown", "-o", outPath},
-		{"texcoral", "-width", "0", "-o", outPath},
-		{"texcoral", "-width", "8192", "-o", outPath},
-		{"texcoral", "-height", "-1", "-o", outPath},
-		{"texcoral", "-height", "8192", "-o", outPath},
-		{"texcoral", "-scale", "0.1", "-o", outPath},
-		{"texcoral", "-scale", "9.0", "-o", outPath},
-		{"texcoral", "-ridge-freq", "0.1", "-o", outPath},
-		{"texcoral", "-ridge-freq", "5.0", "-o", outPath},
-		{"texcoral", "-pore-depth", "-0.1", "-o", outPath},
-		{"texcoral", "-pore-depth", "1.5", "-o", outPath},
-		{"texcoral", "-wetness", "-0.1", "-o", outPath},
-		{"texcoral", "-wetness", "1.5", "-o", outPath},
-		{"texcoral", "-color-variation", "-0.1", "-o", outPath},
-		{"texcoral", "-color-variation", "1.5", "-o", outPath},
+		{"gen", "tex", "coral"},
+		{"gen", "tex", "coral", "extra-arg", "-o", outPath},
+		{"gen", "tex", "coral", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "coral", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "coral", "-width", "0", "-o", outPath},
+		{"gen", "tex", "coral", "-width", "8192", "-o", outPath},
+		{"gen", "tex", "coral", "-height", "-1", "-o", outPath},
+		{"gen", "tex", "coral", "-height", "8192", "-o", outPath},
+		{"gen", "tex", "coral", "-scale", "0.1", "-o", outPath},
+		{"gen", "tex", "coral", "-scale", "9.0", "-o", outPath},
+		{"gen", "tex", "coral", "-ridge-freq", "0.1", "-o", outPath},
+		{"gen", "tex", "coral", "-ridge-freq", "5.0", "-o", outPath},
+		{"gen", "tex", "coral", "-pore-depth", "-0.1", "-o", outPath},
+		{"gen", "tex", "coral", "-pore-depth", "1.5", "-o", outPath},
+		{"gen", "tex", "coral", "-wetness", "-0.1", "-o", outPath},
+		{"gen", "tex", "coral", "-wetness", "1.5", "-o", outPath},
+		{"gen", "tex", "coral", "-color-variation", "-0.1", "-o", outPath},
+		{"gen", "tex", "coral", "-color-variation", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

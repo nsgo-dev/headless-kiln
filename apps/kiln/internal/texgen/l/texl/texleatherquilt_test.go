@@ -59,7 +59,7 @@ func TestTexLeatherQuiltAllStylesAndMaps(t *testing.T) {
 			outDir := filepath.Join(dir, string(style))
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texleatherquilt",
+				"gen", "tex", "leatherquilt",
 				"-out", outDir,
 				"-style", string(style),
 				"-size", "64",
@@ -77,7 +77,7 @@ func TestTexLeatherQuiltAllStylesAndMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texleatherquilt" || doc.Style != string(style) ||
+			if !doc.OK || doc.Command != "gen" || doc.Style != string(style) ||
 				doc.Size != 64 || doc.Repeat != 3 || doc.Seed != 101 || doc.OutDir != outDir {
 				t.Fatalf("unexpected JSON doc: %+v", doc)
 			}
@@ -210,7 +210,7 @@ func TestTexLeatherQuiltWearAndTintVariations(t *testing.T) {
 	outTint := filepath.Join(dir, "tinted")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texleatherquilt",
+		"gen", "tex", "leatherquilt",
 		"-out", outTint,
 		"-style", "chesterfield",
 		"-size", "48",
@@ -246,7 +246,7 @@ func TestTexLeatherQuiltWearAndTintVariations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texleatherquilt",
+		"gen", "tex", "leatherquilt",
 		"-out", outShort,
 		"-style", "cockpit",
 		"-size", "32",
@@ -266,16 +266,16 @@ func TestTexLeatherQuiltUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing out", []string{"texleatherquilt"}},
-		{"positional arg", []string{"texleatherquilt", "-out", dir, "extra"}},
-		{"bad style", []string{"texleatherquilt", "-out", dir, "-style", "velvet"}},
-		{"size too small", []string{"texleatherquilt", "-out", dir, "-size", "8"}},
-		{"size too large", []string{"texleatherquilt", "-out", dir, "-size", "8192"}},
-		{"repeat too small", []string{"texleatherquilt", "-out", dir, "-repeat", "0"}},
-		{"repeat too large", []string{"texleatherquilt", "-out", dir, "-repeat", "32"}},
-		{"wear negative", []string{"texleatherquilt", "-out", dir, "-wear", "-0.1"}},
-		{"wear above 1", []string{"texleatherquilt", "-out", dir, "-wear", "1.5"}},
-		{"invalid tint", []string{"texleatherquilt", "-out", dir, "-tint", "not-a-hex"}},
+		{"missing out", []string{"gen", "tex", "leatherquilt"}},
+		{"positional arg", []string{"gen", "tex", "leatherquilt", "-out", dir, "extra"}},
+		{"bad style", []string{"gen", "tex", "leatherquilt", "-out", dir, "-style", "velvet"}},
+		{"size too small", []string{"gen", "tex", "leatherquilt", "-out", dir, "-size", "8"}},
+		{"size too large", []string{"gen", "tex", "leatherquilt", "-out", dir, "-size", "8192"}},
+		{"repeat too small", []string{"gen", "tex", "leatherquilt", "-out", dir, "-repeat", "0"}},
+		{"repeat too large", []string{"gen", "tex", "leatherquilt", "-out", dir, "-repeat", "32"}},
+		{"wear negative", []string{"gen", "tex", "leatherquilt", "-out", dir, "-wear", "-0.1"}},
+		{"wear above 1", []string{"gen", "tex", "leatherquilt", "-out", dir, "-wear", "1.5"}},
+		{"invalid tint", []string{"gen", "tex", "leatherquilt", "-out", dir, "-tint", "not-a-hex"}},
 	}
 
 	for _, tc := range cases {

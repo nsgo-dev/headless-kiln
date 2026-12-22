@@ -28,7 +28,7 @@ func TestMeshZamboniStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshzamboni",
+				"gen", "mesh", "zamboni",
 				"-style", tc.name,
 				"-json",
 				"-o", outPath,
@@ -41,7 +41,7 @@ func TestMeshZamboniStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshzamboni" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Lit || doc.Dump != 0 ||
 				doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < tc.minMaterials {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
@@ -167,7 +167,7 @@ func TestMeshZamboniFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshzamboni",
+			"gen", "mesh", "zamboni",
 			"-style", "compact",
 			"-width", "1.80",
 			"-depth", "3.40",
@@ -205,14 +205,14 @@ func TestMeshZamboniValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing output", []string{"meshzamboni"}},
-		{"positional arg", []string{"meshzamboni", "-o", out, "extra"}},
-		{"invalid style", []string{"meshzamboni", "-style", "hover", "-o", out}},
-		{"negative width", []string{"meshzamboni", "-width", "-1", "-o", out}},
-		{"zero depth", []string{"meshzamboni", "-depth", "0", "-o", out}},
-		{"negative height", []string{"meshzamboni", "-height", "-0.5", "-o", out}},
-		{"dump below 0", []string{"meshzamboni", "-dump", "-0.1", "-o", out}},
-		{"dump above 1", []string{"meshzamboni", "-dump", "1.2", "-o", out}},
+		{"missing output", []string{"gen", "mesh", "zamboni"}},
+		{"positional arg", []string{"gen", "mesh", "zamboni", "-o", out, "extra"}},
+		{"invalid style", []string{"gen", "mesh", "zamboni", "-style", "hover", "-o", out}},
+		{"negative width", []string{"gen", "mesh", "zamboni", "-width", "-1", "-o", out}},
+		{"zero depth", []string{"gen", "mesh", "zamboni", "-depth", "0", "-o", out}},
+		{"negative height", []string{"gen", "mesh", "zamboni", "-height", "-0.5", "-o", out}},
+		{"dump below 0", []string{"gen", "mesh", "zamboni", "-dump", "-0.1", "-o", out}},
+		{"dump above 1", []string{"gen", "mesh", "zamboni", "-dump", "1.2", "-o", out}},
 	}
 
 	for _, tc := range cases {

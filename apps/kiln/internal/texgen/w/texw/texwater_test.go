@@ -16,7 +16,7 @@ func TestTexWaterCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texwater",
+		"gen", "tex", "water",
 		"-width", "128",
 		"-height", "96",
 		"-mode", "ocean",
@@ -37,7 +37,7 @@ func TestTexWaterCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texwater" || doc.Mode != "ocean" ||
+	if !doc.OK || doc.Command != "gen" || doc.Mode != "ocean" ||
 		doc.Width != 128 || doc.Height != 96 || doc.Scale != 6 || doc.Phase != 0.25 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -58,7 +58,7 @@ func TestTexWaterCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texwater",
+		"gen", "tex", "water",
 		"-width", "64",
 		"-height", "64",
 		"-mode", "toon",
@@ -81,7 +81,7 @@ func TestTexWaterCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texwater",
+		"gen", "tex", "water",
 		"-width", "64",
 		"-height", "64",
 		"-mode", "rapids",
@@ -105,19 +105,19 @@ func TestTexWaterCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	usageCases := [][]string{
-		{"texwater"},
-		{"texwater", "extra-arg", "-o", outPath},
-		{"texwater", "-mode", "unknown", "-o", outPath},
-		{"texwater", "-width", "8", "-o", outPath},
-		{"texwater", "-width", "5000", "-o", outPath},
-		{"texwater", "-height", "4", "-o", outPath},
-		{"texwater", "-scale", "1", "-o", outPath},
-		{"texwater", "-scale", "64", "-o", outPath},
-		{"texwater", "-choppiness", "-0.1", "-o", outPath},
-		{"texwater", "-choppiness", "1.5", "-o", outPath},
-		{"texwater", "-foam", "-0.1", "-o", outPath},
-		{"texwater", "-foam", "1.5", "-o", outPath},
-		{"texwater", "-normal-map", "-heightmap", "-o", outPath},
+		{"gen", "tex", "water"},
+		{"gen", "tex", "water", "extra-arg", "-o", outPath},
+		{"gen", "tex", "water", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "water", "-width", "8", "-o", outPath},
+		{"gen", "tex", "water", "-width", "5000", "-o", outPath},
+		{"gen", "tex", "water", "-height", "4", "-o", outPath},
+		{"gen", "tex", "water", "-scale", "1", "-o", outPath},
+		{"gen", "tex", "water", "-scale", "64", "-o", outPath},
+		{"gen", "tex", "water", "-choppiness", "-0.1", "-o", outPath},
+		{"gen", "tex", "water", "-choppiness", "1.5", "-o", outPath},
+		{"gen", "tex", "water", "-foam", "-0.1", "-o", outPath},
+		{"gen", "tex", "water", "-foam", "1.5", "-o", outPath},
+		{"gen", "tex", "water", "-normal-map", "-heightmap", "-o", outPath},
 	}
 
 	for _, args := range usageCases {
@@ -129,14 +129,14 @@ func TestTexWaterCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails with ExitFailed and valid JSON failure envelope when -json is set.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texwater", "-deep-color", "#ZZZZZZ", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "tex", "water", "-deep-color", "#ZZZZZZ", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("invalid color exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 	var failDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {
 		t.Fatalf("unmarshal failure json: %v\n%s", err, stdout.String())
 	}
-	if failDoc.OK || failDoc.Command != "texwater" || failDoc.Error == "" {
+	if failDoc.OK || failDoc.Command != "gen" || failDoc.Error == "" {
 		t.Fatalf("unexpected failure json: %+v", failDoc)
 	}
 }

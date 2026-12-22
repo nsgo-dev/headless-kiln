@@ -20,7 +20,7 @@ func TestMeshAxeCLIAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshaxe",
+				"gen", "mesh", "axe",
 				"-o", outPath,
 				"-style", style,
 				"-head-size", "1.15",
@@ -51,7 +51,7 @@ func TestMeshAxeCLIAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshaxe" || doc.Style != style {
+			if !doc.OK || doc.Command != "gen" || doc.Style != style {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 {
@@ -84,7 +84,7 @@ func TestMeshAxeCLICustomColorsAndTextOutput(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshaxe",
+		"gen", "mesh", "axe",
 		"-o", outPath,
 		"-style", "scifi",
 		"-length", "1.1",
@@ -113,12 +113,12 @@ func TestMeshAxeCLIErrors(t *testing.T) {
 		args []string
 		want int
 	}{
-		{name: "missing -o", args: []string{"meshaxe"}, want: ExitUsage},
-		{name: "extra positional", args: []string{"meshaxe", "-o", outPath, "extra"}, want: ExitUsage},
-		{name: "negative length", args: []string{"meshaxe", "-o", outPath, "-length", "-0.5"}, want: ExitUsage},
-		{name: "head-size out of range", args: []string{"meshaxe", "-o", outPath, "-head-size", "3.0"}, want: ExitUsage},
-		{name: "unknown style", args: []string{"meshaxe", "-o", outPath, "-style", "katana"}, want: ExitFailed},
-		{name: "bad hex color", args: []string{"meshaxe", "-o", outPath, "-blade-color", "nope"}, want: ExitFailed},
+		{name: "missing -o", args: []string{"gen", "mesh", "axe"}, want: ExitUsage},
+		{name: "extra positional", args: []string{"gen", "mesh", "axe", "-o", outPath, "extra"}, want: ExitUsage},
+		{name: "negative length", args: []string{"gen", "mesh", "axe", "-o", outPath, "-length", "-0.5"}, want: ExitUsage},
+		{name: "head-size out of range", args: []string{"gen", "mesh", "axe", "-o", outPath, "-head-size", "3.0"}, want: ExitUsage},
+		{name: "unknown style", args: []string{"gen", "mesh", "axe", "-o", outPath, "-style", "katana"}, want: ExitFailed},
+		{name: "bad hex color", args: []string{"gen", "mesh", "axe", "-o", outPath, "-blade-color", "nope"}, want: ExitFailed},
 	}
 
 	for _, tc := range cases {

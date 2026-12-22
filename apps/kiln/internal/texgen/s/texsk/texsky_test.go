@@ -16,7 +16,7 @@ func TestTexSkyCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texsky",
+		"gen", "tex", "sky",
 		"-width", "128",
 		"-height", "64",
 		"-preset", "sunset",
@@ -37,7 +37,7 @@ func TestTexSkyCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texsky" || doc.Preset != "sunset" ||
+	if !doc.OK || doc.Command != "gen" || doc.Preset != "sunset" ||
 		doc.Width != 128 || doc.Height != 64 || doc.SunElevation != 8 || doc.SunAzimuth != 200 || doc.Clouds != 0.45 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -58,7 +58,7 @@ func TestTexSkyCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texsky",
+		"gen", "tex", "sky",
 		"-width", "64",
 		"-height", "32",
 		"-preset", "aurora",
@@ -80,22 +80,22 @@ func TestTexSkyCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	usageCases := [][]string{
-		{"texsky"},
-		{"texsky", "extra-arg", "-o", outPath},
-		{"texsky", "-preset", "unknown", "-o", outPath},
-		{"texsky", "-width", "16", "-o", outPath},
-		{"texsky", "-width", "5000", "-o", outPath},
-		{"texsky", "-height", "16", "-o", outPath},
-		{"texsky", "-sun-elevation", "-45", "-o", outPath},
-		{"texsky", "-sun-elevation", "95", "-o", outPath},
-		{"texsky", "-sun-azimuth", "-1", "-o", outPath},
-		{"texsky", "-sun-azimuth", "400", "-o", outPath},
-		{"texsky", "-clouds", "-0.1", "-o", outPath},
-		{"texsky", "-clouds", "1.5", "-o", outPath},
-		{"texsky", "-stars", "-0.5", "-o", outPath},
-		{"texsky", "-stars", "1.5", "-o", outPath},
-		{"texsky", "-turbidity", "0.5", "-o", outPath},
-		{"texsky", "-turbidity", "12", "-o", outPath},
+		{"gen", "tex", "sky"},
+		{"gen", "tex", "sky", "extra-arg", "-o", outPath},
+		{"gen", "tex", "sky", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "sky", "-width", "16", "-o", outPath},
+		{"gen", "tex", "sky", "-width", "5000", "-o", outPath},
+		{"gen", "tex", "sky", "-height", "16", "-o", outPath},
+		{"gen", "tex", "sky", "-sun-elevation", "-45", "-o", outPath},
+		{"gen", "tex", "sky", "-sun-elevation", "95", "-o", outPath},
+		{"gen", "tex", "sky", "-sun-azimuth", "-1", "-o", outPath},
+		{"gen", "tex", "sky", "-sun-azimuth", "400", "-o", outPath},
+		{"gen", "tex", "sky", "-clouds", "-0.1", "-o", outPath},
+		{"gen", "tex", "sky", "-clouds", "1.5", "-o", outPath},
+		{"gen", "tex", "sky", "-stars", "-0.5", "-o", outPath},
+		{"gen", "tex", "sky", "-stars", "1.5", "-o", outPath},
+		{"gen", "tex", "sky", "-turbidity", "0.5", "-o", outPath},
+		{"gen", "tex", "sky", "-turbidity", "12", "-o", outPath},
 	}
 
 	for _, args := range usageCases {
@@ -107,14 +107,14 @@ func TestTexSkyCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex ground color fails with ExitFailed and valid JSON failure envelope when -json is set.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texsky", "-ground", "#ZZZZZZ", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "tex", "sky", "-ground", "#ZZZZZZ", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("invalid ground color exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 	var failDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {
 		t.Fatalf("unmarshal failure json: %v\n%s", err, stdout.String())
 	}
-	if failDoc.OK || failDoc.Command != "texsky" || failDoc.Error == "" {
+	if failDoc.OK || failDoc.Command != "gen" || failDoc.Error == "" {
 		t.Fatalf("unexpected failure json: %+v", failDoc)
 	}
 }

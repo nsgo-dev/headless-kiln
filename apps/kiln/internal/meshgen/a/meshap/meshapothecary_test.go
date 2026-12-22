@@ -18,7 +18,7 @@ func TestMeshApothecaryCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshapothecary",
+		"gen", "mesh", "apothecary",
 		"-preset", "medieval",
 		"-width", "6.8",
 		"-depth", "5.4",
@@ -44,7 +44,7 @@ func TestMeshApothecaryCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshapothecary" || doc.Output != outMedieval ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outMedieval ||
 		doc.Preset != "medieval" || doc.Stories != 2 || doc.Vials != 10 || !doc.Chimney ||
 		doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -70,7 +70,7 @@ func TestMeshApothecaryCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshapothecary",
+		"gen", "mesh", "apothecary",
 		"-preset", "alchemist",
 		"-chimney=false",
 		"-vials", "6",
@@ -88,20 +88,20 @@ func TestMeshApothecaryCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshapothecary"},
-		{"meshapothecary", "extra.glb", "-o", outPath},
-		{"meshapothecary", "-preset", "unknown", "-o", outPath},
-		{"meshapothecary", "-width", "0", "-o", outPath},
-		{"meshapothecary", "-depth", "-1", "-o", outPath},
-		{"meshapothecary", "-height", "0", "-o", outPath},
-		{"meshapothecary", "-stories", "0", "-o", outPath},
-		{"meshapothecary", "-stories", "5", "-o", outPath},
-		{"meshapothecary", "-roof-pitch", "5", "-o", outPath},
-		{"meshapothecary", "-roof-pitch", "75", "-o", outPath},
-		{"meshapothecary", "-vials", "-1", "-o", outPath},
-		{"meshapothecary", "-vials", "25", "-o", outPath},
-		{"meshapothecary", "-segments", "7", "-o", outPath},
-		{"meshapothecary", "-segments", "49", "-o", outPath},
+		{"gen", "mesh", "apothecary"},
+		{"gen", "mesh", "apothecary", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "apothecary", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "apothecary", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "apothecary", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "apothecary", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "apothecary", "-stories", "0", "-o", outPath},
+		{"gen", "mesh", "apothecary", "-stories", "5", "-o", outPath},
+		{"gen", "mesh", "apothecary", "-roof-pitch", "5", "-o", outPath},
+		{"gen", "mesh", "apothecary", "-roof-pitch", "75", "-o", outPath},
+		{"gen", "mesh", "apothecary", "-vials", "-1", "-o", outPath},
+		{"gen", "mesh", "apothecary", "-vials", "25", "-o", outPath},
+		{"gen", "mesh", "apothecary", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "apothecary", "-segments", "49", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -113,7 +113,7 @@ func TestMeshApothecaryCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshapothecary", "-glow-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "apothecary", "-glow-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad glow-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

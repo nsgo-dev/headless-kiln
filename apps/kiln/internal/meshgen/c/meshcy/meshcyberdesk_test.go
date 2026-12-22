@@ -30,7 +30,7 @@ func TestMeshCyberDeskAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshcyberdesk",
+				"gen", "mesh", "cyberdesk",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -44,7 +44,7 @@ func TestMeshCyberDeskAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshcyberdesk" || doc.Style != tc.name || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Style != tc.name || doc.Output != outPath {
 				t.Fatalf("unexpected doc: %+v", doc)
 			}
 			if doc.Monitors != tc.defaultMonitors {
@@ -87,7 +87,7 @@ func TestMeshCyberDeskFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshcyberdesk",
+			"gen", "mesh", "cyberdesk",
 			"-style", "hacker",
 			"-width", "2.20",
 			"-depth", "0.95",
@@ -121,7 +121,7 @@ func TestMeshCyberDeskFlagsAndDeterminism(t *testing.T) {
 	runJSON := func(args ...string) mcdkResult {
 		t.Helper()
 		var stdout, stderr bytes.Buffer
-		full := append([]string{"meshcyberdesk", "-json"}, args...)
+		full := append([]string{"gen", "mesh", "cyberdesk", "-json"}, args...)
 		if code := Run(full, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("args %v failed (exit %d): stderr=%s", args, code, stderr.String())
 		}
@@ -195,15 +195,15 @@ func TestMeshCyberDeskCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcyberdesk"},
-		{"meshcyberdesk", "extra.glb", "-o", outPath},
-		{"meshcyberdesk", "-style", "unknown", "-o", outPath},
-		{"meshcyberdesk", "-width", "0.5", "-o", outPath},
-		{"meshcyberdesk", "-width", "5.0", "-o", outPath},
-		{"meshcyberdesk", "-depth", "0.2", "-o", outPath},
-		{"meshcyberdesk", "-height", "0.3", "-o", outPath},
-		{"meshcyberdesk", "-monitors", "-1", "-o", outPath},
-		{"meshcyberdesk", "-monitors", "9", "-o", outPath},
+		{"gen", "mesh", "cyberdesk"},
+		{"gen", "mesh", "cyberdesk", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "cyberdesk", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "cyberdesk", "-width", "0.5", "-o", outPath},
+		{"gen", "mesh", "cyberdesk", "-width", "5.0", "-o", outPath},
+		{"gen", "mesh", "cyberdesk", "-depth", "0.2", "-o", outPath},
+		{"gen", "mesh", "cyberdesk", "-height", "0.3", "-o", outPath},
+		{"gen", "mesh", "cyberdesk", "-monitors", "-1", "-o", outPath},
+		{"gen", "mesh", "cyberdesk", "-monitors", "9", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -215,7 +215,7 @@ func TestMeshCyberDeskCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex accent fails during build (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshcyberdesk", "-accent", "not-a-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "cyberdesk", "-accent", "not-a-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad accent: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

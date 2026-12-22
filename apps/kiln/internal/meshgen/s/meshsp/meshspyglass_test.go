@@ -32,7 +32,7 @@ func TestMeshSpyglassAllPresetsAndFinishes(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshspyglass",
+				"gen", "mesh", "spyglass",
 				"-preset", tc.name,
 				"-extend", "0.8",
 				"-draws", "4",
@@ -50,7 +50,7 @@ func TestMeshSpyglassAllPresetsAndFinishes(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshspyglass" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Preset != tc.name || doc.Draws != 4 || doc.Submeshes < tc.minSubmeshes || doc.Vertices <= 0 || doc.Triangles <= 0 {
@@ -83,7 +83,7 @@ func TestMeshSpyglassAllPresetsAndFinishes(t *testing.T) {
 			outPath := filepath.Join(dir, "finish_"+fin+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshspyglass",
+				"gen", "mesh", "spyglass",
 				"-preset", "pirate",
 				"-finish", fin,
 				"-out", outPath,
@@ -107,7 +107,7 @@ func TestMeshSpyglassDeterminismAndFlags(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshspyglass",
+			"gen", "mesh", "spyglass",
 			"-preset", "steampunk",
 			"-extend", "0.65",
 			"-draws", "3",
@@ -204,16 +204,16 @@ func TestMeshSpyglassCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshspyglass"},
-		{"meshspyglass", "extra.glb", "-out", outPath},
-		{"meshspyglass", "-preset", "unknown", "-out", outPath},
-		{"meshspyglass", "-finish", "gold", "-out", outPath},
-		{"meshspyglass", "-scale", "0", "-out", outPath},
-		{"meshspyglass", "-scale", "-1", "-out", outPath},
-		{"meshspyglass", "-extend", "-0.1", "-out", outPath},
-		{"meshspyglass", "-extend", "1.2", "-out", outPath},
-		{"meshspyglass", "-draws", "1", "-out", outPath},
-		{"meshspyglass", "-draws", "5", "-out", outPath},
+		{"gen", "mesh", "spyglass"},
+		{"gen", "mesh", "spyglass", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "spyglass", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "spyglass", "-finish", "gold", "-out", outPath},
+		{"gen", "mesh", "spyglass", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "spyglass", "-scale", "-1", "-out", outPath},
+		{"gen", "mesh", "spyglass", "-extend", "-0.1", "-out", outPath},
+		{"gen", "mesh", "spyglass", "-extend", "1.2", "-out", outPath},
+		{"gen", "mesh", "spyglass", "-draws", "1", "-out", outPath},
+		{"gen", "mesh", "spyglass", "-draws", "5", "-out", outPath},
 	}
 
 	for _, args := range cases {

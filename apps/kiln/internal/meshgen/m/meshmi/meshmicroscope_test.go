@@ -18,7 +18,7 @@ func TestMeshMicroscopeCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshmicroscope",
+		"gen", "mesh", "microscope",
 		"-preset", "lab",
 		"-height", "0.40",
 		"-scale", "1.25",
@@ -42,7 +42,7 @@ func TestMeshMicroscopeCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshmicroscope" || doc.Output != outLab ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outLab ||
 		doc.Preset != "lab" || doc.Objectives != 4 || !doc.Slide || doc.Segments != 24 ||
 		doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -68,7 +68,7 @@ func TestMeshMicroscopeCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshmicroscope",
+		"gen", "mesh", "microscope",
 		"-preset", "scifi",
 		"-slide=false",
 		"-o", outSciFi,
@@ -85,16 +85,16 @@ func TestMeshMicroscopeCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshmicroscope"},
-		{"meshmicroscope", "extra.glb", "-o", outPath},
-		{"meshmicroscope", "-preset", "unknown", "-o", outPath},
-		{"meshmicroscope", "-scale", "0", "-o", outPath},
-		{"meshmicroscope", "-scale", "-1", "-o", outPath},
-		{"meshmicroscope", "-height", "-0.5", "-o", outPath},
-		{"meshmicroscope", "-objectives", "7", "-o", outPath},
-		{"meshmicroscope", "-arm-angle", "45", "-o", outPath},
-		{"meshmicroscope", "-segments", "7", "-o", outPath},
-		{"meshmicroscope", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "microscope"},
+		{"gen", "mesh", "microscope", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "microscope", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "microscope", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "microscope", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "microscope", "-height", "-0.5", "-o", outPath},
+		{"gen", "mesh", "microscope", "-objectives", "7", "-o", outPath},
+		{"gen", "mesh", "microscope", "-arm-angle", "45", "-o", outPath},
+		{"gen", "mesh", "microscope", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "microscope", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -106,7 +106,7 @@ func TestMeshMicroscopeCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshmicroscope", "-body-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "microscope", "-body-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad body-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

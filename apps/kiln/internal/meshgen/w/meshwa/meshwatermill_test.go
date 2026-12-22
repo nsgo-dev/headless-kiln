@@ -32,7 +32,7 @@ func TestMeshWatermillAllPresetsJSON(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshwatermill",
+				"gen", "mesh", "watermill",
 				"-out", outPath,
 				"-preset", tc.name,
 				"-wheel-angle", "30",
@@ -66,7 +66,7 @@ func TestMeshWatermillAllPresetsJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshwatermill" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Preset != tc.name || doc.Finish != tc.wantFinish {
@@ -254,7 +254,7 @@ func TestMeshWatermillTextOutputAndErrors(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshwatermill",
+		"gen", "mesh", "watermill",
 		"-out", outPath,
 		"-preset", "japanese",
 		"-finish", "mossy",
@@ -276,14 +276,14 @@ func TestMeshWatermillTextOutputAndErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing_out", []string{"meshwatermill"}, ExitUsage},
-		{"extra_arg", []string{"meshwatermill", "-out", outPath, "extra"}, ExitUsage},
-		{"bad_preset", []string{"meshwatermill", "-out", outPath, "-preset", "windmill"}, ExitUsage},
-		{"bad_finish", []string{"meshwatermill", "-out", outPath, "-finish", "chrome"}, ExitUsage},
-		{"zero_scale", []string{"meshwatermill", "-out", outPath, "-scale", "0"}, ExitUsage},
-		{"neg_scale", []string{"meshwatermill", "-out", outPath, "-scale", "-1"}, ExitUsage},
-		{"neg_angle", []string{"meshwatermill", "-out", outPath, "-wheel-angle", "-5"}, ExitUsage},
-		{"over_angle", []string{"meshwatermill", "-out", outPath, "-wheel-angle", "365"}, ExitUsage},
+		{"missing_out", []string{"gen", "mesh", "watermill"}, ExitUsage},
+		{"extra_arg", []string{"gen", "mesh", "watermill", "-out", outPath, "extra"}, ExitUsage},
+		{"bad_preset", []string{"gen", "mesh", "watermill", "-out", outPath, "-preset", "windmill"}, ExitUsage},
+		{"bad_finish", []string{"gen", "mesh", "watermill", "-out", outPath, "-finish", "chrome"}, ExitUsage},
+		{"zero_scale", []string{"gen", "mesh", "watermill", "-out", outPath, "-scale", "0"}, ExitUsage},
+		{"neg_scale", []string{"gen", "mesh", "watermill", "-out", outPath, "-scale", "-1"}, ExitUsage},
+		{"neg_angle", []string{"gen", "mesh", "watermill", "-out", outPath, "-wheel-angle", "-5"}, ExitUsage},
+		{"over_angle", []string{"gen", "mesh", "watermill", "-out", outPath, "-wheel-angle", "365"}, ExitUsage},
 	}
 
 	for _, tc := range errCases {

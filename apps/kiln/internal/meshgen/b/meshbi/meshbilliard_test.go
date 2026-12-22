@@ -32,7 +32,7 @@ func TestMeshBilliardAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshbilliard",
+				"gen", "mesh", "billiard",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -46,7 +46,7 @@ func TestMeshBilliardAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshbilliard" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Balls || !doc.Cues || !doc.Rack || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -148,7 +148,7 @@ func TestMeshBilliardFlagsAndCustomDimensions(t *testing.T) {
 	outPath := filepath.Join(dir, "custom.glb")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshbilliard",
+		"gen", "mesh", "billiard",
 		"-style", "modern",
 		"-width", "3.10",
 		"-depth", "1.65",
@@ -177,7 +177,7 @@ func TestMeshBilliardDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshbilliard",
+			"gen", "mesh", "billiard",
 			"-style", "pub",
 			"-seed", "123",
 			"-o", out,
@@ -204,12 +204,12 @@ func TestMeshBilliardCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshbilliard"},
-		{"meshbilliard", "extra.glb", "-o", outPath},
-		{"meshbilliard", "-style", "carom", "-o", outPath},
-		{"meshbilliard", "-width", "-1", "-o", outPath},
-		{"meshbilliard", "-depth", "0.2", "-o", outPath},
-		{"meshbilliard", "-height", "25", "-o", outPath},
+		{"gen", "mesh", "billiard"},
+		{"gen", "mesh", "billiard", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "billiard", "-style", "carom", "-o", outPath},
+		{"gen", "mesh", "billiard", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "billiard", "-depth", "0.2", "-o", outPath},
+		{"gen", "mesh", "billiard", "-height", "25", "-o", outPath},
 	}
 
 	for _, args := range cases {

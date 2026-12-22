@@ -258,7 +258,7 @@ func TestMeshObservatoryDomeCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshobservatorydome",
+		"gen", "mesh", "observatorydome",
 		"-style", "modern",
 		"-width", "10",
 		"-depth", "10",
@@ -277,7 +277,7 @@ func TestMeshObservatoryDomeCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshobservatorydome" || doc.Output != outJSON ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outJSON ||
 		doc.Style != "modern" || doc.Width != 10 || doc.Depth != 10 || doc.Height != 12 ||
 		math.Abs(doc.Open-0.85) > 1e-6 || math.Abs(doc.Elev-50) > 1e-6 ||
 		!doc.Lit || doc.Vertices <= 0 || doc.Triangles <= 0 || len(doc.Materials) != 9 {
@@ -292,7 +292,7 @@ func TestMeshObservatoryDomeCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshobservatorydome",
+		"gen", "mesh", "observatorydome",
 		"-style", "classic",
 		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -308,16 +308,16 @@ func TestMeshObservatoryDomeCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshobservatorydome"},
-		{"meshobservatorydome", "extra.glb", "-o", outPath},
-		{"meshobservatorydome", "-style", "baroque", "-o", outPath},
-		{"meshobservatorydome", "-width", "0", "-o", outPath},
-		{"meshobservatorydome", "-depth", "-2", "-o", outPath},
-		{"meshobservatorydome", "-height", "0", "-o", outPath},
-		{"meshobservatorydome", "-open", "-0.1", "-o", outPath},
-		{"meshobservatorydome", "-open", "1.1", "-o", outPath},
-		{"meshobservatorydome", "-elev", "10", "-o", outPath},
-		{"meshobservatorydome", "-elev", "80", "-o", outPath},
+		{"gen", "mesh", "observatorydome"},
+		{"gen", "mesh", "observatorydome", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "observatorydome", "-style", "baroque", "-o", outPath},
+		{"gen", "mesh", "observatorydome", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "observatorydome", "-depth", "-2", "-o", outPath},
+		{"gen", "mesh", "observatorydome", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "observatorydome", "-open", "-0.1", "-o", outPath},
+		{"gen", "mesh", "observatorydome", "-open", "1.1", "-o", outPath},
+		{"gen", "mesh", "observatorydome", "-elev", "10", "-o", outPath},
+		{"gen", "mesh", "observatorydome", "-elev", "80", "-o", outPath},
 	}
 
 	for _, args := range cases {

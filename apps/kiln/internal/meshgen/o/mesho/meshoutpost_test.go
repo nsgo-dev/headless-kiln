@@ -148,7 +148,7 @@ func TestMeshOutpostCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshoutpost",
+		"gen", "mesh", "outpost",
 		"-style", "scifi",
 		"-width", "6.2",
 		"-depth", "4.6",
@@ -164,7 +164,7 @@ func TestMeshOutpostCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshoutpost" || doc.Output != outSciFi ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outSciFi ||
 		doc.Style != "scifi" || doc.Submeshes != 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -190,7 +190,7 @@ func TestMeshOutpostCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshoutpost",
+			"gen", "mesh", "outpost",
 			"-style", st,
 			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
@@ -207,12 +207,12 @@ func TestMeshOutpostCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshoutpost"},
-		{"meshoutpost", "-o", outPath, "extra"},
-		{"meshoutpost", "-o", outPath, "-style", "unknown"},
-		{"meshoutpost", "-o", outPath, "-width", "0"},
-		{"meshoutpost", "-o", outPath, "-depth", "-2"},
-		{"meshoutpost", "-o", outPath, "-height", "0"},
+		{"gen", "mesh", "outpost"},
+		{"gen", "mesh", "outpost", "-o", outPath, "extra"},
+		{"gen", "mesh", "outpost", "-o", outPath, "-style", "unknown"},
+		{"gen", "mesh", "outpost", "-o", outPath, "-width", "0"},
+		{"gen", "mesh", "outpost", "-o", outPath, "-depth", "-2"},
+		{"gen", "mesh", "outpost", "-o", outPath, "-height", "0"},
 	}
 
 	for _, args := range cases {

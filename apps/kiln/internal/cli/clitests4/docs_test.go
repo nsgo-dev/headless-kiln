@@ -18,6 +18,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cligen"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
@@ -359,6 +360,14 @@ func checkDocCommand(t *testing.T, doc, base string, args []string) {
 		return
 	}
 	c := cliassetgraph.Lookup(args[0])
+	if args[0] == "gen" && len(args) > 1 && cligen.IsFamily(args[1]) {
+		g, rest, err := cligen.Resolve(args[1:])
+		if err != nil {
+			t.Errorf("%s: %v", where, err)
+			return
+		}
+		c, args = g.Named(), append([]string{g.Name()}, rest...)
+	}
 	if c == nil {
 		t.Errorf("%s: no command %q", where, args[0])
 		return

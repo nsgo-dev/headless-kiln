@@ -22,7 +22,7 @@ func TestTexPlasterCrackAllStylesAndMaps(t *testing.T) {
 			outDir := filepath.Join(dir, "plaster_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texplastercrack",
+				"gen", "tex", "plastercrack",
 				"-out", outDir,
 				"-style", style,
 				"-size", "64",
@@ -39,7 +39,7 @@ func TestTexPlasterCrackAllStylesAndMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texplastercrack" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected envelope: %+v", doc)
 			}
 			if doc.OutDir != outDir || doc.Size != 64 || doc.Style != style ||
@@ -113,7 +113,7 @@ func TestTexPlasterCrackAllStylesAndMaps(t *testing.T) {
 	textDir := filepath.Join(dir, "text_out")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texplastercrack",
+		"gen", "tex", "plastercrack",
 		"-out", textDir,
 		"-style", "lath",
 		"-size", "32",
@@ -143,7 +143,7 @@ func TestTexPlasterCrackDeterministicAndSeamless(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"texplastercrack",
+			"gen", "tex", "plastercrack",
 			"-out", tc.out,
 			"-style", "lath",
 			"-size", "64",
@@ -256,17 +256,17 @@ func TestTexPlasterCrackCLIUsageErrors(t *testing.T) {
 	outDir := filepath.Join(dir, "out")
 
 	cases := [][]string{
-		{"texplastercrack"},
-		{"texplastercrack", "extra-arg", "-out", outDir},
-		{"texplastercrack", "-style", "unknown", "-out", outDir},
-		{"texplastercrack", "-size", "8", "-out", outDir},
-		{"texplastercrack", "-size", "8192", "-out", outDir},
-		{"texplastercrack", "-repeat", "0", "-out", outDir},
-		{"texplastercrack", "-repeat", "32", "-out", outDir},
-		{"texplastercrack", "-wear", "-0.1", "-out", outDir},
-		{"texplastercrack", "-wear", "1.5", "-out", outDir},
-		{"texplastercrack", "-tint", "not-a-color", "-out", outDir},
-		{"texplastercrack", "-tint", "#12345", "-out", outDir},
+		{"gen", "tex", "plastercrack"},
+		{"gen", "tex", "plastercrack", "extra-arg", "-out", outDir},
+		{"gen", "tex", "plastercrack", "-style", "unknown", "-out", outDir},
+		{"gen", "tex", "plastercrack", "-size", "8", "-out", outDir},
+		{"gen", "tex", "plastercrack", "-size", "8192", "-out", outDir},
+		{"gen", "tex", "plastercrack", "-repeat", "0", "-out", outDir},
+		{"gen", "tex", "plastercrack", "-repeat", "32", "-out", outDir},
+		{"gen", "tex", "plastercrack", "-wear", "-0.1", "-out", outDir},
+		{"gen", "tex", "plastercrack", "-wear", "1.5", "-out", outDir},
+		{"gen", "tex", "plastercrack", "-tint", "not-a-color", "-out", outDir},
+		{"gen", "tex", "plastercrack", "-tint", "#12345", "-out", outDir},
 	}
 
 	for _, args := range cases {
@@ -278,14 +278,14 @@ func TestTexPlasterCrackCLIUsageErrors(t *testing.T) {
 
 	// Usage error with -json still emits a valid JSON failure envelope.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texplastercrack", "-style", "bogus", "-out", outDir, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
+	if code := Run([]string{"gen", "tex", "plastercrack", "-style", "bogus", "-out", outDir, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("invalid style json exit=%d, want %d; stderr=%s", code, ExitUsage, stderr.String())
 	}
 	var failDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {
 		t.Fatalf("unmarshal failure json: %v\n%s", err, stdout.String())
 	}
-	if failDoc.OK || failDoc.Command != "texplastercrack" || failDoc.Error == "" {
+	if failDoc.OK || failDoc.Command != "gen" || failDoc.Error == "" {
 		t.Fatalf("unexpected failure json: %+v", failDoc)
 	}
 }

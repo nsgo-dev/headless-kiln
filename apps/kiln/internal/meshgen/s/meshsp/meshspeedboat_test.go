@@ -138,7 +138,7 @@ func TestMeshSpeedboatDeterminism(t *testing.T) {
 
 	argsFor := func(out string) []string {
 		return []string{
-			"meshspeedboat",
+			"gen", "mesh", "speedboat",
 			"-style", "patrol",
 			"-width", "2.9",
 			"-depth", "8.6",
@@ -179,7 +179,7 @@ func TestMeshSpeedboatCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshspeedboat",
+		"gen", "mesh", "speedboat",
 		"-style", "runabout",
 		"-width", "2.3",
 		"-depth", "7.6",
@@ -197,7 +197,7 @@ func TestMeshSpeedboatCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshspeedboat" || doc.Output != outRunabout ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outRunabout ||
 		doc.Style != "runabout" || doc.Engines != 2 || !doc.Lit || !doc.HasEmissive ||
 		doc.Submeshes < 10 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected json doc: %+v", doc)
@@ -220,7 +220,7 @@ func TestMeshSpeedboatCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshspeedboat",
+		"gen", "mesh", "speedboat",
 		"-style", "patrol",
 		"-engines", "3",
 		"-lit=false",
@@ -240,18 +240,18 @@ func TestMeshSpeedboatCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshspeedboat"},
-		{"meshspeedboat", "extra.glb", "-o", outPath},
-		{"meshspeedboat", "-style", "unknown", "-o", outPath},
-		{"meshspeedboat", "-width", "-1", "-o", outPath},
-		{"meshspeedboat", "-width", "0.5", "-o", outPath},
-		{"meshspeedboat", "-width", "9.0", "-o", outPath},
-		{"meshspeedboat", "-depth", "1.0", "-o", outPath},
-		{"meshspeedboat", "-depth", "25.0", "-o", outPath},
-		{"meshspeedboat", "-height", "0.2", "-o", outPath},
-		{"meshspeedboat", "-height", "8.0", "-o", outPath},
-		{"meshspeedboat", "-engines", "-1", "-o", outPath},
-		{"meshspeedboat", "-engines", "4", "-o", outPath},
+		{"gen", "mesh", "speedboat"},
+		{"gen", "mesh", "speedboat", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "speedboat", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "speedboat", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "speedboat", "-width", "0.5", "-o", outPath},
+		{"gen", "mesh", "speedboat", "-width", "9.0", "-o", outPath},
+		{"gen", "mesh", "speedboat", "-depth", "1.0", "-o", outPath},
+		{"gen", "mesh", "speedboat", "-depth", "25.0", "-o", outPath},
+		{"gen", "mesh", "speedboat", "-height", "0.2", "-o", outPath},
+		{"gen", "mesh", "speedboat", "-height", "8.0", "-o", outPath},
+		{"gen", "mesh", "speedboat", "-engines", "-1", "-o", outPath},
+		{"gen", "mesh", "speedboat", "-engines", "4", "-o", outPath},
 	}
 
 	for _, args := range cases {

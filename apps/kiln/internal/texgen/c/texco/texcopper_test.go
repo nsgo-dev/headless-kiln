@@ -19,7 +19,7 @@ func TestTexCopperAllPresetsAndSeamless(t *testing.T) {
 
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texcopper",
+				"gen", "tex", "copper",
 				"-out", out,
 				"-preset", preset,
 				"-size", "64",
@@ -52,7 +52,7 @@ func TestTexCopperAllPresetsAndSeamless(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("preset %s: unmarshal JSON: %v\nraw: %s", preset, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texcopper" || doc.Preset != preset {
+			if !doc.OK || doc.Command != "gen" || doc.Preset != preset {
 				t.Fatalf("preset %s: unexpected JSON envelope: %+v", preset, doc)
 			}
 			if doc.Width != 64 || doc.Height != 64 {
@@ -161,7 +161,7 @@ func TestTexCopperDeterminismAndSeedVariation(t *testing.T) {
 	run := func(out string, seed string) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"texcopper",
+			"gen", "tex", "copper",
 			"-out", out,
 			"-preset", "hammered",
 			"-size", "48",
@@ -213,16 +213,16 @@ func TestTexCopperCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"texcopper", "-json"}, ExitUsage},
-		{"positional-arg", []string{"texcopper", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-preset", []string{"texcopper", "-out", out, "-preset", "gold", "-json"}, ExitUsage},
-		{"small-size", []string{"texcopper", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"texcopper", "-out", out, "-size", "4096", "-json"}, ExitUsage},
-		{"bad-patina-low", []string{"texcopper", "-out", out, "-patina", "-0.1", "-json"}, ExitUsage},
-		{"bad-patina-high", []string{"texcopper", "-out", out, "-patina", "1.2", "-json"}, ExitUsage},
-		{"bad-roughness", []string{"texcopper", "-out", out, "-roughness", "1.5", "-json"}, ExitUsage},
-		{"bad-scale-low", []string{"texcopper", "-out", out, "-scale", "0.1", "-json"}, ExitUsage},
-		{"bad-scale-high", []string{"texcopper", "-out", out, "-scale", "32", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "copper", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "copper", "-out", out, "extra", "-json"}, ExitUsage},
+		{"bad-preset", []string{"gen", "tex", "copper", "-out", out, "-preset", "gold", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "copper", "-out", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "copper", "-out", out, "-size", "4096", "-json"}, ExitUsage},
+		{"bad-patina-low", []string{"gen", "tex", "copper", "-out", out, "-patina", "-0.1", "-json"}, ExitUsage},
+		{"bad-patina-high", []string{"gen", "tex", "copper", "-out", out, "-patina", "1.2", "-json"}, ExitUsage},
+		{"bad-roughness", []string{"gen", "tex", "copper", "-out", out, "-roughness", "1.5", "-json"}, ExitUsage},
+		{"bad-scale-low", []string{"gen", "tex", "copper", "-out", out, "-scale", "0.1", "-json"}, ExitUsage},
+		{"bad-scale-high", []string{"gen", "tex", "copper", "-out", out, "-scale", "32", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -240,7 +240,7 @@ func TestTexCopperCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texcopper" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

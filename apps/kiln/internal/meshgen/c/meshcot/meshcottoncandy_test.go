@@ -29,7 +29,7 @@ func TestMeshCottonCandyAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshcottoncandy",
+				"gen", "mesh", "cottoncandy",
 				"-style", tc.name,
 				"-seed", "7",
 				"-json",
@@ -43,7 +43,7 @@ func TestMeshCottonCandyAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshcottoncandy" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < tc.minMats {
 				t.Fatalf("unexpected doc: %+v", doc)
 			}
@@ -227,14 +227,14 @@ func TestMeshCottonCandyValidation(t *testing.T) {
 		name string
 		args []string
 	}{
-		{name: "missing_out", args: []string{"meshcottoncandy"}},
-		{name: "bad_style", args: []string{"meshcottoncandy", "-o", outPath, "-style", "truck"}},
-		{name: "bad_cones_neg", args: []string{"meshcottoncandy", "-o", outPath, "-cones", "-1"}},
-		{name: "bad_cones_high", args: []string{"meshcottoncandy", "-o", outPath, "-cones", "13"}},
-		{name: "bad_width", args: []string{"meshcottoncandy", "-o", outPath, "-width", "0"}},
-		{name: "bad_depth", args: []string{"meshcottoncandy", "-o", outPath, "-depth", "-1"}},
-		{name: "bad_height", args: []string{"meshcottoncandy", "-o", outPath, "-height", "99"}},
-		{name: "extra_arg", args: []string{"meshcottoncandy", "-o", outPath, "extra"}},
+		{name: "missing_out", args: []string{"gen", "mesh", "cottoncandy"}},
+		{name: "bad_style", args: []string{"gen", "mesh", "cottoncandy", "-o", outPath, "-style", "truck"}},
+		{name: "bad_cones_neg", args: []string{"gen", "mesh", "cottoncandy", "-o", outPath, "-cones", "-1"}},
+		{name: "bad_cones_high", args: []string{"gen", "mesh", "cottoncandy", "-o", outPath, "-cones", "13"}},
+		{name: "bad_width", args: []string{"gen", "mesh", "cottoncandy", "-o", outPath, "-width", "0"}},
+		{name: "bad_depth", args: []string{"gen", "mesh", "cottoncandy", "-o", outPath, "-depth", "-1"}},
+		{name: "bad_height", args: []string{"gen", "mesh", "cottoncandy", "-o", outPath, "-height", "99"}},
+		{name: "extra_arg", args: []string{"gen", "mesh", "cottoncandy", "-o", outPath, "extra"}},
 	}
 
 	for _, tc := range cases {
@@ -249,7 +249,7 @@ func TestMeshCottonCandyValidation(t *testing.T) {
 
 	// Non-JSON text output check.
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"meshcottoncandy", "-o", outPath, "-style", "cart"}, nil, &stdout, &stderr)
+	code := Run([]string{"gen", "mesh", "cottoncandy", "-o", outPath, "-style", "cart"}, nil, &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("text output exit %d, stderr=%s", code, stderr.String())
 	}

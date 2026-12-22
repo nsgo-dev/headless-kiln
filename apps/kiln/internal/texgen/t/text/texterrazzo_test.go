@@ -18,7 +18,7 @@ func TestTexTerrazzoCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texterrazzo",
+		"gen", "tex", "terrazzo",
 		"-width", "64",
 		"-height", "64",
 		"-style", "brass",
@@ -41,7 +41,7 @@ func TestTexTerrazzoCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texterrazzo" || doc.Style != "brass" || doc.Mode != "albedo" ||
+	if !doc.OK || doc.Command != "gen" || doc.Style != "brass" || doc.Mode != "albedo" ||
 		doc.Width != 64 || doc.Height != 64 || doc.Grid != 2 || doc.Density != 1.2 || doc.ChipScale != 1.1 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -74,7 +74,7 @@ func TestTexTerrazzoCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texterrazzo",
+		"gen", "tex", "terrazzo",
 		"-width", "48",
 		"-height", "48",
 		"-style", "dark",
@@ -93,22 +93,22 @@ func TestTexTerrazzoCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texterrazzo"},
-		{"texterrazzo", "extra-arg", "-o", outPath},
-		{"texterrazzo", "-style", "invalid", "-o", outPath},
-		{"texterrazzo", "-mode", "invalid", "-o", outPath},
-		{"texterrazzo", "-width", "0", "-o", outPath},
-		{"texterrazzo", "-height", "-8", "-o", outPath},
-		{"texterrazzo", "-width", "8192", "-o", outPath},
-		{"texterrazzo", "-density", "0.1", "-o", outPath},
-		{"texterrazzo", "-density", "2.5", "-o", outPath},
-		{"texterrazzo", "-chip-scale", "0.2", "-o", outPath},
-		{"texterrazzo", "-chip-scale", "3.0", "-o", outPath},
-		{"texterrazzo", "-grid", "0", "-o", outPath},
-		{"texterrazzo", "-grid", "20", "-o", outPath},
-		{"texterrazzo", "-base-color", "not-hex", "-o", outPath},
-		{"texterrazzo", "-base-color", "#12345", "-o", outPath},
-		{"texterrazzo", "-base-color", "#gggggg", "-o", outPath},
+		{"gen", "tex", "terrazzo"},
+		{"gen", "tex", "terrazzo", "extra-arg", "-o", outPath},
+		{"gen", "tex", "terrazzo", "-style", "invalid", "-o", outPath},
+		{"gen", "tex", "terrazzo", "-mode", "invalid", "-o", outPath},
+		{"gen", "tex", "terrazzo", "-width", "0", "-o", outPath},
+		{"gen", "tex", "terrazzo", "-height", "-8", "-o", outPath},
+		{"gen", "tex", "terrazzo", "-width", "8192", "-o", outPath},
+		{"gen", "tex", "terrazzo", "-density", "0.1", "-o", outPath},
+		{"gen", "tex", "terrazzo", "-density", "2.5", "-o", outPath},
+		{"gen", "tex", "terrazzo", "-chip-scale", "0.2", "-o", outPath},
+		{"gen", "tex", "terrazzo", "-chip-scale", "3.0", "-o", outPath},
+		{"gen", "tex", "terrazzo", "-grid", "0", "-o", outPath},
+		{"gen", "tex", "terrazzo", "-grid", "20", "-o", outPath},
+		{"gen", "tex", "terrazzo", "-base-color", "not-hex", "-o", outPath},
+		{"gen", "tex", "terrazzo", "-base-color", "#12345", "-o", outPath},
+		{"gen", "tex", "terrazzo", "-base-color", "#gggggg", "-o", outPath},
 	}
 
 	for _, args := range cases {

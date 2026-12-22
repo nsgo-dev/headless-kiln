@@ -18,7 +18,7 @@ func TestMeshHelipadCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshhelipad",
+		"gen", "mesh", "helipad",
 		"-preset", "rooftop",
 		"-radius", "8.0",
 		"-deck-height", "2.2",
@@ -41,7 +41,7 @@ func TestMeshHelipadCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshhelipad" || doc.Output != outRooftop ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outRooftop ||
 		doc.Preset != "rooftop" || doc.LightCount != 8 || !doc.Windsock || !doc.SafetyNet ||
 		doc.Submeshes != 4 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -67,7 +67,7 @@ func TestMeshHelipadCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshhelipad",
+		"gen", "mesh", "helipad",
 		"-preset", "offshore",
 		"-radius", "9.0",
 		"-deck-height", "2.6",
@@ -86,16 +86,16 @@ func TestMeshHelipadCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshhelipad"},
-		{"meshhelipad", "extra.glb", "-o", outPath},
-		{"meshhelipad", "-preset", "unknown", "-o", outPath},
-		{"meshhelipad", "-radius", "0", "-o", outPath},
-		{"meshhelipad", "-radius", "-2", "-o", outPath},
-		{"meshhelipad", "-deck-height", "0", "-o", outPath},
-		{"meshhelipad", "-light-count", "-1", "-o", outPath},
-		{"meshhelipad", "-light-count", "65", "-o", outPath},
-		{"meshhelipad", "-segments", "5", "-o", outPath},
-		{"meshhelipad", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "helipad"},
+		{"gen", "mesh", "helipad", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "helipad", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "helipad", "-radius", "0", "-o", outPath},
+		{"gen", "mesh", "helipad", "-radius", "-2", "-o", outPath},
+		{"gen", "mesh", "helipad", "-deck-height", "0", "-o", outPath},
+		{"gen", "mesh", "helipad", "-light-count", "-1", "-o", outPath},
+		{"gen", "mesh", "helipad", "-light-count", "65", "-o", outPath},
+		{"gen", "mesh", "helipad", "-segments", "5", "-o", outPath},
+		{"gen", "mesh", "helipad", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -106,7 +106,7 @@ func TestMeshHelipadCLIUsageErrors(t *testing.T) {
 	}
 
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshhelipad", "-deck-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "helipad", "-deck-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad deck-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

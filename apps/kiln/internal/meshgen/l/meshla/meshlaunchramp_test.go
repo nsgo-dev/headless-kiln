@@ -29,7 +29,7 @@ func TestMeshLaunchRampStylesAndValidity(t *testing.T) {
 			out := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshlaunchramp",
+				"gen", "mesh", "launchramp",
 				"-style", tc.name,
 				"-length", "14",
 				"-width", "6.5",
@@ -49,7 +49,7 @@ func TestMeshLaunchRampStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshlaunchramp" || doc.Output != out || doc.Style != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != out || doc.Style != tc.name {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if !doc.Lit || !doc.HasEmissive || !doc.Guardrails {
@@ -140,7 +140,7 @@ func TestMeshLaunchRampDeterminismAndVariations(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshlaunchramp",
+			"gen", "mesh", "launchramp",
 			"-style", "motocross",
 			"-curve", "0.75",
 			"-seed", "42",
@@ -255,14 +255,14 @@ func TestMeshLaunchRampValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"meshlaunchramp", "-style", "stunt"}},
-		{"bad_style", []string{"meshlaunchramp", "-out", out, "-style", "unknown"}},
-		{"bad_material", []string{"meshlaunchramp", "-out", out, "-material", "glass"}},
-		{"bad_length", []string{"meshlaunchramp", "-out", out, "-length", "2.0"}},
-		{"bad_width", []string{"meshlaunchramp", "-out", out, "-width", "30.0"}},
-		{"bad_height", []string{"meshlaunchramp", "-out", out, "-height", "0.2"}},
-		{"bad_curve", []string{"meshlaunchramp", "-out", out, "-curve", "1.5"}},
-		{"extra_arg", []string{"meshlaunchramp", "-out", out, "extra"}},
+		{"missing_out", []string{"gen", "mesh", "launchramp", "-style", "stunt"}},
+		{"bad_style", []string{"gen", "mesh", "launchramp", "-out", out, "-style", "unknown"}},
+		{"bad_material", []string{"gen", "mesh", "launchramp", "-out", out, "-material", "glass"}},
+		{"bad_length", []string{"gen", "mesh", "launchramp", "-out", out, "-length", "2.0"}},
+		{"bad_width", []string{"gen", "mesh", "launchramp", "-out", out, "-width", "30.0"}},
+		{"bad_height", []string{"gen", "mesh", "launchramp", "-out", out, "-height", "0.2"}},
+		{"bad_curve", []string{"gen", "mesh", "launchramp", "-out", out, "-curve", "1.5"}},
+		{"extra_arg", []string{"gen", "mesh", "launchramp", "-out", out, "extra"}},
 	}
 
 	for _, tc := range cases {

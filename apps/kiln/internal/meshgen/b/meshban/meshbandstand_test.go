@@ -28,7 +28,7 @@ func TestMeshBandstandStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshbandstand",
+				"gen", "mesh", "bandstand",
 				"-style", tc.name,
 				"-width", "8.5",
 				"-depth", "8.0",
@@ -48,7 +48,7 @@ func TestMeshBandstandStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshbandstand" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected result header: %+v", doc)
 			}
 			if doc.Style != tc.name || !doc.Lit || doc.Sides != 8 || doc.Steps != 4 {
@@ -130,7 +130,7 @@ func TestMeshBandstandLitToggleAndPlainOutput(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshbandstand",
+		"gen", "mesh", "bandstand",
 		"-style", "seaside",
 		"-sides", "10",
 		"-steps", "5",
@@ -174,7 +174,7 @@ func TestMeshBandstandLitToggleAndPlainOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshbandstand",
+		"gen", "mesh", "bandstand",
 		"-style", "shell",
 		"-lit=false",
 		"-o", outDark,
@@ -225,16 +225,16 @@ func TestMeshBandstandCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshbandstand"},
-		{"meshbandstand", "extra.glb", "-o", outPath},
-		{"meshbandstand", "-style", "unknown", "-o", outPath},
-		{"meshbandstand", "-width", "0", "-o", outPath},
-		{"meshbandstand", "-depth", "-2", "-o", outPath},
-		{"meshbandstand", "-height", "0", "-o", outPath},
-		{"meshbandstand", "-sides", "5", "-o", outPath},
-		{"meshbandstand", "-sides", "13", "-o", outPath},
-		{"meshbandstand", "-steps", "1", "-o", outPath},
-		{"meshbandstand", "-steps", "9", "-o", outPath},
+		{"gen", "mesh", "bandstand"},
+		{"gen", "mesh", "bandstand", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "bandstand", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "bandstand", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "bandstand", "-depth", "-2", "-o", outPath},
+		{"gen", "mesh", "bandstand", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "bandstand", "-sides", "5", "-o", outPath},
+		{"gen", "mesh", "bandstand", "-sides", "13", "-o", outPath},
+		{"gen", "mesh", "bandstand", "-steps", "1", "-o", outPath},
+		{"gen", "mesh", "bandstand", "-steps", "9", "-o", outPath},
 	}
 
 	for _, args := range cases {

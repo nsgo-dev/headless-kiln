@@ -29,7 +29,7 @@ func TestMeshSarcophagusAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshsarcophagus",
+				"gen", "mesh", "sarcophagus",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -43,7 +43,7 @@ func TestMeshSarcophagusAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshsarcophagus" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Open != 0 || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -209,7 +209,7 @@ func TestMeshSarcophagusDeterminismAndCLI(t *testing.T) {
 	// Plain-text stdout mode.
 	plainOut := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshsarcophagus", "-style", "nordic", "-open", "0.35", "-o", plainOut}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "sarcophagus", "-style", "nordic", "-open", "0.35", "-o", plainOut}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("plain mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), plainOut) || !strings.Contains(stdout.String(), "style=nordic") || !strings.Contains(stdout.String(), "open=0.35") {
@@ -218,14 +218,14 @@ func TestMeshSarcophagusDeterminismAndCLI(t *testing.T) {
 
 	// Usage validation errors.
 	badCases := [][]string{
-		{"meshsarcophagus"},
-		{"meshsarcophagus", "-o", filepath.Join(dir, "bad.glb"), "extra"},
-		{"meshsarcophagus", "-o", filepath.Join(dir, "bad.glb"), "-style", "mayan"},
-		{"meshsarcophagus", "-o", filepath.Join(dir, "bad.glb"), "-width", "0.1"},
-		{"meshsarcophagus", "-o", filepath.Join(dir, "bad.glb"), "-depth", "9.0"},
-		{"meshsarcophagus", "-o", filepath.Join(dir, "bad.glb"), "-height", "-1"},
-		{"meshsarcophagus", "-o", filepath.Join(dir, "bad.glb"), "-open", "-0.1"},
-		{"meshsarcophagus", "-o", filepath.Join(dir, "bad.glb"), "-open", "1.5"},
+		{"gen", "mesh", "sarcophagus"},
+		{"gen", "mesh", "sarcophagus", "-o", filepath.Join(dir, "bad.glb"), "extra"},
+		{"gen", "mesh", "sarcophagus", "-o", filepath.Join(dir, "bad.glb"), "-style", "mayan"},
+		{"gen", "mesh", "sarcophagus", "-o", filepath.Join(dir, "bad.glb"), "-width", "0.1"},
+		{"gen", "mesh", "sarcophagus", "-o", filepath.Join(dir, "bad.glb"), "-depth", "9.0"},
+		{"gen", "mesh", "sarcophagus", "-o", filepath.Join(dir, "bad.glb"), "-height", "-1"},
+		{"gen", "mesh", "sarcophagus", "-o", filepath.Join(dir, "bad.glb"), "-open", "-0.1"},
+		{"gen", "mesh", "sarcophagus", "-o", filepath.Join(dir, "bad.glb"), "-open", "1.5"},
 	}
 	for _, args := range badCases {
 		var out, errBuf bytes.Buffer

@@ -19,7 +19,7 @@ func TestMeshSofaCLIOperations(t *testing.T) {
 	outModern := filepath.Join(dir, "modern_sofa.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshsofa",
+		"gen", "mesh", "sofa",
 		"-style", "modern",
 		"-length", "2.2",
 		"-depth", "0.92",
@@ -40,7 +40,7 @@ func TestMeshSofaCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshsofa" || doc.Output != outModern ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outModern ||
 		doc.Style != "modern" || doc.Seats != 3 || doc.Pillows != 2 ||
 		doc.Seed != 7 || doc.Vertices == 0 || doc.Triangles == 0 ||
 		len(doc.Materials) != 3 {
@@ -68,7 +68,7 @@ func TestMeshSofaCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshsofa",
+			"gen", "mesh", "sofa",
 			"-style", st,
 			"-json",
 			"-o", outFile,
@@ -96,7 +96,7 @@ func TestMeshSofaCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshsofa",
+		"gen", "mesh", "sofa",
 		"-style", "loveseat",
 		"-seats", "2",
 		"-pillows", "0",
@@ -116,19 +116,19 @@ func TestMeshSofaCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshsofa"},
-		{"meshsofa", "extra.glb", "-o", outPath},
-		{"meshsofa", "-style", "beanbag", "-o", outPath},
-		{"meshsofa", "-length", "0.4", "-o", outPath},
-		{"meshsofa", "-length", "8.0", "-o", outPath},
-		{"meshsofa", "-depth", "0.2", "-o", outPath},
-		{"meshsofa", "-depth", "4.0", "-o", outPath},
-		{"meshsofa", "-height", "0.2", "-o", outPath},
-		{"meshsofa", "-height", "2.5", "-o", outPath},
-		{"meshsofa", "-seats", "1", "-o", outPath},
-		{"meshsofa", "-seats", "6", "-o", outPath},
-		{"meshsofa", "-pillows", "-1", "-o", outPath},
-		{"meshsofa", "-pillows", "5", "-o", outPath},
+		{"gen", "mesh", "sofa"},
+		{"gen", "mesh", "sofa", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "sofa", "-style", "beanbag", "-o", outPath},
+		{"gen", "mesh", "sofa", "-length", "0.4", "-o", outPath},
+		{"gen", "mesh", "sofa", "-length", "8.0", "-o", outPath},
+		{"gen", "mesh", "sofa", "-depth", "0.2", "-o", outPath},
+		{"gen", "mesh", "sofa", "-depth", "4.0", "-o", outPath},
+		{"gen", "mesh", "sofa", "-height", "0.2", "-o", outPath},
+		{"gen", "mesh", "sofa", "-height", "2.5", "-o", outPath},
+		{"gen", "mesh", "sofa", "-seats", "1", "-o", outPath},
+		{"gen", "mesh", "sofa", "-seats", "6", "-o", outPath},
+		{"gen", "mesh", "sofa", "-pillows", "-1", "-o", outPath},
+		{"gen", "mesh", "sofa", "-pillows", "5", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -141,7 +141,7 @@ func TestMeshSofaCLIUsageErrors(t *testing.T) {
 	// Invalid hex colors fail in author layer (ExitFailed).
 	for _, flagName := range []string{"-fabric-color", "-pillow-color", "-leg-color"} {
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{"meshsofa", flagName, "not-hex", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+		if code := Run([]string{"gen", "mesh", "sofa", flagName, "not-hex", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 			t.Fatalf("%s bad hex: got exit %d, want ExitFailed (%d); stderr=%s", flagName, code, ExitFailed, stderr.String())
 		}
 	}

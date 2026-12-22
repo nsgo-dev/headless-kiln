@@ -21,7 +21,7 @@ func TestMeshBoatTrailerAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshboattrailer",
+				"gen", "mesh", "boattrailer",
 				"-style", style,
 				"-seed", "42",
 				"-json",
@@ -35,7 +35,7 @@ func TestMeshBoatTrailerAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshboattrailer" || doc.Output != outPath || doc.Style != style {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Style != style {
 				t.Fatalf("unexpected doc: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 6 {
@@ -118,7 +118,7 @@ func TestMeshBoatTrailerDeterminismAndFlags(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshboattrailer",
+			"gen", "mesh", "boattrailer",
 			"-style", "bunk",
 			"-width", "2.35",
 			"-depth", "6.20",
@@ -179,15 +179,15 @@ func TestMeshBoatTrailerUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshboattrailer"},
-		{"meshboattrailer", "extra.glb", "-o", outPath},
-		{"meshboattrailer", "-style", "unknown", "-o", outPath},
-		{"meshboattrailer", "-width", "0", "-o", outPath},
-		{"meshboattrailer", "-width", "-2", "-o", outPath},
-		{"meshboattrailer", "-depth", "0", "-o", outPath},
-		{"meshboattrailer", "-depth", "-5", "-o", outPath},
-		{"meshboattrailer", "-height", "0", "-o", outPath},
-		{"meshboattrailer", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "boattrailer"},
+		{"gen", "mesh", "boattrailer", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "boattrailer", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "boattrailer", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "boattrailer", "-width", "-2", "-o", outPath},
+		{"gen", "mesh", "boattrailer", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "boattrailer", "-depth", "-5", "-o", outPath},
+		{"gen", "mesh", "boattrailer", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "boattrailer", "-height", "-1", "-o", outPath},
 	}
 
 	for _, args := range cases {

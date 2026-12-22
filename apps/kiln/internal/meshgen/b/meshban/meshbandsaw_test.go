@@ -235,7 +235,7 @@ func TestMeshBandsawCLIExecutionAndErrors(t *testing.T) {
 	// JSON CLI execution.
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshbandsaw",
+		"gen", "mesh", "bandsaw",
 		"-out", outPath,
 		"-style", "woodshop",
 		"-material", "green",
@@ -272,7 +272,7 @@ func TestMeshBandsawCLIExecutionAndErrors(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshbandsaw" || doc.Output != outPath {
+	if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 		t.Fatalf("unexpected json header: %+v", doc)
 	}
 	if doc.Style != "woodshop" || doc.Material != "green" ||
@@ -301,7 +301,7 @@ func TestMeshBandsawCLIExecutionAndErrors(t *testing.T) {
 	plainOut := filepath.Join(dir, "sawmill.glb")
 	stdout.Reset()
 	stderr.Reset()
-	code = Run([]string{"meshbandsaw", "-out", plainOut, "-style", "sawmill", "-material", "stainless", "-lit=false"}, nil, &stdout, &stderr)
+	code = Run([]string{"gen", "mesh", "bandsaw", "-out", plainOut, "-style", "sawmill", "-material", "stainless", "-lit=false"}, nil, &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("Run plain exit %d, stderr=%s", code, stderr.String())
 	}
@@ -311,15 +311,15 @@ func TestMeshBandsawCLIExecutionAndErrors(t *testing.T) {
 
 	// Error cases.
 	errCases := [][]string{
-		{"meshbandsaw"},
-		{"meshbandsaw", "-out", filepath.Join(dir, "bad.glb"), "-style", "laser"},
-		{"meshbandsaw", "-out", filepath.Join(dir, "bad.glb"), "-material", "neon"},
-		{"meshbandsaw", "-out", filepath.Join(dir, "bad.glb"), "-width", "0.1"},
-		{"meshbandsaw", "-out", filepath.Join(dir, "bad.glb"), "-depth", "9.0"},
-		{"meshbandsaw", "-out", filepath.Join(dir, "bad.glb"), "-height", "0.2"},
-		{"meshbandsaw", "-out", filepath.Join(dir, "bad.glb"), "-open", "1.5"},
-		{"meshbandsaw", "-out", filepath.Join(dir, "bad.glb"), "-open", "-0.1"},
-		{"meshbandsaw", "-out", filepath.Join(dir, "bad.glb"), "extra_arg"},
+		{"gen", "mesh", "bandsaw"},
+		{"gen", "mesh", "bandsaw", "-out", filepath.Join(dir, "bad.glb"), "-style", "laser"},
+		{"gen", "mesh", "bandsaw", "-out", filepath.Join(dir, "bad.glb"), "-material", "neon"},
+		{"gen", "mesh", "bandsaw", "-out", filepath.Join(dir, "bad.glb"), "-width", "0.1"},
+		{"gen", "mesh", "bandsaw", "-out", filepath.Join(dir, "bad.glb"), "-depth", "9.0"},
+		{"gen", "mesh", "bandsaw", "-out", filepath.Join(dir, "bad.glb"), "-height", "0.2"},
+		{"gen", "mesh", "bandsaw", "-out", filepath.Join(dir, "bad.glb"), "-open", "1.5"},
+		{"gen", "mesh", "bandsaw", "-out", filepath.Join(dir, "bad.glb"), "-open", "-0.1"},
+		{"gen", "mesh", "bandsaw", "-out", filepath.Join(dir, "bad.glb"), "extra_arg"},
 	}
 	for _, args := range errCases {
 		stdout.Reset()

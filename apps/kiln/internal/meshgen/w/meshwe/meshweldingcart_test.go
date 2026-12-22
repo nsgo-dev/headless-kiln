@@ -29,7 +29,7 @@ func TestMeshWeldingCartStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshweldingcart",
+				"gen", "mesh", "weldingcart",
 				"-style", tc.name,
 				"-json",
 				"-out", outPath,
@@ -42,7 +42,7 @@ func TestMeshWeldingCartStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshweldingcart" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Material != tc.expectedMat || !doc.Lit || !doc.Helmet ||
 				doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Meshes < tc.minMats ||
 				!doc.HasUVs || !doc.HasTangents {
@@ -180,7 +180,7 @@ func TestMeshWeldingCartFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshweldingcart",
+			"gen", "mesh", "weldingcart",
 			"-style", "oxy",
 			"-length", "0.75",
 			"-width", "0.68",
@@ -219,15 +219,15 @@ func TestMeshWeldingCartValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing output", []string{"meshweldingcart"}},
-		{"positional arg", []string{"meshweldingcart", "-out", out, "extra"}},
-		{"invalid style", []string{"meshweldingcart", "-style", "arc", "-out", out}},
-		{"invalid material", []string{"meshweldingcart", "-material", "neon", "-out", out}},
-		{"length too small", []string{"meshweldingcart", "-length", "0.1", "-out", out}},
-		{"length too large", []string{"meshweldingcart", "-length", "5.0", "-out", out}},
-		{"width too small", []string{"meshweldingcart", "-width", "0.1", "-out", out}},
-		{"height too small", []string{"meshweldingcart", "-height", "0.2", "-out", out}},
-		{"negative height", []string{"meshweldingcart", "-height", "-1", "-out", out}},
+		{"missing output", []string{"gen", "mesh", "weldingcart"}},
+		{"positional arg", []string{"gen", "mesh", "weldingcart", "-out", out, "extra"}},
+		{"invalid style", []string{"gen", "mesh", "weldingcart", "-style", "arc", "-out", out}},
+		{"invalid material", []string{"gen", "mesh", "weldingcart", "-material", "neon", "-out", out}},
+		{"length too small", []string{"gen", "mesh", "weldingcart", "-length", "0.1", "-out", out}},
+		{"length too large", []string{"gen", "mesh", "weldingcart", "-length", "5.0", "-out", out}},
+		{"width too small", []string{"gen", "mesh", "weldingcart", "-width", "0.1", "-out", out}},
+		{"height too small", []string{"gen", "mesh", "weldingcart", "-height", "0.2", "-out", out}},
+		{"negative height", []string{"gen", "mesh", "weldingcart", "-height", "-1", "-out", out}},
 	}
 
 	for _, tc := range cases {

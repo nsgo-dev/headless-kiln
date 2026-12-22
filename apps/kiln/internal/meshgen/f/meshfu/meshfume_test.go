@@ -174,7 +174,7 @@ func TestMeshFumeCLIOperations(t *testing.T) {
 	// JSON output run.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshfume",
+		"gen", "mesh", "fume",
 		"-preset", "hood",
 		"-scale", "1.1",
 		"-sash", "0.65",
@@ -192,7 +192,7 @@ func TestMeshFumeCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshfume" || doc.Output != outHood ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outHood ||
 		doc.Preset != "hood" || doc.Finish != "gray" || !doc.Glassware || !doc.Lit ||
 		doc.Submeshes != 7 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -218,7 +218,7 @@ func TestMeshFumeCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshfume",
+		"gen", "mesh", "fume",
 		"-preset", "glovebox",
 		"-finish", "steel",
 		"-out", outGlove,
@@ -237,14 +237,14 @@ func TestMeshFumeCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshfume"},
-		{"meshfume", "extra.glb", "-out", outPath},
-		{"meshfume", "-preset", "unknown", "-out", outPath},
-		{"meshfume", "-finish", "chrome", "-out", outPath},
-		{"meshfume", "-scale", "0", "-out", outPath},
-		{"meshfume", "-scale", "-1", "-out", outPath},
-		{"meshfume", "-sash", "-0.1", "-out", outPath},
-		{"meshfume", "-sash", "1.1", "-out", outPath},
+		{"gen", "mesh", "fume"},
+		{"gen", "mesh", "fume", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "fume", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "fume", "-finish", "chrome", "-out", outPath},
+		{"gen", "mesh", "fume", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "fume", "-scale", "-1", "-out", outPath},
+		{"gen", "mesh", "fume", "-sash", "-0.1", "-out", outPath},
+		{"gen", "mesh", "fume", "-sash", "1.1", "-out", outPath},
 	}
 
 	for _, args := range cases {

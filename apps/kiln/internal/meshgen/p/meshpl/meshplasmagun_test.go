@@ -167,7 +167,7 @@ func TestMeshPlasmaGunCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshplasmagun",
+		"gen", "mesh", "plasmagun",
 		"-style", "cannon",
 		"-finish", "stealth",
 		"-energy", "cyan",
@@ -184,7 +184,7 @@ func TestMeshPlasmaGunCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshplasmagun" || doc.Output != outCannon ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCannon ||
 		doc.Style != "cannon" || doc.Finish != "stealth" || doc.Energy != "cyan" ||
 		doc.Scale != 1.4 || !doc.Optic || doc.Seed != 77 ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 {
@@ -208,7 +208,7 @@ func TestMeshPlasmaGunCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshplasmagun",
+		"gen", "mesh", "plasmagun",
 		"-style", "pistol",
 		"-o", outPistol,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -226,7 +226,7 @@ func TestMeshPlasmaGunCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshplasmagun",
+			"gen", "mesh", "plasmagun",
 			"-style", "rifle",
 			"-finish", fin,
 			"-o", outFin,
@@ -239,7 +239,7 @@ func TestMeshPlasmaGunCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshplasmagun",
+			"gen", "mesh", "plasmagun",
 			"-style", "rifle",
 			"-energy", en,
 			"-o", outEn,
@@ -257,13 +257,13 @@ func TestMeshPlasmaGunCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -o", []string{"meshplasmagun"}},
-		{"extra positional arg", []string{"meshplasmagun", "-o", out, "extra"}},
-		{"bad style", []string{"meshplasmagun", "-style", "railgun", "-o", out}},
-		{"bad finish", []string{"meshplasmagun", "-finish", "gold", "-o", out}},
-		{"bad energy", []string{"meshplasmagun", "-energy", "orange", "-o", out}},
-		{"zero scale", []string{"meshplasmagun", "-scale", "0", "-o", out}},
-		{"negative scale", []string{"meshplasmagun", "-scale", "-1", "-o", out}},
+		{"missing -o", []string{"gen", "mesh", "plasmagun"}},
+		{"extra positional arg", []string{"gen", "mesh", "plasmagun", "-o", out, "extra"}},
+		{"bad style", []string{"gen", "mesh", "plasmagun", "-style", "railgun", "-o", out}},
+		{"bad finish", []string{"gen", "mesh", "plasmagun", "-finish", "gold", "-o", out}},
+		{"bad energy", []string{"gen", "mesh", "plasmagun", "-energy", "orange", "-o", out}},
+		{"zero scale", []string{"gen", "mesh", "plasmagun", "-scale", "0", "-o", out}},
+		{"negative scale", []string{"gen", "mesh", "plasmagun", "-scale", "-1", "-o", out}},
 	}
 
 	for _, tc := range cases {

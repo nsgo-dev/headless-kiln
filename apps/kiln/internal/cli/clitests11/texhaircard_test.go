@@ -17,7 +17,7 @@ func TestTexHairCardCLIFeedsHairCard(t *testing.T) {
 	dir := t.TempDir()
 	atlas := filepath.Join(dir, "atlas.png")
 	var stdout, stderr bytes.Buffer
-	if code := cliassetgraph.Run([]string{"texhaircard", "-width", "64", "-height", "64", "-tiles", "4", "-strands", "12", "-seed", "5", "-o", atlas, "-out-root-tip", filepath.Join(dir, "root.png"), "-json"}, nil, &stdout, &stderr); code != clicore.ExitOK {
+	if code := cliassetgraph.Run([]string{"gen", "tex", "haircard", "-width", "64", "-height", "64", "-tiles", "4", "-strands", "12", "-seed", "5", "-o", atlas, "-out-root-tip", filepath.Join(dir, "root.png"), "-json"}, nil, &stdout, &stderr); code != clicore.ExitOK {
 		t.Fatalf("texhaircard exit %d: %s %s", code, stderr.String(), stdout.String())
 	}
 	var doc cliuv.ThcResult
@@ -46,9 +46,9 @@ func TestTexHairCardCLIFeedsHairCard(t *testing.T) {
 func TestTexHairCardCLIUsageErrors(t *testing.T) {
 	dir := t.TempDir()
 	for name, args := range map[string][]string{
-		"no output":      {"texhaircard"},
-		"bad tiles":      {"texhaircard", "-tiles", "0", "-o", filepath.Join(dir, "a.png")},
-		"bad color":      {"texhaircard", "-root-color", "nope", "-o", filepath.Join(dir, "a.png")},
+		"no output":      {"gen", "tex", "haircard"},
+		"bad tiles":      {"gen", "tex", "haircard", "-tiles", "0", "-o", filepath.Join(dir, "a.png")},
+		"bad color":      {"gen", "tex", "haircard", "-root-color", "nope", "-o", filepath.Join(dir, "a.png")},
 		"atlas on fur":   {"haircard", "-mode", "fur-shells", "-atlas-tiles", "2", "-o", filepath.Join(dir, "a.glb"), "in.glb"},
 		"too many tiles": {"haircard", "-atlas-tiles", "17", "-o", filepath.Join(dir, "b.glb")},
 	} {

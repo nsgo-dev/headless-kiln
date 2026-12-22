@@ -32,7 +32,7 @@ func TestMeshCircusTentStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshcircustent",
+				"gen", "mesh", "circustent",
 				"-style", tc.name,
 				"-seed", "7",
 				"-json",
@@ -46,7 +46,7 @@ func TestMeshCircusTentStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshcircustent" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected result header: %+v", doc)
 			}
 			if doc.Style != tc.name || doc.Width != tc.wantWidth || doc.Depth != tc.wantDepth ||
@@ -185,7 +185,7 @@ func TestMeshCircusTentLitToggleAndDeterminism(t *testing.T) {
 	runArgs := func(out string, seed string) string {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshcircustent",
+			"gen", "mesh", "circustent",
 			"-style", "sideshow",
 			"-width", "9.5",
 			"-depth", "5.2",
@@ -237,14 +237,14 @@ func TestMeshCircusTentValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"meshcircustent"}},
-		{"positional_arg", []string{"meshcircustent", "-o", out, "extra"}},
-		{"bad_style", []string{"meshcircustent", "-o", out, "-style", "igloo"}},
-		{"bad_width", []string{"meshcircustent", "-o", out, "-width", "-2"}},
-		{"bad_depth", []string{"meshcircustent", "-o", out, "-depth", "0"}},
-		{"bad_height", []string{"meshcircustent", "-o", out, "-height", "-5"}},
-		{"stripes_low", []string{"meshcircustent", "-o", out, "-stripes", "2"}},
-		{"stripes_high", []string{"meshcircustent", "-o", out, "-stripes", "40"}},
+		{"missing_out", []string{"gen", "mesh", "circustent"}},
+		{"positional_arg", []string{"gen", "mesh", "circustent", "-o", out, "extra"}},
+		{"bad_style", []string{"gen", "mesh", "circustent", "-o", out, "-style", "igloo"}},
+		{"bad_width", []string{"gen", "mesh", "circustent", "-o", out, "-width", "-2"}},
+		{"bad_depth", []string{"gen", "mesh", "circustent", "-o", out, "-depth", "0"}},
+		{"bad_height", []string{"gen", "mesh", "circustent", "-o", out, "-height", "-5"}},
+		{"stripes_low", []string{"gen", "mesh", "circustent", "-o", out, "-stripes", "2"}},
+		{"stripes_high", []string{"gen", "mesh", "circustent", "-o", out, "-stripes", "40"}},
 	}
 
 	for _, tc := range cases {

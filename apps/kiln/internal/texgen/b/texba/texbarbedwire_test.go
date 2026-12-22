@@ -20,7 +20,7 @@ func TestTexBarbedWireAllStylesAndPNGOutputs(t *testing.T) {
 			outDir := filepath.Join(dir, "wire_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texbarbedwire",
+				"gen", "tex", "barbedwire",
 				"-out", outDir,
 				"-style", style,
 				"-size", "64",
@@ -37,7 +37,7 @@ func TestTexBarbedWireAllStylesAndPNGOutputs(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("style %s: unmarshal json: %v\n%s", style, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texbarbedwire" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("style %s: unexpected envelope: %+v", style, doc)
 			}
 			if doc.Style != style || doc.Size != 64 || doc.Repeat != 2 || doc.Seed != 42 {
@@ -115,7 +115,7 @@ func TestTexBarbedWireAllStylesAndPNGOutputs(t *testing.T) {
 	textDir := filepath.Join(dir, "text_out")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texbarbedwire",
+		"gen", "tex", "barbedwire",
 		"-out", textDir,
 		"-style", "razor",
 		"-size", "32",
@@ -144,7 +144,7 @@ func TestTexBarbedWireDeterminism(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"texbarbedwire",
+			"gen", "tex", "barbedwire",
 			"-out", tc.out,
 			"-style", "rusted",
 			"-size", "48",
@@ -232,17 +232,17 @@ func TestTexBarbedWireCLIUsageErrors(t *testing.T) {
 	outDir := filepath.Join(dir, "out")
 
 	cases := [][]string{
-		{"texbarbedwire"},
-		{"texbarbedwire", "-out", outDir, "extra-arg"},
-		{"texbarbedwire", "-out", outDir, "-style", "unknown"},
-		{"texbarbedwire", "-out", outDir, "-size", "8"},
-		{"texbarbedwire", "-out", outDir, "-size", "8192"},
-		{"texbarbedwire", "-out", outDir, "-repeat", "0"},
-		{"texbarbedwire", "-out", outDir, "-repeat", "32"},
-		{"texbarbedwire", "-out", outDir, "-wear", "-0.1"},
-		{"texbarbedwire", "-out", outDir, "-wear", "1.5"},
-		{"texbarbedwire", "-out", outDir, "-tint", "not-a-color"},
-		{"texbarbedwire", "-out", outDir, "-tint", "#12345"},
+		{"gen", "tex", "barbedwire"},
+		{"gen", "tex", "barbedwire", "-out", outDir, "extra-arg"},
+		{"gen", "tex", "barbedwire", "-out", outDir, "-style", "unknown"},
+		{"gen", "tex", "barbedwire", "-out", outDir, "-size", "8"},
+		{"gen", "tex", "barbedwire", "-out", outDir, "-size", "8192"},
+		{"gen", "tex", "barbedwire", "-out", outDir, "-repeat", "0"},
+		{"gen", "tex", "barbedwire", "-out", outDir, "-repeat", "32"},
+		{"gen", "tex", "barbedwire", "-out", outDir, "-wear", "-0.1"},
+		{"gen", "tex", "barbedwire", "-out", outDir, "-wear", "1.5"},
+		{"gen", "tex", "barbedwire", "-out", outDir, "-tint", "not-a-color"},
+		{"gen", "tex", "barbedwire", "-out", outDir, "-tint", "#12345"},
 	}
 
 	for _, args := range cases {

@@ -154,7 +154,7 @@ func TestMeshKayakBoatCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshkayakboat",
+		"gen", "mesh", "kayakboat",
 		"-style", "touring",
 		"-width", "0.64",
 		"-depth", "4.90",
@@ -170,7 +170,7 @@ func TestMeshKayakBoatCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshkayakboat" || doc.Output != outTouring ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outTouring ||
 		doc.Style != "touring" || !doc.Paddle || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -195,7 +195,7 @@ func TestMeshKayakBoatCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshkayakboat",
+		"gen", "mesh", "kayakboat",
 		"-style", "whitewater",
 		"-paddle=false",
 		"-o", outWW,
@@ -217,16 +217,16 @@ func TestMeshKayakBoatCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -o", []string{"meshkayakboat"}},
-		{"extra positional arg", []string{"meshkayakboat", "-o", out, "extra"}},
-		{"bad style", []string{"meshkayakboat", "-style", "catamaran", "-o", out}},
-		{"width zero", []string{"meshkayakboat", "-width", "0", "-o", out}},
-		{"width too small", []string{"meshkayakboat", "-width", "0.2", "-o", out}},
-		{"width too large", []string{"meshkayakboat", "-width", "3.0", "-o", out}},
-		{"depth too small", []string{"meshkayakboat", "-depth", "0.8", "-o", out}},
-		{"depth too large", []string{"meshkayakboat", "-depth", "12.0", "-o", out}},
-		{"height too small", []string{"meshkayakboat", "-height", "0.1", "-o", out}},
-		{"height too large", []string{"meshkayakboat", "-height", "2.0", "-o", out}},
+		{"missing -o", []string{"gen", "mesh", "kayakboat"}},
+		{"extra positional arg", []string{"gen", "mesh", "kayakboat", "-o", out, "extra"}},
+		{"bad style", []string{"gen", "mesh", "kayakboat", "-style", "catamaran", "-o", out}},
+		{"width zero", []string{"gen", "mesh", "kayakboat", "-width", "0", "-o", out}},
+		{"width too small", []string{"gen", "mesh", "kayakboat", "-width", "0.2", "-o", out}},
+		{"width too large", []string{"gen", "mesh", "kayakboat", "-width", "3.0", "-o", out}},
+		{"depth too small", []string{"gen", "mesh", "kayakboat", "-depth", "0.8", "-o", out}},
+		{"depth too large", []string{"gen", "mesh", "kayakboat", "-depth", "12.0", "-o", out}},
+		{"height too small", []string{"gen", "mesh", "kayakboat", "-height", "0.1", "-o", out}},
+		{"height too large", []string{"gen", "mesh", "kayakboat", "-height", "2.0", "-o", out}},
 	}
 
 	for _, tc := range cases {

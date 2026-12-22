@@ -18,7 +18,7 @@ func TestMeshFootbridgeCLIOperations(t *testing.T) {
 	// End-to-end JSON run with custom dimensions and colors.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshfootbridge",
+		"gen", "mesh", "footbridge",
 		"-style", "stone",
 		"-length", "7.5",
 		"-width", "2.5",
@@ -35,7 +35,7 @@ func TestMeshFootbridgeCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshfootbridge" || doc.Output != outStone ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outStone ||
 		doc.Style != "stone" || doc.Length != 7.5 || doc.Width != 2.5 ||
 		doc.ArchHeight != 0.9 || !doc.Railings || doc.Submeshes != 2 ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 {
@@ -59,7 +59,7 @@ func TestMeshFootbridgeCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshfootbridge",
+		"gen", "mesh", "footbridge",
 		"-style", "catwalk",
 		"-length", "5.0",
 		"-railings=false",
@@ -91,14 +91,14 @@ func TestMeshFootbridgeCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshfootbridge"},
-		{"meshfootbridge", "extra.glb", "-o", outPath},
-		{"meshfootbridge", "-style", "bamboo", "-o", outPath},
-		{"meshfootbridge", "-length", "0", "-o", outPath},
-		{"meshfootbridge", "-length", "-4", "-o", outPath},
-		{"meshfootbridge", "-width", "0", "-o", outPath},
-		{"meshfootbridge", "-arch-height", "-0.1", "-o", outPath},
-		{"meshfootbridge", "-arch-height", "3.5", "-o", outPath},
+		{"gen", "mesh", "footbridge"},
+		{"gen", "mesh", "footbridge", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "footbridge", "-style", "bamboo", "-o", outPath},
+		{"gen", "mesh", "footbridge", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "footbridge", "-length", "-4", "-o", outPath},
+		{"gen", "mesh", "footbridge", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "footbridge", "-arch-height", "-0.1", "-o", outPath},
+		{"gen", "mesh", "footbridge", "-arch-height", "3.5", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -111,7 +111,7 @@ func TestMeshFootbridgeCLIUsageErrors(t *testing.T) {
 	// Invalid hex colors fail in author layer (ExitFailed).
 	for _, flagName := range []string{"-deck-color", "-rail-color"} {
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{"meshfootbridge", flagName, "not-a-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+		if code := Run([]string{"gen", "mesh", "footbridge", flagName, "not-a-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 			t.Fatalf("bad %s: got exit %d, want ExitFailed (%d); stderr=%s", flagName, code, ExitFailed, stderr.String())
 		}
 	}

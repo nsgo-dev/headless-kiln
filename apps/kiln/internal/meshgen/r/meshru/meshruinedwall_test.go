@@ -180,7 +180,7 @@ func TestMeshRuinedWallCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshruinedwall",
+		"gen", "mesh", "ruinedwall",
 		"-style", "concrete",
 		"-width", "7.0",
 		"-depth", "0.8",
@@ -197,7 +197,7 @@ func TestMeshRuinedWallCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshruinedwall" || doc.Output != outConcrete ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outConcrete ||
 		doc.Style != "concrete" || doc.Submeshes < 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected json doc: %+v", doc)
 	}
@@ -219,7 +219,7 @@ func TestMeshRuinedWallCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshruinedwall",
+		"gen", "mesh", "ruinedwall",
 		"-style", "temple",
 		"-o", outTemple,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -236,15 +236,15 @@ func TestMeshRuinedWallCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshruinedwall"},
-		{"meshruinedwall", "extra.glb", "-o", outPath},
-		{"meshruinedwall", "-style", "unknown", "-o", outPath},
-		{"meshruinedwall", "-width", "0", "-o", outPath},
-		{"meshruinedwall", "-width", "999", "-o", outPath},
-		{"meshruinedwall", "-depth", "0", "-o", outPath},
-		{"meshruinedwall", "-height", "0", "-o", outPath},
-		{"meshruinedwall", "-damage", "-0.1", "-o", outPath},
-		{"meshruinedwall", "-damage", "1.5", "-o", outPath},
+		{"gen", "mesh", "ruinedwall"},
+		{"gen", "mesh", "ruinedwall", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "ruinedwall", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "ruinedwall", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "ruinedwall", "-width", "999", "-o", outPath},
+		{"gen", "mesh", "ruinedwall", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "ruinedwall", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "ruinedwall", "-damage", "-0.1", "-o", outPath},
+		{"gen", "mesh", "ruinedwall", "-damage", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

@@ -33,7 +33,7 @@ func TestMeshWalkieTalkieAllPresets(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshwalkietalkie",
+				"gen", "mesh", "walkietalkie",
 				"-preset", tc.name,
 				"-seed", "42",
 				"-json",
@@ -46,7 +46,7 @@ func TestMeshWalkieTalkieAllPresets(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshwalkietalkie" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Preset != tc.name || doc.Color != tc.wantColor || doc.Submeshes != tc.wantMats {
@@ -128,7 +128,7 @@ func TestMeshWalkieTalkieFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshwalkietalkie",
+			"gen", "mesh", "walkietalkie",
 			"-preset", "tactical",
 			"-scale", "1.5",
 			"-antenna", "1.4",
@@ -225,14 +225,14 @@ func TestMeshWalkieTalkieCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshwalkietalkie"},
-		{"meshwalkietalkie", "extra.glb", "-out", outPath},
-		{"meshwalkietalkie", "-preset", "invalid", "-out", outPath},
-		{"meshwalkietalkie", "-scale", "0", "-out", outPath},
-		{"meshwalkietalkie", "-scale", "-2", "-out", outPath},
-		{"meshwalkietalkie", "-antenna", "0.4", "-out", outPath},
-		{"meshwalkietalkie", "-antenna", "2.1", "-out", outPath},
-		{"meshwalkietalkie", "-color", "neonpink", "-out", outPath},
+		{"gen", "mesh", "walkietalkie"},
+		{"gen", "mesh", "walkietalkie", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "walkietalkie", "-preset", "invalid", "-out", outPath},
+		{"gen", "mesh", "walkietalkie", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "walkietalkie", "-scale", "-2", "-out", outPath},
+		{"gen", "mesh", "walkietalkie", "-antenna", "0.4", "-out", outPath},
+		{"gen", "mesh", "walkietalkie", "-antenna", "2.1", "-out", outPath},
+		{"gen", "mesh", "walkietalkie", "-color", "neonpink", "-out", outPath},
 	}
 
 	for _, args := range cases {

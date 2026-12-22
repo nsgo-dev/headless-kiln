@@ -19,7 +19,7 @@ func TestTexHoundstoothCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texhoundstooth",
+		"gen", "tex", "houndstooth",
 		"-width", "96",
 		"-height", "96",
 		"-preset", "glencheck",
@@ -44,7 +44,7 @@ func TestTexHoundstoothCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texhoundstooth" ||
+	if !doc.OK || doc.Command != "gen" ||
 		doc.Preset != "glencheck" || doc.Mode != "albedo" ||
 		doc.Width != 96 || doc.Height != 96 ||
 		doc.Scale != 3 || doc.ThreadCount != 8 || doc.Seed != 7 {
@@ -72,7 +72,7 @@ func TestTexHoundstoothCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texhoundstooth",
+		"gen", "tex", "houndstooth",
 		"-width", "64",
 		"-height", "64",
 		"-preset", "tweed",
@@ -98,24 +98,24 @@ func TestTexHoundstoothCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texhoundstooth"},
-		{"texhoundstooth", "extra-arg", "-o", outPath},
-		{"texhoundstooth", "-preset", "unknown", "-o", outPath},
-		{"texhoundstooth", "-mode", "unknown", "-o", outPath},
-		{"texhoundstooth", "-width", "0", "-o", outPath},
-		{"texhoundstooth", "-width", "8192", "-o", outPath},
-		{"texhoundstooth", "-height", "-1", "-o", outPath},
-		{"texhoundstooth", "-height", "8192", "-o", outPath},
-		{"texhoundstooth", "-scale", "0", "-o", outPath},
-		{"texhoundstooth", "-scale", "64", "-o", outPath},
-		{"texhoundstooth", "-thread-count", "2", "-o", outPath},
-		{"texhoundstooth", "-thread-count", "64", "-o", outPath},
-		{"texhoundstooth", "-weave-depth", "-0.1", "-o", outPath},
-		{"texhoundstooth", "-weave-depth", "1.5", "-o", outPath},
-		{"texhoundstooth", "-fuzz", "-0.1", "-o", outPath},
-		{"texhoundstooth", "-fuzz", "1.5", "-o", outPath},
-		{"texhoundstooth", "-wear", "-0.1", "-o", outPath},
-		{"texhoundstooth", "-wear", "1.5", "-o", outPath},
+		{"gen", "tex", "houndstooth"},
+		{"gen", "tex", "houndstooth", "extra-arg", "-o", outPath},
+		{"gen", "tex", "houndstooth", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "houndstooth", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "houndstooth", "-width", "0", "-o", outPath},
+		{"gen", "tex", "houndstooth", "-width", "8192", "-o", outPath},
+		{"gen", "tex", "houndstooth", "-height", "-1", "-o", outPath},
+		{"gen", "tex", "houndstooth", "-height", "8192", "-o", outPath},
+		{"gen", "tex", "houndstooth", "-scale", "0", "-o", outPath},
+		{"gen", "tex", "houndstooth", "-scale", "64", "-o", outPath},
+		{"gen", "tex", "houndstooth", "-thread-count", "2", "-o", outPath},
+		{"gen", "tex", "houndstooth", "-thread-count", "64", "-o", outPath},
+		{"gen", "tex", "houndstooth", "-weave-depth", "-0.1", "-o", outPath},
+		{"gen", "tex", "houndstooth", "-weave-depth", "1.5", "-o", outPath},
+		{"gen", "tex", "houndstooth", "-fuzz", "-0.1", "-o", outPath},
+		{"gen", "tex", "houndstooth", "-fuzz", "1.5", "-o", outPath},
+		{"gen", "tex", "houndstooth", "-wear", "-0.1", "-o", outPath},
+		{"gen", "tex", "houndstooth", "-wear", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

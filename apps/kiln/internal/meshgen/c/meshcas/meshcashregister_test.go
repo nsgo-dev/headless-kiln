@@ -34,7 +34,7 @@ func TestMeshCashRegisterAllPresets(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshcashregister",
+				"gen", "mesh", "cashregister",
 				"-preset", tc.name,
 				"-seed", "42",
 				"-json",
@@ -48,7 +48,7 @@ func TestMeshCashRegisterAllPresets(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshcashregister" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected result header: %+v", doc)
 			}
 			if doc.Preset != tc.name || doc.Finish != tc.wantDefaultFin ||
@@ -186,7 +186,7 @@ func TestMeshCashRegisterDeterminismAndPlainOutput(t *testing.T) {
 
 	var stdoutA, stderrA bytes.Buffer
 	if code := Run([]string{
-		"meshcashregister",
+		"gen", "mesh", "cashregister",
 		"-preset", "open",
 		"-scanner",
 		"-finish", "brass",
@@ -201,7 +201,7 @@ func TestMeshCashRegisterDeterminismAndPlainOutput(t *testing.T) {
 
 	var stdoutB, stderrB bytes.Buffer
 	if code := Run([]string{
-		"meshcashregister",
+		"gen", "mesh", "cashregister",
 		"-preset", "open",
 		"-scanner",
 		"-finish", "brass",
@@ -229,12 +229,12 @@ func TestMeshCashRegisterUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcashregister"},
-		{"meshcashregister", "extra.glb", "-out", outPath},
-		{"meshcashregister", "-preset", "invalid", "-out", outPath},
-		{"meshcashregister", "-scale", "0", "-out", outPath},
-		{"meshcashregister", "-scale", "-1.5", "-out", outPath},
-		{"meshcashregister", "-finish", "wood", "-out", outPath},
+		{"gen", "mesh", "cashregister"},
+		{"gen", "mesh", "cashregister", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "cashregister", "-preset", "invalid", "-out", outPath},
+		{"gen", "mesh", "cashregister", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "cashregister", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "cashregister", "-finish", "wood", "-out", outPath},
 	}
 
 	for _, args := range cases {

@@ -29,7 +29,7 @@ func TestMeshBioLabAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshbiolab",
+				"gen", "mesh", "biolab",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -43,7 +43,7 @@ func TestMeshBioLabAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshbiolab" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != tc.name {
@@ -128,7 +128,7 @@ func TestMeshBioLabFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshbiolab",
+			"gen", "mesh", "biolab",
 			"-style", "sequencer",
 			"-width", "1.8",
 			"-depth", "1.0",
@@ -197,14 +197,14 @@ func TestMeshBioLabCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshbiolab"},
-		{"meshbiolab", "extra.glb", "-o", outPath},
-		{"meshbiolab", "-style", "unknown", "-o", outPath},
-		{"meshbiolab", "-width", "-1", "-o", outPath},
-		{"meshbiolab", "-depth", "-0.5", "-o", outPath},
-		{"meshbiolab", "-height", "-2", "-o", outPath},
-		{"meshbiolab", "-vials", "-1", "-o", outPath},
-		{"meshbiolab", "-vials", "13", "-o", outPath},
+		{"gen", "mesh", "biolab"},
+		{"gen", "mesh", "biolab", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "biolab", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "biolab", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "biolab", "-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "biolab", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "biolab", "-vials", "-1", "-o", outPath},
+		{"gen", "mesh", "biolab", "-vials", "13", "-o", outPath},
 	}
 
 	for _, args := range cases {

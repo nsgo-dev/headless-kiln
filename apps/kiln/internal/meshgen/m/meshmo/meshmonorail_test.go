@@ -68,7 +68,7 @@ func TestMeshMonorailStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshmonorail",
+				"gen", "mesh", "monorail",
 				"-style", tc.name,
 				"-json",
 				"-o", outPath,
@@ -81,7 +81,7 @@ func TestMeshMonorailStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshmonorail" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Track || !doc.Lit ||
 				doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < tc.minMaterials {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
@@ -131,7 +131,7 @@ func TestMeshMonorailFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshmonorail",
+			"gen", "mesh", "monorail",
 			"-style", "retro",
 			"-width", "3.6",
 			"-depth", "16.5",
@@ -243,12 +243,12 @@ func TestMeshMonorailInvalidFlags(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"meshmonorail"}},
-		{"positional_arg", []string{"meshmonorail", "-o", out, "extra"}},
-		{"bad_style", []string{"meshmonorail", "-o", out, "-style", "maglev"}},
-		{"bad_width", []string{"meshmonorail", "-o", out, "-width", "0"}},
-		{"bad_depth", []string{"meshmonorail", "-o", out, "-depth", "-2"}},
-		{"bad_height", []string{"meshmonorail", "-o", out, "-height", "0"}},
+		{"missing_out", []string{"gen", "mesh", "monorail"}},
+		{"positional_arg", []string{"gen", "mesh", "monorail", "-o", out, "extra"}},
+		{"bad_style", []string{"gen", "mesh", "monorail", "-o", out, "-style", "maglev"}},
+		{"bad_width", []string{"gen", "mesh", "monorail", "-o", out, "-width", "0"}},
+		{"bad_depth", []string{"gen", "mesh", "monorail", "-o", out, "-depth", "-2"}},
+		{"bad_height", []string{"gen", "mesh", "monorail", "-o", out, "-height", "0"}},
 	}
 
 	for _, tc := range cases {

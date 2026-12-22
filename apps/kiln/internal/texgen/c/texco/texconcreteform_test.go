@@ -21,7 +21,7 @@ func TestTexConcreteFormCLIAllStylesAndMaps(t *testing.T) {
 			outDir := filepath.Join(dir, "form_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texconcreteform",
+				"gen", "tex", "concreteform",
 				"-out", outDir,
 				"-style", style,
 				"-size", "64",
@@ -38,7 +38,7 @@ func TestTexConcreteFormCLIAllStylesAndMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texconcreteform" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.OutDir != outDir || doc.Size != 64 || doc.Style != style || doc.Repeat != 2 || doc.Seed != 101 {
@@ -122,7 +122,7 @@ func TestTexConcreteFormCLIAllStylesAndMaps(t *testing.T) {
 	textDir := filepath.Join(dir, "text_mode")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texconcreteform",
+		"gen", "tex", "concreteform",
 		"-out", textDir,
 		"-style", "brutalist",
 		"-size", "32",
@@ -151,7 +151,7 @@ func TestTexConcreteFormDeterminismAndSeamless(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"texconcreteform",
+			"gen", "tex", "concreteform",
 			"-out", tc.outDir,
 			"-style", "board",
 			"-size", "64",
@@ -283,17 +283,17 @@ func TestTexConcreteFormCLIValidation(t *testing.T) {
 	outDir := filepath.Join(dir, "out")
 
 	cases := [][]string{
-		{"texconcreteform"},
-		{"texconcreteform", "extra-arg", "-out", outDir},
-		{"texconcreteform", "-style", "unknown", "-out", outDir},
-		{"texconcreteform", "-size", "8", "-out", outDir},
-		{"texconcreteform", "-size", "8192", "-out", outDir},
-		{"texconcreteform", "-repeat", "0", "-out", outDir},
-		{"texconcreteform", "-repeat", "64", "-out", outDir},
-		{"texconcreteform", "-wear", "-0.1", "-out", outDir},
-		{"texconcreteform", "-wear", "1.5", "-out", outDir},
-		{"texconcreteform", "-tint", "not-hex", "-out", outDir},
-		{"texconcreteform", "-tint", "#12345", "-out", outDir},
+		{"gen", "tex", "concreteform"},
+		{"gen", "tex", "concreteform", "extra-arg", "-out", outDir},
+		{"gen", "tex", "concreteform", "-style", "unknown", "-out", outDir},
+		{"gen", "tex", "concreteform", "-size", "8", "-out", outDir},
+		{"gen", "tex", "concreteform", "-size", "8192", "-out", outDir},
+		{"gen", "tex", "concreteform", "-repeat", "0", "-out", outDir},
+		{"gen", "tex", "concreteform", "-repeat", "64", "-out", outDir},
+		{"gen", "tex", "concreteform", "-wear", "-0.1", "-out", outDir},
+		{"gen", "tex", "concreteform", "-wear", "1.5", "-out", outDir},
+		{"gen", "tex", "concreteform", "-tint", "not-hex", "-out", outDir},
+		{"gen", "tex", "concreteform", "-tint", "#12345", "-out", outDir},
 	}
 
 	for _, args := range cases {

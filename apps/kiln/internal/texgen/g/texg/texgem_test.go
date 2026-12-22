@@ -16,7 +16,7 @@ func TestTexGemCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texgem",
+		"gen", "tex", "gem",
 		"-width", "128",
 		"-height", "96",
 		"-mode", "mana",
@@ -35,7 +35,7 @@ func TestTexGemCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texgem" || doc.Mode != "mana" || doc.Preset != "sapphire" ||
+	if !doc.OK || doc.Command != "gen" || doc.Mode != "mana" || doc.Preset != "sapphire" ||
 		doc.Width != 128 || doc.Height != 96 || doc.Scale != 8 || doc.HeightMap {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -59,7 +59,7 @@ func TestTexGemCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texgem",
+		"gen", "tex", "gem",
 		"-width", "64",
 		"-height", "64",
 		"-mode", "geode",
@@ -92,19 +92,19 @@ func TestTexGemCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	usageCases := [][]string{
-		{"texgem"},
-		{"texgem", "extra-arg", "-o", outPath},
-		{"texgem", "-mode", "unknown", "-o", outPath},
-		{"texgem", "-preset", "unknown", "-o", outPath},
-		{"texgem", "-width", "8", "-o", outPath},
-		{"texgem", "-width", "5000", "-o", outPath},
-		{"texgem", "-height", "4", "-o", outPath},
-		{"texgem", "-scale", "1", "-o", outPath},
-		{"texgem", "-scale", "64", "-o", outPath},
-		{"texgem", "-sparkle", "-0.1", "-o", outPath},
-		{"texgem", "-sparkle", "1.5", "-o", outPath},
-		{"texgem", "-edge-glow", "-0.1", "-o", outPath},
-		{"texgem", "-edge-glow", "1.5", "-o", outPath},
+		{"gen", "tex", "gem"},
+		{"gen", "tex", "gem", "extra-arg", "-o", outPath},
+		{"gen", "tex", "gem", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "gem", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "gem", "-width", "8", "-o", outPath},
+		{"gen", "tex", "gem", "-width", "5000", "-o", outPath},
+		{"gen", "tex", "gem", "-height", "4", "-o", outPath},
+		{"gen", "tex", "gem", "-scale", "1", "-o", outPath},
+		{"gen", "tex", "gem", "-scale", "64", "-o", outPath},
+		{"gen", "tex", "gem", "-sparkle", "-0.1", "-o", outPath},
+		{"gen", "tex", "gem", "-sparkle", "1.5", "-o", outPath},
+		{"gen", "tex", "gem", "-edge-glow", "-0.1", "-o", outPath},
+		{"gen", "tex", "gem", "-edge-glow", "1.5", "-o", outPath},
 	}
 
 	for _, args := range usageCases {
@@ -116,14 +116,14 @@ func TestTexGemCLIUsageErrors(t *testing.T) {
 
 	// JSON failure envelope on usage error.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texgem", "-mode", "bad", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
+	if code := Run([]string{"gen", "tex", "gem", "-mode", "bad", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("invalid mode with -json exit %d, want ExitUsage (%d); stderr=%s", code, ExitUsage, stderr.String())
 	}
 	var failDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {
 		t.Fatalf("unmarshal failure json: %v\n%s", err, stdout.String())
 	}
-	if failDoc.OK || failDoc.Command != "texgem" || failDoc.Error == "" {
+	if failDoc.OK || failDoc.Command != "gen" || failDoc.Error == "" {
 		t.Fatalf("unexpected failure json: %+v", failDoc)
 	}
 }

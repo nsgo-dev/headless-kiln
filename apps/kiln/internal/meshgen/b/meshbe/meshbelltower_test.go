@@ -32,7 +32,7 @@ func TestMeshBellTowerAllPresetsJSON(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshbelltower",
+				"gen", "mesh", "belltower",
 				"-out", outPath,
 				"-preset", tc.name,
 				"-bells", "2",
@@ -48,7 +48,7 @@ func TestMeshBellTowerAllPresetsJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshbelltower" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Preset != tc.name || doc.Finish != tc.defaultFinish || doc.Bells != 2 || !doc.Spire || doc.Seed != 42 {
@@ -138,7 +138,7 @@ func TestMeshBellTowerFlagsAndDeterminism(t *testing.T) {
 	for _, p := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshbelltower", "-out", p, "-preset", "gothic", "-bells", "3", "-scale", "1.5", "-finish", "mossy", "-seed", "99",
+			"gen", "mesh", "belltower", "-out", p, "-preset", "gothic", "-bells", "3", "-scale", "1.5", "-finish", "mossy", "-seed", "99",
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("Run exit %d, stderr=%s", code, stderr.String())
 		}
@@ -213,14 +213,14 @@ func TestMeshBellTowerCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshbelltower"},
-		{"meshbelltower", "-out", outPath, "extra"},
-		{"meshbelltower", "-out", outPath, "-preset", "unknown"},
-		{"meshbelltower", "-out", outPath, "-scale", "0"},
-		{"meshbelltower", "-out", outPath, "-scale", "-2"},
-		{"meshbelltower", "-out", outPath, "-bells", "0"},
-		{"meshbelltower", "-out", outPath, "-bells", "5"},
-		{"meshbelltower", "-out", outPath, "-finish", "obsidian"},
+		{"gen", "mesh", "belltower"},
+		{"gen", "mesh", "belltower", "-out", outPath, "extra"},
+		{"gen", "mesh", "belltower", "-out", outPath, "-preset", "unknown"},
+		{"gen", "mesh", "belltower", "-out", outPath, "-scale", "0"},
+		{"gen", "mesh", "belltower", "-out", outPath, "-scale", "-2"},
+		{"gen", "mesh", "belltower", "-out", outPath, "-bells", "0"},
+		{"gen", "mesh", "belltower", "-out", outPath, "-bells", "5"},
+		{"gen", "mesh", "belltower", "-out", outPath, "-finish", "obsidian"},
 	}
 
 	for _, args := range cases {

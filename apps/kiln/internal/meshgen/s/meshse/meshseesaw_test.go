@@ -209,7 +209,7 @@ func TestMeshSeesawCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshseesaw",
+		"gen", "mesh", "seesaw",
 		"-style", "quad",
 		"-tilt", "14",
 		"-seed", "7",
@@ -223,7 +223,7 @@ func TestMeshSeesawCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshseesaw" || doc.Output != outQuad ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outQuad ||
 		doc.Style != "quad" || doc.Tilt != 14 || doc.Seed != 7 ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 6 {
 		t.Fatalf("unexpected json doc: %+v", doc)
@@ -246,7 +246,7 @@ func TestMeshSeesawCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshseesaw",
+		"gen", "mesh", "seesaw",
 		"-style", "spring",
 		"-o", outSpring,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -262,17 +262,17 @@ func TestMeshSeesawCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshseesaw"},
-		{"meshseesaw", "extra.glb", "-o", outPath},
-		{"meshseesaw", "-style", "unknown", "-o", outPath},
-		{"meshseesaw", "-width", "0.5", "-o", outPath},
-		{"meshseesaw", "-width", "9.0", "-o", outPath},
-		{"meshseesaw", "-depth", "0.1", "-o", outPath},
-		{"meshseesaw", "-depth", "5.0", "-o", outPath},
-		{"meshseesaw", "-height", "0.2", "-o", outPath},
-		{"meshseesaw", "-height", "4.0", "-o", outPath},
-		{"meshseesaw", "-tilt", "25", "-o", outPath},
-		{"meshseesaw", "-tilt", "-25", "-o", outPath},
+		{"gen", "mesh", "seesaw"},
+		{"gen", "mesh", "seesaw", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "seesaw", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "seesaw", "-width", "0.5", "-o", outPath},
+		{"gen", "mesh", "seesaw", "-width", "9.0", "-o", outPath},
+		{"gen", "mesh", "seesaw", "-depth", "0.1", "-o", outPath},
+		{"gen", "mesh", "seesaw", "-depth", "5.0", "-o", outPath},
+		{"gen", "mesh", "seesaw", "-height", "0.2", "-o", outPath},
+		{"gen", "mesh", "seesaw", "-height", "4.0", "-o", outPath},
+		{"gen", "mesh", "seesaw", "-tilt", "25", "-o", outPath},
+		{"gen", "mesh", "seesaw", "-tilt", "-25", "-o", outPath},
 	}
 
 	for _, args := range cases {

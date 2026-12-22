@@ -181,7 +181,7 @@ func TestMeshTicketBoothCLIOperations(t *testing.T) {
 	// JSON output run.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshticketbooth",
+		"gen", "mesh", "ticketbooth",
 		"-style", "carnival",
 		"-width", "1.9",
 		"-depth", "1.9",
@@ -198,7 +198,7 @@ func TestMeshTicketBoothCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshticketbooth" || doc.Output != outCarnival ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCarnival ||
 		doc.Style != "carnival" || !doc.Lit ||
 		doc.Submeshes != int(mtkbSlotCount) || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -224,7 +224,7 @@ func TestMeshTicketBoothCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshticketbooth",
+		"gen", "mesh", "ticketbooth",
 		"-style", "park",
 		"-lit=false",
 		"-o", outPark,
@@ -243,12 +243,12 @@ func TestMeshTicketBoothCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshticketbooth"},
-		{"meshticketbooth", "extra.glb", "-o", outPath},
-		{"meshticketbooth", "-style", "unknown", "-o", outPath},
-		{"meshticketbooth", "-width", "0", "-o", outPath},
-		{"meshticketbooth", "-depth", "-1", "-o", outPath},
-		{"meshticketbooth", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "ticketbooth"},
+		{"gen", "mesh", "ticketbooth", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "ticketbooth", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "ticketbooth", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "ticketbooth", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "ticketbooth", "-height", "0", "-o", outPath},
 	}
 
 	for _, args := range cases {

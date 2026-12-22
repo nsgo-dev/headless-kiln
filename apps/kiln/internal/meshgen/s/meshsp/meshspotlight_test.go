@@ -186,7 +186,7 @@ func TestMeshSpotlightCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshspotlight",
+		"gen", "mesh", "spotlight",
 		"-preset", "studio",
 		"-scale", "1.2",
 		"-tilt", "25",
@@ -204,7 +204,7 @@ func TestMeshSpotlightCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshspotlight" || doc.Output != outStudio ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outStudio ||
 		doc.Preset != "studio" || doc.Color != "chrome" || !doc.Lit || !doc.Barndoors ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 6 {
 		t.Fatalf("unexpected json result: %+v", doc)
@@ -227,7 +227,7 @@ func TestMeshSpotlightCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshspotlight",
+		"gen", "mesh", "spotlight",
 		"-preset", "searchlight",
 		"-tilt", "45",
 		"-lit=false",
@@ -246,14 +246,14 @@ func TestMeshSpotlightCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshspotlight"},
-		{"meshspotlight", "extra.glb", "-out", outPath},
-		{"meshspotlight", "-preset", "unknown", "-out", outPath},
-		{"meshspotlight", "-scale", "0", "-out", outPath},
-		{"meshspotlight", "-scale", "-1.5", "-out", outPath},
-		{"meshspotlight", "-tilt", "-46", "-out", outPath},
-		{"meshspotlight", "-tilt", "76", "-out", outPath},
-		{"meshspotlight", "-color", "neonpink", "-out", outPath},
+		{"gen", "mesh", "spotlight"},
+		{"gen", "mesh", "spotlight", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "spotlight", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "spotlight", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "spotlight", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "spotlight", "-tilt", "-46", "-out", outPath},
+		{"gen", "mesh", "spotlight", "-tilt", "76", "-out", outPath},
+		{"gen", "mesh", "spotlight", "-color", "neonpink", "-out", outPath},
 	}
 
 	for _, args := range cases {

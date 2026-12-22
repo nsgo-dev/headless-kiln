@@ -18,7 +18,7 @@ func TestMeshMosqueCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshmosque",
+		"gen", "mesh", "mosque",
 		"-preset", "ottoman",
 		"-width", "16",
 		"-depth", "16",
@@ -43,7 +43,7 @@ func TestMeshMosqueCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshmosque" || doc.Output != outOttoman ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outOttoman ||
 		doc.Preset != "ottoman" || doc.Minarets != 4 || doc.Segments != 20 ||
 		doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -69,7 +69,7 @@ func TestMeshMosqueCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshmosque",
+		"gen", "mesh", "mosque",
 		"-preset", "sahel",
 		"-minarets", "3",
 		"-o", outSahel,
@@ -86,18 +86,18 @@ func TestMeshMosqueCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshmosque"},
-		{"meshmosque", "extra.glb", "-o", outPath},
-		{"meshmosque", "-preset", "unknown", "-o", outPath},
-		{"meshmosque", "-width", "0", "-o", outPath},
-		{"meshmosque", "-depth", "-2", "-o", outPath},
-		{"meshmosque", "-hall-height", "0", "-o", outPath},
-		{"meshmosque", "-dome-radius", "-1", "-o", outPath},
-		{"meshmosque", "-minarets", "-1", "-o", outPath},
-		{"meshmosque", "-minarets", "5", "-o", outPath},
-		{"meshmosque", "-minaret-height", "0", "-o", outPath},
-		{"meshmosque", "-segments", "7", "-o", outPath},
-		{"meshmosque", "-segments", "49", "-o", outPath},
+		{"gen", "mesh", "mosque"},
+		{"gen", "mesh", "mosque", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "mosque", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "mosque", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "mosque", "-depth", "-2", "-o", outPath},
+		{"gen", "mesh", "mosque", "-hall-height", "0", "-o", outPath},
+		{"gen", "mesh", "mosque", "-dome-radius", "-1", "-o", outPath},
+		{"gen", "mesh", "mosque", "-minarets", "-1", "-o", outPath},
+		{"gen", "mesh", "mosque", "-minarets", "5", "-o", outPath},
+		{"gen", "mesh", "mosque", "-minaret-height", "0", "-o", outPath},
+		{"gen", "mesh", "mosque", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "mosque", "-segments", "49", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -109,7 +109,7 @@ func TestMeshMosqueCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshmosque", "-wall-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "mosque", "-wall-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad wall-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

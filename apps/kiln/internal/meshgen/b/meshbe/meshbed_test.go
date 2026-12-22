@@ -18,7 +18,7 @@ func TestMeshBedCLIOperations(t *testing.T) {
 	// JSON run for scifi berth with custom dimensions, 2 pillows, colors, and seed.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshbed",
+		"gen", "mesh", "bed",
 		"-style", "scifi",
 		"-length", "2.2",
 		"-width", "1.25",
@@ -38,7 +38,7 @@ func TestMeshBedCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshbed" || doc.Output != outSciFi ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outSciFi ||
 		doc.Style != "scifi" || doc.Pillows != 2 || !doc.Blanket ||
 		doc.Vertices == 0 || doc.Triangles == 0 || doc.BoundsMin[1] != 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -61,7 +61,7 @@ func TestMeshBedCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshbed",
+		"gen", "mesh", "bed",
 		"-style", "bunk",
 		"-pillows", "1",
 		"-blanket=false",
@@ -79,13 +79,13 @@ func TestMeshBedCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "bed.glb")
 
 	cases := [][]string{
-		{"meshbed"},
-		{"meshbed", "extra.glb", "-o", outPath},
-		{"meshbed", "-style", "futon", "-o", outPath},
-		{"meshbed", "-length", "0", "-o", outPath},
-		{"meshbed", "-width", "0.1", "-o", outPath},
-		{"meshbed", "-pillows", "3", "-o", outPath},
-		{"meshbed", "-pillows", "-1", "-o", outPath},
+		{"gen", "mesh", "bed"},
+		{"gen", "mesh", "bed", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "bed", "-style", "futon", "-o", outPath},
+		{"gen", "mesh", "bed", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "bed", "-width", "0.1", "-o", outPath},
+		{"gen", "mesh", "bed", "-pillows", "3", "-o", outPath},
+		{"gen", "mesh", "bed", "-pillows", "-1", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -97,7 +97,7 @@ func TestMeshBedCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails with JSON error envelope when -json is set.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshbed", "-frame-color", "not-a-hex", "-json", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "bed", "-frame-color", "not-a-hex", "-json", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("invalid color exit = %d, want ExitFailed", code)
 	}
 	var doc mbedResult

@@ -209,7 +209,7 @@ func TestTexTerracottaTileCLIDirectoryAndJSON(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texterracottatile",
+		"gen", "tex", "terracottatile",
 		"-out", outDir,
 		"-style", "hexagonal",
 		"-size", "64",
@@ -228,7 +228,7 @@ func TestTexTerracottaTileCLIDirectoryAndJSON(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texterracottatile" {
+	if !doc.OK || doc.Command != "gen" {
 		t.Fatalf("unexpected JSON envelope: %+v", doc)
 	}
 	if doc.Style != "hexagonal" || doc.Size != 64 || doc.Repeat != 4 || doc.Tint != "#b84f32" || doc.Seed != 77 {
@@ -262,7 +262,7 @@ func TestTexTerracottaTileCLIPrefixAndTextOutput(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texterracottatile",
+		"gen", "tex", "terracottatile",
 		"-out", outFile,
 		"-style", "quarry",
 		"-size", "64",
@@ -294,17 +294,17 @@ func TestTexTerracottaTileCLIPrefixAndTextOutput(t *testing.T) {
 func TestTexTerracottaTileCLIValidationErrors(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "out")
 	cases := [][]string{
-		{"texterracottatile"},
-		{"texterracottatile", "extra-arg", "-out", outDir},
-		{"texterracottatile", "-out", outDir, "-style", "unknown"},
-		{"texterracottatile", "-out", outDir, "-size", "8"},
-		{"texterracottatile", "-out", outDir, "-size", "8192"},
-		{"texterracottatile", "-out", outDir, "-repeat", "0"},
-		{"texterracottatile", "-out", outDir, "-repeat", "64"},
-		{"texterracottatile", "-out", outDir, "-wear", "-0.1"},
-		{"texterracottatile", "-out", outDir, "-wear", "1.5"},
-		{"texterracottatile", "-out", outDir, "-tint", "not-a-color"},
-		{"texterracottatile", "-out", outDir, "-tint", "#12345"},
+		{"gen", "tex", "terracottatile"},
+		{"gen", "tex", "terracottatile", "extra-arg", "-out", outDir},
+		{"gen", "tex", "terracottatile", "-out", outDir, "-style", "unknown"},
+		{"gen", "tex", "terracottatile", "-out", outDir, "-size", "8"},
+		{"gen", "tex", "terracottatile", "-out", outDir, "-size", "8192"},
+		{"gen", "tex", "terracottatile", "-out", outDir, "-repeat", "0"},
+		{"gen", "tex", "terracottatile", "-out", outDir, "-repeat", "64"},
+		{"gen", "tex", "terracottatile", "-out", outDir, "-wear", "-0.1"},
+		{"gen", "tex", "terracottatile", "-out", outDir, "-wear", "1.5"},
+		{"gen", "tex", "terracottatile", "-out", outDir, "-tint", "not-a-color"},
+		{"gen", "tex", "terracottatile", "-out", outDir, "-tint", "#12345"},
 	}
 
 	for _, args := range cases {

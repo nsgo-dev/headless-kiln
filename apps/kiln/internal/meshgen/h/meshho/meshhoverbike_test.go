@@ -169,7 +169,7 @@ func TestMeshHoverbikeDeterminism(t *testing.T) {
 
 	argsFor := func(out string) []string {
 		return []string{
-			"meshhoverbike",
+			"gen", "mesh", "hoverbike",
 			"-style", "cyberpunk",
 			"-length", "3.6",
 			"-width", "1.2",
@@ -211,7 +211,7 @@ func TestMeshHoverbikeCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshhoverbike",
+		"gen", "mesh", "hoverbike",
 		"-style", "cyberpunk",
 		"-length", "3.4",
 		"-width", "1.15",
@@ -230,7 +230,7 @@ func TestMeshHoverbikeCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshhoverbike" || doc.Output != outCyber ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCyber ||
 		doc.Style != "cyberpunk" || doc.Material != "carbon" || !doc.Skids || !doc.Lit ||
 		doc.Submeshes != 8 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -256,7 +256,7 @@ func TestMeshHoverbikeCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshhoverbike",
+			"gen", "mesh", "hoverbike",
 			"-style", style,
 			"-skids=false",
 			"-lit=false",
@@ -285,16 +285,16 @@ func TestMeshHoverbikeCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshhoverbike"},
-		{"meshhoverbike", "extra.glb", "-out", outPath},
-		{"meshhoverbike", "-style", "unknown", "-out", outPath},
-		{"meshhoverbike", "-material", "unknown", "-out", outPath},
-		{"meshhoverbike", "-length", "1.0", "-out", outPath},
-		{"meshhoverbike", "-length", "9.0", "-out", outPath},
-		{"meshhoverbike", "-width", "0.2", "-out", outPath},
-		{"meshhoverbike", "-width", "4.0", "-out", outPath},
-		{"meshhoverbike", "-height", "0.2", "-out", outPath},
-		{"meshhoverbike", "-height", "4.0", "-out", outPath},
+		{"gen", "mesh", "hoverbike"},
+		{"gen", "mesh", "hoverbike", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "hoverbike", "-style", "unknown", "-out", outPath},
+		{"gen", "mesh", "hoverbike", "-material", "unknown", "-out", outPath},
+		{"gen", "mesh", "hoverbike", "-length", "1.0", "-out", outPath},
+		{"gen", "mesh", "hoverbike", "-length", "9.0", "-out", outPath},
+		{"gen", "mesh", "hoverbike", "-width", "0.2", "-out", outPath},
+		{"gen", "mesh", "hoverbike", "-width", "4.0", "-out", outPath},
+		{"gen", "mesh", "hoverbike", "-height", "0.2", "-out", outPath},
+		{"gen", "mesh", "hoverbike", "-height", "4.0", "-out", outPath},
 	}
 
 	for _, args := range cases {

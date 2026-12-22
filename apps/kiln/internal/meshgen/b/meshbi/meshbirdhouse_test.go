@@ -19,7 +19,7 @@ func TestMeshBirdhouseCLIOperations(t *testing.T) {
 	outCottage := filepath.Join(dir, "cottage.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshbirdhouse",
+		"gen", "mesh", "birdhouse",
 		"-style", "cottage",
 		"-height", "1.6",
 		"-post=true",
@@ -37,7 +37,7 @@ func TestMeshBirdhouseCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshbirdhouse" || doc.Output != outCottage ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCottage ||
 		doc.Style != "cottage" || !doc.Post || doc.Seed != 7 ||
 		doc.Vertices == 0 || doc.Triangles == 0 || len(doc.Materials) != 4 {
 		t.Fatalf("unexpected cottage doc: %+v", doc)
@@ -64,7 +64,7 @@ func TestMeshBirdhouseCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshbirdhouse",
+			"gen", "mesh", "birdhouse",
 			"-style", st,
 			"-json",
 			"-o", outFile,
@@ -92,7 +92,7 @@ func TestMeshBirdhouseCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshbirdhouse",
+		"gen", "mesh", "birdhouse",
 		"-style", "cottage",
 		"-post=false",
 		"-o", outPlain,
@@ -111,12 +111,12 @@ func TestMeshBirdhouseCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshbirdhouse"},
-		{"meshbirdhouse", "extra.glb", "-o", outPath},
-		{"meshbirdhouse", "-style", "castle", "-o", outPath},
-		{"meshbirdhouse", "-height", "-1.0", "-o", outPath},
-		{"meshbirdhouse", "-height", "0.05", "-o", outPath},
-		{"meshbirdhouse", "-height", "20.0", "-o", outPath},
+		{"gen", "mesh", "birdhouse"},
+		{"gen", "mesh", "birdhouse", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "birdhouse", "-style", "castle", "-o", outPath},
+		{"gen", "mesh", "birdhouse", "-height", "-1.0", "-o", outPath},
+		{"gen", "mesh", "birdhouse", "-height", "0.05", "-o", outPath},
+		{"gen", "mesh", "birdhouse", "-height", "20.0", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -129,7 +129,7 @@ func TestMeshBirdhouseCLIUsageErrors(t *testing.T) {
 	// Invalid hex colors fail in author layer (ExitFailed).
 	for _, flagName := range []string{"-body-color", "-roof-color", "-post-color"} {
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{"meshbirdhouse", flagName, "not-hex", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+		if code := Run([]string{"gen", "mesh", "birdhouse", flagName, "not-hex", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 			t.Fatalf("%s bad hex: got exit %d, want ExitFailed (%d); stderr=%s", flagName, code, ExitFailed, stderr.String())
 		}
 	}

@@ -18,7 +18,7 @@ func TestTexFoliageCardCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texfoliagecard",
+		"gen", "tex", "foliagecard",
 		"-width", "96",
 		"-height", "96",
 		"-kind", "branch",
@@ -42,7 +42,7 @@ func TestTexFoliageCardCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texfoliagecard" || doc.Kind != "branch" || doc.Mode != "albedo" ||
+	if !doc.OK || doc.Command != "gen" || doc.Kind != "branch" || doc.Mode != "albedo" ||
 		doc.Width != 96 || doc.Height != 96 || doc.Dilate != 4 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -65,7 +65,7 @@ func TestTexFoliageCardCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texfoliagecard",
+		"gen", "tex", "foliagecard",
 		"-width", "64",
 		"-height", "64",
 		"-kind", "grass",
@@ -93,22 +93,22 @@ func TestTexFoliageCardCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texfoliagecard"},
-		{"texfoliagecard", "extra-arg", "-o", outPath},
-		{"texfoliagecard", "-kind", "unknown", "-o", outPath},
-		{"texfoliagecard", "-mode", "unknown", "-o", outPath},
-		{"texfoliagecard", "-width", "0", "-o", outPath},
-		{"texfoliagecard", "-width", "8", "-o", outPath},
-		{"texfoliagecard", "-width", "8192", "-o", outPath},
-		{"texfoliagecard", "-height", "0", "-o", outPath},
-		{"texfoliagecard", "-height", "8192", "-o", outPath},
-		{"texfoliagecard", "-density", "0.1", "-o", outPath},
-		{"texfoliagecard", "-density", "3.0", "-o", outPath},
-		{"texfoliagecard", "-dilate", "-1", "-o", outPath},
-		{"texfoliagecard", "-dilate", "20", "-o", outPath},
-		{"texfoliagecard", "-color1", "invalid", "-o", outPath},
-		{"texfoliagecard", "-color2", "#1234", "-o", outPath},
-		{"texfoliagecard", "-stem-color", "#gggggg", "-o", outPath},
+		{"gen", "tex", "foliagecard"},
+		{"gen", "tex", "foliagecard", "extra-arg", "-o", outPath},
+		{"gen", "tex", "foliagecard", "-kind", "unknown", "-o", outPath},
+		{"gen", "tex", "foliagecard", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "foliagecard", "-width", "0", "-o", outPath},
+		{"gen", "tex", "foliagecard", "-width", "8", "-o", outPath},
+		{"gen", "tex", "foliagecard", "-width", "8192", "-o", outPath},
+		{"gen", "tex", "foliagecard", "-height", "0", "-o", outPath},
+		{"gen", "tex", "foliagecard", "-height", "8192", "-o", outPath},
+		{"gen", "tex", "foliagecard", "-density", "0.1", "-o", outPath},
+		{"gen", "tex", "foliagecard", "-density", "3.0", "-o", outPath},
+		{"gen", "tex", "foliagecard", "-dilate", "-1", "-o", outPath},
+		{"gen", "tex", "foliagecard", "-dilate", "20", "-o", outPath},
+		{"gen", "tex", "foliagecard", "-color1", "invalid", "-o", outPath},
+		{"gen", "tex", "foliagecard", "-color2", "#1234", "-o", outPath},
+		{"gen", "tex", "foliagecard", "-stem-color", "#gggggg", "-o", outPath},
 	}
 
 	for _, args := range cases {

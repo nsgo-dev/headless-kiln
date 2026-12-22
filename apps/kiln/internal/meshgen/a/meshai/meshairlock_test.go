@@ -22,7 +22,7 @@ func TestMeshAirlockAllPresets(t *testing.T) {
 			outPath := filepath.Join(dir, preset+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshairlock",
+				"gen", "mesh", "airlock",
 				"-preset", preset,
 				"-scale", "1.0",
 				"-open", "0.35",
@@ -41,7 +41,7 @@ func TestMeshAirlockAllPresets(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("preset %s: unmarshal json: %v\n%s", preset, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshairlock" || doc.Output != outPath || doc.Preset != preset || !doc.HasEmissive {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Preset != preset || !doc.HasEmissive {
 				t.Fatalf("preset %s: unexpected doc header: %+v", preset, doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 6 {
@@ -124,7 +124,7 @@ func TestMeshAirlockFlagsAndDeterminism(t *testing.T) {
 	outC := filepath.Join(dir, "det_c.glb")
 
 	baseArgs := func(out string, seed string) []string {
-		return []string{"meshairlock", "-preset", "bulkhead", "-open", "0.25", "-seed", seed, "-out", out}
+		return []string{"gen", "mesh", "airlock", "-preset", "bulkhead", "-open", "0.25", "-seed", seed, "-out", out}
 	}
 
 	var stdout, stderr bytes.Buffer
@@ -263,14 +263,14 @@ func TestMeshAirlockUsageErrors(t *testing.T) {
 	out := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshairlock"},
-		{"meshairlock", "-out", out, "extra"},
-		{"meshairlock", "-out", out, "-preset", "invalid"},
-		{"meshairlock", "-out", out, "-scale", "0"},
-		{"meshairlock", "-out", out, "-scale", "-1"},
-		{"meshairlock", "-out", out, "-open", "-0.1"},
-		{"meshairlock", "-out", out, "-open", "1.5"},
-		{"meshairlock", "-out", out, "-finish", "chrome"},
+		{"gen", "mesh", "airlock"},
+		{"gen", "mesh", "airlock", "-out", out, "extra"},
+		{"gen", "mesh", "airlock", "-out", out, "-preset", "invalid"},
+		{"gen", "mesh", "airlock", "-out", out, "-scale", "0"},
+		{"gen", "mesh", "airlock", "-out", out, "-scale", "-1"},
+		{"gen", "mesh", "airlock", "-out", out, "-open", "-0.1"},
+		{"gen", "mesh", "airlock", "-out", out, "-open", "1.5"},
+		{"gen", "mesh", "airlock", "-out", out, "-finish", "chrome"},
 	}
 
 	for _, args := range cases {

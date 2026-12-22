@@ -19,7 +19,7 @@ func TestTexTartanCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"textartan",
+		"gen", "tex", "tartan",
 		"-width", "96",
 		"-height", "96",
 		"-preset", "royal",
@@ -44,7 +44,7 @@ func TestTexTartanCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "textartan" ||
+	if !doc.OK || doc.Command != "gen" ||
 		doc.Preset != "royal" || doc.Mode != "albedo" ||
 		doc.Width != 96 || doc.Height != 96 ||
 		doc.Scale != 2 || doc.ThreadCount != 48 || doc.Seed != 7 {
@@ -70,7 +70,7 @@ func TestTexTartanCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"textartan",
+		"gen", "tex", "tartan",
 		"-width", "64",
 		"-height", "64",
 		"-preset", "gingham",
@@ -97,24 +97,24 @@ func TestTexTartanCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"textartan"},
-		{"textartan", "extra-arg", "-o", outPath},
-		{"textartan", "-preset", "unknown", "-o", outPath},
-		{"textartan", "-mode", "unknown", "-o", outPath},
-		{"textartan", "-width", "8", "-o", outPath},
-		{"textartan", "-width", "8192", "-o", outPath},
-		{"textartan", "-height", "8", "-o", outPath},
-		{"textartan", "-height", "8192", "-o", outPath},
-		{"textartan", "-scale", "0", "-o", outPath},
-		{"textartan", "-scale", "32", "-o", outPath},
-		{"textartan", "-thread-count", "8", "-o", outPath},
-		{"textartan", "-thread-count", "512", "-o", outPath},
-		{"textartan", "-weave-depth", "-0.1", "-o", outPath},
-		{"textartan", "-weave-depth", "1.5", "-o", outPath},
-		{"textartan", "-fuzz", "-0.1", "-o", outPath},
-		{"textartan", "-fuzz", "1.5", "-o", outPath},
-		{"textartan", "-wear", "-0.1", "-o", outPath},
-		{"textartan", "-wear", "1.5", "-o", outPath},
+		{"gen", "tex", "tartan"},
+		{"gen", "tex", "tartan", "extra-arg", "-o", outPath},
+		{"gen", "tex", "tartan", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "tartan", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "tartan", "-width", "8", "-o", outPath},
+		{"gen", "tex", "tartan", "-width", "8192", "-o", outPath},
+		{"gen", "tex", "tartan", "-height", "8", "-o", outPath},
+		{"gen", "tex", "tartan", "-height", "8192", "-o", outPath},
+		{"gen", "tex", "tartan", "-scale", "0", "-o", outPath},
+		{"gen", "tex", "tartan", "-scale", "32", "-o", outPath},
+		{"gen", "tex", "tartan", "-thread-count", "8", "-o", outPath},
+		{"gen", "tex", "tartan", "-thread-count", "512", "-o", outPath},
+		{"gen", "tex", "tartan", "-weave-depth", "-0.1", "-o", outPath},
+		{"gen", "tex", "tartan", "-weave-depth", "1.5", "-o", outPath},
+		{"gen", "tex", "tartan", "-fuzz", "-0.1", "-o", outPath},
+		{"gen", "tex", "tartan", "-fuzz", "1.5", "-o", outPath},
+		{"gen", "tex", "tartan", "-wear", "-0.1", "-o", outPath},
+		{"gen", "tex", "tartan", "-wear", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

@@ -21,7 +21,7 @@ func TestMeshGuildSignAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshguildsign",
+				"gen", "mesh", "guildsign",
 				"-style", style,
 				"-seed", "42",
 				"-json",
@@ -35,7 +35,7 @@ func TestMeshGuildSignAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", style, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshguildsign" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != style || !doc.Lit || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", style, doc)
 			}
@@ -116,7 +116,7 @@ func TestMeshGuildSignDeterminismAndOptions(t *testing.T) {
 
 	run := func(out string, extra ...string) string {
 		var stdout, stderr bytes.Buffer
-		args := append([]string{"meshguildsign", "-o", out}, extra...)
+		args := append([]string{"gen", "mesh", "guildsign", "-o", out}, extra...)
 		code := Run(args, nil, &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("meshguildsign %v exit %d: stderr=%s", args, code, stderr.String())
@@ -187,12 +187,12 @@ func TestMeshGuildSignUsageErrors(t *testing.T) {
 	out := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshguildsign"},
-		{"meshguildsign", "-o", out, "extra"},
-		{"meshguildsign", "-o", out, "-style", "unknown"},
-		{"meshguildsign", "-o", out, "-width", "-0.5"},
-		{"meshguildsign", "-o", out, "-depth", "99"},
-		{"meshguildsign", "-o", out, "-height", "0.05"},
+		{"gen", "mesh", "guildsign"},
+		{"gen", "mesh", "guildsign", "-o", out, "extra"},
+		{"gen", "mesh", "guildsign", "-o", out, "-style", "unknown"},
+		{"gen", "mesh", "guildsign", "-o", out, "-width", "-0.5"},
+		{"gen", "mesh", "guildsign", "-o", out, "-depth", "99"},
+		{"gen", "mesh", "guildsign", "-o", out, "-height", "0.05"},
 	}
 
 	for _, args := range cases {

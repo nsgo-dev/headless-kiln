@@ -15,7 +15,7 @@ func TestTexLeatherCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texleather",
+		"gen", "tex", "leather",
 		"-width", "96",
 		"-height", "64",
 		"-mode", "stitched",
@@ -33,7 +33,7 @@ func TestTexLeatherCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texleather" || doc.Mode != "stitched" || doc.Preset != "oxblood-red" ||
+	if !doc.OK || doc.Command != "gen" || doc.Mode != "stitched" || doc.Preset != "oxblood-red" ||
 		doc.Width != 96 || doc.Height != 64 || doc.Scale != 12 || doc.HeightMap {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -54,7 +54,7 @@ func TestTexLeatherCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texleather",
+		"gen", "tex", "leather",
 		"-width", "64",
 		"-height", "64",
 		"-mode", "crocodile",
@@ -80,16 +80,16 @@ func TestTexLeatherCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texleather"},
-		{"texleather", "extra-arg", "-o", outPath},
-		{"texleather", "-mode", "unknown", "-o", outPath},
-		{"texleather", "-preset", "unknown", "-o", outPath},
-		{"texleather", "-width", "8", "-o", outPath},
-		{"texleather", "-height", "8192", "-o", outPath},
-		{"texleather", "-scale", "1", "-o", outPath},
-		{"texleather", "-scale", "128", "-o", outPath},
-		{"texleather", "-wear", "-0.1", "-o", outPath},
-		{"texleather", "-wear", "1.5", "-o", outPath},
+		{"gen", "tex", "leather"},
+		{"gen", "tex", "leather", "extra-arg", "-o", outPath},
+		{"gen", "tex", "leather", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "leather", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "leather", "-width", "8", "-o", outPath},
+		{"gen", "tex", "leather", "-height", "8192", "-o", outPath},
+		{"gen", "tex", "leather", "-scale", "1", "-o", outPath},
+		{"gen", "tex", "leather", "-scale", "128", "-o", outPath},
+		{"gen", "tex", "leather", "-wear", "-0.1", "-o", outPath},
+		{"gen", "tex", "leather", "-wear", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

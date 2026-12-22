@@ -30,7 +30,7 @@ func TestMeshRopeBridgeAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshropebridge",
+				"gen", "mesh", "ropebridge",
 				"-style", tc.name,
 				"-width", "12",
 				"-depth", "1.8",
@@ -48,7 +48,7 @@ func TestMeshRopeBridgeAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshropebridge" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Seed != 42 || doc.Damaged {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -207,7 +207,7 @@ func TestMeshRopeBridgeSagDamagedAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshropebridge",
+			"gen", "mesh", "ropebridge",
 			"-style", "himalayan",
 			"-sag", "0.55",
 			"-damaged",
@@ -242,14 +242,14 @@ func TestMeshRopeBridgeErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"meshropebridge"}},
-		{"extra_positional", []string{"meshropebridge", "-o", out, "extra"}},
-		{"bad_style", []string{"meshropebridge", "-o", out, "-style", "bamboo"}},
-		{"bad_width", []string{"meshropebridge", "-o", out, "-width", "0.5"}},
-		{"bad_depth", []string{"meshropebridge", "-o", out, "-depth", "20"}},
-		{"bad_height", []string{"meshropebridge", "-o", out, "-height", "0.1"}},
-		{"bad_sag_neg", []string{"meshropebridge", "-o", out, "-sag", "-0.1"}},
-		{"bad_sag_high", []string{"meshropebridge", "-o", out, "-sag", "1.5"}},
+		{"missing_out", []string{"gen", "mesh", "ropebridge"}},
+		{"extra_positional", []string{"gen", "mesh", "ropebridge", "-o", out, "extra"}},
+		{"bad_style", []string{"gen", "mesh", "ropebridge", "-o", out, "-style", "bamboo"}},
+		{"bad_width", []string{"gen", "mesh", "ropebridge", "-o", out, "-width", "0.5"}},
+		{"bad_depth", []string{"gen", "mesh", "ropebridge", "-o", out, "-depth", "20"}},
+		{"bad_height", []string{"gen", "mesh", "ropebridge", "-o", out, "-height", "0.1"}},
+		{"bad_sag_neg", []string{"gen", "mesh", "ropebridge", "-o", out, "-sag", "-0.1"}},
+		{"bad_sag_high", []string{"gen", "mesh", "ropebridge", "-o", out, "-sag", "1.5"}},
 	}
 
 	for _, tc := range cases {

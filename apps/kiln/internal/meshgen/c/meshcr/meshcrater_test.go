@@ -18,7 +18,7 @@ func TestMeshCraterCLIOperations(t *testing.T) {
 	// JSON run for lunar impact crater.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshcrater",
+		"gen", "mesh", "crater",
 		"-preset", "lunar",
 		"-radius", "5.0",
 		"-depth", "1.5",
@@ -43,7 +43,7 @@ func TestMeshCraterCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshcrater" || doc.Output != outLunar ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outLunar ||
 		doc.Preset != "lunar" || doc.Rings != 20 || doc.Segments != 36 || doc.EjectaCount != 20 ||
 		doc.Submeshes != 4 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -69,7 +69,7 @@ func TestMeshCraterCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshcrater",
+		"gen", "mesh", "crater",
 		"-preset", "alien",
 		"-radius", "3.5",
 		"-ejecta", "12",
@@ -87,17 +87,17 @@ func TestMeshCraterCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcrater"},
-		{"meshcrater", "extra.glb", "-o", outPath},
-		{"meshcrater", "-preset", "unknown", "-o", outPath},
-		{"meshcrater", "-radius", "0", "-o", outPath},
-		{"meshcrater", "-depth", "-1", "-o", outPath},
-		{"meshcrater", "-rim-height", "-0.5", "-o", outPath},
-		{"meshcrater", "-central-peak", "1.5", "-o", outPath},
-		{"meshcrater", "-ejecta", "201", "-o", outPath},
-		{"meshcrater", "-rings", "7", "-o", outPath},
-		{"meshcrater", "-segments", "11", "-o", outPath},
-		{"meshcrater", "-noise", "1.5", "-o", outPath},
+		{"gen", "mesh", "crater"},
+		{"gen", "mesh", "crater", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "crater", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "crater", "-radius", "0", "-o", outPath},
+		{"gen", "mesh", "crater", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "crater", "-rim-height", "-0.5", "-o", outPath},
+		{"gen", "mesh", "crater", "-central-peak", "1.5", "-o", outPath},
+		{"gen", "mesh", "crater", "-ejecta", "201", "-o", outPath},
+		{"gen", "mesh", "crater", "-rings", "7", "-o", outPath},
+		{"gen", "mesh", "crater", "-segments", "11", "-o", outPath},
+		{"gen", "mesh", "crater", "-noise", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -109,7 +109,7 @@ func TestMeshCraterCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshcrater", "-ground-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "crater", "-ground-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad ground-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

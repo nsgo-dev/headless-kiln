@@ -163,7 +163,7 @@ func TestMeshTorchWallCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshtorchwall",
+		"gen", "mesh", "torchwall",
 		"-style", "gothic",
 		"-lit=true",
 		"-seed", "5",
@@ -177,7 +177,7 @@ func TestMeshTorchWallCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshtorchwall" || doc.Output != outGothic ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outGothic ||
 		doc.Style != "gothic" || !doc.Lit || !doc.HasEmissive || doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 7 {
 		t.Fatalf("unexpected json report: %+v", doc)
 	}
@@ -202,7 +202,7 @@ func TestMeshTorchWallCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshtorchwall",
+		"gen", "mesh", "torchwall",
 		"-style", "dungeon",
 		"-lit=false",
 		"-height", "0.85",
@@ -220,12 +220,12 @@ func TestMeshTorchWallCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshtorchwall"},
-		{"meshtorchwall", "extra.glb", "-o", outPath},
-		{"meshtorchwall", "-style", "unknown", "-o", outPath},
-		{"meshtorchwall", "-width", "-0.5", "-o", outPath},
-		{"meshtorchwall", "-depth", "-1", "-o", outPath},
-		{"meshtorchwall", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "torchwall"},
+		{"gen", "mesh", "torchwall", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "torchwall", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "torchwall", "-width", "-0.5", "-o", outPath},
+		{"gen", "mesh", "torchwall", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "torchwall", "-height", "-2", "-o", outPath},
 	}
 
 	for _, args := range cases {

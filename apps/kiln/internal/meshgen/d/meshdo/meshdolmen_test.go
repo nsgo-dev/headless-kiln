@@ -28,7 +28,7 @@ func TestMeshDolmenAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshdolmen",
+				"gen", "mesh", "dolmen",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -41,7 +41,7 @@ func TestMeshDolmenAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshdolmen" || doc.Output != outPath || doc.Style != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Style != tc.name {
 				t.Fatalf("unexpected doc: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < tc.minSubmeshes {
@@ -174,7 +174,7 @@ func TestMeshDolmenFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshdolmen",
+			"gen", "mesh", "dolmen",
 			"-style", "barrow",
 			"-width", "4.2",
 			"-depth", "3.4",
@@ -207,14 +207,14 @@ func TestMeshDolmenCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshdolmen"},
-		{"meshdolmen", "extra.glb", "-o", outPath},
-		{"meshdolmen", "-style", "unknown", "-o", outPath},
-		{"meshdolmen", "-width", "0", "-o", outPath},
-		{"meshdolmen", "-depth", "-2", "-o", outPath},
-		{"meshdolmen", "-height", "0", "-o", outPath},
-		{"meshdolmen", "-curbstones", "-1", "-o", outPath},
-		{"meshdolmen", "-curbstones", "25", "-o", outPath},
+		{"gen", "mesh", "dolmen"},
+		{"gen", "mesh", "dolmen", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "dolmen", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "dolmen", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "dolmen", "-depth", "-2", "-o", outPath},
+		{"gen", "mesh", "dolmen", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "dolmen", "-curbstones", "-1", "-o", outPath},
+		{"gen", "mesh", "dolmen", "-curbstones", "25", "-o", outPath},
 	}
 
 	for _, args := range cases {

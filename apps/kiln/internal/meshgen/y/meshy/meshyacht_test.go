@@ -19,7 +19,7 @@ func TestMeshYachtCLIOperations(t *testing.T) {
 	// JSON run for multi-deck superyacht.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshyacht",
+		"gen", "mesh", "yacht",
 		"-preset", "superyacht",
 		"-length", "52",
 		"-beam", "10",
@@ -43,7 +43,7 @@ func TestMeshYachtCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshyacht" || doc.Output != outSuper ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outSuper ||
 		doc.Preset != "superyacht" || doc.Decks != 3 || doc.Segments != 24 ||
 		doc.Submeshes < 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -69,7 +69,7 @@ func TestMeshYachtCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshyacht",
+		"gen", "mesh", "yacht",
 		"-preset", "sailing",
 		"-o", outSailing,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -87,18 +87,18 @@ func TestMeshYachtCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshyacht"},
-		{"meshyacht", "extra.glb", "-o", outPath},
-		{"meshyacht", "-preset", "unknown", "-o", outPath},
-		{"meshyacht", "-length", "0", "-o", outPath},
-		{"meshyacht", "-length", "-5", "-o", outPath},
-		{"meshyacht", "-beam", "-2", "-o", outPath},
-		{"meshyacht", "-height", "0", "-o", outPath},
-		{"meshyacht", "-decks", "0", "-o", outPath},
-		{"meshyacht", "-decks", "6", "-o", outPath},
-		{"meshyacht", "-mast-height", "-1", "-o", outPath},
-		{"meshyacht", "-segments", "7", "-o", outPath},
-		{"meshyacht", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "yacht"},
+		{"gen", "mesh", "yacht", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "yacht", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "yacht", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "yacht", "-length", "-5", "-o", outPath},
+		{"gen", "mesh", "yacht", "-beam", "-2", "-o", outPath},
+		{"gen", "mesh", "yacht", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "yacht", "-decks", "0", "-o", outPath},
+		{"gen", "mesh", "yacht", "-decks", "6", "-o", outPath},
+		{"gen", "mesh", "yacht", "-mast-height", "-1", "-o", outPath},
+		{"gen", "mesh", "yacht", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "yacht", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -110,7 +110,7 @@ func TestMeshYachtCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshyacht", "-hull-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "yacht", "-hull-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad hull-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

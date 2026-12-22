@@ -21,7 +21,7 @@ func TestMeshTavernBarAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshtavernbar",
+				"gen", "mesh", "tavernbar",
 				"-style", style,
 				"-width", "3.4",
 				"-depth", "0.78",
@@ -42,7 +42,7 @@ func TestMeshTavernBarAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshtavernbar" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != style || doc.Stools != 3 || !doc.Backbar || !doc.Lanterns || !doc.LShape ||
 				doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 7 {
 				t.Fatalf("unexpected doc for %s: %+v", style, doc)
@@ -122,7 +122,7 @@ func TestMeshTavernBarFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshtavernbar",
+			"gen", "mesh", "tavernbar",
 			"-style", "saloon",
 			"-width", "4.0",
 			"-depth", "0.85",
@@ -201,15 +201,15 @@ func TestMeshTavernBarUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -o", []string{"meshtavernbar"}},
-		{"extra positional arg", []string{"meshtavernbar", "-o", out, "extra"}},
-		{"bad style", []string{"meshtavernbar", "-style", "cyberpunk", "-o", out}},
-		{"width too small", []string{"meshtavernbar", "-width", "0.5", "-o", out}},
-		{"width too large", []string{"meshtavernbar", "-width", "12.0", "-o", out}},
-		{"depth too small", []string{"meshtavernbar", "-depth", "0.2", "-o", out}},
-		{"height too small", []string{"meshtavernbar", "-height", "0.4", "-o", out}},
-		{"stools negative", []string{"meshtavernbar", "-stools", "-1", "-o", out}},
-		{"stools too many", []string{"meshtavernbar", "-stools", "20", "-o", out}},
+		{"missing -o", []string{"gen", "mesh", "tavernbar"}},
+		{"extra positional arg", []string{"gen", "mesh", "tavernbar", "-o", out, "extra"}},
+		{"bad style", []string{"gen", "mesh", "tavernbar", "-style", "cyberpunk", "-o", out}},
+		{"width too small", []string{"gen", "mesh", "tavernbar", "-width", "0.5", "-o", out}},
+		{"width too large", []string{"gen", "mesh", "tavernbar", "-width", "12.0", "-o", out}},
+		{"depth too small", []string{"gen", "mesh", "tavernbar", "-depth", "0.2", "-o", out}},
+		{"height too small", []string{"gen", "mesh", "tavernbar", "-height", "0.4", "-o", out}},
+		{"stools negative", []string{"gen", "mesh", "tavernbar", "-stools", "-1", "-o", out}},
+		{"stools too many", []string{"gen", "mesh", "tavernbar", "-stools", "20", "-o", out}},
 	}
 
 	for _, tc := range cases {

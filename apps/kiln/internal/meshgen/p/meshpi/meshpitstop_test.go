@@ -21,7 +21,7 @@ func TestMeshPitStopAllPresets(t *testing.T) {
 			outPath := filepath.Join(dir, preset+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshpitstop",
+				"gen", "mesh", "pitstop",
 				"-preset", preset,
 				"-tires", "4",
 				"-scale", "1.0",
@@ -39,7 +39,7 @@ func TestMeshPitStopAllPresets(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshpitstop" || doc.Output != outPath || doc.Preset != preset {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Preset != preset {
 				t.Fatalf("unexpected doc metadata: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 5 {
@@ -122,7 +122,7 @@ func TestMeshPitStopFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshpitstop", "-preset", "gantry", "-tires", "6", "-team", "yellow", "-seed", "99", "-out", out,
+			"gen", "mesh", "pitstop", "-preset", "gantry", "-tires", "6", "-team", "yellow", "-seed", "99", "-out", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("deterministic run failed: exit=%d stderr=%s", code, stderr.String())
 		}
@@ -202,14 +202,14 @@ func TestMeshPitStopCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshpitstop"},
-		{"meshpitstop", "extra.glb", "-out", outPath},
-		{"meshpitstop", "-preset", "unknown", "-out", outPath},
-		{"meshpitstop", "-scale", "0", "-out", outPath},
-		{"meshpitstop", "-scale", "-2", "-out", outPath},
-		{"meshpitstop", "-tires", "1", "-out", outPath},
-		{"meshpitstop", "-tires", "9", "-out", outPath},
-		{"meshpitstop", "-team", "purple", "-out", outPath},
+		{"gen", "mesh", "pitstop"},
+		{"gen", "mesh", "pitstop", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "pitstop", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "pitstop", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "pitstop", "-scale", "-2", "-out", outPath},
+		{"gen", "mesh", "pitstop", "-tires", "1", "-out", outPath},
+		{"gen", "mesh", "pitstop", "-tires", "9", "-out", outPath},
+		{"gen", "mesh", "pitstop", "-team", "purple", "-out", outPath},
 	}
 
 	for _, args := range cases {

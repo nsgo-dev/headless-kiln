@@ -28,7 +28,7 @@ func TestMeshTollBoothStylesAndValidity(t *testing.T) {
 			out := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshtollbooth",
+				"gen", "mesh", "tollbooth",
 				"-style", tc.name,
 				"-length", "11.0",
 				"-width", "6.4",
@@ -48,7 +48,7 @@ func TestMeshTollBoothStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshtollbooth" || doc.Output != out || doc.Style != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != out || doc.Style != tc.name {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.Material != mtlbtMatStandard || !doc.Lit || !doc.HasEmissive {
@@ -139,7 +139,7 @@ func TestMeshTollBoothDeterminismAndVariations(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshtollbooth",
+			"gen", "mesh", "tollbooth",
 			"-style", "highway",
 			"-material", "stainless",
 			"-open", "0.3",
@@ -238,18 +238,18 @@ func TestMeshTollBoothUsageErrors(t *testing.T) {
 	out := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshtollbooth"},
-		{"meshtollbooth", "extra.glb", "-out", out},
-		{"meshtollbooth", "-style", "unknown", "-out", out},
-		{"meshtollbooth", "-material", "marble", "-out", out},
-		{"meshtollbooth", "-length", "2.0", "-out", out},
-		{"meshtollbooth", "-length", "50.0", "-out", out},
-		{"meshtollbooth", "-width", "1.5", "-out", out},
-		{"meshtollbooth", "-width", "30.0", "-out", out},
-		{"meshtollbooth", "-height", "2.0", "-out", out},
-		{"meshtollbooth", "-height", "20.0", "-out", out},
-		{"meshtollbooth", "-open", "-0.1", "-out", out},
-		{"meshtollbooth", "-open", "1.5", "-out", out},
+		{"gen", "mesh", "tollbooth"},
+		{"gen", "mesh", "tollbooth", "extra.glb", "-out", out},
+		{"gen", "mesh", "tollbooth", "-style", "unknown", "-out", out},
+		{"gen", "mesh", "tollbooth", "-material", "marble", "-out", out},
+		{"gen", "mesh", "tollbooth", "-length", "2.0", "-out", out},
+		{"gen", "mesh", "tollbooth", "-length", "50.0", "-out", out},
+		{"gen", "mesh", "tollbooth", "-width", "1.5", "-out", out},
+		{"gen", "mesh", "tollbooth", "-width", "30.0", "-out", out},
+		{"gen", "mesh", "tollbooth", "-height", "2.0", "-out", out},
+		{"gen", "mesh", "tollbooth", "-height", "20.0", "-out", out},
+		{"gen", "mesh", "tollbooth", "-open", "-0.1", "-out", out},
+		{"gen", "mesh", "tollbooth", "-open", "1.5", "-out", out},
 	}
 
 	for _, args := range cases {

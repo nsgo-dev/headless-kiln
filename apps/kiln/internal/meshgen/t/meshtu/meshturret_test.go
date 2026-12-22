@@ -20,7 +20,7 @@ func TestMeshTurretCLIOperations(t *testing.T) {
 	outLaser := filepath.Join(dir, "laser_turret.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshturret",
+		"gen", "mesh", "turret",
 		"-style", "laser",
 		"-height", "2.0",
 		"-yaw", "45",
@@ -39,7 +39,7 @@ func TestMeshTurretCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshturret" || doc.Output != outLaser ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outLaser ||
 		doc.Style != "laser" || doc.Height != 2.0 || doc.Yaw != 45 || doc.Pitch != 20 ||
 		!doc.Glow || !doc.HasEmissive || doc.Vertices == 0 || doc.Triangles == 0 || len(doc.Materials) != 3 {
 		t.Fatalf("unexpected laser doc: %+v", doc)
@@ -65,7 +65,7 @@ func TestMeshTurretCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshturret",
+		"gen", "mesh", "turret",
 		"-style", "sentry",
 		"-glow=false",
 		"-yaw", "-30",
@@ -86,7 +86,7 @@ func TestMeshTurretCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshturret",
+			"gen", "mesh", "turret",
 			"-style", style,
 			"-json",
 			"-o", outStyle,
@@ -108,15 +108,15 @@ func TestMeshTurretCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshturret"},
-		{"meshturret", "extra.glb", "-o", outPath},
-		{"meshturret", "-style", "trebuchet", "-o", outPath},
-		{"meshturret", "-height", "0.1", "-o", outPath},
-		{"meshturret", "-height", "50", "-o", outPath},
-		{"meshturret", "-yaw", "190", "-o", outPath},
-		{"meshturret", "-pitch", "70", "-o", outPath},
-		{"meshturret", "-pitch", "-40", "-o", outPath},
-		{"meshturret", "-hull-color", "badhex", "-o", outPath},
+		{"gen", "mesh", "turret"},
+		{"gen", "mesh", "turret", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "turret", "-style", "trebuchet", "-o", outPath},
+		{"gen", "mesh", "turret", "-height", "0.1", "-o", outPath},
+		{"gen", "mesh", "turret", "-height", "50", "-o", outPath},
+		{"gen", "mesh", "turret", "-yaw", "190", "-o", outPath},
+		{"gen", "mesh", "turret", "-pitch", "70", "-o", outPath},
+		{"gen", "mesh", "turret", "-pitch", "-40", "-o", outPath},
+		{"gen", "mesh", "turret", "-hull-color", "badhex", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -129,7 +129,7 @@ func TestMeshTurretCLIUsageErrors(t *testing.T) {
 
 	// Verify -json failure envelope on usage error.
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"meshturret", "-style", "invalid", "-json", "-o", outPath}, nil, &stdout, &stderr)
+	code := Run([]string{"gen", "mesh", "turret", "-style", "invalid", "-json", "-o", outPath}, nil, &stdout, &stderr)
 	if code == ExitOK {
 		t.Fatalf("expected error for invalid style with -json")
 	}
@@ -137,7 +137,7 @@ func TestMeshTurretCLIUsageErrors(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &env); err != nil {
 		t.Fatalf("expected valid JSON error envelope, got %v\n%s", err, stdout.String())
 	}
-	if env.OK || env.Command != "meshturret" || env.Error == "" {
+	if env.OK || env.Command != "gen" || env.Error == "" {
 		t.Fatalf("unexpected error envelope: %+v", env)
 	}
 }

@@ -23,7 +23,7 @@ func TestTexScaleCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texscale",
+		"gen", "tex", "scale",
 		"-style", "dragon",
 		"-mode", "albedo",
 		"-width", "96",
@@ -49,7 +49,7 @@ func TestTexScaleCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texscale" ||
+	if !doc.OK || doc.Command != "gen" ||
 		doc.Style != "dragon" || doc.Mode != "albedo" ||
 		doc.Width != 96 || doc.Height != 96 || doc.Cols != 6 || doc.Rows != 8 ||
 		doc.Seed != 17 {
@@ -95,7 +95,7 @@ func TestTexScaleCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texscale",
+		"gen", "tex", "scale",
 		"-style", "armor",
 		"-mode", "metallic",
 		"-size", "64",
@@ -114,7 +114,7 @@ func TestTexScaleCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texscale",
+		"gen", "tex", "scale",
 		"-style", "koi",
 		"-mode", "albedo",
 		"-size", "64",
@@ -153,9 +153,9 @@ func TestTexScaleDeterminismAndSeamless(t *testing.T) {
 	outB := filepath.Join(dir, "b.png")
 	outC := filepath.Join(dir, "c.png")
 
-	txscRunOK(t, []string{"texscale", "-style", "dragon", "-size", "64", "-seed", "99", "-o", outA})
-	txscRunOK(t, []string{"texscale", "-style", "dragon", "-size", "64", "-seed", "99", "-o", outB})
-	txscRunOK(t, []string{"texscale", "-style", "dragon", "-size", "64", "-seed", "100", "-o", outC})
+	txscRunOK(t, []string{"gen", "tex", "scale", "-style", "dragon", "-size", "64", "-seed", "99", "-o", outA})
+	txscRunOK(t, []string{"gen", "tex", "scale", "-style", "dragon", "-size", "64", "-seed", "99", "-o", outB})
+	txscRunOK(t, []string{"gen", "tex", "scale", "-style", "dragon", "-size", "64", "-seed", "100", "-o", outC})
 
 	bytesA, err := os.ReadFile(outA)
 	if err != nil {
@@ -203,24 +203,24 @@ func TestTexScaleCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texscale"},
-		{"texscale", "extra-arg", "-o", outPath},
-		{"texscale", "-style", "unknown", "-o", outPath},
-		{"texscale", "-mode", "unknown", "-o", outPath},
-		{"texscale", "-size", "8", "-o", outPath},
-		{"texscale", "-size", "8192", "-o", outPath},
-		{"texscale", "-width", "8", "-o", outPath},
-		{"texscale", "-width", "8192", "-o", outPath},
-		{"texscale", "-height", "8", "-o", outPath},
-		{"texscale", "-height", "8192", "-o", outPath},
-		{"texscale", "-cols", "1", "-o", outPath},
-		{"texscale", "-cols", "128", "-o", outPath},
-		{"texscale", "-rows", "1", "-o", outPath},
-		{"texscale", "-rows", "128", "-o", outPath},
-		{"texscale", "-overlap", "0.05", "-o", outPath},
-		{"texscale", "-overlap", "0.95", "-o", outPath},
-		{"texscale", "-wear", "-0.1", "-o", outPath},
-		{"texscale", "-wear", "1.5", "-o", outPath},
+		{"gen", "tex", "scale"},
+		{"gen", "tex", "scale", "extra-arg", "-o", outPath},
+		{"gen", "tex", "scale", "-style", "unknown", "-o", outPath},
+		{"gen", "tex", "scale", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "scale", "-size", "8", "-o", outPath},
+		{"gen", "tex", "scale", "-size", "8192", "-o", outPath},
+		{"gen", "tex", "scale", "-width", "8", "-o", outPath},
+		{"gen", "tex", "scale", "-width", "8192", "-o", outPath},
+		{"gen", "tex", "scale", "-height", "8", "-o", outPath},
+		{"gen", "tex", "scale", "-height", "8192", "-o", outPath},
+		{"gen", "tex", "scale", "-cols", "1", "-o", outPath},
+		{"gen", "tex", "scale", "-cols", "128", "-o", outPath},
+		{"gen", "tex", "scale", "-rows", "1", "-o", outPath},
+		{"gen", "tex", "scale", "-rows", "128", "-o", outPath},
+		{"gen", "tex", "scale", "-overlap", "0.05", "-o", outPath},
+		{"gen", "tex", "scale", "-overlap", "0.95", "-o", outPath},
+		{"gen", "tex", "scale", "-wear", "-0.1", "-o", outPath},
+		{"gen", "tex", "scale", "-wear", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

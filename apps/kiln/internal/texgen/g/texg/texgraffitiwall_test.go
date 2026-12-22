@@ -21,7 +21,7 @@ func TestTexGraffitiWallCLIOperationsAndStyles(t *testing.T) {
 		outDir := filepath.Join(t.TempDir(), style)
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"texgraffitiwall",
+			"gen", "tex", "graffitiwall",
 			"-out", outDir,
 			"-style", style,
 			"-size", "64",
@@ -37,7 +37,7 @@ func TestTexGraffitiWallCLIOperationsAndStyles(t *testing.T) {
 		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 			t.Fatalf("unmarshal json (%s): %v\n%s", style, err, stdout.String())
 		}
-		if !doc.OK || doc.Command != "texgraffitiwall" ||
+		if !doc.OK || doc.Command != "gen" ||
 			doc.Style != style || doc.Size != 64 || doc.Repeat != 2 ||
 			doc.Wear != 0.35 || doc.Seed != 17 || doc.Out != outDir {
 			t.Fatalf("unexpected json report (%s): %+v", style, doc)
@@ -100,7 +100,7 @@ func TestTexGraffitiWallCLIOperationsAndStyles(t *testing.T) {
 	textOutDir := filepath.Join(t.TempDir(), "textmode")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texgraffitiwall",
+		"gen", "tex", "graffitiwall",
 		"-out", textOutDir,
 		"-style", "brick",
 		"-size", "64",
@@ -128,7 +128,7 @@ func TestTexGraffitiWallDeterministicAndSeamless(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"texgraffitiwall",
+			"gen", "tex", "graffitiwall",
 			"-out", tc.dir,
 			"-style", "concrete",
 			"-size", "64",
@@ -256,17 +256,17 @@ func TestTexGraffitiWallCLIValidation(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "invalid")
 
 	cases := [][]string{
-		{"texgraffitiwall"},
-		{"texgraffitiwall", "unexpected-positional", "-out", outDir},
-		{"texgraffitiwall", "-out", outDir, "-style", "wood"},
-		{"texgraffitiwall", "-out", outDir, "-size", "8"},
-		{"texgraffitiwall", "-out", outDir, "-size", "8192"},
-		{"texgraffitiwall", "-out", outDir, "-repeat", "0"},
-		{"texgraffitiwall", "-out", outDir, "-repeat", "32"},
-		{"texgraffitiwall", "-out", outDir, "-wear", "-0.1"},
-		{"texgraffitiwall", "-out", outDir, "-wear", "1.5"},
-		{"texgraffitiwall", "-out", outDir, "-tint", "not-a-hex"},
-		{"texgraffitiwall", "-out", outDir, "-tint", "#12345"},
+		{"gen", "tex", "graffitiwall"},
+		{"gen", "tex", "graffitiwall", "unexpected-positional", "-out", outDir},
+		{"gen", "tex", "graffitiwall", "-out", outDir, "-style", "wood"},
+		{"gen", "tex", "graffitiwall", "-out", outDir, "-size", "8"},
+		{"gen", "tex", "graffitiwall", "-out", outDir, "-size", "8192"},
+		{"gen", "tex", "graffitiwall", "-out", outDir, "-repeat", "0"},
+		{"gen", "tex", "graffitiwall", "-out", outDir, "-repeat", "32"},
+		{"gen", "tex", "graffitiwall", "-out", outDir, "-wear", "-0.1"},
+		{"gen", "tex", "graffitiwall", "-out", outDir, "-wear", "1.5"},
+		{"gen", "tex", "graffitiwall", "-out", outDir, "-tint", "not-a-hex"},
+		{"gen", "tex", "graffitiwall", "-out", outDir, "-tint", "#12345"},
 	}
 
 	for _, args := range cases {

@@ -19,7 +19,7 @@ func TestMeshTrebuchetCLIOperations(t *testing.T) {
 	// JSON run for counterweight trebuchet.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshtrebuchet",
+		"gen", "mesh", "trebuchet",
 		"-preset", "counterweight",
 		"-length", "6.0",
 		"-width", "3.0",
@@ -41,7 +41,7 @@ func TestMeshTrebuchetCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshtrebuchet" || doc.Output != outCW ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCW ||
 		doc.Preset != "counterweight" || doc.Segments != 16 ||
 		doc.Submeshes != 4 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -67,7 +67,7 @@ func TestMeshTrebuchetCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshtrebuchet",
+		"gen", "mesh", "trebuchet",
 		"-preset", "arcane",
 		"-arm-angle", "40",
 		"-o", outArcane,
@@ -84,16 +84,16 @@ func TestMeshTrebuchetCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshtrebuchet"},
-		{"meshtrebuchet", "extra.glb", "-o", outPath},
-		{"meshtrebuchet", "-preset", "unknown", "-o", outPath},
-		{"meshtrebuchet", "-length", "0.5", "-o", outPath},
-		{"meshtrebuchet", "-width", "0.2", "-o", outPath},
-		{"meshtrebuchet", "-height", "0.5", "-o", outPath},
-		{"meshtrebuchet", "-arm-angle", "90", "-o", outPath},
-		{"meshtrebuchet", "-wheel-radius", "0.05", "-o", outPath},
-		{"meshtrebuchet", "-segments", "5", "-o", outPath},
-		{"meshtrebuchet", "-segments", "49", "-o", outPath},
+		{"gen", "mesh", "trebuchet"},
+		{"gen", "mesh", "trebuchet", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "trebuchet", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "trebuchet", "-length", "0.5", "-o", outPath},
+		{"gen", "mesh", "trebuchet", "-width", "0.2", "-o", outPath},
+		{"gen", "mesh", "trebuchet", "-height", "0.5", "-o", outPath},
+		{"gen", "mesh", "trebuchet", "-arm-angle", "90", "-o", outPath},
+		{"gen", "mesh", "trebuchet", "-wheel-radius", "0.05", "-o", outPath},
+		{"gen", "mesh", "trebuchet", "-segments", "5", "-o", outPath},
+		{"gen", "mesh", "trebuchet", "-segments", "49", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -105,7 +105,7 @@ func TestMeshTrebuchetCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshtrebuchet", "-wood-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "trebuchet", "-wood-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad wood-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

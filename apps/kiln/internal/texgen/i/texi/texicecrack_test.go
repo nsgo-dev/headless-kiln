@@ -19,7 +19,7 @@ func TestTexIceCrackCLIOutputsAndJSON(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texicecrack",
+		"gen", "tex", "icecrack",
 		"-out", outDir,
 		"-style", "glacier",
 		"-size", "64",
@@ -35,7 +35,7 @@ func TestTexIceCrackCLIOutputsAndJSON(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texicecrack" ||
+	if !doc.OK || doc.Command != "gen" ||
 		doc.OutDir != outDir || doc.Style != "glacier" ||
 		doc.Size != 64 || doc.Repeat != 3 || doc.Wear != 0.4 || doc.Seed != 17 {
 		t.Fatalf("unexpected json result: %+v", doc)
@@ -94,7 +94,7 @@ func TestTexIceCrackCLIOutputsAndJSON(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texicecrack",
+		"gen", "tex", "icecrack",
 		"-out", lakeDir,
 		"-style", "lake",
 		"-size", "48",
@@ -170,7 +170,7 @@ func TestTexIceCrackDeterministicAndSeamless(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"texicecrack",
+			"gen", "tex", "icecrack",
 			"-out", tc.out,
 			"-style", "frosted",
 			"-size", "64",
@@ -284,17 +284,17 @@ func TestTexIceCrackCLIValidation(t *testing.T) {
 	outDir := filepath.Join(dir, "out")
 
 	cases := [][]string{
-		{"texicecrack"},
-		{"texicecrack", "extra-arg", "-out", outDir},
-		{"texicecrack", "-style", "magma", "-out", outDir},
-		{"texicecrack", "-size", "8", "-out", outDir},
-		{"texicecrack", "-size", "8192", "-out", outDir},
-		{"texicecrack", "-repeat", "0", "-out", outDir},
-		{"texicecrack", "-repeat", "64", "-out", outDir},
-		{"texicecrack", "-wear", "-0.1", "-out", outDir},
-		{"texicecrack", "-wear", "1.2", "-out", outDir},
-		{"texicecrack", "-tint", "not-hex", "-out", outDir},
-		{"texicecrack", "-tint", "#12345", "-out", outDir},
+		{"gen", "tex", "icecrack"},
+		{"gen", "tex", "icecrack", "extra-arg", "-out", outDir},
+		{"gen", "tex", "icecrack", "-style", "magma", "-out", outDir},
+		{"gen", "tex", "icecrack", "-size", "8", "-out", outDir},
+		{"gen", "tex", "icecrack", "-size", "8192", "-out", outDir},
+		{"gen", "tex", "icecrack", "-repeat", "0", "-out", outDir},
+		{"gen", "tex", "icecrack", "-repeat", "64", "-out", outDir},
+		{"gen", "tex", "icecrack", "-wear", "-0.1", "-out", outDir},
+		{"gen", "tex", "icecrack", "-wear", "1.2", "-out", outDir},
+		{"gen", "tex", "icecrack", "-tint", "not-hex", "-out", outDir},
+		{"gen", "tex", "icecrack", "-tint", "#12345", "-out", outDir},
 	}
 
 	for _, args := range cases {
@@ -306,14 +306,14 @@ func TestTexIceCrackCLIValidation(t *testing.T) {
 
 	// Verify -json failure envelope on usage error.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texicecrack", "-style", "invalid", "-out", outDir, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
+	if code := Run([]string{"gen", "tex", "icecrack", "-style", "invalid", "-out", outDir, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("json invalid style: got exit %d, want ExitUsage", code)
 	}
 	var failDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {
 		t.Fatalf("unmarshal failure json: %v\n%s", err, stdout.String())
 	}
-	if failDoc.OK || failDoc.Command != "texicecrack" || failDoc.Error == "" {
+	if failDoc.OK || failDoc.Command != "gen" || failDoc.Error == "" {
 		t.Fatalf("unexpected failure json doc: %+v", failDoc)
 	}
 }

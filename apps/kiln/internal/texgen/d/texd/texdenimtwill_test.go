@@ -20,7 +20,7 @@ func TestTexDenimTwillAllStylesAndPBRMaps(t *testing.T) {
 			outDir := filepath.Join(t.TempDir(), style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texdenimtwill",
+				"gen", "tex", "denimtwill",
 				"-out", outDir,
 				"-style", style,
 				"-size", "64",
@@ -37,7 +37,7 @@ func TestTexDenimTwillAllStylesAndPBRMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texdenimtwill" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected envelope: %+v", doc)
 			}
 			if doc.OutDir != outDir || doc.Style != style || doc.Size != 64 || doc.Repeat != 2 || doc.Seed != 42 {
@@ -117,7 +117,7 @@ func TestTexDenimTwillDeterminismAndSeamlessness(t *testing.T) {
 	tdnmtRunCLI := func(outDir, seed string) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"texdenimtwill",
+			"gen", "tex", "denimtwill",
 			"-out", outDir,
 			"-style", "stonewash",
 			"-size", "64",
@@ -204,7 +204,7 @@ func TestTexDenimTwillWearAndTintVariations(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "tinted")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texdenimtwill",
+		"gen", "tex", "denimtwill",
 		"-out", outDir,
 		"-style", "indigo",
 		"-size", "64",
@@ -242,17 +242,17 @@ func TestTexDenimTwillCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing-out", []string{"texdenimtwill", "-json"}},
-		{"positional-arg", []string{"texdenimtwill", "-out", outDir, "extra", "-json"}},
-		{"unknown-style", []string{"texdenimtwill", "-out", outDir, "-style", "corduroy", "-json"}},
-		{"size-too-small", []string{"texdenimtwill", "-out", outDir, "-size", "8", "-json"}},
-		{"size-too-large", []string{"texdenimtwill", "-out", outDir, "-size", "8192", "-json"}},
-		{"repeat-too-small", []string{"texdenimtwill", "-out", outDir, "-repeat", "0", "-json"}},
-		{"repeat-too-large", []string{"texdenimtwill", "-out", outDir, "-repeat", "99", "-json"}},
-		{"wear-negative", []string{"texdenimtwill", "-out", outDir, "-wear", "-0.1", "-json"}},
-		{"wear-over-one", []string{"texdenimtwill", "-out", outDir, "-wear", "1.5", "-json"}},
-		{"invalid-tint-short", []string{"texdenimtwill", "-out", outDir, "-tint", "#123", "-json"}},
-		{"invalid-tint-chars", []string{"texdenimtwill", "-out", outDir, "-tint", "#ZZZZZZ", "-json"}},
+		{"missing-out", []string{"gen", "tex", "denimtwill", "-json"}},
+		{"positional-arg", []string{"gen", "tex", "denimtwill", "-out", outDir, "extra", "-json"}},
+		{"unknown-style", []string{"gen", "tex", "denimtwill", "-out", outDir, "-style", "corduroy", "-json"}},
+		{"size-too-small", []string{"gen", "tex", "denimtwill", "-out", outDir, "-size", "8", "-json"}},
+		{"size-too-large", []string{"gen", "tex", "denimtwill", "-out", outDir, "-size", "8192", "-json"}},
+		{"repeat-too-small", []string{"gen", "tex", "denimtwill", "-out", outDir, "-repeat", "0", "-json"}},
+		{"repeat-too-large", []string{"gen", "tex", "denimtwill", "-out", outDir, "-repeat", "99", "-json"}},
+		{"wear-negative", []string{"gen", "tex", "denimtwill", "-out", outDir, "-wear", "-0.1", "-json"}},
+		{"wear-over-one", []string{"gen", "tex", "denimtwill", "-out", outDir, "-wear", "1.5", "-json"}},
+		{"invalid-tint-short", []string{"gen", "tex", "denimtwill", "-out", outDir, "-tint", "#123", "-json"}},
+		{"invalid-tint-chars", []string{"gen", "tex", "denimtwill", "-out", outDir, "-tint", "#ZZZZZZ", "-json"}},
 	}
 
 	for _, tc := range cases {
@@ -270,7 +270,7 @@ func TestTexDenimTwillCLIUsageErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texdenimtwill" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

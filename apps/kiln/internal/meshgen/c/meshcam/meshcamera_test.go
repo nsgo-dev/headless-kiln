@@ -18,7 +18,7 @@ func TestMeshCameraCLIOperations(t *testing.T) {
 	// JSON run for classic 35mm SLR camera.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshcamera",
+		"gen", "mesh", "camera",
 		"-preset", "slr",
 		"-scale", "1.2",
 		"-lens-length", "1.4",
@@ -41,7 +41,7 @@ func TestMeshCameraCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshcamera" || doc.Output != outSLR ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outSLR ||
 		doc.Preset != "slr" || doc.Tripod || doc.Submeshes != 5 ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 || !doc.HasEmissive {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -64,7 +64,7 @@ func TestMeshCameraCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshcamera",
+		"gen", "mesh", "camera",
 		"-preset", "bellows",
 		"-o", outBellows,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -81,7 +81,7 @@ func TestMeshCameraCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshcamera",
+		"gen", "mesh", "camera",
 		"-preset", "cinema",
 		"-tripod=false",
 		"-o", outCinema,
@@ -98,19 +98,19 @@ func TestMeshCameraCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcamera"},
-		{"meshcamera", "extra.glb", "-o", outPath},
-		{"meshcamera", "-preset", "unknown", "-o", outPath},
-		{"meshcamera", "-scale", "0", "-o", outPath},
-		{"meshcamera", "-scale", "-1", "-o", outPath},
-		{"meshcamera", "-lens-length", "0.1", "-o", outPath},
-		{"meshcamera", "-lens-length", "4.0", "-o", outPath},
-		{"meshcamera", "-lens-radius", "0.2", "-o", outPath},
-		{"meshcamera", "-lens-radius", "2.5", "-o", outPath},
-		{"meshcamera", "-tilt", "-65", "-o", outPath},
-		{"meshcamera", "-tilt", "65", "-o", outPath},
-		{"meshcamera", "-segments", "7", "-o", outPath},
-		{"meshcamera", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "camera"},
+		{"gen", "mesh", "camera", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "camera", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "camera", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "camera", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "camera", "-lens-length", "0.1", "-o", outPath},
+		{"gen", "mesh", "camera", "-lens-length", "4.0", "-o", outPath},
+		{"gen", "mesh", "camera", "-lens-radius", "0.2", "-o", outPath},
+		{"gen", "mesh", "camera", "-lens-radius", "2.5", "-o", outPath},
+		{"gen", "mesh", "camera", "-tilt", "-65", "-o", outPath},
+		{"gen", "mesh", "camera", "-tilt", "65", "-o", outPath},
+		{"gen", "mesh", "camera", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "camera", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -122,7 +122,7 @@ func TestMeshCameraCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshcamera", "-body-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "camera", "-body-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad body-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

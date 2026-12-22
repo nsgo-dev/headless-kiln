@@ -19,7 +19,7 @@ func TestMeshPianoCLIOperations(t *testing.T) {
 	// JSON run for concert grand piano.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshpiano",
+		"gen", "mesh", "piano",
 		"-preset", "grand",
 		"-lid-angle", "40",
 		"-bench=true",
@@ -39,7 +39,7 @@ func TestMeshPianoCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshpiano" || doc.Output != outGrand ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outGrand ||
 		doc.Preset != "grand" || doc.Segments != 24 || !doc.Bench || doc.Octaves != 7 ||
 		doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -65,7 +65,7 @@ func TestMeshPianoCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshpiano",
+		"gen", "mesh", "piano",
 		"-preset", "synth",
 		"-bench=false",
 		"-o", outSynth,
@@ -82,18 +82,18 @@ func TestMeshPianoCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshpiano"},
-		{"meshpiano", "extra.glb", "-o", outPath},
-		{"meshpiano", "-preset", "organ", "-o", outPath},
-		{"meshpiano", "-length", "-1", "-o", outPath},
-		{"meshpiano", "-width", "-0.5", "-o", outPath},
-		{"meshpiano", "-height", "-1", "-o", outPath},
-		{"meshpiano", "-lid-angle", "-1", "-o", outPath},
-		{"meshpiano", "-lid-angle", "80", "-o", outPath},
-		{"meshpiano", "-octaves", "1", "-o", outPath},
-		{"meshpiano", "-octaves", "9", "-o", outPath},
-		{"meshpiano", "-segments", "7", "-o", outPath},
-		{"meshpiano", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "piano"},
+		{"gen", "mesh", "piano", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "piano", "-preset", "organ", "-o", outPath},
+		{"gen", "mesh", "piano", "-length", "-1", "-o", outPath},
+		{"gen", "mesh", "piano", "-width", "-0.5", "-o", outPath},
+		{"gen", "mesh", "piano", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "piano", "-lid-angle", "-1", "-o", outPath},
+		{"gen", "mesh", "piano", "-lid-angle", "80", "-o", outPath},
+		{"gen", "mesh", "piano", "-octaves", "1", "-o", outPath},
+		{"gen", "mesh", "piano", "-octaves", "9", "-o", outPath},
+		{"gen", "mesh", "piano", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "piano", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -105,7 +105,7 @@ func TestMeshPianoCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshpiano", "-body-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "piano", "-body-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad body-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

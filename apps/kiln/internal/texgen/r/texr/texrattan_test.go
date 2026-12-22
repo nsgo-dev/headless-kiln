@@ -20,7 +20,7 @@ func TestTexRattanCLIJSONAndAllStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "rattan_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texrattan",
+				"gen", "tex", "rattan",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -57,7 +57,7 @@ func TestTexRattanCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texrattan" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Size != 64 || doc.Style != style || doc.Repeat != 2 || doc.Tint != "natural" || doc.Seed != 101 {
@@ -101,7 +101,7 @@ func TestTexRattanDirectoryOutput(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "rattan_dir")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texrattan",
+		"gen", "tex", "rattan",
 		"-out", dir + string(os.PathSeparator),
 		"-style", "wicker",
 		"-size", "32",
@@ -232,16 +232,16 @@ func TestTexRattanValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing out", []string{"texrattan"}},
-		{"positional arg", []string{"texrattan", "-out", "foo", "extra"}},
-		{"bad style", []string{"texrattan", "-out", "foo", "-style", "bamboo"}},
-		{"bad tint", []string{"texrattan", "-out", "foo", "-tint", "purple"}},
-		{"size too small", []string{"texrattan", "-out", "foo", "-size", "8"}},
-		{"size too large", []string{"texrattan", "-out", "foo", "-size", "8192"}},
-		{"repeat too small", []string{"texrattan", "-out", "foo", "-repeat", "0"}},
-		{"repeat too large", []string{"texrattan", "-out", "foo", "-repeat", "64"}},
-		{"wear negative", []string{"texrattan", "-out", "foo", "-wear", "-0.1"}},
-		{"wear over one", []string{"texrattan", "-out", "foo", "-wear", "1.5"}},
+		{"missing out", []string{"gen", "tex", "rattan"}},
+		{"positional arg", []string{"gen", "tex", "rattan", "-out", "foo", "extra"}},
+		{"bad style", []string{"gen", "tex", "rattan", "-out", "foo", "-style", "bamboo"}},
+		{"bad tint", []string{"gen", "tex", "rattan", "-out", "foo", "-tint", "purple"}},
+		{"size too small", []string{"gen", "tex", "rattan", "-out", "foo", "-size", "8"}},
+		{"size too large", []string{"gen", "tex", "rattan", "-out", "foo", "-size", "8192"}},
+		{"repeat too small", []string{"gen", "tex", "rattan", "-out", "foo", "-repeat", "0"}},
+		{"repeat too large", []string{"gen", "tex", "rattan", "-out", "foo", "-repeat", "64"}},
+		{"wear negative", []string{"gen", "tex", "rattan", "-out", "foo", "-wear", "-0.1"}},
+		{"wear over one", []string{"gen", "tex", "rattan", "-out", "foo", "-wear", "1.5"}},
 	}
 
 	for _, tc := range cases {

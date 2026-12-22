@@ -21,7 +21,7 @@ func TestMeshSoccerAllPresets(t *testing.T) {
 			outPath := filepath.Join(dir, preset+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshsoccer",
+				"gen", "mesh", "soccer",
 				"-preset", preset,
 				"-balls", "2",
 				"-seed", "42",
@@ -36,7 +36,7 @@ func TestMeshSoccerAllPresets(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshsoccer" || doc.Output != outPath || doc.Preset != preset {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Preset != preset {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 4 {
@@ -128,7 +128,7 @@ func TestMeshSoccerFlagsAndMeshValidity(t *testing.T) {
 	outCustom := filepath.Join(dir, "custom.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshsoccer",
+		"gen", "mesh", "soccer",
 		"-preset", "futsal",
 		"-width", "4.0",
 		"-goal-height", "2.2",
@@ -154,7 +154,7 @@ func TestMeshSoccerDeterminism(t *testing.T) {
 
 	argsFor := func(out string) []string {
 		return []string{
-			"meshsoccer",
+			"gen", "mesh", "soccer",
 			"-preset", "dugout",
 			"-balls", "3",
 			"-cones",
@@ -187,14 +187,14 @@ func TestMeshSoccerCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshsoccer"},
-		{"meshsoccer", "extra.glb", "-out", outPath},
-		{"meshsoccer", "-preset", "unknown", "-out", outPath},
-		{"meshsoccer", "-width", "-1", "-out", outPath},
-		{"meshsoccer", "-goal-height", "-0.5", "-out", outPath},
-		{"meshsoccer", "-depth", "-2", "-out", outPath},
-		{"meshsoccer", "-balls", "-1", "-out", outPath},
-		{"meshsoccer", "-balls", "13", "-out", outPath},
+		{"gen", "mesh", "soccer"},
+		{"gen", "mesh", "soccer", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "soccer", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "soccer", "-width", "-1", "-out", outPath},
+		{"gen", "mesh", "soccer", "-goal-height", "-0.5", "-out", outPath},
+		{"gen", "mesh", "soccer", "-depth", "-2", "-out", outPath},
+		{"gen", "mesh", "soccer", "-balls", "-1", "-out", outPath},
+		{"gen", "mesh", "soccer", "-balls", "13", "-out", outPath},
 	}
 
 	for _, args := range cases {

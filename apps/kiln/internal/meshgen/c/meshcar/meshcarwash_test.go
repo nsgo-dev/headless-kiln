@@ -28,7 +28,7 @@ func TestMeshCarWashStylesAndValidity(t *testing.T) {
 			out := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshcarwash",
+				"gen", "mesh", "carwash",
 				"-style", tc.name,
 				"-material", "modern",
 				"-lit=true",
@@ -44,7 +44,7 @@ func TestMeshCarWashStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshcarwash" || doc.Output != out || doc.Style != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != out || doc.Style != tc.name {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if !doc.Lit || !doc.HasEmissive {
@@ -135,7 +135,7 @@ func TestMeshCarWashDeterminismAndVariations(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshcarwash",
+			"gen", "mesh", "carwash",
 			"-style", "gantry",
 			"-length", "10.5",
 			"-width", "5.0",
@@ -221,13 +221,13 @@ func TestMeshCarWashValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"meshcarwash", "-style", "gantry"}},
-		{"bad_style", []string{"meshcarwash", "-style", "tunnel", "-out", out}},
-		{"bad_material", []string{"meshcarwash", "-material", "neon", "-out", out}},
-		{"bad_length", []string{"meshcarwash", "-length", "2.0", "-out", out}},
-		{"bad_width", []string{"meshcarwash", "-width", "20.0", "-out", out}},
-		{"bad_height", []string{"meshcarwash", "-height", "1.0", "-out", out}},
-		{"extra_positional", []string{"meshcarwash", "-out", out, "extra"}},
+		{"missing_out", []string{"gen", "mesh", "carwash", "-style", "gantry"}},
+		{"bad_style", []string{"gen", "mesh", "carwash", "-style", "tunnel", "-out", out}},
+		{"bad_material", []string{"gen", "mesh", "carwash", "-material", "neon", "-out", out}},
+		{"bad_length", []string{"gen", "mesh", "carwash", "-length", "2.0", "-out", out}},
+		{"bad_width", []string{"gen", "mesh", "carwash", "-width", "20.0", "-out", out}},
+		{"bad_height", []string{"gen", "mesh", "carwash", "-height", "1.0", "-out", out}},
+		{"extra_positional", []string{"gen", "mesh", "carwash", "-out", out, "extra"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

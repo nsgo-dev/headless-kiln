@@ -17,7 +17,7 @@ func TestMeshGraveyardCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshgraveyard",
+		"gen", "mesh", "graveyard",
 		"-preset", "gothic",
 		"-width", "14",
 		"-depth", "12",
@@ -42,7 +42,7 @@ func TestMeshGraveyardCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshgraveyard" || doc.Output != outGothic ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outGothic ||
 		doc.Preset != "gothic" || doc.Graves != 10 || !doc.Fence || !doc.Gate ||
 		doc.Submeshes < 4 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -65,7 +65,7 @@ func TestMeshGraveyardCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshgraveyard",
+		"gen", "mesh", "graveyard",
 		"-preset", "japanese",
 		"-graves", "8",
 		"-fence=false",
@@ -83,17 +83,17 @@ func TestMeshGraveyardCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshgraveyard"},
-		{"meshgraveyard", "extra.glb", "-o", outPath},
-		{"meshgraveyard", "-preset", "unknown", "-o", outPath},
-		{"meshgraveyard", "-width", "2", "-o", outPath},
-		{"meshgraveyard", "-depth", "100", "-o", outPath},
-		{"meshgraveyard", "-graves", "1", "-o", outPath},
-		{"meshgraveyard", "-graves", "100", "-o", outPath},
-		{"meshgraveyard", "-leaning", "-0.1", "-o", outPath},
-		{"meshgraveyard", "-leaning", "1.5", "-o", outPath},
-		{"meshgraveyard", "-segments", "5", "-o", outPath},
-		{"meshgraveyard", "-segments", "33", "-o", outPath},
+		{"gen", "mesh", "graveyard"},
+		{"gen", "mesh", "graveyard", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "graveyard", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "graveyard", "-width", "2", "-o", outPath},
+		{"gen", "mesh", "graveyard", "-depth", "100", "-o", outPath},
+		{"gen", "mesh", "graveyard", "-graves", "1", "-o", outPath},
+		{"gen", "mesh", "graveyard", "-graves", "100", "-o", outPath},
+		{"gen", "mesh", "graveyard", "-leaning", "-0.1", "-o", outPath},
+		{"gen", "mesh", "graveyard", "-leaning", "1.5", "-o", outPath},
+		{"gen", "mesh", "graveyard", "-segments", "5", "-o", outPath},
+		{"gen", "mesh", "graveyard", "-segments", "33", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -104,7 +104,7 @@ func TestMeshGraveyardCLIUsageErrors(t *testing.T) {
 	}
 
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshgraveyard", "-glow-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "graveyard", "-glow-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad glow-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

@@ -215,7 +215,7 @@ func TestMeshMetalDetectorCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshmetaldetector",
+		"gen", "mesh", "metaldetector",
 		"-preset", "arch",
 		"-scale", "1.1",
 		"-alarm",
@@ -233,7 +233,7 @@ func TestMeshMetalDetectorCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshmetaldetector" || doc.Output != outArch ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outArch ||
 		doc.Preset != "arch" || doc.Finish != "gray" || !doc.Alarm || !doc.Tray || !doc.Lit ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 5 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -259,7 +259,7 @@ func TestMeshMetalDetectorCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshmetaldetector",
+		"gen", "mesh", "metaldetector",
 		"-preset", "bodyscanner",
 		"-finish", "white",
 		"-tray=false",
@@ -277,12 +277,12 @@ func TestMeshMetalDetectorCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshmetaldetector"},
-		{"meshmetaldetector", "extra.glb", "-out", outPath},
-		{"meshmetaldetector", "-preset", "unknown", "-out", outPath},
-		{"meshmetaldetector", "-finish", "gold", "-out", outPath},
-		{"meshmetaldetector", "-scale", "0", "-out", outPath},
-		{"meshmetaldetector", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "metaldetector"},
+		{"gen", "mesh", "metaldetector", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "metaldetector", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "metaldetector", "-finish", "gold", "-out", outPath},
+		{"gen", "mesh", "metaldetector", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "metaldetector", "-scale", "-1.5", "-out", outPath},
 	}
 
 	for _, args := range cases {

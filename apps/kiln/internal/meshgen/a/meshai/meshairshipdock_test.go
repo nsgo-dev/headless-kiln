@@ -78,7 +78,7 @@ func TestMeshAirshipDockAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshairshipdock",
+				"gen", "mesh", "airshipdock",
 				"-style", style,
 				"-seed", "7",
 				"-json",
@@ -92,7 +92,7 @@ func TestMeshAirshipDockAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshairshipdock" || doc.Output != outPath || doc.Submeshes != 6 {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Submeshes != 6 {
 				t.Fatalf("unexpected CLI JSON result: %+v", doc)
 			}
 
@@ -117,7 +117,7 @@ func TestMeshAirshipDockFlagsAndDeterminism(t *testing.T) {
 	outB := filepath.Join(dir, "det_b.glb")
 
 	args := []string{
-		"meshairshipdock",
+		"gen", "mesh", "airshipdock",
 		"-style", "steampunk",
 		"-width", "9.5",
 		"-depth", "14.0",
@@ -216,13 +216,13 @@ func TestMeshAirshipDockUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "dock.glb")
 
 	cases := [][]string{
-		{"meshairshipdock"},
-		{"meshairshipdock", "extra.glb", "-o", outPath},
-		{"meshairshipdock", "-o", filepath.Join(dir, "dock.obj")},
-		{"meshairshipdock", "-style", "unknown", "-o", outPath},
-		{"meshairshipdock", "-width", "-1", "-o", outPath},
-		{"meshairshipdock", "-depth", "-2", "-o", outPath},
-		{"meshairshipdock", "-height", "-3", "-o", outPath},
+		{"gen", "mesh", "airshipdock"},
+		{"gen", "mesh", "airshipdock", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "airshipdock", "-o", filepath.Join(dir, "dock.obj")},
+		{"gen", "mesh", "airshipdock", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "airshipdock", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "airshipdock", "-depth", "-2", "-o", outPath},
+		{"gen", "mesh", "airshipdock", "-height", "-3", "-o", outPath},
 	}
 
 	for _, args := range cases {

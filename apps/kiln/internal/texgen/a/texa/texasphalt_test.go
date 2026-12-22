@@ -18,7 +18,7 @@ func TestTexAsphaltCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texasphalt",
+		"gen", "tex", "asphalt",
 		"-width", "96",
 		"-height", "64",
 		"-style", "highway",
@@ -42,7 +42,7 @@ func TestTexAsphaltCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texasphalt" || doc.Style != "highway" || doc.Mode != "albedo" ||
+	if !doc.OK || doc.Command != "gen" || doc.Style != "highway" || doc.Mode != "albedo" ||
 		doc.Width != 96 || doc.Height != 64 || doc.Seed != 23 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -74,7 +74,7 @@ func TestTexAsphaltCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texasphalt",
+		"gen", "tex", "asphalt",
 		"-width", "64",
 		"-height", "64",
 		"-style", "crosswalk",
@@ -94,20 +94,20 @@ func TestTexAsphaltCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texasphalt"},
-		{"texasphalt", "extra-arg", "-o", outPath},
-		{"texasphalt", "-style", "unknown", "-o", outPath},
-		{"texasphalt", "-mode", "unknown", "-o", outPath},
-		{"texasphalt", "-width", "0", "-o", outPath},
-		{"texasphalt", "-width", "8192", "-o", outPath},
-		{"texasphalt", "-height", "0", "-o", outPath},
-		{"texasphalt", "-height", "8192", "-o", outPath},
-		{"texasphalt", "-cracks", "-0.01", "-o", outPath},
-		{"texasphalt", "-cracks", "1.2", "-o", outPath},
-		{"texasphalt", "-puddles", "-0.01", "-o", outPath},
-		{"texasphalt", "-puddles", "1.5", "-o", outPath},
-		{"texasphalt", "-wear", "-0.1", "-o", outPath},
-		{"texasphalt", "-wear", "1.5", "-o", outPath},
+		{"gen", "tex", "asphalt"},
+		{"gen", "tex", "asphalt", "extra-arg", "-o", outPath},
+		{"gen", "tex", "asphalt", "-style", "unknown", "-o", outPath},
+		{"gen", "tex", "asphalt", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "asphalt", "-width", "0", "-o", outPath},
+		{"gen", "tex", "asphalt", "-width", "8192", "-o", outPath},
+		{"gen", "tex", "asphalt", "-height", "0", "-o", outPath},
+		{"gen", "tex", "asphalt", "-height", "8192", "-o", outPath},
+		{"gen", "tex", "asphalt", "-cracks", "-0.01", "-o", outPath},
+		{"gen", "tex", "asphalt", "-cracks", "1.2", "-o", outPath},
+		{"gen", "tex", "asphalt", "-puddles", "-0.01", "-o", outPath},
+		{"gen", "tex", "asphalt", "-puddles", "1.5", "-o", outPath},
+		{"gen", "tex", "asphalt", "-wear", "-0.1", "-o", outPath},
+		{"gen", "tex", "asphalt", "-wear", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

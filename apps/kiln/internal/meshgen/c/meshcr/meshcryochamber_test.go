@@ -180,7 +180,7 @@ func TestMeshCryoChamberCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshcryochamber",
+		"gen", "mesh", "cryochamber",
 		"-style", "vertical",
 		"-open", "0.5",
 		"-lit=true",
@@ -195,7 +195,7 @@ func TestMeshCryoChamberCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshcryochamber" || doc.Output != outVertical ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outVertical ||
 		doc.Style != "vertical" || math.Abs(doc.Open-0.5) > 1e-6 ||
 		!doc.Lit || !doc.HasEmissive || doc.Submeshes != 9 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -221,7 +221,7 @@ func TestMeshCryoChamberCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshcryochamber",
+		"gen", "mesh", "cryochamber",
 		"-style", "horizontal",
 		"-open", "0.75",
 		"-lit=false",
@@ -248,17 +248,17 @@ func TestMeshCryoChamberCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcryochamber"},
-		{"meshcryochamber", "extra.glb", "-o", outPath},
-		{"meshcryochamber", "-style", "unknown", "-o", outPath},
-		{"meshcryochamber", "-width", "0.1", "-o", outPath},
-		{"meshcryochamber", "-width", "9.0", "-o", outPath},
-		{"meshcryochamber", "-depth", "0.1", "-o", outPath},
-		{"meshcryochamber", "-depth", "9.0", "-o", outPath},
-		{"meshcryochamber", "-height", "0.2", "-o", outPath},
-		{"meshcryochamber", "-height", "9.0", "-o", outPath},
-		{"meshcryochamber", "-open", "-0.1", "-o", outPath},
-		{"meshcryochamber", "-open", "1.5", "-o", outPath},
+		{"gen", "mesh", "cryochamber"},
+		{"gen", "mesh", "cryochamber", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "cryochamber", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "cryochamber", "-width", "0.1", "-o", outPath},
+		{"gen", "mesh", "cryochamber", "-width", "9.0", "-o", outPath},
+		{"gen", "mesh", "cryochamber", "-depth", "0.1", "-o", outPath},
+		{"gen", "mesh", "cryochamber", "-depth", "9.0", "-o", outPath},
+		{"gen", "mesh", "cryochamber", "-height", "0.2", "-o", outPath},
+		{"gen", "mesh", "cryochamber", "-height", "9.0", "-o", outPath},
+		{"gen", "mesh", "cryochamber", "-open", "-0.1", "-o", outPath},
+		{"gen", "mesh", "cryochamber", "-open", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

@@ -185,7 +185,7 @@ func TestMeshHopperCLIOperations(t *testing.T) {
 	// JSON run for ore hopper.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshhopper",
+		"gen", "mesh", "hopper",
 		"-preset", "ore",
 		"-scale", "1.2",
 		"-grate=true",
@@ -203,7 +203,7 @@ func TestMeshHopperCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshhopper" || doc.Output != outOre ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outOre ||
 		doc.Preset != "ore" || doc.Color != "yellow" || !doc.Grate || !doc.Fill || !doc.Ladder ||
 		doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -229,7 +229,7 @@ func TestMeshHopperCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshhopper",
+		"gen", "mesh", "hopper",
 		"-preset", "scifi",
 		"-grate=true",
 		"-fill=false",
@@ -248,12 +248,12 @@ func TestMeshHopperCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshhopper"},
-		{"meshhopper", "extra.glb", "-out", outPath},
-		{"meshhopper", "-preset", "unknown", "-out", outPath},
-		{"meshhopper", "-scale", "0", "-out", outPath},
-		{"meshhopper", "-scale", "-1.5", "-out", outPath},
-		{"meshhopper", "-color", "magenta", "-out", outPath},
+		{"gen", "mesh", "hopper"},
+		{"gen", "mesh", "hopper", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "hopper", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "hopper", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "hopper", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "hopper", "-color", "magenta", "-out", outPath},
 	}
 
 	for _, args := range cases {

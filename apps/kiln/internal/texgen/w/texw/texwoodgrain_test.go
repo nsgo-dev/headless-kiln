@@ -21,7 +21,7 @@ func TestTexWoodgrainCLIAllPresetsAndPBRMaps(t *testing.T) {
 
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texwoodgrain",
+				"gen", "tex", "woodgrain",
 				"-out", out,
 				"-preset", preset,
 				"-size", "64",
@@ -53,7 +53,7 @@ func TestTexWoodgrainCLIAllPresetsAndPBRMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texwoodgrain" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected envelope: %+v", doc)
 			}
 			if doc.Size != 64 || doc.Preset != preset || doc.Seed != 42 {
@@ -99,7 +99,7 @@ func TestTexWoodgrainDeterminismAndSeedVariation(t *testing.T) {
 	runOne := func(out string, seed string) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"texwoodgrain",
+			"gen", "tex", "woodgrain",
 			"-out", out,
 			"-preset", "walnut",
 			"-size", "64",
@@ -198,17 +198,17 @@ func TestTexWoodgrainCLIValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing-out", []string{"texwoodgrain", "-json"}},
-		{"positional-arg", []string{"texwoodgrain", "-out", out, "extra", "-json"}},
-		{"bad-preset", []string{"texwoodgrain", "-out", out, "-preset", "bamboo", "-json"}},
-		{"small-size", []string{"texwoodgrain", "-out", out, "-size", "8", "-json"}},
-		{"large-size", []string{"texwoodgrain", "-out", out, "-size", "8192", "-json"}},
-		{"low-rings", []string{"texwoodgrain", "-out", out, "-rings", "0.5", "-json"}},
-		{"high-rings", []string{"texwoodgrain", "-out", out, "-rings", "99", "-json"}},
-		{"neg-knots", []string{"texwoodgrain", "-out", out, "-knots", "-1", "-json"}},
-		{"too-many-knots", []string{"texwoodgrain", "-out", out, "-knots", "7", "-json"}},
-		{"low-varnish", []string{"texwoodgrain", "-out", out, "-varnish", "-0.1", "-json"}},
-		{"high-varnish", []string{"texwoodgrain", "-out", out, "-varnish", "1.5", "-json"}},
+		{"missing-out", []string{"gen", "tex", "woodgrain", "-json"}},
+		{"positional-arg", []string{"gen", "tex", "woodgrain", "-out", out, "extra", "-json"}},
+		{"bad-preset", []string{"gen", "tex", "woodgrain", "-out", out, "-preset", "bamboo", "-json"}},
+		{"small-size", []string{"gen", "tex", "woodgrain", "-out", out, "-size", "8", "-json"}},
+		{"large-size", []string{"gen", "tex", "woodgrain", "-out", out, "-size", "8192", "-json"}},
+		{"low-rings", []string{"gen", "tex", "woodgrain", "-out", out, "-rings", "0.5", "-json"}},
+		{"high-rings", []string{"gen", "tex", "woodgrain", "-out", out, "-rings", "99", "-json"}},
+		{"neg-knots", []string{"gen", "tex", "woodgrain", "-out", out, "-knots", "-1", "-json"}},
+		{"too-many-knots", []string{"gen", "tex", "woodgrain", "-out", out, "-knots", "7", "-json"}},
+		{"low-varnish", []string{"gen", "tex", "woodgrain", "-out", out, "-varnish", "-0.1", "-json"}},
+		{"high-varnish", []string{"gen", "tex", "woodgrain", "-out", out, "-varnish", "1.5", "-json"}},
 	}
 
 	for _, tc := range cases {
@@ -226,7 +226,7 @@ func TestTexWoodgrainCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texwoodgrain" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

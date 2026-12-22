@@ -175,7 +175,7 @@ func TestMeshHenhouseCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshhenhouse",
+		"gen", "mesh", "henhouse",
 		"-preset", "coop",
 		"-finish", "white",
 		"-scale", "1.1",
@@ -193,7 +193,7 @@ func TestMeshHenhouseCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshhenhouse" || doc.Output != outCoop ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCoop ||
 		doc.Preset != "coop" || doc.Finish != "white" || !doc.Run || !doc.Ramp || !doc.Eggs ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 6 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -219,7 +219,7 @@ func TestMeshHenhouseCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshhenhouse",
+		"gen", "mesh", "henhouse",
 		"-preset", "modern",
 		"-ramp=false",
 		"-out", outModern,
@@ -236,13 +236,13 @@ func TestMeshHenhouseCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshhenhouse"},
-		{"meshhenhouse", "extra.glb", "-out", outPath},
-		{"meshhenhouse", "-preset", "unknown", "-out", outPath},
-		{"meshhenhouse", "-finish", "neon", "-out", outPath},
-		{"meshhenhouse", "-scale", "0", "-out", outPath},
-		{"meshhenhouse", "-scale", "-1", "-out", outPath},
-		{"meshhenhouse", "-scale", "25", "-out", outPath},
+		{"gen", "mesh", "henhouse"},
+		{"gen", "mesh", "henhouse", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "henhouse", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "henhouse", "-finish", "neon", "-out", outPath},
+		{"gen", "mesh", "henhouse", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "henhouse", "-scale", "-1", "-out", outPath},
+		{"gen", "mesh", "henhouse", "-scale", "25", "-out", outPath},
 	}
 
 	for _, args := range cases {

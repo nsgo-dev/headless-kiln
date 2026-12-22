@@ -191,7 +191,7 @@ func TestMeshTowTruckCLIOperations(t *testing.T) {
 	// JSON output run for rollback car-carrier.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshtowtruck",
+		"gen", "mesh", "towtruck",
 		"-style", "rollback",
 		"-deploy", "0.75",
 		"-lit=true",
@@ -206,7 +206,7 @@ func TestMeshTowTruckCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshtowtruck" || doc.Output != outRollback ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outRollback ||
 		doc.Style != "rollback" || math.Abs(doc.Deploy-0.75) > 1e-6 || !doc.Lit ||
 		doc.Materials < 8 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -232,7 +232,7 @@ func TestMeshTowTruckCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshtowtruck",
+		"gen", "mesh", "towtruck",
 		"-style", "wheellift",
 		"-deploy", "1",
 		"-lit=false",
@@ -250,15 +250,15 @@ func TestMeshTowTruckCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshtowtruck"},
-		{"meshtowtruck", "extra.glb", "-o", outPath},
-		{"meshtowtruck", "-style", "unknown", "-o", outPath},
-		{"meshtowtruck", "-width", "-1", "-o", outPath},
-		{"meshtowtruck", "-depth", "-0.5", "-o", outPath},
-		{"meshtowtruck", "-height", "-2", "-o", outPath},
-		{"meshtowtruck", "-deploy", "-0.1", "-o", outPath},
-		{"meshtowtruck", "-deploy", "1.1", "-o", outPath},
-		{"meshtowtruck", "-deploy", "NaN", "-o", outPath},
+		{"gen", "mesh", "towtruck"},
+		{"gen", "mesh", "towtruck", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "towtruck", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "towtruck", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "towtruck", "-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "towtruck", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "towtruck", "-deploy", "-0.1", "-o", outPath},
+		{"gen", "mesh", "towtruck", "-deploy", "1.1", "-o", outPath},
+		{"gen", "mesh", "towtruck", "-deploy", "NaN", "-o", outPath},
 	}
 
 	for _, args := range cases {

@@ -19,7 +19,7 @@ func TestMeshPinballCLIOperations(t *testing.T) {
 	// JSON run for classic 1980s neon arcade pinball machine.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshpinball",
+		"gen", "mesh", "pinball",
 		"-preset", "arcade",
 		"-length", "1.35",
 		"-width", "0.70",
@@ -44,7 +44,7 @@ func TestMeshPinballCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshpinball" || doc.Output != outArcade ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outArcade ||
 		doc.Preset != "arcade" || doc.Bumpers != 4 || doc.Ramps != 2 ||
 		doc.Submeshes != 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -70,7 +70,7 @@ func TestMeshPinballCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshpinball",
+		"gen", "mesh", "pinball",
 		"-preset", "tabletop",
 		"-ramps", "0",
 		"-o", outTabletop,
@@ -87,19 +87,19 @@ func TestMeshPinballCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshpinball"},
-		{"meshpinball", "extra.glb", "-o", outPath},
-		{"meshpinball", "-preset", "unknown", "-o", outPath},
-		{"meshpinball", "-length", "0.1", "-o", outPath},
-		{"meshpinball", "-width", "3.5", "-o", outPath},
-		{"meshpinball", "-height", "-1", "-o", outPath},
-		{"meshpinball", "-playfield-slope", "30", "-o", outPath},
-		{"meshpinball", "-bumpers", "0", "-o", outPath},
-		{"meshpinball", "-bumpers", "9", "-o", outPath},
-		{"meshpinball", "-ramps", "-1", "-o", outPath},
-		{"meshpinball", "-ramps", "4", "-o", outPath},
-		{"meshpinball", "-segments", "7", "-o", outPath},
-		{"meshpinball", "-segments", "49", "-o", outPath},
+		{"gen", "mesh", "pinball"},
+		{"gen", "mesh", "pinball", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "pinball", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "pinball", "-length", "0.1", "-o", outPath},
+		{"gen", "mesh", "pinball", "-width", "3.5", "-o", outPath},
+		{"gen", "mesh", "pinball", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "pinball", "-playfield-slope", "30", "-o", outPath},
+		{"gen", "mesh", "pinball", "-bumpers", "0", "-o", outPath},
+		{"gen", "mesh", "pinball", "-bumpers", "9", "-o", outPath},
+		{"gen", "mesh", "pinball", "-ramps", "-1", "-o", outPath},
+		{"gen", "mesh", "pinball", "-ramps", "4", "-o", outPath},
+		{"gen", "mesh", "pinball", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "pinball", "-segments", "49", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -111,7 +111,7 @@ func TestMeshPinballCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshpinball", "-cabinet-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "pinball", "-cabinet-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad cabinet-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

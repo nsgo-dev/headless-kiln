@@ -146,7 +146,7 @@ func TestMeshSunClockCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshsunclock",
+		"gen", "mesh", "sunclock",
 		"-style", "celestial",
 		"-width", "3.6",
 		"-depth", "3.6",
@@ -163,7 +163,7 @@ func TestMeshSunClockCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshsunclock" || doc.Output != outPath ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 		doc.Style != "celestial" || doc.Seed != 77 ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 5 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -182,7 +182,7 @@ func TestMeshSunClockCLIOperations(t *testing.T) {
 
 	// Verify validation errors return ExitUsage.
 	var errOut, errErr bytes.Buffer
-	if code := Run([]string{"meshsunclock", "-style", "unknown", "-o", filepath.Join(dir, "bad.glb")}, nil, &errOut, &errErr); code != ExitUsage {
+	if code := Run([]string{"gen", "mesh", "sunclock", "-style", "unknown", "-o", filepath.Join(dir, "bad.glb")}, nil, &errOut, &errErr); code != ExitUsage {
 		t.Fatalf("expected ExitUsage for unknown style, got %d", code)
 	}
 	if !strings.Contains(errErr.String(), "-style") {
@@ -191,13 +191,13 @@ func TestMeshSunClockCLIOperations(t *testing.T) {
 
 	errOut.Reset()
 	errErr.Reset()
-	if code := Run([]string{"meshsunclock"}, nil, &errOut, &errErr); code != ExitUsage {
+	if code := Run([]string{"gen", "mesh", "sunclock"}, nil, &errOut, &errErr); code != ExitUsage {
 		t.Fatalf("expected ExitUsage when -o missing, got %d", code)
 	}
 
 	errOut.Reset()
 	errErr.Reset()
-	if code := Run([]string{"meshsunclock", "-latitude", "95", "-o", filepath.Join(dir, "lat.glb")}, nil, &errOut, &errErr); code != ExitUsage {
+	if code := Run([]string{"gen", "mesh", "sunclock", "-latitude", "95", "-o", filepath.Join(dir, "lat.glb")}, nil, &errOut, &errErr); code != ExitUsage {
 		t.Fatalf("expected ExitUsage for out-of-range latitude, got %d", code)
 	}
 }

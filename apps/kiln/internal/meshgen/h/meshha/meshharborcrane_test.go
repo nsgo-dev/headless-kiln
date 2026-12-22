@@ -168,7 +168,7 @@ func TestMeshHarborCraneCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshharborcrane",
+		"gen", "mesh", "harborcrane",
 		"-preset", "gantry",
 		"-scale", "1.1",
 		"-container=true",
@@ -185,7 +185,7 @@ func TestMeshHarborCraneCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshharborcrane" || doc.Output != outGantry ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outGantry ||
 		doc.Preset != "gantry" || doc.Color != "red" || !doc.Container ||
 		doc.Submeshes < 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -211,7 +211,7 @@ func TestMeshHarborCraneCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshharborcrane",
+		"gen", "mesh", "harborcrane",
 		"-preset", "scifi",
 		"-container=false",
 		"-out", outScifi,
@@ -230,14 +230,14 @@ func TestMeshHarborCraneCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshharborcrane"},
-		{"meshharborcrane", "extra.glb", "-out", outPath},
-		{"meshharborcrane", "-preset", "unknown", "-out", outPath},
-		{"meshharborcrane", "-scale", "0", "-out", outPath},
-		{"meshharborcrane", "-scale", "-1.5", "-out", outPath},
-		{"meshharborcrane", "-boom-angle", "-0.1", "-out", outPath},
-		{"meshharborcrane", "-boom-angle", "1.2", "-out", outPath},
-		{"meshharborcrane", "-color", "magenta", "-out", outPath},
+		{"gen", "mesh", "harborcrane"},
+		{"gen", "mesh", "harborcrane", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "harborcrane", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "harborcrane", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "harborcrane", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "harborcrane", "-boom-angle", "-0.1", "-out", outPath},
+		{"gen", "mesh", "harborcrane", "-boom-angle", "1.2", "-out", outPath},
+		{"gen", "mesh", "harborcrane", "-color", "magenta", "-out", outPath},
 	}
 
 	for _, args := range cases {

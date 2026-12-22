@@ -30,7 +30,7 @@ func TestMeshForkliftTruckAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshforklifttruck",
+				"gen", "mesh", "forklifttruck",
 				"-style", tc.name,
 				"-lift", "0.35",
 				"-seed", "42",
@@ -45,7 +45,7 @@ func TestMeshForkliftTruckAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshforklifttruck" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Pallet || !doc.Lit || !doc.HasEmissive || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -140,10 +140,10 @@ func TestMeshForkliftTruckVariationsAndDeterminism(t *testing.T) {
 	p1 := filepath.Join(dir, "det1.glb")
 	p2 := filepath.Join(dir, "det2.glb")
 	var out1, err1, out2, err2 bytes.Buffer
-	if code := Run([]string{"meshforklifttruck", "-style", "warehouse", "-seed", "99", "-o", p1}, nil, &out1, &err1); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "forklifttruck", "-style", "warehouse", "-seed", "99", "-o", p1}, nil, &out1, &err1); code != ExitOK {
 		t.Fatalf("det1 exit %d: %s", code, err1.String())
 	}
-	if code := Run([]string{"meshforklifttruck", "-style", "warehouse", "-seed", "99", "-o", p2}, nil, &out2, &err2); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "forklifttruck", "-style", "warehouse", "-seed", "99", "-o", p2}, nil, &out2, &err2); code != ExitOK {
 		t.Fatalf("det2 exit %d: %s", code, err2.String())
 	}
 	b1, err := os.ReadFile(p1)
@@ -258,15 +258,15 @@ func TestMeshForkliftTruckCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshforklifttruck"},
-		{"meshforklifttruck", "extra.glb", "-o", outPath},
-		{"meshforklifttruck", "-style", "unknown", "-o", outPath},
-		{"meshforklifttruck", "-width", "0.2", "-o", outPath},
-		{"meshforklifttruck", "-width", "9.0", "-o", outPath},
-		{"meshforklifttruck", "-depth", "0.5", "-o", outPath},
-		{"meshforklifttruck", "-height", "0.5", "-o", outPath},
-		{"meshforklifttruck", "-lift", "-0.1", "-o", outPath},
-		{"meshforklifttruck", "-lift", "1.2", "-o", outPath},
+		{"gen", "mesh", "forklifttruck"},
+		{"gen", "mesh", "forklifttruck", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "forklifttruck", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "forklifttruck", "-width", "0.2", "-o", outPath},
+		{"gen", "mesh", "forklifttruck", "-width", "9.0", "-o", outPath},
+		{"gen", "mesh", "forklifttruck", "-depth", "0.5", "-o", outPath},
+		{"gen", "mesh", "forklifttruck", "-height", "0.5", "-o", outPath},
+		{"gen", "mesh", "forklifttruck", "-lift", "-0.1", "-o", outPath},
+		{"gen", "mesh", "forklifttruck", "-lift", "1.2", "-o", outPath},
 	}
 
 	for _, args := range cases {

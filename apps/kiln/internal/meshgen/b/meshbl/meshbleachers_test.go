@@ -222,7 +222,7 @@ func TestMeshBleachersCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshbleachers",
+		"gen", "mesh", "bleachers",
 		"-out", outJSON,
 		"-preset", "grandstand",
 		"-rows", "8",
@@ -241,7 +241,7 @@ func TestMeshBleachersCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshbleachers" || doc.Output != outJSON ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outJSON ||
 		doc.Preset != "grandstand" || doc.Rows != 8 || doc.Color != "blue" ||
 		!doc.Aisle || !doc.Roof || !doc.Rails || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected JSON doc: %+v", doc)
@@ -255,7 +255,7 @@ func TestMeshBleachersCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshbleachers",
+		"gen", "mesh", "bleachers",
 		"-out", outPlain,
 		"-preset", "gym",
 		"-rows", "5",
@@ -273,15 +273,15 @@ func TestMeshBleachersCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshbleachers"},
-		{"meshbleachers", "extra.glb", "-out", outPath},
-		{"meshbleachers", "-preset", "unknown", "-out", outPath},
-		{"meshbleachers", "-rows", "2", "-out", outPath},
-		{"meshbleachers", "-rows", "13", "-out", outPath},
-		{"meshbleachers", "-length", "0", "-out", outPath},
-		{"meshbleachers", "-length", "1.5", "-out", outPath},
-		{"meshbleachers", "-length", "65", "-out", outPath},
-		{"meshbleachers", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "bleachers"},
+		{"gen", "mesh", "bleachers", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "bleachers", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "bleachers", "-rows", "2", "-out", outPath},
+		{"gen", "mesh", "bleachers", "-rows", "13", "-out", outPath},
+		{"gen", "mesh", "bleachers", "-length", "0", "-out", outPath},
+		{"gen", "mesh", "bleachers", "-length", "1.5", "-out", outPath},
+		{"gen", "mesh", "bleachers", "-length", "65", "-out", outPath},
+		{"gen", "mesh", "bleachers", "-color", "purple", "-out", outPath},
 	}
 
 	for _, args := range cases {

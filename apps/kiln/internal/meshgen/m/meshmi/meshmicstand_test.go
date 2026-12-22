@@ -215,7 +215,7 @@ func TestMeshMicStandCLIEndToEnd(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshmicstand",
+		"gen", "mesh", "micstand",
 		"-preset", "studio",
 		"-scale", "1.0",
 		"-popfilter=true",
@@ -232,7 +232,7 @@ func TestMeshMicStandCLIEndToEnd(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshmicstand" || doc.Output != outJSON ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outJSON ||
 		doc.Preset != "studio" || doc.Finish != "gold" ||
 		!doc.PopFilter || !doc.Cable || doc.Seed != 7 ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 || len(doc.Materials) != 6 ||
@@ -257,7 +257,7 @@ func TestMeshMicStandCLIEndToEnd(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshmicstand",
+		"gen", "mesh", "micstand",
 		"-preset", "broadcast",
 		"-popfilter=false",
 		"-cable=false",
@@ -282,12 +282,12 @@ func TestMeshMicStandCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -out", []string{"meshmicstand"}},
-		{"extra positional arg", []string{"meshmicstand", "-out", out, "extra"}},
-		{"bad preset", []string{"meshmicstand", "-preset", "megaphone", "-out", out}},
-		{"bad finish", []string{"meshmicstand", "-finish", "neon", "-out", out}},
-		{"scale zero", []string{"meshmicstand", "-scale", "0", "-out", out}},
-		{"scale too large", []string{"meshmicstand", "-scale", "50", "-out", out}},
+		{"missing -out", []string{"gen", "mesh", "micstand"}},
+		{"extra positional arg", []string{"gen", "mesh", "micstand", "-out", out, "extra"}},
+		{"bad preset", []string{"gen", "mesh", "micstand", "-preset", "megaphone", "-out", out}},
+		{"bad finish", []string{"gen", "mesh", "micstand", "-finish", "neon", "-out", out}},
+		{"scale zero", []string{"gen", "mesh", "micstand", "-scale", "0", "-out", out}},
+		{"scale too large", []string{"gen", "mesh", "micstand", "-scale", "50", "-out", out}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

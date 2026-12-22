@@ -21,7 +21,7 @@ func TestMeshAlchemyVatAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshalchemyvat",
+				"gen", "mesh", "alchemyvat",
 				"-style", style,
 				"-seed", "42",
 				"-json",
@@ -35,7 +35,7 @@ func TestMeshAlchemyVatAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshalchemyvat" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != style || math.Abs(doc.Fill-malcvDefaultFill) > 1e-6 || !doc.Lit ||
 				doc.Submeshes != 8 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 				t.Fatalf("unexpected doc for %s: %+v", style, doc)
@@ -119,7 +119,7 @@ func TestMeshAlchemyVatFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshalchemyvat",
+			"gen", "mesh", "alchemyvat",
 			"-style", "alchemist",
 			"-width", "1.40",
 			"-depth", "1.40",
@@ -197,20 +197,20 @@ func TestMeshAlchemyVatCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshalchemyvat"},
-		{"meshalchemyvat", "extra.glb", "-o", outPath},
-		{"meshalchemyvat", "-style", "unknown", "-o", outPath},
-		{"meshalchemyvat", "-width", "-1", "-o", outPath},
-		{"meshalchemyvat", "-width", "0.2", "-o", outPath},
-		{"meshalchemyvat", "-width", "6.0", "-o", outPath},
-		{"meshalchemyvat", "-depth", "-0.5", "-o", outPath},
-		{"meshalchemyvat", "-depth", "0.2", "-o", outPath},
-		{"meshalchemyvat", "-depth", "6.0", "-o", outPath},
-		{"meshalchemyvat", "-height", "-1", "-o", outPath},
-		{"meshalchemyvat", "-height", "0.4", "-o", outPath},
-		{"meshalchemyvat", "-height", "8.0", "-o", outPath},
-		{"meshalchemyvat", "-fill", "-0.1", "-o", outPath},
-		{"meshalchemyvat", "-fill", "1.2", "-o", outPath},
+		{"gen", "mesh", "alchemyvat"},
+		{"gen", "mesh", "alchemyvat", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "alchemyvat", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "alchemyvat", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "alchemyvat", "-width", "0.2", "-o", outPath},
+		{"gen", "mesh", "alchemyvat", "-width", "6.0", "-o", outPath},
+		{"gen", "mesh", "alchemyvat", "-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "alchemyvat", "-depth", "0.2", "-o", outPath},
+		{"gen", "mesh", "alchemyvat", "-depth", "6.0", "-o", outPath},
+		{"gen", "mesh", "alchemyvat", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "alchemyvat", "-height", "0.4", "-o", outPath},
+		{"gen", "mesh", "alchemyvat", "-height", "8.0", "-o", outPath},
+		{"gen", "mesh", "alchemyvat", "-fill", "-0.1", "-o", outPath},
+		{"gen", "mesh", "alchemyvat", "-fill", "1.2", "-o", outPath},
 	}
 
 	for _, args := range cases {

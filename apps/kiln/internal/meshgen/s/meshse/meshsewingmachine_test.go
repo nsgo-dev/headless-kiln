@@ -134,7 +134,7 @@ func TestMeshSewingMachineDeterminismAndCLI(t *testing.T) {
 
 	var stdoutA, stderrA bytes.Buffer
 	if code := Run([]string{
-		"meshsewingmachine",
+		"gen", "mesh", "sewingmachine",
 		"-preset", "treadle",
 		"-finish", "blackgold",
 		"-scale", "1.1",
@@ -151,7 +151,7 @@ func TestMeshSewingMachineDeterminismAndCLI(t *testing.T) {
 	if err := json.Unmarshal(stdoutA.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdoutA.String())
 	}
-	if !doc.OK || doc.Command != "meshsewingmachine" || doc.Output != outA ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outA ||
 		doc.Preset != "treadle" || doc.Finish != "blackgold" || !doc.Cloth ||
 		doc.Spools != 3 || doc.Submeshes < 7 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected json report: %+v", doc)
@@ -162,7 +162,7 @@ func TestMeshSewingMachineDeterminismAndCLI(t *testing.T) {
 
 	var stdoutB, stderrB bytes.Buffer
 	if code := Run([]string{
-		"meshsewingmachine",
+		"gen", "mesh", "sewingmachine",
 		"-preset", "treadle",
 		"-finish", "blackgold",
 		"-scale", "1.1",
@@ -203,14 +203,14 @@ func TestMeshSewingMachineCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshsewingmachine"},
-		{"meshsewingmachine", "extra.glb", "-out", outPath},
-		{"meshsewingmachine", "-preset", "unknown", "-out", outPath},
-		{"meshsewingmachine", "-finish", "chrome", "-out", outPath},
-		{"meshsewingmachine", "-scale", "0", "-out", outPath},
-		{"meshsewingmachine", "-scale", "-1", "-out", outPath},
-		{"meshsewingmachine", "-spools", "0", "-out", outPath},
-		{"meshsewingmachine", "-spools", "7", "-out", outPath},
+		{"gen", "mesh", "sewingmachine"},
+		{"gen", "mesh", "sewingmachine", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "sewingmachine", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "sewingmachine", "-finish", "chrome", "-out", outPath},
+		{"gen", "mesh", "sewingmachine", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "sewingmachine", "-scale", "-1", "-out", outPath},
+		{"gen", "mesh", "sewingmachine", "-spools", "0", "-out", outPath},
+		{"gen", "mesh", "sewingmachine", "-spools", "7", "-out", outPath},
 	}
 
 	for _, args := range cases {

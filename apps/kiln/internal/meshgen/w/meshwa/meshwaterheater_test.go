@@ -28,7 +28,7 @@ func TestMeshWaterHeaterStylesAndValidity(t *testing.T) {
 			out := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshwaterheater",
+				"gen", "mesh", "waterheater",
 				"-style", tc.name,
 				"-lit=true",
 				"-seed", "7",
@@ -43,7 +43,7 @@ func TestMeshWaterHeaterStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshwaterheater" || doc.Output != out || doc.Style != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != out || doc.Style != tc.name {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if !doc.Lit || !doc.HasEmissive {
@@ -132,7 +132,7 @@ func TestMeshWaterHeaterDeterminismAndVariations(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshwaterheater",
+			"gen", "mesh", "waterheater",
 			"-style", "boiler",
 			"-material", "copper",
 			"-width", "1.80",
@@ -223,13 +223,13 @@ func TestMeshWaterHeaterUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing out", []string{"meshwaterheater"}},
-		{"invalid style", []string{"meshwaterheater", "-style", "solar", "-out", out}},
-		{"invalid material", []string{"meshwaterheater", "-material", "wood", "-out", out}},
-		{"width too small", []string{"meshwaterheater", "-width", "0.05", "-out", out}},
-		{"depth too large", []string{"meshwaterheater", "-depth", "9.0", "-out", out}},
-		{"height negative", []string{"meshwaterheater", "-height", "-1.0", "-out", out}},
-		{"extra positional arg", []string{"meshwaterheater", "-out", out, "extra"}},
+		{"missing out", []string{"gen", "mesh", "waterheater"}},
+		{"invalid style", []string{"gen", "mesh", "waterheater", "-style", "solar", "-out", out}},
+		{"invalid material", []string{"gen", "mesh", "waterheater", "-material", "wood", "-out", out}},
+		{"width too small", []string{"gen", "mesh", "waterheater", "-width", "0.05", "-out", out}},
+		{"depth too large", []string{"gen", "mesh", "waterheater", "-depth", "9.0", "-out", out}},
+		{"height negative", []string{"gen", "mesh", "waterheater", "-height", "-1.0", "-out", out}},
+		{"extra positional arg", []string{"gen", "mesh", "waterheater", "-out", out, "extra"}},
 	}
 
 	for _, tc := range cases {

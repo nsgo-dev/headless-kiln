@@ -20,7 +20,7 @@ func TestTexHexMeshAllStylesAndOutputs(t *testing.T) {
 			outDir := filepath.Join(dir, style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texhexmesh",
+				"gen", "tex", "hexmesh",
 				"-out", outDir,
 				"-style", style,
 				"-size", "64",
@@ -37,7 +37,7 @@ func TestTexHexMeshAllStylesAndOutputs(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texhexmesh" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected envelope: %+v", doc)
 			}
 			if doc.OutDir != outDir || doc.Size != 64 || doc.Style != style || doc.Repeat != 4 || doc.Wear != 0.4 || doc.Seed != 101 {
@@ -123,7 +123,7 @@ func TestTexHexMeshDeterminismAndSeedVariation(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"texhexmesh",
+			"gen", "tex", "hexmesh",
 			"-out", tc.outDir,
 			"-style", "grating",
 			"-size", "64",
@@ -222,17 +222,17 @@ func TestTexHexMeshCLIUsageErrors(t *testing.T) {
 	outDir := filepath.Join(dir, "out")
 
 	cases := [][]string{
-		{"texhexmesh"},
-		{"texhexmesh", "extra-arg", "-out", outDir},
-		{"texhexmesh", "-out", outDir, "-style", "unknown"},
-		{"texhexmesh", "-out", outDir, "-size", "8"},
-		{"texhexmesh", "-out", outDir, "-size", "8192"},
-		{"texhexmesh", "-out", outDir, "-repeat", "0"},
-		{"texhexmesh", "-out", outDir, "-repeat", "64"},
-		{"texhexmesh", "-out", outDir, "-wear", "-0.1"},
-		{"texhexmesh", "-out", outDir, "-wear", "1.5"},
-		{"texhexmesh", "-out", outDir, "-tint", "not-a-color"},
-		{"texhexmesh", "-out", outDir, "-tint", "#12345"},
+		{"gen", "tex", "hexmesh"},
+		{"gen", "tex", "hexmesh", "extra-arg", "-out", outDir},
+		{"gen", "tex", "hexmesh", "-out", outDir, "-style", "unknown"},
+		{"gen", "tex", "hexmesh", "-out", outDir, "-size", "8"},
+		{"gen", "tex", "hexmesh", "-out", outDir, "-size", "8192"},
+		{"gen", "tex", "hexmesh", "-out", outDir, "-repeat", "0"},
+		{"gen", "tex", "hexmesh", "-out", outDir, "-repeat", "64"},
+		{"gen", "tex", "hexmesh", "-out", outDir, "-wear", "-0.1"},
+		{"gen", "tex", "hexmesh", "-out", outDir, "-wear", "1.5"},
+		{"gen", "tex", "hexmesh", "-out", outDir, "-tint", "not-a-color"},
+		{"gen", "tex", "hexmesh", "-out", outDir, "-tint", "#12345"},
 	}
 
 	for _, args := range cases {

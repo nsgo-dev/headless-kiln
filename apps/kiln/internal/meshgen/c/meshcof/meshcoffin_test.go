@@ -42,7 +42,7 @@ func TestMeshCoffinAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshcoffin",
+				"gen", "mesh", "coffin",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -56,7 +56,7 @@ func TestMeshCoffinAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshcoffin" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || math.Abs(doc.Open-mcffnDefaultOpen) > 1e-6 || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -200,7 +200,7 @@ func TestMeshCoffinOpenVariationAndCustomDimensions(t *testing.T) {
 	dir := t.TempDir()
 	outPath := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"meshcoffin", "-style", "cursed", "-open", "0.4", "-o", outPath}, nil, &stdout, &stderr)
+	code := Run([]string{"gen", "mesh", "coffin", "-style", "cursed", "-open", "0.4", "-o", outPath}, nil, &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("plain run failed (%d): stderr=%s", code, stderr.String())
 	}
@@ -218,7 +218,7 @@ func TestMeshCoffinDeterminism(t *testing.T) {
 		for _, out := range []string{outA, outB} {
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshcoffin",
+				"gen", "mesh", "coffin",
 				"-style", style,
 				"-open", "0.35",
 				"-seed", "99",
@@ -250,14 +250,14 @@ func TestMeshCoffinUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing output", []string{"meshcoffin"}},
-		{"positional arg", []string{"meshcoffin", "-o", validOut, "extra"}},
-		{"bad style", []string{"meshcoffin", "-o", validOut, "-style", "crystal"}},
-		{"negative width", []string{"meshcoffin", "-o", validOut, "-width", "-0.5"}},
-		{"negative depth", []string{"meshcoffin", "-o", validOut, "-depth", "-1"}},
-		{"negative height", []string{"meshcoffin", "-o", validOut, "-height", "-0.2"}},
-		{"open below 0", []string{"meshcoffin", "-o", validOut, "-open", "-0.1"}},
-		{"open above 1", []string{"meshcoffin", "-o", validOut, "-open", "1.2"}},
+		{"missing output", []string{"gen", "mesh", "coffin"}},
+		{"positional arg", []string{"gen", "mesh", "coffin", "-o", validOut, "extra"}},
+		{"bad style", []string{"gen", "mesh", "coffin", "-o", validOut, "-style", "crystal"}},
+		{"negative width", []string{"gen", "mesh", "coffin", "-o", validOut, "-width", "-0.5"}},
+		{"negative depth", []string{"gen", "mesh", "coffin", "-o", validOut, "-depth", "-1"}},
+		{"negative height", []string{"gen", "mesh", "coffin", "-o", validOut, "-height", "-0.2"}},
+		{"open below 0", []string{"gen", "mesh", "coffin", "-o", validOut, "-open", "-0.1"}},
+		{"open above 1", []string{"gen", "mesh", "coffin", "-o", validOut, "-open", "1.2"}},
 	}
 
 	for _, tc := range cases {

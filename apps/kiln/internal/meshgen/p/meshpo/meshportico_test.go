@@ -167,7 +167,7 @@ func TestMeshPorticoCLIOperations(t *testing.T) {
 	// JSON run with full flags.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshportico",
+		"gen", "mesh", "portico",
 		"-style", "doric",
 		"-width", "12.5",
 		"-depth", "5.8",
@@ -184,7 +184,7 @@ func TestMeshPorticoCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshportico" || doc.Output != outDoric ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outDoric ||
 		doc.Style != "doric" || doc.Columns != 6 ||
 		doc.Submeshes != 7 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -210,7 +210,7 @@ func TestMeshPorticoCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshportico",
+		"gen", "mesh", "portico",
 		"-style", "corinthian",
 		"-width", "14.0",
 		"-depth", "6.0",
@@ -240,15 +240,15 @@ func TestMeshPorticoCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshportico"},
-		{"meshportico", "extra.glb", "-o", outPath},
-		{"meshportico", "-style", "gothic", "-o", outPath},
-		{"meshportico", "-width", "0", "-o", outPath},
-		{"meshportico", "-width", "-2", "-o", outPath},
-		{"meshportico", "-depth", "0", "-o", outPath},
-		{"meshportico", "-height", "-1", "-o", outPath},
-		{"meshportico", "-columns", "3", "-o", outPath},
-		{"meshportico", "-columns", "9", "-o", outPath},
+		{"gen", "mesh", "portico"},
+		{"gen", "mesh", "portico", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "portico", "-style", "gothic", "-o", outPath},
+		{"gen", "mesh", "portico", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "portico", "-width", "-2", "-o", outPath},
+		{"gen", "mesh", "portico", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "portico", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "portico", "-columns", "3", "-o", outPath},
+		{"gen", "mesh", "portico", "-columns", "9", "-o", outPath},
 	}
 
 	for _, args := range cases {

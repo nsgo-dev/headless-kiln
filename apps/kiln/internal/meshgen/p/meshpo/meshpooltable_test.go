@@ -18,7 +18,7 @@ func TestMeshPooltableCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshpooltable",
+		"gen", "mesh", "pooltable",
 		"-preset", "classic",
 		"-length", "2.60",
 		"-width", "1.45",
@@ -43,7 +43,7 @@ func TestMeshPooltableCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshpooltable" || doc.Output != outClassic ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outClassic ||
 		doc.Preset != "classic" || doc.Segments != 20 || !doc.Balls || !doc.Cues || !doc.Rack ||
 		doc.Submeshes < 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -69,7 +69,7 @@ func TestMeshPooltableCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshpooltable",
+		"gen", "mesh", "pooltable",
 		"-preset", "carom",
 		"-cues=false",
 		"-o", outCarom,
@@ -86,14 +86,14 @@ func TestMeshPooltableCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshpooltable"},
-		{"meshpooltable", "extra.glb", "-o", outPath},
-		{"meshpooltable", "-preset", "unknown", "-o", outPath},
-		{"meshpooltable", "-length", "-1", "-o", outPath},
-		{"meshpooltable", "-width", "-0.5", "-o", outPath},
-		{"meshpooltable", "-height", "-0.2", "-o", outPath},
-		{"meshpooltable", "-segments", "7", "-o", outPath},
-		{"meshpooltable", "-segments", "49", "-o", outPath},
+		{"gen", "mesh", "pooltable"},
+		{"gen", "mesh", "pooltable", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "pooltable", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "pooltable", "-length", "-1", "-o", outPath},
+		{"gen", "mesh", "pooltable", "-width", "-0.5", "-o", outPath},
+		{"gen", "mesh", "pooltable", "-height", "-0.2", "-o", outPath},
+		{"gen", "mesh", "pooltable", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "pooltable", "-segments", "49", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -105,7 +105,7 @@ func TestMeshPooltableCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshpooltable", "-felt-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "pooltable", "-felt-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad felt-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

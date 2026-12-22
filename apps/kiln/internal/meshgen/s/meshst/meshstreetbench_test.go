@@ -29,7 +29,7 @@ func TestMeshStreetBenchStylesAndValidity(t *testing.T) {
 			out := filepath.Join(dir, tc.style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshstreetbench",
+				"gen", "mesh", "streetbench",
 				"-style", tc.style,
 				"-finish", tc.finish,
 				"-slats", "5",
@@ -46,7 +46,7 @@ func TestMeshStreetBenchStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshstreetbench" || doc.Output != out || doc.Style != tc.style || doc.Finish != tc.finish {
+			if !doc.OK || doc.Command != "gen" || doc.Output != out || doc.Style != tc.style || doc.Finish != tc.finish {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if !doc.Armrests || doc.Slats != 5 || doc.Seed != 7 {
@@ -148,7 +148,7 @@ func TestMeshStreetBenchFinishesAndDeterminism(t *testing.T) {
 
 	args := func(out, finish string) []string {
 		return []string{
-			"meshstreetbench",
+			"gen", "mesh", "streetbench",
 			"-style", mstrbStylePark,
 			"-finish", finish,
 			"-length", "2.0",
@@ -215,14 +215,14 @@ func TestMeshStreetBenchValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"meshstreetbench", "-style", "park"}},
-		{"bad_style", []string{"meshstreetbench", "-style", "hammock", "-out", out}},
-		{"bad_finish", []string{"meshstreetbench", "-finish", "gold", "-out", out}},
-		{"bad_length", []string{"meshstreetbench", "-length", "0.2", "-out", out}},
-		{"bad_depth", []string{"meshstreetbench", "-depth", "5.0", "-out", out}},
-		{"bad_height", []string{"meshstreetbench", "-height", "0.1", "-out", out}},
-		{"bad_slats", []string{"meshstreetbench", "-slats", "12", "-out", out}},
-		{"extra_pos_arg", []string{"meshstreetbench", "-out", out, "extra"}},
+		{"missing_out", []string{"gen", "mesh", "streetbench", "-style", "park"}},
+		{"bad_style", []string{"gen", "mesh", "streetbench", "-style", "hammock", "-out", out}},
+		{"bad_finish", []string{"gen", "mesh", "streetbench", "-finish", "gold", "-out", out}},
+		{"bad_length", []string{"gen", "mesh", "streetbench", "-length", "0.2", "-out", out}},
+		{"bad_depth", []string{"gen", "mesh", "streetbench", "-depth", "5.0", "-out", out}},
+		{"bad_height", []string{"gen", "mesh", "streetbench", "-height", "0.1", "-out", out}},
+		{"bad_slats", []string{"gen", "mesh", "streetbench", "-slats", "12", "-out", out}},
+		{"extra_pos_arg", []string{"gen", "mesh", "streetbench", "-out", out, "extra"}},
 	}
 
 	for _, tc := range cases {

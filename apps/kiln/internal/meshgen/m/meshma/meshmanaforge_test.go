@@ -28,7 +28,7 @@ func TestMeshManaForgeStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshmanaforge",
+				"gen", "mesh", "manaforge",
 				"-style", tc.name,
 				"-json",
 				"-o", outPath,
@@ -41,7 +41,7 @@ func TestMeshManaForgeStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshmanaforge" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Width != mmfgDefaultWidth ||
 				doc.Depth != mmfgDefaultDepth || doc.Height != mmfgDefaultHeight ||
 				doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < tc.minMaterials {
@@ -123,7 +123,7 @@ func TestMeshManaForgeDeterminismAndDimensions(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshmanaforge",
+			"gen", "mesh", "manaforge",
 			"-style", "crystal",
 			"-width", "3.2",
 			"-depth", "3.0",
@@ -193,15 +193,15 @@ func TestMeshManaForgeCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshmanaforge"},
-		{"meshmanaforge", "extra.glb", "-o", outPath},
-		{"meshmanaforge", "-style", "unknown", "-o", outPath},
-		{"meshmanaforge", "-width", "0", "-o", outPath},
-		{"meshmanaforge", "-width", "20", "-o", outPath},
-		{"meshmanaforge", "-depth", "-1", "-o", outPath},
-		{"meshmanaforge", "-depth", "15", "-o", outPath},
-		{"meshmanaforge", "-height", "0.5", "-o", outPath},
-		{"meshmanaforge", "-height", "25", "-o", outPath},
+		{"gen", "mesh", "manaforge"},
+		{"gen", "mesh", "manaforge", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "manaforge", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "manaforge", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "manaforge", "-width", "20", "-o", outPath},
+		{"gen", "mesh", "manaforge", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "manaforge", "-depth", "15", "-o", outPath},
+		{"gen", "mesh", "manaforge", "-height", "0.5", "-o", outPath},
+		{"gen", "mesh", "manaforge", "-height", "25", "-o", outPath},
 	}
 
 	for _, args := range cases {

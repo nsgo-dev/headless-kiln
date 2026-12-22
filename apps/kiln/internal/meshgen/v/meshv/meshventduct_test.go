@@ -30,7 +30,7 @@ func TestMeshVentDuctAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshventduct",
+				"gen", "mesh", "ventduct",
 				"-style", tc.name,
 				"-length", "3.6",
 				"-width", "0.72",
@@ -51,7 +51,7 @@ func TestMeshVentDuctAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshventduct" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Sections != 3 || doc.Material != tc.defaultMat ||
 				!doc.Hangers || doc.Open || !doc.Fan || !doc.Lit ||
 				doc.Vertices <= 0 || doc.Triangles < tc.minTris || doc.Submeshes < tc.minSubmesh {
@@ -235,7 +235,7 @@ func TestMeshVentDuctOptionsAndPlainOutput(t *testing.T) {
 	outPath := filepath.Join(dir, "rect-plain.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshventduct",
+		"gen", "mesh", "ventduct",
 		"-style", "rect",
 		"-material", "weathered",
 		"-open=true",
@@ -260,7 +260,7 @@ func TestMeshVentDuctDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshventduct", "-style", "scifi", "-sections", "3", "-open=true", "-fan=true", "-lit=true", "-seed", "42", "-out", out,
+			"gen", "mesh", "ventduct", "-style", "scifi", "-sections", "3", "-open=true", "-fan=true", "-lit=true", "-seed", "42", "-out", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run %s failed: %s", out, stderr.String())
 		}
@@ -284,15 +284,15 @@ func TestMeshVentDuctUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshventduct"},
-		{"meshventduct", "extra.glb", "-out", outPath},
-		{"meshventduct", "-style", "unknown", "-out", outPath},
-		{"meshventduct", "-length", "0", "-out", outPath},
-		{"meshventduct", "-width", "-0.5", "-out", outPath},
-		{"meshventduct", "-height", "0", "-out", outPath},
-		{"meshventduct", "-sections", "0", "-out", outPath},
-		{"meshventduct", "-sections", "7", "-out", outPath},
-		{"meshventduct", "-material", "wood", "-out", outPath},
+		{"gen", "mesh", "ventduct"},
+		{"gen", "mesh", "ventduct", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "ventduct", "-style", "unknown", "-out", outPath},
+		{"gen", "mesh", "ventduct", "-length", "0", "-out", outPath},
+		{"gen", "mesh", "ventduct", "-width", "-0.5", "-out", outPath},
+		{"gen", "mesh", "ventduct", "-height", "0", "-out", outPath},
+		{"gen", "mesh", "ventduct", "-sections", "0", "-out", outPath},
+		{"gen", "mesh", "ventduct", "-sections", "7", "-out", outPath},
+		{"gen", "mesh", "ventduct", "-material", "wood", "-out", outPath},
 	}
 
 	for _, args := range cases {

@@ -15,7 +15,7 @@ func TestTexMagicCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texmagic",
+		"gen", "tex", "magic",
 		"-mode", "duotone",
 		"-width", "96",
 		"-height", "64",
@@ -36,7 +36,7 @@ func TestTexMagicCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texmagic" || doc.Mode != "duotone" ||
+	if !doc.OK || doc.Command != "gen" || doc.Mode != "duotone" ||
 		doc.Width != 96 || doc.Height != 64 || doc.Scale != 5 || doc.Depth != 4 || !doc.Invert {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -53,7 +53,7 @@ func TestTexMagicCLIOperations(t *testing.T) {
 	iriOut := filepath.Join(dir, "magic_iridescent.png")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"texmagic", "-mode", "iridescent", "-size", "64", "-o", iriOut}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "tex", "magic", "-mode", "iridescent", "-size", "64", "-o", iriOut}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texmagic text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), iriOut) || !strings.Contains(stdout.String(), "mode=iridescent") {
@@ -70,18 +70,18 @@ func TestTexMagicCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texmagic"},
-		{"texmagic", "extra-arg", "-o", outPath},
-		{"texmagic", "-mode", "unknown", "-o", outPath},
-		{"texmagic", "-size", "8", "-o", outPath},
-		{"texmagic", "-width", "0", "-o", outPath},
-		{"texmagic", "-height", "4096", "-o", outPath},
-		{"texmagic", "-scale", "0", "-o", outPath},
-		{"texmagic", "-scale", "256", "-o", outPath},
-		{"texmagic", "-depth", "-1", "-o", outPath},
-		{"texmagic", "-depth", "11", "-o", outPath},
-		{"texmagic", "-distortion", "-0.1", "-o", outPath},
-		{"texmagic", "-distortion", "200", "-o", outPath},
+		{"gen", "tex", "magic"},
+		{"gen", "tex", "magic", "extra-arg", "-o", outPath},
+		{"gen", "tex", "magic", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "magic", "-size", "8", "-o", outPath},
+		{"gen", "tex", "magic", "-width", "0", "-o", outPath},
+		{"gen", "tex", "magic", "-height", "4096", "-o", outPath},
+		{"gen", "tex", "magic", "-scale", "0", "-o", outPath},
+		{"gen", "tex", "magic", "-scale", "256", "-o", outPath},
+		{"gen", "tex", "magic", "-depth", "-1", "-o", outPath},
+		{"gen", "tex", "magic", "-depth", "11", "-o", outPath},
+		{"gen", "tex", "magic", "-distortion", "-0.1", "-o", outPath},
+		{"gen", "tex", "magic", "-distortion", "200", "-o", outPath},
 	}
 
 	for _, args := range cases {

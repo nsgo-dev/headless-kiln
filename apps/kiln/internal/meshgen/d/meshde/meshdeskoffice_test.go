@@ -33,7 +33,7 @@ func TestMeshDeskOfficeAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshdeskoffice",
+				"gen", "mesh", "deskoffice",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -47,7 +47,7 @@ func TestMeshDeskOfficeAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshdeskoffice" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Material != tc.wantMaterial || doc.Lamp != tc.wantLamp ||
 				!doc.Clutter || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
@@ -249,32 +249,32 @@ func TestMeshDeskOfficeCLIValidationErrors(t *testing.T) {
 	}{
 		{
 			name: "missing out",
-			args: []string{"meshdeskoffice", "-style", "executive"},
+			args: []string{"gen", "mesh", "deskoffice", "-style", "executive"},
 			want: "-out",
 		},
 		{
 			name: "bad style",
-			args: []string{"meshdeskoffice", "-style", "futuristic", "-out", outPath},
+			args: []string{"gen", "mesh", "deskoffice", "-style", "futuristic", "-out", outPath},
 			want: "-style",
 		},
 		{
 			name: "bad material",
-			args: []string{"meshdeskoffice", "-material", "marble", "-out", outPath},
+			args: []string{"gen", "mesh", "deskoffice", "-material", "marble", "-out", outPath},
 			want: "-material",
 		},
 		{
 			name: "bad width",
-			args: []string{"meshdeskoffice", "-width", "-1", "-out", outPath},
+			args: []string{"gen", "mesh", "deskoffice", "-width", "-1", "-out", outPath},
 			want: "-width",
 		},
 		{
 			name: "bad drawers",
-			args: []string{"meshdeskoffice", "-drawers", "9", "-out", outPath},
+			args: []string{"gen", "mesh", "deskoffice", "-drawers", "9", "-out", outPath},
 			want: "-drawers",
 		},
 		{
 			name: "positional arg",
-			args: []string{"meshdeskoffice", "-out", outPath, "extra"},
+			args: []string{"gen", "mesh", "deskoffice", "-out", outPath, "extra"},
 			want: "positional",
 		},
 	}

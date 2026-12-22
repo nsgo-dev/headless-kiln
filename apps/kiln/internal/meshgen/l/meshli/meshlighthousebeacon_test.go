@@ -30,7 +30,7 @@ func TestMeshLighthouseBeaconAllStylesJSON(t *testing.T) {
 			outPath := filepath.Join(dir, tc.style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshlighthousebeacon",
+				"gen", "mesh", "lighthousebeacon",
 				"-o", outPath,
 				"-style", tc.style,
 				"-lit=true",
@@ -46,7 +46,7 @@ func TestMeshLighthouseBeaconAllStylesJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshlighthousebeacon" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != tc.style || doc.BeaconColor != tc.defaultColor || !doc.Lit || doc.Seed != 42 {
@@ -181,7 +181,7 @@ func TestMeshLighthouseBeaconDimensionsAndDeterminism(t *testing.T) {
 	for _, p := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshlighthousebeacon",
+			"gen", "mesh", "lighthousebeacon",
 			"-o", p,
 			"-style", "breakwater",
 			"-width", "4.0",
@@ -249,14 +249,14 @@ func TestMeshLighthouseBeaconErrors(t *testing.T) {
 	dir := t.TempDir()
 	goodOut := filepath.Join(dir, "beacon.glb")
 	cases := [][]string{
-		{"meshlighthousebeacon"},
-		{"meshlighthousebeacon", "-o", goodOut, "extra"},
-		{"meshlighthousebeacon", "-o", filepath.Join(dir, "beacon.obj")},
-		{"meshlighthousebeacon", "-o", goodOut, "-style", "unknown"},
-		{"meshlighthousebeacon", "-o", goodOut, "-width", "-1"},
-		{"meshlighthousebeacon", "-o", goodOut, "-depth", "99"},
-		{"meshlighthousebeacon", "-o", goodOut, "-height", "0.1"},
-		{"meshlighthousebeacon", "-o", goodOut, "-beacon-color", "purple"},
+		{"gen", "mesh", "lighthousebeacon"},
+		{"gen", "mesh", "lighthousebeacon", "-o", goodOut, "extra"},
+		{"gen", "mesh", "lighthousebeacon", "-o", filepath.Join(dir, "beacon.obj")},
+		{"gen", "mesh", "lighthousebeacon", "-o", goodOut, "-style", "unknown"},
+		{"gen", "mesh", "lighthousebeacon", "-o", goodOut, "-width", "-1"},
+		{"gen", "mesh", "lighthousebeacon", "-o", goodOut, "-depth", "99"},
+		{"gen", "mesh", "lighthousebeacon", "-o", goodOut, "-height", "0.1"},
+		{"gen", "mesh", "lighthousebeacon", "-o", goodOut, "-beacon-color", "purple"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer

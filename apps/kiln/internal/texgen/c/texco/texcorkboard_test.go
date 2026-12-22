@@ -46,7 +46,7 @@ func TestTexCorkboardCLIJSONAndAllStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "cork_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texcorkboard",
+				"gen", "tex", "corkboard",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -84,7 +84,7 @@ func TestTexCorkboardCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texcorkboard" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Size != 64 || doc.Style != style || doc.Repeat != 2 || doc.Tint != "natural" || doc.Seed != 101 {
@@ -287,7 +287,7 @@ func TestTexCorkboardOutputPathModesAndTextOutput(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texcorkboard",
+		"gen", "tex", "corkboard",
 		"-out", outDir,
 		"-style", "tiles",
 		"-size", "32",
@@ -312,7 +312,7 @@ func TestTexCorkboardOutputPathModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texcorkboard",
+		"gen", "tex", "corkboard",
 		"-out", pngPath,
 		"-size", "32",
 		"-repeat", "2",
@@ -334,16 +334,16 @@ func TestTexCorkboardCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"texcorkboard", "-json"}, ExitUsage},
-		{"positional-arg", []string{"texcorkboard", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"texcorkboard", "-out", out, "-style", "brick", "-json"}, ExitUsage},
-		{"bad-tint", []string{"texcorkboard", "-out", out, "-tint", "neon", "-json"}, ExitUsage},
-		{"small-size", []string{"texcorkboard", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"texcorkboard", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"small-repeat", []string{"texcorkboard", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"texcorkboard", "-out", out, "-repeat", "64", "-json"}, ExitUsage},
-		{"negative-wear", []string{"texcorkboard", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"texcorkboard", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "corkboard", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "corkboard", "-out", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "corkboard", "-out", out, "-style", "brick", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "corkboard", "-out", out, "-tint", "neon", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "corkboard", "-out", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "corkboard", "-out", out, "-size", "8192", "-json"}, ExitUsage},
+		{"small-repeat", []string{"gen", "tex", "corkboard", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "corkboard", "-out", out, "-repeat", "64", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "corkboard", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "corkboard", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -361,7 +361,7 @@ func TestTexCorkboardCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texcorkboard" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

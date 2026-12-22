@@ -228,7 +228,7 @@ func TestTexMosaicGlassCLIDirectoryAndJSON(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texmosaicglass",
+		"gen", "tex", "mosaicglass",
 		"-out", outDir,
 		"-style", "cathedral",
 		"-size", "64",
@@ -247,7 +247,7 @@ func TestTexMosaicGlassCLIDirectoryAndJSON(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texmosaicglass" {
+	if !doc.OK || doc.Command != "gen" {
 		t.Fatalf("unexpected JSON envelope: %+v", doc)
 	}
 	if doc.Style != "cathedral" || doc.Size != 64 || doc.Repeat != 3 || doc.Tint != "#cc4422" || doc.Seed != 77 {
@@ -281,7 +281,7 @@ func TestTexMosaicGlassCLIPrefixAndTextOutput(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texmosaicglass",
+		"gen", "tex", "mosaicglass",
 		"-out", outFile,
 		"-style", "glassblock",
 		"-size", "64",
@@ -313,17 +313,17 @@ func TestTexMosaicGlassCLIPrefixAndTextOutput(t *testing.T) {
 func TestTexMosaicGlassCLIValidationErrors(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "out")
 	cases := [][]string{
-		{"texmosaicglass"},
-		{"texmosaicglass", "extra-arg", "-out", outDir},
-		{"texmosaicglass", "-out", outDir, "-style", "unknown"},
-		{"texmosaicglass", "-out", outDir, "-size", "8"},
-		{"texmosaicglass", "-out", outDir, "-size", "8192"},
-		{"texmosaicglass", "-out", outDir, "-repeat", "0"},
-		{"texmosaicglass", "-out", outDir, "-repeat", "64"},
-		{"texmosaicglass", "-out", outDir, "-wear", "-0.1"},
-		{"texmosaicglass", "-out", outDir, "-wear", "1.5"},
-		{"texmosaicglass", "-out", outDir, "-tint", "not-a-color"},
-		{"texmosaicglass", "-out", outDir, "-tint", "#12345"},
+		{"gen", "tex", "mosaicglass"},
+		{"gen", "tex", "mosaicglass", "extra-arg", "-out", outDir},
+		{"gen", "tex", "mosaicglass", "-out", outDir, "-style", "unknown"},
+		{"gen", "tex", "mosaicglass", "-out", outDir, "-size", "8"},
+		{"gen", "tex", "mosaicglass", "-out", outDir, "-size", "8192"},
+		{"gen", "tex", "mosaicglass", "-out", outDir, "-repeat", "0"},
+		{"gen", "tex", "mosaicglass", "-out", outDir, "-repeat", "64"},
+		{"gen", "tex", "mosaicglass", "-out", outDir, "-wear", "-0.1"},
+		{"gen", "tex", "mosaicglass", "-out", outDir, "-wear", "1.5"},
+		{"gen", "tex", "mosaicglass", "-out", outDir, "-tint", "not-a-color"},
+		{"gen", "tex", "mosaicglass", "-out", outDir, "-tint", "#12345"},
 	}
 
 	for _, args := range cases {

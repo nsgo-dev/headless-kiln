@@ -85,7 +85,7 @@ func TestMeshComposterAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshcomposter",
+				"gen", "mesh", "composter",
 				"-style", tc.name,
 				"-open", "0.65",
 				"-seed", "42",
@@ -100,7 +100,7 @@ func TestMeshComposterAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshcomposter" || doc.Output != outPath || doc.Style != tc.name || doc.Submeshes < tc.minSubmeshes {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Style != tc.name || doc.Submeshes < tc.minSubmeshes {
 				t.Fatalf("unexpected CLI JSON result for %s: %+v", tc.name, doc)
 			}
 
@@ -212,7 +212,7 @@ func TestMeshComposterDeterminismAndPlainOutput(t *testing.T) {
 	outC := filepath.Join(dir, "det_c.glb")
 
 	baseArgs := []string{
-		"meshcomposter",
+		"gen", "mesh", "composter",
 		"-style", "bay",
 		"-width", "2.9",
 		"-depth", "1.1",
@@ -236,7 +236,7 @@ func TestMeshComposterDeterminismAndPlainOutput(t *testing.T) {
 
 	var stdoutC, stderrC bytes.Buffer
 	if code := Run([]string{
-		"meshcomposter",
+		"gen", "mesh", "composter",
 		"-style", "bay",
 		"-width", "2.9",
 		"-depth", "1.1",
@@ -273,15 +273,15 @@ func TestMeshComposterCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcomposter"},
-		{"meshcomposter", "extra.glb", "-o", outPath},
-		{"meshcomposter", "-o", filepath.Join(dir, "out.obj")},
-		{"meshcomposter", "-style", "vermicompost", "-o", outPath},
-		{"meshcomposter", "-open", "-0.1", "-o", outPath},
-		{"meshcomposter", "-open", "1.2", "-o", outPath},
-		{"meshcomposter", "-width", "-1", "-o", outPath},
-		{"meshcomposter", "-depth", "0.05", "-o", outPath},
-		{"meshcomposter", "-height", "25", "-o", outPath},
+		{"gen", "mesh", "composter"},
+		{"gen", "mesh", "composter", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "composter", "-o", filepath.Join(dir, "out.obj")},
+		{"gen", "mesh", "composter", "-style", "vermicompost", "-o", outPath},
+		{"gen", "mesh", "composter", "-open", "-0.1", "-o", outPath},
+		{"gen", "mesh", "composter", "-open", "1.2", "-o", outPath},
+		{"gen", "mesh", "composter", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "composter", "-depth", "0.05", "-o", outPath},
+		{"gen", "mesh", "composter", "-height", "25", "-o", outPath},
 	}
 
 	for _, args := range cases {

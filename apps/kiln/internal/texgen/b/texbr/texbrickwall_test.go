@@ -18,7 +18,7 @@ func TestTexBrickWallCLIJSONAndMultiMaps(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texbrickwall",
+		"gen", "tex", "brickwall",
 		"-width", "64",
 		"-height", "64",
 		"-bond", "basketweave",
@@ -46,7 +46,7 @@ func TestTexBrickWallCLIJSONAndMultiMaps(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 	}
-	if doc.Command != "texbrickwall" || doc.Bond != "basketweave" || doc.Mode != "albedo" {
+	if doc.Command != "gen" || doc.Bond != "basketweave" || doc.Mode != "albedo" {
 		t.Fatalf("unexpected json report: %+v", doc)
 	}
 	if doc.Width != 64 || doc.Height != 64 || doc.Seed != 9 {
@@ -68,7 +68,7 @@ func TestTexBrickWallCLIModesAndValidation(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texbrickwall",
+		"gen", "tex", "brickwall",
 		"-width", "32",
 		"-height", "32",
 		"-bond", "running",
@@ -86,28 +86,28 @@ func TestTexBrickWallCLIModesAndValidation(t *testing.T) {
 	// Missing -o
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"texbrickwall"}, nil, &stdout, &stderr); code == 0 {
+	if code := Run([]string{"gen", "tex", "brickwall"}, nil, &stdout, &stderr); code == 0 {
 		t.Fatalf("expected failure when -o is missing")
 	}
 
 	// Invalid -width
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"texbrickwall", "-width", "0", "-o", outPath}, nil, &stdout, &stderr); code == 0 {
+	if code := Run([]string{"gen", "tex", "brickwall", "-width", "0", "-o", outPath}, nil, &stdout, &stderr); code == 0 {
 		t.Fatalf("expected failure when -width is 0")
 	}
 
 	// Invalid -bond
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"texbrickwall", "-bond", "unknown", "-o", outPath}, nil, &stdout, &stderr); code == 0 {
+	if code := Run([]string{"gen", "tex", "brickwall", "-bond", "unknown", "-o", outPath}, nil, &stdout, &stderr); code == 0 {
 		t.Fatalf("expected failure for unknown -bond")
 	}
 
 	// Unexpected positional argument
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"texbrickwall", "-o", outPath, "extra"}, nil, &stdout, &stderr); code == 0 {
+	if code := Run([]string{"gen", "tex", "brickwall", "-o", outPath, "extra"}, nil, &stdout, &stderr); code == 0 {
 		t.Fatalf("expected failure for positional args")
 	}
 }

@@ -23,7 +23,7 @@ func TestTexVentLouverCLIJSONAndAllStyles(t *testing.T) {
 			}
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texventlouver",
+				"gen", "tex", "ventlouver",
 				"-out", outDir,
 				"-style", style,
 				"-size", "64",
@@ -61,7 +61,7 @@ func TestTexVentLouverCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texventlouver" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Size != 64 || doc.Style != style || doc.Repeat != 3 || doc.Seed != 101 {
@@ -237,7 +237,7 @@ func TestTexVentLouverOutputPathModesAndTextOutput(t *testing.T) {
 	prefix := filepath.Join(dir, "louver")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texventlouver",
+		"gen", "tex", "ventlouver",
 		"-out", prefix,
 		"-style", "scifi",
 		"-size", "32",
@@ -262,7 +262,7 @@ func TestTexVentLouverOutputPathModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texventlouver",
+		"gen", "tex", "ventlouver",
 		"-out", outDir,
 		"-size", "32",
 		"-repeat", "2",
@@ -285,17 +285,17 @@ func TestTexVentLouverValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{name: "missing out", args: []string{"texventlouver"}},
-		{name: "positional arg", args: []string{"texventlouver", "-out", prefix, "extra"}},
-		{name: "invalid style", args: []string{"texventlouver", "-out", prefix, "-style", "wood"}},
-		{name: "invalid tint", args: []string{"texventlouver", "-out", prefix, "-tint", "nothex"}},
-		{name: "short hex tint", args: []string{"texventlouver", "-out", prefix, "-tint", "#fff"}},
-		{name: "size too small", args: []string{"texventlouver", "-out", prefix, "-size", "8"}},
-		{name: "size too large", args: []string{"texventlouver", "-out", prefix, "-size", "8192"}},
-		{name: "repeat too small", args: []string{"texventlouver", "-out", prefix, "-repeat", "0"}},
-		{name: "repeat too large", args: []string{"texventlouver", "-out", prefix, "-repeat", "64"}},
-		{name: "wear negative", args: []string{"texventlouver", "-out", prefix, "-wear", "-0.1"}},
-		{name: "wear above one", args: []string{"texventlouver", "-out", prefix, "-wear", "1.5"}},
+		{name: "missing out", args: []string{"gen", "tex", "ventlouver"}},
+		{name: "positional arg", args: []string{"gen", "tex", "ventlouver", "-out", prefix, "extra"}},
+		{name: "invalid style", args: []string{"gen", "tex", "ventlouver", "-out", prefix, "-style", "wood"}},
+		{name: "invalid tint", args: []string{"gen", "tex", "ventlouver", "-out", prefix, "-tint", "nothex"}},
+		{name: "short hex tint", args: []string{"gen", "tex", "ventlouver", "-out", prefix, "-tint", "#fff"}},
+		{name: "size too small", args: []string{"gen", "tex", "ventlouver", "-out", prefix, "-size", "8"}},
+		{name: "size too large", args: []string{"gen", "tex", "ventlouver", "-out", prefix, "-size", "8192"}},
+		{name: "repeat too small", args: []string{"gen", "tex", "ventlouver", "-out", prefix, "-repeat", "0"}},
+		{name: "repeat too large", args: []string{"gen", "tex", "ventlouver", "-out", prefix, "-repeat", "64"}},
+		{name: "wear negative", args: []string{"gen", "tex", "ventlouver", "-out", prefix, "-wear", "-0.1"}},
+		{name: "wear above one", args: []string{"gen", "tex", "ventlouver", "-out", prefix, "-wear", "1.5"}},
 	}
 
 	for _, tc := range cases {

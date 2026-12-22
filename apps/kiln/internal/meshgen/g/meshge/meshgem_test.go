@@ -18,7 +18,7 @@ func TestMeshGemCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshgem",
+		"gen", "mesh", "gem",
 		"-cut", "cabochon",
 		"-radius", "0.25",
 		"-facets", "16",
@@ -36,7 +36,7 @@ func TestMeshGemCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshgem" || doc.Output != outRuby ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outRuby ||
 		doc.Cut != "cabochon" || doc.Radius != 0.25 || doc.Facets != 16 ||
 		doc.Glow || !doc.Setting || doc.Submeshes != 2 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -59,7 +59,7 @@ func TestMeshGemCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshgem",
+		"gen", "mesh", "gem",
 		"-cut", "rupee",
 		"-o", outBrilliant,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -76,7 +76,7 @@ func TestMeshGemCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshgem",
+		"gen", "mesh", "gem",
 		"-cut", "brilliant",
 		"-json",
 		"-o", outCentered,
@@ -100,13 +100,13 @@ func TestMeshGemCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshgem"},
-		{"meshgem", "extra.glb", "-o", outPath},
-		{"meshgem", "-cut", "pear", "-o", outPath},
-		{"meshgem", "-radius", "0", "-o", outPath},
-		{"meshgem", "-radius", "-0.2", "-o", outPath},
-		{"meshgem", "-facets", "4", "-o", outPath},
-		{"meshgem", "-facets", "40", "-o", outPath},
+		{"gen", "mesh", "gem"},
+		{"gen", "mesh", "gem", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "gem", "-cut", "pear", "-o", outPath},
+		{"gen", "mesh", "gem", "-radius", "0", "-o", outPath},
+		{"gen", "mesh", "gem", "-radius", "-0.2", "-o", outPath},
+		{"gen", "mesh", "gem", "-facets", "4", "-o", outPath},
+		{"gen", "mesh", "gem", "-facets", "40", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -118,13 +118,13 @@ func TestMeshGemCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex colors fail in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshgem", "-gem-color", "not-hex", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "gem", "-gem-color", "not-hex", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad gem-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"meshgem", "-metal-color", "#12345", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "gem", "-metal-color", "#12345", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad metal-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

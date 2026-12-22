@@ -29,7 +29,7 @@ func TestMeshSubmarineHullStylesAndValidity(t *testing.T) {
 			out := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshsubmarinehull",
+				"gen", "mesh", "submarinehull",
 				"-style", tc.name,
 				"-cradle=true",
 				"-lit=true",
@@ -45,7 +45,7 @@ func TestMeshSubmarineHullStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshsubmarinehull" || doc.Output != out || doc.Style != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != out || doc.Style != tc.name {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.Material != tc.defaultMat {
@@ -134,7 +134,7 @@ func TestMeshSubmarineHullDeterminismAndVariations(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshsubmarinehull",
+			"gen", "mesh", "submarinehull",
 			"-style", "wwii",
 			"-material", "weathered",
 			"-length", "36",
@@ -228,13 +228,13 @@ func TestMeshSubmarineHullUsageErrors(t *testing.T) {
 	out := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshsubmarinehull"},
-		{"meshsubmarinehull", "extra.glb", "-out", out},
-		{"meshsubmarinehull", "-style", "unknown", "-out", out},
-		{"meshsubmarinehull", "-material", "unknown", "-out", out},
-		{"meshsubmarinehull", "-length", "-5", "-out", out},
-		{"meshsubmarinehull", "-beam", "-2", "-out", out},
-		{"meshsubmarinehull", "-height", "-3", "-out", out},
+		{"gen", "mesh", "submarinehull"},
+		{"gen", "mesh", "submarinehull", "extra.glb", "-out", out},
+		{"gen", "mesh", "submarinehull", "-style", "unknown", "-out", out},
+		{"gen", "mesh", "submarinehull", "-material", "unknown", "-out", out},
+		{"gen", "mesh", "submarinehull", "-length", "-5", "-out", out},
+		{"gen", "mesh", "submarinehull", "-beam", "-2", "-out", out},
+		{"gen", "mesh", "submarinehull", "-height", "-3", "-out", out},
 	}
 
 	for _, args := range cases {

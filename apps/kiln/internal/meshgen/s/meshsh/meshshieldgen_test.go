@@ -142,7 +142,7 @@ func TestMeshShieldGenCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshshieldgen",
+		"gen", "mesh", "shieldgen",
 		"-style", "dome",
 		"-width", "5.0",
 		"-depth", "5.0",
@@ -163,7 +163,7 @@ func TestMeshShieldGenCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshshieldgen" || doc.Output != outDome ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outDome ||
 		doc.Style != "dome" || doc.Coils != 6 || doc.Fins != 4 ||
 		doc.Submeshes != 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -189,7 +189,7 @@ func TestMeshShieldGenCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshshieldgen",
+		"gen", "mesh", "shieldgen",
 		"-style", "portable",
 		"-o", outPortable,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -205,16 +205,16 @@ func TestMeshShieldGenCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshshieldgen"},
-		{"meshshieldgen", "extra.glb", "-o", outPath},
-		{"meshshieldgen", "-style", "unknown", "-o", outPath},
-		{"meshshieldgen", "-width", "-1", "-o", outPath},
-		{"meshshieldgen", "-depth", "-2", "-o", outPath},
-		{"meshshieldgen", "-height", "-3", "-o", outPath},
-		{"meshshieldgen", "-coils", "1", "-o", outPath},
-		{"meshshieldgen", "-coils", "13", "-o", outPath},
-		{"meshshieldgen", "-fins", "2", "-o", outPath},
-		{"meshshieldgen", "-fins", "9", "-o", outPath},
+		{"gen", "mesh", "shieldgen"},
+		{"gen", "mesh", "shieldgen", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "shieldgen", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "shieldgen", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "shieldgen", "-depth", "-2", "-o", outPath},
+		{"gen", "mesh", "shieldgen", "-height", "-3", "-o", outPath},
+		{"gen", "mesh", "shieldgen", "-coils", "1", "-o", outPath},
+		{"gen", "mesh", "shieldgen", "-coils", "13", "-o", outPath},
+		{"gen", "mesh", "shieldgen", "-fins", "2", "-o", outPath},
+		{"gen", "mesh", "shieldgen", "-fins", "9", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -226,7 +226,7 @@ func TestMeshShieldGenCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails during build (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshshieldgen", "-core-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "shieldgen", "-core-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad core-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

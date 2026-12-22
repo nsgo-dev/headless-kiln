@@ -18,7 +18,7 @@ func TestMeshTorchCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshtorch",
+		"gen", "mesh", "torch",
 		"-style", "sconce",
 		"-length", "0.75",
 		"-lit=true",
@@ -37,7 +37,7 @@ func TestMeshTorchCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshtorch" || doc.Output != outPath {
+	if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 		t.Fatalf("unexpected result header: %+v", doc)
 	}
 	if doc.Style != "sconce" || !doc.Lit || !doc.Bracket || !doc.HasEmissive || doc.Seed != 7 {
@@ -64,7 +64,7 @@ func TestMeshTorchCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshtorch",
+		"gen", "mesh", "torch",
 		"-style", "handheld",
 		"-lit=false",
 		"-json",
@@ -85,7 +85,7 @@ func TestMeshTorchCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshtorch",
+		"gen", "mesh", "torch",
 		"-style", "tiki",
 		"-o", tikiOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -100,7 +100,7 @@ func TestMeshTorchCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshtorch",
+		"gen", "mesh", "torch",
 		"-style", "arcane",
 		"-bracket=true",
 		"-flame-color", "#44ccff",
@@ -126,13 +126,13 @@ func TestMeshTorchCLIErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing output", []string{"meshtorch", "-style", "sconce"}},
-		{"extra positional arg", []string{"meshtorch", "extra.glb", "-o", outPath}},
-		{"unknown style", []string{"meshtorch", "-style", "laser", "-o", outPath}},
-		{"negative length", []string{"meshtorch", "-length", "-1", "-o", outPath}},
-		{"bad wood color", []string{"meshtorch", "-wood-color", "oak", "-o", outPath}},
-		{"bad metal color", []string{"meshtorch", "-metal-color", "#xyz", "-o", outPath}},
-		{"bad flame color", []string{"meshtorch", "-flame-color", "orange", "-o", outPath}},
+		{"missing output", []string{"gen", "mesh", "torch", "-style", "sconce"}},
+		{"extra positional arg", []string{"gen", "mesh", "torch", "extra.glb", "-o", outPath}},
+		{"unknown style", []string{"gen", "mesh", "torch", "-style", "laser", "-o", outPath}},
+		{"negative length", []string{"gen", "mesh", "torch", "-length", "-1", "-o", outPath}},
+		{"bad wood color", []string{"gen", "mesh", "torch", "-wood-color", "oak", "-o", outPath}},
+		{"bad metal color", []string{"gen", "mesh", "torch", "-metal-color", "#xyz", "-o", outPath}},
+		{"bad flame color", []string{"gen", "mesh", "torch", "-flame-color", "orange", "-o", outPath}},
 	}
 
 	for _, tc := range cases {

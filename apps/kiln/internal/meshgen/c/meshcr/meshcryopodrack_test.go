@@ -29,7 +29,7 @@ func TestMeshCryoPodRackStylesAndValidity(t *testing.T) {
 			out := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshcryopodrack",
+				"gen", "mesh", "cryopodrack",
 				"-style", tc.name,
 				"-material", "starship",
 				"-width", "3.8",
@@ -50,7 +50,7 @@ func TestMeshCryoPodRackStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshcryopodrack" || doc.Output != out || doc.Style != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != out || doc.Style != tc.name {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.Bays != 4 || doc.Material != "starship" {
@@ -155,7 +155,7 @@ func TestMeshCryoPodRackDeterminismAndVariations(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshcryopodrack",
+			"gen", "mesh", "cryopodrack",
 			"-style", "colony",
 			"-material", "colony",
 			"-width", "4.4",
@@ -275,20 +275,20 @@ func TestMeshCryoPodRackUsageErrors(t *testing.T) {
 	out := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcryopodrack"},
-		{"meshcryopodrack", "extra.glb", "-out", out},
-		{"meshcryopodrack", "-style", "unknown", "-out", out},
-		{"meshcryopodrack", "-material", "unknown", "-out", out},
-		{"meshcryopodrack", "-width", "0.5", "-out", out},
-		{"meshcryopodrack", "-width", "20", "-out", out},
-		{"meshcryopodrack", "-depth", "0.4", "-out", out},
-		{"meshcryopodrack", "-depth", "15", "-out", out},
-		{"meshcryopodrack", "-height", "0.5", "-out", out},
-		{"meshcryopodrack", "-height", "12", "-out", out},
-		{"meshcryopodrack", "-bays", "1", "-out", out},
-		{"meshcryopodrack", "-bays", "7", "-out", out},
-		{"meshcryopodrack", "-open", "-0.1", "-out", out},
-		{"meshcryopodrack", "-open", "1.5", "-out", out},
+		{"gen", "mesh", "cryopodrack"},
+		{"gen", "mesh", "cryopodrack", "extra.glb", "-out", out},
+		{"gen", "mesh", "cryopodrack", "-style", "unknown", "-out", out},
+		{"gen", "mesh", "cryopodrack", "-material", "unknown", "-out", out},
+		{"gen", "mesh", "cryopodrack", "-width", "0.5", "-out", out},
+		{"gen", "mesh", "cryopodrack", "-width", "20", "-out", out},
+		{"gen", "mesh", "cryopodrack", "-depth", "0.4", "-out", out},
+		{"gen", "mesh", "cryopodrack", "-depth", "15", "-out", out},
+		{"gen", "mesh", "cryopodrack", "-height", "0.5", "-out", out},
+		{"gen", "mesh", "cryopodrack", "-height", "12", "-out", out},
+		{"gen", "mesh", "cryopodrack", "-bays", "1", "-out", out},
+		{"gen", "mesh", "cryopodrack", "-bays", "7", "-out", out},
+		{"gen", "mesh", "cryopodrack", "-open", "-0.1", "-out", out},
+		{"gen", "mesh", "cryopodrack", "-open", "1.5", "-out", out},
 	}
 
 	for _, args := range cases {

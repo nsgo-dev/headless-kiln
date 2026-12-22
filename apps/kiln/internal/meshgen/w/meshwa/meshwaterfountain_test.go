@@ -45,7 +45,7 @@ func TestMeshWaterFountainAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshwaterfountain",
+				"gen", "mesh", "waterfountain",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -59,7 +59,7 @@ func TestMeshWaterFountainAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshwaterfountain" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Water || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -185,7 +185,7 @@ func TestMeshWaterFountainFlagsAndDimensions(t *testing.T) {
 	outPath := filepath.Join(dir, "custom_wall.glb")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshwaterfountain",
+		"gen", "mesh", "waterfountain",
 		"-style", "wall",
 		"-width", "1.4",
 		"-depth", "0.6",
@@ -237,7 +237,7 @@ func TestMeshWaterFountainDeterminism(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshwaterfountain",
+			"gen", "mesh", "waterfountain",
 			"-style", "tsukubai",
 			"-scale", "1.1",
 			"-seed", tc.seed,
@@ -272,13 +272,13 @@ func TestMeshWaterFountainCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshwaterfountain"},
-		{"meshwaterfountain", "extra.glb", "-o", outPath},
-		{"meshwaterfountain", "-style", "roman", "-o", outPath},
-		{"meshwaterfountain", "-width", "0.05", "-o", outPath},
-		{"meshwaterfountain", "-depth", "9.0", "-o", outPath},
-		{"meshwaterfountain", "-height", "5.0", "-o", outPath},
-		{"meshwaterfountain", "-scale", "10.0", "-o", outPath},
+		{"gen", "mesh", "waterfountain"},
+		{"gen", "mesh", "waterfountain", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "waterfountain", "-style", "roman", "-o", outPath},
+		{"gen", "mesh", "waterfountain", "-width", "0.05", "-o", outPath},
+		{"gen", "mesh", "waterfountain", "-depth", "9.0", "-o", outPath},
+		{"gen", "mesh", "waterfountain", "-height", "5.0", "-o", outPath},
+		{"gen", "mesh", "waterfountain", "-scale", "10.0", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -291,7 +291,7 @@ func TestMeshWaterFountainCLIUsageErrors(t *testing.T) {
 
 	// Verify -json error envelope on usage error.
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"meshwaterfountain", "-style", "invalid", "-json", "-o", outPath}, nil, &stdout, &stderr)
+	code := Run([]string{"gen", "mesh", "waterfountain", "-style", "invalid", "-json", "-o", outPath}, nil, &stdout, &stderr)
 	if code != ExitUsage {
 		t.Fatalf("json error exit %d, want ExitUsage", code)
 	}
@@ -299,7 +299,7 @@ func TestMeshWaterFountainCLIUsageErrors(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {
 		t.Fatalf("unmarshal json error: %v\n%s", err, stdout.String())
 	}
-	if res.OK || res.Command != "meshwaterfountain" || res.Error == "" {
+	if res.OK || res.Command != "gen" || res.Error == "" {
 		t.Fatalf("unexpected json error envelope: %+v", res)
 	}
 }

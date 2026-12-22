@@ -19,7 +19,7 @@ func TestMeshRadioCLIOperations(t *testing.T) {
 	// JSON run for 1930s wooden cathedral radio.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshradio",
+		"gen", "mesh", "radio",
 		"-preset", "cathedral",
 		"-width", "0.36",
 		"-depth", "0.24",
@@ -43,7 +43,7 @@ func TestMeshRadioCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshradio" || doc.Output != outCathedral ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCathedral ||
 		doc.Preset != "cathedral" || doc.Knobs != 3 || doc.Segments != 24 ||
 		doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -69,7 +69,7 @@ func TestMeshRadioCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshradio",
+		"gen", "mesh", "radio",
 		"-preset", "boombox",
 		"-antenna-length", "0.55",
 		"-dial-glow", "0",
@@ -87,18 +87,18 @@ func TestMeshRadioCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshradio"},
-		{"meshradio", "extra.glb", "-o", outPath},
-		{"meshradio", "-preset", "unknown", "-o", outPath},
-		{"meshradio", "-width", "-1", "-o", outPath},
-		{"meshradio", "-depth", "-0.5", "-o", outPath},
-		{"meshradio", "-height", "-1", "-o", outPath},
-		{"meshradio", "-antenna-length", "-0.2", "-o", outPath},
-		{"meshradio", "-knobs", "13", "-o", outPath},
-		{"meshradio", "-dial-glow", "-0.1", "-o", outPath},
-		{"meshradio", "-dial-glow", "5", "-o", outPath},
-		{"meshradio", "-segments", "7", "-o", outPath},
-		{"meshradio", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "radio"},
+		{"gen", "mesh", "radio", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "radio", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "radio", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "radio", "-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "radio", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "radio", "-antenna-length", "-0.2", "-o", outPath},
+		{"gen", "mesh", "radio", "-knobs", "13", "-o", outPath},
+		{"gen", "mesh", "radio", "-dial-glow", "-0.1", "-o", outPath},
+		{"gen", "mesh", "radio", "-dial-glow", "5", "-o", outPath},
+		{"gen", "mesh", "radio", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "radio", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -110,7 +110,7 @@ func TestMeshRadioCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshradio", "-body-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "radio", "-body-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad body-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

@@ -18,7 +18,7 @@ func TestMeshSlotmachineCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshslotmachine",
+		"gen", "mesh", "slotmachine",
 		"-preset", "vegas",
 		"-width", "0.64",
 		"-depth", "0.58",
@@ -43,7 +43,7 @@ func TestMeshSlotmachineCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshslotmachine" || doc.Output != outVegas ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outVegas ||
 		doc.Preset != "vegas" || doc.Reels != 3 || !doc.Stool || doc.Segments != 24 ||
 		doc.Submeshes < 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -69,7 +69,7 @@ func TestMeshSlotmachineCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshslotmachine",
+		"gen", "mesh", "slotmachine",
 		"-preset", "pachinko",
 		"-stool=false",
 		"-o", outPachinko,
@@ -86,18 +86,18 @@ func TestMeshSlotmachineCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshslotmachine"},
-		{"meshslotmachine", "extra.glb", "-o", outPath},
-		{"meshslotmachine", "-preset", "unknown", "-o", outPath},
-		{"meshslotmachine", "-width", "0", "-o", outPath},
-		{"meshslotmachine", "-depth", "-1", "-o", outPath},
-		{"meshslotmachine", "-height", "0", "-o", outPath},
-		{"meshslotmachine", "-reels", "0", "-o", outPath},
-		{"meshslotmachine", "-reels", "6", "-o", outPath},
-		{"meshslotmachine", "-lever-angle", "-20", "-o", outPath},
-		{"meshslotmachine", "-lever-angle", "80", "-o", outPath},
-		{"meshslotmachine", "-segments", "7", "-o", outPath},
-		{"meshslotmachine", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "slotmachine"},
+		{"gen", "mesh", "slotmachine", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "slotmachine", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "slotmachine", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "slotmachine", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "slotmachine", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "slotmachine", "-reels", "0", "-o", outPath},
+		{"gen", "mesh", "slotmachine", "-reels", "6", "-o", outPath},
+		{"gen", "mesh", "slotmachine", "-lever-angle", "-20", "-o", outPath},
+		{"gen", "mesh", "slotmachine", "-lever-angle", "80", "-o", outPath},
+		{"gen", "mesh", "slotmachine", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "slotmachine", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -108,7 +108,7 @@ func TestMeshSlotmachineCLIUsageErrors(t *testing.T) {
 	}
 
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshslotmachine", "-cabinet-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "slotmachine", "-cabinet-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad cabinet-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

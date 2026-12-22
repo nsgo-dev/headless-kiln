@@ -32,7 +32,7 @@ func TestMeshMannequinAllPresetsAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshmannequin",
+				"gen", "mesh", "mannequin",
 				"-preset", tc.name,
 				"-seed", "42",
 				"-json",
@@ -46,7 +46,7 @@ func TestMeshMannequinAllPresetsAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshmannequin" || doc.Output != outPath || doc.Preset != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Preset != tc.name {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < tc.minMaterials {
@@ -148,7 +148,7 @@ func TestMeshMannequinPosesStandFinishesAndScale(t *testing.T) {
 		outPath := filepath.Join(dir, "finish-"+finish+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshmannequin",
+			"gen", "mesh", "mannequin",
 			"-preset", "fashion",
 			"-finish", finish,
 			"-stand=false",
@@ -184,7 +184,7 @@ func TestMeshMannequinDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshmannequin",
+			"gen", "mesh", "mannequin",
 			"-preset", "horror",
 			"-pose", "contrapposto",
 			"-finish", "weathered",
@@ -215,13 +215,13 @@ func TestMeshMannequinCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshmannequin"},
-		{"meshmannequin", "extra.glb", "-out", outPath},
-		{"meshmannequin", "-preset", "unknown", "-out", outPath},
-		{"meshmannequin", "-pose", "tpose", "-out", outPath},
-		{"meshmannequin", "-finish", "marble", "-out", outPath},
-		{"meshmannequin", "-scale", "0", "-out", outPath},
-		{"meshmannequin", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "mannequin"},
+		{"gen", "mesh", "mannequin", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "mannequin", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "mannequin", "-pose", "tpose", "-out", outPath},
+		{"gen", "mesh", "mannequin", "-finish", "marble", "-out", outPath},
+		{"gen", "mesh", "mannequin", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "mannequin", "-scale", "-1.5", "-out", outPath},
 	}
 
 	for _, args := range cases {

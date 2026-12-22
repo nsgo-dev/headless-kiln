@@ -18,7 +18,7 @@ func TestMeshTreeCLIOperations(t *testing.T) {
 	// JSON oak run with custom dimensions, colors, and seed.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshtree",
+		"gen", "mesh", "tree",
 		"-species", "oak",
 		"-height", "6.5",
 		"-trunk-radius", "0.28",
@@ -36,7 +36,7 @@ func TestMeshTreeCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshtree" || doc.Output != outOak ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outOak ||
 		doc.Species != "oak" || doc.Seed != 11 || doc.Submeshes != 2 ||
 		doc.Vertices == 0 || doc.Triangles == 0 || !doc.WindColors || doc.BoundsMin[1] != 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -59,7 +59,7 @@ func TestMeshTreeCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshtree",
+		"gen", "mesh", "tree",
 		"-species", "deadwood",
 		"-wind-colors=false",
 		"-o", outDead,
@@ -90,13 +90,13 @@ func TestMeshTreeCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshtree"},
-		{"meshtree", "extra.glb", "-o", outPath},
-		{"meshtree", "-species", "maple", "-o", outPath},
-		{"meshtree", "-height", "0", "-o", outPath},
-		{"meshtree", "-height", "-3", "-o", outPath},
-		{"meshtree", "-trunk-radius", "0", "-o", outPath},
-		{"meshtree", "-crown-radius", "-1", "-o", outPath},
+		{"gen", "mesh", "tree"},
+		{"gen", "mesh", "tree", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "tree", "-species", "maple", "-o", outPath},
+		{"gen", "mesh", "tree", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "tree", "-height", "-3", "-o", outPath},
+		{"gen", "mesh", "tree", "-trunk-radius", "0", "-o", outPath},
+		{"gen", "mesh", "tree", "-crown-radius", "-1", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -108,7 +108,7 @@ func TestMeshTreeCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshtree", "-bark-color", "badcolor", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "tree", "-bark-color", "badcolor", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad bark color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

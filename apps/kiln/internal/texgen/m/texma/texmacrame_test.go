@@ -21,7 +21,7 @@ func TestTexMacrameCLIAllStylesAndMaps(t *testing.T) {
 			prefix := filepath.Join(dir, "macrame_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texmacrame",
+				"gen", "tex", "macrame",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -59,7 +59,7 @@ func TestTexMacrameCLIAllStylesAndMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texmacrame" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Size != 64 || doc.Style != style || doc.Repeat != 3 || doc.Seed != 101 {
@@ -225,7 +225,7 @@ func TestTexMacrameTintsAndOutputModes(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texmacrame",
+		"gen", "tex", "macrame",
 		"-out", outDir,
 		"-style", "diamond",
 		"-size", "32",
@@ -250,7 +250,7 @@ func TestTexMacrameTintsAndOutputModes(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texmacrame",
+		"gen", "tex", "macrame",
 		"-out", pngPath,
 		"-style", "cargo",
 		"-size", "32",
@@ -271,17 +271,17 @@ func TestTexMacrameCLIUsageErrors(t *testing.T) {
 	out := filepath.Join(dir, "macrame")
 
 	cases := [][]string{
-		{"texmacrame"},
-		{"texmacrame", "extra", "-out", out},
-		{"texmacrame", "-out", out, "-style", "unknown"},
-		{"texmacrame", "-out", out, "-size", "8"},
-		{"texmacrame", "-out", out, "-size", "8192"},
-		{"texmacrame", "-out", out, "-repeat", "0"},
-		{"texmacrame", "-out", out, "-repeat", "64"},
-		{"texmacrame", "-out", out, "-wear", "-0.1"},
-		{"texmacrame", "-out", out, "-wear", "1.5"},
-		{"texmacrame", "-out", out, "-tint", "notacolor"},
-		{"texmacrame", "-out", out, "-tint", "#12345"},
+		{"gen", "tex", "macrame"},
+		{"gen", "tex", "macrame", "extra", "-out", out},
+		{"gen", "tex", "macrame", "-out", out, "-style", "unknown"},
+		{"gen", "tex", "macrame", "-out", out, "-size", "8"},
+		{"gen", "tex", "macrame", "-out", out, "-size", "8192"},
+		{"gen", "tex", "macrame", "-out", out, "-repeat", "0"},
+		{"gen", "tex", "macrame", "-out", out, "-repeat", "64"},
+		{"gen", "tex", "macrame", "-out", out, "-wear", "-0.1"},
+		{"gen", "tex", "macrame", "-out", out, "-wear", "1.5"},
+		{"gen", "tex", "macrame", "-out", out, "-tint", "notacolor"},
+		{"gen", "tex", "macrame", "-out", out, "-tint", "#12345"},
 	}
 
 	for _, args := range cases {

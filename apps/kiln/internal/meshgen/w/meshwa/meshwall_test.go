@@ -18,7 +18,7 @@ func TestMeshWallCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshwall",
+		"gen", "mesh", "wall",
 		"-style", "doorway",
 		"-width", "4.0",
 		"-height", "3.0",
@@ -37,7 +37,7 @@ func TestMeshWallCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshwall" || doc.Output != outPath {
+	if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 		t.Fatalf("unexpected result header: %+v", doc)
 	}
 	if doc.Style != "doorway" || !doc.Trim || doc.Submeshes != 2 || doc.Triangles <= 12 {
@@ -64,7 +64,7 @@ func TestMeshWallCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshwall",
+		"gen", "mesh", "wall",
 		"-style", "corner",
 		"-o", cornerOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -83,12 +83,12 @@ func TestMeshWallCLIErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing output", []string{"meshwall", "-style", "solid"}},
-		{"extra positional arg", []string{"meshwall", "extra.glb", "-o", outPath}},
-		{"unknown style", []string{"meshwall", "-style", "octagon", "-o", outPath}},
-		{"non-positive width", []string{"meshwall", "-width", "0", "-o", outPath}},
-		{"opening wider than wall", []string{"meshwall", "-style", "doorway", "-width", "2.0", "-opening-width", "2.5", "-o", outPath}},
-		{"bad color", []string{"meshwall", "-color", "notacolor", "-o", outPath}},
+		{"missing output", []string{"gen", "mesh", "wall", "-style", "solid"}},
+		{"extra positional arg", []string{"gen", "mesh", "wall", "extra.glb", "-o", outPath}},
+		{"unknown style", []string{"gen", "mesh", "wall", "-style", "octagon", "-o", outPath}},
+		{"non-positive width", []string{"gen", "mesh", "wall", "-width", "0", "-o", outPath}},
+		{"opening wider than wall", []string{"gen", "mesh", "wall", "-style", "doorway", "-width", "2.0", "-opening-width", "2.5", "-o", outPath}},
+		{"bad color", []string{"gen", "mesh", "wall", "-color", "notacolor", "-o", outPath}},
 	}
 
 	for _, tc := range cases {

@@ -21,7 +21,7 @@ func TestTexSandDunesCLIAllStylesAndPhysicalContrast(t *testing.T) {
 			outDir := filepath.Join(dir, "dunes_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texsanddunes",
+				"gen", "tex", "sanddunes",
 				"-out", outDir,
 				"-style", style,
 				"-size", "64",
@@ -38,7 +38,7 @@ func TestTexSandDunesCLIAllStylesAndPhysicalContrast(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texsanddunes" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.OutDir != outDir || doc.Style != style || doc.Size != 64 || doc.Repeat != 4 || doc.Wear != 0.45 || doc.Seed != 101 {
@@ -120,7 +120,7 @@ func TestTexSandDunesCLIAllStylesAndPhysicalContrast(t *testing.T) {
 	textDir := filepath.Join(dir, "text_mode")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texsanddunes",
+		"gen", "tex", "sanddunes",
 		"-out", textDir,
 		"-style", "sahara",
 		"-size", "32",
@@ -152,7 +152,7 @@ func TestTexSandDunesDeterministicAndSeamless(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"texsanddunes",
+			"gen", "tex", "sanddunes",
 			"-out", tc.outDir,
 			"-style", "mars",
 			"-size", "64",
@@ -235,7 +235,7 @@ func TestTexSandDunesWearAndTintVariations(t *testing.T) {
 	outTint := filepath.Join(dir, "tinted")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texsanddunes",
+		"gen", "tex", "sanddunes",
 		"-out", outTint,
 		"-style", "sahara",
 		"-size", "48",
@@ -269,17 +269,17 @@ func TestTexSandDunesCLIValidation(t *testing.T) {
 	outDir := filepath.Join(dir, "out")
 
 	cases := [][]string{
-		{"texsanddunes"},
-		{"texsanddunes", "extra-arg", "-out", outDir},
-		{"texsanddunes", "-style", "unknown", "-out", outDir},
-		{"texsanddunes", "-size", "8", "-out", outDir},
-		{"texsanddunes", "-size", "8192", "-out", outDir},
-		{"texsanddunes", "-repeat", "0", "-out", outDir},
-		{"texsanddunes", "-repeat", "64", "-out", outDir},
-		{"texsanddunes", "-wear", "-0.1", "-out", outDir},
-		{"texsanddunes", "-wear", "1.5", "-out", outDir},
-		{"texsanddunes", "-tint", "not-hex", "-out", outDir},
-		{"texsanddunes", "-tint", "#12345", "-out", outDir},
+		{"gen", "tex", "sanddunes"},
+		{"gen", "tex", "sanddunes", "extra-arg", "-out", outDir},
+		{"gen", "tex", "sanddunes", "-style", "unknown", "-out", outDir},
+		{"gen", "tex", "sanddunes", "-size", "8", "-out", outDir},
+		{"gen", "tex", "sanddunes", "-size", "8192", "-out", outDir},
+		{"gen", "tex", "sanddunes", "-repeat", "0", "-out", outDir},
+		{"gen", "tex", "sanddunes", "-repeat", "64", "-out", outDir},
+		{"gen", "tex", "sanddunes", "-wear", "-0.1", "-out", outDir},
+		{"gen", "tex", "sanddunes", "-wear", "1.5", "-out", outDir},
+		{"gen", "tex", "sanddunes", "-tint", "not-hex", "-out", outDir},
+		{"gen", "tex", "sanddunes", "-tint", "#12345", "-out", outDir},
 	}
 
 	for _, args := range cases {

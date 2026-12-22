@@ -17,7 +17,7 @@ func TestTexPoolWaterCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texpoolwater",
+		"gen", "tex", "poolwater",
 		"-out", outDir,
 		"-style", "pool",
 		"-size", "64",
@@ -33,7 +33,7 @@ func TestTexPoolWaterCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texpoolwater" ||
+	if !doc.OK || doc.Command != "gen" ||
 		doc.Style != "pool" || doc.Size != 64 ||
 		doc.Repeat != 3 || doc.Wear != 0.35 || doc.Seed != 17 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -85,7 +85,7 @@ func TestTexPoolWaterCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texpoolwater",
+		"gen", "tex", "poolwater",
 		"-out", lagoonDir,
 		"-style", "lagoon",
 		"-size", "64",
@@ -168,7 +168,7 @@ func TestTexPoolWaterDeterministicAndSeamless(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"texpoolwater",
+			"gen", "tex", "poolwater",
 			"-out", tc.dir,
 			"-style", "pond",
 			"-size", "64",
@@ -283,17 +283,17 @@ func TestTexPoolWaterCLIValidation(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "out")
 
 	cases := [][]string{
-		{"texpoolwater"},
-		{"texpoolwater", "extra-arg", "-out", outDir},
-		{"texpoolwater", "-style", "ocean", "-out", outDir},
-		{"texpoolwater", "-size", "8", "-out", outDir},
-		{"texpoolwater", "-size", "8192", "-out", outDir},
-		{"texpoolwater", "-repeat", "0", "-out", outDir},
-		{"texpoolwater", "-repeat", "64", "-out", outDir},
-		{"texpoolwater", "-wear", "-0.1", "-out", outDir},
-		{"texpoolwater", "-wear", "1.5", "-out", outDir},
-		{"texpoolwater", "-tint", "not-hex", "-out", outDir},
-		{"texpoolwater", "-tint", "#12345", "-out", outDir},
+		{"gen", "tex", "poolwater"},
+		{"gen", "tex", "poolwater", "extra-arg", "-out", outDir},
+		{"gen", "tex", "poolwater", "-style", "ocean", "-out", outDir},
+		{"gen", "tex", "poolwater", "-size", "8", "-out", outDir},
+		{"gen", "tex", "poolwater", "-size", "8192", "-out", outDir},
+		{"gen", "tex", "poolwater", "-repeat", "0", "-out", outDir},
+		{"gen", "tex", "poolwater", "-repeat", "64", "-out", outDir},
+		{"gen", "tex", "poolwater", "-wear", "-0.1", "-out", outDir},
+		{"gen", "tex", "poolwater", "-wear", "1.5", "-out", outDir},
+		{"gen", "tex", "poolwater", "-tint", "not-hex", "-out", outDir},
+		{"gen", "tex", "poolwater", "-tint", "#12345", "-out", outDir},
 	}
 
 	for _, args := range cases {

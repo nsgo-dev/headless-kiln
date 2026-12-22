@@ -35,7 +35,7 @@ func TestMeshHockeyAllPresetsAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshhockey",
+				"gen", "mesh", "hockey",
 				"-out", outPath,
 				"-preset", tc.name,
 				"-width", "1.83",
@@ -56,7 +56,7 @@ func TestMeshHockeyAllPresetsAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshhockey" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Preset != tc.name || doc.Sticks != 2 || doc.Pucks != 4 || !doc.Net || !doc.Glass {
@@ -159,7 +159,7 @@ func TestMeshHockeyFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshhockey", "-out", out, "-preset", "crease", "-sticks", "3", "-pucks", "6", "-seed", "99",
+			"gen", "mesh", "hockey", "-out", out, "-preset", "crease", "-sticks", "3", "-pucks", "6", "-seed", "99",
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run failed: exit %d stderr=%s", code, stderr.String())
 		}
@@ -180,10 +180,10 @@ func TestMeshHockeyFlagsAndDeterminism(t *testing.T) {
 	outNetOn := filepath.Join(dir, "net_on.glb")
 	outNetOff := filepath.Join(dir, "net_off.glb")
 	var out1, out2, errBuf bytes.Buffer
-	if code := Run([]string{"meshhockey", "-out", outNetOn, "-preset", "goal", "-net=true", "-sticks", "0", "-pucks", "0", "-json"}, nil, &out1, &errBuf); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "hockey", "-out", outNetOn, "-preset", "goal", "-net=true", "-sticks", "0", "-pucks", "0", "-json"}, nil, &out1, &errBuf); code != ExitOK {
 		t.Fatalf("net=true failed: %s", errBuf.String())
 	}
-	if code := Run([]string{"meshhockey", "-out", outNetOff, "-preset", "goal", "-net=false", "-sticks", "0", "-pucks", "0", "-json"}, nil, &out2, &errBuf); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "hockey", "-out", outNetOff, "-preset", "goal", "-net=false", "-sticks", "0", "-pucks", "0", "-json"}, nil, &out2, &errBuf); code != ExitOK {
 		t.Fatalf("net=false failed: %s", errBuf.String())
 	}
 	var rOn, rOff mhckResult
@@ -202,7 +202,7 @@ func TestMeshHockeyFlagsAndDeterminism(t *testing.T) {
 	outGlassOff := filepath.Join(dir, "boards_noglass.glb")
 	out1.Reset()
 	errBuf.Reset()
-	if code := Run([]string{"meshhockey", "-out", outGlassOff, "-preset", "boards", "-glass=false", "-sticks", "0", "-pucks", "0"}, nil, &out1, &errBuf); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "hockey", "-out", outGlassOff, "-preset", "boards", "-glass=false", "-sticks", "0", "-pucks", "0"}, nil, &out1, &errBuf); code != ExitOK {
 		t.Fatalf("boards glass=false failed: %s", errBuf.String())
 	}
 	if !strings.Contains(out1.String(), "preset=boards") || !strings.Contains(out1.String(), "glass=false") {
@@ -228,17 +228,17 @@ func TestMeshHockeyUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshhockey"},
-		{"meshhockey", "extra.glb", "-out", outPath},
-		{"meshhockey", "-preset", "invalid", "-out", outPath},
-		{"meshhockey", "-width", "0", "-out", outPath},
-		{"meshhockey", "-width", "-1", "-out", outPath},
-		{"meshhockey", "-goal-height", "0", "-out", outPath},
-		{"meshhockey", "-depth", "0", "-out", outPath},
-		{"meshhockey", "-sticks", "-1", "-out", outPath},
-		{"meshhockey", "-sticks", "13", "-out", outPath},
-		{"meshhockey", "-pucks", "-1", "-out", outPath},
-		{"meshhockey", "-pucks", "25", "-out", outPath},
+		{"gen", "mesh", "hockey"},
+		{"gen", "mesh", "hockey", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "hockey", "-preset", "invalid", "-out", outPath},
+		{"gen", "mesh", "hockey", "-width", "0", "-out", outPath},
+		{"gen", "mesh", "hockey", "-width", "-1", "-out", outPath},
+		{"gen", "mesh", "hockey", "-goal-height", "0", "-out", outPath},
+		{"gen", "mesh", "hockey", "-depth", "0", "-out", outPath},
+		{"gen", "mesh", "hockey", "-sticks", "-1", "-out", outPath},
+		{"gen", "mesh", "hockey", "-sticks", "13", "-out", outPath},
+		{"gen", "mesh", "hockey", "-pucks", "-1", "-out", outPath},
+		{"gen", "mesh", "hockey", "-pucks", "25", "-out", outPath},
 	}
 
 	for _, args := range cases {

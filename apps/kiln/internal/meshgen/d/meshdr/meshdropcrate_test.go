@@ -30,7 +30,7 @@ func TestMeshDropCrateAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshdropcrate",
+				"gen", "mesh", "dropcrate",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -44,7 +44,7 @@ func TestMeshDropCrateAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshdropcrate" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != tc.name || !doc.Beacon || !doc.Harness || !doc.HasEmissive {
@@ -130,7 +130,7 @@ func TestMeshDropCrateFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshdropcrate",
+			"gen", "mesh", "dropcrate",
 			"-style", "orbital",
 			"-width", "1.4",
 			"-depth", "1.2",
@@ -207,13 +207,13 @@ func TestMeshDropCrateUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"meshdropcrate"}},
-		{"bad_style", []string{"meshdropcrate", "-o", out, "-style", "cargo"}},
-		{"bad_width", []string{"meshdropcrate", "-o", out, "-width", "0"}},
-		{"bad_depth", []string{"meshdropcrate", "-o", out, "-depth", "-1"}},
-		{"bad_height", []string{"meshdropcrate", "-o", out, "-height", "0"}},
-		{"bad_lid_open", []string{"meshdropcrate", "-o", out, "-lid-open", "1.5"}},
-		{"extra_arg", []string{"meshdropcrate", "-o", out, "extra"}},
+		{"missing_out", []string{"gen", "mesh", "dropcrate"}},
+		{"bad_style", []string{"gen", "mesh", "dropcrate", "-o", out, "-style", "cargo"}},
+		{"bad_width", []string{"gen", "mesh", "dropcrate", "-o", out, "-width", "0"}},
+		{"bad_depth", []string{"gen", "mesh", "dropcrate", "-o", out, "-depth", "-1"}},
+		{"bad_height", []string{"gen", "mesh", "dropcrate", "-o", out, "-height", "0"}},
+		{"bad_lid_open", []string{"gen", "mesh", "dropcrate", "-o", out, "-lid-open", "1.5"}},
+		{"extra_arg", []string{"gen", "mesh", "dropcrate", "-o", out, "extra"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -227,7 +227,7 @@ func TestMeshDropCrateUsageErrors(t *testing.T) {
 
 	// Verify -json error envelope on usage error.
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"meshdropcrate", "-json", "-style", "unknown", "-o", out}, nil, &stdout, &stderr)
+	code := Run([]string{"gen", "mesh", "dropcrate", "-json", "-style", "unknown", "-o", out}, nil, &stdout, &stderr)
 	if code != ExitUsage {
 		t.Fatalf("json error exit=%d, want %d", code, ExitUsage)
 	}

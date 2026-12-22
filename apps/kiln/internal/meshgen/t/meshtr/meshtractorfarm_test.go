@@ -214,7 +214,7 @@ func TestMeshTractorFarmCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshtractorfarm",
+		"gen", "mesh", "tractorfarm",
 		"-style", "modern",
 		"-width", "2.6",
 		"-depth", "4.7",
@@ -232,7 +232,7 @@ func TestMeshTractorFarmCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshtractorfarm" || doc.Output != outModern ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outModern ||
 		doc.Style != "modern" || !doc.Lit || doc.Steer != 15 ||
 		doc.Submeshes != 7 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -259,7 +259,7 @@ func TestMeshTractorFarmCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshtractorfarm",
+			"gen", "mesh", "tractorfarm",
 			"-style", st,
 			"-steer", "-20",
 			"-o", outPath,
@@ -277,14 +277,14 @@ func TestMeshTractorFarmCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshtractorfarm"},
-		{"meshtractorfarm", "-o", outPath, "extra"},
-		{"meshtractorfarm", "-o", outPath, "-style", "unknown"},
-		{"meshtractorfarm", "-o", outPath, "-width", "0"},
-		{"meshtractorfarm", "-o", outPath, "-depth", "-2"},
-		{"meshtractorfarm", "-o", outPath, "-height", "0"},
-		{"meshtractorfarm", "-o", outPath, "-steer", "45"},
-		{"meshtractorfarm", "-o", outPath, "-steer", "-35"},
+		{"gen", "mesh", "tractorfarm"},
+		{"gen", "mesh", "tractorfarm", "-o", outPath, "extra"},
+		{"gen", "mesh", "tractorfarm", "-o", outPath, "-style", "unknown"},
+		{"gen", "mesh", "tractorfarm", "-o", outPath, "-width", "0"},
+		{"gen", "mesh", "tractorfarm", "-o", outPath, "-depth", "-2"},
+		{"gen", "mesh", "tractorfarm", "-o", outPath, "-height", "0"},
+		{"gen", "mesh", "tractorfarm", "-o", outPath, "-steer", "45"},
+		{"gen", "mesh", "tractorfarm", "-o", outPath, "-steer", "-35"},
 	}
 
 	for _, args := range cases {

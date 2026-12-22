@@ -17,7 +17,7 @@ func TestMeshCabinetCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshcabinet",
+		"gen", "mesh", "cabinet",
 		"-style", "wardrobe",
 		"-width", "1.2",
 		"-depth", "0.6",
@@ -37,7 +37,7 @@ func TestMeshCabinetCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshcabinet" || doc.Output != outWardrobe ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outWardrobe ||
 		doc.Style != "wardrobe" || doc.OpenAngle != 75 ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 || len(doc.Materials) != 4 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -66,7 +66,7 @@ func TestMeshCabinetCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshcabinet",
+		"gen", "mesh", "cabinet",
 		"-style", "filing",
 		"-open-angle", "60",
 		"-o", outFiling,
@@ -85,15 +85,15 @@ func TestMeshCabinetCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcabinet"},
-		{"meshcabinet", "extra.glb", "-o", outPath},
-		{"meshcabinet", "-style", "crate", "-o", outPath},
-		{"meshcabinet", "-width", "-1", "-o", outPath},
-		{"meshcabinet", "-width", "0.01", "-o", outPath},
-		{"meshcabinet", "-depth", "100", "-o", outPath},
-		{"meshcabinet", "-height", "-2", "-o", outPath},
-		{"meshcabinet", "-open-angle", "-5", "-o", outPath},
-		{"meshcabinet", "-open-angle", "130", "-o", outPath},
+		{"gen", "mesh", "cabinet"},
+		{"gen", "mesh", "cabinet", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "cabinet", "-style", "crate", "-o", outPath},
+		{"gen", "mesh", "cabinet", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "cabinet", "-width", "0.01", "-o", outPath},
+		{"gen", "mesh", "cabinet", "-depth", "100", "-o", outPath},
+		{"gen", "mesh", "cabinet", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "cabinet", "-open-angle", "-5", "-o", outPath},
+		{"gen", "mesh", "cabinet", "-open-angle", "130", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -105,7 +105,7 @@ func TestMeshCabinetCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshcabinet", "-handle-color", "not-a-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "cabinet", "-handle-color", "not-a-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

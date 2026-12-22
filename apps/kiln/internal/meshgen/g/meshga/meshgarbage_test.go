@@ -18,7 +18,7 @@ func TestMeshGarbageCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshgarbage",
+		"gen", "mesh", "garbage",
 		"-preset", "rearloader",
 		"-length", "8.6",
 		"-width", "2.55",
@@ -44,7 +44,7 @@ func TestMeshGarbageCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshgarbage" || doc.Output != outRear ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outRear ||
 		doc.Preset != "rearloader" || doc.Segments != 20 ||
 		doc.Submeshes != 7 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -70,7 +70,7 @@ func TestMeshGarbageCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshgarbage",
+		"gen", "mesh", "garbage",
 		"-preset", "recycling",
 		"-arm-angle", "45",
 		"-o", outRecycle,
@@ -87,19 +87,19 @@ func TestMeshGarbageCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshgarbage"},
-		{"meshgarbage", "extra.glb", "-o", outPath},
-		{"meshgarbage", "-preset", "unknown", "-o", outPath},
-		{"meshgarbage", "-length", "0", "-o", outPath},
-		{"meshgarbage", "-width", "-1", "-o", outPath},
-		{"meshgarbage", "-height", "0", "-o", outPath},
-		{"meshgarbage", "-tailgate-angle", "-5", "-o", outPath},
-		{"meshgarbage", "-tailgate-angle", "90", "-o", outPath},
-		{"meshgarbage", "-arm-angle", "-40", "-o", outPath},
-		{"meshgarbage", "-arm-angle", "130", "-o", outPath},
-		{"meshgarbage", "-wheel-radius", "0", "-o", outPath},
-		{"meshgarbage", "-segments", "7", "-o", outPath},
-		{"meshgarbage", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "garbage"},
+		{"gen", "mesh", "garbage", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "garbage", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "garbage", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "garbage", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "garbage", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "garbage", "-tailgate-angle", "-5", "-o", outPath},
+		{"gen", "mesh", "garbage", "-tailgate-angle", "90", "-o", outPath},
+		{"gen", "mesh", "garbage", "-arm-angle", "-40", "-o", outPath},
+		{"gen", "mesh", "garbage", "-arm-angle", "130", "-o", outPath},
+		{"gen", "mesh", "garbage", "-wheel-radius", "0", "-o", outPath},
+		{"gen", "mesh", "garbage", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "garbage", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -110,7 +110,7 @@ func TestMeshGarbageCLIUsageErrors(t *testing.T) {
 	}
 
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshgarbage", "-body-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "garbage", "-body-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad body-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

@@ -31,7 +31,7 @@ func TestMeshAnvilForgeAllStylesJSON(t *testing.T) {
 			outPath := filepath.Join(dir, tc.style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshanvilforge",
+				"gen", "mesh", "anvilforge",
 				"-o", outPath,
 				"-style", tc.style,
 				"-tools=true",
@@ -48,7 +48,7 @@ func TestMeshAnvilForgeAllStylesJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshanvilforge" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != tc.style || !doc.Tools || !doc.Lit || doc.Seed != 42 {
@@ -206,7 +206,7 @@ func TestMeshAnvilForgeDimensionsAndDeterminism(t *testing.T) {
 	for _, p := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshanvilforge",
+			"gen", "mesh", "anvilforge",
 			"-o", p,
 			"-style", "dwarven",
 			"-width", "1.6",
@@ -279,13 +279,13 @@ func TestMeshAnvilForgeErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_output", []string{"meshanvilforge"}},
-		{"bad_extension", []string{"meshanvilforge", "-o", filepath.Join(dir, "anvil.obj")}},
-		{"bad_style", []string{"meshanvilforge", "-o", goodOut, "-style", "elven"}},
-		{"width_too_small", []string{"meshanvilforge", "-o", goodOut, "-width", "0.05"}},
-		{"depth_too_large", []string{"meshanvilforge", "-o", goodOut, "-depth", "99"}},
-		{"height_negative", []string{"meshanvilforge", "-o", goodOut, "-height", "-1"}},
-		{"positional_arg", []string{"meshanvilforge", "-o", goodOut, "extra"}},
+		{"missing_output", []string{"gen", "mesh", "anvilforge"}},
+		{"bad_extension", []string{"gen", "mesh", "anvilforge", "-o", filepath.Join(dir, "anvil.obj")}},
+		{"bad_style", []string{"gen", "mesh", "anvilforge", "-o", goodOut, "-style", "elven"}},
+		{"width_too_small", []string{"gen", "mesh", "anvilforge", "-o", goodOut, "-width", "0.05"}},
+		{"depth_too_large", []string{"gen", "mesh", "anvilforge", "-o", goodOut, "-depth", "99"}},
+		{"height_negative", []string{"gen", "mesh", "anvilforge", "-o", goodOut, "-height", "-1"}},
+		{"positional_arg", []string{"gen", "mesh", "anvilforge", "-o", goodOut, "extra"}},
 	}
 
 	for _, tc := range cases {

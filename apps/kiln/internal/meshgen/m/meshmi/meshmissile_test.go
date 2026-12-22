@@ -32,7 +32,7 @@ func TestMeshMissileAllPresets(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshmissile",
+				"gen", "mesh", "missile",
 				"-preset", tc.name,
 				"-json",
 				"-out", outPath,
@@ -45,7 +45,7 @@ func TestMeshMissileAllPresets(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshmissile" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected result header: %+v", doc)
 			}
 			if doc.Preset != tc.name || doc.Finish != tc.defaultFinish {
@@ -216,7 +216,7 @@ func TestMeshMissileDeterminismAndPlainOutput(t *testing.T) {
 	for _, outPath := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshmissile",
+			"gen", "mesh", "missile",
 			"-preset", "scifi",
 			"-fins", "6",
 			"-scale", "1.25",
@@ -252,14 +252,14 @@ func TestMeshMissileCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshmissile"},
-		{"meshmissile", "extra.glb", "-out", outPath},
-		{"meshmissile", "-preset", "unknown", "-out", outPath},
-		{"meshmissile", "-scale", "0", "-out", outPath},
-		{"meshmissile", "-scale", "-1.5", "-out", outPath},
-		{"meshmissile", "-fins", "3", "-out", outPath},
-		{"meshmissile", "-fins", "5", "-out", outPath},
-		{"meshmissile", "-finish", "neon", "-out", outPath},
+		{"gen", "mesh", "missile"},
+		{"gen", "mesh", "missile", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "missile", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "missile", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "missile", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "missile", "-fins", "3", "-out", outPath},
+		{"gen", "mesh", "missile", "-fins", "5", "-out", outPath},
+		{"gen", "mesh", "missile", "-finish", "neon", "-out", outPath},
 	}
 
 	for _, args := range cases {

@@ -21,7 +21,7 @@ func TestTexCheckPlateCLIAllStylesAndMaps(t *testing.T) {
 			prefix := filepath.Join(dir, "plate_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texcheckplate",
+				"gen", "tex", "checkplate",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -54,7 +54,7 @@ func TestTexCheckPlateCLIAllStylesAndMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texcheckplate" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Style != style || doc.Size != 64 || doc.Repeat != 4 || doc.Seed != 101 {
@@ -153,7 +153,7 @@ func TestTexCheckPlateDeterminismAndSeedVariation(t *testing.T) {
 	runOnce := func(outDir string, seed string) tchkpPaths {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"texcheckplate",
+			"gen", "tex", "checkplate",
 			"-out", outDir + string(os.PathSeparator),
 			"-style", "diamond",
 			"-size", "64",
@@ -244,7 +244,7 @@ func TestTexCheckPlateTintWearAndOutputModes(t *testing.T) {
 	pngPrefix := filepath.Join(dir, "catwalk.png")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texcheckplate",
+		"gen", "tex", "checkplate",
 		"-out", pngPrefix,
 		"-style", "fivebar",
 		"-size", "32",
@@ -268,17 +268,17 @@ func TestTexCheckPlateTintWearAndOutputModes(t *testing.T) {
 func TestTexCheckPlateCLIValidationErrors(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "plate")
 	cases := [][]string{
-		{"texcheckplate"},
-		{"texcheckplate", "-out", out, "extra-arg"},
-		{"texcheckplate", "-out", out, "-style", "unknown"},
-		{"texcheckplate", "-out", out, "-size", "8"},
-		{"texcheckplate", "-out", out, "-size", "8192"},
-		{"texcheckplate", "-out", out, "-repeat", "0"},
-		{"texcheckplate", "-out", out, "-repeat", "128"},
-		{"texcheckplate", "-out", out, "-wear", "-0.1"},
-		{"texcheckplate", "-out", out, "-wear", "1.5"},
-		{"texcheckplate", "-out", out, "-tint", "not-a-color"},
-		{"texcheckplate", "-out", out, "-tint", "#ZZZZZZ"},
+		{"gen", "tex", "checkplate"},
+		{"gen", "tex", "checkplate", "-out", out, "extra-arg"},
+		{"gen", "tex", "checkplate", "-out", out, "-style", "unknown"},
+		{"gen", "tex", "checkplate", "-out", out, "-size", "8"},
+		{"gen", "tex", "checkplate", "-out", out, "-size", "8192"},
+		{"gen", "tex", "checkplate", "-out", out, "-repeat", "0"},
+		{"gen", "tex", "checkplate", "-out", out, "-repeat", "128"},
+		{"gen", "tex", "checkplate", "-out", out, "-wear", "-0.1"},
+		{"gen", "tex", "checkplate", "-out", out, "-wear", "1.5"},
+		{"gen", "tex", "checkplate", "-out", out, "-tint", "not-a-color"},
+		{"gen", "tex", "checkplate", "-out", out, "-tint", "#ZZZZZZ"},
 	}
 
 	for _, args := range cases {

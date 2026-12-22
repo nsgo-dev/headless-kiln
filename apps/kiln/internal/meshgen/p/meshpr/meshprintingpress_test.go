@@ -21,7 +21,7 @@ func TestMeshPrintingPressAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshprintingpress",
+				"gen", "mesh", "printingpress",
 				"-style", style,
 				"-width", "1.50",
 				"-depth", "1.90",
@@ -39,7 +39,7 @@ func TestMeshPrintingPressAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json (%s): %v\n%s", style, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshprintingpress" || doc.Output != outPath || doc.Style != style {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Style != style {
 				t.Fatalf("unexpected doc (%s): %+v", style, doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 6 {
@@ -207,7 +207,7 @@ func TestMeshPrintingPressDeterminism(t *testing.T) {
 	outPlain := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshprintingpress",
+		"gen", "mesh", "printingpress",
 		"-style", "rotary",
 		"-sheets", "6",
 		"-o", outPlain,
@@ -224,16 +224,16 @@ func TestMeshPrintingPressCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshprintingpress"},
-		{"meshprintingpress", "extra.glb", "-o", outPath},
-		{"meshprintingpress", "-style", "linotype", "-o", outPath},
-		{"meshprintingpress", "-width", "0", "-o", outPath},
-		{"meshprintingpress", "-depth", "-1", "-o", outPath},
-		{"meshprintingpress", "-height", "0", "-o", outPath},
-		{"meshprintingpress", "-press", "-0.1", "-o", outPath},
-		{"meshprintingpress", "-press", "1.1", "-o", outPath},
-		{"meshprintingpress", "-sheets", "-1", "-o", outPath},
-		{"meshprintingpress", "-sheets", "65", "-o", outPath},
+		{"gen", "mesh", "printingpress"},
+		{"gen", "mesh", "printingpress", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "printingpress", "-style", "linotype", "-o", outPath},
+		{"gen", "mesh", "printingpress", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "printingpress", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "printingpress", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "printingpress", "-press", "-0.1", "-o", outPath},
+		{"gen", "mesh", "printingpress", "-press", "1.1", "-o", outPath},
+		{"gen", "mesh", "printingpress", "-sheets", "-1", "-o", outPath},
+		{"gen", "mesh", "printingpress", "-sheets", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {

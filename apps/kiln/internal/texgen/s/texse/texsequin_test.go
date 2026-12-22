@@ -61,7 +61,7 @@ func TestTexSequinCLIJSONAndAllStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "sq_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texsequin",
+				"gen", "tex", "sequin",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -97,7 +97,7 @@ func TestTexSequinCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texsequin" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Size != 64 || doc.Style != style || doc.Repeat != 6 || doc.Seed != 101 {
@@ -268,7 +268,7 @@ func TestTexSequinOutputPathModesAndTextOutput(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texsequin",
+		"gen", "tex", "sequin",
 		"-out", outDir,
 		"-style", "diamond",
 		"-size", "32",
@@ -293,7 +293,7 @@ func TestTexSequinOutputPathModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texsequin",
+		"gen", "tex", "sequin",
 		"-out", pngPath,
 		"-size", "32",
 		"-repeat", "4",
@@ -315,17 +315,17 @@ func TestTexSequinCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"texsequin", "-json"}, ExitUsage},
-		{"positional-arg", []string{"texsequin", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"texsequin", "-out", out, "-style", "hex", "-json"}, ExitUsage},
-		{"bad-tint", []string{"texsequin", "-out", out, "-tint", "magenta", "-json"}, ExitUsage},
-		{"bad-hex-tint", []string{"texsequin", "-out", out, "-tint", "#zzzzzz", "-json"}, ExitUsage},
-		{"small-size", []string{"texsequin", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"texsequin", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"small-repeat", []string{"texsequin", "-out", out, "-repeat", "1", "-json"}, ExitUsage},
-		{"large-repeat", []string{"texsequin", "-out", out, "-repeat", "128", "-json"}, ExitUsage},
-		{"negative-wear", []string{"texsequin", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"texsequin", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "sequin", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "sequin", "-out", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "sequin", "-out", out, "-style", "hex", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "sequin", "-out", out, "-tint", "magenta", "-json"}, ExitUsage},
+		{"bad-hex-tint", []string{"gen", "tex", "sequin", "-out", out, "-tint", "#zzzzzz", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "sequin", "-out", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "sequin", "-out", out, "-size", "8192", "-json"}, ExitUsage},
+		{"small-repeat", []string{"gen", "tex", "sequin", "-out", out, "-repeat", "1", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "sequin", "-out", out, "-repeat", "128", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "sequin", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "sequin", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -343,7 +343,7 @@ func TestTexSequinCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texsequin" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

@@ -31,7 +31,7 @@ func TestMeshOctagonRingAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshoctagonring",
+				"gen", "mesh", "octagonring",
 				"-style", tc.name,
 				"-seed", "7",
 				"-json",
@@ -45,7 +45,7 @@ func TestMeshOctagonRingAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshoctagonring" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < tc.minMats {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -248,14 +248,14 @@ func TestMeshOctagonRingUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{name: "missing_out", args: []string{"meshoctagonring"}},
-		{name: "bad_style", args: []string{"meshoctagonring", "-o", outPath, "-style", "boxing"}},
-		{name: "bad_open_neg", args: []string{"meshoctagonring", "-o", outPath, "-open", "-0.1"}},
-		{name: "bad_open_high", args: []string{"meshoctagonring", "-o", outPath, "-open", "1.2"}},
-		{name: "bad_width_zero", args: []string{"meshoctagonring", "-o", outPath, "-width", "0"}},
-		{name: "bad_depth_neg", args: []string{"meshoctagonring", "-o", outPath, "-depth", "-2"}},
-		{name: "bad_height_high", args: []string{"meshoctagonring", "-o", outPath, "-height", "120"}},
-		{name: "extra_arg", args: []string{"meshoctagonring", "-o", outPath, "extra"}},
+		{name: "missing_out", args: []string{"gen", "mesh", "octagonring"}},
+		{name: "bad_style", args: []string{"gen", "mesh", "octagonring", "-o", outPath, "-style", "boxing"}},
+		{name: "bad_open_neg", args: []string{"gen", "mesh", "octagonring", "-o", outPath, "-open", "-0.1"}},
+		{name: "bad_open_high", args: []string{"gen", "mesh", "octagonring", "-o", outPath, "-open", "1.2"}},
+		{name: "bad_width_zero", args: []string{"gen", "mesh", "octagonring", "-o", outPath, "-width", "0"}},
+		{name: "bad_depth_neg", args: []string{"gen", "mesh", "octagonring", "-o", outPath, "-depth", "-2"}},
+		{name: "bad_height_high", args: []string{"gen", "mesh", "octagonring", "-o", outPath, "-height", "120"}},
+		{name: "extra_arg", args: []string{"gen", "mesh", "octagonring", "-o", outPath, "extra"}},
 	}
 
 	for _, tc := range cases {
@@ -270,7 +270,7 @@ func TestMeshOctagonRingUsageErrors(t *testing.T) {
 
 	// Non-JSON text output check.
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"meshoctagonring", "-o", outPath, "-style", "mma", "-open", "0.25"}, nil, &stdout, &stderr)
+	code := Run([]string{"gen", "mesh", "octagonring", "-o", outPath, "-style", "mma", "-open", "0.25"}, nil, &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("text output exit %d, stderr=%s", code, stderr.String())
 	}

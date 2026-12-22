@@ -22,7 +22,7 @@ func TestMeshGrandfatherClockAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshgrandfatherclock",
+				"gen", "mesh", "grandfatherclock",
 				"-style", style,
 				"-seed", "42",
 				"-json",
@@ -36,7 +36,7 @@ func TestMeshGrandfatherClockAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshgrandfatherclock" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected result header: %+v", doc)
 			}
 			if doc.Style != style {
@@ -185,7 +185,7 @@ func TestMeshGrandfatherClockTimeSwingAndLit(t *testing.T) {
 	outPath := filepath.Join(dir, "custom.glb")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshgrandfatherclock",
+		"gen", "mesh", "grandfatherclock",
 		"-style", "colonial",
 		"-width", "0.80",
 		"-depth", "0.45",
@@ -261,15 +261,15 @@ func TestMeshGrandfatherClockValidation(t *testing.T) {
 		name string
 		args []string
 	}{
-		{name: "missing_o", args: []string{"meshgrandfatherclock"}},
-		{name: "positional_arg", args: []string{"meshgrandfatherclock", "-o", validOut, "extra"}},
-		{name: "bad_style", args: []string{"meshgrandfatherclock", "-o", validOut, "-style", "baroque"}},
-		{name: "width_too_small", args: []string{"meshgrandfatherclock", "-o", validOut, "-width", "0.05"}},
-		{name: "depth_too_large", args: []string{"meshgrandfatherclock", "-o", validOut, "-depth", "5.0"}},
-		{name: "height_too_small", args: []string{"meshgrandfatherclock", "-o", validOut, "-height", "0.2"}},
-		{name: "hour_out_of_range", args: []string{"meshgrandfatherclock", "-o", validOut, "-hour", "13"}},
-		{name: "minute_negative", args: []string{"meshgrandfatherclock", "-o", validOut, "-minute", "-1"}},
-		{name: "swing_out_of_range", args: []string{"meshgrandfatherclock", "-o", validOut, "-swing", "1.5"}},
+		{name: "missing_o", args: []string{"gen", "mesh", "grandfatherclock"}},
+		{name: "positional_arg", args: []string{"gen", "mesh", "grandfatherclock", "-o", validOut, "extra"}},
+		{name: "bad_style", args: []string{"gen", "mesh", "grandfatherclock", "-o", validOut, "-style", "baroque"}},
+		{name: "width_too_small", args: []string{"gen", "mesh", "grandfatherclock", "-o", validOut, "-width", "0.05"}},
+		{name: "depth_too_large", args: []string{"gen", "mesh", "grandfatherclock", "-o", validOut, "-depth", "5.0"}},
+		{name: "height_too_small", args: []string{"gen", "mesh", "grandfatherclock", "-o", validOut, "-height", "0.2"}},
+		{name: "hour_out_of_range", args: []string{"gen", "mesh", "grandfatherclock", "-o", validOut, "-hour", "13"}},
+		{name: "minute_negative", args: []string{"gen", "mesh", "grandfatherclock", "-o", validOut, "-minute", "-1"}},
+		{name: "swing_out_of_range", args: []string{"gen", "mesh", "grandfatherclock", "-o", validOut, "-swing", "1.5"}},
 	}
 
 	for _, tc := range cases {

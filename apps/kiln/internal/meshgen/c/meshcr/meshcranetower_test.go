@@ -28,7 +28,7 @@ func TestMeshCraneTowerStylesAndValidity(t *testing.T) {
 			out := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshcranetower",
+				"gen", "mesh", "cranetower",
 				"-style", tc.name,
 				"-yaw", "25",
 				"-trolley", "0.6",
@@ -46,7 +46,7 @@ func TestMeshCraneTowerStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshcranetower" || doc.Output != out || doc.Style != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != out || doc.Style != tc.name {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if !doc.Lit || !doc.HasEmissive {
@@ -135,7 +135,7 @@ func TestMeshCraneTowerDeterminismAndVariations(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshcranetower",
+			"gen", "mesh", "cranetower",
 			"-style", "hammerhead",
 			"-height", "44",
 			"-jib", "48",
@@ -230,20 +230,20 @@ func TestMeshCraneTowerUsageErrors(t *testing.T) {
 	out := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcranetower"},
-		{"meshcranetower", "extra.glb", "-out", out},
-		{"meshcranetower", "-style", "unknown", "-out", out},
-		{"meshcranetower", "-material", "neon", "-out", out},
-		{"meshcranetower", "-height", "4", "-out", out},
-		{"meshcranetower", "-height", "200", "-out", out},
-		{"meshcranetower", "-jib", "5", "-out", out},
-		{"meshcranetower", "-jib", "150", "-out", out},
-		{"meshcranetower", "-width", "0.5", "-out", out},
-		{"meshcranetower", "-width", "80", "-out", out},
-		{"meshcranetower", "-yaw", "-200", "-out", out},
-		{"meshcranetower", "-yaw", "200", "-out", out},
-		{"meshcranetower", "-trolley", "-0.1", "-out", out},
-		{"meshcranetower", "-trolley", "1.2", "-out", out},
+		{"gen", "mesh", "cranetower"},
+		{"gen", "mesh", "cranetower", "extra.glb", "-out", out},
+		{"gen", "mesh", "cranetower", "-style", "unknown", "-out", out},
+		{"gen", "mesh", "cranetower", "-material", "neon", "-out", out},
+		{"gen", "mesh", "cranetower", "-height", "4", "-out", out},
+		{"gen", "mesh", "cranetower", "-height", "200", "-out", out},
+		{"gen", "mesh", "cranetower", "-jib", "5", "-out", out},
+		{"gen", "mesh", "cranetower", "-jib", "150", "-out", out},
+		{"gen", "mesh", "cranetower", "-width", "0.5", "-out", out},
+		{"gen", "mesh", "cranetower", "-width", "80", "-out", out},
+		{"gen", "mesh", "cranetower", "-yaw", "-200", "-out", out},
+		{"gen", "mesh", "cranetower", "-yaw", "200", "-out", out},
+		{"gen", "mesh", "cranetower", "-trolley", "-0.1", "-out", out},
+		{"gen", "mesh", "cranetower", "-trolley", "1.2", "-out", out},
 	}
 
 	for _, args := range cases {

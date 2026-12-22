@@ -31,7 +31,7 @@ func TestMeshRootCellarAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshrootcellar",
+				"gen", "mesh", "rootcellar",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -45,7 +45,7 @@ func TestMeshRootCellarAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshrootcellar" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Lantern || !doc.Props || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -110,11 +110,11 @@ func TestMeshRootCellarOpenDoorArticulation(t *testing.T) {
 			openPath := filepath.Join(dir, style+"_open.glb")
 
 			var out1, err1 bytes.Buffer
-			if code := Run([]string{"meshrootcellar", "-style", style, "-open", "0", "-o", closedPath}, nil, &out1, &err1); code != ExitOK {
+			if code := Run([]string{"gen", "mesh", "rootcellar", "-style", style, "-open", "0", "-o", closedPath}, nil, &out1, &err1); code != ExitOK {
 				t.Fatalf("closed %s failed: %s", style, err1.String())
 			}
 			var out2, err2 bytes.Buffer
-			if code := Run([]string{"meshrootcellar", "-style", style, "-open", "0.85", "-json", "-o", openPath}, nil, &out2, &err2); code != ExitOK {
+			if code := Run([]string{"gen", "mesh", "rootcellar", "-style", style, "-open", "0.85", "-json", "-o", openPath}, nil, &out2, &err2); code != ExitOK {
 				t.Fatalf("open %s failed: %s", style, err2.String())
 			}
 
@@ -167,12 +167,12 @@ func TestMeshRootCellarDimensionsTogglesAndDeterminism(t *testing.T) {
 	p1 := filepath.Join(dir, "det1.glb")
 	p2 := filepath.Join(dir, "det2.glb")
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshrootcellar", "-style", "mound", "-seed", "99", "-open", "0.4", "-o", p1}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "rootcellar", "-style", "mound", "-seed", "99", "-open", "0.4", "-o", p1}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("det1 failed: %s", stderr.String())
 	}
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"meshrootcellar", "-style", "mound", "-seed", "99", "-open", "0.4", "-o", p2}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "rootcellar", "-style", "mound", "-seed", "99", "-open", "0.4", "-o", p2}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("det2 failed: %s", stderr.String())
 	}
 	b1, err := os.ReadFile(p1)
@@ -192,7 +192,7 @@ func TestMeshRootCellarDimensionsTogglesAndDeterminism(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code := Run([]string{
-		"meshrootcellar",
+		"gen", "mesh", "rootcellar",
 		"-style", "vault",
 		"-width", "5.0",
 		"-depth", "6.0",
@@ -228,13 +228,13 @@ func TestMeshRootCellarValidationErrors(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"missing_out", []string{"meshrootcellar"}, "needs -o"},
-		{"bad_ext", []string{"meshrootcellar", "-o", filepath.Join(dir, "out.obj")}, ".glb"},
-		{"bad_style", []string{"meshrootcellar", "-style", "bunker", "-o", validOut}, "-style"},
-		{"bad_open_neg", []string{"meshrootcellar", "-open", "-0.1", "-o", validOut}, "-open"},
-		{"bad_open_high", []string{"meshrootcellar", "-open", "1.5", "-o", validOut}, "-open"},
-		{"bad_width", []string{"meshrootcellar", "-width", "-2", "-o", validOut}, "-width"},
-		{"extra_arg", []string{"meshrootcellar", "-o", validOut, "extra"}, "no positional arguments"},
+		{"missing_out", []string{"gen", "mesh", "rootcellar"}, "needs -o"},
+		{"bad_ext", []string{"gen", "mesh", "rootcellar", "-o", filepath.Join(dir, "out.obj")}, ".glb"},
+		{"bad_style", []string{"gen", "mesh", "rootcellar", "-style", "bunker", "-o", validOut}, "-style"},
+		{"bad_open_neg", []string{"gen", "mesh", "rootcellar", "-open", "-0.1", "-o", validOut}, "-open"},
+		{"bad_open_high", []string{"gen", "mesh", "rootcellar", "-open", "1.5", "-o", validOut}, "-open"},
+		{"bad_width", []string{"gen", "mesh", "rootcellar", "-width", "-2", "-o", validOut}, "-width"},
+		{"extra_arg", []string{"gen", "mesh", "rootcellar", "-o", validOut, "extra"}, "no positional arguments"},
 	}
 
 	for _, tc := range cases {

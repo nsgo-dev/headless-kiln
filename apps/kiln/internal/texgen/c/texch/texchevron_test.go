@@ -19,7 +19,7 @@ func TestTexChevronCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texchevron",
+		"gen", "tex", "chevron",
 		"-width", "96",
 		"-height", "96",
 		"-preset", "parquet",
@@ -44,7 +44,7 @@ func TestTexChevronCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texchevron" ||
+	if !doc.OK || doc.Command != "gen" ||
 		doc.Preset != "parquet" || doc.Mode != "albedo" ||
 		doc.Width != 96 || doc.Height != 96 || doc.Cols != 4 || doc.Rows != 8 ||
 		doc.Angle != 45 || doc.Seed != 7 {
@@ -70,7 +70,7 @@ func TestTexChevronCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texchevron",
+		"gen", "tex", "chevron",
 		"-width", "64",
 		"-height", "64",
 		"-preset", "scifi",
@@ -100,24 +100,24 @@ func TestTexChevronCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texchevron"},
-		{"texchevron", "extra-arg", "-o", outPath},
-		{"texchevron", "-preset", "unknown", "-o", outPath},
-		{"texchevron", "-mode", "unknown", "-o", outPath},
-		{"texchevron", "-width", "8", "-o", outPath},
-		{"texchevron", "-width", "8192", "-o", outPath},
-		{"texchevron", "-height", "8", "-o", outPath},
-		{"texchevron", "-height", "8192", "-o", outPath},
-		{"texchevron", "-cols", "0", "-o", outPath},
-		{"texchevron", "-cols", "64", "-o", outPath},
-		{"texchevron", "-rows", "0", "-o", outPath},
-		{"texchevron", "-rows", "128", "-o", outPath},
-		{"texchevron", "-angle", "5", "-o", outPath},
-		{"texchevron", "-angle", "85", "-o", outPath},
-		{"texchevron", "-bevel-width", "-0.1", "-o", outPath},
-		{"texchevron", "-bevel-width", "0.5", "-o", outPath},
-		{"texchevron", "-wear", "-0.1", "-o", outPath},
-		{"texchevron", "-wear", "1.5", "-o", outPath},
+		{"gen", "tex", "chevron"},
+		{"gen", "tex", "chevron", "extra-arg", "-o", outPath},
+		{"gen", "tex", "chevron", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "chevron", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "chevron", "-width", "8", "-o", outPath},
+		{"gen", "tex", "chevron", "-width", "8192", "-o", outPath},
+		{"gen", "tex", "chevron", "-height", "8", "-o", outPath},
+		{"gen", "tex", "chevron", "-height", "8192", "-o", outPath},
+		{"gen", "tex", "chevron", "-cols", "0", "-o", outPath},
+		{"gen", "tex", "chevron", "-cols", "64", "-o", outPath},
+		{"gen", "tex", "chevron", "-rows", "0", "-o", outPath},
+		{"gen", "tex", "chevron", "-rows", "128", "-o", outPath},
+		{"gen", "tex", "chevron", "-angle", "5", "-o", outPath},
+		{"gen", "tex", "chevron", "-angle", "85", "-o", outPath},
+		{"gen", "tex", "chevron", "-bevel-width", "-0.1", "-o", outPath},
+		{"gen", "tex", "chevron", "-bevel-width", "0.5", "-o", outPath},
+		{"gen", "tex", "chevron", "-wear", "-0.1", "-o", outPath},
+		{"gen", "tex", "chevron", "-wear", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

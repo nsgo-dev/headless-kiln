@@ -32,7 +32,7 @@ func TestMeshJetSkiBoatAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshjetskiboat",
+				"gen", "mesh", "jetskiboat",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -46,7 +46,7 @@ func TestMeshJetSkiBoatAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshjetskiboat" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Lit || doc.Seed != 42 || doc.Steer != 0 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -208,7 +208,7 @@ func TestMeshJetSkiBoatSteerLitCustomDimsAndDeterminism(t *testing.T) {
 	for _, item := range runs {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshjetskiboat",
+			"gen", "mesh", "jetskiboat",
 			"-style", "touring",
 			"-seed", item.seed,
 			"-steer", item.steer,
@@ -252,17 +252,17 @@ func TestMeshJetSkiBoatUsageErrors(t *testing.T) {
 	out := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshjetskiboat"},
-		{"meshjetskiboat", "-o", out, "extra"},
-		{"meshjetskiboat", "-o", out, "-style", "unknown"},
-		{"meshjetskiboat", "-o", out, "-width", "0.2"},
-		{"meshjetskiboat", "-o", out, "-width", "5.0"},
-		{"meshjetskiboat", "-o", out, "-depth", "1.0"},
-		{"meshjetskiboat", "-o", out, "-depth", "9.0"},
-		{"meshjetskiboat", "-o", out, "-height", "0.2"},
-		{"meshjetskiboat", "-o", out, "-height", "4.0"},
-		{"meshjetskiboat", "-o", out, "-steer", "-26"},
-		{"meshjetskiboat", "-o", out, "-steer", "26"},
+		{"gen", "mesh", "jetskiboat"},
+		{"gen", "mesh", "jetskiboat", "-o", out, "extra"},
+		{"gen", "mesh", "jetskiboat", "-o", out, "-style", "unknown"},
+		{"gen", "mesh", "jetskiboat", "-o", out, "-width", "0.2"},
+		{"gen", "mesh", "jetskiboat", "-o", out, "-width", "5.0"},
+		{"gen", "mesh", "jetskiboat", "-o", out, "-depth", "1.0"},
+		{"gen", "mesh", "jetskiboat", "-o", out, "-depth", "9.0"},
+		{"gen", "mesh", "jetskiboat", "-o", out, "-height", "0.2"},
+		{"gen", "mesh", "jetskiboat", "-o", out, "-height", "4.0"},
+		{"gen", "mesh", "jetskiboat", "-o", out, "-steer", "-26"},
+		{"gen", "mesh", "jetskiboat", "-o", out, "-steer", "26"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer

@@ -16,7 +16,7 @@ func TestTexMudCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texmud",
+		"gen", "tex", "mud",
 		"-width", "128",
 		"-height", "96",
 		"-mode", "tire-ruts",
@@ -35,7 +35,7 @@ func TestTexMudCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texmud" || doc.Mode != "tire-ruts" || doc.Preset != "trench-dark" ||
+	if !doc.OK || doc.Command != "gen" || doc.Mode != "tire-ruts" || doc.Preset != "trench-dark" ||
 		doc.Width != 128 || doc.Height != 96 || doc.Scale != 6 || doc.HeightMap || doc.RoughnessMap {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -62,7 +62,7 @@ func TestTexMudCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texmud",
+		"gen", "tex", "mud",
 		"-width", "64",
 		"-height", "64",
 		"-mode", "red-clay",
@@ -94,7 +94,7 @@ func TestTexMudCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texmud",
+		"gen", "tex", "mud",
 		"-width", "64",
 		"-height", "64",
 		"-mode", "forest-soil",
@@ -117,20 +117,20 @@ func TestTexMudCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	usageCases := [][]string{
-		{"texmud"},
-		{"texmud", "extra-arg", "-o", outPath},
-		{"texmud", "-mode", "unknown", "-o", outPath},
-		{"texmud", "-preset", "unknown", "-o", outPath},
-		{"texmud", "-width", "16", "-o", outPath},
-		{"texmud", "-width", "5000", "-o", outPath},
-		{"texmud", "-height", "16", "-o", outPath},
-		{"texmud", "-scale", "1", "-o", outPath},
-		{"texmud", "-scale", "64", "-o", outPath},
-		{"texmud", "-wetness", "-0.1", "-o", outPath},
-		{"texmud", "-wetness", "1.5", "-o", outPath},
-		{"texmud", "-pebbles", "-0.1", "-o", outPath},
-		{"texmud", "-pebbles", "1.5", "-o", outPath},
-		{"texmud", "-heightmap", "-roughness-map", "-o", outPath},
+		{"gen", "tex", "mud"},
+		{"gen", "tex", "mud", "extra-arg", "-o", outPath},
+		{"gen", "tex", "mud", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "mud", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "mud", "-width", "16", "-o", outPath},
+		{"gen", "tex", "mud", "-width", "5000", "-o", outPath},
+		{"gen", "tex", "mud", "-height", "16", "-o", outPath},
+		{"gen", "tex", "mud", "-scale", "1", "-o", outPath},
+		{"gen", "tex", "mud", "-scale", "64", "-o", outPath},
+		{"gen", "tex", "mud", "-wetness", "-0.1", "-o", outPath},
+		{"gen", "tex", "mud", "-wetness", "1.5", "-o", outPath},
+		{"gen", "tex", "mud", "-pebbles", "-0.1", "-o", outPath},
+		{"gen", "tex", "mud", "-pebbles", "1.5", "-o", outPath},
+		{"gen", "tex", "mud", "-heightmap", "-roughness-map", "-o", outPath},
 	}
 
 	for _, args := range usageCases {
@@ -142,14 +142,14 @@ func TestTexMudCLIUsageErrors(t *testing.T) {
 
 	// Usage error with -json still emits one valid JSON failure envelope.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texmud", "-heightmap", "-roughness-map", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
+	if code := Run([]string{"gen", "tex", "mud", "-heightmap", "-roughness-map", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("mutually exclusive flags with -json exit %d, want ExitUsage (%d); stderr=%s", code, ExitUsage, stderr.String())
 	}
 	var failDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {
 		t.Fatalf("unmarshal failure json: %v\n%s", err, stdout.String())
 	}
-	if failDoc.OK || failDoc.Command != "texmud" || failDoc.Error == "" {
+	if failDoc.OK || failDoc.Command != "gen" || failDoc.Error == "" {
 		t.Fatalf("unexpected failure json: %+v", failDoc)
 	}
 }

@@ -41,7 +41,7 @@ func TestMeshRoverAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshrover",
+				"gen", "mesh", "rover",
 				"-o", outPath,
 				"-style", tc.name,
 				"-width", "2.4",
@@ -59,7 +59,7 @@ func TestMeshRoverAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshrover" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != tc.name || doc.Segments != 16 || doc.Seed != 42 {
@@ -155,7 +155,7 @@ func TestMeshRoverDeterminismAndPlainOutput(t *testing.T) {
 	outB := filepath.Join(dir, "mining_b.glb")
 
 	var stdoutA, stderrA bytes.Buffer
-	if code := Run([]string{"meshrover", "-o", outA, "-style", "mining", "-seed", "99"}, nil, &stdoutA, &stderrA); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "rover", "-o", outA, "-style", "mining", "-seed", "99"}, nil, &stdoutA, &stderrA); code != ExitOK {
 		t.Fatalf("run A failed: code=%d stderr=%s", code, stderrA.String())
 	}
 	if !strings.Contains(stdoutA.String(), outA) || !strings.Contains(stdoutA.String(), "style=mining") {
@@ -163,7 +163,7 @@ func TestMeshRoverDeterminismAndPlainOutput(t *testing.T) {
 	}
 
 	var stdoutB, stderrB bytes.Buffer
-	if code := Run([]string{"meshrover", "-o", outB, "-style", "mining", "-seed", "99"}, nil, &stdoutB, &stderrB); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "rover", "-o", outB, "-style", "mining", "-seed", "99"}, nil, &stdoutB, &stderrB); code != ExitOK {
 		t.Fatalf("run B failed: code=%d stderr=%s", code, stderrB.String())
 	}
 
@@ -185,15 +185,15 @@ func TestMeshRoverCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshrover"},
-		{"meshrover", "extra.glb", "-o", outPath},
-		{"meshrover", "-style", "unknown", "-o", outPath},
-		{"meshrover", "-width", "0", "-o", outPath},
-		{"meshrover", "-width", "-1", "-o", outPath},
-		{"meshrover", "-depth", "0", "-o", outPath},
-		{"meshrover", "-height", "-2", "-o", outPath},
-		{"meshrover", "-segments", "7", "-o", outPath},
-		{"meshrover", "-segments", "49", "-o", outPath},
+		{"gen", "mesh", "rover"},
+		{"gen", "mesh", "rover", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "rover", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "rover", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "rover", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "rover", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "rover", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "rover", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "rover", "-segments", "49", "-o", outPath},
 	}
 
 	for _, args := range cases {

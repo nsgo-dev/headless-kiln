@@ -29,7 +29,7 @@ func TestMeshHalfTrackAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshhalftrack",
+				"gen", "mesh", "halftrack",
 				"-style", tc.name,
 				"-turret", "25",
 				"-seed", "42",
@@ -44,7 +44,7 @@ func TestMeshHalfTrackAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshhalftrack" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Turret != 25 || !doc.Lit || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -127,7 +127,7 @@ func TestMeshHalfTrackDeterminismAndSeedVariation(t *testing.T) {
 	run := func(out string, seed string) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshhalftrack", "-style", "transport", "-seed", seed, "-o", out,
+			"gen", "mesh", "halftrack", "-style", "transport", "-seed", seed, "-o", out,
 		}, nil, &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("run seed=%s exit %d: %s", seed, code, stderr.String())
@@ -221,14 +221,14 @@ func TestMeshHalfTrackUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing output", []string{"meshhalftrack"}},
-		{"positional arg", []string{"meshhalftrack", "-o", out, "extra"}},
-		{"invalid style", []string{"meshhalftrack", "-style", "hovertank", "-o", out}},
-		{"width too small", []string{"meshhalftrack", "-width", "0.2", "-o", out}},
-		{"depth too large", []string{"meshhalftrack", "-depth", "25", "-o", out}},
-		{"height too small", []string{"meshhalftrack", "-height", "0.5", "-o", out}},
-		{"turret below min", []string{"meshhalftrack", "-turret", "-200", "-o", out}},
-		{"turret above max", []string{"meshhalftrack", "-turret", "200", "-o", out}},
+		{"missing output", []string{"gen", "mesh", "halftrack"}},
+		{"positional arg", []string{"gen", "mesh", "halftrack", "-o", out, "extra"}},
+		{"invalid style", []string{"gen", "mesh", "halftrack", "-style", "hovertank", "-o", out}},
+		{"width too small", []string{"gen", "mesh", "halftrack", "-width", "0.2", "-o", out}},
+		{"depth too large", []string{"gen", "mesh", "halftrack", "-depth", "25", "-o", out}},
+		{"height too small", []string{"gen", "mesh", "halftrack", "-height", "0.5", "-o", out}},
+		{"turret below min", []string{"gen", "mesh", "halftrack", "-turret", "-200", "-o", out}},
+		{"turret above max", []string{"gen", "mesh", "halftrack", "-turret", "200", "-o", out}},
 	}
 
 	for _, tc := range cases {

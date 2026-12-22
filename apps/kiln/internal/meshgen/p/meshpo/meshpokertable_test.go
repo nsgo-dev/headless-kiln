@@ -253,7 +253,7 @@ func TestMeshPokerTableCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshpokertable",
+		"gen", "mesh", "pokertable",
 		"-style", "vip",
 		"-width", "2.80",
 		"-depth", "1.40",
@@ -271,7 +271,7 @@ func TestMeshPokerTableCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshpokertable" || doc.Output != outVIP ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outVIP ||
 		doc.Style != "vip" || !doc.Chips || !doc.Lit || !doc.HasEmissive ||
 		doc.Submeshes < 9 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected json doc: %+v", doc)
@@ -294,7 +294,7 @@ func TestMeshPokerTableCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshpokertable",
+		"gen", "mesh", "pokertable",
 		"-style", "casino",
 		"-chips=false",
 		"-lit=false",
@@ -315,13 +315,13 @@ func TestMeshPokerTableCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshpokertable"},
-		{"meshpokertable", "extra.glb", "-o", outPath},
-		{"meshpokertable", "-style", "unknown", "-o", outPath},
-		{"meshpokertable", "-width", "-1", "-o", outPath},
-		{"meshpokertable", "-width", "0.10", "-o", outPath},
-		{"meshpokertable", "-depth", "9.99", "-o", outPath},
-		{"meshpokertable", "-height", "0.10", "-o", outPath},
+		{"gen", "mesh", "pokertable"},
+		{"gen", "mesh", "pokertable", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "pokertable", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "pokertable", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "pokertable", "-width", "0.10", "-o", outPath},
+		{"gen", "mesh", "pokertable", "-depth", "9.99", "-o", outPath},
+		{"gen", "mesh", "pokertable", "-height", "0.10", "-o", outPath},
 	}
 
 	for _, args := range cases {

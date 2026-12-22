@@ -22,7 +22,7 @@ func TestTexFabricVelvetCLIAllStylesAndMaps(t *testing.T) {
 			outDir := filepath.Join(dir, "velvet_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texfabricvelvet",
+				"gen", "tex", "fabricvelvet",
 				"-out", outDir,
 				"-style", style,
 				"-size", "64",
@@ -39,7 +39,7 @@ func TestTexFabricVelvetCLIAllStylesAndMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texfabricvelvet" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Out != outDir || doc.Size != 64 || doc.Style != style || doc.Repeat != 2 || doc.Seed != 42 {
@@ -126,7 +126,7 @@ func TestTexFabricVelvetCLIAllStylesAndMaps(t *testing.T) {
 	textDir := filepath.Join(dir, "text_mode")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texfabricvelvet",
+		"gen", "tex", "fabricvelvet",
 		"-out", textDir,
 		"-style", "damask",
 		"-size", "32",
@@ -191,7 +191,7 @@ func TestTexFabricVelvetSeamlessAndDeterministic(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"texfabricvelvet",
+			"gen", "tex", "fabricvelvet",
 			"-out", tc.out,
 			"-style", "crushed",
 			"-size", "64",
@@ -241,7 +241,7 @@ func TestTexFabricVelvetWearAndTintVariations(t *testing.T) {
 	greenDir := filepath.Join(dir, "tint_green")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texfabricvelvet",
+		"gen", "tex", "fabricvelvet",
 		"-out", greenDir,
 		"-style", "royal",
 		"-size", "48",
@@ -268,7 +268,7 @@ func TestTexFabricVelvetWearAndTintVariations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texfabricvelvet",
+		"gen", "tex", "fabricvelvet",
 		"-out", blueDir,
 		"-style", "damask",
 		"-size", "48",
@@ -295,18 +295,18 @@ func TestTexFabricVelvetCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing-out", []string{"texfabricvelvet", "-json"}},
-		{"positional-arg", []string{"texfabricvelvet", "-out", outDir, "extra", "-json"}},
-		{"bad-style", []string{"texfabricvelvet", "-out", outDir, "-style", "denim", "-json"}},
-		{"small-size", []string{"texfabricvelvet", "-out", outDir, "-size", "8", "-json"}},
-		{"large-size", []string{"texfabricvelvet", "-out", outDir, "-size", "8192", "-json"}},
-		{"small-repeat", []string{"texfabricvelvet", "-out", outDir, "-repeat", "0", "-json"}},
-		{"large-repeat", []string{"texfabricvelvet", "-out", outDir, "-repeat", "32", "-json"}},
-		{"negative-wear", []string{"texfabricvelvet", "-out", outDir, "-wear", "-0.1", "-json"}},
-		{"high-wear", []string{"texfabricvelvet", "-out", outDir, "-wear", "1.5", "-json"}},
-		{"bad-tint-word", []string{"texfabricvelvet", "-out", outDir, "-tint", "crimson", "-json"}},
-		{"bad-tint-len", []string{"texfabricvelvet", "-out", outDir, "-tint", "#12345", "-json"}},
-		{"bad-tint-chars", []string{"texfabricvelvet", "-out", outDir, "-tint", "#GGGGGG", "-json"}},
+		{"missing-out", []string{"gen", "tex", "fabricvelvet", "-json"}},
+		{"positional-arg", []string{"gen", "tex", "fabricvelvet", "-out", outDir, "extra", "-json"}},
+		{"bad-style", []string{"gen", "tex", "fabricvelvet", "-out", outDir, "-style", "denim", "-json"}},
+		{"small-size", []string{"gen", "tex", "fabricvelvet", "-out", outDir, "-size", "8", "-json"}},
+		{"large-size", []string{"gen", "tex", "fabricvelvet", "-out", outDir, "-size", "8192", "-json"}},
+		{"small-repeat", []string{"gen", "tex", "fabricvelvet", "-out", outDir, "-repeat", "0", "-json"}},
+		{"large-repeat", []string{"gen", "tex", "fabricvelvet", "-out", outDir, "-repeat", "32", "-json"}},
+		{"negative-wear", []string{"gen", "tex", "fabricvelvet", "-out", outDir, "-wear", "-0.1", "-json"}},
+		{"high-wear", []string{"gen", "tex", "fabricvelvet", "-out", outDir, "-wear", "1.5", "-json"}},
+		{"bad-tint-word", []string{"gen", "tex", "fabricvelvet", "-out", outDir, "-tint", "crimson", "-json"}},
+		{"bad-tint-len", []string{"gen", "tex", "fabricvelvet", "-out", outDir, "-tint", "#12345", "-json"}},
+		{"bad-tint-chars", []string{"gen", "tex", "fabricvelvet", "-out", outDir, "-tint", "#GGGGGG", "-json"}},
 	}
 
 	for _, tc := range cases {
@@ -324,7 +324,7 @@ func TestTexFabricVelvetCLIUsageErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texfabricvelvet" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

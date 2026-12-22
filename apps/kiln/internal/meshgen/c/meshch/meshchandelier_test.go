@@ -18,7 +18,7 @@ func TestMeshChandelierCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshchandelier",
+		"gen", "mesh", "chandelier",
 		"-style", "gothic",
 		"-radius", "1.1",
 		"-drop", "1.6",
@@ -39,7 +39,7 @@ func TestMeshChandelierCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshchandelier" || doc.Output != outPath {
+	if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 		t.Fatalf("unexpected result header: %+v", doc)
 	}
 	if doc.Style != "gothic" || doc.Lights != 10 || doc.Tiers != 2 || !doc.Lit || doc.Submeshes != 3 || doc.Triangles == 0 {
@@ -66,7 +66,7 @@ func TestMeshChandelierCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshchandelier",
+		"gen", "mesh", "chandelier",
 		"-style", "candelabra",
 		"-lights", "5",
 		"-lit=false",
@@ -87,15 +87,15 @@ func TestMeshChandelierCLIErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing output", []string{"meshchandelier", "-style", "wheel"}},
-		{"extra positional arg", []string{"meshchandelier", "extra.glb", "-o", outPath}},
-		{"unknown style", []string{"meshchandelier", "-style", "baroque", "-o", outPath}},
-		{"non-positive radius", []string{"meshchandelier", "-radius", "0", "-o", outPath}},
-		{"non-positive drop", []string{"meshchandelier", "-drop", "-0.5", "-o", outPath}},
-		{"lights out of range", []string{"meshchandelier", "-lights", "20", "-o", outPath}},
-		{"tiers out of range", []string{"meshchandelier", "-tiers", "5", "-o", outPath}},
-		{"bad frame color", []string{"meshchandelier", "-frame-color", "brass", "-o", outPath}},
-		{"bad glow color", []string{"meshchandelier", "-glow-color", "#1234", "-o", outPath}},
+		{"missing output", []string{"gen", "mesh", "chandelier", "-style", "wheel"}},
+		{"extra positional arg", []string{"gen", "mesh", "chandelier", "extra.glb", "-o", outPath}},
+		{"unknown style", []string{"gen", "mesh", "chandelier", "-style", "baroque", "-o", outPath}},
+		{"non-positive radius", []string{"gen", "mesh", "chandelier", "-radius", "0", "-o", outPath}},
+		{"non-positive drop", []string{"gen", "mesh", "chandelier", "-drop", "-0.5", "-o", outPath}},
+		{"lights out of range", []string{"gen", "mesh", "chandelier", "-lights", "20", "-o", outPath}},
+		{"tiers out of range", []string{"gen", "mesh", "chandelier", "-tiers", "5", "-o", outPath}},
+		{"bad frame color", []string{"gen", "mesh", "chandelier", "-frame-color", "brass", "-o", outPath}},
+		{"bad glow color", []string{"gen", "mesh", "chandelier", "-glow-color", "#1234", "-o", outPath}},
 	}
 
 	for _, tc := range cases {

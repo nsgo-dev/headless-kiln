@@ -16,7 +16,7 @@ func TestTexNeonCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texneon",
+		"gen", "tex", "neon",
 		"-width", "128",
 		"-height", "96",
 		"-mode", "synthwave",
@@ -37,7 +37,7 @@ func TestTexNeonCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texneon" || doc.Mode != "synthwave" || doc.Palette != "outrun" ||
+	if !doc.OK || doc.Command != "gen" || doc.Mode != "synthwave" || doc.Palette != "outrun" ||
 		doc.Width != 128 || doc.Height != 96 || doc.Seed != 7 || doc.Output != outPath {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -55,7 +55,7 @@ func TestTexNeonCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texneon",
+		"gen", "tex", "neon",
 		"-width", "96",
 		"-height", "96",
 		"-mode", "arrow",
@@ -79,19 +79,19 @@ func TestTexNeonCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	usageCases := [][]string{
-		{"texneon"},
-		{"texneon", "extra-arg", "-o", outPath},
-		{"texneon", "-mode", "unknown", "-o", outPath},
-		{"texneon", "-palette", "unknown", "-o", outPath},
-		{"texneon", "-width", "32", "-o", outPath},
-		{"texneon", "-width", "5000", "-o", outPath},
-		{"texneon", "-height", "32", "-o", outPath},
-		{"texneon", "-tube-width", "0.5", "-o", outPath},
-		{"texneon", "-tube-width", "40", "-o", outPath},
-		{"texneon", "-glow", "1", "-o", outPath},
-		{"texneon", "-glow", "80", "-o", outPath},
-		{"texneon", "-scanlines", "-0.2", "-o", outPath},
-		{"texneon", "-scanlines", "1.5", "-o", outPath},
+		{"gen", "tex", "neon"},
+		{"gen", "tex", "neon", "extra-arg", "-o", outPath},
+		{"gen", "tex", "neon", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "neon", "-palette", "unknown", "-o", outPath},
+		{"gen", "tex", "neon", "-width", "32", "-o", outPath},
+		{"gen", "tex", "neon", "-width", "5000", "-o", outPath},
+		{"gen", "tex", "neon", "-height", "32", "-o", outPath},
+		{"gen", "tex", "neon", "-tube-width", "0.5", "-o", outPath},
+		{"gen", "tex", "neon", "-tube-width", "40", "-o", outPath},
+		{"gen", "tex", "neon", "-glow", "1", "-o", outPath},
+		{"gen", "tex", "neon", "-glow", "80", "-o", outPath},
+		{"gen", "tex", "neon", "-scanlines", "-0.2", "-o", outPath},
+		{"gen", "tex", "neon", "-scanlines", "1.5", "-o", outPath},
 	}
 
 	for _, args := range usageCases {
@@ -103,14 +103,14 @@ func TestTexNeonCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails with ExitFailed and valid JSON failure envelope when -json is set.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texneon", "-primary", "#ZZZZZZ", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "tex", "neon", "-primary", "#ZZZZZZ", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("invalid color exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 	var failDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {
 		t.Fatalf("unmarshal failure json: %v\n%s", err, stdout.String())
 	}
-	if failDoc.OK || failDoc.Command != "texneon" || failDoc.Error == "" {
+	if failDoc.OK || failDoc.Command != "gen" || failDoc.Error == "" {
 		t.Fatalf("unexpected failure json: %+v", failDoc)
 	}
 }

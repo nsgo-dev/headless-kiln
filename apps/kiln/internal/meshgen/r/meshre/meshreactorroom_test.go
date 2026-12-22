@@ -28,7 +28,7 @@ func TestMeshReactorRoomStylesAndValidity(t *testing.T) {
 			out := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshreactorroom",
+				"gen", "mesh", "reactorroom",
 				"-style", tc.name,
 				"-width", "14",
 				"-depth", "14",
@@ -46,7 +46,7 @@ func TestMeshReactorRoomStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshreactorroom" || doc.Output != out || doc.Style != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != out || doc.Style != tc.name {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < tc.minSubmeshes {
@@ -128,7 +128,7 @@ func TestMeshReactorRoomDeterminismAndFlags(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshreactorroom",
+			"gen", "mesh", "reactorroom",
 			"-style", "tokamak",
 			"-width", "16",
 			"-depth", "16",
@@ -178,16 +178,16 @@ func TestMeshReactorRoomUsageErrors(t *testing.T) {
 	out := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshreactorroom"},
-		{"meshreactorroom", "extra.glb", "-o", out},
-		{"meshreactorroom", "-style", "unknown", "-o", out},
-		{"meshreactorroom", "-width", "2", "-o", out},
-		{"meshreactorroom", "-width", "50", "-o", out},
-		{"meshreactorroom", "-depth", "0", "-o", out},
-		{"meshreactorroom", "-height", "2", "-o", out},
-		{"meshreactorroom", "-height", "30", "-o", out},
-		{"meshreactorroom", "-rings", "2", "-o", out},
-		{"meshreactorroom", "-rings", "17", "-o", out},
+		{"gen", "mesh", "reactorroom"},
+		{"gen", "mesh", "reactorroom", "extra.glb", "-o", out},
+		{"gen", "mesh", "reactorroom", "-style", "unknown", "-o", out},
+		{"gen", "mesh", "reactorroom", "-width", "2", "-o", out},
+		{"gen", "mesh", "reactorroom", "-width", "50", "-o", out},
+		{"gen", "mesh", "reactorroom", "-depth", "0", "-o", out},
+		{"gen", "mesh", "reactorroom", "-height", "2", "-o", out},
+		{"gen", "mesh", "reactorroom", "-height", "30", "-o", out},
+		{"gen", "mesh", "reactorroom", "-rings", "2", "-o", out},
+		{"gen", "mesh", "reactorroom", "-rings", "17", "-o", out},
 	}
 
 	for _, args := range cases {

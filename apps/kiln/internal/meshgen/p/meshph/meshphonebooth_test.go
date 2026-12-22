@@ -19,7 +19,7 @@ func TestMeshPhoneboothCLIOperations(t *testing.T) {
 	// JSON run with custom height, door angle, colors, lit=false, and seed.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshphonebooth",
+		"gen", "mesh", "phonebooth",
 		"-style", "british",
 		"-height", "2.5",
 		"-door-angle", "45",
@@ -38,7 +38,7 @@ func TestMeshPhoneboothCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshphonebooth" || doc.Output != outBritish ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outBritish ||
 		doc.Style != "british" || doc.DoorAngle != 45 || doc.Lit || doc.Submeshes != 4 ||
 		doc.BodyColor != "#c02018" || doc.GlassColor != "#aaddff" || doc.GlowColor != "#ffeeaa" ||
 		doc.Seed != 7 || doc.Vertices <= 0 || doc.Triangles <= 0 ||
@@ -63,7 +63,7 @@ func TestMeshPhoneboothCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshphonebooth",
+		"gen", "mesh", "phonebooth",
 		"-style", "cyberpunk",
 		"-o", outCyber,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -79,13 +79,13 @@ func TestMeshPhoneboothCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshphonebooth"},
-		{"meshphonebooth", "extra.glb", "-o", outPath},
-		{"meshphonebooth", "-style", "unknown", "-o", outPath},
-		{"meshphonebooth", "-height", "0", "-o", outPath},
-		{"meshphonebooth", "-height", "-2", "-o", outPath},
-		{"meshphonebooth", "-door-angle", "-1", "-o", outPath},
-		{"meshphonebooth", "-door-angle", "120", "-o", outPath},
+		{"gen", "mesh", "phonebooth"},
+		{"gen", "mesh", "phonebooth", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "phonebooth", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "phonebooth", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "phonebooth", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "phonebooth", "-door-angle", "-1", "-o", outPath},
+		{"gen", "mesh", "phonebooth", "-door-angle", "120", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -98,7 +98,7 @@ func TestMeshPhoneboothCLIUsageErrors(t *testing.T) {
 	// Invalid hex colors fail in author layer (ExitFailed).
 	for _, flagName := range []string{"-body-color", "-glass-color", "-glow-color"} {
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{"meshphonebooth", flagName, "badhex", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+		if code := Run([]string{"gen", "mesh", "phonebooth", flagName, "badhex", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 			t.Fatalf("bad %s: got exit %d, want ExitFailed (%d); stderr=%s", flagName, code, ExitFailed, stderr.String())
 		}
 	}

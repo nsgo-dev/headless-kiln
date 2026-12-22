@@ -97,7 +97,7 @@ func TestMeshCannonFieldAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshcannonfield",
+				"gen", "mesh", "cannonfield",
 				"-style", tc.name,
 				"-seed", "7",
 				"-json",
@@ -111,7 +111,7 @@ func TestMeshCannonFieldAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshcannonfield" || doc.Output != outPath || doc.Submeshes < tc.minMats {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Submeshes < tc.minMats {
 				t.Fatalf("unexpected CLI JSON result: %+v", doc)
 			}
 
@@ -136,7 +136,7 @@ func TestMeshCannonFieldElevAmmoCustomDimsAndDeterminism(t *testing.T) {
 	outB := filepath.Join(dir, "det_b.glb")
 
 	args := []string{
-		"meshcannonfield",
+		"gen", "mesh", "cannonfield",
 		"-style", "field",
 		"-width", "2.15",
 		"-depth", "3.85",
@@ -231,15 +231,15 @@ func TestMeshCannonFieldCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcannonfield"},
-		{"meshcannonfield", "extra.glb", "-o", outPath},
-		{"meshcannonfield", "-style", "unknown", "-o", outPath},
-		{"meshcannonfield", "-width", "0", "-o", outPath},
-		{"meshcannonfield", "-width", "-2", "-o", outPath},
-		{"meshcannonfield", "-depth", "0", "-o", outPath},
-		{"meshcannonfield", "-height", "-1", "-o", outPath},
-		{"meshcannonfield", "-elev", "-6", "-o", outPath},
-		{"meshcannonfield", "-elev", "26", "-o", outPath},
+		{"gen", "mesh", "cannonfield"},
+		{"gen", "mesh", "cannonfield", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "cannonfield", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "cannonfield", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "cannonfield", "-width", "-2", "-o", outPath},
+		{"gen", "mesh", "cannonfield", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "cannonfield", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "cannonfield", "-elev", "-6", "-o", outPath},
+		{"gen", "mesh", "cannonfield", "-elev", "26", "-o", outPath},
 	}
 
 	for _, args := range cases {

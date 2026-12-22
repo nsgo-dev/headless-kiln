@@ -119,7 +119,7 @@ func TestTexMossyStoneCLIJSONAndAllStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "ms_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texmossystone",
+				"gen", "tex", "mossystone",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -157,7 +157,7 @@ func TestTexMossyStoneCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texmossystone" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Size != 64 || doc.Style != style || doc.Repeat != 2 || doc.Tint != "jungle" || doc.Seed != 101 {
@@ -341,7 +341,7 @@ func TestTexMossyStoneOutputModesAndTextOutput(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texmossystone",
+		"gen", "tex", "mossystone",
 		"-out", outDir,
 		"-style", "fieldstone",
 		"-size", "32",
@@ -366,7 +366,7 @@ func TestTexMossyStoneOutputModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texmossystone",
+		"gen", "tex", "mossystone",
 		"-out", pngPath,
 		"-style", "dungeon",
 		"-size", "32",
@@ -388,16 +388,16 @@ func TestTexMossyStoneCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"texmossystone", "-json"}, ExitUsage},
-		{"positional-arg", []string{"texmossystone", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"texmossystone", "-out", out, "-style", "brick", "-json"}, ExitUsage},
-		{"bad-tint", []string{"texmossystone", "-out", out, "-tint", "purple", "-json"}, ExitUsage},
-		{"small-size", []string{"texmossystone", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"texmossystone", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"zero-repeat", []string{"texmossystone", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"texmossystone", "-out", out, "-repeat", "32", "-json"}, ExitUsage},
-		{"negative-wear", []string{"texmossystone", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"texmossystone", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "mossystone", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "mossystone", "-out", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "mossystone", "-out", out, "-style", "brick", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "mossystone", "-out", out, "-tint", "purple", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "mossystone", "-out", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "mossystone", "-out", out, "-size", "8192", "-json"}, ExitUsage},
+		{"zero-repeat", []string{"gen", "tex", "mossystone", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "mossystone", "-out", out, "-repeat", "32", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "mossystone", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "mossystone", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -415,7 +415,7 @@ func TestTexMossyStoneCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texmossystone" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

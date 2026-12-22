@@ -18,7 +18,7 @@ func TestMeshCryptCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshcrypt",
+		"gen", "mesh", "crypt",
 		"-preset", "catacomb",
 		"-length", "10.0",
 		"-width", "6.5",
@@ -43,7 +43,7 @@ func TestMeshCryptCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshcrypt" || doc.Output != outCatacomb ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCatacomb ||
 		doc.Preset != "catacomb" || doc.Niches != 4 || !doc.Sarcophagus || !doc.Candles ||
 		doc.Segments != 18 || doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -69,7 +69,7 @@ func TestMeshCryptCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshcrypt",
+		"gen", "mesh", "crypt",
 		"-preset", "barrow",
 		"-candles=false",
 		"-o", outBarrow,
@@ -86,16 +86,16 @@ func TestMeshCryptCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcrypt"},
-		{"meshcrypt", "extra.glb", "-o", outPath},
-		{"meshcrypt", "-preset", "unknown", "-o", outPath},
-		{"meshcrypt", "-length", "0.5", "-o", outPath},
-		{"meshcrypt", "-width", "50", "-o", outPath},
-		{"meshcrypt", "-height", "0", "-o", outPath},
-		{"meshcrypt", "-niches", "-1", "-o", outPath},
-		{"meshcrypt", "-niches", "9", "-o", outPath},
-		{"meshcrypt", "-segments", "5", "-o", outPath},
-		{"meshcrypt", "-segments", "49", "-o", outPath},
+		{"gen", "mesh", "crypt"},
+		{"gen", "mesh", "crypt", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "crypt", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "crypt", "-length", "0.5", "-o", outPath},
+		{"gen", "mesh", "crypt", "-width", "50", "-o", outPath},
+		{"gen", "mesh", "crypt", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "crypt", "-niches", "-1", "-o", outPath},
+		{"gen", "mesh", "crypt", "-niches", "9", "-o", outPath},
+		{"gen", "mesh", "crypt", "-segments", "5", "-o", outPath},
+		{"gen", "mesh", "crypt", "-segments", "49", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -107,7 +107,7 @@ func TestMeshCryptCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshcrypt", "-stone-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "crypt", "-stone-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad stone-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

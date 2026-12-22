@@ -152,7 +152,7 @@ func TestMeshGrenadeCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshgrenade",
+		"gen", "mesh", "grenade",
 		"-preset", "scifi",
 		"-finish", "scifi",
 		"-scale", "1.5",
@@ -170,7 +170,7 @@ func TestMeshGrenadeCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshgrenade" || doc.Output != outSciFi ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outSciFi ||
 		doc.Preset != "scifi" || doc.Finish != "scifi" || doc.Count != 4 ||
 		!doc.Crate || !doc.Pin || doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 5 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -193,7 +193,7 @@ func TestMeshGrenadeCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshgrenade",
+		"gen", "mesh", "grenade",
 		"-preset", "stick",
 		"-count", "2",
 		"-out", outStick,
@@ -210,14 +210,14 @@ func TestMeshGrenadeCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshgrenade"},
-		{"meshgrenade", "extra.glb", "-out", outPath},
-		{"meshgrenade", "-preset", "unknown", "-out", outPath},
-		{"meshgrenade", "-finish", "chrome", "-out", outPath},
-		{"meshgrenade", "-scale", "0", "-out", outPath},
-		{"meshgrenade", "-scale", "-1", "-out", outPath},
-		{"meshgrenade", "-count", "0", "-out", outPath},
-		{"meshgrenade", "-count", "7", "-out", outPath},
+		{"gen", "mesh", "grenade"},
+		{"gen", "mesh", "grenade", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "grenade", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "grenade", "-finish", "chrome", "-out", outPath},
+		{"gen", "mesh", "grenade", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "grenade", "-scale", "-1", "-out", outPath},
+		{"gen", "mesh", "grenade", "-count", "0", "-out", outPath},
+		{"gen", "mesh", "grenade", "-count", "7", "-out", outPath},
 	}
 
 	for _, args := range cases {

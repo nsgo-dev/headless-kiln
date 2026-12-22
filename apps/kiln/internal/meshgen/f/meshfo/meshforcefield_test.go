@@ -144,7 +144,7 @@ func TestMeshForceFieldCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshforcefield",
+		"gen", "mesh", "forcefield",
 		"-style", "gate",
 		"-width", "3.6",
 		"-height", "2.9",
@@ -163,7 +163,7 @@ func TestMeshForceFieldCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshforcefield" || doc.Output != outGate ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outGate ||
 		doc.Style != "gate" || !doc.Active || !doc.HasEmissive ||
 		doc.Submeshes != 8 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -189,7 +189,7 @@ func TestMeshForceFieldCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshforcefield",
+		"gen", "mesh", "forcefield",
 		"-style", "lasergrid",
 		"-o", outLaser,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -205,7 +205,7 @@ func TestMeshForceFieldCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshforcefield",
+		"gen", "mesh", "forcefield",
 		"-style", "cover",
 		"-active=false",
 		"-o", outCover,
@@ -222,12 +222,12 @@ func TestMeshForceFieldCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshforcefield"},
-		{"meshforcefield", "extra.glb", "-o", outPath},
-		{"meshforcefield", "-style", "unknown", "-o", outPath},
-		{"meshforcefield", "-width", "-1", "-o", outPath},
-		{"meshforcefield", "-height", "-0.5", "-o", outPath},
-		{"meshforcefield", "-depth", "-0.2", "-o", outPath},
+		{"gen", "mesh", "forcefield"},
+		{"gen", "mesh", "forcefield", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "forcefield", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "forcefield", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "forcefield", "-height", "-0.5", "-o", outPath},
+		{"gen", "mesh", "forcefield", "-depth", "-0.2", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -239,8 +239,8 @@ func TestMeshForceFieldCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in builder layer (ExitFailed).
 	for _, bad := range [][]string{
-		{"meshforcefield", "-energy-color", "not-hex", "-o", outPath},
-		{"meshforcefield", "-frame-color", "#12345", "-o", outPath},
+		{"gen", "mesh", "forcefield", "-energy-color", "not-hex", "-o", outPath},
+		{"gen", "mesh", "forcefield", "-frame-color", "#12345", "-o", outPath},
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run(bad, nil, &stdout, &stderr); code != ExitFailed {

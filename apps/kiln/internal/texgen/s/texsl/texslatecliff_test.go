@@ -104,7 +104,7 @@ func TestTexSlateCliffCLIJSONAndAllStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "cliff_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texslatecliff",
+				"gen", "tex", "slatecliff",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -142,7 +142,7 @@ func TestTexSlateCliffCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texslatecliff" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Size != 64 || doc.Style != style || doc.Repeat != 4 || doc.Tint != "bluegrey" || doc.Seed != 101 {
@@ -324,7 +324,7 @@ func TestTexSlateCliffOutputModesAndTextOutput(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texslatecliff",
+		"gen", "tex", "slatecliff",
 		"-out", outDir,
 		"-style", "canyon",
 		"-size", "32",
@@ -349,7 +349,7 @@ func TestTexSlateCliffOutputModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texslatecliff",
+		"gen", "tex", "slatecliff",
 		"-out", pngPath,
 		"-style", "shale",
 		"-size", "32",
@@ -371,16 +371,16 @@ func TestTexSlateCliffCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"texslatecliff", "-json"}, ExitUsage},
-		{"positional-arg", []string{"texslatecliff", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"texslatecliff", "-out", out, "-style", "marble", "-json"}, ExitUsage},
-		{"bad-tint", []string{"texslatecliff", "-out", out, "-tint", "neon", "-json"}, ExitUsage},
-		{"small-size", []string{"texslatecliff", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"texslatecliff", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"zero-repeat", []string{"texslatecliff", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"texslatecliff", "-out", out, "-repeat", "32", "-json"}, ExitUsage},
-		{"negative-wear", []string{"texslatecliff", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"texslatecliff", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "slatecliff", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "slatecliff", "-out", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "slatecliff", "-out", out, "-style", "marble", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "slatecliff", "-out", out, "-tint", "neon", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "slatecliff", "-out", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "slatecliff", "-out", out, "-size", "8192", "-json"}, ExitUsage},
+		{"zero-repeat", []string{"gen", "tex", "slatecliff", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "slatecliff", "-out", out, "-repeat", "32", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "slatecliff", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "slatecliff", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -398,7 +398,7 @@ func TestTexSlateCliffCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texslatecliff" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

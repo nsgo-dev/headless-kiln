@@ -18,7 +18,7 @@ func TestMeshPierCLIOperations(t *testing.T) {
 	// JSON run for fishing pier.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshpier",
+		"gen", "mesh", "pier",
 		"-preset", "fishing",
 		"-length", "14.0",
 		"-width", "3.8",
@@ -43,7 +43,7 @@ func TestMeshPierCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshpier" || doc.Output != outFishing ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outFishing ||
 		doc.Preset != "fishing" || doc.Bays != 6 || doc.LanternCount != 3 ||
 		doc.Segments != 14 || doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -66,7 +66,7 @@ func TestMeshPierCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshpier",
+		"gen", "mesh", "pier",
 		"-preset", "stone",
 		"-length", "16",
 		"-width", "4.5",
@@ -84,19 +84,19 @@ func TestMeshPierCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshpier"},
-		{"meshpier", "extra.glb", "-o", outPath},
-		{"meshpier", "-preset", "unknown", "-o", outPath},
-		{"meshpier", "-length", "0", "-o", outPath},
-		{"meshpier", "-width", "-1", "-o", outPath},
-		{"meshpier", "-deck-height", "0", "-o", outPath},
-		{"meshpier", "-piling-depth", "-0.5", "-o", outPath},
-		{"meshpier", "-bays", "1", "-o", outPath},
-		{"meshpier", "-bays", "25", "-o", outPath},
-		{"meshpier", "-lantern-count", "-1", "-o", outPath},
-		{"meshpier", "-lantern-count", "17", "-o", outPath},
-		{"meshpier", "-segments", "5", "-o", outPath},
-		{"meshpier", "-segments", "49", "-o", outPath},
+		{"gen", "mesh", "pier"},
+		{"gen", "mesh", "pier", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "pier", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "pier", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "pier", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "pier", "-deck-height", "0", "-o", outPath},
+		{"gen", "mesh", "pier", "-piling-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "pier", "-bays", "1", "-o", outPath},
+		{"gen", "mesh", "pier", "-bays", "25", "-o", outPath},
+		{"gen", "mesh", "pier", "-lantern-count", "-1", "-o", outPath},
+		{"gen", "mesh", "pier", "-lantern-count", "17", "-o", outPath},
+		{"gen", "mesh", "pier", "-segments", "5", "-o", outPath},
+		{"gen", "mesh", "pier", "-segments", "49", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -108,7 +108,7 @@ func TestMeshPierCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshpier", "-wood-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "pier", "-wood-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad wood-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

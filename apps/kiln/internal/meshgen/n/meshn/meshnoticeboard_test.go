@@ -200,7 +200,7 @@ func TestMeshNoticeBoardCLIOperations(t *testing.T) {
 	// JSON run with full flags.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshnoticeboard",
+		"gen", "mesh", "noticeboard",
 		"-style", "village",
 		"-width", "1.8",
 		"-depth", "0.75",
@@ -219,7 +219,7 @@ func TestMeshNoticeBoardCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshnoticeboard" || doc.Output != outVillage ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outVillage ||
 		doc.Style != "village" || doc.Notices != 9 || !doc.Glass || !doc.Lit ||
 		doc.Submeshes != 8 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -246,7 +246,7 @@ func TestMeshNoticeBoardCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshnoticeboard",
+			"gen", "mesh", "noticeboard",
 			"-style", st,
 			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
@@ -270,15 +270,15 @@ func TestMeshNoticeBoardCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshnoticeboard"},
-		{"meshnoticeboard", "extra.glb", "-o", outPath},
-		{"meshnoticeboard", "-style", "unknown", "-o", outPath},
-		{"meshnoticeboard", "-width", "0.2", "-o", outPath},
-		{"meshnoticeboard", "-width", "9.0", "-o", outPath},
-		{"meshnoticeboard", "-depth", "0.1", "-o", outPath},
-		{"meshnoticeboard", "-height", "0.5", "-o", outPath},
-		{"meshnoticeboard", "-notices", "-1", "-o", outPath},
-		{"meshnoticeboard", "-notices", "61", "-o", outPath},
+		{"gen", "mesh", "noticeboard"},
+		{"gen", "mesh", "noticeboard", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "noticeboard", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "noticeboard", "-width", "0.2", "-o", outPath},
+		{"gen", "mesh", "noticeboard", "-width", "9.0", "-o", outPath},
+		{"gen", "mesh", "noticeboard", "-depth", "0.1", "-o", outPath},
+		{"gen", "mesh", "noticeboard", "-height", "0.5", "-o", outPath},
+		{"gen", "mesh", "noticeboard", "-notices", "-1", "-o", outPath},
+		{"gen", "mesh", "noticeboard", "-notices", "61", "-o", outPath},
 	}
 
 	for _, args := range cases {

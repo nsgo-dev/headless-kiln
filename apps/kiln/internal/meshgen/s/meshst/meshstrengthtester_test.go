@@ -168,7 +168,7 @@ func TestMeshStrengthTesterCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshstrengthtester",
+		"gen", "mesh", "strengthtester",
 		"-style", "highstriker",
 		"-width", "1.2",
 		"-depth", "1.6",
@@ -186,7 +186,7 @@ func TestMeshStrengthTesterCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshstrengthtester" || doc.Output != outHighStriker ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outHighStriker ||
 		doc.Style != "highstriker" || !doc.Lit || !doc.HasEmissive ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 5 {
 		t.Fatalf("unexpected json doc: %+v", doc)
@@ -212,7 +212,7 @@ func TestMeshStrengthTesterCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshstrengthtester",
+		"gen", "mesh", "strengthtester",
 		"-style", "boxing",
 		"-score", "0.82",
 		"-o", outBoxing,
@@ -228,7 +228,7 @@ func TestMeshStrengthTesterCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshstrengthtester",
+		"gen", "mesh", "strengthtester",
 		"-style", "grip",
 		"-score", "0.65",
 		"-lit=false",
@@ -246,14 +246,14 @@ func TestMeshStrengthTesterCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshstrengthtester"},
-		{"meshstrengthtester", "extra.glb", "-o", outPath},
-		{"meshstrengthtester", "-style", "unknown", "-o", outPath},
-		{"meshstrengthtester", "-width", "-1", "-o", outPath},
-		{"meshstrengthtester", "-depth", "-0.5", "-o", outPath},
-		{"meshstrengthtester", "-height", "-2", "-o", outPath},
-		{"meshstrengthtester", "-score", "-0.1", "-o", outPath},
-		{"meshstrengthtester", "-score", "1.1", "-o", outPath},
+		{"gen", "mesh", "strengthtester"},
+		{"gen", "mesh", "strengthtester", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "strengthtester", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "strengthtester", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "strengthtester", "-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "strengthtester", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "strengthtester", "-score", "-0.1", "-o", outPath},
+		{"gen", "mesh", "strengthtester", "-score", "1.1", "-o", outPath},
 	}
 
 	for _, args := range cases {

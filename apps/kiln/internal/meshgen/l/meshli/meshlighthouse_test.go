@@ -18,7 +18,7 @@ func TestMeshLighthouseCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshlighthouse",
+		"gen", "mesh", "lighthouse",
 		"-preset", "coastal",
 		"-height", "26.0",
 		"-base-radius", "3.4",
@@ -42,7 +42,7 @@ func TestMeshLighthouseCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshlighthouse" || doc.Output != outCoastal ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCoastal ||
 		doc.Preset != "coastal" || doc.Stripes != 6 || doc.Segments != 24 ||
 		doc.Submeshes != 5 || !doc.HasEmissive || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -68,7 +68,7 @@ func TestMeshLighthouseCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshlighthouse",
+		"gen", "mesh", "lighthouse",
 		"-preset", "pharos",
 		"-height", "32.0",
 		"-o", outPharos,
@@ -85,18 +85,18 @@ func TestMeshLighthouseCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshlighthouse"},
-		{"meshlighthouse", "extra.glb", "-o", outPath},
-		{"meshlighthouse", "-preset", "unknown", "-o", outPath},
-		{"meshlighthouse", "-height", "0", "-o", outPath},
-		{"meshlighthouse", "-height", "-2", "-o", outPath},
-		{"meshlighthouse", "-base-radius", "0", "-o", outPath},
-		{"meshlighthouse", "-top-radius", "-1", "-o", outPath},
-		{"meshlighthouse", "-gallery-radius", "0", "-o", outPath},
-		{"meshlighthouse", "-stripes", "-1", "-o", outPath},
-		{"meshlighthouse", "-stripes", "25", "-o", outPath},
-		{"meshlighthouse", "-segments", "7", "-o", outPath},
-		{"meshlighthouse", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "lighthouse"},
+		{"gen", "mesh", "lighthouse", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "lighthouse", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "lighthouse", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "lighthouse", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "lighthouse", "-base-radius", "0", "-o", outPath},
+		{"gen", "mesh", "lighthouse", "-top-radius", "-1", "-o", outPath},
+		{"gen", "mesh", "lighthouse", "-gallery-radius", "0", "-o", outPath},
+		{"gen", "mesh", "lighthouse", "-stripes", "-1", "-o", outPath},
+		{"gen", "mesh", "lighthouse", "-stripes", "25", "-o", outPath},
+		{"gen", "mesh", "lighthouse", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "lighthouse", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -108,7 +108,7 @@ func TestMeshLighthouseCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshlighthouse", "-tower-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "lighthouse", "-tower-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad tower-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

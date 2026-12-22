@@ -19,7 +19,7 @@ func TestMeshCanoeCLIOperations(t *testing.T) {
 	// JSON run for traditional birchbark woodland canoe.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshcanoe",
+		"gen", "mesh", "canoe",
 		"-preset", "birchbark",
 		"-length", "5.0",
 		"-beam", "0.90",
@@ -41,7 +41,7 @@ func TestMeshCanoeCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshcanoe" || doc.Output != outBirch ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outBirch ||
 		doc.Preset != "birchbark" || doc.Segments != 28 || doc.Seats != 2 || doc.Paddles != 2 ||
 		doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -67,7 +67,7 @@ func TestMeshCanoeCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshcanoe",
+		"gen", "mesh", "canoe",
 		"-preset", "outrigger",
 		"-sail=true",
 		"-paddles", "1",
@@ -85,17 +85,17 @@ func TestMeshCanoeCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcanoe"},
-		{"meshcanoe", "extra.glb", "-o", outPath},
-		{"meshcanoe", "-preset", "unknown", "-o", outPath},
-		{"meshcanoe", "-length", "0", "-o", outPath},
-		{"meshcanoe", "-beam", "-1", "-o", outPath},
-		{"meshcanoe", "-depth", "0", "-o", outPath},
-		{"meshcanoe", "-rocker", "-0.1", "-o", outPath},
-		{"meshcanoe", "-seats", "5", "-o", outPath},
-		{"meshcanoe", "-paddles", "-1", "-o", outPath},
-		{"meshcanoe", "-segments", "7", "-o", outPath},
-		{"meshcanoe", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "canoe"},
+		{"gen", "mesh", "canoe", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "canoe", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "canoe", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "canoe", "-beam", "-1", "-o", outPath},
+		{"gen", "mesh", "canoe", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "canoe", "-rocker", "-0.1", "-o", outPath},
+		{"gen", "mesh", "canoe", "-seats", "5", "-o", outPath},
+		{"gen", "mesh", "canoe", "-paddles", "-1", "-o", outPath},
+		{"gen", "mesh", "canoe", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "canoe", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -107,7 +107,7 @@ func TestMeshCanoeCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshcanoe", "-hull-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "canoe", "-hull-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad hull-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

@@ -18,7 +18,7 @@ func TestMeshWaterwheelCLIOperations(t *testing.T) {
 	// JSON overshot run with stand, flume, angle, and custom colors.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshwaterwheel",
+		"gen", "mesh", "waterwheel",
 		"-style", "overshot",
 		"-radius", "2.0",
 		"-width", "0.8",
@@ -38,7 +38,7 @@ func TestMeshWaterwheelCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshwaterwheel" || doc.Output != outOvershot ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outOvershot ||
 		doc.Style != "overshot" || doc.Buckets != 20 || doc.Angle != 18 ||
 		!doc.Stand || !doc.Flume || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -62,7 +62,7 @@ func TestMeshWaterwheelCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshwaterwheel",
+			"gen", "mesh", "waterwheel",
 			"-style", st,
 			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
@@ -84,14 +84,14 @@ func TestMeshWaterwheelCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -o", []string{"meshwaterwheel"}},
-		{"extra positional arg", []string{"meshwaterwheel", "-o", out, "extra"}},
-		{"bad style", []string{"meshwaterwheel", "-style", "turbine", "-o", out}},
-		{"radius too small", []string{"meshwaterwheel", "-radius", "0.1", "-o", out}},
-		{"width too large", []string{"meshwaterwheel", "-width", "9", "-o", out}},
-		{"buckets too low", []string{"meshwaterwheel", "-buckets", "4", "-o", out}},
-		{"buckets too high", []string{"meshwaterwheel", "-buckets", "48", "-o", out}},
-		{"bad wood color", []string{"meshwaterwheel", "-wood-color", "nothex", "-o", out}},
+		{"missing -o", []string{"gen", "mesh", "waterwheel"}},
+		{"extra positional arg", []string{"gen", "mesh", "waterwheel", "-o", out, "extra"}},
+		{"bad style", []string{"gen", "mesh", "waterwheel", "-style", "turbine", "-o", out}},
+		{"radius too small", []string{"gen", "mesh", "waterwheel", "-radius", "0.1", "-o", out}},
+		{"width too large", []string{"gen", "mesh", "waterwheel", "-width", "9", "-o", out}},
+		{"buckets too low", []string{"gen", "mesh", "waterwheel", "-buckets", "4", "-o", out}},
+		{"buckets too high", []string{"gen", "mesh", "waterwheel", "-buckets", "48", "-o", out}},
+		{"bad wood color", []string{"gen", "mesh", "waterwheel", "-wood-color", "nothex", "-o", out}},
 	}
 
 	for _, tc := range cases {

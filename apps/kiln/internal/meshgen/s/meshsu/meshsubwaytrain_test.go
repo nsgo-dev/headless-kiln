@@ -28,7 +28,7 @@ func TestMeshSubwayTrainAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshsubwaytrain",
+				"gen", "mesh", "subwaytrain",
 				"-style", tc.name,
 				"-width", "2.95",
 				"-depth", "18.0",
@@ -45,7 +45,7 @@ func TestMeshSubwayTrainAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshsubwaytrain" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Vertices <= 0 || doc.Triangles <= 0 ||
 				doc.Submeshes < tc.minMats || len(doc.Materials) < tc.minMats {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
@@ -201,7 +201,7 @@ func TestMeshSubwayTrainDeterminismAndPlainOutput(t *testing.T) {
 
 	var stdoutA, stderrA bytes.Buffer
 	if code := Run([]string{
-		"meshsubwaytrain", "-style", "retro", "-open", "-lit", "-seed", "42", "-o", outA,
+		"gen", "mesh", "subwaytrain", "-style", "retro", "-open", "-lit", "-seed", "42", "-o", outA,
 	}, nil, &stdoutA, &stderrA); code != ExitOK {
 		t.Fatalf("run A failed (%d): %s", code, stderrA.String())
 	}
@@ -211,7 +211,7 @@ func TestMeshSubwayTrainDeterminismAndPlainOutput(t *testing.T) {
 
 	var stdoutB, stderrB bytes.Buffer
 	if code := Run([]string{
-		"meshsubwaytrain", "-style", "retro", "-open", "-lit", "-seed", "42", "-o", outB,
+		"gen", "mesh", "subwaytrain", "-style", "retro", "-open", "-lit", "-seed", "42", "-o", outB,
 	}, nil, &stdoutB, &stderrB); code != ExitOK {
 		t.Fatalf("run B failed (%d): %s", code, stderrB.String())
 	}
@@ -234,15 +234,15 @@ func TestMeshSubwayTrainCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshsubwaytrain"},
-		{"meshsubwaytrain", "extra.glb", "-o", outPath},
-		{"meshsubwaytrain", "-style", "monorail", "-o", outPath},
-		{"meshsubwaytrain", "-width", "1.5", "-o", outPath},
-		{"meshsubwaytrain", "-width", "5.0", "-o", outPath},
-		{"meshsubwaytrain", "-depth", "5.0", "-o", outPath},
-		{"meshsubwaytrain", "-depth", "35.0", "-o", outPath},
-		{"meshsubwaytrain", "-height", "2.0", "-o", outPath},
-		{"meshsubwaytrain", "-height", "6.0", "-o", outPath},
+		{"gen", "mesh", "subwaytrain"},
+		{"gen", "mesh", "subwaytrain", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "subwaytrain", "-style", "monorail", "-o", outPath},
+		{"gen", "mesh", "subwaytrain", "-width", "1.5", "-o", outPath},
+		{"gen", "mesh", "subwaytrain", "-width", "5.0", "-o", outPath},
+		{"gen", "mesh", "subwaytrain", "-depth", "5.0", "-o", outPath},
+		{"gen", "mesh", "subwaytrain", "-depth", "35.0", "-o", outPath},
+		{"gen", "mesh", "subwaytrain", "-height", "2.0", "-o", outPath},
+		{"gen", "mesh", "subwaytrain", "-height", "6.0", "-o", outPath},
 	}
 
 	for _, args := range cases {

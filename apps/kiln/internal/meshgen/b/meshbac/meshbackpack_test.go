@@ -33,7 +33,7 @@ func TestMeshBackpackAllPresets(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshbackpack",
+				"gen", "mesh", "backpack",
 				"-preset", tc.name,
 				"-json",
 				"-out", outPath,
@@ -46,7 +46,7 @@ func TestMeshBackpackAllPresets(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshbackpack" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected result envelope: %+v", doc)
 			}
 			if doc.Preset != tc.name || doc.Color != tc.defaultColor || doc.Bedroll != tc.defaultBedroll {
@@ -138,7 +138,7 @@ func TestMeshBackpackFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshbackpack",
+			"gen", "mesh", "backpack",
 			"-preset", "tactical",
 			"-color", "tan",
 			"-bedroll=true",
@@ -172,7 +172,7 @@ func TestMeshBackpackFlagsAndDeterminism(t *testing.T) {
 	outC := filepath.Join(dir, "det_c.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshbackpack",
+		"gen", "mesh", "backpack",
 		"-preset", "tactical",
 		"-color", "tan",
 		"-bedroll=true",
@@ -241,15 +241,15 @@ func TestMeshBackpackCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -out", []string{"meshbackpack"}},
-		{"extra positional arg", []string{"meshbackpack", "-out", out, "extra"}},
-		{"bad preset", []string{"meshbackpack", "-preset", "medieval", "-out", out}},
-		{"bad color", []string{"meshbackpack", "-color", "neonpink", "-out", out}},
-		{"scale zero", []string{"meshbackpack", "-scale", "0", "-out", out}},
-		{"scale negative", []string{"meshbackpack", "-scale", "-1", "-out", out}},
-		{"scale too large", []string{"meshbackpack", "-scale", "25", "-out", out}},
-		{"pouches too low", []string{"meshbackpack", "-pouches", "0", "-out", out}},
-		{"pouches too high", []string{"meshbackpack", "-pouches", "5", "-out", out}},
+		{"missing -out", []string{"gen", "mesh", "backpack"}},
+		{"extra positional arg", []string{"gen", "mesh", "backpack", "-out", out, "extra"}},
+		{"bad preset", []string{"gen", "mesh", "backpack", "-preset", "medieval", "-out", out}},
+		{"bad color", []string{"gen", "mesh", "backpack", "-color", "neonpink", "-out", out}},
+		{"scale zero", []string{"gen", "mesh", "backpack", "-scale", "0", "-out", out}},
+		{"scale negative", []string{"gen", "mesh", "backpack", "-scale", "-1", "-out", out}},
+		{"scale too large", []string{"gen", "mesh", "backpack", "-scale", "25", "-out", out}},
+		{"pouches too low", []string{"gen", "mesh", "backpack", "-pouches", "0", "-out", out}},
+		{"pouches too high", []string{"gen", "mesh", "backpack", "-pouches", "5", "-out", out}},
 	}
 
 	for _, tc := range cases {

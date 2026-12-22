@@ -27,7 +27,7 @@ func TestMeshShootingGalleryStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshshootinggallery",
+				"gen", "mesh", "shootinggallery",
 				"-style", tc.name,
 				"-json",
 				"-o", outPath,
@@ -39,7 +39,7 @@ func TestMeshShootingGalleryStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshshootinggallery" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Vertices <= 0 || doc.Triangles <= 0 ||
 				doc.Submeshes < tc.minMats || !doc.Lit || !doc.HasEmissive {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
@@ -120,7 +120,7 @@ func TestMeshShootingGalleryLitToggleAndDeterminism(t *testing.T) {
 	outUnlit := filepath.Join(dir, "gallery_unlit.glb")
 
 	argsA := []string{
-		"meshshootinggallery",
+		"gen", "mesh", "shootinggallery",
 		"-style", "carnival",
 		"-width", "4.4",
 		"-depth", "3.0",
@@ -133,7 +133,7 @@ func TestMeshShootingGalleryLitToggleAndDeterminism(t *testing.T) {
 		"-o", outA,
 	}
 	argsB := []string{
-		"meshshootinggallery",
+		"gen", "mesh", "shootinggallery",
 		"-style", "carnival",
 		"-width", "4.4",
 		"-depth", "3.0",
@@ -146,7 +146,7 @@ func TestMeshShootingGalleryLitToggleAndDeterminism(t *testing.T) {
 		"-o", outB,
 	}
 	argsUnlit := []string{
-		"meshshootinggallery",
+		"gen", "mesh", "shootinggallery",
 		"-style", "tactical",
 		"-lit=false",
 		"-rifles", "1",
@@ -196,14 +196,14 @@ func TestMeshShootingGalleryErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{name: "missing_out", args: []string{"meshshootinggallery"}},
-		{name: "bad_style", args: []string{"meshshootinggallery", "-style", "laser", "-o", out}},
-		{name: "bad_width", args: []string{"meshshootinggallery", "-width", "0.5", "-o", out}},
-		{name: "bad_depth", args: []string{"meshshootinggallery", "-depth", "99", "-o", out}},
-		{name: "bad_height", args: []string{"meshshootinggallery", "-height", "0.9", "-o", out}},
-		{name: "bad_rifles", args: []string{"meshshootinggallery", "-rifles", "9", "-o", out}},
-		{name: "bad_targets", args: []string{"meshshootinggallery", "-targets", "1", "-o", out}},
-		{name: "extra_arg", args: []string{"meshshootinggallery", "-o", out, "extra"}},
+		{name: "missing_out", args: []string{"gen", "mesh", "shootinggallery"}},
+		{name: "bad_style", args: []string{"gen", "mesh", "shootinggallery", "-style", "laser", "-o", out}},
+		{name: "bad_width", args: []string{"gen", "mesh", "shootinggallery", "-width", "0.5", "-o", out}},
+		{name: "bad_depth", args: []string{"gen", "mesh", "shootinggallery", "-depth", "99", "-o", out}},
+		{name: "bad_height", args: []string{"gen", "mesh", "shootinggallery", "-height", "0.9", "-o", out}},
+		{name: "bad_rifles", args: []string{"gen", "mesh", "shootinggallery", "-rifles", "9", "-o", out}},
+		{name: "bad_targets", args: []string{"gen", "mesh", "shootinggallery", "-targets", "1", "-o", out}},
+		{name: "extra_arg", args: []string{"gen", "mesh", "shootinggallery", "-o", out, "extra"}},
 	}
 
 	for _, tc := range cases {

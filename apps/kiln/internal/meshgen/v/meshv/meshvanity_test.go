@@ -21,7 +21,7 @@ func TestMeshVanityAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshvanity",
+				"gen", "mesh", "vanity",
 				"-style", style,
 				"-seed", "42",
 				"-json",
@@ -35,7 +35,7 @@ func TestMeshVanityAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\nraw: %s", style, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshvanity" || doc.Style != style || doc.Output != outPath || !doc.Stool || !doc.Lit || doc.Seed != 42 {
+			if !doc.OK || doc.Command != "gen" || doc.Style != style || doc.Output != outPath || !doc.Stool || !doc.Lit || doc.Seed != 42 {
 				t.Fatalf("unexpected doc header for %s: %+v", style, doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes != 9 || len(doc.Materials) != 9 {
@@ -160,7 +160,7 @@ func TestMeshVanityStoolLitAndDimensionVariations(t *testing.T) {
 	outPath := filepath.Join(dir, "custom.glb")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshvanity",
+		"gen", "mesh", "vanity",
 		"-style", "artdeco",
 		"-width", "1.65",
 		"-depth", "0.68",
@@ -218,14 +218,14 @@ func TestMeshVanityCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshvanity"},
-		{"meshvanity", "extra.glb", "-o", outPath},
-		{"meshvanity", "-style", "baroque", "-o", outPath},
-		{"meshvanity", "-width", "0.2", "-o", outPath},
-		{"meshvanity", "-width", "9.0", "-o", outPath},
-		{"meshvanity", "-depth", "0.1", "-o", outPath},
-		{"meshvanity", "-height", "0.4", "-o", outPath},
-		{"meshvanity", "-height", "5.0", "-o", outPath},
+		{"gen", "mesh", "vanity"},
+		{"gen", "mesh", "vanity", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "vanity", "-style", "baroque", "-o", outPath},
+		{"gen", "mesh", "vanity", "-width", "0.2", "-o", outPath},
+		{"gen", "mesh", "vanity", "-width", "9.0", "-o", outPath},
+		{"gen", "mesh", "vanity", "-depth", "0.1", "-o", outPath},
+		{"gen", "mesh", "vanity", "-height", "0.4", "-o", outPath},
+		{"gen", "mesh", "vanity", "-height", "5.0", "-o", outPath},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer

@@ -57,7 +57,7 @@ func TestMeshPlowAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, tc.style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshplow",
+				"gen", "mesh", "plow",
 				"-o", outPath,
 				"-style", tc.style,
 				"-seed", "7",
@@ -71,7 +71,7 @@ func TestMeshPlowAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshplow" || doc.Style != tc.style || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Style != tc.style || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes != len(tc.wantMats) {
@@ -175,7 +175,7 @@ func TestMeshPlowFlagsAndVariations(t *testing.T) {
 	outPath := filepath.Join(dir, "tractor.glb")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshplow",
+		"gen", "mesh", "plow",
 		"-o", outPath,
 		"-style", "tractor",
 		"-blades", "4",
@@ -274,15 +274,15 @@ func TestMeshPlowValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_o", []string{"meshplow", "-json"}},
-		{"bad_style", []string{"meshplow", "-o", out, "-style", "harrow", "-json"}},
-		{"bad_width", []string{"meshplow", "-o", out, "-width", "0.1", "-json"}},
-		{"bad_depth", []string{"meshplow", "-o", out, "-depth", "20", "-json"}},
-		{"bad_height", []string{"meshplow", "-o", out, "-height", "-1", "-json"}},
-		{"bad_blades_low", []string{"meshplow", "-o", out, "-blades", "1", "-json"}},
-		{"bad_blades_high", []string{"meshplow", "-o", out, "-blades", "6", "-json"}},
-		{"bad_angle", []string{"meshplow", "-o", out, "-angle", "45", "-json"}},
-		{"extra_arg", []string{"meshplow", "-o", out, "extra", "-json"}},
+		{"missing_o", []string{"gen", "mesh", "plow", "-json"}},
+		{"bad_style", []string{"gen", "mesh", "plow", "-o", out, "-style", "harrow", "-json"}},
+		{"bad_width", []string{"gen", "mesh", "plow", "-o", out, "-width", "0.1", "-json"}},
+		{"bad_depth", []string{"gen", "mesh", "plow", "-o", out, "-depth", "20", "-json"}},
+		{"bad_height", []string{"gen", "mesh", "plow", "-o", out, "-height", "-1", "-json"}},
+		{"bad_blades_low", []string{"gen", "mesh", "plow", "-o", out, "-blades", "1", "-json"}},
+		{"bad_blades_high", []string{"gen", "mesh", "plow", "-o", out, "-blades", "6", "-json"}},
+		{"bad_angle", []string{"gen", "mesh", "plow", "-o", out, "-angle", "45", "-json"}},
+		{"extra_arg", []string{"gen", "mesh", "plow", "-o", out, "extra", "-json"}},
 	}
 
 	for _, tc := range cases {
@@ -296,7 +296,7 @@ func TestMeshPlowValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid json error envelope: %v\nraw=%s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "meshplow" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected error envelope: %+v", tc.name, doc)
 			}
 		})

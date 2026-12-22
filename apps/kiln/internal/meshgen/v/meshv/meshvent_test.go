@@ -18,7 +18,7 @@ func TestMeshVentCLIOperations(t *testing.T) {
 	// JSON turbine run with custom dimensions, fan rotation, and colors.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshvent",
+		"gen", "mesh", "vent",
 		"-style", "turbine",
 		"-width", "2.2",
 		"-height", "2.2",
@@ -36,7 +36,7 @@ func TestMeshVentCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshvent" || doc.Output != outTurbine ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outTurbine ||
 		doc.Style != "turbine" || doc.FanAngle != 45 || doc.Submeshes != 3 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -58,7 +58,7 @@ func TestMeshVentCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshvent",
+		"gen", "mesh", "vent",
 		"-style", "duct",
 		"-grille=false",
 		"-o", outOpenDuct,
@@ -90,13 +90,13 @@ func TestMeshVentCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshvent"},
-		{"meshvent", "extra.glb", "-o", outPath},
-		{"meshvent", "-style", "chimney", "-o", outPath},
-		{"meshvent", "-width", "-1", "-o", outPath},
-		{"meshvent", "-height", "-0.5", "-o", outPath},
-		{"meshvent", "-length", "-2", "-o", outPath},
-		{"meshvent", "-fan-angle", "NaN", "-o", outPath},
+		{"gen", "mesh", "vent"},
+		{"gen", "mesh", "vent", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "vent", "-style", "chimney", "-o", outPath},
+		{"gen", "mesh", "vent", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "vent", "-height", "-0.5", "-o", outPath},
+		{"gen", "mesh", "vent", "-length", "-2", "-o", outPath},
+		{"gen", "mesh", "vent", "-fan-angle", "NaN", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -108,12 +108,12 @@ func TestMeshVentCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex colors fail in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshvent", "-body-color", "not-a-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "vent", "-body-color", "not-a-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad body-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"meshvent", "-trim-color", "#123", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "vent", "-trim-color", "#123", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad trim-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

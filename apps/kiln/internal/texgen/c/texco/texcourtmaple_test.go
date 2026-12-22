@@ -21,7 +21,7 @@ func TestTexCourtMapleAllStylesAndMaps(t *testing.T) {
 			outDir := filepath.Join(dir, "court_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texcourtmaple",
+				"gen", "tex", "courtmaple",
 				"-out", outDir,
 				"-style", style,
 				"-size", "64",
@@ -38,7 +38,7 @@ func TestTexCourtMapleAllStylesAndMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texcourtmaple" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected envelope: %+v", doc)
 			}
 			if doc.OutDir != outDir || doc.Style != style || doc.Size != 64 || doc.Repeat != 3 || doc.Seed != 42 {
@@ -115,7 +115,7 @@ func TestTexCourtMapleAllStylesAndMaps(t *testing.T) {
 	textDir := filepath.Join(dir, "text_mode")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texcourtmaple",
+		"gen", "tex", "courtmaple",
 		"-out", textDir,
 		"-style", "gym",
 		"-size", "32",
@@ -144,7 +144,7 @@ func TestTexCourtMapleDeterministicAndSeamless(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"texcourtmaple",
+			"gen", "tex", "courtmaple",
 			"-out", tc.outDir,
 			"-style", "gym",
 			"-size", "64",
@@ -269,17 +269,17 @@ func TestTexCourtMapleCLIUsageErrors(t *testing.T) {
 	outDir := filepath.Join(dir, "out")
 
 	cases := [][]string{
-		{"texcourtmaple"},
-		{"texcourtmaple", "extra-arg", "-out", outDir},
-		{"texcourtmaple", "-out", outDir, "-style", "unknown"},
-		{"texcourtmaple", "-out", outDir, "-size", "8"},
-		{"texcourtmaple", "-out", outDir, "-size", "8192"},
-		{"texcourtmaple", "-out", outDir, "-repeat", "0"},
-		{"texcourtmaple", "-out", outDir, "-repeat", "64"},
-		{"texcourtmaple", "-out", outDir, "-wear", "-0.1"},
-		{"texcourtmaple", "-out", outDir, "-wear", "1.5"},
-		{"texcourtmaple", "-out", outDir, "-tint", "not-a-color"},
-		{"texcourtmaple", "-out", outDir, "-tint", "#12345"},
+		{"gen", "tex", "courtmaple"},
+		{"gen", "tex", "courtmaple", "extra-arg", "-out", outDir},
+		{"gen", "tex", "courtmaple", "-out", outDir, "-style", "unknown"},
+		{"gen", "tex", "courtmaple", "-out", outDir, "-size", "8"},
+		{"gen", "tex", "courtmaple", "-out", outDir, "-size", "8192"},
+		{"gen", "tex", "courtmaple", "-out", outDir, "-repeat", "0"},
+		{"gen", "tex", "courtmaple", "-out", outDir, "-repeat", "64"},
+		{"gen", "tex", "courtmaple", "-out", outDir, "-wear", "-0.1"},
+		{"gen", "tex", "courtmaple", "-out", outDir, "-wear", "1.5"},
+		{"gen", "tex", "courtmaple", "-out", outDir, "-tint", "not-a-color"},
+		{"gen", "tex", "courtmaple", "-out", outDir, "-tint", "#12345"},
 	}
 
 	for _, args := range cases {
