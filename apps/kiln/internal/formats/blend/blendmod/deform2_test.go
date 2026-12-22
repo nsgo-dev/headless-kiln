@@ -10,7 +10,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 )
 
-// TestDeform2MatchesBlender runs every object's modifiers of the second deform fixture (testdata/gen/make_deform2_fixtures.py) and compares each vertex with where Blender 5.2 moves it, within 1e-4 of the mesh's bounding-box diagonal; the objects with settings kiln reports must fail with an error naming them.
+// TestDeform2MatchesBlender runs every object's modifiers of the second deform fixture (testdata/gen/make_deform2_fixtures.py), but for the armature's, and compares each vertex with where Blender 5.2 moves it, within 1e-4 of the mesh's bounding-box diagonal; the objects with settings kiln reports must fail with an error naming them.
 func TestDeform2MatchesBlender(t *testing.T) {
 	sc, golden := loadDeform2(t)
 	reported := map[string]string{
@@ -23,6 +23,10 @@ func TestDeform2MatchesBlender(t *testing.T) {
 			continue
 		}
 		seen++
+		if slices.ContainsFunc(o.Modifiers, func(md blend.Modifier) bool { return md.Kind == "armature" }) {
+			// The importer skins these; sceneimport's TestConvertBlendArmatureOptionsMatchBlender holds them to Blender.
+			continue
+		}
 		t.Run(o.Name, func(t *testing.T) {
 			m, err := evaluate(o)
 			if msg, ok := reported[o.Name]; ok {
