@@ -107,6 +107,12 @@ type Mesh struct {
 	// SharpEdges marks the edges set sharp, and SharpFaces the faces shaded flat; nil when none are.
 	SharpEdges []bool
 	SharpFaces []bool
+	// EdgeCrease and EdgeBevelWeight are each edge's subdivision crease and bevel weight in [0, 1], VertexCrease and VertexBevelWeight each vertex's, and Seams marks the edges that are UV seams; each nil when the mesh has no such attribute.
+	EdgeCrease, EdgeBevelWeight     []float32
+	VertexCrease, VertexBevelWeight []float32
+	Seams                           []bool
+	// Attributes holds every generic attribute the mesh stores but its positions and topology, in the file's order, Blender's own (such as sharp_face, the UV maps and .sculpt_face_set) among them.
+	Attributes []Attribute
 	// MaterialIndex is each face's material slot, nil for all in slot 0.
 	MaterialIndex []int32
 	// UVs are the UV maps, per corner, the active (rendered) one first.
@@ -145,6 +151,15 @@ type ColorAttribute struct {
 	Name   string
 	Corner bool
 	Data   [][4]float32
+}
+
+// Attribute is one generic mesh attribute: its name, domain (point, edge, face or corner), type (bool, int8, int16_2d, int32, int32_2d, float, float2, float3, float4x4, byte_color, float_color, quaternion or string) and its values, Components numbers per element of the domain: booleans as 0 or 1, integers as they are, byte colours as linear RGBA as Blender's Python API gives them, quaternions as w, x, y, z and matrices column by column. A string attribute holds no values.
+type Attribute struct {
+	Name       string
+	Domain     string
+	Type       string
+	Components int
+	Values     []float32
 }
 
 // Weight is one vertex group's weight on a vertex.

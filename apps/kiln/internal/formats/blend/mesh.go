@@ -207,6 +207,7 @@ func (r *reader) mesh(v Value) *Mesh {
 	if f.Version < 401 && v.Int("flag")&(1<<5) != 0 {
 		m.AutoSmooth, m.AutoSmoothAngle = true, v.Float("smoothresh", "smoothresh_legacy")
 	}
+	r.attributes(m, attrs, counts)
 	r.uvs(m, v, attrs, counts[domainCorner])
 	r.colors(m, v, attrs, counts)
 	if a := find(domainCorner, "custom_normal", "float3"); a != nil {
@@ -275,6 +276,106 @@ func (r *reader) checkFaces(m *Mesh) bool {
 		}
 	}
 	return true
+}
+
+// domainNames names the attribute domains by number.
+var domainNames = [4]string{"point", "edge", "face", "corner"}
+
+// kindComponents are the numbers per element of each generic kind Mesh.Attributes holds.
+var kindComponents = map[string]int{"bool": 1, "int8": 1, "int16_2d": 2, "int32": 1, "int32_2d": 2, "float": 1, "float2": 2, "float3": 3, "float4x4": 16, "byte_color": 4, "float_color": 4, "quaternion": 4, "string": 0}
+
+// topology names the attributes Read takes as the mesh's positions and topology rather than as attributes.
+var topology = map[string]bool{"position": true, ".edge_verts": true, ".corner_vert": true, ".corner_edge": true}
+
+// attributes reads the generic attributes into m.Attributes, and the edge and vertex creases, bevel weights and UV seams Blender 4.0 and later store as attributes (.uv_seam before 5.0) into their fields.
+func (r *reader) attributes(m *Mesh, attrs []attr, counts [4]int) {
+	for i := range attrs {
+		a := &attrs[i]
+		comps, ok := kindComponents[a.kind]
+		if !ok || topology[a.name] || a.domain < 0 || a.domain >= len(domainNames) {
+			continue
+		}
+		out := Attribute{Name: a.name, Domain: domainNames[a.domain], Type: a.kind, Components: comps}
+		n := counts[a.domain]
+		if comps > 0 {
+			if out.Values = r.attrValues(a, n, comps); out.Values == nil {
+				continue
+			}
+		}
+		m.Attributes = append(m.Attributes, out)
+		if a.kind != "float" && a.kind != "bool" {
+			continue
+		}
+		switch {
+		case a.name == "crease_edge" && a.domain == domainEdge:
+			m.EdgeCrease = out.Values
+		case a.name == "bevel_weight_edge" && a.domain == domainEdge:
+			m.EdgeBevelWeight = out.Values
+		case a.name == "crease_vert" && a.domain == domainPoint:
+			m.VertexCrease = out.Values
+		case a.name == "bevel_weight_vert" && a.domain == domainPoint:
+			m.VertexBevelWeight = out.Values
+		case (a.name == "uv_seam" || a.name == ".uv_seam") && a.domain == domainEdge && a.kind == "bool":
+			m.Seams = make([]bool, n)
+			for e, x := range out.Values {
+				m.Seams[e] = x != 0
+			}
+		}
+	}
+}
+
+// attrValues returns n elements of comps numbers of a generic attribute as Attribute holds them, nil when its data does not hold them.
+func (r *reader) attrValues(a *attr, n, comps int) []float32 {
+	o := r.f.Order
+	switch a.kind {
+	case "bool", "int8":
+		b := r.raw(a, n, 1)
+		if b == nil {
+			return nil
+		}
+		out := make([]float32, n)
+		for i := range out {
+			if a.kind == "bool" {
+				if b[i] != 0 {
+					out[i] = 1
+				}
+			} else {
+				out[i] = float32(int8(b[i]))
+			}
+		}
+		return out
+	case "int16_2d":
+		b := r.raw(a, n, 4)
+		if b == nil {
+			return nil
+		}
+		out := make([]float32, 2*n)
+		for i := range out {
+			out[i] = float32(int16(o.Uint16(b[i*2:])))
+		}
+		return out
+	case "int32", "int32_2d":
+		is := r.int32s(a, n, comps)
+		if is == nil {
+			return nil
+		}
+		out := make([]float32, len(is))
+		for i, x := range is {
+			out[i] = float32(x)
+		}
+		return out
+	case "byte_color":
+		b := r.raw(a, n, 4)
+		if b == nil {
+			return nil
+		}
+		out := make([]float32, 4*n)
+		for i := range n {
+			out[i*4], out[i*4+1], out[i*4+2], out[i*4+3] = srgbToLinear(b[i*4]), srgbToLinear(b[i*4+1]), srgbToLinear(b[i*4+2]), float32(b[i*4+3])/255
+		}
+		return out
+	}
+	return r.floats(a, n, comps)
 }
 
 // uvs reads the UV maps: float2 corner attributes from 3.5, MLoopUV layers before; the render one first.
