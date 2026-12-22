@@ -10,8 +10,8 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexdelight"
 )
 
-var TexcurvCommand = &clikit.Command{
-	Name:    "texcurv",
+var TexcurvatureCommand = &clikit.Command{
+	Name:    "texcurvature",
 	Args:    "<input-image>",
 	Summary: "Bake a signed curvature, convexity edge-wear, or concave cavity map from a heightmap or normal map",
 	Define:  tcrvDefine,
@@ -52,10 +52,10 @@ func tcrvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 1 {
-			return clikit.Usagef("texcurv takes one input image, got %d arguments", len(args))
+			return clikit.Usagef("texcurvature takes one input image, got %d arguments", len(args))
 		}
 		if strings.TrimSpace(out) == "" {
-			return clikit.Usagef("texcurv needs -o for the output file")
+			return clikit.Usagef("texcurvature needs -o for the output file")
 		}
 
 		inMode := strings.ToLower(strings.TrimSpace(inputMode))
@@ -104,7 +104,7 @@ func tcrvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := tcrvResult{
-			Result:        clikit.Result{Version: clikit.JSONVersion, Command: "texcurv"},
+			Result:        clikit.Result{Version: clikit.JSONVersion, Command: "texcurvature"},
 			TexCurvReport: report,
 		}
 		if !asJSON {

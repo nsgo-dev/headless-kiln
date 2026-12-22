@@ -34,14 +34,14 @@ func TestTexQuantCLIOperations(t *testing.T) {
 	// Median-cut with -colors 8 and -json.
 	mcOut := filepath.Join(dir, "mc8.png")
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texquant", inPath, "-palette", "median-cut", "-colors", "8", "-dither", "bayer4", "-json", "-o", mcOut}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texquant median-cut exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+	if code := Run([]string{"texquantize", inPath, "-palette", "median-cut", "-colors", "8", "-dither", "bayer4", "-json", "-o", mcOut}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("texquantize median-cut exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 	var doc tqntResult
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texquant" || doc.Palette != "median-cut" || doc.Dither != "bayer4" || doc.Width != 32 || doc.Height != 32 || doc.Output != mcOut {
+	if !doc.OK || doc.Command != "texquantize" || doc.Palette != "median-cut" || doc.Dither != "bayer4" || doc.Width != 32 || doc.Height != 32 || doc.Output != mcOut {
 		t.Fatalf("unexpected median-cut doc: %+v", doc)
 	}
 	if doc.UniqueColorsAfter > 8 || doc.UniqueColorsAfter < 2 {
@@ -56,8 +56,8 @@ func TestTexQuantCLIOperations(t *testing.T) {
 	gbOut := filepath.Join(dir, "gb.png")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"texquant", inPath, "-palette", "gameboy", "-dither", "floyd", "-strength", "0.8", "-preserve-alpha=false", "-o", gbOut}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texquant gameboy exit %d, stderr=%s", code, stderr.String())
+	if code := Run([]string{"texquantize", inPath, "-palette", "gameboy", "-dither", "floyd", "-strength", "0.8", "-preserve-alpha=false", "-o", gbOut}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("texquantize gameboy exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), gbOut) || !strings.Contains(stdout.String(), "palette=gameboy") {
 		t.Fatalf("unexpected stdout: %q", stdout.String())
@@ -71,8 +71,8 @@ func TestTexQuantCLIOperations(t *testing.T) {
 	ps1Out := filepath.Join(dir, "ps1.jpg")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"texquant", inPath, "-palette", "ps1-5bit", "-dither", "bayer8", "-json", "-o", ps1Out}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texquant ps1-5bit exit %d, stderr=%s", code, stderr.String())
+	if code := Run([]string{"texquantize", inPath, "-palette", "ps1-5bit", "-dither", "bayer8", "-json", "-o", ps1Out}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("texquantize ps1-5bit exit %d, stderr=%s", code, stderr.String())
 	}
 	var ps1Doc tqntResult
 	if err := json.Unmarshal(stdout.Bytes(), &ps1Doc); err != nil {
@@ -90,22 +90,22 @@ func TestTexQuantCLIUsageErrors(t *testing.T) {
 	clikittest.WriteNRGBA(t, inPath, clikittest.SolidNRGBA(8, 8, color.NRGBA{R: 128, G: 128, B: 128, A: 255}))
 
 	cases := [][]string{
-		{"texquant"},
-		{"texquant", inPath},
-		{"texquant", inPath, "-palette", "unknown", "-o", outPath},
-		{"texquant", inPath, "-colors", "1", "-o", outPath},
-		{"texquant", inPath, "-colors", "300", "-o", outPath},
-		{"texquant", inPath, "-dither", "unknown", "-o", outPath},
-		{"texquant", inPath, "-strength", "-0.1", "-o", outPath},
-		{"texquant", inPath, "-strength", "1.5", "-o", outPath},
-		{"texquant", inPath, "-palette", "custom", "-o", outPath},
-		{"texquant", inPath, "-palette", "#12345,#ffffff", "-o", outPath},
-		{"texquant", inPath, "-levels", "1", "-o", outPath},
-		{"texquant", inPath, "-levels", "65", "-o", outPath},
-		{"texquant", inPath, "-pixel-size", "0", "-o", outPath},
-		{"texquant", inPath, "-alpha-threshold", "256", "-o", outPath},
-		{"texquant", inPath, "-binary-alpha", "-alpha-dither", "-o", outPath},
-		{"texquant", inPath, "-alpha-dither", "-preserve-alpha=false", "-o", outPath},
+		{"texquantize"},
+		{"texquantize", inPath},
+		{"texquantize", inPath, "-palette", "unknown", "-o", outPath},
+		{"texquantize", inPath, "-colors", "1", "-o", outPath},
+		{"texquantize", inPath, "-colors", "300", "-o", outPath},
+		{"texquantize", inPath, "-dither", "unknown", "-o", outPath},
+		{"texquantize", inPath, "-strength", "-0.1", "-o", outPath},
+		{"texquantize", inPath, "-strength", "1.5", "-o", outPath},
+		{"texquantize", inPath, "-palette", "custom", "-o", outPath},
+		{"texquantize", inPath, "-palette", "#12345,#ffffff", "-o", outPath},
+		{"texquantize", inPath, "-levels", "1", "-o", outPath},
+		{"texquantize", inPath, "-levels", "65", "-o", outPath},
+		{"texquantize", inPath, "-pixel-size", "0", "-o", outPath},
+		{"texquantize", inPath, "-alpha-threshold", "256", "-o", outPath},
+		{"texquantize", inPath, "-binary-alpha", "-alpha-dither", "-o", outPath},
+		{"texquantize", inPath, "-alpha-dither", "-preserve-alpha=false", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -116,7 +116,7 @@ func TestTexQuantCLIUsageErrors(t *testing.T) {
 	}
 }
 
-// TestTexQuantCLIPortedFlags runs the flags texquant took over from texquantize, texposter and texdither.
+// TestTexQuantCLIPortedFlags runs the flags texquantize took over from texquantize, texposter and texdither.
 func TestTexQuantCLIPortedFlags(t *testing.T) {
 	dir := t.TempDir()
 	inPath := filepath.Join(dir, "grad.png")
@@ -125,7 +125,7 @@ func TestTexQuantCLIPortedFlags(t *testing.T) {
 	run := func(args ...string) tqntResult {
 		t.Helper()
 		var stdout, stderr bytes.Buffer
-		full := append([]string{"texquant", inPath, "-json"}, args...)
+		full := append([]string{"texquantize", inPath, "-json"}, args...)
 		if code := Run(full, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("%v: exit %d, stderr=%s stdout=%s", args, code, stderr.String(), stdout.String())
 		}
@@ -202,7 +202,7 @@ func TestTexQuantCLIPortedFlags(t *testing.T) {
 
 	// Without the new flags the JSON report carries none of their fields.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texquant", inPath, "-json", "-o", filepath.Join(dir, "plain.png")}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"texquantize", inPath, "-json", "-o", filepath.Join(dir, "plain.png")}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("plain: exit %d %s", code, stderr.String())
 	}
 	for _, field := range []string{"levels", "pixelSize", "serpentine", "binaryAlpha", "alphaThreshold", "alphaDither"} {

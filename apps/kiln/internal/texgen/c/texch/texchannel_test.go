@@ -24,7 +24,7 @@ func TestTexChanCLISwizzleAndNormalOps(t *testing.T) {
 	// Swizzle + alpha injection + JSON output.
 	outSwizzle := filepath.Join(dir, "swizzled.png")
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"texchan", srcPath, "-swizzle", "bgra", "-alpha", maskPath, "-json", "-o", outSwizzle}, nil, &stdout, &stderr)
+	code := Run([]string{"texchannel", srcPath, "-swizzle", "bgra", "-alpha", maskPath, "-json", "-o", outSwizzle}, nil, &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("swizzle exit %d: stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
@@ -32,7 +32,7 @@ func TestTexChanCLISwizzleAndNormalOps(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texchan" || doc.Swizzle != "bgra" || !doc.AlphaInjected || doc.Width != 8 || doc.Height != 8 {
+	if !doc.OK || doc.Command != "texchannel" || doc.Swizzle != "bgra" || !doc.AlphaInjected || doc.Width != 8 || doc.Height != 8 {
 		t.Fatalf("unexpected json result: %+v", doc)
 	}
 	got := clikittest.ReadNRGBA(t, outSwizzle).NRGBAAt(4, 4)
@@ -46,7 +46,7 @@ func TestTexChanCLISwizzleAndNormalOps(t *testing.T) {
 	outNorm := filepath.Join(dir, "normal_dx.png")
 	stdout.Reset()
 	stderr.Reset()
-	code = Run([]string{"texchan", normalPath, "-flip-normal-y", "-renormalize", "-o", outNorm}, nil, &stdout, &stderr)
+	code = Run([]string{"texchannel", normalPath, "-flip-normal-y", "-renormalize", "-o", outNorm}, nil, &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("normal exit %d: stderr=%s", code, stderr.String())
 	}
@@ -66,7 +66,7 @@ func TestTexChanCLISwizzleAndNormalOps(t *testing.T) {
 	outUnpre := filepath.Join(dir, "unpremul.png")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"texchan", srcPath, "-premul", "-o", outPre}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"texchannel", srcPath, "-premul", "-o", outPre}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("premul exit %d: stderr=%s", code, stderr.String())
 	}
 	if p := clikittest.ReadNRGBA(t, outPre).NRGBAAt(0, 0); p.R >= 200 {
@@ -74,7 +74,7 @@ func TestTexChanCLISwizzleAndNormalOps(t *testing.T) {
 	}
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"texchan", outPre, "-unpremul", "-o", outUnpre}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"texchannel", outPre, "-unpremul", "-o", outUnpre}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("unpremul exit %d: stderr=%s", code, stderr.String())
 	}
 	up := clikittest.ReadNRGBA(t, outUnpre).NRGBAAt(0, 0)
@@ -90,11 +90,11 @@ func TestTexChanCLIUsageErrors(t *testing.T) {
 	clikittest.WriteNRGBA(t, inPath, image.NewNRGBA(image.Rect(0, 0, 2, 2)))
 
 	cases := [][]string{
-		{"texchan"},
-		{"texchan", inPath},
-		{"texchan", inPath, "-swizzle", "rgb", "-o", outPath},
-		{"texchan", inPath, "-swizzle", "rgza", "-o", outPath},
-		{"texchan", inPath, "-premul", "-unpremul", "-o", outPath},
+		{"texchannel"},
+		{"texchannel", inPath},
+		{"texchannel", inPath, "-swizzle", "rgb", "-o", outPath},
+		{"texchannel", inPath, "-swizzle", "rgza", "-o", outPath},
+		{"texchannel", inPath, "-premul", "-unpremul", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -105,7 +105,7 @@ func TestTexChanCLIUsageErrors(t *testing.T) {
 	}
 }
 
-// TestTexChanCLIExpressionsInvertAndLinear covers the channel expressions and inversion that kiln texchannel and kiln texinvert had before they were merged into texchan.
+// TestTexChanCLIExpressionsInvertAndLinear covers the channel expressions and inversion that kiln texchannel and kiln texinvert had before they were merged into texchannel.
 func TestTexChanCLIExpressionsInvertAndLinear(t *testing.T) {
 	dir := t.TempDir()
 	inPath := filepath.Join(dir, "in.png")
@@ -117,7 +117,7 @@ func TestTexChanCLIExpressionsInvertAndLinear(t *testing.T) {
 	run := func(args ...string) (int, string, string) {
 		t.Helper()
 		var stdout, stderr bytes.Buffer
-		code := Run(append([]string{"texchan", inPath}, args...), nil, &stdout, &stderr)
+		code := Run(append([]string{"texchannel", inPath}, args...), nil, &stdout, &stderr)
 		return code, stdout.String(), stderr.String()
 	}
 
@@ -174,7 +174,7 @@ func TestTexChanCLIExpressionsInvertAndLinear(t *testing.T) {
 		{"-invert", "rx", "-o", plainOut},
 	} {
 		if code, _, _ := run(args...); code != ExitUsage {
-			t.Errorf("texchan %v: exit %d, want ExitUsage", args, code)
+			t.Errorf("texchannel %v: exit %d, want ExitUsage", args, code)
 		}
 	}
 }

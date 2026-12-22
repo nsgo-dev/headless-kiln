@@ -10,8 +10,8 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexspecaa"
 )
 
-var TexseamCommand = &clikit.Command{
-	Name:    "texseam",
+var TexseamlessCommand = &clikit.Command{
+	Name:    "texseamless",
 	Args:    "<input-image>",
 	Summary: "Make textures seamlessly tileable or audit border seam error",
 	Define:  tsmlDefine,
@@ -56,10 +56,10 @@ func tsmlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 1 {
-			return clikit.Usagef("texseam takes one input image, got %d arguments", len(args))
+			return clikit.Usagef("texseamless takes one input image, got %d arguments", len(args))
 		}
 		if !audit && strings.TrimSpace(out) == "" {
-			return clikit.Usagef("texseam needs -o <output-image> unless -audit is set")
+			return clikit.Usagef("texseamless needs -o <output-image> unless -audit is set")
 		}
 		mode, err := mediatexspecaa.ParseTexSeamMode(modeStr)
 		if err != nil {
@@ -125,7 +125,7 @@ func tsmlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := tsmlResult{
-			Result:        clikit.Result{Version: clikit.JSONVersion, Command: "texseam"},
+			Result:        clikit.Result{Version: clikit.JSONVersion, Command: "texseamless"},
 			TexSeamReport: report,
 		}
 		if !asJSON {

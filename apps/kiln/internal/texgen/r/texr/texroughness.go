@@ -10,8 +10,8 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediatexsandstone"
 )
 
-var TexroughCommand = &clikit.Command{
-	Name:    "texrough",
+var TexroughnessCommand = &clikit.Command{
+	Name:    "texroughness",
 	Args:    "<input-image>",
 	Summary: "Synthesize a physically calibrated PBR roughness or gloss map from an albedo or heightmap texture",
 	Define:  trghDefine,
@@ -54,10 +54,10 @@ func trghDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 1 {
-			return clikit.Usagef("texrough takes one input image, got %d arguments", len(args))
+			return clikit.Usagef("texroughness takes one input image, got %d arguments", len(args))
 		}
 		if strings.TrimSpace(out) == "" {
-			return clikit.Usagef("texrough needs -o for the output file")
+			return clikit.Usagef("texroughness needs -o for the output file")
 		}
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
@@ -120,7 +120,7 @@ func trghDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := trghResult{
-			Result:         clikit.Result{Version: clikit.JSONVersion, Command: "texrough"},
+			Result:         clikit.Result{Version: clikit.JSONVersion, Command: "texroughness"},
 			TexRoughReport: report,
 		}
 		if !asJSON {

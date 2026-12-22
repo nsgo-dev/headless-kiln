@@ -6,6 +6,6 @@ import "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 // Tools are the package's commands that work on an input image; kiln's command table lists them.
 var Tools = []*clikit.Command{
 	TexcubemapCommand,
-	TexcurvCommand,
+	TexcurvatureCommand,
 	TexcurvesCommand,
 }

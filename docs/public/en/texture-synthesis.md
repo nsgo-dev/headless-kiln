@@ -5,7 +5,7 @@ group: Guides
 order: 48
 ---
 
-`kiln texseam` makes an image tile by blending or mirroring its own edges, which ghosts features near the seam and keeps the image's size or at most doubles it. `kiln texsynth` builds a new texture out of pieces of a sample instead, so features stay whole and the tile can be any size.
+`kiln texseamless` makes an image tile by blending or mirroring its own edges, which ghosts features near the seam and keeps the image's size or at most doubles it. `kiln texsynth` builds a new texture out of pieces of a sample instead, so features stay whole and the tile can be any size.
 
 ## Quilting a tile
 
@@ -45,7 +45,7 @@ kiln texsynth -mode stochastic -in rocks_tile.png -companion normal=rocks_tile_n
 | `godot` | `kiln_stochastic.gdshader` | Godot 4 spatial shader filling albedo, normal map, roughness, metallic, AO or emission from maps of those names. |
 | `wgsl` | `kiln_stochastic.wgsl` | NSGo Game custom material shader drawing the base map unlit. |
 
-- The input should already tile: quilt it, or run `kiln texseam`, first.
+- The input should already tile: quilt it, or run `kiln texseamless`, first.
 - With `-decorrelate`, the default, each map is remapped along its principal colour axes, as the papers do, so blending its channels independently does not produce colours the map never had.
 - Import T and the LUT as linear data, not sRGB: T with repeat wrapping and mipmaps, the LUT without mipmaps. The shaders decode an sRGB base map (`-srgb`) after the lookup.
 - The LUT is not prefiltered per mip level as Deliot and Heitz's is, so at a distance the texture's contrast drifts toward its median colour.

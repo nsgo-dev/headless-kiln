@@ -10,5 +10,5 @@ var Generators = []*clikit.Command{
 
 // Tools are the package's commands that work on an input image; kiln's command table lists them.
 var Tools = []*clikit.Command{
-	TexseamCommand,
+	TexseamlessCommand,
 }

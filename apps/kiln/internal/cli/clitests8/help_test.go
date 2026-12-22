@@ -22,7 +22,7 @@ var helpEvalTasks = []struct {
 	want []string
 }{
 	{"reduce the triangle count of this model for mobile", []string{"lodgen", "budgetfit", "meshdecimate", "mesh"}},
-	{"make the texture tile without seams", []string{"texseam"}},
+	{"make the texture tile without seams", []string{"texseamless"}},
 	{"add a walk cycle to my rigged character", []string{"clip"}},
 	{"check the glb fits a web budget", []string{"check", "glbbudget", "preflight"}},
 	{"convert an fbx from mixamo to glb", []string{"convert"}},

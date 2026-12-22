@@ -11,8 +11,8 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 )
 
-var TexchanCommand = &clikit.Command{
-	Name:    "texchan",
+var TexchannelCommand = &clikit.Command{
+	Name:    "texchannel",
 	Args:    "<input-image>",
 	Summary: "Swizzle, invert, extract or combine RGBA texture channels and convert normal map Y polarity",
 	Define:  tchnDefine,
@@ -55,10 +55,10 @@ func tchnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 1 {
-			return clikit.Usagef("texchan takes one input image, got %d arguments", len(args))
+			return clikit.Usagef("texchannel takes one input image, got %d arguments", len(args))
 		}
 		if strings.TrimSpace(out) == "" {
-			return clikit.Usagef("texchan requires -o <out.png>")
+			return clikit.Usagef("texchannel requires -o <out.png>")
 		}
 		if premul && unpremul {
 			return clikit.Usagef("-premul and -unpremul are mutually exclusive")
@@ -98,7 +98,7 @@ func tchnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		doc := tchnResult{
 			Result: clikit.Result{
 				Version:     clikit.JSONVersion,
-				Command:     "texchan",
+				Command:     "texchannel",
 				Diagnostics: []diag.Diagnostic{},
 			},
 			TexChannelReport: rep,

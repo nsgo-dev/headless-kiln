@@ -6,7 +6,7 @@
 - Add `-scheme poke` and `-poke-offset` to `kiln subdiv` (#2792 by @houko).
 - Add `-fix-nan` and `-fix-tangents` to `kiln meshclean` (#2792 by @houko).
 - Add `-mode hemisphere`, `-up-bias` and `-center bounds` to `kiln normaledit` (#2792 by @houko).
-- Add `-smooth`, `-invert`, `-solid-base`, `-albedo` and `-roughness` to `kiln meshgrid` (#2792 by @houko).
+- Add `-smooth`, `-invert`, `-solid-base`, `-albedo` and `-roughness` to `kiln gen mesh grid` (#2792 by @houko).
 - Add `-channel 1` packing and `-keep-scale` to `kiln uv -pack` (#2792 by @houko).
 - Add `-uv-scale` to `kiln arch` (#2792 by @houko).
 - Add `-margin`, `-density`, `-repair`, `-fbx-smoothing` and `-format` to `kiln destruct` (#2792 by @houko).
@@ -28,7 +28,7 @@
 - Remove `kiln deform` and `kiln meshshear`, merged into `kiln bend`, `cast`, `wave`, `displace` and `meshinflate` (#2792 by @houko).
 - Remove `kiln topo`, merged into `kiln subdiv`, `meshnormal` and `meshflip` (#2792 by @houko).
 - Remove `kiln meshnormalize`, merged into `kiln meshclean` (#2792 by @houko).
-- Remove `kiln heightmap`, merged into `kiln meshgrid` (#2792 by @houko).
+- Remove `kiln heightmap`, merged into `kiln gen mesh grid` (#2792 by @houko).
 - Remove `kiln meshuvpack`, merged into `kiln uv -pack` (#2792 by @houko).
 - Remove `kiln meshwall`, merged into `kiln arch` (#2792 by @houko).
 - Remove `kiln fracture`, merged into `kiln destruct` (#2792 by @houko).
