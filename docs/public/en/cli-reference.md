@@ -1049,6 +1049,7 @@ kiln bake [flags] <scene.yaml>
 | --- | --- | --- |
 | `-bounces N` | `2` | indirect light bounces N (0 for direct static light only) |
 | `-denoise filter` | `atrous` | post-bake denoise filter: atrous, bilateral or none |
+| `-device device` | `cpu` | device that path-traces the bake: cpu (bit-exact per GOARCH, so the lightmaps are the same on every machine), gpu (native ray queries on the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster, its lightmaps match cpu ones within sampling noise; fails where there is none) or auto (gpu when there is one with ray queries, else cpu, recorded as deviceFallback). Scenes with textured or vertex-coloured albedo, triplanar or emissive textures, blended materials or spot cookies still bake on the cpu |
 | `-directional` |  | also bake companion L1 SH directional lightmap atlases |
 | `-format format` | `rgbm` | lightmap atlas format: rgbm or hdr |
 | `-json` |  | write one JSON document to stdout, also on failure |

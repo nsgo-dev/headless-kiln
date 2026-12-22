@@ -42,6 +42,8 @@ The GPU path tracer must reproduce the CPU's decisions exactly, so it never cons
 - Each worker goroutine keeps 512 texels in flight as coroutines, each waiting on its own batch of rays. The calling goroutine owns the device and runs one batch at a time.
 - Without a GPU that has fragment storage buffers, or with a BVH too large to index in float32, `auto` bakes on the CPU and records why; `gpu` fails.
 
+`kiln bake -device` (default `cpu` for the same reason) hands the hardware GPU from `rendercore.OpenRayQueryDevice` to NSGo Game's lightmap and probe bake as `lightbake.Options.Hardware`. That bake has only a ray query compute path, so a GPU without ray queries counts as none. lightbake still bakes scenes its shader cannot shade (textured or vertex-coloured albedo, triplanar or emissive textures, blended materials, spot cookies) on the CPU without saying so, so `deviceFallback` cannot report it (nsgo-dev/nsgo-game#4844).
+
 ## Why `render.Session` wraps `scenemodel.Renderer`
 
 Kiln keeps `render.Session` over one device and a `scenemodel.Renderer` per scene rather than NSGo Game's `scenemodel.ImageRenderer`, which offers transparent backgrounds, FXAA, linear HDR readback and frame statistics ([nsgo-dev/nsgo-game#3673](https://github.com/nsgo-dev/nsgo-game/issues/3673)) but not what Kiln builds on them:
