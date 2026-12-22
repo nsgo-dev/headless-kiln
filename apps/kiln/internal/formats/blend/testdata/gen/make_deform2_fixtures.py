@@ -1,4 +1,4 @@
-# Builds testdata/deform/deform2_<suffix>.blend, objects running the deform modifiers of the second deform set (Wave, hooks and warps aimed at bones, custom falloff curves, Corrective and Laplacian Smooth, Curve, and the rest as they are added); deform2_<suffix>.json, where Blender moves every vertex of each mesh object, in the object's own space and vertex order, and of each shape-keyed one with a key at full value; and deform2_<suffix>.glb, Blender's glTF export with modifiers applied, so the evaluators and the importer can be held to Blender's.
+# Builds testdata/deform/deform2_<suffix>.blend, objects running the deform modifiers of the second deform set (Wave, hooks and warps aimed at bones, custom falloff curves, Corrective and Laplacian Smooth, Curve, Shrinkwrap, and the rest as they are added); deform2_<suffix>.json, where Blender moves every vertex of each mesh object, in the object's own space and vertex order, and of each shape-keyed one with a key at full value; and deform2_<suffix>.glb, Blender's glTF export with modifiers applied, so the evaluators and the importer can be held to Blender's.
 #
 #   timeout 120 Blender -b --factory-startup --python make_deform2_fixtures.py -- <testdata dir>/deform <suffix>
 import bmesh
@@ -295,6 +295,69 @@ def build_curves():
     curve_mod(ob, c, "POS_Y")
 
 
+def shrink(ob, target, method, mode="ON_SURFACE", offset=0.0):
+    m = ob.modifiers.new("Shrinkwrap", "SHRINKWRAP")
+    m.target, m.wrap_method, m.wrap_mode, m.offset = target, method, mode, offset
+    return m
+
+
+def build_shrinkwrap():
+    ground = link(bpy.data.objects.new("WrapGround", grid_mesh("WrapGroundMesh", 10, 6.0, lambda x, y: 0.4 * math.sin(1.3 * x) * math.cos(0.9 * y) + 0.1 * x)))
+    ground.location, ground.rotation_euler = (0, -36, 0), (0.1, -0.05, 0.3)
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=10, radius=1.0)
+    for v in bm.verts:
+        v.co = Vector((v.co.x * 1.3, v.co.y, v.co.z * (0.8 + 0.1 * math.sin(3 * v.co.x))))
+    me = bpy.data.meshes.new("WrapBallMesh")
+    bm.to_mesh(me)
+    bm.free()
+    ball = link(bpy.data.objects.new("WrapBall", me))
+    ball.location, ball.scale = (8, -36, 0), (1.2, 1.2, 1.2)
+    aux = link(bpy.data.objects.new("WrapRoof", grid_mesh("WrapRoofMesh", 3, 2.0)))
+    aux.location = (0.5, -36, 1.2)
+
+    ob = link(bpy.data.objects.new("ShrinkNearest", cube_mesh("ShrinkNearestMesh", (2, 2, 1), 4)))
+    ob.location = (0.3, -35.8, 0.6)
+    ramp_group(ob, "Stick", 0, -1, 1)
+    m = shrink(ob, ground, "NEAREST_SURFACEPOINT", offset=0.1)
+    m.vertex_group = "Stick"
+
+    ob = link(bpy.data.objects.new("ShrinkInside", grid_mesh("ShrinkInsideMesh", 8, 3.2, lambda x, y: 0.3 * x)))
+    ob.location = (8.2, -36.1, 0.2)
+    shrink(ob, ball, "NEAREST_SURFACEPOINT", "INSIDE", 0.15)
+
+    ob = link(bpy.data.objects.new("ShrinkOutsideSurface", grid_mesh("ShrinkOutsideSurfaceMesh", 8, 3.2, lambda x, y: -0.2 * y)))
+    ob.location = (7.9, -35.8, -0.1)
+    shrink(ob, ball, "NEAREST_SURFACEPOINT", "OUTSIDE_SURFACE", 0.1)
+
+    ob = link(bpy.data.objects.new("ShrinkOutside", grid_mesh("ShrinkOutsideMesh", 8, 3.2, lambda x, y: 0.2 * x * y)))
+    ob.location = (8.0, -36.2, 0.3)
+    shrink(ob, ball, "NEAREST_SURFACEPOINT", "OUTSIDE", 0.2)
+
+    ob = link(bpy.data.objects.new("ShrinkAbove", grid_mesh("ShrinkAboveMesh", 8, 3.0)))
+    ob.location = (-1.2, -36.5, 0.8)
+    shrink(ob, ground, "NEAREST_SURFACEPOINT", "ABOVE_SURFACE", 0.25)
+
+    ob = link(bpy.data.objects.new("ShrinkVertex", cube_mesh("ShrinkVertexMesh", (1.5, 1.5, 1.5), 3)))
+    ob.location = (1.5, -37, 0.5)
+    shrink(ob, ground, "NEAREST_VERTEX", offset=0.05)
+
+    ob = link(bpy.data.objects.new("ShrinkProject", grid_mesh("ShrinkProjectMesh", 8, 4.0, lambda x, y: 0.5 * math.sin(2 * x))))
+    ob.location, ob.rotation_euler = (0.4, -35.5, 0.1), (0.2, 0, 0.3)
+    m = shrink(ob, ground, "PROJECT", offset=0.1)
+    m.use_project_z, m.use_project_x, m.use_negative_direction = True, True, True
+    m.cull_face, m.use_invert_cull, m.project_limit = "BACK", True, 1.5
+
+    ob = link(bpy.data.objects.new("ShrinkNormal", grid_mesh("ShrinkNormalMesh", 6, 2.4, lambda x, y: 0.6 + 0.2 * x * y - 0.1 * x * x)))
+    ob.location = (0.2, -36.1, 0.3)
+    m = shrink(ob, ground, "PROJECT", "OUTSIDE", 0.1)
+    m.use_negative_direction, m.auxiliary_target = True, aux
+
+    ob = link(bpy.data.objects.new("ShrinkTargetNormal", grid_mesh("ShrinkTargetNormalMesh", 4, 2.0)))
+    ob.location = (-2, -38, 1)
+    shrink(ob, ground, "TARGET_PROJECT")
+
+
 def deformed(ob):
     deps = bpy.context.evaluated_depsgraph_get()
     ev = ob.evaluated_get(deps)
@@ -323,6 +386,7 @@ build_wave()
 build_bones()
 build_smoothing()
 build_curves()
+build_shrinkwrap()
 # The wave modifiers run at the frame the file is saved on.
 scene.frame_set(9)
 bpy.context.view_layer.update()
