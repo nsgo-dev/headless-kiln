@@ -1,0 +1,9 @@
+The node evaluation of this package is a Go port of parts of the Cycles renderer (https://github.com/blender/cycles, tag v5.2.0), Copyright 2011-2022 Blender Foundation and 2024-2025 Blender Authors, licensed under the Apache License, Version 2.0, the license of this repository (see LICENSE at its root). The code was modified: rewritten in Go in float32, as a register program evaluated per texel, and reduced to the parameters glTF's materials hold. The ported files are:
+
+- src/kernel/svm: image.h, mapping.h, mapping_util.h, vector_rotate.h, vector_transform.h, tex_coord.h, displace.h, attribute.h, vertex_color.h, fresnel.h, mix.h, invert.h, gamma.h, brightness.h, hsv.h, ramp.h, ramp_util.h, sepcomb_color.h and convert.h (image.go and the nodes_*.go files);
+- src/kernel/device/cpu/image.h, src/util/image_metadata.cpp and src/blender/image.cpp, for how images are stored, filtered and decoded (image.go);
+- src/scene/shader_graph.cpp (refine_bump_nodes) and src/scene/shader_nodes.cpp, for the bump node's height taps and the nodes' constant folding (nodes_vector.go, program.go);
+- src/blender/shader.cpp and src/blender/util.h, for how Blender's nodes, colour ramps, curve mappings and texture space reach Cycles (graph.go, nodes_color.go, surface.go);
+- src/kernel/integrator/init_from_bake.h, for the texel differentials the bump node steps by (surface.go).
+
+The reduction of shaders to glTF's lobes, the tangent-space normal bake, the quad triangulation and the reading of Blender's node data were written independently from glTF's specification, the Blender manual and Blender's Python API, and matched to the maps Blender 5.2 bakes with Cycles by the generator in testdata/gen, without using Blender's GPL source.

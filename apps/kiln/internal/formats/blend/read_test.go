@@ -331,33 +331,12 @@ func checkBones(t *testing.T, o *Object, w goldenObject) {
 
 func checkMaterial(t *testing.T, m *Material, w goldenMaterial) {
 	t.Helper()
-	p := w.Principled
-	if p == nil {
-		if !nearAll(f32s(m.BaseColor[:]), w.Viewport, 1e-5) {
-			t.Errorf("%s: base colour %v, want the viewport colour %v", w.Name, m.BaseColor, w.Viewport)
-		}
-		return
+	// A material with nodes is evaluated by package blendshader, whose tests check its Principled BSDF against the same golden file.
+	if m.Nodes != (w.Principled != nil) {
+		t.Errorf("%s: nodes %v, want %v", w.Name, m.Nodes, w.Principled != nil)
 	}
-	base := slices.Clone(p.BaseColor)
-	if p.BaseColorImage != nil {
-		// A linked input ignores its own value, as Blender's glTF exporter does: the texture alone gives the colour.
-		base = []float64{1, 1, 1, 1}
-	}
-	base[3] = p.Alpha
-	emission := []float64{p.Emission[0] * p.EmissionStrength, p.Emission[1] * p.EmissionStrength, p.Emission[2] * p.EmissionStrength}
-	if !nearAll(f32s(m.BaseColor[:]), base, 1e-5) || !near(float64(m.Metallic), p.Metallic, 1e-5) || !near(float64(m.Roughness), p.Roughness, 1e-5) || !nearAll(f32s(m.Emission[:]), emission, 1e-5) {
-		t.Errorf("%s: read %v metallic %v roughness %v emission %v; want %v, %v, %v, %v", w.Name, m.BaseColor, m.Metallic, m.Roughness, m.Emission, base, p.Metallic, p.Roughness, emission)
-	}
-	if wantMode := map[bool]string{true: "blend", false: "opaque"}[p.Alpha < 1]; m.AlphaMode != wantMode {
-		t.Errorf("%s: alpha mode %s, want %s", w.Name, m.AlphaMode, wantMode)
-	}
-	if img := p.BaseColorImage; img != nil {
-		ref := m.BaseColorMap
-		if ref == nil || ref.Image.Name != img.Name || ref.Image.Packed == nil != !img.Packed {
-			t.Errorf("%s: base colour map %+v, want %+v", w.Name, ref, img)
-		} else if !strings.HasPrefix(string(ref.Image.Packed), "\x89PNG") && !strings.HasPrefix(string(ref.Image.Packed), "\xFF\xD8\xFF") {
-			t.Errorf("%s: packed image is not the PNG or JPEG Blender packed", w.Name)
-		}
+	if w.Principled == nil && !nearAll(f32s(m.BaseColor[:]), w.Viewport, 1e-5) {
+		t.Errorf("%s: base colour %v, want the viewport colour %v", w.Name, m.BaseColor, w.Viewport)
 	}
 }
 

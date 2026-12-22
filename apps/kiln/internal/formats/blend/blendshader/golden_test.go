@@ -1,0 +1,200 @@
+package blendshader
+
+import (
+	"bytes"
+	"compress/gzip"
+	"encoding/json"
+	"image"
+	_ "image/png"
+	"math"
+	"os"
+	"testing"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+)
+
+// goldenFile is what testdata/gen/make_fixtures.py records from Cycles for each case of testdata/shader_b52.blend.
+type goldenFile struct {
+	Blender string       `json:"blender"`
+	Cases   []goldenCase `json:"cases"`
+}
+
+type goldenCase struct {
+	Object   string       `json:"object"`
+	Material string       `json:"material"`
+	Width    int          `json:"width"`
+	Height   int          `json:"height"`
+	Bakes    []goldenBake `json:"bakes"`
+}
+
+// goldenBake is one Cycles bake: per texel, rows bottom up, RGB or null where the bake left the texel empty.
+type goldenBake struct {
+	Kind   string      `json:"kind"`
+	Input  string      `json:"input"`
+	Type   string      `json:"type"`
+	Texels [][]float32 `json:"texels"`
+}
+
+// inputChannels are the channels the Principled inputs the fixtures route into an emission bake to.
+var inputChannels = map[string]int{"Base Color": chBase, "Metallic": chMetal, "Roughness": chRough, "Emission Color": chEmit, "Specular Tint": chSpecTint, "Sheen Tint": chSheen}
+
+func loadShaderFixture(t *testing.T) (*blend.Scene, goldenFile) {
+	t.Helper()
+	data, err := os.ReadFile("testdata/shader_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sc, err := blend.Read(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.Open("testdata/golden.json.gz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	zr, err := gzip.NewReader(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var g goldenFile
+	if err := json.NewDecoder(zr).Decode(&g); err != nil {
+		t.Fatal(err)
+	}
+	return sc, g
+}
+
+// decodePacked decodes a packed image as the importer does.
+func decodePacked(img *blend.Image) (image.Image, error) {
+	if img.Packed == nil {
+		return nil, nil
+	}
+	pix, _, err := image.Decode(bytes.NewReader(img.Packed))
+	return pix, err
+}
+
+// testTangents is the importer's MikkTSpace: NSGo Game's, on an unindexed mesh.
+func testTangents(positions, normals [][3]float32, uvs [][2]float32) [][4]float32 {
+	var m render3d.Mesh
+	for i := range positions {
+		p, n, uv := positions[i], normals[i], uvs[i]
+		m.Positions = append(m.Positions, math3d.Vec3{X: p[0], Y: p[1], Z: p[2]})
+		m.Normals = append(m.Normals, math3d.Vec3{X: n[0], Y: n[1], Z: n[2]})
+		m.UVs = append(m.UVs, math3d.Vec2{X: uv[0], Y: uv[1]})
+	}
+	if err := m.GenerateMikkTSpaceTangents(); err != nil {
+		return nil
+	}
+	out := make([][4]float32, len(m.Tangents))
+	for i, v := range m.Tangents {
+		out[i] = [4]float32{v.X, v.Y, v.Z, v.W}
+	}
+	return out
+}
+
+func encodeSRGB(v float32) float32 {
+	v = clamp01(v)
+	if v <= 0.0031308 {
+		return v * 12.92
+	}
+	return float32(1.055*math.Pow(float64(v), 1/2.4) - 0.055)
+}
+
+// TestBakeMatchesCycles bakes each fixture's material over its object and compares every texel Cycles baked with what kiln reads there, in the encoding glTF stores the map in: sRGB for colours, linear for the rest. The mean error must stay within 2/255, as issue #2804 asks.
+func TestBakeMatchesCycles(t *testing.T) {
+	sc, g := loadShaderFixture(t)
+	objects := map[string]*blend.Object{}
+	for _, o := range sc.Objects {
+		objects[o.Name] = o
+	}
+	for _, c := range g.Cases {
+		t.Run(c.Object, func(t *testing.T) {
+			o := objects[c.Object]
+			if o == nil || o.Mesh == nil || len(o.Materials) == 0 || o.Materials[0] == nil {
+				t.Fatalf("object %s with a material missing", c.Object)
+			}
+			sh := Compile(o.Materials[0], Options{Image: decodePacked, Warn: func(kind, detail string) { t.Logf("%s: %s", kind, detail) }})
+			surf := &Surface{Name: o.Name, Mesh: o.Mesh, Normals: o.Mesh.CornerNormals(sc.Version), World: o.World, Slots: 1, Tangents: testTangents}
+			var varying [numChannels]bool
+			for i := range varying {
+				varying[i] = true
+			}
+			b := sh.bake(surf, c.Width, c.Height, varying, [numChannels]*Map{})
+			if b == nil {
+				t.Fatal("nothing baked")
+			}
+			for _, gb := range c.Bakes {
+				name := gb.Kind
+				if gb.Input != "" {
+					name += " " + gb.Input
+				}
+				color := gb.Type == "RGBA" || gb.Kind == "base_alpha" || gb.Kind == "emission"
+				var sum, worst float64
+				n := 0
+				for y := range c.Height {
+					for x := range c.Width {
+						want := gb.Texels[y*c.Width+x]
+						i := (c.Height-1-y)*c.Width + x
+						if want == nil || !b.covered[i] {
+							continue
+						}
+						got := kilnTexel(b, gb, i)
+						k := 3
+						if gb.Kind == "alpha" || (gb.Kind == "input" && channelWidth[inputChannels[gb.Input]] == 1) {
+							k = 1
+						}
+						for j := range k {
+							gv, wv := got[j], want[j]
+							if color {
+								gv, wv = encodeSRGB(gv), encodeSRGB(wv)
+							} else if gb.Kind == "input" {
+								// The Principled BSDF clamps its factors, and glTF stores them within [0, 1].
+								gv, wv = clamp01(gv), clamp01(wv)
+							}
+							d := math.Abs(float64(gv - wv))
+							sum += d
+							worst = max(worst, d)
+							n++
+						}
+					}
+				}
+				if n == 0 {
+					t.Errorf("%s: no texel both baked", name)
+					continue
+				}
+				mean := sum / float64(n)
+				t.Logf("%s: mean error %.5f (%.2f/255), max %.4f over %d values", name, mean, mean*255, worst, n)
+				if mean > 2.0/255 {
+					t.Errorf("%s: mean error %.2f/255 exceeds 2/255 (max %.4f)", name, mean*255, worst)
+				}
+			}
+		})
+	}
+}
+
+// kilnTexel is what kiln baked at texel i for the Cycles bake gb.
+func kilnTexel(b *baked, gb goldenBake, i int) [3]float32 {
+	read := func(ch int) [3]float32 {
+		k := channelWidth[ch]
+		c := b.ch[ch][i*k : i*k+k]
+		if k == 1 {
+			return [3]float32{c[0], c[0], c[0]}
+		}
+		return [3]float32{c[0], c[1], c[2]}
+	}
+	switch gb.Kind {
+	case "normal":
+		v := read(chNormal)
+		return [3]float32{v[0]*0.5 + 0.5, v[1]*0.5 + 0.5, v[2]*0.5 + 0.5}
+	case "base_alpha":
+		v, a := read(chBase), read(chAlpha)[0]
+		return [3]float32{v[0] * a, v[1] * a, v[2] * a}
+	case "alpha":
+		return read(chAlpha)
+	case "emission":
+		return read(chEmit)
+	}
+	return read(inputChannels[gb.Input])
+}
