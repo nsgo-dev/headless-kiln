@@ -45,6 +45,8 @@ type Node struct {
 	Muted        bool
 	// Group is the tree a group node runs, nil for other nodes or a group node without one.
 	Group *Tree
+	// Zone is the closure zone of a Closure Input or Closure Output node, nil for other nodes and for a Closure Output node no input node is paired with.
+	Zone *Zone
 }
 
 // Socket is one input or output socket of a node.
@@ -162,8 +164,71 @@ func (r *treeReader) read(nt blend.Value, depth int) (*Tree, error) {
 			s.Links = append(s.Links, x.l)
 		}
 	}
+	t.readZones()
 	r.trees[nt.Block()] = t
 	return t, nil
+}
+
+// readZones pairs each Closure Input node with the Closure Output node its storage names by identifier and finds the nodes inside each zone.
+func (t *Tree) readZones() {
+	byID := map[int64]*Node{}
+	var ins []*Node
+	for _, n := range t.Nodes {
+		switch n.Idname {
+		case "NodeClosureOutput":
+			byID[n.V.Int("identifier")] = n
+		case "NodeClosureInput":
+			ins = append(ins, n)
+		}
+	}
+	if len(ins) == 0 {
+		return
+	}
+	// next lists the nodes each node's outputs are linked to.
+	next := map[*Node][]*Node{}
+	for _, n := range t.Nodes {
+		for _, s := range n.Inputs {
+			for _, l := range s.Links {
+				next[l.From.Node] = append(next[l.From.Node], n)
+			}
+		}
+	}
+	for _, in := range ins {
+		out := byID[in.V.Get("storage").Int("output_node_id")]
+		if out == nil || out.Zone != nil {
+			continue
+		}
+		z := &Zone{In: in, Out: out, inside: map[*Node]bool{}}
+		for _, s := range ItemSockets(in.Outputs) {
+			z.Inputs = append(z.Inputs, ZoneItem{Name: s.Name, Type: s.Type})
+		}
+		for _, s := range ItemSockets(out.Inputs) {
+			z.Outputs = append(z.Outputs, ZoneItem{Name: s.Name, Type: s.Type})
+		}
+		todo := []*Node{in}
+		for len(todo) > 0 {
+			n := todo[len(todo)-1]
+			todo = todo[:len(todo)-1]
+			for _, m := range next[n] {
+				if m != out && m != in && !z.inside[m] {
+					z.inside[m] = true
+					todo = append(todo, m)
+				}
+			}
+		}
+		in.Zone, out.Zone = z, z
+	}
+}
+
+// ItemSockets returns the item sockets of a node with a variable list of them, such as a bundle's or a closure's, without the empty socket that adds one.
+func ItemSockets(ss []*Socket) []*Socket {
+	out := make([]*Socket, 0, len(ss))
+	for _, s := range ss {
+		if s.Identifier != "__extend__" {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 func readSocket(sv blend.Value, n *Node, input bool) *Socket {

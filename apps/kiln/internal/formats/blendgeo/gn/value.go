@@ -6,7 +6,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 )
 
-// Value is what a socket carries: a field for a data type, a geometry set, a bundle, a closure, or a data-block for an ID type.
+// Value is what a socket carries: a field for a data type, a geometry set, a bundle, a closure, a data-block for an ID type, or a list.
 type Value struct {
 	Type     Type
 	Field    *Field
@@ -14,7 +14,12 @@ type Value struct {
 	Bundle   *Bundle
 	Closure  *Closure
 	ID       blend.Value
+	// List is set for a list of a data type, one element per value, as the socket's list structure carries it.
+	List *Array
 }
+
+// ListValue returns the value that is list a.
+func ListValue(a *Array) Value { return Value{Type: a.Type, List: a} }
 
 // FieldValue returns the value that is field f.
 func FieldValue(f *Field) Value { return Value{Type: f.Type, Field: f} }
@@ -56,6 +61,8 @@ func (v Value) String() string {
 		return v.Field.single.String()
 	case v.Field != nil:
 		return fmt.Sprintf("%s field", v.Type)
+	case v.List != nil:
+		return fmt.Sprintf("%s list of %d", v.Type, v.List.Len())
 	}
 	return v.Type.String()
 }
@@ -107,10 +114,12 @@ type Closure struct {
 	frame *frame
 }
 
-// Zone is a closure zone: its input and output nodes and the signature of each, the inputs and outputs by name and type.
+// Zone is a closure zone: its input and output nodes and its signature, the inputs and outputs by name and type.
 type Zone struct {
 	In, Out         *Node
 	Inputs, Outputs []ZoneItem
+	// inside holds the nodes a closure evaluates anew for each call: those downstream of its input node, up to its output node. The rest it reads from the frame that made it.
+	inside map[*Node]bool
 }
 
 // ZoneItem is one input or output of a closure's signature.

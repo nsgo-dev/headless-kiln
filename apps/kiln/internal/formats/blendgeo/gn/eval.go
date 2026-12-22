@@ -78,10 +78,11 @@ type frame struct {
 	done   map[*Node]map[*Socket]Value
 	busy   map[*Node]bool
 	groups map[*Node]*frame
-	// zone and zoneInputs are set for a closure's evaluation: the zone, and the values its Closure Input node gives.
-	zone       *Zone
-	zoneInputs map[string]Value
-	depth      int
+	// zone is set for a call of a closure, whose parent is the frame that made the closure; call is the Evaluate Closure node that calls it in frame caller, whose inputs the zone's Closure Input node gives.
+	zone   *Zone
+	call   *Node
+	caller *frame
+	depth  int
 }
 
 func newFrame(env *Env, t *Tree, parent *frame, group *Node) *frame {
@@ -202,7 +203,12 @@ func (f *frame) output(s *Socket) (Value, error) {
 		return Value{}, fmt.Errorf("node groups are nested deeper than %d", maxDepth)
 	}
 	n := s.Node
+	if f.zone != nil && n != f.zone.In && !f.zone.inside[n] {
+		return f.parent.output(s)
+	}
 	switch {
+	case n.Idname == "NodeClosureInput":
+		return f.closureInput(s)
 	case n.Idname == "NodeReroute":
 		if len(n.Inputs) == 0 {
 			return ZeroValue(s.Type), nil
