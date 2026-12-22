@@ -4,7 +4,6 @@ package cliassetgraph
 import (
 	"fmt"
 	"io"
-	"text/tabwriter"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble3"
@@ -35,7 +34,7 @@ func InternalRun(args []string, a *cliassemble2.App) int {
 	name, rest := args[0], args[1:]
 	switch name {
 	case "help", "-h", "-help", "--help":
-		return help(rest, a)
+		return clikit.Exec(HelpCommand.Kit(a), rest, *a.KitIO())
 	}
 	c := Lookup(name)
 	if c == nil {
@@ -43,40 +42,10 @@ func InternalRun(args []string, a *cliassemble2.App) int {
 			fmt.Fprintf(a.Stderr, "kiln: %s\n", msg)
 			return clicore.ExitUsage
 		}
-		fmt.Fprintf(a.Stderr, "kiln: unknown command %q\nRun 'kiln help' for the commands.\n", name)
+		fmt.Fprintf(a.Stderr, "kiln: unknown command %q\nRun 'kiln help' for the commands, or 'kiln help -search \"<task>\"' for the ones that fit a task.\n", name)
 		return clicore.ExitUsage
 	}
 	return clikit.Exec(c.Kit(a), rest, *a.KitIO())
-}
-
-// help runs kiln help: the listing with no arguments, else the usage of the one command named.
-func help(args []string, a *cliassemble2.App) int {
-	switch len(args) {
-	case 0:
-		printUsage(a.Stdout)
-		return clicore.ExitOK
-	case 1:
-		if args[0] == "help" {
-			fmt.Fprintf(a.Stdout, "usage: kiln help [command]\n\n%s.\n", clicore.HelpSummary)
-			return clicore.ExitOK
-		}
-		c := Lookup(args[0])
-		if c == nil {
-			if msg := clicore.MergedMessage(args[0]); msg != "" {
-				fmt.Fprintf(a.Stderr, "kiln help: %s\n", msg)
-				return clicore.ExitUsage
-			}
-			fmt.Fprintf(a.Stderr, "kiln help: unknown command %q\nRun 'kiln help' for the commands.\n", args[0])
-			return clicore.ExitUsage
-		}
-		fs := cliassemble2.NewFlagSet(c, a.Stdout)
-		c.Define(a, fs)
-		fs.Usage()
-		return clicore.ExitOK
-	default:
-		fmt.Fprintln(a.Stderr, "usage: kiln help [command]")
-		return clicore.ExitUsage
-	}
 }
 
 // lookup returns the command called name, or nil.
@@ -87,16 +56,4 @@ func Lookup(name string) *cliassemble2.Command {
 		}
 	}
 	return nil
-}
-
-// printUsage writes kiln's usage and the list of its commands to w, each duplicate pointing at the command to prefer.
-func printUsage(w io.Writer) {
-	fmt.Fprint(w, "usage: kiln <command> [flags] [arguments]\n\nCommands:\n")
-	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
-	for _, c := range Commands {
-		fmt.Fprintf(tw, "  %s\t%s%s\n", c.Name, c.Summary, clicore.PreferenceHint(c.Name))
-	}
-	fmt.Fprintf(tw, "  help\t%s\n", clicore.HelpSummary)
-	_ = tw.Flush()
-	fmt.Fprint(w, "\nRun 'kiln help <command>' for a command's flags.\n")
 }

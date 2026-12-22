@@ -25,7 +25,7 @@ const (
 )
 
 // helpSummary is the help subcommand's line in the listing.
-const HelpSummary = "Show the commands, or one command's flags"
+const HelpSummary = "Show the core commands by purpose, every command with -all, the commands that fit a task with -search, or one command's flags"
 
 // usageError is a mistake in how a command was called: it exits 2 and shows the command's usage.
 type UsageError = clikit.UsageError

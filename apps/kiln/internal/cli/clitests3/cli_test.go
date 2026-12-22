@@ -152,15 +152,16 @@ func TestUsageErrorsAreShort(t *testing.T) {
 }
 
 func TestHelpOutput(t *testing.T) {
-	code, stdout, _ := clitest1.RunCapture(t, "help")
+	code, stdout, _ := clitest1.RunCapture(t, "help", "-all")
 	if code != clicore.ExitOK {
 		t.Fatalf("exit %d", code)
 	}
 	for _, c := range cliassetgraph.Commands {
 		if !strings.Contains(stdout, "  "+c.Name+"  ") {
-			t.Errorf("help does not list %s:\n%s", c.Name, stdout)
+			t.Errorf("help -all does not list %s:\n%s", c.Name, stdout)
 		}
 	}
+	_, stdout, _ = clitest1.RunCapture(t, "help")
 	_, _, stderr := clitest1.RunCapture(t)
 	if stderr != stdout {
 		t.Errorf("bare kiln writes a different listing to stderr:\n%s", stderr)

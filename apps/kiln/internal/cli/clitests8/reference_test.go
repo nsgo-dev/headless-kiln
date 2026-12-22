@@ -85,7 +85,7 @@ type commandSpec struct {
 // commandSpecs reads every command in the table, then help, by defining each command's flags on a flag set of its own; the function define returns is never run.
 func commandSpecs() []commandSpec {
 	specs := make([]commandSpec, 0, len(cliassetgraph.Commands)+1)
-	for _, c := range cliassetgraph.Commands {
+	for _, c := range slices.Concat(cliassetgraph.Commands, []*cliassemble2.Command{cliassetgraph.HelpCommand}) {
 		fs := flag.NewFlagSet("kiln "+c.Name, flag.ContinueOnError)
 		fs.SetOutput(io.Discard)
 		c.Define(&cliassemble2.App{Stdin: strings.NewReader(""), Stdout: io.Discard, Stderr: io.Discard}, fs)
@@ -96,7 +96,7 @@ func commandSpecs() []commandSpec {
 		})
 		specs = append(specs, s)
 	}
-	return append(specs, commandSpec{name: "help", usage: "kiln help [command]", summary: clicore.HelpSummary})
+	return specs
 }
 
 // preferenceNote returns the Markdown form of the paragraph kiln help shows about the command name's place among duplicates: the command to prefer and why, or the commands it is preferred over.
