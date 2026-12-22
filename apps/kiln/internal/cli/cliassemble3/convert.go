@@ -52,6 +52,8 @@ type ConvertResult struct {
 	ThreeMF *sceneimport.Report `json:"threeMF,omitempty"`
 	// Blend is what the conversion of a .blend read and left out.
 	Blend *sceneimport.Report `json:"blend,omitempty"`
+	// Sidecars lists the files written beside the output: a .blend file's edge marks and UV seams.
+	Sidecars []string `json:"sidecars,omitempty"`
 }
 
 func defineConvert(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
@@ -217,6 +219,11 @@ func defineConvert(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			return fail(err)
 		}
 		doc.Output, doc.Bytes = out, len(glb)
+		if doc.Blend != nil {
+			if doc.Sidecars, err = climesh.WriteBlendSidecars(out, *doc.Blend); err != nil {
+				return fail(err)
+			}
+		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%d bytes)\n", out, len(glb))
 			if r := doc.FBX; r != nil {
@@ -250,6 +257,9 @@ func defineConvert(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 				for _, d := range r.Dropped {
 					fmt.Fprintf(a.Stdout, "  left out %s on %s: %s\n", d.Kind, d.Target, d.Detail)
 				}
+			}
+			for _, p := range doc.Sidecars {
+				fmt.Fprintf(a.Stdout, "  wrote %s\n", p)
 			}
 			if r := doc.PLY; r != nil {
 				fmt.Fprintf(a.Stdout, "  PLY %s: %d vertices, %d faces, %d triangles, normals %t, colours %t, UVs %t\n", r.Format, r.Vertices, r.Faces, r.Triangles, r.Normals, r.Colors, r.UVs)

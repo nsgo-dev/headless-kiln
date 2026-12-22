@@ -5752,7 +5752,7 @@ kiln bevel [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-affect target` | `edges` | bevel target: edges, or vertices to cut corners back by -width along their edges (Blender's Vertices affect; rounds flat panel corners with -segments > 1) |
 | `-angle degrees` | `30` | dihedral angle threshold in degrees (0-180) above which sharp manifold edges are beveled |
 | `-clamp-overlap` | `true` | clamp bevel width per part so beveled edges never self-intersect on short edges |
-| `-edge-marks file` |  | edge marks sidecar file to read (default \<input>.edgemarks.json when it exists; none reads none); the marks carried onto the output go to \<output>.edgemarks.json |
+| `-edge-marks file` |  | edge marks sidecar file to read (default \<input>.edgemarks.json when it exists, else a .blend input's own marks; none reads none); the marks carried onto the output go to \<output>.edgemarks.json |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-fill-rim` | `true` | with -solidify, stitch open boundary loops with UV-mapped rim quads |
 | `-flat-normals` |  | shade every face flat, splitting normals at every edge that is not flat, so bevels read as crisp facets (overrides -weighted-normals) |
@@ -5778,7 +5778,7 @@ kiln subdiv [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-crease-angle degrees` | `180` | dihedral angle threshold in degrees (0-180) above which edges are marked as sharp creases; 180 smooths all edges |
-| `-edge-marks file` |  | edge marks sidecar file to read (default \<input>.edgemarks.json when it exists; none reads none); the marks carried onto the output go to \<output>.edgemarks.json |
+| `-edge-marks file` |  | edge marks sidecar file to read (default \<input>.edgemarks.json when it exists, else a .blend input's own marks; none reads none); the marks carried onto the output go to \<output>.edgemarks.json |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-levels levels` | `1` | subdivision levels (1-4) |
@@ -7202,7 +7202,7 @@ kiln edgesplit [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-angle degrees` | `30` | dihedral crease angle threshold in degrees (0-180); edges sharper than this are split |
-| `-edge-marks file` |  | edge marks sidecar file to read (default \<input>.edgemarks.json when it exists; none reads none); the marks carried onto the output go to \<output>.edgemarks.json |
+| `-edge-marks file` |  | edge marks sidecar file to read (default \<input>.edgemarks.json when it exists, else a .blend input's own marks; none reads none); the marks carried onto the output go to \<output>.edgemarks.json |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-edgesplit.glb) |
@@ -7224,7 +7224,7 @@ kiln edgemark [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | --- | --- | --- |
 | `-bevel-weight w` |  | bevel weight w in \[0, 1\] to set on the selected edges, read by kiln bevel -weights |
 | `-crease c` |  | subdivision crease c in \[0, 1\] to set on the selected edges: 1 stays sharp, 0.5 lands halfway |
-| `-edge-marks file` |  | edge marks sidecar file to read (default \<input>.edgemarks.json when it exists; none reads none); the marks carried onto the output go to \<output>.edgemarks.json |
+| `-edge-marks file` |  | edge marks sidecar file to read (default \<input>.edgemarks.json when it exists, else a .blend input's own marks; none reads none); the marks carried onto the output go to \<output>.edgemarks.json |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz, written with its edge marks sidecar (default out/\<name>-marked.glb) |

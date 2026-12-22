@@ -220,6 +220,9 @@ func defineImport(a *App, fs *flag.FlagSet) func(args []string) error {
 			if err := mediaexr.WriteFile(converted, glb); err != nil {
 				return err
 			}
+			if _, err := climesh.WriteBlendSidecars(converted, r); err != nil {
+				return err
+			}
 			absModel += ".glb"
 			*rep = &r
 		}
