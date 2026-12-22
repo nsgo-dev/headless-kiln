@@ -2,7 +2,7 @@ package gn
 
 import "fmt"
 
-// The nodes the core evaluates itself: reroutes, frames, group input and output nodes and group nodes are handled by the evaluator; the Implicit Conversion node, and the field inputs of the position, normal, index, ID and named attributes, which every later node reads.
+// The nodes the core evaluates itself: reroutes, frames, group input and output nodes, group nodes and Closure Input nodes are handled by the evaluator; the Closure Output and Evaluate Closure nodes, which need its frames, the Implicit Conversion node, and the field inputs of the position, normal, index, ID and named attributes, which every later node reads.
 
 // Nodes returns the node types the core evaluates.
 func Nodes() Registry {
@@ -13,6 +13,8 @@ func Nodes() Registry {
 		"GeometryNodeInputID":             {Exec: inputID},
 		"GeometryNodeInputNormal":         {Exec: inputNormal},
 		"GeometryNodeInputNamedAttribute": {Exec: inputNamedAttribute},
+		"NodeClosureOutput":               {Exec: closureOutput},
+		"NodeEvaluateClosure":             {Exec: evaluateClosure},
 	}
 }
 
