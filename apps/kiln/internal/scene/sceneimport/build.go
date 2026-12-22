@@ -17,6 +17,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/edgemarks"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -62,6 +63,9 @@ type Report struct {
 	FPS    float64 `json:"fps,omitempty"`
 	// Dropped lists what the file holds that the import left out or approximated, in the order found.
 	Dropped []Drop `json:"dropped,omitempty"`
+	// EdgeMarks and Seams are a .blend file's edge creases, bevel weights and sharp marks and its UV seams, each edge named by its ends in the GLB's world space, which glTF has no place for: the importer's callers write them beside the GLB as its edge marks sidecar and an edges file for kiln uv -seams edges:<file>.
+	EdgeMarks []edgemarks.Edge `json:"-"`
+	Seams     [][2][3]float64  `json:"-"`
 }
 
 // ActiveClip is a clip an ID plays as its active action, and how long the clip lasts in seconds.
@@ -122,6 +126,16 @@ type ixMesh struct {
 	points []int
 	// targets are the mesh's morph targets, which an ixDraw's morph names.
 	targets []ixTarget
+	// custom are the mesh's custom vertex attributes, written as glTF attributes of their names.
+	custom []ixCustom
+}
+
+// ixCustom is one custom vertex attribute: comps values per vertex of its mesh, written in format.
+type ixCustom struct {
+	name   string
+	format render3d.VertexAttributeFormat
+	comps  int
+	data   []float32
 }
 
 type ixSkin struct {
@@ -406,6 +420,16 @@ func (bd *builder) drawable(n *ixNode, d ixDraw, mats []scenemodel.Material) err
 				c := m.col[v]
 				colors = append(colors, math3d.Vec4{X: float32(c[0]), Y: float32(c[1]), Z: float32(c[2]), W: float32(c[3])})
 			}
+		}
+		for _, c := range m.custom {
+			a := render3d.VertexAttribute{Format: c.format, Components: c.comps, Data: make([]float32, 0, len(used)*c.comps)}
+			for _, v := range used {
+				a.Data = append(a.Data, c.data[v*c.comps:(v+1)*c.comps]...)
+			}
+			if mesh.Custom == nil {
+				mesh.Custom = map[string]render3d.VertexAttribute{}
+			}
+			mesh.Custom[c.name] = a
 		}
 		if m.nrm != nil && slices.ContainsFunc(mesh.Normals, func(v math3d.Vec3) bool { return v.Len() < 0.5 }) {
 			bd.drop("normals", m.name, "some normals are zero; the mesh's normals are generated instead")

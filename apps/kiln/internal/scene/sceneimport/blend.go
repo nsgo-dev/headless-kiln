@@ -91,6 +91,7 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 		oriented:  map[*blend.Object]bool{},
 		draws:     map[*blend.Object]ixDraw{},
 		shown:     map[*blend.Object]blend.Transform{},
+		evaluated: map[*ixMesh]blendSource{},
 	}
 	bi.read()
 	// Blender's glTF exporter writes the scene as it is at frame 0, its armatures in rest pose; -pose current takes the frame the file was saved on, bones posed.
@@ -103,6 +104,9 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 	bi.clips()
 	rep.ActiveClips = bi.activeClips()
 	b, anims, err := bd.build(bi.ix)
+	if err == nil {
+		rep.EdgeMarks, rep.Seams = bi.edgeMarks()
+	}
 	return b, anims, rep, bi, err
 }
 
@@ -150,6 +154,8 @@ type blendImport struct {
 	oriented map[*blend.Object]bool
 	// shown holds each animated object's transform at the frame the scene is read at (blendImport.pose), which a clip's unkeyed channels keep.
 	shown map[*blend.Object]blend.Transform
+	// evaluated holds the mesh each drawable's mesh was made from, after the modifiers, whose edge marks edgeMarks names.
+	evaluated map[*ixMesh]blendSource
 }
 
 func (bi *blendImport) read() {
@@ -671,6 +677,7 @@ func (bi *blendImport) meshObject(o *blend.Object) ixDraw {
 			bi.bd.drop("modifier", o.Name, fmt.Sprintf("the %s modifier %q is left out: %v; the mesh is read without it; export glTF from Blender to keep it", md.Kind, md.Name, err))
 			continue
 		}
+		bi.lostMarks(o, md, m, out)
 		m = out
 	}
 	normals := m.CornerNormals(bi.sc.Version)
@@ -689,11 +696,16 @@ func (bi *blendImport) meshObject(o *blend.Object) ixDraw {
 			}
 		}
 	}
+	// Blender's exporter splits vertices on every attribute it writes; extra numbers the corner's values of them in table.
+	customs := bi.customAttributes(o, m)
+	var table customTable
+	row := make([]float32, 0, 16)
 	type key struct {
-		v   int32
-		n   [3]float32
-		uv  [2]float32
-		col [4]float32
+		v     int32
+		n     [3]float32
+		uv    [2]float32
+		col   [4]float32
+		extra int32
 	}
 	var w polymesh.Welder[key]
 	nSlots := max(1, len(slots))
@@ -728,11 +740,28 @@ func (bi *blendImport) meshObject(o *blend.Object) ixDraw {
 						kv.col = col.Data[kv.v]
 					}
 				}
+				if customs != nil {
+					row = row[:0]
+					for i := range customs {
+						row = append(row, customs[i].at(m, f, c)...)
+					}
+					kv.extra = table.id(row)
+				}
 				groups[slot] = append(groups[slot], w.Vertex(kv))
 			}
 		}
 	}
 	im := &ixMesh{name: m.Name, groups: groups}
+	bi.evaluated[im] = blendSource{o: o, m: m}
+	off := 0
+	for _, a := range customs {
+		ic := ixCustom{name: a.name, format: a.format, comps: a.comps, data: make([]float32, 0, len(w.Keys)*a.comps)}
+		for _, k := range w.Keys {
+			ic.data = append(ic.data, table.rows[k.extra][off:off+a.comps]...)
+		}
+		off += a.comps
+		im.custom = append(im.custom, ic)
+	}
 	for _, k := range w.Keys {
 		p := m.Positions[k.v]
 		im.pos = append(im.pos, [3]float64{float64(p[0]), float64(p[1]), float64(p[2])})
