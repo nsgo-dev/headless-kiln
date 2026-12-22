@@ -1,4 +1,4 @@
-# Builds testdata/gpencil/gpencil_<suffix>.blend, a Grease Pencil object with two visible layers and a hidden one over three keyed frames, line strokes with varying radius, opacity and vertex colour, a cyclic filled stroke with its own fill colour, a stroke material and a fill material, a layer transform and opacity, and gpencil_<suffix>.json, what Blender reports of every layer, frame, stroke and point, so the reader can be held to Blender's.
+# Builds testdata/gpencil/gpencil_<suffix>.blend, a Grease Pencil object with two visible layers and a hidden one over three keyed frames, an animated layer opacity, line strokes with varying radius, opacity and vertex colour, a cyclic filled stroke with its own fill colour, a stroke material and a fill material, a layer transform and opacity, and gpencil_<suffix>.json, what Blender reports of every layer, frame, stroke and point, so the reader can be held to Blender's.
 #
 #   timeout 120 Blender -b --factory-startup --python make_gpencil_fixtures.py -- <testdata dir> <suffix>
 import bpy
@@ -65,6 +65,11 @@ for k, fn in enumerate((1, 5, 9)):
     stroke(d, wave(5, y=-0.3, amp=0.1, phase=-k, z=0.05 * k), colors=[(1, 0, 0, 0.5), (0, 1, 0, 1)])
     if k == 2:
         stroke(d, [(0, 0, 0), (0.2, 0.3, 0)], radius=0.05)
+lines.opacity = 0.75
+# An animated layer opacity, which the import reports.
+gp.keyframe_insert(data_path='layers["Lines"].opacity', frame=1)
+lines.opacity = 0.25
+gp.keyframe_insert(data_path='layers["Lines"].opacity', frame=9)
 lines.opacity = 0.75
 
 shapes = gp.layers.new("Shapes")

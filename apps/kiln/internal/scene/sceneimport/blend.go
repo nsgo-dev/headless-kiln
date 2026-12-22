@@ -209,8 +209,9 @@ type blendImport struct {
 	cons *blendconstraint.Stacks
 	// current says the scene is read at the frame the file was saved on (PoseCurrent).
 	current bool
-	// gpKeys holds the nodes that draw each Grease Pencil object's keys.
-	gpKeys map[*blend.Object][]gpKey
+	// gpKeys holds the nodes that draw each Grease Pencil object's keys, and gpClipNames the clips that play them, which Blender plays with the timeline.
+	gpKeys      map[*blend.Object][]gpKey
+	gpClipNames []string
 }
 
 func (bi *blendImport) read() {
@@ -544,6 +545,7 @@ func (bi *blendImport) clips() {
 		bi.constrainClip(&c, byAction[a], frames)
 		bi.ix.clips = append(bi.ix.clips, c)
 	}
+	bi.gpClips()
 	if len(order) == 0 {
 		return
 	}
@@ -674,6 +676,10 @@ func (bi *blendImport) activeClips() []ActiveClip {
 	// Blender plays a baked simulation with the timeline, as it plays an active action.
 	if dur, ok := made[simClipName]; ok && len(bi.sims) > 0 {
 		out = append(out, ActiveClip{Name: simClipName, Duration: dur})
+	}
+	// Blender plays a Grease Pencil object's keys with the timeline too.
+	for _, name := range bi.gpClipNames {
+		out = append(out, ActiveClip{Name: name, Duration: made[name]})
 	}
 	return out
 }

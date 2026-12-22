@@ -24,8 +24,26 @@ const (
 type gpKey struct {
 	node  *ixNode
 	layer *blend.GreasePencilLayer
-	// drawing is the key's index into the object's drawings.
-	drawing int
+	// frame is the key's frame.
+	frame int
+}
+
+// gpKeyAt returns the frame of the key layer l shows at frame, false when it shows none: before its first key, or from an end key on.
+func gpKeyAt(l *blend.GreasePencilLayer, frame float64) (int, bool) {
+	key, ok := 0, false
+	for _, k := range l.Frames {
+		if float64(k.Frame) > frame {
+			break
+		}
+		key, ok = k.Frame, k.Drawing >= 0
+	}
+	return key, ok
+}
+
+// gpShows reports whether layer l shows its key at frame key at frame.
+func gpShows(l *blend.GreasePencilLayer, key int, frame float64) bool {
+	k, ok := gpKeyAt(l, frame)
+	return ok && k == key
 }
 
 // greasePencil adds below n, the node of Grease Pencil object o, a node for each key of each visible layer, placed by the layer's transform, drawing its strokes as tubes of each point's radius and its fills as triangulated polygons. Grease Pencil has no rest pose, so at the rest pose each layer shows the drawing of the scene's first frame, and at the current pose that of the frame posed; a key's node is scaled to nothing while its layer does not show it.
@@ -41,7 +59,6 @@ func (bi *blendImport) greasePencil(o *blend.Object, n *ixNode) {
 		if l.Hidden {
 			continue
 		}
-		shown := l.At(frame)
 		for _, k := range l.Frames {
 			if k.Drawing < 0 || gp.Drawings[k.Drawing] == nil || len(gp.Drawings[k.Drawing].Strokes) == 0 {
 				continue
@@ -50,7 +67,7 @@ func (bi *blendImport) greasePencil(o *blend.Object, n *ixNode) {
 			if len(l.Frames) > 1 {
 				name = fmt.Sprintf("%s frame %d", l.Name, k.Frame)
 			}
-			kn := &ixNode{name: name, m: gpShown(l, k.Drawing == shown)}
+			kn := &ixNode{name: name, m: gpShown(l, gpShows(l, k.Frame, frame))}
 			d, ok := draws[k.Drawing<<16|li]
 			if !ok {
 				d = bi.gpDraw(o, gp.Drawings[k.Drawing], l)
@@ -60,7 +77,7 @@ func (bi *blendImport) greasePencil(o *blend.Object, n *ixNode) {
 				kn.draws = append(kn.draws, d)
 			}
 			n.kids = append(n.kids, kn)
-			bi.gpKeys[o] = append(bi.gpKeys[o], gpKey{node: kn, layer: l, drawing: k.Drawing})
+			bi.gpKeys[o] = append(bi.gpKeys[o], gpKey{node: kn, layer: l, frame: k.Frame})
 		}
 	}
 	bi.bd.drop("grease_pencil", o.Name, "the strokes are meshed as round tubes of each point's radius and the fills as flat polygons, lit as meshes; Blender draws strokes as flat ribbons facing the view")
@@ -349,4 +366,66 @@ func perpendicular(t [3]float64) [3]float64 {
 		return [3]float64{0, 0, 1}
 	}
 	return [3]float64{1, 0, 0}
+}
+
+// gpClipSuffix ends the name of the clip that plays a Grease Pencil object's keys.
+const gpClipSuffix = " drawings"
+
+// gpClips adds for each Grease Pencil object whose layers change drawing within the scene's frame range a clip, named after the object with gpClipSuffix, that shows each key's node while its layer shows the key and scales it to nothing otherwise, over the frame range at the scene's frame rate. Each frame's state holds until just before the next, so a drawing swaps at once as Blender swaps it, not over a frame. Animation of the Grease Pencil data itself, such as a layer's opacity, is reported.
+func (bi *blendImport) gpClips() {
+	fps := bi.sc.FPS
+	if fps <= 0 {
+		fps = 24
+	}
+	start, end := bi.sc.FrameStart, max(bi.sc.FrameEnd, bi.sc.FrameStart)
+	zero := min(float64(start), 0)
+	// hold is how long before the next frame a frame's state is keyed again.
+	hold := 1e-3 / fps
+	for _, o := range bi.sc.Objects {
+		gp := o.GreasePencil
+		if gp == nil {
+			continue
+		}
+		if gp.Anim != nil {
+			for _, st := range gp.Anim.Actions() {
+				if st.Action == nil {
+					continue
+				}
+				if slot := st.Action.SlotFor(st.SlotHandle, "GP"); slot != nil {
+					for _, c := range slot.Curves {
+						bi.bd.drop("animation", o.Name, fmt.Sprintf("the action %q animates the Grease Pencil data's %s[%d], which kiln does not import", st.Action.Name, c.Path, c.Index))
+					}
+				}
+			}
+		}
+		keys := bi.gpKeys[o]
+		changes := false
+		for _, k := range keys {
+			for f := start + 1; f <= end && !changes; f++ {
+				changes = gpShows(k.layer, k.frame, float64(f)) != gpShows(k.layer, k.frame, float64(f-1))
+			}
+		}
+		if !changes {
+			continue
+		}
+		c := ixClip{name: o.Name + gpClipSuffix}
+		var frames []float64
+		for f := start; f <= end; f++ {
+			frames = append(frames, float64(f))
+			c.times = append(c.times, (float64(f)-zero)/fps)
+			if f < end {
+				frames = append(frames, float64(f))
+				c.times = append(c.times, (float64(f+1)-zero)/fps-hold)
+			}
+		}
+		for _, k := range keys {
+			ch := ixChannel{node: k.node}
+			for _, f := range frames {
+				ch.matrices = append(ch.matrices, gpShown(k.layer, gpShows(k.layer, k.frame, f)))
+			}
+			c.channels = append(c.channels, ch)
+		}
+		bi.ix.clips = append(bi.ix.clips, c)
+		bi.gpClipNames = append(bi.gpClipNames, c.name)
+	}
 }
