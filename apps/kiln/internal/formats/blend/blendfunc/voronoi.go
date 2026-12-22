@@ -474,7 +474,7 @@ func (p *vorParams) distanceToEdge1D(coord float32) float32 {
 	mid := float32(HashFloatToFloat(cell) * p.Randomness)
 	left := -1 + float32(HashFloatToFloat(cell-1)*p.Randomness)
 	right := 1 + float32(HashFloatToFloat(cell+1)*p.Randomness)
-	return minf(fabsf((mid+left)/2-local), fabsf((mid+right)/2-local))
+	return minf(fabsf(float32((mid+left)/2)-local), fabsf(float32((mid+right)/2)-local))
 }
 
 func (p *vorParams) nSphereRadius1D(coord float32) float32 {
