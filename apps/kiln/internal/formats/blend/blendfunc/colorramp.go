@@ -100,8 +100,8 @@ func rampHueInterp(mode RampHueInterpolation, mfac, fac, h1, h2 float32) float32
 
 // curveWeights returns the four weights of a cardinal (tension 0.71) or uniform B-spline segment at t, for the keys before, at, after and two after the segment start.
 func curveWeights(t float32, cardinal bool) [4]float32 {
-	t2 := t * t
-	t3 := t2 * t
+	t2 := float32(t * t)
+	t3 := float32(t2 * t)
 	if cardinal {
 		const fc = float32(0.71)
 		return [4]float32{
@@ -194,7 +194,7 @@ func (r ColorRamp) Evaluate(pos float32) Color {
 		return Color{o[0], o[1], o[2], o[3]}
 	}
 	if ipo == RampEase {
-		m := fac * fac
+		m := float32(fac * fac)
 		fac = float32(3*m) - float32(2*m*fac)
 	}
 	mfac := 1 - fac

@@ -39,7 +39,7 @@ func HSVToRGB(hsv Vec3) Vec3 {
 	if h == 1 {
 		h = 0
 	}
-	h *= 6
+	h = float32(h * 6)
 	i := floorf(h)
 	f := h - i
 	p := v * (1 - s)

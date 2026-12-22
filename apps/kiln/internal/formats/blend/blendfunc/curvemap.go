@@ -142,7 +142,7 @@ func forwardDiffBezier(q0, q1, q2, q3 float32, out []float32, it int) {
 	q0 = rt0
 	q1 = rt1 + rt2 + rt3
 	q2 = float32(2*rt2) + float32(6*rt3)
-	q3 = 6 * rt3
+	q3 = float32(6 * rt3)
 	for a := 0; a <= it; a++ {
 		out[2*a] = q0
 		q0 += q1
@@ -292,7 +292,7 @@ func (m *CurveMapping) curve(i int) *CurveMap {
 
 // evalCurve looks a value up in a built curve's table, extending past its ends.
 func (c *CurveMap) eval(extrapolate bool, value float32) float32 {
-	fi := (value - c.minTable) * c.rangeInv
+	fi := float32((value - c.minTable) * c.rangeInv)
 	if fi < 0 || fi > curveTableSize {
 		return c.extend(extrapolate, value, c.table[0], c.table[curveTableSize])
 	}

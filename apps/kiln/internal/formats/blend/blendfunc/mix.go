@@ -49,6 +49,13 @@ func MixVectorNonUniform(t, a, b Vec3, clampFactor bool) Vec3 {
 	return Vec3{MixFloat(t.X, a.X, b.X, false), MixFloat(t.Y, a.Y, b.Y, false), MixFloat(t.Z, a.Z, b.Z, false)}
 }
 
+// mulR3 and scaleR3 multiply with every product rounded, so no caller's sum fuses with them.
+func mulR3(a, b Vec3) Vec3 { return Vec3{float32(a.X * b.X), float32(a.Y * b.Y), float32(a.Z * b.Z)} }
+
+func scaleR3(a Vec3, s float32) Vec3 {
+	return Vec3{float32(a.X * s), float32(a.Y * s), float32(a.Z * s)}
+}
+
 // interp3 is Cycles' interp on colours: a + t*(b-a).
 func interp3(a, b Vec3, t float32) Vec3 {
 	return Vec3{a.X + float32(t*(b.X-a.X)), a.Y + float32(t*(b.Y-a.Y)), a.Z + float32(t*(b.Z-a.Z))}
@@ -65,7 +72,7 @@ func BlendRGB(mode BlendMode, t float32, a, b Vec3) Vec3 {
 	case BlendAdd:
 		return interp3(a, a.Add(b), t)
 	case BlendMultiply:
-		return interp3(a, a.Mul(b), t)
+		return interp3(a, mulR3(a, b), t)
 	case BlendScreen:
 		return blendChannels(a, b, func(x, y float32) float32 { return 1 - float32((tm+float32(t*(1-y)))*(1-x)) })
 	case BlendOverlay:
