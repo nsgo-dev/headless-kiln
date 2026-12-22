@@ -45,10 +45,12 @@ type Report struct {
 	Meshes    int      `json:"meshes"`
 	Polygons  int      `json:"polygons"`
 	Triangles int      `json:"triangles"`
-	Materials int      `json:"materials"`
-	Textures  int      `json:"textures"`
-	Skins     int      `json:"skins"`
-	Joints    int      `json:"joints"`
+	// Points counts the points a .blend file's point clouds draw as glTF points.
+	Points    int `json:"points,omitempty"`
+	Materials int `json:"materials"`
+	Textures  int `json:"textures"`
+	Skins     int `json:"skins"`
+	Joints    int `json:"joints"`
 	// Cameras and Lights count the cameras and lights the scene carries.
 	Cameras int `json:"cameras,omitempty"`
 	Lights  int `json:"lights,omitempty"`
@@ -115,6 +117,8 @@ type ixDraw struct {
 	colorMats map[int]bool
 	// morph names the mesh's targets and their default weights; clips key its weights by it.
 	morph *ixMorph
+	// points, when set, is a point cloud the drawable draws as glTF points instead of a mesh.
+	points *ixPoints
 }
 
 // ixMorph is the morph targets' names and default weights shared by the drawables a clip's weight channel keys.
@@ -212,6 +216,8 @@ type builder struct {
 	morphed map[*ixMorph][]*scenemodel.Drawable
 	// skins holds the glTF skin of each ixSkin key.
 	skins map[any]*scenemodel.Skin
+	// points are the point clouds placed on nodes, which scenemodel.Built has no place for.
+	points []builtPoints
 }
 
 func (bd *builder) drop(kind, target, detail string) {
@@ -307,7 +313,7 @@ func (bd *builder) build(sc *ixScene) (*scenemodel.Built, []scenemodel.GLBAnimat
 			return nil, nil, err
 		}
 	}
-	if rep.Triangles == 0 {
+	if rep.Triangles == 0 && rep.Points == 0 {
 		return nil, nil, fmt.Errorf("scene: the %s file draws no triangles", map[string]string{"usd": "USD", "collada": "Collada", "alembic": "Alembic", "3mf": "3MF", "blend": ".blend"}[rep.Format])
 	}
 	used := map[int]bool{}
@@ -383,6 +389,11 @@ func (bd *builder) normal(n [3]float64) math3d.Vec3 {
 
 // drawable adds the drawable of d on node n: one part per material group, each with its own vertices.
 func (bd *builder) drawable(n *ixNode, d ixDraw, mats []scenemodel.Material) error {
+	if d.points != nil {
+		bd.points = append(bd.points, builtPoints{node: n.node, name: n.name, pts: d.points})
+		bd.rep.Points += len(d.points.pos)
+		return nil
+	}
 	m := d.mesh
 	dr := &scenemodel.Drawable{Node: n.node, Object: n.name}
 	var cps [][]int

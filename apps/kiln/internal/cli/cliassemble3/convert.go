@@ -58,14 +58,15 @@ type ConvertResult struct {
 
 func defineConvert(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
 	var (
-		out       string
-		asJSON    bool
-		voxelSize float64
-		pivot     string
-		colors    string
-		mapScale  float64
-		pose      string
-		bakeSize  int
+		out        string
+		asJSON     bool
+		voxelSize  float64
+		pivot      string
+		colors     string
+		mapScale   float64
+		pose       string
+		bakeSize   int
+		pointCloud string
 	)
 	fs.StringVar(&out, "o", "", "output .glb `file` (default <input dir>/<input stem>.glb)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -75,6 +76,7 @@ func defineConvert(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	climesh.DefineMapScale(fs, &mapScale)
 	climesh.DefinePose(fs, &pose)
 	climesh.DefineBakeSize(fs, &bakeSize)
+	climesh.DefinePointCloud(fs, &pointCloud)
 	return func(args []string) error {
 		if len(args) != 1 {
 			return clicore.Usagef("convert takes one model file, got %d arguments", len(args))
@@ -87,7 +89,7 @@ func defineConvert(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		if err != nil {
 			return err
 		}
-		blendOpts, err := climesh.BlendOptions(fs, in, pose, bakeSize)
+		blendOpts, err := climesh.BlendOptions(fs, in, pose, bakeSize, pointCloud)
 		if err != nil {
 			return err
 		}
