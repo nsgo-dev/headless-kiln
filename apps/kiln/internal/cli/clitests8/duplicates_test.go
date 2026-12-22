@@ -76,13 +76,19 @@ func TestHelpNamesPreferredCommand(t *testing.T) {
 	}
 }
 
-// TestPreferenceNote pins the wording of the paragraph kiln help adds and how a list of duplicates reads.
+// TestPreferenceNote pins the wording of the paragraph kiln help adds and how a list of duplicates reads, on a table of its own, since every duplicate kiln had has been merged.
 func TestPreferenceNote(t *testing.T) {
+	saved := clicore.Duplicates
+	t.Cleanup(func() { clicore.Duplicates = saved })
+	clicore.Duplicates = []clicore.Duplicate{
+		{Name: "meshfoo", Preferred: "foo", Why: "it also reads any model or scene"},
+		{Name: "foo2", Preferred: "foo", Why: "it writes every mesh format"},
+	}
 	d := clicore.Duplicates[0]
 	if got, want := clicore.PreferenceNote(d.Name), "Prefer kiln "+d.Preferred+": "+d.Why+"."; got != want {
 		t.Errorf("PreferenceNote(%s) = %q, want %q", d.Name, got, want)
 	}
-	if got, want := clicore.PreferenceNote(d.Preferred), "Preferred over "+clicore.JoinCommands(clicore.DuplicatedBy(d.Preferred), "kiln ", "")+"."; got != want {
+	if got, want := clicore.PreferenceNote(d.Preferred), "Preferred over kiln meshfoo and kiln foo2."; got != want {
 		t.Errorf("PreferenceNote(%s) = %q, want %q", d.Preferred, got, want)
 	}
 	if got, want := clicore.JoinCommands([]string{"a", "b", "c"}, "kiln ", ""), "kiln a, kiln b and kiln c"; got != want {

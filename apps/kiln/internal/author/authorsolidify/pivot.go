@@ -24,6 +24,7 @@ const (
 	PivotOriginFrontBottom  PivotOrigin = "front-bottom"
 	PivotOriginBackBottom   PivotOrigin = "back-bottom"
 	PivotOriginMinCorner    PivotOrigin = "min-corner"
+	PivotOriginMaxCorner    PivotOrigin = "max-corner"
 	PivotOriginKeep         PivotOrigin = "keep"
 	PivotOriginCursor       PivotOrigin = "cursor"
 )
@@ -46,12 +47,57 @@ func ParsePivotOrigin(s string) (PivotOrigin, error) {
 		return PivotOriginBackBottom, nil
 	case string(PivotOriginMinCorner):
 		return PivotOriginMinCorner, nil
+	case string(PivotOriginMaxCorner):
+		return PivotOriginMaxCorner, nil
 	case string(PivotOriginKeep):
 		return PivotOriginKeep, nil
 	case string(PivotOriginCursor):
 		return PivotOriginCursor, nil
 	default:
-		return "", fmt.Errorf("want bottom-center, center, centroid, top-center, front-bottom, back-bottom, min-corner, keep or cursor, got %q", s)
+		return "", fmt.Errorf("want bottom-center, center, centroid, top-center, front-bottom, back-bottom, min-corner, max-corner, keep or cursor, got %q", s)
+	}
+}
+
+// PivotOriginY overrides the height of the -origin point: the bottom, middle or top of the bounds, or the current height.
+type PivotOriginY string
+
+const (
+	PivotOriginYFromOrigin PivotOriginY = ""
+	PivotOriginYBottom     PivotOriginY = "bottom"
+	PivotOriginYCenter     PivotOriginY = "center"
+	PivotOriginYTop        PivotOriginY = "top"
+	PivotOriginYKeep       PivotOriginY = "keep"
+)
+
+// ParsePivotOriginY parses a -origin-y value; empty keeps the height -origin gives.
+func ParsePivotOriginY(s string) (PivotOriginY, error) {
+	switch v := PivotOriginY(strings.ToLower(strings.TrimSpace(s))); v {
+	case PivotOriginYFromOrigin, PivotOriginYBottom, PivotOriginYCenter, PivotOriginYTop, PivotOriginYKeep:
+		return v, nil
+	default:
+		return "", fmt.Errorf("want bottom, center, top or keep, got %q", s)
+	}
+}
+
+// PivotFitAxis selects the extent -fit-size matches.
+type PivotFitAxis string
+
+const (
+	PivotFitAxisMax PivotFitAxis = "max"
+	PivotFitAxisX   PivotFitAxis = "x"
+	PivotFitAxisY   PivotFitAxis = "y"
+	PivotFitAxisZ   PivotFitAxis = "z"
+)
+
+// ParsePivotFitAxis parses a -fit-axis value; empty is the longest axis.
+func ParsePivotFitAxis(s string) (PivotFitAxis, error) {
+	switch v := PivotFitAxis(strings.ToLower(strings.TrimSpace(s))); v {
+	case "":
+		return PivotFitAxisMax, nil
+	case PivotFitAxisMax, PivotFitAxisX, PivotFitAxisY, PivotFitAxisZ:
+		return v, nil
+	default:
+		return "", fmt.Errorf("want max, x, y or z, got %q", s)
 	}
 }
 
@@ -92,6 +138,10 @@ type PivotOptions struct {
 	Scale float64
 	// FitHeight, when > 0, scales the mesh uniformly so its total Y height equals FitHeight metres.
 	FitHeight float64
+	// FitSize, when > 0, scales the mesh uniformly so its FitAxis extent equals FitSize metres; it cannot be combined with FitHeight.
+	FitSize float64
+	// FitAxis is the extent FitSize matches: max (the longest, default), x, y or z.
+	FitAxis PivotFitAxis
 	// Units applies a standard unit-to-metre scale conversion (m, cm-to-m, mm-to-m, in-to-m, ft-to-m).
 	Units PivotUnits
 	// RotateYDeg rotates the mesh around the Y axis in degrees (e.g. 180 to flip -Z/+Z forward).
@@ -102,6 +152,8 @@ type PivotOptions struct {
 	Offset [3]float64
 	// Cursor is the world-space point moved to (0, 0, 0) when Origin is PivotOriginCursor.
 	Cursor [3]float64
+	// OriginY, when set, replaces the height of the Origin point: bottom, center or top of the bounds, or keep for the current height.
+	OriginY PivotOriginY
 	// SnapGrid, when > 0, quantizes vertex coordinates to the nearest multiple of SnapGrid metres and recomputes normals.
 	SnapGrid float64
 }
@@ -137,6 +189,22 @@ func (o *PivotOptions) Normalize() (float64, error) {
 	if math.IsNaN(o.FitHeight) || math.IsInf(o.FitHeight, 0) || o.FitHeight < 0 {
 		return 0, fmt.Errorf("pivot: fit-height must be >= 0, got %v", o.FitHeight)
 	}
+	if math.IsNaN(o.FitSize) || math.IsInf(o.FitSize, 0) || o.FitSize < 0 {
+		return 0, fmt.Errorf("pivot: fit-size must be >= 0, got %v", o.FitSize)
+	}
+	if o.FitSize > 0 && o.FitHeight > 0 {
+		return 0, errors.New("pivot: fit-size and fit-height cannot be combined")
+	}
+	fitAxis, err := ParsePivotFitAxis(string(o.FitAxis))
+	if err != nil {
+		return 0, fmt.Errorf("pivot: invalid fit-axis: %w", err)
+	}
+	o.FitAxis = fitAxis
+	originY, err := ParsePivotOriginY(string(o.OriginY))
+	if err != nil {
+		return 0, fmt.Errorf("pivot: invalid origin-y: %w", err)
+	}
+	o.OriginY = originY
 	if math.IsNaN(o.RotateYDeg) || math.IsInf(o.RotateYDeg, 0) {
 		return 0, fmt.Errorf("pivot: rotate-y must be finite, got %v", o.RotateYDeg)
 	}
@@ -166,6 +234,8 @@ type PivotBounds struct {
 // PivotReport summarizes the transform baking, orientation, scale normalization and origin shift performed by PivotBuilt or PivotMesh.
 type PivotReport struct {
 	Origin          string      `json:"origin"`
+	OriginY         string      `json:"originY,omitempty"`
+	FitAxis         string      `json:"fitAxis,omitempty"`
 	ScaleApplied    float64     `json:"scaleApplied"`
 	RotateYDeg      float64     `json:"rotateYDeg"`
 	ZUpConverted    bool        `json:"zUpConverted"`
@@ -222,6 +292,7 @@ func PivotBuilt(b *scenemodel.Built, opts PivotOptions) (PivotReport, error) {
 
 	rep := PivotReport{
 		Origin:       string(opts.Origin),
+		OriginY:      string(opts.OriginY),
 		ScaleApplied: 1.0,
 		RotateYDeg:   pivCleanZero(opts.RotateYDeg),
 		ZUpConverted: opts.ZUpToYUp,
@@ -267,6 +338,27 @@ func PivotBuilt(b *scenemodel.Built, opts PivotOptions) (PivotReport, error) {
 		}
 		scaleApplied = opts.FitHeight / curBounds.Size[1]
 	}
+	if opts.FitSize > 0 {
+		curBounds, hasBounds := pivMeasureBounds(b)
+		var extent float64
+		if hasBounds {
+			switch opts.FitAxis {
+			case PivotFitAxisX:
+				extent = curBounds.Size[0]
+			case PivotFitAxisY:
+				extent = curBounds.Size[1]
+			case PivotFitAxisZ:
+				extent = curBounds.Size[2]
+			default:
+				extent = max(curBounds.Size[0], curBounds.Size[1], curBounds.Size[2])
+			}
+		}
+		if extent <= 1e-12 {
+			return PivotReport{}, fmt.Errorf("pivot: cannot fit-size the %s extent of a mesh that is flat along it", opts.FitAxis)
+		}
+		scaleApplied = opts.FitSize / extent
+		rep.FitAxis = string(opts.FitAxis)
+	}
 	rep.ScaleApplied = scaleApplied
 	if scaleApplied != 1.0 {
 		pivApplyScale(b, scaleApplied)
@@ -295,10 +387,22 @@ func PivotBuilt(b *scenemodel.Built, opts PivotOptions) (PivotReport, error) {
 			shift = [3]float64{-cx, -curBounds.Min[1], -curBounds.Max[2]}
 		case PivotOriginMinCorner:
 			shift = [3]float64{-curBounds.Min[0], -curBounds.Min[1], -curBounds.Min[2]}
+		case PivotOriginMaxCorner:
+			shift = [3]float64{-curBounds.Max[0], -curBounds.Max[1], -curBounds.Max[2]}
 		case PivotOriginKeep:
 			shift = [3]float64{0, 0, 0}
 		case PivotOriginCursor:
 			shift = [3]float64{-opts.Cursor[0], -opts.Cursor[1], -opts.Cursor[2]}
+		}
+		switch opts.OriginY {
+		case PivotOriginYBottom:
+			shift[1] = -curBounds.Min[1]
+		case PivotOriginYCenter:
+			shift[1] = -cy
+		case PivotOriginYTop:
+			shift[1] = -curBounds.Max[1]
+		case PivotOriginYKeep:
+			shift[1] = 0
 		}
 	} else if opts.Origin == PivotOriginCursor {
 		shift = [3]float64{-opts.Cursor[0], -opts.Cursor[1], -opts.Cursor[2]}

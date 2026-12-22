@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshuvcopy"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authornormal"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
@@ -30,6 +31,7 @@ func mtrnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		scaleStr     string
 		axisStr      string
 		unitsStr     string
+		pivotStr     string
 		ground       bool
 		outPath      string
 		asJSON       bool
@@ -38,8 +40,9 @@ func mtrnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&translateStr, "translate", "0,0,0", "translation `x,y,z` applied after scale and rotation")
 	fs.StringVar(&rotateStr, "rotate", "0,0,0", "XYZ Euler rotation `rx,ry,rz` in degrees")
 	fs.StringVar(&scaleStr, "scale", "1,1,1", "uniform `s` or per-axis `sx,sy,sz` scale (non-zero on all axes)")
-	fs.StringVar(&axisStr, "axis-convert", "none", "coordinate-system `preset`: none, z-up-to-y-up, y-up-to-z-up or flip-z")
-	fs.StringVar(&unitsStr, "units", "none", "physical unit `preset`: none, cm-to-m, mm-to-m, m-to-cm or inch-to-m")
+	fs.StringVar(&axisStr, "axis-convert", "none", "coordinate-system or cardinal-turn `preset` applied before -scale and -rotate: none, z-up-to-y-up, y-up-to-z-up, flip-z, flip-front (180 degrees about Y), quarter-y (+90) or neg-quarter-y (-90)")
+	fs.StringVar(&unitsStr, "units", "none", "physical unit `preset`: none, cm-to-m, mm-to-m, m-to-cm, m-to-mm, inch-to-m or ft-to-m")
+	fs.StringVar(&pivotStr, "pivot", authormeshuvcopy.MeshTransformPivotOrigin, "`point` the units, axis conversion, scale and rotation keep fixed: origin, or the center or bottom-center of the bounding box before the transform")
 	fs.BoolVar(&ground, "ground", false, "shift Y after transforming so the minimum Y bound sits at 0")
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -73,6 +76,10 @@ func mtrnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return clikit.Usagef("-units: %v", err)
 		}
+		pivot, err := authormeshuvcopy.ParseMeshTransformPivot(pivotStr)
+		if err != nil {
+			return clikit.Usagef("-pivot: %v", err)
+		}
 
 		opts := authormeshuvcopy.DefaultMeshTransformOptions()
 		opts.Translate = translate
@@ -80,7 +87,20 @@ func mtrnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		opts.Scale = scale
 		opts.AxisConvert = axis
 		opts.Units = units
+		opts.Pivot = pivot
 		opts.Ground = ground
+
+		rig, err := authornormal.LoadRigInput(args[0])
+		if err != nil {
+			return err
+		}
+		if rig != nil {
+			if _, _, ok, err := authormeshuvcopy.MeshTransformSimilarity(opts); err != nil {
+				return clikit.Usagef("%v", err)
+			} else if !ok {
+				return clikit.Usagef("%s is %s, which a non-uniform or mirroring transform would break; transform it with one positive -scale, or rescale the rig with kiln pose rescale", args[0], rig.Describe())
+			}
+		}
 
 		rep, err := authormeshuvcopy.TransformMeshGLB(args[0], outPath, opts)
 		if err != nil {
@@ -92,8 +112,12 @@ func mtrnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			MeshTransformReport: rep,
 		}
 		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (%d verts, %d tris, det=%.4g, windingFlipped=%t, axis=%s, units=%s, ground=%t)\n",
-				rep.Output, rep.Vertices, rep.Triangles, rep.Determinant, rep.WindingFlipped, axis, units, ground)
+			pivotNote := ""
+			if rep.Pivot != "" {
+				pivotNote = ", pivot=" + rep.Pivot
+			}
+			fmt.Fprintf(a.Stdout, "%s (%d verts, %d tris, det=%.4g, windingFlipped=%t, axis=%s, units=%s, ground=%t%s)\n",
+				rep.Output, rep.Vertices, rep.Triangles, rep.Determinant, rep.WindingFlipped, axis, units, ground, pivotNote)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
 	}

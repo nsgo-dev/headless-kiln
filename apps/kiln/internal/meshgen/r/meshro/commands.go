@@ -18,7 +18,6 @@ var Commands = []*clikit.Command{
 	MeshroofCommand,
 	MeshrootcellarCommand,
 	MeshropebridgeCommand,
-	MeshrotCommand,
 	MeshrouletteCommand,
 	MeshroundhouseCommand,
 	MeshroverCommand,

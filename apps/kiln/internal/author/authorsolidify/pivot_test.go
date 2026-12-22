@@ -114,6 +114,7 @@ func TestPivotOrigins(t *testing.T) {
 		{PivotOriginFrontBottom, [3]float64{-1, 0, 0}, [3]float64{1, 2, 2}},
 		{PivotOriginBackBottom, [3]float64{-1, 0, -2}, [3]float64{1, 2, 0}},
 		{PivotOriginMinCorner, [3]float64{0, 0, 0}, [3]float64{2, 2, 2}},
+		{PivotOriginMaxCorner, [3]float64{-2, -2, -2}, [3]float64{0, 0, 0}},
 		{PivotOriginKeep, [3]float64{10, 5, 3}, [3]float64{12, 7, 5}},
 	}
 
@@ -177,6 +178,77 @@ func TestPivotFitHeight(t *testing.T) {
 	}
 	assertPivotVec3Near(t, "boundsAfter.min", rep.BoundsAfter.Min, [3]float64{-2, 0, -2}, 1e-4)
 	assertPivotVec3Near(t, "boundsAfter.max", rep.BoundsAfter.Max, [3]float64{2, 4, 2}, 1e-4)
+}
+
+// TestPivotOriginY takes the height of the origin from -origin-y and the rest from -origin, so the box's X and Z follow one rule and its Y another.
+func TestPivotOriginY(t *testing.T) {
+	cases := []struct {
+		origin           PivotOrigin
+		originY          PivotOriginY
+		wantMin, wantMax [3]float64
+	}{
+		{PivotOriginCenter, PivotOriginYKeep, [3]float64{-1, 5, -1}, [3]float64{1, 7, 1}},
+		{PivotOriginKeep, PivotOriginYBottom, [3]float64{10, 0, 3}, [3]float64{12, 2, 5}},
+		{PivotOriginCentroid, PivotOriginYBottom, [3]float64{-1, 0, -1}, [3]float64{1, 2, 1}},
+		{PivotOriginBottomCenter, PivotOriginYTop, [3]float64{-1, -2, -1}, [3]float64{1, 0, 1}},
+		{PivotOriginMinCorner, PivotOriginYCenter, [3]float64{0, -1, 0}, [3]float64{2, 1, 2}},
+	}
+	for _, tc := range cases {
+		t.Run(string(tc.origin)+"/"+string(tc.originY), func(t *testing.T) {
+			opts := DefaultPivotOptions()
+			opts.Origin = tc.origin
+			opts.OriginY = tc.originY
+			_, rep, err := PivotMesh(makePivotBoxMesh(math3d.Vec3{X: 10, Y: 5, Z: 3}, math3d.Vec3{X: 12, Y: 7, Z: 5}), opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if rep.OriginY != string(tc.originY) {
+				t.Fatalf("originY = %q, want %q", rep.OriginY, tc.originY)
+			}
+			assertPivotVec3Near(t, "boundsAfter.min", rep.BoundsAfter.Min, tc.wantMin, 1e-4)
+			assertPivotVec3Near(t, "boundsAfter.max", rep.BoundsAfter.Max, tc.wantMax, 1e-4)
+		})
+	}
+	if _, err := ParsePivotOriginY("middle"); err == nil {
+		t.Fatal("origin-y middle accepted")
+	}
+}
+
+// TestPivotFitSize scales a 4x2x1 box so the chosen extent matches -fit-size, and refuses to combine it with -fit-height or to fit a flat axis.
+func TestPivotFitSize(t *testing.T) {
+	for _, tc := range []struct {
+		axis  PivotFitAxis
+		scale float64
+	}{
+		{PivotFitAxisMax, 0.25},
+		{PivotFitAxisX, 0.25},
+		{PivotFitAxisY, 0.5},
+		{PivotFitAxisZ, 1},
+	} {
+		t.Run(string(tc.axis), func(t *testing.T) {
+			opts := DefaultPivotOptions()
+			opts.FitSize = 1
+			opts.FitAxis = tc.axis
+			_, rep, err := PivotMesh(makePivotBoxMesh(math3d.Vec3{}, math3d.Vec3{X: 4, Y: 2, Z: 1}), opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if math.Abs(rep.ScaleApplied-tc.scale) > 1e-9 || rep.FitAxis != string(tc.axis) {
+				t.Fatalf("scale %v on %q, want %v on %q", rep.ScaleApplied, rep.FitAxis, tc.scale, tc.axis)
+			}
+			assertPivotVec3Near(t, "boundsAfter.size", rep.BoundsAfter.Size, [3]float64{4 * tc.scale, 2 * tc.scale, tc.scale}, 1e-4)
+		})
+	}
+	opts := DefaultPivotOptions()
+	opts.FitSize, opts.FitHeight = 1, 1
+	if _, _, err := PivotMesh(makePivotBoxMesh(math3d.Vec3{}, math3d.Vec3{X: 1, Y: 1, Z: 1}), opts); err == nil {
+		t.Fatal("fit-size combined with fit-height")
+	}
+	opts = DefaultPivotOptions()
+	opts.FitSize, opts.FitAxis = 1, PivotFitAxisZ
+	if _, _, err := PivotMesh(makePivotBoxMesh(math3d.Vec3{}, math3d.Vec3{X: 1, Y: 1, Z: 0}), opts); err == nil {
+		t.Fatal("fit a flat axis")
+	}
 }
 
 func TestPivotUnitsAndScale(t *testing.T) {

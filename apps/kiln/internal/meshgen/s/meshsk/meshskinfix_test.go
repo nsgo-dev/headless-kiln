@@ -220,6 +220,8 @@ func TestMeshSkinFixCLIErrors(t *testing.T) {
 		{"meshskinfix", inPath, "-prune", "-0.1", "-o", outPath},
 		{"meshskinfix", inPath, "-prune", "0.6", "-o", outPath},
 		{"meshskinfix", inPath, "-fallback-joint", "-1", "-o", outPath},
+		{"meshskinfix", inPath, "-quantize", "-1", "-o", outPath},
+		{"meshskinfix", inPath, "-weight-format", "u32", "-o", outPath},
 	}
 	for _, args := range usageCases {
 		var stdout, stderr bytes.Buffer
@@ -236,5 +238,40 @@ func TestMeshSkinFixCLIErrors(t *testing.T) {
 		if code := Run(args, nil, &stdout, &stderr); code != ExitFailed {
 			t.Fatalf("args %v: got exit %d, want ExitFailed (%d); stderr=%s", args, code, ExitFailed, stderr.String())
 		}
+	}
+}
+
+// TestMeshSkinFixCLIWeightStorage stores weights as normalized bytes, which narrows the joints too, and reports the quantize step only when it is set.
+func TestMeshSkinFixCLIWeightStorage(t *testing.T) {
+	dir := t.TempDir()
+	inPath := filepath.Join(dir, "rigged.glb")
+	outPath := filepath.Join(dir, "u8.glb")
+	mskfWriteTestRiggedGLB(t, inPath)
+
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"meshskinfix", inPath, "-quantize", "10", "-weight-format", "u8", "-json", "-o", outPath}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("meshskinfix exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+	}
+	var doc mskfResult
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
+	}
+	if doc.Quantize != 10 || doc.WeightFormat != "u8" || doc.JointsNarrowed != 1 {
+		t.Fatalf("unexpected report: %+v", doc.MeshSkinFixReport)
+	}
+	outBytes, err := os.ReadFile(outPath)
+	if err != nil {
+		t.Fatalf("read output glb: %v", err)
+	}
+	if _, err := gltf.Load(outBytes, nil); err != nil {
+		t.Fatalf("gltf.Load output glb failed: %v", err)
+	}
+
+	stdout.Reset()
+	if code := Run([]string{"meshskinfix", inPath, "-json", "-o", outPath}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("meshskinfix exit %d, stderr=%s", code, stderr.String())
+	}
+	if strings.Contains(stdout.String(), "quantize") || strings.Contains(stdout.String(), "weightFormat") {
+		t.Fatalf("default run reports storage options: %s", stdout.String())
 	}
 }

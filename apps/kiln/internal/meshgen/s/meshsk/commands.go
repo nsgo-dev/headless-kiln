@@ -11,7 +11,6 @@ var Commands = []*clikit.Command{
 	MeshskeeCommand,
 	MeshskiCommand,
 	MeshskidsteerCommand,
-	MeshskincheckCommand,
 	MeshskinfixCommand,
 	MeshskirackCommand,
 	MeshskirtCommand,
