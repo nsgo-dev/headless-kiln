@@ -17,10 +17,11 @@ import (
 
 // A material with nodes is converted by package blendshader: its node tree evaluated over the surface, each glTF parameter a factor, the material's own image where a parameter is just that image, or a map baked at the size of its largest image. A material whose maps read only the render UV map is baked once; one that reads the mesh, such as its normals, positions or colour attributes, once for each object that uses it.
 
-// blendMatKey is a material as converted for one object, or for every object (o nil).
+// blendMatKey is a material as converted for one object, or for every object (o nil), and for one UDIM tile of a material that samples a tiled image, 0 for any other.
 type blendMatKey struct {
-	m *blend.Material
-	o *blend.Object
+	m    *blend.Material
+	o    *blend.Object
+	tile int
 }
 
 // shader returns m's compiled node tree, compiling it the first time.
@@ -35,8 +36,9 @@ func (bi *blendImport) shader(m *blend.Material) *blendshader.Shader {
 			}
 			return nil, nil
 		},
-		Size: bi.bakeSize,
-		Warn: func(kind, detail string) { bi.bd.drop(kind, m.Name, detail+keepBlendGLTF) },
+		Size:  bi.bakeSize,
+		Warn:  func(kind, detail string) { bi.bd.drop(kind, m.Name, detail+keepBlendGLTF) },
+		Frame: int(math.Floor(bi.sc.Frame)), FrameStart: bi.sc.FrameStart, FrameEnd: bi.sc.FrameEnd,
 	})
 	bi.shaders[m] = sh
 	return sh
@@ -58,8 +60,13 @@ func (bi *blendImport) vertexColor(slots []*blend.Material) (name string, ok boo
 	return "", false
 }
 
-// slotMaterial returns the scene material slot of object o draws with, converting it the first time; mesh, normals and slots are the object's evaluated mesh, its corner normals and its slot count, and undisplaced the mesh's positions before its materials displaced it, nil when they did not. colors reports whether the material multiplies the mesh's colours.
-func (bi *blendImport) slotMaterial(o *blend.Object, mt *blend.Material, mesh *blend.Mesh, normals, undisplaced [][3]float32, slot, slots int) (mi int, colors bool) {
+// udimSlot reports whether the material of a slot samples a tiled (UDIM) image, so its faces are split by the tile they lie in, each tile a material of its own, as Blender's glTF exporter splits them.
+func (bi *blendImport) udimSlot(mt *blend.Material) bool {
+	return mt != nil && mt.Nodes && bi.shader(mt).UDIM()
+}
+
+// slotMaterial returns the scene material slot of object o draws with, converting it the first time; mesh, normals and slots are the object's evaluated mesh, its corner normals and its slot count, undisplaced the mesh's positions before its materials displaced it, nil when they did not, and tile the UDIM tile of the slot's faces it draws, 0 for a material without tiled images. colors reports whether the material multiplies the mesh's colours.
+func (bi *blendImport) slotMaterial(o *blend.Object, mt *blend.Material, mesh *blend.Mesh, normals, undisplaced [][3]float32, slot, slots, tile int) (mi int, colors bool) {
 	if !mt.Nodes {
 		key := blendMatKey{m: mt}
 		if i, ok := bi.mats[key]; ok {
@@ -68,7 +75,7 @@ func (bi *blendImport) slotMaterial(o *blend.Object, mt *blend.Material, mesh *b
 		return bi.addMaterial(key, viewportMaterial(mt)), false
 	}
 	sh := bi.shader(mt)
-	key := blendMatKey{m: mt}
+	key := blendMatKey{m: mt, tile: tile}
 	var surf *blendshader.Surface
 	if sh.NeedsMesh() {
 		key.o = o
@@ -77,10 +84,14 @@ func (bi *blendImport) slotMaterial(o *blend.Object, mt *blend.Material, mesh *b
 	if i, ok := bi.mats[key]; ok {
 		return i, bi.colorMats[i]
 	}
-	r := sh.Bake(surf)
+	r := sh.BakeTile(surf, tile)
 	name := mt.Name
+	if tile != 0 {
+		// Blender's glTF exporter names a tile's material after the material and the tile.
+		name = fmt.Sprintf("%s.%d", mt.Name, tile)
+	}
 	if bi.named[name] {
-		name = fmt.Sprintf("%s (%s)", mt.Name, o.Name)
+		name = fmt.Sprintf("%s (%s)", name, o.Name)
 	}
 	bi.named[name] = true
 	out := bi.bakedMaterial(mt, r, name)
@@ -202,11 +213,20 @@ func (bi *blendImport) mapTexture(m *blendshader.Map, material, what string) *sc
 	return tex
 }
 
-// image loads an image a material uses, packed in the file or beside it, nil when it cannot be read, which is reported.
+// image loads an image a material uses, packed in the file or beside it, or drawn as Blender generates it, nil when it cannot be read, which is reported. A frame of a sequence or a tile of a tiled image is the file of that frame or tile.
 func (bi *blendImport) image(img *blend.Image, user string) *scenemodel.Texture {
-	key := "blend-image:" + img.Name
+	key := "blend-image:" + img.Key()
 	if cached, ok := bi.tex.cache[key]; ok {
 		return cached
+	}
+	if g := img.Generated; g != nil {
+		var tex *scenemodel.Texture
+		if pix := g.Pixels(); pix != nil {
+			tex = &scenemodel.Texture{Name: img.Name, Image: pix, Sampler: render3d.SamplerLinearRepeat(), Mipmaps: true}
+			bi.tex.report.Textures++
+		}
+		bi.tex.cache[key] = tex
+		return tex
 	}
 	if img.Packed != nil {
 		bi.tex.cache[key] = nil
@@ -276,4 +296,56 @@ func meshThickness(m *blend.Mesh) float32 {
 		}
 	}
 	return min(hi[0]-lo[0], hi[1]-lo[1], hi[2]-lo[2])
+}
+
+// blendTiles splits the faces of a mesh's material slots whose materials sample tiled (UDIM) images by the tile each face lies in: groups 0 to slots-1 are the slots', the first tile a split slot meets taking its slot's group, and each further tile a group of its own after them.
+type blendTiles struct {
+	split []bool
+	// slots and tiles are the slot and tile of each group past the slots' own; first the tile of each slot's own group, 0 while none.
+	slots, tiles []int
+	first        []int
+	groups       map[[2]int]int
+}
+
+func newBlendTiles(slots int, split func(slot int) bool) *blendTiles {
+	bt := &blendTiles{split: make([]bool, slots), first: make([]int, slots), groups: map[[2]int]int{}}
+	for i := range slots {
+		bt.split[i] = split(i)
+	}
+	return bt
+}
+
+// group returns the group face f of slot draws in and the corner of its tile's square, by which its UVs move.
+func (bt *blendTiles) group(m *blend.Mesh, f, slot int) (int, float32, float32) {
+	if !bt.split[slot] {
+		return slot, 0, 0
+	}
+	tile := blendshader.FaceTile(m, f)
+	g, ok := bt.groups[[2]int{slot, tile}]
+	if !ok {
+		g = slot
+		if bt.first[slot] != 0 {
+			g = len(bt.split) + len(bt.slots)
+			bt.slots, bt.tiles = append(bt.slots, slot), append(bt.tiles, tile)
+		} else {
+			bt.first[slot] = tile
+		}
+		bt.groups[[2]int{slot, tile}] = g
+	}
+	return g, float32((tile - 1001) % 10), float32((tile - 1001) / 10)
+}
+
+// slot and tile return the material slot and UDIM tile group g draws, tile 0 for a slot that is not split.
+func (bt *blendTiles) slot(g int) int {
+	if g < len(bt.split) {
+		return g
+	}
+	return bt.slots[g-len(bt.split)]
+}
+
+func (bt *blendTiles) tile(g int) int {
+	if g < len(bt.split) {
+		return bt.first[g]
+	}
+	return bt.tiles[g-len(bt.split)]
 }
