@@ -385,6 +385,15 @@ The commands that take a model file read a USD stage (`.usda`, or a `.usdz` pack
 
 The commands that take a model file read a 3MF `.3mf` package as they read an `.fbx`, and `kiln convert part.3mf -o part.glb` writes the `.glb`; `-json` reports it under `threeMF`. Each build item becomes a root node at its transform, named after its object, components child nodes at theirs, and objects in other model files of the package, which the Production extension names by path, are followed. The model's unit and Z up are turned to metres with +Y up, so `-unit` and `-up` do not apply. Triangles take the base material their own properties or their object's name, as a material of its display colour, alpha blending below 255; colour groups, textures and other property groups, and extensions kiln does not know that the package requires, are reported under `dropped`. Normals are generated with a 60 degree crease.
 
+### Blender files
+
+The commands that take a model file read a Blender `.blend` file, without Blender, as they read an `.fbx`, and `kiln convert scene.blend -o scene.glb` writes the `.glb`; `-json` reports it under `blend`. Files Blender 2.93 and later saved read, gzip- or zstd-compressed or not. The active scene's objects become nodes in their hierarchy, turned to +Y up as Blender's glTF exporter turns them, so `-unit` and `-up` do not apply.
+
+- Meshes are triangulated with one part per material slot and shaded with Blender's own corner normals, sharp edges and faces, auto smooth and custom normals included; the render UV map and a colour attribute a material reads are kept.
+- Materials come from a Principled BSDF linked to the material output (base colour, metallic, roughness, emission, alpha and normal map), with image textures packed in the file or found by their relative `//` paths beside it, a PNG or JPEG written into the `.glb` as it is and other formats as PNG; any other material takes its viewport display colour. A material that culls back faces is single-sided.
+- An armature modifier becomes a skin on the armature's bones in rest pose, one per armature that every mesh it deforms shares, each vertex keeping its four strongest deforming groups, and shape keys become morph targets at their values.
+- Other modifiers, geometry nodes, curve, text, metaball and other objects that are not meshes, linked libraries and instanced collections are left out, each reported under `dropped` with its object; export glTF from Blender to keep them. Actions are not read yet.
+
 ### Alembic caches
 
 The commands that take a model file read an Ogawa Alembic `.abc`, as Houdini, Blender, Maya and Kiln's own exports write it, the same way, and `kiln convert sim.abc -o sim.glb` writes the `.glb`; `import`, `lighting` and `camera` write `sim.abc.glb`. `-json` reports the samples and rate under `alembic` and lists what was left out under `dropped`. HDF5 archives are refused; re-export them as Ogawa.

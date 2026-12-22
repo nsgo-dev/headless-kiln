@@ -70,7 +70,7 @@ var planKindSuffixes = map[string][]string{
 	"texture":   {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".ktx2", ".dds", ".tga", ".exr", ".hdr"},
 	"sound":     {".wav", ".ogg", ".opus", ".mp3", ".flac", ".m4a", ".aac"},
 	"music":     {".wav", ".ogg", ".opus", ".mp3", ".flac", ".m4a", ".aac", ".music.yaml", ".music.yml"},
-	"model":     {".glb", ".gltf", ".obj", ".fbx", ".stl", ".ply", ".3mf", ".vox", ".usd", ".usda", ".usdz", ".abc"},
+	"model":     {".glb", ".gltf", ".obj", ".fbx", ".blend", ".stl", ".ply", ".3mf", ".vox", ".usd", ".usda", ".usdz", ".abc"},
 	"animation": {".glb", ".gltf", ".fbx", ".bvh", ".abc", ".yaml", ".yml", ".png", ".webp", ".gif", ".aseprite", ".ase"},
 	"tileset":   {".tileset.yaml", ".tileset.yml", ".tsj", ".tsx", ".png", ".aseprite", ".ase"},
 }

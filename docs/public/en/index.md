@@ -15,7 +15,7 @@ Kiln is headless 3D modeling, rendering and animation for agents, built on [NSGo
 - **Diagnose by line**: catch wrong units, floating parts, out-of-reach IK, open loops and game-asset budget violations before rendering.
 - **Sculpt and model**: extract watertight meshes from `*.sculpt.yaml` SDF sculpts, build parametric `*.cad.yaml` parts and hybrid `*.assembly.yaml` assets.
 - **Compare and fit**: measure silhouettes against reference images and fit sculpt or CAD parameters with a bounded, deterministic search.
-- **Build game assets**: bake lightmaps, PBR maps and spritesheets, synthesize procedural textures, auto-rig humanoid, quadruped, bird, serpent, hexapod and spider meshes, generate clips for humanoid and quadruped rigs, import `.glb`, `.obj`, `.stl`, `.ply`, `.fbx`, USD `.usda` and `.usdz`, Collada `.dae`, Alembic `.abc` caches, `.3mf` and MagicaVoxel `.vox`, and export all of them but `.vox`, plus `.step`, with voxelized models written as `.vox` or as NSGo Game voxel worlds.
+- **Build game assets**: bake lightmaps, PBR maps and spritesheets, synthesize procedural textures, auto-rig humanoid, quadruped, bird, serpent, hexapod and spider meshes, generate clips for humanoid and quadruped rigs, import `.glb`, `.obj`, `.stl`, `.ply`, `.fbx`, USD `.usda` and `.usdz`, Collada `.dae`, Alembic `.abc` caches, `.3mf`, Blender `.blend` and MagicaVoxel `.vox`, and export all of them but `.blend` and `.vox`, plus `.step`, with voxelized models written as `.vox` or as NSGo Game voxel worlds.
 - **Draw 2D scenes**: render NSGo Game 2D scenes and bake 3D assets into sprite atlases NSGo Game loads directly.
 - **Find and make assets**: download free models, materials and HDRIs with their licence and credit, or generate concept images and 3D models.
 

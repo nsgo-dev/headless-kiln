@@ -325,7 +325,7 @@ var fileExts = map[string]bool{}
 
 func init() {
 	for _, e := range []string{
-		"yaml", "yml", "json", "glb", "gltf", "bin", "obj", "mtl", "stl", "ply", "vox", "fbx", "3mf", "usd", "usda", "usdz", "abc", "bvh", "step", "stp",
+		"yaml", "yml", "json", "glb", "gltf", "bin", "obj", "mtl", "stl", "ply", "vox", "fbx", "blend", "3mf", "usd", "usda", "usdz", "abc", "bvh", "step", "stp",
 		"png", "jpg", "jpeg", "webp", "gif", "bmp", "tga", "ktx2", "dds", "hdr", "exr", "cube", "svg",
 		"wav", "ogg", "mp3", "flac", "ttf", "otf", "woff", "woff2", "fnt", "csv", "po", "xlf", "xliff", "splat", "ies",
 	} {
@@ -334,7 +334,7 @@ func init() {
 }
 
 // modelExts are model and texture formats listed as assets beside those NSGo Game counts (refs.IsAssetPath).
-var modelExts = []string{".obj", ".mtl", ".stl", ".ply", ".vox", ".fbx", ".3mf", ".usd", ".usda", ".usdz", ".abc", ".bvh", ".bin", ".hdr", ".exr", ".dds", ".tga", ".splat", ".yaml", ".yml"}
+var modelExts = []string{".obj", ".mtl", ".stl", ".ply", ".vox", ".fbx", ".blend", ".3mf", ".usd", ".usda", ".usdz", ".abc", ".bvh", ".bin", ".hdr", ".exr", ".dds", ".tga", ".splat", ".yaml", ".yml"}
 
 func isKilnFile(p string) bool {
 	for _, s := range kilnSuffixes {
