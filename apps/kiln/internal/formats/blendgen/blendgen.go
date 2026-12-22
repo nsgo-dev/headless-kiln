@@ -1,6 +1,6 @@
-// Package blendgen evaluates Blender's generate and cache modifiers on a .blend mesh: Build, Mesh Cache, Mesh Sequence Cache, Ocean, Screw and Wireframe. Each makes the mesh, or moves its vertices, as Blender's does, carrying each element's attributes along from the element it comes from.
+// Package blendgen evaluates Blender's generate and cache modifiers on a .blend mesh: Build, Mesh Cache, Mesh Sequence Cache, Ocean, Screw, Subdivision Surface and Wireframe. Each makes the mesh, or moves its vertices, as Blender's does, carrying each element's attributes along from the element it comes from.
 //
-// The evaluators are written from Blender's manual and from the meshes Blender itself evaluates for the fixtures the scripts in testdata/gen make, which the tests compare against; no Blender source was read to write them.
+// The evaluators are written from Blender's manual and from the meshes Blender itself evaluates for the fixtures the scripts in testdata/gen make, which the tests compare against; no Blender source was read to write them. Subdivision Surface refines through the subdiv package, which follows OpenSubdiv.
 package blendgen
 
 import (
@@ -16,6 +16,7 @@ var Modifiers = map[string]func(o *blend.Object, m *blend.Mesh, md blend.Modifie
 	"meshseqcache": MeshSequenceCache,
 	"ocean":        Ocean,
 	"screw":        Screw,
+	"subsurf":      Subsurf,
 	"volumetomesh": VolumeToMesh,
 	"wireframe":    Wireframe,
 }

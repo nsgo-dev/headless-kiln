@@ -443,3 +443,19 @@ func (sp fanSpace) decode(d [2]int16) ([3]float64, bool) {
 	side := add3(scale3(sp.x, math.Cos(phi)), scale3(sp.y, math.Sin(phi)))
 	return norm3(add3(scale3(sp.pole, math.Cos(theta)), scale3(side, math.Sin(theta)))), true
 }
+
+// FanAverage returns the per-corner normals n averaged over each fan of corners that shades as one surface (split by sharp edges and flat faces), as Blender keeps custom normals: one per fan.
+func (m *Mesh) FanAverage(n [][3]float32) [][3]float32 {
+	fs := m.newFans(true, 0)
+	sum := make([][3]float64, len(m.CornerVerts))
+	for c := range m.CornerVerts {
+		r := fs.find(int32(c))
+		sum[r] = add3(sum[r], [3]float64{float64(n[c][0]), float64(n[c][1]), float64(n[c][2])})
+	}
+	out := make([][3]float32, len(m.CornerVerts))
+	for c := range out {
+		u := norm3(sum[fs.find(int32(c))])
+		out[c] = [3]float32{float32(u[0]), float32(u[1]), float32(u[2])}
+	}
+	return out
+}
