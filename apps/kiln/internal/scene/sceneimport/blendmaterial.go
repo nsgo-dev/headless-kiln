@@ -1,0 +1,248 @@
+package sceneimport
+
+import (
+	"fmt"
+	"image"
+	"math"
+	"path"
+	"strings"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendshader"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
+)
+
+// A material with nodes is converted by package blendshader: its node tree evaluated over the surface, each glTF parameter a factor, the material's own image where a parameter is just that image, or a map baked at the size of its largest image. A material whose maps read only the render UV map is baked once; one that reads the mesh, such as its normals, positions or colour attributes, once for each object that uses it.
+
+// blendMatKey is a material as converted for one object, or for every object (o nil).
+type blendMatKey struct {
+	m *blend.Material
+	o *blend.Object
+}
+
+// shader returns m's compiled node tree, compiling it the first time.
+func (bi *blendImport) shader(m *blend.Material) *blendshader.Shader {
+	if sh, ok := bi.shaders[m]; ok {
+		return sh
+	}
+	sh := blendshader.Compile(m, blendshader.Options{
+		Image: func(img *blend.Image) (image.Image, error) {
+			if tex := bi.image(img, m.Name); tex != nil {
+				return tex.Image, nil
+			}
+			return nil, nil
+		},
+		Size: bi.bakeSize,
+		Warn: func(kind, detail string) { bi.bd.drop(kind, m.Name, detail+keepBlendGLTF) },
+	})
+	bi.shaders[m] = sh
+	return sh
+}
+
+// keepBlendGLTF ends a report of material detail kiln leaves out.
+const keepBlendGLTF = "; export glTF from Blender to keep it"
+
+// vertexColor returns the colour attribute the materials of slots draw as their base colour, as glTF's COLOR_0, "" for the render one; ok is false when none does.
+func (bi *blendImport) vertexColor(slots []*blend.Material) (name string, ok bool) {
+	for _, mt := range slots {
+		if mt == nil || !mt.Nodes {
+			continue
+		}
+		if n, ok := bi.shader(mt).VertexColor(); ok {
+			return n, true
+		}
+	}
+	return "", false
+}
+
+// slotMaterial returns the scene material slot of object o draws with, converting it the first time; mesh, normals and slots are the object's evaluated mesh, its corner normals and its slot count. colors reports whether the material multiplies the mesh's colours.
+func (bi *blendImport) slotMaterial(o *blend.Object, mt *blend.Material, mesh *blend.Mesh, normals [][3]float32, slot, slots int) (mi int, colors bool) {
+	if !mt.Nodes {
+		key := blendMatKey{m: mt}
+		if i, ok := bi.mats[key]; ok {
+			return i, false
+		}
+		return bi.addMaterial(key, viewportMaterial(mt)), false
+	}
+	sh := bi.shader(mt)
+	key := blendMatKey{m: mt}
+	var surf *blendshader.Surface
+	if sh.NeedsMesh() {
+		key.o = o
+		surf = &blendshader.Surface{Name: o.Name, Mesh: mesh, Normals: normals, World: o.World, Slot: slot, Slots: slots, Tangents: mikkTangents}
+	}
+	if i, ok := bi.mats[key]; ok {
+		return i, bi.colorMats[i]
+	}
+	r := sh.Bake(surf)
+	name := mt.Name
+	if bi.named[name] {
+		name = fmt.Sprintf("%s (%s)", mt.Name, o.Name)
+	}
+	bi.named[name] = true
+	out := bi.bakedMaterial(mt, r, name)
+	i := bi.addMaterial(key, out)
+	bi.colorMats[i] = r.VertexColor
+	if ext := blendExtensions(r); ext != nil {
+		bi.exts[name] = ext
+	}
+	return i, r.VertexColor
+}
+
+func (bi *blendImport) addMaterial(key blendMatKey, m scenemodel.Material) int {
+	i := len(bi.ix.mats)
+	bi.mats[key] = i
+	bi.ix.mats = append(bi.ix.mats, m)
+	return i
+}
+
+// viewportMaterial is a material without nodes, drawn in its viewport colour, metallic and roughness as Blender draws it.
+func viewportMaterial(m *blend.Material) scenemodel.Material {
+	out := scenemodel.Material{Name: m.Name, NormalScale: 1, OcclusionStrength: 1, DoubleSided: m.DoubleSided}
+	c := m.BaseColor
+	out.BaseColor = math3d.Vec4{X: c[0], Y: c[1], Z: c[2], W: c[3]}
+	out.Metallic, out.Roughness = clamp32(m.Metallic), clamp32(m.Roughness)
+	if c[3] < 1 {
+		out.AlphaMode = render3d.AlphaBlend
+	}
+	return out
+}
+
+// bakedMaterial turns a material's baked surface into a scene material named name.
+func (bi *blendImport) bakedMaterial(m *blend.Material, r *blendshader.Result, name string) scenemodel.Material {
+	out := scenemodel.Material{Name: name, NormalScale: 1, OcclusionStrength: 1, DoubleSided: m.DoubleSided}
+	c := r.BaseColor
+	out.BaseColor = math3d.Vec4{X: c[0], Y: c[1], Z: c[2], W: c[3]}
+	out.Metallic, out.Roughness = r.Metallic, r.Roughness
+	out.Emissive = math3d.Vec3{X: r.Emission[0], Y: r.Emission[1], Z: r.Emission[2]}
+	out.BaseColorTexture = bi.mapTexture(r.BaseColorMap, name, "base color")
+	out.MetallicRoughnessTexture = bi.mapTexture(r.MetallicRoughnessMap, name, "metallic roughness")
+	out.EmissiveTexture = bi.mapTexture(r.EmissionMap, name, "emission")
+	if out.NormalTexture = bi.mapTexture(r.NormalMap, name, "normal"); out.NormalTexture != nil {
+		out.NormalScale = r.NormalScale
+	}
+	// Blender blends a material whose alpha is below one, or that a map gives; one from before 4.2 set to Alpha Clip is cut out instead.
+	if c[3] < 1 || r.AlphaVaries {
+		out.AlphaMode = render3d.AlphaBlend
+		if m.AlphaCutoff > 0 {
+			out.AlphaMode, out.AlphaCutoff = render3d.AlphaMask, m.AlphaCutoff
+		}
+	}
+	out.Clearcoat, out.ClearcoatRoughness = r.Coat, r.CoatRoughness
+	if coat := bi.mapTexture(r.CoatMap, name, "coat"); coat != nil {
+		out.ClearcoatTexture, out.ClearcoatRoughnessTexture = coat, coat
+	}
+	if out.ClearcoatNormalTexture = bi.mapTexture(r.CoatNormalMap, name, "coat normal"); out.ClearcoatNormalTexture != nil {
+		out.ClearcoatNormalScale = 1
+	}
+	out.Transmission = r.Transmission
+	out.TransmissionTexture = bi.mapTexture(r.TransmissionMap, name, "transmission")
+	out.IOR = r.IOR
+	if r.Sheen != [3]float32{} {
+		out.Sheen = render3d.SheenFeature{Color: r.Sheen, Roughness: r.SheenRoughness}
+		if sheen := bi.mapTexture(r.SheenMap, name, "sheen"); sheen != nil {
+			out.SheenColorTexture, out.SheenRoughnessTexture = sheen, sheen
+		}
+	}
+	if r.Subsurface > 0 {
+		// Blender's subsurface scatters the base colour as far as its radius, scaled, reaches; glTF takes one distance.
+		rad := r.SubsurfaceRadius
+		out.Subsurface = render3d.SubsurfaceFeature{Amount: r.Subsurface, Color: [3]float32{c[0], c[1], c[2]}, Radius: (rad[0] + rad[1] + rad[2]) / 3}
+	}
+	if r.Anisotropy > 0 {
+		out.Anisotropy = render3d.AnisotropyFeature{Strength: r.Anisotropy, Rotation: r.AnisotropyRotation * 2 * math.Pi}
+	}
+	return out
+}
+
+// mapTexture returns the texture of a material map: the material's own image, sampled as its node samples it, or the baked image, named after the material and the map.
+func (bi *blendImport) mapTexture(m *blendshader.Map, material, what string) *scenemodel.Texture {
+	if m == nil {
+		return nil
+	}
+	if m.Image != nil {
+		return &scenemodel.Texture{Name: material + " " + what + " (baked)", Image: m.Image, Sampler: render3d.SamplerLinearRepeat(), Mipmaps: true}
+	}
+	tex := bi.image(m.Source, material)
+	if tex == nil {
+		return nil
+	}
+	s := render3d.SamplerLinearRepeat()
+	switch {
+	case m.Closest && (m.Extension == "extend" || m.Extension == "clip"):
+		s = render3d.SamplerNearestClamp()
+	case m.Closest:
+		s = render3d.SamplerNearestRepeat()
+	case m.Extension == "extend" || m.Extension == "clip":
+		s = render3d.SamplerLinearClamp()
+	case m.Extension == "mirror":
+		s = render3d.SamplerLinearMirror()
+	}
+	if s != tex.Sampler {
+		cp := *tex
+		cp.Sampler = s
+		return &cp
+	}
+	return tex
+}
+
+// image loads an image a material uses, packed in the file or beside it, nil when it cannot be read, which is reported.
+func (bi *blendImport) image(img *blend.Image, user string) *scenemodel.Texture {
+	key := "blend-image:" + img.Name
+	if cached, ok := bi.tex.cache[key]; ok {
+		return cached
+	}
+	if img.Packed != nil {
+		bi.tex.cache[key] = nil
+		return bi.tex.decode(key, img.Name, img.Packed, user)
+	}
+	file := strings.ReplaceAll(img.Path, "\\", "/")
+	if rel, ok := strings.CutPrefix(file, "//"); ok {
+		file = path.Join(bi.tex.dir, rel)
+	}
+	tex := bi.tex.load(file, user)
+	bi.tex.cache[key] = tex
+	return tex
+}
+
+// mikkTangents gives blendshader MikkTSpace tangents per triangle corner, as NSGo Game generates them for an unindexed mesh.
+func mikkTangents(positions, normals [][3]float32, uvs [][2]float32) [][4]float32 {
+	var m render3d.Mesh
+	for i := range positions {
+		p, n, uv := positions[i], normals[i], uvs[i]
+		m.Positions = append(m.Positions, math3d.Vec3{X: p[0], Y: p[1], Z: p[2]})
+		m.Normals = append(m.Normals, math3d.Vec3{X: n[0], Y: n[1], Z: n[2]})
+		m.UVs = append(m.UVs, math3d.Vec2{X: uv[0], Y: uv[1]})
+	}
+	if err := m.GenerateMikkTSpaceTangents(); err != nil || len(m.Tangents) != len(positions) {
+		return nil
+	}
+	out := make([][4]float32, len(m.Tangents))
+	for i, t := range m.Tangents {
+		out[i] = [4]float32{t.X, t.Y, t.Z, t.W}
+	}
+	return out
+}
+
+// blendExtensions returns the glTF material extensions scenemodel.ExportGLB does not write, which ConvertBlend adds to its GLB: KHR_materials_specular, KHR_materials_iridescence and KHR_materials_anisotropy, each only when it differs from glTF's default.
+func blendExtensions(r *blendshader.Result) map[string]any {
+	ext := map[string]any{}
+	tint := r.SpecularTint
+	if r.SpecularLevel != 0.5 || tint != [3]float32{1, 1, 1} {
+		// Blender's specular IOR level scales the dielectric reflectance by twice its value, which glTF's specular colour carries.
+		k := 2 * r.SpecularLevel
+		ext["KHR_materials_specular"] = map[string]any{"specularColorFactor": []float32{tint[0] * k, tint[1] * k, tint[2] * k}}
+	}
+	if r.ThinFilm > 0 {
+		ext["KHR_materials_iridescence"] = map[string]any{"iridescenceFactor": 1, "iridescenceIor": r.ThinFilmIOR, "iridescenceThicknessMinimum": r.ThinFilm, "iridescenceThicknessMaximum": r.ThinFilm}
+	}
+	if r.Anisotropy > 0 {
+		ext["KHR_materials_anisotropy"] = map[string]any{"anisotropyStrength": r.Anisotropy, "anisotropyRotation": r.AnisotropyRotation * 2 * math.Pi}
+	}
+	if len(ext) == 0 {
+		return nil
+	}
+	return ext
+}

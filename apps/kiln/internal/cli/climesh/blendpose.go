@@ -12,18 +12,30 @@ func DefinePose(fs *flag.FlagSet, v *string) {
 	fs.StringVar(v, "pose", sceneimport.PoseRest, "pose of a .blend model: rest, the scene at frame 0 with its armatures in rest pose, as Blender's glTF exporter writes it, or current, the scene and its armatures as Blender shows them at the frame the file was saved on, with its active actions and unmuted NLA tracks")
 }
 
-// BlendOptions checks -pose for the file it applies to and returns the options a .blend file is read with; it refuses -pose for any other file.
-func BlendOptions(fs *flag.FlagSet, file, pose string) (sceneimport.BlendOptions, error) {
-	set := false
-	fs.Visit(func(f *flag.Flag) { set = set || f.Name == "pose" })
+// DefineBakeSize defines -bake-size, the size of the maps a .blend material's node tree is baked to.
+func DefineBakeSize(fs *flag.FlagSet, v *int) {
+	fs.IntVar(v, "bake-size", 0, "width and height in `pixels` of the maps a .blend material's node tree is baked to where glTF cannot draw it from the material's own images; 0 takes the material's largest image, or 1024")
+}
+
+// BlendOptions checks -pose and -bake-size for the file they apply to and returns the options a .blend file is read with; it refuses them for any other file.
+func BlendOptions(fs *flag.FlagSet, file, pose string, bakeSize int) (sceneimport.BlendOptions, error) {
+	set := ""
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == "pose" || f.Name == "bake-size" {
+			set = f.Name
+		}
+	})
 	if !IsBlend(file) {
-		if set {
-			return sceneimport.BlendOptions{}, clicore.Usagef("-pose applies only to a .blend file")
+		if set != "" {
+			return sceneimport.BlendOptions{}, clicore.Usagef("-%s applies only to a .blend file", set)
 		}
 		return sceneimport.BlendOptions{}, nil
 	}
 	if pose != sceneimport.PoseRest && pose != sceneimport.PoseCurrent {
 		return sceneimport.BlendOptions{}, clicore.Usagef("-pose must be %s or %s, got %q", sceneimport.PoseRest, sceneimport.PoseCurrent, pose)
 	}
-	return sceneimport.BlendOptions{Pose: pose}, nil
+	if bakeSize < 0 || bakeSize > sceneimport.MaxBakeSize {
+		return sceneimport.BlendOptions{}, clicore.Usagef("-bake-size must be from 0 to %d pixels, got %d", sceneimport.MaxBakeSize, bakeSize)
+	}
+	return sceneimport.BlendOptions{Pose: pose, BakeSize: bakeSize}, nil
 }
