@@ -119,11 +119,11 @@ Some mesh, texture and animation operations used to have two or more commands, o
 
 | Run | Instead of |
 | --- | --- |
-| `subdiv` | `meshsubdiv` |
+| `subdiv` | `meshsubdiv` and `topo` |
 | `wire` | `meshwireframe` and `truss` |
 | `remesh` | `meshremesh` |
 | `weld` | `meshweld` |
-| `meshclean` | `meshrepair` |
+| `meshclean` | `meshrepair` and `meshnormalize` |
 | `cap` | `meshcap` |
 | `mirror` | `meshmirror`, `meshsymmetry` and `symmetrize` |
 | `bisect` | `meshslice` and `meshcut` |
@@ -3555,7 +3555,7 @@ kiln damage crate.glb -stages 4 -missing 0.25 -export unity,unreal,godot -out-di
 
 - Every stage keeps the earlier ones' damage and adds to it: dents deepen (`-dent`, metres on the last stage), scorch and crack decals from `kiln gen tex damage` spread (`-decals` on the last stage), and from `-missing-from` (the last two stages by default) pieces of a partial Voronoi fracture, the cells of `kiln destruct`, go missing nearest the `-impact` point first, `-missing` the share gone on the last. The first stage is the input as it was, and a seed gives the same files every run.
 - Materials and UVs stay: decals are stamped into a base color texture per material, cuts interpolate every vertex attribute, and holes are closed with the cut faces in a `damage_inner` material (`-holes cap`, coloured by the `-material` preset) or left open (`-holes keep`). A model that is not one closed solid, such as a crate of touching planks, is cut by cells of its bounding box with its holes left open, and the output warns.
-- Decals need UVs that stay in [0, 1] and do not overlap, since a texel stamped once shows wherever the UVs repeat it; a material without such UVs is left without decals and warned about, so unwrap it first with `kiln uv -project smart`. Dents move vertices, so a model of a few large faces needs `kiln topo -op subdivide` before they show.
+- Decals need UVs that stay in [0, 1] and do not overlap, since a texel stamped once shows wherever the UVs repeat it; a material without such UVs is left without decals and warned about, so unwrap it first with `kiln uv -project smart`. Dents move vertices, so a model of a few large faces needs `kiln subdiv -scheme simple` before they show.
 - Each stage records its dent, decal coverage, the chunks gone by then and the `debris` that goes at it, with mass and centre, where a game spawns falling pieces when it swaps the model in. `-export` writes `<name>.damage.<engine>.json` with those in the engine's axes and units; for Unreal also a script that imports every stage as a Static Mesh tagged with its stage and health.
 
 ### Edge chips

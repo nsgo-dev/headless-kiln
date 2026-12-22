@@ -66,7 +66,12 @@ func TestLFSPointerInputsFailClearly(t *testing.T) {
 			if code != clicore.ExitFailed {
 				t.Errorf("exit %d, want %d; stderr:\n%s", code, clicore.ExitFailed, stderr)
 			}
-			want := "kiln " + tt.args[0] + ": " + tt.file + " is a Git LFS pointer, content not fetched (oid sha256:" + tt.oid + ", " + tt.size + "); fix: git lfs pull --include "
+			name := tt.args[0]
+			if name == "gen" {
+				// A generator names itself by its kiln gen form, such as gen mesh grid.
+				name = strings.Join(tt.args[:3], " ")
+			}
+			want := "kiln " + name + ": " + tt.file + " is a Git LFS pointer, content not fetched (oid sha256:" + tt.oid + ", " + tt.size + "); fix: git lfs pull --include "
 			if !strings.Contains(stderr, want) {
 				t.Errorf("stderr lacks %q:\n%s", want, stderr)
 			}
