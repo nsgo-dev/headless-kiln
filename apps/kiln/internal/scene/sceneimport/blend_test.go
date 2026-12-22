@@ -267,7 +267,7 @@ func TestReadBlendReportsWhatItLeavesOut(t *testing.T) {
 			got = append(got, d.Kind+" "+d.Target)
 		}
 		slices.Sort(got)
-		want := []string{"geometry_nodes GN", "modifier Smooth", "modifier Smooth", "object_type Blob", "object_type Label", "object_type Path"}
+		want := []string{"geometry_nodes GN", "modifier Smooth", "modifier Smooth", "object_type Blob", "object_type Label"}
 		if !slices.Equal(got, want) {
 			t.Errorf("%s: dropped %v, want %v", v, got, want)
 		}
