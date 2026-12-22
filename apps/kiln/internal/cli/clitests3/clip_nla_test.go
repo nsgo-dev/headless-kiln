@@ -13,7 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
-func TestClipLayerAndMix(t *testing.T) {
+func TestClipLayer(t *testing.T) {
 	dir := clitest3.ClipRig(t)
 	clitest3.ClipRun(t, dir, "run")
 	clitest3.ClipRun(t, dir, "hit")
@@ -42,8 +42,8 @@ func TestClipLayerAndMix(t *testing.T) {
 		t.Fatal("expected preserved clip events on layered clip")
 	}
 
-	// Replace mode via mix alias with offset and repeat.
-	repMix := clitest3.ClipRun(t, dir, "mix",
+	// Replace mode with offset and repeat.
+	repMix := clitest3.ClipRun(t, dir, "layer",
 		"-clip", "run",
 		"-overlay", "hit",
 		"-mode", "replace",
@@ -53,7 +53,7 @@ func TestClipLayerAndMix(t *testing.T) {
 		"-name", "run_arms",
 	)
 	if repMix.NLA == nil || repMix.NLA.Mode != animcore.NLAModeReplace || repMix.NLA.Repeat != 2 {
-		t.Fatalf("unexpected mix report: %+v", repMix.NLA)
+		t.Fatalf("unexpected replace report: %+v", repMix.NLA)
 	}
 
 	// Reload GLB and verify both animations exist and decode cleanly.
