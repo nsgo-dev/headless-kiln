@@ -147,13 +147,13 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			}
 			return clibedrock.RunExport(a, clibedrock.Options{Set: set, ScenePath: args[0], Out: out, Only: onlyIDs, ClipMode: clipMode, AsJSON: asJSON, Flags: bed})
 		}
-		if clicore.IsMeshModel(args[0]) && !isABC {
-			return clicore.Usagef("export reads a model file only for an .abc or .geo.json output, got %q; kiln convert writes a model to other formats", args[0])
-		}
 		for _, name := range clibedrock.Names {
 			if set[name] {
 				return clicore.Usagef("-%s applies only to a .geo.json output", name)
 			}
+		}
+		if clicore.IsMeshModel(args[0]) && !isABC {
+			return clicore.Usagef("export reads a model file only for an .abc or .geo.json output, got %q; kiln convert writes a model to other formats", args[0])
 		}
 		if climesh.IsMap(out) {
 			onlyIDs, err := climesh.ParseListFlag("-only", onlyStr)
