@@ -158,6 +158,12 @@ const (
 	CodePBRAlbedoRange       = "pbr-albedo-range"
 	CodePBRMetallicRange     = "pbr-metallic-range"
 	CodePBRDuplicateEmissive = "pbr-duplicate-emissive"
+	// game-readiness checks of a platform profile, through kiln check -budget
+	CodeAssetDuplicateMaterials = "asset-duplicate-materials"
+	CodeAssetUnappliedTransform = "asset-unapplied-transform"
+	CodeAssetUVBounds           = "asset-uv-bounds"
+	CodeAssetTopology           = "asset-topology"
+	CodeAssetSkinWeights        = "asset-skin-weights"
 	// lightmap UV checks at a target lightmap resolution, through kiln check -lightmap-res
 	CodeLightmapUVMissing    = "lightmap-uv-missing"
 	CodeLightmapUVGutter     = "lightmap-uv-gutter"

@@ -591,7 +591,7 @@ func sculptBuildFindings(path string, cs *clicore.CompiledSculpt, ds []diag.Diag
 
 // modelFlags are the flags kiln inspect and check take for a model file; every other flag needs a scene.
 var modelFlags = map[string]bool{
-	"budget": true, "max-tris": true, "max-verts": true, "max-materials": true, "max-draw-calls": true, "max-bones": true, "max-texture-size": true, "max-texture-mb": true, "max-texel-spread": true, "pbr-ranges": true, "require-uv": true, "require-watertight": true, "require-grounded": true,
+	"budget": true, "max-tris": true, "max-verts": true, "max-materials": true, "max-draw-calls": true, "max-bones": true, "max-skin-joints": true, "max-file-mb": true, "max-vram-mb": true, "max-influences": true, "fix": true, "o": true, "max-texture-size": true, "max-texture-mb": true, "max-texel-spread": true, "pbr-ranges": true, "require-uv": true, "require-watertight": true, "require-grounded": true,
 	"json": true, "measure": true, "contacts": true, "near-gap": true, "section": true, "section-svg": true,
 	"thickness": true, "min-wall": true, "min-clearance": true, "topology": true, "features": true, "isolate": true, "hide": true,
 	"param": true, "seed": true, "no-cache": true, "collider-tolerance": true, "lightmap-res": true, "min-gutter-px": true, "palette": true, "print": true, "print-up": true, "print-overhang": true, "print-bridge": true, "print-min-hole": true, "print-min-pin": true, "print-volume": true, "print-heatmap": true,

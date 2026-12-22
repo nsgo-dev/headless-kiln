@@ -71,6 +71,8 @@ type CheckResult struct {
 	Diagnostics  []diag.Diagnostic
 	Dependencies []string
 	Collision    *authormeshchest.CollisionReport
+	// BudgetScore is the score from 0 to 100 of a model held to the platform profile Budget names (GameReadyFindings); nil for a scene or when it names none.
+	BudgetScore *int
 }
 
 func validateCheckOptions(opts *CheckOptions) error {
@@ -457,10 +459,20 @@ func checkModelWithEnv(env *authorbuild.SourceEnv, entryPath string, kind author
 				ds = bds
 			}
 			if budgetSc != nil {
-				for _, d := range sceneprop.CheckBudget(budgetSc, opts.Budget) {
-					d.File = entryPath
-					ds = append(ds, d)
+				bds, score, err := BudgetFindings(entryPath, budgetSc, opts.Budget)
+				if err == nil && opts.Budget.GLBLimits() {
+					var glb []byte
+					if glb, err = ModelGLB(entryPath, budgetSc); err == nil {
+						var gds []diag.Diagnostic
+						gds, err = GLBBudgetFindings(entryPath, glb, opts.Budget)
+						bds = append(bds, gds...)
+					}
 				}
+				if err != nil {
+					res.Dependencies = env.Tracker.List()
+					return res, err
+				}
+				ds, res.BudgetScore = append(ds, bds...), score
 			}
 		}
 		if opts.LightmapRes > 0 {

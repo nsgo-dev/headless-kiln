@@ -14,7 +14,7 @@ import (
 //
 // A *.cad.yaml, *.sculpt.yaml or *.assembly.yaml file is measured as the .glb kiln cad, kiln sculpt or kiln assemble writes, so its triangles, materials, maps and UVs are those of the shipped file.
 type BudgetOptions struct {
-	// Preset selects a built-in budget: "mobile", "desktop", or "hero".
+	// Preset selects a platform budget, as kiln check -budget does: "mobile", "web", "vr", "nsgo", "desktop", "console" or "hero". It holds the asset to the platform's triangles, draw calls, materials, bones and texture size, twice its triangles in vertices, UVs on every part and PBR value ranges, and holds a model also to its file size, GPU memory and bone influences per vertex and to the platform's game-readiness checks.
 	Preset string
 	// MaxTriangles fails if visible triangles exceed this limit (overrides Preset when > 0).
 	MaxTriangles int
@@ -95,7 +95,7 @@ func toAuthorCheckOptions(opts CheckOptions) (authorglb.CheckOptions, error) {
 	var bOpts sceneprop.BudgetOptions
 	if p := strings.ToLower(strings.TrimSpace(b.Preset)); p != "" {
 		var err error
-		bOpts, err = sceneprop.BudgetPreset(p)
+		bOpts, err = authorglb.BudgetPreset(p)
 		if err != nil {
 			return authorglb.CheckOptions{}, fmt.Errorf("kiln: budget preset: %w", err)
 		}

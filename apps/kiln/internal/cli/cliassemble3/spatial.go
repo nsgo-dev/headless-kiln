@@ -193,7 +193,7 @@ func inspectModelAsset(doc *InspectResult, path string, sc *sceneclothedit1.Scen
 }
 
 // checkModel builds a *.cad.yaml, *.sculpt.yaml or *.assembly.yaml model and checks its clearances and walls against -min-clearance and -min-wall.
-func checkModel(a *cliassemble2.App, fs *flag.FlagSet, c *clicore.Common, path string, sf clispatial.SpatialFlags, ps *clispatial.PrintSetup, budget sceneprop.BudgetOptions, colliderTol float64, lm lightmapGate, pen *penetrationRun) error {
+func checkModel(a *cliassemble2.App, fs *flag.FlagSet, c *clicore.Common, path string, sf clispatial.SpatialFlags, ps *clispatial.PrintSetup, budget sceneprop.BudgetOptions, fix checkFix, colliderTol float64, lm lightmapGate, pen *penetrationRun) error {
 	if err := clispatial.RejectSceneFlags(fs, path); err != nil {
 		return err
 	}
@@ -227,7 +227,7 @@ func checkModel(a *cliassemble2.App, fs *flag.FlagSet, c *clicore.Common, path s
 			}
 		}
 		if budget.Active() {
-			if doc.Diagnostics, doc.BuildCache, err = modelBudgetFindings(path, m.Sc, budget, sf.Vars, doc.Diagnostics); err != nil {
+			if err = modelBudgetFindings(&doc, path, m.Sc, budget, fix, sf.Vars); err != nil {
 				return err
 			}
 		}
@@ -238,30 +238,38 @@ func checkModel(a *cliassemble2.App, fs *flag.FlagSet, c *clicore.Common, path s
 	}
 	pen.Add(&doc)
 	diag.Sort(doc.Diagnostics)
-	return a.FinishReport(c.Json, &doc, &doc.JSONResult, func(w io.Writer) { clicore.WriteCollisionSummary(w, doc.Collision) })
+	return a.FinishReport(c.Json, &doc, &doc.JSONResult, doc.writeSummary(budget.Profile))
 }
 
-// modelBudgetFindings returns ds with path held to a game-asset budget, measured on the scene budgetScene gives, and how that build used the build cache. When that build fails, its errors that ds lacks are added instead.
-func modelBudgetFindings(path string, sc *sceneclothedit1.Scene, budget sceneprop.BudgetOptions, vars clicore.ModelVars, ds []diag.Diagnostic) ([]diag.Diagnostic, climesh.BuildCacheUse, error) {
+// modelBudgetFindings adds to doc the findings of path held to a game-asset budget, measured on the scene budgetScene gives, the -budget preset's score and how that build used the build cache; with -fix it first repairs that scene and writes it, and holds the repaired model to the budget. When that build fails, its errors that doc lacks are added instead.
+func modelBudgetFindings(doc *CheckResult, path string, sc *sceneclothedit1.Scene, budget sceneprop.BudgetOptions, fix checkFix, vars clicore.ModelVars) error {
 	sc, bds, use, err := budgetScene(path, sc, vars)
+	doc.BuildCache = use
 	if err != nil {
-		return ds, use, err
+		return err
 	}
 	if sc == nil {
-		have := make(map[string]bool, len(ds))
-		for _, d := range ds {
+		have := make(map[string]bool, len(doc.Diagnostics))
+		for _, d := range doc.Diagnostics {
 			have[d.String()] = true
 		}
 		for _, d := range bds {
 			if d.Severity == diag.Error && !have[d.String()] {
-				ds = append(ds, d)
+				doc.Diagnostics = append(doc.Diagnostics, d)
 			}
 		}
-		return ds, use, nil
+		return nil
 	}
-	for _, d := range sceneprop.CheckBudget(sc, budget) {
-		d.File = path
-		ds = append(ds, d)
+	var glb []byte
+	if fix.on {
+		if doc.Fix, glb, err = fix.apply(sc, budget.Profile); err != nil {
+			return err
+		}
 	}
-	return ds, use, nil
+	ds, score, err := modelBudget(path, sc, glb, budget)
+	if err != nil {
+		return err
+	}
+	doc.Diagnostics, doc.BudgetScore = append(doc.Diagnostics, ds...), score
+	return nil
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -19,8 +20,10 @@ type BudgetOptions struct {
 	MaxTriangles int
 	MaxMaterials int
 	MaxBones     int
-	MaxVertices  int
-	MaxDrawCalls int
+	// MaxSkinJoints limits the joints of each skin, the bones one draw call deforms with; MaxBones limits all the skins' joints together.
+	MaxSkinJoints int
+	MaxVertices   int
+	MaxDrawCalls  int
 	// MaxTextureSize limits the longer side of every texture in texels; MaxTextureMB limits AssetStats.CompressedTextureBytes in MiB.
 	MaxTextureSize int
 	MaxTextureMB   float64
@@ -31,26 +34,24 @@ type BudgetOptions struct {
 	RequireGrounded   bool
 	// PBRRanges warns on base colours outside the PBR albedo range and on metalness that is neither 0 nor 1.
 	PBRRanges bool
+	// MaxFileMB, MaxVRAMMB and MaxInfluences limit a model's .glb: its size in MiB, the GPU memory of its geometry and mipmapped RGBA8 textures in MiB, and the bone influences of a vertex. CheckBudget leaves them to the caller, which measures the .glb.
+	MaxFileMB     float64
+	MaxVRAMMB     float64
+	MaxInfluences int
+	// Profile is the platform profile a budget preset names; the caller adds that profile's game-readiness checks and score.
+	Profile string
 }
 
 // Active reports whether at least one budget rule is enabled.
 func (o BudgetOptions) Active() bool {
 	return o.MaxTriangles > 0 || o.MaxMaterials > 0 || o.MaxBones > 0 || o.MaxVertices > 0 || o.MaxDrawCalls > 0 || o.MaxTextureSize > 0 || o.MaxTextureMB > 0 || o.MaxTexelSpread > 0 ||
-		o.RequireUV || o.RequireWatertight || o.RequireGrounded || o.PBRRanges
+		o.RequireUV || o.RequireWatertight || o.RequireGrounded || o.PBRRanges ||
+		o.MaxFileMB > 0 || o.MaxVRAMMB > 0 || o.MaxInfluences > 0 || o.MaxSkinJoints > 0 || o.Profile != ""
 }
 
-// BudgetPreset returns standard game-engine budget presets ("mobile", "desktop", or "hero").
-func BudgetPreset(name string) (BudgetOptions, error) {
-	switch name {
-	case "mobile":
-		return BudgetOptions{MaxTriangles: 5000, MaxVertices: 10000, MaxMaterials: 2, MaxDrawCalls: 8, MaxBones: 64, MaxTextureSize: 1024, MaxTextureMB: 4, RequireUV: true, PBRRanges: true}, nil
-	case "desktop":
-		return BudgetOptions{MaxTriangles: 30000, MaxVertices: 60000, MaxMaterials: 8, MaxDrawCalls: 32, MaxBones: 128, MaxTextureSize: 2048, MaxTextureMB: 32, RequireUV: true, PBRRanges: true}, nil
-	case "hero":
-		return BudgetOptions{MaxTriangles: 100000, MaxVertices: 200000, MaxMaterials: 16, MaxDrawCalls: 64, MaxBones: 256, MaxTextureSize: 4096, MaxTextureMB: 128, RequireUV: true, PBRRanges: true}, nil
-	default:
-		return BudgetOptions{}, fmt.Errorf("unknown budget preset %q (want mobile, desktop or hero)", name)
-	}
+// GLBLimits reports whether o sets a limit only a model's .glb can be measured against: MaxFileMB, MaxVRAMMB or MaxInfluences.
+func (o BudgetOptions) GLBLimits() bool {
+	return o.MaxFileMB > 0 || o.MaxVRAMMB > 0 || o.MaxInfluences > 0
 }
 
 // CheckBudget evaluates visible geometry, materials, skins, textures, UVs, topology and grounding against opts, returning Error diagnostics for every violated limit and warnings for implausible PBR values.
@@ -152,6 +153,22 @@ func CheckBudget(s *sceneclothedit1.Scene, opts BudgetOptions) []diag.Diagnostic
 		}
 	}
 
+	if opts.MaxSkinJoints > 0 {
+		for _, r := range scenecore5.SceneSkins(s.Built) {
+			if n := len(r.Skin.Joints); n > opts.MaxSkinJoints {
+				ds = append(ds, diag.Diagnostic{
+					Severity: diag.Error,
+					Code:     diag.CodeBudgetExceeded,
+					Stage:    diag.StageScene,
+					File:     s.Path,
+					Object:   r.Object,
+					Message:  fmt.Sprintf("skin of %q has %d joints, over the game budget's %d per skin", r.Object, n, opts.MaxSkinJoints),
+					Fix:      fmt.Sprintf("split its draws into skins of at most %d joints (kiln glbopt -max-joints %d), or merge minor joints", opts.MaxSkinJoints, opts.MaxSkinJoints),
+				})
+			}
+		}
+	}
+
 	if opts.RequireUV && len(missingUVObjs) > 0 {
 		ids := make([]string, 0, len(missingUVObjs))
 		for id := range missingUVObjs {
@@ -232,6 +249,13 @@ func (o BudgetOptions) Merge(x BudgetOptions) BudgetOptions {
 	setInt(&o.MaxTextureSize, x.MaxTextureSize)
 	setFloat(&o.MaxTextureMB, x.MaxTextureMB)
 	setFloat(&o.MaxTexelSpread, x.MaxTexelSpread)
+	setFloat(&o.MaxFileMB, x.MaxFileMB)
+	setFloat(&o.MaxVRAMMB, x.MaxVRAMMB)
+	setInt(&o.MaxInfluences, x.MaxInfluences)
+	setInt(&o.MaxSkinJoints, x.MaxSkinJoints)
+	if x.Profile != "" {
+		o.Profile = x.Profile
+	}
 	o.RequireUV = o.RequireUV || x.RequireUV
 	o.RequireWatertight = o.RequireWatertight || x.RequireWatertight
 	o.RequireGrounded = o.RequireGrounded || x.RequireGrounded
@@ -242,5 +266,6 @@ func (o BudgetOptions) Merge(x BudgetOptions) BudgetOptions {
 // Invalid reports whether a limit of o is negative or not a finite number.
 func (o BudgetOptions) Invalid() bool {
 	bad := func(v float64) bool { return v < 0 || math.IsNaN(v) || math.IsInf(v, 0) }
-	return o.MaxTriangles < 0 || o.MaxMaterials < 0 || o.MaxBones < 0 || o.MaxVertices < 0 || o.MaxDrawCalls < 0 || o.MaxTextureSize < 0 || bad(o.MaxTextureMB) || bad(o.MaxTexelSpread)
+	return o.MaxTriangles < 0 || o.MaxMaterials < 0 || o.MaxBones < 0 || o.MaxVertices < 0 || o.MaxDrawCalls < 0 || o.MaxTextureSize < 0 || bad(o.MaxTextureMB) || bad(o.MaxTexelSpread) ||
+		o.MaxInfluences < 0 || o.MaxSkinJoints < 0 || bad(o.MaxFileMB) || bad(o.MaxVRAMMB)
 }

@@ -35,7 +35,7 @@ func TestLibraryBuildsWhatShips(t *testing.T) {
 		t.Fatal(err)
 	}
 	assembly := write("blob.assembly.yaml", "version: 1\nparts:\n  - {id: body, sculpt: blob.sculpt.yaml}\n  - {id: ring, cad: '"+filepath.ToSlash(buckle)+"', pos: [0.35, 0, 0]}\n")
-	budget, err := sceneprop.BudgetPreset("mobile")
+	budget, err := authorglb.BudgetPreset("mobile")
 	if err != nil {
 		t.Fatal(err)
 	}
