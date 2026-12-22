@@ -7,7 +7,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
-// SimplifyLockedBorders decimates m as render3d.SimplifyMesh does, to opts.TargetTriangles or else opts.Ratio of its triangles, but locks every vertex on an open border, so modular and terrain tiles decimated apart still meet without cracks. It interpolates UVs, normals and colours along collapsed edges; it has no error bound, so it refuses opts.MaxError.
+// SimplifyLockedBorders decimates m as render3d.SimplifyMesh does, to opts.TargetTriangles or else opts.Ratio of its triangles, but locks every vertex on an open border, so modular and terrain tiles decimated apart still meet without cracks. It works around render3d.SimplifyMesh having no border lock (https://github.com/nsgo-dev/nsgo-game/issues/4658); switch to it once that lands. It interpolates UVs, normals and colours along collapsed edges; it has no error bound, so it refuses opts.MaxError.
 func SimplifyLockedBorders(m render3d.Mesh, opts render3d.SimplifyOptions) (render3d.Mesh, error) {
 	if err := m.Validate(); err != nil {
 		return render3d.Mesh{}, err
