@@ -480,17 +480,30 @@ func (g *SculptGrid) samplePagesCtx(ctx context.Context, reqs []scenesculpt.Page
 		seen[r.Brick] = len(uniq)
 		uniq = append(uniq, r)
 	}
+	// keepOf is the keep of request n's page, computed when first needed; each request's page is its own.
+	keepOf := func(n int) *scenesculpt.SculptKeep {
+		b := uniq[n].Brick
+		p := g.Page[b]
+		if g.keeps[p] == nil {
+			x, y, z, r := g.brickCentre(b%g.pbx, (b/g.pbx)%g.pby, b/(g.pbx*g.pby))
+			keep := &scenesculpt.SculptKeep{}
+			g.f.Bound(x, y, z, r, keep)
+			g.keeps[p] = keep
+		}
+		return g.keeps[p]
+	}
+	if g.f.sampler != nil {
+		cpu, err := g.samplePagesGPU(ctx, uniq, keepOf)
+		if err != nil {
+			return err
+		}
+		uniq = cpu
+	}
 	return scenesculpt.ParallelCtx(ctx, len(uniq), func(n int) {
 		b, from, to := uniq[n].Brick, uniq[n].From, uniq[n].To
 		bx, by, bz := b%g.pbx, (b/g.pbx)%g.pby, b/(g.pbx*g.pby)
 		p := g.Page[b]
-		keep := g.keeps[p]
-		if keep == nil {
-			x, y, z, r := g.brickCentre(bx, by, bz)
-			keep = &scenesculpt.SculptKeep{}
-			g.f.Bound(x, y, z, r, keep)
-			g.keeps[p] = keep
-		}
+		keep := keepOf(n)
 		vals := g.vals[p]
 		for lz := range min(scenesculpt.SculptBrick, g.nz+1-bz*scenesculpt.SculptBrick) {
 			if ctx.Err() != nil {

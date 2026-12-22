@@ -10,6 +10,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
@@ -62,6 +63,8 @@ type SculptOptions struct {
 	Vars scenecore3.Vars
 	// Name names the mesh of a file that sets no name.
 	Name string
+	// Device is where the field is meshed, as kiln sculpt's -device takes it: cpu (or empty), bit-exact per GOARCH; gpu, sampling the field and placing the vertices with compute shaders on the hardware GPU (sceneclothedit2.SculptGPU); or auto, the GPU when there is one.
+	Device string
 }
 
 // DefaultSculptOptions are kiln sculpt's flag defaults.
@@ -148,6 +151,8 @@ type SculptReport struct {
 	Triangles        int
 	Vertices         int
 	UVCharts         int
+	// Device is where the field was meshed.
+	Device rendercore.DeviceInfo
 }
 
 // textureSizes validates the texture-size settings and returns them in texels (0 for auto and off) with the explicit size they share.
@@ -211,6 +216,11 @@ func (o SculptOptions) Validate() error {
 	if o.AOStrength != -1 && (math.IsNaN(o.AOStrength) || math.IsInf(o.AOStrength, 0) || o.AOStrength < 0 || o.AOStrength > 1) {
 		return authorcore.UsageErrf("-ao-strength must be between 0 and 1 (or -1 for default), got %v", o.AOStrength)
 	}
+	if o.Device != "" {
+		if _, err := rendercore.ParseDevice(o.Device); err != nil {
+			return authorcore.UsageErrf("-device must be cpu, gpu or auto, got %q", o.Device)
+		}
+	}
 	return nil
 }
 
@@ -252,6 +262,25 @@ func BuildSculpt(ctx context.Context, inPath string, raw []byte, o SculptOptions
 		return nil, nil
 	}
 	b.Field = field
+	hw, info, err := rendercore.OpenComputeDevice(o.Device)
+	if err != nil {
+		return nil, err
+	}
+	if hw != nil {
+		defer hw.Close()
+		if s, serr := sceneclothedit2.NewSculptGPU(hw); serr != nil {
+			if o.Device == rendercore.DeviceGPU {
+				return nil, fmt.Errorf("%w: %v", rendercore.ErrNoHardwareGPU, serr)
+			}
+			info = rendercore.CPUDeviceInfo(o.Device, serr.Error())
+		} else {
+			// The build's field outlives the device, so it goes back to the CPU before the device closes.
+			defer s.Close()
+			field.SetGPU(s)
+			defer field.SetGPU(nil)
+		}
+	}
+	doc.Device = info
 	shapes, err := scenestable.CompileSculptShapes(&sdoc, o.Resolution, field)
 	if err != nil {
 		if isCanceled(err) {

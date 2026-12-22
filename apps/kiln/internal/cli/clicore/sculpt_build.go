@@ -40,4 +40,7 @@ func (doc *SculptResult) setReport(r *authorbuild.SculptReport) {
 	doc.Bones, doc.MaxInfluences = r.Bones, r.MaxInfluences
 	doc.Shapes, doc.Owners = r.Shapes, r.Owners
 	doc.SampledTriangles, doc.Triangles, doc.Vertices, doc.UVCharts = r.SampledTriangles, r.Triangles, r.Vertices, r.UVCharts
+	if r.Device.Device != "" {
+		doc.DeviceDoc = DeviceDocOf(r.Device)
+	}
 }

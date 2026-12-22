@@ -73,6 +73,8 @@ type SculptField struct {
 	hasORMSettings bool
 	// draft enables fast draft extraction and painting (no sharp QEF, no Newton projection, brick-pruned single-pass painting).
 	Draft bool `json:"-" yaml:"-" xml:"-"`
+	// sampler samples the grid's corners on a hardware GPU (SetGPU), nil on the CPU.
+	sampler *SculptGPU
 }
 
 // BuildSculptMesh evaluates doc's smooth-blended signed distance field on a padded voxel grid and extracts a watertight, outward-wound, analytical-normal triangle mesh via Surface Nets. A value problem is a *SculptFieldError naming its field, and a surface that does not come out closed is an error rather than a mesh with holes.
@@ -1332,6 +1334,11 @@ func (f *SculptField) extractGridCtx(ctx context.Context, g *SculptGrid, maxTris
 	}
 	cellVert := make([]int32, len(g.Actives)*scenesculpt.SculptBrickCells)
 	verts := make([]brickVerts, len(g.Actives))
+	// On a GPU the cells no sharp primitive gates get their vertices from it, by active brick and cell.
+	gpuIndex, gpuVerts, err := g.placeVerticesGPU(ctx)
+	if err != nil {
+		return render3d.Mesh{}, math3d.AABB{}, scenesculpt.SculptExtraction{}, err
+	}
 	if err := scenesculpt.ParallelCtx(ctx, len(g.Actives), func(s int) {
 		b := int(g.Actives[s])
 		bx, by, bz := b%g.pbx, (b/g.pbx)%g.pby, b/(g.pbx*g.pby)
@@ -1370,7 +1377,14 @@ func (f *SculptField) extractGridCtx(ctx context.Context, g *SculptGrid, maxTris
 						continue
 					}
 					hits = f.SharpGate(x, y, z, hits[:0])
-					pos, nrm, feature, ok := f.PlaceCellVertex(evalSDF, &cval, x, y, z, len(hits) > 0)
+					var pos, nrm math3d.Vec3
+					var feature, ok bool
+					if gpuIndex != nil && gpuIndex[s*scenesculpt.SculptBrickCells+li] > 0 {
+						v := &gpuVerts[gpuIndex[s*scenesculpt.SculptBrickCells+li]-1]
+						pos, nrm, ok = math3d.Vec3{X: v.pos[0], Y: v.pos[1], Z: v.pos[2]}, math3d.Vec3{X: v.nrm[0], Y: v.nrm[1], Z: v.nrm[2]}, true
+					} else {
+						pos, nrm, feature, ok = f.PlaceCellVertex(evalSDF, &cval, x, y, z, len(hits) > 0)
+					}
 					if !ok {
 						continue
 					}
