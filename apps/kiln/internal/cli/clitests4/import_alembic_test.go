@@ -86,7 +86,7 @@ func TestConvertAlembicMatchesPC2(t *testing.T) {
 	want := readPC2(t, ref).Frames
 	for _, space := range []string{"world", "object"} {
 		abc, glb, pc2 := filepath.Join(dir, space+".abc"), filepath.Join(dir, space+"-back.glb"), filepath.Join(dir, space+"-back.pc2")
-		run("meshcache", "export", walk, "-fps", "24", "-space", space, "-o", abc)
+		run("export", walk, "-fps", "24", "-space", space, "-o", abc)
 		var res cliassemble3.ConvertResult
 		clitest1.DecodeOne(t, run("convert", abc, "-o", glb, "-json"), &res)
 		r := res.Alembic
@@ -110,8 +110,8 @@ func TestImportAlembic(t *testing.T) {
 	walk := filepath.Join(dir, "walk.glb")
 	clitest4.WritePlantedWalkGLB(t, walk)
 	abc := filepath.Join(dir, "walk.abc")
-	if code, stdout, stderr := clitest1.RunCapture(t, "meshcache", "export", walk, "-fps", "24", "-o", abc); code != clicore.ExitOK {
-		t.Fatalf("meshcache export: exit %d\n%s\n%s", code, stdout, stderr)
+	if code, stdout, stderr := clitest1.RunCapture(t, "export", walk, "-fps", "24", "-o", abc); code != clicore.ExitOK {
+		t.Fatalf("export: exit %d\n%s\n%s", code, stdout, stderr)
 	}
 	imp := func(args ...string) clibakemaps.ImportResult {
 		t.Helper()
@@ -159,8 +159,8 @@ func TestConvertAlembicRefuses(t *testing.T) {
 	walk := filepath.Join(dir, "walk.glb")
 	clitest4.WritePlantedWalkGLB(t, walk)
 	abc := filepath.Join(dir, "walk.abc")
-	if code, stdout, stderr := clitest1.RunCapture(t, "meshcache", "export", walk, "-fps", "24", "-o", abc); code != clicore.ExitOK {
-		t.Fatalf("meshcache export: exit %d\n%s\n%s", code, stdout, stderr)
+	if code, stdout, stderr := clitest1.RunCapture(t, "export", walk, "-fps", "24", "-o", abc); code != clicore.ExitOK {
+		t.Fatalf("export: exit %d\n%s\n%s", code, stdout, stderr)
 	}
 	data, err := os.ReadFile(abc)
 	if err != nil {
