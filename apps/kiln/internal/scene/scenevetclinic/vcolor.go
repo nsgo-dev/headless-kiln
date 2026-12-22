@@ -40,12 +40,18 @@ const (
 	VColorRadial VColorField = "radial"
 	// VColorAOHeight is ambient occlusion times height, darkening what is both occluded and low.
 	VColorAOHeight VColorField = "ao-height"
+	// VColorNoise is a 3-octave 3D value noise of the object-space position times -scale, varied by -seed.
+	VColorNoise VColorField = "noise"
+	// VColorChecker is a 3D checkerboard of unit cells in object space times -scale, 1 and 0.
+	VColorChecker VColorField = "checker"
+	// VColorMaterialID is one distinct colour per mesh part, from a 12-colour palette and then golden-ratio hues, for ID masks.
+	VColorMaterialID VColorField = "material-id"
 )
 
 // IsScalarVColorField reports whether f bakes one grey value per vertex, which -ramp can tint.
 func IsScalarVColorField(f VColorField) bool {
 	switch f {
-	case VColorAO, VColorCurvature, VColorDirty, VColorHeight, VColorSlope, VColorRadial, VColorAOHeight:
+	case VColorAO, VColorCurvature, VColorDirty, VColorHeight, VColorSlope, VColorRadial, VColorAOHeight, VColorNoise, VColorChecker:
 		return true
 	default:
 		return false
@@ -113,6 +119,15 @@ type VColorOptions struct {
 	// Mix, when HasMix, blends the result with the existing COLOR_0 (opaque white where there is none): 0 keeps the existing colours and 1 the baked ones.
 	Mix    float64
 	HasMix bool
+	// Blend is how the result combines with the existing COLOR_0 at Mix: empty or replace fades to it, multiply to its product with the existing colours, and add adds it times Mix.
+	Blend VColorBlend
+	// Axis is the up axis of the height, slope, radial and ao-height fields: x, y or z, empty being y.
+	Axis string
+	// Scale multiplies object-space positions for the noise and checker fields; 0 means 1.
+	Scale float64
+	// Contrast, when HasContrast, scales each channel levels covers around 0.5 after Gamma.
+	Contrast    float64
+	HasContrast bool
 }
 
 // VColorReport summarizes what BakeVertexColors computed and wrote.
@@ -127,13 +142,17 @@ type VColorReport struct {
 	Levels         *[2]float64       `json:"levels,omitempty"`
 	Islands        int               `json:"islands,omitempty"`
 	MaterialsBaked int               `json:"materialsBaked,omitempty"`
-	MinColor       [4]float64        `json:"minColor"`
-	MaxColor       [4]float64        `json:"maxColor"`
+	// Axis is the up axis of the height, slope, radial and ao-height fields when it is not y.
+	Axis string `json:"axis,omitempty"`
+	// Blend is how the colours combined with the existing ones when not by replacing them.
+	Blend    string     `json:"blend,omitempty"`
+	MinColor [4]float64 `json:"minColor"`
+	MaxColor [4]float64 `json:"maxColor"`
 	// Device is the device that traced the ao rays, empty without them.
 	Device rendercore.DeviceInfo `json:"-"`
 }
 
-// ParseVColorField parses a field name (ao, ao-height, curvature, dirty, height, slope, radial, position, normal, basecolor, random, solid, solid:#rrggbb[aa], or #rrggbb[aa]).
+// ParseVColorField parses a field name (ao, ao-height, curvature, dirty, height, slope, radial, noise, checker, position, normal, basecolor, random, material-id, solid, solid:#rrggbb[aa], or #rrggbb[aa]).
 func ParseVColorField(raw string) (VColorField, *VColorSolidValue, error) {
 	s := strings.TrimSpace(raw)
 	if s == "" {
@@ -155,10 +174,10 @@ func ParseVColorField(raw string) (VColorField, *VColorSolidValue, error) {
 		return VColorSolid, &col, nil
 	}
 	switch VColorField(lower) {
-	case VColorAO, VColorAOHeight, VColorCurvature, VColorDirty, VColorHeight, VColorSlope, VColorRadial, VColorPosition, VColorNormal, VColorBaseColor, VColorRandom, VColorSolid:
+	case VColorAO, VColorAOHeight, VColorCurvature, VColorDirty, VColorHeight, VColorSlope, VColorRadial, VColorNoise, VColorChecker, VColorPosition, VColorNormal, VColorBaseColor, VColorRandom, VColorMaterialID, VColorSolid:
 		return VColorField(lower), nil, nil
 	default:
-		return VColorNone, nil, fmt.Errorf("unknown vertex color field %q (want ao, ao-height, curvature, dirty, height, slope, radial, position, normal, basecolor, random or solid)", s)
+		return VColorNone, nil, fmt.Errorf("unknown vertex color field %q (want ao, ao-height, curvature, dirty, height, slope, radial, noise, checker, position, normal, basecolor, random, material-id or solid)", s)
 	}
 }
 
@@ -220,7 +239,7 @@ func ParseVColorLevels(raw string) (float64, float64, error) {
 
 func IsValidVColorField(f VColorField) bool {
 	switch f {
-	case VColorNone, VColorAO, VColorAOHeight, VColorCurvature, VColorDirty, VColorHeight, VColorSlope, VColorRadial, VColorPosition, VColorNormal, VColorBaseColor, VColorRandom, VColorSolid:
+	case VColorNone, VColorAO, VColorAOHeight, VColorCurvature, VColorDirty, VColorHeight, VColorSlope, VColorRadial, VColorNoise, VColorChecker, VColorPosition, VColorNormal, VColorBaseColor, VColorRandom, VColorMaterialID, VColorSolid:
 		return true
 	default:
 		return false
@@ -254,7 +273,7 @@ func EvalBakeRGB(
 	field VColorField,
 	vi int,
 	pd *VcolorPartData,
-	globalMinY, globalSpanY float64,
+	fr VColorFrame,
 	aoVals, curvVals []float64,
 	solid VColorSolidValue,
 ) math3d.Vec4 {
@@ -266,16 +285,22 @@ func EvalBakeRGB(
 		v := float32(VcolorClamp01(curvVals[vi]))
 		return math3d.Vec4{X: v, Y: v, Z: v, W: 1}
 	case VColorHeight:
-		v := float32(evalHeight(pd.WPos[vi][1], globalMinY, globalSpanY))
+		v := float32(evalHeight(pd.WPos[vi][fr.Axis], fr.Min, fr.Span))
 		return math3d.Vec4{X: v, Y: v, Z: v, W: 1}
 	case VColorSlope:
-		v := float32(VcolorClamp01(pd.WNorm[vi][1]))
+		v := float32(VcolorClamp01(pd.WNorm[vi][fr.Axis]))
 		return math3d.Vec4{X: v, Y: v, Z: v, W: 1}
+	case VColorNoise, VColorChecker:
+		v := float32(evalPattern(field, vi, pd, fr))
+		return math3d.Vec4{X: v, Y: v, Z: v, W: 1}
+	case VColorMaterialID:
+		c := vcolorMaterialID(pd.PartIndex)
+		return math3d.Vec4{X: float32(c[0]), Y: float32(c[1]), Z: float32(c[2]), W: 1}
 	case VColorRadial:
 		v := float32(pd.Radial[vi])
 		return math3d.Vec4{X: v, Y: v, Z: v, W: 1}
 	case VColorAOHeight:
-		v := float32(VcolorClamp01(aoVals[vi]) * evalHeight(pd.WPos[vi][1], globalMinY, globalSpanY))
+		v := float32(VcolorClamp01(aoVals[vi]) * evalHeight(pd.WPos[vi][fr.Axis], fr.Min, fr.Span))
 		return math3d.Vec4{X: v, Y: v, Z: v, W: 1}
 	case VColorPosition:
 		pos := pd.Part.Mesh.Positions[vi]
@@ -310,7 +335,7 @@ func EvalChannelScalar(
 	ch int,
 	vi int,
 	pd *VcolorPartData,
-	globalMinY, globalSpanY float64,
+	fr VColorFrame,
 	aoVals, curvVals []float64,
 	solid VColorSolidValue,
 ) float64 {
@@ -320,13 +345,20 @@ func EvalChannelScalar(
 	case VColorCurvature, VColorDirty:
 		return VcolorClamp01(curvVals[vi])
 	case VColorHeight:
-		return evalHeight(pd.WPos[vi][1], globalMinY, globalSpanY)
+		return evalHeight(pd.WPos[vi][fr.Axis], fr.Min, fr.Span)
 	case VColorSlope:
-		return VcolorClamp01(pd.WNorm[vi][1])
+		return VcolorClamp01(pd.WNorm[vi][fr.Axis])
+	case VColorNoise, VColorChecker:
+		return evalPattern(field, vi, pd, fr)
+	case VColorMaterialID:
+		if ch == 3 {
+			return 1
+		}
+		return vcolorMaterialID(pd.PartIndex)[ch]
 	case VColorRadial:
 		return pd.Radial[vi]
 	case VColorAOHeight:
-		return VcolorClamp01(aoVals[vi]) * evalHeight(pd.WPos[vi][1], globalMinY, globalSpanY)
+		return VcolorClamp01(aoVals[vi]) * evalHeight(pd.WPos[vi][fr.Axis], fr.Min, fr.Span)
 	case VColorPosition:
 		pos := pd.Part.Mesh.Positions[vi]
 		nx := normAxis(float64(pos.X), pd.ObjMin[0], pd.ObjMax[0])
@@ -376,6 +408,19 @@ func EvalChannelScalar(
 	default:
 		return 0
 	}
+}
+
+// evalPattern evaluates the noise or checker field at vertex vi.
+func evalPattern(field VColorField, vi int, pd *VcolorPartData, fr VColorFrame) float64 {
+	scale := fr.Scale
+	if scale == 0 {
+		scale = 1
+	}
+	x, y, z := vcolorObjectPos(pd, vi, scale)
+	if field == VColorChecker {
+		return vcolorChecker(x, y, z)
+	}
+	return vcolorNoise(x, y, z, fr.Seed)
 }
 
 func evalHeight(y, minY, spanY float64) float64 {

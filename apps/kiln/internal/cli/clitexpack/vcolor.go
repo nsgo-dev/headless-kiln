@@ -29,7 +29,7 @@ import (
 var VcolorCommand = &cliassemble2.Command{
 	Name:    "vcolor",
 	Args:    "<input.glb|.gltf|.obj|.stl|scene.yaml>",
-	Summary: "Bake geometric fields (AO, curvature, height, slope, radial distance, position, normal, solid), the material's base colour or a random value per loose part into COLOR_0 vertex colours with RGBA channel packing, colour ramps and blending",
+	Summary: "Bake geometric fields (AO, curvature, height, slope, radial distance, position, normal, solid), noise and checker patterns, the material's base colour, a colour per mesh part (material ID) or a random value per loose part into COLOR_0 vertex colours with RGBA channel packing, colour ramps and replace, multiply or add blending",
 	Define:  defineVColor,
 }
 
@@ -62,11 +62,15 @@ func defineVColor(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		gamma      float64
 		rampStr    string
 		mix        float64
+		blendStr   string
+		axisStr    string
+		scale      float64
+		contrast   float64
 		out        string
 		device     string
 		asJSON     bool
 	)
-	fs.StringVar(&bakeStr, "bake", "", "single `field` to bake into RGB (ao, ao-height, curvature, dirty, height, slope, radial, position, normal, random, solid or solid:#rrggbb[aa]) or RGBA (basecolor, which then clears the material's base colour factor and texture); excludes -r/-g/-b/-a")
+	fs.StringVar(&bakeStr, "bake", "", "single `field` to bake into RGB (ao, ao-height, curvature, dirty, height, slope, radial, noise, checker, position, normal, random, material-id, solid or solid:#rrggbb[aa]) or RGBA (basecolor, which then clears the material's base colour factor and texture); excludes -r/-g/-b/-a")
 	fs.StringVar(&rStr, "r", "", "`field` to pack into the red channel of COLOR_0 (one of -bake's; basecolor gives its own channel, random one value per loose part)")
 	fs.StringVar(&gStr, "g", "", "`field` to pack into the green channel of COLOR_0 (one of -bake's; basecolor gives its own channel, random one value per loose part)")
 	fs.StringVar(&bStr, "b", "", "`field` to pack into the blue channel of COLOR_0 (one of -bake's; basecolor gives its own channel, random one value per loose part)")
@@ -75,12 +79,16 @@ func defineVColor(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.IntVar(&samples, "samples", scenevetclinic.DefaultVColorAOSamples, fmt.Sprintf("hemisphere ray count `N` per vertex for ao baking (%d-%d)", scenevetclinic.MinVColorAOSamples, scenevetclinic.MaxVColorAOSamples))
 	fs.Float64Var(&aoDistance, "ao-distance", 0, "maximum world-space ray distance for ao in `metres` (0 unlimited)")
 	fs.IntVar(&smooth, "smooth", 0, "Laplacian vertex colour smoothing `iterations` across mesh neighbours")
-	fs.Int64Var(&seed, "seed", 0, "`seed` of the random field's per-island values")
+	fs.Int64Var(&seed, "seed", 0, "`seed` of the random field's per-island values and of the noise field")
+	fs.StringVar(&axisStr, "axis", "y", "up `axis` of the height, slope, radial and ao-height fields: x, y or z")
+	fs.Float64Var(&scale, "scale", 1, "`factor` (> 0) multiplying object-space positions for the noise and checker fields, so 4 makes cells a quarter of a metre")
 	fs.BoolVar(&invert, "invert", false, "invert RGB channels (1 - c) after baking and smoothing")
 	fs.StringVar(&levelsStr, "levels", "", "remap contrast range as `min,max` (for example 0.2,0.8)")
 	fs.Float64Var(&gamma, "gamma", 1, "raise each value to the `power` after -levels and before -invert (above 1 darkens the mid-tones)")
+	fs.Float64Var(&contrast, "contrast", 1, "contrast `multiplier` (>= 0) around 0.5 after -gamma and before -invert")
 	fs.StringVar(&rampStr, "ramp", "", "two `#rrggbb,#rrggbb` colours to tint a grey -bake field with, the first at 0 and the second at 1, after -invert")
-	fs.Float64Var(&mix, "mix", 1, "blend `factor` in [0, 1] from the existing COLOR_0 (white where there is none) at 0 to the baked colours at 1")
+	fs.Float64Var(&mix, "mix", 1, "blend `factor` in [0, 1] from the existing COLOR_0 (white where there is none) at 0 to the -blend result at 1")
+	fs.StringVar(&blendStr, "blend", "replace", "`mode` combining the baked colours with the existing COLOR_0 at -mix: replace, multiply or add")
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+clibakemaps.MeshFormatExts+" (default out/<name>-vcolor.glb)")
 	fbxSmoothing := clibakemaps.DefineFBXSmoothing(fs)
 	fs.StringVar(&device, "device", rendercore.DeviceCPU, "`device` that traces the ao rays: cpu (bit-exact per GOARCH, so the colours are the same on every machine), gpu (the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer, with ray queries where it has them; faster on large meshes, and its occlusion matches the cpu's but at rays grazing an edge; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback)")
@@ -103,7 +111,24 @@ func defineVColor(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			Smooth:     smooth,
 			Invert:     invert,
 			Seed:       seed,
+			Axis:       axisStr,
+			Scale:      scale,
 		}
+		if _, err := scenevetclinic.ParseVColorAxis(axisStr); err != nil {
+			return clicore.Usagef("-axis: %v", err)
+		}
+		blend, err := scenevetclinic.ParseVColorBlend(blendStr)
+		if err != nil {
+			return clicore.Usagef("-blend: %v", err)
+		}
+		opts.Blend = blend
+		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
+			return clicore.Usagef("-scale must be > 0, got %v", scale)
+		}
+		if math.IsNaN(contrast) || math.IsInf(contrast, 0) || contrast < 0 {
+			return clicore.Usagef("-contrast must be >= 0, got %v", contrast)
+		}
+		opts.Contrast, opts.HasContrast = contrast, contrast != 1
 
 		if strings.TrimSpace(colorStr) != "" {
 			c, err := scenevetclinic.ParseHexColor(colorStr)
@@ -172,7 +197,7 @@ func defineVColor(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				return clicore.Usagef("-ramp wants two colours as #rrggbb,#rrggbb, got %q", rampStr)
 			}
 			if !scenevetclinic.IsScalarVColorField(opts.Bake) {
-				return clicore.Usagef("-ramp tints a grey -bake field: ao, ao-height, curvature, dirty, height, slope or radial")
+				return clicore.Usagef("-ramp tints a grey -bake field: ao, ao-height, curvature, dirty, height, slope, radial, noise or checker")
 			}
 			opts.Ramp = &[2]math3d.Vec4{loC.Color, hiC.Color}
 		}
@@ -180,8 +205,8 @@ func defineVColor(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			return clicore.Usagef("-mix must be in [0, 1], got %v", mix)
 		}
 		opts.Mix, opts.HasMix = mix, mix != 1
-		if opts.Bake == scenevetclinic.VColorNone && !opts.Channels.Any() && opts.Smooth == 0 && !opts.Invert && !opts.HasLevels && gamma == 1 {
-			return clicore.Usagef("vcolor needs -bake <field>, at least one of -r/-g/-b/-a, or a post-op (-smooth, -levels, -gamma, -invert)")
+		if opts.Bake == scenevetclinic.VColorNone && !opts.Channels.Any() && opts.Smooth == 0 && !opts.Invert && !opts.HasLevels && gamma == 1 && !opts.HasContrast {
+			return clicore.Usagef("vcolor needs -bake <field>, at least one of -r/-g/-b/-a, or a post-op (-smooth, -levels, -gamma, -contrast, -invert)")
 		}
 		if samples < scenevetclinic.MinVColorAOSamples || samples > scenevetclinic.MaxVColorAOSamples {
 			return clicore.Usagef("-samples must be between %d and %d, got %d", scenevetclinic.MinVColorAOSamples, scenevetclinic.MaxVColorAOSamples, samples)

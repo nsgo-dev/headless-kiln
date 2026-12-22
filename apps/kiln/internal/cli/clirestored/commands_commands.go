@@ -259,7 +259,6 @@ var (
 	VikingCommand       = cliassemble2.FromKit(cmdv.VikingCommand)
 	VineyardCommand     = cliassemble2.FromKit(cmdv.VineyardCommand)
 	VolcanoCommand      = cliassemble2.FromKit(cmdv.VolcanoCommand)
-	VtxcolorCommand     = cliassemble2.FromKit(cmdv.VtxcolorCommand)
 	WarpwinCommand      = cliassemble2.FromKit(cmdw.WarpwinCommand)
 	WatchmakerCommand   = cliassemble2.FromKit(cmdw.WatchmakerCommand)
 	WaterbodyCommand    = cliassemble2.FromKit(cmdw.WaterbodyCommand)

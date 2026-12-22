@@ -159,7 +159,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `lightmapuv` | `meshlightmap` |
 | `triplanar` | `meshuvproject` |
 | `uvfix` | `uvxform` and `meshuvtransform` |
-| `vcolor` | `vcol`, `vtxbake` and `meshcolorbake` |
+| `vcolor` | `vcol`, `vtxbake`, `meshcolorbake`, `vtxcolor` and `meshvcolor` |
 | `boolean` | `csg` |
 | `curve` | `meshpipe` |
 | `matswap` | `meshmatassign` |

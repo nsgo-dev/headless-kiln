@@ -11,5 +11,4 @@ var Commands = []*clikit.Command{
 	VikingCommand,
 	VineyardCommand,
 	VolcanoCommand,
-	VtxcolorCommand,
 }

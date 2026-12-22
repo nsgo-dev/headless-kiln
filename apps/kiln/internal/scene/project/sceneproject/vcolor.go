@@ -37,9 +37,9 @@ func BakeVertexColors(built *scenemodel.Built, opts scenevetclinic.VColorOptions
 		}
 	}
 	hasGamma := opts.Gamma != 0 && opts.Gamma != 1
-	hasPostOp := opts.Smooth > 0 || opts.Invert || opts.HasLevels || hasGamma
+	hasPostOp := opts.Smooth > 0 || opts.Invert || opts.HasLevels || hasGamma || opts.HasContrast
 	if opts.Bake == scenevetclinic.VColorNone && !opts.Channels.Any() && !hasPostOp {
-		return scenevetclinic.VColorReport{}, errors.New("vcolor: specify a bake field, channel flags (-r/-g/-b/-a), or a post-op (-smooth, -levels, -gamma, -invert)")
+		return scenevetclinic.VColorReport{}, errors.New("vcolor: specify a bake field, channel flags (-r/-g/-b/-a), or a post-op (-smooth, -levels, -gamma, -contrast, -invert)")
 	}
 	if math.IsNaN(opts.Gamma) || math.IsInf(opts.Gamma, 0) || opts.Gamma < 0 {
 		return scenevetclinic.VColorReport{}, fmt.Errorf("vcolor: gamma must be positive, got %v", opts.Gamma)
@@ -52,6 +52,20 @@ func BakeVertexColors(built *scenemodel.Built, opts scenevetclinic.VColorOptions
 	}
 	if opts.Smooth < 0 {
 		return scenevetclinic.VColorReport{}, fmt.Errorf("vcolor: smooth iterations must be non-negative, got %d", opts.Smooth)
+	}
+	axis, err := scenevetclinic.ParseVColorAxis(opts.Axis)
+	if err != nil {
+		return scenevetclinic.VColorReport{}, fmt.Errorf("vcolor: axis: %w", err)
+	}
+	blend, err := scenevetclinic.ParseVColorBlend(string(opts.Blend))
+	if err != nil {
+		return scenevetclinic.VColorReport{}, fmt.Errorf("vcolor: blend: %w", err)
+	}
+	if math.IsNaN(opts.Scale) || math.IsInf(opts.Scale, 0) || opts.Scale < 0 {
+		return scenevetclinic.VColorReport{}, fmt.Errorf("vcolor: scale must be positive, got %v", opts.Scale)
+	}
+	if opts.HasContrast && (math.IsNaN(opts.Contrast) || math.IsInf(opts.Contrast, 0) || opts.Contrast < 0) {
+		return scenevetclinic.VColorReport{}, fmt.Errorf("vcolor: contrast must be non-negative, got %v", opts.Contrast)
 	}
 	if math.IsNaN(opts.AODistance) || math.IsInf(opts.AODistance, 0) || opts.AODistance < 0 {
 		return scenevetclinic.VColorReport{}, fmt.Errorf("vcolor: ao-distance must be non-negative, got %v", opts.AODistance)
@@ -189,6 +203,12 @@ func BakeVertexColors(built *scenemodel.Built, opts scenevetclinic.VColorOptions
 		Smooth: opts.Smooth,
 		Invert: opts.Invert,
 	}
+	if axis != 1 {
+		report.Axis = string("xyz"[axis])
+	}
+	if blend != scenevetclinic.VColorBlendReplace {
+		report.Blend = string(blend)
+	}
 	if opts.Bake != scenevetclinic.VColorNone {
 		report.Mode = string(opts.Bake)
 	} else if opts.Channels.Any() {
@@ -217,7 +237,7 @@ func BakeVertexColors(built *scenemodel.Built, opts scenevetclinic.VColorOptions
 	}
 
 	if needRadial {
-		vcolorRadial(parts, globalMin, globalMax)
+		vcolorRadial(parts, globalMin, globalMax, axis)
 	}
 
 	var bvh *scenecore7.SurfaceBVH
@@ -250,7 +270,7 @@ func BakeVertexColors(built *scenemodel.Built, opts scenevetclinic.VColorOptions
 		}
 	}
 
-	globalSpanY := globalMax[1] - globalMin[1]
+	frame := scenevetclinic.VColorFrame{Axis: axis, Min: globalMin[axis], Span: globalMax[axis] - globalMin[axis], Scale: opts.Scale, Seed: opts.Seed}
 
 	minCol := [4]float64{math.Inf(1), math.Inf(1), math.Inf(1), math.Inf(1)}
 	maxCol := [4]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1), math.Inf(-1)}
@@ -298,7 +318,7 @@ func BakeVertexColors(built *scenemodel.Built, opts scenevetclinic.VColorOptions
 		dst := make([]math3d.Vec4, n)
 		if opts.Bake != scenevetclinic.VColorNone {
 			for vi := range n {
-				dst[vi] = scenevetclinic.EvalBakeRGB(bakeField, vi, pd, globalMin[1], globalSpanY, aoVals, curvVals, defaultSolid)
+				dst[vi] = scenevetclinic.EvalBakeRGB(bakeField, vi, pd, frame, aoVals, curvVals, defaultSolid)
 			}
 		} else if opts.Channels.Any() {
 			for vi := range n {
@@ -317,7 +337,7 @@ func BakeVertexColors(built *scenemodel.Built, opts scenevetclinic.VColorOptions
 					if opts.ChannelSolid[ch] != nil {
 						solid = *opts.ChannelSolid[ch]
 					}
-					vals[ch] = float32(scenevetclinic.EvalChannelScalar(chFields[ch], ch, vi, pd, globalMin[1], globalSpanY, aoVals, curvVals, solid))
+					vals[ch] = float32(scenevetclinic.EvalChannelScalar(chFields[ch], ch, vi, pd, frame, aoVals, curvVals, solid))
 				}
 				dst[vi] = math3d.Vec4{X: vals[0], Y: vals[1], Z: vals[2], W: vals[3]}
 			}
@@ -364,6 +384,21 @@ func BakeVertexColors(built *scenemodel.Built, opts scenevetclinic.VColorOptions
 			}
 		}
 
+		if opts.HasContrast {
+			applyAlpha := chFields[3] != scenevetclinic.VColorNone
+			k := float32(opts.Contrast)
+			for vi := range n {
+				c := dst[vi]
+				c.X = (c.X-0.5)*k + 0.5
+				c.Y = (c.Y-0.5)*k + 0.5
+				c.Z = (c.Z-0.5)*k + 0.5
+				if applyAlpha {
+					c.W = (c.W-0.5)*k + 0.5
+				}
+				dst[vi] = c
+			}
+		}
+
 		if opts.Invert {
 			for vi := range n {
 				c := dst[vi]
@@ -382,14 +417,25 @@ func BakeVertexColors(built *scenemodel.Built, opts scenevetclinic.VColorOptions
 			}
 		}
 
-		if opts.HasMix {
-			mix := float32(opts.Mix)
+		if opts.HasMix || blend != scenevetclinic.VColorBlendReplace {
+			mix := float32(1)
+			if opts.HasMix {
+				mix = float32(opts.Mix)
+			}
 			for vi := range n {
 				base := math3d.Vec4{X: 1, Y: 1, Z: 1, W: 1}
 				if hadExisting {
 					base = existing[vi]
 				}
-				dst[vi] = base.Add(dst[vi].Sub(base).Scale(mix))
+				switch blend {
+				case scenevetclinic.VColorBlendMultiply:
+					prod := math3d.Vec4{X: base.X * dst[vi].X, Y: base.Y * dst[vi].Y, Z: base.Z * dst[vi].Z, W: base.W * dst[vi].W}
+					dst[vi] = base.Add(prod.Sub(base).Scale(mix))
+				case scenevetclinic.VColorBlendAdd:
+					dst[vi] = base.Add(dst[vi].Scale(mix))
+				default:
+					dst[vi] = base.Add(dst[vi].Sub(base).Scale(mix))
+				}
 			}
 		}
 
@@ -446,14 +492,19 @@ func vcolorBaseColors(p *scenemodel.Part) ([]math3d.Vec4, error) {
 	return OriginalVertexColors(p), nil
 }
 
-// vcolorRadial fills the radial field of parts: each vertex's horizontal distance from the vertical axis through the centre of the bounds lo..hi, divided by the largest such distance.
-func vcolorRadial(parts []scenevetclinic.VcolorPartData, lo, hi [3]float64) {
-	cx, cz := 0.5*(lo[0]+hi[0]), 0.5*(lo[2]+hi[2])
+// vcolorRadial fills the radial field of parts: each vertex's distance from the axis line through the centre of the bounds lo..hi, divided by the largest such distance.
+func vcolorRadial(parts []scenevetclinic.VcolorPartData, lo, hi [3]float64, axis int) {
+	// a and b are the two axes across the up axis, in their order.
+	a, b := (axis+1)%3, (axis+2)%3
+	if a > b {
+		a, b = b, a
+	}
+	ca, cb := 0.5*(lo[a]+hi[a]), 0.5*(lo[b]+hi[b])
 	maxR := 0.0
 	for i := range parts {
 		parts[i].Radial = make([]float64, len(parts[i].WPos))
 		for vi, p := range parts[i].WPos {
-			r := math.Hypot(p[0]-cx, p[2]-cz)
+			r := math.Hypot(p[a]-ca, p[b]-cb)
 			parts[i].Radial[vi] = r
 			maxR = max(maxR, r)
 		}
