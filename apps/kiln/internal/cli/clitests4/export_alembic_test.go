@@ -108,20 +108,21 @@ func assertFramesNear(t *testing.T, what string, got [][][3]float32, want [][][3
 	}
 }
 
-func TestMeshCacheExportAlembicMatchesPC2(t *testing.T) {
+// TestExportModelAlembicMatchesPC2 exports a model file's clip to an .abc, as kiln meshcache export did before kiln export took model files, and matches it against meshcache's .pc2 of the same clip.
+func TestExportModelAlembicMatchesPC2(t *testing.T) {
 	dir := t.TempDir()
 	walk := filepath.Join(dir, "walk.glb")
 	clitest4.WritePlantedWalkGLB(t, walk)
 	run := func(args ...string) {
 		t.Helper()
-		if code, stdout, stderr := clitest1.RunCapture(t, append([]string{"meshcache", "export", walk}, args...)...); code != clicore.ExitOK {
-			t.Fatalf("meshcache export %v: exit %d\n%s\n%s", args, code, stdout, stderr)
+		if code, stdout, stderr := clitest1.RunCapture(t, args...); code != clicore.ExitOK {
+			t.Fatalf("%v: exit %d\n%s\n%s", args, code, stdout, stderr)
 		}
 	}
 	for _, space := range []string{"object", "world"} {
 		pc2, abc := filepath.Join(dir, space+".pc2"), filepath.Join(dir, space+".abc")
-		run("-fps", "24", "-space", space, "-o", pc2)
-		run("-fps", "24", "-space", space, "-o", abc)
+		run("meshcache", "export", walk, "-fps", "24", "-space", space, "-o", pc2)
+		run("export", walk, "-fps", "24", "-space", space, "-o", abc)
 		c := readPC2(t, pc2)
 		a, frames := abcFrames(t, abc, false)
 		if len(frames) != len(c.Frames) || len(frames) != 25 {
@@ -133,7 +134,7 @@ func TestMeshCacheExportAlembicMatchesPC2(t *testing.T) {
 		assertFramesNear(t, space+" P", frames, c.Frames, 0)
 
 		again := filepath.Join(dir, space+"-again.abc")
-		run("-fps", "24", "-space", space, "-o", again)
+		run("export", walk, "-fps", "24", "-space", space, "-o", again)
 		first, _ := os.ReadFile(abc)
 		second, _ := os.ReadFile(again)
 		if !bytes.Equal(first, second) {
@@ -144,8 +145,14 @@ func TestMeshCacheExportAlembicMatchesPC2(t *testing.T) {
 	_, placed := abcFrames(t, filepath.Join(dir, "object.abc"), true)
 	assertFramesNear(t, "object P placed by its xform", placed, readPC2(t, filepath.Join(dir, "world.pc2")).Frames, 1e-5)
 
-	if code, _, _ := clitest1.RunCapture(t, "meshcache", "export", walk, "-up-axis", "z", "-o", filepath.Join(dir, "bad.abc")); code != clicore.ExitUsage {
-		t.Fatalf("-up-axis with an .abc: exit %d, want usage", code)
+	for _, args := range [][]string{
+		{"meshcache", "export", walk, "-o", filepath.Join(dir, "bad.abc")},
+		{"export", walk, "-space", "local", "-o", filepath.Join(dir, "bad.abc")},
+		{"export", walk, "-o", filepath.Join(dir, "bad.glb")},
+	} {
+		if code, _, _ := clitest1.RunCapture(t, args...); code != clicore.ExitUsage {
+			t.Fatalf("%v: exit %d, want usage", args, code)
+		}
 	}
 }
 

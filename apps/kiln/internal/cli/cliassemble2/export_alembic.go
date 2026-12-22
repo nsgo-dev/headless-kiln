@@ -13,15 +13,15 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authorbuild"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 	"github.com/nsgo-dev/nsgo-game/pkg/cutscene"
 )
 
-// runExportAlembic writes the scene to an Alembic geometry cache: the one -anim cutscene sampled at -fps, else the embedded clip -clip names (the first by default), else, with -model-clips drop or no clips, the scene as it stands.
+// RunExportAlembic writes the scene or model file to an Alembic geometry cache: the one -anim cutscene sampled at -fps, else the embedded clip -clip names (the first by default), else, with -model-clips drop or no clips, the scene as it stands.
 func RunExportAlembic(a *App, o clibakemaps.ExportAlembicOptions) error {
 	for name := range o.Set {
 		if name != "o" && name != "json" && !slices.Contains(clibakemaps.ExportAlembicFlags, name) {
@@ -37,11 +37,14 @@ func RunExportAlembic(a *App, o clibakemaps.ExportAlembicOptions) error {
 	if o.Set["clip"] && o.ClipMode == "drop" {
 		return clicore.Usagef("-clip cannot be combined with -model-clips drop")
 	}
+	if o.Space != "object" && o.Space != "world" {
+		return clicore.Usagef("-space must be object or world, got %q", o.Space)
+	}
 	if o.Fps < cutscene.MinGLTFExportFPS || o.Fps > cutscene.MaxGLTFExportFPS {
 		return clicore.Usagef("-fps must be between %d and %d, got %d", cutscene.MinGLTFExportFPS, cutscene.MaxGLTFExportFPS, o.Fps)
 	}
 
-	sc, ds, err := sceneclothedit1.Load(o.ScenePath, scenecore2.LoadOptions{})
+	sc, ds, err := climesh.LoadMeshInput(o.ScenePath)
 	if err != nil && !errors.Is(err, scenecore2.ErrNotBuilt) {
 		return err
 	}
@@ -52,7 +55,7 @@ func RunExportAlembic(a *App, o clibakemaps.ExportAlembicOptions) error {
 	if len(o.Anims) == 1 {
 		doc.Anim = o.Anims[0].File
 	}
-	if diag.HasErrors(ds) || sc.Built == nil {
+	if diag.HasErrors(ds) || sc == nil || sc.Built == nil {
 		return a.Finish(o.AsJSON, &doc, &doc.JSONResult)
 	}
 	restoreVis, err := scenecore6.ApplyVisibility(sc.Built, o.Only, nil)
@@ -61,7 +64,7 @@ func RunExportAlembic(a *App, o clibakemaps.ExportAlembicOptions) error {
 	}
 	defer restoreVis()
 
-	opts := authorbuild.AlembicExportOptions{Clip: strings.TrimSpace(o.Clip), FPS: o.Fps, Space: "object", Static: o.ClipMode == "drop"}
+	opts := authorbuild.AlembicExportOptions{Clip: strings.TrimSpace(o.Clip), FPS: o.Fps, Space: o.Space, Static: o.ClipMode == "drop"}
 	name := ""
 	if len(o.Anims) == 1 {
 		spec := o.Anims[0]

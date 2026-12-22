@@ -42,8 +42,8 @@ import (
 // exportCommand exports a built 3D scene (and optional timeline cutscenes or posed frame) to .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda, .usdz or an Alembic .abc geometry cache.
 var ExportCommand = &cliassemble2.Command{
 	Name:    "export",
-	Args:    "<scene.yaml>",
-	Summary: "Export a 3D scene (and one or more timeline cutscenes as named glTF clips, or a posed frame) to .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz, or one clip to an Alembic .abc geometry cache, or its convex meshes as the brushes of a Valve 220 .map TrenchBroom opens, or a scene or model as a Minecraft Bedrock .geo.json entity of cubes with its texture, animations and Blockbench .bbmodel, or as a Unity, Unreal, Godot or NSGo Game level of its prototypes",
+	Args:    "<scene.yaml|model>",
+	Summary: "Export a 3D scene (and one or more timeline cutscenes as named glTF clips, or a posed frame) to .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz, or one clip of a scene or model to an Alembic .abc geometry cache, or its convex meshes as the brushes of a Valve 220 .map TrenchBroom opens, or a scene or model as a Minecraft Bedrock .geo.json entity of cubes with its texture, animations and Blockbench .bbmodel, or as a Unity, Unreal, Godot or NSGo Game level of its prototypes",
 	Define:  defineExport,
 }
 
@@ -59,6 +59,7 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		asJSON     bool
 		clipMode   string
 		clipName   string
+		space      string
 		textures   climesh.TextureFlags
 		deformOnly bool
 		keepBones  string
@@ -93,6 +94,7 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	axes.Define(fs)
 	textures.Define(fs)
 	fs.StringVar(&clipMode, "model-clips", "keep", "`mode` for the glTF animations the scene's models carry: keep writes them into a .glb, .fbx or .dae, one into a .usda or .usdz, or each into a .geo.json's <stem>.animation.json, drop leaves them out")
+	fs.StringVar(&space, "space", "object", "`space` of an .abc's meshes: object, each mesh in its node's space under an Xform carrying the node's world matrix, or world, every mesh in world space under an identity Xform")
 	fs.StringVar(&clipName, "clip", "", "`name` of the clip, from -anim or the models, that a .usda or .usdz writes as time samples, or of the model clip an .abc samples (default the first)")
 	fs.BoolVar(&deformOnly, "deform-only", false, "strip the bones no vertex is weighted to (control, IK target, pole and helper bones) from a .glb, .fbx, .dae, .usda or .usdz, reparenting what they held and baking every clip so the rest keep their world motion")
 	fs.StringVar(&keepBones, "keep-bones", "", "comma-separated bone `names` -deform-only keeps although nothing is weighted to them, such as sockets")
@@ -132,7 +134,11 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			return clicore.Usagef("-model-clips must be keep or drop, got %q", clipMode)
 		}
 		if len(args) != 1 {
-			return clicore.Usagef("export takes one scene file, got %d arguments", len(args))
+			return clicore.Usagef("export takes one scene or model file, got %d arguments", len(args))
+		}
+		isABC := strings.EqualFold(filepath.Ext(out), ".abc")
+		if set["space"] && !isABC {
+			return clicore.Usagef("-space applies only to an .abc output")
 		}
 		if clibedrock.IsBedrock(out) {
 			onlyIDs, err := climesh.ParseListFlag("-only", onlyStr)
@@ -140,6 +146,9 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				return err
 			}
 			return clibedrock.RunExport(a, clibedrock.Options{Set: set, ScenePath: args[0], Out: out, Only: onlyIDs, ClipMode: clipMode, AsJSON: asJSON, Flags: bed})
+		}
+		if clicore.IsMeshModel(args[0]) && !isABC {
+			return clicore.Usagef("export reads a model file only for an .abc or .geo.json output, got %q; kiln convert writes a model to other formats", args[0])
 		}
 		for _, name := range clibedrock.Names {
 			if set[name] {
@@ -156,12 +165,12 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 		if set["map-scale"] || set["decompose"] {
 			return clicore.Usagef("-map-scale and -decompose apply only to a .map output")
 		}
-		if strings.EqualFold(filepath.Ext(out), ".abc") {
+		if isABC {
 			onlyIDs, err := climesh.ParseListFlag("-only", onlyStr)
 			if err != nil {
 				return err
 			}
-			return cliassemble2.RunExportAlembic(a, clibakemaps.ExportAlembicOptions{Set: set, ScenePath: args[0], Out: out, Anims: animList.Items, Only: onlyIDs, Fps: fps, Clip: clipName, ClipMode: clipMode, AsJSON: asJSON})
+			return cliassemble2.RunExportAlembic(a, clibakemaps.ExportAlembicOptions{Set: set, ScenePath: args[0], Out: out, Anims: animList.Items, Only: onlyIDs, Fps: fps, Clip: clipName, ClipMode: clipMode, Space: space, AsJSON: asJSON})
 		}
 		hasAnim := len(animList.Items) > 0
 		if set["fps"] && !hasAnim {
