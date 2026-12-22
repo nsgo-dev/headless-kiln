@@ -20,8 +20,8 @@ import (
 // IsBlend reports whether name is a Blender .blend file.
 func IsBlend(name string) bool { return strings.EqualFold(path.Ext(name), ".blend") }
 
-// blendModifiers evaluate Blender modifiers on an object's mesh in stack order, by blend.Modifier.Kind (the modifier's SDNA struct name without ModifierData, lower case: subsurf, mirror, array...), each given the mesh the modifiers before it made and returning the mesh it makes. A modifier on in the viewport whose kind has no entry is reported for its object and skipped, the mesh going on as it was; the armature modifier skins the mesh instead (blendImport.skin), and a geometry nodes modifier is reported as such. A follow-up that evaluates another modifier adds its entry here, with a test against Blender's evaluated mesh.
-var blendModifiers = map[string]func(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error){}
+// blendModifiers evaluate Blender modifiers on an object's mesh in stack order, by blend.Modifier.Kind (the modifier's SDNA struct name without ModifierData, lower case: subsurf, mirror, array...): blend.Modifiers, each given the mesh the modifiers before it made and returning the mesh it makes, with its weights and shape keys carried along. A modifier on in the viewport whose kind has no entry, or whose evaluator returns an error for a setting it does not cover, is reported for its object and skipped, the mesh going on as it was; the armature modifier skins the mesh instead (blendImport.skin), after the others as Blender's glTF exporter does when it applies modifiers, and a geometry nodes modifier is reported as such.
+var blendModifiers = blend.Modifiers
 
 // BlendOptions are how ReadBlend and ConvertBlend read a .blend file.
 type BlendOptions struct {
@@ -73,9 +73,7 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 		draws:    map[*blend.Object]ixDraw{},
 		shown:    map[*blend.Object]blend.Transform{},
 	}
-	if err := bi.read(); err != nil {
-		return nil, nil, rep, nil, err
-	}
+	bi.read()
 	// Blender's glTF exporter writes the scene as it is at frame 0, its armatures in rest pose; -pose current takes the frame the file was saved on, bones posed.
 	frame := 0.0
 	if opts.Pose == PoseCurrent {
@@ -125,7 +123,7 @@ type blendImport struct {
 	shown map[*blend.Object]blend.Transform
 }
 
-func (bi *blendImport) read() error {
+func (bi *blendImport) read() {
 	var boneParented []*blend.Object
 	for _, o := range bi.sc.Objects {
 		n := &ixNode{name: o.Name, m: o.Local}
@@ -169,9 +167,7 @@ func (bi *blendImport) read() error {
 	}
 	for _, o := range bi.sc.Objects {
 		if o.Instance != nil {
-			if err := bi.instance(o, bi.nodes[o], nil); err != nil {
-				return err
-			}
+			bi.instance(o, bi.nodes[o], nil)
 		}
 	}
 	for _, o := range bi.sc.Objects {
@@ -180,23 +176,18 @@ func (bi *blendImport) read() error {
 		}
 	}
 	for _, o := range bi.sc.Objects {
-		d, ok, err := bi.draw(o)
-		if err != nil {
-			return err
-		}
-		if ok {
+		if d, ok := bi.draw(o); ok {
 			bi.nodes[o].draws = append(bi.nodes[o].draws, d)
 		}
 	}
-	return nil
 }
 
 // instance adds the objects of the collection empty o instances below its node n, as Blender's glTF exporter does: each object the collection does not parent at its world transform moved by the collection's offset, the others below their parents, and the collections they instance in turn. busy holds the collections being added, so a collection that instances itself is reported instead of added without end. A copy draws its mesh unskinned and is not animated.
-func (bi *blendImport) instance(o *blend.Object, n *ixNode, busy []*blend.Collection) error {
+func (bi *blendImport) instance(o *blend.Object, n *ixNode, busy []*blend.Collection) {
 	c := o.Instance
 	if slices.Contains(busy, c) {
 		bi.bd.drop("collection_instance", o.Name, fmt.Sprintf("the collection %s instances itself; the copy inside itself is left out", c.Name))
-		return nil
+		return
 	}
 	busy = append(busy, c)
 	off := polymesh.Translate([3]float64{-c.Offset[0], -c.Offset[1], -c.Offset[2]})
@@ -220,18 +211,13 @@ func (bi *blendImport) instance(o *blend.Object, n *ixNode, busy []*blend.Collec
 			bi.bd.drop("animation", io.Name, fmt.Sprintf("the copy of the object that %s instances is not animated", o.Name))
 		}
 		if io.Instance != nil {
-			if err := bi.instance(io, in, busy); err != nil {
-				return err
-			}
+			bi.instance(io, in, busy)
 		}
 	}
 	for _, io := range c.Objects {
 		in := nodes[io]
 		bi.lens(io, in)
-		d, ok, err := bi.draw(io)
-		if err != nil {
-			return err
-		}
+		d, ok := bi.draw(io)
 		if !ok {
 			continue
 		}
@@ -241,7 +227,6 @@ func (bi *blendImport) instance(o *blend.Object, n *ixNode, busy []*blend.Collec
 		}
 		in.draws = append(in.draws, d)
 	}
-	return nil
 }
 
 // blendZUp turns Blender's Z-up frame into glTF's Y-up one, and blendYUp back.
@@ -621,25 +606,21 @@ func (bi *blendImport) addJoints(o *blend.Object, n *ixNode) {
 }
 
 // draw returns the drawable of mesh object o, made once however many nodes draw it, and false for an object without a mesh to draw.
-func (bi *blendImport) draw(o *blend.Object) (ixDraw, bool, error) {
+func (bi *blendImport) draw(o *blend.Object) (ixDraw, bool) {
 	if d, ok := bi.draws[o]; ok {
-		return d, true, nil
+		return d, true
 	}
 	if o.Mesh == nil || len(o.Mesh.Positions) == 0 {
-		return ixDraw{}, false, nil
+		return ixDraw{}, false
 	}
-	d, err := bi.meshObject(o)
-	if err != nil {
-		return ixDraw{}, false, err
-	}
+	d := bi.meshObject(o)
 	bi.draws[o] = d
-	return d, true, nil
+	return d, true
 }
 
 // meshObject makes the drawable of mesh object o: its mesh after the modifiers kiln evaluates, split into vertices and grouped by material slot, with its skin and shape keys.
-func (bi *blendImport) meshObject(o *blend.Object) (ixDraw, error) {
+func (bi *blendImport) meshObject(o *blend.Object) ixDraw {
 	m := o.Mesh
-	topology := true
 	for _, md := range o.Modifiers {
 		if !md.Viewport {
 			continue
@@ -658,10 +639,8 @@ func (bi *blendImport) meshObject(o *blend.Object) (ixDraw, error) {
 		}
 		out, err := eval(o, m, md)
 		if err != nil {
-			return ixDraw{}, fmt.Errorf("scene: object %s, %s modifier %q: %w", o.Name, md.Kind, md.Name, err)
-		}
-		if len(out.Positions) != len(m.Positions) {
-			topology = false
+			bi.bd.drop("modifier", o.Name, fmt.Sprintf("the %s modifier %q is left out: %v; the mesh is read without it; export glTF from Blender to keep it", md.Kind, md.Name, err))
+			continue
 		}
 		m = out
 	}
@@ -754,14 +733,10 @@ func (bi *blendImport) meshObject(o *blend.Object) (ixDraw, error) {
 		}
 		d.mats = append(d.mats, mi)
 	}
-	if topology {
-		d.morph = bi.shapeKeys(o, m, im)
-		bi.morphs[o] = d.morph
-		d.skin = bi.skin(o, m)
-	} else if len(m.ShapeKeys) > 0 || o.Skeleton != nil {
-		bi.bd.drop("modifier", o.Name, "a modifier kiln evaluated changed the vertices, so the shape keys and skin are left out")
-	}
-	return d, nil
+	d.morph = bi.shapeKeys(o, m, im)
+	bi.morphs[o] = d.morph
+	d.skin = bi.skin(o, m)
+	return d
 }
 
 // shapeKeys gives im the mesh's shape keys but the reference key as morph targets, each the offset from the key it is relative to, at its value (0 when muted).

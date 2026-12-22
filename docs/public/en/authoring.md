@@ -397,7 +397,8 @@ The commands that take a model file read a Blender `.blend` file, without Blende
 - `-pose current` on `convert` and `import` poses bones, objects and shape keys as Blender shows the scene at the frame it was saved on, reported as `frame`: the active action over the strip each NLA track plays there, muted tracks left out. The default, `rest`, takes objects and shape keys at frame 0 and leaves the bones in rest pose, as the exporter does. A strip or action that adds, subtracts or multiplies, or plays at partial influence, is taken in full and reported under `dropped`.
 - Cameras keep their field of view fitted to the render size, and sun, point and spot lights their colour and their power in glTF's units; area lights are left out, as glTF has none.
 - An empty instancing a collection carries copies of the collection's objects, unskinned and still.
-- Other modifiers, geometry nodes, curve, text, metaball and other objects that are not meshes, linked libraries and animated properties other than transforms and shape key values are left out, each reported under `dropped` with its object; export glTF from Blender to keep them.
+- Mirror, array, weld (all mode), edge split and displace modifiers on in the viewport are evaluated in stack order as Blender evaluates them, carrying UVs, colours, weights and shape keys along, before the armature modifier skins the result as the exporter does when it applies modifiers; a setting kiln does not evaluate, such as a bisecting mirror, array caps or a displace texture, leaves that modifier out with a report.
+- Other modifiers, geometry nodes (Smooth by Angle included), curve, text, metaball and other objects that are not meshes, linked libraries and animated properties other than transforms and shape key values are left out, each reported under `dropped` with its object; export glTF from Blender to keep them.
 
 ### Alembic caches
 
