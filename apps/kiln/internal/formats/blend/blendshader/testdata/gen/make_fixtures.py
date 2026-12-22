@@ -946,6 +946,66 @@ def bevel(ob, nt, p, im):
     link(nt, b.outputs["Normal"], p.inputs["Normal"])
 
 
+# ---- displacement and the environment texture ----
+
+
+@case(32, ("grid",))
+def displace_true(ob, nt, p, im):
+    ob.rotation_euler, ob.scale = (0.3, 0.2, 0.1), (1.2, 0.8, 1.0)
+    ob.data.materials[0].displacement_method = "DISPLACEMENT"
+    nz = texture(nt, "ShaderNodeTexNoise", {"Scale": 2.0, "Detail": 1.0})
+    d = node(nt, "ShaderNodeDisplacement")
+    d.inputs["Scale"].default_value = 0.4
+    link(nt, nz.outputs["Fac"], d.inputs["Height"])
+    link(nt, d.outputs["Displacement"], output(nt).inputs["Displacement"])
+    tc = node(nt, "ShaderNodeTexCoord")
+    g = node(nt, "ShaderNodeNewGeometry")
+    link(nt, unit(nt, tc.outputs["Object"], 0.4), p.inputs["Base Color"])
+    link(nt, unit(nt, g.outputs["Normal"]), p.inputs["Emission Color"])
+    link(nt, tc.outputs["Generated"], p.inputs["Specular Tint"])
+
+
+@case(32, ("grid",))
+def displace_both(ob, nt, p, im):
+    ob.data.materials[0].displacement_method = "BOTH"
+    tc = node(nt, "ShaderNodeTexCoord")
+    s = vmath(nt, "SINE", vmath(nt, "MULTIPLY", tc.outputs["Generated"], (6.0, 5.0, 4.0)))
+    vd = node(nt, "ShaderNodeVectorDisplacement", space="OBJECT")
+    vd.inputs["Midlevel"].default_value = 0.0
+    vd.inputs["Scale"].default_value = 0.15
+    link(nt, s, vd.inputs["Vector"])
+    link(nt, vd.outputs["Displacement"], output(nt).inputs["Displacement"])
+    g = node(nt, "ShaderNodeNewGeometry")
+    link(nt, unit(nt, tc.outputs["Object"], 0.4), p.inputs["Base Color"])
+    link(nt, unit(nt, g.outputs["Normal"]), p.inputs["Emission Color"])
+    link(nt, tc.outputs["Generated"], p.inputs["Specular Tint"])
+
+
+@case(32, ("grid", "normal"))
+def displace_bump(ob, nt, p, im):
+    ob.rotation_euler = (0.2, 0.0, 0.3)
+    nz = texture(nt, "ShaderNodeTexNoise", {"Scale": 3.0, "Detail": 1.0})
+    d = node(nt, "ShaderNodeDisplacement")
+    d.inputs["Scale"].default_value = 0.3
+    link(nt, nz.outputs["Fac"], d.inputs["Height"])
+    link(nt, d.outputs["Displacement"], output(nt).inputs["Displacement"])
+    g = node(nt, "ShaderNodeNewGeometry")
+    link(nt, unit(nt, g.outputs["Normal"]), p.inputs["Base Color"])
+
+
+@case(16, ("sphere",))
+def environment(ob, nt, p, im):
+    tc = node(nt, "ShaderNodeTexCoord")
+    eq = node(nt, "ShaderNodeTexEnvironment", image=im["a"])
+    link(nt, tc.outputs["Normal"], eq.inputs["Vector"])
+    link(nt, eq.outputs["Color"], p.inputs["Base Color"])
+    mb = node(nt, "ShaderNodeTexEnvironment", image=im["b"], projection="MIRROR_BALL", interpolation="Closest")
+    link(nt, tc.outputs["Normal"], mb.inputs["Vector"])
+    link(nt, mb.outputs["Color"], p.inputs["Emission Color"])
+    pos = node(nt, "ShaderNodeTexEnvironment", image=im["alpha"])
+    link(nt, pos.outputs["Color"], p.inputs["Specular Tint"])
+
+
 # ---- baking ----
 
 
@@ -1033,6 +1093,8 @@ def main():
             ob = corner(name, loc)
         elif "islands" in extra:
             ob = islands(name, loc)
+        elif "grid" in extra:
+            ob = plane(name, cuts=12, loc=loc)
         else:
             ob = plane(name, cuts=2 if "colors" in extra else 0, loc=loc)
         mat, nt, p = material(ob, name)

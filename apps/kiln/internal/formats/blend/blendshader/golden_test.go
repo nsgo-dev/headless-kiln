@@ -67,13 +67,24 @@ func loadShaderFixture(t *testing.T) (*blend.Scene, goldenFile) {
 	return sc, g
 }
 
-// decodePacked decodes a packed image as the importer does.
+// decodePacked decodes a packed image as the importer does, an HDR or OpenEXR one into floats.
 func decodePacked(img *blend.Image) (image.Image, error) {
 	if img.Packed == nil {
 		return nil, nil
 	}
 	pix, _, err := image.Decode(bytes.NewReader(img.Packed))
-	return pix, err
+	if err == nil {
+		return pix, nil
+	}
+	hdr, herr := render3d.DecodeHDR(bytes.NewReader(img.Packed))
+	if herr != nil {
+		return nil, err
+	}
+	fi := &FloatImage{W: hdr.Width, H: hdr.Height, Pix: make([]float32, hdr.Width*hdr.Height*4)}
+	for i, c := range hdr.RGB {
+		fi.Pix[i*4], fi.Pix[i*4+1], fi.Pix[i*4+2], fi.Pix[i*4+3] = c[0], c[1], c[2], 1
+	}
+	return fi, nil
 }
 
 // testTangents gives Surface.Tangents what the importer gives it: NSGo Game's MikkTSpace over the triangles, each corner its own vertex so every corner keeps its own frame.
@@ -124,6 +135,16 @@ func TestBakeMatchesCycles(t *testing.T) {
 			}
 			sh := Compile(o.Materials[0], Options{Image: decodePacked, Warn: func(kind, detail string) { t.Logf("%s: %s", kind, detail) }})
 			surf := &Surface{Name: o.Name, Mesh: o.Mesh, Normals: o.Mesh.CornerNormals(sc.Version), World: o.World, Slots: 1, Tangents: testTangents, Object: o, Rays: testRays}
+			if sh.Displaces() {
+				// Cycles moves the vertices before it bakes, as the importer does.
+				d := DisplaceMesh(*surf, []*Shader{sh})
+				if d == nil {
+					t.Fatal("the material displaces but moved nothing")
+				}
+				moved := *o.Mesh
+				moved.Positions = d.Positions
+				surf.Mesh, surf.Normals, surf.Undisplaced = &moved, d.Normals, o.Mesh.Positions
+			}
 			var varying [numChannels]bool
 			for i := range varying {
 				varying[i] = true
