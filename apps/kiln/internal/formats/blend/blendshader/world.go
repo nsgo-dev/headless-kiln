@@ -31,7 +31,7 @@ func CompileWorld(w *blend.World, opts Options) *World {
 	}
 	cw.p = compileTree(w.Value, "ShaderNodeOutputWorld", "world", opts, cw.warn)
 	if cw.p.volume >= 0 {
-		cw.warn("shader_node", "the world's volume is left out; glTF and NSGo Game have no volume in the air")
+		cw.warn("shader_node", "the world's volume is not in the GLB, as glTF has no volume in the air; kiln import draws a uniform one as the scene's fog")
 	}
 	return cw
 }
@@ -154,6 +154,23 @@ func LightEmission(l *blend.Light, opts Options) [3]float32 {
 		st.run(e)
 	}
 	return arr(e.clos[p.surface].emit)
+}
+
+// WorldVolume is a world's volume per unit of length: how much light it takes out, scatters and emits.
+type WorldVolume struct {
+	Extinction, Scattering, Emission [3]float32
+}
+
+// Volume returns the volume the world's Volume output fills the air with when it is the same everywhere; ok is false for a world without one, and uniform false for one that varies through space.
+func (w *World) Volume() (v WorldVolume, ok, uniform bool) {
+	if w.p == nil || w.p.volume < 0 {
+		return v, false, false
+	}
+	if w.p.cvary[w.p.volume] {
+		return v, true, false
+	}
+	c := w.p.clos[w.p.volume]
+	return WorldVolume{Extinction: arr(c.ext), Scattering: arr(c.scat), Emission: arr(c.vemit)}, true, true
 }
 
 // ImageWidth returns the width of the widest image the world samples, 0 for none.

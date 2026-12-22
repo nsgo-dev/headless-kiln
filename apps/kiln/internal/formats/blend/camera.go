@@ -15,6 +15,19 @@ type Camera struct {
 	OrthoScale         float64
 	ClipStart, ClipEnd float64
 	ShiftX, ShiftY     float64
+	// DOF is the camera's depth of field, nil when it is off.
+	DOF *DOF
+}
+
+// DOF is a camera's depth of field as Cycles renders it: focused at FocusObject's distance along the view when it is set, else at FocusDistance, through an aperture of FStop with Blades blades (0 for a round one) whose width over height is Ratio.
+type DOF struct {
+	FocusObject   *Object
+	FocusDistance float64
+	FStop         float64
+	Blades        int
+	Ratio         float64
+	// focus is the focus object's block, which focusObjects reads once the scene's objects are.
+	focus *Block
 }
 
 // Angle returns the camera's field of view in radians across the sensor side SensorFit names (the width for auto), as Blender's camera.angle does.
@@ -45,7 +58,19 @@ type Light struct {
 	Exposure float64
 	// SpotSize is a spot's full cone angle in radians; SpotBlend the fraction of it that fades.
 	SpotSize, SpotBlend float64
-	Radius              float64
+	// Radius is a point or spot light's radius, which softens its shadows.
+	Radius float64
+	// UseTemperature tints the light by the colour of a black body at Temperature kelvin.
+	UseTemperature bool
+	Temperature    float64
+	// Shadow says the light casts shadows; Unnormalized that an area light's power is not spread over its area.
+	Shadow, Unnormalized bool
+	// SunAngle is a sun's angular diameter in radians.
+	SunAngle float64
+	// AreaShape is an area light's shape: square, rectangle, disk or ellipse; AreaSize and AreaSizeY its width and height (AreaSize both for a square or disk), and Spread the angle in radians it spreads its light over.
+	AreaShape           string
+	AreaSize, AreaSizeY float64
+	Spread              float64
 	// Nodes is set when Cycles shades the light with its node tree (Value's nodetree).
 	Nodes bool
 	Value Value
@@ -53,12 +78,26 @@ type Light struct {
 
 var lightTypes = map[int64]string{0: "point", 1: "sun", 2: "spot", 4: "area"}
 
+// areaShapes names an area light's shapes by area_shape.
+var areaShapes = map[int64]string{0: "square", 1: "rectangle", 4: "disk", 5: "ellipse"}
+
+// The bits of a light's mode this reader takes.
+const (
+	lightShadow       = 1 << 0
+	lightTemperature  = 1 << 24
+	lightUnnormalized = 1 << 25
+)
+
 func (r *reader) camera(v Value) *Camera {
 	c := &Camera{
 		Name: v.IDName(), Ortho: v.Int("type") == 1, Panoramic: v.Int("type") == 2,
 		Lens: v.Float("lens"), SensorX: v.Float("sensor_x"), SensorY: v.Float("sensor_y"), SensorFit: int(v.Int("sensor_fit")),
 		OrthoScale: v.Float("ortho_scale"), ClipStart: v.Float("clipsta", "clip_start"), ClipEnd: v.Float("clipend", "clip_end"),
 		ShiftX: v.Float("shiftx"), ShiftY: v.Float("shifty"),
+	}
+	if dof := v.Sub("dof"); dof.Valid() && dof.Int("flag")&1 != 0 {
+		c.DOF = &DOF{FocusDistance: dof.Float("focus_distance"), FStop: dof.Float("aperture_fstop"), Blades: int(dof.Int("aperture_blades")), Ratio: dof.Float("aperture_ratio")}
+		c.DOF.focus = dof.Deref("focus_object")
 	}
 	if c.Lens <= 0 {
 		c.Lens = 50
@@ -70,7 +109,7 @@ func (r *reader) camera(v Value) *Camera {
 		c.SensorY = 24
 	}
 	if c.Panoramic {
-		r.warn("camera", c.Name, "the panoramic camera is read as a perspective camera of its lens")
+		r.warn("camera", c.Name, "the panoramic camera is read as a perspective camera of its lens, as NSGo Game has no panoramic camera (https://github.com/nsgo-dev/nsgo-game/issues/4625)")
 	}
 	return c
 }
@@ -80,8 +119,14 @@ func (r *reader) light(v Value) *Light {
 		Name: v.IDName(), Type: lightTypes[v.Int("type")], Color: [3]float64{v.Float("r"), v.Float("g"), v.Float("b")},
 		// energy_new is the light's power since 2.80; the older energy field is a deprecated scale.
 		Energy: v.Float("energy_new"), Exposure: v.Float("exposure"),
-		SpotSize: v.Float("spotsize"), SpotBlend: v.Float("spotblend"), Radius: v.Float("radius", "area_size"),
+		SpotSize: v.Float("spotsize"), SpotBlend: v.Float("spotblend"), Radius: v.Float("radius"),
+		UseTemperature: v.Int("mode")&lightTemperature != 0, Temperature: v.Float("temperature"),
+		Shadow: v.Int("mode")&lightShadow != 0, Unnormalized: v.Int("mode")&lightUnnormalized != 0,
+		SunAngle: v.Float("sun_angle"), AreaShape: areaShapes[v.Int("area_shape")], AreaSize: v.Float("area_size"), AreaSizeY: v.Float("area_sizey"), Spread: v.Float("area_spread"),
 		Value: v,
+	}
+	if !v.Has("area_spread") {
+		l.Spread = math.Pi
 	}
 	l.Nodes = usesNodes(v, r.f.Version)
 	if l.Type == "" {
