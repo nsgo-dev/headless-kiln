@@ -484,6 +484,23 @@ func (bi *blendImport) clips() {
 		}
 		bi.ix.clips = append(bi.ix.clips, c)
 	}
+	if len(order) == 0 {
+		return
+	}
+	// Drivers are evaluated at the posed frame only.
+	for _, o := range bi.sc.Objects {
+		if bi.nodes[o] != nil && o.Anim != nil && slices.ContainsFunc(o.Anim.Drivers, drivesImported) {
+			bi.bd.drop("animation", o.Name, "its clips leave out the transforms its drivers set, which keep the posed frame's values")
+		}
+		if bi.morphs[o] != nil && o.Mesh.KeyAnim != nil && len(o.Mesh.KeyAnim.Drivers) > 0 {
+			bi.bd.drop("animation", o.Name, "its clips leave out the shape key values its drivers set, which keep the posed frame's values")
+		}
+	}
+}
+
+// drivesImported reports whether driver curve c drives something an import keeps: a transform or pose bone channel rather than a custom property.
+func drivesImported(c *blend.FCurve) bool {
+	return !strings.HasPrefix(c.Path, `["`)
 }
 
 // objectChannel keys o's node by its animated transform, under its parent inverse as Read places it.
@@ -594,8 +611,18 @@ func (bi *blendImport) activeClips() []ActiveClip {
 	return out
 }
 
-// pose leaves every object and shape key, and its bones when bones is set, as Blender shows them at a scene frame: each ID's layers (blend.AnimData.Layers) set over its own values bottom first, each layer replacing what it keys. A layer that adds, subtracts or multiplies, or plays at a partial influence, is set in full, which is reported.
+// pose leaves every object and shape key, and its bones when bones is set, as Blender shows them at a scene frame: each ID's layers (blend.AnimData.Layers) set over its own values bottom first, each layer replacing what it keys, then the transform channels, pose bone channels and shape key values its drivers set (blend.State.Driven), a driver kiln cannot evaluate being reported. A layer that adds, subtracts or multiplies, or plays at a partial influence, is set in full, which is reported.
 func (bi *blendImport) pose(frame float64, bones bool) {
+	var st *blend.State
+	state := func() *blend.State {
+		if st == nil {
+			st = bi.sc.Evaluate(frame)
+			for _, p := range st.Problems {
+				bi.bd.drop("driver", p.Target, p.Detail)
+			}
+		}
+		return st
+	}
 	type layer struct {
 		ch    blend.Channels
 		frame float64
@@ -636,8 +663,16 @@ func (bi *blendImport) pose(frame float64, bones bool) {
 					}
 				}
 			}
+			driven := false
+			if len(o.Anim.Drivers) > 0 {
+				var bp map[string]blend.Transform
+				if o.Armature != nil && bones {
+					bp = poses
+				}
+				driven = state().Driven(o, &t, bp, nil)
+			}
 			// An object hanging from a bone or from a parent left out keeps its place, as its clips do.
-			if len(ls) > 0 && o.ParentBone == "" && (o.Parent == nil || bi.nodes[o.Parent] != nil) {
+			if (len(ls) > 0 || driven) && o.ParentBone == "" && (o.Parent == nil || bi.nodes[o.Parent] != nil) {
 				n.m = bi.objectLocal(o, t)
 				bi.shown[o] = t
 			}
@@ -658,6 +693,15 @@ func (bi *blendImport) pose(frame float64, bones bool) {
 			for k, kb := range keys {
 				if fc := l.ch.Keys[kb.Name]; fc != nil && !kb.Mute && k < len(morph.weights) {
 					morph.weights[k] = fc.Eval(l.frame)
+				}
+			}
+		}
+		if len(o.Mesh.KeyAnim.Drivers) > 0 {
+			driven := map[string]float64{}
+			state().Driven(o, nil, nil, driven)
+			for k, kb := range keys {
+				if v, ok := driven[kb.Name]; ok && !kb.Mute && k < len(morph.weights) {
+					morph.weights[k] = v
 				}
 			}
 		}
