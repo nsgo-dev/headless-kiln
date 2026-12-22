@@ -215,11 +215,15 @@ type Weight struct {
 
 // ShapeKey is one shape key: its positions per vertex, its value and the key it is relative to.
 type ShapeKey struct {
-	Name      string
-	Value     float32
-	Relative  int
-	Mute      bool
-	Positions [][3]float32
+	Name     string
+	Value    float32
+	Relative int
+	Mute     bool
+	// SliderMin and SliderMax bound the value an animation or driver gives the key, as Blender clamps it.
+	SliderMin, SliderMax float32
+	// VertexGroup, when set, names the vertex group whose weights scale the key's offset at each vertex.
+	VertexGroup string
+	Positions   [][3]float32
 }
 
 // Faces is the mesh's face count.

@@ -572,7 +572,10 @@ func (r *reader) shapeKeys(m *Mesh, key Value) {
 		if kb.Block() == ref {
 			refIndex = i
 		}
-		k := ShapeKey{Name: kb.String("name"), Value: float32(kb.Float("curval")), Relative: int(kb.Int("relative")), Mute: kb.Int("flag")&1 != 0}
+		k := ShapeKey{Name: kb.String("name"), Value: float32(kb.Float("curval")), Relative: int(kb.Int("relative")), Mute: kb.Int("flag")&1 != 0, SliderMin: float32(kb.Float("slidermin")), SliderMax: float32(kb.Float("slidermax")), VertexGroup: kb.String("vgroup")}
+		if !kb.Has("slidermax") {
+			k.SliderMin, k.SliderMax = 0, 1
+		}
 		fs := r.f.Float32s(kb.Deref("data"))
 		if len(fs) < 3*len(m.Positions) {
 			r.warn("shape_keys", m.Name, "shape key %s holds %d of the mesh's %d vertices and is left out", k.Name, len(fs)/3, len(m.Positions))
