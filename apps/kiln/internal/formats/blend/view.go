@@ -261,6 +261,11 @@ func (v Value) Int32s(names ...string) []int32 {
 	return v.f.Int32s(v.Deref(names...))
 }
 
+// Float32s reads the block the pointer field names as float32s, such as a Corrective Smooth modifier's bind positions.
+func (v Value) Float32s(names ...string) []float32 {
+	return v.f.Float32s(v.Deref(names...))
+}
+
 // CString returns the string a char pointer field points to, such as an F-curve's rna_path.
 func (v Value) CString(names ...string) string {
 	fd := v.field(names)

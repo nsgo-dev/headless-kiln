@@ -1,6 +1,6 @@
-// Package blendmod evaluates Blender's deform modifiers on a .blend mesh: Simple Deform, Cast, Smooth, Hook (to an object or a bone), Lattice, Warp (between objects or bones) and Wave, with the custom falloff curves of hooks and warps. Each moves the mesh's vertices and keeps everything else, its faces, attributes and weights, as Blender's do.
+// Package blendmod evaluates Blender's deform modifiers on a .blend mesh: Simple Deform, Cast, Smooth, Hook (to an object or a bone), Lattice, Warp (between objects or bones), Wave, Corrective Smooth and Laplacian Smooth, with the custom falloff curves of hooks and warps. Each moves the mesh's vertices and keeps everything else, its faces, attributes and weights, as Blender's do.
 //
-// The evaluators are written from Blender's manual and from the meshes Blender itself evaluates for the fixtures testdata/gen/make_fixtures.py makes, which the tests compare against; no Blender source was read to write them.
+// The evaluators are written from Blender's manual and from the meshes Blender itself evaluates for the fixtures testdata/gen/make_fixtures.py and make_deform2_fixtures.py make, which the tests compare against; no Blender source was read to write them.
 package blendmod
 
 import (
@@ -13,13 +13,15 @@ import (
 
 // Modifiers evaluate the deform modifiers by blend.Modifier.Kind, as blend.Modifiers do the others: each takes the object, the mesh the modifiers before it made and the modifier, and returns the mesh with its vertices, and its shape keys' positions, moved. A setting an evaluator does not cover is an error naming it, which the importer reports.
 var Modifiers = map[string]func(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error){
-	"simpledeform": SimpleDeform,
-	"cast":         Cast,
-	"smooth":       Smooth,
-	"hook":         Hook,
-	"lattice":      Lattice,
-	"warp":         Warp,
-	"wave":         Wave,
+	"simpledeform":     SimpleDeform,
+	"cast":             Cast,
+	"smooth":           Smooth,
+	"hook":             Hook,
+	"lattice":          Lattice,
+	"warp":             Warp,
+	"wave":             Wave,
+	"correctivesmooth": CorrectiveSmooth,
+	"laplaciansmooth":  LaplacianSmooth,
 }
 
 // moved returns a copy of m with every position, and every shape key position, moved by f, given the vertex and its position.

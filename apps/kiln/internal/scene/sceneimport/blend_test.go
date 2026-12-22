@@ -412,6 +412,8 @@ func TestConvertBlendDeform2MatchesBlenderGLTF(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, wantParts := loadGLBParts(t, want)
+	// Blender's exporter leaves the modifiers of a mesh with shape keys unapplied, so CorrectiveOrco is held to Blender by blendmod's tests alone.
+	unevaluated["CorrectiveOrco"] = true
 	for name := range unevaluated {
 		delete(got, name)
 		delete(wantParts, name)
