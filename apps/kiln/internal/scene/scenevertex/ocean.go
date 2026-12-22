@@ -156,62 +156,7 @@ type Ocean struct {
 	bufs       [4][]complex128
 }
 
-// NewOcean seeds the initial spectrum. Each wavenumber's random amplitude is keyed by the seed and its integer cycles per tile, so raising the resolution adds detail without reshuffling the large waves (as Blender keys them by wavenumber).
-func NewOcean(opts OceanOptions) (*Ocean, error) {
-	if err := opts.Validate(); err != nil {
-		return nil, fmt.Errorf("ocean: %w", err)
-	}
-	n := opts.Resolution
-	fft, err := newOceanFFT(n)
-	if err != nil {
-		return nil, fmt.Errorf("ocean: %w", err)
-	}
-	o := &Ocean{
-		opts: opts, n: n, fft: fft,
-		h0: make([]complex128, n*n), neg: make([]int, n*n), omega: make([]float64, n*n),
-		kx: make([]float64, n*n), kz: make([]float64, n*n), kk: make([]float64, n*n),
-	}
-	for b := range o.bufs {
-		o.bufs[b] = make([]complex128, n*n)
-	}
-	dk := 2 * math.Pi / opts.SpatialSize
-	wx, wz := math.Cos(opts.WaveDirection), math.Sin(opts.WaveDirection)
-	dirNorm := oceanDirectionNorm(opts.WaveAlignment, opts.Damping)
-	loopStep := 0.0
-	if opts.LoopPeriod > 0 {
-		loopStep = 2 * math.Pi / opts.LoopPeriod
-	}
-	for mz := range n {
-		nz := oceanCycles(mz, n)
-		for mx := range n {
-			nx := oceanCycles(mx, n)
-			idx := mz*n + mx
-			o.neg[idx] = ((n-mz)%n)*n + (n-mx)%n
-			// The Nyquist row and column have no distinct -k partner on the grid; leaving them empty keeps every field exactly real.
-			if nx == -n/2 || nz == -n/2 || (nx == 0 && nz == 0) {
-				continue
-			}
-			kx, kz := float64(nx)*dk, float64(nz)*dk
-			k := math.Hypot(kx, kz)
-			o.kx[idx], o.kz[idx], o.kk[idx] = kx, kz, k
-			w := math.Sqrt(oceanGravity * k * math.Tanh(k*opts.Depth))
-			if loopStep > 0 {
-				// Rounding (not Tessendorf's floor) with at least one cycle per period keeps loops shorter than the longest wave's period from freezing it.
-				w = math.Max(1, math.Round(w/loopStep)) * loopStep
-			}
-			o.omega[idx] = w
-			psi := o.spectrum(k) * oceanDirection((kx*wx+kz*wz)/k, opts.WaveAlignment, opts.Damping) / dirNorm / (2 * math.Pi * k)
-			if psi <= 0 || math.IsNaN(psi) {
-				continue
-			}
-			g1, g2 := oceanGaussPair(opts.Seed, nx, nz)
-			// E|h0|^2 = psi*dk^2/2, so h0(k) and h0(-k) together carry the variance psi*dk^2 of this wavenumber.
-			amp := opts.WaveScale * math.Sqrt(psi) * dk / 2
-			o.h0[idx] = complex(g1*amp, g2*amp)
-		}
-	}
-	return o, nil
-}
+
 
 // oceanCycles maps FFT index m to its signed cycles per tile in [-n/2, n/2).
 func oceanCycles(m, n int) int {
@@ -265,14 +210,7 @@ func (o *Ocean) spectrum(k float64) float64 {
 	return f
 }
 
-// oceanDirection is Blender's spreading |cos|^alignment with waves against the wind damped by (1 - damping).
-func oceanDirection(cos, alignment, damping float64) float64 {
-	d := math.Pow(math.Abs(cos), alignment)
-	if cos < 0 {
-		d *= 1 - damping
-	}
-	return d
-}
+
 
 // oceanDirectionNorm is the mean of oceanDirection over all angles, so alignment and damping shape the waves without draining their energy.
 func oceanDirectionNorm(alignment, damping float64) float64 {

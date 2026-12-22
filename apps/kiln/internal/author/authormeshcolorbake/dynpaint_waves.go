@@ -80,12 +80,7 @@ type dpntWaveSim struct {
 	gridD [][4]float64
 }
 
-func dpntNewWaveSim(n int) *dpntWaveSim {
-	return &dpntWaveSim{
-		h: make([]float64, n), v: make([]float64, n), prev: make([]float64, n), isect: make([]float64, n),
-		state: make([]int8, n), touched: make([]bool, n), nStart: make([]int, 1, n+1),
-	}
-}
+
 
 // dpntWaveScale scales world distances so the canvas's largest dimension measures dpntWaveRelSize, as Blender's getSurfaceDimension.
 func dpntWaveScale(samples []dpntSample) float64 {
@@ -190,90 +185,9 @@ func dpntNewMeshWaveSim(samples []dpntSample, nbrs [][]int) *dpntWaveSim {
 	return w
 }
 
-// mix folds a brush reaching depth metres below sample i into the wave, as Blender's dynamicPaint_mixWaveHeight.
-func (w *dpntWaveSim) mix(i int, depth float64, o *DynPaintOptions) {
-	if o.WaveClamp > 0 {
-		depth = min(depth, o.WaveClamp)
-	}
-	isect := -depth
-	change := isect - w.isect[i]
-	w.isect[i] = isect
-	w.state[i] = dpntWaveIsectChanged
-	w.touched[i] = true
-	f := o.WaveFactor
-	target := isect * f
-	if !(f > 0 && w.h[i] > target || f < 0 && w.h[i] < target) {
-		return
-	}
-	switch o.WaveType {
-	case DynPaintWaveDepth:
-		w.h[i], w.v[i], w.state[i] = target, 0, dpntWaveObstacle
-	case DynPaintWaveForce:
-		w.v[i] = target
-	case DynPaintWaveReflect:
-		w.state[i] = dpntWaveReflectOnly
-	default:
-		if change < 0 {
-			w.h[i] += change * f
-		}
-	}
-}
 
-// advance integrates the wave equation over dt seconds of wave time and returns the substeps it took, three per neighbour crossing as Blender's.
-func (w *dpntWaveSim) advance(dt float64, o *DynPaintOptions) int {
-	if dt <= 0 || w.avgDist <= 0 {
-		return 0
-	}
-	speed := o.WaveSpeed
-	steps := min(dpntWaveMaxSteps, max(1, int(math.Ceil(dt/(w.avgDist/speed/3)))))
-	dt /= float64(steps)
-	damp := math.Pow(1-o.WaveDamping, dt/dpntWaveFrame)
-	minDist := speed * dt * 1.5
-	maxSlope := 0.0
-	if o.WaveSmoothness >= 0.01 {
-		maxSlope = 0.5 / o.WaveSmoothness
-	}
-	for range steps {
-		copy(w.prev, w.h)
-		dpntParallel(len(w.h), func(lo, hi int) {
-			for i := lo; i < hi; i++ {
-				if w.state[i] > 0 {
-					continue
-				}
-				hi0 := w.prev[i]
-				var force, avgDist, avgH float64
-				n := 0
-				for k := w.nStart[i]; k < w.nStart[i+1]; k++ {
-					j := w.nIdx[k]
-					if w.state[j] > 0 {
-						continue
-					}
-					d := max(w.nDist[k], minDist)
-					avgDist += d
-					n++
-					force += (w.prev[j] - hi0) / (d * d)
-					avgH += w.prev[j]
-				}
-				if n > 0 {
-					avgDist /= float64(n)
-					force -= hi0 * o.WaveSpring / (avgDist * avgDist) / 2
-				}
-				w.v[i] = (w.v[i] + force*dt*speed*speed) * damp
-				h := hi0 + w.v[i]*dt
-				if maxSlope > 0 && n > 0 {
-					maxOff := maxSlope * avgDist
-					if off := avgH/float64(n) - h; off > maxOff {
-						h += off - maxOff
-					} else if off < -maxOff {
-						h += off + maxOff
-					}
-				}
-				w.h[i] = h
-			}
-		})
-	}
-	return steps
-}
+
+
 
 // reset ends a brush step: points no brush reached forget their last intersection, so a brush that comes back pushes again.
 func (w *dpntWaveSim) Reset() {

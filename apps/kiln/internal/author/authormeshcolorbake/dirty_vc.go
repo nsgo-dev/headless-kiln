@@ -204,65 +204,7 @@ func DirtyVertexColorsGLB(inPath, outPath string, opts DirtyVCOptions) (DirtyVCR
 	return rep, nil
 }
 
-// dvcTones follows Blender's applyVertexDirt (scripts/startup/bl_operators/vertexpaint_dirt.py): the angle between a vertex normal and the mean direction to its edge neighbours is 90 degrees on a flat surface, smaller in a crevice and larger on a ridge; it is clamped to the dirt and clean angles, blurred over edges and mapped to [0, 1]. It returns the per-vertex angles in radians before blurring and the final tones.
-func dvcTones(pos, norm [][3]float64, nbrs [][]int, opts DirtyVCOptions) ([]float64, []float64) {
-	n := len(pos)
-	dirt := opts.DirtAngle * math.Pi / 180
-	clean := opts.CleanAngle * math.Pi / 180
-	angles := make([]float64, n)
-	tone := make([]float64, n)
-	for i := range n {
-		ang := math.Pi / 2
-		if len(nbrs[i]) > 0 {
-			var vec [3]float64
-			for _, j := range nbrs[i] {
-				d := vbakVecSub(pos[j], pos[i])
-				if l := vbakVecLen(d); l > 1e-12 {
-					vec = vbakVecAdd(vec, vbakVecScale(d, 1/l))
-				}
-			}
-			vec = vbakVecScale(vec, 1/float64(len(nbrs[i])))
-			ang = math.Acos(max(-1, min(1, vbakVecDot(norm[i], vec))))
-		}
-		angles[i] = ang
-		ang = max(dirt, ang)
-		if !opts.DirtOnly {
-			ang = min(clean, ang)
-		}
-		tone[i] = ang
-	}
-	orig := make([]float64, n)
-	for range opts.BlurIterations {
-		copy(orig, tone)
-		for j, c := range nbrs {
-			for _, v := range c {
-				tone[j] += opts.BlurStrength * orig[v]
-			}
-			tone[j] /= float64(len(c))*opts.BlurStrength + 1
-		}
-	}
-	lo, hi := dirt, clean
-	if opts.Normalize {
-		lo, hi = math.Inf(1), math.Inf(-1)
-		for _, t := range tone {
-			lo, hi = min(lo, t), max(hi, t)
-		}
-	}
-	rng := hi - lo
-	for i, t := range tone {
-		if rng < 1e-4 {
-			// Blender maps a mesh with no tone range to black; mid grey keeps a flat mesh neutral, as it is without -normalize.
-			tone[i] = 0.5
-			continue
-		}
-		t = (t - lo) / rng
-		if opts.DirtOnly {
-			t = min(t, 0.5) * 2
-		}
-		tone[i] = max(0, min(1, t))
-	}
-	return angles, tone
-}
+
 
 func dvcWriteColors(pd vbakPartData, tones []float64, mode DirtyVCMode) {
 	p := pd.part
@@ -310,55 +252,7 @@ func dvcWriteAttr(pd vbakPartData, tones []float64, name string) {
 	m.Custom[name] = render3d.VertexAttribute{Format: render3d.VertexAttributeFloat, Components: 1, Data: vals}
 }
 
-// dvcBake rasterizes the tones through each part's UV0 into a grayscale PNG, pads the islands so mipmaps do not pull in the background, and fills the rest with mid grey.
-func dvcBake(parts []vbakPartData, tones []float64, path string, size int) (int, int, error) {
-	acc := make([]float64, size*size)
-	wsum := make([]float64, size*size)
-	noUV := 0
-	for _, pd := range parts {
-		m := &pd.part.Mesh
-		n := len(m.Positions)
-		if len(m.UVs) != n {
-			noUV++
-			continue
-		}
-		for _, t := range vbakPartTriangles(pd.part, n) {
-			uv := [3]math3d.Vec2{m.UVs[t[0]], m.UVs[t[1]], m.UVs[t[2]]}
-			v := [3]float64{tones[pd.weldedIDs[t[0]]], tones[pd.weldedIDs[t[1]]], tones[pd.weldedIDs[t[2]]]}
-			scenefbx.RasterUVTriangle(uv, size, size, func(x, y int, b [3]float32) {
-				i := y*size + x
-				acc[i] += float64(b[0])*v[0] + float64(b[1])*v[1] + float64(b[2])*v[2]
-				wsum[i]++
-			})
-		}
-	}
-	img := image.NewNRGBA(image.Rect(0, 0, size, size))
-	texels := 0
-	for i := range acc {
-		o := i * 4
-		if wsum[i] == 0 {
-			img.Pix[o], img.Pix[o+1], img.Pix[o+2] = 128, 128, 128
-			continue
-		}
-		g := uint8(math.Round(255 * max(0, min(1, acc[i]/wsum[i]))))
-		img.Pix[o], img.Pix[o+1], img.Pix[o+2], img.Pix[o+3] = g, g, g, 255
-		texels++
-	}
-	if texels == 0 {
-		return 0, noUV, errors.New("no part has UV0 texture coordinates to bake through")
-	}
-	padded, _, err := mediatexfoam.DilateTexture(img, mediatexfoam.DilateOptions{Mode: mediatexfoam.DilateModeAlpha, Margin: dvcBakeMargin, MarginSet: true})
-	if err != nil {
-		return 0, noUV, err
-	}
-	gray := image.NewGray(padded.Bounds())
-	for y := range size {
-		for x := range size {
-			gray.SetGray(x, y, color.Gray{Y: padded.NRGBAAt(x, y).R})
-		}
-	}
-	return texels, noUV, mediaexr.WritePNG(path, gray)
-}
+
 
 func sig6f(v float64) float64 {
 	if v == 0 || math.IsNaN(v) || math.IsInf(v, 0) {
