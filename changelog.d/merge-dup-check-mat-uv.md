@@ -1,0 +1,21 @@
+### Added
+
+- `kiln check -budget` gains the `web`, `vr`, `nsgo` and `console` presets and, on a model, the game-readiness checks `preflight` ran (`asset-duplicate-materials`, `asset-unapplied-transform`, `asset-uv-bounds`, `asset-topology` and `asset-skin-weights`) with a `budgetScore` (#PR by @houko)
+- `kiln check` gains `-fix -o <fixed.glb>`, `-max-skin-joints`, `-max-file-mb`, `-max-vram-mb` and `-max-influences` (#PR by @houko)
+- `kiln matswap -library <preset>` applies the 29 calibrated PBR presets `matlib -apply` applied, with `-roughness-delta` and `-emissive-scale` (#PR by @houko)
+- `kiln animrename -node-map old=new` renames bones and nodes exactly (#PR by @houko)
+- `kiln vcolor` gains the `noise`, `checker` and `material-id` fields, `-axis`, `-scale`, `-contrast` and `-blend multiply|add` (#PR by @houko)
+- `kiln uvfix` copies, swaps and moves TEXCOORD_0 to TEXCOORD_3 with `-copy-uv a:b`, `-swap-uv=a:b` and `-move-uv a:b`, with `-only-missing` and `-match` (#PR by @houko)
+- `kiln export -o x.abc` reads a model file as well as a scene and takes `-space object|world` (#PR by @houko)
+
+### Changed
+
+- `kiln check -budget mobile|desktop|hero` takes its limits from the platform budget table the other budget commands use, so mobile allows 15k triangles and 8 materials instead of 5k and 2, and counts bones per skin (#PR by @houko)
+- `kiln budgetfit` takes its limits file as `-budget-file`; `-budget` with a file fails naming it (#PR by @houko)
+- `kiln uvfix -swap-channels` and `-copy-to-uv2` are now `-swap-uv` and `-copy-uv 0:1`, as in `kiln uv` (#PR by @houko)
+- `kiln export` refuses a model file for formats other than `.abc` and `.geo.json`, naming `kiln convert`, instead of failing to read it as a scene (#PR by @houko)
+
+### Removed
+
+- Remove `kiln preflight` and `kiln glbbudget` (merged into `check -budget`), `vtxcolor` and `meshvcolor` (into `vcolor`) and `meshuvcopy` (into `uvfix`); running one fails with the command and flags to use instead (#PR by @houko)
+- Remove `kiln clip rootmotion` (use `kiln rootmotion`), `pose rename` (use `animrename -node-map`, or `retargetmap -to unity` for its presets), `matlib -apply` and `-slot` (use `matswap -library`) and `meshcache export -o x.abc` (use `kiln export`); each fails naming its replacement (#PR by @houko)
