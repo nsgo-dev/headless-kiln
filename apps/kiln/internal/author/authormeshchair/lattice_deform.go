@@ -13,7 +13,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// Lattice deform follows Blender's Lattice modifier: an axis-aligned grid of control points fitted to the mesh bounds stores per-point offsets from its rest position, and each vertex moves by the offsets of its 4x4x4 neighbouring points weighted per axis with Blender's key interpolation weights (key_curve_position_weights) and grid indices clamped at the edges.
+// Lattice deform follows Blender's Lattice modifier: an axis-aligned grid of control points fitted to the mesh bounds stores per-point offsets from its rest position, and each vertex moves by the offsets of its 4x4x4 neighbouring points weighted per axis by the chosen interpolation's cubic basis (Sederberg and Parry's free-form deformation with spline weights), grid indices clamped at the edges.
 
 const (
 	// LatticeMaxRes is the largest number of control points along one lattice axis.
@@ -24,7 +24,7 @@ const (
 	latdMaxStrength = 10.0
 	latdMinExtent   = 1e-6
 	latdMoveEps     = 1e-9
-	// latdCardinalTension is Blender's KEY_CARDINAL tension; Catmull-Rom uses 0.5.
+	// latdCardinalTension is the tangent scale of the cardinal basis that reproduces Blender's Cardinal lattice interpolation (fitted to its output in testdata/lattice.json); Catmull-Rom is the cardinal spline with 0.5.
 	latdCardinalTension = 0.71
 )
 
@@ -302,7 +302,30 @@ func (g *latticeGrid) rest(i, j, k int) [3]float64 {
 	return p
 }
 
-
+// latticeWeights returns the weights of the four lattice points around a position t in [0, 1) of the way from point i to point i+1, for points i-1, i, i+1 and i+2. Linear and smooth blend the two nearest points, by t and by the smoothstep 3t²-2t³; cardinal and catmull-rom are the cardinal spline (a cubic Hermite curve whose tangent at each point is the tension times the chord between its neighbours) with tension latdCardinalTension and 0.5; bspline is the uniform cubic B-spline basis. Every set sums to 1, so an undisplaced lattice leaves the mesh where it is.
+func latticeWeights(t float64, interp string) [4]float64 {
+	t2, t3 := t*t, t*t*t
+	switch interp {
+	case "linear":
+		return [4]float64{0, 1 - t, t, 0}
+	case "smooth":
+		s := t2 * (3 - 2*t)
+		return [4]float64{0, 1 - s, s, 0}
+	case "bspline":
+		u := 1 - t
+		return [4]float64{u * u * u / 6, (3*t3 - 6*t2 + 4) / 6, (-3*t3 + 3*t2 + 3*t + 1) / 6, t3 / 6}
+	}
+	tension := latdCardinalTension
+	if interp == "catmull-rom" {
+		tension = 0.5
+	}
+	// Hermite basis: h00 and h01 carry the two points, h10 and h11 the tangents at them.
+	h00 := 2*t3 - 3*t2 + 1
+	h01 := -2*t3 + 3*t2
+	h10 := t3 - 2*t2 + t
+	h11 := t3 - t2
+	return [4]float64{-tension * h10, h00 - tension*h11, h01 + tension*h10, tension * h11}
+}
 
 func (g *latticeGrid) axisWeights(a int, x float64) (int, [4]float64) {
 	if g.res[a] == 1 {

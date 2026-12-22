@@ -10406,7 +10406,7 @@ kiln normaledit [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-normaledit.glb) |
 | `-offset x,y,z` |  | x,y,z in each object's space: radial center without -target or -center, and the start of -parallel directions (default 0,0,0) |
 | `-parallel` |  | directional: make every normal the direction from -offset to the target |
-| `-size x,y,z` |  | radial ellipsoid half extents x,y,z in object space (default half the object's bounding box) |
+| `-size x,y,z` |  | radial ellipsoid half extents x,y,z in object space (default half the object's bounding box, or a sphere with -target or -center) |
 | `-target node` |  | node whose origin is the radial or hemisphere center or the directional target; its own meshes are left alone |
 | `-up-bias bias` | `0.35` | world +Y bias added to each -mode hemisphere direction before normalizing |
 | `-vgroup channel` |  | channel scaling -mix-factor per vertex: joint:\<name> (skin weight) or color:r\|g\|b\|a (COLOR\_0 channel) |

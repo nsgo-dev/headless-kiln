@@ -385,12 +385,64 @@ func (s VWeightSpec) Resolve() (VwResolved, error) {
 	return r, nil
 }
 
+// VwFalloff maps weight x in [0, 1] through falloff f, as the Vertex Weight Edit and Proximity modifiers' Falloff Type does, and flips the result with invert. Sharp is x², smooth the smoothstep 3x²-2x³, root √x, sphere the quarter circle √(1-(1-x)²), random x scaled by rnd, step 0 below one half and 1 from it, and curve the control points' tone curve; linear returns x.
+func VwFalloff(f VWeightFalloff, curve mediatexdelight.ToneCurve, invert bool, x, rnd float64) float64 {
+	x = min(max(x, 0), 1)
+	y := x
+	switch f {
+	case VWeightSharp:
+		y = x * x
+	case VWeightSmooth:
+		y = x * x * (3 - 2*x)
+	case VWeightRoot:
+		y = math.Sqrt(x)
+	case VWeightSphere:
+		u := 1 - x
+		y = math.Sqrt(max(0, 1-u*u))
+	case VWeightRandom:
+		y = x * rnd
+	case VWeightStep:
+		y = 0
+		if x >= 0.5 {
+			y = 1
+		}
+	case VWeightCurve:
+		y = curve.Eval(x)
+	}
+	if invert {
+		y = 1 - y
+	}
+	return y
+}
 
-
-// vwMixFloor keeps divide away from zero, as Blender's MOD_WVG_ZEROFLOOR does.
+// vwMixFloor is the smallest divisor magnitude divide uses, so a weight divided by zero turns into a large finite number that the final clamp brings back to 1.
 const vwMixFloor = 1e-32
 
-
+// VwMix combines weight a with weight b by mode, as listed for the Vertex Weight Mix modifier's Mix Mode: set takes b, difference is |a-b| and average (a+b)/2. The result is not clamped; the caller clamps the stored weight to [0, 1].
+func VwMix(mode VWeightMixMode, a, b float64) float64 {
+	switch mode {
+	case VWeightMixAdd:
+		return a + b
+	case VWeightMixSubtract:
+		return a - b
+	case VWeightMixMultiply:
+		return a * b
+	case VWeightMixDivide:
+		if math.Abs(b) < vwMixFloor {
+			b = math.Copysign(vwMixFloor, b)
+		}
+		return a / b
+	case VWeightMixDifference:
+		return math.Abs(a - b)
+	case VWeightMixAverage:
+		return 0.5 * (a + b)
+	case VWeightMixMin:
+		return min(a, b)
+	case VWeightMixMax:
+		return max(a, b)
+	}
+	return b
+}
 
 // vwSelected reports whether the mix set takes a vertex with the given memberships.
 func VwSelected(set VWeightSet, inA, inB bool) bool {
@@ -407,7 +459,16 @@ func VwSelected(set VWeightSet, inA, inB bool) bool {
 	return inA && inB
 }
 
-
+// VwDistanceWeight maps distance d to a weight in [0, 1], linear from lo (weight 0) to hi (weight 1) and clamped outside, as the Vertex Weight Proximity modifier's Lowest and Highest do; hi below lo makes the weight fall with distance, and equal ends make a step that reaches 1 at hi.
+func VwDistanceWeight(d, lo, hi float64) float64 {
+	if hi == lo {
+		if d >= hi {
+			return 1
+		}
+		return 0
+	}
+	return min(max((d-lo)/(hi-lo), 0), 1)
+}
 
 // vwRandom is a uniform number in [0, 1) for the i-th vertex the modifier visits, a function of seed and i alone.
 func VwRandom(seed int64, i int) float64 {
