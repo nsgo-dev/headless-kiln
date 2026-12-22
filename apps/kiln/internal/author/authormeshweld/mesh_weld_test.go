@@ -5,6 +5,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -337,5 +338,22 @@ func TestWeldValidationErrors(t *testing.T) {
 	}
 	if _, err := WeldMeshBuilt(b, WeldOptions{Distance: 1e-4, UVTol: math.NaN()}); err == nil {
 		t.Fatal("expected error for NaN uv-tol")
+	}
+}
+
+// TestWeldRefusesFullCollapse welds a box with a distance larger than the box, which collapses every triangle, and checks weld fails instead of leaving a part with vertices and no triangles, which no GLB can hold.
+func TestWeldRefusesFullCollapse(t *testing.T) {
+	opts := DefaultWeldOptions()
+	opts.Distance = 10
+	opts.NormalDeg = 180
+	opts.IgnoreUV = true
+	_, err := WeldMeshBuilt(mwldWrapBuilt(mwldMakeSmoothSoupBox()), opts)
+	if err == nil || !strings.Contains(err.Error(), "collapses every triangle") {
+		t.Fatalf("WeldMeshBuilt error = %v, want a full-collapse error", err)
+	}
+
+	opts.KeepDegenerates = true
+	if _, err := WeldMeshBuilt(mwldWrapBuilt(mwldMakeSmoothSoupBox()), opts); err != nil {
+		t.Fatalf("WeldMeshBuilt with KeepDegenerates: %v", err)
 	}
 }
