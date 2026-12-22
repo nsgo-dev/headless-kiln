@@ -502,7 +502,7 @@ def build_deform():
     ob.location = (-3, -6, 0)
     ramp_group(ob, "Half", 0, -0.5, 0.5)
     m = ob.modifiers.new("Cast", "CAST")
-    m.cast_type, m.factor, m.object, m.vertex_group = "SPHERE", 1.2, empty("CastCentre", (-2.8, -5.9, 0.2)), "Half"
+    m.cast_type, m.factor, m.object, m.vertex_group = "SPHERE", 1.215, empty("CastCentre", (-2.8, -5.9, 0.2)), "Half"
 
     bumpy = grid_mesh("SmoothMesh", 8, 2.0, lambda x, y: 0.15 * math.sin(7 * x + 3 * y) * math.cos(5 * y))
     ob = link(bpy.data.objects.new("Smooth", bumpy))
