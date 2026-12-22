@@ -140,7 +140,7 @@ func WeldMeshBuilt(b *scenemodel.Built, opts WeldOptions) (WeldReport, error) {
 		Mode:     opts.Mode,
 	}
 
-	for _, d := range b.Drawables {
+	for di, d := range b.Drawables {
 		if d == nil {
 			continue
 		}
@@ -153,6 +153,9 @@ func WeldMeshBuilt(b *scenemodel.Built, opts WeldOptions) (WeldReport, error) {
 				MorphTargets: morphs,
 			}
 			vBefore, vAfter, tBefore, tAfter, degen := mwldWeldPart(&p.Mesh, att, opts)
+			if tBefore > 0 && tAfter == 0 {
+				return rep, fmt.Errorf("weld: -dist %v collapses every triangle of drawable %d part %d; use a smaller -dist", opts.Distance, di, pi)
+			}
 			rep.VerticesBefore += vBefore
 			rep.VerticesAfter += vAfter
 			rep.TrianglesBefore += tBefore
@@ -177,7 +180,9 @@ func WeldMeshBuilt(b *scenemodel.Built, opts WeldOptions) (WeldReport, error) {
 					VertexColors: lod.VertexColors,
 					Skin:         lod.Skin,
 				}
-				mwldWeldPart(&lod.Mesh, lodAtt, opts)
+				if _, _, lodBefore, lodAfter, _ := mwldWeldPart(&lod.Mesh, lodAtt, opts); lodBefore > 0 && lodAfter == 0 {
+					return rep, fmt.Errorf("weld: -dist %v collapses every triangle of drawable %d part %d LOD %d; use a smaller -dist", opts.Distance, di, pi, li+1)
+				}
 				lod.VertexColors = lodAtt.VertexColors
 				if len(lod.VertexColors) == len(lod.Mesh.Positions) && len(lod.Mesh.LinearColors) == len(lod.Mesh.Positions) {
 					lod.Mesh.LinearColors = lod.VertexColors
