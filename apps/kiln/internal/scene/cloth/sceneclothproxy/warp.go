@@ -17,7 +17,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/surface/scenesurfacedeform"
-	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -44,7 +43,7 @@ type WarpSpec struct {
 	Falloff  HookFalloff `yaml:"falloff,omitempty" json:"falloff,omitempty"`
 	// Radius is the world distance from the from origin beyond which vertices stay put; it is ignored with falloff none.
 	Radius float64 `yaml:"radius,omitempty" json:"radius,omitempty"`
-	// Strength defaults to 1; a negative strength warps by the inverse rotation and scale, keeping the translation, as Blender's does.
+	// Strength defaults to 1; a negative strength warps by the inverse rotation and scale with the translation reversed, as Blender's does.
 	Strength *float64 `yaml:"strength,omitempty" json:"strength,omitempty"`
 	Mode     WarpMode `yaml:"mode,omitempty" json:"mode,omitempty"`
 }
@@ -124,64 +123,87 @@ type warpXf struct {
 	mode     WarpMode
 }
 
-// resolveWarp reads the frames of s from b's current node transforms.
+// resolveWarp validates s and turns it into world-space maps. The warp is expressed in the from frame: delta = from⁻¹·to takes a point given in from coordinates to where the to frame puts it, so a fully weighted vertex moves by from·delta·from⁻¹. A negative strength warps at its magnitude by the opposite delta, the inverse of its linear part with its translation reversed; this matches Blender 5.2's Warp modifier as recorded in internal/cli/clitests12/testdata/warp_blender.json.
 func resolveWarp(b *scenemodel.Built, s WarpSpec) (warpXf, error) {
 	if err := ValidateWarpSpec(s); err != nil {
 		return warpXf{}, err
 	}
-	frame := func(p *[3]float64, node, label string) (hkAffine, error) {
-		if p != nil {
-			a := hkIdentity()
-			a.t = *p
-			return a, nil
-		}
-		n := scenevertex.VwFindNode(b, strings.TrimSpace(node))
-		if n == nil {
-			return hkAffine{}, fmt.Errorf("%s: no node named %q", label, node)
-		}
-		return hkFromMat4(n.WorldMatrix()), nil
-	}
-	from, err := frame(s.From, s.FromNode, "fromNode")
+	from, err := warpFrame(b, "from", s.From, s.FromNode)
 	if err != nil {
 		return warpXf{}, err
 	}
-	to, err := frame(s.To, s.ToNode, "toNode")
+	to, err := warpFrame(b, "to", s.To, s.ToNode)
 	if err != nil {
 		return warpXf{}, err
 	}
-	if s.Rotate != nil || s.Scale != nil {
-		var rot [3]float64
-		sc := [3]float64{1, 1, 1}
-		if s.Rotate != nil {
-			rot = *s.Rotate
+	to = to.Mul(warpTurn(s.Rotate, s.Scale))
+	fromInv, ok := from.Inverse()
+	if !ok {
+		return warpXf{}, errors.New("the from frame has zero scale and cannot be inverted")
+	}
+	delta := fromInv.Mul(to)
+	strength := s.strength()
+	if strength < 0 {
+		inv, ok := scenesurfacedeform.SdefInverse(delta.m)
+		if !ok {
+			return warpXf{}, errors.New("a negative strength needs a to frame without zero scale")
 		}
-		if s.Scale != nil {
-			sc = *s.Scale
-		}
+		strength = -strength
+		delta = hkAffine{m: inv, t: [3]float64{-delta.t[0], -delta.t[1], -delta.t[2]}}
+	}
+	quat, size := warpRotSize(delta.m)
+	loc := delta.t
+	return warpXf{
+		from:     from,
+		fromInv:  fromInv,
+		full:     from.Mul(delta).Mul(fromInv),
+		loc:      loc,
+		quat:     quat,
+		size:     size,
+		origin:   from.t,
+		falloff:  s.InternalFalloff(),
+		radius:   s.Radius,
+		strength: strength,
+		mode:     s.mode(),
+	}, nil
+}
+
+// warpFrame is a warp frame in world space: a bare point is a translation, a node its world matrix.
+func warpFrame(b *scenemodel.Built, which string, p *[3]float64, node string) (hkAffine, error) {
+	if p != nil {
+		f := hkIdentity()
+		f.t = *p
+		return f, nil
+	}
+	name := strings.TrimSpace(node)
+	n := scenevertex.VwFindNode(b, name)
+	if n == nil {
+		return hkAffine{}, fmt.Errorf("%s: no node named %q", which, name)
+	}
+	return hkFromMat4(n.WorldMatrix()), nil
+}
+
+// warpTurn is the local rotation (XYZ Euler degrees, applied about x, then y, then z in fixed axes, as a Blender object's XYZ rotation mode) and scale WarpSpec adds on top of the to frame.
+func warpTurn(rot, scale *[3]float64) hkAffine {
+	t := hkIdentity()
+	if rot != nil {
 		const deg = math.Pi / 180
-		q := math3d.QuatFromEulerXYZ(float32(rot[0]*deg), float32(rot[1]*deg), float32(rot[2]*deg))
-		to = to.Mul(hkFromMat4(math3d.TRS(math3d.Vec3{}, q, math3d.Vec3{X: float32(sc[0]), Y: float32(sc[1]), Z: float32(sc[2])})))
+		sx, cx := math.Sincos(rot[0] * deg)
+		sy, cy := math.Sincos(rot[1] * deg)
+		sz, cz := math.Sincos(rot[2] * deg)
+		rx := [3][3]float64{{1, 0, 0}, {0, cx, -sx}, {0, sx, cx}}
+		ry := [3][3]float64{{cy, 0, sy}, {0, 1, 0}, {-sy, 0, cy}}
+		rz := [3][3]float64{{cz, -sz, 0}, {sz, cz, 0}, {0, 0, 1}}
+		t = hkAffine{m: rz}.Mul(hkAffine{m: ry}).Mul(hkAffine{m: rx})
 	}
-	x := warpXf{from: from, origin: from.t, falloff: s.InternalFalloff(), radius: s.Radius, strength: s.strength(), mode: s.mode()}
-	var ok bool
-	if x.fromInv, ok = from.Inverse(); !ok {
-		return warpXf{}, errors.New("the from frame is singular")
-	}
-	// final is the warp in the from frame's space, as Blender's mat_final.
-	final := x.fromInv.Mul(to)
-	if x.strength < 0 {
-		// Blender inverts the transform for a negative strength but keeps its location.
-		loc := final.t
-		if final, ok = final.Inverse(); !ok {
-			return warpXf{}, errors.New("the to frame is singular")
+	if scale != nil {
+		for i := range 3 {
+			for c := range 3 {
+				t.m[i][c] *= scale[c]
+			}
 		}
-		final.t = loc
-		x.strength = -x.strength
 	}
-	x.full = from.Mul(final).Mul(x.fromInv)
-	x.loc = final.t
-	x.quat, x.size = warpRotSize(final.m)
-	return x, nil
+	return t
 }
 
 // weight is the falloff and strength factor at world point p.
@@ -212,7 +234,7 @@ func (x warpXf) Apply(p [3]float64, f float64) [3]float64 {
 	return x.from.Apply(local)
 }
 
-// warpRotSize splits m into a rotation quaternion (w, x, y, z) and per-axis scale, negating both for a mirroring m as Blender's mat3_to_rot_size does.
+// warpRotSize splits m into a rotation quaternion (w, x, y, z) and per-axis scale, negating both for a mirroring m so the rotation stays proper.
 func warpRotSize(m [3][3]float64) ([4]float64, [3]float64) {
 	var size [3]float64
 	var r [3][3]float64

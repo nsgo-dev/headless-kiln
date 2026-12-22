@@ -250,7 +250,8 @@ func TestClothPressureVGroupLimitsRegion(t *testing.T) {
 
 func TestClothPressureFluidDensitySags(t *testing.T) {
 	_, plain := dropCushion(t, func(o *ClothSimOptions) { o.Pressure = &scenevertex.ClothPressure{} })
-	_, water := dropCushion(t, func(o *ClothSimOptions) { o.Pressure = &scenevertex.ClothPressure{FluidDensity: 0.001} })
+	// 1 kg/l is water, as the Blender manual's Fluid Density suggests; a density as low as air's barely weighs at all, in Blender too (see clitests3's TestClothSimPressureFollowsBlender).
+	_, water := dropCushion(t, func(o *ClothSimOptions) { o.Pressure = &scenevertex.ClothPressure{FluidDensity: 1} })
 	if water > plain-0.05 {
 		t.Fatalf("fluid inside should weigh the cushion down: height without %.3f, with %.3f", plain, water)
 	}

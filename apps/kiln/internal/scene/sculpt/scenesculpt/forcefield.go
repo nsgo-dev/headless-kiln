@@ -255,14 +255,15 @@ func ParseForceField(s string) (ForceField, error) {
 	return f, nil
 }
 
-// falloff is the field's weight at p, Blender's falloff_func: 1 within MinDistance, 1/(1+d-MinDistance)^Power beyond it and 0 beyond MaxDistance.
+// InternalFalloff is the falloff weight in [0, 1] for a point at offset d from Origin, split into its component axial along Direction and the radial rest. The distance is |d| for a point's sphere falloff, |axial| for a plane's and |radial| for a tube; the weight is 1 up to MinDistance, 1/(1+distance-MinDistance)^Power beyond it and 0 past a positive MaxDistance. This is the curve the Blender manual's Force Field falloff settings describe and Blender 5.2 measures (sceneboids/testdata/forcefield_falloff_blender.json); kiln's tube uses Power, MinDistance and MaxDistance across the axis, the role of Blender's radial falloff settings.
 func (f *ForceField) InternalFalloff(d, radial [3]float64, axial float64) float64 {
 	var dist float64
 	switch f.Falloff {
 	case ForceFalloffSphere:
-		dist = Norm3(d)
 		if f.Shape == ForceShapePlane {
 			dist = math.Abs(axial)
+		} else {
+			dist = Norm3(d)
 		}
 	case ForceFalloffTube:
 		dist = Norm3(radial)

@@ -1,0 +1,352 @@
+{
+ "blender": "5.2.0 LTS",
+ "cases": [
+  {
+   "name": "sphere_pow2_min1_max5",
+   "kiln": {
+    "shape": "point",
+    "falloff": "sphere",
+    "power": 2,
+    "minDistance": 1,
+    "maxDistance": 5
+   },
+   "blender": {
+    "falloff_type": "SPHERE",
+    "falloff_power": 2,
+    "use_min_distance": true,
+    "distance_min": 1,
+    "use_max_distance": true,
+    "distance_max": 5
+   },
+   "points": [
+    [
+     0.5,
+     0,
+     0
+    ],
+    [
+     0,
+     2,
+     0
+    ],
+    [
+     0,
+     0,
+     4
+    ],
+    [
+     3,
+     4,
+     0
+    ],
+    [
+     -3,
+     -4,
+     0
+    ],
+    [
+     0,
+     5.01,
+     0
+    ],
+    [
+     1.5,
+     1.5,
+     1.5
+    ]
+   ],
+   "weights": [
+    1.0,
+    0.25,
+    0.0625,
+    0.04,
+    0.04,
+    0.0,
+    0.1481482
+   ]
+  },
+  {
+   "name": "sphere_pow1",
+   "kiln": {
+    "shape": "point",
+    "falloff": "sphere",
+    "power": 1
+   },
+   "blender": {
+    "falloff_type": "SPHERE",
+    "falloff_power": 1
+   },
+   "points": [
+    [
+     0,
+     0.5,
+     0
+    ],
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     2,
+     0
+    ],
+    [
+     2,
+     2,
+     1
+    ]
+   ],
+   "weights": [
+    0.6666667,
+    0.5,
+    0.3333333,
+    0.25
+   ]
+  },
+  {
+   "name": "sphere_pow0p5_min0p5_max2",
+   "kiln": {
+    "shape": "point",
+    "falloff": "sphere",
+    "power": 0.5,
+    "minDistance": 0.5,
+    "maxDistance": 2
+   },
+   "blender": {
+    "falloff_type": "SPHERE",
+    "falloff_power": 0.5,
+    "use_min_distance": true,
+    "distance_min": 0.5,
+    "use_max_distance": true,
+    "distance_max": 2
+   },
+   "points": [
+    [
+     0.25,
+     0,
+     0
+    ],
+    [
+     0,
+     0.75,
+     0
+    ],
+    [
+     1,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     1.99
+    ],
+    [
+     0,
+     0,
+     2.2
+    ]
+   ],
+   "weights": [
+    1.0,
+    0.8944271,
+    0.7227778,
+    0.6337243,
+    0.0
+   ]
+  },
+  {
+   "name": "plane_sphere_pow1",
+   "kiln": {
+    "shape": "plane",
+    "falloff": "sphere",
+    "power": 1
+   },
+   "blender": {
+    "shape": "PLANE",
+    "falloff_type": "SPHERE",
+    "falloff_power": 1
+   },
+   "points": [
+    [
+     50,
+     -50,
+     1
+    ],
+    [
+     3,
+     2,
+     2
+    ],
+    [
+     1,
+     1,
+     0.5
+    ],
+    [
+     0,
+     0,
+     -3
+    ]
+   ],
+   "weights": [
+    0.5,
+    0.3333333,
+    0.6666667,
+    0.25
+   ]
+  },
+  {
+   "name": "plane_sphere_pow2_min0p5_max4",
+   "kiln": {
+    "shape": "plane",
+    "falloff": "sphere",
+    "power": 2,
+    "minDistance": 0.5,
+    "maxDistance": 4
+   },
+   "blender": {
+    "shape": "PLANE",
+    "falloff_type": "SPHERE",
+    "falloff_power": 2,
+    "use_min_distance": true,
+    "distance_min": 0.5,
+    "use_max_distance": true,
+    "distance_max": 4
+   },
+   "points": [
+    [
+     7,
+     1,
+     0.25
+    ],
+    [
+     2,
+     2,
+     1.5
+    ],
+    [
+     0,
+     0,
+     -3
+    ],
+    [
+     0,
+     0,
+     4.5
+    ]
+   ],
+   "weights": [
+    1.0,
+    0.25,
+    0.0816326,
+    0.0
+   ]
+  },
+  {
+   "name": "tube_pow1_max3",
+   "kiln": {
+    "shape": "point",
+    "falloff": "tube",
+    "power": 1,
+    "maxDistance": 3
+   },
+   "blender": {
+    "falloff_type": "TUBE",
+    "falloff_power": 0,
+    "radial_falloff": 1,
+    "use_radial_max": true,
+    "radial_max": 3
+   },
+   "points": [
+    [
+     1,
+     0,
+     0.3
+    ],
+    [
+     1,
+     0,
+     5
+    ],
+    [
+     0,
+     2,
+     -3
+    ],
+    [
+     0,
+     3.5,
+     0.2
+    ],
+    [
+     2.4,
+     1.8,
+     7
+    ]
+   ],
+   "weights": [
+    0.5,
+    0.5,
+    0.3333334,
+    0.0,
+    0.25
+   ]
+  },
+  {
+   "name": "tube_pow2_min1_max4",
+   "kiln": {
+    "shape": "point",
+    "falloff": "tube",
+    "power": 2,
+    "minDistance": 1,
+    "maxDistance": 4
+   },
+   "blender": {
+    "falloff_type": "TUBE",
+    "falloff_power": 0,
+    "radial_falloff": 2,
+    "use_radial_min": true,
+    "radial_min": 1,
+    "use_radial_max": true,
+    "radial_max": 4
+   },
+   "points": [
+    [
+     0.5,
+     0,
+     2
+    ],
+    [
+     2,
+     0,
+     0.5
+    ],
+    [
+     0,
+     3,
+     1
+    ],
+    [
+     1.2,
+     1.6,
+     -4
+    ],
+    [
+     3,
+     3,
+     0
+    ]
+   ],
+   "weights": [
+    1.0,
+    0.25,
+    0.1111111,
+    0.25,
+    0.0
+   ]
+  }
+ ]
+}
