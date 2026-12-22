@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"testing"
@@ -16,6 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliuv"
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
 func TestLODGenCLIOutDirAndManifest(t *testing.T) {
@@ -131,6 +133,10 @@ func TestLODGenCLIUsageErrors(t *testing.T) {
 		{"lodgen", inPath, "-preset", "ultra", "-json"},
 		{"lodgen", inPath, "-ratios", "0.5,0.8", "-json"},
 		{"lodgen", inPath, "-o", filepath.Join(dir, "bad.obj"), "-json"},
+		{"lodgen", inPath, "-min-tris", "-1", "-json"},
+		{"lodgen", inPath, "-preserve-borders", "-max-error", "0.01", "-json"},
+		{"lodgen", inPath, "-prefix", "a/b", "-json"},
+		{"lodgen", inPath, "-prefix", "rock", "-o", filepath.Join(dir, "all.glb"), "-json"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer
@@ -330,4 +336,129 @@ func readFileT(t *testing.T, path string) []byte {
 		t.Fatal(err)
 	}
 	return data
+}
+
+// lodgenTerrainTile is an (n+1)x(n+1) open grid over [-2, 2] in XZ, flat along its borders and domed inside, the kind of terrain tile whose neighbours must meet at every LOD.
+func lodgenTerrainTile(n int) render3d.Mesh {
+	cols := n + 1
+	var m render3d.Mesh
+	for iz := 0; iz <= n; iz++ {
+		for ix := 0; ix <= n; ix++ {
+			u, v := float64(ix)/float64(n), float64(iz)/float64(n)
+			y := 0.35 * math.Sin(u*math.Pi) * math.Sin(v*math.Pi)
+			m.Positions = append(m.Positions, math3d.Vec3{X: float32((u - 0.5) * 4), Y: float32(y), Z: float32((v - 0.5) * 4)})
+			m.Normals = append(m.Normals, math3d.Vec3{Y: 1})
+			m.UVs = append(m.UVs, math3d.Vec2{X: float32(u), Y: float32(v)})
+		}
+	}
+	for iz := 0; iz < n; iz++ {
+		for ix := 0; ix < n; ix++ {
+			i0, i1 := uint32(iz*cols+ix), uint32(iz*cols+ix+1)
+			i2, i3 := uint32((iz+1)*cols+ix), uint32((iz+1)*cols+ix+1)
+			m.Indices = append(m.Indices, i0, i2, i1, i1, i2, i3)
+		}
+	}
+	return m
+}
+
+// lodgenMissingBorder counts the border vertices of tile that the first primitive of the GLB at path lacks.
+func lodgenMissingBorder(t *testing.T, path string, tile render3d.Mesh) int {
+	t.Helper()
+	doc, err := gltf.Load(readFileT(t, path), nil)
+	if err != nil || len(doc.Meshes) == 0 || len(doc.Meshes[0].Primitives) == 0 {
+		t.Fatalf("gltf.Load %s: %v", path, err)
+	}
+	out := doc.Meshes[0].Primitives[0].Positions
+	missing := 0
+	for _, p := range tile.Positions {
+		if math.Abs(float64(p.X)) < 2-1e-4 && math.Abs(float64(p.Z)) < 2-1e-4 {
+			continue
+		}
+		found := false
+		for _, q := range out {
+			if q.Sub(p).LenSq() < 1e-8 {
+				found = true
+				break
+			}
+		}
+		if !found {
+			missing++
+		}
+	}
+	return missing
+}
+
+// TestLODGenCLIPreserveBorders decimates a terrain tile with -preserve-borders and checks every level keeps each of the tile's 40 border vertices where it was while the interior still decimates, which the default simplifier, sliding border vertices along the straight edges, does not.
+func TestLODGenCLIPreserveBorders(t *testing.T) {
+	dir := t.TempDir()
+	inPath := filepath.Join(dir, "tile.glb")
+	tile := lodgenTerrainTile(10)
+	clitest2.WriteTransformedTestGLB(t, inPath, "tile", tile, math3d.TransformIdentity())
+
+	run := func(outDir string, extra ...string) cliuv.LodgenResult {
+		t.Helper()
+		args := append([]string{"lodgen", inPath, "-out-dir", outDir, "-ratios", "1,0.5,0.35", "-json"}, extra...)
+		var stdout, stderr bytes.Buffer
+		if code := cliassetgraph.Run(args, nil, &stdout, &stderr); code != clicore.ExitOK {
+			t.Fatalf("kiln %v exit=%d stderr=%s stdout=%s", args, code, stderr.String(), stdout.String())
+		}
+		var doc cliuv.LodgenResult
+		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+			t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
+		}
+		return doc
+	}
+
+	locked := run(filepath.Join(dir, "locked"), "-preserve-borders")
+	if len(locked.Levels) != 3 || !(locked.Levels[0].Triangles > locked.Levels[1].Triangles && locked.Levels[1].Triangles > locked.Levels[2].Triangles) {
+		t.Fatalf("-preserve-borders levels do not decimate the interior: %+v", locked.Levels)
+	}
+	for _, lv := range locked.Levels {
+		if n := lodgenMissingBorder(t, lv.File, tile); n != 0 {
+			t.Fatalf("LOD%d lost %d border vertices with -preserve-borders", lv.Level, n)
+		}
+	}
+
+	free := run(filepath.Join(dir, "free"))
+	if n := lodgenMissingBorder(t, free.Levels[2].File, tile); n == 0 {
+		t.Fatalf("the default simplifier kept every border vertex at ratio 0.35, so the test no longer tells -preserve-borders apart")
+	}
+}
+
+// TestLODGenCLIMinTrisAndPrefix floors a level's triangles with -min-tris and names the level files after -prefix.
+func TestLODGenCLIMinTrisAndPrefix(t *testing.T) {
+	dir := t.TempDir()
+	inPath := filepath.Join(dir, "orb.glb")
+	clitest2.WriteTransformedTestGLB(t, inPath, "orb", clitest2.MakeCLILODSphereMesh(16, 24, 1.0), math3d.TransformIdentity())
+
+	run := func(outDir string, extra ...string) cliuv.LodgenResult {
+		t.Helper()
+		args := append([]string{"lodgen", inPath, "-out-dir", outDir, "-ratios", "1,0.02", "-json"}, extra...)
+		var stdout, stderr bytes.Buffer
+		if code := cliassetgraph.Run(args, nil, &stdout, &stderr); code != clicore.ExitOK {
+			t.Fatalf("kiln %v exit=%d stderr=%s stdout=%s", args, code, stderr.String(), stdout.String())
+		}
+		var doc cliuv.LodgenResult
+		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+			t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
+		}
+		return doc
+	}
+
+	plain := run(filepath.Join(dir, "plain"))
+	floored := run(filepath.Join(dir, "floored"), "-min-tris", "200", "-prefix", "rock")
+	if plain.Levels[1].Triangles >= 200 {
+		t.Fatalf("ratio 0.02 kept %d triangles, so the test no longer exercises -min-tris", plain.Levels[1].Triangles)
+	}
+	if got := floored.Levels[1].Triangles; got < 190 || got > floored.Levels[0].Triangles {
+		t.Fatalf("-min-tris 200 kept %d triangles of %d", got, floored.Levels[0].Triangles)
+	}
+	if floored.Levels[1].Ratio != 0.02 {
+		t.Fatalf("-min-tris changed the reported ratio to %g", floored.Levels[1].Ratio)
+	}
+	for i, lv := range floored.Levels {
+		if want := filepath.Join(dir, "floored", fmt.Sprintf("rock_LOD%d.glb", i)); lv.File != want {
+			t.Fatalf("level %d file = %q, want %q", i, lv.File, want)
+		}
+	}
 }

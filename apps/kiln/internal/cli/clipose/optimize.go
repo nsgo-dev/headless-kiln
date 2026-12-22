@@ -44,6 +44,9 @@ func defineOptimize(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		cacheSize int
 		dedup     bool
 		overdraw  float64
+		cache     bool
+		fetch     bool
+		tune      bool
 		asJSON    bool
 	)
 	fs.StringVar(&out, "o", "", "output mesh `file` ending in "+clibakemaps.MeshFormatExts+" (default out/<name>-optimized.glb)")
@@ -51,6 +54,9 @@ func defineOptimize(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 	fs.IntVar(&cacheSize, "cache-size", scenemesh.DefaultOptimizeCacheSize, fmt.Sprintf("FIFO post-transform vertex cache size `N` for ACMR/ATVR reporting (1-%d)", scenemesh.MaxOptimizeCacheSize))
 	fs.BoolVar(&dedup, "dedup", false, "merge vertices whose position, normal, tangent, UV, color, skin and morph deltas match exactly before reordering")
 	fs.Float64Var(&overdraw, "overdraw", 0, fmt.Sprintf("after cache ordering, draw triangle clusters outside-in to cut pixel overdraw, letting ACMR grow by up to `factor` (1-%g, typically %g; 0 disables)", scenemesh.MaxOverdrawThreshold, scenemesh.DefaultOverdrawThreshold))
+	fs.BoolVar(&cache, "cache", true, "reorder triangles for the post-transform vertex cache with Tom Forsyth's linear-speed algorithm")
+	fs.BoolVar(&tune, "tune-cache", false, fmt.Sprintf("order triangles for a cache of -cache-size entries (%d-%d) rather than Forsyth's standard 32", scenemesh.MinTunedCacheSize, scenemesh.MaxTunedCacheSize))
+	fs.BoolVar(&fetch, "fetch", true, "reorder vertices by first use for sequential vertex-fetch reads")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -62,6 +68,12 @@ func defineOptimize(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		}
 		if overdraw != 0 && (overdraw < 1 || overdraw > scenemesh.MaxOverdrawThreshold) {
 			return clicore.Usagef("-overdraw must be 0 or between 1 and %g, got %g", scenemesh.MaxOverdrawThreshold, overdraw)
+		}
+		if !cache && (tune || overdraw != 0) {
+			return clicore.Usagef("-tune-cache and -overdraw order triangles, so they need -cache")
+		}
+		if tune && (cacheSize < scenemesh.MinTunedCacheSize || cacheSize > scenemesh.MaxTunedCacheSize) {
+			return clicore.Usagef("-tune-cache needs -cache-size between %d and %d, got %d", scenemesh.MinTunedCacheSize, scenemesh.MaxTunedCacheSize, cacheSize)
 		}
 		inPath := args[0]
 
@@ -96,6 +108,9 @@ func defineOptimize(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			CacheSize:         cacheSize,
 			Dedup:             dedup,
 			OverdrawThreshold: overdraw,
+			SkipCacheOrder:    !cache,
+			SkipFetchOrder:    !fetch,
+			TuneCache:         tune,
 		})
 		doc.OptimizeReport = rep
 

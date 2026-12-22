@@ -7,6 +7,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
@@ -82,6 +83,10 @@ type LODGenOptions struct {
 	PixelErrorTolerance float64
 	// ReferenceHeight is the reference viewport height in pixels (default 1080).
 	ReferenceHeight float64
+	// MinTriangles, when positive, is the fewest triangles a decimated level keeps: a level's ratio rises to MinTriangles over the model's triangles, shared among the parts by their triangles.
+	MinTriangles int
+	// Simplify, when set, decimates each unskinned part in place of render3d.SimplifyMesh, such as a simplifier that locks open borders.
+	Simplify func(m render3d.Mesh, opts render3d.SimplifyOptions) (render3d.Mesh, error)
 }
 
 // LODGenLevelReport holds geometry, GPU cache, surface deviation and screen-size transition metrics for one LOD level.

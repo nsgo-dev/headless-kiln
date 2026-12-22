@@ -257,6 +257,10 @@ func buildNavMesh(inputTris [][3][3]float64, tags *scenescatter.NavAreaTags, opt
 			(t[0][1] + t[1][1] + t[2][1]) / 3.0,
 			(t[0][2] + t[1][2] + t[2][2]) / 3.0,
 		}
+		if (cfg.MinY != nil && cent[1] < *cfg.MinY) || (cfg.MaxY != nil && cent[1] > *cfg.MaxY) {
+			out.Stats.HeightExcluded++
+			continue
+		}
 
 		// A triangle is rejected only when no part of it has headroom; a partly covered one keeps its holes, cut out of its polygon once the polygons are merged.
 		holes := headroomHoles(ti)

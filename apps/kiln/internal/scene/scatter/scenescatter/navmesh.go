@@ -39,6 +39,8 @@ type NavMeshOptions struct {
 	MergeMaxAngleDeg float64
 	// AgentRadius erodes the walkable area by this many metres in XZ away from walls, drops and unwalkable areas; 0 keeps the walkable boundary.
 	AgentRadius float64
+	// MinY and MaxY, when set, leave out the walkable triangles whose centroid lies below MinY or above MaxY metres, such as to keep one floor of a building; the triangles left out still block headroom.
+	MinY, MaxY *float64
 }
 
 // NavAreaUnwalkable in NavAreaTags.Tri leaves a triangle out of the navigation mesh.
@@ -105,6 +107,8 @@ type NavMeshStats struct {
 	StepConnections  int `json:"stepConnections"`
 	// AreaExcluded counts walkable-slope triangles left out as unwalkable areas.
 	AreaExcluded int `json:"areaExcluded,omitempty"`
+	// HeightExcluded counts walkable-slope triangles left out by NavMeshOptions.MinY and MaxY.
+	HeightExcluded int `json:"heightExcluded,omitempty"`
 }
 
 // NavMeshData is the extracted walkable navigation mesh and polygon neighbor graph.
@@ -160,6 +164,14 @@ func NormalizeNavMeshOptions(opts NavMeshOptions) (NavMeshOptions, error) {
 	}
 	if math.IsNaN(opts.AgentRadius) || math.IsInf(opts.AgentRadius, 0) || opts.AgentRadius < 0 {
 		return opts, fmt.Errorf("navmesh: agent radius must be >= 0, got %v", opts.AgentRadius)
+	}
+	for _, y := range []*float64{opts.MinY, opts.MaxY} {
+		if y != nil && (math.IsNaN(*y) || math.IsInf(*y, 0)) {
+			return opts, fmt.Errorf("navmesh: height band bounds must be finite, got %v", *y)
+		}
+	}
+	if opts.MinY != nil && opts.MaxY != nil && *opts.MinY > *opts.MaxY {
+		return opts, fmt.Errorf("navmesh: min y %v must not exceed max y %v", *opts.MinY, *opts.MaxY)
 	}
 	return opts, nil
 }

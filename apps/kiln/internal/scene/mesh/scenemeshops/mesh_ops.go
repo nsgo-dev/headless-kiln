@@ -219,7 +219,11 @@ func ApplyMeshModifiersCtx(ctx context.Context, b *scenemodel.Built, opts scenem
 					sm, vc, skin, err = scenemesh.SimplifySkinnedPart(in, p.Skin, len(d.Skin.Joints), sopts, p.VertexColors)
 				} else {
 					var ex scenemesh.VertexExtras
-					sm, ex, err = scenemesh.SimplifyWithExtras(in, sopts, scenemesh.VertexExtras{Colors: p.VertexColors})
+					if opts.Simplify != nil {
+						sm, ex, err = scenemesh.SimplifyWithExtrasFunc(opts.Simplify, in, sopts, scenemesh.VertexExtras{Colors: p.VertexColors})
+					} else {
+						sm, ex, err = scenemesh.SimplifyWithExtras(in, sopts, scenemesh.VertexExtras{Colors: p.VertexColors})
+					}
 					vc = ex.Colors
 				}
 				if err != nil {

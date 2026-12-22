@@ -24,6 +24,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenenavmesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneobject"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneproctex"
 )
 
 var NavmeshCommand = &cliassemble2.Command{
@@ -69,9 +70,18 @@ func defineNavmesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		assetRoot   string
 		jsonOut     bool
 		unity       clikit.UnityPackage
+		minY, maxY  float64
+		glbLift     float64
+		glbColor    string
+		glbMaterial string
 	)
 	fs.StringVar(&outPath, "o", "", "output navigation polygon and adjacency graph JSON `file`")
-	fs.StringVar(&glbPath, "glb", "", "export a translucent visual walkable NavMesh `.glb` lifted by 0.02 m")
+	fs.StringVar(&glbPath, "glb", "", "export a translucent visual walkable NavMesh `.glb` lifted by -glb-lift")
+	fs.Float64Var(&glbLift, "glb-lift", scenescatter.DefaultNavVisualLift, "-glb: lift the overlay along +Y by `metres` so it does not z-fight the level")
+	fs.StringVar(&glbColor, "glb-color", "", "-glb: draw every polygon in one `#RRGGBB` colour instead of one per region or area")
+	fs.StringVar(&glbMaterial, "glb-material", "", "-glb: draw every polygon in one material of this `name` (default navmesh with -glb-color) instead of one per region or area")
+	fs.Float64Var(&minY, "min-y", 0, "leave out walkable triangles whose centre lies below this world height in `metres`, such as to keep one floor")
+	fs.Float64Var(&maxY, "max-y", 0, "leave out walkable triangles whose centre lies above this world height in `metres`")
 	fs.Float64Var(&maxSlope, "max-slope", scenescatter.DefaultNavMaxSlopeDeg, "maximum walkable slope angle from +Y in `degrees` (0-89.9)")
 	fs.Float64Var(&agentHeight, "agent-height", scenescatter.DefaultNavAgentHeight, "minimum vertical headroom clearance in `metres` (0 disables headroom raycasts)")
 	fs.Float64Var(&maxStep, "max-step", scenescatter.DefaultNavMaxStep, "maximum vertical step height between adjacent walkable ledges in `metres`")
@@ -108,6 +118,40 @@ func defineNavmesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		}
 		if math.IsNaN(agentRadius) || math.IsInf(agentRadius, 0) || agentRadius < 0 {
 			return clicore.Usagef("-agent-radius must be >= 0, got %v", agentRadius)
+		}
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if glbPath == "" && (set["glb-lift"] || set["glb-color"] || set["glb-material"]) {
+			return clicore.Usagef("-glb-lift, -glb-color and -glb-material style the -glb overlay, so they need -glb")
+		}
+		if math.IsNaN(glbLift) || math.IsInf(glbLift, 0) || glbLift < 0 {
+			return clicore.Usagef("-glb-lift must be >= 0, got %v", glbLift)
+		}
+		var style *scenenavmesh.NavMeshStyle
+		if set["glb-color"] || set["glb-material"] {
+			style = &scenenavmesh.NavMeshStyle{Name: strings.TrimSpace(glbMaterial)}
+			if set["glb-color"] {
+				c, err := sceneproctex.ParseHexColorRGB(glbColor)
+				if err != nil {
+					return clicore.Usagef("-glb-color: %v", err)
+				}
+				style.Color = &c
+			}
+		}
+		var bandMin, bandMax *float64
+		if set["min-y"] {
+			bandMin = &minY
+		}
+		if set["max-y"] {
+			bandMax = &maxY
+		}
+		for _, y := range []*float64{bandMin, bandMax} {
+			if y != nil && (math.IsNaN(*y) || math.IsInf(*y, 0)) {
+				return clicore.Usagef("-min-y and -max-y must be finite, got %v", *y)
+			}
+		}
+		if bandMin != nil && bandMax != nil && minY > maxY {
+			return clicore.Usagef("-min-y %v must not exceed -max-y %v", minY, maxY)
 		}
 		var areaOpts navarea.Options
 		if areaMap != "" {
@@ -183,6 +227,8 @@ func defineNavmesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			MaxPolyVerts:     scenescatter.DefaultNavMaxPolyVerts,
 			MergeMaxAngleDeg: scenescatter.DefaultNavMergeMaxAngleDeg,
 			AgentRadius:      agentRadius,
+			MinY:             bandMin,
+			MaxY:             bandMax,
 		}
 		var nm *scenescatter.NavMeshData
 		if areas {
@@ -216,7 +262,13 @@ func defineNavmesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		}
 
 		if glbPath != "" {
-			glbBytes, err := scenenavmesh.EncodeNavMeshGLB(nm, scenescatter.DefaultNavVisualLift)
+			var glbBytes []byte
+			var err error
+			if style != nil {
+				glbBytes, err = scenenavmesh.EncodeNavMeshGLBStyled(nm, glbLift, *style)
+			} else {
+				glbBytes, err = scenenavmesh.EncodeNavMeshGLB(nm, glbLift)
+			}
 			if err != nil {
 				return err
 			}
@@ -281,6 +333,9 @@ func defineNavmesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			}
 			for _, ar := range nm.Areas {
 				fmt.Fprintf(w, "area %s: cost %g, %d polys, %.2f m^2\n", ar.Name, ar.Cost, ar.Polys, ar.Area)
+			}
+			if nm.Stats.HeightExcluded > 0 {
+				fmt.Fprintf(w, "height band: %d triangles left out\n", nm.Stats.HeightExcluded)
 			}
 			if nm.Stats.AreaExcluded > 0 {
 				fmt.Fprintf(w, "unwalkable: %d triangles left out\n", nm.Stats.AreaExcluded)
