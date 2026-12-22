@@ -27,10 +27,6 @@ var Duplicates = []Duplicate{
 	{"meshbend", "bend", "it runs Blender's Simple Deform with axis locks and crease-aware normals, reads any model or scene and writes every mesh format; use meshbend only to choose the axis the mesh curves toward"},
 	{"meshtaper", "bend", "bend -mode taper runs Blender's Simple Deform taper, reads any model or scene and writes every mesh format; use meshtaper only for its falloff curves"},
 	{"meshtwist", "bend", "bend -mode twist runs Blender's Simple Deform twist, reads any model or scene and writes every mesh format; use meshtwist only for its progression curves"},
-	{"meshspherize", "cast", "it adds a limit radius and an explicit centre, reads any model or scene and writes every mesh format; use meshspherize only to centre on the vertex centroid"},
-	{"meshwave", "wave", "it adds Gerstner waves and damping, reads any model or scene and writes every mesh format; use meshwave only for crossed waves"},
-	{"meshdisplace", "displace", "it displaces by a heightmap or procedural noise, reads any model or scene and writes every mesh format; use meshdisplace only to sample one channel of the heightmap or clamp its UVs"},
-	{"meshnoise", "displace", "displace -noise has fbm, ridged, voronoi, wave and cellular noise, reads any model or scene and writes every mesh format; use meshnoise only for turbulence or to keep the base on the ground"},
 	{"meshlattice", "lattice", "it fits a lattice of any resolution with per-point offsets, presets and interpolation, reads any model or scene and writes every mesh format; use meshlattice only for its eight-corner cage scales and stylized presets"},
 	{"meshshrinkwrap", "shrinkwrap", "it adds Blender's project, outside and inside modes, normal transfer and a distance limit, and writes every mesh format; use meshshrinkwrap only to drape onto a terrain heightmap"},
 	{"meshdecal", "decal", "it takes a texture, aims itself at the target, aligns to the surface normal and sets NSGo Game's decal draw layer; use meshdecal only to skip faces steeper than a maximum angle"},
@@ -49,7 +45,6 @@ var Duplicates = []Duplicate{
 	{"meshscale", "meshtransform", "it bakes scale, rotation, translation, axis and unit conversion in one pass; use meshscale only to scale about the centre or bottom, or to convert from feet or to millimetres"},
 	{"meshrot", "meshtransform", "it bakes rotation, scale, translation, axis and unit conversion in one pass; use meshrot only to rotate about the centre or bottom or for its cardinal presets"},
 	{"meshnavmesh", "navmesh", "it erodes by the agent radius, marks area types and costs, exports to game engines and reads any model or scene; use meshnavmesh only to colour the overlay or limit it to a height band"},
-	{"meshrelax", "smooth", "it adds HC smoothing, volume restoration and sharpening, reads any model or scene and writes every mesh format"},
 	{"normalxfer", "transfer", "it also transfers UVs, vertex colours and skin weights and reads a scene as the source; use normalxfer only for hemisphere foliage normals"},
 	{"skinprune", "meshskinfix", "it also repairs out-of-range joints, gives unweighted vertices a fallback joint and sorts influences; use skinprune only to quantize weights or store them as 8- or 16-bit integers"},
 	{"meshskincheck", "rigcheck", "it also repairs weights, checks humanoid bones, reads every model format and writes JUnit or SARIF reports; use meshskincheck only to fail a model without a skin"},
@@ -89,6 +84,11 @@ var MergedCommands = []Merged{
 	{"meshcap", "cap", "run it with -mode fan for its default; -max-sides is -max-edges, -method is -mode and -flip keeps its name"},
 	{"meshcrease", "edgesplit", "run it with -recalc-tangents=false for its default; -preserve-uv-seams=false is -weld-uv-seams, -recompute-tangents is -recalc-tangents and -weight keeps its name"},
 	{"csg", "boolean", "pass -tool as the second argument; -op subtract keeps its name, and -op bevel or -bevel-width is kiln bevel with -width, -segments and -angle"},
+	{"meshspherize", "cast", "run it with -factor 1 and the same -shape, -radius, -axis, -axes and -center; -recompute-normals is -recalc-normals"},
+	{"meshwave", "wave", "run it with -wavelength 1 and the same -mode, -axis and -amplitude; -wave-axis is -dir, -phase P in cycles is -phase 2*pi*P in radians, -falloff is -falloff-radius and -pin-borders is -pin-boundaries"},
+	{"meshdisplace", "displace", "run it with -texture for its -map; -pin-borders is -pin-boundaries, -recompute-normals is -recalc-normals, and -channel, -wrap, -strength, -midlevel, -uv-scale and -direction keep their names"},
+	{"meshnoise", "displace", "run it with the default -midlevel 0.5; -type is -noise, -axis is -direction, -freq is -scale, -amp A is -strength 2A, and -octaves, -seed, -pin-bottom, -pin-margin and -recalc-normals keep their names, though its noise patterns differ"},
+	{"meshrelax", "smooth", "run it with the same -iterations, -factor, -axes and -pin-boundaries; -method is -mode, -method laplacian is -mode laplacian -weight uniform and -recompute-normals is -recalc-normals"},
 }
 
 // MergedInto returns the entry of MergedCommands for the command name, if name was merged into another command.
