@@ -15,7 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 )
 
-// BlendRender is what a .blend file sets for its renders that a scene file has no place for: the picture's size in pixels and its pixels' aspect, the frame rate and range, and metres per Blender unit.
+// BlendRender is what a .blend file sets for its renders that a scene file has no place for (https://github.com/nsgo-dev/nsgo-game/issues/4863): the picture's size in pixels and its pixels' aspect, the frame rate and range, and metres per Blender unit.
 type BlendRender struct {
 	Width       int        `json:"width"`
 	Height      int        `json:"height"`
@@ -26,7 +26,7 @@ type BlendRender struct {
 	UnitScale   float64    `json:"unitScale"`
 }
 
-// BlendStage is how kiln import stages a .blend scene around its GLB in a scene file, as Cycles renders it: the world as an hdr sky, its volume or mist as fog, the colour management as tonemapping, exposure and gamma, and the cameras, lights, light probes and speakers as objects, all in the GLB's frame and Blender's units until Docs places them. A light that links its light or shadows to collections splits the model into an object per root node, on render layers the light's masks pick.
+// BlendStage is how kiln import stages a .blend scene around its GLB in a scene file, as Cycles renders it: the world as an hdr sky, its volume or mist as fog, the colour management as tonemapping, exposure and gamma, and the cameras, lights, light probes and speakers as objects, all in the GLB's frame and Blender's units until Docs places them. A light that links its light or shadows to collections splits the model into an object per root node, on render layers the light's masks pick, as NSGo Game's lights mask whole objects rather than nodes (https://github.com/nsgo-dev/nsgo-game/issues/4864).
 type BlendStage struct {
 	Render BlendRender
 	// Dropped lists what the staging leaves out or approximates, which kiln import adds to the report.
@@ -280,7 +280,7 @@ func (bi *blendImport) stage(world *WorldImage) *BlendStage {
 		s.clipAt, s.clipLen = float64(sc.FrameStart)/sc.FPS, max(0, float64(sc.FrameEnd-sc.FrameStart))/sc.FPS
 	}
 	if st.PixelAspectX != st.PixelAspectY {
-		s.drop("render", sc.Name, "NSGo Game renders square pixels, so the cameras are fitted to the picture's aspect with its %.6g:%.6g pixels, %.6g; render at that aspect to frame them as Blender does", st.PixelAspectX, st.PixelAspectY, float64(st.ResolutionX)*st.PixelAspectX/(float64(st.ResolutionY)*st.PixelAspectY))
+		s.drop("render", sc.Name, "NSGo Game renders square pixels, so the cameras are fitted to the picture's aspect with its %.6g:%.6g pixels, %.6g; render at that aspect to frame them as Blender does (https://github.com/nsgo-dev/nsgo-game/issues/4863)", st.PixelAspectX, st.PixelAspectY, float64(st.ResolutionX)*st.PixelAspectX/(float64(st.ResolutionY)*st.PixelAspectY))
 	}
 	bi.stageColour(s, st)
 	bi.stageWorld(s, st, world)
@@ -635,9 +635,9 @@ func (bi *blendImport) stageProbe(s *BlendStage, o *blend.Object, w polymesh.Mat
 		rp := &sceneformat.ReflectionProbeDoc{}
 		so := stagedObject{name: o.Name, m: w, doc: sceneformat.ObjectDoc{ReflectionProbe: rp}, extent: [3]float64{p.Distance, p.Distance, p.Distance}, falloff: p.Falloff}
 		if !p.Box {
-			s.drop("light_probe", o.Name, "the sphere probe's ellipsoid influence is drawn as the box around it, as NSGo Game's reflection probes are boxes")
+			s.drop("light_probe", o.Name, "the sphere probe's ellipsoid influence is drawn as the box around it, as NSGo Game's reflection probes are boxes (https://github.com/nsgo-dev/nsgo-game/issues/4862)")
 		}
-		s.drop("light_probe", o.Name, "the sphere probe's clipping distances %.6g to %.6g are left out, as NSGo Game's reflection probes capture without clipping", p.ClipStart, p.ClipEnd)
+		s.drop("light_probe", o.Name, "the sphere probe's clipping distances %.6g to %.6g are left out, as NSGo Game's reflection probes capture without clipping (https://github.com/nsgo-dev/nsgo-game/issues/4862)", p.ClipStart, p.ClipEnd)
 		if p.Parallax {
 			s.drop("light_probe", o.Name, "the sphere probe's custom parallax volume is left out; its influence box is the parallax box")
 		}
@@ -658,7 +658,7 @@ func (bi *blendImport) stageProbe(s *BlendStage, o *blend.Object, w polymesh.Mat
 		}
 		s.objects = append(s.objects, stagedObject{name: o.Name, m: w, doc: sceneformat.ObjectDoc{LightProbeGrid: g}})
 	default:
-		s.drop("light_probe", o.Name, "the plane probe is left out, as NSGo Game's scene files have no planar reflection")
+		s.drop("light_probe", o.Name, "the plane probe is left out, as NSGo Game's scene files have no planar reflection (https://github.com/nsgo-dev/nsgo-game/issues/4862)")
 	}
 }
 
@@ -695,7 +695,7 @@ func (bi *blendImport) stageSpeaker(s *BlendStage, o *blend.Object, st blend.Sta
 	}
 	if sp.DistanceMax < 1e30 {
 		doc.Far = f32(sp.DistanceMax)
-		s.drop("speaker", o.Name, "past its maximum distance %.6g Blender keeps the speaker at the volume it has there and NSGo Game stops it", sp.DistanceMax)
+		s.drop("speaker", o.Name, "past its maximum distance %.6g Blender keeps the speaker at the volume it has there and NSGo Game stops it (https://github.com/nsgo-dev/nsgo-game/issues/4865)", sp.DistanceMax)
 	}
 	if sp.ConeAngleOuter < 360 {
 		doc.Cone = &sceneformat.SoundConeDoc{Inner: f32(min(sp.ConeAngleInner, sp.ConeAngleOuter) * math.Pi / 180), Outer: f32(sp.ConeAngleOuter * math.Pi / 180), OuterGain: f32(max(0, min(1, sp.ConeVolumeOuter)))}
@@ -754,7 +754,7 @@ func (bi *blendImport) stageLinks(s *BlendStage) map[*blend.Object][2]uint32 {
 			continue
 		}
 		if mixed {
-			s.drop("light_linking", root.name, "objects below %s are linked to lights differently from one another; the scene draws them all as the first of them is linked, as it draws each root object of the model on one set of render layers", root.name)
+			s.drop("light_linking", root.name, "objects below %s are linked to lights differently from one another; the scene draws them all as the first of them is linked, as it draws each root object of the model on one set of render layers (https://github.com/nsgo-dev/nsgo-game/issues/4864)", root.name)
 		}
 		if _, ok := bits[sig]; !ok {
 			bits[sig] = len(order)
