@@ -14,7 +14,7 @@ import (
 func TestDeform2MatchesBlender(t *testing.T) {
 	sc, golden := loadDeform2(t)
 	reported := map[string]string{
-		"WaveTexture": "texture",
+		"WaveTexture":        "texture",
 		"ShrinkTargetNormal": "target normal projection",
 	}
 	seen := 0
