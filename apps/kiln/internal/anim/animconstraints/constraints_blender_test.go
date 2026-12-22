@@ -1,7 +1,9 @@
 package animconstraints
 
 import (
+	"encoding/json"
 	"math"
+	"os"
 	"reflect"
 	"testing"
 
@@ -531,4 +533,102 @@ constraints:
 			t.Errorf("%s %+v: want a resolve error", c.Type, c)
 		}
 	}
+}
+
+// blenderPose is one key of an object in testdata/blender/constraints_golden.json.
+type blenderPose struct {
+	Loc   [3]float64
+	Quat  [4]float64 // w, x, y, z
+	Scale [3]float64
+}
+
+func (p blenderPose) transform() math3d.Transform {
+	return math3d.Transform{Pos: vec3From64(p.Loc), Rot: math3d.Quat{W: float32(p.Quat[0]), X: float32(p.Quat[1]), Y: float32(p.Quat[2]), Z: float32(p.Quat[3])}.Norm(), Scale: vec3From64(p.Scale)}
+}
+
+// blenderGoldenDoc builds the scene of a golden case: root nodes Owner and Target keyed at t = 0 and 1 with the case's poses, and, for shrinkwrap, a quad named Ground at the case's height.
+func blenderGoldenDoc(owner, target []blenderPose, ground *float64) *gltf.Document {
+	doc := &gltf.Document{}
+	anim := gltf.Animation{Name: "action", Duration: 1}
+	for _, poses := range [][]blenderPose{owner, target} {
+		if poses == nil {
+			continue
+		}
+		n := len(doc.Nodes)
+		doc.Nodes = append(doc.Nodes, gltf.Node{Name: [2]string{"Owner", "Target"}[n], Translation: poses[0].transform().Pos, Rotation: poses[0].transform().Rot, Scale: poses[0].transform().Scale, Mesh: -1, Skin: -1})
+		var pos, rot, scl []float32
+		for _, p := range poses {
+			t := p.transform()
+			pos = append(pos, t.Pos.X, t.Pos.Y, t.Pos.Z)
+			rot = append(rot, t.Rot.X, t.Rot.Y, t.Rot.Z, t.Rot.W)
+			scl = append(scl, t.Scale.X, t.Scale.Y, t.Scale.Z)
+		}
+		times := []float32{0, 1}
+		anim.Channels = append(anim.Channels,
+			gltf.AnimationChannel{TargetNode: n, Path: gltf.PathTranslation, Interpolation: gltf.InterpolationLinear, Times: times, Values: pos, Stride: 3},
+			gltf.AnimationChannel{TargetNode: n, Path: gltf.PathRotation, Interpolation: gltf.InterpolationLinear, Times: times, Values: rot, Stride: 4},
+			gltf.AnimationChannel{TargetNode: n, Path: gltf.PathScale, Interpolation: gltf.InterpolationLinear, Times: times, Values: scl, Stride: 3})
+	}
+	joints := make([]int, len(doc.Nodes))
+	for i := range joints {
+		joints[i] = i
+	}
+	doc.Skins = []gltf.Skin{{Name: "Rig", Joints: joints}}
+	doc.Animations = []gltf.Animation{anim}
+	if ground != nil {
+		addGround(doc)
+		doc.Nodes[len(doc.Nodes)-1].Translation.Y = float32(*ground)
+	}
+	return doc
+}
+
+// TestBlenderConstraintsMatchBlender runs every case of testdata/blender/constraints_golden.json, Blender's results for the same constraints on keyed empties written by constraints_golden.py, and compares the owner's model-space transform at both keys.
+func TestBlenderConstraintsMatchBlender(t *testing.T) {
+	data, err := os.ReadFile("testdata/blender/constraints_golden.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []struct {
+		Name                  string
+		Constraint            BoneConstraint
+		Owner, Target, Result []blenderPose
+		Ground                *float64
+	}
+	if err := json.Unmarshal(data, &cases); err != nil {
+		t.Fatal(err)
+	}
+	var worstPos, worstRot, worstScale float64
+	for _, c := range cases {
+		doc := blenderGoldenDoc(c.Owner, c.Target, c.Ground)
+		c.Constraint.Bone = "Owner"
+		an, _, err := ApplyConstraints(doc, ConstrainOptions{Clip: "action", FPS: 1, Constraints: []BoneConstraint{c.Constraint}})
+		if err != nil {
+			t.Errorf("%s: %v", c.Name, err)
+			continue
+		}
+		// A path's points go by length through a table of pathSamplesPerSegment samples per segment, good to about a millimetre, as TestConstraintClampToStaysOnCurve allows.
+		posTol := 1e-4
+		if c.Constraint.Type == ConstraintClampTo || c.Constraint.Type == ConstraintFollowPath {
+			posTol = 2e-3
+		}
+		for k, want := range c.Result {
+			got, w := poseAtKey(doc, an, k)[0], want.transform()
+			dp, dr, ds := float64(got.Pos.Sub(w.Pos).Len()), rotationOffDeg(got.Rot, w.Rot), float64(got.Scale.Sub(w.Scale).Len())
+			if posTol == 1e-4 {
+				worstPos = max(worstPos, dp)
+			}
+			worstRot, worstScale = max(worstRot, dr), max(worstScale, ds)
+			if dp > posTol || dr > 0.01 || ds > 1e-4 {
+				t.Errorf("%s key %d: owner %+v, Blender gives %+v (off by %.3g m, %.3g deg, %.3g in scale)", c.Name, k, got, w, dp, dr, ds)
+			}
+		}
+	}
+	t.Logf("%d cases, max error %.3g m (paths aside), %.3g deg, %.3g in scale", len(cases), worstPos, worstRot, worstScale)
+}
+
+// rotationOffDeg is the angle in degrees between rotations a and b, computed in float64 from the vector part of a⁻¹b so that nearly equal float32 quaternions do not lose it to an arccosine near 1.
+func rotationOffDeg(a, b math3d.Quat) float64 {
+	d := a.Norm().Inverse().Mul(b.Norm())
+	v := math.Sqrt(float64(d.X)*float64(d.X) + float64(d.Y)*float64(d.Y) + float64(d.Z)*float64(d.Z))
+	return 2 * math.Atan2(v, math.Abs(float64(d.W))) * 180 / math.Pi
 }

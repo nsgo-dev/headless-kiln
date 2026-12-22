@@ -17,7 +17,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
-// This file holds the constraints of Blender's set beyond the original eight, following source/blender/blenkernel/intern/constraint.cc. Each computes the owner's wanted local transform and blends it in with the influence; world is the rig's model space, as for the original eight.
+// This file holds the constraints beyond the original eight, modelled on the bone constraints the Blender manual describes and checked against Blender's own results, observed through bpy, in testdata/blender. Each computes the owner's wanted local transform and blends it in with the influence; world is the rig's model space, as for the original eight.
 
 // Mix modes of copy_transforms and transformation.
 const (
@@ -892,27 +892,26 @@ func setChildOfInverse(g []math3d.Transform, rc resolvedConstraint) {
 	}
 }
 
-// childOfParent is the target's world matrix with the channels child_of does not inherit cleared, as Blender does through a location, Euler XYZ and scale decomposition.
+// childOfParent is the matrix child_of parents the owner to: the target's model-space transform with the location axes it does not use zeroed, the Euler XYZ rotation axes it does not use zeroed and the scale axes it does not use set to 1.
 func childOfParent(t math3d.Transform, b *blenderConstraint) math3d.Mat4 {
-	all := func(m [3]bool) bool { return m[0] && m[1] && m[2] }
-	if all(b.childLoc) && all(b.childRot) && all(b.childScale) {
+	all := [3]bool{true, true, true}
+	if b.childLoc == all && b.childRot == all && b.childScale == all {
 		return t.ToMat4()
 	}
-	pos, scl := t.Pos, t.Scale
-	ex, ey, ez := t.Rot.Norm().ToEulerXYZ()
-	eul := [3]float32{ex, ey, ez}
+	e := eulerDeg(t.Rot)
 	for a := range 3 {
 		if !b.childLoc[a] {
-			setVecAxis(&pos, a, 0)
+			setVecAxis(&t.Pos, a, 0)
 		}
 		if !b.childRot[a] {
-			eul[a] = 0
+			e[a] = 0
 		}
 		if !b.childScale[a] {
-			setVecAxis(&scl, a, 1)
+			setVecAxis(&t.Scale, a, 1)
 		}
 	}
-	return math3d.TRS(pos, math3d.QuatFromEulerXYZ(eul[0], eul[1], eul[2]), scl)
+	t.Rot = quatDeg(e)
+	return t.ToMat4()
 }
 
 // evaluateConstraintAt applies rc to local on the frame at u, its fraction of the clip.
@@ -934,216 +933,203 @@ func evaluateConstraintAt(rp *animclipedit.RigPose, local []math3d.Transform, rc
 	local[rc.bone] = blendLocal(cur, want, rc.influence)
 }
 
-// blenderWant returns the local transform the constraint wants for its bone, false to leave the bone alone this frame.
+// Channels of a wanted model-space transform that setWorld takes over.
+const (
+	chPos = 1 << iota
+	chRot
+	chScale
+)
+
+// setWorld converts w, bone j's wanted model-space transform, to its local transform: the channels in ch come from w and the others stay as in cur, so a constraint that changes one channel leaves the others exactly as they were.
+func setWorld(rp *animclipedit.RigPose, g []math3d.Transform, j int, cur, w math3d.Transform, ch int) math3d.Transform {
+	l := toLocal(rp, g, j, w, cur)
+	if ch&chPos != 0 {
+		cur.Pos = l.Pos
+	}
+	if ch&chRot != 0 {
+		cur.Rot = l.Rot
+	}
+	if ch&chScale != 0 {
+		cur.Scale = l.Scale
+	}
+	return cur
+}
+
+// blenderWant is the local transform rc wants for its bone at full influence on the frame whose local pose is local and model-space pose g, u being the frame's fraction of the clip; ok is false when the constraint leaves the bone as it is on this frame.
 func blenderWant(rp *animclipedit.RigPose, g, local []math3d.Transform, rc resolvedConstraint, u float64) (math3d.Transform, bool) {
 	b := rc.blender
 	j := rc.bone
-	cur := local[j]
-	own := g[j]
-	world := rc.space != ConstraintSpaceLocal
+	cur, world := local[j], g[j]
+	isLocal := rc.space == ConstraintSpaceLocal
 	switch rc.typ {
 	case ConstraintCopyTransforms:
-		if world {
-			m, ok := mixMatrices(g[rc.target], own, b.mix)
-			if !ok {
-				return cur, false
-			}
-			return toLocal(rp, g, j, m, cur), true
+		if isLocal {
+			return matrixTransform(mixMatrices(b.mix, cur.ToMat4(), local[rc.target].ToMat4())), true
 		}
-		m, ok := mixMatrices(local[rc.target], cur, b.mix)
-		if !ok {
-			return cur, false
-		}
-		return m, true
+		return setWorld(rp, g, j, cur, matrixTransform(mixMatrices(b.mix, world.ToMat4(), g[rc.target].ToMat4())), chPos|chRot|chScale), true
 
 	case ConstraintLimitLocation:
-		if world {
-			p := clampVec(own.Pos, b)
-			want := cur
-			want.Pos = parentInverse(rp, g, j).TransformPoint(p)
-			return want, true
+		if isLocal {
+			cur.Pos = clampVec(cur.Pos, b)
+			return cur, true
 		}
-		want := cur
-		want.Pos = clampVec(cur.Pos, b)
-		return want, true
+		world.Pos = clampVec(world.Pos, b)
+		return setWorld(rp, g, j, cur, world, chPos), true
 
 	case ConstraintLimitScale:
-		if world {
-			w := own
-			w.Scale = clampVec(own.Scale, b)
-			return toLocal(rp, g, j, w, cur), true
+		if isLocal {
+			cur.Scale = clampVec(cur.Scale, b)
+			return cur, true
 		}
-		want := cur
-		want.Scale = clampVec(cur.Scale, b)
-		return want, true
+		world.Scale = clampVec(world.Scale, b)
+		return setWorld(rp, g, j, cur, world, chScale), true
 
 	case ConstraintLimitDistance:
-		t := constraintTargetPos(g, rc)
-		d := own.Pos.Sub(t)
-		dist := float64(d.Len())
+		// Inside keeps the owner within the sphere of the distance about the target, outside keeps it out of the sphere, and surface keeps it on it.
+		tp := constraintTargetPos(g, rc)
+		d := world.Pos.Sub(tp)
+		l := float64(d.Len())
+		if l < 1e-9 || (b.mode == "inside" && l <= b.distance) || (b.mode == "outside" && l >= b.distance) {
+			return cur, false
+		}
+		world.Pos = tp.Add(d.Scale(float32(b.distance / l)))
+		return setWorld(rp, g, j, cur, world, chPos), true
+
+	case ConstraintMaintainVolume:
+		if isLocal {
+			cur.Scale = maintainVolume(cur.Scale, b)
+			return cur, true
+		}
+		world.Scale = maintainVolume(world.Scale, b)
+		return setWorld(rp, g, j, cur, world, chScale), true
+
+	case ConstraintLockedTrack:
+		// Turn about the owner's lock axis only, until the aim axis points as nearly at the target as that allows: both are projected onto the plane across the lock axis and the turn is the angle between them.
+		rot := world.Rot.Norm()
+		lock := rot.RotateVec3(b.lock).Norm()
+		to := constraintTargetPos(g, rc).Sub(world.Pos)
+		to = to.Sub(lock.Scale(to.Dot(lock)))
+		aim := rot.RotateVec3(b.aim)
+		aim = aim.Sub(lock.Scale(aim.Dot(lock)))
+		if to.LenSq() < 1e-12 || aim.LenSq() < 1e-12 {
+			return cur, false
+		}
+		angle := math.Atan2(float64(lock.Dot(aim.Cross(to))), float64(aim.Dot(to)))
+		world.Rot = math3d.QuatFromAxisAngle(lock, float32(angle)).Mul(rot).Norm()
+		return setWorld(rp, g, j, cur, world, chRot), true
+
+	case ConstraintStretchTo:
+		// Swing the aim axis onto the target and scale it so restLength reaches the target; the volume axes take the bulge, the length it had over the length it now has raised to the bulge exponent and limited.
+		dir := constraintTargetPos(g, rc).Sub(world.Pos)
+		dist := float64(dir.Len())
 		if dist < 1e-9 {
 			return cur, false
 		}
-		switch b.mode {
-		case "inside":
-			if dist <= b.distance {
-				return cur, false
-			}
-		case "outside":
-			if dist >= b.distance {
-				return cur, false
-			}
-		}
-		p := t.Add(d.Scale(float32(b.distance / dist)))
-		want := cur
-		want.Pos = parentInverse(rp, g, j).TransformPoint(p)
-		return want, true
-
-	case ConstraintMaintainVolume:
-		if world {
-			w := own
-			w.Scale = maintainVolume(own.Scale, b)
-			return toLocal(rp, g, j, w, cur), true
-		}
-		want := cur
-		want.Scale = maintainVolume(cur.Scale, b)
-		return want, true
-
-	case ConstraintLockedTrack:
-		toTarget := constraintTargetPos(g, rc).Sub(own.Pos)
-		rot := own.Rot.Norm()
-		lock := rot.RotateVec3(b.lock).Norm()
-		aim := rot.RotateVec3(b.aim)
-		dir := toTarget.Sub(lock.Scale(toTarget.Dot(lock)))
-		aimP := aim.Sub(lock.Scale(aim.Dot(lock)))
-		if dir.LenSq() < 1e-12 || aimP.LenSq() < 1e-12 {
-			return cur, false
-		}
-		dir, aimP = dir.Norm(), aimP.Norm()
-		angle := math.Atan2(float64(lock.Dot(aimP.Cross(dir))), float64(aimP.Dot(dir)))
-		w := own
-		w.Rot = math3d.QuatFromAxisAngle(lock, float32(angle)).Mul(rot).Norm()
-		return toLocal(rp, g, j, w, cur), true
-
-	case ConstraintStretchTo:
-		toTarget := constraintTargetPos(g, rc).Sub(own.Pos)
-		dist := float64(toTarget.Len())
 		ai := axisIndex(b.aim)
-		size := absAxis(own.Scale, ai)
-		if dist < 1e-9 || size < 1e-9 {
-			return cur, false
+		s := world.Scale
+		had := float64(vecAxis(s, ai))
+		bulge := stretchBulge(b, math.Abs(had)*b.restLength/dist)
+		stretched := dist / b.restLength
+		if had < 0 {
+			stretched = -stretched
 		}
-		dist /= float64(size)
-		w := own
-		rot := own.Rot.Norm()
-		w.Rot = animcore.QuatFromTo(rot.RotateVec3(b.aim), toTarget).Mul(rot).Norm()
-		bulge := stretchBulge(b, b.restLength/dist)
-		setVecAxis(&w.Scale, ai, vecAxis(own.Scale, ai)*float32(dist/b.restLength))
+		setVecAxis(&s, ai, float32(stretched))
 		for a := range 3 {
-			if a == ai {
-				continue
+			switch {
+			case a == ai:
+			case b.mode == "xz":
+				setVecAxis(&s, a, vecAxis(s, a)*float32(math.Sqrt(bulge)))
+			case b.mode == "xyz"[a:a+1]:
+				setVecAxis(&s, a, vecAxis(s, a)*float32(bulge))
 			}
-			f := 1.0
-			switch b.mode {
-			case "xz":
-				f = math.Sqrt(bulge)
-			case "x", "y", "z":
-				if a == strings.Index("xyz", b.mode) {
-					f = bulge
-				}
-			}
-			setVecAxis(&w.Scale, a, vecAxis(own.Scale, a)*float32(f))
 		}
-		return toLocal(rp, g, j, w, cur), true
+		rot := world.Rot.Norm()
+		world.Rot = animcore.QuatFromTo(rot.RotateVec3(b.aim), dir).Mul(rot).Norm()
+		world.Scale = s
+		return setWorld(rp, g, j, cur, world, chRot|chScale), true
 
 	case ConstraintChildOf:
-		m := childOfParent(g[rc.target], b).Mul(b.inverse).Mul(own.ToMat4())
-		w, ok := decomposeTransform(m)
-		if !ok {
-			return cur, false
-		}
-		return toLocal(rp, g, j, w, cur), true
+		m := childOfParent(g[rc.target], b).Mul(b.inverse).Mul(world.ToMat4())
+		return setWorld(rp, g, j, cur, matrixTransform(m), chPos|chRot|chScale), true
 
 	case ConstraintTransformation:
-		return transformationWant(rp, g, local, rc)
+		return transformationWant(rp, g, local, rc), true
 
 	case ConstraintFollowPath:
-		path := newPathTable(b.points(g), b.closed)
+		t := newPathTable(b.points(g), b.closed)
 		s := b.offset
 		if b.animate {
 			s += u
 		}
 		if b.closed {
 			s -= math.Floor(s)
-		} else {
-			s = min(1, max(0, s))
 		}
-		p, tan := path.At(s)
-		w := own
+		p, tan := t.At(s)
+		w := world
 		w.Pos = vec3From64(p)
 		if b.useOffset {
-			w.Pos = w.Pos.Add(own.Pos)
+			w.Pos = w.Pos.Add(world.Pos)
 		}
-		if b.follow {
-			w.Rot = alignAimUp(vec3From64(tan), b.aim, b.up, b.worldUp)
+		if !b.follow {
+			return setWorld(rp, g, j, cur, w, chPos), true
 		}
-		return toLocal(rp, g, j, w, cur), true
+		w.Rot = alignAimUp(vec3From64(tan), b.aim, b.up, b.worldUp)
+		return setWorld(rp, g, j, cur, w, chPos|chRot), true
 
 	case ConstraintClampTo:
-		path := newPathTable(b.points(g), b.closed)
-		lo, hi := path.bounds()
+		// The owner's place along the main axis, as a fraction of the path's extent on that axis, is the fraction of the path's length it moves to; a closed path wraps the fraction round.
+		t := newPathTable(b.points(g), b.closed)
+		lo, hi := t.bounds()
 		ax := b.mainAxis
 		if ax < 0 {
-			size := [3]float64{hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]}
-			switch {
-			case size[0] > size[1] && size[0] > size[2]:
-				ax = 0
-			case size[1] > size[0] && size[1] > size[2]:
-				ax = 1
-			default:
-				ax = 2
+			ax = 0
+			for a := 1; a < 3; a++ {
+				if hi[a]-lo[a] > hi[ax]-lo[ax] {
+					ax = a
+				}
 			}
 		}
-		ownAx := float64(vecAxis(own.Pos, ax))
-		length := hi[ax] - lo[ax]
-		var s float64
-		switch {
-		case length < 1e-9:
-		case b.closed:
-			s = (ownAx - lo[ax]) / length
-			s -= math.Floor(s)
-		default:
-			s = min(1, max(0, (ownAx-lo[ax])/length))
+		span := hi[ax] - lo[ax]
+		if span < 1e-12 {
+			return cur, false
 		}
-		p, _ := path.At(s)
-		want := cur
-		want.Pos = parentInverse(rp, g, j).TransformPoint(vec3From64(p))
-		return want, true
+		f := (float64(vecAxis(world.Pos, ax)) - lo[ax]) / span
+		if b.closed {
+			f -= math.Floor(f)
+		}
+		p, _ := t.At(f)
+		world.Pos = vec3From64(p)
+		return setWorld(rp, g, j, cur, world, chPos), true
 
 	case ConstraintPivot:
-		rot := own.Rot.Norm()
+		// The owner turns about the pivot instead of its own origin, so its position swings about the pivot by its own rotation.
+		pivot := world.Pos
+		if rc.target >= 0 || rc.targetPos != nil {
+			pivot = constraintTargetPos(g, rc)
+		}
+		pivot = pivot.Add(b.pivotOffset)
 		if b.rotRange != 0 {
-			ex, ey, ez := rot.ToEulerXYZ()
-			v := [3]float32{ex, ey, ez}[abs(b.rotRange)-1]
-			if (b.rotRange < 0 && v > 0) || (b.rotRange > 0 && v < 0) {
+			e := eulerDeg(world.Rot)[abs(b.rotRange)-1]
+			if e == 0 || (e > 0) != (b.rotRange > 0) {
 				return cur, false
 			}
 		}
-		pivot := own.Pos
-		switch {
-		case rc.target >= 0:
-			pivot = g[rc.target].Pos
-		case rc.targetPos != nil:
-			pivot = *rc.targetPos
-		}
-		pivot = pivot.Add(b.pivotOffset)
-		p := pivot.Add(rot.RotateVec3(own.Pos.Sub(pivot)))
-		want := cur
-		want.Pos = parentInverse(rp, g, j).TransformPoint(p)
-		return want, true
+		world.Pos = pivot.Add(world.Rot.Norm().RotateVec3(world.Pos.Sub(pivot)))
+		return setWorld(rp, g, j, cur, world, chPos), true
 
 	case ConstraintShrinkwrap:
-		return shrinkwrapWant(rp, g, rc, cur)
+		p, n, ok := shrinkwrapWant(g, rc)
+		if !ok {
+			return cur, false
+		}
+		world.Pos = p
+		ch := chPos
+		if b.alignNormal && n.LenSq() > 0.5 {
+			rot := world.Rot.Norm()
+			world.Rot = animcore.QuatFromTo(rot.RotateVec3(b.aim), n).Mul(rot).Norm()
+			ch |= chRot
+		}
+		return setWorld(rp, g, j, cur, world, ch), true
 	}
 	return cur, false
 }
@@ -1155,51 +1141,46 @@ func abs(x int) int {
 	return x
 }
 
-// stretchBulge is Blender's stretch_to volume factor for the ratio rest/stretched, bounded softly by bulgeMin and bulgeMax.
+// stretchBulge is stretch_to's volume factor for ratio, the owner's length before the stretch over its length after: ratio raised to the bulge exponent, then held towards bulgeMax above 1 and bulgeMin below 1 when they are set.
 func stretchBulge(b *blenderConstraint, ratio float64) float64 {
-	bulge := math.Pow(ratio, b.bulge)
-	if bulge > 1 && b.useBulgeMax {
-		hard := min(bulge, b.bulgeMax)
-		rng := b.bulgeMax - 1
-		scale := 0.0
-		if rng > 0 {
-			scale = 1 / rng
-		}
-		soft := 1 + rng*math.Atan((bulge-1)*scale)/(math.Pi/2)
-		bulge = b.bulgeSmooth*soft + (1-b.bulgeSmooth)*hard
+	v := math.Pow(ratio, b.bulge)
+	switch {
+	case v > 1 && b.useBulgeMax:
+		return softLimit(v, b.bulgeMax, b.bulgeSmooth)
+	case v < 1 && b.useBulgeMin:
+		return softLimit(v, b.bulgeMin, b.bulgeSmooth)
 	}
-	if bulge < 1 && b.useBulgeMin {
-		hard := max(bulge, b.bulgeMin)
-		rng := 1 - b.bulgeMin
-		scale := 0.0
-		if rng > 0 {
-			scale = 1 / rng
-		}
-		soft := 1 - rng*math.Atan((1-bulge)*scale)/(math.Pi/2)
-		bulge = b.bulgeSmooth*soft + (1-b.bulgeSmooth)*hard
-	}
-	return bulge
+	return v
 }
 
-// maintainVolume scales the two axes other than the free one so the volume is b.volume, as Blender's samevolume_evaluate.
-func maintainVolume(s math3d.Vec3, b *blenderConstraint) math3d.Vec3 {
-	f := float64(vecAxis(s, b.freeAxis))
-	var total float64
-	switch b.mode {
-	case "strict":
-		total = float64(s.X) * float64(s.Y) * float64(s.Z)
-	case "uniform":
-		total = f * f * f
-	default:
-		total = f
+// softLimit holds v, on the same side of 1 as lim, to lim. With x the distance of v from 1 in units of lim's, a hard limit gives min(x, 1) and a smooth one (2/π)·atan(x), which follows v near 1 more loosely but never reaches lim; smooth in [0, 1] mixes the two linearly. These curves reproduce Blender's Stretch To volume limits as observed through bpy (testdata/blender).
+func softLimit(v, lim, smooth float64) float64 {
+	span := lim - 1
+	if span == 0 {
+		return lim
 	}
-	if total == 0 || b.volume/total <= 0 {
+	x := (v - 1) / span
+	return 1 + span*((1-smooth)*min(x, 1)+smooth*2/math.Pi*math.Atan(x))
+}
+
+// maintainVolume scales the two axes other than the free one alike so the scale s keeps the target volume: strict makes the product of all three the volume, uniform keeps it when the owner scales uniformly (the other axes become sqrt(volume/f³) times their scale for free-axis scale f) and single_axis when only the free axis scales (sqrt(volume/f) times), as the Blender manual describes the modes; the factors were confirmed against Blender's results.
+func maintainVolume(s math3d.Vec3, b *blenderConstraint) math3d.Vec3 {
+	f := math.Abs(float64(vecAxis(s, b.freeAxis)))
+	var k float64
+	switch b.mode {
+	case "uniform":
+		k = math.Sqrt(b.volume / (f * f * f))
+	case "single_axis":
+		k = math.Sqrt(b.volume / f)
+	default:
+		k = math.Sqrt(b.volume / math.Abs(float64(s.X)*float64(s.Y)*float64(s.Z)))
+	}
+	if math.IsNaN(k) || math.IsInf(k, 0) {
 		return s
 	}
-	fac := math.Sqrt(b.volume / total)
 	for a := range 3 {
 		if a != b.freeAxis {
-			setVecAxis(&s, a, float32(float64(vecAxis(s, a))*fac))
+			setVecAxis(&s, a, vecAxis(s, a)*float32(k))
 		}
 	}
 	return s
@@ -1214,15 +1195,38 @@ func clampVec(v math3d.Vec3, b *blenderConstraint) math3d.Vec3 {
 	return v
 }
 
-// mixMatrices composes copy_transforms' target t and owner o: t alone, t before o (as a parent) or t after o (as a child).
-func mixMatrices(t, o math3d.Transform, mix string) (math3d.Transform, bool) {
+// mixMatrices combines the owner's and the target's matrices as copy_transforms' mix says: replace takes the target's, before puts the target's before the owner's as if it were the owner's parent, and after puts it after, as if the owner were the target's parent.
+func mixMatrices(mix string, owner, target math3d.Mat4) math3d.Mat4 {
 	switch mix {
 	case constraintMixBefore:
-		return decomposeTransform(t.ToMat4().Mul(o.ToMat4()))
+		return target.Mul(owner)
 	case constraintMixAfter:
-		return decomposeTransform(o.ToMat4().Mul(t.ToMat4()))
+		return owner.Mul(target)
 	}
-	return t, true
+	return target
+}
+
+// matrixTransform factors m into a transform. A sheared m, which no transform reproduces, keeps its column lengths as the scale and the Gram-Schmidt orthonormalisation of its columns, X first, as the rotation.
+func matrixTransform(m math3d.Mat4) math3d.Transform {
+	if t, ok := decomposeTransform(m); ok {
+		return t
+	}
+	pos := math3d.Vec3{X: m[12], Y: m[13], Z: m[14]}
+	c0, c1, c2 := math3d.Vec3{X: m[0], Y: m[1], Z: m[2]}, math3d.Vec3{X: m[4], Y: m[5], Z: m[6]}, math3d.Vec3{X: m[8], Y: m[9], Z: m[10]}
+	s := math3d.Vec3{X: c0.Len(), Y: c1.Len(), Z: c2.Len()}
+	if s.X < 1e-12 || s.Y < 1e-12 || s.Z < 1e-12 {
+		return math3d.Transform{Pos: pos, Rot: math3d.QuatIdentity(), Scale: s}
+	}
+	x := c0.Scale(1 / s.X)
+	if c0.Dot(c1.Cross(c2)) < 0 {
+		x, s.X = x.Scale(-1), -s.X
+	}
+	y := c1.Sub(x.Scale(c1.Dot(x)))
+	if y.LenSq() < 1e-12 {
+		return math3d.Transform{Pos: pos, Rot: math3d.QuatIdentity(), Scale: s}
+	}
+	y = y.Norm()
+	return math3d.Transform{Pos: pos, Rot: math3d.QuatFromMat3(math3d.Mat3FromCols(x, y, x.Cross(y))).Norm(), Scale: s}
 }
 
 func decomposeTransform(m math3d.Mat4) (math3d.Transform, bool) {
@@ -1261,15 +1265,16 @@ func blendLocal(a, b math3d.Transform, w float32) math3d.Transform {
 	return math3d.Transform{Pos: a.Pos.Lerp(b.Pos, w), Rot: slerpShort(a.Rot, b.Rot, w), Scale: a.Scale.Lerp(b.Scale, w)}
 }
 
+// eulerDeg and quatDeg convert between a rotation and its XYZ Euler angles in degrees in Blender's convention, which turns about X first, then Y, then Z: R = Rz·Ry·Rx, math3d's intrinsic EulerZYX.
 func eulerDeg(q math3d.Quat) [3]float64 {
-	x, y, z := q.Norm().ToEulerXYZ()
+	e := q.Norm().ToEulerOrder(math3d.EulerZYX)
 	const r2d = 180 / math.Pi
-	return [3]float64{float64(x) * r2d, float64(y) * r2d, float64(z) * r2d}
+	return [3]float64{float64(e.X) * r2d, float64(e.Y) * r2d, float64(e.Z) * r2d}
 }
 
 func quatDeg(e [3]float64) math3d.Quat {
 	const d2r = math.Pi / 180
-	return math3d.QuatFromEulerXYZ(float32(e[0]*d2r), float32(e[1]*d2r), float32(e[2]*d2r)).Norm()
+	return math3d.Euler{X: float32(e[0] * d2r), Y: float32(e[1] * d2r), Z: float32(e[2] * d2r), Order: math3d.EulerZYX}.ToQuat().Norm()
 }
 
 func vec3Of(v math3d.Vec3) [3]float64 { return [3]float64{float64(v.X), float64(v.Y), float64(v.Z)} }
@@ -1278,15 +1283,13 @@ func vec3From64(v [3]float64) math3d.Vec3 {
 	return math3d.Vec3{X: float32(v[0]), Y: float32(v[1]), Z: float32(v[2])}
 }
 
-// transformationWant maps the target's channel from the from range to the to range of the owner's channel, as Blender's transformation constraint.
-func transformationWant(rp *animclipedit.RigPose, g, local []math3d.Transform, rc resolvedConstraint) (math3d.Transform, bool) {
+// transformationWant is transformation's wanted local transform: each destination axis reads its source axis of the target's mapFrom channel, places it in that source axis's from range (clamped to the range unless extrapolate), maps it to the same place in the destination axis's to range and writes the result into the owner's mapTo channel by mix, as the Blender manual describes the constraint.
+func transformationWant(rp *animclipedit.RigPose, g, local []math3d.Transform, rc resolvedConstraint) math3d.Transform {
 	b := rc.blender
 	j := rc.bone
-	cur := local[j]
-	src, own := local[rc.target], cur
-	world := rc.space != ConstraintSpaceLocal
-	if world {
-		src, own = g[rc.target], g[j]
+	src, own := g[rc.target], g[j]
+	if rc.space == ConstraintSpaceLocal {
+		src, own = local[rc.target], local[j]
 	}
 	var in [3]float64
 	switch b.mapFrom {
@@ -1298,49 +1301,125 @@ func transformationWant(rp *animclipedit.RigPose, g, local []math3d.Transform, r
 		in = vec3Of(src.Scale)
 	}
 	var out [3]float64
-	for i := range 3 {
-		a := b.fromAxes[i]
-		x, lo, hi := in[a], b.fromMin[a], b.fromMax[a]
+	for i, a := range b.fromAxes {
+		f := 0.0
+		if span := b.fromMax[a] - b.fromMin[a]; span != 0 {
+			f = (in[a] - b.fromMin[a]) / span
+		}
 		if !b.extrapolate {
-			x = min(max(lo, hi), max(min(lo, hi), x))
+			f = min(1, max(0, f))
 		}
-		s := 0.0
-		if hi != lo {
-			s = (x - lo) / (hi - lo)
-		}
-		out[i] = b.toMin[i] + s*(b.toMax[i]-b.toMin[i])
+		out[i] = b.toMin[i] + f*(b.toMax[i]-b.toMin[i])
 	}
-	w := own
+	var ch int
 	switch b.mapTo {
 	case transformChannelLocation:
+		ch = chPos
 		v := vec3From64(out)
 		if b.mix == constraintMixAdd {
 			v = own.Pos.Add(v)
 		}
-		w.Pos = v
+		own.Pos = v
 	case transformChannelRotation:
+		ch = chRot
+		q := quatDeg(out)
 		switch b.mix {
 		case constraintMixAdd:
 			e := eulerDeg(own.Rot)
-			w.Rot = quatDeg([3]float64{e[0] + out[0], e[1] + out[1], e[2] + out[2]})
+			q = quatDeg([3]float64{e[0] + out[0], e[1] + out[1], e[2] + out[2]})
 		case constraintMixBefore:
-			w.Rot = quatDeg(out).Mul(own.Rot).Norm()
+			q = q.Mul(own.Rot.Norm()).Norm()
 		case constraintMixAfter:
-			w.Rot = own.Rot.Mul(quatDeg(out)).Norm()
-		default:
-			w.Rot = quatDeg(out)
+			q = own.Rot.Norm().Mul(q).Norm()
 		}
+		own.Rot = q
 	default:
+		ch = chScale
 		v := vec3From64(out)
 		if b.mix == constraintMixMultiply {
-			v = own.Scale.Mul(v)
+			v = math3d.Vec3{X: own.Scale.X * v.X, Y: own.Scale.Y * v.Y, Z: own.Scale.Z * v.Z}
 		}
-		w.Scale = v
+		own.Scale = v
 	}
-	if world {
-		return toLocal(rp, g, j, w, cur), true
+	if rc.space == ConstraintSpaceLocal {
+		return own
 	}
-	return w, true
+	return setWorld(rp, g, j, local[j], own, ch)
+}
+
+// shrinkwrapWant is where shrinkwrap puts the owner and the unit surface normal there (zero for nearest_vertex); ok is false when a projection meets nothing. The target mesh is queried in its own space and the answer carried back into model space, normals by the inverse transpose; under a non-uniform target scale the nearest point is therefore nearest in the mesh's space.
+func shrinkwrapWant(g []math3d.Transform, rc resolvedConstraint) (pos, normal math3d.Vec3, ok bool) {
+	b := rc.blender
+	owner := g[rc.bone].Pos
+	tw := g[rc.target]
+	inv, ok := tw.InverseMat4()
+	if !ok {
+		return pos, normal, false
+	}
+	tm := tw.ToMat4()
+	lp := vec3Of(inv.TransformPoint(owner))
+	toWorldNormal := func(n [3]float64) math3d.Vec3 {
+		v := vec3From64(n)
+		v = math3d.Vec3{X: v.X / tw.Scale.X, Y: v.Y / tw.Scale.Y, Z: v.Z / tw.Scale.Z}
+		if v.LenSq() < 1e-12 {
+			return math3d.Vec3{}
+		}
+		return tw.Rot.Norm().RotateVec3(v).Norm()
+	}
+	// away offsets hit by the distance towards the owner, or along fallback when the owner is on the hit point.
+	away := func(hit, fallback math3d.Vec3) math3d.Vec3 {
+		d := owner.Sub(hit)
+		if d.LenSq() < 1e-18 {
+			d = fallback
+		}
+		if b.distance == 0 || d.LenSq() < 1e-18 {
+			return hit
+		}
+		return hit.Add(d.Norm().Scale(float32(b.distance)))
+	}
+	switch b.mode {
+	case "nearest_vertex":
+		best, bestD := math3d.Vec3{}, math.Inf(1)
+		for _, v := range b.verts {
+			p := tm.TransformPoint(vec3From64(v))
+			if d := float64(p.Sub(owner).LenSq()); d < bestD {
+				best, bestD = p, d
+			}
+		}
+		return away(best, math3d.Vec3{}), math3d.Vec3{}, true
+	case "project":
+		// Cast along the project axis, and against it too with projectBoth, keeping the nearer hit; the distance then backs off along the cast towards the owner.
+		dir := b.projectAxis
+		if b.projectLocal {
+			dir = g[rc.bone].Rot.Norm().RotateVec3(dir)
+		}
+		maxT := b.projectLimit
+		if maxT == 0 {
+			maxT = math.Inf(1)
+		}
+		dirs := []math3d.Vec3{dir}
+		if b.projectBoth {
+			dirs = append(dirs, dir.Scale(-1))
+		}
+		bestT, bestDir := math.Inf(1), math3d.Vec3{}
+		var bestN [3]float64
+		for _, d := range dirs {
+			// inv carries o + t·d in model space to lp + t·inv(d), so t stays a model-space distance.
+			if t, n, hit := b.surface.Raycast(lp, vec3Of(inv.TransformDir(d)), maxT); hit && t < bestT {
+				bestT, bestDir, bestN = t, d, n
+			}
+		}
+		if math.IsInf(bestT, 1) {
+			return pos, normal, false
+		}
+		return owner.Add(bestDir.Scale(float32(bestT - b.distance))), toWorldNormal(bestN), true
+	}
+	hit, n, found := b.surface.Nearest(lp)
+	if !found {
+		return pos, normal, false
+	}
+	normal = toWorldNormal(n)
+	return away(tm.TransformPoint(vec3From64(hit)), normal), normal, true
 }
 
 // alignAimUp is the rotation taking the bone's aim axis onto dir and its up axis as close to worldUp as dir allows.
@@ -1383,14 +1462,15 @@ type pathTable struct {
 	cum     []float64
 }
 
+// newPathTable samples the Catmull-Rom path through pts pathSamplesPerSegment times per segment and accumulates the chord lengths between samples.
 func newPathTable(pts [][3]float64, closed bool) pathTable {
 	segs := len(pts) - 1
 	if closed {
 		segs = len(pts)
 	}
-	n := max(1, segs*pathSamplesPerSegment)
+	n := max(1, segs) * pathSamplesPerSegment
 	t := pathTable{pts: pts, closed: closed, samples: make([][3]float64, n+1), cum: make([]float64, n+1)}
-	for i := range n + 1 {
+	for i := range t.samples {
 		t.samples[i] = animbvh.EvalCatmullRom(pts, float64(i)/float64(n), closed)
 		if i > 0 {
 			t.cum[i] = t.cum[i-1] + animbvh.Vec3Len(animbvh.SubVec3(t.samples[i], t.samples[i-1]))
@@ -1433,83 +1513,4 @@ func (t pathTable) bounds() (lo, hi [3]float64) {
 		}
 	}
 	return lo, hi
-}
-
-// shrinkwrapWant moves the bone onto the target mesh, distance away from it, as Blender's shrinkwrap constraint.
-func shrinkwrapWant(rp *animclipedit.RigPose, g []math3d.Transform, rc resolvedConstraint, cur math3d.Transform) (math3d.Transform, bool) {
-	b := rc.blender
-	j := rc.bone
-	own := g[j]
-	mesh := g[rc.target].ToMat4()
-	inv, ok := g[rc.target].InverseMat4()
-	if !ok {
-		return cur, false
-	}
-	normalToWorld := func(n [3]float64) math3d.Vec3 {
-		v := inv.Transpose().TransformDir(vec3From64(n))
-		if v.LenSq() < 1e-20 {
-			return v
-		}
-		return v.Norm()
-	}
-	p := own.Pos
-	pl := vec3Of(inv.TransformPoint(p))
-	var hit, normal math3d.Vec3
-	switch b.mode {
-	case "nearest_surface":
-		q, n, ok := b.surface.Nearest(pl)
-		if !ok {
-			return cur, false
-		}
-		hit, normal = mesh.TransformPoint(vec3From64(q)), normalToWorld(n)
-	case "nearest_vertex":
-		best := math.Inf(1)
-		for _, v := range b.verts {
-			wv := mesh.TransformPoint(vec3From64(v))
-			if d := float64(wv.Sub(p).LenSq()); d < best {
-				best, hit = d, wv
-			}
-		}
-		normal = p.Sub(hit)
-	default:
-		dir := b.projectAxis
-		if b.projectLocal {
-			dir = own.Rot.Norm().RotateVec3(dir)
-		}
-		limit := math.Inf(1)
-		if b.projectLimit > 0 {
-			limit = b.projectLimit
-		}
-		best, found := math.Inf(1), false
-		for _, d := range []math3d.Vec3{dir, dir.Neg()} {
-			if t, n, ok := b.surface.Raycast(pl, vec3Of(inv.TransformDir(d)), limit); ok && t < best {
-				best, found, hit, normal = t, true, p.Add(d.Scale(float32(t))), normalToWorld(n)
-			}
-			if !b.projectBoth {
-				break
-			}
-		}
-		if !found {
-			return cur, false
-		}
-	}
-	away := p.Sub(hit)
-	if normal.Dot(away) < 0 {
-		normal = normal.Neg()
-	}
-	dist := float64(away.Len())
-	w := own
-	switch {
-	case dist > 1e-9:
-		w.Pos = hit.Add(away.Scale(float32(b.distance / dist)))
-	case normal.LenSq() > 1e-12:
-		w.Pos = hit.Add(normal.Norm().Scale(float32(b.distance)))
-	default:
-		w.Pos = hit
-	}
-	if b.alignNormal && normal.LenSq() > 1e-12 {
-		rot := own.Rot.Norm()
-		w.Rot = animcore.QuatFromTo(rot.RotateVec3(b.aim), normal).Mul(rot).Norm()
-	}
-	return toLocal(rp, g, j, w, cur), true
 }

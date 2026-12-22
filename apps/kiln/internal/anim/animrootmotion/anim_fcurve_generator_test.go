@@ -101,3 +101,18 @@ func TestParseFCurveModifierSharedErrors(t *testing.T) {
 		t.Fatalf("generator:c2=3 = %+v, %v; want coefficients [0 0 3]", m, err)
 	}
 }
+
+func TestFCurveModifierWeightMatchesBlender(t *testing.T) {
+	worst := 0.0
+	for i, c := range loadDriverFmodGolden(t).FmodWeight {
+		m := FCurveModifier{Kind: FCurveGenerator, Influence: c.Influence, Start: c.Start, End: c.End, BlendIn: c.BlendIn, BlendOut: c.BlendOut}
+		for _, f := range c.Frames {
+			got := m.afcvWeight(f[0])
+			worst = max(worst, math.Abs(got-f[1]))
+			if math.Abs(got-f[1]) > 1e-6 {
+				t.Errorf("case %d frame %g: weight %g, Blender gives %g", i, f[0], got, f[1])
+			}
+		}
+	}
+	t.Logf("max error %.3g", worst)
+}

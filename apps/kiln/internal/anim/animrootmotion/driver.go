@@ -724,30 +724,25 @@ func rotationChannel(q animcore.Quat64, mode string, axis int) float64 {
 	return QuatToEuler(q, eulerOrder(mode))[axis]
 }
 
-// swingTwist splits q into a swing and a twist about axis, as Blender's quat_split_swing_and_twist, returning the swing and the signed twist angle.
-func SwingTwist(q animcore.Quat64, axis int) (animcore.Quat64, float64) {
-	if q.W < 0 {
-		q = q.Neg()
+// SwingTwist splits q into a twist about the given local axis (0..2 for x..z), applied first, and the swing that follows it, q = swing·twist: the standard swing-twist decomposition, which projects q's vector part onto the axis to get the twist. twist is the twist angle in radians wrapped to [-π, π]; swing has no component along the axis and a non-negative w, and outside the degenerate half turn neither depends on the sign of q. This matches the Swing and Twist rotation modes of Blender's Transform Channel driver variables, observed through bpy.
+func SwingTwist(q animcore.Quat64, axis int) (swing animcore.Quat64, twist float64) {
+	c := [3]float64{q.X, q.Y, q.Z}[axis]
+	n := math.Hypot(q.W, c)
+	if n < 1e-12 {
+		// q is a half turn about an axis perpendicular to the twist axis: all swing, no twist.
+		return q, 0
 	}
-	t := [3]float64{q.X, q.Y, q.Z}[axis]
-	r := math.Hypot(q.W, t)
-	var tw animcore.Quat64
-	angle := math.Pi
-	if r < 1e-9 {
-		tw = AxisQuat(axis, math.Pi)
-	} else {
-		tw = animcore.Quat64{W: q.W / r}
-		switch axis {
-		case 0:
-			tw.X = t / r
-		case 1:
-			tw.Y = t / r
-		default:
-			tw.Z = t / r
-		}
-		angle = 2 * math.Atan2(t, q.W)
+	tw := AxisQuat(axis, 0)
+	tw.W = q.W / n
+	switch axis {
+	case 0:
+		tw.X = c / n
+	case 1:
+		tw.Y = c / n
+	default:
+		tw.Z = c / n
 	}
-	return QuatMul64(q, QuatConj64(tw)), angle
+	return QuatMul64(q, QuatConj64(tw)), math.Remainder(2*math.Atan2(c, q.W), 2*math.Pi)
 }
 
 func QuatMul64(a, b animcore.Quat64) animcore.Quat64 {
