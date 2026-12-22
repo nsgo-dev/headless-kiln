@@ -54,6 +54,7 @@ func DefineSculpt(a *App, fs *flag.FlagSet) func(args []string) error {
 		aoRadius      float64
 		aoStrength    float64
 		asJSON        bool
+		device        string
 		pose          string
 		previewShape  string
 		vars          clicore.ModelVars
@@ -84,6 +85,7 @@ func DefineSculpt(a *App, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&aoRadius, "ao-radius", 0, "override SDF ambient-occlusion marching radius in `metres` (0 uses the file's aoRadius or an automatic radius from the sculpt's size)")
 	fs.Float64Var(&aoStrength, "ao-strength", def.AOStrength, "override glTF occlusionTexture `strength` in [0, 1] (-1 uses the file's aoStrength or 1)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	fs.StringVar(&device, "device", rendercore.DeviceCPU, "`device` that samples the field and places the mesh's vertices: cpu (bit-exact per GOARCH, so the model is the same on every machine), gpu (compute shaders on the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; many times faster on large sculpts, and its vertices match the cpu's within float32 rounding; primitives it cannot evaluate, such as panels, custom sdf and deforms, stay on the cpu; fails where there is none) or auto (gpu when there is one, else cpu, recorded as deviceFallback)")
 	return func(args []string) error {
 		if len(args) != 1 {
 			return clicore.Usagef("sculpt takes one *.sculpt.yaml file, got %d arguments", len(args))
@@ -94,6 +96,10 @@ func DefineSculpt(a *App, fs *flag.FlagSet) func(args []string) error {
 			ColorTexture: colorTexture, NormalMap: normalMap, AOMap: aoMap, ORMMap: ormMap,
 			AORadius: aoRadius, AOStrength: aoStrength, Pose: pose, PreviewShape: previewShape,
 			Vars: vars.SceneVars(),
+		}
+		var err error
+		if opts.Device, err = clicore.ParseDeviceFlag(device); err != nil {
+			return err
 		}
 		if err := opts.Validate(); err != nil {
 			if ue, ok := errors.AsType[*authorcore.UsageError](err); ok {

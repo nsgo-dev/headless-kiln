@@ -8,6 +8,8 @@ import (
 
 type SculptResult struct {
 	JSONResult
+	// DeviceDoc is where the field was meshed (-device).
+	DeviceDoc
 	Input string `json:"input"`
 	// Params and Seed are the file's params and seed the mesh was built with, after -param and -seed.
 	Params map[string]float64 `json:"params,omitempty"`

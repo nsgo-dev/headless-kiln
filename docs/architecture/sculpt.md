@@ -20,6 +20,9 @@
   - They extract in parallel with the main surface but are budgeted in serial order, so meshes and errors match a serial run.
 - A `blend` shell's fold is the fused sculpt's, cut to where its group's field is within the group's `k`, so it carries the fused fillet and meets the main solid tangentially where the fillet ends.
 - Every vertex keeps its surface tag so painting, baking and skinning query the matching field.
+- `-device gpu|auto` hands each field a `SculptGPU` (`sculpt_gpu.go`): one compute shader samples the requested corners of 8³ pages in float32, another runs a cell's two Newton steps and gradient normal, and the CPU still sweeps bricks, builds the topology and places the vertices of sharp cells by QEF.
+  - The shaders fold every primitive kind, group, mirror, clip, `gather` and crescent tube; a brick whose kept primitives include a panel, custom `sdf`, `pairs` blend or detail layer, or a field with a deform, samples on the CPU, which stays the bit-exact `-device cpu` reference.
+  - `sculpt_gpu_test.go` holds the GPU's corners within 1e-3 voxel and its vertices within 0.01 voxel of the CPU's; it skips without a GPU.
 - Pruning needs every distance to change by at most 1 per metre, so primitives that warp space keep that bound:
   - A `gather` and a crescent tube's bend scale their distance by their worst slope and widen their bounds by their reach; `k`, `colorBlend` and skin bands against them therefore act on the scaled distance.
   - A wrapped `panel` can overstate its distance, so pruning bounds it below by its box and the shell its meridian sweeps; snapping onto one is approximate.
