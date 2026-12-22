@@ -38,7 +38,7 @@ kiln texture [flags] [file.texture.yaml] [model-file]
 | `-mtlx-shader shader` | `openpbr` | MaterialX surface shader of -mtlx: openpbr or standard\_surface |
 | `-name name` |  | base output name for map files and material (default preset name or model stem) |
 | `-normal file` |  | optional input baked tangent-space normal PNG file (blended via RNM) |
-| `-o dir` |  | output dir for PNG maps + \*.material.yaml (default out/\<name>), or output .glb \`file\` when a model input is given |
+| `-o dir` |  | output dir for PNG maps + \*.material.yaml (default out/\<name>), or output .glb file when a model input is given |
 | `-palette file` |  | fail on any colour the \*.texture.yaml, its strips' files or -color, -wear-color and -grime-color give that is not in this .hex file, in place of the texture file's palette key |
 | `-preset preset` | `brushed-metal` | procedural surface preset used without a \*.texture.yaml: brushed-metal, painted-metal, leather, wood, fabric, stone, brick, tiles, planks, cobblestone, metal-plate, stylized-flat, stylized-toon |
 | `-preview file` |  | optional studio PBR preview PNG file |
@@ -344,7 +344,7 @@ kiln textransform [flags] <input-image>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output PNG or JPEG file (required) |
 | `-offset dx,dy` |  | toroidal offset roll dx,dy in pixels (negative allowed) |
-| `-pad l,t,r,b` |  | canvas padding l,t,r,b or uniform \`N\` in pixels (>= 0) |
+| `-pad l,t,r,b` |  | canvas padding l,t,r,b or uniform N in pixels (>= 0) |
 | `-pad-mode mode` | `transparent` | pad fill mode (transparent, clamp, #RRGGBB or #RRGGBBAA) |
 | `-rotate degrees` |  | clockwise rotation degrees (0, 90, 180 or 270) |
 | `-tile NxM` | `1x1` | tile repeat NxM (each 1..16) |
@@ -547,7 +547,7 @@ kiln texgradient [flags]
 | `-repeat mode` | `clamp` | coordinate wrap mode (clamp, repeat, pingpong) |
 | `-scale scale` | `1` | gradient coordinate scale (0.001..1000) |
 | `-size pixels` | `512` | square texture pixels (1..4096) when -width or -height is unset |
-| `-stops #RRGGBB` | `#000000,#ffffff` | comma-separated #RRGGBB, \`#RRGGBBAA\`, or \`pos:#RRGGBB\` color ramp stops |
+| `-stops stops` | `#000000,#ffffff` | comma-separated #RRGGBB, #RRGGBBAA, or pos:#RRGGBB color ramp stops |
 | `-type type` | `linear` | gradient type (linear, quadratic, easing, diagonal, spherical, quadratic-sphere, radial, diamond) |
 | `-width width` |  | output texture width in pixels (1..4096; defaults to -size) |
 
@@ -782,9 +782,9 @@ kiln texemboss [flags] <input-image>
 | `-blend mode` | `replace` | relief blend mode: replace (shaded relief), overlay (albedo relief pop), or multiply |
 | `-elevation degrees` | `45` | directional light elevation in degrees (5..89) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-light-color #RRGGBB` | `#ffffff` | highlight tint #RRGGBB or \`#RGB\` hex color |
+| `-light-color #RRGGBB` | `#ffffff` | highlight tint #RRGGBB or #RGB hex color |
 | `-o file` |  | output 8-bit RGBA PNG file (required) |
-| `-shadow-color #RRGGBB` | `#000000` | shadow tint #RRGGBB or \`#RGB\` hex color |
+| `-shadow-color #RRGGBB` | `#000000` | shadow tint #RRGGBB or #RGB hex color |
 | `-specular intensity` |  | Blinn-Phong specular highlight intensity (0..1) |
 | `-strength strength` | `2` | relief normal gradient strength multiplier (>0) |
 | `-tile` | `true` | enable periodic toroidal wrapping for seamless tileable textures |
@@ -869,14 +869,14 @@ kiln texgrid [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-bg #RRGGBB` |  | background #RRGGBB or \`#RRGGBBAA\` hex color (defaults to mode palette, or transparent with -transparent) |
+| `-bg #RRGGBB` |  | background #RRGGBB or #RRGGBBAA hex color (defaults to mode palette, or transparent with -transparent) |
 | `-cells count` | `8` | major cell or polar ring count (1..128) |
 | `-glow radius` |  | soft outer glow halo radius in pixels around major lines (0..16) |
 | `-height height` | `512` | output texture height in pixels (16..4096) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-line-width pixels` | `2` | major line thickness in pixels (0.25..64) |
-| `-major #RRGGBB` |  | major line #RRGGBB or \`#RRGGBBAA\` hex color (defaults to mode palette) |
-| `-minor #RRGGBB` |  | minor line #RRGGBB or \`#RRGGBBAA\` hex color (defaults to mode palette) |
+| `-major #RRGGBB` |  | major line #RRGGBB or #RRGGBBAA hex color (defaults to mode palette) |
+| `-minor #RRGGBB` |  | minor line #RRGGBB or #RRGGBBAA hex color (defaults to mode palette) |
 | `-minor-width pixels` | `1` | minor line thickness in pixels (0..32; 0 hides minor lines) |
 | `-mode mode` | `cartesian` | pattern mode (cartesian, blueprint, polar, isometric, reticle) |
 | `-o file` |  | output grid texture PNG file (required) |
@@ -1289,8 +1289,8 @@ kiln texstripes [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-color-a #RRGGBB` |  | primary stripe #RRGGBB or \`#RRGGBBAA\` hex color override |
-| `-color-b #RRGGBB` |  | background stripe #RRGGBB or \`#RRGGBBAA\` hex color override (ignored with -transparent) |
+| `-color-a #RRGGBB` |  | primary stripe #RRGGBB or #RRGGBBAA hex color override |
+| `-color-b #RRGGBB` |  | background stripe #RRGGBB or #RRGGBBAA hex color override (ignored with -transparent) |
 | `-duty fraction` | `0.5` | primary stripe width fraction (0.05..0.95) |
 | `-height height` | `512` | output texture height in pixels (16..4096) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -1429,9 +1429,9 @@ kiln texdots [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-bg #RRGGBB` | `#1E293B` | background #RRGGBB or \`#RRGGBBAA\` hex color (ignored with -transparent) |
+| `-bg #RRGGBB` | `#1E293B` | background #RRGGBB or #RRGGBBAA hex color (ignored with -transparent) |
 | `-cols columns` | `12` | dot grid columns across the tile (2..128) |
-| `-dot-color #RRGGBB` | `#F8FAFC` | dot foreground #RRGGBB or \`#RRGGBBAA\` hex color |
+| `-dot-color #RRGGBB` | `#F8FAFC` | dot foreground #RRGGBB or #RRGGBBAA hex color |
 | `-height height` | `512` | output texture height in pixels (16..4096) |
 | `-heightmap` |  | output a grayscale height/bump map (raised dots bright, background dark) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -2635,7 +2635,7 @@ kiln texpremul [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-bg-color #RRGGBB` | `#000000` | matte background #RRGGBB color for flatten mode |
-| `-bleed iterations` |  | anti-halo RGB dilation iterations into alpha==0 pixels (>=0; defaults to 8 in bleed mode) |
+| `-bleed iterations` |  | bleed and unpremultiply modes: anti-halo RGB dilation iterations into alpha==0 pixels (>=0; defaults to 8 in bleed mode) |
 | `-in file` |  | input PNG or JPEG file (required) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-linear` |  | perform premultiply, unpremultiply, and flatten in linear light (sRGB \<-> linear) |
@@ -3094,14 +3094,14 @@ kiln texspritetint [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-alpha-scale multiplier` | `1` | output alpha multiplier in \`\[0..1\]\` for ghost/fading variants |
+| `-alpha-scale multiplier` | `1` | output alpha multiplier in \[0..1\] for ghost/fading variants |
 | `-blend mode` | `tint` | blend mode: tint, flash, multiply, screen, or silhouette |
 | `-color color` | `#ffffff` | RGB hex color (#RRGGBB); overrides preset color when passed |
 | `-in file` |  | input transparent PNG file (required) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-out file` |  | output PNG file (required) |
 | `-preset preset` | `custom` | status-effect preset: custom, hit-flash, poison, frozen, burn, petrified, ghost, gold, shadow, or silhouette |
-| `-strength strength` | `0.75` | effect blend strength in \`\[0..1\]\` |
+| `-strength strength` | `0.75` | effect blend strength in \[0..1\] |
 
 ## kiln texcolorize
 
@@ -3393,16 +3393,16 @@ kiln texminimap [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-contours bands` | `10` | number of topographic contour bands in \`\[0..64\]\` (\`0\` disables) |
-| `-grid divisions` |  | tactical map grid divisions in \`\[0..32\]\` (\`0\` disables) |
+| `-contours bands` | `10` | number of topographic contour bands in \[0..64\] (0 disables) |
+| `-grid divisions` |  | tactical map grid divisions in \[0..32\] (0 disables) |
 | `-height-scale scale` | `16` | relief gradient height scale (> 0) |
-| `-hillshade strength` | `0.55` | directional sun relief shading strength in \`\[0..1\]\` |
+| `-hillshade strength` | `0.55` | directional sun relief shading strength in \[0..1\] |
 | `-in file` |  | input grayscale heightmap PNG/JPEG file (required) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-out file` |  | output 8-bit opaque RGBA PNG minimap file (required) |
 | `-style style` | `topo` | cartography style (topo, parchment, tactical or satellite) |
-| `-sun-azimuth azimuth` | `315` | sun light azimuth in degrees (\`315\` = NW) |
-| `-water-level threshold` | `0.25` | sea-level elevation threshold in \`\[0..1\]\` |
+| `-sun-azimuth azimuth` | `315` | sun light azimuth in degrees (315 = NW) |
+| `-water-level threshold` | `0.25` | sea-level elevation threshold in \[0..1\] |
 
 ## kiln texbrickwall
 
@@ -3959,8 +3959,8 @@ kiln texhologram [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-accent-color #RRGGBB` | `#FF3DF0` | secondary highlight and glitch #RRGGBB hex RGB \`color\` |
-| `-color #RRGGBB` | `#00E5FF` | primary hologram #RRGGBB hex RGB \`color\` |
+| `-accent-color #RRGGBB` | `#FF3DF0` | secondary highlight and glitch #RRGGBB hex RGB color |
+| `-color #RRGGBB` | `#00E5FF` | primary hologram #RRGGBB hex RGB color |
 | `-density density` | `1` | line, cell, or column density multiplier (0.2..2.5) |
 | `-glitch intensity` | `0.2` | horizontal scanline tear and chromatic aberration intensity (0..1) |
 | `-height height` | `512` | output texture height in pixels (16..4096) |
@@ -4746,7 +4746,7 @@ kiln texscifi [flags]
 | `-bevel width` | `0.035` | panel seam bevel width (0.002..0.25) |
 | `-emissive` | `true` | generate emissive status strips, conduits, and indicator accents |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out directory` |  | output directory (writes albedo/normal/roughness/metallic/height/ao/emissive PNGs) or \`.png\` file prefix (required) |
+| `-out directory` |  | output directory (writes albedo/normal/roughness/metallic/height/ao/emissive PNGs) or .png file prefix (required) |
 | `-panels density` | `4` | base panel grid subdivision density (1..32) |
 | `-preset preset` | `hull` | sci-fi paneling material preset (hull, corridor, bulkhead, deck, cyber, weathered) |
 | `-seed seed` | `1` | deterministic integer seed for panel layout, greebles, and surface wear |
@@ -4868,7 +4868,7 @@ kiln texcorrugated [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-color #RRGGBB` |  | optional base paint or metal tint #RRGGBB hex \`color\` override |
+| `-color #RRGGBB` |  | optional base paint or metal tint #RRGGBB hex color override |
 | `-depth depth` | `1` | corrugation profile relief depth (0.1..2) |
 | `-height height` |  | optional output texture height in pixels (16..4096; 0 uses -size) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -4917,7 +4917,7 @@ kiln texherringbone [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out directory` |  | output directory (writes albedo/normal/roughness/ao/height PNGs) or \`.png\` file prefix (required) |
+| `-out directory` |  | output directory (writes albedo/normal/roughness/ao/height PNGs) or .png file prefix (required) |
 | `-repeat repeats` | `4` | herringbone pattern repeats across the tile (1..32) |
 | `-seed seed` | `1` | deterministic integer seed for per-piece variation and surface wear |
 | `-size pixels` | `512` | square texture resolution in pixels (32..4096) |
@@ -4993,12 +4993,12 @@ kiln texmacrame [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out directory` |  | output directory or file \`prefix\` for PBR PNG maps (required) |
+| `-out directory` |  | output directory or file prefix for PBR PNG maps (required) |
 | `-repeat repeats` | `4` | lattice or column pattern repeats per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for twist, fiber, and wear variation |
 | `-size resolution` | `512` | square texture resolution in pixels (32..4096) |
 | `-style style` | `diamond` | knotted-cord pattern style (diamond, cargo, braid) |
-| `-tint #RRGGBB` |  | optional cord #RRGGBB hex color or named \`tint\` (natural, ecru, hemp, terracotta, indigo, olive, charcoal) |
+| `-tint #RRGGBB` |  | optional cord #RRGGBB hex color or named tint (natural, ecru, hemp, terracotta, indigo, olive, charcoal) |
 | `-wear intensity` | `0.25` | fiber fraying, fuzz, and weathering intensity (0..1) |
 
 ## kiln texcircuitboard
@@ -5169,7 +5169,7 @@ kiln texburlap [flags]
 | `-seed seed` | `42` | deterministic integer seed for yarn slub, twist, stray fibers, and patina |
 | `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
 | `-style style` | `sack` | coarse burlap fabric style (sack, sandbag, striped) |
-| `-tint #RGB` |  | optional #RGB or \`#RRGGBB\` hex color tint blended onto the fabric albedo |
+| `-tint #RGB` |  | optional #RGB or #RRGGBB hex color tint blended onto the fabric albedo |
 | `-wear wear` | `0.35` | fraying, stray fiber fuzz, dust, and age-stain wear (0..1) |
 
 ## kiln texlouver
@@ -5492,7 +5492,7 @@ kiln texmossyrock [flags]
 | `-seed seed` | `42` | deterministic integer seed |
 | `-size resolution` | `512` | square texture resolution in pixels (16..2048) |
 | `-style style` | `forest` | mossy rock surface style (forest, creek, ruin) |
-| `-tint #RGB` |  | optional #RGB or \`#RRGGBB\` hex color tint blended onto albedo |
+| `-tint #RGB` |  | optional #RGB or #RRGGBB hex color tint blended onto albedo |
 | `-wear wear` | `0.35` | weathering, moss spread, and erosion wear factor (0..1; uses style default when omitted) |
 
 ## kiln texsnowtrack
@@ -5530,7 +5530,7 @@ kiln texpinebark [flags]
 | `-seed seed` | `42` | deterministic integer seed for bark plates and fissures |
 | `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
 | `-style style` | `ponderosa` | conifer bark style (ponderosa, redwood, charred) |
-| `-tint #RGB` |  | optional #RGB or \`#RRGGBB\` hex tint applied to bark albedo |
+| `-tint #RGB` |  | optional #RGB or #RRGGBB hex tint applied to bark albedo |
 | `-wear wear` | `0.3` | bark weathering, flaking, moss, or ash wear factor (0..1) |
 
 ## kiln texrustplate
@@ -5601,12 +5601,12 @@ kiln texforestfloor [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out directory` |  | output directory, prefix, or \`.png\` path for seamless 5-map PBR PNGs (albedo, normal, roughness, ao, height) (required) |
+| `-out directory` |  | output directory, prefix, or .png path for seamless 5-map PBR PNGs (albedo, normal, roughness, ao, height) (required) |
 | `-repeat repeat` | `4` | base pattern tiling repeat density (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for organic scatter and noise |
 | `-size size` | `512` | square texture size in pixels (32..4096) |
 | `-style style` | `autumn` | woodland terrain style (autumn, needles, humus) |
-| `-tint #RRGGBB` |  | optional #RRGGBB hex albedo color \`tint\` |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex albedo color tint |
 | `-wear intensity` | `0.35` | decay, moisture, and weathering intensity (0..1) |
 
 ## kiln texcrackedmud
@@ -5739,7 +5739,7 @@ kiln texdryearth [flags]
 | `-seed seed` | `42` | deterministic integer seed for terrain micro-detail and stone scatter |
 | `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
 | `-style style` | `steppe` | dry earth terrain style (steppe, trail, hardpan) |
-| `-tint #RRGGBB` |  | optional base soil #RRGGBB hex \`tint\` override |
+| `-tint #RRGGBB` |  | optional base soil #RRGGBB hex tint override |
 | `-wear intensity` | `0.45` | fracture, erosion, and weathering intensity (0..1) |
 
 ## kiln texredclay
@@ -5758,7 +5758,7 @@ kiln texredclay [flags]
 | `-seed seed` | `42` | deterministic integer seed for mineral, crack, and pebble variation |
 | `-size size` | `512` | square texture size in pixels (16..4096) |
 | `-style style` | `laterite` | red clay terrain style (laterite, terracotta, canyon) |
-| `-tint #RRGGBB` |  | optional base clay #RRGGBB hex color \`tint\` override |
+| `-tint #RRGGBB` |  | optional base clay #RRGGBB hex color tint override |
 | `-wear wear` | `0.35` | weathering, desiccation cracking, and dust wear (0..1) |
 
 ## kiln texhexmesh
@@ -5777,7 +5777,7 @@ kiln texhexmesh [flags]
 | `-seed seed` | `42` | deterministic integer seed for grain, wear, and cell variation |
 | `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
 | `-style style` | `grating` | hexagonal mesh style (grating, honeycomb, scifi) |
-| `-tint #RRGGBB` |  | optional #RRGGBB hex color \`tint\` override |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex color tint override |
 | `-wear intensity` | `0.35` | surface wear, scratches, and edge abrasion intensity (0..1) |
 
 ## kiln texbarbedwire
@@ -5796,7 +5796,7 @@ kiln texbarbedwire [flags]
 | `-seed seed` | `1` | deterministic integer seed for weathering and variation |
 | `-size size` | `512` | square texture size in pixels (16..4096) |
 | `-style style` | `twisted` | barbed wire style (twisted, razor, rusted) |
-| `-tint #RRGGBB` |  | optional #RRGGBB hex \`color\` override for wire tint |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex color override for wire tint |
 | `-wear wear` | `0.35` | corrosion, grime, and scratch wear intensity (0..1) |
 
 ## kiln texcobblewet
@@ -5815,7 +5815,7 @@ kiln texcobblewet [flags]
 | `-seed seed` | `42` | deterministic integer seed for stone layout, puddles, and moss |
 | `-size size` | `512` | square output texture size in pixels (16..4096) |
 | `-style style` | `rain` | wet cobblestone surface style (rain, puddle, mossy) |
-| `-tint #RRGGBB` |  | optional base stone #RRGGBB hex color \`override\` |
+| `-tint #RRGGBB` |  | optional base stone #RRGGBB hex color override |
 | `-wear factor` | `0.35` | surface wear, puddle pooling, and moss encroachment factor (0..1) |
 
 ## kiln texslateroof
@@ -5834,7 +5834,7 @@ kiln texslateroof [flags]
 | `-seed seed` | `42` | deterministic integer seed for tile variation and weathering |
 | `-size size` | `512` | square output texture size in pixels (16..4096) |
 | `-style style` | `rectangular` | slate roof shingle style (rectangular, scalloped, mossy) |
-| `-tint #RRGGBB` |  | optional slate base tint #RRGGBB hex \`color\` override |
+| `-tint #RRGGBB` |  | optional slate base tint #RRGGBB hex color override |
 | `-wear wear` | `0.35` | weathering, chipping, and moss/lichen wear intensity (0..1) |
 
 ## kiln texterrazzotile
@@ -5872,7 +5872,7 @@ kiln texmudcrack [flags]
 | `-seed seed` | `42` | deterministic integer seed for polygon layout and surface detail |
 | `-size size` | `512` | square output texture size in pixels (16..4096) |
 | `-style style` | `baked` | mud-crack material style (baked, saltflat, damp) |
-| `-tint #RRGGBB` |  | optional #RRGGBB hex color \`tint\` override |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex color tint override |
 | `-wear wear` | `0.35` | desiccation, dust, erosion, and sub-crack wear intensity (0..1) |
 
 ## kiln texsanddunes
@@ -5891,7 +5891,7 @@ kiln texsanddunes [flags]
 | `-seed seed` | `42` | deterministic integer seed for ripples, grains, and weathering |
 | `-size size` | `512` | square texture size in pixels (16..4096) |
 | `-style style` | `sahara` | sand dune style (sahara, shore, mars) |
-| `-tint #RRGGBB` |  | optional base sand #RRGGBB hex \`color\` override |
+| `-tint #RRGGBB` |  | optional base sand #RRGGBB hex color override |
 | `-wear intensity` | `0.35` | wind scour, trough sediment, shell, or gravel intensity (0..1) |
 
 ## kiln texicecrack
@@ -5910,7 +5910,7 @@ kiln texicecrack [flags]
 | `-seed seed` | `1` | deterministic integer seed for fracture and crystal variation |
 | `-size size` | `512` | square texture size in pixels (16..4096) |
 | `-style style` | `glacier` | cracked ice style (glacier, lake, frosted) |
-| `-tint #RRGGBB` |  | optional #RRGGBB hex ice tint \`color\` override |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex ice tint color override |
 | `-wear intensity` | `0.35` | fracture weathering, frost, and scratch intensity (0..1) |
 
 ## kiln texlavaflow
@@ -5929,7 +5929,7 @@ kiln texlavaflow [flags]
 | `-seed seed` | `42` | deterministic integer seed for fractures, flow warps, and ash |
 | `-size size` | `512` | square texture size in pixels (16..4096) |
 | `-style style` | `magma` | volcanic lava flow style (magma, pahoehoe, obsidian) |
-| `-tint #RRGGBB` |  | optional #RRGGBB hex color \`tint\` override |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex color tint override |
 | `-wear wear` | `0.35` | volcanic ash, cooling crust, and pumice dust wear (0..1) |
 
 ## kiln texmossrock
@@ -5948,7 +5948,7 @@ kiln texmossrock [flags]
 | `-seed seed` | `42` | deterministic integer seed for rock fracture and organic growth |
 | `-size size` | `512` | square texture size in pixels (16..4096) |
 | `-style style` | `forest` | mossy rock material style (forest, lichen, stream) |
-| `-tint #RRGGBB` |  | optional rock base #RRGGBB hex \`color\` tint override |
+| `-tint #RRGGBB` |  | optional rock base #RRGGBB hex color tint override |
 | `-wear intensity` | `0.45` | moss, lichen, and weathering intensity (0..1) |
 
 ## kiln texsnowdrift
@@ -5986,7 +5986,7 @@ kiln texparquetwood [flags]
 | `-seed seed` | `42` | deterministic integer seed for wood grain and board variation |
 | `-size size` | `512` | square texture size in pixels (16..4096) |
 | `-style style` | `herringbone` | parquet wood flooring style (herringbone, chevron, versailles) |
-| `-tint #RRGGBB` |  | optional wood stain #RRGGBB hex \`color\` override |
+| `-tint #RRGGBB` |  | optional wood stain #RRGGBB hex color override |
 | `-wear intensity` | `0.25` | varnish scuff, patina, and joint wear intensity (0..1) |
 
 ## kiln texashground
@@ -6024,7 +6024,7 @@ kiln texcorrugatedrust [flags]
 | `-seed seed` | `1` | deterministic integer seed for corrosion, spangle, and weathering |
 | `-size pixels` | `512` | square texture resolution in pixels (32..4096) |
 | `-style style` | `rust` | corrugated weathered metal style (rust, shanty, barn) |
-| `-tint #RRGGBB` |  | optional base metal or paint #RRGGBB hex \`color\` override |
+| `-tint #RRGGBB` |  | optional base metal or paint #RRGGBB hex color override |
 | `-wear intensity` | `0.55` | corrosion, flaking, oxidation, and denting intensity (0..1) |
 
 ## kiln texcinderblock
@@ -6043,7 +6043,7 @@ kiln texcinderblock [flags]
 | `-seed seed` | `1` | deterministic integer seed for block, pore, and stain variation |
 | `-size pixels` | `512` | square texture resolution in pixels (16..4096) |
 | `-style style` | `raw` | cinderblock wall style (raw, painted, weathered) |
-| `-tint #RRGGBB` |  | optional base concrete or paint #RRGGBB hex \`color\` override |
+| `-tint #RRGGBB` |  | optional base concrete or paint #RRGGBB hex color override |
 | `-wear intensity` | `0.35` | weathering, scuffing, chipping, and grime intensity (0..1) |
 
 ## kiln textatamiweave
@@ -6100,7 +6100,7 @@ kiln texscalesarmor [flags]
 | `-seed seed` | `42` | deterministic integer seed for forging, scratches, and patina |
 | `-size size` | `512` | square texture size in pixels (16..4096) |
 | `-style style` | `steel` | scale armor style (steel, dragon, bronze) |
-| `-tint #RRGGBB` |  | optional #RRGGBB hex base metal or lacquer \`tint\` override |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex base metal or lacquer tint override |
 | `-wear intensity` | `0.35` | surface wear, scratches, polish, and patina intensity (0..1) |
 
 ## kiln texcanvasfabric
@@ -6157,7 +6157,7 @@ kiln texbarkpine [flags]
 | `-seed seed` | `1` | deterministic integer seed for bark plates, grain, and weathering |
 | `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
 | `-style style` | `ponderosa` | conifer bark style (ponderosa, redwood, mossy) |
-| `-tint #RRGGBB` |  | optional base bark #RRGGBB hex color \`tint\` override |
+| `-tint #RRGGBB` |  | optional base bark #RRGGBB hex color tint override |
 | `-wear intensity` | `0.35` | bark flaking, weathering, or moss intensity (0..1) |
 
 ## kiln texbarkbirch
@@ -6233,7 +6233,7 @@ kiln texgranitepolish [flags]
 | `-seed seed` | `42` | deterministic integer seed for crystal grain and mineralization |
 | `-size size` | `512` | square texture size in pixels (16..4096) |
 | `-style style` | `grey` | polished granite style (grey, rose, labradorite) |
-| `-tint #RRGGBB` |  | optional base stone #RRGGBB hex \`color\` override |
+| `-tint #RRGGBB` |  | optional base stone #RRGGBB hex color override |
 | `-wear intensity` | `0.15` | surface polish wear, micro-scratches, and pitting intensity (0..1) |
 
 ## kiln texmarblevein
@@ -6271,7 +6271,7 @@ kiln texbasaltcolumn [flags]
 | `-seed seed` | `42` | deterministic integer seed for column layout, stepping, and surface detail |
 | `-size size` | `512` | square output texture size in pixels (16..4096) |
 | `-style style` | `causeway` | basalt column style (causeway, coastal, rift) |
-| `-tint #RRGGBB` |  | optional #RRGGBB hex base basalt \`color\` override |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex base basalt color override |
 | `-wear intensity` | `0.35` | weathering, edge chipping, and surface wear intensity (0..1) |
 
 ## kiln texcarpetpersian
@@ -6309,7 +6309,7 @@ kiln texcrystalvein [flags]
 | `-seed seed` | `1` | deterministic integer seed for fractures, veins, and crystal facets |
 | `-size pixels` | `512` | square texture resolution in pixels (16..4096) |
 | `-style style` | `amethyst` | crystal ore vein style (amethyst, mana, emerald) |
-| `-tint #RRGGBB` |  | optional crystal #RRGGBB hex \`color\` override |
+| `-tint #RRGGBB` |  | optional crystal #RRGGBB hex color override |
 | `-wear wear` | `0.35` | cavern dust, crystal chipping, and rock erosion wear (0..1) |
 
 ## kiln texfabricvelvet
@@ -6366,7 +6366,7 @@ kiln texceramicmosaic [flags]
 | `-seed seed` | `1` | deterministic integer seed for tile variation and weathering |
 | `-size size` | `512` | square texture size in pixels (16..4096) |
 | `-style style` | `zellige` | ceramic or tesserae mosaic style (zellige, roman, pool) |
-| `-tint #RRGGBB` |  | optional #RRGGBB hex color \`tint\` override for mosaic glaze or stone |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex color tint override for mosaic glaze or stone |
 | `-wear wear` | `0.25` | aging, crazing, chipping, and grime wear (0..1) |
 
 ## kiln texplastercrack
@@ -6385,7 +6385,7 @@ kiln texplastercrack [flags]
 | `-seed seed` | `1` | deterministic integer seed for cracks, spalling, wood grain, and stains |
 | `-size size` | `512` | square texture size in pixels (16..4096) |
 | `-style style` | `aged` | plaster degradation style (aged, lath, damp) |
-| `-tint #RRGGBB` |  | optional base plaster #RRGGBB hex \`color\` override |
+| `-tint #RRGGBB` |  | optional base plaster #RRGGBB hex color override |
 | `-wear intensity` | `0.45` | cracking, spalling, lath exposure, and mold/damp intensity (0..1) |
 
 ## kiln texdenimtwill
@@ -6499,7 +6499,7 @@ kiln texpaintchip [flags]
 | `-seed seed` | `42` | deterministic integer seed for flake pattern, grain, and corrosion |
 | `-size pixels` | `512` | square texture resolution pixels (16..4096) |
 | `-style style` | `industrial` | chipped paint surface style (industrial, wood, military) |
-| `-tint #RRGGBB` |  | optional #RRGGBB hex \`color\` override for the top paint coat |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex color override for the top paint coat |
 | `-wear intensity` | `0.45` | peeling, chipping, and weathering intensity (0..1) |
 
 ## kiln texgoldleaf
@@ -6518,7 +6518,7 @@ kiln texgoldleaf [flags]
 | `-seed seed` | `42` | deterministic integer seed for leaf variation, hammer dimples, and craquelure |
 | `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
 | `-style style` | `baroque` | gold-leaf gilding style (baroque, hammered, antique) |
-| `-tint #RRGGBB` |  | optional hex #RRGGBB \`color\` tint override for the gold foil |
+| `-tint #RRGGBB` |  | optional hex #RRGGBB color tint override for the gold foil |
 | `-wear intensity` | `0.3` | rubbing, tarnish, and bole exposure intensity (0..1) |
 
 ## kiln texconcreteform
@@ -6556,7 +6556,7 @@ kiln texanodized [flags]
 | `-seed seed` | `42` | deterministic integer seed for grain, scratches, and heat-tint variation |
 | `-size pixels` | `512` | square texture resolution in pixels (16..4096) |
 | `-style style` | `gunmetal` | anodized metal style (gunmetal, titanium, cobalt) |
-| `-tint #RRGGBB` |  | optional #RRGGBB hex \`color\` override for the anodized alloy dye |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex color override for the anodized alloy dye |
 | `-wear wear` | `0.35` | edge abrasion and micro-scratch wear intensity (0..1) |
 
 ## kiln texsilverplate
@@ -6575,7 +6575,7 @@ kiln texsilverplate [flags]
 | `-seed seed` | `42` | deterministic integer seed for surface variation |
 | `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
 | `-style style` | `sterling` | silver plate style (sterling, engraved, tarnished) |
-| `-tint #RRGGBB` |  | optional #RRGGBB or \`#RGB\` hex color override for the silver alloy |
+| `-tint #RRGGBB` |  | optional #RRGGBB or #RGB hex color override for the silver alloy |
 | `-wear wear` | `0.25` | surface handling smudge, patina, and scratch wear (0..1) |
 
 ## kiln texgraffitiwall
@@ -6613,7 +6613,7 @@ kiln texastroturf [flags]
 | `-seed seed` | `42` | deterministic integer seed for blade, infill, and wear variation |
 | `-size size` | `512` | square texture size in pixels (16..4096) |
 | `-style style` | `stadium` | synthetic turf style (stadium, golf, backyard) |
-| `-tint #RRGGBB` |  | optional #RRGGBB hex grass color \`tint\` override |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex grass color tint override |
 | `-wear wear` | `0.25` | surface foot-traffic and scuff wear intensity (0..1) |
 
 ## kiln texcourtmaple
@@ -6632,7 +6632,7 @@ kiln texcourtmaple [flags]
 | `-seed seed` | `42` | deterministic integer seed for board tone, grain, and scuffs |
 | `-size size` | `512` | square texture size in pixels (16..4096) |
 | `-style style` | `pro` | maple court flooring style (pro, gym, vintage) |
-| `-tint #RRGGBB` |  | optional wood base #RRGGBB hex \`color\` override |
+| `-tint #RRGGBB` |  | optional wood base #RRGGBB hex color override |
 | `-wear wear` | `0.25` | scuffing, varnish dulling, and traffic wear (0..1) |
 
 ## kiln texclaycourt
@@ -6689,7 +6689,7 @@ kiln texpoolwater [flags]
 | `-seed seed` | `42` | deterministic integer seed for waves, caustics, and surface detail |
 | `-size size` | `512` | square texture size in pixels (16..4096) |
 | `-style style` | `pool` | water surface style (pool, lagoon, pond) |
-| `-tint #RRGGBB` |  | optional water color override #RRGGBB hex \`tint\` |
+| `-tint #RRGGBB` |  | optional water color override #RRGGBB hex tint |
 | `-wear intensity` | `0.35` | ripple choppiness and wind turbulence intensity (0..1) |
 
 ## kiln texfoammat
@@ -6727,7 +6727,7 @@ kiln texrubbergrid [flags]
 | `-seed seed` | `42` | deterministic integer seed for grain, scuff, and dust variation |
 | `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
 | `-style style` | `coin` | rubber flooring style (coin, perforated, ribbed) |
-| `-tint #RRGGBB` |  | optional #RRGGBB or \`#RGB\` hex base rubber color override |
+| `-tint #RRGGBB` |  | optional #RRGGBB or #RGB hex base rubber color override |
 | `-wear wear` | `0.25` | surface wear, scuffing, and dust accumulation factor (0..1) |
 
 ## kiln texcheckerplate
@@ -6765,7 +6765,7 @@ kiln texperforatedmetal [flags]
 | `-seed seed` | `42` | deterministic integer seed for grain, foam, and wear variation |
 | `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
 | `-style style` | `round` | perforated metal style (round, slotted, speaker) |
-| `-tint #RRGGBB` |  | optional base metal or paint #RRGGBB hex \`color\` override |
+| `-tint #RRGGBB` |  | optional base metal or paint #RRGGBB hex color override |
 | `-wear wear` | `0.15` | surface wear, edge scratching, and oxidation factor (0..1) |
 
 ## kiln texasphaltstripe
@@ -6784,7 +6784,7 @@ kiln texasphaltstripe [flags]
 | `-seed seed` | `42` | deterministic integer seed for aggregate, cracks, and wear variation |
 | `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
 | `-style style` | `highway` | road asphalt stripe style (highway, crosswalk, parking) |
-| `-tint #RRGGBB` |  | optional #RRGGBB hex \`color\` override for road marking paint |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex color override for road marking paint |
 | `-wear wear` | `0.3` | surface wear, paint chipping, tire scuffing, and crack weathering factor (0..1) |
 
 ## kiln texweldedseam
@@ -6803,7 +6803,7 @@ kiln texweldedseam [flags]
 | `-seed seed` | `42` | deterministic integer seed for plate, weld, and wear variation |
 | `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
 | `-style style` | `hull` | welded steel plate style (hull, armor, tig) |
-| `-tint #RRGGBB` |  | optional base paint or steel #RRGGBB hex \`color\` override |
+| `-tint #RRGGBB` |  | optional base paint or steel #RRGGBB hex color override |
 | `-wear wear` | `0.3` | surface wear, rust, scratches, and oxidation intensity (0..1) |
 
 ## kiln texcastiron
@@ -6836,7 +6836,7 @@ kiln texterracottatile [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out directory` |  | output directory (writes albedo/normal/roughness/ao/height PNGs) or \`.png\` file prefix (required) |
+| `-out directory` |  | output directory (writes albedo/normal/roughness/ao/height PNGs) or .png file prefix (required) |
 | `-repeat repeats` | `4` | terracotta tile repeats across the texture (1..32) |
 | `-seed seed` | `1` | deterministic integer seed for per-tile kiln variation and surface wear |
 | `-size pixels` | `512` | square texture resolution in pixels (32..4096) |
@@ -6860,7 +6860,7 @@ kiln texporcelain [flags]
 | `-seed seed` | `42` | deterministic integer seed for glaze pooling, crackle, and brushwork |
 | `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
 | `-style style` | `bone` | porcelain glaze style (bone, ming, celadon) |
-| `-tint #RRGGBB` |  | optional #RRGGBB hex \`color\` tint override for the glaze body |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex color tint override for the glaze body |
 | `-wear wear` | `0.15` | surface wear, micro-scratches, crazing, and glaze aging factor (0..1) |
 
 ## kiln texmosaicglass
@@ -6874,7 +6874,7 @@ kiln texmosaicglass [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out directory` |  | output directory (writes albedo/normal/roughness/ao/height PNGs) or \`.png\` file prefix (required) |
+| `-out directory` |  | output directory (writes albedo/normal/roughness/ao/height PNGs) or .png file prefix (required) |
 | `-repeat repeats` | `3` | pattern repeats across the tile (1..32) |
 | `-seed seed` | `1` | deterministic integer seed for pane colors, swirls, and surface wear |
 | `-size pixels` | `512` | square texture resolution in pixels (32..4096) |
@@ -6893,7 +6893,7 @@ kiln texcircuitgold [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out directory` |  | output directory (writes albedo.png, normal.png, roughness.png, ao.png, height.png) or \`.png\` file prefix (required) |
+| `-out directory` |  | output directory (writes albedo.png, normal.png, roughness.png, ao.png, height.png) or .png file prefix (required) |
 | `-repeat repeats` | `3` | circuit pattern repeats across the tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for trace routing, IC layout, and wear variation |
 | `-size pixels` | `512` | square texture resolution in pixels (16..4096) |
@@ -6912,7 +6912,7 @@ kiln texsolarcell [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-out directory` |  | output directory (writes albedo/normal/roughness/ao/height PNGs) or \`.png\` file prefix (required) |
+| `-out directory` |  | output directory (writes albedo/normal/roughness/ao/height PNGs) or .png file prefix (required) |
 | `-repeat repeats` | `4` | solar cell grid repeats per tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for wafer variation, grain shimmer, and weathering |
 | `-size pixels` | `512` | square texture resolution in pixels (16..4096) |
@@ -6936,7 +6936,7 @@ kiln texceramicglaze [flags]
 | `-seed seed` | `42` | deterministic integer seed for glaze flow, crazing, and speckle variation |
 | `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
 | `-style style` | `raku` | ceramic glaze style (raku, subway, stoneware) |
-| `-tint #RRGGBB` |  | optional glaze #RRGGBB hex \`color\` override |
+| `-tint #RRGGBB` |  | optional glaze #RRGGBB hex color override |
 | `-wear wear` | `0.15` | surface wear, crazing patina, and glaze abrasion factor (0..1) |
 
 ## kiln texacoustictile
@@ -7598,7 +7598,7 @@ kiln texbrickherringbone [flags]
 | `-seed seed` | `42` | deterministic integer seed for brick firing, chipping, and mortar variation |
 | `-size size` | `512` | square texture size in pixels (16..4096) |
 | `-style style` | `redclay` | herringbone brick paver style (redclay, charcoal, terracotta) |
-| `-tint #RRGGBB` |  | optional base brick #RRGGBB hex color \`tint\` override |
+| `-tint #RRGGBB` |  | optional base brick #RRGGBB hex color tint override |
 | `-wear wear` | `0.35` | weathering, edge chipping, and joint sand/grime wear (0..1) |
 
 ## kiln texwoodshingles
@@ -7617,7 +7617,7 @@ kiln texwoodshingles [flags]
 | `-seed seed` | `42` | deterministic integer seed for wood grain, shake width, and moss variation |
 | `-size size` | `512` | square texture size in pixels (16..4096) |
 | `-style style` | `weathered` | wood shingle roofing style (weathered, cedar, scalloped) |
-| `-tint #RRGGBB` |  | optional base wood #RRGGBB hex color \`tint\` override |
+| `-tint #RRGGBB` |  | optional base wood #RRGGBB hex color tint override |
 | `-wear wear` | `0.35` | weathering, splits, lichen, and moss wear (0..1) |
 
 ## kiln texmossybark
@@ -7655,7 +7655,7 @@ kiln texsandstonewall [flags]
 | `-seed seed` | `42` | deterministic integer seed for block layout, strata, and erosion |
 | `-size size` | `512` | square output texture size in pixels (16..4096) |
 | `-style style` | `ashlar` | sandstone masonry style (ashlar, petra, adobe) |
-| `-tint #RRGGBB` |  | optional base sandstone #RRGGBB hex color \`override\` |
+| `-tint #RRGGBB` |  | optional base sandstone #RRGGBB hex color override |
 | `-wear factor` | `0.35` | wind erosion, plaster spalling, and mortar recession factor (0..1) |
 
 ## kiln texwetconcrete
@@ -7674,7 +7674,7 @@ kiln texwetconcrete [flags]
 | `-seed seed` | `42` | deterministic integer seed for slab variation, cracks, and puddles |
 | `-size size` | `512` | square output texture size in pixels (16..4096) |
 | `-style style` | `sidewalk` | wet concrete surface style (sidewalk, garage, rooftop) |
-| `-tint #RRGGBB` |  | optional base concrete #RRGGBB hex color \`override\` |
+| `-tint #RRGGBB` |  | optional base concrete #RRGGBB hex color override |
 | `-wear factor` | `0.35` | puddle coverage, wetness contrast, and surface wear factor (0..1) |
 
 ## kiln texlayer

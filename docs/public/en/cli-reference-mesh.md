@@ -496,7 +496,7 @@ kiln meshtransform [flags] <input.glb>
 | `-o file` |  | output GLB file (required) |
 | `-pivot point` | `origin` | point the units, axis conversion, scale and rotation keep fixed: origin, or the center or bottom-center of the bounding box before the transform |
 | `-rotate rx,ry,rz` | `0,0,0` | XYZ Euler rotation rx,ry,rz in degrees |
-| `-scale s` | `1,1,1` | uniform s or per-axis \`sx,sy,sz\` scale (non-zero on all axes) |
+| `-scale s` | `1,1,1` | uniform s or per-axis sx,sy,sz scale (non-zero on all axes) |
 | `-translate x,y,z` | `0,0,0` | translation x,y,z applied after scale and rotation |
 | `-units preset` | `none` | physical unit preset: none, cm-to-m, mm-to-m, m-to-cm, m-to-mm, inch-to-m or ft-to-m |
 
@@ -698,7 +698,7 @@ kiln meshinst [flags] <input.glb>
 | `-layout mode` | `grid` | procedural layout mode: grid, circle or line |
 | `-o file` |  | output GLB file (required) |
 | `-radius meters` | `3` | circle layout radius in meters |
-| `-random-yaw [0, 360)` |  | add deterministic random Y rotation in \[0, 360) degrees |
+| `-random-yaw` |  | add deterministic random Y rotation in \[0, 360) degrees |
 | `-rows count` | `3` | grid row count along +Z |
 | `-scale-jitter [0, 0.9]` |  | deterministic uniform scale jitter in \[0, 0.9\] |
 | `-seed seed` | `1` | deterministic random seed for -random-yaw and -scale-jitter |
@@ -736,8 +736,8 @@ kiln meshvcolor [flags] <input.glb>
 | `-axis axis` | `y` | gradient axis: x, y or z |
 | `-blend op` | `replace` | blend op with existing COLOR\_0: replace, multiply, add or lerp |
 | `-channels mask` | `rgba` | channel write mask: non-empty subset of r, g, b, a |
-| `-color-a #RRGGBB` | `#ffffff` | primary #RRGGBB or \`#RRGGBBAA\` sRGB hex color |
-| `-color-b #RRGGBB` | `#000000` | secondary #RRGGBB or \`#RRGGBBAA\` sRGB hex color |
+| `-color-a #RRGGBB` | `#ffffff` | primary #RRGGBB or #RRGGBBAA sRGB hex color |
+| `-color-b #RRGGBB` | `#000000` | secondary #RRGGBB or #RRGGBBAA sRGB hex color |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mix factor` | `1` | blend factor for multiply, add or lerp (0.0..1.0) |
 | `-mode mode` | `solid` | paint mode: solid, gradient, radial, material-id or invert |
@@ -801,7 +801,7 @@ kiln meshgrid [flags]
 | `-depth depth` | `10` | grid world Z depth centered at 0 (> 0) |
 | `-height-scale metres` | `2` | maximum vertical displacement metres when -heightmap is set (>= 0) |
 | `-heightmap file` |  | optional heightmap file for vertical displacement: 8/16-bit PNG or JPEG, 16-bit .r16 (Unreal) or .raw (Unity), float .r32, or elevations in metres from SRTM .hgt, Esri ASCII .asc, GeoTIFF .tif or single-channel .exr, whose relief and footprint set -height-scale, -width and -depth unless given |
-| `-heightmap-res C` |  | samples C or \`CxR\` of a -heightmap .r16, .raw or .r32 file that is not square |
+| `-heightmap-res C` |  | samples C or CxR of a -heightmap .r16, .raw or .r32 file that is not square |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material name` | `terrain` | glTF material name |
 | `-o file` |  | output GLB file (required) |
@@ -1306,7 +1306,7 @@ kiln meshtent [flags]
 | `-height metres` | `2.1` | peak height along +Y in metres (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-open-front` | `true` | leave front entry opening or folded-back flaps |
-| `-out .glb` |  | output .glb or \`.json\` scene \`file\` (required) |
+| `-out file` |  | output .glb or .json scene file (required) |
 | `-ropes` | `true` | generate angled guy-ropes and ground stakes |
 | `-sag 0..0.4` | `0.12` | catenary fabric sag between poles and ridges in 0..0.4 |
 | `-seed seed` | `1` | deterministic RNG seed for organic cloth ripple and stake variation |
@@ -18210,12 +18210,12 @@ kiln meshdeskoffice [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-clutter clutter` | `true` | include desktop clutter props (books, folders, phone, mug, keyboard/mouse) |
+| `-clutter` | `true` | include desktop clutter props (books, folders, phone, mug, keyboard/mouse) |
 | `-depth depth` |  | desk depth in meters (0 uses style default) |
 | `-drawers drawers` | `3` | pedestal drawers per side for executive/detective (1..4) |
 | `-height height` |  | desk surface height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-lamp lamp` | `true` | include banker or desk lamp (defaults to false for standing) |
+| `-lamp` | `true` | include banker or desk lamp (defaults to false for standing) |
 | `-material preset` |  | material preset: mahogany, walnut, oak, modern-white, or noir-steel (default depends on style) |
 | `-out file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle prop placement variation |
