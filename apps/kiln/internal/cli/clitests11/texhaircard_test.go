@@ -49,7 +49,6 @@ func TestTexHairCardCLIUsageErrors(t *testing.T) {
 		"no output":      {"gen", "tex", "haircard"},
 		"bad tiles":      {"gen", "tex", "haircard", "-tiles", "0", "-o", filepath.Join(dir, "a.png")},
 		"bad color":      {"gen", "tex", "haircard", "-root-color", "nope", "-o", filepath.Join(dir, "a.png")},
-		"atlas on fur":   {"haircard", "-mode", "fur-shells", "-atlas-tiles", "2", "-o", filepath.Join(dir, "a.glb"), "in.glb"},
 		"too many tiles": {"haircard", "-atlas-tiles", "17", "-o", filepath.Join(dir, "b.glb")},
 	} {
 		var stdout, stderr bytes.Buffer

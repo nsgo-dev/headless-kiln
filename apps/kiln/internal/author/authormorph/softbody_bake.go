@@ -48,7 +48,7 @@ type SoftBodyOptions struct {
 	Name string
 	// MeshFileName is the .glb file named in VAT metadata.
 	MeshFileName string
-	// Format is morph (glTF morph targets plus a weights clip) or vat (clothbake's VAT bundle).
+	// Format is morph (glTF morph targets plus a weights clip) or vat (a bundle of position and normal textures with JSON metadata).
 	Format ClothBakeFormat
 	// Clip names the embedded clip the goal follows; empty takes the first clip, or a static goal when the input has none.
 	Clip string
@@ -144,7 +144,7 @@ type SoftBodyStats struct {
 	BoundsMax        [3]float64 `json:"boundsMax"`
 }
 
-// SoftBodyResult holds a soft body bake: a morph GLB, or a VAT bundle in clothbake's layout.
+// SoftBodyResult holds a soft body bake: a morph GLB, or a VAT bundle.
 type SoftBodyResult struct {
 	GLB           []byte
 	PositionImage image.Image
@@ -155,7 +155,7 @@ type SoftBodyResult struct {
 
 var softBodyExport = clothBakeExport{label: "softbody"}
 
-// BakeSoftBody simulates the visible meshes in built as a Blender-style soft body: a mass-spring network on the mesh edges plus bending springs, each point pulled toward its goal (the input's pose, following its clip) by a goal spring, with media friction, gravity and ground contact. It reuses clothbake's mesh welding, constraint graph, constraint projection and morph and VAT export; what differs is the goal pinning, asymmetric pull and push, mass and spring damping that make a closed mesh jiggle around its shape instead of draping.
+// BakeSoftBody simulates the visible meshes in built as a Blender-style soft body: a mass-spring network on the mesh edges plus bending springs, each point pulled toward its goal (the input's pose, following its clip) by a goal spring, with media friction, gravity and ground contact. It reuses the cloth bake's mesh welding, constraint graph, constraint projection and morph and VAT export; what differs is the goal pinning, asymmetric pull and push, mass and spring damping that make a closed mesh jiggle around its shape instead of draping.
 func BakeSoftBody(built *scenemodel.Built, opts SoftBodyOptions) (*SoftBodyResult, error) {
 	if built == nil {
 		return nil, errors.New("softbody: nil built scene")
@@ -173,7 +173,7 @@ func BakeSoftBody(built *scenemodel.Built, opts SoftBodyOptions) (*SoftBodyResul
 	}
 	meshData, err := extractClothBakeMesh(built)
 	if err != nil {
-		return nil, fmt.Errorf("softbody: %s", strings.TrimPrefix(err.Error(), "clothbake: "))
+		return nil, err
 	}
 
 	fps := opts.FPS

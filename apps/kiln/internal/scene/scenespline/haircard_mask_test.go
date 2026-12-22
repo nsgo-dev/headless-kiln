@@ -14,7 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
-// TestExportHairGLBMasks checks that hair cards and multi-part fur shells export with no COLOR_0, that _HAIR_MASK holds exactly the masks the builders computed, that NSGo Game's loader reads the file, and that the export is byte-identical across runs.
+// TestExportHairGLBMasks checks that hair cards export with no COLOR_0, that _HAIR_MASK holds exactly the masks the builders computed, that NSGo Game's loader reads the file, and that the export is byte-identical across runs.
 func TestExportHairGLBMasks(t *testing.T) {
 	cards := func() *sceneclothedit1.Scene {
 		sc, _, err := BuildHairCards(scenescatter.HairCardSpec{Style: scenescatter.HairStyleBob, Strands: 12, Segments: 4, Seed: 3})
@@ -23,26 +23,7 @@ func TestExportHairGLBMasks(t *testing.T) {
 		}
 		return sc
 	}
-	shells := func() *sceneclothedit1.Scene {
-		src := buildTestUVSphereScene([3]float64{0, 0, 0}, 0.5, 6, 8)
-		d := src.Built.Drawables[0]
-		extra := d.Parts[0]
-		extra.Mesh.Positions = make([]math3d.Vec3, len(d.Parts[0].Mesh.Positions))
-		for i, p := range d.Parts[0].Mesh.Positions {
-			extra.Mesh.Positions[i] = math3d.Vec3{X: p.X + 2, Y: p.Y, Z: p.Z}
-		}
-		extra.MeshID, extra.MaterialID = 2, 2
-		d.Parts = append(d.Parts, extra)
-		sc, _, err := BuildFurShells(src, scenescatter.FurShellSpec{Layers: 4, Length: 0.05})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if n := len(sc.Built.Drawables[0].Parts); n != 2 {
-			t.Fatalf("fur shells have %d parts, want 2", n)
-		}
-		return sc
-	}
-	for name, build := range map[string]func() *sceneclothedit1.Scene{"cards": cards, "fur-shells": shells} {
+	for name, build := range map[string]func() *sceneclothedit1.Scene{"cards": cards} {
 		t.Run(name, func(t *testing.T) {
 			sc := build()
 			var want [][]math3d.Vec4

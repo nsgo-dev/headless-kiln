@@ -11,7 +11,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothproxy"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
@@ -26,7 +25,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// ClothBakeFormat selects the output asset representation for BakeClothCache.
+// ClothBakeFormat selects the output asset representation for BakeSoftBody.
 type ClothBakeFormat string
 
 const (
@@ -36,69 +35,21 @@ const (
 	ClothBakeFormatVAT ClothBakeFormat = "vat"
 )
 
-// ClothBakePinMode selects how pinned (zero inverse mass) vertices are determined.
-type ClothBakePinMode string
-
 const (
-	// ClothBakePinAuto uses COLOR_0.R vertex-color weights when painted pins exist, otherwise falls back to top edge pinning.
-	ClothBakePinAuto ClothBakePinMode = "auto"
-	// ClothBakePinVColor reads per-vertex pin weights from COLOR_0.R (0 = pinned, 1 = free).
-	ClothBakePinVColor ClothBakePinMode = "vcolor"
-	// ClothBakePinTop pins vertices along the maximum-Y edge.
-	ClothBakePinTop ClothBakePinMode = "top"
-	// ClothBakePinBottom pins vertices along the minimum-Y edge.
-	ClothBakePinBottom ClothBakePinMode = "bottom"
-	// ClothBakePinLeft pins vertices along the minimum-X (or minimum-Z when thin in X) edge.
-	ClothBakePinLeft ClothBakePinMode = "left"
-	// ClothBakePinRight pins vertices along the maximum-X (or maximum-Z when thin in X) edge.
-	ClothBakePinRight ClothBakePinMode = "right"
-	// ClothBakePinCorners pins the four extreme bounding-box corners of the cloth sheet.
-	ClothBakePinCorners ClothBakePinMode = "corners"
-)
-
-const (
-	DefaultClothBakeFrames      = 24
-	DefaultClothBakeFPS         = 24
-	DefaultClothBakeWarmup      = 24
-	DefaultClothBakeStiffness   = 0.9
-	DefaultClothBakeDamping     = 0.04
-	DefaultClothBakeGravity     = -9.81
-	DefaultClothBakeTurbulence  = 0.3
 	DefaultClothBakeVATMaxWidth = 4096
 
-	MinClothBakeFrames    = 2
-	MaxClothBakeFrames    = 600
-	MinClothBakeFPS       = 1
-	MaxClothBakeFPS       = 120
-	MaxClothBakeWarmup    = 600
-	MinClothBakeDamping   = 0.0
-	MaxClothBakeDamping   = 0.99
-	clothBakeSubsteps     = 4
-	clothBakeSolverIters  = 6
-	clothBakeAeroDrag     = 0.65
-	clothBakeSkinDrag     = 0.12
-	clothBakeArealDensity = 0.25
-	clothBakeWeldEps      = 1e-5
-	clothBakePosTexName   = "vat_pos.png"
-	clothBakeNormTexName  = "vat_norm.png"
+	MinClothBakeFrames   = 2
+	MaxClothBakeFrames   = 600
+	MinClothBakeFPS      = 1
+	MaxClothBakeFPS      = 120
+	clothBakeWeldEps     = 1e-5
+	clothBakePosTexName  = "vat_pos.png"
+	clothBakeNormTexName = "vat_norm.png"
 )
-
-// DefaultClothBakeWind is the default wind velocity vector in m/s.
-var DefaultClothBakeWind = [3]float64{2.0, 0.0, 0.0}
 
 var clothBakeFormats = []ClothBakeFormat{
 	ClothBakeFormatMorph,
 	ClothBakeFormatVAT,
-}
-
-var clothBakePinModes = []ClothBakePinMode{
-	ClothBakePinAuto,
-	ClothBakePinVColor,
-	ClothBakePinTop,
-	ClothBakePinBottom,
-	ClothBakePinLeft,
-	ClothBakePinRight,
-	ClothBakePinCorners,
 }
 
 // ClothBakeFormats returns the supported output format names.
@@ -122,67 +73,6 @@ func ParseClothBakeFormat(raw string) (ClothBakeFormat, error) {
 	return "", fmt.Errorf("unknown format %q (valid: %s)", raw, strings.Join(ClothBakeFormats(), ", "))
 }
 
-// ClothBakePinModes returns the supported pin mode names.
-func ClothBakePinModes() []string {
-	out := make([]string, len(clothBakePinModes))
-	for i, m := range clothBakePinModes {
-		out[i] = string(m)
-	}
-	return out
-}
-
-// ParseClothBakePinMode validates and normalizes a cloth pin mode string.
-func ParseClothBakePinMode(raw string) (ClothBakePinMode, error) {
-	m := ClothBakePinMode(strings.ToLower(strings.TrimSpace(raw)))
-	if m == "" {
-		return ClothBakePinAuto, nil
-	}
-	if slices.Contains(clothBakePinModes, m) {
-		return m, nil
-	}
-	return "", fmt.Errorf("unknown pin mode %q (valid: %s)", raw, strings.Join(ClothBakePinModes(), ", "))
-}
-
-// ClothBakeOptions configures BakeClothCache.
-type ClothBakeOptions struct {
-	// Name is the base mesh/asset stem name (default "cloth").
-	Name string
-	// MeshFileName overrides the base GLB filename recorded in VAT metadata (default "<Name>.glb").
-	MeshFileName string
-	// Wind is the base wind velocity vector in m/s.
-	Wind [3]float64
-	// Turbulence scales deterministic 3D Perlin wind turbulence (default 0.3 when nil).
-	Turbulence *float64
-	// Stiffness is the PBD distance constraint stiffness in [0, 1] (default 0.9 when nil).
-	Stiffness *float64
-	// Damping is the per-frame velocity damping in [0, 0.99] (default 0.04 when nil).
-	Damping *float64
-	// Gravity is the vertical acceleration in m/s^2 (default -9.81 when nil).
-	Gravity *float64
-	// Pin selects vertex pinning mode (auto, vcolor, top, bottom, left, right, corners).
-	Pin ClothBakePinMode
-	// Frames is the number of captured animation frames (default 24).
-	Frames int
-	// FPS is the simulation and playback frame rate (default 24).
-	FPS int
-	// Warmup is the number of pre-capture simulation frames to settle into wind/gravity (default 24 when nil).
-	Warmup *int
-	// Loop cross-fades the tail frames smoothly back to frame 0 for a seamless cycle.
-	Loop bool
-	// Format selects morph (default) or vat output.
-	Format ClothBakeFormat
-	// Seed seeds deterministic Perlin wind turbulence.
-	Seed int64
-	// VATMaxWidth caps VAT PNG texture width before wrapping vertices across rows (default 4096).
-	VATMaxWidth int
-	// Body, when set, is a skinned body posed through a clip that the cloth follows: the bake captures one frame per Body.Times at Body.FPS, the free particles collide with the body's capsules and the pinned ones follow their joints.
-	Body *sceneclothproxy.ClothBody
-	// BodyPinJoint names the joint every pinned particle follows; empty binds each to the heaviest joint of the body's nearest skin vertex.
-	BodyPinJoint string
-	// Thickness is the clearance in metres the cloth keeps from the Body's capsules, DefaultClothBakeBodyThickness when nil.
-	Thickness *float64
-}
-
 // ClothBakeVATMetadata is the shader decode sidecar JSON written for -format vat.
 type ClothBakeVATMetadata struct {
 	BoundsMin    [3]float64 `json:"boundsMin"`
@@ -202,166 +92,13 @@ type ClothBakeVATMetadata struct {
 	Times []float64 `json:"times,omitempty"`
 }
 
-// ClothBakeStats summarizes a cloth cache bake run for CLI and JSON reporting.
-type ClothBakeStats struct {
-	Format          string     `json:"format"`
-	Pin             string     `json:"pin"`
-	Vertices        int        `json:"vertices"`
-	Particles       int        `json:"particles"`
-	PinnedParticles int        `json:"pinnedParticles"`
-	Triangles       int        `json:"triangles"`
-	Constraints     int        `json:"constraints"`
-	Warmup          int        `json:"warmup"`
-	Frames          int        `json:"frames"`
-	FPS             int        `json:"fps"`
-	Loop            bool       `json:"loop"`
-	Wind            [3]float64 `json:"wind"`
-	Turbulence      float64    `json:"turbulence"`
-	Stiffness       float64    `json:"stiffness"`
-	Damping         float64    `json:"damping"`
-	Gravity         float64    `json:"gravity"`
-	Seed            int64      `json:"seed"`
-	MorphTargets    int        `json:"morphTargets,omitempty"`
-	MaxDisplacement float64    `json:"maxDisplacement"`
-	LoopEndError    float64    `json:"loopEndError"`
-	BoundsMin       [3]float64 `json:"boundsMin"`
-	BoundsMax       [3]float64 `json:"boundsMax"`
-}
-
-// ClothBakeResult holds the baked GLB bytes, optional VAT textures/metadata, and stats.
-type ClothBakeResult struct {
-	GLB           []byte
-	PositionImage image.Image
-	NormalImage   image.Image
-	VATMetadata   *ClothBakeVATMetadata
-	Stats         ClothBakeStats
-	Body          *ClothBakeBodyStats
-}
-
+// clothBakeNormOpts holds what buildClothBakeVAT reads of a bake.
 type clothBakeNormOpts struct {
-	name         string
 	meshFileName string
-	wind         [3]float64
-	turbulence   float64
-	stiffness    float64
-	damping      float64
-	gravity      float64
-	pin          ClothBakePinMode
 	frames       int
 	fps          int
-	warmup       int
 	loop         bool
-	format       ClothBakeFormat
-	seed         int64
 	vatMaxWidth  int
-}
-
-func normalizeClothBakeOptions(opts ClothBakeOptions) (clothBakeNormOpts, error) {
-	name := strings.TrimSpace(opts.Name)
-	if name == "" {
-		name = "cloth"
-	}
-	meshFileName := strings.TrimSpace(opts.MeshFileName)
-	if meshFileName == "" {
-		meshFileName = name + ".glb"
-	}
-
-	format, err := ParseClothBakeFormat(string(opts.Format))
-	if err != nil {
-		return clothBakeNormOpts{}, fmt.Errorf("clothbake: %w", err)
-	}
-	pin, err := ParseClothBakePinMode(string(opts.Pin))
-	if err != nil {
-		return clothBakeNormOpts{}, fmt.Errorf("clothbake: %w", err)
-	}
-
-	frames := opts.Frames
-	if frames == 0 {
-		frames = DefaultClothBakeFrames
-	}
-	if frames < MinClothBakeFrames || frames > MaxClothBakeFrames {
-		return clothBakeNormOpts{}, fmt.Errorf("clothbake: frames must be between %d and %d, got %d", MinClothBakeFrames, MaxClothBakeFrames, frames)
-	}
-
-	fps := opts.FPS
-	if fps == 0 {
-		fps = DefaultClothBakeFPS
-	}
-	if fps < MinClothBakeFPS || fps > MaxClothBakeFPS {
-		return clothBakeNormOpts{}, fmt.Errorf("clothbake: fps must be between %d and %d, got %d", MinClothBakeFPS, MaxClothBakeFPS, fps)
-	}
-
-	warmup := DefaultClothBakeWarmup
-	if opts.Warmup != nil {
-		warmup = *opts.Warmup
-	}
-	if warmup < 0 || warmup > MaxClothBakeWarmup {
-		return clothBakeNormOpts{}, fmt.Errorf("clothbake: warmup must be between 0 and %d, got %d", MaxClothBakeWarmup, warmup)
-	}
-
-	stiffness := DefaultClothBakeStiffness
-	if opts.Stiffness != nil {
-		stiffness = *opts.Stiffness
-	}
-	if math.IsNaN(stiffness) || math.IsInf(stiffness, 0) || stiffness < 0 || stiffness > 1 {
-		return clothBakeNormOpts{}, fmt.Errorf("clothbake: stiffness must be in [0, 1], got %v", stiffness)
-	}
-
-	damping := DefaultClothBakeDamping
-	if opts.Damping != nil {
-		damping = *opts.Damping
-	}
-	if math.IsNaN(damping) || math.IsInf(damping, 0) || damping < MinClothBakeDamping || damping > MaxClothBakeDamping {
-		return clothBakeNormOpts{}, fmt.Errorf("clothbake: damping must be in [%g, %g], got %v", MinClothBakeDamping, MaxClothBakeDamping, damping)
-	}
-
-	gravity := DefaultClothBakeGravity
-	if opts.Gravity != nil {
-		gravity = *opts.Gravity
-	}
-	if math.IsNaN(gravity) || math.IsInf(gravity, 0) {
-		return clothBakeNormOpts{}, fmt.Errorf("clothbake: invalid gravity %v", gravity)
-	}
-
-	turbulence := DefaultClothBakeTurbulence
-	if opts.Turbulence != nil {
-		turbulence = *opts.Turbulence
-	}
-	if math.IsNaN(turbulence) || math.IsInf(turbulence, 0) || turbulence < 0 {
-		return clothBakeNormOpts{}, fmt.Errorf("clothbake: turbulence must be >= 0, got %v", turbulence)
-	}
-
-	for i, w := range opts.Wind {
-		if math.IsNaN(w) || math.IsInf(w, 0) {
-			return clothBakeNormOpts{}, fmt.Errorf("clothbake: invalid wind component %d: %v", i, w)
-		}
-	}
-
-	vatMaxWidth := opts.VATMaxWidth
-	if vatMaxWidth == 0 {
-		vatMaxWidth = DefaultClothBakeVATMaxWidth
-	}
-	if vatMaxWidth < 1 || vatMaxWidth > 16384 {
-		return clothBakeNormOpts{}, fmt.Errorf("clothbake: vat max width must be between 1 and 16384, got %d", vatMaxWidth)
-	}
-
-	return clothBakeNormOpts{
-		name:         name,
-		meshFileName: meshFileName,
-		wind:         opts.Wind,
-		turbulence:   turbulence,
-		stiffness:    stiffness,
-		damping:      damping,
-		gravity:      gravity,
-		pin:          pin,
-		frames:       frames,
-		fps:          fps,
-		warmup:       warmup,
-		loop:         opts.Loop,
-		format:       format,
-		seed:         opts.Seed,
-		vatMaxWidth:  vatMaxWidth,
-	}, nil
 }
 
 type clothBakePartRef struct {
@@ -389,353 +126,10 @@ type clothBakeExport struct {
 	doubleSided bool
 }
 
-var clothExport = clothBakeExport{label: "cloth", doubleSided: true}
-
 type clothBakeConstraint struct {
 	a, b       int
 	restLength float64
 	isBending  bool
-}
-
-// BakeClothCache runs a deterministic PBD cloth simulation on the visible meshes in built
-// and bakes the captured sequence as either a morph-target animated GLB or a VAT bundle.
-func BakeClothCache(built *scenemodel.Built, opts ClothBakeOptions) (*ClothBakeResult, error) {
-	if built == nil {
-		return nil, errors.New("clothbake: nil built scene")
-	}
-	if opts.Body != nil {
-		if opts.FPS != 0 && opts.FPS != opts.Body.FPS {
-			return nil, fmt.Errorf("clothbake: fps %d differs from the body's %d", opts.FPS, opts.Body.FPS)
-		}
-		if n := len(opts.Body.Times); n < MinClothBakeFrames || n > MaxClothBakeFrames {
-			return nil, fmt.Errorf("clothbake: clip %q (%gs) at %d fps needs %d frames, outside %d-%d: change -fps", opts.Body.Clip, opts.Body.Duration, opts.Body.FPS, n, MinClothBakeFrames, MaxClothBakeFrames)
-		}
-		opts.FPS, opts.Frames = opts.Body.FPS, len(opts.Body.Times)
-	}
-	norm, err := normalizeClothBakeOptions(opts)
-	if err != nil {
-		return nil, err
-	}
-
-	meshData, err := extractClothBakeMesh(built)
-	if err != nil {
-		return nil, err
-	}
-
-	invMass, resolvedPin, pinnedCount, err := resolveClothBakePins(meshData, norm.pin)
-	if err != nil {
-		return nil, err
-	}
-
-	constraints := buildClothBakeConstraints(meshData.particleRest, meshData.particleTris)
-	nParticles := len(meshData.particleRest)
-
-	// pinPos is where the pinned particles sit: their rest positions, or their joints' targets when a body drives them.
-	pinPos := meshData.particleRest
-	var drv *clothBodyDriver
-	bodyThickness := DefaultClothBakeBodyThickness
-	if opts.Body != nil {
-		if opts.Thickness != nil {
-			bodyThickness = *opts.Thickness
-		}
-		if math.IsNaN(bodyThickness) || math.IsInf(bodyThickness, 0) || bodyThickness < 0 {
-			return nil, fmt.Errorf("clothbake: body thickness must be >= 0, got %v", bodyThickness)
-		}
-		if drv, err = newClothBodyDriver(opts.Body, meshData.particleRest, invMass, opts.BodyPinJoint, bodyThickness); err != nil {
-			return nil, err
-		}
-		pinPos = drv.pins
-	}
-
-	pos := make([][3]float64, nParticles)
-	prev := make([][3]float64, nParticles)
-	copy(pos, meshData.particleRest)
-	copy(prev, meshData.particleRest)
-
-	dt := 1.0 / float64(norm.fps)
-	subDt := dt / float64(clothBakeSubsteps)
-	subDamp := math.Pow(1.0-norm.damping, 1.0/float64(clothBakeSubsteps))
-
-	forces := make([][3]float64, nParticles)
-	vel := make([][3]float64, nParticles)
-
-	// lastSub is the length of the previous substep, which scales the velocity Verlet integration carries into a substep of another length.
-	lastSub := subDt
-	// simStep advances one frame of length h seconds; with a body it poses the body from u0 to u1 of the way from frame from to frame to over the frame's substeps.
-	simStep := func(simTime, h float64, from, to int, u0, u1 float64) {
-		subDt := subDt
-		if h != dt {
-			subDt = h / float64(clothBakeSubsteps)
-		}
-		for s := range clothBakeSubsteps {
-			t := simTime + float64(s)*subDt
-			prevSub := lastSub
-			ratio := subDt / prevSub
-			lastSub = subDt
-			if drv != nil {
-				u := u0 + (u1-u0)*float64(s+1)/float64(clothBakeSubsteps)
-				if s == clothBakeSubsteps-1 {
-					u = u1
-				}
-				drv.at(from, to, u)
-			}
-			for i := range nParticles {
-				if invMass[i] == 0 {
-					vel[i] = [3]float64{}
-				} else {
-					vel[i] = [3]float64{
-						(pos[i][0] - prev[i][0]) / prevSub,
-						(pos[i][1] - prev[i][1]) / prevSub,
-						(pos[i][2] - prev[i][2]) / prevSub,
-					}
-				}
-				forces[i] = [3]float64{0, norm.gravity, 0}
-			}
-
-			accumulateClothBakeWind(forces, pos, vel, meshData.particleTris, norm.wind, norm.turbulence, t, norm.seed)
-
-			dt2 := subDt * subDt
-			for i := range nParticles {
-				if invMass[i] == 0 {
-					pos[i] = pinPos[i]
-					prev[i] = pinPos[i]
-					continue
-				}
-				cur := pos[i]
-				// Weight acceleration slightly by invMass so partially-pinned vertices resist motion smoothly.
-				w := invMass[i]
-				vx := (cur[0] - prev[i][0]) * subDamp
-				vy := (cur[1] - prev[i][1]) * subDamp
-				vz := (cur[2] - prev[i][2]) * subDamp
-				if ratio != 1 {
-					vx, vy, vz = vx*ratio, vy*ratio, vz*ratio
-				}
-				prev[i] = cur
-				pos[i] = [3]float64{
-					cur[0] + vx + forces[i][0]*w*dt2,
-					cur[1] + vy + forces[i][1]*w*dt2,
-					cur[2] + vz + forces[i][2]*w*dt2,
-				}
-			}
-
-			for range clothBakeSolverIters {
-				for _, c := range constraints {
-					stiff := norm.stiffness
-					if c.isBending {
-						stiff *= 0.35
-					}
-					projectClothBakeConstraint(pos, invMass, c, stiff, 0)
-				}
-				if drv != nil {
-					drv.collide(pos, invMass)
-				}
-			}
-
-			for i := range nParticles {
-				if invMass[i] == 0 {
-					pos[i] = pinPos[i]
-					prev[i] = pinPos[i]
-				}
-			}
-		}
-	}
-
-	// Run warm-up frames so wind and gravity settle before capturing.
-	// With a body, warm-up moves it from its rest pose to the clip's first frame.
-	for w := range norm.warmup {
-		simStep(float64(w)*dt, dt, -1, 0, float64(w)/float64(norm.warmup), float64(w+1)/float64(norm.warmup))
-	}
-
-	// Capture frames; with a body, frame fi moves it from clip frame fi-1 to fi, and frame 0 from the rest pose when there is no warm-up. The body's last frame sits at the clip's end, which can be nearer or farther than 1/fps from the frame before, so that step lasts as long as the body takes.
-	captured := make([][][3]float64, norm.frames)
-	for fi := range norm.frames {
-		from := fi - 1
-		if fi == 0 && norm.warmup > 0 {
-			from = 0
-		}
-		h := dt
-		if opts.Body != nil && fi > 0 && fi == norm.frames-1 {
-			if last := opts.Body.Times[fi] - opts.Body.Times[fi-1]; math.Abs(last-dt) > 1e-9 {
-				h = last
-			}
-		}
-		simStep(float64(norm.warmup+fi)*dt, h, from, fi, 0, 1)
-		snap := make([][3]float64, nParticles)
-		copy(snap, pos)
-		captured[fi] = snap
-	}
-	// Optional seamless loop cross-fade: smoothly blend tail frames into frame 0.
-	if norm.loop {
-		// A body's pinned particles keep following their joints: only the free ones cross-fade.
-		var pinned [][][3]float64
-		if drv != nil {
-			for _, fr := range captured {
-				pinned = append(pinned, slices.Clone(fr))
-			}
-		}
-		blendClothBakeLoop(captured)
-		for fi := range pinned {
-			for i := range nParticles {
-				if invMass[i] == 0 {
-					captured[fi][i] = pinned[fi][i]
-				}
-			}
-		}
-	}
-
-	// With a body, measure each captured frame against the body posed at it; the loop cross-fade can blend free particles into the body, so it collides them again first.
-	maxPen := 0.0
-	if drv != nil {
-		for fi, fr := range captured {
-			drv.at(fi, fi, 1)
-			if norm.loop {
-				drv.collide(fr, invMass)
-			}
-			maxPen = math.Max(maxPen, drv.penetration(fr, invMass))
-		}
-	}
-	var bodyStats *ClothBakeBodyStats
-	if drv != nil {
-		bodyStats = &ClothBakeBodyStats{
-			Clip:           opts.Body.Clip,
-			Duration:       roundCloth6(opts.Body.Duration),
-			Joints:         len(opts.Body.Joints),
-			Capsules:       len(opts.Body.Capsules),
-			PinJoints:      drv.pinJointNames(),
-			Thickness:      roundCloth6(bodyThickness),
-			MaxPenetration: roundCloth6(maxPen),
-			SkinOutside:    roundCloth6(opts.Body.SkinOutside),
-		}
-	}
-
-	// Compute loop continuity error and displacement / bounds stats.
-	loopEndErr := 0.0
-	if len(captured) >= 2 {
-		first := captured[0]
-		last := captured[len(captured)-1]
-		for i := range nParticles {
-			dx := last[i][0] - first[i][0]
-			dy := last[i][1] - first[i][1]
-			dz := last[i][2] - first[i][2]
-			d := math.Sqrt(dx*dx + dy*dy + dz*dz)
-			if d > loopEndErr {
-				loopEndErr = d
-			}
-		}
-	}
-
-	maxDisp := 0.0
-	bmin := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
-	bmax := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
-	for _, fr := range captured {
-		for i, p := range fr {
-			r := meshData.particleRest[i]
-			dx, dy, dz := p[0]-r[0], p[1]-r[1], p[2]-r[2]
-			d := math.Sqrt(dx*dx + dy*dy + dz*dz)
-			if d > maxDisp {
-				maxDisp = d
-			}
-			for c := range 3 {
-				if p[c] < bmin[c] {
-					bmin[c] = p[c]
-				}
-				if p[c] > bmax[c] {
-					bmax[c] = p[c]
-				}
-			}
-		}
-	}
-
-	// Expand particle positions/normals back to full mesh vertex arrays for rest + each frame.
-	restPos32, restNorm32, restNorm64 := expandClothBakeFrame(meshData, meshData.particleRest)
-	frameVertPos := make([][][3]float64, norm.frames)
-	frameVertNorm := make([][][3]float64, norm.frames)
-	framePos32 := make([][]math3d.Vec3, norm.frames)
-	frameNorm32 := make([][]math3d.Vec3, norm.frames)
-	for fi, fp := range captured {
-		p32, n32, n64 := expandClothBakeFrame(meshData, fp)
-		framePos32[fi] = p32
-		frameNorm32[fi] = n32
-		vp := make([][3]float64, meshData.totalVerts)
-		for v, pi := range meshData.vertToParticle {
-			vp[v] = fp[pi]
-		}
-		frameVertPos[fi] = vp
-		frameVertNorm[fi] = n64
-	}
-
-	stats := ClothBakeStats{
-		Format:          string(norm.format),
-		Pin:             string(resolvedPin),
-		Vertices:        meshData.totalVerts,
-		Particles:       nParticles,
-		PinnedParticles: pinnedCount,
-		Triangles:       len(meshData.particleTris),
-		Constraints:     len(constraints),
-		Warmup:          norm.warmup,
-		Frames:          norm.frames,
-		FPS:             norm.fps,
-		Loop:            norm.loop,
-		Wind:            [3]float64{roundCloth6(norm.wind[0]), roundCloth6(norm.wind[1]), roundCloth6(norm.wind[2])},
-		Turbulence:      roundCloth6(norm.turbulence),
-		Stiffness:       roundCloth6(norm.stiffness),
-		Damping:         roundCloth6(norm.damping),
-		Gravity:         roundCloth6(norm.gravity),
-		Seed:            norm.seed,
-		MaxDisplacement: roundCloth6(maxDisp),
-		LoopEndError:    roundCloth6(loopEndErr),
-		BoundsMin:       [3]float64{roundCloth6(bmin[0]), roundCloth6(bmin[1]), roundCloth6(bmin[2])},
-		BoundsMax:       [3]float64{roundCloth6(bmax[0]), roundCloth6(bmax[1]), roundCloth6(bmax[2])},
-	}
-
-	// With a body the bake keys its frames at the body's clip times, so its clip ends exactly where the body's does.
-	var keyTimes []float64
-	if opts.Body != nil {
-		keyTimes = opts.Body.Times
-	}
-
-	switch norm.format {
-	case ClothBakeFormatMorph:
-		glbBytes, err := buildClothBakeMorphGLB(meshData, restPos32, restNorm32, framePos32, frameNorm32, norm.fps, keyTimes, clothExport)
-		if err != nil {
-			return nil, fmt.Errorf("clothbake: export morph glb: %w", err)
-		}
-		stats.MorphTargets = norm.frames
-		return &ClothBakeResult{
-			GLB:   glbBytes,
-			Stats: stats,
-			Body:  bodyStats,
-		}, nil
-
-	case ClothBakeFormatVAT:
-		posImg, normImg, meta, glbBytes, err := buildClothBakeVAT(
-			meshData,
-			restPos32,
-			restNorm32,
-			restNorm64,
-			frameVertPos,
-			frameVertNorm,
-			norm,
-			clothExport,
-		)
-		if err != nil {
-			return nil, fmt.Errorf("clothbake: export vat: %w", err)
-		}
-		for _, t := range keyTimes {
-			meta.Times = append(meta.Times, roundCloth6(t))
-		}
-		return &ClothBakeResult{
-			GLB:           glbBytes,
-			PositionImage: posImg,
-			NormalImage:   normImg,
-			VATMetadata:   meta,
-			Stats:         stats,
-			Body:          bodyStats,
-		}, nil
-
-	default:
-		return nil, fmt.Errorf("clothbake: unsupported format %q", norm.format)
-	}
 }
 
 // clothBakeTriIndices returns m's triangle-list indices, numbering the positions in order when m is unindexed: render3d.Mesh allows that, and scenemodel builds a glTF primitive without NORMAL that way when it flat-shades it.
@@ -775,7 +169,7 @@ func extractClothBakeMesh(built *scenemodel.Built) (*clothBakeMesh, error) {
 		}
 	}
 	if totalVerts == 0 {
-		return nil, errors.New("clothbake: input has no triangle mesh vertices")
+		return nil, errors.New("softbody: input has no triangle mesh vertices")
 	}
 
 	restVerts := make([][3]float64, totalVerts)
@@ -859,7 +253,7 @@ func extractClothBakeMesh(built *scenemodel.Built) (*clothBakeMesh, error) {
 		}
 	}
 	if len(particleTris) == 0 {
-		return nil, errors.New("clothbake: input has no non-degenerate triangles")
+		return nil, errors.New("softbody: input has no non-degenerate triangles")
 	}
 
 	return &clothBakeMesh{
@@ -872,143 +266,6 @@ func extractClothBakeMesh(built *scenemodel.Built) (*clothBakeMesh, error) {
 		hasVColor:      hasAnyVColor,
 		particleTris:   particleTris,
 	}, nil
-}
-
-func resolveClothBakePins(m *clothBakeMesh, requested ClothBakePinMode) ([]float64, ClothBakePinMode, int, error) {
-	n := len(m.particleRest)
-	invMass := make([]float64, n)
-	for i := range invMass {
-		invMass[i] = 1.0
-	}
-
-	mode := requested
-	if mode == "" || mode == ClothBakePinAuto {
-		if m.hasVColor {
-			hasPaintedPin := false
-			for _, r := range m.particleVColor {
-				if r < 0.5 {
-					hasPaintedPin = true
-					break
-				}
-			}
-			if hasPaintedPin {
-				mode = ClothBakePinVColor
-			} else {
-				mode = ClothBakePinTop
-			}
-		} else {
-			mode = ClothBakePinTop
-		}
-	}
-
-	if mode == ClothBakePinVColor {
-		if !m.hasVColor {
-			return nil, mode, 0, errors.New("clothbake: -pin vcolor requested, but input mesh has no COLOR_0 vertex colors")
-		}
-		pinned := 0
-		for i, r := range m.particleVColor {
-			if r <= 0.01 {
-				invMass[i] = 0.0
-				pinned++
-			} else {
-				invMass[i] = Clamp01(r)
-			}
-		}
-		return invMass, mode, pinned, nil
-	}
-
-	bmin := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
-	bmax := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
-	for _, p := range m.particleRest {
-		for c := range 3 {
-			if p[c] < bmin[c] {
-				bmin[c] = p[c]
-			}
-			if p[c] > bmax[c] {
-				bmax[c] = p[c]
-			}
-		}
-	}
-	span := [3]float64{bmax[0] - bmin[0], bmax[1] - bmin[1], bmax[2] - bmin[2]}
-
-	pinned := 0
-	switch mode {
-	case ClothBakePinTop:
-		eps := span[1]*1e-3 + 1e-4
-		for i, p := range m.particleRest {
-			if bmax[1]-p[1] <= eps {
-				invMass[i] = 0
-				pinned++
-			}
-		}
-	case ClothBakePinBottom:
-		eps := span[1]*1e-3 + 1e-4
-		for i, p := range m.particleRest {
-			if p[1]-bmin[1] <= eps {
-				invMass[i] = 0
-				pinned++
-			}
-		}
-	case ClothBakePinLeft:
-		axis := 0
-		if span[0] < 1e-4 && span[2] > 1e-4 {
-			axis = 2
-		}
-		eps := span[axis]*1e-3 + 1e-4
-		for i, p := range m.particleRest {
-			if p[axis]-bmin[axis] <= eps {
-				invMass[i] = 0
-				pinned++
-			}
-		}
-	case ClothBakePinRight:
-		axis := 0
-		if span[0] < 1e-4 && span[2] > 1e-4 {
-			axis = 2
-		}
-		eps := span[axis]*1e-3 + 1e-4
-		for i, p := range m.particleRest {
-			if bmax[axis]-p[axis] <= eps {
-				invMass[i] = 0
-				pinned++
-			}
-		}
-	case ClothBakePinCorners:
-		// Pick the two dominant axes of the cloth sheet and pin the 4 closest particles to the 4 sheet corners.
-		a1, a2 := 0, 1
-		if span[1] < span[0] && span[1] < span[2] {
-			a1, a2 = 0, 2
-		} else if span[0] < span[1] && span[0] < span[2] {
-			a1, a2 = 1, 2
-		}
-		targets := [4][2]float64{
-			{bmin[a1], bmin[a2]},
-			{bmax[a1], bmin[a2]},
-			{bmin[a1], bmax[a2]},
-			{bmax[a1], bmax[a2]},
-		}
-		for _, tgt := range targets {
-			best := -1
-			bestD2 := math.Inf(1)
-			for i, p := range m.particleRest {
-				d1 := p[a1] - tgt[0]
-				d2 := p[a2] - tgt[1]
-				d2Sum := d1*d1 + d2*d2
-				if d2Sum < bestD2 {
-					bestD2 = d2Sum
-					best = i
-				}
-			}
-			if best >= 0 && invMass[best] != 0 {
-				invMass[best] = 0
-				pinned++
-			}
-		}
-	default:
-		return nil, mode, 0, fmt.Errorf("clothbake: unsupported pin mode %q", mode)
-	}
-
-	return invMass, mode, pinned, nil
 }
 
 func buildClothBakeConstraints(rest [][3]float64, tris [][3]int) []clothBakeConstraint {
@@ -1090,7 +347,7 @@ func buildClothBakeConstraints(rest [][3]float64, tris [][3]int) []clothBakeCons
 	return constraints
 }
 
-// projectClothBakeConstraint moves the two ends of c toward its rest length, weighted by inverse mass. With alpha 0 it is the plain PBD projection scaled by stiff, which clothbake uses; softbody passes stiff 1 and an XPBD compliance alpha (already divided by the squared substep), so the same constraint becomes a spring whose strength holds across substep counts.
+// projectClothBakeConstraint moves the two ends of c toward its rest length, weighted by inverse mass. With alpha 0 it is the plain PBD projection scaled by stiff; softbody passes stiff 1 and an XPBD compliance alpha (already divided by the squared substep), so the same constraint becomes a spring whose strength holds across substep counts.
 func projectClothBakeConstraint(pos [][3]float64, invMass []float64, c clothBakeConstraint, stiff, alpha float64) {
 	wa := invMass[c.a]
 	wb := invMass[c.b]
@@ -1117,119 +374,6 @@ func projectClothBakeConstraint(pos [][3]float64, invMass []float64, c clothBake
 		pos[c.b][0] -= dx * corr * wb
 		pos[c.b][1] -= dy * corr * wb
 		pos[c.b][2] -= dz * corr * wb
-	}
-}
-
-func accumulateClothBakeWind(
-	forces, pos, vel [][3]float64,
-	tris [][3]int,
-	wind [3]float64,
-	turbulence, simTime float64,
-	seed int64,
-) {
-	windSpeed := math.Sqrt(wind[0]*wind[0] + wind[1]*wind[1] + wind[2]*wind[2])
-	if windSpeed <= 1e-12 && turbulence <= 1e-12 {
-		return
-	}
-	turbScale := turbulence * windSpeed
-	if windSpeed <= 1e-12 {
-		turbScale = turbulence
-	}
-	uSeed := uint64(seed)
-
-	windForce := make([][3]float64, len(forces))
-	vertArea := make([]float64, len(forces))
-
-	for _, t := range tris {
-		p0, p1, p2 := pos[t[0]], pos[t[1]], pos[t[2]]
-		e1 := [3]float64{p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]}
-		e2 := [3]float64{p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]}
-		cr := [3]float64{
-			e1[1]*e2[2] - e1[2]*e2[1],
-			e1[2]*e2[0] - e1[0]*e2[2],
-			e1[0]*e2[1] - e1[1]*e2[0],
-		}
-		crLen := math.Sqrt(cr[0]*cr[0] + cr[1]*cr[1] + cr[2]*cr[2])
-		if crLen <= 1e-12 {
-			continue
-		}
-		area := 0.5 * crLen
-		n := [3]float64{cr[0] / crLen, cr[1] / crLen, cr[2] / crLen}
-
-		wLocal := wind
-		if turbScale > 1e-12 {
-			cx := (p0[0] + p1[0] + p2[0]) / 3.0
-			cy := (p0[1] + p1[1] + p2[1]) / 3.0
-			cz := (p0[2] + p1[2] + p2[2]) / 3.0
-			sx := cx*1.7 + simTime*1.3
-			sy := cy*1.7 + simTime*0.9
-			sz := cz*1.7 - simTime*1.1
-			wLocal[0] += turbScale * clothBakePerlin3D(sx, sy, sz, uSeed^0x9e3779b97f4a7c15)
-			wLocal[1] += turbScale * clothBakePerlin3D(sx+17.3, sy-9.1, sz+5.7, uSeed^0xbf58476d1ce4e5b9)
-			wLocal[2] += turbScale * clothBakePerlin3D(sx-11.7, sy+23.4, sz-13.9, uSeed^0x94d049bb133111eb)
-		}
-
-		vTri := [3]float64{
-			(vel[t[0]][0] + vel[t[1]][0] + vel[t[2]][0]) / 3.0,
-			(vel[t[0]][1] + vel[t[1]][1] + vel[t[2]][1]) / 3.0,
-			(vel[t[0]][2] + vel[t[1]][2] + vel[t[2]][2]) / 3.0,
-		}
-		vRel := [3]float64{wLocal[0] - vTri[0], wLocal[1] - vTri[1], wLocal[2] - vTri[2]}
-		relSpeed := math.Sqrt(vRel[0]*vRel[0] + vRel[1]*vRel[1] + vRel[2]*vRel[2])
-		if relSpeed <= 1e-12 {
-			continue
-		}
-		relDir := [3]float64{vRel[0] / relSpeed, vRel[1] / relSpeed, vRel[2] / relSpeed}
-		dotNW := n[0]*relDir[0] + n[1]*relDir[1] + n[2]*relDir[2]
-		absDot := math.Abs(dotNW)
-
-		pressureScale := clothBakeAeroDrag * area * absDot * relSpeed
-		skinScale := clothBakeSkinDrag * area * relSpeed
-		fx := (n[0]*dotNW*pressureScale + relDir[0]*skinScale) / 3.0
-		fy := (n[1]*dotNW*pressureScale + relDir[1]*skinScale) / 3.0
-		fz := (n[2]*dotNW*pressureScale + relDir[2]*skinScale) / 3.0
-		aShare := area / 3.0
-
-		for _, vi := range t {
-			windForce[vi][0] += fx
-			windForce[vi][1] += fy
-			windForce[vi][2] += fz
-			vertArea[vi] += aShare
-		}
-	}
-
-	for i := range forces {
-		m := vertArea[i] * clothBakeArealDensity
-		if m <= 1e-12 {
-			continue
-		}
-		forces[i][0] += windForce[i][0] / m
-		forces[i][1] += windForce[i][1] / m
-		forces[i][2] += windForce[i][2] / m
-	}
-}
-
-// blendClothBakeLoop smoothly cross-fades the last 25% of frames into frame 0 so frame[N-1] == frame[0].
-func blendClothBakeLoop(frames [][][3]float64) {
-	n := len(frames)
-	if n < 2 {
-		return
-	}
-	blendCount := max(2, (n+3)/4)
-	if blendCount > n {
-		blendCount = n
-	}
-	start := n - blendCount
-	first := frames[0]
-	for k := start; k < n; k++ {
-		u := float64(k-start) / float64(blendCount-1)
-		s := u * u * (3.0 - 2.0*u)
-		cur := frames[k]
-		for v := range cur {
-			cur[v][0] = cur[v][0]*(1.0-s) + first[v][0]*s
-			cur[v][1] = cur[v][1]*(1.0-s) + first[v][1]*s
-			cur[v][2] = cur[v][2]*(1.0-s) + first[v][2]*s
-		}
 	}
 }
 
@@ -1725,70 +869,4 @@ func roundCloth6(v float64) float64 {
 		return 0
 	}
 	return math.Round(v*1e6) / 1e6
-}
-
-// Deterministic 3D gradient Perlin noise in [-1, 1].
-func clothBakePerlin3D(x, y, z float64, seed uint64) float64 {
-	x0 := int(math.Floor(x))
-	y0 := int(math.Floor(y))
-	z0 := int(math.Floor(z))
-	fx := x - float64(x0)
-	fy := y - float64(y0)
-	fz := z - float64(z0)
-
-	fade := func(t float64) float64 { return t * t * t * (t*(t*6-15) + 10) }
-	u, v, w := fade(fx), fade(fy), fade(fz)
-	lerp := func(a, b, t float64) float64 { return a + (b-a)*t }
-
-	c000 := clothBakeGradDot3(x0, y0, z0, fx, fy, fz, seed)
-	c100 := clothBakeGradDot3(x0+1, y0, z0, fx-1, fy, fz, seed)
-	c010 := clothBakeGradDot3(x0, y0+1, z0, fx, fy-1, fz, seed)
-	c110 := clothBakeGradDot3(x0+1, y0+1, z0, fx-1, fy-1, fz, seed)
-	c001 := clothBakeGradDot3(x0, y0, z0+1, fx, fy, fz-1, seed)
-	c101 := clothBakeGradDot3(x0+1, y0, z0+1, fx-1, fy, fz-1, seed)
-	c011 := clothBakeGradDot3(x0, y0+1, z0+1, fx, fy-1, fz-1, seed)
-	c111 := clothBakeGradDot3(x0+1, y0+1, z0+1, fx-1, fy-1, fz-1, seed)
-
-	x00 := lerp(c000, c100, u)
-	x10 := lerp(c010, c110, u)
-	x01 := lerp(c001, c101, u)
-	x11 := lerp(c011, c111, u)
-	y0v := lerp(x00, x10, v)
-	y1v := lerp(x01, x11, v)
-	return lerp(y0v, y1v, w)
-}
-
-func clothBakeGradDot3(ix, iy, iz int, dx, dy, dz float64, seed uint64) float64 {
-	h := seed ^ uint64(ix)*0x9e3779b185ebca87 ^ uint64(iy)*0xc2b2ae3d27d4eb4f ^ uint64(iz)*0x165667b19e3779f9
-	h ^= h >> 30
-	h *= 0xbf58476d1ce4e5b9
-	h ^= h >> 27
-	h *= 0x94d049bb133111eb
-	h ^= h >> 31
-	switch h % 12 {
-	case 0:
-		return dx + dy
-	case 1:
-		return -dx + dy
-	case 2:
-		return dx - dy
-	case 3:
-		return -dx - dy
-	case 4:
-		return dx + dz
-	case 5:
-		return -dx + dz
-	case 6:
-		return dx - dz
-	case 7:
-		return -dx - dz
-	case 8:
-		return dy + dz
-	case 9:
-		return -dy + dz
-	case 10:
-		return dy - dz
-	default:
-		return -dy - dz
-	}
 }

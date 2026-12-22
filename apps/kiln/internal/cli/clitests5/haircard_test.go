@@ -64,9 +64,9 @@ func TestHairCardCLICards(t *testing.T) {
 	}
 }
 
-func TestHairCardCLICustomHeadAndFurShells(t *testing.T) {
+func TestHairCardCLICustomHead(t *testing.T) {
 	dir := t.TempDir()
-	// Generate a closed cylindrical/capsule mesh via `kiln curve` to use as custom head & fur-shell input.
+	// Generate a closed cylindrical/capsule mesh via `kiln curve` to use as custom head.
 	headPath := filepath.Join(dir, "head.glb")
 	var out1, err1 bytes.Buffer
 	code := cliassetgraph.Run([]string{
@@ -93,31 +93,6 @@ func TestHairCardCLICustomHeadAndFurShells(t *testing.T) {
 	if cardsDoc.CardStats == nil || !cardsDoc.CardStats.CustomHead {
 		t.Fatalf("expected customHead=true, got %+v", cardsDoc.CardStats)
 	}
-
-	// 2. Fur-shell layers over the same sphere.
-	furOut := filepath.Join(dir, "sphere_fur.glb")
-	var out3, err3 bytes.Buffer
-	code = cliassetgraph.Run([]string{
-		"haircard", "-mode", "fur-shells", headPath,
-		"-layers", "6", "-length", "0.04", "-gravity-droop", "0.01",
-		"-o", furOut, "-json",
-	}, nil, &out3, &err3)
-	if code != clicore.ExitOK {
-		t.Fatalf("haircard fur-shells: exit=%d stderr=%s", code, err3.String())
-	}
-	var furDoc climatops.HaircardResult
-	if err := json.Unmarshal(out3.Bytes(), &furDoc); err != nil {
-		t.Fatalf("parse fur json: %v", err)
-	}
-	if !furDoc.OK || furDoc.Mode != scenescatter.HairCardModeFurShells || furDoc.FurShellStat == nil {
-		t.Fatalf("unexpected fur doc: %+v", furDoc)
-	}
-	if furDoc.FurShellStat.Layers != 6 || furDoc.FurShellStat.Vertices != furDoc.FurShellStat.SourceVertices*6 {
-		t.Fatalf("unexpected furShellStats: %+v", furDoc.FurShellStat)
-	}
-	if !furDoc.FurShellStat.HasTangents || furDoc.FurShellStat.HasVertexColors || !furDoc.FurShellStat.DoubleSided || furDoc.MaskAttribute != scenescatter.HairMaskAttribute {
-		t.Fatalf("expected tangents, no vertex colors, double-sided, %s masks: %+v %q", scenescatter.HairMaskAttribute, furDoc.FurShellStat, furDoc.MaskAttribute)
-	}
 }
 
 func TestHairCardCLIUsageErrors(t *testing.T) {
@@ -132,9 +107,6 @@ func TestHairCardCLIUsageErrors(t *testing.T) {
 		{"bad ext", []string{"haircard", "-mode", "cards", "-o", filepath.Join(dir, "out.obj")}},
 		{"bad mode", []string{"haircard", "-mode", "braids", "-o", outPath}},
 		{"pos arg in cards", []string{"haircard", "-mode", "cards", "extra.glb", "-o", outPath}},
-		{"layers in cards", []string{"haircard", "-mode", "cards", "-layers", "4", "-o", outPath}},
-		{"missing input in fur-shells", []string{"haircard", "-mode", "fur-shells", "-o", outPath}},
-		{"style in fur-shells", []string{"haircard", "-mode", "fur-shells", "in.glb", "-style", "bob", "-o", outPath}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -144,6 +116,14 @@ func TestHairCardCLIUsageErrors(t *testing.T) {
 				t.Fatalf("args=%v got exit=%d, want ExitUsage (%d); stderr=%s", tc.args, code, clicore.ExitUsage, stderr.String())
 			}
 		})
+	}
+}
+
+// TestHairCardFurShellsMovedToFur checks that the removed -mode fur-shells fails with the kiln fur command that took it over.
+func TestHairCardFurShellsMovedToFur(t *testing.T) {
+	code, _, stderr := clitest1.RunCapture(t, "haircard", "-mode", "fur-shells", "in.glb", "-o", filepath.Join(t.TempDir(), "fur.glb"))
+	if code != clicore.ExitUsage || !strings.Contains(stderr, "was merged into kiln fur: run kiln fur <model> -o <out.glb> -hair-mask") {
+		t.Fatalf("haircard -mode fur-shells: exit %d, stderr %q", code, stderr)
 	}
 }
 

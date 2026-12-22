@@ -23,6 +23,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scatter/scenescatter"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneobject"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -69,7 +70,7 @@ func furDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		out, format, object, rootColor, tipColor, comb, densityMap, lengthMap string
 		budget                                                                int
 		lod                                                                   float64
-		asJSON                                                                bool
+		asJSON, hairMask                                                      bool
 	)
 	fs.StringVar(&out, "o", "", "output `file`: the shell .glb (default out/<name>-fur.glb), or for -format nsgo a .scene.yaml with the models beside it (default out/<name>-fur.scene.yaml for a model, <name>-fur.scene.yaml beside a scene)")
 	fs.StringVar(&format, "format", furFormatGLB, "`format`: glb for the shells alone, or nsgo for an NSGo Game scene whose object carries strand fur near the camera and the shells beyond -lod-distance")
@@ -89,6 +90,7 @@ func furDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Int64Var(&o.Seed, "seed", o.Seed, "strand `seed`")
 	fs.IntVar(&o.TexSize, "tex-size", o.TexSize, fmt.Sprintf("strand mask `pixels` across, a power of two %d-%d, a strand every 8", furshell.MinTexSize, furshell.MaxTexSize))
 	fs.IntVar(&budget, "budget", 100000, "`triangles` the shells may take before warning fur-over-budget")
+	fs.BoolVar(&hairMask, "hair-mask", false, "also write each layer's shell masks, its height h from 0 at the base to 1 at the outer shell, the taper 1-h and the root occlusion 0.25+0.75h, in the "+scenescatter.HairMaskAttribute+" VEC3 attribute, for a custom shell shader")
 	fs.Float64Var(&lod, "lod-distance", 10, "camera distance in `metres` where -format nsgo switches from strands to shells; 0 writes the strand object alone")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -163,7 +165,7 @@ func furDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 				Fix:     "use fewer -shells, a decimated model, or a larger -budget",
 			})
 		}
-		glb, err := furGLB(stem+"_fur_shells", res, root, tip)
+		glb, err := furGLB(stem+"_fur_shells", res, root, tip, hairMask)
 		if err != nil {
 			return err
 		}
@@ -372,8 +374,8 @@ func furMask(flagName, spec string, uvs [][2]float64, colors [][4]float64) ([]fl
 
 func wrapInt(i, n int) int { return ((i % n) + n) % n }
 
-// furGLB writes the groom as one node with a part per layer: the base opaque in the root colour, each shell an alpha-masked, double-sided material over its own strand mask, coloured from root to tip and darkened toward the roots.
-func furGLB(name string, res furshell.Result, root, tip [3]float64) ([]byte, error) {
+// furGLB writes the groom as one node with a part per layer: the base opaque in the root colour, each shell an alpha-masked, double-sided material over its own strand mask, coloured from root to tip and darkened toward the roots. With hairMask each layer also carries its shell masks in scenescatter.HairMaskAttribute.
+func furGLB(name string, res furshell.Result, root, tip [3]float64, hairMask bool) ([]byte, error) {
 	rootNode := scene3d.NewNode("main")
 	node := scene3d.NewNode(name)
 	if err := rootNode.AddChild(node); err != nil {
@@ -408,6 +410,13 @@ func furGLB(name string, res furshell.Result, root, tip [3]float64) ([]byte, err
 				}
 				part.VertexColors, m.LinearColors = vc, vc
 			}
+		}
+		if hairMask {
+			mask := make([]float32, 0, 3*len(l.Positions))
+			for range l.Positions {
+				mask = append(mask, float32(l.Height), float32(1-l.Height), float32(0.25+0.75*l.Height))
+			}
+			m.Custom = map[string]render3d.VertexAttribute{scenescatter.HairMaskAttribute: {Format: render3d.VertexAttributeFloat, Components: 3, Data: mask}}
 		}
 		part.Mesh, part.Material = m, mat
 		d.Parts = append(d.Parts, part)

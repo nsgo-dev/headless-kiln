@@ -11,7 +11,8 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-func WriteClothBakeTestGLB(t *testing.T, path string, withVColorPins bool) {
+// WriteClothSheetTestGLB writes a 1.2 by 1 m cloth sheet of 6 by 6 vertices; withVColorPins paints its 6 left-edge vertices black and the rest white in COLOR_0, so -pin vcolor and auto pin the left edge.
+func WriteClothSheetTestGLB(t *testing.T, path string, withVColorPins bool) {
 	t.Helper()
 	nx, ny := 5, 5
 	w, h := float32(1.2), float32(1.0)

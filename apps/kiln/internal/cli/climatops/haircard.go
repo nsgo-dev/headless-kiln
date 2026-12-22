@@ -18,11 +18,10 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenespline"
 )
 
-// haircardCommand generates layered real-time game hair-card strips or concentric fur-shell layers.
+// haircardCommand generates layered real-time game hair-card strips.
 var HaircardCommand = &cliassemble2.Command{
 	Name:    "haircard",
-	Args:    "[input.glb]",
-	Summary: "Generate real-time game hair-card strips from style presets or guide curves, or concentric fur-shell layers",
+	Summary: "Generate real-time game hair-card strips from style presets or guide curves",
 	Define:  defineHairCard,
 }
 
@@ -37,7 +36,6 @@ type HaircardResult struct {
 	Meshes        int                          `json:"meshes"`
 	Materials     int                          `json:"materials"`
 	CardStats     *scenescatter.HairCardStats  `json:"cardStats,omitempty"`
-	FurShellStat  *scenescatter.FurShellStats  `json:"furShellStats,omitempty"`
 	MaskAttribute string                       `json:"maskAttribute"`
 	Guides        string                       `json:"guides,omitempty"`
 	GuideStats    *scenescatter.HairGuideStats `json:"guideStats,omitempty"`
@@ -56,8 +54,6 @@ func defineHairCard(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 		gravity      float64
 		seed         int64
 		color        string
-		layers       int
-		gravityDroop float64
 		atlas        string
 		atlasTiles   int
 		out          string
@@ -73,19 +69,17 @@ func defineHairCard(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 		kinkFreq     float64
 		lengthRandom float64
 	)
-	fs.StringVar(&mode, "mode", scenescatter.HairCardModeCards, "generation `mode`: cards or fur-shells")
+	fs.StringVar(&mode, "mode", scenescatter.HairCardModeCards, "generation `mode`: cards (the fur shells -mode fur-shells made are kiln fur -hair-mask)")
 	fs.StringVar(&style, "style", scenescatter.HairStyleBob, "hairstyle `preset` for -mode cards: bob, long, spiky, ponytail or mohawk")
 	fs.StringVar(&headPath, "head", "", "custom head mesh `file` (.glb/.gltf/.obj/.stl) to conform hair-card roots and drape over (-mode cards)")
 	fs.IntVar(&strands, "strands", scenescatter.DefaultHairCardStrands, fmt.Sprintf("number of hair-card strands `N` (1-%d, -mode cards)", scenescatter.MaxHairCardStrands))
 	fs.Float64Var(&width, "width", 0, "hair-card ribbon width in `metres` (0 scales with head size and style, -mode cards)")
-	fs.Float64Var(&length, "length", 0, fmt.Sprintf("strand length in `metres` for -mode cards (0 uses style default), or outer fur offset in metres for -mode fur-shells (0 uses %.2f)", scenescatter.DefaultFurShellLength))
+	fs.Float64Var(&length, "length", 0, "strand length in `metres` for -mode cards (0 uses style default)")
 	fs.IntVar(&segments, "segments", scenescatter.DefaultHairCardSegments, fmt.Sprintf("lengthwise subdivisions `N` per hair-card strand (%d-%d, -mode cards)", scenescatter.MinHairCardSegments, scenescatter.MaxHairCardSegments))
 	fs.Float64Var(&curl, "curl", 0, "helical wave curl amplitude `factor` (>= 0; omit for style default, -mode cards)")
 	fs.Float64Var(&gravity, "gravity", 0, "gravity droop strength `factor` (omit for style default, -mode cards)")
 	fs.Int64Var(&seed, "seed", scenescatter.DefaultHairCardSeed, "deterministic RNG `seed` (-mode cards)")
-	fs.StringVar(&color, "color", "", fmt.Sprintf("material base sRGB `#rrggbb` color (defaults to %s for cards; preserves source material for fur-shells)", scenescatter.DefaultHairCardColor))
-	fs.IntVar(&layers, "layers", scenescatter.DefaultFurShellLayers, fmt.Sprintf("concentric shell layer count `N` (%d-%d, -mode fur-shells)", scenescatter.MinFurShellLayers, scenescatter.MaxFurShellLayers))
-	fs.Float64Var(&gravityDroop, "gravity-droop", 0, "downward Y droop in `metres` at the outermost fur shell, scaling with h^2 (-mode fur-shells)")
+	fs.StringVar(&color, "color", "", fmt.Sprintf("material base sRGB `#rrggbb` color (defaults to %s)", scenescatter.DefaultHairCardColor))
 	fs.StringVar(&atlas, "atlas", "", "hair-card atlas `png` (from texhaircard) embedded as the alpha-masked base colour, tinted by -color when set (-mode cards)")
 	fs.IntVar(&atlasTiles, "atlas-tiles", 0, fmt.Sprintf("map each strand's U onto one of `N` equal atlas tiles, matching texhaircard -tiles (0-%d, -mode cards)", scenescatter.MaxHairCardAtlasTiles))
 	fs.StringVar(&guidesPath, "guides", "", "guide curves YAML `file` (guides: a list of kiln curve documents, each drawn root to tip) to grow cards along instead of a -style preset (-mode cards)")
@@ -102,6 +96,9 @@ func defineHairCard(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
+		if strings.EqualFold(strings.TrimSpace(mode), furShellsMode) {
+			return clicore.Usagef("haircard -mode fur-shells was merged into kiln fur: run kiln fur <model> -o <out.glb> -hair-mask -length 0.04, its default length, with -shells N-1 for -layers N (8 by default, so -shells 7), -gravity D/L for -gravity-droop D at -length L, and -root-color and -tip-color for -color; fur draws alpha-tested strand masks coloured root to tip instead of keeping the model's material")
+		}
 		if out == "" {
 			return clicore.Usagef("haircard needs -o <out.glb>")
 		}
@@ -120,11 +117,6 @@ func defineHairCard(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 		case scenescatter.HairCardModeCards:
 			if len(args) > 0 {
 				return clicore.Usagef("haircard -mode cards takes no positional arguments (use -head <mesh.glb> for a custom head), got %d", len(args))
-			}
-			for _, f := range []string{"layers", "gravity-droop"} {
-				if set[f] {
-					return clicore.Usagef("-%s requires -mode fur-shells", f)
-				}
 			}
 			if guidesPath != "" {
 				return runHairCardGuides(a, set, scenescatter.HairGuideSpec{
@@ -215,73 +207,14 @@ func defineHairCard(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 				}
 			})
 
-		case scenescatter.HairCardModeFurShells:
-			if len(args) != 1 {
-				return clicore.Usagef("haircard -mode fur-shells needs one input mesh file, got %d", len(args))
-			}
-			for _, f := range append([]string{"style", "head", "strands", "width", "segments", "curl", "gravity", "seed", "atlas", "atlas-tiles", "guides", "groom"}, hairGuideFlags...) {
-				if set[f] {
-					return clicore.Usagef("-%s is only used with -mode cards", f)
-				}
-			}
-
-			inputPath := args[0]
-			srcScene, err := scenespline.LoadDeformMesh(inputPath)
-			if err != nil {
-				return err
-			}
-			base := filepath.Base(inputPath)
-			stem := strings.TrimSuffix(base, filepath.Ext(base))
-			spec := scenescatter.FurShellSpec{
-				Name:         stem + "_fur_shells",
-				Layers:       layers,
-				Length:       length,
-				GravityDroop: gravityDroop,
-				Color:        color,
-			}
-
-			builtScene, stats, err := scenespline.BuildFurShells(srcScene, spec)
-			if err != nil {
-				return err
-			}
-			glbBytes, report, err := scenespline.ExportHairGLB(builtScene)
-			if err != nil {
-				return err
-			}
-			// The written file carries the masks in MaskAttribute and no COLOR_0.
-			stats.HasVertexColors = false
-			if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
-				return err
-			}
-			if err := mediaexr.WriteFile(out, glbBytes); err != nil {
-				return err
-			}
-
-			doc := HaircardResult{
-				JSONResult: clicore.JSONResult{
-					Version:     clicore.JsonVersion,
-					Command:     "haircard",
-					Diagnostics: []diag.Diagnostic{},
-				},
-				Mode:          scenescatter.HairCardModeFurShells,
-				Input:         inputPath,
-				File:          out,
-				Bytes:         len(glbBytes),
-				Meshes:        report.Meshes,
-				Materials:     report.Materials,
-				MaskAttribute: scenescatter.HairMaskAttribute,
-				FurShellStat:  &stats,
-			}
-			return a.FinishReport(asJSON, &doc, &doc.JSONResult, func(w io.Writer) {
-				fmt.Fprintf(w, "generated %d fur-shell layers for %s (len %.4f m, %d verts, %d tris) -> %s (%d bytes)\n",
-					stats.Layers, filepath.Base(inputPath), stats.Length, stats.Vertices, stats.Triangles, out, len(glbBytes))
-			})
-
 		default:
-			return clicore.Usagef("-mode must be cards or fur-shells, got %q", mode)
+			return clicore.Usagef("-mode must be cards, got %q", mode)
 		}
 	}
 }
+
+// furShellsMode is the -mode haircard had before kiln fur took over its shells.
+const furShellsMode = "fur-shells"
 
 // hairGuideFlags are the child-strand controls that only -guides uses.
 var hairGuideFlags = []string{"children", "child-mode", "child-radius", "clump", "roughness", "kink", "kink-freq", "length-random"}

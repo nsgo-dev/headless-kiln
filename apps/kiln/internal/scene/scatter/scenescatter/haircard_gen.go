@@ -15,8 +15,7 @@ import (
 
 // Supported modes and hairstyle presets for kiln haircard.
 const (
-	HairCardModeCards     = "cards"
-	HairCardModeFurShells = "fur-shells"
+	HairCardModeCards = "cards"
 
 	HairStyleBob      = "bob"
 	HairStyleLong     = "long"
@@ -25,7 +24,7 @@ const (
 	HairStyleMohawk   = "mohawk"
 )
 
-// Hair-card and fur-shell defaults and bounds.
+// Hair-card defaults and bounds.
 const (
 	DefaultHairCardStrands   = 32
 	MaxHairCardStrands       = 1024
@@ -36,11 +35,6 @@ const (
 	DefaultHairCardColor     = "#3b2618"
 	DefaultHairCardRoughness = 0.45
 	MaxHairCardAtlasTiles    = 16
-
-	DefaultFurShellLayers = 8
-	MinFurShellLayers     = 2
-	MaxFurShellLayers     = 64
-	DefaultFurShellLength = 0.04
 )
 
 // HairCardSpec configures procedural real-time game hair-card strip generation.
@@ -84,31 +78,6 @@ type HairCardStats struct {
 	// TileStrands counts the strands mapped onto each atlas tile.
 	TileStrands []int  `json:"tileStrands,omitempty"`
 	Atlas       string `json:"atlas,omitempty"`
-}
-
-// FurShellSpec configures real-time concentric fur-shell layer generation over an input mesh.
-type FurShellSpec struct {
-	Name         string  `json:"name,omitempty"`
-	Layers       int     `json:"layers,omitempty"`
-	Length       float64 `json:"length,omitempty"`
-	GravityDroop float64 `json:"gravityDroop,omitempty"`
-	Color        string  `json:"color,omitempty"`
-}
-
-// FurShellStats summarizes a generated fur-shell mesh.
-type FurShellStats struct {
-	Mode            string         `json:"mode"`
-	Layers          int            `json:"layers"`
-	Length          float64        `json:"length"`
-	GravityDroop    float64        `json:"gravityDroop"`
-	SourceVertices  int            `json:"sourceVertices"`
-	SourceTriangles int            `json:"sourceTriangles"`
-	Vertices        int            `json:"vertices"`
-	Triangles       int            `json:"triangles"`
-	Bounds          scenecore4.Box `json:"bounds"`
-	HasTangents     bool           `json:"hasTangents"`
-	HasVertexColors bool           `json:"hasVertexColors"`
-	DoubleSided     bool           `json:"doubleSided"`
 }
 
 // hairRNG is a deterministic splitmix64/xorshift64* PRNG with no global state.

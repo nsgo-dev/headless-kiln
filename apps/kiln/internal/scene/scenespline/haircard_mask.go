@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
-// ExportHairGLB exports a BuildHairCards or BuildFurShells scene as a GLB with the shader masks the builders keep in each part's vertex colours moved to HairMaskAttribute and no COLOR_0. glTF multiplies COLOR_0 into the base colour, so writing masks there renders the roots black and tints each strand in any standard viewer or importer; an underscore-prefixed attribute is ignored by loaders that do not know it. sc is not modified.
+// ExportHairGLB exports a BuildHairCards scene as a GLB with the shader masks the builders keep in each part's vertex colours moved to HairMaskAttribute and no COLOR_0. glTF multiplies COLOR_0 into the base colour, so writing masks there renders the roots black and tints each strand in any standard viewer or importer; an underscore-prefixed attribute is ignored by loaders that do not know it. sc is not modified.
 func ExportHairGLB(sc *sceneclothedit1.Scene) ([]byte, scenemodel.ExportReport, error) {
 	if sc == nil || sc.Built == nil {
 		return nil, scenemodel.ExportReport{}, errors.New("scene: nil hair scene")
