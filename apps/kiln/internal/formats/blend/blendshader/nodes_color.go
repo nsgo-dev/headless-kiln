@@ -219,7 +219,7 @@ func ReadCurveMapping(v blend.Value, n int) *blendfunc.CurveMapping {
 
 // curveMapping reads a CurveMapping, the range its first n curves span and whether it extrapolates (CUMA_EXTEND_EXTRAPOLATE).
 func curveMapping(v blend.Value, n int) (m *blendfunc.CurveMapping, minX, maxX float32) {
-	m = &blendfunc.CurveMapping{Extrapolate: v.Int("flag")&16 != 0, Clip: v.Int("flag")&1 != 0}
+	m = &blendfunc.CurveMapping{Extrapolate: v.Int("flag")&blendfunc.CurveMappingExtrapolate != 0, Clip: v.Int("flag")&blendfunc.CurveMappingClip != 0}
 	clip := v.Sub("clipr")
 	m.ClipMin = [2]float32{float32(clip.Float("xmin")), float32(clip.Float("ymin"))}
 	m.ClipMax = [2]float32{float32(clip.Float("xmax")), float32(clip.Float("ymax"))}

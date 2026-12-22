@@ -883,6 +883,15 @@ def build_attrmod():
     add_colors(qs)
     link(bpy.data.objects.new("QuadSplit", qs)).location = (33, 0, 0)
 
+    # A weight curve that extends its end slopes, its points short of 0 and 1 so the extension moves the weights.
+    ob = weighted("VWEditCurveExtend", (18, 5, 0))
+    m = ob.modifiers.new("VWEdit", "VERTEX_WEIGHT_EDIT")
+    m.vertex_group, m.falloff_type = "A", "CURVE"
+    cm = m.map_curve
+    cm.extend = "EXTRAPOLATED"
+    cm.curves[0].points[0].location, cm.curves[0].points[1].location = (0.2, 0.1), (0.7, 0.9)
+    cm.update()
+
 
 def attr_truth(ob):
     # The mesh Blender evaluates for ob, as evaluated_truth records it, and every corner's position with its first colour attribute's colour.
