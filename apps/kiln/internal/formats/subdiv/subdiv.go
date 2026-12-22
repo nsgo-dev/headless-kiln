@@ -1,4 +1,4 @@
-// Package subdiv subdivides a polygon mesh with Catmull-Clark subdivision as OpenSubdiv does, with the semi-sharp creases, boundary and face-varying interpolation options and limit surface of its Catmull-Clark scheme, and lays the result out in the order Blender's Subdivision Surface modifier gives its vertices, edges and faces.
+// Package subdiv subdivides a polygon mesh with Catmull-Clark subdivision as OpenSubdiv does, with the semi-sharp creases, boundary and face-varying interpolation options and limit surface of its Catmull-Clark scheme, and lays the result out in the order Blender's Subdivision Surface modifier gives its vertices, edges and faces; Grids gives the limit surface's tangents in the corner grids Blender's Multiresolution modifier keeps its displacement in.
 //
 // The refinement rules follow OpenSubdiv's source, which LICENSE credits; the order was derived from the meshes Blender evaluates. The limit surface is exact at every vertex when the subdivision levels are at most the isolation level OpenSubdiv's patches are built at; deeper levels take the exact limit surface between those vertices where OpenSubdiv evaluates approximating Gregory patches around irregular vertices.
 package subdiv
@@ -70,6 +70,8 @@ type Surface struct {
 	cornerOut [][2]int32
 	// sharpSteps is how many levels the isolation level lies below the last one refined, which the corners OpenSubdiv keeps are refined further by.
 	sharpSteps int
+	// gridVert is the subdivided vertex at point x, y of corner k's grid of base face f (see GridPoint).
+	gridVert func(f int, k, x, y int32) int32
 }
 
 // Subdivide subdivides m.
@@ -206,7 +208,7 @@ func (s *Surface) refine(levels []*level, data []float64, dim int, smoothRules, 
 	return out
 }
 
-// FaceVarying subdivides per-corner data of dim components, such as a UV map, by mode: corners of a vertex holding equal values form one region, the edges between different values are its boundaries, and each region subdivides as a mesh of its own, onto the limit surface when the surface is. It returns the data at each subdivided corner.
+// FaceVarying subdivides per-corner data of dim components, such as a UV map, by mode: corners of a vertex holding equal values form one region (data of two components is taken for a UV map, whose faces wound one way round in it and those wound the other never share a region, as Blender has them), the edges between different values are its boundaries, and each region subdivides as a mesh of its own, onto the limit surface when the surface is. It returns the data at each subdivided corner.
 func (s *Surface) FaceVarying(in []float64, dim int, mode FVarMode) []float64 {
 	levels, data := s.fvarLevels(in, dim, mode)
 	smoothRules := mode != FVarLinear && !s.opts.Bilinear

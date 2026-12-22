@@ -27,7 +27,13 @@ type subsurfGolden map[string]struct {
 
 // TestSubsurfMatchesBlender holds the Subdivision Surface modifier to the meshes Blender evaluates: counts, faces and edges exactly, positions within 1e-4, UV maps, attributes, colours and weights within 1e-4 (byte colours within a byte), and corner normals, carried custom ones or those kiln shades the mesh with, within 3e-3, as a few carried custom normals differ from Blender's by up to 2.6e-3.
 func TestSubsurfMatchesBlender(t *testing.T) {
-	f, err := os.Open("testdata/subsurf_b52.json.gz")
+	matchSubdivided(t, "testdata/subsurf_b52", 1e-4, 3e-3)
+}
+
+// matchSubdivided evaluates the modifiers of each object of fixture.blend that fixture.json.gz records, as make_subsurf.py records them, and compares the result: counts, faces and edges exactly, positions within tol, weights and attributes within 1e-4 (byte colours within a byte) and corner normals within normalTol.
+func matchSubdivided(t *testing.T, fixture string, tol, normalTol float64) {
+	t.Helper()
+	f, err := os.Open(fixture + ".json.gz")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +46,7 @@ func TestSubsurfMatchesBlender(t *testing.T) {
 	if err := json.NewDecoder(zr).Decode(&want); err != nil {
 		t.Fatal(err)
 	}
-	data, err := os.ReadFile("testdata/subsurf_b52.blend")
+	data, err := os.ReadFile(fixture + ".blend")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +72,7 @@ func TestSubsurfMatchesBlender(t *testing.T) {
 				t.Fatalf("got %d vertices, %d edges and %d faces, want %d, %d and %d", len(m.Positions), len(m.Edges), m.Faces(), w.Vertices, w.Edges, w.Faces)
 			}
 			for i, p := range w.Positions {
-				if d := dist3(f64(m.Positions[i]), p); d > 1e-4 {
+				if d := dist3(f64(m.Positions[i]), p); d > tol {
 					t.Fatalf("vertex %d at %v, want %v", i, m.Positions[i], p)
 				}
 			}
@@ -104,7 +110,7 @@ func TestSubsurfMatchesBlender(t *testing.T) {
 				normals = m.CornerNormals(o.Mesh.Value.File().Version)
 			}
 			for c, n := range w.Normals {
-				if d := dist3(f64(normals[c]), n); d > 3e-3 {
+				if d := dist3(f64(normals[c]), n); d > normalTol {
 					t.Fatalf("corner %d normal %v, want %v", c, normals[c], n)
 				}
 			}
