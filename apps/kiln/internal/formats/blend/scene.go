@@ -253,6 +253,10 @@ type reader struct {
 	fonts map[*Block]*blendtext.Font
 	// metaballs holds the metaball objects read, polygonized by family once every world transform is known.
 	metaballs []*Object
+	// libs holds the library files read, by their path as open takes it, nil for one that could not be read; libIDs each library's IDs by name; linking the placeholders being followed, so libraries that link each other in a cycle end.
+	libs    map[string]*File
+	libIDs  map[*File]map[string]*Block
+	linking map[*Block]bool
 }
 
 func (r *reader) warn(kind, target, format string, args ...any) {
@@ -273,7 +277,8 @@ func (f *File) Scene() (*Scene, error) { return f.SceneOptions(Options{}) }
 
 // SceneOptions is Scene with options.
 func (f *File) SceneOptions(opts Options) (*Scene, error) {
-	r := &reader{f: f, sc: &Scene{Version: f.Version}, objects: map[*Block]*Object{}, meshes: map[*Block]*Mesh{}, mats: map[*Block]*Material{}, images: map[*Block]*Image{}, arms: map[*Block]*Armature{}, actions: map[*Block]*Action{}, cols: map[*Block]*Collection{}, seen: map[string]bool{}, open: opts.Open, fonts: map[*Block]*blendtext.Font{}}
+	r := &reader{f: f, sc: &Scene{Version: f.Version}, objects: map[*Block]*Object{}, meshes: map[*Block]*Mesh{}, mats: map[*Block]*Material{}, images: map[*Block]*Image{}, arms: map[*Block]*Armature{}, actions: map[*Block]*Action{}, cols: map[*Block]*Collection{}, seen: map[string]bool{}, open: opts.Open, fonts: map[*Block]*blendtext.Font{}, libs: map[string]*File{}, libIDs: map[*File]map[string]*Block{}, linking: map[*Block]bool{}}
+	r.link(f, "")
 	var scene Value
 	for _, b := range f.BlocksByCode("GLOB") {
 		if s := f.View(b).Get("curscene"); s.Valid() {
@@ -284,14 +289,6 @@ func (f *File) SceneOptions(opts Options) (*Scene, error) {
 		if scs := f.BlocksByCode(IDCode("SC")); len(scs) > 0 {
 			scene = f.View(scs[0])
 		}
-	}
-	for _, b := range f.BlocksByCode(IDCode("LI")) {
-		lib := f.View(b)
-		// A library is reported when some ID links to it; an archive library (flag 1), whose linked IDs Blender 5 packs into the file as the Smooth by Angle asset is, is not, nor is one that nothing links to.
-		if lib.Int("flag")&1 != 0 || !linksTo(f, b) {
-			continue
-		}
-		r.warn("linked_library", lib.IDName(), "data linked from %s is not in this file and is left out%s", lib.String("filepath", "name"), keepGLTF)
 	}
 	var obs []*Block
 	if scene.Valid() {
@@ -366,28 +363,21 @@ func (f *File) SceneOptions(opts Options) (*Scene, error) {
 // notExported names the collection whose objects Blender's glTF exporter leaves out wherever they are.
 const notExported = "glTF_not_exported"
 
-// linksTo reports whether some ID of the file, a linked ID's placeholder included, is linked from library block lib.
-func linksTo(f *File, lib *Block) bool {
-	for _, b := range f.Blocks {
-		if !b.IsID() || b == lib {
-			continue
-		}
-		v := f.View(b)
-		if id := v.Sub("id"); id.Valid() {
-			v = id
-		}
-		if v.Valid() && v.Ptr("lib") == lib.OldPtr {
-			return true
-		}
+// unlinked reports whether object block b is the placeholder of an object linked from a library that was not followed, as linked reports, warning the first time.
+func (r *reader) unlinked(b *Block) bool {
+	if b.Code != placeholderCode {
+		return false
 	}
-	return false
+	name := r.f.View(b).String("name")
+	r.warn("linked_library", name[min(2, len(name)):], "the object is linked from a library that is not read and is left out%s", keepGLTF)
+	return true
 }
 
 // sceneObjects lists the objects of scene's collections, as Blender's glTF exporter takes them by default: hidden, disabled and excluded ones included, but none of the collection named glTF_not_exported, which are reported.
 func (r *reader) sceneObjects(scene Value) []*Block {
 	var obs []*Block
 	for _, b := range collectionObjects(scene.Get("master_collection")) {
-		if !r.notExported(b) {
+		if !r.unlinked(b) && !r.notExported(b) {
 			obs = append(obs, b)
 		}
 	}
@@ -455,7 +445,7 @@ func (r *reader) instance(o *Object) {
 	o.Instance = c
 	var obs []*Block
 	for _, b := range collectionObjects(col) {
-		if !r.notExported(b) {
+		if !r.unlinked(b) && !r.notExported(b) {
 			obs = append(obs, b)
 		}
 	}
@@ -490,6 +480,7 @@ func (r *reader) object(b *Block) *Object {
 	if o := r.objects[b]; o != nil {
 		return o
 	}
+	defer r.within(b)()
 	v := r.f.View(b)
 	o := &Object{Name: v.IDName(), Value: v, Local: Identity(), World: Identity()}
 	r.objects[b] = o
@@ -718,6 +709,7 @@ func (r *reader) armature(v Value) *Armature {
 	if a := r.arms[v.Block()]; a != nil {
 		return a
 	}
+	defer r.within(v.Block())()
 	a := &Armature{Name: v.IDName()}
 	r.arms[v.Block()] = a
 	var walk func(list []Value, parent *Bone)

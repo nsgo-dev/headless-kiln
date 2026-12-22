@@ -17,6 +17,9 @@ func (f *File) View(b *Block) Value {
 	if b == nil {
 		return Value{}
 	}
+	if g := f.of(b); g != f {
+		return g.View(b)
+	}
 	st := f.Struct(b)
 	if st == nil || st.Size == 0 || len(b.Data) < st.Size {
 		return Value{f: f, block: b}
@@ -28,6 +31,9 @@ func (f *File) View(b *Block) Value {
 func (f *File) Elems(b *Block) []Value {
 	if b == nil {
 		return nil
+	}
+	if g := f.of(b); g != f {
+		return g.Elems(b)
 	}
 	st := f.Struct(b)
 	if st == nil || st.Size == 0 {
@@ -43,6 +49,9 @@ func (f *File) Elems(b *Block) []Value {
 
 // ElemsAs returns every struct named name that fits in block b, laid over its data whatever struct the block's header names, for arrays whose type the pointer to them implies.
 func (f *File) ElemsAs(b *Block, name string) []Value {
+	if g := f.of(b); g != f {
+		return g.ElemsAs(b, name)
+	}
 	st := f.SDNA.Lookup(name)
 	if b == nil || st == nil || st.Size == 0 {
 		return nil
@@ -60,6 +69,9 @@ func (f *File) ElemsAs(b *Block, name string) []Value {
 
 // ViewAs returns the struct named name laid over the start of block b, for data written raw whose type the pointer to it implies.
 func (f *File) ViewAs(b *Block, name string) Value {
+	if g := f.of(b); g != f {
+		return g.ViewAs(b, name)
+	}
 	st := f.SDNA.Lookup(name)
 	if b == nil || st == nil || len(b.Data) < st.Size {
 		return Value{}
@@ -300,6 +312,9 @@ func (f *File) Pointers(b *Block) []uint64 {
 	if b == nil {
 		return nil
 	}
+	if g := f.of(b); g != f {
+		return g.Pointers(b)
+	}
 	n := len(b.Data) / f.PointerSize
 	out := make([]uint64, n)
 	for i := range out {
@@ -368,6 +383,9 @@ func (f *File) Float32s(b *Block) []float32 {
 	if b == nil {
 		return nil
 	}
+	if g := f.of(b); g != f {
+		return g.Float32s(b)
+	}
 	out := make([]float32, len(b.Data)/4)
 	for i := range out {
 		out[i] = math.Float32frombits(f.Order.Uint32(b.Data[i*4:]))
@@ -379,6 +397,9 @@ func (f *File) Float32s(b *Block) []float32 {
 func (f *File) Int32s(b *Block) []int32 {
 	if b == nil {
 		return nil
+	}
+	if g := f.of(b); g != f {
+		return g.Int32s(b)
 	}
 	out := make([]int32, len(b.Data)/4)
 	for i := range out {
