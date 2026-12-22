@@ -78,7 +78,7 @@ var helpEvalTasks = []struct {
 	{"merge several glb files into one", []string{"merge"}},
 	{"reduce draw calls by combining materials into an atlas", []string{"atlas", "matops", "glbopt"}},
 	{"simulate cloth draping over a character", []string{"clothsim", "garment"}},
-	{"break a mesh into voronoi fracture pieces", []string{"fracture"}},
+	{"break a mesh into voronoi fracture pieces", []string{"destruct"}},
 	{"show the yaml format reference for sculpt files", []string{"spec"}},
 	{"start a new character project from a template", []string{"init"}},
 	{"generate a wooden barrel prop", []string{"gen mesh barrel"}},
