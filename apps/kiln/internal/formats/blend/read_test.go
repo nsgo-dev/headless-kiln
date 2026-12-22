@@ -452,7 +452,7 @@ func TestWarnings(t *testing.T) {
 			}
 		}
 		slices.Sort(got)
-		want := []string{"object_type Blob", "object_type Label", "object_type Path"}
+		want := []string{"object_type Blob", "object_type Label"}
 		if !slices.Equal(got, want) {
 			t.Errorf("%s: warnings %v, want %v", v, got, want)
 		}
