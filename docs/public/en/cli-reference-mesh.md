@@ -643,27 +643,6 @@ kiln meshlodcheck [flags] <lod0.glb> <lod1.glb> [lod2.glb ...]
 | `-require-same-materials` |  | fail if any LOD's material count differs from LOD0 |
 | `-samples count` | `512` | deterministic surface sample count per LOD (16-8192) |
 
-## kiln meshvcolor
-
-Paint, gradient-fill, material-ID tag, invert or blend GLB COLOR\_0 vertex colors.
-
-```sh
-kiln meshvcolor [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-axis axis` | `y` | gradient axis: x, y or z |
-| `-blend op` | `replace` | blend op with existing COLOR\_0: replace, multiply, add or lerp |
-| `-channels mask` | `rgba` | channel write mask: non-empty subset of r, g, b, a |
-| `-color-a #RRGGBB` | `#ffffff` | primary #RRGGBB or #RRGGBBAA sRGB hex color |
-| `-color-b #RRGGBB` | `#000000` | secondary #RRGGBB or #RRGGBBAA sRGB hex color |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-mix factor` | `1` | blend factor for multiply, add or lerp (0.0..1.0) |
-| `-mode mode` | `solid` | paint mode: solid, gradient, radial, material-id or invert |
-| `-o file` |  | output GLB file (required) |
-| `-power exponent` | `1` | gradient curve exponent (> 0) |
-
 ## kiln meshboundsfix
 
 Audit and repair glTF POSITION and animation timestamp accessor min/max bounds with optional frustum-culling padding, or with -anim compute culling bounds that hold every animation clip and write them for glTF and game engines.
@@ -722,24 +701,6 @@ kiln meshsubmesh [flags] <input.glb>
 | `-min-tris N` |  | drop submeshes with fewer than N triangles (>= 0) |
 | `-o file` |  | output GLB file (omit for inspect-only mode) |
 | `-sort order` | `none` | submesh sort order: none, draw-order, tris-desc, or material |
-
-## kiln meshuvcopy
-
-Copy, swap or move TEXCOORD UV channels across primitives in a GLB without modifying binary buffers.
-
-```sh
-kiln meshuvcopy [flags] <input.glb>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-from index` |  | source UV channel index in \[0, 3\] (TEXCOORD\_N) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-match filter` |  | case-insensitive substring filter on material names (empty targets all primitives) |
-| `-mode mode` | `copy` | UV channel operation mode: copy, swap or move |
-| `-o file` |  | output GLB file (required) |
-| `-only-missing` |  | in copy mode, only populate primitives missing the destination UV channel |
-| `-to index` | `1` | destination UV channel index in \[0, 3\] (TEXCOORD\_N) |
 
 ## kiln meshuvtile
 
@@ -827,7 +788,7 @@ kiln meshsculpt [flags] <model.glb|.gltf|.obj|.stl>
 
 ## kiln meshcache
 
-Apply a PC2 or MDD vertex cache to a model as Blender's Mesh Cache modifier does, as morph targets and a weights clip or one evaluated frame, or export a model's animation to PC2, MDD or an Alembic geometry cache.
+Apply a PC2 or MDD vertex cache to a model as Blender's Mesh Cache modifier does, as morph targets and a weights clip or one evaluated frame, or export a model's animation to PC2 or MDD.
 
 ```sh
 kiln meshcache [flags] apply|export <model.glb|.gltf|.obj|.stl|scene.yaml>
@@ -841,13 +802,13 @@ kiln meshcache [flags] apply|export <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-eval-frame frame` |  | apply: cache frame custom play mode evaluates, fractional between frames |
 | `-factor factor` | `1` | apply: blend factor from the mesh (0) to the cached result (1) |
 | `-flip-axis axes` |  | Kiln axes (any of x, y, z) negated after the axis conversion |
-| `-forward-axis axis` | `-z` | the cache's forward axis (x, y, z, -x, -y, -z), which maps to Kiln's -z; y with -up-axis z reads Blender object space; an .abc keeps Kiln's axes |
+| `-forward-axis axis` | `-z` | the cache's forward axis (x, y, z, -x, -y, -z), which maps to Kiln's -z; y with -up-axis z reads Blender object space |
 | `-fps N` | `30` | frames per second N of the applied clip or the exported samples (1-240) |
 | `-frame-scale scale` | `1` | apply: cache frames per scene frame, the scale scene frame f reads cache frame scale\*f - frame-start at |
 | `-frame-start frame` |  | apply: scene frame the cache's frame 0 plays at (scene play mode) |
 | `-interpolation mode` | `linear` | apply: mode none reads the nearest cache frame, linear blends the two around it |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | apply: output file .glb (default out/\<name>-meshcache.glb); export: the .pc2, .mdd or .abc file to write (required); an .abc holds an Xform and a PolyMesh with normals and texture coordinates for each mesh part, Y up in metres |
+| `-o file` |  | apply: output file .glb (default out/\<name>-meshcache.glb); export: the .pc2 or .mdd file to write (required); kiln export writes an Alembic .abc |
 | `-play-mode mode` | `scene` | apply: mode scene keys a clip over the cache, custom bakes the frame -eval-frame into the mesh |
 | `-space space` | `object` | space of the cache positions: object (each mesh's node space) or world (against the rest-pose transforms) |
 | `-up-axis axis` | `y` | the cache's up axis, which maps to Kiln's y |
