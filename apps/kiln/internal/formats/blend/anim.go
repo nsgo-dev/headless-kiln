@@ -226,7 +226,7 @@ func (r *reader) fcurve(owner string, v Value) *FCurve {
 	c := &FCurve{Path: v.CString("rna_path"), Index: int(v.Int("array_index")), LinearExtend: v.Int("extend") == fcurveExtendLin, Discrete: v.Int("flag")&fcurveDiscrete != 0, Integer: v.Int("flag")&fcurveInteger != 0}
 	for _, mv := range v.List("modifiers") {
 		m := r.fmodifier(mv)
-		if !m.Muted && (m.Type == fmodNoise || m.Type == fmodSmooth || m.Type < fmodGenerator || m.Type > fmodSmooth) {
+		if !m.Muted && (m.Type == fmodNoise || m.Type == fmodFilter || m.Type == fmodPython || m.Type == fmodSmooth || m.Type < fmodGenerator || m.Type > fmodSmooth) {
 			r.warn("animation", owner, "the %s F-curve modifier on %s[%d] is not applied", fmodName(m.Type), c.Path, c.Index)
 		}
 		c.Modifiers = append(c.Modifiers, m)
@@ -260,6 +260,10 @@ func (r *reader) animData(v Value) *AnimData {
 	if !adt.Valid() {
 		return nil
 	}
+	if r.animated == nil {
+		r.animated = map[*Block]bool{}
+	}
+	r.animated[v.Block()] = true
 	// ADT_NLA_SOLO_TRACK and ADT_NLA_EVAL_OFF of AnimData.flag; NLATRACK_MUTED and NLATRACK_SOLO of NlaTrack.flag.
 	const (
 		adtSolo, adtNLAOff     = 1 << 0, 1 << 1
@@ -275,6 +279,10 @@ func (r *reader) animData(v Value) *AnimData {
 			d.Drivers = append(d.Drivers, c)
 		}
 	}
+	// AnimData.act_extendmode: hold (0), hold forward (1) or nothing (2).
+	if mode := adt.Int("act_extendmode"); mode != 0 && d.Action != nil {
+		r.warn("animation", v.IDName(), "the active action %q extrapolates by %s, which is left out; it holds its ends", d.Action.Name, map[int64]string{1: "Hold Forward", 2: "Nothing"}[mode])
+	}
 	for _, tv := range adt.List("nla_tracks") {
 		t := NLATrack{Name: tv.String("name"), Mute: tv.Int("flag")&trackMuted != 0, Solo: tv.Int("flag")&trackSolo != 0}
 		for _, sv := range tv.List("strips") {
@@ -282,6 +290,12 @@ func (r *reader) animData(v Value) *AnimData {
 				// Transition and meta strips play no action of their own.
 				r.warn("animation", t.Name, "the NLA strip %q is a transition or meta strip and is left out", sv.String("name"))
 				continue
+			}
+			if sv.Float("blendin") != 0 || sv.Float("blendout") != 0 {
+				r.warn("animation", t.Name, "the NLA strip %q blends in or out, which is left out; it plays at its full influence throughout", sv.String("name"))
+			}
+			if len(sv.List("fcurves")) > 0 {
+				r.warn("animation", t.Name, "the NLA strip %q animates its influence or time, which is left out", sv.String("name"))
 			}
 			sf := sv.Int("flag")
 			// A strip's influence counts only when it is set by hand; otherwise the strip plays in full.

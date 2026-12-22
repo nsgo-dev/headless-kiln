@@ -1,7 +1,9 @@
 package blend
 
 import (
+	"cmp"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -299,6 +301,8 @@ type reader struct {
 	refs []*Object
 	// skip holds the objects of the glTF_not_exported collection.
 	skip map[*Block]bool
+	// animated holds the data-blocks whose animation data animData has read, which unreadAnimation leaves alone.
+	animated map[*Block]bool
 	// instancers holds the empties that instance a collection, resolved once the scene's own objects are read.
 	instancers []*Object
 	seen       map[string]bool
@@ -424,6 +428,7 @@ func (f *File) SceneOptions(opts Options) (*Scene, error) {
 			r.sc.World = ReadWorld(w, r.f.Version)
 		}
 	}
+	r.unreadAnimation(scene)
 	return r.sc, nil
 }
 
@@ -1086,4 +1091,64 @@ func (r *reader) lightLink(col Value) *LightLink {
 		}
 	}
 	return l
+}
+
+// unreadAnimation reports the animation kiln does not read: actions, NLA tracks and drivers on the data of the scene's objects (a camera's lens, a light's power, a mesh's or armature's own properties), on their materials and material node trees, and on the scene's world. Data-blocks whose animation data animData read, such as objects, shape keys, curves and Grease Pencil data, are left alone.
+func (r *reader) unreadAnimation(scene Value) {
+	seen := map[*Block]bool{}
+	check := func(v Value, what, name string) {
+		if !v.Valid() || seen[v.Block()] {
+			return
+		}
+		seen[v.Block()] = true
+		if r.animated[v.Block()] {
+			return
+		}
+		adt := v.Get("adt")
+		if !adt.Valid() {
+			return
+		}
+		var kinds []string
+		if adt.Deref("action") != nil {
+			kinds = append(kinds, "an action")
+		}
+		if len(adt.List("nla_tracks")) > 0 {
+			kinds = append(kinds, "NLA tracks")
+		}
+		if len(adt.List("drivers")) > 0 {
+			kinds = append(kinds, "drivers")
+		}
+		if len(kinds) > 0 {
+			r.warn("animation", name, "the %s %s has %s, which kiln does not import; it keeps its saved values", what, name, strings.Join(kinds, " and "))
+		}
+	}
+	material := func(v Value) {
+		check(v, "material", v.IDName())
+		check(v.Get("nodetree"), "node tree of material", v.IDName())
+	}
+	// Blocks in file order, so the reports come out the same every time.
+	byPtr := func(bs []*Block) []*Block {
+		slices.SortFunc(bs, func(a, b *Block) int { return cmp.Compare(a.OldPtr, b.OldPtr) })
+		return bs
+	}
+	for _, b := range byPtr(slices.Collect(maps.Keys(r.objects))) {
+		ov := r.f.View(b)
+		if d := ov.Deref("data"); d != nil {
+			dv := r.f.View(d)
+			check(dv, r.objects[b].Type+" data", dv.IDName())
+		}
+		for _, mb := range r.f.Pointers(ov.Deref("mat")) {
+			if m := r.f.ResolveID(mb); m != nil {
+				material(r.f.View(m))
+			}
+		}
+	}
+	for _, b := range byPtr(slices.Collect(maps.Keys(r.mats))) {
+		material(r.f.View(b))
+	}
+	if scene.Valid() {
+		w := scene.Get("world")
+		check(w, "world", w.IDName())
+		check(w.Get("nodetree"), "node tree of world", w.IDName())
+	}
 }

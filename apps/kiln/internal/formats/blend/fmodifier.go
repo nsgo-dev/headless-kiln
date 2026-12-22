@@ -11,6 +11,8 @@ const (
 	fmodEnvelope  = 3
 	fmodCycles    = 4
 	fmodNoise     = 5
+	fmodFilter    = 6
+	fmodPython    = 7
 	fmodLimits    = 8
 	fmodStepped   = 9
 	fmodSmooth    = 10
@@ -125,6 +127,10 @@ func fmodName(t int) string {
 	switch t {
 	case fmodNoise:
 		return "Noise"
+	case fmodFilter:
+		return "Filter"
+	case fmodPython:
+		return "Python"
 	case fmodSmooth:
 		return "Smooth (Gaussian)"
 	}
