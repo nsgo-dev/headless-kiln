@@ -550,24 +550,7 @@ func (s *Shader) bake(surf *Surface, w, h int, varying [numChannels]bool, pass [
 	return b
 }
 
-// tangentNormal writes world normal n in the tangent space of the render UV map at p: its coefficients on the interpolated tangent, bitangent and normal, so a glTF renderer's T x + B y + N z gives n back.
-func tangentNormal(p *point, n vec, out []float32) {
-	out[0], out[1], out[2] = 0, 0, 1
-	if p.s == nil || len(p.tan) == 0 || isZero(p.tan[0]) {
-		return
-	}
-	nn := p.N
-	t := safeNormalize(p.s.toWorld(xformVector, p.tan[0]))
-	// Orthogonalise the tangent against the normal, as MikkTSpace's frame is built.
-	t = safeNormalize(t.Sub(nn.Scale(nn.Dot(t))))
-	bt := nn.Cross(t).Scale(p.tsign[0])
-	c := vec{X: n.Dot(t), Y: n.Dot(bt), Z: n.Dot(nn)}
-	c = safeNormalize(c)
-	if isZero(c) || !finite(c) {
-		return
-	}
-	out[0], out[1], out[2] = c.X, c.Y, c.Z
-}
+
 
 // rasterize finds, for each texel whose centre a triangle covers in the render UV map, the last such triangle and the barycentric coordinates there, as Blender's bake fills its pixels.
 func rasterize(sf *surface, w, h int, refs []texelRef) {
