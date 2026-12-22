@@ -378,7 +378,9 @@ func TestAnimCopyErrors(t *testing.T) {
 		{"missing clone src", inPath, outPath, AnimCopyOptions{Clone: []string{"nope=dst"}}, "not found"},
 		{"bad clone pair", inPath, outPath, AnimCopyOptions{Clone: []string{"idle"}}, "expected src=dst"},
 		{"empty clip dst", inPath, outPath, AnimCopyOptions{Clips: []string{"idle="}}, "target name must not be empty"},
-		{"all excluded", inPath, outPath, AnimCopyOptions{Exclude: []string{"walk,idle,run,attack"}}, "no animation clips remain"},
+		{"bad exclude glob", inPath, outPath, AnimCopyOptions{Exclude: []string{"["}}, "invalid glob"},
+		{"renamed glob", inPath, outPath, AnimCopyOptions{Clips: []string{"r*=x"}}, "cannot rename"},
+		{"unmatched glob", inPath, outPath, AnimCopyOptions{Clips: []string{"zz*"}}, "matches no clip"},
 	}
 
 	for _, tc := range cases {

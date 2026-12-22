@@ -26,8 +26,10 @@ const (
 
 // AnimDecimateOptions configures DecimateAnimGLB.
 type AnimDecimateOptions struct {
-	// Clip names a single animation clip to decimate; empty decimates all clips in the GLB.
+	// Clip names a single animation clip to decimate; empty decimates all clips in the GLB unless Clips names some.
 	Clip string
+	// Clips names further clips to decimate, each a clip name or else a 0-based clip index.
+	Clips []string
 	// PosTol is the maximum allowed translation Euclidean error in meters (default 1e-3 when unset and 0).
 	PosTol    float64
 	PosTolSet bool
@@ -144,35 +146,56 @@ func DecimateAnimGLB(inPath, outPath string, opts AnimDecimateOptions) (AnimDeci
 	var rep AnimDecimateReport
 
 	if strings.TrimSpace(inPath) == "" {
-		return rep, errors.New("animdecimate: input path is required")
+		return rep, errors.New("decimate: input path is required")
 	}
 	if strings.TrimSpace(outPath) == "" {
-		return rep, errors.New("animdecimate: output path is required")
-	}
-
-	tols, err := adecResolveTolerances(opts)
-	if err != nil {
-		return rep, err
+		return rep, errors.New("decimate: output path is required")
 	}
 
 	glb, err := os.ReadFile(inPath)
 	if err != nil {
-		return rep, fmt.Errorf("animdecimate: read %q: %w", inPath, err)
+		return rep, fmt.Errorf("decimate: read %q: %w", inPath, err)
+	}
+	outGLB, rep, err := DecimateAnimGLBBytes(glb, opts)
+	if err != nil {
+		return rep, err
+	}
+	if err := adecWriteFileAtomic(outPath, outGLB); err != nil {
+		return rep, fmt.Errorf("decimate: write %q: %w", outPath, err)
+	}
+	rep.Input = inPath
+	rep.Output = outPath
+	return rep, nil
+}
+
+// DecimateAnimGLBBytes is DecimateAnimGLB on a GLB in memory: it returns the decimated GLB and a report without Input and Output.
+func DecimateAnimGLBBytes(glb []byte, opts AnimDecimateOptions) ([]byte, AnimDecimateReport, error) {
+	var rep AnimDecimateReport
+	tols, err := adecResolveTolerances(opts)
+	if err != nil {
+		return nil, rep, err
 	}
 	doc, err := gltf.Load(glb, nil)
 	if err != nil {
-		return rep, fmt.Errorf("animdecimate: load glb: %w", err)
+		return nil, rep, fmt.Errorf("decimate: load glb: %w", err)
 	}
 	if len(doc.Animations) == 0 {
-		return rep, errors.New("animdecimate: input GLB contains no animations")
+		return nil, rep, errors.New("decimate: input GLB contains no animations")
 	}
 
-	targetIdx := -1
-	if clipName := strings.TrimSpace(opts.Clip); clipName != "" {
-		targetIdx = animcore.FindAnimationIndex(doc, clipName)
-		if targetIdx < 0 {
-			return rep, fmt.Errorf("animdecimate: clip %q not found (available: %v)", clipName, animcore.AvailableClipNames(doc))
+	var targets map[int]bool
+	for _, clipName := range append([]string{opts.Clip}, opts.Clips...) {
+		if clipName = strings.TrimSpace(clipName); clipName == "" {
+			continue
 		}
+		idx := animcore.FindClipIndex(doc, clipName)
+		if idx < 0 {
+			return nil, rep, fmt.Errorf("decimate: clip %q not found (available: %v)", clipName, animcore.AvailableClipNames(doc))
+		}
+		if targets == nil {
+			targets = map[int]bool{}
+		}
+		targets[idx] = true
 	}
 
 	entries := make([]animcore.AsliceAnimEntry, 0, len(doc.Animations))
@@ -181,7 +204,7 @@ func DecimateAnimGLB(inPath, outPath string, opts AnimDecimateOptions) (AnimDeci
 	totalOutKeys := 0
 
 	for ai, srcAnim := range doc.Animations {
-		if targetIdx >= 0 && ai != targetIdx {
+		if targets != nil && !targets[ai] {
 			entries = append(entries, animcore.AsliceAnimEntry{KeepIndex: ai, ExtrasFrom: -1})
 			continue
 		}
@@ -201,22 +224,17 @@ func DecimateAnimGLB(inPath, outPath string, opts AnimDecimateOptions) (AnimDeci
 
 	outGLB, err := animslice.AsliceRepackGLB(glb, entries)
 	if err != nil {
-		return rep, fmt.Errorf("animdecimate: repack glb: %w", err)
+		return nil, rep, fmt.Errorf("decimate: repack glb: %w", err)
 	}
 	outDoc, err := gltf.Load(outGLB, nil)
 	if err != nil {
-		return rep, fmt.Errorf("animdecimate: verify output glb: %w", err)
-	}
-	if err := adecWriteFileAtomic(outPath, outGLB); err != nil {
-		return rep, fmt.Errorf("animdecimate: write %q: %w", outPath, err)
+		return nil, rep, fmt.Errorf("decimate: verify output glb: %w", err)
 	}
 
 	origBytes := len(glb)
 	outBytes := len(outGLB)
 
 	rep = AnimDecimateReport{
-		Input:             inPath,
-		Output:            outPath,
 		PosTol:            animcore.R6(tols.pos),
 		RotTolDeg:         animcore.R6(tols.rotDeg),
 		ScaleTol:          animcore.R6(tols.scale),
@@ -240,7 +258,7 @@ func DecimateAnimGLB(inPath, outPath string, opts AnimDecimateOptions) (AnimDeci
 	} else if tols.report {
 		rep.ErrorSpace = adecErrorSpaceLocal
 	}
-	return rep, nil
+	return outGLB, rep, nil
 }
 
 func adecResolveTolerances(opts AnimDecimateOptions) (adecTolerances, error) {
@@ -249,7 +267,7 @@ func adecResolveTolerances(opts AnimDecimateOptions) (adecTolerances, error) {
 		pos = adecDefaultPosTol
 	}
 	if math.IsNaN(pos) || math.IsInf(pos, 0) || pos < 0 {
-		return adecTolerances{}, fmt.Errorf("animdecimate: pos-tol must be finite and >= 0, got %v", opts.PosTol)
+		return adecTolerances{}, fmt.Errorf("decimate: pos-tol must be finite and >= 0, got %v", opts.PosTol)
 	}
 
 	rot := opts.RotTolDeg
@@ -257,7 +275,7 @@ func adecResolveTolerances(opts AnimDecimateOptions) (adecTolerances, error) {
 		rot = adecDefaultRotTolDeg
 	}
 	if math.IsNaN(rot) || math.IsInf(rot, 0) || rot < 0 {
-		return adecTolerances{}, fmt.Errorf("animdecimate: rot-tol-deg must be finite and >= 0, got %v", opts.RotTolDeg)
+		return adecTolerances{}, fmt.Errorf("decimate: rot-tol-deg must be finite and >= 0, got %v", opts.RotTolDeg)
 	}
 
 	scale := opts.ScaleTol
@@ -265,7 +283,7 @@ func adecResolveTolerances(opts AnimDecimateOptions) (adecTolerances, error) {
 		scale = adecDefaultScaleTol
 	}
 	if math.IsNaN(scale) || math.IsInf(scale, 0) || scale < 0 {
-		return adecTolerances{}, fmt.Errorf("animdecimate: scale-tol must be finite and >= 0, got %v", opts.ScaleTol)
+		return adecTolerances{}, fmt.Errorf("decimate: scale-tol must be finite and >= 0, got %v", opts.ScaleTol)
 	}
 
 	weight := opts.WeightTol
@@ -273,7 +291,7 @@ func adecResolveTolerances(opts AnimDecimateOptions) (adecTolerances, error) {
 		weight = adecDefaultWeightTol
 	}
 	if math.IsNaN(weight) || math.IsInf(weight, 0) || weight < 0 {
-		return adecTolerances{}, fmt.Errorf("animdecimate: weight-tol must be finite and >= 0, got %v", opts.WeightTol)
+		return adecTolerances{}, fmt.Errorf("decimate: weight-tol must be finite and >= 0, got %v", opts.WeightTol)
 	}
 
 	var object bool
@@ -282,7 +300,7 @@ func adecResolveTolerances(opts AnimDecimateOptions) (adecTolerances, error) {
 	case adecErrorSpaceObject:
 		object = true
 	default:
-		return adecTolerances{}, fmt.Errorf("animdecimate: error-space must be local or object, got %q", opts.ErrorSpace)
+		return adecTolerances{}, fmt.Errorf("decimate: error-space must be local or object, got %q", opts.ErrorSpace)
 	}
 
 	shell := opts.Shell
@@ -290,7 +308,7 @@ func adecResolveTolerances(opts AnimDecimateOptions) (adecTolerances, error) {
 		shell = adecDefaultShell
 	}
 	if math.IsNaN(shell) || math.IsInf(shell, 0) || shell < 0 {
-		return adecTolerances{}, fmt.Errorf("animdecimate: shell must be finite and >= 0, got %v", opts.Shell)
+		return adecTolerances{}, fmt.Errorf("decimate: shell must be finite and >= 0, got %v", opts.Shell)
 	}
 
 	objTol := opts.Tol
@@ -298,14 +316,14 @@ func adecResolveTolerances(opts AnimDecimateOptions) (adecTolerances, error) {
 		objTol = adecDefaultObjTol
 	}
 	if math.IsNaN(objTol) || math.IsInf(objTol, 0) || objTol < 0 {
-		return adecTolerances{}, fmt.Errorf("animdecimate: tol must be finite and >= 0, got %v", opts.Tol)
+		return adecTolerances{}, fmt.Errorf("decimate: tol must be finite and >= 0, got %v", opts.Tol)
 	}
 	for _, bt := range opts.BoneTols {
 		if _, err := path.Match(strings.ToLower(bt.Pattern), ""); err != nil || strings.TrimSpace(bt.Pattern) == "" {
-			return adecTolerances{}, fmt.Errorf("animdecimate: invalid bone tolerance pattern %q", bt.Pattern)
+			return adecTolerances{}, fmt.Errorf("decimate: invalid bone tolerance pattern %q", bt.Pattern)
 		}
 		if math.IsNaN(bt.Tol) || math.IsInf(bt.Tol, 0) || bt.Tol < 0 {
-			return adecTolerances{}, fmt.Errorf("animdecimate: bone tolerance for %q must be finite and >= 0, got %v", bt.Pattern, bt.Tol)
+			return adecTolerances{}, fmt.Errorf("decimate: bone tolerance for %q must be finite and >= 0, got %v", bt.Pattern, bt.Tol)
 		}
 	}
 
@@ -841,7 +859,7 @@ func adecWriteFileAtomic(path string, data []byte) error {
 			return err
 		}
 	}
-	tmp, err := os.CreateTemp(dir, ".kiln-animdecimate-*.tmp")
+	tmp, err := os.CreateTemp(dir, ".kiln-decimate-*.tmp")
 	if err != nil {
 		return err
 	}

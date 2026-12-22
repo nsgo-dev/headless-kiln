@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
@@ -63,9 +64,9 @@ func TestAnimEditsRetimeClipEvents(t *testing.T) {
 	dir, marked, dur := aevrMarked(t)
 	out := func(name string) string { return filepath.Join(dir, name+".glb") }
 
-	// animextract -zero-start needs a clip whose keys start late: animcrop -rebase-zero=false leaves walk on 0.3..0.8.
+	// animfilter -zero-start needs a clip whose keys start late: animtrim -keep-offset leaves walk on 0.3..0.8.
 	late := out("late")
-	aevrRun(t, "animcrop", marked, "-clip", "walk", "-start", "0.3", "-end", "0.8", "-rebase-zero=false", "-o", late)
+	aevrRun(t, "animtrim", marked, "-clip", "walk", "-start", "0.3", "-end", "0.8", "-keep-offset", "-o", late)
 
 	type want map[string][]float64
 	for _, tc := range []struct {
@@ -74,8 +75,8 @@ func TestAnimEditsRetimeClipEvents(t *testing.T) {
 		clip string
 		want want
 	}{
-		{"crop", []string{"animcrop", marked, "-clip", "walk", "-start", "0.3", "-end", "0.8", "-rebase-zero=false"}, "walk", want{"b": {0.5}}},
-		{"crop-rebase", []string{"animcrop", marked, "-clip", "walk", "-start", "0.3", "-end", "0.8"}, "walk", want{"b": {0.2}}},
+		{"trim", []string{"animtrim", marked, "-clip", "walk", "-start", "0.3", "-end", "0.8", "-keep-offset"}, "walk", want{"b": {0.5}}},
+		{"trim-rebase", []string{"animtrim", marked, "-clip", "walk", "-start", "0.3", "-end", "0.8"}, "walk", want{"b": {0.2}}},
 		// A marker on a cut goes to the clip that starts there.
 		{"split-first", []string{"animsplit", marked, "-clip", "walk", "-ranges", "s1:0-0.5,s2:0.5-1", "-zero-start=false"}, "s1", want{"a": {0.2}}},
 		{"split-second", []string{"animsplit", marked, "-clip", "walk", "-ranges", "s1:0-0.5,s2:0.5-1", "-zero-start=false"}, "s2", want{"b": {0.5}, "c": {0.9}}},
@@ -85,14 +86,13 @@ func TestAnimEditsRetimeClipEvents(t *testing.T) {
 		{"clip-split", []string{"animclip", marked, "-clip", "walk", "-split", "x:0-0.5,y:0.5-1"}, "y", want{"b": {0}, "c": {0.4}}},
 		{"loop-cycles", []string{"animloop", marked, "-clip", "walk", "-cycles", "2"}, "walk", want{"a": {0.2, dur + 0.2}, "b": {0.5, dur + 0.5}, "c": {0.9, dur + 0.9}}},
 		{"offset", []string{"animoffset", marked, "-clip", "walk", "-shift-sec", "0.3"}, "walk", want{"a": {dur - 0.1}, "b": {0.2}, "c": {0.6}}},
-		{"phase", []string{"animphase", marked, "-clip", "walk", "-shift-sec", "0.3"}, "walk", want{"a": {dur - 0.1}, "b": {0.2}, "c": {0.6}}},
-		{"phase-variants", []string{"animphase", marked, "-clip", "walk", "-variants", "2"}, "walk_p1", want{"a": {dur/2 + 0.2}, "b": {dur/2 + 0.5}, "c": {0.9 - dur/2}}},
+		{"offset-variants", []string{"animoffset", marked, "-clip", "walk", "-count", "2", "-append"}, "walk_p2", want{"a": {dur/2 + 0.2}, "b": {dur/2 + 0.5}, "c": {0.9 - dur/2}}},
 		{"blend-crossfade", []string{"animblend", marked, "-clip-a", "walk", "-clip-b", "idle", "-blend-sec", "0.2", "-name", "x"}, "x", want{"a": {0.2}, "b": {0.5}, "c": {0.9}, "i": {dur - 0.2 + 1}}},
 		{"blend-mix", []string{"animblend", marked, "-mode", "mix", "-clip-a", "walk", "-clip-b", "idle", "-name", "x"}, "x", want{"a": {0.2}, "b": {0.5}, "c": {0.9}}},
 		{"add-apply", []string{"animadd", marked, "-mode", "apply", "-base-clip", "walk", "-add-clip", "idle", "-name", "x"}, "x", want{"a": {0.2}, "b": {0.5}, "c": {0.9}}},
 		{"add-extract", []string{"animadd", marked, "-mode", "extract", "-base-clip", "walk", "-name", "x"}, "x", want{}},
-		{"extract-zero", []string{"animextract", late, "-clip", "walk", "-zero-start"}, "walk", want{"b": {0.2}}},
-		{"extract-zero-strip", []string{"animextract", late, "-clip", "walk", "-zero-start", "-strip-meshes"}, "walk", want{"b": {0.2}}},
+		{"filter-zero", []string{"animfilter", late, "-clip", "walk", "-zero-start"}, "walk", want{"b": {0.2}}},
+		{"filter-zero-strip", []string{"animfilter", late, "-clip", "walk", "-zero-start", "-strip-meshes"}, "walk", want{"b": {0.2}}},
 		{"pose", []string{"animpose", marked, "-clip", "walk", "-mode", "clip", "-name", "x"}, "x", want{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -130,25 +130,25 @@ func TestAnimEditsKeepClipEventsWhenTimingHolds(t *testing.T) {
 	}
 	for _, args := range [][]string{
 		{"animresample", "-clip", "walk"},
-		{"animresamp", "-clip", "walk"},
 		{"animbake", "-clip", "walk"},
-		{"animdecimate", "-clip", "walk"},
-		{"animdedup", "-clip", "walk"},
+		{"animbake", "-clip", "walk", "-error-space", "object"},
+		{"animbake", "-clip", "walk", "-channels", "rotation"},
 		{"animsnap", "-clip", "walk"},
 		{"animsmooth", "-clip", "walk"},
-		{"animloopfix", "-clip", "walk"},
+		{"animloop", "-clip", "walk", "-mode", "tail"},
 		{"animstagger", "-clip", "walk"},
 		{"animloop", "-clip", "walk"},
 		{"animquatfix", "-clip", "walk"},
 		{"animscale", "-clip", "walk"},
 		{"animmirror", "-clip", "walk"},
-		{"animrootmotion", "-clip", "walk"},
+		{"rootmotion", "-clip", "walk"},
 		{"animfilter", "-clip", "walk"},
 		{"animclip", "-clip", "walk", "-rename", "walk"},
 		{"animoffset", "-clip", "walk", "-shift-sec", "0"},
 	} {
-		t.Run(args[0], func(t *testing.T) {
-			o := filepath.Join(dir, args[0]+".glb")
+		name := strings.Join(args, "_")
+		t.Run(name, func(t *testing.T) {
+			o := filepath.Join(dir, name+".glb")
 			aevrRun(t, append(append([]string{args[0], marked}, args[1:]...), "-o", o)...)
 			if got := aevrExtras(t, o, "walk"); !bytes.Equal(got, want) {
 				t.Fatalf("extras %s, want %s", got, want)

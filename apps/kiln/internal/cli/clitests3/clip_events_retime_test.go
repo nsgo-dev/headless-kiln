@@ -67,7 +67,7 @@ func TestClipEventsKeepKeysAndRetime(t *testing.T) {
 		hits  []float64
 	}{
 		{[]string{"animtrim", marked, "-clip", "walk", "-start", "0.2", "-end", "0.9"}, "walk", []float64{0.22}, nil},
-		{[]string{"animspeedscale", marked, "-clip", "walk", "-speed", "2"}, "walk", []float64{0.21}, []float64{0.5}},
+		{[]string{"animspeed", marked, "-clip", "walk", "-speed", "2"}, "walk", []float64{0.21}, []float64{0.5}},
 		{[]string{"animspeed", marked, "-clip", "walk", "-speed", "0.5"}, "walk", []float64{0.84}, []float64{2.0}},
 		{[]string{"animreverse", marked, "-clip", "walk"}, "walk", []float64{dur - 0.42}, []float64{dur - 1.0}},
 		{[]string{"animreverse", marked, "-clip", "walk", "-pingpong", "-name", "walk"}, "walk", []float64{0.42, 2*dur - 0.42}, []float64{1.0, 2*dur - 1.0}},

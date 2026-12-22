@@ -19,7 +19,7 @@ import (
 // glTF binary (.glb) at a target instant, applies Linear Blend Skinning, morph
 // targets, and node hierarchy transforms, and emits a clean static .glb mesh.
 type PoseBakeOptions struct {
-	// Clip selects the animation clip by name; empty selects the first animation
+	// Clip selects the animation clip by exact name or 0-based index; empty selects the first animation
 	// if present (or bakes the rest/bind pose when the document has no animations).
 	Clip string
 	// Time is the sample time in seconds, clamped to [0, clipDuration].
@@ -141,7 +141,7 @@ func BakePoseGLB(glb []byte, opts PoseBakeOptions) ([]byte, PoseBakeReport, erro
 	animIdx := -1
 	clipName := strings.TrimSpace(opts.Clip)
 	if clipName != "" {
-		animIdx = animcore.FindAnimationIndex(doc, clipName)
+		animIdx = animcore.FindClipIndex(doc, clipName)
 		if animIdx < 0 {
 			avail := animcore.AvailableClipNames(doc)
 			if len(avail) == 0 {

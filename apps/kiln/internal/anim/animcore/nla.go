@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
@@ -297,6 +298,17 @@ func LayerMorphs(out *scenecore4.GLBNodeAnimation, doc *gltf.Document, baseIdx, 
 
 func FindAnimationIndex(doc *gltf.Document, name string) int {
 	return slices.IndexFunc(doc.Animations, func(a gltf.Animation) bool { return a.Name == name })
+}
+
+// FindClipIndex returns the index of the clip selector names: a clip of that exact name, or else a 0-based clip index; -1 when it names neither.
+func FindClipIndex(doc *gltf.Document, selector string) int {
+	if idx := FindAnimationIndex(doc, selector); idx >= 0 {
+		return idx
+	}
+	if idx, err := strconv.Atoi(selector); err == nil && idx >= 0 && idx < len(doc.Animations) {
+		return idx
+	}
+	return -1
 }
 
 func AvailableClipNames(doc *gltf.Document) []string {

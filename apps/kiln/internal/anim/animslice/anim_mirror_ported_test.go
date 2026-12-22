@@ -1,13 +1,9 @@
 package animslice
 
 import (
-	"bytes"
 	"encoding/binary"
 	"encoding/json"
 	"math"
-	"os"
-	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
@@ -201,28 +197,17 @@ func amrxAssertNearSlice(t *testing.T, label string, got, want []float32, tol fl
 	}
 }
 
-func TestAnimMirrorXHumanoidAndInvolution(t *testing.T) {
+// TestAnimMirrorCubicHumanoidAndInvolution holds what animmirrorx brought to animmirror: a CUBICSPLINE channel keeps its reflected tangents, and mirroring twice restores the clip.
+func TestAnimMirrorCubicHumanoidAndInvolution(t *testing.T) {
 	inGLB := amrxBuildTestGLB(t, false)
-	opts := DefaultAnimMirrorXOptions()
+	opts := AnimMirrorOptions{}
 
-	mirroredGLB, rep, err := MirrorAnimXGLBBytes(inGLB, opts)
+	mirroredGLB, rep, err := MirrorGLBAnimation(inGLB, opts)
 	if err != nil {
-		t.Fatalf("MirrorAnimXGLBBytes: %v", err)
+		t.Fatalf("MirrorGLBAnimation: %v", err)
 	}
-	if rep.ProcessedClips != 1 {
-		t.Fatalf("ProcessedClips=%d want 1", rep.ProcessedClips)
-	}
-	if rep.PairedLRNodes != 6 {
-		t.Fatalf("PairedLRNodes=%d want 6", rep.PairedLRNodes)
-	}
-	if rep.SwappedChannels != 5 {
-		t.Fatalf("SwappedChannels=%d want 5", rep.SwappedChannels)
-	}
-	if rep.MirroredChannels != 6 {
-		t.Fatalf("MirroredChannels=%d want 6", rep.MirroredChannels)
-	}
-	if rep.Append {
-		t.Fatalf("Append=%v want false", rep.Append)
+	if rep.ClipsMirrored != 1 || rep.BonePairsSwapped != 3 {
+		t.Fatalf("ClipsMirrored=%d BonePairsSwapped=%d want 1 and 3", rep.ClipsMirrored, rep.BonePairsSwapped)
 	}
 
 	doc, err := gltf.Load(mirroredGLB, nil)
@@ -303,9 +288,9 @@ func TestAnimMirrorXHumanoidAndInvolution(t *testing.T) {
 	amrxAssertNearSlice(t, "RightHand translation", rightHandTrans.Values, []float32{0.4, 0.8, 0.2, 0.6, 0.9, 0.3}, 1e-5)
 
 	// Involution: mirroring twice restores original targets and keyframes within 1e-5.
-	twiceGLB, _, err := MirrorAnimXGLBBytes(mirroredGLB, opts)
+	twiceGLB, _, err := MirrorGLBAnimation(mirroredGLB, opts)
 	if err != nil {
-		t.Fatalf("second MirrorAnimXGLBBytes: %v", err)
+		t.Fatalf("second MirrorGLBAnimation: %v", err)
 	}
 	twiceDoc, err := gltf.Load(twiceGLB, nil)
 	if err != nil {
@@ -327,18 +312,17 @@ func TestAnimMirrorXHumanoidAndInvolution(t *testing.T) {
 	}
 }
 
-func TestAnimMirrorXAppendAndSwapLRFalse(t *testing.T) {
+// TestAnimMirrorSuffixAndKeepSides holds the Suffix, KeepSides and clip index animmirrorx brought to animmirror.
+func TestAnimMirrorSuffixAndKeepSides(t *testing.T) {
 	inGLB := amrxBuildTestGLB(t, true)
 
-	// Append=true doubles clip count (2 -> 4).
-	appendOpts := DefaultAnimMirrorXOptions()
-	appendOpts.Append = true
-	appendOpts.Suffix = "_R"
-	outAppend, rep, err := MirrorAnimXGLBBytes(inGLB, appendOpts)
+	// KeepOriginal doubles clip count (2 -> 4).
+	appendOpts := AnimMirrorOptions{KeepOriginal: true, Suffix: "_R"}
+	outAppend, rep, err := MirrorGLBAnimation(inGLB, appendOpts)
 	if err != nil {
 		t.Fatalf("append mirror: %v", err)
 	}
-	if !rep.Append || rep.ProcessedClips != 2 {
+	if rep.ClipsMirrored != 2 {
 		t.Fatalf("unexpected report: %+v", rep)
 	}
 	doc, err := gltf.Load(outAppend, nil)
@@ -355,17 +339,17 @@ func TestAnimMirrorXAppendAndSwapLRFalse(t *testing.T) {
 		}
 	}
 
-	// SwapLR=false reflects without swapping targets.
-	noSwapOpts := AnimMirrorXOptions{
-		Clip:   "0",
-		SwapLR: false,
-		Rename: "flipped_inplace",
+	// KeepSides reflects without swapping targets; clip 0 is sword_swing.
+	noSwapOpts := AnimMirrorOptions{
+		Clip:      "0",
+		KeepSides: true,
+		Name:      "flipped_inplace",
 	}
-	outNoSwap, rep2, err := MirrorAnimXGLBBytes(inGLB, noSwapOpts)
+	outNoSwap, rep2, err := MirrorGLBAnimation(inGLB, noSwapOpts)
 	if err != nil {
 		t.Fatalf("no-swap mirror: %v", err)
 	}
-	if rep2.SwappedChannels != 0 || rep2.PairedLRNodes != 0 || rep2.ProcessedClips != 1 {
+	if rep2.BonePairsSwapped != 0 || rep2.ClipsMirrored != 1 {
 		t.Fatalf("unexpected no-swap report: %+v", rep2)
 	}
 	doc2, err := gltf.Load(outNoSwap, nil)
@@ -378,77 +362,7 @@ func TestAnimMirrorXAppendAndSwapLRFalse(t *testing.T) {
 	// Arm.L (1) keeps targeting Arm.L (1) with negated X.
 	armLTrans := amrxFindChannel(doc2.Animations[0], 1, "translation")
 	if armLTrans == nil {
-		t.Fatalf("expected Arm.L translation to remain on Arm.L when SwapLR=false")
+		t.Fatalf("expected Arm.L translation to remain on Arm.L with KeepSides")
 	}
 	amrxAssertNearSlice(t, "Arm.L no-swap translation", armLTrans.Values, []float32{-1, 2, 3, -2, 3, 4}, 1e-5)
-}
-
-func TestAnimMirrorXDeterminismAndFileRoundTrip(t *testing.T) {
-	inGLB := amrxBuildTestGLB(t, false)
-	opts := DefaultAnimMirrorXOptions()
-
-	out1, _, err := MirrorAnimXGLBBytes(inGLB, opts)
-	if err != nil {
-		t.Fatal(err)
-	}
-	out2, _, err := MirrorAnimXGLBBytes(inGLB, opts)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(out1, out2) {
-		t.Fatalf("MirrorAnimXGLBBytes is not deterministic")
-	}
-
-	dir := t.TempDir()
-	inPath := filepath.Join(dir, "in.glb")
-	outPath := filepath.Join(dir, "out.glb")
-	if err := os.WriteFile(inPath, inGLB, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	rep, err := MirrorAnimXGLB(inPath, outPath, opts)
-	if err != nil {
-		t.Fatalf("MirrorAnimXGLB: %v", err)
-	}
-	if rep.ProcessedClips != 1 {
-		t.Fatalf("ProcessedClips=%d want 1", rep.ProcessedClips)
-	}
-	diskBytes, err := os.ReadFile(outPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(diskBytes, out1) {
-		t.Fatalf("file output differs from bytes output")
-	}
-}
-
-func TestAnimMirrorXErrors(t *testing.T) {
-	inGLB := amrxBuildTestGLB(t, true)
-
-	// Unknown clip name.
-	opts := DefaultAnimMirrorXOptions()
-	opts.Clip = "nonexistent"
-	if _, _, err := MirrorAnimXGLBBytes(inGLB, opts); err == nil || !strings.Contains(err.Error(), "not found") {
-		t.Fatalf("expected unknown clip error, got %v", err)
-	}
-
-	// Out-of-range clip index.
-	opts.Clip = "99"
-	if _, _, err := MirrorAnimXGLBBytes(inGLB, opts); err == nil || !strings.Contains(err.Error(), "not found") {
-		t.Fatalf("expected out-of-range index error, got %v", err)
-	}
-
-	// Rename with multiple clips.
-	multiRename := DefaultAnimMirrorXOptions()
-	multiRename.Rename = "single_name"
-	if _, _, err := MirrorAnimXGLBBytes(inGLB, multiRename); err == nil || !strings.Contains(err.Error(), "rename") {
-		t.Fatalf("expected rename multi-clip error, got %v", err)
-	}
-
-	// Empty paths.
-	if _, err := MirrorAnimXGLB("", "/tmp/out.glb", DefaultAnimMirrorXOptions()); err == nil {
-		t.Fatalf("expected error for empty inPath")
-	}
-	if _, err := MirrorAnimXGLB("/tmp/in.glb", "", DefaultAnimMirrorXOptions()); err == nil {
-		t.Fatalf("expected error for empty outPath")
-	}
 }

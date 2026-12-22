@@ -16,7 +16,7 @@ import (
 // AnimSpeedOptions configures RetimeAnimGLB, the Blender NLA Action retimer,
 // speed scaler, reverse playback, and root-translation lock tool for glTF animations.
 type AnimSpeedOptions struct {
-	// Clip names the target animation clip in the GLB; when empty, all clips are processed.
+	// Clip names the target animation clip in the GLB, or gives its 0-based index; when empty, all clips are processed.
 	Clip string
 	// Speed is the playback speed multiplier (> 0; 0 defaults to 1.0).
 	// Values > 1 speed up playback (2.0 halves duration); values < 1 slow it down (0.5 doubles duration).
@@ -101,7 +101,7 @@ func RetimeAnimGLB(inPath, outPath string, opts AnimSpeedOptions) (AnimSpeedRepo
 	clipFilter := strings.TrimSpace(opts.Clip)
 	targetSet := make(map[int]bool, len(doc.Animations))
 	if clipFilter != "" {
-		idx := animcore.FindAnimationIndex(doc, clipFilter)
+		idx := animcore.FindClipIndex(doc, clipFilter)
 		if idx < 0 {
 			return rep, fmt.Errorf("animspeed: clip %q not found (available: %v)", opts.Clip, animcore.AvailableClipNames(doc))
 		}

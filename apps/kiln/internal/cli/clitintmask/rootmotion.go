@@ -16,6 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 var RootmotionCommand = &cliassemble2.Command{
@@ -31,6 +32,8 @@ type RootmotionResult struct {
 	Output string `json:"output,omitempty"`
 	Curve  string `json:"curve,omitempty"`
 	*animrootmotion.RootMotionCurveManifest
+	// Clips holds one manifest per clip with -all, in place of the single manifest.
+	Clips []animrootmotion.RootMotionCurveManifest `json:"clips,omitempty"`
 }
 
 func defineRootMotion(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
@@ -41,7 +44,10 @@ func defineRootMotion(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 		rootBone   string
 		targetRoot string
 		lockXZ     bool
+		lockX      bool
+		lockZ      bool
 		lockY      bool
+		all        bool
 		lockYaw    bool
 		fps        float64
 		velocity   string
@@ -52,10 +58,13 @@ func defineRootMotion(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 	)
 	fs.StringVar(&out, "o", "", "output `file` (.glb) for inplace, extract and bake modes (default <stem>.inplace.glb, <stem>.rootmotion.glb or <stem>.baked.glb)")
 	fs.StringVar(&mode, "mode", animrootmotion.RootMotionExtInPlace, "processing `mode`: inplace (strip travel), extract (transfer to Root bone), bake (add -velocity and -yaw-rate travel back), or curve (read-only analysis)")
-	fs.StringVar(&clipName, "clip", "", "animation clip `name` to process (default the first clip in the model)")
+	fs.StringVar(&clipName, "clip", "", "animation clip `name` or 0-based index to process (default the first clip in the model)")
+	fs.BoolVar(&all, "all", false, "process every clip in the model, one after another, instead of one -clip")
 	fs.StringVar(&rootBone, "root-bone", "", "source hips or root bone `name` (default auto-detected via rig bone map)")
 	fs.StringVar(&targetRoot, "target-root", "Root", "ground-level root bone `name` created or reused in -mode extract; -mode bake moves it when it is an ancestor of the hips, otherwise the hips")
 	fs.BoolVar(&lockXZ, "lock-xz", true, "strip or extract horizontal XZ travel")
+	fs.BoolVar(&lockX, "lock-x", false, "strip or extract travel along X only; pair it with -lock-xz=false")
+	fs.BoolVar(&lockZ, "lock-z", false, "strip or extract travel along Z only; pair it with -lock-xz=false")
 	fs.BoolVar(&lockY, "lock-y", false, "strip or extract vertical Y travel (default false preserves natural walk bounce)")
 	fs.BoolVar(&lockYaw, "lock-yaw", false, "strip or extract Y-axis yaw heading rotation")
 	fs.Float64Var(&fps, "fps", 0, fmt.Sprintf("optional uniform sample rate in `Hz` (0 keeps original keyframes, max %d)", animcore.MaxFPS))
@@ -91,7 +100,7 @@ func defineRootMotion(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 		var bakeVel [3]float64
 		if normMode == animrootmotion.RootMotionExtBake {
-			for _, n := range []string{"lock-xz", "lock-y", "lock-yaw"} {
+			for _, n := range []string{"lock-xz", "lock-x", "lock-z", "lock-y", "lock-yaw"} {
 				if set[n] {
 					return clicore.Usagef("-%s cannot be used with -mode bake", n)
 				}
@@ -139,6 +148,10 @@ func defineRootMotion(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 			return clicore.Usagef("-fps must be in [0, %d], got %v", animcore.MaxFPS, fps)
 		}
 
+		if all && set["clip"] {
+			return clicore.Usagef("-all and -clip are mutually exclusive")
+		}
+
 		curves := clicore.SplitClipList(match)
 		for _, c := range curves {
 			if !slices.Contains(animrootmotion.MatchCurveNames, c) {
@@ -160,12 +173,14 @@ func defineRootMotion(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 			return fail(err)
 		}
 
-		outGLB, manifest, err := animrootmotion.ProcessGLBRootMotion(glb, animrootmotion.RootMotionExtOptions{
+		opts := animrootmotion.RootMotionExtOptions{
 			Clip:           clipName,
 			Mode:           normMode,
 			RootBone:       rootBone,
 			TargetRootBone: targetRoot,
 			LockXZ:         lockXZ,
+			LockX:          lockX,
+			LockZ:          lockZ,
 			LockY:          lockY,
 			LockYaw:        lockYaw,
 			FPS:            fps,
@@ -173,10 +188,31 @@ func defineRootMotion(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 			BakeVelocity:         bakeVel,
 			BakeYawRateDegPerSec: yawRate,
 			MatchCurves:          curves,
-		})
-		if err != nil {
-			return fail(err)
 		}
+		clips := 1
+		if all {
+			src, err := gltf.Load(glb, nil)
+			if err != nil {
+				return fail(fmt.Errorf("rootmotion: load glb: %w", err))
+			}
+			clips = max(1, len(src.Animations))
+		}
+		outGLB := glb
+		var manifests []animrootmotion.RootMotionCurveManifest
+		for i := range clips {
+			if all {
+				opts.ClipIndex = i
+			}
+			processed, m, err := animrootmotion.ProcessGLBRootMotion(outGLB, opts)
+			if err != nil {
+				return fail(err)
+			}
+			if normMode != animrootmotion.RootMotionExtCurve {
+				outGLB = processed
+			}
+			manifests = append(manifests, m)
+		}
+		manifest := manifests[0]
 
 		if normMode != animrootmotion.RootMotionExtCurve {
 			if err := mediaexr.WriteFile(out, outGLB); err != nil {
@@ -186,7 +222,11 @@ func defineRootMotion(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 		}
 
 		if curveOut != "" {
-			raw, err := json.MarshalIndent(manifest, "", "  ")
+			var curve any = manifest
+			if all {
+				curve = manifests
+			}
+			raw, err := json.MarshalIndent(curve, "", "  ")
 			if err != nil {
 				return fail(err)
 			}
@@ -197,15 +237,21 @@ func defineRootMotion(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 			doc.Curve = curveOut
 		}
 
-		doc.RootMotionCurveManifest = &manifest
+		if all {
+			doc.Clips = manifests
+		} else {
+			doc.RootMotionCurveManifest = &manifest
+		}
 
 		if !asJSON {
-			fmt.Fprintf(a.Stdout, "rootmotion: clip=%q mode=%s bone=%s frames=%d dur=%.3fs distXZ=%.4gm avg=%.3gm/s peak=%.3gm/s yaw=%.2fdeg cyclic=%t\n",
-				manifest.Clip, manifest.Mode, manifest.RootBone, manifest.Frames, manifest.Duration,
-				manifest.TotalDistanceXZ, manifest.AvgSpeedXZ, manifest.PeakSpeedXZ, manifest.TotalYawDeg, manifest.IsCyclicLoop)
-			if manifest.BakedDisplacement != nil {
-				d := *manifest.BakedDisplacement
-				fmt.Fprintf(a.Stdout, "baked onto %s: displacement (%.4g, %.4g, %.4g) m, yaw %.4g deg\n", manifest.BakedBone, d[0], d[1], d[2], yawRate*manifest.Duration)
+			for _, manifest := range manifests {
+				fmt.Fprintf(a.Stdout, "rootmotion: clip=%q mode=%s bone=%s frames=%d dur=%.3fs distXZ=%.4gm avg=%.3gm/s peak=%.3gm/s yaw=%.2fdeg cyclic=%t\n",
+					manifest.Clip, manifest.Mode, manifest.RootBone, manifest.Frames, manifest.Duration,
+					manifest.TotalDistanceXZ, manifest.AvgSpeedXZ, manifest.PeakSpeedXZ, manifest.TotalYawDeg, manifest.IsCyclicLoop)
+				if manifest.BakedDisplacement != nil {
+					d := *manifest.BakedDisplacement
+					fmt.Fprintf(a.Stdout, "baked onto %s: displacement (%.4g, %.4g, %.4g) m, yaw %.4g deg\n", manifest.BakedBone, d[0], d[1], d[2], yawRate*manifest.Duration)
+				}
 			}
 			if doc.Output != "" {
 				fmt.Fprintf(a.Stdout, "wrote %s\n", doc.Output)

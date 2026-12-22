@@ -18,13 +18,22 @@ const (
 	aloopMaxBlendPct       = 0.5
 	aloopPosSeamlessTol    = 1e-4
 	aloopRotSeamlessDegTol = 1e-2
+	aloopModeOffset        = "offset"
 )
 
 // AnimLoopOptions configures CloseAnimLoop, the Blender F-Curve cyclic loop
 // seam-closer and cycle repeater for glTF animations.
 type AnimLoopOptions struct {
-	// Clip names the target animation clip in the GLB; when empty, the first clip is selected.
+	// Clip selects the target animation clip by exact name or 0-based index; when empty, the first clip is selected.
 	Clip string
+	// All targets every clip in the GLB; it excludes Clip and works with CloseAnimLoops only.
+	All bool
+	// Mode picks how the seam is closed: "offset" (default) spreads the start/end delta over the tail window with a cosine ease and keeps the motion's shape; "tail" blends the tail window's keys toward the start pose; "symmetric" moves both ends to their midpoint, blending half the window at each end; "snap" sets the last key to the first.
+	Mode string
+	// KeepRootTranslation leaves the translation channels of root nodes (or of RootNode) open so root-motion travel is not pulled back.
+	KeepRootTranslation bool
+	// RootNode names the node KeepRootTranslation keeps; empty means every node without a parent.
+	RootNode string
 	// BlendPct is the fraction of clip duration at the tail over which the start/end pose
 	// delta is smoothly distributed (0.05..0.5; 0 defaults to 0.2).
 	BlendPct float64
@@ -40,6 +49,7 @@ type AnimLoopOptions struct {
 // AnimLoopReport summarizes loop seam error before and after closing, plus cycle metadata.
 type AnimLoopReport struct {
 	Clip                string  `json:"clip"`
+	Mode                string  `json:"mode,omitempty"`
 	DurationBefore      float64 `json:"durationBefore"`
 	DurationAfter       float64 `json:"durationAfter"`
 	Cycles              int     `json:"cycles"`
@@ -69,7 +79,31 @@ func CheckAnimLoop(glb []byte, opts AnimLoopOptions) (AnimLoopReport, error) {
 // a cosine ease, optionally repeating the seamless cycle N times while preserving all meshes,
 // materials, skins, node hierarchies, and untouched animation clips.
 func CloseAnimLoop(glb []byte, opts AnimLoopOptions) ([]byte, AnimLoopReport, error) {
-	var rep AnimLoopReport
+	if opts.All {
+		return nil, AnimLoopReport{}, errors.New("animloop: CloseAnimLoop closes one clip; use CloseAnimLoops for all")
+	}
+	out, reps, err := CloseAnimLoops(glb, opts)
+	if err != nil {
+		return nil, AnimLoopReport{}, err
+	}
+	return out, reps[0], nil
+}
+
+// CloseAnimLoops is CloseAnimLoop for every clip opts selects, which is all of them when opts.All is set; it returns one report per closed clip in clip order.
+func CloseAnimLoops(glb []byte, opts AnimLoopOptions) ([]byte, []AnimLoopReport, error) {
+	var rep []AnimLoopReport
+
+	mode := strings.ToLower(strings.TrimSpace(opts.Mode))
+	switch mode {
+	case "":
+		mode = aloopModeOffset
+	case aloopModeOffset, "tail", "symmetric", "snap":
+	default:
+		return nil, rep, fmt.Errorf("animloop: unknown mode %q (want offset, tail, symmetric or snap)", opts.Mode)
+	}
+	if opts.All && strings.TrimSpace(opts.Clip) != "" {
+		return nil, rep, errors.New("animloop: all and clip are mutually exclusive")
+	}
 
 	blendPct := opts.BlendPct
 	if blendPct == 0 {
@@ -99,55 +133,90 @@ func CloseAnimLoop(glb []byte, opts AnimLoopOptions) ([]byte, AnimLoopReport, er
 		return nil, rep, errors.New("animloop: input GLB contains no animations")
 	}
 
-	targetIdx := 0
-	if clipFilter := strings.TrimSpace(opts.Clip); clipFilter != "" {
-		targetIdx = animcore.FindAnimationIndex(doc, clipFilter)
+	targets := []int{0}
+	if opts.All {
+		targets = targets[:0]
+		for ai := range doc.Animations {
+			targets = append(targets, ai)
+		}
+	} else if clipFilter := strings.TrimSpace(opts.Clip); clipFilter != "" {
+		targetIdx := animcore.FindClipIndex(doc, clipFilter)
 		if targetIdx < 0 {
 			return nil, rep, fmt.Errorf("animloop: clip %q not found (available: %v)", opts.Clip, animcore.AvailableClipNames(doc))
 		}
+		targets[0] = targetIdx
+	}
+	rootNode := strings.TrimSpace(opts.RootNode)
+	keep := func(ch animcore.AsliceChannel) bool {
+		if !opts.KeepRootTranslation || ch.Path != string(gltf.PathTranslation) || ch.Node < 0 || ch.Node >= len(doc.Nodes) {
+			return false
+		}
+		if rootNode != "" {
+			return strings.EqualFold(strings.TrimSpace(doc.Nodes[ch.Node].Name), rootNode)
+		}
+		return doc.Nodes[ch.Node].Parent < 0
+	}
+	reportMode := ""
+	if mode != aloopModeOffset {
+		reportMode = mode
 	}
 
-	srcAnim := doc.Animations[targetIdx]
-	extracted := animslice.AsliceExtractClip(srcAnim)
-	durBefore := animslice.AsliceClipDuration(&extracted)
-	maxPosBefore, maxRotBefore := aloopMeasureSeam(&extracted, durBefore)
-	seamlessBefore := aloopIsSeamless(maxPosBefore, maxRotBefore)
+	closedByAnim := make(map[int]animcore.AsliceAnimEntry, len(targets))
+	for _, targetIdx := range targets {
+		srcAnim := doc.Animations[targetIdx]
+		extracted := animslice.AsliceExtractClip(srcAnim)
+		durBefore := animslice.AsliceClipDuration(&extracted)
+		maxPosBefore, maxRotBefore := aloopMeasureSeam(&extracted, durBefore)
+		seamlessBefore := aloopIsSeamless(maxPosBefore, maxRotBefore)
 
-	rep = AnimLoopReport{
-		Clip:                srcAnim.Name,
-		DurationBefore:      animcore.R6(durBefore),
-		DurationAfter:       animcore.R6(durBefore),
-		Cycles:              cycles,
-		BlendPct:            animcore.R6(blendPct),
-		ChannelsProcessed:   len(extracted.Channels),
-		MaxPosSeamErrBefore: animcore.R6(maxPosBefore),
-		MaxPosSeamErrAfter:  animcore.R6(maxPosBefore),
-		MaxRotSeamDegBefore: animcore.R6(maxRotBefore),
-		MaxRotSeamDegAfter:  animcore.R6(maxRotBefore),
-		IsSeamlessBefore:    seamlessBefore,
-		IsSeamlessAfter:     seamlessBefore,
+		r := AnimLoopReport{
+			Clip:                srcAnim.Name,
+			Mode:                reportMode,
+			DurationBefore:      animcore.R6(durBefore),
+			DurationAfter:       animcore.R6(durBefore),
+			Cycles:              cycles,
+			BlendPct:            animcore.R6(blendPct),
+			ChannelsProcessed:   len(extracted.Channels),
+			MaxPosSeamErrBefore: animcore.R6(maxPosBefore),
+			MaxPosSeamErrAfter:  animcore.R6(maxPosBefore),
+			MaxRotSeamDegBefore: animcore.R6(maxRotBefore),
+			MaxRotSeamDegAfter:  animcore.R6(maxRotBefore),
+			IsSeamlessBefore:    seamlessBefore,
+			IsSeamlessAfter:     seamlessBefore,
+		}
+		if opts.Check {
+			rep = append(rep, r)
+			continue
+		}
+
+		closed := aloopCloseClip(srcAnim, extracted, durBefore, blendPct, opts.FPS, cycles, mode, keep)
+		durAfter := animslice.AsliceClipDuration(&closed)
+		maxPosAfter, maxRotAfter := aloopMeasureSeam(&closed, durAfter)
+
+		entry := animcore.AsliceAnimEntry{KeepIndex: -1, ExtrasFrom: targetIdx, New: &closed, Events: aloopCycleEvents(targetIdx, durBefore, cycles)}
+		for k := 0; cycles > 1 && k < cycles; k++ {
+			entry.Pointers = append(entry.Pointers, animcore.PointerSpan{Anim: targetIdx, From: 0, To: durBefore, Scale: 1, At: float64(k) * durBefore})
+		}
+		closedByAnim[targetIdx] = entry
+
+		r.DurationAfter = animcore.R6(durAfter)
+		r.ChannelsProcessed = len(closed.Channels)
+		r.MaxPosSeamErrAfter = animcore.R6(maxPosAfter)
+		r.MaxRotSeamDegAfter = animcore.R6(maxRotAfter)
+		r.IsSeamlessAfter = aloopIsSeamless(maxPosAfter, maxRotAfter)
+		rep = append(rep, r)
 	}
-
 	if opts.Check {
 		return nil, rep, nil
 	}
 
-	closed := aloopCloseClip(srcAnim, extracted, durBefore, blendPct, opts.FPS, cycles)
-	durAfter := animslice.AsliceClipDuration(&closed)
-	maxPosAfter, maxRotAfter := aloopMeasureSeam(&closed, durAfter)
-
 	entries := make([]animcore.AsliceAnimEntry, 0, len(doc.Animations))
 	for ai := range doc.Animations {
-		if ai != targetIdx {
-			entries = append(entries, animcore.AsliceAnimEntry{KeepIndex: ai, ExtrasFrom: -1})
+		if entry, ok := closedByAnim[ai]; ok {
+			entries = append(entries, entry)
 			continue
 		}
-		c := closed
-		entry := animcore.AsliceAnimEntry{KeepIndex: -1, ExtrasFrom: ai, New: &c, Events: aloopCycleEvents(ai, durBefore, cycles)}
-		for k := 0; cycles > 1 && k < cycles; k++ {
-			entry.Pointers = append(entry.Pointers, animcore.PointerSpan{Anim: ai, From: 0, To: durBefore, Scale: 1, At: float64(k) * durBefore})
-		}
-		entries = append(entries, entry)
+		entries = append(entries, animcore.AsliceAnimEntry{KeepIndex: ai, ExtrasFrom: -1})
 	}
 
 	outGLB, err := animslice.AsliceRepackGLB(glb, entries)
@@ -157,12 +226,6 @@ func CloseAnimLoop(glb []byte, opts AnimLoopOptions) ([]byte, AnimLoopReport, er
 	if _, err := gltf.Load(outGLB, nil); err != nil {
 		return nil, rep, fmt.Errorf("animloop: verify output glb: %w", err)
 	}
-
-	rep.DurationAfter = animcore.R6(durAfter)
-	rep.ChannelsProcessed = len(closed.Channels)
-	rep.MaxPosSeamErrAfter = animcore.R6(maxPosAfter)
-	rep.MaxRotSeamDegAfter = animcore.R6(maxRotAfter)
-	rep.IsSeamlessAfter = aloopIsSeamless(maxPosAfter, maxRotAfter)
 	return outGLB, rep, nil
 }
 
@@ -212,7 +275,8 @@ func aloopCycleEvents(ai int, duration float64, cycles int) []animcore.AsliceEve
 	return out
 }
 
-func aloopCloseClip(src gltf.Animation, extracted animcore.AsliceClip, duration, blendPct, fps float64, cycles int) animcore.AsliceClip {
+// aloopCloseClip closes every channel of the clip by mode, except those keep picks, and repeats the result cycles times.
+func aloopCloseClip(src gltf.Animation, extracted animcore.AsliceClip, duration, blendPct, fps float64, cycles int, mode string, keep func(animcore.AsliceChannel) bool) animcore.AsliceClip {
 	if duration <= 0 {
 		return extracted
 	}
@@ -235,8 +299,20 @@ func aloopCloseClip(src gltf.Animation, extracted animcore.AsliceClip, duration,
 			break
 		}
 
-		times, vals := aloopPrepareChannelSamples(ch, origCh, duration, tStart, fps)
-		aloopBlendChannelTail(ch.Path, ch.Stride, times, vals, tStart, window)
+		// Only offset mode needs the extra keys aloopPrepareChannelSamples adds at and inside the tail window; a window start at the clip end adds none.
+		sampleStart := duration
+		if mode == aloopModeOffset {
+			sampleStart = tStart
+		}
+		times, vals := aloopPrepareChannelSamples(ch, origCh, duration, sampleStart, fps)
+		switch {
+		case keep(ch):
+		case mode == aloopModeOffset:
+			aloopBlendChannelTail(ch.Path, ch.Stride, times, vals, tStart, window)
+		default:
+			fixed, _ := animslice.FixLoopChannel(animcore.AsliceChannel{Node: ch.Node, Path: ch.Path, Interpolation: ch.Interpolation, Times: times, Values: vals, Stride: ch.Stride}, mode, blendPct)
+			vals = fixed.Values
+		}
 		if cycles > 1 {
 			times, vals = aloopRepeatChannel(ch.Path, ch.Stride, times, vals, duration, cycles)
 		}

@@ -30,16 +30,20 @@ func asttDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		maxClips     int
 		maxDuration  float64
 		maxKeyframes int
+		maxTotalKeys int
+		requireClips bool
 		requireLoop  bool
 		loopPosTol   float64
 		loopRotTol   float64
 		asJSON       bool
 	)
 
-	fs.StringVar(&clip, "clip", "", "inspect a single animation clip `name` (all clips when omitted)")
+	fs.StringVar(&clip, "clip", "", "inspect a single animation clip by `name` or 0-based index (all clips when omitted)")
+	fs.BoolVar(&requireClips, "require-clips", false, "fail if the GLB contains no animation clips")
 	fs.IntVar(&maxClips, "max-clips", 0, "fail if inspected clip count exceeds `N` (0 disables)")
 	fs.Float64Var(&maxDuration, "max-duration", 0, "fail if any inspected clip duration exceeds `seconds` (0 disables)")
 	fs.IntVar(&maxKeyframes, "max-keyframes", 0, "fail if any inspected clip total keyframes exceeds `N` (0 disables)")
+	fs.IntVar(&maxTotalKeys, "max-total-keyframes", 0, "fail if total keyframes across inspected clips exceeds `N` (0 disables)")
 	fs.BoolVar(&requireLoop, "require-loop", false, "fail if any inspected clip is not loop-closed within tolerances")
 	fs.Float64Var(&loopPosTol, "loop-pos-tol", 1e-3, "maximum translation loop-closure error in `metres`")
 	fs.Float64Var(&loopRotTol, "loop-rot-tol", 1.0, "maximum rotation loop-closure error in `degrees`")
@@ -62,6 +66,9 @@ func asttDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if maxKeyframes < 0 {
 			return clikit.Usagef("-max-keyframes must be >= 0, got %d", maxKeyframes)
 		}
+		if maxTotalKeys < 0 {
+			return clikit.Usagef("-max-total-keyframes must be >= 0, got %d", maxTotalKeys)
+		}
 		if math.IsNaN(loopPosTol) || math.IsInf(loopPosTol, 0) || loopPosTol < 0 {
 			return clikit.Usagef("-loop-pos-tol must be finite and >= 0, got %v", loopPosTol)
 		}
@@ -74,15 +81,17 @@ func asttDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		rep, err := animcore.InspectAnimStatGLB(in, animcore.AnimStatOptions{
-			Clip:          clip,
-			MaxClips:      maxClips,
-			MaxDuration:   maxDuration,
-			MaxKeyframes:  maxKeyframes,
-			RequireLoop:   requireLoop,
-			LoopPosTol:    loopPosTol,
-			LoopPosTolSet: true,
-			LoopRotTolDeg: loopRotTol,
-			LoopRotTolSet: true,
+			Clip:              clip,
+			MaxClips:          maxClips,
+			MaxDuration:       maxDuration,
+			MaxKeyframes:      maxKeyframes,
+			MaxTotalKeyframes: maxTotalKeys,
+			RequireClips:      requireClips,
+			RequireLoop:       requireLoop,
+			LoopPosTol:        loopPosTol,
+			LoopPosTolSet:     true,
+			LoopRotTolDeg:     loopRotTol,
+			LoopRotTolSet:     true,
 		})
 		if err != nil {
 			if len(rep.Violations) > 0 {

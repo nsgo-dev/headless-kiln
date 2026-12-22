@@ -71,7 +71,7 @@ type Options struct {
 	Margin int
 	// MaxAtlas is the largest page edge in pixels; frames that do not fit spill onto more pages.
 	MaxAtlas int
-	// RootMotion is RootInPlace or RootKeep; RootNode names the root node, empty picking the one kiln animrootmotion picks.
+	// RootMotion is RootInPlace or RootKeep; RootNode names the root node, empty picking the highest node with a translation channel, root before hips.
 	RootMotion string
 	RootNode   string
 	// Normal and Depth bake the companion atlases.

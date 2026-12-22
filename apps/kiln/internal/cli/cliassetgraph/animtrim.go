@@ -35,10 +35,14 @@ func atrmDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		rotEps     float64
 		scaleEps   float64
 		keepOffset bool
+		dropOthers bool
+		rename     string
 		out        string
 		asJSON     bool
 	)
-	fs.StringVar(&clip, "clip", "", "target animation clip `name` (all clips when omitted)")
+	fs.StringVar(&clip, "clip", "", "target animation clip `name` or 0-based index (all clips when omitted)")
+	fs.BoolVar(&dropOthers, "drop-others", false, "drop every other animation clip (needs -clip)")
+	fs.StringVar(&rename, "name", "", "new `name` for the trimmed clip (needs -clip when the model has more than one clip)")
 	fs.BoolVar(&auto, "auto", false, "automatically trim static lead-in and tail dead air (default true when neither -start nor -end is set)")
 	fs.Float64Var(&start, "start", 0, "explicit crop start time in `seconds`")
 	fs.Float64Var(&end, "end", -1, "explicit crop end time in `seconds` (negative means clip duration)")
@@ -63,6 +67,10 @@ func atrmDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		}
 		if !strings.EqualFold(filepath.Ext(out), ".glb") {
 			return clicore.Usagef("-o %q must end with .glb", out)
+		}
+
+		if dropOthers && strings.TrimSpace(clip) == "" {
+			return clicore.Usagef("-drop-others needs -clip")
 		}
 
 		var autoExplicit, hasStart, hasEnd bool
@@ -120,6 +128,8 @@ func atrmDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 			RotEps:       rotEps,
 			ScaleEps:     scaleEps,
 			KeepOffset:   keepOffset,
+			DropOthers:   dropOthers,
+			Rename:       rename,
 		})
 		if err != nil {
 			return fail(err)

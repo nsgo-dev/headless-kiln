@@ -148,8 +148,8 @@ func TestAnimOffsetCLIBasicAndCrowd(t *testing.T) {
 	outCrowd := filepath.Join(dir, "crowd.glb")
 	aofsWriteTestGLB(t, inPath)
 
-	// JSON mode with -clip and -phase.
-	code, stdout, stderr := clitest1.RunCapture(t, "animoffset", inPath, "-clip", "walk", "-phase", "0.5", "-o", outPhase, "-json")
+	// JSON mode with -clip by 0-based index (walk is clip 0) and -phase.
+	code, stdout, stderr := clitest1.RunCapture(t, "animoffset", inPath, "-clip", "0", "-phase", "0.5", "-o", outPhase, "-json")
 	if code != clicore.ExitOK {
 		t.Fatalf("animoffset phase exit=%d stderr=%s stdout=%s", code, stderr, stdout)
 	}
@@ -172,7 +172,7 @@ func TestAnimOffsetCLIBasicAndCrowd(t *testing.T) {
 	if !resp.OK || resp.Command != "animoffset" || resp.ClipsProcessed != 1 || resp.TotalAnimations != 2 {
 		t.Fatalf("unexpected json response: %+v", resp)
 	}
-	if len(resp.Clips) != 1 || resp.Clips[0].Phase != 0.5 || resp.Clips[0].Frames != 31 {
+	if len(resp.Clips) != 1 || resp.Clips[0].Clip != "walk" || resp.Clips[0].Phase != 0.5 || resp.Clips[0].Frames != 31 {
 		t.Fatalf("unexpected clip report: %+v", resp.Clips)
 	}
 

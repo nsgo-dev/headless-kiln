@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
@@ -15,7 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
-func adrpWriteTestGLB(t *testing.T, path string) {
+func acppWriteTestGLB(t *testing.T, path string) {
 	t.Helper()
 	var bin []byte
 	var bufferViews []map[string]any
@@ -68,6 +67,9 @@ func adrpWriteTestGLB(t *testing.T, path string) {
 	}
 	dbgT := addFloatAcc(dbgTimes, "SCALAR", 1, true)
 	dbgV := addFloatAcc(dbgVals, "VEC4", 4, false)
+	// Hold has a single key, so it spans no time and -drop-empty drops it.
+	holdT := addFloatAcc([]float32{0}, "SCALAR", 1, true)
+	holdV := addFloatAcc([]float32{0, 1, 0}, "VEC3", 3, false)
 
 	doc := map[string]any{
 		"asset": map[string]any{"version": "2.0"},
@@ -115,6 +117,15 @@ func adrpWriteTestGLB(t *testing.T, path string) {
 					{"sampler": 0, "target": map[string]any{"node": 1, "path": "rotation"}},
 				},
 			},
+			{
+				"name": "Hold",
+				"samplers": []map[string]any{
+					{"input": holdT, "output": holdV, "interpolation": "LINEAR"},
+				},
+				"channels": []map[string]any{
+					{"sampler": 0, "target": map[string]any{"node": 1, "path": "translation"}},
+				},
+			},
 		},
 		"buffers":     []map[string]any{{"byteLength": len(bin)}},
 		"bufferViews": bufferViews,
@@ -149,96 +160,65 @@ func adrpWriteTestGLB(t *testing.T, path string) {
 	}
 }
 
-func TestAnimDropCLIBasicAndJSON(t *testing.T) {
+// TestAnimCopyCLIPortedFromAnimdrop holds what animdrop brought to animcopy: globs and indices in -clips and -exclude, -drop-empty and dropping every clip.
+func TestAnimCopyCLIPortedFromAnimdrop(t *testing.T) {
 	dir := t.TempDir()
 	inPath := filepath.Join(dir, "char.glb")
 	outPath := filepath.Join(dir, "pruned.glb")
-	adrpWriteTestGLB(t, inPath)
+	acppWriteTestGLB(t, inPath)
 
-	code, stdout, stderr := clitest1.RunCapture(t, "animdrop", inPath, "-drop", "Debug_*", "-o", outPath, "-json")
-	if code != clicore.ExitOK {
-		t.Fatalf("exit=%d stderr=%s stdout=%s", code, stderr, stdout)
-	}
-
-	var resp struct {
-		OK               bool     `json:"ok"`
-		Command          string   `json:"command"`
-		InputClips       int      `json:"inputClips"`
-		OutputClips      int      `json:"outputClips"`
-		DroppedCount     int      `json:"droppedCount"`
-		KeptNames        []string `json:"keptNames"`
-		DroppedNames     []string `json:"droppedNames"`
-		InputBytes       int      `json:"inputBytes"`
-		OutputBytes      int      `json:"outputBytes"`
-		BytesSaved       int      `json:"bytesSaved"`
-		RemovedAccessors int      `json:"removedAccessors"`
-	}
-	if err := json.Unmarshal([]byte(stdout), &resp); err != nil {
-		t.Fatalf("parse json: %v\nstdout=%s", err, stdout)
-	}
-	if !resp.OK || resp.Command != "animdrop" {
-		t.Fatalf("unexpected envelope: %+v", resp)
-	}
-	if resp.InputClips != 3 || resp.OutputClips != 2 || resp.DroppedCount != 1 {
-		t.Fatalf("unexpected clip counts: %+v", resp)
-	}
-	if !slices.Equal(resp.KeptNames, []string{"Idle", "Walk"}) {
-		t.Fatalf("KeptNames = %v, want [Idle Walk]", resp.KeptNames)
-	}
-	if !slices.Equal(resp.DroppedNames, []string{"Debug_TPose"}) {
-		t.Fatalf("DroppedNames = %v, want [Debug_TPose]", resp.DroppedNames)
-	}
-	if resp.BytesSaved <= 0 || resp.OutputBytes >= resp.InputBytes || resp.RemovedAccessors != 2 {
-		t.Fatalf("unexpected compaction stats: %+v", resp)
+	names := func(args ...string) []string {
+		t.Helper()
+		code, stdout, stderr := clitest1.RunCapture(t, append(append([]string{"animcopy", inPath}, args...), "-o", outPath, "-json")...)
+		if code != clicore.ExitOK {
+			t.Fatalf("%v: exit=%d stderr=%s stdout=%s", args, code, stderr, stdout)
+		}
+		var resp struct {
+			OutputClips  int `json:"outputClips"`
+			DroppedClips int `json:"droppedClips"`
+		}
+		if err := json.Unmarshal([]byte(stdout), &resp); err != nil {
+			t.Fatalf("parse json: %v\nstdout=%s", err, stdout)
+		}
+		raw, err := os.ReadFile(outPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc, err := gltf.Load(raw, nil)
+		if err != nil {
+			t.Fatalf("%v: load output: %v", args, err)
+		}
+		got := []string{}
+		for _, a := range doc.Animations {
+			got = append(got, a.Name)
+		}
+		if resp.OutputClips != len(got) || resp.DroppedClips != 4-len(got) {
+			t.Fatalf("%v: report %+v for clips %v", args, resp, got)
+		}
+		return got
 	}
 
-	raw, err := os.ReadFile(outPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	doc, err := gltf.Load(raw, nil)
-	if err != nil {
-		t.Fatalf("gltf.Load output failed: %v", err)
-	}
-	if len(doc.Animations) != 2 || doc.Animations[0].Name != "Idle" || doc.Animations[1].Name != "Walk" {
-		t.Fatalf("unexpected animations: %+v", doc.Animations)
-	}
-}
-
-func TestAnimDropCLIErrors(t *testing.T) {
-	dir := t.TempDir()
-	inPath := filepath.Join(dir, "char.glb")
-	outPath := filepath.Join(dir, "out.glb")
-	adrpWriteTestGLB(t, inPath)
-
-	// Missing -o.
-	code, _, stderr := clitest1.RunCapture(t, "animdrop", inPath, "-drop", "Idle")
-	if code != clicore.ExitUsage || !strings.Contains(stderr, "-o") {
-		t.Fatalf("missing -o: code=%d stderr=%s", code, stderr)
+	for _, tc := range []struct {
+		args []string
+		want []string
+	}{
+		{[]string{"-exclude", "Debug_*"}, []string{"Idle", "Walk", "Hold"}},
+		{[]string{"-clips", "W*,0"}, []string{"Walk", "Idle"}},
+		{[]string{"-exclude", "2", "-drop-empty"}, []string{"Idle", "Walk"}},
+		{[]string{"-exclude", "*"}, []string{}},
+	} {
+		if got := names(tc.args...); !slices.Equal(got, tc.want) {
+			t.Errorf("%v: clips %v, want %v", tc.args, got, tc.want)
+		}
 	}
 
-	// Neither -drop, -keep, -all, nor -drop-empty.
-	code, _, stderr = clitest1.RunCapture(t, "animdrop", inPath, "-o", outPath)
-	if code != clicore.ExitUsage {
-		t.Fatalf("missing selection: code=%d stderr=%s", code, stderr)
-	}
-
-	// Both -drop and -keep.
-	code, _, stderr = clitest1.RunCapture(t, "animdrop", inPath, "-drop", "Idle", "-keep", "Walk", "-o", outPath)
-	if code != clicore.ExitUsage || !strings.Contains(stderr, "mutually exclusive") {
-		t.Fatalf("both -drop and -keep: code=%d stderr=%s", code, stderr)
-	}
-
-	// Non-existent input with -json returns ExitFailed and valid JSON error envelope.
-	code, stdout, _ := clitest1.RunCapture(t, "animdrop", filepath.Join(dir, "missing.glb"), "-all", "-o", outPath, "-json")
-	if code != clicore.ExitFailed {
-		t.Fatalf("missing input: code=%d stdout=%s", code, stdout)
-	}
-	var errResp struct {
-		OK    bool   `json:"ok"`
-		Error string `json:"error"`
-	}
-	if err := json.Unmarshal([]byte(stdout), &errResp); err != nil || errResp.OK || errResp.Error == "" {
-		t.Fatalf("expected JSON error envelope, got: %s", stdout)
+	for _, args := range [][]string{
+		{"-clips", "W*=Run"},
+		{"-clips", "Z*"},
+		{"-exclude", "["},
+	} {
+		if code, _, _ := clitest1.RunCapture(t, append(append([]string{"animcopy", inPath}, args...), "-o", outPath)...); code != clicore.ExitFailed {
+			t.Errorf("%v: exit %d, want failure", args, code)
+		}
 	}
 }
