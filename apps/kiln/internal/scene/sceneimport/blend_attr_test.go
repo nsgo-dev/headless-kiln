@@ -63,9 +63,9 @@ func customVertices(t *testing.T, doc *gltf.Document) map[string]map[string][]st
 
 // TestConvertBlendAttributesMatchBlenderGLTF converts the attribute fixture and compares it with Blender 5.2's glTF export of it with the Attributes option on: the meshes' vertices, and every underscore attribute Blender writes, of every type on the point, face and corner domains, with the same name, component type and values at each vertex. kiln adds the face sets and sculpt mask, and reports the edge, string, 2D integer and matrix attributes and the vertex creases it leaves out. The marks and seams it returns are the fixture's, at the edges' world positions in glTF's frame.
 func TestConvertBlendAttributesMatchBlenderGLTF(t *testing.T) {
-	glb, rep := convertFixture(t, "attrs_b52")
+	glb, rep := convertFixture(t, "attrs/attrs_b52")
 	gotDoc, got := loadGLBParts(t, glb)
-	wantData, err := os.ReadFile(blendTestdata + "attrs_b52.glb")
+	wantData, err := os.ReadFile(blendTestdata + "attrs/attrs_b52.glb")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +121,7 @@ func TestConvertBlendAttributesMatchBlenderGLTF(t *testing.T) {
 		t.Errorf("%d reports, want %d:\n%s", len(dropped), len(wantDrops), strings.Join(dropped, "\n"))
 	}
 
-	data, err := os.ReadFile(blendTestdata + "attrs_b52.json")
+	data, err := os.ReadFile(blendTestdata + "attrs/attrs_b52.json")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,6 +1,6 @@
-# Builds testdata/attrs_<suffix>.blend, meshes carrying edge and vertex creases, bevel weights, sharp edges and UV seams, a cube creased for subdivision, and generic attributes of every type on every domain with face sets and a sculpt mask; attrs_<suffix>.json, what Blender's Python API reads of them and the bounds its Subdivision Surface modifier gives the creased cube; and attrs_<suffix>.glb, Blender's glTF export with its Attributes option on, so the reader and the importer can be held to Blender's.
+# Builds testdata/attrs/attrs_<suffix>.blend, meshes carrying edge and vertex creases, bevel weights, sharp edges and UV seams, a cube creased for subdivision, and generic attributes of every type on every domain with face sets and a sculpt mask; attrs_<suffix>.json, what Blender's Python API reads of them and the bounds its Subdivision Surface modifier gives the creased cube; and attrs_<suffix>.glb, Blender's glTF export with its Attributes option on, so the reader and the importer can be held to Blender's.
 #
-#   timeout 120 Blender -b --factory-startup --python make_attr_fixtures.py -- <testdata dir> <suffix>
+#   timeout 120 Blender -b --factory-startup --python make_attr_fixtures.py -- <testdata dir>/attrs <suffix>
 import bmesh
 import bpy
 import json

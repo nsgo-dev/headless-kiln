@@ -22,7 +22,7 @@ type instGolden struct {
 
 // TestInstancingMatchesBlender reads the instancing fixture and holds every object's world transform, those parented to a vertex, to three vertices and relatively to a bone among them, in rest pose, and every copy of the objects instanced on vertices (aligned to their normals or not, with two tracking axes) and on faces (scaled by their size or not), to Blender's within 1e-5, and which instancing object is hidden in renders.
 func TestInstancingMatchesBlender(t *testing.T) {
-	data, err := os.ReadFile("testdata/inst_b52.json")
+	data, err := os.ReadFile("testdata/inst/inst_b52.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,7 +30,7 @@ func TestInstancingMatchesBlender(t *testing.T) {
 	if err := json.Unmarshal(data, &g); err != nil {
 		t.Fatal(err)
 	}
-	sc := readFixture(t, "inst_b52")
+	sc := readFixture(t, "inst/inst_b52")
 	for _, w := range sc.Warnings {
 		t.Errorf("warning: %+v", w)
 	}

@@ -20,7 +20,7 @@ import (
 func TestBlendEdgeMarksReachSubdiv(t *testing.T) {
 	dir := t.TempDir()
 	src := filepath.Join("..", "formats", "blend", "testdata")
-	data, err := os.ReadFile(filepath.Join(src, "attrs_b52.blend"))
+	data, err := os.ReadFile(filepath.Join(src, "attrs", "attrs_b52.blend"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,7 +31,7 @@ func TestBlendEdgeMarksReachSubdiv(t *testing.T) {
 	var golden struct {
 		Subdivided map[string]struct{ Lo, Hi [3]float64 } `json:"subdivided"`
 	}
-	data, err = os.ReadFile(filepath.Join(src, "attrs_b52.json"))
+	data, err = os.ReadFile(filepath.Join(src, "attrs", "attrs_b52.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
