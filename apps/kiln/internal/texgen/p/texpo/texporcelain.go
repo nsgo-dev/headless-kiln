@@ -109,7 +109,7 @@ func tprclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&style, "style", "bone", "porcelain glaze `style` ("+strings.Join(tprclStyles, ", ")+")")
 	fs.IntVar(&size, "size", tprclDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tprclMinSize, tprclMaxSize))
 	fs.IntVar(&repeat, "repeat", tprclDefaultRepeat, fmt.Sprintf("pattern `repeats` per tile (%d..%d)", tprclMinRepeat, tprclMaxRepeat))
-	fs.StringVar(&tint, "tint", "", "optional `#RRGGBB` hex `color` tint override for the glaze body")
+	fs.StringVar(&tint, "tint", "", "optional `#RRGGBB` hex color tint override for the glaze body")
 	fs.Float64Var(&wear, "wear", tprclDefaultWear, "surface `wear`, micro-scratches, crazing, and glaze aging factor (0..1)")
 	fs.Int64Var(&seed, "seed", tprclDefaultSeed, "deterministic integer `seed` for glaze pooling, crackle, and brushwork")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

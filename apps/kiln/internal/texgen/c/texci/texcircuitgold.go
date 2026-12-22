@@ -191,7 +191,7 @@ func tcrglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&out, "out", "", "output `directory` (writes albedo.png, normal.png, roughness.png, ao.png, height.png) or `.png` file prefix (required)")
+	fs.StringVar(&out, "out", "", "output `directory` (writes albedo.png, normal.png, roughness.png, ao.png, height.png) or .png file prefix (required)")
 	fs.StringVar(&style, "style", tcrglDefaultStyle, "circuit board `style` ("+strings.Join(tcrglStyleNames, ", ")+")")
 	fs.IntVar(&size, "size", tcrglDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", tcrglMinSize, tcrglMaxSize))
 	fs.IntVar(&repeat, "repeat", tcrglDefaultRepeat, fmt.Sprintf("circuit pattern `repeats` across the tile (%d..%d)", tcrglMinRepeat, tcrglMaxRepeat))

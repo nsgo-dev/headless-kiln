@@ -77,7 +77,7 @@ func defineTrim(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		asJSON    bool
 	)
 	fs.StringVar(&sheetPath, "sheet", "", "map, hotspot: declarative trim-sheet spec `file` (*.trim.yaml)")
-	fs.StringVar(&out, "o", "", "output GLB `file` for map (default out/<name>-trim.glb) and hotspot (default out/<name>-hotspot.glb) or PNG `file` for guide (default out/<name>-trim-guide.png)")
+	fs.StringVar(&out, "o", "", "output GLB `file` for map (default out/<name>-trim.glb) and hotspot (default out/<name>-hotspot.glb) or PNG file for guide (default out/<name>-trim-guide.png)")
 	fs.StringVar(&objectID, "object", "", "map, hotspot: optional object `id` (and descendants) to map instead of the whole scene")
 	fs.StringVar(&islands, "islands", string(scenevetclinic.HotspotIslandsPlanar), "hotspot: island `source`: planar (faces grouped by normal and connectivity) or uv (the existing UV islands, moved whole)")
 	fs.StringVar(&tags, "tags", "", "hotspot: comma-separated rect `tags`; only rects carrying one of them take islands")

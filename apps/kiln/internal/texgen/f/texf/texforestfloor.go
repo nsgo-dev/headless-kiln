@@ -118,11 +118,11 @@ func tfrflDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&out, "out", "", "output `directory`, prefix, or `.png` path for seamless 5-map PBR PNGs (albedo, normal, roughness, ao, height) (required)")
+	fs.StringVar(&out, "out", "", "output `directory`, prefix, or .png path for seamless 5-map PBR PNGs (albedo, normal, roughness, ao, height) (required)")
 	fs.StringVar(&style, "style", tfrflDefaultStyle, "woodland terrain `style` ("+strings.Join(tfrflStyleNames, ", ")+")")
 	fs.IntVar(&size, "size", tfrflDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tfrflMinSize, tfrflMaxSize))
 	fs.IntVar(&repeat, "repeat", tfrflDefaultRepeat, fmt.Sprintf("base pattern tiling `repeat` density (%d..%d)", tfrflMinRepeat, tfrflMaxRepeat))
-	fs.StringVar(&tint, "tint", "", "optional `#RRGGBB` hex albedo color `tint`")
+	fs.StringVar(&tint, "tint", "", "optional `#RRGGBB` hex albedo color tint")
 	fs.Float64Var(&wear, "wear", tfrflDefaultWear, fmt.Sprintf("decay, moisture, and weathering `intensity` (%g..%g)", tfrflMinWear, tfrflMaxWear))
 	fs.Int64Var(&seed, "seed", tfrflDefaultSeed, "deterministic integer `seed` for organic scatter and noise")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

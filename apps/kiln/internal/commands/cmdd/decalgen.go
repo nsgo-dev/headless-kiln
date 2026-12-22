@@ -72,7 +72,7 @@ func defineDecalGen(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.IntVar(&cellSize, "size", mediatrimsheet.DefaultDecalCellSize,
 		fmt.Sprintf("per-decal square resolution in `pixels` (%d-%d)", mediatrimsheet.MinDecalCellSize, mediatrimsheet.MaxDecalCellSize))
 	fs.Int64Var(&seed, "seed", mediatrimsheet.DefaultDecalSeed, "deterministic integer `seed`")
-	fs.StringVar(&colorHex, "color", "", "optional sRGB hex tint `#rrggbb` or `#rgb` (defaults to each decal's palette)")
+	fs.StringVar(&colorHex, "color", "", "optional sRGB hex tint `#rrggbb` or #rgb (defaults to each decal's palette)")
 	fs.Float64Var(&normalStrength, "normal-strength", mediatrimsheet.DefaultDecalNormalStrength, "tangent-space normal slope `multiplier` (> 0)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

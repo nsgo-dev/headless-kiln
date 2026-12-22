@@ -116,7 +116,7 @@ func tbrkpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&styleStr, "style", tbrkpDefaultStyle, "conifer bark `style` ("+strings.Join(tbrkpStyles, ", ")+")")
 	fs.IntVar(&size, "size", tbrkpDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tbrkpMinSize, tbrkpMaxSize))
 	fs.IntVar(&repeat, "repeat", tbrkpDefaultRepeat, fmt.Sprintf("pattern tiling `repeats` across tile (%d..%d)", tbrkpMinRepeat, tbrkpMaxRepeat))
-	fs.StringVar(&tintHex, "tint", "", "optional base bark `#RRGGBB` hex color `tint` override")
+	fs.StringVar(&tintHex, "tint", "", "optional base bark `#RRGGBB` hex color tint override")
 	fs.Float64Var(&wear, "wear", tbrkpDefaultWear, fmt.Sprintf("bark flaking, weathering, or moss `intensity` (%g..%g)", tbrkpMinWear, tbrkpMaxWear))
 	fs.Int64Var(&seed, "seed", tbrkpDefaultSeed, "deterministic integer `seed` for bark plates, grain, and weathering")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

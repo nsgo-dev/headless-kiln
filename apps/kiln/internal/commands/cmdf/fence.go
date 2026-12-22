@@ -66,10 +66,10 @@ func defineFence(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	)
 
 	fs.StringVar(&style, "style", scenewaterbody.DefaultFenceStyle, fmt.Sprintf("fence `style`: %s", strings.Join(scenewaterbody.FenceStyles(), ", ")))
-	fs.StringVar(&pointsStr, "points", "", "semicolon-separated 2D `x,z` or 3D `x,y,z` polyline path points")
+	fs.StringVar(&pointsStr, "points", "", "semicolon-separated 2D x,z or 3D x,y,z polyline path `points`")
 	fs.StringVar(&rectStr, "rect", "", "rectangular closed perimeter `W,D` in metres centered at origin")
 	fs.Float64Var(&circleR, "circle", 0, "circular closed perimeter `radius` in metres centered at origin")
-	fs.BoolVar(&closed, "closed", false, "close a `-points` polyline loop back to the first vertex")
+	fs.BoolVar(&closed, "closed", false, "close a -points polyline loop back to the first vertex")
 	fs.Float64Var(&height, "height", scenewaterbody.DefaultFenceHeight, "fence or wall height in `metres` (>= 0.3)")
 	fs.Float64Var(&segmentLen, "segment-len", scenewaterbody.DefaultFenceSegmentLen, "target post/pillar spacing in `metres` (>= 0.4)")
 	fs.Float64Var(&thickness, "thickness", scenewaterbody.DefaultFenceThickness, "wall or post thickness in `metres` (>= 0.04)")

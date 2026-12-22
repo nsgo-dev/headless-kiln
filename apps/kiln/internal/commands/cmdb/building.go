@@ -122,7 +122,7 @@ func defineBuilding(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&block, "block", "0x0", "city block grid `NxM` (e.g. 3x2) of varied seeded buildings; 0x0 generates a single building")
 	fs.Float64Var(&spacing, "spacing", scenespline.DefaultBuildingSpacing, "street/alley spacing between buildings in -block mode in `metres`")
 	fs.StringVar(&out, "o", "", "output `.glb` file (single building or combined city block)")
-	fs.StringVar(&outDir, "out-dir", "", "output `directory` for individual building `.glb` files in -block mode")
+	fs.StringVar(&outDir, "out-dir", "", "output `directory` for individual building .glb files in -block mode")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {

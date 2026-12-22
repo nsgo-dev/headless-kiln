@@ -109,7 +109,7 @@ func tplwtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&styleStr, "style", tplwtDefaultStyle, "water surface `style` (pool, lagoon, pond)")
 	fs.IntVar(&size, "size", tplwtDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tplwtMinSize, tplwtMaxSize))
 	fs.IntVar(&repeat, "repeat", tplwtDefaultRepeat, fmt.Sprintf("pattern tiling `repeat` count per tile (%d..%d)", tplwtMinRepeat, tplwtMaxRepeat))
-	fs.StringVar(&tintHex, "tint", "", "optional water color override `#RRGGBB` hex `tint`")
+	fs.StringVar(&tintHex, "tint", "", "optional water color override `#RRGGBB` hex tint")
 	fs.Float64Var(&wear, "wear", tplwtDefaultWear, fmt.Sprintf("ripple choppiness and wind turbulence `intensity` (%g..%g)", tplwtMinWear, tplwtMaxWear))
 	fs.Int64Var(&seed, "seed", tplwtDefaultSeed, "deterministic integer `seed` for waves, caustics, and surface detail")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

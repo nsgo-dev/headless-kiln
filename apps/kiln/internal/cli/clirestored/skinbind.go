@@ -48,12 +48,12 @@ func defineSkinbind(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 	)
 	fs.StringVar(&skeletonStr, "skeleton", string(authormeshislands.SkinBindSkeletonHumanoid), "skeleton `preset` to fit when -rig is unset: humanoid (19-bone humanoid fitted to the mesh bounding box) or spine (multi-bone chain along the mesh's primary axis)")
 	fs.IntVar(&bones, "bones", authormeshislands.DefaultSkinBindBones, fmt.Sprintf("bone count `N` for -skeleton spine (1-%d)", authormeshislands.MaxSkinBindBones))
-	fs.StringVar(&rigPath, "rig", "", "copy the skeleton hierarchy from an existing rigged `.glb`, `.gltf`, `.usda`, `.usdz` or `.dae` `file` and bind the input mesh to it")
+	fs.StringVar(&rigPath, "rig", "", "copy the skeleton hierarchy from an existing rigged .glb, .gltf, .usda, .usdz or .dae `file` and bind the input mesh to it")
 	fs.StringVar(&methodStr, "method", string(authormeshislands.SkinBindMethodHeat), "skin-weight solver `method`: heat (Laplacian mesh-graph heat diffusion), distance (smooth inverse-distance envelope) or bone-heat (Blender's automatic weights: heat from the bones each vertex sees, diffused by solving over the cotangent Laplacian; a vertex that sees none takes its nearest bones, counted as noVisibleBone)")
 	fs.IntVar(&smoothIters, "smooth-iters", authormeshislands.DefaultSkinBindSmoothIters, "Laplacian mesh-graph heat-diffusion passes `N` (>= 0)")
 	fs.Float64Var(&falloff, "falloff", authormeshislands.DefaultSkinBindFalloff, "weight falloff exponent `f` (> 0)")
 	fs.IntVar(&maxInfluences, "max-influences", authormeshislands.DefaultSkinBindMaxInfluences, "maximum bone influences per vertex `N` (1-4)")
-	fs.StringVar(&outPath, "o", "", "output skinned `.glb` `file` (default out/<name>-skinned.glb)")
+	fs.StringVar(&outPath, "o", "", "output skinned .glb `file` (default out/<name>-skinned.glb)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {

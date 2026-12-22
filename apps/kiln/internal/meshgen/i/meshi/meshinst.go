@@ -48,7 +48,7 @@ func minstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&spacing, "spacing", defaults.Spacing, "instance spacing along +X in `meters`")
 	fs.Float64Var(&spacingZ, "spacing-z", 0, "grid spacing along +Z in `meters` (defaults to -spacing)")
 	fs.Float64Var(&radius, "radius", defaults.Radius, "circle layout radius in `meters`")
-	fs.BoolVar(&randomYaw, "random-yaw", defaults.RandomYaw, "add deterministic random Y rotation in `[0, 360)` degrees")
+	fs.BoolVar(&randomYaw, "random-yaw", defaults.RandomYaw, "add deterministic random Y rotation in [0, 360) degrees")
 	fs.Float64Var(&scaleJitter, "scale-jitter", defaults.ScaleJitter, "deterministic uniform scale jitter in `[0, 0.9]`")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic random `seed` for -random-yaw and -scale-jitter")
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")

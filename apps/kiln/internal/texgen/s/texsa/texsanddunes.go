@@ -106,7 +106,7 @@ func tsndnsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&styleStr, "style", tsndnsDefaultStyle, "sand dune `style` ("+strings.Join(tsndnsStyles, ", ")+")")
 	fs.IntVar(&size, "size", tsndnsDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tsndnsMinSize, tsndnsMaxSize))
 	fs.IntVar(&repeat, "repeat", tsndnsDefaultRepeat, fmt.Sprintf("primary wind or wave ripple `repeat` count per tile (%d..%d)", tsndnsMinRepeat, tsndnsMaxRepeat))
-	fs.StringVar(&tintHex, "tint", "", "optional base sand `#RRGGBB` hex `color` override")
+	fs.StringVar(&tintHex, "tint", "", "optional base sand `#RRGGBB` hex color override")
 	fs.Float64Var(&wear, "wear", tsndnsDefaultWear, fmt.Sprintf("wind scour, trough sediment, shell, or gravel `intensity` (%g..%g)", tsndnsMinWear, tsndnsMaxWear))
 	fs.Int64Var(&seed, "seed", tsndnsDefaultSeed, "deterministic integer `seed` for ripples, grains, and weathering")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

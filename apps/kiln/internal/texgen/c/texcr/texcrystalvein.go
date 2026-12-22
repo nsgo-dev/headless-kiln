@@ -110,7 +110,7 @@ func tcrsvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&styleStr, "style", tcrsvDefaultStyle, "crystal ore vein `style` ("+strings.Join(tcrsvStyles, ", ")+")")
 	fs.IntVar(&size, "size", tcrsvDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", tcrsvMinSize, tcrsvMaxSize))
 	fs.IntVar(&repeat, "repeat", tcrsvDefaultRepeat, fmt.Sprintf("periodic vein network `repeat` frequency per tile (%d..%d)", tcrsvMinRepeat, tcrsvMaxRepeat))
-	fs.StringVar(&tintHex, "tint", "", "optional crystal `#RRGGBB` hex `color` override")
+	fs.StringVar(&tintHex, "tint", "", "optional crystal `#RRGGBB` hex color override")
 	fs.Float64Var(&wear, "wear", tcrsvDefaultWear, fmt.Sprintf("cavern dust, crystal chipping, and rock erosion `wear` (%g..%g)", tcrsvMinWear, tcrsvMaxWear))
 	fs.Int64Var(&seed, "seed", tcrsvDefaultSeed, "deterministic integer `seed` for fractures, veins, and crystal facets")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

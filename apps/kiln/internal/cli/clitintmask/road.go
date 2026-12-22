@@ -62,8 +62,8 @@ func defineRoad(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 		asJSON         bool
 	)
 
-	fs.StringVar(&pointsStr, "points", "", "semicolon-separated 2D `x,z` or 3D `x,y,z` Catmull-Rom control points (required)")
-	fs.StringVar(&terrainPath, "terrain", "", "optional input terrain `.glb`/`.gltf`/`.obj`/`.stl` mesh for vertical projection and carving")
+	fs.StringVar(&pointsStr, "points", "", "semicolon-separated 2D x,z or 3D x,y,z Catmull-Rom control `points` (required)")
+	fs.StringVar(&terrainPath, "terrain", "", "optional input terrain .glb/.gltf/.obj/.stl mesh `file` for vertical projection and carving")
 	fs.StringVar(&mode, "mode", string(scenewaterbody.DefaultRoadMode), fmt.Sprintf("cross-section `mode`: %s", strings.Join(scenewaterbody.RoadModes(), ", ")))
 	fs.Float64Var(&width, "width", scenewaterbody.DefaultRoadWidth, "main road, path or river surface width in `metres` (> 0)")
 	fs.Float64Var(&shoulder, "shoulder", scenewaterbody.DefaultRoadShoulder, "shoulder width per side in `metres` (>= 0; defaults per mode)")
@@ -78,7 +78,7 @@ func defineRoad(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&carveOut, "carve-out", "", "optional output `.glb` for the carved/flattened terrain mesh (requires -terrain)")
 	fs.Float64Var(&blendWidth, "blend-width", scenewaterbody.DefaultRoadBlendWidth, "smoothstep shoulder blend width in `metres` for terrain carving (>= 0)")
 	fs.Float64Var(&carveDepth, "carve-depth", 0, "vertical carve depth in `metres` below road centerline (defaults to 0 for road/path, 0.8 for river)")
-	fs.BoolVar(&includeTerrain, "include-terrain", false, "output both carved terrain and road together in `-o` (requires -terrain)")
+	fs.BoolVar(&includeTerrain, "include-terrain", false, "output both carved terrain and road together in -o (requires -terrain)")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required), with the cross-section mask (R centre to edge, G curb and shoulder, A edge fade) in the "+scenevertex.RoadMaskAttribute+" VEC4 attribute instead of COLOR_0")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

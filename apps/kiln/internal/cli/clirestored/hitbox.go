@@ -45,7 +45,7 @@ func defineHitbox(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	)
 	fs.StringVar(&presetStr, "preset", string(authormeshchest.HitboxPresetHumanoid), "combat volume `preset`: humanoid (rigged bones or anatomical fallback), weapon (blade/head sweep + impact box excluding grip) or prop (tight OBB/capsule)")
 	fs.Float64Var(&padding, "padding", 0, "uniform inflate/deflate margin in `metres`")
-	fs.StringVar(&meshOut, "mesh", "", "optional translucent color-coded debug visualization `.glb` `file` (red=critical/hitbox, green=torso, yellow=limbs)")
+	fs.StringVar(&meshOut, "mesh", "", "optional translucent color-coded debug visualization .glb `file` (red=critical/hitbox, green=torso, yellow=limbs)")
 	fs.StringVar(&outPath, "o", "", "output combat hitbox manifest JSON `file` (e.g. hitboxes.json)")
 	fs.BoolVar(&jsonOut, "json", false, "write one JSON document to stdout, also on failure")
 

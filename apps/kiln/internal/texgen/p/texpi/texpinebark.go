@@ -105,7 +105,7 @@ func tpnbkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&style, "style", tpnbkDefaultStyle, "conifer bark `style` ("+strings.Join(tpnbkValidStyles, ", ")+")")
 	fs.IntVar(&size, "size", tpnbkDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tpnbkMinSize, tpnbkMaxSize))
 	fs.IntVar(&repeat, "repeat", tpnbkDefaultRepeat, fmt.Sprintf("periodic bark plate or ridge `repeat` frequency (%d..%d)", tpnbkMinRepeat, tpnbkMaxRepeat))
-	fs.StringVar(&tint, "tint", "", "optional `#RGB` or `#RRGGBB` hex tint applied to bark albedo")
+	fs.StringVar(&tint, "tint", "", "optional `#RGB` or #RRGGBB hex tint applied to bark albedo")
 	fs.Float64Var(&wear, "wear", tpnbkDefaultWear, "bark weathering, flaking, moss, or ash `wear` factor (0..1)")
 	fs.Int64Var(&seed, "seed", tpnbkDefaultSeed, "deterministic integer `seed` for bark plates and fissures")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

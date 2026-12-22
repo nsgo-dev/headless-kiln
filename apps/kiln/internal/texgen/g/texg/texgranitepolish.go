@@ -110,7 +110,7 @@ func tgrnpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&style, "style", tgrnpDefaultStyle, "polished granite `style` ("+strings.Join(tgrnpValidStyles, ", ")+")")
 	fs.IntVar(&size, "size", tgrnpDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tgrnpMinSize, tgrnpMaxSize))
 	fs.IntVar(&repeat, "repeat", tgrnpDefaultRepeat, fmt.Sprintf("crystal pattern tile `repeat` frequency (%d..%d)", tgrnpMinRepeat, tgrnpMaxRepeat))
-	fs.StringVar(&tint, "tint", "", "optional base stone `#RRGGBB` hex `color` override")
+	fs.StringVar(&tint, "tint", "", "optional base stone `#RRGGBB` hex color override")
 	fs.Float64Var(&wear, "wear", tgrnpDefaultWear, fmt.Sprintf("surface polish wear, micro-scratches, and pitting `intensity` (%g..%g)", tgrnpMinWear, tgrnpMaxWear))
 	fs.Int64Var(&seed, "seed", tgrnpDefaultSeed, "deterministic integer `seed` for crystal grain and mineralization")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

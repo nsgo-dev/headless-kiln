@@ -108,7 +108,7 @@ func trdclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&styleStr, "style", trdclDefaultStyle, "red clay terrain `style` ("+strings.Join(trdclStyles, ", ")+")")
 	fs.IntVar(&size, "size", trdclDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", trdclMinSize, trdclMaxSize))
 	fs.IntVar(&repeat, "repeat", trdclDefaultRepeat, fmt.Sprintf("periodic pattern `repeat` count per tile (%d..%d)", trdclMinRepeat, trdclMaxRepeat))
-	fs.StringVar(&tintHex, "tint", "", "optional base clay `#RRGGBB` hex color `tint` override")
+	fs.StringVar(&tintHex, "tint", "", "optional base clay `#RRGGBB` hex color tint override")
 	fs.Float64Var(&wear, "wear", trdclDefaultWear, fmt.Sprintf("weathering, desiccation cracking, and dust `wear` (%g..%g)", trdclMinWear, trdclMaxWear))
 	fs.Int64Var(&seed, "seed", trdclDefaultSeed, "deterministic integer `seed` for mineral, crack, and pebble variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

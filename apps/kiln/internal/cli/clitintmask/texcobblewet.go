@@ -130,7 +130,7 @@ func tcblwDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.StringVar(&styleStr, "style", tcblwDefaultStyle, "wet cobblestone surface `style` ("+strings.Join(TcblwValidStyles, ", ")+")")
 	fs.IntVar(&size, "size", tcblwDefaultSize, fmt.Sprintf("square output texture `size` in pixels (%d..%d)", tcblwMinSize, tcblwMaxSize))
 	fs.IntVar(&repeat, "repeat", tcblwDefaultRepeat, fmt.Sprintf("cobble course `repeat` factor per tile (%d..%d)", tcblwMinRepeat, tcblwMaxRepeat))
-	fs.StringVar(&tintHex, "tint", "", "optional base stone `#RRGGBB` hex color `override`")
+	fs.StringVar(&tintHex, "tint", "", "optional base stone `#RRGGBB` hex color override")
 	fs.Float64Var(&wear, "wear", tcblwDefaultWear, fmt.Sprintf("surface wear, puddle pooling, and moss encroachment `factor` (%g..%g)", tcblwMinWear, tcblwMaxWear))
 	fs.Int64Var(&seed, "seed", tcblwDefaultSeed, "deterministic integer `seed` for stone layout, puddles, and moss")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

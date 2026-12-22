@@ -54,7 +54,7 @@ func mtntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&fabricColor, "fabric-color", defaults.FabricColor, "canvas cloth `#RRGGBB` hex color")
 	fs.StringVar(&woodColor, "wood-color", defaults.WoodColor, "wooden poles and frame `#RRGGBB` hex color")
 	fs.StringVar(&stripeColor, "stripe-color", defaults.StripeColor, "accent stripe and trim `#RRGGBB` hex color")
-	fs.StringVar(&outPath, "out", "", "output `.glb` or `.json` scene `file` (required)")
+	fs.StringVar(&outPath, "out", "", "output .glb or .json scene `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {

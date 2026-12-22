@@ -108,7 +108,7 @@ func twdshDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&styleStr, "style", twdshDefaultStyle, "wood shingle roofing `style` ("+strings.Join(twdshStyles, ", ")+")")
 	fs.IntVar(&size, "size", twdshDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", twdshMinSize, twdshMaxSize))
 	fs.IntVar(&repeat, "repeat", twdshDefaultRepeat, fmt.Sprintf("periodic course `repeat` count per tile (%d..%d)", twdshMinRepeat, twdshMaxRepeat))
-	fs.StringVar(&tintHex, "tint", "", "optional base wood `#RRGGBB` hex color `tint` override")
+	fs.StringVar(&tintHex, "tint", "", "optional base wood `#RRGGBB` hex color tint override")
 	fs.Float64Var(&wear, "wear", twdshDefaultWear, fmt.Sprintf("weathering, splits, lichen, and moss `wear` (%g..%g)", twdshMinWear, twdshMaxWear))
 	fs.Int64Var(&seed, "seed", twdshDefaultSeed, "deterministic integer `seed` for wood grain, shake width, and moss variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

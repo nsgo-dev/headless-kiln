@@ -129,7 +129,7 @@ func tmsrkxDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&styleStr, "style", tmsrkxDefaultStyle, "mossy rock material `style` (forest, lichen, stream)")
 	fs.IntVar(&size, "size", tmsrkxDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tmsrkxMinSize, tmsrkxMaxSize))
 	fs.IntVar(&repeat, "repeat", tmsrkxDefaultRepeat, fmt.Sprintf("rock formation `repeat` cells per tile (%d..%d)", tmsrkxMinRepeat, tmsrkxMaxRepeat))
-	fs.StringVar(&tintHex, "tint", "", "optional rock base `#RRGGBB` hex `color` tint override")
+	fs.StringVar(&tintHex, "tint", "", "optional rock base `#RRGGBB` hex color tint override")
 	fs.Float64Var(&wear, "wear", tmsrkxDefaultWear, fmt.Sprintf("moss, lichen, and weathering `intensity` (%g..%g)", tmsrkxMinWear, tmsrkxMaxWear))
 	fs.Int64Var(&seed, "seed", tmsrkxDefaultSeed, "deterministic integer `seed` for rock fracture and organic growth")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

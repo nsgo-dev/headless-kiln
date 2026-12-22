@@ -94,7 +94,7 @@ func tcrmgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&style, "style", "raku", "ceramic glaze `style` ("+strings.Join(tcrmgStyles, ", ")+")")
 	fs.IntVar(&size, "size", tcrmgDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tcrmgMinSize, tcrmgMaxSize))
 	fs.IntVar(&repeat, "repeat", tcrmgDefaultRepeat, fmt.Sprintf("pattern `repeats` per tile (%d..%d)", tcrmgMinRepeat, tcrmgMaxRepeat))
-	fs.StringVar(&tint, "tint", "", "optional glaze `#RRGGBB` hex `color` override")
+	fs.StringVar(&tint, "tint", "", "optional glaze `#RRGGBB` hex color override")
 	fs.Float64Var(&wear, "wear", tcrmgDefaultWear, "surface `wear`, crazing patina, and glaze abrasion factor (0..1)")
 	fs.Int64Var(&seed, "seed", tcrmgDefaultSeed, "deterministic integer `seed` for glaze flow, crazing, and speckle variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

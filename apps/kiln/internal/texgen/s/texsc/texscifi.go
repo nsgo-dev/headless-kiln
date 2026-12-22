@@ -169,7 +169,7 @@ func txsfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON   bool
 	)
 
-	fs.StringVar(&out, "out", "", "output `directory` (writes albedo/normal/roughness/metallic/height/ao/emissive PNGs) or `.png` file prefix (required)")
+	fs.StringVar(&out, "out", "", "output `directory` (writes albedo/normal/roughness/metallic/height/ao/emissive PNGs) or .png file prefix (required)")
 	fs.StringVar(&preset, "preset", txsfDefaultPreset, "sci-fi paneling material `preset` ("+strings.Join(txsfPresetNames, ", ")+")")
 	fs.IntVar(&size, "size", txsfDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", txsfMinSize, txsfMaxSize))
 	fs.IntVar(&panels, "panels", txsfDefaultPanels, fmt.Sprintf("base panel grid subdivision `density` (%d..%d)", txsfMinPanels, txsfMaxPanels))

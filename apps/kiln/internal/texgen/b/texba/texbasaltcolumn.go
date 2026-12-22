@@ -127,7 +127,7 @@ func tbsclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&styleStr, "style", tbsclDefaultStyle, "basalt column `style` ("+strings.Join(tbsclStyles, ", ")+")")
 	fs.IntVar(&size, "size", tbsclDefaultSize, fmt.Sprintf("square output texture `size` in pixels (%d..%d)", tbsclMinSize, tbsclMaxSize))
 	fs.IntVar(&repeat, "repeat", tbsclDefaultRepeat, fmt.Sprintf("hexagonal column `repeat` count per tile axis (%d..%d)", tbsclMinRepeat, tbsclMaxRepeat))
-	fs.StringVar(&tintHex, "tint", "", "optional `#RRGGBB` hex base basalt `color` override")
+	fs.StringVar(&tintHex, "tint", "", "optional `#RRGGBB` hex base basalt color override")
 	fs.Float64Var(&wear, "wear", tbsclDefaultWear, fmt.Sprintf("weathering, edge chipping, and surface wear `intensity` (%g..%g)", tbsclMinWear, tbsclMaxWear))
 	fs.Int64Var(&seed, "seed", tbsclDefaultSeed, "deterministic integer `seed` for column layout, stepping, and surface detail")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

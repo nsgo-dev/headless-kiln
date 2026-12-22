@@ -69,7 +69,7 @@ func defineMatLib(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.StringVar(&applyPreset, "apply", "", "apply calibrated PBR `preset` to <input.glb> ("+strings.Join(authornormal.MaterialPresetNames(), ", ")+")")
 	fs.StringVar(&swatchPreset, "swatch", "", "generate a lookdev shader-ball swatch GLB for `preset`")
 	fs.StringVar(&slot, "slot", "", "apply: target material slot `name-or-index` (default updates all slots)")
-	fs.StringVar(&tint, "tint", "", "apply/swatch: sRGB hex base color multiplier `#RRGGBB` or `#RRGGBBAA`")
+	fs.StringVar(&tint, "tint", "", "apply/swatch: sRGB hex base color multiplier `#RRGGBB` or #RRGGBBAA")
 	fs.Float64Var(&roughnessDelta, "roughness-delta", 0, "apply/swatch: additive roughness offset `delta` clamped to [0, 1]")
 	fs.Float64Var(&emissiveScale, "emissive-scale", 1, "apply/swatch: emissive intensity `multiplier` (>= 0)")
 	fs.StringVar(&out, "o", "", "output GLB `file` for -apply or -swatch")

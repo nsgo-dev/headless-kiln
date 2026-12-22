@@ -58,7 +58,7 @@ func defineUVFix(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.IntVar(&channel, "channel", 0, "target UV `channel`: 0 (TEXCOORD_0) or 1 (TEXCOORD_1)")
 	fs.BoolVar(&flipV, "flip-v", false, "mirror V coordinates (v' = 1 - v) for OpenGL/DirectX/glTF/OBJ conversion")
 	fs.BoolVar(&flipU, "flip-u", false, "mirror U coordinates (u' = 1 - u)")
-	fs.StringVar(&scaleStr, "scale", "1,1", "UV scale as `s` or `su,sv` around pivot (default pivot 0,0)")
+	fs.StringVar(&scaleStr, "scale", "1,1", "UV scale as `s` or su,sv around pivot (default pivot 0,0)")
 	fs.StringVar(&offsetStr, "offset", "0,0", "UV translation as `du,dv`")
 	fs.Float64Var(&rotateDeg, "rotate", 0, "UV rotation in `degrees` counter-clockwise around pivot (default pivot 0.5,0.5)")
 	fs.StringVar(&pivotStr, "pivot", "", "explicit `u,v` pivot for -scale and -rotate (default 0,0 for scale and 0.5,0.5 for rotate)")

@@ -108,7 +108,7 @@ func tmdckDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&styleStr, "style", tmdckDefaultStyle, "mud-crack material `style` (baked, saltflat, damp)")
 	fs.IntVar(&size, "size", tmdckDefaultSize, fmt.Sprintf("square output texture `size` in pixels (%d..%d)", tmdckMinSize, tmdckMaxSize))
 	fs.IntVar(&repeat, "repeat", tmdckDefaultRepeat, fmt.Sprintf("periodic polygon plate `repeat` count per tile (%d..%d)", tmdckMinRepeat, tmdckMaxRepeat))
-	fs.StringVar(&tintHex, "tint", "", "optional `#RRGGBB` hex color `tint` override")
+	fs.StringVar(&tintHex, "tint", "", "optional `#RRGGBB` hex color tint override")
 	fs.Float64Var(&wear, "wear", tmdckDefaultWear, fmt.Sprintf("desiccation, dust, erosion, and sub-crack `wear` intensity (%g..%g)", tmdckMinWear, tmdckMaxWear))
 	fs.Int64Var(&seed, "seed", tmdckDefaultSeed, "deterministic integer `seed` for polygon layout and surface detail")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

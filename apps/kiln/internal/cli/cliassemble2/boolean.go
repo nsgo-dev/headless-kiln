@@ -56,7 +56,7 @@ func defineBoolean(a *App, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&opStr, "op", string(authormeshislands.MeshBooleanDifference), "boolean `operation`: difference (or subtract), union or intersect")
 	fs.StringVar(&offsetStr, "offset", "", "cutter translation `x,y,z` in metres before applying the boolean")
 	fs.StringVar(&rotStr, "rot", "", "cutter Euler rotation `rx,ry,rz` in degrees before applying the boolean")
-	fs.StringVar(&scaleStr, "scale", "", "cutter scale `sx,sy,sz` or uniform float `s` before applying the boolean")
+	fs.StringVar(&scaleStr, "scale", "", "cutter scale `sx,sy,sz` or uniform float s before applying the boolean")
 	fs.StringVar(&cutMaterial, "cut-material", "", "material slot `name` assigned to faces originating from the cutter surface")
 	fs.StringVar(&cutColor, "cut-color", "", "sRGB hex color `#RRGGBB` for the cut-face material")
 	fs.BoolVar(&autoUV, "auto-uv", true, "generate world-scale triplanar UVs on cut faces (and faces without UVs)")

@@ -134,7 +134,7 @@ func tbrlpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&style, "style", tbrlpDefaultStyle, "coarse burlap fabric `style` ("+strings.Join(tbrlpStyles, ", ")+")")
 	fs.IntVar(&size, "size", tbrlpDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tbrlpMinSize, tbrlpMaxSize))
 	fs.IntVar(&repeat, "repeat", tbrlpDefaultRepeat, fmt.Sprintf("plain-weave cycle `repeats` per tile (%d..%d)", tbrlpMinRepeat, tbrlpMaxRepeat))
-	fs.StringVar(&tint, "tint", "", "optional `#RGB` or `#RRGGBB` hex color tint blended onto the fabric albedo")
+	fs.StringVar(&tint, "tint", "", "optional `#RGB` or #RRGGBB hex color tint blended onto the fabric albedo")
 	fs.Float64Var(&wear, "wear", tbrlpDefaultWear, fmt.Sprintf("fraying, stray fiber fuzz, dust, and age-stain `wear` (%g..%g)", tbrlpMinWear, tbrlpMaxWear))
 	fs.Int64Var(&seed, "seed", tbrlpDefaultSeed, "deterministic integer `seed` for yarn slub, twist, stray fibers, and patina")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

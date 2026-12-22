@@ -98,7 +98,7 @@ func tprfmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&style, "style", "round", "perforated metal `style` ("+strings.Join(tprfmStyles, ", ")+")")
 	fs.IntVar(&size, "size", tprfmDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tprfmMinSize, tprfmMaxSize))
 	fs.IntVar(&repeat, "repeat", tprfmDefaultRepeat, fmt.Sprintf("perforation grid `repeats` per tile (%d..%d)", tprfmMinRepeat, tprfmMaxRepeat))
-	fs.StringVar(&tint, "tint", "", "optional base metal or paint `#RRGGBB` hex `color` override")
+	fs.StringVar(&tint, "tint", "", "optional base metal or paint `#RRGGBB` hex color override")
 	fs.Float64Var(&wear, "wear", tprfmDefaultWear, "surface `wear`, edge scratching, and oxidation factor (0..1)")
 	fs.Int64Var(&seed, "seed", tprfmDefaultSeed, "deterministic integer `seed` for grain, foam, and wear variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

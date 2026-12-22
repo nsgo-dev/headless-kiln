@@ -67,7 +67,7 @@ func defineRoadnet(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 		out            string
 		asJSON         bool
 	)
-	fs.Var(&points, "points", "a spline's semicolon-separated `x,z` or `x,y,z` control points, as kiln road reads them; repeat for each road, and roads are joined where they meet")
+	fs.Var(&points, "points", "a spline's semicolon-separated x,z or x,y,z control `points`, as kiln road reads them; repeat for each road, and roads are joined where they meet")
 	fs.Float64Var(&snap, "snap", scenevertex.DefaultRoadNetSnap, "with -points, join spline ends and crossings closer than `metres`")
 	fs.IntVar(&lanes, "lanes", scenevertex.DefaultRoadNetLanes, "lanes per direction `N`, unless the network file or an edge sets them")
 	fs.Float64Var(&laneWidth, "lane-width", scenevertex.DefaultRoadNetLaneWidth, "lane width in `metres`")
@@ -76,7 +76,7 @@ func defineRoadnet(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	fs.BoolVar(&stopLines, "stop-lines", false, "paint a stop line across the lanes arriving at every junction")
 	fs.BoolVar(&uTurns, "u-turns", false, "allow U-turns at every node in the lane graph")
 	fs.BoolVar(&roundabouts, "roundabouts", false, "make every junction of three or more roads a roundabout")
-	fs.StringVar(&terrainPath, "terrain", "", "optional terrain `.glb`/`.gltf`/`.obj`/`.stl` mesh the network follows and carves")
+	fs.StringVar(&terrainPath, "terrain", "", "optional terrain .glb/.gltf/.obj/.stl mesh `file` the network follows and carves")
 	fs.Float64Var(&shoulder, "shoulder", scenewaterbody.DefaultRoadShoulder, "shoulder width per side in `metres` (>= 0)")
 	fs.Float64Var(&curbHeight, "curb-height", scenewaterbody.DefaultRoadCurbHeight, "raised curb height in `metres` (>= 0)")
 	fs.Float64Var(&lift, "lift", scenewaterbody.DefaultRoadLift, "vertical lift above terrain in `metres`")

@@ -112,7 +112,7 @@ func tsclaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&styleStr, "style", tsclaDefaultStyle, "scale armor `style` (steel, dragon, bronze)")
 	fs.IntVar(&size, "size", tsclaDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tsclaMinSize, tsclaMaxSize))
 	fs.IntVar(&repeat, "repeat", tsclaDefaultRepeat, fmt.Sprintf("seamless scale grid `repeat` factor (%d..%d)", tsclaMinRepeat, tsclaMaxRepeat))
-	fs.StringVar(&tintHex, "tint", "", "optional `#RRGGBB` hex base metal or lacquer `tint` override")
+	fs.StringVar(&tintHex, "tint", "", "optional `#RRGGBB` hex base metal or lacquer tint override")
 	fs.Float64Var(&wear, "wear", tsclaDefaultWear, fmt.Sprintf("surface wear, scratches, polish, and patina `intensity` (%g..%g)", tsclaMinWear, tsclaMaxWear))
 	fs.Int64Var(&seed, "seed", tsclaDefaultSeed, "deterministic integer `seed` for forging, scratches, and patina")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

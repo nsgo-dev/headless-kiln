@@ -135,7 +135,7 @@ func defineShader(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 		fmt.Sprintf("shader LUT `mode`: %s", strings.Join(mediatrimsheet.ShaderTypes(), ", ")))
 	fs.StringVar(&out, "o", "", "output `.png` file for single-texture modes (toon-ramp, matcap, hatch packed tam.png, rim-lut)")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for pack (toon_ramp.png, matcap.png, tam.png, rim_lut.png, shader_pack.json) or hatch (hatch_0..3.png + tam.png)")
-	fs.StringVar(&sizeStr, "size", "", "optional texture size `N` or `WxH` (defaults: 256x16 toon-ramp, 256x256 2D toon-ramp, 512 matcap, 256 hatch/rim-lut)")
+	fs.StringVar(&sizeStr, "size", "", "optional texture size `N` or WxH (defaults: 256x16 toon-ramp, 256x256 2D toon-ramp, 512 matcap, 256 hatch/rim-lut)")
 	fs.IntVar(&bands, "bands", mediatrimsheet.DefaultToonBands,
 		fmt.Sprintf("toon-ramp cel band count `N` (%d-%d)", mediatrimsheet.MinToonBands, mediatrimsheet.MaxToonBands))
 	fs.Float64Var(&softness, "softness", mediatrimsheet.DefaultToonSoftness, "band / rim transition softness `0..1` (0 = crisp step)")

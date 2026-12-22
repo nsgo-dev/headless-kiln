@@ -100,7 +100,7 @@ func tgldlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&style, "style", tgldlDefaultStyle, "gold-leaf gilding `style` ("+strings.Join(tgldlStyles, ", ")+")")
 	fs.IntVar(&size, "size", tgldlDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tgldlMinSize, tgldlMaxSize))
 	fs.IntVar(&repeat, "repeat", tgldlDefaultRepeat, fmt.Sprintf("tileable pattern `repeats` across each axis (%d..%d)", tgldlMinRepeat, tgldlMaxRepeat))
-	fs.StringVar(&tint, "tint", "", "optional hex `#RRGGBB` `color` tint override for the gold foil")
+	fs.StringVar(&tint, "tint", "", "optional hex `#RRGGBB` color tint override for the gold foil")
 	fs.Float64Var(&wear, "wear", tgldlDefaultWear, fmt.Sprintf("rubbing, tarnish, and bole exposure `intensity` (%g..%g)", tgldlMinWear, tgldlMaxWear))
 	fs.Int64Var(&seed, "seed", tgldlDefaultSeed, "deterministic integer `seed` for leaf variation, hammer dimples, and craquelure")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

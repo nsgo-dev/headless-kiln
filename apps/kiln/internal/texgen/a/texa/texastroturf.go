@@ -108,7 +108,7 @@ func tatrfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&styleStr, "style", tatrfDefaultStyle, "synthetic turf `style` ("+strings.Join(tatrfStyles, ", ")+")")
 	fs.IntVar(&size, "size", tatrfDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tatrfMinSize, tatrfMaxSize))
 	fs.IntVar(&repeat, "repeat", tatrfDefaultRepeat, fmt.Sprintf("pattern tiling `repeat` count per tile (%d..%d)", tatrfMinRepeat, tatrfMaxRepeat))
-	fs.StringVar(&tintHex, "tint", "", "optional `#RRGGBB` hex grass color `tint` override")
+	fs.StringVar(&tintHex, "tint", "", "optional `#RRGGBB` hex grass color tint override")
 	fs.Float64Var(&wear, "wear", tatrfDefaultWear, fmt.Sprintf("surface foot-traffic and scuff `wear` intensity (%g..%g)", tatrfMinWear, tatrfMaxWear))
 	fs.Int64Var(&seed, "seed", tatrfDefaultSeed, "deterministic integer `seed` for blade, infill, and wear variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

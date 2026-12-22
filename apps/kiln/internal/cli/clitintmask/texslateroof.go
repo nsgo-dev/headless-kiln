@@ -120,7 +120,7 @@ func tsltrDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.StringVar(&styleStr, "style", tsltrDefaultStyle, "slate roof shingle `style` (rectangular, scalloped, mossy)")
 	fs.IntVar(&size, "size", tsltrDefaultSize, fmt.Sprintf("square output texture `size` in pixels (%d..%d)", tsltrMinSize, tsltrMaxSize))
 	fs.IntVar(&repeat, "repeat", tsltrDefaultRepeat, fmt.Sprintf("shingle column `repeat` count per tile (%d..%d)", tsltrMinRepeat, tsltrMaxRepeat))
-	fs.StringVar(&tintHex, "tint", "", "optional slate base tint `#RRGGBB` hex `color` override")
+	fs.StringVar(&tintHex, "tint", "", "optional slate base tint `#RRGGBB` hex color override")
 	fs.Float64Var(&wear, "wear", tsltrDefaultWear, fmt.Sprintf("weathering, chipping, and moss/lichen `wear` intensity (%g..%g)", tsltrMinWear, tsltrMaxWear))
 	fs.Int64Var(&seed, "seed", tsltrDefaultSeed, "deterministic integer `seed` for tile variation and weathering")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

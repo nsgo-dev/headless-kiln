@@ -67,7 +67,7 @@ func defineVColor(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.StringVar(&gStr, "g", "", "`field` to pack into the green channel of COLOR_0 (one of -bake's; basecolor gives its own channel, random one value per loose part)")
 	fs.StringVar(&bStr, "b", "", "`field` to pack into the blue channel of COLOR_0 (one of -bake's; basecolor gives its own channel, random one value per loose part)")
 	fs.StringVar(&aStr, "a", "", "`field` to pack into the alpha channel of COLOR_0 (one of -bake's; basecolor gives its own channel, random one value per loose part)")
-	fs.StringVar(&colorStr, "color", "", "uniform `#rrggbb` or `#rrggbbaa` hex colour for solid mode (default #ffffff)")
+	fs.StringVar(&colorStr, "color", "", "uniform `#rrggbb` or #rrggbbaa hex colour for solid mode (default #ffffff)")
 	fs.IntVar(&samples, "samples", scenevetclinic.DefaultVColorAOSamples, fmt.Sprintf("hemisphere ray count `N` per vertex for ao baking (%d-%d)", scenevetclinic.MinVColorAOSamples, scenevetclinic.MaxVColorAOSamples))
 	fs.Float64Var(&aoDistance, "ao-distance", 0, "maximum world-space ray distance for ao in `metres` (0 unlimited)")
 	fs.IntVar(&smooth, "smooth", 0, "Laplacian vertex colour smoothing `iterations` across mesh neighbours")

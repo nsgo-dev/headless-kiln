@@ -115,13 +115,13 @@ func defineSplat(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	)
 
 	fs.StringVar(&heightmapPath, "heightmap", "", "input heightmap `file` to generate a normalized RGBA splatmap (and optional macro normals for baking): 8/16-bit grayscale .png, 16-bit .r16 (Unreal) or .raw (Unity), float .r32, or elevations in metres from SRTM .hgt, Esri ASCII .asc, GeoTIFF .tif or single-channel .exr, whose relief over its cell size sets -height-scale unless given")
-	fs.StringVar(&heightmapRes, "heightmap-res", "", "samples `C` or `CxR` of a -heightmap .r16, .raw or .r32 file that is not square")
+	fs.StringVar(&heightmapRes, "heightmap-res", "", "samples `C` or CxR of a -heightmap .r16, .raw or .r32 file that is not square")
 	fs.StringVar(&splatmapPath, "splatmap", "", "input RGBA splatmap `.png` to bake height-lerp PBR composite textures (albedo, normal, ORM); give two comma-separated files for 5-8 layers")
 	fs.StringVar(&biomeSpec, "biome", string(mediasprite.DefaultSplatBiome),
 		fmt.Sprintf("built-in biome `preset` for splatmap rules and procedural PBR layers: %s", strings.Join(mediasprite.SplatBiomes(), ", ")))
 	fs.StringVar(&rulesSpec, "rules", "", fmt.Sprintf("optional comma-separated overrides for up to 8 splatmap layer rules (rules 5-8 add splatmap1.png), each optionally ending in conditions on -maps data maps (%s; deposit is short for deposition) with a threshold in (0, 1): `[name=]minAlt-maxAlt:minSlope-maxSlope[:concavity[:weight]][:map>t|:map<t...]`", strings.Join(mediasprite.SplatMaps(), ", ")))
 	fs.StringVar(&mapsSpec, "maps", "", "data maps that -rules conditions test, as comma-separated `map=file.png` pairs the size of -heightmap, such as the flow and deposition maps of kiln terrain -maps")
-	fs.StringVar(&layersSpec, "layers", "", "optional comma-separated custom PBR layers (up to 8: R/G/B/A of splatmap.png, then of splatmap1.png): a directory with albedo/height/normal/orm PNGs, `albedo=...;height=...;orm=...;normal=...`, `albedo;height;orm[;normal]`, or a single albedo image")
+	fs.StringVar(&layersSpec, "layers", "", "optional comma-separated custom PBR `layers` (up to 8: R/G/B/A of splatmap.png, then of splatmap1.png): a directory with albedo/height/normal/orm PNGs, albedo=...;height=...;orm=...;normal=..., albedo;height;orm[;normal], or a single albedo image")
 	fs.BoolVar(&bakeComposite, "bake", false, "also bake height-lerp albedo.png, normal.png and orm.png when generating a splatmap from -heightmap")
 	fs.Float64Var(&noiseAmt, "noise", mediasprite.DefaultSplatNoise,
 		fmt.Sprintf("organic multi-octave fBM edge breakup strength `N` (%.2f-%.2f)", mediasprite.MinSplatNoise, mediasprite.MaxSplatNoise))

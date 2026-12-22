@@ -63,7 +63,7 @@ func defineORM(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 	fs.StringVar(&gExpr, "g", "", "green channel `expr` for -preset custom: path, inv:<path> or constant 0..1")
 	fs.StringVar(&bExpr, "b", "", "blue channel `expr` for -preset custom: path, inv:<path> or constant 0..1")
 	fs.StringVar(&aExpr, "a", "", "alpha channel `expr` for -preset custom: path, inv:<path> or constant 0..1")
-	fs.StringVar(&sizeStr, "size", "", "target output `WxH` or square `N` in pixels (defaults to largest input map)")
+	fs.StringVar(&sizeStr, "size", "", "target output `WxH` or square N in pixels (defaults to largest input map)")
 	fs.StringVar(&out, "o", "", "output packed RGBA PNG `file` (pack mode)")
 	fs.StringVar(&unpackPath, "unpack", "", "packed RGBA PNG `file` to split into individual maps (unpack mode)")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for unpacked PNG maps (unpack mode)")

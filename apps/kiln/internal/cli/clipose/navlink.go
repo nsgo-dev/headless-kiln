@@ -66,7 +66,7 @@ func defineNavlink(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		unity         clikit.UnityPackage
 	)
 	fs.StringVar(&outPath, "o", "", "output off-mesh navigation link table JSON `file`")
-	fs.StringVar(&debugMeshPath, "debug-mesh", "", "export color-coded 3D parabolic arc ribbons and endpoint markers `.glb` `file`")
+	fs.StringVar(&debugMeshPath, "debug-mesh", "", "export color-coded 3D parabolic arc ribbons and endpoint markers .glb `file`")
 	fs.Float64Var(&cellSize, "cell-size", scenelighting.DefaultNavLinkCellSize, "walkable surface sampling cell size in `metres`")
 	fs.Float64Var(&maxDrop, "max-drop", scenelighting.DefaultNavLinkMaxDrop, "maximum one-way drop-down height in `metres`")
 	fs.Float64Var(&maxJumpDist, "max-jump-dist", scenelighting.DefaultNavLinkMaxJumpDist, "maximum horizontal jump-gap distance in `metres`")

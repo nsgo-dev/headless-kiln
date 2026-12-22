@@ -102,7 +102,7 @@ func twldsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&style, "style", "hull", "welded steel plate `style` ("+strings.Join(twldsStyles, ", ")+")")
 	fs.IntVar(&size, "size", twldsDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", twldsMinSize, twldsMaxSize))
 	fs.IntVar(&repeat, "repeat", twldsDefaultRepeat, fmt.Sprintf("plate pattern `repeats` per tile (%d..%d)", twldsMinRepeat, twldsMaxRepeat))
-	fs.StringVar(&tint, "tint", "", "optional base paint or steel `#RRGGBB` hex `color` override")
+	fs.StringVar(&tint, "tint", "", "optional base paint or steel `#RRGGBB` hex color override")
 	fs.Float64Var(&wear, "wear", twldsDefaultWear, "surface `wear`, rust, scratches, and oxidation intensity (0..1)")
 	fs.Int64Var(&seed, "seed", twldsDefaultSeed, "deterministic integer `seed` for plate, weld, and wear variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

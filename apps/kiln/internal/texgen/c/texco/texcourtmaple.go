@@ -121,7 +121,7 @@ func tcrtmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&styleStr, "style", tcrtmDefaultStyle, "maple court flooring `style` (pro, gym, vintage)")
 	fs.IntVar(&size, "size", tcrtmDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tcrtmMinSize, tcrtmMaxSize))
 	fs.IntVar(&repeat, "repeat", tcrtmDefaultRepeat, fmt.Sprintf("maple strip tile `repeat` factor (%d..%d)", tcrtmMinRepeat, tcrtmMaxRepeat))
-	fs.StringVar(&tintHex, "tint", "", "optional wood base `#RRGGBB` hex `color` override")
+	fs.StringVar(&tintHex, "tint", "", "optional wood base `#RRGGBB` hex color override")
 	fs.Float64Var(&wear, "wear", tcrtmDefaultWear, fmt.Sprintf("scuffing, varnish dulling, and traffic `wear` (%g..%g)", tcrtmMinWear, tcrtmMaxWear))
 	fs.Int64Var(&seed, "seed", tcrtmDefaultSeed, "deterministic integer `seed` for board tone, grain, and scuffs")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

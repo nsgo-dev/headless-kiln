@@ -143,7 +143,7 @@ func tdryeDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&styleStr, "style", tdryeDefaultStyle, "dry earth terrain `style` ("+strings.Join(tdryeStyles, ", ")+")")
 	fs.IntVar(&size, "size", tdryeDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tdryeMinSize, tdryeMaxSize))
 	fs.IntVar(&repeat, "repeat", tdryeDefaultRepeat, fmt.Sprintf("periodic pattern `repeat` multiplier per tile (%d..%d)", tdryeMinRepeat, tdryeMaxRepeat))
-	fs.StringVar(&tintHex, "tint", "", "optional base soil `#RRGGBB` hex `tint` override")
+	fs.StringVar(&tintHex, "tint", "", "optional base soil `#RRGGBB` hex tint override")
 	fs.Float64Var(&wear, "wear", tdryeDefaultWear, fmt.Sprintf("fracture, erosion, and weathering `intensity` (%g..%g)", tdryeMinWear, tdryeMaxWear))
 	fs.Int64Var(&seed, "seed", tdryeDefaultSeed, "deterministic integer `seed` for terrain micro-detail and stone scatter")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

@@ -74,7 +74,7 @@ func defineBillboard(a *App, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&mode, "mode", climesh.BillboardModeOctahedral, "far-LOD bake `mode`: octahedral (NxN octahedral impostor atlas), cross (2 crossed quads = 4 tris), tri (3 star-crossed quads = 6 tris), quad (1 card = 2 tris) or cloud (a billboard cloud: cards fitted to the model's surfaces, one quad each)")
-	fs.StringVar(&out, "o", "", "output `directory` for -mode octahedral (default out/<name>-impostor) or output `.glb` file for -mode cross|tri|quad|cloud (default out/<name>-billboard.glb)")
+	fs.StringVar(&out, "o", "", "output `directory` for -mode octahedral (default out/<name>-impostor) or output .glb file for -mode cross|tri|quad|cloud (default out/<name>-billboard.glb)")
 	fs.StringVar(&meshOut, "mesh", "", "optional single-quad impostor card `.glb` file to write in -mode octahedral, sized to the bounding sphere; -shader wgsl writes <-o>/card.glb when this is unset or outside the NSGo Game project")
 	fs.IntVar(&grid, "grid", mediatexdelight.ImpostorDefaultGrid, fmt.Sprintf("octahedral grid resolution `N` (%d-%d, produces NxN views) for -mode octahedral", mediatexdelight.ImpostorMinGrid, mediatexdelight.ImpostorMaxGrid))
 	fs.BoolVar(&hemi, "hemi", true, "bake upper-hemisphere octahedral directions (ground-based props/trees); set -hemi=false for full-sphere assets")

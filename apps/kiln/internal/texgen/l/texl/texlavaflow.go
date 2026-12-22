@@ -101,7 +101,7 @@ func tlvfvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&styleStr, "style", tlvfvDefaultStyle, "volcanic lava flow `style` ("+strings.Join(tlvfvValidStyles, ", ")+")")
 	fs.IntVar(&size, "size", tlvfvDefaultSize, fmt.Sprintf("square texture `size` in pixels (%d..%d)", tlvfvMinSize, tlvfvMaxSize))
 	fs.IntVar(&repeat, "repeat", tlvfvDefaultRepeat, fmt.Sprintf("pattern tile `repeat` count per axis (%d..%d)", tlvfvMinRepeat, tlvfvMaxRepeat))
-	fs.StringVar(&tintHex, "tint", "", "optional `#RRGGBB` hex color `tint` override")
+	fs.StringVar(&tintHex, "tint", "", "optional `#RRGGBB` hex color tint override")
 	fs.Float64Var(&wear, "wear", tlvfvDefaultWear, fmt.Sprintf("volcanic ash, cooling crust, and pumice dust `wear` (%g..%g)", tlvfvMinWear, tlvfvMaxWear))
 	fs.Int64Var(&seed, "seed", tlvfvDefaultSeed, "deterministic integer `seed` for fractures, flow warps, and ash")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

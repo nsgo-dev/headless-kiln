@@ -100,7 +100,7 @@ func defineShape(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.Float64Var(&scale, "scale", 1, "normalize: multiply morph target deltas by `factor`")
 	fs.Float64Var(&maxDelta, "max-delta", 0, "normalize: clamp each vertex delta magnitude to at most `metres`")
 	fs.StringVar(&sculpt, "sculpt", "", "corrective: sculpted target mesh `file` (.glb, .gltf, .obj or .stl) in posed world space")
-	fs.StringVar(&animSpec, "anim", "", "corrective: embedded glTF animation clip `name` or animation YAML `file` to pose the rig")
+	fs.StringVar(&animSpec, "anim", "", "corrective: embedded glTF animation clip `name` or animation YAML file to pose the rig")
 	fs.IntVar(&frame, "frame", 0, "corrective: 1-based animation `frame` at -fps to pose the rig (excludes -t)")
 	fs.Float64Var(&tSec, "t", 0, "corrective: animation time in `seconds` to pose the rig (excludes -frame)")
 	fs.IntVar(&fps, "fps", 30, "corrective: frames per second `N` for -frame")
