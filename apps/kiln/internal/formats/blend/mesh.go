@@ -39,7 +39,7 @@ func (r *reader) mesh(v Value) *Mesh {
 		return m
 	}
 	f := r.f
-	m := &Mesh{Name: v.IDName(), Value: v}
+	m := &Mesh{Name: v.IDName(), Value: v, version: r.f.Version}
 	r.meshes[v.Block()] = m
 	if v.Sub("id").Ptr("lib") != 0 {
 		r.warn("linked_library", m.Name, "the mesh is linked from another file and is left out%s", keepGLTF)

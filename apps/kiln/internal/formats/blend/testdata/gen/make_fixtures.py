@@ -2,7 +2,7 @@
 #
 #   timeout 120 Blender -b --factory-startup --python make_fixtures.py -- <testdata dir> <suffix> [glb] [only=<scene>,...]
 #
-# <suffix> names the Blender the files come from (b293, b42, b52); "glb" also writes Blender's own glTF export of each file beside it, for the cross-check test, and only= remakes just the scenes it names (basic, rigged, modifier, normals, scene). Every file is written uncompressed, and the basic scene also with the compression that Blender version writes (gzip before 3.0, zstd after).
+# <suffix> names the Blender the files come from (b293, b42, b52); "glb" also writes Blender's own glTF export of each file beside it, for the cross-check test, and only= remakes just the scenes it names (basic, rigged, modifier, normals, scene, modstack). Every file is written uncompressed, and the basic scene also with the compression that Blender version writes (gzip before 3.0, zstd after).
 import bpy
 import json
 import math
@@ -280,6 +280,169 @@ def build_modifier():
     mb = bpy.data.metaballs.new("BlobBall")
     mb.elements.new()
     link(bpy.data.objects.new("Blob", mb))
+
+
+def grid_mesh(name, n=4, size=2.0, z=None):
+    verts, faces = [], []
+    for j in range(n + 1):
+        for i in range(n + 1):
+            x, y = size * i / n - size / 2, size * j / n - size / 2
+            verts.append((x, y, z(x, y) if z else 0.0))
+    for j in range(n):
+        for i in range(n):
+            a = j * (n + 1) + i
+            faces.append((a, a + 1, a + n + 2, a + n + 1))
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(verts, [], faces)
+    add_uvs(me)
+    return me
+
+
+def build_modstack():
+    # Each object runs modifiers kiln evaluates; truth() records the mesh Blender evaluates for it.
+    half = bpy.data.meshes.new("HalfMesh")
+    half.from_pydata([(0, -0.5, 0), (0.8, -0.5, 0), (0.8, 0.5, 0), (0, 0.5, 0), (0, -0.5, 1), (0.6, -0.5, 1), (0.6, 0.5, 1), (0, 0.5, 1)], [], [(0, 1, 2, 3), (4, 7, 6, 5), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3)])
+    add_uvs(half)
+    for p in half.polygons:
+        p.use_smooth = True
+    ob = link(bpy.data.objects.new("MirrorX", half))
+    gl, gr = ob.vertex_groups.new(name="Arm.L"), ob.vertex_groups.new(name="Arm.R")
+    gl.add([1, 2, 5, 6], 1.0, "REPLACE")
+    gl.add([0, 3, 4, 7], 0.5, "REPLACE")
+    gr.add([0, 4], 0.25, "REPLACE")
+    m = ob.modifiers.new("Mirror", "MIRROR")
+    m.use_mirror_merge = True
+    m.merge_threshold = 0.001
+    m.use_mirror_u = True
+    m.use_mirror_vertex_groups = True
+
+    pivot = link(bpy.data.objects.new("Pivot", None))
+    pivot.location = (3, 1, 0.5)
+    pivot.rotation_euler = (0.3, 0.2, 0.5)
+    ob = link(bpy.data.objects.new("MirrorYZ", box_mesh("MirrorYZMesh", (0.6, 0.4, 0.3))))
+    ob.location = (4, 2, 1)
+    add_uvs(ob.data)
+    m = ob.modifiers.new("Mirror", "MIRROR")
+    m.use_axis = (False, True, True)
+    m.mirror_object = pivot
+    m.use_mirror_merge = False
+    m.offset_u = 0.25
+
+    ob = link(bpy.data.objects.new("ArrayRel", box_mesh("ArrayRelMesh", (1, 0.5, 0.5))))
+    ob.location = (0, 3, 0)
+    add_uvs(ob.data)
+    m = ob.modifiers.new("Array", "ARRAY")
+    m.count = 4
+    m.relative_offset_displace = (1, 0, 0)
+    m.use_merge_vertices = True
+    m.merge_threshold = 0.01
+    m.offset_u = 0.1
+
+    turn = link(bpy.data.objects.new("Turn", None))
+    turn.location = (0, -3, 0.2)
+    turn.rotation_euler = (0, 0, math.radians(15))
+    turn.scale = (1.05, 1.05, 1.05)
+    ob = link(bpy.data.objects.new("ArrayFit", box_mesh("ArrayFitMesh", (0.5, 0.5, 0.5))))
+    ob.location = (0, -3, 0)
+    m = ob.modifiers.new("Array", "ARRAY")
+    m.fit_type = "FIT_LENGTH"
+    m.fit_length = 3
+    m.use_constant_offset = True
+    m.constant_offset_displace = (0.6, 0, 0)
+    m.use_relative_offset = False
+    m.use_object_offset = True
+    m.offset_object = turn
+
+    seg = bpy.data.meshes.new("RingMesh")
+    seg.from_pydata([(1, 0, 0), (2, 0, 0), (2, 0, 0.5), (1, 0, 0.5), (0, 1, 0), (0, 2, 0), (0, 2, 0.5), (0, 1, 0.5)], [], [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)])
+    ring_pivot = link(bpy.data.objects.new("RingTurn", None))
+    ring_pivot.location = (6, 0, 0)
+    ring_pivot.rotation_euler = (0, 0, math.radians(90))
+    ob = link(bpy.data.objects.new("ArrayRing", seg))
+    ob.location = (6, 0, 0)
+    m = ob.modifiers.new("Array", "ARRAY")
+    m.count = 4
+    m.use_relative_offset = False
+    m.use_object_offset = True
+    m.offset_object = ring_pivot
+    m.use_merge_vertices = True
+    m.use_merge_vertices_cap = True
+    m.merge_threshold = 0.001
+
+    a = grid_mesh("WeldMesh", 3)
+    verts = [v.co.copy() for v in a.vertices]
+    faces = [tuple(p.vertices) for p in a.polygons]
+    n = len(verts)
+    verts += [(v.x + 0.003, v.y - 0.002, v.z + 0.5 * (v.x > 0.4)) for v in verts]
+    faces += [tuple(i + n for i in f) for f in faces]
+    wm = bpy.data.meshes.new("WeldPairMesh")
+    wm.from_pydata(verts, [], faces)
+    add_uvs(wm)
+    ob = link(bpy.data.objects.new("Weld", wm))
+    ob.location = (-4, 0, 0)
+    m = ob.modifiers.new("Weld", "WELD")
+    m.merge_threshold = 0.01
+
+    ob = link(bpy.data.objects.new("Split", cylinder_mesh("SplitMesh", 12)))
+    ob.location = (-4, 4, 0)
+    for p in ob.data.polygons:
+        p.use_smooth = True
+    mark_sharp(ob.data, [(0, 1)])
+    m = ob.modifiers.new("EdgeSplit", "EDGE_SPLIT")
+    m.split_angle = math.radians(40)
+    m.use_edge_sharp = True
+
+    ob = link(bpy.data.objects.new("Bump", grid_mesh("BumpMesh", 4, 2.0, lambda x, y: 0.2 * x * y)))
+    ob.location = (-4, -4, 0)
+    g = ob.vertex_groups.new(name="Lift")
+    for v in ob.data.vertices:
+        g.add([v.index], round(0.25 + 0.5 * (v.co.x + 1) / 2, 3), "REPLACE")
+    m = ob.modifiers.new("Displace", "DISPLACE")
+    m.strength = 0.3
+    m.mid_level = 0.2
+    m.vertex_group = "Lift"
+
+    ob = link(bpy.data.objects.new("Shift", grid_mesh("ShiftMesh", 2)))
+    ob.location = (-8, 0, 0)
+    ob.rotation_euler = (0.4, 0, 0.6)
+    m = ob.modifiers.new("Displace", "DISPLACE")
+    m.strength = 0.5
+    m.mid_level = 0.0
+    m.direction = "Z"
+    m.space = "GLOBAL"
+
+    ob = link(bpy.data.objects.new("Stack", half.copy()))
+    ob.location = (8, 4, 0)
+    ob.modifiers.new("Mirror", "MIRROR").use_mirror_merge = True
+    m = ob.modifiers.new("Array", "ARRAY")
+    m.count = 2
+    m.relative_offset_displace = (0, 1, 0)
+    m.use_merge_vertices = True
+    m = ob.modifiers.new("EdgeSplit", "EDGE_SPLIT")
+    m.split_angle = math.radians(30)
+
+
+def evaluated_truth(ob):
+    # The mesh Blender evaluates for ob, in the object's own space: its counts, every corner as position, normal and first UV, and every weighted vertex as position and weights.
+    deps = bpy.context.evaluated_depsgraph_get()
+    ev = ob.evaluated_get(deps)
+    me = ev.to_mesh()
+    ns = corner_normals(me)
+    uv = me.uv_layers[0].data if me.uv_layers else None
+    r = lambda v: [round(x, 5) + 0.0 for x in v]
+    corners = []
+    for li, loop in enumerate(me.loops):
+        c = r(me.vertices[loop.vertex_index].co) + ns[li]
+        if uv:
+            c += r(uv[li].uv)
+        corners.append(c)
+    weights = []
+    for v in me.vertices:
+        if v.groups:
+            weights.append({"co": r(v.co), "weights": {ob.vertex_groups[g.group].name: round(g.weight, 5) for g in v.groups}})
+    out = {"vertices": len(me.vertices), "faces": len(me.polygons), "corners": sorted(corners), "weights": weights}
+    ev.to_mesh_clear()
+    return out
 
 
 def keyed_action(ob, name, keys, data_path, index=-1):
@@ -681,7 +844,7 @@ golden = {}
 if os.path.exists(golden_path):
     with open(golden_path) as f:
         golden = json.load(f)
-for kind, build in (("basic", build_basic), ("rigged", build_rigged), ("modifier", build_modifier), ("normals", build_normals), ("scene", build_scene), ("pose", build_pose)):
+for kind, build in (("basic", build_basic), ("rigged", build_rigged), ("modifier", build_modifier), ("normals", build_normals), ("scene", build_scene), ("pose", build_pose), ("modstack", build_modstack)):
     if ONLY and kind not in ONLY[0]:
         continue
     reset()
@@ -701,6 +864,13 @@ for kind, build in (("basic", build_basic), ("rigged", build_rigged), ("modifier
             bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + ".glb"), export_format="GLB", export_apply=False, export_animations=False, export_current_frame=True, export_rest_position_armature=False)
             # Its clips are checked against the exporter's Actions mode, which puts the bones an action does not key back in rest pose.
             bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + "_clips.glb"), export_format="GLB", export_apply=False, export_animation_mode="ACTIONS")
+        continue
+    if kind == "modstack":
+        # The modifier stack fixture is checked against the meshes Blender evaluates and against its glTF export with modifiers applied.
+        bpy.context.view_layer.update()
+        golden[name] = {"blender": bpy.app.version_string, "evaluated": {ob.name: evaluated_truth(ob) for ob in bpy.context.scene.objects if ob.type == "MESH"}}
+        if WRITE_GLB:
+            bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, name + ".glb"), export_format="GLB", export_apply=True)
         continue
     golden[name] = truth()
     if WRITE_GLB and kind in ("basic", "rigged"):
