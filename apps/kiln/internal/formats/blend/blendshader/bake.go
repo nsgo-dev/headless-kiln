@@ -1,0 +1,976 @@
+package blendshader
+
+import (
+	"fmt"
+	"image"
+	"math"
+	"runtime"
+	"sync"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
+)
+
+// Options say how a material is compiled and baked.
+type Options struct {
+	// Image decodes an image a node samples, packed in the file or on disk; nil, or an error, leaves the image missing, which Cycles draws magenta.
+	Image func(img *blend.Image) (image.Image, error)
+	// Size is the width and height of baked maps; 0 takes the largest image the material samples, or DefaultSize when it samples none.
+	Size int
+	// Warn reports a node kiln does not evaluate as Blender does, or a map glTF has no place for.
+	Warn func(kind, detail string)
+}
+
+// DefaultSize is the size of the maps of a material that samples no image.
+const DefaultSize = 1024
+
+// Shader is a material's node tree compiled for baking.
+type Shader struct {
+	Material *blend.Material
+	g        *graph
+	c        *compiler
+	p        *program
+	opts     Options
+	// principled is the Principled BSDF the material's surface is when it is just one, whose inputs can then be read one by one.
+	principled *node
+}
+
+func (s *Shader) warn(kind, format string, args ...any) {
+	if s.opts.Warn != nil {
+		s.opts.Warn(kind, fmt.Sprintf(format, args...))
+	}
+}
+
+// Compile reads the node tree of m, which must use nodes, and compiles what its material output's Surface draws.
+func Compile(m *blend.Material, opts Options) *Shader {
+	s := &Shader{Material: m, opts: opts}
+	s.g = &graph{warn: s.warn}
+	t := s.g.readTree(m.Value.Get("nodetree"), nil, "")
+	s.g.output = materialOutput(t)
+	s.g.resolve()
+	if s.g.output == nil {
+		s.warn("shader_node", "the material has no material output; it draws black")
+	} else if d := s.g.output.socket("Displacement"); d != nil && d.src != nil {
+		s.warn("shader_node", "the material output's Displacement is not evaluated, neither as displacement nor as the bump Cycles makes of it")
+	}
+	s.c = compile(s.g, opts, s.warn)
+	s.p = s.c.p
+	if s.g.output != nil {
+		if in := s.g.output.socket("Surface"); in != nil && in.src != nil && in.src.node.idname == "ShaderNodeBsdfPrincipled" {
+			s.principled = in.src.node
+		}
+	}
+	return s
+}
+
+// NeedsMesh reports whether the material's maps depend on the object they are baked for, beyond its render UV map: its geometry, other attributes or tangents. A material that does not can be baked once for every object that uses it.
+func (s *Shader) NeedsMesh() bool { return s.p.needs.mesh || s.p.needs.tangent }
+
+// The glTF channels a bake fills.
+const (
+	chBase = iota
+	chAlpha
+	chMetal
+	chRough
+	chNormal
+	chEmit
+	chCoat
+	chCoatRough
+	chCoatNormal
+	chSheen
+	chSheenRough
+	chTrans
+	chIOR
+	chSpec
+	chSpecTint
+	chAniso
+	chAnisoRot
+	chFilm
+	chFilmIOR
+	chSSS
+	chSSSRadius
+	numChannels
+)
+
+// channelWidth is the number of components of each channel.
+var channelWidth = [numChannels]int{chBase: 3, chAlpha: 1, chMetal: 1, chRough: 1, chNormal: 3, chEmit: 3, chCoat: 1, chCoatRough: 1, chCoatNormal: 3, chSheen: 3, chSheenRough: 1, chTrans: 1, chIOR: 1, chSpec: 1, chSpecTint: 3, chAniso: 1, chAnisoRot: 1, chFilm: 1, chFilmIOR: 1, chSSS: 1, chSSSRadius: 3}
+
+// channelInputs names the Principled BSDF inputs each channel reads.
+var channelInputs = [numChannels][]string{
+	chBase: {"Base Color"}, chAlpha: {"Alpha"}, chMetal: {"Metallic"}, chRough: {"Roughness"}, chNormal: {"Normal"},
+	chEmit: {"Emission Color", "Emission Strength"}, chCoat: {"Coat Weight"}, chCoatRough: {"Coat Roughness"}, chCoatNormal: {"Coat Normal"},
+	chSheen: {"Sheen Weight", "Sheen Tint"}, chSheenRough: {"Sheen Roughness"}, chTrans: {"Transmission Weight"}, chIOR: {"IOR"},
+	chSpec: {"Specular IOR Level"}, chSpecTint: {"Specular Tint"}, chAniso: {"Anisotropic"}, chAnisoRot: {"Anisotropic Rotation"},
+	chFilm: {"Thin Film Thickness"}, chFilmIOR: {"Thin Film IOR"}, chSSS: {"Subsurface Weight"}, chSSSRadius: {"Subsurface Radius", "Subsurface Scale"},
+}
+
+// get reads channel ch of l into out; normals are left to the caller, which knows the point's tangent frame.
+func (l *lobes) get(ch int, out []float32) {
+	set3 := func(v vec) { out[0], out[1], out[2] = v.X, v.Y, v.Z }
+	switch ch {
+	case chBase:
+		set3(l.base)
+	case chAlpha:
+		out[0] = l.alpha
+	case chMetal:
+		out[0] = l.metal
+	case chRough:
+		out[0] = l.rough
+	case chEmit:
+		set3(l.emit)
+	case chCoat:
+		out[0] = l.coat
+	case chCoatRough:
+		out[0] = l.coatRough
+	case chSheen:
+		set3(l.sheen)
+	case chSheenRough:
+		out[0] = l.sheenRough
+	case chTrans:
+		out[0] = l.trans
+	case chIOR:
+		out[0] = l.ior
+	case chSpec:
+		out[0] = l.specLevel
+	case chSpecTint:
+		set3(l.specTint)
+	case chAniso:
+		out[0] = l.aniso
+	case chAnisoRot:
+		out[0] = l.anisoRot
+	case chFilm:
+		out[0] = l.film
+	case chFilmIOR:
+		out[0] = l.filmIOR
+	case chSSS:
+		out[0] = l.sss
+	case chSSSRadius:
+		set3(l.sssRadius.Scale(l.sssScale))
+	}
+}
+
+// Result is a material's surface as glTF draws it: each parameter a factor, and where it varies over the surface a map multiplied by it.
+type Result struct {
+	// W and H are the size of the baked maps.
+	W, H int
+	// BaseColor is linear RGBA; Emission linear RGB with its strength included.
+	BaseColor           [4]float32
+	Metallic, Roughness float32
+	Emission            [3]float32
+	// AlphaVaries is set when the alpha comes from a map.
+	AlphaVaries bool
+	// VertexColor is set when the base colour is the colour attribute VertexColor names on Shader, which glTF draws as the mesh's COLOR_0.
+	VertexColor bool
+	// NormalScale scales the normal map's X and Y.
+	NormalScale float32
+
+	Coat, CoatRoughness   float32
+	Transmission, IOR     float32
+	Sheen                 [3]float32
+	SheenRoughness        float32
+	SpecularLevel         float32
+	SpecularTint          [3]float32
+	Anisotropy            float32
+	AnisotropyRotation    float32
+	ThinFilm, ThinFilmIOR float32
+	Subsurface            float32
+	SubsurfaceRadius      [3]float32
+
+	// The maps, nil for none: BaseColor (sRGB RGB, linear alpha), MetallicRoughness (roughness in green, metalness in blue), Normal and CoatNormal (tangent space), Emission (sRGB), Coat (coat in red, its roughness in green), Sheen (sRGB colour, roughness in alpha) and Transmission (red).
+	BaseColorMap, MetallicRoughnessMap, NormalMap, EmissionMap *Map
+	CoatMap, CoatNormalMap, SheenMap, TransmissionMap          *Map
+}
+
+// Map is one map of a Result: the material's own image when the map is that image as it is, or a baked image.
+type Map struct {
+	Source *blend.Image
+	// Closest and Extension are how the source image is sampled: closest-pixel or linear filtering, and repeat, extend, clip or mirror.
+	Closest   bool
+	Extension string
+	Image     *image.NRGBA
+}
+
+// Bake evaluates the material over surf, the faces of one object's material slot; surf may be nil when NeedsMesh is false, and the material is then evaluated over the whole UV square.
+func (s *Shader) Bake(surf *Surface) *Result {
+	p := s.p
+	r := &Result{NormalScale: 1}
+	var varying [numChannels]bool
+	pass := s.passThrough(surf, &varying)
+	surfVaries := p.surface >= 0 && p.cvary[p.surface]
+	if s.principled == nil {
+		for ch := range numChannels {
+			varying[ch] = surfVaries
+		}
+	}
+	uniform := s.uniform()
+	setFactors(r, &uniform)
+	need := false
+	for ch := range numChannels {
+		if varying[ch] && pass[ch] == nil {
+			need = true
+		}
+	}
+	for ch, m := range pass {
+		if m != nil {
+			s.applyPass(r, ch, m)
+		}
+	}
+	if !need {
+		return r
+	}
+	w, h := s.size()
+	r.W, r.H = w, h
+	b := s.bake(surf, w, h, varying, pass)
+	if b == nil {
+		return r
+	}
+	s.collect(r, b, varying, pass)
+	return r
+}
+
+// uniform returns the lobes of the surface where nothing varies: the folded closure, at a normal facing up. A lone Principled BSDF with inputs that vary is run once more with those inputs at one, so the factors of the inputs that do not vary are right; the others are baked or passed through.
+func (s *Shader) uniform() lobes {
+	p := s.p
+	up := vec{Z: 1}
+	if p.surface < 0 {
+		return closure{}.resolve(up)
+	}
+	if !p.cvary[p.surface] || s.principled == nil {
+		return p.clos[p.surface].resolve(up)
+	}
+	e := &ectx{vals: make([]vec, len(p.vals)), clos: make([]closure, len(p.clos)), p: &point{N: up, Ng: up, Nsmooth: up, Nobj: up}, scratch: map[*bumpEval][]vec{}}
+	copy(e.vals, p.vals)
+	copy(e.clos, p.clos)
+	for i, v := range p.vary {
+		if v {
+			e.vals[i] = vec{X: 1, Y: 1, Z: 1}
+		}
+	}
+	for _, st := range p.steps {
+		if st.node == s.principled {
+			st.run(e)
+		}
+	}
+	return e.clos[p.surface].resolve(up)
+}
+
+// inputVaries reports whether the Principled BSDF's input of the name varies over the surface.
+func (s *Shader) inputVaries(name string) bool {
+	in := s.principled.socket(principledNames[name]...)
+	if in == nil || in.src == nil || !in.src.typ.data() {
+		return false
+	}
+	r, ok := s.c.reg[in.src]
+	return ok && s.p.vary[r]
+}
+
+// constant returns the value of an input that does not vary: its own, or what folded into the register feeding it.
+func (s *Shader) constant(in *input) vec {
+	if in.src == nil || !in.src.typ.data() {
+		return in.def
+	}
+	if r, ok := s.c.reg[in.src]; ok {
+		return convert(s.p.vals[r], in.src.typ, in.typ)
+	}
+	return vec{}
+}
+
+// imageMap returns the map of an input fed straight by an image's Color (or the output out), sampled at the render UV map with flat projection, as glTF samples a texture; nil when it is fed otherwise. data says whether the image must be read as data or as sRGB colour.
+func (s *Shader) imageMap(in *input, out string, data bool) (*Map, *node) {
+	if in == nil || in.src == nil || in.src.node.idname != "ShaderNodeTexImage" || in.src.name != out {
+		return nil, nil
+	}
+	n := in.src.node
+	st := n.v.Get("storage")
+	if st.Int("projection") != projFlat {
+		return nil, nil
+	}
+	if v := n.socket("Vector"); v != nil && v.src != nil {
+		o := v.src
+		switch {
+		case o.node.idname == "ShaderNodeTexCoord" && o.name == "UV":
+		case o.node.idname == "ShaderNodeUVMap" && o.node.v.Get("storage").String("uv_map") == "":
+		default:
+			return nil, nil
+		}
+	}
+	iv := n.v.Get("id")
+	if !iv.Valid() {
+		return nil, nil
+	}
+	t := s.c.textures[iv.Block()]
+	if t == nil || t.missing || t.data != data || (!data && !t.srgb) {
+		return nil, nil
+	}
+	ext := []string{"repeat", "extend", "clip", "mirror"}[min(max(int(st.Int("extension")), 0), 3)]
+	return &Map{Source: t.img, Closest: st.Int("interpolation") == interpClosest, Extension: ext}, n
+}
+
+// vertexColorMap marks a base colour passed through as the mesh's colour attribute.
+var vertexColorMap = &Map{}
+
+// VertexColor returns the colour attribute a lone Principled BSDF takes its base colour straight from, "" for the render one, which glTF draws as the mesh's COLOR_0; ok is false when it takes it from anything else.
+func (s *Shader) VertexColor() (name string, ok bool) {
+	if s.principled == nil || s.inputVaries("Alpha") {
+		return "", false
+	}
+	in := s.principled.socket(principledNames["Base Color"]...)
+	if in == nil || in.src == nil || in.src.name != "Color" {
+		return "", false
+	}
+	n := in.src.node
+	st := n.v.Get("storage")
+	switch n.idname {
+	case "ShaderNodeVertexColor":
+		return st.String("layer_name"), true
+	case "ShaderNodeAttribute":
+		if st.Int("type") == 0 && st.String("name") != "" {
+			return st.String("name"), true
+		}
+	}
+	return "", false
+}
+
+// passThrough finds, for a lone Principled BSDF, which channels vary and which of them are an image as it is: a base colour (with that image's alpha, or a constant alpha), an emission colour at a constant strength, and a tangent-space normal map of a Non-Color image at a constant strength.
+func (s *Shader) passThrough(surf *Surface, varying *[numChannels]bool) [numChannels]*Map {
+	var pass [numChannels]*Map
+	pn := s.principled
+	if pn == nil {
+		return pass
+	}
+	for ch := range numChannels {
+		for _, name := range channelInputs[ch] {
+			if s.inputVaries(name) {
+				varying[ch] = true
+			}
+		}
+	}
+	sock := func(name string) *input { return pn.socket(principledNames[name]...) }
+	if name, ok := s.VertexColor(); ok && surf != nil {
+		for _, c := range surf.Mesh.Colors {
+			if name == "" || c.Name == name {
+				pass[chBase] = vertexColorMap
+				break
+			}
+		}
+	}
+	if varying[chBase] && pass[chBase] == nil {
+		if m, img := s.imageMap(sock("Base Color"), "Color", false); m != nil {
+			alpha := sock("Alpha")
+			switch {
+			case !varying[chAlpha]:
+				pass[chBase] = m
+			case alpha != nil && alpha.src != nil && alpha.src.node == img && alpha.src.name == "Alpha":
+				pass[chBase], pass[chAlpha] = m, m
+			}
+		}
+	}
+	if varying[chEmit] && !s.inputVaries("Emission Strength") {
+		if m, _ := s.imageMap(sock("Emission Color"), "Color", false); m != nil {
+			pass[chEmit] = m
+		}
+	}
+	if varying[chNormal] {
+		if in := sock("Normal"); in != nil && in.src != nil && in.src.node.idname == "ShaderNodeNormalMap" {
+			nm := in.src.node
+			st := nm.v.Get("storage")
+			strength := nm.socket("Strength")
+			if st.Int("space") == nmTangent && st.String("uv_map") == "" && st.Int("convention") == 0 && strength != nil && !(strength.src != nil && s.p.vary[s.c.reg[strength.src]]) {
+				if m, _ := s.imageMap(nm.socket("Color"), "Color", true); m != nil {
+					pass[chNormal] = m
+				}
+			}
+		}
+	}
+	return pass
+}
+
+// applyPass sets the map and factor of a channel passed through as its image.
+func (s *Shader) applyPass(r *Result, ch int, m *Map) {
+	pn := s.principled
+	switch ch {
+	case chBase:
+		if m == vertexColorMap {
+			r.VertexColor = true
+		} else {
+			r.BaseColorMap = m
+		}
+		r.BaseColor[0], r.BaseColor[1], r.BaseColor[2] = 1, 1, 1
+	case chAlpha:
+		r.BaseColor[3], r.AlphaVaries = 1, true
+	case chEmit:
+		k := s.constant(pn.socket(principledNames["Emission Strength"]...)).X
+		r.EmissionMap = m
+		r.Emission = [3]float32{k, k, k}
+	case chNormal:
+		r.NormalMap = m
+		r.NormalScale = s.constant(pn.socket(principledNames["Normal"]...).src.node.socket("Strength")).X
+	}
+}
+
+func setFactors(r *Result, l *lobes) {
+	r.BaseColor = [4]float32{l.base.X, l.base.Y, l.base.Z, l.alpha}
+	r.Metallic, r.Roughness = clamp01(l.metal), clamp01(l.rough)
+	r.Emission = [3]float32{l.emit.X, l.emit.Y, l.emit.Z}
+	r.Coat, r.CoatRoughness = clamp01(l.coat), clamp01(l.coatRough)
+	r.Transmission, r.IOR = clamp01(l.trans), l.ior
+	r.Sheen, r.SheenRoughness = [3]float32{l.sheen.X, l.sheen.Y, l.sheen.Z}, clamp01(l.sheenRough)
+	r.SpecularLevel, r.SpecularTint = l.specLevel, [3]float32{l.specTint.X, l.specTint.Y, l.specTint.Z}
+	r.Anisotropy, r.AnisotropyRotation = clamp01(l.aniso), l.anisoRot
+	r.ThinFilm, r.ThinFilmIOR = l.film, l.filmIOR
+	r.Subsurface = clamp01(l.sss)
+	rad := l.sssRadius.Scale(l.sssScale)
+	r.SubsurfaceRadius = [3]float32{rad.X, rad.Y, rad.Z}
+}
+
+// size is Options.Size, else the largest image the material samples, else DefaultSize.
+func (s *Shader) size() (int, int) {
+	if s.opts.Size > 0 {
+		return s.opts.Size, s.opts.Size
+	}
+	w, h := 0, 0
+	for _, t := range s.p.images {
+		if !t.missing && t.w*t.h > w*h {
+			w, h = t.w, t.h
+		}
+	}
+	if w == 0 {
+		return DefaultSize, DefaultSize
+	}
+	return w, h
+}
+
+// baked holds the per-texel values of the channels a bake evaluated, row 0 at the top as glTF reads an image, and which texels a triangle covers.
+type baked struct {
+	w, h    int
+	ch      [numChannels][]float32
+	covered []bool
+	// tangent is set when the normals could be put in tangent space.
+	tangent bool
+}
+
+type texelRef struct {
+	tri  int32
+	bary [3]float32
+}
+
+// bake evaluates the program at every texel the surface covers in its render UV map, or at every texel of the UV square without a surface.
+func (s *Shader) bake(surf *Surface, w, h int, varying [numChannels]bool, pass [numChannels]*Map) *baked {
+	p := s.p
+	var sf *surface
+	refs := make([]texelRef, w*h)
+	for i := range refs {
+		refs[i].tri = -1
+	}
+	if surf != nil {
+		sf = prepare(surf, p)
+		s.reportMissing(sf)
+		if len(sf.uvs) == 0 || sf.uvs[0] == nil {
+			s.warn("shader_node", "%s has no UV map to bake the material's maps over; its factors are used", surf.Name)
+			return nil
+		}
+		if varying[chNormal] || varying[chCoatNormal] {
+			if sf.ctan[0] == nil && surf.Tangents != nil {
+				sf.ctan[0] = sf.tangents(sf.uvs[0])
+			}
+		}
+		rasterize(sf, w, h, refs)
+	} else {
+		for i := range refs {
+			refs[i].tri = 0
+		}
+	}
+	b := &baked{w: w, h: h, covered: make([]bool, w*h), tangent: sf != nil && sf.ctan[0] != nil}
+	for ch := range numChannels {
+		if varying[ch] && pass[ch] == nil {
+			b.ch[ch] = make([]float32, w*h*channelWidth[ch])
+		}
+	}
+	workers := min(runtime.GOMAXPROCS(0), h)
+	var wg sync.WaitGroup
+	rows := make(chan int, h)
+	for y := range h {
+		rows <- y
+	}
+	close(rows)
+	for range workers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			e := &ectx{vals: make([]vec, len(p.vals)), clos: make([]closure, len(p.clos)), scratch: map[*bumpEval][]vec{}}
+			pt := &point{}
+			var tmp [3]float32
+			for y := range rows {
+				for x := range w {
+					// Blender's images, and the UV square, run bottom up; texel row y is image row h-1-y.
+					ref := refs[y*w+x]
+					if ref.tri < 0 {
+						continue
+					}
+					if sf != nil {
+						sf.fill(pt, int(ref.tri), ref.bary)
+						sf.differentials(pt, sf.uvs[0], w, h)
+					} else {
+						*pt = point{N: vec{Z: 1}, Ng: vec{Z: 1}, Nsmooth: vec{Z: 1}, Nobj: vec{Z: 1}, uv: []vec{{X: (float32(x) + 0.5) / float32(w), Y: (float32(y) + 0.5) / float32(h)}}}
+					}
+					copy(e.vals, p.vals)
+					copy(e.clos, p.clos)
+					e.p = pt
+					for _, st := range p.steps {
+						st.run(e)
+					}
+					var l lobes
+					if p.surface >= 0 {
+						l = e.clos[p.surface].resolve(pt.N)
+					} else {
+						l = closure{}.resolve(pt.N)
+					}
+					i := (h-1-y)*w + x
+					b.covered[i] = true
+					for ch := range numChannels {
+						dst := b.ch[ch]
+						if dst == nil {
+							continue
+						}
+						k := channelWidth[ch]
+						switch ch {
+						case chNormal:
+							tangentNormal(pt, l.n, dst[i*k:i*k+k])
+						case chCoatNormal:
+							tangentNormal(pt, l.coatN, dst[i*k:i*k+k])
+						default:
+							l.get(ch, tmp[:k])
+							copy(dst[i*k:i*k+k], tmp[:k])
+						}
+					}
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	return b
+}
+
+// tangentNormal writes world normal n in the tangent space of the render UV map at p: its coefficients on the interpolated tangent, bitangent and normal, so a glTF renderer's T x + B y + N z gives n back.
+func tangentNormal(p *point, n vec, out []float32) {
+	out[0], out[1], out[2] = 0, 0, 1
+	if p.s == nil || len(p.tan) == 0 || isZero(p.tan[0]) {
+		return
+	}
+	nn := p.N
+	t := safeNormalize(p.s.toWorld(xformVector, p.tan[0]))
+	// Orthogonalise the tangent against the normal, as MikkTSpace's frame is built.
+	t = safeNormalize(t.Sub(nn.Scale(nn.Dot(t))))
+	bt := nn.Cross(t).Scale(p.tsign[0])
+	c := vec{X: n.Dot(t), Y: n.Dot(bt), Z: n.Dot(nn)}
+	c = safeNormalize(c)
+	if isZero(c) || !finite(c) {
+		return
+	}
+	out[0], out[1], out[2] = c.X, c.Y, c.Z
+}
+
+// rasterize finds, for each texel whose centre a triangle covers in the render UV map, the last such triangle and the barycentric coordinates there, as Blender's bake fills its pixels.
+func rasterize(sf *surface, w, h int, refs []texelRef) {
+	uv := sf.uvs[0]
+	for ti, t := range sf.tris {
+		a, b, c := uv[t.c[0]], uv[t.c[1]], uv[t.c[2]]
+		ax, ay := a[0]*float32(w), a[1]*float32(h)
+		bx, by := b[0]*float32(w), b[1]*float32(h)
+		cx, cy := c[0]*float32(w), c[1]*float32(h)
+		det := (bx-ax)*(cy-ay) - (cx-ax)*(by-ay)
+		if det == 0 {
+			continue
+		}
+		x0 := max(0, int(math.Floor(float64(min(ax, bx, cx)))))
+		x1 := min(w-1, int(math.Ceil(float64(max(ax, bx, cx)))))
+		y0 := max(0, int(math.Floor(float64(min(ay, by, cy)))))
+		y1 := min(h-1, int(math.Ceil(float64(max(ay, by, cy)))))
+		const eps = -1e-5
+		for y := y0; y <= y1; y++ {
+			py := float32(y) + 0.5
+			for x := x0; x <= x1; x++ {
+				px := float32(x) + 0.5
+				w1 := ((px-ax)*(cy-ay) - (cx-ax)*(py-ay)) / det
+				w2 := ((bx-ax)*(py-ay) - (px-ax)*(by-ay)) / det
+				w0 := 1 - w1 - w2
+				if w0 < eps || w1 < eps || w2 < eps {
+					continue
+				}
+				refs[y*w+x] = texelRef{tri: int32(ti), bary: [3]float32{w0, w1, w2}}
+			}
+		}
+	}
+}
+
+// reportMissing reports the UV maps and colour attributes the program reads that the mesh lacks.
+func (s *Shader) reportMissing(sf *surface) {
+	attrUV, attrCol := map[int]bool{}, map[int]bool{}
+	for _, a := range s.p.attrs {
+		attrUV[a.uv], attrCol[a.col] = true, true
+		if (a.col >= len(sf.cols) || sf.cols[a.col] == nil) && (a.uv >= len(sf.uvs) || sf.uvs[a.uv] == nil) {
+			s.warn("shader_node", "%s has no colour attribute or UV map %q; the Attribute node reads zero", sf.Name, a.name)
+		}
+	}
+	for i, uv := range sf.uvs {
+		if uv == nil && i > 0 && s.p.needUV[i] {
+			s.warn("shader_node", "%s has no UV map %q; the nodes reading it read zero", sf.Name, s.p.uvNames[i])
+		}
+	}
+	for i, c := range sf.cols {
+		if c == nil && s.p.needColor[i] {
+			name := s.p.colorNames[i]
+			if name == "" {
+				name = "(render)"
+			}
+			s.warn("shader_node", "%s has no colour attribute %q; the nodes reading it read zero", sf.Name, name)
+		}
+	}
+}
+
+// collect turns the baked channels into the Result's maps and factors: a channel the same at every covered texel becomes a factor, one that varies a map, its uncovered texels filled from the nearest covered ones.
+func (s *Shader) collect(r *Result, b *baked, varying [numChannels]bool, pass [numChannels]*Map) {
+	idx := dilation(b.covered, b.w, b.h)
+	if idx == nil {
+		return
+	}
+	for ch := range numChannels {
+		if c := b.ch[ch]; c != nil {
+			fill(c, channelWidth[ch], idx)
+		}
+	}
+	n := b.w * b.h
+	constant := func(ch int) bool {
+		c := b.ch[ch]
+		if c == nil {
+			return true
+		}
+		k := channelWidth[ch]
+		for i := k; i < n*k; i++ {
+			if math.Abs(float64(c[i]-c[i%k])) > 1e-5 {
+				return false
+			}
+		}
+		return true
+	}
+	first := func(ch int) []float32 { return b.ch[ch][:channelWidth[ch]] }
+	img := func() *image.NRGBA { return image.NewNRGBA(image.Rect(0, 0, b.w, b.h)) }
+
+	// Base colour and alpha share one map.
+	baseVar, alphaVar := b.ch[chBase] != nil && !constant(chBase), b.ch[chAlpha] != nil && !constant(chAlpha)
+	if b.ch[chBase] != nil && !baseVar {
+		f := first(chBase)
+		r.BaseColor[0], r.BaseColor[1], r.BaseColor[2] = f[0], f[1], f[2]
+	}
+	if b.ch[chAlpha] != nil && !alphaVar {
+		r.BaseColor[3] = clamp01(first(chAlpha)[0])
+	}
+	if baseVar || alphaVar {
+		m := img()
+		for i := range n {
+			o := i * 4
+			for k := range 3 {
+				v := r.BaseColor[k]
+				if baseVar {
+					v = b.ch[chBase][i*3+k]
+				}
+				m.Pix[o+k] = srgbByte(v)
+			}
+			a := r.BaseColor[3]
+			if alphaVar {
+				a = b.ch[chAlpha][i]
+			}
+			m.Pix[o+3] = linearByte(a)
+		}
+		r.BaseColorMap = &Map{Image: m}
+		if baseVar {
+			r.BaseColor[0], r.BaseColor[1], r.BaseColor[2] = 1, 1, 1
+		}
+		if alphaVar {
+			r.BaseColor[3] = 1
+			r.AlphaVaries = true
+		}
+	}
+
+	// Metalness and roughness share one map.
+	metalVar, roughVar := b.ch[chMetal] != nil && !constant(chMetal), b.ch[chRough] != nil && !constant(chRough)
+	if b.ch[chMetal] != nil && !metalVar {
+		r.Metallic = clamp01(first(chMetal)[0])
+	}
+	if b.ch[chRough] != nil && !roughVar {
+		r.Roughness = clamp01(first(chRough)[0])
+	}
+	if metalVar || roughVar {
+		m := img()
+		for i := range n {
+			o := i * 4
+			m.Pix[o], m.Pix[o+1], m.Pix[o+2], m.Pix[o+3] = 0, 255, 255, 255
+			if roughVar {
+				m.Pix[o+1] = linearByte(b.ch[chRough][i])
+			}
+			if metalVar {
+				m.Pix[o+2] = linearByte(b.ch[chMetal][i])
+			}
+		}
+		r.MetallicRoughnessMap = &Map{Image: m}
+		if roughVar {
+			r.Roughness = 1
+		}
+		if metalVar {
+			r.Metallic = 1
+		}
+	}
+
+	normalMap := func(ch int) *Map {
+		c := b.ch[ch]
+		if c == nil || !b.tangent {
+			if c != nil && !b.tangent {
+				s.warn("shader_node", "the perturbed normals cannot be put in tangent space without a UV map's tangents; they are left out")
+			}
+			return nil
+		}
+		flat := true
+		for i := 0; i < n && flat; i++ {
+			if math.Abs(float64(c[i*3]))+math.Abs(float64(c[i*3+1])) > 2e-3 {
+				flat = false
+			}
+		}
+		if flat {
+			return nil
+		}
+		m := img()
+		for i := range n {
+			o := i * 4
+			for k := range 3 {
+				m.Pix[o+k] = linearByte(c[i*3+k]*0.5 + 0.5)
+			}
+			m.Pix[o+3] = 255
+		}
+		return &Map{Image: m}
+	}
+	if b.ch[chNormal] != nil {
+		r.NormalMap = normalMap(chNormal)
+	}
+	if b.ch[chCoatNormal] != nil {
+		r.CoatNormalMap = normalMap(chCoatNormal)
+	}
+
+	if c := b.ch[chEmit]; c != nil {
+		if constant(chEmit) {
+			f := first(chEmit)
+			r.Emission = [3]float32{f[0], f[1], f[2]}
+		} else {
+			var top float32
+			for _, v := range c {
+				top = max(top, v)
+			}
+			m := img()
+			for i := range n {
+				o := i * 4
+				for k := range 3 {
+					m.Pix[o+k] = srgbByte(c[i*3+k] / top)
+				}
+				m.Pix[o+3] = 255
+			}
+			r.EmissionMap = &Map{Image: m}
+			r.Emission = [3]float32{top, top, top}
+		}
+	}
+
+	// Coat and its roughness share one map, red and green.
+	coatVar, coatRoughVar := b.ch[chCoat] != nil && !constant(chCoat), b.ch[chCoatRough] != nil && !constant(chCoatRough)
+	if b.ch[chCoat] != nil && !coatVar {
+		r.Coat = clamp01(first(chCoat)[0])
+	}
+	if b.ch[chCoatRough] != nil && !coatRoughVar {
+		r.CoatRoughness = clamp01(first(chCoatRough)[0])
+	}
+	if coatVar || coatRoughVar {
+		m := img()
+		for i := range n {
+			o := i * 4
+			m.Pix[o], m.Pix[o+1], m.Pix[o+2], m.Pix[o+3] = 255, 255, 0, 255
+			if coatVar {
+				m.Pix[o] = linearByte(b.ch[chCoat][i])
+			}
+			if coatRoughVar {
+				m.Pix[o+1] = linearByte(b.ch[chCoatRough][i])
+			}
+		}
+		r.CoatMap = &Map{Image: m}
+		if coatVar {
+			r.Coat = 1
+		}
+		if coatRoughVar {
+			r.CoatRoughness = 1
+		}
+	}
+
+	// Sheen colour and roughness share one map, RGB and alpha.
+	sheenVar, sheenRoughVar := b.ch[chSheen] != nil && !constant(chSheen), b.ch[chSheenRough] != nil && !constant(chSheenRough)
+	if b.ch[chSheen] != nil && !sheenVar {
+		f := first(chSheen)
+		r.Sheen = [3]float32{f[0], f[1], f[2]}
+	}
+	if b.ch[chSheenRough] != nil && !sheenRoughVar {
+		r.SheenRoughness = clamp01(first(chSheenRough)[0])
+	}
+	if sheenVar || sheenRoughVar {
+		var top float32 = 1
+		if sheenVar {
+			top = 0
+			for _, v := range b.ch[chSheen] {
+				top = max(top, v)
+			}
+			top = max(top, 1e-6)
+		}
+		m := img()
+		for i := range n {
+			o := i * 4
+			m.Pix[o], m.Pix[o+1], m.Pix[o+2], m.Pix[o+3] = 255, 255, 255, 255
+			if sheenVar {
+				for k := range 3 {
+					m.Pix[o+k] = srgbByte(b.ch[chSheen][i*3+k] / top)
+				}
+			}
+			if sheenRoughVar {
+				m.Pix[o+3] = linearByte(b.ch[chSheenRough][i])
+			}
+		}
+		r.SheenMap = &Map{Image: m}
+		if sheenVar {
+			r.Sheen = [3]float32{top, top, top}
+		}
+		if sheenRoughVar {
+			r.SheenRoughness = 1
+		}
+	}
+
+	if c := b.ch[chTrans]; c != nil {
+		if constant(chTrans) {
+			r.Transmission = clamp01(c[0])
+		} else {
+			m := img()
+			for i := range n {
+				o := i * 4
+				m.Pix[o], m.Pix[o+1], m.Pix[o+2], m.Pix[o+3] = linearByte(c[i]), 0, 0, 255
+			}
+			r.TransmissionMap = &Map{Image: m}
+			r.Transmission = 1
+		}
+	}
+
+	// The rest have factors only in glTF: a varying one takes its average over the covered texels.
+	avg := func(ch int, name string) []float32 {
+		c := b.ch[ch]
+		k := channelWidth[ch]
+		out := make([]float32, k)
+		if constant(ch) {
+			copy(out, c[:k])
+			return out
+		}
+		cnt := 0
+		for i := range n {
+			if !b.covered[i] {
+				continue
+			}
+			cnt++
+			for j := range k {
+				out[j] += c[i*k+j]
+			}
+		}
+		for j := range k {
+			out[j] /= float32(max(cnt, 1))
+		}
+		s.warn("shader_node", "the %s varies over the surface; glTF has no map for it, so its average is used", name)
+		return out
+	}
+	if b.ch[chIOR] != nil {
+		r.IOR = avg(chIOR, "IOR")[0]
+	}
+	if b.ch[chSpec] != nil {
+		r.SpecularLevel = avg(chSpec, "specular IOR level")[0]
+	}
+	if b.ch[chSpecTint] != nil {
+		f := avg(chSpecTint, "specular tint")
+		r.SpecularTint = [3]float32{f[0], f[1], f[2]}
+	}
+	if b.ch[chAniso] != nil {
+		r.Anisotropy = clamp01(avg(chAniso, "anisotropy")[0])
+	}
+	if b.ch[chAnisoRot] != nil {
+		r.AnisotropyRotation = avg(chAnisoRot, "anisotropic rotation")[0]
+	}
+	if b.ch[chFilm] != nil {
+		r.ThinFilm = avg(chFilm, "thin film thickness")[0]
+	}
+	if b.ch[chFilmIOR] != nil {
+		r.ThinFilmIOR = avg(chFilmIOR, "thin film IOR")[0]
+	}
+	if b.ch[chSSS] != nil {
+		r.Subsurface = clamp01(avg(chSSS, "subsurface weight")[0])
+	}
+	if b.ch[chSSSRadius] != nil {
+		f := avg(chSSSRadius, "subsurface radius")
+		r.SubsurfaceRadius = [3]float32{f[0], f[1], f[2]}
+	}
+}
+
+// dilation returns, for every texel, the covered texel whose values it takes: itself when covered, else the nearest covered one by breadth-first steps, the first found in a fixed neighbour order. It returns nil when nothing is covered.
+func dilation(covered []bool, w, h int) []int32 {
+	idx := make([]int32, w*h)
+	var queue []int32
+	for i, c := range covered {
+		if c {
+			idx[i] = int32(i)
+			queue = append(queue, int32(i))
+		} else {
+			idx[i] = -1
+		}
+	}
+	if len(queue) == 0 {
+		return nil
+	}
+	for len(queue) > 0 {
+		var next []int32
+		for _, i := range queue {
+			x, y := int(i)%w, int(i)/w
+			for _, d := range [4][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
+				nx, ny := x+d[0], y+d[1]
+				if nx < 0 || nx >= w || ny < 0 || ny >= h {
+					continue
+				}
+				j := ny*w + nx
+				if idx[j] < 0 {
+					idx[j] = idx[i]
+					next = append(next, int32(j))
+				}
+			}
+		}
+		queue = next
+	}
+	return idx
+}
+
+func fill(c []float32, k int, idx []int32) {
+	for i, src := range idx {
+		if int(src) != i {
+			copy(c[i*k:i*k+k], c[int(src)*k:int(src)*k+k])
+		}
+	}
+}
+
+func linearByte(v float32) uint8 {
+	return uint8(math.Round(float64(clamp01(v)) * 255))
+}
+
+// srgbByte encodes a linear value as an 8-bit sRGB one.
+func srgbByte(v float32) uint8 {
+	v = clamp01(v)
+	var e float64
+	if v <= 0.0031308 {
+		e = float64(v) * 12.92
+	} else {
+		e = 1.055*math.Pow(float64(v), 1/2.4) - 0.055
+	}
+	return uint8(math.Round(e * 255))
+}
