@@ -66,6 +66,21 @@ func (s *Surface) layout(base *level, depth int) {
 		}
 		return faceStart[f] + 1 + c*(r-1)*r + (j-1)*r + i - 1
 	}
+	// A corner's grid runs from the face's centre, x toward the middle of the corner's edge and y toward the middle of the previous corner's edge, to the corner at r, r.
+	s.gridVert = func(f int, k, x, y int32) int32 {
+		w, _ := corners(f)
+		n := int32(len(w))
+		if n != 4 {
+			return gon(f, k, r-y, r-x)
+		}
+		c := [4][2]int32{{0, 0}, {R, 0}, {R, R}, {0, R}}
+		at := func(i int32) [2]int32 { return c[(i%4+4)%4] }
+		next, prev, here := at(k+1), at(k-1), at(k)
+		// The centre plus x/r of the way to the middle of the corner's edge and y/r of the way to the middle of the previous edge, both measured from the centre.
+		i := r + x*((here[0]+next[0])/2-r)/r + y*((here[0]+prev[0])/2-r)/r
+		j := r + x*((here[1]+next[1])/2-r)/r + y*((here[1]+prev[1])/2-r)/r
+		return quad(f, i, j)
+	}
 	for e, p := range base.ev {
 		for k := range R {
 			s.Edges = append(s.Edges, [2]int32{point(int32(e), p[0], k), point(int32(e), p[0], k+1)})

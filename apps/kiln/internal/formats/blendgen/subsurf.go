@@ -47,17 +47,10 @@ func Subsurf(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, er
 			uvMode = subsurfUVModes[i]
 		}
 	}
-	edges := meshEdges(m.CornerVerts, m.FaceOffsets, m.Edges)
-	sm := subdiv.Mesh{NumVerts: len(m.Positions), FaceOffsets: m.FaceOffsets, CornerVerts: m.CornerVerts, Edges: edges}
-	if flags&subsurfCreases != 0 {
-		sm.EdgeSharpness = sharpness(m.EdgeCrease, len(edges))
-		sm.VertexSharpness = sharpness(m.VertexCrease, len(m.Positions))
-	}
-	s, err := subdiv.Subdivide(sm, opts)
+	s, err := subdiv.Subdivide(subdivMesh(m, flags&subsurfCreases != 0), opts)
 	if err != nil {
 		return nil, err
 	}
-
 	pos := make([][3]float64, len(m.Positions))
 	for i, p := range m.Positions {
 		pos[i] = f64(p)
@@ -66,6 +59,22 @@ func Subsurf(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, er
 	for i, p := range s.Positions(pos) {
 		positions[i] = f32(p)
 	}
+	return subdivided(m, s, positions, uvMode, flags&subsurfCustomNormals != 0, version), nil
+}
+
+// subdivMesh is m's topology for subdiv, with its edge and vertex creases when creases is set.
+func subdivMesh(m *blend.Mesh, creases bool) subdiv.Mesh {
+	edges := meshEdges(m.CornerVerts, m.FaceOffsets, m.Edges)
+	sm := subdiv.Mesh{NumVerts: len(m.Positions), FaceOffsets: m.FaceOffsets, CornerVerts: m.CornerVerts, Edges: edges}
+	if creases {
+		sm.EdgeSharpness = sharpness(m.EdgeCrease, len(edges))
+		sm.VertexSharpness = sharpness(m.VertexCrease, len(m.Positions))
+	}
+	return sm
+}
+
+// subdivided is m subdivided by s with the subdivided vertices at positions, carrying m's attributes as Subsurf describes; the UV maps smooth by uvMode, and custom normals, decoded as Blender version reads them, are carried when customNormals is set.
+func subdivided(m *blend.Mesh, s *subdiv.Surface, positions [][3]float32, uvMode subdiv.FVarMode, customNormals bool, version int) *blend.Mesh {
 	verts := make([]int32, s.NumVerts)
 	for i := range verts {
 		verts[i] = int32(i)
@@ -113,7 +122,7 @@ func Subsurf(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, er
 		out.Attributes[i] = subsurfAttribute(s, a, out.Attributes[i], uvs)
 	}
 	out.VertexCrease, out.VertexBevelWeight = subsurfFloats(s, m.VertexCrease), subsurfFloats(s, m.VertexBevelWeight)
-	if flags&subsurfCustomNormals != 0 && (m.CustomNormals != nil || m.CustomNormalData != nil) {
+	if customNormals && (m.CustomNormals != nil || m.CustomNormalData != nil) {
 		normals := m.CornerNormals(version)
 		in := make([]float64, 3*len(normals))
 		for c, n := range normals {
@@ -126,7 +135,7 @@ func Subsurf(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, er
 		}
 		out.CustomNormals = out.FanAverage(normals)
 	}
-	return out, nil
+	return out
 }
 
 // sharpness is OpenSubdiv's sharpness for each of n elements of crease c: 10c², an infinitely sharp edge at full crease.

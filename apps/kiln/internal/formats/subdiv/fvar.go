@@ -2,20 +2,42 @@ package subdiv
 
 import "slices"
 
-// fvarLevels builds the levels face-varying data subdivides on and the data at its base vertices. The base level has a vertex per region of corners around a mesh vertex holding equal values, its edges are infinitely sharp where the regions' values differ across them and as sharp as the mesh's elsewhere, and its vertices are sharpened by mode as OpenSubdiv's FVarLevel tags them; the levels below follow the mesh's faces exactly.
+// fvarLevels builds the levels face-varying data subdivides on and the data at its base vertices. The base level has a vertex per region of corners around a mesh vertex holding equal values (and, for data of two components, a UV map, in faces wound the same way round in it), its edges are infinitely sharp where the regions' values differ across them and as sharp as the mesh's elsewhere, and its vertices are sharpened by mode as OpenSubdiv's FVarLevel tags them; the levels below follow the mesh's faces exactly.
 func (s *Surface) fvarLevels(in []float64, dim int, mode FVarMode) ([]*level, []float64) {
 	mesh := s.levels[0]
 	l := &level{fo: mesh.fo, fv: make([]int32, len(mesh.fv))}
 	owner := []int32{}
 	var data []float64
 	values := make([][]int32, mesh.nv)
+	// Blender gives the corners of a UV map's faces wound the other way round in UV space values of their own.
+	wound := make([]bool, len(mesh.fv))
+	var valueWound []bool
+	if dim == 2 {
+		for f := range mesh.numFaces() {
+			first, last := int(mesh.fo[f]), int(mesh.fo[f+1])
+			area := 0.0
+			for c := first; c < last; c++ {
+				d := c + 1
+				if d == last {
+					d = first
+				}
+				area += in[2*c]*in[2*d+1] - in[2*d]*in[2*c+1]
+			}
+			for c := first; c < last; c++ {
+				wound[c] = area > 0
+			}
+		}
+	}
 	for c, v := range mesh.fv {
 		val := in[c*dim : (c+1)*dim]
-		i := slices.IndexFunc(values[v], func(u int32) bool { return slices.Equal(data[int(u)*dim:int(u+1)*dim], val) })
+		i := slices.IndexFunc(values[v], func(u int32) bool {
+			return valueWound[u] == wound[c] && slices.Equal(data[int(u)*dim:int(u+1)*dim], val)
+		})
 		if i < 0 {
 			values[v] = append(values[v], int32(len(owner)))
 			owner = append(owner, v)
 			data = append(data, val...)
+			valueWound = append(valueWound, wound[c])
 			i = len(values[v]) - 1
 		}
 		l.fv[c] = values[v][i]
