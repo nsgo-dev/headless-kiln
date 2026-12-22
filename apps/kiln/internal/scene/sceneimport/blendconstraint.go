@@ -1,0 +1,175 @@
+package sceneimport
+
+import (
+	"slices"
+	"strings"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendconstraint"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
+)
+
+// bakesInfluence reports whether path animates a constraint's influence, which clips bake into the constrained transforms.
+func bakesInfluence(path string) bool {
+	return strings.HasSuffix(path, ".influence") && strings.Contains(path, "constraints[")
+}
+
+// readConstraints reads the scene's object and bone constraint stacks, reporting what kiln does not evaluate.
+func (bi *blendImport) readConstraints() {
+	bi.cons = blendconstraint.Read(bi.sc)
+	for _, w := range bi.cons.Warnings {
+		bi.bd.drop(w.Kind, w.Target, w.Detail)
+	}
+}
+
+// constrainPose places the node of every constrained object, and the joint of every constrained bone when bones is set, where its constraints put it at state st. A node below a constrained one keeps its own matrix, as Blender's children follow their parent's constrained matrix.
+func (bi *blendImport) constrainPose(st *blend.State, bones bool) {
+	if !bi.cons.Any() {
+		return
+	}
+	p := bi.cons.Solve(st)
+	for _, o := range bi.sc.Objects {
+		if len(bi.cons.Objects[o]) > 0 {
+			if m, ok := bi.constrainedLocal(o, p); ok {
+				bi.nodes[o].m = m
+			}
+		}
+		if !bones || o.Armature == nil {
+			continue
+		}
+		for j, b := range o.Armature.Bones {
+			if len(bi.cons.Bones[o][b.Name]) > 0 && j < len(bi.joints[o]) {
+				bi.joints[o][j].m = jointLocal(o, b, p)
+			}
+		}
+	}
+}
+
+// constrainedLocal is the matrix of o's node that puts it at its constrained world matrix in p below its parent's node as p places it.
+func (bi *blendImport) constrainedLocal(o *blend.Object, p *blendconstraint.Pose) (polymesh.Mat4, bool) {
+	if bi.nodes[o] == nil {
+		return polymesh.Mat4{}, false
+	}
+	parent := polymesh.Identity()
+	switch {
+	case o.Parent == nil || bi.nodes[o.Parent] == nil:
+	case o.ParentBone != "" && o.Parent.Armature != nil && slices.ContainsFunc(o.Parent.Armature.Bones, func(b *blend.Bone) bool { return b.Name == o.ParentBone }):
+		parent = p.World[o.Parent].Mul(p.Bones[o.Parent][o.ParentBone]).Mul(boneAxes)
+	default:
+		parent = p.World[o.Parent]
+	}
+	inv, ok := parent.Inverse()
+	if !ok {
+		return polymesh.Mat4{}, false
+	}
+	m := inv.Mul(p.World[o])
+	if o.Parent != nil && o.ParentBone == "" && bi.oriented[o.Parent] {
+		m = blendYUp.Mul(m)
+	}
+	if bi.oriented[o] {
+		m = m.Mul(blendZUp)
+	}
+	return m, true
+}
+
+// jointLocal is the matrix of b's joint for the pose matrices in p: its pose relative to its parent bone's, in the bones' own axes.
+func jointLocal(o *blend.Object, b *blend.Bone, p *blendconstraint.Pose) polymesh.Mat4 {
+	m := p.Bones[o][b.Name].Mul(boneAxes)
+	if b.Parent != nil {
+		if inv, ok := p.Bones[o][b.Parent.Name].Mul(boneAxes).Inverse(); ok {
+			m = inv.Mul(m)
+		}
+	}
+	return m
+}
+
+// constrainClip bakes into clip c, whose actions the uses play at frames, where their constraints put the constrained objects and bones that move with it: those the clip animates and those that read a target it animates. Each frame is the scene at that frame with the clip's actions set over the objects it animates, as its own channels set them.
+func (bi *blendImport) constrainClip(c *ixClip, uses []blendUse, frames []float64) {
+	if !bi.cons.Any() {
+		return
+	}
+	moved := map[*blend.Object]bool{}
+	for _, u := range uses {
+		if !u.keys {
+			moved[u.o] = true
+		}
+	}
+	follows := func(o *blend.Object, cs []*blendconstraint.Constraint) bool {
+		if moved[o] {
+			return true
+		}
+		for _, k := range cs {
+			for _, t := range k.Targets {
+				if moved[t.Object] {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	type item struct {
+		o *blend.Object
+		b *blend.Bone
+		n *ixNode
+	}
+	var items []item
+	for _, o := range bi.sc.Objects {
+		if cs := bi.cons.Objects[o]; len(cs) > 0 && bi.nodes[o] != nil && follows(o, cs) {
+			items = append(items, item{o: o, n: bi.nodes[o]})
+		}
+		if o.Armature == nil {
+			continue
+		}
+		for j, b := range o.Armature.Bones {
+			if cs := bi.cons.Bones[o][b.Name]; len(cs) > 0 && j < len(bi.joints[o]) && follows(o, cs) {
+				items = append(items, item{o: o, b: b, n: bi.joints[o][j]})
+			}
+		}
+	}
+	if len(items) == 0 {
+		return
+	}
+	out := make([][]polymesh.Mat4, len(items))
+	for _, f := range frames {
+		st := bi.sc.Evaluate(f)
+		for _, u := range uses {
+			os := st.Objects[u.o]
+			if u.keys || os == nil {
+				continue
+			}
+			ch := u.slot.Channels()
+			if len(ch.Object) > 0 {
+				t, ok := bi.shown[u.o]
+				if !ok {
+					t = u.o.Transform
+				}
+				blend.Apply(ch.Object, f, &t)
+				os.Transform = t
+			}
+			if u.o.Armature != nil && (len(ch.Bones) > 0 || len(ch.Object) == 0) {
+				for _, b := range u.o.Armature.Bones {
+					t := restPose
+					t.RotMode = bonePose(u.o, b).RotMode
+					blend.Apply(ch.Bones[b.Name], f, &t)
+					os.Pose[b.Name] = t
+				}
+			}
+		}
+		p := bi.cons.Solve(st)
+		for i, it := range items {
+			if it.b != nil {
+				out[i] = append(out[i], jointLocal(it.o, it.b, p))
+				continue
+			}
+			m, _ := bi.constrainedLocal(it.o, p)
+			out[i] = append(out[i], m)
+		}
+	}
+	for i, it := range items {
+		if k := slices.IndexFunc(c.channels, func(ch ixChannel) bool { return ch.node == it.n }); k >= 0 {
+			c.channels[k].matrices = out[i]
+			continue
+		}
+		c.channels = append(c.channels, ixChannel{node: it.n, matrices: out[i]})
+	}
+}

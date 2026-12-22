@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendmod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendshader"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendconstraint"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgen"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
@@ -117,6 +118,7 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 	at.Frame = frame
 	bi.at = &at
 	bi.read()
+	bi.readConstraints()
 	bi.pose(frame, opts.Pose == PoseCurrent)
 	bi.clips()
 	rep.ActiveClips = bi.activeClips()
@@ -194,6 +196,8 @@ type blendImport struct {
 	evaluated map[*ixMesh]blendSource
 	// spheres draws point clouds as spheres rather than glTF points.
 	spheres bool
+	// cons holds the scene's constraint stacks, which pose and clips bake.
+	cons *blendconstraint.Stacks
 }
 
 func (bi *blendImport) read() {
@@ -496,6 +500,9 @@ func (bi *blendImport) clips() {
 		for _, u := range byAction[a] {
 			ch := u.slot.Channels()
 			for _, fc := range ch.Other {
+				if bakesInfluence(fc.Path) {
+					continue
+				}
 				bi.bd.drop("animation", u.o.Name, fmt.Sprintf("the action %q animates %s[%d], which kiln does not import", a.Name, fc.Path, fc.Index))
 			}
 			if u.keys {
@@ -509,6 +516,7 @@ func (bi *blendImport) clips() {
 				bi.boneChannels(&c, u.o, ch, frames)
 			}
 		}
+		bi.constrainClip(&c, byAction[a], frames)
 		bi.ix.clips = append(bi.ix.clips, c)
 	}
 	if len(order) == 0 {
@@ -600,8 +608,11 @@ func bonePose(o *blend.Object, b *blend.Bone) blend.Transform {
 // restPose is a bone's pose transform in rest pose.
 var restPose = blend.Transform{Scale: [3]float64{1, 1, 1}, DScale: [3]float64{1, 1, 1}, Quat: [4]float64{1}, DQuat: [4]float64{1}}
 
-// boneLocal is b's joint's matrix for its pose transform t: its rest transform relative to its parent bone times the pose, in the bone's own axes.
+// boneLocal is b's joint's matrix for its pose transform t: its rest transform relative to its parent bone times the pose, in the bone's own axes. A connected bone's head stays on its parent's tail, so its pose location is left out, as Blender does.
 func boneLocal(b *blend.Bone, t blend.Transform) polymesh.Mat4 {
+	if b.Connected && b.Parent != nil {
+		t.Loc = [3]float64{}
+	}
 	rest := b.Rest
 	if b.Parent != nil {
 		if inv, ok := b.Parent.Rest.Mul(boneAxes).Inverse(); ok {
@@ -732,6 +743,9 @@ func (bi *blendImport) pose(frame float64, bones bool) {
 				}
 			}
 		}
+	}
+	if bi.cons.Any() {
+		bi.constrainPose(state(), bones)
 	}
 }
 
