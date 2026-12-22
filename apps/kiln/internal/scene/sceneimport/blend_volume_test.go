@@ -43,7 +43,7 @@ func TestConvertBlendVolumes(t *testing.T) {
 		t.Errorf("no meshes for %v", quads)
 	}
 	for _, want := range []Drop{
-		{Kind: "object_type", Target: "VolSphere", Detail: "a volume has no glTF counterpart and is left out of the GLB; a Volume to Mesh modifier on a mesh object meshes what its Mesh to Volume modifiers make"},
+		{Kind: "object_type", Target: "VolSphere", Detail: "a volume has no glTF counterpart and is left out of the GLB, as a scene file's fog volumes take no density grid (https://github.com/nsgo-dev/nsgo-game/issues/4869); a Volume to Mesh modifier on a mesh object meshes what its Mesh to Volume modifiers make"},
 		{Kind: "object_type", Target: "Cloud", Detail: "a volume has no glTF counterpart and is left out of the GLB, and kiln does not read its OpenVDB file yet (https://github.com/nsgo-dev/nsgo-game/issues/4791)"},
 	} {
 		if !slices.Contains(rep.Dropped, want) {
