@@ -21,7 +21,7 @@ func TestMeshWarHornAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshwarhorn",
+				"gen", "mesh", "warhorn",
 				"-style", style,
 				"-seed", "42",
 				"-json",
@@ -35,7 +35,7 @@ func TestMeshWarHornAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshwarhorn" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != style || !doc.Stand ||
 				doc.Submeshes != 7 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 				t.Fatalf("unexpected doc for %s: %+v", style, doc)
@@ -118,7 +118,7 @@ func TestMeshWarHornStandDimensionsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshwarhorn",
+			"gen", "mesh", "warhorn",
 			"-style", "royal",
 			"-width", "1.45",
 			"-depth", "0.48",
@@ -188,17 +188,17 @@ func TestMeshWarHornCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshwarhorn"},
-		{"meshwarhorn", "extra.glb", "-o", outPath},
-		{"meshwarhorn", "-style", "unknown", "-o", outPath},
-		{"meshwarhorn", "-width", "-1", "-o", outPath},
-		{"meshwarhorn", "-width", "0.10", "-o", outPath},
-		{"meshwarhorn", "-width", "9.0", "-o", outPath},
-		{"meshwarhorn", "-depth", "-0.5", "-o", outPath},
-		{"meshwarhorn", "-depth", "0.05", "-o", outPath},
-		{"meshwarhorn", "-height", "-0.5", "-o", outPath},
-		{"meshwarhorn", "-height", "0.05", "-o", outPath},
-		{"meshwarhorn", "-height", "9.0", "-o", outPath},
+		{"gen", "mesh", "warhorn"},
+		{"gen", "mesh", "warhorn", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "warhorn", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "warhorn", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "warhorn", "-width", "0.10", "-o", outPath},
+		{"gen", "mesh", "warhorn", "-width", "9.0", "-o", outPath},
+		{"gen", "mesh", "warhorn", "-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "warhorn", "-depth", "0.05", "-o", outPath},
+		{"gen", "mesh", "warhorn", "-height", "-0.5", "-o", outPath},
+		{"gen", "mesh", "warhorn", "-height", "0.05", "-o", outPath},
+		{"gen", "mesh", "warhorn", "-height", "9.0", "-o", outPath},
 	}
 
 	for _, args := range cases {

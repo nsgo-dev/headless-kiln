@@ -23,7 +23,7 @@ func TestMeshScoreboardAllPresetsAndThemes(t *testing.T) {
 
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshscoreboard",
+			"gen", "mesh", "scoreboard",
 			"-preset", preset,
 			"-theme", theme,
 			"-home", "88",
@@ -41,7 +41,7 @@ func TestMeshScoreboardAllPresetsAndThemes(t *testing.T) {
 		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 			t.Fatalf("preset=%s unmarshal json: %v\n%s", preset, err, stdout.String())
 		}
-		if !doc.OK || doc.Command != "meshscoreboard" || doc.Output != outPath ||
+		if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 			doc.Preset != preset || doc.Theme != theme ||
 			doc.Home != 88 || doc.Away != 42 || !doc.Truss {
 			t.Fatalf("preset=%s unexpected doc: %+v", preset, doc)
@@ -130,11 +130,11 @@ func TestMeshScoreboardDeterminismAndFlags(t *testing.T) {
 	outNoTruss := filepath.Join(dir, "notruss.glb")
 
 	argsA := []string{
-		"meshscoreboard", "-preset", "stadium", "-width", "12.5", "-board-height", "5.5",
+		"gen", "mesh", "scoreboard", "-preset", "stadium", "-width", "12.5", "-board-height", "5.5",
 		"-home", "35", "-away", "28", "-truss=true", "-theme", "modern", "-seed", "99", "-out", outA,
 	}
 	argsB := []string{
-		"meshscoreboard", "-preset", "stadium", "-width", "12.5", "-board-height", "5.5",
+		"gen", "mesh", "scoreboard", "-preset", "stadium", "-width", "12.5", "-board-height", "5.5",
 		"-home", "35", "-away", "28", "-truss=true", "-theme", "modern", "-seed", "99", "-out", outB,
 	}
 
@@ -164,7 +164,7 @@ func TestMeshScoreboardDeterminismAndFlags(t *testing.T) {
 	// Verify -truss=false produces fewer triangles than -truss=true.
 	var stdoutNT, stderrNT bytes.Buffer
 	if code := Run([]string{
-		"meshscoreboard", "-preset", "stadium", "-width", "12.5", "-board-height", "5.5",
+		"gen", "mesh", "scoreboard", "-preset", "stadium", "-width", "12.5", "-board-height", "5.5",
 		"-home", "35", "-away", "28", "-truss=false", "-theme", "modern", "-seed", "99", "-json", "-out", outNoTruss,
 	}, nil, &stdoutNT, &stderrNT); code != ExitOK {
 		t.Fatalf("run no-truss failed: code=%d stderr=%s", code, stderrNT.String())
@@ -192,16 +192,16 @@ func TestMeshScoreboardCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshscoreboard"},
-		{"meshscoreboard", "extra.glb", "-out", outPath},
-		{"meshscoreboard", "-preset", "unknown", "-out", outPath},
-		{"meshscoreboard", "-theme", "neon", "-out", outPath},
-		{"meshscoreboard", "-width", "-2", "-out", outPath},
-		{"meshscoreboard", "-board-height", "-1", "-out", outPath},
-		{"meshscoreboard", "-home", "-1", "-out", outPath},
-		{"meshscoreboard", "-home", "100", "-out", outPath},
-		{"meshscoreboard", "-away", "-5", "-out", outPath},
-		{"meshscoreboard", "-away", "120", "-out", outPath},
+		{"gen", "mesh", "scoreboard"},
+		{"gen", "mesh", "scoreboard", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "scoreboard", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "scoreboard", "-theme", "neon", "-out", outPath},
+		{"gen", "mesh", "scoreboard", "-width", "-2", "-out", outPath},
+		{"gen", "mesh", "scoreboard", "-board-height", "-1", "-out", outPath},
+		{"gen", "mesh", "scoreboard", "-home", "-1", "-out", outPath},
+		{"gen", "mesh", "scoreboard", "-home", "100", "-out", outPath},
+		{"gen", "mesh", "scoreboard", "-away", "-5", "-out", outPath},
+		{"gen", "mesh", "scoreboard", "-away", "120", "-out", outPath},
 	}
 
 	for _, args := range cases {

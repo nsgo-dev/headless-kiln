@@ -178,7 +178,7 @@ func TestMeshTapeReelCLIOperations(t *testing.T) {
 	// JSON execution.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshtapereel",
+		"gen", "mesh", "tapereel",
 		"-preset", "studio",
 		"-scale", "1.25",
 		"-lit=true",
@@ -195,7 +195,7 @@ func TestMeshTapeReelCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshtapereel" || doc.Output != outStudio ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outStudio ||
 		doc.Preset != "studio" || doc.Reels != "gold" || !doc.Lit || !doc.Stand ||
 		doc.Seed != 7 || doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 8 {
 		t.Fatalf("unexpected json doc: %+v", doc)
@@ -221,7 +221,7 @@ func TestMeshTapeReelCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshtapereel",
+		"gen", "mesh", "tapereel",
 		"-preset", "wiretap",
 		"-stand=false",
 		"-lit=false",
@@ -240,12 +240,12 @@ func TestMeshTapeReelCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshtapereel"},
-		{"meshtapereel", "extra.glb", "-out", outPath},
-		{"meshtapereel", "-preset", "unknown", "-out", outPath},
-		{"meshtapereel", "-scale", "0", "-out", outPath},
-		{"meshtapereel", "-scale", "-1.5", "-out", outPath},
-		{"meshtapereel", "-reels", "chrome", "-out", outPath},
+		{"gen", "mesh", "tapereel"},
+		{"gen", "mesh", "tapereel", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "tapereel", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "tapereel", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "tapereel", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "tapereel", "-reels", "chrome", "-out", outPath},
 	}
 
 	for _, args := range cases {

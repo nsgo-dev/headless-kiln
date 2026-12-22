@@ -18,7 +18,7 @@ func TestMeshBunkerCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshbunker",
+		"gen", "mesh", "bunker",
 		"-style", "scifi",
 		"-width", "5.2",
 		"-depth", "4.6",
@@ -38,7 +38,7 @@ func TestMeshBunkerCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshbunker" || doc.Output != outSciFi ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outSciFi ||
 		doc.Style != "scifi" || doc.Slits != 5 || doc.Seed != 19 ||
 		doc.Submeshes != 3 || doc.AccentColor != "#22eecc" ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 {
@@ -65,7 +65,7 @@ func TestMeshBunkerCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshbunker",
+		"gen", "mesh", "bunker",
 		"-o", outPillbox,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("meshbunker plain exit %d, stderr=%s", code, stderr.String())
@@ -82,14 +82,14 @@ func TestMeshBunkerCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshbunker"},
-		{"meshbunker", "extra.glb", "-o", outPath},
-		{"meshbunker", "-style", "castle", "-o", outPath},
-		{"meshbunker", "-width", "0", "-o", outPath},
-		{"meshbunker", "-depth", "-2", "-o", outPath},
-		{"meshbunker", "-height", "-1", "-o", outPath},
-		{"meshbunker", "-slits", "0", "-o", outPath},
-		{"meshbunker", "-slits", "6", "-o", outPath},
+		{"gen", "mesh", "bunker"},
+		{"gen", "mesh", "bunker", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "bunker", "-style", "castle", "-o", outPath},
+		{"gen", "mesh", "bunker", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "bunker", "-depth", "-2", "-o", outPath},
+		{"gen", "mesh", "bunker", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "bunker", "-slits", "0", "-o", outPath},
+		{"gen", "mesh", "bunker", "-slits", "6", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -101,9 +101,9 @@ func TestMeshBunkerCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex colors fail in author layer (ExitFailed).
 	for _, badFlag := range [][]string{
-		{"meshbunker", "-wall-color", "invalid", "-o", outPath},
-		{"meshbunker", "-metal-color", "#12345", "-o", outPath},
-		{"meshbunker", "-accent-color", "blue", "-o", outPath},
+		{"gen", "mesh", "bunker", "-wall-color", "invalid", "-o", outPath},
+		{"gen", "mesh", "bunker", "-metal-color", "#12345", "-o", outPath},
+		{"gen", "mesh", "bunker", "-accent-color", "blue", "-o", outPath},
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run(badFlag, nil, &stdout, &stderr); code != ExitFailed {

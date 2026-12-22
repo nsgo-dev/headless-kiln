@@ -22,7 +22,7 @@ func TestTexObsidianCLIAllStylesAndMaps(t *testing.T) {
 			outDir := filepath.Join(t.TempDir(), style) + string(os.PathSeparator)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texobsidian",
+				"gen", "tex", "obsidian",
 				"-out", outDir,
 				"-style", style,
 				"-size", "64",
@@ -60,7 +60,7 @@ func TestTexObsidianCLIAllStylesAndMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texobsidian" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Style != style || doc.Size != 64 || doc.Repeat != 4 || doc.Tint != "jet" || doc.Seed != 101 {
@@ -178,7 +178,7 @@ func TestTexObsidianDeterminismAndSeedVariation(t *testing.T) {
 	runOnce := func(prefix, seed string) map[string][]byte {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"texobsidian",
+			"gen", "tex", "obsidian",
 			"-out", prefix,
 			"-style", "monolith",
 			"-size", "48",
@@ -262,7 +262,7 @@ func TestTexObsidianTintsWearAndOutputModes(t *testing.T) {
 	pngOut := filepath.Join(dir, "volcanic.png")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texobsidian",
+		"gen", "tex", "obsidian",
 		"-out", pngOut,
 		"-style", "snowflake",
 		"-size", "32",
@@ -289,16 +289,16 @@ func TestTexObsidianCLIValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing-out", []string{"texobsidian", "-json"}},
-		{"positional-arg", []string{"texobsidian", "-out", out, "extra", "-json"}},
-		{"bad-style", []string{"texobsidian", "-out", out, "-style", "basalt", "-json"}},
-		{"bad-tint", []string{"texobsidian", "-out", out, "-tint", "crimson", "-json"}},
-		{"small-size", []string{"texobsidian", "-out", out, "-size", "8", "-json"}},
-		{"large-size", []string{"texobsidian", "-out", out, "-size", "8192", "-json"}},
-		{"small-repeat", []string{"texobsidian", "-out", out, "-repeat", "0", "-json"}},
-		{"large-repeat", []string{"texobsidian", "-out", out, "-repeat", "64", "-json"}},
-		{"negative-wear", []string{"texobsidian", "-out", out, "-wear", "-0.1", "-json"}},
-		{"high-wear", []string{"texobsidian", "-out", out, "-wear", "1.5", "-json"}},
+		{"missing-out", []string{"gen", "tex", "obsidian", "-json"}},
+		{"positional-arg", []string{"gen", "tex", "obsidian", "-out", out, "extra", "-json"}},
+		{"bad-style", []string{"gen", "tex", "obsidian", "-out", out, "-style", "basalt", "-json"}},
+		{"bad-tint", []string{"gen", "tex", "obsidian", "-out", out, "-tint", "crimson", "-json"}},
+		{"small-size", []string{"gen", "tex", "obsidian", "-out", out, "-size", "8", "-json"}},
+		{"large-size", []string{"gen", "tex", "obsidian", "-out", out, "-size", "8192", "-json"}},
+		{"small-repeat", []string{"gen", "tex", "obsidian", "-out", out, "-repeat", "0", "-json"}},
+		{"large-repeat", []string{"gen", "tex", "obsidian", "-out", out, "-repeat", "64", "-json"}},
+		{"negative-wear", []string{"gen", "tex", "obsidian", "-out", out, "-wear", "-0.1", "-json"}},
+		{"high-wear", []string{"gen", "tex", "obsidian", "-out", out, "-wear", "1.5", "-json"}},
 	}
 
 	for _, tc := range cases {
@@ -316,7 +316,7 @@ func TestTexObsidianCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texobsidian" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

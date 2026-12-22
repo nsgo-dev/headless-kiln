@@ -29,7 +29,7 @@ func TestMeshManholeCoverStylesAndValidity(t *testing.T) {
 			out := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshmanholecover",
+				"gen", "mesh", "manholecover",
 				"-style", tc.name,
 				"-diameter", "0.84",
 				"-width", "0.84",
@@ -49,7 +49,7 @@ func TestMeshManholeCoverStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshmanholecover" || doc.Output != out || doc.Style != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != out || doc.Style != tc.name {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.HasEmissive != tc.wantEmissive {
@@ -141,7 +141,7 @@ func TestMeshManholeCoverDeterminismAndVariations(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshmanholecover",
+			"gen", "mesh", "manholecover",
 			"-style", "sewer",
 			"-diameter", "0.80",
 			"-thickness", "0.06",
@@ -224,16 +224,16 @@ func TestMeshManholeCoverUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"meshmanholecover"}},
-		{"positional_arg", []string{"meshmanholecover", "-out", out, "extra"}},
-		{"bad_style", []string{"meshmanholecover", "-out", out, "-style", "hatch"}},
-		{"bad_diameter", []string{"meshmanholecover", "-out", out, "-diameter", "0.05"}},
-		{"bad_width", []string{"meshmanholecover", "-out", out, "-width", "9.0"}},
-		{"bad_thickness", []string{"meshmanholecover", "-out", out, "-thickness", "0.5"}},
-		{"bad_open_high", []string{"meshmanholecover", "-out", out, "-open", "1.5"}},
-		{"bad_open_low", []string{"meshmanholecover", "-out", out, "-open", "-0.1"}},
-		{"bad_material", []string{"meshmanholecover", "-out", out, "-material", "wood"}},
-		{"bad_collar", []string{"meshmanholecover", "-out", out, "-collar", "brick"}},
+		{"missing_out", []string{"gen", "mesh", "manholecover"}},
+		{"positional_arg", []string{"gen", "mesh", "manholecover", "-out", out, "extra"}},
+		{"bad_style", []string{"gen", "mesh", "manholecover", "-out", out, "-style", "hatch"}},
+		{"bad_diameter", []string{"gen", "mesh", "manholecover", "-out", out, "-diameter", "0.05"}},
+		{"bad_width", []string{"gen", "mesh", "manholecover", "-out", out, "-width", "9.0"}},
+		{"bad_thickness", []string{"gen", "mesh", "manholecover", "-out", out, "-thickness", "0.5"}},
+		{"bad_open_high", []string{"gen", "mesh", "manholecover", "-out", out, "-open", "1.5"}},
+		{"bad_open_low", []string{"gen", "mesh", "manholecover", "-out", out, "-open", "-0.1"}},
+		{"bad_material", []string{"gen", "mesh", "manholecover", "-out", out, "-material", "wood"}},
+		{"bad_collar", []string{"gen", "mesh", "manholecover", "-out", out, "-collar", "brick"}},
 	}
 
 	for _, tc := range cases {

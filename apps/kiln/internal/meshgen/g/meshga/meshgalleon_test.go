@@ -28,7 +28,7 @@ func TestMeshGalleonAllStylesJSON(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshgalleon",
+				"gen", "mesh", "galleon",
 				"-o", outPath,
 				"-style", tc.name,
 				"-sail", "0.85",
@@ -43,7 +43,7 @@ func TestMeshGalleonAllStylesJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshgalleon" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != tc.name {
@@ -140,7 +140,7 @@ func TestMeshGalleonSailLitDimensionsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshgalleon", "-o", out, "-style", "treasure",
+			"gen", "mesh", "galleon", "-o", out, "-style", "treasure",
 			"-width", "16", "-depth", "38", "-height", "30",
 			"-sail", "0.9", "-seed", "42",
 		}, nil, &stdout, &stderr); code != ExitOK {
@@ -227,14 +227,14 @@ func TestMeshGalleonCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_o", []string{"meshgalleon"}},
-		{"extra_arg", []string{"meshgalleon", "-o", outPath, "extra"}},
-		{"bad_style", []string{"meshgalleon", "-o", outPath, "-style", "frigate"}},
-		{"bad_sail_neg", []string{"meshgalleon", "-o", outPath, "-sail", "-0.1"}},
-		{"bad_sail_high", []string{"meshgalleon", "-o", outPath, "-sail", "1.5"}},
-		{"bad_width_neg", []string{"meshgalleon", "-o", outPath, "-width", "-2"}},
-		{"bad_depth_tiny", []string{"meshgalleon", "-o", outPath, "-depth", "0.2"}},
-		{"bad_height_huge", []string{"meshgalleon", "-o", outPath, "-height", "500"}},
+		{"missing_o", []string{"gen", "mesh", "galleon"}},
+		{"extra_arg", []string{"gen", "mesh", "galleon", "-o", outPath, "extra"}},
+		{"bad_style", []string{"gen", "mesh", "galleon", "-o", outPath, "-style", "frigate"}},
+		{"bad_sail_neg", []string{"gen", "mesh", "galleon", "-o", outPath, "-sail", "-0.1"}},
+		{"bad_sail_high", []string{"gen", "mesh", "galleon", "-o", outPath, "-sail", "1.5"}},
+		{"bad_width_neg", []string{"gen", "mesh", "galleon", "-o", outPath, "-width", "-2"}},
+		{"bad_depth_tiny", []string{"gen", "mesh", "galleon", "-o", outPath, "-depth", "0.2"}},
+		{"bad_height_huge", []string{"gen", "mesh", "galleon", "-o", outPath, "-height", "500"}},
 	}
 
 	for _, tc := range cases {

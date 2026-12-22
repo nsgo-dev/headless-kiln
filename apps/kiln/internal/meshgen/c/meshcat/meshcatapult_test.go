@@ -18,7 +18,7 @@ func TestMeshCatapultCLIJSON(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshcatapult",
+		"gen", "mesh", "catapult",
 		"-o", outPath,
 		"-style", "trebuchet",
 		"-length", "4.2",
@@ -55,7 +55,7 @@ func TestMeshCatapultCLIJSON(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshcatapult" || doc.Style != "trebuchet" {
+	if !doc.OK || doc.Command != "gen" || doc.Style != "trebuchet" {
 		t.Fatalf("unexpected header: %+v", doc)
 	}
 	if doc.Output != outPath || doc.Parts < 3 || doc.Vertices <= 0 || doc.Triangles <= 0 {
@@ -84,7 +84,7 @@ func TestMeshCatapultCLITextAndAllStyles(t *testing.T) {
 		outPath := filepath.Join(dir, style+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshcatapult",
+			"gen", "mesh", "catapult",
 			"-o", outPath,
 			"-style", style,
 		}, nil, &stdout, &stderr)
@@ -104,12 +104,12 @@ func TestMeshCatapultCLIUsageErrors(t *testing.T) {
 	dir := t.TempDir()
 	outPath := filepath.Join(dir, "bad.glb")
 	cases := [][]string{
-		{"meshcatapult"},
-		{"meshcatapult", "-o", outPath, "extra-arg"},
-		{"meshcatapult", "-o", outPath, "-style", "unknown"},
-		{"meshcatapult", "-o", outPath, "-arm-angle", "120"},
-		{"meshcatapult", "-o", outPath, "-length", "0"},
-		{"meshcatapult", "-o", outPath, "-height", "0"},
+		{"gen", "mesh", "catapult"},
+		{"gen", "mesh", "catapult", "-o", outPath, "extra-arg"},
+		{"gen", "mesh", "catapult", "-o", outPath, "-style", "unknown"},
+		{"gen", "mesh", "catapult", "-o", outPath, "-arm-angle", "120"},
+		{"gen", "mesh", "catapult", "-o", outPath, "-length", "0"},
+		{"gen", "mesh", "catapult", "-o", outPath, "-height", "0"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer

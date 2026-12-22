@@ -21,7 +21,7 @@ func TestMeshTurretGunAllStylesJSON(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshturretgun",
+				"gen", "mesh", "turretgun",
 				"-o", outPath,
 				"-style", style,
 				"-width", "1.2",
@@ -40,7 +40,7 @@ func TestMeshTurretGunAllStylesJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshturretgun" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != style || doc.Seed != 42 || math.Abs(doc.Yaw-25) > 1e-6 || math.Abs(doc.Pitch-12) > 1e-6 {
@@ -138,7 +138,7 @@ func TestMeshTurretGunDeterminismAndArticulation(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshturretgun",
+			"gen", "mesh", "turretgun",
 			"-o", out,
 			"-style", "autocannon",
 			"-yaw", "15",
@@ -250,15 +250,15 @@ func TestMeshTurretGunUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshturretgun"},
-		{"meshturretgun", "extra.glb", "-o", outPath},
-		{"meshturretgun", "-o", outPath, "-style", "unknown"},
-		{"meshturretgun", "-o", outPath, "-width", "0"},
-		{"meshturretgun", "-o", outPath, "-depth", "-1"},
-		{"meshturretgun", "-o", outPath, "-height", "25"},
-		{"meshturretgun", "-o", outPath, "-yaw", "190"},
-		{"meshturretgun", "-o", outPath, "-pitch", "60"},
-		{"meshturretgun", "-o", outPath, "-pitch", "-30"},
+		{"gen", "mesh", "turretgun"},
+		{"gen", "mesh", "turretgun", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "turretgun", "-o", outPath, "-style", "unknown"},
+		{"gen", "mesh", "turretgun", "-o", outPath, "-width", "0"},
+		{"gen", "mesh", "turretgun", "-o", outPath, "-depth", "-1"},
+		{"gen", "mesh", "turretgun", "-o", outPath, "-height", "25"},
+		{"gen", "mesh", "turretgun", "-o", outPath, "-yaw", "190"},
+		{"gen", "mesh", "turretgun", "-o", outPath, "-pitch", "60"},
+		{"gen", "mesh", "turretgun", "-o", outPath, "-pitch", "-30"},
 	}
 
 	for _, args := range cases {

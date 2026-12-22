@@ -184,7 +184,7 @@ func TestMeshHydroplaneDeterminism(t *testing.T) {
 
 	argsFor := func(out string) []string {
 		return []string{
-			"meshhydroplane",
+			"gen", "mesh", "hydroplane",
 			"-style", "flyingboat",
 			"-width", "11.2",
 			"-depth", "8.4",
@@ -225,7 +225,7 @@ func TestMeshHydroplaneCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshhydroplane",
+		"gen", "mesh", "hydroplane",
 		"-style", "floatplane",
 		"-width", "10.0",
 		"-depth", "8.0",
@@ -243,7 +243,7 @@ func TestMeshHydroplaneCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshhydroplane" || doc.Output != outFloat ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outFloat ||
 		doc.Style != "floatplane" || !doc.Lit || doc.Prop != 30 ||
 		doc.Submeshes != 10 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -269,7 +269,7 @@ func TestMeshHydroplaneCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshhydroplane",
+		"gen", "mesh", "hydroplane",
 		"-style", "racer",
 		"-lit=false",
 		"-o", outRacer,
@@ -288,17 +288,17 @@ func TestMeshHydroplaneCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshhydroplane"},
-		{"meshhydroplane", "extra.glb", "-o", outPath},
-		{"meshhydroplane", "-style", "unknown", "-o", outPath},
-		{"meshhydroplane", "-width", "0.5", "-o", outPath},
-		{"meshhydroplane", "-width", "50", "-o", outPath},
-		{"meshhydroplane", "-depth", "0.5", "-o", outPath},
-		{"meshhydroplane", "-depth", "50", "-o", outPath},
-		{"meshhydroplane", "-height", "0.2", "-o", outPath},
-		{"meshhydroplane", "-height", "20", "-o", outPath},
-		{"meshhydroplane", "-prop", "NaN", "-o", outPath},
-		{"meshhydroplane", "-prop", "Inf", "-o", outPath},
+		{"gen", "mesh", "hydroplane"},
+		{"gen", "mesh", "hydroplane", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "hydroplane", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "hydroplane", "-width", "0.5", "-o", outPath},
+		{"gen", "mesh", "hydroplane", "-width", "50", "-o", outPath},
+		{"gen", "mesh", "hydroplane", "-depth", "0.5", "-o", outPath},
+		{"gen", "mesh", "hydroplane", "-depth", "50", "-o", outPath},
+		{"gen", "mesh", "hydroplane", "-height", "0.2", "-o", outPath},
+		{"gen", "mesh", "hydroplane", "-height", "20", "-o", outPath},
+		{"gen", "mesh", "hydroplane", "-prop", "NaN", "-o", outPath},
+		{"gen", "mesh", "hydroplane", "-prop", "Inf", "-o", outPath},
 	}
 
 	for _, args := range cases {

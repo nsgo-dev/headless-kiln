@@ -32,7 +32,7 @@ func TestMeshBanquetAllPresetsJSON(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshbanquet",
+				"gen", "mesh", "banquet",
 				"-out", outPath,
 				"-preset", tc.name,
 				"-seats", "8",
@@ -47,7 +47,7 @@ func TestMeshBanquetAllPresetsJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshbanquet" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Preset != tc.name || doc.Finish != tc.wantFinish {
@@ -139,7 +139,7 @@ func TestMeshBanquetFlagsAndFinishes(t *testing.T) {
 		outPath := filepath.Join(dir, "finish_"+finish+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshbanquet",
+			"gen", "mesh", "banquet",
 			"-out", outPath,
 			"-preset", "royal",
 			"-finish", finish,
@@ -200,8 +200,8 @@ func TestMeshBanquetDeterminism(t *testing.T) {
 	outA := filepath.Join(dir, "a.glb")
 	outB := filepath.Join(dir, "b.glb")
 
-	argsA := []string{"meshbanquet", "-out", outA, "-preset", "tavern", "-seats", "6", "-seed", "12345"}
-	argsB := []string{"meshbanquet", "-out", outB, "-preset", "tavern", "-seats", "6", "-seed", "12345"}
+	argsA := []string{"gen", "mesh", "banquet", "-out", outA, "-preset", "tavern", "-seats", "6", "-seed", "12345"}
+	argsB := []string{"gen", "mesh", "banquet", "-out", outB, "-preset", "tavern", "-seats", "6", "-seed", "12345"}
 
 	var stdout, stderr bytes.Buffer
 	if code := Run(argsA, nil, &stdout, &stderr); code != ExitOK {
@@ -234,15 +234,15 @@ func TestMeshBanquetCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"meshbanquet"}},
-		{"extra_arg", []string{"meshbanquet", "-out", outPath, "extra"}},
-		{"bad_preset", []string{"meshbanquet", "-out", outPath, "-preset", "unknown"}},
-		{"bad_finish", []string{"meshbanquet", "-out", outPath, "-finish", "plastic"}},
-		{"scale_zero", []string{"meshbanquet", "-out", outPath, "-scale", "0"}},
-		{"scale_neg", []string{"meshbanquet", "-out", outPath, "-scale", "-1"}},
-		{"scale_huge", []string{"meshbanquet", "-out", outPath, "-scale", "11"}},
-		{"seats_low", []string{"meshbanquet", "-out", outPath, "-seats", "3"}},
-		{"seats_high", []string{"meshbanquet", "-out", outPath, "-seats", "13"}},
+		{"missing_out", []string{"gen", "mesh", "banquet"}},
+		{"extra_arg", []string{"gen", "mesh", "banquet", "-out", outPath, "extra"}},
+		{"bad_preset", []string{"gen", "mesh", "banquet", "-out", outPath, "-preset", "unknown"}},
+		{"bad_finish", []string{"gen", "mesh", "banquet", "-out", outPath, "-finish", "plastic"}},
+		{"scale_zero", []string{"gen", "mesh", "banquet", "-out", outPath, "-scale", "0"}},
+		{"scale_neg", []string{"gen", "mesh", "banquet", "-out", outPath, "-scale", "-1"}},
+		{"scale_huge", []string{"gen", "mesh", "banquet", "-out", outPath, "-scale", "11"}},
+		{"seats_low", []string{"gen", "mesh", "banquet", "-out", outPath, "-seats", "3"}},
+		{"seats_high", []string{"gen", "mesh", "banquet", "-out", outPath, "-seats", "13"}},
 	}
 
 	for _, tc := range cases {

@@ -18,7 +18,7 @@ func TestMeshTelescopeCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshtelescope",
+		"gen", "mesh", "telescope",
 		"-style", "scifi",
 		"-height", "1.6",
 		"-elevation", "40",
@@ -36,7 +36,7 @@ func TestMeshTelescopeCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshtelescope" || doc.Output != outSciFi ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outSciFi ||
 		doc.Style != "scifi" || doc.Submeshes != 3 ||
 		math.Abs(doc.Height-1.6) > 1e-6 || math.Abs(doc.Elevation-40) > 1e-6 ||
 		math.Abs(doc.Extend-0.9) > 1e-6 ||
@@ -65,7 +65,7 @@ func TestMeshTelescopeCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshtelescope",
+		"gen", "mesh", "telescope",
 		"-o", outBrass,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("meshtelescope plain exit %d, stderr=%s", code, stderr.String())
@@ -81,7 +81,7 @@ func TestMeshTelescopeCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshtelescope",
+		"gen", "mesh", "telescope",
 		"-style", "spyglass",
 		"-extend", "0.25",
 		"-json",
@@ -103,14 +103,14 @@ func TestMeshTelescopeCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshtelescope"},
-		{"meshtelescope", "extra.glb", "-o", outPath},
-		{"meshtelescope", "-style", "microscope", "-o", outPath},
-		{"meshtelescope", "-height", "-1", "-o", outPath},
-		{"meshtelescope", "-elevation", "-30", "-o", outPath},
-		{"meshtelescope", "-elevation", "90", "-o", outPath},
-		{"meshtelescope", "-extend", "-0.2", "-o", outPath},
-		{"meshtelescope", "-extend", "1.5", "-o", outPath},
+		{"gen", "mesh", "telescope"},
+		{"gen", "mesh", "telescope", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "telescope", "-style", "microscope", "-o", outPath},
+		{"gen", "mesh", "telescope", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "telescope", "-elevation", "-30", "-o", outPath},
+		{"gen", "mesh", "telescope", "-elevation", "90", "-o", outPath},
+		{"gen", "mesh", "telescope", "-extend", "-0.2", "-o", outPath},
+		{"gen", "mesh", "telescope", "-extend", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -122,9 +122,9 @@ func TestMeshTelescopeCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex colors fail in author layer (ExitFailed).
 	for _, badFlag := range [][]string{
-		{"meshtelescope", "-tube-color", "brass", "-o", outPath},
-		{"meshtelescope", "-stand-color", "#12345", "-o", outPath},
-		{"meshtelescope", "-lens-color", "#gggggg", "-o", outPath},
+		{"gen", "mesh", "telescope", "-tube-color", "brass", "-o", outPath},
+		{"gen", "mesh", "telescope", "-stand-color", "#12345", "-o", outPath},
+		{"gen", "mesh", "telescope", "-lens-color", "#gggggg", "-o", outPath},
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run(badFlag, nil, &stdout, &stderr); code != ExitFailed {

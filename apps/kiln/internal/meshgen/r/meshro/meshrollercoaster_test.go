@@ -19,7 +19,7 @@ func TestMeshRollercoasterCLIOperations(t *testing.T) {
 	// JSON run for steel looping coaster.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshrollercoaster",
+		"gen", "mesh", "rollercoaster",
 		"-preset", "loop",
 		"-length", "40",
 		"-height", "16",
@@ -44,7 +44,7 @@ func TestMeshRollercoasterCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshrollercoaster" || doc.Output != outLoop ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outLoop ||
 		doc.Preset != "loop" || doc.Cars != 5 || doc.Supports != 10 || doc.Segments != 80 ||
 		doc.Submeshes != 5 || !doc.HasEmissive || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -70,7 +70,7 @@ func TestMeshRollercoasterCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshrollercoaster",
+		"gen", "mesh", "rollercoaster",
 		"-preset", "wooden",
 		"-cars", "3",
 		"-o", outWooden,
@@ -87,19 +87,19 @@ func TestMeshRollercoasterCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshrollercoaster"},
-		{"meshrollercoaster", "extra.glb", "-o", outPath},
-		{"meshrollercoaster", "-preset", "unknown", "-o", outPath},
-		{"meshrollercoaster", "-length", "0", "-o", outPath},
-		{"meshrollercoaster", "-height", "-1", "-o", outPath},
-		{"meshrollercoaster", "-loop-radius", "0", "-o", outPath},
-		{"meshrollercoaster", "-track-width", "-0.5", "-o", outPath},
-		{"meshrollercoaster", "-cars", "-1", "-o", outPath},
-		{"meshrollercoaster", "-cars", "13", "-o", outPath},
-		{"meshrollercoaster", "-supports", "1", "-o", outPath},
-		{"meshrollercoaster", "-supports", "33", "-o", outPath},
-		{"meshrollercoaster", "-segments", "10", "-o", outPath},
-		{"meshrollercoaster", "-segments", "300", "-o", outPath},
+		{"gen", "mesh", "rollercoaster"},
+		{"gen", "mesh", "rollercoaster", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "rollercoaster", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "rollercoaster", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "rollercoaster", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "rollercoaster", "-loop-radius", "0", "-o", outPath},
+		{"gen", "mesh", "rollercoaster", "-track-width", "-0.5", "-o", outPath},
+		{"gen", "mesh", "rollercoaster", "-cars", "-1", "-o", outPath},
+		{"gen", "mesh", "rollercoaster", "-cars", "13", "-o", outPath},
+		{"gen", "mesh", "rollercoaster", "-supports", "1", "-o", outPath},
+		{"gen", "mesh", "rollercoaster", "-supports", "33", "-o", outPath},
+		{"gen", "mesh", "rollercoaster", "-segments", "10", "-o", outPath},
+		{"gen", "mesh", "rollercoaster", "-segments", "300", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -111,7 +111,7 @@ func TestMeshRollercoasterCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshrollercoaster", "-rail-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "rollercoaster", "-rail-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad rail-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

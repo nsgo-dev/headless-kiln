@@ -18,7 +18,7 @@ func TestMeshBazaarCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshbazaar",
+		"gen", "mesh", "bazaar",
 		"-preset", "souk",
 		"-length", "14",
 		"-width", "7",
@@ -43,7 +43,7 @@ func TestMeshBazaarCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshbazaar" || doc.Output != outSouk ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outSouk ||
 		doc.Preset != "souk" || doc.Stalls != 5 || !doc.Lanterns || !doc.Awnings ||
 		doc.Segments != 14 || doc.Submeshes < 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -69,7 +69,7 @@ func TestMeshBazaarCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshbazaar",
+		"gen", "mesh", "bazaar",
 		"-preset", "cyberpunk",
 		"-stalls", "3",
 		"-awnings=false",
@@ -87,16 +87,16 @@ func TestMeshBazaarCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshbazaar"},
-		{"meshbazaar", "extra.glb", "-o", outPath},
-		{"meshbazaar", "-preset", "unknown", "-o", outPath},
-		{"meshbazaar", "-length", "0", "-o", outPath},
-		{"meshbazaar", "-width", "-2", "-o", outPath},
-		{"meshbazaar", "-height", "0", "-o", outPath},
-		{"meshbazaar", "-stalls", "0", "-o", outPath},
-		{"meshbazaar", "-stalls", "13", "-o", outPath},
-		{"meshbazaar", "-segments", "5", "-o", outPath},
-		{"meshbazaar", "-segments", "33", "-o", outPath},
+		{"gen", "mesh", "bazaar"},
+		{"gen", "mesh", "bazaar", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "bazaar", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "bazaar", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "bazaar", "-width", "-2", "-o", outPath},
+		{"gen", "mesh", "bazaar", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "bazaar", "-stalls", "0", "-o", outPath},
+		{"gen", "mesh", "bazaar", "-stalls", "13", "-o", outPath},
+		{"gen", "mesh", "bazaar", "-segments", "5", "-o", outPath},
+		{"gen", "mesh", "bazaar", "-segments", "33", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -107,7 +107,7 @@ func TestMeshBazaarCLIUsageErrors(t *testing.T) {
 	}
 
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshbazaar", "-wall-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "bazaar", "-wall-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad wall-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

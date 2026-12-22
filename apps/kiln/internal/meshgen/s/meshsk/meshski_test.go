@@ -82,7 +82,7 @@ func TestMeshSkiDeterminismAndFlags(t *testing.T) {
 	// Determinism check: identical runs produce byte-identical GLBs.
 	outA := filepath.Join(dir, "det_a.glb")
 	outB := filepath.Join(dir, "det_b.glb")
-	argsBase := []string{"meshski", "-preset", "rack", "-pairs", "4", "-theme", "racing", "-seed", "99", "-scale", "1.25"}
+	argsBase := []string{"gen", "mesh", "ski", "-preset", "rack", "-pairs", "4", "-theme", "racing", "-seed", "99", "-scale", "1.25"}
 
 	var stdout, stderr bytes.Buffer
 	if code := Run(append(append([]string{}, argsBase...), "-out", outA), nil, &stdout, &stderr); code != ExitOK {
@@ -167,7 +167,7 @@ func TestMeshSkiCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshski",
+		"gen", "mesh", "ski",
 		"-preset", "alpine",
 		"-theme", "racing",
 		"-scale", "1.1",
@@ -183,7 +183,7 @@ func TestMeshSkiCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshski" || doc.Output != outAlpine ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outAlpine ||
 		doc.Preset != "alpine" || doc.Theme != "racing" || !doc.Poles ||
 		doc.Seed != 7 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -209,7 +209,7 @@ func TestMeshSkiCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshski",
+		"gen", "mesh", "ski",
 		"-preset", "chairlift",
 		"-seats", "3",
 		"-theme", "vintage",
@@ -233,16 +233,16 @@ func TestMeshSkiCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -out", []string{"meshski"}},
-		{"extra positional arg", []string{"meshski", "-out", out, "extra"}},
-		{"bad preset", []string{"meshski", "-preset", "snowboard", "-out", out}},
-		{"bad theme", []string{"meshski", "-theme", "pastel", "-out", out}},
-		{"scale zero", []string{"meshski", "-scale", "0", "-out", out}},
-		{"scale too high", []string{"meshski", "-scale", "12", "-out", out}},
-		{"pairs too low", []string{"meshski", "-pairs", "0", "-out", out}},
-		{"pairs too high", []string{"meshski", "-pairs", "6", "-out", out}},
-		{"seats too low", []string{"meshski", "-seats", "1", "-out", out}},
-		{"seats too high", []string{"meshski", "-seats", "5", "-out", out}},
+		{"missing -out", []string{"gen", "mesh", "ski"}},
+		{"extra positional arg", []string{"gen", "mesh", "ski", "-out", out, "extra"}},
+		{"bad preset", []string{"gen", "mesh", "ski", "-preset", "snowboard", "-out", out}},
+		{"bad theme", []string{"gen", "mesh", "ski", "-theme", "pastel", "-out", out}},
+		{"scale zero", []string{"gen", "mesh", "ski", "-scale", "0", "-out", out}},
+		{"scale too high", []string{"gen", "mesh", "ski", "-scale", "12", "-out", out}},
+		{"pairs too low", []string{"gen", "mesh", "ski", "-pairs", "0", "-out", out}},
+		{"pairs too high", []string{"gen", "mesh", "ski", "-pairs", "6", "-out", out}},
+		{"seats too low", []string{"gen", "mesh", "ski", "-seats", "1", "-out", out}},
+		{"seats too high", []string{"gen", "mesh", "ski", "-seats", "5", "-out", out}},
 	}
 
 	for _, tc := range cases {

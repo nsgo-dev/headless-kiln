@@ -20,7 +20,7 @@ func TestMeshDockCLIAllStylesJSON(t *testing.T) {
 			outPath := filepath.Join(dir, st+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshdock",
+				"gen", "mesh", "dock",
 				"-o", outPath,
 				"-style", st,
 				"-length", "7.5",
@@ -58,7 +58,7 @@ func TestMeshDockCLIAllStylesJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshdock" || doc.Style != st {
+			if !doc.OK || doc.Command != "gen" || doc.Style != st {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Vertices == 0 || doc.Triangles == 0 || doc.Materials < 2 {
@@ -92,7 +92,7 @@ func TestMeshDockCLITextAndToggles(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshdock",
+		"gen", "mesh", "dock",
 		"-o", outPath,
 		"-style", "pier",
 		"-bollards=false",
@@ -118,15 +118,15 @@ func TestMeshDockCLIErrors(t *testing.T) {
 		args []string
 		want int
 	}{
-		{"missing -o", []string{"meshdock"}, ExitUsage},
-		{"extra positional arg", []string{"meshdock", "-o", outPath, "extra.glb"}, ExitUsage},
-		{"length too small", []string{"meshdock", "-o", outPath, "-length", "0.2"}, ExitUsage},
-		{"width too small", []string{"meshdock", "-o", outPath, "-width", "0.1"}, ExitUsage},
-		{"deck-height too small", []string{"meshdock", "-o", outPath, "-deck-height", "0.1"}, ExitUsage},
-		{"bad style", []string{"meshdock", "-o", outPath, "-style", "unknown"}, ExitFailed},
-		{"bad wood color", []string{"meshdock", "-o", outPath, "-wood-color", "zzzz"}, ExitFailed},
-		{"bad piling color", []string{"meshdock", "-o", outPath, "-piling-color", "#12"}, ExitFailed},
-		{"bad accent color", []string{"meshdock", "-o", outPath, "-accent-color", "#XYZ123"}, ExitFailed},
+		{"missing -o", []string{"gen", "mesh", "dock"}, ExitUsage},
+		{"extra positional arg", []string{"gen", "mesh", "dock", "-o", outPath, "extra.glb"}, ExitUsage},
+		{"length too small", []string{"gen", "mesh", "dock", "-o", outPath, "-length", "0.2"}, ExitUsage},
+		{"width too small", []string{"gen", "mesh", "dock", "-o", outPath, "-width", "0.1"}, ExitUsage},
+		{"deck-height too small", []string{"gen", "mesh", "dock", "-o", outPath, "-deck-height", "0.1"}, ExitUsage},
+		{"bad style", []string{"gen", "mesh", "dock", "-o", outPath, "-style", "unknown"}, ExitFailed},
+		{"bad wood color", []string{"gen", "mesh", "dock", "-o", outPath, "-wood-color", "zzzz"}, ExitFailed},
+		{"bad piling color", []string{"gen", "mesh", "dock", "-o", outPath, "-piling-color", "#12"}, ExitFailed},
+		{"bad accent color", []string{"gen", "mesh", "dock", "-o", outPath, "-accent-color", "#XYZ123"}, ExitFailed},
 	}
 
 	for _, tc := range cases {

@@ -19,7 +19,7 @@ func TestTexVelvetCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texvelvet",
+		"gen", "tex", "velvet",
 		"-width", "96",
 		"-height", "96",
 		"-preset", "tufted",
@@ -44,7 +44,7 @@ func TestTexVelvetCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texvelvet" ||
+	if !doc.OK || doc.Command != "gen" ||
 		doc.Preset != "tufted" || doc.Mode != "albedo" ||
 		doc.Width != 96 || doc.Height != 96 || doc.TuftCount != 4 || doc.Seed != 7 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -69,7 +69,7 @@ func TestTexVelvetCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texvelvet",
+		"gen", "tex", "velvet",
 		"-width", "64",
 		"-height", "64",
 		"-preset", "curtain",
@@ -94,24 +94,24 @@ func TestTexVelvetCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texvelvet"},
-		{"texvelvet", "extra-arg", "-o", outPath},
-		{"texvelvet", "-preset", "unknown", "-o", outPath},
-		{"texvelvet", "-mode", "unknown", "-o", outPath},
-		{"texvelvet", "-width", "8", "-o", outPath},
-		{"texvelvet", "-width", "8192", "-o", outPath},
-		{"texvelvet", "-height", "-1", "-o", outPath},
-		{"texvelvet", "-height", "8192", "-o", outPath},
-		{"texvelvet", "-scale", "0.1", "-o", outPath},
-		{"texvelvet", "-scale", "32", "-o", outPath},
-		{"texvelvet", "-pile-strength", "-0.1", "-o", outPath},
-		{"texvelvet", "-pile-strength", "1.5", "-o", outPath},
-		{"texvelvet", "-sheen", "-0.1", "-o", outPath},
-		{"texvelvet", "-sheen", "1.5", "-o", outPath},
-		{"texvelvet", "-crush-amount", "-0.1", "-o", outPath},
-		{"texvelvet", "-crush-amount", "1.5", "-o", outPath},
-		{"texvelvet", "-tuft-count", "0", "-o", outPath},
-		{"texvelvet", "-tuft-count", "20", "-o", outPath},
+		{"gen", "tex", "velvet"},
+		{"gen", "tex", "velvet", "extra-arg", "-o", outPath},
+		{"gen", "tex", "velvet", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "velvet", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "velvet", "-width", "8", "-o", outPath},
+		{"gen", "tex", "velvet", "-width", "8192", "-o", outPath},
+		{"gen", "tex", "velvet", "-height", "-1", "-o", outPath},
+		{"gen", "tex", "velvet", "-height", "8192", "-o", outPath},
+		{"gen", "tex", "velvet", "-scale", "0.1", "-o", outPath},
+		{"gen", "tex", "velvet", "-scale", "32", "-o", outPath},
+		{"gen", "tex", "velvet", "-pile-strength", "-0.1", "-o", outPath},
+		{"gen", "tex", "velvet", "-pile-strength", "1.5", "-o", outPath},
+		{"gen", "tex", "velvet", "-sheen", "-0.1", "-o", outPath},
+		{"gen", "tex", "velvet", "-sheen", "1.5", "-o", outPath},
+		{"gen", "tex", "velvet", "-crush-amount", "-0.1", "-o", outPath},
+		{"gen", "tex", "velvet", "-crush-amount", "1.5", "-o", outPath},
+		{"gen", "tex", "velvet", "-tuft-count", "0", "-o", outPath},
+		{"gen", "tex", "velvet", "-tuft-count", "20", "-o", outPath},
 	}
 
 	for _, args := range cases {

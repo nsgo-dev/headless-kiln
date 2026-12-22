@@ -28,7 +28,7 @@ func TestMeshConveyorSortStylesAndValidity(t *testing.T) {
 			out := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshconveyorsort",
+				"gen", "mesh", "conveyorsort",
 				"-style", tc.name,
 				"-length", "3.8",
 				"-width", "0.9",
@@ -48,7 +48,7 @@ func TestMeshConveyorSortStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshconveyorsort" || doc.Output != out || doc.Style != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != out || doc.Style != tc.name {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.Material != mcnvsMatIndustrial || doc.Parcels != 4 || !doc.Lit || !doc.HasEmissive {
@@ -145,7 +145,7 @@ func TestMeshConveyorSortMaterialPresets(t *testing.T) {
 			out := filepath.Join(dir, preset+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshconveyorsort",
+				"gen", "mesh", "conveyorsort",
 				"-style", "diverter",
 				"-material", preset,
 				"-out", out,
@@ -219,7 +219,7 @@ func TestMeshConveyorSortDeterminism(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshconveyorsort",
+			"gen", "mesh", "conveyorsort",
 			"-style", "curve",
 			"-parcels", "3",
 			"-seed", pair.seed,
@@ -258,15 +258,15 @@ func TestMeshConveyorSortValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing out", []string{"meshconveyorsort"}},
-		{"bad style", []string{"meshconveyorsort", "-style", "spiral", "-out", out}},
-		{"bad material", []string{"meshconveyorsort", "-material", "wood", "-out", out}},
-		{"length too small", []string{"meshconveyorsort", "-length", "0.5", "-out", out}},
-		{"width too large", []string{"meshconveyorsort", "-width", "5.0", "-out", out}},
-		{"height too small", []string{"meshconveyorsort", "-height", "0.1", "-out", out}},
-		{"parcels negative", []string{"meshconveyorsort", "-parcels", "-1", "-out", out}},
-		{"parcels too many", []string{"meshconveyorsort", "-parcels", "6", "-out", out}},
-		{"extra positional", []string{"meshconveyorsort", "-out", out, "extra"}},
+		{"missing out", []string{"gen", "mesh", "conveyorsort"}},
+		{"bad style", []string{"gen", "mesh", "conveyorsort", "-style", "spiral", "-out", out}},
+		{"bad material", []string{"gen", "mesh", "conveyorsort", "-material", "wood", "-out", out}},
+		{"length too small", []string{"gen", "mesh", "conveyorsort", "-length", "0.5", "-out", out}},
+		{"width too large", []string{"gen", "mesh", "conveyorsort", "-width", "5.0", "-out", out}},
+		{"height too small", []string{"gen", "mesh", "conveyorsort", "-height", "0.1", "-out", out}},
+		{"parcels negative", []string{"gen", "mesh", "conveyorsort", "-parcels", "-1", "-out", out}},
+		{"parcels too many", []string{"gen", "mesh", "conveyorsort", "-parcels", "6", "-out", out}},
+		{"extra positional", []string{"gen", "mesh", "conveyorsort", "-out", out, "extra"}},
 	}
 
 	for _, tc := range cases {

@@ -23,7 +23,7 @@ func TestMeshStatueCLIAllStylesJSON(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshstatue",
+				"gen", "mesh", "statue",
 				"-style", style,
 				"-height", "3.0",
 				"-glow",
@@ -43,7 +43,7 @@ func TestMeshStatueCLIAllStylesJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshstatue" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected envelope: ok=%v cmd=%q", doc.OK, doc.Command)
 			}
 			if string(doc.Style) != style {
@@ -79,7 +79,7 @@ func TestMeshStatueCLITextAndNoPlinth(t *testing.T) {
 	outPath := filepath.Join(dir, "bust_noplinth.glb")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshstatue",
+		"gen", "mesh", "statue",
 		"-style", "bust",
 		"-plinth=false",
 		"-o", outPath,
@@ -104,13 +104,13 @@ func TestMeshStatueCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -o", []string{"meshstatue"}},
-		{"bad ext", []string{"meshstatue", "-o", filepath.Join(dir, "out.obj")}},
-		{"extra positional", []string{"meshstatue", "extra.glb", "-o", goodOut}},
-		{"bad style", []string{"meshstatue", "-style", "griffin", "-o", goodOut}},
-		{"bad height", []string{"meshstatue", "-height", "-2", "-o", goodOut}},
-		{"bad wear", []string{"meshstatue", "-wear", "2.5", "-o", goodOut}},
-		{"bad color", []string{"meshstatue", "-statue-color", "xyz", "-o", goodOut}},
+		{"missing -o", []string{"gen", "mesh", "statue"}},
+		{"bad ext", []string{"gen", "mesh", "statue", "-o", filepath.Join(dir, "out.obj")}},
+		{"extra positional", []string{"gen", "mesh", "statue", "extra.glb", "-o", goodOut}},
+		{"bad style", []string{"gen", "mesh", "statue", "-style", "griffin", "-o", goodOut}},
+		{"bad height", []string{"gen", "mesh", "statue", "-height", "-2", "-o", goodOut}},
+		{"bad wear", []string{"gen", "mesh", "statue", "-wear", "2.5", "-o", goodOut}},
+		{"bad color", []string{"gen", "mesh", "statue", "-statue-color", "xyz", "-o", goodOut}},
 	}
 
 	for _, tc := range cases {
@@ -125,7 +125,7 @@ func TestMeshStatueCLIUsageErrors(t *testing.T) {
 
 	// Verify -json failure envelope on usage error.
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"meshstatue", "-style", "invalid", "-o", goodOut, "-json"}, nil, &stdout, &stderr)
+	code := Run([]string{"gen", "mesh", "statue", "-style", "invalid", "-o", goodOut, "-json"}, nil, &stdout, &stderr)
 	if code != ExitUsage {
 		t.Fatalf("expected ExitUsage, got %d", code)
 	}
@@ -133,7 +133,7 @@ func TestMeshStatueCLIUsageErrors(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &env); err != nil {
 		t.Fatalf("expected JSON failure envelope: %v\n%s", err, stdout.String())
 	}
-	if env.OK || env.Command != "meshstatue" || env.Error == "" {
+	if env.OK || env.Command != "gen" || env.Error == "" {
 		t.Fatalf("unexpected failure envelope: %+v", env)
 	}
 }

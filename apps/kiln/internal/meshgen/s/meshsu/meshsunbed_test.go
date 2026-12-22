@@ -21,7 +21,7 @@ func TestMeshSunbedAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshsunbed",
+				"gen", "mesh", "sunbed",
 				"-style", style,
 				"-recline", "35",
 				"-towel=true",
@@ -37,7 +37,7 @@ func TestMeshSunbedAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshsunbed" || doc.Style != style || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Style != style || doc.Output != outPath {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 5 {
@@ -71,7 +71,7 @@ func TestMeshSunbedReclineTowelAndDimensions(t *testing.T) {
 	outPath := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshsunbed",
+		"gen", "mesh", "sunbed",
 		"-style", "teak",
 		"-width", "0.90",
 		"-depth", "2.20",
@@ -209,14 +209,14 @@ func TestMeshSunbedCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "sunbed.glb")
 
 	cases := [][]string{
-		{"meshsunbed"},
-		{"meshsunbed", "extra.glb", "-o", outPath},
-		{"meshsunbed", "-style", "hammock", "-o", outPath},
-		{"meshsunbed", "-width", "0", "-o", outPath},
-		{"meshsunbed", "-depth", "-2", "-o", outPath},
-		{"meshsunbed", "-height", "0", "-o", outPath},
-		{"meshsunbed", "-recline", "-5", "-o", outPath},
-		{"meshsunbed", "-recline", "80", "-o", outPath},
+		{"gen", "mesh", "sunbed"},
+		{"gen", "mesh", "sunbed", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "sunbed", "-style", "hammock", "-o", outPath},
+		{"gen", "mesh", "sunbed", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "sunbed", "-depth", "-2", "-o", outPath},
+		{"gen", "mesh", "sunbed", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "sunbed", "-recline", "-5", "-o", outPath},
+		{"gen", "mesh", "sunbed", "-recline", "80", "-o", outPath},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer

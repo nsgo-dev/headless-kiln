@@ -21,7 +21,7 @@ func TestMeshSawmillAllPresetsJSON(t *testing.T) {
 			outPath := filepath.Join(dir, preset+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshsawmill",
+				"gen", "mesh", "sawmill",
 				"-out", outPath,
 				"-preset", preset,
 				"-logs", "4",
@@ -38,7 +38,7 @@ func TestMeshSawmillAllPresetsJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshsawmill" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Preset != preset || doc.Finish != "frontier" || doc.Logs != 4 || !doc.Planks || doc.Seed != 11 {
@@ -80,7 +80,7 @@ func TestMeshSawmillFinishesAndFlags(t *testing.T) {
 		outPath := filepath.Join(dir, fin+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshsawmill",
+			"gen", "mesh", "sawmill",
 			"-out", outPath,
 			"-preset", "frontier",
 			"-finish", fin,
@@ -150,8 +150,8 @@ func TestMeshSawmillDeterminismAndValidity(t *testing.T) {
 	outA := filepath.Join(dir, "a.glb")
 	outB := filepath.Join(dir, "b.glb")
 
-	argsA := []string{"meshsawmill", "-out", outA, "-preset", "shed", "-finish", "industrial", "-logs", "5", "-planks=true", "-seed", "42", "-json"}
-	argsB := []string{"meshsawmill", "-out", outB, "-preset", "shed", "-finish", "industrial", "-logs", "5", "-planks=true", "-seed", "42", "-json"}
+	argsA := []string{"gen", "mesh", "sawmill", "-out", outA, "-preset", "shed", "-finish", "industrial", "-logs", "5", "-planks=true", "-seed", "42", "-json"}
+	argsB := []string{"gen", "mesh", "sawmill", "-out", outB, "-preset", "shed", "-finish", "industrial", "-logs", "5", "-planks=true", "-seed", "42", "-json"}
 
 	var outBufA, errBufA, outBufB, errBufB bytes.Buffer
 	if code := Run(argsA, nil, &outBufA, &errBufA); code != ExitOK {
@@ -220,14 +220,14 @@ func TestMeshSawmillUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"meshsawmill"}},
-		{"extra_arg", []string{"meshsawmill", "-out", outPath, "extra"}},
-		{"bad_preset", []string{"meshsawmill", "-out", outPath, "-preset", "chainsaw"}},
-		{"bad_finish", []string{"meshsawmill", "-out", outPath, "-finish", "chrome"}},
-		{"zero_scale", []string{"meshsawmill", "-out", outPath, "-scale", "0"}},
-		{"neg_scale", []string{"meshsawmill", "-out", outPath, "-scale", "-1"}},
-		{"logs_too_low", []string{"meshsawmill", "-out", outPath, "-logs", "0"}},
-		{"logs_too_high", []string{"meshsawmill", "-out", outPath, "-logs", "7"}},
+		{"missing_out", []string{"gen", "mesh", "sawmill"}},
+		{"extra_arg", []string{"gen", "mesh", "sawmill", "-out", outPath, "extra"}},
+		{"bad_preset", []string{"gen", "mesh", "sawmill", "-out", outPath, "-preset", "chainsaw"}},
+		{"bad_finish", []string{"gen", "mesh", "sawmill", "-out", outPath, "-finish", "chrome"}},
+		{"zero_scale", []string{"gen", "mesh", "sawmill", "-out", outPath, "-scale", "0"}},
+		{"neg_scale", []string{"gen", "mesh", "sawmill", "-out", outPath, "-scale", "-1"}},
+		{"logs_too_low", []string{"gen", "mesh", "sawmill", "-out", outPath, "-logs", "0"}},
+		{"logs_too_high", []string{"gen", "mesh", "sawmill", "-out", outPath, "-logs", "7"}},
 	}
 
 	for _, tc := range cases {

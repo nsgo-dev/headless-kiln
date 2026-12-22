@@ -18,7 +18,7 @@ func TestMeshTrashcanCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshtrashcan",
+		"gen", "mesh", "trashcan",
 		"-style", "dumpster",
 		"-height", "1.45",
 		"-open-angle", "45",
@@ -35,7 +35,7 @@ func TestMeshTrashcanCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshtrashcan" || doc.Output != outDumpster ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outDumpster ||
 		doc.Style != "dumpster" || doc.Submeshes != 3 || doc.Vertices <= 0 || doc.Triangles <= 0 ||
 		math.Abs(doc.Height-1.45) > 1e-6 || math.Abs(doc.OpenAngle-45) > 1e-6 || !doc.Lid || doc.Seed != 7 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -61,7 +61,7 @@ func TestMeshTrashcanCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshtrashcan",
+		"gen", "mesh", "trashcan",
 		"-style", "metal",
 		"-lid=false",
 		"-o", outMetal,
@@ -78,12 +78,12 @@ func TestMeshTrashcanCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshtrashcan"},
-		{"meshtrashcan", "extra.glb", "-o", outPath},
-		{"meshtrashcan", "-style", "unknown", "-o", outPath},
-		{"meshtrashcan", "-height", "-1", "-o", outPath},
-		{"meshtrashcan", "-open-angle", "-5", "-o", outPath},
-		{"meshtrashcan", "-open-angle", "130", "-o", outPath},
+		{"gen", "mesh", "trashcan"},
+		{"gen", "mesh", "trashcan", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "trashcan", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "trashcan", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "trashcan", "-open-angle", "-5", "-o", outPath},
+		{"gen", "mesh", "trashcan", "-open-angle", "130", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -95,13 +95,13 @@ func TestMeshTrashcanCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshtrashcan", "-body-color", "bad-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "trashcan", "-body-color", "bad-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad body-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"meshtrashcan", "-lid-color", "#12345", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "trashcan", "-lid-color", "#12345", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad lid-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

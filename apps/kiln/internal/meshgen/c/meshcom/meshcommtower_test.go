@@ -29,7 +29,7 @@ func TestMeshCommTowerAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, st.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshcommtower",
+				"gen", "mesh", "commtower",
 				"-o", outPath,
 				"-style", st.name,
 				"-seed", "42",
@@ -43,7 +43,7 @@ func TestMeshCommTowerAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshcommtower" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != st.name || !doc.HasEmissive {
@@ -119,7 +119,7 @@ func TestMeshCommTowerDeterminismAndDimensions(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshcommtower",
+			"gen", "mesh", "commtower",
 			"-o", out,
 			"-style", "subspace",
 			"-width", "7.2",
@@ -171,14 +171,14 @@ func TestMeshCommTowerErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing_o", []string{"meshcommtower"}, ExitUsage},
-		{"extra_arg", []string{"meshcommtower", "-o", outPath, "extra"}, ExitUsage},
-		{"bad_style", []string{"meshcommtower", "-o", outPath, "-style", "orbital"}, ExitUsage},
-		{"neg_width", []string{"meshcommtower", "-o", outPath, "-width", "-1"}, ExitUsage},
-		{"neg_depth", []string{"meshcommtower", "-o", outPath, "-depth", "-2"}, ExitUsage},
-		{"neg_height", []string{"meshcommtower", "-o", outPath, "-height", "-5"}, ExitUsage},
-		{"bad_dishes_high", []string{"meshcommtower", "-o", outPath, "-dishes", "9"}, ExitUsage},
-		{"bad_dishes_neg", []string{"meshcommtower", "-o", outPath, "-dishes", "-1"}, ExitUsage},
+		{"missing_o", []string{"gen", "mesh", "commtower"}, ExitUsage},
+		{"extra_arg", []string{"gen", "mesh", "commtower", "-o", outPath, "extra"}, ExitUsage},
+		{"bad_style", []string{"gen", "mesh", "commtower", "-o", outPath, "-style", "orbital"}, ExitUsage},
+		{"neg_width", []string{"gen", "mesh", "commtower", "-o", outPath, "-width", "-1"}, ExitUsage},
+		{"neg_depth", []string{"gen", "mesh", "commtower", "-o", outPath, "-depth", "-2"}, ExitUsage},
+		{"neg_height", []string{"gen", "mesh", "commtower", "-o", outPath, "-height", "-5"}, ExitUsage},
+		{"bad_dishes_high", []string{"gen", "mesh", "commtower", "-o", outPath, "-dishes", "9"}, ExitUsage},
+		{"bad_dishes_neg", []string{"gen", "mesh", "commtower", "-o", outPath, "-dishes", "-1"}, ExitUsage},
 	}
 
 	for _, tc := range cases {

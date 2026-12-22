@@ -19,7 +19,7 @@ func TestMeshPowerplantCLIOperations(t *testing.T) {
 	// JSON run for nuclear cooling-tower power station.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshpowerplant",
+		"gen", "mesh", "powerplant",
 		"-preset", "nuclear",
 		"-length", "90",
 		"-width", "60",
@@ -43,7 +43,7 @@ func TestMeshPowerplantCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshpowerplant" || doc.Output != outNuclear ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outNuclear ||
 		doc.Preset != "nuclear" || doc.Towers != 2 || doc.Stacks != 2 || doc.Segments != 24 ||
 		doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -69,7 +69,7 @@ func TestMeshPowerplantCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshpowerplant",
+		"gen", "mesh", "powerplant",
 		"-preset", "solar",
 		"-tower-height", "44",
 		"-o", outSolar,
@@ -86,18 +86,18 @@ func TestMeshPowerplantCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshpowerplant"},
-		{"meshpowerplant", "extra.glb", "-o", outPath},
-		{"meshpowerplant", "-preset", "hydro", "-o", outPath},
-		{"meshpowerplant", "-length", "0", "-o", outPath},
-		{"meshpowerplant", "-width", "-1", "-o", outPath},
-		{"meshpowerplant", "-tower-height", "0", "-o", outPath},
-		{"meshpowerplant", "-towers", "0", "-o", outPath},
-		{"meshpowerplant", "-towers", "5", "-o", outPath},
-		{"meshpowerplant", "-stacks", "0", "-o", outPath},
-		{"meshpowerplant", "-stacks", "5", "-o", outPath},
-		{"meshpowerplant", "-segments", "11", "-o", outPath},
-		{"meshpowerplant", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "powerplant"},
+		{"gen", "mesh", "powerplant", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "powerplant", "-preset", "hydro", "-o", outPath},
+		{"gen", "mesh", "powerplant", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "powerplant", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "powerplant", "-tower-height", "0", "-o", outPath},
+		{"gen", "mesh", "powerplant", "-towers", "0", "-o", outPath},
+		{"gen", "mesh", "powerplant", "-towers", "5", "-o", outPath},
+		{"gen", "mesh", "powerplant", "-stacks", "0", "-o", outPath},
+		{"gen", "mesh", "powerplant", "-stacks", "5", "-o", outPath},
+		{"gen", "mesh", "powerplant", "-segments", "11", "-o", outPath},
+		{"gen", "mesh", "powerplant", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -109,7 +109,7 @@ func TestMeshPowerplantCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshpowerplant", "-glow-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "powerplant", "-glow-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad glow-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

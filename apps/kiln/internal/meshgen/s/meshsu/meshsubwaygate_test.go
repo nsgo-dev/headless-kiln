@@ -63,7 +63,7 @@ func TestMeshSubwayGateStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshsubwaygate",
+				"gen", "mesh", "subwaygate",
 				"-style", tc.name,
 				"-lanes", "2",
 				"-seed", "42",
@@ -77,7 +77,7 @@ func TestMeshSubwayGateStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshsubwaygate" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Lanes != 2 || !doc.Lit ||
 				doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < tc.minMaterials {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
@@ -125,7 +125,7 @@ func TestMeshSubwayGateFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshsubwaygate",
+			"gen", "mesh", "subwaygate",
 			"-style", "cyber",
 			"-lanes", "3",
 			"-open", "0.6",
@@ -207,16 +207,16 @@ func TestMeshSubwayGateUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{name: "missing_o", args: []string{"meshsubwaygate"}},
-		{name: "positional_arg", args: []string{"meshsubwaygate", "-o", validOut, "extra"}},
-		{name: "bad_style", args: []string{"meshsubwaygate", "-o", validOut, "-style", "medieval"}},
-		{name: "lanes_zero", args: []string{"meshsubwaygate", "-o", validOut, "-lanes", "0"}},
-		{name: "lanes_too_many", args: []string{"meshsubwaygate", "-o", validOut, "-lanes", "9"}},
-		{name: "open_negative", args: []string{"meshsubwaygate", "-o", validOut, "-open", "-0.1"}},
-		{name: "open_gt_one", args: []string{"meshsubwaygate", "-o", validOut, "-open", "1.2"}},
-		{name: "neg_width", args: []string{"meshsubwaygate", "-o", validOut, "-width", "-1"}},
-		{name: "neg_depth", args: []string{"meshsubwaygate", "-o", validOut, "-depth", "-1"}},
-		{name: "neg_height", args: []string{"meshsubwaygate", "-o", validOut, "-height", "-1"}},
+		{name: "missing_o", args: []string{"gen", "mesh", "subwaygate"}},
+		{name: "positional_arg", args: []string{"gen", "mesh", "subwaygate", "-o", validOut, "extra"}},
+		{name: "bad_style", args: []string{"gen", "mesh", "subwaygate", "-o", validOut, "-style", "medieval"}},
+		{name: "lanes_zero", args: []string{"gen", "mesh", "subwaygate", "-o", validOut, "-lanes", "0"}},
+		{name: "lanes_too_many", args: []string{"gen", "mesh", "subwaygate", "-o", validOut, "-lanes", "9"}},
+		{name: "open_negative", args: []string{"gen", "mesh", "subwaygate", "-o", validOut, "-open", "-0.1"}},
+		{name: "open_gt_one", args: []string{"gen", "mesh", "subwaygate", "-o", validOut, "-open", "1.2"}},
+		{name: "neg_width", args: []string{"gen", "mesh", "subwaygate", "-o", validOut, "-width", "-1"}},
+		{name: "neg_depth", args: []string{"gen", "mesh", "subwaygate", "-o", validOut, "-depth", "-1"}},
+		{name: "neg_height", args: []string{"gen", "mesh", "subwaygate", "-o", validOut, "-height", "-1"}},
 	}
 
 	for _, tc := range cases {

@@ -77,7 +77,7 @@ func TestMeshPierGateAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshpiergate",
+				"gen", "mesh", "piergate",
 				"-style", style,
 				"-seed", "7",
 				"-json",
@@ -91,7 +91,7 @@ func TestMeshPierGateAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshpiergate" || doc.Output != outPath || doc.Submeshes != 7 {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Submeshes != 7 {
 				t.Fatalf("unexpected CLI JSON result: %+v", doc)
 			}
 
@@ -119,10 +119,10 @@ func TestMeshPierGateOpenStateAndDeterminism(t *testing.T) {
 		openPath := filepath.Join(dir, style+"_open.glb")
 		var outC, errC, outO, errO bytes.Buffer
 
-		if code := Run([]string{"meshpiergate", "-style", style, "-open", "0", "-o", closedPath}, nil, &outC, &errC); code != ExitOK {
+		if code := Run([]string{"gen", "mesh", "piergate", "-style", style, "-open", "0", "-o", closedPath}, nil, &outC, &errC); code != ExitOK {
 			t.Fatalf("%s closed failed: %d stderr=%s", style, code, errC.String())
 		}
-		if code := Run([]string{"meshpiergate", "-style", style, "-open", "1", "-o", openPath}, nil, &outO, &errO); code != ExitOK {
+		if code := Run([]string{"gen", "mesh", "piergate", "-style", style, "-open", "1", "-o", openPath}, nil, &outO, &errO); code != ExitOK {
 			t.Fatalf("%s open failed: %d stderr=%s", style, code, errO.String())
 		}
 		rawC, err := os.ReadFile(closedPath)
@@ -142,7 +142,7 @@ func TestMeshPierGateOpenStateAndDeterminism(t *testing.T) {
 	outA := filepath.Join(dir, "det_a.glb")
 	outB := filepath.Join(dir, "det_b.glb")
 	args := []string{
-		"meshpiergate",
+		"gen", "mesh", "piergate",
 		"-style", "boardwalk",
 		"-width", "8.2",
 		"-depth", "3.0",
@@ -185,15 +185,15 @@ func TestMeshPierGateUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing-o", []string{"meshpiergate"}},
-		{"bad-ext", []string{"meshpiergate", "-o", filepath.Join(dir, "out.obj")}},
-		{"bad-style", []string{"meshpiergate", "-style", "unknown", "-o", validOut}},
-		{"neg-width", []string{"meshpiergate", "-width", "-1", "-o", validOut}},
-		{"neg-depth", []string{"meshpiergate", "-depth", "-0.5", "-o", validOut}},
-		{"neg-height", []string{"meshpiergate", "-height", "-2", "-o", validOut}},
-		{"open-too-low", []string{"meshpiergate", "-open", "-0.1", "-o", validOut}},
-		{"open-too-high", []string{"meshpiergate", "-open", "1.2", "-o", validOut}},
-		{"extra-positional", []string{"meshpiergate", "-o", validOut, "extra"}},
+		{"missing-o", []string{"gen", "mesh", "piergate"}},
+		{"bad-ext", []string{"gen", "mesh", "piergate", "-o", filepath.Join(dir, "out.obj")}},
+		{"bad-style", []string{"gen", "mesh", "piergate", "-style", "unknown", "-o", validOut}},
+		{"neg-width", []string{"gen", "mesh", "piergate", "-width", "-1", "-o", validOut}},
+		{"neg-depth", []string{"gen", "mesh", "piergate", "-depth", "-0.5", "-o", validOut}},
+		{"neg-height", []string{"gen", "mesh", "piergate", "-height", "-2", "-o", validOut}},
+		{"open-too-low", []string{"gen", "mesh", "piergate", "-open", "-0.1", "-o", validOut}},
+		{"open-too-high", []string{"gen", "mesh", "piergate", "-open", "1.2", "-o", validOut}},
+		{"extra-positional", []string{"gen", "mesh", "piergate", "-o", validOut, "extra"}},
 	}
 
 	for _, tc := range cases {

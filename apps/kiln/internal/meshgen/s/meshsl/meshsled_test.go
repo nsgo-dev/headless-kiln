@@ -19,7 +19,7 @@ func TestMeshSledCLIOperations(t *testing.T) {
 	// JSON run for classic Flexible-Flyer wooden sled.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshsled",
+		"gen", "mesh", "sled",
 		"-preset", "flyer",
 		"-length", "1.40",
 		"-width", "0.56",
@@ -43,7 +43,7 @@ func TestMeshSledCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshsled" || doc.Output != outFlyer ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outFlyer ||
 		doc.Preset != "flyer" || doc.Slats != 6 || !doc.Cargo || doc.Segments != 18 ||
 		doc.Submeshes != 4 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -69,7 +69,7 @@ func TestMeshSledCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshsled",
+		"gen", "mesh", "sled",
 		"-preset", "pulk",
 		"-cargo=false",
 		"-o", outPulk,
@@ -86,17 +86,17 @@ func TestMeshSledCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshsled"},
-		{"meshsled", "extra.glb", "-o", outPath},
-		{"meshsled", "-preset", "unknown", "-o", outPath},
-		{"meshsled", "-length", "0", "-o", outPath},
-		{"meshsled", "-width", "-0.5", "-o", outPath},
-		{"meshsled", "-height", "0", "-o", outPath},
-		{"meshsled", "-slats", "2", "-o", outPath},
-		{"meshsled", "-slats", "13", "-o", outPath},
-		{"meshsled", "-curl-radius", "-0.1", "-o", outPath},
-		{"meshsled", "-segments", "5", "-o", outPath},
-		{"meshsled", "-segments", "49", "-o", outPath},
+		{"gen", "mesh", "sled"},
+		{"gen", "mesh", "sled", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "sled", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "sled", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "sled", "-width", "-0.5", "-o", outPath},
+		{"gen", "mesh", "sled", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "sled", "-slats", "2", "-o", outPath},
+		{"gen", "mesh", "sled", "-slats", "13", "-o", outPath},
+		{"gen", "mesh", "sled", "-curl-radius", "-0.1", "-o", outPath},
+		{"gen", "mesh", "sled", "-segments", "5", "-o", outPath},
+		{"gen", "mesh", "sled", "-segments", "49", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -108,7 +108,7 @@ func TestMeshSledCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshsled", "-wood-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "sled", "-wood-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad wood-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

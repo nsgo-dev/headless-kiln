@@ -28,7 +28,7 @@ func TestMeshHologramAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshhologram",
+				"gen", "mesh", "hologram",
 				"-style", tc.name,
 				"-json",
 				"-o", outPath,
@@ -40,7 +40,7 @@ func TestMeshHologramAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshhologram" || doc.Output != outPath || doc.Style != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Style != tc.name {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if !doc.Active || !doc.HasEmissive {
@@ -200,7 +200,7 @@ func TestMeshHologramFlagsAndDeterminism(t *testing.T) {
 	dir := t.TempDir()
 	outA := filepath.Join(dir, "a.glb")
 	outB := filepath.Join(dir, "b.glb")
-	argsBase := []string{"meshhologram", "-style", "starmap", "-color", "amber", "-rings", "4", "-segments", "24", "-seed", "42"}
+	argsBase := []string{"gen", "mesh", "hologram", "-style", "starmap", "-color", "amber", "-rings", "4", "-segments", "24", "-seed", "42"}
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		args := append(append([]string{}, argsBase...), "-o", out)
@@ -227,7 +227,7 @@ func TestMeshHologramCLIPlainAndErrors(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshhologram",
+		"gen", "mesh", "hologram",
 		"-style", "kiosk",
 		"-color", "magenta",
 		"-width", "2.0",
@@ -243,17 +243,17 @@ func TestMeshHologramCLIPlainAndErrors(t *testing.T) {
 	}
 
 	cases := [][]string{
-		{"meshhologram"},
-		{"meshhologram", "extra.glb", "-o", outPath},
-		{"meshhologram", "-style", "unknown", "-o", outPath},
-		{"meshhologram", "-width", "0", "-o", outPath},
-		{"meshhologram", "-depth", "-1", "-o", outPath},
-		{"meshhologram", "-height", "0", "-o", outPath},
-		{"meshhologram", "-color", "ultraviolet", "-o", outPath},
-		{"meshhologram", "-rings", "0", "-o", outPath},
-		{"meshhologram", "-rings", "7", "-o", outPath},
-		{"meshhologram", "-segments", "11", "-o", outPath},
-		{"meshhologram", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "hologram"},
+		{"gen", "mesh", "hologram", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "hologram", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "hologram", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "hologram", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "hologram", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "hologram", "-color", "ultraviolet", "-o", outPath},
+		{"gen", "mesh", "hologram", "-rings", "0", "-o", outPath},
+		{"gen", "mesh", "hologram", "-rings", "7", "-o", outPath},
+		{"gen", "mesh", "hologram", "-segments", "11", "-o", outPath},
+		{"gen", "mesh", "hologram", "-segments", "65", "-o", outPath},
 	}
 	for _, args := range cases {
 		stdout.Reset()

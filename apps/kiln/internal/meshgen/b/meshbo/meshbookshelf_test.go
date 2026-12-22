@@ -20,7 +20,7 @@ func TestMeshBookshelfCLIOperations(t *testing.T) {
 	// JSON library run with custom dimensions, colors, fill, and seed.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshbookshelf",
+		"gen", "mesh", "bookshelf",
 		"-style", "library",
 		"-width", "1.4",
 		"-depth", "0.4",
@@ -41,7 +41,7 @@ func TestMeshBookshelfCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshbookshelf" || doc.Output != outLibrary ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outLibrary ||
 		doc.Style != "library" || doc.Shelves != 6 || doc.Books <= 0 ||
 		doc.Materials < 4 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -63,7 +63,7 @@ func TestMeshBookshelfCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshbookshelf",
+		"gen", "mesh", "bookshelf",
 		"-style", "library",
 		"-width", "1.4",
 		"-depth", "0.4",
@@ -87,7 +87,7 @@ func TestMeshBookshelfCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshbookshelf",
+		"gen", "mesh", "bookshelf",
 		"-style", "modern",
 		"-shelves", "4",
 		"-o", outModern,
@@ -108,13 +108,13 @@ func TestMeshBookshelfCLIValidation(t *testing.T) {
 		args []string
 		want int
 	}{
-		{"missing output", []string{"meshbookshelf"}, ExitUsage},
-		{"unexpected positional", []string{"meshbookshelf", "-o", out, "extra.glb"}, ExitUsage},
-		{"bad style", []string{"meshbookshelf", "-style", "rococo", "-o", out}, ExitUsage},
-		{"shelves out of range", []string{"meshbookshelf", "-shelves", "10", "-o", out}, ExitUsage},
-		{"fill out of range", []string{"meshbookshelf", "-fill", "1.5", "-o", out}, ExitUsage},
-		{"bad width", []string{"meshbookshelf", "-width", "0", "-o", out}, ExitUsage},
-		{"bad hex color", []string{"meshbookshelf", "-wood-color", "nothex", "-o", out}, ExitFailed},
+		{"missing output", []string{"gen", "mesh", "bookshelf"}, ExitUsage},
+		{"unexpected positional", []string{"gen", "mesh", "bookshelf", "-o", out, "extra.glb"}, ExitUsage},
+		{"bad style", []string{"gen", "mesh", "bookshelf", "-style", "rococo", "-o", out}, ExitUsage},
+		{"shelves out of range", []string{"gen", "mesh", "bookshelf", "-shelves", "10", "-o", out}, ExitUsage},
+		{"fill out of range", []string{"gen", "mesh", "bookshelf", "-fill", "1.5", "-o", out}, ExitUsage},
+		{"bad width", []string{"gen", "mesh", "bookshelf", "-width", "0", "-o", out}, ExitUsage},
+		{"bad hex color", []string{"gen", "mesh", "bookshelf", "-wood-color", "nothex", "-o", out}, ExitFailed},
 	}
 
 	for _, tc := range cases {

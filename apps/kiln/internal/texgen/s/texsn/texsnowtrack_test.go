@@ -20,7 +20,7 @@ func TestTexSnowTrackCLIJSONAndAllStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "snow_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texsnowtrack",
+				"gen", "tex", "snowtrack",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -58,7 +58,7 @@ func TestTexSnowTrackCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texsnowtrack" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Style != style || doc.Size != 64 || doc.Repeat != 2 || doc.Tint != "fresh" || doc.Seed != 101 {
@@ -213,7 +213,7 @@ func TestTexSnowTrackOutputPathModesAndTextOutput(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texsnowtrack",
+		"gen", "tex", "snowtrack",
 		"-out", outDir,
 		"-style", "corduroy",
 		"-size", "32",
@@ -238,7 +238,7 @@ func TestTexSnowTrackOutputPathModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texsnowtrack",
+		"gen", "tex", "snowtrack",
 		"-out", pngPath,
 		"-style", "trail",
 		"-size", "32",
@@ -264,16 +264,16 @@ func TestTexSnowTrackCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"texsnowtrack", "-json"}, ExitUsage},
-		{"positional-arg", []string{"texsnowtrack", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"texsnowtrack", "-out", out, "-style", "sand", "-json"}, ExitUsage},
-		{"bad-tint", []string{"texsnowtrack", "-out", out, "-tint", "neon", "-json"}, ExitUsage},
-		{"small-size", []string{"texsnowtrack", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"texsnowtrack", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"small-repeat", []string{"texsnowtrack", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"texsnowtrack", "-out", out, "-repeat", "64", "-json"}, ExitUsage},
-		{"negative-wear", []string{"texsnowtrack", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"texsnowtrack", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "snowtrack", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "snowtrack", "-out", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "snowtrack", "-out", out, "-style", "sand", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "snowtrack", "-out", out, "-tint", "neon", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "snowtrack", "-out", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "snowtrack", "-out", out, "-size", "8192", "-json"}, ExitUsage},
+		{"small-repeat", []string{"gen", "tex", "snowtrack", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "snowtrack", "-out", out, "-repeat", "64", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "snowtrack", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "snowtrack", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -291,7 +291,7 @@ func TestTexSnowTrackCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texsnowtrack" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

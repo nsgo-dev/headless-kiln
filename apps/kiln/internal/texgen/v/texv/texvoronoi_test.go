@@ -15,7 +15,7 @@ func TestTexVoronoiCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texvoronoi",
+		"gen", "tex", "voronoi",
 		"-feature", "distance-to-edge",
 		"-metric", "minkowski",
 		"-exponent", "1.5",
@@ -38,7 +38,7 @@ func TestTexVoronoiCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texvoronoi" || doc.Feature != "distance-to-edge" || doc.Metric != "minkowski" ||
+	if !doc.OK || doc.Command != "gen" || doc.Feature != "distance-to-edge" || doc.Metric != "minkowski" ||
 		doc.Width != 96 || doc.Height != 64 || doc.Scale != 6 || !doc.Invert {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -55,7 +55,7 @@ func TestTexVoronoiCLIOperations(t *testing.T) {
 	crackleOut := filepath.Join(dir, "crackle.png")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"texvoronoi", "-feature", "crackle", "-size", "64", "-o", crackleOut}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "tex", "voronoi", "-feature", "crackle", "-size", "64", "-o", crackleOut}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texvoronoi text mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), crackleOut) || !strings.Contains(stdout.String(), "feature=crackle") {
@@ -72,21 +72,21 @@ func TestTexVoronoiCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texvoronoi"},
-		{"texvoronoi", "extra-arg", "-o", outPath},
-		{"texvoronoi", "-feature", "unknown", "-o", outPath},
-		{"texvoronoi", "-metric", "hamming", "-o", outPath},
-		{"texvoronoi", "-size", "8", "-o", outPath},
-		{"texvoronoi", "-width", "0", "-o", outPath},
-		{"texvoronoi", "-height", "4097", "-o", outPath},
-		{"texvoronoi", "-scale", "0", "-o", outPath},
-		{"texvoronoi", "-scale", "256", "-o", outPath},
-		{"texvoronoi", "-randomness", "-0.1", "-o", outPath},
-		{"texvoronoi", "-randomness", "1.5", "-o", outPath},
-		{"texvoronoi", "-smoothness", "-0.1", "-o", outPath},
-		{"texvoronoi", "-smoothness", "1.2", "-o", outPath},
-		{"texvoronoi", "-exponent", "0.1", "-o", outPath},
-		{"texvoronoi", "-exponent", "32", "-o", outPath},
+		{"gen", "tex", "voronoi"},
+		{"gen", "tex", "voronoi", "extra-arg", "-o", outPath},
+		{"gen", "tex", "voronoi", "-feature", "unknown", "-o", outPath},
+		{"gen", "tex", "voronoi", "-metric", "hamming", "-o", outPath},
+		{"gen", "tex", "voronoi", "-size", "8", "-o", outPath},
+		{"gen", "tex", "voronoi", "-width", "0", "-o", outPath},
+		{"gen", "tex", "voronoi", "-height", "4097", "-o", outPath},
+		{"gen", "tex", "voronoi", "-scale", "0", "-o", outPath},
+		{"gen", "tex", "voronoi", "-scale", "256", "-o", outPath},
+		{"gen", "tex", "voronoi", "-randomness", "-0.1", "-o", outPath},
+		{"gen", "tex", "voronoi", "-randomness", "1.5", "-o", outPath},
+		{"gen", "tex", "voronoi", "-smoothness", "-0.1", "-o", outPath},
+		{"gen", "tex", "voronoi", "-smoothness", "1.2", "-o", outPath},
+		{"gen", "tex", "voronoi", "-exponent", "0.1", "-o", outPath},
+		{"gen", "tex", "voronoi", "-exponent", "32", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -103,7 +103,7 @@ func TestTexVoronoiCLIOctavesAndNormalize(t *testing.T) {
 		t.Helper()
 		out := filepath.Join(dir, name)
 		var stdout, stderr bytes.Buffer
-		if code := Run(append([]string{"texvoronoi", "-size", "32", "-scale", "4", "-o", out, "-json"}, args...), nil, &stdout, &stderr); code != ExitOK {
+		if code := Run(append([]string{"gen", "tex", "voronoi", "-size", "32", "-scale", "4", "-o", out, "-json"}, args...), nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("texvoronoi %v: exit %d, stderr=%s", args, code, stderr.String())
 		}
 		var doc tvorResult
@@ -140,7 +140,7 @@ func TestTexVoronoiCLIOctavesAndNormalize(t *testing.T) {
 
 	for _, args := range [][]string{{"-octaves", "0"}, {"-octaves", "7"}, {"-size", "4097"}} {
 		var stdout, stderr bytes.Buffer
-		if code := Run(append([]string{"texvoronoi", "-o", filepath.Join(dir, "x.png")}, args...), nil, &stdout, &stderr); code != ExitUsage {
+		if code := Run(append([]string{"gen", "tex", "voronoi", "-o", filepath.Join(dir, "x.png")}, args...), nil, &stdout, &stderr); code != ExitUsage {
 			t.Fatalf("texvoronoi %v: exit %d, want ExitUsage", args, code)
 		}
 	}

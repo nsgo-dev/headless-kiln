@@ -32,7 +32,7 @@ func TestMeshWeightBenchAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshweightbench",
+				"gen", "mesh", "weightbench",
 				"-style", tc.name,
 				"-plates", "3",
 				"-seed", "42",
@@ -47,7 +47,7 @@ func TestMeshWeightBenchAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshweightbench" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Plates != 3 || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -250,37 +250,37 @@ func TestMeshWeightBenchCLIValidationErrors(t *testing.T) {
 	}{
 		{
 			name: "missing_output",
-			args: []string{"meshweightbench"},
+			args: []string{"gen", "mesh", "weightbench"},
 			want: "-o",
 		},
 		{
 			name: "invalid_style",
-			args: []string{"meshweightbench", "-o", outPath, "-style", "smith"},
+			args: []string{"gen", "mesh", "weightbench", "-o", outPath, "-style", "smith"},
 			want: "-style",
 		},
 		{
 			name: "plates_negative",
-			args: []string{"meshweightbench", "-o", outPath, "-plates", "-1"},
+			args: []string{"gen", "mesh", "weightbench", "-o", outPath, "-plates", "-1"},
 			want: "-plates",
 		},
 		{
 			name: "plates_too_many",
-			args: []string{"meshweightbench", "-o", outPath, "-plates", "6"},
+			args: []string{"gen", "mesh", "weightbench", "-o", outPath, "-plates", "6"},
 			want: "-plates",
 		},
 		{
 			name: "incline_out_of_range",
-			args: []string{"meshweightbench", "-o", outPath, "-incline", "80"},
+			args: []string{"gen", "mesh", "weightbench", "-o", outPath, "-incline", "80"},
 			want: "-incline",
 		},
 		{
 			name: "negative_width",
-			args: []string{"meshweightbench", "-o", outPath, "-width", "-0.5"},
+			args: []string{"gen", "mesh", "weightbench", "-o", outPath, "-width", "-0.5"},
 			want: "-width",
 		},
 		{
 			name: "extra_positional",
-			args: []string{"meshweightbench", "-o", outPath, "extra"},
+			args: []string{"gen", "mesh", "weightbench", "-o", outPath, "extra"},
 			want: "positional",
 		},
 	}

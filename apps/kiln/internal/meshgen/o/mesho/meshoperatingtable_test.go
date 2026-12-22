@@ -145,7 +145,7 @@ func TestMeshOperatingTableDeterminismAndCLI(t *testing.T) {
 	runJSON := func(out string) moptTblResult {
 		var stdout, stderr bytes.Buffer
 		args := []string{
-			"meshoperatingtable",
+			"gen", "mesh", "operatingtable",
 			"-preset", "modern",
 			"-finish", "steel",
 			"-scale", "1.1",
@@ -169,7 +169,7 @@ func TestMeshOperatingTableDeterminismAndCLI(t *testing.T) {
 	doc1 := runJSON(out1)
 	doc2 := runJSON(out2)
 
-	if !doc1.OK || doc1.Command != "meshoperatingtable" || doc1.Output != out1 ||
+	if !doc1.OK || doc1.Command != "gen" || doc1.Output != out1 ||
 		doc1.Preset != "modern" || doc1.Finish != "steel" || doc1.Vertices <= 0 || doc1.Triangles <= 0 {
 		t.Fatalf("unexpected doc1: %+v", doc1)
 	}
@@ -201,7 +201,7 @@ func TestMeshOperatingTableDeterminismAndCLI(t *testing.T) {
 	outAb := filepath.Join(dir, "abandoned.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshoperatingtable",
+		"gen", "mesh", "operatingtable",
 		"-preset", "abandoned",
 		"-lit=false",
 		"-out", outAb,
@@ -218,12 +218,12 @@ func TestMeshOperatingTableCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshoperatingtable"},
-		{"meshoperatingtable", "extra.glb", "-out", outPath},
-		{"meshoperatingtable", "-preset", "unknown", "-out", outPath},
-		{"meshoperatingtable", "-scale", "0", "-out", outPath},
-		{"meshoperatingtable", "-scale", "-1.5", "-out", outPath},
-		{"meshoperatingtable", "-finish", "gold", "-out", outPath},
+		{"gen", "mesh", "operatingtable"},
+		{"gen", "mesh", "operatingtable", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "operatingtable", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "operatingtable", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "operatingtable", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "operatingtable", "-finish", "gold", "-out", outPath},
 	}
 
 	for _, args := range cases {

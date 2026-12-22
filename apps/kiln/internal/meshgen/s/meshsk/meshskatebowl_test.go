@@ -86,7 +86,7 @@ func TestMeshSkateBowlStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshskatebowl",
+				"gen", "mesh", "skatebowl",
 				"-style", style,
 				"-seed", "7",
 				"-json",
@@ -99,7 +99,7 @@ func TestMeshSkateBowlStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json (%s): %v\n%s", style, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshskatebowl" || doc.Output != outPath || doc.Style != style ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Style != style ||
 				doc.Vertices != rep.Vertices || doc.Triangles != rep.Triangles || doc.Submeshes != rep.Submeshes {
 				t.Fatalf("unexpected json doc for %s: %+v", style, doc)
 			}
@@ -173,7 +173,7 @@ func TestMeshSkateBowlDeterminismAndPlainOutput(t *testing.T) {
 	outB := filepath.Join(dir, "bowl_b.glb")
 
 	argsA := []string{
-		"meshskatebowl",
+		"gen", "mesh", "skatebowl",
 		"-style", "concrete",
 		"-width", "7.2",
 		"-depth", "9.6",
@@ -184,7 +184,7 @@ func TestMeshSkateBowlDeterminismAndPlainOutput(t *testing.T) {
 		"-o", outA,
 	}
 	argsB := []string{
-		"meshskatebowl",
+		"gen", "mesh", "skatebowl",
 		"-style", "concrete",
 		"-width", "7.2",
 		"-depth", "9.6",
@@ -218,7 +218,7 @@ func TestMeshSkateBowlDeterminismAndPlainOutput(t *testing.T) {
 	outPlain := filepath.Join(dir, "funbox_plain.glb")
 	var stdoutP, stderrP bytes.Buffer
 	if code := Run([]string{
-		"meshskatebowl",
+		"gen", "mesh", "skatebowl",
 		"-style", "funbox",
 		"-board=false",
 		"-o", outPlain,
@@ -235,15 +235,15 @@ func TestMeshSkateBowlUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshskatebowl"},
-		{"meshskatebowl", "extra.glb", "-o", outPath},
-		{"meshskatebowl", "-style", "unknown", "-o", outPath},
-		{"meshskatebowl", "-width", "1.0", "-o", outPath},
-		{"meshskatebowl", "-width", "30.0", "-o", outPath},
-		{"meshskatebowl", "-depth", "2.0", "-o", outPath},
-		{"meshskatebowl", "-depth", "40.0", "-o", outPath},
-		{"meshskatebowl", "-height", "0.2", "-o", outPath},
-		{"meshskatebowl", "-height", "8.0", "-o", outPath},
+		{"gen", "mesh", "skatebowl"},
+		{"gen", "mesh", "skatebowl", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "skatebowl", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "skatebowl", "-width", "1.0", "-o", outPath},
+		{"gen", "mesh", "skatebowl", "-width", "30.0", "-o", outPath},
+		{"gen", "mesh", "skatebowl", "-depth", "2.0", "-o", outPath},
+		{"gen", "mesh", "skatebowl", "-depth", "40.0", "-o", outPath},
+		{"gen", "mesh", "skatebowl", "-height", "0.2", "-o", outPath},
+		{"gen", "mesh", "skatebowl", "-height", "8.0", "-o", outPath},
 	}
 
 	for _, args := range cases {

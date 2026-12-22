@@ -18,7 +18,7 @@ func TestMeshPagodaCLIOperations(t *testing.T) {
 	// JSON Japanese pagoda with custom tiers, dimensions, and colors.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshpagoda",
+		"gen", "mesh", "pagoda",
 		"-style", "japanese",
 		"-tiers", "5",
 		"-width", "6.4",
@@ -37,7 +37,7 @@ func TestMeshPagodaCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshpagoda" || doc.Output != outJP ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outJP ||
 		doc.Style != "japanese" || doc.Tiers != 5 || !doc.Lit || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -59,7 +59,7 @@ func TestMeshPagodaCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshpagoda",
+		"gen", "mesh", "pagoda",
 		"-style", "stone",
 		"-lit=false",
 		"-o", outStone,
@@ -86,7 +86,7 @@ func TestMeshPagodaCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshpagoda",
+			"gen", "mesh", "pagoda",
 			"-style", tc.style,
 			"-json",
 			"-o", out,
@@ -111,15 +111,15 @@ func TestMeshPagodaCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -o", []string{"meshpagoda"}},
-		{"extra positional arg", []string{"meshpagoda", "-o", out, "extra"}},
-		{"bad style", []string{"meshpagoda", "-style", "gothic", "-o", out}},
-		{"tiers too low", []string{"meshpagoda", "-tiers", "1", "-o", out}},
-		{"tiers zero explicit", []string{"meshpagoda", "-tiers", "0", "-o", out}},
-		{"tiers too high", []string{"meshpagoda", "-tiers", "9", "-o", out}},
-		{"width too small", []string{"meshpagoda", "-width", "0.1", "-o", out}},
-		{"height too large", []string{"meshpagoda", "-height", "120", "-o", out}},
-		{"bad wall color", []string{"meshpagoda", "-wall-color", "nothex", "-o", out}},
+		{"missing -o", []string{"gen", "mesh", "pagoda"}},
+		{"extra positional arg", []string{"gen", "mesh", "pagoda", "-o", out, "extra"}},
+		{"bad style", []string{"gen", "mesh", "pagoda", "-style", "gothic", "-o", out}},
+		{"tiers too low", []string{"gen", "mesh", "pagoda", "-tiers", "1", "-o", out}},
+		{"tiers zero explicit", []string{"gen", "mesh", "pagoda", "-tiers", "0", "-o", out}},
+		{"tiers too high", []string{"gen", "mesh", "pagoda", "-tiers", "9", "-o", out}},
+		{"width too small", []string{"gen", "mesh", "pagoda", "-width", "0.1", "-o", out}},
+		{"height too large", []string{"gen", "mesh", "pagoda", "-height", "120", "-o", out}},
+		{"bad wall color", []string{"gen", "mesh", "pagoda", "-wall-color", "nothex", "-o", out}},
 	}
 
 	for _, tc := range cases {

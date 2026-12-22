@@ -30,7 +30,7 @@ func TestMeshCrabTrapAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshcrabtrap",
+				"gen", "mesh", "crabtrap",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -44,7 +44,7 @@ func TestMeshCrabTrapAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshcrabtrap" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Buoy || !doc.Rope || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -134,7 +134,7 @@ func TestMeshCrabTrapDeterministicOutput(t *testing.T) {
 
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
-		code := Run([]string{"meshcrabtrap", "-style", "lobster", "-seed", "77", "-o", out}, nil, &stdout, &stderr)
+		code := Run([]string{"gen", "mesh", "crabtrap", "-style", "lobster", "-seed", "77", "-o", out}, nil, &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("meshcrabtrap exit %d: %s", code, stderr.String())
 		}
@@ -163,7 +163,7 @@ func TestMeshCrabTrapTogglesAndCustomDimensions(t *testing.T) {
 	barePath := filepath.Join(dir, "kingcrab_bare.glb")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshcrabtrap",
+		"gen", "mesh", "crabtrap",
 		"-style", "kingcrab",
 		"-width", "1.8",
 		"-depth", "1.5",
@@ -202,12 +202,12 @@ func TestMeshCrabTrapValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_output", []string{"meshcrabtrap"}},
-		{"positional_arg", []string{"meshcrabtrap", "-o", outPath, "extra"}},
-		{"bad_style", []string{"meshcrabtrap", "-style", "shrimp", "-o", outPath}},
-		{"negative_width", []string{"meshcrabtrap", "-width", "-1", "-o", outPath}},
-		{"huge_height", []string{"meshcrabtrap", "-height", "99", "-o", outPath}},
-		{"tiny_depth", []string{"meshcrabtrap", "-depth", "0.01", "-o", outPath}},
+		{"missing_output", []string{"gen", "mesh", "crabtrap"}},
+		{"positional_arg", []string{"gen", "mesh", "crabtrap", "-o", outPath, "extra"}},
+		{"bad_style", []string{"gen", "mesh", "crabtrap", "-style", "shrimp", "-o", outPath}},
+		{"negative_width", []string{"gen", "mesh", "crabtrap", "-width", "-1", "-o", outPath}},
+		{"huge_height", []string{"gen", "mesh", "crabtrap", "-height", "99", "-o", outPath}},
+		{"tiny_depth", []string{"gen", "mesh", "crabtrap", "-depth", "0.01", "-o", outPath}},
 	}
 
 	for _, tc := range cases {

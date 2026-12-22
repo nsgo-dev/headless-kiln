@@ -166,7 +166,7 @@ func TestMeshConveyorCLIOperations(t *testing.T) {
 	// JSON run with full flags.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshconveyor",
+		"gen", "mesh", "conveyor",
 		"-preset", "straight",
 		"-scale", "1.1",
 		"-length", "4.5",
@@ -185,7 +185,7 @@ func TestMeshConveyorCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshconveyor" || doc.Output != outStraight ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outStraight ||
 		doc.Preset != "straight" || doc.Color != "yellow" || doc.Crates != 3 || !doc.Rails ||
 		doc.Submeshes != 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -211,7 +211,7 @@ func TestMeshConveyorCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshconveyor",
+		"gen", "mesh", "conveyor",
 		"-preset", "scifi",
 		"-color", "scifi",
 		"-crates", "2",
@@ -240,16 +240,16 @@ func TestMeshConveyorCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshconveyor"},
-		{"meshconveyor", "extra.glb", "-out", outPath},
-		{"meshconveyor", "-preset", "unknown", "-out", outPath},
-		{"meshconveyor", "-scale", "0", "-out", outPath},
-		{"meshconveyor", "-scale", "-1", "-out", outPath},
-		{"meshconveyor", "-length", "0", "-out", outPath},
-		{"meshconveyor", "-width", "-0.5", "-out", outPath},
-		{"meshconveyor", "-crates", "-1", "-out", outPath},
-		{"meshconveyor", "-crates", "6", "-out", outPath},
-		{"meshconveyor", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "conveyor"},
+		{"gen", "mesh", "conveyor", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "conveyor", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "conveyor", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "conveyor", "-scale", "-1", "-out", outPath},
+		{"gen", "mesh", "conveyor", "-length", "0", "-out", outPath},
+		{"gen", "mesh", "conveyor", "-width", "-0.5", "-out", outPath},
+		{"gen", "mesh", "conveyor", "-crates", "-1", "-out", outPath},
+		{"gen", "mesh", "conveyor", "-crates", "6", "-out", outPath},
+		{"gen", "mesh", "conveyor", "-color", "purple", "-out", outPath},
 	}
 
 	for _, args := range cases {

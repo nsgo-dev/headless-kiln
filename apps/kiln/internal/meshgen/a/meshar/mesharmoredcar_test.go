@@ -21,7 +21,7 @@ func TestMeshArmoredCarAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"mesharmoredcar",
+				"gen", "mesh", "armoredcar",
 				"-style", style,
 				"-width", "2.7",
 				"-depth", "6.8",
@@ -39,7 +39,7 @@ func TestMeshArmoredCarAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "mesharmoredcar" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != style || !doc.Lit || math.Abs(doc.Turret-25) > 1e-6 ||
 				doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes != 9 {
 				t.Fatalf("unexpected doc for %s: %+v", style, doc)
@@ -188,7 +188,7 @@ func TestMeshArmoredCarTurretAndLitVariations(t *testing.T) {
 	outPath := filepath.Join(dir, "swat-plain.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"mesharmoredcar",
+		"gen", "mesh", "armoredcar",
 		"-style", "swat",
 		"-turret", "-45",
 		"-lit=false",
@@ -210,7 +210,7 @@ func TestMeshArmoredCarDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"mesharmoredcar", "-style", "scout", "-turret", "35", "-seed", "42", "-o", out,
+			"gen", "mesh", "armoredcar", "-style", "scout", "-turret", "35", "-seed", "42", "-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run %s failed: %s", out, stderr.String())
 		}
@@ -234,14 +234,14 @@ func TestMeshArmoredCarUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"mesharmoredcar"},
-		{"mesharmoredcar", "extra.glb", "-o", outPath},
-		{"mesharmoredcar", "-style", "unknown", "-o", outPath},
-		{"mesharmoredcar", "-width", "0", "-o", outPath},
-		{"mesharmoredcar", "-depth", "-1", "-o", outPath},
-		{"mesharmoredcar", "-height", "0", "-o", outPath},
-		{"mesharmoredcar", "-turret", "181", "-o", outPath},
-		{"mesharmoredcar", "-turret", "-185", "-o", outPath},
+		{"gen", "mesh", "armoredcar"},
+		{"gen", "mesh", "armoredcar", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "armoredcar", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "armoredcar", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "armoredcar", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "armoredcar", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "armoredcar", "-turret", "181", "-o", outPath},
+		{"gen", "mesh", "armoredcar", "-turret", "-185", "-o", outPath},
 	}
 
 	for _, args := range cases {

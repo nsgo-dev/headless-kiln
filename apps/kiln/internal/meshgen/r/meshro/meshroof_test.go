@@ -18,7 +18,7 @@ func TestMeshRoofCLIOperations(t *testing.T) {
 	// JSON pagoda run with custom dimensions, trim, colors, and UV scale.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshroof",
+		"gen", "mesh", "roof",
 		"-style", "pagoda",
 		"-width", "5.0",
 		"-depth", "4.0",
@@ -39,7 +39,7 @@ func TestMeshRoofCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshroof" || doc.Output != outPagoda ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outPagoda ||
 		doc.Style != "pagoda" || doc.Submeshes != 2 || !doc.Trim ||
 		doc.Vertices == 0 || doc.Triangles == 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -62,7 +62,7 @@ func TestMeshRoofCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshroof",
+		"gen", "mesh", "roof",
 		"-style", "dome",
 		"-trim=false",
 		"-o", outDome,
@@ -79,15 +79,15 @@ func TestMeshRoofCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshroof"},
-		{"meshroof", "extra.glb", "-o", outPath},
-		{"meshroof", "-style", "mansard", "-o", outPath},
-		{"meshroof", "-width", "0", "-o", outPath},
-		{"meshroof", "-depth", "-1", "-o", outPath},
-		{"meshroof", "-height", "0", "-o", outPath},
-		{"meshroof", "-overhang", "-0.1", "-o", outPath},
-		{"meshroof", "-thickness", "0", "-o", outPath},
-		{"meshroof", "-uv-scale", "0", "-o", outPath},
+		{"gen", "mesh", "roof"},
+		{"gen", "mesh", "roof", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "roof", "-style", "mansard", "-o", outPath},
+		{"gen", "mesh", "roof", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "roof", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "roof", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "roof", "-overhang", "-0.1", "-o", outPath},
+		{"gen", "mesh", "roof", "-thickness", "0", "-o", outPath},
+		{"gen", "mesh", "roof", "-uv-scale", "0", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -99,7 +99,7 @@ func TestMeshRoofCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshroof", "-color", "not-a-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "roof", "-color", "not-a-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

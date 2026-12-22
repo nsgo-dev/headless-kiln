@@ -33,7 +33,7 @@ func TestMeshRoyalBedAllPresetsAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshroyalbed",
+				"gen", "mesh", "royalbed",
 				"-preset", tc.name,
 				"-seed", "42",
 				"-json",
@@ -47,7 +47,7 @@ func TestMeshRoyalBedAllPresetsAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshroyalbed" || doc.Output != outPath || doc.Preset != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Preset != tc.name {
 				t.Fatalf("unexpected result header: %+v", doc)
 			}
 			if doc.Dais != tc.wantDais {
@@ -130,7 +130,7 @@ func TestMeshRoyalBedFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshroyalbed",
+			"gen", "mesh", "royalbed",
 			"-preset", "baroque",
 			"-scale", "1.25",
 			"-curtains=true",
@@ -237,15 +237,15 @@ func TestMeshRoyalBedCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshroyalbed"},
-		{"meshroyalbed", "extra.glb", "-out", outPath},
-		{"meshroyalbed", "-preset", "invalid", "-out", outPath},
-		{"meshroyalbed", "-scale", "0", "-out", outPath},
-		{"meshroyalbed", "-scale", "-1", "-out", outPath},
-		{"meshroyalbed", "-scale", "11", "-out", outPath},
-		{"meshroyalbed", "-pillows", "1", "-out", outPath},
-		{"meshroyalbed", "-pillows", "7", "-out", outPath},
-		{"meshroyalbed", "-color", "neon", "-out", outPath},
+		{"gen", "mesh", "royalbed"},
+		{"gen", "mesh", "royalbed", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "royalbed", "-preset", "invalid", "-out", outPath},
+		{"gen", "mesh", "royalbed", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "royalbed", "-scale", "-1", "-out", outPath},
+		{"gen", "mesh", "royalbed", "-scale", "11", "-out", outPath},
+		{"gen", "mesh", "royalbed", "-pillows", "1", "-out", outPath},
+		{"gen", "mesh", "royalbed", "-pillows", "7", "-out", outPath},
+		{"gen", "mesh", "royalbed", "-color", "neon", "-out", outPath},
 	}
 
 	for _, args := range cases {

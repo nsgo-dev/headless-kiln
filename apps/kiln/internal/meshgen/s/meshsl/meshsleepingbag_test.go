@@ -32,7 +32,7 @@ func TestMeshSleepingBagPresetsAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshsleepingbag",
+				"gen", "mesh", "sleepingbag",
 				"-preset", tc.name,
 				"-seed", "42",
 				"-json",
@@ -46,7 +46,7 @@ func TestMeshSleepingBagPresetsAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshsleepingbag" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Preset != tc.name || doc.Color != tc.defaultColor ||
 				doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < tc.minMaterials {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
@@ -123,7 +123,7 @@ func TestMeshSleepingBagFlagsAndColors(t *testing.T) {
 		outPath := filepath.Join(dir, "mummy-"+col+".glb")
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshsleepingbag",
+			"gen", "mesh", "sleepingbag",
 			"-preset", "mummy",
 			"-color", col,
 			"-out", outPath,
@@ -210,12 +210,12 @@ func TestMeshSleepingBagUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshsleepingbag"},
-		{"meshsleepingbag", "extra.glb", "-out", outPath},
-		{"meshsleepingbag", "-preset", "hammock", "-out", outPath},
-		{"meshsleepingbag", "-scale", "0", "-out", outPath},
-		{"meshsleepingbag", "-scale", "-1.5", "-out", outPath},
-		{"meshsleepingbag", "-color", "neon", "-out", outPath},
+		{"gen", "mesh", "sleepingbag"},
+		{"gen", "mesh", "sleepingbag", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "sleepingbag", "-preset", "hammock", "-out", outPath},
+		{"gen", "mesh", "sleepingbag", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "sleepingbag", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "sleepingbag", "-color", "neon", "-out", outPath},
 	}
 
 	for _, args := range cases {

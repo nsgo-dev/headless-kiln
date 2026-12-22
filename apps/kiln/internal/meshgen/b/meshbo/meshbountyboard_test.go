@@ -29,7 +29,7 @@ func TestMeshBountyBoardAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshbountyboard",
+				"gen", "mesh", "bountyboard",
 				"-style", tc.name,
 				"-notices", "8",
 				"-seed", "42",
@@ -44,7 +44,7 @@ func TestMeshBountyBoardAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshbountyboard" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Notices != 8 || !doc.Lit || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -121,7 +121,7 @@ func TestMeshBountyBoardDeterminismAndSeedVariation(t *testing.T) {
 	run := func(out string, seed string) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshbountyboard", "-style", "medieval", "-notices", "9", "-seed", seed, "-o", out,
+			"gen", "mesh", "bountyboard", "-style", "medieval", "-notices", "9", "-seed", seed, "-o", out,
 		}, nil, &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("run seed=%s exit %d: %s", seed, code, stderr.String())
@@ -214,13 +214,13 @@ func TestMeshBountyBoardUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing output", []string{"meshbountyboard"}},
-		{"positional arg", []string{"meshbountyboard", "-o", out, "extra"}},
-		{"invalid style", []string{"meshbountyboard", "-style", "steampunk", "-o", out}},
-		{"width too small", []string{"meshbountyboard", "-width", "0.1", "-o", out}},
-		{"height too large", []string{"meshbountyboard", "-height", "25", "-o", out}},
-		{"notices negative", []string{"meshbountyboard", "-notices", "-1", "-o", out}},
-		{"notices too high", []string{"meshbountyboard", "-notices", "99", "-o", out}},
+		{"missing output", []string{"gen", "mesh", "bountyboard"}},
+		{"positional arg", []string{"gen", "mesh", "bountyboard", "-o", out, "extra"}},
+		{"invalid style", []string{"gen", "mesh", "bountyboard", "-style", "steampunk", "-o", out}},
+		{"width too small", []string{"gen", "mesh", "bountyboard", "-width", "0.1", "-o", out}},
+		{"height too large", []string{"gen", "mesh", "bountyboard", "-height", "25", "-o", out}},
+		{"notices negative", []string{"gen", "mesh", "bountyboard", "-notices", "-1", "-o", out}},
+		{"notices too high", []string{"gen", "mesh", "bountyboard", "-notices", "99", "-o", out}},
 	}
 
 	for _, tc := range cases {

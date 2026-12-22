@@ -19,7 +19,7 @@ func TestMeshSwordCLIOperations(t *testing.T) {
 	// JSON scifi run with custom length, blade-width, and colors.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshsword",
+		"gen", "mesh", "sword",
 		"-style", "scifi",
 		"-length", "1.25",
 		"-blade-width", "0.05",
@@ -36,7 +36,7 @@ func TestMeshSwordCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshsword" || doc.Output != outScifi ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outScifi ||
 		doc.Style != "scifi" || doc.Submeshes != 3 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -65,7 +65,7 @@ func TestMeshSwordCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshsword",
+		"gen", "mesh", "sword",
 		"-style", "katana",
 		"-o", outKatana,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -81,11 +81,11 @@ func TestMeshSwordCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshsword"},
-		{"meshsword", "extra.glb", "-o", outPath},
-		{"meshsword", "-style", "axe", "-o", outPath},
-		{"meshsword", "-length", "-1", "-o", outPath},
-		{"meshsword", "-blade-width", "-0.05", "-o", outPath},
+		{"gen", "mesh", "sword"},
+		{"gen", "mesh", "sword", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "sword", "-style", "axe", "-o", outPath},
+		{"gen", "mesh", "sword", "-length", "-1", "-o", outPath},
+		{"gen", "mesh", "sword", "-blade-width", "-0.05", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -97,7 +97,7 @@ func TestMeshSwordCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshsword", "-blade-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "sword", "-blade-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

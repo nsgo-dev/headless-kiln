@@ -142,7 +142,7 @@ func TestTexSciFiCLIDirectoryAndJSON(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texscifi",
+		"gen", "tex", "scifi",
 		"-out", outDir,
 		"-preset", "bulkhead",
 		"-size", "64",
@@ -175,7 +175,7 @@ func TestTexSciFiCLIDirectoryAndJSON(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texscifi" {
+	if !doc.OK || doc.Command != "gen" {
 		t.Fatalf("unexpected JSON envelope: %+v", doc)
 	}
 	if doc.Preset != "bulkhead" || doc.Size != 64 || doc.Panels != 3 || doc.Seed != 77 || !doc.Emissive {
@@ -211,7 +211,7 @@ func TestTexSciFiCLIPrefixAndNoEmissive(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texscifi",
+		"gen", "tex", "scifi",
 		"-out", outFile,
 		"-preset", "deck",
 		"-size", "64",
@@ -251,13 +251,13 @@ func TestTexSciFiCLIValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing out", []string{"texscifi"}},
-		{"unknown preset", []string{"texscifi", "-out", tmp, "-preset", "wood"}},
-		{"size too small", []string{"texscifi", "-out", tmp, "-size", "16"}},
-		{"panels zero", []string{"texscifi", "-out", tmp, "-panels", "0"}},
-		{"bevel negative", []string{"texscifi", "-out", tmp, "-bevel", "-0.1"}},
-		{"wear over one", []string{"texscifi", "-out", tmp, "-wear", "1.5"}},
-		{"extra positional", []string{"texscifi", "-out", tmp, "extra"}},
+		{"missing out", []string{"gen", "tex", "scifi"}},
+		{"unknown preset", []string{"gen", "tex", "scifi", "-out", tmp, "-preset", "wood"}},
+		{"size too small", []string{"gen", "tex", "scifi", "-out", tmp, "-size", "16"}},
+		{"panels zero", []string{"gen", "tex", "scifi", "-out", tmp, "-panels", "0"}},
+		{"bevel negative", []string{"gen", "tex", "scifi", "-out", tmp, "-bevel", "-0.1"}},
+		{"wear over one", []string{"gen", "tex", "scifi", "-out", tmp, "-wear", "1.5"}},
+		{"extra positional", []string{"gen", "tex", "scifi", "-out", tmp, "extra"}},
 	}
 
 	for _, tc := range cases {

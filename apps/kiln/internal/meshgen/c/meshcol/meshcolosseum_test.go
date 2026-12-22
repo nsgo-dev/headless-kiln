@@ -18,7 +18,7 @@ func TestMeshColosseumCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshcolosseum",
+		"gen", "mesh", "colosseum",
 		"-preset", "roman",
 		"-radius-x", "30",
 		"-radius-z", "24",
@@ -41,7 +41,7 @@ func TestMeshColosseumCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshcolosseum" || doc.Output != outRoman ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outRoman ||
 		doc.Preset != "roman" || doc.Tiers != 3 || doc.Bays != 24 || doc.SeatRows != 8 ||
 		doc.Submeshes != 4 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -67,7 +67,7 @@ func TestMeshColosseumCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshcolosseum",
+		"gen", "mesh", "colosseum",
 		"-preset", "scifi",
 		"-radius-x", "26",
 		"-radius-z", "26",
@@ -86,20 +86,20 @@ func TestMeshColosseumCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcolosseum"},
-		{"meshcolosseum", "extra.glb", "-o", outPath},
-		{"meshcolosseum", "-preset", "unknown", "-o", outPath},
-		{"meshcolosseum", "-radius-x", "0", "-o", outPath},
-		{"meshcolosseum", "-radius-z", "-2", "-o", outPath},
-		{"meshcolosseum", "-height", "0", "-o", outPath},
-		{"meshcolosseum", "-tiers", "0", "-o", outPath},
-		{"meshcolosseum", "-tiers", "6", "-o", outPath},
-		{"meshcolosseum", "-bays", "7", "-o", outPath},
-		{"meshcolosseum", "-bays", "65", "-o", outPath},
-		{"meshcolosseum", "-seat-rows", "2", "-o", outPath},
-		{"meshcolosseum", "-seat-rows", "25", "-o", outPath},
-		{"meshcolosseum", "-damage", "-0.1", "-o", outPath},
-		{"meshcolosseum", "-damage", "1.5", "-o", outPath},
+		{"gen", "mesh", "colosseum"},
+		{"gen", "mesh", "colosseum", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "colosseum", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "colosseum", "-radius-x", "0", "-o", outPath},
+		{"gen", "mesh", "colosseum", "-radius-z", "-2", "-o", outPath},
+		{"gen", "mesh", "colosseum", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "colosseum", "-tiers", "0", "-o", outPath},
+		{"gen", "mesh", "colosseum", "-tiers", "6", "-o", outPath},
+		{"gen", "mesh", "colosseum", "-bays", "7", "-o", outPath},
+		{"gen", "mesh", "colosseum", "-bays", "65", "-o", outPath},
+		{"gen", "mesh", "colosseum", "-seat-rows", "2", "-o", outPath},
+		{"gen", "mesh", "colosseum", "-seat-rows", "25", "-o", outPath},
+		{"gen", "mesh", "colosseum", "-damage", "-0.1", "-o", outPath},
+		{"gen", "mesh", "colosseum", "-damage", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -111,7 +111,7 @@ func TestMeshColosseumCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshcolosseum", "-stone-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "colosseum", "-stone-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad stone-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

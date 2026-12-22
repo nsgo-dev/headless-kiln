@@ -28,7 +28,7 @@ func TestMeshHarpsichordAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshharpsichord",
+				"gen", "mesh", "harpsichord",
 				"-style", tc.name,
 				"-seed", "7",
 				"-json",
@@ -42,7 +42,7 @@ func TestMeshHarpsichordAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshharpsichord" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Manuals != 2 || !doc.Bench ||
 				doc.Vertices <= 0 || doc.Triangles <= 0 {
 				t.Fatalf("unexpected doc: %+v", doc)
@@ -128,7 +128,7 @@ func TestMeshHarpsichordVariationsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshharpsichord", "-style", "french", "-open", "0.8", "-manuals", "2", "-bench", "-seed", "42", "-o", out,
+			"gen", "mesh", "harpsichord", "-style", "french", "-open", "0.8", "-manuals", "2", "-bench", "-seed", "42", "-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run failed: code=%d stderr=%s", code, stderr.String())
 		}
@@ -211,16 +211,16 @@ func TestMeshHarpsichordCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshharpsichord"},
-		{"meshharpsichord", "extra.glb", "-o", outPath},
-		{"meshharpsichord", "-style", "unknown", "-o", outPath},
-		{"meshharpsichord", "-width", "-0.5", "-o", outPath},
-		{"meshharpsichord", "-depth", "-1", "-o", outPath},
-		{"meshharpsichord", "-height", "-0.8", "-o", outPath},
-		{"meshharpsichord", "-open", "-0.1", "-o", outPath},
-		{"meshharpsichord", "-open", "1.2", "-o", outPath},
-		{"meshharpsichord", "-manuals", "0", "-o", outPath},
-		{"meshharpsichord", "-manuals", "3", "-o", outPath},
+		{"gen", "mesh", "harpsichord"},
+		{"gen", "mesh", "harpsichord", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "harpsichord", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "harpsichord", "-width", "-0.5", "-o", outPath},
+		{"gen", "mesh", "harpsichord", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "harpsichord", "-height", "-0.8", "-o", outPath},
+		{"gen", "mesh", "harpsichord", "-open", "-0.1", "-o", outPath},
+		{"gen", "mesh", "harpsichord", "-open", "1.2", "-o", outPath},
+		{"gen", "mesh", "harpsichord", "-manuals", "0", "-o", outPath},
+		{"gen", "mesh", "harpsichord", "-manuals", "3", "-o", outPath},
 	}
 
 	for _, args := range cases {

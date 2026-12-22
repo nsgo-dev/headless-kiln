@@ -148,7 +148,7 @@ func TestMeshBiplaneDeterminism(t *testing.T) {
 
 	argsFor := func(out string) []string {
 		return []string{
-			"meshbiplane",
+			"gen", "mesh", "biplane",
 			"-style", "stunt",
 			"-width", "7.8",
 			"-depth", "6.0",
@@ -188,7 +188,7 @@ func TestMeshBiplaneCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshbiplane",
+		"gen", "mesh", "biplane",
 		"-style", "fighter",
 		"-width", "8.6",
 		"-depth", "6.3",
@@ -205,7 +205,7 @@ func TestMeshBiplaneCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshbiplane" || doc.Output != outFighter ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outFighter ||
 		doc.Style != "fighter" || doc.Submeshes != 9 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected json doc: %+v", doc)
 	}
@@ -227,7 +227,7 @@ func TestMeshBiplaneCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshbiplane",
+		"gen", "mesh", "biplane",
 		"-style", "duster",
 		"-prop", "60",
 		"-o", outDuster,
@@ -245,17 +245,17 @@ func TestMeshBiplaneCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshbiplane"},
-		{"meshbiplane", "extra.glb", "-o", outPath},
-		{"meshbiplane", "-style", "glider", "-o", outPath},
-		{"meshbiplane", "-width", "-1", "-o", outPath},
-		{"meshbiplane", "-width", "1.5", "-o", outPath},
-		{"meshbiplane", "-width", "25.0", "-o", outPath},
-		{"meshbiplane", "-depth", "1.0", "-o", outPath},
-		{"meshbiplane", "-depth", "20.0", "-o", outPath},
-		{"meshbiplane", "-height", "0.5", "-o", outPath},
-		{"meshbiplane", "-height", "10.0", "-o", outPath},
-		{"meshbiplane", "-prop", "NaN", "-o", outPath},
+		{"gen", "mesh", "biplane"},
+		{"gen", "mesh", "biplane", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "biplane", "-style", "glider", "-o", outPath},
+		{"gen", "mesh", "biplane", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "biplane", "-width", "1.5", "-o", outPath},
+		{"gen", "mesh", "biplane", "-width", "25.0", "-o", outPath},
+		{"gen", "mesh", "biplane", "-depth", "1.0", "-o", outPath},
+		{"gen", "mesh", "biplane", "-depth", "20.0", "-o", outPath},
+		{"gen", "mesh", "biplane", "-height", "0.5", "-o", outPath},
+		{"gen", "mesh", "biplane", "-height", "10.0", "-o", outPath},
+		{"gen", "mesh", "biplane", "-prop", "NaN", "-o", outPath},
 	}
 
 	for _, args := range cases {

@@ -19,7 +19,7 @@ func TestMeshSupercomputerCLIOperations(t *testing.T) {
 	// JSON run for iconic 1976 Cray-1 preset.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshsupercomputer",
+		"gen", "mesh", "supercomputer",
 		"-preset", "cray",
 		"-radius", "1.45",
 		"-height", "2.10",
@@ -43,7 +43,7 @@ func TestMeshSupercomputerCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshsupercomputer" || doc.Output != outCray ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCray ||
 		doc.Preset != "cray" || doc.Columns != 12 || doc.Stages != 5 || doc.Cables != 12 ||
 		doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -69,7 +69,7 @@ func TestMeshSupercomputerCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshsupercomputer",
+		"gen", "mesh", "supercomputer",
 		"-preset", "quantum",
 		"-height", "2.40",
 		"-stages", "6",
@@ -90,19 +90,19 @@ func TestMeshSupercomputerCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshsupercomputer"},
-		{"meshsupercomputer", "extra.glb", "-o", outPath},
-		{"meshsupercomputer", "-preset", "unknown", "-o", outPath},
-		{"meshsupercomputer", "-radius", "0", "-o", outPath},
-		{"meshsupercomputer", "-height", "-1", "-o", outPath},
-		{"meshsupercomputer", "-columns", "3", "-o", outPath},
-		{"meshsupercomputer", "-columns", "25", "-o", outPath},
-		{"meshsupercomputer", "-stages", "1", "-o", outPath},
-		{"meshsupercomputer", "-stages", "11", "-o", outPath},
-		{"meshsupercomputer", "-cables", "-1", "-o", outPath},
-		{"meshsupercomputer", "-cables", "49", "-o", outPath},
-		{"meshsupercomputer", "-segments", "7", "-o", outPath},
-		{"meshsupercomputer", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "supercomputer"},
+		{"gen", "mesh", "supercomputer", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "supercomputer", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "supercomputer", "-radius", "0", "-o", outPath},
+		{"gen", "mesh", "supercomputer", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "supercomputer", "-columns", "3", "-o", outPath},
+		{"gen", "mesh", "supercomputer", "-columns", "25", "-o", outPath},
+		{"gen", "mesh", "supercomputer", "-stages", "1", "-o", outPath},
+		{"gen", "mesh", "supercomputer", "-stages", "11", "-o", outPath},
+		{"gen", "mesh", "supercomputer", "-cables", "-1", "-o", outPath},
+		{"gen", "mesh", "supercomputer", "-cables", "49", "-o", outPath},
+		{"gen", "mesh", "supercomputer", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "supercomputer", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -114,7 +114,7 @@ func TestMeshSupercomputerCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshsupercomputer", "-glow-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "supercomputer", "-glow-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad glow-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

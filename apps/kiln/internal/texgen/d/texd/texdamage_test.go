@@ -16,7 +16,7 @@ func TestTexDamageCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texdamage",
+		"gen", "tex", "damage",
 		"-out", outPath,
 		"-size", "128",
 		"-style", "splatter",
@@ -33,7 +33,7 @@ func TestTexDamageCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texdamage" || doc.Output != outPath ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 		doc.Size != 128 || doc.Style != "splatter" || doc.Seed != 19 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -55,7 +55,7 @@ func TestTexDamageCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texdamage",
+		"gen", "tex", "damage",
 		"-out", bulletOut,
 		"-size", "64",
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -75,16 +75,16 @@ func TestTexDamageCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texdamage"},
-		{"texdamage", "extra-arg", "-out", outPath},
-		{"texdamage", "-out", outPath, "-size", "16"},
-		{"texdamage", "-out", outPath, "-size", "4096"},
-		{"texdamage", "-out", outPath, "-style", "unknown"},
-		{"texdamage", "-out", outPath, "-intensity", "0"},
-		{"texdamage", "-out", outPath, "-intensity", "2.5"},
-		{"texdamage", "-out", outPath, "-radius", "0.05"},
-		{"texdamage", "-out", outPath, "-radius", "0.99"},
-		{"texdamage", "-out", outPath, "-color", "notacolor"},
+		{"gen", "tex", "damage"},
+		{"gen", "tex", "damage", "extra-arg", "-out", outPath},
+		{"gen", "tex", "damage", "-out", outPath, "-size", "16"},
+		{"gen", "tex", "damage", "-out", outPath, "-size", "4096"},
+		{"gen", "tex", "damage", "-out", outPath, "-style", "unknown"},
+		{"gen", "tex", "damage", "-out", outPath, "-intensity", "0"},
+		{"gen", "tex", "damage", "-out", outPath, "-intensity", "2.5"},
+		{"gen", "tex", "damage", "-out", outPath, "-radius", "0.05"},
+		{"gen", "tex", "damage", "-out", outPath, "-radius", "0.99"},
+		{"gen", "tex", "damage", "-out", outPath, "-color", "notacolor"},
 	}
 
 	for _, args := range cases {
@@ -95,14 +95,14 @@ func TestTexDamageCLIUsageErrors(t *testing.T) {
 	}
 
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texdamage", "-out", outPath, "-style", "bad", "-json"}, nil, &stdout, &stderr); code != ExitUsage {
+	if code := Run([]string{"gen", "tex", "damage", "-out", outPath, "-style", "bad", "-json"}, nil, &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("json usage error exit %d, want ExitUsage (%d); stderr=%s", code, ExitUsage, stderr.String())
 	}
 	var failDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {
 		t.Fatalf("unmarshal failure json: %v\n%s", err, stdout.String())
 	}
-	if failDoc.OK || failDoc.Command != "texdamage" || failDoc.Error == "" {
+	if failDoc.OK || failDoc.Command != "gen" || failDoc.Error == "" {
 		t.Fatalf("unexpected failure json: %+v", failDoc)
 	}
 }

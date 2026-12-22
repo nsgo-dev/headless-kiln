@@ -15,7 +15,7 @@ func TestTexPaperCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texpaper",
+		"gen", "tex", "paper",
 		"-width", "96",
 		"-height", "64",
 		"-mode", "parchment",
@@ -34,7 +34,7 @@ func TestTexPaperCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texpaper" || doc.Mode != "parchment" || doc.Preset != "antique" ||
+	if !doc.OK || doc.Command != "gen" || doc.Mode != "parchment" || doc.Preset != "antique" ||
 		doc.Width != 96 || doc.Height != 64 || doc.Scale != 8 || doc.HeightMap {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -55,7 +55,7 @@ func TestTexPaperCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texpaper",
+		"gen", "tex", "paper",
 		"-width", "64",
 		"-height", "64",
 		"-mode", "crumpled",
@@ -81,18 +81,18 @@ func TestTexPaperCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texpaper"},
-		{"texpaper", "extra-arg", "-o", outPath},
-		{"texpaper", "-mode", "unknown", "-o", outPath},
-		{"texpaper", "-preset", "unknown", "-o", outPath},
-		{"texpaper", "-width", "16", "-o", outPath},
-		{"texpaper", "-height", "8192", "-o", outPath},
-		{"texpaper", "-scale", "1", "-o", outPath},
-		{"texpaper", "-scale", "64", "-o", outPath},
-		{"texpaper", "-aging", "-0.1", "-o", outPath},
-		{"texpaper", "-aging", "1.5", "-o", outPath},
-		{"texpaper", "-fibers", "-0.1", "-o", outPath},
-		{"texpaper", "-fibers", "1.5", "-o", outPath},
+		{"gen", "tex", "paper"},
+		{"gen", "tex", "paper", "extra-arg", "-o", outPath},
+		{"gen", "tex", "paper", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "paper", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "paper", "-width", "16", "-o", outPath},
+		{"gen", "tex", "paper", "-height", "8192", "-o", outPath},
+		{"gen", "tex", "paper", "-scale", "1", "-o", outPath},
+		{"gen", "tex", "paper", "-scale", "64", "-o", outPath},
+		{"gen", "tex", "paper", "-aging", "-0.1", "-o", outPath},
+		{"gen", "tex", "paper", "-aging", "1.5", "-o", outPath},
+		{"gen", "tex", "paper", "-fibers", "-0.1", "-o", outPath},
+		{"gen", "tex", "paper", "-fibers", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

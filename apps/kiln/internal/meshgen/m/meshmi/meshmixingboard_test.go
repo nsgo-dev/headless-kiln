@@ -78,8 +78,8 @@ func TestMeshMixingBoardFlagsAndDeterminism(t *testing.T) {
 	dir := t.TempDir()
 	outA := filepath.Join(dir, "det_a.glb")
 	outB := filepath.Join(dir, "det_b.glb")
-	argsA := []string{"meshmixingboard", "-preset", "studio", "-channels", "16", "-finish", "cyber", "-seed", "99", "-out", outA}
-	argsB := []string{"meshmixingboard", "-preset", "studio", "-channels", "16", "-finish", "cyber", "-seed", "99", "-out", outB}
+	argsA := []string{"gen", "mesh", "mixingboard", "-preset", "studio", "-channels", "16", "-finish", "cyber", "-seed", "99", "-out", outA}
+	argsB := []string{"gen", "mesh", "mixingboard", "-preset", "studio", "-channels", "16", "-finish", "cyber", "-seed", "99", "-out", outB}
 
 	var stdout, stderr bytes.Buffer
 	if code := Run(argsA, nil, &stdout, &stderr); code != ExitOK {
@@ -171,7 +171,7 @@ func TestMeshMixingBoardCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshmixingboard",
+		"gen", "mesh", "mixingboard",
 		"-preset", "broadcast",
 		"-channels", "12",
 		"-finish", "broadcast",
@@ -189,7 +189,7 @@ func TestMeshMixingBoardCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshmixingboard" || doc.Output != outJSON ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outJSON ||
 		doc.Preset != "broadcast" || doc.Finish != "broadcast" || doc.Channels != 12 ||
 		!doc.Lit || !doc.Stand || doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 8 {
 		t.Fatalf("unexpected JSON doc: %+v", doc)
@@ -212,7 +212,7 @@ func TestMeshMixingBoardCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshmixingboard",
+		"gen", "mesh", "mixingboard",
 		"-preset", "lighting",
 		"-lit=false",
 		"-stand=false",
@@ -230,16 +230,16 @@ func TestMeshMixingBoardCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshmixingboard"},
-		{"meshmixingboard", "extra.glb", "-out", outPath},
-		{"meshmixingboard", "-out", filepath.Join(dir, "out.obj")},
-		{"meshmixingboard", "-preset", "unknown", "-out", outPath},
-		{"meshmixingboard", "-finish", "chrome", "-out", outPath},
-		{"meshmixingboard", "-scale", "0", "-out", outPath},
-		{"meshmixingboard", "-scale", "-1.5", "-out", outPath},
-		{"meshmixingboard", "-channels", "4", "-out", outPath},
-		{"meshmixingboard", "-channels", "32", "-out", outPath},
-		{"meshmixingboard", "-channels", "-2", "-out", outPath},
+		{"gen", "mesh", "mixingboard"},
+		{"gen", "mesh", "mixingboard", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "mixingboard", "-out", filepath.Join(dir, "out.obj")},
+		{"gen", "mesh", "mixingboard", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "mixingboard", "-finish", "chrome", "-out", outPath},
+		{"gen", "mesh", "mixingboard", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "mixingboard", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "mixingboard", "-channels", "4", "-out", outPath},
+		{"gen", "mesh", "mixingboard", "-channels", "32", "-out", outPath},
+		{"gen", "mesh", "mixingboard", "-channels", "-2", "-out", outPath},
 	}
 
 	for _, args := range cases {

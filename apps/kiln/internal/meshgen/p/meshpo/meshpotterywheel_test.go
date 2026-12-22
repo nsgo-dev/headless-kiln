@@ -170,7 +170,7 @@ func TestMeshPotteryWheelCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshpotterywheel",
+		"gen", "mesh", "potterywheel",
 		"-preset", "workshop",
 		"-scale", "1.25",
 		"-vessel", "teapot",
@@ -187,7 +187,7 @@ func TestMeshPotteryWheelCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshpotterywheel" || doc.Output != outWorkshop ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outWorkshop ||
 		doc.Preset != "workshop" || doc.Vessel != "teapot" || doc.Finish != "cedar" ||
 		!doc.Stool || doc.Seed != 9 || doc.Submeshes < 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -213,7 +213,7 @@ func TestMeshPotteryWheelCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshpotterywheel",
+		"gen", "mesh", "potterywheel",
 		"-preset", "ancient",
 		"-vessel", "amphora",
 		"-finish", "stone",
@@ -231,13 +231,13 @@ func TestMeshPotteryWheelCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshpotterywheel"},
-		{"meshpotterywheel", "extra.glb", "-out", outPath},
-		{"meshpotterywheel", "-preset", "unknown", "-out", outPath},
-		{"meshpotterywheel", "-scale", "0", "-out", outPath},
-		{"meshpotterywheel", "-scale", "-1.5", "-out", outPath},
-		{"meshpotterywheel", "-vessel", "mug", "-out", outPath},
-		{"meshpotterywheel", "-finish", "marble", "-out", outPath},
+		{"gen", "mesh", "potterywheel"},
+		{"gen", "mesh", "potterywheel", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "potterywheel", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "potterywheel", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "potterywheel", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "potterywheel", "-vessel", "mug", "-out", outPath},
+		{"gen", "mesh", "potterywheel", "-finish", "marble", "-out", outPath},
 	}
 
 	for _, args := range cases {

@@ -29,7 +29,7 @@ func TestMeshGranaryAllStylesJSONAndGLB(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshgranary",
+				"gen", "mesh", "granary",
 				"-o", outPath,
 				"-style", tc.name,
 				"-seed", "42",
@@ -63,7 +63,7 @@ func TestMeshGranaryAllStylesJSONAndGLB(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshgranary" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != tc.name || doc.Roof != tc.wantRoof {
@@ -226,7 +226,7 @@ func TestMeshGranaryTextOutputAndUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "granary.glb")
 
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"meshgranary", "-o", outPath, "-style", "takayuka"}, nil, &stdout, &stderr)
+	code := Run([]string{"gen", "mesh", "granary", "-o", outPath, "-style", "takayuka"}, nil, &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("text run exit %d, stderr=%s", code, stderr.String())
 	}
@@ -238,14 +238,14 @@ func TestMeshGranaryTextOutputAndUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing-o", []string{"meshgranary"}},
-		{"extra-pos-arg", []string{"meshgranary", "-o", outPath, "extra"}},
-		{"bad-style", []string{"meshgranary", "-o", outPath, "-style", "unknown"}},
-		{"bad-roof", []string{"meshgranary", "-o", outPath, "-roof", "slate"}},
-		{"neg-width", []string{"meshgranary", "-o", outPath, "-width", "-1"}},
-		{"neg-depth", []string{"meshgranary", "-o", outPath, "-depth", "-1"}},
-		{"neg-height", []string{"meshgranary", "-o", outPath, "-height", "-1"}},
-		{"zero-scale", []string{"meshgranary", "-o", outPath, "-scale", "0"}},
+		{"missing-o", []string{"gen", "mesh", "granary"}},
+		{"extra-pos-arg", []string{"gen", "mesh", "granary", "-o", outPath, "extra"}},
+		{"bad-style", []string{"gen", "mesh", "granary", "-o", outPath, "-style", "unknown"}},
+		{"bad-roof", []string{"gen", "mesh", "granary", "-o", outPath, "-roof", "slate"}},
+		{"neg-width", []string{"gen", "mesh", "granary", "-o", outPath, "-width", "-1"}},
+		{"neg-depth", []string{"gen", "mesh", "granary", "-o", outPath, "-depth", "-1"}},
+		{"neg-height", []string{"gen", "mesh", "granary", "-o", outPath, "-height", "-1"}},
+		{"zero-scale", []string{"gen", "mesh", "granary", "-o", outPath, "-scale", "0"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

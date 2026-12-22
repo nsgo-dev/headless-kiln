@@ -32,7 +32,7 @@ func TestMeshGantryBridgeAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshgantrybridge",
+				"gen", "mesh", "gantrybridge",
 				"-style", tc.name,
 				"-material", tc.material,
 				"-seed", "42",
@@ -47,7 +47,7 @@ func TestMeshGantryBridgeAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshgantrybridge" || doc.Output != outPath || doc.Style != tc.name || doc.Material != tc.material {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Style != tc.name || doc.Material != tc.material {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if !doc.Lit || !doc.HasEmissive {
@@ -133,7 +133,7 @@ func TestMeshGantryBridgeFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshgantrybridge",
+			"gen", "mesh", "gantrybridge",
 			"-style", "highway",
 			"-material", "painted",
 			"-span", "18.0",
@@ -185,13 +185,13 @@ func TestMeshGantryBridgeCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshgantrybridge"},
-		{"meshgantrybridge", "extra.glb", "-out", outPath},
-		{"meshgantrybridge", "-style", "unknown", "-out", outPath},
-		{"meshgantrybridge", "-material", "unknown", "-out", outPath},
-		{"meshgantrybridge", "-span", "-1", "-out", outPath},
-		{"meshgantrybridge", "-width", "-2", "-out", outPath},
-		{"meshgantrybridge", "-height", "-3", "-out", outPath},
+		{"gen", "mesh", "gantrybridge"},
+		{"gen", "mesh", "gantrybridge", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "gantrybridge", "-style", "unknown", "-out", outPath},
+		{"gen", "mesh", "gantrybridge", "-material", "unknown", "-out", outPath},
+		{"gen", "mesh", "gantrybridge", "-span", "-1", "-out", outPath},
+		{"gen", "mesh", "gantrybridge", "-width", "-2", "-out", outPath},
+		{"gen", "mesh", "gantrybridge", "-height", "-3", "-out", outPath},
 	}
 
 	for _, args := range cases {

@@ -18,7 +18,7 @@ func TestMeshDoghouseCLIOperations(t *testing.T) {
 	// JSON classic run with custom dimensions, colors, and seed.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshdoghouse",
+		"gen", "mesh", "doghouse",
 		"-style", "classic",
 		"-width", "1.05",
 		"-depth", "1.25",
@@ -37,7 +37,7 @@ func TestMeshDoghouseCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshdoghouse" || doc.Output != outClassic ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outClassic ||
 		doc.Style != "classic" || !doc.Bowl ||
 		doc.Width != 1.05 || doc.Depth != 1.25 || doc.Height != 1.15 ||
 		doc.Seed != 7 || doc.Triangles <= 0 {
@@ -61,7 +61,7 @@ func TestMeshDoghouseCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshdoghouse",
+		"gen", "mesh", "doghouse",
 		"-style", "coop",
 		"-bowl=false",
 		"-o", outCoop,
@@ -80,7 +80,7 @@ func TestMeshDoghouseCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshdoghouse",
+			"gen", "mesh", "doghouse",
 			"-style", st,
 			"-json",
 			"-o", outPath,
@@ -105,13 +105,13 @@ func TestMeshDoghouseCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -o", []string{"meshdoghouse"}},
-		{"extra positional arg", []string{"meshdoghouse", "-o", out, "extra"}},
-		{"bad style", []string{"meshdoghouse", "-style", "castle", "-o", out}},
-		{"width too small", []string{"meshdoghouse", "-width", "0.1", "-o", out}},
-		{"depth too large", []string{"meshdoghouse", "-depth", "9.5", "-o", out}},
-		{"height negative", []string{"meshdoghouse", "-height", "-1", "-o", out}},
-		{"bad wall color", []string{"meshdoghouse", "-wall-color", "nothex", "-o", out}},
+		{"missing -o", []string{"gen", "mesh", "doghouse"}},
+		{"extra positional arg", []string{"gen", "mesh", "doghouse", "-o", out, "extra"}},
+		{"bad style", []string{"gen", "mesh", "doghouse", "-style", "castle", "-o", out}},
+		{"width too small", []string{"gen", "mesh", "doghouse", "-width", "0.1", "-o", out}},
+		{"depth too large", []string{"gen", "mesh", "doghouse", "-depth", "9.5", "-o", out}},
+		{"height negative", []string{"gen", "mesh", "doghouse", "-height", "-1", "-o", out}},
+		{"bad wall color", []string{"gen", "mesh", "doghouse", "-wall-color", "nothex", "-o", out}},
 	}
 
 	for _, tc := range cases {

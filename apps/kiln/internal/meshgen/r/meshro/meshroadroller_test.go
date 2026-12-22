@@ -92,7 +92,7 @@ func TestMeshRoadRollerDeterminismAndFlags(t *testing.T) {
 	// Determinism check: identical runs produce byte-identical GLBs.
 	outA := filepath.Join(dir, "det_a.glb")
 	outB := filepath.Join(dir, "det_b.glb")
-	argsBase := []string{"meshroadroller", "-style", "steamroller", "-steer", "18", "-lit=true", "-seed", "77", "-height", "3.2"}
+	argsBase := []string{"gen", "mesh", "roadroller", "-style", "steamroller", "-steer", "18", "-lit=true", "-seed", "77", "-height", "3.2"}
 
 	var stdout, stderr bytes.Buffer
 	if code := Run(append(append([]string{}, argsBase...), "-o", outA), nil, &stdout, &stderr); code != ExitOK {
@@ -158,7 +158,7 @@ func TestMeshRoadRollerCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshroadroller",
+		"gen", "mesh", "roadroller",
 		"-style", "compactor",
 		"-steer", "-15",
 		"-lit=true",
@@ -174,7 +174,7 @@ func TestMeshRoadRollerCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshroadroller" || doc.Output != outComp ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outComp ||
 		doc.Style != "compactor" || !doc.Lit || !doc.HasEmissive ||
 		doc.Steer != -15 || doc.Seed != 13 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -203,7 +203,7 @@ func TestMeshRoadRollerCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshroadroller",
+		"gen", "mesh", "roadroller",
 		"-style", "tandem",
 		"-lit=false",
 		"-o", outTandem,
@@ -225,14 +225,14 @@ func TestMeshRoadRollerCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -o", []string{"meshroadroller"}},
-		{"extra positional arg", []string{"meshroadroller", "-o", out, "extra"}},
-		{"bad style", []string{"meshroadroller", "-style", "bulldozer", "-o", out}},
-		{"steer too low", []string{"meshroadroller", "-steer", "-35", "-o", out}},
-		{"steer too high", []string{"meshroadroller", "-steer", "45", "-o", out}},
-		{"negative width", []string{"meshroadroller", "-width", "-1", "-o", out}},
-		{"too small height", []string{"meshroadroller", "-height", "0.05", "-o", out}},
-		{"too large depth", []string{"meshroadroller", "-depth", "50", "-o", out}},
+		{"missing -o", []string{"gen", "mesh", "roadroller"}},
+		{"extra positional arg", []string{"gen", "mesh", "roadroller", "-o", out, "extra"}},
+		{"bad style", []string{"gen", "mesh", "roadroller", "-style", "bulldozer", "-o", out}},
+		{"steer too low", []string{"gen", "mesh", "roadroller", "-steer", "-35", "-o", out}},
+		{"steer too high", []string{"gen", "mesh", "roadroller", "-steer", "45", "-o", out}},
+		{"negative width", []string{"gen", "mesh", "roadroller", "-width", "-1", "-o", out}},
+		{"too small height", []string{"gen", "mesh", "roadroller", "-height", "0.05", "-o", out}},
+		{"too large depth", []string{"gen", "mesh", "roadroller", "-depth", "50", "-o", out}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

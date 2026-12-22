@@ -17,7 +17,7 @@ func TestMeshBusstopCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshbusstop",
+		"gen", "mesh", "busstop",
 		"-style", "cyberpunk",
 		"-width", "3.8",
 		"-depth", "1.7",
@@ -38,7 +38,7 @@ func TestMeshBusstopCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshbusstop" || doc.Output != outCyber ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCyber ||
 		doc.Style != "cyberpunk" || !doc.Bench || !doc.Lit ||
 		doc.FrameColor != "#1a202c" || doc.RoofColor != "#2d3748" || doc.GlowColor != "#00ffcc" ||
 		doc.Seed != 7 || doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
@@ -65,7 +65,7 @@ func TestMeshBusstopCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshbusstop",
+		"gen", "mesh", "busstop",
 		"-bench=false",
 		"-lit=false",
 		"-o", outModern,
@@ -85,12 +85,12 @@ func TestMeshBusstopCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshbusstop"},
-		{"meshbusstop", "extra.glb", "-o", outPath},
-		{"meshbusstop", "-style", "monorail", "-o", outPath},
-		{"meshbusstop", "-width", "0", "-o", outPath},
-		{"meshbusstop", "-depth", "-1.2", "-o", outPath},
-		{"meshbusstop", "-height", "-2.5", "-o", outPath},
+		{"gen", "mesh", "busstop"},
+		{"gen", "mesh", "busstop", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "busstop", "-style", "monorail", "-o", outPath},
+		{"gen", "mesh", "busstop", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "busstop", "-depth", "-1.2", "-o", outPath},
+		{"gen", "mesh", "busstop", "-height", "-2.5", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -101,9 +101,9 @@ func TestMeshBusstopCLIUsageErrors(t *testing.T) {
 	}
 
 	for _, badFlag := range [][]string{
-		{"meshbusstop", "-frame-color", "nothex", "-o", outPath},
-		{"meshbusstop", "-roof-color", "#12345", "-o", outPath},
-		{"meshbusstop", "-glow-color", "#gggggg", "-o", outPath},
+		{"gen", "mesh", "busstop", "-frame-color", "nothex", "-o", outPath},
+		{"gen", "mesh", "busstop", "-roof-color", "#12345", "-o", outPath},
+		{"gen", "mesh", "busstop", "-glow-color", "#gggggg", "-o", outPath},
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run(badFlag, nil, &stdout, &stderr); code != ExitFailed {

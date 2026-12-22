@@ -31,11 +31,11 @@ batches:
     approval: approved-by-ana
     assets:
       - {id: hero, kind: model, target: art/hero.png, priority: high}
-      - {id: wood, kind: texture, target: tex/wood.png, priority: normal, status: imported, generator: "kiln texwood -preset 'oak' -width 16 -height 16"}
+      - {id: wood, kind: texture, target: tex/wood.png, priority: normal, status: imported, generator: "kiln gen tex wood -preset 'oak' -width 16 -height 16"}
       - {id: wood2, kind: texture, target: tex/wood.png, priority: low, generator: kiln nosuchcommand}
-      - {id: bark, kind: texture, target: tex/bark.png, priority: low, generator: kiln texwood -bogus 1}
-      - {id: stone, kind: texture, target: tex/stone.png, priority: low, generator: kiln texwood -o tex/other.png}
-      - {id: piped, kind: texture, target: tex/piped.png, priority: low, generator: kiln texwood -o tex/piped.png | cat}
+      - {id: bark, kind: texture, target: tex/bark.png, priority: low, generator: kiln gen tex wood -bogus 1}
+      - {id: stone, kind: texture, target: tex/stone.png, priority: low, generator: kiln gen tex wood -o tex/other.png}
+      - {id: piped, kind: texture, target: tex/piped.png, priority: low, generator: kiln gen tex wood -o tex/piped.png | cat}
 `
 
 // planDiag is one finding as the tests match it.
@@ -131,10 +131,10 @@ batches:
   - id: art
     approval: approved-by-ana
     assets:
-      - {id: wood, kind: texture, target: tex/wood.png, priority: normal, placeholder: tex/wood-placeholder.png, status: placeholder, generator: kiln texwood -width 16 -height 16}
-      - {id: broken, kind: texture, target: tex/broken.png, priority: low, maxRetries: 1, generator: kiln texwood -width 16 -height 16 -pattern nosuch}
+      - {id: wood, kind: texture, target: tex/wood.png, priority: normal, placeholder: tex/wood-placeholder.png, status: placeholder, generator: kiln gen tex wood -width 16 -height 16}
+      - {id: broken, kind: texture, target: tex/broken.png, priority: low, maxRetries: 1, generator: kiln gen tex wood -width 16 -height 16 -pattern nosuch}
       - {id: hero, kind: model, target: art/hero.glb, priority: high, generator: kiln tripo hero.png}
-      - {id: done, kind: texture, target: tex/done.png, priority: low, status: picked, generator: kiln texwood -width 16 -height 16}
+      - {id: done, kind: texture, target: tex/done.png, priority: low, status: picked, generator: kiln gen tex wood -width 16 -height 16}
 `
 
 func planActions(doc cliassetgraph.PlanResult) map[string]string {

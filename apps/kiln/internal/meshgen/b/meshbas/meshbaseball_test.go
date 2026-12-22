@@ -21,7 +21,7 @@ func TestMeshBaseballAllPresets(t *testing.T) {
 			outPath := filepath.Join(dir, preset+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshbaseball",
+				"gen", "mesh", "baseball",
 				"-preset", preset,
 				"-width", "6.2",
 				"-fence-height", "3.8",
@@ -41,7 +41,7 @@ func TestMeshBaseballAllPresets(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("preset %s: unmarshal json: %v\n%s", preset, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshbaseball" || doc.Output != outPath || doc.Preset != preset {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Preset != preset {
 				t.Fatalf("preset %s: unexpected doc header: %+v", preset, doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 5 {
@@ -125,7 +125,7 @@ func TestMeshBaseballFlagsAndDeterminism(t *testing.T) {
 	outC := filepath.Join(dir, "det_c.glb")
 
 	baseArgs := func(out string, seed string) []string {
-		return []string{"meshbaseball", "-preset", "backstop", "-bats", "8", "-balls", "16", "-seed", seed, "-out", out}
+		return []string{"gen", "mesh", "baseball", "-preset", "backstop", "-bats", "8", "-balls", "16", "-seed", seed, "-out", out}
 	}
 
 	var stdout, stderr bytes.Buffer
@@ -207,17 +207,17 @@ func TestMeshBaseballCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshbaseball"},
-		{"meshbaseball", "extra.glb", "-out", outPath},
-		{"meshbaseball", "-preset", "unknown", "-out", outPath},
-		{"meshbaseball", "-width", "0", "-out", outPath},
-		{"meshbaseball", "-width", "-2", "-out", outPath},
-		{"meshbaseball", "-fence-height", "0", "-out", outPath},
-		{"meshbaseball", "-depth", "-1", "-out", outPath},
-		{"meshbaseball", "-bats", "-1", "-out", outPath},
-		{"meshbaseball", "-bats", "25", "-out", outPath},
-		{"meshbaseball", "-balls", "-1", "-out", outPath},
-		{"meshbaseball", "-balls", "65", "-out", outPath},
+		{"gen", "mesh", "baseball"},
+		{"gen", "mesh", "baseball", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "baseball", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "baseball", "-width", "0", "-out", outPath},
+		{"gen", "mesh", "baseball", "-width", "-2", "-out", outPath},
+		{"gen", "mesh", "baseball", "-fence-height", "0", "-out", outPath},
+		{"gen", "mesh", "baseball", "-depth", "-1", "-out", outPath},
+		{"gen", "mesh", "baseball", "-bats", "-1", "-out", outPath},
+		{"gen", "mesh", "baseball", "-bats", "25", "-out", outPath},
+		{"gen", "mesh", "baseball", "-balls", "-1", "-out", outPath},
+		{"gen", "mesh", "baseball", "-balls", "65", "-out", outPath},
 	}
 
 	for _, args := range cases {

@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cligen"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 )
 
@@ -25,7 +26,7 @@ var referenceDir = filepath.Join("..", "..", "..", "..", "docs", "public", "en")
 const referenceHeader = "<!-- Code generated from kiln's command table by `go test ./internal/cli/clitests8 -run TestReference -update` in apps/kiln. DO NOT EDIT. -->\n"
 
 // referenceIntro opens the overview: where each command is, and what holds for every command, which the per-command sections do not repeat.
-const referenceIntro = "The commands of `kiln`, with their usage lines and flags, generated from the command table so they always match `kiln help`. The hundreds named `mesh…` and `tex…`, mostly procedural generators, are on [Mesh commands](cli-reference-mesh.md) and [Texture commands](cli-reference-texture.md); this page holds the rest.\n\nFor every command, flags may come before or after the scene file (`kiln check scene.yaml -json`), and `--` ends the flags. Exit codes: 0 for success or help, 1 when the command fails or reports an error-severity diagnostic, 2 when it is called wrongly. With `-json`, stdout carries exactly one JSON document, also on failure. [Authoring scenes](authoring.md) explains the files these commands read and every diagnostic code they report."
+const referenceIntro = "The commands of `kiln`, with their usage lines and flags, generated from the command table so they always match `kiln help`. The mesh and texture tools, named `mesh…` and `tex…`, are on [Mesh commands](cli-reference-mesh.md) and [Texture commands](cli-reference-texture.md), and the procedural generators `kiln gen` runs on [Mesh generators](cli-reference-gen-mesh.md) and [Texture generators](cli-reference-gen-texture.md); this page holds the rest.\n\nFor every command, flags may come before or after the scene file (`kiln check scene.yaml -json`), and `--` ends the flags. Exit codes: 0 for success or help, 1 when the command fails or reports an error-severity diagnostic, 2 when it is called wrongly. With `-json`, stdout carries exactly one JSON document, also on failure. [Authoring scenes](authoring.md) explains the files these commands read and every diagnostic code they report."
 
 // referencePage is one page of the generated command reference. The table has no category field, so a command's page follows from its name: one page per prefix, the overview for the rest, which keeps a command findable from its name alone.
 type referencePage struct {
@@ -45,13 +46,23 @@ var referencePages = []referencePage{
 	},
 	{
 		file: "cli-reference-mesh.md", title: "Mesh commands", order: 51, prefix: "mesh",
-		description: "The kiln mesh commands, procedural mesh generators and mesh tools, with their usage lines and flags, generated from the command table.",
-		intro:       "Every `kiln mesh…` command, with its usage line and flags: the procedural mesh generators and the tools that edit, inspect and repair meshes. The [Command reference](cli-reference.md) covers flags, exit codes and `-json` output for every command, and lists the rest.",
+		description: "The kiln mesh commands, the tools that edit, inspect and repair meshes, with their usage lines and flags, generated from the command table.",
+		intro:       "Every `kiln mesh…` command, with its usage line and flags: the tools that edit, inspect and repair meshes. The procedural mesh generators are on [Mesh generators](cli-reference-gen-mesh.md), and the [Command reference](cli-reference.md) covers flags, exit codes and `-json` output for every command, and lists the rest.",
 	},
 	{
 		file: "cli-reference-texture.md", title: "Texture commands", order: 52, prefix: "tex", except: []string{"text3d"},
-		description: "The kiln tex commands, procedural texture generators and texture tools, with their usage lines and flags, generated from the command table.",
-		intro:       "Every `kiln tex…` command, with its usage line and flags: the procedural texture generators and the tools that filter, pack, bake and audit textures. The [Command reference](cli-reference.md) covers flags, exit codes and `-json` output for every command, and lists the rest.",
+		description: "The kiln tex commands, the tools that filter, pack, bake and audit textures, with their usage lines and flags, generated from the command table.",
+		intro:       "Every `kiln tex…` command, with its usage line and flags: the tools that filter, pack, bake and audit textures. The procedural texture generators are on [Texture generators](cli-reference-gen-texture.md), and the [Command reference](cli-reference.md) covers flags, exit codes and `-json` output for every command, and lists the rest.",
+	},
+	{
+		file: "cli-reference-gen-mesh.md", title: "Mesh generators", order: 53, prefix: "gen mesh ",
+		description: "The procedural mesh generators kiln gen mesh runs, each making a game-ready model from its flags alone, with their usage lines and flags, generated from the gen catalog.",
+		intro:       "Every generator `kiln gen mesh <kind>` runs, with its usage line and flags. `kiln gen -list mesh` lists them and `kiln gen -search <words>` finds one; each writes JSON documents whose `command` is `gen` and whose `generator` is `mesh/<kind>`. The [Command reference](cli-reference.md) covers flags, exit codes and `-json` output for every command.",
+	},
+	{
+		file: "cli-reference-gen-texture.md", title: "Texture generators", order: 54, prefix: "gen tex ",
+		description: "The procedural texture generators kiln gen tex runs, each making a texture or PBR material from its flags alone, with their usage lines and flags, generated from the gen catalog.",
+		intro:       "Every generator `kiln gen tex <kind>` runs, with its usage line and flags. `kiln gen -list tex` lists them and `kiln gen -search <words>` finds one; each writes JSON documents whose `command` is `gen` and whose `generator` is `tex/<kind>`. The [Command reference](cli-reference.md) covers flags, exit codes and `-json` output for every command.",
 	},
 }
 
@@ -82,21 +93,29 @@ type commandSpec struct {
 	flags                []flagSpec
 }
 
-// commandSpecs reads every command in the table, then help, by defining each command's flags on a flag set of its own; the function define returns is never run.
+// commandSpecs reads every command in the table, then help, then every generator of kiln gen's catalog, by defining each command's flags on a flag set of its own; the function define returns is never run.
 func commandSpecs() []commandSpec {
-	specs := make([]commandSpec, 0, len(cliassetgraph.Commands)+1)
+	specs := make([]commandSpec, 0, len(cliassetgraph.Commands)+1+len(cligen.Catalog))
 	for _, c := range slices.Concat(cliassetgraph.Commands, []*cliassemble2.Command{cliassetgraph.HelpCommand}) {
-		fs := flag.NewFlagSet("kiln "+c.Name, flag.ContinueOnError)
-		fs.SetOutput(io.Discard)
-		c.Define(&cliassemble2.App{Stdin: strings.NewReader(""), Stdout: io.Discard, Stderr: io.Discard}, fs)
-		s := commandSpec{name: c.Name, usage: c.Usage(fs), summary: c.Summary, note: preferenceNote(c.Name)}
-		fs.VisitAll(func(f *flag.Flag) {
-			valueName, usage := flag.UnquoteUsage(f)
-			s.flags = append(s.flags, flagSpec{name: f.Name, valueName: valueName, usage: usage, def: defaultText(f)})
-		})
-		specs = append(specs, s)
+		specs = append(specs, specOf(c))
+	}
+	for _, g := range cligen.Catalog {
+		specs = append(specs, specOf(g.Named()))
 	}
 	return specs
+}
+
+// specOf reads the command c as the reference shows it.
+func specOf(c *cliassemble2.Command) commandSpec {
+	fs := flag.NewFlagSet("kiln "+c.Name, flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	c.Define(&cliassemble2.App{Stdin: strings.NewReader(""), Stdout: io.Discard, Stderr: io.Discard}, fs)
+	s := commandSpec{name: c.Name, usage: c.Usage(fs), summary: c.Summary, note: preferenceNote(c.Name)}
+	fs.VisitAll(func(f *flag.Flag) {
+		valueName, usage := flag.UnquoteUsage(f)
+		s.flags = append(s.flags, flagSpec{name: f.Name, valueName: valueName, usage: usage, def: defaultText(f)})
+	})
+	return s
 }
 
 // preferenceNote returns the Markdown form of the paragraph kiln help shows about the command name's place among duplicates: the command to prefer and why, or the commands it is preferred over.
@@ -270,8 +289,8 @@ func referenceCoverage(pages map[string]string, specs []commandSpec) []string {
 // TestReferenceCoversEveryCommandAndFlag checks the generated pages themselves: each opens with its front matter and header, and every command has exactly one section across them, on its page, with its usage line and a row per flag.
 func TestReferenceCoversEveryCommandAndFlag(t *testing.T) {
 	specs := commandSpecs()
-	if len(specs) != len(cliassetgraph.Commands)+1 {
-		t.Fatalf("%d specs for %d commands plus help", len(specs), len(cliassetgraph.Commands))
+	if len(specs) != len(cliassetgraph.Commands)+1+len(cligen.Catalog) {
+		t.Fatalf("%d specs for %d commands plus help and %d generators", len(specs), len(cliassetgraph.Commands), len(cligen.Catalog))
 	}
 	pages := writeReference(specs)
 	if len(pages) != len(referencePages) {
@@ -309,8 +328,12 @@ func TestReferenceCoversEveryCommandAndFlag(t *testing.T) {
 		}
 	}
 	// The usage lines must be the ones kiln help prints.
-	for _, c := range cliassetgraph.Commands {
-		_, stdout, _ := clitest1.RunCapture(t, "help", c.Name)
+	commands := slices.Clone(cliassetgraph.Commands)
+	for _, g := range cligen.Catalog {
+		commands = append(commands, g.Named())
+	}
+	for _, c := range commands {
+		_, stdout, _ := clitest1.RunCapture(t, append([]string{"help"}, strings.Fields(c.Name)...)...)
 		usage := strings.TrimPrefix(strings.SplitN(stdout, "\n", 2)[0], "usage: ")
 		if !strings.Contains(sections[referencePages[referencePageOf(c.Name)].file+"#"+c.Name], "```sh\n"+usage+"\n```") {
 			t.Errorf("kiln help %s prints a usage line its section does not hold: %q", c.Name, stdout)
@@ -320,17 +343,17 @@ func TestReferenceCoversEveryCommandAndFlag(t *testing.T) {
 
 // TestReferenceCoverage pins that a command missing from every page, or documented twice, is reported, as is a section of no command.
 func TestReferenceCoverage(t *testing.T) {
-	specs := []commandSpec{{name: "render"}, {name: "meshtree"}, {name: "texwood"}}
+	specs := []commandSpec{{name: "render"}, {name: "gen mesh tree"}, {name: "gen tex wood"}}
 	section := func(name string) string { return "\n## kiln " + name + "\n\nSummary.\n" }
 	pages := map[string]string{
-		"cli-reference.md":         "intro\n" + section("render") + section("gone"),
-		"cli-reference-mesh.md":    "intro\n" + section("meshtree"),
-		"cli-reference-texture.md": "intro\n" + section("meshtree"),
+		"cli-reference.md":             "intro\n" + section("render") + section("gone"),
+		"cli-reference-gen-mesh.md":    "intro\n" + section("gen mesh tree"),
+		"cli-reference-gen-texture.md": "intro\n" + section("gen mesh tree"),
 	}
 	got := referenceCoverage(pages, specs)
 	want := []string{
-		"kiln meshtree has 2 sections, want 1: [cli-reference-mesh.md cli-reference-texture.md]",
-		"kiln texwood has 0 sections, want 1: []",
+		"kiln gen mesh tree has 2 sections, want 1: [cli-reference-gen-mesh.md cli-reference-gen-texture.md]",
+		"kiln gen tex wood has 0 sections, want 1: []",
 		"[cli-reference.md] document kiln gone, which is not a command",
 	}
 	if !slices.Equal(got, want) {
@@ -344,16 +367,19 @@ func TestReferenceCoverage(t *testing.T) {
 // TestReferencePageOf pins which page documents a command: its name's prefix, else the overview.
 func TestReferencePageOf(t *testing.T) {
 	cases := map[string]string{
-		"render":     "cli-reference.md",
-		"help":       "cli-reference.md",
-		"remesh":     "cli-reference.md",
-		"mesh":       "cli-reference-mesh.md",
-		"meshtree":   "cli-reference-mesh.md",
-		"texture":    "cli-reference-texture.md",
-		"texwood":    "cli-reference-texture.md",
-		"text3d":     "cli-reference.md",
-		"bakemaps":   "cli-reference.md",
-		"vertexpack": "cli-reference.md",
+		"render":        "cli-reference.md",
+		"help":          "cli-reference.md",
+		"remesh":        "cli-reference.md",
+		"mesh":          "cli-reference-mesh.md",
+		"meshclean":     "cli-reference-mesh.md",
+		"gen mesh tree": "cli-reference-gen-mesh.md",
+		"gen":           "cli-reference.md",
+		"texture":       "cli-reference-texture.md",
+		"texblur":       "cli-reference-texture.md",
+		"gen tex wood":  "cli-reference-gen-texture.md",
+		"text3d":        "cli-reference.md",
+		"bakemaps":      "cli-reference.md",
+		"vertexpack":    "cli-reference.md",
 	}
 	for name, want := range cases {
 		if got := referencePages[referencePageOf(name)].file; got != want {

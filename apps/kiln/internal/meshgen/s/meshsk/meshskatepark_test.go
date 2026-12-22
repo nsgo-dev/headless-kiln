@@ -28,7 +28,7 @@ func TestMeshSkateparkStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshskatepark",
+				"gen", "mesh", "skatepark",
 				"-style", tc.name,
 				"-width", "4.0",
 				"-depth", "3.6",
@@ -47,7 +47,7 @@ func TestMeshSkateparkStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshskatepark" || doc.Output != outPath || doc.Style != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Style != tc.name {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < tc.minSubmeshes {
@@ -130,7 +130,7 @@ func TestMeshSkateparkFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshskatepark",
+			"gen", "mesh", "skatepark",
 			"-style", "quarterpipe",
 			"-seed", "77",
 			"-o", out,
@@ -199,15 +199,15 @@ func TestMeshSkateparkCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshskatepark"},
-		{"meshskatepark", "extra.glb", "-o", outPath},
-		{"meshskatepark", "-style", "halfpipe", "-o", outPath},
-		{"meshskatepark", "-width", "0", "-o", outPath},
-		{"meshskatepark", "-width", "-2", "-o", outPath},
-		{"meshskatepark", "-depth", "0", "-o", outPath},
-		{"meshskatepark", "-height", "-1", "-o", outPath},
-		{"meshskatepark", "-segments", "5", "-o", outPath},
-		{"meshskatepark", "-segments", "49", "-o", outPath},
+		{"gen", "mesh", "skatepark"},
+		{"gen", "mesh", "skatepark", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "skatepark", "-style", "halfpipe", "-o", outPath},
+		{"gen", "mesh", "skatepark", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "skatepark", "-width", "-2", "-o", outPath},
+		{"gen", "mesh", "skatepark", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "skatepark", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "skatepark", "-segments", "5", "-o", outPath},
+		{"gen", "mesh", "skatepark", "-segments", "49", "-o", outPath},
 	}
 
 	for _, args := range cases {

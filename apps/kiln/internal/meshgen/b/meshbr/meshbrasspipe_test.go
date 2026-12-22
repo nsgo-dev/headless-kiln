@@ -37,7 +37,7 @@ func TestMeshBrassPipeAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshbrasspipe",
+				"gen", "mesh", "brasspipe",
 				"-style", tc.name,
 				"-width", "2.6",
 				"-depth", "0.85",
@@ -56,7 +56,7 @@ func TestMeshBrassPipeAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshbrasspipe" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Pipes != 4 || doc.Segments != 16 ||
 				doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes != len(tc.wantMats) {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
@@ -155,7 +155,7 @@ func TestMeshBrassPipeGeometryAndToggles(t *testing.T) {
 	outPlain := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshbrasspipe",
+		"gen", "mesh", "brasspipe",
 		"-style", "pneumatic",
 		"-pipes", "3",
 		"-o", outPlain,
@@ -175,7 +175,7 @@ func TestMeshBrassPipeDeterminism(t *testing.T) {
 	for _, out := range []string{out1, out2} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshbrasspipe",
+			"gen", "mesh", "brasspipe",
 			"-style", "boiler",
 			"-width", "2.8",
 			"-depth", "0.9",
@@ -206,16 +206,16 @@ func TestMeshBrassPipeUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshbrasspipe"},
-		{"meshbrasspipe", "extra.glb", "-o", outPath},
-		{"meshbrasspipe", "-style", "unknown", "-o", outPath},
-		{"meshbrasspipe", "-width", "0", "-o", outPath},
-		{"meshbrasspipe", "-depth", "-0.5", "-o", outPath},
-		{"meshbrasspipe", "-height", "0", "-o", outPath},
-		{"meshbrasspipe", "-pipes", "1", "-o", outPath},
-		{"meshbrasspipe", "-pipes", "7", "-o", outPath},
-		{"meshbrasspipe", "-segments", "7", "-o", outPath},
-		{"meshbrasspipe", "-segments", "49", "-o", outPath},
+		{"gen", "mesh", "brasspipe"},
+		{"gen", "mesh", "brasspipe", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "brasspipe", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "brasspipe", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "brasspipe", "-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "brasspipe", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "brasspipe", "-pipes", "1", "-o", outPath},
+		{"gen", "mesh", "brasspipe", "-pipes", "7", "-o", outPath},
+		{"gen", "mesh", "brasspipe", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "brasspipe", "-segments", "49", "-o", outPath},
 	}
 
 	for _, args := range cases {

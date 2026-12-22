@@ -164,7 +164,7 @@ func TestMeshCanoeCraftCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshcanoecraft",
+		"gen", "mesh", "canoecraft",
 		"-style", "cedar",
 		"-width", "0.92",
 		"-depth", "5.10",
@@ -180,7 +180,7 @@ func TestMeshCanoeCraftCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshcanoecraft" || doc.Output != outCedar ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCedar ||
 		doc.Style != "cedar" || !doc.Paddles || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -202,7 +202,7 @@ func TestMeshCanoeCraftCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshcanoecraft",
+		"gen", "mesh", "canoecraft",
 		"-style", "aluminum",
 		"-paddles=false",
 		"-o", outAluminum,
@@ -224,15 +224,15 @@ func TestMeshCanoeCraftCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -o", []string{"meshcanoecraft"}},
-		{"extra positional arg", []string{"meshcanoecraft", "-o", out, "extra"}},
-		{"bad style", []string{"meshcanoecraft", "-style", "fiberglass", "-o", out}},
-		{"width too small", []string{"meshcanoecraft", "-width", "0.2", "-o", out}},
-		{"width too large", []string{"meshcanoecraft", "-width", "3.0", "-o", out}},
-		{"depth too small", []string{"meshcanoecraft", "-depth", "1.0", "-o", out}},
-		{"depth too large", []string{"meshcanoecraft", "-depth", "12.0", "-o", out}},
-		{"height too small", []string{"meshcanoecraft", "-height", "0.1", "-o", out}},
-		{"height too large", []string{"meshcanoecraft", "-height", "2.5", "-o", out}},
+		{"missing -o", []string{"gen", "mesh", "canoecraft"}},
+		{"extra positional arg", []string{"gen", "mesh", "canoecraft", "-o", out, "extra"}},
+		{"bad style", []string{"gen", "mesh", "canoecraft", "-style", "fiberglass", "-o", out}},
+		{"width too small", []string{"gen", "mesh", "canoecraft", "-width", "0.2", "-o", out}},
+		{"width too large", []string{"gen", "mesh", "canoecraft", "-width", "3.0", "-o", out}},
+		{"depth too small", []string{"gen", "mesh", "canoecraft", "-depth", "1.0", "-o", out}},
+		{"depth too large", []string{"gen", "mesh", "canoecraft", "-depth", "12.0", "-o", out}},
+		{"height too small", []string{"gen", "mesh", "canoecraft", "-height", "0.1", "-o", out}},
+		{"height too large", []string{"gen", "mesh", "canoecraft", "-height", "2.5", "-o", out}},
 	}
 
 	for _, tc := range cases {

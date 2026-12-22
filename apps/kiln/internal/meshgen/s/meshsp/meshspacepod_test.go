@@ -108,7 +108,7 @@ func TestMeshSpacePodDeterminism(t *testing.T) {
 
 	argsFor := func(out string) []string {
 		return []string{
-			"meshspacepod",
+			"gen", "mesh", "spacepod",
 			"-style", "droppod",
 			"-width", "2.8",
 			"-depth", "2.8",
@@ -150,7 +150,7 @@ func TestMeshSpacePodCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshspacepod",
+		"gen", "mesh", "spacepod",
 		"-style", "escape",
 		"-width", "2.5",
 		"-depth", "2.5",
@@ -169,7 +169,7 @@ func TestMeshSpacePodCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshspacepod" || doc.Output != outEscape ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outEscape ||
 		doc.Style != "escape" || doc.Thrusters != 4 || doc.Segments != 24 ||
 		doc.Submeshes != 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -195,7 +195,7 @@ func TestMeshSpacePodCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshspacepod",
+		"gen", "mesh", "spacepod",
 		"-style", "capsule",
 		"-thrusters", "4",
 		"-o", outCapsule,
@@ -214,18 +214,18 @@ func TestMeshSpacePodCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshspacepod"},
-		{"meshspacepod", "extra.glb", "-o", outPath},
-		{"meshspacepod", "-style", "unknown", "-o", outPath},
-		{"meshspacepod", "-width", "0.2", "-o", outPath},
-		{"meshspacepod", "-depth", "20", "-o", outPath},
-		{"meshspacepod", "-height", "0.5", "-o", outPath},
-		{"meshspacepod", "-hatch-open", "-0.1", "-o", outPath},
-		{"meshspacepod", "-hatch-open", "1.5", "-o", outPath},
-		{"meshspacepod", "-thrusters", "-1", "-o", outPath},
-		{"meshspacepod", "-thrusters", "9", "-o", outPath},
-		{"meshspacepod", "-segments", "4", "-o", outPath},
-		{"meshspacepod", "-segments", "80", "-o", outPath},
+		{"gen", "mesh", "spacepod"},
+		{"gen", "mesh", "spacepod", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "spacepod", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "spacepod", "-width", "0.2", "-o", outPath},
+		{"gen", "mesh", "spacepod", "-depth", "20", "-o", outPath},
+		{"gen", "mesh", "spacepod", "-height", "0.5", "-o", outPath},
+		{"gen", "mesh", "spacepod", "-hatch-open", "-0.1", "-o", outPath},
+		{"gen", "mesh", "spacepod", "-hatch-open", "1.5", "-o", outPath},
+		{"gen", "mesh", "spacepod", "-thrusters", "-1", "-o", outPath},
+		{"gen", "mesh", "spacepod", "-thrusters", "9", "-o", outPath},
+		{"gen", "mesh", "spacepod", "-segments", "4", "-o", outPath},
+		{"gen", "mesh", "spacepod", "-segments", "80", "-o", outPath},
 	}
 
 	for _, args := range cases {

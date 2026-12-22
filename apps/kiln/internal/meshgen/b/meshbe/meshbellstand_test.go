@@ -226,7 +226,7 @@ func TestMeshBellStandCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshbellstand",
+		"gen", "mesh", "bellstand",
 		"-style", "bonsho",
 		"-width", "2.6",
 		"-depth", "2.6",
@@ -243,7 +243,7 @@ func TestMeshBellStandCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshbellstand" || doc.Output != outBonsho ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outBonsho ||
 		doc.Style != "bonsho" || doc.Submeshes < 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -268,7 +268,7 @@ func TestMeshBellStandCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshbellstand",
+		"gen", "mesh", "bellstand",
 		"-style", "nautical",
 		"-swing", "-12.5",
 		"-o", outNautical,
@@ -287,15 +287,15 @@ func TestMeshBellStandCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshbellstand"},
-		{"meshbellstand", "extra.glb", "-o", outPath},
-		{"meshbellstand", "-style", "unknown", "-o", outPath},
-		{"meshbellstand", "-width", "0", "-o", outPath},
-		{"meshbellstand", "-width", "-2", "-o", outPath},
-		{"meshbellstand", "-depth", "0", "-o", outPath},
-		{"meshbellstand", "-height", "-1", "-o", outPath},
-		{"meshbellstand", "-swing", "-26", "-o", outPath},
-		{"meshbellstand", "-swing", "26", "-o", outPath},
+		{"gen", "mesh", "bellstand"},
+		{"gen", "mesh", "bellstand", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "bellstand", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "bellstand", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "bellstand", "-width", "-2", "-o", outPath},
+		{"gen", "mesh", "bellstand", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "bellstand", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "bellstand", "-swing", "-26", "-o", outPath},
+		{"gen", "mesh", "bellstand", "-swing", "26", "-o", outPath},
 	}
 
 	for _, args := range cases {

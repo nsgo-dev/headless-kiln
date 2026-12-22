@@ -103,7 +103,7 @@ func TestMeshSpacesuitDeterminism(t *testing.T) {
 
 	argsFor := func(out string) []string {
 		return []string{
-			"meshspacesuit",
+			"gen", "mesh", "spacesuit",
 			"-style", "locker",
 			"-accent", "blue",
 			"-width", "1.4",
@@ -144,7 +144,7 @@ func TestMeshSpacesuitCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshspacesuit",
+		"gen", "mesh", "spacesuit",
 		"-style", "eva",
 		"-accent", "orange",
 		"-width", "1.2",
@@ -163,7 +163,7 @@ func TestMeshSpacesuitCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshspacesuit" || doc.Output != outEVA ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outEVA ||
 		doc.Style != "eva" || doc.Accent != "orange" || !doc.VisorOpen ||
 		doc.Submeshes != 7 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected json doc: %+v", doc)
@@ -186,7 +186,7 @@ func TestMeshSpacesuitCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshspacesuit",
+		"gen", "mesh", "spacesuit",
 		"-style", "heavy",
 		"-accent", "gold",
 		"-o", outHeavy,
@@ -204,18 +204,18 @@ func TestMeshSpacesuitCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshspacesuit"},
-		{"meshspacesuit", "extra.glb", "-o", outPath},
-		{"meshspacesuit", "-style", "unknown", "-o", outPath},
-		{"meshspacesuit", "-accent", "purple", "-o", outPath},
-		{"meshspacesuit", "-width", "0.2", "-o", outPath},
-		{"meshspacesuit", "-width", "5.0", "-o", outPath},
-		{"meshspacesuit", "-depth", "0.1", "-o", outPath},
-		{"meshspacesuit", "-depth", "5.0", "-o", outPath},
-		{"meshspacesuit", "-height", "0.5", "-o", outPath},
-		{"meshspacesuit", "-height", "5.0", "-o", outPath},
-		{"meshspacesuit", "-segments", "4", "-o", outPath},
-		{"meshspacesuit", "-segments", "64", "-o", outPath},
+		{"gen", "mesh", "spacesuit"},
+		{"gen", "mesh", "spacesuit", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "spacesuit", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "spacesuit", "-accent", "purple", "-o", outPath},
+		{"gen", "mesh", "spacesuit", "-width", "0.2", "-o", outPath},
+		{"gen", "mesh", "spacesuit", "-width", "5.0", "-o", outPath},
+		{"gen", "mesh", "spacesuit", "-depth", "0.1", "-o", outPath},
+		{"gen", "mesh", "spacesuit", "-depth", "5.0", "-o", outPath},
+		{"gen", "mesh", "spacesuit", "-height", "0.5", "-o", outPath},
+		{"gen", "mesh", "spacesuit", "-height", "5.0", "-o", outPath},
+		{"gen", "mesh", "spacesuit", "-segments", "4", "-o", outPath},
+		{"gen", "mesh", "spacesuit", "-segments", "64", "-o", outPath},
 	}
 
 	for _, args := range cases {

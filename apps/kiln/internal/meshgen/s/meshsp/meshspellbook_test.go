@@ -32,7 +32,7 @@ func TestMeshSpellbookAllPresetsAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshspellbook",
+				"gen", "mesh", "spellbook",
 				"-preset", tc.name,
 				"-json",
 				"-out", outPath,
@@ -44,7 +44,7 @@ func TestMeshSpellbookAllPresetsAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshspellbook" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected envelope: %+v", doc)
 			}
 			if doc.Preset != tc.name || doc.Open != tc.defaultOpen || !doc.Glow || doc.Color != "crimson" {
@@ -125,7 +125,7 @@ func TestMeshSpellbookFlagsAndColors(t *testing.T) {
 		outPath := filepath.Join(dir, "color_"+col+".glb")
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshspellbook",
+			"gen", "mesh", "spellbook",
 			"-preset", "closed",
 			"-color", col,
 			"-out", outPath,
@@ -187,7 +187,7 @@ func TestMeshSpellbookDeterminism(t *testing.T) {
 	runOnce := func(out string, seed string) []byte {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshspellbook",
+			"gen", "mesh", "spellbook",
 			"-preset", "stack",
 			"-color", "obsidian",
 			"-seed", seed,
@@ -219,12 +219,12 @@ func TestMeshSpellbookCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshspellbook"},
-		{"meshspellbook", "extra.glb", "-out", outPath},
-		{"meshspellbook", "-preset", "unknown", "-out", outPath},
-		{"meshspellbook", "-color", "neonpink", "-out", outPath},
-		{"meshspellbook", "-scale", "0", "-out", outPath},
-		{"meshspellbook", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "spellbook"},
+		{"gen", "mesh", "spellbook", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "spellbook", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "spellbook", "-color", "neonpink", "-out", outPath},
+		{"gen", "mesh", "spellbook", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "spellbook", "-scale", "-1.5", "-out", outPath},
 	}
 
 	for _, args := range cases {

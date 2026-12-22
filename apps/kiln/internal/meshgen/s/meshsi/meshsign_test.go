@@ -19,7 +19,7 @@ func TestMeshSignCLIOperations(t *testing.T) {
 	// JSON waypost run with custom height, boards, colors, and seed.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshsign",
+		"gen", "mesh", "sign",
 		"-style", "waypost",
 		"-height", "3.0",
 		"-boards", "4",
@@ -36,7 +36,7 @@ func TestMeshSignCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshsign" || doc.Output != outWaypost ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outWaypost ||
 		doc.Style != "waypost" || doc.Boards != 4 || doc.Submeshes != 2 ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 ||
 		doc.BoundsMin[1] != 0 || math.Abs(doc.BoundsMax[1]-3.0) > 1e-3 {
@@ -60,7 +60,7 @@ func TestMeshSignCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshsign",
+		"gen", "mesh", "sign",
 		"-style", "billboard",
 		"-o", outBillboard,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -76,12 +76,12 @@ func TestMeshSignCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshsign"},
-		{"meshsign", "extra.glb", "-o", outPath},
-		{"meshsign", "-style", "hologram", "-o", outPath},
-		{"meshsign", "-height", "-1", "-o", outPath},
-		{"meshsign", "-boards", "0", "-o", outPath},
-		{"meshsign", "-boards", "7", "-o", outPath},
+		{"gen", "mesh", "sign"},
+		{"gen", "mesh", "sign", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "sign", "-style", "hologram", "-o", outPath},
+		{"gen", "mesh", "sign", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "sign", "-boards", "0", "-o", outPath},
+		{"gen", "mesh", "sign", "-boards", "7", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -93,12 +93,12 @@ func TestMeshSignCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshsign", "-post-color", "badhex", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "sign", "-post-color", "badhex", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad post-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"meshsign", "-panel-color", "#123", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "sign", "-panel-color", "#123", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad panel-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

@@ -28,7 +28,7 @@ func TestMeshDaisStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshdais",
+				"gen", "mesh", "dais",
 				"-style", tc.name,
 				"-width", "6.4",
 				"-depth", "6.2",
@@ -47,7 +47,7 @@ func TestMeshDaisStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshdais" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected result header: %+v", doc)
 			}
 			if doc.Style != tc.name || !doc.Lit || doc.Steps != 4 {
@@ -128,7 +128,7 @@ func TestMeshDaisStepsLitAndCustomDimensions(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshdais",
+		"gen", "mesh", "dais",
 		"-style", "arcane",
 		"-width", "8.0",
 		"-depth", "7.5",
@@ -206,7 +206,7 @@ func TestMeshDaisStepsLitAndCustomDimensions(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshdais",
+		"gen", "mesh", "dais",
 		"-style", "scifi",
 		"-lit=false",
 		"-o", outDark,
@@ -258,14 +258,14 @@ func TestMeshDaisCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshdais"},
-		{"meshdais", "extra.glb", "-o", outPath},
-		{"meshdais", "-style", "unknown", "-o", outPath},
-		{"meshdais", "-width", "0", "-o", outPath},
-		{"meshdais", "-depth", "-2", "-o", outPath},
-		{"meshdais", "-height", "0", "-o", outPath},
-		{"meshdais", "-steps", "1", "-o", outPath},
-		{"meshdais", "-steps", "6", "-o", outPath},
+		{"gen", "mesh", "dais"},
+		{"gen", "mesh", "dais", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "dais", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "dais", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "dais", "-depth", "-2", "-o", outPath},
+		{"gen", "mesh", "dais", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "dais", "-steps", "1", "-o", outPath},
+		{"gen", "mesh", "dais", "-steps", "6", "-o", outPath},
 	}
 
 	for _, args := range cases {

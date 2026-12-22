@@ -22,7 +22,7 @@ func TestTexMarbleVeinAllStylesAndMaps(t *testing.T) {
 		outDir := filepath.Join(baseDir, style)
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"texmarblevein",
+			"gen", "tex", "marblevein",
 			"-out", outDir,
 			"-style", style,
 			"-size", "96",
@@ -39,7 +39,7 @@ func TestTexMarbleVeinAllStylesAndMaps(t *testing.T) {
 		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 			t.Fatalf("style=%s unmarshal json: %v\n%s", style, err, stdout.String())
 		}
-		if !doc.OK || doc.Command != "texmarblevein" || doc.Style != style ||
+		if !doc.OK || doc.Command != "gen" || doc.Style != style ||
 			doc.Size != 96 || doc.Repeat != 2 || doc.Wear != 0.15 || doc.Seed != 42 {
 			t.Fatalf("style=%s unexpected doc: %+v", style, doc)
 		}
@@ -117,7 +117,7 @@ func TestTexMarbleVeinAllStylesAndMaps(t *testing.T) {
 	textDir := filepath.Join(baseDir, "textmode")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texmarblevein",
+		"gen", "tex", "marblevein",
 		"-out", textDir,
 		"-style", "nero",
 		"-size", "64",
@@ -173,7 +173,7 @@ func TestTexMarbleVeinSeamlessAndDeterministic(t *testing.T) {
 		t.Helper()
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"texmarblevein",
+			"gen", "tex", "marblevein",
 			"-out", outDir,
 			"-style", "carrara",
 			"-size", "64",
@@ -231,7 +231,7 @@ func TestTexMarbleVeinWearTintAndRepeatVariations(t *testing.T) {
 		t.Helper()
 		outDir := filepath.Join(baseDir, name)
 		args := append([]string{
-			"texmarblevein",
+			"gen", "tex", "marblevein",
 			"-out", outDir,
 			"-style", "carrara",
 			"-size", "64",
@@ -282,17 +282,17 @@ func TestTexMarbleVeinUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"texmarblevein"}},
-		{"positional_arg", []string{"texmarblevein", "-out", outDir, "extra"}},
-		{"bad_style", []string{"texmarblevein", "-out", outDir, "-style", "granite"}},
-		{"size_too_small", []string{"texmarblevein", "-out", outDir, "-size", "8"}},
-		{"size_too_large", []string{"texmarblevein", "-out", outDir, "-size", "8192"}},
-		{"repeat_too_small", []string{"texmarblevein", "-out", outDir, "-repeat", "0"}},
-		{"repeat_too_large", []string{"texmarblevein", "-out", outDir, "-repeat", "32"}},
-		{"wear_negative", []string{"texmarblevein", "-out", outDir, "-wear", "-0.1"}},
-		{"wear_over_one", []string{"texmarblevein", "-out", outDir, "-wear", "1.5"}},
-		{"bad_tint_len", []string{"texmarblevein", "-out", outDir, "-tint", "#FFF"}},
-		{"bad_tint_hex", []string{"texmarblevein", "-out", outDir, "-tint", "#ZZZZZZ"}},
+		{"missing_out", []string{"gen", "tex", "marblevein"}},
+		{"positional_arg", []string{"gen", "tex", "marblevein", "-out", outDir, "extra"}},
+		{"bad_style", []string{"gen", "tex", "marblevein", "-out", outDir, "-style", "granite"}},
+		{"size_too_small", []string{"gen", "tex", "marblevein", "-out", outDir, "-size", "8"}},
+		{"size_too_large", []string{"gen", "tex", "marblevein", "-out", outDir, "-size", "8192"}},
+		{"repeat_too_small", []string{"gen", "tex", "marblevein", "-out", outDir, "-repeat", "0"}},
+		{"repeat_too_large", []string{"gen", "tex", "marblevein", "-out", outDir, "-repeat", "32"}},
+		{"wear_negative", []string{"gen", "tex", "marblevein", "-out", outDir, "-wear", "-0.1"}},
+		{"wear_over_one", []string{"gen", "tex", "marblevein", "-out", outDir, "-wear", "1.5"}},
+		{"bad_tint_len", []string{"gen", "tex", "marblevein", "-out", outDir, "-tint", "#FFF"}},
+		{"bad_tint_hex", []string{"gen", "tex", "marblevein", "-out", outDir, "-tint", "#ZZZZZZ"}},
 	}
 
 	for _, tc := range cases {

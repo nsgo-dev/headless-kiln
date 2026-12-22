@@ -269,6 +269,8 @@ func TestPipelineInvalid(t *testing.T) {
 	}{
 		{"unknown command", "steps:\n  a:\n    command: sculp\n    outputs: [a.glb]\n", 3, `unknown command "sculp"`},
 		{"merged command", "steps:\n  a:\n    command: meshtangents\n    outputs: [a.glb]\n", 3, "kiln meshtangents was merged into kiln meshtangent: "},
+		{"moved generator", "steps:\n  a:\n    command: meshcrate\n    outputs: [a.glb]\n", 3, "kiln meshcrate moved to kiln gen mesh crate"},
+		{"unknown generator", "steps:\n  a:\n    command: gen mesh nosuchkind\n    outputs: [a.glb]\n", 3, `kiln gen has no mesh generator "nosuchkind"`},
 		{"server", "steps:\n  a:\n    command: mcp\n    outputs: [a.glb]\n", 3, "mcp cannot be a step"},
 		{"cycle", "steps:\n  a:\n    command: sculpt\n    inputs: [b.glb]\n    outputs: [a.glb]\n  b:\n    command: sculpt\n    inputs: [a.glb]\n    outputs: [b.glb]\n", 2, "cycle: a -> b -> a"},
 		{"declared cycle", "steps:\n  a:\n    command: sculpt\n    deps: [b]\n    outputs: [a.glb]\n  b:\n    command: sculpt\n    deps: [a]\n    outputs: [b.glb]\n", 2, "cycle: a -> b -> a"},

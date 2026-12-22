@@ -29,7 +29,7 @@ func TestMeshCheesePressAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshcheesepress",
+				"gen", "mesh", "cheesepress",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -43,7 +43,7 @@ func TestMeshCheesePressAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshcheesepress" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -147,7 +147,7 @@ func TestMeshCheesePressCustomDimensionsAndPlainOutput(t *testing.T) {
 	outPath := filepath.Join(dir, "custom_rack.glb")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshcheesepress",
+		"gen", "mesh", "cheesepress",
 		"-style", "rack",
 		"-width", "1.80",
 		"-depth", "0.65",
@@ -200,7 +200,7 @@ func TestMeshCheesePressDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshcheesepress",
+			"gen", "mesh", "cheesepress",
 			"-style", "lever",
 			"-seed", "123",
 			"-o", out,
@@ -227,13 +227,13 @@ func TestMeshCheesePressCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshcheesepress"},
-		{"meshcheesepress", "extra.glb", "-o", outPath},
-		{"meshcheesepress", "-style", "hydraulic", "-o", outPath},
-		{"meshcheesepress", "-width", "0.05", "-o", outPath},
-		{"meshcheesepress", "-width", "9.0", "-o", outPath},
-		{"meshcheesepress", "-depth", "-1", "-o", outPath},
-		{"meshcheesepress", "-height", "10.0", "-o", outPath},
+		{"gen", "mesh", "cheesepress"},
+		{"gen", "mesh", "cheesepress", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "cheesepress", "-style", "hydraulic", "-o", outPath},
+		{"gen", "mesh", "cheesepress", "-width", "0.05", "-o", outPath},
+		{"gen", "mesh", "cheesepress", "-width", "9.0", "-o", outPath},
+		{"gen", "mesh", "cheesepress", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "cheesepress", "-height", "10.0", "-o", outPath},
 	}
 
 	for _, args := range cases {

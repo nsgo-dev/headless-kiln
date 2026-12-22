@@ -256,7 +256,7 @@ func TestMeshStageCurtainCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshstagecurtain",
+		"gen", "mesh", "stagecurtain",
 		"-style", "opera",
 		"-width", "8.5",
 		"-depth", "2.8",
@@ -275,7 +275,7 @@ func TestMeshStageCurtainCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshstagecurtain" || doc.Output != outOpera ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outOpera ||
 		doc.Style != "opera" || !doc.Lit || !doc.HasEmissive ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 8 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -301,7 +301,7 @@ func TestMeshStageCurtainCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshstagecurtain",
+		"gen", "mesh", "stagecurtain",
 		"-style", "cinema",
 		"-open", "0.25",
 		"-lit=false",
@@ -319,17 +319,17 @@ func TestMeshStageCurtainCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshstagecurtain"},
-		{"meshstagecurtain", "extra.glb", "-o", outPath},
-		{"meshstagecurtain", "-style", "unknown", "-o", outPath},
-		{"meshstagecurtain", "-width", "1.0", "-o", outPath},
-		{"meshstagecurtain", "-width", "50", "-o", outPath},
-		{"meshstagecurtain", "-depth", "0.2", "-o", outPath},
-		{"meshstagecurtain", "-height", "1.0", "-o", outPath},
-		{"meshstagecurtain", "-open", "-0.1", "-o", outPath},
-		{"meshstagecurtain", "-open", "1.2", "-o", outPath},
-		{"meshstagecurtain", "-pleats", "2", "-o", outPath},
-		{"meshstagecurtain", "-pleats", "64", "-o", outPath},
+		{"gen", "mesh", "stagecurtain"},
+		{"gen", "mesh", "stagecurtain", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "stagecurtain", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "stagecurtain", "-width", "1.0", "-o", outPath},
+		{"gen", "mesh", "stagecurtain", "-width", "50", "-o", outPath},
+		{"gen", "mesh", "stagecurtain", "-depth", "0.2", "-o", outPath},
+		{"gen", "mesh", "stagecurtain", "-height", "1.0", "-o", outPath},
+		{"gen", "mesh", "stagecurtain", "-open", "-0.1", "-o", outPath},
+		{"gen", "mesh", "stagecurtain", "-open", "1.2", "-o", outPath},
+		{"gen", "mesh", "stagecurtain", "-pleats", "2", "-o", outPath},
+		{"gen", "mesh", "stagecurtain", "-pleats", "64", "-o", outPath},
 	}
 
 	for _, args := range cases {

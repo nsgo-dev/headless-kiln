@@ -74,7 +74,7 @@ func TestMeshBridgeCraneAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshbridgecrane",
+				"gen", "mesh", "bridgecrane",
 				"-style", style,
 				"-trolley", "0.60",
 				"-drop", "0.40",
@@ -91,7 +91,7 @@ func TestMeshBridgeCraneAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", style, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshbridgecrane" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != style || !doc.Lit || !doc.HasEmissive || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", style, doc)
 			}
@@ -170,7 +170,7 @@ func TestMeshBridgeCraneAllStylesAndValidity(t *testing.T) {
 	// Plain-text CLI summary output check.
 	plainOut := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshbridgecrane", "-style", "factory", "-out", plainOut}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "bridgecrane", "-style", "factory", "-out", plainOut}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("plain run exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), plainOut) || !strings.Contains(stdout.String(), "style=factory") {
@@ -322,7 +322,7 @@ func TestMeshBridgeCraneValidationAndHelp(t *testing.T) {
 
 	// Help flag (-h) must succeed and not be shadowed by any flag.
 	var helpOut, helpErr bytes.Buffer
-	if code := Run([]string{"meshbridgecrane", "-h"}, nil, &helpOut, &helpErr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "bridgecrane", "-h"}, nil, &helpOut, &helpErr); code != ExitOK {
 		t.Fatalf("expected -h exit %d, got %d (stderr=%s)", ExitOK, code, helpErr.String())
 	}
 
@@ -330,15 +330,15 @@ func TestMeshBridgeCraneValidationAndHelp(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"meshbridgecrane"}},
-		{"positional_arg", []string{"meshbridgecrane", "-out", validOut, "extra"}},
-		{"bad_style", []string{"meshbridgecrane", "-out", validOut, "-style", "tower"}},
-		{"bad_material", []string{"meshbridgecrane", "-out", validOut, "-material", "wood"}},
-		{"span_low", []string{"meshbridgecrane", "-out", validOut, "-span", "2.0"}},
-		{"width_high", []string{"meshbridgecrane", "-out", validOut, "-width", "50.0"}},
-		{"height_low", []string{"meshbridgecrane", "-out", validOut, "-height", "1.0"}},
-		{"trolley_oob", []string{"meshbridgecrane", "-out", validOut, "-trolley", "1.5"}},
-		{"drop_oob", []string{"meshbridgecrane", "-out", validOut, "-drop", "-0.1"}},
+		{"missing_out", []string{"gen", "mesh", "bridgecrane"}},
+		{"positional_arg", []string{"gen", "mesh", "bridgecrane", "-out", validOut, "extra"}},
+		{"bad_style", []string{"gen", "mesh", "bridgecrane", "-out", validOut, "-style", "tower"}},
+		{"bad_material", []string{"gen", "mesh", "bridgecrane", "-out", validOut, "-material", "wood"}},
+		{"span_low", []string{"gen", "mesh", "bridgecrane", "-out", validOut, "-span", "2.0"}},
+		{"width_high", []string{"gen", "mesh", "bridgecrane", "-out", validOut, "-width", "50.0"}},
+		{"height_low", []string{"gen", "mesh", "bridgecrane", "-out", validOut, "-height", "1.0"}},
+		{"trolley_oob", []string{"gen", "mesh", "bridgecrane", "-out", validOut, "-trolley", "1.5"}},
+		{"drop_oob", []string{"gen", "mesh", "bridgecrane", "-out", validOut, "-drop", "-0.1"}},
 	}
 
 	for _, tc := range cases {
@@ -352,7 +352,7 @@ func TestMeshBridgeCraneValidationAndHelp(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &env); err != nil {
 				t.Fatalf("%s: expected valid JSON error envelope, got %v (%s)", tc.name, err, stdout.String())
 			}
-			if env.OK || env.Command != "meshbridgecrane" || env.Error == "" {
+			if env.OK || env.Command != "gen" || env.Error == "" {
 				t.Fatalf("%s: unexpected error envelope: %+v", tc.name, env)
 			}
 		})

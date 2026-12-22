@@ -67,7 +67,7 @@ func TestTexBraidAllStylesAndMaps(t *testing.T) {
 
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texbraid",
+				"gen", "tex", "braid",
 				"-style", tc.name,
 				"-mode", "albedo",
 				"-size", "64",
@@ -92,7 +92,7 @@ func TestTexBraidAllStylesAndMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texbraid" || doc.Style != tc.name || doc.Mode != "albedo" ||
+			if !doc.OK || doc.Command != "gen" || doc.Style != tc.name || doc.Mode != "albedo" ||
 				doc.Width != 64 || doc.Height != 64 || doc.Seed != 101 {
 				t.Fatalf("unexpected doc: %+v", doc)
 			}
@@ -193,7 +193,7 @@ func TestTexBraidDeterminismAndModes(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"texbraid", "-style", "wicker", "-size", "48", "-seed", pair.seed, "-o", pair.path,
+			"gen", "tex", "braid", "-style", "wicker", "-size", "48", "-seed", pair.seed, "-o", pair.path,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("texbraid failed: %d %s", code, stderr.String())
 		}
@@ -226,7 +226,7 @@ func TestTexBraidDeterminismAndModes(t *testing.T) {
 		outM := filepath.Join(dir, "mode_"+mode+".png")
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"texbraid", "-style", "wire", "-mode", mode, "-size", "32", "-width", "48", "-o", outM,
+			"gen", "tex", "braid", "-style", "wire", "-mode", mode, "-size", "32", "-width", "48", "-o", outM,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("texbraid mode=%s failed: %d %s", mode, code, stderr.String())
 		}
@@ -242,22 +242,22 @@ func TestTexBraidUsageErrors(t *testing.T) {
 	out := filepath.Join(dir, "err.png")
 
 	cases := [][]string{
-		{"texbraid"},
-		{"texbraid", "extra-arg", "-o", out},
-		{"texbraid", "-style", "unknown", "-o", out},
-		{"texbraid", "-mode", "unknown", "-o", out},
-		{"texbraid", "-size", "8", "-o", out},
-		{"texbraid", "-size", "4096", "-o", out},
-		{"texbraid", "-width", "8", "-o", out},
-		{"texbraid", "-height", "4096", "-o", out},
-		{"texbraid", "-strands", "0", "-o", out},
-		{"texbraid", "-strands", "32", "-o", out},
-		{"texbraid", "-tightness", "0.1", "-o", out},
-		{"texbraid", "-tightness", "1.5", "-o", out},
-		{"texbraid", "-wear", "-0.1", "-o", out},
-		{"texbraid", "-wear", "1.2", "-o", out},
-		{"texbraid", "-normal-strength", "0", "-o", out},
-		{"texbraid", "-normal-strength", "20", "-o", out},
+		{"gen", "tex", "braid"},
+		{"gen", "tex", "braid", "extra-arg", "-o", out},
+		{"gen", "tex", "braid", "-style", "unknown", "-o", out},
+		{"gen", "tex", "braid", "-mode", "unknown", "-o", out},
+		{"gen", "tex", "braid", "-size", "8", "-o", out},
+		{"gen", "tex", "braid", "-size", "4096", "-o", out},
+		{"gen", "tex", "braid", "-width", "8", "-o", out},
+		{"gen", "tex", "braid", "-height", "4096", "-o", out},
+		{"gen", "tex", "braid", "-strands", "0", "-o", out},
+		{"gen", "tex", "braid", "-strands", "32", "-o", out},
+		{"gen", "tex", "braid", "-tightness", "0.1", "-o", out},
+		{"gen", "tex", "braid", "-tightness", "1.5", "-o", out},
+		{"gen", "tex", "braid", "-wear", "-0.1", "-o", out},
+		{"gen", "tex", "braid", "-wear", "1.2", "-o", out},
+		{"gen", "tex", "braid", "-normal-strength", "0", "-o", out},
+		{"gen", "tex", "braid", "-normal-strength", "20", "-o", out},
 	}
 
 	for _, args := range cases {

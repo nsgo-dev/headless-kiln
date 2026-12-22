@@ -193,7 +193,7 @@ func TestMeshCampStoveCLIExecutionAndErrors(t *testing.T) {
 	// JSON CLI execution.
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshcampstove",
+		"gen", "mesh", "campstove",
 		"-o", outPath,
 		"-style", "canister",
 		"-width", "0.18",
@@ -228,7 +228,7 @@ func TestMeshCampStoveCLIExecutionAndErrors(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshcampstove" || doc.Output != outPath {
+	if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 		t.Fatalf("unexpected json header: %+v", doc)
 	}
 	if doc.Style != "canister" || math.Abs(doc.Width-0.18) > 1e-6 || math.Abs(doc.Height-0.26) > 1e-6 || !doc.Lit || !doc.Cookware || doc.Seed != 19 {
@@ -255,7 +255,7 @@ func TestMeshCampStoveCLIExecutionAndErrors(t *testing.T) {
 	plainOut := filepath.Join(dir, "woodstove.glb")
 	stdout.Reset()
 	stderr.Reset()
-	code = Run([]string{"meshcampstove", "-o", plainOut, "-style", "woodstove", "-lit=false"}, nil, &stdout, &stderr)
+	code = Run([]string{"gen", "mesh", "campstove", "-o", plainOut, "-style", "woodstove", "-lit=false"}, nil, &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("Run plain exit %d, stderr=%s", code, stderr.String())
 	}
@@ -265,11 +265,11 @@ func TestMeshCampStoveCLIExecutionAndErrors(t *testing.T) {
 
 	// Error cases.
 	errCases := [][]string{
-		{"meshcampstove"},
-		{"meshcampstove", "-o", filepath.Join(dir, "bad.glb"), "-style", "nuclear"},
-		{"meshcampstove", "-o", filepath.Join(dir, "bad.glb"), "-width", "0.01"},
-		{"meshcampstove", "-o", filepath.Join(dir, "bad.glb"), "-height", "9.9"},
-		{"meshcampstove", "-o", filepath.Join(dir, "bad.glb"), "extra_arg"},
+		{"gen", "mesh", "campstove"},
+		{"gen", "mesh", "campstove", "-o", filepath.Join(dir, "bad.glb"), "-style", "nuclear"},
+		{"gen", "mesh", "campstove", "-o", filepath.Join(dir, "bad.glb"), "-width", "0.01"},
+		{"gen", "mesh", "campstove", "-o", filepath.Join(dir, "bad.glb"), "-height", "9.9"},
+		{"gen", "mesh", "campstove", "-o", filepath.Join(dir, "bad.glb"), "extra_arg"},
 	}
 	for _, args := range errCases {
 		stdout.Reset()

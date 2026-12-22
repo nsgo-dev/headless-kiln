@@ -18,7 +18,7 @@ func TestTexCobblestoneCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texcobblestone",
+		"gen", "tex", "cobblestone",
 		"-width", "64",
 		"-height", "64",
 		"-pattern", "cobble",
@@ -45,7 +45,7 @@ func TestTexCobblestoneCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texcobblestone" || doc.Pattern != "cobble" || doc.Mode != "albedo" ||
+	if !doc.OK || doc.Command != "gen" || doc.Pattern != "cobble" || doc.Mode != "albedo" ||
 		doc.Width != 64 || doc.Height != 64 || doc.Scale != 6 || doc.Moss != 0.5 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -78,7 +78,7 @@ func TestTexCobblestoneCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texcobblestone",
+		"gen", "tex", "cobblestone",
 		"-width", "48",
 		"-height", "48",
 		"-pattern", "fan",
@@ -98,25 +98,25 @@ func TestTexCobblestoneCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texcobblestone"},
-		{"texcobblestone", "extra-arg", "-o", outPath},
-		{"texcobblestone", "-pattern", "invalid", "-o", outPath},
-		{"texcobblestone", "-mode", "invalid", "-o", outPath},
-		{"texcobblestone", "-width", "0", "-o", outPath},
-		{"texcobblestone", "-height", "-8", "-o", outPath},
-		{"texcobblestone", "-width", "8192", "-o", outPath},
-		{"texcobblestone", "-scale", "0", "-o", outPath},
-		{"texcobblestone", "-scale", "100", "-o", outPath},
-		{"texcobblestone", "-jitter", "-0.1", "-o", outPath},
-		{"texcobblestone", "-jitter", "1.5", "-o", outPath},
-		{"texcobblestone", "-gap", "-0.01", "-o", outPath},
-		{"texcobblestone", "-gap", "0.5", "-o", outPath},
-		{"texcobblestone", "-roundness", "1.2", "-o", outPath},
-		{"texcobblestone", "-moss", "-0.2", "-o", outPath},
-		{"texcobblestone", "-moss", "1.2", "-o", outPath},
-		{"texcobblestone", "-color1", "not-hex", "-o", outPath},
-		{"texcobblestone", "-color2", "#12345", "-o", outPath},
-		{"texcobblestone", "-mortar-color", "#gggggg", "-o", outPath},
+		{"gen", "tex", "cobblestone"},
+		{"gen", "tex", "cobblestone", "extra-arg", "-o", outPath},
+		{"gen", "tex", "cobblestone", "-pattern", "invalid", "-o", outPath},
+		{"gen", "tex", "cobblestone", "-mode", "invalid", "-o", outPath},
+		{"gen", "tex", "cobblestone", "-width", "0", "-o", outPath},
+		{"gen", "tex", "cobblestone", "-height", "-8", "-o", outPath},
+		{"gen", "tex", "cobblestone", "-width", "8192", "-o", outPath},
+		{"gen", "tex", "cobblestone", "-scale", "0", "-o", outPath},
+		{"gen", "tex", "cobblestone", "-scale", "100", "-o", outPath},
+		{"gen", "tex", "cobblestone", "-jitter", "-0.1", "-o", outPath},
+		{"gen", "tex", "cobblestone", "-jitter", "1.5", "-o", outPath},
+		{"gen", "tex", "cobblestone", "-gap", "-0.01", "-o", outPath},
+		{"gen", "tex", "cobblestone", "-gap", "0.5", "-o", outPath},
+		{"gen", "tex", "cobblestone", "-roundness", "1.2", "-o", outPath},
+		{"gen", "tex", "cobblestone", "-moss", "-0.2", "-o", outPath},
+		{"gen", "tex", "cobblestone", "-moss", "1.2", "-o", outPath},
+		{"gen", "tex", "cobblestone", "-color1", "not-hex", "-o", outPath},
+		{"gen", "tex", "cobblestone", "-color2", "#12345", "-o", outPath},
+		{"gen", "tex", "cobblestone", "-mortar-color", "#gggggg", "-o", outPath},
 	}
 
 	for _, args := range cases {

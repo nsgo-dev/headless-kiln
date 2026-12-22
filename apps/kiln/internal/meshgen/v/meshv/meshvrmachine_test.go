@@ -32,7 +32,7 @@ func TestMeshVRMachineStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshvrmachine",
+				"gen", "mesh", "vrmachine",
 				"-style", style,
 				"-seed", "7",
 				"-json",
@@ -46,7 +46,7 @@ func TestMeshVRMachineStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshvrmachine" || doc.Style != style || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Style != style || doc.Output != outPath {
 				t.Fatalf("unexpected doc: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes != len(wantMats) {
@@ -129,7 +129,7 @@ func TestMeshVRMachineThemesDimensionsAndDeterminism(t *testing.T) {
 			outPath := filepath.Join(dir, "theme_"+theme+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshvrmachine",
+				"gen", "mesh", "vrmachine",
 				"-style", "chair",
 				"-theme", theme,
 				"-o", outPath,
@@ -147,7 +147,7 @@ func TestMeshVRMachineThemesDimensionsAndDeterminism(t *testing.T) {
 	scaledPath := filepath.Join(dir, "scaled.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshvrmachine",
+		"gen", "mesh", "vrmachine",
 		"-style", "simulator",
 		"-width", "1.80",
 		"-depth", "2.40",
@@ -180,7 +180,7 @@ func TestMeshVRMachineThemesDimensionsAndDeterminism(t *testing.T) {
 	} {
 		var so, se bytes.Buffer
 		if code := Run([]string{
-			"meshvrmachine",
+			"gen", "mesh", "vrmachine",
 			"-style", "treadmill",
 			"-seed", tc.seed,
 			"-o", tc.out,
@@ -216,13 +216,13 @@ func TestMeshVRMachineUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{name: "missing_o", args: []string{"meshvrmachine"}},
-		{name: "bad_style", args: []string{"meshvrmachine", "-style", "unknown", "-o", outPath}},
-		{name: "bad_theme", args: []string{"meshvrmachine", "-theme", "neon", "-o", outPath}},
-		{name: "neg_width", args: []string{"meshvrmachine", "-width", "-1", "-o", outPath}},
-		{name: "neg_depth", args: []string{"meshvrmachine", "-depth", "-0.5", "-o", outPath}},
-		{name: "neg_height", args: []string{"meshvrmachine", "-height", "-2", "-o", outPath}},
-		{name: "positional", args: []string{"meshvrmachine", "-o", outPath, "extra"}},
+		{name: "missing_o", args: []string{"gen", "mesh", "vrmachine"}},
+		{name: "bad_style", args: []string{"gen", "mesh", "vrmachine", "-style", "unknown", "-o", outPath}},
+		{name: "bad_theme", args: []string{"gen", "mesh", "vrmachine", "-theme", "neon", "-o", outPath}},
+		{name: "neg_width", args: []string{"gen", "mesh", "vrmachine", "-width", "-1", "-o", outPath}},
+		{name: "neg_depth", args: []string{"gen", "mesh", "vrmachine", "-depth", "-0.5", "-o", outPath}},
+		{name: "neg_height", args: []string{"gen", "mesh", "vrmachine", "-height", "-2", "-o", outPath}},
+		{name: "positional", args: []string{"gen", "mesh", "vrmachine", "-o", outPath, "extra"}},
 	}
 
 	for _, tc := range cases {

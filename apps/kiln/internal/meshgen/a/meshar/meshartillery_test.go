@@ -21,7 +21,7 @@ func TestMeshArtilleryAllStylesJSON(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshartillery",
+				"gen", "mesh", "artillery",
 				"-o", outPath,
 				"-style", style,
 				"-width", "2.6",
@@ -40,7 +40,7 @@ func TestMeshArtilleryAllStylesJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshartillery" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != style || doc.Elev != 24 || !doc.Shells || doc.Seed != 7 {
@@ -87,7 +87,7 @@ func TestMeshArtilleryElevAndShellsVariations(t *testing.T) {
 	// Plain text run without shells.
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshartillery",
+		"gen", "mesh", "artillery",
 		"-o", outNoShells,
 		"-style", "howitzer",
 		"-elev", "5",
@@ -119,9 +119,9 @@ func TestMeshArtilleryElevAndShellsVariations(t *testing.T) {
 
 	// Verify elevation angle changes output GLB bytes across styles.
 	for _, args := range [][]string{
-		{"meshartillery", "-o", outWithShells, "-style", "naval", "-elev", "10", "-shells=true", "-seed", "5"},
-		{"meshartillery", "-o", outLowElev, "-style", "mortar", "-elev", "5", "-shells=false", "-seed", "5"},
-		{"meshartillery", "-o", outHighElev, "-style", "mortar", "-elev", "60", "-shells=false", "-seed", "5"},
+		{"gen", "mesh", "artillery", "-o", outWithShells, "-style", "naval", "-elev", "10", "-shells=true", "-seed", "5"},
+		{"gen", "mesh", "artillery", "-o", outLowElev, "-style", "mortar", "-elev", "5", "-shells=false", "-seed", "5"},
+		{"gen", "mesh", "artillery", "-o", outHighElev, "-style", "mortar", "-elev", "60", "-shells=false", "-seed", "5"},
 	} {
 		var outBuf, errBuf bytes.Buffer
 		if c := Run(args, nil, &outBuf, &errBuf); c != ExitOK {
@@ -147,9 +147,9 @@ func TestMeshArtilleryDeterminismAndValidity(t *testing.T) {
 	outB := filepath.Join(dir, "b.glb")
 	outC := filepath.Join(dir, "c.glb")
 
-	argsA := []string{"meshartillery", "-o", outA, "-style", "howitzer", "-seed", "42", "-json"}
-	argsB := []string{"meshartillery", "-o", outB, "-style", "howitzer", "-seed", "42", "-json"}
-	argsC := []string{"meshartillery", "-o", outC, "-style", "howitzer", "-seed", "99", "-json"}
+	argsA := []string{"gen", "mesh", "artillery", "-o", outA, "-style", "howitzer", "-seed", "42", "-json"}
+	argsB := []string{"gen", "mesh", "artillery", "-o", outB, "-style", "howitzer", "-seed", "42", "-json"}
+	argsC := []string{"gen", "mesh", "artillery", "-o", outC, "-style", "howitzer", "-seed", "99", "-json"}
 
 	for _, args := range [][]string{argsA, argsB, argsC} {
 		var outBuf, errBuf bytes.Buffer
@@ -231,15 +231,15 @@ func TestMeshArtilleryValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"meshartillery"}},
-		{"bad_ext", []string{"meshartillery", "-o", filepath.Join(dir, "out.obj")}},
-		{"bad_style", []string{"meshartillery", "-o", validOut, "-style", "railgun"}},
-		{"bad_width", []string{"meshartillery", "-o", validOut, "-width", "0"}},
-		{"bad_depth", []string{"meshartillery", "-o", validOut, "-depth", "-1"}},
-		{"bad_height", []string{"meshartillery", "-o", validOut, "-height", "0"}},
-		{"bad_elev_neg", []string{"meshartillery", "-o", validOut, "-elev", "-1"}},
-		{"bad_elev_high", []string{"meshartillery", "-o", validOut, "-elev", "70"}},
-		{"extra_arg", []string{"meshartillery", "-o", validOut, "extra"}},
+		{"missing_out", []string{"gen", "mesh", "artillery"}},
+		{"bad_ext", []string{"gen", "mesh", "artillery", "-o", filepath.Join(dir, "out.obj")}},
+		{"bad_style", []string{"gen", "mesh", "artillery", "-o", validOut, "-style", "railgun"}},
+		{"bad_width", []string{"gen", "mesh", "artillery", "-o", validOut, "-width", "0"}},
+		{"bad_depth", []string{"gen", "mesh", "artillery", "-o", validOut, "-depth", "-1"}},
+		{"bad_height", []string{"gen", "mesh", "artillery", "-o", validOut, "-height", "0"}},
+		{"bad_elev_neg", []string{"gen", "mesh", "artillery", "-o", validOut, "-elev", "-1"}},
+		{"bad_elev_high", []string{"gen", "mesh", "artillery", "-o", validOut, "-elev", "70"}},
+		{"extra_arg", []string{"gen", "mesh", "artillery", "-o", validOut, "extra"}},
 	}
 
 	for _, tc := range cases {

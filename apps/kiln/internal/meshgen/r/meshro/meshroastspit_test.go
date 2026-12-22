@@ -194,7 +194,7 @@ func TestMeshRoastSpitCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshroastspit",
+		"gen", "mesh", "roastspit",
 		"-o", outTavern,
 		"-style", "tavern",
 		"-width", "2.4",
@@ -212,7 +212,7 @@ func TestMeshRoastSpitCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal JSON: %v\nstdout=%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshroastspit" || doc.Style != "tavern" || !doc.HasEmissive {
+	if !doc.OK || doc.Command != "gen" || doc.Style != "tavern" || !doc.HasEmissive {
 		t.Fatalf("unexpected JSON doc: %+v", doc)
 	}
 
@@ -232,7 +232,7 @@ func TestMeshRoastSpitCLIOperations(t *testing.T) {
 	outViking := filepath.Join(dir, "viking.glb")
 	stdout.Reset()
 	stderr.Reset()
-	code = Run([]string{"meshroastspit", "-o", outViking, "-style", "viking", "-lit=false"}, nil, &stdout, &stderr)
+	code = Run([]string{"gen", "mesh", "roastspit", "-o", outViking, "-style", "viking", "-lit=false"}, nil, &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("Run viking unlit failed: code=%d stderr=%s", code, stderr.String())
 	}
@@ -242,12 +242,12 @@ func TestMeshRoastSpitCLIOperations(t *testing.T) {
 
 	// Validation error cases.
 	for _, bad := range [][]string{
-		{"meshroastspit"},
-		{"meshroastspit", "-o", outTavern, "extra"},
-		{"meshroastspit", "-o", outTavern, "-style", "unknown"},
-		{"meshroastspit", "-o", outTavern, "-width", "-1"},
-		{"meshroastspit", "-o", outTavern, "-depth", "99"},
-		{"meshroastspit", "-o", outTavern, "-height", "0.1"},
+		{"gen", "mesh", "roastspit"},
+		{"gen", "mesh", "roastspit", "-o", outTavern, "extra"},
+		{"gen", "mesh", "roastspit", "-o", outTavern, "-style", "unknown"},
+		{"gen", "mesh", "roastspit", "-o", outTavern, "-width", "-1"},
+		{"gen", "mesh", "roastspit", "-o", outTavern, "-depth", "99"},
+		{"gen", "mesh", "roastspit", "-o", outTavern, "-height", "0.1"},
 	} {
 		stdout.Reset()
 		stderr.Reset()

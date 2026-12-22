@@ -18,7 +18,7 @@ func TestTexRoofingCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texroofing",
+		"gen", "tex", "roofing",
 		"-width", "64",
 		"-height", "48",
 		"-style", "terracotta",
@@ -44,7 +44,7 @@ func TestTexRoofingCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texroofing" || doc.Style != "terracotta" || doc.Mode != "albedo" ||
+	if !doc.OK || doc.Command != "gen" || doc.Style != "terracotta" || doc.Mode != "albedo" ||
 		doc.Width != 64 || doc.Height != 48 || doc.Rows != 4 || doc.Cols != 4 || doc.Seed != 17 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -78,7 +78,7 @@ func TestTexRoofingCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texroofing",
+		"gen", "tex", "roofing",
 		"-width", "32",
 		"-height", "32",
 		"-style", "shake",
@@ -97,19 +97,19 @@ func TestTexRoofingCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texroofing"},
-		{"texroofing", "extra-arg", "-o", outPath},
-		{"texroofing", "-style", "unknown", "-o", outPath},
-		{"texroofing", "-mode", "normal", "-o", outPath},
-		{"texroofing", "-width", "0", "-o", outPath},
-		{"texroofing", "-height", "-8", "-o", outPath},
-		{"texroofing", "-rows", "0", "-o", outPath},
-		{"texroofing", "-cols", "128", "-o", outPath},
-		{"texroofing", "-moss", "-0.1", "-o", outPath},
-		{"texroofing", "-moss", "1.5", "-o", outPath},
-		{"texroofing", "-wear", "-0.1", "-o", outPath},
-		{"texroofing", "-wear", "1.5", "-o", outPath},
-		{"texroofing", "-color1", "invalid", "-o", outPath},
+		{"gen", "tex", "roofing"},
+		{"gen", "tex", "roofing", "extra-arg", "-o", outPath},
+		{"gen", "tex", "roofing", "-style", "unknown", "-o", outPath},
+		{"gen", "tex", "roofing", "-mode", "normal", "-o", outPath},
+		{"gen", "tex", "roofing", "-width", "0", "-o", outPath},
+		{"gen", "tex", "roofing", "-height", "-8", "-o", outPath},
+		{"gen", "tex", "roofing", "-rows", "0", "-o", outPath},
+		{"gen", "tex", "roofing", "-cols", "128", "-o", outPath},
+		{"gen", "tex", "roofing", "-moss", "-0.1", "-o", outPath},
+		{"gen", "tex", "roofing", "-moss", "1.5", "-o", outPath},
+		{"gen", "tex", "roofing", "-wear", "-0.1", "-o", outPath},
+		{"gen", "tex", "roofing", "-wear", "1.5", "-o", outPath},
+		{"gen", "tex", "roofing", "-color1", "invalid", "-o", outPath},
 	}
 
 	for _, args := range cases {

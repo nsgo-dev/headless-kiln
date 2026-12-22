@@ -29,7 +29,7 @@ func TestMeshPostboxPropStylesAndValidity(t *testing.T) {
 			out := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshpostboxprop",
+				"gen", "mesh", "postboxprop",
 				"-style", tc.name,
 				"-open", "0.35",
 				"-seed", "7",
@@ -44,7 +44,7 @@ func TestMeshPostboxPropStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshpostboxprop" || doc.Output != out || doc.Style != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != out || doc.Style != tc.name {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.Material != tc.defaultMat {
@@ -133,7 +133,7 @@ func TestMeshPostboxPropDeterminismAndVariations(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshpostboxprop",
+			"gen", "mesh", "postboxprop",
 			"-style", "british",
 			"-width", "0.55",
 			"-depth", "0.55",
@@ -234,15 +234,15 @@ func TestMeshPostboxPropValidationErrorsAndHelp(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing out", []string{"meshpostboxprop", "-style", "american"}},
-		{"bad style", []string{"meshpostboxprop", "-style", "futuristic", "-out", out}},
-		{"bad material", []string{"meshpostboxprop", "-material", "neon-pink", "-out", out}},
-		{"width too small", []string{"meshpostboxprop", "-width", "0.1", "-out", out}},
-		{"depth too large", []string{"meshpostboxprop", "-depth", "5.0", "-out", out}},
-		{"height too small", []string{"meshpostboxprop", "-height", "0.2", "-out", out}},
-		{"open negative", []string{"meshpostboxprop", "-open", "-0.1", "-out", out}},
-		{"open above one", []string{"meshpostboxprop", "-open", "1.2", "-out", out}},
-		{"positional arg", []string{"meshpostboxprop", "-out", out, "extra"}},
+		{"missing out", []string{"gen", "mesh", "postboxprop", "-style", "american"}},
+		{"bad style", []string{"gen", "mesh", "postboxprop", "-style", "futuristic", "-out", out}},
+		{"bad material", []string{"gen", "mesh", "postboxprop", "-material", "neon-pink", "-out", out}},
+		{"width too small", []string{"gen", "mesh", "postboxprop", "-width", "0.1", "-out", out}},
+		{"depth too large", []string{"gen", "mesh", "postboxprop", "-depth", "5.0", "-out", out}},
+		{"height too small", []string{"gen", "mesh", "postboxprop", "-height", "0.2", "-out", out}},
+		{"open negative", []string{"gen", "mesh", "postboxprop", "-open", "-0.1", "-out", out}},
+		{"open above one", []string{"gen", "mesh", "postboxprop", "-open", "1.2", "-out", out}},
+		{"positional arg", []string{"gen", "mesh", "postboxprop", "-out", out, "extra"}},
 	}
 
 	for _, tc := range cases {
@@ -257,7 +257,7 @@ func TestMeshPostboxPropValidationErrorsAndHelp(t *testing.T) {
 
 	// Verify -h is reserved for help and exits 0.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshpostboxprop", "-h"}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "postboxprop", "-h"}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("-h failed: exit=%d stderr=%s", code, stderr.String())
 	}
 }

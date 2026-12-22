@@ -87,14 +87,14 @@ func TestMeshMechHeadAllStylesAndGeometry(t *testing.T) {
 
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
-			if code := Run([]string{"meshmechhead", "-style", style, "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitOK {
+			if code := Run([]string{"gen", "mesh", "mechhead", "-style", style, "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitOK {
 				t.Fatalf("CLI style %s failed (exit %d): stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
 			}
 			var doc mmhdResult
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", style, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshmechhead" || doc.Style != style || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Style != style || doc.Output != outPath {
 				t.Fatalf("unexpected JSON result for %s: %+v", style, doc)
 			}
 
@@ -119,7 +119,7 @@ func TestMeshMechHeadDimensionsAndPlainOutput(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshmechhead",
+		"gen", "mesh", "mechhead",
 		"-style", "titan",
 		"-width", "3.2",
 		"-depth", "3.6",
@@ -149,7 +149,7 @@ func TestMeshMechHeadDimensionsAndPlainOutput(t *testing.T) {
 	outPlain := filepath.Join(dir, "plain_gundam.glb")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"meshmechhead", "-o", outPlain}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "mechhead", "-o", outPlain}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("plain gundam failed (exit %d): stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPlain) ||
@@ -174,7 +174,7 @@ func TestMeshMechHeadDeterminism(t *testing.T) {
 		{outC, "99"},
 	} {
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{"meshmechhead", "-style", "cyclops", "-seed", tc.seed, "-o", tc.out}, nil, &stdout, &stderr); code != ExitOK {
+		if code := Run([]string{"gen", "mesh", "mechhead", "-style", "cyclops", "-seed", tc.seed, "-o", tc.out}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("determinism run (%s) failed: %s", tc.seed, stderr.String())
 		}
 	}
@@ -204,15 +204,15 @@ func TestMeshMechHeadUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshmechhead"},
-		{"meshmechhead", "extra.glb", "-o", outPath},
-		{"meshmechhead", "-style", "unknown", "-o", outPath},
-		{"meshmechhead", "-width", "0", "-o", outPath},
-		{"meshmechhead", "-width", "-1", "-o", outPath},
-		{"meshmechhead", "-depth", "0", "-o", outPath},
-		{"meshmechhead", "-height", "-2", "-o", outPath},
-		{"meshmechhead", "-segments", "7", "-o", outPath},
-		{"meshmechhead", "-segments", "49", "-o", outPath},
+		{"gen", "mesh", "mechhead"},
+		{"gen", "mesh", "mechhead", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "mechhead", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "mechhead", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "mechhead", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "mechhead", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "mechhead", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "mechhead", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "mechhead", "-segments", "49", "-o", outPath},
 	}
 
 	for _, args := range cases {

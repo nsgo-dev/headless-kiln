@@ -20,7 +20,7 @@ func TestTexWetCobbleCLIAllStylesAndMaps(t *testing.T) {
 			outDir := filepath.Join(t.TempDir(), style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texwetcobble",
+				"gen", "tex", "wetcobble",
 				"-out", outDir,
 				"-style", style,
 				"-size", "64",
@@ -57,7 +57,7 @@ func TestTexWetCobbleCLIAllStylesAndMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texwetcobble" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Style != style || doc.Size != 64 || doc.Repeat != 4 || doc.Seed != 101 {
@@ -121,7 +121,7 @@ func TestTexWetCobbleCLIFilePrefixTintAndTextOutput(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texwetcobble",
+		"gen", "tex", "wetcobble",
 		"-out", outPNG,
 		"-style", "fan",
 		"-size", "48",
@@ -158,7 +158,7 @@ func TestTexWetCobbleDeterminismAndSeedVariation(t *testing.T) {
 	runOnce := func(outDir string, seed string) map[string][]byte {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"texwetcobble",
+			"gen", "tex", "wetcobble",
 			"-out", outDir,
 			"-style", "medieval",
 			"-size", "48",
@@ -235,16 +235,16 @@ func TestTexWetCobbleCLIValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing-out", []string{"texwetcobble", "-json"}},
-		{"positional-arg", []string{"texwetcobble", "-out", outDir, "extra", "-json"}},
-		{"bad-style", []string{"texwetcobble", "-out", outDir, "-style", "hex", "-json"}},
-		{"size-too-small", []string{"texwetcobble", "-out", outDir, "-size", "8", "-json"}},
-		{"size-too-large", []string{"texwetcobble", "-out", outDir, "-size", "4096", "-json"}},
-		{"repeat-too-small", []string{"texwetcobble", "-out", outDir, "-repeat", "1", "-json"}},
-		{"repeat-too-large", []string{"texwetcobble", "-out", outDir, "-repeat", "32", "-json"}},
-		{"bad-tint", []string{"texwetcobble", "-out", outDir, "-tint", "nothex", "-json"}},
-		{"wear-negative", []string{"texwetcobble", "-out", outDir, "-wear", "-0.1", "-json"}},
-		{"wear-over-one", []string{"texwetcobble", "-out", outDir, "-wear", "1.5", "-json"}},
+		{"missing-out", []string{"gen", "tex", "wetcobble", "-json"}},
+		{"positional-arg", []string{"gen", "tex", "wetcobble", "-out", outDir, "extra", "-json"}},
+		{"bad-style", []string{"gen", "tex", "wetcobble", "-out", outDir, "-style", "hex", "-json"}},
+		{"size-too-small", []string{"gen", "tex", "wetcobble", "-out", outDir, "-size", "8", "-json"}},
+		{"size-too-large", []string{"gen", "tex", "wetcobble", "-out", outDir, "-size", "4096", "-json"}},
+		{"repeat-too-small", []string{"gen", "tex", "wetcobble", "-out", outDir, "-repeat", "1", "-json"}},
+		{"repeat-too-large", []string{"gen", "tex", "wetcobble", "-out", outDir, "-repeat", "32", "-json"}},
+		{"bad-tint", []string{"gen", "tex", "wetcobble", "-out", outDir, "-tint", "nothex", "-json"}},
+		{"wear-negative", []string{"gen", "tex", "wetcobble", "-out", outDir, "-wear", "-0.1", "-json"}},
+		{"wear-over-one", []string{"gen", "tex", "wetcobble", "-out", outDir, "-wear", "1.5", "-json"}},
 	}
 
 	for _, tc := range cases {
@@ -262,7 +262,7 @@ func TestTexWetCobbleCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texwetcobble" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

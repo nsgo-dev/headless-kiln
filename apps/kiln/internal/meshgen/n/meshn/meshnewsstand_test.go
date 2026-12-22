@@ -143,7 +143,7 @@ func TestMeshNewsstandDeterminismAndCLI(t *testing.T) {
 	runJSON := func(out string) mnwsResult {
 		var stdout, stderr bytes.Buffer
 		args := []string{
-			"meshnewsstand",
+			"gen", "mesh", "newsstand",
 			"-style", "nyc",
 			"-width", "3.4",
 			"-depth", "1.7",
@@ -166,7 +166,7 @@ func TestMeshNewsstandDeterminismAndCLI(t *testing.T) {
 	doc1 := runJSON(out1)
 	doc2 := runJSON(out2)
 
-	if !doc1.OK || doc1.Command != "meshnewsstand" || doc1.Output != out1 ||
+	if !doc1.OK || doc1.Command != "gen" || doc1.Output != out1 ||
 		doc1.Style != "nyc" || doc1.Vertices <= 0 || doc1.Triangles <= 0 {
 		t.Fatalf("unexpected doc1: %+v", doc1)
 	}
@@ -199,7 +199,7 @@ func TestMeshNewsstandDeterminismAndCLI(t *testing.T) {
 		outSt := filepath.Join(dir, st+".glb")
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshnewsstand",
+			"gen", "mesh", "newsstand",
 			"-style", st,
 			"-lit=false",
 			"-o", outSt,
@@ -217,12 +217,12 @@ func TestMeshNewsstandCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshnewsstand"},
-		{"meshnewsstand", "extra.glb", "-o", outPath},
-		{"meshnewsstand", "-style", "london", "-o", outPath},
-		{"meshnewsstand", "-width", "-1", "-o", outPath},
-		{"meshnewsstand", "-depth", "-0.5", "-o", outPath},
-		{"meshnewsstand", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "newsstand"},
+		{"gen", "mesh", "newsstand", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "newsstand", "-style", "london", "-o", outPath},
+		{"gen", "mesh", "newsstand", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "newsstand", "-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "newsstand", "-height", "-2", "-o", outPath},
 	}
 
 	for _, args := range cases {

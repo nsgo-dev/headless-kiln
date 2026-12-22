@@ -202,7 +202,7 @@ func TestMeshTurnstileCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshturnstile",
+		"gen", "mesh", "turnstile",
 		"-preset", "speedgate",
 		"-lanes", "3",
 		"-scale", "1.1",
@@ -220,7 +220,7 @@ func TestMeshTurnstileCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshturnstile" || doc.Output != outSpeedgate ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outSpeedgate ||
 		doc.Preset != "speedgate" || doc.Finish != "dark" || doc.Lanes != 3 ||
 		!doc.Open || !doc.Lit || doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 4 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -246,7 +246,7 @@ func TestMeshTurnstileCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshturnstile",
+		"gen", "mesh", "turnstile",
 		"-preset", "subway",
 		"-lanes", "2",
 		"-out", outSubway,
@@ -263,14 +263,14 @@ func TestMeshTurnstileCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshturnstile"},
-		{"meshturnstile", "extra.glb", "-out", outPath},
-		{"meshturnstile", "-preset", "unknown", "-out", outPath},
-		{"meshturnstile", "-scale", "0", "-out", outPath},
-		{"meshturnstile", "-scale", "12", "-out", outPath},
-		{"meshturnstile", "-lanes", "0", "-out", outPath},
-		{"meshturnstile", "-lanes", "5", "-out", outPath},
-		{"meshturnstile", "-finish", "gold", "-out", outPath},
+		{"gen", "mesh", "turnstile"},
+		{"gen", "mesh", "turnstile", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "turnstile", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "turnstile", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "turnstile", "-scale", "12", "-out", outPath},
+		{"gen", "mesh", "turnstile", "-lanes", "0", "-out", outPath},
+		{"gen", "mesh", "turnstile", "-lanes", "5", "-out", outPath},
+		{"gen", "mesh", "turnstile", "-finish", "gold", "-out", outPath},
 	}
 
 	for _, args := range cases {

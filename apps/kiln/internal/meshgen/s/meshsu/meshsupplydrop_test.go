@@ -194,7 +194,7 @@ func TestMeshSupplyDropCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshsupplydrop",
+		"gen", "mesh", "supplydrop",
 		"-style", "orbital",
 		"-material", "titanium",
 		"-width", "1.6",
@@ -213,7 +213,7 @@ func TestMeshSupplyDropCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshsupplydrop" || doc.Output != outGLB ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outGLB ||
 		doc.Style != "orbital" || doc.Material != "titanium" || !doc.Lit || !doc.HasEmissive ||
 		doc.Submeshes != 9 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected JSON result: %+v", doc)
@@ -236,7 +236,7 @@ func TestMeshSupplyDropCLIOperations(t *testing.T) {
 	stderr.Reset()
 	outPlain := filepath.Join(dir, "carepkg.glb")
 	if code := Run([]string{
-		"meshsupplydrop",
+		"gen", "mesh", "supplydrop",
 		"-style", "carepackage",
 		"-open", "0.5",
 		"-out", outPlain,
@@ -250,21 +250,21 @@ func TestMeshSupplyDropCLIOperations(t *testing.T) {
 	// Help flag (-h) works and is not shadowed
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"meshsupplydrop", "-h"}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "supplydrop", "-h"}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("help exit %d, stderr=%s", code, stderr.String())
 	}
 
 	// Usage errors
 	badCases := [][]string{
-		{"meshsupplydrop"},
-		{"meshsupplydrop", "-out", outPlain, "extra"},
-		{"meshsupplydrop", "-out", outPlain, "-style", "unknown"},
-		{"meshsupplydrop", "-out", outPlain, "-material", "neon"},
-		{"meshsupplydrop", "-out", outPlain, "-open", "1.5"},
-		{"meshsupplydrop", "-out", outPlain, "-open", "-0.1"},
-		{"meshsupplydrop", "-out", outPlain, "-width", "0.1"},
-		{"meshsupplydrop", "-out", outPlain, "-depth", "9.0"},
-		{"meshsupplydrop", "-out", outPlain, "-height", "10.0"},
+		{"gen", "mesh", "supplydrop"},
+		{"gen", "mesh", "supplydrop", "-out", outPlain, "extra"},
+		{"gen", "mesh", "supplydrop", "-out", outPlain, "-style", "unknown"},
+		{"gen", "mesh", "supplydrop", "-out", outPlain, "-material", "neon"},
+		{"gen", "mesh", "supplydrop", "-out", outPlain, "-open", "1.5"},
+		{"gen", "mesh", "supplydrop", "-out", outPlain, "-open", "-0.1"},
+		{"gen", "mesh", "supplydrop", "-out", outPlain, "-width", "0.1"},
+		{"gen", "mesh", "supplydrop", "-out", outPlain, "-depth", "9.0"},
+		{"gen", "mesh", "supplydrop", "-out", outPlain, "-height", "10.0"},
 	}
 	for _, args := range badCases {
 		stdout.Reset()

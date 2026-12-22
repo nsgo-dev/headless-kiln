@@ -18,7 +18,7 @@ func TestMeshBusCLIEndToEnd(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshbus",
+		"gen", "mesh", "bus",
 		"-style", "city",
 		"-length", "12.5",
 		"-lit=true",
@@ -35,7 +35,7 @@ func TestMeshBusCLIEndToEnd(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshbus" || doc.Output != outPath ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 		doc.Style != "city" || math.Abs(doc.Length-12.5) > 1e-6 || !doc.Lit ||
 		doc.BodyColor != "#1f5fa8" || doc.GlassColor != "#1b2d3d" || doc.TrimColor != "#2e343b" ||
 		doc.Vertices == 0 || doc.Triangles == 0 || doc.Materials != 7 ||
@@ -61,7 +61,7 @@ func TestMeshBusCLIEndToEnd(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshbus",
+			"gen", "mesh", "bus",
 			"-style", style,
 			"-lit=false",
 			"-o", outStyle,
@@ -79,15 +79,15 @@ func TestMeshBusCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshbus"},
-		{"meshbus", "extra.glb", "-o", outPath},
-		{"meshbus", "-style", "bogus", "-o", outPath},
-		{"meshbus", "-length", "0", "-o", outPath},
-		{"meshbus", "-length", "-5", "-o", outPath},
-		{"meshbus", "-length", "50", "-o", outPath},
-		{"meshbus", "-body-color", "bad", "-o", outPath},
-		{"meshbus", "-glass-color", "#12345z", "-o", outPath},
-		{"meshbus", "-trim-color", "#fff", "-o", outPath},
+		{"gen", "mesh", "bus"},
+		{"gen", "mesh", "bus", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "bus", "-style", "bogus", "-o", outPath},
+		{"gen", "mesh", "bus", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "bus", "-length", "-5", "-o", outPath},
+		{"gen", "mesh", "bus", "-length", "50", "-o", outPath},
+		{"gen", "mesh", "bus", "-body-color", "bad", "-o", outPath},
+		{"gen", "mesh", "bus", "-glass-color", "#12345z", "-o", outPath},
+		{"gen", "mesh", "bus", "-trim-color", "#fff", "-o", outPath},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer

@@ -26,7 +26,7 @@ func TestMeshHoopBallAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshhoopball",
+				"gen", "mesh", "hoopball",
 				"-style", style,
 				"-ball",
 				"-lit",
@@ -42,7 +42,7 @@ func TestMeshHoopBallAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", style, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshhoopball" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != style || !doc.Ball || !doc.Lit || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", style, doc)
 			}
@@ -167,7 +167,7 @@ func TestMeshHoopBallFlagsAndDeterminism(t *testing.T) {
 	outB := filepath.Join(dir, "b.glb")
 	for _, p := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
-		code := Run([]string{"meshhoopball", "-style", "arena", "-ball", "-lit", "-seed", "99", "-o", p}, nil, &stdout, &stderr)
+		code := Run([]string{"gen", "mesh", "hoopball", "-style", "arena", "-ball", "-lit", "-seed", "99", "-o", p}, nil, &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("determinism run failed (%d): %s", code, stderr.String())
 		}
@@ -194,12 +194,12 @@ func TestMeshHoopBallUsageErrors(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"missing_out", []string{"meshhoopball"}, "-o"},
-		{"bad_style", []string{"meshhoopball", "-o", out, "-style", "beach"}, "-style"},
-		{"neg_width", []string{"meshhoopball", "-o", out, "-width", "-1"}, "-width"},
-		{"neg_depth", []string{"meshhoopball", "-o", out, "-depth", "-1"}, "-depth"},
-		{"neg_height", []string{"meshhoopball", "-o", out, "-height", "-1"}, "-height"},
-		{"extra_arg", []string{"meshhoopball", "-o", out, "extra"}, "positional"},
+		{"missing_out", []string{"gen", "mesh", "hoopball"}, "-o"},
+		{"bad_style", []string{"gen", "mesh", "hoopball", "-o", out, "-style", "beach"}, "-style"},
+		{"neg_width", []string{"gen", "mesh", "hoopball", "-o", out, "-width", "-1"}, "-width"},
+		{"neg_depth", []string{"gen", "mesh", "hoopball", "-o", out, "-depth", "-1"}, "-depth"},
+		{"neg_height", []string{"gen", "mesh", "hoopball", "-o", out, "-height", "-1"}, "-height"},
+		{"extra_arg", []string{"gen", "mesh", "hoopball", "-o", out, "extra"}, "positional"},
 	}
 
 	for _, tc := range cases {

@@ -18,7 +18,7 @@ func TestMeshObservatoryCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshobservatory",
+		"gen", "mesh", "observatory",
 		"-preset", "modern",
 		"-radius", "5.0",
 		"-base-height", "6.0",
@@ -43,7 +43,7 @@ func TestMeshObservatoryCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshobservatory" || doc.Output != outModern ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outModern ||
 		doc.Preset != "modern" || doc.Segments != 24 || doc.Submeshes != 5 ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -69,7 +69,7 @@ func TestMeshObservatoryCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshobservatory",
+		"gen", "mesh", "observatory",
 		"-preset", "radio",
 		"-dome-yaw", "-45",
 		"-telescope-pitch", "55",
@@ -87,17 +87,17 @@ func TestMeshObservatoryCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshobservatory"},
-		{"meshobservatory", "extra.glb", "-o", outPath},
-		{"meshobservatory", "-preset", "unknown", "-o", outPath},
-		{"meshobservatory", "-radius", "0", "-o", outPath},
-		{"meshobservatory", "-base-height", "-1", "-o", outPath},
-		{"meshobservatory", "-dome-radius", "0", "-o", outPath},
-		{"meshobservatory", "-slit-open", "1.5", "-o", outPath},
-		{"meshobservatory", "-telescope-pitch", "95", "-o", outPath},
-		{"meshobservatory", "-dome-yaw", "400", "-o", outPath},
-		{"meshobservatory", "-segments", "7", "-o", outPath},
-		{"meshobservatory", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "observatory"},
+		{"gen", "mesh", "observatory", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "observatory", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "observatory", "-radius", "0", "-o", outPath},
+		{"gen", "mesh", "observatory", "-base-height", "-1", "-o", outPath},
+		{"gen", "mesh", "observatory", "-dome-radius", "0", "-o", outPath},
+		{"gen", "mesh", "observatory", "-slit-open", "1.5", "-o", outPath},
+		{"gen", "mesh", "observatory", "-telescope-pitch", "95", "-o", outPath},
+		{"gen", "mesh", "observatory", "-dome-yaw", "400", "-o", outPath},
+		{"gen", "mesh", "observatory", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "observatory", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -108,7 +108,7 @@ func TestMeshObservatoryCLIUsageErrors(t *testing.T) {
 	}
 
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshobservatory", "-wall-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "observatory", "-wall-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad wall-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

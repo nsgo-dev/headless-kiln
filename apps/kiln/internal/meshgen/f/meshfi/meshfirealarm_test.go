@@ -21,7 +21,7 @@ func TestMeshFireAlarmAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshfirealarm",
+				"gen", "mesh", "firealarm",
 				"-style", style,
 				"-width", "0.20",
 				"-depth", "0.14",
@@ -38,7 +38,7 @@ func TestMeshFireAlarmAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshfirealarm" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != style || doc.Material != "red" || !doc.Lit || !doc.HasEmissive ||
 				doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 8 {
 				t.Fatalf("unexpected doc for %s: %+v", style, doc)
@@ -129,9 +129,9 @@ func TestMeshFireAlarmPulledAndLitVariations(t *testing.T) {
 			pulledPath := filepath.Join(dir, style+"_pulled.glb")
 			unlitPath := filepath.Join(dir, style+"_unlit.glb")
 
-			restDoc := mfrlmRunCLI(t, []string{"meshfirealarm", "-style", style, "-pulled", "0", "-lit=true", "-json", "-out", restPath})
-			pulledDoc := mfrlmRunCLI(t, []string{"meshfirealarm", "-style", style, "-pulled", "1", "-lit=true", "-json", "-out", pulledPath})
-			unlitDoc := mfrlmRunCLI(t, []string{"meshfirealarm", "-style", style, "-pulled", "0", "-lit=false", "-json", "-out", unlitPath})
+			restDoc := mfrlmRunCLI(t, []string{"gen", "mesh", "firealarm", "-style", style, "-pulled", "0", "-lit=true", "-json", "-out", restPath})
+			pulledDoc := mfrlmRunCLI(t, []string{"gen", "mesh", "firealarm", "-style", style, "-pulled", "1", "-lit=true", "-json", "-out", pulledPath})
+			unlitDoc := mfrlmRunCLI(t, []string{"gen", "mesh", "firealarm", "-style", style, "-pulled", "0", "-lit=false", "-json", "-out", unlitPath})
 
 			if !restDoc.HasEmissive {
 				t.Fatalf("%s lit=true expected HasEmissive=true", style)
@@ -176,7 +176,7 @@ func TestMeshFireAlarmMaterialPresets(t *testing.T) {
 	for _, preset := range presets {
 		outPath := filepath.Join(dir, preset+".glb")
 		doc := mfrlmRunCLI(t, []string{
-			"meshfirealarm",
+			"gen", "mesh", "firealarm",
 			"-style", "pullstation",
 			"-material", preset,
 			"-json",
@@ -207,9 +207,9 @@ func TestMeshFireAlarmDeterministic(t *testing.T) {
 	outB := filepath.Join(dir, "b.glb")
 	outC := filepath.Join(dir, "c.glb")
 
-	mfrlmRunCLI(t, []string{"meshfirealarm", "-style", "bell", "-pulled", "0.5", "-seed", "42", "-json", "-out", outA})
-	mfrlmRunCLI(t, []string{"meshfirealarm", "-style", "bell", "-pulled", "0.5", "-seed", "42", "-json", "-out", outB})
-	mfrlmRunCLI(t, []string{"meshfirealarm", "-style", "bell", "-pulled", "0.5", "-seed", "99", "-json", "-out", outC})
+	mfrlmRunCLI(t, []string{"gen", "mesh", "firealarm", "-style", "bell", "-pulled", "0.5", "-seed", "42", "-json", "-out", outA})
+	mfrlmRunCLI(t, []string{"gen", "mesh", "firealarm", "-style", "bell", "-pulled", "0.5", "-seed", "42", "-json", "-out", outB})
+	mfrlmRunCLI(t, []string{"gen", "mesh", "firealarm", "-style", "bell", "-pulled", "0.5", "-seed", "99", "-json", "-out", outC})
 
 	bA, _ := os.ReadFile(outA)
 	bB, _ := os.ReadFile(outB)
@@ -233,47 +233,47 @@ func TestMeshFireAlarmValidationErrors(t *testing.T) {
 	}{
 		{
 			name: "missing_out",
-			args: []string{"meshfirealarm"},
+			args: []string{"gen", "mesh", "firealarm"},
 			want: "-out",
 		},
 		{
 			name: "bad_style",
-			args: []string{"meshfirealarm", "-style", "siren", "-out", outPath},
+			args: []string{"gen", "mesh", "firealarm", "-style", "siren", "-out", outPath},
 			want: "-style",
 		},
 		{
 			name: "bad_material",
-			args: []string{"meshfirealarm", "-material", "neon", "-out", outPath},
+			args: []string{"gen", "mesh", "firealarm", "-material", "neon", "-out", outPath},
 			want: "-material",
 		},
 		{
 			name: "zero_width",
-			args: []string{"meshfirealarm", "-width", "0", "-out", outPath},
+			args: []string{"gen", "mesh", "firealarm", "-width", "0", "-out", outPath},
 			want: "-width",
 		},
 		{
 			name: "neg_depth",
-			args: []string{"meshfirealarm", "-depth", "-0.1", "-out", outPath},
+			args: []string{"gen", "mesh", "firealarm", "-depth", "-0.1", "-out", outPath},
 			want: "-depth",
 		},
 		{
 			name: "zero_height",
-			args: []string{"meshfirealarm", "-height", "0", "-out", outPath},
+			args: []string{"gen", "mesh", "firealarm", "-height", "0", "-out", outPath},
 			want: "-height",
 		},
 		{
 			name: "pulled_too_high",
-			args: []string{"meshfirealarm", "-pulled", "1.5", "-out", outPath},
+			args: []string{"gen", "mesh", "firealarm", "-pulled", "1.5", "-out", outPath},
 			want: "-pulled",
 		},
 		{
 			name: "pulled_negative",
-			args: []string{"meshfirealarm", "-pulled", "-0.1", "-out", outPath},
+			args: []string{"gen", "mesh", "firealarm", "-pulled", "-0.1", "-out", outPath},
 			want: "-pulled",
 		},
 		{
 			name: "extra_positional",
-			args: []string{"meshfirealarm", "-out", outPath, "extra"},
+			args: []string{"gen", "mesh", "firealarm", "-out", outPath, "extra"},
 			want: "positional",
 		},
 	}

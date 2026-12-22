@@ -187,7 +187,7 @@ func TestMeshSextantCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshsextant",
+		"gen", "mesh", "sextant",
 		"-preset", "cased",
 		"-scale", "1.5",
 		"-angle", "37.5",
@@ -204,7 +204,7 @@ func TestMeshSextantCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshsextant" || doc.Output != outCased ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCased ||
 		doc.Preset != "cased" || doc.Finish != "gold" || doc.Angle != 37.5 ||
 		!doc.Shades || doc.Submeshes < 8 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -230,7 +230,7 @@ func TestMeshSextantCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshsextant",
+		"gen", "mesh", "sextant",
 		"-preset", "stand",
 		"-angle", "12",
 		"-shades=false",
@@ -250,14 +250,14 @@ func TestMeshSextantCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshsextant"},
-		{"meshsextant", "extra.glb", "-out", outPath},
-		{"meshsextant", "-preset", "unknown", "-out", outPath},
-		{"meshsextant", "-scale", "0", "-out", outPath},
-		{"meshsextant", "-scale", "-1", "-out", outPath},
-		{"meshsextant", "-angle", "-1", "-out", outPath},
-		{"meshsextant", "-angle", "61", "-out", outPath},
-		{"meshsextant", "-finish", "chrome", "-out", outPath},
+		{"gen", "mesh", "sextant"},
+		{"gen", "mesh", "sextant", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "sextant", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "sextant", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "sextant", "-scale", "-1", "-out", outPath},
+		{"gen", "mesh", "sextant", "-angle", "-1", "-out", outPath},
+		{"gen", "mesh", "sextant", "-angle", "61", "-out", outPath},
+		{"gen", "mesh", "sextant", "-finish", "chrome", "-out", outPath},
 	}
 
 	for _, args := range cases {

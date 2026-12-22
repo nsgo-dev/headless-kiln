@@ -15,7 +15,7 @@ func TestTexHexGridCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texhexgrid",
+		"gen", "tex", "hexgrid",
 		"-out", outPath,
 		"-width", "128",
 		"-height", "96",
@@ -37,7 +37,7 @@ func TestTexHexGridCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texhexgrid" || doc.Output != outPath ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 		doc.Width != 128 || doc.Height != 96 || doc.Style != "shield" ||
 		doc.Cols != 6 || doc.Rows != 4 || doc.Seed != 17 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -56,7 +56,7 @@ func TestTexHexGridCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texhexgrid",
+		"gen", "tex", "hexgrid",
 		"-out", heightOut,
 		"-width", "64",
 		"-height", "64",
@@ -86,25 +86,25 @@ func TestTexHexGridCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texhexgrid"},
-		{"texhexgrid", "extra-arg", "-out", outPath},
-		{"texhexgrid", "-out", outPath, "-style", "unknown"},
-		{"texhexgrid", "-out", outPath, "-width", "16"},
-		{"texhexgrid", "-out", outPath, "-width", "8192"},
-		{"texhexgrid", "-out", outPath, "-height", "16"},
-		{"texhexgrid", "-out", outPath, "-height", "8192"},
-		{"texhexgrid", "-out", outPath, "-cols", "1"},
-		{"texhexgrid", "-out", outPath, "-cols", "100"},
-		{"texhexgrid", "-out", outPath, "-rows", "1"},
-		{"texhexgrid", "-out", outPath, "-rows", "100"},
-		{"texhexgrid", "-out", outPath, "-line-width", "0"},
-		{"texhexgrid", "-out", outPath, "-line-width", "0.5"},
-		{"texhexgrid", "-out", outPath, "-bevel", "-0.1"},
-		{"texhexgrid", "-out", outPath, "-bevel", "0.6"},
-		{"texhexgrid", "-out", outPath, "-variation", "-0.1"},
-		{"texhexgrid", "-out", outPath, "-variation", "1.5"},
-		{"texhexgrid", "-out", outPath, "-line-color", "nothex"},
-		{"texhexgrid", "-out", outPath, "-cell-color", "#123"},
+		{"gen", "tex", "hexgrid"},
+		{"gen", "tex", "hexgrid", "extra-arg", "-out", outPath},
+		{"gen", "tex", "hexgrid", "-out", outPath, "-style", "unknown"},
+		{"gen", "tex", "hexgrid", "-out", outPath, "-width", "16"},
+		{"gen", "tex", "hexgrid", "-out", outPath, "-width", "8192"},
+		{"gen", "tex", "hexgrid", "-out", outPath, "-height", "16"},
+		{"gen", "tex", "hexgrid", "-out", outPath, "-height", "8192"},
+		{"gen", "tex", "hexgrid", "-out", outPath, "-cols", "1"},
+		{"gen", "tex", "hexgrid", "-out", outPath, "-cols", "100"},
+		{"gen", "tex", "hexgrid", "-out", outPath, "-rows", "1"},
+		{"gen", "tex", "hexgrid", "-out", outPath, "-rows", "100"},
+		{"gen", "tex", "hexgrid", "-out", outPath, "-line-width", "0"},
+		{"gen", "tex", "hexgrid", "-out", outPath, "-line-width", "0.5"},
+		{"gen", "tex", "hexgrid", "-out", outPath, "-bevel", "-0.1"},
+		{"gen", "tex", "hexgrid", "-out", outPath, "-bevel", "0.6"},
+		{"gen", "tex", "hexgrid", "-out", outPath, "-variation", "-0.1"},
+		{"gen", "tex", "hexgrid", "-out", outPath, "-variation", "1.5"},
+		{"gen", "tex", "hexgrid", "-out", outPath, "-line-color", "nothex"},
+		{"gen", "tex", "hexgrid", "-out", outPath, "-cell-color", "#123"},
 	}
 
 	for _, args := range cases {

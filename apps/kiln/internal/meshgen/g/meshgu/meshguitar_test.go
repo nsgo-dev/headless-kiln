@@ -19,7 +19,7 @@ func TestMeshGuitarCLIOperations(t *testing.T) {
 	// JSON run for Stratocaster-style electric guitar with custom colors and stand.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshguitar",
+		"gen", "mesh", "guitar",
 		"-preset", "electric",
 		"-length", "1.04",
 		"-body-width", "0.34",
@@ -44,7 +44,7 @@ func TestMeshGuitarCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshguitar" || doc.Output != outElectric ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outElectric ||
 		doc.Preset != "electric" || doc.Strings != 6 || doc.Frets != 22 || !doc.Stand ||
 		doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -70,7 +70,7 @@ func TestMeshGuitarCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshguitar",
+		"gen", "mesh", "guitar",
 		"-preset", "lute",
 		"-stand=false",
 		"-o", outLute,
@@ -87,18 +87,18 @@ func TestMeshGuitarCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshguitar"},
-		{"meshguitar", "extra.glb", "-o", outPath},
-		{"meshguitar", "-preset", "ukulele", "-o", outPath},
-		{"meshguitar", "-length", "-1", "-o", outPath},
-		{"meshguitar", "-length", "0.1", "-o", outPath},
-		{"meshguitar", "-body-width", "0.05", "-o", outPath},
-		{"meshguitar", "-body-depth", "0.005", "-o", outPath},
-		{"meshguitar", "-strings", "3", "-o", outPath},
-		{"meshguitar", "-strings", "13", "-o", outPath},
-		{"meshguitar", "-frets", "5", "-o", outPath},
-		{"meshguitar", "-segments", "7", "-o", outPath},
-		{"meshguitar", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "guitar"},
+		{"gen", "mesh", "guitar", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "guitar", "-preset", "ukulele", "-o", outPath},
+		{"gen", "mesh", "guitar", "-length", "-1", "-o", outPath},
+		{"gen", "mesh", "guitar", "-length", "0.1", "-o", outPath},
+		{"gen", "mesh", "guitar", "-body-width", "0.05", "-o", outPath},
+		{"gen", "mesh", "guitar", "-body-depth", "0.005", "-o", outPath},
+		{"gen", "mesh", "guitar", "-strings", "3", "-o", outPath},
+		{"gen", "mesh", "guitar", "-strings", "13", "-o", outPath},
+		{"gen", "mesh", "guitar", "-frets", "5", "-o", outPath},
+		{"gen", "mesh", "guitar", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "guitar", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -110,7 +110,7 @@ func TestMeshGuitarCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshguitar", "-body-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "guitar", "-body-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad body-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

@@ -2,6 +2,7 @@ package text
 
 import (
 	"io"
+	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
@@ -14,5 +15,5 @@ const (
 
 // Run runs the package's commands as kiln does.
 func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
-	return clikit.Run(Commands, args, stdin, stdout, stderr)
+	return clikit.Run(slices.Concat(Generators, Tools), args, stdin, stdout, stderr)
 }

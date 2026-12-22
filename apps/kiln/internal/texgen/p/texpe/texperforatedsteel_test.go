@@ -104,7 +104,7 @@ func TestTexPerforatedSteelCLIJSONAndAllStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "ps_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texperforatedsteel",
+				"gen", "tex", "perforatedsteel",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -142,7 +142,7 @@ func TestTexPerforatedSteelCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texperforatedsteel" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Size != 64 || doc.Style != style || doc.Repeat != 2 || doc.Tint != "galvanized" || doc.Seed != 101 {
@@ -321,7 +321,7 @@ func TestTexPerforatedSteelOutputModesAndTextOutput(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texperforatedsteel",
+		"gen", "tex", "perforatedsteel",
 		"-out", outDir,
 		"-style", "hex",
 		"-size", "32",
@@ -346,7 +346,7 @@ func TestTexPerforatedSteelOutputModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texperforatedsteel",
+		"gen", "tex", "perforatedsteel",
 		"-out", pngPath,
 		"-style", "slotted",
 		"-size", "32",
@@ -368,16 +368,16 @@ func TestTexPerforatedSteelCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"texperforatedsteel", "-json"}, ExitUsage},
-		{"positional-arg", []string{"texperforatedsteel", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"texperforatedsteel", "-out", out, "-style", "wood", "-json"}, ExitUsage},
-		{"bad-tint", []string{"texperforatedsteel", "-out", out, "-tint", "purple", "-json"}, ExitUsage},
-		{"small-size", []string{"texperforatedsteel", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"texperforatedsteel", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"zero-repeat", []string{"texperforatedsteel", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"texperforatedsteel", "-out", out, "-repeat", "32", "-json"}, ExitUsage},
-		{"negative-wear", []string{"texperforatedsteel", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"texperforatedsteel", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "perforatedsteel", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "perforatedsteel", "-out", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "perforatedsteel", "-out", out, "-style", "wood", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "perforatedsteel", "-out", out, "-tint", "purple", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "perforatedsteel", "-out", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "perforatedsteel", "-out", out, "-size", "8192", "-json"}, ExitUsage},
+		{"zero-repeat", []string{"gen", "tex", "perforatedsteel", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "perforatedsteel", "-out", out, "-repeat", "32", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "perforatedsteel", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "perforatedsteel", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -395,7 +395,7 @@ func TestTexPerforatedSteelCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texperforatedsteel" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

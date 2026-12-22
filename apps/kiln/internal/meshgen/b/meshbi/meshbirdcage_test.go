@@ -221,7 +221,7 @@ func TestMeshBirdcageCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshbirdcage",
+		"gen", "mesh", "birdcage",
 		"-style", "victorian",
 		"-radius", "0.28",
 		"-height", "1.80",
@@ -238,7 +238,7 @@ func TestMeshBirdcageCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshbirdcage" || doc.Output != outVic ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outVic ||
 		doc.Style != "victorian" || doc.Bars != 28 || !doc.Open || doc.Seed != 9 ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 5 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -264,7 +264,7 @@ func TestMeshBirdcageCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshbirdcage",
+		"gen", "mesh", "birdcage",
 		"-style", "bamboo",
 		"-o", outBamboo,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -280,16 +280,16 @@ func TestMeshBirdcageCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshbirdcage"},
-		{"meshbirdcage", "extra.glb", "-o", outPath},
-		{"meshbirdcage", "-style", "unknown", "-o", outPath},
-		{"meshbirdcage", "-radius", "-0.5", "-o", outPath},
-		{"meshbirdcage", "-radius", "0.01", "-o", outPath},
-		{"meshbirdcage", "-height", "-1.0", "-o", outPath},
-		{"meshbirdcage", "-height", "0.05", "-o", outPath},
-		{"meshbirdcage", "-bars", "-4", "-o", outPath},
-		{"meshbirdcage", "-bars", "3", "-o", outPath},
-		{"meshbirdcage", "-bars", "200", "-o", outPath},
+		{"gen", "mesh", "birdcage"},
+		{"gen", "mesh", "birdcage", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "birdcage", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "birdcage", "-radius", "-0.5", "-o", outPath},
+		{"gen", "mesh", "birdcage", "-radius", "0.01", "-o", outPath},
+		{"gen", "mesh", "birdcage", "-height", "-1.0", "-o", outPath},
+		{"gen", "mesh", "birdcage", "-height", "0.05", "-o", outPath},
+		{"gen", "mesh", "birdcage", "-bars", "-4", "-o", outPath},
+		{"gen", "mesh", "birdcage", "-bars", "3", "-o", outPath},
+		{"gen", "mesh", "birdcage", "-bars", "200", "-o", outPath},
 	}
 
 	for _, args := range cases {

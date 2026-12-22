@@ -31,7 +31,7 @@ func TestMeshCyberBikeAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshcyberbike",
+				"gen", "mesh", "cyberbike",
 				"-o", outPath,
 				"-style", style,
 				"-seed", "17",
@@ -45,7 +45,7 @@ func TestMeshCyberBikeAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshcyberbike" || doc.Style != style || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Style != style || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Vertices < 500 || doc.Triangles < 300 || doc.Submeshes != len(wantMats) {
@@ -115,7 +115,7 @@ func TestMeshCyberBikeFlagsAndDeterminism(t *testing.T) {
 		outPath := filepath.Join(dir, "neon-"+neon+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshcyberbike",
+			"gen", "mesh", "cyberbike",
 			"-o", outPath,
 			"-style", "lightcycle",
 			"-neon", neon,
@@ -194,7 +194,7 @@ func TestMeshCyberBikeFlagsAndDeterminism(t *testing.T) {
 	outB := filepath.Join(dir, "detB.glb")
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{"meshcyberbike", "-o", out, "-style", "street", "-seed", "42"}, nil, &stdout, &stderr); code != ExitOK {
+		if code := Run([]string{"gen", "mesh", "cyberbike", "-o", out, "-style", "street", "-seed", "42"}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("deterministic run failed: %s", stderr.String())
 		}
 		if !strings.Contains(stdout.String(), "style=street") || !strings.Contains(stdout.String(), out) {
@@ -219,17 +219,17 @@ func TestMeshCyberBikeCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcyberbike"},
-		{"meshcyberbike", "extra.glb", "-o", outPath},
-		{"meshcyberbike", "-style", "chopper", "-o", outPath},
-		{"meshcyberbike", "-neon", "ultraviolet", "-o", outPath},
-		{"meshcyberbike", "-width", "-1", "-o", outPath},
-		{"meshcyberbike", "-width", "0.2", "-o", outPath},
-		{"meshcyberbike", "-width", "4.0", "-o", outPath},
-		{"meshcyberbike", "-depth", "0.5", "-o", outPath},
-		{"meshcyberbike", "-depth", "7.5", "-o", outPath},
-		{"meshcyberbike", "-height", "0.3", "-o", outPath},
-		{"meshcyberbike", "-height", "4.0", "-o", outPath},
+		{"gen", "mesh", "cyberbike"},
+		{"gen", "mesh", "cyberbike", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "cyberbike", "-style", "chopper", "-o", outPath},
+		{"gen", "mesh", "cyberbike", "-neon", "ultraviolet", "-o", outPath},
+		{"gen", "mesh", "cyberbike", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "cyberbike", "-width", "0.2", "-o", outPath},
+		{"gen", "mesh", "cyberbike", "-width", "4.0", "-o", outPath},
+		{"gen", "mesh", "cyberbike", "-depth", "0.5", "-o", outPath},
+		{"gen", "mesh", "cyberbike", "-depth", "7.5", "-o", outPath},
+		{"gen", "mesh", "cyberbike", "-height", "0.3", "-o", outPath},
+		{"gen", "mesh", "cyberbike", "-height", "4.0", "-o", outPath},
 	}
 
 	for _, args := range cases {

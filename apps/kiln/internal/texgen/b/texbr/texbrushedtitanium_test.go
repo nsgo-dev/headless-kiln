@@ -122,7 +122,7 @@ func TestTexBrushedTitaniumCLIJSONAndAllStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "ti_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texbrushedtitanium",
+				"gen", "tex", "brushedtitanium",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -160,7 +160,7 @@ func TestTexBrushedTitaniumCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texbrushedtitanium" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Size != 64 || doc.Style != style || doc.Repeat != 4 || doc.Tint != "raw" || doc.Seed != 101 {
@@ -356,7 +356,7 @@ func TestTexBrushedTitaniumOutputModesAndTextOutput(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texbrushedtitanium",
+		"gen", "tex", "brushedtitanium",
 		"-out", outDir,
 		"-style", "heattint",
 		"-size", "32",
@@ -381,7 +381,7 @@ func TestTexBrushedTitaniumOutputModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texbrushedtitanium",
+		"gen", "tex", "brushedtitanium",
 		"-out", pngPath,
 		"-style", "beadblast",
 		"-size", "32",
@@ -403,16 +403,16 @@ func TestTexBrushedTitaniumCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"texbrushedtitanium", "-json"}, ExitUsage},
-		{"positional-arg", []string{"texbrushedtitanium", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"texbrushedtitanium", "-out", out, "-style", "wood", "-json"}, ExitUsage},
-		{"bad-tint", []string{"texbrushedtitanium", "-out", out, "-tint", "neon", "-json"}, ExitUsage},
-		{"small-size", []string{"texbrushedtitanium", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"texbrushedtitanium", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"zero-repeat", []string{"texbrushedtitanium", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"texbrushedtitanium", "-out", out, "-repeat", "32", "-json"}, ExitUsage},
-		{"negative-wear", []string{"texbrushedtitanium", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"texbrushedtitanium", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "brushedtitanium", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "brushedtitanium", "-out", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "brushedtitanium", "-out", out, "-style", "wood", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "brushedtitanium", "-out", out, "-tint", "neon", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "brushedtitanium", "-out", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "brushedtitanium", "-out", out, "-size", "8192", "-json"}, ExitUsage},
+		{"zero-repeat", []string{"gen", "tex", "brushedtitanium", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "brushedtitanium", "-out", out, "-repeat", "32", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "brushedtitanium", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "brushedtitanium", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -430,7 +430,7 @@ func TestTexBrushedTitaniumCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texbrushedtitanium" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

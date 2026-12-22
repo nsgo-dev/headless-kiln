@@ -19,7 +19,7 @@ func TestTexSuedeCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texsuede",
+		"gen", "tex", "suede",
 		"-width", "96",
 		"-height", "96",
 		"-preset", "stitched",
@@ -44,7 +44,7 @@ func TestTexSuedeCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texsuede" ||
+	if !doc.OK || doc.Command != "gen" ||
 		doc.Preset != "stitched" || doc.Mode != "albedo" ||
 		doc.Width != 96 || doc.Height != 96 || doc.Seed != 7 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -70,7 +70,7 @@ func TestTexSuedeCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texsuede",
+		"gen", "tex", "suede",
 		"-width", "64",
 		"-height", "64",
 		"-preset", "alcantara",
@@ -95,24 +95,24 @@ func TestTexSuedeCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texsuede"},
-		{"texsuede", "extra-arg", "-o", outPath},
-		{"texsuede", "-preset", "unknown", "-o", outPath},
-		{"texsuede", "-mode", "unknown", "-o", outPath},
-		{"texsuede", "-width", "0", "-o", outPath},
-		{"texsuede", "-width", "8192", "-o", outPath},
-		{"texsuede", "-height", "-1", "-o", outPath},
-		{"texsuede", "-height", "8192", "-o", outPath},
-		{"texsuede", "-scale", "0.1", "-o", outPath},
-		{"texsuede", "-scale", "32", "-o", outPath},
-		{"texsuede", "-nap-strength", "-0.1", "-o", outPath},
-		{"texsuede", "-nap-strength", "1.5", "-o", outPath},
-		{"texsuede", "-grain-scale", "0.1", "-o", outPath},
-		{"texsuede", "-grain-scale", "5.0", "-o", outPath},
-		{"texsuede", "-scuff-amount", "-0.1", "-o", outPath},
-		{"texsuede", "-scuff-amount", "1.5", "-o", outPath},
-		{"texsuede", "-stitching", "-0.1", "-o", outPath},
-		{"texsuede", "-stitching", "1.5", "-o", outPath},
+		{"gen", "tex", "suede"},
+		{"gen", "tex", "suede", "extra-arg", "-o", outPath},
+		{"gen", "tex", "suede", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "suede", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "suede", "-width", "0", "-o", outPath},
+		{"gen", "tex", "suede", "-width", "8192", "-o", outPath},
+		{"gen", "tex", "suede", "-height", "-1", "-o", outPath},
+		{"gen", "tex", "suede", "-height", "8192", "-o", outPath},
+		{"gen", "tex", "suede", "-scale", "0.1", "-o", outPath},
+		{"gen", "tex", "suede", "-scale", "32", "-o", outPath},
+		{"gen", "tex", "suede", "-nap-strength", "-0.1", "-o", outPath},
+		{"gen", "tex", "suede", "-nap-strength", "1.5", "-o", outPath},
+		{"gen", "tex", "suede", "-grain-scale", "0.1", "-o", outPath},
+		{"gen", "tex", "suede", "-grain-scale", "5.0", "-o", outPath},
+		{"gen", "tex", "suede", "-scuff-amount", "-0.1", "-o", outPath},
+		{"gen", "tex", "suede", "-scuff-amount", "1.5", "-o", outPath},
+		{"gen", "tex", "suede", "-stitching", "-0.1", "-o", outPath},
+		{"gen", "tex", "suede", "-stitching", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

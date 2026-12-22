@@ -21,7 +21,7 @@ func TestTexPerforatedMetalCLIJSONAndAllStyles(t *testing.T) {
 			outDir := filepath.Join(dir, "metal_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texperforatedmetal",
+				"gen", "tex", "perforatedmetal",
 				"-out", outDir,
 				"-style", style,
 				"-size", "64",
@@ -59,7 +59,7 @@ func TestTexPerforatedMetalCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texperforatedmetal" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.OutDir != outDir || doc.Size != 64 || doc.Style != style || doc.Repeat != 2 || doc.Seed != 101 {
@@ -127,7 +127,7 @@ func TestTexPerforatedMetalTextOutput(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "speaker_out")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texperforatedmetal",
+		"gen", "tex", "perforatedmetal",
 		"-out", outDir,
 		"-style", "speaker",
 		"-size", "32",
@@ -193,7 +193,7 @@ func TestTexPerforatedMetalTintAndWearVariations(t *testing.T) {
 
 	var outBright, errBright bytes.Buffer
 	if code := Run([]string{
-		"texperforatedmetal", "-out", brightDir, "-style", "slotted",
+		"gen", "tex", "perforatedmetal", "-out", brightDir, "-style", "slotted",
 		"-size", "64", "-repeat", "2", "-tint", "#e08030", "-wear", "0.1", "-json",
 	}, strings.NewReader(""), &outBright, &errBright); code != ExitOK {
 		t.Fatalf("bright tint failed: exit=%d stderr=%s", code, errBright.String())
@@ -201,7 +201,7 @@ func TestTexPerforatedMetalTintAndWearVariations(t *testing.T) {
 
 	var outDark, errDark bytes.Buffer
 	if code := Run([]string{
-		"texperforatedmetal", "-out", darkDir, "-style", "slotted",
+		"gen", "tex", "perforatedmetal", "-out", darkDir, "-style", "slotted",
 		"-size", "64", "-repeat", "2", "-tint", "182030", "-wear", "0.1", "-json",
 	}, strings.NewReader(""), &outDark, &errDark); code != ExitOK {
 		t.Fatalf("dark tint failed: exit=%d stderr=%s", code, errDark.String())
@@ -284,18 +284,18 @@ func TestTexPerforatedMetalValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing out", []string{"texperforatedmetal"}},
-		{"out is file", []string{"texperforatedmetal", "-out", existingFile}},
-		{"positional arg", []string{"texperforatedmetal", "-out", "foo", "extra"}},
-		{"bad style", []string{"texperforatedmetal", "-out", "foo", "-style", "hex"}},
-		{"bad tint short", []string{"texperforatedmetal", "-out", "foo", "-tint", "#fff"}},
-		{"bad tint chars", []string{"texperforatedmetal", "-out", "foo", "-tint", "#zzzzzz"}},
-		{"size too small", []string{"texperforatedmetal", "-out", "foo", "-size", "8"}},
-		{"size too large", []string{"texperforatedmetal", "-out", "foo", "-size", "8192"}},
-		{"repeat too small", []string{"texperforatedmetal", "-out", "foo", "-repeat", "0"}},
-		{"repeat too large", []string{"texperforatedmetal", "-out", "foo", "-repeat", "64"}},
-		{"wear negative", []string{"texperforatedmetal", "-out", "foo", "-wear", "-0.1"}},
-		{"wear over one", []string{"texperforatedmetal", "-out", "foo", "-wear", "1.5"}},
+		{"missing out", []string{"gen", "tex", "perforatedmetal"}},
+		{"out is file", []string{"gen", "tex", "perforatedmetal", "-out", existingFile}},
+		{"positional arg", []string{"gen", "tex", "perforatedmetal", "-out", "foo", "extra"}},
+		{"bad style", []string{"gen", "tex", "perforatedmetal", "-out", "foo", "-style", "hex"}},
+		{"bad tint short", []string{"gen", "tex", "perforatedmetal", "-out", "foo", "-tint", "#fff"}},
+		{"bad tint chars", []string{"gen", "tex", "perforatedmetal", "-out", "foo", "-tint", "#zzzzzz"}},
+		{"size too small", []string{"gen", "tex", "perforatedmetal", "-out", "foo", "-size", "8"}},
+		{"size too large", []string{"gen", "tex", "perforatedmetal", "-out", "foo", "-size", "8192"}},
+		{"repeat too small", []string{"gen", "tex", "perforatedmetal", "-out", "foo", "-repeat", "0"}},
+		{"repeat too large", []string{"gen", "tex", "perforatedmetal", "-out", "foo", "-repeat", "64"}},
+		{"wear negative", []string{"gen", "tex", "perforatedmetal", "-out", "foo", "-wear", "-0.1"}},
+		{"wear over one", []string{"gen", "tex", "perforatedmetal", "-out", "foo", "-wear", "1.5"}},
 	}
 
 	for _, tc := range cases {

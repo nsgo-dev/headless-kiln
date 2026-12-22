@@ -19,7 +19,7 @@ func TestMeshInnCLIOperations(t *testing.T) {
 	// JSON run for medieval coaching inn.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshinn",
+		"gen", "mesh", "inn",
 		"-preset", "coaching",
 		"-length", "15.0",
 		"-width", "11.0",
@@ -45,7 +45,7 @@ func TestMeshInnCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshinn" || doc.Output != outCoaching ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCoaching ||
 		doc.Preset != "coaching" || doc.Stories != 2 || doc.Rooms != 5 ||
 		!doc.Chimney || !doc.Sign || doc.Submeshes != 5 ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 {
@@ -72,7 +72,7 @@ func TestMeshInnCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshinn",
+		"gen", "mesh", "inn",
 		"-preset", "motel",
 		"-stories", "2",
 		"-rooms", "4",
@@ -93,18 +93,18 @@ func TestMeshInnCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshinn"},
-		{"meshinn", "extra.glb", "-o", outPath},
-		{"meshinn", "-preset", "tavern", "-o", outPath},
-		{"meshinn", "-length", "0", "-o", outPath},
-		{"meshinn", "-width", "-2", "-o", outPath},
-		{"meshinn", "-height", "0", "-o", outPath},
-		{"meshinn", "-stories", "0", "-o", outPath},
-		{"meshinn", "-stories", "5", "-o", outPath},
-		{"meshinn", "-rooms", "1", "-o", outPath},
-		{"meshinn", "-rooms", "9", "-o", outPath},
-		{"meshinn", "-segments", "5", "-o", outPath},
-		{"meshinn", "-segments", "49", "-o", outPath},
+		{"gen", "mesh", "inn"},
+		{"gen", "mesh", "inn", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "inn", "-preset", "tavern", "-o", outPath},
+		{"gen", "mesh", "inn", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "inn", "-width", "-2", "-o", outPath},
+		{"gen", "mesh", "inn", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "inn", "-stories", "0", "-o", outPath},
+		{"gen", "mesh", "inn", "-stories", "5", "-o", outPath},
+		{"gen", "mesh", "inn", "-rooms", "1", "-o", outPath},
+		{"gen", "mesh", "inn", "-rooms", "9", "-o", outPath},
+		{"gen", "mesh", "inn", "-segments", "5", "-o", outPath},
+		{"gen", "mesh", "inn", "-segments", "49", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -116,7 +116,7 @@ func TestMeshInnCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshinn", "-wall-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "inn", "-wall-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad wall-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

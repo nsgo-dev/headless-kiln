@@ -204,7 +204,7 @@ func TestMeshPortcullisCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshportcullis",
+		"gen", "mesh", "portcullis",
 		"-style", "fortress",
 		"-width", "5.2",
 		"-height", "5.0",
@@ -221,7 +221,7 @@ func TestMeshPortcullisCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshportcullis" || doc.Output != outFort ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outFort ||
 		doc.Style != "fortress" || doc.Width != 5.2 || doc.Height != 5.0 ||
 		doc.Depth != 1.6 || doc.Open != 0.4 || doc.Seed != 19 ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 {
@@ -244,7 +244,7 @@ func TestMeshPortcullisCLIOperations(t *testing.T) {
 	outDungeon := filepath.Join(dir, "dungeon.glb")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"meshportcullis", "-style", "dungeon", "-open", "0", "-o", outDungeon}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "portcullis", "-style", "dungeon", "-open", "0", "-o", outDungeon}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("meshportcullis dungeon exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "style=dungeon") {
@@ -253,14 +253,14 @@ func TestMeshPortcullisCLIOperations(t *testing.T) {
 
 	// Usage validation errors.
 	badCases := [][]string{
-		{"meshportcullis"},
-		{"meshportcullis", "-o", filepath.Join(dir, "x.glb"), "extra"},
-		{"meshportcullis", "-o", filepath.Join(dir, "x.glb"), "-style", "unknown"},
-		{"meshportcullis", "-o", filepath.Join(dir, "x.glb"), "-open", "1.5"},
-		{"meshportcullis", "-o", filepath.Join(dir, "x.glb"), "-open", "-0.1"},
-		{"meshportcullis", "-o", filepath.Join(dir, "x.glb"), "-width", "0.5"},
-		{"meshportcullis", "-o", filepath.Join(dir, "x.glb"), "-height", "1.0"},
-		{"meshportcullis", "-o", filepath.Join(dir, "x.glb"), "-depth", "0.1"},
+		{"gen", "mesh", "portcullis"},
+		{"gen", "mesh", "portcullis", "-o", filepath.Join(dir, "x.glb"), "extra"},
+		{"gen", "mesh", "portcullis", "-o", filepath.Join(dir, "x.glb"), "-style", "unknown"},
+		{"gen", "mesh", "portcullis", "-o", filepath.Join(dir, "x.glb"), "-open", "1.5"},
+		{"gen", "mesh", "portcullis", "-o", filepath.Join(dir, "x.glb"), "-open", "-0.1"},
+		{"gen", "mesh", "portcullis", "-o", filepath.Join(dir, "x.glb"), "-width", "0.5"},
+		{"gen", "mesh", "portcullis", "-o", filepath.Join(dir, "x.glb"), "-height", "1.0"},
+		{"gen", "mesh", "portcullis", "-o", filepath.Join(dir, "x.glb"), "-depth", "0.1"},
 	}
 	for _, args := range badCases {
 		stdout.Reset()

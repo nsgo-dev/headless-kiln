@@ -32,7 +32,7 @@ func TestMeshRecordPlayerAllPresets(t *testing.T) {
 			out := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshrecordplayer",
+				"gen", "mesh", "recordplayer",
 				"-preset", tc.name,
 				"-out", out,
 				"-json",
@@ -45,7 +45,7 @@ func TestMeshRecordPlayerAllPresets(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("preset %s unmarshal json: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshrecordplayer" || doc.Preset != tc.name || doc.Output != out {
+			if !doc.OK || doc.Command != "gen" || doc.Preset != tc.name || doc.Output != out {
 				t.Fatalf("preset %s unexpected doc header: %+v", tc.name, doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 {
@@ -173,8 +173,8 @@ func TestMeshRecordPlayerDeterminism(t *testing.T) {
 	outA := filepath.Join(dir, "a.glb")
 	outB := filepath.Join(dir, "b.glb")
 
-	argsA := []string{"meshrecordplayer", "-preset", "console", "-records", "10", "-finish", "walnut", "-cover-open", "-seed", "99", "-out", outA}
-	argsB := []string{"meshrecordplayer", "-preset", "console", "-records", "10", "-finish", "walnut", "-cover-open", "-seed", "99", "-out", outB}
+	argsA := []string{"gen", "mesh", "recordplayer", "-preset", "console", "-records", "10", "-finish", "walnut", "-cover-open", "-seed", "99", "-out", outA}
+	argsB := []string{"gen", "mesh", "recordplayer", "-preset", "console", "-records", "10", "-finish", "walnut", "-cover-open", "-seed", "99", "-out", outB}
 
 	var stdoutA, stderrA, stdoutB, stderrB bytes.Buffer
 	if code := Run(argsA, nil, &stdoutA, &stderrA); code != ExitOK {
@@ -205,14 +205,14 @@ func TestMeshRecordPlayerCLIUsageErrors(t *testing.T) {
 	out := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshrecordplayer"},
-		{"meshrecordplayer", "extra.glb", "-out", out},
-		{"meshrecordplayer", "-preset", "bogus", "-out", out},
-		{"meshrecordplayer", "-scale", "0", "-out", out},
-		{"meshrecordplayer", "-scale", "-1.5", "-out", out},
-		{"meshrecordplayer", "-records", "-1", "-out", out},
-		{"meshrecordplayer", "-records", "13", "-out", out},
-		{"meshrecordplayer", "-finish", "neon", "-out", out},
+		{"gen", "mesh", "recordplayer"},
+		{"gen", "mesh", "recordplayer", "extra.glb", "-out", out},
+		{"gen", "mesh", "recordplayer", "-preset", "bogus", "-out", out},
+		{"gen", "mesh", "recordplayer", "-scale", "0", "-out", out},
+		{"gen", "mesh", "recordplayer", "-scale", "-1.5", "-out", out},
+		{"gen", "mesh", "recordplayer", "-records", "-1", "-out", out},
+		{"gen", "mesh", "recordplayer", "-records", "13", "-out", out},
+		{"gen", "mesh", "recordplayer", "-finish", "neon", "-out", out},
 	}
 
 	for _, args := range cases {

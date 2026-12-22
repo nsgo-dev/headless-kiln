@@ -171,7 +171,7 @@ func TestMeshPergolaCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshpergola",
+		"gen", "mesh", "pergola",
 		"-style", "garden",
 		"-width", "4.2",
 		"-depth", "3.4",
@@ -187,7 +187,7 @@ func TestMeshPergolaCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshpergola" || doc.Output != outGarden ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outGarden ||
 		doc.Style != "garden" || !doc.Vines || !doc.Lights || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -209,7 +209,7 @@ func TestMeshPergolaCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshpergola",
+		"gen", "mesh", "pergola",
 		"-style", "modern",
 		"-vines=false",
 		"-o", outModern,
@@ -231,14 +231,14 @@ func TestMeshPergolaCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -o", []string{"meshpergola"}},
-		{"extra positional arg", []string{"meshpergola", "-o", out, "extra"}},
-		{"bad style", []string{"meshpergola", "-style", "baroque", "-o", out}},
-		{"width too small", []string{"meshpergola", "-width", "0.5", "-o", out}},
-		{"width too large", []string{"meshpergola", "-width", "20", "-o", out}},
-		{"depth too small", []string{"meshpergola", "-depth", "1.0", "-o", out}},
-		{"height too small", []string{"meshpergola", "-height", "1.2", "-o", out}},
-		{"height too large", []string{"meshpergola", "-height", "9.0", "-o", out}},
+		{"missing -o", []string{"gen", "mesh", "pergola"}},
+		{"extra positional arg", []string{"gen", "mesh", "pergola", "-o", out, "extra"}},
+		{"bad style", []string{"gen", "mesh", "pergola", "-style", "baroque", "-o", out}},
+		{"width too small", []string{"gen", "mesh", "pergola", "-width", "0.5", "-o", out}},
+		{"width too large", []string{"gen", "mesh", "pergola", "-width", "20", "-o", out}},
+		{"depth too small", []string{"gen", "mesh", "pergola", "-depth", "1.0", "-o", out}},
+		{"height too small", []string{"gen", "mesh", "pergola", "-height", "1.2", "-o", out}},
+		{"height too large", []string{"gen", "mesh", "pergola", "-height", "9.0", "-o", out}},
 	}
 
 	for _, tc := range cases {

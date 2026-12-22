@@ -19,7 +19,7 @@ func TestMeshCarriageCLIOperations(t *testing.T) {
 	// JSON run for Victorian Landau carriage.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshcarriage",
+		"gen", "mesh", "carriage",
 		"-preset", "landau",
 		"-length", "3.6",
 		"-width", "1.8",
@@ -47,7 +47,7 @@ func TestMeshCarriageCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshcarriage" || doc.Output != outLandau ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outLandau ||
 		doc.Preset != "landau" || doc.Spokes != 14 || !doc.Lanterns ||
 		doc.Submeshes != 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -73,7 +73,7 @@ func TestMeshCarriageCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshcarriage",
+		"gen", "mesh", "carriage",
 		"-preset", "imperial",
 		"-spokes", "18",
 		"-hood-open", "0.8",
@@ -92,17 +92,17 @@ func TestMeshCarriageCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcarriage"},
-		{"meshcarriage", "extra.glb", "-o", outPath},
-		{"meshcarriage", "-preset", "unknown", "-o", outPath},
-		{"meshcarriage", "-length", "0.5", "-o", outPath},
-		{"meshcarriage", "-width", "0.3", "-o", outPath},
-		{"meshcarriage", "-height", "0.5", "-o", outPath},
-		{"meshcarriage", "-rear-wheel-radius", "0.1", "-o", outPath},
-		{"meshcarriage", "-front-wheel-radius", "0.1", "-o", outPath},
-		{"meshcarriage", "-spokes", "4", "-o", outPath},
-		{"meshcarriage", "-hood-open", "1.5", "-o", outPath},
-		{"meshcarriage", "-segments", "6", "-o", outPath},
+		{"gen", "mesh", "carriage"},
+		{"gen", "mesh", "carriage", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "carriage", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "carriage", "-length", "0.5", "-o", outPath},
+		{"gen", "mesh", "carriage", "-width", "0.3", "-o", outPath},
+		{"gen", "mesh", "carriage", "-height", "0.5", "-o", outPath},
+		{"gen", "mesh", "carriage", "-rear-wheel-radius", "0.1", "-o", outPath},
+		{"gen", "mesh", "carriage", "-front-wheel-radius", "0.1", "-o", outPath},
+		{"gen", "mesh", "carriage", "-spokes", "4", "-o", outPath},
+		{"gen", "mesh", "carriage", "-hood-open", "1.5", "-o", outPath},
+		{"gen", "mesh", "carriage", "-segments", "6", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -114,7 +114,7 @@ func TestMeshCarriageCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshcarriage", "-body-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "carriage", "-body-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad body-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

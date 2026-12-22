@@ -202,7 +202,7 @@ func TestMeshCombineCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshcombine",
+		"gen", "mesh", "combine",
 		"-style", "corn",
 		"-width", "7.0",
 		"-depth", "9.6",
@@ -220,7 +220,7 @@ func TestMeshCombineCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshcombine" || doc.Output != outCorn ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCorn ||
 		doc.Style != "corn" || !doc.Auger || !doc.Lit ||
 		doc.Submeshes != 8 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -243,7 +243,7 @@ func TestMeshCombineCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshcombine",
+		"gen", "mesh", "combine",
 		"-style", "tracked",
 		"-o", outTracked,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -260,13 +260,13 @@ func TestMeshCombineCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcombine"},
-		{"meshcombine", "extra.glb", "-o", outPath},
-		{"meshcombine", "-style", "unknown", "-o", outPath},
-		{"meshcombine", "-width", "0", "-o", outPath},
-		{"meshcombine", "-width", "-5", "-o", outPath},
-		{"meshcombine", "-depth", "0", "-o", outPath},
-		{"meshcombine", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "combine"},
+		{"gen", "mesh", "combine", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "combine", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "combine", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "combine", "-width", "-5", "-o", outPath},
+		{"gen", "mesh", "combine", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "combine", "-height", "-2", "-o", outPath},
 	}
 
 	for _, args := range cases {

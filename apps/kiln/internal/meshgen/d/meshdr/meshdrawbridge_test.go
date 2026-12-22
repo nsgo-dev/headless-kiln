@@ -168,7 +168,7 @@ func TestMeshDrawbridgeCLIJSONAndText(t *testing.T) {
 			outPath := filepath.Join(dir, st+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshdrawbridge",
+				"gen", "mesh", "drawbridge",
 				"-o", outPath,
 				"-style", st,
 				"-width", "7.0",
@@ -202,7 +202,7 @@ func TestMeshDrawbridgeCLIJSONAndText(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshdrawbridge" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != st || math.Abs(doc.Angle-45.0) > 1e-6 || math.Abs(doc.Open-0.5) > 1e-6 {
@@ -230,7 +230,7 @@ func TestMeshDrawbridgeCLIJSONAndText(t *testing.T) {
 	outText := filepath.Join(dir, "text.glb")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshdrawbridge",
+		"gen", "mesh", "drawbridge",
 		"-o", outText,
 		"-style", "dungeon",
 		"-angle", "60",
@@ -252,16 +252,16 @@ func TestMeshDrawbridgeCLIErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing_o", []string{"meshdrawbridge"}, ExitUsage},
-		{"extra_arg", []string{"meshdrawbridge", "-o", outPath, "extra"}, ExitUsage},
-		{"bad_style", []string{"meshdrawbridge", "-o", outPath, "-style", "unknown"}, ExitUsage},
-		{"bad_width", []string{"meshdrawbridge", "-o", outPath, "-width", "0"}, ExitUsage},
-		{"bad_depth", []string{"meshdrawbridge", "-o", outPath, "-depth", "-2"}, ExitUsage},
-		{"bad_height", []string{"meshdrawbridge", "-o", outPath, "-height", "0"}, ExitUsage},
-		{"angle_low", []string{"meshdrawbridge", "-o", outPath, "-angle", "-5"}, ExitUsage},
-		{"angle_high", []string{"meshdrawbridge", "-o", outPath, "-angle", "95"}, ExitUsage},
-		{"open_low", []string{"meshdrawbridge", "-o", outPath, "-open", "-0.1"}, ExitUsage},
-		{"open_high", []string{"meshdrawbridge", "-o", outPath, "-open", "1.2"}, ExitUsage},
+		{"missing_o", []string{"gen", "mesh", "drawbridge"}, ExitUsage},
+		{"extra_arg", []string{"gen", "mesh", "drawbridge", "-o", outPath, "extra"}, ExitUsage},
+		{"bad_style", []string{"gen", "mesh", "drawbridge", "-o", outPath, "-style", "unknown"}, ExitUsage},
+		{"bad_width", []string{"gen", "mesh", "drawbridge", "-o", outPath, "-width", "0"}, ExitUsage},
+		{"bad_depth", []string{"gen", "mesh", "drawbridge", "-o", outPath, "-depth", "-2"}, ExitUsage},
+		{"bad_height", []string{"gen", "mesh", "drawbridge", "-o", outPath, "-height", "0"}, ExitUsage},
+		{"angle_low", []string{"gen", "mesh", "drawbridge", "-o", outPath, "-angle", "-5"}, ExitUsage},
+		{"angle_high", []string{"gen", "mesh", "drawbridge", "-o", outPath, "-angle", "95"}, ExitUsage},
+		{"open_low", []string{"gen", "mesh", "drawbridge", "-o", outPath, "-open", "-0.1"}, ExitUsage},
+		{"open_high", []string{"gen", "mesh", "drawbridge", "-o", outPath, "-open", "1.2"}, ExitUsage},
 	}
 
 	for _, tc := range cases {

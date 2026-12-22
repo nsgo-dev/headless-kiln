@@ -32,7 +32,7 @@ func TestMeshTypewriterPresetsAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshtypewriter",
+				"gen", "mesh", "typewriter",
 				"-preset", tc.name,
 				"-seed", "42",
 				"-json",
@@ -46,7 +46,7 @@ func TestMeshTypewriterPresetsAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshtypewriter" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Preset != tc.name || doc.Color != tc.defaultColor {
@@ -121,7 +121,7 @@ func TestMeshTypewriterFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshtypewriter",
+			"gen", "mesh", "typewriter",
 			"-preset", "noir",
 			"-color", "red",
 			"-scale", "1.5",
@@ -218,14 +218,14 @@ func TestMeshTypewriterCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshtypewriter"},
-		{"meshtypewriter", "extra.glb", "-out", outPath},
-		{"meshtypewriter", "-preset", "unknown", "-out", outPath},
-		{"meshtypewriter", "-scale", "0", "-out", outPath},
-		{"meshtypewriter", "-scale", "-2", "-out", outPath},
-		{"meshtypewriter", "-carriage", "-1.5", "-out", outPath},
-		{"meshtypewriter", "-carriage", "1.5", "-out", outPath},
-		{"meshtypewriter", "-color", "neonpink", "-out", outPath},
+		{"gen", "mesh", "typewriter"},
+		{"gen", "mesh", "typewriter", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "typewriter", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "typewriter", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "typewriter", "-scale", "-2", "-out", outPath},
+		{"gen", "mesh", "typewriter", "-carriage", "-1.5", "-out", outPath},
+		{"gen", "mesh", "typewriter", "-carriage", "1.5", "-out", outPath},
+		{"gen", "mesh", "typewriter", "-color", "neonpink", "-out", outPath},
 	}
 
 	for _, args := range cases {

@@ -29,7 +29,7 @@ func TestMeshDiceAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshdice",
+				"gen", "mesh", "dice",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -43,7 +43,7 @@ func TestMeshDiceAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshdice" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != tc.name || doc.DiceCount != tc.diceCount || !doc.Tray {
@@ -123,7 +123,7 @@ func TestMeshDiceFlagsDeterminismAndDimensions(t *testing.T) {
 	// Determinism check: identical flags & seed produce byte-identical GLBs.
 	outA := filepath.Join(dir, "det_a.glb")
 	outB := filepath.Join(dir, "det_b.glb")
-	baseArgs := []string{"meshdice", "-style", "rpg", "-scale", "1.2", "-segments", "18", "-seed", "77"}
+	baseArgs := []string{"gen", "mesh", "dice", "-style", "rpg", "-scale", "1.2", "-segments", "18", "-seed", "77"}
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		args := append(append([]string{}, baseArgs...), "-o", out)
@@ -147,7 +147,7 @@ func TestMeshDiceFlagsDeterminismAndDimensions(t *testing.T) {
 	outCustom := filepath.Join(dir, "custom.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshdice",
+		"gen", "mesh", "dice",
 		"-style", "casino",
 		"-width", "0.30",
 		"-depth", "0.20",
@@ -173,7 +173,7 @@ func TestMeshDiceFlagsDeterminismAndDimensions(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshdice",
+		"gen", "mesh", "dice",
 		"-style", "tavern",
 		"-tray=false",
 		"-o", outNoTray,
@@ -190,17 +190,17 @@ func TestMeshDiceCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshdice"},
-		{"meshdice", "extra.glb", "-o", outPath},
-		{"meshdice", "-o", filepath.Join(dir, "bad.obj")},
-		{"meshdice", "-style", "unknown", "-o", outPath},
-		{"meshdice", "-width", "-0.1", "-o", outPath},
-		{"meshdice", "-depth", "-0.1", "-o", outPath},
-		{"meshdice", "-height", "-0.1", "-o", outPath},
-		{"meshdice", "-scale", "0", "-o", outPath},
-		{"meshdice", "-scale", "-1", "-o", outPath},
-		{"meshdice", "-segments", "7", "-o", outPath},
-		{"meshdice", "-segments", "49", "-o", outPath},
+		{"gen", "mesh", "dice"},
+		{"gen", "mesh", "dice", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "dice", "-o", filepath.Join(dir, "bad.obj")},
+		{"gen", "mesh", "dice", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "dice", "-width", "-0.1", "-o", outPath},
+		{"gen", "mesh", "dice", "-depth", "-0.1", "-o", outPath},
+		{"gen", "mesh", "dice", "-height", "-0.1", "-o", outPath},
+		{"gen", "mesh", "dice", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "dice", "-scale", "-1", "-o", outPath},
+		{"gen", "mesh", "dice", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "dice", "-segments", "49", "-o", outPath},
 	}
 
 	for _, args := range cases {

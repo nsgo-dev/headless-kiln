@@ -28,7 +28,7 @@ func TestMeshGrillAllPresets(t *testing.T) {
 			outPath := filepath.Join(dir, preset+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshgrill",
+				"gen", "mesh", "grill",
 				"-preset", preset,
 				"-open",
 				"-lit",
@@ -45,7 +45,7 @@ func TestMeshGrillAllPresets(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshgrill" || doc.Output != outPath || doc.Preset != preset {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Preset != preset {
 				t.Fatalf("unexpected doc: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 4 {
@@ -176,7 +176,7 @@ func TestMeshGrillDeterminismAndPlainOutput(t *testing.T) {
 
 	var stdoutA, stderrA bytes.Buffer
 	if code := Run([]string{
-		"meshgrill",
+		"gen", "mesh", "grill",
 		"-preset", "gas",
 		"-color", "red",
 		"-scale", "1.1",
@@ -192,7 +192,7 @@ func TestMeshGrillDeterminismAndPlainOutput(t *testing.T) {
 
 	var stdoutB, stderrB bytes.Buffer
 	if code := Run([]string{
-		"meshgrill",
+		"gen", "mesh", "grill",
 		"-preset", "gas",
 		"-color", "red",
 		"-scale", "1.1",
@@ -221,12 +221,12 @@ func TestMeshGrillCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshgrill"},
-		{"meshgrill", "extra.glb", "-out", outPath},
-		{"meshgrill", "-preset", "unknown", "-out", outPath},
-		{"meshgrill", "-scale", "0", "-out", outPath},
-		{"meshgrill", "-scale", "-1", "-out", outPath},
-		{"meshgrill", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "grill"},
+		{"gen", "mesh", "grill", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "grill", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "grill", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "grill", "-scale", "-1", "-out", outPath},
+		{"gen", "mesh", "grill", "-color", "purple", "-out", outPath},
 	}
 
 	for _, args := range cases {

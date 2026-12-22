@@ -16,7 +16,7 @@ func TestTexUVGridCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texuvgrid",
+		"gen", "tex", "uvgrid",
 		"-out", outPath,
 		"-size", "256",
 		"-tiles", "8",
@@ -34,7 +34,7 @@ func TestTexUVGridCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texuvgrid" || doc.Output != outPath {
+	if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 		t.Fatalf("unexpected doc envelope: %+v", doc)
 	}
 	if doc.Size != 256 || doc.Tiles != 8 || doc.SubDiv != 2 || doc.Style != "color" || doc.TilePixels != 32.0 {
@@ -54,7 +54,7 @@ func TestTexUVGridCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texuvgrid",
+		"gen", "tex", "uvgrid",
 		"-out", texelOut,
 		"-size", "128",
 		"-tiles", "4",
@@ -76,15 +76,15 @@ func TestTexUVGridCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texuvgrid"},
-		{"texuvgrid", "extra-arg", "-out", outPath},
-		{"texuvgrid", "-out", outPath, "-size", "32"},
-		{"texuvgrid", "-out", outPath, "-size", "8192"},
-		{"texuvgrid", "-out", outPath, "-tiles", "1"},
-		{"texuvgrid", "-out", outPath, "-tiles", "27"},
-		{"texuvgrid", "-out", outPath, "-subdiv", "0"},
-		{"texuvgrid", "-out", outPath, "-subdiv", "9"},
-		{"texuvgrid", "-out", outPath, "-style", "unknown"},
+		{"gen", "tex", "uvgrid"},
+		{"gen", "tex", "uvgrid", "extra-arg", "-out", outPath},
+		{"gen", "tex", "uvgrid", "-out", outPath, "-size", "32"},
+		{"gen", "tex", "uvgrid", "-out", outPath, "-size", "8192"},
+		{"gen", "tex", "uvgrid", "-out", outPath, "-tiles", "1"},
+		{"gen", "tex", "uvgrid", "-out", outPath, "-tiles", "27"},
+		{"gen", "tex", "uvgrid", "-out", outPath, "-subdiv", "0"},
+		{"gen", "tex", "uvgrid", "-out", outPath, "-subdiv", "9"},
+		{"gen", "tex", "uvgrid", "-out", outPath, "-style", "unknown"},
 	}
 
 	for _, args := range cases {
@@ -96,14 +96,14 @@ func TestTexUVGridCLIUsageErrors(t *testing.T) {
 
 	// JSON failure envelope on usage error.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texuvgrid", "-out", outPath, "-style", "bogus", "-json"}, nil, &stdout, &stderr); code != ExitUsage {
+	if code := Run([]string{"gen", "tex", "uvgrid", "-out", outPath, "-style", "bogus", "-json"}, nil, &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("expected ExitUsage for -json error, got %d", code)
 	}
 	var errDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &errDoc); err != nil {
 		t.Fatalf("unmarshal error json: %v\n%s", err, stdout.String())
 	}
-	if errDoc.OK || errDoc.Command != "texuvgrid" || errDoc.Error == "" {
+	if errDoc.OK || errDoc.Command != "gen" || errDoc.Error == "" {
 		t.Fatalf("unexpected error doc: %+v", errDoc)
 	}
 }

@@ -18,7 +18,7 @@ func TestMeshMailboxCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshmailbox",
+		"gen", "mesh", "mailbox",
 		"-style", "suburban",
 		"-height", "1.35",
 		"-flag-up",
@@ -37,7 +37,7 @@ func TestMeshMailboxCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshmailbox" || doc.Output != outSuburban ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outSuburban ||
 		doc.Style != "suburban" || !doc.FlagUp || doc.OpenAngle != 45 ||
 		doc.BodyColor != "#2c3440" || doc.PostColor != "#825a3c" || doc.FlagColor != "#e02424" ||
 		doc.Seed != 7 || doc.Submeshes != 3 || doc.Vertices <= 0 || doc.Triangles <= 0 {
@@ -65,7 +65,7 @@ func TestMeshMailboxCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshmailbox",
+			"gen", "mesh", "mailbox",
 			"-style", style,
 			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
@@ -84,13 +84,13 @@ func TestMeshMailboxCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshmailbox"},
-		{"meshmailbox", "extra.glb", "-o", outPath},
-		{"meshmailbox", "-style", "owl", "-o", outPath},
-		{"meshmailbox", "-height", "0", "-o", outPath},
-		{"meshmailbox", "-height", "-1", "-o", outPath},
-		{"meshmailbox", "-open-angle", "-5", "-o", outPath},
-		{"meshmailbox", "-open-angle", "120", "-o", outPath},
+		{"gen", "mesh", "mailbox"},
+		{"gen", "mesh", "mailbox", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "mailbox", "-style", "owl", "-o", outPath},
+		{"gen", "mesh", "mailbox", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "mailbox", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "mailbox", "-open-angle", "-5", "-o", outPath},
+		{"gen", "mesh", "mailbox", "-open-angle", "120", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -102,9 +102,9 @@ func TestMeshMailboxCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex colors fail in author layer (ExitFailed).
 	for _, badFlag := range [][]string{
-		{"meshmailbox", "-body-color", "invalid", "-o", outPath},
-		{"meshmailbox", "-post-color", "#12345", "-o", outPath},
-		{"meshmailbox", "-flag-color", "#gggggg", "-o", outPath},
+		{"gen", "mesh", "mailbox", "-body-color", "invalid", "-o", outPath},
+		{"gen", "mesh", "mailbox", "-post-color", "#12345", "-o", outPath},
+		{"gen", "mesh", "mailbox", "-flag-color", "#gggggg", "-o", outPath},
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run(badFlag, nil, &stdout, &stderr); code != ExitFailed {

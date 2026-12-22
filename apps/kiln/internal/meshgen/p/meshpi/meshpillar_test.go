@@ -19,7 +19,7 @@ func TestMeshPillarCLIOperations(t *testing.T) {
 	// JSON run for fluted doric column.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshpillar",
+		"gen", "mesh", "pillar",
 		"-style", "doric",
 		"-height", "4.5",
 		"-radius", "0.4",
@@ -38,7 +38,7 @@ func TestMeshPillarCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshpillar" || doc.Output != outDoric ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outDoric ||
 		doc.Style != "doric" || doc.Sides != 24 || doc.Flutes != 16 ||
 		doc.Submeshes != 2 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -64,7 +64,7 @@ func TestMeshPillarCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshpillar",
+		"gen", "mesh", "pillar",
 		"-style", "broken",
 		"-height", "3.6",
 		"-seed", "17",
@@ -82,18 +82,18 @@ func TestMeshPillarCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshpillar"},
-		{"meshpillar", "extra.glb", "-o", outPath},
-		{"meshpillar", "-style", "corinthian", "-o", outPath},
-		{"meshpillar", "-height", "0", "-o", outPath},
-		{"meshpillar", "-height", "-2", "-o", outPath},
-		{"meshpillar", "-radius", "0", "-o", outPath},
-		{"meshpillar", "-sides", "3", "-o", outPath},
-		{"meshpillar", "-sides", "65", "-o", outPath},
-		{"meshpillar", "-flutes", "-1", "-o", outPath},
-		{"meshpillar", "-flutes", "33", "-o", outPath},
-		{"meshpillar", "-taper", "0.2", "-o", outPath},
-		{"meshpillar", "-taper", "1.6", "-o", outPath},
+		{"gen", "mesh", "pillar"},
+		{"gen", "mesh", "pillar", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "pillar", "-style", "corinthian", "-o", outPath},
+		{"gen", "mesh", "pillar", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "pillar", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "pillar", "-radius", "0", "-o", outPath},
+		{"gen", "mesh", "pillar", "-sides", "3", "-o", outPath},
+		{"gen", "mesh", "pillar", "-sides", "65", "-o", outPath},
+		{"gen", "mesh", "pillar", "-flutes", "-1", "-o", outPath},
+		{"gen", "mesh", "pillar", "-flutes", "33", "-o", outPath},
+		{"gen", "mesh", "pillar", "-taper", "0.2", "-o", outPath},
+		{"gen", "mesh", "pillar", "-taper", "1.6", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -105,7 +105,7 @@ func TestMeshPillarCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshpillar", "-color", "bad", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "pillar", "-color", "bad", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

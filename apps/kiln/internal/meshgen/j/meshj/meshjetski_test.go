@@ -19,7 +19,7 @@ func TestMeshJetskiCLIOperations(t *testing.T) {
 	// JSON run for racing preset with custom colors and steering.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshjetski",
+		"gen", "mesh", "jetski",
 		"-preset", "racing",
 		"-length", "3.20",
 		"-width", "1.20",
@@ -43,7 +43,7 @@ func TestMeshJetskiCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshjetski" || doc.Output != outRacing ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outRacing ||
 		doc.Preset != "racing" || doc.Segments != 22 || !doc.Sponsons ||
 		doc.Submeshes < 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -69,7 +69,7 @@ func TestMeshJetskiCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshjetski",
+		"gen", "mesh", "jetski",
 		"-preset", "hydrofoil",
 		"-sponsons=false",
 		"-o", outFoil,
@@ -86,16 +86,16 @@ func TestMeshJetskiCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshjetski"},
-		{"meshjetski", "extra.glb", "-o", outPath},
-		{"meshjetski", "-preset", "unknown", "-o", outPath},
-		{"meshjetski", "-length", "-1", "-o", outPath},
-		{"meshjetski", "-width", "-0.5", "-o", outPath},
-		{"meshjetski", "-height", "-1", "-o", outPath},
-		{"meshjetski", "-steer-angle", "45", "-o", outPath},
-		{"meshjetski", "-steer-angle", "-45", "-o", outPath},
-		{"meshjetski", "-segments", "7", "-o", outPath},
-		{"meshjetski", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "jetski"},
+		{"gen", "mesh", "jetski", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "jetski", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "jetski", "-length", "-1", "-o", outPath},
+		{"gen", "mesh", "jetski", "-width", "-0.5", "-o", outPath},
+		{"gen", "mesh", "jetski", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "jetski", "-steer-angle", "45", "-o", outPath},
+		{"gen", "mesh", "jetski", "-steer-angle", "-45", "-o", outPath},
+		{"gen", "mesh", "jetski", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "jetski", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -107,7 +107,7 @@ func TestMeshJetskiCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshjetski", "-hull-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "jetski", "-hull-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad hull-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

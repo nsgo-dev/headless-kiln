@@ -21,7 +21,7 @@ func TestMeshSnowcatAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshsnowcat",
+				"gen", "mesh", "snowcat",
 				"-style", style,
 				"-json",
 				"-o", outPath,
@@ -34,7 +34,7 @@ func TestMeshSnowcatAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshsnowcat" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected result header: %+v", doc)
 			}
 			if doc.Style != style {
@@ -194,10 +194,10 @@ func TestMeshSnowcatDeterminismAndPlainText(t *testing.T) {
 	outB := filepath.Join(dir, "b.glb")
 
 	var stdoutA, stderrA, stdoutB, stderrB bytes.Buffer
-	if code := Run([]string{"meshsnowcat", "-style", "polar", "-seed", "99", "-o", outA}, nil, &stdoutA, &stderrA); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "snowcat", "-style", "polar", "-seed", "99", "-o", outA}, nil, &stdoutA, &stderrA); code != ExitOK {
 		t.Fatalf("run A failed (%d): %s", code, stderrA.String())
 	}
-	if code := Run([]string{"meshsnowcat", "-style", "polar", "-seed", "99", "-o", outB}, nil, &stdoutB, &stderrB); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "snowcat", "-style", "polar", "-seed", "99", "-o", outB}, nil, &stdoutB, &stderrB); code != ExitOK {
 		t.Fatalf("run B failed (%d): %s", code, stderrB.String())
 	}
 
@@ -222,15 +222,15 @@ func TestMeshSnowcatCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshsnowcat"},
-		{"meshsnowcat", "extra.glb", "-o", outPath},
-		{"meshsnowcat", "-style", "hovercraft", "-o", outPath},
-		{"meshsnowcat", "-width", "1.0", "-o", outPath},
-		{"meshsnowcat", "-width", "9.5", "-o", outPath},
-		{"meshsnowcat", "-depth", "2.0", "-o", outPath},
-		{"meshsnowcat", "-depth", "15.0", "-o", outPath},
-		{"meshsnowcat", "-height", "1.0", "-o", outPath},
-		{"meshsnowcat", "-height", "7.5", "-o", outPath},
+		{"gen", "mesh", "snowcat"},
+		{"gen", "mesh", "snowcat", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "snowcat", "-style", "hovercraft", "-o", outPath},
+		{"gen", "mesh", "snowcat", "-width", "1.0", "-o", outPath},
+		{"gen", "mesh", "snowcat", "-width", "9.5", "-o", outPath},
+		{"gen", "mesh", "snowcat", "-depth", "2.0", "-o", outPath},
+		{"gen", "mesh", "snowcat", "-depth", "15.0", "-o", outPath},
+		{"gen", "mesh", "snowcat", "-height", "1.0", "-o", outPath},
+		{"gen", "mesh", "snowcat", "-height", "7.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

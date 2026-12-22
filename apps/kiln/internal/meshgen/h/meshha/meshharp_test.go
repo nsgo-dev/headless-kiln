@@ -18,7 +18,7 @@ func TestMeshHarpCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshharp",
+		"gen", "mesh", "harp",
 		"-preset", "concert",
 		"-height", "1.90",
 		"-width", "0.96",
@@ -41,7 +41,7 @@ func TestMeshHarpCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshharp" || doc.Output != outConcert ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outConcert ||
 		doc.Preset != "concert" || doc.Strings != 34 || doc.Pedals != 7 ||
 		doc.Segments != 20 || doc.Submeshes < 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -67,7 +67,7 @@ func TestMeshHarpCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshharp",
+		"gen", "mesh", "harp",
 		"-preset", "laser",
 		"-strings", "14",
 		"-glow-color", "#00ffaa",
@@ -85,19 +85,19 @@ func TestMeshHarpCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshharp"},
-		{"meshharp", "extra.glb", "-o", outPath},
-		{"meshharp", "-preset", "guitar", "-o", outPath},
-		{"meshharp", "-height", "0", "-o", outPath},
-		{"meshharp", "-height", "-1", "-o", outPath},
-		{"meshharp", "-width", "0", "-o", outPath},
-		{"meshharp", "-depth", "-0.2", "-o", outPath},
-		{"meshharp", "-strings", "2", "-o", outPath},
-		{"meshharp", "-strings", "65", "-o", outPath},
-		{"meshharp", "-pedals", "-2", "-o", outPath},
-		{"meshharp", "-pedals", "10", "-o", outPath},
-		{"meshharp", "-segments", "5", "-o", outPath},
-		{"meshharp", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "harp"},
+		{"gen", "mesh", "harp", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "harp", "-preset", "guitar", "-o", outPath},
+		{"gen", "mesh", "harp", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "harp", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "harp", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "harp", "-depth", "-0.2", "-o", outPath},
+		{"gen", "mesh", "harp", "-strings", "2", "-o", outPath},
+		{"gen", "mesh", "harp", "-strings", "65", "-o", outPath},
+		{"gen", "mesh", "harp", "-pedals", "-2", "-o", outPath},
+		{"gen", "mesh", "harp", "-pedals", "10", "-o", outPath},
+		{"gen", "mesh", "harp", "-segments", "5", "-o", outPath},
+		{"gen", "mesh", "harp", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -109,7 +109,7 @@ func TestMeshHarpCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshharp", "-gold-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "harp", "-gold-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad gold-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

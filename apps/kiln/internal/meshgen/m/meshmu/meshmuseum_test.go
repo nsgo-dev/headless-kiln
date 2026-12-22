@@ -19,7 +19,7 @@ func TestMeshMuseumCLIOperations(t *testing.T) {
 	// JSON run for Louvre-style glass-pyramid courtyard museum.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshmuseum",
+		"gen", "mesh", "museum",
 		"-preset", "pyramid",
 		"-length", "38",
 		"-width", "30",
@@ -44,7 +44,7 @@ func TestMeshMuseumCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshmuseum" || doc.Output != outPyramid ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outPyramid ||
 		doc.Preset != "pyramid" || doc.Columns != 8 || doc.Banners != 4 || doc.Pedestals != 4 ||
 		doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -70,7 +70,7 @@ func TestMeshMuseumCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshmuseum",
+		"gen", "mesh", "museum",
 		"-preset", "gallery",
 		"-length", "24",
 		"-width", "18",
@@ -90,20 +90,20 @@ func TestMeshMuseumCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshmuseum"},
-		{"meshmuseum", "extra.glb", "-o", outPath},
-		{"meshmuseum", "-preset", "unknown", "-o", outPath},
-		{"meshmuseum", "-length", "0", "-o", outPath},
-		{"meshmuseum", "-width", "-2", "-o", outPath},
-		{"meshmuseum", "-height", "0", "-o", outPath},
-		{"meshmuseum", "-columns", "1", "-o", outPath},
-		{"meshmuseum", "-columns", "25", "-o", outPath},
-		{"meshmuseum", "-banners", "-1", "-o", outPath},
-		{"meshmuseum", "-banners", "17", "-o", outPath},
-		{"meshmuseum", "-pedestals", "-1", "-o", outPath},
-		{"meshmuseum", "-pedestals", "17", "-o", outPath},
-		{"meshmuseum", "-segments", "7", "-o", outPath},
-		{"meshmuseum", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "museum"},
+		{"gen", "mesh", "museum", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "museum", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "museum", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "museum", "-width", "-2", "-o", outPath},
+		{"gen", "mesh", "museum", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "museum", "-columns", "1", "-o", outPath},
+		{"gen", "mesh", "museum", "-columns", "25", "-o", outPath},
+		{"gen", "mesh", "museum", "-banners", "-1", "-o", outPath},
+		{"gen", "mesh", "museum", "-banners", "17", "-o", outPath},
+		{"gen", "mesh", "museum", "-pedestals", "-1", "-o", outPath},
+		{"gen", "mesh", "museum", "-pedestals", "17", "-o", outPath},
+		{"gen", "mesh", "museum", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "museum", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -115,7 +115,7 @@ func TestMeshMuseumCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshmuseum", "-stone-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "museum", "-stone-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad stone-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

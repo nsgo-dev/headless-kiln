@@ -123,7 +123,7 @@ func TestMeshLifeguardChairDeterminismAndCLI(t *testing.T) {
 
 	var stdoutA, stderrA bytes.Buffer
 	if code := Run([]string{
-		"meshlifeguardchair",
+		"gen", "mesh", "lifeguardchair",
 		"-style", "beach",
 		"-width", "1.15",
 		"-depth", "1.40",
@@ -141,7 +141,7 @@ func TestMeshLifeguardChairDeterminismAndCLI(t *testing.T) {
 	if err := json.Unmarshal(stdoutA.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdoutA.String())
 	}
-	if !doc.OK || doc.Command != "meshlifeguardchair" || doc.Output != outA ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outA ||
 		doc.Style != "beach" || !doc.Umbrella || !doc.Gear ||
 		doc.Submeshes < 7 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected json report: %+v", doc)
@@ -152,7 +152,7 @@ func TestMeshLifeguardChairDeterminismAndCLI(t *testing.T) {
 
 	var stdoutB, stderrB bytes.Buffer
 	if code := Run([]string{
-		"meshlifeguardchair",
+		"gen", "mesh", "lifeguardchair",
 		"-style", "beach",
 		"-width", "1.15",
 		"-depth", "1.40",
@@ -192,7 +192,7 @@ func TestMeshLifeguardChairDeterminismAndCLI(t *testing.T) {
 	for _, style := range []string{"pool", "tower"} {
 		outStyle := filepath.Join(dir, style+".glb")
 		var outBuf, errBuf bytes.Buffer
-		if code := Run([]string{"meshlifeguardchair", "-style", style, "-o", outStyle}, nil, &outBuf, &errBuf); code != ExitOK {
+		if code := Run([]string{"gen", "mesh", "lifeguardchair", "-style", style, "-o", outStyle}, nil, &outBuf, &errBuf); code != ExitOK {
 			t.Fatalf("style %s exit %d: stderr=%s", style, code, errBuf.String())
 		}
 		raw, err := os.ReadFile(outStyle)
@@ -210,15 +210,15 @@ func TestMeshLifeguardChairCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshlifeguardchair"},
-		{"meshlifeguardchair", "extra.glb", "-o", outPath},
-		{"meshlifeguardchair", "-style", "unknown", "-o", outPath},
-		{"meshlifeguardchair", "-width", "0", "-o", outPath},
-		{"meshlifeguardchair", "-width", "-1", "-o", outPath},
-		{"meshlifeguardchair", "-depth", "0", "-o", outPath},
-		{"meshlifeguardchair", "-depth", "-0.5", "-o", outPath},
-		{"meshlifeguardchair", "-height", "0", "-o", outPath},
-		{"meshlifeguardchair", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "lifeguardchair"},
+		{"gen", "mesh", "lifeguardchair", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "lifeguardchair", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "lifeguardchair", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "lifeguardchair", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "lifeguardchair", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "lifeguardchair", "-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "lifeguardchair", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "lifeguardchair", "-height", "-2", "-o", outPath},
 	}
 
 	for _, args := range cases {

@@ -174,7 +174,7 @@ func TestMeshLoomCLIOperations(t *testing.T) {
 	// JSON run for floor loom.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshloom",
+		"gen", "mesh", "loom",
 		"-preset", "floor",
 		"-scale", "1.25",
 		"-bench=true",
@@ -191,7 +191,7 @@ func TestMeshLoomCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshloom" || doc.Output != outFloor ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outFloor ||
 		doc.Preset != "floor" || !doc.Bench || doc.ClothColor != "emerald" ||
 		doc.Finish != "walnut" || doc.Seed != 9 || doc.Submeshes != 6 ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 {
@@ -218,7 +218,7 @@ func TestMeshLoomCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshloom",
+		"gen", "mesh", "loom",
 		"-preset", "industrial",
 		"-bench=false",
 		"-cloth-color", "ochre",
@@ -239,13 +239,13 @@ func TestMeshLoomCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshloom"},
-		{"meshloom", "extra.glb", "-out", outPath},
-		{"meshloom", "-preset", "unknown", "-out", outPath},
-		{"meshloom", "-scale", "0", "-out", outPath},
-		{"meshloom", "-scale", "-1.5", "-out", outPath},
-		{"meshloom", "-cloth-color", "purple", "-out", outPath},
-		{"meshloom", "-finish", "plastic", "-out", outPath},
+		{"gen", "mesh", "loom"},
+		{"gen", "mesh", "loom", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "loom", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "loom", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "loom", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "loom", "-cloth-color", "purple", "-out", outPath},
+		{"gen", "mesh", "loom", "-finish", "plastic", "-out", outPath},
 	}
 
 	for _, args := range cases {

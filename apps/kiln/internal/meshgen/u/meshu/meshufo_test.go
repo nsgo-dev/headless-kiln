@@ -18,7 +18,7 @@ func TestMeshUFOCLIOperations(t *testing.T) {
 	// JSON run for abductor preset with volumetric tractor beam.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshufo",
+		"gen", "mesh", "ufo",
 		"-preset", "abductor",
 		"-radius", "3.6",
 		"-height", "1.4",
@@ -42,7 +42,7 @@ func TestMeshUFOCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshufo" || doc.Output != outAbductor ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outAbductor ||
 		doc.Preset != "abductor" || doc.Segments != 28 || doc.LightsCount != 16 ||
 		doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -65,7 +65,7 @@ func TestMeshUFOCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshufo",
+		"gen", "mesh", "ufo",
 		"-preset", "tripod",
 		"-leg-count", "3",
 		"-o", outTripod,
@@ -82,19 +82,19 @@ func TestMeshUFOCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshufo"},
-		{"meshufo", "extra.glb", "-o", outPath},
-		{"meshufo", "-preset", "unknown", "-o", outPath},
-		{"meshufo", "-radius", "0", "-o", outPath},
-		{"meshufo", "-height", "-1", "-o", outPath},
-		{"meshufo", "-dome-radius", "0", "-o", outPath},
-		{"meshufo", "-lights-count", "-1", "-o", outPath},
-		{"meshufo", "-lights-count", "65", "-o", outPath},
-		{"meshufo", "-beam-height", "-1", "-o", outPath},
-		{"meshufo", "-leg-count", "1", "-o", outPath},
-		{"meshufo", "-leg-count", "9", "-o", outPath},
-		{"meshufo", "-segments", "7", "-o", outPath},
-		{"meshufo", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "ufo"},
+		{"gen", "mesh", "ufo", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "ufo", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "ufo", "-radius", "0", "-o", outPath},
+		{"gen", "mesh", "ufo", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "ufo", "-dome-radius", "0", "-o", outPath},
+		{"gen", "mesh", "ufo", "-lights-count", "-1", "-o", outPath},
+		{"gen", "mesh", "ufo", "-lights-count", "65", "-o", outPath},
+		{"gen", "mesh", "ufo", "-beam-height", "-1", "-o", outPath},
+		{"gen", "mesh", "ufo", "-leg-count", "1", "-o", outPath},
+		{"gen", "mesh", "ufo", "-leg-count", "9", "-o", outPath},
+		{"gen", "mesh", "ufo", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "ufo", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -106,7 +106,7 @@ func TestMeshUFOCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshufo", "-hull-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "ufo", "-hull-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad hull-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

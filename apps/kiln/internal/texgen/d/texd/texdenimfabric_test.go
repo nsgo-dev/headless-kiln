@@ -25,7 +25,7 @@ func TestTexDenimFabricAllStylesAndPBRMaps(t *testing.T) {
 
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texdenimfabric",
+				"gen", "tex", "denimfabric",
 				"-out", outPrefix,
 				"-style", style,
 				"-size", "64",
@@ -62,7 +62,7 @@ func TestTexDenimFabricAllStylesAndPBRMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("style=%s: unmarshal JSON: %v\nraw: %s", style, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texdenimfabric" || doc.Style != style || doc.Size != 64 || doc.Repeat != 2 || doc.Tint != "natural" || doc.Seed != 101 {
+			if !doc.OK || doc.Command != "gen" || doc.Style != style || doc.Size != 64 || doc.Repeat != 2 || doc.Tint != "natural" || doc.Seed != 101 {
 				t.Fatalf("style=%s: unexpected JSON report: %+v", style, doc)
 			}
 			if doc.MeanLuminance < 0.08 || doc.MeanLuminance > 0.80 {
@@ -146,7 +146,7 @@ func TestTexDenimFabricDeterminismAndSeedVariation(t *testing.T) {
 	run := func(out string, seed string) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"texdenimfabric",
+			"gen", "tex", "denimfabric",
 			"-out", out,
 			"-style", "stonewash",
 			"-size", "64",
@@ -306,7 +306,7 @@ func TestTexDenimFabricOutputPathModesAndTextOutput(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texdenimfabric",
+		"gen", "tex", "denimfabric",
 		"-out", dir,
 		"-style", "workwear",
 		"-size", "32",
@@ -335,16 +335,16 @@ func TestTexDenimFabricCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"texdenimfabric", "-json"}, ExitUsage},
-		{"positional-arg", []string{"texdenimfabric", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"texdenimfabric", "-out", out, "-style", "silk", "-json"}, ExitUsage},
-		{"bad-tint", []string{"texdenimfabric", "-out", out, "-tint", "neon", "-json"}, ExitUsage},
-		{"size-too-small", []string{"texdenimfabric", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"size-too-large", []string{"texdenimfabric", "-out", out, "-size", "4096", "-json"}, ExitUsage},
-		{"repeat-too-small", []string{"texdenimfabric", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"repeat-too-large", []string{"texdenimfabric", "-out", out, "-repeat", "32", "-json"}, ExitUsage},
-		{"wear-negative", []string{"texdenimfabric", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"wear-over-one", []string{"texdenimfabric", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "denimfabric", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "denimfabric", "-out", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "denimfabric", "-out", out, "-style", "silk", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "denimfabric", "-out", out, "-tint", "neon", "-json"}, ExitUsage},
+		{"size-too-small", []string{"gen", "tex", "denimfabric", "-out", out, "-size", "8", "-json"}, ExitUsage},
+		{"size-too-large", []string{"gen", "tex", "denimfabric", "-out", out, "-size", "4096", "-json"}, ExitUsage},
+		{"repeat-too-small", []string{"gen", "tex", "denimfabric", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"repeat-too-large", []string{"gen", "tex", "denimfabric", "-out", out, "-repeat", "32", "-json"}, ExitUsage},
+		{"wear-negative", []string{"gen", "tex", "denimfabric", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"wear-over-one", []string{"gen", "tex", "denimfabric", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -362,7 +362,7 @@ func TestTexDenimFabricCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texdenimfabric" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

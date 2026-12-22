@@ -20,7 +20,7 @@ func TestTexClayCourtAllStylesAndFiveMaps(t *testing.T) {
 			outDir := filepath.Join(dir, style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texclaycourt",
+				"gen", "tex", "claycourt",
 				"-out", outDir,
 				"-style", style,
 				"-size", "64",
@@ -37,7 +37,7 @@ func TestTexClayCourtAllStylesAndFiveMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texclaycourt" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected envelope: %+v", doc)
 			}
 			if doc.OutDir != outDir || doc.Style != style || doc.Size != 64 || doc.Repeat != 3 || doc.Seed != 42 {
@@ -119,7 +119,7 @@ func TestTexClayCourtAllStylesAndFiveMaps(t *testing.T) {
 	textDir := filepath.Join(dir, "text_infield")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texclaycourt",
+		"gen", "tex", "claycourt",
 		"-out", textDir,
 		"-style", "infield",
 		"-size", "32",
@@ -147,7 +147,7 @@ func TestTexClayCourtDeterminismAndSeamless(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"texclaycourt",
+			"gen", "tex", "claycourt",
 			"-out", tc.out,
 			"-style", "redclay",
 			"-size", "64",
@@ -229,7 +229,7 @@ func TestTexClayCourtWearAndTintVariations(t *testing.T) {
 	tintDir := filepath.Join(dir, "tinted")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texclaycourt",
+		"gen", "tex", "claycourt",
 		"-out", tintDir,
 		"-style", "greenclay",
 		"-size", "48",
@@ -257,17 +257,17 @@ func TestTexClayCourtCLIUsageErrors(t *testing.T) {
 	outDir := filepath.Join(dir, "out")
 
 	cases := [][]string{
-		{"texclaycourt"},
-		{"texclaycourt", "extra", "-out", outDir},
-		{"texclaycourt", "-out", outDir, "-style", "hardcourt"},
-		{"texclaycourt", "-out", outDir, "-size", "8"},
-		{"texclaycourt", "-out", outDir, "-size", "8192"},
-		{"texclaycourt", "-out", outDir, "-repeat", "0"},
-		{"texclaycourt", "-out", outDir, "-repeat", "32"},
-		{"texclaycourt", "-out", outDir, "-wear", "-0.1"},
-		{"texclaycourt", "-out", outDir, "-wear", "1.2"},
-		{"texclaycourt", "-out", outDir, "-tint", "not-a-color"},
-		{"texclaycourt", "-out", outDir, "-tint", "#12345"},
+		{"gen", "tex", "claycourt"},
+		{"gen", "tex", "claycourt", "extra", "-out", outDir},
+		{"gen", "tex", "claycourt", "-out", outDir, "-style", "hardcourt"},
+		{"gen", "tex", "claycourt", "-out", outDir, "-size", "8"},
+		{"gen", "tex", "claycourt", "-out", outDir, "-size", "8192"},
+		{"gen", "tex", "claycourt", "-out", outDir, "-repeat", "0"},
+		{"gen", "tex", "claycourt", "-out", outDir, "-repeat", "32"},
+		{"gen", "tex", "claycourt", "-out", outDir, "-wear", "-0.1"},
+		{"gen", "tex", "claycourt", "-out", outDir, "-wear", "1.2"},
+		{"gen", "tex", "claycourt", "-out", outDir, "-tint", "not-a-color"},
+		{"gen", "tex", "claycourt", "-out", outDir, "-tint", "#12345"},
 	}
 
 	for _, args := range cases {

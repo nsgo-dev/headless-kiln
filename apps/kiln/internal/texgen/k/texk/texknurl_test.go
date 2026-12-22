@@ -15,7 +15,7 @@ func TestTexKnurlCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texknurl",
+		"gen", "tex", "knurl",
 		"-width", "96",
 		"-height", "64",
 		"-pattern", "carbon",
@@ -33,7 +33,7 @@ func TestTexKnurlCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texknurl" || doc.Pattern != "carbon" || doc.Preset != "carbon-black" ||
+	if !doc.OK || doc.Command != "gen" || doc.Pattern != "carbon" || doc.Preset != "carbon-black" ||
 		doc.Width != 96 || doc.Height != 64 || doc.Scale != 8 || doc.HeightMap {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -54,7 +54,7 @@ func TestTexKnurlCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texknurl",
+		"gen", "tex", "knurl",
 		"-width", "64",
 		"-height", "64",
 		"-pattern", "grille",
@@ -85,18 +85,18 @@ func TestTexKnurlCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texknurl"},
-		{"texknurl", "extra-arg", "-o", outPath},
-		{"texknurl", "-pattern", "unknown", "-o", outPath},
-		{"texknurl", "-preset", "unknown", "-o", outPath},
-		{"texknurl", "-width", "8", "-o", outPath},
-		{"texknurl", "-width", "8192", "-o", outPath},
-		{"texknurl", "-height", "8", "-o", outPath},
-		{"texknurl", "-height", "8192", "-o", outPath},
-		{"texknurl", "-scale", "1", "-o", outPath},
-		{"texknurl", "-scale", "256", "-o", outPath},
-		{"texknurl", "-depth", "0.01", "-o", outPath},
-		{"texknurl", "-depth", "1.5", "-o", outPath},
+		{"gen", "tex", "knurl"},
+		{"gen", "tex", "knurl", "extra-arg", "-o", outPath},
+		{"gen", "tex", "knurl", "-pattern", "unknown", "-o", outPath},
+		{"gen", "tex", "knurl", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "knurl", "-width", "8", "-o", outPath},
+		{"gen", "tex", "knurl", "-width", "8192", "-o", outPath},
+		{"gen", "tex", "knurl", "-height", "8", "-o", outPath},
+		{"gen", "tex", "knurl", "-height", "8192", "-o", outPath},
+		{"gen", "tex", "knurl", "-scale", "1", "-o", outPath},
+		{"gen", "tex", "knurl", "-scale", "256", "-o", outPath},
+		{"gen", "tex", "knurl", "-depth", "0.01", "-o", outPath},
+		{"gen", "tex", "knurl", "-depth", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

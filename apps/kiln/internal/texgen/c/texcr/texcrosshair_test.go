@@ -15,7 +15,7 @@ func TestTexCrosshairCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texcrosshair",
+		"gen", "tex", "crosshair",
 		"-out", outPath,
 		"-size", "96",
 		"-style", "circle",
@@ -35,7 +35,7 @@ func TestTexCrosshairCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texcrosshair" || doc.Output != outPath {
+	if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 		t.Fatalf("unexpected doc header: %+v", doc)
 	}
 	if doc.Size != 96 || doc.Style != "circle" || doc.Color != "#00ff88" || !doc.CenterDot || doc.OpaquePixels <= 0 {
@@ -55,7 +55,7 @@ func TestTexCrosshairCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texcrosshair",
+		"gen", "tex", "crosshair",
 		"-out", plainOut,
 		"-style", "cross",
 		"-center-dot=false",
@@ -76,18 +76,18 @@ func TestTexCrosshairCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texcrosshair"},
-		{"texcrosshair", "extra-arg", "-out", outPath},
-		{"texcrosshair", "-out", outPath, "-size", "8"},
-		{"texcrosshair", "-out", outPath, "-size", "2048"},
-		{"texcrosshair", "-out", outPath, "-style", "unknown"},
-		{"texcrosshair", "-out", outPath, "-color", "badhex"},
-		{"texcrosshair", "-out", outPath, "-outline-color", "#12345"},
-		{"texcrosshair", "-out", outPath, "-thickness", "0"},
-		{"texcrosshair", "-out", outPath, "-thickness", "-2"},
-		{"texcrosshair", "-out", outPath, "-outline", "-1"},
-		{"texcrosshair", "-out", outPath, "-gap", "-1"},
-		{"texcrosshair", "-out", outPath, "-length", "0"},
+		{"gen", "tex", "crosshair"},
+		{"gen", "tex", "crosshair", "extra-arg", "-out", outPath},
+		{"gen", "tex", "crosshair", "-out", outPath, "-size", "8"},
+		{"gen", "tex", "crosshair", "-out", outPath, "-size", "2048"},
+		{"gen", "tex", "crosshair", "-out", outPath, "-style", "unknown"},
+		{"gen", "tex", "crosshair", "-out", outPath, "-color", "badhex"},
+		{"gen", "tex", "crosshair", "-out", outPath, "-outline-color", "#12345"},
+		{"gen", "tex", "crosshair", "-out", outPath, "-thickness", "0"},
+		{"gen", "tex", "crosshair", "-out", outPath, "-thickness", "-2"},
+		{"gen", "tex", "crosshair", "-out", outPath, "-outline", "-1"},
+		{"gen", "tex", "crosshair", "-out", outPath, "-gap", "-1"},
+		{"gen", "tex", "crosshair", "-out", outPath, "-length", "0"},
 	}
 
 	for _, args := range cases {

@@ -33,7 +33,7 @@ func TestMeshPilloryAllPresetsAndValidity(t *testing.T) {
 			out := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshpillory",
+				"gen", "mesh", "pillory",
 				"-preset", tc.name,
 				"-json",
 				"-out", out,
@@ -45,7 +45,7 @@ func TestMeshPilloryAllPresetsAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshpillory" || doc.Output != out ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != out ||
 				doc.Preset != tc.name || doc.Finish != tc.wantFinish || doc.Open != tc.wantOpen ||
 				!doc.Padlock || doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Bytes <= 0 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
@@ -118,7 +118,7 @@ func TestMeshPilloryFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshpillory",
+			"gen", "mesh", "pillory",
 			"-preset", "standing",
 			"-finish", "darkwood",
 			"-scale", "1.25",
@@ -190,7 +190,7 @@ func TestMeshPilloryFlagsAndDeterminism(t *testing.T) {
 	outClosedWeathered := filepath.Join(dir, "weathered_closed.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshpillory",
+		"gen", "mesh", "pillory",
 		"-preset", "weathered",
 		"-open=false",
 		"-finish", "iron",
@@ -216,13 +216,13 @@ func TestMeshPilloryCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -out", []string{"meshpillory"}},
-		{"extra positional arg", []string{"meshpillory", "-out", out, "extra"}},
-		{"bad preset", []string{"meshpillory", "-preset", "guillotine", "-out", out}},
-		{"bad finish", []string{"meshpillory", "-finish", "plastic", "-out", out}},
-		{"scale zero", []string{"meshpillory", "-scale", "0", "-out", out}},
-		{"scale negative", []string{"meshpillory", "-scale", "-1", "-out", out}},
-		{"scale too large", []string{"meshpillory", "-scale", "20", "-out", out}},
+		{"missing -out", []string{"gen", "mesh", "pillory"}},
+		{"extra positional arg", []string{"gen", "mesh", "pillory", "-out", out, "extra"}},
+		{"bad preset", []string{"gen", "mesh", "pillory", "-preset", "guillotine", "-out", out}},
+		{"bad finish", []string{"gen", "mesh", "pillory", "-finish", "plastic", "-out", out}},
+		{"scale zero", []string{"gen", "mesh", "pillory", "-scale", "0", "-out", out}},
+		{"scale negative", []string{"gen", "mesh", "pillory", "-scale", "-1", "-out", out}},
+		{"scale too large", []string{"gen", "mesh", "pillory", "-scale", "20", "-out", out}},
 	}
 
 	for _, tc := range cases {

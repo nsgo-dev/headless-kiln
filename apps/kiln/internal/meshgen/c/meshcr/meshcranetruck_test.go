@@ -195,7 +195,7 @@ func TestMeshCraneTruckCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshcranetruck",
+		"gen", "mesh", "cranetruck",
 		"-style", "mobile",
 		"-width", "2.9",
 		"-depth", "11.0",
@@ -215,7 +215,7 @@ func TestMeshCraneTruckCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshcranetruck" || doc.Output != outMobile ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outMobile ||
 		doc.Style != "mobile" || !doc.Outriggers || !doc.Lit || !doc.HasEmissive ||
 		doc.Elev != 50 || doc.Slew != 35 || doc.Submeshes < 9 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -241,7 +241,7 @@ func TestMeshCraneTruckCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshcranetruck",
+		"gen", "mesh", "cranetruck",
 		"-style", "utility",
 		"-elev", "35",
 		"-slew", "-45",
@@ -259,7 +259,7 @@ func TestMeshCraneTruckCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshcranetruck",
+		"gen", "mesh", "cranetruck",
 		"-style", "wrecker",
 		"-outriggers=false",
 		"-lit=false",
@@ -277,16 +277,16 @@ func TestMeshCraneTruckCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcranetruck"},
-		{"meshcranetruck", "extra.glb", "-o", outPath},
-		{"meshcranetruck", "-style", "unknown", "-o", outPath},
-		{"meshcranetruck", "-width", "-1", "-o", outPath},
-		{"meshcranetruck", "-depth", "-0.5", "-o", outPath},
-		{"meshcranetruck", "-height", "-0.2", "-o", outPath},
-		{"meshcranetruck", "-elev", "5", "-o", outPath},
-		{"meshcranetruck", "-elev", "80", "-o", outPath},
-		{"meshcranetruck", "-slew", "-181", "-o", outPath},
-		{"meshcranetruck", "-slew", "181", "-o", outPath},
+		{"gen", "mesh", "cranetruck"},
+		{"gen", "mesh", "cranetruck", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "cranetruck", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "cranetruck", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "cranetruck", "-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "cranetruck", "-height", "-0.2", "-o", outPath},
+		{"gen", "mesh", "cranetruck", "-elev", "5", "-o", outPath},
+		{"gen", "mesh", "cranetruck", "-elev", "80", "-o", outPath},
+		{"gen", "mesh", "cranetruck", "-slew", "-181", "-o", outPath},
+		{"gen", "mesh", "cranetruck", "-slew", "181", "-o", outPath},
 	}
 
 	for _, args := range cases {

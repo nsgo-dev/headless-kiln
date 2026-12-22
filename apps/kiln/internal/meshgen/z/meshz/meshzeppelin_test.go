@@ -19,7 +19,7 @@ func TestMeshZeppelinCLIOperations(t *testing.T) {
 	// JSON run for 1930s transatlantic rigid zeppelin.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshzeppelin",
+		"gen", "mesh", "zeppelin",
 		"-preset", "transatlantic",
 		"-length", "52",
 		"-radius", "7.2",
@@ -44,7 +44,7 @@ func TestMeshZeppelinCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshzeppelin" || doc.Output != outTrans ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outTrans ||
 		doc.Preset != "transatlantic" || doc.Engines != 4 || doc.Ribs != 16 ||
 		doc.Segments != 24 || doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -70,7 +70,7 @@ func TestMeshZeppelinCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshzeppelin",
+		"gen", "mesh", "zeppelin",
 		"-preset", "cyberpunk",
 		"-engines", "2",
 		"-o", outCyber,
@@ -87,16 +87,16 @@ func TestMeshZeppelinCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshzeppelin"},
-		{"meshzeppelin", "extra.glb", "-o", outPath},
-		{"meshzeppelin", "-preset", "unknown", "-o", outPath},
-		{"meshzeppelin", "-length", "0", "-o", outPath},
-		{"meshzeppelin", "-radius", "-1", "-o", outPath},
-		{"meshzeppelin", "-fin-span", "0", "-o", outPath},
-		{"meshzeppelin", "-engines", "9", "-o", outPath},
-		{"meshzeppelin", "-ribs", "3", "-o", outPath},
-		{"meshzeppelin", "-segments", "7", "-o", outPath},
-		{"meshzeppelin", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "zeppelin"},
+		{"gen", "mesh", "zeppelin", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "zeppelin", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "zeppelin", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "zeppelin", "-radius", "-1", "-o", outPath},
+		{"gen", "mesh", "zeppelin", "-fin-span", "0", "-o", outPath},
+		{"gen", "mesh", "zeppelin", "-engines", "9", "-o", outPath},
+		{"gen", "mesh", "zeppelin", "-ribs", "3", "-o", outPath},
+		{"gen", "mesh", "zeppelin", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "zeppelin", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -108,7 +108,7 @@ func TestMeshZeppelinCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshzeppelin", "-hull-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "zeppelin", "-hull-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad hull-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

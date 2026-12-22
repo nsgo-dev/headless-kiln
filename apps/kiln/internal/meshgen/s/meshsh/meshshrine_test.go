@@ -18,7 +18,7 @@ func TestMeshShrineCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshshrine",
+		"gen", "mesh", "shrine",
 		"-preset", "shinto",
 		"-width", "3.4",
 		"-depth", "3.8",
@@ -41,7 +41,7 @@ func TestMeshShrineCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshshrine" || doc.Output != outShinto ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outShinto ||
 		doc.Preset != "shinto" || doc.Steps != 4 || doc.LanternCount != 2 || doc.Segments != 18 ||
 		doc.Submeshes != 4 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -67,7 +67,7 @@ func TestMeshShrineCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshshrine",
+		"gen", "mesh", "shrine",
 		"-preset", "waypoint",
 		"-steps", "2",
 		"-lantern-count", "4",
@@ -86,17 +86,17 @@ func TestMeshShrineCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshshrine"},
-		{"meshshrine", "extra.glb", "-o", outPath},
-		{"meshshrine", "-preset", "unknown", "-o", outPath},
-		{"meshshrine", "-width", "0", "-o", outPath},
-		{"meshshrine", "-depth", "-1", "-o", outPath},
-		{"meshshrine", "-height", "0", "-o", outPath},
-		{"meshshrine", "-steps", "-1", "-o", outPath},
-		{"meshshrine", "-steps", "9", "-o", outPath},
-		{"meshshrine", "-lantern-count", "7", "-o", outPath},
-		{"meshshrine", "-segments", "5", "-o", outPath},
-		{"meshshrine", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "shrine"},
+		{"gen", "mesh", "shrine", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "shrine", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "shrine", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "shrine", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "shrine", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "shrine", "-steps", "-1", "-o", outPath},
+		{"gen", "mesh", "shrine", "-steps", "9", "-o", outPath},
+		{"gen", "mesh", "shrine", "-lantern-count", "7", "-o", outPath},
+		{"gen", "mesh", "shrine", "-segments", "5", "-o", outPath},
+		{"gen", "mesh", "shrine", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -107,7 +107,7 @@ func TestMeshShrineCLIUsageErrors(t *testing.T) {
 	}
 
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshshrine", "-stone-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "shrine", "-stone-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad stone-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

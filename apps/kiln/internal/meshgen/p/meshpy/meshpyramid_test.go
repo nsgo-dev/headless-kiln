@@ -19,7 +19,7 @@ func TestMeshPyramidCLIJSON(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"meshpyramid", "-style", "egyptian", "-base", "18", "-height", "12", "-seed", "11", "-o", out, "-json",
+		"gen", "mesh", "pyramid", "-style", "egyptian", "-base", "18", "-height", "12", "-seed", "11", "-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("Run exit=%d, stderr=%s", code, stderr.String())
@@ -29,7 +29,7 @@ func TestMeshPyramidCLIJSON(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal JSON: %v\nstdout=%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshpyramid" || doc.File != out || doc.Bytes <= 0 {
+	if !doc.OK || doc.Command != "gen" || doc.File != out || doc.Bytes <= 0 {
 		t.Fatalf("unexpected mpyrResult: %+v", doc)
 	}
 	if doc.Style != authormeshrocket.MeshPyramidEgyptian || doc.Base != 18 || doc.Height != 12 || doc.Seed != 11 {
@@ -60,7 +60,7 @@ func TestMeshPyramidCLIAllStyles(t *testing.T) {
 		out := filepath.Join(dir, string(style)+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshpyramid", "-style", string(style), "-seed", "5", "-o", out,
+			"gen", "mesh", "pyramid", "-style", string(style), "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("meshpyramid -style %s: exit=%d stderr=%s", style, code, stderr.String())
@@ -82,7 +82,7 @@ func TestMeshPyramidCLIScifiGlowDefaultAndOverrides(t *testing.T) {
 	outDefault := filepath.Join(dir, "scifi_default.glb")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshpyramid", "-style", "scifi", "-o", outDefault, "-json",
+		"gen", "mesh", "pyramid", "-style", "scifi", "-o", outDefault, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("scifi default exit=%d, stderr=%s", code, stderr.String())
@@ -100,7 +100,7 @@ func TestMeshPyramidCLIScifiGlowDefaultAndOverrides(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"meshpyramid",
+		"gen", "mesh", "pyramid",
 		"-style", "mayan",
 		"-base", "20",
 		"-height", "14",
@@ -132,15 +132,15 @@ func TestMeshPyramidCLIValidation(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "out.glb")
 	cases := [][]string{
-		{"meshpyramid"},
-		{"meshpyramid", "-o", filepath.Join(dir, "bad.obj")},
-		{"meshpyramid", "-style", "unknown", "-o", out},
-		{"meshpyramid", "-base", "-1", "-o", out},
-		{"meshpyramid", "-height", "0", "-o", out},
-		{"meshpyramid", "-tiers", "2", "-o", out},
-		{"meshpyramid", "-tiers", "13", "-o", out},
-		{"meshpyramid", "-stone-color", "zzzzzz", "-o", out},
-		{"meshpyramid", "-o", out, "extra-arg"},
+		{"gen", "mesh", "pyramid"},
+		{"gen", "mesh", "pyramid", "-o", filepath.Join(dir, "bad.obj")},
+		{"gen", "mesh", "pyramid", "-style", "unknown", "-o", out},
+		{"gen", "mesh", "pyramid", "-base", "-1", "-o", out},
+		{"gen", "mesh", "pyramid", "-height", "0", "-o", out},
+		{"gen", "mesh", "pyramid", "-tiers", "2", "-o", out},
+		{"gen", "mesh", "pyramid", "-tiers", "13", "-o", out},
+		{"gen", "mesh", "pyramid", "-stone-color", "zzzzzz", "-o", out},
+		{"gen", "mesh", "pyramid", "-o", out, "extra-arg"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer

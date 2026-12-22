@@ -24,7 +24,7 @@ func TestTexSilverPlateAllStylesAndMaps(t *testing.T) {
 			outDir := filepath.Join(dir, "silver_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texsilverplate",
+				"gen", "tex", "silverplate",
 				"-out", outDir,
 				"-style", style,
 				"-size", "96",
@@ -41,7 +41,7 @@ func TestTexSilverPlateAllStylesAndMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texsilverplate" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.OutDir != outDir || doc.Style != style || doc.Size != 96 || doc.Repeat != 3 || doc.Wear != 0.25 || doc.Seed != 42 {
@@ -121,7 +121,7 @@ func TestTexSilverPlateAllStylesAndMaps(t *testing.T) {
 	textDir := filepath.Join(dir, "text_engraved")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texsilverplate",
+		"gen", "tex", "silverplate",
 		"-out", textDir,
 		"-style", "engraved",
 		"-size", "64",
@@ -188,7 +188,7 @@ func TestTexSilverPlateSeamlessAndDeterministic(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"texsilverplate",
+			"gen", "tex", "silverplate",
 			"-out", tc.out,
 			"-style", "tarnished",
 			"-size", "64",
@@ -251,7 +251,7 @@ func TestTexSilverPlateWearAndTintVariations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texsilverplate",
+		"gen", "tex", "silverplate",
 		"-out", warmDir,
 		"-style", "sterling",
 		"-size", "64",
@@ -271,7 +271,7 @@ func TestTexSilverPlateWearAndTintVariations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texsilverplate",
+		"gen", "tex", "silverplate",
 		"-out", coolDir,
 		"-style", "engraved",
 		"-size", "64",
@@ -303,17 +303,17 @@ func TestTexSilverPlateCLIUsageErrors(t *testing.T) {
 	outDir := filepath.Join(dir, "out")
 
 	cases := [][]string{
-		{"texsilverplate"},
-		{"texsilverplate", "extra-arg", "-out", outDir},
-		{"texsilverplate", "-style", "unknown", "-out", outDir},
-		{"texsilverplate", "-size", "8", "-out", outDir},
-		{"texsilverplate", "-size", "8192", "-out", outDir},
-		{"texsilverplate", "-repeat", "0", "-out", outDir},
-		{"texsilverplate", "-repeat", "32", "-out", outDir},
-		{"texsilverplate", "-wear", "-0.1", "-out", outDir},
-		{"texsilverplate", "-wear", "1.5", "-out", outDir},
-		{"texsilverplate", "-tint", "#ZZZZZZ", "-out", outDir},
-		{"texsilverplate", "-tint", "#1234", "-out", outDir},
+		{"gen", "tex", "silverplate"},
+		{"gen", "tex", "silverplate", "extra-arg", "-out", outDir},
+		{"gen", "tex", "silverplate", "-style", "unknown", "-out", outDir},
+		{"gen", "tex", "silverplate", "-size", "8", "-out", outDir},
+		{"gen", "tex", "silverplate", "-size", "8192", "-out", outDir},
+		{"gen", "tex", "silverplate", "-repeat", "0", "-out", outDir},
+		{"gen", "tex", "silverplate", "-repeat", "32", "-out", outDir},
+		{"gen", "tex", "silverplate", "-wear", "-0.1", "-out", outDir},
+		{"gen", "tex", "silverplate", "-wear", "1.5", "-out", outDir},
+		{"gen", "tex", "silverplate", "-tint", "#ZZZZZZ", "-out", outDir},
+		{"gen", "tex", "silverplate", "-tint", "#1234", "-out", outDir},
 	}
 
 	for _, args := range cases {
@@ -325,14 +325,14 @@ func TestTexSilverPlateCLIUsageErrors(t *testing.T) {
 
 	// Missing -out with -json returns ExitUsage and valid JSON error envelope.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texsilverplate", "-style", "sterling", "-json"}, strings.NewReader(""), &stdout, &stderr); code != ExitUsage {
+	if code := Run([]string{"gen", "tex", "silverplate", "-style", "sterling", "-json"}, strings.NewReader(""), &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("missing -out exit %d, want ExitUsage (%d); stderr=%s", code, ExitUsage, stderr.String())
 	}
 	var failDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {
 		t.Fatalf("unmarshal failure json: %v\n%s", err, stdout.String())
 	}
-	if failDoc.OK || failDoc.Command != "texsilverplate" || failDoc.Error == "" {
+	if failDoc.OK || failDoc.Command != "gen" || failDoc.Error == "" {
 		t.Fatalf("unexpected failure json: %+v", failDoc)
 	}
 }

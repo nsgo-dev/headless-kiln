@@ -18,7 +18,7 @@ func TestMeshCurtainCLIOperations(t *testing.T) {
 	// JSON theater stage curtain run with custom dimensions, folds, open fraction, and colors.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshcurtain",
+		"gen", "mesh", "curtain",
 		"-style", "stage",
 		"-width", "4.0",
 		"-height", "3.2",
@@ -38,7 +38,7 @@ func TestMeshCurtainCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshcurtain" || doc.Output != outStage ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outStage ||
 		doc.Style != "stage" || doc.Folds != 10 || doc.Open != 0.5 ||
 		!doc.Rod || doc.Submeshes != 3 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -61,7 +61,7 @@ func TestMeshCurtainCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshcurtain",
+		"gen", "mesh", "curtain",
 		"-style", "sheer",
 		"-open", "0.2",
 		"-wind", "0.8",
@@ -95,17 +95,17 @@ func TestMeshCurtainCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcurtain"},
-		{"meshcurtain", "extra.glb", "-o", outPath},
-		{"meshcurtain", "-style", "unknown", "-o", outPath},
-		{"meshcurtain", "-width", "0", "-o", outPath},
-		{"meshcurtain", "-height", "-1", "-o", outPath},
-		{"meshcurtain", "-open", "-0.1", "-o", outPath},
-		{"meshcurtain", "-open", "1.5", "-o", outPath},
-		{"meshcurtain", "-folds", "2", "-o", outPath},
-		{"meshcurtain", "-folds", "17", "-o", outPath},
-		{"meshcurtain", "-wind", "-0.2", "-o", outPath},
-		{"meshcurtain", "-wind", "1.1", "-o", outPath},
+		{"gen", "mesh", "curtain"},
+		{"gen", "mesh", "curtain", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "curtain", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "curtain", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "curtain", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "curtain", "-open", "-0.1", "-o", outPath},
+		{"gen", "mesh", "curtain", "-open", "1.5", "-o", outPath},
+		{"gen", "mesh", "curtain", "-folds", "2", "-o", outPath},
+		{"gen", "mesh", "curtain", "-folds", "17", "-o", outPath},
+		{"gen", "mesh", "curtain", "-wind", "-0.2", "-o", outPath},
+		{"gen", "mesh", "curtain", "-wind", "1.1", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -118,7 +118,7 @@ func TestMeshCurtainCLIUsageErrors(t *testing.T) {
 	// Invalid hex colors fail in author layer (ExitFailed).
 	for _, flagName := range []string{"-cloth-color", "-rod-color", "-trim-color"} {
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{"meshcurtain", flagName, "bad", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+		if code := Run([]string{"gen", "mesh", "curtain", flagName, "bad", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 			t.Fatalf("bad %s: got exit %d, want ExitFailed (%d); stderr=%s", flagName, code, ExitFailed, stderr.String())
 		}
 	}

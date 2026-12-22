@@ -30,7 +30,7 @@ func TestMeshGasStationStylesAndValidity(t *testing.T) {
 			out := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshgasstation",
+				"gen", "mesh", "gasstation",
 				"-style", tc.name,
 				"-length", "20",
 				"-width", "11",
@@ -49,7 +49,7 @@ func TestMeshGasStationStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshgasstation" || doc.Output != out || doc.Style != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != out || doc.Style != tc.name {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.Material != tc.wantMaterial {
@@ -146,7 +146,7 @@ func TestMeshGasStationDeterminismAndVariations(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshgasstation",
+			"gen", "mesh", "gasstation",
 			"-style", "retro",
 			"-length", "22",
 			"-width", "12",
@@ -207,7 +207,7 @@ func TestMeshGasStationDeterminismAndVariations(t *testing.T) {
 	outUnlit := filepath.Join(dir, "unlit.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshgasstation",
+		"gen", "mesh", "gasstation",
 		"-style", "outpost",
 		"-lit=false",
 		"-material", "standard",
@@ -229,7 +229,7 @@ func TestMeshGasStationDeterminismAndVariations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshgasstation",
+		"gen", "mesh", "gasstation",
 		"-style", "retro",
 		"-length", "22",
 		"-width", "12",
@@ -258,14 +258,14 @@ func TestMeshGasStationFlagValidation(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing out", []string{"meshgasstation", "-json"}},
-		{"bad style", []string{"meshgasstation", "-style", "futuristic", "-out", out, "-json"}},
-		{"length too small", []string{"meshgasstation", "-length", "2.0", "-out", out, "-json"}},
-		{"width too large", []string{"meshgasstation", "-width", "50.0", "-out", out, "-json"}},
-		{"height too small", []string{"meshgasstation", "-height", "1.5", "-out", out, "-json"}},
-		{"islands out of range", []string{"meshgasstation", "-islands", "4", "-out", out, "-json"}},
-		{"bad material", []string{"meshgasstation", "-material", "marble", "-out", out, "-json"}},
-		{"extra positional", []string{"meshgasstation", "-out", out, "extra", "-json"}},
+		{"missing out", []string{"gen", "mesh", "gasstation", "-json"}},
+		{"bad style", []string{"gen", "mesh", "gasstation", "-style", "futuristic", "-out", out, "-json"}},
+		{"length too small", []string{"gen", "mesh", "gasstation", "-length", "2.0", "-out", out, "-json"}},
+		{"width too large", []string{"gen", "mesh", "gasstation", "-width", "50.0", "-out", out, "-json"}},
+		{"height too small", []string{"gen", "mesh", "gasstation", "-height", "1.5", "-out", out, "-json"}},
+		{"islands out of range", []string{"gen", "mesh", "gasstation", "-islands", "4", "-out", out, "-json"}},
+		{"bad material", []string{"gen", "mesh", "gasstation", "-material", "marble", "-out", out, "-json"}},
+		{"extra positional", []string{"gen", "mesh", "gasstation", "-out", out, "extra", "-json"}},
 	}
 
 	for _, tc := range cases {

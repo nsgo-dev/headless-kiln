@@ -30,7 +30,7 @@ func TestMeshWindmillCLIAllStylesJSON(t *testing.T) {
 			outPath := filepath.Join(dir, st.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshwindmill",
+				"gen", "mesh", "windmill",
 				"-o", outPath,
 				"-style", st.name,
 				"-height", "9.0",
@@ -62,7 +62,7 @@ func TestMeshWindmillCLIAllStylesJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshwindmill" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != st.name || doc.Blades != st.wantBlades {
@@ -99,7 +99,7 @@ func TestMeshWindmillCLITextAndOverrides(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshwindmill",
+		"gen", "mesh", "windmill",
 		"-o", outPath,
 		"-style", "mediterranean",
 		"-blades", "8",
@@ -129,13 +129,13 @@ func TestMeshWindmillCLIErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing_o", []string{"meshwindmill"}, ExitUsage},
-		{"extra_arg", []string{"meshwindmill", "-o", outPath, "extra"}, ExitUsage},
-		{"bad_height", []string{"meshwindmill", "-o", outPath, "-height", "0"}, ExitUsage},
-		{"blade_ge_height", []string{"meshwindmill", "-o", outPath, "-height", "5", "-blade-length", "5"}, ExitUsage},
-		{"bad_blades", []string{"meshwindmill", "-o", outPath, "-blades", "1"}, ExitUsage},
-		{"bad_style", []string{"meshwindmill", "-o", outPath, "-style", "windmill99"}, ExitFailed},
-		{"bad_color", []string{"meshwindmill", "-o", outPath, "-wall-color", "nope"}, ExitFailed},
+		{"missing_o", []string{"gen", "mesh", "windmill"}, ExitUsage},
+		{"extra_arg", []string{"gen", "mesh", "windmill", "-o", outPath, "extra"}, ExitUsage},
+		{"bad_height", []string{"gen", "mesh", "windmill", "-o", outPath, "-height", "0"}, ExitUsage},
+		{"blade_ge_height", []string{"gen", "mesh", "windmill", "-o", outPath, "-height", "5", "-blade-length", "5"}, ExitUsage},
+		{"bad_blades", []string{"gen", "mesh", "windmill", "-o", outPath, "-blades", "1"}, ExitUsage},
+		{"bad_style", []string{"gen", "mesh", "windmill", "-o", outPath, "-style", "windmill99"}, ExitFailed},
+		{"bad_color", []string{"gen", "mesh", "windmill", "-o", outPath, "-wall-color", "nope"}, ExitFailed},
 	}
 
 	for _, tc := range cases {

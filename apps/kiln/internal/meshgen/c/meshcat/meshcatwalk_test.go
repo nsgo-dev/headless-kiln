@@ -19,7 +19,7 @@ func TestMeshCatwalkCLIOperations(t *testing.T) {
 	// JSON run for straight catwalk with stairs and ladder.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshcatwalk",
+		"gen", "mesh", "catwalk",
 		"-preset", "straight",
 		"-length", "4.5",
 		"-width", "1.5",
@@ -44,7 +44,7 @@ func TestMeshCatwalkCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshcatwalk" || doc.Output != outStraight ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outStraight ||
 		doc.Preset != "straight" || doc.Bays != 4 || !doc.Stairs || !doc.Ladder ||
 		doc.Submeshes != 4 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -70,7 +70,7 @@ func TestMeshCatwalkCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshcatwalk",
+		"gen", "mesh", "catwalk",
 		"-preset", "scifi",
 		"-length", "5.0",
 		"-o", outSciFi,
@@ -87,17 +87,17 @@ func TestMeshCatwalkCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcatwalk"},
-		{"meshcatwalk", "extra.glb", "-o", outPath},
-		{"meshcatwalk", "-preset", "unknown", "-o", outPath},
-		{"meshcatwalk", "-length", "0", "-o", outPath},
-		{"meshcatwalk", "-width", "-1", "-o", outPath},
-		{"meshcatwalk", "-deck-height", "0", "-o", outPath},
-		{"meshcatwalk", "-rail-height", "-0.5", "-o", outPath},
-		{"meshcatwalk", "-bays", "0", "-o", outPath},
-		{"meshcatwalk", "-bays", "17", "-o", outPath},
-		{"meshcatwalk", "-segments", "5", "-o", outPath},
-		{"meshcatwalk", "-segments", "33", "-o", outPath},
+		{"gen", "mesh", "catwalk"},
+		{"gen", "mesh", "catwalk", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "catwalk", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "catwalk", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "catwalk", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "catwalk", "-deck-height", "0", "-o", outPath},
+		{"gen", "mesh", "catwalk", "-rail-height", "-0.5", "-o", outPath},
+		{"gen", "mesh", "catwalk", "-bays", "0", "-o", outPath},
+		{"gen", "mesh", "catwalk", "-bays", "17", "-o", outPath},
+		{"gen", "mesh", "catwalk", "-segments", "5", "-o", outPath},
+		{"gen", "mesh", "catwalk", "-segments", "33", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -109,7 +109,7 @@ func TestMeshCatwalkCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshcatwalk", "-steel-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "catwalk", "-steel-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad steel-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

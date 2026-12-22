@@ -32,7 +32,7 @@ func TestMeshHotdogCartAllPresetsAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshhotdogcart",
+				"gen", "mesh", "hotdogcart",
 				"-preset", tc.name,
 				"-seed", "7",
 				"-json",
@@ -46,7 +46,7 @@ func TestMeshHotdogCartAllPresetsAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshhotdogcart" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Preset != tc.name || doc.Color != tc.defaultColor ||
 				!doc.Umbrella || !doc.Condiments || doc.Vertices <= 0 || doc.Triangles <= 0 {
 				t.Fatalf("unexpected doc: %+v", doc)
@@ -126,7 +126,7 @@ func TestMeshHotdogCartFlagsScaleColorsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshhotdogcart", "-preset", "nyc", "-color", "red", "-seed", "42", "-out", out,
+			"gen", "mesh", "hotdogcart", "-preset", "nyc", "-color", "red", "-seed", "42", "-out", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run failed: code=%d stderr=%s", code, stderr.String())
 		}
@@ -187,7 +187,7 @@ func TestMeshHotdogCartFlagsScaleColorsAndDeterminism(t *testing.T) {
 		outCol := filepath.Join(dir, "col_"+col+".glb")
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshhotdogcart", "-preset", "nyc", "-color", col, "-json", "-out", outCol,
+			"gen", "mesh", "hotdogcart", "-preset", "nyc", "-color", col, "-json", "-out", outCol,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("color %s failed: code=%d stderr=%s", col, code, stderr.String())
 		}
@@ -206,12 +206,12 @@ func TestMeshHotdogCartCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshhotdogcart"},
-		{"meshhotdogcart", "extra.glb", "-out", outPath},
-		{"meshhotdogcart", "-preset", "unknown", "-out", outPath},
-		{"meshhotdogcart", "-scale", "0", "-out", outPath},
-		{"meshhotdogcart", "-scale", "-1.5", "-out", outPath},
-		{"meshhotdogcart", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "hotdogcart"},
+		{"gen", "mesh", "hotdogcart", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "hotdogcart", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "hotdogcart", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "hotdogcart", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "hotdogcart", "-color", "purple", "-out", outPath},
 	}
 
 	for _, args := range cases {

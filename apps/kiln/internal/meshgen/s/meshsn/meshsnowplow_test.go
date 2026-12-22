@@ -19,7 +19,7 @@ func TestMeshSnowplowCLIOperations(t *testing.T) {
 	// JSON run for municipal highway dump-truck snowplow.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshsnowplow",
+		"gen", "mesh", "snowplow",
 		"-preset", "highway",
 		"-length", "8.4",
 		"-width", "2.7",
@@ -45,7 +45,7 @@ func TestMeshSnowplowCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshsnowplow" || doc.Output != outHighway ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outHighway ||
 		doc.Preset != "highway" || doc.Segments != 16 ||
 		doc.Submeshes != 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -71,7 +71,7 @@ func TestMeshSnowplowCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshsnowplow",
+		"gen", "mesh", "snowplow",
 		"-preset", "snowcat",
 		"-o", outSnowcat,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -87,17 +87,17 @@ func TestMeshSnowplowCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshsnowplow"},
-		{"meshsnowplow", "extra.glb", "-o", outPath},
-		{"meshsnowplow", "-preset", "unknown", "-o", outPath},
-		{"meshsnowplow", "-length", "-1", "-o", outPath},
-		{"meshsnowplow", "-width", "-1", "-o", outPath},
-		{"meshsnowplow", "-height", "-1", "-o", outPath},
-		{"meshsnowplow", "-blade-width", "-1", "-o", outPath},
-		{"meshsnowplow", "-blade-angle", "60", "-o", outPath},
-		{"meshsnowplow", "-blade-lift", "1.5", "-o", outPath},
-		{"meshsnowplow", "-segments", "7", "-o", outPath},
-		{"meshsnowplow", "-segments", "49", "-o", outPath},
+		{"gen", "mesh", "snowplow"},
+		{"gen", "mesh", "snowplow", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "snowplow", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "snowplow", "-length", "-1", "-o", outPath},
+		{"gen", "mesh", "snowplow", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "snowplow", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "snowplow", "-blade-width", "-1", "-o", outPath},
+		{"gen", "mesh", "snowplow", "-blade-angle", "60", "-o", outPath},
+		{"gen", "mesh", "snowplow", "-blade-lift", "1.5", "-o", outPath},
+		{"gen", "mesh", "snowplow", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "snowplow", "-segments", "49", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -109,7 +109,7 @@ func TestMeshSnowplowCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshsnowplow", "-paint-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "snowplow", "-paint-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad paint-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

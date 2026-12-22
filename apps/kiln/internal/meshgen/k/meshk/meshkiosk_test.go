@@ -19,7 +19,7 @@ func TestMeshKioskCLIOperations(t *testing.T) {
 	yataiOut := filepath.Join(dir, "yatai.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshkiosk",
+		"gen", "mesh", "kiosk",
 		"-style", "yatai",
 		"-width", "2.6",
 		"-depth", "1.6",
@@ -39,7 +39,7 @@ func TestMeshKioskCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &ydoc); err != nil {
 		t.Fatalf("unmarshal yatai json: %v\n%s", err, stdout.String())
 	}
-	if !ydoc.OK || ydoc.Command != "meshkiosk" || ydoc.Output != yataiOut {
+	if !ydoc.OK || ydoc.Command != "gen" || ydoc.Output != yataiOut {
 		t.Fatalf("unexpected yatai header: %+v", ydoc)
 	}
 	if ydoc.Style != "yatai" || !ydoc.Lit || !ydoc.Stools || !ydoc.HasEmissive {
@@ -69,7 +69,7 @@ func TestMeshKioskCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshkiosk",
+		"gen", "mesh", "kiosk",
 		"-style", "ticket",
 		"-lit=false",
 		"-json",
@@ -89,7 +89,7 @@ func TestMeshKioskCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshkiosk",
+		"gen", "mesh", "kiosk",
 		"-style", "cyberpunk",
 		"-glow-color", "#ff2a85",
 		"-json",
@@ -111,7 +111,7 @@ func TestMeshKioskCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshkiosk",
+			"gen", "mesh", "kiosk",
 			"-style", st,
 			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
@@ -131,15 +131,15 @@ func TestMeshKioskCLIErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing output", []string{"meshkiosk", "-style", "yatai"}},
-		{"extra positional arg", []string{"meshkiosk", "extra.glb", "-o", outPath}},
-		{"unknown style", []string{"meshkiosk", "-style", "castle", "-o", outPath}},
-		{"negative width", []string{"meshkiosk", "-width", "-2", "-o", outPath}},
-		{"negative depth", []string{"meshkiosk", "-depth", "-1", "-o", outPath}},
-		{"negative height", []string{"meshkiosk", "-height", "-3", "-o", outPath}},
-		{"bad body color", []string{"meshkiosk", "-body-color", "brown", "-o", outPath}},
-		{"bad awning color", []string{"meshkiosk", "-awning-color", "#123", "-o", outPath}},
-		{"bad glow color", []string{"meshkiosk", "-glow-color", "neon", "-o", outPath}},
+		{"missing output", []string{"gen", "mesh", "kiosk", "-style", "yatai"}},
+		{"extra positional arg", []string{"gen", "mesh", "kiosk", "extra.glb", "-o", outPath}},
+		{"unknown style", []string{"gen", "mesh", "kiosk", "-style", "castle", "-o", outPath}},
+		{"negative width", []string{"gen", "mesh", "kiosk", "-width", "-2", "-o", outPath}},
+		{"negative depth", []string{"gen", "mesh", "kiosk", "-depth", "-1", "-o", outPath}},
+		{"negative height", []string{"gen", "mesh", "kiosk", "-height", "-3", "-o", outPath}},
+		{"bad body color", []string{"gen", "mesh", "kiosk", "-body-color", "brown", "-o", outPath}},
+		{"bad awning color", []string{"gen", "mesh", "kiosk", "-awning-color", "#123", "-o", outPath}},
+		{"bad glow color", []string{"gen", "mesh", "kiosk", "-glow-color", "neon", "-o", outPath}},
 	}
 
 	for _, tc := range cases {

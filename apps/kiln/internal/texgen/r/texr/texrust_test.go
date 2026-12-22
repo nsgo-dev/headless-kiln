@@ -16,7 +16,7 @@ func TestTexRustCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texrust",
+		"gen", "tex", "rust",
 		"-width", "128",
 		"-height", "96",
 		"-mode", "peeling-paint",
@@ -36,7 +36,7 @@ func TestTexRustCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texrust" || doc.Mode != "peeling-paint" ||
+	if !doc.OK || doc.Command != "gen" || doc.Mode != "peeling-paint" ||
 		doc.Width != 128 || doc.Height != 96 || doc.MaskOnly {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -60,7 +60,7 @@ func TestTexRustCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texrust",
+		"gen", "tex", "rust",
 		"-width", "64",
 		"-height", "64",
 		"-mode", "verdigris",
@@ -89,18 +89,18 @@ func TestTexRustCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	usageCases := [][]string{
-		{"texrust"},
-		{"texrust", "extra-arg", "-o", outPath},
-		{"texrust", "-mode", "unknown", "-o", outPath},
-		{"texrust", "-width", "8", "-o", outPath},
-		{"texrust", "-width", "5000", "-o", outPath},
-		{"texrust", "-height", "4", "-o", outPath},
-		{"texrust", "-coverage", "0.01", "-o", outPath},
-		{"texrust", "-coverage", "0.99", "-o", outPath},
-		{"texrust", "-scale", "0", "-o", outPath},
-		{"texrust", "-scale", "64", "-o", outPath},
-		{"texrust", "-drips", "-0.1", "-o", outPath},
-		{"texrust", "-drips", "1.5", "-o", outPath},
+		{"gen", "tex", "rust"},
+		{"gen", "tex", "rust", "extra-arg", "-o", outPath},
+		{"gen", "tex", "rust", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "rust", "-width", "8", "-o", outPath},
+		{"gen", "tex", "rust", "-width", "5000", "-o", outPath},
+		{"gen", "tex", "rust", "-height", "4", "-o", outPath},
+		{"gen", "tex", "rust", "-coverage", "0.01", "-o", outPath},
+		{"gen", "tex", "rust", "-coverage", "0.99", "-o", outPath},
+		{"gen", "tex", "rust", "-scale", "0", "-o", outPath},
+		{"gen", "tex", "rust", "-scale", "64", "-o", outPath},
+		{"gen", "tex", "rust", "-drips", "-0.1", "-o", outPath},
+		{"gen", "tex", "rust", "-drips", "1.5", "-o", outPath},
 	}
 
 	for _, args := range usageCases {
@@ -112,14 +112,14 @@ func TestTexRustCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails with ExitFailed and valid JSON failure envelope when -json is set.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texrust", "-base", "#ZZZZZZ", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "tex", "rust", "-base", "#ZZZZZZ", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("invalid base color exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 	var failDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {
 		t.Fatalf("unmarshal failure json: %v\n%s", err, stdout.String())
 	}
-	if failDoc.OK || failDoc.Command != "texrust" || failDoc.Error == "" {
+	if failDoc.OK || failDoc.Command != "gen" || failDoc.Error == "" {
 		t.Fatalf("unexpected failure json: %+v", failDoc)
 	}
 }

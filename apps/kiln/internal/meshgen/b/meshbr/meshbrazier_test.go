@@ -200,7 +200,7 @@ func TestMeshBrazierCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshbrazier",
+		"gen", "mesh", "brazier",
 		"-preset", "gothic",
 		"-scale", "1.2",
 		"-lit=true",
@@ -217,7 +217,7 @@ func TestMeshBrazierCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshbrazier" || doc.Output != outGothic ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outGothic ||
 		doc.Preset != "gothic" || doc.Finish != "iron" || doc.FlameColor != "fel" ||
 		!doc.Lit || !doc.HasEmissive || doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected json doc: %+v", doc)
@@ -240,7 +240,7 @@ func TestMeshBrazierCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshbrazier",
+		"gen", "mesh", "brazier",
 		"-preset", "temple",
 		"-out", outTemple,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -258,14 +258,14 @@ func TestMeshBrazierCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshbrazier"},
-		{"meshbrazier", "extra.glb", "-out", outPath},
-		{"meshbrazier", "-preset", "unknown", "-out", outPath},
-		{"meshbrazier", "-scale", "0", "-out", outPath},
-		{"meshbrazier", "-scale", "-1", "-out", outPath},
-		{"meshbrazier", "-scale", "999", "-out", outPath},
-		{"meshbrazier", "-flame-color", "plasma", "-out", outPath},
-		{"meshbrazier", "-finish", "wood", "-out", outPath},
+		{"gen", "mesh", "brazier"},
+		{"gen", "mesh", "brazier", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "brazier", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "brazier", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "brazier", "-scale", "-1", "-out", outPath},
+		{"gen", "mesh", "brazier", "-scale", "999", "-out", outPath},
+		{"gen", "mesh", "brazier", "-flame-color", "plasma", "-out", outPath},
+		{"gen", "mesh", "brazier", "-finish", "wood", "-out", outPath},
 	}
 
 	for _, args := range cases {

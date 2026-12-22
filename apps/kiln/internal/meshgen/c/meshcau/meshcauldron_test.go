@@ -23,7 +23,7 @@ func TestMeshCauldronCLIAllStylesJSON(t *testing.T) {
 			out := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshcauldron",
+				"gen", "mesh", "cauldron",
 				"-style", style,
 				"-o", out,
 				"-json",
@@ -36,7 +36,7 @@ func TestMeshCauldronCLIAllStylesJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshcauldron" || doc.Style != style {
+			if !doc.OK || doc.Command != "gen" || doc.Style != style {
 				t.Fatalf("unexpected result header: %+v", doc)
 			}
 			if doc.Vertices == 0 || doc.Triangles == 0 || doc.Bytes == 0 {
@@ -69,7 +69,7 @@ func TestMeshCauldronCLILiquidGlowAndColorFlags(t *testing.T) {
 	out := filepath.Join(dir, "custom.glb")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshcauldron",
+		"gen", "mesh", "cauldron",
 		"-style", "alchemy",
 		"-radius", "0.45",
 		"-height", "0.70",
@@ -99,12 +99,12 @@ func TestMeshCauldronCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing-output", []string{"meshcauldron"}},
-		{"bad-ext", []string{"meshcauldron", "-o", filepath.Join(dir, "bad.obj")}},
-		{"positional-arg", []string{"meshcauldron", "-o", filepath.Join(dir, "a.glb"), "extra"}},
-		{"bad-style", []string{"meshcauldron", "-style", "invalid", "-o", filepath.Join(dir, "a.glb")}},
-		{"non-positive-height", []string{"meshcauldron", "-height", "0", "-o", filepath.Join(dir, "a.glb")}},
-		{"bad-color", []string{"meshcauldron", "-body-color", "nope", "-o", filepath.Join(dir, "a.glb")}},
+		{"missing-output", []string{"gen", "mesh", "cauldron"}},
+		{"bad-ext", []string{"gen", "mesh", "cauldron", "-o", filepath.Join(dir, "bad.obj")}},
+		{"positional-arg", []string{"gen", "mesh", "cauldron", "-o", filepath.Join(dir, "a.glb"), "extra"}},
+		{"bad-style", []string{"gen", "mesh", "cauldron", "-style", "invalid", "-o", filepath.Join(dir, "a.glb")}},
+		{"non-positive-height", []string{"gen", "mesh", "cauldron", "-height", "0", "-o", filepath.Join(dir, "a.glb")}},
+		{"bad-color", []string{"gen", "mesh", "cauldron", "-body-color", "nope", "-o", filepath.Join(dir, "a.glb")}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

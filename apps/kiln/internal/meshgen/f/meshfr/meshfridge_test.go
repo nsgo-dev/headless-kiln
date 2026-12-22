@@ -192,7 +192,7 @@ func TestMeshFridgeCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshfridge",
+		"gen", "mesh", "fridge",
 		"-preset", "store",
 		"-color", "black",
 		"-scale", "1.0",
@@ -209,7 +209,7 @@ func TestMeshFridgeCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshfridge" || doc.Output != outStore ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outStore ||
 		doc.Preset != "store" || doc.Color != "black" || !doc.Open || !doc.Lit ||
 		!doc.HasEmissive || doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 5 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -235,7 +235,7 @@ func TestMeshFridgeCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshfridge",
+		"gen", "mesh", "fridge",
 		"-preset", "commercial",
 		"-open",
 		"-out", outCommercial,
@@ -252,12 +252,12 @@ func TestMeshFridgeCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshfridge"},
-		{"meshfridge", "extra.glb", "-out", outPath},
-		{"meshfridge", "-preset", "unknown", "-out", outPath},
-		{"meshfridge", "-scale", "0", "-out", outPath},
-		{"meshfridge", "-scale", "-1.5", "-out", outPath},
-		{"meshfridge", "-color", "neon", "-out", outPath},
+		{"gen", "mesh", "fridge"},
+		{"gen", "mesh", "fridge", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "fridge", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "fridge", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "fridge", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "fridge", "-color", "neon", "-out", outPath},
 	}
 
 	for _, args := range cases {

@@ -36,7 +36,7 @@ func TestMeshToriiPresetsAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshtorii",
+				"gen", "mesh", "torii",
 				"-preset", tc.name,
 				"-seed", "7",
 				"-json",
@@ -50,7 +50,7 @@ func TestMeshToriiPresetsAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshtorii" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected result header: %+v", doc)
 			}
 			if doc.Preset != tc.name || doc.Count != tc.wantCount || doc.Rope != tc.wantRope ||
@@ -129,7 +129,7 @@ func TestMeshToriiFlagsAndFinishes(t *testing.T) {
 		outPath := filepath.Join(dir, "finish_"+finish+".glb")
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshtorii",
+			"gen", "mesh", "torii",
 			"-preset", "myojin",
 			"-finish", finish,
 			"-scale", "1.5",
@@ -183,8 +183,8 @@ func TestMeshToriiDeterminism(t *testing.T) {
 	outA := filepath.Join(dir, "a.glb")
 	outB := filepath.Join(dir, "b.glb")
 
-	argsA := []string{"meshtorii", "-preset", "ruined", "-lanterns", "-seed", "99", "-out", outA}
-	argsB := []string{"meshtorii", "-preset", "ruined", "-lanterns", "-seed", "99", "-out", outB}
+	argsA := []string{"gen", "mesh", "torii", "-preset", "ruined", "-lanterns", "-seed", "99", "-out", outA}
+	argsB := []string{"gen", "mesh", "torii", "-preset", "ruined", "-lanterns", "-seed", "99", "-out", outB}
 
 	var out1, err1, out2, err2 bytes.Buffer
 	if code := Run(argsA, nil, &out1, &err1); code != ExitOK {
@@ -212,14 +212,14 @@ func TestMeshToriiCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshtorii"},
-		{"meshtorii", "extra.glb", "-out", outPath},
-		{"meshtorii", "-preset", "unknown", "-out", outPath},
-		{"meshtorii", "-finish", "plastic", "-out", outPath},
-		{"meshtorii", "-scale", "0", "-out", outPath},
-		{"meshtorii", "-scale", "-2", "-out", outPath},
-		{"meshtorii", "-count", "0", "-out", outPath},
-		{"meshtorii", "-count", "7", "-out", outPath},
+		{"gen", "mesh", "torii"},
+		{"gen", "mesh", "torii", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "torii", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "torii", "-finish", "plastic", "-out", outPath},
+		{"gen", "mesh", "torii", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "torii", "-scale", "-2", "-out", outPath},
+		{"gen", "mesh", "torii", "-count", "0", "-out", outPath},
+		{"gen", "mesh", "torii", "-count", "7", "-out", outPath},
 	}
 
 	for _, args := range cases {
@@ -231,14 +231,14 @@ func TestMeshToriiCLIUsageErrors(t *testing.T) {
 
 	// Verify -json failure envelope on usage error.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshtorii", "-preset", "bad", "-json", "-out", outPath}, nil, &stdout, &stderr); code != ExitUsage {
+	if code := Run([]string{"gen", "mesh", "torii", "-preset", "bad", "-json", "-out", outPath}, nil, &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("json usage error exit=%d, want %d", code, ExitUsage)
 	}
 	var errDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &errDoc); err != nil {
 		t.Fatalf("unmarshal error json: %v\n%s", err, stdout.String())
 	}
-	if errDoc.OK || errDoc.Command != "meshtorii" || errDoc.Error == "" {
+	if errDoc.OK || errDoc.Command != "gen" || errDoc.Error == "" {
 		t.Fatalf("unexpected error json doc: %+v", errDoc)
 	}
 }

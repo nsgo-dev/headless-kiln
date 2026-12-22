@@ -17,7 +17,7 @@ func TestTexMudCrackCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texmudcrack",
+		"gen", "tex", "mudcrack",
 		"-out", outDir,
 		"-style", "baked",
 		"-size", "64",
@@ -33,7 +33,7 @@ func TestTexMudCrackCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texmudcrack" ||
+	if !doc.OK || doc.Command != "gen" ||
 		doc.OutDir != outDir || doc.Style != "baked" ||
 		doc.Size != 64 || doc.Repeat != 4 || doc.Wear != 0.45 || doc.Seed != 17 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -93,7 +93,7 @@ func TestTexMudCrackCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texmudcrack",
+		"gen", "tex", "mudcrack",
 		"-out", dampDir,
 		"-style", "damp",
 		"-size", "32",
@@ -169,7 +169,7 @@ func TestTexMudCrackDeterministicAndSeamless(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"texmudcrack",
+			"gen", "tex", "mudcrack",
 			"-out", tc.dir,
 			"-style", "saltflat",
 			"-size", "64",
@@ -276,17 +276,17 @@ func TestTexMudCrackCLIValidation(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "val")
 
 	cases := [][]string{
-		{"texmudcrack"},
-		{"texmudcrack", "extra-arg", "-out", outDir},
-		{"texmudcrack", "-style", "unknown", "-out", outDir},
-		{"texmudcrack", "-size", "8", "-out", outDir},
-		{"texmudcrack", "-size", "8192", "-out", outDir},
-		{"texmudcrack", "-repeat", "0", "-out", outDir},
-		{"texmudcrack", "-repeat", "64", "-out", outDir},
-		{"texmudcrack", "-wear", "-0.1", "-out", outDir},
-		{"texmudcrack", "-wear", "1.5", "-out", outDir},
-		{"texmudcrack", "-tint", "not-hex", "-out", outDir},
-		{"texmudcrack", "-tint", "#12345", "-out", outDir},
+		{"gen", "tex", "mudcrack"},
+		{"gen", "tex", "mudcrack", "extra-arg", "-out", outDir},
+		{"gen", "tex", "mudcrack", "-style", "unknown", "-out", outDir},
+		{"gen", "tex", "mudcrack", "-size", "8", "-out", outDir},
+		{"gen", "tex", "mudcrack", "-size", "8192", "-out", outDir},
+		{"gen", "tex", "mudcrack", "-repeat", "0", "-out", outDir},
+		{"gen", "tex", "mudcrack", "-repeat", "64", "-out", outDir},
+		{"gen", "tex", "mudcrack", "-wear", "-0.1", "-out", outDir},
+		{"gen", "tex", "mudcrack", "-wear", "1.5", "-out", outDir},
+		{"gen", "tex", "mudcrack", "-tint", "not-hex", "-out", outDir},
+		{"gen", "tex", "mudcrack", "-tint", "#12345", "-out", outDir},
 	}
 
 	for _, args := range cases {

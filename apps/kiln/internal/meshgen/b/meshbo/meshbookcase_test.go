@@ -21,7 +21,7 @@ func TestMeshBookcaseAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshbookcase",
+				"gen", "mesh", "bookcase",
 				"-style", style,
 				"-seed", "42",
 				"-json",
@@ -35,7 +35,7 @@ func TestMeshBookcaseAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshbookcase" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != style || doc.Shelves != mbkcsDefaultShelves ||
 				math.Abs(doc.Fill-mbkcsDefaultFill) > 1e-6 ||
 				doc.Submeshes < 8 || doc.Vertices <= 0 || doc.Triangles <= 0 {
@@ -118,7 +118,7 @@ func TestMeshBookcaseFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshbookcase",
+			"gen", "mesh", "bookcase",
 			"-style", "wizard",
 			"-width", "1.95",
 			"-depth", "0.52",
@@ -192,22 +192,22 @@ func TestMeshBookcaseCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshbookcase"},
-		{"meshbookcase", "extra.glb", "-o", outPath},
-		{"meshbookcase", "-style", "unknown", "-o", outPath},
-		{"meshbookcase", "-width", "-1", "-o", outPath},
-		{"meshbookcase", "-width", "0.3", "-o", outPath},
-		{"meshbookcase", "-width", "9.0", "-o", outPath},
-		{"meshbookcase", "-depth", "-0.5", "-o", outPath},
-		{"meshbookcase", "-depth", "0.1", "-o", outPath},
-		{"meshbookcase", "-depth", "3.0", "-o", outPath},
-		{"meshbookcase", "-height", "-1", "-o", outPath},
-		{"meshbookcase", "-height", "0.5", "-o", outPath},
-		{"meshbookcase", "-height", "8.0", "-o", outPath},
-		{"meshbookcase", "-fill", "-0.1", "-o", outPath},
-		{"meshbookcase", "-fill", "1.5", "-o", outPath},
-		{"meshbookcase", "-shelves", "2", "-o", outPath},
-		{"meshbookcase", "-shelves", "8", "-o", outPath},
+		{"gen", "mesh", "bookcase"},
+		{"gen", "mesh", "bookcase", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "bookcase", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "bookcase", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "bookcase", "-width", "0.3", "-o", outPath},
+		{"gen", "mesh", "bookcase", "-width", "9.0", "-o", outPath},
+		{"gen", "mesh", "bookcase", "-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "bookcase", "-depth", "0.1", "-o", outPath},
+		{"gen", "mesh", "bookcase", "-depth", "3.0", "-o", outPath},
+		{"gen", "mesh", "bookcase", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "bookcase", "-height", "0.5", "-o", outPath},
+		{"gen", "mesh", "bookcase", "-height", "8.0", "-o", outPath},
+		{"gen", "mesh", "bookcase", "-fill", "-0.1", "-o", outPath},
+		{"gen", "mesh", "bookcase", "-fill", "1.5", "-o", outPath},
+		{"gen", "mesh", "bookcase", "-shelves", "2", "-o", outPath},
+		{"gen", "mesh", "bookcase", "-shelves", "8", "-o", outPath},
 	}
 
 	for _, args := range cases {

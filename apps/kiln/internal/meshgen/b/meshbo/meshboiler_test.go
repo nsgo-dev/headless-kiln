@@ -167,7 +167,7 @@ func TestMeshBoilerCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshboiler",
+		"gen", "mesh", "boiler",
 		"-preset", "industrial",
 		"-finish", "rusted",
 		"-scale", "1.25",
@@ -185,7 +185,7 @@ func TestMeshBoilerCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshboiler" || doc.Output != outInd ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outInd ||
 		doc.Preset != "industrial" || doc.Finish != "rusted" || doc.Seed != 99 ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 5 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -211,7 +211,7 @@ func TestMeshBoilerCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshboiler",
+		"gen", "mesh", "boiler",
 		"-preset", "dual",
 		"-out", outDual,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -227,12 +227,12 @@ func TestMeshBoilerCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshboiler"},
-		{"meshboiler", "extra.glb", "-out", outPath},
-		{"meshboiler", "-preset", "unknown", "-out", outPath},
-		{"meshboiler", "-finish", "gold", "-out", outPath},
-		{"meshboiler", "-scale", "0", "-out", outPath},
-		{"meshboiler", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "boiler"},
+		{"gen", "mesh", "boiler", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "boiler", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "boiler", "-finish", "gold", "-out", outPath},
+		{"gen", "mesh", "boiler", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "boiler", "-scale", "-1.5", "-out", outPath},
 	}
 
 	for _, args := range cases {

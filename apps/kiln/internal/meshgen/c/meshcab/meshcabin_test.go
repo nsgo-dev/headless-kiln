@@ -20,7 +20,7 @@ func TestMeshCabinCLIAllStylesJSON(t *testing.T) {
 			outPath := filepath.Join(dir, st+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshcabin",
+				"gen", "mesh", "cabin",
 				"-o", outPath,
 				"-style", st,
 				"-width", "6.0",
@@ -58,7 +58,7 @@ func TestMeshCabinCLIAllStylesJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshcabin" || doc.Style != st {
+			if !doc.OK || doc.Command != "gen" || doc.Style != st {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Vertices == 0 || doc.Triangles == 0 || doc.Materials != 5 {
@@ -92,7 +92,7 @@ func TestMeshCabinCLITextAndToggles(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshcabin",
+		"gen", "mesh", "cabin",
 		"-o", outPath,
 		"-style", "cottage",
 		"-chimney=false",
@@ -118,15 +118,15 @@ func TestMeshCabinCLIErrors(t *testing.T) {
 		args []string
 		want int
 	}{
-		{"missing -o", []string{"meshcabin"}, ExitUsage},
-		{"extra positional arg", []string{"meshcabin", "-o", outPath, "extra.glb"}, ExitUsage},
-		{"width too small", []string{"meshcabin", "-o", outPath, "-width", "1.0"}, ExitUsage},
-		{"depth too small", []string{"meshcabin", "-o", outPath, "-depth", "1.0"}, ExitUsage},
-		{"height too small", []string{"meshcabin", "-o", outPath, "-height", "1.0"}, ExitUsage},
-		{"bad style", []string{"meshcabin", "-o", outPath, "-style", "igloo"}, ExitFailed},
-		{"bad wall color", []string{"meshcabin", "-o", outPath, "-wall-color", "zzzz"}, ExitFailed},
-		{"bad roof color", []string{"meshcabin", "-o", outPath, "-roof-color", "#12"}, ExitFailed},
-		{"bad window color", []string{"meshcabin", "-o", outPath, "-window-color", "#XYZ123"}, ExitFailed},
+		{"missing -o", []string{"gen", "mesh", "cabin"}, ExitUsage},
+		{"extra positional arg", []string{"gen", "mesh", "cabin", "-o", outPath, "extra.glb"}, ExitUsage},
+		{"width too small", []string{"gen", "mesh", "cabin", "-o", outPath, "-width", "1.0"}, ExitUsage},
+		{"depth too small", []string{"gen", "mesh", "cabin", "-o", outPath, "-depth", "1.0"}, ExitUsage},
+		{"height too small", []string{"gen", "mesh", "cabin", "-o", outPath, "-height", "1.0"}, ExitUsage},
+		{"bad style", []string{"gen", "mesh", "cabin", "-o", outPath, "-style", "igloo"}, ExitFailed},
+		{"bad wall color", []string{"gen", "mesh", "cabin", "-o", outPath, "-wall-color", "zzzz"}, ExitFailed},
+		{"bad roof color", []string{"gen", "mesh", "cabin", "-o", outPath, "-roof-color", "#12"}, ExitFailed},
+		{"bad window color", []string{"gen", "mesh", "cabin", "-o", outPath, "-window-color", "#XYZ123"}, ExitFailed},
 	}
 
 	for _, tc := range cases {

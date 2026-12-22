@@ -18,7 +18,7 @@ func TestMeshStadiumCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshstadium",
+		"gen", "mesh", "stadium",
 		"-preset", "football",
 		"-length", "180",
 		"-width", "140",
@@ -43,7 +43,7 @@ func TestMeshStadiumCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshstadium" || doc.Output != outFootball ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outFootball ||
 		doc.Preset != "football" || doc.Tiers != 3 || doc.LightTowers != 4 ||
 		doc.Segments != 48 || doc.Submeshes != 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -69,7 +69,7 @@ func TestMeshStadiumCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshstadium",
+		"gen", "mesh", "stadium",
 		"-preset", "baseball",
 		"-tiers", "2",
 		"-light-towers", "4",
@@ -87,20 +87,20 @@ func TestMeshStadiumCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshstadium"},
-		{"meshstadium", "extra.glb", "-o", outPath},
-		{"meshstadium", "-preset", "unknown", "-o", outPath},
-		{"meshstadium", "-length", "0", "-o", outPath},
-		{"meshstadium", "-width", "-5", "-o", outPath},
-		{"meshstadium", "-height", "0", "-o", outPath},
-		{"meshstadium", "-tiers", "0", "-o", outPath},
-		{"meshstadium", "-tiers", "5", "-o", outPath},
-		{"meshstadium", "-light-towers", "-1", "-o", outPath},
-		{"meshstadium", "-light-towers", "9", "-o", outPath},
-		{"meshstadium", "-roof-cover", "-0.1", "-o", outPath},
-		{"meshstadium", "-roof-cover", "1.5", "-o", outPath},
-		{"meshstadium", "-segments", "15", "-o", outPath},
-		{"meshstadium", "-segments", "97", "-o", outPath},
+		{"gen", "mesh", "stadium"},
+		{"gen", "mesh", "stadium", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "stadium", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "stadium", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "stadium", "-width", "-5", "-o", outPath},
+		{"gen", "mesh", "stadium", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "stadium", "-tiers", "0", "-o", outPath},
+		{"gen", "mesh", "stadium", "-tiers", "5", "-o", outPath},
+		{"gen", "mesh", "stadium", "-light-towers", "-1", "-o", outPath},
+		{"gen", "mesh", "stadium", "-light-towers", "9", "-o", outPath},
+		{"gen", "mesh", "stadium", "-roof-cover", "-0.1", "-o", outPath},
+		{"gen", "mesh", "stadium", "-roof-cover", "1.5", "-o", outPath},
+		{"gen", "mesh", "stadium", "-segments", "15", "-o", outPath},
+		{"gen", "mesh", "stadium", "-segments", "97", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -111,7 +111,7 @@ func TestMeshStadiumCLIUsageErrors(t *testing.T) {
 	}
 
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshstadium", "-seat-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "stadium", "-seat-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad seat-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

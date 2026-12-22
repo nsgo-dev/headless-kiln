@@ -19,7 +19,7 @@ func TestTexLaceCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texlace",
+		"gen", "tex", "lace",
 		"-width", "96",
 		"-height", "96",
 		"-preset", "chantilly",
@@ -44,7 +44,7 @@ func TestTexLaceCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texlace" ||
+	if !doc.OK || doc.Command != "gen" ||
 		doc.Preset != "chantilly" || doc.Mode != "albedo" ||
 		doc.Width != 96 || doc.Height != 96 || doc.Seed != 7 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -70,7 +70,7 @@ func TestTexLaceCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texlace",
+		"gen", "tex", "lace",
 		"-width", "64",
 		"-height", "64",
 		"-preset", "filigree",
@@ -95,24 +95,24 @@ func TestTexLaceCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texlace"},
-		{"texlace", "extra-arg", "-o", outPath},
-		{"texlace", "-preset", "unknown", "-o", outPath},
-		{"texlace", "-mode", "unknown", "-o", outPath},
-		{"texlace", "-width", "0", "-o", outPath},
-		{"texlace", "-width", "8192", "-o", outPath},
-		{"texlace", "-height", "-1", "-o", outPath},
-		{"texlace", "-height", "8192", "-o", outPath},
-		{"texlace", "-scale", "0.1", "-o", outPath},
-		{"texlace", "-scale", "16", "-o", outPath},
-		{"texlace", "-thread-thickness", "0.05", "-o", outPath},
-		{"texlace", "-thread-thickness", "1.5", "-o", outPath},
-		{"texlace", "-motif-density", "-0.1", "-o", outPath},
-		{"texlace", "-motif-density", "1.2", "-o", outPath},
-		{"texlace", "-net-density", "-0.1", "-o", outPath},
-		{"texlace", "-net-density", "1.2", "-o", outPath},
-		{"texlace", "-wear", "-0.1", "-o", outPath},
-		{"texlace", "-wear", "1.5", "-o", outPath},
+		{"gen", "tex", "lace"},
+		{"gen", "tex", "lace", "extra-arg", "-o", outPath},
+		{"gen", "tex", "lace", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "lace", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "lace", "-width", "0", "-o", outPath},
+		{"gen", "tex", "lace", "-width", "8192", "-o", outPath},
+		{"gen", "tex", "lace", "-height", "-1", "-o", outPath},
+		{"gen", "tex", "lace", "-height", "8192", "-o", outPath},
+		{"gen", "tex", "lace", "-scale", "0.1", "-o", outPath},
+		{"gen", "tex", "lace", "-scale", "16", "-o", outPath},
+		{"gen", "tex", "lace", "-thread-thickness", "0.05", "-o", outPath},
+		{"gen", "tex", "lace", "-thread-thickness", "1.5", "-o", outPath},
+		{"gen", "tex", "lace", "-motif-density", "-0.1", "-o", outPath},
+		{"gen", "tex", "lace", "-motif-density", "1.2", "-o", outPath},
+		{"gen", "tex", "lace", "-net-density", "-0.1", "-o", outPath},
+		{"gen", "tex", "lace", "-net-density", "1.2", "-o", outPath},
+		{"gen", "tex", "lace", "-wear", "-0.1", "-o", outPath},
+		{"gen", "tex", "lace", "-wear", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

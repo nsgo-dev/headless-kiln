@@ -187,7 +187,7 @@ func TestMeshATMCLIOperations(t *testing.T) {
 	// JSON run with explicit flags.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshatm",
+		"gen", "mesh", "atm",
 		"-preset", "bank",
 		"-scale", "1.1",
 		"-lit=true",
@@ -204,7 +204,7 @@ func TestMeshATMCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshatm" || doc.Output != outBank ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outBank ||
 		doc.Preset != "bank" || doc.Color != "green" || !doc.Lit || !doc.Canopy ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 5 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -229,7 +229,7 @@ func TestMeshATMCLIOperations(t *testing.T) {
 	outDriveup := filepath.Join(dir, "driveup.glb")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"meshatm", "-preset", "driveup", "-out", outDriveup}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "atm", "-preset", "driveup", "-out", outDriveup}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("meshatm driveup exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outDriveup) || !strings.Contains(stdout.String(), "preset=driveup") || !strings.Contains(stdout.String(), "canopy=true") {
@@ -241,7 +241,7 @@ func TestMeshATMCLIOperations(t *testing.T) {
 		out := filepath.Join(dir, preset+".glb")
 		stdout.Reset()
 		stderr.Reset()
-		if code := Run([]string{"meshatm", "-preset", preset, "-lit=false", "-out", out}, nil, &stdout, &stderr); code != ExitOK {
+		if code := Run([]string{"gen", "mesh", "atm", "-preset", preset, "-lit=false", "-out", out}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("meshatm %s exit %d, stderr=%s", preset, code, stderr.String())
 		}
 		if _, err := os.Stat(out); err != nil {
@@ -255,12 +255,12 @@ func TestMeshATMCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshatm"},
-		{"meshatm", "extra.glb", "-out", outPath},
-		{"meshatm", "-preset", "vault", "-out", outPath},
-		{"meshatm", "-scale", "0", "-out", outPath},
-		{"meshatm", "-scale", "-1.5", "-out", outPath},
-		{"meshatm", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "atm"},
+		{"gen", "mesh", "atm", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "atm", "-preset", "vault", "-out", outPath},
+		{"gen", "mesh", "atm", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "atm", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "atm", "-color", "purple", "-out", outPath},
 	}
 
 	for _, args := range cases {

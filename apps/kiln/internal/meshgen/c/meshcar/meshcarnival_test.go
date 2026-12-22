@@ -18,7 +18,7 @@ func TestMeshCarnivalCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshcarnival",
+		"gen", "mesh", "carnival",
 		"-preset", "booth",
 		"-width", "3.4",
 		"-depth", "2.4",
@@ -43,7 +43,7 @@ func TestMeshCarnivalCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshcarnival" || doc.Output != outBooth ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outBooth ||
 		doc.Preset != "booth" || doc.Bulbs != 18 || doc.Stripes != 10 || doc.Bays != 3 ||
 		doc.Submeshes < 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -69,7 +69,7 @@ func TestMeshCarnivalCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshcarnival",
+		"gen", "mesh", "carnival",
 		"-preset", "funhouse",
 		"-width", "4.2",
 		"-height", "4.5",
@@ -88,20 +88,20 @@ func TestMeshCarnivalCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcarnival"},
-		{"meshcarnival", "extra.glb", "-o", outPath},
-		{"meshcarnival", "-preset", "ferris", "-o", outPath},
-		{"meshcarnival", "-width", "0", "-o", outPath},
-		{"meshcarnival", "-depth", "-1", "-o", outPath},
-		{"meshcarnival", "-height", "0", "-o", outPath},
-		{"meshcarnival", "-bulbs", "-1", "-o", outPath},
-		{"meshcarnival", "-bulbs", "65", "-o", outPath},
-		{"meshcarnival", "-stripes", "1", "-o", outPath},
-		{"meshcarnival", "-stripes", "33", "-o", outPath},
-		{"meshcarnival", "-bays", "0", "-o", outPath},
-		{"meshcarnival", "-bays", "9", "-o", outPath},
-		{"meshcarnival", "-segments", "5", "-o", outPath},
-		{"meshcarnival", "-segments", "49", "-o", outPath},
+		{"gen", "mesh", "carnival"},
+		{"gen", "mesh", "carnival", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "carnival", "-preset", "ferris", "-o", outPath},
+		{"gen", "mesh", "carnival", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "carnival", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "carnival", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "carnival", "-bulbs", "-1", "-o", outPath},
+		{"gen", "mesh", "carnival", "-bulbs", "65", "-o", outPath},
+		{"gen", "mesh", "carnival", "-stripes", "1", "-o", outPath},
+		{"gen", "mesh", "carnival", "-stripes", "33", "-o", outPath},
+		{"gen", "mesh", "carnival", "-bays", "0", "-o", outPath},
+		{"gen", "mesh", "carnival", "-bays", "9", "-o", outPath},
+		{"gen", "mesh", "carnival", "-segments", "5", "-o", outPath},
+		{"gen", "mesh", "carnival", "-segments", "49", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -113,7 +113,7 @@ func TestMeshCarnivalCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshcarnival", "-stripe-a", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "carnival", "-stripe-a", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad stripe-a: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

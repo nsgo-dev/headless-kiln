@@ -238,7 +238,7 @@ func TestMeshArmorStandCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"mesharmorstand",
+		"gen", "mesh", "armorstand",
 		"-style", "samurai",
 		"-width", "0.82",
 		"-depth", "0.64",
@@ -256,7 +256,7 @@ func TestMeshArmorStandCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "mesharmorstand" || doc.Output != outSamurai ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outSamurai ||
 		doc.Style != "samurai" || !doc.Crest || !doc.Weapon || doc.Seed != 19 ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected json doc: %+v", doc)
@@ -279,7 +279,7 @@ func TestMeshArmorStandCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"mesharmorstand",
+		"gen", "mesh", "armorstand",
 		"-style", "knight",
 		"-crest=false",
 		"-weapon=false",
@@ -300,15 +300,15 @@ func TestMeshArmorStandCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"mesharmorstand"},
-		{"mesharmorstand", "-o", filepath.Join(dir, "out.obj")},
-		{"mesharmorstand", "extra.glb", "-o", outPath},
-		{"mesharmorstand", "-style", "spartan", "-o", outPath},
-		{"mesharmorstand", "-width", "0.1", "-o", outPath},
-		{"mesharmorstand", "-width", "5.0", "-o", outPath},
-		{"mesharmorstand", "-depth", "0", "-o", outPath},
-		{"mesharmorstand", "-height", "0.2", "-o", outPath},
-		{"mesharmorstand", "-height", "9.0", "-o", outPath},
+		{"gen", "mesh", "armorstand"},
+		{"gen", "mesh", "armorstand", "-o", filepath.Join(dir, "out.obj")},
+		{"gen", "mesh", "armorstand", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "armorstand", "-style", "spartan", "-o", outPath},
+		{"gen", "mesh", "armorstand", "-width", "0.1", "-o", outPath},
+		{"gen", "mesh", "armorstand", "-width", "5.0", "-o", outPath},
+		{"gen", "mesh", "armorstand", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "armorstand", "-height", "0.2", "-o", outPath},
+		{"gen", "mesh", "armorstand", "-height", "9.0", "-o", outPath},
 	}
 
 	for _, args := range cases {

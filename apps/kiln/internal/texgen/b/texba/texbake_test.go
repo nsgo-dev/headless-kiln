@@ -16,7 +16,7 @@ import (
 
 func TestTexBakeCLIList(t *testing.T) {
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"texbake", "-list", "-json"}, bytes.NewReader(nil), &stdout, &stderr)
+	code := Run([]string{"gen", "tex", "bake", "-list", "-json"}, bytes.NewReader(nil), &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("texbake -list -json exit %d; stderr:\n%s", code, stderr.String())
 	}
@@ -24,13 +24,13 @@ func TestTexBakeCLIList(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal list json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texbake" || len(doc.Materials) != 16 {
+	if !doc.OK || doc.Command != "gen" || len(doc.Materials) != 16 {
 		t.Fatalf("unexpected list result: ok=%v cmd=%q len=%d", doc.OK, doc.Command, len(doc.Materials))
 	}
 
 	stdout.Reset()
 	stderr.Reset()
-	code = Run([]string{"texbake", "-list"}, bytes.NewReader(nil), &stdout, &stderr)
+	code = Run([]string{"gen", "tex", "bake", "-list"}, bytes.NewReader(nil), &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("texbake -list exit %d; stderr:\n%s", code, stderr.String())
 	}
@@ -47,7 +47,7 @@ func TestTexBakeCLIAll16Materials(t *testing.T) {
 			outDir := filepath.Join(t.TempDir(), mat)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texbake",
+				"gen", "tex", "bake",
 				"-material", mat,
 				"-size", "64",
 				"-scale", "1",
@@ -65,7 +65,7 @@ func TestTexBakeCLIAll16Materials(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texbake" || string(doc.Material) != mat ||
+			if !doc.OK || doc.Command != "gen" || string(doc.Material) != mat ||
 				doc.Size != 64 || doc.Scale != 1 || doc.Seed != 5 {
 				t.Fatalf("unexpected texbake result: %+v", doc)
 			}
@@ -99,7 +99,7 @@ func TestTexBakeCLIHumanOutputAndDeterminism(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texbake",
+		"gen", "tex", "bake",
 		"-material", "metal-plate",
 		"-size", "64",
 		"-scale", "2",
@@ -116,7 +116,7 @@ func TestTexBakeCLIHumanOutputAndDeterminism(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texbake",
+		"gen", "tex", "bake",
 		"-material", "metal-plate",
 		"-size", "64",
 		"-scale", "2",
@@ -147,13 +147,13 @@ func TestTexBakeCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing out-dir", []string{"texbake", "-material", "brick"}},
-		{"bad material", []string{"texbake", "-material", "lava", "-out-dir", t.TempDir()}},
-		{"bad size", []string{"texbake", "-size", "4", "-out-dir", t.TempDir()}},
-		{"bad scale", []string{"texbake", "-scale", "0", "-out-dir", t.TempDir()}},
-		{"bad wear", []string{"texbake", "-wear", "1.5", "-out-dir", t.TempDir()}},
-		{"bad normal-strength", []string{"texbake", "-normal-strength", "0", "-out-dir", t.TempDir()}},
-		{"positional arg", []string{"texbake", "extra", "-out-dir", t.TempDir()}},
+		{"missing out-dir", []string{"gen", "tex", "bake", "-material", "brick"}},
+		{"bad material", []string{"gen", "tex", "bake", "-material", "lava", "-out-dir", t.TempDir()}},
+		{"bad size", []string{"gen", "tex", "bake", "-size", "4", "-out-dir", t.TempDir()}},
+		{"bad scale", []string{"gen", "tex", "bake", "-scale", "0", "-out-dir", t.TempDir()}},
+		{"bad wear", []string{"gen", "tex", "bake", "-wear", "1.5", "-out-dir", t.TempDir()}},
+		{"bad normal-strength", []string{"gen", "tex", "bake", "-normal-strength", "0", "-out-dir", t.TempDir()}},
+		{"positional arg", []string{"gen", "tex", "bake", "extra", "-out-dir", t.TempDir()}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -166,7 +166,7 @@ func TestTexBakeCLIUsageErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("expected JSON error envelope, got %q: %v", stdout.String(), err)
 			}
-			if doc.OK || doc.Command != "texbake" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("unexpected JSON error envelope: %+v", doc)
 			}
 		})

@@ -250,7 +250,7 @@ func TestMeshAirlockDoorCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshairlockdoor",
+		"gen", "mesh", "airlockdoor",
 		"-style", "starship",
 		"-material", "titanium",
 		"-width", "2.8",
@@ -269,7 +269,7 @@ func TestMeshAirlockDoorCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshairlockdoor" || doc.Output != outJSON ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outJSON ||
 		doc.Style != "starship" || doc.Material != "titanium" || !doc.Lit || !doc.HasEmissive ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 || len(doc.Materials) != 10 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -283,7 +283,7 @@ func TestMeshAirlockDoorCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshairlockdoor",
+		"gen", "mesh", "airlockdoor",
 		"-style", "bunker",
 		"-material", "weathered",
 		"-open", "0.35",
@@ -302,7 +302,7 @@ func TestMeshAirlockDoorCLIOperations(t *testing.T) {
 	// Verify -h shows help and exits ExitOK (not reserved by a flag).
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"meshairlockdoor", "-h"}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "airlockdoor", "-h"}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("meshairlockdoor -h exit %d, stderr=%s", code, stderr.String())
 	}
 }
@@ -312,16 +312,16 @@ func TestMeshAirlockDoorCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshairlockdoor"},
-		{"meshairlockdoor", "extra.glb", "-out", outPath},
-		{"meshairlockdoor", "-style", "unknown", "-out", outPath},
-		{"meshairlockdoor", "-material", "wood", "-out", outPath},
-		{"meshairlockdoor", "-width", "0", "-out", outPath},
-		{"meshairlockdoor", "-width", "-2", "-out", outPath},
-		{"meshairlockdoor", "-depth", "0", "-out", outPath},
-		{"meshairlockdoor", "-height", "-3", "-out", outPath},
-		{"meshairlockdoor", "-open", "-0.1", "-out", outPath},
-		{"meshairlockdoor", "-open", "1.5", "-out", outPath},
+		{"gen", "mesh", "airlockdoor"},
+		{"gen", "mesh", "airlockdoor", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "airlockdoor", "-style", "unknown", "-out", outPath},
+		{"gen", "mesh", "airlockdoor", "-material", "wood", "-out", outPath},
+		{"gen", "mesh", "airlockdoor", "-width", "0", "-out", outPath},
+		{"gen", "mesh", "airlockdoor", "-width", "-2", "-out", outPath},
+		{"gen", "mesh", "airlockdoor", "-depth", "0", "-out", outPath},
+		{"gen", "mesh", "airlockdoor", "-height", "-3", "-out", outPath},
+		{"gen", "mesh", "airlockdoor", "-open", "-0.1", "-out", outPath},
+		{"gen", "mesh", "airlockdoor", "-open", "1.5", "-out", outPath},
 	}
 
 	for _, args := range cases {

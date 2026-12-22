@@ -21,7 +21,7 @@ func TestMeshAirConditionerAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshairconditioner",
+				"gen", "mesh", "airconditioner",
 				"-style", style,
 				"-seed", "42",
 				"-json",
@@ -36,7 +36,7 @@ func TestMeshAirConditionerAllStylesAndValidity(t *testing.T) {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
 			wantMat := maircDefaultMaterialForStyle(style)
-			if !doc.OK || doc.Command != "meshairconditioner" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != style || doc.Material != wantMat || !doc.Brackets ||
 				doc.Submeshes != 8 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 				t.Fatalf("unexpected doc for %s: %+v", style, doc)
@@ -120,7 +120,7 @@ func TestMeshAirConditionerFlagsMaterialsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshairconditioner",
+			"gen", "mesh", "airconditioner",
 			"-style", "split",
 			"-width", "0.95",
 			"-depth", "0.38",
@@ -205,19 +205,19 @@ func TestMeshAirConditionerCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshairconditioner"},
-		{"meshairconditioner", "extra.glb", "-out", outPath},
-		{"meshairconditioner", "-style", "unknown", "-out", outPath},
-		{"meshairconditioner", "-material", "marble", "-out", outPath},
-		{"meshairconditioner", "-width", "-1", "-out", outPath},
-		{"meshairconditioner", "-width", "0.10", "-out", outPath},
-		{"meshairconditioner", "-width", "9.0", "-out", outPath},
-		{"meshairconditioner", "-depth", "-0.5", "-out", outPath},
-		{"meshairconditioner", "-depth", "0.10", "-out", outPath},
-		{"meshairconditioner", "-depth", "5.0", "-out", outPath},
-		{"meshairconditioner", "-height", "-1", "-out", outPath},
-		{"meshairconditioner", "-height", "0.10", "-out", outPath},
-		{"meshairconditioner", "-height", "6.0", "-out", outPath},
+		{"gen", "mesh", "airconditioner"},
+		{"gen", "mesh", "airconditioner", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "airconditioner", "-style", "unknown", "-out", outPath},
+		{"gen", "mesh", "airconditioner", "-material", "marble", "-out", outPath},
+		{"gen", "mesh", "airconditioner", "-width", "-1", "-out", outPath},
+		{"gen", "mesh", "airconditioner", "-width", "0.10", "-out", outPath},
+		{"gen", "mesh", "airconditioner", "-width", "9.0", "-out", outPath},
+		{"gen", "mesh", "airconditioner", "-depth", "-0.5", "-out", outPath},
+		{"gen", "mesh", "airconditioner", "-depth", "0.10", "-out", outPath},
+		{"gen", "mesh", "airconditioner", "-depth", "5.0", "-out", outPath},
+		{"gen", "mesh", "airconditioner", "-height", "-1", "-out", outPath},
+		{"gen", "mesh", "airconditioner", "-height", "0.10", "-out", outPath},
+		{"gen", "mesh", "airconditioner", "-height", "6.0", "-out", outPath},
 	}
 
 	for _, args := range cases {

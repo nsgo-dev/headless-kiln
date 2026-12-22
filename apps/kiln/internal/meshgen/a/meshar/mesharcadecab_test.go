@@ -188,7 +188,7 @@ func TestMeshArcadeCabCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"mesharcadecab",
+		"gen", "mesh", "arcadecab",
 		"-style", "racer",
 		"-players", "2",
 		"-seed", "19",
@@ -202,7 +202,7 @@ func TestMeshArcadeCabCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "mesharcadecab" || doc.Output != outRacer ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outRacer ||
 		doc.Style != "racer" || doc.Players != 2 ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 8 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -225,7 +225,7 @@ func TestMeshArcadeCabCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"mesharcadecab",
+		"gen", "mesh", "arcadecab",
 		"-style", "upright",
 		"-players", "2",
 		"-o", outUpright,
@@ -242,13 +242,13 @@ func TestMeshArcadeCabCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"mesharcadecab"},
-		{"mesharcadecab", "extra.glb", "-o", outPath},
-		{"mesharcadecab", "-style", "pinball", "-o", outPath},
-		{"mesharcadecab", "-width", "0.10", "-o", outPath},
-		{"mesharcadecab", "-depth", "5.00", "-o", outPath},
-		{"mesharcadecab", "-height", "0.20", "-o", outPath},
-		{"mesharcadecab", "-players", "4", "-o", outPath},
+		{"gen", "mesh", "arcadecab"},
+		{"gen", "mesh", "arcadecab", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "arcadecab", "-style", "pinball", "-o", outPath},
+		{"gen", "mesh", "arcadecab", "-width", "0.10", "-o", outPath},
+		{"gen", "mesh", "arcadecab", "-depth", "5.00", "-o", outPath},
+		{"gen", "mesh", "arcadecab", "-height", "0.20", "-o", outPath},
+		{"gen", "mesh", "arcadecab", "-players", "4", "-o", outPath},
 	}
 
 	for _, args := range cases {

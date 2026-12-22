@@ -129,7 +129,7 @@ func TestMeshLatheDeterminism(t *testing.T) {
 	run := func(out string, seed string) []byte {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshlathe",
+			"gen", "mesh", "lathe",
 			"-preset", "engine",
 			"-color", "green",
 			"-scale", "1.25",
@@ -163,7 +163,7 @@ func TestMeshLatheCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshlathe",
+		"gen", "mesh", "lathe",
 		"-preset", "cnc",
 		"-color", "industrial",
 		"-scale", "1.0",
@@ -180,7 +180,7 @@ func TestMeshLatheCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshlathe" || doc.Output != outCNC ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCNC ||
 		doc.Preset != "cnc" || doc.Color != "industrial" || !doc.Workpiece || !doc.Guard ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 5 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -203,7 +203,7 @@ func TestMeshLatheCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshlathe",
+		"gen", "mesh", "lathe",
 		"-preset", "wood",
 		"-color", "green",
 		"-out", outWood,
@@ -220,12 +220,12 @@ func TestMeshLatheCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshlathe"},
-		{"meshlathe", "extra.glb", "-out", outPath},
-		{"meshlathe", "-preset", "unknown", "-out", outPath},
-		{"meshlathe", "-color", "neon", "-out", outPath},
-		{"meshlathe", "-scale", "0", "-out", outPath},
-		{"meshlathe", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "lathe"},
+		{"gen", "mesh", "lathe", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "lathe", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "lathe", "-color", "neon", "-out", outPath},
+		{"gen", "mesh", "lathe", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "lathe", "-scale", "-1.5", "-out", outPath},
 	}
 
 	for _, args := range cases {

@@ -19,7 +19,7 @@ func TestMeshCanalCLIOperations(t *testing.T) {
 	// JSON run for Venetian stone embankment canal.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshcanal",
+		"gen", "mesh", "canal",
 		"-preset", "venetian",
 		"-length", "14",
 		"-channel-width", "5.0",
@@ -44,7 +44,7 @@ func TestMeshCanalCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshcanal" || doc.Output != outVenetian ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outVenetian ||
 		doc.Preset != "venetian" || doc.Segments != 18 || !doc.Bridge || !doc.Bollards ||
 		doc.Submeshes < 4 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -70,7 +70,7 @@ func TestMeshCanalCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshcanal",
+		"gen", "mesh", "canal",
 		"-preset", "lock",
 		"-bridge=false",
 		"-o", outLock,
@@ -87,17 +87,17 @@ func TestMeshCanalCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcanal"},
-		{"meshcanal", "extra.glb", "-o", outPath},
-		{"meshcanal", "-preset", "unknown", "-o", outPath},
-		{"meshcanal", "-length", "0", "-o", outPath},
-		{"meshcanal", "-channel-width", "-1", "-o", outPath},
-		{"meshcanal", "-wall-height", "0", "-o", outPath},
-		{"meshcanal", "-quay-width", "-2", "-o", outPath},
-		{"meshcanal", "-water-level", "0.01", "-o", outPath},
-		{"meshcanal", "-water-level", "1.0", "-o", outPath},
-		{"meshcanal", "-segments", "5", "-o", outPath},
-		{"meshcanal", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "canal"},
+		{"gen", "mesh", "canal", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "canal", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "canal", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "canal", "-channel-width", "-1", "-o", outPath},
+		{"gen", "mesh", "canal", "-wall-height", "0", "-o", outPath},
+		{"gen", "mesh", "canal", "-quay-width", "-2", "-o", outPath},
+		{"gen", "mesh", "canal", "-water-level", "0.01", "-o", outPath},
+		{"gen", "mesh", "canal", "-water-level", "1.0", "-o", outPath},
+		{"gen", "mesh", "canal", "-segments", "5", "-o", outPath},
+		{"gen", "mesh", "canal", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -109,7 +109,7 @@ func TestMeshCanalCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshcanal", "-wall-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "canal", "-wall-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad wall-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

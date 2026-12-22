@@ -21,7 +21,7 @@ func TestTexWeldedSeamCLIJSONAndAllStyles(t *testing.T) {
 			outDir := filepath.Join(dir, "weld_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texweldedseam",
+				"gen", "tex", "weldedseam",
 				"-out", outDir,
 				"-style", style,
 				"-size", "64",
@@ -57,7 +57,7 @@ func TestTexWeldedSeamCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texweldedseam" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Size != 64 || doc.Style != style || doc.Repeat != 2 || doc.Seed != 101 {
@@ -107,7 +107,7 @@ func TestTexWeldedSeamTextOutput(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "hull_text")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texweldedseam",
+		"gen", "tex", "weldedseam",
 		"-out", outDir,
 		"-style", "hull",
 		"-size", "32",
@@ -179,7 +179,7 @@ func TestTexWeldedSeamTintAndWearVariations(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"texweldedseam",
+			"gen", "tex", "weldedseam",
 			"-out", tc.out,
 			"-style", "hull",
 			"-size", "64",
@@ -256,17 +256,17 @@ func TestTexWeldedSeamValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing out", []string{"texweldedseam"}},
-		{"positional arg", []string{"texweldedseam", "-out", "foo", "extra"}},
-		{"bad style", []string{"texweldedseam", "-out", "foo", "-style", "brass"}},
-		{"bad tint short", []string{"texweldedseam", "-out", "foo", "-tint", "#FFF"}},
-		{"bad tint hex", []string{"texweldedseam", "-out", "foo", "-tint", "#GGGGGG"}},
-		{"size too small", []string{"texweldedseam", "-out", "foo", "-size", "8"}},
-		{"size too large", []string{"texweldedseam", "-out", "foo", "-size", "8192"}},
-		{"repeat too small", []string{"texweldedseam", "-out", "foo", "-repeat", "0"}},
-		{"repeat too large", []string{"texweldedseam", "-out", "foo", "-repeat", "32"}},
-		{"wear negative", []string{"texweldedseam", "-out", "foo", "-wear", "-0.1"}},
-		{"wear over one", []string{"texweldedseam", "-out", "foo", "-wear", "1.5"}},
+		{"missing out", []string{"gen", "tex", "weldedseam"}},
+		{"positional arg", []string{"gen", "tex", "weldedseam", "-out", "foo", "extra"}},
+		{"bad style", []string{"gen", "tex", "weldedseam", "-out", "foo", "-style", "brass"}},
+		{"bad tint short", []string{"gen", "tex", "weldedseam", "-out", "foo", "-tint", "#FFF"}},
+		{"bad tint hex", []string{"gen", "tex", "weldedseam", "-out", "foo", "-tint", "#GGGGGG"}},
+		{"size too small", []string{"gen", "tex", "weldedseam", "-out", "foo", "-size", "8"}},
+		{"size too large", []string{"gen", "tex", "weldedseam", "-out", "foo", "-size", "8192"}},
+		{"repeat too small", []string{"gen", "tex", "weldedseam", "-out", "foo", "-repeat", "0"}},
+		{"repeat too large", []string{"gen", "tex", "weldedseam", "-out", "foo", "-repeat", "32"}},
+		{"wear negative", []string{"gen", "tex", "weldedseam", "-out", "foo", "-wear", "-0.1"}},
+		{"wear over one", []string{"gen", "tex", "weldedseam", "-out", "foo", "-wear", "1.5"}},
 	}
 
 	for _, tc := range cases {

@@ -18,7 +18,7 @@ func TestMeshLadderCLIOperations(t *testing.T) {
 	// JSON caged run with custom dimensions, explicit rungs, and custom colors.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshladder",
+		"gen", "mesh", "ladder",
 		"-style", "caged",
 		"-height", "4.2",
 		"-width", "0.55",
@@ -36,7 +36,7 @@ func TestMeshLadderCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshladder" || doc.Output != outCaged ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCaged ||
 		doc.Style != "caged" || doc.Rungs != 14 || !doc.Brackets ||
 		doc.Vertices == 0 || doc.Triangles == 0 || len(doc.Materials) != 3 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -59,7 +59,7 @@ func TestMeshLadderCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshladder",
+		"gen", "mesh", "ladder",
 		"-style", "wood",
 		"-height", "3.0",
 		"-lean", "15",
@@ -77,7 +77,7 @@ func TestMeshLadderCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshladder",
+		"gen", "mesh", "ladder",
 		"-style", "step",
 		"-height", "1.8",
 		"-width", "0.52",
@@ -95,21 +95,21 @@ func TestMeshLadderCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshladder"},
-		{"meshladder", "extra.glb", "-o", outPath},
-		{"meshladder", "-style", "bamboo", "-o", outPath},
-		{"meshladder", "-height", "0.1", "-o", outPath},
-		{"meshladder", "-height", "50", "-o", outPath},
-		{"meshladder", "-width", "0.1", "-o", outPath},
-		{"meshladder", "-width", "3.0", "-o", outPath},
-		{"meshladder", "-rungs", "-1", "-o", outPath},
-		{"meshladder", "-rungs", "1", "-o", outPath},
-		{"meshladder", "-rungs", "101", "-o", outPath},
-		{"meshladder", "-lean", "-2", "-o", outPath},
-		{"meshladder", "-lean", "30", "-o", outPath},
-		{"meshladder", "-style", "caged", "-lean", "10", "-o", outPath},
-		{"meshladder", "-style", "rope", "-lean", "5", "-o", outPath},
-		{"meshladder", "-style", "step", "-lean", "5", "-o", outPath},
+		{"gen", "mesh", "ladder"},
+		{"gen", "mesh", "ladder", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "ladder", "-style", "bamboo", "-o", outPath},
+		{"gen", "mesh", "ladder", "-height", "0.1", "-o", outPath},
+		{"gen", "mesh", "ladder", "-height", "50", "-o", outPath},
+		{"gen", "mesh", "ladder", "-width", "0.1", "-o", outPath},
+		{"gen", "mesh", "ladder", "-width", "3.0", "-o", outPath},
+		{"gen", "mesh", "ladder", "-rungs", "-1", "-o", outPath},
+		{"gen", "mesh", "ladder", "-rungs", "1", "-o", outPath},
+		{"gen", "mesh", "ladder", "-rungs", "101", "-o", outPath},
+		{"gen", "mesh", "ladder", "-lean", "-2", "-o", outPath},
+		{"gen", "mesh", "ladder", "-lean", "30", "-o", outPath},
+		{"gen", "mesh", "ladder", "-style", "caged", "-lean", "10", "-o", outPath},
+		{"gen", "mesh", "ladder", "-style", "rope", "-lean", "5", "-o", outPath},
+		{"gen", "mesh", "ladder", "-style", "step", "-lean", "5", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -121,7 +121,7 @@ func TestMeshLadderCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshladder", "-rail-color", "not-a-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "ladder", "-rail-color", "not-a-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

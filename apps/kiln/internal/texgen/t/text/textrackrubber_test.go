@@ -18,7 +18,7 @@ func TestTexTrackRubberCLIOperations(t *testing.T) {
 			outDir := filepath.Join(t.TempDir(), style)
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"textrackrubber",
+				"gen", "tex", "trackrubber",
 				"-out", outDir,
 				"-style", style,
 				"-size", "64",
@@ -34,7 +34,7 @@ func TestTexTrackRubberCLIOperations(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "textrackrubber" ||
+			if !doc.OK || doc.Command != "gen" ||
 				doc.Style != style || doc.Size != 64 || doc.Repeat != 3 ||
 				doc.Wear != 0.3 || doc.Seed != 17 || doc.OutDir != outDir {
 				t.Fatalf("unexpected doc: %+v", doc)
@@ -93,7 +93,7 @@ func TestTexTrackRubberCLIOperations(t *testing.T) {
 	textDir := filepath.Join(t.TempDir(), "textmode")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"textrackrubber",
+		"gen", "tex", "trackrubber",
 		"-out", textDir,
 		"-style", "blue",
 		"-size", "32",
@@ -190,7 +190,7 @@ func TestTexTrackRubberDeterministicAndSeamless(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"textrackrubber",
+			"gen", "tex", "trackrubber",
 			"-out", tc.dir,
 			"-style", "olympic",
 			"-size", "64",
@@ -280,7 +280,7 @@ func TestTexTrackRubberWearAndTintVariations(t *testing.T) {
 	tintedDir := filepath.Join(t.TempDir(), "tinted")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"textrackrubber",
+		"gen", "tex", "trackrubber",
 		"-out", tintedDir,
 		"-style", "olympic",
 		"-size", "64",
@@ -308,17 +308,17 @@ func TestTexTrackRubberWearAndTintVariations(t *testing.T) {
 func TestTexTrackRubberCLIValidation(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "invalid")
 	cases := [][]string{
-		{"textrackrubber"},
-		{"textrackrubber", "extra-pos", "-out", outDir},
-		{"textrackrubber", "-style", "asphalt", "-out", outDir},
-		{"textrackrubber", "-size", "8", "-out", outDir},
-		{"textrackrubber", "-size", "8192", "-out", outDir},
-		{"textrackrubber", "-repeat", "0", "-out", outDir},
-		{"textrackrubber", "-repeat", "64", "-out", outDir},
-		{"textrackrubber", "-wear", "-0.1", "-out", outDir},
-		{"textrackrubber", "-wear", "1.5", "-out", outDir},
-		{"textrackrubber", "-tint", "not-hex", "-out", outDir},
-		{"textrackrubber", "-tint", "#12345", "-out", outDir},
+		{"gen", "tex", "trackrubber"},
+		{"gen", "tex", "trackrubber", "extra-pos", "-out", outDir},
+		{"gen", "tex", "trackrubber", "-style", "asphalt", "-out", outDir},
+		{"gen", "tex", "trackrubber", "-size", "8", "-out", outDir},
+		{"gen", "tex", "trackrubber", "-size", "8192", "-out", outDir},
+		{"gen", "tex", "trackrubber", "-repeat", "0", "-out", outDir},
+		{"gen", "tex", "trackrubber", "-repeat", "64", "-out", outDir},
+		{"gen", "tex", "trackrubber", "-wear", "-0.1", "-out", outDir},
+		{"gen", "tex", "trackrubber", "-wear", "1.5", "-out", outDir},
+		{"gen", "tex", "trackrubber", "-tint", "not-hex", "-out", outDir},
+		{"gen", "tex", "trackrubber", "-tint", "#12345", "-out", outDir},
 	}
 
 	for _, args := range cases {

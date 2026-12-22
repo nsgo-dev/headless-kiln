@@ -19,7 +19,7 @@ func TestMeshCinemaCLIOperations(t *testing.T) {
 	// JSON run for Art Deco movie palace.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshcinema",
+		"gen", "mesh", "cinema",
 		"-preset", "artdeco",
 		"-width", "16",
 		"-depth", "14",
@@ -44,7 +44,7 @@ func TestMeshCinemaCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshcinema" || doc.Output != outArtDeco ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outArtDeco ||
 		doc.Preset != "artdeco" || doc.Posters != 6 || doc.Segments != 20 ||
 		doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -70,7 +70,7 @@ func TestMeshCinemaCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshcinema",
+		"gen", "mesh", "cinema",
 		"-preset", "drivein",
 		"-blade-height", "0",
 		"-o", outDriveIn,
@@ -87,18 +87,18 @@ func TestMeshCinemaCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcinema"},
-		{"meshcinema", "extra.glb", "-o", outPath},
-		{"meshcinema", "-preset", "opera", "-o", outPath},
-		{"meshcinema", "-width", "0", "-o", outPath},
-		{"meshcinema", "-depth", "-2", "-o", outPath},
-		{"meshcinema", "-height", "0", "-o", outPath},
-		{"meshcinema", "-marquee-depth", "0", "-o", outPath},
-		{"meshcinema", "-blade-height", "-1", "-o", outPath},
-		{"meshcinema", "-posters", "-1", "-o", outPath},
-		{"meshcinema", "-posters", "13", "-o", outPath},
-		{"meshcinema", "-segments", "5", "-o", outPath},
-		{"meshcinema", "-segments", "49", "-o", outPath},
+		{"gen", "mesh", "cinema"},
+		{"gen", "mesh", "cinema", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "cinema", "-preset", "opera", "-o", outPath},
+		{"gen", "mesh", "cinema", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "cinema", "-depth", "-2", "-o", outPath},
+		{"gen", "mesh", "cinema", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "cinema", "-marquee-depth", "0", "-o", outPath},
+		{"gen", "mesh", "cinema", "-blade-height", "-1", "-o", outPath},
+		{"gen", "mesh", "cinema", "-posters", "-1", "-o", outPath},
+		{"gen", "mesh", "cinema", "-posters", "13", "-o", outPath},
+		{"gen", "mesh", "cinema", "-segments", "5", "-o", outPath},
+		{"gen", "mesh", "cinema", "-segments", "49", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -110,7 +110,7 @@ func TestMeshCinemaCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshcinema", "-neon-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "cinema", "-neon-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad neon-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

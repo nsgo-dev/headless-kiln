@@ -21,7 +21,7 @@ func TestMeshSandboxAllStylesJSON(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshsandbox",
+				"gen", "mesh", "sandbox",
 				"-o", outPath,
 				"-style", style,
 				"-width", "2.2",
@@ -40,7 +40,7 @@ func TestMeshSandboxAllStylesJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshsandbox" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != style || doc.Seed != 42 || !doc.Toys || !doc.Canopy {
@@ -213,7 +213,7 @@ func TestMeshSandboxDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshsandbox",
+			"gen", "mesh", "sandbox",
 			"-o", out,
 			"-style", "octagon",
 			"-width", "2.4",
@@ -252,13 +252,13 @@ func TestMeshSandboxValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing output", []string{"meshsandbox"}},
-		{"positional arg", []string{"meshsandbox", "-o", outPath, "extra"}},
-		{"invalid style", []string{"meshsandbox", "-o", outPath, "-style", "castle"}},
-		{"width too small", []string{"meshsandbox", "-o", outPath, "-width", "0.2"}},
-		{"depth too large", []string{"meshsandbox", "-o", outPath, "-depth", "25"}},
-		{"height too small", []string{"meshsandbox", "-o", outPath, "-height", "0.05"}},
-		{"height too large", []string{"meshsandbox", "-o", outPath, "-height", "10"}},
+		{"missing output", []string{"gen", "mesh", "sandbox"}},
+		{"positional arg", []string{"gen", "mesh", "sandbox", "-o", outPath, "extra"}},
+		{"invalid style", []string{"gen", "mesh", "sandbox", "-o", outPath, "-style", "castle"}},
+		{"width too small", []string{"gen", "mesh", "sandbox", "-o", outPath, "-width", "0.2"}},
+		{"depth too large", []string{"gen", "mesh", "sandbox", "-o", outPath, "-depth", "25"}},
+		{"height too small", []string{"gen", "mesh", "sandbox", "-o", outPath, "-height", "0.05"}},
+		{"height too large", []string{"gen", "mesh", "sandbox", "-o", outPath, "-height", "10"}},
 	}
 
 	for _, tc := range cases {

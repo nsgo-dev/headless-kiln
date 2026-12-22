@@ -31,7 +31,7 @@ func TestMeshFireHydrantStylesAndValidity(t *testing.T) {
 			out := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshfirehydrant",
+				"gen", "mesh", "firehydrant",
 				"-style", tc.name,
 				"-seed", "7",
 				"-json",
@@ -45,7 +45,7 @@ func TestMeshFireHydrantStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshfirehydrant" || doc.Output != out || doc.Style != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != out || doc.Style != tc.name {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.Material != tc.wantMat {
@@ -139,7 +139,7 @@ func TestMeshFireHydrantDeterminismAndVariations(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshfirehydrant",
+			"gen", "mesh", "firehydrant",
 			"-style", "american",
 			"-height", "0.95",
 			"-radius", "0.12",
@@ -224,12 +224,12 @@ func TestMeshFireHydrantUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"meshfirehydrant"}},
-		{"positional_arg", []string{"meshfirehydrant", "-out", out, "extra"}},
-		{"bad_style", []string{"meshfirehydrant", "-out", out, "-style", "roman"}},
-		{"bad_material", []string{"meshfirehydrant", "-out", out, "-material", "neon"}},
-		{"height_too_low", []string{"meshfirehydrant", "-out", out, "-height", "0.10"}},
-		{"radius_too_high", []string{"meshfirehydrant", "-out", out, "-radius", "1.50"}},
+		{"missing_out", []string{"gen", "mesh", "firehydrant"}},
+		{"positional_arg", []string{"gen", "mesh", "firehydrant", "-out", out, "extra"}},
+		{"bad_style", []string{"gen", "mesh", "firehydrant", "-out", out, "-style", "roman"}},
+		{"bad_material", []string{"gen", "mesh", "firehydrant", "-out", out, "-material", "neon"}},
+		{"height_too_low", []string{"gen", "mesh", "firehydrant", "-out", out, "-height", "0.10"}},
+		{"radius_too_high", []string{"gen", "mesh", "firehydrant", "-out", out, "-radius", "1.50"}},
 	}
 
 	for _, tc := range cases {

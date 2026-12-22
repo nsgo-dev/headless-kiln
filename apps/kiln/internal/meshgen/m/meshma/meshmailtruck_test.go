@@ -163,7 +163,7 @@ func TestMeshMailTruckCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshmailtruck",
+		"gen", "mesh", "mailtruck",
 		"-style", "royal",
 		"-width", "2.1",
 		"-depth", "5.2",
@@ -181,7 +181,7 @@ func TestMeshMailTruckCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshmailtruck" || doc.Output != outRoyal ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outRoyal ||
 		doc.Style != "royal" || doc.Width != 2.1 || doc.Depth != 5.2 || doc.Height != 2.6 ||
 		!doc.Open || !doc.Lit || !doc.HasEmissive || doc.Seed != 99 ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 {
@@ -205,7 +205,7 @@ func TestMeshMailTruckCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshmailtruck",
+		"gen", "mesh", "mailtruck",
 		"-style", "vintage",
 		"-o", outVintage,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -224,12 +224,12 @@ func TestMeshMailTruckCLIValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing output", []string{"meshmailtruck", "-style", "llv"}},
-		{"invalid style", []string{"meshmailtruck", "-style", "hovervan", "-o", out}},
-		{"negative width", []string{"meshmailtruck", "-width", "-1", "-o", out}},
-		{"negative depth", []string{"meshmailtruck", "-depth", "-2", "-o", out}},
-		{"negative height", []string{"meshmailtruck", "-height", "-0.5", "-o", out}},
-		{"extra positional arg", []string{"meshmailtruck", "-o", out, "extra"}},
+		{"missing output", []string{"gen", "mesh", "mailtruck", "-style", "llv"}},
+		{"invalid style", []string{"gen", "mesh", "mailtruck", "-style", "hovervan", "-o", out}},
+		{"negative width", []string{"gen", "mesh", "mailtruck", "-width", "-1", "-o", out}},
+		{"negative depth", []string{"gen", "mesh", "mailtruck", "-depth", "-2", "-o", out}},
+		{"negative height", []string{"gen", "mesh", "mailtruck", "-height", "-0.5", "-o", out}},
+		{"extra positional arg", []string{"gen", "mesh", "mailtruck", "-o", out, "extra"}},
 	}
 
 	for _, tc := range cases {

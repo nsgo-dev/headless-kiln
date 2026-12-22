@@ -31,7 +31,7 @@ func TestMeshStableAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshstable",
+				"gen", "mesh", "stable",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -45,7 +45,7 @@ func TestMeshStableAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshstable" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Stalls != tc.defaultStalls ||
 				!doc.Props || !doc.HasEmissive || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
@@ -224,13 +224,13 @@ func TestMeshStableUsageErrors(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"missing out", []string{"meshstable"}, "-o"},
-		{"positional", []string{"meshstable", "-o", "x.glb", "extra"}, "positional"},
-		{"bad style", []string{"meshstable", "-o", "x.glb", "-style", "space"}, "-style"},
-		{"bad stalls", []string{"meshstable", "-o", "x.glb", "-stalls", "9"}, "-stalls"},
-		{"bad width", []string{"meshstable", "-o", "x.glb", "-width", "0.5"}, "-width"},
-		{"bad depth", []string{"meshstable", "-o", "x.glb", "-depth", "-2"}, "-depth"},
-		{"bad height", []string{"meshstable", "-o", "x.glb", "-height", "1.0"}, "-height"},
+		{"missing out", []string{"gen", "mesh", "stable"}, "-o"},
+		{"positional", []string{"gen", "mesh", "stable", "-o", "x.glb", "extra"}, "positional"},
+		{"bad style", []string{"gen", "mesh", "stable", "-o", "x.glb", "-style", "space"}, "-style"},
+		{"bad stalls", []string{"gen", "mesh", "stable", "-o", "x.glb", "-stalls", "9"}, "-stalls"},
+		{"bad width", []string{"gen", "mesh", "stable", "-o", "x.glb", "-width", "0.5"}, "-width"},
+		{"bad depth", []string{"gen", "mesh", "stable", "-o", "x.glb", "-depth", "-2"}, "-depth"},
+		{"bad height", []string{"gen", "mesh", "stable", "-o", "x.glb", "-height", "1.0"}, "-height"},
 	}
 
 	for _, tc := range cases {
@@ -248,7 +248,7 @@ func TestMeshStableUsageErrors(t *testing.T) {
 
 	// Verify -json failure envelope.
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"meshstable", "-style", "invalid", "-o", "x.glb", "-json"}, nil, &stdout, &stderr)
+	code := Run([]string{"gen", "mesh", "stable", "-style", "invalid", "-o", "x.glb", "-json"}, nil, &stdout, &stderr)
 	if code != ExitUsage {
 		t.Fatalf("json failure expected ExitUsage, got %d", code)
 	}
@@ -256,7 +256,7 @@ func TestMeshStableUsageErrors(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &env); err != nil {
 		t.Fatalf("unmarshal json failure: %v (%s)", err, stdout.String())
 	}
-	if env.OK || env.Command != "meshstable" || env.Error == "" {
+	if env.OK || env.Command != "gen" || env.Error == "" {
 		t.Fatalf("unexpected json failure envelope: %+v", env)
 	}
 }

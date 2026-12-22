@@ -22,7 +22,7 @@ func TestTexCrackedAsphaltCLIAndStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "ca_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texcrackedasphalt",
+				"gen", "tex", "crackedasphalt",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -39,7 +39,7 @@ func TestTexCrackedAsphaltCLIAndStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texcrackedasphalt" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected envelope: %+v", doc)
 			}
 			if doc.Style != style || doc.Size != 64 || doc.Repeat != 4 || doc.Seed != 73 || doc.Tint != "none" {
@@ -110,7 +110,7 @@ func TestTexCrackedAsphaltCLIAndStyles(t *testing.T) {
 	outDir := filepath.Join(dir, "dir_out") + string(os.PathSeparator)
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texcrackedasphalt",
+		"gen", "tex", "crackedasphalt",
 		"-out", outDir,
 		"-style", "tarseal",
 		"-size", "32",
@@ -162,9 +162,9 @@ func TestTexCrackedAsphaltSeamlessAndDeterminism(t *testing.T) {
 	outB := filepath.Join(dir, "b")
 	outC := filepath.Join(dir, "c")
 
-	tcrkaRunOK(t, []string{"texcrackedasphalt", "-out", outA, "-style", "patched", "-size", "64", "-repeat", "4", "-seed", "99"})
-	tcrkaRunOK(t, []string{"texcrackedasphalt", "-out", outB, "-style", "patched", "-size", "64", "-repeat", "4", "-seed", "99"})
-	tcrkaRunOK(t, []string{"texcrackedasphalt", "-out", outC, "-style", "patched", "-size", "64", "-repeat", "4", "-seed", "100"})
+	tcrkaRunOK(t, []string{"gen", "tex", "crackedasphalt", "-out", outA, "-style", "patched", "-size", "64", "-repeat", "4", "-seed", "99"})
+	tcrkaRunOK(t, []string{"gen", "tex", "crackedasphalt", "-out", outB, "-style", "patched", "-size", "64", "-repeat", "4", "-seed", "99"})
+	tcrkaRunOK(t, []string{"gen", "tex", "crackedasphalt", "-out", outC, "-style", "patched", "-size", "64", "-repeat", "4", "-seed", "100"})
 
 	for _, suffix := range []string{"_albedo.png", "_normal.png", "_roughness.png", "_ao.png", "_height.png"} {
 		aBytes, err := os.ReadFile(outA + suffix)
@@ -230,16 +230,16 @@ func TestTexCrackedAsphaltCLIUsageErrors(t *testing.T) {
 	outPrefix := filepath.Join(dir, "out")
 
 	cases := [][]string{
-		{"texcrackedasphalt"},
-		{"texcrackedasphalt", "extra-arg", "-out", outPrefix},
-		{"texcrackedasphalt", "-out", outPrefix, "-style", "unknown"},
-		{"texcrackedasphalt", "-out", outPrefix, "-size", "8"},
-		{"texcrackedasphalt", "-out", outPrefix, "-size", "8192"},
-		{"texcrackedasphalt", "-out", outPrefix, "-repeat", "0"},
-		{"texcrackedasphalt", "-out", outPrefix, "-repeat", "128"},
-		{"texcrackedasphalt", "-out", outPrefix, "-tint", "magenta-invalid"},
-		{"texcrackedasphalt", "-out", outPrefix, "-wear", "-0.1"},
-		{"texcrackedasphalt", "-out", outPrefix, "-wear", "1.5"},
+		{"gen", "tex", "crackedasphalt"},
+		{"gen", "tex", "crackedasphalt", "extra-arg", "-out", outPrefix},
+		{"gen", "tex", "crackedasphalt", "-out", outPrefix, "-style", "unknown"},
+		{"gen", "tex", "crackedasphalt", "-out", outPrefix, "-size", "8"},
+		{"gen", "tex", "crackedasphalt", "-out", outPrefix, "-size", "8192"},
+		{"gen", "tex", "crackedasphalt", "-out", outPrefix, "-repeat", "0"},
+		{"gen", "tex", "crackedasphalt", "-out", outPrefix, "-repeat", "128"},
+		{"gen", "tex", "crackedasphalt", "-out", outPrefix, "-tint", "magenta-invalid"},
+		{"gen", "tex", "crackedasphalt", "-out", outPrefix, "-wear", "-0.1"},
+		{"gen", "tex", "crackedasphalt", "-out", outPrefix, "-wear", "1.5"},
 	}
 
 	for _, args := range cases {

@@ -19,7 +19,7 @@ func TestMeshTrainCLIOperations(t *testing.T) {
 	steamOut := filepath.Join(dir, "steam.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshtrain",
+		"gen", "mesh", "train",
 		"-style", "steam",
 		"-body-color", "#1a1d22",
 		"-trim-color", "#d4a84f",
@@ -34,7 +34,7 @@ func TestMeshTrainCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshtrain" || doc.Output != steamOut {
+	if !doc.OK || doc.Command != "gen" || doc.Output != steamOut {
 		t.Fatalf("unexpected result header: %+v", doc)
 	}
 	if doc.Style != "steam" || !doc.Lit || !doc.HasEmissive || doc.Submeshes != 5 || doc.Triangles == 0 {
@@ -61,7 +61,7 @@ func TestMeshTrainCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshtrain",
+		"gen", "mesh", "train",
 		"-style", "bullet",
 		"-length", "14.5",
 		"-lit=false",
@@ -84,7 +84,7 @@ func TestMeshTrainCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshtrain",
+			"gen", "mesh", "train",
 			"-style", style,
 			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
@@ -104,13 +104,13 @@ func TestMeshTrainCLIErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing output", []string{"meshtrain", "-style", "steam"}},
-		{"extra positional arg", []string{"meshtrain", "extra.glb", "-o", outPath}},
-		{"unknown style", []string{"meshtrain", "-style", "maglev", "-o", outPath}},
-		{"negative length", []string{"meshtrain", "-length", "-4", "-o", outPath}},
-		{"bad body color", []string{"meshtrain", "-body-color", "red", "-o", outPath}},
-		{"bad trim color", []string{"meshtrain", "-trim-color", "#123", "-o", outPath}},
-		{"bad wheel color", []string{"meshtrain", "-wheel-color", "#gggggg", "-o", outPath}},
+		{"missing output", []string{"gen", "mesh", "train", "-style", "steam"}},
+		{"extra positional arg", []string{"gen", "mesh", "train", "extra.glb", "-o", outPath}},
+		{"unknown style", []string{"gen", "mesh", "train", "-style", "maglev", "-o", outPath}},
+		{"negative length", []string{"gen", "mesh", "train", "-length", "-4", "-o", outPath}},
+		{"bad body color", []string{"gen", "mesh", "train", "-body-color", "red", "-o", outPath}},
+		{"bad trim color", []string{"gen", "mesh", "train", "-trim-color", "#123", "-o", outPath}},
+		{"bad wheel color", []string{"gen", "mesh", "train", "-wheel-color", "#gggggg", "-o", outPath}},
 	}
 
 	for _, tc := range cases {

@@ -21,7 +21,7 @@ func TestTexRubberGridCLIJSONAndAllStyles(t *testing.T) {
 			outDir := filepath.Join(dir, "rubber_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texrubbergrid",
+				"gen", "tex", "rubbergrid",
 				"-out", outDir,
 				"-style", style,
 				"-size", "64",
@@ -58,7 +58,7 @@ func TestTexRubberGridCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texrubbergrid" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.OutDir != outDir || doc.Size != 64 || doc.Style != style || doc.Repeat != 2 || doc.Seed != 101 {
@@ -116,7 +116,7 @@ func TestTexRubberGridTextOutput(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "ribbed_out")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texrubbergrid",
+		"gen", "tex", "rubbergrid",
 		"-out", outDir,
 		"-style", "ribbed",
 		"-size", "32",
@@ -263,17 +263,17 @@ func TestTexRubberGridValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing out", []string{"texrubbergrid"}},
-		{"positional arg", []string{"texrubbergrid", "-out", "foo", "extra"}},
-		{"bad style", []string{"texrubbergrid", "-out", "foo", "-style", "diamond"}},
-		{"bad tint chars", []string{"texrubbergrid", "-out", "foo", "-tint", "#ZZZZZZ"}},
-		{"bad tint length", []string{"texrubbergrid", "-out", "foo", "-tint", "#1234"}},
-		{"size too small", []string{"texrubbergrid", "-out", "foo", "-size", "8"}},
-		{"size too large", []string{"texrubbergrid", "-out", "foo", "-size", "8192"}},
-		{"repeat too small", []string{"texrubbergrid", "-out", "foo", "-repeat", "0"}},
-		{"repeat too large", []string{"texrubbergrid", "-out", "foo", "-repeat", "64"}},
-		{"wear negative", []string{"texrubbergrid", "-out", "foo", "-wear", "-0.1"}},
-		{"wear over one", []string{"texrubbergrid", "-out", "foo", "-wear", "1.5"}},
+		{"missing out", []string{"gen", "tex", "rubbergrid"}},
+		{"positional arg", []string{"gen", "tex", "rubbergrid", "-out", "foo", "extra"}},
+		{"bad style", []string{"gen", "tex", "rubbergrid", "-out", "foo", "-style", "diamond"}},
+		{"bad tint chars", []string{"gen", "tex", "rubbergrid", "-out", "foo", "-tint", "#ZZZZZZ"}},
+		{"bad tint length", []string{"gen", "tex", "rubbergrid", "-out", "foo", "-tint", "#1234"}},
+		{"size too small", []string{"gen", "tex", "rubbergrid", "-out", "foo", "-size", "8"}},
+		{"size too large", []string{"gen", "tex", "rubbergrid", "-out", "foo", "-size", "8192"}},
+		{"repeat too small", []string{"gen", "tex", "rubbergrid", "-out", "foo", "-repeat", "0"}},
+		{"repeat too large", []string{"gen", "tex", "rubbergrid", "-out", "foo", "-repeat", "64"}},
+		{"wear negative", []string{"gen", "tex", "rubbergrid", "-out", "foo", "-wear", "-0.1"}},
+		{"wear over one", []string{"gen", "tex", "rubbergrid", "-out", "foo", "-wear", "1.5"}},
 	}
 
 	for _, tc := range cases {

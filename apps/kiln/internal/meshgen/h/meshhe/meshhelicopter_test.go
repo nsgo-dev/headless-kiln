@@ -18,7 +18,7 @@ func TestMeshHelicopterCLIOperations(t *testing.T) {
 	// JSON VTOL run with custom length, rotor angle, glow, and PBR colors.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshhelicopter",
+		"gen", "mesh", "helicopter",
 		"-style", "vtol",
 		"-length", "13.2",
 		"-rotor-angle", "37.5",
@@ -36,7 +36,7 @@ func TestMeshHelicopterCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshhelicopter" || doc.Output != outVTOL ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outVTOL ||
 		doc.Style != "vtol" || doc.Length != 13.2 || doc.RotorAngle != 37.5 ||
 		!doc.Glow || doc.Parts != 4 || len(doc.Materials) != 4 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -60,7 +60,7 @@ func TestMeshHelicopterCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshhelicopter",
+		"gen", "mesh", "helicopter",
 		"-style", "cargo",
 		"-length", "14.5",
 		"-rotor-angle", "60",
@@ -81,14 +81,14 @@ func TestMeshHelicopterCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshhelicopter"},
-		{"meshhelicopter", "extra.glb", "-o", outPath},
-		{"meshhelicopter", "-style", "zeppelin", "-o", outPath},
-		{"meshhelicopter", "-length", "0", "-o", outPath},
-		{"meshhelicopter", "-length", "-4", "-o", outPath},
-		{"meshhelicopter", "-hull-color", "invalid", "-o", outPath},
-		{"meshhelicopter", "-glass-color", "#1234", "-o", outPath},
-		{"meshhelicopter", "-trim-color", "#gggggg", "-o", outPath},
+		{"gen", "mesh", "helicopter"},
+		{"gen", "mesh", "helicopter", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "helicopter", "-style", "zeppelin", "-o", outPath},
+		{"gen", "mesh", "helicopter", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "helicopter", "-length", "-4", "-o", outPath},
+		{"gen", "mesh", "helicopter", "-hull-color", "invalid", "-o", outPath},
+		{"gen", "mesh", "helicopter", "-glass-color", "#1234", "-o", outPath},
+		{"gen", "mesh", "helicopter", "-trim-color", "#gggggg", "-o", outPath},
 	}
 
 	for _, args := range cases {

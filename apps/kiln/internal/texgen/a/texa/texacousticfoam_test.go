@@ -21,7 +21,7 @@ func TestTexAcousticFoamCLIJSONAndAllStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "foam_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texacousticfoam",
+				"gen", "tex", "acousticfoam",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -58,7 +58,7 @@ func TestTexAcousticFoamCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texacousticfoam" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Size != 64 || doc.Style != style || doc.Repeat != 2 || doc.Tint != "charcoal" || doc.Seed != 101 {
@@ -217,7 +217,7 @@ func TestTexAcousticFoamOutputPathModesAndTextOutput(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texacousticfoam",
+		"gen", "tex", "acousticfoam",
 		"-out", outDir,
 		"-style", "pyramid",
 		"-size", "32",
@@ -242,7 +242,7 @@ func TestTexAcousticFoamOutputPathModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texacousticfoam",
+		"gen", "tex", "acousticfoam",
 		"-out", pngPath,
 		"-size", "32",
 		"-repeat", "2",
@@ -264,16 +264,16 @@ func TestTexAcousticFoamCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"texacousticfoam", "-json"}, ExitUsage},
-		{"positional-arg", []string{"texacousticfoam", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"texacousticfoam", "-out", out, "-style", "baffle", "-json"}, ExitUsage},
-		{"bad-tint", []string{"texacousticfoam", "-out", out, "-tint", "neon", "-json"}, ExitUsage},
-		{"small-size", []string{"texacousticfoam", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"texacousticfoam", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"small-repeat", []string{"texacousticfoam", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"texacousticfoam", "-out", out, "-repeat", "64", "-json"}, ExitUsage},
-		{"negative-wear", []string{"texacousticfoam", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"texacousticfoam", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "acousticfoam", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "acousticfoam", "-out", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "acousticfoam", "-out", out, "-style", "baffle", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "acousticfoam", "-out", out, "-tint", "neon", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "acousticfoam", "-out", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "acousticfoam", "-out", out, "-size", "8192", "-json"}, ExitUsage},
+		{"small-repeat", []string{"gen", "tex", "acousticfoam", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "acousticfoam", "-out", out, "-repeat", "64", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "acousticfoam", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "acousticfoam", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -291,7 +291,7 @@ func TestTexAcousticFoamCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texacousticfoam" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

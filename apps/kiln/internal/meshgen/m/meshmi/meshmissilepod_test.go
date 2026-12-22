@@ -292,7 +292,7 @@ func TestMeshMissilePodCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshmissilepod",
+		"gen", "mesh", "missilepod",
 		"-style", "vls",
 		"-width", "2.6",
 		"-depth", "2.8",
@@ -313,7 +313,7 @@ func TestMeshMissilePodCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshmissilepod" || doc.Output != outJSON ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outJSON ||
 		doc.Style != "vls" || doc.Rows != 3 || doc.Cols != 4 || doc.Tubes != 12 ||
 		doc.Material != "scifi" || !doc.Lit || !doc.HasEmissive ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 || len(doc.Materials) != 8 {
@@ -328,7 +328,7 @@ func TestMeshMissilePodCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshmissilepod",
+		"gen", "mesh", "missilepod",
 		"-style", "rocket",
 		"-material", "gunmetal",
 		"-out", outPlain,
@@ -345,19 +345,19 @@ func TestMeshMissilePodCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshmissilepod"},
-		{"meshmissilepod", "extra.glb", "-out", outPath},
-		{"meshmissilepod", "-style", "torpedo", "-out", outPath},
-		{"meshmissilepod", "-width", "0", "-out", outPath},
-		{"meshmissilepod", "-depth", "-1.5", "-out", outPath},
-		{"meshmissilepod", "-height", "0", "-out", outPath},
-		{"meshmissilepod", "-elev", "-5", "-out", outPath},
-		{"meshmissilepod", "-elev", "90", "-out", outPath},
-		{"meshmissilepod", "-rows", "0", "-out", outPath},
-		{"meshmissilepod", "-rows", "7", "-out", outPath},
-		{"meshmissilepod", "-cols", "0", "-out", outPath},
-		{"meshmissilepod", "-cols", "7", "-out", outPath},
-		{"meshmissilepod", "-material", "chrome", "-out", outPath},
+		{"gen", "mesh", "missilepod"},
+		{"gen", "mesh", "missilepod", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "missilepod", "-style", "torpedo", "-out", outPath},
+		{"gen", "mesh", "missilepod", "-width", "0", "-out", outPath},
+		{"gen", "mesh", "missilepod", "-depth", "-1.5", "-out", outPath},
+		{"gen", "mesh", "missilepod", "-height", "0", "-out", outPath},
+		{"gen", "mesh", "missilepod", "-elev", "-5", "-out", outPath},
+		{"gen", "mesh", "missilepod", "-elev", "90", "-out", outPath},
+		{"gen", "mesh", "missilepod", "-rows", "0", "-out", outPath},
+		{"gen", "mesh", "missilepod", "-rows", "7", "-out", outPath},
+		{"gen", "mesh", "missilepod", "-cols", "0", "-out", outPath},
+		{"gen", "mesh", "missilepod", "-cols", "7", "-out", outPath},
+		{"gen", "mesh", "missilepod", "-material", "chrome", "-out", outPath},
 	}
 
 	for _, args := range cases {

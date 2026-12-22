@@ -15,7 +15,7 @@ func TestTexLensFlareCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texlensflare",
+		"gen", "tex", "lensflare",
 		"-out", outPath,
 		"-size", "96",
 		"-preset", "sun",
@@ -33,7 +33,7 @@ func TestTexLensFlareCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texlensflare" || doc.Preset != "sun" || doc.Size != 96 || doc.Rays != 10 || doc.Blades != 6 {
+	if !doc.OK || doc.Command != "gen" || doc.Preset != "sun" || doc.Size != 96 || doc.Rays != 10 || doc.Blades != 6 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
 	if doc.Output != outPath {
@@ -57,7 +57,7 @@ func TestTexLensFlareCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texlensflare",
+		"gen", "tex", "lensflare",
 		"-out", bokehOut,
 		"-size", "64",
 		"-preset", "bokeh",
@@ -80,21 +80,21 @@ func TestTexLensFlareCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texlensflare"},
-		{"texlensflare", "extra-arg", "-out", outPath},
-		{"texlensflare", "-size", "16", "-out", outPath},
-		{"texlensflare", "-size", "4096", "-out", outPath},
-		{"texlensflare", "-preset", "unknown", "-out", outPath},
-		{"texlensflare", "-rays", "1", "-out", outPath},
-		{"texlensflare", "-rays", "64", "-out", outPath},
-		{"texlensflare", "-blades", "2", "-out", outPath},
-		{"texlensflare", "-blades", "16", "-out", outPath},
-		{"texlensflare", "-intensity", "0", "-out", outPath},
-		{"texlensflare", "-intensity", "-1", "-out", outPath},
-		{"texlensflare", "-chromatic", "-0.1", "-out", outPath},
-		{"texlensflare", "-chromatic", "1.5", "-out", outPath},
-		{"texlensflare", "-color", "badhex", "-out", outPath},
-		{"texlensflare", "-color", "#12345", "-out", outPath},
+		{"gen", "tex", "lensflare"},
+		{"gen", "tex", "lensflare", "extra-arg", "-out", outPath},
+		{"gen", "tex", "lensflare", "-size", "16", "-out", outPath},
+		{"gen", "tex", "lensflare", "-size", "4096", "-out", outPath},
+		{"gen", "tex", "lensflare", "-preset", "unknown", "-out", outPath},
+		{"gen", "tex", "lensflare", "-rays", "1", "-out", outPath},
+		{"gen", "tex", "lensflare", "-rays", "64", "-out", outPath},
+		{"gen", "tex", "lensflare", "-blades", "2", "-out", outPath},
+		{"gen", "tex", "lensflare", "-blades", "16", "-out", outPath},
+		{"gen", "tex", "lensflare", "-intensity", "0", "-out", outPath},
+		{"gen", "tex", "lensflare", "-intensity", "-1", "-out", outPath},
+		{"gen", "tex", "lensflare", "-chromatic", "-0.1", "-out", outPath},
+		{"gen", "tex", "lensflare", "-chromatic", "1.5", "-out", outPath},
+		{"gen", "tex", "lensflare", "-color", "badhex", "-out", outPath},
+		{"gen", "tex", "lensflare", "-color", "#12345", "-out", outPath},
 	}
 
 	for _, args := range cases {

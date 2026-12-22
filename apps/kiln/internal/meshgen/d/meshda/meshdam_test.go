@@ -18,7 +18,7 @@ func TestMeshDamCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshdam",
+		"gen", "mesh", "dam",
 		"-preset", "arch",
 		"-width", "54",
 		"-height", "24",
@@ -42,7 +42,7 @@ func TestMeshDamCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshdam" || doc.Output != outArch ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outArch ||
 		doc.Preset != "arch" || doc.Spillways != 4 || doc.Segments != 24 ||
 		doc.Submeshes != 4 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -68,7 +68,7 @@ func TestMeshDamCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshdam",
+		"gen", "mesh", "dam",
 		"-preset", "scifi",
 		"-spillways", "3",
 		"-o", outSciFi,
@@ -85,20 +85,20 @@ func TestMeshDamCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshdam"},
-		{"meshdam", "extra.glb", "-o", outPath},
-		{"meshdam", "-preset", "unknown", "-o", outPath},
-		{"meshdam", "-width", "0", "-o", outPath},
-		{"meshdam", "-height", "-1", "-o", outPath},
-		{"meshdam", "-thickness", "0", "-o", outPath},
-		{"meshdam", "-curvature", "-0.1", "-o", outPath},
-		{"meshdam", "-curvature", "1.5", "-o", outPath},
-		{"meshdam", "-spillways", "0", "-o", outPath},
-		{"meshdam", "-spillways", "13", "-o", outPath},
-		{"meshdam", "-water-level", "0.05", "-o", outPath},
-		{"meshdam", "-water-level", "0.99", "-o", outPath},
-		{"meshdam", "-segments", "7", "-o", outPath},
-		{"meshdam", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "dam"},
+		{"gen", "mesh", "dam", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "dam", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "dam", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "dam", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "dam", "-thickness", "0", "-o", outPath},
+		{"gen", "mesh", "dam", "-curvature", "-0.1", "-o", outPath},
+		{"gen", "mesh", "dam", "-curvature", "1.5", "-o", outPath},
+		{"gen", "mesh", "dam", "-spillways", "0", "-o", outPath},
+		{"gen", "mesh", "dam", "-spillways", "13", "-o", outPath},
+		{"gen", "mesh", "dam", "-water-level", "0.05", "-o", outPath},
+		{"gen", "mesh", "dam", "-water-level", "0.99", "-o", outPath},
+		{"gen", "mesh", "dam", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "dam", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -109,7 +109,7 @@ func TestMeshDamCLIUsageErrors(t *testing.T) {
 	}
 
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshdam", "-concrete-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "dam", "-concrete-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad concrete-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

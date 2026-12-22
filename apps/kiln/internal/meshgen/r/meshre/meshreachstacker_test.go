@@ -68,7 +68,7 @@ func TestMeshReachStackerStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshreachstacker",
+				"gen", "mesh", "reachstacker",
 				"-style", tc.name,
 				"-json",
 				"-o", outPath,
@@ -81,7 +81,7 @@ func TestMeshReachStackerStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshreachstacker" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || math.Abs(doc.Elev-mrstkDefaultElev) > 1e-6 || !doc.Lit ||
 				doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < tc.minMaterials {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
@@ -131,7 +131,7 @@ func TestMeshReachStackerFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshreachstacker",
+			"gen", "mesh", "reachstacker",
 			"-style", "timber",
 			"-width", "4.5",
 			"-depth", "12.0",
@@ -225,14 +225,14 @@ func TestMeshReachStackerInvalidFlags(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"meshreachstacker"}},
-		{"positional_arg", []string{"meshreachstacker", "-o", out, "extra"}},
-		{"bad_style", []string{"meshreachstacker", "-o", out, "-style", "crane"}},
-		{"bad_width", []string{"meshreachstacker", "-o", out, "-width", "0"}},
-		{"bad_depth", []string{"meshreachstacker", "-o", out, "-depth", "-1"}},
-		{"bad_height", []string{"meshreachstacker", "-o", out, "-height", "0"}},
-		{"elev_low", []string{"meshreachstacker", "-o", out, "-elev", "4"}},
-		{"elev_high", []string{"meshreachstacker", "-o", out, "-elev", "65"}},
+		{"missing_out", []string{"gen", "mesh", "reachstacker"}},
+		{"positional_arg", []string{"gen", "mesh", "reachstacker", "-o", out, "extra"}},
+		{"bad_style", []string{"gen", "mesh", "reachstacker", "-o", out, "-style", "crane"}},
+		{"bad_width", []string{"gen", "mesh", "reachstacker", "-o", out, "-width", "0"}},
+		{"bad_depth", []string{"gen", "mesh", "reachstacker", "-o", out, "-depth", "-1"}},
+		{"bad_height", []string{"gen", "mesh", "reachstacker", "-o", out, "-height", "0"}},
+		{"elev_low", []string{"gen", "mesh", "reachstacker", "-o", out, "-elev", "4"}},
+		{"elev_high", []string{"gen", "mesh", "reachstacker", "-o", out, "-elev", "65"}},
 	}
 
 	for _, tc := range cases {

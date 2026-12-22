@@ -22,7 +22,7 @@ func TestTexKnitCLIJSONAndCompanionMaps(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texknit",
+		"gen", "tex", "knit",
 		"-o", outPrimary,
 		"-out-height", outHeight,
 		"-out-roughness", outRough,
@@ -70,7 +70,7 @@ func TestTexKnitCLIJSONAndCompanionMaps(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v (raw=%s)", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texknit" || doc.Version != clikit.JSONVersion {
+	if !doc.OK || doc.Command != "gen" || doc.Version != clikit.JSONVersion {
 		t.Fatalf("unexpected envelope: %+v", doc)
 	}
 	if doc.Output != outPrimary || doc.OutHeight != outHeight || doc.OutRoughness != outRough || doc.OutMask != outMask {
@@ -105,7 +105,7 @@ func TestTexKnitCLITextAndAllStyles(t *testing.T) {
 		out := filepath.Join(dir, style+".png")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"texknit",
+			"gen", "tex", "knit",
 			"-o", out,
 			"-width", "32",
 			"-height", "32",
@@ -129,17 +129,17 @@ func TestTexKnitCLIValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -o", []string{"texknit"}},
-		{"positional arg", []string{"texknit", "-o", out, "extra"}},
-		{"bad style", []string{"texknit", "-o", out, "-style", "velvet"}},
-		{"bad mode", []string{"texknit", "-o", out, "-mode", "ao"}},
-		{"width zero", []string{"texknit", "-o", out, "-width", "0"}},
-		{"height negative", []string{"texknit", "-o", out, "-height", "-16"}},
-		{"rows out of range", []string{"texknit", "-o", out, "-rows", "1"}},
-		{"cols out of range", []string{"texknit", "-o", out, "-cols", "999"}},
-		{"fuzz out of range", []string{"texknit", "-o", out, "-fuzz", "1.5"}},
-		{"bad color1", []string{"texknit", "-o", out, "-color1", "xyz"}},
-		{"bad color2", []string{"texknit", "-o", out, "-color2", "#12"}},
+		{"missing -o", []string{"gen", "tex", "knit"}},
+		{"positional arg", []string{"gen", "tex", "knit", "-o", out, "extra"}},
+		{"bad style", []string{"gen", "tex", "knit", "-o", out, "-style", "velvet"}},
+		{"bad mode", []string{"gen", "tex", "knit", "-o", out, "-mode", "ao"}},
+		{"width zero", []string{"gen", "tex", "knit", "-o", out, "-width", "0"}},
+		{"height negative", []string{"gen", "tex", "knit", "-o", out, "-height", "-16"}},
+		{"rows out of range", []string{"gen", "tex", "knit", "-o", out, "-rows", "1"}},
+		{"cols out of range", []string{"gen", "tex", "knit", "-o", out, "-cols", "999"}},
+		{"fuzz out of range", []string{"gen", "tex", "knit", "-o", out, "-fuzz", "1.5"}},
+		{"bad color1", []string{"gen", "tex", "knit", "-o", out, "-color1", "xyz"}},
+		{"bad color2", []string{"gen", "tex", "knit", "-o", out, "-color2", "#12"}},
 	}
 
 	for _, tc := range cases {
@@ -157,7 +157,7 @@ func TestTexKnitCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &env); err != nil {
 				t.Fatalf("unmarshal error json: %v (raw=%s)", err, stdout.String())
 			}
-			if env.OK || env.Command != "texknit" || env.Error == "" {
+			if env.OK || env.Command != "gen" || env.Error == "" {
 				t.Fatalf("unexpected error envelope: %+v", env)
 			}
 		})

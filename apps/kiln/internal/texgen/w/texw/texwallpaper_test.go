@@ -18,7 +18,7 @@ func TestTexWallpaperCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texwallpaper",
+		"gen", "tex", "wallpaper",
 		"-width", "96",
 		"-height", "64",
 		"-pattern", "artdeco",
@@ -41,7 +41,7 @@ func TestTexWallpaperCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texwallpaper" || doc.Pattern != "artdeco" || doc.Mode != "albedo" ||
+	if !doc.OK || doc.Command != "gen" || doc.Pattern != "artdeco" || doc.Mode != "albedo" ||
 		doc.Width != 96 || doc.Height != 64 || doc.Scale != 3 || doc.Seed != 23 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -73,7 +73,7 @@ func TestTexWallpaperCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texwallpaper",
+		"gen", "tex", "wallpaper",
 		"-width", "64",
 		"-height", "64",
 		"-pattern", "trellis",
@@ -92,18 +92,18 @@ func TestTexWallpaperCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texwallpaper"},
-		{"texwallpaper", "extra-arg", "-o", outPath},
-		{"texwallpaper", "-pattern", "unknown", "-o", outPath},
-		{"texwallpaper", "-mode", "unknown", "-o", outPath},
-		{"texwallpaper", "-width", "0", "-o", outPath},
-		{"texwallpaper", "-width", "8192", "-o", outPath},
-		{"texwallpaper", "-height", "0", "-o", outPath},
-		{"texwallpaper", "-height", "8192", "-o", outPath},
-		{"texwallpaper", "-scale", "0", "-o", outPath},
-		{"texwallpaper", "-scale", "64", "-o", outPath},
-		{"texwallpaper", "-age", "-0.1", "-o", outPath},
-		{"texwallpaper", "-age", "1.5", "-o", outPath},
+		{"gen", "tex", "wallpaper"},
+		{"gen", "tex", "wallpaper", "extra-arg", "-o", outPath},
+		{"gen", "tex", "wallpaper", "-pattern", "unknown", "-o", outPath},
+		{"gen", "tex", "wallpaper", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "wallpaper", "-width", "0", "-o", outPath},
+		{"gen", "tex", "wallpaper", "-width", "8192", "-o", outPath},
+		{"gen", "tex", "wallpaper", "-height", "0", "-o", outPath},
+		{"gen", "tex", "wallpaper", "-height", "8192", "-o", outPath},
+		{"gen", "tex", "wallpaper", "-scale", "0", "-o", outPath},
+		{"gen", "tex", "wallpaper", "-scale", "64", "-o", outPath},
+		{"gen", "tex", "wallpaper", "-age", "-0.1", "-o", outPath},
+		{"gen", "tex", "wallpaper", "-age", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

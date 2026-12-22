@@ -197,7 +197,7 @@ func TestMeshTramCarCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshtramcar",
+		"gen", "mesh", "tramcar",
 		"-style", "modern",
 		"-width", "2.45",
 		"-depth", "13.5",
@@ -215,7 +215,7 @@ func TestMeshTramCarCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshtramcar" || doc.Output != outPath ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 		doc.Style != "modern" || !doc.Open || !doc.Lit || !doc.HasEmissive ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 8 || doc.Bytes <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -241,7 +241,7 @@ func TestMeshTramCarCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshtramcar",
+		"gen", "mesh", "tramcar",
 		"-style", "doubledeck",
 		"-lit=false",
 		"-o", outDD,
@@ -258,15 +258,15 @@ func TestMeshTramCarCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshtramcar"},
-		{"meshtramcar", "extra.glb", "-o", outPath},
-		{"meshtramcar", "-o", filepath.Join(dir, "bad.obj")},
-		{"meshtramcar", "-style", "subway", "-o", outPath},
-		{"meshtramcar", "-width", "0", "-o", outPath},
-		{"meshtramcar", "-width", "-2", "-o", outPath},
-		{"meshtramcar", "-depth", "0", "-o", outPath},
-		{"meshtramcar", "-height", "-1", "-o", outPath},
-		{"meshtramcar", "-width", "500", "-o", outPath},
+		{"gen", "mesh", "tramcar"},
+		{"gen", "mesh", "tramcar", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "tramcar", "-o", filepath.Join(dir, "bad.obj")},
+		{"gen", "mesh", "tramcar", "-style", "subway", "-o", outPath},
+		{"gen", "mesh", "tramcar", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "tramcar", "-width", "-2", "-o", outPath},
+		{"gen", "mesh", "tramcar", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "tramcar", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "tramcar", "-width", "500", "-o", outPath},
 	}
 
 	for _, args := range cases {

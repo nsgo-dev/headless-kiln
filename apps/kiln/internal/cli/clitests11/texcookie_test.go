@@ -26,7 +26,7 @@ func TestTexCookieCLI(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "window.png")
 	var stdout, stderr bytes.Buffer
-	if code := cliassetgraph.Run([]string{"texcookie", "-preset", "window", "-size", "48", "-count", "3", "-rows", "2", "-out", out, "-json"}, nil, &stdout, &stderr); code != clicore.ExitOK {
+	if code := cliassetgraph.Run([]string{"gen", "tex", "cookie", "-preset", "window", "-size", "48", "-count", "3", "-rows", "2", "-out", out, "-json"}, nil, &stdout, &stderr); code != clicore.ExitOK {
 		t.Fatalf("exit %d: %s %s", code, stderr.String(), stdout.String())
 	}
 	var doc clitintmask.TexcookieResult
@@ -42,7 +42,7 @@ func TestTexCookieCLI(t *testing.T) {
 
 	stdout.Reset()
 	faces := filepath.Join(dir, "faces")
-	if code := cliassetgraph.Run([]string{"texcookie", "-preset", "foliage", "-kind", "point", "-size", "16", "-layout", "faces", "-out-dir", faces, "-prefix", "leaf", "-json"}, nil, &stdout, &stderr); code != clicore.ExitOK {
+	if code := cliassetgraph.Run([]string{"gen", "tex", "cookie", "-preset", "foliage", "-kind", "point", "-size", "16", "-layout", "faces", "-out-dir", faces, "-prefix", "leaf", "-json"}, nil, &stdout, &stderr); code != clicore.ExitOK {
 		t.Fatalf("faces exit %d: %s", code, stdout.String())
 	}
 	if _, err := os.Stat(filepath.Join(faces, "leaf_nz.png")); err != nil {
@@ -50,11 +50,11 @@ func TestTexCookieCLI(t *testing.T) {
 	}
 
 	for _, bad := range [][]string{
-		{"texcookie", "-out", out, "-kind", "area"},
-		{"texcookie", "-out", out, "-softness", "3"},
-		{"texcookie", "-kind", "point", "-layout", "faces", "-out", out},
-		{"texcookie", "-kind", "point", "-layout", "sphere", "-out", out},
-		{"texcookie"},
+		{"gen", "tex", "cookie", "-out", out, "-kind", "area"},
+		{"gen", "tex", "cookie", "-out", out, "-softness", "3"},
+		{"gen", "tex", "cookie", "-kind", "point", "-layout", "faces", "-out", out},
+		{"gen", "tex", "cookie", "-kind", "point", "-layout", "sphere", "-out", out},
+		{"gen", "tex", "cookie"},
 	} {
 		stdout.Reset()
 		if code := cliassetgraph.Run(bad, nil, &stdout, &stderr); code != clicore.ExitUsage {
@@ -266,7 +266,7 @@ func TestTexCookieSceneProjector(t *testing.T) {
 		t.Fatal(err)
 	}
 	cookie := filepath.Join(dir, "cookies", "window.png")
-	code, stdout, stderr := clitest1.RunCapture(t, "texcookie", "-preset", "window", "-size", "32", "-out", cookie, "-scene", scene, "-light", "downlight", "-json")
+	code, stdout, stderr := clitest1.RunCapture(t, "gen", "tex", "cookie", "-preset", "window", "-size", "32", "-out", cookie, "-scene", scene, "-light", "downlight", "-json")
 	if code != clicore.ExitOK {
 		t.Fatalf("texcookie exit %d: %s %s", code, stderr, stdout)
 	}
@@ -304,7 +304,7 @@ func TestTexCookieSceneProjector(t *testing.T) {
 		{[]string{"-out", cookie, "-scene", scene, "-light", "missing"}, clicore.ExitFailed, `no object "missing"`},
 		{[]string{"-out", filepath.Join(t.TempDir(), "outside.png"), "-scene", scene, "-light", "downlight"}, clicore.ExitFailed, "asset root"},
 	} {
-		args := append([]string{"texcookie", "-size", "16"}, tc.args...)
+		args := append([]string{"gen", "tex", "cookie", "-size", "16"}, tc.args...)
 		code, stdout, stderr := clitest1.RunCapture(t, args...)
 		if code != tc.code || !strings.Contains(stdout+stderr, tc.msg) {
 			t.Errorf("%v: exit %d (want %d), output %q lacks %q", tc.args, code, tc.code, stdout+stderr, tc.msg)
@@ -324,8 +324,8 @@ func TestTexCookieSceneProjector(t *testing.T) {
 		args []string
 		file string
 	}{
-		{[]string{"texcookie", "-size", "16", "-out", filepath.Join(dir, "cookies", "refused.png"), "-scene", scene, "-light", "missing"}, filepath.Join(dir, "cookies", "refused.png")},
-		{[]string{"texcookie", "-size", "16", "-out", filepath.Join(outside, "window.png"), "-scene", scene, "-light", "downlight"}, filepath.Join(outside, "window.png")},
+		{[]string{"gen", "tex", "cookie", "-size", "16", "-out", filepath.Join(dir, "cookies", "refused.png"), "-scene", scene, "-light", "missing"}, filepath.Join(dir, "cookies", "refused.png")},
+		{[]string{"gen", "tex", "cookie", "-size", "16", "-out", filepath.Join(outside, "window.png"), "-scene", scene, "-light", "downlight"}, filepath.Join(outside, "window.png")},
 		{[]string{"texies", ies, "-out-dir", filepath.Join(dir, "refused"), "-outputs", "spot", "-scene", scene, "-light", "lamp"}, lightcookie.IESFile(filepath.Join(dir, "refused"), "batwing", lightcookie.OutSpot)},
 		{[]string{"texies", ies, "-out-dir", outside, "-outputs", "spot", "-scene", scene, "-light", "downlight"}, lightcookie.IESFile(outside, "batwing", lightcookie.OutSpot)},
 	} {

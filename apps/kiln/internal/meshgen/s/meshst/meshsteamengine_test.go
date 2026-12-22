@@ -29,7 +29,7 @@ func TestMeshSteamEngineAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshsteamengine",
+				"gen", "mesh", "steamengine",
 				"-o", outPath,
 				"-style", tc.name,
 				"-flywheel-angle", "45",
@@ -44,7 +44,7 @@ func TestMeshSteamEngineAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshsteamengine" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != tc.name {
@@ -84,7 +84,7 @@ func TestMeshSteamEngineDimensionsAndFlags(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshsteamengine",
+		"gen", "mesh", "steamengine",
 		"-o", outCustom,
 		"-style", "dynamo",
 		"-width", "4.0",
@@ -118,7 +118,7 @@ func TestMeshSteamEngineDimensionsAndFlags(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"meshsteamengine",
+		"gen", "mesh", "steamengine",
 		"-o", outPlain,
 		"-style", "traction",
 		"-flywheel-angle", "30",
@@ -222,13 +222,13 @@ func TestMeshSteamEngineUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshsteamengine"},
-		{"meshsteamengine", "extra.glb", "-o", outPath},
-		{"meshsteamengine", "-style", "unknown", "-o", outPath},
-		{"meshsteamengine", "-width", "-1", "-o", outPath},
-		{"meshsteamengine", "-depth", "-0.5", "-o", outPath},
-		{"meshsteamengine", "-height", "-2", "-o", outPath},
-		{"meshsteamengine", "-flywheel-angle", "NaN", "-o", outPath},
+		{"gen", "mesh", "steamengine"},
+		{"gen", "mesh", "steamengine", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "steamengine", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "steamengine", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "steamengine", "-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "steamengine", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "steamengine", "-flywheel-angle", "NaN", "-o", outPath},
 	}
 
 	for _, args := range cases {

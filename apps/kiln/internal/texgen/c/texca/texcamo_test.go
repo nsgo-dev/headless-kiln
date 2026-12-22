@@ -16,7 +16,7 @@ func TestTexCamoCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texcamo",
+		"gen", "tex", "camo",
 		"-width", "128",
 		"-height", "96",
 		"-pattern", "hex",
@@ -35,7 +35,7 @@ func TestTexCamoCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texcamo" || doc.Pattern != "hex" || doc.Palette != "cyber" ||
+	if !doc.OK || doc.Command != "gen" || doc.Pattern != "hex" || doc.Palette != "cyber" ||
 		doc.Width != 128 || doc.Height != 96 || doc.Scale != 4 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -59,7 +59,7 @@ func TestTexCamoCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texcamo",
+		"gen", "tex", "camo",
 		"-width", "64",
 		"-height", "64",
 		"-pattern", "woodland",
@@ -85,19 +85,19 @@ func TestTexCamoCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	usageCases := [][]string{
-		{"texcamo"},
-		{"texcamo", "extra-arg", "-o", outPath},
-		{"texcamo", "-pattern", "unknown", "-o", outPath},
-		{"texcamo", "-palette", "unknown", "-o", outPath},
-		{"texcamo", "-width", "8", "-o", outPath},
-		{"texcamo", "-width", "5000", "-o", outPath},
-		{"texcamo", "-height", "4", "-o", outPath},
-		{"texcamo", "-scale", "0", "-o", outPath},
-		{"texcamo", "-scale", "64", "-o", outPath},
-		{"texcamo", "-sharpness", "-0.1", "-o", outPath},
-		{"texcamo", "-sharpness", "1.5", "-o", outPath},
-		{"texcamo", "-grain", "-0.1", "-o", outPath},
-		{"texcamo", "-grain", "0.8", "-o", outPath},
+		{"gen", "tex", "camo"},
+		{"gen", "tex", "camo", "extra-arg", "-o", outPath},
+		{"gen", "tex", "camo", "-pattern", "unknown", "-o", outPath},
+		{"gen", "tex", "camo", "-palette", "unknown", "-o", outPath},
+		{"gen", "tex", "camo", "-width", "8", "-o", outPath},
+		{"gen", "tex", "camo", "-width", "5000", "-o", outPath},
+		{"gen", "tex", "camo", "-height", "4", "-o", outPath},
+		{"gen", "tex", "camo", "-scale", "0", "-o", outPath},
+		{"gen", "tex", "camo", "-scale", "64", "-o", outPath},
+		{"gen", "tex", "camo", "-sharpness", "-0.1", "-o", outPath},
+		{"gen", "tex", "camo", "-sharpness", "1.5", "-o", outPath},
+		{"gen", "tex", "camo", "-grain", "-0.1", "-o", outPath},
+		{"gen", "tex", "camo", "-grain", "0.8", "-o", outPath},
 	}
 
 	for _, args := range usageCases {
@@ -109,14 +109,14 @@ func TestTexCamoCLIUsageErrors(t *testing.T) {
 
 	// Usage error with -json produces one valid JSON failure envelope on stdout.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texcamo", "-pattern", "bad", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
+	if code := Run([]string{"gen", "tex", "camo", "-pattern", "bad", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("invalid pattern exit %d, want ExitUsage (%d); stderr=%s", code, ExitUsage, stderr.String())
 	}
 	var failDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {
 		t.Fatalf("unmarshal failure json: %v\n%s", err, stdout.String())
 	}
-	if failDoc.OK || failDoc.Command != "texcamo" || failDoc.Error == "" {
+	if failDoc.OK || failDoc.Command != "gen" || failDoc.Error == "" {
 		t.Fatalf("unexpected failure json: %+v", failDoc)
 	}
 }

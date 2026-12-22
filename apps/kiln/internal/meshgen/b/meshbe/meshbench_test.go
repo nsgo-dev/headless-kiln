@@ -19,7 +19,7 @@ func TestMeshBenchCLIOperations(t *testing.T) {
 	outPark := filepath.Join(dir, "park_bench.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshbench",
+		"gen", "mesh", "bench",
 		"-style", "park",
 		"-length", "2.0",
 		"-seat-height", "0.46",
@@ -37,7 +37,7 @@ func TestMeshBenchCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshbench" || doc.Output != outPark ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outPark ||
 		doc.Style != "park" || !doc.Backrest || !doc.Armrests ||
 		doc.Slats != 5 || doc.Seed != 11 || doc.Vertices == 0 || doc.Triangles == 0 ||
 		len(doc.Materials) != 2 {
@@ -65,7 +65,7 @@ func TestMeshBenchCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshbench",
+			"gen", "mesh", "bench",
 			"-style", st,
 			"-json",
 			"-o", outFile,
@@ -93,7 +93,7 @@ func TestMeshBenchCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshbench",
+		"gen", "mesh", "bench",
 		"-style", "park",
 		"-backrest=false",
 		"-armrests=false",
@@ -113,15 +113,15 @@ func TestMeshBenchCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshbench"},
-		{"meshbench", "extra.glb", "-o", outPath},
-		{"meshbench", "-style", "sofa", "-o", outPath},
-		{"meshbench", "-length", "0.1", "-o", outPath},
-		{"meshbench", "-length", "10.0", "-o", outPath},
-		{"meshbench", "-seat-height", "0.1", "-o", outPath},
-		{"meshbench", "-seat-height", "1.2", "-o", outPath},
-		{"meshbench", "-slats", "0", "-o", outPath},
-		{"meshbench", "-slats", "15", "-o", outPath},
+		{"gen", "mesh", "bench"},
+		{"gen", "mesh", "bench", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "bench", "-style", "sofa", "-o", outPath},
+		{"gen", "mesh", "bench", "-length", "0.1", "-o", outPath},
+		{"gen", "mesh", "bench", "-length", "10.0", "-o", outPath},
+		{"gen", "mesh", "bench", "-seat-height", "0.1", "-o", outPath},
+		{"gen", "mesh", "bench", "-seat-height", "1.2", "-o", outPath},
+		{"gen", "mesh", "bench", "-slats", "0", "-o", outPath},
+		{"gen", "mesh", "bench", "-slats", "15", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -134,7 +134,7 @@ func TestMeshBenchCLIUsageErrors(t *testing.T) {
 	// Invalid hex colors fail in author layer (ExitFailed).
 	for _, flagName := range []string{"-wood-color", "-frame-color"} {
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{"meshbench", flagName, "not-hex", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+		if code := Run([]string{"gen", "mesh", "bench", flagName, "not-hex", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 			t.Fatalf("%s bad hex: got exit %d, want ExitFailed (%d); stderr=%s", flagName, code, ExitFailed, stderr.String())
 		}
 	}

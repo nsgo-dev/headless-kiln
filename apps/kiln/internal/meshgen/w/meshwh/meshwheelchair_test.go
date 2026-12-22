@@ -181,7 +181,7 @@ func TestMeshWheelchairCLIOperations(t *testing.T) {
 	// JSON execution
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshwheelchair",
+		"gen", "mesh", "wheelchair",
 		"-preset", "electric",
 		"-scale", "1.1",
 		"-spokes", "16",
@@ -198,7 +198,7 @@ func TestMeshWheelchairCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshwheelchair" || doc.Output != outJSON ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outJSON ||
 		doc.Preset != "electric" || doc.Finish != "black" || doc.Spokes != 16 ||
 		!doc.Footrests || doc.Submeshes < 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected json result: %+v", doc)
@@ -224,7 +224,7 @@ func TestMeshWheelchairCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshwheelchair",
+		"gen", "mesh", "wheelchair",
 		"-preset", "scifi",
 		"-footrests=false",
 		"-out", outPlain,
@@ -244,14 +244,14 @@ func TestMeshWheelchairCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshwheelchair"},
-		{"meshwheelchair", "extra.glb", "-out", outPath},
-		{"meshwheelchair", "-preset", "unknown", "-out", outPath},
-		{"meshwheelchair", "-scale", "0", "-out", outPath},
-		{"meshwheelchair", "-scale", "-1.5", "-out", outPath},
-		{"meshwheelchair", "-spokes", "7", "-out", outPath},
-		{"meshwheelchair", "-spokes", "21", "-out", outPath},
-		{"meshwheelchair", "-finish", "gold", "-out", outPath},
+		{"gen", "mesh", "wheelchair"},
+		{"gen", "mesh", "wheelchair", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "wheelchair", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "wheelchair", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "wheelchair", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "wheelchair", "-spokes", "7", "-out", outPath},
+		{"gen", "mesh", "wheelchair", "-spokes", "21", "-out", outPath},
+		{"gen", "mesh", "wheelchair", "-finish", "gold", "-out", outPath},
 	}
 
 	for _, args := range cases {

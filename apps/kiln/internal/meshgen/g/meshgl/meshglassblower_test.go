@@ -31,7 +31,7 @@ func TestMeshGlassblowerAllStylesAndGeometryValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshglassblower",
+				"gen", "mesh", "glassblower",
 				"-style", tc.name,
 				"-lit=true",
 				"-pipes", "3",
@@ -47,7 +47,7 @@ func TestMeshGlassblowerAllStylesAndGeometryValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshglassblower" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Lit || doc.Pipes != 3 || doc.Seed != 17 {
 				t.Fatalf("unexpected json report for %s: %+v", tc.name, doc)
 			}
@@ -290,42 +290,42 @@ func TestMeshGlassblowerValidationErrors(t *testing.T) {
 	}{
 		{
 			name: "missing output",
-			args: []string{"meshglassblower"},
+			args: []string{"gen", "mesh", "glassblower"},
 			want: "-o",
 		},
 		{
 			name: "unexpected positional arg",
-			args: []string{"meshglassblower", "-o", outPath, "extra"},
+			args: []string{"gen", "mesh", "glassblower", "-o", outPath, "extra"},
 			want: "positional",
 		},
 		{
 			name: "invalid style",
-			args: []string{"meshglassblower", "-o", outPath, "-style", "neon"},
+			args: []string{"gen", "mesh", "glassblower", "-o", outPath, "-style", "neon"},
 			want: "-style",
 		},
 		{
 			name: "width too small",
-			args: []string{"meshglassblower", "-o", outPath, "-width", "0.1"},
+			args: []string{"gen", "mesh", "glassblower", "-o", outPath, "-width", "0.1"},
 			want: "-width",
 		},
 		{
 			name: "depth negative",
-			args: []string{"meshglassblower", "-o", outPath, "-depth", "-2"},
+			args: []string{"gen", "mesh", "glassblower", "-o", outPath, "-depth", "-2"},
 			want: "-depth",
 		},
 		{
 			name: "height too large",
-			args: []string{"meshglassblower", "-o", outPath, "-height", "25"},
+			args: []string{"gen", "mesh", "glassblower", "-o", outPath, "-height", "25"},
 			want: "-height",
 		},
 		{
 			name: "pipes negative",
-			args: []string{"meshglassblower", "-o", outPath, "-pipes", "-1"},
+			args: []string{"gen", "mesh", "glassblower", "-o", outPath, "-pipes", "-1"},
 			want: "-pipes",
 		},
 		{
 			name: "pipes too many",
-			args: []string{"meshglassblower", "-o", outPath, "-pipes", "12"},
+			args: []string{"gen", "mesh", "glassblower", "-o", outPath, "-pipes", "12"},
 			want: "-pipes",
 		},
 	}

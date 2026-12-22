@@ -29,7 +29,7 @@ func TestMeshSignalsBoxStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshsignalsbox",
+				"gen", "mesh", "signalsbox",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -42,7 +42,7 @@ func TestMeshSignalsBoxStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshsignalsbox" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Lit ||
 				doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < tc.minMaterials {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
@@ -177,7 +177,7 @@ func TestMeshSignalsBoxFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshsignalsbox",
+			"gen", "mesh", "signalsbox",
 			"-style", "victorian",
 			"-width", "6.4",
 			"-depth", "4.2",
@@ -208,7 +208,7 @@ func TestMeshSignalsBoxFlagsAndDeterminism(t *testing.T) {
 	outSeed2 := filepath.Join(dir, "det_seed2.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshsignalsbox",
+		"gen", "mesh", "signalsbox",
 		"-style", "victorian",
 		"-width", "6.4",
 		"-depth", "4.2",
@@ -251,12 +251,12 @@ func TestMeshSignalsBoxErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{name: "missing_o", args: []string{"meshsignalsbox"}},
-		{name: "bad_style", args: []string{"meshsignalsbox", "-o", out, "-style", "futuristic"}},
-		{name: "zero_width", args: []string{"meshsignalsbox", "-o", out, "-width", "0"}},
-		{name: "neg_depth", args: []string{"meshsignalsbox", "-o", out, "-depth", "-2"}},
-		{name: "zero_height", args: []string{"meshsignalsbox", "-o", out, "-height", "0"}},
-		{name: "extra_positional", args: []string{"meshsignalsbox", "-o", out, "extra"}},
+		{name: "missing_o", args: []string{"gen", "mesh", "signalsbox"}},
+		{name: "bad_style", args: []string{"gen", "mesh", "signalsbox", "-o", out, "-style", "futuristic"}},
+		{name: "zero_width", args: []string{"gen", "mesh", "signalsbox", "-o", out, "-width", "0"}},
+		{name: "neg_depth", args: []string{"gen", "mesh", "signalsbox", "-o", out, "-depth", "-2"}},
+		{name: "zero_height", args: []string{"gen", "mesh", "signalsbox", "-o", out, "-height", "0"}},
+		{name: "extra_positional", args: []string{"gen", "mesh", "signalsbox", "-o", out, "extra"}},
 	}
 
 	for _, tc := range cases {

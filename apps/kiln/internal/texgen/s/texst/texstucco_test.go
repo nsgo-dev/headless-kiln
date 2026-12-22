@@ -20,7 +20,7 @@ func TestTexStuccoCLIJSONAndMultiMap(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texstucco",
+		"gen", "tex", "stucco",
 		"-o", outAlbedo,
 		"-out-normal", outNormal,
 		"-out-roughness", outRough,
@@ -68,7 +68,7 @@ func TestTexStuccoCLIJSONAndMultiMap(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texstucco" {
+	if !doc.OK || doc.Command != "gen" {
 		t.Fatalf("unexpected JSON envelope: %+v", doc)
 	}
 	if doc.Width != 64 || doc.Height != 64 || doc.Preset != "tuscan" || doc.Mode != "albedo" || doc.Seed != 77 {
@@ -103,7 +103,7 @@ func TestTexStuccoCLIModesAndTextOutput(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texstucco",
+		"gen", "tex", "stucco",
 		"-o", out,
 		"-width", "32",
 		"-height", "32",
@@ -129,16 +129,16 @@ func TestTexStuccoCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-o", []string{"texstucco", "-json"}, ExitUsage},
-		{"positional-arg", []string{"texstucco", "-o", out, "extra", "-json"}, ExitUsage},
-		{"bad-preset", []string{"texstucco", "-o", out, "-preset", "concrete", "-json"}, ExitUsage},
-		{"bad-mode", []string{"texstucco", "-o", out, "-mode", "metallic", "-json"}, ExitUsage},
-		{"zero-width", []string{"texstucco", "-o", out, "-width", "0", "-json"}, ExitUsage},
-		{"bad-scale", []string{"texstucco", "-o", out, "-scale", "0.1", "-json"}, ExitUsage},
-		{"bad-trowel", []string{"texstucco", "-o", out, "-trowel", "1.5", "-json"}, ExitUsage},
-		{"bad-grit", []string{"texstucco", "-o", out, "-grit", "-0.2", "-json"}, ExitUsage},
-		{"bad-cracks", []string{"texstucco", "-o", out, "-cracks", "2.0", "-json"}, ExitUsage},
-		{"bad-weathering", []string{"texstucco", "-o", out, "-weathering", "1.2", "-json"}, ExitUsage},
+		{"missing-o", []string{"gen", "tex", "stucco", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "stucco", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-preset", []string{"gen", "tex", "stucco", "-o", out, "-preset", "concrete", "-json"}, ExitUsage},
+		{"bad-mode", []string{"gen", "tex", "stucco", "-o", out, "-mode", "metallic", "-json"}, ExitUsage},
+		{"zero-width", []string{"gen", "tex", "stucco", "-o", out, "-width", "0", "-json"}, ExitUsage},
+		{"bad-scale", []string{"gen", "tex", "stucco", "-o", out, "-scale", "0.1", "-json"}, ExitUsage},
+		{"bad-trowel", []string{"gen", "tex", "stucco", "-o", out, "-trowel", "1.5", "-json"}, ExitUsage},
+		{"bad-grit", []string{"gen", "tex", "stucco", "-o", out, "-grit", "-0.2", "-json"}, ExitUsage},
+		{"bad-cracks", []string{"gen", "tex", "stucco", "-o", out, "-cracks", "2.0", "-json"}, ExitUsage},
+		{"bad-weathering", []string{"gen", "tex", "stucco", "-o", out, "-weathering", "1.2", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -156,7 +156,7 @@ func TestTexStuccoCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texstucco" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

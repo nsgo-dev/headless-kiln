@@ -21,7 +21,7 @@ func TestTexTerracottaRoofAllStylesAndCLI(t *testing.T) {
 			outDir := filepath.Join(dir, "roof_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texterracottaroof",
+				"gen", "tex", "terracottaroof",
 				"-out", outDir,
 				"-style", style,
 				"-size", "64",
@@ -38,7 +38,7 @@ func TestTexTerracottaRoofAllStylesAndCLI(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texterracottaroof" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.OutDir != outDir || doc.Size != 64 || doc.Style != style || doc.Repeat != 2 || doc.Seed != 73 {
@@ -107,7 +107,7 @@ func TestTexTerracottaRoofAllStylesAndCLI(t *testing.T) {
 	textDir := filepath.Join(dir, "text_out")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texterracottaroof",
+		"gen", "tex", "terracottaroof",
 		"-out", textDir,
 		"-style", "tuscan",
 		"-size", "32",
@@ -136,7 +136,7 @@ func TestTexTerracottaRoofDeterminismAndSeamless(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"texterracottaroof",
+			"gen", "tex", "terracottaroof",
 			"-out", tc.out,
 			"-style", "tuscan",
 			"-size", "64",
@@ -253,17 +253,17 @@ func TestTexTerracottaRoofCLIValidation(t *testing.T) {
 	outDir := filepath.Join(dir, "out")
 
 	cases := [][]string{
-		{"texterracottaroof"},
-		{"texterracottaroof", "extra", "-out", outDir},
-		{"texterracottaroof", "-out", outDir, "-style", "unknown"},
-		{"texterracottaroof", "-out", outDir, "-size", "8"},
-		{"texterracottaroof", "-out", outDir, "-size", "8192"},
-		{"texterracottaroof", "-out", outDir, "-repeat", "0"},
-		{"texterracottaroof", "-out", outDir, "-repeat", "64"},
-		{"texterracottaroof", "-out", outDir, "-wear", "-0.1"},
-		{"texterracottaroof", "-out", outDir, "-wear", "1.5"},
-		{"texterracottaroof", "-out", outDir, "-tint", "not-hex"},
-		{"texterracottaroof", "-out", outDir, "-tint", "#12345"},
+		{"gen", "tex", "terracottaroof"},
+		{"gen", "tex", "terracottaroof", "extra", "-out", outDir},
+		{"gen", "tex", "terracottaroof", "-out", outDir, "-style", "unknown"},
+		{"gen", "tex", "terracottaroof", "-out", outDir, "-size", "8"},
+		{"gen", "tex", "terracottaroof", "-out", outDir, "-size", "8192"},
+		{"gen", "tex", "terracottaroof", "-out", outDir, "-repeat", "0"},
+		{"gen", "tex", "terracottaroof", "-out", outDir, "-repeat", "64"},
+		{"gen", "tex", "terracottaroof", "-out", outDir, "-wear", "-0.1"},
+		{"gen", "tex", "terracottaroof", "-out", outDir, "-wear", "1.5"},
+		{"gen", "tex", "terracottaroof", "-out", outDir, "-tint", "not-hex"},
+		{"gen", "tex", "terracottaroof", "-out", outDir, "-tint", "#12345"},
 	}
 
 	for _, args := range cases {

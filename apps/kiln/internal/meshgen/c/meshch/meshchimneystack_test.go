@@ -30,7 +30,7 @@ func TestMeshChimneyStackAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, tc.style+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshchimneystack",
+				"gen", "mesh", "chimneystack",
 				"-style", tc.style,
 				"-pots", "3",
 				"-lit=true",
@@ -45,7 +45,7 @@ func TestMeshChimneyStackAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshchimneystack" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.style || doc.Pots != 3 || !doc.Lit ||
 				doc.Submeshes != tc.wantSubmesh || doc.Vertices <= 0 || doc.Triangles <= 0 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.style, doc)
@@ -149,7 +149,7 @@ func TestMeshChimneyStackVariationsAndDeterminism(t *testing.T) {
 	// Determinism: identical flags and seed produce byte-identical GLBs.
 	outA := filepath.Join(dir, "det_a.glb")
 	outB := filepath.Join(dir, "det_b.glb")
-	argsBase := []string{"meshchimneystack", "-style", "victorian", "-pots", "4", "-lit=true", "-seed", "99"}
+	argsBase := []string{"gen", "mesh", "chimneystack", "-style", "victorian", "-pots", "4", "-lit=true", "-seed", "99"}
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		args := append(append([]string{}, argsBase...), "-o", out)
@@ -233,7 +233,7 @@ func TestMeshChimneyStackVariationsAndDeterminism(t *testing.T) {
 	outPlain := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshchimneystack",
+		"gen", "mesh", "chimneystack",
 		"-style", "factory",
 		"-lit=false",
 		"-o", outPlain,
@@ -260,14 +260,14 @@ func TestMeshChimneyStackCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshchimneystack"},
-		{"meshchimneystack", "extra.glb", "-o", outPath},
-		{"meshchimneystack", "-style", "gothic", "-o", outPath},
-		{"meshchimneystack", "-width", "-1", "-o", outPath},
-		{"meshchimneystack", "-depth", "-0.5", "-o", outPath},
-		{"meshchimneystack", "-height", "-2", "-o", outPath},
-		{"meshchimneystack", "-pots", "0", "-o", outPath},
-		{"meshchimneystack", "-pots", "5", "-o", outPath},
+		{"gen", "mesh", "chimneystack"},
+		{"gen", "mesh", "chimneystack", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "chimneystack", "-style", "gothic", "-o", outPath},
+		{"gen", "mesh", "chimneystack", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "chimneystack", "-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "chimneystack", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "chimneystack", "-pots", "0", "-o", outPath},
+		{"gen", "mesh", "chimneystack", "-pots", "5", "-o", outPath},
 	}
 
 	for _, args := range cases {

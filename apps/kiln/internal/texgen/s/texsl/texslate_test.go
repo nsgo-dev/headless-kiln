@@ -18,7 +18,7 @@ func TestTexSlateCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texslate",
+		"gen", "tex", "slate",
 		"-width", "64",
 		"-height", "48",
 		"-style", "basalt",
@@ -41,7 +41,7 @@ func TestTexSlateCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texslate" || doc.Style != "basalt" || doc.Mode != "albedo" ||
+	if !doc.OK || doc.Command != "gen" || doc.Style != "basalt" || doc.Mode != "albedo" ||
 		doc.Width != 64 || doc.Height != 48 || doc.Scale != 6 || doc.Seed != 29 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -74,7 +74,7 @@ func TestTexSlateCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texslate",
+		"gen", "tex", "slate",
 		"-width", "32",
 		"-height", "32",
 		"-style", "obsidian",
@@ -93,18 +93,18 @@ func TestTexSlateCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texslate"},
-		{"texslate", "extra-arg", "-o", outPath},
-		{"texslate", "-style", "unknown", "-o", outPath},
-		{"texslate", "-mode", "normal", "-o", outPath},
-		{"texslate", "-width", "0", "-o", outPath},
-		{"texslate", "-height", "-8", "-o", outPath},
-		{"texslate", "-scale", "0", "-o", outPath},
-		{"texslate", "-scale", "128", "-o", outPath},
-		{"texslate", "-sharpness", "-0.1", "-o", outPath},
-		{"texslate", "-sharpness", "1.5", "-o", outPath},
-		{"texslate", "-color1", "invalid", "-o", outPath},
-		{"texslate", "-color2", "#12345", "-o", outPath},
+		{"gen", "tex", "slate"},
+		{"gen", "tex", "slate", "extra-arg", "-o", outPath},
+		{"gen", "tex", "slate", "-style", "unknown", "-o", outPath},
+		{"gen", "tex", "slate", "-mode", "normal", "-o", outPath},
+		{"gen", "tex", "slate", "-width", "0", "-o", outPath},
+		{"gen", "tex", "slate", "-height", "-8", "-o", outPath},
+		{"gen", "tex", "slate", "-scale", "0", "-o", outPath},
+		{"gen", "tex", "slate", "-scale", "128", "-o", outPath},
+		{"gen", "tex", "slate", "-sharpness", "-0.1", "-o", outPath},
+		{"gen", "tex", "slate", "-sharpness", "1.5", "-o", outPath},
+		{"gen", "tex", "slate", "-color1", "invalid", "-o", outPath},
+		{"gen", "tex", "slate", "-color2", "#12345", "-o", outPath},
 	}
 
 	for _, args := range cases {

@@ -104,7 +104,7 @@ func TestTexWovenRattanCLIJSONAndAllStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "wr_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texwovenrattan",
+				"gen", "tex", "wovenrattan",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -142,7 +142,7 @@ func TestTexWovenRattanCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texwovenrattan" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Size != 64 || doc.Style != style || doc.Repeat != 4 || doc.Tint != "natural" || doc.Seed != 101 {
@@ -321,7 +321,7 @@ func TestTexWovenRattanOutputModesAndTextOutput(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texwovenrattan",
+		"gen", "tex", "wovenrattan",
 		"-out", outDir,
 		"-style", "wicker",
 		"-size", "32",
@@ -346,7 +346,7 @@ func TestTexWovenRattanOutputModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texwovenrattan",
+		"gen", "tex", "wovenrattan",
 		"-out", pngPath,
 		"-style", "tropical",
 		"-size", "32",
@@ -368,16 +368,16 @@ func TestTexWovenRattanCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"texwovenrattan", "-json"}, ExitUsage},
-		{"positional-arg", []string{"texwovenrattan", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"texwovenrattan", "-out", out, "-style", "metal", "-json"}, ExitUsage},
-		{"bad-tint", []string{"texwovenrattan", "-out", out, "-tint", "purple", "-json"}, ExitUsage},
-		{"small-size", []string{"texwovenrattan", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"texwovenrattan", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"zero-repeat", []string{"texwovenrattan", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"texwovenrattan", "-out", out, "-repeat", "32", "-json"}, ExitUsage},
-		{"negative-wear", []string{"texwovenrattan", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"texwovenrattan", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "wovenrattan", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "wovenrattan", "-out", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "wovenrattan", "-out", out, "-style", "metal", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "wovenrattan", "-out", out, "-tint", "purple", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "wovenrattan", "-out", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "wovenrattan", "-out", out, "-size", "8192", "-json"}, ExitUsage},
+		{"zero-repeat", []string{"gen", "tex", "wovenrattan", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "wovenrattan", "-out", out, "-repeat", "32", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "wovenrattan", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "wovenrattan", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -395,7 +395,7 @@ func TestTexWovenRattanCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texwovenrattan" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

@@ -27,7 +27,7 @@ func TestMeshMahjongStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshmahjong",
+				"gen", "mesh", "mahjong",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -40,7 +40,7 @@ func TestMeshMahjongStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshmahjong" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Tiles || doc.Lit ||
 				doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < tc.minMaterials {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
@@ -207,7 +207,7 @@ func TestMeshMahjongDimensionsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshmahjong",
+			"gen", "mesh", "mahjong",
 			"-style", "automatic",
 			"-width", "1.10",
 			"-depth", "1.05",
@@ -236,7 +236,7 @@ func TestMeshMahjongDimensionsAndDeterminism(t *testing.T) {
 	outCustom := filepath.Join(dir, "custom.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshmahjong",
+		"gen", "mesh", "mahjong",
 		"-style", "teahouse",
 		"-width", "1.20",
 		"-depth", "1.10",
@@ -266,12 +266,12 @@ func TestMeshMahjongUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{name: "missing_out", args: []string{"meshmahjong"}},
-		{name: "bad_style", args: []string{"meshmahjong", "-o", outPath, "-style", "neon"}},
-		{name: "zero_width", args: []string{"meshmahjong", "-o", outPath, "-width", "0"}},
-		{name: "neg_depth", args: []string{"meshmahjong", "-o", outPath, "-depth", "-0.5"}},
-		{name: "zero_height", args: []string{"meshmahjong", "-o", outPath, "-height", "0"}},
-		{name: "positional_arg", args: []string{"meshmahjong", "-o", outPath, "extra"}},
+		{name: "missing_out", args: []string{"gen", "mesh", "mahjong"}},
+		{name: "bad_style", args: []string{"gen", "mesh", "mahjong", "-o", outPath, "-style", "neon"}},
+		{name: "zero_width", args: []string{"gen", "mesh", "mahjong", "-o", outPath, "-width", "0"}},
+		{name: "neg_depth", args: []string{"gen", "mesh", "mahjong", "-o", outPath, "-depth", "-0.5"}},
+		{name: "zero_height", args: []string{"gen", "mesh", "mahjong", "-o", outPath, "-height", "0"}},
+		{name: "positional_arg", args: []string{"gen", "mesh", "mahjong", "-o", outPath, "extra"}},
 	}
 
 	for _, tc := range cases {

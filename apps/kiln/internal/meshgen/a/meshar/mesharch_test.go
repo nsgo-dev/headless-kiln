@@ -18,7 +18,7 @@ func TestMeshArchCLIOperations(t *testing.T) {
 	// JSON run with torii style and custom overrides.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"mesharch",
+		"gen", "mesh", "arch",
 		"-style", "torii",
 		"-span", "3.4",
 		"-height", "4.5",
@@ -37,7 +37,7 @@ func TestMeshArchCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "mesharch" || doc.Output != outTorii ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outTorii ||
 		doc.Style != "torii" || doc.Span != 3.4 || doc.Height != 4.5 ||
 		doc.Depth != 0.9 || doc.Segments != 16 || doc.Submeshes != 2 ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 || doc.BoundsMin[1] != 0 {
@@ -61,7 +61,7 @@ func TestMeshArchCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"mesharch",
+		"gen", "mesh", "arch",
 		"-o", outRoman,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("mesharch roman exit %d, stderr=%s", code, stderr.String())
@@ -76,14 +76,14 @@ func TestMeshArchCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"mesharch"},
-		{"mesharch", "extra.glb", "-o", outPath},
-		{"mesharch", "-style", "baroque", "-o", outPath},
-		{"mesharch", "-span", "0", "-o", outPath},
-		{"mesharch", "-height", "-2", "-o", outPath},
-		{"mesharch", "-depth", "0", "-o", outPath},
-		{"mesharch", "-segments", "3", "-o", outPath},
-		{"mesharch", "-segments", "49", "-o", outPath},
+		{"gen", "mesh", "arch"},
+		{"gen", "mesh", "arch", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "arch", "-style", "baroque", "-o", outPath},
+		{"gen", "mesh", "arch", "-span", "0", "-o", outPath},
+		{"gen", "mesh", "arch", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "arch", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "arch", "-segments", "3", "-o", outPath},
+		{"gen", "mesh", "arch", "-segments", "49", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -95,7 +95,7 @@ func TestMeshArchCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"mesharch", "-color", "badhex", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "arch", "-color", "badhex", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

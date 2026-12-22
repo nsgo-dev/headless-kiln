@@ -16,7 +16,7 @@ func TestTexGoldCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texgold",
+		"gen", "tex", "gold",
 		"-width", "128",
 		"-height", "96",
 		"-mode", "filigree",
@@ -34,7 +34,7 @@ func TestTexGoldCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texgold" || doc.Mode != "filigree" || doc.Preset != "eldorado-jade" ||
+	if !doc.OK || doc.Command != "gen" || doc.Mode != "filigree" || doc.Preset != "eldorado-jade" ||
 		doc.Width != 128 || doc.Height != 96 || doc.Scale != 6 || doc.HeightMap {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -58,7 +58,7 @@ func TestTexGoldCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texgold",
+		"gen", "tex", "gold",
 		"-width", "64",
 		"-height", "64",
 		"-mode", "damascus",
@@ -89,17 +89,17 @@ func TestTexGoldCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	usageCases := [][]string{
-		{"texgold"},
-		{"texgold", "extra-arg", "-o", outPath},
-		{"texgold", "-mode", "unknown", "-o", outPath},
-		{"texgold", "-preset", "unknown", "-o", outPath},
-		{"texgold", "-width", "16", "-o", outPath},
-		{"texgold", "-width", "5000", "-o", outPath},
-		{"texgold", "-height", "16", "-o", outPath},
-		{"texgold", "-scale", "1", "-o", outPath},
-		{"texgold", "-scale", "64", "-o", outPath},
-		{"texgold", "-tarnish", "-0.1", "-o", outPath},
-		{"texgold", "-tarnish", "1.5", "-o", outPath},
+		{"gen", "tex", "gold"},
+		{"gen", "tex", "gold", "extra-arg", "-o", outPath},
+		{"gen", "tex", "gold", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "gold", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "gold", "-width", "16", "-o", outPath},
+		{"gen", "tex", "gold", "-width", "5000", "-o", outPath},
+		{"gen", "tex", "gold", "-height", "16", "-o", outPath},
+		{"gen", "tex", "gold", "-scale", "1", "-o", outPath},
+		{"gen", "tex", "gold", "-scale", "64", "-o", outPath},
+		{"gen", "tex", "gold", "-tarnish", "-0.1", "-o", outPath},
+		{"gen", "tex", "gold", "-tarnish", "1.5", "-o", outPath},
 	}
 
 	for _, args := range usageCases {
@@ -111,14 +111,14 @@ func TestTexGoldCLIUsageErrors(t *testing.T) {
 
 	// Missing -o with -json returns ExitUsage and valid JSON failure envelope.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texgold", "-mode", "coins", "-json"}, nil, &stdout, &stderr); code != ExitUsage {
+	if code := Run([]string{"gen", "tex", "gold", "-mode", "coins", "-json"}, nil, &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("missing -o exit %d, want ExitUsage (%d); stderr=%s", code, ExitUsage, stderr.String())
 	}
 	var failDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {
 		t.Fatalf("unmarshal failure json: %v\n%s", err, stdout.String())
 	}
-	if failDoc.OK || failDoc.Command != "texgold" || failDoc.Error == "" {
+	if failDoc.OK || failDoc.Command != "gen" || failDoc.Error == "" {
 		t.Fatalf("unexpected failure json: %+v", failDoc)
 	}
 }

@@ -32,7 +32,7 @@ func TestMeshWorkbenchAllPresetsAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshworkbench",
+				"gen", "mesh", "workbench",
 				"-preset", tc.name,
 				"-seed", "42",
 				"-json",
@@ -46,7 +46,7 @@ func TestMeshWorkbenchAllPresetsAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshworkbench" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Preset != tc.name || doc.Finish != tc.defaultFinish ||
 				!doc.Pegboard || !doc.Vise || !doc.Tools || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
@@ -186,7 +186,7 @@ func TestMeshWorkbenchFlagsAndFinishes(t *testing.T) {
 		outPath := filepath.Join(dir, "finish_"+fin+".glb")
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshworkbench",
+			"gen", "mesh", "workbench",
 			"-preset", "garage",
 			"-finish", fin,
 			"-pegboard=false",
@@ -213,7 +213,7 @@ func TestMeshWorkbenchDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshworkbench",
+			"gen", "mesh", "workbench",
 			"-preset", "scifi",
 			"-scale", "1.25",
 			"-seed", "99",
@@ -241,12 +241,12 @@ func TestMeshWorkbenchCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshworkbench"},
-		{"meshworkbench", "extra.glb", "-out", outPath},
-		{"meshworkbench", "-preset", "blacksmith", "-out", outPath},
-		{"meshworkbench", "-finish", "marble", "-out", outPath},
-		{"meshworkbench", "-scale", "0", "-out", outPath},
-		{"meshworkbench", "-scale", "25", "-out", outPath},
+		{"gen", "mesh", "workbench"},
+		{"gen", "mesh", "workbench", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "workbench", "-preset", "blacksmith", "-out", outPath},
+		{"gen", "mesh", "workbench", "-finish", "marble", "-out", outPath},
+		{"gen", "mesh", "workbench", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "workbench", "-scale", "25", "-out", outPath},
 	}
 
 	for _, args := range cases {

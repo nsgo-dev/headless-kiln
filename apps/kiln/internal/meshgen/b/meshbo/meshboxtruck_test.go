@@ -28,7 +28,7 @@ func TestMeshBoxTruckAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshboxtruck",
+				"gen", "mesh", "boxtruck",
 				"-style", tc.name,
 				"-width", "2.5",
 				"-depth", "8.2",
@@ -45,7 +45,7 @@ func TestMeshBoxTruckAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshboxtruck" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Vertices <= 0 || doc.Triangles <= 0 ||
 				doc.Submeshes < tc.minMats || len(doc.Materials) < tc.minMats {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
@@ -247,7 +247,7 @@ func TestMeshBoxTruckCLIPlainOutputAndUsageErrors(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshboxtruck",
+		"gen", "mesh", "boxtruck",
 		"-style", "reefer",
 		"-open",
 		"-lit",
@@ -262,15 +262,15 @@ func TestMeshBoxTruckCLIPlainOutputAndUsageErrors(t *testing.T) {
 	}
 
 	badCases := [][]string{
-		{"meshboxtruck"},
-		{"meshboxtruck", "extra.glb", "-o", outPath},
-		{"meshboxtruck", "-style", "flatbed", "-o", outPath},
-		{"meshboxtruck", "-width", "1.0", "-o", outPath},
-		{"meshboxtruck", "-width", "5.0", "-o", outPath},
-		{"meshboxtruck", "-depth", "3.0", "-o", outPath},
-		{"meshboxtruck", "-depth", "15.0", "-o", outPath},
-		{"meshboxtruck", "-height", "1.5", "-o", outPath},
-		{"meshboxtruck", "-height", "6.0", "-o", outPath},
+		{"gen", "mesh", "boxtruck"},
+		{"gen", "mesh", "boxtruck", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "boxtruck", "-style", "flatbed", "-o", outPath},
+		{"gen", "mesh", "boxtruck", "-width", "1.0", "-o", outPath},
+		{"gen", "mesh", "boxtruck", "-width", "5.0", "-o", outPath},
+		{"gen", "mesh", "boxtruck", "-depth", "3.0", "-o", outPath},
+		{"gen", "mesh", "boxtruck", "-depth", "15.0", "-o", outPath},
+		{"gen", "mesh", "boxtruck", "-height", "1.5", "-o", outPath},
+		{"gen", "mesh", "boxtruck", "-height", "6.0", "-o", outPath},
 	}
 	for _, args := range badCases {
 		stdout.Reset()

@@ -21,7 +21,7 @@ func TestMeshGatehouseCLIAllStylesJSON(t *testing.T) {
 			outPath := filepath.Join(dir, st+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshgatehouse",
+				"gen", "mesh", "gatehouse",
 				"-o", outPath,
 				"-style", st,
 				"-width", "11.0",
@@ -52,7 +52,7 @@ func TestMeshGatehouseCLIAllStylesJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshgatehouse" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != st || doc.Width != 11.0 || doc.Height != 9.0 || doc.Open != 0.75 {
@@ -89,7 +89,7 @@ func TestMeshGatehouseCLITextAndOverrides(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshgatehouse",
+		"gen", "mesh", "gatehouse",
 		"-o", outPath,
 		"-style", "drawbridge",
 		"-open", "1",
@@ -118,14 +118,14 @@ func TestMeshGatehouseCLIErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing_o", []string{"meshgatehouse"}, ExitUsage},
-		{"extra_arg", []string{"meshgatehouse", "-o", outPath, "extra"}, ExitUsage},
-		{"bad_width", []string{"meshgatehouse", "-o", outPath, "-width", "0"}, ExitUsage},
-		{"bad_height", []string{"meshgatehouse", "-o", outPath, "-height", "-5"}, ExitUsage},
-		{"open_low", []string{"meshgatehouse", "-o", outPath, "-open", "-0.2"}, ExitUsage},
-		{"open_high", []string{"meshgatehouse", "-o", outPath, "-open", "1.5"}, ExitUsage},
-		{"bad_style", []string{"meshgatehouse", "-o", outPath, "-style", "unknown"}, ExitFailed},
-		{"bad_color", []string{"meshgatehouse", "-o", outPath, "-wall-color", "nope"}, ExitFailed},
+		{"missing_o", []string{"gen", "mesh", "gatehouse"}, ExitUsage},
+		{"extra_arg", []string{"gen", "mesh", "gatehouse", "-o", outPath, "extra"}, ExitUsage},
+		{"bad_width", []string{"gen", "mesh", "gatehouse", "-o", outPath, "-width", "0"}, ExitUsage},
+		{"bad_height", []string{"gen", "mesh", "gatehouse", "-o", outPath, "-height", "-5"}, ExitUsage},
+		{"open_low", []string{"gen", "mesh", "gatehouse", "-o", outPath, "-open", "-0.2"}, ExitUsage},
+		{"open_high", []string{"gen", "mesh", "gatehouse", "-o", outPath, "-open", "1.5"}, ExitUsage},
+		{"bad_style", []string{"gen", "mesh", "gatehouse", "-o", outPath, "-style", "unknown"}, ExitFailed},
+		{"bad_color", []string{"gen", "mesh", "gatehouse", "-o", outPath, "-wall-color", "nope"}, ExitFailed},
 	}
 
 	for _, tc := range cases {

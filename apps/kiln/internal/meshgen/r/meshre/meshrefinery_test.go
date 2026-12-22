@@ -18,7 +18,7 @@ func TestMeshRefineryCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshrefinery",
+		"gen", "mesh", "refinery",
 		"-preset", "petrochem",
 		"-length", "30",
 		"-width", "20",
@@ -43,7 +43,7 @@ func TestMeshRefineryCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshrefinery" || doc.Output != outPetro ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outPetro ||
 		doc.Preset != "petrochem" || doc.Towers != 3 || doc.Tanks != 3 || doc.PipeCount != 5 ||
 		doc.Segments != 16 || doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -69,7 +69,7 @@ func TestMeshRefineryCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshrefinery",
+		"gen", "mesh", "refinery",
 		"-preset", "scifi",
 		"-towers", "2",
 		"-tanks", "2",
@@ -87,20 +87,20 @@ func TestMeshRefineryCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshrefinery"},
-		{"meshrefinery", "extra.glb", "-o", outPath},
-		{"meshrefinery", "-preset", "unknown", "-o", outPath},
-		{"meshrefinery", "-length", "0", "-o", outPath},
-		{"meshrefinery", "-width", "-2", "-o", outPath},
-		{"meshrefinery", "-tower-height", "0", "-o", outPath},
-		{"meshrefinery", "-towers", "0", "-o", outPath},
-		{"meshrefinery", "-towers", "9", "-o", outPath},
-		{"meshrefinery", "-tanks", "0", "-o", outPath},
-		{"meshrefinery", "-tanks", "9", "-o", outPath},
-		{"meshrefinery", "-pipe-count", "0", "-o", outPath},
-		{"meshrefinery", "-pipe-count", "13", "-o", outPath},
-		{"meshrefinery", "-segments", "7", "-o", outPath},
-		{"meshrefinery", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "refinery"},
+		{"gen", "mesh", "refinery", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "refinery", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "refinery", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "refinery", "-width", "-2", "-o", outPath},
+		{"gen", "mesh", "refinery", "-tower-height", "0", "-o", outPath},
+		{"gen", "mesh", "refinery", "-towers", "0", "-o", outPath},
+		{"gen", "mesh", "refinery", "-towers", "9", "-o", outPath},
+		{"gen", "mesh", "refinery", "-tanks", "0", "-o", outPath},
+		{"gen", "mesh", "refinery", "-tanks", "9", "-o", outPath},
+		{"gen", "mesh", "refinery", "-pipe-count", "0", "-o", outPath},
+		{"gen", "mesh", "refinery", "-pipe-count", "13", "-o", outPath},
+		{"gen", "mesh", "refinery", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "refinery", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -111,7 +111,7 @@ func TestMeshRefineryCLIUsageErrors(t *testing.T) {
 	}
 
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshrefinery", "-steel-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "refinery", "-steel-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad steel-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

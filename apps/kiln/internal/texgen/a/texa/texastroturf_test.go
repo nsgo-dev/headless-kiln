@@ -42,7 +42,7 @@ func TestTexAstroTurfAllStylesAndMaps(t *testing.T) {
 
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texastroturf",
+				"gen", "tex", "astroturf",
 				"-out", outDir,
 				"-style", style,
 				"-size", "64",
@@ -59,7 +59,7 @@ func TestTexAstroTurfAllStylesAndMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("style %s: unmarshal JSON: %v\n%s", style, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texastroturf" || doc.Style != style || doc.Size != 64 || doc.Repeat != 4 || doc.Seed != 42 {
+			if !doc.OK || doc.Command != "gen" || doc.Style != style || doc.Size != 64 || doc.Repeat != 4 || doc.Seed != 42 {
 				t.Fatalf("style %s: unexpected JSON envelope: %+v", style, doc)
 			}
 
@@ -148,7 +148,7 @@ func TestTexAstroTurfAllStylesAndMaps(t *testing.T) {
 	textDir := filepath.Join(t.TempDir(), "textmode")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texastroturf",
+		"gen", "tex", "astroturf",
 		"-out", textDir,
 		"-style", "golf",
 		"-size", "32",
@@ -206,7 +206,7 @@ func TestTexAstroTurfSeamlessAndDeterministic(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"texastroturf",
+			"gen", "tex", "astroturf",
 			"-out", tc.dir,
 			"-style", "backyard",
 			"-size", "64",
@@ -309,16 +309,16 @@ func TestTexAstroTurfUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing out", []string{"texastroturf"}},
-		{"positional arg", []string{"texastroturf", "-out", dir, "extra"}},
-		{"bad style", []string{"texastroturf", "-out", dir, "-style", "clay"}},
-		{"size too small", []string{"texastroturf", "-out", dir, "-size", "8"}},
-		{"size too large", []string{"texastroturf", "-out", dir, "-size", "8192"}},
-		{"repeat too small", []string{"texastroturf", "-out", dir, "-repeat", "0"}},
-		{"repeat too large", []string{"texastroturf", "-out", dir, "-repeat", "100"}},
-		{"wear negative", []string{"texastroturf", "-out", dir, "-wear", "-0.1"}},
-		{"wear above 1", []string{"texastroturf", "-out", dir, "-wear", "1.5"}},
-		{"bad tint", []string{"texastroturf", "-out", dir, "-tint", "not-a-color"}},
+		{"missing out", []string{"gen", "tex", "astroturf"}},
+		{"positional arg", []string{"gen", "tex", "astroturf", "-out", dir, "extra"}},
+		{"bad style", []string{"gen", "tex", "astroturf", "-out", dir, "-style", "clay"}},
+		{"size too small", []string{"gen", "tex", "astroturf", "-out", dir, "-size", "8"}},
+		{"size too large", []string{"gen", "tex", "astroturf", "-out", dir, "-size", "8192"}},
+		{"repeat too small", []string{"gen", "tex", "astroturf", "-out", dir, "-repeat", "0"}},
+		{"repeat too large", []string{"gen", "tex", "astroturf", "-out", dir, "-repeat", "100"}},
+		{"wear negative", []string{"gen", "tex", "astroturf", "-out", dir, "-wear", "-0.1"}},
+		{"wear above 1", []string{"gen", "tex", "astroturf", "-out", dir, "-wear", "1.5"}},
+		{"bad tint", []string{"gen", "tex", "astroturf", "-out", dir, "-tint", "not-a-color"}},
 	}
 
 	for _, tc := range cases {

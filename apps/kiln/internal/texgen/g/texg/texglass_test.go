@@ -16,7 +16,7 @@ func TestTexGlassCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texglass",
+		"gen", "tex", "glass",
 		"-width", "128",
 		"-height", "96",
 		"-mode", "raindrops",
@@ -35,7 +35,7 @@ func TestTexGlassCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texglass" || doc.Mode != "raindrops" ||
+	if !doc.OK || doc.Command != "gen" || doc.Mode != "raindrops" ||
 		doc.Width != 128 || doc.Height != 96 || doc.Scale != 8 || doc.NormalMap || doc.HeightMap {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -62,7 +62,7 @@ func TestTexGlassCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texglass",
+		"gen", "tex", "glass",
 		"-width", "64",
 		"-height", "64",
 		"-mode", "fluted",
@@ -92,7 +92,7 @@ func TestTexGlassCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texglass",
+		"gen", "tex", "glass",
 		"-width", "64",
 		"-height", "64",
 		"-mode", "shattered",
@@ -121,17 +121,17 @@ func TestTexGlassCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	usageCases := [][]string{
-		{"texglass"},
-		{"texglass", "extra-arg", "-o", outPath},
-		{"texglass", "-mode", "unknown", "-o", outPath},
-		{"texglass", "-width", "16", "-o", outPath},
-		{"texglass", "-width", "5000", "-o", outPath},
-		{"texglass", "-height", "16", "-o", outPath},
-		{"texglass", "-scale", "1", "-o", outPath},
-		{"texglass", "-scale", "128", "-o", outPath},
-		{"texglass", "-density", "0.05", "-o", outPath},
-		{"texglass", "-density", "1.5", "-o", outPath},
-		{"texglass", "-normal-map", "-heightmap", "-o", outPath},
+		{"gen", "tex", "glass"},
+		{"gen", "tex", "glass", "extra-arg", "-o", outPath},
+		{"gen", "tex", "glass", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "glass", "-width", "16", "-o", outPath},
+		{"gen", "tex", "glass", "-width", "5000", "-o", outPath},
+		{"gen", "tex", "glass", "-height", "16", "-o", outPath},
+		{"gen", "tex", "glass", "-scale", "1", "-o", outPath},
+		{"gen", "tex", "glass", "-scale", "128", "-o", outPath},
+		{"gen", "tex", "glass", "-density", "0.05", "-o", outPath},
+		{"gen", "tex", "glass", "-density", "1.5", "-o", outPath},
+		{"gen", "tex", "glass", "-normal-map", "-heightmap", "-o", outPath},
 	}
 
 	for _, args := range usageCases {
@@ -143,14 +143,14 @@ func TestTexGlassCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex tint fails with ExitFailed and valid JSON failure envelope when -json is set.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texglass", "-tint", "#ZZZZZZ", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "tex", "glass", "-tint", "#ZZZZZZ", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("invalid tint exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 	var failDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {
 		t.Fatalf("unmarshal failure json: %v\n%s", err, stdout.String())
 	}
-	if failDoc.OK || failDoc.Command != "texglass" || failDoc.Error == "" {
+	if failDoc.OK || failDoc.Command != "gen" || failDoc.Error == "" {
 		t.Fatalf("unexpected failure json: %+v", failDoc)
 	}
 }

@@ -18,7 +18,7 @@ func TestMeshRouletteCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshroulette",
+		"gen", "mesh", "roulette",
 		"-preset", "casino",
 		"-length", "2.45",
 		"-width", "1.25",
@@ -45,7 +45,7 @@ func TestMeshRouletteCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshroulette" || doc.Output != outCasino ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCasino ||
 		doc.Preset != "casino" || doc.Pockets != 37 || doc.Chips != 12 ||
 		doc.Submeshes != 7 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -71,7 +71,7 @@ func TestMeshRouletteCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshroulette",
+		"gen", "mesh", "roulette",
 		"-preset", "wheel",
 		"-wheel-radius", "0.40",
 		"-pockets", "38",
@@ -90,19 +90,19 @@ func TestMeshRouletteCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshroulette"},
-		{"meshroulette", "extra.glb", "-o", outPath},
-		{"meshroulette", "-preset", "unknown", "-o", outPath},
-		{"meshroulette", "-length", "0", "-o", outPath},
-		{"meshroulette", "-width", "-1", "-o", outPath},
-		{"meshroulette", "-height", "0", "-o", outPath},
-		{"meshroulette", "-wheel-radius", "-0.2", "-o", outPath},
-		{"meshroulette", "-pockets", "11", "-o", outPath},
-		{"meshroulette", "-pockets", "49", "-o", outPath},
-		{"meshroulette", "-chips", "-1", "-o", outPath},
-		{"meshroulette", "-chips", "49", "-o", outPath},
-		{"meshroulette", "-segments", "7", "-o", outPath},
-		{"meshroulette", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "roulette"},
+		{"gen", "mesh", "roulette", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "roulette", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "roulette", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "roulette", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "roulette", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "roulette", "-wheel-radius", "-0.2", "-o", outPath},
+		{"gen", "mesh", "roulette", "-pockets", "11", "-o", outPath},
+		{"gen", "mesh", "roulette", "-pockets", "49", "-o", outPath},
+		{"gen", "mesh", "roulette", "-chips", "-1", "-o", outPath},
+		{"gen", "mesh", "roulette", "-chips", "49", "-o", outPath},
+		{"gen", "mesh", "roulette", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "roulette", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -113,7 +113,7 @@ func TestMeshRouletteCLIUsageErrors(t *testing.T) {
 	}
 
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshroulette", "-wood-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "roulette", "-wood-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad wood-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

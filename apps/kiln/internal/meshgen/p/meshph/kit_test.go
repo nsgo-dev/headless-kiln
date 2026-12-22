@@ -14,5 +14,5 @@ const (
 
 // Run runs the package's commands as kiln does.
 func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
-	return clikit.Run(Commands, args, stdin, stdout, stderr)
+	return clikit.Run(Generators, args, stdin, stdout, stderr)
 }

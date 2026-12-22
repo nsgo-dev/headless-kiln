@@ -18,7 +18,7 @@ func TestMeshBathtubCLIOperations(t *testing.T) {
 	// JSON clawfoot run with water, faucet, custom dimensions, and custom colors.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshbathtub",
+		"gen", "mesh", "bathtub",
 		"-style", "clawfoot",
 		"-length", "1.72",
 		"-width", "0.82",
@@ -38,7 +38,7 @@ func TestMeshBathtubCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshbathtub" || doc.Output != outClawfoot ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outClawfoot ||
 		doc.Style != "clawfoot" || !doc.Water || !doc.Faucet || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -60,7 +60,7 @@ func TestMeshBathtubCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshbathtub",
+		"gen", "mesh", "bathtub",
 		"-style", "hinoki",
 		"-faucet=false",
 		"-o", outHinoki,
@@ -80,7 +80,7 @@ func TestMeshBathtubCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshbathtub",
+			"gen", "mesh", "bathtub",
 			"-style", st,
 			"-water=true",
 			"-json",
@@ -106,15 +106,15 @@ func TestMeshBathtubCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -o", []string{"meshbathtub"}},
-		{"extra positional arg", []string{"meshbathtub", "-o", out, "extra"}},
-		{"bad style", []string{"meshbathtub", "-style", "hottub", "-o", out}},
-		{"length too small", []string{"meshbathtub", "-length", "0.2", "-o", out}},
-		{"width too large", []string{"meshbathtub", "-width", "8", "-o", out}},
-		{"height too small", []string{"meshbathtub", "-height", "0.1", "-o", out}},
-		{"bad tub color", []string{"meshbathtub", "-tub-color", "nothex", "-o", out}},
-		{"bad metal color", []string{"meshbathtub", "-metal-color", "#1234", "-o", out}},
-		{"bad water color", []string{"meshbathtub", "-water-color", "xyz", "-o", out}},
+		{"missing -o", []string{"gen", "mesh", "bathtub"}},
+		{"extra positional arg", []string{"gen", "mesh", "bathtub", "-o", out, "extra"}},
+		{"bad style", []string{"gen", "mesh", "bathtub", "-style", "hottub", "-o", out}},
+		{"length too small", []string{"gen", "mesh", "bathtub", "-length", "0.2", "-o", out}},
+		{"width too large", []string{"gen", "mesh", "bathtub", "-width", "8", "-o", out}},
+		{"height too small", []string{"gen", "mesh", "bathtub", "-height", "0.1", "-o", out}},
+		{"bad tub color", []string{"gen", "mesh", "bathtub", "-tub-color", "nothex", "-o", out}},
+		{"bad metal color", []string{"gen", "mesh", "bathtub", "-metal-color", "#1234", "-o", out}},
+		{"bad water color", []string{"gen", "mesh", "bathtub", "-water-color", "xyz", "-o", out}},
 	}
 
 	for _, tc := range cases {

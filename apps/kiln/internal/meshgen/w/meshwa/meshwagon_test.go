@@ -19,7 +19,7 @@ func TestMeshWagonCLIOperations(t *testing.T) {
 	// JSON run for Conestoga covered wagon.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshwagon",
+		"gen", "mesh", "wagon",
 		"-preset", "covered",
 		"-length", "3.6",
 		"-width", "1.55",
@@ -45,7 +45,7 @@ func TestMeshWagonCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshwagon" || doc.Output != outCovered ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCovered ||
 		doc.Preset != "covered" || doc.Hoops != 6 || doc.Spokes != 12 || !doc.Cargo ||
 		doc.Submeshes < 4 || !doc.HasEmissive || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -71,7 +71,7 @@ func TestMeshWagonCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshwagon",
+		"gen", "mesh", "wagon",
 		"-preset", "vardo",
 		"-cargo=false",
 		"-o", outVardo,
@@ -88,17 +88,17 @@ func TestMeshWagonCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshwagon"},
-		{"meshwagon", "extra.glb", "-o", outPath},
-		{"meshwagon", "-preset", "unknown", "-o", outPath},
-		{"meshwagon", "-length", "0.5", "-o", outPath},
-		{"meshwagon", "-width", "5.0", "-o", outPath},
-		{"meshwagon", "-height", "0.5", "-o", outPath},
-		{"meshwagon", "-wheel-radius", "2.0", "-o", outPath},
-		{"meshwagon", "-hoops", "2", "-o", outPath},
-		{"meshwagon", "-spokes", "30", "-o", outPath},
-		{"meshwagon", "-segments", "7", "-o", outPath},
-		{"meshwagon", "-segments", "49", "-o", outPath},
+		{"gen", "mesh", "wagon"},
+		{"gen", "mesh", "wagon", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "wagon", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "wagon", "-length", "0.5", "-o", outPath},
+		{"gen", "mesh", "wagon", "-width", "5.0", "-o", outPath},
+		{"gen", "mesh", "wagon", "-height", "0.5", "-o", outPath},
+		{"gen", "mesh", "wagon", "-wheel-radius", "2.0", "-o", outPath},
+		{"gen", "mesh", "wagon", "-hoops", "2", "-o", outPath},
+		{"gen", "mesh", "wagon", "-spokes", "30", "-o", outPath},
+		{"gen", "mesh", "wagon", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "wagon", "-segments", "49", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -110,7 +110,7 @@ func TestMeshWagonCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshwagon", "-wood-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "wagon", "-wood-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad wood-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

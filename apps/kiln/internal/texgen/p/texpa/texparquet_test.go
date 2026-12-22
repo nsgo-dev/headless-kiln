@@ -19,7 +19,7 @@ func TestTexParquetCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texparquet",
+		"gen", "tex", "parquet",
 		"-width", "64",
 		"-height", "64",
 		"-pattern", "versailles",
@@ -44,7 +44,7 @@ func TestTexParquetCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texparquet" || doc.Output != outAlbedo ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outAlbedo ||
 		doc.HeightOutput != outHeight || doc.RoughOutput != outRough || doc.MaskOutput != outMask ||
 		doc.Width != 64 || doc.Height != 64 || doc.Pattern != "versailles" || doc.Mode != "albedo" ||
 		doc.Scale != 2 || doc.Seed != 42 || doc.Color1 != "#C48F55" || doc.Color2 != "#5A361F" ||
@@ -64,7 +64,7 @@ func TestTexParquetCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texparquet",
+		"gen", "tex", "parquet",
 		"-width", "48",
 		"-height", "48",
 		"-pattern", "herringbone",
@@ -86,23 +86,23 @@ func TestTexParquetCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texparquet"},
-		{"texparquet", "extra-arg", "-o", outPath},
-		{"texparquet", "-width", "8", "-o", outPath},
-		{"texparquet", "-width", "5000", "-o", outPath},
-		{"texparquet", "-height", "4", "-o", outPath},
-		{"texparquet", "-height", "4097", "-o", outPath},
-		{"texparquet", "-pattern", "unknown", "-o", outPath},
-		{"texparquet", "-mode", "normal", "-o", outPath},
-		{"texparquet", "-scale", "0", "-o", outPath},
-		{"texparquet", "-scale", "64", "-o", outPath},
-		{"texparquet", "-gap", "0.001", "-o", outPath},
-		{"texparquet", "-gap", "0.2", "-o", outPath},
-		{"texparquet", "-gloss", "-0.1", "-o", outPath},
-		{"texparquet", "-gloss", "1.2", "-o", outPath},
-		{"texparquet", "-color1", "invalid", "-o", outPath},
-		{"texparquet", "-color2", "#1234", "-o", outPath},
-		{"texparquet", "-gap-color", "#GGGGGG", "-o", outPath},
+		{"gen", "tex", "parquet"},
+		{"gen", "tex", "parquet", "extra-arg", "-o", outPath},
+		{"gen", "tex", "parquet", "-width", "8", "-o", outPath},
+		{"gen", "tex", "parquet", "-width", "5000", "-o", outPath},
+		{"gen", "tex", "parquet", "-height", "4", "-o", outPath},
+		{"gen", "tex", "parquet", "-height", "4097", "-o", outPath},
+		{"gen", "tex", "parquet", "-pattern", "unknown", "-o", outPath},
+		{"gen", "tex", "parquet", "-mode", "normal", "-o", outPath},
+		{"gen", "tex", "parquet", "-scale", "0", "-o", outPath},
+		{"gen", "tex", "parquet", "-scale", "64", "-o", outPath},
+		{"gen", "tex", "parquet", "-gap", "0.001", "-o", outPath},
+		{"gen", "tex", "parquet", "-gap", "0.2", "-o", outPath},
+		{"gen", "tex", "parquet", "-gloss", "-0.1", "-o", outPath},
+		{"gen", "tex", "parquet", "-gloss", "1.2", "-o", outPath},
+		{"gen", "tex", "parquet", "-color1", "invalid", "-o", outPath},
+		{"gen", "tex", "parquet", "-color2", "#1234", "-o", outPath},
+		{"gen", "tex", "parquet", "-gap-color", "#GGGGGG", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -114,14 +114,14 @@ func TestTexParquetCLIUsageErrors(t *testing.T) {
 
 	// Verify -json returns a failure JSON envelope on usage error.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texparquet", "-pattern", "bad", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
+	if code := Run([]string{"gen", "tex", "parquet", "-pattern", "bad", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("expected ExitUsage with -json, got %d", code)
 	}
 	var failDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {
 		t.Fatalf("expected valid JSON error document, got %v\n%s", err, stdout.String())
 	}
-	if failDoc.OK || failDoc.Command != "texparquet" || failDoc.Error == "" {
+	if failDoc.OK || failDoc.Command != "gen" || failDoc.Error == "" {
 		t.Fatalf("unexpected failure envelope: %+v", failDoc)
 	}
 }

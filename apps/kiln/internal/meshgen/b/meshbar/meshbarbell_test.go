@@ -200,7 +200,7 @@ func TestMeshBarbellCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshbarbell",
+		"gen", "mesh", "barbell",
 		"-preset", "platform",
 		"-scale", "1.0",
 		"-plates", "4",
@@ -217,7 +217,7 @@ func TestMeshBarbellCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshbarbell" || doc.Output != outPlatform ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outPlatform ||
 		doc.Preset != "platform" || doc.Bumper != "competition" || doc.Plates != 4 ||
 		!doc.Chalk || doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 5 {
 		t.Fatalf("unexpected json doc: %+v", doc)
@@ -240,7 +240,7 @@ func TestMeshBarbellCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshbarbell",
+		"gen", "mesh", "barbell",
 		"-preset", "curlbar",
 		"-bumper", "iron",
 		"-plates", "2",
@@ -258,18 +258,18 @@ func TestMeshBarbellCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshbarbell"},
-		{"meshbarbell", "extra.glb", "-out", outPath},
-		{"meshbarbell", "-preset", "unknown", "-out", outPath},
-		{"meshbarbell", "-bumper", "gold", "-out", outPath},
-		{"meshbarbell", "-scale", "0", "-out", outPath},
-		{"meshbarbell", "-scale", "-1.5", "-out", outPath},
-		{"meshbarbell", "-plates", "0", "-out", outPath},
-		{"meshbarbell", "-plates", "7", "-out", outPath},
-		{"meshbarbell", "-dumbbells", "0", "-out", outPath},
-		{"meshbarbell", "-dumbbells", "13", "-out", outPath},
-		{"meshbarbell", "-kettlebells", "0", "-out", outPath},
-		{"meshbarbell", "-kettlebells", "17", "-out", outPath},
+		{"gen", "mesh", "barbell"},
+		{"gen", "mesh", "barbell", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "barbell", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "barbell", "-bumper", "gold", "-out", outPath},
+		{"gen", "mesh", "barbell", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "barbell", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "barbell", "-plates", "0", "-out", outPath},
+		{"gen", "mesh", "barbell", "-plates", "7", "-out", outPath},
+		{"gen", "mesh", "barbell", "-dumbbells", "0", "-out", outPath},
+		{"gen", "mesh", "barbell", "-dumbbells", "13", "-out", outPath},
+		{"gen", "mesh", "barbell", "-kettlebells", "0", "-out", outPath},
+		{"gen", "mesh", "barbell", "-kettlebells", "17", "-out", outPath},
 	}
 
 	for _, args := range cases {

@@ -187,7 +187,7 @@ func TestMeshGrindstoneCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshgrindstone",
+		"gen", "mesh", "grindstone",
 		"-preset", "medieval",
 		"-scale", "1.1",
 		"-trough=true",
@@ -205,7 +205,7 @@ func TestMeshGrindstoneCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshgrindstone" || doc.Output != outMedieval ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outMedieval ||
 		doc.Preset != "medieval" || doc.Finish != "weathered" ||
 		doc.Submeshes < 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -231,7 +231,7 @@ func TestMeshGrindstoneCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshgrindstone",
+		"gen", "mesh", "grindstone",
 		"-preset", "electric",
 		"-trough=false",
 		"-out", outElectric,
@@ -248,12 +248,12 @@ func TestMeshGrindstoneCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshgrindstone"},
-		{"meshgrindstone", "extra.glb", "-out", outPath},
-		{"meshgrindstone", "-preset", "unknown", "-out", outPath},
-		{"meshgrindstone", "-finish", "marble", "-out", outPath},
-		{"meshgrindstone", "-scale", "0", "-out", outPath},
-		{"meshgrindstone", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "grindstone"},
+		{"gen", "mesh", "grindstone", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "grindstone", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "grindstone", "-finish", "marble", "-out", outPath},
+		{"gen", "mesh", "grindstone", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "grindstone", "-scale", "-1.5", "-out", outPath},
 	}
 
 	for _, args := range cases {

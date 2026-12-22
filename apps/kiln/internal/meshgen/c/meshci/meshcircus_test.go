@@ -19,7 +19,7 @@ func TestMeshCircusCLIOperations(t *testing.T) {
 	// JSON run for classic big-top circus tent.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshcircus",
+		"gen", "mesh", "circus",
 		"-preset", "bigtop",
 		"-radius", "6.5",
 		"-wall-height", "3.4",
@@ -41,7 +41,7 @@ func TestMeshCircusCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshcircus" || doc.Output != outBigTop ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outBigTop ||
 		doc.Preset != "bigtop" || doc.Stripes != 16 || doc.Poles != 12 || !doc.GuyRopes ||
 		doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -67,7 +67,7 @@ func TestMeshCircusCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshcircus",
+		"gen", "mesh", "circus",
 		"-preset", "royal",
 		"-guy-ropes=false",
 		"-o", outRoyal,
@@ -84,18 +84,18 @@ func TestMeshCircusCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcircus"},
-		{"meshcircus", "extra.glb", "-o", outPath},
-		{"meshcircus", "-preset", "unknown", "-o", outPath},
-		{"meshcircus", "-radius", "0", "-o", outPath},
-		{"meshcircus", "-wall-height", "-1", "-o", outPath},
-		{"meshcircus", "-wall-height", "4", "-peak-height", "4", "-o", outPath},
-		{"meshcircus", "-stripes", "3", "-o", outPath},
-		{"meshcircus", "-stripes", "65", "-o", outPath},
-		{"meshcircus", "-poles", "3", "-o", outPath},
-		{"meshcircus", "-poles", "33", "-o", outPath},
-		{"meshcircus", "-segments", "7", "-o", outPath},
-		{"meshcircus", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "circus"},
+		{"gen", "mesh", "circus", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "circus", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "circus", "-radius", "0", "-o", outPath},
+		{"gen", "mesh", "circus", "-wall-height", "-1", "-o", outPath},
+		{"gen", "mesh", "circus", "-wall-height", "4", "-peak-height", "4", "-o", outPath},
+		{"gen", "mesh", "circus", "-stripes", "3", "-o", outPath},
+		{"gen", "mesh", "circus", "-stripes", "65", "-o", outPath},
+		{"gen", "mesh", "circus", "-poles", "3", "-o", outPath},
+		{"gen", "mesh", "circus", "-poles", "33", "-o", outPath},
+		{"gen", "mesh", "circus", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "circus", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -107,7 +107,7 @@ func TestMeshCircusCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshcircus", "-stripe-a-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "circus", "-stripe-a-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad stripe-a-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

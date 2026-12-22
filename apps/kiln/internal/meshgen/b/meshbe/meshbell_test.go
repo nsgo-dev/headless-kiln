@@ -18,7 +18,7 @@ func TestMeshBellCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshbell",
+		"gen", "mesh", "bell",
 		"-style", "temple",
 		"-radius", "0.5",
 		"-swing", "20",
@@ -35,7 +35,7 @@ func TestMeshBellCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshbell" || doc.Output != outTemple ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outTemple ||
 		doc.Style != "temple" || !doc.Frame || doc.Submeshes != 3 ||
 		math.Abs(doc.Radius-0.5) > 1e-6 || math.Abs(doc.Swing-20) > 1e-6 ||
 		doc.BellColor != "#556655" || doc.WoodColor != "#4a321f" ||
@@ -63,7 +63,7 @@ func TestMeshBellCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshbell",
+		"gen", "mesh", "bell",
 		"-frame=false",
 		"-o", outChurch,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -82,12 +82,12 @@ func TestMeshBellCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshbell"},
-		{"meshbell", "extra.glb", "-o", outPath},
-		{"meshbell", "-style", "sleigh", "-o", outPath},
-		{"meshbell", "-radius", "-0.5", "-o", outPath},
-		{"meshbell", "-swing", "60", "-o", outPath},
-		{"meshbell", "-swing", "-50", "-o", outPath},
+		{"gen", "mesh", "bell"},
+		{"gen", "mesh", "bell", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "bell", "-style", "sleigh", "-o", outPath},
+		{"gen", "mesh", "bell", "-radius", "-0.5", "-o", outPath},
+		{"gen", "mesh", "bell", "-swing", "60", "-o", outPath},
+		{"gen", "mesh", "bell", "-swing", "-50", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -99,8 +99,8 @@ func TestMeshBellCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex colors fail in author layer (ExitFailed).
 	for _, badFlag := range [][]string{
-		{"meshbell", "-bell-color", "gold", "-o", outPath},
-		{"meshbell", "-wood-color", "#12345", "-o", outPath},
+		{"gen", "mesh", "bell", "-bell-color", "gold", "-o", outPath},
+		{"gen", "mesh", "bell", "-wood-color", "#12345", "-o", outPath},
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run(badFlag, nil, &stdout, &stderr); code != ExitFailed {

@@ -20,7 +20,7 @@ func TestTexCarbonFiberCLIJSONAndAllPresets(t *testing.T) {
 			prefix := filepath.Join(dir, "cf_"+preset)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texcarbonfiber",
+				"gen", "tex", "carbonfiber",
 				"-out", prefix,
 				"-preset", preset,
 				"-size", "64",
@@ -56,7 +56,7 @@ func TestTexCarbonFiberCLIJSONAndAllPresets(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texcarbonfiber" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Size != 64 || doc.Preset != preset || doc.Cells != 2 || doc.Seed != 101 {
@@ -215,7 +215,7 @@ func TestTexCarbonFiberOutputPathModesAndTextOutput(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texcarbonfiber",
+		"gen", "tex", "carbonfiber",
 		"-out", outDir,
 		"-preset", "plain",
 		"-size", "32",
@@ -240,7 +240,7 @@ func TestTexCarbonFiberOutputPathModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texcarbonfiber",
+		"gen", "tex", "carbonfiber",
 		"-out", pngPath,
 		"-size", "32",
 		"-cells", "2",
@@ -262,16 +262,16 @@ func TestTexCarbonFiberCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"texcarbonfiber", "-json"}, ExitUsage},
-		{"positional-arg", []string{"texcarbonfiber", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-preset", []string{"texcarbonfiber", "-out", out, "-preset", "wood", "-json"}, ExitUsage},
-		{"bad-tint", []string{"texcarbonfiber", "-out", out, "-tint", "purple", "-json"}, ExitUsage},
-		{"small-size", []string{"texcarbonfiber", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"texcarbonfiber", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"small-cells", []string{"texcarbonfiber", "-out", out, "-cells", "1", "-json"}, ExitUsage},
-		{"large-cells", []string{"texcarbonfiber", "-out", out, "-cells", "128", "-json"}, ExitUsage},
-		{"negative-gloss", []string{"texcarbonfiber", "-out", out, "-gloss", "-0.1", "-json"}, ExitUsage},
-		{"high-gloss", []string{"texcarbonfiber", "-out", out, "-gloss", "1.5", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "carbonfiber", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "carbonfiber", "-out", out, "extra", "-json"}, ExitUsage},
+		{"bad-preset", []string{"gen", "tex", "carbonfiber", "-out", out, "-preset", "wood", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "carbonfiber", "-out", out, "-tint", "purple", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "carbonfiber", "-out", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "carbonfiber", "-out", out, "-size", "8192", "-json"}, ExitUsage},
+		{"small-cells", []string{"gen", "tex", "carbonfiber", "-out", out, "-cells", "1", "-json"}, ExitUsage},
+		{"large-cells", []string{"gen", "tex", "carbonfiber", "-out", out, "-cells", "128", "-json"}, ExitUsage},
+		{"negative-gloss", []string{"gen", "tex", "carbonfiber", "-out", out, "-gloss", "-0.1", "-json"}, ExitUsage},
+		{"high-gloss", []string{"gen", "tex", "carbonfiber", "-out", out, "-gloss", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -289,7 +289,7 @@ func TestTexCarbonFiberCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texcarbonfiber" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

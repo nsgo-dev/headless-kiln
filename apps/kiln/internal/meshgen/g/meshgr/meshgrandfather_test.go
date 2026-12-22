@@ -21,7 +21,7 @@ func TestMeshGrandfatherAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshgrandfather",
+				"gen", "mesh", "grandfather",
 				"-style", style,
 				"-seed", "42",
 				"-json",
@@ -35,7 +35,7 @@ func TestMeshGrandfatherAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshgrandfather" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != style || !doc.Lit ||
 				math.Abs(doc.Hour-mgrdfDefaultHour) > 1e-6 ||
 				math.Abs(doc.Swing-mgrdfDefaultSwing) > 1e-6 ||
@@ -122,7 +122,7 @@ func TestMeshGrandfatherFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshgrandfather",
+			"gen", "mesh", "grandfather",
 			"-style", "georgian",
 			"-width", "0.64",
 			"-depth", "0.38",
@@ -223,21 +223,21 @@ func TestMeshGrandfatherCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshgrandfather"},
-		{"meshgrandfather", "extra.glb", "-o", outPath},
-		{"meshgrandfather", "-style", "unknown", "-o", outPath},
-		{"meshgrandfather", "-width", "-1", "-o", outPath},
-		{"meshgrandfather", "-width", "0.20", "-o", outPath},
-		{"meshgrandfather", "-width", "2.50", "-o", outPath},
-		{"meshgrandfather", "-depth", "-0.5", "-o", outPath},
-		{"meshgrandfather", "-depth", "1.50", "-o", outPath},
-		{"meshgrandfather", "-height", "-1", "-o", outPath},
-		{"meshgrandfather", "-height", "0.90", "-o", outPath},
-		{"meshgrandfather", "-height", "6.00", "-o", outPath},
-		{"meshgrandfather", "-hour", "-0.5", "-o", outPath},
-		{"meshgrandfather", "-hour", "13.0", "-o", outPath},
-		{"meshgrandfather", "-swing", "-20", "-o", outPath},
-		{"meshgrandfather", "-swing", "20", "-o", outPath},
+		{"gen", "mesh", "grandfather"},
+		{"gen", "mesh", "grandfather", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "grandfather", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "grandfather", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "grandfather", "-width", "0.20", "-o", outPath},
+		{"gen", "mesh", "grandfather", "-width", "2.50", "-o", outPath},
+		{"gen", "mesh", "grandfather", "-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "grandfather", "-depth", "1.50", "-o", outPath},
+		{"gen", "mesh", "grandfather", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "grandfather", "-height", "0.90", "-o", outPath},
+		{"gen", "mesh", "grandfather", "-height", "6.00", "-o", outPath},
+		{"gen", "mesh", "grandfather", "-hour", "-0.5", "-o", outPath},
+		{"gen", "mesh", "grandfather", "-hour", "13.0", "-o", outPath},
+		{"gen", "mesh", "grandfather", "-swing", "-20", "-o", outPath},
+		{"gen", "mesh", "grandfather", "-swing", "20", "-o", outPath},
 	}
 
 	for _, args := range cases {

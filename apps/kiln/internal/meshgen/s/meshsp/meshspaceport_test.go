@@ -18,7 +18,7 @@ func TestMeshSpaceportCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshspaceport",
+		"gen", "mesh", "spaceport",
 		"-preset", "terminal",
 		"-radius", "14",
 		"-pad-height", "1.4",
@@ -41,7 +41,7 @@ func TestMeshSpaceportCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshspaceport" || doc.Output != outTerminal ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outTerminal ||
 		doc.Preset != "terminal" || doc.Segments != 24 || !doc.BlastShields || !doc.Beacons ||
 		doc.Submeshes != 5 || doc.Materials != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -67,7 +67,7 @@ func TestMeshSpaceportCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshspaceport",
+		"gen", "mesh", "spaceport",
 		"-preset", "lunar",
 		"-beacons=false",
 		"-o", outLunar,
@@ -84,14 +84,14 @@ func TestMeshSpaceportCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshspaceport"},
-		{"meshspaceport", "extra.glb", "-o", outPath},
-		{"meshspaceport", "-preset", "unknown", "-o", outPath},
-		{"meshspaceport", "-radius", "0", "-o", outPath},
-		{"meshspaceport", "-pad-height", "-1", "-o", outPath},
-		{"meshspaceport", "-tower-height", "0", "-o", outPath},
-		{"meshspaceport", "-segments", "7", "-o", outPath},
-		{"meshspaceport", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "spaceport"},
+		{"gen", "mesh", "spaceport", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "spaceport", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "spaceport", "-radius", "0", "-o", outPath},
+		{"gen", "mesh", "spaceport", "-pad-height", "-1", "-o", outPath},
+		{"gen", "mesh", "spaceport", "-tower-height", "0", "-o", outPath},
+		{"gen", "mesh", "spaceport", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "spaceport", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -103,7 +103,7 @@ func TestMeshSpaceportCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshspaceport", "-glow-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "spaceport", "-glow-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad glow-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

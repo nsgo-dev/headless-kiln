@@ -34,7 +34,7 @@ func TestMeshGuillotineAllPresets(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshguillotine",
+				"gen", "mesh", "guillotine",
 				"-preset", tc.name,
 				"-seed", "42",
 				"-json",
@@ -48,7 +48,7 @@ func TestMeshGuillotineAllPresets(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshguillotine" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Preset != tc.name || doc.Finish != tc.defaultFinish ||
 				doc.Scaffold != tc.defaultScaffold || doc.Basket != tc.defaultBasket ||
 				doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Bytes <= 0 {
@@ -158,7 +158,7 @@ func TestMeshGuillotineFlagsAndMeshValidity(t *testing.T) {
 	outOverride := filepath.Join(dir, "override.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshguillotine",
+		"gen", "mesh", "guillotine",
 		"-preset", "classic",
 		"-scaffold=false",
 		"-basket=false",
@@ -187,7 +187,7 @@ func TestMeshGuillotineDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshguillotine",
+			"gen", "mesh", "guillotine",
 			"-preset", "weathered",
 			"-blade-pos", "0.65",
 			"-seed", "99",
@@ -218,14 +218,14 @@ func TestMeshGuillotineCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -out", []string{"meshguillotine"}},
-		{"extra positional arg", []string{"meshguillotine", "-out", out, "extra"}},
-		{"bad preset", []string{"meshguillotine", "-preset", "laser", "-out", out}},
-		{"bad finish", []string{"meshguillotine", "-finish", "plastic", "-out", out}},
-		{"scale too small", []string{"meshguillotine", "-scale", "0.05", "-out", out}},
-		{"scale too large", []string{"meshguillotine", "-scale", "20", "-out", out}},
-		{"blade-pos negative", []string{"meshguillotine", "-blade-pos", "-0.1", "-out", out}},
-		{"blade-pos above 1", []string{"meshguillotine", "-blade-pos", "1.2", "-out", out}},
+		{"missing -out", []string{"gen", "mesh", "guillotine"}},
+		{"extra positional arg", []string{"gen", "mesh", "guillotine", "-out", out, "extra"}},
+		{"bad preset", []string{"gen", "mesh", "guillotine", "-preset", "laser", "-out", out}},
+		{"bad finish", []string{"gen", "mesh", "guillotine", "-finish", "plastic", "-out", out}},
+		{"scale too small", []string{"gen", "mesh", "guillotine", "-scale", "0.05", "-out", out}},
+		{"scale too large", []string{"gen", "mesh", "guillotine", "-scale", "20", "-out", out}},
+		{"blade-pos negative", []string{"gen", "mesh", "guillotine", "-blade-pos", "-0.1", "-out", out}},
+		{"blade-pos above 1", []string{"gen", "mesh", "guillotine", "-blade-pos", "1.2", "-out", out}},
 	}
 
 	for _, tc := range cases {

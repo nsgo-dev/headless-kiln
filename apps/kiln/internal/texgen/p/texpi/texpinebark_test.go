@@ -21,7 +21,7 @@ func TestTexPineBarkCLIJSONAndAllStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "bark_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texpinebark",
+				"gen", "tex", "pinebark",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -57,7 +57,7 @@ func TestTexPineBarkCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texpinebark" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Style != style || doc.Size != 64 || doc.Repeat != 3 || doc.Seed != 101 {
@@ -175,7 +175,7 @@ func TestTexPineBarkTintWearAndOutputModes(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texpinebark",
+		"gen", "tex", "pinebark",
 		"-out", outDir,
 		"-style", "redwood",
 		"-size", "32",
@@ -201,7 +201,7 @@ func TestTexPineBarkTintWearAndOutputModes(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texpinebark",
+		"gen", "tex", "pinebark",
 		"-out", pngPath,
 		"-size", "32",
 		"-repeat", "2",
@@ -242,16 +242,16 @@ func TestTexPineBarkCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"texpinebark", "-json"}, ExitUsage},
-		{"positional-arg", []string{"texpinebark", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"texpinebark", "-out", out, "-style", "oak", "-json"}, ExitUsage},
-		{"small-size", []string{"texpinebark", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"texpinebark", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"small-repeat", []string{"texpinebark", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"texpinebark", "-out", out, "-repeat", "32", "-json"}, ExitUsage},
-		{"negative-wear", []string{"texpinebark", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"texpinebark", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
-		{"bad-tint", []string{"texpinebark", "-out", out, "-tint", "notacolor", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "pinebark", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "pinebark", "-out", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "pinebark", "-out", out, "-style", "oak", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "pinebark", "-out", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "pinebark", "-out", out, "-size", "8192", "-json"}, ExitUsage},
+		{"small-repeat", []string{"gen", "tex", "pinebark", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "pinebark", "-out", out, "-repeat", "32", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "pinebark", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "pinebark", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "pinebark", "-out", out, "-tint", "notacolor", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -269,7 +269,7 @@ func TestTexPineBarkCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texpinebark" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

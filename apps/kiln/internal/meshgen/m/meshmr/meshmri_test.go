@@ -189,7 +189,7 @@ func TestMeshMRICLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshmri",
+		"gen", "mesh", "mri",
 		"-preset", "mri",
 		"-scale", "1.1",
 		"-table-pos", "0.5",
@@ -207,7 +207,7 @@ func TestMeshMRICLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshmri" || doc.Output != outMRI ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outMRI ||
 		doc.Preset != "mri" || doc.Finish != "blue" || !doc.Lit || !doc.Console ||
 		doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected json result: %+v", doc)
@@ -233,7 +233,7 @@ func TestMeshMRICLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshmri",
+		"gen", "mesh", "mri",
 		"-preset", "scifi",
 		"-out", outSciFi,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -249,14 +249,14 @@ func TestMeshMRICLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshmri"},
-		{"meshmri", "extra.glb", "-out", outPath},
-		{"meshmri", "-preset", "unknown", "-out", outPath},
-		{"meshmri", "-scale", "0", "-out", outPath},
-		{"meshmri", "-scale", "-1.5", "-out", outPath},
-		{"meshmri", "-table-pos", "-0.1", "-out", outPath},
-		{"meshmri", "-table-pos", "1.1", "-out", outPath},
-		{"meshmri", "-finish", "neon", "-out", outPath},
+		{"gen", "mesh", "mri"},
+		{"gen", "mesh", "mri", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "mri", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "mri", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "mri", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "mri", "-table-pos", "-0.1", "-out", outPath},
+		{"gen", "mesh", "mri", "-table-pos", "1.1", "-out", outPath},
+		{"gen", "mesh", "mri", "-finish", "neon", "-out", outPath},
 	}
 
 	for _, args := range cases {

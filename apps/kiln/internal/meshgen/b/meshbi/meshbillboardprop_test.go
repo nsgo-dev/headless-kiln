@@ -30,7 +30,7 @@ func TestMeshBillboardPropAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, "billboard-"+tc.style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshbillboardprop",
+				"gen", "mesh", "billboardprop",
 				"-style", tc.style,
 				"-material", tc.material,
 				"-lit=true",
@@ -46,7 +46,7 @@ func TestMeshBillboardPropAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nstdout=%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshbillboardprop" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.style || doc.Material != tc.material || !doc.Lit {
 				t.Fatalf("unexpected report header: %+v", doc)
 			}
@@ -153,7 +153,7 @@ func TestMeshBillboardPropDeterminismAndVariations(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshbillboardprop",
+			"gen", "mesh", "billboardprop",
 			"-style", "cyber",
 			"-width", "11.5",
 			"-depth", "2.4",
@@ -184,7 +184,7 @@ func TestMeshBillboardPropDeterminismAndVariations(t *testing.T) {
 	outUnlit := filepath.Join(dir, "unlit.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshbillboardprop",
+		"gen", "mesh", "billboardprop",
 		"-style", "cyber",
 		"-lit=false",
 		"-out", outUnlit,
@@ -231,14 +231,14 @@ func TestMeshBillboardPropCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshbillboardprop"},
-		{"meshbillboardprop", "extra.glb", "-out", outPath},
-		{"meshbillboardprop", "-style", "neonbus", "-out", outPath},
-		{"meshbillboardprop", "-material", "wood", "-out", outPath},
-		{"meshbillboardprop", "-width", "0", "-out", outPath},
-		{"meshbillboardprop", "-width", "101", "-out", outPath},
-		{"meshbillboardprop", "-depth", "-1", "-out", outPath},
-		{"meshbillboardprop", "-height", "0", "-out", outPath},
+		{"gen", "mesh", "billboardprop"},
+		{"gen", "mesh", "billboardprop", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "billboardprop", "-style", "neonbus", "-out", outPath},
+		{"gen", "mesh", "billboardprop", "-material", "wood", "-out", outPath},
+		{"gen", "mesh", "billboardprop", "-width", "0", "-out", outPath},
+		{"gen", "mesh", "billboardprop", "-width", "101", "-out", outPath},
+		{"gen", "mesh", "billboardprop", "-depth", "-1", "-out", outPath},
+		{"gen", "mesh", "billboardprop", "-height", "0", "-out", outPath},
 	}
 
 	for _, args := range cases {

@@ -119,7 +119,7 @@ func TestTexMarbleSlabCLIJSONAndAllStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "marble_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texmarbleslab",
+				"gen", "tex", "marbleslab",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -157,7 +157,7 @@ func TestTexMarbleSlabCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texmarbleslab" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Size != 64 || doc.Style != style || doc.Repeat != 4 || doc.Tint != "natural" || doc.Seed != 101 {
@@ -376,7 +376,7 @@ func TestTexMarbleSlabOutputModesAndTextOutput(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texmarbleslab",
+		"gen", "tex", "marbleslab",
 		"-out", outDir,
 		"-style", "nero",
 		"-size", "32",
@@ -401,7 +401,7 @@ func TestTexMarbleSlabOutputModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texmarbleslab",
+		"gen", "tex", "marbleslab",
 		"-out", pngPath,
 		"-style", "verde",
 		"-size", "32",
@@ -423,17 +423,17 @@ func TestTexMarbleSlabCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"texmarbleslab", "-json"}, ExitUsage},
-		{"positional-arg", []string{"texmarbleslab", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"texmarbleslab", "-out", out, "-style", "granite", "-json"}, ExitUsage},
-		{"bad-tint", []string{"texmarbleslab", "-out", out, "-tint", "magenta", "-json"}, ExitUsage},
-		{"bad-hex-tint", []string{"texmarbleslab", "-out", out, "-tint", "#zzzzzz", "-json"}, ExitUsage},
-		{"small-size", []string{"texmarbleslab", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"texmarbleslab", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"zero-repeat", []string{"texmarbleslab", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"texmarbleslab", "-out", out, "-repeat", "32", "-json"}, ExitUsage},
-		{"negative-wear", []string{"texmarbleslab", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"texmarbleslab", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "marbleslab", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "marbleslab", "-out", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "marbleslab", "-out", out, "-style", "granite", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "marbleslab", "-out", out, "-tint", "magenta", "-json"}, ExitUsage},
+		{"bad-hex-tint", []string{"gen", "tex", "marbleslab", "-out", out, "-tint", "#zzzzzz", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "marbleslab", "-out", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "marbleslab", "-out", out, "-size", "8192", "-json"}, ExitUsage},
+		{"zero-repeat", []string{"gen", "tex", "marbleslab", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "marbleslab", "-out", out, "-repeat", "32", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "marbleslab", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "marbleslab", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -451,7 +451,7 @@ func TestTexMarbleSlabCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texmarbleslab" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

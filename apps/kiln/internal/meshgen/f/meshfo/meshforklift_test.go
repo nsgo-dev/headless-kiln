@@ -18,7 +18,7 @@ func TestMeshForkliftCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshforklift",
+		"gen", "mesh", "forklift",
 		"-preset", "warehouse",
 		"-mast-height", "2.60",
 		"-fork-height", "0.45",
@@ -41,7 +41,7 @@ func TestMeshForkliftCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshforklift" || doc.Output != outWarehouse ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outWarehouse ||
 		doc.Preset != "warehouse" || doc.Segments != 24 || doc.Submeshes != 6 ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Bytes <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -67,7 +67,7 @@ func TestMeshForkliftCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshforklift",
+		"gen", "mesh", "forklift",
 		"-preset", "container",
 		"-o", outContainer,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -83,19 +83,19 @@ func TestMeshForkliftCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshforklift"},
-		{"meshforklift", "extra.glb", "-o", outPath},
-		{"meshforklift", "-preset", "unknown", "-o", outPath},
-		{"meshforklift", "-length", "-1", "-o", outPath},
-		{"meshforklift", "-width", "-1", "-o", outPath},
-		{"meshforklift", "-height", "-1", "-o", outPath},
-		{"meshforklift", "-mast-height", "-1", "-o", outPath},
-		{"meshforklift", "-fork-height", "-0.1", "-o", outPath},
-		{"meshforklift", "-fork-spread", "-0.5", "-o", outPath},
-		{"meshforklift", "-tilt-angle", "25", "-o", outPath},
-		{"meshforklift", "-tilt-angle", "-25", "-o", outPath},
-		{"meshforklift", "-segments", "7", "-o", outPath},
-		{"meshforklift", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "forklift"},
+		{"gen", "mesh", "forklift", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "forklift", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "forklift", "-length", "-1", "-o", outPath},
+		{"gen", "mesh", "forklift", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "forklift", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "forklift", "-mast-height", "-1", "-o", outPath},
+		{"gen", "mesh", "forklift", "-fork-height", "-0.1", "-o", outPath},
+		{"gen", "mesh", "forklift", "-fork-spread", "-0.5", "-o", outPath},
+		{"gen", "mesh", "forklift", "-tilt-angle", "25", "-o", outPath},
+		{"gen", "mesh", "forklift", "-tilt-angle", "-25", "-o", outPath},
+		{"gen", "mesh", "forklift", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "forklift", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -107,7 +107,7 @@ func TestMeshForkliftCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshforklift", "-paint-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "forklift", "-paint-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad paint-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

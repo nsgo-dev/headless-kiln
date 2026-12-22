@@ -29,7 +29,7 @@ func TestMeshTrapdoorAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshtrapdoor",
+				"gen", "mesh", "trapdoor",
 				"-style", tc.name,
 				"-width", "1.3",
 				"-depth", "1.2",
@@ -47,7 +47,7 @@ func TestMeshTrapdoorAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshtrapdoor" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Bytes <= 0 {
 				t.Fatalf("unexpected doc: %+v", doc)
 			}
@@ -124,7 +124,7 @@ func TestMeshTrapdoorDeterministicOutput(t *testing.T) {
 	for _, out := range []string{out1, out2} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshtrapdoor",
+			"gen", "mesh", "trapdoor",
 			"-style", "cellar",
 			"-width", "1.4",
 			"-depth", "1.1",
@@ -162,14 +162,14 @@ func TestMeshTrapdoorUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{name: "missing_o", args: []string{"meshtrapdoor"}},
-		{name: "extra_positional", args: []string{"meshtrapdoor", "-o", out, "extra"}},
-		{name: "bad_style", args: []string{"meshtrapdoor", "-o", out, "-style", "spaceship"}},
-		{name: "bad_width", args: []string{"meshtrapdoor", "-o", out, "-width", "0"}},
-		{name: "bad_depth", args: []string{"meshtrapdoor", "-o", out, "-depth", "-1"}},
-		{name: "bad_height", args: []string{"meshtrapdoor", "-o", out, "-height", "0"}},
-		{name: "open_negative", args: []string{"meshtrapdoor", "-o", out, "-open", "-0.1"}},
-		{name: "open_above_one", args: []string{"meshtrapdoor", "-o", out, "-open", "1.2"}},
+		{name: "missing_o", args: []string{"gen", "mesh", "trapdoor"}},
+		{name: "extra_positional", args: []string{"gen", "mesh", "trapdoor", "-o", out, "extra"}},
+		{name: "bad_style", args: []string{"gen", "mesh", "trapdoor", "-o", out, "-style", "spaceship"}},
+		{name: "bad_width", args: []string{"gen", "mesh", "trapdoor", "-o", out, "-width", "0"}},
+		{name: "bad_depth", args: []string{"gen", "mesh", "trapdoor", "-o", out, "-depth", "-1"}},
+		{name: "bad_height", args: []string{"gen", "mesh", "trapdoor", "-o", out, "-height", "0"}},
+		{name: "open_negative", args: []string{"gen", "mesh", "trapdoor", "-o", out, "-open", "-0.1"}},
+		{name: "open_above_one", args: []string{"gen", "mesh", "trapdoor", "-o", out, "-open", "1.2"}},
 	}
 
 	for _, tc := range cases {

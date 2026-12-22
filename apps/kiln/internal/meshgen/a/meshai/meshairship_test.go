@@ -23,7 +23,7 @@ func TestMeshAirshipCLIAllStylesJSON(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshairship",
+				"gen", "mesh", "airship",
 				"-style", style,
 				"-seed", "7",
 				"-hull-color", "#d8ccb4",
@@ -40,7 +40,7 @@ func TestMeshAirshipCLIAllStylesJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshairship" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected envelope: ok=%v cmd=%q", doc.OK, doc.Command)
 			}
 			if string(doc.Style) != style {
@@ -82,7 +82,7 @@ func TestMeshAirshipCLITextAndExplicitOverrides(t *testing.T) {
 	outPath := filepath.Join(dir, "blimp_noglow.glb")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshairship",
+		"gen", "mesh", "airship",
 		"-style", "blimp",
 		"-length", "18.5",
 		"-glow=false",
@@ -108,12 +108,12 @@ func TestMeshAirshipCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -o", []string{"meshairship"}},
-		{"bad ext", []string{"meshairship", "-o", filepath.Join(dir, "out.obj")}},
-		{"extra positional", []string{"meshairship", "extra.glb", "-o", goodOut}},
-		{"bad style", []string{"meshairship", "-style", "biplane", "-o", goodOut}},
-		{"bad length", []string{"meshairship", "-length", "-5", "-o", goodOut}},
-		{"bad color", []string{"meshairship", "-hull-color", "xyz", "-o", goodOut}},
+		{"missing -o", []string{"gen", "mesh", "airship"}},
+		{"bad ext", []string{"gen", "mesh", "airship", "-o", filepath.Join(dir, "out.obj")}},
+		{"extra positional", []string{"gen", "mesh", "airship", "extra.glb", "-o", goodOut}},
+		{"bad style", []string{"gen", "mesh", "airship", "-style", "biplane", "-o", goodOut}},
+		{"bad length", []string{"gen", "mesh", "airship", "-length", "-5", "-o", goodOut}},
+		{"bad color", []string{"gen", "mesh", "airship", "-hull-color", "xyz", "-o", goodOut}},
 	}
 
 	for _, tc := range cases {
@@ -128,7 +128,7 @@ func TestMeshAirshipCLIUsageErrors(t *testing.T) {
 
 	// Verify -json failure envelope on usage error.
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"meshairship", "-style", "invalid", "-o", goodOut, "-json"}, nil, &stdout, &stderr)
+	code := Run([]string{"gen", "mesh", "airship", "-style", "invalid", "-o", goodOut, "-json"}, nil, &stdout, &stderr)
 	if code != ExitUsage {
 		t.Fatalf("expected ExitUsage, got %d", code)
 	}
@@ -136,7 +136,7 @@ func TestMeshAirshipCLIUsageErrors(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &env); err != nil {
 		t.Fatalf("expected JSON failure envelope: %v\n%s", err, stdout.String())
 	}
-	if env.OK || env.Command != "meshairship" || env.Error == "" {
+	if env.OK || env.Command != "gen" || env.Error == "" {
 		t.Fatalf("unexpected failure envelope: %+v", env)
 	}
 }

@@ -21,7 +21,7 @@ func TestMeshVikingBoatAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshvikingboat",
+				"gen", "mesh", "vikingboat",
 				"-style", style,
 				"-seed", "42",
 				"-json",
@@ -36,7 +36,7 @@ func TestMeshVikingBoatAllStylesAndValidity(t *testing.T) {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
 			defW, defD, defH, defShields := mvkbtStyleDefaults(style)
-			if !doc.OK || doc.Command != "meshvikingboat" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != style || doc.Shields != defShields || !doc.Sails || !doc.Oars ||
 				doc.Submeshes < 7 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 				t.Fatalf("unexpected doc for %s: %+v", style, doc)
@@ -120,7 +120,7 @@ func TestMeshVikingBoatFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshvikingboat",
+			"gen", "mesh", "vikingboat",
 			"-style", "drakkar",
 			"-width", "3.80",
 			"-depth", "17.50",
@@ -198,20 +198,20 @@ func TestMeshVikingBoatCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshvikingboat"},
-		{"meshvikingboat", "extra.glb", "-o", outPath},
-		{"meshvikingboat", "-style", "unknown", "-o", outPath},
-		{"meshvikingboat", "-width", "-1", "-o", outPath},
-		{"meshvikingboat", "-width", "0.5", "-o", outPath},
-		{"meshvikingboat", "-width", "12.0", "-o", outPath},
-		{"meshvikingboat", "-depth", "-2", "-o", outPath},
-		{"meshvikingboat", "-depth", "2.0", "-o", outPath},
-		{"meshvikingboat", "-depth", "50.0", "-o", outPath},
-		{"meshvikingboat", "-height", "-1", "-o", outPath},
-		{"meshvikingboat", "-height", "0.2", "-o", outPath},
-		{"meshvikingboat", "-height", "9.0", "-o", outPath},
-		{"meshvikingboat", "-shields", "-2", "-o", outPath},
-		{"meshvikingboat", "-shields", "15", "-o", outPath},
+		{"gen", "mesh", "vikingboat"},
+		{"gen", "mesh", "vikingboat", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "vikingboat", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "vikingboat", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "vikingboat", "-width", "0.5", "-o", outPath},
+		{"gen", "mesh", "vikingboat", "-width", "12.0", "-o", outPath},
+		{"gen", "mesh", "vikingboat", "-depth", "-2", "-o", outPath},
+		{"gen", "mesh", "vikingboat", "-depth", "2.0", "-o", outPath},
+		{"gen", "mesh", "vikingboat", "-depth", "50.0", "-o", outPath},
+		{"gen", "mesh", "vikingboat", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "vikingboat", "-height", "0.2", "-o", outPath},
+		{"gen", "mesh", "vikingboat", "-height", "9.0", "-o", outPath},
+		{"gen", "mesh", "vikingboat", "-shields", "-2", "-o", outPath},
+		{"gen", "mesh", "vikingboat", "-shields", "15", "-o", outPath},
 	}
 
 	for _, args := range cases {

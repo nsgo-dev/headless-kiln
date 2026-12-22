@@ -124,7 +124,7 @@ func TestMeshIVStandCLIOperations(t *testing.T) {
 	outHospital := filepath.Join(dir, "hospital.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshivstand",
+		"gen", "mesh", "ivstand",
 		"-preset", "hospital",
 		"-scale", "1.2",
 		"-bags", "3",
@@ -142,7 +142,7 @@ func TestMeshIVStandCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshivstand" || doc.Output != outHospital ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outHospital ||
 		doc.Preset != "hospital" || doc.Finish != "rusted" ||
 		doc.Bags != 3 || doc.Pumps != 2 || !doc.Lit ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 5 {
@@ -169,7 +169,7 @@ func TestMeshIVStandCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshivstand",
+		"gen", "mesh", "ivstand",
 		"-preset", "icu",
 		"-out", outICU,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -187,7 +187,7 @@ func TestMeshIVStandCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshivstand",
+			"gen", "mesh", "ivstand",
 			"-preset", "scifi",
 			"-finish", fin,
 			"-lit=false",
@@ -208,17 +208,17 @@ func TestMeshIVStandCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshivstand"},
-		{"meshivstand", "extra.glb", "-out", outPath},
-		{"meshivstand", "-preset", "unknown", "-out", outPath},
-		{"meshivstand", "-scale", "0", "-out", outPath},
-		{"meshivstand", "-scale", "-1", "-out", outPath},
-		{"meshivstand", "-scale", "25", "-out", outPath},
-		{"meshivstand", "-bags", "0", "-out", outPath},
-		{"meshivstand", "-bags", "5", "-out", outPath},
-		{"meshivstand", "-pumps", "-1", "-out", outPath},
-		{"meshivstand", "-pumps", "4", "-out", outPath},
-		{"meshivstand", "-finish", "wood", "-out", outPath},
+		{"gen", "mesh", "ivstand"},
+		{"gen", "mesh", "ivstand", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "ivstand", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "ivstand", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "ivstand", "-scale", "-1", "-out", outPath},
+		{"gen", "mesh", "ivstand", "-scale", "25", "-out", outPath},
+		{"gen", "mesh", "ivstand", "-bags", "0", "-out", outPath},
+		{"gen", "mesh", "ivstand", "-bags", "5", "-out", outPath},
+		{"gen", "mesh", "ivstand", "-pumps", "-1", "-out", outPath},
+		{"gen", "mesh", "ivstand", "-pumps", "4", "-out", outPath},
+		{"gen", "mesh", "ivstand", "-finish", "wood", "-out", outPath},
 	}
 
 	for _, args := range cases {

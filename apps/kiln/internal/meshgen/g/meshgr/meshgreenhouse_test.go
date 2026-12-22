@@ -18,7 +18,7 @@ func TestMeshGreenhouseCLIJSONAndGLB(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshgreenhouse",
+		"gen", "mesh", "greenhouse",
 		"-o", outPath,
 		"-style", "victorian",
 		"-width", "5.0",
@@ -52,7 +52,7 @@ func TestMeshGreenhouseCLIJSONAndGLB(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshgreenhouse" || doc.Style != "victorian" {
+	if !doc.OK || doc.Command != "gen" || doc.Style != "victorian" {
 		t.Fatalf("unexpected header: %+v", doc)
 	}
 	if !doc.Beds || doc.Width != 5.0 || doc.Depth != 7.5 || doc.Height != 4.0 {
@@ -85,7 +85,7 @@ func TestMeshGreenhouseCLIAllStylesTextOutput(t *testing.T) {
 		t.Run(style, func(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
-			code := Run([]string{"meshgreenhouse", "-o", outPath, "-style", style}, nil, &stdout, &stderr)
+			code := Run([]string{"gen", "mesh", "greenhouse", "-o", outPath, "-style", style}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("style %s exit %d, stderr=%s", style, code, stderr.String())
 			}
@@ -108,13 +108,13 @@ func TestMeshGreenhouseCLIUsageErrors(t *testing.T) {
 		args     []string
 		wantExit int
 	}{
-		{"missing-o", []string{"meshgreenhouse"}, ExitUsage},
-		{"extra-pos-arg", []string{"meshgreenhouse", "-o", outPath, "extra"}, ExitUsage},
-		{"bad-width", []string{"meshgreenhouse", "-o", outPath, "-width", "0"}, ExitUsage},
-		{"bad-depth", []string{"meshgreenhouse", "-o", outPath, "-depth", "-2"}, ExitUsage},
-		{"bad-height", []string{"meshgreenhouse", "-o", outPath, "-height", "0"}, ExitUsage},
-		{"bad-style", []string{"meshgreenhouse", "-o", outPath, "-style", "unknown"}, ExitFailed},
-		{"bad-color", []string{"meshgreenhouse", "-o", outPath, "-frame-color", "nothex"}, ExitFailed},
+		{"missing-o", []string{"gen", "mesh", "greenhouse"}, ExitUsage},
+		{"extra-pos-arg", []string{"gen", "mesh", "greenhouse", "-o", outPath, "extra"}, ExitUsage},
+		{"bad-width", []string{"gen", "mesh", "greenhouse", "-o", outPath, "-width", "0"}, ExitUsage},
+		{"bad-depth", []string{"gen", "mesh", "greenhouse", "-o", outPath, "-depth", "-2"}, ExitUsage},
+		{"bad-height", []string{"gen", "mesh", "greenhouse", "-o", outPath, "-height", "0"}, ExitUsage},
+		{"bad-style", []string{"gen", "mesh", "greenhouse", "-o", outPath, "-style", "unknown"}, ExitFailed},
+		{"bad-color", []string{"gen", "mesh", "greenhouse", "-o", outPath, "-frame-color", "nothex"}, ExitFailed},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -104,7 +104,7 @@ func TestTexBrassPlateCLIJSONAndAllStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "bp_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texbrassplate",
+				"gen", "tex", "brassplate",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -142,7 +142,7 @@ func TestTexBrassPlateCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texbrassplate" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Size != 64 || doc.Style != style || doc.Repeat != 2 || doc.Tint != "antique" || doc.Seed != 101 {
@@ -321,7 +321,7 @@ func TestTexBrassPlateOutputModesAndTextOutput(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texbrassplate",
+		"gen", "tex", "brassplate",
 		"-out", outDir,
 		"-style", "perlage",
 		"-size", "32",
@@ -346,7 +346,7 @@ func TestTexBrassPlateOutputModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texbrassplate",
+		"gen", "tex", "brassplate",
 		"-out", pngPath,
 		"-style", "naval",
 		"-size", "32",
@@ -368,16 +368,16 @@ func TestTexBrassPlateCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"texbrassplate", "-json"}, ExitUsage},
-		{"positional-arg", []string{"texbrassplate", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"texbrassplate", "-out", out, "-style", "wood", "-json"}, ExitUsage},
-		{"bad-tint", []string{"texbrassplate", "-out", out, "-tint", "purple", "-json"}, ExitUsage},
-		{"small-size", []string{"texbrassplate", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"texbrassplate", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"zero-repeat", []string{"texbrassplate", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"texbrassplate", "-out", out, "-repeat", "32", "-json"}, ExitUsage},
-		{"negative-wear", []string{"texbrassplate", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"texbrassplate", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "brassplate", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "brassplate", "-out", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "brassplate", "-out", out, "-style", "wood", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "brassplate", "-out", out, "-tint", "purple", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "brassplate", "-out", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "brassplate", "-out", out, "-size", "8192", "-json"}, ExitUsage},
+		{"zero-repeat", []string{"gen", "tex", "brassplate", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "brassplate", "-out", out, "-repeat", "32", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "brassplate", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "brassplate", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -395,7 +395,7 @@ func TestTexBrassPlateCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texbrassplate" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

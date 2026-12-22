@@ -18,7 +18,7 @@ func TestMeshBalconyCLIOperations(t *testing.T) {
 	// JSON modern balcony run with custom dimensions and colors.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshbalcony",
+		"gen", "mesh", "balcony",
 		"-style", "modern",
 		"-width", "3.2",
 		"-depth", "1.3",
@@ -35,7 +35,7 @@ func TestMeshBalconyCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshbalcony" || doc.Output != outModern ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outModern ||
 		doc.Style != "modern" || !doc.Corbels || doc.Submeshes != 3 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -57,7 +57,7 @@ func TestMeshBalconyCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshbalcony",
+		"gen", "mesh", "balcony",
 		"-style", "iron",
 		"-corbels=false",
 		"-o", outIron,
@@ -89,12 +89,12 @@ func TestMeshBalconyCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshbalcony"},
-		{"meshbalcony", "extra.glb", "-o", outPath},
-		{"meshbalcony", "-style", "baroque", "-o", outPath},
-		{"meshbalcony", "-width", "0", "-o", outPath},
-		{"meshbalcony", "-depth", "-1", "-o", outPath},
-		{"meshbalcony", "-rail-height", "0", "-o", outPath},
+		{"gen", "mesh", "balcony"},
+		{"gen", "mesh", "balcony", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "balcony", "-style", "baroque", "-o", outPath},
+		{"gen", "mesh", "balcony", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "balcony", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "balcony", "-rail-height", "0", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -106,12 +106,12 @@ func TestMeshBalconyCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex colors fail in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshbalcony", "-deck-color", "not-a-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "balcony", "-deck-color", "not-a-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad deck-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"meshbalcony", "-rail-color", "#123", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "balcony", "-rail-color", "#123", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad rail-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

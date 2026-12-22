@@ -35,7 +35,7 @@ func TestMeshPodiumAllPresets(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshpodium",
+				"gen", "mesh", "podium",
 				"-preset", tc.name,
 				"-seed", "42",
 				"-json",
@@ -49,7 +49,7 @@ func TestMeshPodiumAllPresets(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshpodium" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Preset != tc.name || doc.Finish != tc.wantFinish ||
@@ -182,7 +182,7 @@ func TestMeshPodiumFlagsAndMeshValidity(t *testing.T) {
 		outPath := filepath.Join(dir, "fin_"+fin+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshpodium",
+			"gen", "mesh", "podium",
 			"-preset", "olympic",
 			"-finish", fin,
 			"-scale", "1.1",
@@ -207,7 +207,7 @@ func TestMeshPodiumDeterminism(t *testing.T) {
 
 	args := func(out string) []string {
 		return []string{
-			"meshpodium",
+			"gen", "mesh", "podium",
 			"-preset", "award",
 			"-finish", "marble",
 			"-scale", "1.15",
@@ -247,14 +247,14 @@ func TestMeshPodiumUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshpodium"},
-		{"meshpodium", "extra.glb", "-out", outPath},
-		{"meshpodium", "-preset", "invalid", "-out", outPath},
-		{"meshpodium", "-finish", "invalid", "-out", outPath},
-		{"meshpodium", "-scale", "0", "-out", outPath},
-		{"meshpodium", "-scale", "-1.5", "-out", outPath},
-		{"meshpodium", "-mics", "-1", "-out", outPath},
-		{"meshpodium", "-mics", "4", "-out", outPath},
+		{"gen", "mesh", "podium"},
+		{"gen", "mesh", "podium", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "podium", "-preset", "invalid", "-out", outPath},
+		{"gen", "mesh", "podium", "-finish", "invalid", "-out", outPath},
+		{"gen", "mesh", "podium", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "podium", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "podium", "-mics", "-1", "-out", outPath},
+		{"gen", "mesh", "podium", "-mics", "4", "-out", outPath},
 	}
 
 	for _, args := range cases {

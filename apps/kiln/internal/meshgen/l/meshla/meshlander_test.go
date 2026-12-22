@@ -110,7 +110,7 @@ func TestMeshLanderDeterminism(t *testing.T) {
 
 	argsFor := func(out string) []string {
 		return []string{
-			"meshlander",
+			"gen", "mesh", "lander",
 			"-style", "lunar",
 			"-width", "5.0",
 			"-depth", "5.0",
@@ -151,7 +151,7 @@ func TestMeshLanderCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshlander",
+		"gen", "mesh", "lander",
 		"-style", "lunar",
 		"-width", "4.8",
 		"-depth", "4.8",
@@ -167,7 +167,7 @@ func TestMeshLanderCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshlander" || doc.Output != outLunar ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outLunar ||
 		doc.Style != "lunar" || doc.Legs != 4 || doc.Submeshes < 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -192,7 +192,7 @@ func TestMeshLanderCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshlander",
+		"gen", "mesh", "lander",
 		"-style", "colony",
 		"-legs", "6",
 		"-o", outColony,
@@ -209,17 +209,17 @@ func TestMeshLanderCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshlander"},
-		{"meshlander", "extra.glb", "-o", outPath},
-		{"meshlander", "-style", "unknown", "-o", outPath},
-		{"meshlander", "-width", "0", "-o", outPath},
-		{"meshlander", "-width", "50", "-o", outPath},
-		{"meshlander", "-depth", "1.0", "-o", outPath},
-		{"meshlander", "-height", "-2", "-o", outPath},
-		{"meshlander", "-legs", "2", "-o", outPath},
-		{"meshlander", "-legs", "9", "-o", outPath},
-		{"meshlander", "-segments", "4", "-o", outPath},
-		{"meshlander", "-segments", "80", "-o", outPath},
+		{"gen", "mesh", "lander"},
+		{"gen", "mesh", "lander", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "lander", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "lander", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "lander", "-width", "50", "-o", outPath},
+		{"gen", "mesh", "lander", "-depth", "1.0", "-o", outPath},
+		{"gen", "mesh", "lander", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "lander", "-legs", "2", "-o", outPath},
+		{"gen", "mesh", "lander", "-legs", "9", "-o", outPath},
+		{"gen", "mesh", "lander", "-segments", "4", "-o", outPath},
+		{"gen", "mesh", "lander", "-segments", "80", "-o", outPath},
 	}
 
 	for _, args := range cases {

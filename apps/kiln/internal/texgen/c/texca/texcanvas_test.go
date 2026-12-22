@@ -24,7 +24,7 @@ func TestTexCanvasCLIAllStylesAndMaps(t *testing.T) {
 			}
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texcanvas",
+				"gen", "tex", "canvas",
 				"-out", outDir,
 				"-style", style,
 				"-size", "64",
@@ -61,7 +61,7 @@ func TestTexCanvasCLIAllStylesAndMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texcanvas" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Style != style || doc.Size != 64 || doc.Repeat != 8 || doc.Seed != 101 {
@@ -217,7 +217,7 @@ func TestTexCanvasTintWearAndOutputModes(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texcanvas",
+		"gen", "tex", "canvas",
 		"-out", prefix,
 		"-style", "tarp",
 		"-size", "48",
@@ -269,17 +269,17 @@ func TestTexCanvasCLIValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing-out", []string{"texcanvas", "-json"}},
-		{"positional-arg", []string{"texcanvas", "-out", out, "extra", "-json"}},
-		{"bad-style", []string{"texcanvas", "-out", out, "-style", "silk", "-json"}},
-		{"bad-tint-short", []string{"texcanvas", "-out", out, "-tint", "#fff", "-json"}},
-		{"bad-tint-hex", []string{"texcanvas", "-out", out, "-tint", "#zzzzzz", "-json"}},
-		{"size-too-small", []string{"texcanvas", "-out", out, "-size", "8", "-json"}},
-		{"size-too-large", []string{"texcanvas", "-out", out, "-size", "8192", "-json"}},
-		{"repeat-too-small", []string{"texcanvas", "-out", out, "-repeat", "1", "-json"}},
-		{"repeat-too-large", []string{"texcanvas", "-out", out, "-repeat", "256", "-json"}},
-		{"wear-negative", []string{"texcanvas", "-out", out, "-wear", "-0.1", "-json"}},
-		{"wear-over-one", []string{"texcanvas", "-out", out, "-wear", "1.5", "-json"}},
+		{"missing-out", []string{"gen", "tex", "canvas", "-json"}},
+		{"positional-arg", []string{"gen", "tex", "canvas", "-out", out, "extra", "-json"}},
+		{"bad-style", []string{"gen", "tex", "canvas", "-out", out, "-style", "silk", "-json"}},
+		{"bad-tint-short", []string{"gen", "tex", "canvas", "-out", out, "-tint", "#fff", "-json"}},
+		{"bad-tint-hex", []string{"gen", "tex", "canvas", "-out", out, "-tint", "#zzzzzz", "-json"}},
+		{"size-too-small", []string{"gen", "tex", "canvas", "-out", out, "-size", "8", "-json"}},
+		{"size-too-large", []string{"gen", "tex", "canvas", "-out", out, "-size", "8192", "-json"}},
+		{"repeat-too-small", []string{"gen", "tex", "canvas", "-out", out, "-repeat", "1", "-json"}},
+		{"repeat-too-large", []string{"gen", "tex", "canvas", "-out", out, "-repeat", "256", "-json"}},
+		{"wear-negative", []string{"gen", "tex", "canvas", "-out", out, "-wear", "-0.1", "-json"}},
+		{"wear-over-one", []string{"gen", "tex", "canvas", "-out", out, "-wear", "1.5", "-json"}},
 	}
 
 	for _, tc := range cases {
@@ -297,7 +297,7 @@ func TestTexCanvasCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texcanvas" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

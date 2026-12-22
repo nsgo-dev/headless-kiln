@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cligen"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 )
@@ -172,10 +174,14 @@ func TestHelpOutput(t *testing.T) {
 	}
 }
 
-// TestNoFlagNamedH keeps -h meaning help for every command, so `kiln <cmd> -h` exits 0.
+// TestNoFlagNamedH keeps -h meaning help for every command and generator, so `kiln <cmd> -h` and `kiln gen <family> <kind> -h` exit 0.
 func TestNoFlagNamedH(t *testing.T) {
 	withProbe(t)
-	for _, c := range cliassetgraph.Commands {
+	commands := slices.Clone(cliassetgraph.Commands)
+	for _, g := range cligen.Catalog {
+		commands = append(commands, g.Named())
+	}
+	for _, c := range commands {
 		fs := cliassemble2.NewFlagSet(c, &bytes.Buffer{})
 		c.Define(&cliassemble2.App{}, fs)
 		for _, name := range []string{"h", "help"} {

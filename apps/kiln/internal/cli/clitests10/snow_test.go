@@ -15,7 +15,7 @@ import (
 func TestSnowBenchGolden(t *testing.T) {
 	dir := t.TempDir()
 	bench := filepath.Join(dir, "bench.glb")
-	if code, _, stderr := clitest1.RunCapture(t, "meshbench", "-o", bench); code != clicore.ExitOK {
+	if code, _, stderr := clitest1.RunCapture(t, "gen", "mesh", "bench", "-o", bench); code != clicore.ExitOK {
 		t.Fatalf("meshbench: exit %d\n%s", code, stderr)
 	}
 	snowy := filepath.Join(dir, "bench-snow.glb")

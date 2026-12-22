@@ -20,7 +20,7 @@ func TestTexSandstoneWallAllStylesAndMaps(t *testing.T) {
 			outDir := filepath.Join(t.TempDir(), style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texsandstonewall",
+				"gen", "tex", "sandstonewall",
 				"-out", outDir,
 				"-style", style,
 				"-size", "64",
@@ -38,7 +38,7 @@ func TestTexSandstoneWallAllStylesAndMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texsandstonewall" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Style != style || doc.Size != 64 || doc.Repeat != 4 || doc.Wear != 0.45 || doc.Seed != 101 {
@@ -145,7 +145,7 @@ func TestTexSandstoneWallDeterminismAndSeedVariation(t *testing.T) {
 	runOnce := func(outDir, seed string) map[string][]byte {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"texsandstonewall",
+			"gen", "tex", "sandstonewall",
 			"-out", outDir,
 			"-style", "petra",
 			"-size", "48",
@@ -265,17 +265,17 @@ func TestTexSandstoneWallCLIValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing-out", []string{"texsandstonewall", "-json"}},
-		{"positional-arg", []string{"texsandstonewall", "-out", outDir, "extra", "-json"}},
-		{"bad-style", []string{"texsandstonewall", "-out", outDir, "-style", "granite", "-json"}},
-		{"size-too-small", []string{"texsandstonewall", "-out", outDir, "-size", "8", "-json"}},
-		{"size-too-large", []string{"texsandstonewall", "-out", outDir, "-size", "8192", "-json"}},
-		{"repeat-too-small", []string{"texsandstonewall", "-out", outDir, "-repeat", "0", "-json"}},
-		{"repeat-too-large", []string{"texsandstonewall", "-out", outDir, "-repeat", "64", "-json"}},
-		{"wear-negative", []string{"texsandstonewall", "-out", outDir, "-wear", "-0.1", "-json"}},
-		{"wear-over-one", []string{"texsandstonewall", "-out", outDir, "-wear", "1.5", "-json"}},
-		{"bad-tint-format", []string{"texsandstonewall", "-out", outDir, "-tint", "not-hex", "-json"}},
-		{"bad-tint-length", []string{"texsandstonewall", "-out", outDir, "-tint", "#12345", "-json"}},
+		{"missing-out", []string{"gen", "tex", "sandstonewall", "-json"}},
+		{"positional-arg", []string{"gen", "tex", "sandstonewall", "-out", outDir, "extra", "-json"}},
+		{"bad-style", []string{"gen", "tex", "sandstonewall", "-out", outDir, "-style", "granite", "-json"}},
+		{"size-too-small", []string{"gen", "tex", "sandstonewall", "-out", outDir, "-size", "8", "-json"}},
+		{"size-too-large", []string{"gen", "tex", "sandstonewall", "-out", outDir, "-size", "8192", "-json"}},
+		{"repeat-too-small", []string{"gen", "tex", "sandstonewall", "-out", outDir, "-repeat", "0", "-json"}},
+		{"repeat-too-large", []string{"gen", "tex", "sandstonewall", "-out", outDir, "-repeat", "64", "-json"}},
+		{"wear-negative", []string{"gen", "tex", "sandstonewall", "-out", outDir, "-wear", "-0.1", "-json"}},
+		{"wear-over-one", []string{"gen", "tex", "sandstonewall", "-out", outDir, "-wear", "1.5", "-json"}},
+		{"bad-tint-format", []string{"gen", "tex", "sandstonewall", "-out", outDir, "-tint", "not-hex", "-json"}},
+		{"bad-tint-length", []string{"gen", "tex", "sandstonewall", "-out", outDir, "-tint", "#12345", "-json"}},
 	}
 
 	for _, tc := range cases {
@@ -293,7 +293,7 @@ func TestTexSandstoneWallCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texsandstonewall" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

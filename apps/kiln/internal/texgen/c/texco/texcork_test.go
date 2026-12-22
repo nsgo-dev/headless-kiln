@@ -19,7 +19,7 @@ func TestTexCorkCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texcork",
+		"gen", "tex", "cork",
 		"-width", "96",
 		"-height", "96",
 		"-preset", "tiled",
@@ -44,7 +44,7 @@ func TestTexCorkCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texcork" ||
+	if !doc.OK || doc.Command != "gen" ||
 		doc.Preset != "tiled" || doc.Mode != "albedo" ||
 		doc.Width != 96 || doc.Height != 96 || doc.Seed != 7 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -70,7 +70,7 @@ func TestTexCorkCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texcork",
+		"gen", "tex", "cork",
 		"-width", "64",
 		"-height", "64",
 		"-preset", "raw",
@@ -95,24 +95,24 @@ func TestTexCorkCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texcork"},
-		{"texcork", "extra-arg", "-o", outPath},
-		{"texcork", "-preset", "unknown", "-o", outPath},
-		{"texcork", "-mode", "unknown", "-o", outPath},
-		{"texcork", "-width", "0", "-o", outPath},
-		{"texcork", "-width", "8192", "-o", outPath},
-		{"texcork", "-height", "-1", "-o", outPath},
-		{"texcork", "-height", "8192", "-o", outPath},
-		{"texcork", "-scale", "0.1", "-o", outPath},
-		{"texcork", "-scale", "10", "-o", outPath},
-		{"texcork", "-grain-size", "0.1", "-o", outPath},
-		{"texcork", "-grain-size", "5", "-o", outPath},
-		{"texcork", "-pore-depth", "-0.1", "-o", outPath},
-		{"texcork", "-pore-depth", "1.5", "-o", outPath},
-		{"texcork", "-color-variation", "-0.1", "-o", outPath},
-		{"texcork", "-color-variation", "1.5", "-o", outPath},
-		{"texcork", "-wear", "-0.1", "-o", outPath},
-		{"texcork", "-wear", "1.5", "-o", outPath},
+		{"gen", "tex", "cork"},
+		{"gen", "tex", "cork", "extra-arg", "-o", outPath},
+		{"gen", "tex", "cork", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "cork", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "cork", "-width", "0", "-o", outPath},
+		{"gen", "tex", "cork", "-width", "8192", "-o", outPath},
+		{"gen", "tex", "cork", "-height", "-1", "-o", outPath},
+		{"gen", "tex", "cork", "-height", "8192", "-o", outPath},
+		{"gen", "tex", "cork", "-scale", "0.1", "-o", outPath},
+		{"gen", "tex", "cork", "-scale", "10", "-o", outPath},
+		{"gen", "tex", "cork", "-grain-size", "0.1", "-o", outPath},
+		{"gen", "tex", "cork", "-grain-size", "5", "-o", outPath},
+		{"gen", "tex", "cork", "-pore-depth", "-0.1", "-o", outPath},
+		{"gen", "tex", "cork", "-pore-depth", "1.5", "-o", outPath},
+		{"gen", "tex", "cork", "-color-variation", "-0.1", "-o", outPath},
+		{"gen", "tex", "cork", "-color-variation", "1.5", "-o", outPath},
+		{"gen", "tex", "cork", "-wear", "-0.1", "-o", outPath},
+		{"gen", "tex", "cork", "-wear", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

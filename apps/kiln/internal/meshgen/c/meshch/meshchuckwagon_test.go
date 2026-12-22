@@ -135,7 +135,7 @@ func TestMeshChuckwagonCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshchuckwagon",
+		"gen", "mesh", "chuckwagon",
 		"-style", "western",
 		"-width", "1.9",
 		"-depth", "3.7",
@@ -153,7 +153,7 @@ func TestMeshChuckwagonCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshchuckwagon" || doc.Output != outWestern ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outWestern ||
 		doc.Style != "western" || doc.Spokes != 12 || doc.Hoops != 5 ||
 		doc.Submeshes != 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -179,7 +179,7 @@ func TestMeshChuckwagonCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshchuckwagon",
+		"gen", "mesh", "chuckwagon",
 		"-style", "caravan",
 		"-o", outCaravan,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -195,16 +195,16 @@ func TestMeshChuckwagonCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshchuckwagon"},
-		{"meshchuckwagon", "extra.glb", "-o", outPath},
-		{"meshchuckwagon", "-style", "unknown", "-o", outPath},
-		{"meshchuckwagon", "-width", "0", "-o", outPath},
-		{"meshchuckwagon", "-depth", "-1", "-o", outPath},
-		{"meshchuckwagon", "-height", "0", "-o", outPath},
-		{"meshchuckwagon", "-spokes", "5", "-o", outPath},
-		{"meshchuckwagon", "-spokes", "25", "-o", outPath},
-		{"meshchuckwagon", "-hoops", "2", "-o", outPath},
-		{"meshchuckwagon", "-hoops", "11", "-o", outPath},
+		{"gen", "mesh", "chuckwagon"},
+		{"gen", "mesh", "chuckwagon", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "chuckwagon", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "chuckwagon", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "chuckwagon", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "chuckwagon", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "chuckwagon", "-spokes", "5", "-o", outPath},
+		{"gen", "mesh", "chuckwagon", "-spokes", "25", "-o", outPath},
+		{"gen", "mesh", "chuckwagon", "-hoops", "2", "-o", outPath},
+		{"gen", "mesh", "chuckwagon", "-hoops", "11", "-o", outPath},
 	}
 
 	for _, args := range cases {

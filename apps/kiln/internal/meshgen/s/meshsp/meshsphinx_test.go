@@ -29,7 +29,7 @@ func TestMeshSphinxAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshsphinx",
+				"gen", "mesh", "sphinx",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -43,7 +43,7 @@ func TestMeshSphinxAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshsphinx" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Lit || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -150,7 +150,7 @@ func TestMeshSphinxLitToggleAndCustomDimensions(t *testing.T) {
 
 	var stdoutLit, stderrLit bytes.Buffer
 	if code := Run([]string{
-		"meshsphinx",
+		"gen", "mesh", "sphinx",
 		"-style", "guardian",
 		"-width", "5.00",
 		"-depth", "11.50",
@@ -169,7 +169,7 @@ func TestMeshSphinxLitToggleAndCustomDimensions(t *testing.T) {
 
 	var stdoutUnlit, stderrUnlit bytes.Buffer
 	if code := Run([]string{
-		"meshsphinx",
+		"gen", "mesh", "sphinx",
 		"-style", "guardian",
 		"-width", "5.00",
 		"-depth", "11.50",
@@ -265,7 +265,7 @@ func TestMeshSphinxDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshsphinx",
+			"gen", "mesh", "sphinx",
 			"-style", "ruined",
 			"-seed", "123",
 			"-o", out,
@@ -292,13 +292,13 @@ func TestMeshSphinxCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshsphinx"},
-		{"meshsphinx", "extra.glb", "-o", outPath},
-		{"meshsphinx", "-style", "pharaoh", "-o", outPath},
-		{"meshsphinx", "-width", "0.1", "-o", outPath},
-		{"meshsphinx", "-width", "99.0", "-o", outPath},
-		{"meshsphinx", "-depth", "-1", "-o", outPath},
-		{"meshsphinx", "-height", "99.0", "-o", outPath},
+		{"gen", "mesh", "sphinx"},
+		{"gen", "mesh", "sphinx", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "sphinx", "-style", "pharaoh", "-o", outPath},
+		{"gen", "mesh", "sphinx", "-width", "0.1", "-o", outPath},
+		{"gen", "mesh", "sphinx", "-width", "99.0", "-o", outPath},
+		{"gen", "mesh", "sphinx", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "sphinx", "-height", "99.0", "-o", outPath},
 	}
 
 	for _, args := range cases {

@@ -29,7 +29,7 @@ func TestMeshNetShedAllStylesJSON(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshnetshed",
+				"gen", "mesh", "netshed",
 				"-o", outPath,
 				"-style", tc.name,
 				"-seed", "42",
@@ -63,7 +63,7 @@ func TestMeshNetShedAllStylesJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshnetshed" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != tc.name {
@@ -223,7 +223,7 @@ func TestMeshNetShedTextOutputAndErrors(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshnetshed",
+		"gen", "mesh", "netshed",
 		"-o", outPath,
 		"-style", "shack",
 		"-width", "4.5",
@@ -245,14 +245,14 @@ func TestMeshNetShedTextOutputAndErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing_out", []string{"meshnetshed"}, ExitUsage},
-		{"extra_arg", []string{"meshnetshed", "-o", outPath, "extra"}, ExitUsage},
-		{"bad_style", []string{"meshnetshed", "-o", outPath, "-style", "boathouse"}, ExitUsage},
-		{"width_too_small", []string{"meshnetshed", "-o", outPath, "-width", "0.5"}, ExitUsage},
-		{"width_too_large", []string{"meshnetshed", "-o", outPath, "-width", "20"}, ExitUsage},
-		{"depth_too_small", []string{"meshnetshed", "-o", outPath, "-depth", "1.0"}, ExitUsage},
-		{"height_too_small", []string{"meshnetshed", "-o", outPath, "-height", "1.2"}, ExitUsage},
-		{"height_too_large", []string{"meshnetshed", "-o", outPath, "-height", "15"}, ExitUsage},
+		{"missing_out", []string{"gen", "mesh", "netshed"}, ExitUsage},
+		{"extra_arg", []string{"gen", "mesh", "netshed", "-o", outPath, "extra"}, ExitUsage},
+		{"bad_style", []string{"gen", "mesh", "netshed", "-o", outPath, "-style", "boathouse"}, ExitUsage},
+		{"width_too_small", []string{"gen", "mesh", "netshed", "-o", outPath, "-width", "0.5"}, ExitUsage},
+		{"width_too_large", []string{"gen", "mesh", "netshed", "-o", outPath, "-width", "20"}, ExitUsage},
+		{"depth_too_small", []string{"gen", "mesh", "netshed", "-o", outPath, "-depth", "1.0"}, ExitUsage},
+		{"height_too_small", []string{"gen", "mesh", "netshed", "-o", outPath, "-height", "1.2"}, ExitUsage},
+		{"height_too_large", []string{"gen", "mesh", "netshed", "-o", outPath, "-height", "15"}, ExitUsage},
 	}
 
 	for _, tc := range errCases {

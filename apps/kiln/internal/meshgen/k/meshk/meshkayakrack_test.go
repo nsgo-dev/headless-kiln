@@ -171,7 +171,7 @@ func TestMeshKayakRackCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshkayakrack",
+		"gen", "mesh", "kayakrack",
 		"-style", "lakeside",
 		"-width", "2.5",
 		"-depth", "1.15",
@@ -189,7 +189,7 @@ func TestMeshKayakRackCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshkayakrack" || doc.Output != outLakeside ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outLakeside ||
 		doc.Style != "lakeside" || doc.Tiers != 3 || !doc.Paddles ||
 		doc.Submeshes < 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -215,7 +215,7 @@ func TestMeshKayakRackCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshkayakrack",
+		"gen", "mesh", "kayakrack",
 		"-style", "marina",
 		"-tiers", "2",
 		"-paddles=false",
@@ -233,15 +233,15 @@ func TestMeshKayakRackCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshkayakrack"},
-		{"meshkayakrack", "extra.glb", "-o", outPath},
-		{"meshkayakrack", "-style", "unknown", "-o", outPath},
-		{"meshkayakrack", "-width", "0", "-o", outPath},
-		{"meshkayakrack", "-width", "-2", "-o", outPath},
-		{"meshkayakrack", "-depth", "0", "-o", outPath},
-		{"meshkayakrack", "-height", "-1", "-o", outPath},
-		{"meshkayakrack", "-tiers", "0", "-o", outPath},
-		{"meshkayakrack", "-tiers", "5", "-o", outPath},
+		{"gen", "mesh", "kayakrack"},
+		{"gen", "mesh", "kayakrack", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "kayakrack", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "kayakrack", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "kayakrack", "-width", "-2", "-o", outPath},
+		{"gen", "mesh", "kayakrack", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "kayakrack", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "kayakrack", "-tiers", "0", "-o", outPath},
+		{"gen", "mesh", "kayakrack", "-tiers", "5", "-o", outPath},
 	}
 
 	for _, args := range cases {

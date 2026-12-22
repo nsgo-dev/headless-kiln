@@ -28,7 +28,7 @@ func TestMeshXrayScannerStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshxrayscanner",
+				"gen", "mesh", "xrayscanner",
 				"-style", tc.name,
 				"-json",
 				"-out", outPath,
@@ -41,7 +41,7 @@ func TestMeshXrayScannerStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshxrayscanner" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Lit || !doc.HasEmissive ||
 				doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < tc.minMaterials {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
@@ -196,7 +196,7 @@ func TestMeshXrayScannerDeterminismAndPlainOutput(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshxrayscanner",
+			"gen", "mesh", "xrayscanner",
 			"-style", "airport",
 			"-material", "customs",
 			"-length", "4.50",
@@ -235,15 +235,15 @@ func TestMeshXrayScannerValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing output", []string{"meshxrayscanner"}},
-		{"positional arg", []string{"meshxrayscanner", "-out", out, "extra"}},
-		{"invalid style", []string{"meshxrayscanner", "-style", "orbital", "-out", out}},
-		{"invalid material", []string{"meshxrayscanner", "-material", "wood", "-out", out}},
-		{"negative length", []string{"meshxrayscanner", "-length", "-1", "-out", out}},
-		{"zero width", []string{"meshxrayscanner", "-width", "0", "-out", out}},
-		{"negative height", []string{"meshxrayscanner", "-height", "-0.5", "-out", out}},
-		{"trays below 0", []string{"meshxrayscanner", "-trays", "-1", "-out", out}},
-		{"trays above 6", []string{"meshxrayscanner", "-trays", "7", "-out", out}},
+		{"missing output", []string{"gen", "mesh", "xrayscanner"}},
+		{"positional arg", []string{"gen", "mesh", "xrayscanner", "-out", out, "extra"}},
+		{"invalid style", []string{"gen", "mesh", "xrayscanner", "-style", "orbital", "-out", out}},
+		{"invalid material", []string{"gen", "mesh", "xrayscanner", "-material", "wood", "-out", out}},
+		{"negative length", []string{"gen", "mesh", "xrayscanner", "-length", "-1", "-out", out}},
+		{"zero width", []string{"gen", "mesh", "xrayscanner", "-width", "0", "-out", out}},
+		{"negative height", []string{"gen", "mesh", "xrayscanner", "-height", "-0.5", "-out", out}},
+		{"trays below 0", []string{"gen", "mesh", "xrayscanner", "-trays", "-1", "-out", out}},
+		{"trays above 6", []string{"gen", "mesh", "xrayscanner", "-trays", "7", "-out", out}},
 	}
 
 	for _, tc := range cases {

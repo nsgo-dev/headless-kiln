@@ -41,7 +41,7 @@ func TestMeshWinePressAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshwinepress",
+				"gen", "mesh", "winepress",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -55,7 +55,7 @@ func TestMeshWinePressAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshwinepress" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Props || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -187,11 +187,11 @@ func TestMeshWinePressUsageErrors(t *testing.T) {
 	out := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshwinepress"},
-		{"meshwinepress", "-o", out, "extra"},
-		{"meshwinepress", "-o", out, "-style", "unknown"},
-		{"meshwinepress", "-o", out, "-width", "-1"},
-		{"meshwinepress", "-o", out, "-press", "1.5"},
+		{"gen", "mesh", "winepress"},
+		{"gen", "mesh", "winepress", "-o", out, "extra"},
+		{"gen", "mesh", "winepress", "-o", out, "-style", "unknown"},
+		{"gen", "mesh", "winepress", "-o", out, "-width", "-1"},
+		{"gen", "mesh", "winepress", "-o", out, "-press", "1.5"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer

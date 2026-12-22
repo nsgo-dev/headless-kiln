@@ -16,7 +16,7 @@ func TestTexSmokeCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texsmoke",
+		"gen", "tex", "smoke",
 		"-width", "128",
 		"-height", "96",
 		"-mode", "explosion",
@@ -37,7 +37,7 @@ func TestTexSmokeCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texsmoke" || doc.Mode != "explosion" ||
+	if !doc.OK || doc.Command != "gen" || doc.Mode != "explosion" ||
 		doc.Width != 128 || doc.Height != 96 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -61,7 +61,7 @@ func TestTexSmokeCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texsmoke",
+		"gen", "tex", "smoke",
 		"-width", "64",
 		"-height", "64",
 		"-mode", "plume",
@@ -83,18 +83,18 @@ func TestTexSmokeCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	usageCases := [][]string{
-		{"texsmoke"},
-		{"texsmoke", "extra-arg", "-o", outPath},
-		{"texsmoke", "-mode", "unknown", "-o", outPath},
-		{"texsmoke", "-width", "16", "-o", outPath},
-		{"texsmoke", "-width", "5000", "-o", outPath},
-		{"texsmoke", "-height", "8", "-o", outPath},
-		{"texsmoke", "-density", "0.05", "-o", outPath},
-		{"texsmoke", "-density", "1.5", "-o", outPath},
-		{"texsmoke", "-turbulence", "-0.1", "-o", outPath},
-		{"texsmoke", "-turbulence", "2.5", "-o", outPath},
-		{"texsmoke", "-softness", "0.01", "-o", outPath},
-		{"texsmoke", "-softness", "1.5", "-o", outPath},
+		{"gen", "tex", "smoke"},
+		{"gen", "tex", "smoke", "extra-arg", "-o", outPath},
+		{"gen", "tex", "smoke", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "smoke", "-width", "16", "-o", outPath},
+		{"gen", "tex", "smoke", "-width", "5000", "-o", outPath},
+		{"gen", "tex", "smoke", "-height", "8", "-o", outPath},
+		{"gen", "tex", "smoke", "-density", "0.05", "-o", outPath},
+		{"gen", "tex", "smoke", "-density", "1.5", "-o", outPath},
+		{"gen", "tex", "smoke", "-turbulence", "-0.1", "-o", outPath},
+		{"gen", "tex", "smoke", "-turbulence", "2.5", "-o", outPath},
+		{"gen", "tex", "smoke", "-softness", "0.01", "-o", outPath},
+		{"gen", "tex", "smoke", "-softness", "1.5", "-o", outPath},
 	}
 
 	for _, args := range usageCases {
@@ -106,14 +106,14 @@ func TestTexSmokeCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails with ExitFailed and valid JSON failure envelope when -json is set.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texsmoke", "-light", "#ZZZZZZ", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "tex", "smoke", "-light", "#ZZZZZZ", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("invalid color exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 	var failDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {
 		t.Fatalf("unmarshal failure json: %v\n%s", err, stdout.String())
 	}
-	if failDoc.OK || failDoc.Command != "texsmoke" || failDoc.Error == "" {
+	if failDoc.OK || failDoc.Command != "gen" || failDoc.Error == "" {
 		t.Fatalf("unexpected failure json: %+v", failDoc)
 	}
 }

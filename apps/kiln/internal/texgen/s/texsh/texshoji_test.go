@@ -21,7 +21,7 @@ func TestTexShojiCLIJSONAndAllStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "shoji_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texshoji",
+				"gen", "tex", "shoji",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -58,7 +58,7 @@ func TestTexShojiCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texshoji" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Size != 64 || doc.Style != style || doc.Repeat != 2 || doc.Tint != "hinoki" || doc.Seed != 101 {
@@ -220,7 +220,7 @@ func TestTexShojiOutputPathModesAndTextOutput(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texshoji",
+		"gen", "tex", "shoji",
 		"-out", outDir,
 		"-style", "asanoha",
 		"-size", "32",
@@ -245,7 +245,7 @@ func TestTexShojiOutputPathModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texshoji",
+		"gen", "tex", "shoji",
 		"-out", pngPath,
 		"-size", "32",
 		"-repeat", "2",
@@ -267,16 +267,16 @@ func TestTexShojiCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"texshoji", "-json"}, ExitUsage},
-		{"positional-arg", []string{"texshoji", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"texshoji", "-out", out, "-style", "bamboo", "-json"}, ExitUsage},
-		{"bad-tint", []string{"texshoji", "-out", out, "-tint", "neon", "-json"}, ExitUsage},
-		{"small-size", []string{"texshoji", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"texshoji", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"small-repeat", []string{"texshoji", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"texshoji", "-out", out, "-repeat", "64", "-json"}, ExitUsage},
-		{"negative-wear", []string{"texshoji", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"texshoji", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "shoji", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "shoji", "-out", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "shoji", "-out", out, "-style", "bamboo", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "shoji", "-out", out, "-tint", "neon", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "shoji", "-out", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "shoji", "-out", out, "-size", "8192", "-json"}, ExitUsage},
+		{"small-repeat", []string{"gen", "tex", "shoji", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "shoji", "-out", out, "-repeat", "64", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "shoji", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "shoji", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -294,7 +294,7 @@ func TestTexShojiCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texshoji" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

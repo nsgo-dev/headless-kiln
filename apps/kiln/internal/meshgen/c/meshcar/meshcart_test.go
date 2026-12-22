@@ -19,7 +19,7 @@ func TestMeshCartCLIOperations(t *testing.T) {
 	outWagon := filepath.Join(dir, "wagon.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshcart",
+		"gen", "mesh", "cart",
 		"-style", "wagon",
 		"-length", "2.4",
 		"-width", "1.2",
@@ -40,7 +40,7 @@ func TestMeshCartCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshcart" || doc.Output != outWagon ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outWagon ||
 		doc.Style != "wagon" || doc.Spokes != 10 || !doc.Canopy ||
 		doc.Vertices == 0 || doc.Triangles == 0 || len(doc.Materials) != 3 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -66,7 +66,7 @@ func TestMeshCartCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshcart",
+		"gen", "mesh", "cart",
 		"-style", "minecart",
 		"-o", outMinecart,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -82,14 +82,14 @@ func TestMeshCartCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcart"},
-		{"meshcart", "extra.glb", "-o", outPath},
-		{"meshcart", "-style", "sled", "-o", outPath},
-		{"meshcart", "-length", "0", "-o", outPath},
-		{"meshcart", "-width", "-0.5", "-o", outPath},
-		{"meshcart", "-wheel-radius", "0", "-o", outPath},
-		{"meshcart", "-spokes", "2", "-o", outPath},
-		{"meshcart", "-spokes", "33", "-o", outPath},
+		{"gen", "mesh", "cart"},
+		{"gen", "mesh", "cart", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "cart", "-style", "sled", "-o", outPath},
+		{"gen", "mesh", "cart", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "cart", "-width", "-0.5", "-o", outPath},
+		{"gen", "mesh", "cart", "-wheel-radius", "0", "-o", outPath},
+		{"gen", "mesh", "cart", "-spokes", "2", "-o", outPath},
+		{"gen", "mesh", "cart", "-spokes", "33", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -101,7 +101,7 @@ func TestMeshCartCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshcart", "-wood-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "cart", "-wood-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad wood color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

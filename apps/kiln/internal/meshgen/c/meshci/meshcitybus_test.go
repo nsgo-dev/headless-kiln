@@ -34,7 +34,7 @@ func TestMeshCityBusAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshcitybus",
+				"gen", "mesh", "citybus",
 				"-o", outPath,
 				"-style", style,
 				"-seed", "19",
@@ -48,7 +48,7 @@ func TestMeshCityBusAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshcitybus" || doc.Style != style || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Style != style || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Vertices < 1000 || doc.Triangles < 600 || doc.Submeshes != len(wantMats) {
@@ -177,7 +177,7 @@ func TestMeshCityBusFlagsAndDeterminism(t *testing.T) {
 	outB := filepath.Join(dir, "detB.glb")
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{"meshcitybus", "-o", out, "-style", "coach", "-doors", "-seed", "42"}, nil, &stdout, &stderr); code != ExitOK {
+		if code := Run([]string{"gen", "mesh", "citybus", "-o", out, "-style", "coach", "-doors", "-seed", "42"}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("deterministic run failed: %s", stderr.String())
 		}
 		if !strings.Contains(stdout.String(), "style=coach") || !strings.Contains(stdout.String(), "doors=true") || !strings.Contains(stdout.String(), out) {
@@ -202,15 +202,15 @@ func TestMeshCityBusValidationErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshcitybus"},
-		{"meshcitybus", "extra.glb", "-o", outPath},
-		{"meshcitybus", "-style", "trolley", "-o", outPath},
-		{"meshcitybus", "-width", "1.0", "-o", outPath},
-		{"meshcitybus", "-width", "5.0", "-o", outPath},
-		{"meshcitybus", "-depth", "4.0", "-o", outPath},
-		{"meshcitybus", "-depth", "25.0", "-o", outPath},
-		{"meshcitybus", "-height", "1.5", "-o", outPath},
-		{"meshcitybus", "-height", "7.0", "-o", outPath},
+		{"gen", "mesh", "citybus"},
+		{"gen", "mesh", "citybus", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "citybus", "-style", "trolley", "-o", outPath},
+		{"gen", "mesh", "citybus", "-width", "1.0", "-o", outPath},
+		{"gen", "mesh", "citybus", "-width", "5.0", "-o", outPath},
+		{"gen", "mesh", "citybus", "-depth", "4.0", "-o", outPath},
+		{"gen", "mesh", "citybus", "-depth", "25.0", "-o", outPath},
+		{"gen", "mesh", "citybus", "-height", "1.5", "-o", outPath},
+		{"gen", "mesh", "citybus", "-height", "7.0", "-o", outPath},
 	}
 
 	for _, args := range cases {

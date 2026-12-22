@@ -44,7 +44,7 @@ func TestTexSnowDriftAllStylesAndMaps(t *testing.T) {
 			outDir := filepath.Join(baseDir, "snow_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texsnowdrift",
+				"gen", "tex", "snowdrift",
 				"-out", outDir,
 				"-style", style,
 				"-size", "64",
@@ -61,7 +61,7 @@ func TestTexSnowDriftAllStylesAndMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texsnowdrift" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected envelope: %+v", doc)
 			}
 			if doc.OutDir != outDir || doc.Style != style || doc.Size != 64 || doc.Repeat != 3 || doc.Seed != 101 {
@@ -132,7 +132,7 @@ func TestTexSnowDriftAllStylesAndMaps(t *testing.T) {
 	textDir := filepath.Join(baseDir, "text_out")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texsnowdrift",
+		"gen", "tex", "snowdrift",
 		"-out", textDir,
 		"-style", "crust",
 		"-size", "32",
@@ -160,7 +160,7 @@ func TestTexSnowDriftDeterminismAndSeamless(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"texsnowdrift",
+			"gen", "tex", "snowdrift",
 			"-out", tc.dir,
 			"-style", "powder",
 			"-size", "64",
@@ -260,7 +260,7 @@ func TestTexSnowDriftWearAndTintVariations(t *testing.T) {
 	warmDir := filepath.Join(dir, "warm")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texsnowdrift",
+		"gen", "tex", "snowdrift",
 		"-out", warmDir,
 		"-style", "powder",
 		"-size", "32",
@@ -295,16 +295,16 @@ func TestTexSnowDriftCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing out", []string{"texsnowdrift"}},
-		{"positional arg", []string{"texsnowdrift", "-out", dir, "extra"}},
-		{"invalid style", []string{"texsnowdrift", "-out", dir, "-style", "lava"}},
-		{"size too small", []string{"texsnowdrift", "-out", dir, "-size", "8"}},
-		{"size too large", []string{"texsnowdrift", "-out", dir, "-size", "8192"}},
-		{"repeat too small", []string{"texsnowdrift", "-out", dir, "-repeat", "0"}},
-		{"repeat too large", []string{"texsnowdrift", "-out", dir, "-repeat", "64"}},
-		{"wear negative", []string{"texsnowdrift", "-out", dir, "-wear", "-0.1"}},
-		{"wear above one", []string{"texsnowdrift", "-out", dir, "-wear", "1.5"}},
-		{"invalid tint", []string{"texsnowdrift", "-out", dir, "-tint", "not-a-hex"}},
+		{"missing out", []string{"gen", "tex", "snowdrift"}},
+		{"positional arg", []string{"gen", "tex", "snowdrift", "-out", dir, "extra"}},
+		{"invalid style", []string{"gen", "tex", "snowdrift", "-out", dir, "-style", "lava"}},
+		{"size too small", []string{"gen", "tex", "snowdrift", "-out", dir, "-size", "8"}},
+		{"size too large", []string{"gen", "tex", "snowdrift", "-out", dir, "-size", "8192"}},
+		{"repeat too small", []string{"gen", "tex", "snowdrift", "-out", dir, "-repeat", "0"}},
+		{"repeat too large", []string{"gen", "tex", "snowdrift", "-out", dir, "-repeat", "64"}},
+		{"wear negative", []string{"gen", "tex", "snowdrift", "-out", dir, "-wear", "-0.1"}},
+		{"wear above one", []string{"gen", "tex", "snowdrift", "-out", dir, "-wear", "1.5"}},
+		{"invalid tint", []string{"gen", "tex", "snowdrift", "-out", dir, "-tint", "not-a-hex"}},
 	}
 
 	for _, tc := range cases {
@@ -319,7 +319,7 @@ func TestTexSnowDriftCLIUsageErrors(t *testing.T) {
 
 	// Verify -json failure envelope on usage error.
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"texsnowdrift", "-out", dir, "-style", "invalid", "-json"}, nil, &stdout, &stderr)
+	code := Run([]string{"gen", "tex", "snowdrift", "-out", dir, "-style", "invalid", "-json"}, nil, &stdout, &stderr)
 	if code != ExitUsage {
 		t.Fatalf("json usage error exit=%d, want %d", code, ExitUsage)
 	}
@@ -331,7 +331,7 @@ func TestTexSnowDriftCLIUsageErrors(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &errDoc); err != nil {
 		t.Fatalf("unmarshal json error: %v\nraw=%s", err, stdout.String())
 	}
-	if errDoc.OK || errDoc.Command != "texsnowdrift" || errDoc.Error == "" {
+	if errDoc.OK || errDoc.Command != "gen" || errDoc.Error == "" {
 		t.Fatalf("unexpected json error envelope: %+v", errDoc)
 	}
 }

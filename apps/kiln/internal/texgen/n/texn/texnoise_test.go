@@ -15,14 +15,14 @@ func TestTexNoiseCLIOperations(t *testing.T) {
 	// Default FBM + -json.
 	fbmOut := filepath.Join(dir, "fbm.png")
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texnoise", "-width", "64", "-height", "64", "-scale", "4", "-octaves", "4", "-lacunarity", "2", "-gain", "0.5", "-contrast", "1.1", "-seed", "7", "-json", "-o", fbmOut}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "tex", "noise", "-width", "64", "-height", "64", "-scale", "4", "-octaves", "4", "-lacunarity", "2", "-gain", "0.5", "-contrast", "1.1", "-seed", "7", "-json", "-o", fbmOut}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texnoise fbm exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 	var doc tnoiResult
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texnoise" || doc.Type != "fbm" || doc.Width != 64 || doc.Height != 64 || doc.Scale != 4 || doc.Octaves != 4 || doc.Seed != 7 || doc.Output != fbmOut {
+	if !doc.OK || doc.Command != "gen" || doc.Type != "fbm" || doc.Width != 64 || doc.Height != 64 || doc.Scale != 4 || doc.Octaves != 4 || doc.Seed != 7 || doc.Output != fbmOut {
 		t.Fatalf("unexpected json doc: %+v", doc)
 	}
 	if doc.HorizSeamMAE > 0.08 || doc.VertSeamMAE > 0.08 {
@@ -38,7 +38,7 @@ func TestTexNoiseCLIOperations(t *testing.T) {
 	edgeOut := filepath.Join(dir, "edge.png")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"texnoise", "-type", "voronoi-edge", "-width", "32", "-height", "48", "-scale", "3", "-invert", "-color-a", "#112233", "-color-b", "#ddeeff", "-o", edgeOut}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "tex", "noise", "-type", "voronoi-edge", "-width", "32", "-height", "48", "-scale", "3", "-invert", "-color-a", "#112233", "-color-b", "#ddeeff", "-o", edgeOut}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texnoise voronoi-edge exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), edgeOut) {
@@ -54,7 +54,7 @@ func TestTexNoiseCLIOperations(t *testing.T) {
 		outPath := filepath.Join(dir, typ+".png")
 		stdout.Reset()
 		stderr.Reset()
-		if code := Run([]string{"texnoise", "-type", typ, "-width", "32", "-height", "32", "-o", outPath}, nil, &stdout, &stderr); code != ExitOK {
+		if code := Run([]string{"gen", "tex", "noise", "-type", typ, "-width", "32", "-height", "32", "-o", outPath}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("texnoise %s exit %d, stderr=%s", typ, code, stderr.String())
 		}
 	}
@@ -65,23 +65,23 @@ func TestTexNoiseCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texnoise"},
-		{"texnoise", "extra-arg", "-o", outPath},
-		{"texnoise", "-type", "unknown", "-o", outPath},
-		{"texnoise", "-width", "8", "-o", outPath},
-		{"texnoise", "-height", "4096", "-o", outPath},
-		{"texnoise", "-scale", "0", "-o", outPath},
-		{"texnoise", "-scale", "100", "-o", outPath},
-		{"texnoise", "-octaves", "0", "-o", outPath},
-		{"texnoise", "-octaves", "9", "-o", outPath},
-		{"texnoise", "-lacunarity", "1", "-o", outPath},
-		{"texnoise", "-lacunarity", "5", "-o", outPath},
-		{"texnoise", "-gain", "0.01", "-o", outPath},
-		{"texnoise", "-gain", "0.99", "-o", outPath},
-		{"texnoise", "-contrast", "0.05", "-o", outPath},
-		{"texnoise", "-contrast", "5.0", "-o", outPath},
-		{"texnoise", "-color-a", "nothex", "-o", outPath},
-		{"texnoise", "-color-b", "#zzzzzz", "-o", outPath},
+		{"gen", "tex", "noise"},
+		{"gen", "tex", "noise", "extra-arg", "-o", outPath},
+		{"gen", "tex", "noise", "-type", "unknown", "-o", outPath},
+		{"gen", "tex", "noise", "-width", "8", "-o", outPath},
+		{"gen", "tex", "noise", "-height", "4096", "-o", outPath},
+		{"gen", "tex", "noise", "-scale", "0", "-o", outPath},
+		{"gen", "tex", "noise", "-scale", "100", "-o", outPath},
+		{"gen", "tex", "noise", "-octaves", "0", "-o", outPath},
+		{"gen", "tex", "noise", "-octaves", "9", "-o", outPath},
+		{"gen", "tex", "noise", "-lacunarity", "1", "-o", outPath},
+		{"gen", "tex", "noise", "-lacunarity", "5", "-o", outPath},
+		{"gen", "tex", "noise", "-gain", "0.01", "-o", outPath},
+		{"gen", "tex", "noise", "-gain", "0.99", "-o", outPath},
+		{"gen", "tex", "noise", "-contrast", "0.05", "-o", outPath},
+		{"gen", "tex", "noise", "-contrast", "5.0", "-o", outPath},
+		{"gen", "tex", "noise", "-color-a", "nothex", "-o", outPath},
+		{"gen", "tex", "noise", "-color-b", "#zzzzzz", "-o", outPath},
 	}
 
 	for _, args := range cases {

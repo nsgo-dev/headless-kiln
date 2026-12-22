@@ -28,7 +28,7 @@ func TestMeshPendulumTrapAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshpendulumtrap",
+				"gen", "mesh", "pendulumtrap",
 				"-style", tc.name,
 				"-width", "3.8",
 				"-depth", "1.9",
@@ -45,7 +45,7 @@ func TestMeshPendulumTrapAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshpendulumtrap" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != tc.name || doc.Submeshes != tc.wantMats || len(doc.Materials) != tc.wantMats {
@@ -132,7 +132,7 @@ func TestMeshPendulumTrapSwingPoseAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshpendulumtrap",
+			"gen", "mesh", "pendulumtrap",
 			"-style", "axe",
 			"-swing", "35",
 			"-seed", "77",
@@ -196,14 +196,14 @@ func TestMeshPendulumTrapUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshpendulumtrap"},
-		{"meshpendulumtrap", "extra.glb", "-o", outPath},
-		{"meshpendulumtrap", "-style", "unknown", "-o", outPath},
-		{"meshpendulumtrap", "-width", "0", "-o", outPath},
-		{"meshpendulumtrap", "-depth", "-1", "-o", outPath},
-		{"meshpendulumtrap", "-height", "0", "-o", outPath},
-		{"meshpendulumtrap", "-swing", "80", "-o", outPath},
-		{"meshpendulumtrap", "-swing", "-80", "-o", outPath},
+		{"gen", "mesh", "pendulumtrap"},
+		{"gen", "mesh", "pendulumtrap", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "pendulumtrap", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "pendulumtrap", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "pendulumtrap", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "pendulumtrap", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "pendulumtrap", "-swing", "80", "-o", outPath},
+		{"gen", "mesh", "pendulumtrap", "-swing", "-80", "-o", outPath},
 	}
 
 	for _, args := range cases {

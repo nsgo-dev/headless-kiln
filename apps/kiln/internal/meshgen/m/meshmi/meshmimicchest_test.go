@@ -188,7 +188,7 @@ func TestMeshMimicChestCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshmimicchest",
+		"gen", "mesh", "mimicchest",
 		"-style", "eldritch",
 		"-width", "1.3",
 		"-depth", "0.85",
@@ -205,7 +205,7 @@ func TestMeshMimicChestCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshmimicchest" || doc.Output != outEldritch ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outEldritch ||
 		doc.Style != "eldritch" || doc.Mouth != 0.8 || doc.Seed != 17 ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected json doc: %+v", doc)
@@ -228,7 +228,7 @@ func TestMeshMimicChestCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshmimicchest",
+		"gen", "mesh", "mimicchest",
 		"-style", "ironbound",
 		"-mouth", "0.55",
 		"-o", outIron,
@@ -247,15 +247,15 @@ func TestMeshMimicChestCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshmimicchest"},
-		{"meshmimicchest", "extra.glb", "-o", outPath},
-		{"meshmimicchest", "-style", "pirate", "-o", outPath},
-		{"meshmimicchest", "-width", "0.1", "-o", outPath},
-		{"meshmimicchest", "-width", "25", "-o", outPath},
-		{"meshmimicchest", "-depth", "0", "-o", outPath},
-		{"meshmimicchest", "-height", "-1", "-o", outPath},
-		{"meshmimicchest", "-mouth", "-0.1", "-o", outPath},
-		{"meshmimicchest", "-mouth", "1.2", "-o", outPath},
+		{"gen", "mesh", "mimicchest"},
+		{"gen", "mesh", "mimicchest", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "mimicchest", "-style", "pirate", "-o", outPath},
+		{"gen", "mesh", "mimicchest", "-width", "0.1", "-o", outPath},
+		{"gen", "mesh", "mimicchest", "-width", "25", "-o", outPath},
+		{"gen", "mesh", "mimicchest", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "mimicchest", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "mimicchest", "-mouth", "-0.1", "-o", outPath},
+		{"gen", "mesh", "mimicchest", "-mouth", "1.2", "-o", outPath},
 	}
 
 	for _, args := range cases {

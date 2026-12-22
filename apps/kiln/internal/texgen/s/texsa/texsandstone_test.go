@@ -18,7 +18,7 @@ func TestTexSandstoneCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texsandstone",
+		"gen", "tex", "sandstone",
 		"-width", "96",
 		"-height", "96",
 		"-style", "canyon",
@@ -41,7 +41,7 @@ func TestTexSandstoneCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texsandstone" ||
+	if !doc.OK || doc.Command != "gen" ||
 		doc.Style != "canyon" || doc.Mode != "albedo" ||
 		doc.Width != 96 || doc.Height != 96 || doc.Strata != 12 ||
 		doc.Color1 != "#b8552a" || doc.Color2 != "#e8be8c" || doc.Seed != 7 {
@@ -67,7 +67,7 @@ func TestTexSandstoneCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texsandstone",
+		"gen", "tex", "sandstone",
 		"-width", "64",
 		"-height", "64",
 		"-style", "blocks",
@@ -94,22 +94,22 @@ func TestTexSandstoneCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texsandstone"},
-		{"texsandstone", "extra-arg", "-o", outPath},
-		{"texsandstone", "-style", "unknown", "-o", outPath},
-		{"texsandstone", "-mode", "unknown", "-o", outPath},
-		{"texsandstone", "-width", "0", "-o", outPath},
-		{"texsandstone", "-width", "8192", "-o", outPath},
-		{"texsandstone", "-height", "-1", "-o", outPath},
-		{"texsandstone", "-height", "8192", "-o", outPath},
-		{"texsandstone", "-strata", "2", "-o", outPath},
-		{"texsandstone", "-strata", "25", "-o", outPath},
-		{"texsandstone", "-erosion", "-0.1", "-o", outPath},
-		{"texsandstone", "-erosion", "1.5", "-o", outPath},
-		{"texsandstone", "-color1", "zzz", "-o", outPath},
-		{"texsandstone", "-color1", "", "-o", outPath},
-		{"texsandstone", "-color2", "zzz", "-o", outPath},
-		{"texsandstone", "-color2", "", "-o", outPath},
+		{"gen", "tex", "sandstone"},
+		{"gen", "tex", "sandstone", "extra-arg", "-o", outPath},
+		{"gen", "tex", "sandstone", "-style", "unknown", "-o", outPath},
+		{"gen", "tex", "sandstone", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "sandstone", "-width", "0", "-o", outPath},
+		{"gen", "tex", "sandstone", "-width", "8192", "-o", outPath},
+		{"gen", "tex", "sandstone", "-height", "-1", "-o", outPath},
+		{"gen", "tex", "sandstone", "-height", "8192", "-o", outPath},
+		{"gen", "tex", "sandstone", "-strata", "2", "-o", outPath},
+		{"gen", "tex", "sandstone", "-strata", "25", "-o", outPath},
+		{"gen", "tex", "sandstone", "-erosion", "-0.1", "-o", outPath},
+		{"gen", "tex", "sandstone", "-erosion", "1.5", "-o", outPath},
+		{"gen", "tex", "sandstone", "-color1", "zzz", "-o", outPath},
+		{"gen", "tex", "sandstone", "-color1", "", "-o", outPath},
+		{"gen", "tex", "sandstone", "-color2", "zzz", "-o", outPath},
+		{"gen", "tex", "sandstone", "-color2", "", "-o", outPath},
 	}
 
 	for _, args := range cases {

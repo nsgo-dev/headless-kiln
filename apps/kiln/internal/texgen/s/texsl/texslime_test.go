@@ -16,7 +16,7 @@ func TestTexSlimeCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texslime",
+		"gen", "tex", "slime",
 		"-width", "128",
 		"-height", "96",
 		"-mode", "veins",
@@ -36,7 +36,7 @@ func TestTexSlimeCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texslime" || doc.Mode != "veins" || doc.Preset != "alien-purple" ||
+	if !doc.OK || doc.Command != "gen" || doc.Mode != "veins" || doc.Preset != "alien-purple" ||
 		doc.Width != 128 || doc.Height != 96 || doc.Scale != 6 || doc.Phase != 0.25 || !doc.EmissiveOnly || doc.HeightMap {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -60,7 +60,7 @@ func TestTexSlimeCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texslime",
+		"gen", "tex", "slime",
 		"-width", "64",
 		"-height", "64",
 		"-mode", "ectoplasm",
@@ -90,18 +90,18 @@ func TestTexSlimeCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	usageCases := [][]string{
-		{"texslime"},
-		{"texslime", "extra-arg", "-o", outPath},
-		{"texslime", "-mode", "unknown", "-o", outPath},
-		{"texslime", "-preset", "unknown", "-o", outPath},
-		{"texslime", "-width", "8", "-o", outPath},
-		{"texslime", "-width", "5000", "-o", outPath},
-		{"texslime", "-height", "4", "-o", outPath},
-		{"texslime", "-scale", "1", "-o", outPath},
-		{"texslime", "-scale", "64", "-o", outPath},
-		{"texslime", "-bubbles", "-0.1", "-o", outPath},
-		{"texslime", "-bubbles", "1.5", "-o", outPath},
-		{"texslime", "-emissive", "-heightmap", "-o", outPath},
+		{"gen", "tex", "slime"},
+		{"gen", "tex", "slime", "extra-arg", "-o", outPath},
+		{"gen", "tex", "slime", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "slime", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "slime", "-width", "8", "-o", outPath},
+		{"gen", "tex", "slime", "-width", "5000", "-o", outPath},
+		{"gen", "tex", "slime", "-height", "4", "-o", outPath},
+		{"gen", "tex", "slime", "-scale", "1", "-o", outPath},
+		{"gen", "tex", "slime", "-scale", "64", "-o", outPath},
+		{"gen", "tex", "slime", "-bubbles", "-0.1", "-o", outPath},
+		{"gen", "tex", "slime", "-bubbles", "1.5", "-o", outPath},
+		{"gen", "tex", "slime", "-emissive", "-heightmap", "-o", outPath},
 	}
 
 	for _, args := range usageCases {
@@ -113,14 +113,14 @@ func TestTexSlimeCLIUsageErrors(t *testing.T) {
 
 	// Mutually exclusive flags with -json still write a valid JSON failure envelope.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texslime", "-emissive", "-heightmap", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
+	if code := Run([]string{"gen", "tex", "slime", "-emissive", "-heightmap", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("mutually exclusive json exit %d, want ExitUsage (%d); stderr=%s", code, ExitUsage, stderr.String())
 	}
 	var failDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {
 		t.Fatalf("unmarshal failure json: %v\n%s", err, stdout.String())
 	}
-	if failDoc.OK || failDoc.Command != "texslime" || failDoc.Error == "" {
+	if failDoc.OK || failDoc.Command != "gen" || failDoc.Error == "" {
 		t.Fatalf("unexpected failure json: %+v", failDoc)
 	}
 }

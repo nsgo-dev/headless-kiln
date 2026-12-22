@@ -21,7 +21,7 @@ func TestTexMossyRockCLIAllStylesAndMaps(t *testing.T) {
 			outDir := filepath.Join(t.TempDir(), style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texmossyrock",
+				"gen", "tex", "mossyrock",
 				"-out", outDir,
 				"-style", style,
 				"-size", "64",
@@ -58,7 +58,7 @@ func TestTexMossyRockCLIAllStylesAndMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texmossyrock" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Style != style || doc.Size != 64 || doc.Repeat != 4 || doc.Seed != 101 {
@@ -134,7 +134,7 @@ func TestTexMossyRockCLIFilePrefixTintAndTextOutput(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texmossyrock",
+		"gen", "tex", "mossyrock",
 		"-out", outPNG,
 		"-style", "ruin",
 		"-size", "48",
@@ -171,7 +171,7 @@ func TestTexMossyRockDeterminismAndSeedVariation(t *testing.T) {
 	runOnce := func(outDir, seed string) map[string][]byte {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"texmossyrock",
+			"gen", "tex", "mossyrock",
 			"-out", outDir,
 			"-style", "forest",
 			"-size", "48",
@@ -248,16 +248,16 @@ func TestTexMossyRockCLIValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing-out", []string{"texmossyrock", "-json"}},
-		{"positional-arg", []string{"texmossyrock", "-out", outDir, "extra", "-json"}},
-		{"bad-style", []string{"texmossyrock", "-out", outDir, "-style", "lava", "-json"}},
-		{"size-too-small", []string{"texmossyrock", "-out", outDir, "-size", "8", "-json"}},
-		{"size-too-large", []string{"texmossyrock", "-out", outDir, "-size", "4096", "-json"}},
-		{"repeat-too-small", []string{"texmossyrock", "-out", outDir, "-repeat", "0", "-json"}},
-		{"repeat-too-large", []string{"texmossyrock", "-out", outDir, "-repeat", "32", "-json"}},
-		{"bad-tint", []string{"texmossyrock", "-out", outDir, "-tint", "not-a-color", "-json"}},
-		{"wear-negative", []string{"texmossyrock", "-out", outDir, "-wear", "-0.1", "-json"}},
-		{"wear-over-one", []string{"texmossyrock", "-out", outDir, "-wear", "1.5", "-json"}},
+		{"missing-out", []string{"gen", "tex", "mossyrock", "-json"}},
+		{"positional-arg", []string{"gen", "tex", "mossyrock", "-out", outDir, "extra", "-json"}},
+		{"bad-style", []string{"gen", "tex", "mossyrock", "-out", outDir, "-style", "lava", "-json"}},
+		{"size-too-small", []string{"gen", "tex", "mossyrock", "-out", outDir, "-size", "8", "-json"}},
+		{"size-too-large", []string{"gen", "tex", "mossyrock", "-out", outDir, "-size", "4096", "-json"}},
+		{"repeat-too-small", []string{"gen", "tex", "mossyrock", "-out", outDir, "-repeat", "0", "-json"}},
+		{"repeat-too-large", []string{"gen", "tex", "mossyrock", "-out", outDir, "-repeat", "32", "-json"}},
+		{"bad-tint", []string{"gen", "tex", "mossyrock", "-out", outDir, "-tint", "not-a-color", "-json"}},
+		{"wear-negative", []string{"gen", "tex", "mossyrock", "-out", outDir, "-wear", "-0.1", "-json"}},
+		{"wear-over-one", []string{"gen", "tex", "mossyrock", "-out", outDir, "-wear", "1.5", "-json"}},
 	}
 
 	for _, tc := range cases {
@@ -275,7 +275,7 @@ func TestTexMossyRockCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texmossyrock" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

@@ -21,7 +21,7 @@ func TestMeshClawMachineAllPresets(t *testing.T) {
 			outPath := filepath.Join(dir, preset+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshclawmachine",
+				"gen", "mesh", "clawmachine",
 				"-preset", preset,
 				"-prizes", "10",
 				"-lit=true",
@@ -37,7 +37,7 @@ func TestMeshClawMachineAllPresets(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshclawmachine" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Preset != preset || doc.Prizes != 10 || !doc.Lit ||
 				doc.Submeshes != 9 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 				t.Fatalf("unexpected doc for %s: %+v", preset, doc)
@@ -116,7 +116,7 @@ func TestMeshClawMachineFlagsAndDeterminism(t *testing.T) {
 	// Determinism: two identical runs must produce byte-identical GLBs.
 	outA := filepath.Join(dir, "det_a.glb")
 	outB := filepath.Join(dir, "det_b.glb")
-	argsBase := []string{"meshclawmachine", "-preset", "arcade", "-prizes", "14", "-color", "blue", "-claw-drop", "0.65", "-seed", "99"}
+	argsBase := []string{"gen", "mesh", "clawmachine", "-preset", "arcade", "-prizes", "14", "-color", "blue", "-claw-drop", "0.65", "-seed", "99"}
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		args := append(append([]string{}, argsBase...), "-out", out)
@@ -193,7 +193,7 @@ func TestMeshClawMachineFlagsAndDeterminism(t *testing.T) {
 	outPlain := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshclawmachine",
+		"gen", "mesh", "clawmachine",
 		"-preset", "ufo",
 		"-color", "yellow",
 		"-prizes", "12",
@@ -212,16 +212,16 @@ func TestMeshClawMachineCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshclawmachine"},
-		{"meshclawmachine", "extra.glb", "-out", outPath},
-		{"meshclawmachine", "-preset", "unknown", "-out", outPath},
-		{"meshclawmachine", "-scale", "0", "-out", outPath},
-		{"meshclawmachine", "-scale", "-1.5", "-out", outPath},
-		{"meshclawmachine", "-prizes", "3", "-out", outPath},
-		{"meshclawmachine", "-prizes", "19", "-out", outPath},
-		{"meshclawmachine", "-claw-drop", "-0.1", "-out", outPath},
-		{"meshclawmachine", "-claw-drop", "1.1", "-out", outPath},
-		{"meshclawmachine", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "clawmachine"},
+		{"gen", "mesh", "clawmachine", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "clawmachine", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "clawmachine", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "clawmachine", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "clawmachine", "-prizes", "3", "-out", outPath},
+		{"gen", "mesh", "clawmachine", "-prizes", "19", "-out", outPath},
+		{"gen", "mesh", "clawmachine", "-claw-drop", "-0.1", "-out", outPath},
+		{"gen", "mesh", "clawmachine", "-claw-drop", "1.1", "-out", outPath},
+		{"gen", "mesh", "clawmachine", "-color", "purple", "-out", outPath},
 	}
 
 	for _, args := range cases {

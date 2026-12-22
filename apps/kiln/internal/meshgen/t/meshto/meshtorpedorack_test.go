@@ -32,7 +32,7 @@ func TestMeshTorpedoRackAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshtorpedorack",
+				"gen", "mesh", "torpedorack",
 				"-style", tc.name,
 				"-tiers", "2",
 				"-slots", "2",
@@ -50,7 +50,7 @@ func TestMeshTorpedoRackAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshtorpedorack" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Material != tc.wantMaterial ||
 				doc.Tiers != 2 || doc.Slots != 2 || doc.Capacity != 4 || doc.Torpedoes != 4 ||
 				doc.Loading != "stowed" || !doc.Hoist || !doc.Clamps || doc.Seed != 42 {
@@ -100,7 +100,7 @@ func TestMeshTorpedoRackAllStylesAndMeshValidity(t *testing.T) {
 	// Verify plain-text stdout formatting as well.
 	plainOut := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshtorpedorack", "-style", "modern", "-out", plainOut}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "torpedorack", "-style", "modern", "-out", plainOut}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("plain run failed: exit=%d stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), plainOut) || !strings.Contains(stdout.String(), "style=modern") {
@@ -272,47 +272,47 @@ func TestMeshTorpedoRackCLIValidationErrors(t *testing.T) {
 	}{
 		{
 			name: "missing_output",
-			args: []string{"meshtorpedorack"},
+			args: []string{"gen", "mesh", "torpedorack"},
 			want: "-out",
 		},
 		{
 			name: "invalid_style",
-			args: []string{"meshtorpedorack", "-out", outPath, "-style", "steampunk"},
+			args: []string{"gen", "mesh", "torpedorack", "-out", outPath, "-style", "steampunk"},
 			want: "-style",
 		},
 		{
 			name: "tiers_out_of_range",
-			args: []string{"meshtorpedorack", "-out", outPath, "-tiers", "5"},
+			args: []string{"gen", "mesh", "torpedorack", "-out", outPath, "-tiers", "5"},
 			want: "-tiers",
 		},
 		{
 			name: "slots_out_of_range",
-			args: []string{"meshtorpedorack", "-out", outPath, "-slots", "0"},
+			args: []string{"gen", "mesh", "torpedorack", "-out", outPath, "-slots", "0"},
 			want: "-slots",
 		},
 		{
 			name: "torpedoes_exceed_capacity",
-			args: []string{"meshtorpedorack", "-out", outPath, "-tiers", "2", "-slots", "2", "-torpedoes", "5"},
+			args: []string{"gen", "mesh", "torpedorack", "-out", outPath, "-tiers", "2", "-slots", "2", "-torpedoes", "5"},
 			want: "-torpedoes",
 		},
 		{
 			name: "invalid_loading",
-			args: []string{"meshtorpedorack", "-out", outPath, "-loading", "fired"},
+			args: []string{"gen", "mesh", "torpedorack", "-out", outPath, "-loading", "fired"},
 			want: "-loading",
 		},
 		{
 			name: "invalid_material",
-			args: []string{"meshtorpedorack", "-out", outPath, "-material", "wood"},
+			args: []string{"gen", "mesh", "torpedorack", "-out", outPath, "-material", "wood"},
 			want: "-material",
 		},
 		{
 			name: "negative_width",
-			args: []string{"meshtorpedorack", "-out", outPath, "-width", "-1"},
+			args: []string{"gen", "mesh", "torpedorack", "-out", outPath, "-width", "-1"},
 			want: "-width",
 		},
 		{
 			name: "extra_positional",
-			args: []string{"meshtorpedorack", "-out", outPath, "extra"},
+			args: []string{"gen", "mesh", "torpedorack", "-out", outPath, "extra"},
 			want: "positional",
 		},
 	}

@@ -29,7 +29,7 @@ func TestMeshLaserCannonAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshlasercannon",
+				"gen", "mesh", "lasercannon",
 				"-style", tc.name,
 				"-json",
 				"-o", outPath,
@@ -41,7 +41,7 @@ func TestMeshLaserCannonAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshlasercannon" || doc.Output != outPath || doc.Style != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Style != tc.name {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.LensColor != tc.defaultLens {
@@ -184,7 +184,7 @@ func TestMeshLaserCannonFlagsAndDeterminism(t *testing.T) {
 	dir := t.TempDir()
 	outA := filepath.Join(dir, "a.glb")
 	outB := filepath.Join(dir, "b.glb")
-	argsBase := []string{"meshlasercannon", "-style", "tripod", "-yaw", "15", "-pitch", "8", "-lens-color", "cyan", "-seed", "42"}
+	argsBase := []string{"gen", "mesh", "lasercannon", "-style", "tripod", "-yaw", "15", "-pitch", "8", "-lens-color", "cyan", "-seed", "42"}
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		args := append(append([]string{}, argsBase...), "-o", out)
@@ -211,7 +211,7 @@ func TestMeshLaserCannonCLIPlainAndErrors(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshlasercannon",
+		"gen", "mesh", "lasercannon",
 		"-style", "orbital",
 		"-yaw", "30",
 		"-pitch", "18",
@@ -225,17 +225,17 @@ func TestMeshLaserCannonCLIPlainAndErrors(t *testing.T) {
 	}
 
 	cases := [][]string{
-		{"meshlasercannon"},
-		{"meshlasercannon", "extra.glb", "-o", outPath},
-		{"meshlasercannon", "-style", "plasma", "-o", outPath},
-		{"meshlasercannon", "-width", "0", "-o", outPath},
-		{"meshlasercannon", "-width", "99", "-o", outPath},
-		{"meshlasercannon", "-depth", "-1", "-o", outPath},
-		{"meshlasercannon", "-height", "0.1", "-o", outPath},
-		{"meshlasercannon", "-yaw", "200", "-o", outPath},
-		{"meshlasercannon", "-pitch", "-40", "-o", outPath},
-		{"meshlasercannon", "-pitch", "90", "-o", outPath},
-		{"meshlasercannon", "-lens-color", "purple", "-o", outPath},
+		{"gen", "mesh", "lasercannon"},
+		{"gen", "mesh", "lasercannon", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "lasercannon", "-style", "plasma", "-o", outPath},
+		{"gen", "mesh", "lasercannon", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "lasercannon", "-width", "99", "-o", outPath},
+		{"gen", "mesh", "lasercannon", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "lasercannon", "-height", "0.1", "-o", outPath},
+		{"gen", "mesh", "lasercannon", "-yaw", "200", "-o", outPath},
+		{"gen", "mesh", "lasercannon", "-pitch", "-40", "-o", outPath},
+		{"gen", "mesh", "lasercannon", "-pitch", "90", "-o", outPath},
+		{"gen", "mesh", "lasercannon", "-lens-color", "purple", "-o", outPath},
 	}
 	for _, args := range cases {
 		stdout.Reset()

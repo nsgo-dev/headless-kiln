@@ -29,7 +29,7 @@ func TestMeshSolarPodAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshsolarpod",
+				"gen", "mesh", "solarpod",
 				"-style", tc.name,
 				"-json",
 				"-o", outPath,
@@ -41,7 +41,7 @@ func TestMeshSolarPodAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshsolarpod" || doc.Output != outPath || doc.Style != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Style != tc.name {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.Panels != tc.defaultPanels {
@@ -209,7 +209,7 @@ func TestMeshSolarPodFlagsAndDeterminism(t *testing.T) {
 	for _, p := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshsolarpod",
+			"gen", "mesh", "solarpod",
 			"-style", "orbital",
 			"-width", "5.2",
 			"-depth", "2.4",
@@ -246,17 +246,17 @@ func TestMeshSolarPodUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"meshsolarpod"}},
-		{"positional_arg", []string{"meshsolarpod", "-o", validOut, "extra"}},
-		{"bad_style", []string{"meshsolarpod", "-o", validOut, "-style", "nuclear"}},
-		{"bad_width", []string{"meshsolarpod", "-o", validOut, "-width", "0"}},
-		{"bad_depth", []string{"meshsolarpod", "-o", validOut, "-depth", "-1"}},
-		{"bad_height", []string{"meshsolarpod", "-o", validOut, "-height", "0"}},
-		{"bad_panels_low", []string{"meshsolarpod", "-o", validOut, "-panels", "1"}},
-		{"bad_panels_high", []string{"meshsolarpod", "-o", validOut, "-panels", "9"}},
-		{"bad_tilt", []string{"meshsolarpod", "-o", validOut, "-tilt", "95"}},
-		{"bad_deploy_high", []string{"meshsolarpod", "-o", validOut, "-deploy", "1.5"}},
-		{"bad_deploy_low", []string{"meshsolarpod", "-o", validOut, "-deploy", "-0.1"}},
+		{"missing_out", []string{"gen", "mesh", "solarpod"}},
+		{"positional_arg", []string{"gen", "mesh", "solarpod", "-o", validOut, "extra"}},
+		{"bad_style", []string{"gen", "mesh", "solarpod", "-o", validOut, "-style", "nuclear"}},
+		{"bad_width", []string{"gen", "mesh", "solarpod", "-o", validOut, "-width", "0"}},
+		{"bad_depth", []string{"gen", "mesh", "solarpod", "-o", validOut, "-depth", "-1"}},
+		{"bad_height", []string{"gen", "mesh", "solarpod", "-o", validOut, "-height", "0"}},
+		{"bad_panels_low", []string{"gen", "mesh", "solarpod", "-o", validOut, "-panels", "1"}},
+		{"bad_panels_high", []string{"gen", "mesh", "solarpod", "-o", validOut, "-panels", "9"}},
+		{"bad_tilt", []string{"gen", "mesh", "solarpod", "-o", validOut, "-tilt", "95"}},
+		{"bad_deploy_high", []string{"gen", "mesh", "solarpod", "-o", validOut, "-deploy", "1.5"}},
+		{"bad_deploy_low", []string{"gen", "mesh", "solarpod", "-o", validOut, "-deploy", "-0.1"}},
 	}
 
 	for _, tc := range cases {

@@ -31,7 +31,7 @@ func TestMeshTreasureChestAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshtreasurechest",
+				"gen", "mesh", "treasurechest",
 				"-style", tc.name,
 				"-open", "0.7",
 				"-lit",
@@ -47,7 +47,7 @@ func TestMeshTreasureChestAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshtreasurechest" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Lit || doc.Seed != 42 || math.Abs(doc.Open-0.7) > 1e-6 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -195,7 +195,7 @@ func TestMeshTreasureChestDeterminismAndCLI(t *testing.T) {
 	// Plain-text stdout mode.
 	plainOut := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshtreasurechest", "-style", "royal", "-o", plainOut}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "treasurechest", "-style", "royal", "-o", plainOut}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("plain mode exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), plainOut) || !strings.Contains(stdout.String(), "style=royal") {
@@ -205,16 +205,16 @@ func TestMeshTreasureChestDeterminismAndCLI(t *testing.T) {
 	// Usage validation errors.
 	badOut := filepath.Join(dir, "bad.glb")
 	badCases := [][]string{
-		{"meshtreasurechest"},
-		{"meshtreasurechest", "-o", badOut, "extra"},
-		{"meshtreasurechest", "-style", "unknown", "-o", badOut},
-		{"meshtreasurechest", "-width", "-1", "-o", badOut},
-		{"meshtreasurechest", "-width", "0.1", "-o", badOut},
-		{"meshtreasurechest", "-width", "25", "-o", badOut},
-		{"meshtreasurechest", "-depth", "0.1", "-o", badOut},
-		{"meshtreasurechest", "-height", "12", "-o", badOut},
-		{"meshtreasurechest", "-open", "-0.1", "-o", badOut},
-		{"meshtreasurechest", "-open", "1.2", "-o", badOut},
+		{"gen", "mesh", "treasurechest"},
+		{"gen", "mesh", "treasurechest", "-o", badOut, "extra"},
+		{"gen", "mesh", "treasurechest", "-style", "unknown", "-o", badOut},
+		{"gen", "mesh", "treasurechest", "-width", "-1", "-o", badOut},
+		{"gen", "mesh", "treasurechest", "-width", "0.1", "-o", badOut},
+		{"gen", "mesh", "treasurechest", "-width", "25", "-o", badOut},
+		{"gen", "mesh", "treasurechest", "-depth", "0.1", "-o", badOut},
+		{"gen", "mesh", "treasurechest", "-height", "12", "-o", badOut},
+		{"gen", "mesh", "treasurechest", "-open", "-0.1", "-o", badOut},
+		{"gen", "mesh", "treasurechest", "-open", "1.2", "-o", badOut},
 	}
 	for _, args := range badCases {
 		stdout.Reset()

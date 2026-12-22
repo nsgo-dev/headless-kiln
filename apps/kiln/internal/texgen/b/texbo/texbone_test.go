@@ -19,7 +19,7 @@ func TestTexBoneCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texbone",
+		"gen", "tex", "bone",
 		"-width", "96",
 		"-height", "96",
 		"-preset", "fossil",
@@ -44,7 +44,7 @@ func TestTexBoneCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texbone" ||
+	if !doc.OK || doc.Command != "gen" ||
 		doc.Preset != "fossil" || doc.Mode != "albedo" ||
 		doc.Width != 96 || doc.Height != 96 || doc.Scale != 1.5 ||
 		doc.CrackDensity != 0.65 || doc.Porosity != 0.4 ||
@@ -71,7 +71,7 @@ func TestTexBoneCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texbone",
+		"gen", "tex", "bone",
 		"-width", "64",
 		"-height", "64",
 		"-preset", "ossuary",
@@ -96,24 +96,24 @@ func TestTexBoneCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texbone"},
-		{"texbone", "extra-arg", "-o", outPath},
-		{"texbone", "-preset", "unknown", "-o", outPath},
-		{"texbone", "-mode", "unknown", "-o", outPath},
-		{"texbone", "-width", "8", "-o", outPath},
-		{"texbone", "-width", "8192", "-o", outPath},
-		{"texbone", "-height", "8", "-o", outPath},
-		{"texbone", "-height", "8192", "-o", outPath},
-		{"texbone", "-scale", "0.1", "-o", outPath},
-		{"texbone", "-scale", "10.0", "-o", outPath},
-		{"texbone", "-crack-density", "-0.1", "-o", outPath},
-		{"texbone", "-crack-density", "1.5", "-o", outPath},
-		{"texbone", "-porosity", "-0.1", "-o", outPath},
-		{"texbone", "-porosity", "1.5", "-o", outPath},
-		{"texbone", "-aging", "-0.1", "-o", outPath},
-		{"texbone", "-aging", "1.5", "-o", outPath},
-		{"texbone", "-gloss", "-0.1", "-o", outPath},
-		{"texbone", "-gloss", "1.5", "-o", outPath},
+		{"gen", "tex", "bone"},
+		{"gen", "tex", "bone", "extra-arg", "-o", outPath},
+		{"gen", "tex", "bone", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "bone", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "bone", "-width", "8", "-o", outPath},
+		{"gen", "tex", "bone", "-width", "8192", "-o", outPath},
+		{"gen", "tex", "bone", "-height", "8", "-o", outPath},
+		{"gen", "tex", "bone", "-height", "8192", "-o", outPath},
+		{"gen", "tex", "bone", "-scale", "0.1", "-o", outPath},
+		{"gen", "tex", "bone", "-scale", "10.0", "-o", outPath},
+		{"gen", "tex", "bone", "-crack-density", "-0.1", "-o", outPath},
+		{"gen", "tex", "bone", "-crack-density", "1.5", "-o", outPath},
+		{"gen", "tex", "bone", "-porosity", "-0.1", "-o", outPath},
+		{"gen", "tex", "bone", "-porosity", "1.5", "-o", outPath},
+		{"gen", "tex", "bone", "-aging", "-0.1", "-o", outPath},
+		{"gen", "tex", "bone", "-aging", "1.5", "-o", outPath},
+		{"gen", "tex", "bone", "-gloss", "-0.1", "-o", outPath},
+		{"gen", "tex", "bone", "-gloss", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

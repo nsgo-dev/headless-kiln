@@ -29,7 +29,7 @@ func TestMeshSkiRackAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshskirack",
+				"gen", "mesh", "skirack",
 				"-style", tc.name,
 				"-fill", "0.9",
 				"-seed", "7",
@@ -44,7 +44,7 @@ func TestMeshSkiRackAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshskirack" || doc.Output != outPath || doc.Style != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Style != tc.name {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 5 {
@@ -109,7 +109,7 @@ func TestMeshSkiRackFillAndCustomDimensions(t *testing.T) {
 	outPath := filepath.Join(dir, "custom.glb")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshskirack",
+		"gen", "mesh", "skirack",
 		"-style", "resort",
 		"-width", "4.2",
 		"-depth", "1.4",
@@ -232,14 +232,14 @@ func TestMeshSkiRackUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{name: "missing_o", args: []string{"meshskirack"}},
-		{name: "positional_arg", args: []string{"meshskirack", "-o", outPath, "extra"}},
-		{name: "bad_style", args: []string{"meshskirack", "-o", outPath, "-style", "glacier"}},
-		{name: "fill_too_high", args: []string{"meshskirack", "-o", outPath, "-fill", "1.5"}},
-		{name: "fill_negative", args: []string{"meshskirack", "-o", outPath, "-fill", "-0.1"}},
-		{name: "width_too_small", args: []string{"meshskirack", "-o", outPath, "-width", "0.1"}},
-		{name: "depth_negative", args: []string{"meshskirack", "-o", outPath, "-depth", "-1"}},
-		{name: "height_too_large", args: []string{"meshskirack", "-o", outPath, "-height", "25"}},
+		{name: "missing_o", args: []string{"gen", "mesh", "skirack"}},
+		{name: "positional_arg", args: []string{"gen", "mesh", "skirack", "-o", outPath, "extra"}},
+		{name: "bad_style", args: []string{"gen", "mesh", "skirack", "-o", outPath, "-style", "glacier"}},
+		{name: "fill_too_high", args: []string{"gen", "mesh", "skirack", "-o", outPath, "-fill", "1.5"}},
+		{name: "fill_negative", args: []string{"gen", "mesh", "skirack", "-o", outPath, "-fill", "-0.1"}},
+		{name: "width_too_small", args: []string{"gen", "mesh", "skirack", "-o", outPath, "-width", "0.1"}},
+		{name: "depth_negative", args: []string{"gen", "mesh", "skirack", "-o", outPath, "-depth", "-1"}},
+		{name: "height_too_large", args: []string{"gen", "mesh", "skirack", "-o", outPath, "-height", "25"}},
 	}
 
 	for _, tc := range cases {

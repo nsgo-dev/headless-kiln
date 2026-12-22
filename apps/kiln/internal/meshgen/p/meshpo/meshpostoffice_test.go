@@ -19,7 +19,7 @@ func TestMeshPostofficeCLIOperations(t *testing.T) {
 	// JSON run for classical Beaux-Arts central post office.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshpostoffice",
+		"gen", "mesh", "postoffice",
 		"-preset", "classical",
 		"-width", "15.5",
 		"-depth", "10.5",
@@ -45,7 +45,7 @@ func TestMeshPostofficeCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshpostoffice" || doc.Output != outClassical ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outClassical ||
 		doc.Preset != "classical" || doc.Columns != 6 || doc.Steps != 5 || !doc.Flagpole ||
 		doc.Mailboxes != 2 || doc.Segments != 20 || doc.Submeshes != 6 ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 {
@@ -72,7 +72,7 @@ func TestMeshPostofficeCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshpostoffice",
+		"gen", "mesh", "postoffice",
 		"-preset", "british",
 		"-mailboxes", "1",
 		"-flagpole=false",
@@ -90,20 +90,20 @@ func TestMeshPostofficeCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshpostoffice"},
-		{"meshpostoffice", "extra.glb", "-o", outPath},
-		{"meshpostoffice", "-preset", "unknown", "-o", outPath},
-		{"meshpostoffice", "-width", "-1", "-o", outPath},
-		{"meshpostoffice", "-depth", "-2", "-o", outPath},
-		{"meshpostoffice", "-height", "-3", "-o", outPath},
-		{"meshpostoffice", "-columns", "1", "-o", outPath},
-		{"meshpostoffice", "-columns", "9", "-o", outPath},
-		{"meshpostoffice", "-steps", "0", "-o", outPath},
-		{"meshpostoffice", "-steps", "9", "-o", outPath},
-		{"meshpostoffice", "-mailboxes", "-1", "-o", outPath},
-		{"meshpostoffice", "-mailboxes", "5", "-o", outPath},
-		{"meshpostoffice", "-segments", "7", "-o", outPath},
-		{"meshpostoffice", "-segments", "49", "-o", outPath},
+		{"gen", "mesh", "postoffice"},
+		{"gen", "mesh", "postoffice", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "postoffice", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "postoffice", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "postoffice", "-depth", "-2", "-o", outPath},
+		{"gen", "mesh", "postoffice", "-height", "-3", "-o", outPath},
+		{"gen", "mesh", "postoffice", "-columns", "1", "-o", outPath},
+		{"gen", "mesh", "postoffice", "-columns", "9", "-o", outPath},
+		{"gen", "mesh", "postoffice", "-steps", "0", "-o", outPath},
+		{"gen", "mesh", "postoffice", "-steps", "9", "-o", outPath},
+		{"gen", "mesh", "postoffice", "-mailboxes", "-1", "-o", outPath},
+		{"gen", "mesh", "postoffice", "-mailboxes", "5", "-o", outPath},
+		{"gen", "mesh", "postoffice", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "postoffice", "-segments", "49", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -115,7 +115,7 @@ func TestMeshPostofficeCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshpostoffice", "-wall-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "postoffice", "-wall-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad wall-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

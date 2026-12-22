@@ -23,7 +23,7 @@ func TestTexAnodizedAllStylesAndMaps(t *testing.T) {
 			outDir := filepath.Join(dir, "anodized_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texanodized",
+				"gen", "tex", "anodized",
 				"-out", outDir,
 				"-style", style,
 				"-size", "96",
@@ -40,7 +40,7 @@ func TestTexAnodizedAllStylesAndMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw=%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texanodized" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Size != 96 || doc.Style != style || doc.Repeat != 3 || doc.Wear != 0.4 || doc.Seed != 42 {
@@ -120,7 +120,7 @@ func TestTexAnodizedAllStylesAndMaps(t *testing.T) {
 	textDir := filepath.Join(dir, "text_out")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texanodized",
+		"gen", "tex", "anodized",
 		"-out", textDir,
 		"-style", "titanium",
 		"-size", "32",
@@ -153,7 +153,7 @@ func TestTexAnodizedSeamlessAndDeterministic(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"texanodized",
+			"gen", "tex", "anodized",
 			"-out", tc.out,
 			"-style", "gunmetal",
 			"-size", "64",
@@ -246,7 +246,7 @@ func TestTexAnodizedWearAndTintVariations(t *testing.T) {
 	outDir := filepath.Join(dir, "crimson")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texanodized",
+		"gen", "tex", "anodized",
 		"-out", outDir,
 		"-style", "cobalt",
 		"-size", "64",
@@ -274,17 +274,17 @@ func TestTexAnodizedWearAndTintVariations(t *testing.T) {
 func TestTexAnodizedCLIUsageErrors(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "out")
 	cases := [][]string{
-		{"texanodized"},
-		{"texanodized", "extra-arg", "-out", outDir},
-		{"texanodized", "-out", outDir, "-style", "unknown"},
-		{"texanodized", "-out", outDir, "-size", "8"},
-		{"texanodized", "-out", outDir, "-size", "8192"},
-		{"texanodized", "-out", outDir, "-repeat", "0"},
-		{"texanodized", "-out", outDir, "-repeat", "32"},
-		{"texanodized", "-out", outDir, "-wear", "-0.1"},
-		{"texanodized", "-out", outDir, "-wear", "1.5"},
-		{"texanodized", "-out", outDir, "-tint", "not-a-color"},
-		{"texanodized", "-out", outDir, "-tint", "#12345"},
+		{"gen", "tex", "anodized"},
+		{"gen", "tex", "anodized", "extra-arg", "-out", outDir},
+		{"gen", "tex", "anodized", "-out", outDir, "-style", "unknown"},
+		{"gen", "tex", "anodized", "-out", outDir, "-size", "8"},
+		{"gen", "tex", "anodized", "-out", outDir, "-size", "8192"},
+		{"gen", "tex", "anodized", "-out", outDir, "-repeat", "0"},
+		{"gen", "tex", "anodized", "-out", outDir, "-repeat", "32"},
+		{"gen", "tex", "anodized", "-out", outDir, "-wear", "-0.1"},
+		{"gen", "tex", "anodized", "-out", outDir, "-wear", "1.5"},
+		{"gen", "tex", "anodized", "-out", outDir, "-tint", "not-a-color"},
+		{"gen", "tex", "anodized", "-out", outDir, "-tint", "#12345"},
 	}
 
 	for _, args := range cases {

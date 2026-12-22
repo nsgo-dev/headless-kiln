@@ -23,7 +23,7 @@ func TestTexCorrugatedCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texcorrugated",
+		"gen", "tex", "corrugated",
 		"-width", "96",
 		"-height", "64",
 		"-style", "galvanized",
@@ -48,7 +48,7 @@ func TestTexCorrugatedCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texcorrugated" ||
+	if !doc.OK || doc.Command != "gen" ||
 		doc.Style != "galvanized" || doc.Mode != "albedo" ||
 		doc.Width != 96 || doc.Height != 64 ||
 		doc.Ribs != 6 || doc.Depth != 1.1 || doc.Wear != 0.3 || doc.Seams != 2 || doc.Seed != 19 {
@@ -96,7 +96,7 @@ func TestTexCorrugatedCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texcorrugated",
+		"gen", "tex", "corrugated",
 		"-size", "64",
 		"-style", "container",
 		"-mode", "metallic",
@@ -173,7 +173,7 @@ func TestTexCorrugatedDeterministicAndSeamless(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"texcorrugated",
+			"gen", "tex", "corrugated",
 			"-size", "64",
 			"-style", "rusted",
 			"-wear", "0.65",
@@ -235,24 +235,24 @@ func TestTexCorrugatedCLIValidation(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texcorrugated"},
-		{"texcorrugated", "extra-arg", "-o", outPath},
-		{"texcorrugated", "-style", "unknown", "-o", outPath},
-		{"texcorrugated", "-mode", "unknown", "-o", outPath},
-		{"texcorrugated", "-size", "8", "-o", outPath},
-		{"texcorrugated", "-size", "8192", "-o", outPath},
-		{"texcorrugated", "-width", "4", "-o", outPath},
-		{"texcorrugated", "-height", "8192", "-o", outPath},
-		{"texcorrugated", "-ribs", "1", "-o", outPath},
-		{"texcorrugated", "-ribs", "128", "-o", outPath},
-		{"texcorrugated", "-depth", "0.0", "-o", outPath},
-		{"texcorrugated", "-depth", "3.0", "-o", outPath},
-		{"texcorrugated", "-wear", "-0.1", "-o", outPath},
-		{"texcorrugated", "-wear", "1.5", "-o", outPath},
-		{"texcorrugated", "-seams", "-1", "-o", outPath},
-		{"texcorrugated", "-seams", "12", "-o", outPath},
-		{"texcorrugated", "-color", "not-hex", "-o", outPath},
-		{"texcorrugated", "-color", "#12345", "-o", outPath},
+		{"gen", "tex", "corrugated"},
+		{"gen", "tex", "corrugated", "extra-arg", "-o", outPath},
+		{"gen", "tex", "corrugated", "-style", "unknown", "-o", outPath},
+		{"gen", "tex", "corrugated", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "corrugated", "-size", "8", "-o", outPath},
+		{"gen", "tex", "corrugated", "-size", "8192", "-o", outPath},
+		{"gen", "tex", "corrugated", "-width", "4", "-o", outPath},
+		{"gen", "tex", "corrugated", "-height", "8192", "-o", outPath},
+		{"gen", "tex", "corrugated", "-ribs", "1", "-o", outPath},
+		{"gen", "tex", "corrugated", "-ribs", "128", "-o", outPath},
+		{"gen", "tex", "corrugated", "-depth", "0.0", "-o", outPath},
+		{"gen", "tex", "corrugated", "-depth", "3.0", "-o", outPath},
+		{"gen", "tex", "corrugated", "-wear", "-0.1", "-o", outPath},
+		{"gen", "tex", "corrugated", "-wear", "1.5", "-o", outPath},
+		{"gen", "tex", "corrugated", "-seams", "-1", "-o", outPath},
+		{"gen", "tex", "corrugated", "-seams", "12", "-o", outPath},
+		{"gen", "tex", "corrugated", "-color", "not-hex", "-o", outPath},
+		{"gen", "tex", "corrugated", "-color", "#12345", "-o", outPath},
 	}
 
 	for _, args := range cases {

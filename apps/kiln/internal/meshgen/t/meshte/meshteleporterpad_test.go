@@ -28,7 +28,7 @@ func TestMeshTeleporterPadStylesAndValidity(t *testing.T) {
 			out := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshteleporterpad",
+				"gen", "mesh", "teleporterpad",
 				"-style", tc.name,
 				"-material", "default",
 				"-diameter", "4.8",
@@ -46,7 +46,7 @@ func TestMeshTeleporterPadStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshteleporterpad" || doc.Output != out || doc.Style != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != out || doc.Style != tc.name {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if !doc.Lit || !doc.HasEmissive {
@@ -135,7 +135,7 @@ func TestMeshTeleporterPadDeterminismAndVariations(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshteleporterpad",
+			"gen", "mesh", "teleporterpad",
 			"-style", "quantum",
 			"-material", "titanium",
 			"-diameter", "5.0",
@@ -219,14 +219,14 @@ func TestMeshTeleporterPadValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"meshteleporterpad"}},
-		{"bad_style", []string{"meshteleporterpad", "-style", "wormhole", "-out", out}},
-		{"bad_material", []string{"meshteleporterpad", "-material", "wood", "-out", out}},
-		{"diameter_low", []string{"meshteleporterpad", "-diameter", "0.5", "-out", out}},
-		{"diameter_high", []string{"meshteleporterpad", "-diameter", "20.0", "-out", out}},
-		{"height_low", []string{"meshteleporterpad", "-height", "0.4", "-out", out}},
-		{"height_high", []string{"meshteleporterpad", "-height", "25.0", "-out", out}},
-		{"positional_arg", []string{"meshteleporterpad", "-out", out, "extra"}},
+		{"missing_out", []string{"gen", "mesh", "teleporterpad"}},
+		{"bad_style", []string{"gen", "mesh", "teleporterpad", "-style", "wormhole", "-out", out}},
+		{"bad_material", []string{"gen", "mesh", "teleporterpad", "-material", "wood", "-out", out}},
+		{"diameter_low", []string{"gen", "mesh", "teleporterpad", "-diameter", "0.5", "-out", out}},
+		{"diameter_high", []string{"gen", "mesh", "teleporterpad", "-diameter", "20.0", "-out", out}},
+		{"height_low", []string{"gen", "mesh", "teleporterpad", "-height", "0.4", "-out", out}},
+		{"height_high", []string{"gen", "mesh", "teleporterpad", "-height", "25.0", "-out", out}},
+		{"positional_arg", []string{"gen", "mesh", "teleporterpad", "-out", out, "extra"}},
 	}
 
 	for _, tc := range cases {

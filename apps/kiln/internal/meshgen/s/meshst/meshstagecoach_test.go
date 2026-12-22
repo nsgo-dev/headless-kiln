@@ -19,7 +19,7 @@ func TestMeshStagecoachCLIOperations(t *testing.T) {
 	// JSON run for iconic Wild West Concord stagecoach.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshstagecoach",
+		"gen", "mesh", "stagecoach",
 		"-preset", "western",
 		"-length", "4.4",
 		"-width", "2.1",
@@ -47,7 +47,7 @@ func TestMeshStagecoachCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshstagecoach" || doc.Output != outWestern ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outWestern ||
 		doc.Preset != "western" || doc.Spokes != 14 || !doc.Lanterns || !doc.Luggage ||
 		doc.Submeshes != 7 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -74,7 +74,7 @@ func TestMeshStagecoachCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshstagecoach",
+			"gen", "mesh", "stagecoach",
 			"-preset", preset,
 			"-lanterns=false",
 			"-luggage=false",
@@ -93,17 +93,17 @@ func TestMeshStagecoachCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshstagecoach"},
-		{"meshstagecoach", "extra.glb", "-o", outPath},
-		{"meshstagecoach", "-preset", "unknown", "-o", outPath},
-		{"meshstagecoach", "-length", "1.0", "-o", outPath},
-		{"meshstagecoach", "-width", "0.5", "-o", outPath},
-		{"meshstagecoach", "-height", "0.5", "-o", outPath},
-		{"meshstagecoach", "-rear-wheel-radius", "0.1", "-o", outPath},
-		{"meshstagecoach", "-front-wheel-radius", "2.0", "-o", outPath},
-		{"meshstagecoach", "-spokes", "3", "-o", outPath},
-		{"meshstagecoach", "-segments", "6", "-o", outPath},
-		{"meshstagecoach", "-segments", "64", "-o", outPath},
+		{"gen", "mesh", "stagecoach"},
+		{"gen", "mesh", "stagecoach", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "stagecoach", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "stagecoach", "-length", "1.0", "-o", outPath},
+		{"gen", "mesh", "stagecoach", "-width", "0.5", "-o", outPath},
+		{"gen", "mesh", "stagecoach", "-height", "0.5", "-o", outPath},
+		{"gen", "mesh", "stagecoach", "-rear-wheel-radius", "0.1", "-o", outPath},
+		{"gen", "mesh", "stagecoach", "-front-wheel-radius", "2.0", "-o", outPath},
+		{"gen", "mesh", "stagecoach", "-spokes", "3", "-o", outPath},
+		{"gen", "mesh", "stagecoach", "-segments", "6", "-o", outPath},
+		{"gen", "mesh", "stagecoach", "-segments", "64", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -115,7 +115,7 @@ func TestMeshStagecoachCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshstagecoach", "-body-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "stagecoach", "-body-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad body-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

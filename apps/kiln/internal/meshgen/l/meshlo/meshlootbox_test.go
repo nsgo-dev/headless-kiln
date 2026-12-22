@@ -188,7 +188,7 @@ func TestMeshLootBoxCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshlootbox",
+		"gen", "mesh", "lootbox",
 		"-preset", "cyber",
 		"-rarity", "mythic",
 		"-scale", "1.2",
@@ -205,7 +205,7 @@ func TestMeshLootBoxCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshlootbox" || doc.Output != outCyber ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCyber ||
 		doc.Preset != "cyber" || doc.Rarity != "mythic" || !doc.Open || !doc.Beacon ||
 		doc.Submeshes != 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -228,7 +228,7 @@ func TestMeshLootBoxCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshlootbox",
+		"gen", "mesh", "lootbox",
 		"-preset", "open",
 		"-rarity", "epic",
 		"-out", outOpen,
@@ -245,12 +245,12 @@ func TestMeshLootBoxCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshlootbox"},
-		{"meshlootbox", "extra.glb", "-out", outPath},
-		{"meshlootbox", "-preset", "unknown", "-out", outPath},
-		{"meshlootbox", "-rarity", "ultra", "-out", outPath},
-		{"meshlootbox", "-scale", "0", "-out", outPath},
-		{"meshlootbox", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "lootbox"},
+		{"gen", "mesh", "lootbox", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "lootbox", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "lootbox", "-rarity", "ultra", "-out", outPath},
+		{"gen", "mesh", "lootbox", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "lootbox", "-scale", "-1.5", "-out", outPath},
 	}
 
 	for _, args := range cases {

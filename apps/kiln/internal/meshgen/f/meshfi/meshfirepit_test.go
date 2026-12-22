@@ -46,7 +46,7 @@ func TestMeshFirePitAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshfirepit",
+				"gen", "mesh", "firepit",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -60,7 +60,7 @@ func TestMeshFirePitAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshfirepit" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Lit || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -228,12 +228,12 @@ func TestMeshFirePitUsageErrorsAndPlainOutput(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"meshfirepit"}},
-		{"bad_style", []string{"meshfirepit", "-o", filepath.Join(dir, "x.glb"), "-style", "volcano"}},
-		{"neg_width", []string{"meshfirepit", "-o", filepath.Join(dir, "x.glb"), "-width", "-1"}},
-		{"small_depth", []string{"meshfirepit", "-o", filepath.Join(dir, "x.glb"), "-depth", "0.05"}},
-		{"huge_height", []string{"meshfirepit", "-o", filepath.Join(dir, "x.glb"), "-height", "99"}},
-		{"extra_arg", []string{"meshfirepit", "-o", filepath.Join(dir, "x.glb"), "extra"}},
+		{"missing_out", []string{"gen", "mesh", "firepit"}},
+		{"bad_style", []string{"gen", "mesh", "firepit", "-o", filepath.Join(dir, "x.glb"), "-style", "volcano"}},
+		{"neg_width", []string{"gen", "mesh", "firepit", "-o", filepath.Join(dir, "x.glb"), "-width", "-1"}},
+		{"small_depth", []string{"gen", "mesh", "firepit", "-o", filepath.Join(dir, "x.glb"), "-depth", "0.05"}},
+		{"huge_height", []string{"gen", "mesh", "firepit", "-o", filepath.Join(dir, "x.glb"), "-height", "99"}},
+		{"extra_arg", []string{"gen", "mesh", "firepit", "-o", filepath.Join(dir, "x.glb"), "extra"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -247,7 +247,7 @@ func TestMeshFirePitUsageErrorsAndPlainOutput(t *testing.T) {
 
 	outPath := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"meshfirepit", "-o", outPath, "-style", "stone", "-lit=false"}, nil, &stdout, &stderr)
+	code := Run([]string{"gen", "mesh", "firepit", "-o", outPath, "-style", "stone", "-lit=false"}, nil, &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("plain run exit %d: stderr=%s", code, stderr.String())
 	}

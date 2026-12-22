@@ -19,7 +19,7 @@ func TestMeshWaterfallCLIOperations(t *testing.T) {
 	// JSON run for cliff preset.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshwaterfall",
+		"gen", "mesh", "waterfall",
 		"-preset", "cliff",
 		"-width", "5.0",
 		"-height", "6.5",
@@ -42,7 +42,7 @@ func TestMeshWaterfallCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshwaterfall" || doc.Output != outCliff ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCliff ||
 		doc.Preset != "cliff" || doc.Segments != 18 || doc.Submeshes != 4 ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -68,7 +68,7 @@ func TestMeshWaterfallCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshwaterfall",
+		"gen", "mesh", "waterfall",
 		"-preset", "arcane",
 		"-height", "7.0",
 		"-tiers", "4",
@@ -87,19 +87,19 @@ func TestMeshWaterfallCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshwaterfall"},
-		{"meshwaterfall", "extra.glb", "-o", outPath},
-		{"meshwaterfall", "-preset", "unknown", "-o", outPath},
-		{"meshwaterfall", "-width", "0", "-o", outPath},
-		{"meshwaterfall", "-height", "-1", "-o", outPath},
-		{"meshwaterfall", "-depth", "0", "-o", outPath},
-		{"meshwaterfall", "-tiers", "0", "-o", outPath},
-		{"meshwaterfall", "-tiers", "9", "-o", outPath},
-		{"meshwaterfall", "-pool-radius", "-2", "-o", outPath},
-		{"meshwaterfall", "-foam-amount", "-0.1", "-o", outPath},
-		{"meshwaterfall", "-foam-amount", "1.5", "-o", outPath},
-		{"meshwaterfall", "-segments", "7", "-o", outPath},
-		{"meshwaterfall", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "waterfall"},
+		{"gen", "mesh", "waterfall", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "waterfall", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "waterfall", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "waterfall", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "waterfall", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "waterfall", "-tiers", "0", "-o", outPath},
+		{"gen", "mesh", "waterfall", "-tiers", "9", "-o", outPath},
+		{"gen", "mesh", "waterfall", "-pool-radius", "-2", "-o", outPath},
+		{"gen", "mesh", "waterfall", "-foam-amount", "-0.1", "-o", outPath},
+		{"gen", "mesh", "waterfall", "-foam-amount", "1.5", "-o", outPath},
+		{"gen", "mesh", "waterfall", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "waterfall", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -111,7 +111,7 @@ func TestMeshWaterfallCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshwaterfall", "-water-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "waterfall", "-water-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad water-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

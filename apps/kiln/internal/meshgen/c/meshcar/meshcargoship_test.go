@@ -198,7 +198,7 @@ func TestMeshCargoShipCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshcargoship",
+		"gen", "mesh", "cargoship",
 		"-style", "container",
 		"-width", "22",
 		"-depth", "96",
@@ -216,7 +216,7 @@ func TestMeshCargoShipCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshcargoship" || doc.Output != outContainer ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outContainer ||
 		doc.Style != "container" || !doc.Lit || doc.Submeshes < 10 ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -243,7 +243,7 @@ func TestMeshCargoShipCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshcargoship",
+			"gen", "mesh", "cargoship",
 			"-style", style,
 			"-load", "0.65",
 			"-o", outPath,
@@ -268,16 +268,16 @@ func TestMeshCargoShipCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcargoship"},
-		{"meshcargoship", "extra.glb", "-o", outPath},
-		{"meshcargoship", "-o", filepath.Join(dir, "out.obj")},
-		{"meshcargoship", "-style", "unknown", "-o", outPath},
-		{"meshcargoship", "-width", "0", "-o", outPath},
-		{"meshcargoship", "-width", "-5", "-o", outPath},
-		{"meshcargoship", "-depth", "0", "-o", outPath},
-		{"meshcargoship", "-height", "-2", "-o", outPath},
-		{"meshcargoship", "-load", "-0.1", "-o", outPath},
-		{"meshcargoship", "-load", "1.2", "-o", outPath},
+		{"gen", "mesh", "cargoship"},
+		{"gen", "mesh", "cargoship", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "cargoship", "-o", filepath.Join(dir, "out.obj")},
+		{"gen", "mesh", "cargoship", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "cargoship", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "cargoship", "-width", "-5", "-o", outPath},
+		{"gen", "mesh", "cargoship", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "cargoship", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "cargoship", "-load", "-0.1", "-o", outPath},
+		{"gen", "mesh", "cargoship", "-load", "1.2", "-o", outPath},
 	}
 
 	for _, args := range cases {

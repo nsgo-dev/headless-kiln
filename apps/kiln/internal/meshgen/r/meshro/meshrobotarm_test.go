@@ -32,7 +32,7 @@ func TestMeshRobotArmAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshrobotarm",
+				"gen", "mesh", "robotarm",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -46,7 +46,7 @@ func TestMeshRobotArmAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshrobotarm" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != tc.name || doc.Material != tc.defaultMat || doc.EndEffector != tc.endEffector || doc.Axes != 6 || doc.Lit {
@@ -176,7 +176,7 @@ func TestMeshRobotArmPoseYawAndLitVariations(t *testing.T) {
 			outPath := filepath.Join(dir, style+"_posed_lit.glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshrobotarm",
+				"gen", "mesh", "robotarm",
 				"-style", style,
 				"-yaw", "45",
 				"-pose", "0.85",
@@ -198,7 +198,7 @@ func TestMeshRobotArmDeterminismDimensionsAndMaterials(t *testing.T) {
 	// Identical flags & seed produce byte-identical GLBs.
 	outA := filepath.Join(dir, "det_a.glb")
 	outB := filepath.Join(dir, "det_b.glb")
-	baseArgs := []string{"meshrobotarm", "-style", "welding", "-yaw", "30", "-pose", "0.65", "-lit", "-seed", "99"}
+	baseArgs := []string{"gen", "mesh", "robotarm", "-style", "welding", "-yaw", "30", "-pose", "0.65", "-lit", "-seed", "99"}
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		args := append(append([]string{}, baseArgs...), "-out", out)
@@ -222,7 +222,7 @@ func TestMeshRobotArmDeterminismDimensionsAndMaterials(t *testing.T) {
 	outCustom := filepath.Join(dir, "custom.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshrobotarm",
+		"gen", "mesh", "robotarm",
 		"-style", "cargo",
 		"-material", "titanium",
 		"-height", "2.6",
@@ -269,15 +269,15 @@ func TestMeshRobotArmCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshrobotarm"},
-		{"meshrobotarm", "-out", filepath.Join(dir, "out.obj")},
-		{"meshrobotarm", "extra.glb", "-out", outPath},
-		{"meshrobotarm", "-style", "unknown", "-out", outPath},
-		{"meshrobotarm", "-material", "neon", "-out", outPath},
-		{"meshrobotarm", "-height", "-1", "-out", outPath},
-		{"meshrobotarm", "-reach", "-0.5", "-out", outPath},
-		{"meshrobotarm", "-pose", "-0.1", "-out", outPath},
-		{"meshrobotarm", "-pose", "1.5", "-out", outPath},
+		{"gen", "mesh", "robotarm"},
+		{"gen", "mesh", "robotarm", "-out", filepath.Join(dir, "out.obj")},
+		{"gen", "mesh", "robotarm", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "robotarm", "-style", "unknown", "-out", outPath},
+		{"gen", "mesh", "robotarm", "-material", "neon", "-out", outPath},
+		{"gen", "mesh", "robotarm", "-height", "-1", "-out", outPath},
+		{"gen", "mesh", "robotarm", "-reach", "-0.5", "-out", outPath},
+		{"gen", "mesh", "robotarm", "-pose", "-0.1", "-out", outPath},
+		{"gen", "mesh", "robotarm", "-pose", "1.5", "-out", outPath},
 	}
 
 	for _, args := range cases {

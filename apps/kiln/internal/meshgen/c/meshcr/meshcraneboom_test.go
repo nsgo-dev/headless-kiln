@@ -29,7 +29,7 @@ func TestMeshCraneBoomStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshcraneboom",
+				"gen", "mesh", "craneboom",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -43,7 +43,7 @@ func TestMeshCraneBoomStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshcraneboom" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Lit || !doc.HasEmissive || doc.Yaw != mcrnbDefaultYaw || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -190,7 +190,7 @@ func TestMeshCraneBoomFlagsDeterminismAndValidation(t *testing.T) {
 	// Non-JSON text output works.
 	outTxt := filepath.Join(dir, "text.glb")
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshcraneboom", "-style", "gantry", "-yaw", "-30", "-lit=false", "-o", outTxt}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "craneboom", "-style", "gantry", "-yaw", "-30", "-lit=false", "-o", outTxt}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("text output exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "style=gantry") || !strings.Contains(stdout.String(), "yaw=-30.0deg") ||
@@ -200,14 +200,14 @@ func TestMeshCraneBoomFlagsDeterminismAndValidation(t *testing.T) {
 
 	// Validation error cases.
 	badCases := [][]string{
-		{"meshcraneboom"},
-		{"meshcraneboom", "-o", filepath.Join(dir, "x.glb"), "extra"},
-		{"meshcraneboom", "-o", filepath.Join(dir, "x.glb"), "-style", "unknown"},
-		{"meshcraneboom", "-o", filepath.Join(dir, "x.glb"), "-width", "-1"},
-		{"meshcraneboom", "-o", filepath.Join(dir, "x.glb"), "-depth", "250"},
-		{"meshcraneboom", "-o", filepath.Join(dir, "x.glb"), "-height", "0.2"},
-		{"meshcraneboom", "-o", filepath.Join(dir, "x.glb"), "-yaw", "181"},
-		{"meshcraneboom", "-o", filepath.Join(dir, "x.glb"), "-yaw", "-181"},
+		{"gen", "mesh", "craneboom"},
+		{"gen", "mesh", "craneboom", "-o", filepath.Join(dir, "x.glb"), "extra"},
+		{"gen", "mesh", "craneboom", "-o", filepath.Join(dir, "x.glb"), "-style", "unknown"},
+		{"gen", "mesh", "craneboom", "-o", filepath.Join(dir, "x.glb"), "-width", "-1"},
+		{"gen", "mesh", "craneboom", "-o", filepath.Join(dir, "x.glb"), "-depth", "250"},
+		{"gen", "mesh", "craneboom", "-o", filepath.Join(dir, "x.glb"), "-height", "0.2"},
+		{"gen", "mesh", "craneboom", "-o", filepath.Join(dir, "x.glb"), "-yaw", "181"},
+		{"gen", "mesh", "craneboom", "-o", filepath.Join(dir, "x.glb"), "-yaw", "-181"},
 	}
 	for _, args := range badCases {
 		var outBuf, errBuf bytes.Buffer

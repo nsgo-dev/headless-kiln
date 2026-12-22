@@ -52,7 +52,7 @@ func TestTexTatamiWeaveAllStylesAndMaps(t *testing.T) {
 			outDir := filepath.Join(baseDir, tc.name)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"textatamiweave",
+				"gen", "tex", "tatamiweave",
 				"-out", outDir,
 				"-style", tc.name,
 				"-size", "64",
@@ -69,7 +69,7 @@ func TestTexTatamiWeaveAllStylesAndMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "textatamiweave" || doc.Style != tc.name ||
+			if !doc.OK || doc.Command != "gen" || doc.Style != tc.name ||
 				doc.Size != 64 || doc.Repeat != 2 || doc.Seed != 101 || doc.OutDir != outDir {
 				t.Fatalf("unexpected doc: %+v", doc)
 			}
@@ -179,7 +179,7 @@ func TestTexTatamiWeaveDeterminismAndSeed(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"textatamiweave",
+			"gen", "tex", "tatamiweave",
 			"-out", tc.dir,
 			"-style", "aged",
 			"-size", "48",
@@ -228,7 +228,7 @@ func TestTexTatamiWeaveWearAndTintVariations(t *testing.T) {
 	dirTinted := filepath.Join(baseDir, "tinted")
 
 	run := func(extra ...string) tttmwResult {
-		args := append([]string{"textatamiweave", "-size", "64", "-repeat", "2", "-seed", "55", "-json"}, extra...)
+		args := append([]string{"gen", "tex", "tatamiweave", "-size", "64", "-repeat", "2", "-seed", "55", "-json"}, extra...)
 		var stdout, stderr bytes.Buffer
 		if code := Run(args, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run %v failed: %d %s", args, code, stderr.String())
@@ -269,17 +269,17 @@ func TestTexTatamiWeaveUsageErrors(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "err")
 
 	cases := [][]string{
-		{"textatamiweave"},
-		{"textatamiweave", "extra-arg", "-out", out},
-		{"textatamiweave", "-out", out, "-style", "unknown"},
-		{"textatamiweave", "-out", out, "-size", "8"},
-		{"textatamiweave", "-out", out, "-size", "8192"},
-		{"textatamiweave", "-out", out, "-repeat", "0"},
-		{"textatamiweave", "-out", out, "-repeat", "32"},
-		{"textatamiweave", "-out", out, "-wear", "-0.1"},
-		{"textatamiweave", "-out", out, "-wear", "1.5"},
-		{"textatamiweave", "-out", out, "-tint", "#xyz"},
-		{"textatamiweave", "-out", out, "-tint", "12345"},
+		{"gen", "tex", "tatamiweave"},
+		{"gen", "tex", "tatamiweave", "extra-arg", "-out", out},
+		{"gen", "tex", "tatamiweave", "-out", out, "-style", "unknown"},
+		{"gen", "tex", "tatamiweave", "-out", out, "-size", "8"},
+		{"gen", "tex", "tatamiweave", "-out", out, "-size", "8192"},
+		{"gen", "tex", "tatamiweave", "-out", out, "-repeat", "0"},
+		{"gen", "tex", "tatamiweave", "-out", out, "-repeat", "32"},
+		{"gen", "tex", "tatamiweave", "-out", out, "-wear", "-0.1"},
+		{"gen", "tex", "tatamiweave", "-out", out, "-wear", "1.5"},
+		{"gen", "tex", "tatamiweave", "-out", out, "-tint", "#xyz"},
+		{"gen", "tex", "tatamiweave", "-out", out, "-tint", "12345"},
 	}
 
 	for _, args := range cases {

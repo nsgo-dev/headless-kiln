@@ -28,7 +28,7 @@ func TestMeshArcadeBoxStylesAndValidity(t *testing.T) {
 			out := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"mesharcadebox",
+				"gen", "mesh", "arcadebox",
 				"-style", tc.name,
 				"-lit=true",
 				"-seed", "7",
@@ -43,7 +43,7 @@ func TestMeshArcadeBoxStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "mesharcadebox" || doc.Output != out || doc.Style != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != out || doc.Style != tc.name {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if !doc.Lit || !doc.HasEmissive {
@@ -134,7 +134,7 @@ func TestMeshArcadeBoxDeterminismMaterialsAndFlags(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"mesharcadebox",
+			"gen", "mesh", "arcadebox",
 			"-style", "upright",
 			"-material", "retrored",
 			"-width", "0.72",
@@ -163,7 +163,7 @@ func TestMeshArcadeBoxDeterminismMaterialsAndFlags(t *testing.T) {
 	outUnlit := filepath.Join(dir, "unlit.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"mesharcadebox",
+		"gen", "mesh", "arcadebox",
 		"-style", "cyber",
 		"-material", "neon",
 		"-lit=false",
@@ -185,10 +185,10 @@ func TestMeshArcadeBoxDeterminismMaterialsAndFlags(t *testing.T) {
 
 	// Distinct styles produce distinct bounding heights.
 	var candyOut, cyberOut bytes.Buffer
-	if code := Run([]string{"mesharcadebox", "-style", "candy", "-json", "-out", filepath.Join(dir, "c.glb")}, nil, &candyOut, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "arcadebox", "-style", "candy", "-json", "-out", filepath.Join(dir, "c.glb")}, nil, &candyOut, &stderr); code != ExitOK {
 		t.Fatalf("candy run failed: %d", code)
 	}
-	if code := Run([]string{"mesharcadebox", "-style", "cyber", "-json", "-out", filepath.Join(dir, "y.glb")}, nil, &cyberOut, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "arcadebox", "-style", "cyber", "-json", "-out", filepath.Join(dir, "y.glb")}, nil, &cyberOut, &stderr); code != ExitOK {
 		t.Fatalf("cyber run failed: %d", code)
 	}
 	var candyDoc, cyberDoc marcbResult
@@ -208,13 +208,13 @@ func TestMeshArcadeBoxValidationErrors(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"missing out", []string{"mesharcadebox"}, "-out"},
-		{"positional arg", []string{"mesharcadebox", "-out", validOut, "extra"}, "positional"},
-		{"bad style", []string{"mesharcadebox", "-out", validOut, "-style", "pinball"}, "-style"},
-		{"bad material", []string{"mesharcadebox", "-out", validOut, "-material", "marble"}, "-material"},
-		{"width too small", []string{"mesharcadebox", "-out", validOut, "-width", "0.1"}, "-width"},
-		{"depth too large", []string{"mesharcadebox", "-out", validOut, "-depth", "5.0"}, "-depth"},
-		{"height too small", []string{"mesharcadebox", "-out", validOut, "-height", "0.4"}, "-height"},
+		{"missing out", []string{"gen", "mesh", "arcadebox"}, "-out"},
+		{"positional arg", []string{"gen", "mesh", "arcadebox", "-out", validOut, "extra"}, "positional"},
+		{"bad style", []string{"gen", "mesh", "arcadebox", "-out", validOut, "-style", "pinball"}, "-style"},
+		{"bad material", []string{"gen", "mesh", "arcadebox", "-out", validOut, "-material", "marble"}, "-material"},
+		{"width too small", []string{"gen", "mesh", "arcadebox", "-out", validOut, "-width", "0.1"}, "-width"},
+		{"depth too large", []string{"gen", "mesh", "arcadebox", "-out", validOut, "-depth", "5.0"}, "-depth"},
+		{"height too small", []string{"gen", "mesh", "arcadebox", "-out", validOut, "-height", "0.4"}, "-height"},
 	}
 
 	for _, tc := range cases {

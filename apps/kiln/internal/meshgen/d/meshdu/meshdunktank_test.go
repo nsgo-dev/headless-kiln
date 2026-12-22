@@ -43,7 +43,7 @@ func TestMeshDunkTankStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshdunktank",
+				"gen", "mesh", "dunktank",
 				"-style", tc.name,
 				"-json",
 				"-o", outPath,
@@ -55,7 +55,7 @@ func TestMeshDunkTankStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshdunktank" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Vertices <= 0 || doc.Triangles <= 0 ||
 				doc.Submeshes < tc.minMats || doc.Dropped {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
@@ -109,7 +109,7 @@ func TestMeshDunkTankDroppedPoseAndDeterminism(t *testing.T) {
 
 			var outArmed, errArmed bytes.Buffer
 			if code := Run([]string{
-				"meshdunktank",
+				"gen", "mesh", "dunktank",
 				"-style", style,
 				"-width", "3.6",
 				"-depth", "2.2",
@@ -124,7 +124,7 @@ func TestMeshDunkTankDroppedPoseAndDeterminism(t *testing.T) {
 
 			var outDropA, errDropA, outDropB, errDropB bytes.Buffer
 			argsDropA := []string{
-				"meshdunktank",
+				"gen", "mesh", "dunktank",
 				"-style", style,
 				"-width", "3.6",
 				"-depth", "2.2",
@@ -135,7 +135,7 @@ func TestMeshDunkTankDroppedPoseAndDeterminism(t *testing.T) {
 				"-o", droppedA,
 			}
 			argsDropB := []string{
-				"meshdunktank",
+				"gen", "mesh", "dunktank",
 				"-style", style,
 				"-width", "3.6",
 				"-depth", "2.2",
@@ -205,7 +205,7 @@ func TestMeshDunkTankDroppedPoseAndDeterminism(t *testing.T) {
 	outPlain := filepath.Join(dir, "plain.glb")
 	var stdoutP, stderrP bytes.Buffer
 	if code := Run([]string{
-		"meshdunktank",
+		"gen", "mesh", "dunktank",
 		"-style", "boardwalk",
 		"-dropped",
 		"-o", outPlain,
@@ -222,15 +222,15 @@ func TestMeshDunkTankUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshdunktank"},
-		{"meshdunktank", "extra.glb", "-o", outPath},
-		{"meshdunktank", "-style", "unknown", "-o", outPath},
-		{"meshdunktank", "-width", "0.5", "-o", outPath},
-		{"meshdunktank", "-width", "12.0", "-o", outPath},
-		{"meshdunktank", "-depth", "0.5", "-o", outPath},
-		{"meshdunktank", "-depth", "10.0", "-o", outPath},
-		{"meshdunktank", "-height", "1.0", "-o", outPath},
-		{"meshdunktank", "-height", "9.0", "-o", outPath},
+		{"gen", "mesh", "dunktank"},
+		{"gen", "mesh", "dunktank", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "dunktank", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "dunktank", "-width", "0.5", "-o", outPath},
+		{"gen", "mesh", "dunktank", "-width", "12.0", "-o", outPath},
+		{"gen", "mesh", "dunktank", "-depth", "0.5", "-o", outPath},
+		{"gen", "mesh", "dunktank", "-depth", "10.0", "-o", outPath},
+		{"gen", "mesh", "dunktank", "-height", "1.0", "-o", outPath},
+		{"gen", "mesh", "dunktank", "-height", "9.0", "-o", outPath},
 	}
 
 	for _, args := range cases {

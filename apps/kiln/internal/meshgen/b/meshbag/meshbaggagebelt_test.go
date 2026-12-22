@@ -21,7 +21,7 @@ func TestMeshBaggageBeltAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshbaggagebelt",
+				"gen", "mesh", "baggagebelt",
 				"-style", style,
 				"-length", "7.6",
 				"-width", "3.0",
@@ -38,7 +38,7 @@ func TestMeshBaggageBeltAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshbaggagebelt" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != style || doc.Luggage != 4 || !doc.Lit ||
 				doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 8 {
 				t.Fatalf("unexpected doc for %s: %+v", style, doc)
@@ -193,7 +193,7 @@ func TestMeshBaggageBeltLuggageLitAndMaterialPresets(t *testing.T) {
 	outPath := filepath.Join(dir, "carousel-plain.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshbaggagebelt",
+		"gen", "mesh", "baggagebelt",
 		"-style", "carousel",
 		"-material", "painted",
 		"-luggage", "0",
@@ -217,7 +217,7 @@ func TestMeshBaggageBeltDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshbaggagebelt", "-style", "scifi", "-luggage", "5", "-seed", "42", "-out", out,
+			"gen", "mesh", "baggagebelt", "-style", "scifi", "-luggage", "5", "-seed", "42", "-out", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run %s failed: %s", out, stderr.String())
 		}
@@ -241,15 +241,15 @@ func TestMeshBaggageBeltUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshbaggagebelt"},
-		{"meshbaggagebelt", "extra.glb", "-out", outPath},
-		{"meshbaggagebelt", "-style", "unknown", "-out", outPath},
-		{"meshbaggagebelt", "-material", "wood", "-out", outPath},
-		{"meshbaggagebelt", "-length", "0", "-out", outPath},
-		{"meshbaggagebelt", "-width", "-1", "-out", outPath},
-		{"meshbaggagebelt", "-height", "0", "-out", outPath},
-		{"meshbaggagebelt", "-luggage", "-1", "-out", outPath},
-		{"meshbaggagebelt", "-luggage", "7", "-out", outPath},
+		{"gen", "mesh", "baggagebelt"},
+		{"gen", "mesh", "baggagebelt", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "baggagebelt", "-style", "unknown", "-out", outPath},
+		{"gen", "mesh", "baggagebelt", "-material", "wood", "-out", outPath},
+		{"gen", "mesh", "baggagebelt", "-length", "0", "-out", outPath},
+		{"gen", "mesh", "baggagebelt", "-width", "-1", "-out", outPath},
+		{"gen", "mesh", "baggagebelt", "-height", "0", "-out", outPath},
+		{"gen", "mesh", "baggagebelt", "-luggage", "-1", "-out", outPath},
+		{"gen", "mesh", "baggagebelt", "-luggage", "7", "-out", outPath},
 	}
 
 	for _, args := range cases {

@@ -31,7 +31,7 @@ func TestMeshDistilleryAllPresetsAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshdistillery",
+				"gen", "mesh", "distillery",
 				"-out", outPath,
 				"-preset", tc.name,
 				"-barrels", "2",
@@ -47,7 +47,7 @@ func TestMeshDistilleryAllPresetsAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshdistillery" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Preset != tc.name || doc.Finish != tc.defaultFinish {
@@ -130,7 +130,7 @@ func TestMeshDistilleryFlagsDeterminismAndScale(t *testing.T) {
 	for _, out := range []string{out1, out2} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshdistillery",
+			"gen", "mesh", "distillery",
 			"-out", out,
 			"-preset", "alchemist",
 			"-finish", "brass",
@@ -199,14 +199,14 @@ func TestMeshDistilleryCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"meshdistillery"}},
-		{"extra_arg", []string{"meshdistillery", "-out", outPath, "extra"}},
-		{"bad_preset", []string{"meshdistillery", "-out", outPath, "-preset", "unknown"}},
-		{"bad_scale_zero", []string{"meshdistillery", "-out", outPath, "-scale", "0"}},
-		{"bad_scale_neg", []string{"meshdistillery", "-out", outPath, "-scale", "-1.5"}},
-		{"bad_barrels_low", []string{"meshdistillery", "-out", outPath, "-barrels", "-1"}},
-		{"bad_barrels_high", []string{"meshdistillery", "-out", outPath, "-barrels", "5"}},
-		{"bad_finish", []string{"meshdistillery", "-out", outPath, "-finish", "plastic"}},
+		{"missing_out", []string{"gen", "mesh", "distillery"}},
+		{"extra_arg", []string{"gen", "mesh", "distillery", "-out", outPath, "extra"}},
+		{"bad_preset", []string{"gen", "mesh", "distillery", "-out", outPath, "-preset", "unknown"}},
+		{"bad_scale_zero", []string{"gen", "mesh", "distillery", "-out", outPath, "-scale", "0"}},
+		{"bad_scale_neg", []string{"gen", "mesh", "distillery", "-out", outPath, "-scale", "-1.5"}},
+		{"bad_barrels_low", []string{"gen", "mesh", "distillery", "-out", outPath, "-barrels", "-1"}},
+		{"bad_barrels_high", []string{"gen", "mesh", "distillery", "-out", outPath, "-barrels", "5"}},
+		{"bad_finish", []string{"gen", "mesh", "distillery", "-out", outPath, "-finish", "plastic"}},
 	}
 
 	for _, tc := range cases {

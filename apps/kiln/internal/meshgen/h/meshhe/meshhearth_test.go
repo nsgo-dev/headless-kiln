@@ -31,7 +31,7 @@ func TestMeshHearthAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshhearth",
+				"gen", "mesh", "hearth",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -45,7 +45,7 @@ func TestMeshHearthAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshhearth" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Lit || !doc.HasEmissive || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -147,7 +147,7 @@ func TestMeshHearthLitToggleAndDimensions(t *testing.T) {
 	outPath := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshhearth",
+		"gen", "mesh", "hearth",
 		"-style", "bakery",
 		"-lit=false",
 		"-width", "2.4",
@@ -180,7 +180,7 @@ func TestMeshHearthDeterminism(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshhearth",
+			"gen", "mesh", "hearth",
 			"-style", "greathall",
 			"-seed", tc.seed,
 			"-o", tc.out,
@@ -214,13 +214,13 @@ func TestMeshHearthCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshhearth"},
-		{"meshhearth", "extra.glb", "-o", outPath},
-		{"meshhearth", "-style", "modern", "-o", outPath},
-		{"meshhearth", "-width", "0.2", "-o", outPath},
-		{"meshhearth", "-width", "20", "-o", outPath},
-		{"meshhearth", "-depth", "-1", "-o", outPath},
-		{"meshhearth", "-height", "0.5", "-o", outPath},
+		{"gen", "mesh", "hearth"},
+		{"gen", "mesh", "hearth", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "hearth", "-style", "modern", "-o", outPath},
+		{"gen", "mesh", "hearth", "-width", "0.2", "-o", outPath},
+		{"gen", "mesh", "hearth", "-width", "20", "-o", outPath},
+		{"gen", "mesh", "hearth", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "hearth", "-height", "0.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

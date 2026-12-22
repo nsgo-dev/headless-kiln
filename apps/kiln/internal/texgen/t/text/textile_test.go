@@ -15,7 +15,7 @@ func TestTexTileCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"textile",
+		"gen", "tex", "tile",
 		"-width", "96",
 		"-height", "64",
 		"-pattern", "subway",
@@ -36,7 +36,7 @@ func TestTexTileCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "textile" || doc.Pattern != "subway" || doc.Preset != "terracotta" ||
+	if !doc.OK || doc.Command != "gen" || doc.Pattern != "subway" || doc.Preset != "terracotta" ||
 		doc.Width != 96 || doc.Height != 64 || doc.Cols != 4 || doc.Rows != 8 || doc.HeightMap {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -57,7 +57,7 @@ func TestTexTileCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"textile",
+		"gen", "tex", "tile",
 		"-width", "64",
 		"-height", "64",
 		"-pattern", "moroccan",
@@ -89,24 +89,24 @@ func TestTexTileCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"textile"},
-		{"textile", "extra-arg", "-o", outPath},
-		{"textile", "-pattern", "unknown", "-o", outPath},
-		{"textile", "-preset", "unknown", "-o", outPath},
-		{"textile", "-width", "8", "-o", outPath},
-		{"textile", "-width", "8192", "-o", outPath},
-		{"textile", "-height", "8", "-o", outPath},
-		{"textile", "-height", "8192", "-o", outPath},
-		{"textile", "-cols", "1", "-o", outPath},
-		{"textile", "-cols", "65", "-o", outPath},
-		{"textile", "-rows", "1", "-o", outPath},
-		{"textile", "-rows", "65", "-o", outPath},
-		{"textile", "-grout", "0.001", "-o", outPath},
-		{"textile", "-grout", "0.5", "-o", outPath},
-		{"textile", "-bevel", "-0.1", "-o", outPath},
-		{"textile", "-bevel", "0.5", "-o", outPath},
-		{"textile", "-variation", "-0.1", "-o", outPath},
-		{"textile", "-variation", "1.5", "-o", outPath},
+		{"gen", "tex", "tile"},
+		{"gen", "tex", "tile", "extra-arg", "-o", outPath},
+		{"gen", "tex", "tile", "-pattern", "unknown", "-o", outPath},
+		{"gen", "tex", "tile", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "tile", "-width", "8", "-o", outPath},
+		{"gen", "tex", "tile", "-width", "8192", "-o", outPath},
+		{"gen", "tex", "tile", "-height", "8", "-o", outPath},
+		{"gen", "tex", "tile", "-height", "8192", "-o", outPath},
+		{"gen", "tex", "tile", "-cols", "1", "-o", outPath},
+		{"gen", "tex", "tile", "-cols", "65", "-o", outPath},
+		{"gen", "tex", "tile", "-rows", "1", "-o", outPath},
+		{"gen", "tex", "tile", "-rows", "65", "-o", outPath},
+		{"gen", "tex", "tile", "-grout", "0.001", "-o", outPath},
+		{"gen", "tex", "tile", "-grout", "0.5", "-o", outPath},
+		{"gen", "tex", "tile", "-bevel", "-0.1", "-o", outPath},
+		{"gen", "tex", "tile", "-bevel", "0.5", "-o", outPath},
+		{"gen", "tex", "tile", "-variation", "-0.1", "-o", outPath},
+		{"gen", "tex", "tile", "-variation", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -118,7 +118,7 @@ func TestTexTileCLIUsageErrors(t *testing.T) {
 
 	// Bad hex override fails cleanly.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"textile", "-tile-color", "invalid", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "tex", "tile", "-tile-color", "invalid", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad tile-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

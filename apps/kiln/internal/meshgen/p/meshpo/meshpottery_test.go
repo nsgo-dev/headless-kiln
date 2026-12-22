@@ -16,7 +16,7 @@ func TestMeshPotteryCLI(t *testing.T) {
 	t.Run("default amphora json", func(t *testing.T) {
 		outPath := filepath.Join(dir, "amphora.glb")
 		var stdout, stderr bytes.Buffer
-		code := Run([]string{"meshpottery", "-o", outPath, "-json"}, nil, &stdout, &stderr)
+		code := Run([]string{"gen", "mesh", "pottery", "-o", outPath, "-json"}, nil, &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("exit %d (stderr=%s stdout=%s)", code, stderr.String(), stdout.String())
 		}
@@ -24,7 +24,7 @@ func TestMeshPotteryCLI(t *testing.T) {
 		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 			t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 		}
-		if !doc.OK || doc.Command != "meshpottery" {
+		if !doc.OK || doc.Command != "gen" {
 			t.Fatalf("unexpected result header: %+v", doc.Result)
 		}
 		if doc.Style != "amphora" || !doc.Handles || doc.Lid || doc.Segments != 24 {
@@ -45,7 +45,7 @@ func TestMeshPotteryCLI(t *testing.T) {
 		for _, style := range []string{"amphora", "urn", "pot", "vase", "planter"} {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
-			code := Run([]string{"meshpottery", "-style", style, "-o", outPath, "-json"}, nil, &stdout, &stderr)
+			code := Run([]string{"gen", "mesh", "pottery", "-style", style, "-o", outPath, "-json"}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("style %s exit %d (stderr=%s)", style, code, stderr.String())
 			}
@@ -67,7 +67,7 @@ func TestMeshPotteryCLI(t *testing.T) {
 		outPath := filepath.Join(dir, "urn_lid.glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshpottery",
+			"gen", "mesh", "pottery",
 			"-style", "urn",
 			"-height", "0.9",
 			"-radius", "0.3",
@@ -101,15 +101,15 @@ func TestMeshPotteryCLIErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing -o", []string{"meshpottery"}, ExitUsage},
-		{"non-glb output", []string{"meshpottery", "-o", filepath.Join(dir, "out.obj")}, ExitUsage},
-		{"positional arg", []string{"meshpottery", "-o", outPath, "extra"}, ExitUsage},
-		{"bad style", []string{"meshpottery", "-style", "mug", "-o", outPath}, ExitUsage},
-		{"bad height", []string{"meshpottery", "-height", "0", "-o", outPath}, ExitUsage},
-		{"bad radius", []string{"meshpottery", "-radius", "-0.1", "-o", outPath}, ExitUsage},
-		{"bad segments", []string{"meshpottery", "-segments", "3", "-o", outPath}, ExitUsage},
-		{"bad body color", []string{"meshpottery", "-body-color", "brown", "-o", outPath}, ExitUsage},
-		{"bad trim color", []string{"meshpottery", "-trim-color", "#ZZZZZZ", "-o", outPath}, ExitUsage},
+		{"missing -o", []string{"gen", "mesh", "pottery"}, ExitUsage},
+		{"non-glb output", []string{"gen", "mesh", "pottery", "-o", filepath.Join(dir, "out.obj")}, ExitUsage},
+		{"positional arg", []string{"gen", "mesh", "pottery", "-o", outPath, "extra"}, ExitUsage},
+		{"bad style", []string{"gen", "mesh", "pottery", "-style", "mug", "-o", outPath}, ExitUsage},
+		{"bad height", []string{"gen", "mesh", "pottery", "-height", "0", "-o", outPath}, ExitUsage},
+		{"bad radius", []string{"gen", "mesh", "pottery", "-radius", "-0.1", "-o", outPath}, ExitUsage},
+		{"bad segments", []string{"gen", "mesh", "pottery", "-segments", "3", "-o", outPath}, ExitUsage},
+		{"bad body color", []string{"gen", "mesh", "pottery", "-body-color", "brown", "-o", outPath}, ExitUsage},
+		{"bad trim color", []string{"gen", "mesh", "pottery", "-trim-color", "#ZZZZZZ", "-o", outPath}, ExitUsage},
 	}
 
 	for _, tc := range cases {

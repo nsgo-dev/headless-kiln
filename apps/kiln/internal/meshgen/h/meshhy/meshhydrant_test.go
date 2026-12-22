@@ -19,7 +19,7 @@ func TestMeshHydrantCLIOperations(t *testing.T) {
 	// JSON run for classic American fire hydrant.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshhydrant",
+		"gen", "mesh", "hydrant",
 		"-style", "american",
 		"-height", "0.90",
 		"-segments", "24",
@@ -37,7 +37,7 @@ func TestMeshHydrantCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshhydrant" || doc.Output != outAmerican ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outAmerican ||
 		doc.Style != "american" || doc.Segments != 24 || !doc.Bolts ||
 		doc.Submeshes != 2 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -63,7 +63,7 @@ func TestMeshHydrantCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshhydrant",
+		"gen", "mesh", "hydrant",
 		"-style", "bollard",
 		"-height", "0.95",
 		"-bolts=false",
@@ -81,13 +81,13 @@ func TestMeshHydrantCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshhydrant"},
-		{"meshhydrant", "extra.glb", "-o", outPath},
-		{"meshhydrant", "-style", "unknown", "-o", outPath},
-		{"meshhydrant", "-height", "0", "-o", outPath},
-		{"meshhydrant", "-height", "-1", "-o", outPath},
-		{"meshhydrant", "-segments", "7", "-o", outPath},
-		{"meshhydrant", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "hydrant"},
+		{"gen", "mesh", "hydrant", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "hydrant", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "hydrant", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "hydrant", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "hydrant", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "hydrant", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -99,7 +99,7 @@ func TestMeshHydrantCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshhydrant", "-body-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "hydrant", "-body-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad body-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

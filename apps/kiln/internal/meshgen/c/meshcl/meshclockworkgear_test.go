@@ -41,7 +41,7 @@ func TestMeshClockworkGearAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshclockworkgear",
+				"gen", "mesh", "clockworkgear",
 				"-style", tc.name,
 				"-width", tc.width,
 				"-depth", tc.depth,
@@ -58,7 +58,7 @@ func TestMeshClockworkGearAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshclockworkgear" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Vertices < tc.minVerts || doc.Triangles < tc.minTris ||
 				doc.Submeshes != tc.wantCount {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
@@ -170,7 +170,7 @@ func TestMeshClockworkGearIntegrityAndDimensions(t *testing.T) {
 	dir := t.TempDir()
 	outPath := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshclockworkgear", "-style", "planetary", "-o", outPath}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "clockworkgear", "-style", "planetary", "-o", outPath}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("plain run failed: %d %s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "style=planetary") {
@@ -187,7 +187,7 @@ func TestMeshClockworkGearDeterminism(t *testing.T) {
 	for _, out := range []string{out1, out2} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshclockworkgear",
+			"gen", "mesh", "clockworkgear",
 			"-style", "escapement",
 			"-width", "2.1",
 			"-depth", "0.75",
@@ -200,7 +200,7 @@ func TestMeshClockworkGearDeterminism(t *testing.T) {
 	}
 	var stdout3, stderr3 bytes.Buffer
 	if code := Run([]string{
-		"meshclockworkgear",
+		"gen", "mesh", "clockworkgear",
 		"-style", "escapement",
 		"-width", "2.1",
 		"-depth", "0.75",
@@ -236,12 +236,12 @@ func TestMeshClockworkGearCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshclockworkgear"},
-		{"meshclockworkgear", "extra.glb", "-o", outPath},
-		{"meshclockworkgear", "-style", "unknown", "-o", outPath},
-		{"meshclockworkgear", "-width", "0", "-o", outPath},
-		{"meshclockworkgear", "-depth", "-0.5", "-o", outPath},
-		{"meshclockworkgear", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "clockworkgear"},
+		{"gen", "mesh", "clockworkgear", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "clockworkgear", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "clockworkgear", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "clockworkgear", "-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "clockworkgear", "-height", "0", "-o", outPath},
 	}
 
 	for _, args := range cases {

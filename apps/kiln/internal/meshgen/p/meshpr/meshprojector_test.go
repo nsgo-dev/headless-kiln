@@ -17,7 +17,7 @@ func TestMeshProjectorCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshprojector",
+		"gen", "mesh", "projector",
 		"-preset", "cinema",
 		"-scale", "1.2",
 		"-reel-radius", "0.18",
@@ -41,7 +41,7 @@ func TestMeshProjectorCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshprojector" || doc.Output != outCinema ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCinema ||
 		doc.Preset != "cinema" || doc.Segments != 24 ||
 		doc.Submeshes != 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -64,7 +64,7 @@ func TestMeshProjectorCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshprojector",
+		"gen", "mesh", "projector",
 		"-preset", "holo",
 		"-beam-length", "0",
 		"-o", outHolo,
@@ -81,16 +81,16 @@ func TestMeshProjectorCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshprojector"},
-		{"meshprojector", "extra.glb", "-o", outPath},
-		{"meshprojector", "-preset", "unknown", "-o", outPath},
-		{"meshprojector", "-scale", "0", "-o", outPath},
-		{"meshprojector", "-reel-radius", "0.01", "-o", outPath},
-		{"meshprojector", "-lens-length", "1.5", "-o", outPath},
-		{"meshprojector", "-beam-length", "-1", "-o", outPath},
-		{"meshprojector", "-tilt-angle", "90", "-o", outPath},
-		{"meshprojector", "-segments", "7", "-o", outPath},
-		{"meshprojector", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "projector"},
+		{"gen", "mesh", "projector", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "projector", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "projector", "-scale", "0", "-o", outPath},
+		{"gen", "mesh", "projector", "-reel-radius", "0.01", "-o", outPath},
+		{"gen", "mesh", "projector", "-lens-length", "1.5", "-o", outPath},
+		{"gen", "mesh", "projector", "-beam-length", "-1", "-o", outPath},
+		{"gen", "mesh", "projector", "-tilt-angle", "90", "-o", outPath},
+		{"gen", "mesh", "projector", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "projector", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -102,7 +102,7 @@ func TestMeshProjectorCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshprojector", "-body-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "projector", "-body-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad body-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

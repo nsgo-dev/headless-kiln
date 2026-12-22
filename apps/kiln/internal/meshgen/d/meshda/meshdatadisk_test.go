@@ -92,7 +92,7 @@ func TestMeshDataDiskDeterminismAndFlags(t *testing.T) {
 	// Determinism check: identical runs produce byte-identical GLBs.
 	outA := filepath.Join(dir, "det_a.glb")
 	outB := filepath.Join(dir, "det_b.glb")
-	argsBase := []string{"meshdatadisk", "-style", "holocron", "-glow", "violet", "-seed", "99", "-height", "0.40"}
+	argsBase := []string{"gen", "mesh", "datadisk", "-style", "holocron", "-glow", "violet", "-seed", "99", "-height", "0.40"}
 
 	var stdout, stderr bytes.Buffer
 	if code := Run(append(append([]string{}, argsBase...), "-o", outA), nil, &stdout, &stderr); code != ExitOK {
@@ -173,7 +173,7 @@ func TestMeshDataDiskCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshdatadisk",
+		"gen", "mesh", "datadisk",
 		"-style", "disk",
 		"-glow", "emerald",
 		"-width", "0.32",
@@ -189,7 +189,7 @@ func TestMeshDataDiskCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshdatadisk" || doc.Output != outDisk ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outDisk ||
 		doc.Style != "disk" || doc.Glow != "emerald" || !doc.Dock || !doc.HasEmissive ||
 		doc.Seed != 11 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -218,7 +218,7 @@ func TestMeshDataDiskCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshdatadisk",
+		"gen", "mesh", "datadisk",
 		"-style", "datapad",
 		"-glow", "crimson",
 		"-o", outPad,
@@ -240,13 +240,13 @@ func TestMeshDataDiskCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -o", []string{"meshdatadisk"}},
-		{"extra positional arg", []string{"meshdatadisk", "-o", out, "extra"}},
-		{"bad style", []string{"meshdatadisk", "-style", "floppy", "-o", out}},
-		{"bad glow", []string{"meshdatadisk", "-glow", "ultraviolet", "-o", out}},
-		{"negative width", []string{"meshdatadisk", "-width", "-0.5", "-o", out}},
-		{"too small height", []string{"meshdatadisk", "-height", "0.001", "-o", out}},
-		{"too large depth", []string{"meshdatadisk", "-depth", "25", "-o", out}},
+		{"missing -o", []string{"gen", "mesh", "datadisk"}},
+		{"extra positional arg", []string{"gen", "mesh", "datadisk", "-o", out, "extra"}},
+		{"bad style", []string{"gen", "mesh", "datadisk", "-style", "floppy", "-o", out}},
+		{"bad glow", []string{"gen", "mesh", "datadisk", "-glow", "ultraviolet", "-o", out}},
+		{"negative width", []string{"gen", "mesh", "datadisk", "-width", "-0.5", "-o", out}},
+		{"too small height", []string{"gen", "mesh", "datadisk", "-height", "0.001", "-o", out}},
+		{"too large depth", []string{"gen", "mesh", "datadisk", "-depth", "25", "-o", out}},
 	}
 
 	for _, tc := range cases {

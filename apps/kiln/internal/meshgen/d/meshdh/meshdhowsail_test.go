@@ -29,7 +29,7 @@ func TestMeshDhowSailAllStylesJSON(t *testing.T) {
 			outPath := filepath.Join(dir, tc.style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshdhowsail",
+				"gen", "mesh", "dhowsail",
 				"-o", outPath,
 				"-style", tc.style,
 				"-width", "4.4",
@@ -48,7 +48,7 @@ func TestMeshDhowSailAllStylesJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshdhowsail" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != tc.style || !doc.Lit || doc.Seed != 42 || math.Abs(doc.Sail-0.85) > 1e-6 {
@@ -159,7 +159,7 @@ func TestMeshDhowSailDeterminismSailAndLit(t *testing.T) {
 	for _, p := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshdhowsail", "-o", p, "-style", "baghlah", "-width", "5.0", "-depth", "16.5", "-height", "14.0", "-sail", "0.9", "-seed", "99",
+			"gen", "mesh", "dhowsail", "-o", p, "-style", "baghlah", "-width", "5.0", "-depth", "16.5", "-height", "14.0", "-sail", "0.9", "-seed", "99",
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("Run exit %d, stderr=%s", code, stderr.String())
 		}
@@ -232,15 +232,15 @@ func TestMeshDhowSailCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshdhowsail"},
-		{"meshdhowsail", "-o", filepath.Join(dir, "bad.obj")},
-		{"meshdhowsail", "-o", outPath, "extra"},
-		{"meshdhowsail", "-o", outPath, "-style", "unknown"},
-		{"meshdhowsail", "-o", outPath, "-width", "0.5"},
-		{"meshdhowsail", "-o", outPath, "-depth", "99"},
-		{"meshdhowsail", "-o", outPath, "-height", "0"},
-		{"meshdhowsail", "-o", outPath, "-sail", "-0.1"},
-		{"meshdhowsail", "-o", outPath, "-sail", "1.5"},
+		{"gen", "mesh", "dhowsail"},
+		{"gen", "mesh", "dhowsail", "-o", filepath.Join(dir, "bad.obj")},
+		{"gen", "mesh", "dhowsail", "-o", outPath, "extra"},
+		{"gen", "mesh", "dhowsail", "-o", outPath, "-style", "unknown"},
+		{"gen", "mesh", "dhowsail", "-o", outPath, "-width", "0.5"},
+		{"gen", "mesh", "dhowsail", "-o", outPath, "-depth", "99"},
+		{"gen", "mesh", "dhowsail", "-o", outPath, "-height", "0"},
+		{"gen", "mesh", "dhowsail", "-o", outPath, "-sail", "-0.1"},
+		{"gen", "mesh", "dhowsail", "-o", outPath, "-sail", "1.5"},
 	}
 
 	for _, args := range cases {

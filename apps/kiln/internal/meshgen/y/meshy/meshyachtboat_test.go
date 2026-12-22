@@ -30,7 +30,7 @@ func TestMeshYachtBoatAllStylesJSON(t *testing.T) {
 			outPath := filepath.Join(dir, tc.style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshyachtboat",
+				"gen", "mesh", "yachtboat",
 				"-o", outPath,
 				"-style", tc.style,
 				"-width", "8.2",
@@ -48,7 +48,7 @@ func TestMeshYachtBoatAllStylesJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshyachtboat" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != tc.style || !doc.Lit || doc.Seed != 42 {
@@ -168,7 +168,7 @@ func TestMeshYachtBoatDeterminismLitAndCustomDims(t *testing.T) {
 	for _, p := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshyachtboat", "-o", p, "-style", "explorer", "-width", "9.5", "-depth", "36.0", "-height", "13.5", "-seed", "99",
+			"gen", "mesh", "yachtboat", "-o", p, "-style", "explorer", "-width", "9.5", "-depth", "36.0", "-height", "13.5", "-seed", "99",
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("Run exit %d, stderr=%s", code, stderr.String())
 		}
@@ -241,16 +241,16 @@ func TestMeshYachtBoatCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshyachtboat"},
-		{"meshyachtboat", "-o", filepath.Join(dir, "bad.obj")},
-		{"meshyachtboat", "-o", outPath, "extra"},
-		{"meshyachtboat", "-o", outPath, "-style", "unknown"},
-		{"meshyachtboat", "-o", outPath, "-width", "1.0"},
-		{"meshyachtboat", "-o", outPath, "-width", "99"},
-		{"meshyachtboat", "-o", outPath, "-depth", "2.0"},
-		{"meshyachtboat", "-o", outPath, "-depth", "200"},
-		{"meshyachtboat", "-o", outPath, "-height", "0"},
-		{"meshyachtboat", "-o", outPath, "-height", "50"},
+		{"gen", "mesh", "yachtboat"},
+		{"gen", "mesh", "yachtboat", "-o", filepath.Join(dir, "bad.obj")},
+		{"gen", "mesh", "yachtboat", "-o", outPath, "extra"},
+		{"gen", "mesh", "yachtboat", "-o", outPath, "-style", "unknown"},
+		{"gen", "mesh", "yachtboat", "-o", outPath, "-width", "1.0"},
+		{"gen", "mesh", "yachtboat", "-o", outPath, "-width", "99"},
+		{"gen", "mesh", "yachtboat", "-o", outPath, "-depth", "2.0"},
+		{"gen", "mesh", "yachtboat", "-o", outPath, "-depth", "200"},
+		{"gen", "mesh", "yachtboat", "-o", outPath, "-height", "0"},
+		{"gen", "mesh", "yachtboat", "-o", outPath, "-height", "50"},
 	}
 
 	for _, args := range cases {

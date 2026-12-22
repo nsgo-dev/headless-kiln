@@ -18,7 +18,7 @@ func TestMeshTractorCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshtractor",
+		"gen", "mesh", "tractor",
 		"-preset", "farm",
 		"-length", "4.6",
 		"-width", "2.4",
@@ -43,7 +43,7 @@ func TestMeshTractorCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshtractor" || doc.Output != outFarm ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outFarm ||
 		doc.Preset != "farm" || doc.Segments != 20 || !doc.Cab ||
 		doc.Submeshes < 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -69,7 +69,7 @@ func TestMeshTractorCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshtractor",
+		"gen", "mesh", "tractor",
 		"-preset", "loader",
 		"-loader-lift", "0.65",
 		"-cab=false",
@@ -87,18 +87,18 @@ func TestMeshTractorCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshtractor"},
-		{"meshtractor", "extra.glb", "-o", outPath},
-		{"meshtractor", "-preset", "combine", "-o", outPath},
-		{"meshtractor", "-length", "-1", "-o", outPath},
-		{"meshtractor", "-width", "-0.5", "-o", outPath},
-		{"meshtractor", "-height", "-2", "-o", outPath},
-		{"meshtractor", "-rear-wheel-radius", "-0.5", "-o", outPath},
-		{"meshtractor", "-front-wheel-radius", "-0.5", "-o", outPath},
-		{"meshtractor", "-loader-lift", "-0.1", "-o", outPath},
-		{"meshtractor", "-loader-lift", "1.5", "-o", outPath},
-		{"meshtractor", "-segments", "7", "-o", outPath},
-		{"meshtractor", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "tractor"},
+		{"gen", "mesh", "tractor", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "tractor", "-preset", "combine", "-o", outPath},
+		{"gen", "mesh", "tractor", "-length", "-1", "-o", outPath},
+		{"gen", "mesh", "tractor", "-width", "-0.5", "-o", outPath},
+		{"gen", "mesh", "tractor", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "tractor", "-rear-wheel-radius", "-0.5", "-o", outPath},
+		{"gen", "mesh", "tractor", "-front-wheel-radius", "-0.5", "-o", outPath},
+		{"gen", "mesh", "tractor", "-loader-lift", "-0.1", "-o", outPath},
+		{"gen", "mesh", "tractor", "-loader-lift", "1.5", "-o", outPath},
+		{"gen", "mesh", "tractor", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "tractor", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -110,7 +110,7 @@ func TestMeshTractorCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshtractor", "-paint-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "tractor", "-paint-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad paint-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

@@ -227,7 +227,7 @@ func TestMeshShipWheelCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshshipwheel",
+		"gen", "mesh", "shipwheel",
 		"-preset", "galleon",
 		"-scale", "1.1",
 		"-spokes", "10",
@@ -245,7 +245,7 @@ func TestMeshShipWheelCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshshipwheel" || doc.Output != outJSON ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outJSON ||
 		doc.Preset != "galleon" || doc.Finish != "oak" || doc.Spokes != 10 ||
 		!doc.Binnacle || doc.Seed != 99 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected json doc: %+v", doc)
@@ -256,7 +256,7 @@ func TestMeshShipWheelCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshshipwheel",
+		"gen", "mesh", "shipwheel",
 		"-preset", "airship",
 		"-out", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -273,17 +273,17 @@ func TestMeshShipWheelCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshshipwheel"},
-		{"meshshipwheel", "extra.glb", "-out", outPath},
-		{"meshshipwheel", "-preset", "unknown", "-out", outPath},
-		{"meshshipwheel", "-scale", "0", "-out", outPath},
-		{"meshshipwheel", "-scale", "-1.5", "-out", outPath},
-		{"meshshipwheel", "-spokes", "5", "-out", outPath},
-		{"meshshipwheel", "-spokes", "7", "-out", outPath},
-		{"meshshipwheel", "-spokes", "12", "-out", outPath},
-		{"meshshipwheel", "-angle", "-1", "-out", outPath},
-		{"meshshipwheel", "-angle", "361", "-out", outPath},
-		{"meshshipwheel", "-finish", "plastic", "-out", outPath},
+		{"gen", "mesh", "shipwheel"},
+		{"gen", "mesh", "shipwheel", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "shipwheel", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "shipwheel", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "shipwheel", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "shipwheel", "-spokes", "5", "-out", outPath},
+		{"gen", "mesh", "shipwheel", "-spokes", "7", "-out", outPath},
+		{"gen", "mesh", "shipwheel", "-spokes", "12", "-out", outPath},
+		{"gen", "mesh", "shipwheel", "-angle", "-1", "-out", outPath},
+		{"gen", "mesh", "shipwheel", "-angle", "361", "-out", outPath},
+		{"gen", "mesh", "shipwheel", "-finish", "plastic", "-out", outPath},
 	}
 
 	for _, args := range cases {

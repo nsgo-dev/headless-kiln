@@ -21,7 +21,7 @@ func TestTexWetAsphaltCLIJSONAndAllStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "wasp_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texwetasphalt",
+				"gen", "tex", "wetasphalt",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -58,7 +58,7 @@ func TestTexWetAsphaltCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texwetasphalt" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Size != 64 || doc.Style != style || doc.Repeat != 3 || doc.Tint != "charcoal" || doc.Seed != 101 {
@@ -249,7 +249,7 @@ func TestTexWetAsphaltOutputPathModesAndTextOutput(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texwetasphalt",
+		"gen", "tex", "wetasphalt",
 		"-out", outDir,
 		"-style", "oilslick",
 		"-size", "32",
@@ -274,7 +274,7 @@ func TestTexWetAsphaltOutputPathModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texwetasphalt",
+		"gen", "tex", "wetasphalt",
 		"-out", pngPath,
 		"-size", "32",
 		"-repeat", "2",
@@ -296,16 +296,16 @@ func TestTexWetAsphaltCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"texwetasphalt", "-json"}, ExitUsage},
-		{"positional-arg", []string{"texwetasphalt", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"texwetasphalt", "-out", out, "-style", "cobble", "-json"}, ExitUsage},
-		{"bad-tint", []string{"texwetasphalt", "-out", out, "-tint", "neon", "-json"}, ExitUsage},
-		{"small-size", []string{"texwetasphalt", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"texwetasphalt", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"small-repeat", []string{"texwetasphalt", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"texwetasphalt", "-out", out, "-repeat", "64", "-json"}, ExitUsage},
-		{"negative-wear", []string{"texwetasphalt", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"texwetasphalt", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "wetasphalt", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "wetasphalt", "-out", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "wetasphalt", "-out", out, "-style", "cobble", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "wetasphalt", "-out", out, "-tint", "neon", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "wetasphalt", "-out", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "wetasphalt", "-out", out, "-size", "8192", "-json"}, ExitUsage},
+		{"small-repeat", []string{"gen", "tex", "wetasphalt", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "wetasphalt", "-out", out, "-repeat", "64", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "wetasphalt", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "wetasphalt", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -323,7 +323,7 @@ func TestTexWetAsphaltCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texwetasphalt" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

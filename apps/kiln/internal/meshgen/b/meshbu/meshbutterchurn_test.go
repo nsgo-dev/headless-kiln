@@ -46,7 +46,7 @@ func TestMeshButterChurnAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshbutterchurn",
+				"gen", "mesh", "butterchurn",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -60,7 +60,7 @@ func TestMeshButterChurnAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshbutterchurn" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Finish != tc.wantFinish ||
 				doc.Hoops != mbtcDefaultHoops || !doc.Props || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
@@ -229,7 +229,7 @@ func TestMeshButterChurnFlagsAndDimensions(t *testing.T) {
 		outPath := filepath.Join(dir, "finish-"+fin+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshbutterchurn",
+			"gen", "mesh", "butterchurn",
 			"-style", "dasher",
 			"-finish", fin,
 			"-props=false",
@@ -253,7 +253,7 @@ func TestMeshButterChurnDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshbutterchurn",
+			"gen", "mesh", "butterchurn",
 			"-style", "barrel",
 			"-hoops", "5",
 			"-seed", "99",
@@ -284,15 +284,15 @@ func TestMeshButterChurnUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"meshbutterchurn"}},
-		{"positional_arg", []string{"meshbutterchurn", "-o", outPath, "extra"}},
-		{"bad_style", []string{"meshbutterchurn", "-o", outPath, "-style", "electric"}},
-		{"bad_finish", []string{"meshbutterchurn", "-o", outPath, "-finish", "plastic"}},
-		{"hoops_low", []string{"meshbutterchurn", "-o", outPath, "-hoops", "1"}},
-		{"hoops_high", []string{"meshbutterchurn", "-o", outPath, "-hoops", "9"}},
-		{"neg_width", []string{"meshbutterchurn", "-o", outPath, "-width", "-0.5"}},
-		{"neg_depth", []string{"meshbutterchurn", "-o", outPath, "-depth", "-0.5"}},
-		{"neg_height", []string{"meshbutterchurn", "-o", outPath, "-height", "-1.0"}},
+		{"missing_out", []string{"gen", "mesh", "butterchurn"}},
+		{"positional_arg", []string{"gen", "mesh", "butterchurn", "-o", outPath, "extra"}},
+		{"bad_style", []string{"gen", "mesh", "butterchurn", "-o", outPath, "-style", "electric"}},
+		{"bad_finish", []string{"gen", "mesh", "butterchurn", "-o", outPath, "-finish", "plastic"}},
+		{"hoops_low", []string{"gen", "mesh", "butterchurn", "-o", outPath, "-hoops", "1"}},
+		{"hoops_high", []string{"gen", "mesh", "butterchurn", "-o", outPath, "-hoops", "9"}},
+		{"neg_width", []string{"gen", "mesh", "butterchurn", "-o", outPath, "-width", "-0.5"}},
+		{"neg_depth", []string{"gen", "mesh", "butterchurn", "-o", outPath, "-depth", "-0.5"}},
+		{"neg_height", []string{"gen", "mesh", "butterchurn", "-o", outPath, "-height", "-1.0"}},
 	}
 
 	for _, tc := range cases {

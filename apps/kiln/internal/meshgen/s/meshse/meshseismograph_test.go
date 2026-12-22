@@ -171,7 +171,7 @@ func TestMeshSeismographCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshseismograph",
+		"gen", "mesh", "seismograph",
 		"-style", "field",
 		"-width", "0.85",
 		"-depth", "0.80",
@@ -189,7 +189,7 @@ func TestMeshSeismographCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshseismograph" || doc.Output != outField ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outField ||
 		doc.Style != "field" || !doc.Lit || !doc.HasEmissive ||
 		doc.Submeshes < 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -212,7 +212,7 @@ func TestMeshSeismographCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshseismograph",
+		"gen", "mesh", "seismograph",
 		"-style", "cased",
 		"-lit=false",
 		"-o", outCased,
@@ -229,14 +229,14 @@ func TestMeshSeismographCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshseismograph"},
-		{"meshseismograph", "extra.glb", "-o", outPath},
-		{"meshseismograph", "-style", "unknown", "-o", outPath},
-		{"meshseismograph", "-width", "0", "-o", outPath},
-		{"meshseismograph", "-depth", "-0.5", "-o", outPath},
-		{"meshseismograph", "-height", "0", "-o", outPath},
-		{"meshseismograph", "-tremor", "-0.1", "-o", outPath},
-		{"meshseismograph", "-tremor", "1.5", "-o", outPath},
+		{"gen", "mesh", "seismograph"},
+		{"gen", "mesh", "seismograph", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "seismograph", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "seismograph", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "seismograph", "-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "seismograph", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "seismograph", "-tremor", "-0.1", "-o", outPath},
+		{"gen", "mesh", "seismograph", "-tremor", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

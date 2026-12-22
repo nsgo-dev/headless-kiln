@@ -247,7 +247,7 @@ func TestMeshCableCarCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshcablecar",
+		"gen", "mesh", "cablecar",
 		"-style", "aerial",
 		"-height", "6.0",
 		"-open=true",
@@ -263,7 +263,7 @@ func TestMeshCableCarCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshcablecar" || doc.Output != outPath ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 		doc.Style != "aerial" || !doc.Open || !doc.Lit || doc.Submeshes != 7 ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected json doc: %+v", doc)
@@ -292,7 +292,7 @@ func TestMeshCableCarCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshcablecar",
+		"gen", "mesh", "cablecar",
 		"-style", "street",
 		"-o", outStreet,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -308,12 +308,12 @@ func TestMeshCableCarCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcablecar"},
-		{"meshcablecar", "extra.glb", "-o", outPath},
-		{"meshcablecar", "-style", "unknown", "-o", outPath},
-		{"meshcablecar", "-width", "-0.5", "-o", outPath},
-		{"meshcablecar", "-depth", "-1", "-o", outPath},
-		{"meshcablecar", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "cablecar"},
+		{"gen", "mesh", "cablecar", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "cablecar", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "cablecar", "-width", "-0.5", "-o", outPath},
+		{"gen", "mesh", "cablecar", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "cablecar", "-height", "-2", "-o", outPath},
 	}
 
 	for _, args := range cases {

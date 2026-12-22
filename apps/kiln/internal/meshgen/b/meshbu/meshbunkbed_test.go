@@ -66,7 +66,7 @@ func TestMeshBunkBedAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshbunkbed",
+				"gen", "mesh", "bunkbed",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -80,7 +80,7 @@ func TestMeshBunkBedAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshbunkbed" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Bedding || !doc.Lit || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -220,7 +220,7 @@ func TestMeshBunkBedFlagsAndCustomDimensions(t *testing.T) {
 	outPath := filepath.Join(dir, "custom_cabin.glb")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshbunkbed",
+		"gen", "mesh", "bunkbed",
 		"-style", "cabin",
 		"-width", "2.60",
 		"-depth", "1.35",
@@ -271,7 +271,7 @@ func TestMeshBunkBedDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshbunkbed",
+			"gen", "mesh", "bunkbed",
 			"-style", "barracks",
 			"-width", "2.15",
 			"-depth", "1.10",
@@ -301,15 +301,15 @@ func TestMeshBunkBedCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshbunkbed"},
-		{"meshbunkbed", "extra.glb", "-o", outPath},
-		{"meshbunkbed", "-style", "hammock", "-o", outPath},
-		{"meshbunkbed", "-width", "0.5", "-o", outPath},
-		{"meshbunkbed", "-width", "9.0", "-o", outPath},
-		{"meshbunkbed", "-depth", "0.2", "-o", outPath},
-		{"meshbunkbed", "-depth", "5.0", "-o", outPath},
-		{"meshbunkbed", "-height", "0.8", "-o", outPath},
-		{"meshbunkbed", "-height", "6.0", "-o", outPath},
+		{"gen", "mesh", "bunkbed"},
+		{"gen", "mesh", "bunkbed", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "bunkbed", "-style", "hammock", "-o", outPath},
+		{"gen", "mesh", "bunkbed", "-width", "0.5", "-o", outPath},
+		{"gen", "mesh", "bunkbed", "-width", "9.0", "-o", outPath},
+		{"gen", "mesh", "bunkbed", "-depth", "0.2", "-o", outPath},
+		{"gen", "mesh", "bunkbed", "-depth", "5.0", "-o", outPath},
+		{"gen", "mesh", "bunkbed", "-height", "0.8", "-o", outPath},
+		{"gen", "mesh", "bunkbed", "-height", "6.0", "-o", outPath},
 	}
 
 	for _, args := range cases {

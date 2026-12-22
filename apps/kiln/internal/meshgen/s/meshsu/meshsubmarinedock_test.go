@@ -31,7 +31,7 @@ func TestMeshSubmarineDockAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshsubmarinedock",
+				"gen", "mesh", "submarinedock",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -45,7 +45,7 @@ func TestMeshSubmarineDockAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshsubmarinedock" || doc.Output != outPath || doc.Style != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Style != tc.name {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if !doc.Crane || !doc.Lights || !doc.HasEmissive {
@@ -131,7 +131,7 @@ func TestMeshSubmarineDockFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshsubmarinedock",
+			"gen", "mesh", "submarinedock",
 			"-style", "pen",
 			"-width", "18",
 			"-depth", "30",
@@ -186,12 +186,12 @@ func TestMeshSubmarineDockUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshsubmarinedock"},
-		{"meshsubmarinedock", "extra.glb", "-o", outPath},
-		{"meshsubmarinedock", "-style", "unknown", "-o", outPath},
-		{"meshsubmarinedock", "-width", "-5", "-o", outPath},
-		{"meshsubmarinedock", "-depth", "-10", "-o", outPath},
-		{"meshsubmarinedock", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "submarinedock"},
+		{"gen", "mesh", "submarinedock", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "submarinedock", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "submarinedock", "-width", "-5", "-o", outPath},
+		{"gen", "mesh", "submarinedock", "-depth", "-10", "-o", outPath},
+		{"gen", "mesh", "submarinedock", "-height", "-2", "-o", outPath},
 	}
 
 	for _, args := range cases {

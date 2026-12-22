@@ -18,7 +18,7 @@ func TestMeshGondolaCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshgondola",
+		"gen", "mesh", "gondola",
 		"-preset", "alpine",
 		"-length", "2.6",
 		"-width", "1.9",
@@ -43,7 +43,7 @@ func TestMeshGondolaCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshgondola" || doc.Output != outAlpine ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outAlpine ||
 		doc.Preset != "alpine" || doc.Seats != 8 || doc.Segments != 24 ||
 		doc.Submeshes < 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -69,7 +69,7 @@ func TestMeshGondolaCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshgondola",
+		"gen", "mesh", "gondola",
 		"-preset", "venetian",
 		"-seats", "4",
 		"-o", outVenetian,
@@ -86,18 +86,18 @@ func TestMeshGondolaCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshgondola"},
-		{"meshgondola", "extra.glb", "-o", outPath},
-		{"meshgondola", "-preset", "unknown", "-o", outPath},
-		{"meshgondola", "-length", "-1", "-o", outPath},
-		{"meshgondola", "-width", "-0.5", "-o", outPath},
-		{"meshgondola", "-height", "-2", "-o", outPath},
-		{"meshgondola", "-hanger-height", "-1", "-o", outPath},
-		{"meshgondola", "-cable-length", "-1", "-o", outPath},
-		{"meshgondola", "-seats", "1", "-o", outPath},
-		{"meshgondola", "-seats", "33", "-o", outPath},
-		{"meshgondola", "-segments", "7", "-o", outPath},
-		{"meshgondola", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "gondola"},
+		{"gen", "mesh", "gondola", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "gondola", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "gondola", "-length", "-1", "-o", outPath},
+		{"gen", "mesh", "gondola", "-width", "-0.5", "-o", outPath},
+		{"gen", "mesh", "gondola", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "gondola", "-hanger-height", "-1", "-o", outPath},
+		{"gen", "mesh", "gondola", "-cable-length", "-1", "-o", outPath},
+		{"gen", "mesh", "gondola", "-seats", "1", "-o", outPath},
+		{"gen", "mesh", "gondola", "-seats", "33", "-o", outPath},
+		{"gen", "mesh", "gondola", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "gondola", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -108,7 +108,7 @@ func TestMeshGondolaCLIUsageErrors(t *testing.T) {
 	}
 
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshgondola", "-body-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "gondola", "-body-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad body-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

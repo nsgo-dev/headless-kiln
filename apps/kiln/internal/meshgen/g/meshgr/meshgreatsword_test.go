@@ -22,7 +22,7 @@ func TestMeshGreatswordAllPresets(t *testing.T) {
 			outPath := filepath.Join(dir, preset+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshgreatsword",
+				"gen", "mesh", "greatsword",
 				"-preset", preset,
 				"-seed", "17",
 				"-json",
@@ -36,7 +36,7 @@ func TestMeshGreatswordAllPresets(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshgreatsword" || doc.Preset != preset || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Preset != preset || doc.Output != outPath {
 				t.Fatalf("unexpected doc: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 4 {
@@ -83,7 +83,7 @@ func TestMeshGreatswordFinishesAndFlags(t *testing.T) {
 			outPath := filepath.Join(dir, "fin_"+fin+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshgreatsword",
+				"gen", "mesh", "greatsword",
 				"-preset", "claymore",
 				"-finish", fin,
 				"-out", outPath,
@@ -101,7 +101,7 @@ func TestMeshGreatswordFinishesAndFlags(t *testing.T) {
 	runJSON := func(args ...string) mgswResult {
 		t.Helper()
 		var stdout, stderr bytes.Buffer
-		full := append([]string{"meshgreatsword", "-json"}, args...)
+		full := append([]string{"gen", "mesh", "greatsword", "-json"}, args...)
 		if code := Run(full, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("args %v failed (exit %d): stderr=%s", args, code, stderr.String())
 		}
@@ -142,8 +142,8 @@ func TestMeshGreatswordDeterminismAndMeshValidity(t *testing.T) {
 	out1 := filepath.Join(dir, "det1.glb")
 	out2 := filepath.Join(dir, "det2.glb")
 
-	args1 := []string{"meshgreatsword", "-preset", "pedestal", "-finish", "arcane", "-glow=true", "-seed", "42", "-out", out1}
-	args2 := []string{"meshgreatsword", "-preset", "pedestal", "-finish", "arcane", "-glow=true", "-seed", "42", "-out", out2}
+	args1 := []string{"gen", "mesh", "greatsword", "-preset", "pedestal", "-finish", "arcane", "-glow=true", "-seed", "42", "-out", out1}
+	args2 := []string{"gen", "mesh", "greatsword", "-preset", "pedestal", "-finish", "arcane", "-glow=true", "-seed", "42", "-out", out2}
 
 	var outA, errA, outB, errB bytes.Buffer
 	if code := Run(args1, nil, &outA, &errA); code != ExitOK {
@@ -212,13 +212,13 @@ func TestMeshGreatswordCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "sword.glb")
 
 	cases := [][]string{
-		{"meshgreatsword"},
-		{"meshgreatsword", "extra.glb", "-out", outPath},
-		{"meshgreatsword", "-preset", "katana", "-out", outPath},
-		{"meshgreatsword", "-finish", "obsidian", "-out", outPath},
-		{"meshgreatsword", "-scale", "0", "-out", outPath},
-		{"meshgreatsword", "-scale", "-1.5", "-out", outPath},
-		{"meshgreatsword", "-blade-len", "-0.5", "-out", outPath},
+		{"gen", "mesh", "greatsword"},
+		{"gen", "mesh", "greatsword", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "greatsword", "-preset", "katana", "-out", outPath},
+		{"gen", "mesh", "greatsword", "-finish", "obsidian", "-out", outPath},
+		{"gen", "mesh", "greatsword", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "greatsword", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "greatsword", "-blade-len", "-0.5", "-out", outPath},
 	}
 
 	for _, args := range cases {

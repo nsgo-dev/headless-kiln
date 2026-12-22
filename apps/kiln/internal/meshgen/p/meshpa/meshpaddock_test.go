@@ -177,7 +177,7 @@ func TestMeshPaddockCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshpaddock",
+		"gen", "mesh", "paddock",
 		"-style", "shelter",
 		"-width", "5.0",
 		"-depth", "3.8",
@@ -195,7 +195,7 @@ func TestMeshPaddockCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshpaddock" || doc.Output != outShelter ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outShelter ||
 		doc.Style != "shelter" || doc.Rails != 4 || !doc.Gate || doc.Submeshes < 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -220,7 +220,7 @@ func TestMeshPaddockCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshpaddock",
+		"gen", "mesh", "paddock",
 		"-style", "jump",
 		"-rails", "3",
 		"-o", outJump,
@@ -237,14 +237,14 @@ func TestMeshPaddockCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshpaddock"},
-		{"meshpaddock", "extra.glb", "-o", outPath},
-		{"meshpaddock", "-style", "unknown", "-o", outPath},
-		{"meshpaddock", "-width", "0.5", "-o", outPath},
-		{"meshpaddock", "-depth", "30", "-o", outPath},
-		{"meshpaddock", "-height", "0", "-o", outPath},
-		{"meshpaddock", "-rails", "0", "-o", outPath},
-		{"meshpaddock", "-rails", "7", "-o", outPath},
+		{"gen", "mesh", "paddock"},
+		{"gen", "mesh", "paddock", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "paddock", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "paddock", "-width", "0.5", "-o", outPath},
+		{"gen", "mesh", "paddock", "-depth", "30", "-o", outPath},
+		{"gen", "mesh", "paddock", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "paddock", "-rails", "0", "-o", outPath},
+		{"gen", "mesh", "paddock", "-rails", "7", "-o", outPath},
 	}
 
 	for _, args := range cases {

@@ -204,7 +204,7 @@ func TestMeshViolinCLIEndToEnd(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshviolin",
+		"gen", "mesh", "violin",
 		"-preset", "violin",
 		"-scale", "1.0",
 		"-bow=true",
@@ -222,7 +222,7 @@ func TestMeshViolinCLIEndToEnd(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshviolin" || doc.Output != outJSON ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outJSON ||
 		doc.Preset != "violin" || doc.Varnish != "crimson" || doc.Strings != 4 ||
 		!doc.Bow || !doc.Stand || doc.Seed != 7 ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 || len(doc.Materials) != 6 ||
@@ -247,7 +247,7 @@ func TestMeshViolinCLIEndToEnd(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshviolin",
+		"gen", "mesh", "violin",
 		"-preset", "electric",
 		"-bow=false",
 		"-strings", "5",
@@ -272,13 +272,13 @@ func TestMeshViolinCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -out", []string{"meshviolin"}},
-		{"extra positional arg", []string{"meshviolin", "-out", out, "extra"}},
-		{"bad preset", []string{"meshviolin", "-preset", "banjo", "-out", out}},
-		{"bad varnish", []string{"meshviolin", "-varnish", "neon", "-out", out}},
-		{"bad strings", []string{"meshviolin", "-strings", "6", "-out", out}},
-		{"scale zero", []string{"meshviolin", "-scale", "0", "-out", out}},
-		{"scale too large", []string{"meshviolin", "-scale", "50", "-out", out}},
+		{"missing -out", []string{"gen", "mesh", "violin"}},
+		{"extra positional arg", []string{"gen", "mesh", "violin", "-out", out, "extra"}},
+		{"bad preset", []string{"gen", "mesh", "violin", "-preset", "banjo", "-out", out}},
+		{"bad varnish", []string{"gen", "mesh", "violin", "-varnish", "neon", "-out", out}},
+		{"bad strings", []string{"gen", "mesh", "violin", "-strings", "6", "-out", out}},
+		{"scale zero", []string{"gen", "mesh", "violin", "-scale", "0", "-out", out}},
+		{"scale too large", []string{"gen", "mesh", "violin", "-scale", "50", "-out", out}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

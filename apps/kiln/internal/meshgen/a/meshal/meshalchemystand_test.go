@@ -29,7 +29,7 @@ func TestMeshAlchemyStandAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshalchemystand",
+				"gen", "mesh", "alchemystand",
 				"-style", tc.name,
 				"-json",
 				"-o", outPath,
@@ -42,7 +42,7 @@ func TestMeshAlchemyStandAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshalchemystand" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected result envelope: %+v", doc)
 			}
 			if doc.Style != tc.name {
@@ -136,7 +136,7 @@ func TestMeshAlchemyStandDeterminismAndDimensions(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshalchemystand",
+			"gen", "mesh", "alchemystand",
 			"-style", "workbench",
 			"-width", "2.0",
 			"-depth", "0.9",
@@ -168,7 +168,7 @@ func TestMeshAlchemyStandDeterminismAndDimensions(t *testing.T) {
 	outC := filepath.Join(dir, "det_c.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshalchemystand",
+		"gen", "mesh", "alchemystand",
 		"-style", "workbench",
 		"-width", "2.0",
 		"-depth", "0.9",
@@ -214,15 +214,15 @@ func TestMeshAlchemyStandCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -o", []string{"meshalchemystand"}},
-		{"extra positional arg", []string{"meshalchemystand", "-o", out, "extra"}},
-		{"bad style", []string{"meshalchemystand", "-style", "cauldron", "-o", out}},
-		{"width too small", []string{"meshalchemystand", "-width", "0.2", "-o", out}},
-		{"width too large", []string{"meshalchemystand", "-width", "5.0", "-o", out}},
-		{"depth too small", []string{"meshalchemystand", "-depth", "0.1", "-o", out}},
-		{"depth too large", []string{"meshalchemystand", "-depth", "3.0", "-o", out}},
-		{"height too small", []string{"meshalchemystand", "-height", "0.2", "-o", out}},
-		{"height too large", []string{"meshalchemystand", "-height", "3.5", "-o", out}},
+		{"missing -o", []string{"gen", "mesh", "alchemystand"}},
+		{"extra positional arg", []string{"gen", "mesh", "alchemystand", "-o", out, "extra"}},
+		{"bad style", []string{"gen", "mesh", "alchemystand", "-style", "cauldron", "-o", out}},
+		{"width too small", []string{"gen", "mesh", "alchemystand", "-width", "0.2", "-o", out}},
+		{"width too large", []string{"gen", "mesh", "alchemystand", "-width", "5.0", "-o", out}},
+		{"depth too small", []string{"gen", "mesh", "alchemystand", "-depth", "0.1", "-o", out}},
+		{"depth too large", []string{"gen", "mesh", "alchemystand", "-depth", "3.0", "-o", out}},
+		{"height too small", []string{"gen", "mesh", "alchemystand", "-height", "0.2", "-o", out}},
+		{"height too large", []string{"gen", "mesh", "alchemystand", "-height", "3.5", "-o", out}},
 	}
 
 	for _, tc := range cases {

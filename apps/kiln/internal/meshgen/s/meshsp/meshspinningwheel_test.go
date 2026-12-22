@@ -34,7 +34,7 @@ func TestMeshSpinningWheelAllPresets(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshspinningwheel",
+				"gen", "mesh", "spinningwheel",
 				"-preset", tc.name,
 				"-json",
 				"-out", outPath,
@@ -47,7 +47,7 @@ func TestMeshSpinningWheelAllPresets(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshspinningwheel" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected envelope: %+v", doc)
 			}
 			if doc.Preset != tc.name || doc.Finish != tc.wantFinish || doc.Basket != tc.wantBasket || doc.HasEmissive != tc.wantEmissive {
@@ -153,7 +153,7 @@ func TestMeshSpinningWheelFlagsAndGeometryValidity(t *testing.T) {
 	outPath := filepath.Join(dir, "cottage_nobasket.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshspinningwheel",
+		"gen", "mesh", "spinningwheel",
 		"-preset", "cottage",
 		"-basket=false",
 		"-distaff=false",
@@ -211,14 +211,14 @@ func TestMeshSpinningWheelCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshspinningwheel"},
-		{"meshspinningwheel", "extra.glb", "-out", outPath},
-		{"meshspinningwheel", "-preset", "unknown", "-out", outPath},
-		{"meshspinningwheel", "-scale", "0", "-out", outPath},
-		{"meshspinningwheel", "-scale", "-1.5", "-out", outPath},
-		{"meshspinningwheel", "-spokes", "7", "-out", outPath},
-		{"meshspinningwheel", "-spokes", "17", "-out", outPath},
-		{"meshspinningwheel", "-finish", "mahogany", "-out", outPath},
+		{"gen", "mesh", "spinningwheel"},
+		{"gen", "mesh", "spinningwheel", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "spinningwheel", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "spinningwheel", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "spinningwheel", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "spinningwheel", "-spokes", "7", "-out", outPath},
+		{"gen", "mesh", "spinningwheel", "-spokes", "17", "-out", outPath},
+		{"gen", "mesh", "spinningwheel", "-finish", "mahogany", "-out", outPath},
 	}
 
 	for _, args := range cases {

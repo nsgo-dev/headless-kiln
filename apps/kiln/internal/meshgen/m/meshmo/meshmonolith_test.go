@@ -217,7 +217,7 @@ func TestMeshMonolithCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshmonolith",
+		"gen", "mesh", "monolith",
 		"-preset", "precursor",
 		"-height", "8.0",
 		"-scale", "1.25",
@@ -235,7 +235,7 @@ func TestMeshMonolithCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshmonolith" || doc.Output != outJSON ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outJSON ||
 		doc.Preset != "precursor" || doc.Color != "titanium" || !doc.Floating || !doc.Glow ||
 		doc.Submeshes != 4 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected JSON doc: %+v", doc)
@@ -261,7 +261,7 @@ func TestMeshMonolithCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshmonolith",
+		"gen", "mesh", "monolith",
 		"-preset", "stonehenge",
 		"-height", "5.5",
 		"-glow=false",
@@ -280,14 +280,14 @@ func TestMeshMonolithCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshmonolith"},
-		{"meshmonolith", "extra.glb", "-out", outPath},
-		{"meshmonolith", "-preset", "unknown", "-out", outPath},
-		{"meshmonolith", "-color", "marble", "-out", outPath},
-		{"meshmonolith", "-height", "0", "-out", outPath},
-		{"meshmonolith", "-height", "-3", "-out", outPath},
-		{"meshmonolith", "-scale", "0", "-out", outPath},
-		{"meshmonolith", "-scale", "-1", "-out", outPath},
+		{"gen", "mesh", "monolith"},
+		{"gen", "mesh", "monolith", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "monolith", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "monolith", "-color", "marble", "-out", outPath},
+		{"gen", "mesh", "monolith", "-height", "0", "-out", outPath},
+		{"gen", "mesh", "monolith", "-height", "-3", "-out", outPath},
+		{"gen", "mesh", "monolith", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "monolith", "-scale", "-1", "-out", outPath},
 	}
 
 	for _, args := range cases {

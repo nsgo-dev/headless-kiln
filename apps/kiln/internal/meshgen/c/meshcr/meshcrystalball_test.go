@@ -33,7 +33,7 @@ func TestMeshCrystalBallPresetsAndGeometry(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshcrystalball",
+				"gen", "mesh", "crystalball",
 				"-preset", tc.name,
 				"-seed", "7",
 				"-json",
@@ -47,7 +47,7 @@ func TestMeshCrystalBallPresetsAndGeometry(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshcrystalball" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected envelope: %+v", doc)
 			}
 			if doc.Preset != tc.name || doc.Finish != tc.defaultFinish || doc.Rings != tc.defaultRings {
@@ -131,7 +131,7 @@ func TestMeshCrystalBallFlagsAndDeterminism(t *testing.T) {
 		out := filepath.Join(dir, colors[i]+"_"+finishes[i]+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshcrystalball",
+			"gen", "mesh", "crystalball",
 			"-preset", "oracle",
 			"-color", colors[i],
 			"-finish", finishes[i],
@@ -198,7 +198,7 @@ func TestMeshCrystalBallFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{detA, detB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshcrystalball",
+			"gen", "mesh", "crystalball",
 			"-preset", "fortune",
 			"-color", "crimson",
 			"-finish", "silver",
@@ -227,13 +227,13 @@ func TestMeshCrystalBallUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcrystalball"},
-		{"meshcrystalball", "extra.glb", "-out", outPath},
-		{"meshcrystalball", "-preset", "unknown", "-out", outPath},
-		{"meshcrystalball", "-scale", "0", "-out", outPath},
-		{"meshcrystalball", "-scale", "-1.5", "-out", outPath},
-		{"meshcrystalball", "-color", "magenta", "-out", outPath},
-		{"meshcrystalball", "-finish", "wood", "-out", outPath},
+		{"gen", "mesh", "crystalball"},
+		{"gen", "mesh", "crystalball", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "crystalball", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "crystalball", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "crystalball", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "crystalball", "-color", "magenta", "-out", outPath},
+		{"gen", "mesh", "crystalball", "-finish", "wood", "-out", outPath},
 	}
 
 	for _, args := range cases {

@@ -28,7 +28,7 @@ func TestMeshBasketballHoopAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshbasketballhoop",
+				"gen", "mesh", "basketballhoop",
 				"-style", tc.name,
 				"-seed", "7",
 				"-json",
@@ -42,7 +42,7 @@ func TestMeshBasketballHoopAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshbasketballhoop" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Net || !doc.Lit ||
 				doc.Vertices <= 0 || doc.Triangles <= 0 {
 				t.Fatalf("unexpected doc: %+v", doc)
@@ -129,7 +129,7 @@ func TestMeshBasketballHoopFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshbasketballhoop", "-style", "arena", "-seed", "42", "-o", out,
+			"gen", "mesh", "basketballhoop", "-style", "arena", "-seed", "42", "-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run failed: code=%d stderr=%s", code, stderr.String())
 		}
@@ -234,14 +234,14 @@ func TestMeshBasketballHoopCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshbasketballhoop"},
-		{"meshbasketballhoop", "extra.glb", "-o", outPath},
-		{"meshbasketballhoop", "-style", "unknown", "-o", outPath},
-		{"meshbasketballhoop", "-width", "0", "-o", outPath},
-		{"meshbasketballhoop", "-width", "-1", "-o", outPath},
-		{"meshbasketballhoop", "-depth", "0", "-o", outPath},
-		{"meshbasketballhoop", "-height", "0", "-o", outPath},
-		{"meshbasketballhoop", "-height", "-2.5", "-o", outPath},
+		{"gen", "mesh", "basketballhoop"},
+		{"gen", "mesh", "basketballhoop", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "basketballhoop", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "basketballhoop", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "basketballhoop", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "basketballhoop", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "basketballhoop", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "basketballhoop", "-height", "-2.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

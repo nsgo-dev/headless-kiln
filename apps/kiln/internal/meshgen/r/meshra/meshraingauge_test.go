@@ -28,7 +28,7 @@ func TestMeshRainGaugeAllStylesJSON(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshraingauge",
+				"gen", "mesh", "raingauge",
 				"-o", outPath,
 				"-style", tc.name,
 				"-width", "0.40",
@@ -46,7 +46,7 @@ func TestMeshRainGaugeAllStylesJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshraingauge" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != tc.name {
@@ -144,7 +144,7 @@ func TestMeshRainGaugeDeterminismAndFlags(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshraingauge", "-o", out, "-style", "tipping",
+			"gen", "mesh", "raingauge", "-o", out, "-style", "tipping",
 			"-width", "0.45", "-depth", "0.45", "-height", "1.40",
 			"-water-level", "0.35", "-seed", "42",
 		}, nil, &stdout, &stderr); code != ExitOK {
@@ -206,14 +206,14 @@ func TestMeshRainGaugeCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"meshraingauge"}},
-		{"extra_arg", []string{"meshraingauge", "-o", outPath, "extra"}},
-		{"bad_style", []string{"meshraingauge", "-o", outPath, "-style", "barometer"}},
-		{"bad_width_low", []string{"meshraingauge", "-o", outPath, "-width", "0.01"}},
-		{"bad_depth_high", []string{"meshraingauge", "-o", outPath, "-depth", "20"}},
-		{"bad_height_low", []string{"meshraingauge", "-o", outPath, "-height", "0.05"}},
-		{"bad_water_neg", []string{"meshraingauge", "-o", outPath, "-water-level", "-0.1"}},
-		{"bad_water_over", []string{"meshraingauge", "-o", outPath, "-water-level", "1.5"}},
+		{"missing_out", []string{"gen", "mesh", "raingauge"}},
+		{"extra_arg", []string{"gen", "mesh", "raingauge", "-o", outPath, "extra"}},
+		{"bad_style", []string{"gen", "mesh", "raingauge", "-o", outPath, "-style", "barometer"}},
+		{"bad_width_low", []string{"gen", "mesh", "raingauge", "-o", outPath, "-width", "0.01"}},
+		{"bad_depth_high", []string{"gen", "mesh", "raingauge", "-o", outPath, "-depth", "20"}},
+		{"bad_height_low", []string{"gen", "mesh", "raingauge", "-o", outPath, "-height", "0.05"}},
+		{"bad_water_neg", []string{"gen", "mesh", "raingauge", "-o", outPath, "-water-level", "-0.1"}},
+		{"bad_water_over", []string{"gen", "mesh", "raingauge", "-o", outPath, "-water-level", "1.5"}},
 	}
 
 	for _, tc := range cases {

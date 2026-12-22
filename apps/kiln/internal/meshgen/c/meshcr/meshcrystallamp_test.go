@@ -185,7 +185,7 @@ func TestMeshCrystalLampCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshcrystallamp",
+		"gen", "mesh", "crystallamp",
 		"-style", "lantern",
 		"-height", "0.52",
 		"-lit=true",
@@ -200,7 +200,7 @@ func TestMeshCrystalLampCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshcrystallamp" || doc.Output != outPath ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 		doc.Style != "lantern" || !doc.Lit || doc.Submeshes != 5 ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected json doc: %+v", doc)
@@ -229,7 +229,7 @@ func TestMeshCrystalLampCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshcrystallamp",
+		"gen", "mesh", "crystallamp",
 		"-style", "elven",
 		"-o", outElven,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -245,12 +245,12 @@ func TestMeshCrystalLampCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcrystallamp"},
-		{"meshcrystallamp", "extra.glb", "-o", outPath},
-		{"meshcrystallamp", "-style", "unknown", "-o", outPath},
-		{"meshcrystallamp", "-width", "-0.5", "-o", outPath},
-		{"meshcrystallamp", "-depth", "-1", "-o", outPath},
-		{"meshcrystallamp", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "crystallamp"},
+		{"gen", "mesh", "crystallamp", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "crystallamp", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "crystallamp", "-width", "-0.5", "-o", outPath},
+		{"gen", "mesh", "crystallamp", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "crystallamp", "-height", "-2", "-o", outPath},
 	}
 
 	for _, args := range cases {

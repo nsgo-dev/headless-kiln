@@ -18,7 +18,7 @@ func TestMeshCraneCLIEndToEnd(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshcrane",
+		"gen", "mesh", "crane",
 		"-style", "tower",
 		"-height", "15",
 		"-reach", "12",
@@ -37,7 +37,7 @@ func TestMeshCraneCLIEndToEnd(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshcrane" || doc.Output != outPath ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 		doc.Style != "tower" || math.Abs(doc.Height-15) > 1e-6 || math.Abs(doc.Reach-12) > 1e-6 ||
 		math.Abs(doc.Yaw-45) > 1e-6 || math.Abs(doc.HookDrop-3.5) > 1e-6 ||
 		doc.Seed != 7 || doc.Vertices == 0 || doc.Triangles == 0 || doc.Materials != 3 ||
@@ -63,7 +63,7 @@ func TestMeshCraneCLIEndToEnd(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshcrane",
+			"gen", "mesh", "crane",
 			"-style", style,
 			"-o", outStyle,
 		}, nil, &stdout, &stderr); code != ExitOK {
@@ -80,16 +80,16 @@ func TestMeshCraneCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcrane"},
-		{"meshcrane", "extra.glb", "-o", outPath},
-		{"meshcrane", "-style", "bogus", "-o", outPath},
-		{"meshcrane", "-height", "0", "-o", outPath},
-		{"meshcrane", "-height", "-5", "-o", outPath},
-		{"meshcrane", "-reach", "0", "-o", outPath},
-		{"meshcrane", "-reach", "-2", "-o", outPath},
-		{"meshcrane", "-hook-drop", "-1", "-o", outPath},
-		{"meshcrane", "-frame-color", "bad", "-o", outPath},
-		{"meshcrane", "-accent-color", "#12345z", "-o", outPath},
+		{"gen", "mesh", "crane"},
+		{"gen", "mesh", "crane", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "crane", "-style", "bogus", "-o", outPath},
+		{"gen", "mesh", "crane", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "crane", "-height", "-5", "-o", outPath},
+		{"gen", "mesh", "crane", "-reach", "0", "-o", outPath},
+		{"gen", "mesh", "crane", "-reach", "-2", "-o", outPath},
+		{"gen", "mesh", "crane", "-hook-drop", "-1", "-o", outPath},
+		{"gen", "mesh", "crane", "-frame-color", "bad", "-o", outPath},
+		{"gen", "mesh", "crane", "-accent-color", "#12345z", "-o", outPath},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer

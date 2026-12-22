@@ -32,7 +32,7 @@ func TestMeshSiloAllPresetsAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshsilo",
+				"gen", "mesh", "silo",
 				"-preset", tc.name,
 				"-seed", "42",
 				"-json",
@@ -46,7 +46,7 @@ func TestMeshSiloAllPresetsAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshsilo" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Preset != tc.name || doc.Finish != tc.defaultFinish || doc.Towers != tc.defaultTowers {
@@ -120,7 +120,7 @@ func TestMeshSiloFlagsAndDeterminism(t *testing.T) {
 	// Determinism check: identical inputs produce byte-identical GLB output.
 	outA := filepath.Join(dir, "det_a.glb")
 	outB := filepath.Join(dir, "det_b.glb")
-	argsBase := []string{"meshsilo", "-preset", "weathered", "-towers", "3", "-scale", "1.25", "-finish", "rusted", "-ladder=true", "-auger=true", "-seed", "99"}
+	argsBase := []string{"gen", "mesh", "silo", "-preset", "weathered", "-towers", "3", "-scale", "1.25", "-finish", "rusted", "-ladder=true", "-auger=true", "-seed", "99"}
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		args := append(append([]string{}, argsBase...), "-out", out)
@@ -145,7 +145,7 @@ func TestMeshSiloFlagsAndDeterminism(t *testing.T) {
 	outFull := filepath.Join(dir, "grain_full.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshsilo",
+		"gen", "mesh", "silo",
 		"-preset", "grain",
 		"-towers", "1",
 		"-scale", "0.5",
@@ -168,7 +168,7 @@ func TestMeshSiloFlagsAndDeterminism(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshsilo",
+		"gen", "mesh", "silo",
 		"-preset", "grain",
 		"-towers", "3",
 		"-scale", "1.0",
@@ -206,15 +206,15 @@ func TestMeshSiloCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshsilo"},
-		{"meshsilo", "extra.glb", "-out", outPath},
-		{"meshsilo", "-out", filepath.Join(dir, "bad.obj")},
-		{"meshsilo", "-preset", "unknown", "-out", outPath},
-		{"meshsilo", "-scale", "0", "-out", outPath},
-		{"meshsilo", "-scale", "-2", "-out", outPath},
-		{"meshsilo", "-towers", "0", "-out", outPath},
-		{"meshsilo", "-towers", "4", "-out", outPath},
-		{"meshsilo", "-finish", "wood", "-out", outPath},
+		{"gen", "mesh", "silo"},
+		{"gen", "mesh", "silo", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "silo", "-out", filepath.Join(dir, "bad.obj")},
+		{"gen", "mesh", "silo", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "silo", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "silo", "-scale", "-2", "-out", outPath},
+		{"gen", "mesh", "silo", "-towers", "0", "-out", outPath},
+		{"gen", "mesh", "silo", "-towers", "4", "-out", outPath},
+		{"gen", "mesh", "silo", "-finish", "wood", "-out", outPath},
 	}
 
 	for _, args := range cases {

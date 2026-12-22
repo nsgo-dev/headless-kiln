@@ -21,7 +21,7 @@ func TestMeshPopcornAllPresets(t *testing.T) {
 			outPath := filepath.Join(dir, preset+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshpopcorn",
+				"gen", "mesh", "popcorn",
 				"-preset", preset,
 				"-scale", "1.0",
 				"-lit=true",
@@ -38,7 +38,7 @@ func TestMeshPopcornAllPresets(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json (%s): %v\n%s", preset, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshpopcorn" || doc.Output != outPath || doc.Preset != preset {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Preset != preset {
 				t.Fatalf("unexpected doc (%s): %+v", preset, doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 5 {
@@ -186,7 +186,7 @@ func TestMeshPopcornCLIPlainAndUsageErrors(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshpopcorn",
+		"gen", "mesh", "popcorn",
 		"-preset", "cinema",
 		"-color", "black",
 		"-buckets", "3",
@@ -201,14 +201,14 @@ func TestMeshPopcornCLIPlainAndUsageErrors(t *testing.T) {
 	}
 
 	cases := [][]string{
-		{"meshpopcorn"},
-		{"meshpopcorn", "extra.glb", "-out", outPath},
-		{"meshpopcorn", "-preset", "unknown", "-out", outPath},
-		{"meshpopcorn", "-scale", "0", "-out", outPath},
-		{"meshpopcorn", "-scale", "-1", "-out", outPath},
-		{"meshpopcorn", "-buckets", "-1", "-out", outPath},
-		{"meshpopcorn", "-buckets", "6", "-out", outPath},
-		{"meshpopcorn", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "popcorn"},
+		{"gen", "mesh", "popcorn", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "popcorn", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "popcorn", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "popcorn", "-scale", "-1", "-out", outPath},
+		{"gen", "mesh", "popcorn", "-buckets", "-1", "-out", outPath},
+		{"gen", "mesh", "popcorn", "-buckets", "6", "-out", outPath},
+		{"gen", "mesh", "popcorn", "-color", "purple", "-out", outPath},
 	}
 	for _, args := range cases {
 		stdout.Reset()

@@ -30,7 +30,7 @@ func TestMeshLabCentrifugeAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshlabcentrifuge",
+				"gen", "mesh", "labcentrifuge",
 				"-style", tc.name,
 				"-open", "0.5",
 				"-tubes", "8",
@@ -46,7 +46,7 @@ func TestMeshLabCentrifugeAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshlabcentrifuge" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != tc.name || doc.Material != tc.wantMat || doc.Tubes != 8 || !doc.Lit {
@@ -134,7 +134,7 @@ func TestMeshLabCentrifugeOpenTubesLitMaterialsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshlabcentrifuge",
+			"gen", "mesh", "labcentrifuge",
 			"-style", "benchtop",
 			"-material", "biohazard",
 			"-open", "0.65",
@@ -250,17 +250,17 @@ func TestMeshLabCentrifugeUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshlabcentrifuge"},
-		{"meshlabcentrifuge", "extra.glb", "-out", outPath},
-		{"meshlabcentrifuge", "-style", "unknown", "-out", outPath},
-		{"meshlabcentrifuge", "-width", "-1", "-out", outPath},
-		{"meshlabcentrifuge", "-depth", "-0.5", "-out", outPath},
-		{"meshlabcentrifuge", "-height", "-0.2", "-out", outPath},
-		{"meshlabcentrifuge", "-open", "-0.1", "-out", outPath},
-		{"meshlabcentrifuge", "-open", "1.1", "-out", outPath},
-		{"meshlabcentrifuge", "-tubes", "3", "-out", outPath},
-		{"meshlabcentrifuge", "-tubes", "13", "-out", outPath},
-		{"meshlabcentrifuge", "-material", "wood", "-out", outPath},
+		{"gen", "mesh", "labcentrifuge"},
+		{"gen", "mesh", "labcentrifuge", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "labcentrifuge", "-style", "unknown", "-out", outPath},
+		{"gen", "mesh", "labcentrifuge", "-width", "-1", "-out", outPath},
+		{"gen", "mesh", "labcentrifuge", "-depth", "-0.5", "-out", outPath},
+		{"gen", "mesh", "labcentrifuge", "-height", "-0.2", "-out", outPath},
+		{"gen", "mesh", "labcentrifuge", "-open", "-0.1", "-out", outPath},
+		{"gen", "mesh", "labcentrifuge", "-open", "1.1", "-out", outPath},
+		{"gen", "mesh", "labcentrifuge", "-tubes", "3", "-out", outPath},
+		{"gen", "mesh", "labcentrifuge", "-tubes", "13", "-out", outPath},
+		{"gen", "mesh", "labcentrifuge", "-material", "wood", "-out", outPath},
 	}
 
 	for _, args := range cases {

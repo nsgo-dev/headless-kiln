@@ -18,7 +18,7 @@ func TestMeshServerrackCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshserverrack",
+		"gen", "mesh", "serverrack",
 		"-preset", "datacenter",
 		"-units", "42",
 		"-door-open", "45",
@@ -40,7 +40,7 @@ func TestMeshServerrackCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshserverrack" || doc.Output != outDC ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outDC ||
 		doc.Preset != "datacenter" || doc.Units != 42 || doc.DoorOpen != 45 ||
 		!doc.Cables || doc.Segments != 16 || doc.Submeshes < 5 ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 {
@@ -67,7 +67,7 @@ func TestMeshServerrackCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshserverrack",
+		"gen", "mesh", "serverrack",
 		"-preset", "quantum",
 		"-height", "2.30",
 		"-cables=false",
@@ -85,18 +85,18 @@ func TestMeshServerrackCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshserverrack"},
-		{"meshserverrack", "extra.glb", "-o", outPath},
-		{"meshserverrack", "-preset", "unknown", "-o", outPath},
-		{"meshserverrack", "-width", "-1", "-o", outPath},
-		{"meshserverrack", "-depth", "-0.5", "-o", outPath},
-		{"meshserverrack", "-height", "-2", "-o", outPath},
-		{"meshserverrack", "-units", "3", "-o", outPath},
-		{"meshserverrack", "-units", "49", "-o", outPath},
-		{"meshserverrack", "-door-open", "-10", "-o", outPath},
-		{"meshserverrack", "-door-open", "140", "-o", outPath},
-		{"meshserverrack", "-segments", "5", "-o", outPath},
-		{"meshserverrack", "-segments", "49", "-o", outPath},
+		{"gen", "mesh", "serverrack"},
+		{"gen", "mesh", "serverrack", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "serverrack", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "serverrack", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "serverrack", "-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "serverrack", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "serverrack", "-units", "3", "-o", outPath},
+		{"gen", "mesh", "serverrack", "-units", "49", "-o", outPath},
+		{"gen", "mesh", "serverrack", "-door-open", "-10", "-o", outPath},
+		{"gen", "mesh", "serverrack", "-door-open", "140", "-o", outPath},
+		{"gen", "mesh", "serverrack", "-segments", "5", "-o", outPath},
+		{"gen", "mesh", "serverrack", "-segments", "49", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -108,7 +108,7 @@ func TestMeshServerrackCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshserverrack", "-chassis-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "serverrack", "-chassis-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad chassis-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

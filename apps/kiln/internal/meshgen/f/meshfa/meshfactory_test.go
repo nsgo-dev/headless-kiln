@@ -18,7 +18,7 @@ func TestMeshFactoryCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshfactory",
+		"gen", "mesh", "factory",
 		"-preset", "brick",
 		"-length", "26",
 		"-width", "15",
@@ -43,7 +43,7 @@ func TestMeshFactoryCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshfactory" || doc.Output != outBrick ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outBrick ||
 		doc.Preset != "brick" || doc.Stacks != 2 || doc.Bays != 6 ||
 		doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -69,7 +69,7 @@ func TestMeshFactoryCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshfactory",
+		"gen", "mesh", "factory",
 		"-preset", "foundry",
 		"-stacks", "3",
 		"-o", outFoundry,
@@ -86,19 +86,19 @@ func TestMeshFactoryCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshfactory"},
-		{"meshfactory", "extra.glb", "-o", outPath},
-		{"meshfactory", "-preset", "unknown", "-o", outPath},
-		{"meshfactory", "-length", "0", "-o", outPath},
-		{"meshfactory", "-width", "-2", "-o", outPath},
-		{"meshfactory", "-height", "0", "-o", outPath},
-		{"meshfactory", "-stacks", "-1", "-o", outPath},
-		{"meshfactory", "-stacks", "9", "-o", outPath},
-		{"meshfactory", "-stack-height", "0", "-o", outPath},
-		{"meshfactory", "-bays", "1", "-o", outPath},
-		{"meshfactory", "-bays", "13", "-o", outPath},
-		{"meshfactory", "-segments", "7", "-o", outPath},
-		{"meshfactory", "-segments", "49", "-o", outPath},
+		{"gen", "mesh", "factory"},
+		{"gen", "mesh", "factory", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "factory", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "factory", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "factory", "-width", "-2", "-o", outPath},
+		{"gen", "mesh", "factory", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "factory", "-stacks", "-1", "-o", outPath},
+		{"gen", "mesh", "factory", "-stacks", "9", "-o", outPath},
+		{"gen", "mesh", "factory", "-stack-height", "0", "-o", outPath},
+		{"gen", "mesh", "factory", "-bays", "1", "-o", outPath},
+		{"gen", "mesh", "factory", "-bays", "13", "-o", outPath},
+		{"gen", "mesh", "factory", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "factory", "-segments", "49", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -110,7 +110,7 @@ func TestMeshFactoryCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshfactory", "-wall-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "factory", "-wall-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad wall-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

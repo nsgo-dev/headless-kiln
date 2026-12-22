@@ -240,7 +240,7 @@ func TestMeshMissileTruckCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshmissiletruck",
+		"gen", "mesh", "missiletruck",
 		"-style", "mlrs",
 		"-width", "3.2",
 		"-depth", "10.0",
@@ -259,7 +259,7 @@ func TestMeshMissileTruckCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshmissiletruck" || doc.Output != outPath ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 		doc.Style != "mlrs" || doc.Elev != 45 || doc.Slew != 25 || !doc.Lit || doc.Seed != 77 ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 9 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -282,13 +282,13 @@ func TestMeshMissileTruckCLIOperations(t *testing.T) {
 		args    []string
 		wantErr string
 	}{
-		{"missing -o", []string{"meshmissiletruck"}, "-o"},
-		{"positional arg", []string{"meshmissiletruck", "-o", filepath.Join(dir, "p.glb"), "extra"}, "positional"},
-		{"unknown style", []string{"meshmissiletruck", "-style", "unknown", "-o", filepath.Join(dir, "s.glb")}, "-style"},
-		{"bad width", []string{"meshmissiletruck", "-width", "0", "-o", filepath.Join(dir, "w.glb")}, "-width"},
-		{"bad elev high", []string{"meshmissiletruck", "-elev", "85", "-o", filepath.Join(dir, "e.glb")}, "-elev"},
-		{"bad elev low", []string{"meshmissiletruck", "-elev", "-5", "-o", filepath.Join(dir, "e2.glb")}, "-elev"},
-		{"bad slew", []string{"meshmissiletruck", "-slew", "120", "-o", filepath.Join(dir, "sw.glb")}, "-slew"},
+		{"missing -o", []string{"gen", "mesh", "missiletruck"}, "-o"},
+		{"positional arg", []string{"gen", "mesh", "missiletruck", "-o", filepath.Join(dir, "p.glb"), "extra"}, "positional"},
+		{"unknown style", []string{"gen", "mesh", "missiletruck", "-style", "unknown", "-o", filepath.Join(dir, "s.glb")}, "-style"},
+		{"bad width", []string{"gen", "mesh", "missiletruck", "-width", "0", "-o", filepath.Join(dir, "w.glb")}, "-width"},
+		{"bad elev high", []string{"gen", "mesh", "missiletruck", "-elev", "85", "-o", filepath.Join(dir, "e.glb")}, "-elev"},
+		{"bad elev low", []string{"gen", "mesh", "missiletruck", "-elev", "-5", "-o", filepath.Join(dir, "e2.glb")}, "-elev"},
+		{"bad slew", []string{"gen", "mesh", "missiletruck", "-slew", "120", "-o", filepath.Join(dir, "sw.glb")}, "-slew"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

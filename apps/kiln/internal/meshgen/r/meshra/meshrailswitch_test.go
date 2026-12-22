@@ -188,7 +188,7 @@ func TestMeshRailSwitchCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshrailswitch",
+		"gen", "mesh", "railswitch",
 		"-style", "harp",
 		"-thrown=1",
 		"-seed", "11",
@@ -202,7 +202,7 @@ func TestMeshRailSwitchCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshrailswitch" || doc.Output != outHarp ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outHarp ||
 		doc.Style != "harp" || !doc.Thrown || doc.Seed != 11 ||
 		doc.Submeshes < 7 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected json result: %+v", doc)
@@ -228,7 +228,7 @@ func TestMeshRailSwitchCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshrailswitch",
+		"gen", "mesh", "railswitch",
 		"-style", "minecart",
 		"-thrown=0",
 		"-o", outMine,
@@ -248,12 +248,12 @@ func TestMeshRailSwitchCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{name: "missing_o", args: []string{"meshrailswitch"}},
-		{name: "bad_style", args: []string{"meshrailswitch", "-o", outPath, "-style", "unknown"}},
-		{name: "neg_width", args: []string{"meshrailswitch", "-o", outPath, "-width", "-1"}},
-		{name: "neg_depth", args: []string{"meshrailswitch", "-o", outPath, "-depth", "-0.5"}},
-		{name: "neg_height", args: []string{"meshrailswitch", "-o", outPath, "-height", "-2"}},
-		{name: "extra_pos", args: []string{"meshrailswitch", "-o", outPath, "extra"}},
+		{name: "missing_o", args: []string{"gen", "mesh", "railswitch"}},
+		{name: "bad_style", args: []string{"gen", "mesh", "railswitch", "-o", outPath, "-style", "unknown"}},
+		{name: "neg_width", args: []string{"gen", "mesh", "railswitch", "-o", outPath, "-width", "-1"}},
+		{name: "neg_depth", args: []string{"gen", "mesh", "railswitch", "-o", outPath, "-depth", "-0.5"}},
+		{name: "neg_height", args: []string{"gen", "mesh", "railswitch", "-o", outPath, "-height", "-2"}},
+		{name: "extra_pos", args: []string{"gen", "mesh", "railswitch", "-o", outPath, "extra"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

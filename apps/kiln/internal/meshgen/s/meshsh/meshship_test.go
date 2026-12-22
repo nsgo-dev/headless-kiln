@@ -23,7 +23,7 @@ func TestMeshShipCLIAllStylesJSON(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshship",
+				"gen", "mesh", "ship",
 				"-style", style,
 				"-seed", "7",
 				"-o", outPath,
@@ -37,7 +37,7 @@ func TestMeshShipCLIAllStylesJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshship" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected envelope: ok=%v cmd=%q", doc.OK, doc.Command)
 			}
 			parsedStyle, _ := authormeshshrinkwrap.ParseShipStyle(style)
@@ -78,7 +78,7 @@ func TestMeshShipCLITogglesAndTextOutput(t *testing.T) {
 	outPath := filepath.Join(dir, "galleon_nosails_glow.glb")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshship",
+		"gen", "mesh", "ship",
 		"-style", "galleon",
 		"-length", "22.5",
 		"-sails=false",
@@ -108,15 +108,15 @@ func TestMeshShipCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -o", []string{"meshship"}},
-		{"bad ext", []string{"meshship", "-o", filepath.Join(dir, "out.obj")}},
-		{"extra positional", []string{"meshship", "extra.glb", "-o", goodOut}},
-		{"bad style", []string{"meshship", "-style", "submersible", "-o", goodOut}},
-		{"bad length", []string{"meshship", "-length", "-5", "-o", goodOut}},
-		{"too large length", []string{"meshship", "-length", "999", "-o", goodOut}},
-		{"bad hull color", []string{"meshship", "-hull-color", "xyz", "-o", goodOut}},
-		{"bad sail color", []string{"meshship", "-sail-color", "#1234", "-o", goodOut}},
-		{"bad trim color", []string{"meshship", "-trim-color", "#gggggg", "-o", goodOut}},
+		{"missing -o", []string{"gen", "mesh", "ship"}},
+		{"bad ext", []string{"gen", "mesh", "ship", "-o", filepath.Join(dir, "out.obj")}},
+		{"extra positional", []string{"gen", "mesh", "ship", "extra.glb", "-o", goodOut}},
+		{"bad style", []string{"gen", "mesh", "ship", "-style", "submersible", "-o", goodOut}},
+		{"bad length", []string{"gen", "mesh", "ship", "-length", "-5", "-o", goodOut}},
+		{"too large length", []string{"gen", "mesh", "ship", "-length", "999", "-o", goodOut}},
+		{"bad hull color", []string{"gen", "mesh", "ship", "-hull-color", "xyz", "-o", goodOut}},
+		{"bad sail color", []string{"gen", "mesh", "ship", "-sail-color", "#1234", "-o", goodOut}},
+		{"bad trim color", []string{"gen", "mesh", "ship", "-trim-color", "#gggggg", "-o", goodOut}},
 	}
 
 	for _, tc := range cases {
@@ -131,7 +131,7 @@ func TestMeshShipCLIUsageErrors(t *testing.T) {
 
 	// Verify -json failure envelope on usage error.
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"meshship", "-style", "invalid", "-o", goodOut, "-json"}, nil, &stdout, &stderr)
+	code := Run([]string{"gen", "mesh", "ship", "-style", "invalid", "-o", goodOut, "-json"}, nil, &stdout, &stderr)
 	if code != ExitUsage {
 		t.Fatalf("expected ExitUsage, got %d", code)
 	}
@@ -139,7 +139,7 @@ func TestMeshShipCLIUsageErrors(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &env); err != nil {
 		t.Fatalf("expected JSON failure envelope: %v\n%s", err, stdout.String())
 	}
-	if env.OK || env.Command != "meshship" || env.Error == "" {
+	if env.OK || env.Command != "gen" || env.Error == "" {
 		t.Fatalf("unexpected failure envelope: %+v", env)
 	}
 }

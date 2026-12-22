@@ -227,7 +227,7 @@ func TestMeshHotAirBalloonCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshhotairballoon",
+		"gen", "mesh", "hotairballoon",
 		"-style", "classic",
 		"-width", "10",
 		"-depth", "10",
@@ -245,7 +245,7 @@ func TestMeshHotAirBalloonCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshhotairballoon" || doc.Output != outJSON ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outJSON ||
 		doc.Style != "classic" || doc.Gores != 16 || !doc.Lit ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 || len(doc.Materials) != 10 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -259,7 +259,7 @@ func TestMeshHotAirBalloonCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshhotairballoon",
+		"gen", "mesh", "hotairballoon",
 		"-style", "montgolfier",
 		"-gores", "12",
 		"-lit=false",
@@ -280,15 +280,15 @@ func TestMeshHotAirBalloonCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshhotairballoon"},
-		{"meshhotairballoon", "extra.glb", "-o", outPath},
-		{"meshhotairballoon", "-style", "unknown", "-o", outPath},
-		{"meshhotairballoon", "-width", "0", "-o", outPath},
-		{"meshhotairballoon", "-width", "-2", "-o", outPath},
-		{"meshhotairballoon", "-depth", "0", "-o", outPath},
-		{"meshhotairballoon", "-height", "-5", "-o", outPath},
-		{"meshhotairballoon", "-gores", "6", "-o", outPath},
-		{"meshhotairballoon", "-gores", "32", "-o", outPath},
+		{"gen", "mesh", "hotairballoon"},
+		{"gen", "mesh", "hotairballoon", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "hotairballoon", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "hotairballoon", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "hotairballoon", "-width", "-2", "-o", outPath},
+		{"gen", "mesh", "hotairballoon", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "hotairballoon", "-height", "-5", "-o", outPath},
+		{"gen", "mesh", "hotairballoon", "-gores", "6", "-o", outPath},
+		{"gen", "mesh", "hotairballoon", "-gores", "32", "-o", outPath},
 	}
 
 	for _, args := range cases {

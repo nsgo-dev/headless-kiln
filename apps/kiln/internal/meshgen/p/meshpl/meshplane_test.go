@@ -18,7 +18,7 @@ func TestMeshPlaneCLIJSON(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshplane",
+		"gen", "mesh", "plane",
 		"-o", outPath,
 		"-style", "jet",
 		"-wingspan", "14.0",
@@ -51,7 +51,7 @@ func TestMeshPlaneCLIJSON(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshplane" || doc.Style != "jet" {
+	if !doc.OK || doc.Command != "gen" || doc.Style != "jet" {
 		t.Fatalf("unexpected header: %+v", doc)
 	}
 	if math.Abs(doc.Wingspan-14.0) > 1e-6 || !doc.Lit {
@@ -82,7 +82,7 @@ func TestMeshPlaneCLIAllStylesText(t *testing.T) {
 	for _, style := range []string{"biplane", "fighter", "jet", "seaplane", "airliner"} {
 		outPath := filepath.Join(dir, style+".glb")
 		var stdout, stderr bytes.Buffer
-		code := Run([]string{"meshplane", "-o", outPath, "-style", style, "-lit=false"}, nil, &stdout, &stderr)
+		code := Run([]string{"gen", "mesh", "plane", "-o", outPath, "-style", style, "-lit=false"}, nil, &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("%s exit %d, stderr=%s", style, code, stderr.String())
 		}
@@ -99,11 +99,11 @@ func TestMeshPlaneCLIUsageErrors(t *testing.T) {
 	dir := t.TempDir()
 	outPath := filepath.Join(dir, "err.glb")
 	cases := [][]string{
-		{"meshplane"},
-		{"meshplane", "-o", outPath, "extra"},
-		{"meshplane", "-o", outPath, "-wingspan", "-1"},
-		{"meshplane", "-o", outPath, "-style", "blimp"},
-		{"meshplane", "-o", outPath, "-hull-color", "nothex"},
+		{"gen", "mesh", "plane"},
+		{"gen", "mesh", "plane", "-o", outPath, "extra"},
+		{"gen", "mesh", "plane", "-o", outPath, "-wingspan", "-1"},
+		{"gen", "mesh", "plane", "-o", outPath, "-style", "blimp"},
+		{"gen", "mesh", "plane", "-o", outPath, "-hull-color", "nothex"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer

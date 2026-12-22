@@ -15,7 +15,7 @@ func TestTexBasaltColumnCLIAndMaps(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texbasaltcolumn",
+		"gen", "tex", "basaltcolumn",
 		"-out", outDir,
 		"-style", "causeway",
 		"-size", "96",
@@ -31,7 +31,7 @@ func TestTexBasaltColumnCLIAndMaps(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texbasaltcolumn" ||
+	if !doc.OK || doc.Command != "gen" ||
 		doc.OutDir != outDir || doc.Style != "causeway" ||
 		doc.Size != 96 || doc.Repeat != 4 || doc.Wear != 0.4 || doc.Seed != 17 {
 		t.Fatalf("unexpected json result: %+v", doc)
@@ -88,7 +88,7 @@ func TestTexBasaltColumnCLIAndMaps(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texbasaltcolumn",
+		"gen", "tex", "basaltcolumn",
 		"-out", textDir,
 		"-style", "coastal",
 		"-size", "64",
@@ -160,7 +160,7 @@ func TestTexBasaltColumnDeterministicAndSeamless(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"texbasaltcolumn",
+			"gen", "tex", "basaltcolumn",
 			"-out", tc.dir,
 			"-style", "rift",
 			"-size", "64",
@@ -269,16 +269,16 @@ func TestTexBasaltColumnUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing out", []string{"texbasaltcolumn"}},
-		{"positional arg", []string{"texbasaltcolumn", "-out", outDir, "extra"}},
-		{"invalid style", []string{"texbasaltcolumn", "-out", outDir, "-style", "marble"}},
-		{"size too small", []string{"texbasaltcolumn", "-out", outDir, "-size", "8"}},
-		{"size too large", []string{"texbasaltcolumn", "-out", outDir, "-size", "8192"}},
-		{"repeat too small", []string{"texbasaltcolumn", "-out", outDir, "-repeat", "0"}},
-		{"repeat too large", []string{"texbasaltcolumn", "-out", outDir, "-repeat", "64"}},
-		{"wear negative", []string{"texbasaltcolumn", "-out", outDir, "-wear", "-0.1"}},
-		{"wear above 1", []string{"texbasaltcolumn", "-out", outDir, "-wear", "1.5"}},
-		{"invalid tint", []string{"texbasaltcolumn", "-out", outDir, "-tint", "#12345"}},
+		{"missing out", []string{"gen", "tex", "basaltcolumn"}},
+		{"positional arg", []string{"gen", "tex", "basaltcolumn", "-out", outDir, "extra"}},
+		{"invalid style", []string{"gen", "tex", "basaltcolumn", "-out", outDir, "-style", "marble"}},
+		{"size too small", []string{"gen", "tex", "basaltcolumn", "-out", outDir, "-size", "8"}},
+		{"size too large", []string{"gen", "tex", "basaltcolumn", "-out", outDir, "-size", "8192"}},
+		{"repeat too small", []string{"gen", "tex", "basaltcolumn", "-out", outDir, "-repeat", "0"}},
+		{"repeat too large", []string{"gen", "tex", "basaltcolumn", "-out", outDir, "-repeat", "64"}},
+		{"wear negative", []string{"gen", "tex", "basaltcolumn", "-out", outDir, "-wear", "-0.1"}},
+		{"wear above 1", []string{"gen", "tex", "basaltcolumn", "-out", outDir, "-wear", "1.5"}},
+		{"invalid tint", []string{"gen", "tex", "basaltcolumn", "-out", outDir, "-tint", "#12345"}},
 	}
 
 	for _, tc := range cases {

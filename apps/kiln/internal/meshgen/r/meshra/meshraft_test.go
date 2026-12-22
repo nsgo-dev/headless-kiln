@@ -18,7 +18,7 @@ func TestMeshRaftCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshraft",
+		"gen", "mesh", "raft",
 		"-preset", "castaway",
 		"-length", "3.8",
 		"-width", "2.4",
@@ -43,7 +43,7 @@ func TestMeshRaftCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshraft" || doc.Output != outCastaway ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCastaway ||
 		doc.Preset != "castaway" || doc.LogCount != 8 || !doc.Sail || !doc.Cargo ||
 		doc.Submeshes < 4 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -69,7 +69,7 @@ func TestMeshRaftCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshraft",
+		"gen", "mesh", "raft",
 		"-preset", "zodiac",
 		"-sail=false",
 		"-o", outZodiac,
@@ -86,16 +86,16 @@ func TestMeshRaftCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshraft"},
-		{"meshraft", "extra.glb", "-o", outPath},
-		{"meshraft", "-preset", "unknown", "-o", outPath},
-		{"meshraft", "-length", "0", "-o", outPath},
-		{"meshraft", "-width", "-1", "-o", outPath},
-		{"meshraft", "-log-count", "2", "-o", outPath},
-		{"meshraft", "-log-count", "17", "-o", outPath},
-		{"meshraft", "-tube-radius", "0", "-o", outPath},
-		{"meshraft", "-segments", "7", "-o", outPath},
-		{"meshraft", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "raft"},
+		{"gen", "mesh", "raft", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "raft", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "raft", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "raft", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "raft", "-log-count", "2", "-o", outPath},
+		{"gen", "mesh", "raft", "-log-count", "17", "-o", outPath},
+		{"gen", "mesh", "raft", "-tube-radius", "0", "-o", outPath},
+		{"gen", "mesh", "raft", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "raft", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -107,7 +107,7 @@ func TestMeshRaftCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshraft", "-hull-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "raft", "-hull-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad hull-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

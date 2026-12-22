@@ -28,7 +28,7 @@ func TestMeshReactorCoreStylesAndValidity(t *testing.T) {
 			out := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshreactorcore",
+				"gen", "mesh", "reactorcore",
 				"-style", tc.name,
 				"-lit=true",
 				"-catwalk=true",
@@ -45,7 +45,7 @@ func TestMeshReactorCoreStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshreactorcore" || doc.Output != out || doc.Style != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != out || doc.Style != tc.name {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if !doc.Lit || !doc.HasEmissive || !doc.Catwalk {
@@ -136,7 +136,7 @@ func TestMeshReactorCoreDeterminismAndVariations(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshreactorcore",
+			"gen", "mesh", "reactorcore",
 			"-style", "tokamak",
 			"-diameter", "10.5",
 			"-height", "6.8",
@@ -226,18 +226,18 @@ func TestMeshReactorCoreUsageErrors(t *testing.T) {
 	out := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshreactorcore"},
-		{"meshreactorcore", "extra.glb", "-out", out},
-		{"meshreactorcore", "-style", "unknown", "-out", out},
-		{"meshreactorcore", "-material", "wood", "-out", out},
-		{"meshreactorcore", "-diameter", "1.0", "-out", out},
-		{"meshreactorcore", "-diameter", "30.0", "-out", out},
-		{"meshreactorcore", "-height", "1.5", "-out", out},
-		{"meshreactorcore", "-height", "50.0", "-out", out},
-		{"meshreactorcore", "-coils", "1", "-out", out},
-		{"meshreactorcore", "-coils", "20", "-out", out},
-		{"meshreactorcore", "-pipes", "1", "-out", out},
-		{"meshreactorcore", "-pipes", "16", "-out", out},
+		{"gen", "mesh", "reactorcore"},
+		{"gen", "mesh", "reactorcore", "extra.glb", "-out", out},
+		{"gen", "mesh", "reactorcore", "-style", "unknown", "-out", out},
+		{"gen", "mesh", "reactorcore", "-material", "wood", "-out", out},
+		{"gen", "mesh", "reactorcore", "-diameter", "1.0", "-out", out},
+		{"gen", "mesh", "reactorcore", "-diameter", "30.0", "-out", out},
+		{"gen", "mesh", "reactorcore", "-height", "1.5", "-out", out},
+		{"gen", "mesh", "reactorcore", "-height", "50.0", "-out", out},
+		{"gen", "mesh", "reactorcore", "-coils", "1", "-out", out},
+		{"gen", "mesh", "reactorcore", "-coils", "20", "-out", out},
+		{"gen", "mesh", "reactorcore", "-pipes", "1", "-out", out},
+		{"gen", "mesh", "reactorcore", "-pipes", "16", "-out", out},
 	}
 
 	for _, args := range cases {

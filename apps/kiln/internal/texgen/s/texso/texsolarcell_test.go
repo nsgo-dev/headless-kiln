@@ -67,7 +67,7 @@ func TestTexSolarCellCLIJSONAndAllStyles(t *testing.T) {
 			outDir := filepath.Join(dir, "solar_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texsolarcell",
+				"gen", "tex", "solarcell",
 				"-out", outDir,
 				"-style", style,
 				"-size", "128",
@@ -106,7 +106,7 @@ func TestTexSolarCellCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texsolarcell" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Size != 128 || doc.Style != style || doc.Repeat != 4 || doc.Seed != 101 {
@@ -276,7 +276,7 @@ func TestTexSolarCellOutputModesAndTextOutput(t *testing.T) {
 	outDir := filepath.Join(dir, "panel_dir")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texsolarcell",
+		"gen", "tex", "solarcell",
 		"-out", outDir,
 		"-style", "mono",
 		"-size", "32",
@@ -301,7 +301,7 @@ func TestTexSolarCellOutputModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texsolarcell",
+		"gen", "tex", "solarcell",
 		"-out", pngPath,
 		"-style", "satellite",
 		"-size", "32",
@@ -326,17 +326,17 @@ func TestTexSolarCellCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"texsolarcell", "-json"}, ExitUsage},
-		{"positional-arg", []string{"texsolarcell", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"texsolarcell", "-out", out, "-style", "perovskite", "-json"}, ExitUsage},
-		{"bad-tint-length", []string{"texsolarcell", "-out", out, "-tint", "#fff", "-json"}, ExitUsage},
-		{"bad-tint-hex", []string{"texsolarcell", "-out", out, "-tint", "#zzzzzz", "-json"}, ExitUsage},
-		{"small-size", []string{"texsolarcell", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"texsolarcell", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"small-repeat", []string{"texsolarcell", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"texsolarcell", "-out", out, "-repeat", "64", "-json"}, ExitUsage},
-		{"negative-wear", []string{"texsolarcell", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"texsolarcell", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "solarcell", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "solarcell", "-out", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "solarcell", "-out", out, "-style", "perovskite", "-json"}, ExitUsage},
+		{"bad-tint-length", []string{"gen", "tex", "solarcell", "-out", out, "-tint", "#fff", "-json"}, ExitUsage},
+		{"bad-tint-hex", []string{"gen", "tex", "solarcell", "-out", out, "-tint", "#zzzzzz", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "solarcell", "-out", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "solarcell", "-out", out, "-size", "8192", "-json"}, ExitUsage},
+		{"small-repeat", []string{"gen", "tex", "solarcell", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "solarcell", "-out", out, "-repeat", "64", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "solarcell", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "solarcell", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -354,7 +354,7 @@ func TestTexSolarCellCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texsolarcell" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

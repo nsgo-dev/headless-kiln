@@ -18,7 +18,7 @@ func TestMeshBikeCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshbike",
+		"gen", "mesh", "bike",
 		"-style", "lightcycle",
 		"-length", "2.30",
 		"-lit=true",
@@ -35,7 +35,7 @@ func TestMeshBikeCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshbike" || doc.Output != outCycle ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCycle ||
 		doc.Style != "lightcycle" || !doc.Lit || !doc.HasEmissive ||
 		doc.Submeshes < 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -61,7 +61,7 @@ func TestMeshBikeCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshbike",
+		"gen", "mesh", "bike",
 		"-style", "bicycle",
 		"-basket=true",
 		"-lit=false",
@@ -79,12 +79,12 @@ func TestMeshBikeCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshbike"},
-		{"meshbike", "extra.glb", "-o", outPath},
-		{"meshbike", "-style", "unknown", "-o", outPath},
-		{"meshbike", "-length", "-1", "-o", outPath},
-		{"meshbike", "-length", "0.2", "-o", outPath},
-		{"meshbike", "-length", "12", "-o", outPath},
+		{"gen", "mesh", "bike"},
+		{"gen", "mesh", "bike", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "bike", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "bike", "-length", "-1", "-o", outPath},
+		{"gen", "mesh", "bike", "-length", "0.2", "-o", outPath},
+		{"gen", "mesh", "bike", "-length", "12", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -96,7 +96,7 @@ func TestMeshBikeCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshbike", "-frame-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "bike", "-frame-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad frame-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

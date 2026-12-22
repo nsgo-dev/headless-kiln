@@ -29,7 +29,7 @@ func TestMeshFuseboxWallAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshfuseboxwall",
+				"gen", "mesh", "fuseboxwall",
 				"-style", tc.name,
 				"-width", "0.52",
 				"-depth", "0.24",
@@ -47,7 +47,7 @@ func TestMeshFuseboxWallAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshfuseboxwall" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != tc.name || doc.Material != tc.wantDefault || !doc.Lit {
@@ -141,7 +141,7 @@ func TestMeshFuseboxWallOpenLitMaterialAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshfuseboxwall",
+			"gen", "mesh", "fuseboxwall",
 			"-style", "industrial",
 			"-material", "olive",
 			"-open", "0.5",
@@ -277,16 +277,16 @@ func TestMeshFuseboxWallUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshfuseboxwall"},
-		{"meshfuseboxwall", "extra.glb", "-out", outPath},
-		{"meshfuseboxwall", "-style", "nuclear", "-out", outPath},
-		{"meshfuseboxwall", "-material", "gold", "-out", outPath},
-		{"meshfuseboxwall", "-width", "0", "-out", outPath},
-		{"meshfuseboxwall", "-width", "-0.5", "-out", outPath},
-		{"meshfuseboxwall", "-depth", "0", "-out", outPath},
-		{"meshfuseboxwall", "-height", "-1", "-out", outPath},
-		{"meshfuseboxwall", "-open", "-0.1", "-out", outPath},
-		{"meshfuseboxwall", "-open", "1.2", "-out", outPath},
+		{"gen", "mesh", "fuseboxwall"},
+		{"gen", "mesh", "fuseboxwall", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "fuseboxwall", "-style", "nuclear", "-out", outPath},
+		{"gen", "mesh", "fuseboxwall", "-material", "gold", "-out", outPath},
+		{"gen", "mesh", "fuseboxwall", "-width", "0", "-out", outPath},
+		{"gen", "mesh", "fuseboxwall", "-width", "-0.5", "-out", outPath},
+		{"gen", "mesh", "fuseboxwall", "-depth", "0", "-out", outPath},
+		{"gen", "mesh", "fuseboxwall", "-height", "-1", "-out", outPath},
+		{"gen", "mesh", "fuseboxwall", "-open", "-0.1", "-out", outPath},
+		{"gen", "mesh", "fuseboxwall", "-open", "1.2", "-out", outPath},
 	}
 
 	for _, args := range cases {

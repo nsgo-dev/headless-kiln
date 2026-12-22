@@ -19,7 +19,7 @@ func TestMeshScarecrowCLIOperations(t *testing.T) {
 	outPumpkin := filepath.Join(dir, "pumpkin.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshscarecrow",
+		"gen", "mesh", "scarecrow",
 		"-style", "pumpkin",
 		"-height", "2.1",
 		"-wood-color", "#5a3d24",
@@ -36,7 +36,7 @@ func TestMeshScarecrowCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshscarecrow" || doc.Output != outPumpkin ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outPumpkin ||
 		doc.Style != "pumpkin" || !doc.Hat || !doc.Glow || doc.Seed != 7 ||
 		doc.Submeshes != 4 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -62,7 +62,7 @@ func TestMeshScarecrowCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshscarecrow",
+		"gen", "mesh", "scarecrow",
 		"-style", "pumpkin",
 		"-hat=false",
 		"-glow=false",
@@ -84,7 +84,7 @@ func TestMeshScarecrowCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshscarecrow",
+		"gen", "mesh", "scarecrow",
 		"-o", outFarm,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("meshscarecrow plain exit %d, stderr=%s", code, stderr.String())
@@ -101,7 +101,7 @@ func TestMeshScarecrowCLIOperations(t *testing.T) {
 		out := filepath.Join(dir, st+".glb")
 		stdout.Reset()
 		stderr.Reset()
-		if code := Run([]string{"meshscarecrow", "-style", st, "-o", out}, nil, &stdout, &stderr); code != ExitOK {
+		if code := Run([]string{"gen", "mesh", "scarecrow", "-style", st, "-o", out}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("meshscarecrow %s exit %d, stderr=%s", st, code, stderr.String())
 		}
 	}
@@ -112,11 +112,11 @@ func TestMeshScarecrowCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshscarecrow"},
-		{"meshscarecrow", "extra.glb", "-o", outPath},
-		{"meshscarecrow", "-style", "golem", "-o", outPath},
-		{"meshscarecrow", "-height", "0", "-o", outPath},
-		{"meshscarecrow", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "scarecrow"},
+		{"gen", "mesh", "scarecrow", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "scarecrow", "-style", "golem", "-o", outPath},
+		{"gen", "mesh", "scarecrow", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "scarecrow", "-height", "-1", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -127,9 +127,9 @@ func TestMeshScarecrowCLIUsageErrors(t *testing.T) {
 	}
 
 	for _, badFlag := range [][]string{
-		{"meshscarecrow", "-wood-color", "invalid", "-o", outPath},
-		{"meshscarecrow", "-cloth-color", "#12345", "-o", outPath},
-		{"meshscarecrow", "-accent-color", "#zzzzzz", "-o", outPath},
+		{"gen", "mesh", "scarecrow", "-wood-color", "invalid", "-o", outPath},
+		{"gen", "mesh", "scarecrow", "-cloth-color", "#12345", "-o", outPath},
+		{"gen", "mesh", "scarecrow", "-accent-color", "#zzzzzz", "-o", outPath},
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run(badFlag, nil, &stdout, &stderr); code != ExitFailed {

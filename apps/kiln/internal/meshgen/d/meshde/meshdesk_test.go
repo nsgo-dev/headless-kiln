@@ -19,7 +19,7 @@ func TestMeshDeskCLIOperations(t *testing.T) {
 	outExec := filepath.Join(dir, "executive_desk.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshdesk",
+		"gen", "mesh", "desk",
 		"-style", "executive",
 		"-width", "1.65",
 		"-depth", "0.82",
@@ -38,7 +38,7 @@ func TestMeshDeskCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshdesk" || doc.Output != outExec ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outExec ||
 		doc.Style != "executive" || !doc.Drawers || doc.Monitors ||
 		doc.Seed != 7 || doc.Vertices == 0 || doc.Triangles == 0 ||
 		len(doc.Materials) != 3 {
@@ -75,7 +75,7 @@ func TestMeshDeskCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshdesk",
+			"gen", "mesh", "desk",
 			"-style", tc.style,
 			"-json",
 			"-o", outFile,
@@ -104,7 +104,7 @@ func TestMeshDeskCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshdesk",
+		"gen", "mesh", "desk",
 		"-style", "computer",
 		"-drawers=false",
 		"-monitors=false",
@@ -124,15 +124,15 @@ func TestMeshDeskCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshdesk"},
-		{"meshdesk", "extra.glb", "-o", outPath},
-		{"meshdesk", "-style", "dining", "-o", outPath},
-		{"meshdesk", "-width", "0.2", "-o", outPath},
-		{"meshdesk", "-width", "6.0", "-o", outPath},
-		{"meshdesk", "-depth", "0.1", "-o", outPath},
-		{"meshdesk", "-depth", "3.0", "-o", outPath},
-		{"meshdesk", "-height", "0.1", "-o", outPath},
-		{"meshdesk", "-height", "2.0", "-o", outPath},
+		{"gen", "mesh", "desk"},
+		{"gen", "mesh", "desk", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "desk", "-style", "dining", "-o", outPath},
+		{"gen", "mesh", "desk", "-width", "0.2", "-o", outPath},
+		{"gen", "mesh", "desk", "-width", "6.0", "-o", outPath},
+		{"gen", "mesh", "desk", "-depth", "0.1", "-o", outPath},
+		{"gen", "mesh", "desk", "-depth", "3.0", "-o", outPath},
+		{"gen", "mesh", "desk", "-height", "0.1", "-o", outPath},
+		{"gen", "mesh", "desk", "-height", "2.0", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -145,7 +145,7 @@ func TestMeshDeskCLIUsageErrors(t *testing.T) {
 	// Invalid hex colors fail in author layer (ExitFailed).
 	for _, flagName := range []string{"-body-color", "-trim-color", "-accent-color"} {
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{"meshdesk", flagName, "not-hex", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+		if code := Run([]string{"gen", "mesh", "desk", flagName, "not-hex", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 			t.Fatalf("%s bad hex: got exit %d, want ExitFailed (%d); stderr=%s", flagName, code, ExitFailed, stderr.String())
 		}
 	}

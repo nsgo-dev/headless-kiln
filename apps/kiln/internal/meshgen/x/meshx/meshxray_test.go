@@ -178,7 +178,7 @@ func TestMeshXRayCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshxray",
+		"gen", "mesh", "xray",
 		"-preset", "radiology",
 		"-finish", "clinical",
 		"-scale", "1.0",
@@ -195,7 +195,7 @@ func TestMeshXRayCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshxray" || doc.Output != outRadiology ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outRadiology ||
 		doc.Preset != "radiology" || doc.Finish != "clinical" || doc.Films != 3 ||
 		!doc.Lit || !doc.HasEmissive || doc.Submeshes != 7 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -221,7 +221,7 @@ func TestMeshXRayCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshxray",
+		"gen", "mesh", "xray",
 		"-preset", "airport",
 		"-finish", "airport",
 		"-lit=false",
@@ -239,14 +239,14 @@ func TestMeshXRayCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshxray"},
-		{"meshxray", "extra.glb", "-out", outPath},
-		{"meshxray", "-preset", "unknown", "-out", outPath},
-		{"meshxray", "-finish", "wood", "-out", outPath},
-		{"meshxray", "-scale", "0", "-out", outPath},
-		{"meshxray", "-scale", "-1.5", "-out", outPath},
-		{"meshxray", "-films", "0", "-out", outPath},
-		{"meshxray", "-films", "5", "-out", outPath},
+		{"gen", "mesh", "xray"},
+		{"gen", "mesh", "xray", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "xray", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "xray", "-finish", "wood", "-out", outPath},
+		{"gen", "mesh", "xray", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "xray", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "xray", "-films", "0", "-out", outPath},
+		{"gen", "mesh", "xray", "-films", "5", "-out", outPath},
 	}
 
 	for _, args := range cases {

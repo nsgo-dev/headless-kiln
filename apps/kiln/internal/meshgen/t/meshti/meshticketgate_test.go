@@ -31,7 +31,7 @@ func TestMeshTicketGateAllStylesAndGLBValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshticketgate",
+				"gen", "mesh", "ticketgate",
 				"-style", tc.name,
 				"-lanes", "2",
 				"-open", "0.25",
@@ -48,7 +48,7 @@ func TestMeshTicketGateAllStylesAndGLBValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshticketgate" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Lanes != 2 || math.Abs(doc.Open-0.25) > 1e-6 ||
 				!doc.Lit || doc.Material != "transit" || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
@@ -250,7 +250,7 @@ func TestMeshTicketGateDeterminismAndPlainOutput(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshticketgate",
+			"gen", "mesh", "ticketgate",
 			"-style", "fullheight",
 			"-lanes", "2",
 			"-open", "0.4",
@@ -288,18 +288,18 @@ func TestMeshTicketGateValidationErrors(t *testing.T) {
 	out := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshticketgate"},
-		{"meshticketgate", "extra.glb", "-out", out},
-		{"meshticketgate", "-style", "tollbooth", "-out", out},
-		{"meshticketgate", "-lanes", "0", "-out", out},
-		{"meshticketgate", "-lanes", "5", "-out", out},
-		{"meshticketgate", "-open", "-0.1", "-out", out},
-		{"meshticketgate", "-open", "1.5", "-out", out},
-		{"meshticketgate", "-width", "0.2", "-out", out},
-		{"meshticketgate", "-width", "25", "-out", out},
-		{"meshticketgate", "-depth", "0.1", "-out", out},
-		{"meshticketgate", "-height", "8", "-out", out},
-		{"meshticketgate", "-material", "wood", "-out", out},
+		{"gen", "mesh", "ticketgate"},
+		{"gen", "mesh", "ticketgate", "extra.glb", "-out", out},
+		{"gen", "mesh", "ticketgate", "-style", "tollbooth", "-out", out},
+		{"gen", "mesh", "ticketgate", "-lanes", "0", "-out", out},
+		{"gen", "mesh", "ticketgate", "-lanes", "5", "-out", out},
+		{"gen", "mesh", "ticketgate", "-open", "-0.1", "-out", out},
+		{"gen", "mesh", "ticketgate", "-open", "1.5", "-out", out},
+		{"gen", "mesh", "ticketgate", "-width", "0.2", "-out", out},
+		{"gen", "mesh", "ticketgate", "-width", "25", "-out", out},
+		{"gen", "mesh", "ticketgate", "-depth", "0.1", "-out", out},
+		{"gen", "mesh", "ticketgate", "-height", "8", "-out", out},
+		{"gen", "mesh", "ticketgate", "-material", "wood", "-out", out},
 	}
 
 	for _, args := range cases {

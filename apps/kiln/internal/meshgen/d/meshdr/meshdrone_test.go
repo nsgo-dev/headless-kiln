@@ -23,7 +23,7 @@ func TestMeshDroneCLIAllStylesJSON(t *testing.T) {
 			out := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshdrone",
+				"gen", "mesh", "drone",
 				"-style", style,
 				"-o", out,
 				"-json",
@@ -36,7 +36,7 @@ func TestMeshDroneCLIAllStylesJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshdrone" || doc.Style != style {
+			if !doc.OK || doc.Command != "gen" || doc.Style != style {
 				t.Fatalf("unexpected result header: %+v", doc)
 			}
 			if doc.Vertices == 0 || doc.Triangles == 0 || doc.Bytes == 0 {
@@ -72,7 +72,7 @@ func TestMeshDroneCLIRotorGlowAndColorFlags(t *testing.T) {
 	out := filepath.Join(dir, "custom.glb")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshdrone",
+		"gen", "mesh", "drone",
 		"-style", "combat",
 		"-span", "1.1",
 		"-rotor-angle", "45",
@@ -100,14 +100,14 @@ func TestMeshDroneCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing-output", []string{"meshdrone"}},
-		{"bad-ext", []string{"meshdrone", "-o", filepath.Join(dir, "bad.obj")}},
-		{"positional-arg", []string{"meshdrone", "-o", filepath.Join(dir, "a.glb"), "extra"}},
-		{"bad-style", []string{"meshdrone", "-style", "invalid", "-o", filepath.Join(dir, "a.glb")}},
-		{"non-positive-span", []string{"meshdrone", "-span", "0", "-o", filepath.Join(dir, "a.glb")}},
-		{"bad-hull-color", []string{"meshdrone", "-hull-color", "nope", "-o", filepath.Join(dir, "a.glb")}},
-		{"bad-trim-color", []string{"meshdrone", "-trim-color", "#1234", "-o", filepath.Join(dir, "a.glb")}},
-		{"bad-glow-color", []string{"meshdrone", "-glow-color", "#zzzzzz", "-o", filepath.Join(dir, "a.glb")}},
+		{"missing-output", []string{"gen", "mesh", "drone"}},
+		{"bad-ext", []string{"gen", "mesh", "drone", "-o", filepath.Join(dir, "bad.obj")}},
+		{"positional-arg", []string{"gen", "mesh", "drone", "-o", filepath.Join(dir, "a.glb"), "extra"}},
+		{"bad-style", []string{"gen", "mesh", "drone", "-style", "invalid", "-o", filepath.Join(dir, "a.glb")}},
+		{"non-positive-span", []string{"gen", "mesh", "drone", "-span", "0", "-o", filepath.Join(dir, "a.glb")}},
+		{"bad-hull-color", []string{"gen", "mesh", "drone", "-hull-color", "nope", "-o", filepath.Join(dir, "a.glb")}},
+		{"bad-trim-color", []string{"gen", "mesh", "drone", "-trim-color", "#1234", "-o", filepath.Join(dir, "a.glb")}},
+		{"bad-glow-color", []string{"gen", "mesh", "drone", "-glow-color", "#zzzzzz", "-o", filepath.Join(dir, "a.glb")}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

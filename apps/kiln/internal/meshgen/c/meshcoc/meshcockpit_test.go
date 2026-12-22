@@ -106,7 +106,7 @@ func TestMeshCockpitDeterminism(t *testing.T) {
 
 	argsFor := func(out string) []string {
 		return []string{
-			"meshcockpit",
+			"gen", "mesh", "cockpit",
 			"-style", "fighter",
 			"-hud", "cyan",
 			"-width", "1.4",
@@ -146,7 +146,7 @@ func TestMeshCockpitCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshcockpit",
+		"gen", "mesh", "cockpit",
 		"-style", "fighter",
 		"-hud", "amber",
 		"-width", "1.45",
@@ -163,7 +163,7 @@ func TestMeshCockpitCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshcockpit" || doc.Output != outFighter ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outFighter ||
 		doc.Style != "fighter" || doc.HUD != "amber" || !doc.Canopy || !doc.HasEmissive ||
 		doc.Submeshes != 7 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected json doc: %+v", doc)
@@ -186,7 +186,7 @@ func TestMeshCockpitCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshcockpit",
+		"gen", "mesh", "cockpit",
 		"-style", "shuttle",
 		"-hud", "green",
 		"-canopy=false",
@@ -206,17 +206,17 @@ func TestMeshCockpitCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcockpit"},
-		{"meshcockpit", "extra.glb", "-o", outPath},
-		{"meshcockpit", "-style", "submarine", "-o", outPath},
-		{"meshcockpit", "-hud", "purple", "-o", outPath},
-		{"meshcockpit", "-width", "-1", "-o", outPath},
-		{"meshcockpit", "-width", "0.2", "-o", outPath},
-		{"meshcockpit", "-width", "12.0", "-o", outPath},
-		{"meshcockpit", "-depth", "0.5", "-o", outPath},
-		{"meshcockpit", "-depth", "9.0", "-o", outPath},
-		{"meshcockpit", "-height", "0.5", "-o", outPath},
-		{"meshcockpit", "-height", "8.0", "-o", outPath},
+		{"gen", "mesh", "cockpit"},
+		{"gen", "mesh", "cockpit", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "cockpit", "-style", "submarine", "-o", outPath},
+		{"gen", "mesh", "cockpit", "-hud", "purple", "-o", outPath},
+		{"gen", "mesh", "cockpit", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "cockpit", "-width", "0.2", "-o", outPath},
+		{"gen", "mesh", "cockpit", "-width", "12.0", "-o", outPath},
+		{"gen", "mesh", "cockpit", "-depth", "0.5", "-o", outPath},
+		{"gen", "mesh", "cockpit", "-depth", "9.0", "-o", outPath},
+		{"gen", "mesh", "cockpit", "-height", "0.5", "-o", outPath},
+		{"gen", "mesh", "cockpit", "-height", "8.0", "-o", outPath},
 	}
 
 	for _, args := range cases {

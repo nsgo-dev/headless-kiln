@@ -28,7 +28,7 @@ func TestMeshZeppelinHangarStylesAndValidity(t *testing.T) {
 			out := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshzeppelinhangar",
+				"gen", "mesh", "zeppelinhangar",
 				"-style", tc.name,
 				"-width", "36",
 				"-depth", "72",
@@ -47,7 +47,7 @@ func TestMeshZeppelinHangarStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshzeppelinhangar" || doc.Output != out || doc.Style != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != out || doc.Style != tc.name {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if !doc.Lit || !doc.HasEmissive {
@@ -138,7 +138,7 @@ func TestMeshZeppelinHangarDeterminismAndVariations(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshzeppelinhangar",
+			"gen", "mesh", "zeppelinhangar",
 			"-style", "barn",
 			"-width", "40",
 			"-depth", "80",
@@ -218,17 +218,17 @@ func TestMeshZeppelinHangarUsageErrors(t *testing.T) {
 	out := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshzeppelinhangar"},
-		{"meshzeppelinhangar", "extra.glb", "-o", out},
-		{"meshzeppelinhangar", "-style", "unknown", "-o", out},
-		{"meshzeppelinhangar", "-width", "5", "-o", out},
-		{"meshzeppelinhangar", "-width", "200", "-o", out},
-		{"meshzeppelinhangar", "-depth", "10", "-o", out},
-		{"meshzeppelinhangar", "-depth", "400", "-o", out},
-		{"meshzeppelinhangar", "-height", "4", "-o", out},
-		{"meshzeppelinhangar", "-height", "120", "-o", out},
-		{"meshzeppelinhangar", "-open", "-0.1", "-o", out},
-		{"meshzeppelinhangar", "-open", "1.5", "-o", out},
+		{"gen", "mesh", "zeppelinhangar"},
+		{"gen", "mesh", "zeppelinhangar", "extra.glb", "-o", out},
+		{"gen", "mesh", "zeppelinhangar", "-style", "unknown", "-o", out},
+		{"gen", "mesh", "zeppelinhangar", "-width", "5", "-o", out},
+		{"gen", "mesh", "zeppelinhangar", "-width", "200", "-o", out},
+		{"gen", "mesh", "zeppelinhangar", "-depth", "10", "-o", out},
+		{"gen", "mesh", "zeppelinhangar", "-depth", "400", "-o", out},
+		{"gen", "mesh", "zeppelinhangar", "-height", "4", "-o", out},
+		{"gen", "mesh", "zeppelinhangar", "-height", "120", "-o", out},
+		{"gen", "mesh", "zeppelinhangar", "-open", "-0.1", "-o", out},
+		{"gen", "mesh", "zeppelinhangar", "-open", "1.5", "-o", out},
 	}
 
 	for _, args := range cases {

@@ -19,7 +19,7 @@ func TestMeshTelevisionCLIOperations(t *testing.T) {
 	// JSON run for 1950s walnut console CRT TV.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshtelevision",
+		"gen", "mesh", "television",
 		"-preset", "vintage",
 		"-width", "0.84",
 		"-height", "0.96",
@@ -44,7 +44,7 @@ func TestMeshTelevisionCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshtelevision" || doc.Output != outVintage ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outVintage ||
 		doc.Preset != "vintage" || !doc.ScreenOn || !doc.Antenna || !doc.Legs ||
 		doc.Segments != 20 || !doc.HasEmissive || doc.Submeshes != 5 ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 {
@@ -71,7 +71,7 @@ func TestMeshTelevisionCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshtelevision",
+		"gen", "mesh", "television",
 		"-preset", "oled",
 		"-screen-on=false",
 		"-antenna=false",
@@ -89,15 +89,15 @@ func TestMeshTelevisionCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshtelevision"},
-		{"meshtelevision", "extra.glb", "-o", outPath},
-		{"meshtelevision", "-preset", "unknown", "-o", outPath},
-		{"meshtelevision", "-width", "-1", "-o", outPath},
-		{"meshtelevision", "-width", "0.01", "-o", outPath},
-		{"meshtelevision", "-height", "25", "-o", outPath},
-		{"meshtelevision", "-depth", "0.01", "-o", outPath},
-		{"meshtelevision", "-segments", "7", "-o", outPath},
-		{"meshtelevision", "-segments", "49", "-o", outPath},
+		{"gen", "mesh", "television"},
+		{"gen", "mesh", "television", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "television", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "television", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "television", "-width", "0.01", "-o", outPath},
+		{"gen", "mesh", "television", "-height", "25", "-o", outPath},
+		{"gen", "mesh", "television", "-depth", "0.01", "-o", outPath},
+		{"gen", "mesh", "television", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "television", "-segments", "49", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -109,7 +109,7 @@ func TestMeshTelevisionCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshtelevision", "-cabinet-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "television", "-cabinet-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad cabinet-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

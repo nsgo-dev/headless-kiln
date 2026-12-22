@@ -181,7 +181,7 @@ func TestMeshGoTableCLIOperations(t *testing.T) {
 	// JSON run with full flags.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshgoatable",
+		"gen", "mesh", "goatable",
 		"-style", "goban",
 		"-width", "1.12",
 		"-depth", "0.96",
@@ -198,7 +198,7 @@ func TestMeshGoTableCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshgoatable" || doc.Output != outGoban ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outGoban ||
 		doc.Style != "goban" || !doc.Stones || doc.Seed != 9 ||
 		doc.Submeshes != 7 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -224,7 +224,7 @@ func TestMeshGoTableCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshgoatable",
+		"gen", "mesh", "goatable",
 		"-style", "tournament",
 		"-width", "1.30",
 		"-depth", "0.84",
@@ -258,12 +258,12 @@ func TestMeshGoTableCLIUsageErrors(t *testing.T) {
 	out := filepath.Join(dir, "err.glb")
 
 	badCases := [][]string{
-		{"meshgoatable"},                                 // missing -o
-		{"meshgoatable", "-o", out, "extra"},             // positional arg
-		{"meshgoatable", "-o", out, "-style", "unknown"}, // bad style
-		{"meshgoatable", "-o", out, "-width", "0"},       // non-positive width
-		{"meshgoatable", "-o", out, "-depth", "-0.5"},    // negative depth
-		{"meshgoatable", "-o", out, "-height", "0"},      // non-positive height
+		{"gen", "mesh", "goatable"},                                 // missing -o
+		{"gen", "mesh", "goatable", "-o", out, "extra"},             // positional arg
+		{"gen", "mesh", "goatable", "-o", out, "-style", "unknown"}, // bad style
+		{"gen", "mesh", "goatable", "-o", out, "-width", "0"},       // non-positive width
+		{"gen", "mesh", "goatable", "-o", out, "-depth", "-0.5"},    // negative depth
+		{"gen", "mesh", "goatable", "-o", out, "-height", "0"},      // non-positive height
 	}
 
 	for _, args := range badCases {

@@ -178,7 +178,7 @@ func TestMeshIncubatorCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshincubator",
+		"gen", "mesh", "incubator",
 		"-preset", "hatchery",
 		"-scale", "1.1",
 		"-glow=true",
@@ -195,7 +195,7 @@ func TestMeshIncubatorCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshincubator" || doc.Output != outHatchery ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outHatchery ||
 		doc.Preset != "hatchery" || !doc.Glow || doc.Eggs != 5 || doc.Color != "amber" ||
 		doc.Submeshes != 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected json doc: %+v", doc)
@@ -221,7 +221,7 @@ func TestMeshIncubatorCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshincubator",
+		"gen", "mesh", "incubator",
 		"-preset", "broken",
 		"-glow=false",
 		"-color", "green",
@@ -239,14 +239,14 @@ func TestMeshIncubatorCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshincubator"},
-		{"meshincubator", "extra.glb", "-out", outPath},
-		{"meshincubator", "-preset", "unknown", "-out", outPath},
-		{"meshincubator", "-scale", "0", "-out", outPath},
-		{"meshincubator", "-scale", "-1.5", "-out", outPath},
-		{"meshincubator", "-eggs", "0", "-out", outPath},
-		{"meshincubator", "-eggs", "7", "-out", outPath},
-		{"meshincubator", "-color", "neonpink", "-out", outPath},
+		{"gen", "mesh", "incubator"},
+		{"gen", "mesh", "incubator", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "incubator", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "incubator", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "incubator", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "incubator", "-eggs", "0", "-out", outPath},
+		{"gen", "mesh", "incubator", "-eggs", "7", "-out", outPath},
+		{"gen", "mesh", "incubator", "-color", "neonpink", "-out", outPath},
 	}
 
 	for _, args := range cases {

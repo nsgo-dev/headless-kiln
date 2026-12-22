@@ -28,7 +28,7 @@ func TestMeshWarBannerAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshwarbanner",
+				"gen", "mesh", "warbanner",
 				"-style", tc.name,
 				"-width", "1.2",
 				"-depth", "0.6",
@@ -46,7 +46,7 @@ func TestMeshWarBannerAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshwarbanner" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Vertices <= 0 || doc.Triangles <= 0 ||
 				doc.Submeshes < tc.minMats || len(doc.Materials) < tc.minMats {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
@@ -240,37 +240,37 @@ func TestMeshWarBannerInvalidUsage(t *testing.T) {
 	}{
 		{
 			name: "missing output",
-			args: []string{"meshwarbanner", "-style", "heraldic"},
+			args: []string{"gen", "mesh", "warbanner", "-style", "heraldic"},
 			want: "-o",
 		},
 		{
 			name: "unknown style",
-			args: []string{"meshwarbanner", "-o", out, "-style", "pirate"},
+			args: []string{"gen", "mesh", "warbanner", "-o", out, "-style", "pirate"},
 			want: "-style",
 		},
 		{
 			name: "width out of range",
-			args: []string{"meshwarbanner", "-o", out, "-width", "0.1"},
+			args: []string{"gen", "mesh", "warbanner", "-o", out, "-width", "0.1"},
 			want: "-width",
 		},
 		{
 			name: "depth out of range",
-			args: []string{"meshwarbanner", "-o", out, "-depth", "5.0"},
+			args: []string{"gen", "mesh", "warbanner", "-o", out, "-depth", "5.0"},
 			want: "-depth",
 		},
 		{
 			name: "height out of range",
-			args: []string{"meshwarbanner", "-o", out, "-height", "0.5"},
+			args: []string{"gen", "mesh", "warbanner", "-o", out, "-height", "0.5"},
 			want: "-height",
 		},
 		{
 			name: "wind out of range",
-			args: []string{"meshwarbanner", "-o", out, "-wind", "1.5"},
+			args: []string{"gen", "mesh", "warbanner", "-o", out, "-wind", "1.5"},
 			want: "-wind",
 		},
 		{
 			name: "extra positional arg",
-			args: []string{"meshwarbanner", "-o", out, "extra"},
+			args: []string{"gen", "mesh", "warbanner", "-o", out, "extra"},
 			want: "positional",
 		},
 	}

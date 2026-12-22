@@ -16,7 +16,7 @@ func TestTexGridCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texgrid",
+		"gen", "tex", "grid",
 		"-width", "128",
 		"-height", "96",
 		"-mode", "reticle",
@@ -38,7 +38,7 @@ func TestTexGridCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texgrid" || doc.Mode != "reticle" ||
+	if !doc.OK || doc.Command != "gen" || doc.Mode != "reticle" ||
 		doc.Width != 128 || doc.Height != 96 || doc.Cells != 6 || doc.Subdivisions != 3 || !doc.Transparent {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -59,7 +59,7 @@ func TestTexGridCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texgrid",
+		"gen", "tex", "grid",
 		"-width", "96",
 		"-height", "96",
 		"-mode", "blueprint",
@@ -83,21 +83,21 @@ func TestTexGridCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	usageCases := [][]string{
-		{"texgrid"},
-		{"texgrid", "extra-arg", "-o", outPath},
-		{"texgrid", "-mode", "unknown", "-o", outPath},
-		{"texgrid", "-width", "8", "-o", outPath},
-		{"texgrid", "-width", "5000", "-o", outPath},
-		{"texgrid", "-height", "4", "-o", outPath},
-		{"texgrid", "-cells", "0", "-o", outPath},
-		{"texgrid", "-cells", "200", "-o", outPath},
-		{"texgrid", "-subdivisions", "0", "-o", outPath},
-		{"texgrid", "-subdivisions", "64", "-o", outPath},
-		{"texgrid", "-line-width", "0", "-o", outPath},
-		{"texgrid", "-line-width", "80", "-o", outPath},
-		{"texgrid", "-minor-width", "-1", "-o", outPath},
-		{"texgrid", "-glow", "-0.5", "-o", outPath},
-		{"texgrid", "-glow", "20", "-o", outPath},
+		{"gen", "tex", "grid"},
+		{"gen", "tex", "grid", "extra-arg", "-o", outPath},
+		{"gen", "tex", "grid", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "grid", "-width", "8", "-o", outPath},
+		{"gen", "tex", "grid", "-width", "5000", "-o", outPath},
+		{"gen", "tex", "grid", "-height", "4", "-o", outPath},
+		{"gen", "tex", "grid", "-cells", "0", "-o", outPath},
+		{"gen", "tex", "grid", "-cells", "200", "-o", outPath},
+		{"gen", "tex", "grid", "-subdivisions", "0", "-o", outPath},
+		{"gen", "tex", "grid", "-subdivisions", "64", "-o", outPath},
+		{"gen", "tex", "grid", "-line-width", "0", "-o", outPath},
+		{"gen", "tex", "grid", "-line-width", "80", "-o", outPath},
+		{"gen", "tex", "grid", "-minor-width", "-1", "-o", outPath},
+		{"gen", "tex", "grid", "-glow", "-0.5", "-o", outPath},
+		{"gen", "tex", "grid", "-glow", "20", "-o", outPath},
 	}
 
 	for _, args := range usageCases {
@@ -109,14 +109,14 @@ func TestTexGridCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails with ExitFailed and valid JSON failure envelope when -json is set.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texgrid", "-major", "#ZZZZZZ", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "tex", "grid", "-major", "#ZZZZZZ", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("invalid color exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 	var failDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {
 		t.Fatalf("unmarshal failure json: %v\n%s", err, stdout.String())
 	}
-	if failDoc.OK || failDoc.Command != "texgrid" || failDoc.Error == "" {
+	if failDoc.OK || failDoc.Command != "gen" || failDoc.Error == "" {
 		t.Fatalf("unexpected failure json: %+v", failDoc)
 	}
 }

@@ -153,7 +153,7 @@ func TestMeshPressCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshpress",
+		"gen", "mesh", "press",
 		"-preset", "hydraulic",
 		"-scale", "1.1",
 		"-stroke", "0.45",
@@ -170,7 +170,7 @@ func TestMeshPressCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshpress" || doc.Output != outHydraulic ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outHydraulic ||
 		doc.Preset != "hydraulic" || doc.Color != "yellow" || !doc.Workpiece ||
 		doc.Submeshes != 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -207,7 +207,7 @@ func TestMeshPressCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshpress",
+			"gen", "mesh", "press",
 			"-preset", tc.preset,
 			"-color", tc.color,
 			"-workpiece=false",
@@ -233,14 +233,14 @@ func TestMeshPressCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshpress"},
-		{"meshpress", "extra.glb", "-out", outPath},
-		{"meshpress", "-preset", "unknown", "-out", outPath},
-		{"meshpress", "-scale", "0", "-out", outPath},
-		{"meshpress", "-scale", "-1.5", "-out", outPath},
-		{"meshpress", "-stroke", "-0.1", "-out", outPath},
-		{"meshpress", "-stroke", "1.2", "-out", outPath},
-		{"meshpress", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "press"},
+		{"gen", "mesh", "press", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "press", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "press", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "press", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "press", "-stroke", "-0.1", "-out", outPath},
+		{"gen", "mesh", "press", "-stroke", "1.2", "-out", outPath},
+		{"gen", "mesh", "press", "-color", "purple", "-out", outPath},
 	}
 
 	for _, args := range cases {

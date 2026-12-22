@@ -19,7 +19,7 @@ func TestMeshVolcanoCLIOperations(t *testing.T) {
 	// JSON run for volcanic island preset.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshvolcano",
+		"gen", "mesh", "volcano",
 		"-preset", "island",
 		"-base-radius", "18",
 		"-height", "11",
@@ -44,7 +44,7 @@ func TestMeshVolcanoCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshvolcano" || doc.Output != outIsland ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outIsland ||
 		doc.Preset != "island" || doc.Rings != 20 || doc.Segments != 36 ||
 		doc.LavaFlows != 3 || doc.Submeshes != 4 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -70,7 +70,7 @@ func TestMeshVolcanoCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshvolcano",
+		"gen", "mesh", "volcano",
 		"-preset", "active",
 		"-lava-flows", "5",
 		"-o", outActive,
@@ -87,17 +87,17 @@ func TestMeshVolcanoCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshvolcano"},
-		{"meshvolcano", "extra.glb", "-o", outPath},
-		{"meshvolcano", "-preset", "unknown", "-o", outPath},
-		{"meshvolcano", "-base-radius", "0", "-o", outPath},
-		{"meshvolcano", "-height", "-1", "-o", outPath},
-		{"meshvolcano", "-base-radius", "10", "-crater-radius", "10", "-o", outPath},
-		{"meshvolcano", "-height", "10", "-crater-depth", "10", "-o", outPath},
-		{"meshvolcano", "-lava-flows", "17", "-o", outPath},
-		{"meshvolcano", "-rings", "5", "-o", outPath},
-		{"meshvolcano", "-segments", "11", "-o", outPath},
-		{"meshvolcano", "-roughness-amp", "-0.5", "-o", outPath},
+		{"gen", "mesh", "volcano"},
+		{"gen", "mesh", "volcano", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "volcano", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "volcano", "-base-radius", "0", "-o", outPath},
+		{"gen", "mesh", "volcano", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "volcano", "-base-radius", "10", "-crater-radius", "10", "-o", outPath},
+		{"gen", "mesh", "volcano", "-height", "10", "-crater-depth", "10", "-o", outPath},
+		{"gen", "mesh", "volcano", "-lava-flows", "17", "-o", outPath},
+		{"gen", "mesh", "volcano", "-rings", "5", "-o", outPath},
+		{"gen", "mesh", "volcano", "-segments", "11", "-o", outPath},
+		{"gen", "mesh", "volcano", "-roughness-amp", "-0.5", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -109,7 +109,7 @@ func TestMeshVolcanoCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshvolcano", "-lava-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "volcano", "-lava-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad lava-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

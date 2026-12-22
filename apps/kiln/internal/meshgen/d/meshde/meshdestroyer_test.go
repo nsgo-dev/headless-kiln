@@ -29,7 +29,7 @@ func TestMeshDestroyerAllStylesJSON(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshdestroyer",
+				"gen", "mesh", "destroyer",
 				"-o", outPath,
 				"-style", tc.name,
 				"-width", "16",
@@ -48,7 +48,7 @@ func TestMeshDestroyerAllStylesJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshdestroyer" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != tc.name || doc.Width != 16 || doc.Depth != 90 || doc.Height != 22 ||
@@ -151,7 +151,7 @@ func TestMeshDestroyerFlagsAndDeterminism(t *testing.T) {
 	for _, p := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshdestroyer", "-o", p, "-style", "corvette", "-width", "12", "-depth", "70", "-height", "18", "-turret", "45", "-lit=true", "-seed", "99",
+			"gen", "mesh", "destroyer", "-o", p, "-style", "corvette", "-width", "12", "-depth", "70", "-height", "18", "-turret", "45", "-lit=true", "-seed", "99",
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("Run exit %d, stderr=%s", code, stderr.String())
 		}
@@ -229,17 +229,17 @@ func TestMeshDestroyerUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshdestroyer"},
-		{"meshdestroyer", "extra.glb", "-o", outPath},
-		{"meshdestroyer", "-style", "battleship", "-o", outPath},
-		{"meshdestroyer", "-width", "2", "-o", outPath},
-		{"meshdestroyer", "-width", "50", "-o", outPath},
-		{"meshdestroyer", "-depth", "10", "-o", outPath},
-		{"meshdestroyer", "-depth", "300", "-o", outPath},
-		{"meshdestroyer", "-height", "2", "-o", outPath},
-		{"meshdestroyer", "-height", "80", "-o", outPath},
-		{"meshdestroyer", "-turret", "-75", "-o", outPath},
-		{"meshdestroyer", "-turret", "75", "-o", outPath},
+		{"gen", "mesh", "destroyer"},
+		{"gen", "mesh", "destroyer", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "destroyer", "-style", "battleship", "-o", outPath},
+		{"gen", "mesh", "destroyer", "-width", "2", "-o", outPath},
+		{"gen", "mesh", "destroyer", "-width", "50", "-o", outPath},
+		{"gen", "mesh", "destroyer", "-depth", "10", "-o", outPath},
+		{"gen", "mesh", "destroyer", "-depth", "300", "-o", outPath},
+		{"gen", "mesh", "destroyer", "-height", "2", "-o", outPath},
+		{"gen", "mesh", "destroyer", "-height", "80", "-o", outPath},
+		{"gen", "mesh", "destroyer", "-turret", "-75", "-o", outPath},
+		{"gen", "mesh", "destroyer", "-turret", "75", "-o", outPath},
 	}
 
 	for _, args := range cases {

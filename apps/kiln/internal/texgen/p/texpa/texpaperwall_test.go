@@ -21,7 +21,7 @@ func TestTexPaperWallAllStylesAndFiveMaps(t *testing.T) {
 			outDir := filepath.Join(dir, style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texpaperwall",
+				"gen", "tex", "paperwall",
 				"-out", outDir,
 				"-style", style,
 				"-size", "64",
@@ -38,7 +38,7 @@ func TestTexPaperWallAllStylesAndFiveMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("style %s: unmarshal json: %v\nraw=%s", style, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texpaperwall" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("style %s: unexpected envelope: %+v", style, doc)
 			}
 			if doc.Style != style || doc.Size != 64 || doc.Repeat != 3 || doc.Wear != 0.4 || doc.Seed != 101 || doc.OutDir != outDir {
@@ -113,7 +113,7 @@ func TestTexPaperWallTextOutput(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "text_out")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texpaperwall",
+		"gen", "tex", "paperwall",
 		"-out", outDir,
 		"-style", "washi",
 		"-size", "32",
@@ -240,17 +240,17 @@ func TestTexPaperWallCLIValidation(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "out")
 
 	cases := [][]string{
-		{"texpaperwall"},
-		{"texpaperwall", "extra-arg", "-out", outDir},
-		{"texpaperwall", "-out", outDir, "-style", "unknown"},
-		{"texpaperwall", "-out", outDir, "-size", "8"},
-		{"texpaperwall", "-out", outDir, "-size", "8192"},
-		{"texpaperwall", "-out", outDir, "-repeat", "0"},
-		{"texpaperwall", "-out", outDir, "-repeat", "64"},
-		{"texpaperwall", "-out", outDir, "-wear", "-0.1"},
-		{"texpaperwall", "-out", outDir, "-wear", "1.5"},
-		{"texpaperwall", "-out", outDir, "-tint", "not-a-color"},
-		{"texpaperwall", "-out", outDir, "-tint", "#12345"},
+		{"gen", "tex", "paperwall"},
+		{"gen", "tex", "paperwall", "extra-arg", "-out", outDir},
+		{"gen", "tex", "paperwall", "-out", outDir, "-style", "unknown"},
+		{"gen", "tex", "paperwall", "-out", outDir, "-size", "8"},
+		{"gen", "tex", "paperwall", "-out", outDir, "-size", "8192"},
+		{"gen", "tex", "paperwall", "-out", outDir, "-repeat", "0"},
+		{"gen", "tex", "paperwall", "-out", outDir, "-repeat", "64"},
+		{"gen", "tex", "paperwall", "-out", outDir, "-wear", "-0.1"},
+		{"gen", "tex", "paperwall", "-out", outDir, "-wear", "1.5"},
+		{"gen", "tex", "paperwall", "-out", outDir, "-tint", "not-a-color"},
+		{"gen", "tex", "paperwall", "-out", outDir, "-tint", "#12345"},
 	}
 
 	for _, args := range cases {
@@ -262,7 +262,7 @@ func TestTexPaperWallCLIValidation(t *testing.T) {
 
 	// Verify -h works as help and exits 0.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texpaperwall", "-h"}, strings.NewReader(""), &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "tex", "paperwall", "-h"}, strings.NewReader(""), &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texpaperwall -h exit=%d want ExitOK; stderr=%s", code, stderr.String())
 	}
 }

@@ -24,7 +24,7 @@ func TestTexBirchAllStylesAndPBRMaps(t *testing.T) {
 
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texbirch",
+				"gen", "tex", "birch",
 				"-out", outPrefix,
 				"-style", style,
 				"-size", "64",
@@ -61,7 +61,7 @@ func TestTexBirchAllStylesAndPBRMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("style=%s: unmarshal JSON: %v\nraw: %s", style, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texbirch" || doc.Style != style || doc.Size != 64 || doc.Repeat != 2 || doc.Tint != "natural" || doc.Seed != 101 {
+			if !doc.OK || doc.Command != "gen" || doc.Style != style || doc.Size != 64 || doc.Repeat != 2 || doc.Tint != "natural" || doc.Seed != 101 {
 				t.Fatalf("style=%s: unexpected JSON report: %+v", style, doc)
 			}
 			if doc.MeanLuminance < 0.25 || doc.MeanLuminance > 0.92 {
@@ -140,7 +140,7 @@ func TestTexBirchDeterminismAndSeedVariation(t *testing.T) {
 	run := func(out string, seed string) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"texbirch",
+			"gen", "tex", "birch",
 			"-out", out,
 			"-style", "paper",
 			"-size", "64",
@@ -300,7 +300,7 @@ func TestTexBirchOutputPathModesAndTextOutput(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texbirch",
+		"gen", "tex", "birch",
 		"-out", dir,
 		"-style", "silver",
 		"-size", "32",
@@ -329,16 +329,16 @@ func TestTexBirchCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"texbirch", "-json"}, ExitUsage},
-		{"positional-arg", []string{"texbirch", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"texbirch", "-out", out, "-style", "pine", "-json"}, ExitUsage},
-		{"bad-tint", []string{"texbirch", "-out", out, "-tint", "neon", "-json"}, ExitUsage},
-		{"size-too-small", []string{"texbirch", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"size-too-large", []string{"texbirch", "-out", out, "-size", "4096", "-json"}, ExitUsage},
-		{"repeat-too-small", []string{"texbirch", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"repeat-too-large", []string{"texbirch", "-out", out, "-repeat", "16", "-json"}, ExitUsage},
-		{"wear-negative", []string{"texbirch", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"wear-over-one", []string{"texbirch", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "birch", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "birch", "-out", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "birch", "-out", out, "-style", "pine", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "birch", "-out", out, "-tint", "neon", "-json"}, ExitUsage},
+		{"size-too-small", []string{"gen", "tex", "birch", "-out", out, "-size", "8", "-json"}, ExitUsage},
+		{"size-too-large", []string{"gen", "tex", "birch", "-out", out, "-size", "4096", "-json"}, ExitUsage},
+		{"repeat-too-small", []string{"gen", "tex", "birch", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"repeat-too-large", []string{"gen", "tex", "birch", "-out", out, "-repeat", "16", "-json"}, ExitUsage},
+		{"wear-negative", []string{"gen", "tex", "birch", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"wear-over-one", []string{"gen", "tex", "birch", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -356,7 +356,7 @@ func TestTexBirchCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texbirch" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

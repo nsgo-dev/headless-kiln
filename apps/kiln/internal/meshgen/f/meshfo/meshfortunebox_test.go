@@ -164,7 +164,7 @@ func TestMeshFortuneBoxCLIOperations(t *testing.T) {
 	// JSON output run.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshfortunebox",
+		"gen", "mesh", "fortunebox",
 		"-style", "automaton",
 		"-width", "1.1",
 		"-depth", "0.9",
@@ -181,7 +181,7 @@ func TestMeshFortuneBoxCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshfortunebox" || doc.Output != outAutomaton ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outAutomaton ||
 		doc.Style != "automaton" || !doc.Lit || doc.Submeshes != 9 ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -207,7 +207,7 @@ func TestMeshFortuneBoxCLIOperations(t *testing.T) {
 	outOmikuji := filepath.Join(dir, "omikuji.glb")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"meshfortunebox", "-style", "omikuji", "-lit=false", "-o", outOmikuji}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "fortunebox", "-style", "omikuji", "-lit=false", "-o", outOmikuji}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("meshfortunebox omikuji exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "style=omikuji") {
@@ -216,12 +216,12 @@ func TestMeshFortuneBoxCLIOperations(t *testing.T) {
 
 	// Usage validation errors.
 	badCases := [][]string{
-		{"meshfortunebox"},
-		{"meshfortunebox", "-o", outAutomaton, "extra"},
-		{"meshfortunebox", "-o", outAutomaton, "-style", "unknown"},
-		{"meshfortunebox", "-o", outAutomaton, "-width", "-1"},
-		{"meshfortunebox", "-o", outAutomaton, "-depth", "-0.5"},
-		{"meshfortunebox", "-o", outAutomaton, "-height", "-2"},
+		{"gen", "mesh", "fortunebox"},
+		{"gen", "mesh", "fortunebox", "-o", outAutomaton, "extra"},
+		{"gen", "mesh", "fortunebox", "-o", outAutomaton, "-style", "unknown"},
+		{"gen", "mesh", "fortunebox", "-o", outAutomaton, "-width", "-1"},
+		{"gen", "mesh", "fortunebox", "-o", outAutomaton, "-depth", "-0.5"},
+		{"gen", "mesh", "fortunebox", "-o", outAutomaton, "-height", "-2"},
 	}
 	for _, args := range badCases {
 		stdout.Reset()

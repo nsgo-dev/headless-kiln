@@ -17,7 +17,7 @@ func TestMeshBlimpCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshblimp",
+		"gen", "mesh", "blimp",
 		"-preset", "stadium",
 		"-length", "26.0",
 		"-radius", "4.5",
@@ -41,7 +41,7 @@ func TestMeshBlimpCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshblimp" || doc.Output != outStadium ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outStadium ||
 		doc.Preset != "stadium" || doc.Segments != 24 || !doc.LEDSign || !doc.HasEmissive ||
 		doc.Submeshes != 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -64,7 +64,7 @@ func TestMeshBlimpCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshblimp",
+		"gen", "mesh", "blimp",
 		"-preset", "survey",
 		"-led-sign=false",
 		"-o", outSurvey,
@@ -81,15 +81,15 @@ func TestMeshBlimpCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshblimp"},
-		{"meshblimp", "extra.glb", "-o", outPath},
-		{"meshblimp", "-preset", "unknown", "-o", outPath},
-		{"meshblimp", "-length", "0", "-o", outPath},
-		{"meshblimp", "-length", "-5", "-o", outPath},
-		{"meshblimp", "-radius", "0", "-o", outPath},
-		{"meshblimp", "-fin-span", "-1", "-o", outPath},
-		{"meshblimp", "-segments", "7", "-o", outPath},
-		{"meshblimp", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "blimp"},
+		{"gen", "mesh", "blimp", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "blimp", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "blimp", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "blimp", "-length", "-5", "-o", outPath},
+		{"gen", "mesh", "blimp", "-radius", "0", "-o", outPath},
+		{"gen", "mesh", "blimp", "-fin-span", "-1", "-o", outPath},
+		{"gen", "mesh", "blimp", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "blimp", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -101,7 +101,7 @@ func TestMeshBlimpCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshblimp", "-hull-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "blimp", "-hull-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad hull-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

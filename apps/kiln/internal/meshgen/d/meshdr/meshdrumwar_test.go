@@ -190,7 +190,7 @@ func TestMeshDrumWarCLIOperations(t *testing.T) {
 	// JSON output run.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshdrumwar",
+		"gen", "mesh", "drumwar",
 		"-style", "odaiko",
 		"-width", "1.5",
 		"-depth", "1.3",
@@ -207,7 +207,7 @@ func TestMeshDrumWarCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshdrumwar" || doc.Output != outOdaiko ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outOdaiko ||
 		doc.Style != "odaiko" || !doc.Sticks ||
 		doc.Submeshes != int(mdrmwSlotCount) || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -233,7 +233,7 @@ func TestMeshDrumWarCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshdrumwar",
+		"gen", "mesh", "drumwar",
 		"-style", "tribal",
 		"-sticks=false",
 		"-o", outTribal,
@@ -252,12 +252,12 @@ func TestMeshDrumWarCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshdrumwar"},
-		{"meshdrumwar", "extra.glb", "-o", outPath},
-		{"meshdrumwar", "-style", "unknown", "-o", outPath},
-		{"meshdrumwar", "-width", "0", "-o", outPath},
-		{"meshdrumwar", "-depth", "-1", "-o", outPath},
-		{"meshdrumwar", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "drumwar"},
+		{"gen", "mesh", "drumwar", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "drumwar", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "drumwar", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "drumwar", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "drumwar", "-height", "0", "-o", outPath},
 	}
 
 	for _, args := range cases {

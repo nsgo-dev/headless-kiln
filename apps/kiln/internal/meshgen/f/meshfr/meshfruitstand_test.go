@@ -21,7 +21,7 @@ func TestMeshFruitStandAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshfruitstand",
+				"gen", "mesh", "fruitstand",
 				"-style", style,
 				"-seed", "42",
 				"-json",
@@ -35,7 +35,7 @@ func TestMeshFruitStandAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", style, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshfruitstand" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != style || !doc.Canopy || !doc.Produce || !doc.Props || !doc.Lit || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", style, doc)
 			}
@@ -167,7 +167,7 @@ func TestMeshFruitStandFlagsAndDimensions(t *testing.T) {
 	outPath := filepath.Join(dir, "custom.glb")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshfruitstand",
+		"gen", "mesh", "fruitstand",
 		"-style", "bazaar",
 		"-width", "3.4",
 		"-depth", "1.6",
@@ -231,12 +231,12 @@ func TestMeshFruitStandUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"meshfruitstand"}},
-		{"bad_style", []string{"meshfruitstand", "-style", "unknown", "-o", outPath}},
-		{"bad_width", []string{"meshfruitstand", "-width", "-1", "-o", outPath}},
-		{"bad_depth", []string{"meshfruitstand", "-depth", "99", "-o", outPath}},
-		{"bad_height", []string{"meshfruitstand", "-height", "0.2", "-o", outPath}},
-		{"extra_positional", []string{"meshfruitstand", "-o", outPath, "extra"}},
+		{"missing_out", []string{"gen", "mesh", "fruitstand"}},
+		{"bad_style", []string{"gen", "mesh", "fruitstand", "-style", "unknown", "-o", outPath}},
+		{"bad_width", []string{"gen", "mesh", "fruitstand", "-width", "-1", "-o", outPath}},
+		{"bad_depth", []string{"gen", "mesh", "fruitstand", "-depth", "99", "-o", outPath}},
+		{"bad_height", []string{"gen", "mesh", "fruitstand", "-height", "0.2", "-o", outPath}},
+		{"extra_positional", []string{"gen", "mesh", "fruitstand", "-o", outPath, "extra"}},
 	}
 
 	for _, tc := range cases {

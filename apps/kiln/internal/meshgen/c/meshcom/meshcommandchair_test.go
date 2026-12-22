@@ -172,7 +172,7 @@ func TestMeshCommandChairCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshcommandchair",
+		"gen", "mesh", "commandchair",
 		"-style", "admiral",
 		"-swivel", "15",
 		"-seed", "7",
@@ -186,7 +186,7 @@ func TestMeshCommandChairCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshcommandchair" || doc.Output != outAdmiral ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outAdmiral ||
 		doc.Style != "admiral" || doc.Swivel != 15 || !doc.Console || !doc.Glow || !doc.HasEmissive ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 7 {
 		t.Fatalf("unexpected json doc: %+v", doc)
@@ -209,7 +209,7 @@ func TestMeshCommandChairCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshcommandchair",
+		"gen", "mesh", "commandchair",
 		"-style", "tactical",
 		"-o", outTac,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -225,15 +225,15 @@ func TestMeshCommandChairCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcommandchair"},
-		{"meshcommandchair", "extra.glb", "-o", outPath},
-		{"meshcommandchair", "-style", "unknown", "-o", outPath},
-		{"meshcommandchair", "-width", "0.1", "-o", outPath},
-		{"meshcommandchair", "-width", "5.0", "-o", outPath},
-		{"meshcommandchair", "-depth", "-1", "-o", outPath},
-		{"meshcommandchair", "-height", "0.2", "-o", outPath},
-		{"meshcommandchair", "-swivel", "200", "-o", outPath},
-		{"meshcommandchair", "-swivel", "-200", "-o", outPath},
+		{"gen", "mesh", "commandchair"},
+		{"gen", "mesh", "commandchair", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "commandchair", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "commandchair", "-width", "0.1", "-o", outPath},
+		{"gen", "mesh", "commandchair", "-width", "5.0", "-o", outPath},
+		{"gen", "mesh", "commandchair", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "commandchair", "-height", "0.2", "-o", outPath},
+		{"gen", "mesh", "commandchair", "-swivel", "200", "-o", outPath},
+		{"gen", "mesh", "commandchair", "-swivel", "-200", "-o", outPath},
 	}
 
 	for _, args := range cases {

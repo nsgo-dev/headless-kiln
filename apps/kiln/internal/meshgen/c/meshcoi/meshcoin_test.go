@@ -18,7 +18,7 @@ func TestMeshCoinCLIOperations(t *testing.T) {
 	// JSON credchip run with glow and custom colors.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshcoin",
+		"gen", "mesh", "coin",
 		"-style", "credchip",
 		"-radius", "0.10",
 		"-glow",
@@ -35,7 +35,7 @@ func TestMeshCoinCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshcoin" || doc.Output != outCred ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCred ||
 		doc.Style != "credchip" || !doc.Glow || doc.Seed != 7 ||
 		doc.Submeshes != 3 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -58,7 +58,7 @@ func TestMeshCoinCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshcoin",
+		"gen", "mesh", "coin",
 		"-style", "pile",
 		"-count", "16",
 		"-seed", "99",
@@ -91,12 +91,12 @@ func TestMeshCoinCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcoin"},
-		{"meshcoin", "extra.glb", "-o", outPath},
-		{"meshcoin", "-style", "ingot", "-o", outPath},
-		{"meshcoin", "-radius", "-0.05", "-o", outPath},
-		{"meshcoin", "-count", "0", "-o", outPath},
-		{"meshcoin", "-count", "41", "-o", outPath},
+		{"gen", "mesh", "coin"},
+		{"gen", "mesh", "coin", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "coin", "-style", "ingot", "-o", outPath},
+		{"gen", "mesh", "coin", "-radius", "-0.05", "-o", outPath},
+		{"gen", "mesh", "coin", "-count", "0", "-o", outPath},
+		{"gen", "mesh", "coin", "-count", "41", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -108,12 +108,12 @@ func TestMeshCoinCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex colors fail in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshcoin", "-metal-color", "gold", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "coin", "-metal-color", "gold", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad metal-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"meshcoin", "-accent-color", "#1234", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "coin", "-accent-color", "#1234", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad accent-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

@@ -19,7 +19,7 @@ func TestMeshTankCLIOperations(t *testing.T) {
 	// JSON run for modern MBT with rotated turret and elevated barrel.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshtank",
+		"gen", "mesh", "tank",
 		"-preset", "mbt",
 		"-length", "7.0",
 		"-width", "3.7",
@@ -44,7 +44,7 @@ func TestMeshTankCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshtank" || doc.Output != outMBT ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outMBT ||
 		doc.Preset != "mbt" || doc.WheelCount != 7 || doc.Segments != 16 ||
 		doc.Submeshes != 4 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -70,7 +70,7 @@ func TestMeshTankCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshtank",
+		"gen", "mesh", "tank",
 		"-preset", "hover",
 		"-turret-yaw", "-15",
 		"-o", outHover,
@@ -87,19 +87,19 @@ func TestMeshTankCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshtank"},
-		{"meshtank", "extra.glb", "-o", outPath},
-		{"meshtank", "-preset", "unknown", "-o", outPath},
-		{"meshtank", "-length", "0", "-o", outPath},
-		{"meshtank", "-width", "-2", "-o", outPath},
-		{"meshtank", "-height", "0", "-o", outPath},
-		{"meshtank", "-barrel-length", "-1", "-o", outPath},
-		{"meshtank", "-barrel-pitch", "60", "-o", outPath},
-		{"meshtank", "-barrel-pitch", "-20", "-o", outPath},
-		{"meshtank", "-wheel-count", "2", "-o", outPath},
-		{"meshtank", "-wheel-count", "11", "-o", outPath},
-		{"meshtank", "-segments", "7", "-o", outPath},
-		{"meshtank", "-segments", "49", "-o", outPath},
+		{"gen", "mesh", "tank"},
+		{"gen", "mesh", "tank", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "tank", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "tank", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "tank", "-width", "-2", "-o", outPath},
+		{"gen", "mesh", "tank", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "tank", "-barrel-length", "-1", "-o", outPath},
+		{"gen", "mesh", "tank", "-barrel-pitch", "60", "-o", outPath},
+		{"gen", "mesh", "tank", "-barrel-pitch", "-20", "-o", outPath},
+		{"gen", "mesh", "tank", "-wheel-count", "2", "-o", outPath},
+		{"gen", "mesh", "tank", "-wheel-count", "11", "-o", outPath},
+		{"gen", "mesh", "tank", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "tank", "-segments", "49", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -111,7 +111,7 @@ func TestMeshTankCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshtank", "-armor-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "tank", "-armor-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad armor-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

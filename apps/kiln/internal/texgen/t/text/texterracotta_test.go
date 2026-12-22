@@ -20,7 +20,7 @@ func TestTexTerracottaCLIJSONAndAllStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "tc_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texterracotta",
+				"gen", "tex", "terracotta",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -58,7 +58,7 @@ func TestTexTerracottaCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texterracotta" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Size != 64 || doc.Repeat != 3 || doc.Style != style || doc.Tint != "terracotta" || doc.Seed != 101 {
@@ -261,7 +261,7 @@ func TestTexTerracottaOutputPathModesAndTextOutput(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texterracotta",
+		"gen", "tex", "terracotta",
 		"-out", outDir,
 		"-style", "octagon",
 		"-size", "32",
@@ -286,7 +286,7 @@ func TestTexTerracottaOutputPathModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texterracotta",
+		"gen", "tex", "terracotta",
 		"-out", pngPath,
 		"-size", "32",
 		"-repeat", "2",
@@ -310,17 +310,17 @@ func TestTexTerracottaCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"texterracotta", "-json"}, ExitUsage},
-		{"positional-arg", []string{"texterracotta", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"texterracotta", "-out", out, "-style", "marble", "-json"}, ExitUsage},
-		{"bad-tint", []string{"texterracotta", "-out", out, "-tint", "notacolor", "-json"}, ExitUsage},
-		{"bad-hex-tint", []string{"texterracotta", "-out", out, "-tint", "#12345", "-json"}, ExitUsage},
-		{"small-size", []string{"texterracotta", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"texterracotta", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"zero-repeat", []string{"texterracotta", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"texterracotta", "-out", out, "-repeat", "64", "-json"}, ExitUsage},
-		{"negative-wear", []string{"texterracotta", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"texterracotta", "-out", out, "-wear", "1.2", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "terracotta", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "terracotta", "-out", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "terracotta", "-out", out, "-style", "marble", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "terracotta", "-out", out, "-tint", "notacolor", "-json"}, ExitUsage},
+		{"bad-hex-tint", []string{"gen", "tex", "terracotta", "-out", out, "-tint", "#12345", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "terracotta", "-out", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "terracotta", "-out", out, "-size", "8192", "-json"}, ExitUsage},
+		{"zero-repeat", []string{"gen", "tex", "terracotta", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "terracotta", "-out", out, "-repeat", "64", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "terracotta", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "terracotta", "-out", out, "-wear", "1.2", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -338,7 +338,7 @@ func TestTexTerracottaCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texterracotta" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

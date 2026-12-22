@@ -208,7 +208,7 @@ func TestMeshHandTruckCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshhandtruck",
+		"gen", "mesh", "handtruck",
 		"-style", "classic",
 		"-material", "safety-yellow",
 		"-width", "0.55",
@@ -227,7 +227,7 @@ func TestMeshHandTruckCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshhandtruck" || doc.Output != outClassic ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outClassic ||
 		doc.Style != "classic" || doc.Material != "safety-yellow" || doc.Cargo != 2 ||
 		doc.Submeshes < 10 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -253,7 +253,7 @@ func TestMeshHandTruckCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshhandtruck",
+		"gen", "mesh", "handtruck",
 		"-style", "convertible",
 		"-out", outConv,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -271,20 +271,20 @@ func TestMeshHandTruckCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshhandtruck"},
-		{"meshhandtruck", "extra.glb", "-out", outPath},
-		{"meshhandtruck", "-style", "unknown", "-out", outPath},
-		{"meshhandtruck", "-material", "wood", "-out", outPath},
-		{"meshhandtruck", "-width", "0.1", "-out", outPath},
-		{"meshhandtruck", "-width", "2.0", "-out", outPath},
-		{"meshhandtruck", "-depth", "0.1", "-out", outPath},
-		{"meshhandtruck", "-depth", "2.0", "-out", outPath},
-		{"meshhandtruck", "-height", "0.4", "-out", outPath},
-		{"meshhandtruck", "-height", "3.0", "-out", outPath},
-		{"meshhandtruck", "-tilt", "-5", "-out", outPath},
-		{"meshhandtruck", "-tilt", "60", "-out", outPath},
-		{"meshhandtruck", "-cargo", "-1", "-out", outPath},
-		{"meshhandtruck", "-cargo", "6", "-out", outPath},
+		{"gen", "mesh", "handtruck"},
+		{"gen", "mesh", "handtruck", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "handtruck", "-style", "unknown", "-out", outPath},
+		{"gen", "mesh", "handtruck", "-material", "wood", "-out", outPath},
+		{"gen", "mesh", "handtruck", "-width", "0.1", "-out", outPath},
+		{"gen", "mesh", "handtruck", "-width", "2.0", "-out", outPath},
+		{"gen", "mesh", "handtruck", "-depth", "0.1", "-out", outPath},
+		{"gen", "mesh", "handtruck", "-depth", "2.0", "-out", outPath},
+		{"gen", "mesh", "handtruck", "-height", "0.4", "-out", outPath},
+		{"gen", "mesh", "handtruck", "-height", "3.0", "-out", outPath},
+		{"gen", "mesh", "handtruck", "-tilt", "-5", "-out", outPath},
+		{"gen", "mesh", "handtruck", "-tilt", "60", "-out", outPath},
+		{"gen", "mesh", "handtruck", "-cargo", "-1", "-out", outPath},
+		{"gen", "mesh", "handtruck", "-cargo", "6", "-out", outPath},
 	}
 
 	for _, args := range cases {

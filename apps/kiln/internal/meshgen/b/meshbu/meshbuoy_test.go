@@ -32,7 +32,7 @@ func TestMeshBuoyPresetsAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshbuoy",
+				"gen", "mesh", "buoy",
 				"-preset", tc.name,
 				"-lit=true",
 				"-bell=true",
@@ -48,7 +48,7 @@ func TestMeshBuoyPresetsAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshbuoy" || doc.Output != outPath || doc.Preset != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Preset != tc.name {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.Submeshes < tc.minSubmeshes {
@@ -128,7 +128,7 @@ func TestMeshBuoyFlagsColorsAndDeterminism(t *testing.T) {
 		outPath := filepath.Join(dir, "channel_"+col+".glb")
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshbuoy",
+			"gen", "mesh", "buoy",
 			"-preset", "channel",
 			"-color", col,
 			"-out", outPath,
@@ -186,7 +186,7 @@ func TestMeshBuoyFlagsColorsAndDeterminism(t *testing.T) {
 		{outC, "456"},
 	} {
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{"meshbuoy", "-preset", "channel", "-seed", pair.seed, "-out", pair.path}, nil, &stdout, &stderr); code != ExitOK {
+		if code := Run([]string{"gen", "mesh", "buoy", "-preset", "channel", "-seed", pair.seed, "-out", pair.path}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("determinism run %s failed: %d %s", pair.path, code, stderr.String())
 		}
 	}
@@ -215,12 +215,12 @@ func TestMeshBuoyCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshbuoy"},
-		{"meshbuoy", "extra.glb", "-out", outPath},
-		{"meshbuoy", "-preset", "unknown", "-out", outPath},
-		{"meshbuoy", "-scale", "0", "-out", outPath},
-		{"meshbuoy", "-scale", "-2", "-out", outPath},
-		{"meshbuoy", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "buoy"},
+		{"gen", "mesh", "buoy", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "buoy", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "buoy", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "buoy", "-scale", "-2", "-out", outPath},
+		{"gen", "mesh", "buoy", "-color", "purple", "-out", outPath},
 	}
 
 	for _, args := range cases {

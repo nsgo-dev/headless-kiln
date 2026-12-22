@@ -181,7 +181,7 @@ func TestMeshCheckoutCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshcheckout",
+		"gen", "mesh", "checkout",
 		"-preset", "supermarket",
 		"-color", "blue",
 		"-scale", "1.1",
@@ -198,7 +198,7 @@ func TestMeshCheckoutCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshcheckout" || doc.Output != outSuper ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outSuper ||
 		doc.Preset != "supermarket" || doc.Color != "blue" || !doc.Items || !doc.Lit ||
 		doc.Seed != 7 || doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 6 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -224,7 +224,7 @@ func TestMeshCheckoutCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshcheckout",
+		"gen", "mesh", "checkout",
 		"-preset", "convenience",
 		"-color", "green",
 		"-items=false",
@@ -246,12 +246,12 @@ func TestMeshCheckoutCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcheckout"},
-		{"meshcheckout", "extra.glb", "-out", outPath},
-		{"meshcheckout", "-preset", "unknown", "-out", outPath},
-		{"meshcheckout", "-color", "purple", "-out", outPath},
-		{"meshcheckout", "-scale", "0", "-out", outPath},
-		{"meshcheckout", "-scale", "-1", "-out", outPath},
+		{"gen", "mesh", "checkout"},
+		{"gen", "mesh", "checkout", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "checkout", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "checkout", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "checkout", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "checkout", "-scale", "-1", "-out", outPath},
 	}
 
 	for _, args := range cases {

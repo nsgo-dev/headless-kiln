@@ -21,7 +21,7 @@ func TestMeshWellheadAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshwellhead",
+				"gen", "mesh", "wellhead",
 				"-style", style,
 				"-width", "2.8",
 				"-depth", "2.6",
@@ -37,7 +37,7 @@ func TestMeshWellheadAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshwellhead" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != style || !doc.Cage ||
 				doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 5 {
 				t.Fatalf("unexpected doc for %s: %+v", style, doc)
@@ -134,7 +134,7 @@ func TestMeshWellheadCageToggleAndPlainOutput(t *testing.T) {
 	outPath := filepath.Join(dir, "oil-plain.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshwellhead",
+		"gen", "mesh", "wellhead",
 		"-style", "oil",
 		"-cage=false",
 		"-o", outPath,
@@ -155,7 +155,7 @@ func TestMeshWellheadDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshwellhead", "-style", "geothermal", "-seed", "42", "-o", out,
+			"gen", "mesh", "wellhead", "-style", "geothermal", "-seed", "42", "-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run %s failed: %s", out, stderr.String())
 		}
@@ -179,12 +179,12 @@ func TestMeshWellheadUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshwellhead"},
-		{"meshwellhead", "extra.glb", "-o", outPath},
-		{"meshwellhead", "-style", "unknown", "-o", outPath},
-		{"meshwellhead", "-width", "0", "-o", outPath},
-		{"meshwellhead", "-depth", "-1", "-o", outPath},
-		{"meshwellhead", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "wellhead"},
+		{"gen", "mesh", "wellhead", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "wellhead", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "wellhead", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "wellhead", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "wellhead", "-height", "0", "-o", outPath},
 	}
 
 	for _, args := range cases {

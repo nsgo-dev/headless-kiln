@@ -33,7 +33,7 @@ func TestMeshKotatsuPresetsAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshkotatsu",
+				"gen", "mesh", "kotatsu",
 				"-preset", tc.name,
 				"-json",
 				"-out", outPath,
@@ -46,7 +46,7 @@ func TestMeshKotatsuPresetsAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshkotatsu" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected result header: %+v", doc)
 			}
 			if doc.Preset != tc.name || doc.Color != tc.defaultColor {
@@ -126,7 +126,7 @@ func TestMeshKotatsuFlagsAndColors(t *testing.T) {
 		outPath := filepath.Join(dir, "color_"+col+".glb")
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshkotatsu",
+			"gen", "mesh", "kotatsu",
 			"-preset", "classic",
 			"-color", col,
 			"-json",
@@ -206,8 +206,8 @@ func TestMeshKotatsuDeterminismAndPlainOutput(t *testing.T) {
 	outA := filepath.Join(dir, "a.glb")
 	outB := filepath.Join(dir, "b.glb")
 
-	argsA := []string{"meshkotatsu", "-preset", "ryokan", "-cushions", "3", "-color", "crimson", "-seed", "42", "-out", outA}
-	argsB := []string{"meshkotatsu", "-preset", "ryokan", "-cushions", "3", "-color", "crimson", "-seed", "42", "-out", outB}
+	argsA := []string{"gen", "mesh", "kotatsu", "-preset", "ryokan", "-cushions", "3", "-color", "crimson", "-seed", "42", "-out", outA}
+	argsB := []string{"gen", "mesh", "kotatsu", "-preset", "ryokan", "-cushions", "3", "-color", "crimson", "-seed", "42", "-out", outB}
 
 	var stdoutA, stderrA, stdoutB, stderrB bytes.Buffer
 	if code := Run(argsA, nil, &stdoutA, &stderrA); code != ExitOK {
@@ -239,14 +239,14 @@ func TestMeshKotatsuCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshkotatsu"},
-		{"meshkotatsu", "extra.glb", "-out", outPath},
-		{"meshkotatsu", "-preset", "unknown", "-out", outPath},
-		{"meshkotatsu", "-scale", "0", "-out", outPath},
-		{"meshkotatsu", "-scale", "-1.5", "-out", outPath},
-		{"meshkotatsu", "-cushions", "-1", "-out", outPath},
-		{"meshkotatsu", "-cushions", "5", "-out", outPath},
-		{"meshkotatsu", "-color", "neon", "-out", outPath},
+		{"gen", "mesh", "kotatsu"},
+		{"gen", "mesh", "kotatsu", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "kotatsu", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "kotatsu", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "kotatsu", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "kotatsu", "-cushions", "-1", "-out", outPath},
+		{"gen", "mesh", "kotatsu", "-cushions", "5", "-out", outPath},
+		{"gen", "mesh", "kotatsu", "-color", "neon", "-out", outPath},
 	}
 
 	for _, args := range cases {

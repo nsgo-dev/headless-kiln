@@ -19,7 +19,7 @@ func TestMeshMainframeCLIOperations(t *testing.T) {
 	// JSON run for IBM System/360 mainframe bank.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshmainframe",
+		"gen", "mesh", "mainframe",
 		"-preset", "ibm360",
 		"-width", "3.0",
 		"-depth", "1.1",
@@ -45,7 +45,7 @@ func TestMeshMainframeCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshmainframe" || doc.Output != outIBM ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outIBM ||
 		doc.Preset != "ibm360" || doc.Bays != 3 || doc.Reels != 2 || doc.Lights != 16 ||
 		doc.Submeshes != 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -71,7 +71,7 @@ func TestMeshMainframeCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshmainframe",
+		"gen", "mesh", "mainframe",
 		"-preset", "pdp",
 		"-bays", "2",
 		"-o", outPDP,
@@ -88,20 +88,20 @@ func TestMeshMainframeCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshmainframe"},
-		{"meshmainframe", "extra.glb", "-o", outPath},
-		{"meshmainframe", "-preset", "unknown", "-o", outPath},
-		{"meshmainframe", "-width", "0", "-o", outPath},
-		{"meshmainframe", "-depth", "-1", "-o", outPath},
-		{"meshmainframe", "-height", "0", "-o", outPath},
-		{"meshmainframe", "-bays", "0", "-o", outPath},
-		{"meshmainframe", "-bays", "9", "-o", outPath},
-		{"meshmainframe", "-reels", "-1", "-o", outPath},
-		{"meshmainframe", "-reels", "9", "-o", outPath},
-		{"meshmainframe", "-lights", "-1", "-o", outPath},
-		{"meshmainframe", "-lights", "65", "-o", outPath},
-		{"meshmainframe", "-segments", "7", "-o", outPath},
-		{"meshmainframe", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "mainframe"},
+		{"gen", "mesh", "mainframe", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "mainframe", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "mainframe", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "mainframe", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "mainframe", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "mainframe", "-bays", "0", "-o", outPath},
+		{"gen", "mesh", "mainframe", "-bays", "9", "-o", outPath},
+		{"gen", "mesh", "mainframe", "-reels", "-1", "-o", outPath},
+		{"gen", "mesh", "mainframe", "-reels", "9", "-o", outPath},
+		{"gen", "mesh", "mainframe", "-lights", "-1", "-o", outPath},
+		{"gen", "mesh", "mainframe", "-lights", "65", "-o", outPath},
+		{"gen", "mesh", "mainframe", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "mainframe", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -113,7 +113,7 @@ func TestMeshMainframeCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshmainframe", "-chassis-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "mainframe", "-chassis-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad chassis-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

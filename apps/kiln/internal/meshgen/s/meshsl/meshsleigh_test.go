@@ -18,7 +18,7 @@ func TestMeshSleighCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshsleigh",
+		"gen", "mesh", "sleigh",
 		"-preset", "holiday",
 		"-length", "3.0",
 		"-width", "1.4",
@@ -43,7 +43,7 @@ func TestMeshSleighCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshsleigh" || doc.Output != outHoliday ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outHoliday ||
 		doc.Preset != "holiday" || doc.Segments != 24 || !doc.Cargo || !doc.Lanterns ||
 		doc.Submeshes != 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -69,7 +69,7 @@ func TestMeshSleighCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshsleigh",
+		"gen", "mesh", "sleigh",
 		"-preset", "dogsled",
 		"-lanterns=false",
 		"-o", outDogsled,
@@ -88,16 +88,16 @@ func TestMeshSleighCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshsleigh"},
-		{"meshsleigh", "extra.glb", "-o", outPath},
-		{"meshsleigh", "-preset", "unknown", "-o", outPath},
-		{"meshsleigh", "-length", "0.5", "-o", outPath},
-		{"meshsleigh", "-width", "0.2", "-o", outPath},
-		{"meshsleigh", "-height", "0.2", "-o", outPath},
-		{"meshsleigh", "-runner-curl", "-0.2", "-o", outPath},
-		{"meshsleigh", "-runner-curl", "2.0", "-o", outPath},
-		{"meshsleigh", "-segments", "6", "-o", outPath},
-		{"meshsleigh", "-segments", "60", "-o", outPath},
+		{"gen", "mesh", "sleigh"},
+		{"gen", "mesh", "sleigh", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "sleigh", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "sleigh", "-length", "0.5", "-o", outPath},
+		{"gen", "mesh", "sleigh", "-width", "0.2", "-o", outPath},
+		{"gen", "mesh", "sleigh", "-height", "0.2", "-o", outPath},
+		{"gen", "mesh", "sleigh", "-runner-curl", "-0.2", "-o", outPath},
+		{"gen", "mesh", "sleigh", "-runner-curl", "2.0", "-o", outPath},
+		{"gen", "mesh", "sleigh", "-segments", "6", "-o", outPath},
+		{"gen", "mesh", "sleigh", "-segments", "60", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -108,7 +108,7 @@ func TestMeshSleighCLIUsageErrors(t *testing.T) {
 	}
 
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshsleigh", "-body-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "sleigh", "-body-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad body-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

@@ -17,7 +17,7 @@ func TestMeshCrystalCLIJSONAndGLB(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"meshcrystal",
+		"gen", "mesh", "crystal",
 		"-style", "spire",
 		"-height", "2.2",
 		"-shards", "9",
@@ -38,7 +38,7 @@ func TestMeshCrystalCLIJSONAndGLB(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshcrystal" || doc.Output != outPath {
+	if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 		t.Fatalf("unexpected json envelope: %+v", doc)
 	}
 	if doc.Style != "spire" || doc.Shards != 9 || doc.Sides != 6 || !doc.Glow || !doc.Base {
@@ -74,7 +74,7 @@ func TestMeshCrystalCLIAllStylesTextOutput(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshcrystal",
+				"gen", "mesh", "crystal",
 				"-style", style,
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
@@ -96,7 +96,7 @@ func TestMeshCrystalCLIToggles(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"meshcrystal",
+		"gen", "mesh", "crystal",
 		"-style", "floating",
 		"-shards", "5",
 		"-sides", "8",
@@ -141,13 +141,13 @@ func TestMeshCrystalCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing_output", []string{"meshcrystal"}, ExitUsage},
-		{"unexpected_positional", []string{"meshcrystal", "extra.glb", "-o", outPath}, ExitUsage},
-		{"invalid_style", []string{"meshcrystal", "-style", "pyramid", "-o", outPath}, ExitUsage},
-		{"non_positive_height", []string{"meshcrystal", "-height", "0", "-o", outPath}, ExitUsage},
-		{"shards_out_of_range", []string{"meshcrystal", "-shards", "30", "-o", outPath}, ExitUsage},
-		{"sides_out_of_range", []string{"meshcrystal", "-sides", "3", "-o", outPath}, ExitUsage},
-		{"invalid_color", []string{"meshcrystal", "-crystal-color", "not-a-color", "-o", outPath}, ExitFailed},
+		{"missing_output", []string{"gen", "mesh", "crystal"}, ExitUsage},
+		{"unexpected_positional", []string{"gen", "mesh", "crystal", "extra.glb", "-o", outPath}, ExitUsage},
+		{"invalid_style", []string{"gen", "mesh", "crystal", "-style", "pyramid", "-o", outPath}, ExitUsage},
+		{"non_positive_height", []string{"gen", "mesh", "crystal", "-height", "0", "-o", outPath}, ExitUsage},
+		{"shards_out_of_range", []string{"gen", "mesh", "crystal", "-shards", "30", "-o", outPath}, ExitUsage},
+		{"sides_out_of_range", []string{"gen", "mesh", "crystal", "-sides", "3", "-o", outPath}, ExitUsage},
+		{"invalid_color", []string{"gen", "mesh", "crystal", "-crystal-color", "not-a-color", "-o", outPath}, ExitFailed},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

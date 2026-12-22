@@ -21,7 +21,7 @@ func TestMeshTankTruckAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshtanktruck",
+				"gen", "mesh", "tanktruck",
 				"-style", style,
 				"-width", "2.6",
 				"-depth", "10.8",
@@ -39,7 +39,7 @@ func TestMeshTankTruckAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshtanktruck" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != style || doc.Hatches != 4 || !doc.Lit ||
 				doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 8 {
 				t.Fatalf("unexpected doc for %s: %+v", style, doc)
@@ -177,7 +177,7 @@ func TestMeshTankTruckHatchesLitAndPlainOutput(t *testing.T) {
 	outPath := filepath.Join(dir, "fuel-plain.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshtanktruck",
+		"gen", "mesh", "tanktruck",
 		"-style", "fuel",
 		"-hatches", "3",
 		"-lit=false",
@@ -199,7 +199,7 @@ func TestMeshTankTruckDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshtanktruck", "-style", "aviation", "-hatches", "4", "-lit=true", "-seed", "42", "-o", out,
+			"gen", "mesh", "tanktruck", "-style", "aviation", "-hatches", "4", "-lit=true", "-seed", "42", "-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run %s failed: %s", out, stderr.String())
 		}
@@ -223,14 +223,14 @@ func TestMeshTankTruckUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshtanktruck"},
-		{"meshtanktruck", "extra.glb", "-o", outPath},
-		{"meshtanktruck", "-style", "unknown", "-o", outPath},
-		{"meshtanktruck", "-width", "0", "-o", outPath},
-		{"meshtanktruck", "-depth", "-1", "-o", outPath},
-		{"meshtanktruck", "-height", "0", "-o", outPath},
-		{"meshtanktruck", "-hatches", "1", "-o", outPath},
-		{"meshtanktruck", "-hatches", "6", "-o", outPath},
+		{"gen", "mesh", "tanktruck"},
+		{"gen", "mesh", "tanktruck", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "tanktruck", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "tanktruck", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "tanktruck", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "tanktruck", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "tanktruck", "-hatches", "1", "-o", outPath},
+		{"gen", "mesh", "tanktruck", "-hatches", "6", "-o", outPath},
 	}
 
 	for _, args := range cases {

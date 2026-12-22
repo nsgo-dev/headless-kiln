@@ -30,7 +30,7 @@ func TestMeshFlowerStallAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshflowerstall",
+				"gen", "mesh", "flowerstall",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -44,7 +44,7 @@ func TestMeshFlowerStallAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshflowerstall" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Canopy || !doc.Flowers || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -157,7 +157,7 @@ func TestMeshFlowerStallFlagsAndDimensions(t *testing.T) {
 	outPath := filepath.Join(dir, "plain_booth.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshflowerstall",
+		"gen", "mesh", "flowerstall",
 		"-style", "booth",
 		"-canopy=false",
 		"-flowers=false",
@@ -180,7 +180,7 @@ func TestMeshFlowerStallDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshflowerstall",
+			"gen", "mesh", "flowerstall",
 			"-style", "booth",
 			"-width", "2.8",
 			"-depth", "1.6",
@@ -210,12 +210,12 @@ func TestMeshFlowerStallCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshflowerstall"},
-		{"meshflowerstall", "extra.glb", "-o", outPath},
-		{"meshflowerstall", "-style", "greenhouse", "-o", outPath},
-		{"meshflowerstall", "-width", "-1", "-o", outPath},
-		{"meshflowerstall", "-depth", "-0.5", "-o", outPath},
-		{"meshflowerstall", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "flowerstall"},
+		{"gen", "mesh", "flowerstall", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "flowerstall", "-style", "greenhouse", "-o", outPath},
+		{"gen", "mesh", "flowerstall", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "flowerstall", "-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "flowerstall", "-height", "-2", "-o", outPath},
 	}
 
 	for _, args := range cases {

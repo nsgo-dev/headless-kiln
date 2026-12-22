@@ -229,7 +229,7 @@ func TestMeshTugboatCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshtugboat",
+		"gen", "mesh", "tugboat",
 		"-style", "harbor",
 		"-width", "5.0",
 		"-depth", "15.0",
@@ -247,7 +247,7 @@ func TestMeshTugboatCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshtugboat" || doc.Output != outHarbor ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outHarbor ||
 		doc.Style != "harbor" || !doc.Fenders || !doc.Lit ||
 		doc.Submeshes < 12 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -273,7 +273,7 @@ func TestMeshTugboatCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshtugboat",
+		"gen", "mesh", "tugboat",
 		"-style", "pushboat",
 		"-fenders=false",
 		"-lit=false",
@@ -294,15 +294,15 @@ func TestMeshTugboatCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshtugboat"},
-		{"meshtugboat", "extra.glb", "-o", outPath},
-		{"meshtugboat", "-style", "unknown", "-o", outPath},
-		{"meshtugboat", "-width", "0.5", "-o", outPath},
-		{"meshtugboat", "-width", "50", "-o", outPath},
-		{"meshtugboat", "-depth", "1.0", "-o", outPath},
-		{"meshtugboat", "-depth", "150", "-o", outPath},
-		{"meshtugboat", "-height", "0.5", "-o", outPath},
-		{"meshtugboat", "-height", "80", "-o", outPath},
+		{"gen", "mesh", "tugboat"},
+		{"gen", "mesh", "tugboat", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "tugboat", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "tugboat", "-width", "0.5", "-o", outPath},
+		{"gen", "mesh", "tugboat", "-width", "50", "-o", outPath},
+		{"gen", "mesh", "tugboat", "-depth", "1.0", "-o", outPath},
+		{"gen", "mesh", "tugboat", "-depth", "150", "-o", outPath},
+		{"gen", "mesh", "tugboat", "-height", "0.5", "-o", outPath},
+		{"gen", "mesh", "tugboat", "-height", "80", "-o", outPath},
 	}
 
 	for _, args := range cases {

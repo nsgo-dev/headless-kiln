@@ -29,7 +29,7 @@ func TestMeshMortarAllStylesJSON(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshmortar",
+				"gen", "mesh", "mortar",
 				"-o", outPath,
 				"-style", tc.name,
 				"-seed", "42",
@@ -63,7 +63,7 @@ func TestMeshMortarAllStylesJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshmortar" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != tc.name {
@@ -266,7 +266,7 @@ func TestMeshMortarTextOutputAndErrors(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshmortar",
+		"gen", "mesh", "mortar",
 		"-o", outPath,
 		"-style", "siege",
 		"-width", "2.0",
@@ -290,15 +290,15 @@ func TestMeshMortarTextOutputAndErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing_out", []string{"meshmortar"}, ExitUsage},
-		{"extra_arg", []string{"meshmortar", "-o", outPath, "extra"}, ExitUsage},
-		{"bad_style", []string{"meshmortar", "-o", outPath, "-style", "howitzer"}, ExitUsage},
-		{"bad_width_low", []string{"meshmortar", "-o", outPath, "-width", "0.2"}, ExitUsage},
-		{"bad_width_high", []string{"meshmortar", "-o", outPath, "-width", "9"}, ExitUsage},
-		{"bad_depth_low", []string{"meshmortar", "-o", outPath, "-depth", "0.1"}, ExitUsage},
-		{"bad_height_low", []string{"meshmortar", "-o", outPath, "-height", "0.3"}, ExitUsage},
-		{"bad_elev_low", []string{"meshmortar", "-o", outPath, "-elev", "35"}, ExitUsage},
-		{"bad_elev_high", []string{"meshmortar", "-o", outPath, "-elev", "85"}, ExitUsage},
+		{"missing_out", []string{"gen", "mesh", "mortar"}, ExitUsage},
+		{"extra_arg", []string{"gen", "mesh", "mortar", "-o", outPath, "extra"}, ExitUsage},
+		{"bad_style", []string{"gen", "mesh", "mortar", "-o", outPath, "-style", "howitzer"}, ExitUsage},
+		{"bad_width_low", []string{"gen", "mesh", "mortar", "-o", outPath, "-width", "0.2"}, ExitUsage},
+		{"bad_width_high", []string{"gen", "mesh", "mortar", "-o", outPath, "-width", "9"}, ExitUsage},
+		{"bad_depth_low", []string{"gen", "mesh", "mortar", "-o", outPath, "-depth", "0.1"}, ExitUsage},
+		{"bad_height_low", []string{"gen", "mesh", "mortar", "-o", outPath, "-height", "0.3"}, ExitUsage},
+		{"bad_elev_low", []string{"gen", "mesh", "mortar", "-o", outPath, "-elev", "35"}, ExitUsage},
+		{"bad_elev_high", []string{"gen", "mesh", "mortar", "-o", outPath, "-elev", "85"}, ExitUsage},
 	}
 	for _, tc := range errCases {
 		t.Run(tc.name, func(t *testing.T) {

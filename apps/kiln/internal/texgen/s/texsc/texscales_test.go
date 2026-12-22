@@ -15,7 +15,7 @@ func TestTexScalesCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texscales",
+		"gen", "tex", "scales",
 		"-width", "128",
 		"-height", "96",
 		"-pattern", "dragon",
@@ -34,7 +34,7 @@ func TestTexScalesCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texscales" || doc.Pattern != "dragon" || doc.Preset != "crimson-wyrm" ||
+	if !doc.OK || doc.Command != "gen" || doc.Pattern != "dragon" || doc.Preset != "crimson-wyrm" ||
 		doc.Width != 128 || doc.Height != 96 || doc.Cols != 6 || doc.Rows != 8 || doc.HeightMap {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -55,7 +55,7 @@ func TestTexScalesCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texscales",
+		"gen", "tex", "scales",
 		"-width", "64",
 		"-height", "64",
 		"-pattern", "armor",
@@ -87,20 +87,20 @@ func TestTexScalesCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texscales"},
-		{"texscales", "extra-arg", "-o", outPath},
-		{"texscales", "-pattern", "unknown", "-o", outPath},
-		{"texscales", "-preset", "unknown", "-o", outPath},
-		{"texscales", "-width", "8", "-o", outPath},
-		{"texscales", "-width", "8192", "-o", outPath},
-		{"texscales", "-height", "8", "-o", outPath},
-		{"texscales", "-height", "8192", "-o", outPath},
-		{"texscales", "-cols", "1", "-o", outPath},
-		{"texscales", "-cols", "128", "-o", outPath},
-		{"texscales", "-rows", "1", "-o", outPath},
-		{"texscales", "-rows", "128", "-o", outPath},
-		{"texscales", "-variation", "-0.1", "-o", outPath},
-		{"texscales", "-variation", "1.5", "-o", outPath},
+		{"gen", "tex", "scales"},
+		{"gen", "tex", "scales", "extra-arg", "-o", outPath},
+		{"gen", "tex", "scales", "-pattern", "unknown", "-o", outPath},
+		{"gen", "tex", "scales", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "scales", "-width", "8", "-o", outPath},
+		{"gen", "tex", "scales", "-width", "8192", "-o", outPath},
+		{"gen", "tex", "scales", "-height", "8", "-o", outPath},
+		{"gen", "tex", "scales", "-height", "8192", "-o", outPath},
+		{"gen", "tex", "scales", "-cols", "1", "-o", outPath},
+		{"gen", "tex", "scales", "-cols", "128", "-o", outPath},
+		{"gen", "tex", "scales", "-rows", "1", "-o", outPath},
+		{"gen", "tex", "scales", "-rows", "128", "-o", outPath},
+		{"gen", "tex", "scales", "-variation", "-0.1", "-o", outPath},
+		{"gen", "tex", "scales", "-variation", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -112,7 +112,7 @@ func TestTexScalesCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails cleanly (runtime error).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texscales", "-color-a", "badhex", "-o", outPath}, nil, &stdout, &stderr); code == ExitOK {
+	if code := Run([]string{"gen", "tex", "scales", "-color-a", "badhex", "-o", outPath}, nil, &stdout, &stderr); code == ExitOK {
 		t.Fatalf("expected non-zero exit for invalid -color-a")
 	}
 }

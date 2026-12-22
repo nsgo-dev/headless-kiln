@@ -19,7 +19,7 @@ func TestMeshSewerCLIOperations(t *testing.T) {
 	// JSON run for Victorian brick-vaulted sewer corridor.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshsewer",
+		"gen", "mesh", "sewer",
 		"-preset", "victorian",
 		"-length", "9.0",
 		"-width", "5.0",
@@ -45,7 +45,7 @@ func TestMeshSewerCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshsewer" || doc.Output != outVictorian ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outVictorian ||
 		doc.Preset != "victorian" || doc.Segments != 24 || !doc.Grates || !doc.Lamps ||
 		doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -71,7 +71,7 @@ func TestMeshSewerCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshsewer",
+		"gen", "mesh", "sewer",
 		"-preset", "industrial",
 		"-water-level", "0",
 		"-lamps=false",
@@ -89,18 +89,18 @@ func TestMeshSewerCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshsewer"},
-		{"meshsewer", "extra.glb", "-o", outPath},
-		{"meshsewer", "-preset", "unknown", "-o", outPath},
-		{"meshsewer", "-length", "0.5", "-o", outPath},
-		{"meshsewer", "-width", "1.0", "-o", outPath},
-		{"meshsewer", "-height", "1.0", "-o", outPath},
-		{"meshsewer", "-channel-width", "-0.5", "-o", outPath},
-		{"meshsewer", "-channel-width", "4.5", "-o", outPath},
-		{"meshsewer", "-water-level", "-0.1", "-o", outPath},
-		{"meshsewer", "-water-level", "1.5", "-o", outPath},
-		{"meshsewer", "-segments", "7", "-o", outPath},
-		{"meshsewer", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "sewer"},
+		{"gen", "mesh", "sewer", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "sewer", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "sewer", "-length", "0.5", "-o", outPath},
+		{"gen", "mesh", "sewer", "-width", "1.0", "-o", outPath},
+		{"gen", "mesh", "sewer", "-height", "1.0", "-o", outPath},
+		{"gen", "mesh", "sewer", "-channel-width", "-0.5", "-o", outPath},
+		{"gen", "mesh", "sewer", "-channel-width", "4.5", "-o", outPath},
+		{"gen", "mesh", "sewer", "-water-level", "-0.1", "-o", outPath},
+		{"gen", "mesh", "sewer", "-water-level", "1.5", "-o", outPath},
+		{"gen", "mesh", "sewer", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "sewer", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -112,7 +112,7 @@ func TestMeshSewerCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshsewer", "-wall-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "sewer", "-wall-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad wall-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

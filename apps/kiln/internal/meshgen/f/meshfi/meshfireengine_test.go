@@ -21,7 +21,7 @@ func TestMeshFireEngineAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshfireengine",
+				"gen", "mesh", "fireengine",
 				"-style", style,
 				"-elev", "30",
 				"-lit=true",
@@ -37,7 +37,7 @@ func TestMeshFireEngineAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshfireengine" || doc.Output != outPath || doc.Style != style {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Style != style {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 10 || doc.Materials < 10 {
@@ -123,7 +123,7 @@ func TestMeshFireEngineFlagsAndDeterminism(t *testing.T) {
 	for _, p := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshfireengine", "-style", "ladder", "-elev", "35", "-seed", "99", "-o", p,
+			"gen", "mesh", "fireengine", "-style", "ladder", "-elev", "35", "-seed", "99", "-o", p,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("meshfireengine determinism run exit %d: %s", code, stderr.String())
 		}
@@ -144,7 +144,7 @@ func TestMeshFireEngineFlagsAndDeterminism(t *testing.T) {
 	outC := filepath.Join(dir, "det_c.glb")
 	var stdoutC, stderrC bytes.Buffer
 	if code := Run([]string{
-		"meshfireengine", "-style", "ladder", "-elev", "35", "-seed", "100", "-o", outC,
+		"gen", "mesh", "fireengine", "-style", "ladder", "-elev", "35", "-seed", "100", "-o", outC,
 	}, nil, &stdoutC, &stderrC); code != ExitOK {
 		t.Fatalf("meshfireengine seed 100 run exit %d: %s", code, stderrC.String())
 	}
@@ -234,7 +234,7 @@ func TestMeshFireEngineFlagsAndDeterminism(t *testing.T) {
 	outPlain := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshfireengine", "-style", "pumper", "-lit=false", "-elev", "10", "-o", outPlain,
+		"gen", "mesh", "fireengine", "-style", "pumper", "-lit=false", "-elev", "10", "-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("meshfireengine plain run exit %d: %s", code, stderr.String())
 	}
@@ -248,15 +248,15 @@ func TestMeshFireEngineCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshfireengine"},
-		{"meshfireengine", "extra.glb", "-o", outPath},
-		{"meshfireengine", "-style", "unknown", "-o", outPath},
-		{"meshfireengine", "-width", "0", "-o", outPath},
-		{"meshfireengine", "-width", "-2.5", "-o", outPath},
-		{"meshfireengine", "-depth", "0", "-o", outPath},
-		{"meshfireengine", "-height", "-1.0", "-o", outPath},
-		{"meshfireengine", "-elev", "-5", "-o", outPath},
-		{"meshfireengine", "-elev", "75", "-o", outPath},
+		{"gen", "mesh", "fireengine"},
+		{"gen", "mesh", "fireengine", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "fireengine", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "fireengine", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "fireengine", "-width", "-2.5", "-o", outPath},
+		{"gen", "mesh", "fireengine", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "fireengine", "-height", "-1.0", "-o", outPath},
+		{"gen", "mesh", "fireengine", "-elev", "-5", "-o", outPath},
+		{"gen", "mesh", "fireengine", "-elev", "75", "-o", outPath},
 	}
 
 	for _, args := range cases {

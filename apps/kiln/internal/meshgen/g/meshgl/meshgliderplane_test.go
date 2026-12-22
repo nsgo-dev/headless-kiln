@@ -31,7 +31,7 @@ func TestMeshGliderPlaneAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshgliderplane",
+				"gen", "mesh", "gliderplane",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -45,7 +45,7 @@ func TestMeshGliderPlaneAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshgliderplane" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -184,7 +184,7 @@ func TestMeshGliderPlaneBankDimsAndDeterminism(t *testing.T) {
 	// Verify plain text CLI output.
 	plainOut := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshgliderplane", "-style", "trike", "-bank", "5", "-o", plainOut}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "gliderplane", "-style", "trike", "-bank", "5", "-o", plainOut}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("plain run exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), plainOut) || !strings.Contains(stdout.String(), "style=trike") {
@@ -201,13 +201,13 @@ func TestMeshGliderPlaneValidationErrors(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"missing_out", []string{"meshgliderplane"}, "needs -o"},
-		{"bad_style", []string{"meshgliderplane", "-o", outPath, "-style", "biplane"}, "-style must be"},
-		{"negative_width", []string{"meshgliderplane", "-o", outPath, "-width", "-2"}, "-width must be"},
-		{"huge_height", []string{"meshgliderplane", "-o", outPath, "-height", "99"}, "-height must be"},
-		{"bank_too_high", []string{"meshgliderplane", "-o", outPath, "-bank", "20"}, "-bank must be"},
-		{"bank_too_low", []string{"meshgliderplane", "-o", outPath, "-bank", "-16"}, "-bank must be"},
-		{"extra_arg", []string{"meshgliderplane", "-o", outPath, "extra"}, "no positional arguments"},
+		{"missing_out", []string{"gen", "mesh", "gliderplane"}, "needs -o"},
+		{"bad_style", []string{"gen", "mesh", "gliderplane", "-o", outPath, "-style", "biplane"}, "-style must be"},
+		{"negative_width", []string{"gen", "mesh", "gliderplane", "-o", outPath, "-width", "-2"}, "-width must be"},
+		{"huge_height", []string{"gen", "mesh", "gliderplane", "-o", outPath, "-height", "99"}, "-height must be"},
+		{"bank_too_high", []string{"gen", "mesh", "gliderplane", "-o", outPath, "-bank", "20"}, "-bank must be"},
+		{"bank_too_low", []string{"gen", "mesh", "gliderplane", "-o", outPath, "-bank", "-16"}, "-bank must be"},
+		{"extra_arg", []string{"gen", "mesh", "gliderplane", "-o", outPath, "extra"}, "no positional arguments"},
 	}
 
 	for _, tc := range cases {

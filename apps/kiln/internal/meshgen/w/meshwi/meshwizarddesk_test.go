@@ -21,7 +21,7 @@ func TestMeshWizardDeskAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshwizarddesk",
+				"gen", "mesh", "wizarddesk",
 				"-style", style,
 				"-seed", "42",
 				"-json",
@@ -35,7 +35,7 @@ func TestMeshWizardDeskAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshwizarddesk" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != style || !doc.Props || !doc.Glow ||
 				doc.Submeshes != 8 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 				t.Fatalf("unexpected doc for %s: %+v", style, doc)
@@ -119,7 +119,7 @@ func TestMeshWizardDeskFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshwizarddesk",
+			"gen", "mesh", "wizarddesk",
 			"-style", "archmage",
 			"-width", "1.90",
 			"-depth", "0.95",
@@ -191,16 +191,16 @@ func TestMeshWizardDeskCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshwizarddesk"},
-		{"meshwizarddesk", "extra.glb", "-o", outPath},
-		{"meshwizarddesk", "-style", "unknown", "-o", outPath},
-		{"meshwizarddesk", "-width", "-1", "-o", outPath},
-		{"meshwizarddesk", "-width", "0.2", "-o", outPath},
-		{"meshwizarddesk", "-width", "9.0", "-o", outPath},
-		{"meshwizarddesk", "-depth", "-0.5", "-o", outPath},
-		{"meshwizarddesk", "-depth", "5.0", "-o", outPath},
-		{"meshwizarddesk", "-height", "-1", "-o", outPath},
-		{"meshwizarddesk", "-height", "3.0", "-o", outPath},
+		{"gen", "mesh", "wizarddesk"},
+		{"gen", "mesh", "wizarddesk", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "wizarddesk", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "wizarddesk", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "wizarddesk", "-width", "0.2", "-o", outPath},
+		{"gen", "mesh", "wizarddesk", "-width", "9.0", "-o", outPath},
+		{"gen", "mesh", "wizarddesk", "-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "wizarddesk", "-depth", "5.0", "-o", outPath},
+		{"gen", "mesh", "wizarddesk", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "wizarddesk", "-height", "3.0", "-o", outPath},
 	}
 
 	for _, args := range cases {

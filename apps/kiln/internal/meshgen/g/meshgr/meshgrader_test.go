@@ -21,7 +21,7 @@ func TestMeshGraderAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshgrader",
+				"gen", "mesh", "grader",
 				"-style", style,
 				"-width", "3.8",
 				"-depth", "9.6",
@@ -38,7 +38,7 @@ func TestMeshGraderAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshgrader" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != style || !doc.Lit || math.Abs(doc.Blade-25) > 1e-6 ||
 				doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes != 8 {
 				t.Fatalf("unexpected doc for %s: %+v", style, doc)
@@ -132,7 +132,7 @@ func TestMeshGraderBladeAndLitVariations(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshgrader", "-style", "road", "-blade", tc.blade, "-seed", "5", "-o", tc.out,
+			"gen", "mesh", "grader", "-style", "road", "-blade", tc.blade, "-seed", "5", "-o", tc.out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("blade %s exit %d: %s", tc.blade, code, stderr.String())
 		}
@@ -181,7 +181,7 @@ func TestMeshGraderBladeAndLitVariations(t *testing.T) {
 	outPlain := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshgrader", "-style", "mining", "-lit=false", "-blade", "0", "-o", outPlain,
+		"gen", "mesh", "grader", "-style", "mining", "-lit=false", "-blade", "0", "-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("plain run exit %d, stderr=%s", code, stderr.String())
 	}
@@ -199,7 +199,7 @@ func TestMeshGraderDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshgrader", "-style", "snow", "-blade", "18", "-seed", "42", "-o", out,
+			"gen", "mesh", "grader", "-style", "snow", "-blade", "18", "-seed", "42", "-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run %s failed: %s", out, stderr.String())
 		}
@@ -223,14 +223,14 @@ func TestMeshGraderUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshgrader"},
-		{"meshgrader", "extra.glb", "-o", outPath},
-		{"meshgrader", "-style", "unknown", "-o", outPath},
-		{"meshgrader", "-width", "0", "-o", outPath},
-		{"meshgrader", "-depth", "-1", "-o", outPath},
-		{"meshgrader", "-height", "0", "-o", outPath},
-		{"meshgrader", "-blade", "-46", "-o", outPath},
-		{"meshgrader", "-blade", "46", "-o", outPath},
+		{"gen", "mesh", "grader"},
+		{"gen", "mesh", "grader", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "grader", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "grader", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "grader", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "grader", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "grader", "-blade", "-46", "-o", outPath},
+		{"gen", "mesh", "grader", "-blade", "46", "-o", outPath},
 	}
 
 	for _, args := range cases {

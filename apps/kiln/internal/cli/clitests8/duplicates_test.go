@@ -10,6 +10,7 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cligen"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
 )
 
@@ -68,7 +69,7 @@ func TestHelpNamesPreferredCommand(t *testing.T) {
 			t.Errorf("kiln help %s does not say it is preferred over kiln %s:\n%s", d.Preferred, d.Name, stdout)
 		}
 	}
-	for _, name := range []string{"render", "meshtree"} {
+	for _, name := range []string{"render", "gen", "mesh", "tree"} {
 		_, stdout, _ := clitest1.RunCapture(t, "help", name)
 		if strings.Contains(stdout, "Prefer") || strings.Contains(lines[name], "(prefer") {
 			t.Errorf("kiln help %s mentions a preferred command, though it duplicates none:\n%s", name, stdout)
@@ -137,7 +138,7 @@ func TestAuthoringDuplicatesTable(t *testing.T) {
 	if next := strings.Index(section, "\n#"); next >= 0 {
 		section = section[:next]
 	}
-	row := regexp.MustCompile("(?m)^\\| `([a-z0-9]+)` \\| (.+) \\|$")
+	row := regexp.MustCompile("(?m)^\\| `([a-z0-9]+(?: [a-z0-9]+)*)` \\| (.+) \\|$")
 	name := regexp.MustCompile("`([a-z0-9]+)`")
 	documented := map[string][]string{}
 	for _, m := range row.FindAllStringSubmatch(section, -1) {
@@ -188,7 +189,11 @@ func TestMergedCommands(t *testing.T) {
 		if cliassetgraph.Lookup(m.Name) != nil {
 			t.Errorf("merged command %s is still a command", m.Name)
 		}
-		if cliassetgraph.Lookup(m.Into) == nil {
+		if into := strings.Fields(m.Into); len(into) == 3 && into[0] == "gen" {
+			if _, _, err := cligen.Resolve(into[1:]); err != nil {
+				t.Errorf("%s was merged into %s, which is not a generator: %v", m.Name, m.Into, err)
+			}
+		} else if cliassetgraph.Lookup(m.Into) == nil {
 			t.Errorf("%s was merged into %s, which is not a command", m.Name, m.Into)
 		}
 		if _, ok := clicore.DuplicateOf(m.Into); ok {

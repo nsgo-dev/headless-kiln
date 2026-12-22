@@ -21,7 +21,7 @@ func TestMeshMagicMirrorAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshmagicmirror",
+				"gen", "mesh", "magicmirror",
 				"-style", style,
 				"-glow=true",
 				"-seed", "42",
@@ -36,7 +36,7 @@ func TestMeshMagicMirrorAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshmagicmirror" || doc.Output != outPath || doc.Style != style {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Style != style {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 5 || doc.Materials < 5 {
@@ -121,7 +121,7 @@ func TestMeshMagicMirrorFlagsAndDeterminism(t *testing.T) {
 	for _, p := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshmagicmirror", "-style", "gilded", "-seed", "99", "-width", "1.4", "-height", "2.6", "-o", p,
+			"gen", "mesh", "magicmirror", "-style", "gilded", "-seed", "99", "-width", "1.4", "-height", "2.6", "-o", p,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("meshmagicmirror determinism run exit %d: %s", code, stderr.String())
 		}
@@ -142,7 +142,7 @@ func TestMeshMagicMirrorFlagsAndDeterminism(t *testing.T) {
 	outC := filepath.Join(dir, "det_c.glb")
 	var stdoutC, stderrC bytes.Buffer
 	if code := Run([]string{
-		"meshmagicmirror", "-style", "gilded", "-seed", "100", "-width", "1.4", "-height", "2.6", "-o", outC,
+		"gen", "mesh", "magicmirror", "-style", "gilded", "-seed", "100", "-width", "1.4", "-height", "2.6", "-o", outC,
 	}, nil, &stdoutC, &stderrC); code != ExitOK {
 		t.Fatalf("meshmagicmirror seed 100 run exit %d: %s", code, stderrC.String())
 	}
@@ -189,7 +189,7 @@ func TestMeshMagicMirrorFlagsAndDeterminism(t *testing.T) {
 	outPlain := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshmagicmirror", "-style", "tabletop", "-glow=false", "-o", outPlain,
+		"gen", "mesh", "magicmirror", "-style", "tabletop", "-glow=false", "-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("meshmagicmirror plain run exit %d: %s", code, stderr.String())
 	}
@@ -203,13 +203,13 @@ func TestMeshMagicMirrorCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshmagicmirror"},
-		{"meshmagicmirror", "extra.glb", "-o", outPath},
-		{"meshmagicmirror", "-style", "unknown", "-o", outPath},
-		{"meshmagicmirror", "-width", "0", "-o", outPath},
-		{"meshmagicmirror", "-width", "-1.2", "-o", outPath},
-		{"meshmagicmirror", "-depth", "0", "-o", outPath},
-		{"meshmagicmirror", "-height", "-0.5", "-o", outPath},
+		{"gen", "mesh", "magicmirror"},
+		{"gen", "mesh", "magicmirror", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "magicmirror", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "magicmirror", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "magicmirror", "-width", "-1.2", "-o", outPath},
+		{"gen", "mesh", "magicmirror", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "magicmirror", "-height", "-0.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

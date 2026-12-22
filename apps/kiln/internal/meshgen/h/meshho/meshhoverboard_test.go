@@ -216,7 +216,7 @@ func TestMeshHoverboardCLIOperations(t *testing.T) {
 	// JSON execution.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshhoverboard",
+		"gen", "mesh", "hoverboard",
 		"-preset", "cyber",
 		"-theme", "cyber",
 		"-scale", "1.1",
@@ -234,7 +234,7 @@ func TestMeshHoverboardCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshhoverboard" || doc.Output != outCyber ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCyber ||
 		doc.Preset != "cyber" || doc.Theme != "cyber" || !doc.Glow || !doc.Fins || !doc.Dock ||
 		doc.Seed != 7 || doc.Submeshes != 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected json doc: %+v", doc)
@@ -257,7 +257,7 @@ func TestMeshHoverboardCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshhoverboard",
+		"gen", "mesh", "hoverboard",
 		"-preset", "retro",
 		"-out", outRetro,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -273,12 +273,12 @@ func TestMeshHoverboardCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshhoverboard"},
-		{"meshhoverboard", "extra.glb", "-out", outPath},
-		{"meshhoverboard", "-preset", "unknown", "-out", outPath},
-		{"meshhoverboard", "-theme", "neon", "-out", outPath},
-		{"meshhoverboard", "-scale", "0", "-out", outPath},
-		{"meshhoverboard", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "hoverboard"},
+		{"gen", "mesh", "hoverboard", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "hoverboard", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "hoverboard", "-theme", "neon", "-out", outPath},
+		{"gen", "mesh", "hoverboard", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "hoverboard", "-scale", "-1.5", "-out", outPath},
 	}
 
 	for _, args := range cases {

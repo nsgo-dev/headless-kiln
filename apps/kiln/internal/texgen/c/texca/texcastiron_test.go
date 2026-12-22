@@ -21,7 +21,7 @@ func TestTexCastIronCLIJSONAndAllStyles(t *testing.T) {
 			outDir := filepath.Join(baseDir, "castiron_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texcastiron",
+				"gen", "tex", "castiron",
 				"-out", outDir,
 				"-style", style,
 				"-size", "64",
@@ -57,7 +57,7 @@ func TestTexCastIronCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texcastiron" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Size != 64 || doc.Style != style || doc.Repeat != 3 || doc.Seed != 101 || doc.OutDir != outDir {
@@ -115,7 +115,7 @@ func TestTexCastIronTextOutput(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "seasoned_dir")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texcastiron",
+		"gen", "tex", "castiron",
 		"-out", outDir,
 		"-style", "seasoned",
 		"-size", "32",
@@ -187,7 +187,7 @@ func TestTexCastIronWearAndTintVariations(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "tinted")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texcastiron",
+		"gen", "tex", "castiron",
 		"-out", outDir,
 		"-style", "victorian",
 		"-size", "64",
@@ -264,17 +264,17 @@ func TestTexCastIronValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing out", []string{"texcastiron"}},
-		{"positional arg", []string{"texcastiron", "-out", "foo", "extra"}},
-		{"bad style", []string{"texcastiron", "-out", "foo", "-style", "brass"}},
-		{"bad tint short", []string{"texcastiron", "-out", "foo", "-tint", "#fff"}},
-		{"bad tint chars", []string{"texcastiron", "-out", "foo", "-tint", "#zzzzzz"}},
-		{"size too small", []string{"texcastiron", "-out", "foo", "-size", "8"}},
-		{"size too large", []string{"texcastiron", "-out", "foo", "-size", "8192"}},
-		{"repeat too small", []string{"texcastiron", "-out", "foo", "-repeat", "0"}},
-		{"repeat too large", []string{"texcastiron", "-out", "foo", "-repeat", "64"}},
-		{"wear negative", []string{"texcastiron", "-out", "foo", "-wear", "-0.1"}},
-		{"wear over one", []string{"texcastiron", "-out", "foo", "-wear", "1.5"}},
+		{"missing out", []string{"gen", "tex", "castiron"}},
+		{"positional arg", []string{"gen", "tex", "castiron", "-out", "foo", "extra"}},
+		{"bad style", []string{"gen", "tex", "castiron", "-out", "foo", "-style", "brass"}},
+		{"bad tint short", []string{"gen", "tex", "castiron", "-out", "foo", "-tint", "#fff"}},
+		{"bad tint chars", []string{"gen", "tex", "castiron", "-out", "foo", "-tint", "#zzzzzz"}},
+		{"size too small", []string{"gen", "tex", "castiron", "-out", "foo", "-size", "8"}},
+		{"size too large", []string{"gen", "tex", "castiron", "-out", "foo", "-size", "8192"}},
+		{"repeat too small", []string{"gen", "tex", "castiron", "-out", "foo", "-repeat", "0"}},
+		{"repeat too large", []string{"gen", "tex", "castiron", "-out", "foo", "-repeat", "64"}},
+		{"wear negative", []string{"gen", "tex", "castiron", "-out", "foo", "-wear", "-0.1"}},
+		{"wear over one", []string{"gen", "tex", "castiron", "-out", "foo", "-wear", "1.5"}},
 	}
 
 	for _, tc := range cases {

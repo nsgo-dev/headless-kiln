@@ -156,7 +156,7 @@ func TestMeshStasisCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshstasis",
+		"gen", "mesh", "stasis",
 		"-style", "upright",
 		"-width", "1.45",
 		"-depth", "1.45",
@@ -179,7 +179,7 @@ func TestMeshStasisCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshstasis" || doc.Output != outUpright ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outUpright ||
 		doc.Style != "upright" || doc.Hoses != 4 || doc.Segments != 24 ||
 		!doc.Powered || !doc.HasEmissive || doc.Submeshes != int(mstsSlotCount) ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 {
@@ -203,7 +203,7 @@ func TestMeshStasisCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshstasis",
+		"gen", "mesh", "stasis",
 		"-style", "containment",
 		"-open", "0.5",
 		"-hoses", "6",
@@ -220,7 +220,7 @@ func TestMeshStasisCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshstasis",
+		"gen", "mesh", "stasis",
 		"-style", "horizontal",
 		"-open", "0.8",
 		"-o", outHoriz,
@@ -237,18 +237,18 @@ func TestMeshStasisCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshstasis"},
-		{"meshstasis", "extra.glb", "-o", outPath},
-		{"meshstasis", "-style", "unknown", "-o", outPath},
-		{"meshstasis", "-width", "-1", "-o", outPath},
-		{"meshstasis", "-depth", "-0.5", "-o", outPath},
-		{"meshstasis", "-height", "-2", "-o", outPath},
-		{"meshstasis", "-open", "-0.1", "-o", outPath},
-		{"meshstasis", "-open", "1.1", "-o", outPath},
-		{"meshstasis", "-hoses", "-1", "-o", outPath},
-		{"meshstasis", "-hoses", "9", "-o", outPath},
-		{"meshstasis", "-segments", "7", "-o", outPath},
-		{"meshstasis", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "stasis"},
+		{"gen", "mesh", "stasis", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "stasis", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "stasis", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "stasis", "-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "stasis", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "stasis", "-open", "-0.1", "-o", outPath},
+		{"gen", "mesh", "stasis", "-open", "1.1", "-o", outPath},
+		{"gen", "mesh", "stasis", "-hoses", "-1", "-o", outPath},
+		{"gen", "mesh", "stasis", "-hoses", "9", "-o", outPath},
+		{"gen", "mesh", "stasis", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "stasis", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -260,7 +260,7 @@ func TestMeshStasisCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails cleanly with ExitFailed.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshstasis", "-hull-color", "not-a-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "stasis", "-hull-color", "not-a-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad hull-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

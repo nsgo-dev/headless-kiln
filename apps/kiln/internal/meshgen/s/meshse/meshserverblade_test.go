@@ -280,7 +280,7 @@ func TestMeshServerBladeCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshserverblade",
+		"gen", "mesh", "serverblade",
 		"-style", "liquid",
 		"-material", "titanium",
 		"-width", "0.85",
@@ -300,7 +300,7 @@ func TestMeshServerBladeCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshserverblade" || doc.Output != outJSON ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outJSON ||
 		doc.Style != "liquid" || doc.Material != "titanium" || doc.Blades != 10 ||
 		!doc.Open || !doc.Lit || !doc.HasEmissive ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 || len(doc.Materials) != 10 {
@@ -315,7 +315,7 @@ func TestMeshServerBladeCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshserverblade",
+		"gen", "mesh", "serverblade",
 		"-style", "mainframe",
 		"-material", "retro",
 		"-blades", "8",
@@ -339,16 +339,16 @@ func TestMeshServerBladeCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshserverblade"},
-		{"meshserverblade", "extra.glb", "-out", outPath},
-		{"meshserverblade", "-style", "unknown", "-out", outPath},
-		{"meshserverblade", "-material", "wood", "-out", outPath},
-		{"meshserverblade", "-width", "0", "-out", outPath},
-		{"meshserverblade", "-width", "-0.5", "-out", outPath},
-		{"meshserverblade", "-depth", "0", "-out", outPath},
-		{"meshserverblade", "-height", "-2", "-out", outPath},
-		{"meshserverblade", "-blades", "2", "-out", outPath},
-		{"meshserverblade", "-blades", "30", "-out", outPath},
+		{"gen", "mesh", "serverblade"},
+		{"gen", "mesh", "serverblade", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "serverblade", "-style", "unknown", "-out", outPath},
+		{"gen", "mesh", "serverblade", "-material", "wood", "-out", outPath},
+		{"gen", "mesh", "serverblade", "-width", "0", "-out", outPath},
+		{"gen", "mesh", "serverblade", "-width", "-0.5", "-out", outPath},
+		{"gen", "mesh", "serverblade", "-depth", "0", "-out", outPath},
+		{"gen", "mesh", "serverblade", "-height", "-2", "-out", outPath},
+		{"gen", "mesh", "serverblade", "-blades", "2", "-out", outPath},
+		{"gen", "mesh", "serverblade", "-blades", "30", "-out", outPath},
 	}
 
 	for _, args := range cases {

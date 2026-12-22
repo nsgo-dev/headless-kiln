@@ -18,7 +18,7 @@ func TestTexLavaFlowCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texlavaflow",
+		"gen", "tex", "lavaflow",
 		"-out", outDir,
 		"-style", "magma",
 		"-size", "64",
@@ -34,7 +34,7 @@ func TestTexLavaFlowCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texlavaflow" ||
+	if !doc.OK || doc.Command != "gen" ||
 		doc.OutDir != outDir || doc.Style != "magma" ||
 		doc.Size != 64 || doc.Repeat != 3 || doc.Wear != 0.3 || doc.Seed != 17 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -91,7 +91,7 @@ func TestTexLavaFlowCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texlavaflow",
+		"gen", "tex", "lavaflow",
 		"-out", textDir,
 		"-style", "pahoehoe",
 		"-size", "48",
@@ -157,7 +157,7 @@ func TestTexLavaFlowDeterministicAndSeamless(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"texlavaflow",
+			"gen", "tex", "lavaflow",
 			"-out", tc.outDir,
 			"-style", "magma",
 			"-size", "64",
@@ -302,17 +302,17 @@ func TestTexLavaFlowCLIValidation(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "out")
 
 	cases := [][]string{
-		{"texlavaflow"},
-		{"texlavaflow", "extra-arg", "-out", outDir},
-		{"texlavaflow", "-style", "unknown", "-out", outDir},
-		{"texlavaflow", "-size", "8", "-out", outDir},
-		{"texlavaflow", "-size", "8192", "-out", outDir},
-		{"texlavaflow", "-repeat", "0", "-out", outDir},
-		{"texlavaflow", "-repeat", "32", "-out", outDir},
-		{"texlavaflow", "-wear", "-0.1", "-out", outDir},
-		{"texlavaflow", "-wear", "1.5", "-out", outDir},
-		{"texlavaflow", "-tint", "not-hex", "-out", outDir},
-		{"texlavaflow", "-tint", "#12345", "-out", outDir},
+		{"gen", "tex", "lavaflow"},
+		{"gen", "tex", "lavaflow", "extra-arg", "-out", outDir},
+		{"gen", "tex", "lavaflow", "-style", "unknown", "-out", outDir},
+		{"gen", "tex", "lavaflow", "-size", "8", "-out", outDir},
+		{"gen", "tex", "lavaflow", "-size", "8192", "-out", outDir},
+		{"gen", "tex", "lavaflow", "-repeat", "0", "-out", outDir},
+		{"gen", "tex", "lavaflow", "-repeat", "32", "-out", outDir},
+		{"gen", "tex", "lavaflow", "-wear", "-0.1", "-out", outDir},
+		{"gen", "tex", "lavaflow", "-wear", "1.5", "-out", outDir},
+		{"gen", "tex", "lavaflow", "-tint", "not-hex", "-out", outDir},
+		{"gen", "tex", "lavaflow", "-tint", "#12345", "-out", outDir},
 	}
 
 	for _, args := range cases {

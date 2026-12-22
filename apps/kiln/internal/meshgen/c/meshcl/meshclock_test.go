@@ -18,7 +18,7 @@ func TestMeshClockCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshclock",
+		"gen", "mesh", "clock",
 		"-style", "street",
 		"-hour", "4",
 		"-minute", "20",
@@ -36,7 +36,7 @@ func TestMeshClockCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshclock" || doc.Output != outStreet ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outStreet ||
 		doc.Style != "street" || doc.Hour != 4 || doc.Minute != 20 || !doc.Lit ||
 		doc.Submeshes != 3 || doc.CaseColor != "#1d2228" || doc.DialColor != "#fff8e8" ||
 		doc.HandColor != "#d4a84f" || doc.Vertices <= 0 || doc.Triangles <= 0 {
@@ -63,7 +63,7 @@ func TestMeshClockCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshclock",
+		"gen", "mesh", "clock",
 		"-style", "street",
 		"-lit=false",
 		"-json",
@@ -84,7 +84,7 @@ func TestMeshClockCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshclock",
+		"gen", "mesh", "clock",
 		"-o", outGF,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("meshclock plain exit %d, stderr=%s", code, stderr.String())
@@ -101,14 +101,14 @@ func TestMeshClockCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshclock"},
-		{"meshclock", "extra.glb", "-o", outPath},
-		{"meshclock", "-style", "sundial", "-o", outPath},
-		{"meshclock", "-hour", "-1", "-o", outPath},
-		{"meshclock", "-hour", "13", "-o", outPath},
-		{"meshclock", "-minute", "-5", "-o", outPath},
-		{"meshclock", "-minute", "65", "-o", outPath},
-		{"meshclock", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "clock"},
+		{"gen", "mesh", "clock", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "clock", "-style", "sundial", "-o", outPath},
+		{"gen", "mesh", "clock", "-hour", "-1", "-o", outPath},
+		{"gen", "mesh", "clock", "-hour", "13", "-o", outPath},
+		{"gen", "mesh", "clock", "-minute", "-5", "-o", outPath},
+		{"gen", "mesh", "clock", "-minute", "65", "-o", outPath},
+		{"gen", "mesh", "clock", "-height", "-1", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -120,9 +120,9 @@ func TestMeshClockCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex colors fail in author layer (ExitFailed).
 	for _, badFlag := range [][]string{
-		{"meshclock", "-case-color", "invalid", "-o", outPath},
-		{"meshclock", "-dial-color", "#12345", "-o", outPath},
-		{"meshclock", "-hand-color", "#gggggg", "-o", outPath},
+		{"gen", "mesh", "clock", "-case-color", "invalid", "-o", outPath},
+		{"gen", "mesh", "clock", "-dial-color", "#12345", "-o", outPath},
+		{"gen", "mesh", "clock", "-hand-color", "#gggggg", "-o", outPath},
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run(badFlag, nil, &stdout, &stderr); code != ExitFailed {

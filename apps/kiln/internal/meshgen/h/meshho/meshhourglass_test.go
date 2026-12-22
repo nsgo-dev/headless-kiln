@@ -18,7 +18,7 @@ func TestMeshHourglassCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshhourglass",
+		"gen", "mesh", "hourglass",
 		"-style", "gothic",
 		"-height", "0.40",
 		"-progress", "0.5",
@@ -36,7 +36,7 @@ func TestMeshHourglassCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshhourglass" || doc.Output != outGothic ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outGothic ||
 		doc.Style != "gothic" || doc.Pillars != 5 || !doc.Glow ||
 		doc.FrameColor != "#202228" || doc.SandColor != "#44eeff" || doc.GlassColor != "#d8f0ff" ||
 		doc.Submeshes != 3 || doc.Vertices <= 0 || doc.Triangles <= 0 {
@@ -63,7 +63,7 @@ func TestMeshHourglassCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshhourglass",
+		"gen", "mesh", "hourglass",
 		"-o", outBrass,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("meshhourglass plain exit %d, stderr=%s", code, stderr.String())
@@ -79,7 +79,7 @@ func TestMeshHourglassCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshhourglass",
+		"gen", "mesh", "hourglass",
 		"-style", "gothic",
 		"-glow=false",
 		"-json",
@@ -101,14 +101,14 @@ func TestMeshHourglassCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshhourglass"},
-		{"meshhourglass", "extra.glb", "-o", outPath},
-		{"meshhourglass", "-style", "crystal", "-o", outPath},
-		{"meshhourglass", "-height", "-1", "-o", outPath},
-		{"meshhourglass", "-progress", "-0.1", "-o", outPath},
-		{"meshhourglass", "-progress", "1.5", "-o", outPath},
-		{"meshhourglass", "-pillars", "2", "-o", outPath},
-		{"meshhourglass", "-pillars", "7", "-o", outPath},
+		{"gen", "mesh", "hourglass"},
+		{"gen", "mesh", "hourglass", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "hourglass", "-style", "crystal", "-o", outPath},
+		{"gen", "mesh", "hourglass", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "hourglass", "-progress", "-0.1", "-o", outPath},
+		{"gen", "mesh", "hourglass", "-progress", "1.5", "-o", outPath},
+		{"gen", "mesh", "hourglass", "-pillars", "2", "-o", outPath},
+		{"gen", "mesh", "hourglass", "-pillars", "7", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -120,9 +120,9 @@ func TestMeshHourglassCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex colors fail in author layer (ExitFailed).
 	for _, badFlag := range [][]string{
-		{"meshhourglass", "-frame-color", "brass", "-o", outPath},
-		{"meshhourglass", "-sand-color", "#12345", "-o", outPath},
-		{"meshhourglass", "-glass-color", "clear", "-o", outPath},
+		{"gen", "mesh", "hourglass", "-frame-color", "brass", "-o", outPath},
+		{"gen", "mesh", "hourglass", "-sand-color", "#12345", "-o", outPath},
+		{"gen", "mesh", "hourglass", "-glass-color", "clear", "-o", outPath},
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run(badFlag, nil, &stdout, &stderr); code != ExitFailed {

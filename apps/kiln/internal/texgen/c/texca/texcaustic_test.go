@@ -16,7 +16,7 @@ func TestTexCausticCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texcaustic",
+		"gen", "tex", "caustic",
 		"-width", "128",
 		"-height", "96",
 		"-mode", "prism",
@@ -38,7 +38,7 @@ func TestTexCausticCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texcaustic" || doc.Mode != "prism" ||
+	if !doc.OK || doc.Command != "gen" || doc.Mode != "prism" ||
 		doc.Width != 128 || doc.Height != 96 || doc.Cells != 6 || doc.Phase != 0.25 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -62,7 +62,7 @@ func TestTexCausticCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texcaustic",
+		"gen", "tex", "caustic",
 		"-width", "64",
 		"-height", "64",
 		"-mode", "ripples",
@@ -85,20 +85,20 @@ func TestTexCausticCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	usageCases := [][]string{
-		{"texcaustic"},
-		{"texcaustic", "extra-arg", "-o", outPath},
-		{"texcaustic", "-mode", "unknown", "-o", outPath},
-		{"texcaustic", "-width", "8", "-o", outPath},
-		{"texcaustic", "-width", "5000", "-o", outPath},
-		{"texcaustic", "-height", "4", "-o", outPath},
-		{"texcaustic", "-cells", "1", "-o", outPath},
-		{"texcaustic", "-cells", "100", "-o", outPath},
-		{"texcaustic", "-sharpness", "0.1", "-o", outPath},
-		{"texcaustic", "-sharpness", "20", "-o", outPath},
-		{"texcaustic", "-dispersion", "-0.01", "-o", outPath},
-		{"texcaustic", "-dispersion", "0.5", "-o", outPath},
-		{"texcaustic", "-brightness", "0.05", "-o", outPath},
-		{"texcaustic", "-brightness", "10", "-o", outPath},
+		{"gen", "tex", "caustic"},
+		{"gen", "tex", "caustic", "extra-arg", "-o", outPath},
+		{"gen", "tex", "caustic", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "caustic", "-width", "8", "-o", outPath},
+		{"gen", "tex", "caustic", "-width", "5000", "-o", outPath},
+		{"gen", "tex", "caustic", "-height", "4", "-o", outPath},
+		{"gen", "tex", "caustic", "-cells", "1", "-o", outPath},
+		{"gen", "tex", "caustic", "-cells", "100", "-o", outPath},
+		{"gen", "tex", "caustic", "-sharpness", "0.1", "-o", outPath},
+		{"gen", "tex", "caustic", "-sharpness", "20", "-o", outPath},
+		{"gen", "tex", "caustic", "-dispersion", "-0.01", "-o", outPath},
+		{"gen", "tex", "caustic", "-dispersion", "0.5", "-o", outPath},
+		{"gen", "tex", "caustic", "-brightness", "0.05", "-o", outPath},
+		{"gen", "tex", "caustic", "-brightness", "10", "-o", outPath},
 	}
 
 	for _, args := range usageCases {
@@ -110,14 +110,14 @@ func TestTexCausticCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails with ExitFailed and valid JSON failure envelope when -json is set.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texcaustic", "-color", "#ZZZZZZ", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "tex", "caustic", "-color", "#ZZZZZZ", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("invalid color exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 	var failDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {
 		t.Fatalf("unmarshal failure json: %v\n%s", err, stdout.String())
 	}
-	if failDoc.OK || failDoc.Command != "texcaustic" || failDoc.Error == "" {
+	if failDoc.OK || failDoc.Command != "gen" || failDoc.Error == "" {
 		t.Fatalf("unexpected failure json: %+v", failDoc)
 	}
 }

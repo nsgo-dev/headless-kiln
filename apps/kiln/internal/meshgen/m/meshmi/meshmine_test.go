@@ -180,7 +180,7 @@ func TestMeshMineCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshmine",
+		"gen", "mesh", "mine",
 		"-preset", "naval",
 		"-finish", "rusted",
 		"-scale", "1.5",
@@ -198,7 +198,7 @@ func TestMeshMineCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshmine" || doc.Output != outNaval ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outNaval ||
 		doc.Preset != "naval" || doc.Finish != "rusted" || doc.Horns != 14 ||
 		!doc.Armed || !doc.Chain || doc.Materials != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -221,7 +221,7 @@ func TestMeshMineCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshmine",
+		"gen", "mesh", "mine",
 		"-preset", "space",
 		"-horns", "8",
 		"-armed=false",
@@ -239,14 +239,14 @@ func TestMeshMineCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshmine"},
-		{"meshmine", "extra.glb", "-out", outPath},
-		{"meshmine", "-preset", "unknown", "-out", outPath},
-		{"meshmine", "-scale", "0", "-out", outPath},
-		{"meshmine", "-scale", "-1.5", "-out", outPath},
-		{"meshmine", "-horns", "5", "-out", outPath},
-		{"meshmine", "-horns", "19", "-out", outPath},
-		{"meshmine", "-finish", "chrome", "-out", outPath},
+		{"gen", "mesh", "mine"},
+		{"gen", "mesh", "mine", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "mine", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "mine", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "mine", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "mine", "-horns", "5", "-out", outPath},
+		{"gen", "mesh", "mine", "-horns", "19", "-out", outPath},
+		{"gen", "mesh", "mine", "-finish", "chrome", "-out", outPath},
 	}
 
 	for _, args := range cases {

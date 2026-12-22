@@ -61,7 +61,7 @@ func TestTexAzulejoCLIJSONAndAllStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "azulejo_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texazulejo",
+				"gen", "tex", "azulejo",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -95,7 +95,7 @@ func TestTexAzulejoCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texazulejo" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Size != 64 || doc.Style != style || doc.Repeat != 2 || doc.Seed != 77 {
@@ -266,7 +266,7 @@ func TestTexAzulejoOutputPathModesAndTextOutput(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texazulejo",
+		"gen", "tex", "azulejo",
 		"-out", outDir,
 		"-style", "moorish",
 		"-size", "32",
@@ -291,7 +291,7 @@ func TestTexAzulejoOutputPathModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texazulejo",
+		"gen", "tex", "azulejo",
 		"-out", pngPath,
 		"-style", "talavera",
 		"-size", "32",
@@ -313,17 +313,17 @@ func TestTexAzulejoCLIUsageErrors(t *testing.T) {
 	prefix := filepath.Join(dir, "bad")
 
 	cases := [][]string{
-		{"texazulejo"},
-		{"texazulejo", "extra", "-out", prefix},
-		{"texazulejo", "-out", prefix, "-style", "unknown"},
-		{"texazulejo", "-out", prefix, "-size", "8"},
-		{"texazulejo", "-out", prefix, "-size", "8192"},
-		{"texazulejo", "-out", prefix, "-repeat", "0"},
-		{"texazulejo", "-out", prefix, "-repeat", "64"},
-		{"texazulejo", "-out", prefix, "-wear", "-0.1"},
-		{"texazulejo", "-out", prefix, "-wear", "1.5"},
-		{"texazulejo", "-out", prefix, "-tint", "not-a-color"},
-		{"texazulejo", "-out", prefix, "-tint", "#123"},
+		{"gen", "tex", "azulejo"},
+		{"gen", "tex", "azulejo", "extra", "-out", prefix},
+		{"gen", "tex", "azulejo", "-out", prefix, "-style", "unknown"},
+		{"gen", "tex", "azulejo", "-out", prefix, "-size", "8"},
+		{"gen", "tex", "azulejo", "-out", prefix, "-size", "8192"},
+		{"gen", "tex", "azulejo", "-out", prefix, "-repeat", "0"},
+		{"gen", "tex", "azulejo", "-out", prefix, "-repeat", "64"},
+		{"gen", "tex", "azulejo", "-out", prefix, "-wear", "-0.1"},
+		{"gen", "tex", "azulejo", "-out", prefix, "-wear", "1.5"},
+		{"gen", "tex", "azulejo", "-out", prefix, "-tint", "not-a-color"},
+		{"gen", "tex", "azulejo", "-out", prefix, "-tint", "#123"},
 	}
 
 	for _, args := range cases {

@@ -30,7 +30,7 @@ func TestMeshHammockAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshhammock",
+				"gen", "mesh", "hammock",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -44,7 +44,7 @@ func TestMeshHammockAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshhammock" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Pillow || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -137,10 +137,10 @@ func TestMeshHammockDeterminismAndFlags(t *testing.T) {
 	p1 := filepath.Join(dir, "det1.glb")
 	p2 := filepath.Join(dir, "det2.glb")
 	var out1, err1, out2, err2 bytes.Buffer
-	if code := Run([]string{"meshhammock", "-style", "stand", "-seed", "77", "-o", p1}, nil, &out1, &err1); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "hammock", "-style", "stand", "-seed", "77", "-o", p1}, nil, &out1, &err1); code != ExitOK {
 		t.Fatalf("det1 exit %d: %s", code, err1.String())
 	}
-	if code := Run([]string{"meshhammock", "-style", "stand", "-seed", "77", "-o", p2}, nil, &out2, &err2); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "hammock", "-style", "stand", "-seed", "77", "-o", p2}, nil, &out2, &err2); code != ExitOK {
 		t.Fatalf("det2 exit %d: %s", code, err2.String())
 	}
 	b1, err := os.ReadFile(p1)
@@ -212,12 +212,12 @@ func TestMeshHammockUsageErrors(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"missing_out", []string{"meshhammock"}, "-o"},
-		{"positional_arg", []string{"meshhammock", "-o", "x.glb", "extra"}, "no positional"},
-		{"bad_style", []string{"meshhammock", "-o", "x.glb", "-style", "space"}, "-style"},
-		{"bad_width", []string{"meshhammock", "-o", "x.glb", "-width", "0.5"}, "-width"},
-		{"bad_depth", []string{"meshhammock", "-o", "x.glb", "-depth", "9.0"}, "-depth"},
-		{"bad_height", []string{"meshhammock", "-o", "x.glb", "-height", "0.1"}, "-height"},
+		{"missing_out", []string{"gen", "mesh", "hammock"}, "-o"},
+		{"positional_arg", []string{"gen", "mesh", "hammock", "-o", "x.glb", "extra"}, "no positional"},
+		{"bad_style", []string{"gen", "mesh", "hammock", "-o", "x.glb", "-style", "space"}, "-style"},
+		{"bad_width", []string{"gen", "mesh", "hammock", "-o", "x.glb", "-width", "0.5"}, "-width"},
+		{"bad_depth", []string{"gen", "mesh", "hammock", "-o", "x.glb", "-depth", "9.0"}, "-depth"},
+		{"bad_height", []string{"gen", "mesh", "hammock", "-o", "x.glb", "-height", "0.1"}, "-height"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

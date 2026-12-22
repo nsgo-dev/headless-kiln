@@ -21,7 +21,7 @@ func TestMeshShopCartAllStylesJSON(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshshopcart",
+				"gen", "mesh", "shopcart",
 				"-out", outPath,
 				"-style", style,
 				"-material", "chrome",
@@ -40,7 +40,7 @@ func TestMeshShopCartAllStylesJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshshopcart" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != style || doc.Material != "chrome" || !doc.Seat || doc.Seed != 7 {
@@ -84,7 +84,7 @@ func TestMeshShopCartSeatAndMaterialPresets(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshshopcart",
+		"gen", "mesh", "shopcart",
 		"-out", outWithSeat,
 		"-style", "grocery",
 		"-material", "galvanized",
@@ -101,7 +101,7 @@ func TestMeshShopCartSeatAndMaterialPresets(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshshopcart",
+		"gen", "mesh", "shopcart",
 		"-out", outNoSeat,
 		"-style", "grocery",
 		"-material", "galvanized",
@@ -153,9 +153,9 @@ func TestMeshShopCartDeterminismAndValidity(t *testing.T) {
 	outB := filepath.Join(dir, "b.glb")
 	outC := filepath.Join(dir, "c.glb")
 
-	argsA := []string{"meshshopcart", "-out", outA, "-style", "grocery", "-seed", "42", "-json"}
-	argsB := []string{"meshshopcart", "-out", outB, "-style", "grocery", "-seed", "42", "-json"}
-	argsC := []string{"meshshopcart", "-out", outC, "-style", "grocery", "-seed", "99", "-json"}
+	argsA := []string{"gen", "mesh", "shopcart", "-out", outA, "-style", "grocery", "-seed", "42", "-json"}
+	argsB := []string{"gen", "mesh", "shopcart", "-out", outB, "-style", "grocery", "-seed", "42", "-json"}
+	argsC := []string{"gen", "mesh", "shopcart", "-out", outC, "-style", "grocery", "-seed", "99", "-json"}
 
 	for _, args := range [][]string{argsA, argsB, argsC} {
 		var outBuf, errBuf bytes.Buffer
@@ -242,14 +242,14 @@ func TestMeshShopCartValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"meshshopcart"}},
-		{"bad_ext", []string{"meshshopcart", "-out", filepath.Join(dir, "out.obj")}},
-		{"bad_style", []string{"meshshopcart", "-out", validOut, "-style", "basket"}},
-		{"bad_material", []string{"meshshopcart", "-out", validOut, "-material", "wood"}},
-		{"bad_length", []string{"meshshopcart", "-out", validOut, "-length", "0"}},
-		{"bad_width", []string{"meshshopcart", "-out", validOut, "-width", "-0.5"}},
-		{"bad_height", []string{"meshshopcart", "-out", validOut, "-height", "0"}},
-		{"extra_arg", []string{"meshshopcart", "-out", validOut, "extra"}},
+		{"missing_out", []string{"gen", "mesh", "shopcart"}},
+		{"bad_ext", []string{"gen", "mesh", "shopcart", "-out", filepath.Join(dir, "out.obj")}},
+		{"bad_style", []string{"gen", "mesh", "shopcart", "-out", validOut, "-style", "basket"}},
+		{"bad_material", []string{"gen", "mesh", "shopcart", "-out", validOut, "-material", "wood"}},
+		{"bad_length", []string{"gen", "mesh", "shopcart", "-out", validOut, "-length", "0"}},
+		{"bad_width", []string{"gen", "mesh", "shopcart", "-out", validOut, "-width", "-0.5"}},
+		{"bad_height", []string{"gen", "mesh", "shopcart", "-out", validOut, "-height", "0"}},
+		{"extra_arg", []string{"gen", "mesh", "shopcart", "-out", validOut, "extra"}},
 	}
 
 	for _, tc := range cases {

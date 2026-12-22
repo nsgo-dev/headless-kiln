@@ -30,7 +30,7 @@ func TestMeshArenaCLIAllStylesJSON(t *testing.T) {
 			outPath := filepath.Join(dir, st.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"mesharena",
+				"gen", "mesh", "arena",
 				"-o", outPath,
 				"-style", st.name,
 				"-radius", "12.0",
@@ -65,7 +65,7 @@ func TestMeshArenaCLIAllStylesJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "mesharena" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != st.name || doc.Tiers != 6 || doc.Gates != 2 || doc.Glow != st.wantGlow {
@@ -102,7 +102,7 @@ func TestMeshArenaCLITextAndOverrides(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"mesharena",
+		"gen", "mesh", "arena",
 		"-o", outPath,
 		"-style", "colosseum",
 		"-radius", "14",
@@ -129,7 +129,7 @@ func TestMeshArenaCLITextAndOverrides(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"mesharena",
+		"gen", "mesh", "arena",
 		"-o", outSciFi,
 		"-style", "scifi",
 		"-glow=false",
@@ -155,14 +155,14 @@ func TestMeshArenaCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"mesharena"},
-		{"mesharena", "-o", outPath, "extra"},
-		{"mesharena", "-o", outPath, "-radius", "0"},
-		{"mesharena", "-o", outPath, "-tiers", "1"},
-		{"mesharena", "-o", outPath, "-tiers", "12"},
-		{"mesharena", "-o", outPath, "-gates", "0"},
-		{"mesharena", "-o", outPath, "-gates", "5"},
-		{"mesharena", "-o", outPath, "-style", "unknown"},
+		{"gen", "mesh", "arena"},
+		{"gen", "mesh", "arena", "-o", outPath, "extra"},
+		{"gen", "mesh", "arena", "-o", outPath, "-radius", "0"},
+		{"gen", "mesh", "arena", "-o", outPath, "-tiers", "1"},
+		{"gen", "mesh", "arena", "-o", outPath, "-tiers", "12"},
+		{"gen", "mesh", "arena", "-o", outPath, "-gates", "0"},
+		{"gen", "mesh", "arena", "-o", outPath, "-gates", "5"},
+		{"gen", "mesh", "arena", "-o", outPath, "-style", "unknown"},
 	}
 
 	for _, args := range cases {

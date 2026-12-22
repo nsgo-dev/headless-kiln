@@ -17,7 +17,7 @@ func TestMeshStageCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshstage",
+		"gen", "mesh", "stage",
 		"-style", "concert",
 		"-width", "10.5",
 		"-depth", "6.8",
@@ -36,7 +36,7 @@ func TestMeshStageCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshstage" || doc.Output != outConcert ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outConcert ||
 		doc.Style != "concert" || !doc.Lit || doc.Materials != 3 ||
 		doc.Vertices == 0 || doc.Triangles == 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -71,7 +71,7 @@ func TestMeshStageCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshstage",
+			"gen", "mesh", "stage",
 			"-style", tc.style,
 			"-lit=" + tc.lit,
 			"-o", out,
@@ -89,12 +89,12 @@ func TestMeshStageCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshstage"},
-		{"meshstage", "extra.glb", "-o", outPath},
-		{"meshstage", "-style", "circus", "-o", outPath},
-		{"meshstage", "-width", "-1", "-o", outPath},
-		{"meshstage", "-depth", "-2", "-o", outPath},
-		{"meshstage", "-height", "-3", "-o", outPath},
+		{"gen", "mesh", "stage"},
+		{"gen", "mesh", "stage", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "stage", "-style", "circus", "-o", outPath},
+		{"gen", "mesh", "stage", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "stage", "-depth", "-2", "-o", outPath},
+		{"gen", "mesh", "stage", "-height", "-3", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -106,7 +106,7 @@ func TestMeshStageCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshstage", "-glow-color", "not-a-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "stage", "-glow-color", "not-a-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

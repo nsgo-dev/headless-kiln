@@ -31,7 +31,7 @@ func TestMeshSentryBoxAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshsentrybox",
+				"gen", "mesh", "sentrybox",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -45,7 +45,7 @@ func TestMeshSentryBoxAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshsentrybox" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Lit || !doc.Detail || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -220,11 +220,11 @@ func TestMeshSentryBoxValidationErrors(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"missing_out", []string{"meshsentrybox"}, "needs -o"},
-		{"bad_style", []string{"meshsentrybox", "-o", outPath, "-style", "bunker"}, "-style must be"},
-		{"negative_width", []string{"meshsentrybox", "-o", outPath, "-width", "-1"}, "-width must be"},
-		{"huge_height", []string{"meshsentrybox", "-o", outPath, "-height", "99"}, "-height must be"},
-		{"extra_arg", []string{"meshsentrybox", "-o", outPath, "extra"}, "no positional arguments"},
+		{"missing_out", []string{"gen", "mesh", "sentrybox"}, "needs -o"},
+		{"bad_style", []string{"gen", "mesh", "sentrybox", "-o", outPath, "-style", "bunker"}, "-style must be"},
+		{"negative_width", []string{"gen", "mesh", "sentrybox", "-o", outPath, "-width", "-1"}, "-width must be"},
+		{"huge_height", []string{"gen", "mesh", "sentrybox", "-o", outPath, "-height", "99"}, "-height must be"},
+		{"extra_arg", []string{"gen", "mesh", "sentrybox", "-o", outPath, "extra"}, "no positional arguments"},
 	}
 
 	for _, tc := range cases {

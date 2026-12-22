@@ -31,7 +31,7 @@ func TestMeshDovecoteAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshdovecote",
+				"gen", "mesh", "dovecote",
 				"-style", tc.name,
 				"-birds=true",
 				"-seed", "42",
@@ -46,7 +46,7 @@ func TestMeshDovecoteAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshdovecote" || doc.Output != outPath || doc.Style != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Style != tc.name {
 				t.Fatalf("unexpected doc: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < tc.minSubmeshes {
@@ -105,7 +105,7 @@ func TestMeshDovecoteFlagsDimensionsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshdovecote",
+			"gen", "mesh", "dovecote",
 			"-style", "stone",
 			"-width", "4.2",
 			"-depth", "3.8",
@@ -171,14 +171,14 @@ func TestMeshDovecoteCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshdovecote"},
-		{"meshdovecote", "extra.glb", "-o", outPath},
-		{"meshdovecote", "-style", "castle", "-o", outPath},
-		{"meshdovecote", "-width", "-1", "-o", outPath},
-		{"meshdovecote", "-width", "0.1", "-o", outPath},
-		{"meshdovecote", "-depth", "50", "-o", outPath},
-		{"meshdovecote", "-height", "0.2", "-o", outPath},
-		{"meshdovecote", "-height", "99", "-o", outPath},
+		{"gen", "mesh", "dovecote"},
+		{"gen", "mesh", "dovecote", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "dovecote", "-style", "castle", "-o", outPath},
+		{"gen", "mesh", "dovecote", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "dovecote", "-width", "0.1", "-o", outPath},
+		{"gen", "mesh", "dovecote", "-depth", "50", "-o", outPath},
+		{"gen", "mesh", "dovecote", "-height", "0.2", "-o", outPath},
+		{"gen", "mesh", "dovecote", "-height", "99", "-o", outPath},
 	}
 
 	for _, args := range cases {

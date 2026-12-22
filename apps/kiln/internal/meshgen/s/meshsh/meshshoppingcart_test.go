@@ -167,7 +167,7 @@ func TestMeshShoppingCartCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshshoppingcart",
+		"gen", "mesh", "shoppingcart",
 		"-preset", "full",
 		"-scale", "1.25",
 		"-items=true",
@@ -184,7 +184,7 @@ func TestMeshShoppingCartCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshshoppingcart" || doc.Output != outFull ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outFull ||
 		doc.Preset != "full" || doc.Color != "blue" || !doc.Items ||
 		doc.Count != 3 || doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 5 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -210,7 +210,7 @@ func TestMeshShoppingCartCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshshoppingcart",
+		"gen", "mesh", "shoppingcart",
 		"-preset", "flatbed",
 		"-color", "yellow",
 		"-items=true",
@@ -230,14 +230,14 @@ func TestMeshShoppingCartCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshshoppingcart"},
-		{"meshshoppingcart", "extra.glb", "-out", outPath},
-		{"meshshoppingcart", "-preset", "unknown", "-out", outPath},
-		{"meshshoppingcart", "-scale", "0", "-out", outPath},
-		{"meshshoppingcart", "-scale", "20", "-out", outPath},
-		{"meshshoppingcart", "-count", "1", "-out", outPath},
-		{"meshshoppingcart", "-count", "6", "-out", outPath},
-		{"meshshoppingcart", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "shoppingcart"},
+		{"gen", "mesh", "shoppingcart", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "shoppingcart", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "shoppingcart", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "shoppingcart", "-scale", "20", "-out", outPath},
+		{"gen", "mesh", "shoppingcart", "-count", "1", "-out", outPath},
+		{"gen", "mesh", "shoppingcart", "-count", "6", "-out", outPath},
+		{"gen", "mesh", "shoppingcart", "-color", "purple", "-out", outPath},
 	}
 
 	for _, args := range cases {

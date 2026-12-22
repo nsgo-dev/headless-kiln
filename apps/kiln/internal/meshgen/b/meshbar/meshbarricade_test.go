@@ -19,7 +19,7 @@ func TestMeshBarricadeCLIOperations(t *testing.T) {
 	outSciFi := filepath.Join(dir, "scifi_cover.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshbarricade",
+		"gen", "mesh", "barricade",
 		"-style", "scifi",
 		"-length", "3.0",
 		"-height", "1.2",
@@ -37,7 +37,7 @@ func TestMeshBarricadeCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshbarricade" || doc.Output != outSciFi ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outSciFi ||
 		doc.Style != "scifi" || doc.Parts != 3 || doc.Materials != 3 ||
 		doc.BodyColor != "#2b323c" || doc.AccentColor != "#00d4ff" ||
 		doc.Triangles <= 0 || math.Abs(doc.BoundsMin[1]) > 1e-5 {
@@ -62,7 +62,7 @@ func TestMeshBarricadeCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshbarricade",
+			"gen", "mesh", "barricade",
 			"-style", style,
 			"-curve", "15",
 			"-o", outPath,
@@ -87,13 +87,13 @@ func TestMeshBarricadeCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshbarricade"},
-		{"meshbarricade", "extra.glb", "-o", outPath},
-		{"meshbarricade", "-style", "hedge", "-o", outPath},
-		{"meshbarricade", "-length", "0", "-o", outPath},
-		{"meshbarricade", "-height", "-1", "-o", outPath},
-		{"meshbarricade", "-curve", "-1", "-o", outPath},
-		{"meshbarricade", "-curve", "91", "-o", outPath},
+		{"gen", "mesh", "barricade"},
+		{"gen", "mesh", "barricade", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "barricade", "-style", "hedge", "-o", outPath},
+		{"gen", "mesh", "barricade", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "barricade", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "barricade", "-curve", "-1", "-o", outPath},
+		{"gen", "mesh", "barricade", "-curve", "91", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -105,12 +105,12 @@ func TestMeshBarricadeCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshbarricade", "-body-color", "badhex", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "barricade", "-body-color", "badhex", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad body-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"meshbarricade", "-accent-color", "#12", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "barricade", "-accent-color", "#12", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad accent-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

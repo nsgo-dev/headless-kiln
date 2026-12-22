@@ -21,7 +21,7 @@ func TestMeshTreadmillAllPresetsJSON(t *testing.T) {
 			outPath := filepath.Join(dir, preset+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshtreadmill",
+				"gen", "mesh", "treadmill",
 				"-out", outPath,
 				"-preset", preset,
 				"-scale", "1.0",
@@ -40,7 +40,7 @@ func TestMeshTreadmillAllPresetsJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshtreadmill" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Preset != preset || doc.Finish != "charcoal" || !doc.Console || !doc.Bottle || doc.Seed != 42 {
@@ -132,7 +132,7 @@ func TestMeshTreadmillFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshtreadmill",
+			"gen", "mesh", "treadmill",
 			"-out", out,
 			"-preset", "commercial",
 			"-incline", "6",
@@ -220,14 +220,14 @@ func TestMeshTreadmillUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshtreadmill"},
-		{"meshtreadmill", "extra.glb", "-out", outPath},
-		{"meshtreadmill", "-out", outPath, "-preset", "unknown"},
-		{"meshtreadmill", "-out", outPath, "-finish", "gold"},
-		{"meshtreadmill", "-out", outPath, "-scale", "0"},
-		{"meshtreadmill", "-out", outPath, "-scale", "-1"},
-		{"meshtreadmill", "-out", outPath, "-incline", "-0.5"},
-		{"meshtreadmill", "-out", outPath, "-incline", "16"},
+		{"gen", "mesh", "treadmill"},
+		{"gen", "mesh", "treadmill", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "treadmill", "-out", outPath, "-preset", "unknown"},
+		{"gen", "mesh", "treadmill", "-out", outPath, "-finish", "gold"},
+		{"gen", "mesh", "treadmill", "-out", outPath, "-scale", "0"},
+		{"gen", "mesh", "treadmill", "-out", outPath, "-scale", "-1"},
+		{"gen", "mesh", "treadmill", "-out", outPath, "-incline", "-0.5"},
+		{"gen", "mesh", "treadmill", "-out", outPath, "-incline", "16"},
 	}
 
 	for _, args := range cases {

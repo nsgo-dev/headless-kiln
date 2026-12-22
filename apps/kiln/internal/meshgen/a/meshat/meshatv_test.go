@@ -29,7 +29,7 @@ func TestMeshATVAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, tc.style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshatv",
+				"gen", "mesh", "atv",
 				"-style", tc.style,
 				"-lit=true",
 				"-seed", "7",
@@ -44,7 +44,7 @@ func TestMeshATVAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshatv" || doc.Output != outPath || doc.Style != tc.style {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Style != tc.style {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if !doc.Lit || !doc.HasEmissive {
@@ -214,7 +214,7 @@ func TestMeshATVSteerLitAndDimensions(t *testing.T) {
 	out := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshatv",
+		"gen", "mesh", "atv",
 		"-style", "utility",
 		"-steer", "-12.5",
 		"-lit=false",
@@ -264,14 +264,14 @@ func TestMeshATVCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshatv"},
-		{"meshatv", "extra.glb", "-o", outPath},
-		{"meshatv", "-style", "unknown", "-o", outPath},
-		{"meshatv", "-width", "-1", "-o", outPath},
-		{"meshatv", "-depth", "-0.5", "-o", outPath},
-		{"meshatv", "-height", "-2", "-o", outPath},
-		{"meshatv", "-steer", "-31", "-o", outPath},
-		{"meshatv", "-steer", "30.5", "-o", outPath},
+		{"gen", "mesh", "atv"},
+		{"gen", "mesh", "atv", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "atv", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "atv", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "atv", "-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "atv", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "atv", "-steer", "-31", "-o", outPath},
+		{"gen", "mesh", "atv", "-steer", "30.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

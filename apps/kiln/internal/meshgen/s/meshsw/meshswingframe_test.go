@@ -193,7 +193,7 @@ func TestMeshSwingFrameCLIOperations(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			args := append([]string{
-				"meshswingframe",
+				"gen", "mesh", "swingframe",
 				"-style", tc.style,
 				"-width", "3.4",
 				"-depth", "2.1",
@@ -212,7 +212,7 @@ func TestMeshSwingFrameCLIOperations(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshswingframe" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.style || doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Materials < 4 {
 				t.Fatalf("unexpected json result: %+v", doc)
 			}
@@ -244,16 +244,16 @@ func TestMeshSwingFrameCLIValidationErrors(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"missing_out", []string{"meshswingframe"}, "needs -o"},
-		{"positional_arg", []string{"meshswingframe", "-o", out, "extra"}, "no positional"},
-		{"bad_style", []string{"meshswingframe", "-o", out, "-style", "hammock"}, "-style must be"},
-		{"bad_width", []string{"meshswingframe", "-o", out, "-width", "0"}, "-width must be"},
-		{"bad_depth", []string{"meshswingframe", "-o", out, "-depth", "-1"}, "-depth must be"},
-		{"bad_height", []string{"meshswingframe", "-o", out, "-height", "0"}, "-height must be"},
-		{"seats_low", []string{"meshswingframe", "-o", out, "-seats", "0"}, "-seats must be"},
-		{"seats_high", []string{"meshswingframe", "-o", out, "-seats", "5"}, "-seats must be"},
-		{"swing_low", []string{"meshswingframe", "-o", out, "-swing", "-35"}, "-swing must be"},
-		{"swing_high", []string{"meshswingframe", "-o", out, "-swing", "45"}, "-swing must be"},
+		{"missing_out", []string{"gen", "mesh", "swingframe"}, "needs -o"},
+		{"positional_arg", []string{"gen", "mesh", "swingframe", "-o", out, "extra"}, "no positional"},
+		{"bad_style", []string{"gen", "mesh", "swingframe", "-o", out, "-style", "hammock"}, "-style must be"},
+		{"bad_width", []string{"gen", "mesh", "swingframe", "-o", out, "-width", "0"}, "-width must be"},
+		{"bad_depth", []string{"gen", "mesh", "swingframe", "-o", out, "-depth", "-1"}, "-depth must be"},
+		{"bad_height", []string{"gen", "mesh", "swingframe", "-o", out, "-height", "0"}, "-height must be"},
+		{"seats_low", []string{"gen", "mesh", "swingframe", "-o", out, "-seats", "0"}, "-seats must be"},
+		{"seats_high", []string{"gen", "mesh", "swingframe", "-o", out, "-seats", "5"}, "-seats must be"},
+		{"swing_low", []string{"gen", "mesh", "swingframe", "-o", out, "-swing", "-35"}, "-swing must be"},
+		{"swing_high", []string{"gen", "mesh", "swingframe", "-o", out, "-swing", "45"}, "-swing must be"},
 	}
 
 	for _, tc := range cases {

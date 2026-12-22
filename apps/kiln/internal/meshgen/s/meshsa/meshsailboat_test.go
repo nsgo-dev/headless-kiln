@@ -30,7 +30,7 @@ func TestMeshSailboatAllStylesAndGLBValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshsailboat",
+				"gen", "mesh", "sailboat",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -44,7 +44,7 @@ func TestMeshSailboatAllStylesAndGLBValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshsailboat" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Sails || !doc.Lit || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -193,7 +193,7 @@ func TestMeshSailboatDeterminismAndPlainOutput(t *testing.T) {
 	var lastStdout string
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
-		code := Run([]string{"meshsailboat", "-style", "cutter", "-sails=true", "-lit=false", "-seed", "99", "-o", out}, nil, &stdout, &stderr)
+		code := Run([]string{"gen", "mesh", "sailboat", "-style", "cutter", "-sails=true", "-lit=false", "-seed", "99", "-o", out}, nil, &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("run failed: code=%d stderr=%s", code, stderr.String())
 		}
@@ -222,14 +222,14 @@ func TestMeshSailboatValidationErrors(t *testing.T) {
 	out := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshsailboat"},
-		{"meshsailboat", "extra.glb", "-o", out},
-		{"meshsailboat", "-style", "galleon", "-o", out},
-		{"meshsailboat", "-width", "-1", "-o", out},
-		{"meshsailboat", "-width", "0.2", "-o", out},
-		{"meshsailboat", "-width", "55", "-o", out},
-		{"meshsailboat", "-depth", "0.1", "-o", out},
-		{"meshsailboat", "-height", "60", "-o", out},
+		{"gen", "mesh", "sailboat"},
+		{"gen", "mesh", "sailboat", "extra.glb", "-o", out},
+		{"gen", "mesh", "sailboat", "-style", "galleon", "-o", out},
+		{"gen", "mesh", "sailboat", "-width", "-1", "-o", out},
+		{"gen", "mesh", "sailboat", "-width", "0.2", "-o", out},
+		{"gen", "mesh", "sailboat", "-width", "55", "-o", out},
+		{"gen", "mesh", "sailboat", "-depth", "0.1", "-o", out},
+		{"gen", "mesh", "sailboat", "-height", "60", "-o", out},
 	}
 
 	for _, args := range cases {

@@ -105,7 +105,7 @@ func TestTexCarbonHoneycombCLIJSONAndAllStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "ch_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texcarbonhoneycomb",
+				"gen", "tex", "carbonhoneycomb",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -143,7 +143,7 @@ func TestTexCarbonHoneycombCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texcarbonhoneycomb" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Size != 64 || doc.Style != style || doc.Repeat != 4 || doc.Tint != "graphite" || doc.Seed != 101 {
@@ -329,7 +329,7 @@ func TestTexCarbonHoneycombOutputModesAndTextOutput(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texcarbonhoneycomb",
+		"gen", "tex", "carbonhoneycomb",
 		"-out", outDir,
 		"-style", "aluminum",
 		"-size", "32",
@@ -354,7 +354,7 @@ func TestTexCarbonHoneycombOutputModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texcarbonhoneycomb",
+		"gen", "tex", "carbonhoneycomb",
 		"-out", pngPath,
 		"-style", "armor",
 		"-size", "32",
@@ -376,16 +376,16 @@ func TestTexCarbonHoneycombCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"texcarbonhoneycomb", "-json"}, ExitUsage},
-		{"positional-arg", []string{"texcarbonhoneycomb", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"texcarbonhoneycomb", "-out", out, "-style", "wood", "-json"}, ExitUsage},
-		{"bad-tint", []string{"texcarbonhoneycomb", "-out", out, "-tint", "purple", "-json"}, ExitUsage},
-		{"small-size", []string{"texcarbonhoneycomb", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"texcarbonhoneycomb", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"zero-repeat", []string{"texcarbonhoneycomb", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"texcarbonhoneycomb", "-out", out, "-repeat", "32", "-json"}, ExitUsage},
-		{"negative-wear", []string{"texcarbonhoneycomb", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"texcarbonhoneycomb", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "carbonhoneycomb", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "carbonhoneycomb", "-out", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "carbonhoneycomb", "-out", out, "-style", "wood", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "carbonhoneycomb", "-out", out, "-tint", "purple", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "carbonhoneycomb", "-out", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "carbonhoneycomb", "-out", out, "-size", "8192", "-json"}, ExitUsage},
+		{"zero-repeat", []string{"gen", "tex", "carbonhoneycomb", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "carbonhoneycomb", "-out", out, "-repeat", "32", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "carbonhoneycomb", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "carbonhoneycomb", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -403,7 +403,7 @@ func TestTexCarbonHoneycombCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texcarbonhoneycomb" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

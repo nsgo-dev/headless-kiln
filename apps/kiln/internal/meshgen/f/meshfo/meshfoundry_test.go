@@ -159,7 +159,7 @@ func TestMeshFoundryCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshfoundry",
+		"gen", "mesh", "foundry",
 		"-preset", "ladle",
 		"-scale", "1.5",
 		"-molten=true",
@@ -176,7 +176,7 @@ func TestMeshFoundryCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshfoundry" || doc.Output != outLadle ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outLadle ||
 		doc.Preset != "ladle" || doc.Finish != "industrial" || !doc.Molten ||
 		doc.Ingots != 6 || doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 5 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -199,7 +199,7 @@ func TestMeshFoundryCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshfoundry",
+		"gen", "mesh", "foundry",
 		"-preset", "crucible",
 		"-finish", "brick",
 		"-ingots", "3",
@@ -217,15 +217,15 @@ func TestMeshFoundryCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshfoundry"},
-		{"meshfoundry", "extra.glb", "-out", outPath},
-		{"meshfoundry", "-preset", "unknown", "-out", outPath},
-		{"meshfoundry", "-scale", "0", "-out", outPath},
-		{"meshfoundry", "-scale", "-1.5", "-out", outPath},
-		{"meshfoundry", "-scale", "101", "-out", outPath},
-		{"meshfoundry", "-ingots", "-1", "-out", outPath},
-		{"meshfoundry", "-ingots", "13", "-out", outPath},
-		{"meshfoundry", "-finish", "plastic", "-out", outPath},
+		{"gen", "mesh", "foundry"},
+		{"gen", "mesh", "foundry", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "foundry", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "foundry", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "foundry", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "foundry", "-scale", "101", "-out", outPath},
+		{"gen", "mesh", "foundry", "-ingots", "-1", "-out", outPath},
+		{"gen", "mesh", "foundry", "-ingots", "13", "-out", outPath},
+		{"gen", "mesh", "foundry", "-finish", "plastic", "-out", outPath},
 	}
 
 	for _, args := range cases {

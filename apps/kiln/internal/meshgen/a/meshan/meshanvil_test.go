@@ -21,7 +21,7 @@ func TestMeshAnvilCLIAllStylesJSON(t *testing.T) {
 			outPath := filepath.Join(dir, "anvil-"+style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshanvil",
+				"gen", "mesh", "anvil",
 				"-style", style,
 				"-hammer",
 				"-seed", "7",
@@ -47,7 +47,7 @@ func TestMeshAnvilCLIAllStylesJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nstdout=%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshanvil" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != style || !doc.Hammer || doc.Vertices <= 0 || doc.Triangles <= 0 {
@@ -75,7 +75,7 @@ func TestMeshAnvilCLITextAndStand(t *testing.T) {
 	outPath := filepath.Join(t.TempDir(), "dwarven-stand.glb")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshanvil",
+		"gen", "mesh", "anvil",
 		"-style", "dwarven",
 		"-stand",
 		"-length", "0.85",
@@ -101,11 +101,11 @@ func TestMeshAnvilCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_output", []string{"meshanvil"}},
-		{"extra_positional", []string{"meshanvil", "extra.glb", "-o", outPath}},
-		{"bad_style", []string{"meshanvil", "-style", "unknown", "-o", outPath}},
-		{"bad_length", []string{"meshanvil", "-length", "-1", "-o", outPath}},
-		{"bad_height", []string{"meshanvil", "-height", "-0.5", "-o", outPath}},
+		{"missing_output", []string{"gen", "mesh", "anvil"}},
+		{"extra_positional", []string{"gen", "mesh", "anvil", "extra.glb", "-o", outPath}},
+		{"bad_style", []string{"gen", "mesh", "anvil", "-style", "unknown", "-o", outPath}},
+		{"bad_length", []string{"gen", "mesh", "anvil", "-length", "-1", "-o", outPath}},
+		{"bad_height", []string{"gen", "mesh", "anvil", "-height", "-0.5", "-o", outPath}},
 	}
 
 	for _, tc := range cases {

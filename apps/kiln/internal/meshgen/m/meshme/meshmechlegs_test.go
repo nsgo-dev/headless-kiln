@@ -28,7 +28,7 @@ func TestMeshMechLegsStylesAndValidity(t *testing.T) {
 			out := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshmechlegs",
+				"gen", "mesh", "mechlegs",
 				"-style", tc.name,
 				"-stride", "0.45",
 				"-lit=true",
@@ -44,7 +44,7 @@ func TestMeshMechLegsStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshmechlegs" || doc.Output != out || doc.Style != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != out || doc.Style != tc.name {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if !doc.Lit || !doc.HasEmissive {
@@ -132,7 +132,7 @@ func TestMeshMechLegsDeterminismAndVariations(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshmechlegs",
+			"gen", "mesh", "mechlegs",
 			"-style", "biped",
 			"-width", "3.8",
 			"-depth", "3.0",
@@ -225,17 +225,17 @@ func TestMeshMechLegsUsageErrors(t *testing.T) {
 	out := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshmechlegs"},
-		{"meshmechlegs", "extra.glb", "-out", out},
-		{"meshmechlegs", "-style", "hexapod", "-out", out},
-		{"meshmechlegs", "-material", "neonpink", "-out", out},
-		{"meshmechlegs", "-width", "-1", "-out", out},
-		{"meshmechlegs", "-width", "0.2", "-out", out},
-		{"meshmechlegs", "-width", "100", "-out", out},
-		{"meshmechlegs", "-depth", "0.1", "-out", out},
-		{"meshmechlegs", "-height", "99", "-out", out},
-		{"meshmechlegs", "-stride", "-0.1", "-out", out},
-		{"meshmechlegs", "-stride", "1.5", "-out", out},
+		{"gen", "mesh", "mechlegs"},
+		{"gen", "mesh", "mechlegs", "extra.glb", "-out", out},
+		{"gen", "mesh", "mechlegs", "-style", "hexapod", "-out", out},
+		{"gen", "mesh", "mechlegs", "-material", "neonpink", "-out", out},
+		{"gen", "mesh", "mechlegs", "-width", "-1", "-out", out},
+		{"gen", "mesh", "mechlegs", "-width", "0.2", "-out", out},
+		{"gen", "mesh", "mechlegs", "-width", "100", "-out", out},
+		{"gen", "mesh", "mechlegs", "-depth", "0.1", "-out", out},
+		{"gen", "mesh", "mechlegs", "-height", "99", "-out", out},
+		{"gen", "mesh", "mechlegs", "-stride", "-0.1", "-out", out},
+		{"gen", "mesh", "mechlegs", "-stride", "1.5", "-out", out},
 	}
 
 	for _, args := range cases {

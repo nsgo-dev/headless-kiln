@@ -16,7 +16,7 @@ func TestTexLavaCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texlava",
+		"gen", "tex", "lava",
 		"-width", "128",
 		"-height", "96",
 		"-mode", "plasma",
@@ -36,7 +36,7 @@ func TestTexLavaCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texlava" || doc.Mode != "plasma" ||
+	if !doc.OK || doc.Command != "gen" || doc.Mode != "plasma" ||
 		doc.Width != 128 || doc.Height != 96 || doc.Scale != 6 || !doc.EmissiveOnly || doc.HeightMap {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -60,7 +60,7 @@ func TestTexLavaCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texlava",
+		"gen", "tex", "lava",
 		"-width", "64",
 		"-height", "64",
 		"-mode", "flowing",
@@ -89,21 +89,21 @@ func TestTexLavaCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	usageCases := [][]string{
-		{"texlava"},
-		{"texlava", "extra-arg", "-o", outPath},
-		{"texlava", "-mode", "unknown", "-o", outPath},
-		{"texlava", "-width", "8", "-o", outPath},
-		{"texlava", "-width", "5000", "-o", outPath},
-		{"texlava", "-height", "4", "-o", outPath},
-		{"texlava", "-scale", "1", "-o", outPath},
-		{"texlava", "-scale", "64", "-o", outPath},
-		{"texlava", "-heat", "0.01", "-o", outPath},
-		{"texlava", "-heat", "1.5", "-o", outPath},
-		{"texlava", "-warp", "-0.1", "-o", outPath},
-		{"texlava", "-warp", "8.0", "-o", outPath},
-		{"texlava", "-crust", "0.01", "-o", outPath},
-		{"texlava", "-crust", "0.99", "-o", outPath},
-		{"texlava", "-emissive", "-heightmap", "-o", outPath},
+		{"gen", "tex", "lava"},
+		{"gen", "tex", "lava", "extra-arg", "-o", outPath},
+		{"gen", "tex", "lava", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "lava", "-width", "8", "-o", outPath},
+		{"gen", "tex", "lava", "-width", "5000", "-o", outPath},
+		{"gen", "tex", "lava", "-height", "4", "-o", outPath},
+		{"gen", "tex", "lava", "-scale", "1", "-o", outPath},
+		{"gen", "tex", "lava", "-scale", "64", "-o", outPath},
+		{"gen", "tex", "lava", "-heat", "0.01", "-o", outPath},
+		{"gen", "tex", "lava", "-heat", "1.5", "-o", outPath},
+		{"gen", "tex", "lava", "-warp", "-0.1", "-o", outPath},
+		{"gen", "tex", "lava", "-warp", "8.0", "-o", outPath},
+		{"gen", "tex", "lava", "-crust", "0.01", "-o", outPath},
+		{"gen", "tex", "lava", "-crust", "0.99", "-o", outPath},
+		{"gen", "tex", "lava", "-emissive", "-heightmap", "-o", outPath},
 	}
 
 	for _, args := range usageCases {
@@ -115,14 +115,14 @@ func TestTexLavaCLIUsageErrors(t *testing.T) {
 
 	// Mutually exclusive flags with -json still write a valid JSON failure envelope.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texlava", "-emissive", "-heightmap", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
+	if code := Run([]string{"gen", "tex", "lava", "-emissive", "-heightmap", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("mutually exclusive json exit %d, want ExitUsage (%d); stderr=%s", code, ExitUsage, stderr.String())
 	}
 	var failDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {
 		t.Fatalf("unmarshal failure json: %v\n%s", err, stdout.String())
 	}
-	if failDoc.OK || failDoc.Command != "texlava" || failDoc.Error == "" {
+	if failDoc.OK || failDoc.Command != "gen" || failDoc.Error == "" {
 		t.Fatalf("unexpected failure json: %+v", failDoc)
 	}
 }

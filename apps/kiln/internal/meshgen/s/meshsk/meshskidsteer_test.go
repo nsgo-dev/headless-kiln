@@ -21,7 +21,7 @@ func TestMeshSkidSteerAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshskidsteer",
+				"gen", "mesh", "skidsteer",
 				"-style", style,
 				"-width", "1.80",
 				"-depth", "3.25",
@@ -39,7 +39,7 @@ func TestMeshSkidSteerAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshskidsteer" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != style || !doc.Lit || math.Abs(doc.Lift-0.20) > 1e-6 ||
 				doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 8 {
 				t.Fatalf("unexpected doc for %s: %+v", style, doc)
@@ -173,7 +173,7 @@ func TestMeshSkidSteerLiftAndLitVariations(t *testing.T) {
 	outPath := filepath.Join(dir, "tracked-plain.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshskidsteer",
+		"gen", "mesh", "skidsteer",
 		"-style", "tracked",
 		"-lift", "0.5",
 		"-lit=false",
@@ -196,7 +196,7 @@ func TestMeshSkidSteerDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshskidsteer", "-style", "breaker", "-lift", "0.4", "-seed", "42", "-o", out,
+			"gen", "mesh", "skidsteer", "-style", "breaker", "-lift", "0.4", "-seed", "42", "-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run %s failed: %s", out, stderr.String())
 		}
@@ -220,14 +220,14 @@ func TestMeshSkidSteerUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshskidsteer"},
-		{"meshskidsteer", "extra.glb", "-o", outPath},
-		{"meshskidsteer", "-style", "unknown", "-o", outPath},
-		{"meshskidsteer", "-width", "0", "-o", outPath},
-		{"meshskidsteer", "-depth", "-1", "-o", outPath},
-		{"meshskidsteer", "-height", "0", "-o", outPath},
-		{"meshskidsteer", "-lift", "-0.1", "-o", outPath},
-		{"meshskidsteer", "-lift", "1.1", "-o", outPath},
+		{"gen", "mesh", "skidsteer"},
+		{"gen", "mesh", "skidsteer", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "skidsteer", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "skidsteer", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "skidsteer", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "skidsteer", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "skidsteer", "-lift", "-0.1", "-o", outPath},
+		{"gen", "mesh", "skidsteer", "-lift", "1.1", "-o", outPath},
 	}
 
 	for _, args := range cases {

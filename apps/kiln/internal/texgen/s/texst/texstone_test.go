@@ -16,7 +16,7 @@ func TestTexStoneCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texstone",
+		"gen", "tex", "stone",
 		"-width", "96",
 		"-height", "64",
 		"-mode", "canyon",
@@ -35,7 +35,7 @@ func TestTexStoneCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texstone" || doc.Mode != "canyon" || doc.Preset != "red-canyon" ||
+	if !doc.OK || doc.Command != "gen" || doc.Mode != "canyon" || doc.Preset != "red-canyon" ||
 		doc.Width != 96 || doc.Height != 64 || doc.Scale != 8 || doc.HeightMap {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -59,7 +59,7 @@ func TestTexStoneCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texstone",
+		"gen", "tex", "stone",
 		"-width", "64",
 		"-height", "64",
 		"-mode", "basalt",
@@ -84,12 +84,12 @@ func TestTexStoneCLIOperations(t *testing.T) {
 	mossZeroOut := filepath.Join(dir, "moss_zero.png")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"texstone", "-width", "64", "-height", "64", "-preset", "mossy-cliff", "-o", mossDefaultOut}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "tex", "stone", "-width", "64", "-height", "64", "-preset", "mossy-cliff", "-o", mossDefaultOut}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("mossy-cliff default exit %d, stderr=%s", code, stderr.String())
 	}
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"texstone", "-width", "64", "-height", "64", "-preset", "mossy-cliff", "-moss", "0", "-o", mossZeroOut}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "tex", "stone", "-width", "64", "-height", "64", "-preset", "mossy-cliff", "-moss", "0", "-o", mossZeroOut}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("mossy-cliff zero exit %d, stderr=%s", code, stderr.String())
 	}
 	imgDef := clikittest.ReadNRGBA(t, mossDefaultOut)
@@ -104,19 +104,19 @@ func TestTexStoneCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	usageCases := [][]string{
-		{"texstone"},
-		{"texstone", "extra-arg", "-o", outPath},
-		{"texstone", "-mode", "unknown", "-o", outPath},
-		{"texstone", "-preset", "unknown", "-o", outPath},
-		{"texstone", "-width", "8", "-o", outPath},
-		{"texstone", "-width", "5000", "-o", outPath},
-		{"texstone", "-height", "4", "-o", outPath},
-		{"texstone", "-scale", "1", "-o", outPath},
-		{"texstone", "-scale", "64", "-o", outPath},
-		{"texstone", "-sharpness", "-0.1", "-o", outPath},
-		{"texstone", "-sharpness", "1.5", "-o", outPath},
-		{"texstone", "-moss", "-0.1", "-o", outPath},
-		{"texstone", "-moss", "1.5", "-o", outPath},
+		{"gen", "tex", "stone"},
+		{"gen", "tex", "stone", "extra-arg", "-o", outPath},
+		{"gen", "tex", "stone", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "stone", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "stone", "-width", "8", "-o", outPath},
+		{"gen", "tex", "stone", "-width", "5000", "-o", outPath},
+		{"gen", "tex", "stone", "-height", "4", "-o", outPath},
+		{"gen", "tex", "stone", "-scale", "1", "-o", outPath},
+		{"gen", "tex", "stone", "-scale", "64", "-o", outPath},
+		{"gen", "tex", "stone", "-sharpness", "-0.1", "-o", outPath},
+		{"gen", "tex", "stone", "-sharpness", "1.5", "-o", outPath},
+		{"gen", "tex", "stone", "-moss", "-0.1", "-o", outPath},
+		{"gen", "tex", "stone", "-moss", "1.5", "-o", outPath},
 	}
 
 	for _, args := range usageCases {
@@ -128,14 +128,14 @@ func TestTexStoneCLIUsageErrors(t *testing.T) {
 
 	// Missing -o with -json returns ExitUsage and writes valid JSON failure envelope.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texstone", "-json"}, nil, &stdout, &stderr); code != ExitUsage {
+	if code := Run([]string{"gen", "tex", "stone", "-json"}, nil, &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("missing -o exit %d, want ExitUsage (%d); stderr=%s", code, ExitUsage, stderr.String())
 	}
 	var failDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {
 		t.Fatalf("unmarshal failure json: %v\n%s", err, stdout.String())
 	}
-	if failDoc.OK || failDoc.Command != "texstone" || failDoc.Error == "" {
+	if failDoc.OK || failDoc.Command != "gen" || failDoc.Error == "" {
 		t.Fatalf("unexpected failure json: %+v", failDoc)
 	}
 }

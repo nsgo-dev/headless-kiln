@@ -33,7 +33,7 @@ func TestMeshSatelliteDishAllPresets(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshsatellitedish",
+				"gen", "mesh", "satellitedish",
 				"-out", outPath,
 				"-preset", tc.name,
 				"-elevation", "52",
@@ -49,7 +49,7 @@ func TestMeshSatelliteDishAllPresets(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshsatellitedish" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Preset != tc.name || doc.Finish != tc.defaultFinish {
@@ -92,7 +92,7 @@ func TestMeshSatelliteDishFlagsAndFinishes(t *testing.T) {
 			outPath := filepath.Join(dir, "dish_"+fin+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshsatellitedish",
+				"gen", "mesh", "satellitedish",
 				"-out", outPath,
 				"-preset", "telescope",
 				"-finish", fin,
@@ -122,7 +122,7 @@ func TestMeshSatelliteDishFlagsAndFinishes(t *testing.T) {
 	outPlain := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshsatellitedish",
+		"gen", "mesh", "satellitedish",
 		"-out", outPlain,
 		"-preset", "military",
 		"-elevation", "30",
@@ -269,16 +269,16 @@ func TestMeshSatelliteDishUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshsatellitedish"},
-		{"meshsatellitedish", "extra.glb", "-out", outPath},
-		{"meshsatellitedish", "-out", outPath, "-preset", "unknown"},
-		{"meshsatellitedish", "-out", outPath, "-scale", "0"},
-		{"meshsatellitedish", "-out", outPath, "-scale", "-1.5"},
-		{"meshsatellitedish", "-out", outPath, "-elevation", "10"},
-		{"meshsatellitedish", "-out", outPath, "-elevation", "90"},
-		{"meshsatellitedish", "-out", outPath, "-azimuth", "-5"},
-		{"meshsatellitedish", "-out", outPath, "-azimuth", "365"},
-		{"meshsatellitedish", "-out", outPath, "-finish", "chrome"},
+		{"gen", "mesh", "satellitedish"},
+		{"gen", "mesh", "satellitedish", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "satellitedish", "-out", outPath, "-preset", "unknown"},
+		{"gen", "mesh", "satellitedish", "-out", outPath, "-scale", "0"},
+		{"gen", "mesh", "satellitedish", "-out", outPath, "-scale", "-1.5"},
+		{"gen", "mesh", "satellitedish", "-out", outPath, "-elevation", "10"},
+		{"gen", "mesh", "satellitedish", "-out", outPath, "-elevation", "90"},
+		{"gen", "mesh", "satellitedish", "-out", outPath, "-azimuth", "-5"},
+		{"gen", "mesh", "satellitedish", "-out", outPath, "-azimuth", "365"},
+		{"gen", "mesh", "satellitedish", "-out", outPath, "-finish", "chrome"},
 	}
 
 	for _, args := range cases {

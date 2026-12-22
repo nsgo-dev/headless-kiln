@@ -30,7 +30,7 @@ func TestMeshNVGAllPresetsAndMeshValidity(t *testing.T) {
 		outPath := filepath.Join(dir, tc.name+".glb")
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshnvg",
+			"gen", "mesh", "nvg",
 			"-preset", tc.name,
 			"-color", "black",
 			"-glow=true",
@@ -45,7 +45,7 @@ func TestMeshNVGAllPresetsAndMeshValidity(t *testing.T) {
 		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 			t.Fatalf("preset %s unmarshal json: %v\n%s", tc.name, err, stdout.String())
 		}
-		if !doc.OK || doc.Command != "meshnvg" || doc.Output != outPath || doc.Preset != tc.name {
+		if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Preset != tc.name {
 			t.Fatalf("preset %s unexpected doc: %+v", tc.name, doc)
 		}
 		if doc.Submeshes != tc.wantMats || len(doc.Materials) != tc.wantMats {
@@ -120,7 +120,7 @@ func TestMeshNVGFlagsGlowFlippedColorsScale(t *testing.T) {
 		outPath := filepath.Join(dir, "quad-"+col+".glb")
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshnvg",
+			"gen", "mesh", "nvg",
 			"-preset", "quad",
 			"-color", col,
 			"-scale", "2.0",
@@ -197,7 +197,7 @@ func TestMeshNVGDeterminism(t *testing.T) {
 	outB := filepath.Join(dir, "b.glb")
 
 	args := func(out string) []string {
-		return []string{"meshnvg", "-preset", "cased", "-color", "tan", "-glow=true", "-flipped=false", "-seed", "99", "-out", out}
+		return []string{"gen", "mesh", "nvg", "-preset", "cased", "-color", "tan", "-glow=true", "-flipped=false", "-seed", "99", "-out", out}
 	}
 	var stdout, stderr bytes.Buffer
 	if code := Run(args(outA), nil, &stdout, &stderr); code != ExitOK {
@@ -227,13 +227,13 @@ func TestMeshNVGUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshnvg"},
-		{"meshnvg", "extra.glb", "-out", outPath},
-		{"meshnvg", "-preset", "unknown", "-out", outPath},
-		{"meshnvg", "-color", "neonpink", "-out", outPath},
-		{"meshnvg", "-scale", "0", "-out", outPath},
-		{"meshnvg", "-scale", "-1.5", "-out", outPath},
-		{"meshnvg", "-scale", "25", "-out", outPath},
+		{"gen", "mesh", "nvg"},
+		{"gen", "mesh", "nvg", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "nvg", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "nvg", "-color", "neonpink", "-out", outPath},
+		{"gen", "mesh", "nvg", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "nvg", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "nvg", "-scale", "25", "-out", outPath},
 	}
 
 	for _, args := range cases {

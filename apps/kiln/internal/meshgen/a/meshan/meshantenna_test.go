@@ -18,7 +18,7 @@ func TestMeshAntennaCLIOperations(t *testing.T) {
 	// JSON cell monopole run with custom height, elements, lit, and hex colors.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshantenna",
+		"gen", "mesh", "antenna",
 		"-style", "cell",
 		"-height", "12.5",
 		"-elements", "6",
@@ -36,7 +36,7 @@ func TestMeshAntennaCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshantenna" || doc.Output != outCell ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCell ||
 		doc.Style != "cell" || doc.Height != 12.5 || doc.Elements != 6 || !doc.Lit ||
 		doc.Vertices == 0 || doc.Triangles == 0 || len(doc.Materials) != 3 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -59,7 +59,7 @@ func TestMeshAntennaCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshantenna",
+		"gen", "mesh", "antenna",
 		"-style", "yagi",
 		"-elements", "8",
 		"-lit=false",
@@ -79,7 +79,7 @@ func TestMeshAntennaCLIOperations(t *testing.T) {
 		outP := filepath.Join(dir, st+".glb")
 		stdout.Reset()
 		stderr.Reset()
-		if code := Run([]string{"meshantenna", "-style", st, "-o", outP}, nil, &stdout, &stderr); code != ExitOK {
+		if code := Run([]string{"gen", "mesh", "antenna", "-style", st, "-o", outP}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("meshantenna %s exit %d, stderr=%s", st, code, stderr.String())
 		}
 		if _, err := os.Stat(outP); err != nil {
@@ -93,14 +93,14 @@ func TestMeshAntennaCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshantenna"},
-		{"meshantenna", "extra.glb", "-o", outPath},
-		{"meshantenna", "-style", "radar", "-o", outPath},
-		{"meshantenna", "-height", "-1", "-o", outPath},
-		{"meshantenna", "-height", "0.2", "-o", outPath},
-		{"meshantenna", "-height", "99", "-o", outPath},
-		{"meshantenna", "-elements", "2", "-o", outPath},
-		{"meshantenna", "-elements", "13", "-o", outPath},
+		{"gen", "mesh", "antenna"},
+		{"gen", "mesh", "antenna", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "antenna", "-style", "radar", "-o", outPath},
+		{"gen", "mesh", "antenna", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "antenna", "-height", "0.2", "-o", outPath},
+		{"gen", "mesh", "antenna", "-height", "99", "-o", outPath},
+		{"gen", "mesh", "antenna", "-elements", "2", "-o", outPath},
+		{"gen", "mesh", "antenna", "-elements", "13", "-o", outPath},
 	}
 
 	for _, args := range cases {

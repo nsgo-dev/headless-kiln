@@ -16,7 +16,7 @@ func TestTexConcreteCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texconcrete",
+		"gen", "tex", "concrete",
 		"-width", "96",
 		"-height", "64",
 		"-mode", "formwork",
@@ -35,7 +35,7 @@ func TestTexConcreteCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texconcrete" || doc.Mode != "formwork" || doc.Preset != "weathered-bunker" ||
+	if !doc.OK || doc.Command != "gen" || doc.Mode != "formwork" || doc.Preset != "weathered-bunker" ||
 		doc.Width != 96 || doc.Height != 64 || doc.Scale != 4 || doc.HeightMap {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -56,7 +56,7 @@ func TestTexConcreteCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texconcrete",
+		"gen", "tex", "concrete",
 		"-width", "64",
 		"-height", "64",
 		"-mode", "asphalt",
@@ -82,19 +82,19 @@ func TestTexConcreteCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	usageCases := [][]string{
-		{"texconcrete"},
-		{"texconcrete", "extra-arg", "-o", outPath},
-		{"texconcrete", "-mode", "unknown", "-o", outPath},
-		{"texconcrete", "-preset", "unknown", "-o", outPath},
-		{"texconcrete", "-width", "8", "-o", outPath},
-		{"texconcrete", "-width", "5000", "-o", outPath},
-		{"texconcrete", "-height", "4", "-o", outPath},
-		{"texconcrete", "-scale", "0", "-o", outPath},
-		{"texconcrete", "-scale", "64", "-o", outPath},
-		{"texconcrete", "-cracks", "-0.1", "-o", outPath},
-		{"texconcrete", "-cracks", "1.5", "-o", outPath},
-		{"texconcrete", "-grime", "-0.1", "-o", outPath},
-		{"texconcrete", "-grime", "1.5", "-o", outPath},
+		{"gen", "tex", "concrete"},
+		{"gen", "tex", "concrete", "extra-arg", "-o", outPath},
+		{"gen", "tex", "concrete", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "concrete", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "concrete", "-width", "8", "-o", outPath},
+		{"gen", "tex", "concrete", "-width", "5000", "-o", outPath},
+		{"gen", "tex", "concrete", "-height", "4", "-o", outPath},
+		{"gen", "tex", "concrete", "-scale", "0", "-o", outPath},
+		{"gen", "tex", "concrete", "-scale", "64", "-o", outPath},
+		{"gen", "tex", "concrete", "-cracks", "-0.1", "-o", outPath},
+		{"gen", "tex", "concrete", "-cracks", "1.5", "-o", outPath},
+		{"gen", "tex", "concrete", "-grime", "-0.1", "-o", outPath},
+		{"gen", "tex", "concrete", "-grime", "1.5", "-o", outPath},
 	}
 
 	for _, args := range usageCases {
@@ -106,14 +106,14 @@ func TestTexConcreteCLIUsageErrors(t *testing.T) {
 
 	// Usage error with -json still emits a single valid JSON failure envelope.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texconcrete", "-mode", "invalid", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
+	if code := Run([]string{"gen", "tex", "concrete", "-mode", "invalid", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("invalid mode -json exit %d, want ExitUsage (%d); stderr=%s", code, ExitUsage, stderr.String())
 	}
 	var failDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {
 		t.Fatalf("unmarshal failure json: %v\n%s", err, stdout.String())
 	}
-	if failDoc.OK || failDoc.Command != "texconcrete" || failDoc.Error == "" {
+	if failDoc.OK || failDoc.Command != "gen" || failDoc.Error == "" {
 		t.Fatalf("unexpected failure json: %+v", failDoc)
 	}
 }

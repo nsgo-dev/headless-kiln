@@ -18,7 +18,7 @@ func TestMeshHelmCLIEndToEnd(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshhelm",
+		"gen", "mesh", "helm",
 		"-style", "spartan",
 		"-radius", "0.14",
 		"-crest",
@@ -36,7 +36,7 @@ func TestMeshHelmCLIEndToEnd(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshhelm" || doc.Output != outPath ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 		doc.Style != "spartan" || math.Abs(doc.Radius-0.14) > 1e-6 || !doc.Crest ||
 		doc.Seed != 7 || doc.Materials != 3 || doc.Vertices == 0 || doc.Triangles == 0 {
 		t.Fatalf("unexpected json doc: %+v", doc)
@@ -59,7 +59,7 @@ func TestMeshHelmCLIEndToEnd(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshhelm",
+		"gen", "mesh", "helm",
 		"-style", "scifi",
 		"-crest=false",
 		"-accent-color", "#22d4ff",
@@ -80,7 +80,7 @@ func TestMeshHelmCLIAllStyles(t *testing.T) {
 		outPath := filepath.Join(dir, style+".glb")
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshhelm",
+			"gen", "mesh", "helm",
 			"-style", style,
 			"-json",
 			"-o", outPath,
@@ -102,14 +102,14 @@ func TestMeshHelmCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshhelm"},
-		{"meshhelm", "extra.glb", "-o", outPath},
-		{"meshhelm", "-style", "bogus", "-o", outPath},
-		{"meshhelm", "-radius", "0", "-o", outPath},
-		{"meshhelm", "-radius", "-0.2", "-o", outPath},
-		{"meshhelm", "-shell-color", "bad", "-o", outPath},
-		{"meshhelm", "-trim-color", "#12345", "-o", outPath},
-		{"meshhelm", "-accent-color", "#xyz123", "-o", outPath},
+		{"gen", "mesh", "helm"},
+		{"gen", "mesh", "helm", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "helm", "-style", "bogus", "-o", outPath},
+		{"gen", "mesh", "helm", "-radius", "0", "-o", outPath},
+		{"gen", "mesh", "helm", "-radius", "-0.2", "-o", outPath},
+		{"gen", "mesh", "helm", "-shell-color", "bad", "-o", outPath},
+		{"gen", "mesh", "helm", "-trim-color", "#12345", "-o", outPath},
+		{"gen", "mesh", "helm", "-accent-color", "#xyz123", "-o", outPath},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer

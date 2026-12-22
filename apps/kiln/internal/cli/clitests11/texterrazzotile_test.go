@@ -24,7 +24,7 @@ func TestTexTerrazzoTileAllStylesAndFiles(t *testing.T) {
 		outDir := filepath.Join(t.TempDir(), style)
 		var stdout, stderr bytes.Buffer
 		if code := cliassetgraph.Run([]string{
-			"texterrazzotile",
+			"gen", "tex", "terrazzotile",
 			"-out", outDir,
 			"-style", style,
 			"-size", "64",
@@ -40,7 +40,7 @@ func TestTexTerrazzoTileAllStylesAndFiles(t *testing.T) {
 		if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 			t.Fatalf("style=%s unmarshal json: %v\n%s", style, err, stdout.String())
 		}
-		if !doc.OK || doc.Command != "texterrazzotile" ||
+		if !doc.OK || doc.Command != "gen" ||
 			doc.Style != style || doc.Size != 64 || doc.Repeat != 2 || doc.Seed != 42 {
 			t.Fatalf("style=%s unexpected doc: %+v", style, doc)
 		}
@@ -113,7 +113,7 @@ func TestTexTerrazzoTileTextOutputAndDeterminism(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := cliassetgraph.Run([]string{
-			"texterrazzotile",
+			"gen", "tex", "terrazzotile",
 			"-out", tc.dir,
 			"-style", "modern",
 			"-size", "64",
@@ -148,7 +148,7 @@ func TestTexTerrazzoTileWearAndTintVariations(t *testing.T) {
 
 	runJSON := func(args ...string) clitintmask.TtrztResult {
 		var stdout, stderr bytes.Buffer
-		if code := cliassetgraph.Run(append([]string{"texterrazzotile", "-json"}, args...), nil, &stdout, &stderr); code != clicore.ExitOK {
+		if code := cliassetgraph.Run(append([]string{"gen", "tex", "terrazzotile", "-json"}, args...), nil, &stdout, &stderr); code != clicore.ExitOK {
 			t.Fatalf("args %v failed with exit %d: stderr=%s", args, code, stderr.String())
 		}
 		var doc clitintmask.TtrztResult
@@ -206,17 +206,17 @@ func TestTexTerrazzoTileCLIUsageErrors(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "out")
 
 	cases := [][]string{
-		{"texterrazzotile"},
-		{"texterrazzotile", "extra", "-out", dir},
-		{"texterrazzotile", "-out", dir, "-style", "unknown"},
-		{"texterrazzotile", "-out", dir, "-size", "8"},
-		{"texterrazzotile", "-out", dir, "-size", "8192"},
-		{"texterrazzotile", "-out", dir, "-repeat", "0"},
-		{"texterrazzotile", "-out", dir, "-repeat", "32"},
-		{"texterrazzotile", "-out", dir, "-wear", "-0.1"},
-		{"texterrazzotile", "-out", dir, "-wear", "1.5"},
-		{"texterrazzotile", "-out", dir, "-tint", "not-hex"},
-		{"texterrazzotile", "-out", dir, "-tint", "#12345"},
+		{"gen", "tex", "terrazzotile"},
+		{"gen", "tex", "terrazzotile", "extra", "-out", dir},
+		{"gen", "tex", "terrazzotile", "-out", dir, "-style", "unknown"},
+		{"gen", "tex", "terrazzotile", "-out", dir, "-size", "8"},
+		{"gen", "tex", "terrazzotile", "-out", dir, "-size", "8192"},
+		{"gen", "tex", "terrazzotile", "-out", dir, "-repeat", "0"},
+		{"gen", "tex", "terrazzotile", "-out", dir, "-repeat", "32"},
+		{"gen", "tex", "terrazzotile", "-out", dir, "-wear", "-0.1"},
+		{"gen", "tex", "terrazzotile", "-out", dir, "-wear", "1.5"},
+		{"gen", "tex", "terrazzotile", "-out", dir, "-tint", "not-hex"},
+		{"gen", "tex", "terrazzotile", "-out", dir, "-tint", "#12345"},
 	}
 
 	for _, args := range cases {

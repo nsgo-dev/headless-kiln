@@ -28,7 +28,7 @@ func TestMeshAmbulanceVanAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshambulancevan",
+				"gen", "mesh", "ambulancevan",
 				"-style", tc.name,
 				"-width", "2.35",
 				"-depth", "6.40",
@@ -45,7 +45,7 @@ func TestMeshAmbulanceVanAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshambulancevan" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Vertices <= 0 || doc.Triangles <= 0 ||
 				doc.Submeshes < tc.minMats || len(doc.Materials) < tc.minMats {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
@@ -258,32 +258,32 @@ func TestMeshAmbulanceVanValidationErrors(t *testing.T) {
 	}{
 		{
 			name: "missing_output",
-			args: []string{"meshambulancevan"},
+			args: []string{"gen", "mesh", "ambulancevan"},
 			want: "-o",
 		},
 		{
 			name: "bad_style",
-			args: []string{"meshambulancevan", "-style", "hovercraft", "-o", out},
+			args: []string{"gen", "mesh", "ambulancevan", "-style", "hovercraft", "-o", out},
 			want: "-style",
 		},
 		{
 			name: "bad_width",
-			args: []string{"meshambulancevan", "-width", "0.5", "-o", out},
+			args: []string{"gen", "mesh", "ambulancevan", "-width", "0.5", "-o", out},
 			want: "-width",
 		},
 		{
 			name: "bad_depth",
-			args: []string{"meshambulancevan", "-depth", "15.0", "-o", out},
+			args: []string{"gen", "mesh", "ambulancevan", "-depth", "15.0", "-o", out},
 			want: "-depth",
 		},
 		{
 			name: "bad_height",
-			args: []string{"meshambulancevan", "-height", "1.0", "-o", out},
+			args: []string{"gen", "mesh", "ambulancevan", "-height", "1.0", "-o", out},
 			want: "-height",
 		},
 		{
 			name: "extra_positional",
-			args: []string{"meshambulancevan", "-o", out, "extra"},
+			args: []string{"gen", "mesh", "ambulancevan", "-o", out, "extra"},
 			want: "positional",
 		},
 	}

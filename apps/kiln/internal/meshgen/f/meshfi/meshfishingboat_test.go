@@ -150,7 +150,7 @@ func TestMeshFishingBoatDeterminism(t *testing.T) {
 
 	argsFor := func(out string) []string {
 		return []string{
-			"meshfishingboat",
+			"gen", "mesh", "fishingboat",
 			"-style", "trawler",
 			"-width", "4.8",
 			"-depth", "13.2",
@@ -191,7 +191,7 @@ func TestMeshFishingBoatCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshfishingboat",
+		"gen", "mesh", "fishingboat",
 		"-style", "trawler",
 		"-width", "4.6",
 		"-depth", "12.8",
@@ -209,7 +209,7 @@ func TestMeshFishingBoatCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshfishingboat" || doc.Output != outTrawler ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outTrawler ||
 		doc.Style != "trawler" || !doc.Gear || !doc.Lit || doc.Submeshes < 11 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -234,7 +234,7 @@ func TestMeshFishingBoatCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshfishingboat",
+		"gen", "mesh", "fishingboat",
 		"-style", "lobster",
 		"-gear=false",
 		"-lit=false",
@@ -253,7 +253,7 @@ func TestMeshFishingBoatCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshfishingboat",
+		"gen", "mesh", "fishingboat",
 		"-style", "dory",
 		"-o", outDory,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -273,15 +273,15 @@ func TestMeshFishingBoatCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshfishingboat"},
-		{"meshfishingboat", "extra.glb", "-o", outPath},
-		{"meshfishingboat", "-style", "unknown", "-o", outPath},
-		{"meshfishingboat", "-width", "0", "-o", outPath},
-		{"meshfishingboat", "-width", "25", "-o", outPath},
-		{"meshfishingboat", "-depth", "1.0", "-o", outPath},
-		{"meshfishingboat", "-depth", "50", "-o", outPath},
-		{"meshfishingboat", "-height", "0.2", "-o", outPath},
-		{"meshfishingboat", "-height", "30", "-o", outPath},
+		{"gen", "mesh", "fishingboat"},
+		{"gen", "mesh", "fishingboat", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "fishingboat", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "fishingboat", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "fishingboat", "-width", "25", "-o", outPath},
+		{"gen", "mesh", "fishingboat", "-depth", "1.0", "-o", outPath},
+		{"gen", "mesh", "fishingboat", "-depth", "50", "-o", outPath},
+		{"gen", "mesh", "fishingboat", "-height", "0.2", "-o", outPath},
+		{"gen", "mesh", "fishingboat", "-height", "30", "-o", outPath},
 	}
 
 	for _, args := range cases {

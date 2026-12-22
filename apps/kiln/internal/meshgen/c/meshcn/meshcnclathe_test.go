@@ -29,7 +29,7 @@ func TestMeshCNCLatheStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshcnclathe",
+				"gen", "mesh", "cnclathe",
 				"-style", tc.name,
 				"-json",
 				"-out", outPath,
@@ -42,7 +42,7 @@ func TestMeshCNCLatheStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshcnclathe" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Lit || doc.Open != 0 ||
 				doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < tc.minMaterials {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
@@ -275,15 +275,15 @@ func TestMeshCNCLatheUsageErrorsAndHelp(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"missing out", []string{"meshcnclathe"}, "-out"},
-		{"extra positional", []string{"meshcnclathe", "-out", validOut, "extra"}, "no positional"},
-		{"bad style", []string{"meshcnclathe", "-out", validOut, "-style", "wood"}, "-style"},
-		{"bad material", []string{"meshcnclathe", "-out", validOut, "-material", "neon"}, "-material"},
-		{"bad length", []string{"meshcnclathe", "-out", validOut, "-length", "-1"}, "-length"},
-		{"bad width", []string{"meshcnclathe", "-out", validOut, "-width", "0"}, "-width"},
-		{"bad height", []string{"meshcnclathe", "-out", validOut, "-height", "-2"}, "-height"},
-		{"open negative", []string{"meshcnclathe", "-out", validOut, "-open", "-0.1"}, "-open"},
-		{"open above one", []string{"meshcnclathe", "-out", validOut, "-open", "1.5"}, "-open"},
+		{"missing out", []string{"gen", "mesh", "cnclathe"}, "-out"},
+		{"extra positional", []string{"gen", "mesh", "cnclathe", "-out", validOut, "extra"}, "no positional"},
+		{"bad style", []string{"gen", "mesh", "cnclathe", "-out", validOut, "-style", "wood"}, "-style"},
+		{"bad material", []string{"gen", "mesh", "cnclathe", "-out", validOut, "-material", "neon"}, "-material"},
+		{"bad length", []string{"gen", "mesh", "cnclathe", "-out", validOut, "-length", "-1"}, "-length"},
+		{"bad width", []string{"gen", "mesh", "cnclathe", "-out", validOut, "-width", "0"}, "-width"},
+		{"bad height", []string{"gen", "mesh", "cnclathe", "-out", validOut, "-height", "-2"}, "-height"},
+		{"open negative", []string{"gen", "mesh", "cnclathe", "-out", validOut, "-open", "-0.1"}, "-open"},
+		{"open above one", []string{"gen", "mesh", "cnclathe", "-out", validOut, "-open", "1.5"}, "-open"},
 	}
 
 	for _, tc := range cases {
@@ -301,7 +301,7 @@ func TestMeshCNCLatheUsageErrorsAndHelp(t *testing.T) {
 
 	// Verify -h works cleanly as help and is never redefined.
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"meshcnclathe", "-h"}, nil, &stdout, &stderr)
+	code := Run([]string{"gen", "mesh", "cnclathe", "-h"}, nil, &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("meshcnclathe -h returned %d, stderr=%s", code, stderr.String())
 	}

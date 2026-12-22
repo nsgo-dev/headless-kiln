@@ -16,7 +16,7 @@ func TestTexDotsCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texdots",
+		"gen", "tex", "dots",
 		"-width", "128",
 		"-height", "96",
 		"-pattern", "studs",
@@ -37,7 +37,7 @@ func TestTexDotsCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texdots" || doc.Pattern != "studs" ||
+	if !doc.OK || doc.Command != "gen" || doc.Pattern != "studs" ||
 		doc.Width != 128 || doc.Height != 96 || doc.Cols != 8 || doc.Rows != 6 || doc.HeightMap {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -58,7 +58,7 @@ func TestTexDotsCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texdots",
+		"gen", "tex", "dots",
 		"-width", "96",
 		"-height", "96",
 		"-pattern", "rings",
@@ -83,20 +83,20 @@ func TestTexDotsCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	usageCases := [][]string{
-		{"texdots"},
-		{"texdots", "extra-arg", "-o", outPath},
-		{"texdots", "-pattern", "unknown", "-o", outPath},
-		{"texdots", "-width", "8", "-o", outPath},
-		{"texdots", "-width", "5000", "-o", outPath},
-		{"texdots", "-height", "4", "-o", outPath},
-		{"texdots", "-cols", "1", "-o", outPath},
-		{"texdots", "-cols", "200", "-o", outPath},
-		{"texdots", "-rows", "1", "-o", outPath},
-		{"texdots", "-rows", "200", "-o", outPath},
-		{"texdots", "-radius", "0.01", "-o", outPath},
-		{"texdots", "-radius", "0.60", "-o", outPath},
-		{"texdots", "-softness", "-0.1", "-o", outPath},
-		{"texdots", "-softness", "0.8", "-o", outPath},
+		{"gen", "tex", "dots"},
+		{"gen", "tex", "dots", "extra-arg", "-o", outPath},
+		{"gen", "tex", "dots", "-pattern", "unknown", "-o", outPath},
+		{"gen", "tex", "dots", "-width", "8", "-o", outPath},
+		{"gen", "tex", "dots", "-width", "5000", "-o", outPath},
+		{"gen", "tex", "dots", "-height", "4", "-o", outPath},
+		{"gen", "tex", "dots", "-cols", "1", "-o", outPath},
+		{"gen", "tex", "dots", "-cols", "200", "-o", outPath},
+		{"gen", "tex", "dots", "-rows", "1", "-o", outPath},
+		{"gen", "tex", "dots", "-rows", "200", "-o", outPath},
+		{"gen", "tex", "dots", "-radius", "0.01", "-o", outPath},
+		{"gen", "tex", "dots", "-radius", "0.60", "-o", outPath},
+		{"gen", "tex", "dots", "-softness", "-0.1", "-o", outPath},
+		{"gen", "tex", "dots", "-softness", "0.8", "-o", outPath},
 	}
 
 	for _, args := range usageCases {
@@ -108,14 +108,14 @@ func TestTexDotsCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails with ExitFailed and writes a valid JSON failure envelope with -json.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texdots", "-dot-color", "#ZZZZZZ", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "tex", "dots", "-dot-color", "#ZZZZZZ", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("invalid color exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 	var failDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {
 		t.Fatalf("unmarshal failure json: %v\n%s", err, stdout.String())
 	}
-	if failDoc.OK || failDoc.Command != "texdots" || failDoc.Error == "" {
+	if failDoc.OK || failDoc.Command != "gen" || failDoc.Error == "" {
 		t.Fatalf("unexpected failure json: %+v", failDoc)
 	}
 }

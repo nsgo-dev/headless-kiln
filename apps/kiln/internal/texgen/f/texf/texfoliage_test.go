@@ -16,7 +16,7 @@ func TestTexFoliageCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texfoliage",
+		"gen", "tex", "foliage",
 		"-width", "128",
 		"-height", "128",
 		"-type", "branch",
@@ -33,7 +33,7 @@ func TestTexFoliageCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texfoliage" || doc.Type != "branch" || doc.Season != "autumn" ||
+	if !doc.OK || doc.Command != "gen" || doc.Type != "branch" || doc.Season != "autumn" ||
 		doc.Width != 128 || doc.Height != 128 || doc.AlphaMask {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -54,7 +54,7 @@ func TestTexFoliageCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texfoliage",
+		"gen", "tex", "foliage",
 		"-width", "96",
 		"-height", "96",
 		"-type", "fern",
@@ -83,17 +83,17 @@ func TestTexFoliageCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	usageCases := [][]string{
-		{"texfoliage"},
-		{"texfoliage", "extra-arg", "-o", outPath},
-		{"texfoliage", "-type", "unknown", "-o", outPath},
-		{"texfoliage", "-season", "unknown", "-o", outPath},
-		{"texfoliage", "-width", "32", "-o", outPath},
-		{"texfoliage", "-width", "5000", "-o", outPath},
-		{"texfoliage", "-height", "16", "-o", outPath},
-		{"texfoliage", "-height", "8192", "-o", outPath},
-		{"texfoliage", "-density", "0", "-o", outPath},
-		{"texfoliage", "-density", "3", "-o", outPath},
-		{"texfoliage", "-density", "200", "-o", outPath},
+		{"gen", "tex", "foliage"},
+		{"gen", "tex", "foliage", "extra-arg", "-o", outPath},
+		{"gen", "tex", "foliage", "-type", "unknown", "-o", outPath},
+		{"gen", "tex", "foliage", "-season", "unknown", "-o", outPath},
+		{"gen", "tex", "foliage", "-width", "32", "-o", outPath},
+		{"gen", "tex", "foliage", "-width", "5000", "-o", outPath},
+		{"gen", "tex", "foliage", "-height", "16", "-o", outPath},
+		{"gen", "tex", "foliage", "-height", "8192", "-o", outPath},
+		{"gen", "tex", "foliage", "-density", "0", "-o", outPath},
+		{"gen", "tex", "foliage", "-density", "3", "-o", outPath},
+		{"gen", "tex", "foliage", "-density", "200", "-o", outPath},
 	}
 
 	for _, args := range usageCases {
@@ -105,14 +105,14 @@ func TestTexFoliageCLIUsageErrors(t *testing.T) {
 
 	// Verify -json produces a valid JSON failure envelope on usage error.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texfoliage", "-type", "invalid", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
+	if code := Run([]string{"gen", "tex", "foliage", "-type", "invalid", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("invalid type json exit %d, want ExitUsage (%d); stderr=%s", code, ExitUsage, stderr.String())
 	}
 	var failDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {
 		t.Fatalf("unmarshal failure json: %v\n%s", err, stdout.String())
 	}
-	if failDoc.OK || failDoc.Command != "texfoliage" || failDoc.Error == "" {
+	if failDoc.OK || failDoc.Command != "gen" || failDoc.Error == "" {
 		t.Fatalf("unexpected failure json: %+v", failDoc)
 	}
 }

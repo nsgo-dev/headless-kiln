@@ -18,7 +18,7 @@ func TestTexMossCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texmoss",
+		"gen", "tex", "moss",
 		"-width", "96",
 		"-height", "64",
 		"-style", "lichen",
@@ -42,7 +42,7 @@ func TestTexMossCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texmoss" || doc.Style != "lichen" || doc.Mode != "albedo" ||
+	if !doc.OK || doc.Command != "gen" || doc.Style != "lichen" || doc.Mode != "albedo" ||
 		doc.Width != 96 || doc.Height != 64 || doc.Scale != 6 || doc.Coverage != 0.7 || doc.Seed != 23 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -74,7 +74,7 @@ func TestTexMossCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texmoss",
+		"gen", "tex", "moss",
 		"-width", "64",
 		"-height", "64",
 		"-style", "ruin",
@@ -94,18 +94,18 @@ func TestTexMossCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texmoss"},
-		{"texmoss", "extra-arg", "-o", outPath},
-		{"texmoss", "-style", "unknown", "-o", outPath},
-		{"texmoss", "-mode", "unknown", "-o", outPath},
-		{"texmoss", "-width", "0", "-o", outPath},
-		{"texmoss", "-width", "8192", "-o", outPath},
-		{"texmoss", "-height", "0", "-o", outPath},
-		{"texmoss", "-height", "8192", "-o", outPath},
-		{"texmoss", "-scale", "0", "-o", outPath},
-		{"texmoss", "-scale", "100", "-o", outPath},
-		{"texmoss", "-coverage", "-0.1", "-o", outPath},
-		{"texmoss", "-coverage", "1.5", "-o", outPath},
+		{"gen", "tex", "moss"},
+		{"gen", "tex", "moss", "extra-arg", "-o", outPath},
+		{"gen", "tex", "moss", "-style", "unknown", "-o", outPath},
+		{"gen", "tex", "moss", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "moss", "-width", "0", "-o", outPath},
+		{"gen", "tex", "moss", "-width", "8192", "-o", outPath},
+		{"gen", "tex", "moss", "-height", "0", "-o", outPath},
+		{"gen", "tex", "moss", "-height", "8192", "-o", outPath},
+		{"gen", "tex", "moss", "-scale", "0", "-o", outPath},
+		{"gen", "tex", "moss", "-scale", "100", "-o", outPath},
+		{"gen", "tex", "moss", "-coverage", "-0.1", "-o", outPath},
+		{"gen", "tex", "moss", "-coverage", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -117,7 +117,7 @@ func TestTexMossCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails execution (non-OK exit).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texmoss", "-moss-color1", "invalid", "-o", outPath, "-json"}, nil, &stdout, &stderr); code == ExitOK {
+	if code := Run([]string{"gen", "tex", "moss", "-moss-color1", "invalid", "-o", outPath, "-json"}, nil, &stdout, &stderr); code == ExitOK {
 		t.Fatalf("expected non-OK exit for invalid hex color, got ExitOK")
 	}
 }

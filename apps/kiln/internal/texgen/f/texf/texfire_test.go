@@ -16,7 +16,7 @@ func TestTexFireCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texfire",
+		"gen", "tex", "fire",
 		"-width", "128",
 		"-height", "96",
 		"-mode", "thruster",
@@ -35,7 +35,7 @@ func TestTexFireCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texfire" || doc.Mode != "thruster" || doc.Palette != "plasma" ||
+	if !doc.OK || doc.Command != "gen" || doc.Mode != "thruster" || doc.Palette != "plasma" ||
 		doc.Width != 128 || doc.Height != 96 || !doc.Alpha || doc.Phase != 0.25 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -59,7 +59,7 @@ func TestTexFireCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texfire",
+		"gen", "tex", "fire",
 		"-width", "64",
 		"-height", "64",
 		"-mode", "fireball",
@@ -87,17 +87,17 @@ func TestTexFireCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	usageCases := [][]string{
-		{"texfire"},
-		{"texfire", "extra-arg", "-o", outPath},
-		{"texfire", "-mode", "unknown", "-o", outPath},
-		{"texfire", "-palette", "unknown", "-o", outPath},
-		{"texfire", "-width", "16", "-o", outPath},
-		{"texfire", "-width", "5000", "-o", outPath},
-		{"texfire", "-height", "8", "-o", outPath},
-		{"texfire", "-intensity", "0.1", "-o", outPath},
-		{"texfire", "-intensity", "4.0", "-o", outPath},
-		{"texfire", "-turbulence", "-0.1", "-o", outPath},
-		{"texfire", "-turbulence", "2.5", "-o", outPath},
+		{"gen", "tex", "fire"},
+		{"gen", "tex", "fire", "extra-arg", "-o", outPath},
+		{"gen", "tex", "fire", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "fire", "-palette", "unknown", "-o", outPath},
+		{"gen", "tex", "fire", "-width", "16", "-o", outPath},
+		{"gen", "tex", "fire", "-width", "5000", "-o", outPath},
+		{"gen", "tex", "fire", "-height", "8", "-o", outPath},
+		{"gen", "tex", "fire", "-intensity", "0.1", "-o", outPath},
+		{"gen", "tex", "fire", "-intensity", "4.0", "-o", outPath},
+		{"gen", "tex", "fire", "-turbulence", "-0.1", "-o", outPath},
+		{"gen", "tex", "fire", "-turbulence", "2.5", "-o", outPath},
 	}
 
 	for _, args := range usageCases {
@@ -109,14 +109,14 @@ func TestTexFireCLIUsageErrors(t *testing.T) {
 
 	// Invalid mode with -json returns ExitUsage and a valid JSON failure envelope.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texfire", "-mode", "bad", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
+	if code := Run([]string{"gen", "tex", "fire", "-mode", "bad", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("invalid mode json exit %d, want ExitUsage (%d); stderr=%s", code, ExitUsage, stderr.String())
 	}
 	var failDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {
 		t.Fatalf("unmarshal failure json: %v\n%s", err, stdout.String())
 	}
-	if failDoc.OK || failDoc.Command != "texfire" || failDoc.Error == "" {
+	if failDoc.OK || failDoc.Command != "gen" || failDoc.Error == "" {
 		t.Fatalf("unexpected failure json: %+v", failDoc)
 	}
 }

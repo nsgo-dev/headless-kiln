@@ -21,7 +21,7 @@ func TestMeshBumperCarAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshbumpercar",
+				"gen", "mesh", "bumpercar",
 				"-style", style,
 				"-pole",
 				"-lit",
@@ -37,7 +37,7 @@ func TestMeshBumperCarAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("style %s: unmarshal json: %v\n%s", style, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshbumpercar" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != style || !doc.Pole || !doc.Lit ||
 				doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 8 || doc.Bytes <= 0 {
 				t.Fatalf("style %s: unexpected doc: %+v", style, doc)
@@ -110,7 +110,7 @@ func TestMeshBumperCarFlagsDimensionsAndColors(t *testing.T) {
 	outNoPole := filepath.Join(dir, "nopole.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshbumpercar",
+		"gen", "mesh", "bumpercar",
 		"-style", "retro",
 		"-pole=false",
 		"-width", "1.6",
@@ -174,7 +174,7 @@ func TestMeshBumperCarFlagsDimensionsAndColors(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshbumpercar",
+			"gen", "mesh", "bumpercar",
 			"-style", "retro",
 			"-color", c,
 			"-o", outColor,
@@ -237,14 +237,14 @@ func TestMeshBumperCarUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshbumpercar"},
-		{"meshbumpercar", "extra.glb", "-o", outPath},
-		{"meshbumpercar", "-o", filepath.Join(dir, "out.obj")},
-		{"meshbumpercar", "-style", "gokart", "-o", outPath},
-		{"meshbumpercar", "-width", "-1", "-o", outPath},
-		{"meshbumpercar", "-depth", "-0.5", "-o", outPath},
-		{"meshbumpercar", "-height", "-2", "-o", outPath},
-		{"meshbumpercar", "-color", "orange", "-o", outPath},
+		{"gen", "mesh", "bumpercar"},
+		{"gen", "mesh", "bumpercar", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "bumpercar", "-o", filepath.Join(dir, "out.obj")},
+		{"gen", "mesh", "bumpercar", "-style", "gokart", "-o", outPath},
+		{"gen", "mesh", "bumpercar", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "bumpercar", "-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "bumpercar", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "bumpercar", "-color", "orange", "-o", outPath},
 	}
 
 	for _, args := range cases {

@@ -21,7 +21,7 @@ func TestMeshPotionRackAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshpotionrack",
+				"gen", "mesh", "potionrack",
 				"-style", style,
 				"-seed", "42",
 				"-json",
@@ -35,7 +35,7 @@ func TestMeshPotionRackAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshpotionrack" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != style || !doc.Lit || doc.Fill != mptnrDefaultFill ||
 				doc.Bottles <= 0 || doc.Submeshes < 8 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 				t.Fatalf("unexpected doc for %s: %+v", style, doc)
@@ -126,7 +126,7 @@ func TestMeshPotionRackFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshpotionrack",
+			"gen", "mesh", "potionrack",
 			"-style", "apothecary",
 			"-width", "1.45",
 			"-depth", "0.52",
@@ -202,18 +202,18 @@ func TestMeshPotionRackCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshpotionrack"},
-		{"meshpotionrack", "extra.glb", "-o", outPath},
-		{"meshpotionrack", "-style", "unknown", "-o", outPath},
-		{"meshpotionrack", "-width", "-1", "-o", outPath},
-		{"meshpotionrack", "-width", "0.2", "-o", outPath},
-		{"meshpotionrack", "-width", "9.0", "-o", outPath},
-		{"meshpotionrack", "-depth", "-0.5", "-o", outPath},
-		{"meshpotionrack", "-depth", "5.0", "-o", outPath},
-		{"meshpotionrack", "-height", "-1", "-o", outPath},
-		{"meshpotionrack", "-height", "4.0", "-o", outPath},
-		{"meshpotionrack", "-fill", "-0.1", "-o", outPath},
-		{"meshpotionrack", "-fill", "1.5", "-o", outPath},
+		{"gen", "mesh", "potionrack"},
+		{"gen", "mesh", "potionrack", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "potionrack", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "potionrack", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "potionrack", "-width", "0.2", "-o", outPath},
+		{"gen", "mesh", "potionrack", "-width", "9.0", "-o", outPath},
+		{"gen", "mesh", "potionrack", "-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "potionrack", "-depth", "5.0", "-o", outPath},
+		{"gen", "mesh", "potionrack", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "potionrack", "-height", "4.0", "-o", outPath},
+		{"gen", "mesh", "potionrack", "-fill", "-0.1", "-o", outPath},
+		{"gen", "mesh", "potionrack", "-fill", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

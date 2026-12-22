@@ -21,7 +21,7 @@ func TestTexLimestoneCLIAllStylesAndMaps(t *testing.T) {
 			outDir := filepath.Join(t.TempDir(), style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texlimestone",
+				"gen", "tex", "limestone",
 				"-out", outDir,
 				"-style", style,
 				"-size", "64",
@@ -58,7 +58,7 @@ func TestTexLimestoneCLIAllStylesAndMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texlimestone" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Style != style || doc.Size != 64 || doc.Repeat != 4 || doc.Tint != "natural" || doc.Seed != 101 {
@@ -141,7 +141,7 @@ func TestTexLimestoneFilePrefixTintAndTextOutput(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texlimestone",
+		"gen", "tex", "limestone",
 		"-out", outPNG,
 		"-style", "fossil",
 		"-size", "48",
@@ -197,7 +197,7 @@ func TestTexLimestoneDeterminismAndSeedVariation(t *testing.T) {
 	runOnce := func(outDir string, seed string) map[string][]byte {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"texlimestone",
+			"gen", "tex", "limestone",
 			"-out", outDir,
 			"-style", "strata",
 			"-size", "48",
@@ -321,17 +321,17 @@ func TestTexLimestoneCLIValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing-out", []string{"texlimestone", "-json"}},
-		{"positional-arg", []string{"texlimestone", "-out", outDir, "extra", "-json"}},
-		{"bad-style", []string{"texlimestone", "-out", outDir, "-style", "granite", "-json"}},
-		{"bad-tint", []string{"texlimestone", "-out", outDir, "-tint", "magenta", "-json"}},
-		{"bad-hex-tint", []string{"texlimestone", "-out", outDir, "-tint", "#zzzzzz", "-json"}},
-		{"size-too-small", []string{"texlimestone", "-out", outDir, "-size", "8", "-json"}},
-		{"size-too-large", []string{"texlimestone", "-out", outDir, "-size", "4096", "-json"}},
-		{"repeat-too-small", []string{"texlimestone", "-out", outDir, "-repeat", "0", "-json"}},
-		{"repeat-too-large", []string{"texlimestone", "-out", outDir, "-repeat", "64", "-json"}},
-		{"wear-negative", []string{"texlimestone", "-out", outDir, "-wear", "-0.1", "-json"}},
-		{"wear-over-one", []string{"texlimestone", "-out", outDir, "-wear", "1.5", "-json"}},
+		{"missing-out", []string{"gen", "tex", "limestone", "-json"}},
+		{"positional-arg", []string{"gen", "tex", "limestone", "-out", outDir, "extra", "-json"}},
+		{"bad-style", []string{"gen", "tex", "limestone", "-out", outDir, "-style", "granite", "-json"}},
+		{"bad-tint", []string{"gen", "tex", "limestone", "-out", outDir, "-tint", "magenta", "-json"}},
+		{"bad-hex-tint", []string{"gen", "tex", "limestone", "-out", outDir, "-tint", "#zzzzzz", "-json"}},
+		{"size-too-small", []string{"gen", "tex", "limestone", "-out", outDir, "-size", "8", "-json"}},
+		{"size-too-large", []string{"gen", "tex", "limestone", "-out", outDir, "-size", "4096", "-json"}},
+		{"repeat-too-small", []string{"gen", "tex", "limestone", "-out", outDir, "-repeat", "0", "-json"}},
+		{"repeat-too-large", []string{"gen", "tex", "limestone", "-out", outDir, "-repeat", "64", "-json"}},
+		{"wear-negative", []string{"gen", "tex", "limestone", "-out", outDir, "-wear", "-0.1", "-json"}},
+		{"wear-over-one", []string{"gen", "tex", "limestone", "-out", outDir, "-wear", "1.5", "-json"}},
 	}
 
 	for _, tc := range cases {
@@ -349,7 +349,7 @@ func TestTexLimestoneCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texlimestone" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

@@ -61,7 +61,7 @@ func TestTexCircuitGoldCLIJSONAndAllStyles(t *testing.T) {
 			outDir := filepath.Join(dir, "circuit_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texcircuitgold",
+				"gen", "tex", "circuitgold",
 				"-out", outDir,
 				"-style", style,
 				"-size", "96",
@@ -93,7 +93,7 @@ func TestTexCircuitGoldCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texcircuitgold" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Size != 96 || doc.Style != style || doc.Repeat != 3 || doc.Seed != 101 {
@@ -263,7 +263,7 @@ func TestTexCircuitGoldWearAndTintVariations(t *testing.T) {
 		outDir := filepath.Join(dir, "tinted_"+style)
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"texcircuitgold",
+			"gen", "tex", "circuitgold",
 			"-out", outDir,
 			"-style", style,
 			"-size", "64",
@@ -300,7 +300,7 @@ func TestTexCircuitGoldPlainTextOutput(t *testing.T) {
 	outDir := filepath.Join(dir, "plain_out")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texcircuitgold",
+		"gen", "tex", "circuitgold",
 		"-out", outDir,
 		"-style", "cyber",
 		"-size", "32",
@@ -320,17 +320,17 @@ func TestTexCircuitGoldCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"texcircuitgold"}},
-		{"positional_arg", []string{"texcircuitgold", "-out", dir, "extra"}},
-		{"bad_style", []string{"texcircuitgold", "-out", dir, "-style", "wood"}},
-		{"size_too_small", []string{"texcircuitgold", "-out", dir, "-size", "8"}},
-		{"size_too_large", []string{"texcircuitgold", "-out", dir, "-size", "8192"}},
-		{"repeat_too_small", []string{"texcircuitgold", "-out", dir, "-repeat", "0"}},
-		{"repeat_too_large", []string{"texcircuitgold", "-out", dir, "-repeat", "64"}},
-		{"wear_negative", []string{"texcircuitgold", "-out", dir, "-wear", "-0.1"}},
-		{"wear_above_one", []string{"texcircuitgold", "-out", dir, "-wear", "1.5"}},
-		{"bad_tint_short", []string{"texcircuitgold", "-out", dir, "-tint", "#fff"}},
-		{"bad_tint_chars", []string{"texcircuitgold", "-out", dir, "-tint", "#zzzzzz"}},
+		{"missing_out", []string{"gen", "tex", "circuitgold"}},
+		{"positional_arg", []string{"gen", "tex", "circuitgold", "-out", dir, "extra"}},
+		{"bad_style", []string{"gen", "tex", "circuitgold", "-out", dir, "-style", "wood"}},
+		{"size_too_small", []string{"gen", "tex", "circuitgold", "-out", dir, "-size", "8"}},
+		{"size_too_large", []string{"gen", "tex", "circuitgold", "-out", dir, "-size", "8192"}},
+		{"repeat_too_small", []string{"gen", "tex", "circuitgold", "-out", dir, "-repeat", "0"}},
+		{"repeat_too_large", []string{"gen", "tex", "circuitgold", "-out", dir, "-repeat", "64"}},
+		{"wear_negative", []string{"gen", "tex", "circuitgold", "-out", dir, "-wear", "-0.1"}},
+		{"wear_above_one", []string{"gen", "tex", "circuitgold", "-out", dir, "-wear", "1.5"}},
+		{"bad_tint_short", []string{"gen", "tex", "circuitgold", "-out", dir, "-tint", "#fff"}},
+		{"bad_tint_chars", []string{"gen", "tex", "circuitgold", "-out", dir, "-tint", "#zzzzzz"}},
 	}
 
 	for _, tc := range cases {

@@ -20,7 +20,7 @@ func TestTexPebbleCLIJSONAndMultiMap(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texpebble",
+		"gen", "tex", "pebble",
 		"-o", outAlbedo,
 		"-out-normal", outNormal,
 		"-out-roughness", outRough,
@@ -69,7 +69,7 @@ func TestTexPebbleCLIJSONAndMultiMap(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texpebble" {
+	if !doc.OK || doc.Command != "gen" {
 		t.Fatalf("unexpected JSON envelope: %+v", doc)
 	}
 	if doc.Width != 64 || doc.Height != 64 || doc.Preset != "mosaic" || doc.Mode != "albedo" || doc.Seed != 77 {
@@ -104,7 +104,7 @@ func TestTexPebbleCLIModesAndTextOutput(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texpebble",
+		"gen", "tex", "pebble",
 		"-o", out,
 		"-width", "32",
 		"-height", "32",
@@ -133,17 +133,17 @@ func TestTexPebbleCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-o", []string{"texpebble", "-json"}, ExitUsage},
-		{"positional-arg", []string{"texpebble", "-o", out, "extra", "-json"}, ExitUsage},
-		{"bad-preset", []string{"texpebble", "-o", out, "-preset", "lava", "-json"}, ExitUsage},
-		{"bad-mode", []string{"texpebble", "-o", out, "-mode", "emissive", "-json"}, ExitUsage},
-		{"zero-width", []string{"texpebble", "-o", out, "-width", "0", "-json"}, ExitUsage},
-		{"bad-scale", []string{"texpebble", "-o", out, "-scale", "10", "-json"}, ExitUsage},
-		{"bad-density", []string{"texpebble", "-o", out, "-density", "0.01", "-json"}, ExitUsage},
-		{"bad-roundness", []string{"texpebble", "-o", out, "-roundness", "1.5", "-json"}, ExitUsage},
-		{"bad-wetness", []string{"texpebble", "-o", out, "-wetness", "-0.1", "-json"}, ExitUsage},
-		{"bad-color-variation", []string{"texpebble", "-o", out, "-color-variation", "2.0", "-json"}, ExitUsage},
-		{"bad-grout-depth", []string{"texpebble", "-o", out, "-grout-depth", "-0.5", "-json"}, ExitUsage},
+		{"missing-o", []string{"gen", "tex", "pebble", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "pebble", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-preset", []string{"gen", "tex", "pebble", "-o", out, "-preset", "lava", "-json"}, ExitUsage},
+		{"bad-mode", []string{"gen", "tex", "pebble", "-o", out, "-mode", "emissive", "-json"}, ExitUsage},
+		{"zero-width", []string{"gen", "tex", "pebble", "-o", out, "-width", "0", "-json"}, ExitUsage},
+		{"bad-scale", []string{"gen", "tex", "pebble", "-o", out, "-scale", "10", "-json"}, ExitUsage},
+		{"bad-density", []string{"gen", "tex", "pebble", "-o", out, "-density", "0.01", "-json"}, ExitUsage},
+		{"bad-roundness", []string{"gen", "tex", "pebble", "-o", out, "-roundness", "1.5", "-json"}, ExitUsage},
+		{"bad-wetness", []string{"gen", "tex", "pebble", "-o", out, "-wetness", "-0.1", "-json"}, ExitUsage},
+		{"bad-color-variation", []string{"gen", "tex", "pebble", "-o", out, "-color-variation", "2.0", "-json"}, ExitUsage},
+		{"bad-grout-depth", []string{"gen", "tex", "pebble", "-o", out, "-grout-depth", "-0.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -161,7 +161,7 @@ func TestTexPebbleCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texpebble" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

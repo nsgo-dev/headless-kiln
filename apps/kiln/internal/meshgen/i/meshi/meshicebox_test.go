@@ -29,7 +29,7 @@ func TestMeshIceboxAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshicebox",
+				"gen", "mesh", "icebox",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -43,7 +43,7 @@ func TestMeshIceboxAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshicebox" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Seed != 42 || doc.Open != 0 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -157,7 +157,7 @@ func TestMeshIceboxOpenAndCustomDims(t *testing.T) {
 	outPath := filepath.Join(dir, "custom.glb")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshicebox",
+		"gen", "mesh", "icebox",
 		"-style", "antique",
 		"-width", "1.10",
 		"-depth", "0.65",
@@ -183,7 +183,7 @@ func TestMeshIceboxDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshicebox",
+			"gen", "mesh", "icebox",
 			"-style", "store",
 			"-open", "0.35",
 			"-seed", "99",
@@ -211,15 +211,15 @@ func TestMeshIceboxCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshicebox"},
-		{"meshicebox", "extra.glb", "-o", outPath},
-		{"meshicebox", "-style", "freezer", "-o", outPath},
-		{"meshicebox", "-width", "-1", "-o", outPath},
-		{"meshicebox", "-width", "0.1", "-o", outPath},
-		{"meshicebox", "-depth", "20", "-o", outPath},
-		{"meshicebox", "-height", "-0.5", "-o", outPath},
-		{"meshicebox", "-open", "-0.1", "-o", outPath},
-		{"meshicebox", "-open", "1.5", "-o", outPath},
+		{"gen", "mesh", "icebox"},
+		{"gen", "mesh", "icebox", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "icebox", "-style", "freezer", "-o", outPath},
+		{"gen", "mesh", "icebox", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "icebox", "-width", "0.1", "-o", outPath},
+		{"gen", "mesh", "icebox", "-depth", "20", "-o", outPath},
+		{"gen", "mesh", "icebox", "-height", "-0.5", "-o", outPath},
+		{"gen", "mesh", "icebox", "-open", "-0.1", "-o", outPath},
+		{"gen", "mesh", "icebox", "-open", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

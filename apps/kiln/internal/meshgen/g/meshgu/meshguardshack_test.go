@@ -29,7 +29,7 @@ func TestMeshGuardShackStylesAndValidity(t *testing.T) {
 			out := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshguardshack",
+				"gen", "mesh", "guardshack",
 				"-style", tc.name,
 				"-width", "2.6",
 				"-depth", "2.2",
@@ -48,7 +48,7 @@ func TestMeshGuardShackStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshguardshack" || doc.Output != out || doc.Style != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != out || doc.Style != tc.name {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.Material != tc.defaultMat {
@@ -141,7 +141,7 @@ func TestMeshGuardShackDeterminismAndVariations(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshguardshack",
+			"gen", "mesh", "guardshack",
 			"-style", "military",
 			"-material", "steel",
 			"-width", "2.8",
@@ -236,15 +236,15 @@ func TestMeshGuardShackUsageErrors(t *testing.T) {
 	out := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshguardshack"},
-		{"meshguardshack", "-out", out, "extra"},
-		{"meshguardshack", "-out", out, "-style", "unknown"},
-		{"meshguardshack", "-out", out, "-material", "marble"},
-		{"meshguardshack", "-out", out, "-width", "0.5"},
-		{"meshguardshack", "-out", out, "-depth", "12.0"},
-		{"meshguardshack", "-out", out, "-height", "1.0"},
-		{"meshguardshack", "-out", out, "-open", "1.5"},
-		{"meshguardshack", "-out", out, "-open", "-0.1"},
+		{"gen", "mesh", "guardshack"},
+		{"gen", "mesh", "guardshack", "-out", out, "extra"},
+		{"gen", "mesh", "guardshack", "-out", out, "-style", "unknown"},
+		{"gen", "mesh", "guardshack", "-out", out, "-material", "marble"},
+		{"gen", "mesh", "guardshack", "-out", out, "-width", "0.5"},
+		{"gen", "mesh", "guardshack", "-out", out, "-depth", "12.0"},
+		{"gen", "mesh", "guardshack", "-out", out, "-height", "1.0"},
+		{"gen", "mesh", "guardshack", "-out", out, "-open", "1.5"},
+		{"gen", "mesh", "guardshack", "-out", out, "-open", "-0.1"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer

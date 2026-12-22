@@ -19,7 +19,7 @@ func TestMeshObeliskCLIOperations(t *testing.T) {
 	// JSON run for Egyptian granite obelisk.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshobelisk",
+		"gen", "mesh", "obelisk",
 		"-preset", "egyptian",
 		"-height", "7.5",
 		"-base-width", "1.3",
@@ -43,7 +43,7 @@ func TestMeshObeliskCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshobelisk" || doc.Output != outEgyptian ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outEgyptian ||
 		doc.Preset != "egyptian" || doc.RuneBands != 5 ||
 		doc.Submeshes != 4 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -69,7 +69,7 @@ func TestMeshObeliskCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshobelisk",
+		"gen", "mesh", "obelisk",
 		"-preset", "pylon",
 		"-height", "8.0",
 		"-rune-bands", "3",
@@ -87,21 +87,21 @@ func TestMeshObeliskCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshobelisk"},
-		{"meshobelisk", "extra.glb", "-o", outPath},
-		{"meshobelisk", "-preset", "unknown", "-o", outPath},
-		{"meshobelisk", "-height", "0", "-o", outPath},
-		{"meshobelisk", "-height", "-2", "-o", outPath},
-		{"meshobelisk", "-base-width", "0", "-o", outPath},
-		{"meshobelisk", "-top-width", "2.0", "-base-width", "1.0", "-o", outPath},
-		{"meshobelisk", "-pedestal-height", "-0.5", "-o", outPath},
-		{"meshobelisk", "-pedestal-height", "5.0", "-height", "6.0", "-o", outPath},
-		{"meshobelisk", "-pyramidion-ratio", "0.02", "-o", outPath},
-		{"meshobelisk", "-pyramidion-ratio", "0.5", "-o", outPath},
-		{"meshobelisk", "-rune-bands", "-1", "-o", outPath},
-		{"meshobelisk", "-rune-bands", "17", "-o", outPath},
-		{"meshobelisk", "-damage", "-0.1", "-o", outPath},
-		{"meshobelisk", "-damage", "1.5", "-o", outPath},
+		{"gen", "mesh", "obelisk"},
+		{"gen", "mesh", "obelisk", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "obelisk", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "obelisk", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "obelisk", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "obelisk", "-base-width", "0", "-o", outPath},
+		{"gen", "mesh", "obelisk", "-top-width", "2.0", "-base-width", "1.0", "-o", outPath},
+		{"gen", "mesh", "obelisk", "-pedestal-height", "-0.5", "-o", outPath},
+		{"gen", "mesh", "obelisk", "-pedestal-height", "5.0", "-height", "6.0", "-o", outPath},
+		{"gen", "mesh", "obelisk", "-pyramidion-ratio", "0.02", "-o", outPath},
+		{"gen", "mesh", "obelisk", "-pyramidion-ratio", "0.5", "-o", outPath},
+		{"gen", "mesh", "obelisk", "-rune-bands", "-1", "-o", outPath},
+		{"gen", "mesh", "obelisk", "-rune-bands", "17", "-o", outPath},
+		{"gen", "mesh", "obelisk", "-damage", "-0.1", "-o", outPath},
+		{"gen", "mesh", "obelisk", "-damage", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -113,7 +113,7 @@ func TestMeshObeliskCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshobelisk", "-stone-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "obelisk", "-stone-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad stone-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

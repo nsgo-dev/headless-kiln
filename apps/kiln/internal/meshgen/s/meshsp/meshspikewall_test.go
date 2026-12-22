@@ -21,7 +21,7 @@ func TestMeshSpikeWallStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshspikewall",
+				"gen", "mesh", "spikewall",
 				"-style", style,
 				"-extend", "1.0",
 				"-seed", "42",
@@ -36,7 +36,7 @@ func TestMeshSpikeWallStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshspikewall" || doc.Output != outPath || doc.Style != style {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Style != style {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 4 || doc.Bytes <= 0 {
@@ -110,7 +110,7 @@ func TestMeshSpikeWallExtendAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshspikewall",
+			"gen", "mesh", "spikewall",
 			"-style", "crusher",
 			"-width", "2.8",
 			"-depth", "2.0",
@@ -184,16 +184,16 @@ func TestMeshSpikeWallUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshspikewall"},
-		{"meshspikewall", "extra.glb", "-o", outPath},
-		{"meshspikewall", "-style", "unknown", "-o", outPath},
-		{"meshspikewall", "-width", "0", "-o", outPath},
-		{"meshspikewall", "-depth", "-1", "-o", outPath},
-		{"meshspikewall", "-height", "0", "-o", outPath},
-		{"meshspikewall", "-extend", "-0.1", "-o", outPath},
-		{"meshspikewall", "-extend", "1.2", "-o", outPath},
-		{"meshspikewall", "-rows", "0", "-o", outPath},
-		{"meshspikewall", "-cols", "25", "-o", outPath},
+		{"gen", "mesh", "spikewall"},
+		{"gen", "mesh", "spikewall", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "spikewall", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "spikewall", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "spikewall", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "spikewall", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "spikewall", "-extend", "-0.1", "-o", outPath},
+		{"gen", "mesh", "spikewall", "-extend", "1.2", "-o", outPath},
+		{"gen", "mesh", "spikewall", "-rows", "0", "-o", outPath},
+		{"gen", "mesh", "spikewall", "-cols", "25", "-o", outPath},
 	}
 
 	for _, args := range cases {

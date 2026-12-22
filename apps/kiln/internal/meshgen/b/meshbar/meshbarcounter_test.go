@@ -200,7 +200,7 @@ func TestMeshBarCounterCLIOperations(t *testing.T) {
 	// JSON run with full flags.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshbarcounter",
+		"gen", "mesh", "barcounter",
 		"-style", "pub",
 		"-width", "3.8",
 		"-depth", "1.3",
@@ -218,7 +218,7 @@ func TestMeshBarCounterCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshbarcounter" || doc.Output != outPub ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outPub ||
 		doc.Style != "pub" || doc.Stools != 3 || !doc.Lit ||
 		doc.Submeshes < 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -244,7 +244,7 @@ func TestMeshBarCounterCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshbarcounter",
+		"gen", "mesh", "barcounter",
 		"-style", "saloon",
 		"-width", "3.4",
 		"-depth", "1.2",
@@ -271,14 +271,14 @@ func TestMeshBarCounterCLIOperations(t *testing.T) {
 
 	// Usage error cases.
 	badCases := [][]string{
-		{"meshbarcounter"},
-		{"meshbarcounter", "-o", filepath.Join(dir, "bad.glb"), "extra"},
-		{"meshbarcounter", "-o", filepath.Join(dir, "bad.glb"), "-style", "tiki"},
-		{"meshbarcounter", "-o", filepath.Join(dir, "bad.glb"), "-width", "0"},
-		{"meshbarcounter", "-o", filepath.Join(dir, "bad.glb"), "-depth", "-1"},
-		{"meshbarcounter", "-o", filepath.Join(dir, "bad.glb"), "-height", "0"},
-		{"meshbarcounter", "-o", filepath.Join(dir, "bad.glb"), "-stools", "-1"},
-		{"meshbarcounter", "-o", filepath.Join(dir, "bad.glb"), "-stools", "6"},
+		{"gen", "mesh", "barcounter"},
+		{"gen", "mesh", "barcounter", "-o", filepath.Join(dir, "bad.glb"), "extra"},
+		{"gen", "mesh", "barcounter", "-o", filepath.Join(dir, "bad.glb"), "-style", "tiki"},
+		{"gen", "mesh", "barcounter", "-o", filepath.Join(dir, "bad.glb"), "-width", "0"},
+		{"gen", "mesh", "barcounter", "-o", filepath.Join(dir, "bad.glb"), "-depth", "-1"},
+		{"gen", "mesh", "barcounter", "-o", filepath.Join(dir, "bad.glb"), "-height", "0"},
+		{"gen", "mesh", "barcounter", "-o", filepath.Join(dir, "bad.glb"), "-stools", "-1"},
+		{"gen", "mesh", "barcounter", "-o", filepath.Join(dir, "bad.glb"), "-stools", "6"},
 	}
 	for _, args := range badCases {
 		stdout.Reset()

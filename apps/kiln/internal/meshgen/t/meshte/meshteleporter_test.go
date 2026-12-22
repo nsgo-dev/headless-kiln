@@ -32,7 +32,7 @@ func TestMeshTeleporterAllPresets(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshteleporter",
+				"gen", "mesh", "teleporter",
 				"-preset", tc.name,
 				"-seed", "42",
 				"-json",
@@ -46,7 +46,7 @@ func TestMeshTeleporterAllPresets(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshteleporter" || doc.Preset != tc.name || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Preset != tc.name || doc.Output != outPath {
 				t.Fatalf("unexpected result header: %+v", doc)
 			}
 			if !doc.Active || !doc.HasEmissive || doc.Finish != tc.wantFinish || doc.Color != "cyan" || doc.Pylons != 3 {
@@ -143,7 +143,7 @@ func TestMeshTeleporterFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshteleporter",
+			"gen", "mesh", "teleporter",
 			"-preset", "arch",
 			"-scale", "1.5",
 			"-pylons", "5",
@@ -172,10 +172,10 @@ func TestMeshTeleporterFlagsAndDeterminism(t *testing.T) {
 
 	// Verify -active=false removes field submesh and emissive glow.
 	var activeOut, idleOut, errBuf bytes.Buffer
-	if code := Run([]string{"meshteleporter", "-preset", "pad", "-active=true", "-json", "-out", filepath.Join(dir, "pad_active.glb")}, nil, &activeOut, &errBuf); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "teleporter", "-preset", "pad", "-active=true", "-json", "-out", filepath.Join(dir, "pad_active.glb")}, nil, &activeOut, &errBuf); code != ExitOK {
 		t.Fatalf("pad active exit %d: %s", code, errBuf.String())
 	}
-	if code := Run([]string{"meshteleporter", "-preset", "pad", "-active=false", "-json", "-out", filepath.Join(dir, "pad_idle.glb")}, nil, &idleOut, &errBuf); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "teleporter", "-preset", "pad", "-active=false", "-json", "-out", filepath.Join(dir, "pad_idle.glb")}, nil, &idleOut, &errBuf); code != ExitOK {
 		t.Fatalf("pad idle exit %d: %s", code, errBuf.String())
 	}
 	var docActive, docIdle mtlpResult
@@ -194,10 +194,10 @@ func TestMeshTeleporterFlagsAndDeterminism(t *testing.T) {
 
 	// Verify -pylons and -scale affect geometry size and vertex count.
 	var p3Out, p6Out bytes.Buffer
-	if code := Run([]string{"meshteleporter", "-preset", "chamber", "-pylons", "3", "-scale", "1.0", "-json", "-out", filepath.Join(dir, "c3.glb")}, nil, &p3Out, &errBuf); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "teleporter", "-preset", "chamber", "-pylons", "3", "-scale", "1.0", "-json", "-out", filepath.Join(dir, "c3.glb")}, nil, &p3Out, &errBuf); code != ExitOK {
 		t.Fatalf("chamber 3 exit %d: %s", code, errBuf.String())
 	}
-	if code := Run([]string{"meshteleporter", "-preset", "chamber", "-pylons", "6", "-scale", "2.0", "-json", "-out", filepath.Join(dir, "c6.glb")}, nil, &p6Out, &errBuf); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "teleporter", "-preset", "chamber", "-pylons", "6", "-scale", "2.0", "-json", "-out", filepath.Join(dir, "c6.glb")}, nil, &p6Out, &errBuf); code != ExitOK {
 		t.Fatalf("chamber 6 exit %d: %s", code, errBuf.String())
 	}
 	var doc3, doc6 mtlpResult
@@ -220,15 +220,15 @@ func TestMeshTeleporterUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshteleporter"},
-		{"meshteleporter", "extra.glb", "-out", outPath},
-		{"meshteleporter", "-preset", "unknown", "-out", outPath},
-		{"meshteleporter", "-scale", "0", "-out", outPath},
-		{"meshteleporter", "-scale", "-1.5", "-out", outPath},
-		{"meshteleporter", "-pylons", "2", "-out", outPath},
-		{"meshteleporter", "-pylons", "7", "-out", outPath},
-		{"meshteleporter", "-color", "neonpink", "-out", outPath},
-		{"meshteleporter", "-finish", "wood", "-out", outPath},
+		{"gen", "mesh", "teleporter"},
+		{"gen", "mesh", "teleporter", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "teleporter", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "teleporter", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "teleporter", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "teleporter", "-pylons", "2", "-out", outPath},
+		{"gen", "mesh", "teleporter", "-pylons", "7", "-out", outPath},
+		{"gen", "mesh", "teleporter", "-color", "neonpink", "-out", outPath},
+		{"gen", "mesh", "teleporter", "-finish", "wood", "-out", outPath},
 	}
 
 	for _, args := range cases {

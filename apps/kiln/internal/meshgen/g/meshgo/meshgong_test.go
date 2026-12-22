@@ -33,7 +33,7 @@ func TestMeshGongAllPresetsAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshgong",
+				"gen", "mesh", "gong",
 				"-preset", tc.name,
 				"-out", outPath,
 				"-json",
@@ -46,7 +46,7 @@ func TestMeshGongAllPresetsAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshgong" || doc.Preset != tc.name || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Preset != tc.name || doc.Output != outPath {
 				t.Fatalf("unexpected doc: %+v", doc)
 			}
 			if doc.GongCount != tc.gongCount {
@@ -124,7 +124,7 @@ func TestMeshGongFlagsFinishesAndDeterminism(t *testing.T) {
 		outPath := filepath.Join(dir, "finish-"+finish+".glb")
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshgong",
+			"gen", "mesh", "gong",
 			"-preset", "temple",
 			"-finish", finish,
 			"-out", outPath,
@@ -230,12 +230,12 @@ func TestMeshGongCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshgong"},
-		{"meshgong", "extra.glb", "-out", outPath},
-		{"meshgong", "-preset", "unknown", "-out", outPath},
-		{"meshgong", "-finish", "plastic", "-out", outPath},
-		{"meshgong", "-scale", "0", "-out", outPath},
-		{"meshgong", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "gong"},
+		{"gen", "mesh", "gong", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "gong", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "gong", "-finish", "plastic", "-out", outPath},
+		{"gen", "mesh", "gong", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "gong", "-scale", "-1.5", "-out", outPath},
 	}
 
 	for _, args := range cases {

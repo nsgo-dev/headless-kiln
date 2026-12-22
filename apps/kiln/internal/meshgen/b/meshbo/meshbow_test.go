@@ -18,7 +18,7 @@ func TestMeshBowCLIJSON(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshbow",
+		"gen", "mesh", "bow",
 		"-o", outPath,
 		"-style", "recurve",
 		"-length", "1.55",
@@ -53,7 +53,7 @@ func TestMeshBowCLIJSON(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshbow" {
+	if !doc.OK || doc.Command != "gen" {
 		t.Fatalf("unexpected header: %+v", doc)
 	}
 	if doc.Output != outPath || doc.Style != "recurve" || !doc.Arrow || doc.Seed != 7 {
@@ -93,7 +93,7 @@ func TestMeshBowCLITextAndStyles(t *testing.T) {
 		t.Run(tc.style, func(t *testing.T) {
 			outPath := filepath.Join(dir, tc.style+".glb")
 			var stdout, stderr bytes.Buffer
-			code := Run([]string{"meshbow", "-o", outPath, "-style", tc.style}, nil, &stdout, &stderr)
+			code := Run([]string{"gen", "mesh", "bow", "-o", outPath, "-style", tc.style}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("Run(%s) exit %d, stderr=%s", tc.style, code, stderr.String())
 			}
@@ -121,12 +121,12 @@ func TestMeshBowCLIValidation(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing -o", []string{"meshbow"}, ExitUsage},
-		{"extra positional", []string{"meshbow", "-o", outPath, "extra"}, ExitUsage},
-		{"negative length", []string{"meshbow", "-o", outPath, "-length", "-1"}, ExitUsage},
-		{"draw out of range", []string{"meshbow", "-o", outPath, "-draw", "1.5"}, ExitUsage},
-		{"unknown style", []string{"meshbow", "-o", outPath, "-style", "sling"}, ExitFailed},
-		{"bad color with json", []string{"meshbow", "-o", outPath, "-limb-color", "nope", "-json"}, ExitFailed},
+		{"missing -o", []string{"gen", "mesh", "bow"}, ExitUsage},
+		{"extra positional", []string{"gen", "mesh", "bow", "-o", outPath, "extra"}, ExitUsage},
+		{"negative length", []string{"gen", "mesh", "bow", "-o", outPath, "-length", "-1"}, ExitUsage},
+		{"draw out of range", []string{"gen", "mesh", "bow", "-o", outPath, "-draw", "1.5"}, ExitUsage},
+		{"unknown style", []string{"gen", "mesh", "bow", "-o", outPath, "-style", "sling"}, ExitFailed},
+		{"bad color with json", []string{"gen", "mesh", "bow", "-o", outPath, "-limb-color", "nope", "-json"}, ExitFailed},
 	}
 
 	for _, tc := range cases {
@@ -146,7 +146,7 @@ func TestMeshBowCLIValidation(t *testing.T) {
 				if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 					t.Fatalf("invalid json error envelope: %v\nraw: %s", err, stdout.String())
 				}
-				if doc.OK || doc.Command != "meshbow" || doc.Error == "" {
+				if doc.OK || doc.Command != "gen" || doc.Error == "" {
 					t.Fatalf("unexpected error envelope: %+v", doc)
 				}
 			}

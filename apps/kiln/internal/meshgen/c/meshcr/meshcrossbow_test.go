@@ -220,7 +220,7 @@ func TestMeshCrossbowCLIExecution(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshcrossbow",
+		"gen", "mesh", "crossbow",
 		"-out", outJSON,
 		"-preset", "tactical",
 		"-finish", "hunter",
@@ -239,7 +239,7 @@ func TestMeshCrossbowCLIExecution(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshcrossbow" || doc.Output != outJSON ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outJSON ||
 		doc.Preset != "tactical" || doc.Finish != "hunter" || !doc.Bolt || !doc.Scope || !doc.Drawn || doc.Seed != 99 {
 		t.Fatalf("unexpected JSON doc: %+v", doc)
 	}
@@ -251,7 +251,7 @@ func TestMeshCrossbowCLIExecution(t *testing.T) {
 	outText := filepath.Join(dir, "arbalest.glb")
 	stdout.Reset()
 	stderr.Reset()
-	code = Run([]string{"meshcrossbow", "-out", outText, "-preset", "arbalest"}, nil, &stdout, &stderr)
+	code = Run([]string{"gen", "mesh", "crossbow", "-out", outText, "-preset", "arbalest"}, nil, &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("Run plain exit %d, stderr=%s", code, stderr.String())
 	}
@@ -265,12 +265,12 @@ func TestMeshCrossbowCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshcrossbow"},
-		{"meshcrossbow", "extra.glb", "-out", outPath},
-		{"meshcrossbow", "-preset", "unknown", "-out", outPath},
-		{"meshcrossbow", "-finish", "plastic", "-out", outPath},
-		{"meshcrossbow", "-scale", "0", "-out", outPath},
-		{"meshcrossbow", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "crossbow"},
+		{"gen", "mesh", "crossbow", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "crossbow", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "crossbow", "-finish", "plastic", "-out", outPath},
+		{"gen", "mesh", "crossbow", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "crossbow", "-scale", "-1.5", "-out", outPath},
 	}
 
 	for _, args := range cases {
@@ -282,7 +282,7 @@ func TestMeshCrossbowCLIUsageErrors(t *testing.T) {
 
 	// JSON error envelope on usage error.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshcrossbow", "-preset", "nope", "-out", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
+	if code := Run([]string{"gen", "mesh", "crossbow", "-preset", "nope", "-out", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("json usage error exit %d, want ExitUsage", code)
 	}
 	var env struct {
@@ -293,7 +293,7 @@ func TestMeshCrossbowCLIUsageErrors(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &env); err != nil {
 		t.Fatalf("invalid json error envelope: %v\nraw: %s", err, stdout.String())
 	}
-	if env.OK || env.Command != "meshcrossbow" || env.Error == "" {
+	if env.OK || env.Command != "gen" || env.Error == "" {
 		t.Fatalf("unexpected json error envelope: %+v", env)
 	}
 }

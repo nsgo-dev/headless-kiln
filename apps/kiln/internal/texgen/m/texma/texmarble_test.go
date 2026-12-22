@@ -16,7 +16,7 @@ func TestTexMarbleCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texmarble",
+		"gen", "tex", "marble",
 		"-width", "96",
 		"-height", "64",
 		"-pattern", "veined",
@@ -35,7 +35,7 @@ func TestTexMarbleCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texmarble" || doc.Pattern != "veined" || doc.Preset != "nero-gold" ||
+	if !doc.OK || doc.Command != "gen" || doc.Pattern != "veined" || doc.Preset != "nero-gold" ||
 		doc.Width != 96 || doc.Height != 64 || doc.HeightMap {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -56,7 +56,7 @@ func TestTexMarbleCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texmarble",
+		"gen", "tex", "marble",
 		"-width", "64",
 		"-height", "64",
 		"-pattern", "terrazzo",
@@ -82,19 +82,19 @@ func TestTexMarbleCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	usageCases := [][]string{
-		{"texmarble"},
-		{"texmarble", "extra-arg", "-o", outPath},
-		{"texmarble", "-pattern", "unknown", "-o", outPath},
-		{"texmarble", "-preset", "unknown", "-o", outPath},
-		{"texmarble", "-width", "8", "-o", outPath},
-		{"texmarble", "-width", "5000", "-o", outPath},
-		{"texmarble", "-height", "4", "-o", outPath},
-		{"texmarble", "-scale", "0.5", "-o", outPath},
-		{"texmarble", "-scale", "64", "-o", outPath},
-		{"texmarble", "-turbulence", "-1", "-o", outPath},
-		{"texmarble", "-turbulence", "20", "-o", outPath},
-		{"texmarble", "-sharpness", "0.1", "-o", outPath},
-		{"texmarble", "-sharpness", "15", "-o", outPath},
+		{"gen", "tex", "marble"},
+		{"gen", "tex", "marble", "extra-arg", "-o", outPath},
+		{"gen", "tex", "marble", "-pattern", "unknown", "-o", outPath},
+		{"gen", "tex", "marble", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "marble", "-width", "8", "-o", outPath},
+		{"gen", "tex", "marble", "-width", "5000", "-o", outPath},
+		{"gen", "tex", "marble", "-height", "4", "-o", outPath},
+		{"gen", "tex", "marble", "-scale", "0.5", "-o", outPath},
+		{"gen", "tex", "marble", "-scale", "64", "-o", outPath},
+		{"gen", "tex", "marble", "-turbulence", "-1", "-o", outPath},
+		{"gen", "tex", "marble", "-turbulence", "20", "-o", outPath},
+		{"gen", "tex", "marble", "-sharpness", "0.1", "-o", outPath},
+		{"gen", "tex", "marble", "-sharpness", "15", "-o", outPath},
 	}
 
 	for _, args := range usageCases {
@@ -106,14 +106,14 @@ func TestTexMarbleCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails with ExitFailed and valid JSON failure envelope when -json is set.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texmarble", "-base", "#ZZZZZZ", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "tex", "marble", "-base", "#ZZZZZZ", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("invalid color exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 	var failDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {
 		t.Fatalf("unmarshal failure json: %v\n%s", err, stdout.String())
 	}
-	if failDoc.OK || failDoc.Command != "texmarble" || failDoc.Error == "" {
+	if failDoc.OK || failDoc.Command != "gen" || failDoc.Error == "" {
 		t.Fatalf("unexpected failure json: %+v", failDoc)
 	}
 }

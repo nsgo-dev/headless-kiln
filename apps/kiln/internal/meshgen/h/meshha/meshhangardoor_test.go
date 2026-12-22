@@ -225,7 +225,7 @@ func TestMeshHangarDoorCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshhangardoor",
+		"gen", "mesh", "hangardoor",
 		"-style", "blast",
 		"-width", "14",
 		"-height", "9",
@@ -243,7 +243,7 @@ func TestMeshHangarDoorCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshhangardoor" || doc.Output != outBlast ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outBlast ||
 		doc.Style != "blast" || doc.Width != 14 || doc.Height != 9 || doc.Depth != 2.4 ||
 		!doc.Beacons || !doc.HasEmissive || doc.Submeshes < 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -269,7 +269,7 @@ func TestMeshHangarDoorCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshhangardoor",
+		"gen", "mesh", "hangardoor",
 		"-style", "forcefield",
 		"-width", "16",
 		"-height", "10",
@@ -287,15 +287,15 @@ func TestMeshHangarDoorCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshhangardoor"},
-		{"meshhangardoor", "extra.glb", "-o", outPath},
-		{"meshhangardoor", "-style", "unknown", "-o", outPath},
-		{"meshhangardoor", "-width", "1.0", "-o", outPath},
-		{"meshhangardoor", "-width", "100", "-o", outPath},
-		{"meshhangardoor", "-height", "0", "-o", outPath},
-		{"meshhangardoor", "-depth", "0.1", "-o", outPath},
-		{"meshhangardoor", "-open", "-0.1", "-o", outPath},
-		{"meshhangardoor", "-open", "1.5", "-o", outPath},
+		{"gen", "mesh", "hangardoor"},
+		{"gen", "mesh", "hangardoor", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "hangardoor", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "hangardoor", "-width", "1.0", "-o", outPath},
+		{"gen", "mesh", "hangardoor", "-width", "100", "-o", outPath},
+		{"gen", "mesh", "hangardoor", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "hangardoor", "-depth", "0.1", "-o", outPath},
+		{"gen", "mesh", "hangardoor", "-open", "-0.1", "-o", outPath},
+		{"gen", "mesh", "hangardoor", "-open", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

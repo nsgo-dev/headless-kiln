@@ -17,7 +17,7 @@ func TestMeshGlobeCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshglobe",
+		"gen", "mesh", "globe",
 		"-style", "holo",
 		"-radius", "0.32",
 		"-tilt", "18.5",
@@ -34,7 +34,7 @@ func TestMeshGlobeCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshglobe" || doc.Output != outHolo ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outHolo ||
 		doc.Style != "holo" || doc.Radius != 0.32 || doc.Tilt != 18.5 || !doc.Glow ||
 		doc.GlobeColor != "#22eeff" || doc.MetalColor != "#667788" || doc.StandColor != "#1a2028" ||
 		doc.Submeshes != 3 || doc.Vertices <= 0 || doc.Triangles <= 0 {
@@ -61,7 +61,7 @@ func TestMeshGlobeCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshglobe",
+		"gen", "mesh", "globe",
 		"-o", outDesk,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("meshglobe plain exit %d, stderr=%s", code, stderr.String())
@@ -78,7 +78,7 @@ func TestMeshGlobeCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshglobe",
+		"gen", "mesh", "globe",
 		"-style", "holo",
 		"-glow=false",
 		"-json",
@@ -100,12 +100,12 @@ func TestMeshGlobeCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshglobe"},
-		{"meshglobe", "extra.glb", "-o", outPath},
-		{"meshglobe", "-style", "compass", "-o", outPath},
-		{"meshglobe", "-radius", "-0.2", "-o", outPath},
-		{"meshglobe", "-tilt", "-5", "-o", outPath},
-		{"meshglobe", "-tilt", "50", "-o", outPath},
+		{"gen", "mesh", "globe"},
+		{"gen", "mesh", "globe", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "globe", "-style", "compass", "-o", outPath},
+		{"gen", "mesh", "globe", "-radius", "-0.2", "-o", outPath},
+		{"gen", "mesh", "globe", "-tilt", "-5", "-o", outPath},
+		{"gen", "mesh", "globe", "-tilt", "50", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -117,9 +117,9 @@ func TestMeshGlobeCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex colors fail in author layer (ExitFailed).
 	for _, badFlag := range [][]string{
-		{"meshglobe", "-globe-color", "invalid", "-o", outPath},
-		{"meshglobe", "-metal-color", "#12345", "-o", outPath},
-		{"meshglobe", "-stand-color", "#gggggg", "-o", outPath},
+		{"gen", "mesh", "globe", "-globe-color", "invalid", "-o", outPath},
+		{"gen", "mesh", "globe", "-metal-color", "#12345", "-o", outPath},
+		{"gen", "mesh", "globe", "-stand-color", "#gggggg", "-o", outPath},
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run(badFlag, nil, &stdout, &stderr); code != ExitFailed {

@@ -21,7 +21,7 @@ func TestMeshHumveeAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshhumvee",
+				"gen", "mesh", "humvee",
 				"-style", style,
 				"-width", "2.20",
 				"-depth", "4.70",
@@ -40,7 +40,7 @@ func TestMeshHumveeAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshhumvee" || doc.Output != outPath || doc.Style != style {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Style != style {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 6 || len(doc.Materials) != doc.Submeshes {
@@ -183,7 +183,7 @@ func TestMeshHumveeTurretAndLitVariations(t *testing.T) {
 	out := filepath.Join(dir, "slantback.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshhumvee",
+		"gen", "mesh", "humvee",
 		"-style", "slantback",
 		"-o", out,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -202,7 +202,7 @@ func TestMeshHumveeDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshhumvee",
+			"gen", "mesh", "humvee",
 			"-style", "cargo",
 			"-width", "2.25",
 			"-depth", "4.80",
@@ -234,17 +234,17 @@ func TestMeshHumveeCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshhumvee"},
-		{"meshhumvee", "extra.glb", "-o", outPath},
-		{"meshhumvee", "-style", "tank", "-o", outPath},
-		{"meshhumvee", "-width", "0.5", "-o", outPath},
-		{"meshhumvee", "-width", "5.0", "-o", outPath},
-		{"meshhumvee", "-depth", "2.0", "-o", outPath},
-		{"meshhumvee", "-depth", "9.0", "-o", outPath},
-		{"meshhumvee", "-height", "0.8", "-o", outPath},
-		{"meshhumvee", "-height", "4.5", "-o", outPath},
-		{"meshhumvee", "-turret", "200", "-o", outPath},
-		{"meshhumvee", "-turret", "-190", "-o", outPath},
+		{"gen", "mesh", "humvee"},
+		{"gen", "mesh", "humvee", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "humvee", "-style", "tank", "-o", outPath},
+		{"gen", "mesh", "humvee", "-width", "0.5", "-o", outPath},
+		{"gen", "mesh", "humvee", "-width", "5.0", "-o", outPath},
+		{"gen", "mesh", "humvee", "-depth", "2.0", "-o", outPath},
+		{"gen", "mesh", "humvee", "-depth", "9.0", "-o", outPath},
+		{"gen", "mesh", "humvee", "-height", "0.8", "-o", outPath},
+		{"gen", "mesh", "humvee", "-height", "4.5", "-o", outPath},
+		{"gen", "mesh", "humvee", "-turret", "200", "-o", outPath},
+		{"gen", "mesh", "humvee", "-turret", "-190", "-o", outPath},
 	}
 
 	for _, args := range cases {

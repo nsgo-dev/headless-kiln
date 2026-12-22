@@ -20,7 +20,7 @@ func TestTexWetConcreteAllStylesAndMaps(t *testing.T) {
 			outDir := filepath.Join(t.TempDir(), style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texwetconcrete",
+				"gen", "tex", "wetconcrete",
 				"-out", outDir,
 				"-style", style,
 				"-size", "64",
@@ -38,7 +38,7 @@ func TestTexWetConcreteAllStylesAndMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texwetconcrete" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Style != style || doc.Size != 64 || doc.Repeat != 4 || doc.Wear != 0.50 || doc.Seed != 101 {
@@ -128,7 +128,7 @@ func TestTexWetConcreteDeterminismAndSeedVariation(t *testing.T) {
 	runOnce := func(outDir, seed string) map[string][]byte {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"texwetconcrete",
+			"gen", "tex", "wetconcrete",
 			"-out", outDir,
 			"-style", "sidewalk",
 			"-size", "48",
@@ -244,17 +244,17 @@ func TestTexWetConcreteCLIValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing-out", []string{"texwetconcrete", "-json"}},
-		{"positional-arg", []string{"texwetconcrete", "-out", outDir, "extra", "-json"}},
-		{"bad-style", []string{"texwetconcrete", "-out", outDir, "-style", "dry", "-json"}},
-		{"size-too-small", []string{"texwetconcrete", "-out", outDir, "-size", "8", "-json"}},
-		{"size-too-large", []string{"texwetconcrete", "-out", outDir, "-size", "8192", "-json"}},
-		{"repeat-too-small", []string{"texwetconcrete", "-out", outDir, "-repeat", "0", "-json"}},
-		{"repeat-too-large", []string{"texwetconcrete", "-out", outDir, "-repeat", "64", "-json"}},
-		{"wear-negative", []string{"texwetconcrete", "-out", outDir, "-wear", "-0.1", "-json"}},
-		{"wear-over-one", []string{"texwetconcrete", "-out", outDir, "-wear", "1.5", "-json"}},
-		{"bad-tint-format", []string{"texwetconcrete", "-out", outDir, "-tint", "not-hex", "-json"}},
-		{"bad-tint-length", []string{"texwetconcrete", "-out", outDir, "-tint", "#12345", "-json"}},
+		{"missing-out", []string{"gen", "tex", "wetconcrete", "-json"}},
+		{"positional-arg", []string{"gen", "tex", "wetconcrete", "-out", outDir, "extra", "-json"}},
+		{"bad-style", []string{"gen", "tex", "wetconcrete", "-out", outDir, "-style", "dry", "-json"}},
+		{"size-too-small", []string{"gen", "tex", "wetconcrete", "-out", outDir, "-size", "8", "-json"}},
+		{"size-too-large", []string{"gen", "tex", "wetconcrete", "-out", outDir, "-size", "8192", "-json"}},
+		{"repeat-too-small", []string{"gen", "tex", "wetconcrete", "-out", outDir, "-repeat", "0", "-json"}},
+		{"repeat-too-large", []string{"gen", "tex", "wetconcrete", "-out", outDir, "-repeat", "64", "-json"}},
+		{"wear-negative", []string{"gen", "tex", "wetconcrete", "-out", outDir, "-wear", "-0.1", "-json"}},
+		{"wear-over-one", []string{"gen", "tex", "wetconcrete", "-out", outDir, "-wear", "1.5", "-json"}},
+		{"bad-tint-format", []string{"gen", "tex", "wetconcrete", "-out", outDir, "-tint", "not-hex", "-json"}},
+		{"bad-tint-length", []string{"gen", "tex", "wetconcrete", "-out", outDir, "-tint", "#12345", "-json"}},
 	}
 
 	for _, tc := range cases {
@@ -272,7 +272,7 @@ func TestTexWetConcreteCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texwetconcrete" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

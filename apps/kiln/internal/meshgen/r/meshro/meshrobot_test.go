@@ -23,7 +23,7 @@ func TestMeshRobotCLIAllStylesAndJSON(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshrobot",
+				"gen", "mesh", "robot",
 				"-style", style,
 				"-seed", "19",
 				"-json",
@@ -38,7 +38,7 @@ func TestMeshRobotCLIAllStylesAndJSON(t *testing.T) {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
 			wantH := authormeshchair.DefaultMeshRobotHeight(style)
-			if !doc.OK || doc.Command != "meshrobot" || doc.Style != style ||
+			if !doc.OK || doc.Command != "gen" || doc.Style != style ||
 				doc.Output != outPath || doc.Submeshes != 3 || doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Bytes <= 0 || !doc.Glow {
 				t.Fatalf("unexpected json report: %+v", doc)
 			}
@@ -69,7 +69,7 @@ func TestMeshRobotCLITextOutputAndOptions(t *testing.T) {
 	outPath := filepath.Join(dir, "helper.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshrobot",
+		"gen", "mesh", "robot",
 		"-style", "helper",
 		"-height", "1.5",
 		"-glow=false",
@@ -93,13 +93,13 @@ func TestMeshRobotCLIValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -o", []string{"meshrobot"}},
-		{"extra positional", []string{"meshrobot", "extra.glb", "-o", outPath}},
-		{"unknown style", []string{"meshrobot", "-style", "android", "-o", outPath}},
-		{"negative height", []string{"meshrobot", "-height", "-1", "-o", outPath}},
-		{"invalid body color", []string{"meshrobot", "-body-color", "nope", "-o", outPath}},
-		{"invalid joint color", []string{"meshrobot", "-joint-color", "#123", "-o", outPath}},
-		{"invalid glow color", []string{"meshrobot", "-glow-color", "#gggggg", "-o", outPath}},
+		{"missing -o", []string{"gen", "mesh", "robot"}},
+		{"extra positional", []string{"gen", "mesh", "robot", "extra.glb", "-o", outPath}},
+		{"unknown style", []string{"gen", "mesh", "robot", "-style", "android", "-o", outPath}},
+		{"negative height", []string{"gen", "mesh", "robot", "-height", "-1", "-o", outPath}},
+		{"invalid body color", []string{"gen", "mesh", "robot", "-body-color", "nope", "-o", outPath}},
+		{"invalid joint color", []string{"gen", "mesh", "robot", "-joint-color", "#123", "-o", outPath}},
+		{"invalid glow color", []string{"gen", "mesh", "robot", "-glow-color", "#gggggg", "-o", outPath}},
 	}
 
 	for _, tc := range cases {
@@ -113,14 +113,14 @@ func TestMeshRobotCLIValidationErrors(t *testing.T) {
 
 	// Verify -json failure envelope on usage error.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshrobot", "-style", "bad", "-json", "-o", outPath}, nil, &stdout, &stderr); code != ExitUsage {
+	if code := Run([]string{"gen", "mesh", "robot", "-style", "bad", "-json", "-o", outPath}, nil, &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("expected ExitUsage, got %d", code)
 	}
 	var failDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {
 		t.Fatalf("unmarshal failure json: %v\n%s", err, stdout.String())
 	}
-	if failDoc.OK || failDoc.Command != "meshrobot" || failDoc.Error == "" {
+	if failDoc.OK || failDoc.Command != "gen" || failDoc.Error == "" {
 		t.Fatalf("unexpected failure envelope: %+v", failDoc)
 	}
 }

@@ -18,7 +18,7 @@ func TestMeshStaffCLIJSONAndRoundTrip(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshstaff",
+		"gen", "mesh", "staff",
 		"-o", outPath,
 		"-style", "cleric",
 		"-length", "2.1",
@@ -51,7 +51,7 @@ func TestMeshStaffCLIJSONAndRoundTrip(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshstaff" {
+	if !doc.OK || doc.Command != "gen" {
 		t.Fatalf("unexpected header: %+v", doc)
 	}
 	if doc.Output != outPath || doc.Style != "cleric" || doc.Glow || doc.Seed != 7 {
@@ -86,7 +86,7 @@ func TestMeshStaffCLIScepterDefaultLengthAndPlainOutput(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshstaff",
+		"gen", "mesh", "staff",
 		"-o", outPath,
 		"-style", "scepter",
 	}, nil, &stdout, &stderr)
@@ -102,7 +102,7 @@ func TestMeshStaffCLIScepterDefaultLengthAndPlainOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"meshstaff",
+		"gen", "mesh", "staff",
 		"-o", outPath,
 		"-style", "scepter",
 		"-json",
@@ -130,10 +130,10 @@ func TestMeshStaffCLIUsageAndValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{name: "missing -o", args: []string{"meshstaff", "-style", "arcane"}},
-		{name: "positional arg", args: []string{"meshstaff", "-o", outPath, "extra"}},
-		{name: "negative length", args: []string{"meshstaff", "-o", outPath, "-length", "-1"}},
-		{name: "unknown style", args: []string{"meshstaff", "-o", outPath, "-style", "wand"}},
+		{name: "missing -o", args: []string{"gen", "mesh", "staff", "-style", "arcane"}},
+		{name: "positional arg", args: []string{"gen", "mesh", "staff", "-o", outPath, "extra"}},
+		{name: "negative length", args: []string{"gen", "mesh", "staff", "-o", outPath, "-length", "-1"}},
+		{name: "unknown style", args: []string{"gen", "mesh", "staff", "-o", outPath, "-style", "wand"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

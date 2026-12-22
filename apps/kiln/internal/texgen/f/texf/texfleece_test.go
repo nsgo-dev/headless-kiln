@@ -23,7 +23,7 @@ func TestTexFleeceCLIJSONAndAllStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "fleece_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texfleece",
+				"gen", "tex", "fleece",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -59,7 +59,7 @@ func TestTexFleeceCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texfleece" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Size != 64 || doc.Style != style || doc.Repeat != 2 || doc.Tint != "natural" || doc.Seed != 101 {
@@ -250,7 +250,7 @@ func TestTexFleeceOutputPathModesAndTextOutput(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texfleece",
+		"gen", "tex", "fleece",
 		"-out", outDir,
 		"-style", "polar",
 		"-size", "32",
@@ -275,7 +275,7 @@ func TestTexFleeceOutputPathModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texfleece",
+		"gen", "tex", "fleece",
 		"-out", pngPath,
 		"-style", "sherpa",
 		"-size", "32",
@@ -298,17 +298,17 @@ func TestTexFleeceCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"texfleece", "-json"}, ExitUsage},
-		{"positional-arg", []string{"texfleece", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"texfleece", "-out", out, "-style", "denim", "-json"}, ExitUsage},
-		{"bad-tint", []string{"texfleece", "-out", out, "-tint", "magenta", "-json"}, ExitUsage},
-		{"bad-hex-tint", []string{"texfleece", "-out", out, "-tint", "#12345", "-json"}, ExitUsage},
-		{"small-size", []string{"texfleece", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"texfleece", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"small-repeat", []string{"texfleece", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"texfleece", "-out", out, "-repeat", "64", "-json"}, ExitUsage},
-		{"negative-wear", []string{"texfleece", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"texfleece", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "fleece", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "fleece", "-out", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "fleece", "-out", out, "-style", "denim", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "fleece", "-out", out, "-tint", "magenta", "-json"}, ExitUsage},
+		{"bad-hex-tint", []string{"gen", "tex", "fleece", "-out", out, "-tint", "#12345", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "fleece", "-out", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "fleece", "-out", out, "-size", "8192", "-json"}, ExitUsage},
+		{"small-repeat", []string{"gen", "tex", "fleece", "-out", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "fleece", "-out", out, "-repeat", "64", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "fleece", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "fleece", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -326,7 +326,7 @@ func TestTexFleeceCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texfleece" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

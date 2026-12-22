@@ -30,7 +30,7 @@ func TestMeshCarCarrierAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshcarcarrier",
+				"gen", "mesh", "carcarrier",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -44,7 +44,7 @@ func TestMeshCarCarrierAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshcarcarrier" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != tc.name || doc.Axles != tc.axles || doc.Ramp || doc.Lit {
@@ -150,7 +150,7 @@ func TestMeshCarCarrierRampAndLitVariations(t *testing.T) {
 			outPath := filepath.Join(dir, style+"_ramp_lit.glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshcarcarrier",
+				"gen", "mesh", "carcarrier",
 				"-style", style,
 				"-ramp",
 				"-lit",
@@ -171,7 +171,7 @@ func TestMeshCarCarrierDeterminismAndDimensions(t *testing.T) {
 	// Identical flags & seed produce byte-identical GLBs.
 	outA := filepath.Join(dir, "det_a.glb")
 	outB := filepath.Join(dir, "det_b.glb")
-	baseArgs := []string{"meshcarcarrier", "-style", "doubledeck", "-ramp", "-lit", "-seed", "99"}
+	baseArgs := []string{"gen", "mesh", "carcarrier", "-style", "doubledeck", "-ramp", "-lit", "-seed", "99"}
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		args := append(append([]string{}, baseArgs...), "-o", out)
@@ -195,7 +195,7 @@ func TestMeshCarCarrierDeterminismAndDimensions(t *testing.T) {
 	outCustom := filepath.Join(dir, "custom.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshcarcarrier",
+		"gen", "mesh", "carcarrier",
 		"-style", "motorsport",
 		"-width", "3.0",
 		"-depth", "18.0",
@@ -222,13 +222,13 @@ func TestMeshCarCarrierCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcarcarrier"},
-		{"meshcarcarrier", "-o", filepath.Join(dir, "out.obj")},
-		{"meshcarcarrier", "extra.glb", "-o", outPath},
-		{"meshcarcarrier", "-style", "unknown", "-o", outPath},
-		{"meshcarcarrier", "-width", "-1", "-o", outPath},
-		{"meshcarcarrier", "-depth", "-2", "-o", outPath},
-		{"meshcarcarrier", "-height", "-0.5", "-o", outPath},
+		{"gen", "mesh", "carcarrier"},
+		{"gen", "mesh", "carcarrier", "-o", filepath.Join(dir, "out.obj")},
+		{"gen", "mesh", "carcarrier", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "carcarrier", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "carcarrier", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "carcarrier", "-depth", "-2", "-o", outPath},
+		{"gen", "mesh", "carcarrier", "-height", "-0.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

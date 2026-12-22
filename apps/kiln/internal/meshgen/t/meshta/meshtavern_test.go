@@ -18,7 +18,7 @@ func TestMeshTavernCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshtavern",
+		"gen", "mesh", "tavern",
 		"-preset", "medieval",
 		"-length", "12.0",
 		"-width", "8.0",
@@ -44,7 +44,7 @@ func TestMeshTavernCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshtavern" || doc.Output != outMedieval ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outMedieval ||
 		doc.Preset != "medieval" || doc.Stories != 2 || !doc.Chimney || !doc.Sign ||
 		doc.Submeshes != 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -71,7 +71,7 @@ func TestMeshTavernCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshtavern",
+			"gen", "mesh", "tavern",
 			"-preset", preset,
 			"-chimney=false",
 			"-o", out,
@@ -89,16 +89,16 @@ func TestMeshTavernCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshtavern"},
-		{"meshtavern", "extra.glb", "-o", outPath},
-		{"meshtavern", "-preset", "unknown", "-o", outPath},
-		{"meshtavern", "-length", "2", "-o", outPath},
-		{"meshtavern", "-width", "1", "-o", outPath},
-		{"meshtavern", "-height", "1", "-o", outPath},
-		{"meshtavern", "-stories", "5", "-o", outPath},
-		{"meshtavern", "-roof-pitch", "10", "-o", outPath},
-		{"meshtavern", "-segments", "4", "-o", outPath},
-		{"meshtavern", "-segments", "64", "-o", outPath},
+		{"gen", "mesh", "tavern"},
+		{"gen", "mesh", "tavern", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "tavern", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "tavern", "-length", "2", "-o", outPath},
+		{"gen", "mesh", "tavern", "-width", "1", "-o", outPath},
+		{"gen", "mesh", "tavern", "-height", "1", "-o", outPath},
+		{"gen", "mesh", "tavern", "-stories", "5", "-o", outPath},
+		{"gen", "mesh", "tavern", "-roof-pitch", "10", "-o", outPath},
+		{"gen", "mesh", "tavern", "-segments", "4", "-o", outPath},
+		{"gen", "mesh", "tavern", "-segments", "64", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -110,7 +110,7 @@ func TestMeshTavernCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshtavern", "-wall-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "tavern", "-wall-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad wall-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

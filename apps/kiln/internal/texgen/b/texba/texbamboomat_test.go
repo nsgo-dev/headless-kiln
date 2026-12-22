@@ -53,7 +53,7 @@ func TestTexBambooMatAllStylesAndMaps(t *testing.T) {
 			outDir := filepath.Join(dir, tc.name)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texbamboomat",
+				"gen", "tex", "bamboomat",
 				"-out", outDir,
 				"-style", tc.name,
 				"-size", "64",
@@ -70,7 +70,7 @@ func TestTexBambooMatAllStylesAndMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texbamboomat" || doc.Style != tc.name ||
+			if !doc.OK || doc.Command != "gen" || doc.Style != tc.name ||
 				doc.Size != 64 || doc.Repeat != 3 || doc.Seed != 101 || doc.OutDir != outDir {
 				t.Fatalf("unexpected JSON doc: %+v", doc)
 			}
@@ -184,7 +184,7 @@ func TestTexBambooMatDeterminismAndTextOutput(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"texbamboomat",
+			"gen", "tex", "bamboomat",
 			"-out", run.out,
 			"-style", "woven",
 			"-size", "48",
@@ -235,7 +235,7 @@ func TestTexBambooMatWearAndTintVariations(t *testing.T) {
 	outDir := filepath.Join(dir, "tinted")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texbamboomat",
+		"gen", "tex", "bamboomat",
 		"-out", outDir,
 		"-style", "woven",
 		"-size", "48",
@@ -270,17 +270,17 @@ func TestTexBambooMatUsageErrors(t *testing.T) {
 	outDir := filepath.Join(dir, "err")
 
 	cases := [][]string{
-		{"texbamboomat"},
-		{"texbamboomat", "-out", outDir, "extra-arg"},
-		{"texbamboomat", "-out", outDir, "-style", "unknown"},
-		{"texbamboomat", "-out", outDir, "-size", "8"},
-		{"texbamboomat", "-out", outDir, "-size", "8192"},
-		{"texbamboomat", "-out", outDir, "-repeat", "0"},
-		{"texbamboomat", "-out", outDir, "-repeat", "64"},
-		{"texbamboomat", "-out", outDir, "-wear", "-0.1"},
-		{"texbamboomat", "-out", outDir, "-wear", "1.5"},
-		{"texbamboomat", "-out", outDir, "-tint", "not-a-color"},
-		{"texbamboomat", "-out", outDir, "-tint", "#12345"},
+		{"gen", "tex", "bamboomat"},
+		{"gen", "tex", "bamboomat", "-out", outDir, "extra-arg"},
+		{"gen", "tex", "bamboomat", "-out", outDir, "-style", "unknown"},
+		{"gen", "tex", "bamboomat", "-out", outDir, "-size", "8"},
+		{"gen", "tex", "bamboomat", "-out", outDir, "-size", "8192"},
+		{"gen", "tex", "bamboomat", "-out", outDir, "-repeat", "0"},
+		{"gen", "tex", "bamboomat", "-out", outDir, "-repeat", "64"},
+		{"gen", "tex", "bamboomat", "-out", outDir, "-wear", "-0.1"},
+		{"gen", "tex", "bamboomat", "-out", outDir, "-wear", "1.5"},
+		{"gen", "tex", "bamboomat", "-out", outDir, "-tint", "not-a-color"},
+		{"gen", "tex", "bamboomat", "-out", outDir, "-tint", "#12345"},
 	}
 
 	for _, args := range cases {

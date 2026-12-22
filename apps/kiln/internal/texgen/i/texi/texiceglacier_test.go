@@ -24,7 +24,7 @@ func TestTexIceGlacierCLIAllStylesAndMaps(t *testing.T) {
 			}
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texiceglacier",
+				"gen", "tex", "iceglacier",
 				"-out", outDir,
 				"-style", style,
 				"-size", "64",
@@ -61,7 +61,7 @@ func TestTexIceGlacierCLIAllStylesAndMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texiceglacier" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Style != style || doc.Size != 64 || doc.Repeat != 4 || doc.Seed != 101 {
@@ -217,7 +217,7 @@ func TestTexIceGlacierTintWearAndOutputModes(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texiceglacier",
+		"gen", "tex", "iceglacier",
 		"-out", prefix,
 		"-style", "glacier",
 		"-size", "48",
@@ -269,17 +269,17 @@ func TestTexIceGlacierCLIValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing-out", []string{"texiceglacier", "-json"}},
-		{"positional-arg", []string{"texiceglacier", "-out", out, "extra", "-json"}},
-		{"bad-style", []string{"texiceglacier", "-out", out, "-style", "slush", "-json"}},
-		{"bad-tint-short", []string{"texiceglacier", "-out", out, "-tint", "#fff", "-json"}},
-		{"bad-tint-hex", []string{"texiceglacier", "-out", out, "-tint", "#zzzzzz", "-json"}},
-		{"size-too-small", []string{"texiceglacier", "-out", out, "-size", "8", "-json"}},
-		{"size-too-large", []string{"texiceglacier", "-out", out, "-size", "8192", "-json"}},
-		{"repeat-too-small", []string{"texiceglacier", "-out", out, "-repeat", "0", "-json"}},
-		{"repeat-too-large", []string{"texiceglacier", "-out", out, "-repeat", "128", "-json"}},
-		{"wear-negative", []string{"texiceglacier", "-out", out, "-wear", "-0.1", "-json"}},
-		{"wear-over-one", []string{"texiceglacier", "-out", out, "-wear", "1.5", "-json"}},
+		{"missing-out", []string{"gen", "tex", "iceglacier", "-json"}},
+		{"positional-arg", []string{"gen", "tex", "iceglacier", "-out", out, "extra", "-json"}},
+		{"bad-style", []string{"gen", "tex", "iceglacier", "-out", out, "-style", "slush", "-json"}},
+		{"bad-tint-short", []string{"gen", "tex", "iceglacier", "-out", out, "-tint", "#fff", "-json"}},
+		{"bad-tint-hex", []string{"gen", "tex", "iceglacier", "-out", out, "-tint", "#zzzzzz", "-json"}},
+		{"size-too-small", []string{"gen", "tex", "iceglacier", "-out", out, "-size", "8", "-json"}},
+		{"size-too-large", []string{"gen", "tex", "iceglacier", "-out", out, "-size", "8192", "-json"}},
+		{"repeat-too-small", []string{"gen", "tex", "iceglacier", "-out", out, "-repeat", "0", "-json"}},
+		{"repeat-too-large", []string{"gen", "tex", "iceglacier", "-out", out, "-repeat", "128", "-json"}},
+		{"wear-negative", []string{"gen", "tex", "iceglacier", "-out", out, "-wear", "-0.1", "-json"}},
+		{"wear-over-one", []string{"gen", "tex", "iceglacier", "-out", out, "-wear", "1.5", "-json"}},
 	}
 
 	for _, tc := range cases {
@@ -297,7 +297,7 @@ func TestTexIceGlacierCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texiceglacier" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

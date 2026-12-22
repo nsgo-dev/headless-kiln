@@ -21,7 +21,7 @@ func TestMeshTreasurePileAllPresets(t *testing.T) {
 			outPath := filepath.Join(dir, preset+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshtreasurepile",
+				"gen", "mesh", "treasurepile",
 				"-preset", preset,
 				"-gems", "12",
 				"-chalices", "3",
@@ -37,7 +37,7 @@ func TestMeshTreasurePileAllPresets(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("preset %s unmarshal json: %v\n%s", preset, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshtreasurepile" || doc.Output != outPath || doc.Preset != preset {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Preset != preset {
 				t.Fatalf("preset %s unexpected doc: %+v", preset, doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 3 {
@@ -95,7 +95,7 @@ func TestMeshTreasurePileDeterminismAndFlags(t *testing.T) {
 
 	args := func(out string) []string {
 		return []string{
-			"meshtreasurepile",
+			"gen", "mesh", "treasurepile",
 			"-preset", "hoard",
 			"-scale", "1.25",
 			"-radius", "2.4",
@@ -162,16 +162,16 @@ func TestMeshTreasurePileCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshtreasurepile"},
-		{"meshtreasurepile", "extra.glb", "-out", outPath},
-		{"meshtreasurepile", "-preset", "unknown", "-out", outPath},
-		{"meshtreasurepile", "-scale", "0", "-out", outPath},
-		{"meshtreasurepile", "-scale", "-1", "-out", outPath},
-		{"meshtreasurepile", "-radius", "-0.5", "-out", outPath},
-		{"meshtreasurepile", "-gems", "3", "-out", outPath},
-		{"meshtreasurepile", "-gems", "25", "-out", outPath},
-		{"meshtreasurepile", "-chalices", "-1", "-out", outPath},
-		{"meshtreasurepile", "-chalices", "7", "-out", outPath},
+		{"gen", "mesh", "treasurepile"},
+		{"gen", "mesh", "treasurepile", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "treasurepile", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "treasurepile", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "treasurepile", "-scale", "-1", "-out", outPath},
+		{"gen", "mesh", "treasurepile", "-radius", "-0.5", "-out", outPath},
+		{"gen", "mesh", "treasurepile", "-gems", "3", "-out", outPath},
+		{"gen", "mesh", "treasurepile", "-gems", "25", "-out", outPath},
+		{"gen", "mesh", "treasurepile", "-chalices", "-1", "-out", outPath},
+		{"gen", "mesh", "treasurepile", "-chalices", "7", "-out", outPath},
 	}
 
 	for _, args := range cases {

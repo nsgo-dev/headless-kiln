@@ -122,7 +122,7 @@ func TestTexSlateFloorCLIJSONAndAllStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "slate_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texslatefloor",
+				"gen", "tex", "slatefloor",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -160,7 +160,7 @@ func TestTexSlateFloorCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texslatefloor" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Size != 64 || doc.Style != style || doc.Repeat != 4 || doc.Tint != "charcoal" || doc.Seed != 101 {
@@ -319,7 +319,7 @@ func TestTexSlateFloorDirectoryOutputAndTextMode(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "slate_dir")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texslatefloor",
+		"gen", "tex", "slatefloor",
 		"-out", outDir + string(os.PathSeparator),
 		"-style", "honed",
 		"-size", "32",
@@ -347,14 +347,14 @@ func TestTexSlateFloorInvalidFlagsAndHelp(t *testing.T) {
 		args []string
 		want int
 	}{
-		{"missing out", []string{"texslatefloor"}, ExitUsage},
-		{"bad style", []string{"texslatefloor", "-out", "/tmp/x", "-style", "marble"}, ExitUsage},
-		{"bad tint", []string{"texslatefloor", "-out", "/tmp/x", "-tint", "magenta"}, ExitUsage},
-		{"size too small", []string{"texslatefloor", "-out", "/tmp/x", "-size", "8"}, ExitUsage},
-		{"repeat too large", []string{"texslatefloor", "-out", "/tmp/x", "-repeat", "32"}, ExitUsage},
-		{"wear out of range", []string{"texslatefloor", "-out", "/tmp/x", "-wear", "1.5"}, ExitUsage},
-		{"positional arg", []string{"texslatefloor", "-out", "/tmp/x", "extra"}, ExitUsage},
-		{"help flag", []string{"texslatefloor", "-h"}, ExitOK},
+		{"missing out", []string{"gen", "tex", "slatefloor"}, ExitUsage},
+		{"bad style", []string{"gen", "tex", "slatefloor", "-out", "/tmp/x", "-style", "marble"}, ExitUsage},
+		{"bad tint", []string{"gen", "tex", "slatefloor", "-out", "/tmp/x", "-tint", "magenta"}, ExitUsage},
+		{"size too small", []string{"gen", "tex", "slatefloor", "-out", "/tmp/x", "-size", "8"}, ExitUsage},
+		{"repeat too large", []string{"gen", "tex", "slatefloor", "-out", "/tmp/x", "-repeat", "32"}, ExitUsage},
+		{"wear out of range", []string{"gen", "tex", "slatefloor", "-out", "/tmp/x", "-wear", "1.5"}, ExitUsage},
+		{"positional arg", []string{"gen", "tex", "slatefloor", "-out", "/tmp/x", "extra"}, ExitUsage},
+		{"help flag", []string{"gen", "tex", "slatefloor", "-h"}, ExitOK},
 	}
 
 	for _, tc := range cases {

@@ -191,7 +191,7 @@ func TestMeshAirboatCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshairboat",
+		"gen", "mesh", "airboat",
 		"-style", "swamp",
 		"-width", "2.6",
 		"-depth", "5.8",
@@ -209,7 +209,7 @@ func TestMeshAirboatCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshairboat" || doc.Output != outSwamp ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outSwamp ||
 		doc.Style != "swamp" || doc.Width != 2.6 || doc.Depth != 5.8 || doc.Height != 2.5 ||
 		doc.Rudders != 12.5 || !doc.Lit || !doc.HasEmissive || doc.Submeshes < 8 ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 {
@@ -236,7 +236,7 @@ func TestMeshAirboatCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshairboat",
+		"gen", "mesh", "airboat",
 		"-style", "tour",
 		"-rudders", "-18",
 		"-lit=false",
@@ -256,17 +256,17 @@ func TestMeshAirboatCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshairboat"},
-		{"meshairboat", "extra.glb", "-o", outPath},
-		{"meshairboat", "-style", "unknown", "-o", outPath},
-		{"meshairboat", "-width", "0.5", "-o", outPath},
-		{"meshairboat", "-width", "9.0", "-o", outPath},
-		{"meshairboat", "-depth", "1.0", "-o", outPath},
-		{"meshairboat", "-depth", "20.0", "-o", outPath},
-		{"meshairboat", "-height", "0.8", "-o", outPath},
-		{"meshairboat", "-height", "8.0", "-o", outPath},
-		{"meshairboat", "-rudders", "-35", "-o", outPath},
-		{"meshairboat", "-rudders", "35", "-o", outPath},
+		{"gen", "mesh", "airboat"},
+		{"gen", "mesh", "airboat", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "airboat", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "airboat", "-width", "0.5", "-o", outPath},
+		{"gen", "mesh", "airboat", "-width", "9.0", "-o", outPath},
+		{"gen", "mesh", "airboat", "-depth", "1.0", "-o", outPath},
+		{"gen", "mesh", "airboat", "-depth", "20.0", "-o", outPath},
+		{"gen", "mesh", "airboat", "-height", "0.8", "-o", outPath},
+		{"gen", "mesh", "airboat", "-height", "8.0", "-o", outPath},
+		{"gen", "mesh", "airboat", "-rudders", "-35", "-o", outPath},
+		{"gen", "mesh", "airboat", "-rudders", "35", "-o", outPath},
 	}
 
 	for _, args := range cases {

@@ -33,7 +33,7 @@ func TestMeshHayBalePresetsAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshhaybale",
+				"gen", "mesh", "haybale",
 				"-preset", tc.name,
 				"-json",
 				"-out", outPath,
@@ -45,7 +45,7 @@ func TestMeshHayBalePresetsAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshhaybale" || doc.Output != outPath || doc.Preset != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Preset != tc.name {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.Count != tc.wantDefaultCt {
@@ -89,7 +89,7 @@ func TestMeshHayBaleFlagsAndScaling(t *testing.T) {
 	outCustom := filepath.Join(dir, "custom.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshhaybale",
+		"gen", "mesh", "haybale",
 		"-preset", "round",
 		"-count", "5",
 		"-scale", "1.5",
@@ -124,7 +124,7 @@ func TestMeshHayBaleFlagsAndScaling(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshhaybale",
+			"gen", "mesh", "haybale",
 			"-preset", "rectangular",
 			"-finish", fin,
 			"-out", outFin,
@@ -155,8 +155,8 @@ func TestMeshHayBaleDeterminism(t *testing.T) {
 	outA := filepath.Join(dir, "a.glb")
 	outB := filepath.Join(dir, "b.glb")
 
-	argsA := []string{"meshhaybale", "-preset", "wagon", "-count", "4", "-seed", "99", "-out", outA}
-	argsB := []string{"meshhaybale", "-preset", "wagon", "-count", "4", "-seed", "99", "-out", outB}
+	argsA := []string{"gen", "mesh", "haybale", "-preset", "wagon", "-count", "4", "-seed", "99", "-out", outA}
+	argsB := []string{"gen", "mesh", "haybale", "-preset", "wagon", "-count", "4", "-seed", "99", "-out", outB}
 
 	var stdout, stderr bytes.Buffer
 	if code := Run(argsA, nil, &stdout, &stderr); code != ExitOK {
@@ -186,15 +186,15 @@ func TestMeshHayBaleCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshhaybale"},
-		{"meshhaybale", "extra.glb", "-out", outPath},
-		{"meshhaybale", "-preset", "unknown", "-out", outPath},
-		{"meshhaybale", "-scale", "0", "-out", outPath},
-		{"meshhaybale", "-scale", "-1.5", "-out", outPath},
-		{"meshhaybale", "-scale", "101", "-out", outPath},
-		{"meshhaybale", "-count", "0", "-out", outPath},
-		{"meshhaybale", "-count", "10", "-out", outPath},
-		{"meshhaybale", "-finish", "plastic", "-out", outPath},
+		{"gen", "mesh", "haybale"},
+		{"gen", "mesh", "haybale", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "haybale", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "haybale", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "haybale", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "haybale", "-scale", "101", "-out", outPath},
+		{"gen", "mesh", "haybale", "-count", "0", "-out", outPath},
+		{"gen", "mesh", "haybale", "-count", "10", "-out", outPath},
+		{"gen", "mesh", "haybale", "-finish", "plastic", "-out", outPath},
 	}
 
 	for _, args := range cases {

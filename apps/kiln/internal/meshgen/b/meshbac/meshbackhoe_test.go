@@ -21,7 +21,7 @@ func TestMeshBackhoeAllStylesJSON(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshbackhoe",
+				"gen", "mesh", "backhoe",
 				"-o", outPath,
 				"-style", style,
 				"-width", "2.6",
@@ -40,7 +40,7 @@ func TestMeshBackhoeAllStylesJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshbackhoe" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != style || math.Abs(doc.Dig-0.45) > 1e-6 || !doc.Lit || !doc.HasEmissive || doc.Seed != 7 {
@@ -84,7 +84,7 @@ func TestMeshBackhoeDigAndLitVariations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshbackhoe",
+		"gen", "mesh", "backhoe",
 		"-o", outFolded,
 		"-style", "standard",
 		"-dig", "0.0",
@@ -101,7 +101,7 @@ func TestMeshBackhoeDigAndLitVariations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshbackhoe",
+		"gen", "mesh", "backhoe",
 		"-o", outExtended,
 		"-style", "standard",
 		"-dig", "1.0",
@@ -160,9 +160,9 @@ func TestMeshBackhoeDeterminismAndValidity(t *testing.T) {
 	outB := filepath.Join(dir, "b.glb")
 	outC := filepath.Join(dir, "c.glb")
 
-	argsA := []string{"meshbackhoe", "-o", outA, "-style", "standard", "-dig", "0.5", "-seed", "42", "-json"}
-	argsB := []string{"meshbackhoe", "-o", outB, "-style", "standard", "-dig", "0.5", "-seed", "42", "-json"}
-	argsC := []string{"meshbackhoe", "-o", outC, "-style", "standard", "-dig", "0.5", "-seed", "99", "-json"}
+	argsA := []string{"gen", "mesh", "backhoe", "-o", outA, "-style", "standard", "-dig", "0.5", "-seed", "42", "-json"}
+	argsB := []string{"gen", "mesh", "backhoe", "-o", outB, "-style", "standard", "-dig", "0.5", "-seed", "42", "-json"}
+	argsC := []string{"gen", "mesh", "backhoe", "-o", outC, "-style", "standard", "-dig", "0.5", "-seed", "99", "-json"}
 
 	for _, args := range [][]string{argsA, argsB, argsC} {
 		var outBuf, errBuf bytes.Buffer
@@ -244,15 +244,15 @@ func TestMeshBackhoeValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"meshbackhoe"}},
-		{"bad_ext", []string{"meshbackhoe", "-o", filepath.Join(dir, "out.obj")}},
-		{"bad_style", []string{"meshbackhoe", "-o", validOut, "-style", "crawler"}},
-		{"bad_width", []string{"meshbackhoe", "-o", validOut, "-width", "0"}},
-		{"bad_depth", []string{"meshbackhoe", "-o", validOut, "-depth", "-1"}},
-		{"bad_height", []string{"meshbackhoe", "-o", validOut, "-height", "0"}},
-		{"bad_dig_low", []string{"meshbackhoe", "-o", validOut, "-dig", "-0.1"}},
-		{"bad_dig_high", []string{"meshbackhoe", "-o", validOut, "-dig", "1.2"}},
-		{"extra_arg", []string{"meshbackhoe", "-o", validOut, "extra"}},
+		{"missing_out", []string{"gen", "mesh", "backhoe"}},
+		{"bad_ext", []string{"gen", "mesh", "backhoe", "-o", filepath.Join(dir, "out.obj")}},
+		{"bad_style", []string{"gen", "mesh", "backhoe", "-o", validOut, "-style", "crawler"}},
+		{"bad_width", []string{"gen", "mesh", "backhoe", "-o", validOut, "-width", "0"}},
+		{"bad_depth", []string{"gen", "mesh", "backhoe", "-o", validOut, "-depth", "-1"}},
+		{"bad_height", []string{"gen", "mesh", "backhoe", "-o", validOut, "-height", "0"}},
+		{"bad_dig_low", []string{"gen", "mesh", "backhoe", "-o", validOut, "-dig", "-0.1"}},
+		{"bad_dig_high", []string{"gen", "mesh", "backhoe", "-o", validOut, "-dig", "1.2"}},
+		{"extra_arg", []string{"gen", "mesh", "backhoe", "-o", validOut, "extra"}},
 	}
 
 	for _, tc := range cases {

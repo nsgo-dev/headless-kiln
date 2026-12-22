@@ -180,7 +180,7 @@ func TestMeshDiningTableCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshdiningtable",
+		"gen", "mesh", "diningtable",
 		"-style", "medieval",
 		"-width", "3.0",
 		"-depth", "1.1",
@@ -198,7 +198,7 @@ func TestMeshDiningTableCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshdiningtable" || doc.Output != outMedieval ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outMedieval ||
 		doc.Style != "medieval" || !doc.Settings || !doc.Lit || !doc.HasEmissive ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 8 {
 		t.Fatalf("unexpected json doc: %+v", doc)
@@ -224,7 +224,7 @@ func TestMeshDiningTableCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshdiningtable",
+		"gen", "mesh", "diningtable",
 		"-style", "victorian",
 		"-o", outVictorian,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -239,7 +239,7 @@ func TestMeshDiningTableCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshdiningtable",
+		"gen", "mesh", "diningtable",
 		"-style", "tavern",
 		"-lit=false",
 		"-o", outTavern,
@@ -256,12 +256,12 @@ func TestMeshDiningTableCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshdiningtable"},
-		{"meshdiningtable", "extra.glb", "-o", outPath},
-		{"meshdiningtable", "-style", "unknown", "-o", outPath},
-		{"meshdiningtable", "-width", "-1", "-o", outPath},
-		{"meshdiningtable", "-depth", "-0.5", "-o", outPath},
-		{"meshdiningtable", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "diningtable"},
+		{"gen", "mesh", "diningtable", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "diningtable", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "diningtable", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "diningtable", "-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "diningtable", "-height", "-2", "-o", outPath},
 	}
 
 	for _, args := range cases {

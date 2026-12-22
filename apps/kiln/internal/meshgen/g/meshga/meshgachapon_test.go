@@ -132,7 +132,7 @@ func TestMeshGachaponCLIOperations(t *testing.T) {
 	// JSON run for Japanese street gachapon bank.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshgachapon",
+		"gen", "mesh", "gachapon",
 		"-preset", "bank",
 		"-cols", "4",
 		"-capsules", "16",
@@ -149,7 +149,7 @@ func TestMeshGachaponCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshgachapon" || doc.Output != outBank ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outBank ||
 		doc.Preset != "bank" || doc.Cols != 4 || doc.Capsules != 16 ||
 		doc.Color != "white" || doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 8 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -175,7 +175,7 @@ func TestMeshGachaponCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshgachapon",
+		"gen", "mesh", "gachapon",
 		"-preset", "gumball",
 		"-capsules", "20",
 		"-out", outGumball,
@@ -191,7 +191,7 @@ func TestMeshGachaponCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshgachapon",
+		"gen", "mesh", "gachapon",
 		"-preset", "cyber",
 		"-cols", "2",
 		"-capsules", "8",
@@ -210,16 +210,16 @@ func TestMeshGachaponCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshgachapon"},
-		{"meshgachapon", "extra.glb", "-out", outPath},
-		{"meshgachapon", "-preset", "unknown", "-out", outPath},
-		{"meshgachapon", "-scale", "0", "-out", outPath},
-		{"meshgachapon", "-scale", "25", "-out", outPath},
-		{"meshgachapon", "-cols", "0", "-out", outPath},
-		{"meshgachapon", "-cols", "5", "-out", outPath},
-		{"meshgachapon", "-capsules", "5", "-out", outPath},
-		{"meshgachapon", "-capsules", "25", "-out", outPath},
-		{"meshgachapon", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "gachapon"},
+		{"gen", "mesh", "gachapon", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "gachapon", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "gachapon", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "gachapon", "-scale", "25", "-out", outPath},
+		{"gen", "mesh", "gachapon", "-cols", "0", "-out", outPath},
+		{"gen", "mesh", "gachapon", "-cols", "5", "-out", outPath},
+		{"gen", "mesh", "gachapon", "-capsules", "5", "-out", outPath},
+		{"gen", "mesh", "gachapon", "-capsules", "25", "-out", outPath},
+		{"gen", "mesh", "gachapon", "-color", "purple", "-out", outPath},
 	}
 
 	for _, args := range cases {

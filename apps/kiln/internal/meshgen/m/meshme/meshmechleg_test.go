@@ -83,14 +83,14 @@ func TestMeshMechLegAllStylesAndGeometry(t *testing.T) {
 
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
-			if code := Run([]string{"meshmechleg", "-style", style, "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitOK {
+			if code := Run([]string{"gen", "mesh", "mechleg", "-style", style, "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitOK {
 				t.Fatalf("CLI style %s failed (exit %d): stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
 			}
 			var doc mmlgResult
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", style, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshmechleg" || doc.Style != style || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Style != style || doc.Output != outPath {
 				t.Fatalf("unexpected JSON result for %s: %+v", style, doc)
 			}
 
@@ -123,7 +123,7 @@ func TestMeshMechLegSideMirrorDimensionsAndToggles(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		outPath := filepath.Join(dir, tc.side+".glb")
-		if code := Run([]string{"meshmechleg", "-style", "chicken", "-side", tc.side, "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitOK {
+		if code := Run([]string{"gen", "mesh", "mechleg", "-style", "chicken", "-side", tc.side, "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("side %s failed: %s", tc.side, stderr.String())
 		}
 		if err := json.Unmarshal(stdout.Bytes(), tc.dst); err != nil {
@@ -143,7 +143,7 @@ func TestMeshMechLegSideMirrorDimensionsAndToggles(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	dimOut := filepath.Join(dir, "scaled.glb")
 	if code := Run([]string{
-		"meshmechleg", "-style", "heavy",
+		"gen", "mesh", "mechleg", "-style", "heavy",
 		"-width", "1.6", "-depth", "1.9", "-height", "4.5",
 		"-o", dimOut, "-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -165,7 +165,7 @@ func TestMeshMechLegSideMirrorDimensionsAndToggles(t *testing.T) {
 	stderr.Reset()
 	bareOut := filepath.Join(dir, "bare.glb")
 	if code := Run([]string{
-		"meshmechleg", "-style", "chicken",
+		"gen", "mesh", "mechleg", "-style", "chicken",
 		"-armor=false", "-hydraulics=false",
 		"-o", bareOut, "-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -185,7 +185,7 @@ func TestMeshMechLegSideMirrorDimensionsAndToggles(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	plainOut := filepath.Join(dir, "plain.glb")
-	if code := Run([]string{"meshmechleg", "-style", "spider", "-o", plainOut}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "mechleg", "-style", "spider", "-o", plainOut}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("plain run failed: %s", stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "style=spider") || !strings.Contains(stdout.String(), "finish=industrial") {
@@ -199,7 +199,7 @@ func TestMeshMechLegFinishesAndDeterminism(t *testing.T) {
 	for _, fin := range finishes {
 		outPath := filepath.Join(dir, "fin_"+fin+".glb")
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{"meshmechleg", "-style", "heavy", "-finish", fin, "-o", outPath}, nil, &stdout, &stderr); code != ExitOK {
+		if code := Run([]string{"gen", "mesh", "mechleg", "-style", "heavy", "-finish", fin, "-o", outPath}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("finish %s failed: %s", fin, stderr.String())
 		}
 	}
@@ -216,7 +216,7 @@ func TestMeshMechLegFinishesAndDeterminism(t *testing.T) {
 		{outC, "78"},
 	} {
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{"meshmechleg", "-style", "chicken", "-seed", pair.seed, "-o", pair.out}, nil, &stdout, &stderr); code != ExitOK {
+		if code := Run([]string{"gen", "mesh", "mechleg", "-style", "chicken", "-seed", pair.seed, "-o", pair.out}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("determinism run failed: %s", stderr.String())
 		}
 	}
@@ -245,16 +245,16 @@ func TestMeshMechLegCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshmechleg"},
-		{"meshmechleg", "extra.glb", "-o", outPath},
-		{"meshmechleg", "-style", "biped", "-o", outPath},
-		{"meshmechleg", "-side", "center", "-o", outPath},
-		{"meshmechleg", "-finish", "neon", "-o", outPath},
-		{"meshmechleg", "-width", "-1", "-o", outPath},
-		{"meshmechleg", "-depth", "-0.5", "-o", outPath},
-		{"meshmechleg", "-height", "-2", "-o", outPath},
-		{"meshmechleg", "-segments", "4", "-o", outPath},
-		{"meshmechleg", "-segments", "64", "-o", outPath},
+		{"gen", "mesh", "mechleg"},
+		{"gen", "mesh", "mechleg", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "mechleg", "-style", "biped", "-o", outPath},
+		{"gen", "mesh", "mechleg", "-side", "center", "-o", outPath},
+		{"gen", "mesh", "mechleg", "-finish", "neon", "-o", outPath},
+		{"gen", "mesh", "mechleg", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "mechleg", "-depth", "-0.5", "-o", outPath},
+		{"gen", "mesh", "mechleg", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "mechleg", "-segments", "4", "-o", outPath},
+		{"gen", "mesh", "mechleg", "-segments", "64", "-o", outPath},
 	}
 
 	for _, args := range cases {

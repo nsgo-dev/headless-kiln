@@ -23,7 +23,7 @@ func TestTexSandDuneCLIJSONAndAllStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "dune_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texsanddune",
+				"gen", "tex", "sanddune",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -58,7 +58,7 @@ func TestTexSandDuneCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texsanddune" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Size != 64 || doc.Style != style || doc.Repeat != 4 || doc.Seed != 101 {
@@ -250,7 +250,7 @@ func TestTexSandDuneOutputPathModesAndTextOutput(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texsanddune",
+		"gen", "tex", "sanddune",
 		"-out", outDir,
 		"-style", "beach",
 		"-size", "32",
@@ -275,7 +275,7 @@ func TestTexSandDuneOutputPathModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texsanddune",
+		"gen", "tex", "sanddune",
 		"-out", pngPath,
 		"-size", "32",
 		"-repeat", "4",
@@ -297,17 +297,17 @@ func TestTexSandDuneCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"texsanddune", "-json"}, ExitUsage},
-		{"positional-arg", []string{"texsanddune", "-out", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"texsanddune", "-out", out, "-style", "glacier", "-json"}, ExitUsage},
-		{"bad-tint-len", []string{"texsanddune", "-out", out, "-tint", "#fff", "-json"}, ExitUsage},
-		{"bad-tint-hex", []string{"texsanddune", "-out", out, "-tint", "#zzzzzz", "-json"}, ExitUsage},
-		{"small-size", []string{"texsanddune", "-out", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"texsanddune", "-out", out, "-size", "8192", "-json"}, ExitUsage},
-		{"small-repeat", []string{"texsanddune", "-out", out, "-repeat", "1", "-json"}, ExitUsage},
-		{"large-repeat", []string{"texsanddune", "-out", out, "-repeat", "64", "-json"}, ExitUsage},
-		{"negative-wear", []string{"texsanddune", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"texsanddune", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "sanddune", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "sanddune", "-out", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "sanddune", "-out", out, "-style", "glacier", "-json"}, ExitUsage},
+		{"bad-tint-len", []string{"gen", "tex", "sanddune", "-out", out, "-tint", "#fff", "-json"}, ExitUsage},
+		{"bad-tint-hex", []string{"gen", "tex", "sanddune", "-out", out, "-tint", "#zzzzzz", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "sanddune", "-out", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "sanddune", "-out", out, "-size", "8192", "-json"}, ExitUsage},
+		{"small-repeat", []string{"gen", "tex", "sanddune", "-out", out, "-repeat", "1", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "sanddune", "-out", out, "-repeat", "64", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "sanddune", "-out", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "sanddune", "-out", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {
@@ -325,7 +325,7 @@ func TestTexSandDuneCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texsanddune" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

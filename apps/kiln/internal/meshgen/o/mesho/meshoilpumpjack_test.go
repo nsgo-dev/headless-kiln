@@ -29,7 +29,7 @@ func TestMeshOilPumpjackStylesAndValidity(t *testing.T) {
 			out := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshoilpumpjack",
+				"gen", "mesh", "oilpumpjack",
 				"-style", tc.name,
 				"-phase", "0.25",
 				"-lit=true",
@@ -45,7 +45,7 @@ func TestMeshOilPumpjackStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshoilpumpjack" || doc.Output != out || doc.Style != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != out || doc.Style != tc.name {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.Material != tc.defaultMat {
@@ -141,7 +141,7 @@ func TestMeshOilPumpjackDeterminismAndVariations(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshoilpumpjack",
+			"gen", "mesh", "oilpumpjack",
 			"-style", "classic",
 			"-material", "desert",
 			"-length", "8.0",
@@ -224,18 +224,18 @@ func TestMeshOilPumpjackUsageErrors(t *testing.T) {
 	out := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshoilpumpjack"},
-		{"meshoilpumpjack", "extra.glb", "-out", out},
-		{"meshoilpumpjack", "-style", "unknown", "-out", out},
-		{"meshoilpumpjack", "-material", "unknown", "-out", out},
-		{"meshoilpumpjack", "-length", "1.0", "-out", out},
-		{"meshoilpumpjack", "-length", "50.0", "-out", out},
-		{"meshoilpumpjack", "-width", "0.5", "-out", out},
-		{"meshoilpumpjack", "-width", "20.0", "-out", out},
-		{"meshoilpumpjack", "-height", "1.0", "-out", out},
-		{"meshoilpumpjack", "-height", "30.0", "-out", out},
-		{"meshoilpumpjack", "-phase", "-0.1", "-out", out},
-		{"meshoilpumpjack", "-phase", "1.2", "-out", out},
+		{"gen", "mesh", "oilpumpjack"},
+		{"gen", "mesh", "oilpumpjack", "extra.glb", "-out", out},
+		{"gen", "mesh", "oilpumpjack", "-style", "unknown", "-out", out},
+		{"gen", "mesh", "oilpumpjack", "-material", "unknown", "-out", out},
+		{"gen", "mesh", "oilpumpjack", "-length", "1.0", "-out", out},
+		{"gen", "mesh", "oilpumpjack", "-length", "50.0", "-out", out},
+		{"gen", "mesh", "oilpumpjack", "-width", "0.5", "-out", out},
+		{"gen", "mesh", "oilpumpjack", "-width", "20.0", "-out", out},
+		{"gen", "mesh", "oilpumpjack", "-height", "1.0", "-out", out},
+		{"gen", "mesh", "oilpumpjack", "-height", "30.0", "-out", out},
+		{"gen", "mesh", "oilpumpjack", "-phase", "-0.1", "-out", out},
+		{"gen", "mesh", "oilpumpjack", "-phase", "1.2", "-out", out},
 	}
 
 	for _, args := range cases {

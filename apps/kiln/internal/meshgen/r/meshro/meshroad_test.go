@@ -18,7 +18,7 @@ func TestMeshRoadCLIOperations(t *testing.T) {
 	outBridge := filepath.Join(dir, "bridge.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshroad",
+		"gen", "mesh", "road",
 		"-preset", "bridge",
 		"-width", "7.5",
 		"-thickness", "0.4",
@@ -37,7 +37,7 @@ func TestMeshRoadCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshroad" || doc.Output != outBridge ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outBridge ||
 		doc.Preset != "bridge" || doc.Width != 7.5 || doc.Submeshes != 2 ||
 		!doc.Curbs || doc.Closed || doc.ArcLength <= 0 || doc.Triangles == 0 {
 		t.Fatalf("unexpected bridge doc: %+v", doc)
@@ -60,7 +60,7 @@ func TestMeshRoadCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshroad",
+		"gen", "mesh", "road",
 		"-points", "0,0,0; 15,0,0; 15,0,15; 0,0,15",
 		"-closed",
 		"-curbs=false",
@@ -93,19 +93,19 @@ func TestMeshRoadCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshroad"},
-		{"meshroad", "extra.glb", "-o", outPath},
-		{"meshroad", "-preset", "highway", "-o", outPath},
-		{"meshroad", "-width", "0", "-o", outPath},
-		{"meshroad", "-thickness", "-0.1", "-o", outPath},
-		{"meshroad", "-camber", "0.8", "-o", outPath},
-		{"meshroad", "-steps", "0", "-o", outPath},
-		{"meshroad", "-steps", "65", "-o", outPath},
-		{"meshroad", "-uv-tile-v", "0", "-o", outPath},
-		{"meshroad", "-points", "0,0,0", "-o", outPath},
-		{"meshroad", "-points", "0,0,0;10,0,0", "-closed", "-o", outPath},
-		{"meshroad", "-points", "0,0;10,0,0", "-o", outPath},
-		{"meshroad", "-points", "0,0,abc;10,0,0", "-o", outPath},
+		{"gen", "mesh", "road"},
+		{"gen", "mesh", "road", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "road", "-preset", "highway", "-o", outPath},
+		{"gen", "mesh", "road", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "road", "-thickness", "-0.1", "-o", outPath},
+		{"gen", "mesh", "road", "-camber", "0.8", "-o", outPath},
+		{"gen", "mesh", "road", "-steps", "0", "-o", outPath},
+		{"gen", "mesh", "road", "-steps", "65", "-o", outPath},
+		{"gen", "mesh", "road", "-uv-tile-v", "0", "-o", outPath},
+		{"gen", "mesh", "road", "-points", "0,0,0", "-o", outPath},
+		{"gen", "mesh", "road", "-points", "0,0,0;10,0,0", "-closed", "-o", outPath},
+		{"gen", "mesh", "road", "-points", "0,0;10,0,0", "-o", outPath},
+		{"gen", "mesh", "road", "-points", "0,0,abc;10,0,0", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -117,7 +117,7 @@ func TestMeshRoadCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshroad", "-color", "not-a-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "road", "-color", "not-a-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

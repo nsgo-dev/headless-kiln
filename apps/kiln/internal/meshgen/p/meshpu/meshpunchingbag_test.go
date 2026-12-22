@@ -21,7 +21,7 @@ func TestMeshPunchingBagPresetsAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, preset+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshpunchingbag",
+				"gen", "mesh", "punchingbag",
 				"-preset", preset,
 				"-out", outPath,
 				"-json",
@@ -34,7 +34,7 @@ func TestMeshPunchingBagPresetsAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshpunchingbag" || doc.Preset != preset || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Preset != preset || doc.Output != outPath {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 2 {
@@ -171,7 +171,7 @@ func TestMeshPunchingBagFlagsAndOptions(t *testing.T) {
 		outPath := filepath.Join(dir, "heavy_"+col+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshpunchingbag",
+			"gen", "mesh", "punchingbag",
 			"-preset", "heavy",
 			"-color", col,
 			"-gloves=false",
@@ -197,7 +197,7 @@ func TestMeshPunchingBagDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshpunchingbag",
+			"gen", "mesh", "punchingbag",
 			"-preset", "rack",
 			"-bags", "2",
 			"-color", "vintage",
@@ -226,15 +226,15 @@ func TestMeshPunchingBagCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshpunchingbag"},
-		{"meshpunchingbag", "extra.glb", "-out", outPath},
-		{"meshpunchingbag", "-preset", "unknown", "-out", outPath},
-		{"meshpunchingbag", "-scale", "0", "-out", outPath},
-		{"meshpunchingbag", "-scale", "-1", "-out", outPath},
-		{"meshpunchingbag", "-scale", "25", "-out", outPath},
-		{"meshpunchingbag", "-bags", "0", "-out", outPath},
-		{"meshpunchingbag", "-bags", "5", "-out", outPath},
-		{"meshpunchingbag", "-color", "neon", "-out", outPath},
+		{"gen", "mesh", "punchingbag"},
+		{"gen", "mesh", "punchingbag", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "punchingbag", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "punchingbag", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "punchingbag", "-scale", "-1", "-out", outPath},
+		{"gen", "mesh", "punchingbag", "-scale", "25", "-out", outPath},
+		{"gen", "mesh", "punchingbag", "-bags", "0", "-out", outPath},
+		{"gen", "mesh", "punchingbag", "-bags", "5", "-out", outPath},
+		{"gen", "mesh", "punchingbag", "-color", "neon", "-out", outPath},
 	}
 
 	for _, args := range cases {

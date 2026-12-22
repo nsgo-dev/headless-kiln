@@ -32,7 +32,7 @@ func TestMeshGurneyPresetsAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshgurney",
+				"gen", "mesh", "gurney",
 				"-preset", tc.name,
 				"-seed", "42",
 				"-json",
@@ -45,7 +45,7 @@ func TestMeshGurneyPresetsAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshgurney" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Preset != tc.name || doc.Finish != tc.defaultFinish ||
 				doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < tc.minMaterials {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
@@ -122,7 +122,7 @@ func TestMeshGurneyFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshgurney",
+			"gen", "mesh", "gurney",
 			"-preset", "abandoned",
 			"-finish", "rusted",
 			"-scale", "1.0",
@@ -261,14 +261,14 @@ func TestMeshGurneyCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshgurney"},
-		{"meshgurney", "extra.glb", "-out", outPath},
-		{"meshgurney", "-preset", "unknown", "-out", outPath},
-		{"meshgurney", "-finish", "gold", "-out", outPath},
-		{"meshgurney", "-scale", "0", "-out", outPath},
-		{"meshgurney", "-scale", "-1.5", "-out", outPath},
-		{"meshgurney", "-incline", "-5", "-out", outPath},
-		{"meshgurney", "-incline", "65", "-out", outPath},
+		{"gen", "mesh", "gurney"},
+		{"gen", "mesh", "gurney", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "gurney", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "gurney", "-finish", "gold", "-out", outPath},
+		{"gen", "mesh", "gurney", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "gurney", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "gurney", "-incline", "-5", "-out", outPath},
+		{"gen", "mesh", "gurney", "-incline", "65", "-out", outPath},
 	}
 
 	for _, args := range cases {

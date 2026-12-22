@@ -41,7 +41,7 @@ func TestMeshBulldozerTrackAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshbulldozertrack",
+				"gen", "mesh", "bulldozertrack",
 				"-style", tc.name,
 				"-lift", "0.3",
 				"-lit=true",
@@ -57,7 +57,7 @@ func TestMeshBulldozerTrackAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshbulldozertrack" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Lit || doc.Seed != 42 || math.Abs(doc.Lift-0.3) > 1e-6 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -158,7 +158,7 @@ func TestMeshBulldozerTrackLiftLitAndDimensions(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshbulldozertrack",
+			"gen", "mesh", "bulldozertrack",
 			"-style", "mining",
 			"-lift", tc.lift,
 			"-seed", "7",
@@ -222,7 +222,7 @@ func TestMeshBulldozerTrackLiftLitAndDimensions(t *testing.T) {
 	outCustom := filepath.Join(dir, "custom_forestry.glb")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshbulldozertrack",
+		"gen", "mesh", "bulldozertrack",
 		"-style", "forestry",
 		"-width", "4.0",
 		"-depth", "7.0",
@@ -275,7 +275,7 @@ func TestMeshBulldozerTrackDeterminism(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshbulldozertrack",
+			"gen", "mesh", "bulldozertrack",
 			"-style", "mining",
 			"-lift", "0.4",
 			"-seed", tc.seed,
@@ -310,15 +310,15 @@ func TestMeshBulldozerTrackCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshbulldozertrack"},
-		{"meshbulldozertrack", "extra.glb", "-o", outPath},
-		{"meshbulldozertrack", "-style", "unknown", "-o", outPath},
-		{"meshbulldozertrack", "-width", "0.1", "-o", outPath},
-		{"meshbulldozertrack", "-width", "40", "-o", outPath},
-		{"meshbulldozertrack", "-depth", "-1", "-o", outPath},
-		{"meshbulldozertrack", "-height", "25", "-o", outPath},
-		{"meshbulldozertrack", "-lift", "-0.1", "-o", outPath},
-		{"meshbulldozertrack", "-lift", "1.1", "-o", outPath},
+		{"gen", "mesh", "bulldozertrack"},
+		{"gen", "mesh", "bulldozertrack", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "bulldozertrack", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "bulldozertrack", "-width", "0.1", "-o", outPath},
+		{"gen", "mesh", "bulldozertrack", "-width", "40", "-o", outPath},
+		{"gen", "mesh", "bulldozertrack", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "bulldozertrack", "-height", "25", "-o", outPath},
+		{"gen", "mesh", "bulldozertrack", "-lift", "-0.1", "-o", outPath},
+		{"gen", "mesh", "bulldozertrack", "-lift", "1.1", "-o", outPath},
 	}
 
 	for _, args := range cases {

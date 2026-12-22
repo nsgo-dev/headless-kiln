@@ -190,7 +190,7 @@ func TestMeshCompressorCLIExecutionAndErrors(t *testing.T) {
 	// JSON CLI execution.
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshcompressor",
+		"gen", "mesh", "compressor",
 		"-out", outPath,
 		"-preset", "towable",
 		"-scale", "1.1",
@@ -223,7 +223,7 @@ func TestMeshCompressorCLIExecutionAndErrors(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshcompressor" || doc.Output != outPath {
+	if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 		t.Fatalf("unexpected json header: %+v", doc)
 	}
 	if doc.Preset != "towable" || doc.Color != "yellow" || math.Abs(doc.Scale-1.1) > 1e-6 || !doc.Hose || !doc.Gauges || doc.Seed != 99 {
@@ -251,7 +251,7 @@ func TestMeshCompressorCLIExecutionAndErrors(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"meshcompressor",
+		"gen", "mesh", "compressor",
 		"-out", plainOut,
 		"-preset", "screw",
 		"-hose=false",
@@ -269,12 +269,12 @@ func TestMeshCompressorCLIExecutionAndErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing-out", []string{"meshcompressor"}},
-		{"positional-arg", []string{"meshcompressor", "-out", outPath, "extra"}},
-		{"bad-preset", []string{"meshcompressor", "-out", outPath, "-preset", "steam"}},
-		{"bad-color", []string{"meshcompressor", "-out", outPath, "-color", "purple"}},
-		{"scale-too-low", []string{"meshcompressor", "-out", outPath, "-scale", "0.1"}},
-		{"scale-too-high", []string{"meshcompressor", "-out", outPath, "-scale", "5.0"}},
+		{"missing-out", []string{"gen", "mesh", "compressor"}},
+		{"positional-arg", []string{"gen", "mesh", "compressor", "-out", outPath, "extra"}},
+		{"bad-preset", []string{"gen", "mesh", "compressor", "-out", outPath, "-preset", "steam"}},
+		{"bad-color", []string{"gen", "mesh", "compressor", "-out", outPath, "-color", "purple"}},
+		{"scale-too-low", []string{"gen", "mesh", "compressor", "-out", outPath, "-scale", "0.1"}},
+		{"scale-too-high", []string{"gen", "mesh", "compressor", "-out", outPath, "-scale", "5.0"}},
 	}
 	for _, tc := range usageCases {
 		t.Run(tc.name, func(t *testing.T) {

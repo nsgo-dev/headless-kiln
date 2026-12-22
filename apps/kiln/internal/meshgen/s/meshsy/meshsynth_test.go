@@ -21,7 +21,7 @@ func TestMeshSynthAllPresets(t *testing.T) {
 			outPath := filepath.Join(dir, preset+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshsynth",
+				"gen", "mesh", "synth",
 				"-preset", preset,
 				"-octaves", "3",
 				"-stand=true",
@@ -39,7 +39,7 @@ func TestMeshSynthAllPresets(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshsynth" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Preset != preset || doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 5 {
 				t.Fatalf("unexpected doc for %s: %+v", preset, doc)
 			}
@@ -188,7 +188,7 @@ func TestMeshSynthCLIPlainAndUsageErrors(t *testing.T) {
 	// Plain text run.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshsynth",
+		"gen", "mesh", "synth",
 		"-preset", "cyber",
 		"-finish", "cyber",
 		"-octaves", "4",
@@ -204,14 +204,14 @@ func TestMeshSynthCLIPlainAndUsageErrors(t *testing.T) {
 
 	// Usage errors.
 	cases := [][]string{
-		{"meshsynth"},
-		{"meshsynth", "extra.glb", "-out", outPath},
-		{"meshsynth", "-preset", "unknown", "-out", outPath},
-		{"meshsynth", "-finish", "marble", "-out", outPath},
-		{"meshsynth", "-scale", "0", "-out", outPath},
-		{"meshsynth", "-scale", "-1", "-out", outPath},
-		{"meshsynth", "-octaves", "1", "-out", outPath},
-		{"meshsynth", "-octaves", "6", "-out", outPath},
+		{"gen", "mesh", "synth"},
+		{"gen", "mesh", "synth", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "synth", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "synth", "-finish", "marble", "-out", outPath},
+		{"gen", "mesh", "synth", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "synth", "-scale", "-1", "-out", outPath},
+		{"gen", "mesh", "synth", "-octaves", "1", "-out", outPath},
+		{"gen", "mesh", "synth", "-octaves", "6", "-out", outPath},
 	}
 	for _, args := range cases {
 		stdout.Reset()

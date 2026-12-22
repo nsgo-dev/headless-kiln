@@ -28,7 +28,7 @@ func TestMeshGarageDoorStylesAndValidity(t *testing.T) {
 			out := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshgaragedoor",
+				"gen", "mesh", "garagedoor",
 				"-style", tc.name,
 				"-width", "3.8",
 				"-depth", "0.70",
@@ -49,7 +49,7 @@ func TestMeshGarageDoorStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshgaragedoor" || doc.Output != out || doc.Style != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != out || doc.Style != tc.name {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if !doc.Lit || !doc.HasEmissive || !doc.Bollards {
@@ -141,7 +141,7 @@ func TestMeshGarageDoorDeterminismAndVariations(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshgaragedoor",
+			"gen", "mesh", "garagedoor",
 			"-style", "glazed",
 			"-material", "firehouse",
 			"-width", "4.2",
@@ -253,18 +253,18 @@ func TestMeshGarageDoorUsageErrors(t *testing.T) {
 	out := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshgaragedoor"},
-		{"meshgaragedoor", "extra.glb", "-out", out},
-		{"meshgaragedoor", "-style", "unknown", "-out", out},
-		{"meshgaragedoor", "-material", "titanium", "-out", out},
-		{"meshgaragedoor", "-width", "1.0", "-out", out},
-		{"meshgaragedoor", "-width", "12.0", "-out", out},
-		{"meshgaragedoor", "-depth", "0.10", "-out", out},
-		{"meshgaragedoor", "-depth", "5.0", "-out", out},
-		{"meshgaragedoor", "-height", "1.0", "-out", out},
-		{"meshgaragedoor", "-height", "9.0", "-out", out},
-		{"meshgaragedoor", "-open", "-0.1", "-out", out},
-		{"meshgaragedoor", "-open", "1.5", "-out", out},
+		{"gen", "mesh", "garagedoor"},
+		{"gen", "mesh", "garagedoor", "extra.glb", "-out", out},
+		{"gen", "mesh", "garagedoor", "-style", "unknown", "-out", out},
+		{"gen", "mesh", "garagedoor", "-material", "titanium", "-out", out},
+		{"gen", "mesh", "garagedoor", "-width", "1.0", "-out", out},
+		{"gen", "mesh", "garagedoor", "-width", "12.0", "-out", out},
+		{"gen", "mesh", "garagedoor", "-depth", "0.10", "-out", out},
+		{"gen", "mesh", "garagedoor", "-depth", "5.0", "-out", out},
+		{"gen", "mesh", "garagedoor", "-height", "1.0", "-out", out},
+		{"gen", "mesh", "garagedoor", "-height", "9.0", "-out", out},
+		{"gen", "mesh", "garagedoor", "-open", "-0.1", "-out", out},
+		{"gen", "mesh", "garagedoor", "-open", "1.5", "-out", out},
 	}
 
 	for _, args := range cases {

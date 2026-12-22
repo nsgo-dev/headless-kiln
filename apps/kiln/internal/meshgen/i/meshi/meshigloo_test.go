@@ -174,7 +174,7 @@ func TestMeshIglooCLIOperations(t *testing.T) {
 	// JSON run for classic snow-block igloo.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshigloo",
+		"gen", "mesh", "igloo",
 		"-style", "snow",
 		"-width", "4.4",
 		"-depth", "6.0",
@@ -192,7 +192,7 @@ func TestMeshIglooCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshigloo" || doc.Output != outSnow ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outSnow ||
 		doc.Style != "snow" || doc.Courses != 8 || !doc.Lit ||
 		doc.Submeshes < 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -218,7 +218,7 @@ func TestMeshIglooCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshigloo",
+		"gen", "mesh", "igloo",
 		"-style", "outpost",
 		"-o", outOutpost,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -235,17 +235,17 @@ func TestMeshIglooCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshigloo"},
-		{"meshigloo", "extra.glb", "-o", outPath},
-		{"meshigloo", "-style", "unknown", "-o", outPath},
-		{"meshigloo", "-width", "1.0", "-o", outPath},
-		{"meshigloo", "-width", "25.0", "-o", outPath},
-		{"meshigloo", "-depth", "1.0", "-o", outPath},
-		{"meshigloo", "-depth", "30.0", "-o", outPath},
-		{"meshigloo", "-height", "0.5", "-o", outPath},
-		{"meshigloo", "-height", "20.0", "-o", outPath},
-		{"meshigloo", "-courses", "2", "-o", outPath},
-		{"meshigloo", "-courses", "20", "-o", outPath},
+		{"gen", "mesh", "igloo"},
+		{"gen", "mesh", "igloo", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "igloo", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "igloo", "-width", "1.0", "-o", outPath},
+		{"gen", "mesh", "igloo", "-width", "25.0", "-o", outPath},
+		{"gen", "mesh", "igloo", "-depth", "1.0", "-o", outPath},
+		{"gen", "mesh", "igloo", "-depth", "30.0", "-o", outPath},
+		{"gen", "mesh", "igloo", "-height", "0.5", "-o", outPath},
+		{"gen", "mesh", "igloo", "-height", "20.0", "-o", outPath},
+		{"gen", "mesh", "igloo", "-courses", "2", "-o", outPath},
+		{"gen", "mesh", "igloo", "-courses", "20", "-o", outPath},
 	}
 
 	for _, args := range cases {

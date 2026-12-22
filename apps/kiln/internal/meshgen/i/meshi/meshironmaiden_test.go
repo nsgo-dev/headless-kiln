@@ -21,7 +21,7 @@ func TestMeshIronMaidenAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshironmaiden",
+				"gen", "mesh", "ironmaiden",
 				"-style", style,
 				"-open", "0.45",
 				"-seed", "42",
@@ -36,7 +36,7 @@ func TestMeshIronMaidenAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", style, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshironmaiden" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != style || !doc.Spikes || !doc.Chains || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", style, doc)
 			}
@@ -212,14 +212,14 @@ func TestMeshIronMaidenUsageErrors(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"missing_out", []string{"meshironmaiden"}, "needs -o"},
-		{"bad_style", []string{"meshironmaiden", "-o", out, "-style", "scifi"}, "-style must be"},
-		{"bad_open_high", []string{"meshironmaiden", "-o", out, "-open", "1.5"}, "-open must be"},
-		{"bad_open_low", []string{"meshironmaiden", "-o", out, "-open", "-0.1"}, "-open must be"},
-		{"bad_width", []string{"meshironmaiden", "-o", out, "-width", "0.1"}, "-width must be"},
-		{"bad_depth", []string{"meshironmaiden", "-o", out, "-depth", "9.0"}, "-depth must be"},
-		{"bad_height", []string{"meshironmaiden", "-o", out, "-height", "0.2"}, "-height must be"},
-		{"extra_pos", []string{"meshironmaiden", "-o", out, "extra"}, "no positional arguments"},
+		{"missing_out", []string{"gen", "mesh", "ironmaiden"}, "needs -o"},
+		{"bad_style", []string{"gen", "mesh", "ironmaiden", "-o", out, "-style", "scifi"}, "-style must be"},
+		{"bad_open_high", []string{"gen", "mesh", "ironmaiden", "-o", out, "-open", "1.5"}, "-open must be"},
+		{"bad_open_low", []string{"gen", "mesh", "ironmaiden", "-o", out, "-open", "-0.1"}, "-open must be"},
+		{"bad_width", []string{"gen", "mesh", "ironmaiden", "-o", out, "-width", "0.1"}, "-width must be"},
+		{"bad_depth", []string{"gen", "mesh", "ironmaiden", "-o", out, "-depth", "9.0"}, "-depth must be"},
+		{"bad_height", []string{"gen", "mesh", "ironmaiden", "-o", out, "-height", "0.2"}, "-height must be"},
+		{"extra_pos", []string{"gen", "mesh", "ironmaiden", "-o", out, "extra"}, "no positional arguments"},
 	}
 
 	for _, tc := range cases {

@@ -167,7 +167,7 @@ func TestMeshSolarTowerCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshsolartower",
+		"gen", "mesh", "solartower",
 		"-preset", "csp",
 		"-scale", "1.5",
 		"-mirrors", "14",
@@ -184,7 +184,7 @@ func TestMeshSolarTowerCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshsolartower" || doc.Output != outCSP ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCSP ||
 		doc.Preset != "csp" || doc.Finish != "concrete" || doc.Mirrors != 14 ||
 		!doc.Glow || !doc.HasEmissive || doc.Seed != 7 ||
 		doc.Submeshes < 5 || doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Bytes <= 0 {
@@ -211,7 +211,7 @@ func TestMeshSolarTowerCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshsolartower",
+		"gen", "mesh", "solartower",
 		"-preset", "parabolic",
 		"-finish", "steel",
 		"-mirrors", "9",
@@ -232,14 +232,14 @@ func TestMeshSolarTowerCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshsolartower"},
-		{"meshsolartower", "extra.glb", "-out", outPath},
-		{"meshsolartower", "-preset", "nuclear", "-out", outPath},
-		{"meshsolartower", "-finish", "wood", "-out", outPath},
-		{"meshsolartower", "-scale", "0", "-out", outPath},
-		{"meshsolartower", "-scale", "-1.5", "-out", outPath},
-		{"meshsolartower", "-mirrors", "3", "-out", outPath},
-		{"meshsolartower", "-mirrors", "17", "-out", outPath},
+		{"gen", "mesh", "solartower"},
+		{"gen", "mesh", "solartower", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "solartower", "-preset", "nuclear", "-out", outPath},
+		{"gen", "mesh", "solartower", "-finish", "wood", "-out", outPath},
+		{"gen", "mesh", "solartower", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "solartower", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "solartower", "-mirrors", "3", "-out", outPath},
+		{"gen", "mesh", "solartower", "-mirrors", "17", "-out", outPath},
 	}
 
 	for _, args := range cases {

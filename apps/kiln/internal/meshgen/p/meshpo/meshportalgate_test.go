@@ -22,7 +22,7 @@ func TestMeshPortalGateAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshportalgate",
+				"gen", "mesh", "portalgate",
 				"-style", style,
 				"-width", "5.6",
 				"-depth", "3.2",
@@ -42,7 +42,7 @@ func TestMeshPortalGateAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshportalgate" || doc.Output != outPath || doc.Style != style {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Style != style {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes != 6 || doc.Materials != 6 {
@@ -139,7 +139,7 @@ func TestMeshPortalGateDeterminismAndFlags(t *testing.T) {
 	for _, p := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshportalgate", "-style", "demonic", "-seed", "99", "-chevrons", "9", "-o", p,
+			"gen", "mesh", "portalgate", "-style", "demonic", "-seed", "99", "-chevrons", "9", "-o", p,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("meshportalgate determinism run exit %d: %s", code, stderr.String())
 		}
@@ -160,7 +160,7 @@ func TestMeshPortalGateDeterminismAndFlags(t *testing.T) {
 	outPlain := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshportalgate", "-style", "waygate", "-active=false", "-steps=false", "-o", outPlain,
+		"gen", "mesh", "portalgate", "-style", "waygate", "-active=false", "-steps=false", "-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("meshportalgate plain run exit %d: %s", code, stderr.String())
 	}
@@ -187,14 +187,14 @@ func TestMeshPortalGateCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshportalgate"},
-		{"meshportalgate", "extra.glb", "-o", outPath},
-		{"meshportalgate", "-style", "unknown", "-o", outPath},
-		{"meshportalgate", "-width", "0", "-o", outPath},
-		{"meshportalgate", "-depth", "-2", "-o", outPath},
-		{"meshportalgate", "-height", "0", "-o", outPath},
-		{"meshportalgate", "-chevrons", "2", "-o", outPath},
-		{"meshportalgate", "-chevrons", "13", "-o", outPath},
+		{"gen", "mesh", "portalgate"},
+		{"gen", "mesh", "portalgate", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "portalgate", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "portalgate", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "portalgate", "-depth", "-2", "-o", outPath},
+		{"gen", "mesh", "portalgate", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "portalgate", "-chevrons", "2", "-o", outPath},
+		{"gen", "mesh", "portalgate", "-chevrons", "13", "-o", outPath},
 	}
 
 	for _, args := range cases {

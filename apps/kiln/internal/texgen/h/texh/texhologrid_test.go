@@ -22,7 +22,7 @@ func TestTexHoloGridAllStylesAndCLI(t *testing.T) {
 			outDir := filepath.Join(dir, "out_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texhologrid",
+				"gen", "tex", "hologrid",
 				"-out", outDir,
 				"-style", style,
 				"-size", "64",
@@ -39,7 +39,7 @@ func TestTexHoloGridAllStylesAndCLI(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("style %s: unmarshal json: %v\n%s", style, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texhologrid" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("style %s: unexpected envelope: %+v", style, doc)
 			}
 			if doc.OutDir != outDir || doc.Style != style || doc.Size != 64 || doc.Repeat != 4 || doc.Seed != 101 {
@@ -102,7 +102,7 @@ func TestTexHoloGridAllStylesAndCLI(t *testing.T) {
 	textOut := filepath.Join(dir, "text_tactical")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texhologrid",
+		"gen", "tex", "hologrid",
 		"-out", textOut,
 		"-style", "tactical",
 		"-size", "32",
@@ -131,7 +131,7 @@ func TestTexHoloGridDeterminismAndSeamless(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"texhologrid",
+			"gen", "tex", "hologrid",
 			"-out", tc.out,
 			"-style", "cyber",
 			"-size", "64",
@@ -259,17 +259,17 @@ func TestTexHoloGridCLIValidation(t *testing.T) {
 	outDir := filepath.Join(dir, "maps")
 
 	cases := [][]string{
-		{"texhologrid"},
-		{"texhologrid", "unexpected-arg", "-out", outDir},
-		{"texhologrid", "-out", outDir, "-style", "unknown"},
-		{"texhologrid", "-out", outDir, "-size", "8"},
-		{"texhologrid", "-out", outDir, "-size", "8192"},
-		{"texhologrid", "-out", outDir, "-repeat", "0"},
-		{"texhologrid", "-out", outDir, "-repeat", "64"},
-		{"texhologrid", "-out", outDir, "-wear", "-0.1"},
-		{"texhologrid", "-out", outDir, "-wear", "1.5"},
-		{"texhologrid", "-out", outDir, "-tint", "#123"},
-		{"texhologrid", "-out", outDir, "-tint", "zzzzzz"},
+		{"gen", "tex", "hologrid"},
+		{"gen", "tex", "hologrid", "unexpected-arg", "-out", outDir},
+		{"gen", "tex", "hologrid", "-out", outDir, "-style", "unknown"},
+		{"gen", "tex", "hologrid", "-out", outDir, "-size", "8"},
+		{"gen", "tex", "hologrid", "-out", outDir, "-size", "8192"},
+		{"gen", "tex", "hologrid", "-out", outDir, "-repeat", "0"},
+		{"gen", "tex", "hologrid", "-out", outDir, "-repeat", "64"},
+		{"gen", "tex", "hologrid", "-out", outDir, "-wear", "-0.1"},
+		{"gen", "tex", "hologrid", "-out", outDir, "-wear", "1.5"},
+		{"gen", "tex", "hologrid", "-out", outDir, "-tint", "#123"},
+		{"gen", "tex", "hologrid", "-out", outDir, "-tint", "zzzzzz"},
 	}
 
 	for _, args := range cases {
@@ -281,14 +281,14 @@ func TestTexHoloGridCLIValidation(t *testing.T) {
 
 	// Verify -json failure envelope on usage error.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texhologrid", "-out", outDir, "-style", "bogus", "-json"}, strings.NewReader(""), &stdout, &stderr); code != ExitUsage {
+	if code := Run([]string{"gen", "tex", "hologrid", "-out", outDir, "-style", "bogus", "-json"}, strings.NewReader(""), &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("json failure exit=%d, want %d", code, ExitUsage)
 	}
 	var env clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &env); err != nil {
 		t.Fatalf("unmarshal failure json: %v\n%s", err, stdout.String())
 	}
-	if env.OK || env.Command != "texhologrid" || env.Error == "" {
+	if env.OK || env.Command != "gen" || env.Error == "" {
 		t.Fatalf("unexpected failure envelope: %+v", env)
 	}
 }

@@ -19,7 +19,7 @@ func TestTexFoamCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texfoam",
+		"gen", "tex", "foam",
 		"-width", "96",
 		"-height", "96",
 		"-preset", "acoustic",
@@ -44,7 +44,7 @@ func TestTexFoamCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texfoam" ||
+	if !doc.OK || doc.Command != "gen" ||
 		doc.Preset != "acoustic" || doc.Mode != "albedo" ||
 		doc.Width != 96 || doc.Height != 96 ||
 		doc.RidgeCount != 5 || doc.Seed != 7 {
@@ -70,7 +70,7 @@ func TestTexFoamCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texfoam",
+		"gen", "tex", "foam",
 		"-width", "64",
 		"-height", "64",
 		"-preset", "sponge",
@@ -97,24 +97,24 @@ func TestTexFoamCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texfoam"},
-		{"texfoam", "extra-arg", "-o", outPath},
-		{"texfoam", "-preset", "unknown", "-o", outPath},
-		{"texfoam", "-mode", "unknown", "-o", outPath},
-		{"texfoam", "-width", "0", "-o", outPath},
-		{"texfoam", "-width", "8192", "-o", outPath},
-		{"texfoam", "-height", "-1", "-o", outPath},
-		{"texfoam", "-height", "8192", "-o", outPath},
-		{"texfoam", "-scale", "0.1", "-o", outPath},
-		{"texfoam", "-scale", "10", "-o", outPath},
-		{"texfoam", "-cell-density", "0.1", "-o", outPath},
-		{"texfoam", "-cell-density", "5", "-o", outPath},
-		{"texfoam", "-ridge-count", "0", "-o", outPath},
-		{"texfoam", "-ridge-count", "20", "-o", outPath},
-		{"texfoam", "-pore-depth", "-0.1", "-o", outPath},
-		{"texfoam", "-pore-depth", "1.5", "-o", outPath},
-		{"texfoam", "-wear", "-0.1", "-o", outPath},
-		{"texfoam", "-wear", "1.5", "-o", outPath},
+		{"gen", "tex", "foam"},
+		{"gen", "tex", "foam", "extra-arg", "-o", outPath},
+		{"gen", "tex", "foam", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "foam", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "foam", "-width", "0", "-o", outPath},
+		{"gen", "tex", "foam", "-width", "8192", "-o", outPath},
+		{"gen", "tex", "foam", "-height", "-1", "-o", outPath},
+		{"gen", "tex", "foam", "-height", "8192", "-o", outPath},
+		{"gen", "tex", "foam", "-scale", "0.1", "-o", outPath},
+		{"gen", "tex", "foam", "-scale", "10", "-o", outPath},
+		{"gen", "tex", "foam", "-cell-density", "0.1", "-o", outPath},
+		{"gen", "tex", "foam", "-cell-density", "5", "-o", outPath},
+		{"gen", "tex", "foam", "-ridge-count", "0", "-o", outPath},
+		{"gen", "tex", "foam", "-ridge-count", "20", "-o", outPath},
+		{"gen", "tex", "foam", "-pore-depth", "-0.1", "-o", outPath},
+		{"gen", "tex", "foam", "-pore-depth", "1.5", "-o", outPath},
+		{"gen", "tex", "foam", "-wear", "-0.1", "-o", outPath},
+		{"gen", "tex", "foam", "-wear", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

@@ -162,7 +162,7 @@ func TestMeshConsoleDeskCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshconsoledesk",
+		"gen", "mesh", "consoledesk",
 		"-style", "bridge",
 		"-width", "2.6",
 		"-depth", "1.1",
@@ -179,7 +179,7 @@ func TestMeshConsoleDeskCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshconsoledesk" || doc.Output != outBridge ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outBridge ||
 		doc.Style != "bridge" || !doc.Lit || !doc.HasEmissive ||
 		doc.Submeshes < 7 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -205,7 +205,7 @@ func TestMeshConsoleDeskCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshconsoledesk",
+		"gen", "mesh", "consoledesk",
 		"-style", "security",
 		"-lit=false",
 		"-o", outSec,
@@ -222,13 +222,13 @@ func TestMeshConsoleDeskCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshconsoledesk"},
-		{"meshconsoledesk", "extra.glb", "-o", outPath},
-		{"meshconsoledesk", "-style", "unknown", "-o", outPath},
-		{"meshconsoledesk", "-width", "0", "-o", outPath},
-		{"meshconsoledesk", "-width", "-2.0", "-o", outPath},
-		{"meshconsoledesk", "-depth", "0", "-o", outPath},
-		{"meshconsoledesk", "-height", "-1.0", "-o", outPath},
+		{"gen", "mesh", "consoledesk"},
+		{"gen", "mesh", "consoledesk", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "consoledesk", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "consoledesk", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "consoledesk", "-width", "-2.0", "-o", outPath},
+		{"gen", "mesh", "consoledesk", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "consoledesk", "-height", "-1.0", "-o", outPath},
 	}
 
 	for _, args := range cases {

@@ -234,7 +234,7 @@ func TestMeshRuinedPillarCLIAndValidation(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshruinedpillar",
+		"gen", "mesh", "ruinedpillar",
 		"-o", out,
 		"-style", "dungeon",
 		"-width", "1.4",
@@ -252,7 +252,7 @@ func TestMeshRuinedPillarCLIAndValidation(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json output: %v (raw=%s)", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshruinedpillar" || doc.Style != "dungeon" {
+	if !doc.OK || doc.Command != "gen" || doc.Style != "dungeon" {
 		t.Fatalf("unexpected json report: %+v", doc)
 	}
 	if doc.Vertices <= 0 || doc.Triangles <= 0 {
@@ -265,15 +265,15 @@ func TestMeshRuinedPillarCLIAndValidation(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"missing out", []string{"meshruinedpillar"}, "needs -o"},
-		{"bad style", []string{"meshruinedpillar", "-o", out, "-style", "baroque"}, "-style must be"},
-		{"bad break high", []string{"meshruinedpillar", "-o", out, "-break", "1.5"}, "-break must be"},
-		{"bad break low", []string{"meshruinedpillar", "-o", out, "-break", "-0.1"}, "-break must be"},
-		{"bad width", []string{"meshruinedpillar", "-o", out, "-width", "0"}, "-width must be"},
-		{"bad depth", []string{"meshruinedpillar", "-o", out, "-depth", "-1"}, "-depth must be"},
-		{"bad height", []string{"meshruinedpillar", "-o", out, "-height", "0"}, "-height must be"},
-		{"bad flutes", []string{"meshruinedpillar", "-o", out, "-flutes", "4"}, "-flutes must be"},
-		{"extra arg", []string{"meshruinedpillar", "-o", out, "extra"}, "no positional arguments"},
+		{"missing out", []string{"gen", "mesh", "ruinedpillar"}, "needs -o"},
+		{"bad style", []string{"gen", "mesh", "ruinedpillar", "-o", out, "-style", "baroque"}, "-style must be"},
+		{"bad break high", []string{"gen", "mesh", "ruinedpillar", "-o", out, "-break", "1.5"}, "-break must be"},
+		{"bad break low", []string{"gen", "mesh", "ruinedpillar", "-o", out, "-break", "-0.1"}, "-break must be"},
+		{"bad width", []string{"gen", "mesh", "ruinedpillar", "-o", out, "-width", "0"}, "-width must be"},
+		{"bad depth", []string{"gen", "mesh", "ruinedpillar", "-o", out, "-depth", "-1"}, "-depth must be"},
+		{"bad height", []string{"gen", "mesh", "ruinedpillar", "-o", out, "-height", "0"}, "-height must be"},
+		{"bad flutes", []string{"gen", "mesh", "ruinedpillar", "-o", out, "-flutes", "4"}, "-flutes must be"},
+		{"extra arg", []string{"gen", "mesh", "ruinedpillar", "-o", out, "extra"}, "no positional arguments"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

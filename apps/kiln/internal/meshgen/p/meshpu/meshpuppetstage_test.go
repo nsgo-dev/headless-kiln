@@ -26,7 +26,7 @@ func TestMeshPuppetStageAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshpuppetstage",
+				"gen", "mesh", "puppetstage",
 				"-style", style,
 				"-curtain", "0.7",
 				"-lit",
@@ -43,7 +43,7 @@ func TestMeshPuppetStageAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", style, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshpuppetstage" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != style || !doc.Lit || !doc.Props || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", style, doc)
 			}
@@ -175,7 +175,7 @@ func TestMeshPuppetStageFlagsAndDeterminism(t *testing.T) {
 	outB := filepath.Join(dir, "b.glb")
 	for _, p := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
-		code := Run([]string{"meshpuppetstage", "-style", "marionette", "-curtain", "0.5", "-seed", "99", "-o", p}, nil, &stdout, &stderr)
+		code := Run([]string{"gen", "mesh", "puppetstage", "-style", "marionette", "-curtain", "0.5", "-seed", "99", "-o", p}, nil, &stdout, &stderr)
 		if code != ExitOK {
 			t.Fatalf("determinism run failed (%d): %s", code, stderr.String())
 		}
@@ -202,14 +202,14 @@ func TestMeshPuppetStageUsageErrors(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"missing_out", []string{"meshpuppetstage"}, "-o"},
-		{"bad_style", []string{"meshpuppetstage", "-o", out, "-style", "opera"}, "-style"},
-		{"bad_curtain_high", []string{"meshpuppetstage", "-o", out, "-curtain", "1.5"}, "-curtain"},
-		{"bad_curtain_low", []string{"meshpuppetstage", "-o", out, "-curtain", "-0.1"}, "-curtain"},
-		{"neg_width", []string{"meshpuppetstage", "-o", out, "-width", "-1"}, "-width"},
-		{"neg_depth", []string{"meshpuppetstage", "-o", out, "-depth", "-1"}, "-depth"},
-		{"neg_height", []string{"meshpuppetstage", "-o", out, "-height", "-1"}, "-height"},
-		{"extra_arg", []string{"meshpuppetstage", "-o", out, "extra"}, "positional"},
+		{"missing_out", []string{"gen", "mesh", "puppetstage"}, "-o"},
+		{"bad_style", []string{"gen", "mesh", "puppetstage", "-o", out, "-style", "opera"}, "-style"},
+		{"bad_curtain_high", []string{"gen", "mesh", "puppetstage", "-o", out, "-curtain", "1.5"}, "-curtain"},
+		{"bad_curtain_low", []string{"gen", "mesh", "puppetstage", "-o", out, "-curtain", "-0.1"}, "-curtain"},
+		{"neg_width", []string{"gen", "mesh", "puppetstage", "-o", out, "-width", "-1"}, "-width"},
+		{"neg_depth", []string{"gen", "mesh", "puppetstage", "-o", out, "-depth", "-1"}, "-depth"},
+		{"neg_height", []string{"gen", "mesh", "puppetstage", "-o", out, "-height", "-1"}, "-height"},
+		{"extra_arg", []string{"gen", "mesh", "puppetstage", "-o", out, "extra"}, "positional"},
 	}
 
 	for _, tc := range cases {

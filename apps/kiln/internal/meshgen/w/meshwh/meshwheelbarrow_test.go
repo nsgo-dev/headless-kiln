@@ -21,7 +21,7 @@ func TestMeshWheelbarrowAllPresets(t *testing.T) {
 			outPath := filepath.Join(dir, preset+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshwheelbarrow",
+				"gen", "mesh", "wheelbarrow",
 				"-preset", preset,
 				"-seed", "42",
 				"-out", outPath,
@@ -35,7 +35,7 @@ func TestMeshWheelbarrowAllPresets(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshwheelbarrow" || doc.Output != outPath || doc.Preset != preset {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Preset != preset {
 				t.Fatalf("unexpected result header: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 4 {
@@ -151,7 +151,7 @@ func TestMeshWheelbarrowLoadsColorsShovelAndScale(t *testing.T) {
 	outPlain := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshwheelbarrow",
+		"gen", "mesh", "wheelbarrow",
 		"-preset", "concrete",
 		"-color", "yellow",
 		"-shovel",
@@ -172,8 +172,8 @@ func TestMeshWheelbarrowDeterminismAndMeshValidity(t *testing.T) {
 	outA := filepath.Join(dir, "a.glb")
 	outB := filepath.Join(dir, "b.glb")
 
-	argsA := []string{"meshwheelbarrow", "-preset", "mining", "-load", "ore", "-color", "rusted", "-shovel", "-seed", "99", "-out", outA}
-	argsB := []string{"meshwheelbarrow", "-preset", "mining", "-load", "ore", "-color", "rusted", "-shovel", "-seed", "99", "-out", outB}
+	argsA := []string{"gen", "mesh", "wheelbarrow", "-preset", "mining", "-load", "ore", "-color", "rusted", "-shovel", "-seed", "99", "-out", outA}
+	argsB := []string{"gen", "mesh", "wheelbarrow", "-preset", "mining", "-load", "ore", "-color", "rusted", "-shovel", "-seed", "99", "-out", outB}
 
 	var stdout, stderr bytes.Buffer
 	if code := Run(argsA, nil, &stdout, &stderr); code != ExitOK {
@@ -239,13 +239,13 @@ func TestMeshWheelbarrowCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "wb.glb")
 
 	cases := [][]string{
-		{"meshwheelbarrow"},
-		{"meshwheelbarrow", "extra.glb", "-out", outPath},
-		{"meshwheelbarrow", "-preset", "hoverbarrow", "-out", outPath},
-		{"meshwheelbarrow", "-scale", "0", "-out", outPath},
-		{"meshwheelbarrow", "-scale", "-1", "-out", outPath},
-		{"meshwheelbarrow", "-load", "gold", "-out", outPath},
-		{"meshwheelbarrow", "-color", "neon", "-out", outPath},
+		{"gen", "mesh", "wheelbarrow"},
+		{"gen", "mesh", "wheelbarrow", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "wheelbarrow", "-preset", "hoverbarrow", "-out", outPath},
+		{"gen", "mesh", "wheelbarrow", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "wheelbarrow", "-scale", "-1", "-out", outPath},
+		{"gen", "mesh", "wheelbarrow", "-load", "gold", "-out", outPath},
+		{"gen", "mesh", "wheelbarrow", "-color", "neon", "-out", outPath},
 	}
 
 	for _, args := range cases {

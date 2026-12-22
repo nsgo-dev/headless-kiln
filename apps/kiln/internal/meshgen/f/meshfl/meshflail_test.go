@@ -31,7 +31,7 @@ func TestMeshFlailPresetsAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshflail",
+				"gen", "mesh", "flail",
 				"-preset", tc.name,
 				"-json",
 				"-out", outPath,
@@ -44,7 +44,7 @@ func TestMeshFlailPresetsAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshflail" || doc.Output != outPath || doc.Preset != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Preset != tc.name {
 				t.Fatalf("unexpected result header: %+v", doc)
 			}
 			if doc.Heads != tc.wantHeads {
@@ -123,7 +123,7 @@ func TestMeshFlailFlagsFinishesAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshflail",
+			"gen", "mesh", "flail",
 			"-preset", "gothic",
 			"-finish", "gilded",
 			"-heads", "2",
@@ -189,7 +189,7 @@ func TestMeshFlailFlagsFinishesAndDeterminism(t *testing.T) {
 
 		outFin := filepath.Join(dir, "fin_"+fin+".glb")
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{"meshflail", "-finish", fin, "-out", outFin}, nil, &stdout, &stderr); code != ExitOK {
+		if code := Run([]string{"gen", "mesh", "flail", "-finish", fin, "-out", outFin}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("finish %s exit %d: stderr=%s", fin, code, stderr.String())
 		}
 	}
@@ -200,18 +200,18 @@ func TestMeshFlailCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshflail"},
-		{"meshflail", "extra.glb", "-out", outPath},
-		{"meshflail", "-preset", "unknown", "-out", outPath},
-		{"meshflail", "-finish", "plastic", "-out", outPath},
-		{"meshflail", "-scale", "0", "-out", outPath},
-		{"meshflail", "-scale", "-1.5", "-out", outPath},
-		{"meshflail", "-heads", "0", "-out", outPath},
-		{"meshflail", "-heads", "4", "-out", outPath},
-		{"meshflail", "-links", "3", "-out", outPath},
-		{"meshflail", "-links", "15", "-out", outPath},
-		{"meshflail", "-spikes", "5", "-out", outPath},
-		{"meshflail", "-spikes", "25", "-out", outPath},
+		{"gen", "mesh", "flail"},
+		{"gen", "mesh", "flail", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "flail", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "flail", "-finish", "plastic", "-out", outPath},
+		{"gen", "mesh", "flail", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "flail", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "flail", "-heads", "0", "-out", outPath},
+		{"gen", "mesh", "flail", "-heads", "4", "-out", outPath},
+		{"gen", "mesh", "flail", "-links", "3", "-out", outPath},
+		{"gen", "mesh", "flail", "-links", "15", "-out", outPath},
+		{"gen", "mesh", "flail", "-spikes", "5", "-out", outPath},
+		{"gen", "mesh", "flail", "-spikes", "25", "-out", outPath},
 	}
 
 	for _, args := range cases {

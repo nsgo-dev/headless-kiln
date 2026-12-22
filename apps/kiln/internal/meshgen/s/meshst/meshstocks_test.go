@@ -52,7 +52,7 @@ func TestMeshStocksAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshstocks",
+				"gen", "mesh", "stocks",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -66,7 +66,7 @@ func TestMeshStocksAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshstocks" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Plinth || !doc.Bench || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -219,7 +219,7 @@ func TestMeshStocksDeterminismAndCustomDims(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshstocks",
+			"gen", "mesh", "stocks",
 			"-style", "covered",
 			"-width", "2.6",
 			"-depth", "2.2",
@@ -257,14 +257,14 @@ func TestMeshStocksUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"meshstocks"}},
-		{"positional_arg", []string{"meshstocks", "-o", outPath, "extra"}},
-		{"bad_style", []string{"meshstocks", "-o", outPath, "-style", "ironmaiden"}},
-		{"bad_open_neg", []string{"meshstocks", "-o", outPath, "-open", "-0.1"}},
-		{"bad_open_high", []string{"meshstocks", "-o", outPath, "-open", "1.5"}},
-		{"bad_width", []string{"meshstocks", "-o", outPath, "-width", "0.1"}},
-		{"bad_depth", []string{"meshstocks", "-o", outPath, "-depth", "9.0"}},
-		{"bad_height", []string{"meshstocks", "-o", outPath, "-height", "0.2"}},
+		{"missing_out", []string{"gen", "mesh", "stocks"}},
+		{"positional_arg", []string{"gen", "mesh", "stocks", "-o", outPath, "extra"}},
+		{"bad_style", []string{"gen", "mesh", "stocks", "-o", outPath, "-style", "ironmaiden"}},
+		{"bad_open_neg", []string{"gen", "mesh", "stocks", "-o", outPath, "-open", "-0.1"}},
+		{"bad_open_high", []string{"gen", "mesh", "stocks", "-o", outPath, "-open", "1.5"}},
+		{"bad_width", []string{"gen", "mesh", "stocks", "-o", outPath, "-width", "0.1"}},
+		{"bad_depth", []string{"gen", "mesh", "stocks", "-o", outPath, "-depth", "9.0"}},
+		{"bad_height", []string{"gen", "mesh", "stocks", "-o", outPath, "-height", "0.2"}},
 	}
 
 	for _, tc := range cases {

@@ -32,7 +32,7 @@ func TestMeshHovercraftBoatAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshhovercraftboat",
+				"gen", "mesh", "hovercraftboat",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -46,7 +46,7 @@ func TestMeshHovercraftBoatAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshhovercraftboat" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Lit || doc.Seed != 42 || doc.Rudder != 0 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -185,7 +185,7 @@ func TestMeshHovercraftBoatRudderLitCustomDimsAndDeterminism(t *testing.T) {
 	for _, item := range runs {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshhovercraftboat",
+			"gen", "mesh", "hovercraftboat",
 			"-style", "ferry",
 			"-seed", item.seed,
 			"-rudder", item.rudder,
@@ -230,17 +230,17 @@ func TestMeshHovercraftBoatUsageErrors(t *testing.T) {
 	out := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshhovercraftboat"},
-		{"meshhovercraftboat", "-o", out, "extra"},
-		{"meshhovercraftboat", "-o", out, "-style", "unknown"},
-		{"meshhovercraftboat", "-o", out, "-width", "0.5"},
-		{"meshhovercraftboat", "-o", out, "-width", "99"},
-		{"meshhovercraftboat", "-o", out, "-depth", "1.0"},
-		{"meshhovercraftboat", "-o", out, "-depth", "99"},
-		{"meshhovercraftboat", "-o", out, "-height", "0.5"},
-		{"meshhovercraftboat", "-o", out, "-height", "50"},
-		{"meshhovercraftboat", "-o", out, "-rudder", "-35"},
-		{"meshhovercraftboat", "-o", out, "-rudder", "35"},
+		{"gen", "mesh", "hovercraftboat"},
+		{"gen", "mesh", "hovercraftboat", "-o", out, "extra"},
+		{"gen", "mesh", "hovercraftboat", "-o", out, "-style", "unknown"},
+		{"gen", "mesh", "hovercraftboat", "-o", out, "-width", "0.5"},
+		{"gen", "mesh", "hovercraftboat", "-o", out, "-width", "99"},
+		{"gen", "mesh", "hovercraftboat", "-o", out, "-depth", "1.0"},
+		{"gen", "mesh", "hovercraftboat", "-o", out, "-depth", "99"},
+		{"gen", "mesh", "hovercraftboat", "-o", out, "-height", "0.5"},
+		{"gen", "mesh", "hovercraftboat", "-o", out, "-height", "50"},
+		{"gen", "mesh", "hovercraftboat", "-o", out, "-rudder", "-35"},
+		{"gen", "mesh", "hovercraftboat", "-o", out, "-rudder", "35"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer

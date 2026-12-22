@@ -31,7 +31,7 @@ func TestMeshBeehiveBoxAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshbeehivebox",
+				"gen", "mesh", "beehivebox",
 				"-style", tc.name,
 				"-seed", "17",
 				"-json",
@@ -45,7 +45,7 @@ func TestMeshBeehiveBoxAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshbeehivebox" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || doc.Finish != mbhbDefaultFinish ||
 				doc.Tiers != mbhbDefaultTiers || !doc.Props || doc.Seed != 17 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
@@ -150,7 +150,7 @@ func TestMeshBeehiveBoxFlagsFinishesAndDimensions(t *testing.T) {
 		outPath := filepath.Join(dir, "finish_"+fin+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshbeehivebox",
+			"gen", "mesh", "beehivebox",
 			"-style", "skep",
 			"-finish", fin,
 			"-props=false",
@@ -181,7 +181,7 @@ func TestMeshBeehiveBoxDeterminism(t *testing.T) {
 		{outC, "100"},
 	} {
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{"meshbeehivebox", "-style", "skep", "-seed", tc.seed, "-o", tc.out}, nil, &stdout, &stderr); code != ExitOK {
+		if code := Run([]string{"gen", "mesh", "beehivebox", "-style", "skep", "-seed", tc.seed, "-o", tc.out}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run seed %s failed: %s", tc.seed, stderr.String())
 		}
 	}
@@ -215,16 +215,16 @@ func TestMeshBeehiveBoxUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing-o", []string{"meshbeehivebox"}},
-		{"bad-ext", []string{"meshbeehivebox", "-o", filepath.Join(dir, "hive.obj")}},
-		{"bad-style", []string{"meshbeehivebox", "-o", validOut, "-style", "modern"}},
-		{"bad-finish", []string{"meshbeehivebox", "-o", validOut, "-finish", "neon"}},
-		{"bad-tiers-low", []string{"meshbeehivebox", "-o", validOut, "-tiers", "1"}},
-		{"bad-tiers-high", []string{"meshbeehivebox", "-o", validOut, "-tiers", "5"}},
-		{"bad-width", []string{"meshbeehivebox", "-o", validOut, "-width", "-1"}},
-		{"bad-depth", []string{"meshbeehivebox", "-o", validOut, "-depth", "99"}},
-		{"bad-height", []string{"meshbeehivebox", "-o", validOut, "-height", "0.01"}},
-		{"extra-arg", []string{"meshbeehivebox", "-o", validOut, "extra"}},
+		{"missing-o", []string{"gen", "mesh", "beehivebox"}},
+		{"bad-ext", []string{"gen", "mesh", "beehivebox", "-o", filepath.Join(dir, "hive.obj")}},
+		{"bad-style", []string{"gen", "mesh", "beehivebox", "-o", validOut, "-style", "modern"}},
+		{"bad-finish", []string{"gen", "mesh", "beehivebox", "-o", validOut, "-finish", "neon"}},
+		{"bad-tiers-low", []string{"gen", "mesh", "beehivebox", "-o", validOut, "-tiers", "1"}},
+		{"bad-tiers-high", []string{"gen", "mesh", "beehivebox", "-o", validOut, "-tiers", "5"}},
+		{"bad-width", []string{"gen", "mesh", "beehivebox", "-o", validOut, "-width", "-1"}},
+		{"bad-depth", []string{"gen", "mesh", "beehivebox", "-o", validOut, "-depth", "99"}},
+		{"bad-height", []string{"gen", "mesh", "beehivebox", "-o", validOut, "-height", "0.01"}},
+		{"extra-arg", []string{"gen", "mesh", "beehivebox", "-o", validOut, "extra"}},
 	}
 
 	for _, tc := range cases {
@@ -239,7 +239,7 @@ func TestMeshBeehiveBoxUsageErrors(t *testing.T) {
 
 	// Verify -json failure envelope on usage error.
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"meshbeehivebox", "-json", "-style", "invalid", "-o", validOut}, nil, &stdout, &stderr)
+	code := Run([]string{"gen", "mesh", "beehivebox", "-json", "-style", "invalid", "-o", validOut}, nil, &stdout, &stderr)
 	if code != ExitUsage {
 		t.Fatalf("json error: expected ExitUsage, got %d", code)
 	}
@@ -247,7 +247,7 @@ func TestMeshBeehiveBoxUsageErrors(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal failure json: %v\n%s", err, stdout.String())
 	}
-	if doc.OK || doc.Command != "meshbeehivebox" || doc.Error == "" {
+	if doc.OK || doc.Command != "gen" || doc.Error == "" {
 		t.Fatalf("unexpected failure envelope: %+v", doc)
 	}
 }

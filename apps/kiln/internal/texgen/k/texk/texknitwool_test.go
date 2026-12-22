@@ -50,7 +50,7 @@ func TestTexKnitWoolAllStylesAndMaps(t *testing.T) {
 			outDir := filepath.Join(dir, tc.name)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texknitwool",
+				"gen", "tex", "knitwool",
 				"-out", outDir,
 				"-style", tc.name,
 				"-size", "64",
@@ -67,7 +67,7 @@ func TestTexKnitWoolAllStylesAndMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texknitwool" || doc.Style != tc.name ||
+			if !doc.OK || doc.Command != "gen" || doc.Style != tc.name ||
 				doc.Size != 64 || doc.Repeat != 2 || doc.Seed != 101 {
 				t.Fatalf("unexpected doc: %+v", doc)
 			}
@@ -209,7 +209,7 @@ func TestTexKnitWoolDeterminismAndSeedVariation(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"texknitwool",
+			"gen", "tex", "knitwool",
 			"-out", run.outDir,
 			"-style", "cable",
 			"-size", "48",
@@ -282,7 +282,7 @@ func TestTexKnitWoolWearAndTintVariations(t *testing.T) {
 	outGreen := filepath.Join(dir, "green_cable")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texknitwool",
+		"gen", "tex", "knitwool",
 		"-out", outGreen,
 		"-style", "cable",
 		"-size", "48",
@@ -310,7 +310,7 @@ func TestTexKnitWoolWearAndTintVariations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texknitwool",
+		"gen", "tex", "knitwool",
 		"-out", outTeal,
 		"-style", "nordic",
 		"-size", "48",
@@ -339,18 +339,18 @@ func TestTexKnitWoolUsageErrors(t *testing.T) {
 	out := filepath.Join(dir, "err")
 
 	cases := [][]string{
-		{"texknitwool"},
-		{"texknitwool", "extra-arg", "-out", out},
-		{"texknitwool", "-style", "unknown", "-out", out},
-		{"texknitwool", "-size", "8", "-out", out},
-		{"texknitwool", "-size", "8192", "-out", out},
-		{"texknitwool", "-repeat", "0", "-out", out},
-		{"texknitwool", "-repeat", "64", "-out", out},
-		{"texknitwool", "-wear", "-0.1", "-out", out},
-		{"texknitwool", "-wear", "1.5", "-out", out},
-		{"texknitwool", "-tint", "notacolor", "-out", out},
-		{"texknitwool", "-tint", "#12345", "-out", out},
-		{"texknitwool", "-tint", "#gggggg", "-out", out},
+		{"gen", "tex", "knitwool"},
+		{"gen", "tex", "knitwool", "extra-arg", "-out", out},
+		{"gen", "tex", "knitwool", "-style", "unknown", "-out", out},
+		{"gen", "tex", "knitwool", "-size", "8", "-out", out},
+		{"gen", "tex", "knitwool", "-size", "8192", "-out", out},
+		{"gen", "tex", "knitwool", "-repeat", "0", "-out", out},
+		{"gen", "tex", "knitwool", "-repeat", "64", "-out", out},
+		{"gen", "tex", "knitwool", "-wear", "-0.1", "-out", out},
+		{"gen", "tex", "knitwool", "-wear", "1.5", "-out", out},
+		{"gen", "tex", "knitwool", "-tint", "notacolor", "-out", out},
+		{"gen", "tex", "knitwool", "-tint", "#12345", "-out", out},
+		{"gen", "tex", "knitwool", "-tint", "#gggggg", "-out", out},
 	}
 
 	for _, args := range cases {

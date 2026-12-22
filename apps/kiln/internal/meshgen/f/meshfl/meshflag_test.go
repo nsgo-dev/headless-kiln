@@ -17,7 +17,7 @@ func TestMeshFlagCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshflag",
+		"gen", "mesh", "flag",
 		"-style", "banner",
 		"-height", "4.0",
 		"-flag-width", "0.9",
@@ -35,7 +35,7 @@ func TestMeshFlagCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshflag" || doc.Output != outBanner ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outBanner ||
 		doc.Style != "banner" || doc.Submeshes != 2 || !doc.WindColors ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -58,7 +58,7 @@ func TestMeshFlagCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshflag",
+		"gen", "mesh", "flag",
 		"-style", "tapestry",
 		"-wind-colors=false",
 		"-o", outTapestry,
@@ -74,7 +74,7 @@ func TestMeshFlagCLIEngineNSGo(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "war_banner.glb")
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshflag", "-style", "banner", "-engine", "nsgo", "-json", "-o", out}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "flag", "-style", "banner", "-engine", "nsgo", "-json", "-o", out}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("meshflag exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 	var doc mflgResult
@@ -101,15 +101,15 @@ func TestMeshFlagCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshflag"},
-		{"meshflag", "extra.glb", "-o", outPath},
-		{"meshflag", "-style", "curtain", "-o", outPath},
-		{"meshflag", "-height", "0", "-o", outPath},
-		{"meshflag", "-flag-width", "-0.1", "-o", outPath},
-		{"meshflag", "-flag-height", "-0.5", "-o", outPath},
-		{"meshflag", "-wave", "-0.1", "-o", outPath},
-		{"meshflag", "-wave", "1.5", "-o", outPath},
-		{"meshflag", "-engine", "unity", "-o", outPath},
+		{"gen", "mesh", "flag"},
+		{"gen", "mesh", "flag", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "flag", "-style", "curtain", "-o", outPath},
+		{"gen", "mesh", "flag", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "flag", "-flag-width", "-0.1", "-o", outPath},
+		{"gen", "mesh", "flag", "-flag-height", "-0.5", "-o", outPath},
+		{"gen", "mesh", "flag", "-wave", "-0.1", "-o", outPath},
+		{"gen", "mesh", "flag", "-wave", "1.5", "-o", outPath},
+		{"gen", "mesh", "flag", "-engine", "unity", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -121,7 +121,7 @@ func TestMeshFlagCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshflag", "-cloth-color", "not-a-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "flag", "-cloth-color", "not-a-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad cloth-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

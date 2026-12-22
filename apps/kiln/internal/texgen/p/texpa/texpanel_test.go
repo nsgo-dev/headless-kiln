@@ -16,7 +16,7 @@ func TestTexPanelCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texpanel",
+		"gen", "tex", "panel",
 		"-width", "128",
 		"-height", "96",
 		"-mode", "bulkhead",
@@ -36,7 +36,7 @@ func TestTexPanelCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texpanel" || doc.Mode != "bulkhead" || doc.Preset != "orbital-white" ||
+	if !doc.OK || doc.Command != "gen" || doc.Mode != "bulkhead" || doc.Preset != "orbital-white" ||
 		doc.Width != 128 || doc.Height != 96 || doc.HeightMap || doc.EmissiveOnly {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -63,7 +63,7 @@ func TestTexPanelCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texpanel",
+		"gen", "tex", "panel",
 		"-width", "64",
 		"-height", "64",
 		"-mode", "greeble",
@@ -91,7 +91,7 @@ func TestTexPanelCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texpanel",
+		"gen", "tex", "panel",
 		"-width", "96",
 		"-height", "96",
 		"-mode", "trim",
@@ -116,20 +116,20 @@ func TestTexPanelCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	usageCases := [][]string{
-		{"texpanel"},
-		{"texpanel", "extra-arg", "-o", outPath},
-		{"texpanel", "-heightmap", "-emissive", "-o", outPath},
-		{"texpanel", "-mode", "unknown", "-o", outPath},
-		{"texpanel", "-preset", "unknown", "-o", outPath},
-		{"texpanel", "-width", "32", "-o", outPath},
-		{"texpanel", "-width", "5000", "-o", outPath},
-		{"texpanel", "-height", "16", "-o", outPath},
-		{"texpanel", "-grid", "1", "-o", outPath},
-		{"texpanel", "-grid", "32", "-o", outPath},
-		{"texpanel", "-bevel", "0.005", "-o", outPath},
-		{"texpanel", "-bevel", "0.5", "-o", outPath},
-		{"texpanel", "-wear", "-0.1", "-o", outPath},
-		{"texpanel", "-wear", "1.5", "-o", outPath},
+		{"gen", "tex", "panel"},
+		{"gen", "tex", "panel", "extra-arg", "-o", outPath},
+		{"gen", "tex", "panel", "-heightmap", "-emissive", "-o", outPath},
+		{"gen", "tex", "panel", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "panel", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "panel", "-width", "32", "-o", outPath},
+		{"gen", "tex", "panel", "-width", "5000", "-o", outPath},
+		{"gen", "tex", "panel", "-height", "16", "-o", outPath},
+		{"gen", "tex", "panel", "-grid", "1", "-o", outPath},
+		{"gen", "tex", "panel", "-grid", "32", "-o", outPath},
+		{"gen", "tex", "panel", "-bevel", "0.005", "-o", outPath},
+		{"gen", "tex", "panel", "-bevel", "0.5", "-o", outPath},
+		{"gen", "tex", "panel", "-wear", "-0.1", "-o", outPath},
+		{"gen", "tex", "panel", "-wear", "1.5", "-o", outPath},
 	}
 
 	for _, args := range usageCases {
@@ -141,14 +141,14 @@ func TestTexPanelCLIUsageErrors(t *testing.T) {
 
 	// Usage error with -json still emits one valid JSON failure envelope.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texpanel", "-heightmap", "-emissive", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
+	if code := Run([]string{"gen", "tex", "panel", "-heightmap", "-emissive", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("mutually exclusive flags with -json exit %d, want ExitUsage (%d); stderr=%s", code, ExitUsage, stderr.String())
 	}
 	var failDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {
 		t.Fatalf("unmarshal failure json: %v\n%s", err, stdout.String())
 	}
-	if failDoc.OK || failDoc.Command != "texpanel" || failDoc.Error == "" {
+	if failDoc.OK || failDoc.Command != "gen" || failDoc.Error == "" {
 		t.Fatalf("unexpected failure json: %+v", failDoc)
 	}
 }

@@ -21,7 +21,7 @@ func TestMeshIonCannonAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshioncannon",
+				"gen", "mesh", "ioncannon",
 				"-style", style,
 				"-seed", "42",
 				"-json",
@@ -35,7 +35,7 @@ func TestMeshIonCannonAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("style %s unmarshal json: %v\n%s", style, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshioncannon" || doc.Style != style || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Style != style || doc.Output != outPath {
 				t.Fatalf("style %s unexpected doc: %+v", style, doc)
 			}
 			if !doc.HasEmissive || doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes != 7 {
@@ -116,7 +116,7 @@ func TestMeshIonCannonCustomFlagsAndDeterminism(t *testing.T) {
 	runArgs := func(out string, seed string, elev string) (int, string, string) {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshioncannon",
+			"gen", "mesh", "ioncannon",
 			"-style", "planetary",
 			"-width", "18.5",
 			"-depth", "18.5",
@@ -174,18 +174,18 @@ func TestMeshIonCannonCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshioncannon"},
-		{"meshioncannon", "extra.glb", "-o", outPath},
-		{"meshioncannon", "-style", "unknown", "-o", outPath},
-		{"meshioncannon", "-width", "-2", "-o", outPath},
-		{"meshioncannon", "-depth", "-1", "-o", outPath},
-		{"meshioncannon", "-height", "-3", "-o", outPath},
-		{"meshioncannon", "-elevation", "-5", "-o", outPath},
-		{"meshioncannon", "-elevation", "90", "-o", outPath},
-		{"meshioncannon", "-azimuth", "400", "-o", outPath},
-		{"meshioncannon", "-azimuth", "-400", "-o", outPath},
-		{"meshioncannon", "-coils", "1", "-o", outPath},
-		{"meshioncannon", "-coils", "13", "-o", outPath},
+		{"gen", "mesh", "ioncannon"},
+		{"gen", "mesh", "ioncannon", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "ioncannon", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "ioncannon", "-width", "-2", "-o", outPath},
+		{"gen", "mesh", "ioncannon", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "ioncannon", "-height", "-3", "-o", outPath},
+		{"gen", "mesh", "ioncannon", "-elevation", "-5", "-o", outPath},
+		{"gen", "mesh", "ioncannon", "-elevation", "90", "-o", outPath},
+		{"gen", "mesh", "ioncannon", "-azimuth", "400", "-o", outPath},
+		{"gen", "mesh", "ioncannon", "-azimuth", "-400", "-o", outPath},
+		{"gen", "mesh", "ioncannon", "-coils", "1", "-o", outPath},
+		{"gen", "mesh", "ioncannon", "-coils", "13", "-o", outPath},
 	}
 
 	for _, args := range cases {

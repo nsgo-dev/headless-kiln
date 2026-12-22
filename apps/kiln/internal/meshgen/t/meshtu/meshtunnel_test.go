@@ -18,7 +18,7 @@ func TestMeshTunnelCLIOperations(t *testing.T) {
 	// JSON mine run with custom dimensions, ribs, and colors.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshtunnel",
+		"gen", "mesh", "tunnel",
 		"-style", "mine",
 		"-length", "8.0",
 		"-width", "4.0",
@@ -37,7 +37,7 @@ func TestMeshTunnelCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshtunnel" || doc.Output != outMine ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outMine ||
 		doc.Style != "mine" || doc.Ribs != 5 || !doc.Lit || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -59,7 +59,7 @@ func TestMeshTunnelCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshtunnel",
+		"gen", "mesh", "tunnel",
 		"-style", "sewer",
 		"-ribs", "3",
 		"-lit=false",
@@ -80,7 +80,7 @@ func TestMeshTunnelCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshtunnel",
+			"gen", "mesh", "tunnel",
 			"-style", st,
 			"-json",
 			"-o", outPath,
@@ -105,15 +105,15 @@ func TestMeshTunnelCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -o", []string{"meshtunnel"}},
-		{"extra positional arg", []string{"meshtunnel", "-o", out, "extra"}},
-		{"bad style", []string{"meshtunnel", "-style", "cavern", "-o", out}},
-		{"length too small", []string{"meshtunnel", "-length", "0.5", "-o", out}},
-		{"width too large", []string{"meshtunnel", "-width", "25", "-o", out}},
-		{"height too small", []string{"meshtunnel", "-height", "1.0", "-o", out}},
-		{"ribs too low", []string{"meshtunnel", "-ribs", "1", "-o", out}},
-		{"ribs too high", []string{"meshtunnel", "-ribs", "15", "-o", out}},
-		{"bad wall color", []string{"meshtunnel", "-wall-color", "nothex", "-o", out}},
+		{"missing -o", []string{"gen", "mesh", "tunnel"}},
+		{"extra positional arg", []string{"gen", "mesh", "tunnel", "-o", out, "extra"}},
+		{"bad style", []string{"gen", "mesh", "tunnel", "-style", "cavern", "-o", out}},
+		{"length too small", []string{"gen", "mesh", "tunnel", "-length", "0.5", "-o", out}},
+		{"width too large", []string{"gen", "mesh", "tunnel", "-width", "25", "-o", out}},
+		{"height too small", []string{"gen", "mesh", "tunnel", "-height", "1.0", "-o", out}},
+		{"ribs too low", []string{"gen", "mesh", "tunnel", "-ribs", "1", "-o", out}},
+		{"ribs too high", []string{"gen", "mesh", "tunnel", "-ribs", "15", "-o", out}},
+		{"bad wall color", []string{"gen", "mesh", "tunnel", "-wall-color", "nothex", "-o", out}},
 	}
 
 	for _, tc := range cases {

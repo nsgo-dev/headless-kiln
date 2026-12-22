@@ -29,7 +29,7 @@ func TestMeshPotteryKilnAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshpotterykiln",
+				"gen", "mesh", "potterykiln",
 				"-style", tc.name,
 				"-open",
 				"-lit",
@@ -45,7 +45,7 @@ func TestMeshPotteryKilnAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshpotterykiln" || doc.Output != outPath || doc.Style != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Style != tc.name {
 				t.Fatalf("unexpected result header: %+v", doc)
 			}
 			if !doc.Open || !doc.Lit || doc.Seed != 42 {
@@ -227,7 +227,7 @@ func TestMeshPotteryKilnVariationsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshpotterykiln",
+			"gen", "mesh", "potterykiln",
 			"-style", "beehive",
 			"-open",
 			"-lit",
@@ -258,13 +258,13 @@ func TestMeshPotteryKilnCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshpotterykiln"},
-		{"meshpotterykiln", "extra.glb", "-o", outPath},
-		{"meshpotterykiln", "-style", "unknown", "-o", outPath},
-		{"meshpotterykiln", "-width", "0", "-o", outPath},
-		{"meshpotterykiln", "-width", "-2", "-o", outPath},
-		{"meshpotterykiln", "-depth", "0.05", "-o", outPath},
-		{"meshpotterykiln", "-height", "99", "-o", outPath},
+		{"gen", "mesh", "potterykiln"},
+		{"gen", "mesh", "potterykiln", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "potterykiln", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "potterykiln", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "potterykiln", "-width", "-2", "-o", outPath},
+		{"gen", "mesh", "potterykiln", "-depth", "0.05", "-o", outPath},
+		{"gen", "mesh", "potterykiln", "-height", "99", "-o", outPath},
 	}
 
 	for _, args := range cases {

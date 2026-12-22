@@ -18,7 +18,7 @@ func TestTexDenimCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texdenim",
+		"gen", "tex", "denim",
 		"-width", "96",
 		"-height", "64",
 		"-style", "denim",
@@ -41,7 +41,7 @@ func TestTexDenimCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texdenim" || doc.Style != "denim" || doc.Mode != "albedo" ||
+	if !doc.OK || doc.Command != "gen" || doc.Style != "denim" || doc.Mode != "albedo" ||
 		doc.Width != 96 || doc.Height != 64 || doc.Scale != 24 || doc.Seed != 23 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -76,7 +76,7 @@ func TestTexDenimCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texdenim",
+		"gen", "tex", "denim",
 		"-width", "64",
 		"-height", "64",
 		"-style", "ripstop",
@@ -97,18 +97,18 @@ func TestTexDenimCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texdenim"},
-		{"texdenim", "extra-arg", "-o", outPath},
-		{"texdenim", "-style", "unknown", "-o", outPath},
-		{"texdenim", "-mode", "unknown", "-o", outPath},
-		{"texdenim", "-width", "0", "-o", outPath},
-		{"texdenim", "-width", "8192", "-o", outPath},
-		{"texdenim", "-height", "0", "-o", outPath},
-		{"texdenim", "-height", "8192", "-o", outPath},
-		{"texdenim", "-scale", "2", "-o", outPath},
-		{"texdenim", "-scale", "512", "-o", outPath},
-		{"texdenim", "-wear", "-0.1", "-o", outPath},
-		{"texdenim", "-wear", "1.5", "-o", outPath},
+		{"gen", "tex", "denim"},
+		{"gen", "tex", "denim", "extra-arg", "-o", outPath},
+		{"gen", "tex", "denim", "-style", "unknown", "-o", outPath},
+		{"gen", "tex", "denim", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "denim", "-width", "0", "-o", outPath},
+		{"gen", "tex", "denim", "-width", "8192", "-o", outPath},
+		{"gen", "tex", "denim", "-height", "0", "-o", outPath},
+		{"gen", "tex", "denim", "-height", "8192", "-o", outPath},
+		{"gen", "tex", "denim", "-scale", "2", "-o", outPath},
+		{"gen", "tex", "denim", "-scale", "512", "-o", outPath},
+		{"gen", "tex", "denim", "-wear", "-0.1", "-o", outPath},
+		{"gen", "tex", "denim", "-wear", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

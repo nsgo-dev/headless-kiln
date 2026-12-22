@@ -21,7 +21,7 @@ func TestMeshRunestoneAllPresets(t *testing.T) {
 			outPath := filepath.Join(dir, preset+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshrunestone",
+				"gen", "mesh", "runestone",
 				"-preset", preset,
 				"-seed", "42",
 				"-json",
@@ -34,7 +34,7 @@ func TestMeshRunestoneAllPresets(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshrunestone" || doc.Output != outPath || doc.Preset != preset {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Preset != preset {
 				t.Fatalf("unexpected doc: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes != 5 {
@@ -162,7 +162,7 @@ func TestMeshRunestoneFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshrunestone",
+			"gen", "mesh", "runestone",
 			"-preset", "shattered",
 			"-finish", "obsidian",
 			"-rune-color", "violet",
@@ -194,13 +194,13 @@ func TestMeshRunestoneCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshrunestone"},
-		{"meshrunestone", "extra.glb", "-out", outPath},
-		{"meshrunestone", "-preset", "unknown", "-out", outPath},
-		{"meshrunestone", "-scale", "0", "-out", outPath},
-		{"meshrunestone", "-scale", "-1.5", "-out", outPath},
-		{"meshrunestone", "-rune-color", "magenta", "-out", outPath},
-		{"meshrunestone", "-finish", "wood", "-out", outPath},
+		{"gen", "mesh", "runestone"},
+		{"gen", "mesh", "runestone", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "runestone", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "runestone", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "runestone", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "runestone", "-rune-color", "magenta", "-out", outPath},
+		{"gen", "mesh", "runestone", "-finish", "wood", "-out", outPath},
 	}
 
 	for _, args := range cases {

@@ -151,7 +151,7 @@ func TestMeshTennisNetDeterminismAndCLI(t *testing.T) {
 	outB := filepath.Join(dir, "net_b.glb")
 
 	argsA := []string{
-		"meshtennisnet",
+		"gen", "mesh", "tennisnet",
 		"-style", "championship",
 		"-width", "12.5",
 		"-depth", "1.8",
@@ -162,7 +162,7 @@ func TestMeshTennisNetDeterminismAndCLI(t *testing.T) {
 		"-o", outA,
 	}
 	argsB := []string{
-		"meshtennisnet",
+		"gen", "mesh", "tennisnet",
 		"-style", "championship",
 		"-width", "12.5",
 		"-depth", "1.8",
@@ -197,7 +197,7 @@ func TestMeshTennisNetDeterminismAndCLI(t *testing.T) {
 	if err := json.Unmarshal(stdoutA.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdoutA.String())
 	}
-	if !doc.OK || doc.Command != "meshtennisnet" || doc.Output != outA ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outA ||
 		doc.Style != mtnntStyleChampionship || doc.Width != 12.5 || doc.Depth != 1.8 ||
 		doc.Height != 1.10 || !doc.Props || doc.Seed != 99 {
 		t.Fatalf("unexpected JSON doc: %+v", doc)
@@ -207,7 +207,7 @@ func TestMeshTennisNetDeterminismAndCLI(t *testing.T) {
 	outPlain := filepath.Join(dir, "volleyball_plain.glb")
 	var stdoutP, stderrP bytes.Buffer
 	if code := Run([]string{
-		"meshtennisnet",
+		"gen", "mesh", "tennisnet",
 		"-style", "volleyball",
 		"-props=false",
 		"-o", outPlain,
@@ -224,15 +224,15 @@ func TestMeshTennisNetUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshtennisnet"},
-		{"meshtennisnet", "extra.glb", "-o", outPath},
-		{"meshtennisnet", "-style", "unknown", "-o", outPath},
-		{"meshtennisnet", "-width", "1.0", "-o", outPath},
-		{"meshtennisnet", "-width", "25.0", "-o", outPath},
-		{"meshtennisnet", "-depth", "0.05", "-o", outPath},
-		{"meshtennisnet", "-depth", "10.0", "-o", outPath},
-		{"meshtennisnet", "-height", "0.2", "-o", outPath},
-		{"meshtennisnet", "-height", "6.0", "-o", outPath},
+		{"gen", "mesh", "tennisnet"},
+		{"gen", "mesh", "tennisnet", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "tennisnet", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "tennisnet", "-width", "1.0", "-o", outPath},
+		{"gen", "mesh", "tennisnet", "-width", "25.0", "-o", outPath},
+		{"gen", "mesh", "tennisnet", "-depth", "0.05", "-o", outPath},
+		{"gen", "mesh", "tennisnet", "-depth", "10.0", "-o", outPath},
+		{"gen", "mesh", "tennisnet", "-height", "0.2", "-o", outPath},
+		{"gen", "mesh", "tennisnet", "-height", "6.0", "-o", outPath},
 	}
 
 	for _, args := range cases {

@@ -32,7 +32,7 @@ func TestMeshObeliskRuneAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshobeliskrune",
+				"gen", "mesh", "obeliskrune",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -46,7 +46,7 @@ func TestMeshObeliskRuneAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshobeliskrune" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Lit || !doc.HasEmissive || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
@@ -152,7 +152,7 @@ func TestMeshObeliskRuneLitToggleAndDimensions(t *testing.T) {
 	outPath := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshobeliskrune",
+		"gen", "mesh", "obeliskrune",
 		"-style", "cursed",
 		"-lit=false",
 		"-width", "3.2",
@@ -185,7 +185,7 @@ func TestMeshObeliskRuneDeterminism(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshobeliskrune",
+			"gen", "mesh", "obeliskrune",
 			"-style", "cursed",
 			"-seed", tc.seed,
 			"-o", tc.out,
@@ -219,14 +219,14 @@ func TestMeshObeliskRuneCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshobeliskrune"},
-		{"meshobeliskrune", "extra.glb", "-o", outPath},
-		{"meshobeliskrune", "-style", "nordic", "-o", outPath},
-		{"meshobeliskrune", "-width", "0.2", "-o", outPath},
-		{"meshobeliskrune", "-width", "25", "-o", outPath},
-		{"meshobeliskrune", "-depth", "-1", "-o", outPath},
-		{"meshobeliskrune", "-height", "0.5", "-o", outPath},
-		{"meshobeliskrune", "-height", "30", "-o", outPath},
+		{"gen", "mesh", "obeliskrune"},
+		{"gen", "mesh", "obeliskrune", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "obeliskrune", "-style", "nordic", "-o", outPath},
+		{"gen", "mesh", "obeliskrune", "-width", "0.2", "-o", outPath},
+		{"gen", "mesh", "obeliskrune", "-width", "25", "-o", outPath},
+		{"gen", "mesh", "obeliskrune", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "obeliskrune", "-height", "0.5", "-o", outPath},
+		{"gen", "mesh", "obeliskrune", "-height", "30", "-o", outPath},
 	}
 
 	for _, args := range cases {

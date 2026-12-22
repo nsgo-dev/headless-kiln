@@ -18,7 +18,7 @@ func TestMeshWellCLIOperations(t *testing.T) {
 	// JSON village run with custom colors, dimensions, and seed.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshwell",
+		"gen", "mesh", "well",
 		"-style", "village",
 		"-radius", "0.85",
 		"-wall-height", "0.95",
@@ -37,7 +37,7 @@ func TestMeshWellCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshwell" || doc.Output != outVillage ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outVillage ||
 		doc.Style != "village" || !doc.Roof || !doc.Bucket ||
 		doc.Segments != 18 || doc.Seed != 7 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -60,7 +60,7 @@ func TestMeshWellCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshwell",
+		"gen", "mesh", "well",
 		"-style", "stone",
 		"-bucket=false",
 		"-o", outStone,
@@ -79,7 +79,7 @@ func TestMeshWellCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshwell",
+		"gen", "mesh", "well",
 		"-style", "desert",
 		"-roof=true",
 		"-json",
@@ -99,7 +99,7 @@ func TestMeshWellCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshwell",
+		"gen", "mesh", "well",
 		"-style", "oriental",
 		"-roof=false",
 		"-json",
@@ -124,13 +124,13 @@ func TestMeshWellCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -o", []string{"meshwell"}},
-		{"extra positional arg", []string{"meshwell", "-o", out, "extra"}},
-		{"bad style", []string{"meshwell", "-style", "cyberpunk", "-o", out}},
-		{"radius too small", []string{"meshwell", "-radius", "0.1", "-o", out}},
-		{"wall-height too large", []string{"meshwell", "-wall-height", "9", "-o", out}},
-		{"segments too low", []string{"meshwell", "-segments", "2", "-o", out}},
-		{"bad stone color", []string{"meshwell", "-stone-color", "nothex", "-o", out}},
+		{"missing -o", []string{"gen", "mesh", "well"}},
+		{"extra positional arg", []string{"gen", "mesh", "well", "-o", out, "extra"}},
+		{"bad style", []string{"gen", "mesh", "well", "-style", "cyberpunk", "-o", out}},
+		{"radius too small", []string{"gen", "mesh", "well", "-radius", "0.1", "-o", out}},
+		{"wall-height too large", []string{"gen", "mesh", "well", "-wall-height", "9", "-o", out}},
+		{"segments too low", []string{"gen", "mesh", "well", "-segments", "2", "-o", out}},
+		{"bad stone color", []string{"gen", "mesh", "well", "-stone-color", "nothex", "-o", out}},
 	}
 
 	for _, tc := range cases {

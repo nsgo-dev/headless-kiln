@@ -19,7 +19,7 @@ func TestTexSatinCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texsatin",
+		"gen", "tex", "satin",
 		"-width", "96",
 		"-height", "96",
 		"-preset", "champagne",
@@ -44,7 +44,7 @@ func TestTexSatinCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texsatin" ||
+	if !doc.OK || doc.Command != "gen" ||
 		doc.Preset != "champagne" || doc.Mode != "albedo" ||
 		doc.Width != 96 || doc.Height != 96 ||
 		doc.ThreadDensity != 128 || doc.QuiltSize != 8 || doc.Seed != 7 {
@@ -70,7 +70,7 @@ func TestTexSatinCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texsatin",
+		"gen", "tex", "satin",
 		"-width", "64",
 		"-height", "64",
 		"-preset", "quilted",
@@ -96,24 +96,24 @@ func TestTexSatinCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texsatin"},
-		{"texsatin", "extra-arg", "-o", outPath},
-		{"texsatin", "-preset", "unknown", "-o", outPath},
-		{"texsatin", "-mode", "unknown", "-o", outPath},
-		{"texsatin", "-width", "0", "-o", outPath},
-		{"texsatin", "-width", "8192", "-o", outPath},
-		{"texsatin", "-height", "-1", "-o", outPath},
-		{"texsatin", "-height", "8192", "-o", outPath},
-		{"texsatin", "-scale", "0.1", "-o", outPath},
-		{"texsatin", "-scale", "9.5", "-o", outPath},
-		{"texsatin", "-thread-density", "8", "-o", outPath},
-		{"texsatin", "-thread-density", "1024", "-o", outPath},
-		{"texsatin", "-sheen", "-0.1", "-o", outPath},
-		{"texsatin", "-sheen", "1.5", "-o", outPath},
-		{"texsatin", "-fold-depth", "-0.1", "-o", outPath},
-		{"texsatin", "-fold-depth", "1.5", "-o", outPath},
-		{"texsatin", "-quilt-size", "1", "-o", outPath},
-		{"texsatin", "-quilt-size", "30", "-o", outPath},
+		{"gen", "tex", "satin"},
+		{"gen", "tex", "satin", "extra-arg", "-o", outPath},
+		{"gen", "tex", "satin", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "satin", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "satin", "-width", "0", "-o", outPath},
+		{"gen", "tex", "satin", "-width", "8192", "-o", outPath},
+		{"gen", "tex", "satin", "-height", "-1", "-o", outPath},
+		{"gen", "tex", "satin", "-height", "8192", "-o", outPath},
+		{"gen", "tex", "satin", "-scale", "0.1", "-o", outPath},
+		{"gen", "tex", "satin", "-scale", "9.5", "-o", outPath},
+		{"gen", "tex", "satin", "-thread-density", "8", "-o", outPath},
+		{"gen", "tex", "satin", "-thread-density", "1024", "-o", outPath},
+		{"gen", "tex", "satin", "-sheen", "-0.1", "-o", outPath},
+		{"gen", "tex", "satin", "-sheen", "1.5", "-o", outPath},
+		{"gen", "tex", "satin", "-fold-depth", "-0.1", "-o", outPath},
+		{"gen", "tex", "satin", "-fold-depth", "1.5", "-o", outPath},
+		{"gen", "tex", "satin", "-quilt-size", "1", "-o", outPath},
+		{"gen", "tex", "satin", "-quilt-size", "30", "-o", outPath},
 	}
 
 	for _, args := range cases {

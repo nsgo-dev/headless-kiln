@@ -32,7 +32,7 @@ func TestMeshScytheAllPresetsAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshscythe",
+				"gen", "mesh", "scythe",
 				"-preset", tc.name,
 				"-seed", "42",
 				"-json",
@@ -45,7 +45,7 @@ func TestMeshScytheAllPresetsAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshscythe" || doc.Preset != tc.name || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Preset != tc.name || doc.Output != outPath {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < tc.minSubmeshes {
@@ -119,7 +119,7 @@ func TestMeshScytheFlagsAndFinishes(t *testing.T) {
 		outPath := filepath.Join(dir, "finish_"+finish+".glb")
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshscythe",
+			"gen", "mesh", "scythe",
 			"-preset", "reaper",
 			"-finish", finish,
 			"-json",
@@ -143,7 +143,7 @@ func TestMeshScytheFlagsAndFinishes(t *testing.T) {
 	outCustom := filepath.Join(dir, "custom.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshscythe",
+		"gen", "mesh", "scythe",
 		"-preset", "reaper",
 		"-scale", "2.0",
 		"-blade-len", "1.25",
@@ -176,7 +176,7 @@ func TestMeshScytheFlagsAndFinishes(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshscythe",
+		"gen", "mesh", "scythe",
 		"-preset", "bone",
 		"-glow=false",
 		"-out", outPlain,
@@ -198,7 +198,7 @@ func TestMeshScytheDeterminism(t *testing.T) {
 	run := func(out string, seed string) []byte {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshscythe",
+			"gen", "mesh", "scythe",
 			"-preset", "bone",
 			"-seed", seed,
 			"-out", out,
@@ -229,13 +229,13 @@ func TestMeshScytheCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshscythe"},
-		{"meshscythe", "extra.glb", "-out", outPath},
-		{"meshscythe", "-preset", "unknown", "-out", outPath},
-		{"meshscythe", "-scale", "0", "-out", outPath},
-		{"meshscythe", "-scale", "-1", "-out", outPath},
-		{"meshscythe", "-blade-len", "-0.5", "-out", outPath},
-		{"meshscythe", "-finish", "plastic", "-out", outPath},
+		{"gen", "mesh", "scythe"},
+		{"gen", "mesh", "scythe", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "scythe", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "scythe", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "scythe", "-scale", "-1", "-out", outPath},
+		{"gen", "mesh", "scythe", "-blade-len", "-0.5", "-out", outPath},
+		{"gen", "mesh", "scythe", "-finish", "plastic", "-out", outPath},
 	}
 
 	for _, args := range cases {

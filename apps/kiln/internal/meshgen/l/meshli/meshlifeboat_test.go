@@ -30,7 +30,7 @@ func TestMeshLifeboatAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshlifeboat",
+				"gen", "mesh", "lifeboat",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -44,7 +44,7 @@ func TestMeshLifeboatAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshlifeboat" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Style != tc.name || !doc.Chocks || !doc.Lit || !doc.HasEmissive {
@@ -126,7 +126,7 @@ func TestMeshLifeboatFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshlifeboat",
+			"gen", "mesh", "lifeboat",
 			"-style", "solas",
 			"-width", "2.8",
 			"-depth", "8.0",
@@ -190,13 +190,13 @@ func TestMeshLifeboatUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"meshlifeboat"}},
-		{"bad_style", []string{"meshlifeboat", "-o", out, "-style", "kayak"}},
-		{"bad_width_zero", []string{"meshlifeboat", "-o", out, "-width", "0"}},
-		{"bad_width_neg", []string{"meshlifeboat", "-o", out, "-width", "-2"}},
-		{"bad_depth_zero", []string{"meshlifeboat", "-o", out, "-depth", "0"}},
-		{"bad_height_neg", []string{"meshlifeboat", "-o", out, "-height", "-1"}},
-		{"extra_arg", []string{"meshlifeboat", "-o", out, "extra"}},
+		{"missing_out", []string{"gen", "mesh", "lifeboat"}},
+		{"bad_style", []string{"gen", "mesh", "lifeboat", "-o", out, "-style", "kayak"}},
+		{"bad_width_zero", []string{"gen", "mesh", "lifeboat", "-o", out, "-width", "0"}},
+		{"bad_width_neg", []string{"gen", "mesh", "lifeboat", "-o", out, "-width", "-2"}},
+		{"bad_depth_zero", []string{"gen", "mesh", "lifeboat", "-o", out, "-depth", "0"}},
+		{"bad_height_neg", []string{"gen", "mesh", "lifeboat", "-o", out, "-height", "-1"}},
+		{"extra_arg", []string{"gen", "mesh", "lifeboat", "-o", out, "extra"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -210,7 +210,7 @@ func TestMeshLifeboatUsageErrors(t *testing.T) {
 
 	// Verify -json error envelope on usage error.
 	var stdout, stderr bytes.Buffer
-	code := Run([]string{"meshlifeboat", "-json", "-style", "unknown", "-o", out}, nil, &stdout, &stderr)
+	code := Run([]string{"gen", "mesh", "lifeboat", "-json", "-style", "unknown", "-o", out}, nil, &stdout, &stderr)
 	if code != ExitUsage {
 		t.Fatalf("json error exit=%d, want %d", code, ExitUsage)
 	}

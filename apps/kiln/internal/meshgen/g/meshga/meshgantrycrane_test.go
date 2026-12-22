@@ -64,7 +64,7 @@ func TestMeshGantryCraneAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshgantrycrane",
+				"gen", "mesh", "gantrycrane",
 				"-style", style,
 				"-trolley", "0.60",
 				"-hoist", "0.40",
@@ -81,7 +81,7 @@ func TestMeshGantryCraneAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", style, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshgantrycrane" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != style || !doc.Lit || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", style, doc)
 			}
@@ -159,7 +159,7 @@ func TestMeshGantryCraneAllStylesAndValidity(t *testing.T) {
 	// Plain-text CLI summary output check.
 	plainOut := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshgantrycrane", "-style", "factory", "-o", plainOut}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "gantrycrane", "-style", "factory", "-o", plainOut}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("plain run exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), plainOut) || !strings.Contains(stdout.String(), "style=factory") {
@@ -291,17 +291,17 @@ func TestMeshGantryCraneUsageErrors(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"missing_out", []string{"meshgantrycrane"}, "needs -o"},
-		{"bad_style", []string{"meshgantrycrane", "-o", out, "-style", "tower"}, "-style must be"},
-		{"bad_width_low", []string{"meshgantrycrane", "-o", out, "-width", "2.0"}, "-width must be"},
-		{"bad_width_high", []string{"meshgantrycrane", "-o", out, "-width", "100.0"}, "-width must be"},
-		{"bad_depth_low", []string{"meshgantrycrane", "-o", out, "-depth", "1.0"}, "-depth must be"},
-		{"bad_height_low", []string{"meshgantrycrane", "-o", out, "-height", "2.0"}, "-height must be"},
-		{"bad_trolley_low", []string{"meshgantrycrane", "-o", out, "-trolley", "-0.1"}, "-trolley must be"},
-		{"bad_trolley_high", []string{"meshgantrycrane", "-o", out, "-trolley", "1.2"}, "-trolley must be"},
-		{"bad_hoist_low", []string{"meshgantrycrane", "-o", out, "-hoist", "-0.2"}, "-hoist must be"},
-		{"bad_hoist_high", []string{"meshgantrycrane", "-o", out, "-hoist", "1.5"}, "-hoist must be"},
-		{"extra_pos", []string{"meshgantrycrane", "-o", out, "extra"}, "no positional arguments"},
+		{"missing_out", []string{"gen", "mesh", "gantrycrane"}, "needs -o"},
+		{"bad_style", []string{"gen", "mesh", "gantrycrane", "-o", out, "-style", "tower"}, "-style must be"},
+		{"bad_width_low", []string{"gen", "mesh", "gantrycrane", "-o", out, "-width", "2.0"}, "-width must be"},
+		{"bad_width_high", []string{"gen", "mesh", "gantrycrane", "-o", out, "-width", "100.0"}, "-width must be"},
+		{"bad_depth_low", []string{"gen", "mesh", "gantrycrane", "-o", out, "-depth", "1.0"}, "-depth must be"},
+		{"bad_height_low", []string{"gen", "mesh", "gantrycrane", "-o", out, "-height", "2.0"}, "-height must be"},
+		{"bad_trolley_low", []string{"gen", "mesh", "gantrycrane", "-o", out, "-trolley", "-0.1"}, "-trolley must be"},
+		{"bad_trolley_high", []string{"gen", "mesh", "gantrycrane", "-o", out, "-trolley", "1.2"}, "-trolley must be"},
+		{"bad_hoist_low", []string{"gen", "mesh", "gantrycrane", "-o", out, "-hoist", "-0.2"}, "-hoist must be"},
+		{"bad_hoist_high", []string{"gen", "mesh", "gantrycrane", "-o", out, "-hoist", "1.5"}, "-hoist must be"},
+		{"extra_pos", []string{"gen", "mesh", "gantrycrane", "-o", out, "extra"}, "no positional arguments"},
 	}
 
 	for _, tc := range cases {

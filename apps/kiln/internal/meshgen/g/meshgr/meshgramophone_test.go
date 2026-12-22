@@ -19,7 +19,7 @@ func TestMeshGramophoneCLIOperations(t *testing.T) {
 	// JSON run for classic Victorian brass morning-glory gramophone.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshgramophone",
+		"gen", "mesh", "gramophone",
 		"-preset", "victorian",
 		"-base-width", "0.38",
 		"-base-height", "0.19",
@@ -44,7 +44,7 @@ func TestMeshGramophoneCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshgramophone" || doc.Output != outVictorian ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outVictorian ||
 		doc.Preset != "victorian" || doc.HornFlutes != 10 || doc.Segments != 24 ||
 		doc.Submeshes != 5 || doc.HasEmissive || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -70,7 +70,7 @@ func TestMeshGramophoneCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshgramophone",
+		"gen", "mesh", "gramophone",
 		"-preset", "steampunk",
 		"-o", outSteampunk,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -86,17 +86,17 @@ func TestMeshGramophoneCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshgramophone"},
-		{"meshgramophone", "extra.glb", "-o", outPath},
-		{"meshgramophone", "-preset", "unknown", "-o", outPath},
-		{"meshgramophone", "-base-width", "0", "-o", outPath},
-		{"meshgramophone", "-base-height", "-0.2", "-o", outPath},
-		{"meshgramophone", "-horn-length", "0", "-o", outPath},
-		{"meshgramophone", "-horn-radius", "-0.1", "-o", outPath},
-		{"meshgramophone", "-horn-flutes", "-1", "-o", outPath},
-		{"meshgramophone", "-horn-flutes", "25", "-o", outPath},
-		{"meshgramophone", "-segments", "7", "-o", outPath},
-		{"meshgramophone", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "gramophone"},
+		{"gen", "mesh", "gramophone", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "gramophone", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "gramophone", "-base-width", "0", "-o", outPath},
+		{"gen", "mesh", "gramophone", "-base-height", "-0.2", "-o", outPath},
+		{"gen", "mesh", "gramophone", "-horn-length", "0", "-o", outPath},
+		{"gen", "mesh", "gramophone", "-horn-radius", "-0.1", "-o", outPath},
+		{"gen", "mesh", "gramophone", "-horn-flutes", "-1", "-o", outPath},
+		{"gen", "mesh", "gramophone", "-horn-flutes", "25", "-o", outPath},
+		{"gen", "mesh", "gramophone", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "gramophone", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -108,7 +108,7 @@ func TestMeshGramophoneCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshgramophone", "-wood-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "gramophone", "-wood-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad wood-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

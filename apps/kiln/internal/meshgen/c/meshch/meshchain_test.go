@@ -18,7 +18,7 @@ func TestMeshChainCLIOperations(t *testing.T) {
 	outCat := filepath.Join(dir, "bridge_chain.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshchain",
+		"gen", "mesh", "chain",
 		"-style", "catenary",
 		"-length", "2.6",
 		"-link-size", "0.14",
@@ -38,7 +38,7 @@ func TestMeshChainCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshchain" || doc.Output != outCat ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCat ||
 		doc.Style != "catenary" || doc.LinkCount < 10 || doc.Materials != 2 ||
 		doc.Vertices == 0 || doc.Triangles == 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -73,7 +73,7 @@ func TestMeshChainCLIOperations(t *testing.T) {
 		outPath := filepath.Join(dir, tc.style+".glb")
 		stdout.Reset()
 		stderr.Reset()
-		args := append([]string{"meshchain", "-style", tc.style, "-o", outPath}, tc.extra...)
+		args := append([]string{"gen", "mesh", "chain", "-style", tc.style, "-o", outPath}, tc.extra...)
 		if code := Run(args, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("meshchain %s exit %d, stderr=%s", tc.style, code, stderr.String())
 		}
@@ -91,14 +91,14 @@ func TestMeshChainCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_output", []string{"meshchain"}},
-		{"non_glb_output", []string{"meshchain", "-o", filepath.Join(dir, "bad.obj")}},
-		{"positional_arg", []string{"meshchain", "-o", out, "extra"}},
-		{"bad_style", []string{"meshchain", "-style", "rope", "-o", out}},
-		{"zero_length", []string{"meshchain", "-length", "0", "-o", out}},
-		{"zero_link_size", []string{"meshchain", "-link-size", "0", "-o", out}},
-		{"too_thick", []string{"meshchain", "-link-size", "0.10", "-thickness", "0.03", "-o", out}},
-		{"neg_sag", []string{"meshchain", "-sag", "-0.2", "-o", out}},
+		{"missing_output", []string{"gen", "mesh", "chain"}},
+		{"non_glb_output", []string{"gen", "mesh", "chain", "-o", filepath.Join(dir, "bad.obj")}},
+		{"positional_arg", []string{"gen", "mesh", "chain", "-o", out, "extra"}},
+		{"bad_style", []string{"gen", "mesh", "chain", "-style", "rope", "-o", out}},
+		{"zero_length", []string{"gen", "mesh", "chain", "-length", "0", "-o", out}},
+		{"zero_link_size", []string{"gen", "mesh", "chain", "-link-size", "0", "-o", out}},
+		{"too_thick", []string{"gen", "mesh", "chain", "-link-size", "0.10", "-thickness", "0.03", "-o", out}},
+		{"neg_sag", []string{"gen", "mesh", "chain", "-sag", "-0.2", "-o", out}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

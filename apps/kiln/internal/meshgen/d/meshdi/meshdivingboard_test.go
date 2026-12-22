@@ -33,7 +33,7 @@ func TestMeshDivingBoardAllPresetsAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshdivingboard",
+				"gen", "mesh", "divingboard",
 				"-preset", tc.name,
 				"-seed", "42",
 				"-json",
@@ -47,7 +47,7 @@ func TestMeshDivingBoardAllPresetsAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshdivingboard" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Preset != tc.name || doc.Material != tc.wantDefaultMat {
@@ -128,7 +128,7 @@ func TestMeshDivingBoardFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshdivingboard",
+			"gen", "mesh", "divingboard",
 			"-preset", "springboard",
 			"-platform-height", "3.0",
 			"-scale", "1.2",
@@ -224,15 +224,15 @@ func TestMeshDivingBoardCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshdivingboard"},
-		{"meshdivingboard", "extra.glb", "-out", outPath},
-		{"meshdivingboard", "-preset", "unknown", "-out", outPath},
-		{"meshdivingboard", "-scale", "0", "-out", outPath},
-		{"meshdivingboard", "-scale", "-1.5", "-out", outPath},
-		{"meshdivingboard", "-platform-height", "-0.5", "-out", outPath},
-		{"meshdivingboard", "-tiers", "0", "-out", outPath},
-		{"meshdivingboard", "-tiers", "4", "-out", outPath},
-		{"meshdivingboard", "-material", "plastic", "-out", outPath},
+		{"gen", "mesh", "divingboard"},
+		{"gen", "mesh", "divingboard", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "divingboard", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "divingboard", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "divingboard", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "divingboard", "-platform-height", "-0.5", "-out", outPath},
+		{"gen", "mesh", "divingboard", "-tiers", "0", "-out", outPath},
+		{"gen", "mesh", "divingboard", "-tiers", "4", "-out", outPath},
+		{"gen", "mesh", "divingboard", "-material", "plastic", "-out", outPath},
 	}
 
 	for _, args := range cases {

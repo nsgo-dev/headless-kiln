@@ -158,7 +158,7 @@ func TestMeshPumpCLIOperations(t *testing.T) {
 	// JSON run with explicit flags.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshpump",
+		"gen", "mesh", "pump",
 		"-preset", "gas",
 		"-scale", "1.1",
 		"-hose=true",
@@ -175,7 +175,7 @@ func TestMeshPumpCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshpump" || doc.Output != outGas ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outGas ||
 		doc.Preset != "gas" || doc.Color != "red" || !doc.Hose || !doc.Gauges ||
 		doc.Seed != 11 || doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes != 6 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -198,7 +198,7 @@ func TestMeshPumpCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshpump",
+		"gen", "mesh", "pump",
 		"-preset", "pumpjack",
 		"-hose=false",
 		"-gauges=false",
@@ -220,13 +220,13 @@ func TestMeshPumpCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshpump"},
-		{"meshpump", "extra.glb", "-out", outPath},
-		{"meshpump", "-preset", "unknown", "-out", outPath},
-		{"meshpump", "-scale", "0", "-out", outPath},
-		{"meshpump", "-scale", "-1", "-out", outPath},
-		{"meshpump", "-scale", "100", "-out", outPath},
-		{"meshpump", "-color", "purple", "-out", outPath},
+		{"gen", "mesh", "pump"},
+		{"gen", "mesh", "pump", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "pump", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "pump", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "pump", "-scale", "-1", "-out", outPath},
+		{"gen", "mesh", "pump", "-scale", "100", "-out", outPath},
+		{"gen", "mesh", "pump", "-color", "purple", "-out", outPath},
 	}
 
 	for _, args := range cases {

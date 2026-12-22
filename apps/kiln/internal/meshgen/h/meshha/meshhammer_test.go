@@ -19,7 +19,7 @@ func TestMeshHammerCLIOperations(t *testing.T) {
 	// JSON run for warhammer.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshhammer",
+		"gen", "mesh", "hammer",
 		"-style", "warhammer",
 		"-length", "1.05",
 		"-head-size", "1.2",
@@ -37,7 +37,7 @@ func TestMeshHammerCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshhammer" || doc.Output != outWarhammer ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outWarhammer ||
 		doc.Style != "warhammer" || math.Abs(doc.Length-1.05) > 1e-6 ||
 		math.Abs(doc.HeadSize-1.2) > 1e-6 || doc.Seed != 7 ||
 		doc.Submeshes != 3 || doc.Vertices <= 0 || doc.Triangles <= 0 {
@@ -64,7 +64,7 @@ func TestMeshHammerCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshhammer",
+		"gen", "mesh", "hammer",
 		"-style", "scifi",
 		"-json",
 		"-o", outSciFi,
@@ -84,7 +84,7 @@ func TestMeshHammerCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshhammer",
+		"gen", "mesh", "hammer",
 		"-style", "mace",
 		"-o", outMace,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -100,13 +100,13 @@ func TestMeshHammerCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshhammer"},
-		{"meshhammer", "extra.glb", "-o", outPath},
-		{"meshhammer", "-style", "halberd", "-o", outPath},
-		{"meshhammer", "-length", "0", "-o", outPath},
-		{"meshhammer", "-length", "-1.2", "-o", outPath},
-		{"meshhammer", "-head-size", "0.4", "-o", outPath},
-		{"meshhammer", "-head-size", "2.1", "-o", outPath},
+		{"gen", "mesh", "hammer"},
+		{"gen", "mesh", "hammer", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "hammer", "-style", "halberd", "-o", outPath},
+		{"gen", "mesh", "hammer", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "hammer", "-length", "-1.2", "-o", outPath},
+		{"gen", "mesh", "hammer", "-head-size", "0.4", "-o", outPath},
+		{"gen", "mesh", "hammer", "-head-size", "2.1", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -118,7 +118,7 @@ func TestMeshHammerCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshhammer", "-head-color", "bad", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "hammer", "-head-color", "bad", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad head-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

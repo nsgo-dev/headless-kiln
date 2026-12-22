@@ -19,7 +19,7 @@ func TestMeshRockCLIOperations(t *testing.T) {
 	// JSON boulder run with moss vertex colors, custom radius, scale-y, detail, roughness, and seed.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshrock",
+		"gen", "mesh", "rock",
 		"-style", "boulder",
 		"-radius", "1.5",
 		"-scale-y", "0.8",
@@ -39,7 +39,7 @@ func TestMeshRockCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshrock" || doc.Output != outMossy ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outMossy ||
 		doc.Style != "boulder" || doc.Radius != 1.5 || doc.Detail != 2 ||
 		doc.Seed != 17 || doc.FlatShade || doc.Triangles != 320 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -65,7 +65,7 @@ func TestMeshRockCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshrock",
+		"gen", "mesh", "rock",
 		"-style", "lowpoly",
 		"-detail", "1",
 		"-o", outLowpoly,
@@ -84,7 +84,7 @@ func TestMeshRockCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshrock",
+		"gen", "mesh", "rock",
 		"-style", "lowpoly",
 		"-detail", "1",
 		"-flat=false",
@@ -107,18 +107,18 @@ func TestMeshRockCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshrock"},
-		{"meshrock", "extra.glb", "-o", outPath},
-		{"meshrock", "-style", "volcano", "-o", outPath},
-		{"meshrock", "-radius", "0", "-o", outPath},
-		{"meshrock", "-radius", "-2", "-o", outPath},
-		{"meshrock", "-scale-y", "0", "-o", outPath},
-		{"meshrock", "-detail", "0", "-o", outPath},
-		{"meshrock", "-detail", "6", "-o", outPath},
-		{"meshrock", "-roughness", "-0.1", "-o", outPath},
-		{"meshrock", "-roughness", "1.5", "-o", outPath},
-		{"meshrock", "-moss", "-0.2", "-o", outPath},
-		{"meshrock", "-moss", "1.1", "-o", outPath},
+		{"gen", "mesh", "rock"},
+		{"gen", "mesh", "rock", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "rock", "-style", "volcano", "-o", outPath},
+		{"gen", "mesh", "rock", "-radius", "0", "-o", outPath},
+		{"gen", "mesh", "rock", "-radius", "-2", "-o", outPath},
+		{"gen", "mesh", "rock", "-scale-y", "0", "-o", outPath},
+		{"gen", "mesh", "rock", "-detail", "0", "-o", outPath},
+		{"gen", "mesh", "rock", "-detail", "6", "-o", outPath},
+		{"gen", "mesh", "rock", "-roughness", "-0.1", "-o", outPath},
+		{"gen", "mesh", "rock", "-roughness", "1.5", "-o", outPath},
+		{"gen", "mesh", "rock", "-moss", "-0.2", "-o", outPath},
+		{"gen", "mesh", "rock", "-moss", "1.1", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -130,7 +130,7 @@ func TestMeshRockCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshrock", "-color", "not-a-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "rock", "-color", "not-a-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

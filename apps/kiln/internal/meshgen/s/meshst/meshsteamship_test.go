@@ -32,7 +32,7 @@ func TestMeshSteamshipAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshsteamship",
+				"gen", "mesh", "steamship",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -46,7 +46,7 @@ func TestMeshSteamshipAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshsteamship" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected doc metadata: %+v", doc)
 			}
 			if doc.Style != tc.name ||
@@ -221,7 +221,7 @@ func TestMeshSteamshipDeterminismAndPlainOutput(t *testing.T) {
 
 	args := func(out string) []string {
 		return []string{
-			"meshsteamship",
+			"gen", "mesh", "steamship",
 			"-style", "paddle",
 			"-width", "9.0",
 			"-depth", "26.0",
@@ -267,18 +267,18 @@ func TestMeshSteamshipCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshsteamship"},
-		{"meshsteamship", "extra.glb", "-o", outPath},
-		{"meshsteamship", "-o", filepath.Join(dir, "out.obj")},
-		{"meshsteamship", "-style", "galleon", "-o", outPath},
-		{"meshsteamship", "-width", "0.5", "-o", outPath},
-		{"meshsteamship", "-width", "50", "-o", outPath},
-		{"meshsteamship", "-depth", "2.0", "-o", outPath},
-		{"meshsteamship", "-depth", "100", "-o", outPath},
-		{"meshsteamship", "-height", "0.5", "-o", outPath},
-		{"meshsteamship", "-height", "50", "-o", outPath},
-		{"meshsteamship", "-spin", "NaN", "-o", outPath},
-		{"meshsteamship", "-spin", "Inf", "-o", outPath},
+		{"gen", "mesh", "steamship"},
+		{"gen", "mesh", "steamship", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "steamship", "-o", filepath.Join(dir, "out.obj")},
+		{"gen", "mesh", "steamship", "-style", "galleon", "-o", outPath},
+		{"gen", "mesh", "steamship", "-width", "0.5", "-o", outPath},
+		{"gen", "mesh", "steamship", "-width", "50", "-o", outPath},
+		{"gen", "mesh", "steamship", "-depth", "2.0", "-o", outPath},
+		{"gen", "mesh", "steamship", "-depth", "100", "-o", outPath},
+		{"gen", "mesh", "steamship", "-height", "0.5", "-o", outPath},
+		{"gen", "mesh", "steamship", "-height", "50", "-o", outPath},
+		{"gen", "mesh", "steamship", "-spin", "NaN", "-o", outPath},
+		{"gen", "mesh", "steamship", "-spin", "Inf", "-o", outPath},
 	}
 
 	for _, args := range cases {

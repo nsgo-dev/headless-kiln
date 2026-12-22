@@ -177,7 +177,7 @@ func TestMeshRadarVanCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshradarvan",
+		"gen", "mesh", "radarvan",
 		"-style", "news",
 		"-width", "2.4",
 		"-depth", "6.6",
@@ -196,7 +196,7 @@ func TestMeshRadarVanCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshradarvan" || doc.Output != outNews ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outNews ||
 		doc.Style != "news" || !doc.Lit || !doc.HasEmissive ||
 		doc.Submeshes < 8 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -222,7 +222,7 @@ func TestMeshRadarVanCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshradarvan",
+		"gen", "mesh", "radarvan",
 		"-style", "military",
 		"-azimuth", "-120",
 		"-elev", "15",
@@ -241,16 +241,16 @@ func TestMeshRadarVanCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshradarvan"},
-		{"meshradarvan", "extra.glb", "-o", outPath},
-		{"meshradarvan", "-style", "unknown", "-o", outPath},
-		{"meshradarvan", "-width", "0", "-o", outPath},
-		{"meshradarvan", "-depth", "-2", "-o", outPath},
-		{"meshradarvan", "-height", "0", "-o", outPath},
-		{"meshradarvan", "-azimuth", "200", "-o", outPath},
-		{"meshradarvan", "-azimuth", "-181", "-o", outPath},
-		{"meshradarvan", "-elev", "-5", "-o", outPath},
-		{"meshradarvan", "-elev", "80", "-o", outPath},
+		{"gen", "mesh", "radarvan"},
+		{"gen", "mesh", "radarvan", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "radarvan", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "radarvan", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "radarvan", "-depth", "-2", "-o", outPath},
+		{"gen", "mesh", "radarvan", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "radarvan", "-azimuth", "200", "-o", outPath},
+		{"gen", "mesh", "radarvan", "-azimuth", "-181", "-o", outPath},
+		{"gen", "mesh", "radarvan", "-elev", "-5", "-o", outPath},
+		{"gen", "mesh", "radarvan", "-elev", "80", "-o", outPath},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer

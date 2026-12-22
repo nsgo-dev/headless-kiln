@@ -33,7 +33,7 @@ func TestMeshGuardBoothAllPresets(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshguardbooth",
+				"gen", "mesh", "guardbooth",
 				"-preset", tc.name,
 				"-seed", "42",
 				"-json",
@@ -47,7 +47,7 @@ func TestMeshGuardBoothAllPresets(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshguardbooth" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected result header: %+v", doc)
 			}
 			if doc.Preset != tc.name || doc.Finish != tc.defaultFinish || doc.Gate != tc.defaultGate {
@@ -201,7 +201,7 @@ func TestMeshGuardBoothFlagsAndOptions(t *testing.T) {
 		outPath := filepath.Join(dir, "finish_"+fin+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshguardbooth",
+			"gen", "mesh", "guardbooth",
 			"-preset", "sentry",
 			"-finish", fin,
 			"-gate=true",
@@ -225,8 +225,8 @@ func TestMeshGuardBoothDeterminism(t *testing.T) {
 	outA := filepath.Join(dir, "a.glb")
 	outB := filepath.Join(dir, "b.glb")
 
-	argsA := []string{"meshguardbooth", "-preset", "military", "-gate=true", "-gate-open=false", "-lit=true", "-seed", "123", "-out", outA}
-	argsB := []string{"meshguardbooth", "-preset", "military", "-gate=true", "-gate-open=false", "-lit=true", "-seed", "123", "-out", outB}
+	argsA := []string{"gen", "mesh", "guardbooth", "-preset", "military", "-gate=true", "-gate-open=false", "-lit=true", "-seed", "123", "-out", outA}
+	argsB := []string{"gen", "mesh", "guardbooth", "-preset", "military", "-gate=true", "-gate-open=false", "-lit=true", "-seed", "123", "-out", outB}
 
 	var stdout, stderr bytes.Buffer
 	if code := Run(argsA, nil, &stdout, &stderr); code != ExitOK {
@@ -256,13 +256,13 @@ func TestMeshGuardBoothCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshguardbooth"},
-		{"meshguardbooth", "extra.glb", "-out", outPath},
-		{"meshguardbooth", "-preset", "unknown", "-out", outPath},
-		{"meshguardbooth", "-finish", "marble", "-out", outPath},
-		{"meshguardbooth", "-scale", "0", "-out", outPath},
-		{"meshguardbooth", "-scale", "-1", "-out", outPath},
-		{"meshguardbooth", "-scale", "20", "-out", outPath},
+		{"gen", "mesh", "guardbooth"},
+		{"gen", "mesh", "guardbooth", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "guardbooth", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "guardbooth", "-finish", "marble", "-out", outPath},
+		{"gen", "mesh", "guardbooth", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "guardbooth", "-scale", "-1", "-out", outPath},
+		{"gen", "mesh", "guardbooth", "-scale", "20", "-out", outPath},
 	}
 
 	for _, args := range cases {

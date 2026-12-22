@@ -19,7 +19,7 @@ func TestTexFeatherCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texfeather",
+		"gen", "tex", "feather",
 		"-width", "96",
 		"-height", "96",
 		"-preset", "peacock",
@@ -44,7 +44,7 @@ func TestTexFeatherCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texfeather" ||
+	if !doc.OK || doc.Command != "gen" ||
 		doc.Preset != "peacock" || doc.Mode != "albedo" ||
 		doc.Width != 96 || doc.Height != 96 || doc.Rows != 6 || doc.Cols != 4 ||
 		doc.Seed != 9 {
@@ -71,7 +71,7 @@ func TestTexFeatherCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texfeather",
+		"gen", "tex", "feather",
 		"-width", "64",
 		"-height", "64",
 		"-preset", "raven",
@@ -98,24 +98,24 @@ func TestTexFeatherCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texfeather"},
-		{"texfeather", "extra-arg", "-o", outPath},
-		{"texfeather", "-preset", "unknown", "-o", outPath},
-		{"texfeather", "-mode", "unknown", "-o", outPath},
-		{"texfeather", "-width", "8", "-o", outPath},
-		{"texfeather", "-width", "8192", "-o", outPath},
-		{"texfeather", "-height", "0", "-o", outPath},
-		{"texfeather", "-height", "8192", "-o", outPath},
-		{"texfeather", "-rows", "1", "-o", outPath},
-		{"texfeather", "-rows", "64", "-o", outPath},
-		{"texfeather", "-cols", "1", "-o", outPath},
-		{"texfeather", "-cols", "64", "-o", outPath},
-		{"texfeather", "-barb-density", "-0.1", "-o", outPath},
-		{"texfeather", "-barb-density", "1.5", "-o", outPath},
-		{"texfeather", "-overlap", "-0.1", "-o", outPath},
-		{"texfeather", "-overlap", "1.5", "-o", outPath},
-		{"texfeather", "-iridescence", "-0.1", "-o", outPath},
-		{"texfeather", "-iridescence", "1.5", "-o", outPath},
+		{"gen", "tex", "feather"},
+		{"gen", "tex", "feather", "extra-arg", "-o", outPath},
+		{"gen", "tex", "feather", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "feather", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "feather", "-width", "8", "-o", outPath},
+		{"gen", "tex", "feather", "-width", "8192", "-o", outPath},
+		{"gen", "tex", "feather", "-height", "0", "-o", outPath},
+		{"gen", "tex", "feather", "-height", "8192", "-o", outPath},
+		{"gen", "tex", "feather", "-rows", "1", "-o", outPath},
+		{"gen", "tex", "feather", "-rows", "64", "-o", outPath},
+		{"gen", "tex", "feather", "-cols", "1", "-o", outPath},
+		{"gen", "tex", "feather", "-cols", "64", "-o", outPath},
+		{"gen", "tex", "feather", "-barb-density", "-0.1", "-o", outPath},
+		{"gen", "tex", "feather", "-barb-density", "1.5", "-o", outPath},
+		{"gen", "tex", "feather", "-overlap", "-0.1", "-o", outPath},
+		{"gen", "tex", "feather", "-overlap", "1.5", "-o", outPath},
+		{"gen", "tex", "feather", "-iridescence", "-0.1", "-o", outPath},
+		{"gen", "tex", "feather", "-iridescence", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

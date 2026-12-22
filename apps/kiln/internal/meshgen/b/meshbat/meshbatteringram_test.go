@@ -158,7 +158,7 @@ func TestMeshBatteringRamCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshbatteringram",
+		"gen", "mesh", "batteringram",
 		"-style", "covered",
 		"-width", "2.6",
 		"-depth", "6.0",
@@ -175,7 +175,7 @@ func TestMeshBatteringRamCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshbatteringram" || doc.Output != outCovered ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCovered ||
 		doc.Style != "covered" || doc.Submeshes < 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -200,7 +200,7 @@ func TestMeshBatteringRamCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshbatteringram",
+		"gen", "mesh", "batteringram",
 		"-style", "war",
 		"-o", outWar,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -216,15 +216,15 @@ func TestMeshBatteringRamCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshbatteringram"},
-		{"meshbatteringram", "extra.glb", "-o", outPath},
-		{"meshbatteringram", "-style", "unknown", "-o", outPath},
-		{"meshbatteringram", "-width", "0.5", "-o", outPath},
-		{"meshbatteringram", "-width", "20", "-o", outPath},
-		{"meshbatteringram", "-depth", "1.0", "-o", outPath},
-		{"meshbatteringram", "-height", "0.5", "-o", outPath},
-		{"meshbatteringram", "-swing", "45", "-o", outPath},
-		{"meshbatteringram", "-swing", "-30", "-o", outPath},
+		{"gen", "mesh", "batteringram"},
+		{"gen", "mesh", "batteringram", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "batteringram", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "batteringram", "-width", "0.5", "-o", outPath},
+		{"gen", "mesh", "batteringram", "-width", "20", "-o", outPath},
+		{"gen", "mesh", "batteringram", "-depth", "1.0", "-o", outPath},
+		{"gen", "mesh", "batteringram", "-height", "0.5", "-o", outPath},
+		{"gen", "mesh", "batteringram", "-swing", "45", "-o", outPath},
+		{"gen", "mesh", "batteringram", "-swing", "-30", "-o", outPath},
 	}
 
 	for _, args := range cases {

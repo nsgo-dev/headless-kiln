@@ -19,7 +19,7 @@ func TestTexMarbleTileCLIJSONAndMultiMap(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texmarbletile",
+		"gen", "tex", "marbletile",
 		"-o", outAlbedo,
 		"-out-height", outHeight,
 		"-out-roughness", outRough,
@@ -66,7 +66,7 @@ func TestTexMarbleTileCLIJSONAndMultiMap(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texmarbletile" {
+	if !doc.OK || doc.Command != "gen" {
 		t.Fatalf("unexpected JSON envelope: %+v", doc)
 	}
 	if doc.Width != 64 || doc.Height != 64 || doc.Pattern != "octagon" || doc.Mode != "albedo" || doc.Seed != 77 {
@@ -101,7 +101,7 @@ func TestTexMarbleTileCLIModesAndTextOutput(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texmarbletile",
+		"gen", "tex", "marbletile",
 		"-o", out,
 		"-width", "32",
 		"-height", "32",
@@ -127,14 +127,14 @@ func TestTexMarbleTileCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-o", []string{"texmarbletile", "-json"}, ExitUsage},
-		{"positional-arg", []string{"texmarbletile", "-o", out, "extra", "-json"}, ExitUsage},
-		{"bad-pattern", []string{"texmarbletile", "-o", out, "-pattern", "spiral", "-json"}, ExitUsage},
-		{"bad-mode", []string{"texmarbletile", "-o", out, "-mode", "ao", "-json"}, ExitUsage},
-		{"zero-width", []string{"texmarbletile", "-o", out, "-width", "0", "-json"}, ExitUsage},
-		{"bad-grout", []string{"texmarbletile", "-o", out, "-grout", "0.5", "-json"}, ExitUsage},
-		{"bad-veins", []string{"texmarbletile", "-o", out, "-veins", "3.0", "-json"}, ExitUsage},
-		{"bad-color", []string{"texmarbletile", "-o", out, "-width", "32", "-height", "32", "-color1", "invalid", "-json"}, ExitFailed},
+		{"missing-o", []string{"gen", "tex", "marbletile", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "marbletile", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-pattern", []string{"gen", "tex", "marbletile", "-o", out, "-pattern", "spiral", "-json"}, ExitUsage},
+		{"bad-mode", []string{"gen", "tex", "marbletile", "-o", out, "-mode", "ao", "-json"}, ExitUsage},
+		{"zero-width", []string{"gen", "tex", "marbletile", "-o", out, "-width", "0", "-json"}, ExitUsage},
+		{"bad-grout", []string{"gen", "tex", "marbletile", "-o", out, "-grout", "0.5", "-json"}, ExitUsage},
+		{"bad-veins", []string{"gen", "tex", "marbletile", "-o", out, "-veins", "3.0", "-json"}, ExitUsage},
+		{"bad-color", []string{"gen", "tex", "marbletile", "-o", out, "-width", "32", "-height", "32", "-color1", "invalid", "-json"}, ExitFailed},
 	}
 
 	for _, tc := range cases {
@@ -152,7 +152,7 @@ func TestTexMarbleTileCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texmarbletile" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

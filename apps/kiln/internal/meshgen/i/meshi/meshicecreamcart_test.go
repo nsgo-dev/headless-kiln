@@ -22,7 +22,7 @@ func TestMeshIceCreamCartAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshicecreamcart",
+				"gen", "mesh", "icecreamcart",
 				"-style", style,
 				"-flavors", "4",
 				"-umbrella=true",
@@ -39,7 +39,7 @@ func TestMeshIceCreamCartAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshicecreamcart" || doc.Output != outPath || doc.Style != style {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Style != style {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 10 {
@@ -82,7 +82,7 @@ func TestMeshIceCreamCartPalettesAndFlags(t *testing.T) {
 			outPath := filepath.Join(dir, palette+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshicecreamcart",
+				"gen", "mesh", "icecreamcart",
 				"-style", "pushcart",
 				"-palette", palette,
 				"-width", "1.30",
@@ -223,18 +223,18 @@ func TestMeshIceCreamCartCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshicecreamcart"},
-		{"meshicecreamcart", "extra.glb", "-o", outPath},
-		{"meshicecreamcart", "-style", "unknown", "-o", outPath},
-		{"meshicecreamcart", "-palette", "neon", "-o", outPath},
-		{"meshicecreamcart", "-width", "0.2", "-o", outPath},
-		{"meshicecreamcart", "-width", "3.0", "-o", outPath},
-		{"meshicecreamcart", "-depth", "0.2", "-o", outPath},
-		{"meshicecreamcart", "-depth", "2.5", "-o", outPath},
-		{"meshicecreamcart", "-height", "0.3", "-o", outPath},
-		{"meshicecreamcart", "-height", "2.0", "-o", outPath},
-		{"meshicecreamcart", "-flavors", "2", "-o", outPath},
-		{"meshicecreamcart", "-flavors", "7", "-o", outPath},
+		{"gen", "mesh", "icecreamcart"},
+		{"gen", "mesh", "icecreamcart", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "icecreamcart", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "icecreamcart", "-palette", "neon", "-o", outPath},
+		{"gen", "mesh", "icecreamcart", "-width", "0.2", "-o", outPath},
+		{"gen", "mesh", "icecreamcart", "-width", "3.0", "-o", outPath},
+		{"gen", "mesh", "icecreamcart", "-depth", "0.2", "-o", outPath},
+		{"gen", "mesh", "icecreamcart", "-depth", "2.5", "-o", outPath},
+		{"gen", "mesh", "icecreamcart", "-height", "0.3", "-o", outPath},
+		{"gen", "mesh", "icecreamcart", "-height", "2.0", "-o", outPath},
+		{"gen", "mesh", "icecreamcart", "-flavors", "2", "-o", outPath},
+		{"gen", "mesh", "icecreamcart", "-flavors", "7", "-o", outPath},
 	}
 
 	for _, args := range cases {

@@ -176,7 +176,7 @@ func TestMeshMedPodCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshmedpod",
+		"gen", "mesh", "medpod",
 		"-style", "surgery",
 		"-width", "1.6",
 		"-depth", "2.5",
@@ -194,7 +194,7 @@ func TestMeshMedPodCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshmedpod" || doc.Output != outSurgery ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outSurgery ||
 		doc.Style != "surgery" || doc.Segments != 24 || doc.Submeshes != 8 ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -205,7 +205,7 @@ func TestMeshMedPodCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshmedpod",
+		"gen", "mesh", "medpod",
 		"-style", "field",
 		"-o", outField,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -221,17 +221,17 @@ func TestMeshMedPodCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshmedpod"},
-		{"meshmedpod", "extra.glb", "-o", outPath},
-		{"meshmedpod", "-style", "unknown", "-o", outPath},
-		{"meshmedpod", "-width", "0.2", "-o", outPath},
-		{"meshmedpod", "-width", "5.0", "-o", outPath},
-		{"meshmedpod", "-depth", "0.5", "-o", outPath},
-		{"meshmedpod", "-height", "0.4", "-o", outPath},
-		{"meshmedpod", "-canopy-open", "-0.1", "-o", outPath},
-		{"meshmedpod", "-canopy-open", "1.5", "-o", outPath},
-		{"meshmedpod", "-segments", "7", "-o", outPath},
-		{"meshmedpod", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "medpod"},
+		{"gen", "mesh", "medpod", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "medpod", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "medpod", "-width", "0.2", "-o", outPath},
+		{"gen", "mesh", "medpod", "-width", "5.0", "-o", outPath},
+		{"gen", "mesh", "medpod", "-depth", "0.5", "-o", outPath},
+		{"gen", "mesh", "medpod", "-height", "0.4", "-o", outPath},
+		{"gen", "mesh", "medpod", "-canopy-open", "-0.1", "-o", outPath},
+		{"gen", "mesh", "medpod", "-canopy-open", "1.5", "-o", outPath},
+		{"gen", "mesh", "medpod", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "medpod", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {

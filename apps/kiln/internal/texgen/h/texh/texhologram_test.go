@@ -17,7 +17,7 @@ func TestTexHologramCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texhologram",
+		"gen", "tex", "hologram",
 		"-width", "96",
 		"-height", "64",
 		"-style", "hud",
@@ -40,7 +40,7 @@ func TestTexHologramCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texhologram" || doc.Style != "hud" || doc.Mode != "rgba" ||
+	if !doc.OK || doc.Command != "gen" || doc.Style != "hud" || doc.Mode != "rgba" ||
 		doc.Width != 96 || doc.Height != 64 || doc.Seed != 19 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -94,7 +94,7 @@ func TestTexHologramCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texhologram",
+		"gen", "tex", "hologram",
 		"-width", "64",
 		"-height", "64",
 		"-style", "matrix",
@@ -113,17 +113,17 @@ func TestTexHologramCLIValidationErrors(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "bad.png")
 	cases := [][]string{
-		{"texhologram"},
-		{"texhologram", "-o", out, "extra"},
-		{"texhologram", "-o", out, "-style", "unknown"},
-		{"texhologram", "-o", out, "-mode", "albedo"},
-		{"texhologram", "-o", out, "-width", "0"},
-		{"texhologram", "-o", out, "-height", "-10"},
-		{"texhologram", "-o", out, "-density", "0.1"},
-		{"texhologram", "-o", out, "-density", "3.0"},
-		{"texhologram", "-o", out, "-glitch", "1.5"},
-		{"texhologram", "-o", out, "-phase", "-0.1"},
-		{"texhologram", "-o", out, "-color", "zzzzzz"},
+		{"gen", "tex", "hologram"},
+		{"gen", "tex", "hologram", "-o", out, "extra"},
+		{"gen", "tex", "hologram", "-o", out, "-style", "unknown"},
+		{"gen", "tex", "hologram", "-o", out, "-mode", "albedo"},
+		{"gen", "tex", "hologram", "-o", out, "-width", "0"},
+		{"gen", "tex", "hologram", "-o", out, "-height", "-10"},
+		{"gen", "tex", "hologram", "-o", out, "-density", "0.1"},
+		{"gen", "tex", "hologram", "-o", out, "-density", "3.0"},
+		{"gen", "tex", "hologram", "-o", out, "-glitch", "1.5"},
+		{"gen", "tex", "hologram", "-o", out, "-phase", "-0.1"},
+		{"gen", "tex", "hologram", "-o", out, "-color", "zzzzzz"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer

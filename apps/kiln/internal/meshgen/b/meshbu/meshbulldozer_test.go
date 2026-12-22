@@ -19,7 +19,7 @@ func TestMeshBulldozerCLIOperations(t *testing.T) {
 	// JSON run for crawler preset with custom colors and blade lift.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshbulldozer",
+		"gen", "mesh", "bulldozer",
 		"-preset", "crawler",
 		"-length", "5.6",
 		"-width", "2.9",
@@ -45,7 +45,7 @@ func TestMeshBulldozerCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshbulldozer" || doc.Output != outCrawler ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outCrawler ||
 		doc.Preset != "crawler" || doc.Segments != 20 || !doc.Ripper ||
 		doc.Submeshes != 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -71,7 +71,7 @@ func TestMeshBulldozerCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshbulldozer",
+		"gen", "mesh", "bulldozer",
 		"-preset", "wheeled",
 		"-ripper=false",
 		"-o", outWheeled,
@@ -88,18 +88,18 @@ func TestMeshBulldozerCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshbulldozer"},
-		{"meshbulldozer", "extra.glb", "-o", outPath},
-		{"meshbulldozer", "-preset", "unknown", "-o", outPath},
-		{"meshbulldozer", "-length", "-1", "-o", outPath},
-		{"meshbulldozer", "-width", "-2", "-o", outPath},
-		{"meshbulldozer", "-height", "-3", "-o", outPath},
-		{"meshbulldozer", "-blade-width", "-1", "-o", outPath},
-		{"meshbulldozer", "-blade-height", "-1", "-o", outPath},
-		{"meshbulldozer", "-blade-lift", "-0.1", "-o", outPath},
-		{"meshbulldozer", "-blade-lift", "5.0", "-o", outPath},
-		{"meshbulldozer", "-segments", "7", "-o", outPath},
-		{"meshbulldozer", "-segments", "49", "-o", outPath},
+		{"gen", "mesh", "bulldozer"},
+		{"gen", "mesh", "bulldozer", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "bulldozer", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "bulldozer", "-length", "-1", "-o", outPath},
+		{"gen", "mesh", "bulldozer", "-width", "-2", "-o", outPath},
+		{"gen", "mesh", "bulldozer", "-height", "-3", "-o", outPath},
+		{"gen", "mesh", "bulldozer", "-blade-width", "-1", "-o", outPath},
+		{"gen", "mesh", "bulldozer", "-blade-height", "-1", "-o", outPath},
+		{"gen", "mesh", "bulldozer", "-blade-lift", "-0.1", "-o", outPath},
+		{"gen", "mesh", "bulldozer", "-blade-lift", "5.0", "-o", outPath},
+		{"gen", "mesh", "bulldozer", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "bulldozer", "-segments", "49", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -111,7 +111,7 @@ func TestMeshBulldozerCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshbulldozer", "-paint-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "bulldozer", "-paint-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad paint-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

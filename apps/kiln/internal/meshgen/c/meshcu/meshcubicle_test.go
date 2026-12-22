@@ -201,7 +201,7 @@ func TestMeshCubicleCLIOperations(t *testing.T) {
 	// JSON run for quad cubicle cluster.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshcubicle",
+		"gen", "mesh", "cubicle",
 		"-preset", "quad",
 		"-scale", "1.1",
 		"-chair=true",
@@ -219,7 +219,7 @@ func TestMeshCubicleCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshcubicle" || doc.Output != outQuad ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outQuad ||
 		doc.Preset != "quad" || doc.Color != "blue" || !doc.Chair || doc.Monitors != 3 || !doc.Lit ||
 		doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 6 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -245,7 +245,7 @@ func TestMeshCubicleCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshcubicle",
+		"gen", "mesh", "cubicle",
 		"-preset", "retro",
 		"-color", "beige",
 		"-monitors", "1",
@@ -265,14 +265,14 @@ func TestMeshCubicleCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcubicle"},
-		{"meshcubicle", "extra.glb", "-out", outPath},
-		{"meshcubicle", "-preset", "unknown", "-out", outPath},
-		{"meshcubicle", "-scale", "0", "-out", outPath},
-		{"meshcubicle", "-scale", "-1", "-out", outPath},
-		{"meshcubicle", "-monitors", "0", "-out", outPath},
-		{"meshcubicle", "-monitors", "4", "-out", outPath},
-		{"meshcubicle", "-color", "neonpink", "-out", outPath},
+		{"gen", "mesh", "cubicle"},
+		{"gen", "mesh", "cubicle", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "cubicle", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "cubicle", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "cubicle", "-scale", "-1", "-out", outPath},
+		{"gen", "mesh", "cubicle", "-monitors", "0", "-out", outPath},
+		{"gen", "mesh", "cubicle", "-monitors", "4", "-out", outPath},
+		{"gen", "mesh", "cubicle", "-color", "neonpink", "-out", outPath},
 	}
 
 	for _, args := range cases {

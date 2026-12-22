@@ -21,7 +21,7 @@ func TestMeshWatchtowerAllPresetsAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, preset+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshwatchtower",
+				"gen", "mesh", "watchtower",
 				"-preset", preset,
 				"-stairs=true",
 				"-spotlight=true",
@@ -37,7 +37,7 @@ func TestMeshWatchtowerAllPresetsAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshwatchtower" || doc.Output != outPath || doc.Preset != preset {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Preset != preset {
 				t.Fatalf("unexpected doc: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 4 {
@@ -116,7 +116,7 @@ func TestMeshWatchtowerFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshwatchtower",
+			"gen", "mesh", "watchtower",
 			"-preset", "military",
 			"-finish", "concrete",
 			"-scale", "1.5",
@@ -210,13 +210,13 @@ func TestMeshWatchtowerCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshwatchtower"},
-		{"meshwatchtower", "extra.glb", "-out", outPath},
-		{"meshwatchtower", "-preset", "lighthouse", "-out", outPath},
-		{"meshwatchtower", "-scale", "0", "-out", outPath},
-		{"meshwatchtower", "-scale", "-1.5", "-out", outPath},
-		{"meshwatchtower", "-tower-height", "-2", "-out", outPath},
-		{"meshwatchtower", "-finish", "marble", "-out", outPath},
+		{"gen", "mesh", "watchtower"},
+		{"gen", "mesh", "watchtower", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "watchtower", "-preset", "lighthouse", "-out", outPath},
+		{"gen", "mesh", "watchtower", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "watchtower", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "watchtower", "-tower-height", "-2", "-out", outPath},
+		{"gen", "mesh", "watchtower", "-finish", "marble", "-out", outPath},
 	}
 
 	for _, args := range cases {

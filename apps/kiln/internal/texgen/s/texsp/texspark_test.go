@@ -15,7 +15,7 @@ func TestTexSparkCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texspark",
+		"gen", "tex", "spark",
 		"-shape", "flare",
 		"-size", "96x64",
 		"-color", "#33aaff",
@@ -33,7 +33,7 @@ func TestTexSparkCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texspark" || doc.Shape != "flare" || doc.Width != 96 || doc.Height != 64 {
+	if !doc.OK || doc.Command != "gen" || doc.Shape != "flare" || doc.Width != 96 || doc.Height != 64 {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
 	if doc.Output != outPath {
@@ -56,7 +56,7 @@ func TestTexSparkCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texspark",
+		"gen", "tex", "spark",
 		"-shape", "rune-ring",
 		"-size", "64",
 		"-arms", "8",
@@ -82,23 +82,23 @@ func TestTexSparkCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texspark"},
-		{"texspark", "extra-arg", "-o", outPath},
-		{"texspark", "-shape", "unknown", "-o", outPath},
-		{"texspark", "-width", "8", "-o", outPath},
-		{"texspark", "-height", "4096", "-o", outPath},
-		{"texspark", "-size", "not-a-size", "-o", outPath},
-		{"texspark", "-size", "8x8", "-o", outPath},
-		{"texspark", "-color", "not-hex", "-o", outPath},
-		{"texspark", "-core-color", "#zzzzzz", "-o", outPath},
-		{"texspark", "-softness", "0", "-o", outPath},
-		{"texspark", "-softness", "-0.5", "-o", outPath},
-		{"texspark", "-thickness", "0", "-o", outPath},
-		{"texspark", "-thickness", "1.5", "-o", outPath},
-		{"texspark", "-arms", "2", "-o", outPath},
-		{"texspark", "-arms", "20", "-o", outPath},
-		{"texspark", "-noise", "-0.1", "-o", outPath},
-		{"texspark", "-noise", "1.5", "-o", outPath},
+		{"gen", "tex", "spark"},
+		{"gen", "tex", "spark", "extra-arg", "-o", outPath},
+		{"gen", "tex", "spark", "-shape", "unknown", "-o", outPath},
+		{"gen", "tex", "spark", "-width", "8", "-o", outPath},
+		{"gen", "tex", "spark", "-height", "4096", "-o", outPath},
+		{"gen", "tex", "spark", "-size", "not-a-size", "-o", outPath},
+		{"gen", "tex", "spark", "-size", "8x8", "-o", outPath},
+		{"gen", "tex", "spark", "-color", "not-hex", "-o", outPath},
+		{"gen", "tex", "spark", "-core-color", "#zzzzzz", "-o", outPath},
+		{"gen", "tex", "spark", "-softness", "0", "-o", outPath},
+		{"gen", "tex", "spark", "-softness", "-0.5", "-o", outPath},
+		{"gen", "tex", "spark", "-thickness", "0", "-o", outPath},
+		{"gen", "tex", "spark", "-thickness", "1.5", "-o", outPath},
+		{"gen", "tex", "spark", "-arms", "2", "-o", outPath},
+		{"gen", "tex", "spark", "-arms", "20", "-o", outPath},
+		{"gen", "tex", "spark", "-noise", "-0.1", "-o", outPath},
+		{"gen", "tex", "spark", "-noise", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

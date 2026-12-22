@@ -78,7 +78,7 @@ func TestMeshChandeliersAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshchandeliers",
+				"gen", "mesh", "chandeliers",
 				"-style", style,
 				"-candles", "8",
 				"-lit=true",
@@ -94,7 +94,7 @@ func TestMeshChandeliersAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshchandeliers" || doc.Output != outPath || doc.Submeshes != 7 {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Submeshes != 7 {
 				t.Fatalf("unexpected CLI JSON result: %+v", doc)
 			}
 
@@ -146,7 +146,7 @@ func TestMeshChandeliersCandlesLitCustomDimensionsAndDeterminism(t *testing.T) {
 	outA := filepath.Join(dir, "det_a.glb")
 	outB := filepath.Join(dir, "det_b.glb")
 	args := []string{
-		"meshchandeliers",
+		"gen", "mesh", "chandeliers",
 		"-style", "crystal",
 		"-width", "1.90",
 		"-depth", "1.50",
@@ -190,16 +190,16 @@ func TestMeshChandeliersUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing-o", []string{"meshchandeliers"}},
-		{"bad-ext", []string{"meshchandeliers", "-o", filepath.Join(dir, "out.obj")}},
-		{"bad-style", []string{"meshchandeliers", "-style", "unknown", "-o", validOut}},
-		{"neg-width", []string{"meshchandeliers", "-width", "-1", "-o", validOut}},
-		{"tiny-width", []string{"meshchandeliers", "-width", "0.1", "-o", validOut}},
-		{"neg-depth", []string{"meshchandeliers", "-depth", "-0.5", "-o", validOut}},
-		{"neg-height", []string{"meshchandeliers", "-height", "-2", "-o", validOut}},
-		{"candles-too-few", []string{"meshchandeliers", "-candles", "3", "-o", validOut}},
-		{"candles-too-many", []string{"meshchandeliers", "-candles", "17", "-o", validOut}},
-		{"extra-positional", []string{"meshchandeliers", "-o", validOut, "extra"}},
+		{"missing-o", []string{"gen", "mesh", "chandeliers"}},
+		{"bad-ext", []string{"gen", "mesh", "chandeliers", "-o", filepath.Join(dir, "out.obj")}},
+		{"bad-style", []string{"gen", "mesh", "chandeliers", "-style", "unknown", "-o", validOut}},
+		{"neg-width", []string{"gen", "mesh", "chandeliers", "-width", "-1", "-o", validOut}},
+		{"tiny-width", []string{"gen", "mesh", "chandeliers", "-width", "0.1", "-o", validOut}},
+		{"neg-depth", []string{"gen", "mesh", "chandeliers", "-depth", "-0.5", "-o", validOut}},
+		{"neg-height", []string{"gen", "mesh", "chandeliers", "-height", "-2", "-o", validOut}},
+		{"candles-too-few", []string{"gen", "mesh", "chandeliers", "-candles", "3", "-o", validOut}},
+		{"candles-too-many", []string{"gen", "mesh", "chandeliers", "-candles", "17", "-o", validOut}},
+		{"extra-positional", []string{"gen", "mesh", "chandeliers", "-o", validOut, "extra"}},
 	}
 
 	for _, tc := range cases {

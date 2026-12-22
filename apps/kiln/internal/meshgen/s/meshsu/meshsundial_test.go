@@ -243,7 +243,7 @@ func TestMeshSundialCLIOperations(t *testing.T) {
 	// JSON run for garden preset with moss and verdigris finish.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshsundial",
+		"gen", "mesh", "sundial",
 		"-preset", "garden",
 		"-scale", "1.25",
 		"-latitude", "51.5",
@@ -261,7 +261,7 @@ func TestMeshSundialCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshsundial" || doc.Output != outGarden ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outGarden ||
 		doc.Preset != "garden" || doc.Finish != "verdigris" || doc.Steps != 3 || !doc.Moss ||
 		doc.Submeshes != 4 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -287,7 +287,7 @@ func TestMeshSundialCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshsundial",
+		"gen", "mesh", "sundial",
 		"-preset", "puzzle",
 		"-latitude", "35",
 		"-steps", "2",
@@ -320,16 +320,16 @@ func TestMeshSundialCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshsundial"},
-		{"meshsundial", "extra.glb", "-out", outPath},
-		{"meshsundial", "-preset", "unknown", "-out", outPath},
-		{"meshsundial", "-finish", "plastic", "-out", outPath},
-		{"meshsundial", "-scale", "0", "-out", outPath},
-		{"meshsundial", "-scale", "25", "-out", outPath},
-		{"meshsundial", "-latitude", "10", "-out", outPath},
-		{"meshsundial", "-latitude", "70", "-out", outPath},
-		{"meshsundial", "-steps", "0", "-out", outPath},
-		{"meshsundial", "-steps", "4", "-out", outPath},
+		{"gen", "mesh", "sundial"},
+		{"gen", "mesh", "sundial", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "sundial", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "sundial", "-finish", "plastic", "-out", outPath},
+		{"gen", "mesh", "sundial", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "sundial", "-scale", "25", "-out", outPath},
+		{"gen", "mesh", "sundial", "-latitude", "10", "-out", outPath},
+		{"gen", "mesh", "sundial", "-latitude", "70", "-out", outPath},
+		{"gen", "mesh", "sundial", "-steps", "0", "-out", outPath},
+		{"gen", "mesh", "sundial", "-steps", "4", "-out", outPath},
 	}
 
 	for _, args := range cases {

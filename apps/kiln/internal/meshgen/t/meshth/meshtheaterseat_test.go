@@ -21,7 +21,7 @@ func TestMeshTheaterSeatAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshtheaterseat",
+				"gen", "mesh", "theaterseat",
 				"-style", style,
 				"-seats", "3",
 				"-seed", "42",
@@ -36,7 +36,7 @@ func TestMeshTheaterSeatAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshtheaterseat" || doc.Output != outPath || doc.Style != style || doc.Seats != 3 {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Style != style || doc.Seats != 3 {
 				t.Fatalf("unexpected result header: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes != 6 {
@@ -115,7 +115,7 @@ func TestMeshTheaterSeatSeatsFoldedAndDimensions(t *testing.T) {
 	outPlain := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshtheaterseat",
+		"gen", "mesh", "theaterseat",
 		"-style", "opera",
 		"-seats", "4",
 		"-width", "0.70",
@@ -140,8 +140,8 @@ func TestMeshTheaterSeatDeterminismAndMeshValidity(t *testing.T) {
 	outA := filepath.Join(dir, "a.glb")
 	outB := filepath.Join(dir, "b.glb")
 
-	argsA := []string{"meshtheaterseat", "-style", "recliner", "-seats", "3", "-seed", "99", "-o", outA}
-	argsB := []string{"meshtheaterseat", "-style", "recliner", "-seats", "3", "-seed", "99", "-o", outB}
+	argsA := []string{"gen", "mesh", "theaterseat", "-style", "recliner", "-seats", "3", "-seed", "99", "-o", outA}
+	argsB := []string{"gen", "mesh", "theaterseat", "-style", "recliner", "-seats", "3", "-seed", "99", "-o", outB}
 
 	var stdout, stderr bytes.Buffer
 	if code := Run(argsA, nil, &stdout, &stderr); code != ExitOK {
@@ -217,14 +217,14 @@ func TestMeshTheaterSeatUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing output", []string{"meshtheaterseat"}},
-		{"positional arg", []string{"meshtheaterseat", "-o", out, "extra"}},
-		{"bad style", []string{"meshtheaterseat", "-o", out, "-style", "bleacher"}},
-		{"too few seats", []string{"meshtheaterseat", "-o", out, "-seats", "0"}},
-		{"too many seats", []string{"meshtheaterseat", "-o", out, "-seats", "9"}},
-		{"bad width", []string{"meshtheaterseat", "-o", out, "-width", "0.10"}},
-		{"bad depth", []string{"meshtheaterseat", "-o", out, "-depth", "5.0"}},
-		{"bad height", []string{"meshtheaterseat", "-o", out, "-height", "0.20"}},
+		{"missing output", []string{"gen", "mesh", "theaterseat"}},
+		{"positional arg", []string{"gen", "mesh", "theaterseat", "-o", out, "extra"}},
+		{"bad style", []string{"gen", "mesh", "theaterseat", "-o", out, "-style", "bleacher"}},
+		{"too few seats", []string{"gen", "mesh", "theaterseat", "-o", out, "-seats", "0"}},
+		{"too many seats", []string{"gen", "mesh", "theaterseat", "-o", out, "-seats", "9"}},
+		{"bad width", []string{"gen", "mesh", "theaterseat", "-o", out, "-width", "0.10"}},
+		{"bad depth", []string{"gen", "mesh", "theaterseat", "-o", out, "-depth", "5.0"}},
+		{"bad height", []string{"gen", "mesh", "theaterseat", "-o", out, "-height", "0.20"}},
 	}
 
 	for _, tc := range cases {

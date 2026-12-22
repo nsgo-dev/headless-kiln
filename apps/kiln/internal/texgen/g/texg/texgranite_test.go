@@ -21,7 +21,7 @@ func TestTexGraniteCLIAllStylesAndMaps(t *testing.T) {
 			outDir := filepath.Join(t.TempDir(), style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texgranite",
+				"gen", "tex", "granite",
 				"-out", outDir,
 				"-style", style,
 				"-tint", "gray",
@@ -59,7 +59,7 @@ func TestTexGraniteCLIAllStylesAndMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texgranite" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Style != style || doc.Tint != "gray" || doc.Size != 64 || doc.Repeat != 4 || doc.Seed != 101 {
@@ -129,7 +129,7 @@ func TestTexGraniteTintsPaletteOrdering(t *testing.T) {
 		outDir := filepath.Join(t.TempDir(), tint)
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"texgranite",
+			"gen", "tex", "granite",
 			"-out", outDir,
 			"-style", "polished",
 			"-tint", tint,
@@ -163,7 +163,7 @@ func TestTexGraniteCLIFilePrefixAndTextOutput(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texgranite",
+		"gen", "tex", "granite",
 		"-out", outPNG,
 		"-style", "ashlar",
 		"-tint", "rose",
@@ -200,7 +200,7 @@ func TestTexGraniteDeterminismAndSeedVariation(t *testing.T) {
 	runOnce := func(outDir string, seed string) map[string][]byte {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"texgranite",
+			"gen", "tex", "granite",
 			"-out", outDir,
 			"-style", "hammered",
 			"-tint", "rose",
@@ -281,16 +281,16 @@ func TestTexGraniteCLIValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing-out", []string{"texgranite", "-json"}},
-		{"positional-arg", []string{"texgranite", "-out", outDir, "extra", "-json"}},
-		{"bad-style", []string{"texgranite", "-out", outDir, "-style", "basalt", "-json"}},
-		{"bad-tint", []string{"texgranite", "-out", outDir, "-tint", "magenta", "-json"}},
-		{"size-too-small", []string{"texgranite", "-out", outDir, "-size", "8", "-json"}},
-		{"size-too-large", []string{"texgranite", "-out", outDir, "-size", "4096", "-json"}},
-		{"repeat-too-small", []string{"texgranite", "-out", outDir, "-repeat", "0", "-json"}},
-		{"repeat-too-large", []string{"texgranite", "-out", outDir, "-repeat", "64", "-json"}},
-		{"wear-negative", []string{"texgranite", "-out", outDir, "-wear", "-0.1", "-json"}},
-		{"wear-over-one", []string{"texgranite", "-out", outDir, "-wear", "1.5", "-json"}},
+		{"missing-out", []string{"gen", "tex", "granite", "-json"}},
+		{"positional-arg", []string{"gen", "tex", "granite", "-out", outDir, "extra", "-json"}},
+		{"bad-style", []string{"gen", "tex", "granite", "-out", outDir, "-style", "basalt", "-json"}},
+		{"bad-tint", []string{"gen", "tex", "granite", "-out", outDir, "-tint", "magenta", "-json"}},
+		{"size-too-small", []string{"gen", "tex", "granite", "-out", outDir, "-size", "8", "-json"}},
+		{"size-too-large", []string{"gen", "tex", "granite", "-out", outDir, "-size", "4096", "-json"}},
+		{"repeat-too-small", []string{"gen", "tex", "granite", "-out", outDir, "-repeat", "0", "-json"}},
+		{"repeat-too-large", []string{"gen", "tex", "granite", "-out", outDir, "-repeat", "64", "-json"}},
+		{"wear-negative", []string{"gen", "tex", "granite", "-out", outDir, "-wear", "-0.1", "-json"}},
+		{"wear-over-one", []string{"gen", "tex", "granite", "-out", outDir, "-wear", "1.5", "-json"}},
 	}
 
 	for _, tc := range cases {
@@ -308,7 +308,7 @@ func TestTexGraniteCLIValidationErrors(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("%s: invalid JSON error envelope: %v\nraw: %s", tc.name, err, stdout.String())
 			}
-			if doc.OK || doc.Command != "texgranite" || doc.Error == "" {
+			if doc.OK || doc.Command != "gen" || doc.Error == "" {
 				t.Fatalf("%s: unexpected JSON error envelope: %+v", tc.name, doc)
 			}
 		})

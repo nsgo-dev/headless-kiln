@@ -51,7 +51,7 @@ func TestTexMuddyGroundCLIJSONAndAllStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "mud_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texmuddyground",
+				"gen", "tex", "muddyground",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -88,7 +88,7 @@ func TestTexMuddyGroundCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texmuddyground" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Size != 64 || doc.Style != style || doc.Repeat != 2 || doc.Seed != 101 {
@@ -277,7 +277,7 @@ func TestTexMuddyGroundOutputPathModesAndTextOutput(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texmuddyground",
+		"gen", "tex", "muddyground",
 		"-out", outDir,
 		"-style", "marsh",
 		"-size", "32",
@@ -302,7 +302,7 @@ func TestTexMuddyGroundOutputPathModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"texmuddyground",
+		"gen", "tex", "muddyground",
 		"-out", pngPath,
 		"-size", "32",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -325,17 +325,17 @@ func TestTexMuddyGroundValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing out", []string{"texmuddyground"}},
-		{"positional arg", []string{"texmuddyground", "-out", out, "extra"}},
-		{"invalid style", []string{"texmuddyground", "-out", out, "-style", "lava"}},
-		{"size too small", []string{"texmuddyground", "-out", out, "-size", "8"}},
-		{"size too large", []string{"texmuddyground", "-out", out, "-size", "8192"}},
-		{"repeat too small", []string{"texmuddyground", "-out", out, "-repeat", "0"}},
-		{"repeat too large", []string{"texmuddyground", "-out", out, "-repeat", "32"}},
-		{"wear negative", []string{"texmuddyground", "-out", out, "-wear", "-0.1"}},
-		{"wear over one", []string{"texmuddyground", "-out", out, "-wear", "1.5"}},
-		{"invalid tint name", []string{"texmuddyground", "-out", out, "-tint", "neonpink"}},
-		{"invalid tint hex", []string{"texmuddyground", "-out", out, "-tint", "#12345"}},
+		{"missing out", []string{"gen", "tex", "muddyground"}},
+		{"positional arg", []string{"gen", "tex", "muddyground", "-out", out, "extra"}},
+		{"invalid style", []string{"gen", "tex", "muddyground", "-out", out, "-style", "lava"}},
+		{"size too small", []string{"gen", "tex", "muddyground", "-out", out, "-size", "8"}},
+		{"size too large", []string{"gen", "tex", "muddyground", "-out", out, "-size", "8192"}},
+		{"repeat too small", []string{"gen", "tex", "muddyground", "-out", out, "-repeat", "0"}},
+		{"repeat too large", []string{"gen", "tex", "muddyground", "-out", out, "-repeat", "32"}},
+		{"wear negative", []string{"gen", "tex", "muddyground", "-out", out, "-wear", "-0.1"}},
+		{"wear over one", []string{"gen", "tex", "muddyground", "-out", out, "-wear", "1.5"}},
+		{"invalid tint name", []string{"gen", "tex", "muddyground", "-out", out, "-tint", "neonpink"}},
+		{"invalid tint hex", []string{"gen", "tex", "muddyground", "-out", out, "-tint", "#12345"}},
 	}
 
 	for _, tc := range cases {

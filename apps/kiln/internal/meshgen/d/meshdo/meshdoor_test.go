@@ -18,7 +18,7 @@ func TestMeshDoorCLIOperations(t *testing.T) {
 	// JSON run with -open-angle and custom colors.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshdoor",
+		"gen", "mesh", "door",
 		"-style", "panel",
 		"-width", "1.2",
 		"-height", "2.2",
@@ -37,7 +37,7 @@ func TestMeshDoorCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshdoor" || doc.Output != outPanel ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outPanel ||
 		doc.Style != "panel" || doc.OpenAngle != 45 || !doc.IncludeFrame ||
 		doc.Submeshes != 3 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -60,7 +60,7 @@ func TestMeshDoorCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshdoor",
+		"gen", "mesh", "door",
 		"-style", "scifi",
 		"-open-angle", "60",
 		"-frame=false",
@@ -81,14 +81,14 @@ func TestMeshDoorCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshdoor"},
-		{"meshdoor", "extra.glb", "-o", outPath},
-		{"meshdoor", "-style", "revolving", "-o", outPath},
-		{"meshdoor", "-width", "0", "-o", outPath},
-		{"meshdoor", "-height", "-1", "-o", outPath},
-		{"meshdoor", "-depth", "0", "-o", outPath},
-		{"meshdoor", "-open-angle", "135", "-o", outPath},
-		{"meshdoor", "-open-angle", "-135", "-o", outPath},
+		{"gen", "mesh", "door"},
+		{"gen", "mesh", "door", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "door", "-style", "revolving", "-o", outPath},
+		{"gen", "mesh", "door", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "door", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "door", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "door", "-open-angle", "135", "-o", outPath},
+		{"gen", "mesh", "door", "-open-angle", "-135", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -100,7 +100,7 @@ func TestMeshDoorCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshdoor", "-color", "not-a-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "door", "-color", "not-a-color", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

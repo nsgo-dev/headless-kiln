@@ -23,7 +23,7 @@ import (
 func runTexvolume(t *testing.T, args ...string) clitintmask.TexvolumeResult {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
-	if code := cliassetgraph.Run(append([]string{"texvolume", "-json"}, args...), nil, &stdout, &stderr); code != clicore.ExitOK {
+	if code := cliassetgraph.Run(append([]string{"gen", "tex", "volume", "-json"}, args...), nil, &stdout, &stderr); code != clicore.ExitOK {
 		t.Fatalf("exit %d: %s %s", code, stderr.String(), stdout.String())
 	}
 	var doc clitintmask.TexvolumeResult
@@ -253,7 +253,7 @@ func TestTexvolumeUsage(t *testing.T) {
 		{"-weather", "w.exr"},
 	} {
 		var stdout, stderr bytes.Buffer
-		if code := cliassetgraph.Run(append([]string{"texvolume", "-o", t.TempDir()}, args...), nil, &stdout, &stderr); code != clicore.ExitUsage {
+		if code := cliassetgraph.Run(append([]string{"gen", "tex", "volume", "-o", t.TempDir()}, args...), nil, &stdout, &stderr); code != clicore.ExitUsage {
 			t.Fatalf("%v: exit %d, want usage: %s", args, code, stderr.String())
 		}
 	}

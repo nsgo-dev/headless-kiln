@@ -21,7 +21,7 @@ func TestMeshGuardTowerAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshguardtower",
+				"gen", "mesh", "guardtower",
 				"-style", style,
 				"-width", "3.4",
 				"-depth", "3.4",
@@ -39,7 +39,7 @@ func TestMeshGuardTowerAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshguardtower" || doc.Output != outPath || doc.Style != style {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Style != style {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 4 || len(doc.Materials) != doc.Submeshes {
@@ -143,7 +143,7 @@ func TestMeshGuardTowerDimensionsAndSearchlightToggle(t *testing.T) {
 	out := filepath.Join(dir, "frontier.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshguardtower",
+		"gen", "mesh", "guardtower",
 		"-style", "frontier",
 		"-o", out,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -162,7 +162,7 @@ func TestMeshGuardTowerDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshguardtower",
+			"gen", "mesh", "guardtower",
 			"-style", "scifi",
 			"-width", "3.6",
 			"-depth", "3.6",
@@ -193,14 +193,14 @@ func TestMeshGuardTowerCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"meshguardtower"},
-		{"meshguardtower", "extra.glb", "-o", outPath},
-		{"meshguardtower", "-style", "medieval", "-o", outPath},
-		{"meshguardtower", "-width", "0", "-o", outPath},
-		{"meshguardtower", "-width", "15", "-o", outPath},
-		{"meshguardtower", "-depth", "1.0", "-o", outPath},
-		{"meshguardtower", "-height", "2.0", "-o", outPath},
-		{"meshguardtower", "-height", "30.0", "-o", outPath},
+		{"gen", "mesh", "guardtower"},
+		{"gen", "mesh", "guardtower", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "guardtower", "-style", "medieval", "-o", outPath},
+		{"gen", "mesh", "guardtower", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "guardtower", "-width", "15", "-o", outPath},
+		{"gen", "mesh", "guardtower", "-depth", "1.0", "-o", outPath},
+		{"gen", "mesh", "guardtower", "-height", "2.0", "-o", outPath},
+		{"gen", "mesh", "guardtower", "-height", "30.0", "-o", outPath},
 	}
 
 	for _, args := range cases {

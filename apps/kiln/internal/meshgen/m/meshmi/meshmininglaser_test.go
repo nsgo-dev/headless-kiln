@@ -135,7 +135,7 @@ func TestMeshMiningLaserCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshmininglaser",
+		"gen", "mesh", "mininglaser",
 		"-style", "turret",
 		"-width", "4.0",
 		"-depth", "4.5",
@@ -156,7 +156,7 @@ func TestMeshMiningLaserCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshmininglaser" || doc.Output != outTurret ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outTurret ||
 		doc.Style != "turret" || doc.BeamColor != "violet" || !doc.Beam || !doc.HasEmissive ||
 		doc.Submeshes != int(mmlsSlotCount) || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -179,7 +179,7 @@ func TestMeshMiningLaserCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshmininglaser",
+		"gen", "mesh", "mininglaser",
 		"-style", "tripod",
 		"-beam-color", "amber",
 		"-o", outTripod,
@@ -196,18 +196,18 @@ func TestMeshMiningLaserCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshmininglaser"},
-		{"meshmininglaser", "extra.glb", "-o", outPath},
-		{"meshmininglaser", "-style", "unknown", "-o", outPath},
-		{"meshmininglaser", "-beam-color", "green", "-o", outPath},
-		{"meshmininglaser", "-width", "0", "-o", outPath},
-		{"meshmininglaser", "-depth", "-1", "-o", outPath},
-		{"meshmininglaser", "-height", "0", "-o", outPath},
-		{"meshmininglaser", "-elevation", "80", "-o", outPath},
-		{"meshmininglaser", "-elevation", "-40", "-o", outPath},
-		{"meshmininglaser", "-yaw", "200", "-o", outPath},
-		{"meshmininglaser", "-segments", "5", "-o", outPath},
-		{"meshmininglaser", "-segments", "60", "-o", outPath},
+		{"gen", "mesh", "mininglaser"},
+		{"gen", "mesh", "mininglaser", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "mininglaser", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "mininglaser", "-beam-color", "green", "-o", outPath},
+		{"gen", "mesh", "mininglaser", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "mininglaser", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "mininglaser", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "mininglaser", "-elevation", "80", "-o", outPath},
+		{"gen", "mesh", "mininglaser", "-elevation", "-40", "-o", outPath},
+		{"gen", "mesh", "mininglaser", "-yaw", "200", "-o", outPath},
+		{"gen", "mesh", "mininglaser", "-segments", "5", "-o", outPath},
+		{"gen", "mesh", "mininglaser", "-segments", "60", "-o", outPath},
 	}
 
 	for _, args := range cases {

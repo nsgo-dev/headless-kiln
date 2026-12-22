@@ -21,7 +21,7 @@ func TestMeshGasMaskAllPresetsAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, "gasmask-"+preset+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshgasmask",
+				"gen", "mesh", "gasmask",
 				"-preset", preset,
 				"-seed", "42",
 				"-json",
@@ -35,7 +35,7 @@ func TestMeshGasMaskAllPresetsAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\nstdout=%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshgasmask" || doc.Output != outPath || doc.Preset != preset {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Preset != preset {
 				t.Fatalf("unexpected report header: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 5 || len(doc.Materials) < 5 {
@@ -161,7 +161,7 @@ func TestMeshGasMaskFlagsAndTints(t *testing.T) {
 		outPath := filepath.Join(dir, "tint-"+tint+".glb")
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshgasmask",
+			"gen", "mesh", "gasmask",
 			"-preset", "scifi",
 			"-tint", tint,
 			"-filters", "1",
@@ -183,7 +183,7 @@ func TestMeshGasMaskFlagsAndTints(t *testing.T) {
 	outVintage := filepath.Join(dir, "vintage-override.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshgasmask",
+		"gen", "mesh", "gasmask",
 		"-preset", "vintage",
 		"-filters", "2",
 		"-hose=false",
@@ -248,15 +248,15 @@ func TestMeshGasMaskUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"meshgasmask"}},
-		{"extra_positional", []string{"meshgasmask", "-out", out, "extra"}},
-		{"bad_preset", []string{"meshgasmask", "-preset", "medieval", "-out", out}},
-		{"scale_zero", []string{"meshgasmask", "-scale", "0", "-out", out}},
-		{"scale_negative", []string{"meshgasmask", "-scale", "-1.5", "-out", out}},
-		{"scale_too_large", []string{"meshgasmask", "-scale", "101", "-out", out}},
-		{"filters_zero", []string{"meshgasmask", "-filters", "0", "-out", out}},
-		{"filters_three", []string{"meshgasmask", "-filters", "3", "-out", out}},
-		{"bad_tint", []string{"meshgasmask", "-tint", "purple", "-out", out}},
+		{"missing_out", []string{"gen", "mesh", "gasmask"}},
+		{"extra_positional", []string{"gen", "mesh", "gasmask", "-out", out, "extra"}},
+		{"bad_preset", []string{"gen", "mesh", "gasmask", "-preset", "medieval", "-out", out}},
+		{"scale_zero", []string{"gen", "mesh", "gasmask", "-scale", "0", "-out", out}},
+		{"scale_negative", []string{"gen", "mesh", "gasmask", "-scale", "-1.5", "-out", out}},
+		{"scale_too_large", []string{"gen", "mesh", "gasmask", "-scale", "101", "-out", out}},
+		{"filters_zero", []string{"gen", "mesh", "gasmask", "-filters", "0", "-out", out}},
+		{"filters_three", []string{"gen", "mesh", "gasmask", "-filters", "3", "-out", out}},
+		{"bad_tint", []string{"gen", "mesh", "gasmask", "-tint", "purple", "-out", out}},
 	}
 
 	for _, tc := range cases {

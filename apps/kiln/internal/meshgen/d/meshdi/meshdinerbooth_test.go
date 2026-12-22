@@ -73,7 +73,7 @@ func TestMeshDinerBoothAllPresets(t *testing.T) {
 			// Run through the CLI with -json and verify GLB loads cleanly.
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshdinerbooth",
+				"gen", "mesh", "dinerbooth",
 				"-preset", preset,
 				"-seed", "7",
 				"-json",
@@ -86,7 +86,7 @@ func TestMeshDinerBoothAllPresets(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshdinerbooth" || doc.Output != outPath || doc.Preset != preset {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Preset != preset {
 				t.Fatalf("unexpected doc: %+v", doc)
 			}
 
@@ -122,7 +122,7 @@ func TestMeshDinerBoothFlagsAndDeterminism(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshdinerbooth",
+			"gen", "mesh", "dinerbooth",
 			"-preset", "retro",
 			"-color", "teal",
 			"-seed", tc.seed,
@@ -209,13 +209,13 @@ func TestMeshDinerBoothCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshdinerbooth"},
-		{"meshdinerbooth", "extra.glb", "-out", outPath},
-		{"meshdinerbooth", "-preset", "unknown", "-out", outPath},
-		{"meshdinerbooth", "-scale", "0", "-out", outPath},
-		{"meshdinerbooth", "-scale", "-1", "-out", outPath},
-		{"meshdinerbooth", "-scale", "100", "-out", outPath},
-		{"meshdinerbooth", "-color", "neonpink", "-out", outPath},
+		{"gen", "mesh", "dinerbooth"},
+		{"gen", "mesh", "dinerbooth", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "dinerbooth", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "dinerbooth", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "dinerbooth", "-scale", "-1", "-out", outPath},
+		{"gen", "mesh", "dinerbooth", "-scale", "100", "-out", outPath},
+		{"gen", "mesh", "dinerbooth", "-color", "neonpink", "-out", outPath},
 	}
 
 	for _, args := range cases {

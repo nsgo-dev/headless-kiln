@@ -32,7 +32,7 @@ func TestMeshHelipadPropStylesAndValidity(t *testing.T) {
 			out := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshhelipadprop",
+				"gen", "mesh", "helipadprop",
 				"-style", tc.style,
 				"-shape", tc.shape,
 				"-material", tc.material,
@@ -51,7 +51,7 @@ func TestMeshHelipadPropStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshhelipadprop" || doc.Output != out || doc.Style != tc.style || doc.Shape != tc.shape {
+			if !doc.OK || doc.Command != "gen" || doc.Output != out || doc.Style != tc.style || doc.Shape != tc.shape {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if !doc.Lit || !doc.HasEmissive {
@@ -143,7 +143,7 @@ func TestMeshHelipadPropDeterminismAndVariations(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshhelipadprop",
+			"gen", "mesh", "helipadprop",
 			"-style", "military",
 			"-shape", "octagon",
 			"-diameter", "18",
@@ -232,14 +232,14 @@ func TestMeshHelipadPropValidationErrors(t *testing.T) {
 	out := filepath.Join(dir, "bad.glb")
 
 	badCases := [][]string{
-		{"meshhelipadprop"},
-		{"meshhelipadprop", "-out", out, "extra-arg"},
-		{"meshhelipadprop", "-out", out, "-style", "unknown"},
-		{"meshhelipadprop", "-out", out, "-shape", "hex"},
-		{"meshhelipadprop", "-out", out, "-material", "wood"},
-		{"meshhelipadprop", "-out", out, "-diameter", "2.0"},
-		{"meshhelipadprop", "-out", out, "-width", "50.0"},
-		{"meshhelipadprop", "-out", out, "-height", "0.05"},
+		{"gen", "mesh", "helipadprop"},
+		{"gen", "mesh", "helipadprop", "-out", out, "extra-arg"},
+		{"gen", "mesh", "helipadprop", "-out", out, "-style", "unknown"},
+		{"gen", "mesh", "helipadprop", "-out", out, "-shape", "hex"},
+		{"gen", "mesh", "helipadprop", "-out", out, "-material", "wood"},
+		{"gen", "mesh", "helipadprop", "-out", out, "-diameter", "2.0"},
+		{"gen", "mesh", "helipadprop", "-out", out, "-width", "50.0"},
+		{"gen", "mesh", "helipadprop", "-out", out, "-height", "0.05"},
 	}
 
 	for _, args := range badCases {

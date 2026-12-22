@@ -29,7 +29,7 @@ func TestMeshBuoyMarkerStylesAndValidity(t *testing.T) {
 			out := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshbuoymarker",
+				"gen", "mesh", "buoymarker",
 				"-style", tc.name,
 				"-lit=true",
 				"-seed", "7",
@@ -44,7 +44,7 @@ func TestMeshBuoyMarkerStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshbuoymarker" || doc.Output != out || doc.Style != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != out || doc.Style != tc.name {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.Material != tc.defaultMat {
@@ -131,7 +131,7 @@ func TestMeshBuoyMarkerDeterminismAndVariations(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshbuoymarker",
+			"gen", "mesh", "buoymarker",
 			"-style", "channel",
 			"-diameter", "2.8",
 			"-height", "6.0",
@@ -245,14 +245,14 @@ func TestMeshBuoyMarkerUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"meshbuoymarker"}},
-		{"positional_arg", []string{"meshbuoymarker", "-out", out, "extra"}},
-		{"bad_style", []string{"meshbuoymarker", "-style", "unknown", "-out", out}},
-		{"bad_material", []string{"meshbuoymarker", "-material", "neon-pink", "-out", out}},
-		{"diameter_too_small", []string{"meshbuoymarker", "-diameter", "0.2", "-out", out}},
-		{"diameter_too_large", []string{"meshbuoymarker", "-diameter", "20", "-out", out}},
-		{"height_too_small", []string{"meshbuoymarker", "-height", "0.5", "-out", out}},
-		{"height_too_large", []string{"meshbuoymarker", "-height", "50", "-out", out}},
+		{"missing_out", []string{"gen", "mesh", "buoymarker"}},
+		{"positional_arg", []string{"gen", "mesh", "buoymarker", "-out", out, "extra"}},
+		{"bad_style", []string{"gen", "mesh", "buoymarker", "-style", "unknown", "-out", out}},
+		{"bad_material", []string{"gen", "mesh", "buoymarker", "-material", "neon-pink", "-out", out}},
+		{"diameter_too_small", []string{"gen", "mesh", "buoymarker", "-diameter", "0.2", "-out", out}},
+		{"diameter_too_large", []string{"gen", "mesh", "buoymarker", "-diameter", "20", "-out", out}},
+		{"height_too_small", []string{"gen", "mesh", "buoymarker", "-height", "0.5", "-out", out}},
+		{"height_too_large", []string{"gen", "mesh", "buoymarker", "-height", "50", "-out", out}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -265,7 +265,7 @@ func TestMeshBuoyMarkerUsageErrors(t *testing.T) {
 
 	// Verify -h is reserved for help and exits OK.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshbuoymarker", "-h"}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "buoymarker", "-h"}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("help -h expected ExitOK, got %d (stderr=%s)", code, stderr.String())
 	}
 }

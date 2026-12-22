@@ -211,7 +211,7 @@ func TestMeshThroneCLIOperations(t *testing.T) {
 	// JSON run for royal throne with canopy and braziers.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshthrone",
+		"gen", "mesh", "throne",
 		"-preset", "royal",
 		"-scale", "1.2",
 		"-dais=true",
@@ -229,7 +229,7 @@ func TestMeshThroneCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshthrone" || doc.Output != outRoyal ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outRoyal ||
 		doc.Preset != "royal" || doc.Color != "royal" || !doc.Dais || !doc.Canopy || !doc.Braziers ||
 		doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -240,7 +240,7 @@ func TestMeshThroneCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshthrone",
+		"gen", "mesh", "throne",
 		"-preset", "baroque",
 		"-out", outBaroque,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -256,12 +256,12 @@ func TestMeshThroneCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshthrone"},
-		{"meshthrone", "extra.glb", "-out", outPath},
-		{"meshthrone", "-preset", "unknown", "-out", outPath},
-		{"meshthrone", "-color", "magenta", "-out", outPath},
-		{"meshthrone", "-scale", "0", "-out", outPath},
-		{"meshthrone", "-scale", "-1.5", "-out", outPath},
+		{"gen", "mesh", "throne"},
+		{"gen", "mesh", "throne", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "throne", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "throne", "-color", "magenta", "-out", outPath},
+		{"gen", "mesh", "throne", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "throne", "-scale", "-1.5", "-out", outPath},
 	}
 
 	for _, args := range cases {

@@ -23,7 +23,7 @@ func TestMeshGraveCLIAllStylesAndJSON(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshgrave",
+				"gen", "mesh", "grave",
 				"-style", style,
 				"-height", "1.4",
 				"-width", "0.7",
@@ -44,7 +44,7 @@ func TestMeshGraveCLIAllStylesAndJSON(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshgrave" || doc.Style != style ||
+			if !doc.OK || doc.Command != "gen" || doc.Style != style ||
 				doc.Output != outPath || doc.Submeshes != 2 || doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Bytes <= 0 {
 				t.Fatalf("unexpected json report: %+v", doc)
 			}
@@ -71,7 +71,7 @@ func TestMeshGraveCLITextOutput(t *testing.T) {
 	dir := t.TempDir()
 	outPath := filepath.Join(dir, "headstone.glb")
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshgrave", "-o", outPath}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "grave", "-o", outPath}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("meshgrave exit %d: stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "style=headstone") || !strings.Contains(stdout.String(), "1 submeshes") {
@@ -87,14 +87,14 @@ func TestMeshGraveCLIValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -o", []string{"meshgrave"}},
-		{"extra positional", []string{"meshgrave", "extra.glb", "-o", outPath}},
-		{"unknown style", []string{"meshgrave", "-style", "statue", "-o", outPath}},
-		{"tilt out of range", []string{"meshgrave", "-tilt", "40", "-o", outPath}},
-		{"wear out of range", []string{"meshgrave", "-wear", "1.5", "-o", outPath}},
-		{"invalid stone color", []string{"meshgrave", "-stone-color", "nope", "-o", outPath}},
-		{"invalid mound color", []string{"meshgrave", "-mound-color", "#zzzzzz", "-o", outPath}},
-		{"non-positive height", []string{"meshgrave", "-height", "-1", "-o", outPath}},
+		{"missing -o", []string{"gen", "mesh", "grave"}},
+		{"extra positional", []string{"gen", "mesh", "grave", "extra.glb", "-o", outPath}},
+		{"unknown style", []string{"gen", "mesh", "grave", "-style", "statue", "-o", outPath}},
+		{"tilt out of range", []string{"gen", "mesh", "grave", "-tilt", "40", "-o", outPath}},
+		{"wear out of range", []string{"gen", "mesh", "grave", "-wear", "1.5", "-o", outPath}},
+		{"invalid stone color", []string{"gen", "mesh", "grave", "-stone-color", "nope", "-o", outPath}},
+		{"invalid mound color", []string{"gen", "mesh", "grave", "-mound-color", "#zzzzzz", "-o", outPath}},
+		{"non-positive height", []string{"gen", "mesh", "grave", "-height", "-1", "-o", outPath}},
 	}
 
 	for _, tc := range cases {
@@ -108,14 +108,14 @@ func TestMeshGraveCLIValidationErrors(t *testing.T) {
 
 	// Verify -json failure envelope on usage error.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshgrave", "-style", "bad", "-json", "-o", outPath}, nil, &stdout, &stderr); code != ExitUsage {
+	if code := Run([]string{"gen", "mesh", "grave", "-style", "bad", "-json", "-o", outPath}, nil, &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("expected ExitUsage, got %d", code)
 	}
 	var failDoc clikit.Result
 	if err := json.Unmarshal(stdout.Bytes(), &failDoc); err != nil {
 		t.Fatalf("unmarshal failure json: %v\n%s", err, stdout.String())
 	}
-	if failDoc.OK || failDoc.Command != "meshgrave" || failDoc.Error == "" {
+	if failDoc.OK || failDoc.Command != "gen" || failDoc.Error == "" {
 		t.Fatalf("unexpected failure envelope: %+v", failDoc)
 	}
 }

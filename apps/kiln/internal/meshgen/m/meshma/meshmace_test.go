@@ -192,7 +192,7 @@ func TestMeshMaceCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshmace",
+		"gen", "mesh", "mace",
 		"-preset", "flanged",
 		"-finish", "gold",
 		"-flanges", "8",
@@ -210,7 +210,7 @@ func TestMeshMaceCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshmace" || doc.Output != outJSON ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outJSON ||
 		doc.Preset != "flanged" || doc.Finish != "gold" || doc.Flanges != 8 ||
 		!doc.Spikes || !doc.Stand || doc.Submeshes != 6 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -233,7 +233,7 @@ func TestMeshMaceCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshmace",
+		"gen", "mesh", "mace",
 		"-preset", "scepter",
 		"-finish", "bronze",
 		"-out", outPlain,
@@ -250,14 +250,14 @@ func TestMeshMaceCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshmace"},
-		{"meshmace", "extra.glb", "-out", outPath},
-		{"meshmace", "-preset", "unknown", "-out", outPath},
-		{"meshmace", "-finish", "plastic", "-out", outPath},
-		{"meshmace", "-scale", "0", "-out", outPath},
-		{"meshmace", "-scale", "-1", "-out", outPath},
-		{"meshmace", "-flanges", "3", "-out", outPath},
-		{"meshmace", "-flanges", "11", "-out", outPath},
+		{"gen", "mesh", "mace"},
+		{"gen", "mesh", "mace", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "mace", "-preset", "unknown", "-out", outPath},
+		{"gen", "mesh", "mace", "-finish", "plastic", "-out", outPath},
+		{"gen", "mesh", "mace", "-scale", "0", "-out", outPath},
+		{"gen", "mesh", "mace", "-scale", "-1", "-out", outPath},
+		{"gen", "mesh", "mace", "-flanges", "3", "-out", outPath},
+		{"gen", "mesh", "mace", "-flanges", "11", "-out", outPath},
 	}
 
 	for _, args := range cases {

@@ -18,7 +18,7 @@ func TestMeshCryopodCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshcryopod",
+		"gen", "mesh", "cryopod",
 		"-preset", "stasis",
 		"-radius", "0.60",
 		"-height", "2.40",
@@ -40,7 +40,7 @@ func TestMeshCryopodCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshcryopod" || doc.Output != outStasis ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outStasis ||
 		doc.Preset != "stasis" || doc.Segments != 24 || doc.PipeCount != 4 ||
 		doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -66,7 +66,7 @@ func TestMeshCryopodCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshcryopod",
+		"gen", "mesh", "cryopod",
 		"-preset", "hypersleep",
 		"-length", "2.30",
 		"-lid-open", "0.60",
@@ -87,18 +87,18 @@ func TestMeshCryopodCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshcryopod"},
-		{"meshcryopod", "extra.glb", "-o", outPath},
-		{"meshcryopod", "-preset", "unknown", "-o", outPath},
-		{"meshcryopod", "-radius", "0", "-o", outPath},
-		{"meshcryopod", "-height", "-1", "-o", outPath},
-		{"meshcryopod", "-length", "0", "-o", outPath},
-		{"meshcryopod", "-lid-open", "1.5", "-o", outPath},
-		{"meshcryopod", "-lid-open", "-0.1", "-o", outPath},
-		{"meshcryopod", "-pipe-count", "-1", "-o", outPath},
-		{"meshcryopod", "-pipe-count", "13", "-o", outPath},
-		{"meshcryopod", "-segments", "7", "-o", outPath},
-		{"meshcryopod", "-segments", "65", "-o", outPath},
+		{"gen", "mesh", "cryopod"},
+		{"gen", "mesh", "cryopod", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "cryopod", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "cryopod", "-radius", "0", "-o", outPath},
+		{"gen", "mesh", "cryopod", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "cryopod", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "cryopod", "-lid-open", "1.5", "-o", outPath},
+		{"gen", "mesh", "cryopod", "-lid-open", "-0.1", "-o", outPath},
+		{"gen", "mesh", "cryopod", "-pipe-count", "-1", "-o", outPath},
+		{"gen", "mesh", "cryopod", "-pipe-count", "13", "-o", outPath},
+		{"gen", "mesh", "cryopod", "-segments", "7", "-o", outPath},
+		{"gen", "mesh", "cryopod", "-segments", "65", "-o", outPath},
 	}
 
 	for _, args := range cases {
@@ -110,7 +110,7 @@ func TestMeshCryopodCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"meshcryopod", "-chassis-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "cryopod", "-chassis-color", "invalid", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad chassis-color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

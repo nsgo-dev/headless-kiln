@@ -21,7 +21,7 @@ func TestTexMossRockAllStylesAndMaps(t *testing.T) {
 			outDir := filepath.Join(t.TempDir(), style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texmossrock",
+				"gen", "tex", "mossrock",
 				"-out", outDir,
 				"-style", style,
 				"-size", "64",
@@ -38,7 +38,7 @@ func TestTexMossRockAllStylesAndMaps(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texmossrock" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Style != style || doc.Size != 64 || doc.Repeat != 3 || doc.Wear != 0.55 || doc.Seed != 101 {
@@ -124,7 +124,7 @@ func TestTexMossRockTextOutput(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "text_out")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texmossrock",
+		"gen", "tex", "mossrock",
 		"-out", outDir,
 		"-style", "lichen",
 		"-size", "48",
@@ -145,7 +145,7 @@ func TestTexMossRockDeterministicAndSeamless(t *testing.T) {
 	runOnce := func(outDir, seed string) map[string][]byte {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"texmossrock",
+			"gen", "tex", "mossrock",
 			"-out", outDir,
 			"-style", "forest",
 			"-size", "48",
@@ -236,14 +236,14 @@ func TestTexMossRockWearAndTintVariations(t *testing.T) {
 
 	var stdoutBase, stderrBase bytes.Buffer
 	if code := Run([]string{
-		"texmossrock", "-out", baseDir, "-style", "forest", "-size", "64", "-wear", "0.2", "-seed", "11", "-json",
+		"gen", "tex", "mossrock", "-out", baseDir, "-style", "forest", "-size", "64", "-wear", "0.2", "-seed", "11", "-json",
 	}, nil, &stdoutBase, &stderrBase); code != ExitOK {
 		t.Fatalf("base run failed: %d stderr=%s", code, stderrBase.String())
 	}
 
 	var stdoutTint, stderrTint bytes.Buffer
 	if code := Run([]string{
-		"texmossrock", "-out", tintDir, "-style", "forest", "-size", "64", "-wear", "0.2", "-tint", "#b84a32", "-seed", "11", "-json",
+		"gen", "tex", "mossrock", "-out", tintDir, "-style", "forest", "-size", "64", "-wear", "0.2", "-tint", "#b84a32", "-seed", "11", "-json",
 	}, nil, &stdoutTint, &stderrTint); code != ExitOK {
 		t.Fatalf("tint run failed: %d stderr=%s", code, stderrTint.String())
 	}
@@ -271,17 +271,17 @@ func TestTexMossRockCLIValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing-out", []string{"texmossrock", "-json"}},
-		{"positional-arg", []string{"texmossrock", "-out", outDir, "extra", "-json"}},
-		{"bad-style", []string{"texmossrock", "-out", outDir, "-style", "marble", "-json"}},
-		{"size-too-small", []string{"texmossrock", "-out", outDir, "-size", "8", "-json"}},
-		{"size-too-large", []string{"texmossrock", "-out", outDir, "-size", "8192", "-json"}},
-		{"repeat-too-small", []string{"texmossrock", "-out", outDir, "-repeat", "0", "-json"}},
-		{"repeat-too-large", []string{"texmossrock", "-out", outDir, "-repeat", "32", "-json"}},
-		{"wear-negative", []string{"texmossrock", "-out", outDir, "-wear", "-0.1", "-json"}},
-		{"wear-over-one", []string{"texmossrock", "-out", outDir, "-wear", "1.5", "-json"}},
-		{"bad-tint-short", []string{"texmossrock", "-out", outDir, "-tint", "#12345", "-json"}},
-		{"bad-tint-chars", []string{"texmossrock", "-out", outDir, "-tint", "#ZZZZZZ", "-json"}},
+		{"missing-out", []string{"gen", "tex", "mossrock", "-json"}},
+		{"positional-arg", []string{"gen", "tex", "mossrock", "-out", outDir, "extra", "-json"}},
+		{"bad-style", []string{"gen", "tex", "mossrock", "-out", outDir, "-style", "marble", "-json"}},
+		{"size-too-small", []string{"gen", "tex", "mossrock", "-out", outDir, "-size", "8", "-json"}},
+		{"size-too-large", []string{"gen", "tex", "mossrock", "-out", outDir, "-size", "8192", "-json"}},
+		{"repeat-too-small", []string{"gen", "tex", "mossrock", "-out", outDir, "-repeat", "0", "-json"}},
+		{"repeat-too-large", []string{"gen", "tex", "mossrock", "-out", outDir, "-repeat", "32", "-json"}},
+		{"wear-negative", []string{"gen", "tex", "mossrock", "-out", outDir, "-wear", "-0.1", "-json"}},
+		{"wear-over-one", []string{"gen", "tex", "mossrock", "-out", outDir, "-wear", "1.5", "-json"}},
+		{"bad-tint-short", []string{"gen", "tex", "mossrock", "-out", outDir, "-tint", "#12345", "-json"}},
+		{"bad-tint-chars", []string{"gen", "tex", "mossrock", "-out", outDir, "-tint", "#ZZZZZZ", "-json"}},
 	}
 
 	for _, tc := range cases {

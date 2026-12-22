@@ -21,7 +21,7 @@ func TestTexChainlinkCLIJSONAndAllStyles(t *testing.T) {
 			prefix := filepath.Join(dir, "cl_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"texchainlink",
+				"gen", "tex", "chainlink",
 				"-out", prefix,
 				"-style", style,
 				"-size", "64",
@@ -40,7 +40,7 @@ func TestTexChainlinkCLIJSONAndAllStyles(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "texchainlink" {
+			if !doc.OK || doc.Command != "gen" {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Size != 64 || doc.Style != style || doc.Repeat != 4 || doc.Tint != "galvanized" || doc.Seed != 101 {
@@ -130,7 +130,7 @@ func TestTexChainlinkDirectoryOutputAndTextMode(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "fence_maps")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"texchainlink",
+		"gen", "tex", "chainlink",
 		"-out", outDir + string(os.PathSeparator),
 		"-style", "welded",
 		"-size", "32",
@@ -238,16 +238,16 @@ func TestTexChainlinkValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing out", []string{"texchainlink"}},
-		{"positional arg", []string{"texchainlink", "-out", prefix, "extra"}},
-		{"bad style", []string{"texchainlink", "-out", prefix, "-style", "barbed"}},
-		{"bad tint", []string{"texchainlink", "-out", prefix, "-tint", "magenta"}},
-		{"size too small", []string{"texchainlink", "-out", prefix, "-size", "8"}},
-		{"size too large", []string{"texchainlink", "-out", prefix, "-size", "8192"}},
-		{"repeat too small", []string{"texchainlink", "-out", prefix, "-repeat", "1"}},
-		{"repeat too large", []string{"texchainlink", "-out", prefix, "-repeat", "64"}},
-		{"wear negative", []string{"texchainlink", "-out", prefix, "-wear", "-0.1"}},
-		{"wear over one", []string{"texchainlink", "-out", prefix, "-wear", "1.5"}},
+		{"missing out", []string{"gen", "tex", "chainlink"}},
+		{"positional arg", []string{"gen", "tex", "chainlink", "-out", prefix, "extra"}},
+		{"bad style", []string{"gen", "tex", "chainlink", "-out", prefix, "-style", "barbed"}},
+		{"bad tint", []string{"gen", "tex", "chainlink", "-out", prefix, "-tint", "magenta"}},
+		{"size too small", []string{"gen", "tex", "chainlink", "-out", prefix, "-size", "8"}},
+		{"size too large", []string{"gen", "tex", "chainlink", "-out", prefix, "-size", "8192"}},
+		{"repeat too small", []string{"gen", "tex", "chainlink", "-out", prefix, "-repeat", "1"}},
+		{"repeat too large", []string{"gen", "tex", "chainlink", "-out", prefix, "-repeat", "64"}},
+		{"wear negative", []string{"gen", "tex", "chainlink", "-out", prefix, "-wear", "-0.1"}},
+		{"wear over one", []string{"gen", "tex", "chainlink", "-out", prefix, "-wear", "1.5"}},
 	}
 
 	for _, tc := range cases {

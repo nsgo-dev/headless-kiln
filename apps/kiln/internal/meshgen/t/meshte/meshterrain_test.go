@@ -17,7 +17,7 @@ func TestMeshTerrainCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshterrain",
+		"gen", "mesh", "terrain",
 		"-preset", "mountains",
 		"-width", "30",
 		"-depth", "25",
@@ -39,7 +39,7 @@ func TestMeshTerrainCLIOperations(t *testing.T) {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
 	wantTris := 20*20*2 + 4*20*2
-	if !doc.OK || doc.Command != "meshterrain" || doc.Output != outMountains ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outMountains ||
 		doc.Preset != "mountains" || doc.Segs != 20 || doc.Seed != 42 ||
 		doc.Triangles != wantTris || !doc.BiomeColors || doc.MaxY <= doc.MinY {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -62,7 +62,7 @@ func TestMeshTerrainCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshterrain",
+		"gen", "mesh", "terrain",
 		"-preset", "dunes",
 		"-segs", "16",
 		"-biome-colors=false",
@@ -91,19 +91,19 @@ func TestMeshTerrainCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshterrain"},
-		{"meshterrain", "extra.glb", "-o", outPath},
-		{"meshterrain", "-preset", "bogus", "-o", outPath},
-		{"meshterrain", "-width", "0", "-o", outPath},
-		{"meshterrain", "-depth", "-1", "-o", outPath},
-		{"meshterrain", "-height", "0", "-o", outPath},
-		{"meshterrain", "-segs", "3", "-o", outPath},
-		{"meshterrain", "-segs", "257", "-o", outPath},
-		{"meshterrain", "-freq", "0", "-o", outPath},
-		{"meshterrain", "-octaves", "0", "-o", outPath},
-		{"meshterrain", "-octaves", "9", "-o", outPath},
-		{"meshterrain", "-skirt", "-0.5", "-o", outPath},
-		{"meshterrain", "-uv-tile", "0", "-o", outPath},
+		{"gen", "mesh", "terrain"},
+		{"gen", "mesh", "terrain", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "terrain", "-preset", "bogus", "-o", outPath},
+		{"gen", "mesh", "terrain", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "terrain", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "terrain", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "terrain", "-segs", "3", "-o", outPath},
+		{"gen", "mesh", "terrain", "-segs", "257", "-o", outPath},
+		{"gen", "mesh", "terrain", "-freq", "0", "-o", outPath},
+		{"gen", "mesh", "terrain", "-octaves", "0", "-o", outPath},
+		{"gen", "mesh", "terrain", "-octaves", "9", "-o", outPath},
+		{"gen", "mesh", "terrain", "-skirt", "-0.5", "-o", outPath},
+		{"gen", "mesh", "terrain", "-uv-tile", "0", "-o", outPath},
 	}
 
 	for _, args := range cases {

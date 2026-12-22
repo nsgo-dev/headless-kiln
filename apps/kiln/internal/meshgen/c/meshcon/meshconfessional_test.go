@@ -30,7 +30,7 @@ func TestMeshConfessionalStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"meshconfessional",
+				"gen", "mesh", "confessional",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -43,7 +43,7 @@ func TestMeshConfessionalStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshconfessional" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.name || !doc.Lit || math.Abs(doc.Open-mcnfsDefaultOpen) > 1e-6 ||
 				doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < tc.minMaterials {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
@@ -128,7 +128,7 @@ func TestMeshConfessionalFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshconfessional",
+			"gen", "mesh", "confessional",
 			"-style", "baroque",
 			"-open", "0.4",
 			"-lit=true",
@@ -221,14 +221,14 @@ func TestMeshConfessionalUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshconfessional"},
-		{"meshconfessional", "extra.glb", "-o", outPath},
-		{"meshconfessional", "-style", "unknown", "-o", outPath},
-		{"meshconfessional", "-width", "-0.5", "-o", outPath},
-		{"meshconfessional", "-depth", "-1", "-o", outPath},
-		{"meshconfessional", "-height", "-2", "-o", outPath},
-		{"meshconfessional", "-open", "-0.1", "-o", outPath},
-		{"meshconfessional", "-open", "1.1", "-o", outPath},
+		{"gen", "mesh", "confessional"},
+		{"gen", "mesh", "confessional", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "confessional", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "confessional", "-width", "-0.5", "-o", outPath},
+		{"gen", "mesh", "confessional", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "confessional", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "confessional", "-open", "-0.1", "-o", outPath},
+		{"gen", "mesh", "confessional", "-open", "1.1", "-o", outPath},
 	}
 
 	for _, args := range cases {

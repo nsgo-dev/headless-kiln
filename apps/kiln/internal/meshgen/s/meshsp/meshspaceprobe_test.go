@@ -31,7 +31,7 @@ func TestMeshSpaceProbeAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshspaceprobe",
+				"gen", "mesh", "spaceprobe",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
@@ -45,7 +45,7 @@ func TestMeshSpaceProbeAllStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshspaceprobe" || doc.Output != outPath || doc.Style != tc.name {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Style != tc.name {
 				t.Fatalf("unexpected header: %+v", doc)
 			}
 			if doc.Material != mspcbDefaultMaterial {
@@ -137,7 +137,7 @@ func TestMeshSpaceProbeMaterialsFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshspaceprobe",
+			"gen", "mesh", "spaceprobe",
 			"-style", "orbiter",
 			"-material", "scientific",
 			"-span", "11.2",
@@ -218,13 +218,13 @@ func TestMeshSpaceProbeCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshspaceprobe"},
-		{"meshspaceprobe", "extra.glb", "-out", outPath},
-		{"meshspaceprobe", "-style", "unknown", "-out", outPath},
-		{"meshspaceprobe", "-material", "unknown", "-out", outPath},
-		{"meshspaceprobe", "-span", "-1", "-out", outPath},
-		{"meshspaceprobe", "-diameter", "-2", "-out", outPath},
-		{"meshspaceprobe", "-height", "-3", "-out", outPath},
+		{"gen", "mesh", "spaceprobe"},
+		{"gen", "mesh", "spaceprobe", "extra.glb", "-out", outPath},
+		{"gen", "mesh", "spaceprobe", "-style", "unknown", "-out", outPath},
+		{"gen", "mesh", "spaceprobe", "-material", "unknown", "-out", outPath},
+		{"gen", "mesh", "spaceprobe", "-span", "-1", "-out", outPath},
+		{"gen", "mesh", "spaceprobe", "-diameter", "-2", "-out", outPath},
+		{"gen", "mesh", "spaceprobe", "-height", "-3", "-out", outPath},
 	}
 
 	for _, args := range cases {

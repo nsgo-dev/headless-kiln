@@ -18,7 +18,7 @@ func TestMeshBarnCLIJSONAndGLB(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"meshbarn",
+		"gen", "mesh", "barn",
 		"-o", outPath,
 		"-style", "gambrel",
 		"-width", "9",
@@ -54,7 +54,7 @@ func TestMeshBarnCLIJSONAndGLB(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\nraw: %s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshbarn" || doc.Style != "gambrel" {
+	if !doc.OK || doc.Command != "gen" || doc.Style != "gambrel" {
 		t.Fatalf("unexpected header: %+v", doc)
 	}
 	if !doc.Silo || doc.Seed != 23 || doc.Width != 9 || doc.Depth != 13 || doc.Height != 9 {
@@ -87,7 +87,7 @@ func TestMeshBarnCLIAllStylesTextOutput(t *testing.T) {
 		t.Run(style, func(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
-			code := Run([]string{"meshbarn", "-o", outPath, "-style", style}, nil, &stdout, &stderr)
+			code := Run([]string{"gen", "mesh", "barn", "-o", outPath, "-style", style}, nil, &stdout, &stderr)
 			if code != ExitOK {
 				t.Fatalf("style %s exit %d, stderr=%s", style, code, stderr.String())
 			}
@@ -110,12 +110,12 @@ func TestMeshBarnCLIUsageErrors(t *testing.T) {
 		args     []string
 		wantExit int
 	}{
-		{"missing-o", []string{"meshbarn"}, ExitUsage},
-		{"extra-pos-arg", []string{"meshbarn", "-o", outPath, "extra"}, ExitUsage},
-		{"neg-width", []string{"meshbarn", "-o", outPath, "-width", "-1"}, ExitUsage},
-		{"neg-depth", []string{"meshbarn", "-o", outPath, "-depth", "-1"}, ExitUsage},
-		{"neg-height", []string{"meshbarn", "-o", outPath, "-height", "-1"}, ExitUsage},
-		{"bad-style", []string{"meshbarn", "-o", outPath, "-style", "unknown"}, ExitFailed},
+		{"missing-o", []string{"gen", "mesh", "barn"}, ExitUsage},
+		{"extra-pos-arg", []string{"gen", "mesh", "barn", "-o", outPath, "extra"}, ExitUsage},
+		{"neg-width", []string{"gen", "mesh", "barn", "-o", outPath, "-width", "-1"}, ExitUsage},
+		{"neg-depth", []string{"gen", "mesh", "barn", "-o", outPath, "-depth", "-1"}, ExitUsage},
+		{"neg-height", []string{"gen", "mesh", "barn", "-o", outPath, "-height", "-1"}, ExitUsage},
+		{"bad-style", []string{"gen", "mesh", "barn", "-o", outPath, "-style", "unknown"}, ExitFailed},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

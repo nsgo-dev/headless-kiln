@@ -18,7 +18,7 @@ func TestMeshScaffoldingCLIEndToEnd(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshscaffolding",
+		"gen", "mesh", "scaffolding",
 		"-style", "steel",
 		"-bays", "3",
 		"-floors", "2",
@@ -40,7 +40,7 @@ func TestMeshScaffoldingCLIEndToEnd(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshscaffolding" || doc.Output != outPath ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 		doc.Style != "steel" || doc.Bays != 3 || doc.Floors != 2 ||
 		!doc.Ladder || !doc.Rails || doc.Seed != 7 ||
 		doc.Vertices == 0 || doc.Triangles == 0 ||
@@ -65,7 +65,7 @@ func TestMeshScaffoldingCLIEndToEnd(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshscaffolding",
+		"gen", "mesh", "scaffolding",
 		"-style", "rolling",
 		"-bays", "1",
 		"-floors", "2",
@@ -86,18 +86,18 @@ func TestMeshScaffoldingCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshscaffolding"},
-		{"meshscaffolding", "extra.glb", "-o", outPath},
-		{"meshscaffolding", "-style", "unknown", "-o", outPath},
-		{"meshscaffolding", "-bays", "0", "-o", outPath},
-		{"meshscaffolding", "-bays", "7", "-o", outPath},
-		{"meshscaffolding", "-floors", "0", "-o", outPath},
-		{"meshscaffolding", "-floors", "7", "-o", outPath},
-		{"meshscaffolding", "-bay-width", "0", "-o", outPath},
-		{"meshscaffolding", "-depth", "-1", "-o", outPath},
-		{"meshscaffolding", "-floor-height", "0", "-o", outPath},
-		{"meshscaffolding", "-frame-color", "bad", "-o", outPath},
-		{"meshscaffolding", "-plank-color", "#zzzzzz", "-o", outPath},
+		{"gen", "mesh", "scaffolding"},
+		{"gen", "mesh", "scaffolding", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "scaffolding", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "scaffolding", "-bays", "0", "-o", outPath},
+		{"gen", "mesh", "scaffolding", "-bays", "7", "-o", outPath},
+		{"gen", "mesh", "scaffolding", "-floors", "0", "-o", outPath},
+		{"gen", "mesh", "scaffolding", "-floors", "7", "-o", outPath},
+		{"gen", "mesh", "scaffolding", "-bay-width", "0", "-o", outPath},
+		{"gen", "mesh", "scaffolding", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "scaffolding", "-floor-height", "0", "-o", outPath},
+		{"gen", "mesh", "scaffolding", "-frame-color", "bad", "-o", outPath},
+		{"gen", "mesh", "scaffolding", "-plank-color", "#zzzzzz", "-o", outPath},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer

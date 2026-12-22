@@ -178,7 +178,7 @@ func TestMeshStarfighterCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshstarfighter",
+		"gen", "mesh", "starfighter",
 		"-style", "bomber",
 		"-livery", "cobalt",
 		"-width", "14.4",
@@ -196,7 +196,7 @@ func TestMeshStarfighterCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshstarfighter" || doc.Output != outBomber ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outBomber ||
 		doc.Style != "bomber" || doc.Livery != "cobalt" || !doc.Skids ||
 		doc.Submeshes != 5 || doc.Vertices <= 0 || doc.Triangles <= 0 {
 		t.Fatalf("unexpected doc: %+v", doc)
@@ -219,7 +219,7 @@ func TestMeshStarfighterCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshstarfighter",
+		"gen", "mesh", "starfighter",
 		"-style", "recon",
 		"-livery", "obsidian",
 		"-o", outRecon,
@@ -238,14 +238,14 @@ func TestMeshStarfighterCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshstarfighter"},
-		{"meshstarfighter", "extra.glb", "-o", outPath},
-		{"meshstarfighter", "-style", "unknown", "-o", outPath},
-		{"meshstarfighter", "-livery", "neon", "-o", outPath},
-		{"meshstarfighter", "-width", "0", "-o", outPath},
-		{"meshstarfighter", "-width", "-5", "-o", outPath},
-		{"meshstarfighter", "-depth", "0", "-o", outPath},
-		{"meshstarfighter", "-height", "-2", "-o", outPath},
+		{"gen", "mesh", "starfighter"},
+		{"gen", "mesh", "starfighter", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "starfighter", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "starfighter", "-livery", "neon", "-o", outPath},
+		{"gen", "mesh", "starfighter", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "starfighter", "-width", "-5", "-o", outPath},
+		{"gen", "mesh", "starfighter", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "starfighter", "-height", "-2", "-o", outPath},
 	}
 
 	for _, args := range cases {

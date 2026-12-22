@@ -19,7 +19,7 @@ func TestMeshBookCLIOperations(t *testing.T) {
 	grimOut := filepath.Join(dir, "grimoire.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshbook",
+		"gen", "mesh", "book",
 		"-style", "grimoire",
 		"-width", "0.20",
 		"-height", "0.28",
@@ -37,7 +37,7 @@ func TestMeshBookCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshbook" || doc.Output != grimOut {
+	if !doc.OK || doc.Command != "gen" || doc.Output != grimOut {
 		t.Fatalf("unexpected result header: %+v", doc)
 	}
 	if doc.Style != "grimoire" || !doc.Glow || !doc.HasEmissive || doc.Submeshes != 4 || doc.Triangles == 0 {
@@ -64,7 +64,7 @@ func TestMeshBookCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshbook",
+		"gen", "mesh", "book",
 		"-style", "grimoire",
 		"-glow=false",
 		"-json",
@@ -85,7 +85,7 @@ func TestMeshBookCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshbook",
+		"gen", "mesh", "book",
 		"-style", "stack",
 		"-count", "6",
 		"-seed", "42",
@@ -108,7 +108,7 @@ func TestMeshBookCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"meshbook",
+			"gen", "mesh", "book",
 			"-style", style,
 			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
@@ -128,12 +128,12 @@ func TestMeshBookCLIErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing output", []string{"meshbook", "-style", "tome"}},
-		{"extra positional arg", []string{"meshbook", "extra.glb", "-o", outPath}},
-		{"unknown style", []string{"meshbook", "-style", "pamphlet", "-o", outPath}},
-		{"count out of range", []string{"meshbook", "-style", "stack", "-count", "12", "-o", outPath}},
-		{"non-positive width", []string{"meshbook", "-width", "0", "-o", outPath}},
-		{"bad cover color", []string{"meshbook", "-cover-color", "brown", "-o", outPath}},
+		{"missing output", []string{"gen", "mesh", "book", "-style", "tome"}},
+		{"extra positional arg", []string{"gen", "mesh", "book", "extra.glb", "-o", outPath}},
+		{"unknown style", []string{"gen", "mesh", "book", "-style", "pamphlet", "-o", outPath}},
+		{"count out of range", []string{"gen", "mesh", "book", "-style", "stack", "-count", "12", "-o", outPath}},
+		{"non-positive width", []string{"gen", "mesh", "book", "-width", "0", "-o", outPath}},
+		{"bad cover color", []string{"gen", "mesh", "book", "-cover-color", "brown", "-o", outPath}},
 	}
 
 	for _, tc := range cases {

@@ -18,7 +18,7 @@ func TestMeshTruckCLIEndToEnd(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"meshtruck",
+		"gen", "mesh", "truck",
 		"-style", "dump",
 		"-length", "7.5",
 		"-bed-angle", "30",
@@ -36,7 +36,7 @@ func TestMeshTruckCLIEndToEnd(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "meshtruck" || doc.Output != outPath ||
+	if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 		doc.Style != "dump" || math.Abs(doc.Length-7.5) > 1e-6 ||
 		math.Abs(doc.BedAngle-30) > 1e-6 || !doc.Lit || !doc.HasEmissive ||
 		doc.Vertices == 0 || doc.Triangles == 0 ||
@@ -61,7 +61,7 @@ func TestMeshTruckCLIEndToEnd(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"meshtruck",
+		"gen", "mesh", "truck",
 		"-style", "fire",
 		"-lit=false",
 		"-o", outPlain,
@@ -80,16 +80,16 @@ func TestMeshTruckCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"meshtruck"},
-		{"meshtruck", "extra.glb", "-o", outPath},
-		{"meshtruck", "-style", "spaceship", "-o", outPath},
-		{"meshtruck", "-length", "-1", "-o", outPath},
-		{"meshtruck", "-length", "1.0", "-o", outPath},
-		{"meshtruck", "-bed-angle", "-5", "-o", outPath},
-		{"meshtruck", "-bed-angle", "50", "-o", outPath},
-		{"meshtruck", "-body-color", "bad", "-o", outPath},
-		{"meshtruck", "-trim-color", "#zzzzzz", "-o", outPath},
-		{"meshtruck", "-wheel-color", "#123", "-o", outPath},
+		{"gen", "mesh", "truck"},
+		{"gen", "mesh", "truck", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "truck", "-style", "spaceship", "-o", outPath},
+		{"gen", "mesh", "truck", "-length", "-1", "-o", outPath},
+		{"gen", "mesh", "truck", "-length", "1.0", "-o", outPath},
+		{"gen", "mesh", "truck", "-bed-angle", "-5", "-o", outPath},
+		{"gen", "mesh", "truck", "-bed-angle", "50", "-o", outPath},
+		{"gen", "mesh", "truck", "-body-color", "bad", "-o", outPath},
+		{"gen", "mesh", "truck", "-trim-color", "#zzzzzz", "-o", outPath},
+		{"gen", "mesh", "truck", "-wheel-color", "#123", "-o", outPath},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer

@@ -47,7 +47,7 @@ func TestMeshHitchingPostStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshhitchingpost",
+				"gen", "mesh", "hitchingpost",
 				"-style", tc.style,
 				"-seed", "42",
 				"-json",
@@ -61,7 +61,7 @@ func TestMeshHitchingPostStylesAndValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.style, err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshhitchingpost" || doc.Output != outPath ||
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
 				doc.Style != tc.style || doc.Trough != tc.expectTrough ||
 				doc.Lantern != tc.expectLantern || !doc.Reins || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.style, doc)
@@ -251,12 +251,12 @@ func TestMeshHitchingPostUsageErrors(t *testing.T) {
 	out := filepath.Join(dir, "err.glb")
 
 	badCases := [][]string{
-		{"meshhitchingpost"},
-		{"meshhitchingpost", "-o", out, "extra"},
-		{"meshhitchingpost", "-o", out, "-style", "spaceship"},
-		{"meshhitchingpost", "-o", out, "-width", "0.1"},
-		{"meshhitchingpost", "-o", out, "-depth", "9.9"},
-		{"meshhitchingpost", "-o", out, "-height", "0.2"},
+		{"gen", "mesh", "hitchingpost"},
+		{"gen", "mesh", "hitchingpost", "-o", out, "extra"},
+		{"gen", "mesh", "hitchingpost", "-o", out, "-style", "spaceship"},
+		{"gen", "mesh", "hitchingpost", "-o", out, "-width", "0.1"},
+		{"gen", "mesh", "hitchingpost", "-o", out, "-depth", "9.9"},
+		{"gen", "mesh", "hitchingpost", "-o", out, "-height", "0.2"},
 	}
 	for _, args := range badCases {
 		var stdout, stderr bytes.Buffer
@@ -269,7 +269,7 @@ func TestMeshHitchingPostUsageErrors(t *testing.T) {
 	// Plain text output smoke check.
 	var stdout, stderr bytes.Buffer
 	okOut := filepath.Join(dir, "plain.glb")
-	if code := Run([]string{"meshhitchingpost", "-style", "victorian", "-o", okOut}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "hitchingpost", "-style", "victorian", "-o", okOut}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("plain run failed: code=%d stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), okOut) || !strings.Contains(stdout.String(), "style=victorian") {

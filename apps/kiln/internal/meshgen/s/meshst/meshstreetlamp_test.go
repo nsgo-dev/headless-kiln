@@ -33,7 +33,7 @@ func TestMeshStreetLampAllPresets(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"meshstreetlamp",
+				"gen", "mesh", "streetlamp",
 				"-preset", tc.name,
 				"-seed", "42",
 				"-json",
@@ -47,7 +47,7 @@ func TestMeshStreetLampAllPresets(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "meshstreetlamp" || doc.Output != outPath {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath {
 				t.Fatalf("unexpected doc metadata: %+v", doc)
 			}
 			if doc.Preset != tc.name || doc.Finish != tc.defaultFinish || doc.Arms != tc.defaultArms {
@@ -183,7 +183,7 @@ func TestMeshStreetLampDeterminismAndFinishes(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"meshstreetlamp",
+			"gen", "mesh", "streetlamp",
 			"-preset", "cyber",
 			"-arms", "2",
 			"-banner",
@@ -218,7 +218,7 @@ func TestMeshStreetLampDeterminismAndFinishes(t *testing.T) {
 		out := filepath.Join(dir, "fin_"+fin+".glb")
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"meshstreetlamp",
+			"gen", "mesh", "streetlamp",
 			"-preset", "highway",
 			"-finish", fin,
 			"-arms", "2",
@@ -238,15 +238,15 @@ func TestMeshStreetLampUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing out", []string{"meshstreetlamp"}},
-		{"bad ext", []string{"meshstreetlamp", "-out", filepath.Join(dir, "lamp.obj")}},
-		{"positional arg", []string{"meshstreetlamp", "extra", "-out", outPath}},
-		{"bad preset", []string{"meshstreetlamp", "-preset", "medieval", "-out", outPath}},
-		{"bad finish", []string{"meshstreetlamp", "-finish", "gold", "-out", outPath}},
-		{"scale too low", []string{"meshstreetlamp", "-scale", "0.05", "-out", outPath}},
-		{"scale too high", []string{"meshstreetlamp", "-scale", "12", "-out", outPath}},
-		{"arms zero", []string{"meshstreetlamp", "-arms", "0", "-out", outPath}},
-		{"arms three", []string{"meshstreetlamp", "-arms", "3", "-out", outPath}},
+		{"missing out", []string{"gen", "mesh", "streetlamp"}},
+		{"bad ext", []string{"gen", "mesh", "streetlamp", "-out", filepath.Join(dir, "lamp.obj")}},
+		{"positional arg", []string{"gen", "mesh", "streetlamp", "extra", "-out", outPath}},
+		{"bad preset", []string{"gen", "mesh", "streetlamp", "-preset", "medieval", "-out", outPath}},
+		{"bad finish", []string{"gen", "mesh", "streetlamp", "-finish", "gold", "-out", outPath}},
+		{"scale too low", []string{"gen", "mesh", "streetlamp", "-scale", "0.05", "-out", outPath}},
+		{"scale too high", []string{"gen", "mesh", "streetlamp", "-scale", "12", "-out", outPath}},
+		{"arms zero", []string{"gen", "mesh", "streetlamp", "-arms", "0", "-out", outPath}},
+		{"arms three", []string{"gen", "mesh", "streetlamp", "-arms", "3", "-out", outPath}},
 	}
 
 	for _, tc := range cases {

@@ -15,7 +15,7 @@ func TestTexSkinCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"texskin",
+		"gen", "tex", "skin",
 		"-width", "96",
 		"-height", "64",
 		"-mode", "reptile",
@@ -34,7 +34,7 @@ func TestTexSkinCLIOperations(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
-	if !doc.OK || doc.Command != "texskin" || doc.Mode != "reptile" || doc.Preset != "orc-green" ||
+	if !doc.OK || doc.Command != "gen" || doc.Mode != "reptile" || doc.Preset != "orc-green" ||
 		doc.Width != 96 || doc.Height != 64 || doc.Scale != 16 || doc.HeightMap {
 		t.Fatalf("unexpected doc: %+v", doc)
 	}
@@ -55,7 +55,7 @@ func TestTexSkinCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"texskin",
+		"gen", "tex", "skin",
 		"-width", "64",
 		"-height", "64",
 		"-mode", "undead",
@@ -81,18 +81,18 @@ func TestTexSkinCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.png")
 
 	cases := [][]string{
-		{"texskin"},
-		{"texskin", "extra-arg", "-o", outPath},
-		{"texskin", "-mode", "unknown", "-o", outPath},
-		{"texskin", "-preset", "unknown", "-o", outPath},
-		{"texskin", "-width", "16", "-o", outPath},
-		{"texskin", "-height", "8192", "-o", outPath},
-		{"texskin", "-scale", "2", "-o", outPath},
-		{"texskin", "-scale", "128", "-o", outPath},
-		{"texskin", "-blemishes", "-0.1", "-o", outPath},
-		{"texskin", "-blemishes", "1.5", "-o", outPath},
-		{"texskin", "-depth", "0.01", "-o", outPath},
-		{"texskin", "-depth", "1.5", "-o", outPath},
+		{"gen", "tex", "skin"},
+		{"gen", "tex", "skin", "extra-arg", "-o", outPath},
+		{"gen", "tex", "skin", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "skin", "-preset", "unknown", "-o", outPath},
+		{"gen", "tex", "skin", "-width", "16", "-o", outPath},
+		{"gen", "tex", "skin", "-height", "8192", "-o", outPath},
+		{"gen", "tex", "skin", "-scale", "2", "-o", outPath},
+		{"gen", "tex", "skin", "-scale", "128", "-o", outPath},
+		{"gen", "tex", "skin", "-blemishes", "-0.1", "-o", outPath},
+		{"gen", "tex", "skin", "-blemishes", "1.5", "-o", outPath},
+		{"gen", "tex", "skin", "-depth", "0.01", "-o", outPath},
+		{"gen", "tex", "skin", "-depth", "1.5", "-o", outPath},
 	}
 
 	for _, args := range cases {
