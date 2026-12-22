@@ -227,3 +227,44 @@ func TestBlendSceneImport(t *testing.T) {
 		t.Errorf("import -look blend of a .glb: exit %d, want usage", code)
 	}
 }
+
+// TestBlendPointCloudCommands converts and imports testdata/pointcloud_b52.blend of the .blend importer: convert writes its point clouds as glTF points by default and as spheres with -point-cloud spheres, and the import of the spheres passes kiln check; -point-cloud takes points or spheres, for a .blend file only.
+func TestBlendPointCloudCommands(t *testing.T) {
+	dir := t.TempDir()
+	data, err := os.ReadFile(filepath.Join("..", "scene", "sceneimport", "testdata", "pointcloud_b52.blend"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := filepath.Join(dir, "points.blend")
+	if err := os.WriteFile(in, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		mode              string
+		points, triangles int
+	}{{"points", 10, 0}, {"spheres", 0, 800}} {
+		code, st, stderr := clitest1.RunCapture(t, "convert", in, "-point-cloud", c.mode, "-o", filepath.Join(dir, c.mode+".glb"), "-json")
+		if code != clicore.ExitOK {
+			t.Fatalf("convert -point-cloud %s: exit %d\n%s\n%s", c.mode, code, st, stderr)
+		}
+		var res cliassemble3.ConvertResult
+		clitest1.DecodeOne(t, st, &res)
+		if r := res.Blend; r == nil || r.Points != c.points || r.Triangles != c.triangles {
+			t.Errorf("convert -point-cloud %s: report %+v", c.mode, res.Blend)
+		}
+	}
+	code, st, stderr := clitest1.RunCapture(t, "import", in, "-point-cloud", "spheres", "-preview", filepath.Join(dir, "preview.png"), "-size", "16x9", "-json")
+	if code != clicore.ExitOK {
+		t.Fatalf("import -point-cloud spheres: exit %d\n%s\n%s", code, st, stderr)
+	}
+	var imp clibakemaps.ImportResult
+	clitest1.DecodeOne(t, st, &imp)
+	if code, st, stderr := clitest1.RunCapture(t, "check", imp.Scene); code != clicore.ExitOK {
+		t.Errorf("check: exit %d\n%s\n%s", code, st, stderr)
+	}
+	for _, args := range [][]string{{"convert", in, "-point-cloud", "quads"}, {"convert", filepath.Join(dir, "spheres.glb"), "-point-cloud", "spheres"}} {
+		if code, _, _ := clitest1.RunCapture(t, args...); code != clicore.ExitUsage {
+			t.Errorf("%v: exit %d, want usage", args, code)
+		}
+	}
+}

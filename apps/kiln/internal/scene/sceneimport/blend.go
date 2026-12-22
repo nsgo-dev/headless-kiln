@@ -18,6 +18,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgen"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
@@ -40,6 +41,8 @@ type BlendOptions struct {
 	Pose string
 	// BakeSize is the width and height of the maps a material's node tree is baked to; 0 takes the size of the largest image the material samples, or 1024 when it samples none.
 	BakeSize int
+	// PointCloud is how a point cloud object is drawn: PointCloudPoints (or empty), as a POINTS primitive of the GLB, or PointCloudSpheres, each point as a sphere of its radius.
+	PointCloud string
 }
 
 // The poses BlendOptions.Pose takes.
@@ -48,7 +51,7 @@ const (
 	PoseCurrent = "current"
 )
 
-// ReadBlend reads a Blender .blend file into a built scene in glTF's frame, as Blender's glTF exporter turns it (Z up to Y up, metres): the active scene's objects with their hierarchy and transforms, each mesh triangulated with one part per material slot, its vertices split where Blender's corner normals, the render UV map or a colour attribute a material reads differ; materials converted from their shader node trees by package blendshader, constant parts as factors and the rest baked to maps over the render UV map; armature modifiers as skins on the armature's bones in rest pose, with each vertex's four strongest deforming vertex groups; shape keys as morph targets at their values. Images are read from the file when packed, else from fsys relative to dir (the file's directory in fsys) as Blender's // paths are.
+// ReadBlend reads a Blender .blend file into a built scene in glTF's frame, as Blender's glTF exporter turns it (Z up to Y up, metres): the active scene's objects with their hierarchy and transforms, each mesh triangulated with one part per material slot, its vertices split where Blender's corner normals, the render UV map or a colour attribute a material reads differ; materials converted from their shader node trees by package blendshader, constant parts as factors and the rest baked to maps over the render UV map; armature modifiers as skins on the armature's bones in rest pose, with each vertex's four strongest deforming vertex groups; shape keys as morph targets at their values. Images are read from the file when packed, else from fsys relative to dir (the file's directory in fsys) as Blender's // paths are. Point clouds drawn as points are left out of the built scene, which has no place for them; ConvertBlend writes them.
 func ReadBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemodel.Built, []scenemodel.GLBAnimation, Report, error) {
 	b, anims, rep, _, err := readBlend(data, fsys, dir, opts)
 	return b, anims, rep, err
@@ -64,6 +67,11 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 	case "", PoseRest, PoseCurrent:
 	default:
 		return nil, nil, rep, nil, fmt.Errorf("scene: pose %q is not %s or %s", opts.Pose, PoseRest, PoseCurrent)
+	}
+	switch opts.PointCloud {
+	case "", PointCloudPoints, PointCloudSpheres:
+	default:
+		return nil, nil, rep, nil, fmt.Errorf("scene: point cloud mode %q is not %s or %s", opts.PointCloud, PointCloudPoints, PointCloudSpheres)
 	}
 	if opts.BakeSize < 0 || opts.BakeSize > MaxBakeSize {
 		return nil, nil, rep, nil, fmt.Errorf("scene: bake size %d is out of range: use 0 for automatic or 1 to %d", opts.BakeSize, MaxBakeSize)
@@ -90,6 +98,7 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 		colorMats: map[int]bool{},
 		exts:      map[string]map[string]any{},
 		bakeSize:  opts.BakeSize,
+		spheres:   opts.PointCloud == PointCloudSpheres,
 		nodes:     map[*blend.Object]*ixNode{},
 		joints:    map[*blend.Object][]*ixNode{},
 		morphs:    map[*blend.Object]*ixMorph{},
@@ -130,13 +139,27 @@ func ConvertBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) ([]byt
 	sources := bi.tex.sources
 	// The scene's lights go into the GLB in glTF's units, as lightDoc converts them.
 	var buf bytes.Buffer
-	if err := scenemodel.ExportGLB(b, &buf, scenemodel.ExportOptions{Animations: anims, Cameras: true, Lights: true}); err != nil {
+	exportOpts := scenemodel.ExportOptions{Animations: anims, Cameras: true, Lights: true}
+	if pts := bi.bd.points; len(pts) > 0 {
+		// The nodes that carry point clouds draw nothing ExportGLB knows of, so they are kept by hand.
+		keep := map[*scene3d.Node]bool{}
+		for _, p := range pts {
+			keep[p.node] = true
+		}
+		exportOpts.KeepNodes = func(n *scene3d.Node) bool { return keep[n] }
+	}
+	if err := scenemodel.ExportGLB(b, &buf, exportOpts); err != nil {
 		return nil, rep, fmt.Errorf("scene: write the .blend scene as GLB: %w", err)
 	}
 	glb, err := keepSourceImages(buf.Bytes(), sources)
 	if err != nil {
 		return nil, rep, fmt.Errorf("scene: keep the .blend scene's images: %w", err)
 	}
+	glb, drops, err := addPointPrimitives(glb, bi.bd.points, bi.bd.point)
+	if err != nil {
+		return nil, rep, fmt.Errorf("scene: add the .blend point clouds: %w", err)
+	}
+	rep.Dropped = append(rep.Dropped, drops...)
 	if glb, err = addMaterialExtensions(glb, bi.exts); err != nil {
 		return nil, rep, fmt.Errorf("scene: add the .blend materials' extensions: %w", err)
 	}
@@ -169,6 +192,8 @@ type blendImport struct {
 	shown map[*blend.Object]blend.Transform
 	// evaluated holds the mesh each drawable's mesh was made from, after the modifiers, whose edge marks edgeMarks names.
 	evaluated map[*ixMesh]blendSource
+	// spheres draws point clouds as spheres rather than glTF points.
+	spheres bool
 }
 
 func (bi *blendImport) read() {
@@ -753,21 +778,26 @@ func (bi *blendImport) addJoints(o *blend.Object, n *ixNode) {
 	bi.joints[o] = out
 }
 
-// draw returns the drawable of mesh object o, made once however many nodes draw it, and false for an object without a mesh to draw.
+// draw returns the drawable of mesh or point cloud object o, made once however many nodes draw it, and false for an object without a mesh or points to draw.
 func (bi *blendImport) draw(o *blend.Object) (ixDraw, bool) {
 	if d, ok := bi.draws[o]; ok {
 		return d, true
 	}
-	if o.Mesh == nil || len(o.Mesh.Positions) == 0 {
+	var d ixDraw
+	switch {
+	case o.PointCloud != nil && len(o.PointCloud.Positions) > 0:
+		d = bi.pointCloud(o)
+	case o.Mesh != nil && len(o.Mesh.Positions) > 0:
+		d = bi.meshDraw(o, bi.modified(o))
+	default:
 		return ixDraw{}, false
 	}
-	d := bi.meshObject(o)
 	bi.draws[o] = d
 	return d, true
 }
 
-// meshObject makes the drawable of mesh object o: its mesh after the modifiers kiln evaluates, split into vertices and grouped by material slot, with its skin and shape keys.
-func (bi *blendImport) meshObject(o *blend.Object) ixDraw {
+// modified returns mesh object o's mesh after the modifiers kiln evaluates, reporting those it does not.
+func (bi *blendImport) modified(o *blend.Object) *blend.Mesh {
 	m := o.Mesh
 	for _, md := range o.Modifiers {
 		if !md.Viewport {
@@ -794,6 +824,11 @@ func (bi *blendImport) meshObject(o *blend.Object) ixDraw {
 		bi.lostMarks(o, md, m, out)
 		m = out
 	}
+	return m
+}
+
+// meshDraw makes the drawable of object o drawing mesh m: m split into vertices and grouped by material slot, with its skin and shape keys.
+func (bi *blendImport) meshDraw(o *blend.Object, m *blend.Mesh) ixDraw {
 	normals := m.CornerNormals(bi.sc.Version)
 	m, normals, undisplaced := bi.displace(o, m, normals)
 	var uv [][2]float32
