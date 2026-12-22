@@ -7,6 +7,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
@@ -291,6 +292,11 @@ func TestTexPremulInvalidOptions(t *testing.T) {
 	}
 	if _, _, err := TexPremul(validImg, TexPremulOptions{Bleed: -1}); err == nil {
 		t.Fatalf("expected error for negative bleed")
+	}
+	for _, mode := range []string{TexPremulModePremultiply, TexPremulModeFlatten} {
+		if _, _, err := TexPremul(validImg, TexPremulOptions{Mode: mode, Bleed: 2}); err == nil || !strings.Contains(err.Error(), "bleed applies") {
+			t.Fatalf("%s with bleed: err %v, want the bleed rejected", mode, err)
+		}
 	}
 	if _, _, err := TexPremul(validImg, TexPremulOptions{BgColor: "ffffff"}); err == nil {
 		t.Fatalf("expected error for bg-color without #")
