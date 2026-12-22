@@ -183,6 +183,10 @@ go test ./...
 
 修改命令或参数后，用 `go test ./internal/cli/clitests8 -run TestReference -update` 重新生成[命令参考](../../docs/public/en/cli-reference.md)的各页 `docs/public/en/cli-reference*.md`。改动代码前请先阅读 [ARCHITECTURE.md](../../ARCHITECTURE.md) 与 [AGENTS.md](../../AGENTS.md)。
 
+## 赞助
+
+<a href="https://blacksmith.sh"><img src="../../.github/sponsors/blacksmith-powered-wob.png" alt="CI powered by Blacksmith" width="300"></a>
+
 ## 许可证
 
 基于 [Apache-2.0 许可证](../../LICENSE) 开源。

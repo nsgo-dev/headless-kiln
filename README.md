@@ -183,6 +183,10 @@ go test ./...
 
 After changing a command or flag, regenerate the [command reference](docs/public/en/cli-reference.md) pages, `docs/public/en/cli-reference*.md`, with `go test ./internal/cli/clitests8 -run TestReference -update`. See [ARCHITECTURE.md](ARCHITECTURE.md) and [AGENTS.md](AGENTS.md) before making changes.
 
+## Sponsors
+
+<a href="https://blacksmith.sh"><img src=".github/sponsors/blacksmith-powered-wob.png" alt="CI powered by Blacksmith" width="300"></a>
+
 ## License
 
 Licensed under the [Apache-2.0 License](LICENSE).
