@@ -5,7 +5,7 @@
 //   - surfaceShaders reads a material from the shader linked to its output (Principled BSDF), and inputSources follows a node linked into a shader input (image texture, colour attribute, normal map, separate colour); another shader leaves the material at its viewport colour, and another input node leaves the input at its own value, both reported.
 //   - Modifiers evaluates a modifier by kind (mirror, array, weld, edge split, displace), each a port of Blender's own that returns an error for a setting it does not cover; the importer runs them in stack order and reports a modifier without an entry, or whose evaluator errs, and goes on without it; the subpackage blendmod's Modifiers add the deform modifiers (simple deform, cast, smooth, hook, lattice, warp) the same way.
 //
-// CornerNormals ports Blender's corner normal computation, sharp edges and faces, auto smooth and custom normals included.
+// CornerNormals shades each corner as Blender does, sharp edges and faces, auto smooth and custom normals included; it was written from Blender's manual and observed behaviour, not from its source.
 package blend
 
 import (
