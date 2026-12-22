@@ -54,7 +54,7 @@ func ParseMeshUVCopyMode(raw string) (string, error) {
 	case "copy", "swap", "move":
 		return mode, nil
 	default:
-		return "", fmt.Errorf("meshuvcopy: invalid mode %q (want copy, swap or move)", raw)
+		return "", fmt.Errorf("uvfix: invalid mode %q (want copy, swap or move)", raw)
 	}
 }
 
@@ -85,10 +85,10 @@ type muvcpyGLBContainer struct {
 // glTF data losslessly, and writes the deterministic GLB atomically to outPath.
 func CopyMeshUVGLB(inPath, outPath string, opts MeshUVCopyOptions) (MeshUVCopyReport, error) {
 	if strings.TrimSpace(inPath) == "" {
-		return MeshUVCopyReport{}, errors.New("meshuvcopy: input path is required")
+		return MeshUVCopyReport{}, errors.New("uvfix: input path is required")
 	}
 	if strings.TrimSpace(outPath) == "" {
-		return MeshUVCopyReport{}, errors.New("meshuvcopy: output path is required")
+		return MeshUVCopyReport{}, errors.New("uvfix: output path is required")
 	}
 	if err := muvcpyNormalizeOptions(&opts); err != nil {
 		return MeshUVCopyReport{}, err
@@ -96,11 +96,11 @@ func CopyMeshUVGLB(inPath, outPath string, opts MeshUVCopyOptions) (MeshUVCopyRe
 
 	absIn, err := filepath.Abs(inPath)
 	if err != nil {
-		return MeshUVCopyReport{}, fmt.Errorf("meshuvcopy: resolve %s: %w", inPath, err)
+		return MeshUVCopyReport{}, fmt.Errorf("uvfix: resolve %s: %w", inPath, err)
 	}
 	inBytes, err := os.ReadFile(absIn)
 	if err != nil {
-		return MeshUVCopyReport{}, fmt.Errorf("meshuvcopy: read %s: %w", inPath, err)
+		return MeshUVCopyReport{}, fmt.Errorf("uvfix: read %s: %w", inPath, err)
 	}
 
 	outBytes, rep, err := CopyMeshUVGLBBytes(inBytes, opts)
@@ -109,10 +109,10 @@ func CopyMeshUVGLB(inPath, outPath string, opts MeshUVCopyOptions) (MeshUVCopyRe
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return MeshUVCopyReport{}, fmt.Errorf("meshuvcopy: mkdir: %w", err)
+		return MeshUVCopyReport{}, fmt.Errorf("uvfix: mkdir: %w", err)
 	}
 	if err := muvcpyWriteFileAtomic(outPath, outBytes); err != nil {
-		return MeshUVCopyReport{}, fmt.Errorf("meshuvcopy: write %s: %w", outPath, err)
+		return MeshUVCopyReport{}, fmt.Errorf("uvfix: write %s: %w", outPath, err)
 	}
 
 	rep.Input = inPath
@@ -129,12 +129,12 @@ func CopyMeshUVGLBBytes(in []byte, opts MeshUVCopyOptions) ([]byte, MeshUVCopyRe
 
 	c, err := muvcpyUnpackGLB(in)
 	if err != nil {
-		return nil, MeshUVCopyReport{}, fmt.Errorf("meshuvcopy: %w", err)
+		return nil, MeshUVCopyReport{}, fmt.Errorf("uvfix: %w", err)
 	}
 
 	matNames, err := muvcpyParseMaterialNames(c.doc)
 	if err != nil {
-		return nil, MeshUVCopyReport{}, fmt.Errorf("meshuvcopy: %w", err)
+		return nil, MeshUVCopyReport{}, fmt.Errorf("uvfix: %w", err)
 	}
 
 	rep := MeshUVCopyReport{
@@ -144,12 +144,12 @@ func CopyMeshUVGLBBytes(in []byte, opts MeshUVCopyOptions) ([]byte, MeshUVCopyRe
 	}
 
 	if err := muvcpyApplyToMeshes(c.doc, matNames, opts, &rep); err != nil {
-		return nil, MeshUVCopyReport{}, fmt.Errorf("meshuvcopy: %w", err)
+		return nil, MeshUVCopyReport{}, fmt.Errorf("uvfix: %w", err)
 	}
 
 	outGLB, err := muvcpyPackGLB(c)
 	if err != nil {
-		return nil, MeshUVCopyReport{}, fmt.Errorf("meshuvcopy: %w", err)
+		return nil, MeshUVCopyReport{}, fmt.Errorf("uvfix: %w", err)
 	}
 	return outGLB, rep, nil
 }
@@ -165,13 +165,13 @@ func muvcpyNormalizeOptions(o *MeshUVCopyOptions) error {
 		o.Mode = mode
 	}
 	if o.From < muvcpyMinChannel || o.From > muvcpyMaxChannel {
-		return fmt.Errorf("meshuvcopy: from channel must be in [%d, %d], got %d", muvcpyMinChannel, muvcpyMaxChannel, o.From)
+		return fmt.Errorf("uvfix: from channel must be in [%d, %d], got %d", muvcpyMinChannel, muvcpyMaxChannel, o.From)
 	}
 	if o.To < muvcpyMinChannel || o.To > muvcpyMaxChannel {
-		return fmt.Errorf("meshuvcopy: to channel must be in [%d, %d], got %d", muvcpyMinChannel, muvcpyMaxChannel, o.To)
+		return fmt.Errorf("uvfix: to channel must be in [%d, %d], got %d", muvcpyMinChannel, muvcpyMaxChannel, o.To)
 	}
 	if o.From == o.To {
-		return fmt.Errorf("meshuvcopy: from and to channels must differ (both %d)", o.From)
+		return fmt.Errorf("uvfix: from and to channels must differ (both %d)", o.From)
 	}
 	o.Match = strings.TrimSpace(o.Match)
 	return nil

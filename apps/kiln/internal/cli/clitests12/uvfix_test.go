@@ -26,9 +26,9 @@ func TestUVFixCLI(t *testing.T) {
 
 	clitest2.WriteMergeTestCubeGLB(t, inPath, "cube", math3d.Vec4{X: 0.7, Y: 0.7, Z: 0.7, W: 1})
 
-	// 1. -flip-v -copy-to-uv2 -json
+	// 1. -flip-v -copy-uv 0:1 -json
 	var stdout, stderr bytes.Buffer
-	code := cliassetgraph.Run([]string{"uvfix", inPath, "-flip-v", "-copy-to-uv2", "-o", outFlip, "-json"}, nil, &stdout, &stderr)
+	code := cliassetgraph.Run([]string{"uvfix", inPath, "-flip-v", "-copy-uv", "0:1", "-o", outFlip, "-json"}, nil, &stdout, &stderr)
 	if code != clicore.ExitOK {
 		t.Fatalf("uvfix -flip-v -json exited %d: stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
@@ -52,7 +52,7 @@ func TestUVFixCLI(t *testing.T) {
 	}
 	prim := gd.Meshes[0].Primitives[0]
 	if len(prim.TexCoords0) == 0 || len(prim.TexCoords1) != len(prim.TexCoords0) {
-		t.Fatalf("expected matching UV0 and UV1 after -copy-to-uv2, got %d and %d", len(prim.TexCoords0), len(prim.TexCoords1))
+		t.Fatalf("expected matching UV0 and UV1 after -copy-uv 0:1, got %d and %d", len(prim.TexCoords0), len(prim.TexCoords1))
 	}
 
 	// 2. Push UVs out of [0,1] with -scale 3 -offset -1,0.5, then normalize back.
@@ -107,12 +107,12 @@ func TestUVFixCLI(t *testing.T) {
 		t.Fatal("uvfix -material 5 succeeded on a cube with one material")
 	}
 
-	// 3. Non-JSON text output with -swap-channels.
+	// 3. Non-JSON text output with -swap-uv.
 	stdout.Reset()
 	stderr.Reset()
-	code = cliassetgraph.Run([]string{"uvfix", outFlip, "-swap-channels", "-o", outSwap}, nil, &stdout, &stderr)
+	code = cliassetgraph.Run([]string{"uvfix", outFlip, "-swap-uv", "-o", outSwap}, nil, &stdout, &stderr)
 	if code != clicore.ExitOK {
-		t.Fatalf("uvfix -swap-channels exited %d: stderr=%s", code, stderr.String())
+		t.Fatalf("uvfix -swap-uv exited %d: stderr=%s", code, stderr.String())
 	}
 	if stdout.Len() == 0 {
 		t.Fatalf("expected non-empty stdout summary")
