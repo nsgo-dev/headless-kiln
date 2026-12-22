@@ -2306,7 +2306,7 @@ kiln terrain [flags]
 | `-heightmap-res C` |  | samples C or \`CxR\` of a -heightmap .r16, .raw or .r32 file that is not square |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-layer-array` |  | with -export, also write the layers' albedo, normal and ORM as texture array sheets (see kiln texarray), slice i for weight channel i; needs -layer-biome or -layer-rules with at most 4 layers |
-| `-layer-biome preset` |  | export layers from this kiln splat biome preset instead of grass, rock, sand and snow: alpine, desert, volcanic, coastal, forest |
+| `-layer-biome preset` |  | export layers from this kiln splat biome preset instead of grass, rock, sand and snow: alpine, desert, volcanic, coastal, forest, tundra |
 | `-layer-rules [name=]minAlt-maxAlt:minSlope-maxSlope[:concavity[:weight]][:map>t\|:map<t...]` |  | export layers from kiln splat rules, up to 8 (see kiln splat -rules), which may test this terrain's erosion maps: \[name=\]minAlt-maxAlt:minSlope-maxSlope\[:concavity\[:weight\]\]\[:map>t\|:map\<t...\] |
 | `-maps names` |  | also write erosion data maps as 16-bit grayscale PNGs at heightmap resolution: comma-separated names from flow, wear, deposition, talus, or all (flow, wear and deposition need -erode, talus -thermal) |
 | `-maps-out prefix` |  | path prefix for -maps files, written as \<prefix>.\<map>.png (default: -o without .glb, else \<out-dir>/terrain) |
@@ -2339,7 +2339,7 @@ kiln splat [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-bake` |  | also bake height-lerp albedo.png, normal.png and orm.png when generating a splatmap from -heightmap |
-| `-biome preset` | `alpine` | built-in biome preset for splatmap rules and procedural PBR layers: alpine, desert, volcanic, coastal, forest |
+| `-biome preset` | `alpine` | built-in biome preset for splatmap rules and procedural PBR layers: alpine, desert, volcanic, coastal, forest, tundra |
 | `-contrast N` | `0.2` | height-lerp blend sharpness N (0.01-1.00; lower is sharper, 1.0 approaches linear) |
 | `-height-scale scale` | `16` | vertical elevation scale (> 0) for heightmap slope, concavity and macro normal derivation |
 | `-heightmap file` |  | input heightmap file to generate a normalized RGBA splatmap (and optional macro normals for baking): 8/16-bit grayscale .png, 16-bit .r16 (Unreal) or .raw (Unity), float .r32, or elevations in metres from SRTM .hgt, Esri ASCII .asc, GeoTIFF .tif or single-channel .exr, whose relief over its cell size sets -height-scale unless given |
@@ -2350,11 +2350,13 @@ kiln splat [flags]
 | `-maps map=file.png` |  | data maps that -rules conditions test, as comma-separated map=file.png pairs the size of -heightmap, such as the flow and deposition maps of kiln terrain -maps |
 | `-noise N` | `0.15` | organic multi-octave fBM edge breakup strength N (0.00-1.00) |
 | `-normal-strength multiplier` | `1` | tangent-space normal slope multiplier (>= 0) |
-| `-out-dir directory` |  | output directory for splatmap.png, splatmap1.png (5-8 layers), albedo.png, normal.png, orm.png and splat.json (required) |
+| `-o file` |  | write only the splatmap generated from -heightmap to this PNG file, without splat.json, instead of -out-dir; takes at most 4 layers and no baking |
+| `-out-dir directory` |  | output directory for splatmap.png, splatmap1.png (5-8 layers), albedo.png, normal.png, orm.png and splat.json (required unless -o) |
 | `-rules [name=]minAlt-maxAlt:minSlope-maxSlope[:concavity[:weight]][:map>t\|:map<t...]` |  | optional comma-separated overrides for up to 8 splatmap layer rules (rules 5-8 add splatmap1.png), each optionally ending in conditions on -maps data maps (flow, wear, deposition, talus, latitude; deposit is short for deposition) with a threshold in (0, 1): \[name=\]minAlt-maxAlt:minSlope-maxSlope\[:concavity\[:weight\]\]\[:map>t\|:map\<t...\] |
 | `-seed seed` | `42` | deterministic integer seed for edge breakup noise and procedural biome layers |
 | `-splatmap .png` |  | input RGBA splatmap .png to bake height-lerp PBR composite textures (albedo, normal, ORM); give two comma-separated files for 5-8 layers |
 | `-tiling factor` | `4` | material layer UV repeat factor (> 0) across the terrain |
+| `-wrap` |  | sample -heightmap slope and concavity across its opposite borders, for a heightmap that tiles, instead of clamping at its edges |
 
 ## kiln road
 
@@ -3648,21 +3650,6 @@ kiln scopes [flags] <image.png|.exr|.hdr>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `histogram` | visual scope chart mode: histogram, waveform, parade, vectorscope or all |
 | `-o file` |  | optional visual scope chart PNG file |
-
-## kiln diff
-
-Compare two PNG renders pixel-by-pixel (metrics, diff bounding box and optional visual diff).
-
-```sh
-kiln diff [flags] <a.png> <b.png>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-fail-on-diff` |  | exit 1 when any pixel differs beyond -threshold |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | optional output PNG file for a labelled A \| B \| DIFF visual comparison image |
-| `-threshold N` |  | per-channel tolerance N (0-255): pixels within N on every channel count as identical |
 
 ## kiln reference
 
@@ -13159,25 +13146,6 @@ kiln mataudit [flags] <input.glb>
 | `-report format` |  | also write the findings as a CI report in format junit (JUnit XML) or sarif (SARIF 2.1.0, for GitHub code scanning); the exit status is unchanged |
 | `-report-out file` |  | with -report, the file to write the report to (default stdout, where the command's own output then goes to stderr) |
 | `-strict` |  | exit non-zero if any warning or error issue is reported |
-
-## kiln mipchain
-
-Generate a mipmap chain with linear-light sRGB, normal-map renormalization and alpha-coverage preservation.
-
-```sh
-kiln mipchain [flags] <input-image>
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-alpha-cutoff cutoff` |  | alpha-test cutoff in \[0, 1\] (> 0 scales lower-mip alpha to preserve mip-0 coverage) |
-| `-colorspace space` | `srgb` | color space: srgb (linear-light), linear (data maps) or normal (renormalized XYZ) |
-| `-filter filter` | `box` | downsampling filter: box, bilinear or lanczos |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-max-levels levels` |  | maximum mip levels to generate (0 generates full chain down to -min-size) |
-| `-min-size pixels` | `1` | minimum mip dimension in pixels (>= 1) |
-| `-out-dir directory` |  | output directory for mip\_00.png, ..., mipchain.json (required) |
-| `-strip file` |  | optional PNG file for a horizontal contact sheet of all mip levels |
 
 ## kiln monastery
 
