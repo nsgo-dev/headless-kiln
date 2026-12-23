@@ -358,32 +358,36 @@ func (bi *blendImport) duplis(o *blend.Object, n *ixNode) {
 	}
 	reported := map[*blend.Object]bool{}
 	for _, d := range o.Duplis {
-		c := d.Object
-		in := &ixNode{name: c.Name, m: inv.Mul(d.World)}
-		n.kids = append(n.kids, in)
-		if c.Instance != nil {
-			bi.instance(c, in, nil)
-		}
-		bi.lens(c, in)
-		if dr, ok := bi.draw(c); ok {
-			if dr.skin != nil {
-				dr.skin = nil
-				if !reported[c] {
-					bi.bd.drop("skin", c.Name, fmt.Sprintf("the copies of the mesh that %s instances are left in their rest pose, unskinned", o.Name))
-				}
+		bi.copyObject(o, n, d.Object, inv.Mul(d.World), reported)
+	}
+}
+
+// copyObject adds below node n a copy of object c that object o instances, at transform m in n's space: drawing its mesh unskinned, with the collection it instances, and not animated. reported holds the objects whose copies have been reported, so each is reported once.
+func (bi *blendImport) copyObject(o *blend.Object, n *ixNode, c *blend.Object, m polymesh.Mat4, reported map[*blend.Object]bool) {
+	in := &ixNode{name: c.Name, m: m}
+	n.kids = append(n.kids, in)
+	if c.Instance != nil {
+		bi.instance(c, in, nil)
+	}
+	bi.lens(c, in)
+	if dr, ok := bi.draw(c); ok {
+		if dr.skin != nil {
+			dr.skin = nil
+			if !reported[c] {
+				bi.bd.drop("skin", c.Name, fmt.Sprintf("the copies of the mesh that %s instances are left in their rest pose, unskinned", o.Name))
 			}
-			in.draws = append(in.draws, dr)
 		}
-		if reported[c] {
-			continue
-		}
-		reported[c] = true
-		if c.Anim.Actions() != nil {
-			bi.bd.drop("animation", c.Name, fmt.Sprintf("the copies of the object that %s instances are not animated", o.Name))
-		}
-		if len(c.Duplis) > 0 {
-			bi.bd.drop("instance", c.Name, fmt.Sprintf("the copies of the object that %s instances do not instance its own children in turn", o.Name))
-		}
+		in.draws = append(in.draws, dr)
+	}
+	if reported[c] {
+		return
+	}
+	reported[c] = true
+	if c.Anim.Actions() != nil {
+		bi.bd.drop("animation", c.Name, fmt.Sprintf("the copies of the object that %s instances are not animated", o.Name))
+	}
+	if len(c.Duplis) > 0 {
+		bi.bd.drop("instance", c.Name, fmt.Sprintf("the copies of the object that %s instances do not instance its own children in turn", o.Name))
 	}
 }
 

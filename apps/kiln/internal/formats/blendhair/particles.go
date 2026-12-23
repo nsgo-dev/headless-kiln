@@ -14,9 +14,11 @@ const (
 	TypeEmitter = 0
 	TypeHair    = 2
 	// ParticleSettings.ren_as
-	RenderNone = 0
-	RenderHalo = 1
-	RenderPath = 6
+	RenderNone       = 0
+	RenderHalo       = 1
+	RenderPath       = 6
+	RenderObject     = 7
+	RenderCollection = 8
 	// ParticleSettings.flag: unborn and dead particles shown, and B-Spline interpolation of the hair keys.
 	settingsUnborn  = 0x20
 	settingsDead    = 0x40
@@ -43,8 +45,10 @@ type System struct {
 	// Type is the kind of system, such as TypeEmitter or TypeHair, and Hair whether it is TypeHair.
 	Type int
 	Hair bool
-	// Render is how it renders, ParticleSettings.ren_as: RenderPath for hair drawn as strands, RenderNone for nothing, others for halos, objects or collections.
+	// Render is how it renders, ParticleSettings.ren_as: RenderPath for hair drawn as strands, RenderNone for nothing, RenderObject and RenderCollection for copies of an object or a collection's objects (Instancing), others for halos or lines.
 	Render int
+	// Instancing is what a system rendered as an object or a collection copies onto its particles, nil for other systems.
+	Instancing *Instancing
 	// Edited is whether its hair was edited in Particle Edit mode, so the file stores the hair Blender draws; Blender grows unedited hair anew from its seeded distribution.
 	Edited bool
 	// Dynamics is whether hair dynamics simulate it, and Children whether it grows child hairs around its own.
@@ -101,6 +105,9 @@ func ReadSystem(md blend.Modifier) *System {
 		s.Start, s.End, s.Lifetime = part.Float("sta"), part.Float("end"), part.Float("lifetime")
 		s.Size, s.RandomLifetime, s.RandomSize = part.Float("size"), part.Float("randlife"), part.Float("randsize")
 		s.ShowUnborn, s.ShowDead = part.Int("flag")&settingsUnborn != 0, part.Int("flag")&settingsDead != 0
+	}
+	if s.Render == RenderObject || s.Render == RenderCollection {
+		s.Instancing = readInstancing(md, part, s.Render)
 	}
 	s.Cache = ps.Get("pointcache")
 	for _, p := range ps.Elems("particles") {

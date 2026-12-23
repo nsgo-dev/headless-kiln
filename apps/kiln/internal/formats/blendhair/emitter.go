@@ -11,9 +11,10 @@ import (
 
 // Shown is the particles an emitter shows at a frame.
 type Shown struct {
-	// Index numbers each particle, and Positions and Size are its place in world space and its size.
+	// Index numbers each particle, and Positions, Rotations and Size are its place in world space, its rotation as a quaternion, w first, and its size. A cache that keeps no rotations, as one of particles that do not rotate, leaves them unturned.
 	Index     []int
 	Positions [][3]float32
+	Rotations [][4]float32
 	Size      []float32
 }
 
@@ -72,6 +73,11 @@ func (s *System) Show(c *blendsim.Cache, frame int) (*Shown, error) {
 		}
 		out.Index = append(out.Index, i)
 		out.Positions = append(out.Positions, fr.Location[k])
+		rot := [4]float32{1, 0, 0, 0}
+		if fr.Rotation != nil {
+			rot = fr.Rotation[k]
+		}
+		out.Rotations = append(out.Rotations, rot)
 		out.Size = append(out.Size, size)
 	}
 	return out, nil
