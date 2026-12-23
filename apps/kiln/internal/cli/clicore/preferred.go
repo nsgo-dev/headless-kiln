@@ -190,6 +190,7 @@ var MergedCommands = []Merged{
 	{"meshsmithy", "gen mesh blacksmithforge", "run it with -style village, its default, or armorer or subterranean for -style field and dwarven, each with its own defaults for the flags left unset; -width, -depth, -height, -lit and -seed keep their names and ranges with these styles"},
 	{"meshforge", "gen mesh craftstation", "run it with -style grindstone for its default, as the default is now quench, and the same flags otherwise, as it was only renamed because it builds crafting stations rather than a forge; kiln gen mesh blacksmithforge builds forges"},
 	{"meshchandeliers", "gen mesh chandelier", "run it with -style iron, its default, or baroque-crystal or antler for -style crystal and antler, each with its own defaults for the flags left unset; -candles is -lights, which defaults to 8 with these styles, and -width, -depth, -height, -lit and -seed keep their names and ranges"},
+	{"meshmechleg", "gen mesh mechlegs", "run it with -side right, or -side left, for its default chicken leg, adding -style biped or quad for -style heavy and spider, each with its own defaults for the flags left unset; -finish is -material, which takes olive, gunmetal, desert, arctic and industrial with -side, and -width, -depth, -height, -segments, -armor, -hydraulics and -seed keep their names and ranges"},
 }
 
 // MergedInto returns the entry of MergedCommands for the command name, if name was merged into another command.

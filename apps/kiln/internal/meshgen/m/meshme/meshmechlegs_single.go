@@ -2,7 +2,6 @@ package meshme
 
 import (
 	"errors"
-	"flag"
 	"fmt"
 	"math"
 	"os"
@@ -26,12 +25,6 @@ const (
 	mmlgMinSegments     = 8
 	mmlgMaxSegments     = 32
 )
-
-var MeshmechlegCommand = &clikit.Command{
-	Name:    "meshmechleg",
-	Summary: "Generate procedural giant mech leg assembly GLBs (chicken, heavy, spider)",
-	Define:  mmlgDefine,
-}
 
 type mmlgOptions struct {
 	style      string
@@ -71,110 +64,103 @@ type mmlgResult struct {
 	mmlgReport
 }
 
-func mmlgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath    string
-		style      string
-		side       string
-		finish     string
-		width      float64
-		depth      float64
-		height     float64
-		segments   int
-		armor      bool
-		hydraulics bool
-		seed       int64
-		asJSON     bool
-	)
+// mmlgStyles maps the -style values of gen mesh mechlegs to the single-leg styles kiln gen mesh mechleg built before it was merged into mechlegs, which -side selects.
+var mmlgStyles = map[string]string{
+	"reverse": "chicken",
+	"biped":   "heavy",
+	"quad":    "spider",
+}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mmlgDefaultStyle, "mech leg `style`: chicken (reverse-joint), heavy (assault walker), or spider (quadruped strut)")
-	fs.StringVar(&side, "side", mmlgDefaultSide, "leg `side`: right or left (mirrors geometry across X)")
-	fs.StringVar(&finish, "finish", "", "armor paint `finish`: olive, gunmetal, desert, arctic, or industrial (empty uses style default)")
-	fs.Float64Var(&width, "width", 0, "optional target width along X in `meters` (0 uses style default)")
-	fs.Float64Var(&depth, "depth", 0, "optional target depth along Z in `meters` (0 uses style default)")
-	fs.Float64Var(&height, "height", 0, "optional target height along Y in `meters` (0 uses style default)")
-	fs.IntVar(&segments, "segments", mmlgDefaultSegments, "radial `segments` for cylindrical drums, pistons, and cables (8..32)")
-	fs.BoolVar(&armor, "armor", true, "include outer chamfered armor plates, kneecap shields, and thigh shrouds")
-	fs.BoolVar(&hydraulics, "hydraulics", true, "include hydraulic shock pistons and rubber cable conduits")
-	fs.Int64Var(&seed, "seed", mmlgDefaultSeed, "deterministic PRNG `seed` for mechanical bolt phase and conduit variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// mmlgArgs are the mechlegs flags a single leg reads.
+type mmlgArgs struct {
+	style, side, material string
+	width, depth, height  float64
+	segments              int
+	armor, hydraulics     bool
+	seed                  int64
+	out                   string
+	asJSON                bool
+}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh mechleg takes no positional arguments, got %d", len(args))
+// mmlgRun builds one leg with the mechleg builder: -side picks it, -material is its -finish, and -width, -depth, -height, -segments, -armor, -hydraulics and -seed keep their names, each taking mechleg's default when unset and its range when set.
+func mmlgRun(a *clikit.IO, set map[string]bool, v mmlgArgs) error {
+	for _, name := range []string{"stride", "lit"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply with -side", name)
 		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh mechleg needs -o <output.glb>")
-		}
-
-		style = strings.ToLower(strings.TrimSpace(style))
-		switch style {
-		case "chicken", "heavy", "spider":
-		default:
-			return clikit.Usagef("-style must be chicken, heavy, or spider, got %q", style)
-		}
-
-		side = strings.ToLower(strings.TrimSpace(side))
-		switch side {
-		case "right", "left":
-		default:
-			return clikit.Usagef("-side must be right or left, got %q", side)
-		}
-
-		finish = strings.ToLower(strings.TrimSpace(finish))
-		if finish == "" {
-			finish = mmlgDefaultFinishForStyle(style)
-		} else {
-			switch finish {
-			case "olive", "gunmetal", "desert", "arctic", "industrial":
-			default:
-				return clikit.Usagef("-finish must be olive, gunmetal, desert, arctic, or industrial, got %q", finish)
-			}
-		}
-
-		if math.IsNaN(width) || math.IsInf(width, 0) || width < 0 {
-			return clikit.Usagef("-width must be finite and >= 0, got %v", width)
-		}
-		if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < 0 {
-			return clikit.Usagef("-depth must be finite and >= 0, got %v", depth)
-		}
-		if math.IsNaN(height) || math.IsInf(height, 0) || height < 0 {
-			return clikit.Usagef("-height must be finite and >= 0, got %v", height)
-		}
-		if segments < mmlgMinSegments || segments > mmlgMaxSegments {
-			return clikit.Usagef("-segments must be in [%d, %d], got %d", mmlgMinSegments, mmlgMaxSegments, segments)
-		}
-
-		opts := mmlgOptions{
-			style:      style,
-			side:       side,
-			finish:     finish,
-			width:      width,
-			depth:      depth,
-			height:     height,
-			segments:   segments,
-			armor:      armor,
-			hydraulics: hydraulics,
-			seed:       seed,
-		}
-
-		rep, err := mmlgWriteGLB(outPath, opts)
-		if err != nil {
-			return err
-		}
-
-		doc := mmlgResult{
-			Result:     clikit.Result{Version: clikit.JSONVersion, Command: "meshmechleg"},
-			mmlgReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, side=%s, finish=%s, size=%.2fx%.2fx%.2fm, armor=%t, hydraulics=%t, verts=%d, tris=%d, submeshes=%d)\n",
-				rep.Output, rep.Style, rep.Side, rep.Finish, rep.Width, rep.Height, rep.Depth, rep.Armor, rep.Hydraulics, rep.Vertices, rep.Triangles, rep.Submeshes)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+	style := mmlgStyles[v.style]
+	side := strings.ToLower(strings.TrimSpace(v.side))
+	switch side {
+	case "right", "left":
+	default:
+		return clikit.Usagef("-side must be right or left, got %q", v.side)
+	}
+	finish := strings.ToLower(strings.TrimSpace(v.material))
+	if finish == "" {
+		finish = mmlgDefaultFinishForStyle(style)
+	} else {
+		switch finish {
+		case "olive", "gunmetal", "desert", "arctic", "industrial":
+		default:
+			return clikit.Usagef("-material must be olive, gunmetal, desert, arctic, or industrial with -side, got %q", v.material)
+		}
+	}
+	var width, depth, height float64
+	if set["width"] {
+		width = v.width
+	}
+	if set["depth"] {
+		depth = v.depth
+	}
+	if set["height"] {
+		height = v.height
+	}
+	if math.IsNaN(width) || math.IsInf(width, 0) || width < 0 {
+		return clikit.Usagef("-width must be finite and >= 0, got %v", width)
+	}
+	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < 0 {
+		return clikit.Usagef("-depth must be finite and >= 0, got %v", depth)
+	}
+	if math.IsNaN(height) || math.IsInf(height, 0) || height < 0 {
+		return clikit.Usagef("-height must be finite and >= 0, got %v", height)
+	}
+	segments := v.segments
+	if segments < mmlgMinSegments || segments > mmlgMaxSegments {
+		return clikit.Usagef("-segments must be in [%d, %d], got %d", mmlgMinSegments, mmlgMaxSegments, segments)
+	}
+	seed := mmlgDefaultSeed
+	if set["seed"] {
+		seed = v.seed
+	}
+
+	opts := mmlgOptions{
+		style:      style,
+		side:       side,
+		finish:     finish,
+		width:      width,
+		depth:      depth,
+		height:     height,
+		segments:   segments,
+		armor:      v.armor,
+		hydraulics: v.hydraulics,
+		seed:       seed,
+	}
+
+	rep, err := mmlgWriteGLB(v.out, opts)
+	if err != nil {
+		return err
+	}
+
+	doc := mmlgResult{
+		Result:     clikit.Result{Version: clikit.JSONVersion, Command: "meshmechlegs"},
+		mmlgReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (style=%s, side=%s, material=%s, size=%.2fx%.2fx%.2fm, armor=%t, hydraulics=%t, verts=%d, tris=%d, submeshes=%d)\n",
+			rep.Output, v.style, rep.Side, rep.Finish, rep.Width, rep.Height, rep.Depth, rep.Armor, rep.Hydraulics, rep.Vertices, rep.Triangles, rep.Submeshes)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 func mmlgDefaultFinishForStyle(style string) string {

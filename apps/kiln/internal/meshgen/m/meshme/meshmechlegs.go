@@ -40,7 +40,7 @@ const (
 
 var MeshmechlegsCommand = &clikit.Command{
 	Name:    "meshmechlegs",
-	Summary: "Generate procedural bipedal and quadruped mech lower-chassis walker legs GLBs (reverse, biped, quad)",
+	Summary: "Generate procedural bipedal and quadruped mech lower-chassis walker legs GLBs (reverse, biped, quad), or a single leg with -side",
 	Define:  mmchlDefine,
 }
 
@@ -130,6 +130,11 @@ func mmchlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		lit      bool
 		seed     int64
 		asJSON   bool
+
+		side       string
+		segments   int
+		armor      bool
+		hydraulics bool
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
@@ -138,7 +143,11 @@ func mmchlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&depth, "depth", 0, "overall stance `depth` in meters (0 uses style default; otherwise 0.5..40.0)")
 	fs.Float64Var(&height, "height", 0, "overall mech legs `height` to turret ring in meters (0 uses style default; otherwise 0.5..40.0)")
 	fs.Float64Var(&stride, "stride", mmchlDefaultStride, "walking `stride` pose offset in [0.0, 1.0] (0 = neutral stance, 1 = full stride)")
-	fs.StringVar(&material, "material", "", "armor material `preset`: military, industrial, desert, arctic, stealth, or crimson (default depends on style)")
+	fs.StringVar(&material, "material", "", "armor material `preset`: military, industrial, desert, arctic, stealth, or crimson, or olive, gunmetal, desert, arctic or industrial paint with -side (default depends on style)")
+	fs.StringVar(&side, "side", "", "build a single leg, `right` or left (mirrored across X), instead of the whole chassis: the reverse-joint chicken leg, heavy assault walker leg or spider strut for reverse, biped and quad")
+	fs.IntVar(&segments, "segments", mmlgDefaultSegments, "radial `segments` for drums, pistons and cables with -side (8..32)")
+	fs.BoolVar(&armor, "armor", true, "include armor plates, kneecap shields and thigh shrouds with -side")
+	fs.BoolVar(&hydraulics, "hydraulics", true, "include hydraulic shock pistons and cable conduits with -side")
 	fs.BoolVar(&lit, "lit", mmchlDefaultLit, "enable glowing servo status rings and chassis warning indicators")
 	fs.Int64Var(&seed, "seed", mmchlDefaultSeed, "deterministic PRNG `seed` for armor panel and conduit variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -155,6 +164,16 @@ func mmchlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
 		if !mmchlValidStyle(styleNorm) {
 			return clikit.Usagef("-style must be reverse, biped, or quad, got %q", style)
+		}
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if set["side"] {
+			return mmlgRun(a, set, mmlgArgs{style: styleNorm, side: side, material: material, width: width, depth: depth, height: height, segments: segments, armor: armor, hydraulics: hydraulics, seed: seed, out: outPath, asJSON: asJSON})
+		}
+		for _, name := range []string{"segments", "armor", "hydraulics"} {
+			if set[name] {
+				return clikit.Usagef("-%s applies only with -side", name)
+			}
 		}
 
 		if math.IsNaN(width) || math.IsInf(width, 0) || width < 0 || (width > 0 && (width < mmchlMinDim || width > mmchlMaxDim)) {
