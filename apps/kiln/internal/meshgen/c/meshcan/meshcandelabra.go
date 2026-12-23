@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshbook"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	_ "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenedistillery"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
@@ -34,7 +35,7 @@ const (
 
 var MeshcandelabraCommand = &clikit.Command{
 	Name:    "meshcandelabra",
-	Summary: "Generate procedural candelabra, floor candlestand, gothic sconce, menorah, and melted-wax candle cluster GLBs",
+	Summary: "Generate procedural candelabra, floor candlestand, gothic sconce, menorah, melted-wax candle cluster, and standing baluster candelabra GLBs",
 	Define:  mcndDefine,
 }
 
@@ -81,16 +82,28 @@ func mcndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		finish  string
 		seed    int64
 		asJSON  bool
+
+		radius      float64
+		drop        float64
+		frameColor  string
+		candleColor string
+		glowColor   string
 	)
+	bal := authormeshbook.DefaultMeshChandelierOptions()
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mcndDefaultPreset, "candelabra `preset`: table, floor, gothic, wall, menorah, or melted")
+	fs.StringVar(&preset, "preset", mcndDefaultPreset, "candelabra `preset`: table, floor, gothic, wall, menorah, melted, or baluster, the standing candelabra with a pedestal base, baluster stem and S-curved branches")
 	fs.Float64Var(&scale, "scale", mcndDefaultScale, "uniform `scale` multiplier (> 0)")
-	fs.IntVar(&arms, "arms", mcndDefaultArms, "number of candle `arms` (3, 5, or 7)")
+	fs.IntVar(&arms, "arms", mcndDefaultArms, "number of candle `arms` (3, 5, or 7; 4..16 and default 8 with -preset baluster)")
 	fs.BoolVar(&lit, "lit", mcndDefaultLit, "include emissive teardrop candle flames")
 	fs.BoolVar(&drips, "drips", mcndDefaultDrips, "include melted wax drip ridges")
 	fs.StringVar(&finish, "finish", mcndDefaultFinish, "metal `finish`: brass, silver, iron, gilded, or weathered")
 	fs.Int64Var(&seed, "seed", mcndDefaultSeed, "deterministic PRNG `seed` for candle height and wax drip variation")
+	fs.Float64Var(&radius, "radius", bal.Radius, "branch `radius` in metres with -preset baluster (> 0)")
+	fs.Float64Var(&drop, "drop", bal.Drop, "standing `height` in metres with -preset baluster (> 0)")
+	fs.StringVar(&frameColor, "frame-color", bal.FrameColor, "frame sRGB `#RRGGBB` base color with -preset baluster (empty uses #c49e52)")
+	fs.StringVar(&candleColor, "candle-color", bal.CandleColor, "wax candle sRGB `#RRGGBB` base color with -preset baluster")
+	fs.StringVar(&glowColor, "glow-color", bal.GlowColor, "emissive flame sRGB `#RRGGBB` glow color with -preset baluster")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -103,10 +116,20 @@ func mcndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		presetNorm := strings.ToLower(strings.TrimSpace(preset))
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if presetNorm == mcndBalusterPreset {
+			return mcndRunBaluster(a, set, mcndBalusterArgs{radius: radius, drop: drop, arms: arms, lit: lit, frameColor: frameColor, candleColor: candleColor, glowColor: glowColor, seed: seed, out: outPath, asJSON: asJSON})
+		}
+		for _, name := range []string{"radius", "drop", "frame-color", "candle-color", "glow-color"} {
+			if set[name] {
+				return clikit.Usagef("-%s applies only to -preset %s", name, mcndBalusterPreset)
+			}
+		}
 		switch presetNorm {
 		case "table", "floor", "gothic", "wall", "menorah", "melted":
 		default:
-			return clikit.Usagef("-preset must be table, floor, gothic, wall, menorah, or melted, got %q", preset)
+			return clikit.Usagef("-preset must be table, floor, gothic, wall, menorah, melted, or baluster, got %q", preset)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {

@@ -11,7 +11,7 @@ import (
 
 var MeshchandelierCommand = &clikit.Command{
 	Name:    "meshchandelier",
-	Summary: "Generate procedural overhead chandelier and candelabra lighting fixtures (wheel, gothic, crystal, candelabra, industrial) with PBR frame, wax, and emissive flame materials",
+	Summary: "Generate procedural overhead chandelier lighting fixtures (wheel, gothic, crystal, industrial, iron, baroque-crystal, antler) with PBR frame, wax, and emissive flame materials",
 	Define:  mchdDefine,
 }
 
@@ -32,15 +32,21 @@ func mchdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		frameColor  string
 		candleColor string
 		glowColor   string
+		width       float64
+		depth       float64
+		height      float64
 		seed        int64
 		outPath     string
 		asJSON      bool
 	)
 
-	fs.StringVar(&style, "style", defaults.Style, "fixture `style`: wheel, gothic, crystal, candelabra, or industrial")
+	fs.StringVar(&style, "style", defaults.Style, "fixture `style`: wheel, gothic, crystal, industrial, or one of "+strings.Join(mchndStyleNames, ", ")+", the medieval wrought-iron wheel, Baroque crystal palace and rustic antler lodge chandeliers (kiln gen mesh candelabra -preset baluster builds the standing candelabra)")
 	fs.Float64Var(&radius, "radius", defaults.Radius, "outer ring `radius` in metres (> 0)")
-	fs.Float64Var(&drop, "drop", defaults.Drop, "suspension `drop` height in metres (> 0; standing height for candelabra)")
-	fs.IntVar(&lights, "lights", defaults.Lights, "number of candles or pendant `lights` around the fixture (4..16)")
+	fs.Float64Var(&drop, "drop", defaults.Drop, "suspension `drop` height in metres (> 0)")
+	fs.IntVar(&lights, "lights", defaults.Lights, "number of candles or pendant `lights` around the fixture (4..16; default 8 with "+strings.Join(mchndStyleNames, ", ")+")")
+	fs.Float64Var(&width, "width", 0, "overall chandelier `width` along X in meters with "+strings.Join(mchndStyleNames, ", ")+" (0 = style default; else 0.5..5)")
+	fs.Float64Var(&depth, "depth", 0, "overall chandelier `depth` along Z in meters with "+strings.Join(mchndStyleNames, ", ")+" (0 = style default; else 0.5..5)")
+	fs.Float64Var(&height, "height", 0, "overall chandelier `height` along +Y in meters with "+strings.Join(mchndStyleNames, ", ")+" (0 = style default; else 0.5..5)")
 	fs.IntVar(&tiers, "tiers", defaults.Tiers, "number of stacked rings for gothic and crystal `tiers` (1..3)")
 	fs.BoolVar(&lit, "lit", defaults.Lit, "generate glowing emissive flames or bulbs (false for unlit fixture)")
 	fs.StringVar(&frameColor, "frame-color", defaults.FrameColor, "frame material sRGB `#RRGGBB` base color (empty uses style default)")
@@ -57,6 +63,20 @@ func mchdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
 			return clikit.Usagef("gen mesh chandelier needs -o <output.glb>")
+		}
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		styleNorm := strings.ToLower(strings.TrimSpace(style))
+		if _, ok := mchndStyleValues[styleNorm]; ok {
+			return mchndRun(a, set, mchndArgs{style: styleNorm, width: width, depth: depth, height: height, lights: lights, lit: lit, seed: seed, out: outPath, asJSON: asJSON})
+		}
+		if styleNorm == "candelabra" {
+			return clikit.Usagef("-style candelabra moved to kiln gen mesh candelabra -preset baluster, which takes the same flags with -arms for -lights")
+		}
+		for _, name := range []string{"width", "depth", "height"} {
+			if set[name] {
+				return clikit.Usagef("-%s applies only to -style %s", name, strings.Join(mchndStyleNames, ", "))
+			}
 		}
 
 		opts := authormeshbook.MeshChandelierOptions{

@@ -61,21 +61,19 @@ func TestMeshChandelierCLIOperations(t *testing.T) {
 		t.Fatalf("expected 3 materials in GLB, got %d", len(gdoc.Materials))
 	}
 
-	// Plain text output for grounded candelabra, unlit.
+	// The standing candelabra moved to gen mesh candelabra -preset baluster.
 	candOut := filepath.Join(dir, "candelabra.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "chandelier",
 		"-style", "candelabra",
-		"-lights", "5",
-		"-lit=false",
 		"-o", candOut,
-	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh chandelier candelabra exit %d, stderr=%s", code, stderr.String())
+	}, nil, &stdout, &stderr); code != ExitUsage {
+		t.Fatalf("gen mesh chandelier -style candelabra exit %d, want %d", code, ExitUsage)
 	}
-	if !strings.Contains(stdout.String(), "style=candelabra") || !strings.Contains(stdout.String(), "lit=false") {
-		t.Fatalf("unexpected plain output: %q", stdout.String())
+	if !strings.Contains(stderr.String(), "gen mesh candelabra -preset baluster") {
+		t.Fatalf("stderr %q does not name the replacement", stderr.String())
 	}
 }
 

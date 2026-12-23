@@ -10,7 +10,6 @@ var Generators = []*clikit.Command{
 	MeshchairliftCommand,
 	MeshchaiseloungeCommand,
 	MeshchandelierCommand,
-	MeshchandeliersCommand,
 	MeshchariotCommand,
 	MeshcheckoutCommand,
 	MeshcheckpointCommand,
