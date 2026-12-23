@@ -177,6 +177,7 @@ var MergedCommands = []Merged{
 	{"meshartillery", "gen mesh cannon", "run it with -style howitzer -ammo for its default, or -style deck-gun or coastal-mortar with -ammo for naval and mortar, each with its own defaults for the other flags left unset; -depth is -length, -shells is -ammo, which is off unless given, and -elev, -width, -height and -seed keep their names"},
 	{"meshartillerygun", "gen mesh cannon", "run it with -style modern-howitzer for its default howitzer style or -style wwii, and run kiln gen mesh railgun -style siege for railgun, each with its own defaults for the flags left unset; -length is -depth on railgun, and -elev, -width, -height, -material and -seed keep their names"},
 	{"meshcannonfield", "gen mesh cannon", "run it with -style napoleonic -ammo for its default field style, or -style carronade or siege-gun with -ammo for naval and fortress, each with its own defaults for the other flags left unset; -depth is -length, -ammo is off unless given, and -elev, -width, -height and -seed keep their names"},
+	{"meshgeneratorpod", "gen mesh generator", "run it with -style skid-diesel, its default, or outrigger-fusion or roll-cage for -style fusion and portable; -material, -width, -depth, -height and -seed keep their names, ranges and defaults with these styles, and -lit keeps its name"},
 }
 
 // MergedInto returns the entry of MergedCommands for the command name, if name was merged into another command.

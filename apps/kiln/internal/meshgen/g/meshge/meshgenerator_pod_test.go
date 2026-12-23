@@ -29,8 +29,8 @@ func TestMeshGeneratorPodAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "mesh", "generatorpod",
-				"-style", tc.name,
+				"gen", "mesh", "generator",
+				"-style", mgnpdTestStyles[tc.name],
 				"-width", "1.8",
 				"-depth", "1.05",
 				"-height", "1.35",
@@ -151,8 +151,8 @@ func TestMeshGeneratorPodVariationsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "generatorpod",
-			"-style", "diesel",
+			"gen", "mesh", "generator",
+			"-style", "skid-diesel",
 			"-material", "desert",
 			"-seed", "42",
 			"-o", out,
@@ -181,8 +181,8 @@ func TestMeshGeneratorPodVariationsAndDeterminism(t *testing.T) {
 	outSeed := filepath.Join(dir, "diesel_seed.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"gen", "mesh", "generatorpod",
-		"-style", "diesel",
+		"gen", "mesh", "generator",
+		"-style", "skid-diesel",
 		"-material", "desert",
 		"-seed", "105",
 		"-o", outSeed,
@@ -239,21 +239,38 @@ func TestMeshGeneratorPodCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "generatorpod"},
-		{"gen", "mesh", "generatorpod", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "generatorpod", "-style", "unknown", "-o", outPath},
-		{"gen", "mesh", "generatorpod", "-material", "unknown", "-o", outPath},
-		{"gen", "mesh", "generatorpod", "-width", "0", "-o", outPath},
-		{"gen", "mesh", "generatorpod", "-depth", "-1", "-o", outPath},
-		{"gen", "mesh", "generatorpod", "-height", "0", "-o", outPath},
-		{"gen", "mesh", "generatorpod", "-width", "NaN", "-o", outPath},
-		{"gen", "mesh", "generatorpod", "-height", "Inf", "-o", outPath},
+		{"gen", "mesh", "generator"},
+		{"gen", "mesh", "generator", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "generator", "-style", "skid-diesel", "-material", "unknown", "-o", outPath},
+		{"gen", "mesh", "generator", "-style", "skid-diesel", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "generator", "-style", "skid-diesel", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "generator", "-style", "skid-diesel", "-height", "0", "-o", outPath},
+		{"gen", "mesh", "generator", "-style", "skid-diesel", "-width", "NaN", "-o", outPath},
+		{"gen", "mesh", "generator", "-style", "skid-diesel", "-height", "Inf", "-o", outPath},
 	}
 
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer
 		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {
 			t.Fatalf("args %v: got exit %d, want ExitUsage (%d); stderr=%s", args, code, ExitUsage, stderr.String())
+		}
+	}
+}
+
+// mgnpdTestStyles are the generator styles that build each generator pod style.
+var mgnpdTestStyles = map[string]string{"diesel": "skid-diesel", "fusion": "outrigger-fusion", "portable": "roll-cage"}
+
+func TestMeshGeneratorPodFlagsRejectedElsewhere(t *testing.T) {
+	outPath := filepath.Join(t.TempDir(), "x.glb")
+	for _, args := range [][]string{
+		{"gen", "mesh", "generator", "-style", "diesel", "-width", "1.2", "-o", outPath},
+		{"gen", "mesh", "generator", "-seed", "3", "-o", outPath},
+		{"gen", "mesh", "generator", "-style", "roll-cage", "-scale", "1.5", "-o", outPath},
+		{"gen", "mesh", "generator", "-style", "skid-diesel", "-body-color", "#112233", "-o", outPath},
+	} {
+		var stdout, stderr bytes.Buffer
+		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {
+			t.Fatalf("%v: exit %d, want usage error; stderr=%s", args, code, stderr.String())
 		}
 	}
 }

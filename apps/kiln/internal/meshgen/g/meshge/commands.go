@@ -8,5 +8,4 @@ var Generators = []*clikit.Command{
 	MeshgearCommand,
 	MeshgemCommand,
 	MeshgeneratorCommand,
-	MeshgeneratorpodCommand,
 }

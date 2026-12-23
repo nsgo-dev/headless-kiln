@@ -32,12 +32,6 @@ const (
 	mgnpdRingSegs      = 24
 )
 
-var MeshgeneratorpodCommand = &clikit.Command{
-	Name:    "meshgeneratorpod",
-	Summary: "Generate procedural field and portable power generator pod GLBs (diesel, fusion, portable)",
-	Define:  mgnpdDefine,
-}
-
 type mgnpdOptions struct {
 	style    string
 	material string
@@ -71,87 +65,87 @@ type mgnpdResult struct {
 	mgnpdReport
 }
 
-func mgnpdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath  string
-		style    string
-		material string
-		width    float64
-		depth    float64
-		height   float64
-		lit      bool
-		seed     int64
-		asJSON   bool
-	)
+// mgnpdStyles maps the -style values of gen mesh generator that build the skid-mounted diesel, outrigger fusion and roll-cage portable generator pods kiln gen mesh generatorpod made, before it was merged into generator, to that builder's own style names.
+var mgnpdStyles = map[string]string{"skid-diesel": "diesel", "outrigger-fusion": "fusion", "roll-cage": "portable"}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mgnpdDefaultStyle, "generator pod `style`: diesel, fusion, or portable")
-	fs.StringVar(&material, "material", "", "material `preset`: olive, desert, safety, scifi, or weathered (empty uses style default)")
-	fs.Float64Var(&width, "width", mgnpdDefaultWidth, "overall generator pod `width` in meters (> 0)")
-	fs.Float64Var(&depth, "depth", mgnpdDefaultDepth, "overall generator pod `depth` in meters (> 0)")
-	fs.Float64Var(&height, "height", mgnpdDefaultHeight, "overall generator pod `height` in meters (> 0)")
-	fs.BoolVar(&lit, "lit", true, "illuminate status LEDs, backlit gauges, and fusion containment coils")
-	fs.Int64Var(&seed, "seed", mgnpdDefaultSeed, "deterministic PRNG `seed` for control switch, gauge, and hardware variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// mgnpdOnly are the flags that only those styles read.
+var mgnpdOnly = []string{"material", "width", "depth", "height", "seed"}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh generatorpod takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh generatorpod needs -o <output.glb>")
-		}
+// mgnpdFlags are those styles' own flags.
+type mgnpdFlags struct {
+	material string
+	width    float64
+	depth    float64
+	height   float64
+	seed     int64
+}
 
-		style = strings.ToLower(strings.TrimSpace(style))
-		switch style {
-		case "diesel", "fusion", "portable":
-		default:
-			return clikit.Usagef("-style must be diesel, fusion, or portable, got %q", style)
-		}
+func (f *mgnpdFlags) define(fs *flag.FlagSet) {
+	fs.StringVar(&f.material, "material", "", "with -style skid-diesel, outrigger-fusion or roll-cage, material `preset`: olive, desert, safety, scifi, or weathered (empty uses style default)")
+	fs.Float64Var(&f.width, "width", mgnpdDefaultWidth, "with -style skid-diesel, outrigger-fusion or roll-cage, overall generator pod `width` in meters (> 0)")
+	fs.Float64Var(&f.depth, "depth", mgnpdDefaultDepth, "with -style skid-diesel, outrigger-fusion or roll-cage, overall generator pod `depth` in meters (> 0)")
+	fs.Float64Var(&f.height, "height", mgnpdDefaultHeight, "with -style skid-diesel, outrigger-fusion or roll-cage, overall generator pod `height` in meters (> 0)")
+	fs.Int64Var(&f.seed, "seed", mgnpdDefaultSeed, "with -style skid-diesel, outrigger-fusion or roll-cage, deterministic PRNG `seed` for control switch, gauge, and hardware variation")
+}
 
-		material = strings.ToLower(strings.TrimSpace(material))
-		if material == "" {
-			material = mgnpdDefaultMaterialForStyle(style)
-		} else if !mgnpdValidMaterial(material) {
-			return clikit.Usagef("-material must be olive, desert, safety, scifi, or weathered, got %q", material)
-		}
+// mgnpdArgs are the generator flags those styles read besides their own.
+type mgnpdArgs struct {
+	style  string
+	lit    bool
+	out    string
+	asJSON bool
+	flags  mgnpdFlags
+}
 
-		if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {
-			return clikit.Usagef("-width must be finite and > 0, got %v", width)
+// mgnpdRun builds -style skid-diesel, outrigger-fusion or roll-cage; -lit defaults to true for them as for the generator's own styles.
+func mgnpdRun(a *clikit.IO, set map[string]bool, v mgnpdArgs) error {
+	for _, name := range []string{"scale", "body-color", "frame-color", "glow-color"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.style)
 		}
-		if math.IsNaN(depth) || math.IsInf(depth, 0) || depth <= 0 {
-			return clikit.Usagef("-depth must be finite and > 0, got %v", depth)
-		}
-		if math.IsNaN(height) || math.IsInf(height, 0) || height <= 0 {
-			return clikit.Usagef("-height must be finite and > 0, got %v", height)
-		}
-
-		opts := mgnpdOptions{
-			style:    style,
-			material: material,
-			width:    width,
-			depth:    depth,
-			height:   height,
-			lit:      lit,
-			seed:     seed,
-		}
-
-		rep, err := mgnpdWriteGLB(outPath, opts)
-		if err != nil {
-			return err
-		}
-
-		doc := mgnpdResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshgeneratorpod"},
-			mgnpdReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, material=%s, lit=%t, verts=%d, tris=%d, submeshes=%d)\n",
-				doc.Output, doc.Style, doc.Material, doc.Lit, doc.Vertices, doc.Triangles, doc.Submeshes)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+	style := mgnpdStyles[v.style]
+	material := strings.ToLower(strings.TrimSpace(v.flags.material))
+	if material == "" {
+		material = mgnpdDefaultMaterialForStyle(style)
+	} else if !mgnpdValidMaterial(material) {
+		return clikit.Usagef("-material must be olive, desert, safety, scifi, or weathered, got %q", material)
+	}
+	width, depth, height := v.flags.width, v.flags.depth, v.flags.height
+	if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {
+		return clikit.Usagef("-width must be finite and > 0, got %v", width)
+	}
+	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth <= 0 {
+		return clikit.Usagef("-depth must be finite and > 0, got %v", depth)
+	}
+	if math.IsNaN(height) || math.IsInf(height, 0) || height <= 0 {
+		return clikit.Usagef("-height must be finite and > 0, got %v", height)
+	}
+
+	opts := mgnpdOptions{
+		style:    style,
+		material: material,
+		width:    width,
+		depth:    depth,
+		height:   height,
+		lit:      v.lit,
+		seed:     v.flags.seed,
+	}
+
+	rep, err := mgnpdWriteGLB(v.out, opts)
+	if err != nil {
+		return err
+	}
+
+	doc := mgnpdResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshgenerator"},
+		mgnpdReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (style=%s, material=%s, lit=%t, verts=%d, tris=%d, submeshes=%d)\n",
+			doc.Output, doc.Style, doc.Material, doc.Lit, doc.Vertices, doc.Triangles, doc.Submeshes)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 func mgnpdDefaultMaterialForStyle(style string) string {
