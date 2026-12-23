@@ -13,7 +13,7 @@ import (
 
 var MeshcatapultCommand = &clikit.Command{
 	Name:    "meshcatapult",
-	Summary: "Generate a procedural medieval siege engine GLB (mangonel, trebuchet, onager, ram, or warwagon)",
+	Summary: "Generate a procedural medieval siege engine GLB (mangonel, trebuchet, onager, ram, warwagon, torsion-onager, iron-mangonel, or firepot)",
 	Define:  mctpDefine,
 }
 
@@ -36,10 +36,11 @@ func mctpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		stoneColor string
 		seed       int64
 		asJSON     bool
+		siege      mctpsFlags
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "siege engine `style`: mangonel, trebuchet, onager, ram, or warwagon")
+	fs.StringVar(&style, "style", defaults.Style, "siege engine `style`: mangonel, trebuchet, onager, ram, or warwagon, or torsion-onager, iron-mangonel, or firepot for the Roman torsion onager, iron-banded mangonel and fire-pot incendiary launcher, which take -width and -lit, raise -arm-angle from 22 (cocked) to 82 (fired) degrees with 43 as default, and reject -loaded and the color flags (kiln gen mesh trebuchet and kiln gen mesh batteringram make fuller trebuchets and battering rams)")
 	fs.Float64Var(&length, "length", defaults.Length, "overall chassis `length` in metres [0.5, 50]")
 	fs.Float64Var(&height, "height", defaults.Height, "overall frame `height` in metres [0.5, 50]")
 	fs.Float64Var(&armAngle, "arm-angle", defaults.ArmAngle, "throwing arm or ram pose `degrees` [0, 90]")
@@ -49,6 +50,7 @@ func mctpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&stoneColor, "stone-color", defaults.StoneColor, "sRGB `#RRGGBB` stone boulder colour")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic RNG `seed` for boulder faceting and timber variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	siege.define(fs)
 
 	return func(args []string) error {
 		if len(args) != 0 {
@@ -59,10 +61,22 @@ func mctpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("gen mesh catapult needs -o <output.glb>")
 		}
 		normStyle := strings.ToLower(strings.TrimSpace(style))
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if _, ok := mctpsStyles[normStyle]; ok {
+			return mctpsRun(a, set, mctpsArgs{
+				style: normStyle, length: length, height: height, armAngle: armAngle, seed: seed, out: outPath, asJSON: asJSON, flags: siege,
+			})
+		}
 		switch normStyle {
 		case "mangonel", "trebuchet", "onager", "ram", "warwagon":
 		default:
-			return clikit.Usagef("-style must be mangonel, trebuchet, onager, ram, or warwagon, got %q", style)
+			return clikit.Usagef("-style must be mangonel, trebuchet, onager, ram, warwagon, torsion-onager, iron-mangonel, or firepot, got %q", style)
+		}
+		for _, name := range mctpsOnly {
+			if set[name] {
+				return clikit.Usagef("-%s applies to -style torsion-onager, iron-mangonel, or firepot only", name)
+			}
 		}
 		if math.IsNaN(length) || math.IsInf(length, 0) || length < 0.5 || length > 50 {
 			return clikit.Usagef("-length must be in [0.5, 50], got %v", length)

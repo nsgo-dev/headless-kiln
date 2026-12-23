@@ -12,6 +12,9 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
+// mctpsTestStyles are the catapult styles that build each siege catapult style.
+var mctpsTestStyles = map[string]string{"onager": "torsion-onager", "mangonel": "iron-mangonel", "firepot": "firepot"}
+
 func TestMeshCatapultSiegeAllStylesAndMeshValidity(t *testing.T) {
 	styles := []struct {
 		name         string
@@ -85,9 +88,9 @@ func TestMeshCatapultSiegeAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "mesh", "catapultsiege",
-				"-style", tc.name,
-				"-arm", "0.35",
+				"gen", "mesh", "catapult",
+				"-style", mctpsTestStyles[tc.name],
+				"-arm-angle", "43",
 				"-lit=true",
 				"-seed", "7",
 				"-json",
@@ -101,7 +104,7 @@ func TestMeshCatapultSiegeAllStylesAndMeshValidity(t *testing.T) {
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Submeshes < tc.minSubmeshes {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Submeshes < tc.minSubmeshes || doc.Style != mctpsTestStyles[tc.name] || doc.Arm != 0.35 {
 				t.Fatalf("unexpected CLI JSON result: %+v", doc)
 			}
 
@@ -126,12 +129,12 @@ func TestMeshCatapultSiegeFlagsArmLitAndDeterminism(t *testing.T) {
 	outB := filepath.Join(dir, "det_b.glb")
 
 	args := []string{
-		"gen", "mesh", "catapultsiege",
+		"gen", "mesh", "catapult",
 		"-style", "firepot",
 		"-width", "2.8",
-		"-depth", "4.2",
+		"-length", "4.2",
 		"-height", "3.0",
-		"-arm", "0.65",
+		"-arm-angle", "61",
 		"-lit=true",
 		"-seed", "42",
 	}
@@ -244,16 +247,18 @@ func TestMeshCatapultSiegeCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "catapultsiege"},
-		{"gen", "mesh", "catapultsiege", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "catapultsiege", "-o", filepath.Join(dir, "out.obj")},
-		{"gen", "mesh", "catapultsiege", "-style", "trebuchet", "-o", outPath},
-		{"gen", "mesh", "catapultsiege", "-width", "0", "-o", outPath},
-		{"gen", "mesh", "catapultsiege", "-width", "-2", "-o", outPath},
-		{"gen", "mesh", "catapultsiege", "-depth", "0", "-o", outPath},
-		{"gen", "mesh", "catapultsiege", "-height", "-1", "-o", outPath},
-		{"gen", "mesh", "catapultsiege", "-arm", "-0.1", "-o", outPath},
-		{"gen", "mesh", "catapultsiege", "-arm", "1.1", "-o", outPath},
+		{"gen", "mesh", "catapult", "-style", "torsion-onager"},
+		{"gen", "mesh", "catapult", "-style", "torsion-onager", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "catapult", "-style", "torsion-onager", "-o", filepath.Join(dir, "out.obj")},
+		{"gen", "mesh", "catapult", "-style", "siege", "-o", outPath},
+		{"gen", "mesh", "catapult", "-style", "torsion-onager", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "catapult", "-style", "torsion-onager", "-width", "-2", "-o", outPath},
+		{"gen", "mesh", "catapult", "-style", "torsion-onager", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "catapult", "-style", "torsion-onager", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "catapult", "-style", "torsion-onager", "-arm-angle", "21", "-o", outPath},
+		{"gen", "mesh", "catapult", "-style", "torsion-onager", "-arm-angle", "83", "-o", outPath},
+		{"gen", "mesh", "catapult", "-style", "iron-mangonel", "-loaded", "-o", outPath},
+		{"gen", "mesh", "catapult", "-style", "mangonel", "-lit", "-o", outPath},
 	}
 
 	for _, args := range cases {

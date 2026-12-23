@@ -25,12 +25,6 @@ const (
 	mctpsDefaultSeed  = int64(1)
 )
 
-var MeshcatapultsiegeCommand = &clikit.Command{
-	Name:    "meshcatapultsiege",
-	Summary: "Generate procedural medieval siege catapult GLBs (Roman torsion onager, iron-banded mangonel, and fire-pot incendiary launcher)",
-	Define:  mctpsDefine,
-}
-
 type mctpsOptions struct {
 	Style  string
 	Width  float64
@@ -64,101 +58,114 @@ type mctpsResult struct {
 	mctpsReport
 }
 
-func mctpsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath string
-		style   string
-		width   float64
-		depth   float64
-		height  float64
-		arm     float64
-		lit     bool
-		seed    int64
-		asJSON  bool
-	)
+// mctpsStyles maps the -style values of gen mesh catapult that build the Roman torsion onager, iron-banded mangonel and fire-pot incendiary launcher kiln gen mesh catapultsiege made, before it was merged into catapult, to that builder's own style names.
+var mctpsStyles = map[string]string{"torsion-onager": "onager", "iron-mangonel": "mangonel", "firepot": "firepot"}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mctpsDefaultStyle, "siege catapult `style`: onager, mangonel, or firepot")
-	fs.Float64Var(&width, "width", 0, "overall chassis `width` in meters (0 uses style default)")
-	fs.Float64Var(&depth, "depth", 0, "overall chassis `depth` in meters (0 uses style default)")
-	fs.Float64Var(&height, "height", 0, "upright A-frame `height` in meters (0 uses style default)")
-	fs.Float64Var(&arm, "arm", mctpsDefaultArm, "throwing arm cocked-to-fired elevation `factor` (0.0..1.0)")
-	fs.BoolVar(&lit, "lit", mctpsDefaultLit, "enable glowing incendiary fire-pot and brazier embers")
-	fs.Int64Var(&seed, "seed", mctpsDefaultSeed, "deterministic PRNG `seed` for timber, boulder, and detail variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// mctpsOnly are the flags that only those styles read.
+var mctpsOnly = []string{"width", "lit"}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh catapultsiege takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh catapultsiege needs -o <output.glb>")
-		}
-		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
-			return clikit.Usagef("-o must end in .glb, got %q", outPath)
-		}
+// mctpsArmMin and mctpsArmSpan turn -arm-angle in degrees into the builder's arm factor: the arm rises from 22 degrees cocked to 82 degrees fired, as factor 0 to 1.
+const (
+	mctpsArmMin  = 22.0
+	mctpsArmSpan = 60.0
+)
 
-		style = strings.ToLower(strings.TrimSpace(style))
-		if _, ok := mctpsStyleSpecFor(style); !ok {
-			return clikit.Usagef("-style must be onager, mangonel, or firepot, got %q", style)
-		}
+// mctpsFlags are those styles' own flags.
+type mctpsFlags struct {
+	width float64
+	lit   bool
+}
 
-		visited := map[string]bool{}
-		fs.Visit(func(f *flag.Flag) {
-			visited[f.Name] = true
-		})
+func (f *mctpsFlags) define(fs *flag.FlagSet) {
+	fs.Float64Var(&f.width, "width", 0, "with -style torsion-onager, iron-mangonel or firepot, overall chassis `width` in metres (0 uses the style default)")
+	fs.BoolVar(&f.lit, "lit", mctpsDefaultLit, "with -style torsion-onager, iron-mangonel or firepot, light the incendiary fire-pot and brazier embers")
+}
 
-		if visited["width"] && (math.IsNaN(width) || math.IsInf(width, 0) || width <= 0) {
-			return clikit.Usagef("-width must be finite and > 0, got %v", width)
-		}
-		if visited["depth"] && (math.IsNaN(depth) || math.IsInf(depth, 0) || depth <= 0) {
-			return clikit.Usagef("-depth must be finite and > 0, got %v", depth)
-		}
-		if visited["height"] && (math.IsNaN(height) || math.IsInf(height, 0) || height <= 0) {
-			return clikit.Usagef("-height must be finite and > 0, got %v", height)
-		}
-		if math.IsNaN(arm) || math.IsInf(arm, 0) || arm < 0 || arm > 1 {
-			return clikit.Usagef("-arm must be finite and in [0, 1], got %v", arm)
-		}
+// mctpsArgs are the catapult flags those styles read besides their own.
+type mctpsArgs struct {
+	style          string
+	length, height float64
+	armAngle       float64
+	seed           int64
+	out            string
+	asJSON         bool
+	flags          mctpsFlags
+}
 
-		opts := mctpsOptions{
-			Style:  style,
-			Width:  width,
-			Depth:  depth,
-			Height: height,
-			Arm:    arm,
-			Lit:    lit,
-			Seed:   seed,
-		}
-
-		built, rep, err := mctpsBuildScene(opts)
-		if err != nil {
-			return err
-		}
-
-		glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
-		if err != nil {
-			return fmt.Errorf("gen mesh catapultsiege: export glb: %w", err)
-		}
-		if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-			return fmt.Errorf("gen mesh catapultsiege: mkdir: %w", err)
-		}
-		if err := mediaexr.WriteFile(outPath, glbBytes); err != nil {
-			return fmt.Errorf("gen mesh catapultsiege: write %s: %w", outPath, err)
-		}
-		rep.Output = outPath
-
-		doc := mctpsResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshcatapultsiege"},
-			mctpsReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, width=%.2f, depth=%.2f, height=%.2f, arm=%.2f, lit=%t, verts=%d, tris=%d, submeshes=%d)\n",
-				rep.Output, rep.Style, rep.Width, rep.Depth, rep.Height, rep.Arm, rep.Lit, rep.Vertices, rep.Triangles, rep.Submeshes)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
+func mctpsPick[T any](set map[string]bool, name string, flagValue, styleDefault T) T {
+	if set[name] {
+		return flagValue
 	}
+	return styleDefault
+}
+
+// mctpsRun builds -style torsion-onager, iron-mangonel or firepot with that builder's own defaults for every flag left unset: the style's own size, the arm at 43 degrees (factor 0.35) and seed 1.
+func mctpsRun(a *clikit.IO, set map[string]bool, v mctpsArgs) error {
+	for _, name := range []string{"loaded", "wood-color", "metal-color", "stone-color"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.style)
+		}
+	}
+	if !strings.EqualFold(filepath.Ext(v.out), ".glb") {
+		return clikit.Usagef("-o must end in .glb, got %q", v.out)
+	}
+	width := v.flags.width
+	depth := mctpsPick(set, "length", v.length, 0)
+	height := mctpsPick(set, "height", v.height, 0)
+	if set["width"] && (math.IsNaN(width) || math.IsInf(width, 0) || width <= 0) {
+		return clikit.Usagef("-width must be finite and > 0, got %v", width)
+	}
+	if set["length"] && (math.IsNaN(depth) || math.IsInf(depth, 0) || depth <= 0) {
+		return clikit.Usagef("-length must be finite and > 0 with -style %s, got %v", v.style, depth)
+	}
+	if set["height"] && (math.IsNaN(height) || math.IsInf(height, 0) || height <= 0) {
+		return clikit.Usagef("-height must be finite and > 0 with -style %s, got %v", v.style, height)
+	}
+	arm := mctpsDefaultArm
+	if set["arm-angle"] {
+		if math.IsNaN(v.armAngle) || math.IsInf(v.armAngle, 0) || v.armAngle < mctpsArmMin || v.armAngle > mctpsArmMin+mctpsArmSpan {
+			return clikit.Usagef("-arm-angle must be finite and in [%g, %g] with -style %s, got %v", mctpsArmMin, mctpsArmMin+mctpsArmSpan, v.style, v.armAngle)
+		}
+		arm = (v.armAngle - mctpsArmMin) / mctpsArmSpan
+	}
+
+	opts := mctpsOptions{
+		Style:  mctpsStyles[v.style],
+		Width:  width,
+		Depth:  depth,
+		Height: height,
+		Arm:    arm,
+		Lit:    v.flags.lit,
+		Seed:   mctpsPick(set, "seed", v.seed, mctpsDefaultSeed),
+	}
+
+	built, rep, err := mctpsBuildScene(opts)
+	if err != nil {
+		return err
+	}
+
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
+	if err != nil {
+		return fmt.Errorf("gen mesh catapult: export glb: %w", err)
+	}
+	if err := os.MkdirAll(filepath.Dir(v.out), 0o755); err != nil {
+		return fmt.Errorf("gen mesh catapult: mkdir: %w", err)
+	}
+	if err := mediaexr.WriteFile(v.out, glbBytes); err != nil {
+		return fmt.Errorf("gen mesh catapult: write %s: %w", v.out, err)
+	}
+	rep.Output = v.out
+	rep.Style = v.style
+
+	doc := mctpsResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshcatapult"},
+		mctpsReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (style=%s, width=%.2f, depth=%.2f, height=%.2f, arm=%.2f, lit=%t, verts=%d, tris=%d, submeshes=%d)\n",
+			rep.Output, rep.Style, rep.Width, rep.Depth, rep.Height, rep.Arm, rep.Lit, rep.Vertices, rep.Triangles, rep.Submeshes)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 type mctpsStyleSpec struct {
@@ -1395,7 +1402,7 @@ func mctpsCleanVec3(v [3]float64) [3]float64 {
 func mctpsBuildScene(opts mctpsOptions) (*scenemodel.Built, mctpsReport, error) {
 	spec, ok := mctpsStyleSpecFor(opts.Style)
 	if !ok {
-		return nil, mctpsReport{}, fmt.Errorf("gen mesh catapultsiege: unknown style %q", opts.Style)
+		return nil, mctpsReport{}, fmt.Errorf("gen mesh catapult: unknown style %q", opts.Style)
 	}
 	w := opts.Width
 	if w <= 0 {
@@ -1582,7 +1589,7 @@ func mctpsBuildScene(opts mctpsOptions) (*scenemodel.Built, mctpsReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("catapult_siege")
 	if err := root.AddChild(node); err != nil {
-		return nil, mctpsReport{}, fmt.Errorf("gen mesh catapultsiege: build scene graph: %w", err)
+		return nil, mctpsReport{}, fmt.Errorf("gen mesh catapult: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
