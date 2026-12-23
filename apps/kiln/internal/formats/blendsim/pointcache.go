@@ -262,6 +262,10 @@ func memFrame(m blend.Value) (*Frame, error) {
 			continue
 		}
 		b := m.DerefAt(t, "data")
+		if b == nil && n == 0 {
+			// A particle cache's frame with no particle alive holds no data arrays, though it names their types.
+			continue
+		}
 		if b == nil {
 			return nil, fmt.Errorf("frame %d lacks its data of type %d", m.Int("frame"), t)
 		}
