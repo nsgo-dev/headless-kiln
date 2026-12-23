@@ -45,6 +45,7 @@ def case(name, add, voxel, loc=(0, 0, 0), rot=(0, 0, 0), scale=(1, 1, 1), shift=
     m.scale = kw.get("octree_scale", 0.9)
     m.use_remove_disconnected = "threshold" in kw
     m.threshold = kw.get("threshold", 1)
+    m.sharpness = kw.get("sharpness", 1)
     m.use_smooth_shade = kw.get("smooth", False)
     (cases if golden else unsupported).append(o)
 
@@ -92,6 +93,8 @@ case("SharpCentred", lambda: bpy.ops.mesh.primitive_uv_sphere_add(segments=16, r
 case("SharpCylinder", lambda: bpy.ops.mesh.primitive_cylinder_add(vertices=12), 0.1, mode="SHARP", depth=5)
 case("SmoothCentred", lambda: bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12), 0.1, mode="SMOOTH")
 case("SharpCentredBox", lambda: bpy.ops.mesh.primitive_cube_add(size=2), 0.1, mode="SHARP", octree_scale=0.5)
+case("SharpBoxLow", bpy.ops.mesh.primitive_cube_add, 0.1, mode="SHARP", turn=(0.3, 0.2, 0.1), stretch=(1.5, 0.7, 1), shift=(0.4, -0.3, 0.2), sharpness=0.1)
+case("SharpTorusLow", lambda: bpy.ops.mesh.primitive_torus_add(major_radius=1, minor_radius=0.3), 0.1, mode="SHARP", turn=(0.5, 0.2, 0.1), octree_scale=0.99, sharpness=0.05)
 case("SmoothMonkey", lambda: bpy.ops.mesh.primitive_monkey_add(), 0.1, mode="SMOOTH")
 case("Adaptive", lambda: bpy.ops.mesh.primitive_cube_add(), 0.1, golden=False, adaptivity=0.5)
 
