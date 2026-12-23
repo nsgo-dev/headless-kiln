@@ -20,10 +20,8 @@ var decimateClose = map[string]struct {
 	// Planar: Blender keeps some vertices between two faces, or on a curved face's boundary, that kiln dissolves (Suzanne keeps 446 vertices to kiln's 467 on the same faces), and breaks ties between equal angles its own way.
 	"PlanarMonkey":     {faces: 0, dist: 0.02},
 	"PlanarSphereTies": {faces: 2, dist: 0.001},
-	// Un-Subdivide: Blender also removes the centres of subdivided triangles and n-gons and finds grids in meshes that were not subdivided.
-	"UnsubIco":      {faces: 20, dist: 0.06},
-	"UnsubCylinder": {faces: 24, dist: 0.001},
-	"UnsubMonkey":   {faces: 25, dist: 0.12},
+	// Un-Subdivide: Blender finds grids in meshes that were not subdivided, splitting their vertices in two its own way.
+	"UnsubMonkey": {faces: 11, dist: 0.12},
 	// Collapse: kiln's quadric collapses leave Blender's triangle count but pick their own edges and places, and pair fewer triangles into quads than Blender.
 	"CollapseSphere":   {faces: 0, dist: 0.075},
 	"CollapseMonkey":   {faces: 0, dist: 0.075},
