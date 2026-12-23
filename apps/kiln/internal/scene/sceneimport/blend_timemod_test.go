@@ -12,7 +12,7 @@ import (
 )
 
 // timemodFixtures holds the fixtures of modifier stacks that change over time (testdata/gen/make_timemod_fixtures.py).
-const timemodFixtures = "../../formats/blend/testdata/deform"
+const timemodFixtures = "../../formats/blend/testdata/deform/time"
 
 // TestBlendTimeModifiersBakeMorphClip reads meshes whose modifier stacks change over the scene's frames 1 to 12, a Wave, a Hook to an animated empty, a Lattice whose lattice is animated, a Hook on a mesh its own action moves, a Mesh Cache playing a PC2 file, a Mesh Sequence Cache reading an Alembic archive, and Geometry Nodes reading the Scene Time and stepping a simulation zone: each gets a morph target per frame that moves its mesh to where Blender evaluates it at that frame, within 1e-4, which the clip "simulation" keys one at a time; a Wave whose speed is 0 and a Mesh Cache in Custom play mode get none, and nothing but the lattice object is reported.
 func TestBlendTimeModifiersBakeMorphClip(t *testing.T) {
