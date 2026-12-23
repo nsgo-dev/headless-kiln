@@ -1,6 +1,6 @@
 name: CI
 
-# Vets apps/kiln and apps/preview and runs their tests on macOS, Windows and Linux for every push to main, and on Linux for every pull request; the Linux leg also fails when either go.mod needs go mod tidy, and the lint job checks the changelog.d fragments and the workflows. The renders are pure Go on the CPU, so they need no GPU on the runners. A pull request adds the macOS and Windows legs only when .github/scripts/desktop-scope.sh finds a change that can behave differently there, because those legs take the organization's shared hosted runners (about 20, 5 of them macOS) from every other repository; they then vet and build everything but test only the changed packages (see the scope job).
+# Vets apps/kiln and apps/preview and runs their tests on macOS, Windows and Linux for every push to main, and on Linux for every pull request; the Linux leg also fails when either go.mod needs go mod tidy, and the lint job checks the changelog.d fragments and the workflows. The renders are pure Go on the CPU, so they need no GPU on the runners. A pull request adds a macOS, Windows or Linux arm64 leg only when .github/scripts/desktop-scope.sh finds a change that can behave differently there, with only the packages it can break; the macOS one starts last, after the others pass, because its minutes are the scarcest (see the macos job).
 
 on:
   push:
@@ -42,9 +42,11 @@ jobs:
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     # The Linux leg's Cirun VM rather than a hosted runner, so deciding costs no shared slot; fork pull requests get no repository variables and fall back to ubuntu-latest.
     runs-on: ${{ vars.NSGO_TEST_RUNNER && format('{0}--{1}', vars.NSGO_TEST_RUNNER, github.run_id) || 'ubuntu-latest' }}
+    timeout-minutes: 10
     outputs:
-      os: ${{ steps.scope.outputs.os }}
-      desktop_tests: ${{ steps.scope.outputs.desktop_tests }}
+      legs: ${{ steps.scope.outputs.legs }}
+      macos: ${{ steps.scope.outputs.macos }}
+      macos_preview: ${{ steps.scope.outputs.macos_preview }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -55,49 +57,42 @@ jobs:
         id: scope
         env:
           EVENT: ${{ github.event_name }}
-          # Set the repository variable NSGO_PR_FULL_DESKTOP_TESTS to true to run the whole suite on a pull request's macOS and Windows legs again.
+          # Set the repository variable NSGO_PR_FULL_DESKTOP_TESTS to true to run every leg with the whole suite on pull requests again; on GetMac that costs about 15 minutes a run.
           FULL_DESKTOP: ${{ vars.NSGO_PR_FULL_DESKTOP_TESTS }}
         run: |
-          desktop=true
-          desktop_tests=./...
-          if [ "$EVENT" = pull_request ]; then
+          leg() { jq -cn --arg os "$1" --arg packages "$2" '{os: $os, packages: $packages}'; }
+          legs=$(leg ubuntu-latest ./...)
+          if [ "$EVENT" != pull_request ]; then
+            # main tests everything on all three; its macOS leg is a leg of the test job.
+            legs+=$(leg macos-latest ./...; leg windows-latest ./...)
+          else
+            macos=./... macos_preview=true windows=./... arm64=./...
             # A failure, such as a merge commit without its parent, keeps every leg.
-            if out=$(.github/scripts/desktop-scope.sh HEAD^1 HEAD); then
-              desktop=${out##*=}
+            if [ "$FULL_DESKTOP" = true ]; then
+              echo "NSGO_PR_FULL_DESKTOP_TESTS is true: every leg runs every test." >> "$GITHUB_STEP_SUMMARY"
+            elif out=$(.github/scripts/desktop-scope.sh HEAD^1 HEAD); then
+              macos=$(sed -n 's/^macos=//p' <<<"$out")
+              macos_preview=$(sed -n 's/^macos_preview=//p' <<<"$out")
+              windows=$(sed -n 's/^windows=//p' <<<"$out")
+              arm64=$(sed -n 's/^arm64=//p' <<<"$out")
             else
               echo "::warning::desktop-scope.sh failed; running every leg"
             fi
+            if [ -n "$windows" ]; then legs+=$(leg windows-latest "$windows"); fi
+            if [ -n "$arm64" ]; then legs+=$(leg ubuntu-24.04-arm "$arm64"); fi
+            {
+              echo "macos=$macos"
+              echo "macos_preview=$macos_preview"
+            } >> "$GITHUB_OUTPUT"
+            {
+              echo "Linux tests every package; main tests every package on macOS, Windows and Linux."
+              echo
+              echo "- macOS: \`${macos:-not needed}\`"
+              echo "- Windows: \`${windows:-not needed}\`"
+              echo "- Linux arm64: \`${arm64:-not needed}\`"
+            } >> "$GITHUB_STEP_SUMMARY"
           fi
-          # A pull request's macOS and Windows legs vet and build everything but test only the packages the change touches and the ones that exist to differ per system; Test (ubuntu-latest) still runs every test, and main runs every test on all three. A change to CI, the module graph or line endings can break any package, so it keeps the whole suite.
-          if [ "$EVENT" = pull_request ] && [ "$desktop" = true ] && [ "$FULL_DESKTOP" != true ]; then
-            if changed=$(git diff --no-renames --name-only HEAD^1 HEAD); then
-              if grep -Eq '^\.github/|^\.gitattributes$|(^|/)go\.(mod|sum|work|work\.sum)$' <<<"$changed"; then
-                echo "A change to CI, the module graph or line endings: the macOS and Windows legs run every test." >> "$GITHUB_STEP_SUMMARY"
-              else
-                pkgs=$(
-                  while IFS= read -r path; do
-                    case $path in apps/kiln/*) ;; *) continue ;; esac
-                    dir=$(dirname "$path")
-                    # A golden or fixture under testdata belongs to the package above it.
-                    case $dir in */testdata | */testdata/*) dir=${dir%%/testdata*} ;; esac
-                    while [ "$dir" != apps/kiln ] && [ "$dir" != . ] && ! compgen -G "$dir/*.go" >/dev/null; do dir=$(dirname "$dir"); done
-                    if compgen -G "$dir/*.go" >/dev/null; then echo ".${dir#apps/kiln}"; fi
-                  done <<<"$changed" | sort -u | tr '\n' ' '
-                )
-                desktop_tests="./pkg/previewipc/... ./pkg/kilncli/... $pkgs"
-                echo "The macOS and Windows legs vet and build every package and test only: \`$desktop_tests\`. main tests every package on all three; set the repository variable NSGO_PR_FULL_DESKTOP_TESTS=true to test every package here too." >> "$GITHUB_STEP_SUMMARY"
-              fi
-            else
-              echo "::warning::git diff failed; the macOS and Windows legs run every test"
-            fi
-          fi
-          echo "desktop_tests=$desktop_tests" >> "$GITHUB_OUTPUT"
-          if [ "$desktop" = true ]; then
-            echo 'os=["macos-latest","windows-latest","ubuntu-latest"]' >> "$GITHUB_OUTPUT"
-          else
-            echo "No change reaches code that differs on macOS or Windows; testing on Linux only." >> "$GITHUB_STEP_SUMMARY"
-            echo 'os=["ubuntu-latest"]' >> "$GITHUB_OUTPUT"
-          fi
+          echo "legs=$(jq -cs . <<<"$legs")" >> "$GITHUB_OUTPUT"
 
   test:
     name: test (${{ matrix.os }})
@@ -105,10 +100,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(needs.scope.outputs.os) }}
+        include: ${{ fromJSON(needs.scope.outputs.legs) }}
     # NSGO_TEST_RUNNER=cirun-linux and NSGO_WINDOWS_RUNNER=cirun-windows move the Linux and Windows legs to GCP Spot VMs defined in nsgo-dev/.cirun, outside the organization's 20 shared runners; the run ID suffix ties each VM to its job, and fork pull requests get no repository variables and keep the hosted runners.
-    # NSGO_MACOS_RUNNER, a GetMac label such as getmac-tahoe, moves the macOS leg to GetMac; unset it to go back, as jobs only queue once GetMac's monthly minutes run out. GetMac's home directory differs from GitHub's, so the leg does not restore a build cache saved on the other.
-    runs-on: ${{ matrix.os == 'macos-latest' && vars.NSGO_MACOS_RUNNER || matrix.os == 'ubuntu-latest' && vars.NSGO_TEST_RUNNER && format('{0}--{1}', vars.NSGO_TEST_RUNNER, github.run_id) || matrix.os == 'windows-latest' && vars.NSGO_WINDOWS_RUNNER && format('{0}--{1}', vars.NSGO_WINDOWS_RUNNER, github.run_id) || matrix.os }}
+    runs-on: ${{ matrix.os == 'ubuntu-latest' && vars.NSGO_TEST_RUNNER && format('{0}--{1}', vars.NSGO_TEST_RUNNER, github.run_id) || matrix.os == 'windows-latest' && vars.NSGO_WINDOWS_RUNNER && format('{0}--{1}', vars.NSGO_WINDOWS_RUNNER, github.run_id) || matrix.os }}
     # A hung macOS leg would hold one of the organization's 5 shared macOS runners, and on main the run everything else queues behind, for the default 6 hours. With the build cache of a recent main run the leg takes about 11 minutes. The cap sits on the vet and test steps rather than the job: a step that times out still lets the cache save run, so a cold macOS cache (vet alone takes over 70 minutes from scratch) fills over a few runs instead of never being saved. The job cap only backs them up.
     # Linux and Windows had the 6-hour default, which a hung run would hold a shared runner for. Over 159 runs on 2026-12-19 their legs took at most 35 (Linux) and 55 (Windows) minutes, vet at most 10 and the test step at most 32 on either; their caps, 30 for vet, 60 for the tests and 120 for the job, leave about twice that for a partly cold cache and the Windows cache save.
     timeout-minutes: ${{ matrix.os == 'macos-latest' && 110 || 120 }}
@@ -137,7 +131,9 @@ jobs:
             echo "mod=$(go env GOMODCACHE)"
             echo "start=$(date +%s)"
           } >> "$GITHUB_OUTPUT"
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # main has no arm64 Linux leg to save a cache from.
+      - if: matrix.os != 'ubuntu-24.04-arm'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ${{ steps.go-env.outputs.build }}
@@ -147,29 +143,31 @@ jobs:
             go-${{ runner.os }}-${{ hashFiles('apps/kiln/go.sum') }}-
             go-${{ runner.os }}-
       - name: Format
-        if: runner.os == 'Linux'
+        if: matrix.os == 'ubuntu-latest'
         working-directory: apps
         run: test -z "$(gofmt -l . | tee /dev/stderr)"
       - name: Tidy
-        if: runner.os == 'Linux'
+        if: matrix.os == 'ubuntu-latest'
         working-directory: apps
         run: |
           for m in kiln preview; do
             (cd "$m" && go mod tidy -diff) || { echo "::error file=apps/$m/go.mod::run go mod tidy in apps/$m"; exit 1; }
           done
+      # The arm64 leg only checks output; vet finds nothing there that it does not find on ubuntu-latest.
       - name: Vet
+        if: matrix.os != 'ubuntu-24.04-arm'
         timeout-minutes: ${{ runner.os == 'macOS' && 45 || 30 }}
         run: go vet ./...
       - name: Build
-        if: runner.os != 'Linux' && needs.scope.outputs.desktop_tests != './...'
-        timeout-minutes: ${{ runner.os == 'macOS' && 45 || 30 }}
+        if: matrix.os == 'windows-latest' && matrix.packages != './...'
+        timeout-minutes: 30
         run: go build ./...
       - name: Test
         id: test
         timeout-minutes: ${{ runner.os == 'macOS' && 45 || 60 }}
         shell: bash
         env:
-          PACKAGES: ${{ runner.os == 'Linux' && './...' || needs.scope.outputs.desktop_tests || './...' }}
+          PACKAGES: ${{ matrix.packages }}
         # finished marks a test run that got to the end, passing or failing, rather than one the step's cap stopped.
         run: |
           rc=0
@@ -179,6 +177,7 @@ jobs:
           exit "$rc"
       # The desktop viewer the Release workflow ships beside kiln; it builds on apps/kiln through a replace directive, so with the kiln packages cached it takes a minute or two.
       - name: Preview
+        if: matrix.os != 'ubuntu-24.04-arm'
         timeout-minutes: 20
         working-directory: apps/preview
         # bash stops at a failing vet; Windows' default pwsh would only report the last command's exit code.
@@ -191,7 +190,7 @@ jobs:
         if: failure() && steps.test.outputs.finished == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: golden-mismatches-${{ runner.os }}
+          name: golden-mismatches-${{ matrix.os }}
           path: |
             apps/kiln/**/*.got.png
             apps/kiln/**/*.diff.png
@@ -199,7 +198,7 @@ jobs:
           retention-days: 7
       # The cache rolls forward on every main push but Go trims its build cache only of entries unused for 5 days, so it kept every build of every commit: on 2026-12-19 the Windows cache grew from 4.7 to 9.1 GB and the Linux one from 1.9 to 6.2 GB in 9 hours, the three together passed the repository's 10 GB, and GitHub's evictions left macOS without a cache in 2 of 6 main runs, so its vet started cold again, while Windows spent up to 18 minutes saving. Go refreshes the modification time of each entry it uses once it is an hour old, so after a run that vetted and tested everything, an entry older than the job's start less an hour went unused and is deleted; a run the caps stopped keeps everything, so a cold cache still fills over a few runs. A pull request saves nothing and only reports what a trim would remove.
       - name: Trim the build cache to what this run used
-        if: always() && steps.test.outputs.finished == 'true' && (runner.os == 'Linux' || needs.scope.outputs.desktop_tests == './...')
+        if: always() && steps.test.outputs.finished == 'true' && matrix.packages == './...'
         shell: bash
         env:
           CACHE_DIR: ${{ steps.go-env.outputs.build }}
@@ -228,3 +227,66 @@ jobs:
             ${{ steps.go-env.outputs.build }}
             ${{ steps.go-env.outputs.mod }}
           key: go-${{ runner.os }}-${{ hashFiles('apps/kiln/go.sum') }}-${{ github.sha }}
+
+  # A pull request's macOS leg. NSGO_MACOS_RUNNER=getmac-tahoe moves it to GetMac, whose minutes are limited each month and whose new jobs only queue once they run out; unset it to go back to macos-latest. It therefore starts only after every other leg passes, so a pull request that fails on Linux or is pushed again meanwhile spends none, and tests only the per-system packages and the ones whose change reached macOS-specific code. The whole suite runs on macOS for every push to main, on GitHub's runners, where it takes no longer than the Windows leg beside it.
+  macos:
+    name: test (macos-latest)
+    needs: [scope, test]
+    if: ${{ github.event_name == 'pull_request' && needs.scope.outputs.macos != '' }}
+    runs-on: ${{ vars.NSGO_MACOS_RUNNER || 'macos-latest' }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: apps/kiln
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/kiln/go.mod
+          cache: false
+      - id: go-env
+        run: |
+          {
+            echo "build=$(go env GOCACHE)"
+            echo "mod=$(go env GOMODCACHE)"
+          } >> "$GITHUB_OUTPUT"
+      # main's cache comes from a hosted runner, and GetMac's home directory differs, so it cannot restore there.
+      - if: runner.environment == 'github-hosted'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.go-env.outputs.build }}
+            ${{ steps.go-env.outputs.mod }}
+          key: go-${{ runner.os }}-${{ hashFiles('apps/kiln/go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-${{ runner.os }}-${{ hashFiles('apps/kiln/go.sum') }}-
+            go-${{ runner.os }}-
+      # No vet: no file builds only on macOS, so ubuntu-latest vets every file this leg compiles.
+      - name: Test
+        id: test
+        timeout-minutes: 30
+        env:
+          PACKAGES: ${{ needs.scope.outputs.macos }}
+        run: |
+          rc=0
+          # shellcheck disable=SC2086 # PACKAGES is a space-separated list of patterns.
+          go test -timeout 25m $PACKAGES || rc=$?
+          echo finished=true >> "$GITHUB_OUTPUT"
+          exit "$rc"
+      - name: Preview
+        if: needs.scope.outputs.macos_preview == 'true'
+        timeout-minutes: 10
+        working-directory: apps/preview
+        run: go test -timeout 9m ./...
+      - name: Upload golden mismatches
+        if: failure() && steps.test.outputs.finished == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: golden-mismatches-macos-latest
+          path: |
+            apps/kiln/**/*.got.png
+            apps/kiln/**/*.diff.png
+          if-no-files-found: ignore
+          retention-days: 7

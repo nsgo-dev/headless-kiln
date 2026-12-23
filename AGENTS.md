@@ -22,7 +22,7 @@ Kiln is a headless 3D modeling, rendering and animation tool for agents, built o
 
 ## Verification
 
-- Run the vet and test commands in [README.md](README.md#development) from `apps/kiln`, and from `apps/preview` when it changes. CI runs them on macOS, Windows and Linux (on pull requests, macOS and Windows only when `.github/scripts/desktop-scope.sh` says so, and there they test only the changed packages unless the repository variable `NSGO_PR_FULL_DESKTOP_TESTS` is `true`; main tests everything on all three), so render tests must hold on all three. CI also fails when `go mod tidy` would change either module or the Release workflow could not parse a `changelog.d/` fragment, and `govulncheck` runs weekly and on every `go.mod` change.
+- Run the vet and test commands in [README.md](README.md#development) from `apps/kiln`, and from `apps/preview` when it changes. CI runs them on macOS, Windows and Linux (pull requests add macOS, Windows or Linux arm64 only when `.github/scripts/desktop-scope.sh` says so, and there test only the packages the change can break unless the repository variable `NSGO_PR_FULL_DESKTOP_TESTS` is `true`; main tests everything on all three), so render tests must hold on all three. CI also fails when `go mod tidy` would change either module or the Release workflow could not parse a `changelog.d/` fragment, and `govulncheck` runs weekly and on every `go.mod` change.
 - After changing a CLI command or flag, regenerate the [command reference](docs/public/en/cli-reference.md) pages, `docs/public/en/cli-reference*.md`, with `go test ./internal/cli/clitests8 -run TestReference -update`; a command's name prefix picks its page.
 
 ## Documentation
