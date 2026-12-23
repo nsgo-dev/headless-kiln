@@ -200,6 +200,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `gen mesh canoe` | `meshcanoecraft` |
 | `gen mesh kayak` | `meshkayakboat` |
 | `gen mesh hovercraft` | `meshhovercraftboat` |
+| `gen mesh jetski` | `meshjetskiboat` |
 | `texblur` | `texblur2d`, `texbilateral` and `texsharpen` |
 | `dilate` | `texpad` and `texbleed` |
 | `texmip` | `mipchain` |
