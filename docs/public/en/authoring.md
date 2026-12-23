@@ -199,6 +199,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `gen mesh anvil` | `meshanvilforge` |
 | `gen mesh blacksmithforge` | `meshforgehearth` and `meshsmithy` |
 | `gen mesh craftstation` | `meshforge` |
+| `gen mesh chandelier` | `meshchandeliers` |
 | `trimpack` | `trimtex` |
 | `texdiff` | `diff` |
 | `texchannel` | `texchan` and `texinvert` |

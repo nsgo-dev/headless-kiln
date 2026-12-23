@@ -14,6 +14,7 @@ import (
 
 func TestMeshChandeliersAllStylesAndMeshValidity(t *testing.T) {
 	styles := []string{"iron", "crystal", "antler"}
+	values := map[string]string{"iron": "iron", "crystal": "baroque-crystal", "antler": "antler"}
 	dir := t.TempDir()
 
 	for _, style := range styles {
@@ -78,9 +79,9 @@ func TestMeshChandeliersAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "mesh", "chandeliers",
-				"-style", style,
-				"-candles", "8",
+				"gen", "mesh", "chandelier",
+				"-style", values[style],
+				"-lights", "8",
 				"-lit=true",
 				"-seed", "7",
 				"-json",
@@ -146,12 +147,12 @@ func TestMeshChandeliersCandlesLitCustomDimensionsAndDeterminism(t *testing.T) {
 	outA := filepath.Join(dir, "det_a.glb")
 	outB := filepath.Join(dir, "det_b.glb")
 	args := []string{
-		"gen", "mesh", "chandeliers",
-		"-style", "crystal",
+		"gen", "mesh", "chandelier",
+		"-style", "baroque-crystal",
 		"-width", "1.90",
 		"-depth", "1.50",
 		"-height", "2.40",
-		"-candles", "12",
+		"-lights", "12",
 		"-lit=true",
 		"-seed", "42",
 	}
@@ -160,7 +161,7 @@ func TestMeshChandeliersCandlesLitCustomDimensionsAndDeterminism(t *testing.T) {
 	if code := Run(append(append([]string(nil), args...), "-o", outA), nil, &stdoutA, &stderrA); code != ExitOK {
 		t.Fatalf("run A failed: %d stderr=%s", code, stderrA.String())
 	}
-	if !strings.Contains(stdoutA.String(), outA) || !strings.Contains(stdoutA.String(), "style=crystal") || !strings.Contains(stdoutA.String(), "candles=12") {
+	if !strings.Contains(stdoutA.String(), outA) || !strings.Contains(stdoutA.String(), "style=baroque-crystal") || !strings.Contains(stdoutA.String(), "lights=12") {
 		t.Fatalf("unexpected plain stdout: %q", stdoutA.String())
 	}
 
@@ -190,16 +191,18 @@ func TestMeshChandeliersUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing-o", []string{"gen", "mesh", "chandeliers"}},
-		{"bad-ext", []string{"gen", "mesh", "chandeliers", "-o", filepath.Join(dir, "out.obj")}},
-		{"bad-style", []string{"gen", "mesh", "chandeliers", "-style", "unknown", "-o", validOut}},
-		{"neg-width", []string{"gen", "mesh", "chandeliers", "-width", "-1", "-o", validOut}},
-		{"tiny-width", []string{"gen", "mesh", "chandeliers", "-width", "0.1", "-o", validOut}},
-		{"neg-depth", []string{"gen", "mesh", "chandeliers", "-depth", "-0.5", "-o", validOut}},
-		{"neg-height", []string{"gen", "mesh", "chandeliers", "-height", "-2", "-o", validOut}},
-		{"candles-too-few", []string{"gen", "mesh", "chandeliers", "-candles", "3", "-o", validOut}},
-		{"candles-too-many", []string{"gen", "mesh", "chandeliers", "-candles", "17", "-o", validOut}},
-		{"extra-positional", []string{"gen", "mesh", "chandeliers", "-o", validOut, "extra"}},
+		{"missing-o", []string{"gen", "mesh", "chandelier", "-style", "iron"}},
+		{"bad-ext", []string{"gen", "mesh", "chandelier", "-style", "iron", "-o", filepath.Join(dir, "out.obj")}},
+		{"bad-style", []string{"gen", "mesh", "chandelier", "-style", "unknown", "-o", validOut}},
+		{"radius-on-iron", []string{"gen", "mesh", "chandelier", "-style", "iron", "-radius", "1", "-o", validOut}},
+		{"width-on-wheel", []string{"gen", "mesh", "chandelier", "-style", "wheel", "-width", "1", "-o", validOut}},
+		{"neg-width", []string{"gen", "mesh", "chandelier", "-style", "iron", "-width", "-1", "-o", validOut}},
+		{"tiny-width", []string{"gen", "mesh", "chandelier", "-style", "iron", "-width", "0.1", "-o", validOut}},
+		{"neg-depth", []string{"gen", "mesh", "chandelier", "-style", "iron", "-depth", "-0.5", "-o", validOut}},
+		{"neg-height", []string{"gen", "mesh", "chandelier", "-style", "iron", "-height", "-2", "-o", validOut}},
+		{"lights-too-few", []string{"gen", "mesh", "chandelier", "-style", "iron", "-lights", "3", "-o", validOut}},
+		{"lights-too-many", []string{"gen", "mesh", "chandelier", "-style", "iron", "-lights", "17", "-o", validOut}},
+		{"extra-positional", []string{"gen", "mesh", "chandelier", "-style", "iron", "-o", validOut, "extra"}},
 	}
 
 	for _, tc := range cases {

@@ -2,7 +2,6 @@ package meshch
 
 import (
 	"errors"
-	"flag"
 	"fmt"
 	"math"
 	"math/rand"
@@ -36,12 +35,6 @@ const (
 	mchndMinHeight = 0.50
 	mchndMaxHeight = 5.00
 )
-
-var MeshchandeliersCommand = &clikit.Command{
-	Name:    "meshchandeliers",
-	Summary: "Generate procedural hanging ceiling chandeliers (medieval wrought-iron wheel, Baroque crystal palace, and rustic antler lodge)",
-	Define:  mchndDefine,
-}
 
 type mchndOptions struct {
 	Style   string
@@ -86,117 +79,129 @@ func mchndStyleDefaults(style string) (width, depth, height float64) {
 	}
 }
 
-func mchndDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath string
-		style   string
-		width   float64
-		depth   float64
-		height  float64
-		candles int
-		lit     bool
-		seed    int64
-		asJSON  bool
-	)
+// mchndStyleValues are the -style values of gen mesh chandelier that build the chandeliers kiln gen mesh chandeliers built before it was merged into chandelier, each naming the chandeliers style it builds.
+var mchndStyleValues = map[string]string{
+	"iron":            "iron",
+	"baroque-crystal": "crystal",
+	"antler":          "antler",
+}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mchndDefaultStyle, "chandelier `style`: iron, crystal, or antler")
-	fs.Float64Var(&width, "width", 0, "overall chandelier `width` along X in meters (0 = style default)")
-	fs.Float64Var(&depth, "depth", 0, "overall chandelier `depth` along Z in meters (0 = style default)")
-	fs.Float64Var(&height, "height", 0, "overall chandelier `height` along +Y in meters (0 = style default)")
-	fs.IntVar(&candles, "candles", mchndDefaultCandles, "number of candle holders around the main tier (4..16)")
-	fs.BoolVar(&lit, "lit", mchndDefaultLit, "add glowing teardrop flames above candle wicks")
-	fs.Int64Var(&seed, "seed", mchndDefaultSeed, "deterministic PRNG `seed` for candle heights, wax drips, and organic variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// mchndStyleNames lists mchndStyleValues in help order.
+var mchndStyleNames = []string{"iron", "baroque-crystal", "antler"}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh chandeliers takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh chandeliers needs -o <output.glb>")
-		}
-		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
-			return clikit.Usagef("-o must end in .glb, got %q", outPath)
-		}
+// mchndArgs are the chandelier flags the chandeliers styles read.
+type mchndArgs struct {
+	style                string
+	width, depth, height float64
+	lights               int
+	lit                  bool
+	seed                 int64
+	out                  string
+	asJSON               bool
+}
 
-		style = strings.ToLower(strings.TrimSpace(style))
-		switch style {
-		case "iron", "crystal", "antler":
-		default:
-			return clikit.Usagef("-style must be iron, crystal, or antler, got %q", style)
+// mchndRun builds a chandeliers style with its own builder: -lights is its -candles, and -width, -depth, -height, -lit and -seed keep their names, each taking the style's default when unset and chandeliers' range when set.
+func mchndRun(a *clikit.IO, set map[string]bool, v mchndArgs) error {
+	for _, name := range []string{"radius", "drop", "tiers", "frame-color", "candle-color", "glow-color"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.style)
 		}
-
-		defW, defD, defH := mchndStyleDefaults(style)
-		if math.IsNaN(width) || math.IsInf(width, 0) || width < 0 {
-			return clikit.Usagef("-width must be finite and >= 0, got %v", width)
-		}
-		if width == 0 {
-			width = defW
-		} else if width < mchndMinWidth || width > mchndMaxWidth {
-			return clikit.Usagef("-width must be in [%.2f, %.2f], got %.2f", mchndMinWidth, mchndMaxWidth, width)
-		}
-
-		if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < 0 {
-			return clikit.Usagef("-depth must be finite and >= 0, got %v", depth)
-		}
-		if depth == 0 {
-			depth = defD
-		} else if depth < mchndMinDepth || depth > mchndMaxDepth {
-			return clikit.Usagef("-depth must be in [%.2f, %.2f], got %.2f", mchndMinDepth, mchndMaxDepth, depth)
-		}
-
-		if math.IsNaN(height) || math.IsInf(height, 0) || height < 0 {
-			return clikit.Usagef("-height must be finite and >= 0, got %v", height)
-		}
-		if height == 0 {
-			height = defH
-		} else if height < mchndMinHeight || height > mchndMaxHeight {
-			return clikit.Usagef("-height must be in [%.2f, %.2f], got %.2f", mchndMinHeight, mchndMaxHeight, height)
-		}
-
-		if candles < mchndMinCandles || candles > mchndMaxCandles {
-			return clikit.Usagef("-candles must be in [%d, %d], got %d", mchndMinCandles, mchndMaxCandles, candles)
-		}
-
-		opts := mchndOptions{
-			Style:   style,
-			Width:   width,
-			Depth:   depth,
-			Height:  height,
-			Candles: candles,
-			Lit:     lit,
-			Seed:    seed,
-		}
-
-		built, rep, err := mchndBuildScene(opts)
-		if err != nil {
-			return err
-		}
-
-		glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
-		if err != nil {
-			return fmt.Errorf("gen mesh chandeliers: export glb: %w", err)
-		}
-		if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-			return fmt.Errorf("gen mesh chandeliers: mkdir: %w", err)
-		}
-		if err := mediaexr.WriteFile(outPath, glbBytes); err != nil {
-			return fmt.Errorf("gen mesh chandeliers: write %s: %w", outPath, err)
-		}
-		rep.Output = outPath
-
-		doc := mchndResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshchandeliers"},
-			mchndReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, %.2fx%.2fx%.2fm, candles=%d, lit=%t, verts=%d, tris=%d, submeshes=%d)\n",
-				rep.Output, rep.Style, rep.Width, rep.Depth, rep.Height, rep.Candles, rep.Lit, rep.Vertices, rep.Triangles, rep.Submeshes)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+	outPath := v.out
+	if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
+		return clikit.Usagef("-o must end in .glb, got %q", outPath)
+	}
+	style := mchndStyleValues[v.style]
+	var width, depth, height float64
+	if set["width"] {
+		width = v.width
+	}
+	if set["depth"] {
+		depth = v.depth
+	}
+	if set["height"] {
+		height = v.height
+	}
+	candles := mchndDefaultCandles
+	if set["lights"] {
+		candles = v.lights
+	}
+	lit := mchndDefaultLit
+	if set["lit"] {
+		lit = v.lit
+	}
+	seed := mchndDefaultSeed
+	if set["seed"] {
+		seed = v.seed
+	}
+	defW, defD, defH := mchndStyleDefaults(style)
+	if math.IsNaN(width) || math.IsInf(width, 0) || width < 0 {
+		return clikit.Usagef("-width must be finite and >= 0, got %v", width)
+	}
+	if width == 0 {
+		width = defW
+	} else if width < mchndMinWidth || width > mchndMaxWidth {
+		return clikit.Usagef("-width must be in [%.2f, %.2f], got %.2f", mchndMinWidth, mchndMaxWidth, width)
+	}
+
+	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < 0 {
+		return clikit.Usagef("-depth must be finite and >= 0, got %v", depth)
+	}
+	if depth == 0 {
+		depth = defD
+	} else if depth < mchndMinDepth || depth > mchndMaxDepth {
+		return clikit.Usagef("-depth must be in [%.2f, %.2f], got %.2f", mchndMinDepth, mchndMaxDepth, depth)
+	}
+
+	if math.IsNaN(height) || math.IsInf(height, 0) || height < 0 {
+		return clikit.Usagef("-height must be finite and >= 0, got %v", height)
+	}
+	if height == 0 {
+		height = defH
+	} else if height < mchndMinHeight || height > mchndMaxHeight {
+		return clikit.Usagef("-height must be in [%.2f, %.2f], got %.2f", mchndMinHeight, mchndMaxHeight, height)
+	}
+
+	if candles < mchndMinCandles || candles > mchndMaxCandles {
+		return clikit.Usagef("-lights must be in [%d, %d], got %d", mchndMinCandles, mchndMaxCandles, candles)
+	}
+
+	opts := mchndOptions{
+		Style:   style,
+		Width:   width,
+		Depth:   depth,
+		Height:  height,
+		Candles: candles,
+		Lit:     lit,
+		Seed:    seed,
+	}
+
+	built, rep, err := mchndBuildScene(opts)
+	if err != nil {
+		return err
+	}
+
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
+	if err != nil {
+		return fmt.Errorf("gen mesh chandeliers: export glb: %w", err)
+	}
+	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
+		return fmt.Errorf("gen mesh chandeliers: mkdir: %w", err)
+	}
+	if err := mediaexr.WriteFile(outPath, glbBytes); err != nil {
+		return fmt.Errorf("gen mesh chandeliers: write %s: %w", outPath, err)
+	}
+	rep.Output = outPath
+
+	doc := mchndResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshchandelier"},
+		mchndReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (style=%s, %.2fx%.2fx%.2fm, lights=%d, lit=%t, verts=%d, tris=%d, submeshes=%d)\n",
+			rep.Output, v.style, rep.Width, rep.Depth, rep.Height, rep.Candles, rep.Lit, rep.Vertices, rep.Triangles, rep.Submeshes)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 // mchndSlots groups the 7 PBR material buckets for a procedural chandelier.
