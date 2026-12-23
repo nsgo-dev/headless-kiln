@@ -9,17 +9,41 @@ import (
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendconstraint"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
 )
 
-// modifierPath splits path, the path of a property of one of an object's modifiers such as modifiers["Wave"].height, into the modifier's name and the property's.
+// modifierPath splits path, the path of a property of one of an object's modifiers such as modifiers["Wave"].height, or of an input of a Geometry Nodes modifier, modifiers["GeometryNodes"].properties.inputs.Socket_2.value as Blender 5.2 keys it or modifiers["GeometryNodes"]["Socket_2"] as earlier versions did, into the modifier's name and the property's, ["Socket_2"] for an input (nodeInput).
 func modifierPath(path string) (name, prop string, ok bool) {
 	rest, ok := strings.CutPrefix(path, `modifiers["`)
 	if !ok {
 		return "", "", false
 	}
+	if name, in, ok := strings.Cut(rest, `"]["`); ok && !strings.Contains(name, `"]`) {
+		in, ok = strings.CutSuffix(in, `"]`)
+		return name, `["` + in + `"]`, ok && in != "" && !strings.ContainsAny(in, `"[]`)
+	}
 	name, prop, ok = strings.Cut(rest, `"].`)
+	if in, ok := strings.CutPrefix(prop, "properties.inputs."); ok {
+		in, ok = strings.CutSuffix(in, ".value")
+		return name, `["` + in + `"]`, ok && in != "" && !strings.ContainsAny(in, `."[]`)
+	}
 	return name, prop, ok && prop != "" && !strings.ContainsAny(prop, ".[")
+}
+
+// nodeInput returns the identifier of the Geometry Nodes input that prop, one modifierPath gives, names, such as Socket_2 for ["Socket_2"], and false for a property of the modifier's own.
+func nodeInput(prop string) (string, bool) {
+	in, ok := strings.CutPrefix(prop, `["`)
+	if !ok {
+		return "", false
+	}
+	return strings.CutSuffix(in, `"]`)
+}
+
+// followsInput reports whether prop, one modifierPath gives, names an input of Geometry Nodes modifier md that its settings hold, which an action or driver sets at each frame as Blender's depsgraph does (blend.Modifier.Inputs).
+func followsInput(md blend.Modifier, prop string) bool {
+	in, ok := nodeInput(prop)
+	return ok && md.Kind == "nodes" && gn.HasInput(md, in)
 }
 
 // isModifierPath reports whether path is a property of one of an object's modifiers (modifierPath).
@@ -81,7 +105,7 @@ func toggles(md blend.Modifier, path string) bool {
 	return ok && prop == showProp(md)
 }
 
-// animatedModifiers returns, by modifier name, the paths of the properties of o's modifiers that the actions o plays animate or its drivers set and whose fields modifierFields or modifierBits name (modifierField), and of the property that turns a modifier on and off (showProp).
+// animatedModifiers returns, by modifier name, the paths of the properties of o's modifiers that the actions o plays animate or its drivers set and whose fields modifierFields or modifierBits name (modifierField), of the property that turns a modifier on and off (showProp), and of the Geometry Nodes inputs its settings hold (followsInput).
 func animatedModifiers(o *blend.Object) map[string][]string {
 	var out map[string][]string
 	note := func(c *blend.FCurve) {
@@ -90,7 +114,7 @@ func animatedModifiers(o *blend.Object) map[string][]string {
 			return
 		}
 		for _, md := range o.Modifiers {
-			if md.Name == name && (prop == showProp(md) || modifierField(md.Kind, prop) != "") && !slices.Contains(out[name], c.Path) {
+			if md.Name == name && (prop == showProp(md) || modifierField(md.Kind, prop) != "" || followsInput(md, prop)) && !slices.Contains(out[name], c.Path) {
 				if out == nil {
 					out = map[string][]string{}
 				}
@@ -113,13 +137,16 @@ func animatedModifiers(o *blend.Object) map[string][]string {
 	return out
 }
 
-// animateModifiers sets the properties of o's modifiers that its actions animate or its drivers set, as st evaluates them at its frame, and whose fields modifierFields or modifierBits name to their values there (withProperty), a driver's over an action's, and returns what puts the saved values back. Those modifiers record the fields their evaluation reads in bi.modReads (bakesProperty).
+// animateModifiers sets the properties of o's modifiers that its actions animate or its drivers set, as st evaluates them at its frame, and whose fields modifierFields or modifierBits name, or which are inputs of a Geometry Nodes modifier (blend.Modifier.Inputs), to their values there (withProperty), a driver's over an action's, and returns what puts the saved values back. Those modifiers record the fields their evaluation reads in bi.modReads (bakesProperty).
 func (bi *blendImport) animateModifiers(o *blend.Object, st *blend.State) func() {
 	animated := animatedModifiers(o)
 	if animated == nil {
 		return func() {}
 	}
 	saved := slices.Clone(o.Modifiers)
+	for i := range o.Modifiers {
+		o.Modifiers[i].Inputs = maps.Clone(o.Modifiers[i].Inputs)
+	}
 	if bi.modReads[o] == nil {
 		bi.modReads[o] = map[string]map[string]bool{}
 	}
@@ -138,6 +165,12 @@ func (bi *blendImport) animateModifiers(o *blend.Object, st *blend.State) func()
 			case md.Name != name:
 			case prop == showProp(*md):
 				md.Viewport = v >= 1
+			case followsInput(*md, prop):
+				in, _ := nodeInput(prop)
+				if md.Inputs == nil {
+					md.Inputs = map[blend.Channel]float64{}
+				}
+				md.Inputs[blend.Channel{Path: in, Index: ch.Index}] = v
 			default:
 				md.Value = withProperty(md, prop, ch.Index, v)
 			}
@@ -157,7 +190,7 @@ func (bi *blendImport) animateModifiers(o *blend.Object, st *blend.State) func()
 	}
 	return func() {
 		for i := range o.Modifiers {
-			o.Modifiers[i].Value, o.Modifiers[i].Viewport = saved[i].Value, saved[i].Viewport
+			o.Modifiers[i].Value, o.Modifiers[i].Viewport, o.Modifiers[i].Inputs = saved[i].Value, saved[i].Viewport, saved[i].Inputs
 		}
 	}
 }
@@ -195,6 +228,9 @@ func (bi *blendImport) bakesProperty(o *blend.Object, path string) bool {
 	return slices.ContainsFunc(o.Modifiers, func(md blend.Modifier) bool {
 		if prop == showProp(md) {
 			return md.Name == name && bakedKind(md)
+		}
+		if _, ok := nodeInput(prop); ok {
+			return md.Name == name && followsInput(md, prop)
 		}
 		field := modifierField(md.Kind, prop)
 		return md.Name == name && field != "" && bi.modReads[o][name][field]

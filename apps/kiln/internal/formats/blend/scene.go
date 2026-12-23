@@ -208,6 +208,8 @@ type Modifier struct {
 	// Collections holds the objects of each collection the modifier names by field, such as a Boolean's collection, its own first and then its child collections', each once; a Particle System modifier's hold its particle settings' instance_collection.
 	Collections map[string][]*Object
 	Value       Value
+	// Inputs, when the importer sets it, holds the values an action or driver gives the inputs of a Geometry Nodes modifier at a frame, by the identifier of the ID property of its settings the input is saved in (Socket_2) and its element, over the saved ones.
+	Inputs map[Channel]float64
 	// Scene is the scene the modifier is read in, whose current frame and frame rate a modifier that changes over time, such as Build or Mesh Cache, is evaluated at.
 	Scene *Scene
 	// Evaluate, when the importer sets it, returns another object's mesh with its modifiers, as a Geometry Nodes tree that reads that object sees it; nil for the object's own mesh, as when the objects read each other.

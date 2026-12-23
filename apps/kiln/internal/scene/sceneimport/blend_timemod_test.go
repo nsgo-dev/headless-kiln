@@ -341,3 +341,54 @@ func TestBlendModifierFlagsBake(t *testing.T) {
 		nearVertices(t, fmt.Sprintf("Mirrored frame %d", f), func(i int) [3]float64 { return m.pos[i] }, m.points, want[fmt.Sprint(f)]["Mirrored"])
 	}
 }
+
+// TestBlendNodeInputsBake reads meshes whose Geometry Nodes modifiers change over the scene's frames 1 to 12 through the inputs their actions key or their drivers set, by the paths Blender 5.2 keys them at (testdata/gen/make_timemod7_fixtures.py): a group moving a grid by a keyed vector times a keyed float unless a boolean, which a driver sets to 2.1 and then 0.6, flips it gets a morph target per frame that moves the mesh to where Blender evaluates it, within 1e-4; a group subdividing a grid by an integer a driver sets to the frame over 5, which Blender truncates, changes its vertex count, so it hangs a child per frame below its node, each drawing Blender's mesh at that frame. Nothing is reported.
+func TestBlendNodeInputsBake(t *testing.T) {
+	data, err := os.ReadFile(timemodFixtures + "/timemod7_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, rep, bi, err := readBlend(data, os.DirFS(timemodFixtures), ".", BlendOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range rep.Dropped {
+		t.Errorf("dropped %+v", d)
+	}
+	js, err := os.ReadFile(timemodFixtures + "/timemod7_b52.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want map[string]map[string][][3]float64
+	if err := json.Unmarshal(js, &want); err != nil {
+		t.Fatal(err)
+	}
+	_, d := simDraw(t, bi, "Lifted")
+	if d.morph == nil || len(d.morph.names) != 12 || len(d.mesh.targets) != 12 || d.morph.names[4] != "GeometryNodes 5" {
+		t.Fatalf("Lifted: morph %+v, %d targets", d.morph, len(d.mesh.targets))
+	}
+	for f := 1; f <= 12; f++ {
+		tg := d.mesh.targets[f-1]
+		nearVertices(t, fmt.Sprintf("Lifted frame %d", f), func(i int) [3]float64 {
+			p := d.mesh.pos[i]
+			return [3]float64{p[0] + tg.pos[i][0], p[1] + tg.pos[i][1], p[2] + tg.pos[i][2]}
+		}, d.mesh.points, want[fmt.Sprint(f)]["Lifted"])
+	}
+	var n *ixNode
+	for o, on := range bi.nodes {
+		if o.Name == "Split" {
+			n = on
+		}
+	}
+	if n == nil || len(n.draws) != 0 || len(n.kids) != 13 || n.kids[12].name != "Split posed" {
+		t.Fatalf("Split: node %+v", n)
+	}
+	for f := 1; f <= 12; f++ {
+		k := n.kids[f-1]
+		if k.name != fmt.Sprintf("Split %d", f) || len(k.draws) != 1 {
+			t.Fatalf("Split frame %d: child %q with %d draws", f, k.name, len(k.draws))
+		}
+		m := k.draws[0].mesh
+		nearVertices(t, fmt.Sprintf("Split frame %d", f), func(i int) [3]float64 { return m.pos[i] }, m.points, want[fmt.Sprint(f)]["Split"])
+	}
+}
