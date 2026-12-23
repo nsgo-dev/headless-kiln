@@ -7,6 +7,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/gametest"
@@ -199,8 +200,8 @@ type treeImpostor struct {
 	views, next []math3d.Vec3
 }
 
-// bakeTreeImpostor bakes kiln tree's default tree into an 8x8 hemisphere impostor on the CPU and loads it, drawn through the material kiln billboard writes, and the tree as NSGo Game scenes.
-func bakeTreeImpostor(t *testing.T) treeImpostor {
+// bakeTreeImpostor bakes kiln tree's default tree into an 8x8 hemisphere impostor, its atlas atlas pixels square, on the CPU and loads it, drawn through the material kiln billboard writes, and the tree as NSGo Game scenes.
+func bakeTreeImpostor(t *testing.T, atlas int) treeImpostor {
 	t.Helper()
 	dir := t.TempDir()
 	model := filepath.Join(dir, "tree.glb")
@@ -208,7 +209,7 @@ func bakeTreeImpostor(t *testing.T) treeImpostor {
 		t.Fatalf("tree failed (%d): %s", code, stderr)
 	}
 	out := filepath.Join(dir, "impostor")
-	if code, _, stderr := clitest1.RunCapture(t, "billboard", "-mode", "octahedral", "-grid", "8", "-atlas-size", "512", "-device", "cpu", "-shader", "wgsl", "-mesh", filepath.Join(out, "card.glb"), "-o", out, model); code != clicore.ExitOK {
+	if code, _, stderr := clitest1.RunCapture(t, "billboard", "-mode", "octahedral", "-grid", "8", "-atlas-size", strconv.Itoa(atlas), "-device", "cpu", "-shader", "wgsl", "-mesh", filepath.Join(out, "card.glb"), "-o", out, model); code != clicore.ExitOK {
 		t.Fatalf("billboard failed (%d): %s", code, stderr)
 	}
 	var m mediatexdelight.ImpostorManifest
@@ -256,7 +257,7 @@ func bakeTreeImpostor(t *testing.T) treeImpostor {
 
 // TestBillboardShaderSceneRaised draws a tree's octahedral impostor in NSGo Game through the material -shader wgsl writes, on the CPU, and holds its silhouette to a direct render of the tree: from four baked views, and from cameras raised 15 and 30 degrees off them and off the directions halfway to their neighbours, where the shader's ray-march through each blended frame's depth must keep the trunk and branches without drawing where the tree is not.
 func TestBillboardShaderSceneRaised(t *testing.T) {
-	tr := bakeTreeImpostor(t)
+	tr := bakeTreeImpostor(t, 512)
 	const size = 128
 	for i, v := range tr.views {
 		// From the baked view itself the impostor is the tree's own silhouette.
