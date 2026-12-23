@@ -28,12 +28,12 @@ func TestMeshTeleporterPadStylesAndValidity(t *testing.T) {
 			out := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "mesh", "teleporterpad",
-				"-style", tc.name,
-				"-material", "default",
+				"gen", "mesh", "teleporter",
+				"-preset", tc.name,
+				"-finish", "default",
 				"-diameter", "4.8",
 				"-height", "3.8",
-				"-lit=true",
+				"-active=true",
 				"-seed", "7",
 				"-json",
 				"-o", out,
@@ -135,9 +135,9 @@ func TestMeshTeleporterPadDeterminismAndVariations(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "teleporterpad",
-			"-style", "quantum",
-			"-material", "titanium",
+			"gen", "mesh", "teleporter",
+			"-preset", "quantum",
+			"-finish", "titanium",
 			"-diameter", "5.0",
 			"-height", "4.0",
 			"-seed", "42",
@@ -219,14 +219,14 @@ func TestMeshTeleporterPadValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"gen", "mesh", "teleporterpad"}},
-		{"bad_style", []string{"gen", "mesh", "teleporterpad", "-style", "wormhole", "-o", out}},
-		{"bad_material", []string{"gen", "mesh", "teleporterpad", "-material", "wood", "-o", out}},
-		{"diameter_low", []string{"gen", "mesh", "teleporterpad", "-diameter", "0.5", "-o", out}},
-		{"diameter_high", []string{"gen", "mesh", "teleporterpad", "-diameter", "20.0", "-o", out}},
-		{"height_low", []string{"gen", "mesh", "teleporterpad", "-height", "0.4", "-o", out}},
-		{"height_high", []string{"gen", "mesh", "teleporterpad", "-height", "25.0", "-o", out}},
-		{"positional_arg", []string{"gen", "mesh", "teleporterpad", "-o", out, "extra"}},
+		{"missing_out", []string{"gen", "mesh", "teleporter"}},
+		{"bad_style", []string{"gen", "mesh", "teleporter", "-preset", "wormhole", "-o", out}},
+		{"bad_material", []string{"gen", "mesh", "teleporter", "-preset", "starship", "-finish", "wood", "-o", out}},
+		{"diameter_low", []string{"gen", "mesh", "teleporter", "-preset", "starship", "-diameter", "0.5", "-o", out}},
+		{"diameter_high", []string{"gen", "mesh", "teleporter", "-preset", "starship", "-diameter", "20.0", "-o", out}},
+		{"height_low", []string{"gen", "mesh", "teleporter", "-preset", "starship", "-height", "0.4", "-o", out}},
+		{"height_high", []string{"gen", "mesh", "teleporter", "-preset", "starship", "-height", "25.0", "-o", out}},
+		{"positional_arg", []string{"gen", "mesh", "teleporter", "-o", out, "extra"}},
 	}
 
 	for _, tc := range cases {
@@ -237,5 +237,20 @@ func TestMeshTeleporterPadValidationErrors(t *testing.T) {
 				t.Fatalf("case %s unexpectedly succeeded: stdout=%s", tc.name, stdout.String())
 			}
 		})
+	}
+}
+
+func TestMeshTeleporterPadFlagsRejectedElsewhere(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "x.glb")
+	for _, args := range [][]string{
+		{"gen", "mesh", "teleporter", "-preset", "quantum", "-scale", "2", "-o", out},
+		{"gen", "mesh", "teleporter", "-preset", "arcane", "-pylons", "4", "-o", out},
+		{"gen", "mesh", "teleporter", "-preset", "starship", "-finish", "white", "-o", out},
+		{"gen", "mesh", "teleporter", "-preset", "pad", "-diameter", "5", "-o", out},
+	} {
+		var stdout, stderr bytes.Buffer
+		if code := Run(args, nil, &stdout, &stderr); code != ExitUsage {
+			t.Fatalf("%v: exit %d, want usage error; stderr=%s", args, code, stderr.String())
+		}
 	}
 }
