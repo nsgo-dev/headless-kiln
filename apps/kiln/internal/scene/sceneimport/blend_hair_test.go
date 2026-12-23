@@ -132,7 +132,7 @@ func TestConvertBlendHairParticles(t *testing.T) {
 		t.Errorf("no lines for %v", want)
 	}
 	for _, d := range []struct{ kind, target, detail string }{
-		{"particles", "Scalp", `the emitter particle system "Sparks" is left out`},
+		{"particles", "Scalp", `the emitter "Sparks" renders its particles as lines, paths`},
 		{"particles", "Scalp", `the hair particle system "Wild" is left out: it was never edited in Particle Edit mode`},
 		{"material", "Scalp", `the material of hair particle system "Groom" is left out of its glTF lines`},
 		{"particles", "Kids", "grows child hairs"},
@@ -150,5 +150,110 @@ func TestConvertBlendHairParticles(t *testing.T) {
 		if strings.Contains(x.Detail, "particlesystem modifier") {
 			t.Errorf("the Particle System modifier is reported: %+v", x)
 		}
+	}
+}
+
+// TestConvertBlendEmitterParticles converts the emitter fixture of package blendhair: at the frame the file was saved on, each baked emitter rendering halos becomes a node below its emitter drawing its living particles as glTF points at the places Blender shows them, or as spheres with -point-cloud spheres, while the default rest pose, at frame 0, has none alive, and what kiln does not draw as Blender does is reported.
+func TestConvertBlendEmitterParticles(t *testing.T) {
+	data, err := os.ReadFile("../../formats/blendhair/testdata/particles_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile("../../formats/blendhair/testdata/particles_b52.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want map[string]map[string][][]any
+	if err := json.Unmarshal(raw, &want); err != nil {
+		t.Fatal(err)
+	}
+	alive := func(name string) [][]any {
+		var out [][]any
+		for _, p := range want[name]["7"] {
+			if p[1] == "ALIVE" {
+				out = append(out, p)
+			}
+		}
+		return out
+	}
+	_, rest, err := ConvertBlend(data, fstest.MapFS{}, ".", BlendOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rest.Points != 0 || !slices.ContainsFunc(rest.Dropped, func(x Drop) bool {
+		return x.Target == "Sparks" && strings.Contains(x.Detail, `no particle of emitter "Sparks" is alive at frame 0; -pose current`)
+	}) {
+		t.Errorf("rest pose: %d points, dropped %+v", rest.Points, rest.Dropped)
+	}
+	glb, rep, err := ConvertBlend(data, fstest.MapFS{}, ".", BlendOptions{Pose: PoseCurrent})
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := gltf.Load(glb, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := doc.ComputeWorldMatrices(); err != nil {
+		t.Fatal(err)
+	}
+	counts := map[string]int{}
+	for _, n := range doc.Nodes {
+		if n.Mesh < 0 || !strings.Contains(n.Name, ".") {
+			continue
+		}
+		p := doc.Meshes[n.Mesh].Primitives[0]
+		counts[n.Name] = len(p.Positions)
+		if _, ok := p.Custom["_RADIUS"]; p.Mode != gltf.ModePoints || !ok {
+			t.Errorf("%s: mode %d, custom attributes %v; want points with _RADIUS", n.Name, p.Mode, slices.Sorted(maps.Keys(p.Custom)))
+		}
+		for _, name := range []string{"Sparks", "Late", "Ghosts"} {
+			if n.Name != name+"."+name {
+				continue
+			}
+			w := alive(name)
+			if len(p.Positions) != len(w) {
+				continue
+			}
+			for k, q := range p.Positions {
+				// glTF's frame turns Blender's (x, y, z) to (x, z, -y).
+				g := n.WorldMatrix.TransformPoint(q)
+				b := []float64{w[k][3].(float64), w[k][4].(float64), w[k][5].(float64)}
+				if math.Abs(float64(g.X)-b[0]) > 1e-4 || math.Abs(float64(g.Y)-b[2]) > 1e-4 || math.Abs(float64(g.Z)+b[1]) > 1e-4 {
+					t.Errorf("%s particle %d at %v, want Blender's %v", name, k, g, b)
+					break
+				}
+			}
+		}
+	}
+	for _, name := range []string{"Sparks", "Late", "Ghosts"} {
+		if got := counts[name+"."+name]; got != len(alive(name)) {
+			t.Errorf("%s: %d particles drawn, want the %d alive at frame 7", name, got, len(alive(name)))
+		}
+	}
+	if counts["Rocks.Rocks"] != 0 {
+		t.Errorf("Rocks, which renders objects, is drawn as points")
+	}
+	for _, d := range []struct{ kind, target, detail string }{
+		{"particles", "Ghosts", "unborn or dead particles"},
+		{"particles", "Drift", "random lifetimes"},
+		{"particles", "Drift", "random sizes"},
+		{"particles", "Rocks", "renders its particles as lines, paths, objects or a collection"},
+		{"animation", "Sparks", "drawn as they are at frame 7, not animated"},
+	} {
+		if !slices.ContainsFunc(rep.Dropped, func(x Drop) bool {
+			return x.Kind == d.kind && x.Target == d.target && strings.Contains(x.Detail, d.detail)
+		}) {
+			t.Errorf("report does not drop %s %s: %+v", d.kind, d.target, rep.Dropped)
+		}
+	}
+	if !slices.ContainsFunc(rep.Dropped, func(x Drop) bool { return x.Target == "Live" }) {
+		t.Errorf("the unbaked emitter Live is not reported: %+v", rep.Dropped)
+	}
+	spheres, srep, err := ConvertBlend(data, fstest.MapFS{}, ".", BlendOptions{Pose: PoseCurrent, PointCloud: PointCloudSpheres})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if srep.Points != 0 || srep.Triangles <= rep.Triangles || len(spheres) == 0 {
+		t.Errorf("spheres: %d points and %d triangles, want none and more than %d", srep.Points, srep.Triangles, rep.Triangles)
 	}
 }

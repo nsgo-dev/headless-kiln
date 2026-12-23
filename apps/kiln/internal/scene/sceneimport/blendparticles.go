@@ -2,14 +2,16 @@ package sceneimport
 
 import (
 	"fmt"
+	"math"
 	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendhair"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendsim"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
 )
 
-// hair adds the hair particle systems of mesh object o below its node n, each a node named <object>.<system> drawing one glTF LINES primitive through the points Blender draws its hairs through (blendhair.System.Strands), which Blender's glTF exporter leaves out. Only hair edited in Particle Edit mode is stored in the file; the rest, emitter particles, hair rendered as objects and hair growing from a mesh that modifiers before its system change are reported and left out, child hairs and hair dynamics reported and the parent hairs drawn at rest.
+// hair adds the particle systems of mesh object o below its node n, which Blender's glTF exporter leaves out: each hair system a node named <object>.<system> drawing one glTF LINES primitive through the points Blender draws its hairs through (blendhair.System.Strands), and each emitter as blendImport.emitter draws it. Only hair edited in Particle Edit mode is stored in the file; the rest, hair rendered as objects and hair growing from a mesh that modifiers before its system change are reported and left out, child hairs and hair dynamics reported and the parent hairs drawn at rest.
 func (bi *blendImport) hair(o *blend.Object, n *ixNode) {
 	for k, md := range o.Modifiers {
 		if !md.Viewport || md.Kind != "particlesystem" {
@@ -24,10 +26,10 @@ func (bi *blendImport) hair(o *blend.Object, n *ixNode) {
 		}
 		switch {
 		case s.Type == blendhair.TypeEmitter:
-			drop("particles", "the emitter particle system %q is left out: kiln imports hair particle systems")
+			bi.emitter(o, n, md, s)
 			continue
 		case !s.Hair:
-			drop("particles", "the particle system %q is left out: kiln imports hair particle systems, and this one is of another kind, such as a fluid domain's liquid particles")
+			drop("particles", "the particle system %q is left out: kiln imports hair and emitter particle systems, and this one is of another kind, such as a fluid domain's liquid particles")
 			continue
 		case s.Render == blendhair.RenderNone:
 			continue
@@ -69,4 +71,77 @@ func (bi *blendImport) hair(o *blend.Object, n *ixNode) {
 		}
 		n.kids = append(n.kids, &ixNode{name: o.Name + "." + s.Name, m: polymesh.Identity(), draws: []ixDraw{{points: ip}}})
 	}
+}
+
+// emitter adds the particles emitter system s of mesh object o, read from its Particle System modifier md, shows at the posed frame below o's node n, as Blender renders particles drawn as halos: a node named <object>.<system> drawing them as a point cloud, glTF points or, with -point-cloud spheres, spheres, each particle's size its radius. The particles alive at the frame and their places come from the system's point cache (blendhair.System.Show). Particles rendered otherwise, a cache that cannot be read or does not hold the frame, the unborn and dead particles Blender shows, and random lifetimes and sizes, which the file does not keep, are reported.
+func (bi *blendImport) emitter(o *blend.Object, n *ixNode, md blend.Modifier, s *blendhair.System) {
+	drop := func(kind, format string, args ...any) {
+		bi.bd.drop(kind, o.Name, fmt.Sprintf(format, append([]any{s.Name}, args...)...))
+	}
+	switch s.Render {
+	case blendhair.RenderNone:
+		return
+	case blendhair.RenderHalo:
+	default:
+		drop("particles", "the emitter %q renders its particles as lines, paths, objects or a collection, which kiln does not draw; it is left out")
+		return
+	}
+	c, err := blendsim.Open(s.Cache, o.Name, blendsim.KindParticles, bi.at.FileName, md.Open)
+	if err != nil {
+		drop("particles", "the emitter %q is left out: %v", err)
+		return
+	}
+	if !c.Baked {
+		drop("simulation", "the particle cache of emitter %q is not baked; its particles are drawn as simulated when the file was saved")
+	}
+	if s.RandomLifetime > 0 {
+		drop("particles", "the particles of emitter %q live random lifetimes, which the file does not keep; each is drawn alive for the base lifetime")
+	}
+	if s.RandomSize > 0 {
+		drop("particles", "the particles of emitter %q have random sizes, which the file does not keep; each is drawn at the base size")
+	}
+	if s.ShowUnborn || s.ShowDead {
+		drop("particles", "Blender also shows the unborn or dead particles of emitter %q, whose places its cache does not keep; only the living ones are drawn")
+	}
+	frame := int(math.Round(bi.at.Frame))
+	sh, err := s.Show(c, frame)
+	if err != nil {
+		drop("particles", "the emitter %q is left out: %v", err)
+		return
+	}
+	if len(sh.Positions) == 0 {
+		detail := "no particle of emitter %q is alive at frame %d"
+		if !bi.current {
+			detail += "; -pose current draws the frame the file was saved on"
+		}
+		drop("particles", detail, frame)
+		return
+	}
+	if len(c.Frames()) > 1 {
+		drop("animation", "the particles of emitter %q are drawn as they are at frame %d, not animated", frame)
+	}
+	inv, ok := o.World.Inverse()
+	if !ok {
+		drop("particles", "the emitter %q is left out: its object's transform has no inverse to take the particles' world places into its space")
+		return
+	}
+	pc := &blend.PointCloud{Name: s.Name, Positions: make([][3]float32, len(sh.Positions)), Radius: sh.Size}
+	for i, p := range sh.Positions {
+		q := inv.Point([3]float64{float64(p[0]), float64(p[1]), float64(p[2])})
+		pc.Positions[i] = [3]float32{float32(q[0]), float32(q[1]), float32(q[2])}
+	}
+	var mat *blend.Material
+	if s.Material >= 1 && s.Material <= len(o.Materials) {
+		mat = o.Materials[s.Material-1]
+	}
+	pc.Materials = []*blend.Material{mat}
+	m := pointMesh(pc)
+	d := ixDraw{points: bi.glPoints(o, m)}
+	if bi.spheres {
+		d = bi.meshDraw(o, sphereMesh(m, pc.Radius))
+	} else if mat != nil {
+		// NSGo Game draws glTF points with their material, but its ExportGLB writes no points to hang one from (https://github.com/nsgo-dev/nsgo-game/issues/4867).
+		drop("material", "the material of emitter %q is left out of its glTF points; -point-cloud spheres draws the particles as spheres with it")
+	}
+	n.kids = append(n.kids, &ixNode{name: o.Name + "." + s.Name, m: polymesh.Identity(), draws: []ixDraw{d}})
 }
