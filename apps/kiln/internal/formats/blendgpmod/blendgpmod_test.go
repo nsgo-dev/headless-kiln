@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"math"
 	"os"
-	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
@@ -46,7 +45,7 @@ func readFixture(t *testing.T, name string) (*blend.Scene, golden) {
 	return sc, g
 }
 
-// compare checks the strokes Apply makes for every object of fixture name against Blender's within 1e-4, objects with a modifier blendgpmod does not evaluate only for a note on it. The objects in noted, by name prefix, must have notes and are not compared; the others must have none.
+// compare checks the strokes Apply makes for every object of fixture name against Blender's within 1e-4, objects with a modifier blendgpmod does not evaluate only for a note on it. The objects named in noted, or their layers named object/layer, must have notes and are not compared; the others must have none.
 func compare(t *testing.T, name string, noted ...string) {
 	const tol = 1e-4
 	sc, g := readFixture(t, name)
@@ -64,12 +63,12 @@ func compare(t *testing.T, name string, noted ...string) {
 					return
 				}
 			}
-			wantNotes := false
-			for _, p := range noted {
-				wantNotes = wantNotes || strings.HasPrefix(o.Name, p)
-			}
 			for li, l := range o.GreasePencil.Layers {
 				gl := layers[li]
+				wantNotes := false
+				for _, p := range noted {
+					wantNotes = wantNotes || p == o.Name || p == o.Name+"/"+l.Name
+				}
 				d, notes := Apply(o, li, o.GreasePencil.Drawings[l.At(1)])
 				if (len(notes) > 0) != wantNotes {
 					t.Errorf("layer %s notes %q", l.Name, notes)
@@ -121,7 +120,7 @@ func near(got []float32, want []float64, tol float64) bool {
 }
 
 func TestModifiersMatchBlender(t *testing.T) {
-	compare(t, "gpmod_b52", "OffsetRandom", "SmoothKeepShape")
+	compare(t, "gpmod_b52", "OffsetRandom", "SmoothKeepShape", "Length", "LengthAbsolute", "LengthStraight/B", "LengthTrim/B", "LengthAbsoluteStraight/B")
 }
 
 func TestLayerAndMaterialPass(t *testing.T) {
