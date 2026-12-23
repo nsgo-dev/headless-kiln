@@ -1,4 +1,4 @@
-# Builds testdata/curve/text_b52.blend, objects whose Geometry Nodes modifiers lay text out with String to Curves in Go Regular, packed: each alignment, pivot point and spacing, a wrapping, justified, flushed, truncating and scaling-to-fit text box, with and without a height, and the font from the Font input, with each instance's line, word and pivot point stored and the length of the text a truncating box leaves out; and text_b52.json, the whole geometry set Blender evaluates for each.
+# Builds testdata/curve/text_b52.blend, objects whose Geometry Nodes modifiers lay text out with String to Curves in Go Regular, packed: each alignment, pivot point and spacing, a wrapping, justified, flushed, truncating and scaling-to-fit text box, with and without a height, the font from the Font input and no font, which is Blender's built-in one, with each instance's line, word and pivot point stored and the length of the text a truncating box leaves out; and text_b52.json, the whole geometry set Blender evaluates for each.
 #
 #   timeout 300 Blender -b --factory-startup --python make_text_curve_fixtures.py -- <testdata dir>/curve <directory of the Go .ttf files>
 import os
@@ -19,7 +19,7 @@ FONT = bpy.data.fonts.load(os.path.join(FONTS, "Go-Regular.ttf"))
 FONT.pack()
 
 
-def text(body, font_input=False, **inputs):
+def text(body, font_input=False, font=True, **inputs):
     def build(t):
         s = t.node("GeometryNodeStringToCurves")
         s.inputs["String"].default_value = body
@@ -27,7 +27,7 @@ def text(body, font_input=False, **inputs):
             f = t.node("GeometryNodeInputFont")
             f.font = FONT
             t.link(f.outputs[0], s.inputs["Font"])
-        else:
+        elif font:
             s.inputs["Font"].default_value = FONT
         for k, v in inputs.items():
             s.inputs[k].default_value = v
@@ -70,5 +70,10 @@ cases = {
 }
 for name, build in cases.items():
     obj(name, build)
-bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "text_b52.blend"), compress=True)
 gnlib.record_geometry(os.path.join(OUT, "text_b52.json"))
+# Without a font Blender uses its built-in one, which kiln replaces by Go Regular, so this object's glyphs are not recorded; the test holds its instances' lines and words, printed here.
+obj("no_font", text("Kiln ab\ncd", font=False))
+ev = bpy.data.objects["no_font"].evaluated_get(bpy.context.evaluated_depsgraph_get()).evaluated_geometry()
+ins = ev.instances_pointcloud()
+print("no_font", len(ins.points) if ins else 0, [a.value for a in ins.attributes["line"].data] if ins else None, [a.value for a in ins.attributes["word"].data] if ins else None)
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "text_b52.blend"), compress=True)

@@ -48,6 +48,7 @@ type Scene struct {
 	object     func(v Value) *Object
 	collection func(v Value) *Collection
 	font       func(v Value, user string) *blendtext.Font
+	builtin    func(user string) *blendtext.Font
 }
 
 // Object returns object data-block v as Read reads it, with its world transform: the same *Object the scene holds when it holds it, read now when it does not, as an object only a Geometry Nodes tree names is. It is nil for a scene Read did not make, or for no data-block.
@@ -80,6 +81,14 @@ func (s *Scene) Font(v Value, user string) *blendtext.Font {
 		return nil
 	}
 	return s.font(v, user)
+}
+
+// BuiltinFont returns Go Regular in place of Blender's built-in font, which text without a font uses, and reports against user that its glyphs and widths differ from Blender's. It is nil for a scene Read did not make.
+func (s *Scene) BuiltinFont(user string) *blendtext.Font {
+	if s.builtin == nil {
+		return nil
+	}
+	return s.builtin(user)
 }
 
 // ReadFile reads a file a path saved in v's .blend names, such as a cache file's, as Options.Open reads it, // standing for the directory of that .blend; it fails when Options.Open was nil.
@@ -372,6 +381,8 @@ type reader struct {
 	open       func(path string) ([]byte, error)
 	// fonts caches each font data-block as text objects read it, nil for one that could not be read.
 	fonts map[*Block]*blendtext.Font
+	// goRegular is Go Regular, parsed once it replaces Blender's built-in font.
+	goRegular *blendtext.Font
 	// metaballs holds the metaball objects read, polygonized by family once every world transform is known.
 	metaballs []*Object
 	// libs holds the library files read, by their path as open takes it, nil for one that could not be read; libIDs each library's IDs by name; linking the placeholders being followed, so libraries that link each other in a cycle end.
@@ -407,6 +418,7 @@ func (f *File) SceneOptions(opts Options) (*Scene, error) {
 	}
 	r.sc.collection = r.collection
 	r.sc.font = func(v Value, user string) *blendtext.Font { return r.font(&Object{Name: user}, v.Block()) }
+	r.sc.builtin = r.builtinFont
 	r.link(f, "")
 	var scene Value
 	r.sc.WorkingSpace = "Linear Rec.709"

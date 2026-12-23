@@ -59,10 +59,13 @@ func stringToCurves(x *gn.Exec) error {
 	if x.Env.Object != nil {
 		owner = x.Env.Object.Name
 	}
-	if !fv.ID.Valid() {
-		return errors.New("it has no font, and Blender's built-in font, which it would use, is not in kiln")
+	// Without a font Blender uses its built-in one, which kiln replaces as a text object's.
+	var font *blendtext.Font
+	if fv.ID.Valid() {
+		font = x.Env.Scene.Font(fv.ID, owner)
+	} else {
+		font = x.Env.Scene.BuiltinFont(owner)
 	}
-	font := x.Env.Scene.Font(fv.ID, owner)
 	if font == nil {
 		return errors.New("its font could not be read")
 	}

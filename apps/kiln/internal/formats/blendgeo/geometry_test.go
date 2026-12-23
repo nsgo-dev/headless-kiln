@@ -594,5 +594,50 @@ func TestStringToCurves(t *testing.T) {
 	checkGeometryFixture(t, "curve/text_b52")
 }
 
+// TestStringToCurvesBuiltinFont holds String to Curves without a font, where Blender uses its built-in font: kiln lays the text out in Go Regular, reports that its glyphs differ, and gives Blender's instances their lines and words.
+func TestStringToCurvesBuiltinFont(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("testdata", "curve", "text_b52.blend"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sc, err := blend.ReadOptions(data, blend.Options{Open: openBeside("curve/text_b52")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(sc.Objects, func(o *blend.Object) bool { return o.Name == "no_font" })
+	if i < 0 {
+		t.Fatal("the file has no object no_font")
+	}
+	o := sc.Objects[i]
+	g, err := gn.EvalModifierGeometry(env, o, o.Mesh, o.Modifiers[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g.Instances == nil {
+		t.Fatal("no instances")
+	}
+	// Blender's, printed by make_text_curve_fixtures.py.
+	wantLine := []int32{0, 0, 0, 0, 0, 0, 0, 0, 1, 1}
+	wantWord := []int32{0, 0, 0, 0, 1, 1, 1, 2, 2, 2}
+	for name, want := range map[string][]int32{"line": wantLine, "word": wantWord} {
+		a := g.Instances.Get(name)
+		if a == nil {
+			t.Fatalf("no %s attribute", name)
+		}
+		got := make([]int32, a.Data.Len())
+		for k := range got {
+			got[k] = a.Data.Int(k)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s %v, Blender %v", name, got, want)
+		}
+	}
+	if !slices.ContainsFunc(sc.Warnings, func(w blend.Warning) bool {
+		return w.Target == "no_font" && strings.Contains(w.Detail, "built-in font is replaced by Go Regular")
+	}) {
+		t.Errorf("no warning that Go Regular replaces the built-in font: %v", sc.Warnings)
+	}
+}
+
 // TestInterpolateCurves holds Interpolate Curves to Blender at several neighbour counts, with up vectors, group IDs, guides of each type and points of a mesh, and Deform Curves on Surface in a mesh object's modifier.
 func TestInterpolateCurves(t *testing.T) { checkGeometryFixture(t, "curve/interp_b52") }
