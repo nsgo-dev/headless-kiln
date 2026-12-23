@@ -2,7 +2,6 @@ package meshga
 
 import (
 	"errors"
-	"flag"
 	"fmt"
 	"math"
 	"os"
@@ -28,12 +27,6 @@ const (
 	mgrgpDefaultLit    = false
 	mgrgpDefaultSeed   = int64(1)
 )
-
-var MeshgargoyleperchCommand = &clikit.Command{
-	Name:    "meshgargoyleperch",
-	Summary: "Generate procedural gothic stone gargoyle perches, dragon-chimera parapet waterspouts, and mossy abbey statues",
-	Define:  mgrgpDefine,
-}
 
 type mgrgpOptions struct {
 	Style  string
@@ -67,83 +60,91 @@ type mgrgpResult struct {
 	mgrgpReport
 }
 
-func mgrgpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath string
-		style   string
-		width   float64
-		depth   float64
-		height  float64
-		wings   float64
-		lit     bool
-		seed    int64
-		asJSON  bool
-	)
+// mgrgpPresets are the -preset values of gen mesh gargoyle that build the perches kiln gen mesh gargoyleperch built before it was merged into gargoyle, each naming the gargoyleperch style it builds.
+var mgrgpPresets = map[string]string{
+	"horned":      "horned",
+	"chimera":     "chimera",
+	"mossy-abbey": "mossy",
+}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mgrgpDefaultStyle, "gargoyle perch `style`: horned, chimera, or mossy")
-	fs.Float64Var(&width, "width", mgrgpDefaultWidth, "target overall width along X in `metres` (0 uses style default)")
-	fs.Float64Var(&depth, "depth", mgrgpDefaultDepth, "target overall depth along Z in `metres` (0 uses style default)")
-	fs.Float64Var(&height, "height", mgrgpDefaultHeight, "target overall height along Y in `metres` (0 uses style default)")
-	fs.Float64Var(&wings, "wings", mgrgpDefaultWings, "wing spread opening `factor` from 0.0 (folded) to 1.0 (wide open)")
-	fs.BoolVar(&lit, "lit", mgrgpDefaultLit, "enable eerie glowing eye sockets and perched corbel lantern glow")
-	fs.Int64Var(&seed, "seed", mgrgpDefaultSeed, "deterministic PRNG `seed` for weathering, moss, and stone variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// mgrgpPresetNames lists mgrgpPresets in help order.
+var mgrgpPresetNames = []string{"horned", "chimera", "mossy-abbey"}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh gargoyleperch takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh gargoyleperch needs -o <output.glb>")
-		}
+// mgrgpArgs are the gargoyle flags the gargoyleperch presets read.
+type mgrgpArgs struct {
+	preset                      string
+	width, depth, height, wings float64
+	lit                         bool
+	seed                        int64
+	out                         string
+	asJSON                      bool
+}
 
-		style = strings.ToLower(strings.TrimSpace(style))
-		switch style {
-		case "horned", "chimera", "mossy":
-		default:
-			return clikit.Usagef("-style must be horned, chimera, or mossy, got %q", style)
+// mgrgpRun builds a gargoyleperch style with its own builder: -lit, -width, -depth, -height, -wings and -seed keep their names, each taking gargoyleperch's default when unset and its range when set.
+func mgrgpRun(a *clikit.IO, set map[string]bool, v mgrgpArgs) error {
+	for _, name := range []string{"scale", "wingspan", "moss", "finish"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
 		}
-
-		if math.IsNaN(width) || math.IsInf(width, 0) || width < 0 {
-			return clikit.Usagef("-width must be finite and >= 0, got %v", width)
-		}
-		if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < 0 {
-			return clikit.Usagef("-depth must be finite and >= 0, got %v", depth)
-		}
-		if math.IsNaN(height) || math.IsInf(height, 0) || height < 0 {
-			return clikit.Usagef("-height must be finite and >= 0, got %v", height)
-		}
-		if math.IsNaN(wings) || math.IsInf(wings, 0) || wings < 0 || wings > 1 {
-			return clikit.Usagef("-wings must be finite and in [0, 1], got %v", wings)
-		}
-
-		opts := mgrgpOptions{
-			Style:  style,
-			Width:  width,
-			Depth:  depth,
-			Height: height,
-			Wings:  wings,
-			Lit:    lit,
-			Seed:   seed,
-		}
-
-		rep, err := mgrgpWriteGLB(outPath, opts)
-		if err != nil {
-			return err
-		}
-
-		doc := mgrgpResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshgargoyleperch"},
-			mgrgpReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, %.2fx%.2fx%.2fm, wings=%.2f, lit=%t, verts=%d, tris=%d, submeshes=%d)\n",
-				rep.Output, rep.Style, rep.Width, rep.Height, rep.Depth, rep.Wings, rep.Lit, rep.Vertices, rep.Triangles, rep.Submeshes)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+	width, depth, height, wings := mgrgpDefaultWidth, mgrgpDefaultDepth, mgrgpDefaultHeight, mgrgpDefaultWings
+	if set["width"] {
+		width = v.width
+	}
+	if set["depth"] {
+		depth = v.depth
+	}
+	if set["height"] {
+		height = v.height
+	}
+	if set["wings"] {
+		wings = v.wings
+	}
+	if math.IsNaN(width) || math.IsInf(width, 0) || width < 0 {
+		return clikit.Usagef("-width must be finite and >= 0, got %v", width)
+	}
+	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < 0 {
+		return clikit.Usagef("-depth must be finite and >= 0, got %v", depth)
+	}
+	if math.IsNaN(height) || math.IsInf(height, 0) || height < 0 {
+		return clikit.Usagef("-height must be finite and >= 0, got %v", height)
+	}
+	if math.IsNaN(wings) || math.IsInf(wings, 0) || wings < 0 || wings > 1 {
+		return clikit.Usagef("-wings must be finite and in [0, 1], got %v", wings)
+	}
+	lit := mgrgpDefaultLit
+	if set["lit"] {
+		lit = v.lit
+	}
+	seed := mgrgpDefaultSeed
+	if set["seed"] {
+		seed = v.seed
+	}
+
+	opts := mgrgpOptions{
+		Style:  mgrgpPresets[v.preset],
+		Width:  width,
+		Depth:  depth,
+		Height: height,
+		Wings:  wings,
+		Lit:    lit,
+		Seed:   seed,
+	}
+
+	rep, err := mgrgpWriteGLB(v.out, opts)
+	if err != nil {
+		return err
+	}
+
+	doc := mgrgpResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshgargoyle"},
+		mgrgpReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (preset=%s, %.2fx%.2fx%.2fm, wings=%.2f, lit=%t, verts=%d, tris=%d, submeshes=%d)\n",
+			rep.Output, v.preset, rep.Width, rep.Height, rep.Depth, rep.Wings, rep.Lit, rep.Vertices, rep.Triangles, rep.Submeshes)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 type mgrgpSubmesh struct {

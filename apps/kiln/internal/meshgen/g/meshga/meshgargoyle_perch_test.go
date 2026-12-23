@@ -202,15 +202,15 @@ func TestMeshGargoylePerchCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"gen", "mesh", "gargoyleperch",
-		"-style", "horned",
+		"gen", "mesh", "gargoyle",
+		"-preset", "horned",
 		"-wings", "0.85",
 		"-lit=1",
 		"-seed", "19",
 		"-json",
 		"-o", outHorned,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh gargoyleperch exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh gargoyle horned exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mgrgpResult
@@ -243,15 +243,15 @@ func TestMeshGargoylePerchCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"gen", "mesh", "gargoyleperch",
-		"-style", "mossy",
+		"gen", "mesh", "gargoyle",
+		"-preset", "mossy-abbey",
 		"-wings", "0.40",
 		"-lit=0",
 		"-o", outMossy,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh gargoyleperch mossy exit %d, stderr=%s", code, stderr.String())
 	}
-	if !strings.Contains(stdout.String(), outMossy) || !strings.Contains(stdout.String(), "style=mossy") || !strings.Contains(stdout.String(), "lit=false") {
+	if !strings.Contains(stdout.String(), outMossy) || !strings.Contains(stdout.String(), "preset=mossy-abbey") || !strings.Contains(stdout.String(), "lit=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
 	}
 }
@@ -264,14 +264,16 @@ func TestMeshGargoylePerchCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{name: "missing_o", args: []string{"gen", "mesh", "gargoyleperch"}},
-		{name: "bad_style", args: []string{"gen", "mesh", "gargoyleperch", "-o", outPath, "-style", "unknown"}},
-		{name: "neg_width", args: []string{"gen", "mesh", "gargoyleperch", "-o", outPath, "-width", "-1"}},
-		{name: "neg_depth", args: []string{"gen", "mesh", "gargoyleperch", "-o", outPath, "-depth", "-0.5"}},
-		{name: "neg_height", args: []string{"gen", "mesh", "gargoyleperch", "-o", outPath, "-height", "-2"}},
-		{name: "wings_neg", args: []string{"gen", "mesh", "gargoyleperch", "-o", outPath, "-wings", "-0.1"}},
-		{name: "wings_gt1", args: []string{"gen", "mesh", "gargoyleperch", "-o", outPath, "-wings", "1.2"}},
-		{name: "extra_pos", args: []string{"gen", "mesh", "gargoyleperch", "-o", outPath, "extra"}},
+		{name: "missing_o", args: []string{"gen", "mesh", "gargoyle", "-preset", "horned"}},
+		{name: "bad_preset", args: []string{"gen", "mesh", "gargoyle", "-o", outPath, "-preset", "unknown"}},
+		{name: "scale_on_horned", args: []string{"gen", "mesh", "gargoyle", "-o", outPath, "-preset", "horned", "-scale", "2"}},
+		{name: "wings_on_perched", args: []string{"gen", "mesh", "gargoyle", "-o", outPath, "-preset", "perched", "-wings", "0.5"}},
+		{name: "neg_width", args: []string{"gen", "mesh", "gargoyle", "-preset", "horned", "-o", outPath, "-width", "-1"}},
+		{name: "neg_depth", args: []string{"gen", "mesh", "gargoyle", "-preset", "horned", "-o", outPath, "-depth", "-0.5"}},
+		{name: "neg_height", args: []string{"gen", "mesh", "gargoyle", "-preset", "horned", "-o", outPath, "-height", "-2"}},
+		{name: "wings_neg", args: []string{"gen", "mesh", "gargoyle", "-preset", "horned", "-o", outPath, "-wings", "-0.1"}},
+		{name: "wings_gt1", args: []string{"gen", "mesh", "gargoyle", "-preset", "horned", "-o", outPath, "-wings", "1.2"}},
+		{name: "extra_pos", args: []string{"gen", "mesh", "gargoyle", "-preset", "horned", "-o", outPath, "extra"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
