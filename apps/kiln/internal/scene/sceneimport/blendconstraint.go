@@ -72,7 +72,19 @@ func (bi *blendImport) constrainPose(st *blend.State, bones bool) {
 				bi.joints[o][j].m = jointLocal(o, b, p)
 			}
 		}
+		if len(moved) > 0 && bi.posedBasis[o] != nil {
+			bi.setSegments(o, solvedPoses(o, p), bi.posedBasis[o])
+		}
 	}
+}
+
+// solvedPoses is the pose matrix p puts each bone of armature object o at.
+func solvedPoses(o *blend.Object, p *blendconstraint.Pose) map[*blend.Bone]polymesh.Mat4 {
+	out := make(map[*blend.Bone]polymesh.Mat4, len(o.Armature.Bones))
+	for _, b := range o.Armature.Bones {
+		out[b] = p.Bones[o][b.Name]
+	}
+	return out
 }
 
 // constraintMoved is the bones of armature object o whose joints' matrices o's bone constraints change: the constrained bones follow accepts, nil for all of them, and the bones below them that do not inherit their parent's rotation and scale fully, so that their pose relative to their parent's changes with it.
@@ -159,6 +171,8 @@ func (bi *blendImport) constrainClip(c *ixClip, uses []blendUse, frames []float6
 		n *ixNode
 	}
 	var items []item
+	// bent holds the armature objects whose constraints move bones in the clip, whose B-Bones' segments are baked from the solved poses.
+	var bent []*blend.Object
 	for _, o := range bi.sc.Objects {
 		if cs := bi.cons.Objects[o]; len(cs) > 0 && bi.nodes[o] != nil && follows(o, cs) {
 			items = append(items, item{o: o, n: bi.nodes[o]})
@@ -172,11 +186,16 @@ func (bi *blendImport) constrainClip(c *ixClip, uses []blendUse, frames []float6
 				items = append(items, item{o: o, b: b, n: bi.joints[o][j]})
 			}
 		}
+		if len(moved) > 0 && len(bi.bbones[o]) > 0 {
+			bent = append(bent, o)
+		}
 	}
 	if len(items) == 0 {
 		return
 	}
 	out := make([][]polymesh.Mat4, len(items))
+	posed := make([][]map[*blend.Bone]polymesh.Mat4, len(bent))
+	bases := make([][]func(b *blend.Bone) blend.Transform, len(bent))
 	for _, f := range frames {
 		st := bi.sc.Evaluate(f)
 		for _, u := range uses {
@@ -203,6 +222,18 @@ func (bi *blendImport) constrainClip(c *ixClip, uses []blendUse, frames []float6
 			}
 		}
 		p := bi.cons.Solve(st)
+		for i, o := range bent {
+			os := st.Objects[o]
+			posed[i] = append(posed[i], solvedPoses(o, p))
+			bases[i] = append(bases[i], func(b *blend.Bone) blend.Transform {
+				if os != nil {
+					if t, ok := os.Pose[b.Name]; ok {
+						return t
+					}
+				}
+				return bonePose(o, b)
+			})
+		}
 		for i, it := range items {
 			if it.b != nil {
 				out[i] = append(out[i], jointLocal(it.o, it.b, p))
@@ -219,5 +250,8 @@ func (bi *blendImport) constrainClip(c *ixClip, uses []blendUse, frames []float6
 			continue
 		}
 		c.channels = append(c.channels, ixChannel{node: it.n, matrices: out[i], optional: it.b == nil})
+	}
+	for i, o := range bent {
+		bi.segmentChannels(c, o, posed[i], bases[i])
 	}
 }

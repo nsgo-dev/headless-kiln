@@ -470,6 +470,19 @@ type Transform struct {
 	Quat, DQuat           [4]float64
 	AxisAngle, DAxisAngle [4]float64
 	RotMode               int
+	// BBone is a pose bone's B-Bone values, which add to (and for the scales multiply) the bone's own; an object's are left as they are.
+	BBone BBoneShape
+}
+
+// BBoneShape is a B-Bone's curve settings: the rolls at its head and tail (Roll in, out), the offsets of its handles along X and Z (CurveIn, CurveOut), the ease of either handle (Ease in, out) and the X, Y and Z scales at either end. A bone's own start with eases of 1 and scales of 1; a pose bone's with eases of 0 and scales of 1 (UnposedBBone).
+type BBoneShape struct {
+	Roll, CurveIn, CurveOut, Ease [2]float64
+	ScaleIn, ScaleOut             [3]float64
+}
+
+// UnposedBBone is a pose bone's B-Bone values when its pose leaves the bone's own as they are.
+func UnposedBBone() BBoneShape {
+	return BBoneShape{ScaleIn: [3]float64{1, 1, 1}, ScaleOut: [3]float64{1, 1, 1}}
 }
 
 // Matrix returns the transform's matrix: translation, then the delta rotation times the rotation, then scale, as Blender composes an object's or a pose bone's basis.
@@ -489,7 +502,7 @@ func (t Transform) Matrix() Mat4 {
 }
 
 func identityTransform() Transform {
-	return Transform{Scale: [3]float64{1, 1, 1}, DScale: [3]float64{1, 1, 1}, Quat: [4]float64{1}, DQuat: [4]float64{1}, AxisAngle: [4]float64{0, 0, 1}, DAxisAngle: [4]float64{0, 0, 1}, RotMode: 1}
+	return Transform{Scale: [3]float64{1, 1, 1}, DScale: [3]float64{1, 1, 1}, Quat: [4]float64{1}, DQuat: [4]float64{1}, AxisAngle: [4]float64{0, 0, 1}, DAxisAngle: [4]float64{0, 0, 1}, RotMode: 1, BBone: UnposedBBone()}
 }
 
 // transformChannels are the RNA properties of a Transform an F-curve animates, by name.
@@ -506,6 +519,16 @@ func init() {
 	ch("rotation_quaternion", func(t *Transform) []float64 { return t.Quat[:] })
 	ch("delta_rotation_quaternion", func(t *Transform) []float64 { return t.DQuat[:] })
 	ch("rotation_axis_angle", func(t *Transform) []float64 { return t.AxisAngle[:] })
+	ch("bbone_rollin", func(t *Transform) []float64 { return t.BBone.Roll[0:1] })
+	ch("bbone_rollout", func(t *Transform) []float64 { return t.BBone.Roll[1:2] })
+	ch("bbone_curveinx", func(t *Transform) []float64 { return t.BBone.CurveIn[0:1] })
+	ch("bbone_curveinz", func(t *Transform) []float64 { return t.BBone.CurveIn[1:2] })
+	ch("bbone_curveoutx", func(t *Transform) []float64 { return t.BBone.CurveOut[0:1] })
+	ch("bbone_curveoutz", func(t *Transform) []float64 { return t.BBone.CurveOut[1:2] })
+	ch("bbone_easein", func(t *Transform) []float64 { return t.BBone.Ease[0:1] })
+	ch("bbone_easeout", func(t *Transform) []float64 { return t.BBone.Ease[1:2] })
+	ch("bbone_scalein", func(t *Transform) []float64 { return t.BBone.ScaleIn[:] })
+	ch("bbone_scaleout", func(t *Transform) []float64 { return t.BBone.ScaleOut[:] })
 }
 
 // Channels indexes a slot's F-curves by owner and property: the object's own transform under "", a pose bone's under its name, a shape key's value under key_blocks and its name.
@@ -598,7 +621,34 @@ func readTransform(v Value) Transform {
 		t.DAxisAngle = [4]float64{v.Float("drotAngle"), at(a, 0), at(a, 1), at(a, 2)}
 	}
 	t.RotMode = int(v.Int("rotmode"))
+	t.BBone = readBBone(v, UnposedBBone())
 	return t
+}
+
+// readBBone reads the B-Bone values of a Bone or bPoseChannel struct, each field the struct lacks (an object's has none) keeping its value in def.
+func readBBone(v Value, def BBoneShape) BBoneShape {
+	out := def
+	read := func(dst *float64, name string) {
+		if v.Has(name) {
+			*dst = v.Float(name)
+		}
+	}
+	read(&out.Roll[0], "roll1")
+	read(&out.Roll[1], "roll2")
+	// The handles' Z offsets keep the field names of when they were Y.
+	read(&out.CurveIn[0], "curveInX")
+	read(&out.CurveIn[1], "curveInY")
+	read(&out.CurveOut[0], "curveOutX")
+	read(&out.CurveOut[1], "curveOutY")
+	read(&out.Ease[0], "ease1")
+	read(&out.Ease[1], "ease2")
+	if s := v.Floats("scale_in"); len(s) == 3 {
+		copy(out.ScaleIn[:], s)
+	}
+	if s := v.Floats("scale_out"); len(s) == 3 {
+		copy(out.ScaleOut[:], s)
+	}
+	return out
 }
 
 // ---- F-curve evaluation ----

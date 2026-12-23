@@ -23,7 +23,7 @@ type bonesGolden struct {
 
 func readBonesGolden(t *testing.T, name string) bonesGolden {
 	t.Helper()
-	raw, err := os.ReadFile(blendTestdata + "deform/" + name + ".json")
+	raw, err := os.ReadFile(blendTestdata + "deform/bones/" + name + ".json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +63,7 @@ func vertexGap(got []math3d.Vec3, want [][3]float64) (float64, float64) {
 
 // TestConvertBlendBoneInheritanceMatchesBlender converts the bone inheritance fixture, one armature per Inherit Rotation, Inherit Scale and Local Location setting of its bone C, posed at its saved frame and in rest pose with its clips, and skins each mesh by its joints as the pose or each clip frame places them, comparing every vertex with where Blender 5.2 puts it. InhShearFixShear, whose bone C Blender shears in the armature's space, must be reported as sheared instead, and the joints that cannot hang from their parent bone's must be reported as hanging from the armature.
 func TestConvertBlendBoneInheritanceMatchesBlender(t *testing.T) {
-	data, err := os.ReadFile(blendTestdata + "deform/bones_b52.blend")
+	data, err := os.ReadFile(blendTestdata + "deform/bones/bones_b52.blend")
 	if err != nil {
 		t.Fatal(err)
 	}
