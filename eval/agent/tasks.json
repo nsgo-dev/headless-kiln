@@ -15,7 +15,13 @@
     "chair_v1.glb": [{"kiln": ["gen", "mesh", "chair", "-o", "chair_v1.glb"]}],
     "chair_v2.glb": [{"kiln": ["gen", "mesh", "chair", "-back-height", "1.25", "-armrests", "-cushion", "-o", "chair_v2.glb"]}],
     "scan.obj": [{"python": "broken_scan", "out": "scan.obj"}],
-    "shelf.obj": [{"python": "centimetre_shelf", "out": "shelf.obj"}]
+    "shelf.obj": [{"python": "centimetre_shelf", "out": "shelf.obj"}],
+    "goblin-sheet.png": [{"repo": "apps/kiln/examples/goblin/refs/goblin-sheet.png", "out": "goblin-sheet.png"}],
+    "android.glb": [{"kiln": ["gen", "mesh", "mannequin", "-o", "android.glb", "-preset", "cyber", "-pose", "neutral", "-stand=false"]}],
+    "modifiers.blend": [{"repo": "apps/kiln/internal/formats/blend/testdata/modifier_b52.blend", "out": "modifiers.blend"}],
+    "nodes.blend": [{"repo": "apps/kiln/internal/formats/blendgeo/testdata/func/core_b52.blend", "out": "nodes.blend"}],
+    "rig.blend": [{"repo": "apps/kiln/internal/formats/blendconstraint/testdata/constraints_b52.blend", "out": "rig.blend"}],
+    "sculpture.glb": [{"kiln": ["gen", "mesh", "rock", "-detail", "5", "-seed", "11", "-o", "sculpture.glb"]}]
   },
   "tasks": [
     {
@@ -354,6 +360,104 @@
       ],
       "review": {"texts": ["changes.md"], "images": ["compare.png"], "facts": ["inputs/chair_v1.glb", "inputs/chair_v2.glb"]},
       "rubric": "changes.md correctly states that v2 has a taller backrest, armrests and a seat cushion, gives both triangle counts and the material change, matching the ground truth; compare.png shows both chairs side by side from the same angle."
+    },
+    {
+      "id": "25-goblin-from-concept",
+      "category": "character",
+      "prompt": "inputs/goblin-sheet.png is the concept art for a goblin tinkerer in our game, front and side views. Model him from it as a game-ready character about 1.1 m tall and save him as goblin.glb.",
+      "inputs": {"inputs/goblin-sheet.png": "goblin-sheet.png"},
+      "outputs": ["goblin.glb"],
+      "checks": [
+        {"type": "exists", "path": "goblin.glb"},
+        {"type": "kiln_check", "path": "goblin.glb"},
+        {"type": "stat", "path": "goblin.glb", "field": "height", "min": 0.9, "max": 1.35},
+        {"type": "stat", "path": "goblin.glb", "field": "materials", "min": 3}
+      ],
+      "review": {"models": ["goblin.glb"], "images": ["inputs/goblin-sheet.png"]},
+      "rubric": "A character that reads as the concept: green skin, large pointed ears, goggles on the head, a red shirt under a brown leather vest with a belt, dark trousers and big boots, short and stocky proportions. Penalise a generic mannequin, missing ears or goggles, or colours that ignore the sheet."
+    },
+    {
+      "id": "26-pallet-exact",
+      "category": "hard-surface",
+      "prompt": "Model a standard EUR wooden shipping pallet for our warehouse level. It must be exactly 1200 mm long along X, 800 mm wide along Z and 144 mm tall, resting on y = 0, with top deck boards, three rows of blocks and bottom boards. Save it as pallet.glb.",
+      "outputs": ["pallet.glb"],
+      "checks": [
+        {"type": "exists", "path": "pallet.glb"},
+        {"type": "kiln_check", "path": "pallet.glb"},
+        {"type": "stat", "path": "pallet.glb", "field": "size_x", "min": 1.195, "max": 1.205},
+        {"type": "stat", "path": "pallet.glb", "field": "size_z", "min": 0.795, "max": 0.805},
+        {"type": "stat", "path": "pallet.glb", "field": "height", "min": 0.14, "max": 0.148},
+        {"type": "stat", "path": "pallet.glb", "field": "min_y", "min": -0.002, "max": 0.002}
+      ],
+      "review": {"models": ["pallet.glb"]},
+      "rubric": "A wooden pallet of separate deck boards over nine blocks in three rows with bottom boards, gaps between boards a forklift could use, at the exact size asked for and resting on the ground. Penalise a solid box or a pallet with no gaps."
+    },
+    {
+      "id": "27-rig-walk-export",
+      "category": "character",
+      "prompt": "inputs/android.glb is a static chrome android character. Rig it, give it a looping walk cycle and export it twice: android_walk.glb for our web viewer and android_walk.fbx for the Unity team.",
+      "inputs": {"inputs/android.glb": "android.glb"},
+      "outputs": ["android_walk.glb", "android_walk.fbx"],
+      "checks": [
+        {"type": "exists", "path": "android_walk.glb"},
+        {"type": "exists", "path": "android_walk.fbx"},
+        {"type": "kiln_check", "path": "android_walk.glb"},
+        {"type": "stat", "path": "android_walk.glb", "field": "skins", "min": 1},
+        {"type": "stat", "path": "android_walk.glb", "field": "animations", "min": 1},
+        {"type": "ratio", "path": "android_walk.glb", "ref": "inputs/android.glb", "field": "triangles", "min": 0.9, "max": 1.1}
+      ],
+      "review": {"models": ["android_walk.glb", "android_walk.fbx"]},
+      "rubric": "The same android, skinned to a skeleton, with a walk clip that loops; the FBX holds the same rig and clip. Penalise a changed or broken mesh, a missing clip or an FBX without the animation."
+    },
+    {
+      "id": "28-blend-convert",
+      "category": "import",
+      "prompt": "An artist sent three Blender files: inputs/modifiers.blend (a modifier stack), inputs/nodes.blend (geometry nodes) and inputs/rig.blend (objects driven by constraints). Convert each to a GLB we can load in the engine, named modifiers.glb, nodes.glb and rig.glb, and write notes.md listing for each file anything that did not come across exactly as in Blender.",
+      "inputs": {"inputs/modifiers.blend": "modifiers.blend", "inputs/nodes.blend": "nodes.blend", "inputs/rig.blend": "rig.blend"},
+      "outputs": ["modifiers.glb", "nodes.glb", "rig.glb", "notes.md"],
+      "checks": [
+        {"type": "exists", "path": "modifiers.glb"},
+        {"type": "exists", "path": "nodes.glb"},
+        {"type": "exists", "path": "rig.glb"},
+        {"type": "kiln_check", "path": "modifiers.glb"},
+        {"type": "kiln_check", "path": "nodes.glb"},
+        {"type": "kiln_check", "path": "rig.glb"},
+        {"type": "mentions", "path": "notes.md", "words": ["modifiers", "nodes", "rig"]}
+      ],
+      "review": {"models": ["modifiers.glb", "nodes.glb", "rig.glb"], "texts": ["notes.md"]},
+      "rubric": "Three GLBs with the evaluated geometry of each file (modifiers applied, node output built, constrained objects placed), and notes that report what kiln said it left out or approximated, such as an unevaluated geometry nodes modifier or a sheared transform, rather than claiming a perfect conversion or inventing problems."
+    },
+    {
+      "id": "29-vase-product-shot",
+      "category": "scene",
+      "prompt": "Make a product shot for our shop: a ceramic vase with a glossy blue glaze standing on a small wooden table, lit like a studio photo. Save the scene as vase.scene.yaml, export it as vase.glb and render a looping turntable GIF of it as vase_turntable.gif.",
+      "outputs": ["vase.scene.yaml", "vase.glb", "vase_turntable.gif"],
+      "checks": [
+        {"type": "exists", "path": "vase.scene.yaml"},
+        {"type": "kiln_check", "path": "vase.scene.yaml"},
+        {"type": "exists", "path": "vase.glb"},
+        {"type": "stat", "path": "vase.glb", "field": "materials", "min": 2},
+        {"type": "image", "path": "vase_turntable.gif", "min_side": 128, "min_frames": 8}
+      ],
+      "review": {"models": ["vase.glb"], "images": ["vase_turntable.gif"]},
+      "rubric": "A vase with a glossy blue ceramic material on a wooden table, the vase resting on the table top, lit so the glaze shows highlights, and a GIF that orbits the whole set. Penalise a matte or untextured vase, a floating vase or a turntable that loses the subject."
+    },
+    {
+      "id": "30-lod-budget",
+      "category": "lod-export",
+      "prompt": "inputs/sculpture.glb is too heavy for our mobile game. Make LODs at about 50%, 20% and 5% of its triangles as sculpture_lod1.glb, sculpture_lod2.glb and sculpture_lod3.glb, check each against kiln's mobile budget and write budget.md saying which ones fit and the triangle count of each.",
+      "inputs": {"inputs/sculpture.glb": "sculpture.glb"},
+      "outputs": ["sculpture_lod*.glb", "budget.md"],
+      "checks": [
+        {"type": "ratio", "path": "sculpture_lod1.glb", "ref": "inputs/sculpture.glb", "field": "triangles", "min": 0.35, "max": 0.65},
+        {"type": "ratio", "path": "sculpture_lod2.glb", "ref": "inputs/sculpture.glb", "field": "triangles", "min": 0.12, "max": 0.3},
+        {"type": "ratio", "path": "sculpture_lod3.glb", "ref": "inputs/sculpture.glb", "field": "triangles", "min": 0.025, "max": 0.09},
+        {"type": "kiln_check", "path": "sculpture_lod3.glb", "args": ["-budget", "mobile"]},
+        {"type": "exists", "path": "budget.md"},
+        {"type": "mentions", "path": "budget.md", "words": ["mobile"]}
+      ],
+      "review": {"models": ["sculpture_lod1.glb", "sculpture_lod3.glb"], "texts": ["budget.md"]},
+      "rubric": "Three LODs stepping down to about 1/2, 1/5 and 1/20 of the input that still read as the same rock sculpture without holes or spikes, and a budget report whose triangle counts and fit verdicts match what kiln check -budget mobile says for each file."
     }
   ]
 }

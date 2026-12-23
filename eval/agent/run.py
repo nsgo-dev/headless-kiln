@@ -510,6 +510,8 @@ def build_fixtures(kiln, spec, dest):
                 fixtures.BUILDERS[step["python"]](os.path.join(dest, step["out"]))
             elif "move" in step:
                 os.replace(os.path.join(dest, step["move"][0]), os.path.join(dest, step["move"][1]))
+            elif "repo" in step:
+                shutil.copy2(os.path.join(REPO, step["repo"]), os.path.join(dest, step["out"]))
     log("fixtures ready in %s" % dest)
 
 
