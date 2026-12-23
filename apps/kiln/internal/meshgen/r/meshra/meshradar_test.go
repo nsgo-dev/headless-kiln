@@ -4,65 +4,18 @@ import (
 	"bytes"
 	"encoding/json"
 	"math"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
 func TestMeshRadarCLIOperations(t *testing.T) {
 	dir := t.TempDir()
-	outDish := filepath.Join(dir, "dish_radar.glb")
-
-	// JSON dish run with custom pose and colors.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{
-		"gen", "mesh", "radar",
-		"-style", "dish",
-		"-radius", "1.8",
-		"-yaw", "45",
-		"-elev", "50",
-		"-dish-color", "#e8ecf0",
-		"-base-color", "#525860",
-		"-accent-color", "#d94e28",
-		"-json",
-		"-o", outDish,
-	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh radar dish exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
-	}
-
-	var doc mrdrResult
-	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
-		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
-	}
-	if !doc.OK || doc.Command != "gen" || doc.Output != outDish ||
-		doc.Style != "dish" || math.Abs(doc.Radius-1.8) > 1e-6 ||
-		math.Abs(doc.Yaw-45) > 1e-6 || math.Abs(doc.Elevation-50) > 1e-6 ||
-		!doc.HasEmissive || doc.Triangles <= 0 {
-		t.Fatalf("unexpected doc: %+v", doc)
-	}
-
-	data, err := os.ReadFile(outDish)
-	if err != nil {
-		t.Fatalf("read output glb: %v", err)
-	}
-	g, err := gltf.Load(data, nil)
-	if err != nil {
-		t.Fatalf("gltf.Load failed: %v", err)
-	}
-	if len(g.Materials) < 5 {
-		t.Fatalf("expected multi-material radar GLB, got %d materials", len(g.Materials))
-	}
-
-	// Plain text military run with style default radius (1.5).
+	// Plain text run of the default military style with its default radius (1.5).
 	outMilitary := filepath.Join(dir, "military_radar.glb")
-	stdout.Reset()
-	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "radar",
-		"-style", "military",
 		"-yaw", "-30",
 		"-o", outMilitary,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -74,13 +27,11 @@ func TestMeshRadarCLIOperations(t *testing.T) {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
 	}
 
-	// Style default radii for rooftop (0.45) and observatory (4.0).
+	// Style default radius for naval (0.85).
 	for _, tc := range []struct {
 		style  string
 		radius float64
 	}{
-		{"rooftop", 0.45},
-		{"observatory", 4.0},
 		{"naval", 0.85},
 	} {
 		out := filepath.Join(dir, tc.style+".glb")
@@ -129,5 +80,18 @@ func TestMeshRadarCLIUsageErrors(t *testing.T) {
 				t.Fatalf("expected non-zero exit for %s, got ExitOK (stdout=%s)", tc.name, stdout.String())
 			}
 		})
+	}
+}
+
+func TestMeshRadarDishStylesMoved(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "dish.glb")
+	for style, preset := range map[string]string{"dish": "pedestal", "rooftop": "rooftop-plate", "observatory": "observatory-pier"} {
+		var stdout, stderr bytes.Buffer
+		if code := Run([]string{"gen", "mesh", "radar", "-style", style, "-o", out}, nil, &stdout, &stderr); code != ExitUsage {
+			t.Fatalf("-style %s: exit %d, want usage error", style, code)
+		}
+		if want := "kiln gen mesh satellitedish: run it with -preset " + preset; !strings.Contains(stderr.String(), want) {
+			t.Fatalf("-style %s: stderr %q does not name %q", style, stderr.String(), want)
+		}
 	}
 }

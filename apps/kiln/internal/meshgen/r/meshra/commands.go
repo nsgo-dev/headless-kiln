@@ -10,7 +10,6 @@ var Generators = []*clikit.Command{
 	MeshradarconsoleCommand,
 	MeshradarvanCommand,
 	MeshradioCommand,
-	MeshradiodishCommand,
 	MeshradiotowerCommand,
 	MeshraftCommand,
 	MeshrailgunCommand,

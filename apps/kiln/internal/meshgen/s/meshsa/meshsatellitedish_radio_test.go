@@ -1,4 +1,4 @@
-package meshra
+package meshsa
 
 import (
 	"bytes"
@@ -30,8 +30,8 @@ func TestMeshRadioDishAllStyles(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"gen", "mesh", "radiodish",
-				"-style", tc.name,
+				"gen", "mesh", "satellitedish",
+				"-preset", mrddsTestPresets[tc.name],
 				"-yaw", "25",
 				"-elev", "40",
 				"-ribs", "12",
@@ -146,14 +146,14 @@ func TestMeshRadioDishOrientationRibsLitAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "radiodish",
-			"-style", "observatory",
+			"gen", "mesh", "satellitedish",
+			"-preset", "observatory",
 			"-diameter", "10",
 			"-height", "7.5",
 			"-yaw", "30",
 			"-elev", "45",
 			"-ribs", "16",
-			"-material", "arctic",
+			"-finish", "arctic",
 			"-seed", "77",
 			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
@@ -291,16 +291,16 @@ func TestMeshRadioDishUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"gen", "mesh", "radiodish"}},
-		{"positional_arg", []string{"gen", "mesh", "radiodish", "-o", out, "extra"}},
-		{"bad_style", []string{"gen", "mesh", "radiodish", "-o", out, "-style", "orbital"}},
-		{"bad_material", []string{"gen", "mesh", "radiodish", "-o", out, "-material", "neon"}},
-		{"neg_diameter", []string{"gen", "mesh", "radiodish", "-o", out, "-diameter", "-1"}},
-		{"neg_height", []string{"gen", "mesh", "radiodish", "-o", out, "-height", "-2"}},
-		{"elev_too_low", []string{"gen", "mesh", "radiodish", "-o", out, "-elev", "-5"}},
-		{"elev_too_high", []string{"gen", "mesh", "radiodish", "-o", out, "-elev", "95"}},
-		{"ribs_too_low", []string{"gen", "mesh", "radiodish", "-o", out, "-ribs", "3"}},
-		{"ribs_too_high", []string{"gen", "mesh", "radiodish", "-o", out, "-ribs", "40"}},
+		{"missing_out", []string{"gen", "mesh", "satellitedish"}},
+		{"positional_arg", []string{"gen", "mesh", "satellitedish", "-o", out, "extra"}},
+		{"bad_style", []string{"gen", "mesh", "satellitedish", "-o", out, "-preset", "orbital"}},
+		{"bad_material", []string{"gen", "mesh", "satellitedish", "-preset", "observatory", "-o", out, "-finish", "neon"}},
+		{"neg_diameter", []string{"gen", "mesh", "satellitedish", "-preset", "observatory", "-o", out, "-diameter", "-1"}},
+		{"neg_height", []string{"gen", "mesh", "satellitedish", "-preset", "observatory", "-o", out, "-height", "-2"}},
+		{"elev_too_low", []string{"gen", "mesh", "satellitedish", "-preset", "observatory", "-o", out, "-elev", "-5"}},
+		{"elev_too_high", []string{"gen", "mesh", "satellitedish", "-preset", "observatory", "-o", out, "-elev", "95"}},
+		{"ribs_too_low", []string{"gen", "mesh", "satellitedish", "-preset", "observatory", "-o", out, "-ribs", "3"}},
+		{"ribs_too_high", []string{"gen", "mesh", "satellitedish", "-preset", "observatory", "-o", out, "-ribs", "40"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -311,3 +311,6 @@ func TestMeshRadioDishUsageErrors(t *testing.T) {
 		})
 	}
 }
+
+// mrddsTestPresets are the satellite dish presets that build each radio dish style.
+var mrddsTestPresets = map[string]string{"observatory": "observatory", "tactical": "tactical", "rooftop": "rooftop-sled"}

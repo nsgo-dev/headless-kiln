@@ -38,7 +38,7 @@ const (
 
 var MeshsatellitedishCommand = &clikit.Command{
 	Name:    "meshsatellitedish",
-	Summary: "Generate procedural radio telescope, military radar, rooftop satellite dish, comms array, radome, and sci-fi uplink GLBs",
+	Summary: "Generate procedural radio telescope, military radar, rooftop satellite dish, comms array, radome, sci-fi uplink, ribbed radio dish, pedestal dish, and concrete-pier telescope GLBs",
 	Define:  msdsDefine,
 }
 
@@ -86,10 +86,12 @@ func msdsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		finish    string
 		seed      int64
 		asJSON    bool
+		radio     mrddsFlags
+		radar     mrdrFlags
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", msdsDefaultPreset, "dish `preset`: telescope, military, rooftop, array, radome, or scifi")
+	fs.StringVar(&preset, "preset", msdsDefaultPreset, "dish `preset`: telescope, military, rooftop, array, radome, or scifi; observatory, tactical or rooftop-sled for the ribbed deep-space observatory, tactical uplink and sled-mounted rooftop telecom radio dishes, which take -diameter, -height, -ribs, -lit, -finish white, olive, arctic, weathered or industrial, -yaw at any angle and -elev 0 to 90, and default to -elev 35; or pedestal, rooftop-plate or observatory-pier for the pedestal satellite dish, footplate rooftop dish and concrete-pier radio telescope, which take -diameter 0.3 to 50, the color flags, -yaw -180 to 180 and -elev 0 to 85, and default to -elev 35")
 	fs.Float64Var(&scale, "scale", msdsDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.Float64Var(&elevation, "elev", msdsDefaultElevation, "dish elevation tilt angle in `degrees` (15..85)")
 	fs.Float64Var(&azimuth, "yaw", msdsDefaultAzimuth, "dish azimuth yaw rotation in `degrees` (0..360)")
@@ -97,6 +99,8 @@ func msdsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&finish, "finish", "", "surface `finish`: white, olive, galvanized, rusted, or scifi (empty uses preset default)")
 	fs.Int64Var(&seed, "seed", msdsDefaultSeed, "deterministic variation `seed`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	radio.define(fs)
+	radar.define(fs)
 
 	return func(args []string) error {
 		if len(args) != 0 {
@@ -108,8 +112,27 @@ func msdsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if _, ok := mrddsPresets[preset]; ok {
+			return mrddsRun(a, set, mrddsArgs{
+				preset: preset, elevation: elevation, azimuth: azimuth, finish: finish, seed: seed, out: outPath, asJSON: asJSON, flags: radio,
+			})
+		}
+		if _, ok := mrdrPresets[preset]; ok {
+			return mrdrRun(a, set, mrdrArgs{
+				preset: preset, diameter: radio.diameter, elevation: elevation, azimuth: azimuth, out: outPath, asJSON: asJSON, flags: radar,
+			})
+		}
 		if !msdsValidPreset(preset) {
-			return clikit.Usagef("-preset must be telescope, military, rooftop, array, radome, or scifi, got %q", preset)
+			return clikit.Usagef("-preset must be telescope, military, rooftop, array, radome, scifi, observatory, tactical, rooftop-sled, pedestal, rooftop-plate, or observatory-pier, got %q", preset)
+		}
+		for _, names := range [][]string{{"diameter"}, mrddsOnly, mrdrOnly} {
+			for _, name := range names {
+				if set[name] {
+					return clikit.Usagef("-%s does not apply to -preset %s", name, preset)
+				}
+			}
 		}
 		if !msdsIsFinite(scale) || scale <= 0 {
 			return clikit.Usagef("-scale must be finite and > 0, got %v", scale)
