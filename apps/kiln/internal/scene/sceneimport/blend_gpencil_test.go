@@ -126,7 +126,9 @@ func TestBlendGreasePencilClip(t *testing.T) {
 	if !slices.ContainsFunc(rep.ActiveClips, func(c ActiveClip) bool { return c.Name == "Drawing drawings" }) {
 		t.Errorf("active clips %+v, want Drawing drawings", rep.ActiveClips)
 	}
-	if !slices.ContainsFunc(rep.Dropped, func(d Drop) bool { return d.Kind == "animation" && strings.Contains(d.Detail, `layers["Lines"].opacity`) }) {
+	if !slices.ContainsFunc(rep.Dropped, func(d Drop) bool {
+		return d.Kind == "animation" && strings.Contains(d.Detail, `layers["Lines"].opacity`)
+	}) {
 		t.Errorf("the animated layer opacity is not reported: %+v", rep.Dropped)
 	}
 	doc, err := gltf.Load(glb, nil)
