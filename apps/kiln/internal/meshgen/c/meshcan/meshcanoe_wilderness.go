@@ -2,7 +2,6 @@ package meshcan
 
 import (
 	"errors"
-	"flag"
 	"fmt"
 	"math"
 	"os"
@@ -26,12 +25,6 @@ const (
 	mcncrDefaultPaddles = true
 	mcncrDefaultSeed    = int64(1)
 )
-
-var MeshcanoecraftCommand = &clikit.Command{
-	Name:    "meshcanoecraft",
-	Summary: "Generate procedural wilderness canoe watercraft GLBs (birchbark, cedar, aluminum)",
-	Define:  mcncrDefine,
-}
 
 type mcncrOptions struct {
 	Style   string
@@ -63,77 +56,90 @@ type mcncrResult struct {
 	mcncrReport
 }
 
-func mcncrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath string
-		style   string
-		width   float64
-		depth   float64
-		height  float64
-		paddles bool
-		seed    int64
-		asJSON  bool
-	)
+// mcncrPresets are the -preset values of gen mesh canoe that build the wilderness canoes kiln gen mesh canoecraft built before it was merged into canoe, each naming the canoecraft style it builds.
+var mcncrPresets = map[string]string{
+	"wilderness-birchbark": "birchbark",
+	"wilderness-cedar":     "cedar",
+	"wilderness-aluminum":  "aluminum",
+}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mcncrDefaultStyle, "canoe `style`: birchbark, cedar, or aluminum")
-	fs.Float64Var(&width, "width", mcncrDefaultWidth, "canoe beam `width` along X in meters (0.55..1.8)")
-	fs.Float64Var(&depth, "depth", mcncrDefaultDepth, "canoe hull length (`depth`) along Z in meters (2.4..8.0)")
-	fs.Float64Var(&height, "height", mcncrDefaultHeight, "canoe hull side `height` in meters (0.30..1.4)")
-	fs.BoolVar(&paddles, "paddles", mcncrDefaultPaddles, "include two carved wooden paddles resting inside the hull")
-	fs.Int64Var(&seed, "seed", mcncrDefaultSeed, "deterministic PRNG `seed` for paddle placement and seam variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// mcncrPresetNames lists mcncrPresets in help order.
+var mcncrPresetNames = []string{"wilderness-birchbark", "wilderness-cedar", "wilderness-aluminum"}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh canoecraft takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh canoecraft needs -o <output.glb>")
-		}
+// mcncrArgs are the canoe flags the wilderness presets read.
+type mcncrArgs struct {
+	preset              string
+	beam, length, depth float64
+	paddles             int
+	seed                int64
+	out                 string
+	asJSON              bool
+}
 
-		style = strings.ToLower(strings.TrimSpace(style))
-		switch style {
-		case "birchbark", "cedar", "aluminum":
-		default:
-			return clikit.Usagef("-style must be birchbark, cedar, or aluminum, got %q", style)
+// mcncrRun builds a wilderness preset with canoecraft's builder: -beam is its width, -length its hull length and -depth its side height, each taking canoecraft's default and range when unset, and -paddles is 2 (its default) or 0.
+func mcncrRun(a *clikit.IO, set map[string]bool, v mcncrArgs) error {
+	for _, name := range []string{"rocker", "seats", "sail", "segments", "hull-color", "gunwale-color", "rib-color", "seat-color", "paddle-color"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
 		}
-
-		if !mcncrIsFinite(width) || width < 0.55 || width > 1.8 {
-			return clikit.Usagef("-width must be finite and in [0.55, 1.8], got %v", width)
-		}
-		if !mcncrIsFinite(depth) || depth < 2.4 || depth > 8.0 {
-			return clikit.Usagef("-depth must be finite and in [2.4, 8.0], got %v", depth)
-		}
-		if !mcncrIsFinite(height) || height < 0.30 || height > 1.4 {
-			return clikit.Usagef("-height must be finite and in [0.30, 1.4], got %v", height)
-		}
-
-		opts := mcncrOptions{
-			Style:   style,
-			Width:   width,
-			Depth:   depth,
-			Height:  height,
-			Paddles: paddles,
-			Seed:    seed,
-		}
-
-		rep, err := mcncrWriteGLB(outPath, opts)
-		if err != nil {
-			return err
-		}
-
-		doc := mcncrResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshcanoecraft"},
-			mcncrReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, %.2fx%.2fx%.2fm, paddles=%t, verts=%d, tris=%d, submeshes=%d)\n",
-				rep.Output, rep.Style, rep.Width, rep.Depth, rep.Height, rep.Paddles, rep.Vertices, rep.Triangles, rep.Submeshes)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+	pickFloat := func(name string, flagValue, rDefault float64) float64 {
+		if set[name] {
+			return flagValue
+		}
+		return rDefault
+	}
+	width := pickFloat("beam", v.beam, mcncrDefaultWidth)
+	depth := pickFloat("length", v.length, mcncrDefaultDepth)
+	height := pickFloat("depth", v.depth, mcncrDefaultHeight)
+	paddles := mcncrDefaultPaddles
+	if set["paddles"] {
+		switch v.paddles {
+		case 0:
+			paddles = false
+		case 2:
+			paddles = true
+		default:
+			return clikit.Usagef("-paddles must be 0 or 2 with -preset %s, got %d", v.preset, v.paddles)
+		}
+	}
+	seed := mcncrDefaultSeed
+	if set["seed"] {
+		seed = v.seed
+	}
+	if !mcncrIsFinite(width) || width < 0.55 || width > 1.8 {
+		return clikit.Usagef("-beam must be finite and in [0.55, 1.8] with -preset %s, got %v", v.preset, width)
+	}
+	if !mcncrIsFinite(depth) || depth < 2.4 || depth > 8.0 {
+		return clikit.Usagef("-length must be finite and in [2.4, 8.0] with -preset %s, got %v", v.preset, depth)
+	}
+	if !mcncrIsFinite(height) || height < 0.30 || height > 1.4 {
+		return clikit.Usagef("-depth must be finite and in [0.30, 1.4] with -preset %s, got %v", v.preset, height)
+	}
+
+	opts := mcncrOptions{
+		Style:   mcncrPresets[v.preset],
+		Width:   width,
+		Depth:   depth,
+		Height:  height,
+		Paddles: paddles,
+		Seed:    seed,
+	}
+
+	rep, err := mcncrWriteGLB(v.out, opts)
+	if err != nil {
+		return err
+	}
+
+	doc := mcncrResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshcanoe"},
+		mcncrReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (preset=%s, %.2fx%.2fx%.2fm, paddles=%t, verts=%d, tris=%d, submeshes=%d)\n",
+			rep.Output, v.preset, rep.Width, rep.Depth, rep.Height, rep.Paddles, rep.Vertices, rep.Triangles, rep.Submeshes)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 func mcncrNormalizeOptions(opts mcncrOptions) (mcncrOptions, error) {

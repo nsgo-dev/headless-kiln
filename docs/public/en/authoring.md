@@ -197,6 +197,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `texcurvature` | `texcurv` |
 | `texheightbake` | `heightbake` |
 | `gen tex flow` | `texflowmap` |
+| `gen mesh canoe` | `meshcanoecraft` |
 | `texblur` | `texblur2d`, `texbilateral` and `texsharpen` |
 | `dilate` | `texpad` and `texbleed` |
 | `texmip` | `mipchain` |
