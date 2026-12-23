@@ -67,22 +67,40 @@ func TestMeshOilrigCLIOperations(t *testing.T) {
 		t.Fatalf("expected 5 materials in GLB, got %d", len(g.Materials))
 	}
 
-	// Plain text run for pumpjack preset.
+	// -preset pumpjack forwards to gen mesh oilpumpjack -style classic, writing its bytes, and rejects the rig's own flags.
 	outPumpjack := filepath.Join(dir, "pumpjack.glb")
+	outClassic := filepath.Join(dir, "classic.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "oilrig",
 		"-preset", "pumpjack",
-		"-flare=false",
+		"-length", "8",
 		"-o", outPumpjack,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh oilrig pumpjack exit %d, stderr=%s", code, stderr.String())
 	}
-	if !strings.Contains(stdout.String(), outPumpjack) ||
-		!strings.Contains(stdout.String(), "preset=pumpjack") ||
-		!strings.Contains(stdout.String(), "flare=false") {
+	if !strings.Contains(stdout.String(), outPumpjack) || !strings.Contains(stdout.String(), "style=classic") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
+	}
+	if code := Run([]string{"gen", "mesh", "oilpumpjack", "-length", "8", "-o", outClassic}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("gen mesh oilpumpjack exit %d, stderr=%s", code, stderr.String())
+	}
+	jack, err := os.ReadFile(outPumpjack)
+	if err != nil {
+		t.Fatal(err)
+	}
+	classic, err := os.ReadFile(outClassic)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(jack, classic) {
+		t.Fatalf("gen mesh oilrig -preset pumpjack wrote %d bytes that differ from gen mesh oilpumpjack's %d", len(jack), len(classic))
+	}
+	stdout.Reset()
+	stderr.Reset()
+	if code := Run([]string{"gen", "mesh", "oilrig", "-preset", "pumpjack", "-flare=false", "-o", outPumpjack}, nil, &stdout, &stderr); code != ExitUsage {
+		t.Fatalf("gen mesh oilrig -preset pumpjack -flare=false exit %d, want ExitUsage; stderr=%s", code, stderr.String())
 	}
 }
 

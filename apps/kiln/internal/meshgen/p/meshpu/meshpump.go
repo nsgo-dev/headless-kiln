@@ -15,6 +15,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/meshgen/o/mesho"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
@@ -77,7 +78,7 @@ func mpmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mpmpDefaultPreset, "pump `preset`: gas, pumpjack, centrifugal, handpump, dewatering, or scifi")
+	fs.StringVar(&preset, "preset", mpmpDefaultPreset, "pump `preset`: gas, pumpjack, centrifugal, handpump, dewatering, or scifi (pumpjack builds the classic pumpjack of kiln gen mesh oilpumpjack, which takes only -seed here)")
 	fs.Float64Var(&scale, "scale", mpmpDefaultScale, "uniform mesh `scale` factor (0.05..50)")
 	fs.BoolVar(&hose, "hose", mpmpDefaultHose, "include fuel, suction, or transfer hose and nozzle")
 	fs.BoolVar(&gauges, "gauges", mpmpDefaultGauges, "include pressure or flow dials and readouts")
@@ -99,6 +100,9 @@ func mpmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		case "gas", "pumpjack", "centrifugal", "handpump", "dewatering", "scifi":
 		default:
 			return clikit.Usagef("-preset must be gas, pumpjack, centrifugal, handpump, dewatering, or scifi, got %q", preset)
+		}
+		if preset == "pumpjack" {
+			return mpmpRunPumpjack(a, fs, outPath, seed, asJSON)
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale < mpmpMinScale || scale > mpmpMaxScale {
@@ -1520,4 +1524,16 @@ func mpmpWriteFileAtomic(path string, data []byte) error {
 	}
 	ok = true
 	return nil
+}
+
+// mpmpRunPumpjack forwards -preset pumpjack to the classic pumpjack of kiln gen mesh oilpumpjack, which has the fuller nodding-donkey model, passing -seed and that command's own defaults for every other flag.
+func mpmpRunPumpjack(a *clikit.IO, fs *flag.FlagSet, outPath string, seed int64, asJSON bool) error {
+	set := map[string]bool{}
+	fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+	for _, name := range []string{"scale", "hose", "gauges", "color"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -preset pumpjack, which builds kiln gen mesh oilpumpjack -style classic; run that command for its size and other flags", name)
+		}
+	}
+	return mesho.RunClassicPumpjack(a, "meshpump", outPath, 0, 0, seed, asJSON)
 }
