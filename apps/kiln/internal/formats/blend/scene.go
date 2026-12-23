@@ -4,8 +4,10 @@ import (
 	"cmp"
 	"fmt"
 	"maps"
+	"path"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendtext"
 )
@@ -1398,7 +1400,7 @@ func init() {
 		if !data.Valid() {
 			return
 		}
-		o.Volume = &Volume{Name: data.IDName(), File: data.f.mainPath(data.String("filepath")), Packed: data.Ptr("packedfile") != 0, Sequence: data.Int("is_sequence") != 0, Value: data}
+		o.Volume = &Volume{Name: data.IDName(), File: data.f.mainPath(data.String("filepath")), Packed: packedData(data, -1), Sequence: data.Int("is_sequence") != 0, FrameStart: int(data.Int("frame_start")), FrameDuration: int(data.Int("frame_duration")), FrameOffset: int(data.Int("frame_offset")), SequenceMode: sequenceModes[data.Int("sequence_mode")], Value: data}
 		for _, p := range r.f.Pointers(data.Deref("mat")) {
 			var mat *Material
 			if b := r.f.ResolveID(p); b != nil {
@@ -1413,14 +1415,56 @@ func init() {
 	}
 }
 
-// Volume is a volume object's data: the OpenVDB file its grids are read from, by its path as Blender saved it (// standing for the .blend's directory), packed in the .blend or not, one file of a numbered sequence or not, and its material slots. Read does not read the grids.
+// Volume is a volume object's data: the OpenVDB file its grids are read from, by its path as Blender saved it (// standing for the .blend's directory), the file's bytes when it is packed in the .blend, and its material slots. Read does not read the grids. A volume that reads a numbered sequence of files reads one of them at each frame (FileAt).
 type Volume struct {
-	Name      string
-	File      string
-	Packed    bool
-	Sequence  bool
-	Materials []*Material
-	Value     Value
+	Name     string
+	File     string
+	Packed   []byte
+	Sequence bool
+	// FrameStart is the scene frame the sequence starts at, FrameDuration how many of its files it plays and FrameOffset how many it skips; SequenceMode is what it shows before and after them: clip (nothing), extend (the first or last), repeat or ping_pong.
+	FrameStart, FrameDuration, FrameOffset int
+	SequenceMode                           string
+	Materials                              []*Material
+	Value                                  Value
+}
+
+// The volume sequence modes, by their DNA values (Volume.sequence_mode).
+var sequenceModes = map[int64]string{0: "clip", 1: "extend", 2: "repeat", 3: "ping_pong"}
+
+// FileAt returns the path of the file the volume reads at scene frame f, false when it shows none. A volume that is not a sequence, or plays no frames of one, reads File. A sequence plays its files from FrameStart for FrameDuration frames, the n-th frame of it the file numbered n + FrameOffset: File with the last run of digits in its name replaced by that number, padded with zeros to as many digits. Before and after them, clip shows nothing, extend holds the first or last file, repeat plays them again and ping_pong back and forth, as Blender 5.2 reads a sequence's files (observed through its Python API's VolumeGrids.frame).
+func (v *Volume) FileAt(f int) (string, bool) {
+	n := v.FrameDuration
+	if !v.Sequence || n <= 0 {
+		return v.File, true
+	}
+	i := f - v.FrameStart
+	switch v.SequenceMode {
+	case "extend":
+		i = min(max(i, 0), n-1)
+	case "repeat":
+		i = ((i % n) + n) % n
+	case "ping_pong":
+		if n > 1 {
+			p := 2 * (n - 1)
+			i = ((i % p) + p) % p
+			if i >= n {
+				i = p - i
+			}
+		} else {
+			i = 0
+		}
+	default:
+		if i < 0 || i >= n {
+			return "", false
+		}
+	}
+	dir, name := path.Split(v.File)
+	end := strings.LastIndexFunc(name, unicode.IsDigit) + 1
+	if end == 0 {
+		return v.File, true
+	}
+	start := strings.LastIndexFunc(name[:end], func(r rune) bool { return !unicode.IsDigit(r) }) + 1
+	return dir + name[:start] + fmt.Sprintf("%0*d", end-start, i+1+v.FrameOffset) + name[end:], true
 }
 
 func (r *reader) speaker(v Value) *Speaker {

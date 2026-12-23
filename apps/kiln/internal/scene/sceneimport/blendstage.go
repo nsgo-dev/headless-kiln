@@ -1,6 +1,9 @@
 package sceneimport
 
 import (
+	"bytes"
+	"compress/gzip"
+	"encoding/binary"
 	"fmt"
 	"maps"
 	"math"
@@ -9,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgen"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendshader"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -27,7 +31,7 @@ type BlendRender struct {
 	UnitScale   float64    `json:"unitScale"`
 }
 
-// BlendStage is how kiln import stages a .blend scene around its GLB in a scene file, as Cycles renders it: the world as an hdr sky, its volume or mist as fog, the colour management as tonemapping, exposure and gamma, and the cameras, lights, light probes and speakers as objects, all in the GLB's frame and Blender's units until Docs places them. A light that links its light or shadows to collections splits the model into an object per root node, on render layers the light's masks pick, as NSGo Game's lights mask whole objects rather than nodes (https://github.com/nsgo-dev/nsgo-game/issues/4864).
+// BlendStage is how kiln import stages a .blend scene around its GLB in a scene file, as Cycles renders it: the world as an hdr sky, its volume or mist as fog, the colour management as tonemapping, exposure and gamma, and the cameras, lights, light probes, speakers and volumes as objects, all in the GLB's frame and Blender's units until Docs places them. A light that links its light or shadows to collections splits the model into an object per root node, on render layers the light's masks pick, as NSGo Game's lights mask whole objects rather than nodes (https://github.com/nsgo-dev/nsgo-game/issues/4864).
 type BlendStage struct {
 	Render BlendRender
 	// Dropped lists what the staging leaves out or approximates, which kiln import adds to the report.
@@ -44,7 +48,7 @@ type BlendStage struct {
 	seen    map[string]bool
 }
 
-// stagedObject is one camera, light, light probe or speaker: its world transform in the GLB's frame, which a camera, light or speaker faces down the local -Z of, and its doc in Blender units, with an area light's size and a probe's half extents before its object's scale.
+// stagedObject is one camera, light, light probe, speaker or fog volume: its world transform in the GLB's frame, which a camera, light or speaker faces down the local -Z of and a fog volume fills the unit box of, and its doc in Blender units, with an area light's size and a probe's half extents before its object's scale.
 type stagedObject struct {
 	name   string
 	m      polymesh.Mat4
@@ -54,6 +58,8 @@ type stagedObject struct {
 	// falloff is the fraction of a reflection probe's influence it fades over.
 	falloff float64
 	sound   string
+	// grid is a fog volume's density grid, gzip-compressed little-endian float32 voxels.
+	grid []byte
 }
 
 // stagedRoot is a root node of the GLB drawn as its own object, on the render layers its light links put it on, with the components of its rigid body.
@@ -100,7 +106,7 @@ func (s *BlendStage) drop(kind, target, format string, args ...any) {
 // HasCamera reports whether the stage holds the scene's active camera.
 func (s *BlendStage) HasCamera() bool { return s.camera }
 
-// Stages reports whether the scene has anything to stage: a world, a camera, light, light probe or speaker, or rigid bodies.
+// Stages reports whether the scene has anything to stage: a world, a camera, light, light probe, speaker or volume, or rigid bodies.
 func (s *BlendStage) Stages() bool {
 	return s.world || s.env.Fog != nil || len(s.objects) > 0 || slices.ContainsFunc(s.roots, func(r stagedRoot) bool { return r.components != nil })
 }
@@ -172,6 +178,15 @@ func (s *BlendStage) Docs(k float64, offset [3]float64, hdr, prefix string, used
 			size := [3]float32{f32(2 * sc[0]), f32(2 * sc[1]), f32(2 * sc[2])}
 			g.Size = &size
 			doc.LightProbeGrid = &g
+		case doc.FogVolume != nil:
+			fv := *doc.FogVolume
+			fv.Density = ptr(f32(float64(*fv.Density) / k))
+			g := *fv.DensityGrid
+			g.Path = prefix + doc.ID + ".density.f32.gz"
+			fv.DensityGrid = &g
+			doc.FogVolume = &fv
+			doc.ScaleX, doc.ScaleY, doc.ScaleZ = ptr(f32(sc[0])), ptr(f32(sc[1])), ptr(f32(sc[2]))
+			files = append(files, StageFile{Path: g.Path, Data: o.grid})
 		case doc.Sound != nil:
 			sd := *doc.Sound
 			sd.Near, sd.Far = f32(float64(sd.Near)*k), f32(float64(sd.Far)*k)
@@ -345,6 +360,8 @@ func (bi *blendImport) stage(world *WorldImage) *BlendStage {
 			bi.stageProbe(s, o, conj(w))
 		case o.Speaker != nil:
 			bi.stageSpeaker(s, o, st, c(w))
+		case o.Volume != nil && !o.Hidden:
+			bi.stageVolume(s, o, w)
 		}
 	}
 	bi.stageRigid(s, worlds)
@@ -739,6 +756,104 @@ func (bi *blendImport) stageSpeaker(s *BlendStage, o *blend.Object, st blend.Sta
 	}
 	s.sounds = append(s.sounds, stagedSound{speaker: o.Name, ext: ext, data: data, pitch: sp.Pitch})
 	s.objects = append(s.objects, stagedObject{name: o.Name, m: w, doc: sceneformat.ObjectDoc{Sound: doc}, sound: o.Name})
+}
+
+// stageVolume stages volume object o, at w in Blender's frame, as a fog volume filled with its density grid at the scene's frame as its modifiers make it (blendgen.VolumeGrid), the box the fog volume fills fitted to the grid's voxels and a voxel more of nothing all round, where Blender's grid fades out, and shaded by the Volume output of its first material: its extinction per unit of the grid as the density, what it scatters of that as the colour and what it emits as the emission, which NSGo Game's fog volumes take per unit of opacity, and the anisotropy of its scattering.
+func (bi *blendImport) stageVolume(s *BlendStage, o *blend.Object, w polymesh.Mat4) {
+	open := func(p string) ([]byte, error) { return readBeside(bi.tex.fsys, bi.tex.dir, p) }
+	g, gx, err := blendgen.VolumeGrid(o, "density", bi.at.Frame, open)
+	if err != nil {
+		s.drop("volume", o.Name, "the volume is left out: %v", err)
+		return
+	}
+	if !slices.ContainsFunc(g.Values, func(v float32) bool { return v > 0 }) {
+		s.drop("volume", o.Name, "the volume's density grid is empty at frame %.6g, so it is left out", bi.at.Frame)
+		return
+	}
+	// The grid turns into the fog volume's own axes, Y up, as the GLB's nodes do: x stays, y is Blender's z, and z is Blender's -y.
+	n := [3]int{g.Size[0] + 2, g.Size[2] + 2, g.Size[1] + 2}
+	if n[0]*n[1]*n[2] > sceneformat.MaxFogVolumeGridVoxels {
+		s.drop("volume", o.Name, "the volume's density grid of %dx%dx%d voxels is more than a fog volume takes, so it is left out", n[0], n[1], n[2])
+		return
+	}
+	raw := make([]byte, 4*n[0]*n[1]*n[2])
+	at := 0
+	for c := range n[2] {
+		for b := range n[1] {
+			for a := range n[0] {
+				v := g.At(g.Min[0]-1+a, g.Min[1]+g.Size[1]-c, g.Min[2]-1+b)
+				binary.LittleEndian.PutUint32(raw[at:], math.Float32bits(max(v, 0)))
+				at += 4
+			}
+		}
+	}
+	var buf bytes.Buffer
+	zw, err := gzip.NewWriterLevel(&buf, gzip.BestCompression)
+	if err == nil {
+		_, err = zw.Write(raw)
+	}
+	if err == nil {
+		err = zw.Close()
+	}
+	if err != nil {
+		s.drop("volume", o.Name, "the volume's density grid cannot be compressed and is left out: %v", err)
+		return
+	}
+	vs := g.VoxelSize
+	var centre, size [3]float64
+	for a := range 3 {
+		centre[a] = (float64(g.Min[a]) + float64(g.Size[a]-1)/2) * vs
+		size[a] = float64(g.Size[a]+2) * vs
+	}
+	m := blendZUp.Mul(w).Mul(gx).Mul(polymesh.Translate(centre)).Mul(polymesh.Scale(size)).Mul(blendYUp)
+	for i := range 3 {
+		for j := range i {
+			a, b := [3]float64{m[i*4], m[i*4+1], m[i*4+2]}, [3]float64{m[j*4], m[j*4+1], m[j*4+2]}
+			if d := (a[0]*b[0] + a[1]*b[1] + a[2]*b[2]) / math.Sqrt((a[0]*a[0]+a[1]*a[1]+a[2]*a[2])*(b[0]*b[0]+b[1]*b[1]+b[2]*b[2])); math.Abs(d) > 1e-4 {
+				s.drop("volume", o.Name, "the volume's grid is sheared, which a fog volume's box cannot be, so the box is not the grid's shape")
+			}
+		}
+	}
+	fv := &sceneformat.FogVolumeDoc{Shape: sceneformat.FogVolumeBox, DensityGrid: &sceneformat.FogVolumeGridDoc{Format: sceneformat.FogVolumeGridRawFloat32, Compression: sceneformat.FogVolumeGridCompressGzip, Resolution: n}}
+	var mat *blend.Material
+	if len(o.Materials) > 0 {
+		mat = o.Materials[0]
+	}
+	vol, ok, uniform := blendshader.MaterialVolume(mat, blendshader.Options{Warn: func(kind, detail string) { s.drop(kind, o.Name, "%s", detail) }})
+	switch {
+	case !ok:
+		s.drop("volume", o.Name, "the volume's material has no volume shader, so it draws nothing in Blender and is left out")
+		return
+	case !uniform:
+		s.drop("volume", o.Name, "the volume's shader varies through space and is drawn with Cycles' default volume, as NSGo Game's fog volume has one colour")
+		vol, _, _ = blendshader.MaterialVolume(nil, blendshader.Options{})
+	}
+	ext := vol.Extinction
+	mean := (float64(ext[0]) + float64(ext[1]) + float64(ext[2])) / 3
+	if mean <= 0 {
+		s.drop("volume", o.Name, "the volume's shader takes out no light, so the volume is left out")
+		return
+	}
+	var col, emit [3]float64
+	for i := range 3 {
+		if ext[i] > 0 {
+			col[i] = float64(vol.Scattering[i]) / float64(ext[i])
+		}
+		emit[i] = float64(vol.Emission[i]) / mean
+	}
+	fv.Density = ptr(f32(mean))
+	fv.Color = linearHex(col)
+	if emit != [3]float64{} {
+		fv.Emission = linearHex(emit)
+		if max(emit[0], emit[1], emit[2]) > 1 {
+			s.drop("volume", o.Name, "the volume's emission is brighter than the colour a fog volume's emission holds and is drawn at most white")
+		}
+	}
+	fv.Anisotropy = vol.Anisotropy
+	if min(ext[0], ext[1], ext[2]) < float32(mean)*0.99 {
+		s.drop("volume", o.Name, "the volume takes out each colour at its own rate, which NSGo Game's fog volume cannot, so it fades all of them at their mean")
+	}
+	s.objects = append(s.objects, stagedObject{name: o.Name, m: m, doc: sceneformat.ObjectDoc{FogVolume: fv}, grid: buf.Bytes()})
 }
 
 // stageLinks puts the model's root nodes on render layers by the lights that reach them and the lights they shadow, and returns each linked light's light and shadow masks. The objects in no linking collection keep layer 1, which the scene's other objects are on.

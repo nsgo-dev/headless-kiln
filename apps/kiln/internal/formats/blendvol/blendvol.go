@@ -264,6 +264,67 @@ func PointTriangle(p vec3, t [3]vec3) float64 {
 	return math.Abs(dot3(ap, n)) / l
 }
 
+// Coord returns the voxel the n-th of the grid's values is at.
+func (g *Grid) Coord(n int) [3]int {
+	return [3]int{g.Min[0] + n%g.Size[0], g.Min[1] + n/g.Size[0]%g.Size[1], g.Min[2] + n/(g.Size[0]*g.Size[1])}
+}
+
+// Near returns a grid of 1 at each voxel within reach[a] voxels along each axis a of one of g's voxels whose value is not Outside, its box g's grown by reach, and 0 elsewhere.
+func (g *Grid) Near(reach [3]int) *Grid {
+	out := &Grid{VoxelSize: g.VoxelSize}
+	for a := range 3 {
+		out.Min[a], out.Size[a] = g.Min[a]-reach[a], g.Size[a]+2*reach[a]
+	}
+	if len(g.Values) == 0 {
+		out.Size = [3]int{}
+		return out
+	}
+	out.Values = make([]float32, out.Size[0]*out.Size[1]*out.Size[2])
+	for n := range out.Values {
+		c := out.Coord(n)
+		if g.At(c[0], c[1], c[2]) != g.Outside {
+			out.Values[n] = 1
+		}
+	}
+	// A box of reach about each voxel is the same as reach along each axis in turn.
+	stride := [3]int{1, out.Size[0], out.Size[0] * out.Size[1]}
+	line := make([]float32, max(out.Size[0], out.Size[1], out.Size[2]))
+	for a := range 3 {
+		r := reach[a]
+		if r == 0 {
+			continue
+		}
+		for n := range out.Values {
+			c := out.Coord(n)
+			if c[a] != out.Min[a] {
+				continue
+			}
+			for i := range out.Size[a] {
+				line[i] = out.Values[n+i*stride[a]]
+			}
+			last := -1 << 30
+			for i := range out.Size[a] {
+				if line[i] != 0 {
+					last = i
+				}
+				if i-last <= r {
+					out.Values[n+i*stride[a]] = 1
+				}
+			}
+			last = 1 << 30
+			for i := out.Size[a] - 1; i >= 0; i-- {
+				if line[i] != 0 {
+					last = i
+				}
+				if last-i <= r {
+					out.Values[n+i*stride[a]] = 1
+				}
+			}
+		}
+	}
+	return out
+}
+
 // Extent is the largest number of voxels the grid's non-zero voxels span along an axis, from the first centre to the last.
 func (g *Grid) Extent() int {
 	lo, hi := g.Size, [3]int{-1, -1, -1}
