@@ -16,7 +16,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneimport"
 )
 
-// TestConvertBlendCurvesObjects converts the Curves fixture of package blendhair: each Curves object becomes one LINES primitive through the points Blender evaluates its curves to, joined as Blender joins them, with the radius and the other attributes as underscore attributes and the first colour attribute as COLOR_0, while Bézier and NURBS curves and materials are reported, and the Geometry Nodes modifier that passes Modified's curves on is evaluated.
+// TestConvertBlendCurvesObjects converts the Curves fixture of package blendhair: each Curves object becomes one LINES primitive through the points Blender evaluates its curves to, joined as Blender joins them, with the radius and the other attributes as underscore attributes and the first colour attribute as COLOR_0, Bézier and NURBS curves among them, while materials are reported, and the Geometry Nodes modifier that passes Modified's curves on is evaluated.
 func TestConvertBlendCurvesObjects(t *testing.T) {
 	data, err := os.ReadFile("../../../formats/blendhair/testdata/curves_b52.blend")
 	if err != nil {
@@ -26,15 +26,15 @@ func TestConvertBlendCurvesObjects(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rep.Curves != 10 || rep.Triangles != 0 {
-		t.Errorf("report counts %d curves and %d triangles, want 10 and 0", rep.Curves, rep.Triangles)
+	if rep.Curves != 18 || rep.Triangles != 0 {
+		t.Errorf("report counts %d curves and %d triangles, want 18 and 0", rep.Curves, rep.Triangles)
 	}
 	doc, err := gltf.Load(glb, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	// The evaluated points and the lines joining them, as curves_b52.json records them.
-	want := map[string][2]int{"Hair": {75, 71}, "Poly": {7, 6}, "Mixed": {37, 36}, "Bare": {25, 24}, "Modified": {13, 12}}
+	want := map[string][2]int{"Hair": {75, 71}, "Poly": {7, 6}, "Mixed": {75, 72}, "Splines": {64, 60}, "Bare": {25, 24}, "Modified": {13, 12}}
 	for _, n := range doc.Nodes {
 		w, ok := want[n.Name]
 		if !ok {
@@ -62,7 +62,6 @@ func TestConvertBlendCurvesObjects(t *testing.T) {
 		t.Errorf("no lines for %v", want)
 	}
 	for _, d := range []struct{ kind, target, detail string }{
-		{"curves", "Mixed", "1 Bézier and 1 NURBS curves are left out"},
 		{"material", "Hair", "the curves' material is left out of their glTF lines"},
 	} {
 		if !slices.ContainsFunc(rep.Dropped, func(x sceneimport.Drop) bool {
@@ -72,7 +71,7 @@ func TestConvertBlendCurvesObjects(t *testing.T) {
 		}
 	}
 	for _, d := range rep.Dropped {
-		if d.Target == "Modified" {
+		if d.Target == "Modified" || d.Kind == "curves" {
 			t.Errorf("report drops %+v", d)
 		}
 	}

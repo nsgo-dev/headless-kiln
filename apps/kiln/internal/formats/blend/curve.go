@@ -27,6 +27,12 @@ const (
 	hdAlign    = 3
 )
 
+// The CDT fill solver (Curve.fill_solver) and the Non-Zero fill rule (Curve.fill_rule).
+const (
+	fillCDT     = 1
+	fillNonZero = 1
+)
+
 // Bevel modes (Curve.bevel_mode).
 const (
 	bevelRound   = 0
@@ -217,7 +223,114 @@ func (r *reader) splines(cu Value) []blendcurve.Spline {
 		s.U.Points = min(s.U.Points, len(s.Points))
 		out = append(out, s)
 	}
+	r.curveKeys(cu, out)
 	return out
+}
+
+// Shape key element sizes in floats (KeyBlock.data): a Bezier point's left handle, position, right handle, tilt, radius and a pad, and a NURBS or poly point's position, tilt, radius and a pad.
+const (
+	keyBezierFloats = 12
+	keyPointFloats  = 6
+)
+
+// curveKeys moves the points of splines, curve or surface cu's, as its shape keys move them, at their saved values, from its reference key rather than the curve's own points, as Blender evaluates them: relative keys each by its value, clamped to its slider range, times how far it is from the key it is relative to, unless muted; absolute keys by the weights its evaluation time gives them (Mesh.AbsoluteWeights). Each key moves the points' positions, handles, tilts and radii, and leaves NURBS weights alone. Animation and drivers of the keys are reported and left out, the keys keeping their saved values.
+func (r *reader) curveKeys(cu Value, splines []blendcurve.Spline) {
+	key := cu.Get("key")
+	blocks := key.List("block")
+	if len(blocks) == 0 {
+		return
+	}
+	n := 0
+	for _, s := range splines {
+		if s.Type == blendcurve.Bezier {
+			n += keyBezierFloats * len(s.Points)
+		} else {
+			n += keyPointFloats * len(s.Points)
+		}
+	}
+	m := &Mesh{AbsoluteKeys: key.Int("type") == 0}
+	ref := key.Deref("refkey")
+	refIndex := 0
+	var data [][]float32
+	for i, kb := range blocks {
+		if kb.Block() == ref {
+			refIndex = i
+		}
+		fs := r.f.Float32s(kb.Deref("data"))
+		if len(fs) < n {
+			r.warn("shape_keys", cu.IDName(), "shape key %s holds %d of the curve's %d values and the shape keys are left out", kb.String("name"), len(fs), n)
+			return
+		}
+		data = append(data, fs[:n])
+		k := ShapeKey{Name: kb.String("name"), Value: float32(kb.Float("curval")), Relative: int(kb.Int("relative")), Mute: kb.Int("flag")&1 != 0, SliderMin: float32(kb.Float("slidermin")), SliderMax: float32(kb.Float("slidermax"))}
+		if !kb.Has("slidermax") {
+			k.SliderMin, k.SliderMax = 0, 1
+		}
+		// KeyBlock.pos holds the key's frame in hundreds of frames.
+		k.Frame, k.Interp = float64(float32(kb.Float("pos"))*100), int(kb.Int("type"))
+		m.ShapeKeys = append(m.ShapeKeys, k)
+	}
+	if refIndex != 0 {
+		data[0], data[refIndex] = data[refIndex], data[0]
+		m.ShapeKeys[0], m.ShapeKeys[refIndex] = m.ShapeKeys[refIndex], m.ShapeKeys[0]
+		for i := range m.ShapeKeys {
+			switch m.ShapeKeys[i].Relative {
+			case 0:
+				m.ShapeKeys[i].Relative = refIndex
+			case refIndex:
+				m.ShapeKeys[i].Relative = 0
+			}
+		}
+	}
+	if adt := key.Get("adt"); adt.Valid() && (adt.Deref("action") != nil || len(adt.List("nla_tracks")) > 0 || len(adt.List("drivers")) > 0) {
+		r.warn("animation", cu.IDName(), "the curve's shape keys are animated or driven, which kiln does not import; they keep their saved values")
+	}
+	out := make([]float64, n)
+	for i, x := range data[0] {
+		out[i] = float64(x)
+	}
+	var absolute []float64
+	if m.AbsoluteKeys {
+		absolute = m.AbsoluteWeights(key.Float("ctime"))
+	}
+	for i, k := range m.ShapeKeys[1:] {
+		rel, w := data[0], float64(k.Value)
+		switch {
+		case m.AbsoluteKeys:
+			w = 0
+			if i < len(absolute) {
+				w = absolute[i]
+			}
+		case k.Mute:
+			continue
+		default:
+			w = max(float64(k.SliderMin), min(float64(k.SliderMax), w))
+			if k.Relative >= 0 && k.Relative < len(data) {
+				rel = data[k.Relative]
+			}
+		}
+		if w == 0 {
+			continue
+		}
+		for j, x := range data[i+1] {
+			out[j] += w * float64(x-rel[j])
+		}
+	}
+	at := 0
+	vec := func(o int) blendcurve.Vec3 { return blendcurve.Vec3{out[o], out[o+1], out[o+2]} }
+	for si := range splines {
+		s := &splines[si]
+		for pi := range s.Points {
+			p := &s.Points[pi]
+			if s.Type == blendcurve.Bezier {
+				p.Left, p.Pos, p.Right, p.Tilt, p.Radius = vec(at), vec(at+3), vec(at+6), out[at+9], out[at+10]
+				at += keyBezierFloats
+				continue
+			}
+			p.Pos, p.Tilt, p.Radius = vec(at), out[at+3], out[at+4]
+			at += keyPointFloats
+		}
+	}
 }
 
 // checkKnots reports a NURBS spline whose saved knots are not the ones its knot mode makes, such as custom knots from a converted curve: blendcurve evaluates it with its knot mode's.
@@ -256,6 +369,8 @@ func (r *reader) curve(o *Object, cu Value, splines []blendcurve.Spline) *blendc
 		Front:           flag&cuFront != 0,
 		Back:            flag&cuBack != 0,
 		FillCaps:        flag&cuFillCaps != 0,
+		CDT:             cu.Int("fill_solver") == fillCDT,
+		NonZero:         cu.Int("fill_rule") == fillNonZero,
 		Extrude:         cu.Float("ext1"),
 		Depth:           cu.Float("ext2"),
 		BevelResolution: int(cu.Int("bevresol")),

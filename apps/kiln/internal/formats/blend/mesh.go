@@ -516,6 +516,19 @@ func (r *reader) raw(a *attr, n, size int) []byte {
 	return a.block.Data[:n*size]
 }
 
+// int8s reads the n one-byte integers of attribute a, nil when it cannot.
+func (r *reader) int8s(a *attr, n int) []int8 {
+	b := r.raw(a, n, 1)
+	if b == nil {
+		return nil
+	}
+	out := make([]int8, n)
+	for i := range out {
+		out[i] = int8(b[i])
+	}
+	return out
+}
+
 func (r *reader) floats(a *attr, n, width int) []float32 {
 	b := r.raw(a, n, 4*width)
 	if b == nil {
@@ -943,6 +956,13 @@ type Curves struct {
 	Resolution []int32
 	// Cyclic is whether each curve closes, false unless the curves store it.
 	Cyclic []bool
+	// HandleLeft and HandleRight are the points' Bézier handles, nil when the curves store none, and HandleTypeLeft and HandleTypeRight their types, HandleFree unless the curves store another: HandleAuto, HandleVector or HandleAlign.
+	HandleLeft, HandleRight         [][3]float32
+	HandleTypeLeft, HandleTypeRight []int8
+	// NURBSOrder is each curve's NURBS order, 4 unless the curves store another, NURBSWeight each point's NURBS weight, 1 unless the curves store another, and KnotsMode each curve's knots, KnotsNormal unless the curves store another: KnotsEndpoint, KnotsBezier, KnotsEndpointBezier or KnotsCustom.
+	NURBSOrder  []int8
+	NURBSWeight []float32
+	KnotsMode   []int8
 	// Attributes holds the curves' other point and curve attributes, Domain "point" or "curve", in the file's order; Blender's own, whose names start with a dot, and those of Bézier handles and NURBS curves are left out.
 	Attributes []Attribute
 	// Materials are the curves' own material slots.
@@ -952,6 +972,26 @@ type Curves struct {
 
 // defaultCurveResolution is the resolution Blender gives curves that do not store one.
 const defaultCurveResolution = 12
+
+// defaultNURBSOrder is the NURBS order Blender gives curves that do not store one.
+const defaultNURBSOrder = 4
+
+// The Bézier handle types of Curves.HandleTypeLeft and HandleTypeRight.
+const (
+	HandleFree   = 0
+	HandleAuto   = 1
+	HandleVector = 2
+	HandleAlign  = 3
+)
+
+// The NURBS knots of Curves.KnotsMode.
+const (
+	KnotsNormal         = 0
+	KnotsEndpoint       = 1
+	KnotsBezier         = 2
+	KnotsEndpointBezier = 3
+	KnotsCustom         = 4
+)
 
 // curvesBuiltins are the point and curve attributes Curves holds in its own fields, or leaves out as Bézier and NURBS settings.
 var curvesBuiltins = map[string]bool{"position": true, "radius": true, "curve_type": true, "resolution": true, "cyclic": true, "handle_left": true, "handle_right": true, "handle_type_left": true, "handle_type_right": true, "nurbs_order": true, "nurbs_weight": true, "knots_mode": true, "normal_mode": true}
@@ -1007,16 +1047,37 @@ func (r *reader) curves(v Value) *Curves {
 		case a.domain == domainPoint && a.name == "radius" && a.kind == "float":
 			c.Radius = r.floats(&a, np, 1)
 		case a.domain == curveDomain && a.name == "curve_type" && a.kind == "int8":
-			if b := r.raw(&a, nc, 1); b != nil {
-				c.Types = make([]int8, nc)
-				for i := range c.Types {
-					c.Types[i] = int8(b[i])
-				}
-			}
+			c.Types = r.int8s(&a, nc)
 		case a.domain == curveDomain && a.name == "resolution" && a.kind == "int32":
 			c.Resolution = r.int32s(&a, nc, 1)
 		case a.domain == curveDomain && a.name == "cyclic" && a.kind == "bool":
 			c.Cyclic = r.bools(&a, nc)
+		case a.domain == domainPoint && (a.name == "handle_left" || a.name == "handle_right") && a.kind == "float3":
+			if fs := r.floats(&a, np, 3); fs != nil {
+				h := make([][3]float32, np)
+				for i := range h {
+					h[i] = [3]float32{fs[i*3], fs[i*3+1], fs[i*3+2]}
+				}
+				if a.name == "handle_left" {
+					c.HandleLeft = h
+				} else {
+					c.HandleRight = h
+				}
+			}
+		case a.domain == domainPoint && (a.name == "handle_type_left" || a.name == "handle_type_right") && a.kind == "int8":
+			if t := r.int8s(&a, np); t != nil {
+				if a.name == "handle_type_left" {
+					c.HandleTypeLeft = t
+				} else {
+					c.HandleTypeRight = t
+				}
+			}
+		case a.domain == domainPoint && a.name == "nurbs_weight" && a.kind == "float":
+			c.NURBSWeight = r.floats(&a, np, 1)
+		case a.domain == curveDomain && a.name == "nurbs_order" && a.kind == "int8":
+			c.NURBSOrder = r.int8s(&a, nc)
+		case a.domain == curveDomain && a.name == "knots_mode" && a.kind == "int8":
+			c.KnotsMode = r.int8s(&a, nc)
 		case curvesBuiltins[a.name] || strings.HasPrefix(a.name, "."):
 		default:
 			comps, ok := kindComponents[a.kind]
@@ -1053,6 +1114,27 @@ func (r *reader) curves(v Value) *Curves {
 	}
 	if c.Cyclic == nil {
 		c.Cyclic = make([]bool, nc)
+	}
+	if c.HandleTypeLeft == nil {
+		c.HandleTypeLeft = make([]int8, np)
+	}
+	if c.HandleTypeRight == nil {
+		c.HandleTypeRight = make([]int8, np)
+	}
+	if c.NURBSOrder == nil {
+		c.NURBSOrder = make([]int8, nc)
+		for i := range c.NURBSOrder {
+			c.NURBSOrder[i] = defaultNURBSOrder
+		}
+	}
+	if c.NURBSWeight == nil {
+		c.NURBSWeight = make([]float32, np)
+		for i := range c.NURBSWeight {
+			c.NURBSWeight[i] = 1
+		}
+	}
+	if c.KnotsMode == nil {
+		c.KnotsMode = make([]int8, nc)
 	}
 	return r.curveMaterials(v, c)
 }

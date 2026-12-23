@@ -25,8 +25,8 @@ func (bi *blendImport) curves(o *blend.Object) (ixDraw, bool) {
 		return ixDraw{}, false
 	}
 	e := blendhair.Evaluate(c)
-	if n := e.Skipped[blend.CurveBezier] + e.Skipped[blend.CurveNURBS]; n > 0 {
-		bi.bd.drop("curves", o.Name, fmt.Sprintf("%d Bézier and %d NURBS curves are left out: kiln evaluates Catmull-Rom and poly curves", e.Skipped[blend.CurveBezier], e.Skipped[blend.CurveNURBS]))
+	if n := e.Skipped[blend.CurveNURBS]; n > 0 {
+		bi.bd.drop("curves", o.Name, fmt.Sprintf("%d NURBS curves of custom knots are left out: kiln evaluates NURBS curves of the other knot modes", n))
 	}
 	if len(e.Positions) == 0 {
 		return ixDraw{}, false

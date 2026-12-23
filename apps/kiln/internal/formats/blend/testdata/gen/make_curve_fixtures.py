@@ -1,4 +1,4 @@
-# Builds testdata/curves_<suffix>.blend, curve and surface objects covering each spline type, fill, bevel, extrude, taper and twist option, and curves_<suffix>.json, the mesh Blender evaluates for each object, so blendcurve's output can be held to Blender's:
+# Builds testdata/curves_<suffix>.blend, curve and surface objects covering each spline type, fill, fill solver and fill rule, bevel, extrude, taper and twist option, and shape keys, relative and absolute, of Bézier and NURBS curves, and curves_<suffix>.json, the mesh Blender evaluates for each object, so blendcurve's output can be held to Blender's:
 #
 #   timeout 120 Blender -b --factory-startup --python make_curve_fixtures.py -- <testdata dir> <suffix>
 import bpy
@@ -168,6 +168,97 @@ for name, props in (("fill2d_flat", {"fill_mode": "BOTH"}), ("fill2d_both", {"fi
 cu = curve("fill2d_open", dims="2D", resolution_u=3, extrude=0.1)
 shape(cu, cyclic=False)
 CASES.append(obj("fill2d_open", cu, (4, -20, 0)))
+
+# The CDT fill solver by each fill rule: overlapping squares, nested squares wound the same and the other way round, a figure eight that crosses itself, and the Bézier shape with its hole.
+def square(cu, x, y, size, ccw=True):
+    pts = [(x, y, 0), (x + size, y, 0), (x + size, y + size, 0), (x, y + size, 0)]
+    points(cu, "POLY", pts if ccw else pts[::-1], cyclic=True)
+
+
+for rule in ("EVEN_ODD", "NONZERO"):
+    tag = rule.lower().replace("_", "")
+    cu = curve("cdt_overlap_" + tag, dims="2D", fill_solver="CDT", fill_rule=rule, fill_mode="BOTH")
+    square(cu, 0, 0, 1)
+    square(cu, 0.5, 0.5, 1)
+    CASES.append(obj("cdt_overlap_" + tag, cu, (8, -20, 0)))
+    for same in (True, False):
+        name = "cdt_nested_%s_%s" % ("same" if same else "opposite", tag)
+        cu = curve(name, dims="2D", fill_solver="CDT", fill_rule=rule, fill_mode="BOTH", extrude=0.1)
+        square(cu, 0, 0, 4)
+        square(cu, 1, 1, 2, ccw=same)
+        CASES.append(obj(name, cu, (12, -20, 0)))
+    cu = curve("cdt_eight_" + tag, dims="2D", fill_solver="CDT", fill_rule=rule, fill_mode="BOTH")
+    points(cu, "POLY", [(0, 0, 0), (2, 2, 0), (2, 0, 0), (0, 2, 0)], cyclic=True)
+    CASES.append(obj("cdt_eight_" + tag, cu, (16, -20, 0)))
+    cu = curve("cdt_shape_" + tag, dims="2D", resolution_u=3, fill_solver="CDT", fill_rule=rule, fill_mode="BOTH")
+    shape(cu)
+    CASES.append(obj("cdt_shape_" + tag, cu, (20, -20, 0)))
+
+
+# Shape keys: a beveled Bézier curve of two relative keys, one moving its points, handles, tilt and radius at 0.6 and one beyond 1 within its slider range; a NURBS curve of one relative key; and a Bézier curve of absolute keys at an evaluation time between two keys.
+def keyed(ob, keys):
+    ob.shape_key_add(name="Basis")
+    for name, value, fn in keys:
+        kb = ob.shape_key_add(name=name, from_mix=False)
+        fn(kb)
+        kb.value = value
+    return ob.data.shape_keys
+
+
+cu = curve("keys_bezier", resolution_u=4, bevel_depth=0.1, bevel_resolution=1)
+bezier(cu, [WAVE[0], WAVE[1], WAVE[2], WAVE[3]], handles="FREE")
+ob = obj("keys_bezier", cu, (0, -28, 0))
+
+
+def lift(kb):
+    for i, d in enumerate(kb.data):
+        d.co = (d.co[0], d.co[1], d.co[2] + 0.5 * i)
+        d.handle_left = (d.handle_left[0] - 0.2, d.handle_left[1], d.handle_left[2] + 0.5 * i)
+        d.handle_right = (d.handle_right[0] + 0.1, d.handle_right[1], d.handle_right[2] + 0.5 * i)
+        d.tilt, d.radius = 0.4 * i, 1 + 0.5 * i
+
+
+def spread(kb):
+    kb.slider_min, kb.slider_max = -1, 2
+    for d in kb.data:
+        d.co = (d.co[0] * 1.5, d.co[1], d.co[2])
+        d.handle_left = (d.handle_left[0] * 1.5, d.handle_left[1], d.handle_left[2])
+        d.handle_right = (d.handle_right[0] * 1.5, d.handle_right[1], d.handle_right[2])
+
+
+keyed(ob, [("Lift", 0.6, lift), ("Spread", 1.4, spread)])
+CASES.append(ob)
+
+cu = curve("keys_nurbs", resolution_u=3, bevel_depth=0.05)
+points(cu, "NURBS", [(0, 0, 0), (1, 0, 0.5), (2, 1, 0), (2.5, 2, -0.5), (3, 2, 0)], order_u=4, use_endpoint_u=True)
+ob = obj("keys_nurbs", cu, (4, -28, 0))
+
+
+def bend(kb):
+    for i, d in enumerate(kb.data):
+        d.co = (d.co[0], d.co[1] + 0.3 * i * i, d.co[2])
+        d.tilt, d.radius = 0.2 * i, 0.5 + 0.25 * i
+
+
+keyed(ob, [("Bend", 0.75, bend)])
+CASES.append(ob)
+
+cu = curve("keys_absolute", resolution_u=3, bevel_depth=0.05)
+bezier(cu, [WAVE[0], WAVE[1], WAVE[2]])
+ob = obj("keys_absolute", cu, (8, -28, 0))
+
+
+def far(kb):
+    for d in kb.data:
+        d.co = (d.co[0], d.co[1] + 2, d.co[2])
+        d.handle_left = (d.handle_left[0], d.handle_left[1] + 2, d.handle_left[2])
+        d.handle_right = (d.handle_right[0], d.handle_right[1] + 2, d.handle_right[2])
+
+
+sk = keyed(ob, [("Far", 0, far)])
+sk.use_relative = False
+sk.eval_time = 5
+CASES.append(ob)
 
 # NURBS surfaces: an open 4x4 patch with endpoint U, uneven orders and a weight, and a tube cyclic in U, flat shaded.
 def surface(op, name, loc):
