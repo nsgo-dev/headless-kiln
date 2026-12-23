@@ -13,6 +13,20 @@ type Mat4 = polymesh.Mat4
 // Identity returns the identity matrix.
 func Identity() Mat4 { return polymesh.Identity() }
 
+// PoseMat returns the pose matrix of o's bone named name, Blender's pose_mat in o's space: PoseMats' when it is set, else the one the file saved, and whether o has the bone.
+func (o *Object) PoseMat(name string) (Mat4, bool) {
+	if o.PoseMats != nil {
+		m, ok := o.PoseMats[name]
+		return m, ok
+	}
+	for _, pc := range o.Value.Get("pose").List("chanbase") {
+		if pc.String("name") == name {
+			return mat4From(pc.Floats("pose_mat")), true
+		}
+	}
+	return Identity(), false
+}
+
 func mat4From(v []float64) Mat4 {
 	var m Mat4
 	if len(v) == 16 {

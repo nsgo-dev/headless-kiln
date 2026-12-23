@@ -140,7 +140,9 @@ type Object struct {
 	// DataAnim is what animates a curve object's data, such as its path time (eval_time), which Follow Path reads.
 	DataAnim *AnimData
 	// Pose holds an armature object's pose bones' transforms by bone name, the pose its actions animate from.
-	Pose     map[string]Transform
+	Pose map[string]Transform
+	// PoseMats, when set, are an armature object's pose bones' matrices (Blender's pose_mat, in the object's space) by bone name, which the modifiers reading its bones take in place of the ones the file saved (PoseMat), as when the scene is evaluated at another frame.
+	PoseMats map[string]Mat4
 	Mesh     *Mesh
 	Armature *Armature
 	Camera   *Camera

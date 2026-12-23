@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendconstraint"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendsim"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
@@ -119,8 +120,11 @@ func (bi *blendImport) simTargets(o *blend.Object, base [][3]float32, corners []
 // timeModifiers are the kinds of modifier whose result can change with the frame by itself; a Geometry Nodes modifier's does when its tree reads the frame (blendgeo.UsesTime).
 var timeModifiers = map[string]bool{"wave": true, "meshcache": true, "meshseqcache": true, "build": true}
 
-// timeVarying returns the names of mesh object o's modifiers, on in the viewport and evaluated by kiln, whose result can change over the scene's frames: a kind that changes with the frame by itself (timeModifiers), one whose properties o's actions animate (animatedModifiers), and one that reads an object, such as a Hook's or a Lattice's, when that object or o is animated. It also returns the objects whose world transforms placeAt moves to each frame: o and the objects those modifiers read. What the bake leaves out is reported: a control object's constraints and the pose of a bone a modifier reads, both held as the file has them.
+// timeVarying returns the names of mesh object o's modifiers, on in the viewport and evaluated by kiln, whose result can change over the scene's frames: a kind that changes with the frame by itself (timeModifiers), one whose properties o's actions animate or its drivers set (animatedModifiers), and one that reads an object, such as a Hook's or a Lattice's, when that object or o moves, by its actions, drivers or constraints or its parents'. It also returns the objects whose world transforms, and poses for armatures, placeAt sets at each frame: o and the objects those modifiers read. A driver on a modifier property the bake does not set is reported, the property keeping its saved value.
 func (bi *blendImport) timeVarying(o *blend.Object) (names []string, placed []*blend.Object) {
+	if bi.cons == nil {
+		bi.cons = blendconstraint.Read(bi.sc)
+	}
 	moving := map[*blend.Object]bool{}
 	var animated func(c *blend.Object) bool
 	animated = func(c *blend.Object) bool {
@@ -128,11 +132,18 @@ func (bi *blendImport) timeVarying(o *blend.Object) (names []string, placed []*b
 			return v
 		}
 		moving[c] = false
-		v := len(c.Anim.Actions()) > 0 || (c.Parent != nil && animated(c.Parent))
+		v := len(c.Anim.Actions()) > 0 || (c.Anim != nil && slices.ContainsFunc(c.Anim.Drivers, drivesImported)) || len(bi.cons.Objects[c]) > 0 || len(bi.cons.Bones[c]) > 0 || (c.Parent != nil && animated(c.Parent))
 		moving[c] = v
 		return v
 	}
 	props := animatedModifiers(o)
+	if o.Anim != nil {
+		for _, c := range o.Anim.Drivers {
+			if name, _, ok := modifierPath(c.Path); ok && !slices.Contains(props[name], c.Path) {
+				bi.bd.drop("driver", o.Name, fmt.Sprintf("the driven modifier property %s[%d] is not baked; it keeps its saved value", c.Path, c.Index))
+			}
+		}
+	}
 	for _, md := range o.Modifiers {
 		if !md.Viewport || md.Kind == "armature" || blendModifiers[md.Kind] == nil || blendsim.Modifiers[md.Kind] != nil {
 			continue
@@ -147,12 +158,6 @@ func (bi *blendImport) timeVarying(o *blend.Object) (names []string, placed []*b
 			if !slices.Contains(placed, c) {
 				placed = append(placed, c)
 			}
-			if len(c.Value.List("constraints")) > 0 {
-				bi.bd.drop("simulation", o.Name, fmt.Sprintf("the %s modifier %q reads %s, whose constraints its clip leaves out; it follows the object's actions alone", md.Kind, md.Name, c.Name))
-			}
-			if c.Armature != nil && md.Value.String("subtarget") != "" {
-				bi.bd.drop("simulation", o.Name, fmt.Sprintf("the %s modifier %q follows a bone of %s, which its clip holds in the pose the file was saved in", md.Kind, md.Name, c.Name))
-			}
 		}
 		if varies {
 			names = append(names, md.Name)
@@ -164,54 +169,27 @@ func (bi *blendImport) timeVarying(o *blend.Object) (names []string, placed []*b
 	return names, placed
 }
 
-// placeAt moves the world transform of each object of objs to where its actions, and its parents', put it at frame, and returns what puts them back. What lies between an object and its parent, a parent bone or vertices, holds as the file has it.
-func (bi *blendImport) placeAt(objs []*blend.Object, frame float64) func() {
+// placeAt sets the world transform of each object of objs to the one pose gives it, and an armature's pose matrices to its, and returns what puts the saved ones back.
+func placeAt(objs []*blend.Object, pose *blendconstraint.Pose) func() {
 	if len(objs) == 0 {
 		return func() {}
 	}
-	saved := make([]blend.Mat4, len(objs))
-	worlds := map[*blend.Object]blend.Mat4{}
+	worlds := make([]blend.Mat4, len(objs))
+	mats := make([]map[string]blend.Mat4, len(objs))
 	for i, o := range objs {
-		saved[i] = o.World
-	}
-	at := make([]blend.Mat4, len(objs))
-	for i, o := range objs {
-		at[i] = worldAt(o, frame, worlds)
-	}
-	for i, o := range objs {
-		o.World = at[i]
+		worlds[i], mats[i] = o.World, o.PoseMats
+		if w, ok := pose.World[o]; ok {
+			o.World = w
+		}
+		if bones, ok := pose.Bones[o]; ok && o.Armature != nil {
+			o.PoseMats = bones
+		}
 	}
 	return func() {
 		for i, o := range objs {
-			o.World = saved[i]
+			o.World, o.PoseMats = worlds[i], mats[i]
 		}
 	}
-}
-
-// worldAt returns o's world transform at frame: its own transform as its actions set it there, under its parent's at frame, memoised in worlds.
-func worldAt(o *blend.Object, frame float64, worlds map[*blend.Object]blend.Mat4) blend.Mat4 {
-	if w, ok := worlds[o]; ok {
-		return w
-	}
-	worlds[o] = o.World
-	local := o.Local
-	if len(o.Anim.Actions()) > 0 {
-		t := o.Transform
-		blend.SetTransforms(o.Blended(frame), &t, nil)
-		local = o.ParentInverse.Mul(t.Matrix())
-	}
-	w := local
-	if o.Parent != nil {
-		pinv, ok1 := o.Parent.World.Inverse()
-		linv, ok2 := o.Local.Inverse()
-		if ok1 && ok2 {
-			w = worldAt(o.Parent, frame, worlds).Mul(pinv.Mul(o.World).Mul(linv)).Mul(local)
-		} else {
-			w = o.World
-		}
-	}
-	worlds[o] = w
-	return w
 }
 
 // fluidAnim is a liquid domain whose cached meshes hang below its node, a child per cached frame and one for the domain's own mesh, which Blender shows at the frames the cache does not hold; the simulation clip shows one at a time.

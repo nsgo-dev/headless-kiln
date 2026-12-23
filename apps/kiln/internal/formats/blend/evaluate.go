@@ -29,7 +29,9 @@ type ObjectState struct {
 	// Influence holds each constraint influence animation or a driver sets, by the constraint's path: constraints["Name"] on the object or pose.bones["Bone"].constraints["Name"] on a bone.
 	Influence map[string]float64
 	// Data holds the values animation sets on the object's data by path, such as a curve's eval_time.
-	Data      map[string]float64
+	Data map[string]float64
+	// Modifiers holds the values drivers set on the properties of the object's modifiers, by channel (modifiers["Displace"].strength), for the evaluators that read them to take.
+	Modifiers map[Channel]float64
 	Moved     bool
 	PoseMoved map[string]bool
 	KeysMoved bool
@@ -42,7 +44,7 @@ func (sc *Scene) Evaluate(frame float64) *State {
 		st.ids[sc.Value.block] = sc
 	}
 	for _, o := range sc.Objects {
-		os := &ObjectState{Transform: o.Transform, Pose: map[string]Transform{}, Keys: map[string]float64{}, Props: map[string]float64{}, Influence: map[string]float64{}, Data: map[string]float64{}, PoseMoved: map[string]bool{}}
+		os := &ObjectState{Transform: o.Transform, Pose: map[string]Transform{}, Keys: map[string]float64{}, Props: map[string]float64{}, Influence: map[string]float64{}, Data: map[string]float64{}, Modifiers: map[Channel]float64{}, PoseMoved: map[string]bool{}}
 		for name, t := range o.Pose {
 			os.Pose[name] = t
 		}
@@ -197,6 +199,10 @@ func (st *State) drive(o *Object, os *ObjectState, c *FCurve, keys bool) {
 	}
 	if key, ok := constraintInfluence(c.Path); ok {
 		os.Influence[key] = v
+		return
+	}
+	if strings.HasPrefix(c.Path, `modifiers["`) {
+		os.Modifiers[Channel{c.Path, c.Index}] = v
 		return
 	}
 	owner, prop, ok := splitPath(c.Path)

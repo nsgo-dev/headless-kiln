@@ -232,10 +232,6 @@ func latticeArmature(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.
 	if !ok {
 		return nil, errors.New("the armature's transform cannot be inverted")
 	}
-	pose := map[string]blend.Mat4{}
-	for _, pc := range arm.Value.Get("pose").List("chanbase") {
-		pose[pc.String("name")] = mat4(pc.Floats("pose_mat"))
-	}
 	// bones holds, for each vertex group that names a deforming bone, how the bone moves points in the object's space.
 	bones := map[int]blend.Mat4{}
 	for _, b := range arm.Armature.Bones {
@@ -243,7 +239,7 @@ func latticeArmature(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.
 		if !b.Deform || g < 0 {
 			continue
 		}
-		p, ok := pose[b.Name]
+		p, ok := arm.PoseMat(b.Name)
 		if !ok {
 			return nil, fmt.Errorf("the bone %q is not in %s's pose", b.Name, arm.Name)
 		}
