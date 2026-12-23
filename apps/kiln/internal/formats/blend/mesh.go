@@ -771,3 +771,143 @@ func (r *reader) pointCloud(v Value) *PointCloud {
 	}
 	return pc
 }
+
+// Curves is a Curves object's curves as Blender's CurvesGeometry keeps them: the control points of every curve in one run, and the curves' types and settings.
+type Curves struct {
+	Name string
+	// Offsets bounds the curves' points: curve c has points Offsets[c] up to Offsets[c+1], and Offsets ends with the point count.
+	Offsets   []int32
+	Positions [][3]float32
+	// Radius is each point's radius, 0 for every point when the curves store none, as Blender reads them.
+	Radius []float32
+	// Types is each curve's type, CurveCatmullRom unless the curves store another: CurvePoly, CurveBezier or CurveNURBS.
+	Types []int8
+	// Resolution is each curve's number of evaluated segments per control segment, 12 unless the curves store another.
+	Resolution []int32
+	// Cyclic is whether each curve closes, false unless the curves store it.
+	Cyclic []bool
+	// Attributes holds the curves' other point and curve attributes, Domain "point" or "curve", in the file's order; Blender's own, whose names start with a dot, and those of Bézier handles and NURBS curves are left out.
+	Attributes []Attribute
+	// Materials are the curves' own material slots.
+	Materials []*Material
+	Value     Value
+}
+
+// defaultCurveResolution is the resolution Blender gives curves that do not store one.
+const defaultCurveResolution = 12
+
+// curvesBuiltins are the point and curve attributes Curves holds in its own fields, or leaves out as Bézier and NURBS settings.
+var curvesBuiltins = map[string]bool{"position": true, "radius": true, "curve_type": true, "resolution": true, "cyclic": true, "handle_left": true, "handle_right": true, "handle_type_left": true, "handle_type_right": true, "nurbs_order": true, "nurbs_weight": true, "knots_mode": true, "normal_mode": true}
+
+func init() {
+	objectReaders["curves"] = func(r *reader, o *Object, data Value) {
+		if !data.Valid() {
+			return
+		}
+		o.Curves = r.curves(data)
+		o.Materials = r.slots(o.Value, o.Curves.Materials)
+	}
+}
+
+func (r *reader) curves(v Value) *Curves {
+	defer r.within(v.Block())()
+	c := &Curves{Name: v.IDName(), Value: v}
+	if v.Sub("id").Ptr("lib") != 0 {
+		r.warn("linked_library", c.Name, "the curves are linked from another file and are left out%s", keepGLTF)
+		return c
+	}
+	geo := v.Sub("geometry")
+	np, nc := int(geo.Int("point_size", "point_num")), int(geo.Int("curve_size", "curve_num"))
+	offsets := r.f.Int32s(geo.Deref("curve_offsets"))
+	if nc == 0 {
+		return r.curveMaterials(v, c)
+	}
+	if len(offsets) < nc+1 || offsets[0] != 0 || int(offsets[nc]) != np || !slices.IsSorted(offsets[:nc+1]) {
+		r.warn("curves", c.Name, "the curves' offsets do not bound their %d points, and they are left out", np)
+		return c
+	}
+	c.Offsets = slices.Clone(offsets[:nc+1])
+	for _, a := range r.attrs(geo, [][]string{{"point_data"}, nil, nil, nil, {"curve_data"}}, nil) {
+		n := np
+		switch a.domain {
+		case domainPoint:
+		case curveDomain:
+			n = nc
+		default:
+			continue
+		}
+		switch {
+		case a.domain == domainPoint && a.name == "position" && a.kind == "float3":
+			if fs := r.floats(&a, np, 3); fs != nil {
+				c.Positions = make([][3]float32, np)
+				for i := range c.Positions {
+					c.Positions[i] = [3]float32{fs[i*3], fs[i*3+1], fs[i*3+2]}
+				}
+			}
+		case a.domain == domainPoint && a.name == "radius" && a.kind == "float":
+			c.Radius = r.floats(&a, np, 1)
+		case a.domain == curveDomain && a.name == "curve_type" && a.kind == "int8":
+			if b := r.raw(&a, nc, 1); b != nil {
+				c.Types = make([]int8, nc)
+				for i := range c.Types {
+					c.Types[i] = int8(b[i])
+				}
+			}
+		case a.domain == curveDomain && a.name == "resolution" && a.kind == "int32":
+			c.Resolution = r.int32s(&a, nc, 1)
+		case a.domain == curveDomain && a.name == "cyclic" && a.kind == "bool":
+			c.Cyclic = r.bools(&a, nc)
+		case curvesBuiltins[a.name] || strings.HasPrefix(a.name, "."):
+		default:
+			comps, ok := kindComponents[a.kind]
+			if !ok {
+				continue
+			}
+			out := Attribute{Name: a.name, Domain: "point", Type: a.kind, Components: comps}
+			if a.domain == curveDomain {
+				out.Domain = "curve"
+			}
+			if comps > 0 {
+				if out.Values = r.attrValues(&a, n, comps); out.Values == nil {
+					continue
+				}
+			}
+			c.Attributes = append(c.Attributes, out)
+		}
+	}
+	if len(c.Positions) != np {
+		r.warn("curves", c.Name, "the curves' %d point positions could not be read, and they are left out", np)
+		return &Curves{Name: c.Name, Value: v}
+	}
+	if c.Radius == nil {
+		c.Radius = make([]float32, np)
+	}
+	if c.Types == nil {
+		c.Types = make([]int8, nc)
+	}
+	if c.Resolution == nil {
+		c.Resolution = make([]int32, nc)
+		for i := range c.Resolution {
+			c.Resolution[i] = defaultCurveResolution
+		}
+	}
+	if c.Cyclic == nil {
+		c.Cyclic = make([]bool, nc)
+	}
+	return r.curveMaterials(v, c)
+}
+
+// curveMaterials reads the material slots of curves v into c.
+func (r *reader) curveMaterials(v Value, c *Curves) *Curves {
+	for _, p := range r.f.Pointers(v.Deref("mat")) {
+		var mat *Material
+		if b := r.f.ResolveID(p); b != nil {
+			mat = r.material(r.f.View(b))
+		}
+		c.Materials = append(c.Materials, mat)
+	}
+	if n := int(v.Int("totcol")); len(c.Materials) > n {
+		c.Materials = c.Materials[:n]
+	}
+	return c
+}

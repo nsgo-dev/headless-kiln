@@ -122,6 +122,8 @@ type Object struct {
 	Volume *Volume
 	// PointCloud is a point cloud's points.
 	PointCloud *PointCloud
+	// Curves is a Curves object's curves.
+	Curves *Curves
 	// GreasePencil is a Grease Pencil object's layers and drawings.
 	GreasePencil *GreasePencil
 	// Instance is the collection an empty instances, nil for none.
