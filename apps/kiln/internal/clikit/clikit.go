@@ -464,6 +464,10 @@ var CommandRenamedFlags = map[string]map[string]string{
 	"skatepark":              {"kind": "type"},
 	"viking":                 {"kind": "type"},
 	"worksite":               {"kind": "type"},
+	"gen mesh controlpanel":  {"open": "open-angle"},
+	"gen mesh cryopod":       {"lid-open": "open"},
+	"gen mesh dropcrate":     {"lid-open": "open"},
+	"gen mesh seedcabinet":   {"open": "open-drawers"},
 }
 
 // RenamedFlagNotes adds to the hint of a CommandRenamedFlags rename, keyed "<command> -<old name>", what changed besides the name, such as a -mask of substrings that became -joints, which takes globs.

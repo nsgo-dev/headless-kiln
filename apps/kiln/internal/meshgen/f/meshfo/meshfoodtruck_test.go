@@ -189,7 +189,7 @@ func TestMeshFoodTruckCLIOperations(t *testing.T) {
 		"gen", "mesh", "foodtruck",
 		"-preset", "taco",
 		"-scale", "1.1",
-		"-open=true",
+		"-open=1",
 		"-lit=true",
 		"-sign=true",
 		"-color", "yellow",

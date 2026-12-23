@@ -76,7 +76,7 @@ func mltbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mltbDefaultPreset, "lootbox `preset`: scifi, airdrop, weaponcase, legendary, cyber, or open")
 	fs.Float64Var(&scale, "scale", mltbDefaultScale, "uniform scale `factor` (> 0)")
-	fs.BoolVar(&openLid, "open", false, "hinge lid open at an angle revealing interior tray and loot")
+	clikit.OpenSwitchVar(fs, &openLid, "open", false, "open `fraction`, 0 or 1: hinge lid open at an angle revealing interior tray and loot")
 	fs.StringVar(&rarity, "rarity", mltbDefaultRarity, "rarity emissive `tier`: common, rare, epic, legendary, or mythic")
 	fs.BoolVar(&beacon, "beacon", false, "attach a vertical signal antenna and strobe beacon")
 	fs.Int64Var(&seed, "seed", mltbDefaultSeed, "deterministic PRNG `seed` for micro-detail variation")

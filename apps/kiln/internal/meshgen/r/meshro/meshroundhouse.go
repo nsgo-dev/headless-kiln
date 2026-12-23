@@ -100,7 +100,7 @@ func mrndhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&width, "width", mrndhDefaultWidth, "single stall bay front `width` in meters (3 to 12)")
 	fs.Float64Var(&depth, "depth", mrndhDefaultDepth, "stall bay radial `depth` in meters (6 to 40)")
 	fs.Float64Var(&height, "height", mrndhDefaultHeight, "main eave wall `height` in meters (4 to 20)")
-	fs.BoolVar(&open, "open", false, "swing or roll stall doors open")
+	clikit.OpenSwitchVar(fs, &open, "open", false, "open `fraction`, 0 or 1: swing or roll stall doors open")
 	fs.BoolVar(&lit, "lit", mrndhDefaultLit, "enable warm doorway lantern and clerestory illumination")
 	fs.Int64Var(&seed, "seed", mrndhDefaultSeed, "deterministic PRNG `seed` for subtle structural variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

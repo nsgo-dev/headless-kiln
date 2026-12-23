@@ -31,7 +31,7 @@ func TestMeshPotteryKilnAllStyles(t *testing.T) {
 			code := Run([]string{
 				"gen", "mesh", "potterykiln",
 				"-style", tc.name,
-				"-open",
+				"-open", "1",
 				"-lit",
 				"-seed", "42",
 				"-json",
@@ -229,7 +229,7 @@ func TestMeshPotteryKilnVariationsAndDeterminism(t *testing.T) {
 		if code := Run([]string{
 			"gen", "mesh", "potterykiln",
 			"-style", "beehive",
-			"-open",
+			"-open", "1",
 			"-lit",
 			"-seed", "123",
 			"-o", out,

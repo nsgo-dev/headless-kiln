@@ -102,7 +102,7 @@ func mfldtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&width, "width", 0, "overall footprint `width` in meters including guy-lines (0 uses style default; 1.8..24.0)")
 	fs.Float64Var(&depth, "depth", 0, "overall footprint `depth` in meters including guy-lines (0 uses style default; 1.8..32.0)")
 	fs.Float64Var(&height, "height", 0, "overall `height` in meters including chimney/finial (0 uses style default; 1.6..14.0)")
-	fs.BoolVar(&open, "open", true, "roll back entrance flaps to open the tent doorway")
+	clikit.OpenSwitchVar(fs, &open, "open", true, "open `fraction`, 0 or 1: roll back entrance flaps to open the tent doorway")
 	fs.StringVar(&material, "material", mfldtDefaultMaterial, "canopy material `preset`: auto, olive, tan, white, crimson, royal, or weathered")
 	fs.Int64Var(&seed, "seed", mfldtDefaultSeed, "deterministic PRNG `seed` for cloth sag, stake tilt, and banner wave")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

@@ -79,7 +79,7 @@ func mwsmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mwsmDefaultPreset, "washing machine `preset`: frontload, laundromat, stacked, topload, vintage, or abandoned")
 	fs.Float64Var(&scale, "scale", mwsmDefaultScale, "uniform `scale` multiplier (> 0)")
-	fs.BoolVar(&open, "open", false, "open porthole door or top lid to reveal stainless inner drum")
+	clikit.OpenSwitchVar(fs, &open, "open", false, "open `fraction`, 0 or 1: open porthole door or top lid to reveal stainless inner drum")
 	fs.BoolVar(&basket, "basket", false, "include plastic laundry basket and detergent jug prop")
 	fs.BoolVar(&lit, "lit", true, "include glowing LED cycle timer display")
 	fs.StringVar(&color, "color", "", "cabinet finish `color`: white, silver, black, mint, or rusted (empty uses preset default)")

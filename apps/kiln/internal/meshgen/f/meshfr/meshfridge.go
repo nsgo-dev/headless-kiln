@@ -80,7 +80,7 @@ func mfrgFridgeDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mfrgDefaultPreset, "refrigerator `preset`: retro, modern, store, commercial, mini, or abandoned")
 	fs.Float64Var(&scale, "scale", mfrgDefaultScale, "uniform scale `factor` (> 0)")
-	fs.BoolVar(&open, "open", false, "swing door open to reveal interior shelves and stocked drinks/food")
+	clikit.OpenSwitchVar(fs, &open, "open", false, "open `fraction`, 0 or 1: swing door open to reveal interior shelves and stocked drinks/food")
 	fs.BoolVar(&lit, "lit", true, "include interior lighting, backlit marquee, or digital display glow")
 	fs.StringVar(&color, "color", "", "exterior finish `color`: steel, mint, red, cream, black, or rusted (empty uses preset default)")
 	fs.Int64Var(&seed, "seed", mfrgDefaultSeed, "deterministic PRNG `seed` for stocked items and weathering variation")

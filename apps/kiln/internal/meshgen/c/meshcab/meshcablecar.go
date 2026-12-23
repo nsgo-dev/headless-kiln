@@ -85,7 +85,7 @@ func mcbcrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&width, "width", 0, "optional overall width in `metres` (0 uses style default)")
 	fs.Float64Var(&depth, "depth", 0, "optional overall depth in `metres` (0 uses style default)")
 	fs.Float64Var(&height, "height", 0, "optional overall height in `metres` (0 uses style default: 3.15m street, 6.2m aerial, 3.65m funicular)")
-	fs.BoolVar(&open, "open", mcbcrDefaultOpen, "slide cabin doors open")
+	clikit.OpenSwitchVar(fs, &open, "open", mcbcrDefaultOpen, "open `fraction`, 0 or 1: slide cabin doors open")
 	fs.BoolVar(&lit, "lit", mcbcrDefaultLit, "illuminate headlights and warm interior cabin lights")
 	fs.Int64Var(&seed, "seed", mcbcrDefaultSeed, "deterministic PRNG `seed` for livery, trim, and detail variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

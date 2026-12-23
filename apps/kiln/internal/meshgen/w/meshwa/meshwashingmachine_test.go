@@ -118,7 +118,7 @@ func TestMeshWashingMachineFlagsAndDeterminism(t *testing.T) {
 	// Determinism check: identical inputs produce byte-identical GLB files.
 	outA := filepath.Join(dir, "det_a.glb")
 	outB := filepath.Join(dir, "det_b.glb")
-	argsBase := []string{"gen", "mesh", "washingmachine", "-preset", "frontload", "-open", "-basket", "-color", "black", "-seed", "42", "-scale", "1.25"}
+	argsBase := []string{"gen", "mesh", "washingmachine", "-preset", "frontload", "-open", "1", "-basket", "-color", "black", "-seed", "42", "-scale", "1.25"}
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		args := append(append([]string{}, argsBase...), "-o", out)
@@ -178,7 +178,7 @@ func TestMeshWashingMachineFlagsAndDeterminism(t *testing.T) {
 	if code := Run([]string{
 		"gen", "mesh", "washingmachine",
 		"-preset", "topload",
-		"-open",
+		"-open", "1",
 		"-basket",
 		"-lit=false",
 		"-color", "mint",

@@ -88,7 +88,7 @@ func mdprcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&width, "width", mdprcDefaultWidth, "crate body `width` along X in meters (> 0)")
 	fs.Float64Var(&depth, "depth", mdprcDefaultDepth, "crate body `depth` along Z in meters (> 0)")
 	fs.Float64Var(&height, "height", mdprcDefaultHeight, "crate body `height` along Y in meters (> 0)")
-	fs.Float64Var(&lidOpen, "lid-open", mdprcDefaultLidOpen, "hatch or lid opening `factor` in [0, 1]")
+	fs.Float64Var(&lidOpen, "open", mdprcDefaultLidOpen, "hatch or lid opening `factor` in [0, 1]")
 	fs.BoolVar(&beacon, "beacon", mdprcDefaultBeacon, "include locator beacon strobe, smoke flare, or signal mast")
 	fs.BoolVar(&harness, "harness", mdprcDefaultHarness, "include parachute harness, D-rings, or retro-thruster ring")
 	fs.Int64Var(&seed, "seed", mdprcDefaultSeed, "deterministic PRNG `seed` for panel, bolt, and trim variation")
@@ -118,7 +118,7 @@ func mdprcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-height must be finite and > 0, got %v", height)
 		}
 		if math.IsNaN(lidOpen) || math.IsInf(lidOpen, 0) || lidOpen < 0 || lidOpen > 1 {
-			return clikit.Usagef("-lid-open must be in [0, 1], got %v", lidOpen)
+			return clikit.Usagef("-open must be in [0, 1], got %v", lidOpen)
 		}
 
 		opts := mdprcOptions{
@@ -199,7 +199,7 @@ func mdprcResolveConfig(opts mdprcOptions) (mdprcConfig, error) {
 		return mdprcConfig{}, fmt.Errorf("gen mesh dropcrate: invalid height %v", height)
 	}
 	if math.IsNaN(opts.LidOpen) || math.IsInf(opts.LidOpen, 0) || opts.LidOpen < 0 || opts.LidOpen > 1 {
-		return mdprcConfig{}, fmt.Errorf("gen mesh dropcrate: invalid lid-open %v", opts.LidOpen)
+		return mdprcConfig{}, fmt.Errorf("gen mesh dropcrate: invalid open %v", opts.LidOpen)
 	}
 	return mdprcConfig{
 		style:   style,

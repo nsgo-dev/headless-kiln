@@ -91,7 +91,7 @@ func mtrmcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&width, "width", mtrmcDefaultWidth, "overall tramcar width in `metres` (> 0)")
 	fs.Float64Var(&depth, "depth", mtrmcDefaultDepth, "overall tramcar length along the track in `metres` (> 0)")
 	fs.Float64Var(&height, "height", mtrmcDefaultHeight, "overall tramcar height including roof pantograph in `metres` (> 0)")
-	fs.BoolVar(&open, "open", mtrmcDefaultOpen, "slide or fold passenger doors open to expose boarding steps and cabin interior")
+	clikit.OpenSwitchVar(fs, &open, "open", mtrmcDefaultOpen, "open `fraction`, 0 or 1: slide or fold passenger doors open to expose boarding steps and cabin interior")
 	fs.BoolVar(&lit, "lit", mtrmcDefaultLit, "enable emissive headlights, taillights, LED destination headsign, and cabin interior glow")
 	fs.Int64Var(&seed, "seed", mtrmcDefaultSeed, "deterministic PRNG `seed` for livery and equipment variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

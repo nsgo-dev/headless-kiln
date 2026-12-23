@@ -127,7 +127,7 @@ func mctpnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&width, "width", defaults.Width, "target overall `width` in meters (0 uses style default; 0.20..2.50)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "target overall `depth` in meters (0 uses style default; 0.06..1.00)")
 	fs.Float64Var(&height, "height", defaults.Height, "target overall `height` in meters (0 uses style default; 0.25..2.80)")
-	fs.Float64Var(&openDeg, "open", defaults.Open, "hinged service cover door opening `angle` in degrees (0..135)")
+	fs.Float64Var(&openDeg, "open-angle", defaults.Open, "hinged service cover door opening `angle` in degrees (0..135)")
 	fs.BoolVar(&lit, "lit", defaults.Lit, "enable emissive display screen, status LEDs, and indicator lamps")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for dial readings, switch angles, and indicator variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -161,7 +161,7 @@ func mctpnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-height must be 0 or in [%.2f, %.2f], got %v", mctpnMinHeight, mctpnMaxHeight, height)
 		}
 		if math.IsNaN(openDeg) || math.IsInf(openDeg, 0) || openDeg < 0 || openDeg > mctpnMaxOpen {
-			return clikit.Usagef("-open must be in [0, %.0f], got %v", mctpnMaxOpen, openDeg)
+			return clikit.Usagef("-open-angle must be in [0, %.0f], got %v", mctpnMaxOpen, openDeg)
 		}
 
 		opts := mctpnOptions{
@@ -915,7 +915,7 @@ func mctpnAddHingeBarrel(mats *mctpnMaterials, x, y, z, height, radius float64) 
 }
 
 // mctpnAddInternalDINBay populates the recessed interior of a control cabinet with DIN rails,
-// modular circuit breakers, copper busbars, and vertical wire ducts (visible when -open > 0).
+// modular circuit breakers, copper busbars, and vertical wire ducts (visible when -open-angle > 0).
 func mctpnAddInternalDINBay(mats *mctpnMaterials, centerX, baseY, backZ, bayW, bayH float64, rng *mctpnRNG) {
 	// Galvanized mounting sub-panel plate.
 	mats.chrome.addBox([3]float64{centerX, baseY + bayH*0.5, backZ + 0.006}, [3]float64{bayW * 0.90, bayH * 0.88, 0.010})
@@ -1097,7 +1097,7 @@ func mctpnBuildIndustrial(mats *mctpnMaterials, opts mctpnOptions, rng *mctpnRNG
 	mctpnAddPilotLamp(door, door.ledRed, -0.08, btnY, panelZ, 0.014)
 	door.hazard.addBox([3]float64{0.06, btnY, panelZ + 0.003}, [3]float64{0.20, 0.026, 0.006})
 
-	// Swing door open around left hinge axis if -open > 0.
+	// Swing door open around left hinge axis if -open-angle > 0.
 	mats.appendRotatedY(door, hingeX, hingeZ, -opts.Open*math.Pi/180.0)
 }
 

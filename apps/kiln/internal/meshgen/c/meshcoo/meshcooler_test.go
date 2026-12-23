@@ -183,7 +183,7 @@ func TestMeshCoolerCLIOperations(t *testing.T) {
 		"gen", "mesh", "cooler",
 		"-preset", "classic",
 		"-scale", "1.1",
-		"-open",
+		"-open", "1",
 		"-drinks", "6",
 		"-color", "blue",
 		"-seed", "11",

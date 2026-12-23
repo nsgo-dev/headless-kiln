@@ -93,7 +93,7 @@ func mgrlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", defaults.Preset, "grill `preset`: kettle, gas, smoker, park, hibachi, or brick")
 	fs.Float64Var(&scale, "scale", defaults.Scale, "uniform `scale` factor (> 0)")
-	fs.BoolVar(&openLid, "open", defaults.Open, "open the grill lid or swing the grate to reveal coals")
+	clikit.OpenSwitchVar(fs, &openLid, "open", defaults.Open, "open `fraction`, 0 or 1: open the grill lid or swing the grate to reveal coals")
 	fs.BoolVar(&lit, "lit", defaults.Lit, "include emissive glowing charcoal embers")
 	fs.BoolVar(&tools, "tools", defaults.Tools, "include hanging spatula/tongs and propane tank where applicable")
 	fs.StringVar(&color, "color", defaults.Color, "body finish `color`: black, red, steel, green, or rusted (empty uses preset default)")

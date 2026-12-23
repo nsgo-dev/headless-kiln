@@ -84,7 +84,7 @@ func mslbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&scale, "scale", mslbDefaultScale, "uniform mesh `scale` factor (> 0)")
 	fs.BoolVar(&pad, "pad", true, "include foam sleeping pad or tarp beneath")
 	fs.BoolVar(&pillow, "pillow", true, "include camp pillow or frontier pillow log")
-	fs.BoolVar(&open, "open", true, "fold back top flap revealing inner lining")
+	clikit.OpenSwitchVar(fs, &open, "open", true, "open `fraction`, 0 or 1: fold back top flap revealing inner lining")
 	fs.StringVar(&color, "color", "", "outer shell `color`: orange, olive, blue, red, tan, or plaid (empty uses preset default)")
 	fs.Int64Var(&seed, "seed", mslbDefaultSeed, "deterministic PRNG `seed` for baffle and fold variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

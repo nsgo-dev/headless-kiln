@@ -168,7 +168,7 @@ func TestMeshMailTruckCLIOperations(t *testing.T) {
 		"-width", "2.1",
 		"-depth", "5.2",
 		"-height", "2.6",
-		"-open",
+		"-open", "1",
 		"-lit",
 		"-seed", "99",
 		"-json",

@@ -33,7 +33,7 @@ func TestMeshCentrifugeAllPresetsAndMeshValidity(t *testing.T) {
 					"-o", outPath,
 				}
 				if open {
-					args = append(args, "-open")
+					args = append(args, "-open", "1")
 				}
 
 				var stdout, stderr bytes.Buffer
@@ -122,7 +122,7 @@ func TestMeshCentrifugeFlagsFinishesAndDeterminism(t *testing.T) {
 			"gen", "mesh", "centrifuge",
 			"-preset", "scifi",
 			"-finish", "scifi",
-			"-open",
+			"-open", "1",
 			"-tubes", "10",
 			"-lit",
 			"-scale", "1.25",

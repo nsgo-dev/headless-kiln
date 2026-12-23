@@ -79,7 +79,7 @@ func mmdkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mmdkDefaultPreset, "medkit `preset`: classic, military, scifi, open, aed, or wallstation")
 	fs.Float64Var(&scale, "scale", mmdkDefaultScale, "uniform `scale` factor (0.1..20.0)")
-	fs.BoolVar(&openLid, "open", false, "open lid or cabinet door with interior medical supplies (defaults true for -preset open)")
+	clikit.OpenSwitchVar(fs, &openLid, "open", false, "open `fraction`, 0 or 1: open lid or cabinet door with interior medical supplies (defaults true for -preset open)")
 	fs.StringVar(&emblem, "emblem", mmdkDefaultEmblem, "medical `emblem` relief: cross, caduceus, heart, or plus")
 	fs.StringVar(&color, "color", "", "case `color` theme: white, red, olive, yellow, or scifi (empty uses preset default)")
 	fs.Int64Var(&seed, "seed", mmdkDefaultSeed, "deterministic PRNG `seed` for interior supply and detail variation")

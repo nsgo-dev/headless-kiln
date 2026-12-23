@@ -99,7 +99,7 @@ func mcrtbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&depth, "depth", defaults.Depth, "optional overall depth along Z in `metres` (0 uses style default)")
 	fs.Float64Var(&height, "height", defaults.Height, "optional overall height along Y in `metres` (0 uses style default)")
 	fs.IntVar(&tiers, "tiers", defaults.Tiers, "stacked berth `tiers` for rack style (1..3)")
-	fs.BoolVar(&open, "open", defaults.Open, "open canopy lid, extend a cryo-drawer, or raise the specimen flange")
+	clikit.OpenSwitchVar(fs, &open, "open", defaults.Open, "open `fraction`, 0 or 1: open canopy lid, extend a cryo-drawer, or raise the specimen flange")
 	fs.BoolVar(&glow, "lit", defaults.Glow, "enable emissive ice-blue displays, status LEDs, and bioluminescent core glow")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for subtle valve and berth detail variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

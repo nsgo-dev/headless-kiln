@@ -30,7 +30,7 @@ func TestMeshGrillAllPresets(t *testing.T) {
 			code := Run([]string{
 				"gen", "mesh", "grill",
 				"-preset", preset,
-				"-open",
+				"-open", "1",
 				"-lit",
 				"-tools",
 				"-seed", "42",
@@ -180,7 +180,7 @@ func TestMeshGrillDeterminismAndPlainOutput(t *testing.T) {
 		"-preset", "gas",
 		"-color", "red",
 		"-scale", "1.1",
-		"-open",
+		"-open", "1",
 		"-seed", "99",
 		"-o", outA,
 	}, nil, &stdoutA, &stderrA); code != ExitOK {
@@ -196,7 +196,7 @@ func TestMeshGrillDeterminismAndPlainOutput(t *testing.T) {
 		"-preset", "gas",
 		"-color", "red",
 		"-scale", "1.1",
-		"-open",
+		"-open", "1",
 		"-seed", "99",
 		"-o", outB,
 	}, nil, &stdoutB, &stderrB); code != ExitOK {

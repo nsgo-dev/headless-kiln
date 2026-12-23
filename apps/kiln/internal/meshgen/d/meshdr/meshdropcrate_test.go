@@ -135,7 +135,7 @@ func TestMeshDropCrateFlagsAndDeterminism(t *testing.T) {
 			"-width", "1.4",
 			"-depth", "1.2",
 			"-height", "1.3",
-			"-lid-open", "0.35",
+			"-open", "0.35",
 			"-seed", "99",
 			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
@@ -180,7 +180,7 @@ func TestMeshDropCrateFlagsAndDeterminism(t *testing.T) {
 		t.Fatalf("expected -harness=false to reduce triangles: full=%d, noHarness=%d", repFull.Triangles, repNoHarness.Triangles)
 	}
 
-	// Flag effect: -lid-open adds interior detail and changes bounds while staying grounded on y=0.
+	// Flag effect: -open adds interior detail and changes bounds while staying grounded on y=0.
 	_, repClosed, err := mdprcBuild(mdprcOptions{Style: "medical", Width: 1.2, Depth: 1.0, Height: 1.1, LidOpen: 0.0, Beacon: true, Harness: true, Seed: 1})
 	if err != nil {
 		t.Fatalf("build closed: %v", err)
@@ -190,7 +190,7 @@ func TestMeshDropCrateFlagsAndDeterminism(t *testing.T) {
 		t.Fatalf("build open: %v", err)
 	}
 	if repOpen.Triangles <= repClosed.Triangles {
-		t.Fatalf("expected -lid-open to expose interior trays and increase triangles: closed=%d, open=%d", repClosed.Triangles, repOpen.Triangles)
+		t.Fatalf("expected -open to expose interior trays and increase triangles: closed=%d, open=%d", repClosed.Triangles, repOpen.Triangles)
 	}
 	if math.Abs(repOpen.BoundsMin[1]) > 1e-4 {
 		t.Fatalf("open medical crate not grounded on y=0: BoundsMin[1]=%v", repOpen.BoundsMin[1])
@@ -212,7 +212,7 @@ func TestMeshDropCrateUsageErrors(t *testing.T) {
 		{"bad_width", []string{"gen", "mesh", "dropcrate", "-o", out, "-width", "0"}},
 		{"bad_depth", []string{"gen", "mesh", "dropcrate", "-o", out, "-depth", "-1"}},
 		{"bad_height", []string{"gen", "mesh", "dropcrate", "-o", out, "-height", "0"}},
-		{"bad_lid_open", []string{"gen", "mesh", "dropcrate", "-o", out, "-lid-open", "1.5"}},
+		{"bad_lid_open", []string{"gen", "mesh", "dropcrate", "-o", out, "-open", "1.5"}},
 		{"extra_arg", []string{"gen", "mesh", "dropcrate", "-o", out, "extra"}},
 	}
 	for _, tc := range cases {

@@ -192,7 +192,7 @@ func TestMeshLootBoxCLIOperations(t *testing.T) {
 		"-preset", "cyber",
 		"-rarity", "mythic",
 		"-scale", "1.2",
-		"-open",
+		"-open", "1",
 		"-beacon",
 		"-seed", "19",
 		"-json",

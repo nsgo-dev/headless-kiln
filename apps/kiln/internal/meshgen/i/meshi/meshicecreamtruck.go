@@ -81,7 +81,7 @@ func mictrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&width, "width", 0, "overall truck body `width` in meters (0 uses style default)")
 	fs.Float64Var(&depth, "depth", 0, "overall truck body `depth` (length) in meters (0 uses style default)")
 	fs.Float64Var(&height, "height", 0, "overall truck body `height` in meters (0 uses style default)")
-	fs.BoolVar(&open, "open", mictrDefaultOpen, "deploy striped awning, flip-down serving counter, and open serving window")
+	clikit.OpenSwitchVar(fs, &open, "open", mictrDefaultOpen, "open `fraction`, 0 or 1: deploy striped awning, flip-down serving counter, and open serving window")
 	fs.BoolVar(&lit, "lit", mictrDefaultLit, "enable glowing roof sign, serving counter lights, and headlights")
 	fs.Int64Var(&seed, "seed", mictrDefaultSeed, "deterministic PRNG `seed` for menu tiles and counter props")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

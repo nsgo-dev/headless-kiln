@@ -80,7 +80,7 @@ func mmltkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&width, "width", 0, "vehicle body `width` in meters (0 uses style default)")
 	fs.Float64Var(&depth, "depth", 0, "vehicle body length/`depth` in meters (0 uses style default)")
 	fs.Float64Var(&height, "height", 0, "vehicle total `height` in meters (0 uses style default)")
-	fs.BoolVar(&open, "open", false, "open curbside sliding door and rear cargo door to reveal mail trays and parcels")
+	clikit.OpenSwitchVar(fs, &open, "open", false, "open `fraction`, 0 or 1: open curbside sliding door and rear cargo door to reveal mail trays and parcels")
 	fs.BoolVar(&lit, "lit", false, "enable glowing headlights, red taillights, and amber roof beacon")
 	fs.Int64Var(&seed, "seed", mmltkDefaultSeed, "deterministic PRNG `seed` for cargo and parcel layout")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

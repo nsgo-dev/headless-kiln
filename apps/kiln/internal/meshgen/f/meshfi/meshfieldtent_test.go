@@ -150,7 +150,7 @@ func TestMeshFieldTentDeterminism(t *testing.T) {
 			"-width", "6.4",
 			"-depth", "10.0",
 			"-height", "3.4",
-			"-open=true",
+			"-open=1",
 			"-material", "white",
 			"-seed", "123",
 			"-o", out,
@@ -191,7 +191,7 @@ func TestMeshFieldTentCLIOperations(t *testing.T) {
 		"-width", "5.2",
 		"-depth", "8.4",
 		"-height", "3.4",
-		"-open=true",
+		"-open=1",
 		"-material", "olive",
 		"-seed", "9",
 		"-json",
@@ -231,7 +231,7 @@ func TestMeshFieldTentCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"gen", "mesh", "fieldtent",
 		"-style", "pavilion",
-		"-open=false",
+		"-open=0",
 		"-material", "royal",
 		"-o", outPav,
 	}, nil, &stdout, &stderr); code != ExitOK {

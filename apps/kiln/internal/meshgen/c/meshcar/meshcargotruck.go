@@ -89,7 +89,7 @@ func mcrgtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&width, "width", 0, "overall truck `width` along X in meters (0 uses style default)")
 	fs.Float64Var(&height, "height", 0, "overall truck `height` along Y in meters (0 uses style default)")
 	fs.IntVar(&axles, "axles", 0, "number of `axles`: 2 (4-wheel) or 3 (6-wheel); 0 uses style default")
-	fs.BoolVar(&openDoor, "open", mcrgtDefaultOpen, "open hinged tailgate, rear cargo doors, or armored loading ramp")
+	clikit.OpenSwitchVar(fs, &openDoor, "open", mcrgtDefaultOpen, "open `fraction`, 0 or 1: open hinged tailgate, rear cargo doors, or armored loading ramp")
 	fs.BoolVar(&lit, "lit", mcrgtDefaultLit, "enable emissive headlights, clearance markers, and taillights")
 	fs.StringVar(&material, "material", "", "material `preset`: olive, desert, arctic, white, express, titanium, or hazard (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mcrgtDefaultSeed, "deterministic PRNG `seed` for canopy, tread, and cargo variation")

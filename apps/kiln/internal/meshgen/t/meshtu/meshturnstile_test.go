@@ -206,7 +206,7 @@ func TestMeshTurnstileCLIOperations(t *testing.T) {
 		"-preset", "speedgate",
 		"-lanes", "3",
 		"-scale", "1.1",
-		"-open=true",
+		"-open=1",
 		"-lit=true",
 		"-finish", "dark",
 		"-seed", "7",

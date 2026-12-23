@@ -209,7 +209,7 @@ func TestMeshCryoTubeCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"gen", "mesh", "cryotube",
 		"-style", "sleeper",
-		"-open",
+		"-open", "1",
 		"-lit=true",
 		"-seed", "7",
 		"-json",

@@ -95,7 +95,7 @@ func mclrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", defaults.Preset, "cooler `preset`: classic, rotomolded, vintage, jug, wheeled, or cryo")
 	fs.Float64Var(&scale, "scale", defaults.Scale, "uniform `scale` multiplier (> 0)")
-	fs.BoolVar(&openLid, "open", defaults.Open, "open lid to reveal interior ice bed and drinks")
+	clikit.OpenSwitchVar(fs, &openLid, "open", defaults.Open, "open `fraction`, 0 or 1: open lid to reveal interior ice bed and drinks")
 	fs.IntVar(&drinks, "drinks", defaults.Drinks, "number of beverage cans or bottles nestled in ice (0..10)")
 	fs.StringVar(&color, "color", defaults.Color, "shell `color` override: red, blue, tan, orange, mint, or white (empty uses preset default)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for ice and drink placement")

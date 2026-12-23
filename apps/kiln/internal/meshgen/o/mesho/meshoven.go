@@ -76,7 +76,7 @@ func movnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&scale, "scale", movnDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&lit, "lit", true, "include warm interior oven glow or pizza hearth flames")
 	fs.BoolVar(&cookware, "cookware", true, "include cookware (pot, skillet, kettle, loaves, or pizza peel)")
-	fs.BoolVar(&open, "open", false, "hinge oven door ajar revealing interior wire racks")
+	clikit.OpenSwitchVar(fs, &open, "open", false, "open `fraction`, 0 or 1: hinge oven door ajar revealing interior wire racks")
 	fs.StringVar(&color, "color", "", "body finish `color`: steel, black, brick, cream, or red (empty uses preset default)")
 	fs.Int64Var(&seed, "seed", movnDefaultSeed, "deterministic PRNG `seed` for subtle detail variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

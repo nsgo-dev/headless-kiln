@@ -80,7 +80,7 @@ func mcrgrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mcrgrDefaultPreset, "cash register `preset`: antique, retro, pos, cafe, open, or scifi")
 	fs.Float64Var(&scale, "scale", mcrgrDefaultScale, "uniform scale `factor` (> 0)")
-	fs.BoolVar(&open, "open", false, "slide the cash drawer open to reveal compartments, banknotes, and coins")
+	clikit.OpenSwitchVar(fs, &open, "open", false, "open `fraction`, 0 or 1: slide the cash drawer open to reveal compartments, banknotes, and coins")
 	fs.BoolVar(&lit, "lit", true, "illuminate the display screen, price flags, or holographic emitter")
 	fs.BoolVar(&scanner, "scanner", false, "include a countertop handheld barcode scanner and card terminal")
 	fs.StringVar(&finish, "finish", "", "optional chassis surface `finish`: brass, beige, black, chrome, or scifi")

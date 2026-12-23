@@ -125,8 +125,8 @@ func TestMeshCargoTruckFlagsAndDeterminism(t *testing.T) {
 	outA := filepath.Join(dir, "det_a.glb")
 	outB := filepath.Join(dir, "det_b.glb")
 	flagSets := [][]string{
-		{"gen", "mesh", "cargotruck", "-style", "military", "-material", "desert", "-length", "8.0", "-width", "2.6", "-height", "3.3", "-open", "-seed", "99", "-o", outA},
-		{"gen", "mesh", "cargotruck", "-style", "military", "-material", "desert", "-length", "8.0", "-width", "2.6", "-height", "3.3", "-open", "-seed", "99", "-o", outB},
+		{"gen", "mesh", "cargotruck", "-style", "military", "-material", "desert", "-length", "8.0", "-width", "2.6", "-height", "3.3", "-open", "1", "-seed", "99", "-o", outA},
+		{"gen", "mesh", "cargotruck", "-style", "military", "-material", "desert", "-length", "8.0", "-width", "2.6", "-height", "3.3", "-open", "1", "-seed", "99", "-o", outB},
 	}
 	for _, args := range flagSets {
 		var stdout, stderr bytes.Buffer

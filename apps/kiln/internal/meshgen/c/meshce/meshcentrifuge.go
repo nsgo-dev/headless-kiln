@@ -85,7 +85,7 @@ func mcntfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mcntfDefaultPreset, "centrifuge `preset`: bench, floor, industrial, aerospace, vintage, or scifi")
 	fs.Float64Var(&scale, "scale", mcntfDefaultScale, "uniform overall `scale` multiplier (> 0)")
-	fs.BoolVar(&open, "open", mcntfDefaultOpen, "open lid, door, hatch, or canopy revealing rotor and sample tubes")
+	clikit.OpenSwitchVar(fs, &open, "open", mcntfDefaultOpen, "open `fraction`, 0 or 1: open lid, door, hatch, or canopy revealing rotor and sample tubes")
 	fs.IntVar(&tubes, "tubes", mcntfDefaultTubes, "number of sample vials in rotor (`4..12`)")
 	fs.BoolVar(&glow, "lit", mcntfDefaultGlow, "enable backlit LED display, indicator lights, and glowing sample vials")
 	fs.StringVar(&finish, "finish", mcntfDefaultFinish, "material `finish`: clinical, steel, industrial, vintage, or scifi (empty uses preset default)")
