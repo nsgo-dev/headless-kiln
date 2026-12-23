@@ -1,14 +1,17 @@
-# Builds the armature fixtures of testdata/deform, each a .blend file and a .json of what Blender 5.2 does with it, recorded through bpy alone so the importer can be held to Blender's own deformation:
+# Builds the armature fixtures of testdata/deform/bones, each a .blend file and a .json of what Blender 5.2 does with it, recorded through bpy alone so the importer can be held to Blender's own deformation:
 #
 #   bones_<suffix>: one armature per bone inheritance setting (Inherit Rotation on and off with each Inherit Scale mode, and Local Location off), each a chain G > P > C > T whose bone C carries the setting, posed and keyed so its parents turn and scale, and a box the armature deforms along the chain.
+#   bbones_<suffix>: B-Bones deforming boxes: a connected chain with Automatic handles, a rest curve and keyed B-Bone values; one with custom Tangent and Absolute handles that use their handles' scale, ease and end roll; one between Relative handles; and one mapping vertices along its curve.
+#   bbrigs_<suffix>: random rigs of B-Bones and plain bones with random B-Bone settings and handles, without meshes; its .json also records every B-Bone's segment matrices at rest and posed (segments).
 #
 # The .json holds, at each frame of the scene, where Blender puts every vertex of each deformed mesh in the world, in its vertex order, with the frame the file is saved on.
 #
-#   timeout 300 Blender -b --factory-startup --disable-autoexec --python make_bones_fixtures.py -- <testdata dir>/deform <suffix> [fixture]
+#   timeout 300 Blender -b --factory-startup --disable-autoexec --python make_bones_fixtures.py -- <testdata dir>/deform/bones <suffix> [fixture]
 import bmesh
 import bpy
 import json
 import os
+import random
 import sys
 
 from mathutils import Vector
@@ -148,8 +151,187 @@ def build_inherit():
         m = ob.modifiers.new("Armature", "ARMATURE")
         m.object = rig
 
+def edit_chain(rig, bones):
+    # Adds edit bones: each (name, head, tail, roll, parent, connected, edit B-Bone settings).
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    arm = rig.data
+    for name, head, tail, roll, parent, connect, settings in bones:
+        e = arm.edit_bones.new(name)
+        e.head, e.tail, e.roll = head, tail, roll
+        if parent:
+            e.parent, e.use_connect = arm.edit_bones[parent], connect
+        for k, v in settings.items():
+            setattr(e, k, v)
+    bpy.ops.object.mode_set(mode="OBJECT")
 
-FIXTURES = {"bones": build_inherit}
+
+def key_bbone(rig, frames):
+    # Keys pose bones' B-Bone values at each frame: frames maps a frame to {bone: {property: value}}.
+    for f, bones in frames.items():
+        for name, props in bones.items():
+            pb = rig.pose.bones[name]
+            for k, v in props.items():
+                setattr(pb, k, v)
+                pb.keyframe_insert(k, frame=f)
+
+
+def bbone_rig(name, x, bones):
+    arm = bpy.data.armatures.new(name + "Data")
+    rig = link(bpy.data.objects.new(name, arm))
+    rig.location = (x, 0, 0)
+    edit_chain(rig, bones)
+    return rig
+
+
+def bbone_mesh(name, rig, x, length, groups, starts):
+    ob = box(name, (0.5, length, 0.5), 23, (x, length / 2, 0))
+    tent_groups(ob, groups, starts)
+    m = ob.modifiers.new("Armature", "ARMATURE")
+    m.object = rig
+    return ob
+
+
+def build_bbones():
+    # A chain of three connected B-Bones with Automatic handles, a rest curve and keyed B-Bone values.
+    rig = bbone_rig("BBAuto", 0, [
+        ("A", (0, 0, 0), (0, 1.5, 0), 0.0, None, False, {"bbone_segments": 4}),
+        ("B", (0, 1.5, 0), (0.2, 3, 0.1), 0.3, "A", True, {"bbone_segments": 3, "bbone_curveinx": 0.1, "bbone_rollin": 0.2, "bbone_easein": 1.3, "bbone_scalein": (1.1, 1.0, 0.9)}),
+        ("C", (0.2, 3, 0.1), (0.1, 4.5, -0.1), -0.2, "B", True, {"bbone_segments": 5}),
+    ])
+    rig.data.bones["C"].use_scale_easing = True
+    rig.data.bones["C"].bbone_scaleout = (1.0, 0.8, 1.0)
+    frames = {}
+    for f in FRAMES:
+        k = f - 1
+        frames[f] = {
+            "A": ((0, 0, 0), (0.1 * k, 0.05, -0.15 * k), (1, 1, 1)),
+            "B": ((0, 0, 0), (0.3 - 0.1 * k, 0.2 * k, 0.25), (1, 1, 1)),
+            "C": ((0, 0, 0), (-0.2 * k, 0.1, 0.3 * k), (1.1, 1 - 0.05 * k, 1.1)),
+        }
+    key_pose(rig, frames)
+    key_bbone(rig, {f: {
+        "B": {"bbone_curveinx": 0.1 * (f - 2), "bbone_curveoutz": 0.2 - 0.1 * f, "bbone_rollin": 0.3 * (f - 1), "bbone_rollout": -0.2 * f, "bbone_easein": 0.1 * f, "bbone_easeout": -0.1 * (f - 1), "bbone_scalein": (1 + 0.1 * f, 1.2, 1), "bbone_scaleout": (0.9, 1 - 0.05 * f, 1.1)},
+        "C": {"bbone_curveinz": 0.15 * f, "bbone_rollout": 0.4},
+    } for f in FRAMES})
+    bbone_mesh("BBAutoMesh", rig, 0, 4.5, ["A", "B", "C"], [0, 1.5, 3, 4.5])
+
+    # A B-Bone whose custom handles are a plain control bone (Tangent, its scale and ease used) and another B-Bone (Absolute), with the start handle's end roll inherited.
+    rig = bbone_rig("BBCustom", 4, [
+        ("Root", (0, -1, 0), (0, 0, 0), 0.0, None, False, {}),
+        ("In", (0, -0.5, 0.5), (0, 0.5, 0.5), 0.0, "Root", False, {"bbone_rollout": 0.2}),
+        ("D", (0, 0, 0), (0, 4, 0), 0.1, "Root", True, {"bbone_segments": 6, "bbone_curveoutx": -0.2}),
+        ("Out", (0, 4, 0.5), (0, 5, 0.5), 0.0, "Root", False, {"bbone_segments": 2}),
+    ])
+    d = rig.data.bones["D"]
+    d.bbone_handle_type_start, d.bbone_custom_handle_start = "TANGENT", rig.data.bones["In"]
+    d.bbone_handle_type_end, d.bbone_custom_handle_end = "ABSOLUTE", rig.data.bones["Out"]
+    d.bbone_handle_use_scale_start, d.bbone_handle_use_ease_start = (True, True, True), True
+    d.bbone_handle_use_scale_end, d.bbone_handle_use_ease_end = (False, True, False), True
+    d.use_endroll_as_inroll = True
+    frames = {}
+    for f in FRAMES:
+        k = f - 1
+        frames[f] = {
+            "Root": ((0, 0, 0), (0, 0, 0.1 * k), (1, 1, 1)),
+            "In": ((0.1 * k, 0, -0.05 * k), (0.4 * k, 0.2, -0.3 * k), (1 + 0.1 * k,) * 3),
+            "Out": ((-0.2 * k, 0.1 * k, 0), (-0.3 * k, 0.1 * k, 0.5 * k), (1 - 0.1 * k,) * 3),
+            "D": ((0, 0, 0), (0.05 * k, 0, 0), (1, 1, 1)),
+        }
+    key_pose(rig, frames)
+    key_bbone(rig, {f: {"Out": {"bbone_rollout": 0.1 * f}} for f in FRAMES})
+    bbone_mesh("BBCustomMesh", rig, 4, 4.0, ["D"], [0, 4.0])
+
+    # Relative handles on a B-Bone between two moving control bones.
+    rig = bbone_rig("BBRelative", 8, [
+        ("Lo", (0, -0.3, 0), (0, 0.3, 0), 0.0, None, False, {}),
+        ("E", (0, 0, 0), (0, 3, 0), 0.0, None, False, {"bbone_segments": 5}),
+        ("Hi", (0, 2.7, 0), (0, 3.3, 0), 0.0, None, False, {}),
+    ])
+    e = rig.data.bones["E"]
+    e.bbone_handle_type_start, e.bbone_custom_handle_start = "RELATIVE", rig.data.bones["Lo"]
+    e.bbone_handle_type_end, e.bbone_custom_handle_end = "RELATIVE", rig.data.bones["Hi"]
+    frames = {}
+    for f in FRAMES:
+        k = f - 1
+        frames[f] = {
+            "Lo": ((0.3 * k, 0, 0.1 * k), (0.2 * k, 0, 0), (1, 1, 1)),
+            "Hi": ((-0.2 * k, 0, 0.3 * k), (0, 0.3 * k, 0), (1, 1, 1)),
+            "E": ((0, 0, 0), (0, 0.1 * k, 0), (1, 1, 1)),
+        }
+    key_pose(rig, frames)
+    bbone_mesh("BBRelativeMesh", rig, 8, 3.0, ["E"], [0, 3.0])
+
+    # A B-Bone mapping vertices along its curve, which kiln maps along the straight bone.
+    rig = bbone_rig("BBCurved", 12, [
+        ("F", (0, 0, 0), (0, 3, 0), 0.0, None, False, {"bbone_segments": 4}),
+    ])
+    rig.data.bones["F"].bbone_mapping_mode = "CURVED"
+    key_bbone(rig, {f: {"F": {"bbone_curveinx": 0.3 * f, "bbone_curveoutx": 0.3 * f}} for f in FRAMES})
+    bbone_mesh("BBCurvedMesh", rig, 12, 3.0, ["F"], [0, 3.0])
+
+
+def build_bbrigs():
+    # Random rigs of five bones, B-Bones and plain bones, connected or not, with random B-Bone settings, handle types and custom handles, posed with uniform scales; segments() records Blender's segment matrices.
+    rnd = random.Random(3)
+    R = lambda a: rnd.uniform(-a, a)
+    types = ("AUTO", "ABSOLUTE", "RELATIVE", "TANGENT")
+    names = ["A", "B", "C", "D", "E"]
+    for k in range(24):
+        bones = []
+        tails = {}
+        for i, n in enumerate(names):
+            par = None if i == 0 else (names[i - 1] if n != "E" else "B")
+            conn = par is not None and rnd.random() < 0.6
+            head = tails[par] if conn else Vector((R(1), R(1) + i, R(1)))
+            tail = head + Vector((R(0.5), 1 + R(0.5), R(0.5)))
+            tails[n] = tail
+            seg = rnd.choice([1, 2, 3, 5]) if k % 2 else rnd.choice([2, 3, 5])
+            settings = {"bbone_segments": seg, "bbone_curveinx": R(0.2), "bbone_curveinz": R(0.2), "bbone_curveoutx": R(0.2), "bbone_curveoutz": R(0.2), "bbone_rollin": R(0.3), "bbone_rollout": R(0.3), "bbone_easein": 1 + R(0.3), "bbone_easeout": 1 + R(0.3), "bbone_scalein": (1 + R(0.2), 1 + R(0.2), 1 + R(0.2)), "bbone_scaleout": (1 + R(0.2), 1 + R(0.2), 1 + R(0.2))}
+            bones.append((n, tuple(head), tuple(tail), R(1), par, conn, settings))
+        rig = bbone_rig("Rig%02d" % k, 0, bones)
+        for n, head, tail, roll, par, conn, settings in bones:
+            b = rig.data.bones[n]
+            scale = (rnd.random() < 0.3, rnd.random() < 0.3, rnd.random() < 0.3)
+            b.bbone_handle_type_start, b.bbone_handle_type_end = rnd.choice(types), rnd.choice(types)
+            b.bbone_handle_use_scale_start, b.bbone_handle_use_scale_end = scale, scale[::-1]
+            b.bbone_handle_use_ease_start, b.bbone_handle_use_ease_end = rnd.random() < 0.3, rnd.random() < 0.3
+            b.use_endroll_as_inroll, b.use_scale_easing = rnd.random() < 0.3, rnd.random() < 0.3
+            if b.bbone_handle_type_start != "AUTO":
+                b.bbone_custom_handle_start = rig.data.bones[rnd.choice([x for x in names if x != n])]
+            if b.bbone_handle_type_end != "AUTO":
+                b.bbone_custom_handle_end = rig.data.bones[rnd.choice([x for x in names if x != n])]
+            pb = rig.pose.bones[n]
+            pb.rotation_mode = "XYZ"
+            u = 1 + R(0.25)
+            pb.rotation_euler, pb.scale = (R(0.5), R(0.5), R(0.5)), (u, u, u)
+            if not conn:
+                pb.location = (R(0.2), R(0.2), R(0.2))
+            for prop in ("bbone_curveinx", "bbone_curveinz", "bbone_curveoutx", "bbone_curveoutz"):
+                setattr(pb, prop, R(0.2))
+            pb.bbone_rollin, pb.bbone_rollout, pb.bbone_easein, pb.bbone_easeout = R(0.3), R(0.3), R(0.3), R(0.3)
+            pb.bbone_scalein, pb.bbone_scaleout = (1 + R(0.2), 1 + R(0.2), 1 + R(0.2)), (1 + R(0.2), 1 + R(0.2), 1 + R(0.2))
+
+
+def segments():
+    # Each B-Bone's segment matrices, at rest and posed, column by column, by armature object and bone.
+    bpy.context.view_layer.update()
+    out = {}
+    for ob in bpy.context.scene.objects:
+        if ob.type != "ARMATURE":
+            continue
+        out[ob.name] = {}
+        for pb in ob.pose.bones:
+            n = pb.bone.bbone_segments
+            if n < 2:
+                continue
+            flat = lambda m: [round(m[r][c], 6) + 0.0 for c in range(4) for r in range(4)]
+            out[ob.name][pb.name] = {"rest": [flat(pb.bbone_segment_matrix(i, rest=True)) for i in range(n + 1)], "pose": [flat(pb.bbone_segment_matrix(i, rest=False)) for i in range(n + 1)]}
+    return out
+
+
+# Each fixture's builder, and what else its .json records beside where the meshes' vertices go.
+FIXTURES = {"bones": (build_inherit, None), "bbones": (build_bbones, None), "bbrigs": (build_bbrigs, segments)}
 
 
 def world_deformed(ob):
@@ -161,7 +343,7 @@ def world_deformed(ob):
     return out
 
 
-def save(name):
+def save(name, extra):
     sc = bpy.context.scene
     path = os.path.join(OUT, "%s_%s" % (name, SUFFIX))
     truth = {"blender": bpy.app.version_string, "saved": SAVED, "frames": {}}
@@ -169,6 +351,8 @@ def save(name):
         sc.frame_set(f)
         truth["frames"][str(f)] = {ob.name: world_deformed(ob) for ob in sc.objects if ob.type == "MESH"}
     sc.frame_set(SAVED)
+    if extra:
+        truth["segments"] = extra()
     bpy.ops.wm.save_as_mainfile(filepath=path + ".blend", compress=True)
     if os.path.exists(path + ".blend1"):
         os.remove(path + ".blend1")
@@ -178,9 +362,9 @@ def save(name):
 
 
 os.makedirs(OUT, exist_ok=True)
-for name, build in FIXTURES.items():
+for name, (build, extra) in FIXTURES.items():
     if ONLY and name != ONLY:
         continue
     reset()
     build()
-    save(name)
+    save(name, extra)

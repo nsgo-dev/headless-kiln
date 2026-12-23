@@ -110,6 +110,8 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 		spheres:        opts.PointCloud == PointCloudSpheres,
 		nodes:          map[*blend.Object]*ixNode{},
 		joints:         map[*blend.Object][]*ixNode{},
+		bbones:         map[*blend.Object]bboneJoints{},
+		posedBasis:     map[*blend.Object]func(b *blend.Bone) blend.Transform{},
 		morphs:         map[*blend.Object]*ixMorph{},
 		oriented:       map[*blend.Object]bool{},
 		draws:          map[*blend.Object]ixDraw{},
@@ -224,6 +226,9 @@ type blendImport struct {
 	bakeSize  int
 	nodes     map[*blend.Object]*ixNode
 	joints    map[*blend.Object][]*ixNode
+	// bbones holds where the joints of each armature object's B-Bone segments start among its joints, and posedBasis each armature object's bones' pose bases at the frame the scene is read at (blendImport.pose), which its B-Bones' curves read under constraints.
+	bbones     map[*blend.Object]bboneJoints
+	posedBasis map[*blend.Object]func(b *blend.Bone) blend.Transform
 	// morphs holds each mesh object's shape keys' morph targets, which its shape key actions key.
 	morphs map[*blend.Object]*ixMorph
 	// sims and fluids hold the objects whose baked simulations simClip plays.
@@ -769,19 +774,24 @@ func (bi *blendImport) boneChannels(c *ixClip, o *blend.Object, ch blend.Channel
 		out[j] = ixChannel{node: joints[j]}
 		out[j].step, out[j].keyed = stepPaths(ch.Bones[bones[j].Name]), keyedPaths(ch.Bones[bones[j].Name])
 	}
+	var posed []map[*blend.Bone]polymesh.Mat4
+	var bases []func(b *blend.Bone) blend.Transform
 	for _, f := range frames {
-		poses := bonePoses(o.Armature, func(b *blend.Bone) blend.Transform {
+		basis := func(b *blend.Bone) blend.Transform {
 			// Resetting the basis matrix keeps the bone's rotation mode.
 			t := restPose
 			t.RotMode = bonePose(o, b).RotMode
 			blend.Apply(ch.Bones[b.Name], f, &t)
 			return t
-		})
+		}
+		poses := bonePoses(o.Armature, basis)
 		for j := range out {
 			out[j].matrices = append(out[j].matrices, jointMatrix(bones[j], poses))
 		}
+		posed, bases = append(posed, poses), append(bases, basis)
 	}
 	c.channels = append(c.channels, out...)
+	bi.segmentChannels(c, o, posed, bases)
 }
 
 // bonePose is bone b's pose transform in armature object o, the one its actions animate from.
@@ -793,7 +803,7 @@ func bonePose(o *blend.Object, b *blend.Bone) blend.Transform {
 }
 
 // restPose is a bone's pose transform in rest pose.
-var restPose = blend.Transform{Scale: [3]float64{1, 1, 1}, DScale: [3]float64{1, 1, 1}, Quat: [4]float64{1}, DQuat: [4]float64{1}}
+var restPose = blend.Transform{Scale: [3]float64{1, 1, 1}, DScale: [3]float64{1, 1, 1}, Quat: [4]float64{1}, DQuat: [4]float64{1}, BBone: blend.UnposedBBone()}
 
 // bonePoses is the pose matrix of every bone of armature a in its armature object's space, each posed by the pose transform basis gives it under its parent's as it inherits it.
 func bonePoses(a *blend.Armature, basis func(b *blend.Bone) blend.Transform) map[*blend.Bone]polymesh.Mat4 {
@@ -908,17 +918,20 @@ func (bi *blendImport) pose(frame float64, bones bool) {
 		}
 		// A bone no layer keys stays in the pose the file was saved in, as Blender shows it.
 		if o.Armature != nil && bones {
-			posed := bonePoses(o.Armature, func(b *blend.Bone) blend.Transform {
+			basis := func(b *blend.Bone) blend.Transform {
 				if p, ok := poses[b.Name]; ok {
 					return p
 				}
 				return bonePose(o, b)
-			})
+			}
+			posed := bonePoses(o.Armature, basis)
 			for j, b := range o.Armature.Bones {
 				if j < len(bi.joints[o]) {
 					bi.joints[o][j].m = jointMatrix(b, posed)
 				}
 			}
+			bi.setSegments(o, posed, basis)
+			bi.posedBasis[o] = basis
 		}
 		morph := bi.morphs[o]
 		if morph == nil || o.Mesh.KeyAnim == nil {
@@ -1002,7 +1015,7 @@ func (bi *blendImport) addJoints(o *blend.Object, n *ixNode) {
 		parent.kids = append(parent.kids, jn)
 		out = append(out, jn)
 	}
-	bi.joints[o] = out
+	bi.joints[o] = bi.addSegments(o, n, out)
 }
 
 // draw returns the drawable of mesh, point cloud or Curves object o, made once however many nodes draw it, and false for an object without a mesh, points or curves to draw.
@@ -1511,6 +1524,7 @@ func (bi *blendImport) skin(o *blend.Object, m *blend.Mesh) *ixSkin {
 		}
 		out.ibm = append(out.ibm, inv)
 	}
+	out.ibm = append(out.ibm, bi.bboneIBMs(sk)...)
 	group := make([]int, len(o.VertexGroups))
 	for g, name := range o.VertexGroups {
 		group[g] = -1
@@ -1558,6 +1572,12 @@ func (bi *blendImport) skin(o *blend.Object, m *blend.Mesh) *ixSkin {
 					out.weights[v] = append(out.weights[v], ixInfluence{joint: j, weight: w})
 				}
 			}
+		}
+	}
+	if len(bi.bbones[sk]) > 0 {
+		for v, ws := range out.weights {
+			p := toArmature.Point([3]float64{float64(m.Positions[v][0]), float64(m.Positions[v][1]), float64(m.Positions[v][2])})
+			out.weights[v] = bi.bboneWeights(sk, p, ws)
 		}
 	}
 	return out

@@ -344,7 +344,36 @@ type Bone struct {
 	Connected bool
 	// Envelope is the bone's deform envelope, which an armature modifier with bone envelopes on weighs vertices by.
 	Envelope Envelope
+	// BBone is the bone's B-Bone settings; a bone of fewer than 2 segments is a plain bone.
+	BBone BBone
 }
+
+// BBone is a bone's B-Bone settings: its number of segments, its own curve (Rest, which its pose adds to), its start and end handles, whether it adds its start handle's Roll Out to its Roll In (InheritEndRoll), whether its Scale In and Out Y scale its handles too (ScaleEasing), and whether it maps vertices along its curve rather than along the straight bone (Curved).
+type BBone struct {
+	Segments                    int
+	Rest                        BBoneShape
+	Start, End                  BBoneHandle
+	InheritEndRoll, ScaleEasing bool
+	Curved                      bool
+}
+
+// BBoneHandle is a B-Bone's start or end handle: how it points, the custom handle bone it reads (unused by an Automatic handle, which reads the connected parent or child), and whether the handle bone's X, Y and Z scale multiply the bone's Scale In or Out and its Y scale the ease.
+type BBoneHandle struct {
+	Type  BBoneHandleType
+	Bone  *Bone
+	Scale [3]bool
+	Ease  bool
+}
+
+// BBoneHandleType is how a B-Bone handle points, numbered as Blender stores it.
+type BBoneHandleType int
+
+const (
+	BBoneAuto BBoneHandleType = iota
+	BBoneAbsolute
+	BBoneRelative
+	BBoneTangent
+)
 
 // Envelope is a bone's deform envelope: full weight within the radii about its head and tail (interpolated along it), falling off over Distance beyond them, scaled by Weight; Multiply makes the envelope scale the bone's vertex group weights.
 type Envelope struct {
@@ -978,6 +1007,8 @@ func (r *reader) armature(v Value) *Armature {
 	defer r.within(v.Block())()
 	a := &Armature{Name: v.IDName()}
 	r.arms[v.Block()] = a
+	byBlock := map[*Block]*Bone{}
+	var handles []func()
 	var walk func(list []Value, parent *Bone)
 	walk = func(list []Value, parent *Bone) {
 		for _, bv := range list {
@@ -987,12 +1018,39 @@ func (r *reader) armature(v Value) *Armature {
 			b.Head = [3]float64{at(h, 0), at(h, 1), at(h, 2)}
 			b.Tail = [3]float64{at(t, 0), at(t, 1), at(t, 2)}
 			b.Envelope = Envelope{HeadRadius: bv.Float("rad_head"), TailRadius: bv.Float("rad_tail"), Distance: bv.Float("dist"), Weight: bv.Float("weight"), Multiply: flag&(1<<11) != 0}
+			b.BBone = readBBoneSettings(bv)
+			byBlock[bv.Block()] = b
+			handles = append(handles, func() {
+				b.BBone.Start.Bone, b.BBone.End.Bone = byBlock[bv.Deref("bbone_prev")], byBlock[bv.Deref("bbone_next")]
+			})
 			a.Bones = append(a.Bones, b)
 			walk(bv.List("childbase"), b)
 		}
 	}
 	walk(v.List("bonebase"), nil)
+	for _, h := range handles {
+		h()
+	}
 	return a
+}
+
+// readBBoneSettings reads a Bone struct's B-Bone settings, its custom handle bones aside.
+func readBBoneSettings(bv Value) BBone {
+	handle := func(kind, flag string) BBoneHandle {
+		f := bv.Int(flag)
+		return BBoneHandle{Type: BBoneHandleType(bv.Int(kind)), Scale: [3]bool{f&1 != 0, f&2 != 0, f&4 != 0}, Ease: f&8 != 0}
+	}
+	flag := bv.Int("bbone_flag")
+	rest := BBoneShape{Ease: [2]float64{1, 1}, ScaleIn: [3]float64{1, 1, 1}, ScaleOut: [3]float64{1, 1, 1}}
+	return BBone{
+		Segments:       int(bv.Int("segments")),
+		Rest:           readBBone(bv, rest),
+		Start:          handle("bbone_prev_type", "bbone_prev_flag"),
+		End:            handle("bbone_next_type", "bbone_next_flag"),
+		InheritEndRoll: flag&1 != 0,
+		ScaleEasing:    flag&2 != 0,
+		Curved:         bv.Int("bbone_mapping_mode") == 1,
+	}
 }
 
 // boneIndex returns the index of the bone named name, -1 if there is none.

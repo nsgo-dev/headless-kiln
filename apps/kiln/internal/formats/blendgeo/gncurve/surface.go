@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendbbone"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
 )
 
@@ -294,7 +295,7 @@ func armatureDeform(o *blend.Object, m *blend.Mesh, ps []v3, state func() *blend
 				if w.Group < 0 || w.Group >= len(bone) || bone[w.Group] < 0 || w.Weight <= 0 {
 					continue
 				}
-				sum = sum.add(v3(skins[bone[w.Group]].Point(ps[v])).scale(float64(w.Weight)))
+				sum = sum.add(skins(bone[w.Group], ps[v]).scale(float64(w.Weight)))
 				total += float64(w.Weight)
 			}
 			if total > 0 {
@@ -305,8 +306,8 @@ func armatureDeform(o *blend.Object, m *blend.Mesh, ps []v3, state func() *blend
 	return nil
 }
 
-// boneSkins is the matrix each bone of armature object arm moves o's vertices by in o's space: from its rest to its pose at the scene's frame, each bone posed by its own channels under its parent's pose as it inherits it (blend.Bone.PoseMatrix).
-func boneSkins(o, arm *blend.Object, state func() *blend.State) []blend.Mat4 {
+// boneSkins moves a point p of o, in o's space, as bone i of armature object arm moves it: from the bone's rest to its pose at the scene's frame, each bone posed by its own channels under its parent's pose as it inherits it (blend.Bone.PoseMatrix), a B-Bone by the two segment ends either side of where p lies along it (blendbbone.Weights).
+func boneSkins(o, arm *blend.Object, state func() *blend.State) func(i int, p v3) v3 {
 	channels := arm.Pose
 	if arm.Anim != nil {
 		if os := state().Objects[arm]; os != nil {
@@ -336,11 +337,32 @@ func boneSkins(o, arm *blend.Object, state func() *blend.State) []blend.Mat4 {
 	toArm = toArm.Mul(o.World)
 	fromArm, _ := toArm.Inverse()
 	out := make([]blend.Mat4, len(bones))
+	segs := make([][]blend.Mat4, len(bones))
+	bpose := &blendbbone.Pose{Matrix: pose, Basis: func(b *blend.Bone) blend.Transform {
+		if t, ok := channels[b.Name]; ok {
+			return t
+		}
+		return blend.Transform{Scale: [3]float64{1, 1, 1}, DScale: [3]float64{1, 1, 1}, BBone: blend.UnposedBBone()}
+	}}
 	for i, b := range bones {
 		inv, _ := b.Rest.Inverse()
 		out[i] = fromArm.Mul(pose(b)).Mul(inv).Mul(toArm)
+		if b.BBone.Segments < 2 {
+			continue
+		}
+		rest := blendbbone.Segments(arm.Armature, b, nil)
+		for k, s := range blendbbone.Segments(arm.Armature, b, bpose) {
+			inv, _ := b.Rest.Mul(rest[k]).Inverse()
+			segs[i] = append(segs[i], fromArm.Mul(pose(b)).Mul(s).Mul(inv).Mul(toArm))
+		}
 	}
-	return out
+	return func(i int, p v3) v3 {
+		if segs[i] == nil {
+			return v3(out[i].Point(p))
+		}
+		j, wj, k, wk := blendbbone.Weights(bones[i], toArm.Point(p), 1)
+		return v3(segs[i][j].Point(p)).scale(wj).add(v3(segs[i][k].Point(p)).scale(wk))
+	}
 }
 
 // uvGrid buckets the surface's triangles by the cells of their UV bounds, for finding the triangles a UV lies in.
