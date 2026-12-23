@@ -1,4 +1,4 @@
-package meshfo
+package meshcr
 
 import (
 	"flag"
@@ -10,9 +10,12 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
-var MeshforgeCommand = &clikit.Command{
-	Name:    "meshforge",
-	Summary: "Generate procedural RPG blacksmith crafting station GLBs (grindstone, quench, weaponrack, tanning, alchemy)",
+// mfrgDefaultStyle is the craftstation default; the library's own default, grindstone, stays reachable as -style grindstone, while kiln gen mesh grindstone builds full sharpening wheels.
+const mfrgDefaultStyle = "quench"
+
+var MeshcraftstationCommand = &clikit.Command{
+	Name:    "meshcraftstation",
+	Summary: "Generate procedural RPG blacksmith crafting station GLBs (quench, grindstone, weaponrack, tanning, alchemy)",
 	Define:  mfrgDefine,
 }
 
@@ -36,7 +39,7 @@ func mfrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "station `style`: grindstone, quench, weaponrack, tanning, or alchemy")
+	fs.StringVar(&style, "style", mfrgDefaultStyle, "station `style`: quench, grindstone, weaponrack, tanning, or alchemy (kiln gen mesh grindstone builds full sharpening wheels)")
 	fs.Float64Var(&scale, "scale", defaults.Scale, "overall size `scale` multiplier (0.5..2.0)")
 	fs.BoolVar(&stocked, "stocked", defaults.Stocked, "populate station with props (blades, glowing flasks, resting tongs/ingots, tools)")
 	fs.StringVar(&woodColor, "wood-color", "", "timber base `color` in #RRGGBB hex (empty uses style default)")
@@ -47,11 +50,11 @@ func mfrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	return func(args []string) error {
 		if len(args) != 0 {
-			return clikit.Usagef("gen mesh forge takes no positional arguments, got %d", len(args))
+			return clikit.Usagef("gen mesh craftstation takes no positional arguments, got %d", len(args))
 		}
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
-			return clikit.Usagef("gen mesh forge needs -o <output.glb>")
+			return clikit.Usagef("gen mesh craftstation needs -o <output.glb>")
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
@@ -81,7 +84,7 @@ func mfrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		doc := mfrgResult{
-			Result:          clikit.Result{Version: clikit.JSONVersion, Command: "meshforge"},
+			Result:          clikit.Result{Version: clikit.JSONVersion, Command: "meshcraftstation"},
 			MeshForgeReport: rep,
 		}
 		if !asJSON {
