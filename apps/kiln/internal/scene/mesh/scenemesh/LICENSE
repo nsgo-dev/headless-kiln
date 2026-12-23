@@ -1,0 +1,13 @@
+This package is licensed under the Apache License, Version 2.0, the license of this repository (see LICENSE at its root).
+
+mikktspace.go is a Go port of the MikkTSpace tangent space generator, mikktspace.c by Morten S. Mikkelsen (https://github.com/mmikk/MikkTSpace), followed step by step for triangle meshes at the default 180 degree angular threshold, in float32 as the original computes. The code was modified: ported to Go, restricted to triangles (Kiln meshes have no quads), the angular threshold fixed at 180 degrees, sorting and searches replaced by equivalent sorted and hashed lookups, and the per-corner result folded onto the mesh's vertices. MikkTSpace is distributed under the following license, the zlib license.
+
+Copyright (C) 2011 by Morten S. Mikkelsen
+
+This software is provided 'as-is', without any express or implied warranty. In no event will the authors be held liable for any damages arising from the use of this software.
+
+Permission is granted to anyone to use this software for any purpose, including commercial applications, and to alter it and redistribute it freely, subject to the following restrictions:
+
+1. The origin of this software must not be misrepresented; you must not claim that you wrote the original software. If you use this software in a product, an acknowledgment in the product documentation would be appreciated but is not required.
+2. Altered source versions must be plainly marked as such, and must not be misrepresented as being the original software.
+3. This notice may not be removed or altered from any source distribution.
