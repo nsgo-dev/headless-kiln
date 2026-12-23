@@ -128,6 +128,7 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 	bi.pose(frame, opts.Pose == PoseCurrent)
 	bi.clips()
 	bi.simClip()
+	bi.ptrClips = bi.pointerClips()
 	rep.ActiveClips = bi.activeClips()
 	b, anims, err := bd.build(bi.ix)
 	if err == nil {
@@ -172,10 +173,15 @@ func ConvertBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) ([]byt
 	if glb, err = addMaterialExtensions(glb, bi.exts); err != nil {
 		return nil, rep, fmt.Errorf("scene: add the .blend materials' extensions: %w", err)
 	}
+	if glb, err = addPointerClips(glb, bi.ptrClips); err != nil {
+		return nil, rep, fmt.Errorf("scene: add the .blend light and camera animation: %w", err)
+	}
 	return glb, rep, nil
 }
 
 type blendImport struct {
+	// ptrClips are the light and camera data clips ConvertBlend writes as KHR_animation_pointer channels.
+	ptrClips []pointerClip
 	sc *blend.Scene
 	// at is the scene as the modifiers see it: at frame 0 in rest pose, as Blender's glTF exporter evaluates time-dependent modifiers such as Wave, or at the file's frame with -pose current.
 	at   *blend.Scene
