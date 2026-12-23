@@ -254,7 +254,7 @@ func TestMeshDroneQuadDimensionsAndPlainOutput(t *testing.T) {
 		"-depth", "1.5",
 		"-height", "0.7",
 		"-rotor-angle", "22.5",
-		"-glow=false",
+		"-lit=false",
 		"-o", outPath,
 	}, nil, &stdout, &stderr)
 	if code != ExitOK {
