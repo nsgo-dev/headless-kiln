@@ -29,10 +29,14 @@ const (
 	lineartCustomCamera    = 1 << 17
 	lineartBackFaceCulling = 1 << 19
 
-	lineartMaterialMask = 1 << 0
+	lineartMaterialMask        = 1 << 0
+	lineartMaterialMaskMatch   = 1 << 1
+	lineartIntersectionMatch   = 1 << 2
+	collectionIntersectionMask = 1 << 0
+	materialMaskEnabled        = 1 << 0
 )
 
-// lineart is the Line Art modifier: on its target layer it adds the feature lines of the meshes of its source collection, object or the scene as its camera (the scene's, or its own) sees them: contours, where a face turns away from the camera next to one facing it, an edge with one face among them; creases, edges between faces bent further than the crease threshold from flat, only between faces shaded flat unless Crease On Smooth Surfaces is on, and the edges marked sharp; borders between materials; edges marked for Freestyle; loose edges; and the lines where their faces cross those of any mesh of the scene. A line reaching into the camera's frame widened by the overscan is kept whole, cut where the faces of any mesh of the scene in front of it from the camera start or stop hiding it, and the pieces hidden by as many faces as the occlusion levels allow, none by default, are kept. Pieces that meet end to end at the same level are chained into strokes, drawn half as wide as the modifier's radius, with its opacity and material, and pulled towards the camera by the stroke depth offset. The meshes are taken as their data has them, before their own modifiers, which is noted; how Blender picks the way a chain goes on where several lines meet differs, so the strokes may split differently, and the chaining and smoothing settings, masks, shadows, light contours and vertex groups are left out.
+// lineart is the Line Art modifier: on its target layer it adds the feature lines of the meshes of its source collection, object or the scene as its camera (the scene's, or its own) sees them: contours, where a face turns away from the camera next to one facing it, an edge with one face among them; creases, edges between faces bent further than the crease threshold from flat, only between faces shaded flat unless Crease On Smooth Surfaces is on, and the edges marked sharp; borders between materials; edges marked for Freestyle; loose edges; light contours, where a face turns away from the light contour object next to one facing it, and loose edges and edges with one face, a sun lighting along its direction and any other object from where it is, less the parts in the shadow of any face; and the lines where their faces cross those of any mesh of the scene, drawn when the mesh of the two Blender loads first is a source and kept by the intersection mask when the masks of the two meshes' collections together share a bit with it, or equal it for an exact match. The material mask likewise keeps a line by the masks of the materials of the faces in front of it, not those it lies on. A line reaching into the camera's frame widened by the overscan is kept whole, cut where the faces of any mesh of the scene in front of it from the camera start or stop hiding it, and the pieces hidden by as many faces as the occlusion levels allow, none by default, are kept. Pieces that meet end to end at the same level are chained into strokes, drawn half as wide as the modifier's radius, with its opacity and material, and pulled towards the camera by the stroke depth offset. The meshes are taken as their data has them, before their own modifiers, and every face hides a line once, whatever its material's occlusion effectiveness, both of which are noted; how Blender picks the way a chain goes on where several lines meet differs, so the strokes may split differently, and the chaining and smoothing settings, shadows and vertex groups are left out.
 func lineart(e *Eval, md blend.Modifier) error {
 	v := md.Value
 	l := &e.Object.GreasePencil.Layers[e.Layer]
@@ -41,12 +45,10 @@ func lineart(e *Eval, md blend.Modifier) error {
 	}
 	edges := int(v.Int("edge_types"))
 	flags := int(v.Int("calculation_flags"))
-	if edges&(lineartLightContour|lineartShadow) != 0 {
-		e.Note("the Line Art modifier %s draws no light contours or shadows", md.Name)
+	if edges&lineartShadow != 0 {
+		e.Note("the Line Art modifier %s draws no shadows", md.Name)
 	}
-	if v.Int("mask_switches")&lineartMaterialMask != 0 || v.Int("intersection_mask") != 0 {
-		e.Note("the Line Art modifier %s draws every line: its material and intersection masks are left out", md.Name)
-	}
+	switches := v.Int("mask_switches")
 	camObj := md.Scene.Camera
 	if flags&lineartCustomCamera != 0 {
 		camObj = md.Objects["source_camera"]
@@ -78,7 +80,15 @@ func lineart(e *Eval, md blend.Modifier) error {
 		sources = md.Scene.Objects
 	}
 	// Every mesh of the scene hides lines and crosses the source meshes; only the sources draw their own.
-	geo := &lineartGeometry{cam: cam}
+	noted := map[*blend.Material]bool{}
+	geo := &lineartGeometry{cam: cam, intersectionMask: lineartMask{bits: uint8(v.Int("intersection_mask")), match: switches&lineartIntersectionMatch != 0}}
+	if switches&lineartMaterialMask != 0 {
+		geo.materialMask = &lineartMask{bits: uint8(v.Int("material_mask_bits")), match: switches&lineartMaterialMaskMatch != 0}
+	}
+	if lo := md.Objects["light_contour_object"]; lo != nil && edges&lineartLightContour != 0 {
+		geo.light = &lineartLight{pos: lo.World.Point([3]float64{}), sun: lo.Light != nil && lo.Light.Type == "sun", dir: vnorm(lo.World.Vector([3]float64{0, 0, 1}))}
+	}
+	loads := lineartLoads(md.Scene)
 	for _, o := range md.Scene.Objects {
 		if o.Mesh == nil || o == e.Object {
 			continue
@@ -89,11 +99,18 @@ func lineart(e *Eval, md blend.Modifier) error {
 				break
 			}
 		}
-		geo.add(o, slices.Contains(sources, o), edges, flags, v.Float("crease_threshold"))
+		for _, mat := range o.Materials {
+			if la := matLineart(mat); la.Valid() && la.Int("mat_occlusion") != 1 && !noted[mat] {
+				noted[mat] = true
+				e.Note("the Line Art modifier %s lets every face hide lines once: material %s's occlusion effectiveness is left out", md.Name, mat.Name)
+			}
+		}
+		geo.add(o, slices.Contains(sources, o), loads[o.Value.Block()], edges, flags, v.Float("crease_threshold"))
 	}
 	if edges&lineartIntersection != 0 {
 		geo.intersections()
 	}
+	geo.shadows()
 	lo, hi := int(v.Int("level_start")), int(v.Int("level_start"))
 	if v.Int("use_multiple_levels") != 0 {
 		hi = max(int(v.Int("level_end")), lo)
@@ -241,6 +258,10 @@ type lineartTri struct {
 	behind bool
 	// source is whether the triangle's mesh draws lines, rather than only hiding them and crossing the source meshes.
 	source bool
+	// rank is where Blender loads its mesh, which the lines where it crosses another mesh belong to when it loads first.
+	rank int
+	// mask is the intersection mask of its mesh's collection, and matMask its material's mask, which the lines behind it take on, no bits when the material sets none.
+	mask, matMask uint8
 }
 
 // lineartLine is a feature line of the source meshes, and the triangles it lies on, which do not hide it.
@@ -250,16 +271,83 @@ type lineartLine struct {
 }
 
 type lineartGeometry struct {
-	cam   *lineartCamera
-	tris  []lineartTri
-	lines []lineartLine
+	cam *lineartCamera
+	// light is the light contour object, nil for none, and lightLines the light contours, which the parts of in shadow are cut from before they join lines.
+	light      *lineartLight
+	lightLines []lineartLine
+	// intersectionMask is the modifier's intersection mask, and materialMask its material mask, nil when off.
+	intersectionMask lineartMask
+	materialMask     *lineartMask
+	tris             []lineartTri
+	lines            []lineartLine
 	// verts are the vertices of each triangle, numbered across the meshes, so a mesh's neighbouring faces do not count as crossing.
 	verts  [][3]int
 	meshes int
 }
 
-// add adds the triangles of object o's mesh and, when it is a source, its feature lines.
-func (g *lineartGeometry) add(o *blend.Object, source bool, edges, flags int, crease float64) {
+// lineartMask is a Line Art modifier's material or intersection mask: it keeps a line whose bits share one with its own, every line when it has none, or with match only a line whose bits are its own.
+type lineartMask struct {
+	bits  uint8
+	match bool
+}
+
+func (m lineartMask) keeps(bits uint8) bool {
+	if m.match {
+		return bits == m.bits
+	}
+	return m.bits == 0 || bits&m.bits != 0
+}
+
+// lineartLight is a light contour object: a sun lights along dir, any other object from pos.
+type lineartLight struct {
+	sun      bool
+	pos, dir [3]float64
+}
+
+// matLineart returns material mat's Line Art settings, invalid for no material or a file from before Line Art.
+func matLineart(mat *blend.Material) blend.Value {
+	if mat == nil {
+		return blend.Value{}
+	}
+	return mat.Value.Sub("lineart")
+}
+
+// lineartLoad is where Blender loads an object for Line Art and the intersection mask of its collection.
+type lineartLoad struct {
+	rank int
+	mask uint8
+}
+
+// lineartLoads returns how Blender loads each object of the scene, by its data-block: in the order the scene's collection lists them, each collection's children before its own objects, with the mask of the collection it is first found in, where a collection with no mask of its own passes on its parent's.
+func lineartLoads(sc *blend.Scene) map[*blend.Block]lineartLoad {
+	out := map[*blend.Block]lineartLoad{}
+	seen := map[*blend.Block]bool{}
+	var walk func(col blend.Value, mask uint8)
+	walk = func(col blend.Value, mask uint8) {
+		if !col.Valid() || seen[col.Block()] {
+			return
+		}
+		seen[col.Block()] = true
+		if col.Int("lineart_flags")&collectionIntersectionMask != 0 {
+			mask = uint8(col.Int("lineart_intersection_mask"))
+		}
+		for _, cc := range col.List("children") {
+			walk(cc.Get("collection"), mask)
+		}
+		for _, co := range col.List("gobject") {
+			if b := co.Deref("ob"); b != nil {
+				if _, ok := out[b]; !ok {
+					out[b] = lineartLoad{rank: len(out), mask: mask}
+				}
+			}
+		}
+	}
+	walk(sc.Value.Get("master_collection"), 0)
+	return out
+}
+
+// add adds the triangles of object o's mesh, loaded as load says, and, when it is a source, its feature lines.
+func (g *lineartGeometry) add(o *blend.Object, source bool, load lineartLoad, edges, flags int, crease float64) {
 	m := o.Mesh
 	pos := make([][3]float64, len(m.Positions))
 	for i, p := range m.Positions {
@@ -271,9 +359,24 @@ func (g *lineartGeometry) add(o *blend.Object, source bool, edges, flags int, cr
 	}
 	id := g.meshes << 32
 	g.meshes++
+	material := func(f int) *blend.Material {
+		slot := 0
+		if f < len(m.MaterialIndex) {
+			slot = int(m.MaterialIndex[f])
+		}
+		if slot < len(o.Materials) {
+			return o.Materials[slot]
+		}
+		return nil
+	}
 	normals := make([][3]float64, nf)
 	faceTris := make([][]int, nf)
 	for f := range nf {
+		matMask := uint8(0)
+		if la := matLineart(material(f)); la.Int("flags")&materialMaskEnabled != 0 {
+			// Files keep the material's mask bits under the field's old name.
+			matMask = uint8(la.Int("transparency_mask"))
+		}
 		corners := m.CornerVerts[m.FaceOffsets[f]:m.FaceOffsets[f+1]]
 		var n [3]float64
 		for i := range corners {
@@ -284,7 +387,7 @@ func (g *lineartGeometry) add(o *blend.Object, source bool, edges, flags int, cr
 		}
 		normals[f] = n
 		for i := 1; i+1 < len(corners); i++ {
-			t := lineartTri{p: [3][3]float64{pos[corners[0]], pos[corners[i]], pos[corners[i+1]]}, n: n, source: source}
+			t := lineartTri{p: [3][3]float64{pos[corners[0]], pos[corners[i]], pos[corners[i+1]]}, n: n, source: source, mask: load.mask, matMask: matMask, rank: load.rank}
 			g.project(&t)
 			faceTris[f] = append(faceTris[f], len(g.tris))
 			g.tris = append(g.tris, t)
@@ -312,37 +415,30 @@ func (g *lineartGeometry) add(o *blend.Object, source bool, edges, flags int, cr
 			marks = at.Values
 		}
 	}
-	material := func(f int) *blend.Material {
-		slot := 0
-		if f < len(m.MaterialIndex) {
-			slot = int(m.MaterialIndex[f])
-		}
-		if slot < len(o.Materials) {
-			return o.Materials[slot]
-		}
-		return nil
-	}
 	facing := func(f int, p [3]float64) float64 {
 		if g.cam.ortho {
 			return -vdot(normals[f], g.cam.forward)
 		}
 		return vdot(normals[f], vsub(g.cam.pos, p))
 	}
+	lit := func(f int, p [3]float64) bool {
+		if g.light.sun {
+			return vdot(normals[f], g.light.dir) > 0
+		}
+		return vdot(normals[f], vsub(g.light.pos, p)) > 0
+	}
 	cosCrease := math.Cos(math.Pi - crease)
 	for i, ed := range m.Edges {
 		a, b := pos[ed[0]], pos[ed[1]]
 		fs := around[key{min(ed[0], ed[1]), max(ed[0], ed[1])}]
-		on := false
-		switch {
-		case len(fs) == 0:
-			on = edges&lineartLoose != 0
-		case len(fs) == 1:
-			on = edges&lineartContour != 0
-		default:
+		on := len(fs) == 0 && edges&lineartLoose != 0
+		if edges&lineartContour != 0 && (len(fs) == 1 || len(fs) > 1 && (facing(fs[0], a) > 0) != (facing(fs[1], a) > 0)) {
+			on = true
+		}
+		// A loose edge, or one with a single face, is a light contour too.
+		light := g.light != nil && (len(fs) < 2 || lit(fs[0], a) != lit(fs[1], a))
+		if len(fs) > 1 {
 			f0, f1 := fs[0], fs[1]
-			if edges&lineartContour != 0 && (facing(f0, a) > 0) != (facing(f1, a) > 0) {
-				on = true
-			}
 			if edges&lineartCrease != 0 {
 				n0, n1 := vnorm(normals[f0]), vnorm(normals[f1])
 				smooth := !flat(f0) && !flat(f1)
@@ -357,14 +453,20 @@ func (g *lineartGeometry) add(o *blend.Object, source bool, edges, flags int, cr
 		if edges&lineartEdgeMark != 0 && i < len(marks) && marks[i] != 0 {
 			on = true
 		}
-		if !on {
+		if !on && !light {
 			continue
 		}
 		var own []int
 		for _, f := range fs {
 			own = append(own, faceTris[f]...)
 		}
-		g.lines = append(g.lines, lineartLine{a: a, b: b, own: own})
+		if on {
+			g.lines = append(g.lines, lineartLine{a: a, b: b, own: own})
+		}
+		// Blender draws a light contour that is another line too twice.
+		if light {
+			g.lightLines = append(g.lightLines, lineartLine{a: a, b: b, own: own})
+		}
 	}
 }
 
@@ -383,7 +485,7 @@ func (g *lineartGeometry) project(t *lineartTri) {
 	}
 }
 
-// intersections adds the lines where triangles that share no vertex cross, one of them from a source mesh.
+// intersections adds the lines where triangles that share no vertex cross, the first loaded of them from a source mesh, that the intersection mask keeps.
 func (g *lineartGeometry) intersections() {
 	n := len(g.tris)
 	type box struct{ lo, hi [3]float64 }
@@ -417,7 +519,15 @@ func (g *lineartGeometry) intersections() {
 			if boxes[j].lo[1] > boxes[i].hi[1] || boxes[i].lo[1] > boxes[j].hi[1] || boxes[j].lo[2] > boxes[i].hi[2] || boxes[i].lo[2] > boxes[j].hi[2] {
 				continue
 			}
-			if !g.tris[i].source && !g.tris[j].source || g.shareVertex(i, j) {
+			// A line where two meshes cross belongs to the one Blender loads first, and is drawn when that one is a source.
+			owner := i
+			if g.tris[j].rank < g.tris[i].rank {
+				owner = j
+			}
+			if !g.tris[owner].source || g.shareVertex(i, j) {
+				continue
+			}
+			if !g.intersectionMask.keeps(g.tris[i].mask | g.tris[j].mask) {
 				continue
 			}
 			if a, b, ok := triCross(g.tris[i], g.tris[j]); ok {
@@ -498,7 +608,7 @@ func planeInterval(s, t lineartTri) ([2][3]float64, bool) {
 	return out, k == 2
 }
 
-// visible returns the pieces of the feature lines in the camera's frame hidden by from lo to hi faces.
+// visible returns the pieces of the feature lines in the camera's frame hidden by from lo to hi faces and, with a material mask, that it keeps by the bits of the materials of the faces in front of them.
 func (g *lineartGeometry) visible(lo, hi int) [][2][3]float64 {
 	grid := newTriGrid(g.tris)
 	var out [][2][3]float64
@@ -508,18 +618,21 @@ func (g *lineartGeometry) visible(lo, hi int) [][2][3]float64 {
 			continue
 		}
 		a, b := ln.a, ln.b
-		// Events where a triangle starts (+1) or stops (-1) hiding the line, along it.
+		// Events where a triangle starts (d +1) or stops (-1) hiding the line along it, with the triangle's material mask bits.
 		type event struct {
-			u float64
-			d int
+			u    float64
+			d    int
+			bits uint8
+			stop bool
 		}
 		var evs []event
 		for _, ti := range grid.near(g.cam, a, b) {
+			tr := &g.tris[ti]
 			if slices.Contains(ln.own, ti) {
 				continue
 			}
-			if s, t, ok := g.hides(&g.tris[ti], a, b); ok {
-				evs = append(evs, event{s, 1}, event{t, -1})
+			if s, t, ok := g.cam.hides(tr, a, b); ok {
+				evs = append(evs, event{s, 1, tr.matMask, false}, event{t, -1, tr.matMask, true})
 			}
 		}
 		slices.SortFunc(evs, func(x, y event) int {
@@ -529,12 +642,33 @@ func (g *lineartGeometry) visible(lo, hi int) [][2][3]float64 {
 				}
 				return 1
 			}
-			return y.d - x.d
+			// Starts before stops, so faces meeting at an edge leave no gap.
+			if x.stop != y.stop {
+				if y.stop {
+					return -1
+				}
+				return 1
+			}
+			return 0
 		})
 		level, from := 0, 0.0
+		// front counts the faces in front of the line with each material mask bit.
+		var front [8]int
+		keeps := func() bool {
+			if g.materialMask == nil {
+				return true
+			}
+			var bits uint8
+			for k, n := range front {
+				if n > 0 {
+					bits |= 1 << k
+				}
+			}
+			return g.materialMask.keeps(bits)
+		}
 		joined := false
 		emit := func(to float64) {
-			if to-from > 1e-9 && level >= lo && level <= hi {
+			if to-from > 1e-9 && level >= lo && level <= hi && keeps() {
 				p := vadd(a, vscale(vsub(b, a), from))
 				q := vadd(a, vscale(vsub(b, a), to))
 				// Join onto the last piece of this line when this one goes on from it.
@@ -554,14 +688,93 @@ func (g *lineartGeometry) visible(lo, hi int) [][2][3]float64 {
 				emit(ev.u)
 			}
 			level += ev.d
+			for k := range front {
+				if ev.bits&(1<<k) != 0 {
+					if ev.stop {
+						front[k]--
+					} else {
+						front[k]++
+					}
+				}
+			}
 		}
 		emit(1)
 	}
 	return out
 }
 
-// hides returns the part [s, t] of segment a-b that triangle tr hides from the camera, ok false when it hides none: where the segment is inside the pyramid from the camera through the triangle and beyond its plane.
-func (g *lineartGeometry) hides(tr *lineartTri, a, b [3]float64) (s, t float64, ok bool) {
+// shadows cuts from the light contours the parts in shadow, where a face hides them from the light, and adds the rest to the lines.
+func (g *lineartGeometry) shadows() {
+	if g.light == nil {
+		return
+	}
+	src := &lineartCamera{pos: g.light.pos, forward: vscale(g.light.dir, -1), ortho: g.light.sun}
+	type box struct{ lo, hi [3]float64 }
+	bound := func(ps ...[3]float64) box {
+		b := box{lo: ps[0], hi: ps[0]}
+		for _, p := range ps[1:] {
+			for k := range 3 {
+				b.lo[k] = min(b.lo[k], p[k])
+				b.hi[k] = max(b.hi[k], p[k])
+			}
+		}
+		return b
+	}
+	boxes := make([]box, len(g.tris))
+	all := box{lo: [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}, hi: [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}}
+	for i, t := range g.tris {
+		boxes[i] = bound(t.p[:]...)
+		all = bound(all.lo, all.hi, boxes[i].lo, boxes[i].hi)
+	}
+	reach := vlen(vsub(all.hi, all.lo))
+	for _, ln := range g.lightLines {
+		// The faces that can shade the line lie in the bounds of the line and the light, or of the line and its reach towards a sun.
+		var span box
+		if src.ortho {
+			span = bound(ln.a, ln.b, vadd(ln.a, vscale(g.light.dir, reach)), vadd(ln.b, vscale(g.light.dir, reach)))
+		} else {
+			span = bound(ln.a, ln.b, g.light.pos)
+		}
+		type cut struct{ s, t float64 }
+		var cuts []cut
+		for i := range g.tris {
+			tr, bx := &g.tris[i], boxes[i]
+			if slices.Contains(ln.own, i) || bx.lo[0] > span.hi[0] || bx.hi[0] < span.lo[0] || bx.lo[1] > span.hi[1] || bx.hi[1] < span.lo[1] || bx.lo[2] > span.hi[2] || bx.hi[2] < span.lo[2] {
+				continue
+			}
+			if s, t, ok := src.hides(tr, ln.a, ln.b); ok {
+				cuts = append(cuts, cut{s, t})
+			}
+		}
+		slices.SortFunc(cuts, func(x, y cut) int {
+			if x.s < y.s {
+				return -1
+			}
+			if x.s > y.s {
+				return 1
+			}
+			return 0
+		})
+		from := 0.0
+		lit := func(to float64) {
+			if to-from > 1e-9 {
+				p := vadd(ln.a, vscale(vsub(ln.b, ln.a), from))
+				q := vadd(ln.a, vscale(vsub(ln.b, ln.a), to))
+				g.lines = append(g.lines, lineartLine{a: p, b: q, own: ln.own})
+			}
+		}
+		for _, c := range cuts {
+			if c.s > from {
+				lit(c.s)
+			}
+			from = max(from, c.t)
+		}
+		lit(1)
+	}
+}
+
+// hides returns the part [s, t] of segment a-b that triangle tr hides from camera c, ok false when it hides none: where the segment is inside the pyramid from the camera through the triangle and beyond its plane.
+func (c *lineartCamera) hides(tr *lineartTri, a, b [3]float64) (s, t float64, ok bool) {
 	s, t = 0, 1
 	// cut keeps the part of [s, t] where fa + u (fb - fa) > eps; a negative eps widens the triangle a little, so neighbouring faces leave no gap between them.
 	cut := func(fa, fb, eps float64) bool {
@@ -578,10 +791,10 @@ func (g *lineartGeometry) hides(tr *lineartTri, a, b [3]float64) (s, t float64, 
 	for i := range 3 {
 		p, q, r := tr.p[i], tr.p[(i+1)%3], tr.p[(i+2)%3]
 		var n [3]float64
-		if g.cam.ortho {
-			n = vcross(vsub(q, p), g.cam.forward)
+		if c.ortho {
+			n = vcross(vsub(q, p), c.forward)
 		} else {
-			n = vcross(vsub(q, p), vsub(g.cam.pos, p))
+			n = vcross(vsub(q, p), vsub(c.pos, p))
 		}
 		if vdot(n, vsub(r, p)) < 0 {
 			n = vscale(n, -1)
@@ -597,10 +810,10 @@ func (g *lineartGeometry) hides(tr *lineartTri, a, b [3]float64) (s, t float64, 
 	}
 	n := vnorm(tr.n)
 	var side float64
-	if g.cam.ortho {
-		side = -vdot(n, g.cam.forward)
+	if c.ortho {
+		side = -vdot(n, c.forward)
 	} else {
-		side = vdot(n, vsub(g.cam.pos, tr.p[0]))
+		side = vdot(n, vsub(c.pos, tr.p[0]))
 	}
 	if side == 0 {
 		return 0, 0, false

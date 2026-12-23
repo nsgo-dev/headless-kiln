@@ -1,4 +1,4 @@
-# Builds testdata/lineart_<suffix>.blend, a scene of a few meshes (a cube, a low UV sphere behind it, a cylinder through the cube, a two-material box, a ground plane with marked edges and a loose wire) seen by a perspective camera, and one Grease Pencil object per Line Art setting, and lineart_<suffix>.json, the strokes Blender's Line Art makes for each object at frame 1, so blendgpmod's Line Art can be held to Blender's.
+# Builds testdata/lineart_<suffix>.blend, a scene of a few meshes (a cube, a low UV sphere behind it, a cylinder through the cube, a two-material box, a ground plane with marked edges and a loose wire, the cylinder in a collection with an intersection mask and the box's top faces with a material mask bit) seen by a perspective camera, a point lamp and a sun, and one Grease Pencil object per Line Art setting, and lineart_<suffix>.json, the strokes Blender's Line Art makes for each object at frame 1, so blendgpmod's Line Art can be held to Blender's.
 #
 #   timeout 300 Blender -b --factory-startup --python make_lineart_fixture.py -- <testdata dir> <suffix>
 import bpy
@@ -50,10 +50,20 @@ def material(name, color):
 
 add(bpy.ops.mesh.primitive_cube_add, "Cube", size=2, location=(0, 0, 1))
 add(bpy.ops.mesh.primitive_uv_sphere_add, "Sphere", segments=16, ring_count=8, radius=1, location=(-1.2, 1.8, 1))
-add(bpy.ops.mesh.primitive_cylinder_add, "Cylinder", vertices=12, radius=0.5, depth=3, location=(0.8, 0, 1), rotation=(0, math.radians(90), 0))
+cyl = add(bpy.ops.mesh.primitive_cylinder_add, "Cylinder", vertices=12, radius=0.5, depth=3, location=(0.8, 0, 1), rotation=(0, math.radians(90), 0))
+# The cylinder's own collection gives the lines where it crosses other meshes an intersection mask bit.
+masked = bpy.data.collections.new("Masked")
+src.children.link(masked)
+src.objects.unlink(cyl)
+masked.objects.link(cyl)
+masked.lineart_use_intersection_mask = True
+masked.lineart_intersection_mask[0] = True
 box = add(bpy.ops.mesh.primitive_cube_add, "Box", size=1, location=(2.2, 2.0, 0.5), rotation=(0, 0, math.radians(20)))
 box.data.materials.append(material("Red", (0.8, 0.1, 0.1, 1)))
 box.data.materials.append(material("Blue", (0.1, 0.1, 0.8, 1)))
+# Red sets a material mask bit, which the lines on its faces and behind them take on.
+box.data.materials["Red"].lineart.use_material_mask = True
+box.data.materials["Red"].lineart.use_material_mask_bits[0] = True
 for i, p in enumerate(box.data.polygons):
     p.material_index = 1 if p.normal.z > 0.5 or p.normal.x > 0.5 else 0
 ground = add(bpy.ops.mesh.primitive_grid_add, "Ground", x_subdivisions=4, y_subdivisions=4, size=7, location=(0, 0, 0))
@@ -73,6 +83,13 @@ wire = bpy.data.meshes.new("Wire")
 wire.from_pydata([(-2.5, -1.5, 0.3), (-2.0, -2.0, 1.6), (-1.2, -2.6, 0.8)], [(0, 1), (1, 2)], [])
 wo = bpy.data.objects.new("Wire", wire)
 src.objects.link(wo)
+
+lamp = bpy.data.objects.new("Lamp", bpy.data.lights.new("Lamp", "POINT"))
+lamp.location = (1.7, -3.1, 3.9)
+scene.collection.objects.link(lamp)
+sun = bpy.data.objects.new("Sun", bpy.data.lights.new("Sun", "SUN"))
+sun.rotation_euler = (math.radians(40), 0, math.radians(30))
+scene.collection.objects.link(sun)
 
 ink = bpy.data.materials.new("Ink")
 bpy.data.materials.create_gpencil_data(ink)
@@ -97,8 +114,12 @@ def lineart(name, **props):
     m.target_layer = "Lines"
     m.target_material = ink
     for k, v in props.items():
-        if k in ("source_object", "source_camera"):
+        if k in ("source_object", "source_camera", "light_contour_object"):
             v = bpy.data.objects[v]
+        if k in ("use_material_mask_bits", "use_intersection_mask"):
+            for i in range(8):
+                getattr(m, k)[i] = bool(v >> i & 1)
+            continue
         setattr(m, k, v)
     OBJECTS.append(ob)
 
@@ -118,6 +139,14 @@ lineart("Object", source_type="OBJECT", source_object="Cube")
 lineart("Scene", source_type="SCENE")
 lineart("OrthoCamera", use_custom_camera=True, source_camera="Ortho")
 lineart("Styled", radius=0.01, opacity=0.6, stroke_depth_offset=0.2)
+lineart("LightPoint", **{**ONLY, "use_light_contour": True, "light_contour_object": "Lamp"})
+lineart("LightSun", **{**ONLY, "use_light_contour": True, "light_contour_object": "Sun"})
+lineart("IntersectionMask", **{**ONLY, "use_intersection": True, "use_intersection_mask": 3})
+lineart("IntersectionNone", **{**ONLY, "use_intersection": True, "use_intersection_mask": 2})
+lineart("IntersectionMatch", **{**ONLY, "use_intersection": True, "use_intersection_mask": 0, "use_intersection_match": True})
+lineart("MaterialMask", use_material_mask=True, use_material_mask_bits=1)
+lineart("MaterialMaskNone", use_material_mask=True, use_material_mask_match=True, use_material_mask_bits=0)
+lineart("MaterialMaskBehind", use_material_mask=True, use_material_mask_bits=1, use_multiple_levels=True, level_start=1, level_end=1)
 
 golden = {"blender": bpy.app.version_string, "objects": {}}
 scene.frame_set(1)

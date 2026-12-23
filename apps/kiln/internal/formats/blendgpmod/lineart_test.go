@@ -131,6 +131,9 @@ func TestLineArtMatchesBlender(t *testing.T) {
 			if math.Abs(float64(gc-rc)) > 0.02*float64(rc) {
 				t.Errorf("the lines pass through %d cells, Blender's %d", gc, rc)
 			}
+			if len(want) == 0 {
+				return
+			}
 			for _, s := range d.Strokes {
 				for i := range s.Positions {
 					if math.Abs(float64(s.Radius[i])-want[0].Points[0][3]) > 1e-5 || math.Abs(float64(s.Opacity[i])-want[0].Points[0][4]) > 1e-5 || s.Material != want[0].Material {
