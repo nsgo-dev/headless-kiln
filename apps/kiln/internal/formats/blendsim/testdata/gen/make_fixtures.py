@@ -2,7 +2,7 @@
 #
 #   timeout 300 Blender -b --factory-startup --python make_fixtures.py -- <testdata dir> <suffix> [only=<scene>,...]
 #
-# <suffix> names the Blender the files come from (b52), and only= remakes just the scenes it names (cloth, clothdisk, soft, fluid, rigid, joints). Each scene is baked, saved on frame 12 (the fluid scene on frame 3) and written with <name>_<suffix>.json beside it: the evaluated mesh's vertices in object space at the frames FRAMES lists (the fluid scene's at frames 0 to 6), as Blender shows them, and whether its faces are shaded smooth. The fluid scene keeps only its liquid mesh caches, in fluid_<suffix>_<domain>/mesh. The rigid scene, a baked pile, writes instead each body's world matrix, row by row, at the frames FRAMES lists; the joints scene, bodies of every shape joined by constraints of every kind and not baked, writes no .json.
+# <suffix> names the Blender the files come from (b52), and only= remakes just the scenes it names (cloth, clothdisk, soft, fluid, rigid, joints, fields). Each scene is baked, saved on frame 12 (the fluid scene on frame 3) and written with <name>_<suffix>.json beside it: the evaluated mesh's vertices in object space at the frames FRAMES lists (the fluid scene's at frames 0 to 6), as Blender shows them, and whether its faces are shaded smooth. The fluid scene keeps only its liquid mesh caches, in fluid_<suffix>_<domain>/mesh. The rigid scene, a baked pile, writes instead each body's world matrix, row by row, at the frames FRAMES lists; the joints scene, bodies of every shape joined by constraints of every kind and not baked, writes no .json. The fields scene, force fields of every type beside a soft body, a rigid body world and an unbaked liquid domain with its flows and effectors, writes each field's settings and world matrix.
 import bpy
 import json
 import math
@@ -237,6 +237,81 @@ def scene_joints():
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, f"joints_{SUFFIX}.blend"))
 
 
-for name, fn in [("cloth", scene_cloth), ("clothdisk", scene_clothdisk), ("soft", scene_soft), ("fluid", scene_fluid), ("rigid", scene_rigid), ("joints", scene_joints)]:
+def scene_fields():
+    reset()
+    sc = bpy.context.scene
+    fields = []
+    # One field of every type kiln takes, and a magnetic one it leaves out, turned and placed apart, with the settings each type reads.
+    for kind, loc, rot, setup in [
+        ("WIND", (0, -3, 1), (math.radians(90), 0, 0), {"strength": 2, "flow": 0.5, "noise": 0.2, "seed": 7, "falloff_type": "SPHERE", "falloff_power": 1.5, "use_max_distance": True, "distance_max": 4}),
+        ("VORTEX", (3, 0, 0), (0, 0, 0), {"strength": -1.5, "falloff_type": "TUBE", "use_min_distance": True, "distance_min": 0.5}),
+        ("TURBULENCE", (0, 3, 0), (0, math.radians(30), 0), {"strength": 3, "size": 0.8, "seed": 3}),
+        ("DRAG", (0, 0, 0), (0, 0, 0), {"linear_drag": 0.4, "quadratic_drag": 0.1}),
+        ("HARMONIC", (-3, 0, 2), (0, 0, 0), {"strength": 5, "harmonic_damping": 0.3}),
+        ("FORCE", (0, 0, 4), (math.radians(180), 0, 0), {"strength": 1.25, "shape": "PLANE", "z_direction": "POSITIVE"}),
+        ("MAGNET", (5, 5, 0), (0, 0, 0), {"strength": 1}),
+    ]:
+        bpy.ops.object.effector_add(type=kind, location=loc, rotation=rot)
+        ob = bpy.context.object
+        ob.name = kind.title() + "Field"
+        for k, v in setup.items():
+            setattr(ob.field, k, v)
+        fields.append(ob)
+    # A soft body weighs wind at half, and a collision floor lies under it.
+    bpy.ops.mesh.primitive_ico_sphere_add(radius=0.5, location=(0, 0, 2))
+    jelly = bpy.context.object
+    jelly.name = "Jelly"
+    jelly.modifiers.new("Softbody", "SOFT_BODY")
+    jelly.soft_body.effector_weights.wind = 0.5
+    bpy.ops.mesh.primitive_plane_add(size=4)
+    floor = bpy.context.object
+    floor.name = "Floor"
+    floor.modifiers.new("Collision", "COLLISION")
+    floor.collision.friction_factor = 0.4
+    # A rigid body world weighs every field and gravity down.
+    bpy.ops.rigidbody.world_add()
+    sc.rigidbody_world.effector_weights.all = 0.8
+    sc.rigidbody_world.effector_weights.gravity = 0.5
+    bpy.ops.mesh.primitive_cube_add(size=0.5, location=(2, 2, 3))
+    rigid_body(bpy.context.object).name = "Crate"
+    # A liquid domain holds a Geometry flow and an Inflow, both with an initial velocity, an Outflow, a collision effector and a guide.
+    bpy.ops.mesh.primitive_cube_add(size=2, location=(-6, 0, 1))
+    tank = bpy.context.object
+    tank.name = "Tank"
+    md = tank.modifiers.new("Fluid", "FLUID")
+    md.fluid_type = "DOMAIN"
+    ds = md.domain_settings
+    ds.domain_type = "LIQUID"
+    ds.resolution_max = 16
+    ds.use_viscosity = True
+    ds.viscosity_base, ds.viscosity_exponent = 1.5, 3
+    ds.cache_frame_start, ds.cache_frame_end = 1, 24
+    for name, add, loc, setup in [
+        ("Water", "sphere", (-6.2, 0, 0.6), {"fluid_type": "FLOW", "flow_type": "LIQUID", "flow_behavior": "GEOMETRY", "use_initial_velocity": True, "velocity_coord": (1, 0, 0.5)}),
+        ("Tap", "sphere", (-5.4, 0.4, 1.6), {"fluid_type": "FLOW", "flow_type": "LIQUID", "flow_behavior": "INFLOW", "use_initial_velocity": True, "velocity_coord": (1, 0, 0.5)}),
+        ("Drain", "cube", (-5.4, -0.5, 0.3), {"fluid_type": "FLOW", "flow_type": "LIQUID", "flow_behavior": "OUTFLOW"}),
+        ("Rock", "cube", (-6.5, 0.5, 0.4), {"fluid_type": "EFFECTOR", "effector_type": "COLLISION"}),
+        ("Guide", "cube", (-6.5, -0.5, 1.5), {"fluid_type": "EFFECTOR", "effector_type": "GUIDE"}),
+    ]:
+        if add == "sphere":
+            bpy.ops.mesh.primitive_uv_sphere_add(radius=0.25, location=loc)
+        else:
+            bpy.ops.mesh.primitive_cube_add(size=0.4, location=loc)
+        ob = bpy.context.object
+        ob.name = name
+        fm = ob.modifiers.new("Fluid", "FLUID")
+        fm.fluid_type = setup.pop("fluid_type")
+        settings = fm.flow_settings if fm.fluid_type == "FLOW" else fm.effector_settings
+        for k, v in setup.items():
+            setattr(settings, k, v)
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, f"fields_{SUFFIX}.blend"))
+    # Each field's settings as Blender's Python reads them, and its world matrix row by row.
+    keys = ["type", "shape", "strength", "flow", "noise", "seed", "size", "linear_drag", "quadratic_drag", "harmonic_damping", "falloff_type", "falloff_power", "use_max_distance", "distance_max", "use_min_distance", "distance_min", "z_direction"]
+    out = {ob.name: {**{k: getattr(ob.field, k) for k in keys}, "matrix": [list(r) for r in ob.matrix_world]} for ob in fields}
+    with open(os.path.join(OUT, f"fields_{SUFFIX}.json"), "w") as fp:
+        json.dump(out, fp)
+
+
+for name, fn in [("cloth", scene_cloth), ("clothdisk", scene_clothdisk), ("soft", scene_soft), ("fluid", scene_fluid), ("rigid", scene_rigid), ("joints", scene_joints), ("fields", scene_fields)]:
     if not ONLY or name in ONLY:
         fn()
