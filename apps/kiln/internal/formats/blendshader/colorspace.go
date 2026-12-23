@@ -174,3 +174,19 @@ func colorSpaceOf(name string) colorSpace {
 	}
 	return colorSpace{srgb: true}
 }
+
+// ImageToLinear returns how the straight RGB of an image in the colour space of the name is taken to Linear Rec.709, as Blender reads it into a float buffer: data is set for Non-Color, read as it is and convert nil; known is false for a space read as sRGB in place of Blender's conversion.
+func ImageToLinear(name string) (convert func(rgb [3]float32) [3]float32, data, known bool) {
+	cs := colorSpaceOf(name)
+	switch {
+	case cs.data:
+		return nil, true, cs.known
+	case cs.convert != nil:
+		return cs.convert, false, cs.known
+	case cs.srgb:
+		return func(c [3]float32) [3]float32 {
+			return [3]float32{srgbToLinear(c[0]), srgbToLinear(c[1]), srgbToLinear(c[2])}
+		}, false, cs.known
+	}
+	return func(c [3]float32) [3]float32 { return c }, false, cs.known
+}
