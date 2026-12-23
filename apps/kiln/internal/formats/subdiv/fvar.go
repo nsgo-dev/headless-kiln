@@ -85,7 +85,7 @@ func (s *Surface) fvarLevels(in []float64, dim int, mode FVarMode) ([]*level, []
 	return levels, data
 }
 
-// sharpenValues makes infinitely sharp the face-varying values OpenSubdiv's options keep in place: those of a vertex whose values or boundary make it differ from the mesh, when the boundaries are linear, a junction of three or more values (or of two when one region has an infinitely sharp edge inside it or, keeping concave corners, a single face), a region of a single face but when smoothing everything, and a region with an infinitely sharp edge inside it.
+// sharpenValues makes infinitely sharp the face-varying values OpenSubdiv's options keep in place: those of a vertex whose values or boundary make it differ from the mesh, when the boundaries are linear, a junction of three or more values (or of two when one region has an infinitely sharp edge inside it or, keeping concave corners, a single face), a region of a single face but when smoothing everything, a region with an infinitely sharp edge inside it, and every value of a non-manifold vertex, one with more than two boundary edges or with an edge of no faces or of more than two.
 func (s *Surface) sharpenValues(l *level, values [][]int32, mode FVarMode) {
 	mesh := s.levels[0]
 	junctions := mode == FVarCornersJunctions || mode == FVarCornersJunctionsConcave
@@ -103,12 +103,17 @@ func (s *Surface) sharpenValues(l *level, values [][]int32, mode FVarMode) {
 			continue
 		}
 		faces := mesh.vertFaces(v)
-		boundary := false
+		boundary, nonManifold, open := false, false, 0
 		for _, e := range mesh.vertEdges(v) {
-			if len(mesh.edgeFaces(int(e))) != 2 {
+			switch n := len(mesh.edgeFaces(int(e))); {
+			case n == 1:
+				open++
 				boundary = true
+			case n != 2:
+				boundary, nonManifold = true, true
 			}
 		}
+		nonManifold = nonManifold || open > 2
 		seam := len(vals) > 1
 		for _, u := range vals {
 			for _, e := range l.vertEdges(int(u)) {
@@ -120,7 +125,7 @@ func (s *Surface) sharpenValues(l *level, values [][]int32, mode FVarMode) {
 		if !seam && !(boundary && (mode == FVarBoundaries || len(faces) == 1 && !s.opts.SharpCorners && mode != FVarSmooth)) {
 			continue
 		}
-		all := mode == FVarBoundaries || mesh.vs[v] >= Infinite || junctions && len(vals) > 2
+		all := mode == FVarBoundaries || mesh.vs[v] >= Infinite || junctions && len(vals) > 2 || nonManifold
 		if junctions && len(vals) == 2 {
 			for _, u := range vals {
 				all = all || innerSharp(u) || mode == FVarCornersJunctionsConcave && len(l.vertFaces(int(u))) == 1
