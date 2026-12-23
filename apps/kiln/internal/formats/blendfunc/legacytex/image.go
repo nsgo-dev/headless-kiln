@@ -6,6 +6,22 @@ type ImageBuffer struct {
 	Float         []float32
 	Bytes         []uint8
 	AlphaIgnore   bool // the image's alpha mode is None
+	// Tiles holds every tile of a tiled (UDIM) image by number, nil for one whose picture cannot be read; the buffer itself is its first tile's. Nil for an image of one picture.
+	Tiles map[int]*ImageBuffer
+}
+
+// tile returns the tile of a tiled image an Image texture samples at the mapped coordinates fx, fy and the coordinates within it, as Blender 5.2's Displace modifier was observed to pick it: the tile of the square the coordinates lie in, numbered 1001 + u + 10v, with them moved into it; the first tile, unmoved, when the image has no such tile; and tile 1001 itself, which may be missing, for the unit square. A nil buffer samples as zero.
+func (b *ImageBuffer) tile(fx, fy float32) (*ImageBuffer, float32, float32) {
+	u, v := int(floorf(fx)), int(floorf(fy))
+	if u == 0 && v == 0 {
+		return b.Tiles[1001], fx, fy
+	}
+	if u >= 0 && u < 10 && v >= 0 {
+		if t, ok := b.Tiles[1001+u+10*v]; ok {
+			return t, fx - float32(u), fy - float32(v)
+		}
+	}
+	return b, fx, fy
 }
 
 // pixel returns a pixel premultiplied, as Blender's ibuf_get_color does.
@@ -64,6 +80,9 @@ func (t *Texture) image(x, y, z float32, r *Result) {
 		fy = c[1] + float32(fy*(c[3]-c[1]))
 	}
 	ib := t.Image
+	if ib != nil && ib.Tiles != nil {
+		ib, fx, fy = ib.tile(fx, fy)
+	}
 	if ib == nil || ib.Width == 0 || ib.Height == 0 {
 		return
 	}

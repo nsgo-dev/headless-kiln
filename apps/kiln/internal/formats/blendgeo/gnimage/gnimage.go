@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"image"
 	"math"
+	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
@@ -76,7 +77,10 @@ func load(x *gn.Exec, key string, frame int) (*texture, error) {
 	}
 	switch img.Source {
 	case "tiled":
-		return nil, fmt.Errorf("the image %s is a tiled (UDIM) image, which kiln does not sample in geometry nodes", img.Name)
+		// The Image Texture node samples a tiled image's first tile alone, as one picture, as Blender 5.2 was observed to.
+		if img = img.TileImage(slices.Min(img.Tiles)); img == nil {
+			return nil, nil
+		}
 	case "sequence":
 		img = img.FrameImage(frame)
 	}

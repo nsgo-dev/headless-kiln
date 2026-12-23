@@ -1,4 +1,4 @@
-# Builds testdata/images/image_b52.blend, a grid whose Geometry Nodes modifier samples packed images, 8- and 16-bit and in every colour and alpha mode it tests and in the other formats kiln decodes (imagefiles.py), OpenEXR and Radiance HDR among them, an image whose file is missing, and an image sequence beside the .blend with Image Texture at every interpolation and extension, reads them with Image Info, and picks them with the Image input and the Image socket; and image_b52.json, the attributes Blender evaluates.
+# Builds testdata/images/image_b52.blend, a grid whose Geometry Nodes modifier samples packed images, 8- and 16-bit and in every colour and alpha mode it tests and in the other formats kiln decodes (imagefiles.py), OpenEXR and Radiance HDR among them, tiled (UDIM) images, an image whose file is missing, and an image sequence beside the .blend with Image Texture at every interpolation and extension, reads them with Image Info, and picks them with the Image input and the Image socket; and image_b52.json, the attributes Blender evaluates.
 #
 #   timeout 300 Blender -b --factory-startup --disable-autoexec --python make_image_fixtures.py -- <testdata dir>/images
 import os
@@ -90,6 +90,30 @@ for suffix, path in imagefiles.write_all(os.path.join(OUT, "tmp"), "float", W, H
     img.name = "Float" + suffix.title()
     formats[img.name] = img
 os.rmdir(os.path.join(OUT, "tmp"))
+# Tiled (UDIM) images, packed, one with tile 1001 and one without, each tile a solid colour of its own.
+def make_tiled(name, tiles):
+    for k, n in enumerate(tiles):
+        img = bpy.data.images.new("%s%d" % (name, n), 2, 2, alpha=True)
+        img.pixels = [0.2 + 0.3 * k, 0.7 - 0.2 * k, 0.1 * (n % 7), 0.9] * 4
+        img.filepath_raw = os.path.join(OUT, "%s.%d.png" % (name, n))
+        img.file_format = "PNG"
+        img.save()
+        bpy.data.images.remove(img)
+    img = bpy.data.images.load(os.path.join(OUT, "%s.%d.png" % (name, tiles[0])))
+    img.source = "TILED"
+    img.filepath = os.path.join(OUT, "%s.<UDIM>.png" % name)
+    img.reload()
+    assert sorted(t.number for t in img.tiles) == sorted(tiles)
+    img.pack()
+    for n in tiles:
+        os.remove(os.path.join(OUT, "%s.%d.png" % (name, n)))
+    img.name = name
+    return img
+
+
+tiles = make_tiled("Tiles", [1001, 1002, 1011])
+tiles_late = make_tiled("TilesLate", [1002, 1011])
+
 # An image whose file is not there, which Blender samples as zero.
 missing = make_image("Missing", "sRGB")
 missing.unpack(method="REMOVE")
@@ -161,9 +185,12 @@ texture("position", srgb, vector=False)
 texture("frame", srgb, frame=3)
 texture("none", None)
 texture("missing", missing)
+texture("tiles", tiles, "Closest")
+texture("tiles_clip", tiles, "Closest", "CLIP")
+texture("tiles_late", tiles_late, "Closest")
 for name, img in formats.items():
     texture(name.lower(), img, "Closest")
-for name, img, frame in (("info", image_input(srgb), 0), ("info_none", None, 0), ("info_seq", seq, 2), ("info_seq0", seq, 0), ("info_opaque", opaque, 0), ("info_rgb", rgb, 0), ("info_exr", formats["FloatExr"], 0), ("info_hdr", formats["FloatHdr"], 0)):
+for name, img, frame in (("info", image_input(srgb), 0), ("info_none", None, 0), ("info_seq", seq, 2), ("info_seq0", seq, 0), ("info_opaque", opaque, 0), ("info_rgb", rgb, 0), ("info_exr", formats["FloatExr"], 0), ("info_hdr", formats["FloatHdr"], 0), ("info_tiles", tiles_late, 0)):
     n = t.node("GeometryNodeImageInfo")
     n.inputs["Frame"].default_value = frame
     if isinstance(img, bpy.types.NodeSocket):

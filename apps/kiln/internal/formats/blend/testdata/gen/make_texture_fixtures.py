@@ -1,6 +1,6 @@
-# Builds testdata/deform/texture_<suffix>.blend, objects whose Displace, Wave and Warp modifiers sample legacy textures: every procedural type, image textures over packed 8-bit and 16-bit PNG files in each colour space and alpha mode and the other formats kiln decodes (imagefiles.py), OpenEXR and Radiance HDR among them, generated images, a missing file and no image, with the Image texture's sampling settings, through every texture coordinate mode (Local, Global, Object, a bone, UV by name and the active UV map) and every Displace direction in local and global space; and texture_<suffix>.json, where Blender moves every vertex of each mesh object, in the object's own space and vertex order.
+# Builds testdata/deform/texture/texture_<suffix>.blend, objects whose Displace, Wave and Warp modifiers sample legacy textures: every procedural type, image textures over packed 8-bit and 16-bit PNG files in each colour space and alpha mode and the other formats kiln decodes (imagefiles.py), OpenEXR and Radiance HDR among them, tiled (UDIM) images across their tiles, an image sequence beside the .blend (textures/) at scene frame 5, generated images, a missing file and no image, with the Image texture's sampling settings, through every texture coordinate mode (Local, Global, Object, a bone, UV by name and the active UV map) and every Displace direction in local and global space; and texture_<suffix>.json, where Blender moves every vertex of each mesh object, in the object's own space and vertex order.
 #
-#   timeout 120 Blender -b --factory-startup --disable-autoexec --python make_texture_fixtures.py -- <testdata dir>/deform <suffix>
+#   timeout 300 Blender -b --factory-startup --disable-autoexec --python make_texture_fixtures.py -- <testdata dir>/deform/texture <suffix>
 import bmesh
 import bpy
 import json
@@ -264,6 +264,68 @@ def build_float():
             displaced("Disp" + name, image_tex(name, img), direction="RGB_TO_XYZ")
 
 
+def tile_picture(k):
+    """PIX recoloured for tile k, so each tile of a tiled image differs."""
+    return [((r + 0.3 * k) % 1.0, (g + 0.17 * k) % 1.0, (b + 0.41 * k) % 1.0, a) for (r, g, b, a) in PIX]
+
+
+def tiled(name, tiles):
+    """A tiled (UDIM) image of the given tiles, each a picture of its own, packed."""
+    for i, n in enumerate(tiles):
+        write_png(os.path.join(TMP, "%s.%d.png" % (name, n)), W, H, tile_picture(i + 1))
+    img = bpy.data.images.load(os.path.join(TMP, "%s.%d.png" % (name, tiles[0])), check_existing=False)
+    img.source = "TILED"
+    img.filepath = os.path.join(TMP, "%s.<UDIM>.png" % name)
+    img.reload()
+    img.name = name
+    assert sorted(t.number for t in img.tiles) == sorted(tiles), [t.number for t in img.tiles]
+    img.pack()
+    img.filepath = "//textures/%s.<UDIM>.png" % name
+    return img
+
+
+def wide(ob):
+    """Gives ob's mesh a UV map Wide that spreads the grid's from -0.5 to 2.5, over the tiles of a tiled image and past them."""
+    me = ob.data
+    w = me.uv_layers.new(name="Wide")
+    for i, l in enumerate(me.uv_layers["UVMap"].data):
+        w.data[i].uv = (3 * l.uv[0] - 0.5, 3 * l.uv[1] - 0.5)
+    return ob
+
+
+def build_tiles():
+    """Tiled images sampled by UV across their tiles with each extension, one without tile 1001."""
+    img = tiled("Tiles", [1001, 1002, 1011, 1012])
+    for ext in ("EXTEND", "CLIP", "REPEAT", "CHECKER"):
+        wide(displaced("DispTiles" + ext.title(), image_tex("Tiles" + ext.title(), img, extension=ext), texture_coords="UV", uv_layer="Wide", direction="RGB_TO_XYZ"))
+    wide(displaced("DispTilesInterp", image_tex("TilesInterp", img, use_interpolation=True, extension="REPEAT"), texture_coords="UV", uv_layer="Wide", direction="RGB_TO_XYZ"))
+    wide(displaced("DispTilesCrop", image_tex("TilesCrop", img, crop_min_x=0.5, crop_max_x=1.5), texture_coords="UV", uv_layer="Wide", direction="RGB_TO_XYZ"))
+    displaced("DispTilesLocal", image_tex("TilesLocal", img), direction="RGB_TO_XYZ")
+    no1001 = tiled("TilesNo1001", [1002, 1011])
+    wide(displaced("DispTilesNo1001", image_tex("TilesNo1001", no1001), texture_coords="UV", uv_layer="Wide", direction="RGB_TO_XYZ"))
+
+
+# The scene frame the fixture is evaluated at, which picks the frames of its image sequences.
+FRAME = 5
+
+
+def build_sequence():
+    """An image sequence beside the .blend (textures/seq_0001.png to seq_0004.png), shown through Image textures of different frame settings at FRAME, one showing a frame that has no file."""
+    seq_dir = os.path.join(OUT, "textures")
+    os.makedirs(seq_dir, exist_ok=True)
+    for f in range(1, 5):
+        write_png(os.path.join(seq_dir, "seq_%04d.png" % f), W, H, tile_picture(f))
+    img = bpy.data.images.load(os.path.join(seq_dir, "seq_0001.png"), check_existing=False)
+    img.source = "SEQUENCE"
+    img.name = "Sequence"
+    img.filepath = "//textures/seq_0001.png"
+    for name, duration, start, offset, cyclic in (("Held", 3, 1, 0, False), ("Cyclic", 3, 2, 1, True), ("Offset", 4, 1, -1, False), ("Late", 4, 4, 5, False)):
+        tex = image_tex("Seq" + name, img)
+        u = tex.image_user
+        u.frame_duration, u.frame_start, u.frame_offset, u.use_cyclic = duration, start, offset, cyclic
+        displaced("DispSeq" + name, tex, direction="RGB_TO_XYZ")
+
+
 def build_wave_warp():
     clouds = texture("WaveClouds", "CLOUDS", noise_scale=0.45, cloud_type="COLOR")
     wave = {"height": 0.5, "width": 1.6, "narrowness": 1.2, "speed": 0.0, "start_position_x": -0.4}
@@ -301,10 +363,14 @@ build_images()
 build_formats()
 build_wave_warp()
 build_float()
-bpy.context.view_layer.update()
-truth = {"blender": bpy.app.version_string, "deformed": {ob.name: deformed(ob) for ob in scene.objects if ob.type == "MESH"}}
+build_tiles()
+build_sequence()
+scene.frame_set(FRAME)
 os.makedirs(OUT, exist_ok=True)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "texture_%s.blend" % SUFFIX), compress=True, relative_remap=False)
+# The sequence's frames are found relative to the saved .blend, so Blender's result is read from the saved file.
+bpy.ops.wm.open_mainfile(filepath=os.path.join(OUT, "texture_%s.blend" % SUFFIX), load_ui=False)
+truth = {"blender": bpy.app.version_string, "deformed": {ob.name: deformed(ob) for ob in bpy.context.scene.objects if ob.type == "MESH"}}
 with open(os.path.join(OUT, "texture_%s.json" % SUFFIX), "w") as f:
     json.dump(truth, f, separators=(",", ":"))
     f.write("\n")
