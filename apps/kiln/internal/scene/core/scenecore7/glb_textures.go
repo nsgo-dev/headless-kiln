@@ -31,7 +31,7 @@ func CompactGLBTextures(glb []byte, opts scenecore4.TextureCompactOptions) (out 
 		return nil, nil, nil, nil, errors.New("compact glb textures: specular anti-aliasing needs KTX2 textures with mipmaps")
 	}
 	switch opts.Format {
-	case "", scenecore2.TextureFormatKeep, scenecore2.TextureFormatPNG, scenecore2.TextureFormatJPEG, scenecore2.TextureFormatKTX2:
+	case "", scenecore2.TextureFormatKeep, scenecore2.TextureFormatPNG, scenecore2.TextureFormatJPEG, scenecore2.TextureFormatAuto, scenecore2.TextureFormatKTX2:
 	default:
 		return nil, nil, nil, nil, fmt.Errorf("compact glb textures: unknown format %q", opts.Format)
 	}
@@ -198,6 +198,9 @@ func CompactGLBTextures(glb []byte, opts scenecore4.TextureCompactOptions) (out 
 				s := float64(opts.MaxSize) / float64(max(w, h))
 				w, h = max(1, int(math.Round(float64(w)*s))), max(1, int(math.Round(float64(h)*s)))
 			}
+			if opts.PowerOfTwo {
+				w, h = floorPowerOfTwo(w), floorPowerOfTwo(h)
+			}
 			if toKTX2 {
 				w, h = scenecore2.MultipleOf4(w, opts.MaxSize), scenecore2.MultipleOf4(h, opts.MaxSize)
 			}
@@ -207,6 +210,11 @@ func CompactGLBTextures(glb []byte, opts scenecore4.TextureCompactOptions) (out 
 			if format == "" || format == scenecore2.TextureFormatKeep {
 				format = scenecore2.TextureFormatPNG
 				if j.mime == "image/jpeg" {
+					format = scenecore2.TextureFormatJPEG
+				}
+			} else if format == scenecore2.TextureFormatAuto {
+				format = scenecore2.TextureFormatPNG
+				if (j.role == "baseColor" || j.role == "emissive") && scenecore2.OpaqueImage(img) {
 					format = scenecore2.TextureFormatJPEG
 				}
 			} else if format == scenecore2.TextureFormatJPEG && (j.role == "normal" || !scenecore2.OpaqueImage(img)) {
@@ -226,7 +234,7 @@ func CompactGLBTextures(glb []byte, opts scenecore4.TextureCompactOptions) (out 
 			} else {
 				draw.Draw(dst, dst.Bounds(), img, bnd.Min, draw.Src)
 			}
-			if opts.Format == scenecore2.TextureFormatJPEG && format == scenecore2.TextureFormatJPEG && !scenecore2.OpaqueNRGBA(dst) {
+			if (opts.Format == scenecore2.TextureFormatJPEG || opts.Format == scenecore2.TextureFormatAuto) && format == scenecore2.TextureFormatJPEG && !scenecore2.OpaqueNRGBA(dst) {
 				format = scenecore2.TextureFormatPNG
 			}
 			if toKTX2 {
@@ -351,4 +359,13 @@ func CompactGLBTextures(glb []byte, opts scenecore4.TextureCompactOptions) (out 
 		return nil, nil, nil, nil, err
 	}
 	return scenecore1.PackGLB(jb, nb), changes, skips, specAA, nil
+}
+
+// floorPowerOfTwo returns the largest power of two at most n, and 1 for n below 2.
+func floorPowerOfTwo(n int) int {
+	p := 1
+	for p*2 <= n {
+		p *= 2
+	}
+	return p
 }

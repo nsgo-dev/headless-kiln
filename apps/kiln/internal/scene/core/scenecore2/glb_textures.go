@@ -15,6 +15,7 @@ const (
 	TextureFormatPNG  = "png"
 	TextureFormatJPEG = "jpeg"
 	TextureFormatKTX2 = "ktx2"
+	TextureFormatAuto = "auto"
 )
 
 // TextureChange records what CompactGLBTextures did to one image.

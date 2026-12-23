@@ -14,7 +14,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore6"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
@@ -27,7 +26,7 @@ import (
 var GlboptCommand = &Command{
 	Name:    "glbopt",
 	Args:    "<input.glb>",
-	Summary: "Optimize a GLB for game production: merge draw calls by PBR material, deduplicate vertices, strip degenerates/attributes and optimize vertex cache",
+	Summary: "Optimize a GLB for game production: merge draw calls by PBR material, deduplicate vertices, strip degenerates/attributes, optimize vertex cache and shrink or re-encode its textures",
 	Define:  defineGLBOpt,
 }
 
@@ -49,6 +48,7 @@ func defineGLBOpt(a *App, fs *flag.FlagSet) func(args []string) error {
 		meshoptEXT      bool
 		meshoptKHR      bool
 		asJSON          bool
+		texturesOnly    bool
 		textures        climesh.TextureFlags
 	)
 	fs.StringVar(&out, "o", "", "output GLB `file` (default out/<name>-optimized.glb)")
@@ -67,6 +67,7 @@ func defineGLBOpt(a *App, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&meshoptEXT, "meshopt", false, "compress the output's geometry, skin and animation buffers with EXT_meshopt_compression after every other pass, exactly for float data, which the file then lists as required, so its readers must decode it")
 	fs.BoolVar(&meshoptKHR, "meshopt-khr", false, "as -meshopt with KHR_meshopt_compression, its ratified successor, whose newer attribute codec compresses more but which fewer readers support")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	fs.BoolVar(&texturesOnly, "textures-only", false, "rewrite only the textures of a .glb input as the texture flags ask, keeping the rest of the file as it is and skipping every geometry pass; -max-kb, -meshopt and -meshopt-khr still apply")
 	textures.Define(fs)
 
 	return func(args []string) error {
@@ -112,6 +113,50 @@ func defineGLBOpt(a *App, fs *flag.FlagSet) func(args []string) error {
 		doc := climesh.GlboptResult{
 			JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "glbopt"},
 			Input:      inPath,
+		}
+		if texturesOnly {
+			var geometry []string
+			fs.Visit(func(f *flag.Flag) {
+				switch f.Name {
+				case "merge-by-material", "dedup-verts", "pos-eps", "strip-degen", "strip-uv2", "strip-colors", "strip-tangents", "cache-opt", "max-verts", "max-draw-calls", "max-joints":
+					geometry = append(geometry, "-"+f.Name)
+				}
+			})
+			if len(geometry) > 0 {
+				return clicore.Usagef("-textures-only skips the geometry passes, so it cannot take %s", strings.Join(geometry, ", "))
+			}
+			if !strings.EqualFold(filepath.Ext(inPath), ".glb") {
+				return clicore.Usagef("-textures-only needs a .glb input, got %q", inPath)
+			}
+			inBytes, err := os.ReadFile(inPath)
+			if err != nil {
+				return err
+			}
+			outBytes, err := climesh.ApplyTextureOptions(inBytes, texOpts, &doc.Textures)
+			if err != nil {
+				return fmt.Errorf("glbopt: %w", err)
+			}
+			if outBytes, err = glboptMeshopt(outBytes, meshoptEXT, meshoptKHR, &doc); err != nil {
+				return err
+			}
+			if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+				return err
+			}
+			if err := mediaexr.WriteFile(out, outBytes); err != nil {
+				return err
+			}
+			rep := authorglb.GLBOptReport{}
+			authorglb.EvaluateGLBOptBudget(&rep, len(inBytes), len(outBytes), authorglb.GLBOptOptions{MaxKB: maxKB})
+			doc.File = out
+			doc.GLBOptReport = rep
+			if !rep.Passed {
+				doc.Error = strings.Join(rep.FailureReasons, "; ")
+			}
+			if !asJSON {
+				fmt.Fprintf(a.Stdout, "%s [%s] (bytes %d->%d, savings %.2f%%)\n", out, glboptVerdict(rep), rep.BytesBefore, rep.BytesAfter, rep.ByteSavingsPercent)
+				doc.Textures.Summary(a.Stdout)
+			}
+			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
 
 		sc, ds, lods, err := climesh.LoadGLBOptInput(inPath)
@@ -184,12 +229,8 @@ func defineGLBOpt(a *App, fs *flag.FlagSet) func(args []string) error {
 		if outBytes, err = climesh.ApplyTextureOptions(outBytes, texOpts, &doc.Textures); err != nil {
 			return fmt.Errorf("glbopt: %w", err)
 		}
-		if meshoptEXT || meshoptKHR {
-			var mrep scenecore2.MeshoptReport
-			if outBytes, mrep, err = scenecore6.MeshoptCompressGLB(outBytes, meshoptKHR); err != nil {
-				return fmt.Errorf("glbopt: %w", err)
-			}
-			doc.Meshopt = &mrep
+		if outBytes, err = glboptMeshopt(outBytes, meshoptEXT, meshoptKHR, &doc); err != nil {
+			return err
 		}
 		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 			return err
@@ -209,13 +250,9 @@ func defineGLBOpt(a *App, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		if !asJSON {
-			verdict := "PASS"
-			if !rep.Passed {
-				verdict = "FAIL"
-			}
 			fmt.Fprintf(a.Stdout,
 				"%s [%s] (draw-calls %d->%d, materials %d->%d, verts %d->%d, tris %d->%d, acmr %.4f->%.4f, bytes %d->%d, savings %.2f%%)\n",
-				out, verdict,
+				out, glboptVerdict(rep),
 				rep.DrawCallsBefore, rep.DrawCallsAfter,
 				rep.MaterialsBefore, rep.MaterialsAfter,
 				rep.VerticesBefore, rep.VerticesAfter,
@@ -226,4 +263,25 @@ func defineGLBOpt(a *App, fs *flag.FlagSet) func(args []string) error {
 		}
 		return a.Finish(asJSON, &doc, &doc.JSONResult)
 	}
+}
+
+// glboptMeshopt compresses glb with -meshopt or -meshopt-khr when either is set, recording what it did in doc.
+func glboptMeshopt(glb []byte, ext, khr bool, doc *climesh.GlboptResult) ([]byte, error) {
+	if !ext && !khr {
+		return glb, nil
+	}
+	out, mrep, err := scenecore6.MeshoptCompressGLB(glb, khr)
+	if err != nil {
+		return nil, fmt.Errorf("glbopt: %w", err)
+	}
+	doc.Meshopt = &mrep
+	return out, nil
+}
+
+// glboptVerdict is the PASS or FAIL of the text output.
+func glboptVerdict(rep authorglb.GLBOptReport) string {
+	if rep.Passed {
+		return "PASS"
+	}
+	return "FAIL"
 }

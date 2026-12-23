@@ -149,7 +149,9 @@ func TestMeshAndExportCompactTexturesCLI(t *testing.T) {
 	}
 	for _, args := range [][]string{
 		{"mesh", full, "-max-texture", "16", "-o", filepath.Join(dir, "x.obj")},
-		{"mesh", full, "-max-texture", "8", "-o", filepath.Join(dir, "x.glb")},
+		{"mesh", full, "-max-texture", "-1", "-o", filepath.Join(dir, "x.glb")},
+		{"mesh", full, "-jpeg-quality", "0", "-o", filepath.Join(dir, "x.glb")},
+		{"mesh", full, "-pow2", "-o", filepath.Join(dir, "x.obj")},
 		{"mesh", full, "-texture-format", "webp", "-o", filepath.Join(dir, "x.glb")},
 	} {
 		if code, _, _ := clitest1.RunCapture(t, args...); code != clicore.ExitUsage {

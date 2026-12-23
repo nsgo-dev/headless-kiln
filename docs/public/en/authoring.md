@@ -180,6 +180,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `texblur` | `texblur2d`, `texbilateral` and `texsharpen` |
 | `dilate` | `texpad` and `texbleed` |
 | `texmip` | `mipchain` |
+| `glbopt` | `texresize` |
 | `animspeed` | `animspeedscale` |
 | `animbake` | `animdecimate`, `animdedup` and `animresamp` |
 | `animmirror` | `animmirrorx` |

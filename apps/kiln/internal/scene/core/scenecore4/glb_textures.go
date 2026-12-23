@@ -16,7 +16,9 @@ import (
 type TextureCompactOptions struct {
 	// MaxSize caps the longer side of every image in pixels, keeping its aspect ratio; 0 keeps every size.
 	MaxSize int
-	// Format is TextureFormatKeep, TextureFormatPNG, TextureFormatJPEG or TextureFormatKTX2. Keep writes each image in the format it has. JPEG applies only to opaque images that are not normal maps, whose blocks would bend the surface, so those stay PNG. KTX2 writes every PNG and JPEG image as a Basis Universal UASTC container that the textures select through a required KHR_texture_basisu, the only Basis codec NSGo Game's encoder writes, with each side rounded to a multiple of 4 as the extension requires.
+	// PowerOfTwo rounds each side, after MaxSize, down to a power of two.
+	PowerOfTwo bool
+	// Format is TextureFormatKeep, TextureFormatPNG, TextureFormatJPEG, TextureFormatAuto or TextureFormatKTX2. Keep writes each image in the format it has. JPEG applies only to opaque images that are not normal maps, whose blocks would bend the surface, so those stay PNG. Auto writes opaque base colour and emissive images as JPEG and every other image as PNG. KTX2 writes every PNG and JPEG image as a Basis Universal UASTC container that the textures select through a required KHR_texture_basisu, the only Basis codec NSGo Game's encoder writes, with each side rounded to a multiple of 4 as the extension requires.
 	Format string
 	// JPEGQuality is the JPEG quality from 1 to 100; 0 is 90.
 	JPEGQuality int
@@ -28,7 +30,7 @@ type TextureCompactOptions struct {
 
 // Active reports whether opts changes anything.
 func (opts TextureCompactOptions) Active() bool {
-	return opts.MaxSize > 0 || (opts.Format != "" && opts.Format != scenecore2.TextureFormatKeep)
+	return opts.MaxSize > 0 || opts.PowerOfTwo || (opts.Format != "" && opts.Format != scenecore2.TextureFormatKeep)
 }
 
 // GLBImageUses reports for each of the n images of the glTF document doc which material slots sample it through its textures.

@@ -25,7 +25,7 @@ var HelpGroups = []HelpGroup{
 	{ID: "reference", Title: "Match reference art", Core: []string{"reference", "compare", "fit", "project"}},
 	{ID: "mesh", Title: "Mesh tools", Core: []string{"mesh", "meshclean", "remesh", "quadremesh", "lodgen", "boolean", "bevel", "subdiv", "mirror", "pivot", "merge"}},
 	{ID: "uv", Title: "UVs", Core: []string{"uv", "unwrap", "uvfix", "lightmapuv", "texel"}},
-	{ID: "material", Title: "Materials and textures", Core: []string{"texture", "material", "matops", "atlas", "texpack", "texseamless", "texresize"}},
+	{ID: "material", Title: "Materials and textures", Core: []string{"texture", "material", "matops", "atlas", "texpack", "texseamless"}},
 	{ID: "bake", Title: "Bake", Core: []string{"bakemaps", "cage", "multires", "bake", "vcolor", "vat"}},
 	{ID: "rig", Title: "Rig and skin", Core: []string{"rig", "skinbind", "rigcheck", "retargetmap", "shape"}},
 	{ID: "animate", Title: "Animate", Core: []string{"clip", "retarget", "animclip", "animgraph", "rootmotion", "lip", "spring", "pose"}},
