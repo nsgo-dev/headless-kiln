@@ -1,9 +1,11 @@
 package blendgen
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
@@ -60,7 +62,7 @@ type skinRing struct {
 	r     [2]float64
 }
 
-// Skin is Blender's Skin modifier: a quad tube around the mesh's edges, sized by each vertex's skin radii. From the root of each connected part, the frame of each ring follows the edges by the smallest rotation from one edge's direction to the next, starting across the root's edge at Z × direction; a vertex on a chain takes a ring across the mean of its two edges' directions, an end vertex a ring across its edge with a cap, and a root between two edges a ring across each edge set back by its mean radius, joined corner to corner as the first ring's frame turned by the smallest rotation onto the second edge meets the second, and each cap faces away from its edge. An edge of length L between vertices of mean radii r and s gets 1 + ⌊L / (r + s)⌋ segments, its rings at fractions (i / n)^((r + s) / 2r) from its first vertex with radii between theirs. A vertex without edges becomes a box of its radii, as deep as their mean. A vertex on three or more edges is joined by the convex hull of rings set back along each of its edges, which follows Blender's branch hulls only roughly; the symmetry and branch smoothing settings shape only those. The result has none of the mesh's attributes; its faces are flat unless Smooth Shading is on. A part without a root vertex is an error, as Blender leaves it as degenerate faces.
+// Skin is Blender's Skin modifier: a quad tube around the mesh's edges, sized by each vertex's skin radii. From the root of each connected part, the frame of each ring follows the edges by the smallest rotation from one edge's direction to the next, starting across the root's edge at Z × direction; a vertex on a chain takes a ring across the mean of its two edges' directions, an end vertex a ring across its edge with a cap, and a root between two edges a ring across each edge set back by its mean radius, joined corner to corner as the first ring's frame turned by the smallest rotation onto the second edge meets the second, and each cap faces away from its edge. An edge of length L between vertices of mean radii r and s gets 1 + ⌊L / (r + s)⌋ segments, its rings at fractions (i / n)^((r + s) / 2r) from its first vertex with radii between theirs. A vertex without edges becomes a box of its radii, as deep as their mean. A vertex on three or more edges, a branch, has no ring of its own: each edge from it starts a frame afresh, and branchHull joins the rings nearest it on its edges. Blender may cut a flat quad of a branch's hull along its other diagonal, which also moves the corners branch smoothing moves, starts some of its faces at other corners, and merges corners of rings that come close at a branch, as at most branches of four or more edges, where kiln keeps them. The result has none of the mesh's attributes; its faces are flat unless Smooth Shading is on. A part without a root vertex is an error, as Blender leaves it as degenerate faces.
 func Skin(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error) {
 	skin, err := skinVertices(m)
 	if err != nil {
@@ -121,7 +123,7 @@ func Skin(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error
 			walked[s.e], from[s.e] = true, s.from
 			to := int(edges[s.e][0]) + int(edges[s.e][1]) - s.from
 			d := dir(s.e)
-			if in := inEdge[s.from]; in >= 0 {
+			if in := inEdge[s.from]; in >= 0 && len(adj[s.from]) < 3 {
 				edgeFrame[s.e] = edgeFrame[in].turn(dir(in), d)
 			} else {
 				edgeFrame[s.e] = rootFrame(d)
@@ -239,10 +241,12 @@ func Skin(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error
 				dout = scale3(dir(next), -1)
 			}
 			vertexRing[v] = addRing(pos[v], edgeFrame[e].turn(din, bisector(din, dout)), s.r)
+		case n > 2:
+			// A branch: the hull of the rings nearest it on its edges, made once they are.
+			continue
 		default:
-			// A two-edged root or a hub: a ring set back along each edge by the mean radius, joined to each other.
+			// A two-edged root: a ring set back along each edge by the mean radius, joined to each other.
 			hubRings[v] = map[int]skinRing{}
-			var corners []int32
 			for _, l := range adj[v] {
 				d := norm3(sub3(pos[l.v], pos[v]))
 				f := edgeFrame[l.e]
@@ -250,29 +254,23 @@ func Skin(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error
 					f = edgeFrame[l.e].turn(dir(l.e), d)
 				}
 				hubRings[v][l.e] = addRing(add3(pos[v], scale3(d, s.avg())), f, s.r)
-				for c := range int32(4) {
-					corners = append(corners, hubRings[v][l.e].first+c)
-				}
 			}
-			if n == 2 {
-				// The two rings join as the first ring's frame, turned from its edge to the other, meets the second.
-				a, b := hubRings[v][adj[v][0].e], hubRings[v][adj[v][1].e]
-				f := a.f.turn(norm3(sub3(a.at, pos[v])), norm3(sub3(b.at, pos[v])))
-				var want, got [4]vec3
-				c := ringPos(b)
-				for i, k := range ringCorners {
-					want[i] = add3(scale3(f.a, k[0]*s.r[0]), scale3(f.b, k[1]*s.r[1]))
-					got[i] = sub3(c[i], b.at)
-				}
-				shift, flip := pairRings(want, got)
-				tube(a, b, shift, flip)
-				continue
+			// The two rings join as the first ring's frame, turned from its edge to the other, meets the second.
+			a, b := hubRings[v][adj[v][0].e], hubRings[v][adj[v][1].e]
+			f := a.f.turn(norm3(sub3(a.at, pos[v])), norm3(sub3(b.at, pos[v])))
+			var want, got [4]vec3
+			c := ringPos(b)
+			for i, k := range ringCorners {
+				want[i] = add3(scale3(f.a, k[0]*s.r[0]), scale3(f.b, k[1]*s.r[1]))
+				got[i] = sub3(c[i], b.at)
 			}
-			if err := hull(out, corners, face); err != nil {
-				return nil, fmt.Errorf("the branch at vertex %d: %w", v, err)
-			}
+			shift, flip := pairRings(want, got)
+			tube(a, b, shift, flip)
 		}
 	}
+	branch := func(v int) bool { return len(adj[v]) > 2 }
+	// The ring nearest each branch along each of its edges.
+	nearest := make([]map[int]skinRing, nv)
 
 	// The rings along each edge and the tubes between them, from the edge's first vertex.
 	for e, ev := range edges {
@@ -296,7 +294,10 @@ func Skin(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error
 		if ru > 0 {
 			k = (ru + rv) / (2 * ru)
 		}
-		rings := []skinRing{end(u)}
+		var rings []skinRing
+		if !branch(u) {
+			rings = append(rings, end(u))
+		}
 		for i := 1; i < n; i++ {
 			s := math.Pow(float64(i)/float64(n), k)
 			var r [2]float64
@@ -305,7 +306,20 @@ func Skin(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error
 			}
 			rings = append(rings, addRing(add3(pos[u], scale3(sub3(pos[v], pos[u]), s)), edgeFrame[e], r))
 		}
-		rings = append(rings, end(v))
+		if !branch(v) {
+			rings = append(rings, end(v))
+		}
+		if len(rings) == 0 {
+			return nil, fmt.Errorf("the branches at vertices %d and %d are joined by an edge too short for a ring", u, v)
+		}
+		for x, r := range [2]skinRing{rings[0], rings[len(rings)-1]} {
+			if w := [2]int{u, v}[x]; branch(w) {
+				if nearest[w] == nil {
+					nearest[w] = map[int]skinRing{}
+				}
+				nearest[w][e] = r
+			}
+		}
 		// Faces wind by the walk: reverse the rings when the edge was walked from its second vertex.
 		forward := from[e] == u
 		for i := 0; i+1 < len(rings); i++ {
@@ -319,6 +333,22 @@ func Skin(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error
 				shift, flip = pairRings(ringPos(a), ringPos(b))
 			}
 			tube(a, b, shift, flip)
+		}
+	}
+	symmetry := md.Value.Int("symmetry_axes")
+	smoothing := md.Value.Float("branch_smoothing")
+	for v := range nv {
+		if !branch(v) {
+			continue
+		}
+		var corners []int32
+		for _, l := range adj[v] {
+			for c := range int32(4) {
+				corners = append(corners, nearest[v][l.e].first+c)
+			}
+		}
+		if err := branchHull(out, corners, symmetry, smoothing, face); err != nil {
+			return nil, fmt.Errorf("the branch at vertex %d: %w", v, err)
 		}
 	}
 	if len(out.CornerVerts) > 0 {
@@ -363,24 +393,133 @@ func pairRings(a, b [4]vec3) (int, bool) {
 	return bestShift, bestFlip
 }
 
-// hull adds the faces of the convex hull of the corners, but for those lying on one ring, as triangles.
-func hull(out *blend.Mesh, corners []int32, face func(vs ...int32)) error {
+// branchHull joins a branch's rings, four corners each, by their convex hull, but for the triangles across one ring. It then joins pairs of triangles into quads, those nearest square first: by the least sum of their corners' departures from right angles, but not across a plane of symmetry, X = 0, Y = 0 or Z = 0 by the bits of symmetry, unless the quad is its own mirror image. Branch smoothing then moves each corner by smoothing/2 of the way to the mean of it and its neighbours on the joined faces.
+func branchHull(out *blend.Mesh, corners []int32, symmetry int64, smoothing float64, face func(vs ...int32)) error {
 	pts := make([]cadcore.Vec3, len(corners))
 	for i, c := range corners {
 		p := f64(out.Positions[c])
 		pts[i] = cadcore.Vec3{X: p[0], Y: p[1], Z: p[2]}
 	}
-	tris, err := cadcore.QuickHull(pts)
+	hullTris, err := cadcore.QuickHull(pts)
 	if err != nil {
 		return err
 	}
-	for _, t := range tris {
+	var tris [][3]int32
+	for _, t := range hullTris {
 		if t[0]/4 == t[1]/4 && t[1]/4 == t[2]/4 {
 			continue
 		}
-		face(corners[t[0]], corners[t[1]], corners[t[2]])
+		tris = append(tris, [3]int32{corners[t[0]], corners[t[1]], corners[t[2]]})
+	}
+	at := func(v int32) vec3 { return f64(out.Positions[v]) }
+	// The quad two triangles sharing an edge make, wound as the first.
+	quad := func(a, b [3]int32) ([4]int32, bool) {
+		for i := range 3 {
+			s1, s2 := a[(i+1)%3], a[(i+2)%3]
+			for j := range 3 {
+				if b[j] == s2 && b[(j+1)%3] == s1 {
+					return [4]int32{a[i], s1, b[(j+2)%3], s2}, true
+				}
+			}
+		}
+		return [4]int32{}, false
+	}
+	type pair struct {
+		a, b  int
+		q     [4]int32
+		error float64
+	}
+	var pairs []pair
+	for i := range tris {
+		for j := i + 1; j < len(tris); j++ {
+			q, ok := quad(tris[i], tris[j])
+			if !ok || !symmetric(q, at, symmetry) {
+				continue
+			}
+			e := 0.0
+			for k := range 4 {
+				p, c, n := at(q[(k+3)%4]), at(q[k]), at(q[(k+1)%4])
+				e += math.Abs(angle3(sub3(p, c), sub3(n, c)) - math.Pi/2)
+			}
+			pairs = append(pairs, pair{i, j, q, e})
+		}
+	}
+	slices.SortStableFunc(pairs, func(x, y pair) int { return cmp.Compare(x.error, y.error) })
+	used := make([]bool, len(tris))
+	var faces [][]int32
+	for _, p := range pairs {
+		if used[p.a] || used[p.b] {
+			continue
+		}
+		used[p.a], used[p.b] = true, true
+		faces = append(faces, p.q[:])
+	}
+	for i, t := range tris {
+		if !used[i] {
+			faces = append(faces, t[:])
+		}
+	}
+	if smoothing != 0 {
+		in := map[int32]bool{}
+		for _, c := range corners {
+			in[c] = true
+		}
+		near := map[int32]map[int32]bool{}
+		for _, f := range faces {
+			for i, v := range f {
+				if near[v] == nil {
+					near[v] = map[int32]bool{}
+				}
+				for _, w := range []int32{f[(i+1)%len(f)], f[(i+len(f)-1)%len(f)]} {
+					if in[w] {
+						near[v][w] = true
+					}
+				}
+			}
+		}
+		moved := make([]vec3, len(corners))
+		for i, c := range corners {
+			sum, n := at(c), 1.0
+			for w := range near[c] {
+				sum = add3(sum, at(w))
+				n++
+			}
+			moved[i] = add3(at(c), scale3(sub3(scale3(sum, 1/n), at(c)), smoothing/2))
+		}
+		for i, c := range corners {
+			out.Positions[c] = f32(moved[i])
+		}
+	}
+	for _, f := range faces {
+		face(f...)
 	}
 	return nil
+}
+
+// symmetric reports whether quad q may be joined under the planes of symmetry: it lies on one side of each, or is its own mirror image across it.
+func symmetric(q [4]int32, at func(int32) vec3, symmetry int64) bool {
+	const eps = 1e-6
+	for a := range 3 {
+		if symmetry&(1<<a) == 0 {
+			continue
+		}
+		below, above := false, false
+		for _, v := range q {
+			below = below || at(v)[a] < -eps
+			above = above || at(v)[a] > eps
+		}
+		if !below || !above {
+			continue
+		}
+		for _, v := range q {
+			m := at(v)
+			m[a] = -m[a]
+			if !slices.ContainsFunc(q[:], func(w int32) bool { return len3(sub3(at(w), m)) < eps }) {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // skinVertices reads each vertex's skin radii and root flag from the mesh's skin layer.
@@ -419,3 +558,6 @@ func skinVertices(m *blend.Mesh) ([]skinVertex, error) {
 	}
 	return nil, errors.New("the mesh has no skin vertex layer")
 }
+
+// angle3 is the angle between a and b.
+func angle3(a, b vec3) float64 { return math.Atan2(len3(cross3(a, b)), dot3(a, b)) }
