@@ -42,6 +42,11 @@ func genericTurbulence(size, x, y, z float32, depth int, hard bool, b Basis) flo
 	return sum * (float32(int32(1)<<depth) / float32((int32(1)<<(depth+1))-1))
 }
 
+// Turbulence is the turbulence the legacy textures sample: depth+1 octaves of basis b at p/size, each at twice the frequency and half the amplitude of the last, normalized to [0, 1], and folded to |2n-1| per octave when hard. The Noise F-curve modifier's legacy noise is this over Blender Original.
+func Turbulence(size, x, y, z float32, depth int, hard bool, b Basis) float32 {
+	return genericTurbulence(size, x, y, z, depth, hard, b)
+}
+
 // MusgraveType is the Musgrave texture's fractal, numbered as Blender stores it (Tex.stype).
 type MusgraveType int
 

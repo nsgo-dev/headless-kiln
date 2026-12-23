@@ -1437,6 +1437,19 @@ def build_fmod():
     curve("stack_cycles_stepped", [("CYCLES", {}), ("STEPPED", {"frame_step": 1.5})])
     curve("stack_stepped_limits", [("STEPPED", {"frame_step": 2}), ("LIMITS", {"use_min_x": True, "min_x": 3})])
     curve("stack_env_fn", [("ENVELOPE", {"reference_value": 1, "default_min": -1, "default_max": 1, "points": ((2, -0.5, 0.5),)}), ("FNGENERATOR", {"function_type": "COS", "use_additive": True, "amplitude": 0.3})])
+    # Noise in each blend mode, over the current noise (Perlin fBM with lacunarity and roughness) and the legacy one, alone, ranged and after a stepped modifier.
+    if V >= (4, 2, 0):
+        curve("noise_default", [("NOISE", {})])
+        curve("noise_fbm", [("NOISE", {"scale": 3, "strength": 0.8, "phase": 4.3, "offset": -2, "depth": 3, "lacunarity": 2.7, "roughness": 0.35})])
+        curve("noise_add", [("NOISE", {"blend_type": "ADD", "scale": 0.6, "strength": 0.5, "phase": 0.3})])
+        curve("noise_subtract", [("NOISE", {"blend_type": "SUBTRACT", "scale": 1.7, "strength": 1.2, "depth": 1})])
+        curve("noise_multiply", [("NOISE", {"blend_type": "MULTIPLY", "scale": 2.2, "strength": 1.5, "offset": 3.5})])
+        curve("noise_range", [("NOISE", {"strength": 2, "use_restricted_range": True, "frame_start": -2, "frame_end": 9, "blend_in": 2, "blend_out": 3, "use_influence": True, "influence": 0.6})])
+        curve("noise_legacy", [("NOISE", {"use_legacy_noise": True, "scale": 2.5, "strength": 1.5, "phase": 2.2, "offset": 1.5, "depth": 2})])
+        curve("noise_legacy_add", [("NOISE", {"use_legacy_noise": True, "blend_type": "ADD", "scale": 0.7, "depth": 1})])
+        curve("noise_legacy_subtract", [("NOISE", {"use_legacy_noise": True, "blend_type": "SUBTRACT", "strength": 0.6})])
+        curve("noise_legacy_multiply", [("NOISE", {"use_legacy_noise": True, "blend_type": "MULTIPLY", "scale": 1.3, "phase": 3})])
+        curve("stack_stepped_noise", [("STEPPED", {"frame_step": 2}), ("NOISE", {"scale": 1.5})])
 
 
 def fmod_truth():
@@ -1453,7 +1466,7 @@ def fmod_truth():
 
     return {
         "blender": bpy.app.version_string,
-        "enums": {"type": enum("FModifier", "type"), "generator": enum("FModifierGenerator", "mode"), "function": enum("FModifierFunctionGenerator", "function_type"), "cycles": enum("FModifierCycles", "mode_before")},
+        "enums": {"type": enum("FModifier", "type"), "generator": enum("FModifierGenerator", "mode"), "function": enum("FModifierFunctionGenerator", "function_type"), "cycles": enum("FModifierCycles", "mode_before"), **({"noise": enum("FModifierNoise", "blend_type")} if V >= (4, 2, 0) else {})},
         "frames": FMOD_FRAMES,
         "curves": {fc.data_path: [round(fc.evaluate(f), 6) for f in FMOD_FRAMES] for fc in fcurves},
     }

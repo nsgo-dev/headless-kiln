@@ -1,6 +1,11 @@
 package blend
 
-import "math"
+import (
+	"math"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendfunc"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendfunc/legacytex"
+)
 
 // F-curve modifiers were written from the Blender manual (Graph Editor: F-Curve Modifiers) and the behaviour of Blender 5.2 observed through bpy's FCurve.evaluate, without reference to Blender's source; the fmod fixture in testdata holds them to that behaviour.
 
@@ -68,7 +73,21 @@ type FModifier struct {
 	Step, StepOffset         float64
 	UseStepStart, UseStepEnd bool
 	StepStart, StepEnd       float64
+
+	// NoiseBlend is how a noise modifier combines its noise n in [0, 1] with the curve's value v: noiseReplace, noiseAdd, noiseSubtract or noiseMultiply. Its noise is sampled at ((frame - NoiseOffset) / Size, Phase); LegacyNoise picks the turbulence of Blender's original noise over Perlin fBM, whose octaves Lacunarity and Roughness space and weight, Depth counting the octaves past the first.
+	NoiseBlend                                                int
+	Size, Strength, Phase, NoiseOffset, Roughness, Lacunarity float64
+	Depth                                                     int
+	LegacyNoise                                               bool
 }
+
+// Noise blend modes (FModifier.NoiseBlend), numbered as bpy's FModifierNoise.blend_type enum numbers them.
+const (
+	noiseReplace  = 0
+	noiseAdd      = 1
+	noiseSubtract = 2
+	noiseMultiply = 3
+)
 
 // EnvelopePoint is an envelope modifier's bounds from a frame on.
 type EnvelopePoint struct {
@@ -116,6 +135,13 @@ func (r *reader) fmodifier(v Value) FModifier {
 		m.UseMinX, m.UseMaxX, m.UseMinY, m.UseMaxY = df&1 != 0, df&2 != 0, df&4 != 0, df&8 != 0
 		rect := d.Sub("rect")
 		m.MinX, m.MaxX, m.MinY, m.MaxY = rect.Float("xmin"), rect.Float("xmax"), rect.Float("ymin"), rect.Float("ymax")
+	case fmodNoise:
+		m.NoiseBlend, m.Depth, m.LegacyNoise = int(d.Int("modification")), int(d.Int("depth")), d.Int("legacy_noise") != 0
+		m.Size, m.Strength, m.Phase, m.NoiseOffset, m.Roughness, m.Lacunarity = d.Float("size"), d.Float("strength"), d.Float("phase"), d.Float("offset"), d.Float("roughness"), d.Float("lacunarity")
+		if !d.Has("legacy_noise") {
+			// Files from before the Perlin noise have only the legacy one.
+			m.LegacyNoise = true
+		}
 	case fmodStepped:
 		m.UseStepStart, m.UseStepEnd = df&1 != 0, df&2 != 0
 		m.Step, m.StepOffset, m.StepStart, m.StepEnd = d.Float("step_size"), d.Float("offset"), d.Float("start_frame"), d.Float("end_frame")
@@ -125,8 +151,6 @@ func (r *reader) fmodifier(v Value) FModifier {
 
 func fmodName(t int) string {
 	switch t {
-	case fmodNoise:
-		return "Noise"
 	case fmodFilter:
 		return "Filter"
 	case fmodPython:
@@ -139,7 +163,7 @@ func fmodName(t int) string {
 
 // weight is how much of modifier m's effect Eval applies at frame: none when muted, outside its frame range or of a kind Eval does not apply; else its influence, faded in and out at the ends of its range.
 func (m *FModifier) weight(frame float64) float64 {
-	if m.Muted || m.Type == fmodNoise || m.Type == fmodSmooth {
+	if m.Muted || m.Type == fmodSmooth {
 		return 0
 	}
 	w := 1.0
@@ -204,6 +228,8 @@ func (c *FCurve) modified(frame float64) float64 {
 			out = m.function(t, v)
 		case fmodEnvelope:
 			out = m.envelope(t, v)
+		case fmodNoise:
+			out = m.noise(t, v)
 		case fmodLimits:
 			if m.UseMinY {
 				out = max(out, m.MinY)
@@ -356,4 +382,33 @@ func (m *FModifier) envelope(t, v float64) float64 {
 		return v
 	}
 	return lo + (v-m.Reference-m.Min)/(m.Max-m.Min)*(hi-lo)
+}
+
+// noiseShift moves the Perlin noise's frame axis off the lattice, where Perlin noise is 0 at every whole frame; Blender's offset, measured through bpy, is the golden ratio's fractional part.
+const noiseShift = 0.618034
+
+// noise is a noise modifier's value at time t over the curve's value v.
+func (m *FModifier) noise(t, v float64) float64 {
+	size, x, phase := float32(m.Size), float32(float32(t)-float32(m.NoiseOffset)), float32(m.Phase)
+	var n float32
+	if m.LegacyNoise {
+		n = legacytex.Turbulence(size, x, phase, 0.1, m.Depth, false, legacytex.BlenderOriginal)
+	} else {
+		if size != 0 {
+			x /= size
+		}
+		f := blendfunc.FractalParams{Type: blendfunc.NoiseFBM, Normalize: true, Detail: float32(m.Depth), Roughness: float32(m.Roughness), Lacunarity: float32(m.Lacunarity)}
+		n = f.Fractal2(blendfunc.Vec2{X: x + noiseShift, Y: phase})
+	}
+	s := float64(n) * m.Strength
+	switch m.NoiseBlend {
+	case noiseAdd:
+		return v + s
+	case noiseSubtract:
+		return v - s
+	case noiseMultiply:
+		return v * s
+	default:
+		return v + (float64(n)-0.5)*m.Strength
+	}
 }
