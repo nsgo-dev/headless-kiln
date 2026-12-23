@@ -500,37 +500,6 @@ kiln gen tex brassplate [flags]
 | `-tint tint` | `antique` | brass finish tint (antique, polished, naval, bronze, verdigris) |
 | `-wear wear` | `0.35` | tarnish, verdigris patina, and surface scratch wear intensity (0..1) |
 
-## kiln gen tex brick
-
-Generate 2D-seamless procedural brick, ashlar masonry, height, and mortar textures modeled after Blender's Brick Texture node.
-
-```sh
-kiln gen tex brick [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-bias bias` |  | per-brick color bias toward -color-1 or -color-2 (-1..1) |
-| `-color-1 #RRGGBB` | `#a64b32` | primary brick #RRGGBB hex color |
-| `-color-2 #RRGGBB` | `#6e2c1b` | secondary brick #RRGGBB hex color |
-| `-cols columns` | `6` | integer brick columns across X (1..128) |
-| `-height height` |  | output texture height in pixels (16..2048; defaults to -size) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `color` | output mode (color, height, mortar, id) |
-| `-mortar thickness` | `0.04` | mortar joint thickness relative to cell (0..0.45) |
-| `-mortar-color #RRGGBB` | `#b8b2a6` | mortar joint #RRGGBB hex color |
-| `-mortar-smooth falloff` | `0.2` | mortar bevel smoothstep falloff (0..1) |
-| `-o file` |  | output brick texture PNG file (required) |
-| `-offset offset` | `0.5` | running bond row stagger offset (0..1) |
-| `-offset-freq N` | `2` | apply row stagger every N rows (1..64) |
-| `-rows rows` | `12` | integer brick rows across Y (1..128) |
-| `-seed seed` | `1` | deterministic integer seed |
-| `-size pixels` | `512` | square texture pixels (16..2048) when -width or -height is unset |
-| `-squash multiplier` | `1` | horizontal brick width multiplier on squash rows (0.1..16) |
-| `-squash-freq N` | `2` | apply horizontal squash every N rows (1..64) |
-| `-wear amount` | `0.15` | periodic micro-grain and edge roughness amount (0..1) |
-| `-width width` |  | output texture width in pixels (16..2048; defaults to -size) |
-
 ## kiln gen tex brickherringbone
 
 Synthesize seamless procedural 45-degree herringbone brick courtyard and promenade paver PBR texture maps.
@@ -561,22 +530,27 @@ kiln gen tex brickwall [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-bevel bevel` | `0.03` | edge smoothness and bevel width (0..0.2) |
-| `-bond bond` | `running` | masonry bond pattern (running, flemish, stack, herringbone, basketweave, ashlar) |
+| `-bias bias` |  | with -bond node, per-brick color bias toward -color1 or -color2 (-1..1) |
+| `-bond bond` | `running` | masonry bond pattern (running, flemish, stack, herringbone, basketweave, ashlar), or node, Blender's Brick Texture node: running rows staggered every -offset-freq rows and squashed every -squash-freq rows, one map at a time |
 | `-color1 #RRGGBB` | `#a84a32` | primary brick #RRGGBB hex color |
 | `-color2 #RRGGBB` | `#6d2e1f` | secondary brick #RRGGBB hex color |
 | `-cols cols` | `4` | brick grid cols across X (1..128) |
 | `-height height` | `512` | output texture height in pixels (1..4096) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `albedo` | primary PBR output mode (albedo, height, roughness, mask) |
+| `-mode mode` | `albedo` | primary PBR output mode (albedo, height, roughness, mask; with -bond node: color, height, mortar, id, default color) |
 | `-mortar thickness` | `0.04` | mortar joint thickness (0..0.3) |
 | `-mortar-color #RRGGBB` | `#b8b2a6` | mortar joint #RRGGBB hex color |
+| `-mortar-smooth falloff` | `0.2` | with -bond node, mortar bevel smoothstep falloff (0..1) |
 | `-o file` |  | primary output PNG file (required) |
 | `-offset offset` | `0.5` | running bond row stagger offset (0..1) |
+| `-offset-freq N` | `2` | with -bond node, apply the row stagger every N rows (1..64) |
 | `-out-height file` |  | optional companion heightmap PNG file |
 | `-out-mask file` |  | optional companion brick-vs-mortar mask PNG file |
 | `-out-roughness file` |  | optional companion roughness map PNG file |
 | `-rows rows` | `8` | brick grid rows across Y (1..128) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-squash multiplier` | `1` | with -bond node, horizontal brick width multiplier on squash rows (0.1..16) |
+| `-squash-freq N` | `2` | with -bond node, apply the squash every N rows (1..64) |
 | `-wear strength` | `0.25` | surface chipping and weathering strength (0..1) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
@@ -864,7 +838,7 @@ kiln gen tex caustic [flags]
 
 ## kiln gen tex ceramic
 
-Synthesize seamless procedural glazed ceramic tile PBR albedo, height, roughness, and mask textures.
+Synthesize seamless procedural glazed ceramic tile PBR albedo, height, roughness, and mask textures, and subway, square, hex, checkerboard and Moroccan tile layouts from colour presets.
 
 ```sh
 kiln gen tex ceramic [flags]
@@ -872,21 +846,26 @@ kiln gen tex ceramic [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-bevel width` | `0.08` | with -preset, beveled tile edge profile width (0..0.3) |
 | `-color1 #RRGGBB` | `#edf2f4` | primary glazed ceramic #RRGGBB hex color |
 | `-color2 #RRGGBB` | `#2e6f8e` | secondary ceramic glaze or motif #RRGGBB hex color |
 | `-cols cols` | `4` | tile grid cols across X (1..128) |
 | `-grout width` | `0.035` | grout seam width (0.01..0.15) |
 | `-grout-color #RRGGBB` | `#c8c4bc` | recessed grout #RRGGBB hex color |
 | `-height height` | `512` | output texture height in pixels (1..4096) |
+| `-heightmap` |  | with -preset, write a grayscale height map instead of the albedo |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `albedo` | primary PBR output mode (albedo, height, roughness, mask) |
 | `-o file` |  | primary output PNG file (required) |
 | `-out-height file` |  | optional companion heightmap PNG file |
 | `-out-mask file` |  | optional companion tile-vs-grout mask PNG file |
 | `-out-roughness file` |  | optional companion roughness map PNG file |
+| `-pattern pattern` | `subway` | with -preset, tile layout pattern (subway, square, hex, checker, moroccan) |
+| `-preset preset` |  | tile colour preset of the tile layout generator (white-subway, pool-aqua, terracotta, diner-bw, emerald-zellige, slate-modern); it takes -pattern and its own defaults for -rows, -cols and -grout, and -color1 and -grout-color override the preset's colours |
 | `-rows rows` | `8` | tile grid rows across Y (1..128) |
 | `-seed seed` | `1` | deterministic integer seed |
 | `-style style` | `subway` | ceramic tile style (subway, mosaic, zellige, scallop, azulejo) |
+| `-variation amount` | `0.12` | with -preset, per-tile glaze shade jitter and surface micro-glaze amount (0..1) |
 | `-wear wear` | `0.1` | grout grime and glaze crazing wear (0..1) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
@@ -1263,31 +1242,9 @@ kiln gen tex clouds [flags]
 | `-warp strength` | `0.6` | domain-warp turbulence strength (0..4) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
-## kiln gen tex cobble
-
-Synthesize seamless procedural cobblestone, flagstone, street sett, and medieval ashlar stone textures.
-
-```sh
-kiln gen tex cobble [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-height height` | `512` | output texture height in pixels (16..4096) |
-| `-heightmap` |  | output grayscale height/bump map with domed stones bright and mortar joints dark |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-mortar width` | `0.12` | mortar joint width (0.02..0.4) |
-| `-moss amount` |  | moss growth amount in mortar joints (0..1; preset mossy-ruin defaults to 0.55) |
-| `-o file` |  | output cobblestone texture PNG file (required) |
-| `-pattern pattern` | `cobble` | stone paving pattern (cobble, flagstone, sett, ashlar) |
-| `-preset preset` | `granite` | stone color preset (granite, sandstone, mossy-ruin, basalt-wet, dungeon-slate, roman-travertine) |
-| `-scale count` | `6` | periodic stone count across tile (2..32) |
-| `-seed seed` | `1` | deterministic RNG seed |
-| `-width width` | `512` | output texture width in pixels (16..4096) |
-
 ## kiln gen tex cobblestone
 
-Synthesize seamless procedural cobblestone, flagstone, fan-paver, ashlar, and riverstone PBR street textures.
+Synthesize seamless procedural cobblestone, flagstone, fan-paver, ashlar, riverstone and street sett PBR textures.
 
 ```sh
 kiln gen tex cobblestone [flags]
@@ -1299,6 +1256,7 @@ kiln gen tex cobblestone [flags]
 | `-color2 #RRGGBB` | `#5b5852` | secondary stone #RRGGBB hex color |
 | `-gap width` | `0.08` | mortar joint width (0..0.3) |
 | `-height height` | `512` | output texture height in pixels (1..4096) |
+| `-heightmap` |  | with -preset, write a grayscale height map with domed stones bright and mortar joints dark |
 | `-jitter amount` | `0.75` | Voronoi and stone irregularity amount (0..1) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `albedo` | primary output mode (albedo, height, roughness, mask) |
@@ -1309,6 +1267,7 @@ kiln gen tex cobblestone [flags]
 | `-out-mask file` |  | optional companion stone-vs-joint mask PNG file |
 | `-out-roughness file` |  | optional companion grayscale roughness PNG file |
 | `-pattern pattern` | `cobble` | paving pattern (cobble, flagstone, fan, ashlar, riverstone) |
+| `-preset preset` |  | stone colour preset of the classic cobble generator (granite, sandstone, mossy-ruin, basalt-wet, dungeon-slate, roman-travertine); it takes -pattern cobble, flagstone, sett, ashlar and its own defaults for -scale, -gap and -moss |
 | `-roundness rounding` | `0.5` | stone crown dome and bevel rounding (0..1) |
 | `-scale count` | `8` | tile cell grid count for seamless tiling (1..64) |
 | `-seed seed` | `1` | deterministic integer seed |
@@ -1316,7 +1275,7 @@ kiln gen tex cobblestone [flags]
 
 ## kiln gen tex cobblestreet
 
-Synthesize seamless procedural European fan-arch granite setts, medieval river-cobble alleyway, and rain-slicked Victorian basalt street PBR textures.
+Synthesize seamless procedural European fan-arch granite setts, medieval river-cobble alleyway, rain-slicked Victorian basalt, puddled sett and mossy cobble street PBR textures.
 
 ```sh
 kiln gen tex cobblestreet [flags]
@@ -1326,31 +1285,12 @@ kiln gen tex cobblestreet [flags]
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o path` |  | output directory or primary albedo PNG path for PBR maps (required) |
-| `-repeat repeat` | `4` | periodic pattern repeat count per tile (2..16) |
+| `-repeat repeat` | `4` | periodic pattern repeat count per tile (2..16; 1..32 for the wet styles) |
 | `-seed seed` | `42` | deterministic integer seed |
-| `-size resolution` | `512` | square texture resolution in pixels (16..2048) |
-| `-style style` | `fan` | cobblestone street pattern style (fan, medieval, wet) |
+| `-size resolution` | `512` | square texture resolution in pixels (16..2048; 16..4096 for the wet styles) |
+| `-style style` | `fan` | cobblestone street pattern style (fan, medieval, wet), or a wet style (rain, puddle, mossy): rain-slicked cobbles, reflective puddle setts or mossy medieval cobbles |
 | `-tint #RRGGBB` |  | optional #RRGGBB hex stone albedo tint |
 | `-wear wear` | `0.35` | surface wear, edge chipping, and weathering wear factor (0..1) |
-
-## kiln gen tex cobblewet
-
-Synthesize seamless procedural rain-slicked wet cobblestone, reflective puddle sett paving, and mossy rain-drenched medieval cobbles PBR maps.
-
-```sh
-kiln gen tex cobblewet [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o directory` |  | output directory for seamless PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required) |
-| `-repeat repeat` | `4` | cobble course repeat factor per tile (1..32) |
-| `-seed seed` | `42` | deterministic integer seed for stone layout, puddles, and moss |
-| `-size size` | `512` | square output texture size in pixels (16..4096) |
-| `-style style` | `rain` | wet cobblestone surface style (rain, puddle, mossy) |
-| `-tint #RRGGBB` |  | optional base stone #RRGGBB hex color override |
-| `-wear factor` | `0.35` | surface wear, puddle pooling, and moss encroachment factor (0..1) |
 
 ## kiln gen tex concrete
 
@@ -5414,32 +5354,6 @@ kiln gen tex thatch [flags]
 | `-tiers tiers` | `4` | horizontal bundle courses or twine tiers across Y (1..32) |
 | `-weathering weathering` | `0.35` | sun-bleaching and age weathering factor (0..1) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
-
-## kiln gen tex tile
-
-Synthesize seamless procedural architectural ceramic subway, square, hex, checkerboard, and Moroccan zellige tile PBR textures.
-
-```sh
-kiln gen tex tile [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-bevel width` | `0.08` | beveled tile edge profile width (0..0.3) |
-| `-cols columns` | `6` | tile columns across X (2..64) |
-| `-grout fraction` | `0.06` | grout line width fraction (0.01..0.25) |
-| `-grout-color #RRGGBB` |  | optional grout #RRGGBB hex color override |
-| `-height height` | `512` | output texture height in pixels (16..4096) |
-| `-heightmap` |  | output grayscale height/bump map instead of RGB albedo |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output ceramic tile texture PNG file (required) |
-| `-pattern pattern` | `subway` | tile layout pattern (subway, square, hex, checker, moroccan) |
-| `-preset preset` | `white-subway` | ceramic tile color preset (white-subway, pool-aqua, terracotta, diner-bw, emerald-zellige, slate-modern) |
-| `-rows rows` | `12` | tile rows across Y (2..64) |
-| `-seed seed` | `1` | deterministic integer seed |
-| `-tile-color #RRGGBB` |  | optional primary tile #RRGGBB hex color override |
-| `-variation amount` | `0.12` | per-tile glaze shade jitter and surface micro-glaze amount (0..1) |
-| `-width width` | `512` | output texture width in pixels (16..4096) |
 
 ## kiln gen tex trackrubber
 
