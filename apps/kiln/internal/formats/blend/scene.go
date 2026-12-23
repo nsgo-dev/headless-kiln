@@ -569,6 +569,7 @@ func (f *File) SceneOptions(opts Options) (*Scene, error) {
 	}
 	r.polygonizeMetaballs()
 	r.lightLinks()
+	r.renderHidden()
 	if scene.Valid() {
 		if b := scene.Deref("camera"); b != nil {
 			r.sc.Camera = r.objects[b]
@@ -590,6 +591,67 @@ func (r *reader) otherActions() []*Action {
 		}
 	}
 	return out
+}
+
+// Render visibility flags: Object.restrictflag's and Collection.flag's hide_render.
+const (
+	obHideRender  = 1 << 2
+	colHideRender = 1 << 3
+)
+
+// renderHidden reports each object of the scene Blender's glTF exporter would leave out with its Renderable Objects option on, which is off by default, so it is exported (io_scene_gltf2/blender/exp/tree.py, VExportTree.node_filter_inheritable_is_kept): an object hidden in renders itself, or one whose every collection is, of the collections that hold it directly, the file's and the scenes' own (bpy.types.Object.users_collection), such as boolean cutters and Rigify's widgets. An object hidden by its collections is reported once, under the first of them.
+func (r *reader) renderHidden() {
+	hiders := map[*Block][]Value{}
+	shown := map[*Block]bool{}
+	for _, cb := range r.f.BlocksByCode(IDCode("GR")) {
+		col := r.f.View(cb)
+		for _, co := range col.List("gobject") {
+			if ob := co.Deref("ob"); ob != nil {
+				if col.Int("flag")&colHideRender != 0 {
+					hiders[ob] = append(hiders[ob], col)
+				} else {
+					shown[ob] = true
+				}
+			}
+		}
+	}
+	for _, sb := range r.f.BlocksByCode(IDCode("SC")) {
+		for _, co := range r.f.View(sb).Get("master_collection").List("gobject") {
+			if ob := co.Deref("ob"); ob != nil {
+				shown[ob] = true
+			}
+		}
+	}
+	var cols []Value
+	hidden := map[*Block][]string{}
+	for _, o := range r.sc.Objects {
+		if o.InstancedBy != nil {
+			// An object its parent instances is not exported where it is; its copies are.
+			continue
+		}
+		b := o.Value.Block()
+		if hs := hiders[b]; len(hs) > 0 && !shown[b] {
+			if hidden[hs[0].Block()] == nil {
+				cols = append(cols, hs[0])
+			}
+			hidden[hs[0].Block()] = append(hidden[hs[0].Block()], o.Name)
+			continue
+		}
+		if o.Value.Int("restrictflag")&obHideRender != 0 {
+			r.warn("render_hidden", o.Name, "the object is hidden in renders and is exported, as Blender's glTF exporter exports it with its Renderable Objects option off, the default; put it in the %s collection to leave it out", notExported)
+		}
+	}
+	for _, c := range cols {
+		r.warn("render_hidden", c.IDName(), "the collection is hidden in renders, and the objects only it and other collections hidden in renders hold are exported, as Blender's glTF exporter exports them with its Renderable Objects option off, the default: %s; put them in the %s collection to leave them out", nameList(hidden[c.Block()], 8), notExported)
+	}
+}
+
+// nameList joins up to n names with commas, saying how many more there are.
+func nameList(names []string, n int) string {
+	if len(names) <= n {
+		return strings.Join(names, ", ")
+	}
+	return fmt.Sprintf("%s and %d more", strings.Join(names[:n], ", "), len(names)-n)
 }
 
 // notExported names the collection whose objects Blender's glTF exporter leaves out wherever they are.
