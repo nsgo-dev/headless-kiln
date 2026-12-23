@@ -290,6 +290,8 @@ type blendImport struct {
 	// timeMeshes holds, by frame, the meshes frameNodes evaluated for an object whose modifier stack changes over time and keeps its vertex count, which simTargets bakes; framed the objects frameNodes drew a child for each frame of, which get no morph targets.
 	timeMeshes map[*blend.Object]map[int]*blend.Mesh
 	framed     map[*blend.Object]bool
+	// solved holds the scene evaluated at each frame a time-varying modifier stack is baked at (solvedAt).
+	solved map[int]solvedFrame
 	// rigid is the scene's rigid body world, nil for none, and rigidAnims the bodies its baked cache moves.
 	rigid      *blendsim.RigidWorld
 	rigidAnims []rigidAnim
@@ -684,7 +686,7 @@ func (bi *blendImport) clips() {
 	}
 	// Drivers are evaluated at the posed frame only.
 	for _, o := range bi.sc.Objects {
-		if bi.nodes[o] != nil && o.Anim != nil && slices.ContainsFunc(o.Anim.Drivers, drivesImported) {
+		if bi.nodes[o] != nil && o.Anim != nil && slices.ContainsFunc(o.Anim.Drivers, func(c *blend.FCurve) bool { return drivesImported(c) && !isModifierPath(c.Path) }) {
 			bi.bd.drop("animation", o.Name, "its clips leave out the transforms its drivers set, which keep the posed frame's values")
 		}
 		if bi.morphs[o] != nil && o.Mesh.KeyAnim != nil && len(o.Mesh.KeyAnim.Drivers) > 0 {

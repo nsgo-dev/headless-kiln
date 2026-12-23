@@ -2,10 +2,12 @@ package sceneimport
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendconstraint"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
 )
 
@@ -29,34 +31,46 @@ func modifierPath(path string) (name, prop string, ok bool) {
 	return name, prop, ok && prop != "" && !strings.ContainsAny(prop, ".[")
 }
 
-// animatedModifiers returns, by modifier name, the paths of the properties of o's modifiers that the actions o plays animate and modifierFields bakes.
+// isModifierPath reports whether path is a property of one of an object's modifiers (modifierPath).
+func isModifierPath(path string) bool {
+	_, _, ok := modifierPath(path)
+	return ok
+}
+
+// animatedModifiers returns, by modifier name, the paths of the properties of o's modifiers that the actions o plays animate or its drivers set and modifierFields bakes.
 func animatedModifiers(o *blend.Object) map[string][]string {
 	var out map[string][]string
-	for _, st := range o.Anim.Actions() {
-		s := st.Action.SlotFor(st.SlotHandle, "OB")
-		if s == nil {
-			continue
+	note := func(c *blend.FCurve) {
+		name, prop, ok := modifierPath(c.Path)
+		if !ok {
+			return
 		}
-		for _, c := range s.Curves {
-			name, prop, ok := modifierPath(c.Path)
-			if !ok {
-				continue
-			}
-			for _, md := range o.Modifiers {
-				if md.Name == name && modifierFields[md.Kind][prop] != "" {
-					if out == nil {
-						out = map[string][]string{}
-					}
-					out[name] = append(out[name], c.Path)
+		for _, md := range o.Modifiers {
+			if md.Name == name && modifierFields[md.Kind][prop] != "" && !slices.Contains(out[name], c.Path) {
+				if out == nil {
+					out = map[string][]string{}
 				}
+				out[name] = append(out[name], c.Path)
 			}
+		}
+	}
+	for _, st := range o.Anim.Actions() {
+		if s := st.Action.SlotFor(st.SlotHandle, "OB"); s != nil {
+			for _, c := range s.Curves {
+				note(c)
+			}
+		}
+	}
+	if o.Anim != nil {
+		for _, c := range o.Anim.Drivers {
+			note(c)
 		}
 	}
 	return out
 }
 
-// animateModifiers sets the properties of o's modifiers that its actions animate and modifierFields bakes to their values at frame, and returns what puts the saved values back.
-func animateModifiers(o *blend.Object, frame float64) func() {
+// animateModifiers sets the properties of o's modifiers that its actions animate or its drivers set, as st evaluates them at its frame, and modifierFields bakes to their values there, a driver's over an action's, and returns what puts the saved values back.
+func animateModifiers(o *blend.Object, st *blend.State) func() {
 	if animatedModifiers(o) == nil {
 		return func() {}
 	}
@@ -64,7 +78,11 @@ func animateModifiers(o *blend.Object, frame float64) func() {
 	for i, md := range o.Modifiers {
 		saved[i] = md.Value
 	}
-	for ch, v := range o.Blended(frame) {
+	vals := o.Blended(st.Frame)
+	if os := st.Objects[o]; os != nil {
+		maps.Copy(vals, os.Modifiers)
+	}
+	for ch, v := range vals {
 		name, prop, ok := modifierPath(ch.Path)
 		if !ok {
 			continue
@@ -83,6 +101,30 @@ func animateModifiers(o *blend.Object, frame float64) func() {
 	}
 }
 
+// solvedFrame is the scene evaluated at one frame: its animation and drivers, and from them every object's world matrix and every armature's pose matrices with parents and constraints applied.
+type solvedFrame struct {
+	st   *blend.State
+	pose *blendconstraint.Pose
+}
+
+// solvedAt returns the scene evaluated at frame, memoised: its animation and drivers (blend.Scene.Evaluate), then its parents and constraints (blendconstraint.Stacks.Solve).
+func (bi *blendImport) solvedAt(frame float64) solvedFrame {
+	f := int(frame)
+	if s, ok := bi.solved[f]; ok {
+		return s
+	}
+	if bi.cons == nil {
+		bi.cons = blendconstraint.Read(bi.sc)
+	}
+	st := bi.sc.Evaluate(frame)
+	s := solvedFrame{st: st, pose: bi.cons.Solve(st)}
+	if bi.solved == nil {
+		bi.solved = map[int]solvedFrame{}
+	}
+	bi.solved[f] = s
+	return s
+}
+
 // bakesProperty reports whether path is a property of one of o's modifiers that o's baked meshes follow over time (modifierFields), in morph targets or in a child per frame, rather than one its clips leave out.
 func (bi *blendImport) bakesProperty(o *blend.Object, path string) bool {
 	name, prop, ok := modifierPath(path)
@@ -92,12 +134,13 @@ func (bi *blendImport) bakesProperty(o *blend.Object, path string) bool {
 	return slices.ContainsFunc(o.Modifiers, func(md blend.Modifier) bool { return md.Name == name && modifierFields[md.Kind][prop] != "" })
 }
 
-// meshAt returns mesh object o's mesh as its modifiers make it at frame: the objects of placed where their actions put them there (placeAt), and the modifier properties o's actions animate at their values there (animateModifiers).
+// meshAt returns mesh object o's mesh as its modifiers make it at frame: the objects of placed where the scene's animation, drivers, parents and constraints put them there, armatures posed (placeAt), and the modifier properties o's actions animate and its drivers set at their values there (animateModifiers).
 func (bi *blendImport) meshAt(o *blend.Object, placed []*blend.Object, frame float64) *blend.Mesh {
 	at := *bi.at
 	at.Frame = frame
-	unplace := bi.placeAt(placed, frame)
-	unanimate := animateModifiers(o, frame)
+	s := bi.solvedAt(frame)
+	unplace := placeAt(placed, s.pose)
+	unanimate := animateModifiers(o, s.st)
 	defer unplace()
 	defer unanimate()
 	return bi.modifiedAt(o, &at, false)

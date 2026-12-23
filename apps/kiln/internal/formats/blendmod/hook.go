@@ -130,7 +130,7 @@ func dist(a, b [3]float64) float64 {
 	return sqrt3(d)
 }
 
-// boneWorld returns the world transform of armature object ob's posed bone named bone, the pose matrix Blender saved for it at its head times the armature's world transform; ob's own world transform when bone is empty.
+// boneWorld returns the world transform of armature object ob's posed bone named bone, its pose matrix (blend.Object.PoseMat) at its head times the armature's world transform; ob's own world transform when bone is empty.
 func boneWorld(ob *blend.Object, bone string) (blend.Mat4, error) {
 	if bone == "" {
 		return ob.World, nil
@@ -138,10 +138,8 @@ func boneWorld(ob *blend.Object, bone string) (blend.Mat4, error) {
 	if ob.Type != "armature" {
 		return ob.World, nil
 	}
-	for _, pc := range ob.Value.Get("pose").List("chanbase") {
-		if pc.String("name") == bone {
-			return ob.World.Mul(mat4(pc.Floats("pose_mat"))), nil
-		}
+	if m, ok := ob.PoseMat(bone); ok {
+		return ob.World.Mul(m), nil
 	}
 	return blend.Mat4{}, fmt.Errorf("the bone %q is not in %s's pose", bone, ob.Name)
 }

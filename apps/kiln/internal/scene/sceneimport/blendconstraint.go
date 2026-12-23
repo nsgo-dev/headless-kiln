@@ -17,7 +17,10 @@ func bakesInfluence(path string) bool {
 
 // readConstraints reads the scene's object and bone constraint stacks, reporting what kiln does not evaluate.
 func (bi *blendImport) readConstraints() {
-	bi.cons = blendconstraint.Read(bi.sc)
+	// Baking a modifier stack that reads constrained objects may have read them already (solvedAt).
+	if bi.cons == nil {
+		bi.cons = blendconstraint.Read(bi.sc)
+	}
 	for _, w := range bi.cons.Warnings {
 		bi.bd.drop(w.Kind, w.Target, w.Detail)
 	}
