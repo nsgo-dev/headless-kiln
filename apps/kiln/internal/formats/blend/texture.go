@@ -1,29 +1,45 @@
 package blend
 
-// Legacy texture data-blocks and the texture influence of the Vertex Weight modifiers. This file was written from the Blender manual (Modeling > Modifiers > Edit > Vertex Weight Edit, and Texture Properties) and from the weights Blender's Python API reports for meshes evaluated with each setting, fitted numerically, without reference to Blender's source code.
+// Legacy texture data-blocks and the texture influence of the Vertex Weight, Displace, Wave and Warp modifiers. This file was written from the Blender manual (Modeling > Modifiers > Edit > Vertex Weight Edit, Deform > Displace, and Texture Properties), from the settings' stored values observed by saving files from Blender's Python API, and from the weights and positions Blender's Python API reports for meshes evaluated with each setting and image, fitted numerically, without reference to Blender's source code.
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
+	"image"
+	"image/color"
+	_ "image/jpeg" // Images packed into a .blend are PNG or JPEG files.
+	_ "image/png"
+	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendfunc"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendfunc/legacytex"
 )
 
-// The bits of a texture's stored flag.
+// The bits of a texture's stored flag and image flag (Tex.flag, Tex.imaflag).
 const (
-	texColorRamp = 1
-	texFlipAxis  = 2
-	texNoClamp   = 1024
+	texColorRamp    = 1
+	texFlipAxis     = 2
+	texNegAlpha     = 4
+	texCheckerOdd   = 8
+	texCheckerEven  = 16
+	texMirrorX      = 128
+	texMirrorY      = 256
+	texNoClamp      = 1024
+	texInterpolate  = 1
+	texUseAlpha     = 2
+	texImageFlip    = 16
+	texCalcAlpha    = 32
+	imageAlphaNone  = "none"
+	imageAlphaPre   = "premul"
+	imageAlphaPlain = "straight"
 )
 
-// LegacyTexture reads a Tex data-block into the legacy texture evaluator. Image textures, whose pixels live in an image data-block, are an error.
-func LegacyTexture(v Value) (*legacytex.Texture, error) {
+// LegacyTexture reads a Tex data-block into the legacy texture evaluator. An Image texture reads its image's pixels (legacyImage): packed, generated, or a file read through open (nil reads none), as the Displace, Wave, Warp and Vertex Weight modifiers sample it.
+func LegacyTexture(v Value, open func(path string) ([]byte, error)) (*legacytex.Texture, error) {
 	typ := legacytex.Type(v.Int("type"))
 	switch typ {
-	case legacytex.Clouds, legacytex.Wood, legacytex.Marble, legacytex.Magic, legacytex.Blend, legacytex.Stucci, legacytex.Noise, legacytex.Musgrave, legacytex.VoronoiTex, legacytex.DistortedNoise:
-	case legacytex.Image:
-		return nil, fmt.Errorf("the image texture %s is not evaluated", v.IDName())
+	case legacytex.Clouds, legacytex.Wood, legacytex.Marble, legacytex.Magic, legacytex.Blend, legacytex.Stucci, legacytex.Noise, legacytex.Musgrave, legacytex.VoronoiTex, legacytex.DistortedNoise, legacytex.Image:
 	default:
 		return nil, fmt.Errorf("texture type %d is not evaluated", typ)
 	}
@@ -55,7 +71,148 @@ func LegacyTexture(v Value) (*legacytex.Texture, error) {
 			return [4]float32{c.R, c.G, c.B, c.A}
 		}
 	}
+	if typ == legacytex.Image {
+		imaflag := v.Int("imaflag")
+		// An Image texture keeps its axis swap in its image flag.
+		t.FlipAxis = imaflag&texImageFlip != 0
+		t.ImageSampling = legacytex.ImageSampling{
+			Interpolation: imaflag&texInterpolate != 0, FilterSize: f32("filtersize"),
+			Extension: legacytex.Extension(v.Int("extend")), Repeat: [2]int{int(v.Int("xrepeat")), int(v.Int("yrepeat"))},
+			Mirror:     [2]bool{flag&texMirrorX != 0, flag&texMirrorY != 0},
+			CheckerOdd: flag&texCheckerOdd != 0, CheckerEven: flag&texCheckerEven != 0, CheckerDistance: f32("checkerdist"),
+			Crop:     [4]float32{f32("cropxmin"), f32("cropymin"), f32("cropxmax"), f32("cropymax")},
+			UseAlpha: imaflag&texUseAlpha != 0, CalcAlpha: imaflag&texCalcAlpha != 0, InvertAlpha: flag&texNegAlpha != 0,
+		}
+		var err error
+		if t.Image, err = legacyImage(v.Get("ima"), open); err != nil {
+			return nil, fmt.Errorf("the image texture %s: %w", v.IDName(), err)
+		}
+	}
 	return &t, nil
+}
+
+// legacyImage returns the pixels an Image texture samples from image v, as Blender's image buffer holds them, nil (which samples as zero, as Blender samples no image or one that does not load) for no image or a file that cannot be read.
+//
+// An 8-bit image keeps its file's bytes whatever its colour space, as straight colour: premultiplied alpha divided out to the nearest byte, and an ignored alpha made opaque outside Non-Color. A 16-bit image, a generated float image and any other deeper one become floats, which the texture treats as premultiplied: a Non-Color image keeps its values, an sRGB one is decoded to linear (a Linear Rec.709 one kept as it is), with straight alpha then multiplied in, premultiplied alpha divided out for the decoding and back in after where it is not zero, and channel-packed and ignored alpha left apart.
+func legacyImage(v Value, open func(path string) ([]byte, error)) (*legacytex.ImageBuffer, error) {
+	if !v.Valid() {
+		return nil, nil
+	}
+	img, why := ReadImage(v)
+	if img == nil {
+		if why == "the image has no file" {
+			return nil, nil
+		}
+		return nil, errors.New(why)
+	}
+	var pix image.Image
+	switch {
+	case img.Source == "sequence" || img.Source == "tiled":
+		return nil, fmt.Errorf("the image %s is an image %s, which kiln does not sample for a texture", img.Name, map[string]string{"sequence": "sequence", "tiled": "of tiles (UDIM)"}[img.Source])
+	case img.Generated != nil:
+		if pix = img.Generated.Pixels(); pix == nil {
+			return nil, fmt.Errorf("the generated image %s is %dx%d, too large to sample", img.Name, img.Generated.Width, img.Generated.Height)
+		}
+	default:
+		data := img.Packed
+		if data == nil {
+			if open == nil {
+				return nil, fmt.Errorf("the image %s is a file, which cannot be read here", img.Name)
+			}
+			var err error
+			if data, err = open(img.Path); err != nil {
+				return nil, nil
+			}
+		}
+		var err error
+		if pix, _, err = image.Decode(bytes.NewReader(data)); err != nil {
+			return nil, fmt.Errorf("the image %s is not a PNG or JPEG image kiln decodes: %w", img.Name, err)
+		}
+	}
+	return imageBuffer(img, pix)
+}
+
+// imageBuffer converts decoded pixels as legacyImage describes, rows bottom to top.
+func imageBuffer(img *Image, pix image.Image) (*legacytex.ImageBuffer, error) {
+	b := pix.Bounds()
+	w, h := b.Dx(), b.Dy()
+	cs := strings.ToLower(img.ColorSpace)
+	data := strings.Contains(cs, "non-color") || strings.Contains(cs, "raw") || strings.Contains(cs, "data")
+	mode := img.AlphaMode
+	out := &legacytex.ImageBuffer{Width: w, Height: h, AlphaIgnore: mode == imageAlphaNone}
+	if f, ok := pix.(*FloatImage); ok {
+		// A generated float image holds linear values, which the texture reads as they are.
+		out.Float = make([]float32, len(f.Pix))
+		for y := range h {
+			copy(out.Float[(h-1-y)*w*4:(h-y)*w*4], f.Pix[y*w*4:(y+1)*w*4])
+		}
+		return out, nil
+	}
+	switch pix.(type) {
+	case *image.NRGBA64, *image.RGBA64, *image.Gray16:
+	default:
+		out.Bytes = make([]uint8, w*h*4)
+		for y := range h {
+			row := (h - 1 - y) * w * 4
+			for x := range w {
+				c := color.NRGBAModel.Convert(pix.At(b.Min.X+x, b.Min.Y+y)).(color.NRGBA)
+				px := [4]uint8{c.R, c.G, c.B, c.A}
+				switch {
+				case data:
+				case mode == imageAlphaPre:
+					for k := range 3 {
+						px[k] = uint8(unpremultiplyByte(uint32(px[k]), uint32(px[3])))
+					}
+				case mode == imageAlphaNone:
+					px[3] = 255
+				}
+				copy(out.Bytes[row+x*4:], px[:])
+			}
+		}
+		return out, nil
+	}
+	var decode func(float32) float32
+	switch {
+	case data, cs == "linear rec.709", cs == "linear":
+	case cs == "srgb":
+		decode = srgbDecode
+	default:
+		return nil, fmt.Errorf("the image %s is 16-bit in the colour space %q, which kiln does not convert for a texture", img.Name, img.ColorSpace)
+	}
+	out.Float = make([]float32, w*h*4)
+	for y := range h {
+		row := (h - 1 - y) * w * 4
+		for x := range w {
+			c := color.NRGBA64Model.Convert(pix.At(b.Min.X+x, b.Min.Y+y)).(color.NRGBA64)
+			v := [4]float32{float32(c.R) / 65535, float32(c.G) / 65535, float32(c.B) / 65535, float32(c.A) / 65535}
+			if decode != nil {
+				a := v[3]
+				div := mode == imageAlphaPre && a > 0
+				for k := range 3 {
+					if div {
+						v[k] /= a
+					}
+					v[k] = decode(v[k])
+					if div || mode == imageAlphaPlain {
+						v[k] *= a
+					}
+				}
+			}
+			copy(out.Float[row+x*4:], v[:])
+		}
+	}
+	return out, nil
+}
+
+// unpremultiplyByte divides alpha a out of the byte c, rounding to the nearest byte within 255: a colour where the alpha is zero comes out full.
+func unpremultiplyByte(c, a uint32) uint32 {
+	switch {
+	case a == 0 && c == 0:
+		return 0
+	case a == 0:
+		return 255
+	}
+	return min((c*255+a/2)/a, 255)
 }
 
 // colorBand reads a ColorBand, a texture's colour ramp.
@@ -96,54 +253,16 @@ const (
 	texChannelAlpha     = 8
 )
 
-// textureInfluence returns each vertex's value of a Vertex Weight modifier's mask texture in the chosen channel, the texture sampled as the modifiers read it at the vertex's local or world position, its position in the map object's space (or a bone's of an armature map object, posed; the local position without an object), or its UV from -1 to 1 (the local position without a UV map). A vertex reads its UV from the first of its corners.
+// textureInfluence returns each vertex's value of a Vertex Weight modifier's mask texture in the chosen channel, the texture sampled as textureCoords places it.
 func textureInfluence(o *Object, m *Mesh, md Modifier) ([]float64, error) {
 	v := md.Value
-	tex, err := LegacyTexture(v.Get("mask_texture"))
+	tex, err := LegacyTexture(v.Get("mask_texture"), md.Open)
 	if err != nil {
 		return nil, err
 	}
-	pos := make([][3]float64, len(m.Positions))
-	for i := range pos {
-		pos[i] = m.pos(int32(i))
-	}
-	switch mapping := v.Int("mask_tex_mapping"); mapping {
-	case texMapLocal:
-	case texMapGlobal:
-		for i, p := range pos {
-			pos[i] = o.World.Point(p)
-		}
-	case texMapObject:
-		space, err := warpSpace(md.Objects["mask_tex_map_obj"], v.String("mask_tex_map_bone"))
-		if err != nil {
-			return nil, err
-		}
-		if space == nil {
-			break
-		}
-		inv, ok := space.Inverse()
-		if !ok {
-			return nil, errors.New("the texture's map object has a singular transform")
-		}
-		to := inv.Mul(o.World)
-		for i, p := range pos {
-			pos[i] = to.Point(p)
-		}
-	case texMapUV:
-		layer := m.uvLayer(v.String("mask_tex_uvlayer_name"))
-		if layer < 0 {
-			break
-		}
-		seen := make([]bool, len(pos))
-		for c, vert := range m.CornerVerts {
-			if !seen[vert] {
-				seen[vert] = true
-				uv := m.UVs[layer].Data[c]
-				pos[vert] = [3]float64{2*float64(uv[0]) - 1, 2*float64(uv[1]) - 1, 0}
-			}
-		}
-	default:
-		return nil, fmt.Errorf("texture coordinates %d are not evaluated", mapping)
+	pos, err := textureCoords(o, m, m.Positions, v.Int("mask_tex_mapping"), md.Objects["mask_tex_map_obj"], v.String("mask_tex_map_bone"), v.String("mask_tex_uvlayer_name"))
+	if err != nil {
+		return nil, err
 	}
 	channel := v.Int("mask_tex_use_channel")
 	if channel < texChannelIntensity || channel > texChannelAlpha {
@@ -151,7 +270,7 @@ func textureInfluence(o *Object, m *Mesh, md Modifier) ([]float64, error) {
 	}
 	out := make([]float64, len(pos))
 	for i, p := range pos {
-		r := tex.Evaluate([3]float32{float32(p[0]), float32(p[1]), float32(p[2])}).ForModifier()
+		r := tex.Evaluate(p).ForModifier()
 		switch channel {
 		case texChannelIntensity:
 			out[i] = float64(r.Intensity)
@@ -165,6 +284,87 @@ func textureInfluence(o *Object, m *Mesh, md Modifier) ([]float64, error) {
 		}
 	}
 	return out, nil
+}
+
+// ModifierTexture samples the texture of a Displace, Wave or Warp modifier (their texture, texmapping, map_object, map_bone and uvlayer_name) at each of the positions ps of m's vertices, as textureCoords places them, each result as those modifiers read it (legacytex.Result.ForModifier); nil when the modifier has no texture.
+func ModifierTexture(o *Object, m *Mesh, md Modifier, ps [][3]float32) ([]legacytex.Result, error) {
+	v := md.Value
+	tv := v.Get("texture")
+	if !tv.Valid() {
+		return nil, nil
+	}
+	tex, err := LegacyTexture(tv, md.Open)
+	if err != nil {
+		return nil, err
+	}
+	pos, err := textureCoords(o, m, ps, v.Int("texmapping"), md.Objects["map_object"], v.String("map_bone"), v.String("uvlayer_name"))
+	if err != nil {
+		return nil, err
+	}
+	out := make([]legacytex.Result, len(pos))
+	for i, p := range pos {
+		out[i] = tex.Evaluate(p).ForModifier()
+	}
+	return out, nil
+}
+
+// textureCoords returns where a modifier samples its texture at each vertex of m, at the positions ps: its local or world position, its position in the map object's space (or a bone's of an armature map object, posed; the local position without an object), or its UV from -1 to 1 in the named UV map or, unnamed, the active one (the local position without a UV map). A vertex reads its UV from the first of its corners.
+func textureCoords(o *Object, m *Mesh, ps [][3]float32, mapping int64, mapOb *Object, bone, uvName string) ([][3]float32, error) {
+	pos := make([][3]float32, len(ps))
+	copy(pos, ps)
+	xf := func(to Mat4) {
+		for i, p := range pos {
+			q := to.Point([3]float64{float64(p[0]), float64(p[1]), float64(p[2])})
+			pos[i] = [3]float32{float32(q[0]), float32(q[1]), float32(q[2])}
+		}
+	}
+	switch mapping {
+	case texMapLocal:
+	case texMapGlobal:
+		xf(o.World)
+	case texMapObject:
+		space, err := warpSpace(mapOb, bone)
+		if err != nil {
+			return nil, err
+		}
+		if space == nil {
+			break
+		}
+		inv, ok := space.Inverse()
+		if !ok {
+			return nil, errors.New("the texture's map object has a singular transform")
+		}
+		xf(inv.Mul(o.World))
+	case texMapUV:
+		layer := m.activeUV()
+		if uvName != "" {
+			layer = m.uvLayer(uvName)
+		}
+		if layer < 0 {
+			break
+		}
+		seen := make([]bool, len(pos))
+		for c, vert := range m.CornerVerts {
+			if !seen[vert] {
+				seen[vert] = true
+				uv := m.UVs[layer].Data[c]
+				pos[vert] = [3]float32{float32(2*float64(uv[0]) - 1), float32(2*float64(uv[1]) - 1), 0}
+			}
+		}
+	default:
+		return nil, fmt.Errorf("texture coordinates %d are not evaluated", mapping)
+	}
+	return pos, nil
+}
+
+// activeUV returns the index of m's active UV map, which the modifiers that sample a texture by UV read when they name none: the one the mesh names active, else its render one (m.UVs[0]); -1 for a mesh without UV maps.
+func (m *Mesh) activeUV() int {
+	if b := m.Value.Deref("active_uv_map_attribute"); b != nil {
+		if i := m.uvLayer(cString(b.Data)); i >= 0 {
+			return i
+		}
+	}
+	return m.uvLayer("")
 }
 
 // hsv converts a colour to hue, saturation and value, each in [0, 1].

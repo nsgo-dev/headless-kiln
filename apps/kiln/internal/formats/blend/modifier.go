@@ -904,21 +904,22 @@ func (m *Mesh) splitVertices(corner, source []int32) *Mesh {
 	return out
 }
 
-// displaceModifier moves each vertex by the strength times one less the midlevel, as a modifier without a texture reads a full texture value, times its weight in the vertex group: along the vertex's normal (its custom normal for Custom Normal, when the mesh has custom normals) or along the object's X, Y or Z axis, or the world's as the object's transposed matrix carries it. RGB to XYZ, which needs a texture's colour, leaves the mesh as it is.
+// displaceModifier moves each vertex by the strength times its texture value less the midlevel, times its weight in the vertex group: along the vertex's normal (its custom normal for Custom Normal, when the mesh has custom normals) or along the object's X, Y or Z axis, or the world's as the object's transposed matrix carries it; for RGB to XYZ by each of the colour's channels less the midlevel along the matching axis. The texture is sampled as ModifierTexture does, its intensity the average of a colour's channels; a modifier without a texture reads a full value, white, and its RGB to XYZ leaves the mesh as it is.
 func displaceModifier(o *Object, m *Mesh, md Modifier) (*Mesh, error) {
 	v := md.Value
-	if v.Ptr("texture") != 0 {
-		return nil, errors.New("displacement by a texture is not evaluated")
-	}
 	dir := v.Int("direction")
 	if dir < 0 || dir > displaceCustomNormal {
 		return nil, fmt.Errorf("displacement direction %d is not evaluated", dir)
 	}
-	if dir == displaceRGB {
+	tex, err := ModifierTexture(o, m, md, m.Positions)
+	if err != nil {
+		return nil, err
+	}
+	if dir == displaceRGB && tex == nil {
 		// Without a texture there is no colour to move by, and Blender leaves the mesh where it is.
 		return m, nil
 	}
-	amount := (1 - v.Float("midlevel")) * v.Float("strength")
+	mid, strength := v.Float("midlevel"), v.Float("strength")
 	var weights []float64
 	if name := v.String("defgrp_name"); name != "" {
 		w, ok := groupWeights(o, m, name)
@@ -931,33 +932,53 @@ func displaceModifier(o *Object, m *Mesh, md Modifier) (*Mesh, error) {
 			}
 		}
 	}
+	global := v.Int("space") == displaceGlobal
+	// axisOf is the object-space direction of axis k: the object's own, or the world's, which Blender turns into the object's space by the transpose of the object's rotation and scale; for a scaled object that is not the inverse, and the axis is the matrix's row.
+	axisOf := func(k int) [3]float64 {
+		if global {
+			w := o.World
+			return [3]float64{w[k], w[4+k], w[8+k]}
+		}
+		var a [3]float64
+		a[k] = 1
+		return a
+	}
 	var normals [][3]float64
 	var axis [3]float64
 	switch {
+	case dir == displaceRGB:
 	case dir == displaceNormal || (dir == displaceCustomNormal && !m.hasCustomNormals()):
 		normals = m.vertexNormals()
 	case dir == displaceCustomNormal:
 		normals = m.customVertexNormals()
-	case v.Int("space") == displaceGlobal:
-		// Blender turns the world axis into the object's space by the transpose of the object's rotation and scale, which for a scaled object is not the inverse: the axis is the matrix's row.
-		w := o.World
-		axis = [3]float64{w[dir], w[4+dir], w[8+dir]}
 	default:
-		axis[dir] = 1
+		axis = axisOf(int(dir))
 	}
 	out := *m
 	out.Positions = make([][3]float32, len(m.Positions))
 	delta := make([][3]float64, len(m.Positions))
 	for i, p := range m.Positions {
-		d := amount
+		w := strength
 		if weights != nil {
-			d *= weights[i]
+			w *= weights[i]
 		}
-		a := axis
-		if normals != nil {
-			a = normals[i]
+		switch {
+		case dir == displaceRGB:
+			c := tex[i].RGBA
+			for k := range 3 {
+				delta[i] = add3(delta[i], scale3(axisOf(k), (float64(c[k])-mid)*w))
+			}
+		default:
+			a := axis
+			if normals != nil {
+				a = normals[i]
+			}
+			value := 1.0
+			if tex != nil {
+				value = float64(tex[i].Intensity)
+			}
+			delta[i] = scale3(a, (value-mid)*w)
 		}
-		delta[i] = scale3(a, d)
 		out.Positions[i] = [3]float32{float32(float64(p[0]) + delta[i][0]), float32(float64(p[1]) + delta[i][1]), float32(float64(p[2]) + delta[i][2])}
 	}
 	out.ShapeKeys = make([]ShapeKey, len(m.ShapeKeys))
