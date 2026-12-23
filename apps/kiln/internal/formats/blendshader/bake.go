@@ -54,15 +54,16 @@ func Compile(m *blend.Material, opts Options) *Shader {
 	if s.g.output == nil {
 		s.warn("shader_node", "the material has no material output; it draws black")
 	}
+	if s.g.output != nil {
+		if in := s.g.output.socket("Surface"); in != nil && in.src != nil && in.src.node.idname == "ShaderNodeBsdfPrincipled" {
+			s.principled = in.src.node
+			s.g.clip = detectAlphaClip(s.principled)
+		}
+	}
 	// Cycles makes a bump of the displacement unless the material only moves its vertices.
 	s.c = compile(s.g, opts, s.warn, compileFor{displace: true, bump: m.Displacement != blend.DisplaceTrue, moves: m.Displacement != blend.DisplaceBump})
 	s.p = s.c.p
 	s.p.matIndex = float32(m.Value.Int("index"))
-	if s.g.output != nil {
-		if in := s.g.output.socket("Surface"); in != nil && in.src != nil && in.src.node.idname == "ShaderNodeBsdfPrincipled" {
-			s.principled = in.src.node
-		}
-	}
 	return s
 }
 
@@ -168,6 +169,9 @@ type Result struct {
 	Emission            [3]float32
 	// AlphaVaries is set when the alpha comes from a map.
 	AlphaVaries bool
+	// AlphaClip is set when the material clips its alpha at AlphaCutoff before the Principled BSDF, which glTF draws as alpha MASK; the alpha is then the alpha before the clip.
+	AlphaClip   bool
+	AlphaCutoff float32
 	// VertexColor is set when the base colour is the colour attribute VertexColor names on Shader, which glTF draws as the mesh's COLOR_0.
 	VertexColor bool
 	// NormalScale scales the normal map's X and Y.
@@ -244,6 +248,7 @@ func tileOffset(tile int) (float32, float32) {
 func (s *Shader) BakeTile(surf *Surface, tile int) *Result {
 	p := s.p
 	r := &Result{NormalScale: 1}
+	s.setClip(r)
 	var varying [numChannels]bool
 	pass := s.passThrough(surf, &varying, tile)
 	surfVaries := p.surface >= 0 && p.cvary[p.surface]
@@ -284,6 +289,13 @@ func (s *Shader) BakeTile(surf *Surface, tile int) *Result {
 	return r
 }
 
+// setClip records the material's alpha clip on r.
+func (s *Shader) setClip(r *Result) {
+	if c := s.g.clip; c != nil && !c.folded {
+		r.AlphaClip, r.AlphaCutoff = true, c.cutoff
+	}
+}
+
 // Uniform says which of a material's glTF factors stand for its whole surface, as they do where the channel does not vary over it.
 type Uniform struct {
 	BaseColor, Alpha, Metallic, Roughness, Emission bool
@@ -307,6 +319,7 @@ func (s *Shader) Factors() (*Result, Uniform) {
 		}
 	}
 	r := &Result{NormalScale: 1}
+	s.setClip(r)
 	u := s.uniform()
 	setFactors(r, &u)
 	return r, Uniform{BaseColor: !varying[chBase], Alpha: !varying[chAlpha], Metallic: !varying[chMetal], Roughness: !varying[chRough], Emission: !varying[chEmit]}

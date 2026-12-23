@@ -12,6 +12,8 @@ The node evaluation of this package is a Go port of parts of the Cycles renderer
 - src/kernel/svm/displace.h, src/scene/shader_graph.cpp (bump_from_displacement) and src/scene/mesh_displace.cpp, for the Displacement and Vector Displacement nodes, the bump Cycles makes of a displacement and how it moves a mesh's vertices and rebuilds its normals (displace.go);
 - src/kernel/geom/shader_data.h (shader_setup_from_background) and src/kernel/camera/projection.h, for the point a world is shaded at and the Environment Texture's equirectangular and mirror ball projections (world.go, image.go).
 
+How a material's alpha clip is found in alphaclip.go (detectAlphaClip, mathFeeding and constantInput) follows Blender's glTF exporter (the io_scene_gltf2 add-on bundled with Blender 5.2, https://github.com/KhronosGroup/glTF-Blender-IO), SPDX-FileCopyrightText: 2018-2021 The glTF-Blender-IO authors, licensed under the Apache License, Version 2.0: blender/exp/material/search_node_tree.py (detect_alpha_clip, NodeNav.get_constant and gather_alpha_info), rewritten in Go over the flattened node graph.
+
 The reduction of shaders to glTF's lobes, the tangent-space normal bake, the quad triangulation and the reading of Blender's node data were written independently from glTF's specification, the notes on baking in MikkTSpace's mikktspace.h (Morten S. Mikkelsen, zlib licence), the Blender manual and Blender's Python API, and matched to the maps Blender 5.2 bakes with Cycles by the generator in testdata/gen, without using Blender's GPL source.
 
 The wireframe of svm/wireframe.h is distributed under the following license, the BSD 3-Clause license.

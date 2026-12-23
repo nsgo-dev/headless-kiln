@@ -59,6 +59,8 @@ type graph struct {
 	depth  int
 	// socket overrides the default values of the material's own nodes' sockets (Options.Socket).
 	socket func(path string, v *[3]float32)
+	// clip is the alpha clip before the material's Principled BSDF, nil for none.
+	clip *alphaClip
 }
 
 // maxGroupDepth bounds group nesting, so a group that contains itself through a broken file is not followed forever.

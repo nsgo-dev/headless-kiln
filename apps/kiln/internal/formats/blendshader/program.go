@@ -329,6 +329,17 @@ func (x *nc) in(in *input) operand {
 	return operand{kind: srcReg, reg: r, from: o.typ, to: in.typ}
 }
 
+// varies reports whether operand o varies over the surface.
+func (c *compiler) varies(o operand) bool {
+	switch o.kind {
+	case srcConst:
+		return false
+	case srcReg:
+		return c.p.vary[o.reg]
+	}
+	return true
+}
+
 // get returns the operand of the input with the identifier or name; a missing input reads as zero of type float.
 func (x *nc) get(names ...string) operand {
 	in := x.n.socket(names...)

@@ -202,11 +202,30 @@ func principledBSDF(x *nc) {
 	emitC, emitS := pin(x, "Emission Color", vec{}), pin(x, "Emission Strength", vec{X: 1})
 	film, filmIOR := pin(x, "Thin Film Thickness", vec{}), pin(x, "Thin Film IOR", vec{X: 1.33})
 	// Before 4.0 the sheen tint was a float mixing white towards the base colour, and the specular tint likewise; they read here as grey colours.
+	clip := x.c.g.clip
+	if clip != nil && clip.bsdf != x.n {
+		clip = nil
+	}
+	if clip != nil && !x.c.varies(alpha) {
+		clip.folded = true
+	}
 	r := x.cout()
 	x.run(func(e *ectx) {
 		a := clamp01(e.f(alpha))
+		t := 1 - a
+		switch {
+		case clip != nil && clip.folded:
+			a = 0
+			if clip.keeps(e.f(alpha)) {
+				a = 1
+			}
+			t = 1 - a
+		case clip != nil:
+			// The alpha is the alpha before the clip, which glTF's mask cuts, and the BSDF is drawn whole where the mask keeps it; where it cuts, the BSDF's own values keep the edges of filtered maps from darkening.
+			a = 1
+		}
 		c := bsdf(a, e.v(base), clamp01(e.f(metal)), clamp01(e.f(rough)), safeNormalize(e.v(n)))
-		c.t = 1 - a
+		c.t = t
 		c.ior = e.f(ior) * a
 		c.sss, c.sssScale, c.sssRadius = clamp01(e.f(sss))*a, e.f(sssS)*a, e.v(sssR).Scale(a)
 		c.specLevel, c.specTint = max(e.f(spec), 0)*a, e.v(specTint).Scale(a)
