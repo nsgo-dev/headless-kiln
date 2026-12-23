@@ -33,7 +33,7 @@ const (
 
 var MeshgargoyleCommand = &clikit.Command{
 	Name:    "meshgargoyle",
-	Summary: "Generate procedural gothic stone gargoyle statue, waterspout grotesque, winged sentinel, gatepost guardian, awakened boss, and corbel bust GLBs",
+	Summary: "Generate procedural gothic stone gargoyle statue, waterspout grotesque, winged sentinel, gatepost guardian, awakened boss, corbel bust, and gargoyle perch GLBs",
 	Define:  mgrgDefine,
 }
 
@@ -81,16 +81,25 @@ func mgrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		finish   string
 		seed     int64
 		asJSON   bool
+
+		width  float64
+		depth  float64
+		height float64
+		wings  float64
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mgrgDefaultPreset, "gargoyle `preset`: perched, waterspout, winged, guardian, awakened, or bust")
+	fs.StringVar(&preset, "preset", mgrgDefaultPreset, "gargoyle `preset`: perched, waterspout, winged, guardian, awakened, bust, or one of "+strings.Join(mgrgpPresetNames, ", ")+", the horned perch, dragon-chimera parapet waterspout and mossy abbey statue sized by -width, -depth and -height")
 	fs.Float64Var(&scale, "scale", mgrgDefaultScale, "uniform scale multiplier (0.1..20)")
 	fs.Float64Var(&wingspan, "wingspan", mgrgDefaultWingspan, "wing spread multiplier (0.6..1.8)")
-	fs.BoolVar(&glow, "lit", false, "include glowing sentinel eyes and rune accents")
+	fs.BoolVar(&glow, "lit", false, "include glowing sentinel eyes and rune accents, or glowing eye sockets and corbel lantern with "+strings.Join(mgrgpPresetNames, ", "))
 	fs.BoolVar(&moss, "moss", false, "include weathered moss caps on plinth and shoulders")
 	fs.StringVar(&finish, "finish", mgrgDefaultFinish, "stone/metal `finish`: limestone, granite, mossy, obsidian, or bronze")
 	fs.Int64Var(&seed, "seed", mgrgDefaultSeed, "deterministic PRNG `seed` for weathering and organic variation")
+	fs.Float64Var(&width, "width", mgrgpDefaultWidth, "target overall width along X in `metres` with "+strings.Join(mgrgpPresetNames, ", ")+" (0 uses preset default)")
+	fs.Float64Var(&depth, "depth", mgrgpDefaultDepth, "target overall depth along Z in `metres` with "+strings.Join(mgrgpPresetNames, ", ")+" (0 uses preset default)")
+	fs.Float64Var(&height, "height", mgrgpDefaultHeight, "target overall height along Y in `metres` with "+strings.Join(mgrgpPresetNames, ", ")+" (0 uses preset default)")
+	fs.Float64Var(&wings, "wings", mgrgpDefaultWings, "wing opening `factor` from 0 (folded) to 1 (wide open) with "+strings.Join(mgrgpPresetNames, ", ")+"; the other presets take -wingspan")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -101,6 +110,18 @@ func mgrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if outPath == "" {
 			return clikit.Usagef("gen mesh gargoyle needs -o <output.glb>")
 		}
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) {
+			set[f.Name] = true
+		})
+		if p := strings.ToLower(strings.TrimSpace(preset)); mgrgpPresets[p] != "" {
+			return mgrgpRun(a, set, mgrgpArgs{preset: p, width: width, depth: depth, height: height, wings: wings, lit: glow, seed: seed, out: outPath, asJSON: asJSON})
+		}
+		for _, name := range []string{"width", "depth", "height", "wings"} {
+			if set[name] {
+				return clikit.Usagef("-%s applies only to -preset %s", name, strings.Join(mgrgpPresetNames, ", "))
+			}
+		}
 		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", outPath)
 		}
@@ -109,7 +130,7 @@ func mgrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		switch preset {
 		case "perched", "waterspout", "winged", "guardian", "awakened", "bust":
 		default:
-			return clikit.Usagef("-preset must be perched, waterspout, winged, guardian, awakened, or bust, got %q", preset)
+			return clikit.Usagef("-preset must be perched, waterspout, winged, guardian, awakened, bust, or %s, got %q", strings.Join(mgrgpPresetNames, ", "), preset)
 		}
 
 		finish = strings.ToLower(strings.TrimSpace(finish))
@@ -125,11 +146,6 @@ func mgrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(wingspan) || math.IsInf(wingspan, 0) || wingspan < mgrgMinWingspan || wingspan > mgrgMaxWingspan {
 			return clikit.Usagef("-wingspan must be finite and in [%.1f, %.1f], got %v", mgrgMinWingspan, mgrgMaxWingspan, wingspan)
 		}
-
-		set := map[string]bool{}
-		fs.Visit(func(f *flag.Flag) {
-			set[f.Name] = true
-		})
 
 		// Preset- and finish-appropriate defaults when flags were not explicitly set.
 		if preset == "awakened" {
