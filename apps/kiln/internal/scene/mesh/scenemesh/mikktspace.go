@@ -459,7 +459,7 @@ func mikkAvgTSpace(a, b mikkTSpace) mikkTSpace {
 	return res
 }
 
-// MikkTSpace returns one glTF TANGENT per vertex of the triangles indices draws (consecutive vertex triples when indices is empty), computed with MikkTSpace from positions, normals and uvs, which must each hold one entry per vertex. NSGo Game's render3d.Mesh.GenerateMikkTSpaceTangents (https://github.com/nsgo-dev/nsgo-game/issues/4047) agrees with it to float rounding but does not report the vertices no triangle assigns, which kiln meshtangents reports as fallbackVertices, so Kiln keeps this port.
+// MikkTSpace returns one glTF TANGENT per vertex of the triangles indices draws (consecutive vertex triples when indices is empty), computed with MikkTSpace from positions, normals and uvs, which must each hold one entry per vertex. NSGo Game's render3d.Mesh.GenerateMikkTSpaceTangents, which mesh3d.Mesh.GenerateMikkTSpaceTangents runs since nsgo-game#4047 (https://github.com/nsgo-dev/nsgo-game/issues/4047), agrees with it to float rounding but gives the vertices no triangle assigns a fallback tangent without saying which they are (pkg/mesh3d/mikktspace.go:85), and kiln meshtangents reports them as fallbackVertices, so Kiln keeps this port.
 //
 // W is glTF's handedness: the bitangent cross(normal, tangent) * W points up the image, toward decreasing V, so UVs laid out as glTF reads an image get +1 and mirrored UVs -1. That is MikkTSpace's sign on V-up UVs, the space Blender runs it in, and the convention NSGo Game shades normal maps with.
 //

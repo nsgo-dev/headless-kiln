@@ -19,7 +19,7 @@ func DefineBakeSize(fs *flag.FlagSet, v *int) {
 
 // DefinePointCloud defines -point-cloud, how a .blend file's point clouds are drawn.
 func DefinePointCloud(fs *flag.FlagSet, v *string) {
-	fs.StringVar(v, "point-cloud", sceneimport.PointCloudPoints, "how a .blend file's point cloud objects and emitted particles are written: points, as glTF points with their radii and attributes, which NSGo Game draws at one size, or spheres, each point a sphere of its radius (80 triangles) drawn with the object's material")
+	fs.StringVar(v, "point-cloud", sceneimport.PointCloudPoints, "how a .blend file's point cloud objects and emitted particles are written: points, as glTF points with their radii and attributes, or spheres, each point a sphere of its radius (80 triangles) drawn with the object's material")
 }
 
 // DefineExtras defines -extras, which writes a .blend file's custom properties to glTF extras.

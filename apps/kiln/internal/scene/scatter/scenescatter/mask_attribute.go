@@ -6,7 +6,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
-// MaskMesh moves the four-channel shader mask a generator keeps in m's linear colours into the custom FLOAT VEC4 vertex attribute attr, whose name starts with an underscore, and clears the colours. glTF multiplies COLOR_0 into the base colour, so a mask written there tints the surface in every viewer and engine, while loaders that do not know an underscore-prefixed attribute ignore it. A mesh without colours is returned unchanged; m's Custom map is copied, not modified. NSGo Game's SimplifyMesh and Subdivide still drop custom attributes (https://github.com/nsgo-dev/nsgo-game/issues/4124).
+// MaskMesh moves the four-channel shader mask a generator keeps in m's linear colours into the custom FLOAT VEC4 vertex attribute attr, whose name starts with an underscore, and clears the colours. glTF multiplies COLOR_0 into the base colour, so a mask written there tints the surface in every viewer and engine, while loaders that do not know an underscore-prefixed attribute ignore it. A mesh without colours is returned unchanged; m's Custom map is copied, not modified.
 func MaskMesh(m render3d.Mesh, attr string) render3d.Mesh {
 	if len(m.LinearColors) == 0 {
 		return m

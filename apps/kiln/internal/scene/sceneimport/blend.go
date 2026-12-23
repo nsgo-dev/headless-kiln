@@ -1298,7 +1298,7 @@ func (bi *blendImport) modifiedFrom(o *blend.Object, at *blend.Scene, report boo
 	}
 	if o.Curves == nil && m.Curves != nil && len(m.Curves.Offsets) > 1 {
 		// A mesh object's curves are left out, as Blender's glTF exporter leaves them out; a Curves object draws them (blendImport.curves).
-		drop("geometry_nodes", fmt.Sprintf("the geometry nodes modifier %q makes %d curves, which kiln does not draw, as Blender's glTF exporter leaves curves out and NSGo Game's ExportGLB writes no lines (https://github.com/nsgo-dev/nsgo-game/issues/4867); they are left out", lastNodes, len(m.Curves.Offsets)-1))
+		drop("geometry_nodes", fmt.Sprintf("the geometry nodes modifier %q makes %d curves, which kiln does not draw, as Blender's glTF exporter leaves curves out; they are left out", lastNodes, len(m.Curves.Offsets)-1))
 	}
 	return m
 }

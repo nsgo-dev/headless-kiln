@@ -64,7 +64,7 @@ func (bi *blendImport) hair(o *blend.Object, n *ixNode) {
 			continue
 		}
 		if s.Material >= 1 && s.Material <= len(o.Materials) && o.Materials[s.Material-1] != nil {
-			// NSGo Game draws glTF lines with their material, but its ExportGLB writes no lines to hang one from (https://github.com/nsgo-dev/nsgo-game/issues/4867).
+			// NSGo Game draws glTF lines with their material, but kiln writes the lines itself (addPointPrimitives) and leaves materials out.
 			drop("material", "the material of hair particle system %q is left out of its glTF lines")
 		}
 		ip := &ixPoints{name: s.Name, pos: make([][3]float64, len(st.Positions)), lines: []uint32{}, curves: len(st.Offsets) - 1}
@@ -182,7 +182,7 @@ func (bi *blendImport) emitter(o *blend.Object, n *ixNode, md blend.Modifier, s 
 	if bi.spheres {
 		d = bi.meshDraw(o, sphereMesh(m, pc.Radius))
 	} else if mat != nil {
-		// NSGo Game draws glTF points with their material, but its ExportGLB writes no points to hang one from (https://github.com/nsgo-dev/nsgo-game/issues/4867).
+		// NSGo Game draws glTF points with their material, but kiln writes the points itself (addPointPrimitives) and leaves materials out.
 		drop("material", "the material of emitter %q is left out of its glTF points; -point-cloud spheres draws the particles as spheres with it")
 	}
 	n.kids = append(n.kids, &ixNode{name: o.Name + "." + s.Name, m: polymesh.Identity(), draws: []ixDraw{d}})

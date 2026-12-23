@@ -1332,7 +1332,7 @@ kiln import [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.
 | `-map-scale metres` | `0.03125` | metres one unit of a .map spans; the default, 1/32, stands Quake's 56-unit player 1.75 m tall and TrenchBroom's 16-unit grid at half a metre, as func\_godot imports them |
 | `-normalize-size metres` |  | uniformly scale the model so its largest dimension equals metres (0 keeps native size) |
 | `-o file` |  | output scene YAML file (default \<model dir>/\<model stem>.scene.yaml) |
-| `-point-cloud string` | `points` | how a .blend file's point cloud objects and emitted particles are written: points, as glTF points with their radii and attributes, which NSGo Game draws at one size, or spheres, each point a sphere of its radius (80 triangles) drawn with the object's material |
+| `-point-cloud string` | `points` | how a .blend file's point cloud objects and emitted particles are written: points, as glTF points with their radii and attributes, or spheres, each point a sphere of its radius (80 triangles) drawn with the object's material |
 | `-pose string` | `rest` | pose of a .blend model: rest, the scene at frame 0 with its armatures in rest pose, as Blender's glTF exporter writes it, or current, the scene and its armatures as Blender shows them at the frame the file was saved on, with its active actions and unmuted NLA tracks |
 | `-preview file` |  | optional preview PNG file to render immediately after import |
 | `-size N\|WxH` | `480x360` | preview PNG size N\|WxH (used with -preview) |
@@ -1373,7 +1373,7 @@ kiln convert [flags] <model.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-map-scale metres` | `0.03125` | metres one unit of a .map spans; the default, 1/32, stands Quake's 56-unit player 1.75 m tall and TrenchBroom's 16-unit grid at half a metre, as func\_godot imports them |
 | `-o file` |  | output .glb file (default \<input dir>/\<input stem>.glb) |
-| `-point-cloud string` | `points` | how a .blend file's point cloud objects and emitted particles are written: points, as glTF points with their radii and attributes, which NSGo Game draws at one size, or spheres, each point a sphere of its radius (80 triangles) drawn with the object's material |
+| `-point-cloud string` | `points` | how a .blend file's point cloud objects and emitted particles are written: points, as glTF points with their radii and attributes, or spheres, each point a sphere of its radius (80 triangles) drawn with the object's material |
 | `-pose string` | `rest` | pose of a .blend model: rest, the scene at frame 0 with its armatures in rest pose, as Blender's glTF exporter writes it, or current, the scene and its armatures as Blender shows them at the frame the file was saved on, with its active actions and unmuted NLA tracks |
 | `-voxel-colors string` | `vertex` | how a .vox carries its palette: vertex colours, or texture, a 16x16 palette texture its faces' UVs point into |
 | `-voxel-pivot string` | `bottom-center` | where a .vox's voxels sit: bottom-center stands them on the origin, center centres them on it, origin keeps MagicaVoxel's |

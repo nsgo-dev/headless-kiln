@@ -44,7 +44,7 @@ func (w *writeback) curves(c *Curves) {
 	if c == nil || c.Size(Curve) == 0 {
 		return
 	}
-	w.out.LeftOut = append(w.out.LeftOut, fmt.Sprintf("%d curves, which kiln does not draw, as Blender's glTF exporter leaves curves out and NSGo Game's ExportGLB writes no lines (https://github.com/nsgo-dev/nsgo-game/issues/4867)", c.Size(Curve)))
+	w.out.LeftOut = append(w.out.LeftOut, fmt.Sprintf("%d curves, which kiln does not draw, as Blender's glTF exporter leaves curves out", c.Size(Curve)))
 }
 
 func (w *writeback) greasePencil(gp *GreasePencil) {
