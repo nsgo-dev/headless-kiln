@@ -12,6 +12,9 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
+// mfengTestPresets are the firetruck presets that build each fire engine style.
+var mfengTestPresets = map[string]string{"ladder": "turntable", "pumper": "deck-gun", "crash": "crash"}
+
 func TestMeshFireEngineAllStylesAndValidity(t *testing.T) {
 	dir := t.TempDir()
 	styles := []string{"ladder", "pumper", "crash"}
@@ -21,23 +24,23 @@ func TestMeshFireEngineAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "mesh", "fireengine",
-				"-style", style,
-				"-elev", "30",
+				"gen", "mesh", "firetruck",
+				"-preset", mfengTestPresets[style],
+				"-ladder-angle", "30",
 				"-lit=true",
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("gen mesh fireengine %s exit %d: stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh firetruck %s exit %d: stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
 			}
 
 			var doc mfengResult
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Style != style {
+			if !doc.OK || doc.Command != "gen" || doc.Output != outPath || doc.Style != mfengTestPresets[style] {
 				t.Fatalf("unexpected doc header: %+v", doc)
 			}
 			if doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 10 || doc.Materials < 10 {
@@ -123,9 +126,9 @@ func TestMeshFireEngineFlagsAndDeterminism(t *testing.T) {
 	for _, p := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "fireengine", "-style", "ladder", "-elev", "35", "-seed", "99", "-o", p,
+			"gen", "mesh", "firetruck", "-preset", "turntable", "-ladder-angle", "35", "-seed", "99", "-o", p,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("gen mesh fireengine determinism run exit %d: %s", code, stderr.String())
+			t.Fatalf("gen mesh firetruck determinism run exit %d: %s", code, stderr.String())
 		}
 	}
 	bytesA, err := os.ReadFile(outA)
@@ -144,9 +147,9 @@ func TestMeshFireEngineFlagsAndDeterminism(t *testing.T) {
 	outC := filepath.Join(dir, "det_c.glb")
 	var stdoutC, stderrC bytes.Buffer
 	if code := Run([]string{
-		"gen", "mesh", "fireengine", "-style", "ladder", "-elev", "35", "-seed", "100", "-o", outC,
+		"gen", "mesh", "firetruck", "-preset", "turntable", "-ladder-angle", "35", "-seed", "100", "-o", outC,
 	}, nil, &stdoutC, &stderrC); code != ExitOK {
-		t.Fatalf("gen mesh fireengine seed 100 run exit %d: %s", code, stderrC.String())
+		t.Fatalf("gen mesh firetruck seed 100 run exit %d: %s", code, stderrC.String())
 	}
 	bytesC, err := os.ReadFile(outC)
 	if err != nil {
@@ -234,11 +237,11 @@ func TestMeshFireEngineFlagsAndDeterminism(t *testing.T) {
 	outPlain := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"gen", "mesh", "fireengine", "-style", "pumper", "-lit=false", "-elev", "10", "-o", outPlain,
+		"gen", "mesh", "firetruck", "-preset", "deck-gun", "-lit=false", "-ladder-angle", "10", "-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh fireengine plain run exit %d: %s", code, stderr.String())
+		t.Fatalf("gen mesh firetruck plain run exit %d: %s", code, stderr.String())
 	}
-	if !strings.Contains(stdout.String(), "style=pumper") || !strings.Contains(stdout.String(), "lit=false") {
+	if !strings.Contains(stdout.String(), "preset=deck-gun") || !strings.Contains(stdout.String(), "lit=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
 	}
 }
@@ -248,15 +251,17 @@ func TestMeshFireEngineCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "fireengine"},
-		{"gen", "mesh", "fireengine", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "fireengine", "-style", "unknown", "-o", outPath},
-		{"gen", "mesh", "fireengine", "-width", "0", "-o", outPath},
-		{"gen", "mesh", "fireengine", "-width", "-2.5", "-o", outPath},
-		{"gen", "mesh", "fireengine", "-depth", "0", "-o", outPath},
-		{"gen", "mesh", "fireengine", "-height", "-1.0", "-o", outPath},
-		{"gen", "mesh", "fireengine", "-elev", "-5", "-o", outPath},
-		{"gen", "mesh", "fireengine", "-elev", "75", "-o", outPath},
+		{"gen", "mesh", "firetruck", "-preset", "turntable"},
+		{"gen", "mesh", "firetruck", "-preset", "turntable", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "firetruck", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "firetruck", "-preset", "turntable", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "firetruck", "-preset", "turntable", "-width", "-2.5", "-o", outPath},
+		{"gen", "mesh", "firetruck", "-preset", "turntable", "-length", "0", "-o", outPath},
+		{"gen", "mesh", "firetruck", "-preset", "turntable", "-height", "-1.0", "-o", outPath},
+		{"gen", "mesh", "firetruck", "-preset", "turntable", "-ladder-angle", "-5", "-o", outPath},
+		{"gen", "mesh", "firetruck", "-preset", "turntable", "-ladder-angle", "75", "-o", outPath},
+		{"gen", "mesh", "firetruck", "-preset", "crash", "-ladder-yaw", "20", "-o", outPath},
+		{"gen", "mesh", "firetruck", "-preset", "ladder", "-lit", "-o", outPath},
 	}
 
 	for _, args := range cases {
