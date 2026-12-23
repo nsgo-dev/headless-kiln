@@ -44,7 +44,7 @@ func aposDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.StringVar(&modeStr, "mode", string(animslice.AnimPoseModeClip), "output `mode`: clip or rest")
 	fs.StringVar(&name, "name", "", "output clip `name` in clip mode (default <clip>_pose)")
 	fs.Float64Var(&duration, "duration", 0.033333, "static pose clip duration in `seconds` in clip mode (1 frame at 30fps)")
-	fs.BoolVar(&appendTo, "append", true, "keep existing clips and append pose clip in clip mode (false replaces clips)")
+	fs.BoolVar(&appendTo, "append", true, "keep the existing clips and append the pose clip in clip mode (false keeps only the pose clip); commands that add clips default to true, ones that rewrite clips to false")
 	fs.BoolVar(&stripAnims, "strip-anims", false, "strip all animations when baking rest pose in rest mode")
 	fs.StringVar(&out, "o", "", "output `file` (.glb), required")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

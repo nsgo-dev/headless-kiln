@@ -46,7 +46,7 @@ func asplDefineCommand(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 	fs.StringVar(&markerMode, "markers", "", "split at the source clip's markers (its clip events) by `convention`: start (each marker starts a clip named after it, running to the next marker or the end) or pairs (<name>_start and <name>_end bound clip <name>, gaps skipped); excludes -ranges and -frames")
 	fs.StringVar(&markerList, "marker-names", "", "comma-separated marker `names` (start) or clip names (pairs) -markers cuts at, each required; other events move with their clip (default every marker)")
 	fs.Float64Var(&fps, "fps", 30, "frame rate in `Hz` used to convert -frames ranges to seconds")
-	fs.BoolVar(&keepSource, "append", false, "keep the original monolithic clip alongside the newly split clips")
+	fs.BoolVar(&keepSource, "append", false, "keep the original clip beside the split clips instead of replacing it; commands that rewrite clips default to false, ones that add clips to true")
 	fs.BoolVar(&zeroStart, "zero-start", true, "shift each split clip's timestamps to start at 0.0 seconds")
 	fs.StringVar(&out, "o", "", "output `file` (.glb), required")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

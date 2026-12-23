@@ -51,7 +51,7 @@ func afltDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.BoolVar(&includeDescendants, "joints-descendants", false, "keep the descendants of nodes matching -joints too")
 	fs.BoolVar(&excludeDescendants, "joints-exclude-descendants", false, "remove the descendants of nodes matching -joints-exclude too")
 	fs.StringVar(&pathsStr, "channels", "translation,rotation,scale,weights", "comma-separated `paths` to keep: translation, rotation, scale, weights, or all")
-	fs.BoolVar(&appendTo, "append", false, "keep original clip(s) and append filtered clip(s)")
+	fs.BoolVar(&appendTo, "append", false, "keep the original clip(s) and append the filtered clip(s) instead of replacing them; commands that rewrite clips default to false, ones that add clips to true")
 	fs.BoolVar(&allowEmpty, "allow-empty", false, "allow producing a 0-channel filtered clip")
 	fs.StringVar(&out, "o", "", "output `file` (.glb), required")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

@@ -43,7 +43,7 @@ func aofsDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.Float64Var(&shiftSec, "shift-sec", 0, "cyclic time offset in `seconds` (wrapped modulo clip duration; excludes -phase)")
 	fs.Float64Var(&fps, "fps", 30, "uniform resampling `fps` (0 preserves keyframe density)")
 	fs.IntVar(&count, "count", 1, "number of evenly staggered phase-offset variants `N` (>= 1; names <orig>_p1.._pN when > 1)")
-	fs.BoolVar(&appendTo, "append", false, "keep original clips and append shifted clip(s) instead of replacing in place")
+	fs.BoolVar(&appendTo, "append", false, "keep the original clips and append the shifted clip(s) instead of replacing them; commands that rewrite clips default to false, ones that add clips to true")
 	fs.StringVar(&out, "o", "", "output `file` (.glb), required")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

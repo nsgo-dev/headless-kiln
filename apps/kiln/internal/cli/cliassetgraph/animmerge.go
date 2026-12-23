@@ -36,7 +36,7 @@ func defineAnimMerge(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		asJSON         bool
 	)
 	fs.Var(&animFlags, "anim", "source animation .glb `file` to merge onto the base skeleton (repeatable; alternative to positional animation arguments)")
-	fs.BoolVar(&keepBaseClips, "append", true, "keep animations already present in the base .glb (false replaces them with merged clips)")
+	fs.BoolVar(&keepBaseClips, "append", true, "keep the clips already in the base .glb (false replaces them with the merged clips); commands that add clips default to true, ones that rewrite clips to false")
 	fs.BoolVar(&renameFromFile, "rename-from-file", false, "name single-clip source files after their filename stem")
 	fs.StringVar(&out, "o", "", "output `file` (.glb), required")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
