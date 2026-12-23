@@ -1,6 +1,6 @@
 # Builds testdata/constraints_b52.blend, one case per constraint setup, and testdata/constraints_b52.json, the world matrix Blender gives every object and the pose matrix it gives every pose bone at each frame of the scene, with the Blender that runs it, so they can be made again:
 #
-#   timeout 600 Blender -b --factory-startup --python make_fixtures.py -- <testdata dir> [constraints_b52|paths_b52|tracking_b52]
+#   timeout 600 Blender -b --factory-startup --python make_fixtures.py -- <testdata dir> [constraints_b52|paths_b52|tracking_b52|ik_b52]
 #
 # Every case is a few objects named after it: an owner carrying the constraint, or an armature whose bones carry it, and the targets it reads, keyed over the frames so each frame poses them differently. Only Blender's Python API and what it gives back are used, so the fixtures record what Blender does without reference to its source code.
 import bpy
@@ -16,7 +16,7 @@ OUT = os.path.abspath(ARGS[0])
 FRAMES = range(1, 7)
 
 # Each fixture is its own list of cases, so adding to one leaves the other's file as it is.
-FIXTURES = {"constraints_b52": [], "paths_b52": [], "tracking_b52": []}
+FIXTURES = {"constraints_b52": [], "paths_b52": [], "tracking_b52": [], "ik_b52": []}
 CASES = FIXTURES["constraints_b52"]
 
 
@@ -704,6 +704,125 @@ def tracking(x):
         if i == 2:
             o.parent = pp
         add(o, "FOLLOW_TRACK", use_active_clip=False, clip=clip, **props)
+
+
+CASES = FIXTURES["ik_b52"]
+
+
+def ik_rig(name, x, connected=True, bones=None):
+    """A three-bone chain for IK, its bones turned and keyed over the frames, its root also scaled evenly; the middle bone left unconnected when connected is False."""
+    arm = bpy.data.armatures.new(name)
+    ao = bpy.data.objects.new(name, arm)
+    bpy.context.scene.collection.objects.link(ao)
+    ao.location, ao.rotation_euler, ao.scale = (x, 1.5, 0), (0.1, 0, 0.3), (1, 1.1, 0.9)
+    bpy.context.view_layer.objects.active = ao
+    bpy.ops.object.mode_set(mode="EDIT")
+    a = arm.edit_bones.new("root")
+    a.head, a.tail, a.roll = (0, 0, 0), (0.1, 0.2, 1), 0.3
+    b = arm.edit_bones.new("mid")
+    b.head, b.tail, b.roll, b.parent = (0.1, 0.2, 1), (0.3, -0.2, 2), -0.5, a
+    if connected:
+        b.use_connect = True
+    else:
+        b.head = (0.25, 0.3, 1.15)
+    c = arm.edit_bones.new("tip")
+    c.head, c.tail, c.roll, c.parent = (0.3, -0.2, 2), (0.6, -0.1, 2.7), 0.2, b
+    c.use_connect = True
+    bpy.ops.object.mode_set(mode="OBJECT")
+    for i, pb in enumerate(ao.pose.bones):
+        pb.rotation_mode = "XYZ"
+        wobble(pb, (0.1 * i, -0.1, 0.2), (0.3, 0.25, 0.2), "rotation_euler")
+    s = ao.pose.bones["root"]
+    for k, f in enumerate(FRAMES):
+        v = 1 + 0.08 * math.sin(1.1 * k)
+        s.scale = (v, v, v)
+        s.keyframe_insert("scale", frame=f)
+    linear(s)
+    for bone, props in (bones or {}).items():
+        for k, v in props.items():
+            setattr(ao.pose.bones[bone], k, v)
+    return ao
+
+
+def ik_target(name, x, reach=1.0):
+    """A target wandering around the chain's reach, scaled by reach."""
+    t = empty(name, loc=(x + 0.4 * reach, 1.6, 1.6 * reach))
+    wobble(t, (x + 0.4 * reach, 1.6, 1.6 * reach), (0.7 * reach, 0.5 * reach, 0.6 * reach))
+    return t
+
+
+def ik_case(name, x, reach=1.0, rig=None, **props):
+    ao = rig if rig is not None else ik_rig(name, x)
+    t = ik_target(name + "_t", x, reach)
+    return add(ao.pose.bones["tip"], "IK", target=t, **props)
+
+
+@case
+def ik_iterations(x):
+    for i, n in enumerate([1, 7, 500]):
+        ik_case("ik_iterations_%d" % n, x + 1.5 * i, iterations=n)
+
+
+@case
+def ik_chains(x):
+    ik_case("ik_chain_2", x, chain_count=2)
+    ik_case("ik_no_tail", x + 1.5, use_tail=False)
+    ik_case("ik_no_tail_1", x + 3, use_tail=False, chain_count=1)
+    ik_case("ik_unconnected", x + 4.5, rig=ik_rig("ik_unconnected", x + 4.5, connected=False))
+
+
+@case
+def ik_poles(x):
+    for i, (angle, props) in enumerate([(0.4, dict()), (-1.0, dict(chain_count=2)), (0.7, dict(use_tail=False))]):
+        name = "ik_pole_%d" % i
+        pole = empty(name + "_pole", loc=(x + 1.5 * i - 1, 2.5, 1))
+        wobble(pole, (x + 1.5 * i - 1, 2.5, 1), (0.5, 0.4, 0.3))
+        ik_case(name, x + 1.5 * i, pole_target=pole, pole_angle=angle, **props)
+
+
+@case
+def ik_stretching(x):
+    bones = [{"root": dict(ik_stretch=0.4), "tip": dict(ik_stretch=1.0)}, {"mid": dict(ik_stretch=0.05)}, {"root": dict(ik_stretch=0.3), "mid": dict(ik_stretch=0.6)}]
+    for i, b in enumerate(bones):
+        name = "ik_stretch_%d" % i
+        ik_case(name, x + 1.5 * i, reach=1.4, rig=ik_rig(name, x + 1.5 * i, bones=b))
+    name = "ik_stretch_off"
+    ik_case(name, x + 4.5, reach=1.4, rig=ik_rig(name, x + 4.5, bones=bones[0]), use_stretch=False)
+
+
+@case
+def ik_stiffness(x):
+    bones = [{"root": dict(ik_stiffness_x=0.5, ik_stiffness_z=0.2), "mid": dict(ik_stiffness_y=0.7)}, {"mid": dict(ik_stiffness_x=0.9, ik_stiffness_z=0.3), "tip": dict(ik_stiffness_z=0.6)}]
+    for i, b in enumerate(bones):
+        name = "ik_stiff_%d" % i
+        ik_case(name, x + 1.5 * i, rig=ik_rig(name, x + 1.5 * i, bones=b))
+
+
+@case
+def ik_locks(x):
+    bones = [{"root": dict(lock_ik_x=True), "mid": dict(lock_ik_z=True)}, {"root": dict(lock_ik_y=True), "mid": dict(lock_ik_x=True, lock_ik_z=True)}, {"mid": dict(lock_ik_y=True, ik_stiffness_x=0.4), "root": dict(lock_ik_x=True, lock_ik_y=True, lock_ik_z=True, ik_stretch=0.5)}]
+    for i, b in enumerate(bones):
+        name = "ik_lock_%d" % i
+        ik_case(name, x + 1.5 * i, reach=1.2, rig=ik_rig(name, x + 1.5 * i, bones=b))
+
+
+@case
+def ik_influences(x):
+    c = ik_case("ik_influence", x, influence=0.4)
+    c = ik_case("ik_influence_keyed", x + 1.5)
+    for k, f in enumerate(FRAMES):
+        c.influence = 0.2 + 0.15 * k
+        c.keyframe_insert("influence", frame=f)
+    linear(c)
+
+
+@case
+def ik_limits(x):
+    wide = {"root": dict(use_ik_limit_x=True, ik_min_x=-3, ik_max_x=3, use_ik_limit_z=True, ik_min_z=-3, ik_max_z=3), "mid": dict(use_ik_limit_y=True, ik_min_y=-3, ik_max_y=3)}
+    ik_case("ik_limit_wide", x, rig=ik_rig("ik_limit_wide", x, bones=wide))
+    tight = {"root": dict(use_ik_limit_x=True, ik_min_x=-0.1, ik_max_x=0.1), "mid": dict(use_ik_limit_y=True, ik_min_y=-0.05, ik_max_y=0.05, use_ik_limit_z=True, ik_min_z=-0.2, ik_max_z=0.2)}
+    ik_case("ik_limit_tight", x + 1.5, rig=ik_rig("ik_limit_tight", x + 1.5, bones=tight))
+    ik_case("ik_rotation", x + 3, use_rotation=True)
 
 
 def main():

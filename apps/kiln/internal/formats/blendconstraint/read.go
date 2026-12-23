@@ -75,14 +75,24 @@ type Stacks struct {
 	caches map[*Constraint]*xformCache
 	// clips holds the movie clips the tracking constraints read, by block.
 	clips map[*blend.Block]*movieClip
+	// ikBones holds each armature object's pose bones' IK settings by bone name, and itasc the armature objects posed by the iTaSC solver.
+	ikBones map[*blend.Object]map[string]ikBone
+	itasc   map[*blend.Object]bool
 }
 
 // Read reads the constraint stacks of the scene's objects and pose bones.
 func Read(sc *blend.Scene) *Stacks {
-	s := &Stacks{Objects: map[*blend.Object][]*Constraint{}, Bones: map[*blend.Object]map[string][]*Constraint{}, sc: sc, byBlock: map[*blend.Block]*blend.Object{}, paths: map[*blend.Object]*curvePath{}, caches: map[*Constraint]*xformCache{}, clips: map[*blend.Block]*movieClip{}}
+	s := &Stacks{Objects: map[*blend.Object][]*Constraint{}, Bones: map[*blend.Object]map[string][]*Constraint{}, sc: sc, byBlock: map[*blend.Block]*blend.Object{}, paths: map[*blend.Object]*curvePath{}, caches: map[*Constraint]*xformCache{}, clips: map[*blend.Block]*movieClip{}, ikBones: map[*blend.Object]map[string]ikBone{}, itasc: map[*blend.Object]bool{}}
 	for _, o := range sc.Objects {
 		if b := o.Value.Block(); b != nil {
 			s.byBlock[b] = o
+		}
+		if pose := o.Value.Get("pose"); o.Armature != nil && pose.Valid() {
+			s.itasc[o] = pose.Int("iksolver") == ikSolverITaSC
+			s.ikBones[o] = map[string]ikBone{}
+			for _, pc := range pose.List("chanbase") {
+				s.ikBones[o][pc.String("name")] = readIKBone(pc)
+			}
 		}
 	}
 	for _, o := range sc.Objects {
@@ -103,6 +113,7 @@ func Read(sc *blend.Scene) *Stacks {
 			}
 		}
 	}
+	s.ikShareWarnings()
 	return s
 }
 
@@ -190,7 +201,7 @@ func (s *Stacks) stack(o *blend.Object, bone string, list []blend.Value) []*Cons
 			s.trackingWarnings(owner, c)
 		}
 		if c.Kind == "ik" && !c.Off {
-			s.warn(owner, fmt.Sprintf("the ik constraint %q is approximated: kiln turns the chain until it reaches the target and faces the pole, where Blender's solvers may stop short or turn the bones otherwise", c.Name))
+			s.ikWarnings(o, bone, owner, c)
 		}
 		if !evaluated[c.Kind] && !c.Off {
 			s.warn(owner, fmt.Sprintf("the %s constraint %q is not evaluated, so it leaves its owner as it is", c.Kind, c.Name))

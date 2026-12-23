@@ -272,7 +272,7 @@ func (sv *solver) apply(r ref, cs []*Constraint, w blend.Mat4) blend.Mat4 {
 		if c.Off || fn == nil || inf <= 0 {
 			continue
 		}
-		x := &solveCtx{sv: sv, c: c, owner: r}
+		x := &solveCtx{sv: sv, c: c, owner: r, inf: inf}
 		ok := true
 		for _, t := range c.Targets {
 			m, tw, valid := sv.targetMat(c, t, r)
@@ -295,10 +295,17 @@ func (sv *solver) apply(r ref, cs []*Constraint, w blend.Mat4) blend.Mat4 {
 		if !changed {
 			continue
 		}
-		w = interpolate(w, sm.Mul(out), inf)
+		if ownInfluence[c.Kind] {
+			w = sm.Mul(out)
+		} else {
+			w = interpolate(w, sm.Mul(out), inf)
+		}
 	}
 	return w
 }
+
+// ownInfluence names the constraints that apply their influence themselves: IK moves its target toward the chain's end by it.
+var ownInfluence = map[string]bool{"ik": true}
 
 // influence is c's influence at the frame.
 func (sv *solver) influence(r ref, c *Constraint) float64 {
@@ -322,6 +329,8 @@ type solveCtx struct {
 	// space is the owner space's matrix, and tarWorld each target's world matrix.
 	space    blend.Mat4
 	tarWorld []blend.Mat4
+	// inf is the constraint's influence at the frame.
+	inf float64
 }
 
 // needsTarget names the constraints that do nothing without a target; optionalTarget those that run with a missing one.
