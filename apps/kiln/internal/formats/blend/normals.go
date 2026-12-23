@@ -39,7 +39,7 @@ func (m *Mesh) pos(v int32) [3]float64 {
 	return [3]float64{float64(p[0]), float64(p[1]), float64(p[2])}
 }
 
-// faceNormal is face f's unit normal by Newell's method, which is the plain cross product for a triangle and stays stable for a quad or an n-gon that is not quite flat.
+// faceNormal is face f's unit normal by Newell's method, which is the plain cross product for a triangle and stays stable for a quad or an n-gon that is not quite flat. A face with no area faces +Z, as Blender's polygon normals show.
 func (m *Mesh) faceNormal(f int) [3]float64 {
 	a, b := m.Face(f)
 	var n [3]float64
@@ -53,7 +53,10 @@ func (m *Mesh) faceNormal(f int) [3]float64 {
 		n[1] += (p[2] - q[2]) * (p[0] + q[0])
 		n[2] += (p[0] - q[0]) * (p[1] + q[1])
 	}
-	return norm3(n)
+	if n = norm3(n); n == ([3]float64{}) {
+		return [3]float64{0, 0, 1}
+	}
+	return n
 }
 
 // FaceNormals returns every face's unit normal.
@@ -113,14 +116,11 @@ func (m *Mesh) corners() *corners {
 	return t
 }
 
-// cornerAngle is the angle face c's corner makes between its two edges.
+// cornerAngle is the angle face c's corner makes between its two edges, a right angle where either edge has no length, as Blender weighs such a corner of a face with no area.
 func (m *Mesh) cornerAngle(t *corners, c int32) float64 {
 	p := m.pos(m.CornerVerts[c])
 	a := norm3(sub3(m.pos(m.CornerVerts[t.prev[c]]), p))
 	b := norm3(sub3(m.pos(m.CornerVerts[t.next[c]]), p))
-	if a == ([3]float64{}) || b == ([3]float64{}) {
-		return 0
-	}
 	return angle3(a, b)
 }
 
@@ -323,9 +323,7 @@ func (m *Mesh) decodeCustomNormals(fs *fans, normals [][3]float64) {
 		}
 		sp := m.fanSpace(fs, fan, closed, normals[fan[0]])
 		for _, d := range fan {
-			if n, ok := sp.decode(m.CustomNormalData[d]); ok {
-				normals[d] = n
-			}
+			normals[d] = sp.decode(m.CustomNormalData[d])
 		}
 	}
 }
@@ -413,23 +411,20 @@ func (m *Mesh) fanSpace(fs *fans, fan []int32, closed bool, pole [3]float64) fan
 	sp.x = norm3(sub3(first, scale3(pole, dot3(first, pole))))
 	sp.y = cross3(pole, sp.x)
 	if !closed {
-		l := sub3(last, scale3(pole, dot3(last, pole)))
-		a := math.Atan2(dot3(l, sp.y), dot3(l, sp.x))
-		if a < 0 {
-			a += 2 * math.Pi
+		// The span is the angle from the first edge to the last about the pole, a right angle when the last edge has no length.
+		l := norm3(sub3(last, scale3(pole, dot3(last, pole))))
+		sp.span = angle3(sp.x, l)
+		if dot3(l, sp.y) < 0 {
+			sp.span = 2*math.Pi - sp.span
 		}
-		sp.span = a
 	}
 	return sp
 }
 
-// decode turns a stored pair into a normal, false when the space is degenerate.
-func (sp fanSpace) decode(d [2]int16) ([3]float64, bool) {
+// decode turns a stored pair into a normal. In a space whose first edge has no length, and so no azimuth, Blender's normal is the pole scaled by the cosine of the polar angle, shorter than a unit normal, which decode returns too.
+func (sp fanSpace) decode(d [2]int16) [3]float64 {
 	if d == [2]int16{} {
-		return sp.pole, true
-	}
-	if sp.x == ([3]float64{}) {
-		return [3]float64{}, false
+		return sp.pole
 	}
 	a, b := float64(d[0])/32767, float64(d[1])/32767
 	theta := a * sp.polar
@@ -440,8 +435,11 @@ func (sp fanSpace) decode(d [2]int16) ([3]float64, bool) {
 	if b < 0 {
 		phi = b * (2*math.Pi - sp.span)
 	}
+	if sp.x == ([3]float64{}) {
+		return scale3(sp.pole, math.Cos(theta))
+	}
 	side := add3(scale3(sp.x, math.Cos(phi)), scale3(sp.y, math.Sin(phi)))
-	return norm3(add3(scale3(sp.pole, math.Cos(theta)), scale3(side, math.Sin(theta)))), true
+	return norm3(add3(scale3(sp.pole, math.Cos(theta)), scale3(side, math.Sin(theta))))
 }
 
 // FanAverage returns the per-corner normals n averaged over each fan of corners that shades as one surface (split by sharp edges and flat faces), as Blender keeps custom normals: one per fan.

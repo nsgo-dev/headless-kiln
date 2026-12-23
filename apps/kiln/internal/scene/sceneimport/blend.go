@@ -1027,9 +1027,21 @@ func (bi *blendImport) modifiedAt(o *blend.Object, at *blend.Scene, report bool)
 	return m
 }
 
+// cornerNormals returns m's corner normals as Blender's glTF exporter writes them: blend.Mesh.CornerNormals, each scaled to unit length where Blender's own is shorter, as a custom normal in a fan whose first edge has no length is.
+func (bi *blendImport) cornerNormals(m *blend.Mesh) [][3]float32 {
+	ns := m.CornerNormals(bi.sc.Version)
+	for c, n := range ns {
+		l := math.Sqrt(float64(n[0])*float64(n[0]) + float64(n[1])*float64(n[1]) + float64(n[2])*float64(n[2]))
+		if l > 0 && math.Abs(l-1) > 1e-3 {
+			ns[c] = [3]float32{float32(float64(n[0]) / l), float32(float64(n[1]) / l), float32(float64(n[2]) / l)}
+		}
+	}
+	return ns
+}
+
 // meshDraw makes the drawable of object o drawing mesh m: m split into vertices and grouped by material slot, with its skin and shape keys.
 func (bi *blendImport) meshDraw(o *blend.Object, m *blend.Mesh) ixDraw {
-	normals := m.CornerNormals(bi.sc.Version)
+	normals := bi.cornerNormals(m)
 	m, normals, undisplaced := bi.displace(o, m, normals)
 	var uv [][2]float32
 	if len(m.UVs) > 0 {
@@ -1239,7 +1251,7 @@ func (bi *blendImport) keyCornerNormals(m *blend.Mesh, displaced bool) [][][3]fl
 		}
 		shaped := *m
 		shaped.Positions = k.Positions
-		out = append(out, shaped.CornerNormals(bi.sc.Version))
+		out = append(out, bi.cornerNormals(&shaped))
 	}
 	return out
 }

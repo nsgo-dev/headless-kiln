@@ -291,6 +291,46 @@ func checkNormals(t *testing.T, sc *Scene, o *Object, w goldenObject) {
 	}
 }
 
+// TestCornerNormalsAroundZeroAreaFaces reads the mesh of testdata/gen/make_degennormals_fixtures.py, whose custom normals sit in fans holding zero-area faces, inside a fan, on its open boundary and between three points in a line, and holds every corner's normal to Blender 5.2's corner_normals, the shorter-than-unit ones of a fan whose first edge has no length among them.
+func TestCornerNormalsAroundZeroAreaFaces(t *testing.T) {
+	data, err := os.ReadFile("testdata/attrs/degennormals_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sc, err := Read(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile("testdata/attrs/degennormals_b52.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var golden struct {
+		ZeroAreaFaces []int        `json:"zeroAreaFaces"`
+		CornerNormals [][3]float64 `json:"cornerNormals"`
+	}
+	if err := json.Unmarshal(raw, &golden); err != nil {
+		t.Fatal(err)
+	}
+	if len(golden.ZeroAreaFaces) != 3 {
+		t.Fatalf("Blender reports zero-area faces %v, want 3", golden.ZeroAreaFaces)
+	}
+	i := slices.IndexFunc(sc.Objects, func(o *Object) bool { return o.Name == "Degen" })
+	if i < 0 || sc.Objects[i].Mesh == nil {
+		t.Fatal("no mesh object Degen")
+	}
+	got := sc.Objects[i].Mesh.CornerNormals(sc.Version)
+	if len(got) != len(golden.CornerNormals) {
+		t.Fatalf("%d corner normals, Blender %d", len(got), len(golden.CornerNormals))
+	}
+	for c, want := range golden.CornerNormals {
+		g := [3]float64{float64(got[c][0]), float64(got[c][1]), float64(got[c][2])}
+		if !nearAll(g[:], want[:], 1e-4) {
+			t.Errorf("corner %d normal %.5f, Blender %v", c, g, want)
+		}
+	}
+}
+
 func checkShapeKeys(t *testing.T, m *Mesh, w goldenObject) {
 	t.Helper()
 	if len(m.ShapeKeys) != len(w.ShapeKeys) {

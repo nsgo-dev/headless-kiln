@@ -440,9 +440,8 @@ func (m *Mesh) storeCustomNormals() {
 			if phi > sp.span {
 				b = (phi - 2*math.Pi) / (2*math.Pi - sp.span)
 			}
-			if got, ok := sp.decode([2]int16{quantize(a), quantize(b)}); ok {
-				m.CustomNormals[d] = [3]float32{float32(got[0]), float32(got[1]), float32(got[2])}
-			}
+			got := sp.decode([2]int16{quantize(a), quantize(b)})
+			m.CustomNormals[d] = [3]float32{float32(got[0]), float32(got[1]), float32(got[2])}
 		}
 	}
 }
