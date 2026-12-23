@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	github.com/nsgo-dev/headless-kiln/apps/kiln v0.0.0
 	github.com/nsgo-dev/nsgo v0.7.1-nightly.20261222.0.20261223032243-0d43b84ea3bb
-	github.com/nsgo-dev/nsgo-game v0.7.1-0.20261223205307-9de1ff14d88e
+	github.com/nsgo-dev/nsgo-game v0.7.1-0.20261223225217-cd93af9396cd
 )
 
 require (
