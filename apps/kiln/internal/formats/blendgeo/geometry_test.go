@@ -37,6 +37,13 @@ type geomTruth struct {
 		CurveOffsets string               `json:"curve_offsets"`
 		Attributes   map[string]attrTruth `json:"attributes"`
 	} `json:"curves"`
+	// Volume lists a volume's grids, by name and Blender's grid type; fixtures recorded before it was added lack it.
+	Volume *struct {
+		Grids []struct {
+			Name string `json:"name"`
+			Type string `json:"type"`
+		} `json:"grids"`
+	} `json:"volume"`
 	Instances *struct {
 		Attributes map[string]attrTruth `json:"attributes"`
 		References []struct {
@@ -181,6 +188,20 @@ func compareGeometry(t *testing.T, at string, g *gn.Geometry, w *geomTruth) {
 		compareInts(t, at+"curve offsets", g.Curves.CurveOffsets, w.Curves.CurveOffsets)
 		compareAttributes(t, at+"curves ", g.Curves.Attrs(), w.Curves.Attributes, nil)
 	}
+	var grids, want []string
+	if g.Volume != nil {
+		for _, ng := range g.Volume.Grids {
+			grids = append(grids, ng.Name+":"+gridTypeNames[ng.Grid.Type])
+		}
+	}
+	if w.Volume != nil {
+		for _, wg := range w.Volume.Grids {
+			want = append(want, wg.Name+":"+wg.Type)
+		}
+	}
+	if !slices.Equal(grids, want) {
+		t.Errorf("%svolume grids %q, Blender %q", at, grids, want)
+	}
 	switch {
 	case w.Instances == nil:
 		if g.Instances != nil && g.Instances.Size(gn.Instance) > 0 {
@@ -223,6 +244,9 @@ func compareGeometry(t *testing.T, at string, g *gn.Geometry, w *geomTruth) {
 		}
 	}
 }
+
+// gridTypeNames are Blender's names of the grid types, as its Python API gives them.
+var gridTypeNames = map[gn.Type]string{gn.TFloat: "FLOAT", gn.TInt: "INT", gn.TBool: "BOOLEAN", gn.TVector: "VECTOR_FLOAT"}
 
 // compareAttributes compares a component's attributes with Blender's, built-in ones Blender lists but the component holds apart taken from builtin; an attribute Blender has not is reported unless it is a hidden one. domainAs is the domain Blender lists them on when it is not their own.
 func compareAttributes(t *testing.T, at string, attrs *gn.Attributes, want map[string]attrTruth, builtin map[string]*gn.Attribute, domainAs ...gn.Domain) {
@@ -349,3 +373,6 @@ func TestCurveEdits(t *testing.T) { checkGeometryFixture(t, "edit_b52") }
 
 // TestCurveFillets holds Fillet Curve and Delete and Separate Geometry on curves to Blender.
 func TestCurveFillets(t *testing.T) { checkGeometryFixture(t, "fillet_b52") }
+
+// TestVolumes holds Volume Cube, the named grid nodes, Grid Info, Grid to Points, Sample Grid, Sample Grid Index and Set Grid Background and Transform to Blender's grids.
+func TestVolumes(t *testing.T) { checkGeometryFixture(t, "volume_b52") }

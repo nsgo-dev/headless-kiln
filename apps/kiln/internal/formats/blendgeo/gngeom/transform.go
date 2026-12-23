@@ -53,8 +53,17 @@ func normalize(q gn.Quat) gn.Quat {
 	return gn.Quat{q[0] * l, q[1] * l, q[2] * l, q[3] * l}
 }
 
-// Transform returns component c moved by m.
+// Transform returns component c moved by m; a volume's grids keep their voxels and move by their transforms.
 func Transform(c gn.Component, m gn.Mat4) gn.Component {
+	if v, ok := c.(*gn.Volume); ok {
+		out := v.Copy()
+		for i, ng := range out.Grids {
+			g := ng.Grid.Copy()
+			g.Transform = gn.MulTransform(m, g.Transform)
+			out.Grids[i].Grid = g
+		}
+		return out
+	}
 	if in, ok := c.(*gn.Instances); ok {
 		out := in.Copy()
 		tr := gn.NewArray(gn.TMatrix, len(in.Refs))

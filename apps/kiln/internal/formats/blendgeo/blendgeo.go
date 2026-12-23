@@ -16,12 +16,13 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gnmesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gnstring"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gnutil"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gnvolume"
 )
 
 // Nodes returns every node type kiln evaluates.
 func Nodes() gn.Registry {
 	all := gn.Nodes()
-	for _, r := range []gn.Registry{gnfunc.Nodes(), gnutil.Nodes(), gngeom.Nodes(), gnmesh.Nodes(), gncurve.Nodes(), gnstring.Nodes(), gnlist.Nodes()} {
+	for _, r := range []gn.Registry{gnfunc.Nodes(), gnutil.Nodes(), gngeom.Nodes(), gnmesh.Nodes(), gncurve.Nodes(), gnstring.Nodes(), gnlist.Nodes(), gnvolume.Nodes()} {
 		maps.Copy(all, r)
 	}
 	return all
