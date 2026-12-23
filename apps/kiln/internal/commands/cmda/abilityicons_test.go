@@ -169,7 +169,7 @@ func TestAbilityiconsUsage(t *testing.T) {
 		{[]string{spec, "-frame", "star"}, "-frame must be round, square or hex"},
 		{[]string{spec, "-cooldown", "1"}, "-cooldown must be above 0 and below 1"},
 		{[]string{spec, "-step-rate", "0"}, "-step-rate must be 1 to 1000"},
-		{[]string{spec, "-columns", "-1"}, "-columns must be 0 or more"},
+		{[]string{spec, "-cols", "-1"}, "-cols must be 0 or more"},
 		{[]string{spec, "-name", "a/b"}, "-name must be a plain file name"},
 		{[]string{bad}, "glyph must be one of"},
 	} {

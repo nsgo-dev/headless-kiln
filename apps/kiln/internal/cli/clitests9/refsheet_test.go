@@ -109,7 +109,7 @@ func TestReferenceSheetErrors(t *testing.T) {
 		{"bad view", []string{sheet, "-height", "1", "-views", "side"}, clicore.ExitUsage, "is not a view"},
 		{"only top", []string{sheet, "-height", "1", "-views", "top"}, clicore.ExitUsage, "needs a front"},
 		{"bad bg", []string{sheet, "-height", "1", "-bg", "green"}, clicore.ExitUsage, "-bg must be"},
-		{"bad tol", []string{sheet, "-height", "1", "-tol", "300"}, clicore.ExitUsage, "-tol must be"},
+		{"bad tol", []string{sheet, "-height", "1", "-tolerance", "300"}, clicore.ExitUsage, "-tolerance must be"},
 		{"bad rect", []string{sheet, "-height", "1", "-rect", "front=1,2,3"}, clicore.ExitUsage, "is not VIEW=X,Y,W,H"},
 		{"some rects", []string{sheet, "-height", "1", "-views", "front,top", "-rect", "front=0,0,10,10"}, clicore.ExitUsage, "gives 1 of the 2 views"},
 		{"rect outside", []string{sheet, "-height", "1", "-rect", "front=400,0,100,10"}, clicore.ExitUsage, "reaches outside"},

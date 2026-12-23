@@ -83,7 +83,7 @@ func mergesetDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&extras, "extras", "", "comma-separated extra `frames` to draw: "+strings.Join(mergeart.Extras, ", ")+" (an order board's card and a crate over unopened cells)")
 	fs.StringVar(&style, "style", string(mergeart.StyleFlat), "drawing `style`: flat (antialiased, shaded, glossy) or pixel (hard-edged pixel art on a grid a quarter of -size)")
 	fs.IntVar(&size, "size", 64, "frame width and height in `pixels`, 16 to 256")
-	fs.IntVar(&columns, "columns", 0, "frames a `row` of the sheet (default a square grid)")
+	fs.IntVar(&columns, "cols", 0, "frames a `row` of the sheet (default a square grid)")
 	fs.Uint64Var(&seed, "seed", 1, "random `seed` of the preview board's generator taps; the same flags and seed write the same bytes")
 	fs.StringVar(&preview, "preview", "", fmt.Sprintf("write a `PNG` of a sample board: each chain's level-1 generator tapped %d times with mergegame's Board.Tap", mergeart.PreviewTaps))
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -111,7 +111,7 @@ func mergesetDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		case size < 16 || size > 256:
 			return clikit.Usagef("-size must be 16 to 256 pixels, got %d", size)
 		case columns < 0:
-			return clikit.Usagef("-columns must be 0 or more, got %d", columns)
+			return clikit.Usagef("-cols must be 0 or more, got %d", columns)
 		case preview != "" && !strings.EqualFold(filepath.Ext(preview), ".png"):
 			return clikit.Usagef("-preview must end in .png, got %q", preview)
 		case preview != "" && levels == 0:

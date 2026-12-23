@@ -128,7 +128,7 @@ func TestMatOpsMergeCLI(t *testing.T) {
 	outGLB := filepath.Join(dir, "merged.glb")
 
 	var stdout, stderr bytes.Buffer
-	code := cliassetgraph.Run([]string{"matops", "merge", glb, "-o", outGLB, "-tol", "0.01", "-join-parts", "-json"}, strings.NewReader(""), &stdout, &stderr)
+	code := cliassetgraph.Run([]string{"matops", "merge", glb, "-o", outGLB, "-tolerance", "0.01", "-join-parts", "-json"}, strings.NewReader(""), &stdout, &stderr)
 	if code != clicore.ExitOK {
 		t.Fatalf("exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}

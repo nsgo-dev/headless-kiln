@@ -96,7 +96,7 @@ func TestMirrorCLISnapToSymmetry(t *testing.T) {
 
 	out1, out2 := filepath.Join(dir, "snap1.glb"), filepath.Join(dir, "snap2.glb")
 	var stdout, stderr bytes.Buffer
-	args := []string{"mirror", in, "-snap", "-plane-offset", "0.375", "-tol", "0.001", "-o", out1, "-json"}
+	args := []string{"mirror", in, "-snap", "-plane-offset", "0.375", "-tolerance", "0.001", "-o", out1, "-json"}
 	if code := cliassetgraph.Run(args, nil, &stdout, &stderr); code != clicore.ExitOK {
 		t.Fatalf("mirror -snap exit=%d stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
@@ -123,7 +123,7 @@ func TestMirrorCLISnapToSymmetry(t *testing.T) {
 	}
 
 	stdout.Reset()
-	if code := cliassetgraph.Run([]string{"mirror", out1, "-audit", "-plane-offset", "0.375", "-tol", "0", "-json"}, nil, &stdout, &stderr); code != clicore.ExitOK {
+	if code := cliassetgraph.Run([]string{"mirror", out1, "-audit", "-plane-offset", "0.375", "-tolerance", "0", "-json"}, nil, &stdout, &stderr); code != clicore.ExitOK {
 		t.Fatalf("audit after snap exit=%d stdout=%s", code, stdout.String())
 	}
 }

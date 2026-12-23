@@ -77,7 +77,7 @@ func abilityiconsDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&frame, "frame", abilityart.FrameSquare, "icon frame `shape`: round, square (with rounded corners) or hex")
 	fs.Float64Var(&cooldown, "cooldown", 0.6, "`fraction` of its cooldown an ability's cooldown frame shows left, above 0 and below 1")
 	fs.IntVar(&stepRate, "step-rate", 60, "fixed `steps` a second a status's duration is written in, as its stats effect's steps")
-	fs.IntVar(&columns, "columns", 0, "frames a `row` of the sheet (default one row per ability, the statuses after)")
+	fs.IntVar(&columns, "cols", 0, "frames a `row` of the sheet (default one row per ability, the statuses after)")
 	fs.BoolVar(&icons, "icons", false, "also write each frame as <name>/<frame>.png in -o")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -97,7 +97,7 @@ func abilityiconsDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		case stepRate < 1 || stepRate > 1000:
 			return clikit.Usagef("-step-rate must be 1 to 1000, got %d", stepRate)
 		case columns < 0:
-			return clikit.Usagef("-columns must be 0 or more, got %d", columns)
+			return clikit.Usagef("-cols must be 0 or more, got %d", columns)
 		}
 		data, err := os.ReadFile(args[0])
 		if err != nil {

@@ -97,7 +97,7 @@ func matchsetDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.IntVar(&hintFrames, "hint-frames", 8, "`frames` of each piece's hint (selected) pulse, which loops; 0 draws none")
 	fs.IntVar(&popMS, "pop-ms", 40, "`milliseconds` each pop frame shows")
 	fs.IntVar(&hintMS, "hint-ms", 70, "`milliseconds` each hint frame shows")
-	fs.IntVar(&columns, "columns", 0, "frames a `row` of the sheet (default a square grid)")
+	fs.IntVar(&columns, "cols", 0, "frames a `row` of the sheet (default a square grid)")
 	fs.Float64Var(&threshold, "threshold", 40, "smallest a11y.ColorDistance (sRGB, 0 to 441) two colours may have after a11y.Simulate under normal vision, protanopia, deuteranopia or tritanopia; closer pairs are matchset-colors-confusable")
 	fs.StringVar(&levelPath, "level", "", "match3 level YAML `file` to draw the colours of, play-test and preview")
 	fs.IntVar(&trials, "trials", 100, "with -level, playthroughs to simulate")
@@ -131,7 +131,7 @@ func matchsetDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		case popMS < 1 || hintMS < 1:
 			return clikit.Usagef("-pop-ms and -hint-ms must be at least 1")
 		case columns < 0:
-			return clikit.Usagef("-columns must be 0 or more, got %d", columns)
+			return clikit.Usagef("-cols must be 0 or more, got %d", columns)
 		case !(threshold >= 0 && threshold <= 442):
 			return clikit.Usagef("-threshold must be 0 to 442, got %g", threshold)
 		case preview != "" && !strings.EqualFold(filepath.Ext(preview), ".png"):

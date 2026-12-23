@@ -112,7 +112,7 @@ func TestCropsetUsage(t *testing.T) {
 		{[]string{"-scale", "0"}, "scale must be 1 to 8"},
 		{[]string{"-style", "smooth"}, "style must be pixel or flat"},
 		{[]string{"-days", "-1"}, "days per stage"},
-		{[]string{"-columns", "-1"}, "-columns must be 0 or more"},
+		{[]string{"-cols", "-1"}, "-cols must be 0 or more"},
 		{[]string{"-package", "func"}, "-package must be a Go package name"},
 	} {
 		var out, errBuf bytes.Buffer

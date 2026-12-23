@@ -35,14 +35,14 @@ func tdifDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		out            string
 		asJSON         bool
 	)
-	fs.IntVar(&tol, "tol", 3, "per-channel mismatch tolerance `N` (0..255)")
+	fs.IntVar(&tol, "tolerance", 3, "per-channel mismatch tolerance `N` (0..255)")
 	fs.Float64Var(&maxMismatchPct, "max-mismatch-pct", 0.5, "maximum mismatched pixel percentage `P` (0..100) for pass")
 	fs.Float64Var(&minPSNR, "min-psnr", 0, "minimum PSNR in `dB` for pass (0 disables)")
 	fs.Float64Var(&amplify, "amplify", 8.0, "visual error amplification `factor` (1..64)")
 	fs.StringVar(&visualStr, "visual", string(mediacore.TexDiffVisualHeatmap), "visual diff `mode` (heatmap, abs, overlay, side-by-side or panel, a labelled A | B | DIFF sheet with the mismatched pixels boxed)")
 	fs.BoolVar(&compareAlpha, "compare-alpha", false, "include the alpha channel in metrics and mismatch detection")
 	fs.BoolVar(&strict, "strict", false, "exit non-zero when the comparison fails thresholds")
-	fs.BoolVar(&failOnDiff, "fail-on-diff", false, "exit 1 when any pixel differs beyond -tol, whatever -max-mismatch-pct and -min-psnr allow")
+	fs.BoolVar(&failOnDiff, "fail-on-diff", false, "exit 1 when any pixel differs beyond -tolerance, whatever -max-mismatch-pct and -min-psnr allow")
 	fs.StringVar(&out, "o", "", "optional output PNG `file` for the visual diff image")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -51,7 +51,7 @@ func tdifDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texdiff takes two images <image-a> <image-b>, got %d arguments", len(args))
 		}
 		if tol < 0 || tol > 255 {
-			return clikit.Usagef("-tol must be between 0 and 255, got %d", tol)
+			return clikit.Usagef("-tolerance must be between 0 and 255, got %d", tol)
 		}
 		if err := tdifCheckRange("max-mismatch-pct", maxMismatchPct, 0, 100); err != nil {
 			return err
@@ -85,7 +85,7 @@ func tdifDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			TexDiffReport: report,
 		}
 		if failOnDiff && report.MismatchedPixels > 0 {
-			doc.Error = fmt.Sprintf("%d of %d pixels differ beyond -tol %d (%.4f%%, max channel diff %d, PSNR %.2f dB, bbox %v)",
+			doc.Error = fmt.Sprintf("%d of %d pixels differ beyond -tolerance %d (%.4f%%, max channel diff %d, PSNR %.2f dB, bbox %v)",
 				report.MismatchedPixels, report.TotalPixels, tol, report.MismatchPct, report.MaxChannelDiff, report.PSNR, report.DiffBBox)
 		} else if strict && !report.Pass {
 			doc.Error = fmt.Sprintf("regression check failed: %.4f%% mismatched (%d/%d pixels, max channel diff %d, PSNR %.2f dB)",

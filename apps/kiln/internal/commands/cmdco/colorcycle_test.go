@@ -131,7 +131,7 @@ func TestColorcycleUsageErrors(t *testing.T) {
 		{[]string{rgb, "-range", "0:1"}, "give -palette"},
 		{[]string{in, "-range", "0:3", "-frames", "4", "-seconds", "1"}, "not both"},
 		{[]string{in, "-range", "0:3", "-o", "x.webp"}, ".png or .gif"},
-		{[]string{in, "-range", "0:3", "-o", "x.gif", "-columns", "2"}, "describe a .png sheet"},
+		{[]string{in, "-range", "0:3", "-o", "x.gif", "-cols", "2"}, "describe a .png sheet"},
 		{[]string{in, "-range", "0:3", "-format", "unity"}, "kiln or texturepacker"},
 		{[]string{in, "-range", "0:3", "-fps", "0"}, "-fps"},
 	} {

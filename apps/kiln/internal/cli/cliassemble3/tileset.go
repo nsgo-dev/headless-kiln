@@ -61,7 +61,7 @@ func defineTileset(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.StringVar(&view, "view", "top", "camera `view`: top (orthographic, straight down, north up) or iso (2:1 isometric from the south-east, the floor diamond along the bottom of each cell)")
 	fs.Var(&cell, "size", "cell `N|WxH` in pixels (default 32x32 for top, 64x64 for iso); top needs a square cell, iso a width divisible by 4 and a height of at least half the width")
 	fs.Float64Var(&cellMetres, "cell", 1, "the kit's cell edge in `metres`: each piece covers -cell/2..cell/2 in X and Z around its origin, its floor at y = 0")
-	fs.IntVar(&columns, "columns", 0, "tiles per sheet row (default 8 for blob, 4 for the Wang layouts)")
+	fs.IntVar(&columns, "cols", 0, "tiles per sheet row (default 8 for blob, 4 for the Wang layouts)")
 	fs.StringVar(&terrain, "terrain", "ground", "terrain `name` in the Godot and Tiled files")
 	fs.StringVar(&godotOut, "godot", "", "also write a Godot 4 TileSet `file` (.tres) with terrain peering bits")
 	fs.StringVar(&tiledOut, "tiled", "", "also write a Tiled tileset `file` (.tsx) with a wangset and each tile's collision polygons, traced from its alpha, as Tiled's collision editor saves them")
@@ -115,7 +115,7 @@ func defineTileset(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			}
 		}
 		if columns < 1 || columns > len(tiles) {
-			return clicore.Usagef("-columns must be between 1 and %d, got %d", len(tiles), columns)
+			return clicore.Usagef("-cols must be between 1 and %d, got %d", len(tiles), columns)
 		}
 		rows := (len(tiles) + columns - 1) / columns
 		if ss < 1 || ss > clicore.MaxSS {
@@ -243,7 +243,7 @@ func defineTileset(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		}
 		rows = (total + columns - 1) / columns
 		if cell.H*rows > clicore.MaxEdge {
-			return clicore.Usagef("the sheet's %d tiles, variants and animation frames make it %d pixels tall, more than %d; lower -frames or -size, or raise -columns", total, cell.H*rows, clicore.MaxEdge)
+			return clicore.Usagef("the sheet's %d tiles, variants and animation frames make it %d pixels tall, more than %d; lower -frames or -size, or raise -cols", total, cell.H*rows, clicore.MaxEdge)
 		}
 		doc.Rows = rows
 

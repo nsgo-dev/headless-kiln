@@ -65,7 +65,7 @@ func TestMirrorCLIHalfMeshRoundTripAndAuditPass(t *testing.T) {
 	// Audit the mirrored GLB: must pass with 100% symmetry.
 	stdout.Reset()
 	stderr.Reset()
-	code = cliassetgraph.Run([]string{"mirror", outPath1, "-audit", "-axis", "x", "-tol", "0.0005", "-json"}, nil, &stdout, &stderr)
+	code = cliassetgraph.Run([]string{"mirror", outPath1, "-audit", "-axis", "x", "-tolerance", "0.0005", "-json"}, nil, &stdout, &stderr)
 	if code != clicore.ExitOK {
 		t.Fatalf("kiln mirror -audit exit=%d stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
@@ -87,7 +87,7 @@ func TestMirrorCLIBisectAndAuditFailThenPass(t *testing.T) {
 
 	// Audit asymmetric mesh: must exit 1 and emit JSON with passed=false.
 	var stdout, stderr bytes.Buffer
-	code := cliassetgraph.Run([]string{"mirror", inPath, "-audit", "-axis", "x", "-tol", "0.001", "-json"}, nil, &stdout, &stderr)
+	code := cliassetgraph.Run([]string{"mirror", inPath, "-audit", "-axis", "x", "-tolerance", "0.001", "-json"}, nil, &stdout, &stderr)
 	if code != clicore.ExitFailed {
 		t.Fatalf("expected ExitFailed (%d) on asymmetric audit, got %d (stdout=%s stderr=%s)", clicore.ExitFailed, code, stdout.String(), stderr.String())
 	}
@@ -117,7 +117,7 @@ func TestMirrorCLIBisectAndAuditFailThenPass(t *testing.T) {
 	// Audit the bisected+mirrored mesh in text mode: must PASS.
 	stdout.Reset()
 	stderr.Reset()
-	code = cliassetgraph.Run([]string{"mirror", outPath, "-audit", "-axis", "x", "-tol", "0.001"}, nil, &stdout, &stderr)
+	code = cliassetgraph.Run([]string{"mirror", outPath, "-audit", "-axis", "x", "-tolerance", "0.001"}, nil, &stdout, &stderr)
 	if code != clicore.ExitOK {
 		t.Fatalf("expected ExitOK after bisect+mirror, got %d stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
@@ -134,7 +134,7 @@ func TestMirrorCLIUsageErrors(t *testing.T) {
 		{"no args", []string{"mirror"}},
 		{"bad axis", []string{"mirror", "foo.glb", "-axis", "w"}},
 		{"bad side", []string{"mirror", "foo.glb", "-side", "left"}},
-		{"negative tol", []string{"mirror", "foo.glb", "-audit", "-tol", "-0.1"}},
+		{"negative tol", []string{"mirror", "foo.glb", "-audit", "-tolerance", "-0.1"}},
 		{"audit with -o", []string{"mirror", "foo.glb", "-audit", "-o", "out.glb"}},
 		{"audit with -snap", []string{"mirror", "foo.glb", "-audit", "-snap"}},
 		{"audit with -mirror-groups", []string{"mirror", "foo.glb", "-audit", "-mirror-groups"}},

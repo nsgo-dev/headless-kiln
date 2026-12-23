@@ -107,7 +107,7 @@ func defineReference(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 	fs.StringVar(&views, "views", "front", "the `views` the image shows, comma-separated, left to right: front, back, right, left, top or bottom")
 	fs.Var(&rects, "rect", "a view's rectangle in the image, as `VIEW=X,Y,W,H` in pixels from the top-left corner, instead of finding it; repeatable, for every view or none")
 	fs.StringVar(&bg, "bg", "auto", "how the background is keyed: `auto` (alpha when any pixel is not opaque, else the top-left pixel's colour), alpha, corner (the top-left pixel's colour), or a '#rrggbb' colour")
-	fs.IntVar(&tol, "tol", mediacore.ReferenceBackgroundTolerance, "largest difference (0-255) from the background colour on every channel that a pixel may have and still be background, when keying by colour")
+	fs.IntVar(&tol, "tolerance", mediacore.ReferenceBackgroundTolerance, "largest difference (0-255) from the background colour on every channel that a pixel may have and still be background, when keying by colour")
 	fs.Float64Var(&height, "height", 0, "the subject's real height in `metres`, measured as the tallest front, back, right or left view's subject (required without -perspective)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
@@ -133,7 +133,7 @@ func defineReference(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			return clicore.Usagef("-height is required: the subject's real height in metres, such as -height 1.8")
 		}
 		if tol < 0 || tol > 255 {
-			return clicore.Usagef("-tol must be between 0 and 255, got %d", tol)
+			return clicore.Usagef("-tolerance must be between 0 and 255, got %d", tol)
 		}
 		names := strings.Split(views, ",")
 		for i, v := range names {
@@ -256,7 +256,7 @@ func defineReference(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 			x0, y0, x1, y1, ok := clibakemaps.MaskBounds(vs[k].mask)
 			box := image.Rect(x0, y0, x1, y1)
 			if !ok {
-				return fmt.Errorf("the %s view's rectangle holds no subject: every pixel was keyed as background; check -bg and -tol, or the rectangle", vs[k].view)
+				return fmt.Errorf("the %s view's rectangle holds no subject: every pixel was keyed as background; check -bg and -tolerance, or the rectangle", vs[k].view)
 			}
 			if vs[k].mask.Count() == len(vs[k].mask.Bits) {
 				return fmt.Errorf("the %s view's subject fills its whole rectangle, so its mask has no background to key; widen its -rect", vs[k].view)
@@ -334,7 +334,7 @@ func splitSheet(m mediacore.Mask, origin image.Point, n int) ([]refSheetView1, e
 		}
 	}
 	if total == 0 {
-		return nil, fmt.Errorf("no subject found: every pixel was keyed as background; check -bg and -tol")
+		return nil, fmt.Errorf("no subject found: every pixel was keyed as background; check -bg and -tolerance")
 	}
 	type run struct{ x0, x1, px int }
 	var runs, all []run
