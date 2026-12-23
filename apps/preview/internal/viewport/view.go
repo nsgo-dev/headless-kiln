@@ -43,6 +43,15 @@ var (
 // windowTitle names the asset state shows.
 func windowTitle(state *State) string { return state.DisplayName() + " — kiln-preview" }
 
+func isGPUCapableShading(m ShadingMode) bool {
+	switch m {
+	case ShadingMatCap, ShadingUV, ShadingFaceOrientation, ShadingAO, ShadingWeights:
+		return false
+	default:
+		return true
+	}
+}
+
 // View mounts the interactive 3D viewport (backed by pkg/modelview) and minimal
 // inspection controls for state.
 func View(cx *core.Scope, state *State) core.Node {
@@ -158,6 +167,18 @@ func View(cx *core.Scope, state *State) core.Node {
 		state.SetSoftwareFallback(true)
 	}
 
+	wantLive := func(shading ShadingMode) bool {
+		if device == DeviceCPU || noGPU {
+			return false
+		}
+		_, _, sw := state.Snapshot()
+		if sw {
+			return false
+		}
+		return isGPUCapableShading(shading)
+	}
+
+	initOrbit, _, _ := state.Snapshot()
 	ctrl := modelview.NewController()
 	ctrl.SetBackground(defaultClearColor)
 	ctrl.SetShowSky(true)
@@ -168,16 +189,16 @@ func View(cx *core.Scope, state *State) core.Node {
 	ctrl.SetShowBounds(initOpts.ShowBounds)
 	ctrl.SetShowSkeleton(initOpts.ShowSkeleton)
 	ctrl.SetShowColliders(initOpts.ShowColliders)
-	ctrl.SetLive(initPlay.Playing || initOpts.Turntable)
+	ctrl.SetLive(wantLive(initOpts.Shading))
 	if initOpts.Scene != nil {
 		ctrl.SetScene(initOpts.Scene, false)
 	}
-	ctrl.SetCamera(state.ToModelViewCamera())
+	ctrl.SetCamera(orbitToModelView(initOrbit))
 
 	syncedSceneRev := initOpts.SceneRev
 	syncedLightRev := initOpts.LightingRev
 	syncedAnimRev := initOpts.AnimRev
-	syncingFromGesture := false
+	lastSyncedOrbit := initOrbit
 
 	state.SetUpdateHook(func() {
 		if cx.Disposed() {
@@ -243,9 +264,11 @@ func View(cx *core.Scope, state *State) core.Node {
 			ctrl.SetShowBounds(opts.ShowBounds)
 			ctrl.SetShowSkeleton(opts.ShowSkeleton)
 			ctrl.SetShowColliders(opts.ShowColliders)
-			ctrl.SetLive(play.Playing || opts.Turntable)
-			if !syncingFromGesture {
-				ctrl.SetCamera(state.ToModelViewCamera())
+			ctrl.SetLive(wantLive(opts.Shading))
+			curOrbit, _, _ := state.Snapshot()
+			if curOrbit != lastSyncedOrbit {
+				lastSyncedOrbit = curOrbit
+				ctrl.SetCamera(orbitToModelView(curOrbit))
 			}
 		})
 	})
@@ -364,9 +387,8 @@ func View(cx *core.Scope, state *State) core.Node {
 			state.SetSize(float32(b.Size.Width), float32(b.Size.Height))
 		},
 		OnCameraChange: func(cam modelview.OrbitCamera) {
-			syncingFromGesture = true
+			lastSyncedOrbit = modelViewToOrbit(cam)
 			state.SyncFromModelViewCamera(cam)
-			syncingFromGesture = false
 		},
 		OnError: func(ev modelview.ErrorEvent) {
 			if ev.Err != nil {

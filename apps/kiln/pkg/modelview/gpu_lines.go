@@ -36,6 +36,15 @@ struct LineOut {
 }
 `
 
+type dynamicLineBuffer struct {
+	buf      *gpu.Buffer
+	capacity uint64
+	count    uint32
+	animRev  uint64
+	valid    bool
+	allocs   uint64
+}
+
 // gpuLineOverlay draws depth-tested 3D line lists (ground grid and wireframe edges)
 // inside the main GPU render pass.
 type gpuLineOverlay struct {
@@ -49,21 +58,10 @@ type gpuLineOverlay struct {
 	gridBuf   *gpu.Buffer
 	gridCount uint32
 
-	wireBuf     *gpu.Buffer
-	wireCount   uint32
-	wireAnimRev uint64
-
-	boundsBuf     *gpu.Buffer
-	boundsCount   uint32
-	boundsAnimRev uint64
-
-	skelBuf     *gpu.Buffer
-	skelCount   uint32
-	skelAnimRev uint64
-
-	collBuf     *gpu.Buffer
-	collCount   uint32
-	collAnimRev uint64
+	wire   dynamicLineBuffer
+	bounds dynamicLineBuffer
+	skel   dynamicLineBuffer
+	coll   dynamicLineBuffer
 }
 
 func newGPULineOverlay(dev *gpu.Device, bounds math3d.AABB, hasBounds bool, sampleCount int) (*gpuLineOverlay, error) {
@@ -177,32 +175,44 @@ func (o *gpuLineOverlay) updateCamera(cam *scene3d.Camera) {
 	o.dev.WriteBuffer(o.camBuf, 0, o.camData)
 }
 
-func (o *gpuLineOverlay) ensureLineBuffer(buf **gpu.Buffer, count *uint32, cachedRev *uint64, animRev uint64, label string, build func() []lineVertex) error {
-	if *buf != nil && *cachedRev == animRev {
+func (o *gpuLineOverlay) ensureLineBuffer(slot *dynamicLineBuffer, animRev uint64, label string, build func() []lineVertex) error {
+	if slot.valid && slot.animRev == animRev {
 		return nil
 	}
-	if *buf != nil {
-		_ = (*buf).Close()
-		*buf = nil
-		*count = 0
-	}
 	verts := build()
-	*cachedRev = animRev
+	slot.animRev = animRev
+	slot.valid = true
 	if len(verts) == 0 {
+		slot.count = 0
 		return nil
 	}
 	raw := encodeLineVertices(verts)
+	need := uint64(len(raw))
+	if slot.buf != nil && slot.capacity >= need {
+		o.dev.WriteBuffer(slot.buf, 0, raw)
+		slot.count = uint32(len(verts))
+		return nil
+	}
+	if slot.buf != nil {
+		_ = slot.buf.Close()
+		slot.buf = nil
+		slot.capacity = 0
+		slot.count = 0
+	}
 	b, err := o.dev.CreateBuffer(nil, gpu.BufferDesc{
 		Label: label,
-		Size:  uint64(len(raw)),
-		Usage: gpu.UsageVertex,
+		Size:  need,
+		Usage: gpu.UsageVertex | gpu.UsageCopyDst,
 		Data:  raw,
 	})
 	if err != nil {
+		slot.valid = false
 		return fmt.Errorf("modelview: %s buffer: %w", label, err)
 	}
-	*buf = b
-	*count = uint32(len(verts))
+	slot.buf = b
+	slot.capacity = need
+	slot.count = uint32(len(verts))
+	slot.allocs++
 	return nil
 }
 
@@ -210,7 +220,7 @@ func (o *gpuLineOverlay) ensureWireframe(built *scenemodel.Built, animRev uint64
 	if o == nil || built == nil {
 		return nil
 	}
-	return o.ensureLineBuffer(&o.wireBuf, &o.wireCount, &o.wireAnimRev, animRev, "kiln.modelview.wireframe", func() []lineVertex {
+	return o.ensureLineBuffer(&o.wire, animRev, "kiln.modelview.wireframe", func() []lineVertex {
 		return buildWireframeVertices(built)
 	})
 }
@@ -219,7 +229,7 @@ func (o *gpuLineOverlay) ensureBounds(built *scenemodel.Built, animRev uint64) e
 	if o == nil || built == nil {
 		return nil
 	}
-	return o.ensureLineBuffer(&o.boundsBuf, &o.boundsCount, &o.boundsAnimRev, animRev, "kiln.modelview.bounds", func() []lineVertex {
+	return o.ensureLineBuffer(&o.bounds, animRev, "kiln.modelview.bounds", func() []lineVertex {
 		return buildBoundsVertices(built)
 	})
 }
@@ -228,7 +238,7 @@ func (o *gpuLineOverlay) ensureSkeleton(built *scenemodel.Built, animRev uint64)
 	if o == nil || built == nil {
 		return nil
 	}
-	return o.ensureLineBuffer(&o.skelBuf, &o.skelCount, &o.skelAnimRev, animRev, "kiln.modelview.skeleton", func() []lineVertex {
+	return o.ensureLineBuffer(&o.skel, animRev, "kiln.modelview.skeleton", func() []lineVertex {
 		return buildSkeletonVertices(built)
 	})
 }
@@ -237,7 +247,7 @@ func (o *gpuLineOverlay) ensureColliders(built *scenemodel.Built, animRev uint64
 	if o == nil || built == nil {
 		return nil
 	}
-	return o.ensureLineBuffer(&o.collBuf, &o.collCount, &o.collAnimRev, animRev, "kiln.modelview.colliders", func() []lineVertex {
+	return o.ensureLineBuffer(&o.coll, animRev, "kiln.modelview.colliders", func() []lineVertex {
 		return buildColliderVertices(built)
 	})
 }
@@ -257,19 +267,19 @@ func (o *gpuLineOverlay) drawGrid(pass *gpu.RenderPass) {
 }
 
 func (o *gpuLineOverlay) drawWireframe(pass *gpu.RenderPass) {
-	o.drawBuffer(pass, o.wireBuf, o.wireCount)
+	o.drawBuffer(pass, o.wire.buf, o.wire.count)
 }
 
 func (o *gpuLineOverlay) drawBounds(pass *gpu.RenderPass) {
-	o.drawBuffer(pass, o.boundsBuf, o.boundsCount)
+	o.drawBuffer(pass, o.bounds.buf, o.bounds.count)
 }
 
 func (o *gpuLineOverlay) drawSkeleton(pass *gpu.RenderPass) {
-	o.drawBuffer(pass, o.skelBuf, o.skelCount)
+	o.drawBuffer(pass, o.skel.buf, o.skel.count)
 }
 
 func (o *gpuLineOverlay) drawColliders(pass *gpu.RenderPass) {
-	o.drawBuffer(pass, o.collBuf, o.collCount)
+	o.drawBuffer(pass, o.coll.buf, o.coll.count)
 }
 
 func (o *gpuLineOverlay) Close() error {
@@ -281,22 +291,17 @@ func (o *gpuLineOverlay) Close() error {
 		err = errors.Join(err, o.gridBuf.Close())
 		o.gridBuf, o.gridCount = nil, 0
 	}
-	if o.wireBuf != nil {
-		err = errors.Join(err, o.wireBuf.Close())
-		o.wireBuf, o.wireCount = nil, 0
+	closeSlot := func(s *dynamicLineBuffer) {
+		if s.buf != nil {
+			err = errors.Join(err, s.buf.Close())
+			s.buf = nil
+		}
+		s.capacity, s.count, s.animRev, s.valid = 0, 0, 0, false
 	}
-	if o.boundsBuf != nil {
-		err = errors.Join(err, o.boundsBuf.Close())
-		o.boundsBuf, o.boundsCount = nil, 0
-	}
-	if o.skelBuf != nil {
-		err = errors.Join(err, o.skelBuf.Close())
-		o.skelBuf, o.skelCount = nil, 0
-	}
-	if o.collBuf != nil {
-		err = errors.Join(err, o.collBuf.Close())
-		o.collBuf, o.collCount = nil, 0
-	}
+	closeSlot(&o.wire)
+	closeSlot(&o.bounds)
+	closeSlot(&o.skel)
+	closeSlot(&o.coll)
 	if o.camBuf != nil {
 		err = errors.Join(err, o.camBuf.Close())
 		o.camBuf = nil

@@ -14,6 +14,9 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 	"github.com/nsgo-dev/nsgo/core"
 	"github.com/nsgo-dev/nsgo/gpu"
 	"github.com/nsgo-dev/nsgo/nsgotest"
@@ -387,8 +390,14 @@ func TestViewMSAADefaultsAndOverrides(t *testing.T) {
 		mu.Lock()
 		stillImg := images[0]
 		mu.Unlock()
-		if n := countPartialAlphaPixels(stillImg); n == 0 {
-			t.Fatal("expected mounted resting still on GPU window to have partial-alpha MSAA edge pixels")
+		if autoInfo.Device == kiln.DeviceGPU {
+			if n := countPartialAlphaPixels(stillImg); n == 0 {
+				t.Fatal("expected mounted resting still on GPU window to have partial-alpha MSAA edge pixels")
+			}
+		} else {
+			if n := countPartialAlphaPixels(stillImg); n != 0 {
+				t.Fatalf("expected mounted resting still on CPU fallback to use MSAA 1 (0 partial-alpha pixels), got %d", n)
+			}
 		}
 
 		// Transition to live gpu.View, render a frame, then return to rest so ReadSurface
@@ -416,8 +425,8 @@ func TestViewMSAADefaultsAndOverrides(t *testing.T) {
 		if n := countPartialAlphaPixels(liveCaptured); n == 0 {
 			t.Fatal("expected mounted live gpu.View frame to have partial-alpha MSAA edge pixels")
 		}
-		// Compare resting still and live-captured frame when sizes match.
-		if stillImg.Bounds() == liveCaptured.Bounds() {
+		// Compare resting still and live-captured frame when both used MSAA 4 at the same size.
+		if autoInfo.Device == kiln.DeviceGPU && stillImg.Bounds() == liveCaptured.Bounds() {
 			w, h := stillImg.Bounds().Dx(), stillImg.Bounds().Dy()
 			assertImagesClose(t, "mounted still vs live", stillImg, liveCaptured, 3, (w*h)/200)
 		}
@@ -715,6 +724,10 @@ func TestViewAtRestHoldsNoGPUSurface(t *testing.T) {
 }
 
 func TestViewDragLiveTransitionAndOnDragEnd(t *testing.T) {
+	prevCooldown := liveIdleCooldown
+	liveIdleCooldown = 0
+	t.Cleanup(func() { liveIdleCooldown = prevCooldown })
+
 	_, cadPath, _, _, _ := writeTestSources(t)
 	res, err := kiln.Build(context.Background(), cadPath, kiln.BuildOptions{})
 	if err != nil {
@@ -936,6 +949,10 @@ parts:
 	})
 
 	t.Run("drag", func(t *testing.T) {
+		prevCooldown := liveIdleCooldown
+		liveIdleCooldown = 0
+		t.Cleanup(func() { liveIdleCooldown = prevCooldown })
+
 		var (
 			mu         sync.Mutex
 			images     []*image.RGBA
@@ -1465,4 +1482,504 @@ func cloneRGBA(src *image.RGBA) *image.RGBA {
 	dst := image.NewRGBA(src.Rect)
 	copy(dst.Pix, src.Pix)
 	return dst
+}
+
+func TestControllerSetCameraEqualityNoOp(t *testing.T) {
+	ctrl := NewController()
+	var calls int
+	unsub := ctrl.subscribe(func() { calls++ })
+	defer unsub()
+
+	cam := DefaultCamera()
+	cam.Azimuth = 42
+	ctrl.SetCamera(cam)
+	rev1 := ctrl.snapshot().Revision
+	if calls != 1 {
+		t.Fatalf("first SetCamera calls = %d, want 1", calls)
+	}
+
+	// Setting the exact same camera again must be a no-op.
+	ctrl.SetCamera(cam)
+	if gotRev := ctrl.snapshot().Revision; gotRev != rev1 {
+		t.Fatalf("duplicate SetCamera bumped revision %d -> %d", rev1, gotRev)
+	}
+	if calls != 1 {
+		t.Fatalf("duplicate SetCamera fired subscriber: calls = %d, want 1", calls)
+	}
+
+	// Setting a different camera must notify.
+	cam.Azimuth = 55
+	ctrl.SetCamera(cam)
+	if calls != 2 {
+		t.Fatalf("changed SetCamera calls = %d, want 2", calls)
+	}
+}
+
+func TestViewOnDemandIdleZeroFramesAndDecoupledLiveEffect(t *testing.T) {
+	_, cadPath, _, _, _ := writeTestSources(t)
+	res, err := kiln.Build(context.Background(), cadPath, kiln.BuildOptions{})
+	if err != nil {
+		t.Fatalf("build: %v", err)
+	}
+
+	var (
+		gpuFrames   atomic.Int32
+		liveEffects atomic.Int32
+	)
+	prevFrameHook := testOnGPUFrame
+	testOnGPUFrame = func(testID string, drew bool) {
+		if testID == "ondemand" && drew {
+			gpuFrames.Add(1)
+		}
+	}
+	t.Cleanup(func() { testOnGPUFrame = prevFrameHook })
+
+	prevEffectHook := testOnLiveEffect
+	testOnLiveEffect = func(testID string) {
+		if testID == "ondemand" {
+			liveEffects.Add(1)
+		}
+	}
+	t.Cleanup(func() { testOnLiveEffect = prevEffectHook })
+
+	ctrl := NewController()
+	ctrl.SetScene(res.Scene, true)
+	ctrl.SetLive(true)
+
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return Props{
+			TestID:     "ondemand",
+			Controller: ctrl,
+			Style:      core.Style{Width: core.Pt(64), Height: core.Pt(64)},
+		}
+	}, nsgotest.Size(96, 96), nsgotest.ManualFrames())
+
+	app.WaitUntil(5*time.Second, func() bool {
+		return len(app.QueryMounted("id:ondemand-gpu")) == 1
+	})
+
+	t0 := time.Now()
+	app.FrameAt(t0)
+	app.Settle()
+	if got := gpuFrames.Load(); got != 1 {
+		t.Fatalf("initial OnDemand frame count = %d, want 1", got)
+	}
+
+	// While idle, subsequent display ticks must execute 0 GPU frames.
+	for i := 1; i <= 5; i++ {
+		app.FrameAt(t0.Add(time.Duration(i) * 16 * time.Millisecond))
+		app.Settle()
+	}
+	if got := gpuFrames.Load(); got != 1 {
+		t.Fatalf("idle OnDemand view rendered extra frames: got %d, want 1", got)
+	}
+
+	effectsBefore := liveEffects.Load()
+
+	// Camera and pose updates wake the OnDemand view for 1 frame each without
+	// re-running the live-mode mount/unmount effect.
+	cam := ctrl.Camera()
+	cam.Azimuth += 25
+	ctrl.SetCamera(cam)
+	app.Settle()
+	app.FrameAt(t0.Add(100 * time.Millisecond))
+	app.Settle()
+	if got := gpuFrames.Load(); got != 2 {
+		t.Fatalf("after SetCamera, gpuFrames = %d, want 2", got)
+	}
+
+	ctrl.NotifyPoseChanged()
+	app.Settle()
+	app.FrameAt(t0.Add(116 * time.Millisecond))
+	app.Settle()
+	if got := gpuFrames.Load(); got != 3 {
+		t.Fatalf("after NotifyPoseChanged, gpuFrames = %d, want 3", got)
+	}
+
+	// Idle again: 0 extra frames.
+	app.FrameAt(t0.Add(132 * time.Millisecond))
+	app.Settle()
+	if got := gpuFrames.Load(); got != 3 {
+		t.Fatalf("idle after updates rendered extra frames: got %d, want 3", got)
+	}
+
+	if got := liveEffects.Load(); got != effectsBefore {
+		t.Fatalf("camera/pose updates re-ran live effect %d times (before=%d, after=%d)", got-effectsBefore, effectsBefore, got)
+	}
+}
+
+func TestViewWheelAndDragIdleCooldown(t *testing.T) {
+	prevCooldown := liveIdleCooldown
+	liveIdleCooldown = 80 * time.Millisecond
+	t.Cleanup(func() { liveIdleCooldown = prevCooldown })
+
+	_, cadPath, _, _, _ := writeTestSources(t)
+	res, err := kiln.Build(context.Background(), cadPath, kiln.BuildOptions{})
+	if err != nil {
+		t.Fatalf("build: %v", err)
+	}
+
+	// Shared process-wide pipeline cache must return the same instance.
+	c1 := sharedPipelineCache(nil)
+	c2 := sharedPipelineCache(nil)
+	if c1 == nil || c1 != c2 {
+		t.Fatalf("sharedPipelineCache(nil) did not return a shared non-nil cache: %p vs %p", c1, c2)
+	}
+
+	var gpuFrames atomic.Int32
+	prevFrameHook := testOnGPUFrame
+	testOnGPUFrame = func(testID string, drew bool) {
+		if testID == "cooldown" && drew {
+			gpuFrames.Add(1)
+		}
+	}
+	t.Cleanup(func() { testOnGPUFrame = prevFrameHook })
+
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return Props{
+			TestID:       "cooldown",
+			Scene:        res.Scene,
+			Interactive:  true,
+			AllowPanZoom: true,
+			Style:        core.Style{Width: core.Pt(80), Height: core.Pt(80)},
+		}
+	}, nsgotest.Size(120, 120), nsgotest.ManualFrames())
+	app.Settle()
+
+	if len(app.QueryMounted("id:cooldown-gpu")) != 0 {
+		t.Fatal("expected no GPU view at rest")
+	}
+
+	// Wheel temporarily activates live GPU rendering.
+	app.Wheel("id:cooldown-input", core.Point{Y: -40}, core.Modifiers{})
+	app.Settle()
+	app.WaitUntil(5*time.Second, func() bool {
+		return len(app.QueryMounted("id:cooldown-gpu")) == 1
+	})
+	t0 := time.Now()
+	app.FrameAt(t0)
+	app.Settle()
+	if gpuFrames.Load() < 1 {
+		t.Fatal("expected wheel live GPU view to render a frame")
+	}
+
+	// Another wheel event before cooldown expires reuses the mounted GPU view and wakes a frame.
+	framesBefore := gpuFrames.Load()
+	app.Wheel("id:cooldown-input", core.Point{Y: -40}, core.Modifiers{})
+	app.Settle()
+	app.FrameAt(t0.Add(16 * time.Millisecond))
+	app.Settle()
+	if gpuFrames.Load() != framesBefore+1 {
+		t.Fatalf("second wheel expected +1 frame, got %d -> %d", framesBefore, gpuFrames.Load())
+	}
+
+	// After cooldown expires with no interaction, gpu.View unmounts cleanly back to still.
+	app.WaitUntil(2*time.Second, func() bool {
+		return len(app.QueryMounted("id:cooldown-gpu")) == 0
+	})
+
+	// Dragging and releasing keeps gpu.View mounted during cooldown, then unmounts after expiry.
+	app.MouseDownAt("id:cooldown-input", core.Point{X: 20, Y: 40}, core.MouseButtonLeft)
+	app.HoverAt("id:cooldown-input", core.Point{X: 50, Y: 40})
+	app.Settle()
+	app.WaitUntil(5*time.Second, func() bool {
+		return len(app.QueryMounted("id:cooldown-gpu")) == 1
+	})
+	app.FrameAt(t0.Add(120 * time.Millisecond))
+	app.Settle()
+
+	app.MouseUpAt("id:cooldown-input", core.Point{X: 50, Y: 40}, core.MouseButtonLeft)
+	app.Settle()
+	// Immediately after MouseUp, cooldown keeps gpu.View warm.
+	if len(app.QueryMounted("id:cooldown-gpu")) != 1 {
+		t.Fatal("expected gpu.View to remain mounted during idle cooldown after MouseUp")
+	}
+	app.WaitUntil(2*time.Second, func() bool {
+		return len(app.QueryMounted("id:cooldown-gpu")) == 0
+	})
+}
+
+func TestViewInteractiveSoftwareDraftAndSettle(t *testing.T) {
+	prevSettle := interactiveSettleDelay
+	interactiveSettleDelay = 60 * time.Millisecond
+	t.Cleanup(func() { interactiveSettleDelay = prevSettle })
+
+	_, cadPath, _, _, _ := writeTestSources(t)
+	res, err := kiln.Build(context.Background(), cadPath, kiln.BuildOptions{})
+	if err != nil {
+		t.Fatalf("build: %v", err)
+	}
+
+	var (
+		mu    sync.Mutex
+		sizes [][2]int
+	)
+	prevHook := testOnStillImage
+	testOnStillImage = func(testID string, img *image.RGBA) {
+		if testID != "cpu-draft" {
+			return
+		}
+		mu.Lock()
+		sizes = append(sizes, [2]int{img.Bounds().Dx(), img.Bounds().Dy()})
+		mu.Unlock()
+	}
+	t.Cleanup(func() { testOnStillImage = prevHook })
+
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		return Props{
+			TestID:       "cpu-draft",
+			Scene:        res.Scene,
+			Interactive:  true,
+			AllowPanZoom: true,
+			Device:       kiln.DeviceCPU,
+			Style:        core.Style{Width: core.Pt(64), Height: core.Pt(64)},
+		}
+	}, nsgotest.Size(96, 96), nsgotest.NoGPU())
+
+	// Initial resting still renders at full 64x64.
+	app.WaitUntil(10*time.Second, func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+		return len(sizes) >= 1
+	})
+	mu.Lock()
+	if sizes[0] != [2]int{64, 64} {
+		mu.Unlock()
+		t.Fatalf("initial still size = %v, want [64 64]", sizes[0])
+	}
+	mu.Unlock()
+
+	// Wheel on CPU renders a half-resolution draft (32x32) followed by a sharp 64x64 settle still.
+	app.Wheel("id:cpu-draft-input", core.Point{Y: -40}, core.Modifiers{})
+	app.WaitUntil(10*time.Second, func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+		if len(sizes) < 3 {
+			return false
+		}
+		return sizes[len(sizes)-1] == [2]int{64, 64}
+	})
+
+	mu.Lock()
+	defer mu.Unlock()
+	sawDraft := false
+	for _, sz := range sizes[1 : len(sizes)-1] {
+		if sz == [2]int{32, 32} {
+			sawDraft = true
+			break
+		}
+	}
+	if !sawDraft {
+		t.Fatalf("expected half-resolution draft [32 32] before sharp settle, got sizes %v", sizes)
+	}
+}
+
+func TestGPURendererShadowCachingAndCameraDependence(t *testing.T) {
+	buildShadowScene := func(extraLight string) *scenemodel.Built {
+		t.Helper()
+		src := `version: 4
+name: ShadowCache
+layers:
+  - name: main
+    objects:
+      - id: ground
+        scaleX: 6
+        scaleZ: 6
+        mesh: plane
+      - id: box
+        "y": 0.5
+        csg:
+          shape: box
+          size: [1, 1, 1]
+      - id: sun
+        rotX: -0.9
+        rotY: 0.4
+        light:
+          kind: directional
+          intensity: 3
+          shadows: true` + extraLight + `
+`
+		doc, err := sceneformat.ParseWith([]byte(src), sceneformat.ParseOptions{File: "shadow.scene.yaml"})
+		if err != nil {
+			t.Fatalf("parse shadow scene: %v", err)
+		}
+		built, err := scenemodel.Build(doc, scene3d.NewScene().Root(), nil)
+		if err != nil {
+			t.Fatalf("build shadow scene: %v", err)
+		}
+		return built
+	}
+
+	const w, h = 64, 64
+	built := buildShadowScene("")
+	bounds, ok := built.WorldBounds()
+	if !ok {
+		t.Fatal("missing shadow scene bounds")
+	}
+
+	sw := gpu.NewSoftwareRendererWithConfig(w, h, gpu.FormatUndefined, liveDepthFormat, 1)
+	defer sw.Close()
+	gr, err := newGPURenderer(sw.Device(), built, 1)
+	if err != nil {
+		t.Fatalf("newGPURenderer: %v", err)
+	}
+	defer func() { _ = gr.Close() }()
+
+	renderAngle := func(rev uint64, az float32, opts gpuFrameOptions) *image.RGBA {
+		cam := FrameBounds(bounds, Angle{Azimuth: az, Elevation: 25})
+		enc := sw.Device().BeginEncoder()
+		drew, err := gr.Render(enc, cam.SceneCamera(w, h), rev, w, h, opts)
+		if err != nil || !drew {
+			t.Fatalf("Render rev=%d: drew=%v err=%v", rev, drew, err)
+		}
+		sw.Device().Submit(enc.Finish())
+		sw.WaitIdle()
+		return cloneRGBA(sw.Image())
+	}
+
+	opts := gpuFrameOptions{LightingRev: 1, AnimRev: 1}
+	_ = renderAngle(1, 20, opts)
+	_ = renderAngle(2, 65, opts)
+	cachedImg := renderAngle(3, 120, opts)
+	if gr.shadowRecordCount != 1 {
+		t.Fatalf("orbiting static scene recorded shadows %d times, want 1", gr.shadowRecordCount)
+	}
+
+	// Pixels rendered with cached shadows must match a fresh renderer recording shadows at angle 120.
+	swRef := gpu.NewSoftwareRendererWithConfig(w, h, gpu.FormatUndefined, liveDepthFormat, 1)
+	defer swRef.Close()
+	grRef, err := newGPURenderer(swRef.Device(), built, 1)
+	if err != nil {
+		t.Fatalf("newGPURenderer ref: %v", err)
+	}
+	defer func() { _ = grRef.Close() }()
+	cam120 := FrameBounds(bounds, Angle{Azimuth: 120, Elevation: 25})
+	encRef := swRef.Device().BeginEncoder()
+	if _, err := grRef.Render(encRef, cam120.SceneCamera(w, h), 1, w, h, opts); err != nil {
+		t.Fatalf("ref Render: %v", err)
+	}
+	swRef.Device().Submit(encRef.Finish())
+	swRef.WaitIdle()
+	assertImagesClose(t, "cached shadow frame vs fresh shadow frame", cachedImg, swRef.Image(), 0, 0)
+
+	// AnimRev, LightingRev, and Shading changes invalidate the shadow cache.
+	opts.AnimRev = 2
+	_ = renderAngle(4, 120, opts)
+	if gr.shadowRecordCount != 2 {
+		t.Fatalf("after AnimRev bump, shadowRecordCount = %d, want 2", gr.shadowRecordCount)
+	}
+	opts.LightingRev = 2
+	_ = renderAngle(5, 120, opts)
+	if gr.shadowRecordCount != 3 {
+		t.Fatalf("after LightingRev bump, shadowRecordCount = %d, want 3", gr.shadowRecordCount)
+	}
+	opts.Shading = ShadingClay
+	_ = renderAngle(6, 120, opts)
+	if gr.shadowRecordCount != 4 {
+		t.Fatalf("after switching to Clay, shadowRecordCount = %d, want 4", gr.shadowRecordCount)
+	}
+
+	// Camera-dependent shadows (directional maxDistance > 0 or CSM cascades) must re-record every frame.
+	for _, tc := range []struct {
+		name  string
+		extra string
+	}{
+		{"maxDistance", "\n          shadow:\n            maxDistance: 20"},
+		{"csm", "\n          shadow:\n            cascades: 2"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			bDep := buildShadowScene(tc.extra)
+			swDep := gpu.NewSoftwareRendererWithConfig(w, h, gpu.FormatUndefined, liveDepthFormat, 1)
+			defer swDep.Close()
+			grDep, err := newGPURenderer(swDep.Device(), bDep, 1)
+			if err != nil {
+				t.Fatalf("newGPURenderer(%s): %v", tc.name, err)
+			}
+			defer func() { _ = grDep.Close() }()
+			for i, az := range []float32{20, 70} {
+				cam := FrameBounds(bounds, Angle{Azimuth: az, Elevation: 25})
+				enc := swDep.Device().BeginEncoder()
+				if _, err := grDep.Render(enc, cam.SceneCamera(w, h), uint64(i+1), w, h, gpuFrameOptions{LightingRev: 1, AnimRev: 1}); err != nil {
+					t.Fatalf("Render(%s, %d): %v", tc.name, i, err)
+				}
+				swDep.Device().Submit(enc.Finish())
+				swDep.WaitIdle()
+			}
+			if !grDep.scene.ShadowInfo().Directional.Active {
+				t.Fatalf("%s directional shadow was not active; adjust test camera/maxDistance", tc.name)
+			}
+			if grDep.shadowRecordCount != 2 {
+				t.Fatalf("%s shadowRecordCount = %d, want 2 (must not cache camera-dependent shadows)", tc.name, grDep.shadowRecordCount)
+			}
+		})
+	}
+}
+
+func TestGPULineOverlayBufferReuse(t *testing.T) {
+	_, cadPath, _, _, _ := writeTestSources(t)
+	res, err := kiln.Build(context.Background(), cadPath, kiln.BuildOptions{})
+	if err != nil {
+		t.Fatalf("build: %v", err)
+	}
+	built := res.Scene.Built()
+	bounds, hasBounds := built.WorldBounds()
+
+	sw := gpu.NewSoftwareRendererWithConfig(32, 32, gpu.FormatUndefined, liveDepthFormat, 1)
+	defer sw.Close()
+	overlay, err := newGPULineOverlay(sw.Device(), bounds, hasBounds, 1)
+	if err != nil {
+		t.Fatalf("newGPULineOverlay: %v", err)
+	}
+	defer func() { _ = overlay.Close() }()
+
+	for rev := uint64(1); rev <= 5; rev++ {
+		if err := overlay.ensureWireframe(built, rev); err != nil {
+			t.Fatalf("ensureWireframe rev=%d: %v", rev, err)
+		}
+		if err := overlay.ensureBounds(built, rev); err != nil {
+			t.Fatalf("ensureBounds rev=%d: %v", rev, err)
+		}
+	}
+	if overlay.wire.allocs != 1 {
+		t.Fatalf("wireframe buffer allocs across 5 anim frames = %d, want 1", overlay.wire.allocs)
+	}
+	if overlay.bounds.allocs != 1 {
+		t.Fatalf("bounds buffer allocs across 5 anim frames = %d, want 1", overlay.bounds.allocs)
+	}
+
+	// Growing vertex count reallocates once; shrinking reuses the grown buffer.
+	var slot dynamicLineBuffer
+	defer func() {
+		if slot.buf != nil {
+			_ = slot.buf.Close()
+		}
+	}()
+	makeVerts := func(n int) []lineVertex {
+		out := make([]lineVertex, n)
+		for i := range out {
+			out[i] = lineVertex{Pos: [3]float32{float32(i), 0, 0}, Color: [4]float32{1, 1, 1, 1}}
+		}
+		return out
+	}
+	if err := overlay.ensureLineBuffer(&slot, 1, "test.grow", func() []lineVertex { return makeVerts(4) }); err != nil {
+		t.Fatal(err)
+	}
+	if err := overlay.ensureLineBuffer(&slot, 2, "test.grow", func() []lineVertex { return makeVerts(4) }); err != nil {
+		t.Fatal(err)
+	}
+	if slot.allocs != 1 {
+		t.Fatalf("same-size update allocs = %d, want 1", slot.allocs)
+	}
+	if err := overlay.ensureLineBuffer(&slot, 3, "test.grow", func() []lineVertex { return makeVerts(12) }); err != nil {
+		t.Fatal(err)
+	}
+	if slot.allocs != 2 || slot.count != 12 {
+		t.Fatalf("grown buffer allocs=%d count=%d, want 2 and 12", slot.allocs, slot.count)
+	}
+	if err := overlay.ensureLineBuffer(&slot, 4, "test.grow", func() []lineVertex { return makeVerts(6) }); err != nil {
+		t.Fatal(err)
+	}
+	if slot.allocs != 2 || slot.count != 6 {
+		t.Fatalf("shrunk update allocs=%d count=%d, want 2 and 6", slot.allocs, slot.count)
+	}
 }
