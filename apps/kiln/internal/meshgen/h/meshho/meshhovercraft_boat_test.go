@@ -12,19 +12,20 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
-func TestMeshHovercraftBoatAllStylesAndValidity(t *testing.T) {
+func TestMeshHovercraftPresetAllStylesAndValidity(t *testing.T) {
 	dir := t.TempDir()
 
 	styles := []struct {
 		name           string
+		preset         string
 		minSubmeshes   int
 		expectedWidth  float64
 		expectedDepth  float64
 		expectedHeight float64
 	}{
-		{"patrol", 9, 4.8, 9.6, 3.6},
-		{"military", 9, 8.2, 16.4, 5.0},
-		{"ferry", 9, 6.4, 13.8, 4.2},
+		{"patrol", "patrol", 9, 4.8, 9.6, 3.6},
+		{"military", "landing-craft", 9, 8.2, 16.4, 5.0},
+		{"ferry", "passenger-ferry", 9, 6.4, 13.8, 4.2},
 	}
 
 	for _, tc := range styles {
@@ -32,14 +33,14 @@ func TestMeshHovercraftBoatAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "mesh", "hovercraftboat",
-				"-style", tc.name,
+				"gen", "mesh", "hovercraft",
+				"-preset", tc.preset,
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("gen mesh hovercraftboat %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh hovercraft %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mhvcrResult
@@ -125,7 +126,7 @@ func TestMeshHovercraftBoatAllStylesAndValidity(t *testing.T) {
 	}
 }
 
-func TestMeshHovercraftBoatRudderLitCustomDimsAndDeterminism(t *testing.T) {
+func TestMeshHovercraftPresetRudderLitCustomDimsAndDeterminism(t *testing.T) {
 	dir := t.TempDir()
 
 	// Custom non-uniform dimensions, deflected rudder, and -lit=false.
@@ -185,15 +186,15 @@ func TestMeshHovercraftBoatRudderLitCustomDimsAndDeterminism(t *testing.T) {
 	for _, item := range runs {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "hovercraftboat",
-			"-style", "ferry",
+			"gen", "mesh", "hovercraft",
+			"-preset", "passenger-ferry",
 			"-seed", item.seed,
 			"-rudder", item.rudder,
 			"-o", item.path,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run %s failed (%d): %s", item.path, code, stderr.String())
 		}
-		if !strings.Contains(stdout.String(), item.path) || !strings.Contains(stdout.String(), "style=ferry") {
+		if !strings.Contains(stdout.String(), item.path) || !strings.Contains(stdout.String(), "preset=passenger-ferry") {
 			t.Fatalf("unexpected text output: %q", stdout.String())
 		}
 	}
@@ -225,22 +226,24 @@ func TestMeshHovercraftBoatRudderLitCustomDimsAndDeterminism(t *testing.T) {
 	}
 }
 
-func TestMeshHovercraftBoatUsageErrors(t *testing.T) {
+func TestMeshHovercraftPresetUsageErrors(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "hovercraftboat"},
-		{"gen", "mesh", "hovercraftboat", "-o", out, "extra"},
-		{"gen", "mesh", "hovercraftboat", "-o", out, "-style", "unknown"},
-		{"gen", "mesh", "hovercraftboat", "-o", out, "-width", "0.5"},
-		{"gen", "mesh", "hovercraftboat", "-o", out, "-width", "99"},
-		{"gen", "mesh", "hovercraftboat", "-o", out, "-depth", "1.0"},
-		{"gen", "mesh", "hovercraftboat", "-o", out, "-depth", "99"},
-		{"gen", "mesh", "hovercraftboat", "-o", out, "-height", "0.5"},
-		{"gen", "mesh", "hovercraftboat", "-o", out, "-height", "50"},
-		{"gen", "mesh", "hovercraftboat", "-o", out, "-rudder", "-35"},
-		{"gen", "mesh", "hovercraftboat", "-o", out, "-rudder", "35"},
+		{"gen", "mesh", "hovercraft", "-preset", "patrol"},
+		{"gen", "mesh", "hovercraft", "-preset", "patrol", "-o", out, "extra"},
+		{"gen", "mesh", "hovercraft", "-o", out, "-preset", "unknown"},
+		{"gen", "mesh", "hovercraft", "-preset", "patrol", "-o", out, "-width", "0.5"},
+		{"gen", "mesh", "hovercraft", "-preset", "patrol", "-o", out, "-width", "99"},
+		{"gen", "mesh", "hovercraft", "-preset", "patrol", "-o", out, "-length", "1.0"},
+		{"gen", "mesh", "hovercraft", "-preset", "patrol", "-o", out, "-length", "99"},
+		{"gen", "mesh", "hovercraft", "-preset", "patrol", "-o", out, "-height", "0.5"},
+		{"gen", "mesh", "hovercraft", "-preset", "patrol", "-o", out, "-height", "50"},
+		{"gen", "mesh", "hovercraft", "-preset", "patrol", "-o", out, "-rudder", "-35"},
+		{"gen", "mesh", "hovercraft", "-preset", "patrol", "-o", out, "-rudder", "35"},
+		{"gen", "mesh", "hovercraft", "-preset", "patrol", "-o", out, "-fan-count", "2"},
+		{"gen", "mesh", "hovercraft", "-preset", "military", "-o", out, "-rudder", "10"},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer

@@ -22,5 +22,4 @@ var Generators = []*clikit.Command{
 	MeshhoverboardCommand,
 	MeshhovercarCommand,
 	MeshhovercraftCommand,
-	MeshhovercraftboatCommand,
 }
