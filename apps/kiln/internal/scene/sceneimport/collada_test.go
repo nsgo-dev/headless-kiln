@@ -413,14 +413,14 @@ func FuzzReadCollada(f *testing.F) {
 	})
 }
 
-// TestTransformReportsWhyNotTRS holds the report of a transform that translation, rotation and scale cannot hold to its cause: a shear, a collapsed axis or projective terms, each read as its translation; a projective transform is not mistaken for a node scaled to nothing, which keeps its zero scale unreported.
+// TestTransformReportsWhyNotTRS holds the report of a transform that no translation, rotation and scale stand for to its cause, a collapsed axis or projective terms, each read as its translation; a projective transform is not mistaken for a node scaled to nothing, which keeps its zero scale unreported.
 func TestTransformReportsWhyNotTRS(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		m    polymesh.Mat4
 		want string
 	}{
-		{"sheared", polymesh.Mat4{0: 1, 4: 0.5, 5: 1, 10: 1, 12: 2, 15: 1}, "the transform shears, which translation, rotation and scale cannot hold; read as its translation"},
+		{"coplanar", polymesh.Mat4{0: 1, 5: 1, 8: 1, 9: 1, 12: 2, 15: 1}, "the transform collapses an axis to nothing; read as its translation"},
 		{"flat", polymesh.Mat4{0: 1, 5: 1, 12: 2, 15: 1}, "the transform collapses an axis to nothing; read as its translation"},
 		{"projective", polymesh.Mat4{0: 1, 3: 0.25, 5: 1, 10: 1, 12: 2, 15: 1}, "the transform is projective; read as its translation"},
 		{"hidden", polymesh.Mat4{12: 2, 15: 1}, ""},
@@ -439,6 +439,56 @@ func TestTransformReportsWhyNotTRS(t *testing.T) {
 		}
 		if len(rep.Dropped) != 1 || rep.Dropped[0].Kind != "transform" || rep.Dropped[0].Detail != tc.want {
 			t.Errorf("%s: dropped %+v, want %q", tc.name, rep.Dropped, tc.want)
+		}
+	}
+}
+
+// TestTransformKeepsNearestTRSOfShear reads a sheared transform A = R·S, S symmetric and positive definite but not diagonal, as its polar decomposition's rotation R and the diagonal of S, within 1e-6, and reports the shear; a reflected one flips its X scale.
+func TestTransformKeepsNearestTRSOfShear(t *testing.T) {
+	const ang = math.Pi / 6
+	r := [3][3]float64{{math.Cos(ang), -math.Sin(ang), 0}, {math.Sin(ang), math.Cos(ang), 0}, {0, 0, 1}}
+	sym := [3][3]float64{{1.5, 0.2, 0}, {0.2, 0.8, 0.1}, {0, 0.1, 1.2}}
+	wantRot := math3d.QuatFromAxisAngle(math3d.Vec3{Z: 1}, ang)
+	for _, tc := range []struct {
+		name string
+		flip float64
+		want math3d.Vec3
+	}{
+		{"sheared", 1, math3d.Vec3{X: 1.5, Y: 0.8, Z: 1.2}},
+		{"reflected", -1, math3d.Vec3{X: -1.5, Y: 0.8, Z: 1.2}},
+	} {
+		m := polymesh.Mat4{12: 2, 13: -1, 14: 3, 15: 1}
+		for row := range 3 {
+			for col := range 3 {
+				var v float64
+				for k := range 3 {
+					v += r[row][k] * sym[k][col]
+				}
+				if col == 0 {
+					v *= tc.flip
+				}
+				m[4*col+row] = v
+			}
+		}
+		rep := &Report{}
+		bd := newBuilder(rep)
+		bd.k, bd.kInv = polymesh.Identity(), polymesh.Identity()
+		got := bd.transform(m, tc.name)
+		if got.Pos != (math3d.Vec3{X: 2, Y: -1, Z: 3}) {
+			t.Errorf("%s: position %v", tc.name, got.Pos)
+		}
+		sign := float32(1)
+		if got.Rot.W*wantRot.W+got.Rot.X*wantRot.X+got.Rot.Y*wantRot.Y+got.Rot.Z*wantRot.Z < 0 {
+			sign = -1
+		}
+		for _, d := range []float32{got.Rot.W - sign*wantRot.W, got.Rot.X - sign*wantRot.X, got.Rot.Y - sign*wantRot.Y, got.Rot.Z - sign*wantRot.Z, got.Scale.X - tc.want.X, got.Scale.Y - tc.want.Y, got.Scale.Z - tc.want.Z} {
+			if math.Abs(float64(d)) > 1e-6 {
+				t.Errorf("%s: rotation %v, scale %v, want %v and %v", tc.name, got.Rot, got.Scale, wantRot, tc.want)
+				break
+			}
+		}
+		if len(rep.Dropped) != 1 || rep.Dropped[0].Kind != "shear" || rep.Dropped[0].Detail != "the transform shears; the nearest translation, rotation and scale are kept" {
+			t.Errorf("%s: dropped %+v", tc.name, rep.Dropped)
 		}
 	}
 }

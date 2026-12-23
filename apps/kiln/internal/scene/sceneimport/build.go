@@ -356,8 +356,12 @@ func (bd *builder) transform(m polymesh.Mat4, name string) math3d.Transform {
 		return math3d.Transform{Pos: pos, Rot: math3d.QuatIdentity(), Scale: math3d.Vec3{}}
 	}
 	if !ok {
-		bd.drop("transform", name, "the transform "+whyNotTRS(g)+"; read as its translation")
-		return math3d.Transform{Pos: math3d.Vec3{X: g[12], Y: g[13], Z: g[14]}, Rot: math3d.QuatIdentity(), Scale: math3d.Vec3{X: 1, Y: 1, Z: 1}}
+		if why := whyNotTRS(g); why != "" {
+			bd.drop("transform", name, "the transform "+why+"; read as its translation")
+			return math3d.Transform{Pos: math3d.Vec3{X: g[12], Y: g[13], Z: g[14]}, Rot: math3d.QuatIdentity(), Scale: math3d.Vec3{X: 1, Y: 1, Z: 1}}
+		}
+		// Decompose refuses a shear; the polar decomposition of the file matrix gives its nearest rotation and scale.
+		pos, rot, scale = nearestTRS(bd.k.Mul(m).Mul(bd.kInv))
 	}
 	t := math3d.Transform{Pos: pos, Rot: rot, Scale: scale}
 	if !t.ToMat4().ApproxEqual(g, 1e-4*max(1, maxAbs(g))) {
@@ -366,17 +370,90 @@ func (bd *builder) transform(m polymesh.Mat4, name string) math3d.Transform {
 	return t
 }
 
-// whyNotTRS says why math3d.Mat4.Decompose could not factor g into translation, rotation and scale: it has projective terms, collapses an axis to nothing, or shears.
+// whyNotTRS says why math3d.Mat4.Decompose could not factor g into translation, rotation and scale when no nearest translation, rotation and scale stand for it: g has projective terms or collapses an axis to nothing. It returns empty for a shear, which nearestTRS reads.
 func whyNotTRS(g math3d.Mat4) string {
 	if projective(g) {
 		return "is projective"
 	}
-	for c := range 3 {
-		if (math3d.Vec3{X: g[4*c], Y: g[4*c+1], Z: g[4*c+2]}).Len() < 1e-18 {
+	var c [3]math3d.Vec3
+	for i := range c {
+		c[i] = math3d.Vec3{X: g[4*i], Y: g[4*i+1], Z: g[4*i+2]}
+		if c[i].Len() < 1e-18 {
 			return "collapses an axis to nothing"
 		}
 	}
-	return "shears, which translation, rotation and scale cannot hold"
+	if det := float64(c[0].Dot(c[1].Cross(c[2]))); math.Abs(det) <= 1e-6*float64(c[0].Len()*c[1].Len()*c[2].Len()) {
+		return "collapses an axis to nothing"
+	}
+	return ""
+}
+
+// nearestTRS returns the translation, rotation and scale nearest affine matrix g, which may shear: the polar decomposition A = R·S of g's linear part gives the rotation R, and S's diagonal, which minimises |A - R·D| over diagonal D, the scale. A reflection (negative determinant) flips the X axis into the scale, as math3d.Mat4.Decompose does. A must not be singular.
+func nearestTRS(g polymesh.Mat4) (math3d.Vec3, math3d.Quat, math3d.Vec3) {
+	// a[r][c] is row r, column c of the linear part; a reflection negates column 0.
+	var a [3][3]float64
+	flip := 1.0
+	if g[0]*(g[5]*g[10]-g[9]*g[6])-g[4]*(g[1]*g[10]-g[9]*g[2])+g[8]*(g[1]*g[6]-g[5]*g[2]) < 0 {
+		flip = -1
+	}
+	for c := range 3 {
+		for r := range 3 {
+			a[r][c] = g[4*c+r]
+		}
+	}
+	for r := range 3 {
+		a[r][0] *= flip
+	}
+	// Newton's iteration R ← (R + R⁻ᵀ)/2 converges quadratically to the polar factor of a non-singular matrix.
+	rm := a
+	for range 100 {
+		next, delta := rm, 0.0
+		inv, ok := inverse3(rm)
+		if !ok {
+			break
+		}
+		for r := range 3 {
+			for c := range 3 {
+				next[r][c] = (rm[r][c] + inv[c][r]) / 2
+				delta = max(delta, math.Abs(next[r][c]-rm[r][c]))
+			}
+		}
+		rm = next
+		if delta < 1e-15 {
+			break
+		}
+	}
+	// S = Rᵀ·A; its diagonal is the scale.
+	var scale [3]float64
+	for i := range 3 {
+		for k := range 3 {
+			scale[i] += rm[k][i] * a[k][i]
+		}
+	}
+	scale[0] *= flip
+	rot := math3d.Mat4{
+		float32(rm[0][0]), float32(rm[1][0]), float32(rm[2][0]), 0,
+		float32(rm[0][1]), float32(rm[1][1]), float32(rm[2][1]), 0,
+		float32(rm[0][2]), float32(rm[1][2]), float32(rm[2][2]), 0,
+		0, 0, 0, 1,
+	}
+	return math3d.Vec3{X: float32(g[12]), Y: float32(g[13]), Z: float32(g[14])}, math3d.QuatFromMat4(rot), math3d.Vec3{X: float32(scale[0]), Y: float32(scale[1]), Z: float32(scale[2])}
+}
+
+// inverse3 inverts the 3×3 matrix m, false when it is singular.
+func inverse3(m [3][3]float64) ([3][3]float64, bool) {
+	c00 := m[1][1]*m[2][2] - m[1][2]*m[2][1]
+	c01 := m[1][2]*m[2][0] - m[1][0]*m[2][2]
+	c02 := m[1][0]*m[2][1] - m[1][1]*m[2][0]
+	det := m[0][0]*c00 + m[0][1]*c01 + m[0][2]*c02
+	if det == 0 || math.IsNaN(det) {
+		return m, false
+	}
+	return [3][3]float64{
+		{c00 / det, (m[0][2]*m[2][1] - m[0][1]*m[2][2]) / det, (m[0][1]*m[1][2] - m[0][2]*m[1][1]) / det},
+		{c01 / det, (m[0][0]*m[2][2] - m[0][2]*m[2][0]) / det, (m[0][2]*m[1][0] - m[0][0]*m[1][2]) / det},
+		{c02 / det, (m[0][1]*m[2][0] - m[0][0]*m[2][1]) / det, (m[0][0]*m[1][1] - m[0][1]*m[1][0]) / det},
+	}, true
 }
 
 // projective reports whether g has projective terms, which math3d.Mat4.Decompose refuses before it measures any scale.
