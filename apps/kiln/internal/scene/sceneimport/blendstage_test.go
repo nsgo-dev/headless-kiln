@@ -422,8 +422,8 @@ func TestBlendStageMatchesBlender(t *testing.T) {
 	}
 }
 
-// TestBlendSpeakersAndProbesLeftOutOfGLB holds the reports for speakers and light probes to what ExportGLB does with them: their nodes, which draw nothing and parent nothing in testdata/stage_b52.blend, are pruned.
-func TestBlendSpeakersAndProbesLeftOutOfGLB(t *testing.T) {
+// TestBlendSpeakersAndProbesKeepTheirNodes holds the speakers and light probes of testdata/stage_b52.blend to what Blender's glTF exporter writes of them, a plain node each, and their reports to saying so.
+func TestBlendSpeakersAndProbesKeepTheirNodes(t *testing.T) {
 	data, err := os.ReadFile("testdata/stage_b52.blend")
 	if err != nil {
 		t.Fatal(err)
@@ -441,12 +441,12 @@ func TestBlendSpeakersAndProbesLeftOutOfGLB(t *testing.T) {
 		nodes[n.Name] = true
 	}
 	for _, name := range []string{"Quiet", "Speaker", "BoxProbe", "PlaneProbe", "SphereProbe", "VolumeProbe"} {
-		if nodes[name] {
-			t.Errorf("the GLB has a node %s", name)
+		if !nodes[name] {
+			t.Errorf("the GLB has no node %s", name)
 		}
 		i := slices.IndexFunc(rep.Dropped, func(d Drop) bool { return d.Kind == "object_type" && d.Target == name })
-		if i < 0 || !strings.Contains(rep.Dropped[i].Detail, "is left out of the GLB") {
-			t.Errorf("%s: no object_type drop saying it is left out of the GLB", name)
+		if i < 0 || !strings.Contains(rep.Dropped[i].Detail, "the GLB keeps only its node") {
+			t.Errorf("%s: no object_type drop saying the GLB keeps only its node", name)
 		}
 	}
 }

@@ -165,14 +165,17 @@ func ConvertBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) ([]byt
 	// The scene's lights go into the GLB in glTF's units, as lightDoc converts them.
 	var buf bytes.Buffer
 	exportOpts := scenemodel.ExportOptions{Animations: anims, Cameras: true, Lights: true}
-	if pts := bi.bd.points; len(pts) > 0 {
-		// The nodes that carry point clouds draw nothing ExportGLB knows of, so they are kept by hand.
-		keep := map[*scene3d.Node]bool{}
-		for _, p := range pts {
-			keep[p.node] = true
+	// Every object keeps its node, as Blender's glTF exporter writes an empty, a speaker or anything else without geometry as a plain node, and the nodes that carry point clouds draw nothing ExportGLB knows of.
+	keep := map[*scene3d.Node]bool{}
+	for _, n := range bi.nodes {
+		if n.node != nil {
+			keep[n.node] = true
 		}
-		exportOpts.KeepNodes = func(n *scene3d.Node) bool { return keep[n] }
 	}
+	for _, p := range bi.bd.points {
+		keep[p.node] = true
+	}
+	exportOpts.KeepNodes = func(n *scene3d.Node) bool { return keep[n] }
 	if err := scenemodel.ExportGLB(b, &buf, exportOpts); err != nil {
 		return nil, rep, fmt.Errorf("scene: write the .blend scene as GLB: %w", err)
 	}
@@ -309,9 +312,9 @@ func (bi *blendImport) read() {
 		}
 		switch {
 		case o.Speaker != nil:
-			bi.bd.drop("object_type", o.Name, "a speaker has no glTF counterpart and is left out of the GLB, its node kept only as the parent of objects under it; kiln import plays its sound from a sound emitter of the scene file")
+			bi.bd.drop("object_type", o.Name, "a speaker has no glTF counterpart, so the GLB keeps only its node, as Blender's glTF exporter does; kiln import plays its sound from a sound emitter of the scene file")
 		case o.LightProbe != nil:
-			bi.bd.drop("object_type", o.Name, "a light probe has no glTF counterpart and is left out of the GLB, its node kept only as the parent of objects under it; kiln import draws a sphere or volume probe as a reflection probe or probe grid of the scene file")
+			bi.bd.drop("object_type", o.Name, "a light probe has no glTF counterpart, so the GLB keeps only its node, as Blender's glTF exporter does; kiln import draws a sphere or volume probe as a reflection probe or probe grid of the scene file")
 		case o.Volume != nil:
 			// NSGo Game's scene files have analytic fog volumes only, which a density grid cannot fill (https://github.com/nsgo-dev/nsgo-game/issues/4869).
 			detail := "a volume has no glTF counterpart and is left out of the GLB, as a scene file's fog volumes take no density grid (https://github.com/nsgo-dev/nsgo-game/issues/4869); a Volume to Mesh modifier on a mesh object meshes what its Mesh to Volume modifiers make"
