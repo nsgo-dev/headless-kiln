@@ -252,6 +252,18 @@ var builtins = map[string]map[string]BuiltinAttr{
 	},
 }
 
+// curveDefaults are the values the built-in attributes of curves that are not zero by default hold where the curves lack them.
+var curveDefaults = map[string]float64{"resolution": 12, "nurbs_order": 4, "nurbs_weight": 1}
+
+// BuiltinDefault returns the value built-in attribute name of component c holds where c lacks it, false when that is zero.
+func BuiltinDefault(c Component, name string) (float64, bool) {
+	if _, ok := c.(*Curves); !ok {
+		return 0, false
+	}
+	v, ok := curveDefaults[name]
+	return v, ok
+}
+
 // Builtin returns the built-in attribute name of component c, false when name is not one.
 func Builtin(c Component, name string) (BuiltinAttr, bool) {
 	kind := ""

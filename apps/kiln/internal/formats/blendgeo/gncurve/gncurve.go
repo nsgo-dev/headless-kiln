@@ -1,6 +1,6 @@
-// Package gncurve evaluates the curve nodes of Blender's geometry nodes on the curves component: the curve primitives (Curve Line, Circle, Arc, Bezier Segment, Quadrilateral, Quadratic Bezier, Spiral and Star) and Curve to Mesh, its curves evaluated as Blender's curve geometry evaluates them through package blendcurve.
+// Package gncurve evaluates the curve nodes of Blender's geometry nodes on the curves component: the curve primitives (Curve Line, Circle, Arc, Bezier Segment, Quadrilateral, Quadratic Bezier, Spiral and Star), Curve to Mesh, Set Spline Type, the handle nodes, the curve inputs and the spline setters, its curves evaluated as Blender's curve geometry evaluates them through package blendcurve.
 //
-// Written from the Blender manual and the values Blender 5.2 evaluates for testdata/gen/make_curve_fixtures.py, without reference to Blender's source code.
+// Written from the Blender manual and the values Blender 5.2 evaluates for testdata/gen/make_curve_fixtures.py and make_spline_fixtures.py, without reference to Blender's source code.
 package gncurve
 
 import (
@@ -21,6 +21,25 @@ func Nodes() gn.Registry {
 		"GeometryNodeCurveSpiral":                 {Exec: spiral},
 		"GeometryNodeCurveStar":                   {Exec: star},
 		"GeometryNodeCurveToMesh":                 {Exec: curveToMesh},
+		"GeometryNodeInputSplineResolution":       {Exec: splineResolution},
+		"GeometryNodeInputSplineCyclic":           {Exec: namedInput("Cyclic", "cyclic", gn.TBool)},
+		"GeometryNodeInputCurveTilt":              {Exec: namedInput("Tilt", "tilt", gn.TFloat)},
+		"GeometryNodeInputCurveHandlePositions":   {Exec: handlePositions},
+		"GeometryNodeCurveEndpointSelection":      {Exec: endpointSelection},
+		"GeometryNodeCurveHandleTypeSelection":    {Exec: handleTypeSelection},
+		"GeometryNodeSplineLength":                {Exec: splineLength},
+		"GeometryNodeSplineParameter":             {Exec: splineParameter},
+		"GeometryNodeInputTangent":                {Exec: tangent},
+		"GeometryNodeCurveLength":                 {Exec: curveLength},
+		"GeometryNodeSetCurveRadius":              {Exec: setCurveRadius},
+		"GeometryNodeSetCurveTilt":                {Exec: setCurveTilt},
+		"GeometryNodeSetSplineCyclic":             {Exec: setSplineCyclic},
+		"GeometryNodeSetSplineResolution":         {Exec: setSplineResolution},
+		"GeometryNodeSetNURBSOrder":               {Exec: setNURBSOrder},
+		"GeometryNodeSetNURBSWeight":              {Exec: setNURBSWeight},
+		"GeometryNodeCurveSetHandles":             {Exec: setHandleType},
+		"GeometryNodeSetCurveHandlePositions":     {Exec: setHandlePositions},
+		"GeometryNodeCurveSplineType":             {Exec: setSplineType},
 	}
 }
 

@@ -106,7 +106,7 @@ func write(comp gn.Component, name string, d gn.Domain, dt gn.DataType, sel, val
 			data = clone(data)
 		}
 	} else {
-		data = Default(t, n)
+		data = DefaultFor(comp, name, t, n)
 	}
 	for i := range n {
 		if s.Bool(i) {
@@ -124,6 +124,22 @@ func Default(t gn.Type, n int) *gn.Array {
 	if t == gn.TRotation {
 		for i := range n {
 			out.SetQuat(i, gn.QuatIdentity)
+		}
+	}
+	return out
+}
+
+// DefaultFor returns n values of type t as attribute name of component comp holds them where comp lacks it: a built-in attribute's own default, such as the resolution of curves, and otherwise Default.
+func DefaultFor(comp gn.Component, name string, t gn.Type, n int) *gn.Array {
+	out := Default(t, n)
+	if v, ok := gn.BuiltinDefault(comp, name); ok {
+		for i := range n {
+			switch {
+			case out.I != nil:
+				out.I[i] = int32(v)
+			case out.F != nil:
+				out.F[i] = float32(v)
+			}
 		}
 	}
 	return out
