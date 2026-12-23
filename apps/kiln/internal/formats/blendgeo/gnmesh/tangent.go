@@ -46,7 +46,7 @@ func uvTangent(x *gn.Exec) error {
 	return nil
 }
 
-// mikkTangents are the MikkTSpace tangents of uv at each corner of m, whose corner normals are ns, over tangentTriangles. A corner of an n-gon on more than one triangle takes the frame of the last, where MikkTSpace gives them different ones.
+// mikkTangents are the MikkTSpace tangents of uv at each corner of m, whose corner normals are ns, over tangentTriangles. A corner of an n-gon on more than one triangle takes the frame of the last, where MikkTSpace gives them different ones: mesh3d's MikkTSpace takes triangles only and gives one tangent per vertex (https://github.com/nsgo-dev/nsgo-game/issues/4934).
 func mikkTangents(m *gn.Mesh, uv, ns *gn.Array) (*gn.Array, error) {
 	ps := m.Positions()
 	n := len(m.CornerVerts)

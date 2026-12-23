@@ -21,10 +21,23 @@ const (
 
 	booleanTransfer = 1
 
+	booleanFloat    = 0
 	booleanManifold = 2
 )
 
-// Boolean is Blender's Boolean modifier: the mesh cut by, joined with or intersected with its operand objects, the modifier's object or every object of its collection and its child collections, each with its own modifiers when md.Evaluate evaluates them. Every solver is evaluated as Exact, the operands one after another: each face that is kept, whole or in part, stays one face of the result, a part with a hole split into faces without one, and the vertices where the operands cross are added, a face that is not flat crossing along the diagonals Blender cuts it along. A kept face keeps its source face's attributes and material, and its corners take the source face's corner values (UV maps, colour and other float attributes) interpolated at their positions by mean value coordinates; a vertex keeps its vertex's attributes and weights, as an operand's vertex does at its index in the joined mesh, as Blender's Exact solver does, where Manifold's keeps its own, and a new vertex has none. The operands' material slots follow the mesh's, those it lacks added after it: Index Based keeps an operand face's slot index within the mesh's slots, 0 past them, and Transfer gives it its material's slot. The meshes must be closed and not intersect themselves; Blender's own order of vertices and faces is not kept, and a face with a hole may be split along other edges than Blender's.
+// BooleanSolver is the solver whose treatment of attributes a Boolean follows; the cut itself is Exact's for each.
+type BooleanSolver int
+
+const (
+	// BooleanExact gives an operand's vertex the values of the joined vertex at its index in its own mesh and interpolates the corners of cut faces.
+	BooleanExact BooleanSolver = iota
+	// BooleanFloat keeps each vertex's own values and gives the corners of every face that is cut no values.
+	BooleanFloat
+	// BooleanManifold keeps each vertex's own values and gives a piece of an edge between two new vertices none of its edge's values.
+	BooleanManifold
+)
+
+// Boolean is Blender's Boolean modifier: the mesh cut by, joined with or intersected with its operand objects, the modifier's object or every object of its collection and its child collections, each with its own modifiers when md.Evaluate evaluates them. Every solver cuts as Exact does, the operands one after another: each face that is kept, whole or in part, stays one face of the result, a part with a hole split into faces without one, and the vertices where the operands cross are added, a face that is not flat crossing along the diagonals Blender cuts it along. A kept face keeps its source face's attributes and material, and its corners take the source face's corner values (UV maps, colour and other float attributes) interpolated at their positions by mean value coordinates; a vertex keeps its vertex's attributes and weights, as an operand's vertex does at its index in the joined mesh, as Blender's Exact solver does, where Float's and Manifold's keep their own, and a new vertex has none; Float gives the corners of every face it cuts no values. The operands' material slots follow the mesh's, those it lacks added after it: Index Based keeps an operand face's slot index within the mesh's slots, 0 past them, and Transfer gives it its material's slot. The meshes must be closed and not intersect themselves; Blender's own order of vertices and faces is not kept, and a face with a hole may be split along other edges than Blender's.
 func Boolean(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error) {
 	val := md.Value
 	var operands []*blend.Object
@@ -115,6 +128,23 @@ func Boolean(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, er
 		return m, nil
 	}
 	starts = append(starts, [2]int{len(joined.Positions), joined.Faces()})
+	solver := BooleanExact
+	switch val.Int("solver") {
+	case booleanFloat:
+		solver = BooleanFloat
+	case booleanManifold:
+		solver = BooleanManifold
+	}
+	out, err := BooleanJoined(joined, starts, op, solver)
+	if err != nil {
+		return nil, err
+	}
+	out.Materials = slots
+	return out, nil
+}
+
+// BooleanJoined is the Boolean of the meshes joined holds one after another, the first vertex and face of each at starts, which ends with joined's vertex and face counts: the first cut by, joined with or intersected with each of the others in turn by op, as Boolean describes, its attributes carried as solver's are.
+func BooleanJoined(joined *blend.Mesh, starts [][2]int, op cadcore.BooleanOp, solver BooleanSolver) (*blend.Mesh, error) {
 	pos := make([]vec3, len(joined.Positions))
 	for i, p := range joined.Positions {
 		pos[i] = f64(p)
@@ -183,12 +213,7 @@ func Boolean(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, er
 			return nil, err
 		}
 	}
-	out, err := booleanMesh(joined, pos, starts, res, tol, val.Int("solver") != booleanManifold)
-	if err != nil {
-		return nil, err
-	}
-	out.Materials = slots
-	return out, nil
+	return booleanMesh(joined, pos, starts, res, tol, solver)
 }
 
 // mergeResult is res, the engine's result, whose faces name their source faces by number, with each source face's parts that share edges merged into faces without holes, less the vertices the engine adds only where its triangles' diagonals cross a flat face: those on none of the segments, the edges of the source faces, whose neighbours lie on a straight line in every face around them. Where a diagonal folds a face that is not flat the line bends there, and the vertex stays. The faces come in the order of their source faces.
@@ -248,8 +273,9 @@ func mergeResult(res *cadcore.PolyMesh, segs [][2]vec3, tol float64) (*cadcore.P
 	return out, nil
 }
 
-// booleanMesh is joined made into the faces of res, mergeResult's mesh, their vertices, edges, faces and corners taking joined's attributes as Boolean describes. byIndex gives an operand's vertex the values of the joined vertex at its index in its own mesh, as the Exact solver does.
-func booleanMesh(joined *blend.Mesh, pos []vec3, starts [][2]int, res *cadcore.PolyMesh, tol float64, byIndex bool) (*blend.Mesh, error) {
+// booleanMesh is joined made into the faces of res, mergeResult's mesh, their vertices, edges, faces and corners taking joined's attributes as Boolean describes for solver.
+func booleanMesh(joined *blend.Mesh, pos []vec3, starts [][2]int, res *cadcore.PolyMesh, tol float64, solver BooleanSolver) (*blend.Mesh, error) {
+	byIndex := solver == BooleanExact
 	rv := func(v int) vec3 { p := res.Verts[v]; return vec3{p.X, p.Y, p.Z} }
 	// Output vertices in the order the faces first use them, each with the joined vertex at its place on its first face's source face, if any.
 	index := make([]int32, len(res.Verts))
@@ -336,7 +362,7 @@ func booleanMesh(joined *blend.Mesh, pos []vec3, starts [][2]int, res *cadcore.P
 					d.EdgeSource = append(d.EdgeSource, -1)
 				}
 				// The Manifold solver gives a piece of an edge between two new vertices none of its edge's values.
-				if d.EdgeSource[i] >= 0 || !byIndex && d.Verts[u] < 0 && d.Verts[w] < 0 {
+				if d.EdgeSource[i] >= 0 || solver == BooleanManifold && d.Verts[u] < 0 && d.Verts[w] < 0 {
 					continue
 				}
 				pu, pw := f64(d.Positions[u]), f64(d.Positions[w])
@@ -354,6 +380,9 @@ func booleanMesh(joined *blend.Mesh, pos []vec3, starts [][2]int, res *cadcore.P
 	}
 	out := joined.Derive(d)
 	interpolateCorners(out, joined, d.FaceOffsets, faceSrc, weights)
+	if solver == BooleanFloat {
+		clearCutCorners(out, joined, d.FaceOffsets, faceSrc, d.Verts)
+	}
 	// The material_index attribute follows the slots the operands' faces moved to.
 	for i := range out.Attributes {
 		if a := &out.Attributes[i]; a.Name == "material_index" && a.Domain == "face" && a.Components == 1 && len(a.Values) == out.Faces() {
@@ -579,6 +608,46 @@ func interpolateCorners(out, joined *blend.Mesh, offsets, faceSrc []int32, weigh
 		src, n := joined.Attributes[i].Values, a.Components
 		for c := range len(a.Values) / n {
 			mix(c, n, func(i, k int) float64 { return float64(src[i*n+k]) }, func(k int, v float64) { a.Values[c*n+k] = float32(v) })
+		}
+	}
+}
+
+// clearCutCorners gives the corners of each face of out that is not its source face of joined whole, the same vertices in the same order, no values in any corner attribute, as the Float solver does; verts are the joined vertices out's come from.
+func clearCutCorners(out, joined *blend.Mesh, offsets, faceSrc, verts []int32) {
+	var cut []int32
+	for f := range faceSrc {
+		a, b := offsets[f], offsets[f+1]
+		sa, sb := joined.Face(int(faceSrc[f]))
+		whole := int(b-a) == sb-sa
+		if whole {
+			src := joined.CornerVerts[sa:sb]
+			k := slices.Index(src, verts[out.CornerVerts[a]])
+			for i := a; whole && i < b; i++ {
+				whole = k >= 0 && verts[out.CornerVerts[i]] == src[(k+int(i-a))%len(src)]
+			}
+		}
+		for c := a; !whole && c < b; c++ {
+			cut = append(cut, c)
+		}
+	}
+	for _, uv := range out.UVs {
+		for _, c := range cut {
+			uv.Data[c] = [2]float32{}
+		}
+	}
+	for _, col := range out.Colors {
+		for _, c := range cut {
+			if col.Corner {
+				col.Data[c] = [4]float32{}
+			}
+		}
+	}
+	for _, a := range out.Attributes {
+		if a.Domain != "corner" || len(a.Values) == 0 {
+			continue
+		}
+		for _, c := range cut {
+			clear(a.Values[int(c)*a.Components : int(c+1)*a.Components])
 		}
 	}
 }

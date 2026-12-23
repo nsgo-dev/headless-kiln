@@ -8,6 +8,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 )
 
@@ -251,4 +252,51 @@ func meshVolume(m *blend.Mesh) float64 {
 		}
 	}
 	return v
+}
+
+// TestBooleanJoinedCutsThroughFloat32Box cuts a box with float32 coordinates by a corner cutter and one through it, one after another as a collection's operands are, where the through cut's walls cross the box's triangle diagonals nearly where the cutter's own diagonals do: the result must be a closed mesh of the volume left.
+func TestBooleanJoinedCutsThroughFloat32Box(t *testing.T) {
+	cuboid := func(lo, hi [3]float32) *blend.Mesh {
+		m := &blend.Mesh{FaceOffsets: []int32{0}}
+		for z := range 2 {
+			for y := range 2 {
+				for x := range 2 {
+					m.Positions = append(m.Positions, [3]float32{[]float32{lo[0], hi[0]}[x], []float32{lo[1], hi[1]}[y], []float32{lo[2], hi[2]}[z]})
+				}
+			}
+		}
+		for _, f := range [][]int32{{0, 2, 3, 1}, {4, 5, 7, 6}, {0, 1, 5, 4}, {2, 6, 7, 3}, {0, 4, 6, 2}, {1, 3, 7, 5}} {
+			m.CornerVerts = append(m.CornerVerts, f...)
+			m.FaceOffsets = append(m.FaceOffsets, int32(len(m.CornerVerts)))
+		}
+		return m
+	}
+	joined := cuboid([3]float32{-1, -0.8, -0.6}, [3]float32{1, 0.8, 0.6})
+	starts := [][2]int{{0, 0}}
+	for _, c := range []*blend.Mesh{cuboid([3]float32{0.25, 0, -0.25}, [3]float32{1.25, 1, 0.75}), cuboid([3]float32{-0.85, -0.4, -1}, [3]float32{-0.35, 0.2, 1})} {
+		starts = append(starts, [2]int{len(joined.Positions), joined.Faces()})
+		joined = joined.Join(c, blend.Identity(), nil, nil)
+	}
+	starts = append(starts, [2]int{len(joined.Positions), joined.Faces()})
+	out, err := BooleanJoined(joined, starts, cadcore.BoolSubtract, BooleanExact)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pm := cadcore.NewPolyMesh()
+	for _, p := range out.Positions {
+		pm.AddVert(cadcore.Vec3{X: float64(p[0]), Y: float64(p[1]), Z: float64(p[2])})
+	}
+	for f := range out.Faces() {
+		a, b := out.Face(f)
+		vs := make([]int, 0, b-a)
+		for _, v := range out.CornerVerts[a:b] {
+			vs = append(vs, int(v))
+		}
+		pm.Faces = append(pm.Faces, cadcore.Face{Verts: vs})
+	}
+	rep := pm.CheckTopology()
+	want := 2*1.6*1.2 - 0.75*0.8*0.85 - 0.5*0.6*1.2
+	if !rep.Watertight || math.Abs(rep.Volume-want) > 1e-5 {
+		t.Errorf("watertight %v, volume %v, want a closed mesh of volume %v", rep.Watertight, rep.Volume, want)
+	}
 }
