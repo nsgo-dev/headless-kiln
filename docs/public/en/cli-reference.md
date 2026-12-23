@@ -6935,7 +6935,7 @@ kiln animclip [flags] <model.glb>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-append` |  | keep the original unsliced clip alongside newly split sub-clips |
+| `-append` |  | keep the original clip beside the sliced sub-clips instead of replacing it; commands that rewrite clips default to false, ones that add clips to true |
 | `-clip name` |  | target animation clip name or 0-based index to edit (the only clip when omitted; required when the GLB has several) |
 | `-end seconds` |  | trim end time in seconds (default clip end) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -7119,7 +7119,7 @@ kiln animmerge [flags] <base.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-anim file` |  | source animation .glb file to merge onto the base skeleton (repeatable; alternative to positional animation arguments) |
-| `-append` | `true` | keep animations already present in the base .glb (false replaces them with merged clips) |
+| `-append` | `true` | keep the clips already in the base .glb (false replaces them with the merged clips); commands that add clips default to true, ones that rewrite clips to false |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output file (.glb), required |
 | `-rename-from-file` |  | name single-clip source files after their filename stem |
@@ -7296,7 +7296,7 @@ kiln animmirror [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-append` |  | keep the original clip(s) alongside the mirrored clip(s) in the output .glb |
+| `-append` |  | keep the original clip(s) beside the mirrored clip(s) instead of replacing them; commands that rewrite clips default to false, ones that add clips to true |
 | `-axis axis` | `x` | mirror plane normal axis: x (YZ plane), y (XZ plane), or z (XY plane) |
 | `-clip name` |  | target animation clip name or 0-based index to mirror (default all clips) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -8034,7 +8034,7 @@ kiln animreverse [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-append` |  | keep original clips intact and append the reversed or ping-pong clip(s) |
+| `-append` |  | keep the original clips and append the reversed or ping-pong clip(s) instead of replacing them; commands that rewrite clips default to false, ones that add clips to true |
 | `-clip name` |  | target animation clip name (empty processes all clips) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-name name` |  | output clip name when targeting a single clip (default preserves name or adds \_reverse/\_pingpong with -append) |
@@ -8131,7 +8131,7 @@ kiln animoffset [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-append` |  | keep original clips and append shifted clip(s) instead of replacing in place |
+| `-append` |  | keep the original clips and append the shifted clip(s) instead of replacing them; commands that rewrite clips default to false, ones that add clips to true |
 | `-clip name` |  | target animation clip name or 0-based index (all clips when omitted) |
 | `-count N` | `1` | number of evenly staggered phase-offset variants N (>= 1; names \<orig>\_p1..\_pN when > 1) |
 | `-fps fps` | `30` | uniform resampling fps (0 preserves keyframe density) |
@@ -8291,7 +8291,7 @@ kiln animpose [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-append` | `true` | keep existing clips and append pose clip in clip mode (false replaces clips) |
+| `-append` | `true` | keep the existing clips and append the pose clip in clip mode (false keeps only the pose clip); commands that add clips default to true, ones that rewrite clips to false |
 | `-clip name` |  | source animation clip name (clip 0 when omitted) |
 | `-duration seconds` | `0.033333` | static pose clip duration in seconds in clip mode (1 frame at 30fps) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -8533,7 +8533,7 @@ kiln animfilter [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-allow-empty` |  | allow producing a 0-channel filtered clip |
-| `-append` |  | keep original clip(s) and append filtered clip(s) |
+| `-append` |  | keep the original clip(s) and append the filtered clip(s) instead of replacing them; commands that rewrite clips default to false, ones that add clips to true |
 | `-channels paths` | `translation,rotation,scale,weights` | comma-separated paths to keep: translation, rotation, scale, weights, or all |
 | `-clip name` |  | target animation clip name or 0-based index (all clips when omitted) |
 | `-drop-others` |  | drop every other animation clip (needs -clip) |
@@ -12023,7 +12023,7 @@ kiln animsplit [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3m
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-append` |  | keep the original monolithic clip alongside the newly split clips |
+| `-append` |  | keep the original clip beside the split clips instead of replacing it; commands that rewrite clips default to false, ones that add clips to true |
 | `-clip name` |  | source animation clip name or 0-based index to split (the only clip when omitted; required when the GLB has several) |
 | `-fps Hz` | `30` | frame rate in Hz used to convert -frames ranges to seconds |
 | `-frames name:start-end` |  | comma-separated name:start-end frame ranges converted using -fps (e.g. idle:0-36,walk:36-60); excludes -ranges |
