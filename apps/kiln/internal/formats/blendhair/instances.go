@@ -1,6 +1,6 @@
 package blendhair
 
-// Particles rendered as an object or a collection. This file was written from Blender's manual (Physics > Particles > Render > Object and Collection) and from the world matrices Blender 5.2 gives the copies it instances (Depsgraph.object_instances) for the fixture testdata/gen/make_instances.py makes, matched against each particle's location, rotation and size and the copied objects' world transforms, together with files saved with each option set; no Blender source was read to write it.
+// Particles rendered as an object or a collection. This file was written from Blender's manual (Physics > Particles > Render > Object and Collection) and from the world matrices Blender 5.2 gives the copies it instances (Depsgraph.object_instances) for the fixture testdata/gen/make_instances.py makes, matched against each particle's location, rotation and size and the copied objects' world transforms, together with files saved with each option set, and for hair those testdata/gen/make_hair_instances.py records, matched against the hairs' keys and the emitter's normals; no Blender source was read to write it.
 
 import (
 	"math"
@@ -79,16 +79,79 @@ type Instance struct {
 // particleAxes turns a copy that does not take its object's rotation so that its Y axis lies along the particle's X axis, the direction the particle rotates to, and its X axis along the particle's -Y.
 var particleAxes = polymesh.Mat4{0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}
 
-// Instances returns the copies system s makes on the particles sh shows, each in the particle's frame: at its place, turned by its rotation and scaled by its size. A copy of one object is turned by the object's world rotation (Rotate) or else by particleAxes, scaled by the object's world scale (Scale) and moved by its world location (Global); a whole collection is copied as it stands in the world, around its offset, whatever those say. A system that copies nothing makes no copies.
+// Instances returns the copies system s makes on the particles sh shows, each in the particle's frame: at its place, turned by its rotation and scaled by its size (see copies).
 func (s *System) Instances(sh *Shown) []Instance {
+	frames := make([]blend.Mat4, len(sh.Index))
+	for k := range sh.Index {
+		p, q, size := sh.Positions[k], sh.Rotations[k], float64(sh.Size[k])
+		frames[k] = polymesh.Translate([3]float64{float64(p[0]), float64(p[1]), float64(p[2])}).Mul(polymesh.Quat(float64(q[1]), float64(q[2]), float64(q[3]), float64(q[0]))).Mul(polymesh.Scale([3]float64{size, size, size}))
+	}
+	return s.copies(sh.Index, frames)
+}
+
+// HairInstances returns the copies hair system s, grown from mesh m of an object at world transform world, makes on its hairs (see copies), and how many hairs it leaves out as Strands does. A hair's frame is at its root, turned so that its X axis runs along the hair, from root to tip, its Y axis lies along the emitter's surface, at right angles to the hair and to the surface's world normal at the root (Y = normal × X), and its Z axis is X × Y, and scaled by Size times the hair's length from root to tip in world space. The normal is the face's, or on a face shaded smooth its corners' vertex normals mixed by the root's weights, taken into world space as a normal; the root's weights are where the hair grew, so a root moved in Particle Edit mode keeps the normal it was combed from.
+func (s *System) HairInstances(m *blend.Mesh, world blend.Mat4) ([]Instance, int) {
+	faces, src := faceCorners(m)
+	var vn [][3]float32
+	var index []int
+	var frames []blend.Mat4
+	skipped := 0
+	for i, p := range s.Particles {
+		if len(p.Keys) < 2 || p.Face < 0 || p.Face >= len(faces) {
+			skipped++
+			continue
+		}
+		root, x, y, z, ok := frame(m, faces[p.Face], p.Weights)
+		if !ok {
+			skipped++
+			continue
+		}
+		key := func(k [3]float32) [3]float64 {
+			var c [3]float64
+			for a := range 3 {
+				c[a] = root[a] + float64(k[0])*x[a] + float64(k[1])*y[a] + float64(k[2])*z[a]
+			}
+			return world.Point(c)
+		}
+		base, tip := key(p.Keys[0]), key(p.Keys[len(p.Keys)-1])
+		along := sub(tip, base)
+		length := math.Sqrt(along[0]*along[0] + along[1]*along[1] + along[2]*along[2])
+		n := z
+		if f := src[p.Face]; f >= len(m.SharpFaces) || !m.SharpFaces[f] {
+			if vn == nil {
+				vn = m.VertexNormals()
+			}
+			n = [3]float64{}
+			for c, v := range faces[p.Face] {
+				for a := range 3 {
+					n[a] += float64(p.Weights[c]) * float64(vn[v][a])
+				}
+			}
+		}
+		ax := unit(along)
+		ay := unit(cross(world.Normal(n), ax))
+		if length == 0 || ay == ([3]float64{}) {
+			skipped++
+			continue
+		}
+		az := cross(ax, ay)
+		turn := blend.Mat4{ax[0], ax[1], ax[2], 0, ay[0], ay[1], ay[2], 0, az[0], az[1], az[2], 0, base[0], base[1], base[2], 1}
+		size := s.Size * length
+		index = append(index, i)
+		frames = append(frames, turn.Mul(polymesh.Scale([3]float64{size, size, size})))
+	}
+	return s.copies(index, frames), skipped
+}
+
+// copies returns the copies system s makes on particles index in their frames, the frame of particle index[k] being frames[k]. A copy of one object is turned by the object's world rotation (Rotate) or else by particleAxes, scaled by the object's world scale (Scale) and moved by its world location (Global); a whole collection is copied as it stands in the world, around its offset, whatever those say. A system that copies nothing makes no copies.
+func (s *System) copies(index []int, frames []blend.Mat4) []Instance {
 	in := s.Instancing
 	if in == nil || len(in.Objects) == 0 {
 		return nil
 	}
 	var out []Instance
-	for k, i := range sh.Index {
-		p, q, size := sh.Positions[k], sh.Rotations[k], float64(sh.Size[k])
-		frame := polymesh.Translate([3]float64{float64(p[0]), float64(p[1]), float64(p[2])}).Mul(polymesh.Quat(float64(q[1]), float64(q[2]), float64(q[3]), float64(q[0]))).Mul(polymesh.Scale([3]float64{size, size, size}))
+	for k, i := range index {
+		frame := frames[k]
 		if in.Whole {
 			around := frame.Mul(polymesh.Translate([3]float64{-in.Offset[0], -in.Offset[1], -in.Offset[2]}))
 			for _, o := range in.Objects {

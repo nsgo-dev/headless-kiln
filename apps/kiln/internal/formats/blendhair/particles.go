@@ -141,7 +141,7 @@ type Strands struct {
 // Strands returns the hairs of system s grown from mesh m, the emitter's mesh where the particle system modifier is evaluated. A hair is drawn with 2^Steps segments over its keys, uniformly in the key index, through the keys on the cardinal spline of tension cardinalTension, or near them on the uniform cubic B-spline, either with the first and last key repeated to bound the ends. Its keys are in the frame of its face: the root, where the face's corners meet with Weights, at the origin, Y along the face's first edge, from its first corner to its second, Z along the normal of its first three corners and X their cross product, Y × Z.
 func (s *System) Strands(m *blend.Mesh) *Strands {
 	out := &Strands{Offsets: []int32{0}}
-	faces := faceCorners(m)
+	faces, _ := faceCorners(m)
 	segs := 1 << s.Steps
 	weight := cardinal
 	if s.BSpline {
@@ -196,27 +196,26 @@ func bspline(t float64) [4]float64 {
 	return [4]float64{(1 - 3*t + 3*t2 - t3) / 6, (4 - 6*t2 + 3*t3) / 6, (1 + 3*t + 3*t2 - 3*t3) / 6, t3 / 6}
 }
 
-// faceCorners returns the vertices of mesh m's faces as Blender's particles number them: a triangle as it is, a quad as it is unless vertex 0 is its third or fourth corner, when it starts from its third corner instead, and a larger face as the triangles Blender draws it with, each one face.
-func faceCorners(m *blend.Mesh) [][]int32 {
-	var out [][]int32
+// faceCorners returns the vertices of mesh m's faces as Blender's particles number them, and the face of m each one is or is part of: a triangle as it is, a quad as it is unless vertex 0 is its third or fourth corner, when it starts from its third corner instead, and a larger face as the triangles Blender draws it with, each one face.
+func faceCorners(m *blend.Mesh) (out [][]int32, src []int) {
 	for f := 0; f+1 < len(m.FaceOffsets); f++ {
 		a, b := m.Face(f)
 		cv := m.CornerVerts[a:b]
 		switch len(cv) {
 		case 3:
-			out = append(out, cv)
+			out, src = append(out, cv), append(src, f)
 		case 4:
 			if cv[2] == 0 || cv[3] == 0 {
 				cv = []int32{cv[2], cv[3], cv[0], cv[1]}
 			}
-			out = append(out, cv)
+			out, src = append(out, cv), append(src, f)
 		default:
 			for _, t := range m.Triangles(f) {
-				out = append(out, []int32{m.CornerVerts[t[0]], m.CornerVerts[t[1]], m.CornerVerts[t[2]]})
+				out, src = append(out, []int32{m.CornerVerts[t[0]], m.CornerVerts[t[1]], m.CornerVerts[t[2]]}), append(src, f)
 			}
 		}
 	}
-	return out
+	return out, src
 }
 
 // frame returns the root of a hair on the face of vertices vs at weights w, and the X, Y and Z axes of the face's frame; false for a face with no area or a vertex m does not have.
