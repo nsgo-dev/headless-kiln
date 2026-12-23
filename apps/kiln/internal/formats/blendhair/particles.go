@@ -10,8 +10,9 @@ import (
 
 // Stored settings of a particle system, as saving files from Blender with each option set shows them.
 const (
-	// ParticleSettings.type
-	typeHair = 2
+	// ParticleSettings.type: an emitter and hair; a fluid domain's liquid particles were seen as 4.
+	TypeEmitter = 0
+	TypeHair    = 2
 	// ParticleSettings.ren_as
 	RenderNone = 0
 	RenderPath = 6
@@ -36,7 +37,8 @@ const cardinalTension = 0.71
 type System struct {
 	// Name is the particle system's name.
 	Name string
-	// Hair is whether it is a hair system rather than an emitter.
+	// Type is the kind of system, such as TypeEmitter or TypeHair, and Hair whether it is TypeHair.
+	Type int
 	Hair bool
 	// Render is how it renders, ParticleSettings.ren_as: RenderPath for hair drawn as strands, RenderNone for nothing, others for halos, objects or collections.
 	Render int
@@ -75,7 +77,8 @@ func ReadSystem(md blend.Modifier) *System {
 	flag := ps.Int("flag")
 	s.Edited, s.Dynamics = flag&systemEdited != 0, flag&systemDynamics != 0
 	if part.Valid() {
-		s.Hair = part.Int("type") == typeHair
+		s.Type = int(part.Int("type"))
+		s.Hair = s.Type == TypeHair
 		s.Render = int(part.Int("ren_as"))
 		s.Children = part.Int("childtype") != 0
 		s.BSpline = part.Int("flag")&settingsBSpline != 0
