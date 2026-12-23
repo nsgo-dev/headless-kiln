@@ -37,7 +37,7 @@ The larger areas (`cad`, `render`, `anim`, `media`, `author`, `scene`, `cli`) ar
 | `apps/kiln/examples` | Reference scenes and sculpts exercised by CLI tests. |
 | `apps/preview` | The `kiln-preview` desktop viewer, a module of its own embedding `pkg/modelview`. |
 | `docs` | Reader docs in `public/<lang>/`, which nsgo.dev renders, and the architecture subjects. |
-| `.github/workflows/ci.yml` | `go vet` and `go test` on macOS, Windows and Linux; pull requests skip macOS and Windows unless `.github/scripts/desktop-scope.sh` finds a change that can behave differently there. |
+| `.github/workflows/ci.yml` | `go vet` and `go test` on macOS, Windows and Linux; pull requests run Linux, and macOS, Windows or Linux arm64 when `.github/scripts/desktop-scope.sh` finds a change that can behave differently there. |
 
 ## Boundaries
 
