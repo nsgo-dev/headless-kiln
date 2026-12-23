@@ -9,7 +9,6 @@ var Generators = []*clikit.Command{
 	MeshgrainmillCommand,
 	MeshgramophoneCommand,
 	MeshgranaryCommand,
-	MeshgrandfatherCommand,
 	MeshgrandfatherclockCommand,
 	MeshgrandpianoCommand,
 	MeshgrappleCommand,

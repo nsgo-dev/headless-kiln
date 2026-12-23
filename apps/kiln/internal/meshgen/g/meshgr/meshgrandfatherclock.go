@@ -40,7 +40,7 @@ const (
 
 var MeshgrandfatherclockCommand = &clikit.Command{
 	Name:    "meshgrandfatherclock",
-	Summary: "Generate procedural longcase pendulum grandfather clock GLBs with chime weights and moonphase dial (colonial, gothic, modern)",
+	Summary: "Generate procedural longcase pendulum grandfather clock GLBs with chime weights and moonphase dial (colonial, gothic, modern, georgian, gothic-mansion, steampunk)",
 	Define:  mgfckDefine,
 }
 
@@ -96,13 +96,13 @@ func mgfckDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mgfckStyleColonial, "grandfather clock `style`: colonial, gothic, or modern")
-	fs.Float64Var(&width, "width", mgfckDefaultWidth, "cabinet `width` in meters (0.25..2.0)")
-	fs.Float64Var(&depth, "depth", mgfckDefaultDepth, "cabinet `depth` in meters (0.15..1.5)")
-	fs.Float64Var(&height, "height", mgfckDefaultHeight, "overall `height` in meters (0.8..5.0)")
-	fs.Float64Var(&hour, "hour", mgfckDefaultHour, "clock `hour` hand position (0..12)")
+	fs.StringVar(&style, "style", mgfckStyleColonial, "grandfather clock `style`: colonial, gothic, modern, or one of "+strings.Join(mgrdfStyleNames, ", ")+", the Georgian mahogany, Gothic mansion and steampunk observatory tall-case clocks")
+	fs.Float64Var(&width, "width", mgfckDefaultWidth, "cabinet `width` in meters (0.25..2.0; 0 for the style default or 0.35..1.40 with "+strings.Join(mgrdfStyleNames, ", ")+")")
+	fs.Float64Var(&depth, "depth", mgfckDefaultDepth, "cabinet `depth` in meters (0.15..1.5; 0 for the style default or 0.22..0.90 with "+strings.Join(mgrdfStyleNames, ", ")+")")
+	fs.Float64Var(&height, "height", mgfckDefaultHeight, "overall `height` in meters (0.8..5.0; 0 for the style default or 1.40..4.20 with "+strings.Join(mgrdfStyleNames, ", ")+")")
+	fs.Float64Var(&hour, "hour", mgfckDefaultHour, "clock `hour` hand position (0..12; default 10.15 with "+strings.Join(mgrdfStyleNames, ", ")+")")
 	fs.Float64Var(&minute, "minute", mgfckDefaultMinute, "clock `minute` hand position (0..60)")
-	fs.Float64Var(&swing, "swing", mgfckDefaultSwing, "pendulum `swing` deflection (-1..1)")
+	fs.Float64Var(&swing, "swing", mgfckDefaultSwing, "pendulum `swing` deflection (-1..1), or angle in degrees (-15..15, default 8) with "+strings.Join(mgrdfStyleNames, ", "))
 	fs.BoolVar(&lit, "lit", true, "enable warm backlit dial and interior cabinet glow")
 	fs.Int64Var(&seed, "seed", 1, "deterministic PRNG `seed` for weight heights and moonphase angle")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -117,8 +117,13 @@ func mgfckDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
+		if _, ok := mgrdfStyleValues[style]; ok {
+			set := map[string]bool{}
+			fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+			return mgrdfRun(a, set, mgrdfArgs{style: style, width: width, depth: depth, height: height, hour: hour, swing: swing, lit: lit, seed: seed, out: outPath, asJSON: asJSON})
+		}
 		if !mgfckValidStyle(style) {
-			return clikit.Usagef("-style must be colonial, gothic, or modern, got %q", style)
+			return clikit.Usagef("-style must be colonial, gothic, modern, or %s, got %q", strings.Join(mgrdfStyleNames, ", "), style)
 		}
 		if err := mgfckValidateFloat("width", width, mgfckMinWidth, mgfckMaxWidth); err != nil {
 			return clikit.Usagef("%v", err)
