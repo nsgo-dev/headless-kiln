@@ -46,7 +46,7 @@ func uvTangent(x *gn.Exec) error {
 	return nil
 }
 
-// mikkTangents are the MikkTSpace tangents of uv at each corner of m, whose corner normals are ns, over tangentTriangles. A corner of an n-gon on more than one triangle takes the frame of the last, where MikkTSpace gives them different ones: mesh3d's MikkTSpace takes triangles only and gives one tangent per vertex (https://github.com/nsgo-dev/nsgo-game/issues/4934).
+// mikkTangents are the MikkTSpace tangents of uv at each corner of m, whose corner normals are ns: triangles and quads as they are, which MikkTSpace cuts on the diagonal shorter in UV space and joins again, and other faces as the triangles Blender draws them with, a corner of an n-gon on more than one triangle taking the frame of the last.
 func mikkTangents(m *gn.Mesh, uv, ns *gn.Array) (*gn.Array, error) {
 	ps := m.Positions()
 	n := len(m.CornerVerts)
@@ -58,58 +58,40 @@ func mikkTangents(m *gn.Mesh, uv, ns *gn.Array) (*gn.Array, error) {
 		// mesh3d takes UVs as glTF lays them out, V down; the flip leaves the tangent as it is.
 		uvs[c] = math3d.Vec2{X: t.X, Y: 1 - t.Y}
 	}
-	// Each triangle's corners are vertices of their own, so that mesh3d, which welds equal vertices itself, gives each its triangle's frame.
-	var corners []int32
-	for _, tri := range tangentTriangles(m, uv) {
-		corners = append(corners, tri[0], tri[1], tri[2])
-	}
-	out := gn.NewArray(gn.TVector, n)
-	if len(corners) == 0 {
-		return out, nil
-	}
-	mm := &mesh3d.Mesh{Positions: make([]math3d.Vec3, len(corners)), Normals: make([]math3d.Vec3, len(corners)), UVs: make([]math3d.Vec2, len(corners)), Indices: make([]uint32, len(corners))}
-	for i, c := range corners {
-		mm.Positions[i], mm.Normals[i], mm.UVs[i], mm.Indices[i] = pos[c], nrm[c], uvs[c], uint32(i)
-	}
-	if err := mm.GenerateMikkTSpaceTangents(); err != nil {
-		return nil, err
-	}
-	for i, c := range corners {
-		t := mm.Tangents[i]
-		out.SetVec(int(c), gn.Vec3{X: t.X, Y: t.Y, Z: t.Z})
-	}
-	return out, nil
-}
-
-// tangentTriangles are the triangles UV Tangent cuts m's faces into, as corner indices: those Blender draws them with, but for quads, which MikkTSpace cuts on their diagonal shorter in UV space, or, the two being as long, in space.
-func tangentTriangles(m *gn.Mesh, uv *gn.Array) [][3]int32 {
-	ps := m.Positions()
+	// Each face lists its corners, which MikkTSpace welds where they are equal.
 	bm := m.ToBlend()
-	var out [][3]int32
+	var faces [][]uint32
 	for f := range m.Faces() {
-		a := m.FaceOffsets[f]
-		if m.FaceOffsets[f+1]-a != 4 {
-			out = append(out, bm.Triangles(f)...)
+		a, b := m.FaceOffsets[f], m.FaceOffsets[f+1]
+		if b-a <= 4 {
+			face := make([]uint32, 0, b-a)
+			for c := a; c < b; c++ {
+				face = append(face, uint32(c))
+			}
+			faces = append(faces, face)
 			continue
 		}
-		dist := func(i, j int32, v func(c int32) gn.Vec3) float32 {
-			p, q := v(a+i), v(a+j)
-			x, y, z := q.X-p.X, q.Y-p.Y, q.Z-p.Z
-			return x*x + y*y + z*z
-		}
-		uv2 := func(c int32) gn.Vec3 { t := uv.Vec(int(c)); return gn.Vec3{X: t.X, Y: t.Y} }
-		pos := func(c int32) gn.Vec3 { return ps.Vec(int(m.CornerVerts[c])) }
-		d02, d13 := dist(0, 2, uv2), dist(1, 3, uv2)
-		if d02 == d13 {
-			d02, d13 = dist(0, 2, pos), dist(1, 3, pos)
-		}
-		if d13 < d02 {
-			out = append(out, [3]int32{a, a + 1, a + 3}, [3]int32{a + 1, a + 2, a + 3})
-		} else {
-			out = append(out, [3]int32{a, a + 1, a + 2}, [3]int32{a, a + 2, a + 3})
+		for _, tri := range bm.Triangles(f) {
+			faces = append(faces, []uint32{uint32(tri[0]), uint32(tri[1]), uint32(tri[2])})
 		}
 	}
-	return out
+	out := gn.NewArray(gn.TVector, n)
+	if len(faces) == 0 {
+		return out, nil
+	}
+	ts, err := mesh3d.GenerateMikkTSpaceCorners(faces, pos, nrm, uvs)
+	if err != nil {
+		return nil, err
+	}
+	i := 0
+	for _, face := range faces {
+		for _, c := range face {
+			t := ts[i]
+			out.SetVec(int(c), gn.Vec3{X: t.X, Y: t.Y, Z: t.Z})
+			i++
+		}
+	}
+	return out, nil
 }
 
 // fastTangents gives each corner of m the unit tangent of uv over the last of its face's triangles that holds it, the triangles Blender draws the face with.
