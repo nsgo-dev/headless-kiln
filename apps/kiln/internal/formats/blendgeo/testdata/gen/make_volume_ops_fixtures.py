@@ -8,24 +8,10 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(__file__))
 import gnlib  # noqa: E402
 import bpy  # noqa: E402
-from volumelib import Case, cube, field, steps  # noqa: E402
+from volumelib import Case, cube, field, steps, to_grid  # noqa: E402
 
 OUT = sys.argv[sys.argv.index("--") + 1]
 gnlib.reset()
-SOCK = {"FLOAT": "FLOAT", "INT": "INT", "BOOLEAN": "BOOLEAN", "VECTOR": "VECTOR"}
-
-
-def to_grid(c, topology, items, dt_topology="FLOAT"):
-    """A Field to Grid node over topology with items, each (name, data type, field socket or value), and its output sockets by name."""
-    ftg = c.n("GeometryNodeFieldToGrid", data_type=dt_topology)
-    c.t.link(topology, ftg.inputs["Topology"])
-    for name, dt, src in items:
-        ftg.grid_items.new(dt, name)
-        if isinstance(src, bpy.types.NodeSocket):
-            c.t.link(src, ftg.inputs[name])
-        else:
-            ftg.inputs[name].default_value = src
-    return {name: ftg.outputs[name] for name, _, _ in items}
 
 
 def vector_field(c):

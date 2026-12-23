@@ -1,6 +1,6 @@
-// Package gnvolume evaluates the volume nodes of Blender's geometry nodes on the sparse grids of package gn: Volume Cube, Get and Store Named Grid, Grid Info, Grid to Points, Sample Grid, Sample Grid Index, Set Grid Background and Set Grid Transform; Field to Grid and the Voxel Index input, Grid Gradient, Divergence, Curl and Laplacian, Voxelize Grid and Clip Grid. Import VDB is reported, since kiln reads no OpenVDB files.
+// Package gnvolume evaluates the volume nodes of Blender's geometry nodes on the sparse grids of package gn: Volume Cube, Get and Store Named Grid, Grid Info, Grid to Points, Sample Grid, Sample Grid Index, Set Grid Background and Set Grid Transform; Field to Grid and the Voxel Index input, Grid Gradient, Divergence, Curl and Laplacian, Voxelize Grid and Clip Grid; Prune Grid, Dilate and Erode Grid, Grid Mean and Grid Median. Import VDB is reported, since kiln reads no OpenVDB files.
 //
-// Written from the Blender manual (Geometry Nodes > Volume) and the values Blender 5.2 evaluates for testdata/gen/make_volume_fixtures.py and make_volume_ops_fixtures.py, without reference to Blender's or OpenVDB's source code.
+// Written from the Blender manual (Geometry Nodes > Volume) and the values Blender 5.2 evaluates for testdata/gen/make_volume_fixtures.py, make_volume_ops_fixtures.py and make_volume_filter_fixtures.py, without reference to Blender's or OpenVDB's source code.
 package gnvolume
 
 import (
@@ -14,24 +14,28 @@ import (
 // Nodes returns the node types the package evaluates.
 func Nodes() gn.Registry {
 	return gn.Registry{
-		"GeometryNodeVolumeCube":        {Exec: volumeCube},
-		"GeometryNodeGetNamedGrid":      {Exec: getNamedGrid},
-		"GeometryNodeStoreNamedGrid":    {Exec: storeNamedGrid},
-		"GeometryNodeGridInfo":          {Exec: gridInfo},
-		"GeometryNodeGridToPoints":      {Exec: gridToPoints},
-		"GeometryNodeSampleGrid":        {Exec: sampleGrid, Implicit: map[string]gn.Implicit{"Position": gn.ImplicitPosition}},
-		"GeometryNodeSampleGridIndex":   {Exec: sampleGridIndex},
-		"GeometryNodeSetGridBackground": {Exec: setGridBackground},
-		"GeometryNodeSetGridTransform":  {Exec: setGridTransform},
-		"GeometryNodeFieldToGrid":       {Exec: fieldToGrid},
-		"GeometryNodeInputVoxelIndex":   {Exec: inputVoxelIndex},
-		"GeometryNodeGridGradient":      {Exec: gridGradient},
-		"GeometryNodeGridDivergence":    {Exec: gridDivergence},
-		"GeometryNodeGridCurl":          {Exec: gridCurl},
-		"GeometryNodeGridLaplacian":     {Exec: gridLaplacian},
-		"GeometryNodeGridVoxelize":      {Exec: gridVoxelize},
-		"GeometryNodeGridClip":          {Exec: gridClip},
-		"GeometryNodeImportVDB":         {Exec: importVDB},
+		"GeometryNodeVolumeCube":         {Exec: volumeCube},
+		"GeometryNodeGetNamedGrid":       {Exec: getNamedGrid},
+		"GeometryNodeStoreNamedGrid":     {Exec: storeNamedGrid},
+		"GeometryNodeGridInfo":           {Exec: gridInfo},
+		"GeometryNodeGridToPoints":       {Exec: gridToPoints},
+		"GeometryNodeSampleGrid":         {Exec: sampleGrid, Implicit: map[string]gn.Implicit{"Position": gn.ImplicitPosition}},
+		"GeometryNodeSampleGridIndex":    {Exec: sampleGridIndex},
+		"GeometryNodeSetGridBackground":  {Exec: setGridBackground},
+		"GeometryNodeSetGridTransform":   {Exec: setGridTransform},
+		"GeometryNodeFieldToGrid":        {Exec: fieldToGrid},
+		"GeometryNodeInputVoxelIndex":    {Exec: inputVoxelIndex},
+		"GeometryNodeGridGradient":       {Exec: gridGradient},
+		"GeometryNodeGridDivergence":     {Exec: gridDivergence},
+		"GeometryNodeGridCurl":           {Exec: gridCurl},
+		"GeometryNodeGridLaplacian":      {Exec: gridLaplacian},
+		"GeometryNodeGridVoxelize":       {Exec: gridVoxelize},
+		"GeometryNodeGridClip":           {Exec: gridClip},
+		"GeometryNodeGridPrune":          {Exec: gridPrune},
+		"GeometryNodeGridDilateAndErode": {Exec: gridDilateErode},
+		"GeometryNodeGridMean":           {Exec: gridMean},
+		"GeometryNodeGridMedian":         {Exec: gridMedian},
+		"GeometryNodeImportVDB":          {Exec: importVDB},
 	}
 }
 
@@ -420,7 +424,7 @@ func sampleGridIndex(x *gn.Exec) error {
 	return nil
 }
 
-// setGridBackground gives the grid a new background; with Update Inactive, the inactive voxels and tiles that held the old background take the new one too.
+// setGridBackground gives the grid a new background, which the inactive voxels and tiles that held the old one take too; with Update Inactive, every inactive voxel and tile takes it.
 func setGridBackground(x *gn.Exec) error {
 	t, err := dataType(x)
 	if err != nil {
@@ -445,17 +449,16 @@ func setGridBackground(x *gn.Exec) error {
 	out := g.Copy()
 	old, bg := g.Background, gn.GridValueOf(bgIn, 0)
 	out.Background = bg
-	if update.B[0] {
-		out.Each(func(_ [3]int32, v *gn.GridValue, on bool) {
-			if !on && *v == old {
-				*v = bg
-			}
-		}, func(_ [3]int32, _ int32, v *gn.GridValue, on bool) {
-			if !on && *v == old {
-				*v = bg
-			}
-		})
-	}
+	all := update.B[0]
+	out.Each(func(_ [3]int32, v *gn.GridValue, on bool) {
+		if !on && (all || *v == old) {
+			*v = bg
+		}
+	}, func(_ [3]int32, _ int32, v *gn.GridValue, on bool) {
+		if !on && (all || *v == old) {
+			*v = bg
+		}
+	})
 	setGrid(x, "Grid", t, out)
 	return nil
 }
