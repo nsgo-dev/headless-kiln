@@ -124,6 +124,15 @@ func xfPoint(xf Mat4, p [3]float32) [3]float32 {
 	return [3]float32{float32(q[0]), float32(q[1]), float32(q[2])}
 }
 
+// Copies returns the copies of m moved by each of xfs one after another, as the Array modifier joins its copies (join): copy k's vertex v is vertex k*len(m.Positions)+v, and so on for its edges, faces and corners, with its UVs, colours, weights and shape keys.
+func (m *Mesh) Copies(xfs []Mat4) *Mesh {
+	copies := make([]meshCopy, len(xfs))
+	for k, xf := range xfs {
+		copies[k].xf = xf
+	}
+	return m.join(copies)
+}
+
 // join returns the copies of m one after another: copy k's vertex v is vertex k*len(m.Positions)+v, and so on for its edges, faces and corners.
 func (m *Mesh) join(copies []meshCopy) *Mesh {
 	out := m.shell()
