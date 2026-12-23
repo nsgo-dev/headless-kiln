@@ -6,7 +6,6 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
@@ -18,7 +17,6 @@ import (
 )
 
 const (
-	mfengDefaultStyle  = "ladder"
 	mfengDefaultWidth  = 2.60
 	mfengDefaultDepth  = 10.20
 	mfengDefaultHeight = 3.65
@@ -26,12 +24,6 @@ const (
 	mfengDefaultLit    = true
 	mfengDefaultSeed   = int64(1)
 )
-
-var MeshfireengineCommand = &clikit.Command{
-	Name:    "meshfireengine",
-	Summary: "Generate procedural fire engine GLBs (ladder, pumper, crash)",
-	Define:  mfengDefine,
-}
 
 type mfengOptions struct {
 	Style  string
@@ -76,108 +68,91 @@ func mfengStyleDefaults(style string) (width, depth, height float64) {
 	}
 }
 
-func mfengDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath string
-		style   string
-		width   float64
-		depth   float64
-		height  float64
-		elev    float64
-		lit     bool
-		seed    int64
-		asJSON  bool
-	)
+// mfengStyles maps the -preset values of gen mesh firetruck that build the municipal aerial turntable ladder engine, engine-company pumper with a deck gun and 6x6 airport foam crash tender kiln gen mesh fireengine made, before it was merged into firetruck, to that builder's own style names.
+var mfengStyles = map[string]string{"turntable": "ladder", "deck-gun": "pumper", "crash": "crash"}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mfengDefaultStyle, "fire engine `style`: ladder, pumper, or crash")
-	fs.Float64Var(&width, "width", mfengDefaultWidth, "overall vehicle `width` in meters (> 0; auto-adjusted per style when unset)")
-	fs.Float64Var(&depth, "depth", mfengDefaultDepth, "overall vehicle `depth` (length) in meters (> 0; auto-adjusted per style when unset)")
-	fs.Float64Var(&height, "height", mfengDefaultHeight, "overall vehicle `height` in meters (> 0; auto-adjusted per style when unset)")
-	fs.Float64Var(&elev, "elev", mfengDefaultElev, "aerial ladder or foam monitor elevation `angle` in degrees (0 to 70)")
-	fs.BoolVar(&lit, "lit", mfengDefaultLit, "enable emissive headlights, taillights, and red/white emergency lightbar")
-	fs.Int64Var(&seed, "seed", mfengDefaultSeed, "deterministic PRNG `seed` for turntable yaw, locker slat, and hose pack variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// mfengOnly are the flags that only those presets read.
+var mfengOnly = []string{"lit"}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh fireengine takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh fireengine needs -o <output.glb>")
-		}
+// mfengFlags are those presets' own flags.
+type mfengFlags struct {
+	lit bool
+}
 
-		style = strings.ToLower(strings.TrimSpace(style))
-		switch style {
-		case "ladder", "pumper", "crash":
-		default:
-			return clikit.Usagef("-style must be ladder, pumper, or crash, got %q", style)
-		}
+func (f *mfengFlags) define(fs *flag.FlagSet) {
+	fs.BoolVar(&f.lit, "lit", mfengDefaultLit, "with -preset turntable, deck-gun or crash, light the headlights, taillights and red/white emergency lightbar")
+}
 
-		widthSet := false
-		depthSet := false
-		heightSet := false
-		fs.Visit(func(f *flag.Flag) {
-			switch f.Name {
-			case "width":
-				widthSet = true
-			case "depth":
-				depthSet = true
-			case "height":
-				heightSet = true
-			}
-		})
+// mfengArgs are the firetruck flags those presets read besides their own.
+type mfengArgs struct {
+	preset                      string
+	width, length, height, elev float64
+	seed                        int64
+	out                         string
+	asJSON                      bool
+	flags                       mfengFlags
+}
 
-		defW, defD, defH := mfengStyleDefaults(style)
-		if !widthSet {
-			width = defW
-		}
-		if !depthSet {
-			depth = defD
-		}
-		if !heightSet {
-			height = defH
-		}
-
-		if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {
-			return clikit.Usagef("-width must be finite and > 0, got %v", width)
-		}
-		if math.IsNaN(depth) || math.IsInf(depth, 0) || depth <= 0 {
-			return clikit.Usagef("-depth must be finite and > 0, got %v", depth)
-		}
-		if math.IsNaN(height) || math.IsInf(height, 0) || height <= 0 {
-			return clikit.Usagef("-height must be finite and > 0, got %v", height)
-		}
-		if math.IsNaN(elev) || math.IsInf(elev, 0) || elev < 0 || elev > 70 {
-			return clikit.Usagef("-elev must be finite and between 0 and 70 degrees, got %v", elev)
-		}
-
-		opts := mfengOptions{
-			Style:  style,
-			Width:  width,
-			Depth:  depth,
-			Height: height,
-			Elev:   elev,
-			Lit:    lit,
-			Seed:   seed,
-		}
-
-		rep, err := mfengWriteGLB(outPath, opts)
-		if err != nil {
-			return err
-		}
-
-		doc := mfengResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshfireengine"},
-			mfengReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, width=%.2fm, depth=%.2fm, height=%.2fm, elev=%.1fdeg, lit=%t, verts=%d, tris=%d, mats=%d)\n",
-				rep.Output, rep.Style, rep.Width, rep.Depth, rep.Height, rep.Elev, rep.Lit, rep.Vertices, rep.Triangles, rep.Materials)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
+func mfengPick[T any](set map[string]bool, name string, flagValue, styleDefault T) T {
+	if set[name] {
+		return flagValue
 	}
+	return styleDefault
+}
+
+// mfengRun builds -preset turntable, deck-gun or crash with those builds' own defaults for every flag left unset: each build's own size, a ladder or monitor raised 25 degrees and seed 1.
+func mfengRun(a *clikit.IO, set map[string]bool, v mfengArgs) error {
+	for _, name := range []string{"ladder-extend", "ladder-yaw", "segments", "paint-color", "stripe-color", "chrome-color", "tire-color", "light-color"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
+		}
+	}
+	style := mfengStyles[v.preset]
+	defW, defD, defH := mfengStyleDefaults(style)
+	width := mfengPick(set, "width", v.width, defW)
+	depth := mfengPick(set, "length", v.length, defD)
+	height := mfengPick(set, "height", v.height, defH)
+	elev := mfengPick(set, "ladder-angle", v.elev, mfengDefaultElev)
+	seed := mfengPick(set, "seed", v.seed, mfengDefaultSeed)
+
+	if math.IsNaN(width) || math.IsInf(width, 0) || width <= 0 {
+		return clikit.Usagef("-width must be finite and > 0 with -preset %s, got %v", v.preset, width)
+	}
+	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth <= 0 {
+		return clikit.Usagef("-length must be finite and > 0 with -preset %s, got %v", v.preset, depth)
+	}
+	if math.IsNaN(height) || math.IsInf(height, 0) || height <= 0 {
+		return clikit.Usagef("-height must be finite and > 0 with -preset %s, got %v", v.preset, height)
+	}
+	if math.IsNaN(elev) || math.IsInf(elev, 0) || elev < 0 || elev > 70 {
+		return clikit.Usagef("-ladder-angle must be finite and between 0 and 70 degrees with -preset %s, got %v", v.preset, elev)
+	}
+
+	opts := mfengOptions{
+		Style:  style,
+		Width:  width,
+		Depth:  depth,
+		Height: height,
+		Elev:   elev,
+		Lit:    v.flags.lit,
+		Seed:   seed,
+	}
+
+	rep, err := mfengWriteGLB(v.out, opts)
+	if err != nil {
+		return err
+	}
+	rep.Style = v.preset
+
+	doc := mfengResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshfiretruck"},
+		mfengReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (preset=%s, width=%.2fm, length=%.2fm, height=%.2fm, ladder-angle=%.1fdeg, lit=%t, verts=%d, tris=%d, mats=%d)\n",
+			rep.Output, rep.Style, rep.Width, rep.Depth, rep.Height, rep.Elev, rep.Lit, rep.Vertices, rep.Triangles, rep.Materials)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 // -----------------------------------------------------------------------------
@@ -348,7 +323,7 @@ func mfengBuild(opts mfengOptions) (*scenemodel.Built, mfengReport, error) {
 	case "crash":
 		mfengBuildCrash(opts, rng, b)
 	default:
-		return nil, mfengReport{}, fmt.Errorf("gen mesh fireengine: unsupported style %q", opts.Style)
+		return nil, mfengReport{}, fmt.Errorf("gen mesh firetruck: unsupported style %q", opts.Style)
 	}
 
 	defW, defD, defH := mfengStyleDefaults(opts.Style)
@@ -402,7 +377,7 @@ func mfengBuild(opts mfengOptions) (*scenemodel.Built, mfengReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("fire_engine")
 	if err := root.AddChild(node); err != nil {
-		return nil, mfengReport{}, fmt.Errorf("gen mesh fireengine: build scene graph: %w", err)
+		return nil, mfengReport{}, fmt.Errorf("gen mesh firetruck: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -476,10 +451,10 @@ func mfengWriteGLB(outPath string, opts mfengOptions) (mfengReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mfengReport{}, fmt.Errorf("gen mesh fireengine: export glb: %w", err)
+		return mfengReport{}, fmt.Errorf("gen mesh firetruck: export glb: %w", err)
 	}
 	if err := mfengWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mfengReport{}, fmt.Errorf("gen mesh fireengine: write %s: %w", outPath, err)
+		return mfengReport{}, fmt.Errorf("gen mesh firetruck: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil

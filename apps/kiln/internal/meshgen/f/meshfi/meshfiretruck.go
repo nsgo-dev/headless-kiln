@@ -12,7 +12,7 @@ import (
 
 var MeshfiretruckCommand = &clikit.Command{
 	Name:    "meshfiretruck",
-	Summary: "Generate procedural aerial-ladder, pumper, airport ARFF, wildland brush, and vintage fire truck GLBs",
+	Summary: "Generate procedural aerial-ladder, pumper, airport ARFF, wildland brush, vintage, aerial turntable ladder, deck-gun pumper, and 6x6 crash tender fire truck GLBs",
 	Define:  mftrDefine,
 }
 
@@ -40,10 +40,11 @@ func mftrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		tireColor    string
 		lightColor   string
 		asJSON       bool
+		engine       mfengFlags
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "fire truck `preset`: ladder, pumper, airport, brush, or vintage")
+	fs.StringVar(&preset, "preset", defaults.Preset, "fire truck `preset`: ladder, pumper, airport, brush, or vintage, or turntable, deck-gun, or crash for the municipal aerial turntable ladder engine, engine-company pumper with a deck gun and 6x6 airport foam crash tender, which take -lit, raise the ladder or monitor 25 degrees and keep their own size unless -width, -length or -height is set")
 	fs.Float64Var(&length, "length", defaults.Length, "overall vehicle `length` in meters (0 uses preset default)")
 	fs.Float64Var(&width, "width", defaults.Width, "overall vehicle `width` in meters (0 uses preset default)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall cab/body `height` in meters (0 uses preset default)")
@@ -58,6 +59,7 @@ func mftrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&tireColor, "tire-color", "", "matte rubber tire `color` in #RRGGBB hex (empty uses preset default)")
 	fs.StringVar(&lightColor, "light-color", "", "emissive emergency lightbar `color` in #RRGGBB hex (empty uses preset default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	engine.define(fs)
 
 	return func(args []string) error {
 		if len(args) != 0 {
@@ -69,10 +71,22 @@ func mftrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if _, ok := mfengStyles[preset]; ok {
+			return mfengRun(a, set, mfengArgs{
+				preset: preset, width: width, length: length, height: height, elev: ladderAngle, seed: seed, out: outPath, asJSON: asJSON, flags: engine,
+			})
+		}
 		switch preset {
 		case "ladder", "pumper", "airport", "brush", "vintage":
 		default:
-			return clikit.Usagef("-preset must be ladder, pumper, airport, brush, or vintage, got %q", preset)
+			return clikit.Usagef("-preset must be ladder, pumper, airport, brush, vintage, turntable, deck-gun, or crash, got %q", preset)
+		}
+		for _, name := range mfengOnly {
+			if set[name] {
+				return clikit.Usagef("-%s applies to -preset turntable, deck-gun, or crash only", name)
+			}
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length < 0 {
