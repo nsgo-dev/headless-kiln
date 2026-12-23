@@ -227,8 +227,8 @@ func shortUsage(c *Command, fs *flag.FlagSet, rest []string, parsed bool, err er
 	}
 	fmt.Fprintf(w, "usage: %s\n", UsageLine(c, fs))
 	named := flagNamed(err.Error())
-	if _, ok := errors.AsType[*OldOutputFlagError](err); ok {
-		named = "o"
+	if r, ok := errors.AsType[*RenamedFlagError](err); ok {
+		named = r.New
 	}
 	if f := fs.Lookup(named); f != nil {
 		name, usage := flag.UnquoteUsage(f)
@@ -319,22 +319,40 @@ func ParseInterspersed(fs *flag.FlagSet, args []string) ([]string, error) {
 	}
 }
 
-// OldOutputFlagError is the unknown flag -out on a command whose output flag is -o, the name every kiln command gives its output: some took -out before kiln's first release, so the error points at -o rather than only saying -out is not a flag.
-type OldOutputFlagError struct{}
-
-const oldOutputHint = "use -o, the output flag of every kiln command"
-
-func (*OldOutputFlagError) Error() string {
-	return "flag provided but not defined: -out; " + oldOutputHint
+// RenamedFlags maps each flag name kiln gave up before its first release to the name that replaced it. A command that defines the new name answers the old one with a pointer to it rather than only an unknown-flag error; one that still defines the old name, such as the -columns of a building generator, keeps it.
+var RenamedFlags = map[string]string{
+	"out":           "o",
+	"columns":       "cols",
+	"tol":           "tolerance",
+	"max-triangles": "max-tris",
+	"texture-size":  "tex-size",
+	"segs":          "segments",
+	"freq":          "frequency",
+	"subdivisions":  "subdiv",
 }
 
-// renamedFlag returns err, the flag package's parse error, as an OldOutputFlagError when it is about an unknown -out and fs has -o, after adding the hint to the error the flag package wrote to fs's output.
+// RenamedFlagError is an unknown flag of RenamedFlags on a command that defines its new name.
+type RenamedFlagError struct{ Old, New string }
+
+func (e *RenamedFlagError) Error() string {
+	return "flag provided but not defined: -" + e.Old + "; " + e.hint()
+}
+
+func (e *RenamedFlagError) hint() string { return "-" + e.Old + " is now -" + e.New }
+
+// renamedFlag returns err, the flag package's parse error, as a RenamedFlagError when it is about an unknown flag of RenamedFlags whose new name fs defines, after adding the hint to the error the flag package wrote to fs's output.
 func renamedFlag(fs *flag.FlagSet, err error) error {
-	if err.Error() != "flag provided but not defined: -out" || fs.Lookup("o") == nil {
+	old, ok := strings.CutPrefix(err.Error(), "flag provided but not defined: -")
+	if !ok {
 		return err
 	}
-	fmt.Fprintln(fs.Output(), oldOutputHint)
-	return &OldOutputFlagError{}
+	name, renamed := RenamedFlags[old]
+	if !renamed || fs.Lookup(name) == nil {
+		return err
+	}
+	e := &RenamedFlagError{Old: old, New: name}
+	fmt.Fprintln(fs.Output(), e.hint())
+	return e
 }
 
 // NewFlagSet returns the flag set for c, writing errors and usage to w: every command's usage is its usage line, its summary and its flags.

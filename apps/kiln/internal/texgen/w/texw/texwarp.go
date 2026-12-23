@@ -40,7 +40,7 @@ func twarpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outPath, "o", "", "output 8-bit RGBA PNG `file` (required)")
 	fs.StringVar(&mode, "mode", mediatexwear.TexWarpModeWave, "warp `mode`: wave, ripple, bulge, turbulence, polar, or cartesian")
 	fs.Float64Var(&strength, "strength", 0.05, "distortion `strength` in [-2..2] (negative pinches in bulge mode)")
-	fs.Float64Var(&freq, "freq", 4.0, "wave, ripple, or turbulence `frequency` (>0)")
+	fs.Float64Var(&freq, "frequency", 4.0, "wave, ripple, or turbulence `frequency` (>0)")
 	fs.Float64Var(&phase, "phase", 0, "phase `offset` in radians")
 	fs.Float64Var(&radius, "radius", 0.5, "normalized effect `radius` in (0..2] for bulge, polar, and cartesian modes")
 	fs.Float64Var(&centerX, "center-x", 0.5, "normalized horizontal `center` in [0..1]")
@@ -71,7 +71,7 @@ func twarpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-strength must be in [-2, 2], got %v", strength)
 		}
 		if math.IsNaN(freq) || math.IsInf(freq, 0) || freq <= 0 {
-			return clikit.Usagef("-freq must be greater than 0, got %v", freq)
+			return clikit.Usagef("-frequency must be greater than 0, got %v", freq)
 		}
 		if math.IsNaN(phase) || math.IsInf(phase, 0) {
 			return clikit.Usagef("-phase must be finite, got %v", phase)

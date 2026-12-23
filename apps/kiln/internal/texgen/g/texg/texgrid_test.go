@@ -21,7 +21,7 @@ func TestTexGridCLIOperations(t *testing.T) {
 		"-height", "96",
 		"-mode", "reticle",
 		"-cells", "6",
-		"-subdivisions", "3",
+		"-subdiv", "3",
 		"-line-width", "2.5",
 		"-minor-width", "1.0",
 		"-glow", "4.0",
@@ -64,7 +64,7 @@ func TestTexGridCLIOperations(t *testing.T) {
 		"-height", "96",
 		"-mode", "blueprint",
 		"-cells", "4",
-		"-subdivisions", "4",
+		"-subdiv", "4",
 		"-o", bpOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen tex grid text mode exit %d, stderr=%s", code, stderr.String())
@@ -91,8 +91,8 @@ func TestTexGridCLIUsageErrors(t *testing.T) {
 		{"gen", "tex", "grid", "-height", "4", "-o", outPath},
 		{"gen", "tex", "grid", "-cells", "0", "-o", outPath},
 		{"gen", "tex", "grid", "-cells", "200", "-o", outPath},
-		{"gen", "tex", "grid", "-subdivisions", "0", "-o", outPath},
-		{"gen", "tex", "grid", "-subdivisions", "64", "-o", outPath},
+		{"gen", "tex", "grid", "-subdiv", "0", "-o", outPath},
+		{"gen", "tex", "grid", "-subdiv", "64", "-o", outPath},
 		{"gen", "tex", "grid", "-line-width", "0", "-o", outPath},
 		{"gen", "tex", "grid", "-line-width", "80", "-o", outPath},
 		{"gen", "tex", "grid", "-minor-width", "-1", "-o", outPath},

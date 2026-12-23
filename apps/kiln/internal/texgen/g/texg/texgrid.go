@@ -43,7 +43,7 @@ func tgrdGridDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&height, "height", mediatexheight2normal.DefaultTexGridHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexheight2normal.MinTexGridDim, mediatexheight2normal.MaxTexGridDim))
 	fs.StringVar(&modeStr, "mode", string(mediatexheight2normal.DefaultTexGridMode), "pattern `mode` ("+strings.Join(mediatexheight2normal.ListTexGridModes(), ", ")+")")
 	fs.IntVar(&cells, "cells", mediatexheight2normal.DefaultTexGridCells, fmt.Sprintf("major cell or polar ring `count` (%d..%d)", mediatexheight2normal.MinTexGridCells, mediatexheight2normal.MaxTexGridCells))
-	fs.IntVar(&subdivisions, "subdivisions", mediatexheight2normal.DefaultTexGridSubdivisions, fmt.Sprintf("minor subdivisions per major cell or polar spoke `multiplier` (%d..%d)", mediatexheight2normal.MinTexGridSubdivisions, mediatexheight2normal.MaxTexGridSubdivisions))
+	fs.IntVar(&subdivisions, "subdiv", mediatexheight2normal.DefaultTexGridSubdivisions, fmt.Sprintf("minor subdivisions per major cell or polar spoke `multiplier` (%d..%d)", mediatexheight2normal.MinTexGridSubdivisions, mediatexheight2normal.MaxTexGridSubdivisions))
 	fs.Float64Var(&lineWidth, "line-width", mediatexheight2normal.DefaultTexGridLineWidth, fmt.Sprintf("major line thickness in `pixels` (%g..%g)", mediatexheight2normal.MinTexGridLineWidth, mediatexheight2normal.MaxTexGridLineWidth))
 	fs.Float64Var(&minorWidth, "minor-width", mediatexheight2normal.DefaultTexGridMinorWidth, fmt.Sprintf("minor line thickness in `pixels` (%g..%g; 0 hides minor lines)", mediatexheight2normal.MinTexGridMinorWidth, mediatexheight2normal.MaxTexGridMinorWidth))
 	fs.Float64Var(&glow, "glow", mediatexheight2normal.DefaultTexGridGlow, fmt.Sprintf("soft outer glow halo `radius` in pixels around major lines (%g..%g)", mediatexheight2normal.MinTexGridGlow, mediatexheight2normal.MaxTexGridGlow))
@@ -75,7 +75,7 @@ func tgrdGridDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err := tgrdGridCheckIntRange("cells", cells, mediatexheight2normal.MinTexGridCells, mediatexheight2normal.MaxTexGridCells); err != nil {
 			return err
 		}
-		if err := tgrdGridCheckIntRange("subdivisions", subdivisions, mediatexheight2normal.MinTexGridSubdivisions, mediatexheight2normal.MaxTexGridSubdivisions); err != nil {
+		if err := tgrdGridCheckIntRange("subdiv", subdivisions, mediatexheight2normal.MinTexGridSubdivisions, mediatexheight2normal.MaxTexGridSubdivisions); err != nil {
 			return err
 		}
 		if err := tgrdGridCheckFloatRange("line-width", lineWidth, mediatexheight2normal.MinTexGridLineWidth, mediatexheight2normal.MaxTexGridLineWidth); err != nil {

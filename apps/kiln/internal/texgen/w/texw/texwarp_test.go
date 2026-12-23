@@ -70,7 +70,7 @@ func TestTexWarpCLIOperations(t *testing.T) {
 		"-o", turbOut,
 		"-mode", "turbulence",
 		"-strength", "0.1",
-		"-freq", "3",
+		"-frequency", "3",
 		"-seed", "7",
 		"-border", "wrap",
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -95,7 +95,7 @@ func TestTexWarpCLIUsageErrors(t *testing.T) {
 		{"texwarp", "-in", inPath, "-o", outPath, "-mode", "vortex"},
 		{"texwarp", "-in", inPath, "-o", outPath, "-border", "mirror"},
 		{"texwarp", "-in", inPath, "-o", outPath, "-strength", "3.0"},
-		{"texwarp", "-in", inPath, "-o", outPath, "-freq", "0"},
+		{"texwarp", "-in", inPath, "-o", outPath, "-frequency", "0"},
 		{"texwarp", "-in", inPath, "-o", outPath, "-radius", "0"},
 		{"texwarp", "-in", inPath, "-o", outPath, "-center-x", "-0.1"},
 		{"texwarp", "-in", inPath, "-o", outPath, "-center-y", "1.5"},
