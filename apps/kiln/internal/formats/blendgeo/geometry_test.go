@@ -316,3 +316,6 @@ func TestInstances(t *testing.T) { checkGeometryFixture(t, "inst_b52") }
 func TestRepeat(t *testing.T) { checkGeometryFixture(t, "rep_b52") }
 
 func TestTopology(t *testing.T) { checkGeometryFixture(t, "topo_b52") }
+
+// TestCurves holds the curve primitives and Curve to Mesh to Blender.
+func TestCurves(t *testing.T) { checkGeometryFixture(t, "curve_b52") }

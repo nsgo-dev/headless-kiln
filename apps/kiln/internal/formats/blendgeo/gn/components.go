@@ -212,6 +212,14 @@ var builtins = map[string]map[string]BuiltinAttr{
 		"handle_right": {Point, DFloat3, false},
 		"resolution":   {Curve, DInt, false},
 		"cyclic":       {Curve, DBool, false},
+		// The curve type, handle types, NURBS order, knots mode and normal mode are numbered as Blender numbers them (CurveType, HandleType, KnotsMode, NormalMode).
+		"curve_type":        {Curve, DInt8, false},
+		"handle_type_left":  {Point, DInt8, false},
+		"handle_type_right": {Point, DInt8, false},
+		"nurbs_order":       {Curve, DInt8, false},
+		"nurbs_weight":      {Point, DFloat, false},
+		"knots_mode":        {Curve, DInt8, false},
+		"normal_mode":       {Curve, DInt8, false},
 	},
 	"instances": {
 		"instance_transform": {Instance, DFloat4x4, true},
