@@ -22,6 +22,8 @@ const (
 	remeshOctreeMaxDepth     = 24
 	remeshOctreeDefaultScale = 0.9
 	remeshOctreeMaxScale     = 0.99
+	// remeshSharpness is Blender's default Sharpness, which -mode sharp keeps.
+	remeshSharpness = 1
 )
 
 // remeshOctreeModes maps -mode's octree values to blendgen's modes.
@@ -81,7 +83,7 @@ func remeshOctreeBuilt(src *scenemodel.Built, opts remeshOctreeOptions) (*scenec
 	}
 	in.FaceOffsets = append(in.FaceOffsets, int32(len(in.CornerVerts)))
 
-	out, err := blendgen.RemeshOctree(in, remeshOctreeModes[opts.Mode], int64(opts.Depth), opts.Scale, opts.RemoveDisconnected)
+	out, err := blendgen.RemeshOctree(in, remeshOctreeModes[opts.Mode], int64(opts.Depth), opts.Scale, remeshSharpness, opts.RemoveDisconnected)
 	if err != nil {
 		return nil, scenemesh.RemeshReport{}, fmt.Errorf("remesh: %w", err)
 	}

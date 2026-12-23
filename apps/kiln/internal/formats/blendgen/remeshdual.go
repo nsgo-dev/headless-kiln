@@ -57,8 +57,8 @@ func (c *remeshCell) add(p, n vec3) {
 	}
 }
 
-// RemeshOctree is the Remesh modifier's Blocks, Smooth and Sharp modes, mode OctreeBlocks, OctreeSmooth or OctreeSharp, dual contouring as Ju, Losasso, Schaefer and Warren describe it in "Dual Contouring of Hermite Data" (2002) on a uniform grid. The grid is a cube 2^depth cells wide, the mesh's largest extent divided by scale, centred on its bounds but for remeshShift. A grid corner is inside when the row along X from it crosses the triangles an odd number of times beyond it; each grid edge whose ends differ gets a quad joining the vertices of its four cells, facing out. The crossing on an edge is the first triangle's among those it crosses, and a cell's points are those on its twelve edges, whether their ends differ or not. Blocks puts each vertex at its cell's centre, Smooth at the mean of its points, and Sharp at the point nearest that mean that best fits the planes through the points along their faces' normals, solved only along the directions in which the normals' outer products sum to at least remeshSharpCut. Vertices come in the octree's order, faces by their first cell. Remove Disconnected then drops each piece whose face count plus one is below removeBelow times the largest piece's; a removeBelow of 0 keeps them all.
-func RemeshOctree(m *blend.Mesh, mode, depth int64, scale float64, removeBelow float64) (*blend.Mesh, error) {
+// RemeshOctree is the Remesh modifier's Blocks, Smooth and Sharp modes, mode OctreeBlocks, OctreeSmooth or OctreeSharp, dual contouring as Ju, Losasso, Schaefer and Warren describe it in "Dual Contouring of Hermite Data" (2002) on a uniform grid. The grid is a cube 2^depth cells wide, the mesh's largest extent divided by scale, centred on its bounds but for remeshShift. A grid corner is inside when the row along X from it crosses the triangles an odd number of times beyond it; each grid edge whose ends differ gets a quad joining the vertices of its four cells, facing out. The crossing on an edge is the first triangle's among those it crosses, and a cell's points are those on its twelve edges, whether their ends differ or not. Blocks puts each vertex at its cell's centre, Smooth at the mean of its points, and Sharp at the point nearest that mean that best fits the planes through the points along their faces' normals, solved only along the directions in which the normals' outer products sum to at least remeshSharpCut, or at that mean when the point is more than sharpness cells outside its cell along any axis. Vertices come in the octree's order, faces by their first cell. Remove Disconnected then drops each piece whose face count plus one is below removeBelow times the largest piece's; a removeBelow of 0 keeps them all.
+func RemeshOctree(m *blend.Mesh, mode, depth int64, scale, sharpness, removeBelow float64) (*blend.Mesh, error) {
 	if depth < 1 || depth > 24 {
 		return nil, fmt.Errorf("octree depth %d is not evaluated", depth)
 	}
@@ -260,7 +260,7 @@ func RemeshOctree(m *blend.Mesh, mode, depth int64, scale float64, removeBelow f
 		case OctreeSmooth:
 			p = scale3(acc[c].sum, 1/float64(acc[c].n))
 		default:
-			p = acc[c].sharp()
+			p = acc[c].sharp(c, sharpness)
 		}
 		p = add3(origin, scale3(p, h))
 		out.Positions = append(out.Positions, [3]float32{float32(p[0]), float32(p[1]), float32(p[2])})
@@ -290,8 +290,8 @@ func RemeshOctree(m *blend.Mesh, mode, depth int64, scale float64, removeBelow f
 	return out, nil
 }
 
-// sharp is the point nearest the cell's mass point that best fits the planes through its points, solved along the eigenvectors of its normal matrix whose eigenvalues are at least remeshSharpCut.
-func (c *remeshCell) sharp() vec3 {
+// sharp is the point nearest the cell's mass point that best fits the planes through its points, solved along the eigenvectors of its normal matrix whose eigenvalues are at least remeshSharpCut, or the mass point when that point lies more than sharpness cells outside its cell along any axis, as Blender's Sharpness does.
+func (c *remeshCell) sharp(cell [3]int, sharpness float64) vec3 {
 	mp := scale3(c.sum, 1/float64(c.n))
 	var r vec3
 	for i := range 3 {
@@ -302,6 +302,11 @@ func (c *remeshCell) sharp() vec3 {
 	for k := range 3 {
 		if vals[k] >= remeshSharpCut {
 			p = add3(p, scale3(vecs[k], dot3(vecs[k], r)/vals[k]))
+		}
+	}
+	for a := range 3 {
+		if lo := float64(cell[a]); p[a] < lo-sharpness || p[a] > lo+1+sharpness {
+			return mp
 		}
 	}
 	return p

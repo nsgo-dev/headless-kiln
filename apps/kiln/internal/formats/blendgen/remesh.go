@@ -34,7 +34,7 @@ func Remesh(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, err
 		if val.Int("flag")&remeshRemoveDisconnected != 0 {
 			removeBelow = val.Float("threshold")
 		}
-		out, err = RemeshOctree(m, mode, val.Int("depth"), val.Float("scale"), removeBelow)
+		out, err = RemeshOctree(m, mode, val.Int("depth"), val.Float("scale"), val.Float("hermite_num"), removeBelow)
 	default:
 		err = fmt.Errorf("mode %d is not evaluated", mode)
 	}
