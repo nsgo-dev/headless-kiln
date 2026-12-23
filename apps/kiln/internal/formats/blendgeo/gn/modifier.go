@@ -226,6 +226,9 @@ func EvalModifierGeometry(env *Env, o *blend.Object, m *blend.Mesh, md blend.Mod
 			e.Time = sc.Frame / sc.FPS
 		}
 	}
+	if err := stepSimulations(&e, t, o, m, md); err != nil {
+		return nil, err
+	}
 	outs, err := Evaluate(&e, t, ModifierInputs(t, md, fromBlendGeometry(m)))
 	if err != nil {
 		return nil, err
@@ -338,4 +341,29 @@ func StoreOutputs(g *Geometry, t *Tree, outs map[string]Value, props map[string]
 		g.Instances = inst
 	}
 	return g, nil
+}
+
+// stepSimulations reads the modifier's bakes into env and, when the tree has a simulation zone without baked frames, evaluates the tree at every frame from the scene's start up to env's frame, so its zones reach env's frame one step at a time.
+func stepSimulations(env *Env, t *Tree, o *blend.Object, m *blend.Mesh, md blend.Modifier) error {
+	env.sim = &simRun{states: map[string]*simState{}, bakes: readBakes(md)}
+	if m != nil {
+		env.sim.mats = m.Materials
+	}
+	start, _, fps := env.simRange()
+	if env.Scene == nil || !simulationSteps(t, env.sim.bakes, start) {
+		return nil
+	}
+	for _, b := range env.sim.bakes {
+		if b.Custom {
+			start = min(start, b.Start)
+		}
+	}
+	for k := start; float64(k) < env.Frame; k++ {
+		e := *env
+		e.Frame, e.Time = float64(k), float64(k)/fps
+		if _, err := Evaluate(&e, t, ModifierInputs(t, md, fromBlendGeometry(m))); err != nil {
+			return err
+		}
+	}
+	return nil
 }
