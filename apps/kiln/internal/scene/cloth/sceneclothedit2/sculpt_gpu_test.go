@@ -54,7 +54,7 @@ primitives:
   - {shape: sphere, op: paint, pos: [0, 0.1, 0.2], radius: 0.1, color: '#ff0000'}
 `
 
-// TestSculptGPUMatchesCPU polygonizes the test sculpt on the CPU and the hardware GPU: every primitive goes to the GPU, every corner agrees within float32 rounding and none changes sign, so the meshes have the same triangles, each vertex within a hundredth of a voxel and each normal within 2.6 degrees.
+// TestSculptGPUMatchesCPU polygonizes the test sculpt on the CPU and the hardware GPU: every primitive goes to the GPU, every corner agrees within float32 rounding and none changes sign, so the meshes have the same triangles, each vertex within a hundredth of a voxel of the CPU's surface and a tenth of one of its vertex, and each normal within 2.6 degrees.
 func TestSculptGPUMatchesCPU(t *testing.T) {
 	s := openSculptGPU(t)
 	cpuField := compileTestSculpt(t, sculptGPUTestDoc)
@@ -117,21 +117,26 @@ func TestSculptGPUMatchesCPU(t *testing.T) {
 	if math.Abs(float64(gt-ct)) > 0.002*float64(ct) {
 		t.Errorf("%d triangles on the GPU, %d on the CPU", gt, ct)
 	}
-	// Where no corner changes sign the meshes have the same vertices in the same order, each moved by the corners' rounding.
+	// Where no corner changes sign the meshes have the same vertices in the same order, each moved by the field's rounding. The Newton steps move a vertex along the field's gradient, so the rounding moves it off the CPU's surface by about the field's own error. Along the surface it can move much further: where the gradient at a cell's mass point is small, the first step overshoots, the cell's box clamps it, and where it lands follows the gradient's direction, which the rounding turns. On an AMD Radeon RX 6900 XT, whose Metal fast math rounds the field about ten times as coarsely as strict float32, one cell of this sculpt whose gradient there is 0.05 slides its vertex 0.018 voxel along the surface but only 0.0008 voxel off it; a tenth of a voxel leaves five times that.
 	if len(gm.Positions) != len(cm.Positions) {
 		t.Fatalf("%d vertices on the GPU, %d on the CPU", len(gm.Positions), len(cm.Positions))
 	}
-	var moved float64
+	var moved, off float64
 	minDot := 1.0
 	for i, v := range gm.Positions {
-		moved = max(moved, float64(v.Sub(cm.Positions[i]).Len()))
+		d := v.Sub(cm.Positions[i])
+		moved = max(moved, float64(d.Len()))
+		off = max(off, math.Abs(float64(d.Dot(cm.Normals[i]))))
 		minDot = min(minDot, float64(gm.Normals[i].Dot(cm.Normals[i])))
 	}
-	t.Logf("largest vertex move %.3g (voxel %.3g), smallest normal cosine %.6f", moved, cpuField.InternalVoxel, minDot)
+	t.Logf("largest vertex move %.3g, %.3g along the normal (voxel %.3g), smallest normal cosine %.6f", moved, off, cpuField.InternalVoxel, minDot)
 	if minDot < 0.999 {
 		t.Errorf("a normal turned by %.2f degrees between the CPU and GPU meshes", math.Acos(minDot)*180/math.Pi)
 	}
-	if moved > 0.01*cpuField.InternalVoxel {
+	if off > 0.01*cpuField.InternalVoxel {
+		t.Errorf("a vertex moved %v off the CPU mesh's surface, voxel %v", off, cpuField.InternalVoxel)
+	}
+	if moved > 0.1*cpuField.InternalVoxel {
 		t.Errorf("a vertex moved %v between the CPU and GPU meshes, voxel %v", moved, cpuField.InternalVoxel)
 	}
 }
