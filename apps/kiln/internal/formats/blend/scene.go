@@ -43,8 +43,26 @@ type Scene struct {
 	Value Value
 	// open is Options.Open, which ReadFile reads through.
 	open func(path string) ([]byte, error)
-	// material reads a material data-block once, as the reader that made the scene does.
-	material func(v Value) *Material
+	// material, object and collection read a data-block once, as the reader that made the scene does.
+	material   func(v Value) *Material
+	object     func(v Value) *Object
+	collection func(v Value) *Collection
+}
+
+// Object returns object data-block v as Read reads it, with its world transform: the same *Object the scene holds when it holds it, read now when it does not, as an object only a Geometry Nodes tree names is. It is nil for a scene Read did not make, or for no data-block.
+func (s *Scene) Object(v Value) *Object {
+	if s.object == nil || !v.Valid() {
+		return nil
+	}
+	return s.object(v)
+}
+
+// Collection returns collection data-block v as Read reads a collection an empty instances: its objects, each with its world transform, and its instance offset. It is nil for a scene Read did not make, or for no data-block.
+func (s *Scene) Collection(v Value) *Collection {
+	if s.collection == nil || !v.Valid() {
+		return nil
+	}
+	return s.collection(v)
 }
 
 // Material returns material data-block v as Read reads it: the same *Material the meshes and objects that use it hold, read now when none does. It is nil for a scene Read did not make, or for no data-block.
@@ -131,6 +149,8 @@ type Collection struct {
 	Name    string
 	Offset  [3]float64
 	Objects []*Object
+	// Value views the collection's struct.
+	Value Value
 }
 
 // Modifier is one modifier of an object.
@@ -146,6 +166,8 @@ type Modifier struct {
 	Value   Value
 	// Scene is the scene the modifier is read in, whose current frame and frame rate a modifier that changes over time, such as Build or Mesh Cache, is evaluated at.
 	Scene *Scene
+	// Evaluate, when the importer sets it, returns another object's mesh with its modifiers, as a Geometry Nodes tree that reads that object sees it; nil for the object's own mesh, as when the objects read each other.
+	Evaluate func(o *Object) *Mesh
 	// Open reads a file the modifier names, such as a mesh cache, by its path as Blender saved it, // standing for the directory of the .blend it is in; nil when Options.Open is.
 	Open func(path string) ([]byte, error)
 }
@@ -198,6 +220,17 @@ type Mesh struct {
 	version int
 	// faceStrength is each face's Weighted Normal face strength (-16384 weak, 0 medium, 16384 strong), nil when the mesh stores none.
 	faceStrength []int32
+	// Instances are the copies a Geometry Nodes modifier places beside the mesh, in the object's space, and Points the point cloud it makes; LeftOut says what else it made that the mesh does not carry, such as curves. All are empty for a mesh no such modifier made.
+	Instances []MeshInstance
+	Points    *PointCloud
+	LeftOut   []string
+}
+
+// MeshInstance is one copy a Geometry Nodes modifier places: Mesh, or Object as the scene evaluates it, at Transform in the modified object's space.
+type MeshInstance struct {
+	Mesh      *Mesh
+	Object    *Object
+	Transform Mat4
 }
 
 // UVMap is one UV map, per corner, V up as Blender has it.
@@ -353,6 +386,12 @@ func (f *File) Scene() (*Scene, error) { return f.SceneOptions(Options{}) }
 func (f *File) SceneOptions(opts Options) (*Scene, error) {
 	r := &reader{f: f, sc: &Scene{Version: f.Version, FileName: opts.FileName, open: opts.Open}, objects: map[*Block]*Object{}, meshes: map[*Block]*Mesh{}, mats: map[*Block]*Material{}, images: map[*Block]*Image{}, arms: map[*Block]*Armature{}, actions: map[*Block]*Action{}, played: map[*Action]bool{}, cols: map[*Block]*Collection{}, seen: map[string]bool{}, open: opts.Open, fonts: map[*Block]*blendtext.Font{}, libs: map[string]*File{}, libIDs: map[*File]map[string]*Block{}, linking: map[*Block]bool{}}
 	r.sc.material = r.material
+	r.sc.object = func(v Value) *Object {
+		o := r.object(v.Block())
+		r.world(o, map[*Object]bool{})
+		return o
+	}
+	r.sc.collection = r.collection
 	r.link(f, "")
 	var scene Value
 	r.sc.WorkingSpace = "Linear Rec.709"
@@ -526,17 +565,19 @@ func collectionObjects(col Value) []*Block {
 
 // instance reads the collection empty o instances, each collection once however many empties instance it.
 func (r *reader) instance(o *Object) {
-	col := o.Value.Get("instance_collection", "dup_group")
+	o.Instance = r.collection(o.Value.Get("instance_collection", "dup_group"))
+}
+
+// collection reads collection col with its objects, once.
+func (r *reader) collection(col Value) *Collection {
 	if c := r.cols[col.Block()]; c != nil {
-		o.Instance = c
-		return
+		return c
 	}
-	c := &Collection{Name: col.IDName()}
+	c := &Collection{Name: col.IDName(), Value: col}
 	if off := col.Floats("instance_offset", "dupli_ofs"); len(off) == 3 {
 		c.Offset = [3]float64{off[0], off[1], off[2]}
 	}
 	r.cols[col.Block()] = c
-	o.Instance = c
 	var obs []*Block
 	for _, b := range collectionObjects(col) {
 		if !r.unlinked(b) && !r.notExported(b) {
@@ -565,6 +606,7 @@ func (r *reader) instance(o *Object) {
 		place(io)
 		r.world(io, map[*Object]bool{})
 	}
+	return c
 }
 
 // objectTypes names Blender's object types by their number.

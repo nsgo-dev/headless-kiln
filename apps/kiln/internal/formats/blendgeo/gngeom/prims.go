@@ -3,6 +3,8 @@ package gngeom
 import (
 	"math"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
+
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
 )
 
@@ -50,9 +52,10 @@ func (b *meshBuilder) edgesFromFaces(sorted bool) {
 	}
 }
 
-// mesh returns the mesh component, with sharp faces when sharp says so.
+// mesh returns the mesh component, with sharp faces when sharp says so and one empty material slot.
 func (b *meshBuilder) mesh(sharp bool) *gn.Mesh {
-	m := &gn.Mesh{Edges: b.edges, FaceOffsets: []int32{0}}
+	// A primitive has one empty material slot.
+	m := &gn.Mesh{Edges: b.edges, FaceOffsets: []int32{0}, Src: &blend.Mesh{Materials: []*blend.Material{nil}}}
 	if m.Edges == nil {
 		m.Edges = [][2]int32{}
 	}
@@ -407,7 +410,7 @@ func box(size [3]float64, nx, ny, nz int) *meshBuilder {
 	return b
 }
 
-// boundBox gives the corners of the box around every point of the geometry, those of point clouds grown by their radii with Use Radius on, and that box as a cube mesh with a uv_map attribute; nothing for geometry without points.
+// boundBox gives the corners of the box around every point of the geometry, its instances' included, those of point clouds and curves grown by their radii with Use Radius on, and that box as a cube mesh with a uv_map attribute; nothing for geometry without points.
 func boundBox(x *gn.Exec) error {
 	g, err := x.Geometry("Geometry")
 	if err != nil {
@@ -417,38 +420,7 @@ func boundBox(x *gn.Exec) error {
 	if err != nil {
 		return err
 	}
-	lo := [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
-	hi := [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
-	grow := func(p gn.Vec3, r float64) {
-		for k, c := range [3]float64{float64(p.X), float64(p.Y), float64(p.Z)} {
-			lo[k] = min(lo[k], c-r)
-			hi[k] = max(hi[k], c+r)
-		}
-	}
-	any := false
-	for _, c := range []gn.Component{meshOrNil(g), pointsOrNil(g), curvesOrNil(g)} {
-		if c == nil {
-			continue
-		}
-		pos := c.Attrs().Get("position")
-		if pos == nil {
-			continue
-		}
-		var radius *gn.Array
-		if _, ok := c.(*gn.Mesh); !ok && useRadius.B[0] {
-			if a := c.Attrs().Get("radius"); a != nil {
-				radius = gn.ConvertArray(a.Data, gn.TFloat)
-			}
-		}
-		for i := range pos.Data.Len() {
-			r := 0.0
-			if radius != nil {
-				r = float64(radius.Float(i))
-			}
-			grow(pos.Data.Vec(i), r)
-			any = true
-		}
-	}
+	lo, hi, any := bounds(x.Env, g, useRadius.B[0], gn.Identity)
 	if !any {
 		x.SetField("Min", gn.Single(gn.VecValue(gn.Vec3{})))
 		x.SetField("Max", gn.Single(gn.VecValue(gn.Vec3{})))
@@ -469,6 +441,8 @@ func boundBox(x *gn.Exec) error {
 		}
 	}
 	m := b.mesh(true)
+	// Unlike the primitives, the box has no material slots.
+	m.Src = nil
 	m.Set(&gn.Attribute{Name: "uv_map", Domain: gn.Corner, DataType: gn.DFloat2, Data: b.uvArray()})
 	x.SetField("Min", gn.Single(gn.VecValue(vec(lo[0], lo[1], lo[2]))))
 	x.SetField("Max", gn.Single(gn.VecValue(vec(hi[0], hi[1], hi[2]))))
@@ -495,4 +469,49 @@ func curvesOrNil(g *gn.Geometry) gn.Component {
 		return nil
 	}
 	return g.Curves
+}
+
+// bounds returns the corners of the box around every point of g moved by m, its instances' included, those of point clouds and curves grown by their radii when useRadius is set; false for geometry without points.
+func bounds(env *gn.Env, g *gn.Geometry, useRadius bool, m gn.Mat4) (lo, hi [3]float64, any bool) {
+	lo = [3]float64{math.Inf(1), math.Inf(1), math.Inf(1)}
+	hi = [3]float64{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
+	grow := func(p gn.Vec3, r float64) {
+		for k, c := range [3]float64{float64(p.X), float64(p.Y), float64(p.Z)} {
+			lo[k] = min(lo[k], c-r)
+			hi[k] = max(hi[k], c+r)
+		}
+		any = true
+	}
+	for _, c := range []gn.Component{meshOrNil(g), pointsOrNil(g), curvesOrNil(g)} {
+		if c == nil {
+			continue
+		}
+		pos := c.Attrs().Get("position")
+		if pos == nil {
+			continue
+		}
+		var radius *gn.Array
+		if _, ok := c.(*gn.Mesh); !ok && useRadius {
+			if a := c.Attrs().Get("radius"); a != nil {
+				radius = gn.ConvertArray(a.Data, gn.TFloat)
+			}
+		}
+		for i := range pos.Data.Len() {
+			r := 0.0
+			if radius != nil {
+				r = float64(radius.Float(i))
+			}
+			grow(m.Point(pos.Data.Vec(i)), r)
+		}
+	}
+	if in := g.Instances; in != nil {
+		for i, ref := range in.Refs {
+			l, h, ok := bounds(env, referenceGeometry(env, in.References[ref]), useRadius, m.Mul(in.Transform(i)))
+			if ok {
+				grow(gn.Vec3{X: float32(l[0]), Y: float32(l[1]), Z: float32(l[2])}, 0)
+				grow(gn.Vec3{X: float32(h[0]), Y: float32(h[1]), Z: float32(h[2])}, 0)
+			}
+		}
+	}
+	return lo, hi, any
 }

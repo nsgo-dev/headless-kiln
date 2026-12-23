@@ -190,11 +190,8 @@ func compareGeometry(t *testing.T, at string, g *gn.Geometry, w *geomTruth) {
 		t.Errorf("%sno instances", at)
 	default:
 		in := g.Instances
+		// Blender 5.2's instances point cloud holds zero positions; the transforms carry the places.
 		pos := gn.NewArray(gn.TVector, len(in.Refs))
-		for i := range in.Refs {
-			mt := in.Transform(i)
-			pos.SetVec(i, gn.Vec3{X: mt[12], Y: mt[13], Z: mt[14]})
-		}
 		builtin := map[string]*gn.Attribute{
 			"position":         {Name: "position", Domain: gn.Instance, DataType: mustType("FLOAT_VECTOR"), Data: pos},
 			".reference_index": {Name: ".reference_index", Domain: gn.Instance, DataType: mustType("INT"), Data: &gn.Array{Type: gn.TInt, I: in.Refs}},
@@ -313,3 +310,5 @@ func TestGeometryNodes(t *testing.T) { checkGeometryFixture(t, "geom_b52") }
 func TestPrimitives(t *testing.T) { checkGeometryFixture(t, "prim_b52") }
 
 func TestSelection(t *testing.T) { checkGeometryFixture(t, "sel_b52") }
+
+func TestInstances(t *testing.T) { checkGeometryFixture(t, "inst_b52") }

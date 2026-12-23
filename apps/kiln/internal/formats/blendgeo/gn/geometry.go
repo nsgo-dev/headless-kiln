@@ -106,8 +106,17 @@ func (as *Attributes) Clone() Attributes {
 	return Attributes{List: slices.Clone(as.List)}
 }
 
-// Read returns attribute name of component comp on domain d, interpolated from its own domain, and false when comp has no such attribute.
+// Read returns attribute name of component comp on domain d, interpolated from its own domain, and false when comp has no such attribute; instances' position is their transforms' translation.
 func Read(comp Component, name string, d Domain) (*Array, bool, error) {
+	if in, ok := comp.(*Instances); ok && name == "position" && d == Instance {
+		// An instance's position is the translation of its transform.
+		out := NewArray(TVector, len(in.Refs))
+		for i := range in.Refs {
+			m := in.Transform(i)
+			out.SetVec(i, Vec3{X: m[12], Y: m[13], Z: m[14]})
+		}
+		return out, true, nil
+	}
 	a := comp.Attrs().Get(name)
 	if a == nil {
 		return nil, false, nil
