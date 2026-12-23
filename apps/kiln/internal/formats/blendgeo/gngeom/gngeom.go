@@ -71,6 +71,7 @@ func Nodes() gn.Registry {
 		"GeometryNodeObjectInfo":             {Exec: objectInfo},
 		"GeometryNodeSelfObject":             {Exec: selfObject},
 		"GeometryNodeInputObject":            {Exec: idInput("Object", gn.TObject)},
+		"GeometryNodeInputFont":              {Exec: idInput("Font", gn.TFont)},
 		"GeometryNodeInputCollection":        {Exec: idInput("Collection", gn.TCollection)},
 		"GeometryNodeCollectionInfo":         {Exec: collectionInfo},
 		"GeometryNodeMeshToPoints":           {Exec: meshToPoints, Implicit: map[string]gn.Implicit{"Position": gn.ImplicitPosition}},

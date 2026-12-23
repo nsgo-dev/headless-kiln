@@ -47,6 +47,7 @@ type Scene struct {
 	material   func(v Value) *Material
 	object     func(v Value) *Object
 	collection func(v Value) *Collection
+	font       func(v Value, user string) *blendtext.Font
 }
 
 // Object returns object data-block v as Read reads it, with its world transform: the same *Object the scene holds when it holds it, read now when it does not, as an object only a Geometry Nodes tree names is. It is nil for a scene Read did not make, or for no data-block.
@@ -71,6 +72,14 @@ func (s *Scene) Material(v Value) *Material {
 		return nil
 	}
 	return s.material(v)
+}
+
+// Font returns font data-block v as a text object reads it, packed in the file or from its path, with Go Regular for Blender's built-in font; what it replaces or cannot read is reported against user. It is nil for a scene Read did not make, for no data-block, or for a font that could not be read.
+func (s *Scene) Font(v Value, user string) *blendtext.Font {
+	if s.font == nil || !v.Valid() {
+		return nil
+	}
+	return s.font(v, user)
 }
 
 // ReadFile reads a file a path saved in v's .blend names, such as a cache file's, as Options.Open reads it, // standing for the directory of that .blend; it fails when Options.Open was nil.
@@ -396,6 +405,7 @@ func (f *File) SceneOptions(opts Options) (*Scene, error) {
 		return o
 	}
 	r.sc.collection = r.collection
+	r.sc.font = func(v Value, user string) *blendtext.Font { return r.font(&Object{Name: user}, v.Block()) }
 	r.link(f, "")
 	var scene Value
 	r.sc.WorkingSpace = "Linear Rec.709"

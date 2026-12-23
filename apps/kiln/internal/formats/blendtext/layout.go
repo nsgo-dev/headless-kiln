@@ -82,6 +82,8 @@ type Text struct {
 	AlignY                   AlignY
 	Overflow                 Overflow
 	Box                      Box
+	// BoxHeightTruncates makes the box height only truncate the text, leaving the vertical alignment as without a box, as String to Curves does.
+	BoxHeightTruncates bool
 	// Resolution is each glyph spline's Bezier resolution.
 	Resolution int
 	// Path, when set, is the curve the text follows (Curve.textoncurve), in the text's object space.
@@ -94,6 +96,15 @@ type Result struct {
 	Missing []rune
 	// Truncated counts the lines a truncating text box left out.
 	Truncated int
+	// Glyphs are the characters as String to Curves places them, in character order; laid out only off a path.
+	Glyphs []Glyph
+}
+
+// Glyph is one character of the laid-out text: its index in the text, its line, its pen position and its outline about that position, nil for a character without one such as a space. A line break and the space a text box wraps a line at are placed at the end of their line.
+type Glyph struct {
+	Index, Line int
+	X, Y        float64
+	Splines     []blendcurve.Spline
 }
 
 // placed is one character on its line: its font and glyph scale, its pen position along the line, its advance and the part of the advance its character spacing adds.
@@ -114,6 +125,8 @@ type line struct {
 	width float64
 	// wrapped marks a line the box ended, as opposed to a line break or the end of the text.
 	wrapped bool
+	// brk is the character that ended the line, a line break or the space the box wrapped it at, nil at the end of the text.
+	brk *placed
 }
 
 // Layout lays the text out into splines.
@@ -170,6 +183,7 @@ func (t *Text) Layout() Result {
 	for i := 0; i < len(t.Chars); i++ {
 		c := t.Chars[i]
 		if c.Rune == '\n' {
+			cur.brk = &placed{i: i, c: c, x: x}
 			lines = append(lines, cur)
 			cur, x = line{}, 0
 			continue
@@ -187,7 +201,8 @@ func (t *Text) Layout() Result {
 			}
 			if k >= 0 {
 				rest := len(cur.chars) - k
-				cur.chars, cur.wrapped = cur.chars[:k], true
+				sp := cur.chars[k]
+				cur.chars, cur.wrapped, cur.brk = cur.chars[:k], true, &sp
 				lines = append(lines, cur)
 				cur, x = line{}, 0
 				i -= rest
@@ -216,7 +231,7 @@ func (t *Text) Layout() Result {
 	case Bottom:
 		dy = n*ld + desc
 	}
-	if t.Box.H > 0 {
+	if t.Box.H > 0 && !t.BoxHeightTruncates {
 		switch t.AlignY {
 		case Top:
 			dy += size
@@ -263,20 +278,9 @@ func (t *Text) Layout() Result {
 			if path != nil {
 				fr = path.frame((p.x+t.OffsetX)*k+along, (p.x+t.OffsetX+(p.adv-p.extra)/2)*k+along, y)
 			}
-			if p.g != nil {
-				for _, ct := range p.g.contours {
-					pts := make([]blendcurve.Point, len(ct))
-					for k, q := range ct {
-						pts[k] = q
-						pts[k].Pos = t.place(q.Pos, p.scale, fr)
-						pts[k].Left = t.place(q.Left, p.scale, fr)
-						pts[k].Right = t.place(q.Right, p.scale, fr)
-					}
-					res.Splines = append(res.Splines, blendcurve.Spline{
-						Type: blendcurve.Bezier, Points: pts, Material: p.c.Material, Smooth: true, FillGroup: p.i,
-						U: blendcurve.Dir{Points: len(pts), Resolution: t.Resolution, Cyclic: true},
-					})
-				}
+			res.Splines = append(res.Splines, t.outline(p, fr)...)
+			if path == nil {
+				res.Glyphs = append(res.Glyphs, Glyph{Index: p.i, Line: li, X: ox, Y: y, Splines: t.outline(p, frame{c: 1})})
 			}
 			if p.c.Flags&Underline != 0 {
 				x1 := p.x + p.adv - p.extra
@@ -296,8 +300,33 @@ func (t *Text) Layout() Result {
 				})
 			}
 		}
+		if b := ln.brk; b != nil && path == nil {
+			res.Glyphs = append(res.Glyphs, Glyph{Index: b.i, Line: li, X: t.Box.X + b.x + t.OffsetX, Y: y})
+		}
 	}
 	return res
+}
+
+// outline returns character p's glyph splines placed by frame fr.
+func (t *Text) outline(p placed, fr frame) []blendcurve.Spline {
+	if p.g == nil {
+		return nil
+	}
+	var out []blendcurve.Spline
+	for _, ct := range p.g.contours {
+		pts := make([]blendcurve.Point, len(ct))
+		for k, q := range ct {
+			pts[k] = q
+			pts[k].Pos = t.place(q.Pos, p.scale, fr)
+			pts[k].Left = t.place(q.Left, p.scale, fr)
+			pts[k].Right = t.place(q.Right, p.scale, fr)
+		}
+		out = append(out, blendcurve.Spline{
+			Type: blendcurve.Bezier, Points: pts, Material: p.c.Material, Smooth: true, FillGroup: p.i,
+			U: blendcurve.Dir{Points: len(pts), Resolution: t.Resolution, Cyclic: true},
+		})
+	}
+	return out
 }
 
 // align moves each line's characters along it for the horizontal alignment: within the box's width when it has one, else about x = 0.
@@ -309,6 +338,14 @@ func (t *Text) align(lines []line) {
 			continue
 		}
 		last := ln.chars[len(ln.chars)-1]
+		// The line's break moves as one more character would, which only String to Curves, placing it, shows.
+		ps := make([]*placed, 0, len(ln.chars)+1)
+		for i := range ln.chars {
+			ps = append(ps, &ln.chars[i])
+		}
+		if ln.brk != nil {
+			ps = append(ps, ln.brk)
+		}
 		width := last.x + last.adv - last.extra
 		ln.width = width
 		var shift float64
@@ -332,25 +369,26 @@ func (t *Text) align(lines []line) {
 					}
 				}
 				if spaces > 0 {
+					// Each space moves with the characters after it, which only String to Curves, placing the spaces, shows.
 					add, acc := (w-width)/float64(spaces), 0.0
-					for i := range ln.chars {
-						ln.chars[i].x += acc
-						if ln.chars[i].c.Rune == ' ' {
+					for _, p := range ps {
+						if p.c.Rune == ' ' && p != ln.brk {
 							acc += add
 						}
+						p.x += acc
 					}
 				}
 			}
 		case Flush:
 			if w > 0 && len(ln.chars) > 1 {
 				add := (w - width) / float64(len(ln.chars)-1)
-				for i := range ln.chars {
-					ln.chars[i].x += add * float64(i)
+				for i, p := range ps {
+					p.x += add * float64(i)
 				}
 			}
 		}
-		for i := range ln.chars {
-			ln.chars[i].x += shift
+		for _, p := range ps {
+			p.x += shift
 		}
 	}
 }
