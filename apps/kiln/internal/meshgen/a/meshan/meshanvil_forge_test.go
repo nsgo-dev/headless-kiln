@@ -14,15 +14,16 @@ import (
 
 func TestMeshAnvilForgeAllStylesJSON(t *testing.T) {
 	cases := []struct {
+		value        string
 		style        string
 		minMaterials int
 		wantWidth    float64
 		wantDepth    float64
 		wantHeight   float64
 	}{
-		{"blacksmith", 7, 1.15, 0.85, 0.96},
-		{"dwarven", 7, 1.40, 0.95, 1.08},
-		{"camp", 7, 1.05, 0.78, 0.88},
+		{"blacksmith", "blacksmith", 7, 1.15, 0.85, 0.96},
+		{"runic-plinth", "dwarven", 7, 1.40, 0.95, 1.08},
+		{"camp", "camp", 7, 1.05, 0.78, 0.88},
 	}
 
 	dir := t.TempDir()
@@ -31,16 +32,16 @@ func TestMeshAnvilForgeAllStylesJSON(t *testing.T) {
 			outPath := filepath.Join(dir, tc.style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "mesh", "anvilforge",
+				"gen", "mesh", "anvil",
 				"-o", outPath,
-				"-style", tc.style,
+				"-style", tc.value,
 				"-tools=true",
 				"-lit=true",
 				"-seed", "42",
 				"-json",
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("gen mesh anvilforge %s exit %d, stderr=%s stdout=%s",
+				t.Fatalf("gen mesh anvil %s exit %d, stderr=%s stdout=%s",
 					tc.style, code, stderr.String(), stdout.String())
 			}
 
@@ -206,10 +207,10 @@ func TestMeshAnvilForgeDimensionsAndDeterminism(t *testing.T) {
 	for _, p := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"gen", "mesh", "anvilforge",
+			"gen", "mesh", "anvil",
 			"-o", p,
-			"-style", "dwarven",
-			"-width", "1.6",
+			"-style", "runic-plinth",
+			"-length", "1.6",
 			"-depth", "1.1",
 			"-height", "1.25",
 			"-tools=true",
@@ -220,7 +221,7 @@ func TestMeshAnvilForgeDimensionsAndDeterminism(t *testing.T) {
 			t.Fatalf("Run exit %d, stderr=%s", code, stderr.String())
 		}
 		out := stdout.String()
-		if !strings.Contains(out, "style=dwarven") || !strings.Contains(out, "tools=true") || !strings.Contains(out, "lit=true") {
+		if !strings.Contains(out, "style=runic-plinth") || !strings.Contains(out, "tools=true") || !strings.Contains(out, "lit=true") {
 			t.Fatalf("unexpected plain output: %q", out)
 		}
 	}
@@ -273,19 +274,21 @@ func TestMeshAnvilForgeDimensionsAndDeterminism(t *testing.T) {
 
 func TestMeshAnvilForgeErrors(t *testing.T) {
 	dir := t.TempDir()
-	goodOut := filepath.Join(dir, "anvilforge.glb")
+	goodOut := filepath.Join(dir, "anvil.glb")
 
 	cases := []struct {
 		name string
 		args []string
 	}{
-		{"missing_output", []string{"gen", "mesh", "anvilforge"}},
-		{"bad_extension", []string{"gen", "mesh", "anvilforge", "-o", filepath.Join(dir, "anvil.obj")}},
-		{"bad_style", []string{"gen", "mesh", "anvilforge", "-o", goodOut, "-style", "elven"}},
-		{"width_too_small", []string{"gen", "mesh", "anvilforge", "-o", goodOut, "-width", "0.05"}},
-		{"depth_too_large", []string{"gen", "mesh", "anvilforge", "-o", goodOut, "-depth", "99"}},
-		{"height_negative", []string{"gen", "mesh", "anvilforge", "-o", goodOut, "-height", "-1"}},
-		{"positional_arg", []string{"gen", "mesh", "anvilforge", "-o", goodOut, "extra"}},
+		{"missing_output", []string{"gen", "mesh", "anvil", "-style", "blacksmith"}},
+		{"bad_extension", []string{"gen", "mesh", "anvil", "-style", "blacksmith", "-o", filepath.Join(dir, "anvil.obj")}},
+		{"bad_style", []string{"gen", "mesh", "anvil", "-o", goodOut, "-style", "elven"}},
+		{"length_too_small", []string{"gen", "mesh", "anvil", "-style", "blacksmith", "-o", goodOut, "-length", "0.05"}},
+		{"depth_too_large", []string{"gen", "mesh", "anvil", "-style", "blacksmith", "-o", goodOut, "-depth", "99"}},
+		{"height_negative", []string{"gen", "mesh", "anvil", "-style", "blacksmith", "-o", goodOut, "-height", "-1"}},
+		{"positional_arg", []string{"gen", "mesh", "anvil", "-style", "blacksmith", "-o", goodOut, "extra"}},
+		{"stand_with_station", []string{"gen", "mesh", "anvil", "-style", "camp", "-o", goodOut, "-stand"}},
+		{"tools_with_london", []string{"gen", "mesh", "anvil", "-style", "london", "-o", goodOut, "-tools=false"}},
 	}
 
 	for _, tc := range cases {

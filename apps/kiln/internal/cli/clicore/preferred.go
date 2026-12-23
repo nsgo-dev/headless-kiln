@@ -185,6 +185,7 @@ var MergedCommands = []Merged{
 	{"meshsolarpod", "gen mesh solararray", "run it with -style outpost, its default, or dual-wing or hex-petal for -style orbital and tracker; -width, -depth, -height, -panels, -tilt, -deploy and -seed keep their names, ranges and defaults with these styles"},
 	{"meshhologramtable", "gen mesh holotable", "run it with -preset starmap, its default, terrain or citygrid, whose names it kept; -style is -preset, -material is -finish, which takes titanium, obsidian, military, cyber and brass and defaults to the style's own chassis with these presets, and -width, -depth, -height, -lit and -seed keep their names and defaults"},
 	{"meshteleporterpad", "gen mesh teleporter", "run it with -preset starship, its default, quantum or arcane, whose names it kept; -style is -preset, -material is -finish, which takes default, titanium, obsidian, brass, marble and rust and defaults to default with these presets, -lit is -active, and -diameter, -height and -seed keep their names and defaults"},
+	{"meshanvilforge", "gen mesh anvil", "run it with -style blacksmith, its default, or runic-plinth or camp for -style dwarven and camp, each with its own defaults for the flags left unset; -width is -length, along the horn, and -depth, -height, -tools, -lit and -seed keep their names and ranges with these styles"},
 }
 
 // MergedInto returns the entry of MergedCommands for the command name, if name was merged into another command.

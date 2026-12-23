@@ -1,7 +1,6 @@
 package meshan
 
 import (
-	"flag"
 	"fmt"
 	"math"
 	"os"
@@ -25,12 +24,6 @@ const (
 	manvfMinDim       = 0.2
 	manvfMaxDim       = 20.0
 )
-
-var MeshanvilforgeCommand = &clikit.Command{
-	Name:    "meshanvilforge",
-	Summary: "Generate procedural blacksmith anvil crafting station GLBs (London-pattern oak-stump anvil, Dwarven runic stone-plinth anvil, and camp field anvil)",
-	Define:  manvfDefine,
-}
 
 type manvfOptions struct {
 	Style  string
@@ -80,86 +73,94 @@ func manvfDefaultDims(style string) (w, d, h float64) {
 	}
 }
 
-func manvfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath string
-		style   string
-		width   float64
-		depth   float64
-		height  float64
-		tools   bool
-		lit     bool
-		seed    int64
-		asJSON  bool
-	)
+// manvfStyleValues are the -style values of gen mesh anvil that build the anvil stations kiln gen mesh anvilforge built before it was merged into anvil, each naming the anvilforge style it builds.
+var manvfStyleValues = map[string]string{
+	"blacksmith":   "blacksmith",
+	"runic-plinth": "dwarven",
+	"camp":         "camp",
+}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", manvfDefaultStyle,
-		fmt.Sprintf("anvil forge station `style`: %s", strings.Join(manvfStyles(), ", ")))
-	fs.Float64Var(&width, "width", 0, "overall X `width` in metres (0 uses style default; else in [0.2, 20])")
-	fs.Float64Var(&depth, "depth", 0, "overall Z `depth` in metres (0 uses style default; else in [0.2, 20])")
-	fs.Float64Var(&height, "height", 0, "overall Y `height` in metres (0 uses style default; else in [0.2, 20])")
-	fs.BoolVar(&tools, "tools", manvfDefaultTools, "include blacksmith cross-peen hammer, iron tongs, and forged steel billet on the anvil face")
-	fs.BoolVar(&lit, "lit", manvfDefaultLit, "enable glowing red-hot forged steel billet and forge ember accents")
-	fs.Int64Var(&seed, "seed", manvfDefaultSeed, "deterministic PRNG `seed` for bark, coal, and surface variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// manvfStyleNames lists manvfStyleValues in help order.
+var manvfStyleNames = []string{"blacksmith", "runic-plinth", "camp"}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh anvilforge takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh anvilforge needs -o <output.glb>")
-		}
-		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
-			return clikit.Usagef("-o must end in .glb, got %q", outPath)
-		}
+// manvfArgs are the anvil flags the anvilforge styles read.
+type manvfArgs struct {
+	style                 string
+	length, depth, height float64
+	tools, lit            bool
+	seed                  int64
+	out                   string
+	asJSON                bool
+}
 
-		styleNorm := strings.ToLower(strings.TrimSpace(style))
-		switch styleNorm {
-		case "blacksmith", "dwarven", "camp":
-		default:
-			return clikit.Usagef("-style must be blacksmith, dwarven, or camp, got %q", style)
+// manvfRun builds an anvilforge style with its own builder: -length is its X width along the horn, -depth and -height keep their names, each taking the style's default when unset and anvilforge's range when set.
+func manvfRun(a *clikit.IO, set map[string]bool, v manvfArgs) error {
+	for _, name := range []string{"stand", "hammer", "iron-color", "face-color", "wood-color"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.style)
 		}
-
-		if err := manvfValidateDim("width", width); err != nil {
+	}
+	if !strings.EqualFold(filepath.Ext(v.out), ".glb") {
+		return clikit.Usagef("-o must end in .glb, got %q", v.out)
+	}
+	var width, depth, height float64
+	if set["length"] {
+		width = v.length
+		if err := manvfValidateDim("length", width); err != nil {
 			return err
 		}
+	}
+	if set["depth"] {
+		depth = v.depth
 		if err := manvfValidateDim("depth", depth); err != nil {
 			return err
 		}
+	}
+	if set["height"] {
+		height = v.height
 		if err := manvfValidateDim("height", height); err != nil {
 			return err
 		}
-
-		opts := manvfOptions{
-			Style:  styleNorm,
-			Width:  width,
-			Depth:  depth,
-			Height: height,
-			Tools:  tools,
-			Lit:    lit,
-			Seed:   seed,
-		}
-
-		rep, err := manvfWriteGLB(outPath, opts)
-		if err != nil {
-			return err
-		}
-
-		doc := manvfResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshanvilforge"},
-			manvfReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, tools=%t, lit=%t, size=%.3gx%.3gx%.3gm, verts=%d, tris=%d, mats=%d)\n",
-				rep.Output, rep.Style, rep.Tools, rep.Lit,
-				rep.Width, rep.Depth, rep.Height,
-				rep.Vertices, rep.Triangles, len(rep.Materials))
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+	tools := manvfDefaultTools
+	if set["tools"] {
+		tools = v.tools
+	}
+	lit := manvfDefaultLit
+	if set["lit"] {
+		lit = v.lit
+	}
+	seed := manvfDefaultSeed
+	if set["seed"] {
+		seed = v.seed
+	}
+
+	opts := manvfOptions{
+		Style:  manvfStyleValues[v.style],
+		Width:  width,
+		Depth:  depth,
+		Height: height,
+		Tools:  tools,
+		Lit:    lit,
+		Seed:   seed,
+	}
+
+	rep, err := manvfWriteGLB(v.out, opts)
+	if err != nil {
+		return err
+	}
+
+	doc := manvfResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshanvil"},
+		manvfReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (style=%s, tools=%t, lit=%t, size=%.3gx%.3gx%.3gm, verts=%d, tris=%d, mats=%d)\n",
+			rep.Output, v.style, rep.Tools, rep.Lit,
+			rep.Width, rep.Depth, rep.Height,
+			rep.Vertices, rep.Triangles, len(rep.Materials))
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 func manvfValidateDim(name string, v float64) error {
