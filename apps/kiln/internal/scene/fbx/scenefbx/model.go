@@ -10,22 +10,8 @@ import (
 )
 
 type DroppedModelSummary struct {
-	PointLinePrims int `json:"-" yaml:"-" xml:"-"`
-	TrianglePrims  int `json:"-" yaml:"-" xml:"-"`
-	DroppedSkins   int
-	UnimportedLts  int
-}
-
-func InspectMeshPrims(m *gltf.Mesh, sum *DroppedModelSummary) {
-	for i := range m.Primitives {
-		p := &m.Primitives[i]
-		switch p.Mode {
-		case gltf.ModePoints, gltf.ModeLines, gltf.ModeLineLoop, gltf.ModeLineStrip:
-			sum.PointLinePrims++
-		default:
-			sum.TrianglePrims++
-		}
-	}
+	DroppedSkins  int
+	UnimportedLts int
 }
 
 // modelBuiltNodes returns the glTF node indices built for modelNode (or the default scene when modelNode is empty), in depth-first order without repeats.

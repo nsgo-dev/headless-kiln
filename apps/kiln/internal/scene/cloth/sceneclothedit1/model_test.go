@@ -70,7 +70,7 @@ func writeMinimalGLTF(t *testing.T, path string, mode int, withLight bool) {
 	}
 }
 
-// TestModelDroppedContent covers #21: point/line primitives warning, unimported KHR_lights_punctual info, clean triangle glTF silent, and single open per path through Assets cache.
+// TestModelDroppedContent covers #21: no warning for point/line primitives, which NSGo Game draws, unimported KHR_lights_punctual info, clean triangle glTF silent, and single open per path through Assets cache.
 func TestModelDroppedContent(t *testing.T) {
 	dir := t.TempDir()
 	writeMinimalGLTF(t, filepath.Join(dir, "lines.gltf"), 1, false)
@@ -116,8 +116,9 @@ layers:
 			byObj[d.Object] = d
 		}
 	}
-	if d, ok := byObj["wire"]; !ok || d.Severity != diag.Warning || !strings.Contains(d.Message, "point/line") || !strings.Contains(d.Message, "draws nothing") || d.Stage != diag.StageBuild {
-		t.Errorf("wire diagnostic = %+v, want warning mentioning point/line and draws nothing", d)
+	// NSGo Game draws glTF points and lines, so a model of lines drops nothing.
+	if d, ok := byObj["wire"]; ok {
+		t.Errorf("a glTF of lines should not report dropped content, got %+v", d)
 	}
 	if d, ok := byObj["lamp_unimported"]; !ok || d.Severity != diag.Info || !strings.Contains(d.Message, "KHR_lights_punctual") || !strings.Contains(d.Fix, "modelLights: true") {
 		t.Errorf("lamp_unimported diagnostic = %+v, want info mentioning KHR_lights_punctual and modelLights: true", d)
