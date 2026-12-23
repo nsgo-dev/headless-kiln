@@ -724,46 +724,6 @@ kiln gen mesh armoryrack [flags]
 | `-shields` | `true` | include shields, helmets, or secondary armor gear on the rack |
 | `-slots slots` | `5` | number of weapon display slots (3..8) |
 
-## kiln gen mesh artillery
-
-Generate procedural field howitzer, naval deck cannon, and siege mortar artillery GLBs (howitzer, naval, mortar).
-
-```sh
-kiln gen mesh artillery [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` | `5.8` | overall gun depth/length in metres (> 0) |
-| `-elev angle` | `18` | barrel elevation angle in degrees (0..65) |
-| `-height metres` | `2.1` | overall artillery height in metres (> 0) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-seed seed` | `1` | deterministic PRNG seed for rivet, bolt, and shell stack variation |
-| `-shells` | `true` | include stacked brass artillery shell casings beside carriage |
-| `-style style` | `howitzer` | artillery style: howitzer, naval, or mortar |
-| `-width metres` | `2.4` | overall carriage width in metres (> 0) |
-
-## kiln gen mesh artillerygun
-
-Generate procedural field artillery howitzer, WWII anti-tank gun with sloped shield, and sci-fi railgun siege cannon GLBs.
-
-```sh
-kiln gen mesh artillerygun [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-elev angle` | `15` | barrel elevation angle in degrees (-5..70) |
-| `-height height` |  | target overall height in meters (0 uses style default; 1.0..6.0) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-length length` |  | target overall length in meters (0 uses style default; 2.5..16.0) |
-| `-material preset` |  | material preset: olive, desert, german\_gray, winter, scifi\_dark, or scifi\_white (default: style preset) |
-| `-o file` |  | output GLB file (required) |
-| `-seed seed` | `1` | deterministic PRNG seed for hardware detail variation |
-| `-style style` | `howitzer` | artillery style: howitzer, wwii, or railgun |
-| `-width width` |  | target overall width in meters (0 uses style default; 1.2..8.0) |
-
 ## kiln gen mesh astrolabe
 
 Generate procedural medieval brass planispheric, mariner, spherical, arcane, pedestal, and monumental astrolabe GLBs.
@@ -2843,7 +2803,7 @@ kiln gen mesh candelabra [flags]
 
 ## kiln gen mesh cannon
 
-Generate a procedural naval cannon, field artillery, siege mortar, fortress casemate gun, or sci-fi plasma turret GLB.
+Generate a procedural naval cannon, field artillery, siege mortar, fortress casemate gun, sci-fi plasma turret, howitzer, naval deck gun, coastal mortar, WWII anti-tank gun, Napoleonic field cannon, carronade, or siege gun GLB.
 
 ```sh
 kiln gen mesh cannon [flags]
@@ -2856,11 +2816,14 @@ kiln gen mesh cannon [flags]
 | `-barrel-color #RRGGBB` |  | optional barrel sRGB #RRGGBB material colour override |
 | `-carriage-color #RRGGBB` |  | optional carriage sRGB #RRGGBB material colour override |
 | `-elevation degrees` | `10` | barrel pitch elevation degrees in \[-10, 60\] (mortar defaults to 45 when omitted) |
+| `-height height` |  | with -style howitzer, deck-gun, coastal-mortar, modern-howitzer, wwii, napoleonic, carronade or siege-gun, overall height in metres (unset uses the style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `1.8` | barrel length in metres in \[0.25, 20\] |
+| `-material preset` |  | with -style modern-howitzer or wwii, material preset: olive, desert, german\_gray, winter, scifi\_dark, or scifi\_white (empty uses the style default) |
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` |  | deterministic variation seed |
-| `-style style` | `naval` | artillery style: naval, field, mortar, fortress, or scifi |
+| `-style style` | `naval` | artillery style: naval, field, mortar, fortress, or scifi; howitzer, deck-gun, or coastal-mortar for the towed split-trail howitzer, barbette naval deck cannon and coastal bombard mortar, which take -length as the overall length (default 5.8, > 0), -elevation 0..65 (default 18), -width and -height; modern-howitzer or wwii for the modern towed 155 mm howitzer and WWII anti-tank gun, which take -length 2.5..16, -elevation -5..70 (default 15), -width, -height and -material and no -ammo; or napoleonic, carronade, or siege-gun for the Napoleonic field cannon, naval carronade and fortress siege gun, which take -length as the overall length, -elevation -5..25 (default 5), -width and -height; these eight styles default to seed 1 and reject the color flags (kiln gen mesh railgun -style siege makes the sci-fi railgun siege cannon) |
+| `-width width` |  | with -style howitzer, deck-gun, coastal-mortar, modern-howitzer, wwii, napoleonic, carronade or siege-gun, overall width in metres (unset uses the style default) |
 
 ## kiln gen mesh cannonball
 
@@ -2881,26 +2844,6 @@ kiln gen mesh cannonball [flags]
 | `-preset preset` | `pyramid` | ordnance preset: pyramid, triangular, chainshot, rack, mortar, or hotshot |
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for cast-iron pitting and placement jitter |
-
-## kiln gen mesh cannonfield
-
-Generate procedural Napoleonic field cannon, naval broadside carronade, and fortress siege gun GLBs.
-
-```sh
-kiln gen mesh cannonfield [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-ammo` | `true` | include stacked pyramid of cast-iron cannonballs and sponge-rammer rod beside carriage |
-| `-depth depth` |  | overall depth in meters (0 uses natural style depth) |
-| `-elev degrees` | `5` | barrel elevation degrees in \[-5, 25\] |
-| `-height height` |  | overall height in meters (0 uses natural style height) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output GLB file (required) |
-| `-seed seed` | `1` | deterministic PRNG seed for subtle wood and shot variation |
-| `-style style` | `field` | artillery style: field, naval, or fortress |
-| `-width width` |  | overall width in meters (0 uses natural style width) |
 
 ## kiln gen mesh canoe
 
@@ -3269,7 +3212,7 @@ kiln gen mesh catamaran [flags]
 
 ## kiln gen mesh catapult
 
-Generate a procedural medieval siege engine GLB (mangonel, trebuchet, onager, ram, or warwagon).
+Generate a procedural medieval siege engine GLB (mangonel, trebuchet, onager, ram, warwagon, torsion-onager, iron-mangonel, or firepot).
 
 ```sh
 kiln gen mesh catapult [flags]
@@ -3281,33 +3224,15 @@ kiln gen mesh catapult [flags]
 | `-height height` | `2.4` | overall frame height in metres \[0.5, 50\] |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `3.4` | overall chassis length in metres \[0.5, 50\] |
+| `-lit` | `true` | with -style torsion-onager, iron-mangonel or firepot, light the incendiary fire-pot and brazier embers |
 | `-loaded` | `true` | place a faceted stone boulder projectile in the cup/sling (or ballast on ram) |
 | `-metal-color #RRGGBB` | `#3f4348` | sRGB #RRGGBB forged iron colour |
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `42` | deterministic RNG seed for boulder faceting and timber variation |
 | `-stone-color #RRGGBB` | `#85827c` | sRGB #RRGGBB stone boulder colour |
-| `-style style` | `mangonel` | siege engine style: mangonel, trebuchet, onager, ram, or warwagon |
+| `-style style` | `mangonel` | siege engine style: mangonel, trebuchet, onager, ram, or warwagon, or torsion-onager, iron-mangonel, or firepot for the Roman torsion onager, iron-banded mangonel and fire-pot incendiary launcher, which take -width and -lit, raise -arm-angle from 22 (cocked) to 82 (fired) degrees with 43 as default, and reject -loaded and the color flags (kiln gen mesh trebuchet and kiln gen mesh batteringram make fuller trebuchets and battering rams) |
+| `-width width` |  | with -style torsion-onager, iron-mangonel or firepot, overall chassis width in metres (0 uses the style default) |
 | `-wood-color #RRGGBB` | `#6b472a` | sRGB #RRGGBB timber colour |
-
-## kiln gen mesh catapultsiege
-
-Generate procedural medieval siege catapult GLBs (Roman torsion onager, iron-banded mangonel, and fire-pot incendiary launcher).
-
-```sh
-kiln gen mesh catapultsiege [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-arm factor` | `0.35` | throwing arm cocked-to-fired elevation factor (0.0..1.0) |
-| `-depth depth` |  | overall chassis depth in meters (0 uses style default) |
-| `-height height` |  | upright A-frame height in meters (0 uses style default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` | `true` | enable glowing incendiary fire-pot and brazier embers |
-| `-o file` |  | output GLB file (required) |
-| `-seed seed` | `1` | deterministic PRNG seed for timber, boulder, and detail variation |
-| `-style style` | `onager` | siege catapult style: onager, mangonel, or firepot |
-| `-width width` |  | overall chassis width in meters (0 uses style default) |
 
 ## kiln gen mesh cathedral
 
@@ -4636,29 +4561,9 @@ kiln gen mesh crane [flags]
 | `-style style` | `tower` | crane style: tower, harbor, gantry, jib, or derrick |
 | `-yaw degrees` |  | upper jib/spreader slew rotation degrees around +Y |
 
-## kiln gen mesh craneboom
-
-Generate procedural heavy industrial lifting crane GLBs (tower, mobile, gantry).
-
-```sh
-kiln gen mesh craneboom [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | overall depth in metres along Z (0 uses style default) |
-| `-height metres` |  | overall height in metres along Y (0 uses style default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` | `true` | illuminate cab interior, boom floodlights, and red aviation mast beacon |
-| `-o file` |  | output GLB file (required) |
-| `-seed seed` | `1` | deterministic PRNG seed for trolley, hoist, and rigging variation |
-| `-style style` | `tower` | industrial crane style: tower, mobile, or gantry |
-| `-width metres` |  | overall width in metres along X (0 uses style default) |
-| `-yaw angle` | `20` | boom slewing angle in degrees (-180..180) |
-
 ## kiln gen mesh cranetower
 
-Generate procedural construction and shipyard tower crane GLBs (hammerhead, luffing, gantry).
+Generate procedural construction and shipyard tower crane GLBs (hammerhead, luffing, gantry, skyscraper, rail-gantry).
 
 ```sh
 kiln gen mesh cranetower [flags]
@@ -4666,6 +4571,7 @@ kiln gen mesh cranetower [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-depth depth` |  | with -style skyscraper or rail-gantry, overall depth in metres along Z (0 uses the style default; 1..200) |
 | `-height height` |  | mast or portal height in meters (0 uses style default; 12..120) |
 | `-jib length` |  | main jib or boom length in meters (0 uses style default; 12..100) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -4673,14 +4579,14 @@ kiln gen mesh cranetower [flags]
 | `-material preset` | `yellow` | paint preset: yellow, red, blue, orange, or weathered |
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for structural micro-detail |
-| `-style style` | `hammerhead` | tower crane style: hammerhead, luffing, or gantry |
+| `-style style` | `hammerhead` | tower crane style: hammerhead, luffing, or gantry, or skyscraper or rail-gantry for the skyscraper lattice tower crane and shipyard rail gantry crane, which take -depth, take -width, -depth and -height in 1..200, default to a 20 degree -yaw and reject -jib, -trolley and -material |
 | `-trolley fraction` | `0.55` | trolley position fraction along jib in \[0.0, 1.0\] |
 | `-width width` |  | mast section or gantry rail span width in meters (0 uses style default; 1.2..48) |
 | `-yaw angle` |  | jib slew rotation angle in degrees (-180..180) |
 
 ## kiln gen mesh cranetruck
 
-Generate procedural mobile hydraulic crane truck, utility bucket cherry-picker truck, and heavy wrecker tow crane GLBs (mobile, utility, wrecker).
+Generate procedural mobile hydraulic crane truck, utility bucket cherry-picker truck, and heavy wrecker tow crane GLBs (mobile, utility, wrecker), and all-terrain telescopic boom crane GLBs (all-terrain).
 
 ```sh
 kiln gen mesh cranetruck [flags]
@@ -4697,7 +4603,7 @@ kiln gen mesh cranetruck [flags]
 | `-outriggers` | `true` | extend stabilizing outrigger legs and ground pads |
 | `-seed seed` | `1` | deterministic PRNG seed for panel and wheel micro-detail |
 | `-slew angle` |  | turret slewing angle in degrees (-180..180) |
-| `-style style` | `mobile` | crane truck style: mobile, utility, or wrecker |
+| `-style style` | `mobile` | crane truck style: mobile, utility, or wrecker, or all-terrain for the all-terrain telescopic boom crane, which defaults to a 20 degree -slew, takes -width, -depth and -height in 1..200 and rejects -elev and -outriggers |
 | `-width width` |  | overall chassis width in meters (0 uses style default) |
 
 ## kiln gen mesh craps
@@ -5539,29 +5445,6 @@ kiln gen mesh dock [flags]
 | `-style style` | `pier` | dock style: pier, jetty, tdock, pontoon, or quay |
 | `-width metres` | `2.4` | deck width along X in metres in \[0.8, 30.0\] |
 | `-wood-color #RRGGBB` | `#8B6B4A` | base sRGB #RRGGBB colour for deck planks or quay masonry |
-
-## kiln gen mesh dockcrane
-
-Generate procedural port and harbor dock crane GLBs (gantry, jib, treadwheel).
-
-```sh
-kiln gen mesh dockcrane [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-beacons` | `true` | include emissive aviation beacons and work floodlights |
-| `-boom-angle angle` |  | boom or jib elevation angle in degrees (-10..70, 0 uses style default) |
-| `-cargo` | `true` | include suspended cargo (shipping container, pallet, or barrel) |
-| `-depth depth` |  | target crane depth in meters along Z (0 uses style default) |
-| `-height height` |  | target crane height in meters along Y (0 uses style default) |
-| `-hoist fraction` | `0.45` | cargo hoist drop fraction below boom (0.1..0.9) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output GLB file (required) |
-| `-seed seed` | `1` | deterministic PRNG seed for structural and cargo variation |
-| `-style style` | `gantry` | dock crane style: gantry, jib, treadwheel |
-| `-trolley fraction` | `0.62` | trolley position along boom fraction (0.1..0.95) |
-| `-width width` |  | target crane width in meters along X (0 uses style default) |
 
 ## kiln gen mesh doghouse
 
@@ -7082,7 +6965,7 @@ kiln gen mesh gantrybridge [flags]
 
 ## kiln gen mesh gantrycrane
 
-Generate procedural seaport ship-to-shore, yard RTG, and factory overhead rail gantry crane GLBs.
+Generate procedural factory overhead rail gantry crane GLBs.
 
 ```sh
 kiln gen mesh gantrycrane [flags]
@@ -7097,7 +6980,7 @@ kiln gen mesh gantrycrane [flags]
 | `-lit` | `true` | enable glowing red apex aviation warning beacons and downward floodlights |
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for structural detail variation |
-| `-style style` | `seaport` | gantry crane style: seaport, rtg, or factory |
+| `-style style` | `factory` | gantry crane style: factory (the seaport and rtg styles moved to kiln gen mesh harborcrane -preset seaport and yard-rtg) |
 | `-trolley position` | `0.5` | trolley horizontal position along boom or bridge (0.0..1.0) |
 | `-width width` | `18` | portal span width in meters (4.0..80.0) |
 
@@ -8332,7 +8215,7 @@ kiln gen mesh hangardoor [flags]
 
 ## kiln gen mesh harborcrane
 
-Generate procedural container-port STS gantry, RTG yard, shipyard jib, medieval wooden treadwheel, stiff-leg derrick, and sci-fi harbor crane GLBs.
+Generate procedural container-port STS gantry, RTG yard, shipyard jib, medieval wooden treadwheel, stiff-leg derrick, sci-fi, wharf gantry and jib, timber treadwheel, seaport STS, and rubber-tyred yard harbor crane GLBs.
 
 ```sh
 kiln gen mesh harborcrane [flags]
@@ -8343,12 +8226,17 @@ kiln gen mesh harborcrane [flags]
 | `-boom-angle degrees` |  | jib elevation degrees on jib (25..65), wooden (18..46) and derrick (20..64); 0 uses the preset default (45, 32, 42) |
 | `-color color` |  | structural color theme: red, blue, yellow, green, rusted, or scifi (empty uses preset default) |
 | `-container` | `true` | include suspended cargo container or crate on spreader |
+| `-depth depth` |  | with -preset wharf-gantry, wharf-jib, treadwheel, seaport or yard-rtg, crane depth in metres along Z (unset uses the preset default: the dock presets' own size, 14 on seaport and yard-rtg) |
+| `-height height` |  | with -preset wharf-gantry, wharf-jib, treadwheel, seaport or yard-rtg, crane height in metres along Y (unset uses the preset default: the dock presets' own size, 28 on seaport and yard-rtg) |
+| `-hoist fraction` |  | with -preset wharf-gantry, wharf-jib, treadwheel, seaport or yard-rtg, hoist drop fraction below the boom (0.1..0.9 and 0.45 unset on the dock presets, 0..1 and 0.35 unset on seaport and yard-rtg) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lit` | `true` | with -preset wharf-gantry, wharf-jib, treadwheel, seaport or yard-rtg, light the aviation beacons and work floodlights |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `gantry` | harbor crane preset: gantry, rtg, jib, wooden, derrick, or scifi |
+| `-preset preset` | `gantry` | harbor crane preset: gantry, rtg, jib, wooden, derrick, or scifi, or wharf-gantry, wharf-jib, or treadwheel for the wharf ship-to-shore gantry, rail-mounted luffing jib wharf crane and timber quay treadwheel crane, which take -boom-angle -10..70, -trolley 0.1..0.95 and -width, -depth, -height, -hoist and -lit, or seaport or yard-rtg for the seaport ship-to-shore and rubber-tyred yard gantry cranes, which take -trolley, -width, -depth, -height, -hoist and -lit; all five reject -scale and -color |
 | `-scale scale` | `1` | uniform model scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for cargo and detail variation |
 | `-trolley fraction` | `0.5` | trolley travel along the boom, fraction 0..1, on gantry, rtg and scifi |
+| `-width width` |  | with -preset wharf-gantry, wharf-jib, treadwheel, seaport or yard-rtg, crane width in metres along X (unset uses the preset default: the dock presets' own size, 18 on seaport and yard-rtg) |
 
 ## kiln gen mesh harp
 
@@ -11342,7 +11230,7 @@ kiln gen mesh oilrig [flags]
 | `-legs count` |  | support leg or column count (0 uses preset default, or 3..8) |
 | `-length meters` |  | platform length along X in meters (0 uses preset default) |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `offshore` | oil rig preset: offshore, pumpjack, semisub, jackup, fortress |
+| `-preset preset` | `offshore` | oil rig preset: offshore, pumpjack, semisub, jackup, fortress (pumpjack builds the classic pumpjack of kiln gen mesh oilpumpjack, which takes only -length, -width and -seed here) |
 | `-seed seed` | `1` | deterministic PRNG seed for crane, armor, and flame variation |
 | `-segments segments` | `12` | radial segments for cylindrical legs, silos, and flames (6..32) |
 | `-steel-color color` |  | structural steel jacket and derrick color in #RRGGBB hex (empty uses preset default) |
@@ -12785,7 +12673,7 @@ kiln gen mesh pump [flags]
 | `-hose` | `true` | include fuel, suction, or transfer hose and nozzle |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `gas` | pump preset: gas, pumpjack, centrifugal, handpump, dewatering, or scifi |
+| `-preset preset` | `gas` | pump preset: gas, pumpjack, centrifugal, handpump, dewatering, or scifi (pumpjack builds the classic pumpjack of kiln gen mesh oilpumpjack, which takes only -seed here) |
 | `-scale scale` | `1` | uniform mesh scale factor (0.05..50) |
 | `-seed seed` | `1` | deterministic PRNG seed for mechanical and weathering variation |
 
@@ -13083,7 +12971,7 @@ kiln gen mesh raft [flags]
 
 ## kiln gen mesh railgun
 
-Generate procedural sci-fi electromagnetic railgun GLBs (rifle, naval turret, tripod railcannon).
+Generate procedural sci-fi electromagnetic railgun GLBs (rifle, naval turret, tripod railcannon, siege artillery).
 
 ```sh
 kiln gen mesh railgun [flags]
@@ -13097,9 +12985,10 @@ kiln gen mesh railgun [flags]
 | `-elevation angle` |  | barrel elevation pitch angle in degrees (-15..60; defaults to style angle when omitted) |
 | `-height height` |  | overall height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-material preset` |  | with -style siege, material preset: olive, desert, german\_gray, winter, scifi\_dark, or scifi\_white (empty uses scifi\_dark) |
 | `-o file` |  | output GLB file (required) |
 | `-seed seed` | `1` | deterministic PRNG seed for greeble and panel variation |
-| `-style style` | `rifle` | railgun style: rifle, naval, or tripod |
+| `-style style` | `rifle` | railgun style: rifle, naval, or tripod, or siege for the wheeled railgun siege artillery, which takes -width 1.2..8, -depth 2.5..16, -height 1..6, -elevation -5..70 (default 15) and -material and rejects -coils and -charge |
 | `-width width` |  | overall width in meters (0 uses style default) |
 
 ## kiln gen mesh railswitch
@@ -18524,7 +18413,7 @@ kiln gen mesh weightbench [flags]
 
 ## kiln gen mesh welder
 
-Generate procedural welding cart, oxy-acetylene trolley, robotic arm, spot welder, portable inverter, and plasma rig GLBs.
+Generate procedural welding cart, oxy-acetylene trolley, robotic arm, spot welder, portable inverter, plasma rig, MIG/TIG cart, twin-tank oxy-acetylene cart, and plasma-cutter cart GLBs.
 
 ```sh
 kiln gen mesh welder [flags]
@@ -18534,33 +18423,17 @@ kiln gen mesh welder [flags]
 | --- | --- | --- |
 | `-cables` | `true` | include coiled torch, hose, and ground clamp cables |
 | `-color color` |  | body paint color theme: blue, red, yellow, industrial, or scifi (default per preset) |
+| `-height height` |  | with -preset mig-tig, twin-tank or plasma-cutter, overall cart height in metres (0 uses the preset default; range \[0.65, 2.0\]) |
 | `-helmet` | `true` | include a welding hood/helmet resting on the unit |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-length length` |  | with -preset mig-tig, twin-tank or plasma-cutter, overall cart length in metres (0 uses the preset default; range \[0.45, 2.4\]) |
+| `-lit` | `true` | with -preset mig-tig, twin-tank or plasma-cutter, light the digital amp readout, power status LEDs and plasma indicators |
+| `-material preset` | `auto` | with -preset mig-tig, twin-tank or plasma-cutter, finish preset: auto, blue, red, steel, weathered, or scifi |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `mig` | welder preset: mig, oxy, robot, spot, portable, or plasma |
+| `-preset preset` | `mig` | welder preset: mig, oxy, robot, spot, portable, or plasma, or mig-tig, twin-tank, or plasma-cutter for the workshop MIG/TIG welder cart, twin-tank oxy-acetylene cart and sci-fi plasma-cutter cart, which take -length, -width, -height, -material and -lit |
 | `-scale scale` | `1` | uniform scale multiplier (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for pose and cable variation |
-
-## kiln gen mesh weldingcart
-
-Generate procedural workshop MIG/TIG welder, twin-tank oxy-acetylene, and sci-fi plasma-cutter cart GLBs.
-
-```sh
-kiln gen mesh weldingcart [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-height height` |  | overall cart height in metres (0 uses style default; range \[0.65, 2.0\]) |
-| `-helmet` | `true` | place a welding helmet with auto-darkening visor on the top shelf |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-length length` |  | overall cart length in metres (0 uses style default; range \[0.45, 2.4\]) |
-| `-lit` | `true` | illuminate digital amp readout, power status LEDs, and plasma indicators |
-| `-material preset` | `auto` | finish preset: auto, blue, red, steel, weathered, or scifi |
-| `-o file` |  | output GLB file (required) |
-| `-seed seed` | `1` | deterministic PRNG seed for cable, coil, and detail variation |
-| `-style style` | `mig` | welding cart style: mig, oxy, or plasma |
-| `-width width` |  | overall cart width in metres (0 uses style default; range \[0.3, 1.4\]) |
+| `-width width` |  | with -preset mig-tig, twin-tank or plasma-cutter, overall cart width in metres (0 uses the preset default; range \[0.3, 1.4\]) |
 
 ## kiln gen mesh well
 
