@@ -190,6 +190,9 @@ func ConvertBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) ([]byt
 	if glb, err = addPointerClips(glb, bi.ptrClips); err != nil {
 		return nil, rep, fmt.Errorf("scene: add the .blend light, camera and material animation: %w", err)
 	}
+	if glb, err = setStepChannels(glb, bi.bd.steps); err != nil {
+		return nil, rep, fmt.Errorf("scene: write the .blend's stepped channels: %w", err)
+	}
 	return glb, rep, nil
 }
 
@@ -631,6 +634,7 @@ func (bi *blendImport) objectChannel(c *ixClip, o *blend.Object, ch blend.Channe
 		blend.Apply(ch.Object, f, &t)
 		out.matrices = append(out.matrices, bi.objectLocal(o, t))
 	}
+	out.step = stepPaths(ch.Object)
 	c.channels = append(c.channels, out)
 }
 
@@ -647,6 +651,7 @@ func (bi *blendImport) hideInClip(c *ixClip, a *blend.Action, hidden map[*blend.
 			continue
 		}
 		ms := c.channels[i].matrices
+		c.channels[i].step = [3]bool{}
 		for k, f := range frames {
 			if k < len(ms) && fc.Eval(f) != 0 {
 				for _, j := range []int{0, 1, 2, 4, 5, 6, 8, 9, 10} {
@@ -694,6 +699,7 @@ func (bi *blendImport) boneChannels(c *ixClip, o *blend.Object, ch blend.Channel
 			blend.Apply(curves, f, &t)
 			out.matrices = append(out.matrices, boneLocal(b, t))
 		}
+		out.step = stepPaths(curves)
 		c.channels = append(c.channels, out)
 	}
 }

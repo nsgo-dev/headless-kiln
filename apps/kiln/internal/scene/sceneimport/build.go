@@ -189,6 +189,8 @@ type ixWeights struct {
 type ixChannel struct {
 	node     *ixNode
 	matrices []polymesh.Mat4
+	// step marks the translation, rotation and scale whose values hold from one time to the next, which are written as STEP channels.
+	step [3]bool
 }
 
 type ixScene struct {
@@ -220,6 +222,8 @@ type builder struct {
 	skins map[any]*scenemodel.Skin
 	// points are the point clouds placed on nodes, which scenemodel.Built has no place for.
 	points []builtPoints
+	// steps records, for each node channel the clips write, whether it holds its values from one time to the next (setStepChannels).
+	steps []glbStep
 }
 
 func (bd *builder) drop(kind, target, detail string) {
@@ -786,6 +790,11 @@ func (bd *builder) clip(c ixClip) (scenemodel.GLBAnimation, bool) {
 			sc.Scales = append(sc.Scales, t.Scale)
 		}
 		a.Channels = append(a.Channels, tr, ro, sc)
+		// A channel that holds one value throughout steps too, as Blender's glTF exporter writes it.
+		held := [3]bool{heldVec3(tr.Translations), heldQuat(ro.Rotations), heldVec3(sc.Scales)}
+		for k, p := range []scenemodel.GLBPath{scenemodel.GLBPathTranslation, scenemodel.GLBPathRotation, scenemodel.GLBPathScale} {
+			bd.steps = append(bd.steps, glbStep{anim: c.name, node: ch.node.node.Name, path: string(p), step: ch.step[k] || held[k]})
+		}
 	}
 	for _, w := range c.weights {
 		if len(w.values) != len(c.times) {

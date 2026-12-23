@@ -197,6 +197,7 @@ func (bi *blendImport) constrainClip(c *ixClip, uses []blendUse, frames []float6
 	for i, it := range items {
 		if k := slices.IndexFunc(c.channels, func(ch ixChannel) bool { return ch.node == it.n }); k >= 0 {
 			c.channels[k].matrices = out[i]
+			c.channels[k].step = [3]bool{}
 			continue
 		}
 		c.channels = append(c.channels, ixChannel{node: it.n, matrices: out[i]})
