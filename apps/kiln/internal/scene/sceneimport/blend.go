@@ -22,6 +22,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendshader"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendsim"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
@@ -232,7 +233,9 @@ func convertBlendScene(data []byte, fsys fs.FS, dir string, opts BlendOptions) (
 	sources := bi.tex.sources
 	// The scene's lights go into the GLB in glTF's units, as lightDoc converts them.
 	var buf bytes.Buffer
-	exportOpts := scenemodel.ExportOptions{Animations: anims, Cameras: true, Lights: true}
+	optimizeChannels(anims, bi.bd.chans)
+	// A skinned mesh stays on its object's node, under its name and parent, as Blender's glTF exporter writes it.
+	exportOpts := scenemodel.ExportOptions{Animations: anims, Cameras: true, Lights: true, KeepSkinnedInPlace: true}
 	// Every object keeps its node, as Blender's glTF exporter writes an empty, a speaker or anything else without geometry as a plain node, and the nodes that carry point clouds draw nothing ExportGLB knows of.
 	keep := map[*scene3d.Node]bool{}
 	for _, n := range bi.nodes {
@@ -244,14 +247,23 @@ func convertBlendScene(data []byte, fsys fs.FS, dir string, opts BlendOptions) (
 		keep[p.node] = true
 	}
 	exportOpts.KeepNodes = func(n *scene3d.Node) bool { return keep[n] }
+	// A skinned mesh node without children has no transform, as Blender's glTF exporter writes it and glTF 2.0 ignores it anyway; one with children or that is a joint, as the mesh's own node is for the vertices no bone weighs on, keeps the transform they follow.
+	joint := map[*scene3d.Node]bool{}
+	for _, sk := range bi.bd.skins {
+		for _, j := range sk.Joints {
+			joint[j] = true
+		}
+	}
+	for _, n := range bi.bd.inPlace {
+		if !joint[n] && !slices.ContainsFunc(n.Children(), func(c *scene3d.Node) bool { return keep[c] }) {
+			n.SetLocal(math3d.TransformIdentity())
+		}
+	}
 	if err := scenemodel.ExportGLB(b, &buf, exportOpts); err != nil {
 		return nil, rep, nil, fmt.Errorf("scene: write the .blend scene as GLB: %w", err)
 	}
-	glb, err := nestSkins(buf.Bytes(), bi.bd.nests)
+	glb, err := keepSourceImages(buf.Bytes(), sources)
 	if err != nil {
-		return nil, rep, nil, fmt.Errorf("scene: place the .blend's skinned meshes: %w", err)
-	}
-	if glb, err = keepSourceImages(glb, sources); err != nil {
 		return nil, rep, nil, fmt.Errorf("scene: keep the .blend scene's images: %w", err)
 	}
 	glb, drops, err := addPointPrimitives(glb, bi.bd.points, bi.bd.point)
@@ -264,9 +276,6 @@ func convertBlendScene(data []byte, fsys fs.FS, dir string, opts BlendOptions) (
 	}
 	if glb, err = addPointerClips(glb, bi.ptrClips); err != nil {
 		return nil, rep, nil, fmt.Errorf("scene: add the .blend light, camera and material animation: %w", err)
-	}
-	if glb, err = optimizeChannels(glb, bi.bd.chans); err != nil {
-		return nil, rep, nil, fmt.Errorf("scene: optimize the .blend's animation channels: %w", err)
 	}
 	if opts.Extras {
 		if glb, err = addExtras(glb, bi); err != nil {
