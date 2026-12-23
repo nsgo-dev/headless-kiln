@@ -82,7 +82,7 @@ func ReadBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 // MaxBakeSize is the largest BlendOptions.BakeSize.
 const MaxBakeSize = 16384
 
-// readBlend is ReadBlend that also returns the import, whose textures hold the bytes of each PNG or JPEG image it read, by texture name, and whose exts the material extensions ExportGLB does not write.
+// readBlend is ReadBlend that also returns the import, whose textures hold the bytes of each PNG or JPEG image it read, by texture name.
 func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemodel.Built, []scenemodel.GLBAnimation, Report, *blendImport, error) {
 	rep := Report{Format: "blend"}
 	switch opts.Pose {
@@ -126,7 +126,6 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 		shaders:        map[*blend.Material]*blendshader.Shader{},
 		named:          map[string]bool{},
 		colorMats:      map[int]bool{},
-		exts:           map[string]map[string]any{},
 		bakeSize:       opts.BakeSize,
 		spheres:        opts.PointCloud == PointCloudSpheres,
 		nodes:          map[*blend.Object]*ixNode{},
@@ -271,9 +270,6 @@ func convertBlendScene(data []byte, fsys fs.FS, dir string, opts BlendOptions) (
 		return nil, rep, nil, fmt.Errorf("scene: add the .blend point clouds: %w", err)
 	}
 	rep.Dropped = append(rep.Dropped, drops...)
-	if glb, err = addMaterialExtensions(glb, bi.exts); err != nil {
-		return nil, rep, nil, fmt.Errorf("scene: add the .blend materials' extensions: %w", err)
-	}
 	if glb, err = addPointerClips(glb, bi.ptrClips); err != nil {
 		return nil, rep, nil, fmt.Errorf("scene: add the .blend light, camera and material animation: %w", err)
 	}
@@ -297,11 +293,10 @@ type blendImport struct {
 	ix   *ixScene
 	tex  *textures
 	mats map[blendMatKey]int
-	// shaders holds each material's compiled node tree; named the names given to scene materials, colorMats the scene materials that multiply the mesh's colours, and exts the glTF extensions each named material needs beyond what ExportGLB writes.
+	// shaders holds each material's compiled node tree; named the names given to scene materials, and colorMats the scene materials that multiply the mesh's colours.
 	shaders   map[*blend.Material]*blendshader.Shader
 	named     map[string]bool
 	colorMats map[int]bool
-	exts      map[string]map[string]any
 	bakeSize  int
 	nodes     map[*blend.Object]*ixNode
 	joints    map[*blend.Object][]*ixNode

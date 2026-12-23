@@ -272,7 +272,7 @@ func keysOf(m map[string][]float32) []string {
 	return out
 }
 
-// TestConvertBlendMaterialExtensionAnimationMatchesBlender converts a cube whose material's Principled BSDF has its transmission, coat weight and roughness, and sheen weight, tint and roughness keyed (testdata/gen/make_matext_fixtures.py), and compares its KHR_materials_transmission, KHR_materials_clearcoat and KHR_materials_sheen pointer channels with those of Blender 5.2's glTF export at every frame, with nothing reported. kiln writes the sheen Cycles renders, its tint times its weight, as it writes a still material, where Blender's exporter writes the tint alone, so Blender's sheen colour is scaled by the weight, keyed from 0.3 at frame 1 to 1 at frame 12.
+// TestConvertBlendMaterialExtensionAnimationMatchesBlender converts a cube whose material's Principled BSDF has its transmission, coat weight and roughness, sheen weight, tint and roughness, specular IOR level and tint, anisotropy and its rotation, and thin film thickness and IOR keyed (testdata/gen/make_matext_fixtures.py), and compares its KHR_materials_transmission, KHR_materials_clearcoat, KHR_materials_sheen, KHR_materials_specular, KHR_materials_anisotropy and KHR_materials_iridescence pointer channels with those of Blender 5.2's glTF export at every frame, and the still extensions with Blender's, with nothing reported. kiln writes the sheen Cycles renders, its tint times its weight, as it writes a still material, where Blender's exporter writes the tint alone, so Blender's sheen colour is scaled by the weight, keyed from 0.3 at frame 1 to 1 at frame 12. Blender's exporter keys the anisotropy rotation in Blender's turns where it writes the still one in radians, as glTF has it, and kiln keys radians, so Blender's channel is scaled by 2π.
 func TestConvertBlendMaterialExtensionAnimationMatchesBlender(t *testing.T) {
 	data, err := os.ReadFile(blendTestdata + "deform/actions/matext_b52.blend")
 	if err != nil {
@@ -290,7 +290,7 @@ func TestConvertBlendMaterialExtensionAnimationMatchesBlender(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, wantCh := pointerTracks(t, glb), pointerTracks(t, want)
-	props := []string{"transmissionFactor", "clearcoatFactor", "clearcoatRoughnessFactor", "sheenColorFactor", "sheenRoughnessFactor"}
+	props := []string{"transmissionFactor", "clearcoatFactor", "clearcoatRoughnessFactor", "sheenColorFactor", "sheenRoughnessFactor", "specularFactor", "specularColorFactor", "anisotropyStrength", "anisotropyRotation", "iridescenceIor", "iridescenceThicknessMaximum"}
 	wantExt := map[string][]float32{}
 	for _, p := range props {
 		w, ok := wantCh["Ext."+p]
@@ -306,8 +306,52 @@ func TestConvertBlendMaterialExtensionAnimationMatchesBlender(t *testing.T) {
 	for i := range sheen {
 		sheen[i] *= 0.3 + 0.7*float32(i/3)/11
 	}
+	for i := range wantExt["Ext.anisotropyRotation"] {
+		wantExt["Ext.anisotropyRotation"][i] *= 2 * math.Pi
+	}
 	comparePointers(t, got, wantExt, nil)
-	if !strings.Contains(string(glb), `"KHR_materials_sheen"`) || !strings.Contains(string(glb), `"KHR_materials_clearcoat"`) || !strings.Contains(string(glb), `"KHR_materials_transmission"`) {
-		t.Error("the GLB does not use the material extensions its pointers enter")
+	still := func(glb []byte) map[string]map[string]any {
+		var js struct {
+			Materials []struct {
+				Extensions map[string]map[string]any
+			}
+		}
+		n := binary.LittleEndian.Uint32(glb[12:16])
+		if err := json.Unmarshal(glb[20:20+n], &js); err != nil || len(js.Materials) != 1 {
+			t.Fatalf("materials: %v", err)
+		}
+		return js.Materials[0].Extensions
+	}
+	gotExt, blenderExt := still(glb), still(want)
+	for _, ext := range []string{"KHR_materials_transmission", "KHR_materials_clearcoat", "KHR_materials_specular", "KHR_materials_anisotropy", "KHR_materials_iridescence"} {
+		if gotExt[ext] == nil {
+			t.Errorf("the GLB's material has no %s", ext)
+			continue
+		}
+		for k, w := range blenderExt[ext] {
+			g, _ := json.Marshal(gotExt[ext][k])
+			wb, _ := json.Marshal(w)
+			var gv, wv []float64
+			if json.Unmarshal(g, &gv) != nil {
+				var f float64
+				_ = json.Unmarshal(g, &f)
+				gv = []float64{f}
+			}
+			if json.Unmarshal(wb, &wv) != nil {
+				var f float64
+				_ = json.Unmarshal(wb, &f)
+				wv = []float64{f}
+			}
+			if len(gv) != len(wv) || gotExt[ext][k] == nil {
+				t.Errorf("%s.%s is %s, Blender %s", ext, k, g, wb)
+				continue
+			}
+			for i := range wv {
+				if math.Abs(gv[i]-wv[i]) > 1e-4*max(1, math.Abs(wv[i])) {
+					t.Errorf("%s.%s is %s, Blender %s", ext, k, g, wb)
+					break
+				}
+			}
+		}
 	}
 }

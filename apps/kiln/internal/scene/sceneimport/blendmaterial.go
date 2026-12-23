@@ -123,9 +123,6 @@ func (bi *blendImport) slotMaterial(o *blend.Object, mt *blend.Material, mesh *b
 	}
 	i := bi.addMaterial(key, out)
 	bi.colorMats[i] = r.VertexColor
-	if ext := blendExtensions(r); ext != nil {
-		bi.exts[name] = ext
-	}
 	return i, r.VertexColor
 }
 
@@ -204,9 +201,29 @@ func (bi *blendImport) bakedMaterial(m *blend.Material, r *blendshader.Result, n
 		out.Subsurface = render3d.SubsurfaceFeature{Amount: r.Translucency, Color: r.TranslucencyColor}
 	}
 	if r.Anisotropy > 0 {
-		out.Anisotropy = render3d.AnisotropyFeature{Strength: r.Anisotropy, Rotation: r.AnisotropyRotation * 2 * math.Pi}
+		out.Anisotropy = render3d.AnisotropyFeature{Strength: r.Anisotropy, Rotation: anisotropyRotation(r)}
+	}
+	if r.SpecularLevel != 0.5 || r.SpecularTint != [3]float32{1, 1, 1} {
+		f, c := specularFactors(r)
+		out.Specular = scenemodel.MaterialSpecular{Enabled: true, Factor: f, Color: math3d.Vec3{X: c[0], Y: c[1], Z: c[2]}}
+	}
+	if r.ThinFilm > 0 {
+		out.Iridescence = scenemodel.MaterialIridescence{Factor: 1, IOR: r.ThinFilmIOR, ThicknessMinimum: r.ThinFilm, ThicknessMaximum: r.ThinFilm}
 	}
 	return out
+}
+
+// anisotropyRotation is glTF's anisotropyRotation for the Principled BSDF's Anisotropic Rotation, a fraction of a turn.
+func anisotropyRotation(r *blendshader.Result) float32 {
+	return r.AnisotropyRotation * 2 * math.Pi
+}
+
+// specularFactors are glTF's specularFactor and specularColorFactor for the Principled BSDF's Specular IOR Level and Tint, as Blender's glTF exporter splits them (material/extensions/specular.py of io_scene_gltf2): the level scales the dielectric reflectance by twice its value, which the factor carries up to 1 and the colour, the tint times it, above; a negative level or tint reflects nothing, and glTF allows neither below 0.
+func specularFactors(r *blendshader.Result) (float32, [3]float32) {
+	k := 2 * r.SpecularLevel
+	f, s := min(max(k, 0), 1), max(k, 1)
+	t := r.SpecularTint
+	return f, [3]float32{max(0, t[0]*s), max(0, t[1]*s), max(0, t[2]*s)}
 }
 
 // mapTexture returns the texture of a material map: the material's own image, sampled as its node samples it, or the baked image, named after the material and the map.
@@ -288,27 +305,6 @@ func mikkTangents(positions, normals [][3]float32, uvs [][2]float32) [][4]float3
 // blendRays traces the rays of the Ambient Occlusion and Bevel nodes with kiln's surface query.
 func blendRays(tris [][3][3]float64) func(o, d [3]float64, maxT float64, hit func(tri int, t float64) bool) {
 	return scenesurfacequery.NewSurfaceQuery(tris).Hits
-}
-
-// blendExtensions returns the glTF material extensions scenemodel.ExportGLB does not write, which ConvertBlend adds to its GLB: KHR_materials_specular, KHR_materials_iridescence and KHR_materials_anisotropy, each only when it differs from glTF's default.
-func blendExtensions(r *blendshader.Result) map[string]any {
-	ext := map[string]any{}
-	tint := r.SpecularTint
-	if r.SpecularLevel != 0.5 || tint != [3]float32{1, 1, 1} {
-		// Blender's specular IOR level scales the dielectric reflectance by twice its value, which glTF's specular colour carries; a negative level or tint reflects nothing, and glTF allows no colour below 0.
-		k := 2 * r.SpecularLevel
-		ext["KHR_materials_specular"] = map[string]any{"specularColorFactor": []float32{max(0, tint[0]*k), max(0, tint[1]*k), max(0, tint[2]*k)}}
-	}
-	if r.ThinFilm > 0 {
-		ext["KHR_materials_iridescence"] = map[string]any{"iridescenceFactor": 1, "iridescenceIor": r.ThinFilmIOR, "iridescenceThicknessMinimum": r.ThinFilm, "iridescenceThicknessMaximum": r.ThinFilm}
-	}
-	if r.Anisotropy > 0 {
-		ext["KHR_materials_anisotropy"] = map[string]any{"anisotropyStrength": r.Anisotropy, "anisotropyRotation": r.AnisotropyRotation * 2 * math.Pi}
-	}
-	if len(ext) == 0 {
-		return nil
-	}
-	return ext
 }
 
 // meshThickness returns the smallest extent of m's bounds, 0 for no mesh.
