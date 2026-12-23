@@ -17,6 +17,8 @@ type Camera struct {
 	ShiftX, ShiftY     float64
 	// DOF is the camera's depth of field, nil when it is off.
 	DOF *DOF
+	// Anim is what animates the camera's data, such as its focal length.
+	Anim *AnimData
 }
 
 // DOF is a camera's depth of field as Cycles renders it: focused at FocusObject's distance along the view when it is set, else at FocusDistance, through an aperture of FStop with Blades blades (0 for a round one) whose width over height is Ratio.
@@ -74,6 +76,8 @@ type Light struct {
 	// Nodes is set when Cycles shades the light with its node tree (Value's nodetree).
 	Nodes bool
 	Value Value
+	// Anim is what animates the light's data, such as its power and colour.
+	Anim *AnimData
 }
 
 var lightTypes = map[int64]string{0: "point", 1: "sun", 2: "spot", 4: "area"}
@@ -93,7 +97,7 @@ func (r *reader) camera(v Value) *Camera {
 		Name: v.IDName(), Ortho: v.Int("type") == 1, Panoramic: v.Int("type") == 2,
 		Lens: v.Float("lens"), SensorX: v.Float("sensor_x"), SensorY: v.Float("sensor_y"), SensorFit: int(v.Int("sensor_fit")),
 		OrthoScale: v.Float("ortho_scale"), ClipStart: v.Float("clipsta", "clip_start"), ClipEnd: v.Float("clipend", "clip_end"),
-		ShiftX: v.Float("shiftx"), ShiftY: v.Float("shifty"),
+		ShiftX: v.Float("shiftx"), ShiftY: v.Float("shifty"), Anim: r.animData(v),
 	}
 	if dof := v.Sub("dof"); dof.Valid() && dof.Int("flag")&1 != 0 {
 		c.DOF = &DOF{FocusDistance: dof.Float("focus_distance"), FStop: dof.Float("aperture_fstop"), Blades: int(dof.Int("aperture_blades")), Ratio: dof.Float("aperture_ratio")}
@@ -123,7 +127,7 @@ func (r *reader) light(v Value) *Light {
 		UseTemperature: v.Int("mode")&lightTemperature != 0, Temperature: v.Float("temperature"),
 		Shadow: v.Int("mode")&lightShadow != 0, Unnormalized: v.Int("mode")&lightUnnormalized != 0,
 		SunAngle: v.Float("sun_angle"), AreaShape: areaShapes[v.Int("area_shape")], AreaSize: v.Float("area_size"), AreaSizeY: v.Float("area_sizey"), Spread: v.Float("area_spread"),
-		Value: v,
+		Value: v, Anim: r.animData(v),
 	}
 	if !v.Has("area_spread") {
 		l.Spread = math.Pi
