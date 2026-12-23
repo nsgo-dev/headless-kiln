@@ -11,6 +11,5 @@ var Generators = []*clikit.Command{
 	MeshcannonballCommand,
 	MeshcannonfieldCommand,
 	MeshcanoeCommand,
-	MeshcanoecraftCommand,
 	MeshcanopybedCommand,
 }

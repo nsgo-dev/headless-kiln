@@ -12,7 +12,7 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
-func TestMeshCanoeCraftAllStylesValidAndGrounded(t *testing.T) {
+func TestMeshCanoeWildernessAllStylesValidAndGrounded(t *testing.T) {
 	styles := []string{"birchbark", "cedar", "aluminum"}
 	for _, style := range styles {
 		t.Run(style, func(t *testing.T) {
@@ -80,7 +80,7 @@ func TestMeshCanoeCraftAllStylesValidAndGrounded(t *testing.T) {
 	}
 }
 
-func TestMeshCanoeCraftPaddlesToggleAndCustomDimensions(t *testing.T) {
+func TestMeshCanoeWildernessPaddlesToggleAndCustomDimensions(t *testing.T) {
 	for _, style := range []string{"birchbark", "cedar", "aluminum"} {
 		t.Run(style, func(t *testing.T) {
 			_, withPaddles, err := mcncrBuild(mcncrOptions{
@@ -126,7 +126,7 @@ func TestMeshCanoeCraftPaddlesToggleAndCustomDimensions(t *testing.T) {
 	}
 }
 
-func TestMeshCanoeCraftDeterminism(t *testing.T) {
+func TestMeshCanoeWildernessDeterminism(t *testing.T) {
 	dir := t.TempDir()
 	outA := filepath.Join(dir, "a.glb")
 	outB := filepath.Join(dir, "b.glb")
@@ -158,22 +158,22 @@ func TestMeshCanoeCraftDeterminism(t *testing.T) {
 	}
 }
 
-func TestMeshCanoeCraftCLIOperations(t *testing.T) {
+func TestMeshCanoeWildernessCLIOperations(t *testing.T) {
 	dir := t.TempDir()
 	outCedar := filepath.Join(dir, "cedar_canoe.glb")
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"gen", "mesh", "canoecraft",
-		"-style", "cedar",
-		"-width", "0.92",
-		"-depth", "5.10",
-		"-height", "0.60",
+		"gen", "mesh", "canoe",
+		"-preset", "wilderness-cedar",
+		"-beam", "0.92",
+		"-length", "5.10",
+		"-depth", "0.60",
 		"-seed", "99",
 		"-json",
 		"-o", outCedar,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh canoecraft cedar exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh canoe -preset wilderness-cedar exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mcncrResult
@@ -197,26 +197,26 @@ func TestMeshCanoeCraftCLIOperations(t *testing.T) {
 		t.Fatalf("expected multi-material canoe GLB, got %d materials", len(g.Materials))
 	}
 
-	// Plain text run for aluminum style with -paddles=false.
+	// Plain text run for the wilderness aluminum canoe with -paddles 0.
 	outAluminum := filepath.Join(dir, "aluminum_canoe.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"gen", "mesh", "canoecraft",
-		"-style", "aluminum",
-		"-paddles=false",
+		"gen", "mesh", "canoe",
+		"-preset", "wilderness-aluminum",
+		"-paddles", "0",
 		"-o", outAluminum,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh canoecraft aluminum exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh canoe -preset wilderness-aluminum exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outAluminum) ||
-		!strings.Contains(stdout.String(), "style=aluminum") ||
+		!strings.Contains(stdout.String(), "preset=wilderness-aluminum") ||
 		!strings.Contains(stdout.String(), "paddles=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
 	}
 }
 
-func TestMeshCanoeCraftCLIUsageErrors(t *testing.T) {
+func TestMeshCanoeWildernessCLIUsageErrors(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "err.glb")
 
@@ -224,15 +224,17 @@ func TestMeshCanoeCraftCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -o", []string{"gen", "mesh", "canoecraft"}},
-		{"extra positional arg", []string{"gen", "mesh", "canoecraft", "-o", out, "extra"}},
-		{"bad style", []string{"gen", "mesh", "canoecraft", "-style", "fiberglass", "-o", out}},
-		{"width too small", []string{"gen", "mesh", "canoecraft", "-width", "0.2", "-o", out}},
-		{"width too large", []string{"gen", "mesh", "canoecraft", "-width", "3.0", "-o", out}},
-		{"depth too small", []string{"gen", "mesh", "canoecraft", "-depth", "1.0", "-o", out}},
-		{"depth too large", []string{"gen", "mesh", "canoecraft", "-depth", "12.0", "-o", out}},
-		{"height too small", []string{"gen", "mesh", "canoecraft", "-height", "0.1", "-o", out}},
-		{"height too large", []string{"gen", "mesh", "canoecraft", "-height", "2.5", "-o", out}},
+		{"missing -o", []string{"gen", "mesh", "canoe", "-preset", "wilderness-birchbark"}},
+		{"extra positional arg", []string{"gen", "mesh", "canoe", "-preset", "wilderness-birchbark", "-o", out, "extra"}},
+		{"bad preset", []string{"gen", "mesh", "canoe", "-preset", "wilderness-fiberglass", "-o", out}},
+		{"beam too small", []string{"gen", "mesh", "canoe", "-preset", "wilderness-birchbark", "-beam", "0.2", "-o", out}},
+		{"beam too large", []string{"gen", "mesh", "canoe", "-preset", "wilderness-birchbark", "-beam", "3.0", "-o", out}},
+		{"length too small", []string{"gen", "mesh", "canoe", "-preset", "wilderness-birchbark", "-length", "1.0", "-o", out}},
+		{"length too large", []string{"gen", "mesh", "canoe", "-preset", "wilderness-birchbark", "-length", "12.0", "-o", out}},
+		{"depth too small", []string{"gen", "mesh", "canoe", "-preset", "wilderness-birchbark", "-depth", "0.1", "-o", out}},
+		{"depth too large", []string{"gen", "mesh", "canoe", "-preset", "wilderness-birchbark", "-depth", "2.5", "-o", out}},
+		{"one paddle", []string{"gen", "mesh", "canoe", "-preset", "wilderness-birchbark", "-paddles", "1", "-o", out}},
+		{"canoe-only flag", []string{"gen", "mesh", "canoe", "-preset", "wilderness-cedar", "-rocker", "0.1", "-o", out}},
 	}
 
 	for _, tc := range cases {
