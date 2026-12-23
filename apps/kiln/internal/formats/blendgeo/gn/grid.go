@@ -162,6 +162,49 @@ func (g *Grid) splitTile(k gridTile, t tileValue, keep [3]int32) {
 	}
 }
 
+// SetTile adds a tile of extent voxels a side, 8, 128 or 4096, at origin, a multiple of it, to a grid that holds nothing there.
+func (g *Grid) SetTile(origin [3]int32, extent int32, v GridValue, on bool) {
+	level := 1
+	for TileExtent(level) < extent && level < maxTileLvl {
+		level++
+	}
+	g.tiles[gridTile{origin, level}] = tileValue{v, on}
+}
+
+// Voxelize returns a copy of g whose active tiles are active voxels, an error when that would make more than max voxels.
+func (g *Grid) Voxelize(max int) (*Grid, error) {
+	out := g.Copy()
+	n := 0
+	for k, t := range g.tiles {
+		if !t.on {
+			continue
+		}
+		e := int(TileExtent(k.level))
+		if n += e * e * e; n > max {
+			return nil, fmt.Errorf("its tiles hold more than %d voxels", max)
+		}
+	}
+	for k, t := range g.tiles {
+		if !t.on {
+			continue
+		}
+		delete(out.tiles, k)
+		e := TileExtent(k.level)
+		for x := k.origin[0]; x < k.origin[0]+e; x += 1 << leafLog {
+			for y := k.origin[1]; y < k.origin[1]+e; y += 1 << leafLog {
+				for z := k.origin[2]; z < k.origin[2]+e; z += 1 << leafLog {
+					l := &gridLeaf{}
+					for i := range l.v {
+						l.v[i], l.on[i] = t.v, true
+					}
+					out.leaves[[3]int32{x, y, z}] = l
+				}
+			}
+		}
+	}
+	return out, nil
+}
+
 // Prune replaces each leaf whose voxels all hold the same value and state by a tile, and each block of tiles alike by one tile of the level above, as Blender's grids are kept.
 func (g *Grid) Prune() {
 	for k, l := range g.leaves {

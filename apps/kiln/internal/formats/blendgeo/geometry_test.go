@@ -379,3 +379,6 @@ func TestVolumes(t *testing.T) { checkGeometryFixture(t, "volume_b52") }
 
 // TestCurveTopology holds Curve of Point, Points of Curve, Offset Point in Curve, Points to Curves, Mesh to Curve and Edge Paths to Curves to Blender.
 func TestCurveTopology(t *testing.T) { checkGeometryFixture(t, "topology_b52") }
+
+// TestVolumeOperations holds Field to Grid, Voxel Index, the grid derivatives, Voxelize Grid and Clip Grid to Blender's grids.
+func TestVolumeOperations(t *testing.T) { checkGeometryFixture(t, "volops_b52") }
