@@ -27,6 +27,8 @@ type geomTruth struct {
 		Counts      [4]int               `json:"counts"`
 		FaceOffsets string               `json:"face_offsets"`
 		Attributes  map[string]attrTruth `json:"attributes"`
+		// Materials names the mesh's material slots, null for an empty one; fixtures recorded before it was added lack it.
+		Materials *[]*string `json:"materials"`
 	} `json:"mesh"`
 	Pointcloud *struct {
 		Attributes map[string]attrTruth `json:"attributes"`
@@ -49,6 +51,13 @@ type attrTruth struct {
 	Domain string `json:"domain"`
 	Type   string `json:"type"`
 	Data   string `json:"data"`
+}
+
+func materialName(m *blend.Material) string {
+	if m == nil {
+		return ""
+	}
+	return m.Name
 }
 
 // checkGeometryFixture evaluates the Geometry Nodes modifier of every object of testdata/<name>.blend and compares the whole geometry set with what Blender evaluated, in testdata/<name>.json.
@@ -132,6 +141,24 @@ func compareGeometry(t *testing.T, at string, g *gn.Geometry, w *geomTruth) {
 			".corner_edge": intAttr(".corner_edge", gn.MeshCornerEdges(m)),
 		}
 		compareAttributes(t, at+"mesh ", m.Attrs(), w.Mesh.Attributes, builtin)
+		if w.Mesh.Materials != nil {
+			var got, want []string
+			if m.Src != nil {
+				for _, mt := range m.Src.Materials {
+					got = append(got, materialName(mt))
+				}
+			}
+			for _, n := range *w.Mesh.Materials {
+				name := ""
+				if n != nil {
+					name = *n
+				}
+				want = append(want, name)
+			}
+			if !slices.Equal(got, want) {
+				t.Errorf("%smaterials %q, Blender %q", at, got, want)
+			}
+		}
 	}
 	switch {
 	case w.Pointcloud == nil:
@@ -284,3 +311,5 @@ func TestGeometryNodes(t *testing.T) { checkGeometryFixture(t, "geom_b52") }
 
 // TestPrimitives holds the mesh primitives and Bounding Box to the meshes Blender makes: their vertex, edge, face and corner order, UV maps and cap and side selections.
 func TestPrimitives(t *testing.T) { checkGeometryFixture(t, "prim_b52") }
+
+func TestSelection(t *testing.T) { checkGeometryFixture(t, "sel_b52") }

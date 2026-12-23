@@ -43,6 +43,16 @@ type Scene struct {
 	Value Value
 	// open is Options.Open, which ReadFile reads through.
 	open func(path string) ([]byte, error)
+	// material reads a material data-block once, as the reader that made the scene does.
+	material func(v Value) *Material
+}
+
+// Material returns material data-block v as Read reads it: the same *Material the meshes and objects that use it hold, read now when none does. It is nil for a scene Read did not make, or for no data-block.
+func (s *Scene) Material(v Value) *Material {
+	if s.material == nil || !v.Valid() {
+		return nil
+	}
+	return s.material(v)
 }
 
 // ReadFile reads a file a path saved in v's .blend names, such as a cache file's, as Options.Open reads it, // standing for the directory of that .blend; it fails when Options.Open was nil.
@@ -342,6 +352,7 @@ func (f *File) Scene() (*Scene, error) { return f.SceneOptions(Options{}) }
 // SceneOptions is Scene with options.
 func (f *File) SceneOptions(opts Options) (*Scene, error) {
 	r := &reader{f: f, sc: &Scene{Version: f.Version, FileName: opts.FileName, open: opts.Open}, objects: map[*Block]*Object{}, meshes: map[*Block]*Mesh{}, mats: map[*Block]*Material{}, images: map[*Block]*Image{}, arms: map[*Block]*Armature{}, actions: map[*Block]*Action{}, played: map[*Action]bool{}, cols: map[*Block]*Collection{}, seen: map[string]bool{}, open: opts.Open, fonts: map[*Block]*blendtext.Font{}, libs: map[string]*File{}, libIDs: map[*File]map[string]*Block{}, linking: map[*Block]bool{}}
+	r.sc.material = r.material
 	r.link(f, "")
 	var scene Value
 	r.sc.WorkingSpace = "Linear Rec.709"
@@ -758,6 +769,21 @@ func (r *reader) slots(ob Value, meshMats []*Material) []*Material {
 			if b := r.f.ResolveID(obMats[i]); b != nil {
 				out[i] = r.material(r.f.View(b))
 			}
+		}
+	}
+	return out
+}
+
+// SlotMaterials resolves the object's material slots for its data's materials mats, as modifiers that change those leave them: the object's material where the slot links to the object, as Materials holds it, and mats' otherwise.
+func (o *Object) SlotMaterials(mats []*Material) []*Material {
+	bits := o.Value.Deref("matbits")
+	out := make([]*Material, max(len(o.Materials), len(mats)))
+	for i := range out {
+		if i < len(mats) {
+			out[i] = mats[i]
+		}
+		if bits != nil && i < len(bits.Data) && bits.Data[i] != 0 && i < len(o.Materials) {
+			out[i] = o.Materials[i]
 		}
 	}
 	return out

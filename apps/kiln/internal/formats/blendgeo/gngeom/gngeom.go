@@ -1,6 +1,6 @@
-// Package gngeom evaluates the geometry basics of Blender's geometry nodes: the Switch, Index Switch and Menu Switch nodes, the scene and mesh inputs, the attribute nodes (Store, Capture, Remove and Rename Attribute, Domain Size), the setters of positions, IDs, radii, material indices, smoothness and names, Join Geometry, Separate Components, Transform Geometry and Points; and the mesh primitives (Mesh Line, Grid, Circle, Cube, Cylinder, Cone, UV Sphere and Ico Sphere) and Bounding Box.
+// Package gngeom evaluates the geometry basics of Blender's geometry nodes: the Switch, Index Switch and Menu Switch nodes, the scene and mesh inputs, the attribute nodes (Store, Capture, Remove and Rename Attribute, Domain Size), the setters of positions, IDs, radii, material indices, smoothness and names, Join Geometry, Separate Components, Transform Geometry and Points; and the mesh primitives (Mesh Line, Grid, Circle, Cube, Cylinder, Cone, UV Sphere and Ico Sphere) and Bounding Box; and Delete and Separate Geometry and the material nodes.
 //
-// Written from the Blender manual and the values Blender 5.2 evaluates for testdata/gen/make_geom_fixtures.py and make_prim_fixtures.py, without reference to Blender's source code.
+// Written from the Blender manual and the values Blender 5.2 evaluates for testdata/gen/make_geom_fixtures.py, make_prim_fixtures.py and make_sel_fixtures.py, without reference to Blender's source code.
 package gngeom
 
 import (
@@ -48,6 +48,12 @@ func Nodes() gn.Registry {
 		"GeometryNodeMeshUVSphere":        {Exec: meshUVSphere},
 		"GeometryNodeMeshIcoSphere":       {Exec: meshIcoSphere},
 		"GeometryNodeBoundBox":            {Exec: boundBox},
+		"GeometryNodeDeleteGeometry":      {Exec: deleteGeometry},
+		"GeometryNodeSeparateGeometry":    {Exec: separateGeometry},
+		"GeometryNodeInputMaterial":       {Exec: inputMaterial},
+		"GeometryNodeSetMaterial":         {Exec: setMaterial},
+		"GeometryNodeReplaceMaterial":     {Exec: replaceMaterial},
+		"GeometryNodeMaterialSelection":   {Exec: materialSelectionNode},
 	}
 }
 

@@ -48,6 +48,8 @@ var ImplicitFields = map[Implicit]func() *Field{
 type Env struct {
 	Nodes  Registry
 	Object *blend.Object
+	// Scene is the scene the modifier is evaluated in, which reads the data-blocks nodes name, such as materials; nil outside one.
+	Scene *blend.Scene
 	// Frame is the scene frame, Time the scene time in seconds.
 	Frame, Time float64
 }
