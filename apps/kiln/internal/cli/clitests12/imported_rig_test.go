@@ -123,12 +123,12 @@ func TestRiggingCommandsReadCollada(t *testing.T) {
 	}
 
 	var dq clidraw.DqsResult
-	run(&dq, "dqs", dae, "-clip", "animation", "-time", "1", "-o", filepath.Join(dir, "dqs.glb"), "-json")
+	run(&dq, "dqs", dae, "-clip", "animation", "-t", "1", "-o", filepath.Join(dir, "dqs.glb"), "-json")
 	if !dq.OK || dq.Clip != "animation" || dq.Vertices == 0 {
 		t.Errorf("dqs: %+v", dq)
 	}
 	var co clidraw.CorrectiveResult
-	run(&co, "corrective", dae, "-clip", "animation", "-time", "1", "-o", filepath.Join(dir, "corrective.glb"), "-json")
+	run(&co, "corrective", dae, "-clip", "animation", "-t", "1", "-o", filepath.Join(dir, "corrective.glb"), "-json")
 	if !co.OK || co.Vertices == 0 {
 		t.Errorf("corrective: %+v", co)
 	}

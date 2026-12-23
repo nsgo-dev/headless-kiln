@@ -199,7 +199,7 @@ func ik(x *solveCtx) (blend.Mat4, bool) {
 	}
 	effector := func() vec3 { return last.tail() }
 
-	// The chain's length with the gaps between its unconnected bones, which scales the stretch columns and the step.
+	// The chain's length with the gaps between its unconnected bones, which scales the stretch columns and the step. A bone that stretches adds to the bones the step is shared by, unless it only stretches, locked on all three axes.
 	span := 0.0
 	stretching := 0
 	for i, j := range joints {
@@ -207,7 +207,7 @@ func ik(x *solveCtx) (blend.Mat4, bool) {
 		if i > 0 {
 			span += j.head.sub(joints[i-1].tail()).length()
 		}
-		if j.set.stretch > 0 {
+		if j.set.stretch > 0 && j.kind != jointFixed {
 			stretching++
 		}
 	}
@@ -271,7 +271,7 @@ func ik(x *solveCtx) (blend.Mat4, bool) {
 				if w <= 0 {
 					continue
 				}
-				ax := j.turnAxis(a)
+				ax := j.turnAxis(a, it == 1)
 				var c vec6
 				c.set(0, ax.cross(e.sub(j.head)).scale(wPos/span))
 				c.set(1, ax.scale(wRot))
@@ -451,9 +451,9 @@ func jointKind(flag int64) (int, int) {
 	return jointFixed, 0
 }
 
-// turnAxis is the axis, in the armature's space, that turning joint j by its axis a turns it about: its current axis, but for the swing axis of a jointEuler, which turns before the twist accumulated since the start.
-func (j *ikJoint) turnAxis(a int) vec3 {
-	if (j.kind == jointEulerX || j.kind == jointEulerZ) && a != 1 {
+// turnAxis is the axis, in the armature's space, whose Jacobian column stands for turning joint j by its axis a: its current axis, but for the swing axis of a jointEuler after the first iteration, which turns before the twist accumulated since the start. In the first iteration Blender takes a jointEuler's current swing axis too, though the step still turns it before its twist, as bpy probes of posed bones show.
+func (j *ikJoint) turnAxis(a int, first bool) vec3 {
+	if (j.kind == jointEulerX || j.kind == jointEulerZ) && a != 1 && !first {
 		return j.rot.mul(axisRot(1, -j.acc[1])).mul(axisRot(a, -j.acc[a])).col(a)
 	}
 	return j.rot.col(a)
@@ -464,20 +464,20 @@ func (j *ikJoint) fromRest(r mat3) mat3 {
 	sw := swingOf(r.col(1))
 	tw := rotVecMat(sw).transpose().mul(r)
 	twist := math.Atan2(tw[6], tw[0])
+	// A free X or Z keeps its angle of r read as turns about X, then Y, then Z (r = X·Y·Z), and a free Y the twist.
+	ex, ez := math.Atan2(-r[7], r[8]), math.Atan2(-r[3], r[0])
 	switch j.kind {
 	case jointSwing:
 		j.acc = vec3{sw[0], 0, sw[2]}
 		return rotVecMat(j.acc)
 	case jointEulerX:
-		j.acc = vec3{sw[0], twist, 0}
-		return axisRot(0, sw[0]).mul(axisRot(1, twist))
+		j.acc = vec3{ex, twist, 0}
+		return axisRot(0, ex).mul(axisRot(1, twist))
 	case jointEulerZ:
-		j.acc = vec3{0, twist, sw[2]}
-		return axisRot(2, sw[2]).mul(axisRot(1, twist))
+		j.acc = vec3{0, twist, ez}
+		return axisRot(2, ez).mul(axisRot(1, twist))
 	case jointAxis:
-		// A bone free only about X or Z keeps that angle of r read as turns about X, then Y, then Z (r = X·Y·Z); free only about Y, its twist.
-		a := [3]float64{math.Atan2(-r[7], r[8]), twist, math.Atan2(-r[3], r[0])}[j.axis]
-		return axisRot(j.axis, a)
+		return axisRot(j.axis, [3]float64{ex, twist, ez}[j.axis])
 	}
 	return ident3()
 }
@@ -724,7 +724,8 @@ func sdls(cols []vec6, e vec6, weights []float64, blocks []int) []float64 {
 			sigma += a[k][j] * a[k][j]
 		}
 		sigma = math.Sqrt(sigma)
-		if sigma < 1e-10 {
+		// A column left at rounding noise, such as the end bone's twist once every other axis is held, moves nothing in Blender.
+		if sigma < 1e-6 {
 			continue
 		}
 		spread := 0.0
@@ -811,10 +812,8 @@ func (s *Stacks) ikWarnings(o *blend.Object, bone, owner string, c *Constraint) 
 		if set.flag&(ikLimitX|ikLimitY|ikLimitZ) != 0 {
 			limited = append(limited, cb.Name)
 		}
-		// Kiln follows a bone posed away from its rest exactly only when it is locked on two axes, on all three without stretching, or on Y alone as the chain's root.
-		switch locks, stretching := set.flag&(ikLockX|ikLockY|ikLockZ), flag&ikStretch != 0 && set.stretch > 0; {
-		case locks == 0, locks == ikLockX|ikLockZ, locks == ikLockX|ikLockY, locks == ikLockY|ikLockZ, locks == ikLockX|ikLockY|ikLockZ && !stretching, locks == ikLockY && i == 0:
-		default:
+		// Kiln follows Blender's first iterations of a bone locked on all three axes that stretches, but drifts from it over the later ones.
+		if set.flag&(ikLockX|ikLockY|ikLockZ) == ikLockX|ikLockY|ikLockZ && flag&ikStretch != 0 && set.stretch > 0 {
 			locked = append(locked, cb.Name)
 		}
 	}
@@ -822,14 +821,14 @@ func (s *Stacks) ikWarnings(o *blend.Object, bone, owner string, c *Constraint) 
 		s.warn(owner, fmt.Sprintf("the ik constraint %q turns bones that do not inherit their parent's rotation and scale fully or read their location in their parent's axes (%s), which kiln solves as if they inherited fully", c.Name, strings.Join(partial, ", ")))
 	}
 	if len(locked) > 0 {
-		s.warn(owner, fmt.Sprintf("the ik constraint %q turns bones with locked axes (%s) that kiln follows exactly only from their rest pose, so they are approximated when posed", c.Name, strings.Join(locked, ", ")))
+		s.warn(owner, fmt.Sprintf("the ik constraint %q stretches bones locked on all three axes (%s), which kiln approximates", c.Name, strings.Join(locked, ", ")))
 	}
 	if limits > 1 {
 		s.warn(owner, fmt.Sprintf("the ik constraint %q turns bones with several IK limits (%s), which kiln follows exactly while each step reaches one of them and approximates when a step reaches more", c.Name, strings.Join(limited, ", ")))
 	}
 }
 
-// ikShareWarnings reports IK constraints whose chains share bones from the same root, which Blender solves together and kiln one after the other.
+// ikShareWarnings reports IK constraints whose chains branch apart from a shared root, which Blender does not solve one after the other as kiln does. Chains one inside the other, such as an IK constraint on a bone and one on its parent, Blender solves as kiln does, the parent's first and the child's from where it left the bones.
 func (s *Stacks) ikShareWarnings() {
 	for _, o := range s.sc.Objects {
 		bones := s.Bones[o]
@@ -864,19 +863,29 @@ func (s *Stacks) ikShareWarnings() {
 		}
 		for i := range refs {
 			for k := i + 1; k < len(refs); k++ {
-				// Chains rooted apart are solved one after the other from the higher root down, as Blender solves them.
-				if refs[k].root != refs[i].root {
+				// Chains rooted apart are solved one after the other from the higher root down, as Blender solves them, and so are chains one inside the other.
+				if refs[k].root != refs[i].root || within(refs[i].chain, refs[k].chain) || within(refs[k].chain, refs[i].chain) {
 					continue
 				}
 				for name := range refs[i].chain {
 					if refs[k].chain[name] {
-						s.warn(refs[k].owner, fmt.Sprintf("the ik constraint %q shares bones with %q, which Blender solves together and kiln one after the other, so it is approximated", refs[k].c.Name, refs[i].c.Name))
+						s.warn(refs[k].owner, fmt.Sprintf("the ik constraint %q branches apart from %q after sharing bones with it, which kiln solves one after the other and Blender otherwise, so it is approximated", refs[k].c.Name, refs[i].c.Name))
 						break
 					}
 				}
 			}
 		}
 	}
+}
+
+// within tells whether every bone of chain a is in chain b.
+func within(a, b map[string]bool) bool {
+	for name := range a {
+		if !b[name] {
+			return false
+		}
+	}
+	return true
 }
 
 // ikLimitHold spreads what the limits hold back over the other joints, as Blender's solver does: a step that takes a joint past a limit leaves its swing (its X and Z) or its twist (its Y) where the limit holds it, and the step of the joints and parts still free is solved again for the error that leaves, until no other limit is reached. It sets the holds the step is then applied with. This matches Blender exactly while a step reaches one limit; when it reaches several, which Blender holds first depends on more than kiln has found, and kiln holds them root first, a twist before a swing.

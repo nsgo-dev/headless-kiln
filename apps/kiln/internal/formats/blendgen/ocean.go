@@ -17,7 +17,7 @@ const (
 	oceanSpray    = 4
 )
 
-// Ocean is Blender's Ocean modifier, evaluated with kiln's FFT ocean (scenevertex.NewOcean) from the modifier's spectrum, wind, waves, depth, choppiness, seed and time. Generate replaces the mesh with Blender's grid: Repeat X by Repeat Y tiles of Spatial Size times Size, the first centred on the origin, each cut into the viewport resolution squared faces a side, with a UV map running from 0 to 1 over each tile; Displace keeps the mesh. Either moves each vertex by the ocean's height and, by the choppiness, horizontally, sampled where it lies on the ocean's periodic tile; Normals sets each corner's normal to the surface's.
+// Ocean is Blender's Ocean modifier, evaluated with kiln's FFT ocean (scenevertex.NewOcean) from the modifier's spectrum, wind, waves, depth, choppiness, seed and time. Generate replaces the mesh with Blender's grid: Repeat X by Repeat Y tiles of Spatial Size times Size, the first centred on the origin, each cut into the viewport resolution (the render resolution when evaluated for a render, blend.Modifier.ForRender) squared faces a side, with a UV map running from 0 to 1 over each tile; Displace keeps the mesh. Either moves each vertex by the ocean's height and, by the choppiness, horizontally, sampled where it lies on the ocean's periodic tile; Normals sets each corner's normal to the surface's.
 //
 // kiln seeds its wave spectrum differently from Blender, so the surface has the settings' statistics and Blender's grid but not Blender's crests. The Texel-Marsen-Arsloe spectrum and the foam and spray layers are not evaluated.
 func Ocean(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error) {
@@ -38,6 +38,9 @@ func Ocean(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, erro
 		return nil, fmt.Errorf("spectrum %d is not evaluated", v.Int("spectrum"))
 	}
 	res := int(v.Int("viewport_resolution"))
+	if md.ForRender() {
+		res = int(v.Int("resolution"))
+	}
 	if res < 1 {
 		return nil, fmt.Errorf("resolution %d is not evaluated", res)
 	}

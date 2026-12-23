@@ -97,7 +97,7 @@ func (e *Eval) Note(format string, args ...any) {
 	}
 }
 
-// Apply returns drawing d, shown by layer li of Grease Pencil object o as k says, after the layer's tint and radius offset and then the object's Grease Pencil modifiers on in the viewport, and notes on what it evaluates differently from Blender: a modifier it does not evaluate, or a setting it leaves out, is noted and the drawing goes on as it was. Time Offset modifiers, which choose the drawing rather than change it, are Frame's. d itself is not changed.
+// Apply returns drawing d, shown by layer li of Grease Pencil object o as k says, after the layer's tint and radius offset, the object's Grease Pencil modifiers on in the viewport and, for a legacy object, the modifiers its conversion adds (legacy), and notes on what it evaluates differently from Blender: a modifier it does not evaluate, or a setting it leaves out, is noted and the drawing goes on as it was. Time Offset modifiers, which choose the drawing rather than change it, are Frame's. d itself is not changed.
 func Apply(o *blend.Object, li int, d *blend.Drawing, k Key) (*blend.Drawing, []string) {
 	e := &Eval{Object: o, Layer: li, Drawing: clone(d), Key: k}
 	adjust(e.Drawing, &o.GreasePencil.Layers[li])
@@ -117,7 +117,35 @@ func Apply(o *blend.Object, li int, d *blend.Drawing, k Key) (*blend.Drawing, []
 			e.Drawing = before
 		}
 	}
+	if lg := o.GreasePencil.Legacy; lg != nil {
+		e.legacy(lg)
+	}
 	return e.Drawing, e.notes
+}
+
+// legacy applies the modifiers Blender adds to the end of a legacy Grease Pencil object's stack when it converts the object: a Tint modifier on the strokes and fills of e's layer, uniform, for the layer's tint, then a Thickness modifier scaling every radius by the data's thickness scale.
+func (e *Eval) legacy(lg *blend.GreasePencilLegacy) {
+	if e.Layer < len(lg.Tints) {
+		if t := lg.Tints[e.Layer]; t[3] > 0 {
+			all := make([]int, len(e.Drawing.Strokes))
+			for i := range all {
+				all[i] = i
+			}
+			recolorStrokes(e, all, colorBoth, true, func(c [4]float32) [4]float32 {
+				for k := range 3 {
+					c[k] += (t[k] - c[k]) * t[3]
+				}
+				return c
+			})
+		}
+	}
+	if lg.ThicknessScale != 1 && lg.ThicknessScale > 0 {
+		for i := range e.Drawing.Strokes {
+			for p := range e.Drawing.Strokes[i].Radius {
+				e.Drawing.Strokes[i].Radius[p] *= lg.ThicknessScale
+			}
+		}
+	}
 }
 
 // adjust bakes layer l's adjustments into drawing d, as Blender does before the modifiers: the radius offset is added to every point's radius, and every point's vertex colour and stroke's fill colour, alpha too, is mixed by the tint's factor toward the tint colour with the factor as its alpha.

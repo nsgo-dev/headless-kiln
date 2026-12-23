@@ -8,7 +8,7 @@ import (
 
 // Grease Pencil was read from the DNA the file carries (DNA_grease_pencil_types.h and DNA_material_types.h for the flag and enum values), the Blender manual and the behaviour of Blender 5.2 observed through bpy, without reference to Blender's source; the gpencil fixture in testdata holds it to that behaviour.
 
-// GreasePencil is a Grease Pencil object's data, as Blender 4.3 and later store it: layers that each show one drawing at a time, keyed on the timeline, and the drawings, each a set of strokes.
+// GreasePencil is a Grease Pencil object's data, as Blender 4.3 and later store it, or convert a legacy object's to: layers that each show one drawing at a time, keyed on the timeline, and the drawings, each a set of strokes.
 type GreasePencil struct {
 	Name string
 	// Layers are the layers in drawing order, bottom first, those in layer groups in their place in the tree.
@@ -21,7 +21,9 @@ type GreasePencil struct {
 	Anim *AnimData
 	// Depth3D says strokes are drawn in the order of their depth in 3D rather than in layer and stroke order (the Stroke Depth Order).
 	Depth3D bool
-	Value   Value
+	// Legacy holds, for the data of a legacy Grease Pencil object (Blender 4.2 and earlier, gpencil2.go), the settings Blender 4.3 and later turn into modifiers at the end of the object's stack when they convert it; nil for other data.
+	Legacy *GreasePencilLegacy
+	Value  Value
 }
 
 // GreasePencilLayer is one layer of a Grease Pencil object.
@@ -217,12 +219,16 @@ func init() {
 		}
 		r.gpEffects(o)
 		// Object type 26 is the Grease Pencil Blender 4.2 and earlier wrote, 30 the one 4.3 and later write.
-		if o.Value.Int("type") != 30 {
-			r.warn("object_type", o.Name, "the legacy Grease Pencil object is left out; open and save the file in Blender 4.3 or later to convert it%s", keepGLTF)
+		if o.Value.Int("type") == 30 {
+			o.GreasePencil = r.greasePencil(o.Name, data)
+			o.Materials = r.slots(o.Value, o.GreasePencil.Materials)
 			return
 		}
-		o.GreasePencil = r.greasePencil(o.Name, data)
+		o.GreasePencil = r.greasePencil2(o, data)
 		o.Materials = r.slots(o.Value, o.GreasePencil.Materials)
+		for _, m := range o.Materials {
+			gp2Material(m)
+		}
 	}
 }
 
@@ -329,41 +335,61 @@ func (r *reader) layerTree(gp *GreasePencil, object string, g Value, hidden bool
 			}
 			l.Frames = append(l.Frames, GreasePencilFrame{Frame: int(keys[i]), Drawing: d})
 		}
-		if p := v.Deref("parent"); p != nil && r.f.View(p).Valid() {
-			l.Parent = r.object(p)
-			l.ParentBone = v.CString("parsubstr")
-			l.ParentInverse = mat4From(v.Floats("parentinv"))
-			r.refs = append(r.refs, l.Parent)
-			if a := l.Parent.Armature; l.ParentBone != "" && (a == nil || a.bone(l.ParentBone) == nil) {
-				r.warn("grease_pencil", object, "layer %s's parent bone %s is not in %s; the layer follows the object", l.Name, l.ParentBone, l.Parent.Name)
-				l.ParentBone = ""
-			}
-		}
-		if bm := v.Int("blend_mode"); bm != gpBlendNone {
-			mode, ok := gpBlendModes[bm]
-			if !ok {
-				mode = fmt.Sprintf("blend mode %d", bm)
-			}
-			r.warn("grease_pencil", object, "layer %s blends in %s mode, which is drawn as Regular", l.Name, mode)
-		}
+		r.gpParent(object, &l, v.Deref("parent"), v.CString("parsubstr"), v.Floats("parentinv"))
+		var masks []gpMask
 		if flag&gpNodeHideMasks == 0 {
-			var masks []string
 			for _, m := range v.List("masks") {
-				mf := m.Int("flag")
-				if mf&gpMaskHide != 0 {
-					continue
-				}
-				name := m.CString("layer_name")
-				if mf&gpMaskInvert != 0 {
-					name += " (inverted)"
-				}
-				masks = append(masks, name)
-			}
-			if len(masks) > 0 {
-				r.warn("grease_pencil", object, "layer %s is masked by %s, which is left out; the layer is drawn whole", l.Name, strings.Join(masks, ", "))
+				masks = append(masks, gpMask{m.CString("layer_name"), m.Int("flag")})
 			}
 		}
+		r.gpLayerReports(object, l.Name, v.Int("blend_mode"), masks)
 		gp.Layers = append(gp.Layers, l)
+	}
+}
+
+// gpParent sets layer l's parent: the object of block p, nil for none, and of an armature the bone named bone, "" for the object itself, with the parent inverse inv. A bone the armature lacks is reported, and the layer follows the object.
+func (r *reader) gpParent(object string, l *GreasePencilLayer, p *Block, bone string, inv []float64) {
+	if p == nil || !r.f.View(p).Valid() {
+		return
+	}
+	l.Parent = r.object(p)
+	l.ParentBone = bone
+	l.ParentInverse = mat4From(inv)
+	r.refs = append(r.refs, l.Parent)
+	if a := l.Parent.Armature; l.ParentBone != "" && (a == nil || a.bone(l.ParentBone) == nil) {
+		r.warn("grease_pencil", object, "layer %s's parent bone %s is not in %s; the layer follows the object", l.Name, l.ParentBone, l.Parent.Name)
+		l.ParentBone = ""
+	}
+}
+
+// gpMask is one of a layer's masks: the masking layer's name and the mask's flags.
+type gpMask struct {
+	layer string
+	flag  int64
+}
+
+// gpLayerReports reports a layer that blends in a mode other than Regular, and the masks among masks, those of a layer whose masks are on, that are not hidden, which kiln leaves out.
+func (r *reader) gpLayerReports(object, layer string, blendMode int64, masks []gpMask) {
+	if blendMode != gpBlendNone {
+		mode, ok := gpBlendModes[blendMode]
+		if !ok {
+			mode = fmt.Sprintf("blend mode %d", blendMode)
+		}
+		r.warn("grease_pencil", object, "layer %s blends in %s mode, which is drawn as Regular", layer, mode)
+	}
+	var names []string
+	for _, m := range masks {
+		if m.flag&gpMaskHide != 0 {
+			continue
+		}
+		name := m.layer
+		if m.flag&gpMaskInvert != 0 {
+			name += " (inverted)"
+		}
+		names = append(names, name)
+	}
+	if len(names) > 0 {
+		r.warn("grease_pencil", object, "layer %s is masked by %s, which is left out; the layer is drawn whole", layer, strings.Join(names, ", "))
 	}
 }
 

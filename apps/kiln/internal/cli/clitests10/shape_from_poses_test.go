@@ -149,7 +149,7 @@ func TestShapeFromPosesMatchesSingleBakes(t *testing.T) {
 	batch := clitest3.SdefLoadParts(t, out)[0]
 	for _, p := range faceRigPoses {
 		single := filepath.Join(dir, p.marker+".glb")
-		clitest4.RunShape(t, "from-pose", "-clip", "face", "-time", strconv.FormatFloat(float64(p.time), 'g', -1, 32), "-name", "x", "-o", single, rig)
+		clitest4.RunShape(t, "from-pose", "-clip", "face", "-t", strconv.FormatFloat(float64(p.time), 'g', -1, 32), "-name", "x", "-o", single, rig)
 		want := clitest3.MorphByName(t, clitest3.SdefLoadParts(t, single)[0], "x")
 		name := wantNames[slices.Index(poses, p.marker)]
 		got := clitest3.MorphByName(t, batch, name)
