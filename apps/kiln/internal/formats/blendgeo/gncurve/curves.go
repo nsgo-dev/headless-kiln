@@ -156,6 +156,10 @@ func evaluate(c *gn.Curves) *evaluated {
 			e.catmullRom(v, k)
 		} else {
 			s := v.spline(k)
+			// A NURBS curve of fewer points than its order evaluates to its control points.
+			if s.Type == blendcurve.NURBS && (s.U.Order < 2 || len(s.Points) < s.U.Order) {
+				s.Type = blendcurve.Poly
+			}
 			samples := s.Evaluate()
 			w := s.Weights()
 			for i, sm := range samples {
@@ -204,13 +208,16 @@ func (e *evaluated) catmullRom(v *view, k int) {
 	}
 }
 
-// interpolate returns the values a of the component's points points at the evaluated points: numbers, vectors and colours mixed by the terms' weights, integers rounded to the nearest and booleans true where the weights of the true ones reach one half; rotations and matrices take the value of the point that weighs most.
+// interpolate returns the values a of the component's points points at the evaluated points (mixTerms).
 func (e *evaluated) interpolate(a *gn.Array, points int) *gn.Array {
-	a = a.Expand(points)
-	n := len(e.terms)
-	out := gn.NewArray(a.Type, n)
+	return mixTerms(a.Expand(points), e.terms)
+}
+
+// mixTerms returns values a mixed by each of terms: numbers, vectors and colours by the terms' weights, integers rounded to the nearest and booleans true where the weights of the true ones reach one half; rotations, matrices and strings take the value of the point that weighs most.
+func mixTerms(a *gn.Array, terms [][]blendcurve.Term) *gn.Array {
+	out := gn.NewArray(a.Type, len(terms))
 	comps := a.Type.Comps()
-	for i, terms := range e.terms {
+	for i, terms := range terms {
 		switch {
 		case a.Type == gn.TBool:
 			w := 0.0
