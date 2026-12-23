@@ -168,7 +168,7 @@ func tintNSGoMaterial(name, shader, base, mask string, pal tintPreset) ([]byte, 
 		Filter: "linearMipmap",
 		Repeat: &repeat,
 		Params: resource.ShaderParams{
-			Textures: map[string]string{p[0]: base, p[1]: mask},
+			Textures: map[string]resource.ShaderTexture{p[0]: {Path: base}, p[1]: {Path: mask}},
 			Colors:   colors,
 			Vec3:     map[string][3]float32{TintNSGoLightDir: tintNSGoDefaultLight},
 			Scalars:  map[string]float32{TintNSGoAmbient: tintNSGoDefaultAmbient},

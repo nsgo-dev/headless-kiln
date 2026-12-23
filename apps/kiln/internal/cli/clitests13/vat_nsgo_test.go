@@ -170,7 +170,7 @@ func TestVATNSGoPlayback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.Shader != "column-vat/nsgo/"+clitexpack.VATNSGoShaderFile || m.Params.Textures["vat_pos"] != "column-vat/pos.png" || m.Params.Textures["vat_norm"] != "column-vat/norm.png" {
+	if m.Shader != "column-vat/nsgo/"+clitexpack.VATNSGoShaderFile || m.Params.Textures["vat_pos"].Path != "column-vat/pos.png" || m.Params.Textures["vat_norm"].Path != "column-vat/norm.png" {
 		t.Fatalf("shader %q textures %v", m.Shader, m.Params.Textures)
 	}
 	for k, v := range map[string]float32{clitexpack.VATNSGoTime: 0.5, "vat_fps": 10, "vat_frame_count": 10, "vat_start_row": 0, "vat_rows_per_frame": 1, "vat_tex_width": 76, "vat_loop": 1, "vat_delta": 0} {

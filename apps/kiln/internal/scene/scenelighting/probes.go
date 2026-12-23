@@ -206,7 +206,7 @@ func collectReferencedAssets(doc *sceneformat.SceneDoc, fsys fs.FS) []string {
 				add(rm.EmissiveMap.Texture)
 			}
 			for _, tp := range rm.Params.Textures {
-				add(tp)
+				add(tp.Path)
 			}
 		}
 	}

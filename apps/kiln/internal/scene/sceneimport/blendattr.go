@@ -80,9 +80,9 @@ func (bi *blendImport) customAttributes(o *blend.Object, m *blend.Mesh) []blendC
 			bi.bd.drop("attribute", o.Name, fmt.Sprintf("the edge attribute %s is left out: glTF has no edge attributes, and Blender's glTF exporter leaves it out too", a.Name))
 		case a.Type == "string" || a.Type == "int16_2d" || a.Type == "int32_2d":
 			bi.bd.drop("attribute", o.Name, fmt.Sprintf("the %s attribute %s is left out: Blender's glTF exporter has no glTF type for it and leaves it out too", a.Type, a.Name))
-		case a.Components < 1 || a.Components > 4:
-			// NSGo Game writes and reads vertex attributes of one to four components only (render3d.VertexAttribute, scenemodel.vecAccessorType), so a float4x4 attribute has no MAT4 accessor to go to.
-			bi.bd.drop("attribute", o.Name, fmt.Sprintf("the %s attribute %s is left out: kiln writes vertex attributes of one to four components; export glTF from Blender with its Attributes option to keep it as a MAT4 attribute", a.Type, a.Name))
+		case (a.Components < 1 || a.Components > 4) && a.Components != 16:
+			// NSGo Game writes vertex attributes of one to four components, or 16 as a MAT4 (mesh3d.VertexAttribute).
+			bi.bd.drop("attribute", o.Name, fmt.Sprintf("the %s attribute %s is left out: kiln writes vertex attributes of one to four components or a 4x4 matrix", a.Type, a.Name))
 		case a.Type == "byte_color":
 			add(a, strings.ToUpper(a.Name), render3d.VertexAttributeUnorm16, a.Values)
 		default:

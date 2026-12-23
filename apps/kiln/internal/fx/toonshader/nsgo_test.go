@@ -67,8 +67,8 @@ func TestNSGoMaterialsCompile(t *testing.T) {
 		}
 		wantTex := map[string]string{"kiln_base_texture": nsgoPackDir + "/nsgo/" + NSGoWhite, "kiln_toon_ramp": nsgoPackDir + "/toon_ramp.png", "kiln_rim_lut": nsgoPackDir + "/rim_lut.png", NSGoMatCapParam: nsgoPackDir + "/matcap.png", NSGoTAMParam: nsgoPackDir + "/tam.png"}
 		for k, v := range wantTex {
-			if m.Params.Textures[k] != v {
-				t.Errorf("%s: texture %s %q, want %q", name, k, m.Params.Textures[k], v)
+			if m.Params.Textures[k].Path != v {
+				t.Errorf("%s: texture %s %q, want %q", name, k, m.Params.Textures[k].Path, v)
 			}
 		}
 		descs := nsgoParamDescs(m)
@@ -113,8 +113,8 @@ func TestNSGoMaterialsCompile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.Shader != "nsgo/"+NSGoShader || m.Params.Textures[NSGoTAMParam] != "tam.png" {
-		t.Errorf("shader %q tam %q", m.Shader, m.Params.Textures[NSGoTAMParam])
+	if m.Shader != "nsgo/"+NSGoShader || m.Params.Textures[NSGoTAMParam].Path != "tam.png" {
+		t.Errorf("shader %q tam %q", m.Shader, m.Params.Textures[NSGoTAMParam].Path)
 	}
 	if _, err := NSGoMaterial(testParams(), 3, "s.wgsl", ".", "w.png"); err == nil {
 		t.Error("style 3 accepted")

@@ -45,13 +45,13 @@ func TestNSGoCurveMapsKeys(t *testing.T) {
 	}
 }
 
-// TestNSGoCurveBakesMissingEases bakes a quart segment, which NSGo Game has no easing for, into Bezier keys along kiln's slopes and keeps the shared easings beside it.
+// TestNSGoCurveBakesMissingEases bakes an elastic-in-out segment, whose NSGo Game easing has another formula, into Bezier keys along kiln's slopes, within a thousandth of its wobbles at 30 fps, and keeps the shared easings, such as quart, beside it.
 func TestNSGoCurveBakesMissingEases(t *testing.T) {
-	curve, rep := nsgoCurveRun(t, "fade = 0:0@quart-in-out; 1:1@quad-in; 2:0", NSGoCurveOptions{})
-	if rep.Exact || len(rep.Baked) != 1 || !strings.Contains(rep.Baked[0], "quart-in-out") || len(curve.Keys) != 31+1 || rep.MaxError > 1e-4 {
+	curve, rep := nsgoCurveRun(t, "fade = 0:0@elastic-in-out; 1:1@quart-in; 2:0", NSGoCurveOptions{})
+	if rep.Exact || len(rep.Baked) != 1 || !strings.Contains(rep.Baked[0], "elastic-in-out") || len(curve.Keys) != 31+1 || rep.MaxError > 1e-3 {
 		t.Errorf("report %+v, %d keys", rep, len(curve.Keys))
 	}
-	if k := curve.Keys[30]; k.Time != 1 || k.Interp != resource.InterpQuadIn || k.In == nil || k.Out != nil {
+	if k := curve.Keys[30]; k.Time != 1 || k.Interp != resource.InterpQuartIn || k.Out != nil {
 		t.Errorf("key at 1s %+v", k)
 	}
 }
@@ -160,11 +160,11 @@ func TestParseCurveKey(t *testing.T) {
 	}
 }
 
-// TestNSGoEases pins which of kiln's easings NSGo Game evaluates the same: all but quart, quint, circ and elastic-in-out, which are baked.
+// TestNSGoEases pins which of kiln's easings NSGo Game evaluates the same: all but elastic-in-out, which is baked.
 func TestNSGoEases(t *testing.T) {
 	for _, c := range []string{"sine", "quad", "cubic", "quart", "quint", "expo", "circ", "back", "bounce", "elastic"} {
 		for _, d := range []string{"in", "out", "in-out"} {
-			want := c != "quart" && c != "quint" && c != "circ" && c+"-"+d != "elastic-in-out"
+			want := c+"-"+d != "elastic-in-out"
 			if _, ok := nsgoEase(c, d); ok != want {
 				t.Errorf("%s-%s maps %v, want %v", c, d, ok, want)
 			}

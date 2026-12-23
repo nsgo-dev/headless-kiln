@@ -117,7 +117,8 @@ func defineRetargetmap(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 			}
 			doc.BoneMapFile, doc.BoneMapMissing = boneMap, missing
 			if !asJSON {
-				fmt.Fprintf(a.Stdout, "wrote %s (%d/%d NSGo Game humanoid roles)\n", boneMap, len(anim3d.HumanoidBones)-len(missing), len(anim3d.HumanoidBones))
+				core := len(anim3d.HumanoidBones) - len(anim3d.HumanoidOptionalBones)
+				fmt.Fprintf(a.Stdout, "wrote %s (%d/%d NSGo Game core humanoid roles)\n", boneMap, core-len(missing), core)
 			}
 			return nil
 		}

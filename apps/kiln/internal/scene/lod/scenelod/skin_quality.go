@@ -105,7 +105,7 @@ func coincident(a, b scenecore5.SkinJoint) bool {
 	return math.Abs(p[0]-q[0])+math.Abs(p[1]-q[1])+math.Abs(p[2]-q[2]) < 1e-4
 }
 
-// sideBySide reports whether joints a and b are the same link of two neighbouring chains of a ring hanging from one joint, as kiln rig's skirt and hair chains are: the chains' roots, the children of their nearest common ancestor the two descend from, have names that differ only in their digits, as Skirt0_0 and Skirt1_0 do; a and b are as many bones below it give or take one; and, by angle about the vertical through the ancestor, the two chains are at most sideBySideSpan apart with no other like-named chain under it between them. Cloth between two such chains is meant to blend them, even across a sector the ring leaves out, whereas two hands or two feet hang from differently named limbs, and chains across the ring from each other share nothing.
+// sideBySide reports whether joints a and b are the same link of two neighbouring chains of a ring hanging from one joint, as kiln rig's skirt and hair chains are: the chains' roots, the children of their nearest common ancestor the two descend from, have names that differ only in their digits, as Skirt0_0 and Skirt1_0 do; a and b are as many bones below it give or take one; and, by angle about the vertical through the ancestor, the two chains are at most sideBySideSpan apart with no other like-named chain hanging under it between them, a lock standing up out of the hair not being one of the ring's. Cloth between two such chains is meant to blend them, even across a sector the ring leaves out, whereas two hands or two feet hang from differently named limbs, and chains across the ring from each other share nothing.
 func SideBySide(joints []scenecore5.SkinJoint, a, b int) bool {
 	// below maps each ancestor of a to its depth above a and the child of it a descends from.
 	type step struct{ depth, child int }
@@ -128,6 +128,8 @@ func SideBySide(joints []scenecore5.SkinJoint, a, b int) bool {
 			// The angle of each like-named chain under j is that of the sum of its joints' offsets from j across the ground, which weighs most the links hanging farthest out, whose angle is the surest.
 			o := joints[j].RestPos
 			sum := map[int][2]float64{}
+			// hangs marks the chains with a joint below their root; a lock standing up out of the hair, as kiln rig's Hair9 does, has none and is not one of the ring's chains.
+			hangs := map[int]bool{}
 			for k := range joints {
 				top, hops := k, 0
 				for top >= 0 && top < len(joints) && joints[top].Parent != j && hops <= len(joints) {
@@ -139,6 +141,9 @@ func SideBySide(joints []scenecore5.SkinJoint, a, b int) bool {
 				p := joints[k].RestPos
 				d := sum[top]
 				sum[top] = [2]float64{d[0] + p[0] - o[0], d[1] + p[2] - o[2]}
+				if k != top && p[1] < joints[top].RestPos[1] {
+					hangs[top] = true
+				}
 			}
 			angle := func(c int) (float64, bool) {
 				d := sum[c]
@@ -154,7 +159,7 @@ func SideBySide(joints []scenecore5.SkinJoint, a, b int) bool {
 				return false
 			}
 			for c := range sum {
-				if c == sa.child || c == prev {
+				if c == sa.child || c == prev || !hangs[c] {
 					continue
 				}
 				if rc, ok := angle(c); ok {

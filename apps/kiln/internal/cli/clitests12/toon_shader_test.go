@@ -271,7 +271,7 @@ func TestShaderPackNSGo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.Shader != "toon/nsgo/"+toonshader.NSGoShader || m.Params.Textures["kiln_toon_ramp"] != "toon/toon_ramp.png" || m.Params.Textures["kiln_tam"] != "toon/tam.png" || m.Params.Scalars["kiln_bands"] != 3 {
+	if m.Shader != "toon/nsgo/"+toonshader.NSGoShader || m.Params.Textures["kiln_toon_ramp"].Path != "toon/toon_ramp.png" || m.Params.Textures["kiln_tam"].Path != "toon/tam.png" || m.Params.Scalars["kiln_bands"] != 3 {
 		t.Fatalf("material = %+v", m)
 	}
 

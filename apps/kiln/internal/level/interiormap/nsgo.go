@@ -52,7 +52,7 @@ func NSGoMaterial(ar AtlasReport, shader, atlas string) ([]byte, error) {
 				WGSLDepth: float32(ar.Depth),
 				WGSLCell:  float32(ar.Cell),
 			},
-			Textures: map[string]string{WGSLRooms: atlas},
+			Textures: map[string]resource.ShaderTexture{WGSLRooms: {Path: atlas}},
 		},
 	}
 	data, err := resource.Encode(m)

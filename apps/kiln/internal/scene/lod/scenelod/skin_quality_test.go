@@ -9,7 +9,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore5"
 )
 
-// TestSideBySide holds which far-apart joints skin-weight-bleed lets share a vertex: neighbouring links of a ring of like-named chains under Hips, as kiln rig -chains skirt adds, including the two either side of a chain the ring leaves out, and of a ring of three hair chains under Head; but not the feet, which hang as far below Hips as the chains' tips and nearer each other than Hips, however many chains hang beside them, nor chains with another between them or more than 90 degrees apart.
+// TestSideBySide holds which far-apart joints skin-weight-bleed lets share a vertex: neighbouring links of a ring of like-named chains under Hips, as kiln rig -chains skirt adds, including the two either side of a chain the ring leaves out, and of a ring of three hair chains under Head, a lock standing up between two of them; but not the feet, which hang as far below Hips as the chains' tips and nearer each other than Hips, however many chains hang beside them, nor chains with another between them or more than 90 degrees apart.
 func TestSideBySide(t *testing.T) {
 	joints := []scenecore5.SkinJoint{{Name: "Hips", Parent: -1, RestPos: scenecore2.Vec{0, 0.95, 0}}}
 	add := func(name string, parent int, pos scenecore2.Vec) int {
@@ -46,6 +46,12 @@ func TestSideBySide(t *testing.T) {
 	tail := ring("Tail", 1, scenecore2.Vec{0, 1.1, 0}, []int{0, 2, 3, 7}, math.Pi/4)
 	// Hair at the back only: the left back, back and right back sectors.
 	hair := ring("Hair", head, scenecore2.Vec{0, 1.43, 0}, []int{3, 4, 5}, math.Pi/4)
+	// A lock standing up out of the hair between the left back and back chains, as kiln rig's Hair9 does.
+	lock := head
+	for q := range 3 {
+		a := 3.5 * math.Pi / 4
+		lock = add(fmt.Sprintf("Hair9_%d", q), lock, scenecore2.Vec{0.12 * math.Sin(a), 1.5 + 0.05*float64(q), 0.12 * math.Cos(a)})
+	}
 	if got := JointHops(joints, foot["Left"], foot["Right"]); got != 6 {
 		t.Fatalf("feet are %d bones apart, want 6", got)
 	}
@@ -65,6 +71,7 @@ func TestSideBySide(t *testing.T) {
 		{"tail chains across the front", tail[[2]int{7, 2}], tail[[2]int{0, 2}], true},
 		{"tail chains across a wide gap", tail[[2]int{3, 2}], tail[[2]int{7, 2}], false},
 		{"neighbouring hair chains", hair[[2]int{3, 2}], hair[[2]int{4, 2}], true},
+		{"hair chains either side of a standing lock", hair[[2]int{3, 0}], hair[[2]int{4, 1}], true},
 		{"hair chains either side of the back", hair[[2]int{3, 2}], hair[[2]int{5, 2}], false},
 	} {
 		if got := SideBySide(joints, tc.a, tc.b); got != tc.want {

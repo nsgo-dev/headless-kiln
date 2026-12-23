@@ -150,7 +150,8 @@ func (s *Scene) load(o scenecore2.LoadOptions) ([]diag.Diagnostic, error) {
 	modelCamera := o.Camera != "" && !scenemarina.SelectDocCamera(built, o.Camera)
 
 	world := scene3d.NewScene()
-	buildOpts := scenemodel.BuildOptions{ScenePath: filepath.Base(s.Path)}
+	// kiln works on the scene as authored, every object built whatever its data layers, as NSGo Game's editor shows it.
+	buildOpts := scenemodel.BuildOptions{ScenePath: filepath.Base(s.Path), IgnoreDataLayers: true}
 	if o.ProjectPath != "" {
 		buildOpts.ScenePath = o.ProjectPath
 	}
