@@ -196,6 +196,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `destruct` | `fracture` |
 | `clothsim` | `clothbake` |
 | `check` | `preflight` and `glbbudget` |
+| `vfx` | `vfxtrail` |
 
 ## Scene files
 

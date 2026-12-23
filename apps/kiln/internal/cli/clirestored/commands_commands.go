@@ -253,7 +253,6 @@ var (
 	TurretCommand       = cliassemble2.FromKit(cmdt.TurretCommand)
 	VetclinicCommand    = cliassemble2.FromKit(cmdv.VetclinicCommand)
 	VfxCommand          = cliassemble2.FromKit(cmdv.VfxCommand)
-	VfxtrailCommand     = cliassemble2.FromKit(cmdv.VfxtrailCommand)
 	VikingCommand       = cliassemble2.FromKit(cmdv.VikingCommand)
 	VineyardCommand     = cliassemble2.FromKit(cmdv.VineyardCommand)
 	VolcanoCommand      = cliassemble2.FromKit(cmdv.VolcanoCommand)

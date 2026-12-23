@@ -18,7 +18,7 @@ import (
 // vfxCommand generates shader-ready real-time game VFX primitive meshes (slash, shockwave, beam, vortex, aura) as GLB.
 var VfxCommand = &clikit.Command{
 	Name:    "vfx",
-	Summary: "Generate real-time game VFX primitive meshes (slash, shockwave, beam, vortex, aura)",
+	Summary: "Generate real-time game VFX primitive meshes (slash, shockwave, beam, vortex, aura) and weapon-slash, projectile ribbon and shockwave trail meshes",
 	Define:  defineVFX,
 }
 
@@ -54,36 +54,38 @@ func defineVFX(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		emissive     float64
 		out          string
 		asJSON       bool
+		trail        vfxTrailFlags
 	)
 
-	fs.StringVar(&vfxType, "type", "", "VFX primitive `type`: slash, shockwave, beam, vortex or aura (required)")
+	fs.StringVar(&vfxType, "type", "", "VFX `type`: the primitives slash, shockwave, beam, vortex or aura, or the trails "+strings.Join(scenevfx.VFXTrailTypes(), ", ")+" (required)")
 	fs.StringVar(&name, "name", "", "node and material `name` (defaults to vfx_<type>)")
 	fs.Float64Var(&radius, "radius", 0, "primary radius in `metres` (slash/shockwave/aura default 1.0, beam default 0.15)")
 	fs.Float64Var(&width, "width", 0, "blade or ring radial width in `metres` (slash default 0.35, shockwave default 0.3)")
-	fs.Float64Var(&height, "height", 0, "dome lift for shockwave (default 0) or funnel height for vortex (default 2.5) in `metres`")
+	fs.Float64Var(&height, "height", 0, "dome lift for shockwave (default 0), funnel height for vortex (default 2.5), or a trail's rise, thrust length, blade spread or skirt height in `metres`")
 	fs.Float64Var(&length, "length", 0, "beam length in `metres` along +Z (default 3.0)")
-	fs.Float64Var(&arcDeg, "arc-deg", scenevfx.DefaultVFXArcDeg, "slash sweep angle in `degrees` in (0, 360]")
+	fs.Float64Var(&arcDeg, "arc-deg", scenevfx.DefaultVFXArcDeg, "slash and trail sweep angle in `degrees` in (0, 360] (slash-arc default 150, claw-swipe 135, shockwave-ring 360)")
 	fs.Float64Var(&taper, "taper", scenevfx.DefaultVFXTaper, "slash tip taper `factor` in [0, 1] (1 tapers both ends to sharp points)")
-	fs.IntVar(&segments, "segments", 0, "primary subdivisions `N` (slash/vortex/aura default 32, shockwave 48, beam 24)")
+	fs.IntVar(&segments, "segments", 0, "primary subdivisions `N` (slash/vortex/aura default 32, shockwave 48, beam 24; slash-arc/projectile-ribbon/claw-swipe 32, spin-vortex 64, thrust-cone 24, shockwave-ring 48)")
 	fs.IntVar(&rings, "rings", 0, "secondary rings `N` (vortex default 24, aura 16, tubular beam radial sides 12)")
 	fs.Float64Var(&jagged, "jagged", 0, "lightning displacement `amplitude` in metres along the beam spine")
 	fs.Int64Var(&seed, "seed", scenevfx.DefaultVFXSeed, "deterministic PRNG `seed` for jagged beam lightning displacement")
 	fs.BoolVar(&crossed, "crossed", false, "build beam as a classic 2-card crossed X-beam instead of a tube")
 	fs.Float64Var(&radiusBottom, "radius-bottom", 0, "vortex bottom radius in `metres` (default 0.25)")
 	fs.Float64Var(&radiusTop, "radius-top", 0, "vortex top radius in `metres` (default 1.0)")
-	fs.Float64Var(&twistDeg, "twist-deg", scenevfx.DefaultVFXTwistDeg, "vortex spiral twist angle in `degrees` from bottom to top")
+	fs.Float64Var(&twistDeg, "twist-deg", scenevfx.DefaultVFXTwistDeg, "vortex spiral twist angle in `degrees` from bottom to top, or the trails' helical ribbon twist along the sweep (default 0)")
 	fs.BoolVar(&hemi, "hemi", false, "build aura as a ground hemisphere dome (y >= 0) instead of a full sphere shell")
 	fs.StringVar(&color, "color", scenevfx.DefaultVFXColor, "sRGB material base and emissive color `#rrggbb` or #rrggbbaa")
 	fs.Float64Var(&emissive, "emissive", scenevfx.DefaultVFXEmissive, "emissive intensity `multiplier` (>= 0)")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	trail.define(fs)
 
 	return func(args []string) error {
 		if len(args) != 0 {
 			return clikit.Usagef("vfx takes no positional arguments, got %d", len(args))
 		}
 		if strings.TrimSpace(vfxType) == "" {
-			return clikit.Usagef("vfx needs -type slash|shockwave|beam|vortex|aura")
+			return clikit.Usagef("vfx needs -type slash|shockwave|beam|vortex|aura|%s", strings.Join(scenevfx.VFXTrailTypes(), "|"))
 		}
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("vfx needs -o <out.glb>")
@@ -94,6 +96,14 @@ func defineVFX(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if vfxIsTrailType(vfxType) {
+			return vfxRunTrail(a, set, vfxType, arcDeg, twistDeg, height, segments, emissive, seed, out, asJSON, trail)
+		}
+		for _, name := range vfxTrailOnly {
+			if set[name] {
+				return clikit.Usagef("-%s applies to the trail types only", name)
+			}
+		}
 
 		spec := scenevfx.VFXMeshSpec{
 			Type:    vfxType,

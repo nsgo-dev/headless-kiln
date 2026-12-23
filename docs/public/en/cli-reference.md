@@ -2861,7 +2861,7 @@ kiln decalgen [flags]
 
 ## kiln vfx
 
-Generate real-time game VFX primitive meshes (slash, shockwave, beam, vortex, aura).
+Generate real-time game VFX primitive meshes (slash, shockwave, beam, vortex, aura) and weapon-slash, projectile ribbon and shockwave trail meshes.
 
 ```sh
 kiln vfx [flags]
@@ -2869,27 +2869,36 @@ kiln vfx [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-arc-deg degrees` | `160` | slash sweep angle in degrees in (0, 360\] |
+| `-arc-deg degrees` | `160` | slash and trail sweep angle in degrees in (0, 360\] (slash-arc default 150, claw-swipe 135, shockwave-ring 360) |
+| `-blades int` |  | blade count for claw-swipe (default 3) or speed-line fins for thrust-cone (default 4) |
 | `-color #rrggbb` | `#44ddff` | sRGB material base and emissive color #rrggbb or #rrggbbaa |
 | `-crossed` |  | build beam as a classic 2-card crossed X-beam instead of a tube |
 | `-emissive multiplier` | `2` | emissive intensity multiplier (>= 0) |
-| `-height metres` |  | dome lift for shockwave (default 0) or funnel height for vortex (default 2.5) in metres |
+| `-head-color #rrggbb` | `#66eeff` | trail types: sRGB leading-edge color #rrggbb (alpha 1) of the head-to-tail gradient |
+| `-height metres` |  | dome lift for shockwave (default 0), funnel height for vortex (default 2.5), or a trail's rise, thrust length, blade spread or skirt height in metres |
 | `-hemi` |  | build aura as a ground hemisphere dome (y >= 0) instead of a full sphere shell |
+| `-inner-radius metres` |  | trail types: inner ribbon or cone radius in metres |
 | `-jagged amplitude` |  | lightning displacement amplitude in metres along the beam spine |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length metres` |  | beam length in metres along +Z (default 3.0) |
 | `-name name` |  | node and material name (defaults to vfx\_\<type>) |
 | `-o .glb` |  | output .glb file (required) |
+| `-outer-radius metres` |  | trail types: outer ribbon or cone radius in metres |
+| `-points x,y,z;...` |  | semicolon-separated x,y,z;... spline waypoints for projectile-ribbon (defaults to a parabolic arc) |
 | `-radius metres` |  | primary radius in metres (slash/shockwave/aura default 1.0, beam default 0.15) |
 | `-radius-bottom metres` |  | vortex bottom radius in metres (default 0.25) |
 | `-radius-top metres` |  | vortex top radius in metres (default 1.0) |
 | `-rings N` |  | secondary rings N (vortex default 24, aura 16, tubular beam radial sides 12) |
 | `-seed seed` | `1` | deterministic PRNG seed for jagged beam lightning displacement |
-| `-segments N` |  | primary subdivisions N (slash/vortex/aura default 32, shockwave 48, beam 24) |
+| `-segments N` |  | primary subdivisions N (slash/vortex/aura default 32, shockwave 48, beam 24; slash-arc/projectile-ribbon/claw-swipe 32, spin-vortex 64, thrust-cone 24, shockwave-ring 48) |
+| `-tail-color #rrggbb` | `#1144ff` | trail types: sRGB trailing-tail color #rrggbb (alpha 0) of the head-to-tail gradient |
 | `-taper factor` | `1` | slash tip taper factor in \[0, 1\] (1 tapers both ends to sharp points) |
-| `-twist-deg degrees` | `360` | vortex spiral twist angle in degrees from bottom to top |
-| `-type type` |  | VFX primitive type: slash, shockwave, beam, vortex or aura (required) |
+| `-tilt degrees` |  | trail types: pitch tilt angle around X in degrees |
+| `-turns float` |  | spin-vortex helical turns (default 1.5) |
+| `-twist-deg degrees` | `360` | vortex spiral twist angle in degrees from bottom to top, or the trails' helical ribbon twist along the sweep (default 0) |
+| `-type type` |  | VFX type: the primitives slash, shockwave, beam, vortex or aura, or the trails slash-arc, spin-vortex, thrust-cone, projectile-ribbon, claw-swipe, shockwave-ring (required) |
 | `-width metres` |  | blade or ring radial width in metres (slash default 0.35, shockwave default 0.3) |
+| `-with-texture` |  | trail types: embed procedural streak/alpha-gradient PNG textures in the GLB |
 
 ## kiln vectorfield
 
@@ -4926,35 +4935,6 @@ kiln terraintile [flags]
 | `-tile-res N` | `32` | grid cells per tile per axis at LOD0 N (2-256) |
 | `-tiles N` | `2x2` | tile grid dimensions N or NxM (1-32 per axis) |
 | `-warp amount` |  | domain warp amount (0-4) replacing the preset's (mountains 0.32, hills 0.2, others 0) |
-
-## kiln vfxtrail
-
-Generate game weapon-slash, projectile ribbon trail, and shockwave VFX meshes.
-
-```sh
-kiln vfxtrail [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-angle degrees` |  | arc sweep angle in degrees in (0, 360\] (slash-arc default 150, claw-swipe 135, shockwave-ring 360) |
-| `-blades int` |  | blade count for claw-swipe (default 3) or speed-line fins for thrust-cone (default 4) |
-| `-emissive multiplier` | `2.5` | emissive intensity multiplier (>= 0) |
-| `-head-color #rrggbb` | `#66eeff` | sRGB leading-edge color #rrggbb (alpha 1) |
-| `-height metres` |  | rise, thrust length, blade spread, or skirt height in metres |
-| `-inner-radius metres` |  | inner ribbon or cone radius in metres |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o .glb` |  | output .glb file (required) |
-| `-outer-radius metres` |  | outer ribbon or cone radius in metres |
-| `-points x,y,z;...` |  | semicolon-separated x,y,z;... spline waypoints for projectile-ribbon (defaults to a parabolic arc) |
-| `-seed seed` | `1` | deterministic PRNG seed |
-| `-segments N` |  | sweep subdivisions N (slash-arc/projectile-ribbon/claw-swipe default 32, spin-vortex 64, thrust-cone 24, shockwave-ring 48) |
-| `-tail-color #rrggbb` | `#1144ff` | sRGB trailing-tail color #rrggbb (alpha 0) |
-| `-tilt degrees` |  | pitch tilt angle around X in degrees |
-| `-turns float` |  | helical turns for spin-vortex (default 1.5) |
-| `-twist degrees` |  | helical ribbon twist angle along the sweep in degrees |
-| `-type type` |  | trail VFX type: slash-arc, spin-vortex, thrust-cone, projectile-ribbon, claw-swipe or shockwave-ring (required) |
-| `-with-texture` |  | embed procedural streak/alpha-gradient PNG textures in the GLB |
 
 ## kiln track
 

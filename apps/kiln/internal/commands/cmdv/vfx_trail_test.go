@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-func TestVFXTrailCLIAllTypesJSONAndDeterminism(t *testing.T) {
+func TestVFXTrailTypesCLIJSONAndDeterminism(t *testing.T) {
 	dir := t.TempDir()
 
 	cases := []struct {
@@ -20,7 +20,7 @@ func TestVFXTrailCLIAllTypesJSONAndDeterminism(t *testing.T) {
 	}{
 		{
 			name:       "slash_arc_textured",
-			args:       []string{"-type", "slash-arc", "-angle", "150", "-inner-radius", "0.6", "-outer-radius", "1.6", "-tilt", "15", "-twist", "20", "-segments", "32", "-head-color", "#88ffff", "-tail-color", "#1133ff", "-emissive", "3.0", "-with-texture", "-seed", "3"},
+			args:       []string{"-type", "slash-arc", "-arc-deg", "150", "-inner-radius", "0.6", "-outer-radius", "1.6", "-tilt", "15", "-twist-deg", "20", "-segments", "32", "-head-color", "#88ffff", "-tail-color", "#1133ff", "-emissive", "3.0", "-with-texture", "-seed", "3"},
 			wantType:   "slash-arc",
 			wantBlades: 1,
 			wantTex:    true,
@@ -33,19 +33,19 @@ func TestVFXTrailCLIAllTypesJSONAndDeterminism(t *testing.T) {
 		},
 		{
 			name:       "thrust_cone",
-			args:       []string{"-type", "thrust-cone", "-height", "2.2", "-blades", "4", "-twist", "45", "-segments", "24"},
+			args:       []string{"-type", "thrust-cone", "-height", "2.2", "-blades", "4", "-twist-deg", "45", "-segments", "24"},
 			wantType:   "thrust-cone",
 			wantBlades: 5, // cone + 4 velocity-fin speed-lines
 		},
 		{
 			name:       "projectile_ribbon",
-			args:       []string{"-type", "projectile-ribbon", "-points", "0,0.2,0;0,1.2,1.5;0,0.3,3.0", "-segments", "28", "-twist", "30"},
+			args:       []string{"-type", "projectile-ribbon", "-points", "0,0.2,0;0,1.2,1.5;0,0.3,3.0", "-segments", "28", "-twist-deg", "30"},
 			wantType:   "projectile-ribbon",
 			wantBlades: 2, // crossed X-section planes
 		},
 		{
 			name:       "claw_swipe",
-			args:       []string{"-type", "claw-swipe", "-blades", "3", "-angle", "140", "-height", "0.5", "-segments", "28"},
+			args:       []string{"-type", "claw-swipe", "-blades", "3", "-arc-deg", "140", "-height", "0.5", "-segments", "28"},
 			wantType:   "claw-swipe",
 			wantBlades: 3,
 		},
@@ -62,15 +62,15 @@ func TestVFXTrailCLIAllTypesJSONAndDeterminism(t *testing.T) {
 			outA := filepath.Join(dir, tc.name+"_a.glb")
 			outB := filepath.Join(dir, tc.name+"_b.glb")
 
-			runOnce := func(outPath string) vfxtrailResult {
+			runOnce := func(outPath string) vfxTrailResult {
 				var out, errBuf bytes.Buffer
-				fullArgs := append([]string{"vfxtrail"}, tc.args...)
+				fullArgs := append([]string{"vfx"}, tc.args...)
 				fullArgs = append(fullArgs, "-o", outPath, "-json")
 				code := Run(fullArgs, bytes.NewReader(nil), &out, &errBuf)
 				if code != ExitOK {
-					t.Fatalf("vfxtrail %s exited %d: stderr=%s stdout=%s", tc.name, code, errBuf.String(), out.String())
+					t.Fatalf("vfx %s exited %d: stderr=%s stdout=%s", tc.name, code, errBuf.String(), out.String())
 				}
-				var doc vfxtrailResult
+				var doc vfxTrailResult
 				if err := json.Unmarshal(out.Bytes(), &doc); err != nil {
 					t.Fatalf("decode json: %v\n%s", err, out.String())
 				}
@@ -80,7 +80,7 @@ func TestVFXTrailCLIAllTypesJSONAndDeterminism(t *testing.T) {
 			resA := runOnce(outA)
 			resB := runOnce(outB)
 
-			if !resA.OK || resA.Command != "vfxtrail" {
+			if !resA.OK || resA.Command != "vfx" {
 				t.Fatalf("unexpected envelope: %+v", resA.Result)
 			}
 			if resA.Type != tc.wantType {
@@ -120,16 +120,20 @@ func TestVFXTrailCLIAllTypesJSONAndDeterminism(t *testing.T) {
 	}
 }
 
-func TestVFXTrailCLIUsageErrors(t *testing.T) {
+func TestVFXTrailTypesCLIUsageErrors(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "bad.glb")
 
 	cases := [][]string{
-		{"vfxtrail"},
-		{"vfxtrail", "-type", "slash-arc"},
-		{"vfxtrail", "-o", out},
-		{"vfxtrail", "-type", "slash-arc", "-o", filepath.Join(dir, "bad.obj")},
-		{"vfxtrail", "-type", "slash-arc", "-o", out, "extra_arg"},
+		{"vfx"},
+		{"vfx", "-type", "slash-arc"},
+		{"vfx", "-o", out},
+		{"vfx", "-type", "slash-arc", "-o", filepath.Join(dir, "bad.obj")},
+		{"vfx", "-type", "slash-arc", "-o", out, "extra_arg"},
+		{"vfx", "-type", "slash-arc", "-radius", "1", "-o", out},
+		{"vfx", "-type", "spin-vortex", "-color", "#ffffff", "-o", out},
+		{"vfx", "-type", "vortex", "-turns", "2", "-o", out},
+		{"vfx", "-type", "slash", "-head-color", "#ffffff", "-o", out},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer
