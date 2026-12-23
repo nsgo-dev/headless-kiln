@@ -196,7 +196,7 @@ func TestMeshFridgeCLIOperations(t *testing.T) {
 		"-preset", "store",
 		"-color", "black",
 		"-scale", "1.0",
-		"-open",
+		"-open", "1",
 		"-lit",
 		"-seed", "7",
 		"-json",
@@ -237,7 +237,7 @@ func TestMeshFridgeCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"gen", "mesh", "fridge",
 		"-preset", "commercial",
-		"-open",
+		"-open", "1",
 		"-o", outCommercial,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh fridge commercial exit %d, stderr=%s", code, stderr.String())

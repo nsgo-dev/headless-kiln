@@ -103,7 +103,7 @@ func mpklnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&width, "width", 0, "overall kiln `width` in meters (0 uses style default; 0.2..30.0)")
 	fs.Float64Var(&depth, "depth", 0, "overall kiln `depth` in meters (0 uses style default; 0.2..30.0)")
 	fs.Float64Var(&height, "height", 0, "overall kiln `height` in meters (0 uses style default; 0.2..30.0)")
-	fs.BoolVar(&open, "open", false, "open kiln door or lid to reveal interior shelves and ceramic vessels")
+	clikit.OpenSwitchVar(fs, &open, "open", false, "open `fraction`, 0 or 1: open kiln door or lid to reveal interior shelves and ceramic vessels")
 	fs.BoolVar(&lit, "lit", false, "enable glowing firebox embers, heat coils, and pyrometer readout")
 	fs.Int64Var(&seed, "seed", 1, "deterministic PRNG `seed` for pottery and firewood variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

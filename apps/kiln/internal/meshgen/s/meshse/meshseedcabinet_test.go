@@ -23,7 +23,7 @@ func TestMeshSeedCabinetAllStylesAndMeshValidity(t *testing.T) {
 			code := Run([]string{
 				"gen", "mesh", "seedcabinet",
 				"-style", style,
-				"-open", "3",
+				"-open-drawers", "3",
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
@@ -112,7 +112,7 @@ func TestMeshSeedCabinetAllStylesAndMeshValidity(t *testing.T) {
 func TestMeshSeedCabinetGridOpenAndDimensionVariations(t *testing.T) {
 	dir := t.TempDir()
 
-	// Compare closed (-open 0) vs pulled-open (-open 5) apothecary cabinet.
+	// Compare closed (-open-drawers 0) vs pulled-open (-open-drawers 5) apothecary cabinet.
 	_, closedRep, err := msdcbBuildScene(msdcbOptions{Style: "apothecary", Cols: 4, Rows: 4, Open: 0, Seed: 7})
 	if err != nil {
 		t.Fatalf("closed build: %v", err)
@@ -152,7 +152,7 @@ func TestMeshSeedCabinetGridOpenAndDimensionVariations(t *testing.T) {
 		"-height", "2.2",
 		"-cols", "7",
 		"-rows", "5",
-		"-open", "4",
+		"-open-drawers", "4",
 		"-seed", "11",
 		"-o", outPath,
 	}, nil, &stdout, &stderr)
@@ -214,7 +214,7 @@ func TestMeshSeedCabinetValidationErrors(t *testing.T) {
 		{"bad_height_neg", []string{"gen", "mesh", "seedcabinet", "-height", "-1.0", "-o", validOut}},
 		{"bad_cols", []string{"gen", "mesh", "seedcabinet", "-cols", "99", "-o", validOut}},
 		{"bad_rows_neg", []string{"gen", "mesh", "seedcabinet", "-rows", "-2", "-o", validOut}},
-		{"bad_open_neg", []string{"gen", "mesh", "seedcabinet", "-open", "-1", "-o", validOut}},
+		{"bad_open_neg", []string{"gen", "mesh", "seedcabinet", "-open-drawers", "-1", "-o", validOut}},
 		{"extra_positional", []string{"gen", "mesh", "seedcabinet", "-o", validOut, "extra"}},
 	}
 

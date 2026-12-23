@@ -122,7 +122,7 @@ func TestMeshPilloryFlagsAndDeterminism(t *testing.T) {
 			"-preset", "standing",
 			"-finish", "darkwood",
 			"-scale", "1.25",
-			"-open=true",
+			"-open=1",
 			"-padlock=true",
 			"-seed", "42",
 			"-o", out,
@@ -192,7 +192,7 @@ func TestMeshPilloryFlagsAndDeterminism(t *testing.T) {
 	if code := Run([]string{
 		"gen", "mesh", "pillory",
 		"-preset", "weathered",
-		"-open=false",
+		"-open=0",
 		"-finish", "iron",
 		"-json",
 		"-o", outClosedWeathered,

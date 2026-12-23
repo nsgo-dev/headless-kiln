@@ -81,7 +81,7 @@ func mcmpCompassDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error
 	fs.StringVar(&preset, "preset", mcmpDefaultPreset, "compass `preset`: pocket, binnacle, lensatic, arcane, sundial, or chart")
 	fs.Float64Var(&scale, "scale", mcmpDefaultScale, "uniform `scale` multiplier (0.01..100)")
 	fs.Float64Var(&heading, "heading", mcmpDefaultHeading, "magnetic needle bearing `degrees` (0..360)")
-	fs.BoolVar(&open, "open", mcmpDefaultOpen, "open hinged lid, hood shutter, gnomon, or astrolabe rings")
+	clikit.OpenSwitchVar(fs, &open, "open", mcmpDefaultOpen, "open `fraction`, 0 or 1: open hinged lid, hood shutter, gnomon, or astrolabe rings")
 	fs.StringVar(&finish, "finish", "", "surface `finish`: brass, aged, olive, silver, or arcane (default: preset finish)")
 	fs.Int64Var(&seed, "seed", mcmpDefaultSeed, "deterministic PRNG `seed` for subtle prop variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

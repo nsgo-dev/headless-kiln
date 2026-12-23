@@ -25,7 +25,7 @@ func TestMeshOvenAllPresets(t *testing.T) {
 				"-preset", preset,
 				"-lit=true",
 				"-cookware=true",
-				"-open=true",
+				"-open=1",
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
@@ -81,7 +81,7 @@ func TestMeshOvenFlagsColorsAndScale(t *testing.T) {
 			"-scale", "1.5",
 			"-lit=false",
 			"-cookware=false",
-			"-open=false",
+			"-open=0",
 			"-o", outPath,
 		}, nil, &stdout, &stderr)
 		if code != ExitOK {

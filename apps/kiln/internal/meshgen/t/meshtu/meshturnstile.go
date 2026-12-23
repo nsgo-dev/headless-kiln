@@ -101,7 +101,7 @@ func mtrnstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&preset, "preset", mtrnstDefaultPreset, "turnstile `preset`: subway, speedgate, fullheight, vintage, stadium, or cyber")
 	fs.Float64Var(&scale, "scale", mtrnstDefaultScale, "uniform `scale` multiplier (0.1..10.0)")
 	fs.IntVar(&lanes, "lanes", mtrnstDefaultLanes, "number of side-by-side passage `lanes` (1..4)")
-	fs.BoolVar(&open, "open", mtrnstDefaultOpen, "retract speedgate wings / cyber barriers and show green go status")
+	clikit.OpenSwitchVar(fs, &open, "open", mtrnstDefaultOpen, "open `fraction`, 0 or 1: retract speedgate wings / cyber barriers and show green go status")
 	fs.BoolVar(&lit, "lit", mtrnstDefaultLit, "include emissive green/red lane status arrows and contactless card pad glow")
 	fs.StringVar(&finish, "finish", "", "cabinet housing `finish`: steel, dark, brass, yellow, or cyber (empty uses preset default)")
 	fs.Int64Var(&seed, "seed", mtrnstDefaultSeed, "deterministic PRNG `seed` for subtle rotor angle and detail variation")

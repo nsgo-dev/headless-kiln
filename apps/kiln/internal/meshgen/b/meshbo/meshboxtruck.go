@@ -95,7 +95,7 @@ func mbxtkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&width, "width", defaults.Width, "overall truck body `width` in meters (1.8..3.6)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "overall truck `length` along Z in meters (4.8..12.0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall truck `height` in meters (2.4..4.6)")
-	fs.BoolVar(&open, "open", defaults.Open, "open rear cargo doors, deploy hydraulic liftgate/ramp, and populate interior cargo")
+	clikit.OpenSwitchVar(fs, &open, "open", defaults.Open, "open `fraction`, 0 or 1: open rear cargo doors, deploy hydraulic liftgate/ramp, and populate interior cargo")
 	fs.BoolVar(&lit, "lit", defaults.Lit, "enable emissive headlights, taillights, and roof clearance markers")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for cargo arrangement and detail variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

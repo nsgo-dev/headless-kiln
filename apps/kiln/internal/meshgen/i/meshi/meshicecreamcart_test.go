@@ -26,7 +26,7 @@ func TestMeshIceCreamCartAllStyles(t *testing.T) {
 				"-style", style,
 				"-flavors", "4",
 				"-umbrella=true",
-				"-open=true",
+				"-open=1",
 				"-seed", "7",
 				"-json",
 				"-o", outPath,
@@ -90,7 +90,7 @@ func TestMeshIceCreamCartPalettesAndFlags(t *testing.T) {
 				"-height", "0.95",
 				"-flavors", "6",
 				"-umbrella=false",
-				"-open=false",
+				"-open=0",
 				"-seed", "42",
 				"-o", outPath,
 			}, nil, &stdout, &stderr)

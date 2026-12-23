@@ -81,7 +81,7 @@ func mplrPilloryDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mplrDefaultPreset, "pillory `preset`: standing, stocks, double, platform, dungeon, or weathered")
 	fs.Float64Var(&scale, "scale", mplrDefaultScale, "uniform scale `factor` (0.1..10.0)")
-	fs.BoolVar(&open, "open", false, "raise hinged top yoke open (defaults to true for weathered preset)")
+	clikit.OpenSwitchVar(fs, &open, "open", false, "open `fraction`, 0 or 1: raise hinged top yoke open (defaults to true for weathered preset)")
 	fs.BoolVar(&padlock, "padlock", true, "include forged iron padlock and chain")
 	fs.StringVar(&finish, "finish", "", "material `finish`: oak, darkwood, weathered, or iron (empty uses preset default)")
 	fs.Int64Var(&seed, "seed", mplrDefaultSeed, "deterministic PRNG `seed` for timber, hardware, and weathering variation")

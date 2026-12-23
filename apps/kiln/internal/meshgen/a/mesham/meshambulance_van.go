@@ -87,7 +87,7 @@ type mambvFlags struct {
 }
 
 func (f *mambvFlags) define(fs *flag.FlagSet) {
-	fs.BoolVar(&f.open, "open", false, "with -preset modular, euro or field, open the rear twin medical bay doors to expose the interior stretcher cot")
+	clikit.OpenSwitchVar(fs, &f.open, "open", false, "open `fraction`, 0 or 1: with -preset modular, euro or field, open the rear twin medical bay doors to expose the interior stretcher cot")
 	fs.BoolVar(&f.lit, "lit", false, "with -preset modular, euro or field, light the headlights, emergency roof lightbar and perimeter scene flashers")
 }
 

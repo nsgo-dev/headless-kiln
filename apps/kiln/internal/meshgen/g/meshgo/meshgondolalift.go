@@ -88,7 +88,7 @@ func mgdlfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&width, "width", mgdlfDefaultWidth, "overall cabin `width` along X in meters (0.8..8.0)")
 	fs.Float64Var(&depth, "depth", mgdlfDefaultDepth, "overall cabin `depth` along Z in meters (0.8..8.0)")
 	fs.Float64Var(&height, "height", mgdlfDefaultHeight, "overall cabin and hanger `height` along Y in meters (1.5..10.0)")
-	fs.BoolVar(&open, "open", false, "slide bi-parting cabin doors open")
+	clikit.OpenSwitchVar(fs, &open, "open", false, "open `fraction`, 0 or 1: slide bi-parting cabin doors open")
 	fs.BoolVar(&lit, "lit", false, "illuminate interior dome light and exterior marker LEDs")
 	fs.Int64Var(&seed, "seed", mgdlfDefaultSeed, "deterministic PRNG `seed` for interior strap and detail variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

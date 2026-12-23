@@ -249,7 +249,7 @@ func TestMeshBoxTruckCLIPlainOutputAndUsageErrors(t *testing.T) {
 	code := Run([]string{
 		"gen", "mesh", "boxtruck",
 		"-style", "reefer",
-		"-open",
+		"-open", "1",
 		"-lit",
 		"-o", outPath,
 	}, nil, &stdout, &stderr)

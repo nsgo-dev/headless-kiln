@@ -237,7 +237,7 @@ func TestMeshRoundhouseCLIOperations(t *testing.T) {
 		"-width", "5.5",
 		"-depth", "14.5",
 		"-height", "7.4",
-		"-open=true",
+		"-open=1",
 		"-lit=true",
 		"-seed", "9",
 		"-json",

@@ -213,7 +213,7 @@ func TestMeshCompassCLIOperations(t *testing.T) {
 		"-preset", "arcane",
 		"-scale", "1.5",
 		"-heading", "270",
-		"-open=true",
+		"-open=1",
 		"-finish", "arcane",
 		"-seed", "19",
 		"-json",
@@ -252,7 +252,7 @@ func TestMeshCompassCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"gen", "mesh", "compass",
 		"-preset", "binnacle",
-		"-open=false",
+		"-open=0",
 		"-finish", "aged",
 		"-o", outBinnacle,
 	}, nil, &stdout, &stderr); code != ExitOK {

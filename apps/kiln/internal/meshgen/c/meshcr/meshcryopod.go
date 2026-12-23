@@ -45,7 +45,7 @@ func mcrypDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&radius, "radius", defaults.Radius, "chamber `radius` / half-width in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall prop `height` in meters (> 0)")
 	fs.Float64Var(&length, "length", defaults.Length, "horizontal chamber `length` in meters (> 0, used by hypersleep)")
-	fs.Float64Var(&lidOpen, "lid-open", defaults.LidOpen, "canopy or hatch opening `factor` in [0, 1]")
+	fs.Float64Var(&lidOpen, "open", defaults.LidOpen, "canopy or hatch opening `factor` in [0, 1]")
 	fs.IntVar(&pipeCount, "pipe-count", defaults.PipeCount, "number of coolant hoses, neural cables, or thruster vents (0..12)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "radial subdivision `segments` (8..64)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for bubbles, hoses, and bio-core variation")
@@ -81,7 +81,7 @@ func mcrypDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-length must be finite and > 0, got %v", length)
 		}
 		if math.IsNaN(lidOpen) || math.IsInf(lidOpen, 0) || lidOpen < 0 || lidOpen > 1 {
-			return clikit.Usagef("-lid-open must be in [0, 1], got %v", lidOpen)
+			return clikit.Usagef("-open must be in [0, 1], got %v", lidOpen)
 		}
 		if pipeCount < 0 || pipeCount > 12 {
 			return clikit.Usagef("-pipe-count must be in [0, 12], got %d", pipeCount)

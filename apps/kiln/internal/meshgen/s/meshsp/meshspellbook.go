@@ -75,7 +75,7 @@ func mspbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mspbDefaultPreset, "spellbook `preset`: lectern, closed, floating, chained, stack, or altar")
 	fs.Float64Var(&scale, "scale", mspbDefaultScale, "uniform prop `scale` multiplier (> 0)")
-	fs.BoolVar(&open, "open", true, "open fanned pages instead of clasped closed cover (defaults per preset when omitted)")
+	clikit.OpenSwitchVar(fs, &open, "open", true, "open `fraction`, 0 or 1: open fanned pages instead of clasped closed cover (defaults per preset when omitted)")
 	fs.BoolVar(&glow, "lit", true, "include glowing arcane sigil and gem accents")
 	fs.StringVar(&color, "color", mspbDefaultColor, "dyed leather cover `color`: crimson, indigo, emerald, obsidian, or leather")
 	fs.Int64Var(&seed, "seed", mspbDefaultSeed, "deterministic PRNG `seed` for page flutter, stack rotation, and rune variation")

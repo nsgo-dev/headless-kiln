@@ -103,7 +103,7 @@ func mvntdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&height, "height", mvntdDefaultHeight, "duct cross-section `height` in meters (> 0)")
 	fs.IntVar(&sections, "sections", mvntdDefaultSections, "number of modular flanged duct `sections` (1..6)")
 	fs.BoolVar(&hangers, "hangers", mvntdDefaultHangers, "include threaded steel ceiling hanger trapeze brackets")
-	fs.BoolVar(&open, "open", mvntdDefaultOpen, "swing hinged access vent cover open for crawlspace entry")
+	clikit.OpenSwitchVar(fs, &open, "open", mvntdDefaultOpen, "open `fraction`, 0 or 1: swing hinged access vent cover open for crawlspace entry")
 	fs.BoolVar(&fan, "fan", mvntdDefaultFan, "include interior exhaust fan rotor and shroud assembly")
 	fs.BoolVar(&lit, "lit", mvntdDefaultLit, "enable warning beacon and status indicator lights")
 	fs.StringVar(&material, "material", mvntdDefaultMaterial, "surface `material` preset: galvanized, brushed, painted, weathered, or gunmetal (spiral defaults to brushed, scifi defaults to gunmetal)")

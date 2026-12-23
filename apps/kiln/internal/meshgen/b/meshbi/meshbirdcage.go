@@ -87,7 +87,7 @@ func mbdcgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&radius, "radius", 0, "cage `radius` in meters (0 uses style default)")
 	fs.Float64Var(&height, "height", 0, "total `height` in meters (0 uses style default)")
 	fs.IntVar(&bars, "bars", 0, "vertical cage `bars` count (0 uses style default)")
-	fs.BoolVar(&open, "open", false, "open the cage door or raise the sliding gate")
+	clikit.OpenSwitchVar(fs, &open, "open", false, "open `fraction`, 0 or 1: open the cage door or raise the sliding gate")
 	fs.Int64Var(&seed, "seed", mbdcgDefaultSeed, "deterministic PRNG `seed` for subtle procedural variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

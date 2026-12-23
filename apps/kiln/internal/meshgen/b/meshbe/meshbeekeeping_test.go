@@ -201,7 +201,7 @@ func TestMeshBeekeepingCLIOperations(t *testing.T) {
 		"-depth", "0.95",
 		"-height", "1.3",
 		"-supers", "3",
-		"-open",
+		"-open", "1",
 		"-seed", "19",
 		"-json",
 		"-o", outApiary,
@@ -242,7 +242,7 @@ func TestMeshBeekeepingCLIOperations(t *testing.T) {
 		if code := Run([]string{
 			"gen", "mesh", "beekeeping",
 			"-style", style,
-			"-open=true",
+			"-open=1",
 			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("gen mesh beekeeping %s exit %d, stderr=%s", style, code, stderr.String())

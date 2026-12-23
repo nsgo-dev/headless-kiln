@@ -85,7 +85,7 @@ func mdlvnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&width, "width", 0, "optional target width along X in `meters` (0 uses style default)")
 	fs.Float64Var(&depth, "depth", 0, "optional target depth along Z in `meters` (0 uses style default)")
 	fs.Float64Var(&height, "height", 0, "optional target height along Y in `meters` (0 uses style default)")
-	fs.BoolVar(&open, "open", false, "open rear barn doors, sliding side door, awning, or hydraulic liftgate to expose cargo")
+	clikit.OpenSwitchVar(fs, &open, "open", false, "open `fraction`, 0 or 1: open rear barn doors, sliding side door, awning, or hydraulic liftgate to expose cargo")
 	fs.BoolVar(&lit, "lit", true, "enable glowing LED headlights, taillights, and roof clearance marker lights")
 	fs.Int64Var(&seed, "seed", mdlvnDefaultSeed, "deterministic PRNG `seed` for parcel stack layout and wheel tread phase")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

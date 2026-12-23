@@ -226,7 +226,7 @@ func TestMeshBirdcageCLIOperations(t *testing.T) {
 		"-radius", "0.28",
 		"-height", "1.80",
 		"-bars", "28",
-		"-open",
+		"-open", "1",
 		"-seed", "9",
 		"-json",
 		"-o", outVic,

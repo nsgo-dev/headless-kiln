@@ -250,7 +250,7 @@ func TestMeshCableCarCLIOperations(t *testing.T) {
 		"gen", "mesh", "cablecar",
 		"-style", "aerial",
 		"-height", "6.0",
-		"-open=true",
+		"-open=1",
 		"-lit=true",
 		"-seed", "11",
 		"-json",

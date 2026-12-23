@@ -201,7 +201,7 @@ func TestMeshSubwayTrainDeterminismAndPlainOutput(t *testing.T) {
 
 	var stdoutA, stderrA bytes.Buffer
 	if code := Run([]string{
-		"gen", "mesh", "subwaytrain", "-style", "retro", "-open", "-lit", "-seed", "42", "-o", outA,
+		"gen", "mesh", "subwaytrain", "-style", "retro", "-open", "1", "-lit", "-seed", "42", "-o", outA,
 	}, nil, &stdoutA, &stderrA); code != ExitOK {
 		t.Fatalf("run A failed (%d): %s", code, stderrA.String())
 	}
@@ -211,7 +211,7 @@ func TestMeshSubwayTrainDeterminismAndPlainOutput(t *testing.T) {
 
 	var stdoutB, stderrB bytes.Buffer
 	if code := Run([]string{
-		"gen", "mesh", "subwaytrain", "-style", "retro", "-open", "-lit", "-seed", "42", "-o", outB,
+		"gen", "mesh", "subwaytrain", "-style", "retro", "-open", "1", "-lit", "-seed", "42", "-o", outB,
 	}, nil, &stdoutB, &stderrB); code != ExitOK {
 		t.Fatalf("run B failed (%d): %s", code, stderrB.String())
 	}

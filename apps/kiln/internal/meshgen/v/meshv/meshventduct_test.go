@@ -37,7 +37,7 @@ func TestMeshVentDuctAllStyles(t *testing.T) {
 				"-height", "0.48",
 				"-sections", "3",
 				"-hangers=true",
-				"-open=false",
+				"-open=0",
 				"-fan=true",
 				"-lit=true",
 				"-seed", "7",
@@ -238,7 +238,7 @@ func TestMeshVentDuctOptionsAndPlainOutput(t *testing.T) {
 		"gen", "mesh", "ventduct",
 		"-style", "rect",
 		"-material", "weathered",
-		"-open=true",
+		"-open=1",
 		"-lit=false",
 		"-o", outPath,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -260,7 +260,7 @@ func TestMeshVentDuctDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "ventduct", "-style", "scifi", "-sections", "3", "-open=true", "-fan=true", "-lit=true", "-seed", "42", "-o", out,
+			"gen", "mesh", "ventduct", "-style", "scifi", "-sections", "3", "-open=1", "-fan=true", "-lit=true", "-seed", "42", "-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run %s failed: %s", out, stderr.String())
 		}

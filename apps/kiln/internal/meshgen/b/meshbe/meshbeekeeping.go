@@ -86,7 +86,7 @@ func mbkpgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&depth, "depth", mbkpgDefaultDepth, "assembly `depth` in meters (> 0)")
 	fs.Float64Var(&height, "height", mbkpgDefaultHeight, "reference assembly `height` in meters (> 0)")
 	fs.IntVar(&supers, "supers", mbkpgDefaultSupers, "number of stacked hive super `boxes` (1..5)")
-	fs.BoolVar(&open, "open", false, "prop hive lid open to reveal golden honeycomb frames")
+	clikit.OpenSwitchVar(fs, &open, "open", false, "open `fraction`, 0 or 1: prop hive lid open to reveal golden honeycomb frames")
 	fs.Int64Var(&seed, "seed", mbkpgDefaultSeed, "deterministic PRNG `seed` for prop and color variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

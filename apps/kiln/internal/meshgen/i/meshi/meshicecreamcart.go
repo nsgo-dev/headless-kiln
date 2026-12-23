@@ -99,7 +99,7 @@ func miccDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&depth, "depth", 0, "cart body `depth` in meters (0 uses style default, otherwise 0.4..2.0)")
 	fs.Float64Var(&height, "height", 0, "countertop `height` in meters (0 uses style default, otherwise 0.6..1.6)")
 	fs.BoolVar(&umbrella, "umbrella", miccDefaultUmbrella, "include striped sun umbrella or scalloped canopy")
-	fs.BoolVar(&open, "open", miccDefaultOpen, "prop freezer lid open to showcase ice-cream tubs")
+	clikit.OpenSwitchVar(fs, &open, "open", miccDefaultOpen, "open `fraction`, 0 or 1: prop freezer lid open to showcase ice-cream tubs")
 	fs.IntVar(&flavors, "flavors", miccDefaultFlavors, "number of gelato or ice-cream flavor `tubs` (3..6)")
 	fs.StringVar(&palette, "palette", miccDefaultPalette, "enamel `palette`: pastel, mint, vintage, or cream (empty uses style default)")
 	fs.Int64Var(&seed, "seed", miccDefaultSeed, "deterministic PRNG `seed` for scoop swirl and cone variation")

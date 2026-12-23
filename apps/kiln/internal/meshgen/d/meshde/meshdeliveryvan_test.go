@@ -117,7 +117,7 @@ func TestMeshDeliveryVanOpenLitAndDimensions(t *testing.T) {
 
 			var closedDoc, openDoc mdlvnResult
 			var stdout, stderr bytes.Buffer
-			if code := Run([]string{"gen", "mesh", "deliveryvan", "-style", style, "-open=false", "-o", closedOut, "-json"}, nil, &stdout, &stderr); code != ExitOK {
+			if code := Run([]string{"gen", "mesh", "deliveryvan", "-style", style, "-open=0", "-o", closedOut, "-json"}, nil, &stdout, &stderr); code != ExitOK {
 				t.Fatalf("%s closed failed: %s", style, stderr.String())
 			}
 			if err := json.Unmarshal(stdout.Bytes(), &closedDoc); err != nil {
@@ -126,7 +126,7 @@ func TestMeshDeliveryVanOpenLitAndDimensions(t *testing.T) {
 
 			stdout.Reset()
 			stderr.Reset()
-			if code := Run([]string{"gen", "mesh", "deliveryvan", "-style", style, "-open=true", "-o", openOut, "-json"}, nil, &stdout, &stderr); code != ExitOK {
+			if code := Run([]string{"gen", "mesh", "deliveryvan", "-style", style, "-open=1", "-o", openOut, "-json"}, nil, &stdout, &stderr); code != ExitOK {
 				t.Fatalf("%s open failed: %s", style, stderr.String())
 			}
 			if err := json.Unmarshal(stdout.Bytes(), &openDoc); err != nil {

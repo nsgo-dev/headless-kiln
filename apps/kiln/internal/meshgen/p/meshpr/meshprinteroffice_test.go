@@ -203,7 +203,7 @@ func TestMeshPrinterOfficeCLIOperations(t *testing.T) {
 		"-width", "0.70",
 		"-depth", "0.72",
 		"-height", "1.15",
-		"-open=true",
+		"-open=1",
 		"-lit=true",
 		"-paper=true",
 		"-seed", "7",

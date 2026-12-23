@@ -102,7 +102,7 @@ func msbwtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&width, "width", defaults.Width, "carbody `width` in meters (2.0..4.5)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "carbody `length` along Z in meters (8.0..28.0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall car `height` from rail tread to roof top in meters (2.8..5.2)")
-	fs.BoolVar(&open, "open", defaults.Open, "slide passenger doors open to reveal interior seats and grab poles")
+	clikit.OpenSwitchVar(fs, &open, "open", defaults.Open, "open `fraction`, 0 or 1: slide passenger doors open to reveal interior seats and grab poles")
 	fs.BoolVar(&lit, "lit", defaults.Lit, "enable glowing headlights, red tail markers, amber LED headsign, and warm cabin strip")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for underbody and rooftop detail variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

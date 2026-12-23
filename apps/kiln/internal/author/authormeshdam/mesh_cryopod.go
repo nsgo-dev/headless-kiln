@@ -130,7 +130,7 @@ func mcrypNormalizeOptions(opts MeshCryopodOptions) (mcrypNormalizedOpts, error)
 		return mcrypNormalizedOpts{}, fmt.Errorf("gen mesh cryopod: length must be finite and > 0, got %v", opts.Length)
 	}
 	if !mcrypIsFinite(opts.LidOpen) || opts.LidOpen < 0 || opts.LidOpen > 1 {
-		return mcrypNormalizedOpts{}, fmt.Errorf("gen mesh cryopod: lid-open must be in [0, 1], got %v", opts.LidOpen)
+		return mcrypNormalizedOpts{}, fmt.Errorf("gen mesh cryopod: open must be in [0, 1], got %v", opts.LidOpen)
 	}
 	if opts.PipeCount < mcrypMinPipeCount || opts.PipeCount > mcrypMaxPipeCount {
 		return mcrypNormalizedOpts{}, fmt.Errorf("gen mesh cryopod: pipe-count must be in [%d, %d], got %d", mcrypMinPipeCount, mcrypMaxPipeCount, opts.PipeCount)

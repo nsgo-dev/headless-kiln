@@ -92,7 +92,7 @@ func mprntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&width, "width", 0, "overall printer `width` in meters (0 uses style default)")
 	fs.Float64Var(&depth, "depth", 0, "overall printer `depth` in meters (0 uses style default)")
 	fs.Float64Var(&height, "height", 0, "overall printer `height` in meters (0 uses style default)")
-	fs.BoolVar(&open, "open", mprntDefaultOpen, "articulate scanner lid or print-zone hood open, extend paper trays, and pull out the shredder bin")
+	clikit.OpenSwitchVar(fs, &open, "open", mprntDefaultOpen, "open `fraction`, 0 or 1: articulate scanner lid or print-zone hood open, extend paper trays, and pull out the shredder bin")
 	fs.BoolVar(&lit, "lit", mprntDefaultLit, "enable emissive glowing LCD control panel and status indicator LEDs")
 	fs.BoolVar(&paper, "paper", mprntDefaultPaper, "include stacked paper trays, rolled blueprint media, fanfold continuous paper, reams, or shredder waste")
 	fs.Int64Var(&seed, "seed", mprntDefaultSeed, "deterministic PRNG `seed` for printhead position and paper sheet variation")

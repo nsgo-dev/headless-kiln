@@ -78,7 +78,7 @@ func mamoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mamoDefaultPreset, "ammo box `preset`: can, crate, open, belted, scifi, or stack")
 	fs.Float64Var(&scale, "scale", mamoDefaultScale, "uniform `scale` multiplier (> 0)")
-	fs.BoolVar(&openLid, "open", false, "open lid or hatch to reveal internal ammo")
+	clikit.OpenSwitchVar(fs, &openLid, "open", false, "open `fraction`, 0 or 1: open lid or hatch to reveal internal ammo")
 	fs.IntVar(&rounds, "rounds", mamoDefaultRounds, "number of visible brass cartridges or energy cells (0..24)")
 	fs.StringVar(&finish, "finish", "", "surface `finish`: olive, tan, wood, black, or scifi (default: preset finish)")
 	fs.Int64Var(&seed, "seed", mamoDefaultSeed, "deterministic PRNG `seed` for prop placement variation")

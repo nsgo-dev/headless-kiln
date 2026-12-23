@@ -239,7 +239,7 @@ func TestMeshControlPanelCLIOperations(t *testing.T) {
 		"gen", "mesh", "controlpanel",
 		"-style", "nuclear",
 		"-material", "enamel",
-		"-open", "85",
+		"-open-angle", "85",
 		"-lit=true",
 		"-seed", "7",
 		"-json",
@@ -304,8 +304,8 @@ func TestMeshControlPanelCLIUsageErrors(t *testing.T) {
 		{"gen", "mesh", "controlpanel", "-depth", "1.5", "-o", outPath},
 		{"gen", "mesh", "controlpanel", "-height", "0.10", "-o", outPath},
 		{"gen", "mesh", "controlpanel", "-height", "3.5", "-o", outPath},
-		{"gen", "mesh", "controlpanel", "-open", "-5", "-o", outPath},
-		{"gen", "mesh", "controlpanel", "-open", "150", "-o", outPath},
+		{"gen", "mesh", "controlpanel", "-open-angle", "-5", "-o", outPath},
+		{"gen", "mesh", "controlpanel", "-open-angle", "150", "-o", outPath},
 	}
 
 	for _, args := range cases {

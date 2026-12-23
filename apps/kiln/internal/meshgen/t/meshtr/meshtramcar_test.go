@@ -202,7 +202,7 @@ func TestMeshTramCarCLIOperations(t *testing.T) {
 		"-width", "2.45",
 		"-depth", "13.5",
 		"-height", "3.85",
-		"-open=true",
+		"-open=1",
 		"-lit=true",
 		"-seed", "9",
 		"-json",

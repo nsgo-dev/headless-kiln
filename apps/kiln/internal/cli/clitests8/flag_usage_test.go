@@ -227,3 +227,26 @@ func TestRenamedFlagsAreUsed(t *testing.T) {
 		}
 	}
 }
+
+// TestGeneratorOpenTakesANumber holds every generator's -open to one form, a number from 0 (closed) to 1 (open), so -open 1 opens any of them: none is a boolean switch, and each takes both ends.
+func TestGeneratorOpenTakesANumber(t *testing.T) {
+	for _, g := range cligen.Catalog {
+		c := g.Named()
+		fs := flag.NewFlagSet("kiln "+c.Name, flag.ContinueOnError)
+		fs.SetOutput(io.Discard)
+		c.Define(&cliassemble2.App{Stdin: strings.NewReader(""), Stdout: io.Discard, Stderr: io.Discard}, fs)
+		f := fs.Lookup("open")
+		if f == nil {
+			continue
+		}
+		if b, ok := f.Value.(interface{ IsBoolFlag() bool }); ok && b.IsBoolFlag() {
+			t.Errorf("kiln %s -open is a boolean switch; it takes 0 to 1 on every generator", c.Name)
+			continue
+		}
+		for _, v := range []string{"0", "1"} {
+			if err := f.Value.Set(v); err != nil {
+				t.Errorf("kiln %s -open %s: %v", c.Name, v, err)
+			}
+		}
+	}
+}

@@ -129,7 +129,7 @@ func TestMeshGondolaLiftOpenLitAndDeterminism(t *testing.T) {
 			"-width", "2.6",
 			"-depth", "2.2",
 			"-height", "4.8",
-			"-open",
+			"-open", "1",
 			"-lit",
 			"-seed", "42",
 			"-o", out,

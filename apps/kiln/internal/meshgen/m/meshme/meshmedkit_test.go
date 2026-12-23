@@ -132,7 +132,7 @@ func TestMeshMedkitFlagsEmblemsColorsAndScale(t *testing.T) {
 		if code := Run([]string{
 			"gen", "mesh", "medkit",
 			"-preset", "classic",
-			"-open",
+			"-open", "1",
 			"-emblem", emb,
 			"-color", col,
 			"-seed", "42",
@@ -157,7 +157,7 @@ func TestMeshMedkitFlagsEmblemsColorsAndScale(t *testing.T) {
 	outBase := filepath.Join(dir, "scale1.glb")
 	outScaled := filepath.Join(dir, "scale25.glb")
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "mesh", "medkit", "-preset", "open", "-open=false", "-scale", "1.0", "-json", "-o", outBase}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "medkit", "-preset", "open", "-open=0", "-scale", "1.0", "-json", "-o", outBase}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("scale1 failed: %s", stderr.String())
 	}
 	var docBase mmdkResult
@@ -170,7 +170,7 @@ func TestMeshMedkitFlagsEmblemsColorsAndScale(t *testing.T) {
 
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"gen", "mesh", "medkit", "-preset", "open", "-open=false", "-scale", "2.5", "-json", "-o", outScaled}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "medkit", "-preset", "open", "-open=0", "-scale", "2.5", "-json", "-o", outScaled}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("scale25 failed: %s", stderr.String())
 	}
 	var docScaled mmdkResult
@@ -188,7 +188,7 @@ func TestMeshMedkitFlagsEmblemsColorsAndScale(t *testing.T) {
 	if code := Run([]string{
 		"gen", "mesh", "medkit",
 		"-preset", "military",
-		"-open",
+		"-open", "1",
 		"-color", "scifi",
 		"-emblem", "heart",
 		"-o", outPlain,
@@ -211,7 +211,7 @@ func TestMeshMedkitDeterminism(t *testing.T) {
 		if code := Run([]string{
 			"gen", "mesh", "medkit",
 			"-preset", "scifi",
-			"-open",
+			"-open", "1",
 			"-emblem", "caduceus",
 			"-seed", "99",
 			"-o", out,

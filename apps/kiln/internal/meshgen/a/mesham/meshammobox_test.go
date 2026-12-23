@@ -150,7 +150,7 @@ func TestMeshAmmoBoxCLIOperations(t *testing.T) {
 		"-preset", "scifi",
 		"-finish", "scifi",
 		"-scale", "1.2",
-		"-open",
+		"-open", "1",
 		"-rounds", "16",
 		"-seed", "9",
 		"-json",

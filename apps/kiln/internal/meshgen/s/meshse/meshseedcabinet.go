@@ -90,7 +90,7 @@ func msdcbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&height, "height", 0, "cabinet `height` in meters (0 uses style default)")
 	fs.IntVar(&cols, "cols", 0, "drawer or bin `columns` (0 uses style default)")
 	fs.IntVar(&rows, "rows", 0, "drawer `rows` (0 uses style default)")
-	fs.IntVar(&openCnt, "open", msdcbDefaultOpen, "number of drawers pulled partly `open`")
+	fs.IntVar(&openCnt, "open-drawers", msdcbDefaultOpen, "number of drawers pulled partly `open`")
 	fs.Int64Var(&seed, "seed", msdcbDefaultSeed, "deterministic PRNG `seed` for drawer and prop variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -124,7 +124,7 @@ func msdcbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-rows must be 0 or in [%d, %d], got %d", msdcbMinGrid, msdcbMaxGrid, rows)
 		}
 		if openCnt < 0 {
-			return clikit.Usagef("-open must be >= 0, got %d", openCnt)
+			return clikit.Usagef("-open-drawers must be >= 0, got %d", openCnt)
 		}
 
 		opts := msdcbOptions{
