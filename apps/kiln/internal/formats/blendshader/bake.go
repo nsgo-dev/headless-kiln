@@ -72,7 +72,7 @@ func Compile(m *blend.Material, opts Options) *Shader {
 
 // Varies reports whether the material output reaches the node of the material's own tree named name, other than a shader node, and whether what it gives varies over the surface, so that only the maps Bake makes carry it rather than the factors.
 func (s *Shader) Varies(name string) (reached, varies bool) {
-	for n, v := range s.c.varies {
+	for n, v := range s.c.nodeVaries {
 		if n.outer != nil || !n.v.Valid() || n.v.String("name") != name || slices.ContainsFunc(n.out, func(o *output) bool { return o.typ == sockShader }) {
 			continue
 		}
