@@ -15,12 +15,13 @@ import (
 func TestMeshSubmarineHullStylesAndValidity(t *testing.T) {
 	styles := []struct {
 		name         string
+		style        string
 		defaultMat   string
 		minSubmeshes int
 	}{
-		{msbmhStyleNuclear, msbmhMatStealth, 10},
-		{msbmhStyleWWII, msbmhMatKriegsmarine, 10},
-		{msbmhStyleResearch, msbmhMatYellow, 10},
+		{msbmhStyleNuclear, "nuclear", msbmhMatStealth, 10},
+		{msbmhStyleWWII, "wwii", msbmhMatKriegsmarine, 10},
+		{msbmhStyleResearch, "bathyscaphe-explorer", msbmhMatYellow, 10},
 	}
 
 	dir := t.TempDir()
@@ -29,8 +30,8 @@ func TestMeshSubmarineHullStylesAndValidity(t *testing.T) {
 			out := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "mesh", "submarinehull",
-				"-style", tc.name,
+				"gen", "mesh", "submarine",
+				"-style", tc.style,
 				"-cradle=true",
 				"-lit=true",
 				"-seed", "7",
@@ -134,7 +135,7 @@ func TestMeshSubmarineHullDeterminismAndVariations(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "submarinehull",
+			"gen", "mesh", "submarine",
 			"-style", "wwii",
 			"-material", "weathered",
 			"-length", "36",
@@ -228,13 +229,17 @@ func TestMeshSubmarineHullUsageErrors(t *testing.T) {
 	out := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "submarinehull"},
-		{"gen", "mesh", "submarinehull", "extra.glb", "-o", out},
-		{"gen", "mesh", "submarinehull", "-style", "unknown", "-o", out},
-		{"gen", "mesh", "submarinehull", "-material", "unknown", "-o", out},
-		{"gen", "mesh", "submarinehull", "-length", "-5", "-o", out},
-		{"gen", "mesh", "submarinehull", "-beam", "-2", "-o", out},
-		{"gen", "mesh", "submarinehull", "-height", "-3", "-o", out},
+		{"gen", "mesh", "submarine", "-style", "nuclear"},
+		{"gen", "mesh", "submarine", "-style", "nuclear", "extra.glb", "-o", out},
+		{"gen", "mesh", "submarine", "-style", "unknown", "-o", out},
+		{"gen", "mesh", "submarine", "-style", "nuclear", "-material", "unknown", "-o", out},
+		{"gen", "mesh", "submarine", "-style", "nuclear", "-length", "-5", "-o", out},
+		{"gen", "mesh", "submarine", "-style", "nuclear", "-beam", "-2", "-o", out},
+		{"gen", "mesh", "submarine", "-style", "nuclear", "-height", "-3", "-o", out},
+		{"gen", "mesh", "submarine", "-style", "nuclear", "-arms=false", "-o", out},
+		{"gen", "mesh", "submarine", "-style", "wwii", "-hull-color", "#112233", "-o", out},
+		{"gen", "mesh", "submarine", "-style", "naval", "-beam", "3", "-o", out},
+		{"gen", "mesh", "submarine", "-style", "research", "-seed", "3", "-o", out},
 	}
 
 	for _, args := range cases {

@@ -13,7 +13,7 @@ import (
 
 var MeshsubmarineCommand = &clikit.Command{
 	Name:    "meshsubmarine",
-	Summary: "Generate procedural research, naval, nautilus, bathyscaphe, and sci-fi submarine GLBs",
+	Summary: "Generate procedural research, naval, nautilus, bathyscaphe, sci-fi, nuclear, WWII U-boat, and explorer submarine, and research submersible, bathysphere, and ROV GLBs",
 	Define:  msubDefine,
 }
 
@@ -33,16 +33,18 @@ func msubDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		trimColor  string
 		glassColor string
 		asJSON     bool
+		own        msubVariantFlags
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "submarine `style`: research, naval, nautilus, bathyscaphe, or scifi")
-	fs.Float64Var(&length, "length", defaults.Length, "overall hull `length` in meters (0 uses style default: 5.5 for research/scifi, 18 for naval/nautilus, 4 for bathyscaphe)")
+	fs.StringVar(&style, "style", defaults.Style, "submarine `style`: research, naval, nautilus, bathyscaphe, scifi, one of the exterior hulls "+strings.Join(msbmhStyleNames, ", ")+" (nuclear attack sub, WWII U-boat and yellow bathyscaphe explorer), or one of the submersibles "+strings.Join(msbmsStyleNames, ", ")+" (deep-sea research submersible, 1930s bathysphere and ROV pod)")
+	fs.Float64Var(&length, "length", defaults.Length, "overall hull `length` in meters (0 uses style default: 5.5 for research/scifi, 18 for naval/nautilus, 4 for bathyscaphe; with "+strings.Join(msbmsStyleNames, ", ")+", "+fmt.Sprintf("%.1f..%.1f, default %.1f", msbmsMinDepth, msbmsMaxDepth, msbmsDefaultDepth)+")")
 	fs.BoolVar(&lit, "lit", defaults.Lit, "illuminate front floodlights and viewport glow")
 	fs.StringVar(&hullColor, "hull-color", defaults.HullColor, "hull material `color` in #RRGGBB hex (empty uses style default)")
 	fs.StringVar(&trimColor, "trim-color", defaults.TrimColor, "trim and hardware `color` in #RRGGBB hex (empty uses style default)")
 	fs.StringVar(&glassColor, "glass-color", defaults.GlassColor, "viewport glass `color` in #RRGGBB hex (empty uses style default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	own.define(fs)
 
 	return func(args []string) error {
 		if len(args) != 0 {
@@ -54,10 +56,24 @@ func msubDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		variant := msubVariantArgs{style: style, length: length, lit: lit, out: outPath, asJSON: asJSON, own: own}
+		if _, ok := msbmhStyles[style]; ok {
+			return msbmhRun(a, set, variant)
+		}
+		if _, ok := msbmsStyles[style]; ok {
+			return msbmsRun(a, set, variant)
+		}
+		for _, name := range msubVariantOnly {
+			if set[name] {
+				return clikit.Usagef("-%s applies to -style %s only", name, strings.Join(append(append([]string{}, msbmhStyleNames...), msbmsStyleNames...), ", "))
+			}
+		}
 		switch style {
 		case "research", "naval", "nautilus", "bathyscaphe", "scifi":
 		default:
-			return clikit.Usagef("-style must be research, naval, nautilus, bathyscaphe, or scifi, got %q", style)
+			return clikit.Usagef("-style must be research, naval, nautilus, bathyscaphe, scifi, %s, or %s, got %q", strings.Join(msbmhStyleNames, ", "), strings.Join(msbmsStyleNames, ", "), style)
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length < 0 {

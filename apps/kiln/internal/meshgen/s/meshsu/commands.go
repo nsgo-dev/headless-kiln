@@ -7,8 +7,6 @@ import "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 var Generators = []*clikit.Command{
 	MeshsubmarineCommand,
 	MeshsubmarinedockCommand,
-	MeshsubmarinehullCommand,
-	MeshsubmersibleCommand,
 	MeshsubstationCommand,
 	MeshsubwaygateCommand,
 	MeshsubwaytrainCommand,
