@@ -51,7 +51,7 @@ const (
 
 var MeshblacksmithforgeCommand = &clikit.Command{
 	Name:    "meshblacksmithforge",
-	Summary: "Generate procedural medieval, dwarven, and portable field blacksmith hearth forge GLBs",
+	Summary: "Generate procedural medieval, dwarven, and portable field blacksmith hearth forge GLBs, stone and smelter hearths, and smithy forge stations",
 	Define:  mblsfDefine,
 }
 
@@ -139,11 +139,11 @@ func mblsfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mblsfDefaultStyle, "blacksmith forge `style`: medieval, dwarven, or field")
+	fs.StringVar(&style, "style", mblsfDefaultStyle, "blacksmith forge `style`: medieval, dwarven, field, one of "+strings.Join(mfghtStyleNames, ", ")+", the stone-arched hearth, dwarven vaulted smelter and riveted coal-pan forge with a quench barrel, or one of "+strings.Join(msmtStyleNames, ", ")+", the stone-hooded village forge, campaign armorer's station and subterranean master smithy with anvil, grindstone and weapon rack")
 	fs.StringVar(&material, "material", "", "material `preset`: stone, brick, basalt, or castiron (empty uses style default)")
-	fs.Float64Var(&width, "width", mblsfDefaultWidth, "hearth body `width` in meters (0.9..6.0)")
-	fs.Float64Var(&depth, "depth", mblsfDefaultDepth, "hearth body `depth` in meters (0.7..4.0)")
-	fs.Float64Var(&height, "height", mblsfDefaultHeight, "total chimney or hood `height` in meters (1.2..7.0)")
+	fs.Float64Var(&width, "width", mblsfDefaultWidth, "hearth body `width` in meters (0.9..6.0; 0.6..6.0 and default 1.8 with "+strings.Join(mfghtStyleNames, ", ")+"; > 0 and default 3.2 with "+strings.Join(msmtStyleNames, ", ")+")")
+	fs.Float64Var(&depth, "depth", mblsfDefaultDepth, "hearth body `depth` in meters (0.7..4.0; 0.5..4.5 and default 1.2 with "+strings.Join(mfghtStyleNames, ", ")+"; > 0 and default 2.2 with "+strings.Join(msmtStyleNames, ", ")+")")
+	fs.Float64Var(&height, "height", mblsfDefaultHeight, "total chimney or hood `height` in meters (1.2..7.0; 1.0..8.0 and default 2.8 with "+strings.Join(mfghtStyleNames, ", ")+"; > 0 and default 2.6 with "+strings.Join(msmtStyleNames, ", ")+")")
 	fs.BoolVar(&lit, "lit", mblsfDefaultLit, "enable glowing hot charcoal embers and incandescent heating sword billet")
 	fs.BoolVar(&bellows, "bellows", mblsfDefaultBellows, "include side double-chamber pleated leather bellows or hand-crank blower")
 	fs.BoolVar(&tools, "tools", mblsfDefaultTools, "include hanging tongs and hammer tool rack plus wooden quench bucket")
@@ -160,8 +160,16 @@ func mblsfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if _, ok := mfghtStyleValues[styleNorm]; ok {
+			return mfghtRun(a, set, mfghtArgs{style: styleNorm, width: width, depth: depth, height: height, lit: lit, bellows: bellows, seed: seed, out: outPath, asJSON: asJSON})
+		}
+		if _, ok := msmtStyleValues[styleNorm]; ok {
+			return msmtSmithyRun(a, set, msmtSmithyArgs{style: styleNorm, width: width, depth: depth, height: height, lit: lit, seed: seed, out: outPath, asJSON: asJSON})
+		}
 		if !mblsfValidStyle(styleNorm) {
-			return clikit.Usagef("-style must be medieval, dwarven, or field, got %q", style)
+			return clikit.Usagef("-style must be medieval, dwarven, field, %s or %s, got %q", strings.Join(mfghtStyleNames, ", "), strings.Join(msmtStyleNames, ", "), style)
 		}
 		matNorm := strings.ToLower(strings.TrimSpace(material))
 		if !mblsfValidMaterial(matNorm) {

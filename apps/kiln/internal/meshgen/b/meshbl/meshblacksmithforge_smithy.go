@@ -1,7 +1,6 @@
-package meshsm
+package meshbl
 
 import (
-	"flag"
 	"fmt"
 	"math"
 	"os"
@@ -29,12 +28,6 @@ const (
 	msmtDefaultLit    = true
 	msmtDefaultSeed   = int64(1)
 )
-
-var MeshsmithyCommand = &clikit.Command{
-	Name:    "meshsmithy",
-	Summary: "Generate procedural medieval blacksmith forge, field armorer anvil station, and dwarven great forge GLBs (village, field, dwarven)",
-	Define:  msmtSmithyDefine,
-}
 
 type msmtSmithyOptions struct {
 	style  string
@@ -64,105 +57,114 @@ type msmtSmithyResult struct {
 	BoundsMax   [3]float64 `json:"boundsMax"`
 }
 
-func msmtSmithyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath string
-		style   string
-		width   float64
-		depth   float64
-		height  float64
-		lit     bool
-		seed    int64
-		asJSON  bool
-	)
+// msmtStyleValues are the -style values of gen mesh blacksmithforge that build the forge stations kiln gen mesh smithy built before it was merged into blacksmithforge, each naming the smithy style it builds.
+var msmtStyleValues = map[string]string{
+	"village":      "village",
+	"armorer":      "field",
+	"subterranean": "dwarven",
+}
 
-	fs.StringVar(&outPath, "o", "", "output `.glb` file (required)")
-	fs.StringVar(&style, "style", msmtDefaultStyle, "smithy `style`: village, field, or dwarven")
-	fs.Float64Var(&width, "width", msmtDefaultWidth, "overall station width in `metres` (> 0)")
-	fs.Float64Var(&depth, "depth", msmtDefaultDepth, "overall station depth in `metres` (> 0)")
-	fs.Float64Var(&height, "height", msmtDefaultHeight, "overall station height in `metres` (> 0)")
-	fs.BoolVar(&lit, "lit", msmtDefaultLit, "enable emissive glow on hot forge coals and molten crucible")
-	fs.Int64Var(&seed, "seed", msmtDefaultSeed, "deterministic PRNG `seed` for coal, stone, and prop variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// msmtStyleNames lists msmtStyleValues in help order.
+var msmtStyleNames = []string{"village", "armorer", "subterranean"}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh smithy takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh smithy needs -o <output.glb>")
-		}
-		if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
-			return clikit.Usagef("-o must end in .glb, got %q", outPath)
-		}
+// msmtSmithyArgs are the blacksmithforge flags the smithy styles read.
+type msmtSmithyArgs struct {
+	style                string
+	width, depth, height float64
+	lit                  bool
+	seed                 int64
+	out                  string
+	asJSON               bool
+}
 
-		style = strings.ToLower(strings.TrimSpace(style))
-		switch style {
-		case "village", "field", "dwarven":
-		default:
-			return clikit.Usagef("-style must be village, field, or dwarven, got %q", style)
+// msmtSmithyRun builds a smithy style with its own builder: -width, -depth, -height, -lit and -seed keep their names and take smithy's defaults when unset and its ranges when set.
+func msmtSmithyRun(a *clikit.IO, set map[string]bool, v msmtSmithyArgs) error {
+	for _, name := range []string{"material", "bellows", "tools"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.style)
 		}
-
-		if !msmtIsFinite(width) || width <= 0 {
-			return clikit.Usagef("-width must be finite and > 0, got %v", width)
-		}
-		if !msmtIsFinite(depth) || depth <= 0 {
-			return clikit.Usagef("-depth must be finite and > 0, got %v", depth)
-		}
-		if !msmtIsFinite(height) || height <= 0 {
-			return clikit.Usagef("-height must be finite and > 0, got %v", height)
-		}
-
-		opts := msmtSmithyOptions{
-			style:  style,
-			width:  width,
-			depth:  depth,
-			height: height,
-			lit:    lit,
-			seed:   seed,
-		}
-
-		built, stats, err := msmtSmithyBuild(opts)
-		if err != nil {
-			return err
-		}
-
-		glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
-		if err != nil {
-			return fmt.Errorf("gen mesh smithy: export glb: %w", err)
-		}
-		if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-			return fmt.Errorf("gen mesh smithy: mkdir: %w", err)
-		}
-		if err := msmtWriteFileAtomic(outPath, glbBytes); err != nil {
-			return fmt.Errorf("gen mesh smithy: write glb: %w", err)
-		}
-
-		doc := msmtSmithyResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshsmithy"},
-			Output:      outPath,
-			Style:       opts.style,
-			Width:       opts.width,
-			Depth:       opts.depth,
-			Height:      opts.height,
-			Lit:         opts.lit,
-			HasEmissive: opts.lit,
-			Seed:        opts.seed,
-			Vertices:    stats.vertices,
-			Triangles:   stats.triangles,
-			Materials:   stats.materials,
-			Submeshes:   stats.submeshes,
-			Bytes:       len(glbBytes),
-			BoundsMin:   stats.boundsMin,
-			BoundsMax:   stats.boundsMax,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, %.2fx%.2fx%.2fm, lit=%t, mats=%d, verts=%d, tris=%d)\n",
-				doc.Output, doc.Style, doc.Width, doc.Depth, doc.Height, doc.Lit, doc.Materials, doc.Vertices, doc.Triangles)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+	outPath := v.out
+	if !strings.EqualFold(filepath.Ext(outPath), ".glb") {
+		return clikit.Usagef("-o must end in .glb, got %q", outPath)
+	}
+	width, depth, height := msmtDefaultWidth, msmtDefaultDepth, msmtDefaultHeight
+	if set["width"] {
+		width = v.width
+	}
+	if set["depth"] {
+		depth = v.depth
+	}
+	if set["height"] {
+		height = v.height
+	}
+	if !msmtIsFinite(width) || width <= 0 {
+		return clikit.Usagef("-width must be finite and > 0, got %v", width)
+	}
+	if !msmtIsFinite(depth) || depth <= 0 {
+		return clikit.Usagef("-depth must be finite and > 0, got %v", depth)
+	}
+	if !msmtIsFinite(height) || height <= 0 {
+		return clikit.Usagef("-height must be finite and > 0, got %v", height)
+	}
+	lit := msmtDefaultLit
+	if set["lit"] {
+		lit = v.lit
+	}
+	seed := msmtDefaultSeed
+	if set["seed"] {
+		seed = v.seed
+	}
+	asJSON := v.asJSON
+
+	opts := msmtSmithyOptions{
+		style:  msmtStyleValues[v.style],
+		width:  width,
+		depth:  depth,
+		height: height,
+		lit:    lit,
+		seed:   seed,
+	}
+
+	built, stats, err := msmtSmithyBuild(opts)
+	if err != nil {
+		return err
+	}
+
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
+	if err != nil {
+		return fmt.Errorf("gen mesh smithy: export glb: %w", err)
+	}
+	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
+		return fmt.Errorf("gen mesh smithy: mkdir: %w", err)
+	}
+	if err := msmtWriteFileAtomic(outPath, glbBytes); err != nil {
+		return fmt.Errorf("gen mesh smithy: write glb: %w", err)
+	}
+
+	doc := msmtSmithyResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshblacksmithforge"},
+		Output:      outPath,
+		Style:       opts.style,
+		Width:       opts.width,
+		Depth:       opts.depth,
+		Height:      opts.height,
+		Lit:         opts.lit,
+		HasEmissive: opts.lit,
+		Seed:        opts.seed,
+		Vertices:    stats.vertices,
+		Triangles:   stats.triangles,
+		Materials:   stats.materials,
+		Submeshes:   stats.submeshes,
+		Bytes:       len(glbBytes),
+		BoundsMin:   stats.boundsMin,
+		BoundsMax:   stats.boundsMax,
+	}
+	if !asJSON {
+		fmt.Fprintf(a.Stdout, "%s (style=%s, %.2fx%.2fx%.2fm, lit=%t, mats=%d, verts=%d, tris=%d)\n",
+			doc.Output, doc.Style, doc.Width, doc.Depth, doc.Height, doc.Lit, doc.Materials, doc.Vertices, doc.Triangles)
+	}
+	return a.Finish(asJSON, &doc, &doc.Result)
 }
 
 // ---------------------------------------------------------------------------
