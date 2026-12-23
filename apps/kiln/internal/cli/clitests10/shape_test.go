@@ -235,10 +235,10 @@ func TestShapeCLICorrectiveWithEmbeddedAnim(t *testing.T) {
 		Indices:   baseMesh.Indices,
 	}, nil)
 
-	// Run kiln shape corrective -sculpt <sculptPath> -anim bend -t 1.0 -name elbow_fix
+	// Run kiln shape corrective -sculpt <sculptPath> -clip bend -t 1.0 -name elbow_fix
 	code, stdout, stderr := clitest1.RunCapture(t, "shape", "corrective",
 		"-sculpt", sculptPath,
-		"-anim", "bend",
+		"-clip", "bend",
 		"-t", "1.0",
 		"-name", "elbow_fix",
 		"-o", outPath,
@@ -299,6 +299,8 @@ func TestShapeCLIUsageErrors(t *testing.T) {
 		{"shape", "list", "-o", "out.glb", src},
 		{"shape", "mix", "-weights", "smile=1", "-name", "a", "-bake", src},
 		{"shape", "corrective", "-sculpt", src, "-name", "c", "-anim", "a", "-frame", "1", "-t", "0.5", src},
+		{"shape", "corrective", "-sculpt", src, "-name", "c", "-anim", "walk", src},
+		{"shape", "corrective", "-sculpt", src, "-name", "c", "-frame", "0", "-clip", "walk", src},
 	}
 	for _, args := range cases {
 		code, _, _ := clitest1.RunCapture(t, args...)
