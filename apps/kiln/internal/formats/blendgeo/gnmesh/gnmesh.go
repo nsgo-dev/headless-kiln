@@ -1,6 +1,6 @@
-// Package gnmesh evaluates the mesh operations, topology and sampling nodes of Blender's geometry nodes: the topology lookups (Corners of Vertex, Face and Edge, Edges of Vertex and Corner, Face of Corner, Vertex of Corner, Offset Corner in Face) and the mesh measures (Edge Angle, Edge Neighbors, Edge Vertices, Face Area, Is Face Planar, Face Neighbors, Vertex Neighbors, Mesh Island).
+// Package gnmesh evaluates the mesh operations, topology and sampling nodes of Blender's geometry nodes: the topology lookups (Corners of Vertex, Face and Edge, Edges of Vertex and Corner, Face of Corner, Vertex of Corner, Offset Corner in Face) and the mesh measures (Edge Angle, Edge Neighbors, Edge Vertices, Face Area, Is Face Planar, Face Neighbors, Vertex Neighbors, Mesh Island); the field statistics (Accumulate Field, Evaluate at Index, Evaluate on Domain, Field Average, Field Variance, Field Min & Max, Attribute Statistic, Sample Index); and the nodes that walk the mesh or its positions (Blur Attribute, Face Group Boundaries, Edges to Face Groups, Shortest Edge Paths, Edge Paths to Selection, Index of Nearest).
 //
-// Written from the Blender manual and the values Blender 5.2 evaluates for testdata/gen/make_topo_fixtures.py, without reference to Blender's source code.
+// Written from the Blender manual and the values Blender 5.2 evaluates for testdata/gen/make_topo_fixtures.py and make_field_fixtures.py, without reference to Blender's source code.
 package gnmesh
 
 import "github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
@@ -31,5 +31,19 @@ func Nodes() gn.Registry {
 		"GeometryNodeInputMeshFaceNeighbors":   {Exec: faceNeighbors},
 		"GeometryNodeInputMeshVertexNeighbors": {Exec: vertexNeighbors},
 		"GeometryNodeInputMeshIsland":          {Exec: meshIsland},
+		"GeometryNodeAccumulateField":          {Exec: accumulateField},
+		"GeometryNodeFieldAtIndex":             {Exec: fieldAtIndex},
+		"GeometryNodeFieldOnDomain":            {Exec: fieldOnDomain},
+		"GeometryNodeFieldAverage":             {Exec: fieldAverage},
+		"GeometryNodeFieldVariance":            {Exec: fieldVariance},
+		"GeometryNodeFieldMinAndMax":           {Exec: fieldMinAndMax},
+		"GeometryNodeAttributeStatistic":       {Exec: attributeStatistic},
+		"GeometryNodeSampleIndex":              {Exec: sampleIndex},
+		"GeometryNodeBlurAttribute":            {Exec: blurAttribute},
+		"GeometryNodeMeshFaceSetBoundaries":    {Exec: faceGroupBoundaries},
+		"GeometryNodeEdgesToFaceGroups":        {Exec: edgesToFaceGroups},
+		"GeometryNodeInputShortestEdgePaths":   {Exec: shortestEdgePaths},
+		"GeometryNodeEdgePathsToSelection":     {Exec: edgePathsToSelection},
+		"GeometryNodeIndexOfNearest":           {Exec: indexOfNearest, Implicit: map[string]gn.Implicit{"Position": gn.ImplicitPosition}},
 	}
 }
