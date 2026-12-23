@@ -1,4 +1,4 @@
-# Builds testdata/deform/texture_<suffix>.blend, objects whose Displace modifiers sample legacy textures: every procedural type, image textures over packed 8-bit and 16-bit PNG files in each colour space and alpha mode, generated images, a missing file and no image, with the Image texture's sampling settings, through every texture coordinate mode (Local, Global, Object, a bone, UV by name and the active UV map) and every direction in local and global space; and texture_<suffix>.json, where Blender moves every vertex of each mesh object, in the object's own space and vertex order.
+# Builds testdata/deform/texture_<suffix>.blend, objects whose Displace, Wave and Warp modifiers sample legacy textures: every procedural type, image textures over packed 8-bit and 16-bit PNG files in each colour space and alpha mode, generated images, a missing file and no image, with the Image texture's sampling settings, through every texture coordinate mode (Local, Global, Object, a bone, UV by name and the active UV map) and every Displace direction in local and global space; and texture_<suffix>.json, where Blender moves every vertex of each mesh object, in the object's own space and vertex order.
 #
 #   timeout 120 Blender -b --factory-startup --disable-autoexec --python make_texture_fixtures.py -- <testdata dir>/deform <suffix>
 import bmesh
@@ -60,20 +60,25 @@ def grid(name, n=11, size=1.3):
 placed = [0]
 
 
-def displaced(name, tex, **props):
-    """An object of its own grid displaced by tex with the Displace settings props, placed on a row, turned and scaled so global coordinates and directions differ from local ones."""
+def textured(name, kind, tex, **props):
+    """An object of its own grid whose modifier of kind samples tex, with the settings props, placed on a row, turned and scaled so global coordinates and directions differ from local ones."""
     k = placed[0]
     placed[0] += 1
     ob = link(bpy.data.objects.new(name, grid(name)))
     ob.location = (3.5 * (k % 10), 3.5 * (k // 10), 0.2 * (k % 3))
     ob.rotation_euler = (0.2, -0.1, 0.3)
     ob.scale = (1.1, 0.9, 1.2)
-    m = ob.modifiers.new("Displace", "DISPLACE")
+    m = ob.modifiers.new(kind.title(), kind)
     m.texture = tex
-    m.strength, m.mid_level, m.direction = 0.6, 0.4, "NORMAL"
     for key, val in props.items():
         setattr(m, key, val)
     return ob
+
+
+def displaced(name, tex, **props):
+    """An object displaced by tex: strength 0.6 about a midlevel of 0.4 along the normals unless props say otherwise."""
+    props = {"strength": 0.6, "mid_level": 0.4, "direction": "NORMAL", **props}
+    return textured(name, "DISPLACE", tex, **props)
 
 
 def texture(name, kind, **props):
@@ -227,6 +232,28 @@ def build_images():
     displaced("DispImageNone", texture("ImageNone", "IMAGE"), direction="X")
 
 
+def build_wave_warp():
+    clouds = texture("WaveClouds", "CLOUDS", noise_scale=0.45, cloud_type="COLOR")
+    wave = {"height": 0.5, "width": 1.6, "narrowness": 1.2, "speed": 0.0, "start_position_x": -0.4}
+    textured("WaveTexLocal", "WAVE", clouds, **wave)
+    textured("WaveTexGlobalNormal", "WAVE", texture("WaveMarble", "MARBLE", noise_scale=0.5), texture_coords="GLOBAL", use_normal=True, **wave)
+    mapper = link(bpy.data.objects.new("WaveMapper", None))
+    mapper.location, mapper.rotation_euler, mapper.scale = (-0.5, 0.8, 0.0), (0.0, 0.5, 0.9), (1.2, 0.7, 1.0)
+    textured("WaveTexObject", "WAVE", clouds, texture_coords="OBJECT", texture_coords_object=mapper, use_cyclic=False, **wave)
+    b8 = bpy.data.images["Rgba8"]
+    textured("WaveTexImageUV", "WAVE", image_tex("WaveImage", b8, extension="REPEAT"), texture_coords="UV", uv_layer="UVMap", **wave)
+    for name, tex, props in (("WarpTexLocal", clouds, {}), ("WarpTexImageUV", image_tex("WarpImage", b8, use_interpolation=True), {"texture_coords": "UV"}), ("WarpTexGlobal", texture("WarpWood", "WOOD", noise_scale=0.3), {"texture_coords": "GLOBAL", "falloff_type": "SMOOTH", "falloff_radius": 2.5})):
+        ob = textured(name, "WARP", tex, **props)
+        bpy.context.view_layer.update()
+        src = link(bpy.data.objects.new(name + "From", None))
+        src.location = ob.matrix_world.translation
+        dst = link(bpy.data.objects.new(name + "To", None))
+        dst.location = ob.matrix_world.translation + __import__("mathutils").Vector((0.3, -0.2, 0.6))
+        dst.rotation_euler = (0.2, 0.0, 0.5)
+        m = ob.modifiers["Warp"]
+        m.object_from, m.object_to, m.strength = src, dst, 0.9
+
+
 def deformed(ob):
     deps = bpy.context.evaluated_depsgraph_get()
     ev = ob.evaluated_get(deps)
@@ -239,6 +266,7 @@ def deformed(ob):
 build_procedural()
 build_coords()
 build_images()
+build_wave_warp()
 bpy.context.view_layer.update()
 truth = {"blender": bpy.app.version_string, "deformed": {ob.name: deformed(ob) for ob in scene.objects if ob.type == "MESH"}}
 os.makedirs(OUT, exist_ok=True)

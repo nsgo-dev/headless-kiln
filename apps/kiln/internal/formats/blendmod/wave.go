@@ -1,7 +1,6 @@
 package blendmod
 
 import (
-	"errors"
 	"math"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
@@ -19,12 +18,9 @@ const (
 	waveNormalZ = 128
 )
 
-// Wave is the Wave modifier at the scene's current frame, as Blender's evaluated meshes show it. At time t, the frame less the time offset, a vertex's distance d from the start (its signed X or Y distance with one motion axis on, its distance in the XY plane with both, from the start position or the start object in the object's space) sits x = d - speed·t from the wave's centre. The wave lifts it by height·(exp(-n²x²) - exp(-n²w²)) for |x| < w, n the narrowness and w the width; a cyclic wave repeats every 2w behind its front (x ≤ w). Past its lifetime the height falls by the square root of the time since over the damping time, and a falloff radius scales it by one less the vertex's distance over the radius. The lift goes along the object's Z axis, or along the vertex's normal limited to the chosen axes, times its vertex group weight.
+// Wave is the Wave modifier at the scene's current frame, as Blender's evaluated meshes show it. At time t, the frame less the time offset, a vertex's distance d from the start (its signed X or Y distance with one motion axis on, its distance in the XY plane with both, from the start position or the start object in the object's space) sits x = d - speed·t from the wave's centre. The wave lifts it by height·(exp(-n²x²) - exp(-n²w²)) for |x| < w, n the narrowness and w the width; a cyclic wave repeats every 2w behind its front (x ≤ w). Past its lifetime the height falls by the square root of the time since over the damping time, and a falloff radius scales it by one less the vertex's distance over the radius. The lift goes along the object's Z axis, or along the vertex's normal limited to the chosen axes, times its vertex group weight and its texture's intensity, sampled as blend.ModifierTexture does at the positions it moves.
 func Wave(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error) {
 	v := md.Value
-	if v.Ptr("texture") != 0 {
-		return nil, errors.New("a texture is not evaluated")
-	}
 	flag := v.Int("flag")
 	if flag&(waveX|waveY) == 0 {
 		return m, nil
@@ -56,7 +52,12 @@ func Wave(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error
 	weights := groupWeights(o, m, v.String("defgrp_name"), flag&waveInvert != 0)
 	floor := math.Exp(-narrow * narrow * width * width)
 	normalAxes := [3]bool{flag&waveNormalX != 0, flag&waveNormalY != 0, flag&waveNormalZ != 0}
-	return movedBy(m, func(ps [][3]float32) func(int, [3]float64) [3]float64 {
+	var texErr error
+	out := movedBy(m, func(ps [][3]float32) func(int, [3]float64) [3]float64 {
+		tex, err := blend.ModifierTexture(o, m, md, ps)
+		if err != nil {
+			texErr = err
+		}
 		var normals [][3]float32
 		if flag&waveNormal != 0 {
 			moved := *m
@@ -83,6 +84,9 @@ func Wave(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error
 				return p
 			}
 			lift := height * (math.Exp(-narrow*narrow*x*x) - floor) * weightAt(weights, vi)
+			if tex != nil {
+				lift *= float64(tex[vi].Intensity)
+			}
 			if radius > 0 {
 				lift *= max(0, 1-along/radius)
 			}
@@ -98,5 +102,9 @@ func Wave(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error
 			}
 			return p
 		}
-	}), nil
+	})
+	if texErr != nil {
+		return nil, texErr
+	}
+	return out, nil
 }
