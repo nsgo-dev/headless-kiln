@@ -1,8 +1,10 @@
 package gncurve
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
@@ -17,7 +19,7 @@ const (
 	fillNonZero   = 1
 )
 
-// fillCurve fills the curves of each Group ID in the XY plane: a mesh of all their evaluated points, flattened, an open curve closed, with faces up over each area the curves enclose by the fill rule, Even-Odd filling where a point lies inside an odd number of curves and Non-Zero where the curves wind round it on balance. Triangles are the constrained Delaunay triangulation of the outlines; N-gons each area's outline, an area with holes the triangles merged as far as faces without holes allow, which Blender splits by other edges. The faces' order and first corners are kiln's own; Blender orders them as its triangulator finds them.
+// fillCurve fills the curves of each Group ID in the XY plane: a mesh of all their evaluated points, flattened, an open curve closed, with faces up over each area the curves enclose by the fill rule, Even-Odd filling where a point lies inside an odd number of curves and Non-Zero where the curves wind round it on balance. Triangles are the constrained Delaunay triangulation of the outlines; N-gons each area's outline, an area with holes its triangles merged across their shortest edges first, as far as faces that pass no point twice allow, which splits it as Blender does. The faces' order and first corners are kiln's own; Blender orders them as its triangulator finds them.
 func fillCurve(x *gn.Exec) error {
 	mode, err := x.Single("Mode", gn.TMenu)
 	if err != nil {
@@ -170,7 +172,7 @@ func fillLoops(pts [][2]float64, loops [][]int, nonZero, ngons bool) ([][]int, e
 			return nil, err
 		}
 		if ngons {
-			faces = append(faces, mergeFaces(tris, outer, holes)...)
+			faces = append(faces, mergeFaces(pts, tris, outer, holes)...)
 			continue
 		}
 		for _, t := range tris {
@@ -330,8 +332,8 @@ func constrainedDelaunay(pts [][2]float64, outer []int, holes [][]int) ([][3]int
 	return out, nil
 }
 
-// mergeFaces merges triangles tris of an area with outline outer and holes across their edges inside it, each merge kept while the merged face's outline passes no point twice.
-func mergeFaces(tris [][3]int, outer []int, holes [][]int) [][]int {
+// mergeFaces merges triangles tris of an area with outline outer and holes across their edges inside it, shortest edge first, as Blender does, each merge kept while the merged face's outline passes no point twice.
+func mergeFaces(pts [][2]float64, tris [][3]int, outer []int, holes [][]int) [][]int {
 	fixed := map[[2]int]bool{}
 	for _, l := range append([][]int{outer}, holes...) {
 		for i, p := range l {
@@ -340,53 +342,57 @@ func mergeFaces(tris [][3]int, outer []int, holes [][]int) [][]int {
 		}
 	}
 	faces := make([][]int, len(tris))
+	var edges [][2]int
+	seen := map[[2]int]bool{}
 	for i, t := range tris {
 		faces[i] = t[:]
-	}
-	for {
-		merged := false
-		for i := 0; i < len(faces) && !merged; i++ {
-			for j := i + 1; j < len(faces) && !merged; j++ {
-				if f, ok := joinFaces(faces[i], faces[j], fixed); ok {
-					faces[i] = f
-					faces = slices.Delete(faces, j, j+1)
-					merged = true
-				}
+		for k, p := range t {
+			e := [2]int{min(p, t[(k+1)%3]), max(p, t[(k+1)%3])}
+			if !fixed[e] && !seen[e] {
+				seen[e] = true
+				edges = append(edges, e)
 			}
 		}
-		if !merged {
-			return faces
+	}
+	length := func(e [2]int) float64 { return math.Hypot(pts[e[0]][0]-pts[e[1]][0], pts[e[0]][1]-pts[e[1]][1]) }
+	slices.SortStableFunc(edges, func(a, b [2]int) int { return cmp.Compare(length(a), length(b)) })
+	for _, e := range edges {
+		ia, ib := -1, -1
+		for i, f := range faces {
+			if j := slices.Index(f, e[0]); j >= 0 && f[(j+1)%len(f)] == e[1] {
+				ia = i
+			} else if j >= 0 && f[(j+len(f)-1)%len(f)] == e[1] {
+				ib = i
+			}
+		}
+		if ia < 0 || ib < 0 || ia == ib {
+			continue
+		}
+		if f, ok := joinFaces(faces[ia], faces[ib], e[0], e[1]); ok {
+			faces[ia] = f
+			faces = slices.Delete(faces, ib, ib+1)
 		}
 	}
+	return faces
 }
 
-// joinFaces joins faces a and b across one edge they share that is not fixed, when the joined outline passes no point twice.
-func joinFaces(a, b []int, fixed map[[2]int]bool) ([]int, bool) {
-	for i := range a {
-		p, q := a[i], a[(i+1)%len(a)]
-		if fixed[[2]int{min(p, q), max(p, q)}] {
-			continue
-		}
-		j := slices.Index(b, q)
-		if j < 0 || b[(j+1)%len(b)] != p {
-			continue
-		}
-		// a runs ... p q ..., b runs ... q p ...: the joined face runs from q round a to p, then on round b from p to q.
-		var out []int
-		for k := range len(a) {
-			out = append(out, a[(i+1+k)%len(a)])
-		}
-		for k := 2; k < len(b); k++ {
-			out = append(out, b[(j+k)%len(b)])
-		}
-		seen := map[int]bool{}
-		for _, v := range out {
-			if seen[v] {
-				return nil, false
-			}
-			seen[v] = true
-		}
-		return out, true
+// joinFaces joins face a, which runs from p to q, and face b, which runs from q to p, across that edge, when the joined outline passes no point twice.
+func joinFaces(a, b []int, p, q int) ([]int, bool) {
+	i, j := slices.Index(a, p), slices.Index(b, q)
+	// The joined face runs from q round a to p, then on round b from p to q.
+	var out []int
+	for k := range len(a) {
+		out = append(out, a[(i+1+k)%len(a)])
 	}
-	return nil, false
+	for k := 2; k < len(b); k++ {
+		out = append(out, b[(j+k)%len(b)])
+	}
+	seen := map[int]bool{}
+	for _, v := range out {
+		if seen[v] {
+			return nil, false
+		}
+		seen[v] = true
+	}
+	return out, true
 }
