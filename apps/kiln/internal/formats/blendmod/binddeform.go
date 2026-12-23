@@ -14,6 +14,7 @@ const (
 	surfaceInvert      = 2
 	surfaceSparse      = 4
 	laplacianDefBound  = 1
+	laplacianDefInvert = 2
 	surfaceModeTri     = 0
 	surfaceModePolygon = 1
 	surfaceModeCentred = 2
@@ -175,12 +176,4 @@ func surfacePlace(b blend.Value, tp [][3]float64) ([3]float64, bool) {
 		return [3]float64{}, false
 	}
 	return add(p, scale3(normal, b.Float("normal_dist"))), true
-}
-
-// LaplacianDeform is the Laplacian Deform modifier: unbound, it leaves the mesh as it is, as Blender does; bound, it is an error.
-func LaplacianDeform(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error) {
-	if md.Value.Int("flag")&laplacianDefBound == 0 {
-		return m, nil
-	}
-	return nil, errors.New("a bound Laplacian Deform is not evaluated")
 }

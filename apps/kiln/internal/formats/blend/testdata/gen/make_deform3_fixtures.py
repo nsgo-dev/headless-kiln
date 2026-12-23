@@ -147,33 +147,51 @@ def build_surface_deform():
 
 
 def build_laplacian_deform():
-    def strip(name, loc):
-        def build(bm):
-            bmesh.ops.create_grid(bm, x_segments=6, y_segments=3, size=1.0)
-            for v in bm.verts:
-                v.co.x *= 2
-                v.co.z = 0.1 * math.sin(3 * v.co.x) + 0.05 * v.co.y
+    # Closed meshes jittered off every symmetry, so that each vertex has one edge lying nearest its tangent plane: a quad bar, the same cut into triangles, and a cylinder with seven-sided caps, each held at both ends with a hook moving and turning one end.
+    def bar(bm, tris):
+        bmesh.ops.create_cube(bm, size=1.0)
+        bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=3, use_grid_fill=True)
+        for v in bm.verts:
+            v.co.x *= 4
+            v.co += Vector((rng.uniform(-0.04, 0.04), rng.uniform(-0.04, 0.04), rng.uniform(-0.04, 0.04)))
+        if tris:
+            bmesh.ops.triangulate(bm, faces=bm.faces[:])
+
+    def cylinder(bm):
+        bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=7, radius1=0.6, radius2=0.6, depth=4)
+        bmesh.ops.subdivide_edges(bm, edges=[e for e in bm.edges if abs(e.verts[0].co.z - e.verts[1].co.z) > 1], cuts=6)
+        for v in bm.verts:
+            v.co = Vector((v.co.z, v.co.x, v.co.y))
+            v.co += Vector((rng.uniform(-0.04, 0.04), rng.uniform(-0.04, 0.04), rng.uniform(-0.04, 0.04)))
+
+    def held(name, loc, build, repeat, bound=True, invert=False):
         ob = bmesh_object(name, build)
         ob.location = loc
         g = ob.vertex_groups.new(name="Anchor")
         h = ob.vertex_groups.new(name="Handle")
         for v in ob.data.vertices:
-            if abs(v.co.x) > 1.5:
-                g.add([v.index], 1.0, "REPLACE")
+            if (abs(v.co.x) <= 1.5) if invert else (abs(v.co.x) > 1.5):
+                g.add([v.index], 1.0 if abs(v.co.x) > 1.7 or invert else 0.5, "REPLACE")
             if v.co.x > 1.5:
                 h.add([v.index], 1.0, "REPLACE")
         handle = link(bpy.data.objects.new(name + "Handle", None))
+        handle.location = loc
         hook = ob.modifiers.new("Hook", "HOOK")
         hook.object, hook.vertex_group = handle, "Handle"
         m = ob.modifiers.new("LaplacianDeform", "LAPLACIANDEFORM")
-        m.vertex_group, m.iterations = "Anchor", 2
-        return ob, m, handle
+        m.vertex_group, m.iterations, m.invert_vertex_group = "Anchor", repeat, invert
+        if bound:
+            bind(ob, m, bpy.ops.object.laplaciandeform_bind)
+        handle.location = (loc[0] + 0.4, loc[1] + 0.5, loc[2] + 0.6)
+        handle.rotation_euler = (0.3, 0.1, 0.4)
 
-    ob, m, handle = strip("LaplacianBound", (0, -12, 0))
-    bind(ob, m, bpy.ops.object.laplaciandeform_bind)
-    handle.location = (0.3, 0.5, 0.8)
-    _, _, handle = strip("LaplacianUnbound", (0, -14, 0))
-    handle.location = (0.3, 0.5, 0.8)
+    held("LaplacianBound", (0, -12, 0), lambda bm: bar(bm, False), 2)
+    held("LaplacianOnce", (0, -14, 0), lambda bm: bar(bm, False), 0)
+    held("LaplacianRepeat", (0, -16, 0), lambda bm: bar(bm, False), 6)
+    held("LaplacianInvert", (0, -18, 0), lambda bm: bar(bm, False), 3, invert=True)
+    held("LaplacianTris", (0, -20, 0), lambda bm: bar(bm, True), 3)
+    held("LaplacianNgon", (0, -22, 0), cylinder, 3)
+    held("LaplacianUnbound", (0, -24, 0), lambda bm: bar(bm, False), 2, bound=False)
 
 
 def deformed(ob):
