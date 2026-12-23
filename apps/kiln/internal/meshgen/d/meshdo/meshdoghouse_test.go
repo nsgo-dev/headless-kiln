@@ -56,25 +56,32 @@ func TestMeshDoghouseCLIOperations(t *testing.T) {
 		t.Fatalf("expected multi-material classic doghouse GLB, got %d materials", len(g.Materials))
 	}
 
-	// Plain text coop run with -bowl=false.
-	outCoop := filepath.Join(dir, "coop.glb")
+	// Plain text hutch run with -bowl=false.
+	outHutch := filepath.Join(dir, "hutch_plain.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "doghouse",
-		"-style", "coop",
+		"-style", "hutch",
 		"-bowl=false",
-		"-o", outCoop,
+		"-o", outHutch,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh doghouse coop exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh doghouse hutch exit %d, stderr=%s", code, stderr.String())
 	}
-	if !strings.Contains(stdout.String(), outCoop) ||
-		!strings.Contains(stdout.String(), "style=coop") ||
+	if !strings.Contains(stdout.String(), outHutch) ||
+		!strings.Contains(stdout.String(), "style=hutch") ||
 		!strings.Contains(stdout.String(), "bowl=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
 	}
 
-	// Remaining styles via JSON to confirm CLI dispatch for all 5 archetypes.
+	// The coop style moved to kiln gen mesh henhouse; asking for it names that generator.
+	stdout.Reset()
+	stderr.Reset()
+	if code := Run([]string{"gen", "mesh", "doghouse", "-style", "coop", "-o", filepath.Join(dir, "coop.glb")}, nil, &stdout, &stderr); code != ExitUsage || !strings.Contains(stderr.String(), "kiln gen mesh henhouse") {
+		t.Fatalf("doghouse -style coop: exit %d, stderr=%q, want a usage error naming henhouse", code, stderr.String())
+	}
+
+	// Remaining styles via JSON to confirm CLI dispatch for all 4 archetypes.
 	for _, st := range []string{"cottage", "hutch", "modern"} {
 		outPath := filepath.Join(dir, st+".glb")
 		stdout.Reset()

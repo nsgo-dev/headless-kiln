@@ -11,7 +11,7 @@ import (
 )
 
 func TestBuildDrillAllPresets(t *testing.T) {
-	presets := []string{"tbm", "mole", "press", "handheld", "steampunk"}
+	presets := []string{"tbm", "mole", "handheld", "steampunk"}
 	for _, preset := range presets {
 		t.Run(preset, func(t *testing.T) {
 			opts := DefaultMeshDrillOptions()

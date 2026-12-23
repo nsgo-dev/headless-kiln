@@ -38,7 +38,7 @@ func mbedDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "bed `style`: inn, canopy, bunk, bedroll, or scifi")
+	fs.StringVar(&style, "style", defaults.Style, "bed `style`: inn, canopy, bunk, bedroll, or scifi; kiln gen mesh bunkbed and kiln gen mesh canopybed are the full versions of bunk and canopy")
 	fs.Float64Var(&length, "length", defaults.Length, "bed `length` in meters (0.6..8.0)")
 	fs.Float64Var(&width, "width", defaults.Width, "bed `width` in meters (0.4..8.0)")
 	fs.IntVar(&pillows, "pillows", defaults.Pillows, "number of `pillows` (0..2)")

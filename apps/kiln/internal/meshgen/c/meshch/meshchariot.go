@@ -37,7 +37,7 @@ func mchtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "vehicle `style`: roman, carriage, stagecoach, sled, or rickshaw")
+	fs.StringVar(&style, "style", defaults.Style, "vehicle `style`: roman, carriage, stagecoach, sled, or rickshaw; kiln gen mesh carriage is the full version of carriage")
 	fs.Float64Var(&length, "length", defaults.Length, "overall body `length` in meters (0 uses realistic default per style, otherwise 0.8..12.0)")
 	fs.IntVar(&spokes, "spokes", defaults.Spokes, "wheel spoke `count` (6..16)")
 	fs.BoolVar(&scythes, "scythes", defaults.Scythes, "add bronze hub scythe blades to roman chariot wheels")

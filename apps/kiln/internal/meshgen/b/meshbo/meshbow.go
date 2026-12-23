@@ -37,7 +37,7 @@ func mbowDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", string(defaults.Style), "bow `style`: recurve, longbow, compound, crossbow, or scifi")
+	fs.StringVar(&style, "style", string(defaults.Style), "bow `style`: recurve, longbow, compound, crossbow, or scifi; kiln gen mesh crossbow is the full version of crossbow")
 	fs.Float64Var(&length, "length", defaults.Length, "bow tip-to-tip height in `metres`, or stock length for crossbow (0 uses style default: 1.45m, 0.85m for crossbow)")
 	fs.Float64Var(&draw, "draw", defaults.Draw, "draw pull `factor` in [0, 1] (0 = braced, 1 = full V-draw)")
 	fs.BoolVar(&arrow, "arrow", defaults.Arrow, "nock a feathered arrow or crossbow bolt onto the bowstring at the current -draw pose")

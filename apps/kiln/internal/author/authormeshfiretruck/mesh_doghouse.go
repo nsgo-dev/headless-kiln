@@ -25,11 +25,11 @@ const (
 )
 
 // MeshDoghouseOptions configures BuildMeshDoghouse and WriteMeshDoghouseGLB for
-// procedural backyard wooden doghouses, cozy cottage kennels, chicken coops,
+// procedural backyard wooden doghouses, cozy cottage kennels,
 // rabbit hutches, and modern pet pavilions.
 type MeshDoghouseOptions struct {
 	// Style selects the pet-shelter archetype:
-	// classic, cottage, coop, hutch, or modern (default "classic").
+	// classic, cottage, hutch, or modern (default "classic").
 	Style string
 	// Width is the structure width along X in meters (0 uses style default; otherwise [0.3, 6.0]).
 	Width float64
@@ -65,8 +65,6 @@ func MeshDoghouseStyleDefaults(style string) (width, depth, height float64) {
 	switch strings.ToLower(strings.TrimSpace(style)) {
 	case "cottage":
 		return 1.15, 1.30, 1.25
-	case "coop":
-		return 1.45, 1.10, 1.65
 	case "hutch":
 		return 1.50, 0.75, 1.25
 	case "modern":
@@ -108,8 +106,6 @@ func mdghStyleDefaultColors(style string) (wallHex, roofHex, trimHex string) {
 	switch style {
 	case "cottage":
 		return "#e6dcc8", "#6d3b2c", "#4d3624"
-	case "coop":
-		return "#a83c32", "#474b4e", "#efeae0"
 	case "hutch":
 		return "#b88a58", "#4d5947", "#6f4f32"
 	case "modern":
@@ -125,9 +121,9 @@ func mdghNormalizeOptions(opts MeshDoghouseOptions) (mdghNormalizedOpts, error) 
 		style = mdghDefaultStyle
 	}
 	switch style {
-	case "classic", "cottage", "coop", "hutch", "modern":
+	case "classic", "cottage", "hutch", "modern":
 	default:
-		return mdghNormalizedOpts{}, fmt.Errorf("gen mesh doghouse: style must be classic, cottage, coop, hutch, or modern, got %q", opts.Style)
+		return mdghNormalizedOpts{}, fmt.Errorf("gen mesh doghouse: style must be classic, cottage, hutch, or modern, got %q", opts.Style)
 	}
 
 	defW, defD, defH := MeshDoghouseStyleDefaults(style)
@@ -208,8 +204,6 @@ func BuildMeshDoghouse(opts MeshDoghouseOptions) (*scenemodel.Built, MeshDoghous
 		mdghBuildClassic(b, cfg, rng)
 	case "cottage":
 		mdghBuildCottage(b, cfg, rng)
-	case "coop":
-		mdghBuildCoop(b, cfg, rng)
 	case "hutch":
 		mdghBuildHutch(b, cfg, rng)
 	case "modern":
@@ -295,7 +289,7 @@ func mdghNewBuilder(cfg mdghNormalizedOpts) *mdghBuilder {
 			mdghSRGBToLinear(0.80),
 			mdghSRGBToLinear(0.83),
 		}
-	} else if cfg.style == "coop" || cfg.style == "hutch" {
+	} else if cfg.style == "hutch" {
 		bowlCol = [3]float64{
 			mdghSRGBToLinear(0.32),
 			mdghSRGBToLinear(0.52),
@@ -644,117 +638,6 @@ func mdghBuildCottage(b *mdghBuilder, cfg mdghNormalizedOpts, rng *mdghRNG) {
 		bowlX := -w*0.5 + bowlR*1.15
 		bowlZ := cabinZ1 + deckExtend*0.55
 		mdghAddPetBowl(b, bowlX, floorTopY, bowlZ, bowlR, bowlH)
-	}
-}
-
-// ---------------------------------------------------------------------------
-// Style 3: Coop (Farmyard elevated wooden chicken coop with ramp & nest box)
-// ---------------------------------------------------------------------------
-
-func mdghBuildCoop(b *mdghBuilder, cfg mdghNormalizedOpts, rng *mdghRNG) {
-	w, d, h := cfg.width, cfg.depth, cfg.height
-	nestW := w * 0.24
-	bodyW := w - nestW
-	bodyCX := -nestW * 0.5
-	bodyX0 := bodyCX - bodyW*0.5
-	bodyX1 := bodyCX + bodyW*0.5
-
-	legH := h * 0.30
-	floorT := mdghClamp(h*0.035, 0.03, 0.06)
-	floorTopY := legH + floorT
-	eaveY := h * 0.72
-	wallH := eaveY - floorTopY
-	if wallH < 0.20 {
-		wallH = 0.20
-		eaveY = floorTopY + wallH
-	}
-	peakY := h
-	wallT := mdghClamp(bodyW*0.045, 0.035, 0.07)
-
-	// 4 sturdy elevated legs grounded at Y = 0 with lower cross-stretchers.
-	legW := mdghClamp(bodyW*0.065, 0.05, 0.09)
-	for _, lx := range []float64{bodyX0 + legW*0.65, bodyX1 - legW*0.65} {
-		for _, lz := range []float64{-d*0.5 + legW*0.65, d*0.5 - legW*0.65} {
-			mdghAddBox(b.buckets[mdghMatTrim], lx, (legH+wallH)*0.5, lz, legW, legH+wallH, legW, 0, 0, 0)
-		}
-	}
-	braceY := legH * 0.35
-	braceT := legW * 0.55
-	mdghAddBox(b.buckets[mdghMatTrim], bodyCX, braceY, -d*0.5+legW*0.65, bodyW-legW, braceT, braceT, 0, 0, 0)
-	mdghAddBox(b.buckets[mdghMatTrim], bodyX0+legW*0.65, braceY, 0, braceT, braceT, d-legW, 0, 0, 0)
-	mdghAddBox(b.buckets[mdghMatTrim], bodyX1-legW*0.65, braceY, 0, braceT, braceT, d-legW, 0, 0, 0)
-
-	// Elevated plank floor.
-	mdghAddPlankDeck(b.buckets[mdghMatFloor], bodyCX, legH, floorTopY, bodyW, d, 7, rng)
-
-	// Hollow coop walls (vertical barn-siding look via plank panels).
-	mdghAddClapboardWallZ(b.buckets[mdghMatWall], bodyCX, floorTopY, eaveY, -d*0.5+wallT*0.5, bodyW, wallT, 5, rng)
-	mdghAddClapboardWallX(b.buckets[mdghMatWall], bodyX0+wallT*0.5, floorTopY, eaveY, 0, d, wallT, 5, rng)
-	mdghAddClapboardWallX(b.buckets[mdghMatWall], bodyX1-wallT*0.5, floorTopY, eaveY, 0, d, wallT, 5, rng)
-
-	// Front wall with rectangular chicken entry doorway cutout + trim frame.
-	doorW := bodyW * 0.34
-	doorH := wallH * 0.62
-	mdghAddRectDoorFrontWall(b.buckets[mdghMatWall], b.buckets[mdghMatTrim],
-		bodyCX, floorTopY, eaveY, d*0.5-wallT*0.5, bodyW, wallT, doorW, doorH)
-
-	// Gable triangles on ±X (ridge runs along X for classic barn coop silhouette).
-	mdghAddGableTriangleX(b.buckets[mdghMatWall], bodyX0+wallT*0.5, eaveY, peakY, d*0.5, wallT)
-	mdghAddGableTriangleX(b.buckets[mdghMatWall], bodyX1-wallT*0.5, eaveY, peakY, d*0.5, wallT)
-
-	// Overhanging pitched roof with ridge along X.
-	mdghAddGableRoofAlongX(b, bodyCX, eaveY, peakY, bodyW*0.5+bodyW*0.12, d*0.5+d*0.14, 5, rng)
-
-	// Sloped wooden ramp ladder from front doorway down to Y = 0.
-	rampW := doorW * 0.92
-	rampTopZ := d*0.5 + 0.01
-	rampBotZ := d*0.5 + legH*1.35
-	rampTopY := floorTopY - 0.01
-	rampBotY := 0.015
-	rampDZ := rampBotZ - rampTopZ
-	rampDY := rampTopY - rampBotY
-	rampLen := math.Hypot(rampDZ, rampDY)
-	rampAngle := math.Atan2(rampDY, rampDZ)
-	rampMidY := 0.5 * (rampTopY + rampBotY)
-	rampMidZ := 0.5 * (rampTopZ + rampBotZ)
-	mdghAddBox(b.buckets[mdghMatFloor], bodyCX, rampMidY, rampMidZ, rampW, 0.032, rampLen, rampAngle, 0, 0)
-
-	// Horizontal wooden cleats/rungs nailed across the ramp.
-	rungs := 6
-	for i := 1; i <= rungs; i++ {
-		t := float64(i) / float64(rungs+1)
-		ry := rampBotY + t*rampDY + 0.018
-		rz := rampBotZ - t*rampDZ
-		mdghAddBox(b.buckets[mdghMatTrim], bodyCX, ry, rz, rampW*0.92, 0.022, 0.028, rampAngle, 0, 0)
-	}
-
-	// Side nesting box protruding on +X with hinged sloped lid and metal hinges.
-	nestD := d * 0.72
-	nestH := wallH * 0.58
-	nestY0 := floorTopY + wallH*0.06
-	nestCX := bodyX1 + nestW*0.5
-	mdghAddBox(b.buckets[mdghMatWall], nestCX, nestY0+nestH*0.45, 0, nestW, nestH*0.9, nestD, 0, 0, 0)
-	// Support brackets under nesting box.
-	for _, sz := range []float64{-nestD * 0.36, nestD * 0.36} {
-		mdghAddStrut(b.buckets[mdghMatTrim],
-			[3]float64{bodyX1, floorTopY - legH*0.25, sz},
-			[3]float64{bodyX1 + nestW*0.85, nestY0, sz}, 0.022, 6)
-	}
-	// Sloped hinged lid on top of nesting box.
-	lidSlope := -0.22
-	lidW := nestW + 0.08
-	mdghAddBox(b.buckets[mdghMatRoof], nestCX+0.02, nestY0+nestH*0.96, 0, lidW, 0.035, nestD+0.06, 0, 0, lidSlope)
-	for _, sz := range []float64{-nestD * 0.30, nestD * 0.30} {
-		mdghAddBox(b.buckets[mdghMatMetal], bodyX1+0.015, nestY0+nestH*1.02, sz, 0.06, 0.012, 0.028, 0, 0, lidSlope)
-	}
-
-	// Optional ground-level feed/water bowl near the foot of the ramp.
-	if cfg.bowl {
-		bowlR := mdghClamp(bodyW*0.10, 0.08, 0.14)
-		bowlH := mdghClamp(bowlR*0.60, 0.045, 0.085)
-		bowlX := bodyCX + rampW*0.5 + bowlR*1.35
-		bowlZ := d*0.5 + legH*0.65
-		mdghAddPetBowl(b, bowlX, 0, bowlZ, bowlR, bowlH)
 	}
 }
 

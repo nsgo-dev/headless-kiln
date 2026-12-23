@@ -36,7 +36,7 @@ func mbrdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "birdhouse `style`: cottage, dovecote, feeder, birdbath, or gourd")
+	fs.StringVar(&style, "style", defaults.Style, "birdhouse `style`: cottage, dovecote, feeder, birdbath, or gourd; kiln gen mesh birdbath is the full version of birdbath")
 	fs.Float64Var(&height, "height", defaults.Height, "overall `height` in meters (0 uses style default; else 0.15..10.0)")
 	fs.BoolVar(&post, "post", true, "mount cottage, feeder, or gourd atop a tall grounded wooden garden post")
 	fs.StringVar(&bodyColor, "body-color", "", "body/basin base `color` in #RRGGBB hex (empty uses style default)")

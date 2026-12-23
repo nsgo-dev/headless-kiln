@@ -37,7 +37,7 @@ func mvntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "vent `style`: duct, rooftop, acunit, louver, or turbine")
+	fs.StringVar(&style, "style", defaults.Style, "vent `style`: duct, rooftop, acunit, louver, or turbine; kiln gen mesh ventduct is the full version of duct")
 	fs.Float64Var(&width, "width", defaults.Width, "unit `width` in meters (0 uses style default)")
 	fs.Float64Var(&height, "height", defaults.Height, "unit `height` in meters (0 uses style default)")
 	fs.Float64Var(&length, "length", defaults.Length, "unit `length` in meters (0 uses style default)")

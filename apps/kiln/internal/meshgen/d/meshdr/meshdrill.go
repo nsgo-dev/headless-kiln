@@ -13,7 +13,7 @@ import (
 
 var MeshdrillCommand = &clikit.Command{
 	Name:    "meshdrill",
-	Summary: "Generate procedural tunnel-boring machine, mole drill tank, pillar drill press, handheld power drill, and steampunk boring auger GLBs (tbm, mole, press, handheld, steampunk)",
+	Summary: "Generate procedural tunnel-boring machine, mole drill tank, handheld power drill, and steampunk boring auger GLBs (tbm, mole, handheld, steampunk)",
 	Define:  mdrlDefine,
 }
 
@@ -43,7 +43,7 @@ func mdrlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "drill `preset`: tbm, mole, press, handheld, or steampunk")
+	fs.StringVar(&preset, "preset", defaults.Preset, "drill `preset`: tbm, mole, handheld, or steampunk; kiln gen mesh drillpress makes drill presses")
 	fs.Float64Var(&radius, "radius", defaults.Radius, "base `radius` in meters (0 selects preset default)")
 	fs.Float64Var(&length, "length", defaults.Length, "overall `length` in meters (0 selects preset default)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall `height` in meters (0 selects preset default)")
@@ -69,9 +69,11 @@ func mdrlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		switch preset {
-		case "tbm", "mole", "press", "handheld", "steampunk":
+		case "tbm", "mole", "handheld", "steampunk":
+		case "press":
+			return clikit.Usagef("-preset press is now its own generator: run kiln gen mesh drillpress")
 		default:
-			return clikit.Usagef("-preset must be tbm, mole, press, handheld, or steampunk, got %q", preset)
+			return clikit.Usagef("-preset must be tbm, mole, handheld, or steampunk, got %q", preset)
 		}
 
 		if math.IsNaN(radius) || math.IsInf(radius, 0) || radius < 0 {

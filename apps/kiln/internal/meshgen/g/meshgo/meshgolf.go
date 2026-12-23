@@ -37,7 +37,7 @@ const (
 
 var MeshgolfCommand = &clikit.Command{
 	Name:    "meshgolf",
-	Summary: "Generate procedural golf course putting green, golf cart, club bag, tee box, driving range bay, and minigolf obstacle GLBs",
+	Summary: "Generate procedural golf course putting green, club bag, tee box, driving range bay, and minigolf obstacle GLBs",
 	Define:  mglfDefine,
 }
 
@@ -90,7 +90,7 @@ func mglfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mglfDefaultPreset, "golf prop `preset`: green, cart, bag, teebox, range, or minigolf")
+	fs.StringVar(&preset, "preset", mglfDefaultPreset, "golf prop `preset`: green, bag, teebox, range, or minigolf; kiln gen mesh golfcart makes golf carts")
 	fs.Float64Var(&scale, "scale", mglfDefaultScale, "uniform scale `factor` (> 0)")
 	fs.IntVar(&clubs, "clubs", mglfDefaultClubs, "number of `clubs` loaded in golf bags (1..14)")
 	fs.IntVar(&balls, "balls", mglfDefaultBalls, "number of golf `balls` placed on green, tee, or tray (0..24)")
@@ -111,9 +111,11 @@ func mglfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
 		switch preset {
-		case "green", "cart", "bag", "teebox", "range", "minigolf":
+		case "green", "bag", "teebox", "range", "minigolf":
+		case "cart":
+			return clikit.Usagef("-preset cart is now its own generator: run kiln gen mesh golfcart")
 		default:
-			return clikit.Usagef("-preset must be green, cart, bag, teebox, range, or minigolf, got %q", preset)
+			return clikit.Usagef("-preset must be green, bag, teebox, range, or minigolf, got %q", preset)
 		}
 
 		colorTheme = strings.ToLower(strings.TrimSpace(colorTheme))
@@ -772,119 +774,6 @@ func mglfBuildBag(opts mglfOptions, rng *mglfRNG, slots *[mglfSlotCount]*mglfSub
 	}
 }
 
-func mglfBuildCart(opts mglfOptions, rng *mglfRNG, slots *[mglfSlotCount]*mglfSubmesh) {
-	body := slots[mglfSlotCartBody]
-	rubber := slots[mglfSlotRubber]
-	chrome := slots[mglfSlotChrome]
-	leather := slots[mglfSlotBag]
-	flag := slots[mglfSlotFlag]
-	stick := slots[mglfSlotFlagstick]
-
-	wheelR := 0.23
-	wheelW := 0.15
-	halfTrack := 0.56
-	frontX := 0.82
-	rearX := -0.82
-
-	// 4 wheels (rubber tire torus + sidewall + chrome hub/rim).
-	wheelCoords := [4][2]float64{
-		{frontX, -halfTrack},
-		{frontX, halfTrack},
-		{rearX, -halfTrack},
-		{rearX, halfTrack},
-	}
-	for _, wc := range wheelCoords {
-		c := mglfVec3{wc[0], wheelR, wc[1]}
-		mglfAddTorus(rubber, c, mglfVec3{0, 0, 1}, wheelR*0.72, wheelR*0.28, 22, 10)
-		mglfAddCylinder(rubber, mglfVec3{c.x, c.y, c.z - wheelW*0.42}, mglfVec3{c.x, c.y, c.z + wheelW*0.42}, wheelR*0.66, wheelR*0.66, 20, true, true)
-		mglfAddCylinder(chrome, mglfVec3{c.x, c.y, c.z - wheelW*0.48}, mglfVec3{c.x, c.y, c.z + wheelW*0.48}, wheelR*0.40, wheelR*0.40, 16, true, true)
-		mglfAddSphere(chrome, mglfVec3{c.x, c.y, c.z + math.Copysign(wheelW*0.50, wc[1])}, 0.045, 0.045, 0.025, 6, 10)
-	}
-
-	// Front & rear axles.
-	mglfAddCylinder(chrome, mglfVec3{frontX, wheelR, -halfTrack}, mglfVec3{frontX, wheelR, halfTrack}, 0.032, 0.032, 10, false, false)
-	mglfAddCylinder(chrome, mglfVec3{rearX, wheelR, -halfTrack}, mglfVec3{rearX, wheelR, halfTrack}, 0.038, 0.038, 10, false, false)
-
-	// Chassis floorboard & bumpers.
-	mglfAddBox(rubber, mglfVec3{0.0, 0.34, 0.0}, mglfVec3{2.18, 0.09, 1.06})
-	mglfAddBox(rubber, mglfVec3{1.18, 0.36, 0.0}, mglfVec3{0.14, 0.12, 1.12})  // front bumper
-	mglfAddBox(rubber, mglfVec3{-1.16, 0.36, 0.0}, mglfVec3{0.14, 0.12, 1.12}) // rear bumper
-
-	// Sculpted front hood/cowl & side rocker panels.
-	mglfAddBox(body, mglfVec3{0.82, 0.58, 0.0}, mglfVec3{0.68, 0.40, 1.06})
-	mglfAddOrientedBox(body, mglfVec3{0.86, 0.80, 0.0}, mglfVec3{0.34, 0.06, 0.52}, 0, 0, -0.18)
-	// Headlights.
-	for _, sgn := range []float64{-1, 1} {
-		mglfAddSphere(stick, mglfVec3{1.15, 0.62, sgn * 0.34}, 0.03, 0.06, 0.08, 6, 10)
-	}
-	// Side skirts.
-	for _, sgn := range []float64{-1, 1} {
-		mglfAddBox(body, mglfVec3{0.0, 0.44, sgn * 0.51}, mglfVec3{1.10, 0.18, 0.08})
-	}
-	// Rear motor housing under seat.
-	mglfAddBox(body, mglfVec3{-0.46, 0.58, 0.0}, mglfVec3{0.72, 0.42, 1.06})
-	// Accent trim stripe along sides.
-	for _, sgn := range []float64{-1, 1} {
-		mglfAddBox(flag, mglfVec3{0.16, 0.54, sgn * 0.545}, mglfVec3{1.82, 0.05, 0.02})
-	}
-
-	// Bench seat cushion, backrest, and chrome hip restraints.
-	mglfAddBox(leather, mglfVec3{-0.26, 0.84, 0.0}, mglfVec3{0.52, 0.13, 1.02})
-	mglfAddOrientedBox(leather, mglfVec3{-0.52, 1.12, 0.0}, mglfVec3{0.07, 0.22, 0.49}, 0, 0, 0.14)
-	for _, sgn := range []float64{-1, 1} {
-		mglfAddCylinder(chrome, mglfVec3{-0.06, 0.84, sgn * 0.50}, mglfVec3{-0.06, 1.02, sgn * 0.50}, 0.014, 0.014, 8, true, true)
-		mglfAddCylinder(chrome, mglfVec3{-0.06, 1.02, sgn * 0.50}, mglfVec3{-0.48, 1.02, sgn * 0.50}, 0.014, 0.014, 8, true, true)
-	}
-
-	// Dashboard, steering column, steering wheel, and pedals.
-	mglfAddBox(rubber, mglfVec3{0.52, 0.82, 0.0}, mglfVec3{0.18, 0.12, 0.98})
-	mglfAddCylinder(chrome, mglfVec3{0.56, 0.40, -0.24}, mglfVec3{0.24, 1.04, -0.24}, 0.022, 0.020, 10, true, true)
-	wheelC := mglfVec3{0.22, 1.06, -0.24}
-	wheelAxis := mglfNorm3(mglfVec3{-0.45, 0.88, 0})
-	mglfAddTorus(rubber, wheelC, wheelAxis, 0.16, 0.018, 20, 8)
-	mglfAddCylinder(rubber, wheelC, mglfAdd3(wheelC, mglfVec3{0, 0, 0.15}), 0.012, 0.012, 6, true, true)
-	mglfAddCylinder(rubber, wheelC, mglfAdd3(wheelC, mglfVec3{0, 0, -0.15}), 0.012, 0.012, 6, true, true)
-	mglfAddOrientedBox(rubber, mglfVec3{0.44, 0.41, -0.18}, mglfVec3{0.06, 0.015, 0.04}, 0, 0, -0.45)
-	mglfAddOrientedBox(rubber, mglfVec3{0.44, 0.41, -0.30}, mglfVec3{0.06, 0.015, 0.04}, 0, 0, -0.45)
-
-	// Canopy roof struts (front A-pillars and rear C-pillars).
-	roofY := 1.84
-	for _, sgn := range []float64{-1, 1} {
-		mglfAddCylinder(chrome, mglfVec3{0.66, 0.78, sgn * 0.48}, mglfVec3{0.52, roofY, sgn * 0.48}, 0.018, 0.018, 10, true, true)
-		mglfAddCylinder(chrome, mglfVec3{-0.76, 0.78, sgn * 0.48}, mglfVec3{-0.78, roofY, sgn * 0.48}, 0.018, 0.018, 10, true, true)
-	}
-	// Windshield frame and clear-ish glossy pane.
-	mglfAddBox(chrome, mglfVec3{0.58, 1.32, 0.0}, mglfVec3{0.025, 0.025, 0.96}) // fold bar
-	mglfAddOrientedBox(stick, mglfVec3{0.59, 1.31, 0.0}, mglfVec3{0.012, 0.48, 0.45}, 0, 0, 0.13)
-
-	// Contoured canopy roof.
-	mglfAddBox(body, mglfVec3{-0.14, roofY + 0.04, 0.0}, mglfVec3{1.62, 0.07, 1.12})
-	mglfAddBox(body, mglfVec3{-0.14, roofY + 0.08, 0.0}, mglfVec3{1.44, 0.04, 0.98})
-
-	// Rear dual bag rack platform and strap bar.
-	mglfAddBox(rubber, mglfVec3{-0.96, 0.42, 0.0}, mglfVec3{0.34, 0.06, 0.96})
-	mglfAddCylinder(chrome, mglfVec3{-0.78, 1.12, -0.46}, mglfVec3{-0.78, 1.12, 0.46}, 0.016, 0.016, 8, true, true)
-
-	// Two golf bags mounted in the rear bag well.
-	leftClubs := (opts.Clubs + 1) / 2
-	rightClubs := opts.Clubs - leftClubs
-	if rightClubs < 1 {
-		rightClubs = 1
-	}
-	mglfAddGolfBagAssembly(slots, mglfVec3{-0.95, 0.45, -0.22}, -0.06, leftClubs, false, 0.85)
-	mglfAddGolfBagAssembly(slots, mglfVec3{-0.95, 0.45, 0.22}, -0.06, rightClubs, false, 0.85)
-
-	// Optional golf balls sitting in the dashboard tray.
-	ballR := 0.021
-	trayBalls := opts.Balls
-	if trayBalls > 6 {
-		trayBalls = 6
-	}
-	for i := 0; i < trayBalls; i++ {
-		z := 0.08 + float64(i)*0.062 + (rng.float64()-0.5)*0.008
-		mglfAddGolfBall(stick, mglfVec3{0.52, 0.88 + ballR, z}, ballR)
-	}
-}
 
 func mglfBuildTeebox(opts mglfOptions, rng *mglfRNG, slots *[mglfSlotCount]*mglfSubmesh) {
 	turf := slots[mglfSlotTurf]
@@ -1152,8 +1041,6 @@ func mglfBuild(opts mglfOptions) (*scenemodel.Built, mglfReport, error) {
 	switch opts.Preset {
 	case "green":
 		mglfBuildGreen(opts, rng, &slots)
-	case "cart":
-		mglfBuildCart(opts, rng, &slots)
 	case "bag":
 		mglfBuildBag(opts, rng, &slots)
 	case "teebox":

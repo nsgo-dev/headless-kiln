@@ -12,7 +12,7 @@ import (
 
 var MeshdoghouseCommand = &clikit.Command{
 	Name:    "meshdoghouse",
-	Summary: "Generate procedural backyard wooden doghouse, cottage kennel, chicken coop, rabbit hutch, and modern pet pavilion GLBs",
+	Summary: "Generate procedural backyard wooden doghouse, cottage kennel, rabbit hutch, and modern pet pavilion GLBs",
 	Define:  mdghDefine,
 }
 
@@ -38,7 +38,7 @@ func mdghDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "shelter `style`: classic, cottage, coop, hutch, or modern")
+	fs.StringVar(&style, "style", defaults.Style, "shelter `style`: classic, cottage, hutch, or modern; kiln gen mesh henhouse makes chicken coops")
 	fs.Float64Var(&width, "width", 0, "structure `width` in meters (0 uses style default; otherwise 0.3..6.0)")
 	fs.Float64Var(&depth, "depth", 0, "structure `depth` in meters (0 uses style default; otherwise 0.3..6.0)")
 	fs.Float64Var(&height, "height", 0, "structure `height` in meters (0 uses style default; otherwise 0.3..6.0)")
@@ -60,9 +60,11 @@ func mdghDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		style = strings.ToLower(strings.TrimSpace(style))
 		switch style {
-		case "classic", "cottage", "coop", "hutch", "modern":
+		case "classic", "cottage", "hutch", "modern":
+		case "coop":
+			return clikit.Usagef("-style coop is now its own generator: run kiln gen mesh henhouse")
 		default:
-			return clikit.Usagef("-style must be classic, cottage, coop, hutch, or modern, got %q", style)
+			return clikit.Usagef("-style must be classic, cottage, hutch, or modern, got %q", style)
 		}
 
 		for _, dim := range []struct {

@@ -39,7 +39,7 @@ func mtrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "track `style`: railroad, minecart, tram, bumper, or monorail")
+	fs.StringVar(&style, "style", defaults.Style, "track `style`: railroad, minecart, tram, bumper, or monorail; kiln gen mesh trainbuffer is the full version of bumper")
 	fs.Float64Var(&length, "length", defaults.Length, "track segment arc `length` in meters (1.0..40.0)")
 	fs.Float64Var(&gauge, "gauge", defaults.Gauge, "rail `gauge` spacing in meters (0 uses style default: 1.435 standard, 0.75 minecart, 0.85 monorail)")
 	fs.Float64Var(&curve, "curve", defaults.Curve, "horizontal bend arc `angle` in degrees (-90..90)")

@@ -37,7 +37,7 @@ func mktnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "kitchen prop `style`: counter, stove, fridge, island, or bar")
+	fs.StringVar(&style, "style", defaults.Style, "kitchen prop `style`: counter, stove, fridge, island, or bar; kiln gen mesh kitchenisland is the full version of island")
 	fs.Float64Var(&width, "width", defaults.Width, "unit `width` in meters (0 uses style default)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "unit `depth` in meters (0 uses style default)")
 	fs.Float64Var(&height, "height", defaults.Height, "unit `height` in meters (0 uses style default)")

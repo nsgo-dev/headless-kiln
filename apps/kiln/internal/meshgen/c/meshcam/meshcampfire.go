@@ -38,7 +38,7 @@ func mcmpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "campfire `style`: campfire, cookfire, brazier, bonfire, or firepit")
+	fs.StringVar(&style, "style", defaults.Style, "campfire `style`: campfire, cookfire, brazier, bonfire, or firepit; kiln gen mesh brazier and kiln gen mesh bonfire are the full versions of brazier and bonfire")
 	fs.Float64Var(&radius, "radius", defaults.Radius, "outer stone ring or fire bowl `radius` in metres ([0.15, 5.0])")
 	fs.IntVar(&stones, "stones", defaults.Stones, "number of perimeter `stones` for stone-ring and ashlar styles (3..64)")
 	fs.IntVar(&logs, "logs", defaults.Logs, "number of stacked firewood `logs` (0..32)")

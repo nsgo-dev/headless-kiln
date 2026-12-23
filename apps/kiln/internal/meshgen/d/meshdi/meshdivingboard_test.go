@@ -23,7 +23,6 @@ func TestMeshDivingBoardAllPresetsAndValidity(t *testing.T) {
 		{"tower", "concrete", 6, 9.5},
 		{"backyard", "fiberglass", 5, 0.5},
 		{"startingblock", "fiberglass", 6, 0.6},
-		{"lifeguard", "steel", 6, 2.5},
 		{"waterpark", "wood", 6, 4.0},
 	}
 

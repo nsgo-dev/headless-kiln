@@ -35,7 +35,7 @@ func mcrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "prop `style`: crate, barrel, chest, pallet, or scifi")
+	fs.StringVar(&style, "style", defaults.Style, "prop `style`: crate, barrel, chest, pallet, or scifi; kiln gen mesh barrel and kiln gen mesh chest are the full versions of barrel and chest")
 	fs.Float64Var(&width, "width", defaults.Width, "prop `width` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "prop `height` in meters (> 0)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "prop `depth` in meters (> 0)")
