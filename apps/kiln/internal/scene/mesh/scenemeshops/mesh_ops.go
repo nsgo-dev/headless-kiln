@@ -165,7 +165,7 @@ func ApplyMeshModifiersCtx(ctx context.Context, b *scenemodel.Built, opts scenem
 			MaxError:        opts.MaxError,
 		}
 		var joinedBudget map[*scenemodel.Drawable]int
-		if opts.JoinParts && opts.TargetTriangles > 0 {
+		if (opts.JoinParts || opts.WholeModel) && opts.TargetTriangles > 0 {
 			joinedBudget = scenemesh.JoinedTargets(b, opts.TargetTriangles)
 		}
 		for _, d := range b.Drawables {
@@ -183,7 +183,7 @@ func ApplyMeshModifiersCtx(ctx context.Context, b *scenemodel.Built, opts scenem
 					continue
 				}
 				sopts.TargetTriangles = max(target, 1)
-				if !scenemesh.Joinable(d) {
+				if opts.JoinParts && !scenemesh.Joinable(d) || !opts.JoinParts && len(d.Parts) > 1 {
 					// Parts decimated one by one share the drawable's budget as one ratio.
 					sopts.TargetTriangles, sopts.Ratio = 0, float32(max(target, 1))/float32(tris)
 				}
