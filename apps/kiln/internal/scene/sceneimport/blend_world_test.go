@@ -10,7 +10,7 @@ import (
 	"testing/fstest"
 )
 
-const blendShaderTestdata = "../../formats/blend/blendshader/testdata/"
+const blendShaderTestdata = "../../formats/blendshader/testdata/"
 
 // glbMaterialsAndLights returns a GLB's materials' extensions by material name and its punctual lights by name.
 func glbMaterialsAndLights(t *testing.T, glb []byte) (map[string]map[string]json.RawMessage, map[string]glbLight) {

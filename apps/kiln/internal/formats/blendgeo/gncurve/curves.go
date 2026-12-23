@@ -1,7 +1,7 @@
 package gncurve
 
 import (
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendcurve"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendcurve"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
 )
 

@@ -1,8 +1,8 @@
 package blend
 
 import (
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendcurve"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendtext"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendcurve"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendtext"
 	"golang.org/x/image/font/gofont/goregular"
 )
 

@@ -3,9 +3,9 @@ package gnfunc
 import (
 	"math"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendfunc"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendshader"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendfunc"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendshader"
 )
 
 // The colour nodes: Combine and Separate Color, Mix in each of its data types, the legacy MixRGB, Gamma, Blackbody, Color Ramp and the Float, Vector and RGB Curves.

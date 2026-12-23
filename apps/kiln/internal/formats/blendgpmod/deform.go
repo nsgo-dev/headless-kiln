@@ -6,7 +6,7 @@ import (
 	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendmod"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendmod"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
 )
 

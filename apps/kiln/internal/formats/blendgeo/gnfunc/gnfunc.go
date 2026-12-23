@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendfunc"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendfunc"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
 )
 

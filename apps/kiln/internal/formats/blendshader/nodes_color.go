@@ -4,7 +4,7 @@ import (
 	"math"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendfunc"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendfunc"
 )
 
 // Colour nodes, ported from Cycles' svm/mix.h, svm/invert.h, svm/gamma.h, svm/brightness.h, svm/hsv.h, svm/ramp.h, svm/ramp_util.h and svm/sepcomb_color.h, with colour ramps and curves sampled into tables as Blender's Cycles sync does (intern/cycles/blender/util.h).

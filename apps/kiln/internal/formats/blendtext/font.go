@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"unicode"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendcurve"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendcurve"
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/sfnt"
 	"golang.org/x/image/math/fixed"

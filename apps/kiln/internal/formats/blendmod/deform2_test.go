@@ -65,7 +65,7 @@ func TestDeform2MatchesBlender(t *testing.T) {
 // loadDeformFixture reads testdata/deform/<name>.blend and the positions Blender gives its meshes.
 func loadDeformFixture(t *testing.T, name string) (*blend.Scene, deformGolden) {
 	t.Helper()
-	data, err := os.ReadFile("../testdata/deform/" + name + ".blend")
+	data, err := os.ReadFile("../blend/testdata/deform/" + name + ".blend")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +73,7 @@ func loadDeformFixture(t *testing.T, name string) (*blend.Scene, deformGolden) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, err := os.ReadFile("../testdata/deform/" + name + ".json")
+	raw, err := os.ReadFile("../blend/testdata/deform/" + name + ".json")
 	if err != nil {
 		t.Fatal(err)
 	}

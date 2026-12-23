@@ -1,6 +1,6 @@
 """Measures the fixed tables of Blender's legacy noise from mathutils.noise outputs and writes ../../tables.go.
 
-Run from apps/kiln/internal/formats/blend/blendfunc/legacytex:
+Run from apps/kiln/internal/formats/blendfunc/legacytex:
 
     timeout 300 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python testdata/gen/tables.py
 

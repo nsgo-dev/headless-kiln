@@ -12,8 +12,8 @@ import (
 	"testing"
 )
 
-// imageFixtures holds the image fixtures blendshader/testdata/gen/make_image_fixtures.py builds, beside the shader fixtures that bake them.
-const imageFixtures = "blendshader/testdata/images/"
+// imageFixtures holds the image fixtures ../blendshader/testdata/gen/make_image_fixtures.py builds, beside the shader fixtures that bake them.
+const imageFixtures = "../blendshader/testdata/images/"
 
 // readImageFixture reads every image data-block of images_b52.blend in imageFixtures: the images by name, and why ReadImage turned down those it did.
 func readImageFixture(t *testing.T) (map[string]*Image, map[string]string) {

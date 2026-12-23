@@ -3,8 +3,8 @@ package blend
 import (
 	"math"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendfunc"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendfunc/legacytex"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendfunc"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendfunc/legacytex"
 )
 
 // F-curve modifiers were written from the Blender manual (Graph Editor: F-Curve Modifiers) and the behaviour of Blender 5.2 observed through bpy's FCurve.evaluate, without reference to Blender's source; the fmod fixture in testdata holds them to that behaviour.

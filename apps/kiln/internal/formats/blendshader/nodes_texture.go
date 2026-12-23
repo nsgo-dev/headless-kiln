@@ -4,7 +4,7 @@ import (
 	"math"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendfunc"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendfunc"
 )
 
 // Procedural texture nodes, evaluated by package blendfunc's ports of Cycles' svm/noisetex.h, voronoi.h, wave.h, magic.h, gradient.h, checker.h, brick.h, gabor.h, white_noise.h, radial_tiling.h, blackbody.h and wavelength.h, with the settings and the texture mapping Blender's Cycles sync gives them (intern/cycles/blender/shader.cpp) and the mapping's transform as Cycles builds it (scene/shader_nodes.cpp, TextureMapping).
