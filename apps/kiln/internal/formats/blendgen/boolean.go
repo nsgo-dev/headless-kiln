@@ -1,0 +1,615 @@
+package blendgen
+
+import (
+	"errors"
+	"fmt"
+	"math"
+	"slices"
+	"strconv"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cad/cadcore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
+)
+
+// The Boolean modifier's operation, flag bits and material modes as Blender saves them.
+const (
+	booleanIntersect  = 0
+	booleanUnion      = 1
+	booleanDifference = 2
+
+	booleanCollection = 4
+
+	booleanTransfer = 1
+
+	booleanManifold = 2
+)
+
+// Boolean is Blender's Boolean modifier: the mesh cut by, joined with or intersected with its operand objects, the modifier's object or every object of its collection and its child collections, each with its own modifiers when md.Evaluate evaluates them. Every solver is evaluated as Exact, the operands one after another: each face that is kept, whole or in part, stays one face of the result, a part with a hole split into faces without one, and the vertices where the operands cross are added, a face that is not flat crossing along the diagonals Blender cuts it along. A kept face keeps its source face's attributes and material, and its corners take the source face's corner values (UV maps, colour and other float attributes) interpolated at their positions by mean value coordinates; a vertex keeps its vertex's attributes and weights, as an operand's vertex does at its index in the joined mesh, as Blender's Exact solver does, where Manifold's keeps its own, and a new vertex has none. The operands' material slots follow the mesh's, those it lacks added after it: Index Based keeps an operand face's slot index within the mesh's slots, 0 past them, and Transfer gives it its material's slot. The meshes must be closed and not intersect themselves; Blender's own order of vertices and faces is not kept, and a face with a hole may be split along other edges than Blender's.
+func Boolean(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error) {
+	val := md.Value
+	var operands []*blend.Object
+	if val.Int("flag")&booleanCollection != 0 {
+		for _, x := range md.Collections["collection"] {
+			if x.Mesh == nil {
+				return nil, fmt.Errorf("the collection holds %q, which is not a mesh, so Blender does not evaluate the modifier", x.Name)
+			}
+			if x != o {
+				operands = append(operands, x)
+			}
+		}
+	} else if x := md.Objects["object"]; x != nil && x.Mesh != nil && x != o {
+		operands = append(operands, x)
+	}
+	if len(operands) == 0 || m.Faces() == 0 {
+		return m, nil
+	}
+	var op cadcore.BooleanOp
+	switch val.Int("operation") {
+	case booleanIntersect:
+		op = cadcore.BoolIntersect
+	case booleanUnion:
+		op = cadcore.BoolUnion
+	case booleanDifference:
+		op = cadcore.BoolSubtract
+	default:
+		return nil, fmt.Errorf("operation %d is not evaluated", val.Int("operation"))
+	}
+	inv, ok := o.World.Inverse()
+	if !ok {
+		return nil, errors.New("the object's transform has no inverse")
+	}
+	transfer := val.Int("material_mode") == booleanTransfer
+	// The material slots: the object's, then each operand's that it lacks.
+	slots := o.SlotMaterials(m.Materials)
+	own := len(slots)
+	groups := m.VertexGroups
+	if len(groups) == 0 {
+		groups = o.VertexGroups
+	}
+	// joined holds the mesh and the operands one after another; starts the index of each one's first vertex and face in it.
+	joined := m
+	starts := [][2]int{{0, 0}}
+	for _, x := range operands {
+		b := x.Mesh
+		if md.Evaluate != nil {
+			if e := md.Evaluate(x); e != nil {
+				b = e
+			}
+		}
+		if b == nil || b.Faces() == 0 {
+			continue
+		}
+		bslots := x.SlotMaterials(b.Materials)
+		slot := make([]int32, len(bslots))
+		for i, mt := range bslots {
+			j := slices.Index(slots, mt)
+			if mt != nil && j < 0 {
+				j = len(slots)
+				slots = append(slots, mt)
+			}
+			slot[i] = int32(max(j, 0))
+		}
+		bm := *b
+		bm.MaterialIndex = make([]int32, b.Faces())
+		for f := range bm.MaterialIndex {
+			var k int32
+			if f < len(b.MaterialIndex) {
+				k = b.MaterialIndex[f]
+			}
+			switch {
+			case transfer && k >= 0 && int(k) < len(slot):
+				bm.MaterialIndex[f] = slot[k]
+			case !transfer && k >= 0 && int(k) < own:
+				bm.MaterialIndex[f] = k
+			}
+		}
+		bgroups := b.VertexGroups
+		if len(bgroups) == 0 {
+			bgroups = x.VertexGroups
+		}
+		starts = append(starts, [2]int{len(joined.Positions), joined.Faces()})
+		joined = joined.Join(&bm, inv.Mul(x.World), groups, bgroups)
+		groups = joined.VertexGroups
+	}
+	if len(starts) == 1 {
+		return m, nil
+	}
+	starts = append(starts, [2]int{len(joined.Positions), joined.Faces()})
+	pos := make([]vec3, len(joined.Positions))
+	for i, p := range joined.Positions {
+		pos[i] = f64(p)
+	}
+	lo, hi := vec3{math.Inf(1), math.Inf(1), math.Inf(1)}, vec3{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
+	for _, p := range pos {
+		for a := range 3 {
+			lo[a], hi[a] = min(lo[a], p[a]), max(hi[a], p[a])
+		}
+	}
+	tol := 1e-6 * max(len3(sub3(hi, lo)), 1e-12)
+	// The edges of joined's faces, along which the cut keeps the vertices it adds.
+	var segs [][2]vec3
+	for f := range joined.Faces() {
+		a, b := joined.Face(f)
+		for c := a; c < b; c++ {
+			n := c + 1
+			if n == b {
+				n = a
+			}
+			segs = append(segs, [2]vec3{pos[joined.CornerVerts[c]], pos[joined.CornerVerts[n]]})
+		}
+	}
+	// Each operand goes to the engine as a mesh of its own whose faces name their face in joined, a face that is not flat cut into the triangles Blender cuts it into.
+	meshes := make([]*cadcore.PolyMesh, len(starts)-1)
+	for k := range meshes {
+		pm := cadcore.NewPolyMesh()
+		v0, v1 := starts[k][0], starts[k+1][0]
+		for _, p := range pos[v0:v1] {
+			pm.AddVert(cadcore.Vec3{X: p[0], Y: p[1], Z: p[2]})
+		}
+		for f := starts[k][1]; f < starts[k+1][1]; f++ {
+			a, b := joined.Face(f)
+			if b-a < 3 {
+				continue
+			}
+			add := func(cs ...int32) {
+				vs := make([]int, len(cs))
+				for i, c := range cs {
+					vs[i] = int(joined.CornerVerts[c]) - v0
+				}
+				pm.Faces = append(pm.Faces, cadcore.Face{Verts: vs, Material: strconv.Itoa(f)})
+			}
+			if b-a == 3 || flatFace(joined, pos, f, tol) {
+				cs := make([]int32, b-a)
+				for i := range cs {
+					cs[i] = int32(a + i)
+				}
+				add(cs...)
+				continue
+			}
+			for _, t := range joined.Triangles(f) {
+				add(t[0], t[1], t[2])
+			}
+		}
+		meshes[k] = pm
+	}
+	// The operands cut one after another, as Blender's do, each cut's faces merged before the next so that the engine gets a mesh without cracks.
+	res := meshes[0]
+	for _, b := range meshes[1:] {
+		r, err := cadcore.Boolean(res, b, op)
+		if err != nil {
+			return nil, err
+		}
+		if res, err = mergeResult(r, segs, tol); err != nil {
+			return nil, err
+		}
+	}
+	out, err := booleanMesh(joined, pos, starts, res, tol, val.Int("solver") != booleanManifold)
+	if err != nil {
+		return nil, err
+	}
+	out.Materials = slots
+	return out, nil
+}
+
+// mergeResult is res, the engine's result, whose faces name their source faces by number, with each source face's parts that share edges merged into faces without holes, less the vertices the engine adds only where its triangles' diagonals cross a flat face: those on none of the segments, the edges of the source faces, whose neighbours lie on a straight line in every face around them. Where a diagonal folds a face that is not flat the line bends there, and the vertex stays. The faces come in the order of their source faces.
+func mergeResult(res *cadcore.PolyMesh, segs [][2]vec3, tol float64) (*cadcore.PolyMesh, error) {
+	parts := map[int][][]int{}
+	var sources []int
+	for _, f := range res.Faces {
+		src, err := strconv.Atoi(f.Material)
+		if err != nil {
+			return nil, fmt.Errorf("the boolean lost the source of a face: %w", err)
+		}
+		if _, ok := parts[src]; !ok {
+			sources = append(sources, src)
+		}
+		parts[src] = append(parts[src], slices.Clone(f.Verts))
+	}
+	slices.Sort(sources)
+	rv := func(v int) vec3 { p := res.Verts[v]; return vec3{p.X, p.Y, p.Z} }
+	merged := make([][][]int, len(sources))
+	bent := map[int]bool{}
+	for i, src := range sources {
+		merged[i] = mergeParts(parts[src])
+		for _, loop := range merged[i] {
+			for k, v := range loop {
+				p, n := rv(loop[(k+len(loop)-1)%len(loop)]), rv(loop[(k+1)%len(loop)])
+				if !onSegment(rv(v), p, n, tol) {
+					bent[v] = true
+				}
+			}
+		}
+	}
+	keep := map[int]bool{}
+	kept := func(v int) bool {
+		if bent[v] {
+			return true
+		}
+		k, ok := keep[v]
+		if !ok {
+			p := rv(v)
+			for _, s := range segs {
+				if k = onSegment(p, s[0], s[1], tol); k {
+					break
+				}
+			}
+			keep[v] = k
+		}
+		return k
+	}
+	out := &cadcore.PolyMesh{Verts: res.Verts}
+	for i, src := range sources {
+		for _, loop := range merged[i] {
+			if loop = slices.DeleteFunc(loop, func(v int) bool { return !kept(v) }); len(loop) >= 3 {
+				out.Faces = append(out.Faces, cadcore.Face{Verts: loop, Material: strconv.Itoa(src)})
+			}
+		}
+	}
+	return out, nil
+}
+
+// booleanMesh is joined made into the faces of res, mergeResult's mesh, their vertices, edges, faces and corners taking joined's attributes as Boolean describes. byIndex gives an operand's vertex the values of the joined vertex at its index in its own mesh, as the Exact solver does.
+func booleanMesh(joined *blend.Mesh, pos []vec3, starts [][2]int, res *cadcore.PolyMesh, tol float64, byIndex bool) (*blend.Mesh, error) {
+	rv := func(v int) vec3 { p := res.Verts[v]; return vec3{p.X, p.Y, p.Z} }
+	// Output vertices in the order the faces first use them, each with the joined vertex at its place on its first face's source face, if any.
+	index := make([]int32, len(res.Verts))
+	for i := range index {
+		index[i] = -1
+	}
+	var d blend.Derived
+	d.Positions = [][3]float32{}
+	var faceSrc []int32
+	for _, f := range res.Faces {
+		src, _ := strconv.Atoi(f.Material)
+		a, b := joined.Face(src)
+		corners := joined.CornerVerts[a:b]
+		d.FaceOffsets = append(d.FaceOffsets, int32(len(d.CornerVerts)))
+		faceSrc = append(faceSrc, int32(src))
+		for _, v := range f.Verts {
+			if index[v] < 0 {
+				index[v] = int32(len(d.Positions))
+				p := rv(v)
+				d.Positions = append(d.Positions, f32(p))
+				from := int32(-1)
+				for _, c := range corners {
+					if len3(sub3(pos[c], p)) <= tol {
+						from = c
+						break
+					}
+				}
+				// An operand's vertex takes the values the joined mesh has at its index in its own mesh, as Blender's do.
+				for k := len(starts) - 2; byIndex && k > 0 && from >= 0; k-- {
+					if int(from) >= starts[k][0] {
+						from -= int32(starts[k][0])
+						break
+					}
+				}
+				d.Verts = append(d.Verts, from)
+			}
+			d.CornerVerts = append(d.CornerVerts, index[v])
+		}
+	}
+	d.FaceOffsets = append(d.FaceOffsets, int32(len(d.CornerVerts)))
+	d.FaceSource = faceSrc
+
+	// Corners: the source face's corner nearest in weight, whose values interpolate later.
+	weights := make([][]float64, len(d.CornerVerts))
+	d.CornerSource = make([]int32, len(d.CornerVerts))
+	for f := range faceSrc {
+		a, b := joined.Face(int(faceSrc[f]))
+		ring := make([]vec3, b-a)
+		for i, v := range joined.CornerVerts[a:b] {
+			ring[i] = pos[v]
+		}
+		for c := d.FaceOffsets[f]; c < d.FaceOffsets[f+1]; c++ {
+			w := meanValueWeights(ring, f64(d.Positions[d.CornerVerts[c]]))
+			weights[c] = w
+			best := 0
+			for i := range w {
+				if w[i] > w[best] {
+					best = i
+				}
+			}
+			d.CornerSource[c] = int32(a + best)
+		}
+	}
+
+	// Edges: each face's edges in the order the faces first use them, one lying along an edge of its face's source face taking that edge.
+	if joined.Edges != nil {
+		jEdge := make(map[[2]int32]int32, len(joined.Edges))
+		for i, e := range joined.Edges {
+			jEdge[blend.EdgeKey(e[0], e[1])] = int32(i)
+		}
+		seen := map[[2]int32]int{}
+		for f := range faceSrc {
+			a, b := d.FaceOffsets[f], d.FaceOffsets[f+1]
+			sa, sb := joined.Face(int(faceSrc[f]))
+			src := joined.CornerVerts[sa:sb]
+			for c := a; c < b; c++ {
+				u, w := d.CornerVerts[c], d.CornerVerts[a+(c-a+1)%(b-a)]
+				k := blend.EdgeKey(u, w)
+				i, ok := seen[k]
+				if !ok {
+					i = len(d.Edges)
+					seen[k] = i
+					d.Edges = append(d.Edges, [2]int32{u, w})
+					d.EdgeSource = append(d.EdgeSource, -1)
+				}
+				// The Manifold solver gives a piece of an edge between two new vertices none of its edge's values.
+				if d.EdgeSource[i] >= 0 || !byIndex && d.Verts[u] < 0 && d.Verts[w] < 0 {
+					continue
+				}
+				pu, pw := f64(d.Positions[u]), f64(d.Positions[w])
+				for j, s := range src {
+					t := src[(j+1)%len(src)]
+					if onSegment(pu, pos[s], pos[t], tol) && onSegment(pw, pos[s], pos[t], tol) {
+						if e, ok := jEdge[blend.EdgeKey(s, t)]; ok {
+							d.EdgeSource[i] = e
+						}
+						break
+					}
+				}
+			}
+		}
+	}
+	out := joined.Derive(d)
+	interpolateCorners(out, joined, d.FaceOffsets, faceSrc, weights)
+	// The material_index attribute follows the slots the operands' faces moved to.
+	for i := range out.Attributes {
+		if a := &out.Attributes[i]; a.Name == "material_index" && a.Domain == "face" && a.Components == 1 && len(a.Values) == out.Faces() {
+			for f := range a.Values {
+				a.Values[f] = 0
+				if f < len(out.MaterialIndex) {
+					a.Values[f] = float32(out.MaterialIndex[f])
+				}
+			}
+		}
+	}
+	return out, nil
+}
+
+// mergeParts joins the parts of one source face, loops of vertices, across the edges they share while the joined loop stays simple: two parts join when the edges they share run in one chain and the loop around both does not meet itself.
+func mergeParts(loops [][]int) [][]int {
+	type half struct{ a, b int }
+	owner := map[half]int{}
+	for i, l := range loops {
+		for j, v := range l {
+			owner[half{v, l[(j+1)%len(l)]}] = i
+		}
+	}
+	alive := make([]bool, len(loops))
+	for i := range alive {
+		alive[i] = true
+	}
+	for changed := true; changed; {
+		changed = false
+		for i := range loops {
+			for k := 0; alive[i] && k < len(loops[i]); k++ {
+				l := loops[i]
+				j, ok := owner[half{l[(k+1)%len(l)], l[k]}]
+				if !ok || j == i || !alive[j] {
+					continue
+				}
+				joined, ok := joinLoops(l, loops[j])
+				if !ok {
+					continue
+				}
+				loops[i], alive[j], changed = joined, false, true
+				for n, v := range joined {
+					owner[half{v, joined[(n+1)%len(joined)]}] = i
+				}
+				k = -1
+			}
+		}
+	}
+	var out [][]int
+	for i, l := range loops {
+		if alive[i] {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+// joinLoops is the loop around p and q, which share edges wound opposite ways, when the shared edges run in one chain and the loop does not meet itself.
+func joinLoops(p, q []int) ([]int, bool) {
+	n := len(p)
+	qNext := make(map[int]int, len(q))
+	for i, v := range q {
+		qNext[v] = q[(i+1)%len(q)]
+	}
+	shared := make([]bool, n)
+	count := 0
+	for i := range n {
+		if qNext[p[(i+1)%n]] == p[i] {
+			shared[i] = true
+			count++
+		}
+	}
+	if count == 0 || count == n {
+		return nil, false
+	}
+	// The chain starts at the shared edge after an unshared one and must hold every shared edge.
+	s := -1
+	for i := range n {
+		if shared[i] && !shared[(i+n-1)%n] {
+			if s >= 0 {
+				return nil, false
+			}
+			s = i
+		}
+	}
+	e := (s + count) % n // the first unshared edge after the chain, starting at the chain's last vertex
+	// p from the chain's end round to its start, then q from after the chain's start round to before its end.
+	var out []int
+	for i := e; ; i = (i + 1) % n {
+		out = append(out, p[i])
+		if i == s {
+			break
+		}
+	}
+	start, end := p[s], p[e]
+	qi := slices.Index(q, start)
+	if qi < 0 {
+		return nil, false
+	}
+	for i, k := (qi+1)%len(q), 0; q[i] != end; i, k = (i+1)%len(q), k+1 {
+		if k == len(q) {
+			return nil, false
+		}
+		out = append(out, q[i])
+	}
+	seen := make(map[int]bool, len(out))
+	for _, v := range out {
+		if seen[v] {
+			return nil, false
+		}
+		seen[v] = true
+	}
+	return out, len(out) >= 3
+}
+
+// meanValueWeights are the mean value coordinates of point x in the polygon ring (Floater, "Mean value coordinates", 2003), with the angles signed about the ring's normal: a point on a corner takes it alone and a point on an edge its two ends by distance.
+func meanValueWeights(ring []vec3, x vec3) []float64 {
+	n := len(ring)
+	w := make([]float64, n)
+	var normal vec3
+	for i, a := range ring {
+		b := ring[(i+1)%n]
+		normal = add3(normal, vec3{(a[1] - b[1]) * (a[2] + b[2]), (a[2] - b[2]) * (a[0] + b[0]), (a[0] - b[0]) * (a[1] + b[1])})
+	}
+	normal = norm3(normal)
+	d := make([]vec3, n)
+	r := make([]float64, n)
+	scale := 0.0
+	for i, p := range ring {
+		d[i] = sub3(p, x)
+		r[i] = len3(d[i])
+		scale = max(scale, r[i])
+	}
+	eps := 1e-9 * max(scale, 1e-30)
+	for i := range n {
+		if r[i] <= eps {
+			w[i] = 1
+			return w
+		}
+	}
+	half := make([]float64, n)
+	for i := range n {
+		j := (i + 1) % n
+		cr := cross3(d[i], d[j])
+		sin, cos := dot3(cr, normal), dot3(d[i], d[j])
+		if math.Abs(sin) <= 1e-9*r[i]*r[j] && cos < 0 {
+			// x lies on the edge from corner i to j.
+			w[i], w[j] = r[j]/(r[i]+r[j]), r[i]/(r[i]+r[j])
+			return w
+		}
+		half[i] = math.Tan(math.Atan2(sin, cos) / 2)
+	}
+	sum := 0.0
+	for i := range n {
+		w[i] = (half[(i+n-1)%n] + half[i]) / r[i]
+		sum += w[i]
+	}
+	if sum == 0 || math.IsNaN(sum) {
+		clear(w)
+		w[0] = 1
+		return w
+	}
+	for i := range w {
+		w[i] /= sum
+	}
+	return w
+}
+
+// onSegment reports whether p lies on the segment from a to b, within tol.
+func onSegment(p, a, b vec3, tol float64) bool {
+	ab := sub3(b, a)
+	l2 := dot3(ab, ab)
+	if l2 == 0 {
+		return len3(sub3(p, a)) <= tol
+	}
+	t := dot3(sub3(p, a), ab) / l2
+	if t < -tol/math.Sqrt(l2) || t > 1+tol/math.Sqrt(l2) {
+		return false
+	}
+	return len3(sub3(p, add3(a, scale3(ab, t)))) <= tol
+}
+
+// interpolateCorners sets the float corner values of out, joined's derived mesh, to its source faces' corner values weighted by weights: its UV maps, corner colours and float corner attributes.
+func interpolateCorners(out, joined *blend.Mesh, offsets, faceSrc []int32, weights [][]float64) {
+	mix := func(c int, comps int, get func(src int, k int) float64, set func(k int, v float64)) {
+		f := faceOf(offsets, int32(c))
+		a, _ := joined.Face(int(faceSrc[f]))
+		for k := range comps {
+			s := 0.0
+			for i, w := range weights[c] {
+				if w != 0 {
+					s += w * get(a+i, k)
+				}
+			}
+			set(k, s)
+		}
+	}
+	for u := range out.UVs {
+		src, dst := joined.UVs[u].Data, out.UVs[u].Data
+		for c := range dst {
+			mix(c, 2, func(i, k int) float64 { return float64(src[i][k]) }, func(k int, v float64) { dst[c][k] = float32(v) })
+		}
+	}
+	for i := range out.Colors {
+		if !out.Colors[i].Corner {
+			continue
+		}
+		src, dst := joined.Colors[i].Data, out.Colors[i].Data
+		for c := range dst {
+			mix(c, 4, func(i, k int) float64 { return float64(src[i][k]) }, func(k int, v float64) { dst[c][k] = float32(v) })
+		}
+	}
+	for i := range out.Attributes {
+		a := &out.Attributes[i]
+		switch a.Type {
+		case "float", "float2", "float3", "float_color", "byte_color":
+		default:
+			continue
+		}
+		if a.Domain != "corner" || len(a.Values) == 0 {
+			continue
+		}
+		src, n := joined.Attributes[i].Values, a.Components
+		for c := range len(a.Values) / n {
+			mix(c, n, func(i, k int) float64 { return float64(src[i*n+k]) }, func(k int, v float64) { a.Values[c*n+k] = float32(v) })
+		}
+	}
+}
+
+// faceOf is the face whose corners, by offsets, hold corner c.
+func faceOf(offsets []int32, c int32) int {
+	i, found := slices.BinarySearch(offsets, c)
+	if found {
+		return i
+	}
+	return i - 1
+}
+
+// flatFace reports whether face f of m, its corners at pos, lies within tol of one plane.
+func flatFace(m *blend.Mesh, pos []vec3, f int, tol float64) bool {
+	a, b := m.Face(f)
+	var n, c vec3
+	for i := a; i < b; i++ {
+		p, q := pos[m.CornerVerts[i]], pos[m.CornerVerts[a+(i-a+1)%(b-a)]]
+		n = add3(n, vec3{(p[1] - q[1]) * (p[2] + q[2]), (p[2] - q[2]) * (p[0] + q[0]), (p[0] - q[0]) * (p[1] + q[1])})
+		c = add3(c, p)
+	}
+	l := len3(n)
+	if l == 0 {
+		return true
+	}
+	n, c = scale3(n, 1/l), scale3(c, 1/float64(b-a))
+	for i := a; i < b; i++ {
+		if math.Abs(dot3(sub3(pos[m.CornerVerts[i]], c), n)) > tol {
+			return false
+		}
+	}
+	return true
+}

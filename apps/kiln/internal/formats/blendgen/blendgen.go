@@ -1,6 +1,6 @@
-// Package blendgen evaluates Blender's generate and cache modifiers on a .blend mesh: Build, Mesh Cache, Mesh Sequence Cache, Multiresolution, Ocean, Screw, Subdivision Surface and Wireframe. Each makes the mesh, or moves its vertices, as Blender's does, carrying each element's attributes along from the element it comes from.
+// Package blendgen evaluates Blender's generate and cache modifiers on a .blend mesh: Boolean, Build, Mesh Cache, Mesh Sequence Cache, Multiresolution, Ocean, Screw, Subdivision Surface and Wireframe. Each makes the mesh, or moves its vertices, as Blender's does, carrying each element's attributes along from the element it comes from.
 //
-// The evaluators are written from Blender's manual and from the meshes Blender itself evaluates for the fixtures the scripts in testdata/gen make, which the tests compare against; no Blender source was read to write them. Subdivision Surface and Multiresolution refine through the subdiv package, which follows OpenSubdiv.
+// The evaluators are written from Blender's manual and from the meshes Blender itself evaluates for the fixtures the scripts in testdata/gen make, which the tests compare against; no Blender source was read to write them. Subdivision Surface and Multiresolution refine through the subdiv package, which follows OpenSubdiv, and Boolean cuts through the cadcore package's mesh boolean.
 package blendgen
 
 import (
@@ -11,6 +11,7 @@ import (
 
 // Modifiers evaluate the generate and cache modifiers by blend.Modifier.Kind, as blend.Modifiers do the others: each takes the object, the mesh the modifiers before it made and the modifier, and returns the mesh it makes. A setting an evaluator does not cover is an error naming it, which the importer reports.
 var Modifiers = map[string]func(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error){
+	"boolean":      Boolean,
 	"build":        Build,
 	"meshcache":    MeshCache,
 	"meshseqcache": MeshSequenceCache,
