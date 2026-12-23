@@ -119,6 +119,8 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 		morphs:         map[*blend.Object]*ixMorph{},
 		oriented:       map[*blend.Object]bool{},
 		draws:          map[*blend.Object]ixDraw{},
+		armatureBakes:  map[*blend.Object]armatureBake{},
+		unskinned:      map[*blend.Object]bool{},
 		modifiedMeshes: map[*blend.Object]*blend.Mesh{},
 		evaluating:     map[*blend.Object]bool{},
 		instanceDraws:  map[*blend.Mesh]ixDraw{},
@@ -143,6 +145,7 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 	bi.readRigid()
 	bi.pose(frame, opts.Pose == PoseCurrent)
 	bi.poseRigid(frame)
+	bi.bakeArmatures()
 	bi.clips()
 	bi.unshearJoints()
 	bi.simClip()
@@ -280,6 +283,9 @@ type blendImport struct {
 	rigidAnims []rigidAnim
 	// draws holds each mesh object's drawable, which the copies of a collection it is in share.
 	draws map[*blend.Object]ixDraw
+	// armatureBakes holds, with -pose current, the mesh objects whose deform modifiers come after their Armature modifier, which bakeArmatures poses as Blender does; unskinned holds the objects it draws unskinned.
+	armatureBakes map[*blend.Object]armatureBake
+	unskinned     map[*blend.Object]bool
 	// modifiedMeshes holds each mesh object's mesh after its modifiers, with the instances and points a Geometry Nodes modifier makes beside it; evaluating the objects a Geometry Nodes tree is reading, so two that read each other stop.
 	modifiedMeshes map[*blend.Object]*blend.Mesh
 	evaluating     map[*blend.Object]bool
@@ -1110,8 +1116,15 @@ func withRestPosition(m *blend.Mesh) *blend.Mesh {
 
 // modifiedAt is modified with the scene at, such as at another frame, reporting what it leaves out only when report is set.
 func (bi *blendImport) modifiedAt(o *blend.Object, at *blend.Scene, report bool) *blend.Mesh {
+	return bi.modifiedFrom(o, at, report, nil, nil)
+}
+
+// modifiedFrom is modifiedAt that, when start is set, runs the modifiers from on mesh start rather than the object's own stack on its own mesh.
+func (bi *blendImport) modifiedFrom(o *blend.Object, at *blend.Scene, report bool, start *blend.Mesh, from []blend.Modifier) *blend.Mesh {
 	m, what := o.Mesh, "mesh"
-	if o.Curves != nil {
+	if start != nil {
+		m = start
+	} else if o.Curves != nil {
 		m, what = &blend.Mesh{Name: o.Curves.Name, Materials: o.Curves.Materials, Curves: o.Curves}, "curves"
 	} else if m != nil && len(o.Modifiers) > 0 && o.Value.Int("modifier_flag")&restPositionFlag != 0 {
 		m = withRestPosition(m)
@@ -1159,7 +1172,9 @@ func (bi *blendImport) modifiedAt(o *blend.Object, at *blend.Scene, report bool)
 		return out
 	}
 	mods := o.Modifiers
-	if o.Curves == nil {
+	if start != nil {
+		mods = from
+	} else if o.Curves == nil {
 		// A curve's hooks, and the deform modifiers before the last of them or one set to Apply on Spline, move its control points before it is tessellated.
 		points, rest, err := o.SplineModifiers(func(ob *blend.Object, pm *blend.Mesh, md blend.Modifier) *blend.Mesh {
 			if md.Kind == "armature" {
@@ -1174,7 +1189,14 @@ func (bi *blendImport) modifiedAt(o *blend.Object, at *blend.Scene, report bool)
 			m, mods = points, rest
 		}
 	}
-	for _, md := range mods {
+	arm := -1
+	if start == nil && report && o.Type == "mesh" {
+		arm = bi.skinningArmature(mods)
+	}
+	for i, md := range mods {
+		if i == arm {
+			bi.afterArmature(o, m, mods[i:])
+		}
 		if !md.Viewport || md.Kind == "armature" {
 			continue
 		}
@@ -1363,7 +1385,9 @@ func (bi *blendImport) meshDraw(o *blend.Object, m *blend.Mesh) ixDraw {
 		base = undisplaced
 	}
 	d.morph = bi.simTargets(o, base, corners, im, d.morph)
-	d.skin = bi.skin(o, m)
+	if !bi.unskinned[o] {
+		d.skin = bi.skin(o, m)
+	}
 	return d
 }
 
