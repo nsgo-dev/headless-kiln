@@ -2,6 +2,8 @@ package blend
 
 import (
 	"math"
+	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -290,4 +292,124 @@ func (m *Mesh) AbsoluteKeyValues(t float64) map[string]float64 {
 		out[m.ShapeKeys[i+1].Name] = w
 	}
 	return out
+}
+
+// MeshBlended returns the values the actions of mesh object o's data give the mesh's own properties at frame, by channel, blended as Blend blends them, which Mesh.Animated sets; nil for an object without a mesh or whose mesh has no animation.
+func (o *Object) MeshBlended(frame float64) map[Channel]float64 {
+	if o.Mesh == nil {
+		return nil
+	}
+	return o.DataAnim.Blend(frame, "ME", channelDefault(nil))
+}
+
+// Animated returns a copy of m with the values vals sets on its own properties, by path and element, as the mesh data's actions blend them at a frame (AnimData.Blend with idType ME), and the paths it leaves out, sorted. It follows what moves or reshapes the mesh, as AnimAll keys it: vertex positions, keyed as vertices[i].co or, from Blender 4.0, as attributes["position"].data[i].vector, and the values of the other generic attributes, attributes["crease_edge"].data[i].value and the like, which modifiers and Geometry Nodes read, an integer truncated toward zero and a boolean on from 1 up as Blender sets them. UV maps and colour attributes, which NSGo Game's morph targets do not carry, and any other property of the mesh are left out. m is left as it is.
+func (m *Mesh) Animated(vals map[Channel]float64) (*Mesh, []string) {
+	out := *m
+	var left []string
+	movedPos, cloned := false, map[int]bool{}
+	for ch, v := range vals {
+		name, elem, field, ok := meshDataPath(ch.Path)
+		if ok && name == "position" && (field == "co" || field == "vector") && elem < len(out.Positions) && ch.Index >= 0 && ch.Index < 3 {
+			if !movedPos {
+				out.Positions, movedPos = slices.Clone(out.Positions), true
+			}
+			out.Positions[elem][ch.Index] = float32(v)
+			continue
+		}
+		i := slices.IndexFunc(out.Attributes, func(a Attribute) bool { return a.Name == name })
+		if !ok || field == "co" || i < 0 || !followedAttribute(&out, out.Attributes[i]) {
+			if !slices.Contains(left, ch.Path) {
+				left = append(left, ch.Path)
+			}
+			continue
+		}
+		a := &out.Attributes[i]
+		k := ch.Index
+		if field == "value" {
+			k = 0
+		}
+		if k < 0 || k >= a.Components || (elem+1)*a.Components > len(a.Values) {
+			continue
+		}
+		if !cloned[i] {
+			if len(cloned) == 0 {
+				out.Attributes = slices.Clone(out.Attributes)
+				a = &out.Attributes[i]
+			}
+			cloned[i] = true
+			a.Values = slices.Clone(a.Values)
+			out.repoint(*a)
+		}
+		switch a.Type {
+		case "bool":
+			v = map[bool]float64{false: 0, true: 1}[v >= 1]
+		case "int8", "int16_2d", "int32", "int32_2d":
+			v = math.Trunc(v)
+		}
+		a.Values[elem*a.Components+k] = float32(v)
+	}
+	slices.Sort(left)
+	return &out, left
+}
+
+// followedAttribute reports whether Animated sets the values of attribute a of m: a number attribute that is neither one of m's UV maps nor a colour.
+func followedAttribute(m *Mesh, a Attribute) bool {
+	switch a.Type {
+	case "bool", "int8", "int16_2d", "int32", "int32_2d", "float", "float2", "float3":
+	default:
+		return false
+	}
+	return !slices.ContainsFunc(m.UVs, func(u UVMap) bool { return u.Name == a.Name })
+}
+
+// repoint makes the fields that Read took from attribute a, the creases, bevel weights, sharp edges and faces, UV seams and material indices, hold its values.
+func (m *Mesh) repoint(a Attribute) {
+	bools := func() []bool {
+		out := make([]bool, len(a.Values))
+		for i, x := range a.Values {
+			out[i] = x != 0
+		}
+		return out
+	}
+	switch {
+	case a.Name == "crease_edge" && a.Domain == "edge" && m.EdgeCrease != nil:
+		m.EdgeCrease = a.Values
+	case a.Name == "bevel_weight_edge" && a.Domain == "edge" && m.EdgeBevelWeight != nil:
+		m.EdgeBevelWeight = a.Values
+	case a.Name == "crease_vert" && a.Domain == "point" && m.VertexCrease != nil:
+		m.VertexCrease = a.Values
+	case a.Name == "bevel_weight_vert" && a.Domain == "point" && m.VertexBevelWeight != nil:
+		m.VertexBevelWeight = a.Values
+	case a.Name == "sharp_edge" && a.Domain == "edge" && a.Type == "bool":
+		m.SharpEdges = bools()
+	case a.Name == "sharp_face" && a.Domain == "face" && a.Type == "bool":
+		m.SharpFaces = bools()
+	case (a.Name == "uv_seam" || a.Name == ".uv_seam") && a.Domain == "edge" && a.Type == "bool":
+		m.Seams = bools()
+	case a.Name == "material_index" && a.Domain == "face" && a.Type == "int32":
+		m.MaterialIndex = make([]int32, len(a.Values))
+		for i, x := range a.Values {
+			m.MaterialIndex[i] = int32(x)
+		}
+	}
+}
+
+// meshDataPath splits path, the path of a mesh's own property, into the attribute it sets, the element and the field: position, i and co for vertices[i].co, and the attribute's name, i and the field after it for attributes["name"].data[i].field.
+func meshDataPath(path string) (name string, elem int, field string, ok bool) {
+	if rest, ok := strings.CutPrefix(path, "vertices["); ok {
+		idx, f, ok := strings.Cut(rest, "].")
+		i, err := strconv.Atoi(idx)
+		return "position", i, f, ok && err == nil && i >= 0 && f == "co"
+	}
+	rest, ok := strings.CutPrefix(path, `attributes["`)
+	if !ok {
+		return "", 0, "", false
+	}
+	name, rest, ok = strings.Cut(rest, `"].data[`)
+	if !ok {
+		return "", 0, "", false
+	}
+	idx, field, ok := strings.Cut(rest, "].")
+	i, err := strconv.Atoi(idx)
+	return name, i, field, ok && err == nil && i >= 0 && (field == "value" || field == "vector")
 }
