@@ -167,7 +167,7 @@ func TestMeshAltarStoneCLIOperations(t *testing.T) {
 	// JSON output run.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"gen", "mesh", "altarstone",
+		"gen", "mesh", "altar",
 		"-style", "cathedral",
 		"-width", "2.9",
 		"-depth", "1.6",
@@ -210,7 +210,7 @@ func TestMeshAltarStoneCLIOperations(t *testing.T) {
 	outObsidian := filepath.Join(dir, "obsidian_altar.glb")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"gen", "mesh", "altarstone", "-style", "obsidian", "-lit=false", "-o", outObsidian}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "altar", "-style", "obsidian", "-lit=false", "-o", outObsidian}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh altarstone obsidian exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), "style=obsidian") {
@@ -219,12 +219,14 @@ func TestMeshAltarStoneCLIOperations(t *testing.T) {
 
 	// Usage validation errors.
 	badCases := [][]string{
-		{"gen", "mesh", "altarstone"},
-		{"gen", "mesh", "altarstone", "-o", outCathedral, "extra"},
-		{"gen", "mesh", "altarstone", "-o", outCathedral, "-style", "unknown"},
-		{"gen", "mesh", "altarstone", "-o", outCathedral, "-width", "-1"},
-		{"gen", "mesh", "altarstone", "-o", outCathedral, "-depth", "-0.5"},
-		{"gen", "mesh", "altarstone", "-o", outCathedral, "-height", "-2"},
+		{"gen", "mesh", "altar", "-style", "druid"},
+		{"gen", "mesh", "altar", "-style", "druid", "-o", outCathedral, "extra"},
+		{"gen", "mesh", "altar", "-o", outCathedral, "-style", "unknown"},
+		{"gen", "mesh", "altar", "-o", outCathedral, "-style", "druid", "-steps=false"},
+		{"gen", "mesh", "altar", "-o", outCathedral, "-style", "cathedral", "-pillars", "4"},
+		{"gen", "mesh", "altar", "-style", "druid", "-o", outCathedral, "-width", "-1"},
+		{"gen", "mesh", "altar", "-style", "druid", "-o", outCathedral, "-depth", "-0.5"},
+		{"gen", "mesh", "altar", "-style", "druid", "-o", outCathedral, "-height", "-2"},
 	}
 	for _, args := range badCases {
 		stdout.Reset()

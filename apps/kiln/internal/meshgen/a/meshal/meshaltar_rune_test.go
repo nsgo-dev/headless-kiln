@@ -1,4 +1,4 @@
-package meshru
+package meshal
 
 import (
 	"bytes"
@@ -14,13 +14,14 @@ import (
 
 func TestMeshRuneAltarStylesAndMeshValidity(t *testing.T) {
 	styles := []struct {
+		value          string
 		name           string
 		defaultPillars int
 		minMaterials   int
 	}{
-		{"enchanting", 4, 7},
-		{"druidic", 6, 7},
-		{"obsidian", 4, 7},
+		{"arcane-enchanting", "enchanting", 4, 7},
+		{"druidic-table", "druidic", 6, 7},
+		{"obsidian-shrine", "obsidian", 4, 7},
 	}
 
 	dir := t.TempDir()
@@ -29,8 +30,8 @@ func TestMeshRuneAltarStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "mesh", "runealtar",
-				"-style", tc.name,
+				"gen", "mesh", "altar",
+				"-style", tc.value,
 				"-json",
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
@@ -120,8 +121,8 @@ func TestMeshRuneAltarFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "runealtar",
-			"-style", "obsidian",
+			"gen", "mesh", "altar",
+			"-style", "obsidian-shrine",
 			"-width", "3.0",
 			"-depth", "2.8",
 			"-height", "2.9",
@@ -132,7 +133,7 @@ func TestMeshRuneAltarFlagsAndDeterminism(t *testing.T) {
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("determinism run failed (%d): %s", code, stderr.String())
 		}
-		if !strings.Contains(stdout.String(), out) || !strings.Contains(stdout.String(), "style=obsidian") || !strings.Contains(stdout.String(), "pillars=6") {
+		if !strings.Contains(stdout.String(), out) || !strings.Contains(stdout.String(), "style=obsidian-shrine") || !strings.Contains(stdout.String(), "pillars=6") {
 			t.Fatalf("unexpected plain stdout: %q", stdout.String())
 		}
 	}
@@ -181,16 +182,18 @@ func TestMeshRuneAltarUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "runealtar"},
-		{"gen", "mesh", "runealtar", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "runealtar", "-style", "unknown", "-o", outPath},
-		{"gen", "mesh", "runealtar", "-width", "0", "-o", outPath},
-		{"gen", "mesh", "runealtar", "-width", "-2", "-o", outPath},
-		{"gen", "mesh", "runealtar", "-depth", "0", "-o", outPath},
-		{"gen", "mesh", "runealtar", "-height", "-1", "-o", outPath},
-		{"gen", "mesh", "runealtar", "-pillars", "1", "-o", outPath},
-		{"gen", "mesh", "runealtar", "-pillars", "9", "-o", outPath},
-		{"gen", "mesh", "runealtar", "-glow-intensity", "-0.5", "-o", outPath},
+		{"gen", "mesh", "altar", "-style", "arcane-enchanting"},
+		{"gen", "mesh", "altar", "-style", "arcane-enchanting", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "altar", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "altar", "-style", "druidic-table", "-candles=false", "-o", outPath},
+		{"gen", "mesh", "altar", "-style", "temple", "-glow-intensity", "2", "-o", outPath},
+		{"gen", "mesh", "altar", "-style", "arcane-enchanting", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "altar", "-style", "arcane-enchanting", "-width", "-2", "-o", outPath},
+		{"gen", "mesh", "altar", "-style", "arcane-enchanting", "-depth", "0", "-o", outPath},
+		{"gen", "mesh", "altar", "-style", "arcane-enchanting", "-height", "-1", "-o", outPath},
+		{"gen", "mesh", "altar", "-style", "arcane-enchanting", "-pillars", "1", "-o", outPath},
+		{"gen", "mesh", "altar", "-style", "arcane-enchanting", "-pillars", "9", "-o", outPath},
+		{"gen", "mesh", "altar", "-style", "arcane-enchanting", "-glow-intensity", "-0.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

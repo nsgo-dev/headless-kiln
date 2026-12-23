@@ -2,7 +2,6 @@ package meshal
 
 import (
 	"errors"
-	"flag"
 	"fmt"
 	"math"
 	"os"
@@ -17,12 +16,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
-
-var MeshaltarstoneCommand = &clikit.Command{
-	Name:    "meshaltarstone",
-	Summary: "Generate procedural druid standing-stone altar, gothic marble cathedral high altar, and obsidian ritual altar GLBs",
-	Define:  maltsDefine,
-}
 
 const (
 	maltsDefaultStyle = "druid"
@@ -75,77 +68,84 @@ type maltsResult struct {
 	maltsReport
 }
 
-func maltsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath string
-		style   string
-		width   float64
-		depth   float64
-		height  float64
-		lit     bool
-		seed    int64
-		asJSON  bool
-	)
+// maltsStyleValues are the -style values of gen mesh altar that build the altars kiln gen mesh altarstone built before it was merged into altar, each naming the altarstone style it builds.
+var maltsStyleValues = map[string]string{
+	"druid":     "druid",
+	"cathedral": "cathedral",
+	"obsidian":  "obsidian",
+}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", maltsDefaultStyle, "altar `style`: druid, cathedral, or obsidian")
-	fs.Float64Var(&width, "width", 0, "overall altar `width` in meters (0 uses style default)")
-	fs.Float64Var(&depth, "depth", 0, "overall altar `depth` in meters (0 uses style default)")
-	fs.Float64Var(&height, "height", 0, "overall altar `height` in meters (0 uses style default)")
-	fs.BoolVar(&lit, "lit", maltsDefaultLit, "enable glowing ritual runes, candle flames, and brazier embers")
-	fs.Int64Var(&seed, "seed", maltsDefaultSeed, "deterministic PRNG `seed` for rock weathering, moss, and rune variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// maltsStyleNames lists maltsStyleValues in help order.
+var maltsStyleNames = []string{"druid", "cathedral", "obsidian"}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh altarstone takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh altarstone needs -o <output.glb>")
-		}
+// maltsArgs are the altar flags the altarstone styles read.
+type maltsArgs struct {
+	style                string
+	width, depth, height float64
+	lit                  bool
+	seed                 int64
+	out                  string
+	asJSON               bool
+}
 
-		styleNorm := strings.ToLower(strings.TrimSpace(style))
-		switch styleNorm {
-		case "druid", "cathedral", "obsidian":
-		default:
-			return clikit.Usagef("-style must be druid, cathedral, or obsidian, got %q", style)
+// maltsRun builds an altarstone style with its own builder: -lit, -width, -depth, -height and -seed keep their names, each taking the style's default when unset and altarstone's range when set.
+func maltsRun(a *clikit.IO, set map[string]bool, v maltsArgs) error {
+	for _, name := range []string{"steps", "candles", "stone-color", "cloth-color", "accent-color", "pillars", "glow-intensity"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.style)
 		}
-
-		if math.IsNaN(width) || math.IsInf(width, 0) || width < 0 {
-			return clikit.Usagef("-width must be finite and >= 0, got %v", width)
-		}
-		if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < 0 {
-			return clikit.Usagef("-depth must be finite and >= 0, got %v", depth)
-		}
-		if math.IsNaN(height) || math.IsInf(height, 0) || height < 0 {
-			return clikit.Usagef("-height must be finite and >= 0, got %v", height)
-		}
-
-		opts := maltsOptions{
-			Style:  styleNorm,
-			Width:  width,
-			Depth:  depth,
-			Height: height,
-			Lit:    lit,
-			Seed:   seed,
-		}
-
-		rep, err := maltsWriteGLB(outPath, opts)
-		if err != nil {
-			return err
-		}
-
-		doc := maltsResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshaltarstone"},
-			maltsReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, %.2fx%.2fx%.2fm, lit=%v, verts=%d, tris=%d, submeshes=%d)\n",
-				rep.Output, rep.Style, rep.Width, rep.Depth, rep.Height, rep.Lit, rep.Vertices, rep.Triangles, rep.Submeshes)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+	var width, depth, height float64
+	if set["width"] {
+		width = v.width
+	}
+	if set["depth"] {
+		depth = v.depth
+	}
+	if set["height"] {
+		height = v.height
+	}
+	if math.IsNaN(width) || math.IsInf(width, 0) || width < 0 {
+		return clikit.Usagef("-width must be finite and >= 0, got %v", width)
+	}
+	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < 0 {
+		return clikit.Usagef("-depth must be finite and >= 0, got %v", depth)
+	}
+	if math.IsNaN(height) || math.IsInf(height, 0) || height < 0 {
+		return clikit.Usagef("-height must be finite and >= 0, got %v", height)
+	}
+	lit := maltsDefaultLit
+	if set["lit"] {
+		lit = v.lit
+	}
+	seed := maltsDefaultSeed
+	if set["seed"] {
+		seed = v.seed
+	}
+
+	opts := maltsOptions{
+		Style:  maltsStyleValues[v.style],
+		Width:  width,
+		Depth:  depth,
+		Height: height,
+		Lit:    lit,
+		Seed:   seed,
+	}
+
+	rep, err := maltsWriteGLB(v.out, opts)
+	if err != nil {
+		return err
+	}
+
+	doc := maltsResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshaltar"},
+		maltsReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (style=%s, %.2fx%.2fx%.2fm, lit=%v, verts=%d, tris=%d, submeshes=%d)\n",
+			rep.Output, v.style, rep.Width, rep.Depth, rep.Height, rep.Lit, rep.Vertices, rep.Triangles, rep.Submeshes)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 func maltsDefaultDims(style string) (w, d, h float64) {
