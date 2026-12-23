@@ -12,6 +12,9 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
+// mwldcTestPresets are the welder presets that build each welding cart style.
+var mwldcTestPresets = map[string]string{"mig": "mig-tig", "oxy": "twin-tank", "plasma": "plasma-cutter"}
+
 func TestMeshWeldingCartStylesAndMeshValidity(t *testing.T) {
 	styles := []struct {
 		name        string
@@ -29,8 +32,8 @@ func TestMeshWeldingCartStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "mesh", "weldingcart",
-				"-style", tc.name,
+				"gen", "mesh", "welder",
+				"-preset", mwldcTestPresets[tc.name],
 				"-json",
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
@@ -43,7 +46,7 @@ func TestMeshWeldingCartStylesAndMeshValidity(t *testing.T) {
 				t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 			}
 			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
-				doc.Style != tc.name || doc.Material != tc.expectedMat || !doc.Lit || !doc.Helmet ||
+				doc.Style != mwldcTestPresets[tc.name] || doc.Material != tc.expectedMat || !doc.Lit || !doc.Helmet ||
 				doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Meshes < tc.minMats ||
 				!doc.HasUVs || !doc.HasTangents {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
@@ -180,8 +183,8 @@ func TestMeshWeldingCartFlagsAndDeterminism(t *testing.T) {
 	for _, out := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "weldingcart",
-			"-style", "oxy",
+			"gen", "mesh", "welder",
+			"-preset", "twin-tank",
 			"-length", "0.75",
 			"-width", "0.68",
 			"-height", "1.30",
@@ -193,7 +196,7 @@ func TestMeshWeldingCartFlagsAndDeterminism(t *testing.T) {
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("determinism run failed (%d): %s", code, stderr.String())
 		}
-		if !strings.Contains(stdout.String(), out) || !strings.Contains(stdout.String(), "style=oxy") || !strings.Contains(stdout.String(), "mat=weathered") {
+		if !strings.Contains(stdout.String(), out) || !strings.Contains(stdout.String(), "preset=twin-tank") || !strings.Contains(stdout.String(), "mat=weathered") {
 			t.Fatalf("unexpected plain stdout: %q", stdout.String())
 		}
 	}
@@ -219,15 +222,17 @@ func TestMeshWeldingCartValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing output", []string{"gen", "mesh", "weldingcart"}},
-		{"positional arg", []string{"gen", "mesh", "weldingcart", "-o", out, "extra"}},
-		{"invalid style", []string{"gen", "mesh", "weldingcart", "-style", "arc", "-o", out}},
-		{"invalid material", []string{"gen", "mesh", "weldingcart", "-material", "neon", "-o", out}},
-		{"length too small", []string{"gen", "mesh", "weldingcart", "-length", "0.1", "-o", out}},
-		{"length too large", []string{"gen", "mesh", "weldingcart", "-length", "5.0", "-o", out}},
-		{"width too small", []string{"gen", "mesh", "weldingcart", "-width", "0.1", "-o", out}},
-		{"height too small", []string{"gen", "mesh", "weldingcart", "-height", "0.2", "-o", out}},
-		{"negative height", []string{"gen", "mesh", "weldingcart", "-height", "-1", "-o", out}},
+		{"missing output", []string{"gen", "mesh", "welder", "-preset", "mig-tig"}},
+		{"positional arg", []string{"gen", "mesh", "welder", "-preset", "mig-tig", "-o", out, "extra"}},
+		{"invalid preset", []string{"gen", "mesh", "welder", "-preset", "arc", "-o", out}},
+		{"cart flag on welder preset", []string{"gen", "mesh", "welder", "-preset", "mig", "-material", "red", "-o", out}},
+		{"welder flag on cart preset", []string{"gen", "mesh", "welder", "-preset", "twin-tank", "-scale", "2", "-o", out}},
+		{"invalid material", []string{"gen", "mesh", "welder", "-preset", "mig-tig", "-material", "neon", "-o", out}},
+		{"length too small", []string{"gen", "mesh", "welder", "-preset", "mig-tig", "-length", "0.1", "-o", out}},
+		{"length too large", []string{"gen", "mesh", "welder", "-preset", "mig-tig", "-length", "5.0", "-o", out}},
+		{"width too small", []string{"gen", "mesh", "welder", "-preset", "mig-tig", "-width", "0.1", "-o", out}},
+		{"height too small", []string{"gen", "mesh", "welder", "-preset", "mig-tig", "-height", "0.2", "-o", out}},
+		{"negative height", []string{"gen", "mesh", "welder", "-preset", "mig-tig", "-height", "-1", "-o", out}},
 	}
 
 	for _, tc := range cases {

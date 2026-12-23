@@ -10,7 +10,6 @@ var Generators = []*clikit.Command{
 	MeshweathervaneCommand,
 	MeshweightbenchCommand,
 	MeshwelderCommand,
-	MeshweldingcartCommand,
 	MeshwellCommand,
 	MeshwellheadCommand,
 }
