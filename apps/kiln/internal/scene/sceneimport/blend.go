@@ -95,6 +95,7 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 	for _, w := range sc.Warnings {
 		rep.Dropped = append(rep.Dropped, Drop{Kind: w.Kind, Target: w.Target, Detail: w.Detail})
 	}
+	read := len(sc.Warnings)
 	bd := newBuilder(&rep)
 	bi := &blendImport{
 		sc: sc, bd: bd, ix: &ixScene{up: "z", unit: 1},
@@ -139,6 +140,10 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 	bi.simClip()
 	bi.ptrClips = bi.pointerClips()
 	rep.ActiveClips = bi.activeClips()
+	// Evaluating modifiers reads data-blocks Read did not, such as a String to Curves node's font, and reports on the scene what they replace.
+	for _, w := range sc.Warnings[read:] {
+		rep.Dropped = append(rep.Dropped, Drop{Kind: w.Kind, Target: w.Target, Detail: w.Detail})
+	}
 	b, anims, err := bd.build(bi.ix)
 	if err == nil {
 		rep.EdgeMarks, rep.Seams = bi.edgeMarks()

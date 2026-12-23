@@ -113,8 +113,9 @@ func (r *reader) font(o *Object, b *Block) *blendtext.Font {
 	switch {
 	case data != nil:
 	case path == builtinFont || path == "":
-		r.warn("text", o.Name, "Blender's built-in font is replaced by Go Regular, so its glyphs and widths differ from Blender's; set a font file to keep them")
-		data = goregular.TTF
+		ft := r.builtinFont(o.Name)
+		r.fonts[b] = ft
+		return ft
 	case r.open == nil:
 		r.warn("text", o.Name, "the font %s is not packed and no directory was given to read it from; the text is left out%s", path, keepGLTF)
 		return nil
@@ -152,4 +153,17 @@ func (r *reader) followPaths(b *Block) []blendcurve.Path {
 	// A reader of its own, so the curve's settings are reported once, by the curve object itself.
 	cr := &reader{f: r.f, sc: &Scene{}, seen: map[string]bool{}}
 	return cr.curve(&Object{Name: ob.IDName()}, cu, cr.splines(cu)).Paths()
+}
+
+// builtinFont returns Go Regular in place of Blender's built-in font, reported against target.
+func (r *reader) builtinFont(target string) *blendtext.Font {
+	r.warn("text", target, "Blender's built-in font is replaced by Go Regular, so its glyphs and widths differ from Blender's; set a font file to keep them")
+	if r.goRegular == nil {
+		ft, err := blendtext.ParseFont(goregular.TTF)
+		if err != nil {
+			panic("blend: Go Regular does not parse: " + err.Error())
+		}
+		r.goRegular = ft
+	}
+	return r.goRegular
 }
