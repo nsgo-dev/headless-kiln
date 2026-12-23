@@ -3,6 +3,7 @@
 #   bones_<suffix>: one armature per bone inheritance setting (Inherit Rotation on and off with each Inherit Scale mode, and Local Location off), each a chain G > P > C > T whose bone C carries the setting, posed and keyed so its parents turn and scale, and a box the armature deforms along the chain.
 #   bbones_<suffix>: B-Bones deforming boxes: a connected chain with Automatic handles, a rest curve and keyed B-Bone values; one with custom Tangent and Absolute handles that use their handles' scale, ease and end roll; one between Relative handles; and one mapping vertices along its curve.
 #   multiarm_<suffix>: boxes deformed by two Armature modifiers in turn, each naming its own armature, one of whose bones is a B-Bone: one box whose vertex groups split it between the two armatures' bones, one whose middle both armatures weigh, and one whose two modifiers name the same armature.
+#   afterarm_<suffix>: boxes an armature deforms with a deform modifier after its Armature modifier (Corrective Smooth, Displace), which Blender runs on the posed mesh, and one with a Smooth modifier before it.
 #   bbrigs_<suffix>: random rigs of B-Bones and plain bones with random B-Bone settings and handles, without meshes; its .json also records every B-Bone's segment matrices at rest and posed (segments).
 #
 # The .json holds, at each frame of the scene, where Blender puts every vertex of each deformed mesh in the world, in its vertex order, with the frame the file is saved on.
@@ -347,6 +348,32 @@ def build_multiarm():
             m.object = rigs[arm]
 
 
+def build_afterarm():
+    # A keyed chain of two bones bending three boxes: two with a deform modifier after the Armature modifier, one with a Smooth modifier before it.
+    rig = bbone_rig("AfterRig", 0, [
+        ("Lo", (0, 0, 0), (0, 1.5, 0), 0.0, None, False, {}),
+        ("Hi", (0, 1.5, 0), (0, 3, 0), 0.0, "Lo", True, {}),
+    ])
+    key_pose(rig, {f: {
+        "Lo": ((0, 0, 0), (0.1 * (f - 1), 0, 0.15 * (f - 1)), (1, 1, 1)),
+        "Hi": ((0, 0, 0), (0.3 * (f - 1), 0.1 * (f - 1), -0.4 * (f - 1)), (1, 1, 1)),
+    } for f in FRAMES})
+    for x, name, kind, after in ((0, "AfterCorrective", "CORRECTIVE_SMOOTH", True), (2, "AfterDisplace", "DISPLACE", True), (4, "BeforeSmooth", "SMOOTH", False)):
+        ob = box(name, (0.5, 3.0, 0.5), 15, (x, 1.5, 0))
+        tent_groups(ob, ["Lo", "Hi"], [0, 1.5, 3])
+        if not after:
+            m = ob.modifiers.new("Smooth", kind)
+            m.factor, m.iterations = 0.5, 3
+        a = ob.modifiers.new("Armature", "ARMATURE")
+        a.object = rig
+        if after:
+            m = ob.modifiers.new(kind.title().replace("_", ""), kind)
+            if kind == "DISPLACE":
+                m.strength = 0.2
+            else:
+                m.factor, m.iterations = 0.5, 5
+
+
 def segments():
     # Each B-Bone's segment matrices, at rest and posed, column by column, by armature object and bone.
     bpy.context.view_layer.update()
@@ -365,7 +392,7 @@ def segments():
 
 
 # Each fixture's builder, and what else its .json records beside where the meshes' vertices go.
-FIXTURES = {"bones": (build_inherit, None), "bbones": (build_bbones, None), "multiarm": (build_multiarm, None), "bbrigs": (build_bbrigs, segments)}
+FIXTURES = {"bones": (build_inherit, None), "bbones": (build_bbones, None), "multiarm": (build_multiarm, None), "afterarm": (build_afterarm, None), "bbrigs": (build_bbrigs, segments)}
 
 
 def world_deformed(ob):
