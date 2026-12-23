@@ -46,7 +46,11 @@ func checkFixture(t *testing.T, name string, tol func(object, attr string) float
 	if err := json.Unmarshal(raw, &want); err != nil {
 		t.Fatal(err)
 	}
-	sc, err := blend.Read(data)
+	// Files the .blend names beside itself, such as a disk bake, are read from testdata.
+	open := func(path string) ([]byte, error) {
+		return os.ReadFile(filepath.Join("testdata", filepath.FromSlash(strings.TrimPrefix(path, "//"))))
+	}
+	sc, err := blend.ReadOptions(data, blend.Options{Open: open, FileName: name + ".blend"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -57,6 +57,8 @@ type Env struct {
 	Evaluate func(o *blend.Object) *blend.Mesh
 	// Frame is the scene frame, Time the scene time in seconds.
 	Frame, Time float64
+	// sim holds the simulation zones' states and the modifier's bakes across the frames a modifier is evaluated at.
+	sim *simRun
 }
 
 // UnsupportedError is returned for a node kiln does not evaluate.
@@ -93,7 +95,9 @@ type frame struct {
 	args map[string]Value
 	// repeat is set for an iteration of a repeat zone, whose parent is the frame that runs the zone.
 	repeat *repeatStep
-	depth  int
+	// sim is set for a run of a simulation zone, whose parent is the frame that runs the zone.
+	sim   *simStep
+	depth int
 }
 
 func newFrame(env *Env, t *Tree, parent *frame, group *Node) *frame {
@@ -222,6 +226,8 @@ func (f *frame) output(s *Socket) (Value, error) {
 		return f.closureInput(s)
 	case n.Idname == "GeometryNodeRepeatInput":
 		return f.repeatInput(s)
+	case n.Idname == "GeometryNodeSimulationInput":
+		return f.simulationInput(s)
 	case n.Idname == "NodeReroute":
 		if len(n.Inputs) == 0 {
 			return ZeroValue(s.Type), nil
