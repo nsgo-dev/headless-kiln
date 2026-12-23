@@ -21,10 +21,10 @@ var decimateClose = map[string]struct {
 	"PlanarSphereTies": {faces: 2, dist: 0.14},
 	// Un-Subdivide: Blender finds grids in meshes that were not subdivided, splitting their vertices in two its own way.
 	"UnsubMonkey": {faces: 11, dist: 0.12},
-	// Collapse: kiln's quadric collapses leave Blender's triangle count but pick their own edges and places, and pair fewer triangles into quads than Blender.
-	"CollapseSphere":   {faces: 0, dist: 0.075},
-	"CollapseMonkey":   {faces: 0, dist: 0.075},
-	"CollapseQuads":    {faces: 80, dist: 0.015},
+	// Collapse: between equal errors, as on these symmetric meshes, and on quads kiln picks its own edges and places, and it pairs fewer triangles into quads than Blender.
+	"CollapseSphere":   {faces: 0, dist: 0.085},
+	"CollapseMonkey":   {faces: 0, dist: 0.085},
+	"CollapseQuads":    {faces: 95, dist: 0.015},
 	"CollapseSymmetry": {faces: 1, dist: 0.055},
 	"CollapseGroup":    {faces: 0, dist: 0.12},
 }

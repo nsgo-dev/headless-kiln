@@ -9,7 +9,10 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 )
 
-// Collapse decimation by quadric error metrics, after Garland and Heckbert, "Surface Simplification Using Quadric Error Metrics" (SIGGRAPH 1997), with the stopping count, symmetry, vertex group and triangulation settings of the Blender manual (Modeling > Modifiers > Generate > Decimate). Blender's own order of collapses and placement were not matched; the fixtures hold the distance between its result and kiln's.
+// Collapse decimation by quadric error metrics, after Garland and Heckbert, "Surface Simplification Using Quadric Error Metrics" (SIGGRAPH 1997), with the stopping count, symmetry, vertex group and triangulation settings of the Blender manual (Modeling > Modifiers > Generate > Decimate). The quadrics are Blender 5.2's as its collapses show them, each triangle's plane unweighted and each boundary edge's collapseBoundaryWeight times, so a mesh of triangles without equal errors collapses as Blender's does; on quads, which Blender weighs some other way, and between equal errors, the fixtures hold the distance between its result and kiln's.
+
+// collapseBoundaryWeight is how much a boundary edge's plane weighs against a triangle's: the weight under which Blender 5.2's single collapses on open meshes land at the quadric optimum, at every scale.
+const collapseBoundaryWeight = 100
 
 // quadric is a symmetric 4x4 matrix kept as its upper triangle: a2 ab ac ad b2 bc bd c2 cd d2.
 type quadric [10]float64
@@ -121,11 +124,11 @@ func decimateCollapseMesh(m *blend.Mesh, ratio float64, flag int64, axis int, we
 	edgeTris := map[[2]int32][]int32{}
 	for t, tr := range c.tris {
 		c.alive[t] = true
+		// Each triangle's plane counts once, whatever its area, as in the collapses Blender 5.2 makes.
 		n := cross3(sub3(c.pos[tr[1]], c.pos[tr[0]]), sub3(c.pos[tr[2]], c.pos[tr[0]]))
-		area := len3(n) / 2
-		if area > 0 {
+		if len3(n) > 0 {
 			n = norm3(n)
-			kp := planeQuadric(n, -dot3(n, c.pos[tr[0]]), area)
+			kp := planeQuadric(n, -dot3(n, c.pos[tr[0]]), 1)
 			for _, v := range tr {
 				c.q[v] = c.q[v].add(kp)
 			}
@@ -136,7 +139,7 @@ func decimateCollapseMesh(m *blend.Mesh, ratio float64, flag int64, axis int, we
 			edgeTris[k] = append(edgeTris[k], int32(t))
 		}
 	}
-	// A boundary edge holds its vertices to the plane through it square to its triangle.
+	// A boundary edge holds its vertices to the plane through it square to its triangle, collapseBoundaryWeight times as hard as a triangle's plane.
 	for k, ts := range edgeTris {
 		if len(ts) != 1 {
 			continue
@@ -149,7 +152,7 @@ func decimateCollapseMesh(m *blend.Mesh, ratio float64, flag int64, axis int, we
 			continue
 		}
 		side = norm3(side)
-		kp := planeQuadric(side, -dot3(side, c.pos[k[0]]), dot3(e, e))
+		kp := planeQuadric(side, -dot3(side, c.pos[k[0]]), collapseBoundaryWeight)
 		c.q[k[0]] = c.q[k[0]].add(kp)
 		c.q[k[1]] = c.q[k[1]].add(kp)
 	}
