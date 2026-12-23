@@ -1,4 +1,4 @@
-package meshsh
+package meshan
 
 import (
 	"errors"
@@ -41,12 +41,6 @@ const (
 	mshpaMinDim = 0.20
 	mshpaMaxDim = 25.0
 )
-
-var MeshshipanchorCommand = &clikit.Command{
-	Name:    "meshshipanchor",
-	Summary: "Generate procedural nautical and naval ship anchor GLBs (admiralty, stockless, grapnel)",
-	Define:  mshpaDefine,
-}
 
 type mshpaOptions struct {
 	Style    string
@@ -122,88 +116,103 @@ func mshpaValidateDim(name string, v float64) error {
 	return nil
 }
 
-func mshpaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath  string
-		style    string
-		width    float64
-		depth    float64
-		height   float64
-		chain    bool
-		wear     float64
-		material string
-		seed     int64
-		asJSON   bool
-	)
+// mshpaPresets are the -preset values of gen mesh anchor that build the anchors kiln gen mesh shipanchor built before it was merged into anchor, each naming the shipanchor style it builds.
+var mshpaPresets = map[string]string{
+	"oak-stock-admiralty": mshpaStyleAdmiralty,
+	"naval-stockless":     mshpaStyleStockless,
+	"four-fluke-grapnel":  mshpaStyleGrapnel,
+}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mshpaDefaultStyle, "anchor `style`: admiralty, stockless, or grapnel")
-	fs.Float64Var(&height, "height", mshpaDefaultHeight, "target height in `meters` (0 uses style default)")
-	fs.Float64Var(&width, "width", mshpaDefaultWidth, "target width in `meters` (0 uses style default)")
-	fs.Float64Var(&depth, "depth", mshpaDefaultDepth, "target depth in `meters` (0 uses style default)")
-	fs.BoolVar(&chain, "chain", mshpaDefaultChain, "include heavy coiled stud-link anchor chain attached to the shackle ring")
-	fs.Float64Var(&wear, "wear", mshpaDefaultWear, "corroded barnacle and patina `wear` intensity in [0.0, 1.0]")
-	fs.StringVar(&material, "material", mshpaDefaultMaterial, "metal material `preset`: iron, naval_steel, bronze, rusted, or galvanized (empty uses style default)")
-	fs.Int64Var(&seed, "seed", mshpaDefaultSeed, "deterministic PRNG `seed` for chain lay and barnacle clustering")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// mshpaPresetNames lists mshpaPresets in help order.
+var mshpaPresetNames = []string{"oak-stock-admiralty", "naval-stockless", "four-fluke-grapnel"}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh shipanchor takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh shipanchor needs -o <output.glb>")
-		}
+// mshpaOnly are the flags that only the shipanchor presets read.
+var mshpaOnly = []string{"height", "width", "depth", "wear"}
 
-		styleNorm := strings.ToLower(strings.TrimSpace(style))
-		if !mshpaValidStyle(styleNorm) {
-			return clikit.Usagef("-style must be admiralty, stockless, or grapnel, got %q", style)
-		}
-		matNorm := strings.ToLower(strings.TrimSpace(material))
-		if matNorm != "" && !mshpaValidMaterial(matNorm) {
-			return clikit.Usagef("-material must be iron, naval_steel, bronze, rusted, or galvanized, got %q", material)
-		}
-		if err := mshpaValidateDim("height", height); err != nil {
-			return err
-		}
-		if err := mshpaValidateDim("width", width); err != nil {
-			return err
-		}
-		if err := mshpaValidateDim("depth", depth); err != nil {
-			return err
-		}
-		if math.IsNaN(wear) || math.IsInf(wear, 0) || wear < 0.0 || wear > 1.0 {
-			return clikit.Usagef("-wear must be finite and in [0.0, 1.0], got %v", wear)
-		}
+// mshpaFlags are the shipanchor presets' own flags.
+type mshpaFlags struct {
+	height, width, depth, wear float64
+}
 
-		opts := mshpaOptions{
-			Style:    styleNorm,
-			Width:    width,
-			Depth:    depth,
-			Height:   height,
-			Chain:    chain,
-			Wear:     wear,
-			Material: mshpaResolveMaterial(styleNorm, matNorm),
-			Seed:     seed,
-		}
+func (f *mshpaFlags) define(fs *flag.FlagSet) {
+	names := strings.Join(mshpaPresetNames, ", ")
+	fs.Float64Var(&f.height, "height", mshpaDefaultHeight, "with "+names+", target height in `meters` (0 uses style default)")
+	fs.Float64Var(&f.width, "width", mshpaDefaultWidth, "with "+names+", target width in `meters` (0 uses style default)")
+	fs.Float64Var(&f.depth, "depth", mshpaDefaultDepth, "with "+names+", target depth in `meters` (0 uses style default)")
+	fs.Float64Var(&f.wear, "wear", mshpaDefaultWear, "with "+names+", corroded barnacle and patina `wear` intensity in [0.0, 1.0]")
+}
 
-		rep, err := mshpaWriteGLB(outPath, opts)
-		if err != nil {
-			return err
-		}
+// mshpaArgs are the anchor flags the shipanchor presets read.
+type mshpaArgs struct {
+	preset string
+	chain  bool
+	finish string
+	seed   int64
+	out    string
+	asJSON bool
+	own    mshpaFlags
+}
 
-		doc := mshpaResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshshipanchor"},
-			mshpaReport: rep,
+// mshpaRun builds a shipanchor preset with its own builder: -finish is its -material, taking iron, naval_steel, bronze, rusted or galvanized, and -chain, -seed, -height, -width, -depth and -wear keep their names and shipanchor's defaults.
+func mshpaRun(a *clikit.IO, set map[string]bool, v mshpaArgs) error {
+	for _, name := range []string{"scale", "stock"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
 		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, material=%s, chain=%t, wear=%.2f, size=%.3fx%.3fx%.3fm, verts=%d, tris=%d, submeshes=%d)\n",
-				rep.Output, rep.Style, rep.Material, rep.Chain, rep.Wear, rep.Width, rep.Depth, rep.Height,
-				rep.Vertices, rep.Triangles, rep.Submeshes)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+	styleNorm := mshpaPresets[v.preset]
+	matNorm := strings.ToLower(strings.TrimSpace(v.finish))
+	if matNorm != "" && !mshpaValidMaterial(matNorm) {
+		return clikit.Usagef("-finish must be iron, naval_steel, bronze, rusted, or galvanized with -preset %s, got %q", v.preset, v.finish)
+	}
+	height, width, depth, wear := v.own.height, v.own.width, v.own.depth, v.own.wear
+	if err := mshpaValidateDim("height", height); err != nil {
+		return err
+	}
+	if err := mshpaValidateDim("width", width); err != nil {
+		return err
+	}
+	if err := mshpaValidateDim("depth", depth); err != nil {
+		return err
+	}
+	if math.IsNaN(wear) || math.IsInf(wear, 0) || wear < 0.0 || wear > 1.0 {
+		return clikit.Usagef("-wear must be finite and in [0.0, 1.0], got %v", wear)
+	}
+	chain := mshpaDefaultChain
+	if set["chain"] {
+		chain = v.chain
+	}
+	seed := mshpaDefaultSeed
+	if set["seed"] {
+		seed = v.seed
+	}
+
+	opts := mshpaOptions{
+		Style:    styleNorm,
+		Width:    width,
+		Depth:    depth,
+		Height:   height,
+		Chain:    chain,
+		Wear:     wear,
+		Material: mshpaResolveMaterial(styleNorm, matNorm),
+		Seed:     seed,
+	}
+
+	rep, err := mshpaWriteGLB(v.out, opts)
+	if err != nil {
+		return err
+	}
+
+	doc := mshpaResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshanchor"},
+		mshpaReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (preset=%s, material=%s, chain=%t, wear=%.2f, size=%.3fx%.3fx%.3fm, verts=%d, tris=%d, submeshes=%d)\n",
+			rep.Output, v.preset, rep.Material, rep.Chain, rep.Wear, rep.Width, rep.Depth, rep.Height,
+			rep.Vertices, rep.Triangles, rep.Submeshes)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 // ============================================================================
