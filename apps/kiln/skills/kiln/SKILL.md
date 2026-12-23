@@ -61,7 +61,7 @@ Carry detail and colour onto the shipping mesh: `kiln bakemaps` projects a high-
 
 ### 8. Export
 
-`kiln export <scene>` writes .glb (with each `-anim` cutscene as a named clip), .fbx (skins, blend shapes and each clip as an animation stack, for Unity and Unreal), .obj, .stl, .3mf, .step, or .usda and .usdz (with one clip, picked by `-clip`, as UsdSkel and transform time samples). Check an export with `kiln check` and `kiln views` too; neither reads .step.
+`kiln export <scene>` writes .glb (with each `-anim` cutscene as a named clip), .fbx (skins, blend shapes and each clip as an animation stack, for Unity and Unreal), .obj, .stl, .3mf, .step, or .usda and .usdz (with one clip, picked by `-clip`, as UsdSkel and transform time samples). A model file such as a rigged, animated .glb exports to these through a scene: `kiln import` it, then `kiln export` that scene with `-only <model id>`, the file stem, to leave out the ground, lights and camera import adds. Check an export with `kiln check` and `kiln views` too; neither reads .step.
 
 ### 9. Present
 
