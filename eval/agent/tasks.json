@@ -341,11 +341,10 @@
       "checks": [
         {"type": "exists", "path": "pirate_chest_mobile.glb"},
         {"type": "kiln_check", "path": "pirate_chest_mobile.glb", "args": ["-budget", "mobile"]},
-        {"type": "stat", "path": "pirate_chest_mobile.glb", "field": "triangles", "max": 5000},
         {"type": "exists", "path": "budget.md"}
       ],
       "review": {"models": ["pirate_chest_mobile.glb", "inputs/pirate_chest.glb"], "texts": ["budget.md"], "facts": ["inputs/pirate_chest.glb"]},
-      "rubric": "The mobile version passes a mobile budget (about 5k triangles, 2 materials, textures at most 1024) while still reading as the same pirate chest with similar colours; budget.md names what was over (triangles, materials, draw calls, vertices) and what changed."
+      "rubric": "The mobile version passes kiln's mobile budget, the limits `kiln check -budget mobile` holds it to, while still reading as the same pirate chest with similar colours; budget.md names what was over (triangles, materials, draw calls, vertices) and what changed."
     },
     {
       "id": "24-compare-versions",

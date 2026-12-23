@@ -14,6 +14,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliuv"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenepreflight"
 	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 )
 
@@ -33,7 +34,7 @@ func TestLODPackCLI_EndToEndBundle(t *testing.T) {
 		"-collider", "vhacd",
 		"-max-hulls", "4",
 		"-icon-size", "64",
-		"-budget", "indie",
+		"-budget", "nsgo",
 		"-json",
 	}, nil, &stdout, &stderr)
 	if code != clicore.ExitOK {
@@ -139,16 +140,16 @@ func TestLODPackCLI_EndToEndBundle(t *testing.T) {
 	}
 
 	// Verify budget pass.
-	if m.Budget.Profile != "indie" || !m.Budget.Passed || len(m.Budget.Violations) != 0 {
-		t.Errorf("expected indie budget pass, got %+v", m.Budget)
+	if m.Budget.Profile != "nsgo" || !m.Budget.Passed || len(m.Budget.Violations) != 0 {
+		t.Errorf("expected nsgo budget pass, got %+v", m.Budget)
 	}
 }
 
 func TestLODPackCLI_BudgetPassAndFail(t *testing.T) {
 	dir := t.TempDir()
 	inPath := filepath.Join(dir, "dense_orb.glb")
-	// 56*60*2 - 2*60 = 6600 triangles -> exceeds mobile (5000), passes indie (20000).
-	clitest2.WriteTransformedTestGLB(t, inPath, "dense_orb", clitest2.MakeCLILODSphereMesh(56, 60, 1.0), math3d.TransformIdentity())
+	// 100*80*2 - 2*80 = 15840 triangles -> exceeds mobile (15000, as kiln check -budget mobile), passes nsgo (50000).
+	clitest2.WriteTransformedTestGLB(t, inPath, "dense_orb", clitest2.MakeCLILODSphereMesh(100, 80, 1.0), math3d.TransformIdentity())
 
 	// Mobile budget should fail.
 	outMobile := filepath.Join(dir, "mobile")
@@ -175,29 +176,46 @@ func TestLODPackCLI_BudgetPassAndFail(t *testing.T) {
 	if len(mobileDoc.Asset.Budget.Violations) == 0 {
 		t.Fatalf("expected non-empty budget violations")
 	}
+	if pb, _ := scenepreflight.PlatformBudgetFor(scenepreflight.PlatformMobile); mobileDoc.Asset.Budget.MaxTriangles != pb.MaxTriangles || mobileDoc.Asset.Budget.MaxMaterials != pb.MaxMaterials {
+		t.Errorf("lodpack -budget mobile holds LOD0 to %d triangles and %d materials, kiln check -budget mobile to %d and %d", mobileDoc.Asset.Budget.MaxTriangles, mobileDoc.Asset.Budget.MaxMaterials, pb.MaxTriangles, pb.MaxMaterials)
+	}
 
-	// Indie budget should pass.
-	outIndie := filepath.Join(dir, "indie")
+	// The nsgo budget should pass.
+	outNSGo := filepath.Join(dir, "nsgo")
 	stdout.Reset()
 	stderr.Reset()
 	code = cliassetgraph.Run([]string{
 		"lodpack", inPath,
-		"-out-dir", outIndie,
+		"-out-dir", outNSGo,
 		"-lods", "2",
 		"-collider", "none",
 		"-skip-icon",
-		"-budget", "indie",
+		"-budget", "nsgo",
 		"-json",
 	}, nil, &stdout, &stderr)
 	if code != clicore.ExitOK {
-		t.Fatalf("indie lodpack exit=%d stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("nsgo lodpack exit=%d stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
-	var indieDoc cliuv.LodpackResult
-	if err := json.Unmarshal(stdout.Bytes(), &indieDoc); err != nil {
-		t.Fatalf("unmarshal indie json: %v", err)
+	var nsgoDoc cliuv.LodpackResult
+	if err := json.Unmarshal(stdout.Bytes(), &nsgoDoc); err != nil {
+		t.Fatalf("unmarshal nsgo json: %v", err)
 	}
-	if !indieDoc.Asset.Budget.Passed {
-		t.Fatalf("expected indie budget pass, got violations: %v", indieDoc.Asset.Budget.Violations)
+	if !nsgoDoc.Asset.Budget.Passed {
+		t.Fatalf("expected nsgo budget pass, got violations: %v", nsgoDoc.Asset.Budget.Violations)
+	}
+}
+
+// TestLODPackCLI_RetiredBudgetPointsAtProfile checks that a profile lodpack had of its own before it read the shared platform budget fails with the platform profile closest to it.
+func TestLODPackCLI_RetiredBudgetPointsAtProfile(t *testing.T) {
+	dir := t.TempDir()
+	inPath := filepath.Join(dir, "orb.glb")
+	clitest2.WriteTransformedTestGLB(t, inPath, "orb", clitest2.MakeCLILODSphereMesh(8, 12, 1.0), math3d.TransformIdentity())
+	for old, now := range map[string]string{"indie": "nsgo", "aaa": "desktop"} {
+		var stdout, stderr bytes.Buffer
+		code := cliassetgraph.Run([]string{"lodpack", inPath, "-out-dir", filepath.Join(dir, old), "-budget", old}, nil, &stdout, &stderr)
+		if want := "-budget " + old + " is now -budget " + now; code != clicore.ExitUsage || !strings.Contains(stderr.String(), want) {
+			t.Errorf("lodpack -budget %s: exit %d, stderr %q, want exit %d and %q", old, code, stderr.String(), clicore.ExitUsage, want)
+		}
 	}
 }
 
@@ -216,7 +234,7 @@ func TestLODPackCLI_SkipIconColliderNoneAndNoRepair(t *testing.T) {
 		"-collider", "none",
 		"-repair=false",
 		"-skip-icon",
-		"-budget", "aaa",
+		"-budget", "desktop",
 		"-json",
 	}, nil, &stdout, &stderr)
 	if code != clicore.ExitOK {
@@ -264,7 +282,7 @@ func TestLODPackCLI_Determinism(t *testing.T) {
 			"-collider", "boxes",
 			"-max-hulls", "4",
 			"-icon-size", "48",
-			"-budget", "indie",
+			"-budget", "nsgo",
 		}, nil, &stdout, &stderr)
 		if code != clicore.ExitOK {
 			t.Fatalf("lodpack %s failed (exit=%d): stderr=%s", out, code, stderr.String())
