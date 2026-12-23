@@ -130,7 +130,7 @@ func marcNormalizeOptions(opts MeshArchOptions) (marcNormalizedOpts, error) {
 	}
 	bodyRGB, err := marcParseHexRGBLinear(bodyHex)
 	if err != nil {
-		return marcNormalizedOpts{}, fmt.Errorf("gen mesh arch: color: %w", err)
+		return marcNormalizedOpts{}, fmt.Errorf("gen mesh arch: body-color: %w", err)
 	}
 
 	trimHex := strings.TrimSpace(opts.TrimColor)

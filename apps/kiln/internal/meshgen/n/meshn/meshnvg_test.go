@@ -33,7 +33,7 @@ func TestMeshNVGAllPresetsAndMeshValidity(t *testing.T) {
 			"gen", "mesh", "nvg",
 			"-preset", tc.name,
 			"-color", "black",
-			"-glow=true",
+			"-lit=true",
 			"-seed", "42",
 			"-json",
 			"-o", outPath,
@@ -133,7 +133,7 @@ func TestMeshNVGFlagsGlowFlippedColorsScale(t *testing.T) {
 		}
 	}
 
-	// Verify -glow=true produces non-zero emissive on nvg_lens and -glow=false clears emissive.
+	// Verify -lit=true produces non-zero emissive on nvg_lens and -lit=false clears emissive.
 	builtGlow, _, err := mnvgBuildScene(mnvgOptions{Preset: "stealth", Scale: 1.0, Glow: true, Color: "stealth", Seed: 1})
 	if err != nil {
 		t.Fatalf("build glow: %v", err)
@@ -197,7 +197,7 @@ func TestMeshNVGDeterminism(t *testing.T) {
 	outB := filepath.Join(dir, "b.glb")
 
 	args := func(out string) []string {
-		return []string{"gen", "mesh", "nvg", "-preset", "cased", "-color", "tan", "-glow=true", "-flipped=false", "-seed", "99", "-o", out}
+		return []string{"gen", "mesh", "nvg", "-preset", "cased", "-color", "tan", "-lit=true", "-flipped=false", "-seed", "99", "-o", out}
 	}
 	var stdout, stderr bytes.Buffer
 	if code := Run(args(outA), nil, &stdout, &stderr); code != ExitOK {

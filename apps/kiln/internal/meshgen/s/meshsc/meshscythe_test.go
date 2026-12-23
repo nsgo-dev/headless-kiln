@@ -148,7 +148,7 @@ func TestMeshScytheFlagsAndFinishes(t *testing.T) {
 		"-scale", "2.0",
 		"-blade-len", "1.25",
 		"-wraps=false",
-		"-glow=true",
+		"-lit=true",
 		"-finish", "obsidian",
 		"-seed", "9",
 		"-json",
@@ -178,7 +178,7 @@ func TestMeshScytheFlagsAndFinishes(t *testing.T) {
 	if code := Run([]string{
 		"gen", "mesh", "scythe",
 		"-preset", "bone",
-		"-glow=false",
+		"-lit=false",
 		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("bone noglow failed: exit=%d stderr=%s", code, stderr.String())

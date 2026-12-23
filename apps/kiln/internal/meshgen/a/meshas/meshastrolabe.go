@@ -108,7 +108,7 @@ func mastDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&scale, "scale", mastDefaultScale, "uniform scale `factor` (> 0)")
 	fs.Float64Var(&rotation, "rotation", mastDefaultRotation, "alidade and rete rotation `angle` in degrees (0..360)")
 	fs.IntVar(&rings, "rings", mastDefaultRings, "concentric gimbal `rings` for spherical and arcane presets (2..5)")
-	fs.BoolVar(&glow, "glow", false, "include emissive star and rune crystal accents (defaults true for arcane)")
+	fs.BoolVar(&glow, "lit", false, "include emissive star and rune crystal accents (defaults true for arcane)")
 	fs.StringVar(&finish, "finish", mastDefaultFinish, "metal `finish`: brass, bronze, gold, silver, or arcane")
 	fs.Int64Var(&seed, "seed", mastDefaultSeed, "deterministic PRNG `seed` for star pointers and ring orientations")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -148,7 +148,7 @@ func mastDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		glowSet := false
 		fs.Visit(func(f *flag.Flag) {
-			if f.Name == "glow" {
+			if f.Name == "lit" {
 				glowSet = true
 			}
 		})

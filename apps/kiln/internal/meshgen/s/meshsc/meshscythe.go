@@ -81,7 +81,7 @@ func mscyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&scale, "scale", mscyDefaultScale, "overall uniform `scale` multiplier (> 0)")
 	fs.Float64Var(&bladeLen, "blade-len", 0, "blade sweep `length` in meters (0 uses preset default)")
 	fs.BoolVar(&wraps, "wraps", mscyDefaultWraps, "include cloth or leather shaft wrappings")
-	fs.BoolVar(&glow, "glow", mscyDefaultGlow, "include emissive blade edge and rune highlight")
+	fs.BoolVar(&glow, "lit", mscyDefaultGlow, "include emissive blade edge and rune highlight")
 	fs.StringVar(&finish, "finish", "", "blade and trim `finish`: steel, rusted, obsidian, bone, or arcane (empty uses preset default)")
 	fs.Int64Var(&seed, "seed", mscyDefaultSeed, "deterministic PRNG `seed` for subtle organic and cloth variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -120,7 +120,7 @@ func mscyDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		glowSet := false
 		fs.Visit(func(f *flag.Flag) {
-			if f.Name == "glow" {
+			if f.Name == "lit" {
 				glowSet = true
 			}
 		})

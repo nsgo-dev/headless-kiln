@@ -26,7 +26,7 @@ func TestMeshStatueCLIAllStylesJSON(t *testing.T) {
 				"gen", "mesh", "statue",
 				"-style", style,
 				"-height", "3.0",
-				"-glow",
+				"-lit",
 				"-wear", "0.25",
 				"-seed", "7",
 				"-statue-color", "#909498",

@@ -95,7 +95,7 @@ func mcrntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&depth, "depth", 0, "overall truck `depth` (length) in meters (0 uses style default)")
 	fs.Float64Var(&height, "height", 0, "overall cab/chassis reference `height` in meters (0 uses style default)")
 	fs.Float64Var(&elev, "elev", mcrntDefaultElev, "boom elevation `angle` in degrees (10..75)")
-	fs.Float64Var(&slew, "slew", mcrntDefaultSlew, "turret slewing `angle` in degrees (-180..180)")
+	fs.Float64Var(&slew, "yaw", mcrntDefaultSlew, "turret slewing `angle` in degrees (-180..180)")
 	fs.BoolVar(&outriggers, "outriggers", mcrntDefaultOutriggers, "extend stabilizing outrigger legs and ground pads")
 	fs.BoolVar(&lit, "lit", mcrntDefaultLit, "enable glowing headlights and amber warning beacons")
 	fs.Int64Var(&seed, "seed", mcrntDefaultSeed, "deterministic PRNG `seed` for panel and wheel micro-detail")
@@ -136,7 +136,7 @@ func mcrntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-elev must be finite and in [%.0f, %.0f], got %v", mcrntMinElev, mcrntMaxElev, elev)
 		}
 		if !mcrntIsFinite(slew) || slew < mcrntMinSlew || slew > mcrntMaxSlew {
-			return clikit.Usagef("-slew must be finite and in [%.0f, %.0f], got %v", mcrntMinSlew, mcrntMaxSlew, slew)
+			return clikit.Usagef("-yaw must be finite and in [%.0f, %.0f], got %v", mcrntMinSlew, mcrntMaxSlew, slew)
 		}
 
 		opts := mcrntOptions{
@@ -1009,7 +1009,7 @@ func mcrntBuildStyleWrecker(b *mcrntBuilder, opts mcrntOptions) {
 	slewY := deckTopY + 0.16
 	b.slot(mcrntMatChassis).addCylinder(mcrntVec3{0, slewY, turretZ}, w*0.34, 0.22, 18)
 
-	// Default wrecker boom points aft (-Z when slew=0), rotatable 360 deg via -slew.
+	// Default wrecker boom points aft (-Z when slew=0), rotatable 360 deg via -yaw.
 	frame := mcrntFrame{
 		origin: mcrntVec3{0, slewY + 0.22, turretZ},
 		yaw:    (opts.Slew + 180.0) * math.Pi / 180.0,

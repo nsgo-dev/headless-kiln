@@ -92,7 +92,7 @@ func mtgnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&depth, "depth", mtgnDefaultDepth, "overall footprint `depth` in meters (0.25..20)")
 	fs.Float64Var(&height, "height", mtgnDefaultHeight, "overall turret `height` in meters (0.25..20)")
 	fs.Float64Var(&yaw, "yaw", mtgnDefaultYaw, "turret head horizontal aim `angle` in degrees (-180..180)")
-	fs.Float64Var(&pitch, "pitch", mtgnDefaultPitch, "weapon elevation `angle` in degrees (-25..55)")
+	fs.Float64Var(&pitch, "elev", mtgnDefaultPitch, "weapon elevation `angle` in degrees (-25..55)")
 	fs.Int64Var(&seed, "seed", mtgnDefaultSeed, "deterministic PRNG `seed` for mechanical variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -125,7 +125,7 @@ func mtgnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-yaw must be finite and in [%.0f, %.0f], got %v", mtgnMinYaw, mtgnMaxYaw, yaw)
 		}
 		if math.IsNaN(pitch) || math.IsInf(pitch, 0) || pitch < mtgnMinPitch || pitch > mtgnMaxPitch {
-			return clikit.Usagef("-pitch must be finite and in [%.0f, %.0f], got %v", mtgnMinPitch, mtgnMaxPitch, pitch)
+			return clikit.Usagef("-elev must be finite and in [%.0f, %.0f], got %v", mtgnMinPitch, mtgnMaxPitch, pitch)
 		}
 
 		opts := mtgnOptions{

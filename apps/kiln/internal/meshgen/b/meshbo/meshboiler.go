@@ -85,7 +85,7 @@ func mblrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&preset, "preset", defaults.Preset, "boiler `preset`: industrial, basement, steampunk, marine, tank, or dual")
 	fs.Float64Var(&scale, "scale", defaults.Scale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&pipes, "pipes", defaults.Pipes, "include outlet steam pipe manifold and red handwheel valves")
-	fs.BoolVar(&glow, "glow", defaults.Glow, "include glowing firebox embers behind grate")
+	fs.BoolVar(&glow, "lit", defaults.Glow, "include glowing firebox embers behind grate")
 	fs.BoolVar(&gauges, "gauges", defaults.Gauges, "include brass pressure dial gauges")
 	fs.StringVar(&finish, "finish", defaults.Finish, "surface `finish`: iron, rusted, copper, industrial, or green (empty uses preset default)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for rivet, pipe, and wear variation")

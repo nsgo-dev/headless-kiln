@@ -113,7 +113,7 @@ func mmstkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&depth, "depth", defaults.Depth, "nominal chassis length in `metres` (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "nominal stowed height in `metres` (> 0)")
 	fs.Float64Var(&elev, "elev", defaults.Elev, "launcher pod elevation `angle` in degrees (0..75)")
-	fs.Float64Var(&slew, "slew", defaults.Slew, "launcher turntable yaw `angle` in degrees (-90..90)")
+	fs.Float64Var(&slew, "yaw", defaults.Slew, "launcher turntable yaw `angle` in degrees (-90..90)")
 	fs.BoolVar(&lit, "lit", defaults.Lit, "enable glowing headlights, warning beacons, and targeting LEDs")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for stowage and detail variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -147,7 +147,7 @@ func mmstkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-elev must be in [%.0f, %.0f], got %v", mmstkMinElev, mmstkMaxElev, elev)
 		}
 		if math.IsNaN(slew) || math.IsInf(slew, 0) || slew < mmstkMinSlew || slew > mmstkMaxSlew {
-			return clikit.Usagef("-slew must be in [%.0f, %.0f], got %v", mmstkMinSlew, mmstkMaxSlew, slew)
+			return clikit.Usagef("-yaw must be in [%.0f, %.0f], got %v", mmstkMinSlew, mmstkMaxSlew, slew)
 		}
 
 		opts := mmstkOptions{

@@ -82,7 +82,7 @@ func mhvbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mhvbDefaultPreset, "hoverboard `preset`: retro, cyber, racer, industrial, minimal, or dock")
 	fs.Float64Var(&scale, "scale", mhvbDefaultScale, "uniform `scale` multiplier (> 0)")
-	fs.BoolVar(&glow, "glow", mhvbDefaultGlow, "include emissive repulsor rings and neon trim")
+	fs.BoolVar(&glow, "lit", mhvbDefaultGlow, "include emissive repulsor rings and neon trim")
 	fs.BoolVar(&fins, "fins", mhvbDefaultFins, "include rear aerodynamic stabilizer fins")
 	fs.BoolVar(&dock, "dock", mhvbDefaultDock, "include inductive charging pad base")
 	fs.StringVar(&theme, "theme", mhvbDefaultTheme, "color `theme`: retro, cyber, racer, stealth, or arctic (empty uses preset default)")

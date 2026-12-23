@@ -86,7 +86,7 @@ func mdrpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&depth, "depth", mdrpDefaultDepth, "pad footprint `depth` along Z in meters (> 0; defaults per style when unset)")
 	fs.Float64Var(&height, "height", mdrpDefaultHeight, "base deck or housing `height` along Y in meters (> 0; defaults per style when unset)")
 	fs.Float64Var(&open, "open", mdrpDefaultOpen, "clamshell roof door `open` fraction for nest style (0..1)")
-	fs.BoolVar(&lights, "lights", mdrpDefaultLights, "enable emissive approach guide LEDs and status beacons")
+	fs.BoolVar(&lights, "lit", mdrpDefaultLights, "enable emissive approach guide LEDs and status beacons")
 	fs.Int64Var(&seed, "seed", mdrpDefaultSeed, "deterministic PRNG `seed` for sensor heading and detail variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

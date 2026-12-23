@@ -121,7 +121,7 @@ func TestMeshOrreryFlagsFinishesAndDeterminism(t *testing.T) {
 			"-rings", "5",
 			"-finish", "gold",
 			"-scale", "1.5",
-			"-glow=true",
+			"-lit=true",
 			"-seed", "99",
 			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
@@ -163,7 +163,7 @@ func TestMeshOrreryFlagsFinishesAndDeterminism(t *testing.T) {
 	}
 	for _, p := range builtNoGlow.Drawables[0].Parts {
 		if p.Material.Emissive.X != 0 || p.Material.Emissive.Y != 0 || p.Material.Emissive.Z != 0 {
-			t.Fatalf("expected zero emissive with -glow=false on %s, got %v", p.Material.Name, p.Material.Emissive)
+			t.Fatalf("expected zero emissive with -lit=false on %s, got %v", p.Material.Name, p.Material.Emissive)
 		}
 	}
 
@@ -171,7 +171,7 @@ func TestMeshOrreryFlagsFinishesAndDeterminism(t *testing.T) {
 	for _, fin := range []string{"brass", "bronze", "gold", "holo", "arcane"} {
 		out := filepath.Join(dir, "fin_"+fin+".glb")
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{"gen", "mesh", "orrery", "-finish", fin, "-glow=false", "-o", out}, nil, &stdout, &stderr); code != ExitOK {
+		if code := Run([]string{"gen", "mesh", "orrery", "-finish", fin, "-lit=false", "-o", out}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("finish %s exit %d, stderr=%s", fin, code, stderr.String())
 		}
 	}

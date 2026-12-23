@@ -246,7 +246,7 @@ func TestMeshMissileTruckCLIOperations(t *testing.T) {
 		"-depth", "10.0",
 		"-height", "3.6",
 		"-elev", "45",
-		"-slew", "25",
+		"-lit", "25",
 		"-lit=true",
 		"-seed", "77",
 		"-json",
@@ -288,7 +288,7 @@ func TestMeshMissileTruckCLIOperations(t *testing.T) {
 		{"bad width", []string{"gen", "mesh", "missiletruck", "-width", "0", "-o", filepath.Join(dir, "w.glb")}, "-width"},
 		{"bad elev high", []string{"gen", "mesh", "missiletruck", "-elev", "85", "-o", filepath.Join(dir, "e.glb")}, "-elev"},
 		{"bad elev low", []string{"gen", "mesh", "missiletruck", "-elev", "-5", "-o", filepath.Join(dir, "e2.glb")}, "-elev"},
-		{"bad slew", []string{"gen", "mesh", "missiletruck", "-slew", "120", "-o", filepath.Join(dir, "sw.glb")}, "-slew"},
+		{"bad slew", []string{"gen", "mesh", "missiletruck", "-lit", "120", "-o", filepath.Join(dir, "sw.glb")}, "-lit"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

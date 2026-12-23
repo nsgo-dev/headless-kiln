@@ -157,7 +157,7 @@ func TestMeshCryoTubeFlagsAndDimensions(t *testing.T) {
 		t.Fatalf("expected tiers=3 (tris=%d h=%.3f) > tiers=1 (tris=%d h=%.3f)", r3.Triangles, r3.Height, r1.Triangles, r1.Height)
 	}
 
-	// -glow=false disables emissive materials.
+	// -lit=false disables emissive materials.
 	noGlow := mcrtbDefaultOptions()
 	noGlow.Style = "specimen"
 	noGlow.Glow = false
@@ -166,7 +166,7 @@ func TestMeshCryoTubeFlagsAndDimensions(t *testing.T) {
 		t.Fatalf("glow=false failed: %v", err)
 	}
 	if rNoGlow.HasEmissive {
-		t.Fatalf("expected HasEmissive=false when -glow=false")
+		t.Fatalf("expected HasEmissive=false when -lit=false")
 	}
 }
 
@@ -210,7 +210,7 @@ func TestMeshCryoTubeCLIOperations(t *testing.T) {
 		"gen", "mesh", "cryotube",
 		"-style", "sleeper",
 		"-open",
-		"-glow=true",
+		"-lit=true",
 		"-seed", "7",
 		"-json",
 		"-o", outSleeper,

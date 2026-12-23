@@ -172,7 +172,7 @@ func TestMeshBoilerCLIOperations(t *testing.T) {
 		"-finish", "rusted",
 		"-scale", "1.25",
 		"-pipes=true",
-		"-glow=true",
+		"-lit=true",
 		"-gauges=true",
 		"-seed", "99",
 		"-json",

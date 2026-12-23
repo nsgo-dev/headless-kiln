@@ -44,7 +44,7 @@ func mplrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&sides, "sides", defaults.Sides, "radial `segments` for circular/fluted shafts (4..64)")
 	fs.IntVar(&flutes, "flutes", defaults.Flutes, "sinusoidal shaft `flutes` for doric/broken styles (0..32)")
 	fs.Float64Var(&taper, "taper", defaults.Taper, "top-to-bottom shaft radius `ratio` (0.2..1.5]")
-	fs.StringVar(&color, "color", defaults.Color, "shaft material `color` in #RRGGBB hex")
+	fs.StringVar(&color, "shaft-color", defaults.Color, "shaft material `color` in #RRGGBB hex")
 	fs.StringVar(&trimColor, "trim-color", defaults.TrimColor, "base, capital, and trim `color` in #RRGGBB hex")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for broken pillar fracture")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

@@ -41,7 +41,7 @@ func mblsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&style, "style", defaults.Style, "ballista `style`: siege, scorpion, rampart, harpoon, or elven")
 	fs.Float64Var(&length, "length", defaults.Length, "firing rail `length` in metres (in [0.4, 20])")
 	fs.Float64Var(&span, "span", defaults.Span, "bow-arm tip-to-tip `wingspan` in metres (in [0.4, 20])")
-	fs.Float64Var(&elevation, "elevation", defaults.Elevation, "aim pitch `angle` in degrees (in [-15, 45])")
+	fs.Float64Var(&elevation, "elev", defaults.Elevation, "aim pitch `angle` in degrees (in [-15, 45])")
 	fs.BoolVar(&loaded, "loaded", defaults.Loaded, "draw the bowstring back and place a bolt or harpoon on the rail")
 	fs.StringVar(&woodColor, "wood-color", defaults.WoodColor, "sRGB `#RRGGBB` colour for timber frame components")
 	fs.StringVar(&metalColor, "metal-color", defaults.MetalColor, "sRGB `#RRGGBB` colour for iron/brass fittings and bolt heads")
@@ -64,7 +64,7 @@ func mblsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-span must be finite in [0.4, 20], got %v", span)
 		}
 		if math.IsNaN(elevation) || math.IsInf(elevation, 0) || elevation < -15.0 || elevation > 45.0 {
-			return clikit.Usagef("-elevation must be finite in [-15, 45], got %v", elevation)
+			return clikit.Usagef("-elev must be finite in [-15, 45], got %v", elevation)
 		}
 
 		opts := authorcrowd.MeshBallistaOptions{

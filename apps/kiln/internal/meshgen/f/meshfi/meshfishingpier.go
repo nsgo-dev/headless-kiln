@@ -88,7 +88,7 @@ func mfprDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&height, "height", 0, "deck elevation `height` above base Y=0 in meters (0 uses style default)")
 	fs.Float64Var(&scale, "scale", mfprDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&props, "props", mfprDefaultProps, "include fishing props (bait bench, lifebuoy, rope, crates, telescope, or rowboat)")
-	fs.BoolVar(&lights, "lights", mfprDefaultLights, "include dock lamp post, overhead string lights, or hanging oil lantern")
+	fs.BoolVar(&lights, "lit", mfprDefaultLights, "include dock lamp post, overhead string lights, or hanging oil lantern")
 	fs.Int64Var(&seed, "seed", mfprDefaultSeed, "deterministic PRNG `seed` for plank weathering and prop placement")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

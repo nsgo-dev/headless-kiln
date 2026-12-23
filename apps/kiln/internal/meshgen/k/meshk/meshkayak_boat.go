@@ -91,7 +91,7 @@ type mkykbArgs struct {
 	asJSON               bool
 }
 
-// mkykbRun builds a kayakboat preset with its own builder: -width is its beam, -length its hull length and -depth its height, each taking the style's default when unset and kayakboat's range when set.
+// mkykbRun builds a kayakboat preset with its own builder: -width is its beam, -length its hull length and -hull-depth its height, each taking the style's default when unset and kayakboat's range when set.
 func mkykbRun(a *clikit.IO, set map[string]bool, v mkykbArgs) error {
 	for _, name := range []string{"rocker", "cockpits", "segments", "hull-color", "deck-color", "trim-color", "seat-color", "paddle-color"} {
 		if set[name] {
@@ -111,10 +111,10 @@ func mkykbRun(a *clikit.IO, set map[string]bool, v mkykbArgs) error {
 			return clikit.Usagef("-length must be finite and in [%.2f, %.2f] with -preset %s, got %v", mkykbMinDepth, mkykbMaxDepth, v.preset, depth)
 		}
 	}
-	if set["depth"] {
+	if set["hull-depth"] {
 		height = v.depth
 		if !mkykbIsFinite(height) || height < mkykbMinHeight || height > mkykbMaxHeight {
-			return clikit.Usagef("-depth must be finite and in [%.2f, %.2f] with -preset %s, got %v", mkykbMinHeight, mkykbMaxHeight, v.preset, height)
+			return clikit.Usagef("-hull-depth must be finite and in [%.2f, %.2f] with -preset %s, got %v", mkykbMinHeight, mkykbMaxHeight, v.preset, height)
 		}
 	}
 	paddle := mkykbDefaultPaddle

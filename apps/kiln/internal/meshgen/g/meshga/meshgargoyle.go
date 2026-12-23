@@ -87,7 +87,7 @@ func mgrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&preset, "preset", mgrgDefaultPreset, "gargoyle `preset`: perched, waterspout, winged, guardian, awakened, or bust")
 	fs.Float64Var(&scale, "scale", mgrgDefaultScale, "uniform scale multiplier (0.1..20)")
 	fs.Float64Var(&wingspan, "wingspan", mgrgDefaultWingspan, "wing spread multiplier (0.6..1.8)")
-	fs.BoolVar(&glow, "glow", false, "include glowing sentinel eyes and rune accents")
+	fs.BoolVar(&glow, "lit", false, "include glowing sentinel eyes and rune accents")
 	fs.BoolVar(&moss, "moss", false, "include weathered moss caps on plinth and shoulders")
 	fs.StringVar(&finish, "finish", mgrgDefaultFinish, "stone/metal `finish`: limestone, granite, mossy, obsidian, or bronze")
 	fs.Int64Var(&seed, "seed", mgrgDefaultSeed, "deterministic PRNG `seed` for weathering and organic variation")
@@ -136,7 +136,7 @@ func mgrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			if !set["finish"] {
 				finish = "obsidian"
 			}
-			if !set["glow"] {
+			if !set["lit"] {
 				glow = true
 			}
 		}

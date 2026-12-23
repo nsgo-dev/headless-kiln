@@ -181,7 +181,7 @@ func TestMeshIncubatorCLIOperations(t *testing.T) {
 		"gen", "mesh", "incubator",
 		"-preset", "hatchery",
 		"-scale", "1.1",
-		"-glow=true",
+		"-lit=true",
 		"-eggs", "5",
 		"-color", "amber",
 		"-seed", "17",
@@ -223,7 +223,7 @@ func TestMeshIncubatorCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"gen", "mesh", "incubator",
 		"-preset", "broken",
-		"-glow=false",
+		"-lit=false",
 		"-color", "green",
 		"-o", outBroken,
 	}, nil, &stdout, &stderr); code != ExitOK {

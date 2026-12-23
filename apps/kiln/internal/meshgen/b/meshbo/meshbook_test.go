@@ -59,18 +59,18 @@ func TestMeshBookCLIOperations(t *testing.T) {
 		t.Fatalf("expected 4 materials in grimoire GLB, got %d", len(gdoc.Materials))
 	}
 
-	// Explicit -glow=false override on grimoire.
+	// Explicit -lit=false override on grimoire.
 	grimDarkOut := filepath.Join(dir, "grimoire_dark.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "book",
 		"-style", "grimoire",
-		"-glow=false",
+		"-lit=false",
 		"-json",
 		"-o", grimDarkOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh book grimoire -glow=false exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh book grimoire -lit=false exit %d, stderr=%s", code, stderr.String())
 	}
 	var darkDoc mbokResult
 	if err := json.Unmarshal(stdout.Bytes(), &darkDoc); err != nil {

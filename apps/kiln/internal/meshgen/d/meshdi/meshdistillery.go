@@ -79,7 +79,7 @@ func mdstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&preset, "preset", mdstDefaultPreset, "distillery `preset`: copper, moonshine, brewery, alchemist, column, or cellar")
 	fs.Float64Var(&scale, "scale", mdstDefaultScale, "uniform scale multiplier (> 0)")
 	fs.IntVar(&barrels, "barrels", mdstDefaultBarrels, "number of oak aging or condenser `barrels` (0..4)")
-	fs.BoolVar(&glow, "glow", mdstDefaultGlow, "include glowing firebox embers or glowing alchemy distillate")
+	fs.BoolVar(&glow, "lit", mdstDefaultGlow, "include glowing firebox embers or glowing alchemy distillate")
 	fs.StringVar(&finish, "finish", mdstDefaultFinish, "metal and patina `finish`: copper, aged, steel, brass, or alchemy (empty uses preset default)")
 	fs.Int64Var(&seed, "seed", mdstDefaultSeed, "deterministic PRNG `seed` for prop and stone variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

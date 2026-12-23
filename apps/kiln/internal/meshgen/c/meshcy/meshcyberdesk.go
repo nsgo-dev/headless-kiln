@@ -97,7 +97,7 @@ func mcdkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&depth, "depth", mcdkDefaultDepth, "overall desk `depth` in meters (0.5..2.0)")
 	fs.Float64Var(&height, "height", mcdkDefaultHeight, "desktop surface `height` in meters (0.60..1.20)")
 	fs.IntVar(&monitors, "monitors", 0, "number of display `monitors` or holo-panes (0 uses style default, max 8)")
-	fs.BoolVar(&glow, "glow", true, "include RGB underglow strips and emissive accents")
+	fs.BoolVar(&glow, "lit", true, "include RGB underglow strips and emissive accents")
 	fs.BoolVar(&cables, "cables", true, "include braided power/data cables and conduit bundles")
 	fs.StringVar(&accent, "accent", "", "primary emissive accent `color` in #RRGGBB hex (empty uses style default)")
 	fs.Int64Var(&seed, "seed", mcdkDefaultSeed, "deterministic PRNG `seed` for screen tilt, cable routing, and prop variation")

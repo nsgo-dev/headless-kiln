@@ -124,7 +124,7 @@ func mfncNormalizeOptions(opts MeshFenceOptions) (mfncNormalizedOpts, error) {
 	}
 	panelColor, err := mfncParseHexRGBLinear(rawColor)
 	if err != nil {
-		return mfncNormalizedOpts{}, fmt.Errorf("gen mesh fence: color: %w", err)
+		return mfncNormalizedOpts{}, fmt.Errorf("gen mesh fence: panel-color: %w", err)
 	}
 
 	rawPostColor := strings.TrimSpace(opts.PostColor)

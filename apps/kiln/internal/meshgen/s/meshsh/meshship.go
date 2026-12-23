@@ -44,7 +44,7 @@ func mshpDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		fmt.Sprintf("ship `style`: %s", strings.Join(authormeshshrinkwrap.ShipStyleNames(), ", ")))
 	fs.Float64Var(&length, "length", 0, "overall ship length in `metres` (0 uses style default: 18m galleon/freighter, 12m caravel/patrol, 10m starfighter)")
 	fs.BoolVar(&sails, "sails", true, "include billowing canvas sails on masts (defaults true for galleon/caravel)")
-	fs.BoolVar(&glow, "glow", false, "illuminate cabin lanterns, bridge windows or ion thrusters (defaults true for starfighter)")
+	fs.BoolVar(&glow, "lit", false, "illuminate cabin lanterns, bridge windows or ion thrusters (defaults true for starfighter)")
 	fs.StringVar(&hullColor, "hull-color", "", "hull sRGB `#RRGGBB` colour (empty uses style default)")
 	fs.StringVar(&sailColor, "sail-color", "", "sail or wing accent sRGB `#RRGGBB` colour (empty uses style default)")
 	fs.StringVar(&trimColor, "trim-color", "", "trim, mast or thruster sRGB `#RRGGBB` colour (empty uses style default)")
@@ -92,7 +92,7 @@ func mshpDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			v := sails
 			opts.Sails = &v
 		}
-		if visited["glow"] {
+		if visited["lit"] {
 			v := glow
 			opts.Glow = &v
 		}

@@ -36,8 +36,8 @@ func vkngDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&kind, "kind", string(authormeshdecimate.DefaultVikingKind),
-		fmt.Sprintf("Viking prop `kind`: %s", strings.Join(authormeshdecimate.VikingKindNames(), ", ")))
+	fs.StringVar(&kind, "type", string(authormeshdecimate.DefaultVikingKind),
+		fmt.Sprintf("Viking prop `type`: %s", strings.Join(authormeshdecimate.VikingKindNames(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")

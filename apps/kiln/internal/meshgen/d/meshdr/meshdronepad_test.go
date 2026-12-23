@@ -181,7 +181,7 @@ func TestMeshDronePadFlagsDeterminismAndOptions(t *testing.T) {
 		t.Fatalf("build cargo dark: %v", err)
 	}
 	if repDark.HasEmissive {
-		t.Fatalf("expected HasEmissive=false when -lights=false")
+		t.Fatalf("expected HasEmissive=false when -lit=false")
 	}
 }
 

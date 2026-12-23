@@ -949,7 +949,7 @@ func mtrkBuildMonorail(b *mtrkBuilder, cfg mtrkNormalizedOpts) {
 			{c1, busY1},
 			{c0, busY1},
 		})
-		// Upper alignment guide strip (emissive when -glow=true)
+		// Upper alignment guide strip (emissive when -lit=true)
 		g0 := side * halfW
 		g1 := side * (halfW + 0.032)
 		if side < 0 {

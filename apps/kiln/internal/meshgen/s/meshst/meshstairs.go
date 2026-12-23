@@ -46,7 +46,7 @@ func mstrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&solid, "solid", defaults.Solid, "extrude solid underside down to Y=0 (false for floating treads)")
 	fs.BoolVar(&railings, "railings", defaults.Railings, "add side handrails and vertical support posts in a distinct railing material")
 	fs.Float64Var(&spiralDeg, "spiral-deg", defaults.SpiralDeg, "total sweep `degrees` around +Y for spiral staircases (non-zero)")
-	fs.StringVar(&color, "color", defaults.Color, "stairs material sRGB `#RRGGBB` base color")
+	fs.StringVar(&color, "base-color", defaults.Color, "stairs material sRGB `#RRGGBB` base color")
 	fs.StringVar(&railColor, "rail-color", defaults.RailColor, "railing material sRGB `#RRGGBB` base color")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

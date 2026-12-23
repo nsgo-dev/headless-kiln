@@ -89,7 +89,7 @@ func mcnbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&scale, "scale", mcnbDefaultScale, "uniform scale `factor` (> 0)")
 	fs.IntVar(&layers, "layers", mcnbDefaultLayers, "number of stack `layers` or ordnance count (2..4)")
 	fs.BoolVar(&frame, "frame", mcnbDefaultFrame, "include oak shot-garland retaining frame, chocks, or hearth pad")
-	fs.BoolVar(&glow, "glow", mcnbDefaultGlow, "enable glowing red-hot heated shot emissive finish")
+	fs.BoolVar(&glow, "lit", mcnbDefaultGlow, "enable glowing red-hot heated shot emissive finish")
 	fs.StringVar(&finish, "finish", mcnbDefaultFinish, "ordnance surface `finish`: iron, rusted, bronze, or hotshot")
 	fs.Int64Var(&seed, "seed", mcnbDefaultSeed, "deterministic PRNG `seed` for cast-iron pitting and placement jitter")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -133,7 +133,7 @@ func mcnbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		effectiveGlow := glow
-		if !visited["glow"] && (preset == "hotshot" || finish == "hotshot") {
+		if !visited["lit"] && (preset == "hotshot" || finish == "hotshot") {
 			effectiveGlow = true
 		}
 

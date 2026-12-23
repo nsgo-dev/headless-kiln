@@ -42,7 +42,7 @@ func mbokDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&height, "height", defaults.Height, "single book `height` in metres (> 0)")
 	fs.Float64Var(&thickness, "thickness", defaults.Thickness, "single book `thickness` in metres (> 0)")
 	fs.IntVar(&count, "count", defaults.Count, "number of books in `stack` style (2..8)")
-	fs.BoolVar(&glow, "glow", defaults.Glow, "illuminate arcane centerpiece gem or trim (defaults to true for grimoire unless set)")
+	fs.BoolVar(&glow, "lit", defaults.Glow, "illuminate arcane centerpiece gem or trim (defaults to true for grimoire unless set)")
 	fs.StringVar(&coverColor, "cover-color", defaults.CoverColor, "leather cover or scroll dowel sRGB `#RRGGBB` base color")
 	fs.StringVar(&pageColor, "page-color", defaults.PageColor, "parchment page sRGB `#RRGGBB` base color")
 	fs.StringVar(&trimColor, "trim-color", defaults.TrimColor, "brass clasp, bezel, or wax seal sRGB `#RRGGBB` base color")
@@ -61,7 +61,7 @@ func mbokDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		glowSet := false
 		fs.Visit(func(f *flag.Flag) {
-			if f.Name == "glow" {
+			if f.Name == "lit" {
 				glowSet = true
 			}
 		})

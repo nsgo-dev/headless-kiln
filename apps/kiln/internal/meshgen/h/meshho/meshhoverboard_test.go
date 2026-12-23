@@ -220,7 +220,7 @@ func TestMeshHoverboardCLIOperations(t *testing.T) {
 		"-preset", "cyber",
 		"-theme", "cyber",
 		"-scale", "1.1",
-		"-glow=true",
+		"-lit=true",
 		"-fins=true",
 		"-dock=true",
 		"-seed", "7",

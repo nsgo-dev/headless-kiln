@@ -156,7 +156,7 @@ func mcrtNormalizeOptions(opts MeshCrateOptions) (mcrtNormalizedOpts, mcrtStyleP
 	}
 	bodyColor, err := mcrtParseHexRGBLinear(bodyHex)
 	if err != nil {
-		return mcrtNormalizedOpts{}, mcrtStylePalette{}, fmt.Errorf("gen mesh crate: color: %w", err)
+		return mcrtNormalizedOpts{}, mcrtStylePalette{}, fmt.Errorf("gen mesh crate: body-color: %w", err)
 	}
 
 	trimHex := strings.TrimSpace(opts.TrimColor)

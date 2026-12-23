@@ -75,7 +75,7 @@ func TestMeshCauldronCLILiquidGlowAndColorFlags(t *testing.T) {
 		"-height", "0.70",
 		"-segments", "24",
 		"-liquid=false",
-		"-glow=false",
+		"-lit=false",
 		"-body-color", "#1f2328",
 		"-liquid-color", "#00ff88",
 		"-trim-color", "#d4a843",

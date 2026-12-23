@@ -22,7 +22,7 @@ func TestMeshCannonCLIJSONAndGLB(t *testing.T) {
 		"-o", outPath,
 		"-style", "scifi",
 		"-length", "2.4",
-		"-elevation", "20",
+		"-lit", "20",
 		"-ammo",
 		"-barrel-color", "#445566",
 		"-carriage-color", "#22262E",
@@ -110,7 +110,7 @@ func TestMeshCannonCLIUsageErrors(t *testing.T) {
 		{"positional arg", []string{"gen", "mesh", "cannon", "-o", outPath, "extra"}, ExitUsage},
 		{"bad style", []string{"gen", "mesh", "cannon", "-o", outPath, "-style", "catapult"}, ExitUsage},
 		{"bad length", []string{"gen", "mesh", "cannon", "-o", outPath, "-length", "0.05"}, ExitUsage},
-		{"bad elevation", []string{"gen", "mesh", "cannon", "-o", outPath, "-elevation", "80"}, ExitUsage},
+		{"bad elevation", []string{"gen", "mesh", "cannon", "-o", outPath, "-lit", "80"}, ExitUsage},
 		{"bad color", []string{"gen", "mesh", "cannon", "-o", outPath, "-barrel-color", "xyz"}, ExitFailed},
 	}
 

@@ -63,7 +63,7 @@ func mdrnDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		fmt.Sprintf("overall wing or rotor-tip span in `metres` (%v..%v)", authormeshfiretruck.MinDroneSpan, authormeshfiretruck.MaxDroneSpan))
 	fs.Float64Var(&rotorAngle, "rotor-angle", 0,
 		"propeller blade rotation `degrees` for baking spinning frames")
-	fs.BoolVar(&glow, "glow", true,
+	fs.BoolVar(&glow, "lit", true,
 		"enable emissive glow on camera scanner eyes and navigation LEDs")
 	fs.StringVar(&hullColor, "hull-color", "",
 		"optional `#RRGGBB` sRGB override for the painted composite hull material")

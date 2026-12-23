@@ -41,8 +41,8 @@ func mtrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&style, "style", defaults.Style, "turret `style`: sentry, gatling, missile, laser, or tesla")
 	fs.Float64Var(&height, "height", defaults.Height, "overall turret `height` in meters (0.40..12)")
 	fs.Float64Var(&yaw, "yaw", defaults.Yaw, "turret head horizontal aim `degrees` (-180..180)")
-	fs.Float64Var(&pitch, "pitch", defaults.Pitch, "weapon barrel vertical aim `degrees` (-30..60)")
-	fs.BoolVar(&glow, "glow", defaults.Glow, "illuminate emissive sensor eye, laser core, and Tesla discharge orb")
+	fs.Float64Var(&pitch, "elev", defaults.Pitch, "weapon barrel vertical aim `degrees` (-30..60)")
+	fs.BoolVar(&glow, "lit", defaults.Glow, "illuminate emissive sensor eye, laser core, and Tesla discharge orb")
 	fs.StringVar(&hullColor, "hull-color", "", "armored hull `color` in #RRGGBB hex (default: style preset)")
 	fs.StringVar(&metalColor, "metal-color", "", "gunmetal barrel and mechanical `color` in #RRGGBB hex (default: style preset)")
 	fs.StringVar(&glowColor, "glow-color", "", "emissive sensor and energy core `color` in #RRGGBB hex (default: style preset)")
@@ -72,7 +72,7 @@ func mtrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-yaw must be in [%.0f, %.0f], got %v", authormeshuvcopy.MinMeshTurretYaw, authormeshuvcopy.MaxMeshTurretYaw, yaw)
 		}
 		if math.IsNaN(pitch) || math.IsInf(pitch, 0) || pitch < authormeshuvcopy.MinMeshTurretPitch || pitch > authormeshuvcopy.MaxMeshTurretPitch {
-			return clikit.Usagef("-pitch must be in [%.0f, %.0f], got %v", authormeshuvcopy.MinMeshTurretPitch, authormeshuvcopy.MaxMeshTurretPitch, pitch)
+			return clikit.Usagef("-elev must be in [%.0f, %.0f], got %v", authormeshuvcopy.MinMeshTurretPitch, authormeshuvcopy.MaxMeshTurretPitch, pitch)
 		}
 
 		opts := authormeshuvcopy.MeshTurretOptions{

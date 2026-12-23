@@ -39,7 +39,7 @@ func mglbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&style, "style", defaults.Style, "globe prop `style`: desk, floor, armillary, orrery, or holo")
 	fs.Float64Var(&radius, "radius", defaults.Radius, "globe sphere `radius` in meters (0 uses style default: 0.16 desk/armillary, 0.28 floor/orrery/holo)")
 	fs.Float64Var(&tilt, "tilt", defaults.Tilt, "axial `tilt` in degrees (0..45)")
-	fs.BoolVar(&glow, "glow", defaults.Glow, "illuminate emissive planet/sun material (defaults true for holo and orrery)")
+	fs.BoolVar(&glow, "lit", defaults.Glow, "illuminate emissive planet/sun material (defaults true for holo and orrery)")
 	fs.StringVar(&globeColor, "globe-color", "", "globe sphere base `color` in #RRGGBB hex (default depends on style)")
 	fs.StringVar(&metalColor, "metal-color", "", "metal ring/hardware base `color` in #RRGGBB hex (default depends on style)")
 	fs.StringVar(&standColor, "stand-color", "", "stand/pedestal base `color` in #RRGGBB hex (default depends on style)")
@@ -70,7 +70,7 @@ func mglbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		glowSet := false
 		fs.Visit(func(f *flag.Flag) {
-			if f.Name == "glow" {
+			if f.Name == "lit" {
 				glowSet = true
 			}
 		})

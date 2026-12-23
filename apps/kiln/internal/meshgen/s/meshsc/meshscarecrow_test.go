@@ -57,7 +57,7 @@ func TestMeshScarecrowCLIOperations(t *testing.T) {
 		t.Fatalf("expected 4 glTF materials, got %d", len(g.Materials))
 	}
 
-	// Explicit -hat=false and -glow=false on pumpkin.
+	// Explicit -hat=false and -lit=false on pumpkin.
 	outDark := filepath.Join(dir, "pumpkin_dark.glb")
 	stdout.Reset()
 	stderr.Reset()
@@ -65,7 +65,7 @@ func TestMeshScarecrowCLIOperations(t *testing.T) {
 		"gen", "mesh", "scarecrow",
 		"-style", "pumpkin",
 		"-hat=false",
-		"-glow=false",
+		"-lit=false",
 		"-json",
 		"-o", outDark,
 	}, nil, &stdout, &stderr); code != ExitOK {

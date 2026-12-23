@@ -22,7 +22,7 @@ func TestMeshHelicopterCLIOperations(t *testing.T) {
 		"-style", "vtol",
 		"-length", "13.2",
 		"-rotor-angle", "37.5",
-		"-glow=true",
+		"-lit=true",
 		"-hull-color", "#364552",
 		"-glass-color", "#0c1824",
 		"-trim-color", "#1f252d",
@@ -64,7 +64,7 @@ func TestMeshHelicopterCLIOperations(t *testing.T) {
 		"-style", "cargo",
 		"-length", "14.5",
 		"-rotor-angle", "60",
-		"-glow=false",
+		"-lit=false",
 		"-o", outCargo,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh helicopter cargo exit %d, stderr=%s", code, stderr.String())

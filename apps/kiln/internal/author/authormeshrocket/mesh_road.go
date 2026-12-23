@@ -165,7 +165,7 @@ func mrodNormalizeOptions(opts MeshRoadOptions) (mrodNormalizedOpts, error) {
 	}
 	roadColor, err := mrodParseHexRGBLinear(hexColor)
 	if err != nil {
-		return mrodNormalizedOpts{}, fmt.Errorf("gen mesh road: color: %w", err)
+		return mrodNormalizedOpts{}, fmt.Errorf("gen mesh road: surface-color: %w", err)
 	}
 
 	hexCurb := strings.TrimSpace(opts.CurbColor)

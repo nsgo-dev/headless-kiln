@@ -28,7 +28,7 @@ func TestMeshTurretGunAllStylesJSON(t *testing.T) {
 				"-depth", "1.4",
 				"-height", "1.5",
 				"-yaw", "25",
-				"-pitch", "12",
+				"-lit", "12",
 				"-seed", "42",
 				"-json",
 			}, nil, &stdout, &stderr)
@@ -142,7 +142,7 @@ func TestMeshTurretGunDeterminismAndArticulation(t *testing.T) {
 			"-o", out,
 			"-style", "autocannon",
 			"-yaw", "15",
-			"-pitch", "10",
+			"-lit", "10",
 			"-seed", "99",
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("run failed: code=%d stderr=%s", code, stderr.String())
@@ -257,8 +257,8 @@ func TestMeshTurretGunUsageErrors(t *testing.T) {
 		{"gen", "mesh", "turretgun", "-o", outPath, "-depth", "-1"},
 		{"gen", "mesh", "turretgun", "-o", outPath, "-height", "25"},
 		{"gen", "mesh", "turretgun", "-o", outPath, "-yaw", "190"},
-		{"gen", "mesh", "turretgun", "-o", outPath, "-pitch", "60"},
-		{"gen", "mesh", "turretgun", "-o", outPath, "-pitch", "-30"},
+		{"gen", "mesh", "turretgun", "-o", outPath, "-lit", "60"},
+		{"gen", "mesh", "turretgun", "-o", outPath, "-lit", "-30"},
 	}
 
 	for _, args := range cases {

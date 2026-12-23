@@ -109,7 +109,7 @@ func TestMeshSpellCircleFlags(t *testing.T) {
 		t.Fatalf("expected -props=false to reduce triangles and height: with=%+v without=%+v", withProps, noProps)
 	}
 
-	// -glow=false disables emissive materials.
+	// -lit=false disables emissive materials.
 	_, noGlow, err := mspclBuild(mspclOptions{Style: "arcane", Width: 3.0, Depth: 3.0, Height: 0.85, Glow: false, Props: true, Seed: 1})
 	if err != nil {
 		t.Fatalf("noGlow build: %v", err)
@@ -184,7 +184,7 @@ func TestMeshSpellCircleCLIOperations(t *testing.T) {
 		"-width", "3.5",
 		"-depth", "3.5",
 		"-height", "0.9",
-		"-glow=true",
+		"-lit=true",
 		"-props=true",
 		"-seed", "9",
 		"-json",

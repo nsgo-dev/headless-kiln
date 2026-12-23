@@ -171,7 +171,7 @@ func TestMeshSolarTowerCLIOperations(t *testing.T) {
 		"-preset", "csp",
 		"-scale", "1.5",
 		"-mirrors", "14",
-		"-glow=true",
+		"-lit=true",
 		"-finish", "concrete",
 		"-seed", "7",
 		"-json",
@@ -215,7 +215,7 @@ func TestMeshSolarTowerCLIOperations(t *testing.T) {
 		"-preset", "parabolic",
 		"-finish", "steel",
 		"-mirrors", "9",
-		"-glow=false",
+		"-lit=false",
 		"-o", outParabolic,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh solartower parabolic exit %d, stderr=%s", code, stderr.String())

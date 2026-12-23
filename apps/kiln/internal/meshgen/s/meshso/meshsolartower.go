@@ -86,7 +86,7 @@ func msltwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&preset, "preset", msltwDefaultPreset, "solar tower `preset`: csp, heliostat, colony, parabolic, beacon, or ruined")
 	fs.Float64Var(&scale, "scale", msltwDefaultScale, "uniform `scale` factor (> 0)")
 	fs.IntVar(&mirrors, "mirrors", msltwDefaultMirrors, "number of heliostat mirror `panels` (4..16)")
-	fs.BoolVar(&glow, "glow", msltwDefaultGlow, "include emissive superheated thermal receiver crown")
+	fs.BoolVar(&glow, "lit", msltwDefaultGlow, "include emissive superheated thermal receiver crown")
 	fs.StringVar(&finish, "finish", msltwDefaultFinish, "architectural surface `finish`: concrete, steel, mars, rusted, or scifi")
 	fs.Int64Var(&seed, "seed", msltwDefaultSeed, "deterministic PRNG `seed` for panel and damage variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

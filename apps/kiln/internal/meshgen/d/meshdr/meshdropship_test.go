@@ -120,7 +120,7 @@ func TestMeshDropshipFlagsAndDimensions(t *testing.T) {
 		}
 	}
 
-	// Verify -glow=false disables emissive factors on thruster and nav materials.
+	// Verify -lit=false disables emissive factors on thruster and nav materials.
 	builtOff, _, err := mdshBuild(mdshOptions{Style: "gunship", Glow: false, Seed: 2})
 	if err != nil {
 		t.Fatalf("mdshBuild glow=false: %v", err)

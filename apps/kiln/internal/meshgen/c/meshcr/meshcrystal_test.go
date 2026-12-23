@@ -22,7 +22,7 @@ func TestMeshCrystalCLIJSONAndGLB(t *testing.T) {
 		"-height", "2.2",
 		"-shards", "9",
 		"-sides", "6",
-		"-glow=true",
+		"-lit=true",
 		"-base=true",
 		"-crystal-color", "#7a5cff",
 		"-base-color", "#2f323a",
@@ -100,7 +100,7 @@ func TestMeshCrystalCLIToggles(t *testing.T) {
 		"-style", "floating",
 		"-shards", "5",
 		"-sides", "8",
-		"-glow=false",
+		"-lit=false",
 		"-base=false",
 		"-json",
 		"-o", outPath,
@@ -130,7 +130,7 @@ func TestMeshCrystalCLIToggles(t *testing.T) {
 	}
 	em := parsed.Materials[0].EmissiveFactor
 	if em.X != 0 || em.Y != 0 || em.Z != 0 {
-		t.Fatalf("expected zero emissive when -glow=false, got %+v", em)
+		t.Fatalf("expected zero emissive when -lit=false, got %+v", em)
 	}
 }
 

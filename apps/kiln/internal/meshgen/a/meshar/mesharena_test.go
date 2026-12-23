@@ -108,7 +108,7 @@ func TestMeshArenaCLITextAndOverrides(t *testing.T) {
 		"-radius", "14",
 		"-tiers", "4",
 		"-gates", "4",
-		"-glow=true",
+		"-lit=true",
 		"-floor-color", "#E0C8A0",
 		"-wall-color", "#B8AC96",
 		"-accent-color", "#FF6600",
@@ -124,7 +124,7 @@ func TestMeshArenaCLITextAndOverrides(t *testing.T) {
 		t.Fatalf("output glb missing: %v", err)
 	}
 
-	// Explicit -glow=false on scifi disables glow.
+	// Explicit -lit=false on scifi disables glow.
 	outSciFi := filepath.Join(dir, "scifi_noglow.glb")
 	stdout.Reset()
 	stderr.Reset()
@@ -132,11 +132,11 @@ func TestMeshArenaCLITextAndOverrides(t *testing.T) {
 		"gen", "mesh", "arena",
 		"-o", outSciFi,
 		"-style", "scifi",
-		"-glow=false",
+		"-lit=false",
 		"-json",
 	}, nil, &stdout, &stderr)
 	if code != ExitOK {
-		t.Fatalf("scifi -glow=false exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("scifi -lit=false exit %d, stderr=%s", code, stderr.String())
 	}
 	var doc struct {
 		OK   bool `json:"ok"`

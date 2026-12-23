@@ -91,7 +91,7 @@ func mincDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mincDefaultPreset, "incubator `preset`: specimen, lab, hatchery, neonatal, farm, or broken")
 	fs.Float64Var(&scale, "scale", mincDefaultScale, "uniform scale `factor` (> 0)")
-	fs.BoolVar(&glow, "glow", mincDefaultGlow, "include emissive nutrient fluid, heat lamp, or LED telemetry readout")
+	fs.BoolVar(&glow, "lit", mincDefaultGlow, "include emissive nutrient fluid, heat lamp, or LED telemetry readout")
 	fs.IntVar(&eggs, "eggs", mincDefaultEggs, "number of `eggs` for hatchery and farm presets (1..6)")
 	fs.StringVar(&color, "color", "", "material `color` theme: cyan, green, amber, clinical, or wood (empty uses preset default)")
 	fs.Int64Var(&seed, "seed", mincDefaultSeed, "deterministic PRNG `seed` for bubbles, egg tilt, and shard variation")

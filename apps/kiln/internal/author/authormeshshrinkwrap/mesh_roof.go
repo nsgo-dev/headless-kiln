@@ -128,7 +128,7 @@ func mrofNormalizeOptions(opts MeshRoofOptions) (mrofNormalizedOpts, error) {
 	}
 	colorLin, err := mrofParseHexRGBLinear(hexColor)
 	if err != nil {
-		return mrofNormalizedOpts{}, fmt.Errorf("gen mesh roof: color: %w", err)
+		return mrofNormalizedOpts{}, fmt.Errorf("gen mesh roof: base-color: %w", err)
 	}
 
 	hexTrim := strings.TrimSpace(opts.TrimColor)

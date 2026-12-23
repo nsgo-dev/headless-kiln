@@ -54,7 +54,7 @@ func mblbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&doubleSided, "double-sided", defaults.DoubleSided, "set glTF material doubleSided flag")
 	fs.BoolVar(&backfaces, "backfaces", defaults.Backfaces, "duplicate back-facing triangles with inverted normals")
 	fs.BoolVar(&windColors, "wind-colors", defaults.WindColors, "write COLOR_0 root-to-tip wind-sway gradient (0 at root to 1 at tips)")
-	fs.StringVar(&color, "color", defaults.BaseColor, "material base `color` in #RRGGBB hex")
+	fs.StringVar(&color, "base-color", defaults.BaseColor, "material base `color` in #RRGGBB hex")
 	fs.StringVar(&materialName, "material", defaults.MaterialName, "glTF material `name`")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for clump layout")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

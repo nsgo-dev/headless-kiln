@@ -43,7 +43,7 @@ func mashDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&styleStr, "style", string(defaults.Style),
 		fmt.Sprintf("airship `style`: %s", strings.Join(authormeshbathtub.AirshipStyleNames(), ", ")))
 	fs.Float64Var(&length, "length", defaults.Length, "overall ship length in `metres` (or total height, default 12.0, for balloon)")
-	fs.BoolVar(&glow, "glow", defaults.Glow, "illuminate cabin windows, billboards, burner flame or thrusters (defaults true for blimp/carrier)")
+	fs.BoolVar(&glow, "lit", defaults.Glow, "illuminate cabin windows, billboards, burner flame or thrusters (defaults true for blimp/carrier)")
 	fs.StringVar(&hullColor, "hull-color", defaults.HullColor, "envelope or primary hull sRGB `#RRGGBB` colour")
 	fs.StringVar(&gondolaColor, "gondola-color", defaults.GondolaColor, "gondola, wooden hull or chassis sRGB `#RRGGBB` colour")
 	fs.StringVar(&trimColor, "trim-color", defaults.TrimColor, "brass trim, stripes and accent sRGB `#RRGGBB` colour")
@@ -73,7 +73,7 @@ func mashDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			switch f.Name {
 			case "length":
 				lengthSet = true
-			case "glow":
+			case "lit":
 				glowSet = true
 			}
 		})

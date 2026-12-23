@@ -184,7 +184,7 @@ func mblbNormalizeOptions(opts MeshBillboardOptions) (mblbNormalizedOpts, error)
 	}
 	baseColor, err := mblbParseHexRGBLinear(hexColor)
 	if err != nil {
-		return mblbNormalizedOpts{}, fmt.Errorf("gen mesh billboard: color: %w", err)
+		return mblbNormalizedOpts{}, fmt.Errorf("gen mesh billboard: base-color: %w", err)
 	}
 
 	matName := strings.TrimSpace(opts.MaterialName)

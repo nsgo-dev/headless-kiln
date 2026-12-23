@@ -72,7 +72,7 @@ func TestMeshRobotCLITextOutputAndOptions(t *testing.T) {
 		"gen", "mesh", "robot",
 		"-style", "helper",
 		"-height", "1.5",
-		"-glow=false",
+		"-lit=false",
 		"-body-color", "#d0dce8",
 		"-joint-color", "#2b3038",
 		"-glow-color", "#00ff88",

@@ -183,7 +183,7 @@ func TestMeshCannonballFlagsAndDeterminism(t *testing.T) {
 		t.Fatalf("expected 2x height scaling, got ratio=%.6f", ratio)
 	}
 
-	// -glow enables emissive material on any finish/preset.
+	// -lit enables emissive material on any finish/preset.
 	builtGlow, _, err := mcnbBuildScene(mcnbOptions{preset: "mortar", scale: 1.0, layers: 3, frame: true, glow: true, finish: "iron", seed: 5})
 	if err != nil {
 		t.Fatalf("glow mortar build: %v", err)
@@ -195,7 +195,7 @@ func TestMeshCannonballFlagsAndDeterminism(t *testing.T) {
 		}
 	}
 	if !shotEmissive {
-		t.Fatalf("expected cannonball_shot emissive when -glow=true")
+		t.Fatalf("expected cannonball_shot emissive when -lit=true")
 	}
 }
 

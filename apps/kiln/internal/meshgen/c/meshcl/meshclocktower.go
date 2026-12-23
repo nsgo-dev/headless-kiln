@@ -38,8 +38,8 @@ type mcltReport struct {
 	Preset    string     `json:"preset"`
 	Finish    string     `json:"finish"`
 	Scale     float64    `json:"scale"`
-	Hour      int        `json:"hour"`
-	Minute    int        `json:"minute"`
+	Hour      float64    `json:"hour"`
+	Minute    float64    `json:"minute"`
 	Lit       bool       `json:"lit"`
 	Bell      bool       `json:"bell"`
 	Seed      int64      `json:"seed"`
@@ -60,8 +60,8 @@ type mcltOptions struct {
 	Preset string
 	Finish string
 	Scale  float64
-	Hour   int
-	Minute int
+	Hour   float64
+	Minute float64
 	Lit    bool
 	Bell   bool
 	Seed   int64
@@ -95,8 +95,8 @@ func mcltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		outPath string
 		preset  string
 		scale   float64
-		hour    int
-		minute  int
+		hour    float64
+		minute  float64
 		lit     bool
 		bell    bool
 		finish  string
@@ -108,8 +108,8 @@ func mcltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&preset, "preset", mcltDefaultPreset,
 		fmt.Sprintf("clock tower `preset`: %s", strings.Join(mcltPresets(), ", ")))
 	fs.Float64Var(&scale, "scale", mcltDefaultScale, "uniform `scale` multiplier (> 0)")
-	fs.IntVar(&hour, "hour", mcltDefaultHour, "hour hand `position` (0..11)")
-	fs.IntVar(&minute, "minute", mcltDefaultMinute, "minute hand `position` (0..59)")
+	fs.Float64Var(&hour, "hour", mcltDefaultHour, "clock hour hand `value` in 0..12")
+	fs.Float64Var(&minute, "minute", mcltDefaultMinute, "clock minute hand `value` in 0..60")
 	fs.BoolVar(&lit, "lit", mcltDefaultLit, "emit warm illumination on the clock faces")
 	fs.BoolVar(&bell, "bell", mcltDefaultBell, "include visible bronze belfry bell")
 	fs.StringVar(&finish, "finish", "",
@@ -136,11 +136,11 @@ func mcltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
 			return clikit.Usagef("-scale must be finite and > 0, got %v", scale)
 		}
-		if hour < 0 || hour > 11 {
-			return clikit.Usagef("-hour must be in [0, 11], got %d", hour)
+		if math.IsNaN(hour) || math.IsInf(hour, 0) || hour < 0 || hour > 12 {
+			return clikit.Usagef("-hour must be finite and in [0, 12], got %v", hour)
 		}
-		if minute < 0 || minute > 59 {
-			return clikit.Usagef("-minute must be in [0, 59], got %d", minute)
+		if math.IsNaN(minute) || math.IsInf(minute, 0) || minute < 0 || minute > 60 {
+			return clikit.Usagef("-minute must be finite and in [0, 60], got %v", minute)
 		}
 
 		finish = strings.ToLower(strings.TrimSpace(finish))
@@ -175,7 +175,7 @@ func mcltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			mcltReport: rep,
 		}
 		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (preset=%s, finish=%s, scale=%.2f, time=%02d:%02d, lit=%t, bell=%t, verts=%d, tris=%d, submeshes=%d)\n",
+			fmt.Fprintf(a.Stdout, "%s (preset=%s, finish=%s, scale=%.2f, time=%02.0f:%02.0f, lit=%t, bell=%t, verts=%d, tris=%d, submeshes=%d)\n",
 				rep.Output, rep.Preset, rep.Finish, rep.Scale, rep.Hour, rep.Minute, rep.Lit, rep.Bell, rep.Vertices, rep.Triangles, rep.Submeshes)
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
@@ -1108,7 +1108,7 @@ func mcltFaceBasis(nx, ny, nz float64) (ux, uy, uz, vx, vy, vz float64) {
 	return ux, uy, uz, vx, vy, vz
 }
 
-func mcltAddClockFace(dialM, metalM *mcltSubmesh, cx, cy, cz, nx, ny, nz, radius float64, hour, minute int, broken bool, rng *mcltRNG) {
+func mcltAddClockFace(dialM, metalM *mcltSubmesh, cx, cy, cz, nx, ny, nz, radius, hour, minute float64, broken bool, rng *mcltRNG) {
 	ux, uy, uz, vx, vy, vz := mcltFaceBasis(nx, ny, nz)
 
 	// Dial disc slightly proud of wall
@@ -1155,8 +1155,8 @@ func mcltAddClockFace(dialM, metalM *mcltSubmesh, cx, cy, cz, nx, ny, nz, radius
 		radius*0.09, radius*0.06, 10, false, true)
 
 	// Hour hand angle: clockwise from 12 o'clock
-	hourAngle := (float64(hour%12) + float64(minute%60)/60.0) * (math.Pi / 6.0)
-	minAngle := float64(minute%60) * (math.Pi / 30.0)
+	hourAngle := (math.Mod(hour, 12) + math.Mod(minute, 60)/60.0) * (math.Pi / 6.0)
+	minAngle := math.Mod(minute, 60) * (math.Pi / 30.0)
 	if broken {
 		// Drooped/askew hands on ruined clock face
 		hourAngle += 0.45 + (rng.float64()-0.5)*0.25

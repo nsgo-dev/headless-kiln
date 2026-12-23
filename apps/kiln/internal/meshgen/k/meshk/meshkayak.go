@@ -47,7 +47,7 @@ func mkykDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&preset, "preset", defaults.Preset, "kayak `preset`: touring, whitewater, tandem, inuit, fishing, or one of "+strings.Join(mkykbPresetNames, ", ")+", the touring sea kayak with hatches and rudder, the whitewater playboat with grab handles and bumpers, and the sit-on-top fishing kayak with rod holders and tackle crate")
 	fs.Float64Var(&length, "length", defaults.Length, "overall hull `length` in meters in [1.5, 8.0], or [1.5, 7.5] with "+strings.Join(mkykbPresetNames, ", ")+" (0 uses preset default)")
 	fs.Float64Var(&width, "width", defaults.Width, "hull beam `width` in meters in [0.40, 1.50], or [0.40, 1.80] with "+strings.Join(mkykbPresetNames, ", ")+" (0 uses preset default)")
-	fs.Float64Var(&depth, "depth", defaults.Depth, "hull `depth` in meters in [0.18, 0.70], or [0.22, 0.90] with "+strings.Join(mkykbPresetNames, ", ")+" (0 uses preset default)")
+	fs.Float64Var(&depth, "hull-depth", defaults.Depth, "hull `depth` in meters in [0.18, 0.70], or [0.22, 0.90] with "+strings.Join(mkykbPresetNames, ", ")+" (0 uses preset default)")
 	fs.Float64Var(&rocker, "rocker", defaults.Rocker, "bow and stern `rocker` upturn factor in [0.0, 0.50] (< 0 uses preset default)")
 	fs.IntVar(&cockpits, "cockpits", defaults.Cockpits, "number of `cockpits` in [1, 2] (0 uses preset default)")
 	fs.BoolVar(&paddle, "paddle", defaults.Paddle, "include resting double-bladed paddle on deck")
@@ -88,7 +88,7 @@ func mkykDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-width must be 0 or in [0.40, 1.50], got %v", width)
 		}
 		if math.IsNaN(depth) || math.IsInf(depth, 0) || (depth != 0 && (depth < 0.18 || depth > 0.70)) {
-			return clikit.Usagef("-depth must be 0 or in [0.18, 0.70], got %v", depth)
+			return clikit.Usagef("-hull-depth must be 0 or in [0.18, 0.70], got %v", depth)
 		}
 		if math.IsNaN(rocker) || math.IsInf(rocker, 0) || rocker > 0.50 {
 			return clikit.Usagef("-rocker must be < 0 (preset default) or in [0.0, 0.50], got %v", rocker)

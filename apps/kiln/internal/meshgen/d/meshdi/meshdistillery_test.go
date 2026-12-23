@@ -35,7 +35,7 @@ func TestMeshDistilleryAllPresetsAndMeshValidity(t *testing.T) {
 				"-o", outPath,
 				"-preset", tc.name,
 				"-barrels", "2",
-				"-glow=true",
+				"-lit=true",
 				"-seed", "42",
 				"-json",
 			}, nil, &stdout, &stderr)
@@ -136,7 +136,7 @@ func TestMeshDistilleryFlagsDeterminismAndScale(t *testing.T) {
 			"-finish", "brass",
 			"-scale", "1.25",
 			"-barrels", "3",
-			"-glow=true",
+			"-lit=true",
 			"-seed", "99",
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("Run exit %d, stderr=%s", code, stderr.String())

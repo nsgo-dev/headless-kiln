@@ -99,7 +99,7 @@ func mcrnCairnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&depth, "depth", 0, "footprint `depth` along Z in meters (0 uses style default)")
 	fs.Float64Var(&height, "height", 0, "overall landmark `height` along Y in meters (0 uses style default)")
 	fs.Float64Var(&moss, "moss", mcrnCairnDefaultMoss, "moss and lichen coverage `factor` in [0, 1]")
-	fs.BoolVar(&glow, "glow", false, "enable subtle emissive carved rune accents")
+	fs.BoolVar(&glow, "lit", false, "enable subtle emissive carved rune accents")
 	fs.Int64Var(&seed, "seed", mcrnCairnDefaultSeed, "deterministic PRNG `seed` for rock displacement, stacking jitter, and scatter")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -882,7 +882,7 @@ func mcrnCairnBuildTrail(b *mcrnCairnBuilder, opts mcrnCairnOptions, rng *mcrnCa
 	mcrnCairnAddCylinder(&b.bronze, bandPos1, 0.041, 0.041, 0.022, 10, leanX, 0, leanZ)
 	mcrnCairnAddCylinder(&b.bronze, bandPos2, 0.042, 0.042, 0.022, 10, leanX, 0, leanZ)
 
-	// Optional subtle glowing wayfinder rune on the middle-upper stone face when -glow=true.
+	// Optional subtle glowing wayfinder rune on the middle-upper stone face when -lit=true.
 	if opts.Glow {
 		runePos := mcrnCairnVec3{topStonePos.X, topStonePos.Y - 0.34, topStonePos.Z + math.Max(topStoneRX, topStoneRZ)*1.15}
 		mcrnCairnAddRuneGlyph(&b.runeMat, runePos, 0.22, 0, 0, 0)
@@ -998,7 +998,7 @@ func mcrnCairnBuildInukshuk(b *mcrnCairnBuilder, opts mcrnCairnOptions, rng *mcr
 		mcrnCairnAddMossTuft(&b.moss, mcrnCairnVec3{-0.22, shoulderY + shoulderH*0.48, 0.12}, 0.06, rng)
 	}
 
-	// Optional glowing wayfinder rune on the central chest stone when -glow=true.
+	// Optional glowing wayfinder rune on the central chest stone when -lit=true.
 	if opts.Glow {
 		mcrnCairnAddRuneGlyph(&b.runeMat, mcrnCairnVec3{0, torsoY, 0.215}, 0.24, 0, 0, 0)
 	}
@@ -1081,7 +1081,7 @@ func mcrnCairnBuildBurial(b *mcrnCairnBuilder, opts mcrnCairnOptions, rng *mcrnC
 	b.stones++
 
 	// Carved Elder Futhark rune glyph inlaid onto the front (+Z) face of the standing stone.
-	// Always present on burial mounds (dark carved stone by default, glowing when -glow=true).
+	// Always present on burial mounds (dark carved stone by default, glowing when -lit=true).
 	runeOffset := mcrnCairnVec3{0, 0.06, stoneD*0.50 + 0.008}.rotEuler(tiltX, yaw, tiltZ)
 	mcrnCairnAddRuneGlyph(&b.runeMat, stoneCenter.add(runeOffset), 0.56, tiltX, yaw, tiltZ)
 

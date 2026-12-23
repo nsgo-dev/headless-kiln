@@ -95,7 +95,7 @@ func mdshDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&height, "height", 0, "overall hull `height` in meters (0 = style default; otherwise in [2.0, 30.0])")
 	fs.BoolVar(&rampOpen, "ramp-open", false, "lower rear boarding ramp or deploy underbelly cargo clamps")
 	fs.Float64Var(&vtolAngle, "vtol-angle", mdshDefaultVTOLAngle, "VTOL thruster pod pitch `angle` in degrees in [-90, 90]")
-	fs.BoolVar(&glow, "glow", true, "illuminate thruster nozzles, nav strobes, and floodlights")
+	fs.BoolVar(&glow, "lit", true, "illuminate thruster nozzles, nav strobes, and floodlights")
 	fs.Int64Var(&seed, "seed", mdshDefaultSeed, "deterministic PRNG `seed` for hull panels, antennas, and greebles")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

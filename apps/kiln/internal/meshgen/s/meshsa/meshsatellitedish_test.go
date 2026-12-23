@@ -36,8 +36,8 @@ func TestMeshSatelliteDishAllPresets(t *testing.T) {
 				"gen", "mesh", "satellitedish",
 				"-o", outPath,
 				"-preset", tc.name,
-				"-elevation", "52",
-				"-azimuth", "135",
+				"-elev", "52",
+				"-yaw", "135",
 				"-seed", "7",
 				"-json",
 			}, nil, &stdout, &stderr)
@@ -97,8 +97,8 @@ func TestMeshSatelliteDishFlagsAndFinishes(t *testing.T) {
 				"-preset", "telescope",
 				"-finish", fin,
 				"-scale", "0.5",
-				"-elevation", "70",
-				"-azimuth", "240",
+				"-elev", "70",
+				"-yaw", "240",
 				"-beacon=false",
 				"-json",
 			}, nil, &stdout, &stderr)
@@ -125,8 +125,8 @@ func TestMeshSatelliteDishFlagsAndFinishes(t *testing.T) {
 		"gen", "mesh", "satellitedish",
 		"-o", outPlain,
 		"-preset", "military",
-		"-elevation", "30",
-		"-azimuth", "90",
+		"-elev", "30",
+		"-yaw", "90",
 	}, nil, &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("plain run exit %d, stderr=%s", code, stderr.String())
@@ -274,10 +274,10 @@ func TestMeshSatelliteDishUsageErrors(t *testing.T) {
 		{"gen", "mesh", "satellitedish", "-o", outPath, "-preset", "unknown"},
 		{"gen", "mesh", "satellitedish", "-o", outPath, "-scale", "0"},
 		{"gen", "mesh", "satellitedish", "-o", outPath, "-scale", "-1.5"},
-		{"gen", "mesh", "satellitedish", "-o", outPath, "-elevation", "10"},
-		{"gen", "mesh", "satellitedish", "-o", outPath, "-elevation", "90"},
-		{"gen", "mesh", "satellitedish", "-o", outPath, "-azimuth", "-5"},
-		{"gen", "mesh", "satellitedish", "-o", outPath, "-azimuth", "365"},
+		{"gen", "mesh", "satellitedish", "-o", outPath, "-elev", "10"},
+		{"gen", "mesh", "satellitedish", "-o", outPath, "-elev", "90"},
+		{"gen", "mesh", "satellitedish", "-o", outPath, "-yaw", "-5"},
+		{"gen", "mesh", "satellitedish", "-o", outPath, "-yaw", "365"},
 		{"gen", "mesh", "satellitedish", "-o", outPath, "-finish", "chrome"},
 	}
 

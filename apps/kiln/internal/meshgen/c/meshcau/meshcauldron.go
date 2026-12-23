@@ -74,7 +74,7 @@ func mcldDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		fmt.Sprintf("radial lathe `segments` (%d..%d)", authorcore.MinCauldronSegments, authorcore.MaxCauldronSegments))
 	fs.BoolVar(&liquid, "liquid", true,
 		"generate interior liquid surface disc and bubbling spheres submesh")
-	fs.BoolVar(&glow, "glow", true,
+	fs.BoolVar(&glow, "lit", true,
 		"enable emissive glow on the liquid potion material")
 	fs.StringVar(&bodyColor, "body-color", "",
 		"optional `#RRGGBB` sRGB override for the vessel body material")

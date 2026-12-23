@@ -91,7 +91,7 @@ func mdrgsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&depth, "depth", 0, "target Z depth in `metres` (0 preserves style proportion)")
 	fs.Float64Var(&height, "height", mdrgsDefaultHeight, "total monument height in `metres`")
 	fs.BoolVar(&plinth, "plinth", mdrgsDefaultPlinth, "include carved pedestal plinth or heraldic shield base")
-	fs.BoolVar(&glow, "glow", mdrgsDefaultGlow, "include emissive ruby/jade eyes and glowing pearl orb")
+	fs.BoolVar(&glow, "lit", mdrgsDefaultGlow, "include emissive ruby/jade eyes and glowing pearl orb")
 	fs.Int64Var(&seed, "seed", mdrgsDefaultSeed, "deterministic PRNG `seed` for horn curl, tail coil, and wing pitch variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

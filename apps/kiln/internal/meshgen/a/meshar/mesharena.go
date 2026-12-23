@@ -42,7 +42,7 @@ func marnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&radius, "radius", defaults.Radius, "inner combat floor radius in `metres` (> 0)")
 	fs.IntVar(&tiers, "tiers", defaults.Tiers, "number of stepped spectator seating rows (2..10)")
 	fs.IntVar(&gates, "gates", defaults.Gates, "number of arena entry archways around the perimeter (1..4)")
-	fs.BoolVar(&glow, "glow", false, "enable emissive glow on neon rings and floodlights (defaults to true for scifi)")
+	fs.BoolVar(&glow, "lit", false, "enable emissive glow on neon rings and floodlights (defaults to true for scifi)")
 	fs.StringVar(&floorColor, "floor-color", "", "optional combat floor sRGB `#RRGGBB` colour override")
 	fs.StringVar(&wallColor, "wall-color", "", "optional bleachers/wall sRGB `#RRGGBB` colour override")
 	fs.StringVar(&accentColor, "accent-color", "", "optional trim/canopy/grate/glow sRGB `#RRGGBB` colour override")
@@ -69,7 +69,7 @@ func marnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		var glowPtr *bool
 		fs.Visit(func(f *flag.Flag) {
-			if f.Name == "glow" {
+			if f.Name == "lit" {
 				v := glow
 				glowPtr = &v
 			}

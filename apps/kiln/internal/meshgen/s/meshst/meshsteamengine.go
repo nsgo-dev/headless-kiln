@@ -88,7 +88,7 @@ func mstmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&depth, "depth", 0, "optional overall `depth` along Z in meters (0 uses style default)")
 	fs.Float64Var(&height, "height", 0, "optional overall `height` along Y in meters (0 uses style default)")
 	fs.Float64Var(&flywheelAngle, "flywheel-angle", mstmDefaultFlywheelAngle, "flywheel and crank rotation `angle` in degrees")
-	fs.BoolVar(&glow, "glow", mstmDefaultGlow, "include emissive firebox embers or dynamo arc-lamp glow")
+	fs.BoolVar(&glow, "lit", mstmDefaultGlow, "include emissive firebox embers or dynamo arc-lamp glow")
 	fs.Int64Var(&seed, "seed", mstmDefaultSeed, "deterministic PRNG `seed` for rivet, coal, and pipe variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

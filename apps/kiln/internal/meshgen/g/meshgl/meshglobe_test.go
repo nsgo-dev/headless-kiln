@@ -73,25 +73,25 @@ func TestMeshGlobeCLIOperations(t *testing.T) {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
 	}
 
-	// Explicit -glow=false overrides holo default glow.
+	// Explicit -lit=false overrides holo default glow.
 	outHoloOff := filepath.Join(dir, "holo_off.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "globe",
 		"-style", "holo",
-		"-glow=false",
+		"-lit=false",
 		"-json",
 		"-o", outHoloOff,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh globe holo -glow=false exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh globe holo -lit=false exit %d, stderr=%s", code, stderr.String())
 	}
 	var docOff mglbResult
 	if err := json.Unmarshal(stdout.Bytes(), &docOff); err != nil {
 		t.Fatalf("unmarshal json: %v", err)
 	}
 	if docOff.Glow {
-		t.Fatalf("expected glow=false with -glow=false, got true")
+		t.Fatalf("expected glow=false with -lit=false, got true")
 	}
 }
 

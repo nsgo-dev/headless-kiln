@@ -21,7 +21,7 @@ func TestMeshCoinCLIOperations(t *testing.T) {
 		"gen", "mesh", "coin",
 		"-style", "credchip",
 		"-radius", "0.10",
-		"-glow",
+		"-lit",
 		"-metal-color", "#556677",
 		"-accent-color", "#00ffcc",
 		"-seed", "7",

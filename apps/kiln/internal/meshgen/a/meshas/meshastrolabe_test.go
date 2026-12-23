@@ -98,7 +98,7 @@ func TestMeshAstrolabeFlagsAndDeterminism(t *testing.T) {
 		"-scale", "1.5",
 		"-rotation", "125",
 		"-rings", "5",
-		"-glow",
+		"-lit",
 		"-seed", "1337",
 	}
 	for _, out := range []string{outA, outB} {
@@ -140,7 +140,7 @@ func TestMeshAstrolabeFlagsAndDeterminism(t *testing.T) {
 		t.Fatalf("expected 5 rings (%d tris) > 2 rings (%d tris)", rep5.Triangles, rep2.Triangles)
 	}
 
-	// Explicit -glow=false overrides arcane default; -glow=true adds crystal submesh to planispheric.
+	// Explicit -lit=false overrides arcane default; -lit=true adds crystal submesh to planispheric.
 	_, repArcNoGlow, err := mastBuildScene(mastOptions{
 		Preset: "arcane", Finish: "arcane", Scale: 1, Rotation: 0, Rings: 3, Glow: false, GlowSet: true, Seed: 1,
 	})

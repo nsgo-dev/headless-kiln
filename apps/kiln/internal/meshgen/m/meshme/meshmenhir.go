@@ -85,7 +85,7 @@ func mmnhDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&width, "width", mmnhDefaultWidth, "main menhir base `width` in meters (> 0)")
 	fs.Float64Var(&depth, "depth", mmnhDefaultDepth, "main menhir base `depth` in meters (> 0)")
 	fs.Float64Var(&height, "height", mmnhDefaultHeight, "main menhir `height` in meters (> 0)")
-	fs.BoolVar(&glow, "glow", mmnhDefaultGlow, "enable mystical runic and sigil illumination")
+	fs.BoolVar(&glow, "lit", mmnhDefaultGlow, "enable mystical runic and sigil illumination")
 	fs.Int64Var(&seed, "seed", mmnhDefaultSeed, "deterministic PRNG `seed` for faceting, boulders, lichen, and roots")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

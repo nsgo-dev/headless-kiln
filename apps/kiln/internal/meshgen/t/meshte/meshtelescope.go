@@ -39,7 +39,7 @@ func mtlsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", defaults.Style, "telescope `style`: brass, spyglass, observatory, viewfinder, or scifi")
 	fs.Float64Var(&height, "height", defaults.Height, "overall instrument `height` in meters (0 uses style default: 1.5 tripod/pedestal, 0.45 spyglass length)")
-	fs.Float64Var(&elevation, "elevation", defaults.Elevation, "tube pitch aim `angle` in degrees (-20..75)")
+	fs.Float64Var(&elevation, "elev", defaults.Elevation, "tube pitch aim `angle` in degrees (-20..75)")
 	fs.Float64Var(&extend, "extend", defaults.Extend, "telescoping drawtube extension `factor` (0..1)")
 	fs.StringVar(&tubeColor, "tube-color", defaults.TubeColor, "optical tube base `color` in #RRGGBB hex (default depends on style)")
 	fs.StringVar(&standColor, "stand-color", defaults.StandColor, "tripod/stand/grip base `color` in #RRGGBB hex (default depends on style)")
@@ -66,7 +66,7 @@ func mtlsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-height must be finite and >= 0, got %v", height)
 		}
 		if math.IsNaN(elevation) || math.IsInf(elevation, 0) || elevation < -20 || elevation > 75 {
-			return clikit.Usagef("-elevation must be in [-20, 75], got %v", elevation)
+			return clikit.Usagef("-elev must be in [-20, 75], got %v", elevation)
 		}
 		if math.IsNaN(extend) || math.IsInf(extend, 0) || extend < 0 || extend > 1 {
 			return clikit.Usagef("-extend must be in [0, 1], got %v", extend)

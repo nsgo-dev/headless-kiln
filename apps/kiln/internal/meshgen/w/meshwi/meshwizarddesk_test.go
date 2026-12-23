@@ -125,7 +125,7 @@ func TestMeshWizardDeskFlagsAndDeterminism(t *testing.T) {
 			"-depth", "0.95",
 			"-height", "0.82",
 			"-props=true",
-			"-glow=true",
+			"-lit=true",
 			"-seed", "77",
 			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
@@ -174,14 +174,14 @@ func TestMeshWizardDeskFlagsAndDeterminism(t *testing.T) {
 		t.Fatalf("expected -props=false to reduce triangles: noProps=%d withProps=%d", repNoProps.Triangles, repWithProps.Triangles)
 	}
 
-	// Glow toggle check: -glow=false zeroes emissive on all materials.
+	// Glow toggle check: -lit=false zeroes emissive on all materials.
 	builtNoGlow, _, err := mwzdBuild(mwzdOptions{Style: "enchanter", Width: 1.48, Depth: 0.82, Height: 0.84, Props: true, Glow: false, Seed: 1})
 	if err != nil {
 		t.Fatalf("build no glow: %v", err)
 	}
 	for _, p := range builtNoGlow.Drawables[0].Parts {
 		if p.Material.Emissive.X != 0 || p.Material.Emissive.Y != 0 || p.Material.Emissive.Z != 0 {
-			t.Fatalf("expected zero emissive with -glow=false on %s, got %v", p.Material.Name, p.Material.Emissive)
+			t.Fatalf("expected zero emissive with -lit=false on %s, got %v", p.Material.Name, p.Material.Emissive)
 		}
 	}
 }

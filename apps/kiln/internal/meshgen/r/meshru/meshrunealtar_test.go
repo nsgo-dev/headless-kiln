@@ -126,7 +126,7 @@ func TestMeshRuneAltarFlagsAndDeterminism(t *testing.T) {
 			"-depth", "2.8",
 			"-height", "2.9",
 			"-pillars", "6",
-			"-glow", "1.5",
+			"-glow-intensity", "1.5",
 			"-seed", "42",
 			"-o", out,
 		}, nil, &stdout, &stderr); code != ExitOK {
@@ -190,7 +190,7 @@ func TestMeshRuneAltarUsageErrors(t *testing.T) {
 		{"gen", "mesh", "runealtar", "-height", "-1", "-o", outPath},
 		{"gen", "mesh", "runealtar", "-pillars", "1", "-o", outPath},
 		{"gen", "mesh", "runealtar", "-pillars", "9", "-o", outPath},
-		{"gen", "mesh", "runealtar", "-glow", "-0.5", "-o", outPath},
+		{"gen", "mesh", "runealtar", "-glow-intensity", "-0.5", "-o", outPath},
 	}
 
 	for _, args := range cases {

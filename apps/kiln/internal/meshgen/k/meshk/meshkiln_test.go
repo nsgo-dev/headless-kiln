@@ -25,7 +25,7 @@ func TestMeshKilnAllPresets(t *testing.T) {
 				"gen", "mesh", "kiln",
 				"-preset", preset,
 				"-scale", "1.0",
-				"-glow=true",
+				"-lit=true",
 				"-pots", "4",
 				"-chimney", "1.0",
 				"-finish", "brick",
@@ -55,7 +55,7 @@ func TestMeshKilnAllPresets(t *testing.T) {
 				t.Fatalf("expected positive height, got boundsMax=%v", doc.BoundsMax)
 			}
 			if !slices.Contains(doc.Materials, "kiln_ember") {
-				t.Fatalf("expected kiln_ember material when -glow=true, got %v", doc.Materials)
+				t.Fatalf("expected kiln_ember material when -lit=true, got %v", doc.Materials)
 			}
 			if !slices.Contains(doc.Materials, "kiln_terracotta") {
 				t.Fatalf("expected kiln_terracotta material when -pots=4, got %v", doc.Materials)
@@ -145,7 +145,7 @@ func TestMeshKilnFlagsAndFinishes(t *testing.T) {
 		}
 	}
 
-	// Verify -glow=false removes kiln_ember and -pots=0 removes kiln_terracotta.
+	// Verify -lit=false removes kiln_ember and -pots=0 removes kiln_terracotta.
 	_, repOff, err := mklnBuild(mklnOptions{
 		Preset:  "beehive",
 		Scale:   1.0,

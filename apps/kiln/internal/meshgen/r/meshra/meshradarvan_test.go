@@ -164,7 +164,7 @@ func TestMeshRadarVanVariationsAndDeterminism(t *testing.T) {
 	bAz, _ := os.ReadFile(outAz90)
 	bEl, _ := os.ReadFile(outEl70)
 	if bytes.Equal(b0, bAz) {
-		t.Fatalf("expected different GLB when -azimuth changes")
+		t.Fatalf("expected different GLB when -lit changes")
 	}
 	if bytes.Equal(b0, bEl) {
 		t.Fatalf("expected different GLB when -elev changes")
@@ -182,7 +182,7 @@ func TestMeshRadarVanCLIOperations(t *testing.T) {
 		"-width", "2.4",
 		"-depth", "6.6",
 		"-height", "3.8",
-		"-azimuth", "35",
+		"-lit", "35",
 		"-elev", "45",
 		"-lit=true",
 		"-seed", "9",
@@ -224,7 +224,7 @@ func TestMeshRadarVanCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"gen", "mesh", "radarvan",
 		"-style", "military",
-		"-azimuth", "-120",
+		"-lit", "-120",
 		"-elev", "15",
 		"-lit=false",
 		"-o", outMil,
@@ -247,8 +247,8 @@ func TestMeshRadarVanCLIUsageErrors(t *testing.T) {
 		{"gen", "mesh", "radarvan", "-width", "0", "-o", outPath},
 		{"gen", "mesh", "radarvan", "-depth", "-2", "-o", outPath},
 		{"gen", "mesh", "radarvan", "-height", "0", "-o", outPath},
-		{"gen", "mesh", "radarvan", "-azimuth", "200", "-o", outPath},
-		{"gen", "mesh", "radarvan", "-azimuth", "-181", "-o", outPath},
+		{"gen", "mesh", "radarvan", "-lit", "200", "-o", outPath},
+		{"gen", "mesh", "radarvan", "-lit", "-181", "-o", outPath},
 		{"gen", "mesh", "radarvan", "-elev", "-5", "-o", outPath},
 		{"gen", "mesh", "radarvan", "-elev", "80", "-o", outPath},
 	}

@@ -90,7 +90,7 @@ func mmgmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&width, "width", mmgmDefaultWidth, "overall mirror `width` in meters (> 0; auto-adjusted per style when unset)")
 	fs.Float64Var(&depth, "depth", mmgmDefaultDepth, "overall mirror `depth` in meters (> 0; auto-adjusted per style when unset)")
 	fs.Float64Var(&height, "height", mmgmDefaultHeight, "overall mirror `height` in meters (> 0; auto-adjusted per style when unset)")
-	fs.BoolVar(&glow, "glow", mmgmDefaultGlow, "include emissive arcane scrying shimmer, cabochon gems, runes, or candle flames")
+	fs.BoolVar(&glow, "lit", mmgmDefaultGlow, "include emissive arcane scrying shimmer, cabochon gems, runes, or candle flames")
 	fs.Int64Var(&seed, "seed", mmgmDefaultSeed, "deterministic PRNG `seed` for arcane ripple, filigree, and tilt variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

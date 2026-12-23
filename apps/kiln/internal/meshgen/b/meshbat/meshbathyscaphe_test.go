@@ -191,7 +191,7 @@ func TestMeshBathyscapheCLIOperations(t *testing.T) {
 		"-preset", "research",
 		"-scale", "1.25",
 		"-arms=true",
-		"-lights=true",
+		"-lit=true",
 		"-skids=true",
 		"-color", "orange",
 		"-seed", "99",

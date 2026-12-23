@@ -39,7 +39,7 @@ func mptnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&style, "style", defaults.Style, "potion bottle `style`: round, conical, vial, square, or elixir")
 	fs.Float64Var(&height, "height", defaults.Height, "total bottle `height` including stopper in metres (> 0)")
 	fs.Float64Var(&fill, "fill", defaults.Fill, "inner potion liquid `fill` level in [0, 1] (0 produces an empty bottle)")
-	fs.BoolVar(&glow, "glow", defaults.Glow, "enable emissive glow on the inner potion liquid material")
+	fs.BoolVar(&glow, "lit", defaults.Glow, "enable emissive glow on the inner potion liquid material")
 	fs.BoolVar(&cork, "cork", defaults.Cork, "include tapered cork or crystal stopper in the bottle neck")
 	fs.StringVar(&liquidColor, "liquid-color", defaults.LiquidColor, "inner potion liquid sRGB `#RRGGBB` color")
 	fs.StringVar(&glassColor, "glass-color", defaults.GlassColor, "outer glass shell sRGB `#RRGGBB` tint color")

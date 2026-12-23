@@ -100,7 +100,7 @@ func mcmdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&height, "height", defaults.Height, "target overall `height` in meters (0 uses style default; 0.6..4.0)")
 	fs.Float64Var(&swivel, "swivel", defaults.Swivel, "upper seat yaw `angle` in degrees (-180..180)")
 	fs.BoolVar(&console, "console", defaults.Console, "include armrest control consoles, tactical tablet, or joystick pods")
-	fs.BoolVar(&glow, "glow", defaults.Glow, "enable emissive console keys, displays, and status trim")
+	fs.BoolVar(&glow, "lit", defaults.Glow, "enable emissive console keys, displays, and status trim")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for control layout variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

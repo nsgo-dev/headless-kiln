@@ -220,7 +220,7 @@ func TestMeshSkullThroneFlagsAndDeterminism(t *testing.T) {
 		t.Fatalf("expected different GLB bytes for different seed")
 	}
 
-	// Toggling -dais=false, -braziers=false, -glow=false reduces triangles and removes emissive.
+	// Toggling -dais=false, -braziers=false, -lit=false reduces triangles and removes emissive.
 	_, repFull, err := msktBuildScene(msktOptions{
 		Style: "warlord", Width: 2.6, Depth: 2.4, Height: 3.4,
 		Dais: true, Braziers: true, Glow: true, Seed: 1,
