@@ -38,7 +38,7 @@ func (bi *blendImport) shader(m *blend.Material) *blendshader.Shader {
 	return sh
 }
 
-// shaderOptions are the options m's node tree compiles with, without a Warn: its sockets at the values their drivers give (driveData).
+// shaderOptions are the options m's node tree compiles with, without a Warn: its sockets and the properties blendshader.Options.Property sets at the values their drivers give (driveData).
 func (bi *blendImport) shaderOptions(m *blend.Material) blendshader.Options {
 	return blendshader.Options{
 		Image: func(img *blend.Image) (image.Image, error) {
@@ -51,6 +51,13 @@ func (bi *blendImport) shaderOptions(m *blend.Material) blendshader.Options {
 		Frame: int(math.Floor(bi.sc.Frame)), FrameStart: bi.sc.FrameStart, FrameEnd: bi.sc.FrameEnd,
 		Socket: func(path string, v *[3]float32) {
 			for i := range 3 {
+				if x, ok := bi.drivenSockets[m][blend.Channel{Path: path, Index: i}]; ok {
+					v[i] = x
+				}
+			}
+		},
+		Property: func(path string, v []float32) {
+			for i := range v {
 				if x, ok := bi.drivenSockets[m][blend.Channel{Path: path, Index: i}]; ok {
 					v[i] = x
 				}

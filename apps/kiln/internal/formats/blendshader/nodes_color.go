@@ -1,6 +1,7 @@
 package blendshader
 
 import (
+	"fmt"
 	"math"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
@@ -32,7 +33,7 @@ func mixNode(x *nc) {
 	st := x.n.v.Get("storage")
 	dataType := sockType(st.Int("data_type"))
 	nonUniform := st.Int("factor_mode") == 1
-	clampFac, clampRes := st.Int("clamp_factor") != 0, st.Int("clamp_result") != 0
+	clampFac, clampRes := x.propBool("clamp_factor", st.Int("clamp_factor") != 0), x.propBool("clamp_result", st.Int("clamp_result") != 0)
 	mode := blendfunc.BlendMode(st.Int("blend_type"))
 	switch dataType {
 	case sockVector:
@@ -70,7 +71,7 @@ func mixNode(x *nc) {
 // mixRGB is the legacy MixRGB node, whose factor Cycles always clamps; its Use Alpha option is not read by Cycles either.
 func mixRGB(x *nc) {
 	mode := blendfunc.BlendMode(x.n.v.Int("custom1"))
-	clampRes := x.n.v.Int("custom2")&2 != 0
+	clampRes := x.propBool("use_clamp", x.n.v.Int("custom2")&2 != 0)
 	fac, a, b := x.get("Fac"), x.get("Color1"), x.get("Color2")
 	r := x.out("Color")
 	x.run(func(e *ectx) {
@@ -143,7 +144,10 @@ func rgbToBW(x *nc) {
 const tableSize = 256
 
 // ReadRamp reads a ColorBand, the colour ramp of a Color Ramp node's storage.
-func ReadRamp(v blend.Value) blendfunc.ColorRamp {
+func ReadRamp(v blend.Value) blendfunc.ColorRamp { return readRamp(v, nil) }
+
+// readRamp is ReadRamp that passes each stop's position and colour through prop, when set, by their RNA paths below the node, before it sorts the stops, as RNA numbers them in the order the file keeps them.
+func readRamp(v blend.Value, prop func(rel string, vals ...float32) []float32) blendfunc.ColorRamp {
 	r := blendfunc.ColorRamp{
 		Interpolation:    blendfunc.RampInterpolation(v.Int("ipotype")),
 		ColorMode:        blendfunc.RampColorMode(v.Int("color_mode")),
@@ -154,7 +158,13 @@ func ReadRamp(v blend.Value) blendfunc.ColorRamp {
 		if !d.Valid() {
 			break
 		}
-		r.Stops = append(r.Stops, blendfunc.RampStop{Pos: float32(d.Float("pos")), Color: blendfunc.Color{R: float32(d.Float("r")), G: float32(d.Float("g")), B: float32(d.Float("b")), A: float32(d.Float("a"))}})
+		s := blendfunc.RampStop{Pos: float32(d.Float("pos")), Color: blendfunc.Color{R: float32(d.Float("r")), G: float32(d.Float("g")), B: float32(d.Float("b")), A: float32(d.Float("a"))}}
+		if prop != nil {
+			s.Pos = prop(fmt.Sprintf("color_ramp.elements[%d].position", i), s.Pos)[0]
+			c := prop(fmt.Sprintf("color_ramp.elements[%d].color", i), s.Color.R, s.Color.G, s.Color.B, s.Color.A)
+			s.Color = blendfunc.Color{R: c[0], G: c[1], B: c[2], A: c[3]}
+		}
+		r.Stops = append(r.Stops, s)
 	}
 	r.SortStops()
 	return r
@@ -195,7 +205,7 @@ func lookupFloat(table []float32, f float32, interpolate, extrapolate bool) floa
 }
 
 func colorRamp(x *nc) {
-	ramp := ReadRamp(x.n.v.Get("storage"))
+	ramp := readRamp(x.n.v.Get("storage"), x.prop)
 	cols, alphas := make([]vec, tableSize+1), make([]float32, tableSize+1)
 	for i := range cols {
 		c := ramp.Evaluate(float32(i) / tableSize)
@@ -213,12 +223,12 @@ func colorRamp(x *nc) {
 
 // ReadCurveMapping reads a CurveMapping's first n curves, the mapping of a curves node's storage: 1 for a Float Curve, 3 for Vector Curves and 4 for RGB Curves.
 func ReadCurveMapping(v blend.Value, n int) *blendfunc.CurveMapping {
-	m, _, _ := curveMapping(v, n)
+	m, _, _ := curveMapping(v, n, nil)
 	return m
 }
 
-// curveMapping reads a CurveMapping, the range its first n curves span and whether it extrapolates (CUMA_EXTEND_EXTRAPOLATE).
-func curveMapping(v blend.Value, n int) (m *blendfunc.CurveMapping, minX, maxX float32) {
+// curveMapping reads a CurveMapping, the range its first n curves span and whether it extrapolates (CUMA_EXTEND_EXTRAPOLATE), passing each point's location through prop, when set, by its RNA path below the node.
+func curveMapping(v blend.Value, n int, prop func(rel string, vals ...float32) []float32) (m *blendfunc.CurveMapping, minX, maxX float32) {
 	m = &blendfunc.CurveMapping{Extrapolate: v.Int("flag")&blendfunc.CurveMappingExtrapolate != 0, Clip: v.Int("flag")&blendfunc.CurveMappingClip != 0}
 	clip := v.Sub("clipr")
 	m.ClipMin = [2]float32{float32(clip.Float("xmin")), float32(clip.Float("ymin"))}
@@ -231,9 +241,14 @@ func curveMapping(v blend.Value, n int) (m *blendfunc.CurveMapping, minX, maxX f
 		if cm.Valid() {
 			pts := cm.Elems("curve")
 			pts = pts[:min(len(pts), max(0, int(cm.Int("totpoint"))))]
-			for _, pv := range pts {
+			for p, pv := range pts {
 				// The flag's bits 2 and 4 are the point's handle type, bit 1 its selection.
-				c.Points = append(c.Points, blendfunc.CurvePoint{X: float32(pv.Float("x")), Y: float32(pv.Float("y")), Handle: blendfunc.CurveHandle(pv.Int("flag") & 6)})
+				pt := blendfunc.CurvePoint{X: float32(pv.Float("x")), Y: float32(pv.Float("y")), Handle: blendfunc.CurveHandle(pv.Int("flag") & 6)}
+				if prop != nil {
+					l := prop(fmt.Sprintf("mapping.curves[%d].points[%d].location", i, p), pt.X, pt.Y)
+					pt.X, pt.Y = l[0], l[1]
+				}
+				c.Points = append(c.Points, pt)
 			}
 		}
 		if len(c.Points) == 0 {
@@ -270,7 +285,7 @@ func curvesNode(x *nc, rgb bool, inName, outName string) {
 	if rgb {
 		n = 4
 	}
-	m, minX, maxX := curveMapping(x.n.v.Get("storage"), n)
+	m, minX, maxX := curveMapping(x.n.v.Get("storage"), n, x.prop)
 	table := curveTable(m, minX, maxX, rgb)
 	fac, in := x.get("Fac"), x.get(inName)
 	r := x.out(outName)
@@ -288,7 +303,7 @@ func rgbCurves(x *nc)    { curvesNode(x, true, "Color", "Color") }
 func vectorCurves(x *nc) { curvesNode(x, false, "Vector", "Vector") }
 
 func floatCurve(x *nc) {
-	m, minX, maxX := curveMapping(x.n.v.Get("storage"), 1)
+	m, minX, maxX := curveMapping(x.n.v.Get("storage"), 1, x.prop)
 	table := make([]float32, tableSize+1)
 	for i := range table {
 		table[i] = m.Evaluate(0, minX+float32(i)/tableSize*(maxX-minX))
