@@ -1,6 +1,6 @@
-// Package gnvolume evaluates the volume nodes of Blender's geometry nodes on the sparse grids of package gn: Volume Cube, Get and Store Named Grid, Grid Info, Grid to Points, Sample Grid, Sample Grid Index, Set Grid Background and Set Grid Transform; Field to Grid and the Voxel Index input, Grid Gradient, Divergence, Curl and Laplacian, Voxelize Grid and Clip Grid; Prune Grid, Dilate and Erode Grid, Grid Mean and Grid Median. Import VDB is reported, since kiln reads no OpenVDB files.
+// Package gnvolume evaluates the volume nodes of Blender's geometry nodes on the sparse grids of package gn: Volume Cube, Get and Store Named Grid, Grid Info, Grid to Points, Sample Grid, Sample Grid Index, Set Grid Background and Set Grid Transform; Field to Grid and the Voxel Index input, Grid Gradient, Divergence, Curl and Laplacian, Voxelize Grid and Clip Grid; Prune Grid, Dilate and Erode Grid, Grid Mean and Grid Median; Grid to Mesh, Volume to Mesh, Mesh to Volume and Mesh to Density Grid. Import VDB is reported, since kiln reads no OpenVDB files.
 //
-// Written from the Blender manual (Geometry Nodes > Volume) and the values Blender 5.2 evaluates for testdata/gen/make_volume_fixtures.py, make_volume_ops_fixtures.py and make_volume_filter_fixtures.py, without reference to Blender's or OpenVDB's source code.
+// Written from the Blender manual (Geometry Nodes > Volume) and the values Blender 5.2 evaluates for testdata/gen/make_volume_fixtures.py, make_volume_ops_fixtures.py, make_volume_filter_fixtures.py and make_volume_mesh_fixtures.py, without reference to Blender's or OpenVDB's source code.
 package gnvolume
 
 import (
@@ -35,6 +35,10 @@ func Nodes() gn.Registry {
 		"GeometryNodeGridDilateAndErode": {Exec: gridDilateErode},
 		"GeometryNodeGridMean":           {Exec: gridMean},
 		"GeometryNodeGridMedian":         {Exec: gridMedian},
+		"GeometryNodeGridToMesh":         {Exec: gridToMesh},
+		"GeometryNodeVolumeToMesh":       {Exec: volumeToMesh},
+		"GeometryNodeMeshToVolume":       {Exec: meshToVolume},
+		"GeometryNodeMeshToDensityGrid":  {Exec: meshToDensityGrid},
 		"GeometryNodeImportVDB":          {Exec: importVDB},
 	}
 }
