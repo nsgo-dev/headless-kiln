@@ -1470,41 +1470,112 @@ func roundNormal(n [3]float32) [3]float32 {
 	return n
 }
 
-// skin binds the mesh to the bones of the armature its armature modifier names, weighing each vertex as the modifier does: by the vertex groups of the deforming bones (each times how much the bone's envelope holds the vertex, where the bone multiplies them) when they are on and the vertex is in one, else by the bones' envelopes when those are on. The inverse bind matrix takes world space to each bone's rest frame. The modifier's settings a glTF skin cannot hold (preserving volume, its own vertex group, multi-modifier) are reported.
+// skin binds the mesh to the bones of the armatures its viewport Armature modifiers name, in one skin whose joints are each armature's in the modifiers' order, weighing each vertex as each modifier does (armatureWeights). The inverse bind matrix takes world space to each joint's rest frame. Blender moves the mesh by each modifier in turn, which one skin holds while each vertex is weighed by one modifier at most; a vertex two of them weigh follows the first, and is reported, as is a second modifier naming the same armature, which Blender applies twice over and kiln once.
 func (bi *blendImport) skin(o *blend.Object, m *blend.Mesh) *ixSkin {
 	sk := o.Skeleton
-	if sk == nil || sk.Armature == nil || bi.joints[sk] == nil {
+	if sk == nil {
 		return nil
 	}
-	if o.ParentBone != "" && o.Parent == sk {
+	if o.ParentBone != "" && o.Parent == sk && sk.Armature != nil && bi.joints[sk] != nil {
 		// Blender's glTF exporter writes an object parented to a bone under the bone's joint unskinned, Armature modifier or not, observed through its output.
 		bi.bd.drop("skin", o.Name, fmt.Sprintf("the object is parented to the bone %q, which Blender's glTF exporter writes unskinned under the bone's joint; its Armature modifier is left out", o.ParentBone))
 		return nil
 	}
-	groups, envelopes := true, false
+	type part struct {
+		sk      *blend.Object
+		md      blend.Modifier
+		weights [][]ixInfluence
+	}
+	var parts []part
 	modifier := false
+	seen := map[*blend.Object]string{}
 	for _, md := range o.Modifiers {
-		if md.Kind != "armature" || !md.Viewport || md.Objects["object"] != sk {
+		a := md.Objects["object"]
+		if md.Kind != "armature" || !md.Viewport || a == nil || a.Armature == nil || bi.joints[a] == nil {
 			continue
 		}
 		modifier = true
-		flag := md.Value.Int("deformflag")
-		groups, envelopes = flag&armatureGroups != 0, flag&armatureEnvelopes != 0
-		if flag&armaturePreserveVolume != 0 {
-			bi.bd.drop("skin", o.Name, fmt.Sprintf("the armature modifier %q preserves volume, which a glTF skin cannot; the mesh is skinned linearly", md.Name))
+		if first, ok := seen[a]; ok {
+			bi.bd.drop("skin", o.Name, fmt.Sprintf("the armature modifiers %q and %q both deform the mesh by the armature %q, which Blender applies twice over and one glTF skin once", first, md.Name, a.Name))
+			continue
 		}
-		if md.Value.Int("multi") != 0 {
-			bi.bd.drop("skin", o.Name, fmt.Sprintf("the armature modifier %q is a multi-modifier, which a glTF skin cannot be; the mesh is skinned from its undeformed positions", md.Name))
+		seen[a] = md.Name
+		if ws := bi.armatureWeights(o, m, a, md); ws != nil {
+			parts = append(parts, part{sk: a, md: md, weights: ws})
 		}
-		if g := md.Value.String("defgrp_name"); g != "" && slices.Contains(o.VertexGroups, g) {
-			bi.bd.drop("skin", o.Name, fmt.Sprintf("the armature modifier %q is limited by the vertex group %q, which a glTF skin cannot be; the whole mesh is skinned", md.Name, g))
-		}
-		break
 	}
 	if !modifier {
-		// Blender's glTF exporter skins only what an Armature modifier deforms, observed through its output: an object parented to the armature's deform without one is written unskinned under the armature, though Blender's viewport deforms it.
-		bi.bd.drop("skin", o.Name, "the object is parented to the armature's deform without an Armature modifier, which Blender's glTF exporter writes unskinned; the mesh follows the armature object in its rest shape")
+		if sk.Armature != nil && bi.joints[sk] != nil {
+			// Blender's glTF exporter skins only what an Armature modifier deforms, observed through its output: an object parented to the armature's deform without one is written unskinned under the armature, though Blender's viewport deforms it.
+			bi.bd.drop("skin", o.Name, "the object is parented to the armature's deform without an Armature modifier, which Blender's glTF exporter writes unskinned; the mesh follows the armature object in its rest shape")
+		}
 		return nil
+	}
+	if len(parts) == 0 {
+		return nil
+	}
+	// As Blender's glTF exporter does, every mesh the armature deforms is written in world space, so they share one skin whose inverse bind matrices are the joints' inverse rest world matrices.
+	world := o.World
+	out := &ixSkin{name: parts[0].sk.Name, bind: &world, key: parts[0].sk}
+	if len(parts) > 1 {
+		names := make([]string, len(parts))
+		for i, p := range parts {
+			names[i] = p.sk.Name
+		}
+		out.name = strings.Join(names, "+")
+		out.key = multiSkin(strings.Join(names, "\x00"))
+	}
+	out.weights = make([][]ixInfluence, len(m.Positions))
+	from := make([]int, len(m.Positions))
+	shared := 0
+	for i, p := range parts {
+		first := len(out.joints)
+		out.joints = append(out.joints, bi.joints[p.sk]...)
+		for _, b := range p.sk.Armature.Bones {
+			inv, ok := p.sk.World.Mul(b.Rest).Mul(boneAxes).Inverse()
+			if !ok {
+				inv = polymesh.Identity()
+			}
+			out.ibm = append(out.ibm, inv)
+		}
+		out.ibm = append(out.ibm, bi.bboneIBMs(p.sk)...)
+		for v, ws := range p.weights {
+			if len(ws) == 0 {
+				continue
+			}
+			if len(out.weights[v]) > 0 {
+				if from[v] != i {
+					shared++
+				}
+				continue
+			}
+			from[v] = i
+			for _, x := range ws {
+				out.weights[v] = append(out.weights[v], ixInfluence{joint: first + x.joint, weight: x.weight})
+			}
+		}
+	}
+	if shared > 0 {
+		bi.bd.drop("skin", o.Name, fmt.Sprintf("%d vertices are weighed by more than one of the armature modifiers, which Blender moves by each in turn and one glTF skin cannot; each follows the first modifier that weighs it", shared))
+	}
+	return out
+}
+
+// multiSkin is the skin key of the meshes several armatures deform, the armatures' names in their modifiers' order.
+type multiSkin string
+
+// armatureWeights weighs each vertex of mesh m by the bones of armature object sk as Armature modifier md does: by the vertex groups of the deforming bones (each times how much the bone's envelope holds the vertex, where the bone multiplies them) when they are on and the vertex is in one, else by the bones' envelopes when those are on, a B-Bone's weight shared between its segment ends (bboneWeights). The influences index sk's joints. It returns nil when the modifier weighs no vertex, and reports the modifier's settings a glTF skin cannot hold (preserving volume, its own vertex group, multi-modifier).
+func (bi *blendImport) armatureWeights(o *blend.Object, m *blend.Mesh, sk *blend.Object, md blend.Modifier) [][]ixInfluence {
+	flag := md.Value.Int("deformflag")
+	groups, envelopes := flag&armatureGroups != 0, flag&armatureEnvelopes != 0
+	if flag&armaturePreserveVolume != 0 {
+		bi.bd.drop("skin", o.Name, fmt.Sprintf("the armature modifier %q preserves volume, which a glTF skin cannot; the mesh is skinned linearly", md.Name))
+	}
+	if md.Value.Int("multi") != 0 {
+		bi.bd.drop("skin", o.Name, fmt.Sprintf("the armature modifier %q is a multi-modifier, which a glTF skin cannot be; the mesh is skinned from its undeformed positions", md.Name))
+	}
+	if g := md.Value.String("defgrp_name"); g != "" && slices.Contains(o.VertexGroups, g) {
+		bi.bd.drop("skin", o.Name, fmt.Sprintf("the armature modifier %q is limited by the vertex group %q, which a glTF skin cannot be; the whole mesh is skinned", md.Name, g))
 	}
 	if !groups && !envelopes {
 		return nil
@@ -1513,18 +1584,6 @@ func (bi *blendImport) skin(o *blend.Object, m *blend.Mesh) *ixSkin {
 		bi.bd.drop("skin", o.Name, "the armature modifier has no vertex groups to weigh the mesh by; the mesh follows its object")
 		return nil
 	}
-	// As Blender's glTF exporter does, every mesh the armature deforms is written in world space, so they share one skin whose inverse bind matrices are the joints' inverse rest world matrices.
-	world := o.World
-	out := &ixSkin{name: sk.Name, joints: bi.joints[sk], bind: &world, key: sk}
-	for _, b := range sk.Armature.Bones {
-		bw := sk.World.Mul(b.Rest).Mul(boneAxes)
-		inv, ok := bw.Inverse()
-		if !ok {
-			inv = polymesh.Identity()
-		}
-		out.ibm = append(out.ibm, inv)
-	}
-	out.ibm = append(out.ibm, bi.bboneIBMs(sk)...)
 	group := make([]int, len(o.VertexGroups))
 	for g, name := range o.VertexGroups {
 		group[g] = -1
@@ -1537,7 +1596,7 @@ func (bi *blendImport) skin(o *blend.Object, m *blend.Mesh) *ixSkin {
 	}
 	skInv, _ := sk.World.Inverse()
 	toArmature := skInv.Mul(o.World)
-	out.weights = make([][]ixInfluence, len(m.Positions))
+	out := make([][]ixInfluence, len(m.Positions))
 	for v := range m.Positions {
 		var p [3]float64
 		if envelopes {
@@ -1554,7 +1613,7 @@ func (bi *blendImport) skin(o *blend.Object, m *blend.Mesh) *ixSkin {
 					w *= envelopeFalloff(b, p)
 				}
 				if w > 0 {
-					out.weights[v] = append(out.weights[v], ixInfluence{joint: j, weight: w})
+					out[v] = append(out[v], ixInfluence{joint: j, weight: w})
 				}
 			}
 			if slices.ContainsFunc(m.Weights[v], func(x blend.Weight) bool {
@@ -1569,15 +1628,15 @@ func (bi *blendImport) skin(o *blend.Object, m *blend.Mesh) *ixSkin {
 					continue
 				}
 				if w := b.Envelope.Weight * envelopeFalloff(b, p); w > 0 {
-					out.weights[v] = append(out.weights[v], ixInfluence{joint: j, weight: w})
+					out[v] = append(out[v], ixInfluence{joint: j, weight: w})
 				}
 			}
 		}
 	}
 	if len(bi.bbones[sk]) > 0 {
-		for v, ws := range out.weights {
+		for v, ws := range out {
 			p := toArmature.Point([3]float64{float64(m.Positions[v][0]), float64(m.Positions[v][1]), float64(m.Positions[v][2])})
-			out.weights[v] = bi.bboneWeights(sk, p, ws)
+			out[v] = bi.bboneWeights(sk, p, ws)
 		}
 	}
 	return out
