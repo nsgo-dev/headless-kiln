@@ -278,3 +278,25 @@ func TestBlendPointCloudCommands(t *testing.T) {
 		}
 	}
 }
+
+// TestBlendCurvesImport imports the Curves fixture of package blendhair, whose curves NSGo Game draws as glTF lines: the scene frames and previews them.
+func TestBlendCurvesImport(t *testing.T) {
+	dir := t.TempDir()
+	data, err := os.ReadFile(filepath.Join("..", "formats", "blendhair", "testdata", "curves_b52.blend"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := filepath.Join(dir, "hair.blend")
+	if err := os.WriteFile(in, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, st, stderr := clitest1.RunCapture(t, "import", in, "-preview", filepath.Join(dir, "hair.png"), "-size", "16x9", "-json")
+	if code != clicore.ExitOK {
+		t.Fatalf("import: exit %d\n%s\n%s", code, st, stderr)
+	}
+	var imp clibakemaps.ImportResult
+	clitest1.DecodeOne(t, st, &imp)
+	if imp.Blend == nil || imp.Blend.Curves != 10 || len(imp.Diagnostics) > 0 || imp.Bounds == nil || imp.Bounds.Max[1]-imp.Bounds.Min[1] <= 0 {
+		t.Errorf("import: blend report %+v, diagnostics %+v, bounds %+v", imp.Blend, imp.Diagnostics, imp.Bounds)
+	}
+}
