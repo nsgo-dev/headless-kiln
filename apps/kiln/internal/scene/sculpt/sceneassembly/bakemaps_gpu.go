@@ -74,7 +74,8 @@ fn fs_main(@builtin(position) p: vec4<f32>) -> @location(0) vec4<f32> {
  let tie = head.w;
  let o = r0.xyz;
  let dir = r1.xyz;
- let inv = select(vec3<f32>(1e30), vec3<f32>(1.0)/dir, abs(dir) > vec3<f32>(1e-30));
+ // Three scalar selects, not one over vectors: NSGo lowers an f32 vector select with a bool-vector condition to mix, which turns every lane to 0 or NaN on AMD GPUs (https://github.com/nsgo-dev/nsgo/issues/5629).
+ let inv = vec3<f32>(select(1e30, 1.0/dir.x, abs(dir.x) > 1e-30), select(1e30, 1.0/dir.y, abs(dir.y) > 1e-30), select(1e30, 1.0/dir.z, abs(dir.z) > 1e-30));
  let tMin = r0.w - slack;
  var best = r1.w + slack;
  var near = 3.0e38;
@@ -88,38 +89,39 @@ fn fs_main(@builtin(position) p: vec4<f32>) -> @location(0) vec4<f32> {
   let b = (hi.xyz-o)*inv;
   let mn = min(a, b);
   let mx = max(a, b);
+  // A miss skips the subtree in an if-else, not with a continue: the AMD Metal compiler ends the outer loop the first time the inner one ends when both loops continue and the inner continue sits inside an if (https://github.com/nsgo-dev/nsgo/issues/NSGO_ISSUE).
   if (max(max(mn.x, mn.y), max(mn.z, tMin)) > min(min(mx.x, mx.y), min(mx.z, best + tie))) {
    i = u32(lo.w);
-   continue;
-  }
-  i = i + 2u;
-  let stop = i + u32(hi.w)*3u;
-  loop {
-   if (i >= stop) { break; }
-   let v0 = tree[i];
-   let e1 = tree[i+1u].xyz;
-   let e2 = tree[i+2u].xyz;
-   i = i + 3u;
-   if (front) {
-    let n = cross(e1, e2);
-    if (dot(n, r2.xyz) < -0.0505*length(n)) { continue; }
-   }
-   let pv = cross(dir, e2);
-   let det = dot(e1, pv);
-   let tv = o - v0.xyz;
-   let u = dot(tv, pv)/det;
-   let q = cross(tv, e1);
-   let v = dot(dir, q)/det;
-   let d = dot(e2, q)/det;
-   if (u >= -bary && v >= -bary && u+v <= 1.0+bary && d >= tMin && d <= best + tie) {
-    if (d > best) {
-     near = min(near, d);
-     continue;
+  } else {
+   i = i + 2u;
+   let stop = i + u32(hi.w)*3u;
+   loop {
+    if (i >= stop) { break; }
+    let v0 = tree[i];
+    let e1 = tree[i+1u].xyz;
+    let e2 = tree[i+2u].xyz;
+    i = i + 3u;
+    if (front) {
+     let n = cross(e1, e2);
+     if (dot(n, r2.xyz) < -0.0505*length(n)) { continue; }
     }
-    if (id != 0u) { near = min(near, best); }
-    best = d;
-    id = u32(v0.w) + 1u;
-    if (anyHit) { i = end; break; }
+    let pv = cross(dir, e2);
+    let det = dot(e1, pv);
+    let tv = o - v0.xyz;
+    let u = dot(tv, pv)/det;
+    let q = cross(tv, e1);
+    let v = dot(dir, q)/det;
+    let d = dot(e2, q)/det;
+    if (u >= -bary && v >= -bary && u+v <= 1.0+bary && d >= tMin && d <= best + tie) {
+     if (d > best) {
+      near = min(near, d);
+      continue;
+     }
+     if (id != 0u) { near = min(near, best); }
+     best = d;
+     id = u32(v0.w) + 1u;
+     if (anyHit) { i = end; break; }
+    }
    }
   }
  }
