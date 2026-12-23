@@ -12,9 +12,10 @@ import (
 
 // weighted are the modifiers that weigh each point by the vertex group their influence names; the others note that they leave it out.
 var weighted = map[string]bool{
-	"greasepencillattice":  true,
-	"greasepencilhook":     true,
-	"greasepencilarmature": true,
+	"greasepencillattice":    true,
+	"greasepencilhook":       true,
+	"greasepencilarmature":   true,
+	"greasepencilshrinkwrap": true,
 }
 
 // invertVertexGroup is the influence flag that inverts the vertex group's weights.
@@ -163,6 +164,26 @@ func armature(e *Eval, md blend.Modifier) error {
 				s.Positions[p][k] = float32(float64(x[k]) + (sum[k]/total-float64(x[k]))*f)
 			}
 		}
+	}
+	return nil
+}
+
+// shrinkwrap is the Shrinkwrap modifier, as blendmod.Wrap moves a mesh's vertices, the points of each stroke moved as the vertices of a mesh with no faces, so a projection along the normals leaves them put. Blender then smooths the wrapped strokes by the smooth factor, 0.05 by default, in a way kiln does not match, which is noted and left out.
+func shrinkwrap(e *Eval, md blend.Modifier) error {
+	v := md.Value
+	set := blendmod.ShrinkwrapSettings{
+		Target: md.Objects["target"], Aux: md.Objects["aux_target"],
+		Kind: v.Int("shrink_type"), Opts: v.Int("shrink_opts"), Mode: v.Int("shrink_mode"), Axis: v.Int("proj_axis"), Subsurf: v.Int("subsurf_levels"),
+		Offset: v.Float("keep_dist"), Limit: v.Float("proj_limit"),
+	}
+	err := deformed(e, md, func(o *blend.Object, m *blend.Mesh, _ blend.Modifier) (*blend.Mesh, error) {
+		return blendmod.Wrap(o, m, set)
+	})
+	if err != nil {
+		return err
+	}
+	if v.Float("smooth_factor") > 0 && v.Int("smooth_step") > 0 {
+		e.Note("the Shrinkwrap modifier %s leaves out its smoothing after wrapping", md.Name)
 	}
 	return nil
 }

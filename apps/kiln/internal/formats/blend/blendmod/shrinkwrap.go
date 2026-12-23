@@ -30,22 +30,41 @@ const (
 // Shrinkwrap is the Shrinkwrap modifier, as Blender's evaluated meshes show it, in the target's space against the triangles Blender draws the target's faces with. Nearest Vertex takes the closest target vertex, Nearest Surface Point the closest point of the target's surface; Project casts a line from the vertex along the chosen axes of the object, combined into one direction, or along its normal with none, and takes the closest hit forwards or backwards as the directions allow, skipping faces culled as seen along each way (the backward way culling the other side with Invert Cull) and hits farther than the limit, and the auxiliary target's triangles count as the target's. A vertex with no hit stays put. On Surface puts it at the hit point moved the offset towards where it was; Outside Surface the offset to the outside of the hit face; Inside and Outside leave a vertex already the offset inside or outside of it, and put the others the offset inside or outside; Above Surface moves it from the hit point the offset along the target's vertex normals there. The vertex group weight blends each vertex between where it was and where it goes.
 func Shrinkwrap(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error) {
 	v := md.Value
-	target := md.Objects["target"]
+	return Wrap(o, m, ShrinkwrapSettings{
+		Target: md.Objects["target"], Aux: md.Objects["auxTarget"],
+		Kind: v.Int("shrinkType"), Opts: v.Int("shrinkOpts"), Mode: v.Int("shrinkMode"), Axis: v.Int("projAxis"), Subsurf: v.Int("subsurfLevels"),
+		Offset: v.Float("keepDist"), Limit: v.Float("projLimit"), Group: v.String("vgroup_name"),
+	})
+}
+
+// ShrinkwrapSettings are a Shrinkwrap modifier's settings, which a mesh's and a Grease Pencil object's modifiers store under different names.
+type ShrinkwrapSettings struct {
+	Target, Aux            *blend.Object
+	Kind, Opts, Mode, Axis int64
+	Subsurf                int64
+	Offset, Limit          float64
+	// Group is the vertex group weighting each vertex, none for every vertex fully.
+	Group string
+}
+
+// Wrap moves m's vertices as a Shrinkwrap modifier with settings s on object o does.
+func Wrap(o *blend.Object, m *blend.Mesh, s ShrinkwrapSettings) (*blend.Mesh, error) {
+	target := s.Target
 	if target == nil || target.Mesh == nil {
 		return m, nil
 	}
-	kind, opts, mode := v.Int("shrinkType"), v.Int("shrinkOpts"), v.Int("shrinkMode")
+	kind, opts, mode := s.Kind, s.Opts, s.Mode
 	switch {
 	case kind != shrinkNearestSurface && kind != shrinkProject && kind != shrinkNearestVertex:
 		return nil, errors.New("the target normal projection is not evaluated")
-	case kind == shrinkProject && v.Int("subsurfLevels") > 0:
+	case kind == shrinkProject && s.Subsurf > 0:
 		return nil, errors.New("subdivision levels on a projection are not evaluated")
 	case hasModifiers(target):
 		return nil, errors.New("a target with modifiers of its own is not evaluated")
 	}
 	to, from := localTo(o, target)
 	surf := newTriSurface(target.Mesh, blend.Identity())
-	if aux := md.Objects["auxTarget"]; kind == shrinkProject && aux != nil && aux.Mesh != nil {
+	if aux := s.Aux; kind == shrinkProject && aux != nil && aux.Mesh != nil {
 		if hasModifiers(aux) {
 			return nil, errors.New("an auxiliary target with modifiers of its own is not evaluated")
 		}
@@ -53,11 +72,11 @@ func Shrinkwrap(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh,
 		surf.add(aux.Mesh, auxTo)
 	}
 	surf.build()
-	offset := v.Float("keepDist")
-	weights := groupWeights(o, m, v.String("vgroup_name"), opts&shrinkInvertGroup != 0)
+	offset := s.Offset
+	weights := groupWeights(o, m, s.Group, opts&shrinkInvertGroup != 0)
 	var axis [3]float64
 	if kind == shrinkProject {
-		ax := v.Int("projAxis")
+		ax := s.Axis
 		for k := range 3 {
 			if ax&(1<<k) != 0 {
 				var e [3]float64
@@ -68,7 +87,7 @@ func Shrinkwrap(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh,
 		axis = unit(axis)
 	}
 	limit := math.Inf(1)
-	if l := v.Float("projLimit"); l > 0 {
+	if l := s.Limit; l > 0 {
 		limit = l
 	}
 	return movedBy(m, func(ps [][3]float32) func(int, [3]float64) [3]float64 {

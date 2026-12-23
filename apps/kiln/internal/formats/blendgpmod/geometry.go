@@ -308,6 +308,27 @@ func smooth(e *Eval, md blend.Modifier) error {
 	if step < 1 {
 		return nil
 	}
+	eachStroke(e, md, func(s *blend.Stroke, ps []point) []point {
+		b := blur(ps, s.Cyclic, f, step, flag&smoothEnds != 0)
+		out := slices.Clone(ps)
+		for i := range ps {
+			if flag&smoothPosition != 0 {
+				out[i].pos = b[i].pos
+			}
+			if flag&smoothStrength != 0 {
+				out[i].opacity = b[i].opacity
+			}
+			if flag&smoothThickness != 0 {
+				out[i].radius = b[i].radius
+			}
+		}
+		return out
+	})
+	return nil
+}
+
+// blur returns the points of a stroke each moved by factor f towards a blur of its neighbours up to step points away, as the Smooth modifier weighs them, an open stroke's end points kept unless ends says otherwise.
+func blur(ps []point, cyclic bool, f float64, step int, ends bool) []point {
 	m := (step+4)*(step+4)/4 + 8
 	w := make([]float64, step+1)
 	w[0] = 1
@@ -316,38 +337,26 @@ func smooth(e *Eval, md blend.Modifier) error {
 		w[k] = w[k-1] * float64(m-k+1) / float64(m+k)
 		total += 2 * w[k]
 	}
-	eachStroke(e, md, func(s *blend.Stroke, ps []point) []point {
-		n := len(ps)
-		out := make([]point, n)
-		for i := range n {
-			out[i] = ps[i]
-			if !s.Cyclic && (i == 0 || i == n-1) && flag&smoothEnds == 0 {
-				continue
-			}
-			var b point
-			for k := -step; k <= step; k++ {
-				j := i + k
-				if s.Cyclic {
-					j = ((j % n) + n) % n
-				} else {
-					j = max(0, min(j, n-1))
-				}
-				b = sum([]point{b, ps[j]}, []float64{1, w[abs(k)] / total})
-			}
-			p := lerp(ps[i], b, f)
-			if flag&smoothPosition != 0 {
-				out[i].pos = p.pos
-			}
-			if flag&smoothStrength != 0 {
-				out[i].opacity = p.opacity
-			}
-			if flag&smoothThickness != 0 {
-				out[i].radius = p.radius
-			}
+	n := len(ps)
+	out := make([]point, n)
+	for i := range n {
+		out[i] = ps[i]
+		if !cyclic && (i == 0 || i == n-1) && !ends {
+			continue
 		}
-		return out
-	})
-	return nil
+		var b point
+		for k := -step; k <= step; k++ {
+			j := i + k
+			if cyclic {
+				j = ((j % n) + n) % n
+			} else {
+				j = max(0, min(j, n-1))
+			}
+			b = sum([]point{b, ps[j]}, []float64{1, w[abs(k)] / total})
+		}
+		out[i] = lerp(ps[i], b, f)
+	}
+	return out
 }
 
 func abs(k int) int {
