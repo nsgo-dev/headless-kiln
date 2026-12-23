@@ -351,12 +351,12 @@ func (bd *builder) glMatrix(m polymesh.Mat4) math3d.Mat4 {
 func (bd *builder) transform(m polymesh.Mat4, name string) math3d.Transform {
 	g := bd.glMatrix(m)
 	pos, rot, scale, ok := g.Decompose()
-	if !ok && scale.Len() < 1e-9 {
+	if !ok && !projective(g) && scale.Len() < 1e-9 {
 		// A node scaled to nothing, as an object hidden by a zero scale is, keeps its zero scale; its rotation shows nowhere.
 		return math3d.Transform{Pos: pos, Rot: math3d.QuatIdentity(), Scale: math3d.Vec3{}}
 	}
 	if !ok {
-		bd.drop("transform", name, "the transform is singular or projective; read as its translation")
+		bd.drop("transform", name, "the transform "+whyNotTRS(g)+"; read as its translation")
 		return math3d.Transform{Pos: math3d.Vec3{X: g[12], Y: g[13], Z: g[14]}, Rot: math3d.QuatIdentity(), Scale: math3d.Vec3{X: 1, Y: 1, Z: 1}}
 	}
 	t := math3d.Transform{Pos: pos, Rot: rot, Scale: scale}
@@ -364,6 +364,24 @@ func (bd *builder) transform(m polymesh.Mat4, name string) math3d.Transform {
 		bd.drop("shear", name, "the transform shears; the nearest translation, rotation and scale are kept")
 	}
 	return t
+}
+
+// whyNotTRS says why math3d.Mat4.Decompose could not factor g into translation, rotation and scale: it has projective terms, collapses an axis to nothing, or shears.
+func whyNotTRS(g math3d.Mat4) string {
+	if projective(g) {
+		return "is projective"
+	}
+	for c := range 3 {
+		if (math3d.Vec3{X: g[4*c], Y: g[4*c+1], Z: g[4*c+2]}).Len() < 1e-18 {
+			return "collapses an axis to nothing"
+		}
+	}
+	return "shears, which translation, rotation and scale cannot hold"
+}
+
+// projective reports whether g has projective terms, which math3d.Mat4.Decompose refuses before it measures any scale.
+func projective(g math3d.Mat4) bool {
+	return math.Abs(float64(g[3])) > 1e-5 || math.Abs(float64(g[7])) > 1e-5 || math.Abs(float64(g[11])) > 1e-5 || math.Abs(float64(g[15]-1)) > 1e-5
 }
 
 func maxAbs(m math3d.Mat4) float32 {
