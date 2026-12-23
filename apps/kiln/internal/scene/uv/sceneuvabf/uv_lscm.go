@@ -61,6 +61,32 @@ func UnwrapProjectChartsSeams(m render3d.Mesh, world math3d.Mat4, angleLimitDeg 
 	return cornerUV, triChart, fallbacks
 }
 
+// UnwrapDisk lays out one chart given as vertex positions and triangles indexing them, which should form a topological disk: from its ABF++ angles when abf is set, falling back to plain LSCM, reported by fellBack, when ABF does not converge or flips more triangles, and by LSCM otherwise. The UVs are per vertex, in metres; a vertex no triangle uses keeps (0, 0).
+func UnwrapDisk(pos [][3]float64, tris [][3]int, abf bool) (uvs [][2]float64, fellBack bool) {
+	ch := sceneuvlscm.LscmChart{VertPos: pos, LocalTri: tris, Tris: make([]int, len(tris)), SplitEdges: make(map[[2]int]int, 3*len(tris))}
+	normals := make([][3]float64, len(tris))
+	areas := make([]float64, len(tris))
+	for t, tri := range tris {
+		ch.Tris[t] = t
+		for k := range 3 {
+			a, b := tri[k], tri[(k+1)%3]
+			ch.SplitEdges[[2]int{min(a, b), max(a, b)}]++
+		}
+		n := scenecore3.Cross3(scenecore3.Sub3(pos[tri[1]], pos[tri[0]]), scenecore3.Sub3(pos[tri[2]], pos[tri[0]]))
+		if l := scenesculpt.Norm3(n); l > 1e-18 {
+			areas[t] = 0.5 * l
+			normals[t] = sceneuvproject.UvScale3(n, 1/l)
+		}
+	}
+	if abf {
+		if uvs = solveABFLayout(ch, normals, areas); uvs != nil {
+			return uvs, false
+		}
+		fellBack = true
+	}
+	return solveLSCMChart(ch, normals, areas, nil), fellBack
+}
+
 // solveLSCMChart computes conformal UV coordinates (scaled to world metres) for
 // one disk chart by assembling the sparse SPD normal equations A^T A x = A^T b
 // from Levy et al. (2002) and solving with Jacobi-preconditioned Conjugate Gradient.
