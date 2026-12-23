@@ -50,6 +50,8 @@ type BlendOptions struct {
 	PointCloud string
 	// FileName is the .blend's own file name, such as scene.blend, which names the directory Blender keeps a simulation's disk cache in (blendcache_scene); without it such caches are not found.
 	FileName string
+	// Extras writes the custom properties of the file's objects, mesh data, materials, cameras, lights, bones, actions and scenes to the extras of the nodes, meshes, materials, cameras, lights, joints, animations and scenes made from them, as Blender's glTF exporter does with its Custom Properties option (addExtras).
+	Extras bool
 	// scene names the scene read, empty for the active one; anyScene lets it draw nothing, as ConvertBlend reads every scene and requires only one of them to draw.
 	scene    string
 	anyScene bool
@@ -248,6 +250,11 @@ func convertBlendScene(data []byte, fsys fs.FS, dir string, opts BlendOptions) (
 	}
 	if glb, err = optimizeChannels(glb, bi.bd.chans); err != nil {
 		return nil, rep, nil, fmt.Errorf("scene: optimize the .blend's animation channels: %w", err)
+	}
+	if opts.Extras {
+		if glb, err = addExtras(glb, bi); err != nil {
+			return nil, rep, nil, fmt.Errorf("scene: add the .blend's custom properties: %w", err)
+		}
 	}
 	return glb, rep, bi.sc, nil
 }

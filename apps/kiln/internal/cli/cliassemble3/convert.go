@@ -67,6 +67,7 @@ func defineConvert(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		pose       string
 		bakeSize   int
 		pointCloud string
+		extras     bool
 	)
 	fs.StringVar(&out, "o", "", "output .glb `file` (default <input dir>/<input stem>.glb)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -77,6 +78,7 @@ func defineConvert(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	climesh.DefinePose(fs, &pose)
 	climesh.DefineBakeSize(fs, &bakeSize)
 	climesh.DefinePointCloud(fs, &pointCloud)
+	climesh.DefineExtras(fs, &extras)
 	return func(args []string) error {
 		if len(args) != 1 {
 			return clicore.Usagef("convert takes one model file, got %d arguments", len(args))
@@ -89,7 +91,7 @@ func defineConvert(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		if err != nil {
 			return err
 		}
-		blendOpts, err := climesh.BlendOptions(fs, in, pose, bakeSize, pointCloud)
+		blendOpts, err := climesh.BlendOptions(fs, in, pose, bakeSize, pointCloud, extras)
 		if err != nil {
 			return err
 		}

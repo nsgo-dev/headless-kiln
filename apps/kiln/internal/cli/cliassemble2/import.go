@@ -56,6 +56,7 @@ func defineImport(a *App, fs *flag.FlagSet) func(args []string) error {
 		pose          string
 		bakeSize      int
 		pointCloud    string
+		extras        bool
 	)
 	fs.StringVar(&out, "o", "", "output scene YAML `file` (default <model dir>/<model stem>.scene.yaml)")
 	fs.StringVar(&preview, "preview", "", "optional preview PNG `file` to render immediately after import")
@@ -72,6 +73,7 @@ func defineImport(a *App, fs *flag.FlagSet) func(args []string) error {
 	climesh.DefinePose(fs, &pose)
 	climesh.DefineBakeSize(fs, &bakeSize)
 	climesh.DefinePointCloud(fs, &pointCloud)
+	climesh.DefineExtras(fs, &extras)
 	return func(args []string) error {
 		if len(args) != 1 {
 			return clicore.Usagef("import takes one model file (.glb, .gltf, .obj, .stl, .fbx, .usda, .usdz, .dae, .abc, .3mf, .blend, .vox, .ply, .map or .vrm), got %d arguments", len(args))
@@ -85,7 +87,7 @@ func defineImport(a *App, fs *flag.FlagSet) func(args []string) error {
 		if err != nil {
 			return err
 		}
-		blendOpts, err := climesh.BlendOptions(fs, modelPath, pose, bakeSize, pointCloud)
+		blendOpts, err := climesh.BlendOptions(fs, modelPath, pose, bakeSize, pointCloud, extras)
 		if err != nil {
 			return err
 		}

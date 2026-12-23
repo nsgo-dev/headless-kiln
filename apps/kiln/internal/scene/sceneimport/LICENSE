@@ -14,4 +14,6 @@ How the channels of a .blend scene's clips are thinned in blendstep.go (optimize
 
 Which scenes the GLB of a .blend file holds in blendscenes.go (joinScenes), every scene in the file's order, a background set among them, with the active scene the default one and an empty scene written with its name alone, follows the same exporter's blender/exp/gather.py (gather_gltf2 and __gather_scene), rewritten in Go over the GLBs kiln writes for each scene.
 
+Which custom properties -extras writes and how in blendextras.go (propExtras and addExtras), the properties and then the system properties of each object, mesh data, material, camera, light, bone, action and scene, but those of its black list, with an ID as its name and Python type, follows the same exporter's blender/com/extras.py (generate_extras and __to_json_compatible), blender/com/json_util.py (BlenderJSONEncoder) and the extras its blender/exp/nodes.py, obj_data.py, material/material_utils.py, cameras.py, lights.py, joints.py, animation/action.py and gather.py write, rewritten in Go over the .blend's ID properties.
+
 What Blender's colour management, world mist, light probes and speakers mean was taken from the Blender manual and Blender's Python API and matched to the values Blender 5.2 reports by the generator in testdata/gen, without using Blender's GPL source.

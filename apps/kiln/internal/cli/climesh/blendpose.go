@@ -22,11 +22,16 @@ func DefinePointCloud(fs *flag.FlagSet, v *string) {
 	fs.StringVar(v, "point-cloud", sceneimport.PointCloudPoints, "how a .blend file's point cloud objects and emitted particles are written: points, as glTF points with their radii and attributes, which NSGo Game draws at one size, or spheres, each point a sphere of its radius (80 triangles) drawn with the object's material")
 }
 
-// BlendOptions checks -pose, -bake-size and -point-cloud for the file they apply to and returns the options a .blend file is read with; it refuses them for any other file.
-func BlendOptions(fs *flag.FlagSet, file, pose string, bakeSize int, pointCloud string) (sceneimport.BlendOptions, error) {
+// DefineExtras defines -extras, which writes a .blend file's custom properties to glTF extras.
+func DefineExtras(fs *flag.FlagSet, v *bool) {
+	fs.BoolVar(v, "extras", false, "write a .blend file's custom properties to the extras of the glTF nodes, meshes, materials, cameras, lights, joints, animations and scenes made from its objects, mesh data, materials, cameras, lights, bones, actions and scenes, as Blender's glTF exporter does with Custom Properties on")
+}
+
+// BlendOptions checks -pose, -bake-size, -point-cloud and -extras for the file they apply to and returns the options a .blend file is read with; it refuses them for any other file.
+func BlendOptions(fs *flag.FlagSet, file, pose string, bakeSize int, pointCloud string, extras bool) (sceneimport.BlendOptions, error) {
 	set := ""
 	fs.Visit(func(f *flag.Flag) {
-		if f.Name == "pose" || f.Name == "bake-size" || f.Name == "point-cloud" {
+		if f.Name == "pose" || f.Name == "bake-size" || f.Name == "point-cloud" || f.Name == "extras" {
 			set = f.Name
 		}
 	})
@@ -45,5 +50,5 @@ func BlendOptions(fs *flag.FlagSet, file, pose string, bakeSize int, pointCloud 
 	if pointCloud != sceneimport.PointCloudPoints && pointCloud != sceneimport.PointCloudSpheres {
 		return sceneimport.BlendOptions{}, clicore.Usagef("-point-cloud must be %s or %s, got %q", sceneimport.PointCloudPoints, sceneimport.PointCloudSpheres, pointCloud)
 	}
-	return sceneimport.BlendOptions{Pose: pose, BakeSize: bakeSize, PointCloud: pointCloud}, nil
+	return sceneimport.BlendOptions{Pose: pose, BakeSize: bakeSize, PointCloud: pointCloud, Extras: extras}, nil
 }
