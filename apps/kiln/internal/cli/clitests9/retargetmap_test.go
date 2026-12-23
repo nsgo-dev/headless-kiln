@@ -5,6 +5,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
@@ -161,5 +162,38 @@ func TestRetargetmapUsageErrors(t *testing.T) {
 	}
 	if code, _, _ := clitest1.RunCapture(t, "retargetmap", "a.glb", "-o", "out.glb"); code != clicore.ExitUsage {
 		t.Errorf("-o without -to: exit %d, want %d", code, clicore.ExitUsage)
+	}
+}
+
+// TestRetargetmapVRM1ThumbsToUnity renames a rig with VRM 1.0's thumb names in UpperCamel case to Unity's: VRM 1.0's ThumbMetacarpal, ThumbProximal and ThumbDistal are Unity's ThumbProximal, ThumbIntermediate and ThumbDistal.
+func TestRetargetmapVRM1ThumbsToUnity(t *testing.T) {
+	dir := t.TempDir()
+	in := filepath.Join(dir, "vrm1.glb")
+	clitest2.WriteTestRigGLB(t, in, animcore.RigConventionUnity, 1, 1, []string{"LeftThumbMetacarpal", "LeftThumbProximal", "LeftThumbDistal", "RightThumbMetacarpal", "RightThumbProximal", "RightThumbDistal"})
+	code, stdout, stderr := clitest1.RunCapture(t, "retargetmap", in, "-to", "unity", "-o", filepath.Join(dir, "unity.glb"), "-json")
+	if code != clicore.ExitOK {
+		t.Fatalf("rename to unity: exit %d\nstdout=%s\nstderr=%s", code, stdout, stderr)
+	}
+	var r climesh.RetargetmapResult
+	clitest1.DecodeOne(t, stdout, &r)
+	if r.Rename == nil {
+		t.Fatalf("no rename in %+v", r)
+	}
+	got := map[string]string{}
+	for _, rn := range r.Rename.Renames {
+		got[rn.From] = rn.To
+	}
+	for _, side := range []string{"Left", "Right"} {
+		for from, to := range map[string]string{"ThumbMetacarpal": "ThumbProximal", "ThumbProximal": "ThumbIntermediate"} {
+			if got[side+from] != side+to {
+				t.Errorf("%s%s renamed to %q, want %s%s", side, from, got[side+from], side, to)
+			}
+		}
+		if bm := r.Rename.BoneMap; bm.Bones["thumb_distal_"+strings.ToLower(side[:1])] != side+"ThumbDistal" {
+			t.Errorf("%s thumb's distal bone is %q", side, bm.Bones["thumb_distal_"+strings.ToLower(side[:1])])
+		}
+	}
+	if len(r.Rename.BoneMap.UnmappedBones) != 0 {
+		t.Errorf("unmapped bones %v", r.Rename.BoneMap.UnmappedBones)
 	}
 }
