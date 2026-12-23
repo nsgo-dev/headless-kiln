@@ -120,7 +120,12 @@ func (bi *blendImport) simTargets(o *blend.Object, base [][3]float32, corners []
 // timeModifiers are the kinds of modifier whose result can change with the frame by itself; a Geometry Nodes modifier's does when its tree reads the frame (blendgeo.UsesTime).
 var timeModifiers = map[string]bool{"wave": true, "meshcache": true, "meshseqcache": true, "build": true}
 
-// timeVarying returns the names of mesh object o's modifiers, on in the viewport and evaluated by kiln, whose result can change over the scene's frames: a kind that changes with the frame by itself (timeModifiers), one whose properties o's actions animate or its drivers set (animatedModifiers), and one that reads an object, such as a Hook's or a Lattice's, when that object or o moves, by its actions, drivers or constraints or its parents'. It also returns the objects whose world transforms, and poses for armatures, placeAt sets at each frame: o and the objects those modifiers read.
+// bakedKind reports whether a time-varying stack bakes modifier md over the frames: kiln evaluates its kind, which is neither the Armature modifier, which a skin carries, nor a simulation, which its cache bakes.
+func bakedKind(md blend.Modifier) bool {
+	return md.Kind != "armature" && blendModifiers[md.Kind] != nil && blendsim.Modifiers[md.Kind] == nil
+}
+
+// timeVarying returns the names of mesh object o's modifiers, on in the viewport or turned on and off by its actions or drivers, and evaluated by kiln, whose result can change over the scene's frames: a kind that changes with the frame by itself (timeModifiers), one whose properties o's actions animate or its drivers set (animatedModifiers), and one that reads an object, such as a Hook's or a Lattice's, when that object or o moves, by its actions, drivers or constraints or its parents'. It also returns the objects whose world transforms, and poses for armatures, placeAt sets at each frame: o and the objects those modifiers read.
 func (bi *blendImport) timeVarying(o *blend.Object) (names []string, placed []*blend.Object) {
 	if bi.cons == nil {
 		bi.cons = blendconstraint.Read(bi.sc)
@@ -138,7 +143,7 @@ func (bi *blendImport) timeVarying(o *blend.Object) (names []string, placed []*b
 	}
 	props := animatedModifiers(o)
 	for _, md := range o.Modifiers {
-		if !md.Viewport || md.Kind == "armature" || blendModifiers[md.Kind] == nil || blendsim.Modifiers[md.Kind] != nil {
+		if !bakedKind(md) || (!md.Viewport && !slices.ContainsFunc(props[md.Name], func(p string) bool { return toggles(md, p) })) {
 			continue
 		}
 		varies := timeModifiers[md.Kind] || len(props[md.Name]) > 0 || (md.Kind == "nodes" && blendgeo.UsesTime(md))
