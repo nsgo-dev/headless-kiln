@@ -19,6 +19,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitexpack"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/render/rendercore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothedit1"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/cloth/sceneclothproxy"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/scenevertex"
@@ -47,6 +48,8 @@ type ClothSimResult struct {
 	VAT          *sceneclothproxy.VATMetadata     `json:"vat,omitempty"`
 	Alembic      *authorbuild.AlembicExportReport `json:"alembic,omitempty"`
 	SimBones     *sceneclothproxy.SimBonesReport  `json:"simbones,omitempty"`
+	// DeviceDoc is where the solver ran (-device).
+	clicore.DeviceDoc
 }
 
 // Output formats of kiln clothsim.
@@ -107,6 +110,7 @@ func defineClothSim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 		format   string
 		outDir   string
 		simBones int
+		device   string
 	)
 
 	fs.StringVar(&preset, "preset", "", fmt.Sprintf("built-in cloth sheet `preset`: %s (default %s when no input mesh is given)", strings.Join(sceneclothproxy.ClothPresets(), ", "), sceneclothproxy.DefaultClothPreset))
@@ -153,6 +157,7 @@ func defineClothSim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 	fs.Float64Var(&selfFriction, "self-friction", scenevertex.DefaultClothSelfFriction, fmt.Sprintf("Blender's Self Collision Friction `factor` in [0, %g]", scenevertex.MaxClothSelfFriction))
 	fs.Float64Var(&selfClamp, "self-impulse-clamp", 0, "Blender's Impulse Clamping: the largest separation `speed` in m/s one self contact may add (0 is off)")
 	fs.StringVar(&selfVGroup, "self-vgroup", "", "leave input-mesh vertices with a positive weight in a `channel` out of self collision: joint:<name> or color:r|g|b|a")
+	fs.StringVar(&device, "device", rendercore.DeviceCPU, "`device` the solver's frames run on: cpu (float64 Gauss-Seidel PBD, bit-exact per GOARCH, so the cloth is the same on every machine), gpu (NSGo Game's gpuxpbd float32 compute solver on the hardware GPU through NSGo's headless Metal, Direct3D 11 or OpenGL renderer; faster on fine sheets; on a 24x24 sheet its vertices follow the cpu's within 2% of the sheet's size, and finer sheets stretch less than the cpu's, whose six Gauss-Seidel sweeps converge less on them; fails where there is none and with -wind, -collide, pressure, -self-collision, -tear-threshold or -body, which it cannot simulate) or auto (gpu when there is one and the cloth needs none of those, else cpu, recorded as deviceFallback)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -214,6 +219,10 @@ func defineClothSim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 		}
 		if loop && !animate {
 			return clicore.Usagef("-loop requires -animate")
+		}
+		dev, err := clicore.ParseDeviceFlag(device)
+		if err != nil {
+			return err
 		}
 		var tearOpts *sceneclothproxy.ClothTear
 		switch {
@@ -394,7 +403,7 @@ func defineClothSim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 			}
 		}
 
-		simRes, err := sceneclothproxy.SimulateCloth(sceneclothproxy.ClothSimOptions{
+		simOpts := sceneclothproxy.ClothSimOptions{
 			Name:         name,
 			InputScene:   inputScene,
 			Preset:       sceneclothproxy.ClothPreset(preset),
@@ -428,7 +437,25 @@ func defineClothSim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 			Warmup:          warmup,
 			Body:            body,
 			BodyPinJoint:    pinJoint,
-		})
+		}
+		if gap := sceneclothproxy.ClothGPUGap(simOpts); gap != "" && dev != rendercore.DeviceCPU {
+			reason := "NSGo Game's GPU cloth solver has no " + gap
+			if dev == rendercore.DeviceGPU {
+				return clicore.Usagef("-device gpu: %s", reason)
+			}
+			doc.DeviceDoc = clicore.DeviceDocOf(rendercore.CPUDeviceInfo(rendercore.DeviceAuto, reason))
+		} else {
+			hw, info, err := rendercore.OpenComputeDevice(dev)
+			if err != nil {
+				return err
+			}
+			if hw != nil {
+				defer hw.Close()
+			}
+			doc.DeviceDoc = clicore.DeviceDocOf(info)
+			simOpts.Hardware = hw
+		}
+		simRes, err := sceneclothproxy.SimulateCloth(simOpts)
 		if err != nil {
 			return err
 		}
