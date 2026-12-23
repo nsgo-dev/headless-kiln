@@ -252,3 +252,39 @@ func TestBlendModifierPropertiesBake(t *testing.T) {
 		}
 	}
 }
+
+// TestBlendCurveWarpControlsBake reads meshes whose Curve and Warp modifiers read objects that move over the scene's frames 1 to 12 (testdata/gen/make_timemod5_fixtures.py): a strip along a curve its action moves and turns, a strip its own action moves along a still curve, and a grid warped toward an empty its action moves and turns. Each gets a morph target per frame that moves its mesh to where Blender evaluates it, within 1e-4, and nothing is reported.
+func TestBlendCurveWarpControlsBake(t *testing.T) {
+	data, err := os.ReadFile(timemodFixtures + "/timemod5_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, rep, bi, err := readBlend(data, os.DirFS(timemodFixtures), ".", BlendOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range rep.Dropped {
+		t.Errorf("dropped %+v", d)
+	}
+	js, err := os.ReadFile(timemodFixtures + "/timemod5_b52.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want map[string]map[string][][3]float64
+	if err := json.Unmarshal(js, &want); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ object, modifier string }{{"Bent", "Curve"}, {"Bent2", "Curve"}, {"Warped", "Warp"}} {
+		_, d := simDraw(t, bi, tc.object)
+		if d.morph == nil || len(d.morph.names) != 12 || len(d.mesh.targets) != 12 || d.morph.names[4] != tc.modifier+" 5" {
+			t.Fatalf("%s: morph %+v, %d targets", tc.object, d.morph, len(d.mesh.targets))
+		}
+		for f := 1; f <= 12; f++ {
+			tg := d.mesh.targets[f-1]
+			nearVertices(t, fmt.Sprintf("%s frame %d", tc.object, f), func(i int) [3]float64 {
+				p := d.mesh.pos[i]
+				return [3]float64{p[0] + tg.pos[i][0], p[1] + tg.pos[i][1], p[2] + tg.pos[i][2]}
+			}, d.mesh.points, want[fmt.Sprint(f)][tc.object])
+		}
+	}
+}
