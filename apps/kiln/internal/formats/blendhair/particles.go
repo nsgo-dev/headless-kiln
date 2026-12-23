@@ -30,9 +30,10 @@ const (
 	maxSteps = 20
 )
 
-// Modifiers evaluates the Particle System modifier on a mesh, which leaves the mesh as it is: its hair is drawn apart (System.Strands).
+// Modifiers evaluates the Particle System modifier on a mesh, which leaves the mesh as it is: its hair is drawn apart (System.Strands); and the Particle Instance modifier, which copies the mesh onto another object's particles.
 var Modifiers = map[string]func(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error){
-	"particlesystem": func(_ *blend.Object, m *blend.Mesh, _ blend.Modifier) (*blend.Mesh, error) { return m, nil },
+	"particlesystem":   func(_ *blend.Object, m *blend.Mesh, _ blend.Modifier) (*blend.Mesh, error) { return m, nil },
+	"particleinstance": particleInstance,
 }
 
 // cardinalTension is the tension of the cardinal spline Blender draws hair through its keys with, 0.5 being Catmull-Rom's, fitted to the paths Blender draws for single keys moved.
