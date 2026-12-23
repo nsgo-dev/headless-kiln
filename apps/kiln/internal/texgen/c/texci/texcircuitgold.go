@@ -10,6 +10,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -33,9 +34,15 @@ const (
 
 var tcrglStyleNames = []string{"pcb", "server", "cyber"}
 
+// tcrglBoardStyles maps the circuit board styles drawn by tcrcbSynthesize to their tcrcbLookupStyle names; its cyber is cyberboard here, beside the gold cyber.
+var tcrglBoardStyles = map[string]string{"motherboard": "motherboard", "cyberboard": "cyber", "vintage": "vintage"}
+
+// tcrglBoardStyleNames lists the board styles in the order -style's help gives them.
+var tcrglBoardStyleNames = []string{"motherboard", "cyberboard", "vintage"}
+
 var TexcircuitgoldCommand = &clikit.Command{
 	Name:    "texcircuitgold",
-	Summary: "Synthesize seamless procedural gold-trace emerald PCB, matte-black server motherboard, and cyberpunk glowing microcircuit wafer PBR textures",
+	Summary: "Synthesize seamless procedural gold-trace emerald PCB, matte-black server motherboard, cyberpunk glowing microcircuit wafer, and solder-mask circuit board PBR textures",
 	Define:  tcrglDefine,
 }
 
@@ -79,7 +86,9 @@ type tcrglReport struct {
 
 type tcrglResult struct {
 	clikit.Result
-	tcrglReport
+	*tcrglReport
+	// Board is the report of a board style's maps, which takes the place of the gold report.
+	Board *tcrcbReport `json:"board,omitempty"`
 }
 
 type tcrglMaps struct {
@@ -192,10 +201,10 @@ func tcrglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&out, "o", "", "output `directory` (writes albedo.png, normal.png, roughness.png, ao.png, height.png) or .png file prefix (required)")
-	fs.StringVar(&style, "style", tcrglDefaultStyle, "circuit board `style` ("+strings.Join(tcrglStyleNames, ", ")+")")
+	fs.StringVar(&style, "style", tcrglDefaultStyle, "circuit board `style` ("+strings.Join(slices.Concat(tcrglStyleNames, tcrglBoardStyleNames), ", ")+"); the solder-mask board styles "+strings.Join(tcrglBoardStyleNames, ", ")+" default to -repeat 2 (1..16) and a per-style -wear, and a non-directory -o is a prefix for <prefix>_albedo.png and the other maps")
 	fs.IntVar(&size, "size", tcrglDefaultSize, fmt.Sprintf("square texture resolution in `pixels` (%d..%d)", tcrglMinSize, tcrglMaxSize))
 	fs.IntVar(&repeat, "repeat", tcrglDefaultRepeat, fmt.Sprintf("circuit pattern `repeats` across the tile (%d..%d)", tcrglMinRepeat, tcrglMaxRepeat))
-	fs.StringVar(&tint, "tint", "", "optional `#RRGGBB` hex color override for substrate or conduit palette")
+	fs.StringVar(&tint, "tint", "", "optional `#RRGGBB` hex color override for substrate or conduit palette, or a board style's solder mask")
 	fs.Float64Var(&wear, "wear", tcrglDefaultWear, "surface scuffing, flux patina, tarnish, and dust `amount` (0..1)")
 	fs.Int64Var(&seed, "seed", tcrglDefaultSeed, "deterministic integer `seed` for trace routing, IC layout, and wear variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -210,8 +219,16 @@ func tcrglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
+		if board, ok := tcrglBoardStyles[style]; ok {
+			set := map[string]bool{}
+			fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+			if !set["repeat"] {
+				repeat = tcrcbDefaultRepeat
+			}
+			return tcrcbRun(a, set, out, style, board, size, repeat, tint, wear, seed, asJSON)
+		}
 		if !tcrglIsValidStyle(style) {
-			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tcrglStyleNames, ", "), style)
+			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(slices.Concat(tcrglStyleNames, tcrglBoardStyleNames), ", "), style)
 		}
 		if size < tcrglMinSize || size > tcrglMaxSize {
 			return clikit.Usagef("-size must be between %d and %d, got %d", tcrglMinSize, tcrglMaxSize, size)
@@ -263,7 +280,7 @@ func tcrglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		doc := tcrglResult{
 			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texcircuitgold"},
-			tcrglReport: maps.report,
+			tcrglReport: &maps.report,
 		}
 		if !asJSON {
 			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, seam=%.4f)\n",

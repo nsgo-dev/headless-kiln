@@ -1106,28 +1106,9 @@ kiln gen tex cinderblock [flags]
 | `-tint #RRGGBB` |  | optional base concrete or paint #RRGGBB hex color override |
 | `-wear intensity` | `0.35` | weathering, scuffing, chipping, and grime intensity (0..1) |
 
-## kiln gen tex circuitboard
-
-Synthesize seamless procedural PCB circuit board PBR textures (motherboard, cyber, vintage).
-
-```sh
-kiln gen tex circuitboard [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o prefix` |  | output file prefix or directory for PBR PNG maps (required) |
-| `-repeat repeats` | `2` | periodic circuit tile repeats per axis (1..16) |
-| `-seed seed` | `42` | deterministic integer seed for circuit layout and patina |
-| `-size resolution` | `512` | square texture resolution in pixels (16..4096) |
-| `-style style` | `motherboard` | circuit board style (motherboard, cyber, vintage) |
-| `-tint #RRGGBB` |  | optional #RRGGBB hex tint applied to the solder mask |
-| `-wear wear` | `0.2` | surface oxidation, flux residue, and micro-scratch wear (0..1; uses style default when omitted) |
-
 ## kiln gen tex circuitgold
 
-Synthesize seamless procedural gold-trace emerald PCB, matte-black server motherboard, and cyberpunk glowing microcircuit wafer PBR textures.
+Synthesize seamless procedural gold-trace emerald PCB, matte-black server motherboard, cyberpunk glowing microcircuit wafer, and solder-mask circuit board PBR textures.
 
 ```sh
 kiln gen tex circuitgold [flags]
@@ -1140,8 +1121,8 @@ kiln gen tex circuitgold [flags]
 | `-repeat repeats` | `3` | circuit pattern repeats across the tile (1..32) |
 | `-seed seed` | `42` | deterministic integer seed for trace routing, IC layout, and wear variation |
 | `-size pixels` | `512` | square texture resolution in pixels (16..4096) |
-| `-style style` | `pcb` | circuit board style (pcb, server, cyber) |
-| `-tint #RRGGBB` |  | optional #RRGGBB hex color override for substrate or conduit palette |
+| `-style style` | `pcb` | circuit board style (pcb, server, cyber, motherboard, cyberboard, vintage); the solder-mask board styles motherboard, cyberboard, vintage default to -repeat 2 (1..16) and a per-style -wear, and a non-directory -o is a prefix for \<prefix>\_albedo.png and the other maps |
+| `-tint #RRGGBB` |  | optional #RRGGBB hex color override for substrate or conduit palette, or a board style's solder mask |
 | `-wear amount` | `0.15` | surface scuffing, flux patina, tarnish, and dust amount (0..1) |
 
 ## kiln gen tex circuitry

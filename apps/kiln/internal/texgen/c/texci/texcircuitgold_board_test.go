@@ -10,17 +10,17 @@ import (
 	"testing"
 )
 
-func TestTexCircuitBoardCLIJSONAndAllStyles(t *testing.T) {
+func TestTexCircuitGoldBoardStylesJSON(t *testing.T) {
 	dir := t.TempDir()
-	meanRoughByStyle := make(map[string]float64, len(tcrcbStyles))
-	meanLumaByStyle := make(map[string]float64, len(tcrcbStyles))
+	meanRoughByStyle := make(map[string]float64, len(tcrglBoardStyleNames))
+	meanLumaByStyle := make(map[string]float64, len(tcrglBoardStyleNames))
 
-	for _, style := range tcrcbStyles {
+	for _, style := range tcrglBoardStyleNames {
 		t.Run(style, func(t *testing.T) {
 			prefix := filepath.Join(dir, "pcb_"+style)
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "tex", "circuitboard",
+				"gen", "tex", "circuitgold",
 				"-o", prefix,
 				"-style", style,
 				"-size", "64",
@@ -33,30 +33,19 @@ func TestTexCircuitBoardCLIJSONAndAllStyles(t *testing.T) {
 				t.Fatalf("style %s: exit=%d, want %d; stderr=%s stdout=%s", style, code, ExitOK, stderr.String(), stdout.String())
 			}
 
-			var doc struct {
-				OK               bool    `json:"ok"`
-				Command          string  `json:"command"`
-				OutPrefix        string  `json:"outPrefix"`
-				Albedo           string  `json:"albedo"`
-				Normal           string  `json:"normal"`
-				Roughness        string  `json:"roughness"`
-				AO               string  `json:"ao"`
-				Height           string  `json:"height"`
-				Size             int     `json:"size"`
-				Style            string  `json:"style"`
-				Repeat           int     `json:"repeat"`
-				Wear             float64 `json:"wear"`
-				Seed             int64   `json:"seed"`
-				MeanLuminance    float64 `json:"meanLuminance"`
-				MeanRoughness    float64 `json:"meanRoughness"`
-				SeamlessEdgeDiff float64 `json:"seamlessEdgeDiff"`
+			var res struct {
+				OK      bool         `json:"ok"`
+				Command string       `json:"command"`
+				Style   string       `json:"style"`
+				Board   *tcrcbReport `json:"board"`
 			}
-			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+			if err := json.Unmarshal(stdout.Bytes(), &res); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
-			if !doc.OK || doc.Command != "gen" {
-				t.Fatalf("unexpected JSON envelope: %+v", doc)
+			if !res.OK || res.Command != "gen" || res.Style != "" || res.Board == nil {
+				t.Fatalf("unexpected JSON envelope: %s", stdout.String())
 			}
+			doc := res.Board
 			if doc.Size != 64 || doc.Style != style || doc.Repeat != 1 || doc.Seed != 101 {
 				t.Fatalf("unexpected report fields: %+v", doc)
 			}
@@ -119,15 +108,16 @@ func TestTexCircuitBoardCLIJSONAndAllStyles(t *testing.T) {
 		t.Fatalf("expected vintage roughness (%.4f) > motherboard roughness (%.4f)",
 			meanRoughByStyle["vintage"], meanRoughByStyle["motherboard"])
 	}
-	if meanLumaByStyle["vintage"] <= meanLumaByStyle["cyber"] {
-		t.Fatalf("expected vintage luminance (%.4f) > cyber luminance (%.4f)",
-			meanLumaByStyle["vintage"], meanLumaByStyle["cyber"])
+	if meanLumaByStyle["vintage"] <= meanLumaByStyle["cyberboard"] {
+		t.Fatalf("expected vintage luminance (%.4f) > cyberboard luminance (%.4f)",
+			meanLumaByStyle["vintage"], meanLumaByStyle["cyberboard"])
 	}
 }
 
-func TestTexCircuitBoardSeamlessTileability(t *testing.T) {
-	for _, style := range tcrcbStyles {
-		t.Run(style, func(t *testing.T) {
+func TestTexCircuitGoldBoardSeamlessTileability(t *testing.T) {
+	for _, name := range tcrglBoardStyleNames {
+		style := tcrglBoardStyles[name]
+		t.Run(name, func(t *testing.T) {
 			spec, _ := tcrcbLookupStyle(style)
 			m := tcrcbSynthesize(tcrcbOptions{
 				Size:   128,
@@ -157,7 +147,7 @@ func TestTexCircuitBoardSeamlessTileability(t *testing.T) {
 	}
 }
 
-func TestTexCircuitBoardDeterminismAndSeedVariation(t *testing.T) {
+func TestTexCircuitGoldBoardDeterminismAndSeedVariation(t *testing.T) {
 	opts := tcrcbOptions{
 		Size:   64,
 		Style:  "motherboard",
@@ -192,7 +182,7 @@ func TestTexCircuitBoardDeterminismAndSeedVariation(t *testing.T) {
 	}
 }
 
-func TestTexCircuitBoardTintAndWear(t *testing.T) {
+func TestTexCircuitGoldBoardTintAndWear(t *testing.T) {
 	blueRGB, _, err := tcrcbParseHexColor("#1030B8")
 	if err != nil {
 		t.Fatalf("parse hex: %v", err)
@@ -224,7 +214,7 @@ func TestTexCircuitBoardTintAndWear(t *testing.T) {
 	}
 }
 
-func TestTexCircuitBoardOutputPathModesAndTextOutput(t *testing.T) {
+func TestTexCircuitGoldBoardOutputPathModesAndTextOutput(t *testing.T) {
 	dir := t.TempDir()
 
 	// Directory output mode.
@@ -234,9 +224,9 @@ func TestTexCircuitBoardOutputPathModesAndTextOutput(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"gen", "tex", "circuitboard",
+		"gen", "tex", "circuitgold",
 		"-o", outDir,
-		"-style", "cyber",
+		"-style", "cyberboard",
 		"-size", "32",
 		"-repeat", "1",
 		"-wear", "0.25",
@@ -245,7 +235,7 @@ func TestTexCircuitBoardOutputPathModesAndTextOutput(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("dir mode exit=%d, want %d; stderr=%s", code, ExitOK, stderr.String())
 	}
-	if !strings.Contains(stdout.String(), "style=cyber") {
+	if !strings.Contains(stdout.String(), "style=cyberboard") {
 		t.Fatalf("unexpected text output: %s", stdout.String())
 	}
 	for _, name := range []string{"albedo.png", "normal.png", "roughness.png", "ao.png", "height.png"} {
@@ -259,8 +249,9 @@ func TestTexCircuitBoardOutputPathModesAndTextOutput(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	code = Run([]string{
-		"gen", "tex", "circuitboard",
+		"gen", "tex", "circuitgold",
 		"-o", pngPath,
+		"-style", "motherboard",
 		"-size", "32",
 		"-repeat", "1",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -272,7 +263,7 @@ func TestTexCircuitBoardOutputPathModesAndTextOutput(t *testing.T) {
 	}
 }
 
-func TestTexCircuitBoardCLIValidationErrors(t *testing.T) {
+func TestTexCircuitGoldBoardValidationErrors(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "pcb")
 
@@ -281,16 +272,16 @@ func TestTexCircuitBoardCLIValidationErrors(t *testing.T) {
 		args     []string
 		wantCode int
 	}{
-		{"missing-out", []string{"gen", "tex", "circuitboard", "-json"}, ExitUsage},
-		{"positional-arg", []string{"gen", "tex", "circuitboard", "-o", out, "extra", "-json"}, ExitUsage},
-		{"bad-style", []string{"gen", "tex", "circuitboard", "-o", out, "-style", "wood", "-json"}, ExitUsage},
-		{"bad-tint", []string{"gen", "tex", "circuitboard", "-o", out, "-tint", "not-a-hex", "-json"}, ExitUsage},
-		{"small-size", []string{"gen", "tex", "circuitboard", "-o", out, "-size", "8", "-json"}, ExitUsage},
-		{"large-size", []string{"gen", "tex", "circuitboard", "-o", out, "-size", "8192", "-json"}, ExitUsage},
-		{"small-repeat", []string{"gen", "tex", "circuitboard", "-o", out, "-repeat", "0", "-json"}, ExitUsage},
-		{"large-repeat", []string{"gen", "tex", "circuitboard", "-o", out, "-repeat", "32", "-json"}, ExitUsage},
-		{"negative-wear", []string{"gen", "tex", "circuitboard", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
-		{"high-wear", []string{"gen", "tex", "circuitboard", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
+		{"missing-out", []string{"gen", "tex", "circuitgold", "-style", "motherboard", "-json"}, ExitUsage},
+		{"positional-arg", []string{"gen", "tex", "circuitgold", "-style", "motherboard", "-o", out, "extra", "-json"}, ExitUsage},
+		{"bad-style", []string{"gen", "tex", "circuitgold", "-o", out, "-style", "wood", "-json"}, ExitUsage},
+		{"bad-tint", []string{"gen", "tex", "circuitgold", "-style", "vintage", "-o", out, "-tint", "not-a-hex", "-json"}, ExitUsage},
+		{"small-size", []string{"gen", "tex", "circuitgold", "-style", "vintage", "-o", out, "-size", "8", "-json"}, ExitUsage},
+		{"large-size", []string{"gen", "tex", "circuitgold", "-style", "vintage", "-o", out, "-size", "8192", "-json"}, ExitUsage},
+		{"small-repeat", []string{"gen", "tex", "circuitgold", "-style", "cyberboard", "-o", out, "-repeat", "0", "-json"}, ExitUsage},
+		{"large-repeat", []string{"gen", "tex", "circuitgold", "-style", "cyberboard", "-o", out, "-repeat", "17", "-json"}, ExitUsage},
+		{"negative-wear", []string{"gen", "tex", "circuitgold", "-style", "motherboard", "-o", out, "-wear", "-0.1", "-json"}, ExitUsage},
+		{"high-wear", []string{"gen", "tex", "circuitgold", "-style", "motherboard", "-o", out, "-wear", "1.5", "-json"}, ExitUsage},
 	}
 
 	for _, tc := range cases {

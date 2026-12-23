@@ -1,7 +1,6 @@
 package texci
 
 import (
-	"flag"
 	"fmt"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 	"image"
@@ -14,44 +13,14 @@ import (
 	"strings"
 )
 
+// The board styles' limits and -repeat default; -size and -seed default to circuitgold's 512 and 42, and -wear to each style's own.
 const (
-	tcrcbDefaultStyle  = "motherboard"
-	tcrcbDefaultSize   = 512
 	tcrcbMinSize       = 16
 	tcrcbMaxSize       = 4096
 	tcrcbDefaultRepeat = 2
 	tcrcbMinRepeat     = 1
 	tcrcbMaxRepeat     = 16
-	tcrcbDefaultWear   = 0.20
-	tcrcbDefaultSeed   = int64(42)
 )
-
-var tcrcbStyles = []string{"motherboard", "cyber", "vintage"}
-
-var TexcircuitboardCommand = &clikit.Command{
-	Name:    "texcircuitboard",
-	Summary: "Synthesize seamless procedural PCB circuit board PBR textures (motherboard, cyber, vintage)",
-	Define:  tcrcbDefine,
-}
-
-type tcrcbResult struct {
-	clikit.Result
-	OutPrefix        string  `json:"outPrefix"`
-	Albedo           string  `json:"albedo"`
-	Normal           string  `json:"normal"`
-	Roughness        string  `json:"roughness"`
-	AO               string  `json:"ao"`
-	Height           string  `json:"height"`
-	Size             int     `json:"size"`
-	Style            string  `json:"style"`
-	Repeat           int     `json:"repeat"`
-	Tint             string  `json:"tint,omitempty"`
-	Wear             float64 `json:"wear"`
-	Seed             int64   `json:"seed"`
-	MeanLuminance    float64 `json:"meanLuminance"`
-	MeanRoughness    float64 `json:"meanRoughness"`
-	SeamlessEdgeDiff float64 `json:"seamlessEdgeDiff"`
-}
 
 type tcrcbOptions struct {
 	Size    int
@@ -160,132 +129,6 @@ type tcrcbBoard struct {
 	viaGrid   [][]int
 	chipGrid  [][]int
 	smdGrid   [][]int
-}
-
-func tcrcbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPrefix string
-		style     string
-		size      int
-		repeat    int
-		tint      string
-		wear      float64
-		seed      int64
-		asJSON    bool
-	)
-
-	fs.StringVar(&outPrefix, "o", "", "output file `prefix` or directory for PBR PNG maps (required)")
-	fs.StringVar(&style, "style", tcrcbDefaultStyle, "circuit board `style` ("+strings.Join(tcrcbStyles, ", ")+")")
-	fs.IntVar(&size, "size", tcrcbDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tcrcbMinSize, tcrcbMaxSize))
-	fs.IntVar(&repeat, "repeat", tcrcbDefaultRepeat, fmt.Sprintf("periodic circuit tile `repeats` per axis (%d..%d)", tcrcbMinRepeat, tcrcbMaxRepeat))
-	fs.StringVar(&tint, "tint", "", "optional `#RRGGBB` hex tint applied to the solder mask")
-	fs.Float64Var(&wear, "wear", tcrcbDefaultWear, "surface oxidation, flux residue, and micro-scratch `wear` (0..1; uses style default when omitted)")
-	fs.Int64Var(&seed, "seed", tcrcbDefaultSeed, "deterministic integer `seed` for circuit layout and patina")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
-
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen tex circuitboard takes no positional arguments, got %d", len(args))
-		}
-		outPrefix = strings.TrimSpace(outPrefix)
-		if outPrefix == "" {
-			return clikit.Usagef("gen tex circuitboard requires -o <prefix>")
-		}
-
-		style = strings.ToLower(strings.TrimSpace(style))
-		spec, ok := tcrcbLookupStyle(style)
-		if !ok {
-			return clikit.Usagef("-style must be one of %s, got %q", strings.Join(tcrcbStyles, ", "), style)
-		}
-
-		if size < tcrcbMinSize || size > tcrcbMaxSize {
-			return clikit.Usagef("-size must be between %d and %d, got %d", tcrcbMinSize, tcrcbMaxSize, size)
-		}
-		if repeat < tcrcbMinRepeat || repeat > tcrcbMaxRepeat {
-			return clikit.Usagef("-repeat must be between %d and %d, got %d", tcrcbMinRepeat, tcrcbMaxRepeat, repeat)
-		}
-		if math.IsNaN(wear) || math.IsInf(wear, 0) || wear < 0 || wear > 1 {
-			return clikit.Usagef("-wear must be between 0 and 1, got %v", wear)
-		}
-
-		wearExplicit := false
-		fs.Visit(func(f *flag.Flag) {
-			if f.Name == "wear" {
-				wearExplicit = true
-			}
-		})
-		if !wearExplicit {
-			wear = spec.defaultWear
-		}
-
-		tint = strings.TrimSpace(tint)
-		var hasTint bool
-		var tintRGB tcrcbRGB
-		if tint != "" {
-			parsed, normHex, err := tcrcbParseHexColor(tint)
-			if err != nil {
-				return clikit.Usagef("-tint: %v", err)
-			}
-			hasTint = true
-			tintRGB = parsed
-			tint = normHex
-		}
-
-		opts := tcrcbOptions{
-			Size:    size,
-			Style:   style,
-			Repeat:  repeat,
-			Tint:    tint,
-			HasTint: hasTint,
-			TintRGB: tintRGB,
-			Wear:    wear,
-			Seed:    seed,
-		}
-
-		maps := tcrcbSynthesize(opts)
-		paths := tcrcbResolvePaths(outPrefix)
-
-		toWrite := []struct {
-			path string
-			img  *image.NRGBA
-		}{
-			{paths.albedo, maps.Albedo},
-			{paths.normal, maps.Normal},
-			{paths.roughness, maps.Roughness},
-			{paths.ao, maps.AO},
-			{paths.height, maps.Height},
-		}
-		for _, item := range toWrite {
-			if err := tcrcbWritePNG(item.path, item.img); err != nil {
-				return err
-			}
-		}
-
-		doc := tcrcbResult{
-			Result:           clikit.Result{Version: clikit.JSONVersion, Command: "texcircuitboard"},
-			OutPrefix:        outPrefix,
-			Albedo:           paths.albedo,
-			Normal:           paths.normal,
-			Roughness:        paths.roughness,
-			AO:               paths.ao,
-			Height:           paths.height,
-			Size:             opts.Size,
-			Style:            opts.Style,
-			Repeat:           opts.Repeat,
-			Tint:             opts.Tint,
-			Wear:             opts.Wear,
-			Seed:             opts.Seed,
-			MeanLuminance:    maps.MeanLuminance,
-			MeanRoughness:    maps.MeanRoughness,
-			SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, seam=%.4f)\n",
-				paths.albedo, opts.Size, opts.Size, opts.Style, opts.Repeat, opts.Wear, opts.Seed,
-				maps.MeanLuminance, maps.MeanRoughness, maps.SeamlessEdgeDiff)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
-	}
 }
 
 func tcrcbLookupStyle(style string) (tcrcbStyleSpec, bool) {
@@ -1413,4 +1256,94 @@ func tcrcbClamp01(v float64) float64 {
 func tcrcbToByte(v float64) uint8 {
 	v = tcrcbClamp01(v)
 	return uint8(math.Round(v * 255.0))
+}
+
+// tcrcbReport is the JSON report of a circuitgold board style's maps.
+type tcrcbReport struct {
+	OutPrefix        string  `json:"outPrefix"`
+	Albedo           string  `json:"albedo"`
+	Normal           string  `json:"normal"`
+	Roughness        string  `json:"roughness"`
+	AO               string  `json:"ao"`
+	Height           string  `json:"height"`
+	Size             int     `json:"size"`
+	Style            string  `json:"style"`
+	Repeat           int     `json:"repeat"`
+	Tint             string  `json:"tint,omitempty"`
+	Wear             float64 `json:"wear"`
+	Seed             int64   `json:"seed"`
+	MeanLuminance    float64 `json:"meanLuminance"`
+	MeanRoughness    float64 `json:"meanRoughness"`
+	SeamlessEdgeDiff float64 `json:"seamlessEdgeDiff"`
+}
+
+// tcrcbRun writes a circuitgold board style's five PBR maps: style is the -style name and board its tcrcbLookupStyle name, and -wear defaults to the style's own when unset.
+func tcrcbRun(a *clikit.IO, set map[string]bool, outPrefix, style, board string, size, repeat int, tint string, wear float64, seed int64, asJSON bool) error {
+	spec, _ := tcrcbLookupStyle(board)
+	if size < tcrcbMinSize || size > tcrcbMaxSize {
+		return clikit.Usagef("-size must be between %d and %d, got %d", tcrcbMinSize, tcrcbMaxSize, size)
+	}
+	if repeat < tcrcbMinRepeat || repeat > tcrcbMaxRepeat {
+		return clikit.Usagef("-repeat must be between %d and %d with -style %s, got %d", tcrcbMinRepeat, tcrcbMaxRepeat, style, repeat)
+	}
+	if math.IsNaN(wear) || math.IsInf(wear, 0) || wear < 0 || wear > 1 {
+		return clikit.Usagef("-wear must be between 0 and 1, got %v", wear)
+	}
+	if !set["wear"] {
+		wear = spec.defaultWear
+	}
+	opts := tcrcbOptions{Size: size, Style: board, Repeat: repeat, Wear: wear, Seed: seed}
+	if tint = strings.TrimSpace(tint); tint != "" {
+		parsed, normHex, err := tcrcbParseHexColor(tint)
+		if err != nil {
+			return clikit.Usagef("-tint: %v", err)
+		}
+		opts.HasTint = true
+		opts.TintRGB = parsed
+		opts.Tint = normHex
+	}
+
+	maps := tcrcbSynthesize(opts)
+	paths := tcrcbResolvePaths(outPrefix)
+	for _, item := range []struct {
+		path string
+		img  *image.NRGBA
+	}{
+		{paths.albedo, maps.Albedo},
+		{paths.normal, maps.Normal},
+		{paths.roughness, maps.Roughness},
+		{paths.ao, maps.AO},
+		{paths.height, maps.Height},
+	} {
+		if err := tcrcbWritePNG(item.path, item.img); err != nil {
+			return err
+		}
+	}
+
+	doc := tcrglResult{
+		Result: clikit.Result{Version: clikit.JSONVersion, Command: "texcircuitgold"},
+		Board: &tcrcbReport{
+			OutPrefix:        outPrefix,
+			Albedo:           paths.albedo,
+			Normal:           paths.normal,
+			Roughness:        paths.roughness,
+			AO:               paths.ao,
+			Height:           paths.height,
+			Size:             opts.Size,
+			Style:            style,
+			Repeat:           opts.Repeat,
+			Tint:             opts.Tint,
+			Wear:             opts.Wear,
+			Seed:             opts.Seed,
+			MeanLuminance:    maps.MeanLuminance,
+			MeanRoughness:    maps.MeanRoughness,
+			SeamlessEdgeDiff: maps.SeamlessEdgeDiff,
+		},
+	}
+	if !asJSON {
+		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, seam=%.4f)\n",
+			paths.albedo, opts.Size, opts.Size, style, opts.Repeat, opts.Wear, opts.Seed,
+			maps.MeanLuminance, maps.MeanRoughness, maps.SeamlessEdgeDiff)
+	}
+	return a.Finish(asJSON, &doc, &doc.Result)
 }
