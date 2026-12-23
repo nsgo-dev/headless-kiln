@@ -1,0 +1,221 @@
+{
+ "blender": "5.2.0 LTS",
+ "frames": {
+  "1": {
+   "Blink": {
+    "hidden": false,
+    "location": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "Ghost": {
+    "hidden": false,
+    "location": [
+     3.0,
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "2": {
+   "Blink": {
+    "hidden": false,
+    "location": [
+     0.20813676714897156,
+     0.0,
+     0.0
+    ]
+   },
+   "Ghost": {
+    "hidden": false,
+    "location": [
+     3.0,
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "3": {
+   "Blink": {
+    "hidden": false,
+    "location": [
+     0.7216981053352356,
+     0.0,
+     0.0
+    ]
+   },
+   "Ghost": {
+    "hidden": true,
+    "location": [
+     3.0,
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "4": {
+   "Blink": {
+    "hidden": false,
+    "location": [
+     1.3744103908538818,
+     0.0,
+     0.0
+    ]
+   },
+   "Ghost": {
+    "hidden": true,
+    "location": [
+     3.0,
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "5": {
+   "Blink": {
+    "hidden": true,
+    "location": [
+     2.0,
+     0.0,
+     0.0
+    ]
+   },
+   "Ghost": {
+    "hidden": true,
+    "location": [
+     3.0,
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "6": {
+   "Blink": {
+    "hidden": true,
+    "location": [
+     2.4805424213409424,
+     0.0,
+     0.0
+    ]
+   },
+   "Ghost": {
+    "hidden": true,
+    "location": [
+     3.0,
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "7": {
+   "Blink": {
+    "hidden": true,
+    "location": [
+     2.891509532928467,
+     0.0,
+     0.0
+    ]
+   },
+   "Ghost": {
+    "hidden": true,
+    "location": [
+     3.0,
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "8": {
+   "Blink": {
+    "hidden": true,
+    "location": [
+     3.3567216396331787,
+     0.0,
+     0.0
+    ]
+   },
+   "Ghost": {
+    "hidden": true,
+    "location": [
+     3.0,
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "9": {
+   "Blink": {
+    "hidden": false,
+    "location": [
+     4.0,
+     0.0,
+     0.0
+    ]
+   },
+   "Ghost": {
+    "hidden": true,
+    "location": [
+     3.0,
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "10": {
+   "Blink": {
+    "hidden": false,
+    "location": [
+     4.86233377456665,
+     0.0,
+     0.0
+    ]
+   },
+   "Ghost": {
+    "hidden": true,
+    "location": [
+     3.0,
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "11": {
+   "Blink": {
+    "hidden": false,
+    "location": [
+     5.653388977050781,
+     0.0,
+     0.0
+    ]
+   },
+   "Ghost": {
+    "hidden": true,
+    "location": [
+     3.0,
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "12": {
+   "Blink": {
+    "hidden": false,
+    "location": [
+     6.0,
+     0.0,
+     0.0
+    ]
+   },
+   "Ghost": {
+    "hidden": true,
+    "location": [
+     3.0,
+     0.0,
+     0.0
+    ]
+   }
+  }
+ }
+}
