@@ -189,7 +189,7 @@ func ModifierInputs(t *Tree, md blend.Modifier, g *Geometry) map[string]Value {
 // ErrNoGeometry is returned for a modifier whose group has no Group Output node or no geometry output, which Blender evaluates to an empty mesh with a warning.
 var ErrNoGeometry = errors.New("the node group has no geometry output, which Blender evaluates to an empty mesh")
 
-// EvalModifier runs geometry nodes modifier md of object o on mesh m with the node types of env, returning the mesh it makes with its output attributes stored. A node kiln does not evaluate is an UnsupportedError.
+// EvalModifier runs geometry nodes modifier md of object o on mesh m, and the instances and points an earlier one left on it, with the node types of env, returning the mesh it makes with its output attributes stored, carrying the instances and point clouds it makes and naming the curves it leaves out. A node kiln does not evaluate is an UnsupportedError.
 func EvalModifier(env *Env, o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error) {
 	if !md.Value.Get("node_group").Valid() {
 		return m, nil
@@ -198,24 +198,16 @@ func EvalModifier(env *Env, o *blend.Object, m *blend.Mesh, md blend.Modifier) (
 	if err != nil {
 		return nil, err
 	}
-	switch {
-	case result.Instances != nil && result.Instances.Size(Instance) > 0:
-		return nil, errors.New("the result has instances, which kiln does not realize yet")
-	case result.Curves != nil && result.Curves.Size(Point) > 0:
-		return nil, errors.New("the result has curves, which kiln does not mesh yet")
-	case result.Points != nil && result.Points.Size(Point) > 0:
-		return nil, errors.New("the result is a point cloud, which kiln does not write yet")
-	case result.Mesh == nil:
-		return &blend.Mesh{Name: m.Name, Materials: m.Materials}, nil
-	}
-	return result.Mesh.ToBlend(), nil
+	e := *env
+	e.Scene = md.Scene
+	return toBlendGeometry(&e, result, m), nil
 }
 
 // EvalModifierGeometry is EvalModifier returning the geometry set the modifier makes.
 func EvalModifierGeometry(env *Env, o *blend.Object, m *blend.Mesh, md blend.Modifier) (*Geometry, error) {
 	group := md.Value.Get("node_group")
 	if !group.Valid() {
-		return &Geometry{Mesh: FromBlend(m)}, nil
+		return fromBlendGeometry(m), nil
 	}
 	t, err := ReadTree(group)
 	if err != nil {
@@ -226,6 +218,7 @@ func EvalModifierGeometry(env *Env, o *blend.Object, m *blend.Mesh, md blend.Mod
 	}
 	e := *env
 	e.Object = o
+	e.Evaluate = md.Evaluate
 	if sc := md.Scene; sc != nil {
 		e.Scene = sc
 		e.Frame = sc.Frame
@@ -233,7 +226,7 @@ func EvalModifierGeometry(env *Env, o *blend.Object, m *blend.Mesh, md blend.Mod
 			e.Time = sc.Frame / sc.FPS
 		}
 	}
-	outs, err := Evaluate(&e, t, ModifierInputs(t, md, &Geometry{Mesh: FromBlend(m)}))
+	outs, err := Evaluate(&e, t, ModifierInputs(t, md, fromBlendGeometry(m)))
 	if err != nil {
 		return nil, err
 	}

@@ -42,6 +42,9 @@ var ImplicitFields = map[Implicit]func() *Field{
 	ImplicitIDOrIndex: func() *Field { return FromInput(TInt, IDInput{}) },
 	ImplicitPosition:  func() *Field { return FromInput(TVector, NamedInput{Name: "position", Type: TVector}) },
 	ImplicitNormal:    func() *Field { return FromInput(TVector, NormalInput{}) },
+	ImplicitInstanceTransform: func() *Field {
+		return FromInput(TMatrix, NamedInput{Name: "instance_transform", Type: TMatrix})
+	},
 }
 
 // Env is what a tree is evaluated for: the node types it can run, the object the modifier is on and the scene time.
@@ -50,6 +53,8 @@ type Env struct {
 	Object *blend.Object
 	// Scene is the scene the modifier is evaluated in, which reads the data-blocks nodes name, such as materials; nil outside one.
 	Scene *blend.Scene
+	// Evaluate returns another object's mesh with its modifiers; nil, or a nil result, leaves the object's own mesh.
+	Evaluate func(o *blend.Object) *blend.Mesh
 	// Frame is the scene frame, Time the scene time in seconds.
 	Frame, Time float64
 }

@@ -96,23 +96,26 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 	bd := newBuilder(&rep)
 	bi := &blendImport{
 		sc: sc, bd: bd, ix: &ixScene{up: "z", unit: 1},
-		tex:       &textures{fsys: fsys, dir: dir, cache: map[string]*scenemodel.Texture{}, sources: map[string][]byte{}, report: &rep, drop: bd.drop},
-		mats:      map[blendMatKey]int{},
-		shaders:   map[*blend.Material]*blendshader.Shader{},
-		named:     map[string]bool{},
-		colorMats: map[int]bool{},
-		exts:      map[string]map[string]any{},
-		bakeSize:  opts.BakeSize,
-		spheres:   opts.PointCloud == PointCloudSpheres,
-		nodes:     map[*blend.Object]*ixNode{},
-		joints:    map[*blend.Object][]*ixNode{},
-		morphs:    map[*blend.Object]*ixMorph{},
-		oriented:  map[*blend.Object]bool{},
-		draws:     map[*blend.Object]ixDraw{},
-		shown:     map[*blend.Object]blend.Transform{},
-		evaluated: map[*ixMesh]blendSource{},
-		current:   opts.Pose == PoseCurrent,
-		gpKeys:    map[*blend.Object][]gpKey{},
+		tex:            &textures{fsys: fsys, dir: dir, cache: map[string]*scenemodel.Texture{}, sources: map[string][]byte{}, report: &rep, drop: bd.drop},
+		mats:           map[blendMatKey]int{},
+		shaders:        map[*blend.Material]*blendshader.Shader{},
+		named:          map[string]bool{},
+		colorMats:      map[int]bool{},
+		exts:           map[string]map[string]any{},
+		bakeSize:       opts.BakeSize,
+		spheres:        opts.PointCloud == PointCloudSpheres,
+		nodes:          map[*blend.Object]*ixNode{},
+		joints:         map[*blend.Object][]*ixNode{},
+		morphs:         map[*blend.Object]*ixMorph{},
+		oriented:       map[*blend.Object]bool{},
+		draws:          map[*blend.Object]ixDraw{},
+		modifiedMeshes: map[*blend.Object]*blend.Mesh{},
+		evaluating:     map[*blend.Object]bool{},
+		instanceDraws:  map[*blend.Mesh]ixDraw{},
+		shown:          map[*blend.Object]blend.Transform{},
+		evaluated:      map[*ixMesh]blendSource{},
+		current:        opts.Pose == PoseCurrent,
+		gpKeys:         map[*blend.Object][]gpKey{},
 	}
 	// Blender's glTF exporter writes the scene as it is at frame 0, its armatures in rest pose; -pose current takes the frame the file was saved on, bones posed.
 	frame := 0.0
@@ -203,6 +206,11 @@ type blendImport struct {
 	sims []simAnim
 	// draws holds each mesh object's drawable, which the copies of a collection it is in share.
 	draws map[*blend.Object]ixDraw
+	// modifiedMeshes holds each mesh object's mesh after its modifiers, with the instances and points a Geometry Nodes modifier makes beside it; evaluating the objects a Geometry Nodes tree is reading, so two that read each other stop.
+	modifiedMeshes map[*blend.Object]*blend.Mesh
+	evaluating     map[*blend.Object]bool
+	// instanceDraws holds the drawable of each mesh Geometry Nodes instances, made once.
+	instanceDraws map[*blend.Mesh]ixDraw
 	// oriented holds the camera and light objects whose own node is turned to aim as glTF does.
 	oriented map[*blend.Object]bool
 	// shown holds each animated object's transform at the frame the scene is read at (blendImport.pose), which a clip's unkeyed channels keep.
@@ -304,6 +312,7 @@ func (bi *blendImport) read() {
 			if d, ok := bi.draw(o); ok {
 				n.draws = append(n.draws, d)
 			}
+			bi.geometryNodesDraws(o, n)
 		}
 	}
 }
@@ -846,10 +855,14 @@ func (bi *blendImport) draw(o *blend.Object) (ixDraw, bool) {
 	var d ixDraw
 	switch {
 	case o.PointCloud != nil && len(o.PointCloud.Positions) > 0:
-		d = bi.pointCloud(o)
+		d = bi.pointCloud(o, o.PointCloud)
 	case o.Mesh != nil && (len(o.Mesh.Positions) > 0 || len(o.Modifiers) > 0):
 		// An empty mesh draws what its modifiers make, as a Volume to Mesh modifier does.
-		m := bi.modified(o)
+		m := bi.modifiedMeshes[o]
+		if m == nil {
+			m = bi.modified(o)
+			bi.modifiedMeshes[o] = m
+		}
 		if len(m.Positions) == 0 {
 			return ixDraw{}, false
 		}
@@ -885,6 +898,14 @@ func (bi *blendImport) modifiedAt(o *blend.Object, at *blend.Scene, report bool)
 			continue
 		}
 		md.Scene = at
+		md.Evaluate = func(c *blend.Object) *blend.Mesh {
+			if c == o || c.Mesh == nil || bi.evaluating[c] {
+				return nil
+			}
+			bi.evaluating[c] = true
+			defer delete(bi.evaluating, c)
+			return bi.modifiedAt(c, at, false)
+		}
 		out, err := eval(o, m, md)
 		if errors.Is(err, blend.ErrNodeGroup) {
 			drop("geometry_nodes", fmt.Sprintf("the geometry nodes modifier %q is not evaluated: %v; the mesh is read without it; export glTF from Blender to keep it", md.Name, err))
@@ -896,6 +917,11 @@ func (bi *blendImport) modifiedAt(o *blend.Object, at *blend.Scene, report bool)
 		}
 		if report {
 			bi.lostMarks(o, md, m, out)
+		}
+		if md.Kind == "nodes" {
+			for _, s := range out.LeftOut {
+				drop("geometry_nodes", fmt.Sprintf("the geometry nodes modifier %q makes %s; they are left out", md.Name, s))
+			}
 		}
 		m = out
 	}

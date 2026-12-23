@@ -36,21 +36,21 @@ type builtPoints struct {
 	pts  *ixPoints
 }
 
-// pointCloud makes the drawable of point cloud object o. Blender's glTF exporter writes a point cloud as an empty node; kiln writes its points as a POINTS primitive, or, with BlendOptions.PointCloud spheres, each point as a sphere of its radius, a mesh drawn with the object's materials. Either way every point attribute is written as a custom attribute named in upper case with an underscore before it, the radius as _RADIUS, as Blender's exporter writes a mesh's underscore attributes; the points carry as COLOR_0 the colour attribute the object's material reads, else the first, and spheres the colour attribute the material reads.
-func (bi *blendImport) pointCloud(o *blend.Object) ixDraw {
+// pointCloud makes the drawable of point cloud pc of object o, the object's own or one its Geometry Nodes modifier makes. Blender's glTF exporter writes a point cloud as an empty node; kiln writes its points as a POINTS primitive, or, with BlendOptions.PointCloud spheres, each point as a sphere of its radius, a mesh drawn with the object's materials. Either way every point attribute is written as a custom attribute named in upper case with an underscore before it, the radius as _RADIUS, as Blender's exporter writes a mesh's underscore attributes; the points carry as COLOR_0 the colour attribute the object's material reads, else the first, and spheres the colour attribute the material reads.
+func (bi *blendImport) pointCloud(o *blend.Object, pc *blend.PointCloud) ixDraw {
 	for _, md := range o.Modifiers {
-		if md.Viewport {
+		if md.Viewport && pc == o.PointCloud {
 			bi.bd.drop("modifier", o.Name, fmt.Sprintf("the %s modifier %q is not evaluated on a point cloud; the points are read without it", md.Kind, md.Name))
 		}
 	}
-	for _, a := range o.PointCloud.Attributes {
+	for _, a := range pc.Attributes {
 		if a.Type == "string" {
 			bi.bd.drop("attribute", o.Name, fmt.Sprintf("the string attribute %s is left out: glTF has no type for it", a.Name))
 		}
 	}
-	m := pointMesh(o.PointCloud)
+	m := pointMesh(pc)
 	if bi.spheres {
-		return bi.meshDraw(o, sphereMesh(m, o.PointCloud.Radius))
+		return bi.meshDraw(o, sphereMesh(m, pc.Radius))
 	}
 	if slices.ContainsFunc(o.Materials, func(mt *blend.Material) bool { return mt != nil }) {
 		// NSGo Game draws glTF points with their material from nsgo-game#4257 on (https://github.com/nsgo-dev/nsgo-game/issues/4257), but its ExportGLB writes no points to hang one from (https://github.com/nsgo-dev/nsgo-game/issues/4867).
