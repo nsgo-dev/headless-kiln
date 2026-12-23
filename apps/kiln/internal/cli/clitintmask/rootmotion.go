@@ -58,8 +58,8 @@ func defineRootMotion(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 	)
 	fs.StringVar(&out, "o", "", "output `file` (.glb) for inplace, extract and bake modes (default <stem>.inplace.glb, <stem>.rootmotion.glb or <stem>.baked.glb)")
 	fs.StringVar(&mode, "mode", animrootmotion.RootMotionExtInPlace, "processing `mode`: inplace (strip travel), extract (transfer to Root bone), bake (add -velocity and -yaw-rate travel back), or curve (read-only analysis)")
-	fs.StringVar(&clipName, "clip", "", "animation clip `name` or 0-based index to process (default the first clip in the model)")
-	fs.BoolVar(&all, "all", false, "process every clip in the model, one after another, instead of one -clip")
+	fs.StringVar(&clipName, "clip", "", "animation clip `name` or 0-based index to process (default every clip, as -all)")
+	fs.BoolVar(&all, "all", false, "process every clip in the model, one after another, instead of one -clip (the default without -clip)")
 	fs.StringVar(&rootBone, "root-bone", "", "source hips or root bone `name` (default auto-detected via rig bone map)")
 	fs.StringVar(&targetRoot, "target-root", "Root", "ground-level root bone `name` created or reused in -mode extract; -mode bake moves it when it is an ancestor of the hips, otherwise the hips")
 	fs.BoolVar(&lockXZ, "lock-xz", true, "strip or extract horizontal XZ travel")
@@ -190,12 +190,16 @@ func defineRootMotion(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 			MatchCurves:          curves,
 		}
 		clips := 1
-		if all {
+		if all || !set["clip"] {
 			src, err := gltf.Load(glb, nil)
 			if err != nil {
 				return fail(fmt.Errorf("rootmotion: load glb: %w", err))
 			}
-			clips = max(1, len(src.Animations))
+			// Without -clip, a model of several clips processes them all, as -all does.
+			all = all || len(src.Animations) > 1
+			if all {
+				clips = max(1, len(src.Animations))
+			}
 		}
 		outGLB := glb
 		var manifests []animrootmotion.RootMotionCurveManifest

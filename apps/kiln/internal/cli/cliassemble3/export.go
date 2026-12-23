@@ -95,7 +95,7 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	textures.Define(fs)
 	fs.StringVar(&clipMode, "model-clips", "keep", "`mode` for the glTF animations the scene's models carry: keep writes them into a .glb, .fbx or .dae, one into a .usda or .usdz, or each into a .geo.json's <stem>.animation.json, drop leaves them out")
 	fs.StringVar(&space, "space", "object", "`space` of an .abc's meshes: object, each mesh in its node's space under an Xform carrying the node's world matrix, or world, every mesh in world space under an identity Xform")
-	fs.StringVar(&clipName, "clip", "", "`name` of the clip, from -anim or the models, that a .usda or .usdz writes as time samples, or of the model clip an .abc samples (default the first)")
+	fs.StringVar(&clipName, "clip", "", "`name` of the clip, from -anim or the models, that a .usda or .usdz writes as time samples, or of the model clip an .abc samples (the only clip when omitted; required when there are several)")
 	fs.BoolVar(&deformOnly, "deform-only", false, "strip the bones no vertex is weighted to (control, IK target, pole and helper bones) from a .glb, .fbx, .dae, .usda or .usdz, reparenting what they held and baking every clip so the rest keep their world motion")
 	fs.StringVar(&keepBones, "keep-bones", "", "comma-separated bone `names` -deform-only keeps although nothing is weighted to them, such as sockets")
 	fs.BoolVar(&quantize, "quantize", false, "store a .glb's vertex data as KHR_mesh_quantization integers: positions int16, dequantized by the transform of the static, childless nodes drawing them (skinned, morphing and animated meshes keep float positions), normals and tangents int8, texture coordinates and colours uint16, and morph target deltas within [-1, 1] int16 positions and int8 normals and tangents")
@@ -678,6 +678,12 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 						}
 						return clicore.Usagef("-clip %q names no clip; the clips are %s", clipName, strings.Join(names, ", "))
 					}
+				} else if len(anims) > 1 {
+					names := make([]string, len(anims))
+					for i, a := range anims {
+						names[i] = a.Name
+					}
+					return clicore.Usagef("the scene has %d clips (%s) and a .%s writes one; name it with -clip, or write .glb to keep every clip", len(anims), strings.Join(names, ", "), format)
 				}
 				if len(anims) > 0 {
 					opts.Animation, opts.FPS = &anims[pick], fps

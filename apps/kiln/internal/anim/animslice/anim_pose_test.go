@@ -7,6 +7,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/anim/animcore"
@@ -227,8 +228,14 @@ func TestAnimPoseClipModeAppendAndInterpolation(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Sample at phase=0.25 (t=0.25s) of default clip 0 ("swing").
+	// Without -clip a model of several clips is ambiguous.
+	if _, err := ExtractAnimPoseGLB(inPath, outPath, AnimPoseOptions{Phase: 0.25, HasPhase: true}); err == nil || !strings.Contains(err.Error(), "swing, idle") {
+		t.Fatalf("no clip of two: err = %v, want one listing swing, idle", err)
+	}
+
+	// Sample at phase=0.25 (t=0.25s) of clip "swing".
 	rep, err := ExtractAnimPoseGLB(inPath, outPath, AnimPoseOptions{
+		Clip:     "swing",
 		Phase:    0.25,
 		HasPhase: true,
 	})

@@ -131,7 +131,7 @@ func defineClothSim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 	fs.StringVar(&out, "o", "", "output `file`: the .glb, or the .abc of -format abc (required except for -format vat)")
 	fs.IntVar(&warmup, "warmup", 0, fmt.Sprintf("settle `frames` (0-%d) simulated before the first captured frame; with -body they move it from its rest pose to the clip's first frame", sceneclothproxy.MaxClothWarmup))
 	fs.StringVar(&bodyPath, "body", "", "skinned body `file` (.glb, .gltf or scene.yaml) the cloth follows through -clip, turning on -animate: it collides with capsules fitted to the body's bones, kept -thickness clear of them, its pinned vertices follow their joints, and one frame is captured per clip frame at -fps")
-	fs.StringVar(&clipName, "clip", "", "-body: embedded clip `name` to play (default the first)")
+	fs.StringVar(&clipName, "clip", "", "-body: embedded clip `name` to play (the only clip when omitted; required when the body has several)")
 	fs.StringVar(&pinJoint, "pin-joint", "", "-body: joint `name` every pinned vertex follows (default each the heaviest joint of the nearest body vertex)")
 	fs.StringVar(&format, "format", clothSimFormatGLB, "output `format`: glb writes -o; vat and abc turn on -animate, vat writing a soft Vertex Animation Texture bundle into -out-dir as kiln vat does and abc an Alembic geometry cache sampled at -fps to -o")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` of -format vat: textures, mesh.glb and vat.json")

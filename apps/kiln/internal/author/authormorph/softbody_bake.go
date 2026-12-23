@@ -50,7 +50,7 @@ type SoftBodyOptions struct {
 	MeshFileName string
 	// Format is morph (glTF morph targets plus a weights clip) or vat (a bundle of position and normal textures with JSON metadata).
 	Format ClothBakeFormat
-	// Clip names the embedded clip the goal follows; empty takes the first clip, or a static goal when the input has none.
+	// Clip names the embedded clip the goal follows; empty takes the only clip, fails when there are several, and keeps a static goal when the input has none.
 	Clip string
 	// Frames is the captured frame count; 0 covers the clip, or DefaultSoftBodyStaticFrames for a static input.
 	Frames int

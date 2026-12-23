@@ -40,7 +40,7 @@ func asplDefineCommand(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 		out        string
 		asJSON     bool
 	)
-	fs.StringVar(&clipName, "clip", "", "source animation clip `name` to split (default the first clip)")
+	fs.StringVar(&clipName, "clip", "", "source animation clip `name` or 0-based index to split (the only clip when omitted; required when the GLB has several)")
 	fs.StringVar(&rangesSpec, "ranges", "", "comma-separated `name:start-end` clip ranges in seconds (e.g. idle:0-1.2,walk:1.2-2.0,attack:2.0-2.8); excludes -frames")
 	fs.StringVar(&framesSpec, "frames", "", "comma-separated `name:start-end` frame ranges converted using -fps (e.g. idle:0-36,walk:36-60); excludes -ranges")
 	fs.StringVar(&markerMode, "markers", "", "split at the source clip's markers (its clip events) by `convention`: start (each marker starts a clip named after it, running to the next marker or the end) or pairs (<name>_start and <name>_end bound clip <name>, gaps skipped); excludes -ranges and -frames")

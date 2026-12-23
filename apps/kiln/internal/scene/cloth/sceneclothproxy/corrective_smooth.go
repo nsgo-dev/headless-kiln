@@ -770,7 +770,7 @@ func (s *csSetup) Finish() CorrectiveSmoothReport {
 	return s.rep
 }
 
-// correctiveFindClip finds the embedded glTF clip named name, or the first clip when name is empty.
+// correctiveFindClip finds the embedded glTF clip named name, or the only clip when name is empty; it fails on an empty name when there are several.
 func correctiveFindClip(b *scenemodel.Built, name string) (*scenemodel.Model, *gltf.Animation, string, error) {
 	m, a, found, err := findVATClip(b, name)
 	if err != nil {
@@ -876,7 +876,7 @@ func freezeSkinCorrection(b *scenemodel.Built, pose CorrectivePose, meshes []ski
 	case pose.Clip != "" || len(b.Models) > 0:
 		m, a, name, err := correctiveFindClip(b, pose.Clip)
 		if err != nil {
-			if pose.Clip != "" {
+			if pose.Clip != "" || builtHasClips(b) {
 				undo()
 				return clipName, clipTime, err
 			}

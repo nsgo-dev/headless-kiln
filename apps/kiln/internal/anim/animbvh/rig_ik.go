@@ -28,7 +28,7 @@ const (
 
 // RigIKOptions configures ApplyRigIK.
 type RigIKOptions struct {
-	// Clip names the animation clip in the document to post-process; empty selects the first animation.
+	// Clip names the animation clip in the document to post-process, by name or 0-based index; empty selects the only clip, and fails on a document of several.
 	Clip string
 	// FPS is the output sample rate in frames per second; 0 defaults to 30.
 	FPS int
@@ -113,12 +113,9 @@ func ApplyRigIK(doc *gltf.Document, o RigIKOptions) (scenecore4.GLBNodeAnimation
 		}
 	}
 
-	ai := 0
-	if o.Clip != "" {
-		ai = animcore.FindAnimationIndex(doc, o.Clip)
-		if ai < 0 {
-			return none, rep, fmt.Errorf("rigik: the model has no clip %q (it has %v)", o.Clip, animcore.AvailableClipNames(doc))
-		}
+	ai, err := animcore.OneClip(doc, o.Clip)
+	if err != nil {
+		return none, rep, fmt.Errorf("rigik: %w", err)
 	}
 	rep.Source = doc.Animations[ai].Name
 

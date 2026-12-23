@@ -752,7 +752,7 @@ kiln meshdeform [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-anim` |  | bake the -cage file's glTF clip into one morph target per frame and a weights clip, instead of -deformed |
 | `-bind method` | `mvc` | binding method: mvc (mean value coordinates) |
 | `-cage file` |  | closed cage file (model or scene) at rest, the shape the target binds to (required) |
-| `-clip name` |  | cage clip name to bake with -anim (default the first) |
+| `-clip name` |  | cage clip name to bake with -anim (the only clip when omitted; required when the cage has several) |
 | `-deformed file` |  | deformed cage file: the -cage mesh with its vertices moved, same parts, vertex counts and triangles |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-fps rate` | `30` | sample rate of the -anim bake in frames per second (1-240) |
@@ -797,7 +797,7 @@ kiln meshcache [flags] apply|export <model.glb|.gltf|.obj|.stl|scene.yaml>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-cache .pc2\|.mdd` |  | apply: the .pc2\|.mdd cache file to read |
-| `-clip name` |  | apply: name of the baked clip (default meshcache); export: embedded clip name to sample (default the first) |
+| `-clip name` |  | apply: name of the baked clip (default meshcache); export: embedded clip name to sample (the only clip when omitted; required when the model has several) |
 | `-deform-mode mode` | `overwrite` | apply: mode overwrite moves vertices to the cache, integrate adds the cache's offset from its frame 0 to the mesh |
 | `-eval-frame frame` |  | apply: cache frame custom play mode evaluates, fractional between frames |
 | `-factor factor` | `1` | apply: blend factor from the mesh (0) to the cached result (1) |

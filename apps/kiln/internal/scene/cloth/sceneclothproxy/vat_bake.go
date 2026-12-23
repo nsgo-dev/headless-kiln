@@ -52,7 +52,7 @@ const (
 type VATBakeOptions struct {
 	// Mode is VATModeSoft (default), VATModeRigid or VATModeBones.
 	Mode string
-	// Clip names the embedded glTF animation clip to bake; empty selects the first embedded clip.
+	// Clip names the embedded glTF animation clip to bake; empty with Clips empty bakes every embedded clip, as Clips listing them all would, or the only one.
 	Clip string
 	// Clips names several embedded clips to stack by rows into one texture, in order; it excludes Clip.
 	Clips []string
@@ -242,6 +242,9 @@ func BakeVAT(b *scenemodel.Built, opts VATBakeOptions) (*VATBakeResult, error) {
 			return nil, errors.New("vat bake: clip and clips are mutually exclusive")
 		}
 		clipNames = opts.Clips
+	} else if all := vatClipNames(b); opts.Clip == "" && len(all) > 1 {
+		// Without a clip named, a scene of several clips bakes them all, as clips listing every one would.
+		clipNames = all
 	}
 	clips := make([]vatClipSel, 0, len(clipNames))
 	seenClip := map[string]bool{}
@@ -812,6 +815,12 @@ func findVATClip(b *scenemodel.Built, clipName string) (*scenemodel.Model, *gltf
 	}
 	slices.Sort(ids)
 
+	type found struct {
+		m    *scenemodel.Model
+		a    *gltf.Animation
+		name string
+	}
+	var all []found
 	var available []string
 	for _, id := range ids {
 		m := b.Models[id]
@@ -824,16 +833,47 @@ func findVATClip(b *scenemodel.Built, clipName string) (*scenemodel.Model, *gltf
 			if name == "" {
 				name = fmt.Sprintf("animation%d", ai)
 			}
-			if clipName == "" || name == clipName {
+			if clipName != "" && name == clipName {
 				return m, a, name, nil
 			}
+			all = append(all, found{m, a, name})
 			available = append(available, name)
 		}
 	}
 	if len(available) == 0 {
 		return nil, nil, "", errors.New("vat bake: scene has no embedded glTF animation clips")
 	}
+	if clipName == "" {
+		if len(all) == 1 {
+			return all[0].m, all[0].a, all[0].name, nil
+		}
+		return nil, nil, "", fmt.Errorf("vat bake: the scene has %d embedded glTF animation clips (%s); name the one to use with -clip", len(all), strings.Join(available, ", "))
+	}
 	return nil, nil, "", fmt.Errorf("vat bake: embedded glTF animation clip %q not found (available: %s)", clipName, strings.Join(available, ", "))
+}
+
+// vatClipNames lists the embedded clips findVATClip resolves, in its order.
+func vatClipNames(b *scenemodel.Built) []string {
+	ids := make([]string, 0, len(b.Models))
+	for id := range b.Models {
+		ids = append(ids, id)
+	}
+	slices.Sort(ids)
+	var names []string
+	for _, id := range ids {
+		m := b.Models[id]
+		if m == nil || m.Doc == nil {
+			continue
+		}
+		for ai, a := range m.Doc.Animations {
+			name := a.Name
+			if name == "" {
+				name = fmt.Sprintf("animation%d", ai)
+			}
+			names = append(names, name)
+		}
+	}
+	return names
 }
 
 func vatClipDuration(a *gltf.Animation) float64 {

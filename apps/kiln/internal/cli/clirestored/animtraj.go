@@ -36,7 +36,7 @@ func atrjDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 		out           string
 		asJSON        bool
 	)
-	fs.StringVar(&clipName, "clip", "", "target animation clip `name` to evaluate (default first animation)")
+	fs.StringVar(&clipName, "clip", "", "target animation clip `name` or 0-based index to evaluate (the only clip when omitted; required when the GLB has several)")
 	fs.Float64Var(&fps, "fps", animcore.DefaultAnimTrajFPS, "sampling `rate` in frames per second (1-240)")
 	fs.StringVar(&nodesFlag, "nodes", "", "comma-separated node `names` to track (default all animated or skin joint nodes)")
 	fs.Float64Var(&contactHeight, "contact-height", animcore.DefaultAnimTrajContactHeight, "Y `threshold` in meters at or below which a tracked node is considered in ground contact")

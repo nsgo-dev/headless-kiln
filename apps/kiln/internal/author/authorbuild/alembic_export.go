@@ -22,7 +22,7 @@ const AlembicApplication = "Kiln"
 
 // AlembicExportOptions configures ExportAlembic.
 type AlembicExportOptions struct {
-	// Clip names the embedded clip to sample, the first when empty; a model without clips writes its rest pose as one frame.
+	// Clip names the embedded clip to sample, the only one when empty (failing when there are several); a model without clips writes its rest pose as one frame.
 	Clip string
 	FPS  int
 	// Space is object, each mesh in its node's space under an Xform carrying the node's world matrix, or world, every mesh in world space under an identity Xform.

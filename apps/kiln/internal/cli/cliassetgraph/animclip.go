@@ -43,7 +43,7 @@ func defineAnimClip(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		asJSON     bool
 	)
 	fs.BoolVar(&listMode, "list", false, "list animation clips (index, name, duration, channels, keyframes) without writing output")
-	fs.StringVar(&clipName, "clip", "", "target animation clip `name` to edit (default the first clip)")
+	fs.StringVar(&clipName, "clip", "", "target animation clip `name` or 0-based index to edit (the only clip when omitted; required when the GLB has several)")
 	fs.StringVar(&splitSpec, "split", "", "comma-separated `name:start-end` clip ranges in seconds (e.g. idle:0-1.5,walk:1.5-2.5,attack:2.5-3.4)")
 	fs.BoolVar(&keepSource, "keep-source", false, "keep the original unsliced clip alongside newly split sub-clips")
 	fs.Float64Var(&startSec, "start", 0, "trim start time in `seconds`")

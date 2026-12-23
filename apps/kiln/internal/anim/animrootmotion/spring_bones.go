@@ -15,7 +15,7 @@ import (
 // SpringBakeOptions configures BakeSpringBones, the Blender Wiggle / Spring-Bone
 // secondary motion animation baker.
 type SpringBakeOptions struct {
-	// Clip names the animation clip in the GLB to process; empty selects the first animation.
+	// Clip names the animation clip in the GLB to process, by name or 0-based index; empty selects the only clip, and fails on a GLB of several.
 	Clip string
 	// Bones lists explicit bone names or glob/substring patterns (e.g. "Tail", "Hair_*").
 	// When empty, common secondary-motion bone names are auto-detected.
@@ -207,12 +207,9 @@ func BakeSpringBones(glb []byte, opts SpringBakeOptions) ([]byte, SpringBakeRepo
 		return nil, rep, errors.New("spring: input GLB contains no animations")
 	}
 
-	ai := 0
-	if cfg.clip != "" {
-		ai = animcore.FindAnimationIndex(doc, cfg.clip)
-		if ai < 0 {
-			return nil, rep, fmt.Errorf("spring: clip %q not found (available: %v)", cfg.clip, animcore.AvailableClipNames(doc))
-		}
+	ai, err := animcore.OneClip(doc, cfg.clip)
+	if err != nil {
+		return nil, rep, fmt.Errorf("spring: %w", err)
 	}
 	animClip := doc.Animations[ai]
 

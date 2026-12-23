@@ -281,7 +281,7 @@ func NewMeshDeformCage(rest, deformed *scenemodel.Built) (*MeshDeformCage, error
 	return c, nil
 }
 
-// NewMeshDeformCageClip builds a cage from the rest pose of b's visible parts and samples its embedded glTF clip (the first when clip is empty) every 1/fps seconds, morph weights, node transforms and skins included.
+// NewMeshDeformCageClip builds a cage from the rest pose of b's visible parts and samples its embedded glTF clip (the only one when clip is empty, failing when there are several) every 1/fps seconds, morph weights, node transforms and skins included.
 func NewMeshDeformCageClip(b *scenemodel.Built, clip string, fps int) (*MeshDeformCage, error) {
 	if b == nil {
 		return nil, errors.New("meshdeform: nil cage scene")
@@ -361,6 +361,8 @@ func mdefFindClip(b *scenemodel.Built, clip string) (*scenemodel.Model, *gltf.An
 	}
 	slices.Sort(ids)
 	var available []string
+	var onlyM *scenemodel.Model
+	var onlyA *gltf.Animation
 	for _, id := range ids {
 		m := b.Models[id]
 		if m == nil || m.Doc == nil {
@@ -372,14 +374,23 @@ func mdefFindClip(b *scenemodel.Built, clip string) (*scenemodel.Model, *gltf.An
 			if name == "" {
 				name = fmt.Sprintf("animation%d", ai)
 			}
-			if clip == "" || name == clip {
+			if clip != "" && name == clip {
 				return m, a, name, nil
+			}
+			if onlyA == nil {
+				onlyM, onlyA = m, a
 			}
 			available = append(available, name)
 		}
 	}
 	if len(available) == 0 {
 		return nil, nil, "", errors.New("meshdeform: cage has no glTF animation clip to bake")
+	}
+	if clip == "" {
+		if len(available) == 1 {
+			return onlyM, onlyA, available[0], nil
+		}
+		return nil, nil, "", fmt.Errorf("meshdeform: the cage has %d clips (%s); name the one to bake with -clip", len(available), strings.Join(available, ", "))
 	}
 	return nil, nil, "", fmt.Errorf("meshdeform: cage has no clip %q (available: %s)", clip, strings.Join(available, ", "))
 }

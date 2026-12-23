@@ -47,7 +47,7 @@ func defineCorrective(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 		invertVG, asJSON    bool
 	)
 	fs.StringVar(&out, "o", "", "output `.glb` (default out/<name>-corrective.glb)")
-	fs.StringVar(&clip, "clip", "", "embedded glTF clip `name` to pose from or, with -all, to bake (default the first clip, or the rest pose when there is none)")
+	fs.StringVar(&clip, "clip", "", "embedded glTF clip `name` to pose from or, with -all, to bake (the only clip when omitted, required when there are several; the rest pose when there is none)")
 	fs.Float64Var(&timeSec, "time", 0, "pose time in `seconds` within -clip; excludes -frame")
 	fs.IntVar(&frame, "frame", 0, "0-based pose `frame` at frame/fps within -clip; excludes -time")
 	fs.IntVar(&fps, "fps", animcore.DefaultFPS, fmt.Sprintf("frame `rate` (1-%d) for -frame and for the frames -all samples", animcore.MaxFPS))
