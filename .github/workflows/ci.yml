@@ -290,3 +290,23 @@ jobs:
             apps/kiln/**/*.diff.png
           if-no-files-found: ignore
           retention-days: 7
+
+  # Every main push saves about 7 GB of caches under new keys, so two pushes pass the repository's 10 GB and GitHub evicts by last use: macOS, which pull requests restore least, lost its cache in 2 of 4 main runs on 2026-12-22 and 23 and rebuilt everything. Only the newest cache per system is ever restored, so delete the ones it replaced.
+  prune-caches:
+    needs: test
+    if: ${{ always() && github.event_name == 'push' }}
+    runs-on: ${{ vars.NSGO_TEST_RUNNER && format('{0}--{1}', vars.NSGO_TEST_RUNNER, github.run_id) || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Delete superseded build caches
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # A cache that is not deleted only wastes space until GitHub evicts it, so a failure here does not fail the run, which the Release workflow looks for a passing one of.
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/caches?ref=refs/heads/main&key=go-&per_page=100" --jq '.actions_caches[]' |
+            jq -rs 'group_by([(.key | split("-")[1]), .version])[] | sort_by(.created_at) | .[:-1][] | "\(.id) \(.key)"' |
+            while read -r id key; do
+              gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/caches/$id" --silent && echo "Deleted $key." || echo "::warning::could not delete $key"
+            done || echo "::warning::could not list the caches"
