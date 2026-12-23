@@ -3,6 +3,7 @@ package sceneimport
 import (
 	"fmt"
 	"math"
+	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgpmod"
@@ -30,6 +31,8 @@ type gpKey struct {
 	layer *blend.GreasePencilLayer
 	// frame is the key's frame.
 	frame int
+	// m is the node's matrix while the layer shows the key.
+	m polymesh.Mat4
 }
 
 // gpLayerFrame returns the frame whose drawing layer li of Grease Pencil object o shows at frame, after its Time Offset modifiers, reporting what they leave out.
@@ -64,7 +67,7 @@ func gpShows(l *blend.GreasePencilLayer, key int, frame float64) bool {
 	return ok && k == key
 }
 
-// greasePencil adds below n, the node of Grease Pencil object o, a node for each key of each visible layer, placed by the layer's transform, drawing its strokes after the object's Grease Pencil modifiers (blendgpmod) as tubes of each point's radius and its fills as triangulated polygons. Grease Pencil has no rest pose, so at the rest pose each layer shows the drawing of the scene's first frame, and at the current pose that of the frame posed, both after the object's Time Offset modifiers; a key's node is scaled to nothing while its layer does not show it.
+// greasePencil adds below n, the node of Grease Pencil object o, a node for each key of each visible layer, placed by the layer's transform (below the layer's parent instead for a parented layer, gpPlace), drawing its strokes after the object's Grease Pencil modifiers (blendgpmod) as tubes of each point's radius and its fills as triangulated polygons. Grease Pencil has no rest pose, so at the rest pose each layer shows the drawing of the scene's first frame, and at the current pose that of the frame posed, both after the object's Time Offset modifiers; a key's node is scaled to nothing while its layer does not show it.
 func (bi *blendImport) greasePencil(o *blend.Object, n *ixNode) {
 	gp := o.GreasePencil
 	frame := float64(bi.sc.FrameStart)
@@ -77,6 +80,7 @@ func (bi *blendImport) greasePencil(o *blend.Object, n *ixNode) {
 		if l.Hidden {
 			continue
 		}
+		parent, m := bi.gpPlace(o, n, l)
 		if len(l.Frames) == 0 {
 			// A layer with no keys shows nothing, but a Line Art modifier draws on it all the same: Blender gives it a drawing at each frame evaluated.
 			dr, notes := blendgpmod.Apply(o, li, &blend.Drawing{}, blendgpmod.Key{Shown: true, Frame: frame, Start: int(frame)})
@@ -85,7 +89,7 @@ func (bi *blendImport) greasePencil(o *blend.Object, n *ixNode) {
 			}
 			if len(dr.Strokes) > 0 {
 				if d := bi.gpDraw(o, dr, l); d.mesh != nil && len(d.mesh.pos) > 0 {
-					n.kids = append(n.kids, &ixNode{name: l.Name, m: gpShown(l, true), draws: []ixDraw{d}})
+					parent.kids = append(parent.kids, &ixNode{name: l.Name, m: m, draws: []ixDraw{d}})
 				}
 			}
 			continue
@@ -122,20 +126,53 @@ func (bi *blendImport) greasePencil(o *blend.Object, n *ixNode) {
 			if len(l.Frames) > 1 {
 				name = fmt.Sprintf("%s frame %d", l.Name, k.Frame)
 			}
-			kn := &ixNode{name: name, m: gpShown(l, key.Shown)}
+			kn := &ixNode{name: name, m: gpShown(m, key.Shown)}
 			if len(d.mesh.pos) > 0 {
 				kn.draws = append(kn.draws, d)
 			}
-			n.kids = append(n.kids, kn)
-			bi.gpKeys[o] = append(bi.gpKeys[o], gpKey{node: kn, object: o, li: li, layer: l, frame: k.Frame})
+			parent.kids = append(parent.kids, kn)
+			bi.gpKeys[o] = append(bi.gpKeys[o], gpKey{node: kn, object: o, li: li, layer: l, frame: k.Frame, m: m})
 		}
 	}
 	bi.bd.drop("grease_pencil", o.Name, "the strokes are meshed as round tubes of each point's radius and the fills as flat polygons, lit as meshes; Blender draws strokes as flat ribbons facing the view")
 }
 
-// gpShown is the matrix of a key's node on layer l: the layer's transform while the layer shows the key, else that scaled to nothing.
-func gpShown(l *blend.GreasePencilLayer, shown bool) polymesh.Mat4 {
-	m := l.Matrix
+// gpPlace returns the node that layer l of Grease Pencil object o, whose node is n, hangs its keys from and their matrix there: n and the layer's transform, or for a layer parented to an object that object's node, and for one parented to a bone the bone's joint, with the parent inverse and the layer's transform below it, so the parent's animation carries the layer as Blender's does. A layer whose parent has no node stays at its place in rest pose below n, and is reported.
+func (bi *blendImport) gpPlace(o *blend.Object, n *ixNode, l *blend.GreasePencilLayer) (*ixNode, polymesh.Mat4) {
+	if l.Parent == nil {
+		return n, l.Matrix
+	}
+	local := l.ParentInverse.Mul(l.Matrix)
+	pn := bi.nodes[l.Parent]
+	if pn == nil {
+		bi.bd.drop("grease_pencil", o.Name, fmt.Sprintf("layer %s's parent %s is not in the scene; the layer stays at its place in rest pose and does not follow it", l.Name, l.Parent.Name))
+		if inv, ok := o.World.Inverse(); ok {
+			return n, inv.Mul(l.World(o))
+		}
+		return n, l.Matrix
+	}
+	if l.ParentBone != "" && l.Parent.Armature != nil {
+		bones := l.Parent.Armature.Bones
+		j := slices.IndexFunc(bones, func(b *blend.Bone) bool { return b.Name == l.ParentBone })
+		if j >= 0 && j < len(bi.joints[l.Parent]) {
+			// The joint is at the bone's head in rest pose, turned by boneAxes.
+			if inv, ok := boneAxes.Inverse(); ok {
+				return bi.joints[l.Parent][j], inv.Mul(local)
+			}
+		}
+		if j >= 0 {
+			return pn, bones[j].Rest.Mul(local)
+		}
+	}
+	if bi.oriented[l.Parent] {
+		// lens turned the parent's node and turns the nodes hanging from it back.
+		local = blendYUp.Mul(local)
+	}
+	return pn, local
+}
+
+// gpShown is the matrix of a key's node whose layer places it at m: m while the layer shows the key, else m scaled to nothing.
+func gpShown(m polymesh.Mat4, shown bool) polymesh.Mat4 {
 	if !shown {
 		for _, i := range []int{0, 1, 2, 4, 5, 6, 8, 9, 10} {
 			m[i] = 0
@@ -171,14 +208,20 @@ func (bi *blendImport) gpDraw(o *blend.Object, d *blend.Drawing, l *blend.Grease
 		if s.Type != blend.CurvePoly {
 			bi.bd.drop("grease_pencil", o.Name, "a stroke of curve type "+gpCurveTypes[s.Type]+" is drawn through its control points")
 		}
-		if st.Fill && len(s.Positions) >= 3 {
+		if st.Fill && st.FillHoldout {
+			bi.bd.drop("grease_pencil", o.Name, "the fills of material "+gpMaterialName(o, slot)+" are holdouts, which cut through the strokes below them, and are left out")
+		}
+		if st.Stroke && st.StrokeHoldout {
+			bi.bd.drop("grease_pencil", o.Name, "the strokes of material "+gpMaterialName(o, slot)+" are holdouts, which cut through the strokes below them, and are left out")
+		}
+		if st.Fill && !st.FillHoldout && len(s.Positions) >= 3 {
 			if st.FillStyle != blend.GPSolid {
 				bi.bd.drop("grease_pencil", o.Name, "a gradient or texture fill is drawn in the material's fill colour")
 			}
 			c := mixColor(st.FillColor, s.FillColor, s.FillOpacity*l.Opacity)
 			gpFillMesh(im, group(part{slot, gpFill}), s.Positions, c)
 		}
-		if st.Stroke {
+		if st.Stroke && !st.StrokeHoldout {
 			if st.StrokeStyle != blend.GPSolid {
 				bi.bd.drop("grease_pencil", o.Name, "a texture stroke is drawn in the material's stroke colour")
 			}
@@ -204,6 +247,14 @@ func (bi *blendImport) gpDraw(o *blend.Object, d *blend.Drawing, l *blend.Grease
 		out.mats = append(out.mats, mi)
 	}
 	return out
+}
+
+// gpMaterialName names the material in slot of object o for reports.
+func gpMaterialName(o *blend.Object, slot int) string {
+	if slot < len(o.Materials) && o.Materials[slot] != nil {
+		return o.Materials[slot].Name
+	}
+	return fmt.Sprintf("slot %d", slot+1)
 }
 
 // gpCurveTypes names the curve types for reports.
@@ -471,7 +522,7 @@ func (bi *blendImport) gpClips() {
 		for _, k := range keys {
 			ch := ixChannel{node: k.node}
 			for _, f := range frames {
-				ch.matrices = append(ch.matrices, gpShown(k.layer, bi.gpKeyShows(k, f)))
+				ch.matrices = append(ch.matrices, gpShown(k.m, bi.gpKeyShows(k, f)))
 			}
 			c.channels = append(c.channels, ch)
 		}

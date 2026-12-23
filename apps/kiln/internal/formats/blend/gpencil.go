@@ -1,6 +1,10 @@
 package blend
 
-import "slices"
+import (
+	"fmt"
+	"slices"
+	"strings"
+)
 
 // Grease Pencil was read from the DNA the file carries (DNA_grease_pencil_types.h and DNA_material_types.h for the flag and enum values), the Blender manual and the behaviour of Blender 5.2 observed through bpy, without reference to Blender's source; the gpencil fixture in testdata holds it to that behaviour.
 
@@ -34,8 +38,29 @@ type GreasePencilLayer struct {
 	// Translation, Rotation (XYZ Euler, radians) and Scale place the layer's drawings in the object; Matrix is their transform.
 	Translation, Rotation, Scale [3]float32
 	Matrix                       Mat4
+	// Parent is the object the layer follows, nil for none, and ParentBone the bone of that armature it follows, "" for the object itself; ParentInverse undoes where the parent was when the layer was parented. Blender places a parented layer's drawings in the world by the parent's world transform, at the bone's head for a bone, times ParentInverse times Matrix, whatever the Grease Pencil object's own transform.
+	Parent        *Object
+	ParentBone    string
+	ParentInverse Mat4
+	// Tint is the layer's tint colour, linear RGB, with its factor as alpha, and RadiusOffset what it adds to every point's radius (the tint_color and radius_offset layer attributes); Blender bakes both into the drawings before the modifiers.
+	Tint         [4]float32
+	RadiusOffset float32
 	// Frames are the layer's keys in frame order: each shows its drawing from its frame until the next key, and the layer shows nothing before its first key.
 	Frames []GreasePencilFrame
+}
+
+// World returns where layer l of Grease Pencil object o places its drawings in the world in rest pose: through its parent, at the parent bone's head in rest pose for a bone, when it has one, else through o.
+func (l *GreasePencilLayer) World(o *Object) Mat4 {
+	if l.Parent == nil {
+		return o.World.Mul(l.Matrix)
+	}
+	pw := l.Parent.World
+	if a := l.Parent.Armature; a != nil && l.ParentBone != "" {
+		if b := a.bone(l.ParentBone); b != nil {
+			pw = pw.Mul(b.Rest)
+		}
+	}
+	return pw.Mul(l.ParentInverse).Mul(l.Matrix)
 }
 
 // GreasePencilFrame is a key on a layer's timeline: from Frame on the layer shows Drawings[Drawing], or nothing when Drawing is -1, an end key.
@@ -109,6 +134,8 @@ type GreasePencilStyle struct {
 	StrokeStyle, FillStyle int
 	// Pass is the material's pass index, which modifiers can be limited to.
 	Pass int
+	// StrokeHoldout and FillHoldout say the strokes or fills cut through what is drawn below them, rather than drawing their colour.
+	StrokeHoldout, FillHoldout bool
 }
 
 // Material Grease Pencil line modes (MaterialGPencilStyle.mode), and the solid stroke and fill styles.
@@ -120,6 +147,9 @@ const (
 	gpMatHide  = 1 << 1
 	gpMatStrok = 1 << 8
 	gpMatFill  = 1 << 9
+	// Holdout strokes and fills (GP_MATERIAL_IS_STROKE_HOLDOUT, GP_MATERIAL_IS_FILL_HOLDOUT).
+	gpMatStrokeHoldout = 1 << 13
+	gpMatFillHoldout   = 1 << 14
 )
 
 // readGPStyle reads a material's Grease Pencil settings, nil when it has none.
@@ -142,21 +172,36 @@ func readGPStyle(v Value) *GreasePencilStyle {
 		Stroke: flag&gpMatStrok != 0, Fill: flag&gpMatFill != 0, Hidden: flag&gpMatHide != 0,
 		Color: rgba("stroke_rgba"), FillColor: rgba("fill_rgba"),
 		Mode: int(st.Int("mode")), StrokeStyle: int(st.Int("stroke_style")), FillStyle: int(st.Int("fill_style")),
-		Pass: int(st.Int("index")),
+		Pass:          int(st.Int("index")),
+		StrokeHoldout: flag&gpMatStrokeHoldout != 0, FillHoldout: flag&gpMatFillHoldout != 0,
 	}
 }
 
 // defaultStrokeRadius is the radius Blender gives a Grease Pencil point without a radius attribute.
 const defaultStrokeRadius = 0.01
 
-// Layer tree node flags and types (GreasePencilLayerTreeNode), layer blend modes and drawing types.
+// Layer tree node flags and types (GreasePencilLayerTreeNode), layer mask flags (GreasePencilLayerMask), layer blend modes and drawing types.
 const (
 	gpNodeHide      = 1 << 0
 	gpNodeHideMasks = 1 << 7
 	gpNodeLayer     = 0
+	gpMaskHide      = 1 << 0
+	gpMaskInvert    = 1 << 1
 	gpBlendNone     = 0
 	gpDrawing       = 0
 	gpStrokeOrder3D = 1 << 2
+)
+
+// gpBlendModes names the layer blend modes (GreasePencilLayer.blend_mode) as Blender's interface does.
+var gpBlendModes = map[int64]string{1: "Hard Light", 2: "Add", 3: "Subtract", 4: "Multiply", 5: "Divide"}
+
+// gpEffects names the visual effects by their SDNA struct name without ShaderFxData, as Blender's interface does.
+var gpEffects = map[string]string{"Blur": "Blur", "Colorize": "Colorize", "Flip": "Flip", "Glow": "Glow", "Pixel": "Pixelate", "Rim": "Rim", "Shadow": "Shadow", "Swirl": "Swirl", "Wave": "Wave Distortion"}
+
+// Shader effect modes (ShaderFxData.mode): on in the viewport, in the render.
+const (
+	fxViewport = 1 << 0
+	fxRender   = 1 << 1
 )
 
 // curveDomain is the curve domain of a curves geometry's attributes, and layerDomain the layer domain of a Grease Pencil's.
@@ -170,6 +215,7 @@ func init() {
 		if !data.Valid() {
 			return
 		}
+		r.gpEffects(o)
 		// Object type 26 is the Grease Pencil Blender 4.2 and earlier wrote, 30 the one 4.3 and later write.
 		if o.Value.Int("type") != 30 {
 			r.warn("object_type", o.Name, "the legacy Grease Pencil object is left out; open and save the file in Blender 4.3 or later to convert it%s", keepGLTF)
@@ -177,6 +223,21 @@ func init() {
 		}
 		o.GreasePencil = r.greasePencil(o.Name, data)
 		o.Materials = r.slots(o.Value, o.GreasePencil.Materials)
+	}
+}
+
+// gpEffects reports each visual effect of Grease Pencil object o that is on in the viewport or the render, by kind and name: Blender draws them over the object's strokes, which the strokes as read leave out.
+func (r *reader) gpEffects(o *Object) {
+	for _, fx := range o.Value.List("shader_fx") {
+		head := fx.Sub("shaderfx")
+		if head.Int("mode")&(fxViewport|fxRender) == 0 {
+			continue
+		}
+		kind := strings.TrimSuffix(fx.Type(), "ShaderFxData")
+		if n, ok := gpEffects[kind]; ok {
+			kind = n
+		}
+		r.warn("grease_pencil", o.Name, "the %s effect %s, which Blender draws over the object's strokes, is left out", kind, head.String("name"))
 	}
 }
 
@@ -206,9 +267,23 @@ func (r *reader) greasePencil(object string, v Value) *GreasePencil {
 		r.layerTree(gp, object, f.ViewAs(root, "GreasePencilLayerTreeGroup"), false, nil)
 	}
 	for _, a := range r.attrs(v, [][]string{nil, nil, nil, nil, nil, nil, {"layers_data"}}, nil) {
-		if a.domain == layerDomain && a.name == "pass_index" && a.kind == "int32" {
+		if a.domain != layerDomain {
+			continue
+		}
+		switch {
+		case a.name == "pass_index" && a.kind == "int32":
 			for i, p := range r.int32s(&a, len(gp.Layers), 1) {
 				gp.Layers[i].Pass = int(p)
+			}
+		case a.name == "tint_color" && a.kind == "float_color":
+			if c := r.floats(&a, len(gp.Layers), 4); c != nil {
+				for i := range gp.Layers {
+					gp.Layers[i].Tint = [4]float32(c[i*4 : i*4+4])
+				}
+			}
+		case a.name == "radius_offset" && a.kind == "float":
+			for i, x := range r.floats(&a, len(gp.Layers), 1) {
+				gp.Layers[i].RadiusOffset = x
 			}
 		}
 	}
@@ -236,7 +311,7 @@ func (r *reader) layerTree(gp *GreasePencil, object string, g Value, hidden bool
 			continue
 		}
 		v := c.As("GreasePencilLayer")
-		l := GreasePencilLayer{Name: node.CString("name"), Hidden: hide, Groups: groups, Opacity: float32(v.Float("opacity"))}
+		l := GreasePencilLayer{Name: node.CString("name"), Hidden: hide, Groups: groups, Opacity: float32(v.Float("opacity")), ParentInverse: Identity()}
 		for i := range 3 {
 			l.Translation[i] = float32(at(v.Floats("translation"), i))
 			l.Rotation[i] = float32(at(v.Floats("rotation"), i))
@@ -254,14 +329,39 @@ func (r *reader) layerTree(gp *GreasePencil, object string, g Value, hidden bool
 			}
 			l.Frames = append(l.Frames, GreasePencilFrame{Frame: int(keys[i]), Drawing: d})
 		}
-		if v.Ptr("parent") != 0 {
-			r.warn("grease_pencil", object, "layer %s is parented to another object, which is left out; it is placed by its own transform", l.Name)
+		if p := v.Deref("parent"); p != nil && r.f.View(p).Valid() {
+			l.Parent = r.object(p)
+			l.ParentBone = v.CString("parsubstr")
+			l.ParentInverse = mat4From(v.Floats("parentinv"))
+			r.refs = append(r.refs, l.Parent)
+			if a := l.Parent.Armature; l.ParentBone != "" && (a == nil || a.bone(l.ParentBone) == nil) {
+				r.warn("grease_pencil", object, "layer %s's parent bone %s is not in %s; the layer follows the object", l.Name, l.ParentBone, l.Parent.Name)
+				l.ParentBone = ""
+			}
 		}
 		if bm := v.Int("blend_mode"); bm != gpBlendNone {
-			r.warn("grease_pencil", object, "layer %s blends with blend mode %d, which is drawn as a regular layer", l.Name, bm)
+			mode, ok := gpBlendModes[bm]
+			if !ok {
+				mode = fmt.Sprintf("blend mode %d", bm)
+			}
+			r.warn("grease_pencil", object, "layer %s blends in %s mode, which is drawn as Regular", l.Name, mode)
 		}
-		if len(v.List("masks")) > 0 && flag&gpNodeHideMasks == 0 {
-			r.warn("grease_pencil", object, "layer %s is masked by other layers, which is left out", l.Name)
+		if flag&gpNodeHideMasks == 0 {
+			var masks []string
+			for _, m := range v.List("masks") {
+				mf := m.Int("flag")
+				if mf&gpMaskHide != 0 {
+					continue
+				}
+				name := m.CString("layer_name")
+				if mf&gpMaskInvert != 0 {
+					name += " (inverted)"
+				}
+				masks = append(masks, name)
+			}
+			if len(masks) > 0 {
+				r.warn("grease_pencil", object, "layer %s is masked by %s, which is left out; the layer is drawn whole", l.Name, strings.Join(masks, ", "))
+			}
 		}
 		gp.Layers = append(gp.Layers, l)
 	}
