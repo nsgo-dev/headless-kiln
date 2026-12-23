@@ -6,7 +6,8 @@ import random
 import sys
 
 sys.dont_write_bytecode = True
-sys.path.insert(0, os.path.dirname(__file__))
+# gnlib is in the directory above, volumelib beside the script.
+sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
 import gnlib  # noqa: E402
 import bpy  # noqa: E402
 from volumelib import Case, cube, field, steps  # noqa: E402

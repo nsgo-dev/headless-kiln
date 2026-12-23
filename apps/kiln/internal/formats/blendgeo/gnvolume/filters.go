@@ -6,7 +6,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
 )
 
-// The grid filters: Prune Grid, Dilate and Erode Grid, Grid Mean and Grid Median. Written from the Blender manual and the grids Blender 5.2 evaluates for testdata/gen/make_volume_filter_fixtures.py, without reference to Blender's or OpenVDB's source code.
+// The grid filters: Prune Grid, Dilate and Erode Grid, Grid Mean and Grid Median. Written from the Blender manual and the grids Blender 5.2 evaluates for testdata/gen/volume/make_volume_filter_fixtures.py, without reference to Blender's or OpenVDB's source code.
 
 // The Mode menu of Prune Grid, and the Connectivity and Tiles menus of Dilate and Erode Grid.
 const (
