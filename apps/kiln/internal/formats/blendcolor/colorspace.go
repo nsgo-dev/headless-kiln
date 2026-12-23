@@ -1,22 +1,23 @@
-package blendshader
+// Package blendcolor reads the colour spaces of Blender images: how Cycles takes the pixels of an image in each colour space of Blender 5.2's configuration to Linear Rec.709.
+package blendcolor
 
 import (
 	"math"
 	"strings"
 )
 
-// Image colour spaces. Cycles keeps an 8-bit sRGB image as bytes and decodes it after filtering, reads a Non-Color one as it is and a Linear Rec.709 one as scene linear, and converts any other to scene linear through OpenColorIO on load (Cycles' util/colorspace.cpp and util/image_metadata.cpp). For the spaces of Blender 5.2's configuration that are a transfer function and a change of primaries, kiln builds the same conversion from the published primaries and white points (ITU-R BT.709 and BT.2020, SMPTE EG 432-1 for P3-D65, Adobe RGB (1998), the ACES AP0 and AP1 primaries of SMPTE ST 2065-1 and Academy S-2014-004, CIE 1931 XYZ), adapting the white point with the Bradford transform as OpenColorIO's built-in transforms do; Cycles bakes of every one of them (testdata/images) hold it to Blender. Log encodings, camera spaces and view transforms (AgX, Filmic, ACES output) are read as sRGB and reported.
+// Image colour spaces. Cycles keeps an 8-bit sRGB image as bytes and decodes it after filtering, reads a Non-Color one as it is and a Linear Rec.709 one as scene linear, and converts any other to scene linear through OpenColorIO on load (Cycles' util/colorspace.cpp and util/image_metadata.cpp). For the spaces of Blender 5.2's configuration that are a transfer function and a change of primaries, kiln builds the same conversion from the published primaries and white points (ITU-R BT.709 and BT.2020, SMPTE EG 432-1 for P3-D65, Adobe RGB (1998), the ACES AP0 and AP1 primaries of SMPTE ST 2065-1 and Academy S-2014-004, CIE 1931 XYZ), adapting the white point with the Bradford transform as OpenColorIO's built-in transforms do; Cycles bakes of every one of them (blendshader's testdata/images) and Displace samples of 16-bit ones (blend's testdata/deform/texture) hold it to Blender. Log encodings, camera spaces and view transforms (AgX, Filmic, ACES output) are read as sRGB and reported.
 
-// colorSpace is how Cycles reads the pixels of an image in one colour space.
-type colorSpace struct {
-	// data is set for Non-Color: read as it is, alpha never associated.
-	data bool
-	// srgb is set for sRGB, which Cycles keeps as bytes for an 8-bit image and decodes after filtering.
-	srgb bool
-	// convert, when set, takes straight RGB to Linear Rec.709 on load.
-	convert func(rgb [3]float32) [3]float32
-	// known is false for a space kiln reads as sRGB in place of Blender's conversion.
-	known bool
+// ColorSpace is how Blender reads the pixels of an image in one colour space.
+type ColorSpace struct {
+	// Data is set for Non-Color: read as it is, alpha never associated.
+	Data bool
+	// SRGB is set for sRGB, which Cycles keeps as bytes for an 8-bit image and decodes after filtering.
+	SRGB bool
+	// Convert, when set, takes straight RGB to Linear Rec.709 on load.
+	Convert func(rgb [3]float32) [3]float32
+	// Known is false for a space kiln reads as sRGB in place of Blender's conversion.
+	Known bool
 }
 
 // The CIE xy chromaticities of the primaries and white points.
@@ -123,19 +124,19 @@ func converter(decode func(float64) float64, m mat3) func([3]float32) [3]float32
 }
 
 // colorSpaces are the colour spaces kiln converts, by Blender's names, older names included.
-var colorSpaces = func() map[string]colorSpace {
+var colorSpaces = func() map[string]ColorSpace {
 	identity := mat3{1, 0, 0, 0, 1, 0, 0, 0, 1}
-	conv := func(decode func(float64) float64, m mat3) colorSpace {
-		return colorSpace{convert: converter(decode, m), known: true}
+	conv := func(decode func(float64) float64, m mat3) ColorSpace {
+		return ColorSpace{Convert: converter(decode, m), Known: true}
 	}
-	out := map[string]colorSpace{
-		"srgb":                  {srgb: true, known: true},
-		"non-color":             {data: true, known: true},
-		"raw":                   {data: true, known: true},
-		"linear":                {known: true},
-		"linear rec.709":        {known: true},
-		"linear rec.709 (srgb)": {known: true},
-		"scene_linear":          {known: true},
+	out := map[string]ColorSpace{
+		"srgb":                  {SRGB: true, Known: true},
+		"non-color":             {Data: true, Known: true},
+		"raw":                   {Data: true, Known: true},
+		"linear":                {Known: true},
+		"linear rec.709":        {Known: true},
+		"linear rec.709 (srgb)": {Known: true},
+		"scene_linear":          {Known: true},
 
 		"linear rec.2020":            conv(nil, rec2020.to709()),
 		"rec.2020":                   conv(gamma(2.4), rec2020.to709()),
@@ -160,33 +161,44 @@ var colorSpaces = func() map[string]colorSpace {
 	return out
 }()
 
-// colorSpaceOf returns how Cycles reads an image in the colour space of the name; an unknown one is read as sRGB, with known false.
-func colorSpaceOf(name string) colorSpace {
+// ImageColorSpace returns how Blender reads an image in the colour space of the name; an unknown one is read as sRGB, with Known false.
+func ImageColorSpace(name string) ColorSpace {
 	n := strings.ToLower(strings.TrimSpace(name))
 	if cs, ok := colorSpaces[n]; ok {
 		return cs
 	}
 	switch {
 	case n == "srgb eotf" || n == "srgb 2.2":
-		return colorSpace{srgb: true, known: true}
+		return ColorSpace{SRGB: true, Known: true}
 	case strings.Contains(n, "non-color") || strings.Contains(n, "raw") || strings.Contains(n, "data"):
-		return colorSpace{data: true, known: true}
+		return ColorSpace{Data: true, Known: true}
 	}
-	return colorSpace{srgb: true}
+	return ColorSpace{SRGB: true}
 }
 
 // ImageToLinear returns how the straight RGB of an image in the colour space of the name is taken to Linear Rec.709, as Blender reads it into a float buffer: data is set for Non-Color, read as it is and convert nil; known is false for a space read as sRGB in place of Blender's conversion.
 func ImageToLinear(name string) (convert func(rgb [3]float32) [3]float32, data, known bool) {
-	cs := colorSpaceOf(name)
+	cs := ImageColorSpace(name)
 	switch {
-	case cs.data:
-		return nil, true, cs.known
-	case cs.convert != nil:
-		return cs.convert, false, cs.known
-	case cs.srgb:
+	case cs.Data:
+		return nil, true, cs.Known
+	case cs.Convert != nil:
+		return cs.Convert, false, cs.Known
+	case cs.SRGB:
 		return func(c [3]float32) [3]float32 {
-			return [3]float32{srgbToLinear(c[0]), srgbToLinear(c[1]), srgbToLinear(c[2])}
-		}, false, cs.known
+			return [3]float32{srgbChannel(c[0]), srgbChannel(c[1]), srgbChannel(c[2])}
+		}, false, cs.Known
 	}
-	return func(c [3]float32) [3]float32 { return c }, false, cs.known
+	return func(c [3]float32) [3]float32 { return c }, false, cs.Known
+}
+
+// srgbChannel decodes an sRGB channel, a negative one to zero.
+func srgbChannel(c float32) float32 {
+	if c < 0.04045 {
+		if c < 0 {
+			return 0
+		}
+		return c * (1.0 / 12.92)
+	}
+	return float32(math.Pow(float64((c+0.055)*(1.0/1.055)), 2.4))
 }

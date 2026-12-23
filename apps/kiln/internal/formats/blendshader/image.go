@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendcolor"
 )
 
 // The Image Texture node, ported from Cycles' svm/image.h, its CPU image sampling (kernel/device/cpu/image.h) and how Cycles stores an image's pixels (util/image_metadata.cpp, blender/image.cpp): an 8-bit image keeps its bytes, its alpha associated in the byte domain and an sRGB one is decoded to linear after filtering; a 16-bit image is converted to linear, alpha associated, before filtering.
@@ -53,8 +54,8 @@ func loadTexture(img *blend.Image, pix image.Image) *texture {
 		t.missing = true
 		return t
 	}
-	cs := colorSpaceOf(img.ColorSpace)
-	data, srgb := cs.data, cs.srgb
+	cs := blendcolor.ImageColorSpace(img.ColorSpace)
+	data, srgb := cs.Data, cs.SRGB
 	t.data = data
 	b := pix.Bounds()
 	t.w, t.h = b.Dx(), b.Dy()
@@ -80,7 +81,7 @@ func loadTexture(img *blend.Image, pix image.Image) *texture {
 		return r, g, bl, a
 	}
 	// A space Cycles converts on load is converted from straight values before the alpha is associated: Cycles associates first and unassociates around the conversion, which comes to the same.
-	conv := cs.convert
+	conv := cs.Convert
 	if data {
 		conv = nil
 	}
@@ -372,7 +373,7 @@ func (c *compiler) texture(x *nc) *texture {
 	}
 	var t *texture
 	if img.Source == "tiled" {
-		t = &texture{img: img, tiles: map[int]*texture{}, opaque: true, data: colorSpaceOf(img.ColorSpace).data}
+		t = &texture{img: img, tiles: map[int]*texture{}, opaque: true, data: blendcolor.ImageColorSpace(img.ColorSpace).Data}
 		for _, n := range img.Tiles {
 			ti := img.TileImage(n)
 			if ti == nil {
@@ -415,7 +416,7 @@ func (c *compiler) picture(img *blend.Image) *texture {
 			c.once("texture", "img:"+key, "the image %s cannot be loaded: %v; Cycles draws it magenta", img.Name, err)
 		}
 	}
-	if cs := colorSpaceOf(img.ColorSpace); !cs.known && pix != nil {
+	if cs := blendcolor.ImageColorSpace(img.ColorSpace); !cs.Known && pix != nil {
 		c.once("texture", "cs:"+img.ColorSpace, "the image %s is in the colour space %q, which is read as sRGB", img.Name, img.ColorSpace)
 	}
 	t := loadTexture(img, pix)

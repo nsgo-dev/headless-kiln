@@ -8,8 +8,8 @@ import (
 	"image"
 	"math"
 	"slices"
-	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendcolor"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendfunc"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendfunc/legacytex"
 )
@@ -95,7 +95,7 @@ func LegacyTexture(v Value, md Modifier) (*legacytex.Texture, error) {
 
 // legacyImage returns the pixels an Image texture samples from image v, as Blender's image buffer holds them, nil (which samples as zero, as Blender samples no image or one that does not load) for no image or a file that cannot be read.
 //
-// An 8-bit image keeps its file's bytes whatever its colour space, as straight colour: premultiplied alpha divided out to the nearest byte, and an ignored alpha made opaque outside Non-Color. A generated float image keeps its values. A 16-bit image and a float one (OpenEXR, Radiance HDR) become floats, which the texture treats as premultiplied, without clamping: a Non-Color image keeps its values, an sRGB one is decoded to linear (a Linear Rec.709 one kept as it is), with straight alpha then multiplied in, premultiplied alpha divided out for the decoding and back in after where it is not zero, and channel-packed and ignored alpha left apart.
+// An 8-bit image keeps its file's bytes whatever its colour space, as straight colour: premultiplied alpha divided out to the nearest byte, and an ignored alpha made opaque outside Non-Color. A generated float image keeps its values. A 16-bit image and a float one (OpenEXR, Radiance HDR) become floats, which the texture treats as premultiplied, without clamping: a Non-Color image keeps its values, one in another colour space is taken to Linear Rec.709 (blendcolor.ImageToLinear: an sRGB one decoded, a Linear Rec.709 one kept as it is, one of other primaries or transfer function converted), with straight alpha then multiplied in, premultiplied alpha divided out for the decoding and back in after where it is not zero, and channel-packed and ignored alpha left apart.
 func legacyImage(v, iuser Value, md Modifier) (*legacytex.ImageBuffer, error) {
 	if !v.Valid() {
 		return nil, nil
@@ -156,8 +156,7 @@ func pictureBuffer(img *Image, md Modifier) (*legacytex.ImageBuffer, error) {
 func imageBuffer(img *Image, pix image.Image) (*legacytex.ImageBuffer, error) {
 	b := pix.Bounds()
 	w, h := b.Dx(), b.Dy()
-	cs := strings.ToLower(img.ColorSpace)
-	data := strings.Contains(cs, "non-color") || strings.Contains(cs, "raw") || strings.Contains(cs, "data")
+	convert, data, known := blendcolor.ImageToLinear(img.ColorSpace)
 	mode := img.AlphaMode
 	out := &legacytex.ImageBuffer{Width: w, Height: h, AlphaIgnore: mode == imageAlphaNone}
 	fl, _ := pix.(*FloatImage)
@@ -192,14 +191,7 @@ func imageBuffer(img *Image, pix image.Image) (*legacytex.ImageBuffer, error) {
 		}
 		return out, nil
 	}
-	decode := func(v float32) float32 { return v }
-	switch {
-	case data:
-		decode = nil
-	case cs == "linear rec.709", cs == "linear":
-	case cs == "srgb":
-		decode = srgbDecode
-	default:
+	if !known {
 		return nil, fmt.Errorf("the image %s is 16-bit or float in the colour space %q, which kiln does not convert for a texture", img.Name, img.ColorSpace)
 	}
 	out.Float = make([]float32, w*h*4)
@@ -213,17 +205,16 @@ func imageBuffer(img *Image, pix image.Image) (*legacytex.ImageBuffer, error) {
 				c := StoredColor(pix, b.Min.X+x, b.Min.Y+y)
 				v = [4]float32{float32(c.R) / 65535, float32(c.G) / 65535, float32(c.B) / 65535, float32(c.A) / 65535}
 			}
-			if decode != nil {
+			if convert != nil {
 				a := v[3]
 				div := mode == imageAlphaPre && a > 0
-				for k := range 3 {
-					if div {
-						v[k] /= a
-					}
-					v[k] = decode(v[k])
-					if div || mode == imageAlphaPlain {
-						v[k] *= a
-					}
+				if div {
+					v[0], v[1], v[2] = v[0]/a, v[1]/a, v[2]/a
+				}
+				rgb := convert([3]float32{v[0], v[1], v[2]})
+				v[0], v[1], v[2] = rgb[0], rgb[1], rgb[2]
+				if div || mode == imageAlphaPlain {
+					v[0], v[1], v[2] = v[0]*a, v[1]*a, v[2]*a
 				}
 			}
 			copy(out.Float[row+x*4:], v[:])

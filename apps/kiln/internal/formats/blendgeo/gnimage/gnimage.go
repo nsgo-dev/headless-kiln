@@ -11,8 +11,8 @@ import (
 	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendcolor"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendshader"
 )
 
 // Nodes returns the node types the package evaluates.
@@ -114,7 +114,7 @@ func decode(env *gn.Env, img *blend.Image) (*texture, error) {
 
 // toTexture converts pix as Blender holds img's pixels for geometry nodes: in a colour space other than Non-Color taken to linear, alpha associated, the bytes of an 8-bit image stored premultiplied first divided by their alpha; a Non-Color image, and one whose alpha is channel packed or ignored, keeps its colour straight.
 func toTexture(img *blend.Image, pix image.Image) (*texture, error) {
-	convert, data, known := blendshader.ImageToLinear(img.ColorSpace)
+	convert, data, known := blendcolor.ImageToLinear(img.ColorSpace)
 	if !known {
 		return nil, fmt.Errorf("the image %s is in the colour space %q, which kiln does not convert in geometry nodes", img.Name, img.ColorSpace)
 	}

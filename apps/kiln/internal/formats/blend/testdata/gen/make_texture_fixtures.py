@@ -1,4 +1,4 @@
-# Builds testdata/deform/texture/texture_<suffix>.blend, objects whose Displace, Wave and Warp modifiers sample legacy textures: every procedural type, image textures over packed 8-bit and 16-bit PNG files in each colour space and alpha mode and the other formats kiln decodes (imagefiles.py), OpenEXR and Radiance HDR among them, tiled (UDIM) images across their tiles, an image sequence beside the .blend (textures/) at scene frame 5, generated images, a missing file and no image, with the Image texture's sampling settings, through every texture coordinate mode (Local, Global, Object, a bone, UV by name and the active UV map) and every Displace direction in local and global space; and texture_<suffix>.json, where Blender moves every vertex of each mesh object, in the object's own space and vertex order.
+# Builds testdata/deform/texture/texture_<suffix>.blend, objects whose Displace, Wave and Warp modifiers sample legacy textures: every procedural type, image textures over packed 8-bit and 16-bit PNG files in each alpha mode and in colour spaces of other primaries and transfer functions and the other formats kiln decodes (imagefiles.py), OpenEXR and Radiance HDR among them, tiled (UDIM) images across their tiles, an image sequence beside the .blend (textures/) at scene frame 5, generated images, a missing file and no image, with the Image texture's sampling settings, through every texture coordinate mode (Local, Global, Object, a bone, UV by name and the active UV map) and every Displace direction in local and global space; and texture_<suffix>.json, where Blender moves every vertex of each mesh object, in the object's own space and vertex order.
 #
 #   timeout 300 Blender -b --factory-startup --disable-autoexec --python make_texture_fixtures.py -- <testdata dir>/deform/texture <suffix>
 import bmesh
@@ -326,6 +326,20 @@ def build_sequence():
         displaced("DispSeq" + name, tex, direction="RGB_TO_XYZ")
 
 
+def build_colorspaces():
+    """16-bit pictures in colour spaces of other primaries and transfer functions, which Blender takes to scene linear on load, and an OpenEXR one in ACEScg."""
+    for cs in ("Linear Rec.2020", "ACEScg", "ACES2065-1", "Display P3", "Gamma 2.2 Encoded Rec.709", "Rec.1886", "Gamma 2.2 Encoded AdobeRGB", "Linear CIE-XYZ D65"):
+        name = "Image16" + "".join(c for c in cs.title() if c.isalnum())
+        displaced("Disp" + name, image_tex(name, packed(name, depth=16, colorspace=cs)), direction="RGB_TO_XYZ")
+    path = imagefiles.write_all(TMP, "FloatCS", W, H, FPIX, {"exr": imagefiles.FLOAT["exr"]})["exr"]
+    img = bpy.data.images.load(path, check_existing=False)
+    img.name = "FloatExrAcescg"
+    img.colorspace_settings.name = "ACEScg"
+    img.pack()
+    img.filepath = "//textures/float_acescg.exr"
+    displaced("DispFloatExrAcescg", image_tex("FloatExrAcescg", img), direction="RGB_TO_XYZ")
+
+
 def build_wave_warp():
     clouds = texture("WaveClouds", "CLOUDS", noise_scale=0.45, cloud_type="COLOR")
     wave = {"height": 0.5, "width": 1.6, "narrowness": 1.2, "speed": 0.0, "start_position_x": -0.4}
@@ -365,6 +379,7 @@ build_wave_warp()
 build_float()
 build_tiles()
 build_sequence()
+build_colorspaces()
 scene.frame_set(FRAME)
 os.makedirs(OUT, exist_ok=True)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "texture_%s.blend" % SUFFIX), compress=True, relative_remap=False)
