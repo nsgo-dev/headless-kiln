@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
 )
 
 const simFixtures = "../../formats/blendsim/testdata"
@@ -28,9 +29,24 @@ func readSim(t *testing.T, name string, opts BlendOptions) (*blendImport, Report
 	if err != nil {
 		t.Fatal(err)
 	}
-	var want map[string]map[string][][3]float64
-	if err := json.Unmarshal(js, &want); err != nil {
+	var raw map[string]map[string]json.RawMessage
+	if err := json.Unmarshal(js, &raw); err != nil {
 		t.Fatal(err)
+	}
+	want := map[string]map[string][][3]float64{}
+	for f, obs := range raw {
+		want[f] = map[string][][3]float64{}
+		for name, v := range obs {
+			// Beside each object's vertices the fixture keeps whether its faces are smooth.
+			if strings.HasSuffix(name, ".smooth") {
+				continue
+			}
+			var ps [][3]float64
+			if err := json.Unmarshal(v, &ps); err != nil {
+				t.Fatal(err)
+			}
+			want[f][name] = ps
+		}
 	}
 	return bi, rep, want
 }
@@ -113,17 +129,76 @@ func TestBlendSimMissingCache(t *testing.T) {
 	}
 }
 
-// TestConvertBlendSim converts baked cloth to a GLB whose animation "simulation" weighs the cloth's morph targets.
+// TestConvertBlendSim converts baked cloth to a GLB whose animation "simulation" weighs the cloth's morph targets, and baked liquid to one whose animation scales the liquid's frames.
 func TestConvertBlendSim(t *testing.T) {
-	data, err := os.ReadFile(simFixtures + "/cloth_b52.blend")
-	if err != nil {
-		t.Fatal(err)
+	for _, tc := range []struct {
+		file    string
+		targets int
+	}{{"cloth_b52", 16}, {"fluid_b52", 0}} {
+		data, err := os.ReadFile(simFixtures + "/" + tc.file + ".blend")
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, rep, err := ConvertBlend(data, os.DirFS(simFixtures), ".", BlendOptions{FileName: tc.file + ".blend"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Contains(rep.Clips, simClipName) || rep.MorphTargets != tc.targets {
+			t.Fatalf("%s: clips %v, %d morph targets", tc.file, rep.Clips, rep.MorphTargets)
+		}
 	}
-	_, rep, err := ConvertBlend(data, os.DirFS(simFixtures), ".", BlendOptions{FileName: "cloth_b52.blend"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Contains(rep.Clips, simClipName) || rep.MorphTargets != 16 {
-		t.Fatalf("clips %v, %d morph targets", rep.Clips, rep.MorphTargets)
+}
+
+// TestBlendSimFluid reads two baked liquid domains: below each domain's node hangs a child per cached frame and one for the domain's own mesh, the one Blender shows at the posed frame unscaled and the others scaled to nothing, and the clip "simulation" shows each frame's child from its frame until just before the next.
+func TestBlendSimFluid(t *testing.T) {
+	for _, pose := range []string{PoseCurrent, PoseRest} {
+		bi, rep, want := readSim(t, "fluid_b52", BlendOptions{Pose: pose, FileName: "fluid_b52.blend"})
+		// The domains' own particle systems, which hold the liquid's particles, are reported as any particle system is.
+		for _, d := range rep.Dropped {
+			if (d.Target == "Tank" || d.Target == "Pool") && !strings.Contains(d.Detail, "particlesystem") {
+				t.Errorf("%s: %+v", pose, d)
+			}
+		}
+		shown := map[string]string{PoseCurrent: "3", PoseRest: "domain"}[pose]
+		frame := map[string]string{PoseCurrent: "3", PoseRest: "0"}[pose]
+		for _, name := range []string{"Tank", "Pool"} {
+			var n *ixNode
+			for o, nd := range bi.nodes {
+				if o.Name == name {
+					n = nd
+				}
+			}
+			if n == nil || len(n.draws) != 0 || len(n.kids) != 5 {
+				t.Fatalf("%s %s: node %+v", pose, name, n)
+			}
+			for _, k := range n.kids {
+				visible := k.m == polymesh.Identity()
+				if visible != (k.name == name+" "+shown) {
+					t.Fatalf("%s: %s visible %v", pose, k.name, visible)
+				}
+				if visible {
+					d := k.draws[0]
+					nearVertices(t, pose+" "+k.name, func(i int) [3]float64 { return d.mesh.pos[i] }, d.mesh.points, want[frame][name])
+				}
+			}
+		}
+		i := slices.IndexFunc(bi.ix.clips, func(c ixClip) bool { return c.name == simClipName })
+		if i < 0 {
+			t.Fatalf("%s: no simulation clip", pose)
+		}
+		c := bi.ix.clips[i]
+		if !slices.ContainsFunc(rep.ActiveClips, func(a ActiveClip) bool { return a.Name == simClipName }) {
+			t.Fatalf("%s: active clips %+v", pose, rep.ActiveClips)
+		}
+		if len(c.times) != 7 || len(c.channels) != 10 || math.Abs(c.times[3]-(4-1e-3)/24) > 1e-9 {
+			t.Fatalf("%s: clip times %v, %d channels", pose, c.times, len(c.channels))
+		}
+		// At 3.999 the frame 3 child shows, at 4 the frame 4 child.
+		for ch, want := range map[int][2]bool{1: {true, false}, 2: {false, true}} {
+			got := [2]bool{c.channels[ch].matrices[3] == polymesh.Identity(), c.channels[ch].matrices[4] == polymesh.Identity()}
+			if got != want {
+				t.Fatalf("%s: %s shown %v at 3.999 and 4, want %v", pose, c.channels[ch].node.name, got, want)
+			}
+		}
 	}
 }

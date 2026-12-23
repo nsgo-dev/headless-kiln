@@ -1,12 +1,14 @@
 package sceneimport
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendsim"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
 )
 
 // simClipName names the clip that plays a .blend file's baked simulations.
@@ -94,43 +96,164 @@ func (bi *blendImport) simTargets(o *blend.Object, base [][3]float32, corners []
 	return morph
 }
 
-// simClip adds the clip "simulation", which plays the baked simulations simTargets found over the frames they cache together, each frame at its own time as an action's clip keys it: at each frame an object's target for the frame it last cached at or before it weighs 1, blending linearly to the next cached frame's, and before its first and after its last cached frame the first or last target weighs 1. The base mesh, the scene's frame, adds weight 1 minus the targets'.
+// fluidAnim is a liquid domain whose cached meshes hang below its node, a child per cached frame and one for the domain's own mesh, which Blender shows at the frames the cache does not hold; the simulation clip shows one at a time.
+type fluidAnim struct {
+	frames  []int
+	kids    []*ixNode
+	outside *ixNode
+}
+
+// fluidNodes hangs the liquid meshes the cache of liquid domain o holds below its node n, a child named after the object and frame for each cached frame and one, "<object> domain", for the domain's own mesh, each scaled to nothing but the one Blender shows at the scene's frame, and records them for simClip. It returns false, leaving o to be drawn as any mesh, when o's last Fluid modifier is not a liquid domain whose mesh cache holds two frames or more, or when the meshes would hold more than maxMorphDeltas vertices, which is reported.
+func (bi *blendImport) fluidNodes(o *blend.Object, n *ixNode) bool {
+	var md blend.Modifier
+	for _, m := range o.Modifiers {
+		if m.Viewport && m.Kind == "fluid" {
+			md = m
+		}
+	}
+	if md.Kind == "" {
+		return false
+	}
+	md.Scene = bi.at
+	frames := blendsim.FluidFrames(md)
+	if len(frames) < 2 {
+		return false
+	}
+	// The scene's frame draws as any mesh, reporting what the modifiers leave out.
+	posed, ok := bi.draw(o)
+	if !ok {
+		return false
+	}
+	shown := fluidShown(frames, bi.at.Frame)
+	fa := fluidAnim{frames: frames}
+	total := 0
+	draw := func(frame float64, reuse bool) (ixDraw, bool) {
+		d := posed
+		if !reuse {
+			at := *bi.at
+			at.Frame = frame
+			m := bi.modifiedAt(o, &at, false)
+			if len(m.Positions) == 0 {
+				return ixDraw{}, false
+			}
+			d = bi.meshDraw(o, m)
+		}
+		if total += len(d.mesh.pos); total > maxMorphDeltas {
+			return ixDraw{}, false
+		}
+		return d, true
+	}
+	tooMany := fmt.Sprintf("the liquid's cached meshes hold more than the %d vertices kiln keeps; the domain keeps the scene's frame", maxMorphDeltas)
+	node := func(name string, d ixDraw, visible bool) *ixNode {
+		k := &ixNode{name: name, m: hiddenNode, draws: []ixDraw{d}}
+		if visible {
+			k.m = polymesh.Identity()
+		}
+		return k
+	}
+	for i, f := range frames {
+		d, ok := draw(float64(f), i == shown)
+		if !ok {
+			bi.bd.drop("simulation", o.Name, tooMany)
+			return false
+		}
+		fa.kids = append(fa.kids, node(fmt.Sprintf("%s %d", o.Name, f), d, i == shown))
+	}
+	d, ok := draw(float64(frames[0]-1), shown < 0)
+	if !ok {
+		bi.bd.drop("simulation", o.Name, tooMany)
+		return false
+	}
+	fa.outside = node(o.Name+" domain", d, shown < 0)
+	n.kids = append(n.kids, fa.kids...)
+	n.kids = append(n.kids, fa.outside)
+	bi.fluids = append(bi.fluids, fa)
+	return true
+}
+
+// hiddenNode is the transform of a node scaled to nothing, which glTF draws nowhere.
+var hiddenNode = polymesh.Mat4{15: 1}
+
+// fluidShown returns the index in frames of the cached frame Blender shows at scene frame x, -1 when it shows the domain's own mesh.
+func fluidShown(frames []int, x float64) int {
+	i, ok := slices.BinarySearch(frames, int(math.Floor(x+1e-6)))
+	if !ok {
+		return -1
+	}
+	return i
+}
+
+// simWeights returns the weights of s's morph at scene frame x: its target for the cached frame at or before x weighs 1, blending linearly to the next cached frame's, the first target before its first cached frame and the last after its last.
+func simWeights(s simAnim, x float64) []float64 {
+	vs := slices.Clone(s.morph.weights)
+	i, _ := slices.BinarySearchFunc(s.frames, x, func(f int, x float64) int { return cmp.Compare(float64(f), x) })
+	switch {
+	case i == len(s.frames):
+		vs[s.first+i-1] = 1
+	case i == 0 || float64(s.frames[i]) == x:
+		vs[s.first+i] = 1
+	default:
+		t := (x - float64(s.frames[i-1])) / float64(s.frames[i]-s.frames[i-1])
+		vs[s.first+i-1], vs[s.first+i] = 1-t, t
+	}
+	return vs
+}
+
+// simClip adds the clip "simulation", which plays the baked simulations simTargets and fluidNodes found over the frames they cache together, each frame at its own time as an action's clip keys it. A point-cached object's morph weights are simWeights at each frame, the base mesh, the scene's frame, adding weight 1 minus the targets'. A liquid domain shows the child of the frame Blender shows and scales the others to nothing, switching just before the next frame, which a second key a thousandth of a frame before it holds.
 func (bi *blendImport) simClip() {
-	if len(bi.sims) == 0 {
+	if len(bi.sims) == 0 && len(bi.fluids) == 0 {
 		return
 	}
 	lo, hi := math.MaxInt, math.MinInt
 	for _, s := range bi.sims {
 		lo, hi = min(lo, s.frames[0]), max(hi, s.frames[len(s.frames)-1])
 	}
+	for _, fa := range bi.fluids {
+		lo, hi = min(lo, fa.frames[0]), max(hi, fa.frames[len(fa.frames)-1])
+	}
 	fps := bi.sc.FPS
 	if fps <= 0 {
 		fps = 24
 	}
+	var xs []float64
+	for f := lo; f <= hi; f++ {
+		xs = append(xs, float64(f))
+		if len(bi.fluids) > 0 && f < hi {
+			xs = append(xs, float64(f+1)-1e-3)
+		}
+	}
 	zero := float64(min(lo, 0))
 	c := ixClip{name: simClipName}
-	for f := lo; f <= hi; f++ {
-		c.times = append(c.times, (float64(f)-zero)/fps)
+	for _, x := range xs {
+		c.times = append(c.times, (x-zero)/fps)
 	}
 	for _, s := range bi.sims {
 		w := ixWeights{morph: s.morph}
-		for f := lo; f <= hi; f++ {
-			vs := slices.Clone(s.morph.weights)
-			i, exact := slices.BinarySearch(s.frames, f)
-			switch {
-			case exact:
-				vs[s.first+i] = 1
-			case i == 0:
-				vs[s.first] = 1
-			case i == len(s.frames):
-				vs[s.first+i-1] = 1
-			default:
-				t := float64(f-s.frames[i-1]) / float64(s.frames[i]-s.frames[i-1])
-				vs[s.first+i-1], vs[s.first+i] = 1-t, t
-			}
-			w.values = append(w.values, vs)
+		for _, x := range xs {
+			w.values = append(w.values, simWeights(s, x))
 		}
 		c.weights = append(c.weights, w)
+	}
+	for _, fa := range bi.fluids {
+		chans := make([]ixChannel, len(fa.kids)+1)
+		for i, k := range fa.kids {
+			chans[i].node = k
+		}
+		chans[len(fa.kids)].node = fa.outside
+		for _, x := range xs {
+			shown := fluidShown(fa.frames, x)
+			if shown < 0 {
+				shown = len(fa.kids)
+			}
+			for i := range chans {
+				m := hiddenNode
+				if i == shown {
+					m = polymesh.Identity()
+				}
+				chans[i].matrices = append(chans[i].matrices, m)
+			}
+		}
+		c.channels = append(c.channels, chans...)
 	}
 	bi.ix.clips = append(bi.ix.clips, c)
 }
