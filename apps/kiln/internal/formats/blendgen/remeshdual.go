@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendvol"
 )
 
 // The Remesh modifier's octree modes and its Remove Disconnected flag as Blender saves them.
@@ -110,12 +111,12 @@ func RemeshOctree(m *blend.Mesh, mode, depth int64, scale float64, removeBelow f
 			perm := [3]vec3{{t[0][a], t[0][u], t[0][v]}, {t[1][a], t[1][u], t[1][v]}, {t[2][a], t[2][u], t[2][v]}}
 			u0, u1 := max(0, int(math.Floor(min(perm[0][1], perm[1][1], perm[2][1])))), min(cells, int(math.Ceil(max(perm[0][1], perm[1][1], perm[2][1]))))
 			v0, v1 := max(0, int(math.Floor(min(perm[0][2], perm[1][2], perm[2][2])))), min(cells, int(math.Ceil(max(perm[0][2], perm[1][2], perm[2][2]))))
-			if count += (u1 - u0 + 1) * (v1 - v0 + 1); count > maxVoxels {
-				return nil, fmt.Errorf("octree depth %d runs more lines of the grid through the mesh than kiln evaluates, %d; lower it", depth, maxVoxels)
+			if count += (u1 - u0 + 1) * (v1 - v0 + 1); count > blendvol.MaxVoxels {
+				return nil, fmt.Errorf("octree depth %d runs more lines of the grid through the mesh than kiln evaluates, %d; lower it", depth, blendvol.MaxVoxels)
 			}
 			for j := u0; j <= u1; j++ {
 				for k := v0; k <= v1; k++ {
-					if x, ok := rowCrossing(perm, float64(j)+remeshNudge[0], float64(k)+remeshNudge[1]); ok {
+					if x, ok := blendvol.RowCrossing(perm, float64(j)+remeshNudge[0], float64(k)+remeshNudge[1]); ok {
 						lines[a][[2]int{j, k}] = append(lines[a][[2]int{j, k}], remeshCrossing{x, ti})
 						if a == 0 {
 							rows[[2]int{j, k}] = append(rows[[2]int{j, k}], x)

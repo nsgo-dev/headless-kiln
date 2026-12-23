@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendvol"
 )
 
 // The Remesh modifier's voxel mode and smooth shading flag as Blender saves them.
@@ -73,7 +74,7 @@ func remeshVoxels(m *blend.Mesh, val blend.Value) (*blend.Mesh, error) {
 	if err != nil {
 		return nil, err
 	}
-	return g.surface(remeshBand*float32(vs), blend.Identity()), nil
+	return g.Surface(remeshBand*float32(vs), blend.Identity()), nil
 }
 
 // levelSet returns the signed distance of the closed surface tris, negative inside, at voxel centres on multiples of vs, as a grid of the band, remeshBand·vs, minus the distance clamped to the band: band on the surface, 0 a band's width outside and beyond, where the grid ends. It measures in index space, each corner divided by vs and rounded to float32 as OpenVDB stores it, so that a face within float32 rounding of a row of centres passes through them, as Blender's does.
@@ -94,7 +95,7 @@ func levelSet(tris [][3]vec3, vs float64) (*Grid, error) {
 		g.Min[a] = int(math.Floor(lo[a])) - 1
 		g.Size[a] = int(math.Ceil(hi[a])) + 1 - g.Min[a] + 1
 	}
-	if err := checkVoxels(g.Size); err != nil {
+	if err := blendvol.CheckVoxels(g.Size); err != nil {
 		return nil, err
 	}
 	nx, ny, nz := g.Size[0], g.Size[1], g.Size[2]
@@ -111,7 +112,7 @@ func levelSet(tris [][3]vec3, vs float64) (*Grid, error) {
 		for k := k0; k <= k1; k++ {
 			for j := j0; j <= j1; j++ {
 				c := centre(0, j, k)
-				if x, ok := rowCrossing(t, c[1]+nudgeY, c[2]+nudgeZ); ok {
+				if x, ok := blendvol.RowCrossing(t, c[1]+nudgeY, c[2]+nudgeZ); ok {
 					rows[k*ny+j] = append(rows[k*ny+j], x)
 				}
 			}
@@ -142,7 +143,7 @@ func levelSet(tris [][3]vec3, vs float64) (*Grid, error) {
 			for j := r[0][1]; j <= r[1][1]; j++ {
 				for i := r[0][0]; i <= r[1][0]; i++ {
 					n := (k*ny+j)*nx + i
-					dist[n] = min(dist[n], pointTriangle(centre(i, j, k), t))
+					dist[n] = min(dist[n], blendvol.PointTriangle(centre(i, j, k), t))
 				}
 			}
 		}
