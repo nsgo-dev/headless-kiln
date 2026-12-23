@@ -32,7 +32,7 @@ func (b *beveller) carry() *blend.Mesh {
 			d.EdgeSource[i] = src
 		}
 	}
-	// The weights of each corner over the corners of its source face, at its point rounded to the precision Blender keeps positions in.
+	// The weights of each corner over the corners of its source face, at its point rounded to the precision Blender keeps positions in; a weight the rounding alone gives, to a corner off the edge a point lies on, is none.
 	planes := map[int32][]vec3{}
 	weigh := func(f int32, p vec3) []float64 {
 		ring, ok := planes[f]
@@ -40,7 +40,18 @@ func (b *beveller) carry() *blend.Mesh {
 			ring = b.faceRing(int(f))
 			planes[f] = ring
 		}
-		return meanValueWeights(ring[1:], onPlane(ring, f64(f32(p))))
+		w := meanValueWeights(ring[1:], onPlane(ring, f64(f32(p))))
+		sum := 0.0
+		for i := range w {
+			if math.Abs(w[i]) < 1e-6 {
+				w[i] = 0
+			}
+			sum += w[i]
+		}
+		for i := range w {
+			w[i] /= sum
+		}
+		return w
 	}
 	weights := make([][]float64, len(out.CornerVerts))
 	d.CornerSource = make([]int32, len(out.CornerVerts))
