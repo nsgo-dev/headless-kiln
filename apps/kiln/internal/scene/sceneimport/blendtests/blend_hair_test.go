@@ -11,6 +11,7 @@ import (
 	"testing/fstest"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sceneimport"
 )
@@ -200,7 +201,7 @@ func TestConvertBlendHairParticles(t *testing.T) {
 		t.Errorf("no lines for %v", want)
 	}
 	for _, d := range []struct{ kind, target, detail string }{
-		{"particles", "Scalp", `the emitter "Sparks" renders its particles as lines, paths`},
+		{"particles", "Scalp", `the emitter "Sparks" renders its particles as lines or paths`},
 		{"particles", "Scalp", `the hair particle system "Wild" is left out: it was never edited in Particle Edit mode`},
 		{"material", "Scalp", `the material of hair particle system "Groom" is left out of its glTF lines`},
 		{"particles", "Kids", "grows child hairs"},
@@ -299,13 +300,12 @@ func TestConvertBlendEmitterParticles(t *testing.T) {
 		}
 	}
 	if counts["Rocks.Rocks"] != 0 {
-		t.Errorf("Rocks, which renders objects, is drawn as points")
+		t.Errorf("Rocks, which renders an object it does not name, is drawn as points")
 	}
 	for _, d := range []struct{ kind, target, detail string }{
 		{"particles", "Ghosts", "unborn or dead particles"},
 		{"particles", "Drift", "random lifetimes"},
 		{"particles", "Drift", "random sizes"},
-		{"particles", "Rocks", "renders its particles as lines, paths, objects or a collection"},
 		{"animation", "Sparks", "drawn as they are at frame 7, not animated"},
 	} {
 		if !slices.ContainsFunc(rep.Dropped, func(x sceneimport.Drop) bool {
@@ -371,5 +371,81 @@ func TestConvertBlendDeformCurvesOnSurface(t *testing.T) {
 	}
 	for name := range want {
 		t.Errorf("no node draws %s", name)
+	}
+}
+
+// TestConvertBlendParticleInstances converts the emitters of package blendhair's testdata/instances_b52.blend, which render their particles as an object or a collection, at the frame the file was saved on: each becomes a node <object>.<system> holding the copies Blender makes at that frame, which testdata/gen/make_instances.py records, each at Blender's world transform within 1e-4. Picked, which picks its collection's objects at random, and Varied, whose particles have random sizes the file does not keep, are reported, and Turned, which hides its emitter in renders, draws no mesh of its own.
+func TestConvertBlendParticleInstances(t *testing.T) {
+	data, err := os.ReadFile("../../../formats/blendhair/testdata/instances_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile("../../../formats/blendhair/testdata/instances_b52.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want map[string]map[string][][]any
+	if err := json.Unmarshal(raw, &want); err != nil {
+		t.Fatal(err)
+	}
+	glb, rep, err := sceneimport.ConvertBlend(data, fstest.MapFS{}, ".", sceneimport.BlendOptions{Pose: sceneimport.PoseCurrent})
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := gltf.Load(glb, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := doc.ComputeWorldMatrices(); err != nil {
+		t.Fatal(err)
+	}
+	// glTF's frame turns Blender's (x, y, z) to (x, z, -y), the copied mesh's points and the copies' places alike.
+	yUp := func(x, y, z float64) math3d.Vec3 { return math3d.Vec3{X: float32(x), Y: float32(z), Z: float32(-y)} }
+	for name, frames := range want {
+		if name == "Picked" || name == "Varied" {
+			continue
+		}
+		at := slices.IndexFunc(doc.Nodes, func(n gltf.Node) bool { return n.Name == name+"."+name })
+		if at < 0 {
+			t.Errorf("no node %s.%s", name, name)
+			continue
+		}
+		kids := doc.Nodes[at].Children
+		if len(kids) != len(frames["7"]) {
+			t.Errorf("%s: %d copies, want %d", name, len(kids), len(frames["7"]))
+			continue
+		}
+		for k, w := range frames["7"] {
+			n := doc.Nodes[kids[k]]
+			if n.Name != w[0].(string) {
+				t.Errorf("%s copy %d is of %s, want %s", name, k, n.Name, w[0])
+			}
+			m := func(r, c int) float64 { return w[2+4*r+c].(float64) }
+			for _, v := range [][3]float64{{0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}} {
+				b := [3]float64{}
+				for r := range 3 {
+					b[r] = m(r, 0)*v[0] + m(r, 1)*v[1] + m(r, 2)*v[2] + m(r, 3)
+				}
+				g, e := n.WorldMatrix.TransformPoint(yUp(v[0], v[1], v[2])), yUp(b[0], b[1], b[2])
+				if math.Abs(float64(g.X-e.X)) > 1e-4 || math.Abs(float64(g.Y-e.Y)) > 1e-4 || math.Abs(float64(g.Z-e.Z)) > 1e-4 {
+					t.Errorf("%s copy %d takes %v to %v, want Blender's %v", name, k, v, g, e)
+					break
+				}
+			}
+		}
+	}
+	for _, d := range [][2]string{{"Picked", "at random"}, {"Varied", "random sizes"}} {
+		if !slices.ContainsFunc(rep.Dropped, func(x sceneimport.Drop) bool {
+			return x.Kind == "particles" && x.Target == d[0] && strings.Contains(x.Detail, d[1])
+		}) {
+			t.Errorf("%s is not reported as %s: %+v", d[0], d[1], rep.Dropped)
+		}
+	}
+	// A node left with nothing to draw is left out of the GLB.
+	if at := slices.IndexFunc(doc.Nodes, func(n gltf.Node) bool { return n.Name == "Turned" }); at >= 0 && doc.Nodes[at].Mesh >= 0 {
+		t.Errorf("Turned, which hides its emitter in renders, draws its mesh")
+	}
+	if at := slices.IndexFunc(doc.Nodes, func(n gltf.Node) bool { return n.Name == "Plain" }); at < 0 || doc.Nodes[at].Mesh < 0 {
+		t.Errorf("Plain, which shows its emitter, is missing or draws no mesh")
 	}
 }

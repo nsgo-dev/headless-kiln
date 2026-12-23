@@ -73,7 +73,7 @@ func (bi *blendImport) hair(o *blend.Object, n *ixNode) {
 	}
 }
 
-// emitter adds the particles emitter system s of mesh object o, read from its Particle System modifier md, shows at the posed frame below o's node n, as Blender renders particles drawn as halos: a node named <object>.<system> drawing them as a point cloud, glTF points or, with -point-cloud spheres, spheres, each particle's size its radius. The particles alive at the frame and their places come from the system's point cache (blendhair.System.Show). Particles rendered otherwise, a cache that cannot be read or does not hold the frame, the unborn and dead particles Blender shows, and random lifetimes and sizes, which the file does not keep, are reported.
+// emitter adds the particles emitter system s of mesh object o, read from its Particle System modifier md, shows at the posed frame below o's node n, in a node named <object>.<system>: particles drawn as halos as a point cloud, glTF points or, with -point-cloud spheres, spheres, each particle's size its radius, and particles rendered as an object or a collection as the copies of it Blender makes on them (blendhair.System.Instances), in a node of that name at the scene's root instead. The particles alive at the frame, their places, rotations and sizes come from the system's point cache (blendhair.System.Show). Particles rendered as lines or paths, a cache that cannot be read or does not hold the frame, the unborn and dead particles Blender shows, random lifetimes and sizes, which the file does not keep, and a collection's objects picked at random are reported.
 func (bi *blendImport) emitter(o *blend.Object, n *ixNode, md blend.Modifier, s *blendhair.System) {
 	drop := func(kind, format string, args ...any) {
 		bi.bd.drop(kind, o.Name, fmt.Sprintf(format, append([]any{s.Name}, args...)...))
@@ -82,8 +82,16 @@ func (bi *blendImport) emitter(o *blend.Object, n *ixNode, md blend.Modifier, s 
 	case blendhair.RenderNone:
 		return
 	case blendhair.RenderHalo:
+	case blendhair.RenderObject, blendhair.RenderCollection:
+		// Blender draws nothing for a system that names no object, an empty collection or only counts of zero.
+		if len(s.Instancing.Objects) == 0 {
+			return
+		}
+		if s.Instancing.Random {
+			drop("particles", "the emitter %q picks the objects of its collection for its particles at random, from a seed the file does not keep; they are taken in turn")
+		}
 	default:
-		drop("particles", "the emitter %q renders its particles as lines, paths, objects or a collection, which kiln does not draw; it is left out")
+		drop("particles", "the emitter %q renders its particles as lines or paths, which kiln does not draw; it is left out")
 		return
 	}
 	c, err := blendsim.Open(s.Cache, o.Name, blendsim.KindParticles, bi.at.FileName, md.Open)
@@ -119,6 +127,16 @@ func (bi *blendImport) emitter(o *blend.Object, n *ixNode, md blend.Modifier, s 
 	}
 	if len(c.Frames()) > 1 {
 		drop("animation", "the particles of emitter %q are drawn as they are at frame %d, not animated", frame)
+	}
+	if s.Instancing != nil {
+		// The copies hang from a node at the scene's root, at their world transforms: below an emitter that scales unevenly they would shear, which a node cannot.
+		pn := &ixNode{name: o.Name + "." + s.Name, m: polymesh.Identity()}
+		reported := map[*blend.Object]bool{}
+		for _, c := range s.Instances(sh) {
+			bi.copyObject(o, pn, c.Object, c.World, reported)
+		}
+		bi.ix.roots = append(bi.ix.roots, pn)
+		return
 	}
 	inv, ok := o.World.Inverse()
 	if !ok {

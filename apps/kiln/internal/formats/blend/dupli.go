@@ -3,6 +3,7 @@ package blend
 
 import (
 	"math"
+	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
 )
@@ -26,6 +27,10 @@ type Dupli struct {
 // duplis gives each mesh object that instances its children on its vertices or faces the copies Blender makes: per vertex or face and child, the child's world transform moved by the vertex or face centre's offset from the instancing object in the world, and, turned in the child's own frame, by the vertex normal when the object aligns its copies to it, or by each face's frame and, when the object scales them, its size. The children it instances are hidden where they are, as Blender hides them.
 func (r *reader) duplis(objects []*Object) {
 	for _, o := range objects {
+		// An object that emits particles shows itself in renders as an instancing object does (Particles > Render > Show Emitter).
+		if slices.ContainsFunc(o.Modifiers, func(md Modifier) bool { return md.Viewport && md.Kind == "particlesystem" }) {
+			o.HideInstancer = o.Value.Int("duplicator_visibility_flag")&dupliRender == 0
+		}
 		flag := o.Value.Int("transflag")
 		if flag&(dupliVerts|dupliFaces) == 0 || o.Type != "mesh" || o.Mesh == nil || len(o.Mesh.Positions) == 0 {
 			continue

@@ -148,7 +148,7 @@ type Object struct {
 	GreasePencil *GreasePencil
 	// Instance is the collection an empty instances, nil for none.
 	Instance *Collection
-	// Duplis are the copies of its children a mesh object instances on its vertices or faces; InstancedBy is the object whose copies stand for this one, which Blender then hides where it is, and HideInstancer says the instancing object itself is hidden in renders.
+	// Duplis are the copies of its children a mesh object instances on its vertices or faces; InstancedBy is the object whose copies stand for this one, which Blender then hides where it is, and HideInstancer says the instancing object, or an object emitting particles, is itself hidden in renders.
 	Duplis        []Dupli
 	InstancedBy   *Object
 	HideInstancer bool
@@ -183,9 +183,9 @@ type Modifier struct {
 	Kind string
 	// Viewport and Render say whether the modifier is on in the viewport and in renders.
 	Viewport, Render bool
-	// Objects holds the objects the modifier names by field, such as a mirror's mirror_ob, with their world transforms.
+	// Objects holds the objects the modifier names by field, such as a mirror's mirror_ob, with their world transforms; a Particle System modifier's hold the instance_object its particle settings render particles as.
 	Objects map[string]*Object
-	// Collections holds the objects of each collection the modifier names by field, such as a Boolean's collection, its child collections' among them, each once.
+	// Collections holds the objects of each collection the modifier names by field, such as a Boolean's collection, its own first and then its child collections', each once; a Particle System modifier's hold its particle settings' instance_collection.
 	Collections map[string][]*Object
 	Value       Value
 	// Scene is the scene the modifier is read in, whose current frame and frame rate a modifier that changes over time, such as Build or Mesh Cache, is evaluated at.
@@ -913,7 +913,36 @@ func (r *reader) modifier(md Value) Modifier {
 			}
 		}
 	}
+	if m.Type == "ParticleSystemModifierData" {
+		r.particleRefs(&m, md.Get("psys").Get("part"))
+	}
 	return m
+}
+
+// particleRefs adds to Particle System modifier m the object and collection its particle settings part render particles as, which part names rather than the modifier, under the settings' field names instance_object and instance_collection.
+func (r *reader) particleRefs(m *Modifier, part Value) {
+	if !part.Valid() {
+		return
+	}
+	if b := part.Deref("instance_object", "dup_ob"); b != nil && r.f.View(b).Valid() {
+		if m.Objects == nil {
+			m.Objects = map[string]*Object{}
+		}
+		m.Objects["instance_object"] = r.object(b)
+		r.refs = append(r.refs, m.Objects["instance_object"])
+	}
+	if col := part.Get("instance_collection", "dup_group"); col.Valid() {
+		if m.Collections == nil {
+			m.Collections = map[string][]*Object{}
+		}
+		obs := []*Object{}
+		for _, b := range collectionObjects(col) {
+			o := r.object(b)
+			obs = append(obs, o)
+			r.refs = append(r.refs, o)
+		}
+		m.Collections["instance_collection"] = obs
+	}
 }
 
 func (r *reader) armature(v Value) *Armature {
