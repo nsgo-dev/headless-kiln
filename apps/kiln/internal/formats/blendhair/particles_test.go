@@ -92,6 +92,11 @@ func readHair(t *testing.T) *blend.Scene {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return readBlend(t, data)
+}
+
+func readBlend(t *testing.T, data []byte) *blend.Scene {
+	t.Helper()
 	sc, err := blend.Read(data)
 	if err != nil {
 		t.Fatal(err)

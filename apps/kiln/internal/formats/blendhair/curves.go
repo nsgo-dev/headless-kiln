@@ -1,4 +1,4 @@
-// Package blendhair evaluates the hair of .blend files: Curves objects' curves at the points Blender draws them through.
+// Package blendhair evaluates the hair and particles of .blend files: Curves objects' curves at the points Blender draws them through, hair particle systems' hairs along the paths Blender draws, and the particles emitters show at a frame.
 //
 // It was written from Blender's manual and from the curves Blender 5.2 evaluates for the fixture testdata/gen/make_curves.py makes, read through geometry nodes' Curve to Mesh, which the tests compare against; no Blender source was read to write it.
 package blendhair

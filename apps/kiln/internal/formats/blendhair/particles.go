@@ -1,6 +1,6 @@
 package blendhair
 
-// Hair particle systems. This file was written from Blender's manual (Physics > Particles > Hair) and from the hair paths Blender 5.2 draws for the fixture testdata/gen/make_hair.py makes, read through ParticleSystem.co_hair, together with files saved with each setting changed and files with single hair keys moved, which showed the settings' stored values, the face frame a hair grows in and the weights its keys are interpolated with; no Blender source was read to write it.
+// Particle systems and their hair. This file was written from Blender's manual (Physics > Particles > Hair) and from the hair paths Blender 5.2 draws for the fixture testdata/gen/make_hair.py makes, read through ParticleSystem.co_hair, together with files saved with each setting changed and files with single hair keys moved, which showed the settings' stored values, the face frame a hair grows in and the weights its keys are interpolated with; no Blender source was read to write it.
 
 import (
 	"math"
@@ -15,8 +15,11 @@ const (
 	TypeHair    = 2
 	// ParticleSettings.ren_as
 	RenderNone = 0
+	RenderHalo = 1
 	RenderPath = 6
-	// ParticleSettings.flag: B-Spline interpolation of the hair keys.
+	// ParticleSettings.flag: unborn and dead particles shown, and B-Spline interpolation of the hair keys.
+	settingsUnborn  = 0x20
+	settingsDead    = 0x40
 	settingsBSpline = 0x400
 	// ParticleSystem.flag: the hair is simulated by hair dynamics, and the hair has been edited in Particle Edit mode, without which Blender grows it anew from its distribution and ignores the keys the file stores.
 	systemDynamics = 0x4
@@ -55,6 +58,16 @@ type System struct {
 	Material int
 	// Particles are the hairs the file stores, nil for an unedited system that has never been edited.
 	Particles []Particle
+	// Count is the number of particles an emitter emits, from frame Start to frame End, each living Lifetime frames; RandomLifetime and RandomSize are how much their lifetimes and sizes vary at random from Lifetime and Size.
+	Count                int
+	Start, End, Lifetime float64
+	Size                 float64
+	RandomLifetime       float64
+	RandomSize           float64
+	// ShowUnborn and ShowDead are whether the emitter shows its particles before they are born and after they die.
+	ShowUnborn, ShowDead bool
+	// Cache is the system's point cache (blendsim.Open reads it).
+	Cache blend.Value
 }
 
 // Particle is one hair as the file stores it.
@@ -84,7 +97,12 @@ func ReadSystem(md blend.Modifier) *System {
 		s.BSpline = part.Int("flag")&settingsBSpline != 0
 		s.Steps = min(max(int(part.Int("ren_step")), 0), maxSteps)
 		s.Material = int(part.Int("omat"))
+		s.Count = int(part.Int("totpart"))
+		s.Start, s.End, s.Lifetime = part.Float("sta"), part.Float("end"), part.Float("lifetime")
+		s.Size, s.RandomLifetime, s.RandomSize = part.Float("size"), part.Float("randlife"), part.Float("randsize")
+		s.ShowUnborn, s.ShowDead = part.Int("flag")&settingsUnborn != 0, part.Int("flag")&settingsDead != 0
 	}
+	s.Cache = ps.Get("pointcache")
 	for _, p := range ps.Elems("particles") {
 		q := Particle{Face: int(p.Int("num"))}
 		for i, w := range p.Floats("fuv") {
