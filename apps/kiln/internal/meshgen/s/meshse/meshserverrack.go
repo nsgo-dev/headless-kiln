@@ -13,7 +13,7 @@ import (
 
 var MeshserverrackCommand = &clikit.Command{
 	Name:    "meshserverrack",
-	Summary: "Generate procedural datacenter, network, retro tape mainframe, tactical, and quantum AI server rack GLBs",
+	Summary: "Generate procedural datacenter, network, retro tape mainframe, tactical, quantum AI, blade enterprise, liquid-cooled and mainframe server rack GLBs",
 	Define:  msvrDefine,
 }
 
@@ -41,10 +41,11 @@ func msvrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		ledAColor    string
 		ledBColor    string
 		asJSON       bool
+		blade        msvblFlags
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "server rack `preset`: datacenter, network, retro, tactical, or quantum")
+	fs.StringVar(&preset, "preset", defaults.Preset, "server rack `preset`: datacenter, network, retro, tactical, or quantum, or enterprise, liquid or mainframe for the blade server cabinet, liquid-cooled AI supercomputer and retro tape-drive mainframe, which take -material and -lit, -units 4 to 24 blade slots and -door-open 0 or 108, and default to 0.80 x 1.10 x 2.10 m with 12 slots")
 	fs.Float64Var(&width, "width", defaults.Width, "cabinet `width` in meters (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "cabinet `depth` in meters (0 uses preset default)")
 	fs.Float64Var(&height, "height", defaults.Height, "cabinet `height` in meters (0 uses preset default)")
@@ -59,6 +60,7 @@ func msvrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&ledAColor, "led-a-color", "", "optional `#RRGGBB` override for primary emissive status LEDs / coolant tubes")
 	fs.StringVar(&ledBColor, "led-b-color", "", "optional `#RRGGBB` override for secondary emissive status LEDs")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	blade.define(fs)
 
 	return func(args []string) error {
 		if len(args) != 0 {
@@ -70,10 +72,22 @@ func msvrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if msvblValidStyle(preset) {
+			return msvblRun(a, set, msvblArgs{
+				preset: preset, width: width, depth: depth, height: height, units: units, doorOpen: doorOpen, seed: seed, out: outPath, asJSON: asJSON, flags: blade,
+			})
+		}
 		switch preset {
 		case "datacenter", "network", "retro", "tactical", "quantum":
 		default:
-			return clikit.Usagef("-preset must be datacenter, network, retro, tactical, or quantum, got %q", preset)
+			return clikit.Usagef("-preset must be datacenter, network, retro, tactical, quantum, enterprise, liquid, or mainframe, got %q", preset)
+		}
+		for _, name := range msvblOnly {
+			if set[name] {
+				return clikit.Usagef("-%s applies to -preset enterprise, liquid, or mainframe only", name)
+			}
 		}
 
 		if math.IsNaN(width) || math.IsInf(width, 0) || width < 0 {
