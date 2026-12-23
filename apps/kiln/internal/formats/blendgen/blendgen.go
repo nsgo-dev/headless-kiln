@@ -1,4 +1,4 @@
-// Package blendgen evaluates Blender's generate and cache modifiers on a .blend mesh: Boolean, Build, Mesh Cache, Mesh Sequence Cache, Multiresolution, Ocean, Remesh (Voxel), Screw, Skin, Subdivision Surface and Wireframe. Each makes the mesh, or moves its vertices, as Blender's does, carrying each element's attributes along from the element it comes from.
+// Package blendgen evaluates Blender's generate and cache modifiers on a .blend mesh: Boolean, Build, Mesh Cache, Mesh Sequence Cache, Multiresolution, Ocean, Remesh (Voxel), Screw, Skin, Solidify, Subdivision Surface and Wireframe. Each makes the mesh, or moves its vertices, as Blender's does, carrying each element's attributes along from the element it comes from.
 //
 // The evaluators are written from Blender's manual and from the meshes Blender itself evaluates for the fixtures the scripts in testdata/gen make, which the tests compare against; no Blender source was read to write them. Subdivision Surface and Multiresolution refine through the subdiv package, which follows OpenSubdiv, and Boolean cuts through the cadcore package's mesh boolean.
 package blendgen
@@ -20,6 +20,7 @@ var Modifiers = map[string]func(o *blend.Object, m *blend.Mesh, md blend.Modifie
 	"remesh":       Remesh,
 	"screw":        Screw,
 	"skin":         Skin,
+	"solidify":     Solidify,
 	"subsurf":      Subsurf,
 	"volumetomesh": VolumeToMesh,
 	"wireframe":    Wireframe,
