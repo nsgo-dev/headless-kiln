@@ -78,6 +78,7 @@ func joinScenes(parts []blendScenePart, order []string) ([]byte, error) {
 	lists := map[string][]any{}
 	var bin []byte
 	var sceneNodes [][]any
+	var sceneExtras []any
 	used, required := map[string]bool{}, map[string]bool{}
 	for pi, p := range parts {
 		g, err := splitGLB(p.glb)
@@ -116,13 +117,15 @@ func joinScenes(parts []blendScenePart, order []string) ([]byte, error) {
 		for _, k := range glbKinds {
 			lists[k] = append(lists[k], glbList(doc, k)...)
 		}
-		var roots []any
+		var roots, extras any
 		if scs := glbList(doc, "scenes"); len(scs) > 0 {
 			if sc, ok := scs[0].(map[string]any); ok {
-				roots, _ = sc["nodes"].([]any)
+				roots, extras = sc["nodes"], sc["extras"]
 			}
 		}
-		sceneNodes = append(sceneNodes, roots)
+		l, _ := roots.([]any)
+		sceneNodes = append(sceneNodes, l)
+		sceneExtras = append(sceneExtras, extras)
 		for _, k := range glbStrings(doc["extensionsUsed"]) {
 			used[k] = true
 		}
@@ -151,6 +154,9 @@ func joinScenes(parts []blendScenePart, order []string) ([]byte, error) {
 		// Blender's glTF exporter writes an empty scene without nodes, as glTF requires at least one where it has the property.
 		if len(sceneNodes[pi]) > 0 {
 			sc["nodes"] = sceneNodes[pi]
+		}
+		if sceneExtras[pi] != nil {
+			sc["extras"] = sceneExtras[pi]
 		}
 		scenes = append(scenes, sc)
 	}

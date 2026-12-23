@@ -1323,6 +1323,7 @@ kiln import [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.
 | --- | --- | --- |
 | `-bake-size pixels` |  | width and height in pixels of the maps a .blend material's node tree is baked to where glTF cannot draw it from the material's own images; 0 takes the material's largest image, or 1024 |
 | `-center` | `true` | center the imported model horizontally at X=0, Z=0 (default false for a .map, whose origin places its level, and a .blend file staged with -look blend) |
+| `-extras` |  | write a .blend file's custom properties to the extras of the glTF nodes, meshes, materials, cameras, lights, joints, animations and scenes made from its objects, mesh data, materials, cameras, lights, bones, actions and scenes, as Blender's glTF exporter does with Custom Properties on |
 | `-floor` | `true` | add a ground plane under the imported model, wide enough for kiln turntable and fading out before its edge, with its material in \<scene stem>.floor.material.yaml (default false for a .map, which has floors of its own, and a .blend file staged with -look blend) |
 | `-ground` | `true` | place the bottom of the imported model at Y=0 (default false for a .map and a .blend file staged with -look blend) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -1366,6 +1367,7 @@ kiln convert [flags] <model.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-bake-size pixels` |  | width and height in pixels of the maps a .blend material's node tree is baked to where glTF cannot draw it from the material's own images; 0 takes the material's largest image, or 1024 |
+| `-extras` |  | write a .blend file's custom properties to the extras of the glTF nodes, meshes, materials, cameras, lights, joints, animations and scenes made from its objects, mesh data, materials, cameras, lights, bones, actions and scenes, as Blender's glTF exporter does with Custom Properties on |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-map-scale metres` | `0.03125` | metres one unit of a .map spans; the default, 1/32, stands Quake's 56-unit player 1.75 m tall and TrenchBroom's 16-unit grid at half a metre, as func\_godot imports them |
 | `-o file` |  | output .glb file (default \<input dir>/\<input stem>.glb) |
