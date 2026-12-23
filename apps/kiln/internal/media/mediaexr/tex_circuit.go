@@ -47,7 +47,7 @@ const (
 
 const tcrcDistInf = float32(1e9)
 
-// ListTexCircuitPresets returns all supported texcircuit presets in canonical order.
+// ListTexCircuitPresets returns all supported circuit presets in canonical order.
 func ListTexCircuitPresets() []string {
 	return []string{
 		string(TexCircuitPresetPCBGreen),
@@ -58,7 +58,7 @@ func ListTexCircuitPresets() []string {
 	}
 }
 
-// ParseTexCircuitPreset validates and normalizes a texcircuit preset name.
+// ParseTexCircuitPreset validates and normalizes a circuit preset name.
 func ParseTexCircuitPreset(raw string) (TexCircuitPreset, error) {
 	p := TexCircuitPreset(strings.ToLower(strings.TrimSpace(raw)))
 	switch p {
@@ -69,7 +69,7 @@ func ParseTexCircuitPreset(raw string) (TexCircuitPreset, error) {
 		TexCircuitPresetBlueprint:
 		return p, nil
 	default:
-		return "", fmt.Errorf("unknown gen tex circuit preset %q (want %s)", raw, strings.Join(ListTexCircuitPresets(), ", "))
+		return "", fmt.Errorf("unknown circuit preset %q (want %s)", raw, strings.Join(ListTexCircuitPresets(), ", "))
 	}
 }
 

@@ -1106,32 +1106,6 @@ kiln gen tex cinderblock [flags]
 | `-tint #RRGGBB` |  | optional base concrete or paint #RRGGBB hex color override |
 | `-wear intensity` | `0.35` | weathering, scuffing, chipping, and grime intensity (0..1) |
 
-## kiln gen tex circuit
-
-Synthesize seamless procedural sci-fi PCB circuit board, 45-degree trace, via pad, and microchip textures.
-
-```sh
-kiln gen tex circuit [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-bg #RRGGBB` |  | board solder-mask #RRGGBB hex color override |
-| `-chips blocks` | `4` | number of IC microchip blocks with perimeter pins (0..32) |
-| `-density density` | `0.7` | trace population density (0.1..1) |
-| `-glow radius` |  | outer emissive glow radius in pixels around traces and vias (0..12) |
-| `-grid cells` | `24` | toroidal routing grid cells per axis (8..128) |
-| `-height height` | `512` | output texture height in pixels (16..4096) |
-| `-heightmap` |  | output grayscale height and emissive mask (bright features on black) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output circuit texture PNG file (required) |
-| `-pad #RRGGBB` |  | solder via pad #RRGGBB hex color override |
-| `-preset preset` | `pcb-green` | circuit palette preset (pcb-green, cyber-cyan, crimson-core, gold-wafer, blueprint) |
-| `-seed seed` | `1` | deterministic RNG seed |
-| `-trace #RRGGBB` |  | copper or neon trace #RRGGBB hex color override |
-| `-trace-width pixels` | `2.5` | trace line width in pixels (0.8..16) |
-| `-width width` | `512` | output texture width in pixels (16..4096) |
-
 ## kiln gen tex circuitboard
 
 Synthesize seamless procedural PCB circuit board PBR textures (motherboard, cyber, vintage).
@@ -1172,7 +1146,7 @@ kiln gen tex circuitgold [flags]
 
 ## kiln gen tex circuitry
 
-Synthesize seamless procedural sci-fi PCB, cyberpunk glowing traces, IC chip pads, and alien circuitry PBR textures.
+Synthesize seamless procedural sci-fi PCB, cyberpunk glowing traces, IC chip pads, and alien circuitry PBR textures, or 45-degree palette-preset circuit boards with microchips and glow.
 
 ```sh
 kiln gen tex circuitry [flags]
@@ -1183,6 +1157,7 @@ kiln gen tex circuitry [flags]
 | `-bg-color #RRGGBB` |  | optional substrate #RRGGBB hex color override |
 | `-chips packages` | `4` | number of IC chip packages (0..16) |
 | `-density density` | `0.7` | trace fill density (0.2..1) |
+| `-glow radius` |  | with -preset, outer emissive glow radius in pixels around traces and vias (0..12) |
 | `-grid count` | `24` | routing grid cell count (8..64) |
 | `-height height` | `512` | output texture height in pixels (1..4096) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -1192,9 +1167,11 @@ kiln gen tex circuitry [flags]
 | `-out-height file` |  | optional companion heightmap PNG file |
 | `-out-metallic file` |  | optional companion metallic mask PNG file |
 | `-pad-color #RRGGBB` |  | optional via pad #RRGGBB hex color override |
+| `-preset preset` |  | draw a 45-degree circuit board with microchips in this palette preset (pcb-green, cyber-cyan, crimson-core, gold-wafer, blueprint) instead of a -style: -width and -height are 16..4096, -grid 8..128, -density 0.1..1, -chips 0..32, -seed defaults to 1, -mode is albedo or height (grayscale height and emissive mask), and -trace-width and -glow apply |
 | `-seed seed` | `42` | deterministic routing and chip layout seed |
 | `-style style` | `pcb` | circuitry visual style (pcb, cyberpunk, gold, blueprint, alien) |
 | `-trace-color #RRGGBB` |  | optional conductive trace #RRGGBB hex color override |
+| `-trace-width pixels` | `2.5` | with -preset, trace line width in pixels (0.8..16) |
 | `-width width` | `512` | output texture width in pixels (1..4096) |
 
 ## kiln gen tex claycourt
