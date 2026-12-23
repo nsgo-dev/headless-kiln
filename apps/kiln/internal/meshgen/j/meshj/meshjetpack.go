@@ -80,7 +80,7 @@ func mjtpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&preset, "preset", mjtpDefaultPreset, "jetpack `preset`: scifi, retro, bounty, winged, steampunk, or rack")
 	fs.Float64Var(&scale, "scale", mjtpDefaultScale, "uniform `scale` factor (> 0)")
 	fs.BoolVar(&wings, "wings", mjtpDefaultWings, "include deployable stabilizer wings")
-	fs.BoolVar(&glow, "glow", mjtpDefaultGlow, "include emissive thruster core and status strips")
+	fs.BoolVar(&glow, "lit", mjtpDefaultGlow, "include emissive thruster core and status strips")
 	fs.StringVar(&finish, "finish", "", "surface `finish`: chrome, tactical, bounty, brass, or arctic (empty uses preset default)")
 	fs.Int64Var(&seed, "seed", mjtpDefaultSeed, "deterministic PRNG `seed` for surface detail variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

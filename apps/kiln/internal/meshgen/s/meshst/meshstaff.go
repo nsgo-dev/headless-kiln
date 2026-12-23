@@ -38,7 +38,7 @@ func mstfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&style, "style", string(defaults.Style), "staff archetype: arcane, druid, cleric, crescent, or scepter")
 	fs.Float64Var(&length, "length", defaults.Length, "total staff length in `metres` (0 uses style default: 1.75m, or 0.65m for scepter)")
-	fs.BoolVar(&glow, "glow", defaults.Glow, "illuminate the crystal/orb focus material with emissive output")
+	fs.BoolVar(&glow, "lit", defaults.Glow, "illuminate the crystal/orb focus material with emissive output")
 	fs.StringVar(&shaftColor, "shaft-color", "", "optional sRGB `#RRGGBB` override for the shaft material")
 	fs.StringVar(&metalColor, "metal-color", "", "optional sRGB `#RRGGBB` override for metallic hardware and prongs")
 	fs.StringVar(&gemColor, "gem-color", "", "optional sRGB `#RRGGBB` override for the crystal/orb focus")

@@ -137,7 +137,7 @@ func TestMeshSpellbookFlagsAndColors(t *testing.T) {
 		}
 	}
 
-	// Explicit -open=false and -glow=false on lectern vs open+glow.
+	// Explicit -open=false and -lit=false on lectern vs open+glow.
 	_, repOpenGlow, err := mspbBuild(mspbOptions{preset: "lectern", scale: 1.0, open: true, glow: true, color: "indigo", seed: 1})
 	if err != nil {
 		t.Fatalf("build open+glow: %v", err)

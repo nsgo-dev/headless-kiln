@@ -46,7 +46,7 @@ func mrckDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&roughness, "roughness", defaults.Roughness, "surface displacement and angularity `strength` (0..1)")
 	fs.BoolVar(&flatShade, "flat", defaults.FlatShade, "use flat per-triangle normals (defaults to true for lowpoly and crystal)")
 	fs.Float64Var(&moss, "moss", defaults.Moss, "upward-facing moss `strength` baked into COLOR_0 (0..1)")
-	fs.StringVar(&color, "color", defaults.Color, "base rock `color` in #RRGGBB hex")
+	fs.StringVar(&color, "base-color", defaults.Color, "base rock `color` in #RRGGBB hex")
 	fs.StringVar(&mossColor, "moss-color", defaults.MossColor, "moss tint `color` in #RRGGBB hex")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

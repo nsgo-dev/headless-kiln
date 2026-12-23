@@ -152,7 +152,7 @@ func mgrdParseColor(s string) ([3]float32, error) {
 	}
 	hexStr := strings.TrimPrefix(raw, "#")
 	if len(hexStr) != 6 {
-		return [3]float32{}, fmt.Errorf("gen mesh grid: color %q must be #RRGGBB", s)
+		return [3]float32{}, fmt.Errorf("gen mesh grid: base-color %q must be #RRGGBB", s)
 	}
 	v, err := strconv.ParseUint(hexStr, 16, 32)
 	if err != nil {

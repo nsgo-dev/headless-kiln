@@ -78,7 +78,7 @@ func TestMeshPyramidCLIAllStyles(t *testing.T) {
 func TestMeshPyramidCLIScifiGlowDefaultAndOverrides(t *testing.T) {
 	dir := t.TempDir()
 
-	// scifi should default glow=true when -glow is omitted.
+	// scifi should default glow=true when -lit is omitted.
 	outDefault := filepath.Join(dir, "scifi_default.glb")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
@@ -95,7 +95,7 @@ func TestMeshPyramidCLIScifiGlowDefaultAndOverrides(t *testing.T) {
 		t.Fatalf("expected scifi default glow=true and hasEmissive=true: %+v", docDef)
 	}
 
-	// Explicit -glow=false, -tiers, -capstone=false, and custom colors.
+	// Explicit -lit=false, -tiers, -capstone=false, and custom colors.
 	outCustom := filepath.Join(dir, "mayan_custom.glb")
 	stdout.Reset()
 	stderr.Reset()
@@ -106,7 +106,7 @@ func TestMeshPyramidCLIScifiGlowDefaultAndOverrides(t *testing.T) {
 		"-height", "14",
 		"-tiers", "9",
 		"-capstone=false",
-		"-glow=true",
+		"-lit=true",
 		"-stone-color", "#778899",
 		"-trim-color", "#445566",
 		"-accent-color", "#FFAA00",

@@ -96,7 +96,7 @@ func msbsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&scale, "scale", msbsDefaultScale, "uniform scale `factor` (> 0)")
 	fs.BoolVar(&fence, "fence", msbsDefaultFence, "include perimeter chain-link security fence")
 	fs.BoolVar(&wires, "wires", msbsDefaultWires, "include overhead catenary busbar cables")
-	fs.BoolVar(&glow, "glow", msbsDefaultGlow, "include glowing status and arc indicators")
+	fs.BoolVar(&glow, "lit", msbsDefaultGlow, "include glowing status and arc indicators")
 	fs.StringVar(&finish, "finish", msbsDefaultFinish,
 		fmt.Sprintf("surface `finish`: %s", strings.Join(msbsFinishes(), ", ")))
 	fs.Int64Var(&seed, "seed", msbsDefaultSeed, "deterministic PRNG `seed` for structural and wire variation")

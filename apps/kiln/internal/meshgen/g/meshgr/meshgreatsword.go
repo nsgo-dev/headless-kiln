@@ -82,7 +82,7 @@ func mgswDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&scale, "scale", mgswDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.Float64Var(&bladeLen, "blade-len", 0, "blade `length` in meters (0 uses preset default)")
 	fs.BoolVar(&fuller, "fuller", true, "include recessed central fuller or rune channel")
-	fs.BoolVar(&glow, "glow", false, "include emissive rune and edge accents")
+	fs.BoolVar(&glow, "lit", false, "include emissive rune and edge accents")
 	fs.StringVar(&finish, "finish", mgswDefaultFinish, "metal and grip `finish`: steel, darkiron, gilded, weathered, or arcane")
 	fs.Int64Var(&seed, "seed", mgswDefaultSeed, "deterministic PRNG `seed` for forged wear, runes, and stone pedestal detail")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

@@ -42,7 +42,7 @@ func mfncDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&height, "height", defaults.Height, "fence `height` in meters (> 0)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "number of repeated fence `bays` (1..32)")
 	fs.IntVar(&pickets, "pickets", defaults.Pickets, "pickets or bars per bay for picket/iron styles (2..64)")
-	fs.StringVar(&color, "color", defaults.Color, "panel or body material `color` in #RRGGBB hex")
+	fs.StringVar(&color, "panel-color", defaults.Color, "panel or body material `color` in #RRGGBB hex")
 	fs.StringVar(&postColor, "post-color", defaults.PostColor, "post or trim material `color` in #RRGGBB hex")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

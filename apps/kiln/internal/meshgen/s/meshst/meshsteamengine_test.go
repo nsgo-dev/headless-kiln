@@ -91,7 +91,7 @@ func TestMeshSteamEngineDimensionsAndFlags(t *testing.T) {
 		"-depth", "2.4",
 		"-height", "3.0",
 		"-flywheel-angle", "120",
-		"-glow=false",
+		"-lit=false",
 		"-seed", "99",
 		"-json",
 	}, nil, &stdout, &stderr)

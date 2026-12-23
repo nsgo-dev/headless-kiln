@@ -121,7 +121,7 @@ func TestMeshSubstationFinishesAndFlags(t *testing.T) {
 		t.Fatalf("expected wires to add triangles: with=%d without=%d", withWires.Triangles, noWires.Triangles)
 	}
 
-	// Verify -glow=false removes emissive material.
+	// Verify -lit=false removes emissive material.
 	_, noGlow, err := msbsBuild(msbsOptions{Preset: "tesla", Scale: 1.0, Fence: false, Wires: true, Glow: false, Finish: "scifi", Seed: 3})
 	if err != nil {
 		t.Fatalf("noGlow build: %v", err)
@@ -192,7 +192,7 @@ func TestMeshSubstationCLIOperations(t *testing.T) {
 		"-scale", "1.5",
 		"-fence=true",
 		"-wires=true",
-		"-glow=true",
+		"-lit=true",
 		"-finish", "rusted",
 		"-seed", "11",
 		"-json",
@@ -235,7 +235,7 @@ func TestMeshSubstationCLIOperations(t *testing.T) {
 		"gen", "mesh", "substation",
 		"-preset", "padmount",
 		"-finish", "green",
-		"-glow=false",
+		"-lit=false",
 		"-o", outPad,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh substation padmount exit %d, stderr=%s", code, stderr.String())

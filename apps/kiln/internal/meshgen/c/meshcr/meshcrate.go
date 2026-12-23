@@ -39,7 +39,7 @@ func mcrtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&width, "width", defaults.Width, "prop `width` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "prop `height` in meters (> 0)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "prop `depth` in meters (> 0)")
-	fs.StringVar(&color, "color", "", "optional primary body `color` override in #RRGGBB hex")
+	fs.StringVar(&color, "body-color", "", "optional primary body `color` override in #RRGGBB hex")
 	fs.StringVar(&trimColor, "trim-color", "", "optional trim or metal band `color` override in #RRGGBB hex")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

@@ -65,7 +65,7 @@ func mgrdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&invert, "invert", false, "invert the -heightmap samples (1 - h), turning peaks into pits")
 	fs.Float64Var(&skirtDepth, "skirt", defaults.SkirtDepth, "downward perimeter skirt `depth` below base-y (>= 0)")
 	fs.Float64Var(&solidBase, "solid-base", 0, "close the grid into a watertight slab `depth` metres below base-y, with side walls and a flat bottom (>= 0; excludes -skirt)")
-	fs.StringVar(&colorHex, "color", defaults.Color, "base sRGB `#RRGGBB` material colour (white when -albedo is set)")
+	fs.StringVar(&colorHex, "base-color", defaults.Color, "base sRGB `#RRGGBB` material colour (white when -albedo is set)")
 	fs.StringVar(&materialName, "material", defaults.MaterialName, "glTF material `name`")
 	fs.StringVar(&albedoPath, "albedo", "", "PNG or JPEG `file` embedded as the material's base colour texture")
 	fs.Float64Var(&roughness, "roughness", 0.85, "PBR roughness `factor` in [0, 1]")
@@ -126,7 +126,7 @@ func mgrdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-smooth and -invert need -heightmap")
 		}
 		albedoPath = strings.TrimSpace(albedoPath)
-		if albedoPath != "" && !set["color"] {
+		if albedoPath != "" && !set["base-color"] {
 			colorHex = ""
 		}
 		var heightSource *sceneterraingen.TerrainHeightSource

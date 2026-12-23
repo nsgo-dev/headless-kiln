@@ -157,7 +157,7 @@ func TestMeshSubmarineDockFlagsAndDeterminism(t *testing.T) {
 		t.Fatalf("expected deterministic byte-identical GLB output")
 	}
 
-	// Flag effects: -crane=false and -lights=false reduce triangles and disable emissive.
+	// Flag effects: -crane=false and -lit=false reduce triangles and disable emissive.
 	_, repFull, err := msbdBuild(msbdOptions{Style: "moonpool", Crane: true, Lights: true, Seed: 1})
 	if err != nil {
 		t.Fatalf("build full: %v", err)
@@ -174,10 +174,10 @@ func TestMeshSubmarineDockFlagsAndDeterminism(t *testing.T) {
 		t.Fatalf("expected -crane=false to reduce triangles: full=%d, noCrane=%d", repFull.Triangles, repNoCrane.Triangles)
 	}
 	if repNoLights.HasEmissive {
-		t.Fatalf("expected -lights=false to disable emissive materials")
+		t.Fatalf("expected -lit=false to disable emissive materials")
 	}
 	if repNoLights.Triangles >= repFull.Triangles {
-		t.Fatalf("expected -lights=false to reduce triangles: full=%d, noLights=%d", repFull.Triangles, repNoLights.Triangles)
+		t.Fatalf("expected -lit=false to reduce triangles: full=%d, noLights=%d", repFull.Triangles, repNoLights.Triangles)
 	}
 }
 

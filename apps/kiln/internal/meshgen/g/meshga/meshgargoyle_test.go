@@ -151,7 +151,7 @@ func TestMeshGargoyleFlagsFinishesAndDeterminism(t *testing.T) {
 		}
 	}
 
-	// Test -scale, -wingspan, -glow, -moss, and plain-text output.
+	// Test -scale, -wingspan, -lit, -moss, and plain-text output.
 	narrowOut := filepath.Join(dir, "narrow.glb")
 	wideOut := filepath.Join(dir, "wide.glb")
 	var stdout, stderr bytes.Buffer
@@ -169,7 +169,7 @@ func TestMeshGargoyleFlagsFinishesAndDeterminism(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"gen", "mesh", "gargoyle", "-preset", "winged", "-wingspan", "1.6", "-scale", "2.0", "-glow", "-moss", "-seed", "42", "-json", "-o", wideOut,
+		"gen", "mesh", "gargoyle", "-preset", "winged", "-wingspan", "1.6", "-scale", "2.0", "-lit", "-moss", "-seed", "42", "-json", "-o", wideOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("wide winged exit %d: %s", code, stderr.String())
 	}

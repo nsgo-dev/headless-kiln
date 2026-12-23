@@ -22,7 +22,7 @@ func TestMeshGemCLIOperations(t *testing.T) {
 		"-cut", "cabochon",
 		"-radius", "0.25",
 		"-facets", "16",
-		"-glow=false",
+		"-lit=false",
 		"-setting",
 		"-gem-color", "#d81b4c",
 		"-metal-color", "#e8c050",

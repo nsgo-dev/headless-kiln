@@ -86,7 +86,7 @@ func mmnlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&scale, "scale", mmnlDefaultScale, "uniform scale `multiplier` (> 0)")
 	fs.Float64Var(&height, "height", mmnlDefaultHeight, "monolith `height` in meters (> 0)")
 	fs.BoolVar(&floating, "floating", false, "levitate upper segments and orbiting rock shards")
-	fs.BoolVar(&glow, "glow", true, "include glowing alien or arcane energy fissures and conduits")
+	fs.BoolVar(&glow, "lit", true, "include glowing alien or arcane energy fissures and conduits")
 	fs.StringVar(&color, "color", "", "primary material `color`: obsidian, granite, sandstone, basalt, or titanium (default: preset)")
 	fs.Int64Var(&seed, "seed", mmnlDefaultSeed, "deterministic PRNG `seed` for crater, shard, and fracture variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

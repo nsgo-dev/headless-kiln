@@ -47,7 +47,7 @@ func mcnoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&preset, "preset", defaults.Preset, "canoe `preset`: birchbark, cedar, outrigger, dugout, aluminum, or the wilderness canoes "+strings.Join(mcncrPresetNames, ", "))
 	fs.Float64Var(&length, "length", defaults.Length, "overall hull `length` in meters (> 0; 2.4..8, default 4.8, with a wilderness preset)")
 	fs.Float64Var(&beam, "beam", defaults.Beam, "maximum hull `beam` (width) in meters (> 0; 0.55..1.8, default 0.9, with a wilderness preset)")
-	fs.Float64Var(&depth, "depth", defaults.Depth, "amidships hull `depth` in meters (> 0; 0.3..1.4, default 0.58, with a wilderness preset)")
+	fs.Float64Var(&depth, "hull-depth", defaults.Depth, "amidships hull `depth` in meters (> 0; 0.3..1.4, default 0.58, with a wilderness preset)")
 	fs.Float64Var(&rocker, "rocker", defaults.Rocker, "bow and stern keel `rocker` lift in meters (>= 0)")
 	fs.IntVar(&seats, "seats", defaults.Seats, "number of bench `seats` (0..4)")
 	fs.IntVar(&paddles, "paddles", defaults.Paddles, "number of resting wooden `paddles` (0..4; 0 or 2, default 2, with a wilderness preset)")
@@ -89,7 +89,7 @@ func mcnoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-beam must be finite and > 0, got %v", beam)
 		}
 		if math.IsNaN(depth) || math.IsInf(depth, 0) || depth <= 0 {
-			return clikit.Usagef("-depth must be finite and > 0, got %v", depth)
+			return clikit.Usagef("-hull-depth must be finite and > 0, got %v", depth)
 		}
 		if math.IsNaN(rocker) || math.IsInf(rocker, 0) || rocker < 0 {
 			return clikit.Usagef("-rocker must be finite and >= 0, got %v", rocker)

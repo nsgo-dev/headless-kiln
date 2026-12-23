@@ -70,7 +70,7 @@ func maltDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&height, "height", authorcore.DefaultMeshAltarHeight, "overall altar height in `metres`")
 	fs.BoolVar(&steps, "steps", true, "add a stepped stone dais base underneath the altar")
 	fs.BoolVar(&candles, "candles", true, "add wax pillar candles with flame tips at the altar corners")
-	fs.BoolVar(&glow, "glow", true, "enable emissive glow on runes, flames and arcane focus")
+	fs.BoolVar(&glow, "lit", true, "enable emissive glow on runes, flames and arcane focus")
 	fs.StringVar(&stoneColor, "stone-color", authorcore.DefaultMeshAltarStoneColor, "primary carved stone hex `color` (#RRGGBB)")
 	fs.StringVar(&clothColor, "cloth-color", authorcore.DefaultMeshAltarClothColor, "altar cloth or offering wood hex `color` (#RRGGBB)")
 	fs.StringVar(&accentColor, "accent-color", authorcore.DefaultMeshAltarAccentColor, "trim metal and emissive glow hex `color` (#RRGGBB)")

@@ -40,7 +40,7 @@ func mscrwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&style, "style", defaults.Style, "prop `style`: farm, pumpkin, dummy, armorstand, or archery")
 	fs.Float64Var(&height, "height", defaults.Height, "overall prop `height` in meters (> 0)")
 	fs.BoolVar(&hat, "hat", true, "add wide-brimmed pointed hat (default true for farm and pumpkin)")
-	fs.BoolVar(&glow, "glow", false, "illuminate carved jack-o'-lantern eyes and mouth (default true for pumpkin)")
+	fs.BoolVar(&glow, "lit", false, "illuminate carved jack-o'-lantern eyes and mouth (default true for pumpkin)")
 	fs.StringVar(&woodColor, "wood-color", defaults.WoodColor, "timber material base `color` in #RRGGBB hex")
 	fs.StringVar(&clothColor, "cloth-color", defaults.ClothColor, "cloth or straw material base `color` in #RRGGBB hex (default depends on style)")
 	fs.StringVar(&accentColor, "accent-color", defaults.AccentColor, "accent material base `color` in #RRGGBB hex (default depends on style)")
@@ -72,7 +72,7 @@ func mscrwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			switch f.Name {
 			case "hat":
 				hatSet = true
-			case "glow":
+			case "lit":
 				glowSet = true
 			}
 		})

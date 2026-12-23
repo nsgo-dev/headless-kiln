@@ -82,7 +82,7 @@ func mcrbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mcrbDefaultPreset, "crystal ball `preset`: oracle, pedestal, fortune, gothic, conduit, or tripod")
 	fs.Float64Var(&scale, "scale", mcrbDefaultScale, "uniform scale `factor` (> 0)")
-	fs.BoolVar(&glow, "glow", mcrbDefaultGlow, "include emissive inner swirling arcane core and rune accents")
+	fs.BoolVar(&glow, "lit", mcrbDefaultGlow, "include emissive inner swirling arcane core and rune accents")
 	fs.StringVar(&color, "color", mcrbDefaultColor, "arcane glow and crystal tint `color`: violet, cyan, emerald, amber, or crimson")
 	fs.BoolVar(&rings, "rings", mcrbDefaultRings, "include floating concentric brass astrolabe rings (enabled by default for pedestal)")
 	fs.StringVar(&finish, "finish", "", "stand material `finish`: brass, silver, iron, gold, or stone (default: preset finish)")

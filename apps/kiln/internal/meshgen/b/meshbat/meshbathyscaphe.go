@@ -83,7 +83,7 @@ func mbthDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&preset, "preset", mbthDefaultPreset, "submersible `preset`: research, trieste, rov, solo, steampunk, or scifi")
 	fs.Float64Var(&scale, "scale", mbthDefaultScale, "uniform scale `factor` (> 0)")
 	fs.BoolVar(&arms, "arms", true, "include articulated robotic manipulator claws")
-	fs.BoolVar(&lights, "lights", true, "include emissive front LED/halogen floodlight array")
+	fs.BoolVar(&lights, "lit", true, "include emissive front LED/halogen floodlight array")
 	fs.BoolVar(&skids, "skids", true, "include protective bottom landing skids")
 	fs.StringVar(&color, "color", "", "hull color `palette`: yellow, orange, white, navy, or scifi (empty uses preset default)")
 	fs.Int64Var(&seed, "seed", mbthDefaultSeed, "deterministic PRNG `seed`")

@@ -158,7 +158,7 @@ func TestMeshKayakPresetCLIOperations(t *testing.T) {
 		"-preset", "sea-touring",
 		"-width", "0.64",
 		"-length", "4.90",
-		"-depth", "0.39",
+		"-hull-depth", "0.39",
 		"-seed", "99",
 		"-json",
 		"-o", outTouring,
@@ -225,8 +225,8 @@ func TestMeshKayakPresetCLIUsageErrors(t *testing.T) {
 		{"width too large", []string{"gen", "mesh", "kayak", "-preset", "sea-touring", "-width", "3.0", "-o", out}},
 		{"depth too small", []string{"gen", "mesh", "kayak", "-preset", "sea-touring", "-length", "0.8", "-o", out}},
 		{"depth too large", []string{"gen", "mesh", "kayak", "-preset", "sea-touring", "-length", "12.0", "-o", out}},
-		{"height too small", []string{"gen", "mesh", "kayak", "-preset", "sea-touring", "-depth", "0.1", "-o", out}},
-		{"height too large", []string{"gen", "mesh", "kayak", "-preset", "sea-touring", "-depth", "2.0", "-o", out}},
+		{"height too small", []string{"gen", "mesh", "kayak", "-preset", "sea-touring", "-hull-depth", "0.1", "-o", out}},
+		{"height too large", []string{"gen", "mesh", "kayak", "-preset", "sea-touring", "-hull-depth", "2.0", "-o", out}},
 		{"kayak-only flag", []string{"gen", "mesh", "kayak", "-preset", "playboat", "-cockpits", "2", "-o", out}},
 	}
 

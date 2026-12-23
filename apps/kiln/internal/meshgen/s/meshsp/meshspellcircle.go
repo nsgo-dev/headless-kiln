@@ -91,7 +91,7 @@ func mspclDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&width, "width", mspclDefaultWidth, "overall circle width in `metres` (> 0)")
 	fs.Float64Var(&depth, "depth", mspclDefaultDepth, "overall circle depth in `metres` (> 0)")
 	fs.Float64Var(&height, "height", mspclDefaultHeight, "overall height of raised ritual props in `metres` (> 0)")
-	fs.BoolVar(&glow, "glow", mspclDefaultGlow, "enable emissive glow on runes, crystals, flames, and core sigils")
+	fs.BoolVar(&glow, "lit", mspclDefaultGlow, "enable emissive glow on runes, crystals, flames, and core sigils")
 	fs.BoolVar(&props, "props", mspclDefaultProps, "include perimeter ritual props (crystal pedestals, candle clusters, or obelisk markers)")
 	fs.Int64Var(&seed, "seed", mspclDefaultSeed, "deterministic PRNG `seed` for stone, crystal, and candle variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

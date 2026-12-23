@@ -49,8 +49,8 @@ func wrksDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&kind, "kind", string(authormeshdecimate.DefaultWorksiteKind),
-		fmt.Sprintf("construction worksite prop `kind`: %s", strings.Join(authormeshdecimate.WorksiteKindNames(), ", ")))
+	fs.StringVar(&kind, "type", string(authormeshdecimate.DefaultWorksiteKind),
+		fmt.Sprintf("construction worksite prop `type`: %s", strings.Join(authormeshdecimate.WorksiteKindNames(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")

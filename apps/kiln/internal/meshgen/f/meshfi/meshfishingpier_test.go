@@ -132,7 +132,7 @@ func TestMeshFishingPierFlagsAndDeterminism(t *testing.T) {
 		"-height", "2.8",
 		"-scale", "1.1",
 		"-props=true",
-		"-lights=true",
+		"-lit=true",
 		"-seed", "42",
 	}
 
@@ -161,7 +161,7 @@ func TestMeshFishingPierFlagsAndDeterminism(t *testing.T) {
 		t.Fatalf("expected deterministic byte-identical GLB output for identical flags and seed")
 	}
 
-	// Verify -props=false and -lights=false reduce geometry and remove emissive lights.
+	// Verify -props=false and -lit=false reduce geometry and remove emissive lights.
 	_, fullRep, err := mfprBuildScene(mfprOptions{
 		Style:  "coastal",
 		Scale:  1.0,

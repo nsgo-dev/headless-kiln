@@ -103,8 +103,8 @@ func micnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&width, "width", 0, "overall footprint `width` in meters (0 uses style default)")
 	fs.Float64Var(&depth, "depth", 0, "overall footprint `depth` in meters (0 uses style default)")
 	fs.Float64Var(&height, "height", 0, "overall installation `height` in meters (0 uses style default)")
-	fs.Float64Var(&elevation, "elevation", 42.0, "barrel elevation pitch `angle` in degrees (0..85; defaults to style angle when omitted)")
-	fs.Float64Var(&azimuth, "azimuth", 0.0, "turret yaw rotation `angle` in degrees (-360..360)")
+	fs.Float64Var(&elevation, "elev", 42.0, "barrel elevation pitch `angle` in degrees (0..85; defaults to style angle when omitted)")
+	fs.Float64Var(&azimuth, "yaw", 0.0, "turret yaw rotation `angle` in degrees (-360..360)")
 	fs.IntVar(&coils, "coils", micnDefaultCoils, "number of accelerator energy `coils` along barrel (2..12)")
 	fs.Int64Var(&seed, "seed", micnDefaultSeed, "deterministic PRNG `seed` for structural detailing")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -135,10 +135,10 @@ func micnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-height must be finite and >= 0, got %v", height)
 		}
 		if !micnIsFinite(elevation) || elevation < micnMinElevation || elevation > micnMaxElevation {
-			return clikit.Usagef("-elevation must be in [0, 85], got %v", elevation)
+			return clikit.Usagef("-elev must be in [0, 85], got %v", elevation)
 		}
 		if !micnIsFinite(azimuth) || azimuth < micnMinAzimuth || azimuth > micnMaxAzimuth {
-			return clikit.Usagef("-azimuth must be in [-360, 360], got %v", azimuth)
+			return clikit.Usagef("-yaw must be in [-360, 360], got %v", azimuth)
 		}
 		if coils < micnMinCoils || coils > micnMaxCoils {
 			return clikit.Usagef("-coils must be in [%d, %d], got %d", micnMinCoils, micnMaxCoils, coils)
@@ -146,7 +146,7 @@ func micnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		elevationSet := false
 		fs.Visit(func(f *flag.Flag) {
-			if f.Name == "elevation" {
+			if f.Name == "elev" {
 				elevationSet = true
 			}
 		})

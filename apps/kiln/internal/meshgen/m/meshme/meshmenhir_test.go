@@ -99,7 +99,7 @@ func TestMeshMenhirAllStylesAndValidity(t *testing.T) {
 }
 
 func TestMeshMenhirGlowToggleAndDimensions(t *testing.T) {
-	// -glow=false switches carved runes from emissive menhir_rune_glow to menhir_carved_stone.
+	// -lit=false switches carved runes from emissive menhir_rune_glow to menhir_carved_stone.
 	_, repGlow, err := mmnhBuildMenhir(mmnhOptions{
 		Style:  mmnhStyleForest,
 		Width:  1.2,
@@ -227,7 +227,7 @@ func TestMeshMenhirCLIOperations(t *testing.T) {
 		"-width", "1.4",
 		"-depth", "0.85",
 		"-height", "4.2",
-		"-glow",
+		"-lit",
 		"-seed", "17",
 		"-json",
 		"-o", outJSON,
@@ -268,7 +268,7 @@ func TestMeshMenhirCLIOperations(t *testing.T) {
 		"gen", "mesh", "menhir",
 		"-style", "runic",
 		"-height", "3.8",
-		"-glow=false",
+		"-lit=false",
 		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh menhir runic exit %d, stderr=%s", code, stderr.String())

@@ -78,7 +78,7 @@ func mnvgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mnvgDefaultPreset, "NVG `preset`: quad, dual, mono, stealth, helmet, or cased")
 	fs.Float64Var(&scale, "scale", mnvgDefaultScale, "uniform `scale` multiplier in [0.1, 20]")
-	fs.BoolVar(&glow, "glow", true, "enable emissive phosphor-green or white-phosphor objective lens glow")
+	fs.BoolVar(&glow, "lit", true, "enable emissive phosphor-green or white-phosphor objective lens glow")
 	fs.BoolVar(&flipped, "flipped", false, "stow NVGs in flipped-up position instead of deployed")
 	fs.StringVar(&color, "color", mnvgDefaultColor, "colorway `palette`: black, tan, olive, stealth, or arctic")
 	fs.Int64Var(&seed, "seed", mnvgDefaultSeed, "deterministic PRNG `seed` for cable, fastener, and detail variation")

@@ -88,7 +88,7 @@ func TestMeshMonolithFlagsAndColors(t *testing.T) {
 		}
 	}
 
-	// -glow=false omits the emissive submesh.
+	// -lit=false omits the emissive submesh.
 	_, repNoGlow, err := mmnlBuildMonolith(mmnlOptions{
 		Preset: "eldritch",
 		Scale:  1.0,
@@ -222,7 +222,7 @@ func TestMeshMonolithCLIOperations(t *testing.T) {
 		"-height", "8.0",
 		"-scale", "1.25",
 		"-floating",
-		"-glow",
+		"-lit",
 		"-color", "titanium",
 		"-seed", "17",
 		"-json",
@@ -264,7 +264,7 @@ func TestMeshMonolithCLIOperations(t *testing.T) {
 		"gen", "mesh", "monolith",
 		"-preset", "stonehenge",
 		"-height", "5.5",
-		"-glow=false",
+		"-lit=false",
 		"-color", "granite",
 		"-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {

@@ -78,7 +78,7 @@ func mlftDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mlftDefaultPreset, "lift `preset`: scissor, carlift, freight, palletjack, enginehoist, or scifi; kiln gen mesh palletjack is the full version of palletjack")
 	fs.Float64Var(&scale, "scale", mlftDefaultScale, "uniform `scale` multiplier (> 0)")
-	fs.Float64Var(&elevation, "elevation", mlftDefaultElevation, "normalized lift `extension` height (0.0..1.0)")
+	fs.Float64Var(&elevation, "lift", mlftDefaultElevation, "normalized lift `extension` height (0.0..1.0)")
 	fs.BoolVar(&rails, "rails", mlftDefaultRails, "include safety guardrails and protective barriers")
 	fs.StringVar(&colorName, "color", mlftDefaultColor, "painted steel `color` scheme: yellow, blue, red, orange, or scifi")
 	fs.Int64Var(&seed, "seed", mlftDefaultSeed, "deterministic PRNG `seed` for mechanical detail variation")
@@ -104,7 +104,7 @@ func mlftDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-scale must be finite and > 0, got %v", scale)
 		}
 		if math.IsNaN(elevation) || math.IsInf(elevation, 0) || elevation < 0 || elevation > 1 {
-			return clikit.Usagef("-elevation must be finite and in [0, 1], got %v", elevation)
+			return clikit.Usagef("-lift must be finite and in [0, 1], got %v", elevation)
 		}
 
 		colorExplicit := false

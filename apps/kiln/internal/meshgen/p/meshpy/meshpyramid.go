@@ -69,7 +69,7 @@ func mpyrDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.IntVar(&tiers, "tiers", authormeshrocket.DefaultMeshPyramidTiers,
 		fmt.Sprintf("number of stepped terrace courses (%d..%d)", authormeshrocket.MinMeshPyramidTiers, authormeshrocket.MaxMeshPyramidTiers))
 	fs.BoolVar(&capstone, "capstone", true, "include golden pyramidion or levitating apex capstone")
-	fs.BoolVar(&glow, "glow", false, "illuminate apex capstone and edge energy channels (defaults true for scifi)")
+	fs.BoolVar(&glow, "lit", false, "illuminate apex capstone and edge energy channels (defaults true for scifi)")
 	fs.StringVar(&stoneColor, "stone-color", "", "primary stone or obsidian hex `color` (#RRGGBB); defaults to style palette")
 	fs.StringVar(&trimColor, "trim-color", "", "trim, balustrade and cornice hex `color` (#RRGGBB); defaults to style palette")
 	fs.StringVar(&accentColor, "accent-color", "", "capstone and emissive accent hex `color` (#RRGGBB); defaults to style palette")
@@ -99,7 +99,7 @@ func mpyrDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 
 		glowSet := false
 		fs.Visit(func(f *flag.Flag) {
-			if f.Name == "glow" {
+			if f.Name == "lit" {
 				glowSet = true
 			}
 		})

@@ -87,7 +87,7 @@ func mcntfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&scale, "scale", mcntfDefaultScale, "uniform overall `scale` multiplier (> 0)")
 	fs.BoolVar(&open, "open", mcntfDefaultOpen, "open lid, door, hatch, or canopy revealing rotor and sample tubes")
 	fs.IntVar(&tubes, "tubes", mcntfDefaultTubes, "number of sample vials in rotor (`4..12`)")
-	fs.BoolVar(&glow, "glow", mcntfDefaultGlow, "enable backlit LED display, indicator lights, and glowing sample vials")
+	fs.BoolVar(&glow, "lit", mcntfDefaultGlow, "enable backlit LED display, indicator lights, and glowing sample vials")
 	fs.StringVar(&finish, "finish", mcntfDefaultFinish, "material `finish`: clinical, steel, industrial, vintage, or scifi (empty uses preset default)")
 	fs.Int64Var(&seed, "seed", mcntfDefaultSeed, "deterministic PRNG `seed` for rotor angle and sample variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

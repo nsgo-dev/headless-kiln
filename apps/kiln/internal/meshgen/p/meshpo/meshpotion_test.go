@@ -22,7 +22,7 @@ func TestMeshPotionCLIOperations(t *testing.T) {
 		"-style", "elixir",
 		"-height", "0.30",
 		"-fill", "0.80",
-		"-glow=true",
+		"-lit=true",
 		"-cork=true",
 		"-liquid-color", "#2888ff",
 		"-glass-color", "#d8eef8",

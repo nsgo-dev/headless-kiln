@@ -41,7 +41,7 @@ func mhrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&height, "height", defaults.Height, "overall hourglass `height` in meters (0 uses style default: 2.2 giant, 0.28 others)")
 	fs.Float64Var(&progress, "progress", defaults.Progress, "sand elapsed `fraction` from 0 (upper bulb full) to 1 (lower bulb full)")
 	fs.IntVar(&pillars, "pillars", defaults.Pillars, "number of vertical frame `pillars` (3 to 6)")
-	fs.BoolVar(&glow, "glow", defaults.Glow, "illuminate sand with emissive arcane glow (defaults to true for gothic)")
+	fs.BoolVar(&glow, "lit", defaults.Glow, "illuminate sand with emissive arcane glow (defaults to true for gothic)")
 	fs.StringVar(&frameColor, "frame-color", defaults.FrameColor, "frame material base `color` in #RRGGBB hex (default depends on style)")
 	fs.StringVar(&sandColor, "sand-color", defaults.SandColor, "sand material base `color` in #RRGGBB hex (default depends on style)")
 	fs.StringVar(&glassColor, "glass-color", defaults.GlassColor, "glass tint `color` in #RRGGBB hex")
@@ -75,7 +75,7 @@ func mhrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		glowSet := false
 		fs.Visit(func(f *flag.Flag) {
-			if f.Name == "glow" {
+			if f.Name == "lit" {
 				glowSet = true
 			}
 		})

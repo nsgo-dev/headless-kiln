@@ -91,8 +91,8 @@ func msdsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", msdsDefaultPreset, "dish `preset`: telescope, military, rooftop, array, radome, or scifi")
 	fs.Float64Var(&scale, "scale", msdsDefaultScale, "uniform `scale` multiplier (> 0)")
-	fs.Float64Var(&elevation, "elevation", msdsDefaultElevation, "dish elevation tilt angle in `degrees` (15..85)")
-	fs.Float64Var(&azimuth, "azimuth", msdsDefaultAzimuth, "dish azimuth yaw rotation in `degrees` (0..360)")
+	fs.Float64Var(&elevation, "elev", msdsDefaultElevation, "dish elevation tilt angle in `degrees` (15..85)")
+	fs.Float64Var(&azimuth, "yaw", msdsDefaultAzimuth, "dish azimuth yaw rotation in `degrees` (0..360)")
 	fs.BoolVar(&beacon, "beacon", msdsDefaultBeacon, "include red aviation/status warning beacon")
 	fs.StringVar(&finish, "finish", "", "surface `finish`: white, olive, galvanized, rusted, or scifi (empty uses preset default)")
 	fs.Int64Var(&seed, "seed", msdsDefaultSeed, "deterministic variation `seed`")
@@ -115,10 +115,10 @@ func msdsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-scale must be finite and > 0, got %v", scale)
 		}
 		if !msdsIsFinite(elevation) || elevation < msdsMinElevation || elevation > msdsMaxElevation {
-			return clikit.Usagef("-elevation must be in [%.0f, %.0f], got %v", msdsMinElevation, msdsMaxElevation, elevation)
+			return clikit.Usagef("-elev must be in [%.0f, %.0f], got %v", msdsMinElevation, msdsMaxElevation, elevation)
 		}
 		if !msdsIsFinite(azimuth) || azimuth < msdsMinAzimuth || azimuth > msdsMaxAzimuth {
-			return clikit.Usagef("-azimuth must be in [%.0f, %.0f], got %v", msdsMinAzimuth, msdsMaxAzimuth, azimuth)
+			return clikit.Usagef("-yaw must be in [%.0f, %.0f], got %v", msdsMinAzimuth, msdsMaxAzimuth, azimuth)
 		}
 		finish = strings.ToLower(strings.TrimSpace(finish))
 		if finish != "" && !msdsValidFinish(finish) {

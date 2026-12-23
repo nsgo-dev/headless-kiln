@@ -85,7 +85,7 @@ func mprglDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&depth, "depth", mprglDefaultDepth, "pergola span `depth` along Z in meters (1.5..12.0)")
 	fs.Float64Var(&height, "height", mprglDefaultHeight, "pergola beam `height` in meters (2.0..6.0)")
 	fs.BoolVar(&vines, "vines", mprglDefaultVines, "include draped vines, wisteria blossoms, or planter foliage")
-	fs.BoolVar(&lights, "lights", mprglDefaultLights, "include hanging bistro string bulbs, lanterns, or recessed LED strip")
+	fs.BoolVar(&lights, "lit", mprglDefaultLights, "include hanging bistro string bulbs, lanterns, or recessed LED strip")
 	fs.Int64Var(&seed, "seed", mprglDefaultSeed, "deterministic PRNG `seed` for foliage, blossom clusters, and variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

@@ -117,7 +117,7 @@ func TestMeshCyberDeskFlagsAndDeterminism(t *testing.T) {
 		t.Fatalf("expected deterministic byte-identical GLB output for same seed")
 	}
 
-	// Verify -glow=false removes rgbStrip material and -cables=false reduces cable geometry.
+	// Verify -lit=false removes rgbStrip material and -cables=false reduces cable geometry.
 	runJSON := func(args ...string) mcdkResult {
 		t.Helper()
 		var stdout, stderr bytes.Buffer
@@ -132,13 +132,13 @@ func TestMeshCyberDeskFlagsAndDeterminism(t *testing.T) {
 		return doc
 	}
 
-	withAll := runJSON("-style", "security", "-glow=true", "-cables=true", "-o", filepath.Join(dir, "all.glb"))
-	noGlow := runJSON("-style", "security", "-glow=false", "-cables=false", "-o", filepath.Join(dir, "noglow.glb"))
+	withAll := runJSON("-style", "security", "-lit=true", "-cables=true", "-o", filepath.Join(dir, "all.glb"))
+	noGlow := runJSON("-style", "security", "-lit=false", "-cables=false", "-o", filepath.Join(dir, "noglow.glb"))
 	if !slices.Contains(withAll.Materials, "cyberdesk_rgb_strip") {
-		t.Fatalf("expected cyberdesk_rgb_strip when -glow=true, got %v", withAll.Materials)
+		t.Fatalf("expected cyberdesk_rgb_strip when -lit=true, got %v", withAll.Materials)
 	}
 	if slices.Contains(noGlow.Materials, "cyberdesk_rgb_strip") {
-		t.Fatalf("did not expect cyberdesk_rgb_strip when -glow=false, got %v", noGlow.Materials)
+		t.Fatalf("did not expect cyberdesk_rgb_strip when -lit=false, got %v", noGlow.Materials)
 	}
 	if noGlow.Triangles >= withAll.Triangles {
 		t.Fatalf("expected fewer triangles without glow/cables: got %d vs %d", noGlow.Triangles, withAll.Triangles)

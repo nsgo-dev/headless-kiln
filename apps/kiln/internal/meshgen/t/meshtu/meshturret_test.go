@@ -24,7 +24,7 @@ func TestMeshTurretCLIOperations(t *testing.T) {
 		"-style", "laser",
 		"-height", "2.0",
 		"-yaw", "45",
-		"-pitch", "20",
+		"-lit", "20",
 		"-hull-color", "#d8e0e8",
 		"-metal-color", "#26303c",
 		"-glow-color", "#00f0ff",
@@ -60,16 +60,16 @@ func TestMeshTurretCLIOperations(t *testing.T) {
 		t.Fatalf("expected 3 glTF materials, got %d", len(g.Materials))
 	}
 
-	// 2. Plain text run for sentry turret with -glow=false.
+	// 2. Plain text run for sentry turret with -lit=false.
 	outSentry := filepath.Join(dir, "sentry_off.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "turret",
 		"-style", "sentry",
-		"-glow=false",
+		"-lit=false",
 		"-yaw", "-30",
-		"-pitch", "-10",
+		"-lit", "-10",
 		"-o", outSentry,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh turret sentry exit %d, stderr=%s", code, stderr.String())
@@ -114,8 +114,8 @@ func TestMeshTurretCLIUsageErrors(t *testing.T) {
 		{"gen", "mesh", "turret", "-height", "0.1", "-o", outPath},
 		{"gen", "mesh", "turret", "-height", "50", "-o", outPath},
 		{"gen", "mesh", "turret", "-yaw", "190", "-o", outPath},
-		{"gen", "mesh", "turret", "-pitch", "70", "-o", outPath},
-		{"gen", "mesh", "turret", "-pitch", "-40", "-o", outPath},
+		{"gen", "mesh", "turret", "-lit", "70", "-o", outPath},
+		{"gen", "mesh", "turret", "-lit", "-40", "-o", outPath},
 		{"gen", "mesh", "turret", "-hull-color", "badhex", "-o", outPath},
 	}
 

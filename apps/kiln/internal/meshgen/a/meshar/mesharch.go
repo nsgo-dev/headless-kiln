@@ -42,7 +42,7 @@ func marcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&height, "height", defaults.Height, "total archway `height` in meters (> 0)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "front-to-back archway `depth` in meters (> 0)")
 	fs.IntVar(&segments, "segments", defaults.Segments, "curve `segments` along the arch ring (4..48)")
-	fs.StringVar(&color, "color", "", "optional body `color` override in #RRGGBB hex")
+	fs.StringVar(&color, "body-color", "", "optional body `color` override in #RRGGBB hex")
 	fs.StringVar(&trimColor, "trim-color", "", "optional trim/keystone/glow `color` override in #RRGGBB hex")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` (used by ruin style)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

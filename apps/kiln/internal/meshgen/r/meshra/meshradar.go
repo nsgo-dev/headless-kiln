@@ -40,7 +40,7 @@ func mrdrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&style, "style", defaults.Style, "radar `style`: dish, military, naval, rooftop, or observatory")
 	fs.Float64Var(&radius, "radius", defaults.Radius, "dish radius or scanner half-width in `meters` (0 uses style default: dish/military 1.5, naval 0.85, rooftop 0.45, observatory 4.0)")
 	fs.Float64Var(&yaw, "yaw", defaults.Yaw, "azimuth rotation `angle` in degrees (-180..180)")
-	fs.Float64Var(&elevation, "elevation", defaults.Elevation, "dish pitch tilt `angle` in degrees (0..85)")
+	fs.Float64Var(&elevation, "elev", defaults.Elevation, "dish pitch tilt `angle` in degrees (0..85)")
 	fs.StringVar(&dishColor, "dish-color", "", "dish or scanner base `color` in #RRGGBB hex (empty uses style default)")
 	fs.StringVar(&baseColor, "base-color", "", "pedestal or pier base `color` in #RRGGBB hex (empty uses style default)")
 	fs.StringVar(&accentColor, "accent-color", "", "feed-horn, trim, and counterweight accent `color` in #RRGGBB hex (empty uses style default)")
@@ -80,7 +80,7 @@ func mrdrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-yaw must be finite and in [-180, 180], got %v", yaw)
 		}
 		if math.IsNaN(elevation) || math.IsInf(elevation, 0) || elevation < 0 || elevation > 85 {
-			return clikit.Usagef("-elevation must be finite and in [0, 85], got %v", elevation)
+			return clikit.Usagef("-elev must be finite and in [0, 85], got %v", elevation)
 		}
 
 		opts := authormeshrocket.MeshRadarOptions{

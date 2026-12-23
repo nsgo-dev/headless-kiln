@@ -103,7 +103,7 @@ func TestMeshJetpackFlagsAndFinishes(t *testing.T) {
 		t.Fatalf("no-glow build: %v", err)
 	}
 	if noGlowRep.Submeshes != baseRep.Submeshes-1 {
-		t.Fatalf("expected -glow=false to omit glow submesh: base=%d noGlow=%d", baseRep.Submeshes, noGlowRep.Submeshes)
+		t.Fatalf("expected -lit=false to omit glow submesh: base=%d noGlow=%d", baseRep.Submeshes, noGlowRep.Submeshes)
 	}
 
 	// Scale flag scales height proportionally while keeping Y=0 grounding.
@@ -173,7 +173,7 @@ func TestMeshJetpackCLIOperations(t *testing.T) {
 		"-finish", "bounty",
 		"-scale", "1.1",
 		"-wings=true",
-		"-glow=true",
+		"-lit=true",
 		"-seed", "9",
 		"-json",
 		"-o", outPath,

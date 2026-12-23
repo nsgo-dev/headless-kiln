@@ -124,7 +124,7 @@ func TestMeshCentrifugeFlagsFinishesAndDeterminism(t *testing.T) {
 			"-finish", "scifi",
 			"-open",
 			"-tubes", "10",
-			"-glow",
+			"-lit",
 			"-scale", "1.25",
 			"-seed", "99",
 			"-o", out,
@@ -197,7 +197,7 @@ func TestMeshCentrifugeFlagsFinishesAndDeterminism(t *testing.T) {
 	for _, fin := range []string{"clinical", "steel", "industrial", "vintage", "scifi"} {
 		outFin := filepath.Join(dir, "finish_"+fin+".glb")
 		var stdout, stderr bytes.Buffer
-		if code := Run([]string{"gen", "mesh", "centrifuge", "-preset", "floor", "-finish", fin, "-glow=false", "-o", outFin}, nil, &stdout, &stderr); code != ExitOK {
+		if code := Run([]string{"gen", "mesh", "centrifuge", "-preset", "floor", "-finish", fin, "-lit=false", "-o", outFin}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("finish %s failed: %d %s", fin, code, stderr.String())
 		}
 	}

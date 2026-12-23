@@ -88,7 +88,7 @@ func TestMeshAltarCLITogglesAndColors(t *testing.T) {
 		"-height", "1.3",
 		"-steps=false",
 		"-candles=false",
-		"-glow=false",
+		"-lit=false",
 		"-stone-color", "#334155",
 		"-cloth-color", "#1E3A8A",
 		"-accent-color", "#38BDF8",

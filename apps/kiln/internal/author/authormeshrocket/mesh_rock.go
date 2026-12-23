@@ -129,7 +129,7 @@ func mrckNormalizeOptions(opts MeshRockOptions) (mrckNormalizedOpts, error) {
 	}
 	colorLinear, err := mrckParseHexRGBLinear(hexColor)
 	if err != nil {
-		return mrckNormalizedOpts{}, fmt.Errorf("gen mesh rock: color: %w", err)
+		return mrckNormalizedOpts{}, fmt.Errorf("gen mesh rock: base-color: %w", err)
 	}
 
 	hexMoss := strings.TrimSpace(opts.MossColor)

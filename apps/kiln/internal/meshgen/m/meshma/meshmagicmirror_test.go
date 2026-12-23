@@ -23,7 +23,7 @@ func TestMeshMagicMirrorAllStylesAndValidity(t *testing.T) {
 			code := Run([]string{
 				"gen", "mesh", "magicmirror",
 				"-style", style,
-				"-glow=true",
+				"-lit=true",
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
@@ -168,7 +168,7 @@ func TestMeshMagicMirrorFlagsAndDeterminism(t *testing.T) {
 		t.Fatalf("expected doubled height %.4f, got %.4f", rep1.BoundsMax[1]*2.0, rep2.BoundsMax[1])
 	}
 
-	// Glow toggle check: -glow=false reduces material count cleanly and remains grounded.
+	// Glow toggle check: -lit=false reduces material count cleanly and remains grounded.
 	tW, tD, tH := mmgmStyleDefaults("tabletop")
 	_, repOn, err := mmgmBuild(mmgmOptions{Style: "tabletop", Width: tW, Depth: tD, Height: tH, Glow: true, Seed: 7})
 	if err != nil {
@@ -179,17 +179,17 @@ func TestMeshMagicMirrorFlagsAndDeterminism(t *testing.T) {
 		t.Fatalf("build tabletop glow=false: %v", err)
 	}
 	if repOff.Materials >= repOn.Materials {
-		t.Fatalf("expected fewer materials with -glow=false: off=%d on=%d", repOff.Materials, repOn.Materials)
+		t.Fatalf("expected fewer materials with -lit=false: off=%d on=%d", repOff.Materials, repOn.Materials)
 	}
 	if math.Abs(repOff.BoundsMin[1]) > 1e-4 {
-		t.Fatalf("expected grounded y=0 with -glow=false: boundsMin=%v", repOff.BoundsMin)
+		t.Fatalf("expected grounded y=0 with -lit=false: boundsMin=%v", repOff.BoundsMin)
 	}
 
 	// Plain-text stdout output check.
 	outPlain := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"gen", "mesh", "magicmirror", "-style", "tabletop", "-glow=false", "-o", outPlain,
+		"gen", "mesh", "magicmirror", "-style", "tabletop", "-lit=false", "-o", outPlain,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh magicmirror plain run exit %d: %s", code, stderr.String())
 	}

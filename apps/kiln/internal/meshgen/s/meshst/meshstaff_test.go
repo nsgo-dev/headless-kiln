@@ -22,7 +22,7 @@ func TestMeshStaffCLIJSONAndRoundTrip(t *testing.T) {
 		"-o", outPath,
 		"-style", "cleric",
 		"-length", "2.1",
-		"-glow=false",
+		"-lit=false",
 		"-shaft-color", "#e0d8c8",
 		"-metal-color", "#f0c850",
 		"-gem-color", "#ffee66",

@@ -85,7 +85,7 @@ func TestMeshAirshipCLITextAndExplicitOverrides(t *testing.T) {
 		"gen", "mesh", "airship",
 		"-style", "blimp",
 		"-length", "18.5",
-		"-glow=false",
+		"-lit=false",
 		"-o", outPath,
 	}, nil, &stdout, &stderr)
 	if code != ExitOK {

@@ -96,7 +96,7 @@ func mdrtpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&height, "height", mdrtpDefaultHeight, "wall block `height` in meters (0.8..6.0)")
 	fs.BoolVar(&trigger, "trigger", true, "include floor pressure plate, tripwire assembly, or extended blade floor track")
 	fs.BoolVar(&armed, "armed", true, "include protruding poison darts, loaded steel bolts, or extended spinning sawblade")
-	fs.BoolVar(&glow, "glow", true, "illuminate glowing poison tips and warning/runic indicator accents")
+	fs.BoolVar(&glow, "lit", true, "illuminate glowing poison tips and warning/runic indicator accents")
 	fs.Int64Var(&seed, "seed", mdrtpDefaultSeed, "deterministic PRNG `seed` for masonry relief and dart stagger variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

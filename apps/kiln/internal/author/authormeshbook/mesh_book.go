@@ -1118,7 +1118,7 @@ func BuildMeshBook(opts MeshBookOptions) (*scenemodel.Built, MeshBookReport, err
 			emissive:  gemEmissive,
 		})
 	} else if o.glow {
-		// When -glow is requested on non-grimoire styles, give the trim a subtle arcane glow.
+		// When -lit is requested on non-grimoire styles, give the trim a subtle arcane glow.
 		for i := range slots {
 			if slots[i].name == "trim" {
 				slots[i].emissive = math3d.Vec3{

@@ -76,7 +76,7 @@ func TestMeshDroneCLIRotorGlowAndColorFlags(t *testing.T) {
 		"-style", "combat",
 		"-span", "1.1",
 		"-rotor-angle", "45",
-		"-glow=false",
+		"-lit=false",
 		"-hull-color", "#2b3036",
 		"-trim-color", "#14171a",
 		"-glow-color", "#ff5500",

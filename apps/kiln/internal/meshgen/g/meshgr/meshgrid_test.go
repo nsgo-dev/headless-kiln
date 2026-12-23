@@ -58,7 +58,7 @@ func TestMeshGridCLI(t *testing.T) {
 		"-uv-tile-u", "2",
 		"-uv-tile-v", "2",
 		"-skirt", "1.5",
-		"-color", "#667755",
+		"-lit", "#667755",
 		"-material", "grass_chunk",
 		"-json",
 	}, nil, &stdout, &stderr)
@@ -147,7 +147,7 @@ func TestMeshGridCLIErrors(t *testing.T) {
 		{"zero width", []string{"gen", "mesh", "grid", "-o", outPath, "-width", "0"}, ExitUsage},
 		{"bad segs-x", []string{"gen", "mesh", "grid", "-o", outPath, "-segs-x", "999"}, ExitUsage},
 		{"negative skirt", []string{"gen", "mesh", "grid", "-o", outPath, "-skirt", "-1"}, ExitUsage},
-		{"bad color", []string{"gen", "mesh", "grid", "-o", outPath, "-color", "zzzz"}, ExitFailed},
+		{"bad color", []string{"gen", "mesh", "grid", "-o", outPath, "-lit", "zzzz"}, ExitFailed},
 		{"missing heightmap", []string{"gen", "mesh", "grid", "-o", outPath, "-heightmap", filepath.Join(dir, "missing.png")}, ExitFailed},
 	}
 

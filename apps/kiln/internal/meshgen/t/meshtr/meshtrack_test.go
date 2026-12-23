@@ -71,14 +71,14 @@ func TestMeshTrackCLIOperations(t *testing.T) {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
 	}
 
-	// Monorail with explicit -glow=false.
+	// Monorail with explicit -lit=false.
 	outMonorail := filepath.Join(dir, "monorail_noglow.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "track",
 		"-style", "monorail",
-		"-glow=false",
+		"-lit=false",
 		"-json",
 		"-o", outMonorail,
 	}, nil, &stdout, &stderr); code != ExitOK {

@@ -25,7 +25,7 @@ func TestMeshDragonStatueAllStylesAndValidity(t *testing.T) {
 				"-style", style,
 				"-height", "3.4",
 				"-plinth=true",
-				"-glow=true",
+				"-lit=true",
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
@@ -160,7 +160,7 @@ func TestMeshDragonStatueDimensionsTogglesAndDeterminism(t *testing.T) {
 		t.Fatalf("expected grounded y=0, got boundsMin=%v", repBox.BoundsMin)
 	}
 
-	// Disabling -glow and -plinth reduces vertex count and material count cleanly.
+	// Disabling -lit and -plinth reduces vertex count and material count cleanly.
 	_, repOn, err := mdrgsBuild(mdrgsOptions{Style: "guardian", Height: 3.2, Plinth: true, Glow: true, Seed: 1})
 	if err != nil {
 		t.Fatalf("build on: %v", err)
@@ -170,7 +170,7 @@ func TestMeshDragonStatueDimensionsTogglesAndDeterminism(t *testing.T) {
 		t.Fatalf("build off: %v", err)
 	}
 	if repOff.Vertices >= repOn.Vertices || repOff.Materials >= repOn.Materials {
-		t.Fatalf("expected fewer verts and materials with -plinth=false -glow=false: off=(%d,%d) on=(%d,%d)",
+		t.Fatalf("expected fewer verts and materials with -plinth=false -lit=false: off=(%d,%d) on=(%d,%d)",
 			repOff.Vertices, repOff.Materials, repOn.Vertices, repOn.Materials)
 	}
 	if math.Abs(repOff.BoundsMin[1]) > 1e-4 {

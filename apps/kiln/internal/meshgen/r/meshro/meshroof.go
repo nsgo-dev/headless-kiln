@@ -47,7 +47,7 @@ func mrofDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&thickness, "thickness", defaults.Thickness, "roof slab `thickness` in meters (> 0)")
 	fs.BoolVar(&trim, "trim", defaults.Trim, "add ridge beam, fascia, or drum trim in a separate trim material")
 	fs.Float64Var(&uvScale, "uv-scale", defaults.UVScale, "world-space shingle/tile UV `scale` (> 0)")
-	fs.StringVar(&color, "color", defaults.Color, "roof material base `color` in #RRGGBB hex")
+	fs.StringVar(&color, "base-color", defaults.Color, "roof material base `color` in #RRGGBB hex")
 	fs.StringVar(&trimColor, "trim-color", defaults.TrimColor, "trim material base `color` in #RRGGBB hex")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

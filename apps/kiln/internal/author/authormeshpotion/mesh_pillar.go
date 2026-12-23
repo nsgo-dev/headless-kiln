@@ -123,7 +123,7 @@ func mplrNormalizeOptions(opts MeshPillarOptions) (mplrNormalizedOpts, error) {
 	}
 	shaftColor, err := mplrParseHexRGBLinear(rawColor)
 	if err != nil {
-		return mplrNormalizedOpts{}, fmt.Errorf("gen mesh pillar: color: %w", err)
+		return mplrNormalizedOpts{}, fmt.Errorf("gen mesh pillar: shaft-color: %w", err)
 	}
 
 	rawTrim := strings.TrimSpace(opts.TrimColor)

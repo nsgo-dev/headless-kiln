@@ -23,7 +23,7 @@ func TestMeshLiftAllPresets(t *testing.T) {
 			code := Run([]string{
 				"gen", "mesh", "lift",
 				"-preset", preset,
-				"-elevation", "0.5",
+				"-lit", "0.5",
 				"-rails=true",
 				"-scale", "1.0",
 				"-seed", "7",
@@ -179,7 +179,7 @@ func TestMeshLiftDeterminism(t *testing.T) {
 		if code := Run([]string{
 			"gen", "mesh", "lift",
 			"-preset", "enginehoist",
-			"-elevation", "0.65",
+			"-lit", "0.65",
 			"-rails=true",
 			"-color", "red",
 			"-scale", "1.1",
@@ -213,8 +213,8 @@ func TestMeshLiftCLIUsageErrors(t *testing.T) {
 		{"gen", "mesh", "lift", "-preset", "forklift", "-o", outPath},
 		{"gen", "mesh", "lift", "-scale", "0", "-o", outPath},
 		{"gen", "mesh", "lift", "-scale", "-1.5", "-o", outPath},
-		{"gen", "mesh", "lift", "-elevation", "-0.1", "-o", outPath},
-		{"gen", "mesh", "lift", "-elevation", "1.2", "-o", outPath},
+		{"gen", "mesh", "lift", "-lit", "-0.1", "-o", outPath},
+		{"gen", "mesh", "lift", "-lit", "1.2", "-o", outPath},
 		{"gen", "mesh", "lift", "-color", "purple", "-o", outPath},
 	}
 

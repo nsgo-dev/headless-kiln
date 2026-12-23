@@ -17,7 +17,7 @@ func TestPoliceCLISingleJSON(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"police", "-kind", "detective-desk", "-seed", "11", "-o", out, "-json",
+		"police", "-lit", "detective-desk", "-seed", "11", "-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("Run exit=%d, stderr=%s", code, stderr.String())
@@ -52,10 +52,10 @@ func TestPoliceCLIAllKinds(t *testing.T) {
 		out := filepath.Join(dir, kind+".glb")
 		var stdout, stderr bytes.Buffer
 		code := Run([]string{
-			"police", "-kind", kind, "-seed", "5", "-o", out,
+			"police", "-lit", kind, "-seed", "5", "-o", out,
 		}, strings.NewReader(""), &stdout, &stderr)
 		if code != ExitOK {
-			t.Fatalf("police -kind %s: exit=%d stderr=%s", kind, code, stderr.String())
+			t.Fatalf("police -lit %s: exit=%d stderr=%s", kind, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), kind) {
 			t.Errorf("stdout missing kind %q: %q", kind, stdout.String())
@@ -73,7 +73,7 @@ func TestPoliceCLIDimensions(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 
 	code := Run([]string{
-		"police", "-kind", "evidence-board",
+		"police", "-lit", "evidence-board",
 		"-width", "2.2", "-depth", "0.8", "-height", "2.1",
 		"-o", out, "-json",
 	}, strings.NewReader(""), &stdout, &stderr)
@@ -99,7 +99,7 @@ func TestPoliceCLIUsageErrors(t *testing.T) {
 		{"missing output", []string{"police"}},
 		{"positional arg", []string{"police", "-o", filepath.Join(dir, "a.glb"), "extra"}},
 		{"bad ext", []string{"police", "-o", filepath.Join(dir, "a.obj")}},
-		{"unknown kind", []string{"police", "-kind", "precinct-helicopter", "-o", filepath.Join(dir, "a.glb")}},
+		{"unknown kind", []string{"police", "-lit", "precinct-helicopter", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive width", []string{"police", "-width", "-2", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive depth", []string{"police", "-depth", "0", "-o", filepath.Join(dir, "a.glb")}},
 		{"non-positive height", []string{"police", "-height", "-1", "-o", filepath.Join(dir, "a.glb")}},

@@ -92,7 +92,7 @@ func mklnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", mklnDefaultPreset, "kiln `preset`: beehive, bottle, studio, anagama, brickoven, or rotary")
 	fs.Float64Var(&scale, "scale", mklnDefaultScale, "uniform `scale` factor (> 0)")
-	fs.BoolVar(&glow, "glow", mklnDefaultGlow, "include glowing firemouth coals, embers, or burner glow")
+	fs.BoolVar(&glow, "lit", mklnDefaultGlow, "include glowing firemouth coals, embers, or burner glow")
 	fs.IntVar(&pots, "pots", mklnDefaultPots, "number of terracotta ceramic vessels or amphorae beside kiln (0..8)")
 	fs.Float64Var(&chimney, "chimney", mklnDefaultChimney, "chimney height `multiplier` (0.5..2.0)")
 	fs.StringVar(&finish, "finish", mklnDefaultFinish, "surface `finish`: brick, clay, stone, steel, or weathered")

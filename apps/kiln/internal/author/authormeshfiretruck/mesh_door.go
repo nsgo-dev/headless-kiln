@@ -116,7 +116,7 @@ func mdorNormalizeOptions(opts MeshDoorOptions) (mdorNormalizedOpts, error) {
 	}
 	colorLin, err := mdorParseHexRGBLinear(rawColor)
 	if err != nil {
-		return mdorNormalizedOpts{}, fmt.Errorf("gen mesh door: color: %w", err)
+		return mdorNormalizedOpts{}, fmt.Errorf("gen mesh door: leaf-color: %w", err)
 	}
 
 	rawFrame := strings.TrimSpace(opts.FrameColor)

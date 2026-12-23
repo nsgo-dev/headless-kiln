@@ -42,7 +42,7 @@ func mcryDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&height, "height", defaults.Height, "overall height in `metres` (> 0)")
 	fs.IntVar(&shards, "shards", defaults.Shards, "number of crystal `prisms` or ore nuggets (1..24)")
 	fs.IntVar(&sides, "sides", defaults.Sides, "prism cross-section `sides` (4..8)")
-	fs.BoolVar(&glow, "glow", defaults.Glow, "add emissive glow to the crystal material")
+	fs.BoolVar(&glow, "lit", defaults.Glow, "add emissive glow to the crystal material")
 	fs.BoolVar(&base, "base", defaults.Base, "generate faceted bedrock or boulder base submesh")
 	fs.StringVar(&crystalColor, "crystal-color", defaults.CrystalColor, "crystal `#RRGGBB` sRGB hex color")
 	fs.StringVar(&baseColor, "base-color", defaults.BaseColor, "rock base `#RRGGBB` sRGB hex color")

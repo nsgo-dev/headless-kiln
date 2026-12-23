@@ -51,7 +51,7 @@ func mrodDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&steps, "steps", defaults.StepsPerSegment, "spline subdivision `steps` per control segment (1..64)")
 	fs.BoolVar(&closed, "closed", defaults.Closed, "close spline into a loop (loop preset defaults to true)")
 	fs.Float64Var(&uvTileV, "uv-tile-v", defaults.UVTileV, "UV V `repeats` per meter along arc length (> 0)")
-	fs.StringVar(&color, "color", defaults.Color, "road surface base `color` in #RRGGBB hex")
+	fs.StringVar(&color, "surface-color", defaults.Color, "road surface base `color` in #RRGGBB hex")
 	fs.StringVar(&curbColor, "curb-color", defaults.CurbColor, "curb base `color` in #RRGGBB hex")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

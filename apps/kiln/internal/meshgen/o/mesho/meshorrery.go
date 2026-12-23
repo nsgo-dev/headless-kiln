@@ -88,7 +88,7 @@ func morrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&scale, "scale", morrDefaultScale, "uniform prop `scale` multiplier (> 0)")
 	fs.IntVar(&planets, "planets", morrDefaultPlanets, "number of orbiting `planets` (3..8)")
 	fs.IntVar(&rings, "rings", morrDefaultRings, "number of concentric celestial `rings` (2..5)")
-	fs.BoolVar(&glow, "glow", morrDefaultGlow, "enable emissive sun, astral crystal, or hologram core glow")
+	fs.BoolVar(&glow, "lit", morrDefaultGlow, "enable emissive sun, astral crystal, or hologram core glow")
 	fs.StringVar(&finish, "finish", "", "surface material `finish`: brass, bronze, gold, holo, or arcane (default: preset-matched)")
 	fs.Int64Var(&seed, "seed", morrDefaultSeed, "deterministic PRNG `seed` for orbital phases and inclinations")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

@@ -97,7 +97,7 @@ func TestMeshGreatswordFinishesAndFlags(t *testing.T) {
 		})
 	}
 
-	// Verify -fuller=false removes fuller slot, and -glow=true adds rune slot.
+	// Verify -fuller=false removes fuller slot, and -lit=true adds rune slot.
 	runJSON := func(args ...string) mgswResult {
 		t.Helper()
 		var stdout, stderr bytes.Buffer
@@ -112,9 +112,9 @@ func TestMeshGreatswordFinishesAndFlags(t *testing.T) {
 		return doc
 	}
 
-	baseDoc := runJSON("-preset", "claymore", "-fuller=true", "-glow=false", "-o", filepath.Join(dir, "base.glb"))
-	noFullerDoc := runJSON("-preset", "claymore", "-fuller=false", "-glow=false", "-o", filepath.Join(dir, "nofuller.glb"))
-	glowDoc := runJSON("-preset", "claymore", "-fuller=true", "-glow=true", "-o", filepath.Join(dir, "glow.glb"))
+	baseDoc := runJSON("-preset", "claymore", "-fuller=true", "-lit=false", "-o", filepath.Join(dir, "base.glb"))
+	noFullerDoc := runJSON("-preset", "claymore", "-fuller=false", "-lit=false", "-o", filepath.Join(dir, "nofuller.glb"))
+	glowDoc := runJSON("-preset", "claymore", "-fuller=true", "-lit=true", "-o", filepath.Join(dir, "glow.glb"))
 	scaledDoc := runJSON("-preset", "claymore", "-scale", "1.5", "-blade-len", "1.4", "-o", filepath.Join(dir, "scaled.glb"))
 
 	if !slices.Contains(baseDoc.Materials, "greatsword_fuller") {
@@ -124,10 +124,10 @@ func TestMeshGreatswordFinishesAndFlags(t *testing.T) {
 		t.Fatalf("expected no fuller material when -fuller=false, got %v", noFullerDoc.Materials)
 	}
 	if slices.Contains(baseDoc.Materials, "greatsword_rune") {
-		t.Fatalf("expected no rune material on steel claymore with -glow=false, got %v", baseDoc.Materials)
+		t.Fatalf("expected no rune material on steel claymore with -lit=false, got %v", baseDoc.Materials)
 	}
 	if !slices.Contains(glowDoc.Materials, "greatsword_rune") || !glowDoc.Glow {
-		t.Fatalf("expected rune material when -glow=true, got %+v", glowDoc)
+		t.Fatalf("expected rune material when -lit=true, got %+v", glowDoc)
 	}
 	if math.Abs(scaledDoc.BladeLen-2.1) > 1e-4 {
 		t.Fatalf("expected scaled bladeLen=2.1, got %v", scaledDoc.BladeLen)
@@ -142,8 +142,8 @@ func TestMeshGreatswordDeterminismAndMeshValidity(t *testing.T) {
 	out1 := filepath.Join(dir, "det1.glb")
 	out2 := filepath.Join(dir, "det2.glb")
 
-	args1 := []string{"gen", "mesh", "greatsword", "-preset", "pedestal", "-finish", "arcane", "-glow=true", "-seed", "42", "-o", out1}
-	args2 := []string{"gen", "mesh", "greatsword", "-preset", "pedestal", "-finish", "arcane", "-glow=true", "-seed", "42", "-o", out2}
+	args1 := []string{"gen", "mesh", "greatsword", "-preset", "pedestal", "-finish", "arcane", "-lit=true", "-seed", "42", "-o", out1}
+	args2 := []string{"gen", "mesh", "greatsword", "-preset", "pedestal", "-finish", "arcane", "-lit=true", "-seed", "42", "-o", out2}
 
 	var outA, errA, outB, errB bytes.Buffer
 	if code := Run(args1, nil, &outA, &errA); code != ExitOK {

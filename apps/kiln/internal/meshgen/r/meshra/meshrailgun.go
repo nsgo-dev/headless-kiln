@@ -105,7 +105,7 @@ func mrlgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&width, "width", 0, "overall `width` in meters (0 uses style default)")
 	fs.Float64Var(&depth, "depth", 0, "overall `length` along the barrel axis in meters (0 uses style default)")
 	fs.Float64Var(&height, "height", 0, "overall `height` in meters (0 uses style default)")
-	fs.Float64Var(&elevation, "elevation", 0, "barrel elevation pitch `angle` in degrees (-15..60; defaults to style angle when omitted)")
+	fs.Float64Var(&elevation, "elev", 0, "barrel elevation pitch `angle` in degrees (-15..60; defaults to style angle when omitted)")
 	fs.IntVar(&coils, "coils", 0, "number of electromagnetic accelerator `coils` along the rails (2..24; 0 uses style default)")
 	fs.Float64Var(&charge, "charge", mrlgDefaultCharge, "emissive cyan charge strip `intensity` (0..2.0)")
 	fs.Int64Var(&seed, "seed", mrlgDefaultSeed, "deterministic PRNG `seed` for greeble and panel variation")
@@ -154,7 +154,7 @@ func mrlgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-height must be finite and >= 0, got %v", height)
 		}
 		if !mrlgIsFinite(elevation) || elevation < mrlgMinElevation || elevation > mrlgMaxElevation {
-			return clikit.Usagef("-elevation must be in [%.0f, %.0f], got %v", mrlgMinElevation, mrlgMaxElevation, elevation)
+			return clikit.Usagef("-elev must be in [%.0f, %.0f], got %v", mrlgMinElevation, mrlgMaxElevation, elevation)
 		}
 		if !mrlgIsFinite(charge) || charge < mrlgMinCharge || charge > mrlgMaxCharge {
 			return clikit.Usagef("-charge must be in [%.1f, %.1f], got %v", mrlgMinCharge, mrlgMaxCharge, charge)
@@ -164,7 +164,7 @@ func mrlgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		coilsSet := false
 		fs.Visit(func(f *flag.Flag) {
 			switch f.Name {
-			case "elevation":
+			case "elev":
 				elevationSet = true
 			case "coils":
 				coilsSet = true
@@ -583,7 +583,7 @@ func (f mrlgFrame) cylZ(sub *mrlgSubmesh, cx, cy, z0, z1, r0, r1 float64, sides 
 func mrlgBuildRifle(cfg mrlgNormalizedOpts, rng *mrlgRNG, mats *mrlgMaterials) {
 	// Rifle centerline sits at y = 0.24 above the resting plane (bipod + butt monopod at y = 0).
 	// Total natural length: z in [-0.58, +0.97] (~1.55 m).
-	// Pitch frame applies elevation around the receiver pivot if user specified -elevation.
+	// Pitch frame applies elevation around the receiver pivot if user specified -elev.
 	pivot := mrlgVec3{0, 0.23, 0.0}
 	fr := mrlgPitchFrame(pivot, cfg.elevation)
 

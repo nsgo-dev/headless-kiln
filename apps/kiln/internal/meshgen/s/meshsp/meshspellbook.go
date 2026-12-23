@@ -76,7 +76,7 @@ func mspbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&preset, "preset", mspbDefaultPreset, "spellbook `preset`: lectern, closed, floating, chained, stack, or altar")
 	fs.Float64Var(&scale, "scale", mspbDefaultScale, "uniform prop `scale` multiplier (> 0)")
 	fs.BoolVar(&open, "open", true, "open fanned pages instead of clasped closed cover (defaults per preset when omitted)")
-	fs.BoolVar(&glow, "glow", true, "include glowing arcane sigil and gem accents")
+	fs.BoolVar(&glow, "lit", true, "include glowing arcane sigil and gem accents")
 	fs.StringVar(&color, "color", mspbDefaultColor, "dyed leather cover `color`: crimson, indigo, emerald, obsidian, or leather")
 	fs.Int64Var(&seed, "seed", mspbDefaultSeed, "deterministic PRNG `seed` for page flutter, stack rotation, and rune variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -1035,7 +1035,7 @@ func mspbBuildAltar(b *mspbBuilder, opts mspbOptions, rng *mspbRNG) {
 		// Wax candle body.
 		candleH := 0.13 + rng.rangeF(-0.015, 0.015)
 		b.parchment.addCylinder(mspbXform{}, base.add(mspbVec3{0, 0.192 + candleH*0.5, 0}), 0.020, 0.019, candleH, 10)
-		// Flame (glowing arcane material when -glow=true, else small brass wick).
+		// Flame (glowing arcane material when -lit=true, else small brass wick).
 		if opts.glow {
 			b.arcane.addOctaGem(mspbXform{}, base.add(mspbVec3{0, 0.192 + candleH + 0.028, 0}), 0.014, 0.032, 0.014)
 		} else {

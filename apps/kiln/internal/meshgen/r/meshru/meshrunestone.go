@@ -85,7 +85,7 @@ func mrnsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", defaults.Preset, "runestone `preset`: nordic, waystone, shattered, celtic, obsidian, or shrine")
 	fs.Float64Var(&scale, "scale", defaults.Scale, "uniform `scale` multiplier (> 0)")
-	fs.BoolVar(&glow, "glow", defaults.Glow, "include emissive carved rune channels, arcane core, and shrine flames")
+	fs.BoolVar(&glow, "lit", defaults.Glow, "include emissive carved rune channels, arcane core, and shrine flames")
 	fs.StringVar(&runeColor, "rune-color", defaults.RuneColor, "emissive rune `color`: cyan, gold, crimson, emerald, or violet")
 	fs.BoolVar(&moss, "moss", defaults.Moss, "include mossy caps and base accents")
 	fs.StringVar(&finish, "finish", defaults.Finish, "stone surface `finish`: granite, mossy, obsidian, sandstone, or marble")

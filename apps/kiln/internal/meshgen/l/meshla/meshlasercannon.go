@@ -102,8 +102,8 @@ func mlcnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&depth, "depth", 0, "overall `depth` in meters (0.40..30; 0 uses style default)")
 	fs.Float64Var(&height, "height", 0, "overall `height` in meters (0.40..20; 0 uses style default)")
 	fs.Float64Var(&yaw, "yaw", mlcnDefaultYaw, "turret azimuth `degrees` (-180..180)")
-	fs.Float64Var(&pitch, "pitch", mlcnDefaultPitch, "barrel elevation `degrees` (-20..75)")
-	fs.BoolVar(&glow, "glow", mlcnDefaultGlow, "illuminate emissive focusing lenses, muzzle cores, and power indicators")
+	fs.Float64Var(&pitch, "elev", mlcnDefaultPitch, "barrel elevation `degrees` (-20..75)")
+	fs.BoolVar(&glow, "lit", mlcnDefaultGlow, "illuminate emissive focusing lenses, muzzle cores, and power indicators")
 	fs.StringVar(&lensColor, "lens-color", "", "emissive lens `color`: red, green, or cyan (default: style preset)")
 	fs.Int64Var(&seed, "seed", mlcnDefaultSeed, "deterministic PRNG `seed` for hull greeble and detail variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -155,7 +155,7 @@ func mlcnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-yaw must be in [%.0f, %.0f], got %v", mlcnMinYaw, mlcnMaxYaw, yaw)
 		}
 		if math.IsNaN(pitch) || math.IsInf(pitch, 0) || pitch < mlcnMinPitch || pitch > mlcnMaxPitch {
-			return clikit.Usagef("-pitch must be in [%.0f, %.0f], got %v", mlcnMinPitch, mlcnMaxPitch, pitch)
+			return clikit.Usagef("-elev must be in [%.0f, %.0f], got %v", mlcnMinPitch, mlcnMaxPitch, pitch)
 		}
 
 		lensColor = strings.ToLower(strings.TrimSpace(lensColor))

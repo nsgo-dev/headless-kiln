@@ -98,7 +98,7 @@ func msktDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&height, "height", msktDefaultHeight, "overall throne height in `metres` (1.2..14.0)")
 	fs.BoolVar(&dais, "dais", true, "include stepped stone/obsidian dais base underneath the throne")
 	fs.BoolVar(&braziers, "braziers", true, "include flanking soul-fire braziers or frost-flame sconces")
-	fs.BoolVar(&glow, "glow", true, "enable emissive glow on flames, runes and skull eyes")
+	fs.BoolVar(&glow, "lit", true, "enable emissive glow on flames, runes and skull eyes")
 	fs.Int64Var(&seed, "seed", msktDefaultSeed, "deterministic PRNG `seed` for skull, blade and crystal variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

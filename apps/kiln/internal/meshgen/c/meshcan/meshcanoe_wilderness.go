@@ -76,7 +76,7 @@ type mcncrArgs struct {
 	asJSON              bool
 }
 
-// mcncrRun builds a wilderness preset with canoecraft's builder: -beam is its width, -length its hull length and -depth its side height, each taking canoecraft's default and range when unset, and -paddles is 2 (its default) or 0.
+// mcncrRun builds a wilderness preset with canoecraft's builder: -beam is its width, -length its hull length and -hull-depth its side height, each taking canoecraft's default and range when unset, and -paddles is 2 (its default) or 0.
 func mcncrRun(a *clikit.IO, set map[string]bool, v mcncrArgs) error {
 	for _, name := range []string{"rocker", "seats", "sail", "segments", "hull-color", "gunwale-color", "rib-color", "seat-color", "paddle-color"} {
 		if set[name] {
@@ -91,7 +91,7 @@ func mcncrRun(a *clikit.IO, set map[string]bool, v mcncrArgs) error {
 	}
 	width := pickFloat("beam", v.beam, mcncrDefaultWidth)
 	depth := pickFloat("length", v.length, mcncrDefaultDepth)
-	height := pickFloat("depth", v.depth, mcncrDefaultHeight)
+	height := pickFloat("hull-depth", v.depth, mcncrDefaultHeight)
 	paddles := mcncrDefaultPaddles
 	if set["paddles"] {
 		switch v.paddles {
@@ -114,7 +114,7 @@ func mcncrRun(a *clikit.IO, set map[string]bool, v mcncrArgs) error {
 		return clikit.Usagef("-length must be finite and in [2.4, 8.0] with -preset %s, got %v", v.preset, depth)
 	}
 	if !mcncrIsFinite(height) || height < 0.30 || height > 1.4 {
-		return clikit.Usagef("-depth must be finite and in [0.30, 1.4] with -preset %s, got %v", v.preset, height)
+		return clikit.Usagef("-hull-depth must be finite and in [0.30, 1.4] with -preset %s, got %v", v.preset, height)
 	}
 
 	opts := mcncrOptions{

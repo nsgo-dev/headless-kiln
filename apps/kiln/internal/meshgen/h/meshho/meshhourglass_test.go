@@ -74,25 +74,25 @@ func TestMeshHourglassCLIOperations(t *testing.T) {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
 	}
 
-	// Explicit -glow=false overrides gothic default glow.
+	// Explicit -lit=false overrides gothic default glow.
 	outGothicNoGlow := filepath.Join(dir, "gothic_noglow.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "hourglass",
 		"-style", "gothic",
-		"-glow=false",
+		"-lit=false",
 		"-json",
 		"-o", outGothicNoGlow,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh hourglass gothic -glow=false exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh hourglass gothic -lit=false exit %d, stderr=%s", code, stderr.String())
 	}
 	var noGlowDoc mhrgResult
 	if err := json.Unmarshal(stdout.Bytes(), &noGlowDoc); err != nil {
 		t.Fatalf("unmarshal no-glow json: %v", err)
 	}
 	if noGlowDoc.Glow {
-		t.Fatalf("expected glow=false with -glow=false, got %+v", noGlowDoc)
+		t.Fatalf("expected glow=false with -lit=false, got %+v", noGlowDoc)
 	}
 }
 

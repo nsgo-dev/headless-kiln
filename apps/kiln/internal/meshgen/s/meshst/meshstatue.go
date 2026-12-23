@@ -46,7 +46,7 @@ func msttDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		fmt.Sprintf("monument `style`: %s", strings.Join(authorcore.StatueStyleNames(), ", ")))
 	fs.Float64Var(&height, "height", defaults.Height, "total monument height including plinth in `metres`")
 	fs.BoolVar(&plinth, "plinth", defaults.Plinth, "include stepped base pedestal under the sculpture")
-	fs.BoolVar(&glow, "glow", defaults.Glow, "add subtle emissive glow on runes, eyes or gems")
+	fs.BoolVar(&glow, "lit", defaults.Glow, "add subtle emissive glow on runes, eyes or gems")
 	fs.Float64Var(&wear, "wear", defaults.Wear, "deterministic weathered stone chipping in `[0, 1]`")
 	fs.StringVar(&statueColor, "statue-color", defaults.StatueColor, "statue body sRGB `#RRGGBB` colour")
 	fs.StringVar(&plinthColor, "plinth-color", defaults.PlinthColor, "plinth pedestal sRGB `#RRGGBB` colour")

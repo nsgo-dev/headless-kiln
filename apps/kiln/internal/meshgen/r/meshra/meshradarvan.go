@@ -93,7 +93,7 @@ func mrdrvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&width, "width", mrdrvDefaultWidth, "overall vehicle `width` in meters (> 0)")
 	fs.Float64Var(&depth, "depth", mrdrvDefaultDepth, "overall vehicle `depth` (length) in meters (> 0)")
 	fs.Float64Var(&height, "height", mrdrvDefaultHeight, "overall vehicle `height` in meters (> 0)")
-	fs.Float64Var(&azimuth, "azimuth", mrdrvDefaultAzimuth, "radar dish `azimuth` rotation in degrees (-180..180)")
+	fs.Float64Var(&azimuth, "yaw", mrdrvDefaultAzimuth, "radar dish `azimuth` rotation in degrees (-180..180)")
 	fs.Float64Var(&elev, "elev", mrdrvDefaultElev, "radar dish `elevation` tilt in degrees (0..75)")
 	fs.BoolVar(&lit, "lit", mrdrvDefaultLit, "enable glowing headlights, amber roof beacons, mast obstruction light, and dish transceiver LEDs")
 	fs.Int64Var(&seed, "seed", mrdrvDefaultSeed, "deterministic PRNG `seed` for antenna, louver, and equipment detail variation")
@@ -125,7 +125,7 @@ func mrdrvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-height must be finite and > 0, got %v", height)
 		}
 		if math.IsNaN(azimuth) || math.IsInf(azimuth, 0) || azimuth < mrdrvMinAzimuth || azimuth > mrdrvMaxAzimuth {
-			return clikit.Usagef("-azimuth must be finite and in [%.0f, %.0f], got %v", mrdrvMinAzimuth, mrdrvMaxAzimuth, azimuth)
+			return clikit.Usagef("-yaw must be finite and in [%.0f, %.0f], got %v", mrdrvMinAzimuth, mrdrvMaxAzimuth, azimuth)
 		}
 		if math.IsNaN(elev) || math.IsInf(elev, 0) || elev < mrdrvMinElev || elev > mrdrvMaxElev {
 			return clikit.Usagef("-elev must be finite and in [%.0f, %.0f], got %v", mrdrvMinElev, mrdrvMaxElev, elev)

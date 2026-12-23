@@ -44,7 +44,7 @@ func mtrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&gauge, "gauge", defaults.Gauge, "rail `gauge` spacing in meters (0 uses style default: 1.435 standard, 0.75 minecart, 0.85 monorail)")
 	fs.Float64Var(&curve, "curve", defaults.Curve, "horizontal bend arc `angle` in degrees (-90..90)")
 	fs.BoolVar(&ballast, "ballast", true, "include trapezoidal gravel ballast embankment bed (default true for railroad/bumper, false for others)")
-	fs.BoolVar(&glow, "glow", true, "include emissive alignment guide strips on monorail guideway (default true for monorail, false for others)")
+	fs.BoolVar(&glow, "lit", true, "include emissive alignment guide strips on monorail guideway (default true for monorail, false for others)")
 	fs.StringVar(&railColor, "rail-color", "", "steel rail base `color` in #RRGGBB hex (empty uses style default)")
 	fs.StringVar(&tieColor, "tie-color", "", "sleeper/tie or beam base `color` in #RRGGBB hex (empty uses style default)")
 	fs.StringVar(&ballastColor, "ballast-color", "", "ballast/slab base `color` in #RRGGBB hex (empty uses style default)")
@@ -82,7 +82,7 @@ func mtrkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			switch f.Name {
 			case "ballast":
 				ballastExplicit = true
-			case "glow":
+			case "lit":
 				glowExplicit = true
 			}
 		})

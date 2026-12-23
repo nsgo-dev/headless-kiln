@@ -73,6 +73,7 @@ func mrnaAltarDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		depth   float64
 		height  float64
 		pillars int
+		lit     bool
 		glow    float64
 		seed    int64
 		asJSON  bool
@@ -84,7 +85,8 @@ func mrnaAltarDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&depth, "depth", 0, "altar footprint `depth` in meters (0 uses style default)")
 	fs.Float64Var(&height, "height", 0, "overall altar `height` in meters (0 uses style default)")
 	fs.IntVar(&pillars, "pillars", 0, "number of surrounding pillars, monoliths, or braziers (2..8; 0 uses style default)")
-	fs.Float64Var(&glow, "glow", mrnaDefaultGlow, "emissive rune and crystal `intensity` multiplier (>= 0)")
+	fs.BoolVar(&lit, "lit", true, "light the runes and crystals with emissive glow")
+	fs.Float64Var(&glow, "glow-intensity", mrnaDefaultGlow, "emissive rune and crystal `intensity` multiplier with -lit (>= 0)")
 	fs.Int64Var(&seed, "seed", mrnaDefaultSeed, "deterministic PRNG `seed`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -120,7 +122,10 @@ func mrnaAltarDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-pillars must be in [%d, %d], got %d", mrnaMinPillars, mrnaMaxPillars, pillars)
 		}
 		if math.IsNaN(glow) || math.IsInf(glow, 0) || glow < 0 {
-			return clikit.Usagef("-glow must be finite and >= 0, got %v", glow)
+			return clikit.Usagef("-glow-intensity must be finite and >= 0, got %v", glow)
+		}
+		if !lit {
+			glow = 0
 		}
 
 		opts := mrnaOptions{

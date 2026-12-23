@@ -36,11 +36,11 @@ func sktpDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&kind, "kind", string(authorcore.DefaultSkateparkKind),
-		fmt.Sprintf("skatepark prop `kind`: %s", strings.Join(authorcore.SkateparkKinds(), ", ")))
-	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses kind default)")
-	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses kind default)")
-	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses kind default)")
+	fs.StringVar(&kind, "type", string(authorcore.DefaultSkateparkKind),
+		fmt.Sprintf("skatepark prop `type`: %s", strings.Join(authorcore.SkateparkKinds(), ", ")))
+	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses type default)")
+	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses type default)")
+	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses type default)")
 	fs.Int64Var(&seed, "seed", authorcore.DefaultSkateparkSeed,
 		"deterministic RNG `seed` for procedural variations")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")

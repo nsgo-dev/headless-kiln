@@ -51,8 +51,8 @@ func polcDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		asJSON bool
 	)
 
-	fs.StringVar(&kind, "kind", string(authorcore.DefaultPoliceKind),
-		fmt.Sprintf("police precinct prop `kind`: %s", strings.Join(authorcore.PoliceKinds(), ", ")))
+	fs.StringVar(&kind, "type", string(authorcore.DefaultPoliceKind),
+		fmt.Sprintf("police precinct prop `type`: %s", strings.Join(authorcore.PoliceKinds(), ", ")))
 	fs.Float64Var(&width, "width", 0, "override prop width in `metres` (0 uses preset default)")
 	fs.Float64Var(&depth, "depth", 0, "override prop depth in `metres` (0 uses preset default)")
 	fs.Float64Var(&height, "height", 0, "override prop height in `metres` (0 uses preset default)")

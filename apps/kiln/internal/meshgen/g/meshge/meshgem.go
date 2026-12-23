@@ -39,7 +39,7 @@ func mgemDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&cut, "cut", defaults.Cut, "gemstone `cut`: brilliant, emerald, rupee, bipyramid, or cabochon")
 	fs.Float64Var(&radius, "radius", defaults.Radius, "gemstone outer `radius` in meters (> 0)")
 	fs.IntVar(&facets, "facets", defaults.Facets, "radial `facets` count for brilliant, bipyramid, or cabochon (6..32)")
-	fs.BoolVar(&glow, "glow", defaults.Glow, "add subtle emissive inner glow for RPG pickup visibility")
+	fs.BoolVar(&glow, "lit", defaults.Glow, "add subtle emissive inner glow for RPG pickup visibility")
 	fs.BoolVar(&setting, "setting", defaults.Setting, "add a metallic bezel and claw-prong setting around the girdle")
 	fs.StringVar(&gemColor, "gem-color", "", "optional gemstone `color` override in #RRGGBB hex")
 	fs.StringVar(&metalColor, "metal-color", "", "optional metallic setting `color` override in #RRGGBB hex")

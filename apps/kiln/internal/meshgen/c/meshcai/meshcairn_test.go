@@ -143,7 +143,7 @@ func TestMeshCairnFlagsGlowMossAndDimensions(t *testing.T) {
 		"-depth", "3.2",
 		"-height", "2.9",
 		"-moss", "0",
-		"-glow",
+		"-lit",
 		"-seed", "42",
 		"-o", outPath,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -187,10 +187,10 @@ func TestMeshCairnFlagsGlowMossAndDimensions(t *testing.T) {
 		t.Fatalf("expected no moss submesh when -moss=0")
 	}
 	if !hasGlowRune {
-		t.Fatalf("expected emissive cairn_rune_glow submesh when -glow=true")
+		t.Fatalf("expected emissive cairn_rune_glow submesh when -lit=true")
 	}
 
-	// Verify -glow adds rune geometry to trail and inukshuk styles as well.
+	// Verify -lit adds rune geometry to trail and inukshuk styles as well.
 	for _, style := range []string{"trail", "inukshuk"} {
 		w, d, h := mcrnCairnDefaultDims(style)
 		_, repNoGlow, err := mcrnCairnBuild(mcrnCairnOptions{Style: style, Width: w, Depth: d, Height: h, Moss: 0.4, Glow: false, Seed: 7})

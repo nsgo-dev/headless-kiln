@@ -148,7 +148,7 @@ func TestMeshDartTrapFlagsAndDimensions(t *testing.T) {
 		t.Fatalf("expected bare forward Z (%.3f) < full forward Z (%.3f)", bareRep.BoundsMax[2], fullRep.BoundsMax[2])
 	}
 
-	// Verify -glow=false disables emissive factor on accent material.
+	// Verify -lit=false disables emissive factor on accent material.
 	noGlowBuilt, _, err := mdrtpBuild(mdrtpOptions{
 		Style:   "saw",
 		Width:   1.6,
@@ -166,7 +166,7 @@ func TestMeshDartTrapFlagsAndDimensions(t *testing.T) {
 		for _, part := range d.Parts {
 			e := part.Material.Emissive
 			if e.X != 0 || e.Y != 0 || e.Z != 0 {
-				t.Fatalf("expected zero emissive when -glow=false, got %v on %s", e, part.Material.Name)
+				t.Fatalf("expected zero emissive when -lit=false, got %v on %s", e, part.Material.Name)
 			}
 		}
 	}
@@ -182,7 +182,7 @@ func TestMeshDartTrapFlagsAndDimensions(t *testing.T) {
 		"-height", "2.8",
 		"-trigger=false",
 		"-armed=false",
-		"-glow=false",
+		"-lit=false",
 		"-o", outPath,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("arrow custom exit %d, stderr=%s", code, stderr.String())

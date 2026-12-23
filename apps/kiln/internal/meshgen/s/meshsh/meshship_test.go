@@ -82,7 +82,7 @@ func TestMeshShipCLITogglesAndTextOutput(t *testing.T) {
 		"-style", "galleon",
 		"-length", "22.5",
 		"-sails=false",
-		"-glow=true",
+		"-lit=true",
 		"-hull-color", "#4e301a",
 		"-sail-color", "#f0e5d0",
 		"-trim-color", "#d4a644",

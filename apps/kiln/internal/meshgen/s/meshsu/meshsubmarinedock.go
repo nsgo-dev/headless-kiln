@@ -86,7 +86,7 @@ func msbdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&depth, "depth", 0, "overall dock bay `depth` in meters (0 uses style default)")
 	fs.Float64Var(&height, "height", 0, "dock wall or gantry `height` in meters (0 uses style default)")
 	fs.BoolVar(&crane, "crane", msbdDefaultCrane, "include overhead bridge crane, A-frame launch davits, or dockside jib crane")
-	fs.BoolVar(&lights, "lights", msbdDefaultLights, "include emissive dock floodlights, moonpool glow, and navigation beacons")
+	fs.BoolVar(&lights, "lit", msbdDefaultLights, "include emissive dock floodlights, moonpool glow, and navigation beacons")
 	fs.Int64Var(&seed, "seed", msbdDefaultSeed, "deterministic PRNG `seed` for crane carriage and deck prop placement")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

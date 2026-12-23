@@ -101,7 +101,7 @@ func mmlsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&width, "width", 0, "overall assembly `width` in meters (0 = style default)")
 	fs.Float64Var(&depth, "depth", 0, "overall assembly `depth` in meters (0 = style default)")
 	fs.Float64Var(&height, "height", 0, "overall assembly `height` in meters (0 = style default)")
-	fs.Float64Var(&elevation, "elevation", mmlsDefaultElevation, "emitter barrel elevation `degrees` (-25..65)")
+	fs.Float64Var(&elevation, "elev", mmlsDefaultElevation, "emitter barrel elevation `degrees` (-25..65)")
 	fs.Float64Var(&yaw, "yaw", mmlsDefaultYaw, "gimbal or turret azimuth `degrees` (-180..180)")
 	fs.BoolVar(&beam, "beam", false, "include active emissive mining laser beam core")
 	fs.StringVar(&beamColor, "beam-color", mmlsDefaultBeamColor, "emissive lens and beam `color`: orange, cyan, amber, or violet")
@@ -154,7 +154,7 @@ func mmlsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-height must be finite and > 0, got %v", height)
 		}
 		if !mmlsIsFinite(elevation) || elevation < mmlsMinElevation || elevation > mmlsMaxElevation {
-			return clikit.Usagef("-elevation must be finite and in [%.0f, %.0f], got %v", mmlsMinElevation, mmlsMaxElevation, elevation)
+			return clikit.Usagef("-elev must be finite and in [%.0f, %.0f], got %v", mmlsMinElevation, mmlsMaxElevation, elevation)
 		}
 		if !mmlsIsFinite(yaw) || yaw < mmlsMinYaw || yaw > mmlsMaxYaw {
 			return clikit.Usagef("-yaw must be finite and in [%.0f, %.0f], got %v", mmlsMinYaw, mmlsMaxYaw, yaw)

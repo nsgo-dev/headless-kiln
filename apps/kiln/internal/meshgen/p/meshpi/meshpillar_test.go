@@ -26,7 +26,7 @@ func TestMeshPillarCLIOperations(t *testing.T) {
 		"-sides", "24",
 		"-flutes", "16",
 		"-taper", "0.85",
-		"-color", "#d8d0c4",
+		"-lit", "#d8d0c4",
 		"-trim-color", "#9a9288",
 		"-json",
 		"-o", outDoric,
@@ -105,7 +105,7 @@ func TestMeshPillarCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails in author layer (ExitFailed).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "mesh", "pillar", "-color", "bad", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "mesh", "pillar", "-lit", "bad", "-o", outPath}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("bad color: got exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 }

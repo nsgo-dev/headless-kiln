@@ -101,7 +101,7 @@ func mwzdDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&depth, "depth", 0, "overall desk `depth` in meters (0 = style default)")
 	fs.Float64Var(&height, "height", 0, "desktop working `height` in meters (0 = style default)")
 	fs.BoolVar(&props, "props", mwzdDefaultProps, "include tabletop arcane props (tomes, scrolls, orb, instruments, candles)")
-	fs.BoolVar(&glow, "glow", mwzdDefaultGlow, "enable emissive crystal orb, rune inlay, soul-gem, and candlelight glow")
+	fs.BoolVar(&glow, "lit", mwzdDefaultGlow, "enable emissive crystal orb, rune inlay, soul-gem, and candlelight glow")
 	fs.Int64Var(&seed, "seed", mwzdDefaultSeed, "deterministic PRNG `seed` for prop jitter, book stacks, and scroll angles")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

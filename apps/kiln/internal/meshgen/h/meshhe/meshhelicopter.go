@@ -40,7 +40,7 @@ func mhlcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&style, "style", defaults.Style, "helicopter `style`: utility, gunship, civilian, cargo, or vtol")
 	fs.Float64Var(&length, "length", defaults.Length, "overall fuselage `length` in meters (> 0)")
 	fs.Float64Var(&rotorAngle, "rotor-angle", defaults.RotorAngle, "main rotor spin `angle` in degrees")
-	fs.BoolVar(&glow, "glow", defaults.Glow, "illuminate navigation strobes and VTOL thruster cores")
+	fs.BoolVar(&glow, "lit", defaults.Glow, "illuminate navigation strobes and VTOL thruster cores")
 	fs.StringVar(&hullColor, "hull-color", defaults.HullColor, "fuselage hull PBR base `color` in #RRGGBB hex")
 	fs.StringVar(&glassColor, "glass-color", defaults.GlassColor, "cockpit canopy PBR base `color` in #RRGGBB hex")
 	fs.StringVar(&trimColor, "trim-color", defaults.TrimColor, "rotors and landing gear PBR base `color` in #RRGGBB hex")

@@ -150,7 +150,7 @@ func TestMeshCrystalBallFlagsAndDeterminism(t *testing.T) {
 		}
 	}
 
-	// Verify -glow=false removes arcane_core submesh and reduces triangle count.
+	// Verify -lit=false removes arcane_core submesh and reduces triangle count.
 	_, repGlowOn, err := mcrbBuild(mcrbOptions{preset: "oracle", scale: 1, glow: true, color: "cyan", seed: 5})
 	if err != nil {
 		t.Fatalf("glow on: %v", err)
