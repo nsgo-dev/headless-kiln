@@ -4066,32 +4066,6 @@ kiln gen tex quiltedleather [flags]
 | `-tint tint` | `oxblood` | leather dye tint (oxblood, cognac, espresso, obsidian, olive) |
 | `-wear wear` | `0.3` | patina, scuffing, and crease wear intensity (0..1) |
 
-## kiln gen tex radial
-
-Synthesize procedural radial particle, shockwave ring, starburst flare, vortex, and magic halo VFX sprites.
-
-```sh
-kiln gen tex radial [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-alpha` | `true` | write intensity to alpha channel (false outputs additive RGB on opaque black) |
-| `-falloff exponent` | `2.2` | radial falloff exponent (0.2..16) |
-| `-height height` | `256` | output sprite height in pixels (16..4096) |
-| `-inner #RRGGBB` | `#FFFFFF` | hot core #RRGGBB hex color |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-noise noise` |  | organic angular/radial noise modulation (0..1) |
-| `-o file` |  | output radial VFX sprite PNG file (required) |
-| `-outer #RRGGBB` | `#38BDF8` | outer glow tint #RRGGBB hex color |
-| `-radius radius` | `0.65` | ring or halo peak radius in normalized \[0, 1\] (0.05..0.95) |
-| `-rays count` | `6` | ray or arm count for starburst, vortex, and halo (1..32) |
-| `-seed seed` | `1` | deterministic RNG seed for noise modulation |
-| `-shape shape` | `glow` | radial VFX shape (glow, ring, starburst, vortex, halo) |
-| `-thickness thickness` | `0.12` | ring or halo radial thickness (0.01..0.5) |
-| `-twist twist` | `3` | spiral twist factor for vortex (-20..20) |
-| `-width width` | `256` | output sprite width in pixels (16..4096) |
-
 ## kiln gen tex ramp
 
 Generate procedural color ramp, particle glow, vignette, checker or calibration grid PNG textures.
@@ -4934,7 +4908,7 @@ kiln gen tex solarcell [flags]
 
 ## kiln gen tex spark
 
-Generate procedural game VFX particle, flare, shockwave, slash-arc, and magic-rune sprite textures.
+Generate procedural game VFX particle, flare, shockwave, slash-arc, magic-rune, radial glow, starburst, vortex, and halo sprite textures.
 
 ```sh
 kiln gen tex spark [flags]
@@ -4946,17 +4920,20 @@ kiln gen tex spark [flags]
 | `-arms arms` | `6` | spike or polygon arms for star and rune-ring (3..16) |
 | `-color #RRGGBB` | `#ff8822` | outer glow hex #RRGGBB color |
 | `-core-color #RRGGBB` | `#ffffff` | hot core hex #RRGGBB color |
+| `-falloff exponent` | `2.2` | radial shapes: falloff exponent (0.2..16) |
 | `-height pixels` | `256` | output height in pixels (16..2048) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-noise amount` | `0.25` | fBM turbulence amount (0..1) |
 | `-o file` |  | output VFX sprite PNG file (required) |
 | `-opaque-bg` |  | render over opaque black background (alpha=255) for pure additive blending |
 | `-premultiply` |  | output premultiplied alpha RGB for additive/premul shaders |
+| `-radius radius` | `0.65` | glow-ring and halo: peak radius in normalized \[0, 1\] (0.05..0.95) |
 | `-seed seed` | `1` | deterministic RNG seed |
-| `-shape shape` | `flare` | VFX sprite shape (flare, star, ring, shockwave, puff, slash, rune-ring, spark) |
+| `-shape shape` | `flare` | VFX sprite shape (flare, star, ring, shockwave, puff, slash, rune-ring, spark, glow, glow-ring, starburst, vortex, halo); the radial shapes glow, glow-ring, starburst, vortex, halo are 16..4096 pixels, take -falloff, -radius and -twist, count their rays or arms with -arms (1..32), and default to -color #38BDF8, -core-color #FFFFFF, -thickness 0.12 (0.01..0.5) and -noise 0 when those are unset |
 | `-size N\|WxH` |  | shorthand output size N\|WxH in pixels (16..2048; overridden by -width/-height) |
 | `-softness softness` | `0.35` | falloff softness (> 0..10) |
 | `-thickness thickness` | `0.15` | ring, slash, rune, or streak thickness (> 0..1) |
+| `-twist twist` | `3` | vortex: spiral twist factor (-20..20) |
 | `-width pixels` | `256` | output width in pixels (16..2048) |
 
 ## kiln gen tex stainedglass
