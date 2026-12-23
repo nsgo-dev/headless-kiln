@@ -159,72 +159,97 @@ func mojpkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if outPath == "" {
 			return clikit.Usagef("gen mesh oilpumpjack needs -o <output.glb>")
 		}
-
-		styleNorm := strings.ToLower(strings.TrimSpace(style))
-		if !mojpkValidStyle(styleNorm) {
-			return clikit.Usagef("-style must be classic, wasteland, or modern, got %q", style)
-		}
-
-		matNorm := strings.ToLower(strings.TrimSpace(material))
-		if matNorm == "" {
-			matNorm = mojpkDefaultMaterialForStyle(styleNorm)
-		} else if !mojpkValidMaterial(matNorm) {
-			return clikit.Usagef("-material must be painted, rusted, industrial, desert, or offshore, got %q", material)
-		}
-
-		defL, defW, defH := mojpkStyleDefaultDims(styleNorm)
-		if math.IsNaN(length) || math.IsInf(length, 0) || (length != 0 && (length < mojpkMinLength || length > mojpkMaxLength)) {
-			return clikit.Usagef("-length must be 0 or finite in [%.1f, %.1f], got %v", mojpkMinLength, mojpkMaxLength, length)
-		}
-		if length == 0 {
-			length = defL
-		}
-
-		if math.IsNaN(width) || math.IsInf(width, 0) || (width != 0 && (width < mojpkMinWidth || width > mojpkMaxWidth)) {
-			return clikit.Usagef("-width must be 0 or finite in [%.1f, %.1f], got %v", mojpkMinWidth, mojpkMaxWidth, width)
-		}
-		if width == 0 {
-			width = defW
-		}
-
-		if math.IsNaN(height) || math.IsInf(height, 0) || (height != 0 && (height < mojpkMinHeight || height > mojpkMaxHeight)) {
-			return clikit.Usagef("-height must be 0 or finite in [%.1f, %.1f], got %v", mojpkMinHeight, mojpkMaxHeight, height)
-		}
-		if height == 0 {
-			height = defH
-		}
-
-		if math.IsNaN(phase) || math.IsInf(phase, 0) || phase < 0.0 || phase > 1.0 {
-			return clikit.Usagef("-phase must be finite and in [0.0, 1.0], got %v", phase)
-		}
-
-		opts := mojpkOptions{
-			Style:    styleNorm,
-			Material: matNorm,
-			Length:   length,
-			Width:    width,
-			Height:   height,
-			Phase:    phase,
-			Lit:      lit,
-			Seed:     seed,
-		}
-
-		rep, err := mojpkWriteGLB(outPath, opts)
-		if err != nil {
-			return err
-		}
-
-		doc := mojpkResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshoilpumpjack"},
-			mojpkReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, material=%s, size=%.2fx%.2fx%.2fm, phase=%.2f, lit=%t, verts=%d, tris=%d, submeshes=%d)\n",
-				rep.Output, rep.Style, rep.Material, rep.Length, rep.Width, rep.Height, rep.Phase, rep.Lit,
-				rep.Vertices, rep.Triangles, rep.Submeshes)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
+		return mojpkRun(a, "meshoilpumpjack", mojpkArgs{
+			style: style, material: material, length: length, width: width, height: height, phase: phase, lit: lit, seed: seed, out: outPath, asJSON: asJSON,
+		})
 	}
+}
+
+// mojpkArgs are the flags of gen mesh oilpumpjack.
+type mojpkArgs struct {
+	style, material       string
+	length, width, height float64
+	phase                 float64
+	lit                   bool
+	seed                  int64
+	out                   string
+	asJSON                bool
+}
+
+// RunClassicPumpjack builds the default classic pumpjack of kiln gen mesh oilpumpjack for the pumpjack presets of gen mesh oilrig and gen mesh pump, which forward to it: length and width of 0 use the style default, and every other flag of oilpumpjack keeps its default. command names the forwarding command in the JSON report.
+func RunClassicPumpjack(a *clikit.IO, command, outPath string, length, width float64, seed int64, asJSON bool) error {
+	return mojpkRun(a, command, mojpkArgs{
+		style: mojpkDefaultStyle, length: length, width: width, height: mojpkDefaultHeight, phase: mojpkDefaultPhase, lit: mojpkDefaultLit, seed: seed, out: outPath, asJSON: asJSON,
+	})
+}
+
+func mojpkRun(a *clikit.IO, command string, v mojpkArgs) error {
+	style, material, length, width, height, phase, lit, seed, outPath, asJSON := v.style, v.material, v.length, v.width, v.height, v.phase, v.lit, v.seed, v.out, v.asJSON
+
+	styleNorm := strings.ToLower(strings.TrimSpace(style))
+	if !mojpkValidStyle(styleNorm) {
+		return clikit.Usagef("-style must be classic, wasteland, or modern, got %q", style)
+	}
+
+	matNorm := strings.ToLower(strings.TrimSpace(material))
+	if matNorm == "" {
+		matNorm = mojpkDefaultMaterialForStyle(styleNorm)
+	} else if !mojpkValidMaterial(matNorm) {
+		return clikit.Usagef("-material must be painted, rusted, industrial, desert, or offshore, got %q", material)
+	}
+
+	defL, defW, defH := mojpkStyleDefaultDims(styleNorm)
+	if math.IsNaN(length) || math.IsInf(length, 0) || (length != 0 && (length < mojpkMinLength || length > mojpkMaxLength)) {
+		return clikit.Usagef("-length must be 0 or finite in [%.1f, %.1f], got %v", mojpkMinLength, mojpkMaxLength, length)
+	}
+	if length == 0 {
+		length = defL
+	}
+
+	if math.IsNaN(width) || math.IsInf(width, 0) || (width != 0 && (width < mojpkMinWidth || width > mojpkMaxWidth)) {
+		return clikit.Usagef("-width must be 0 or finite in [%.1f, %.1f], got %v", mojpkMinWidth, mojpkMaxWidth, width)
+	}
+	if width == 0 {
+		width = defW
+	}
+
+	if math.IsNaN(height) || math.IsInf(height, 0) || (height != 0 && (height < mojpkMinHeight || height > mojpkMaxHeight)) {
+		return clikit.Usagef("-height must be 0 or finite in [%.1f, %.1f], got %v", mojpkMinHeight, mojpkMaxHeight, height)
+	}
+	if height == 0 {
+		height = defH
+	}
+
+	if math.IsNaN(phase) || math.IsInf(phase, 0) || phase < 0.0 || phase > 1.0 {
+		return clikit.Usagef("-phase must be finite and in [0.0, 1.0], got %v", phase)
+	}
+
+	opts := mojpkOptions{
+		Style:    styleNorm,
+		Material: matNorm,
+		Length:   length,
+		Width:    width,
+		Height:   height,
+		Phase:    phase,
+		Lit:      lit,
+		Seed:     seed,
+	}
+
+	rep, err := mojpkWriteGLB(outPath, opts)
+	if err != nil {
+		return err
+	}
+
+	doc := mojpkResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: command},
+		mojpkReport: rep,
+	}
+	if !asJSON {
+		fmt.Fprintf(a.Stdout, "%s (style=%s, material=%s, size=%.2fx%.2fx%.2fm, phase=%.2f, lit=%t, verts=%d, tris=%d, submeshes=%d)\n",
+			rep.Output, rep.Style, rep.Material, rep.Length, rep.Width, rep.Height, rep.Phase, rep.Lit,
+			rep.Vertices, rep.Triangles, rep.Submeshes)
+	}
+	return a.Finish(asJSON, &doc, &doc.Result)
 }
 
 // -----------------------------------------------------------------------------

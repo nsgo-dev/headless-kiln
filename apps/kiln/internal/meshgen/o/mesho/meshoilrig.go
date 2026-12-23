@@ -45,7 +45,7 @@ func moilDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.StringVar(&preset, "preset", defaults.Preset,
-		fmt.Sprintf("oil rig `preset`: %s", strings.Join(authormeshpotion.MeshOilrigPresets(), ", ")))
+		fmt.Sprintf("oil rig `preset`: %s (pumpjack builds the classic pumpjack of kiln gen mesh oilpumpjack, which takes only -length, -width and -seed here)", strings.Join(authormeshpotion.MeshOilrigPresets(), ", ")))
 	fs.Float64Var(&length, "length", defaults.Length, "platform length along X in `meters` (0 uses preset default)")
 	fs.Float64Var(&width, "width", defaults.Width, "platform width along Z in `meters` (0 uses preset default)")
 	fs.Float64Var(&deckHeight, "deck-height", defaults.DeckHeight, "main deck elevation above Y=0 in `meters` (0 uses preset default)")
@@ -76,6 +76,9 @@ func moilDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		case "offshore", "pumpjack", "semisub", "jackup", "fortress":
 		default:
 			return clikit.Usagef("-preset must be offshore, pumpjack, semisub, jackup, or fortress, got %q", preset)
+		}
+		if preset == "pumpjack" {
+			return moilRunPumpjack(a, fs, outPath, length, width, seed, asJSON)
 		}
 
 		checkDim := func(name string, v float64) error {
@@ -136,4 +139,19 @@ func moilDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+}
+
+// moilRunPumpjack forwards -preset pumpjack to the classic pumpjack of kiln gen mesh oilpumpjack, which has the fuller nodding-donkey model, passing -length, -width and -seed and that command's own defaults for the flags left unset.
+func moilRunPumpjack(a *clikit.IO, fs *flag.FlagSet, outPath string, length, width float64, seed int64, asJSON bool) error {
+	set := map[string]bool{}
+	fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+	for _, name := range []string{"deck-height", "derrick-height", "legs", "flare", "helipad", "segments", "steel-color", "hull-color", "deck-color", "warning-color", "flame-color"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -preset pumpjack, which builds kiln gen mesh oilpumpjack -style classic; run that command for its other flags", name)
+		}
+	}
+	if !set["seed"] {
+		seed = mojpkDefaultSeed
+	}
+	return RunClassicPumpjack(a, "meshoilrig", outPath, length, width, seed, asJSON)
 }

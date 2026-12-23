@@ -193,25 +193,25 @@ func TestMeshPumpCLIOperations(t *testing.T) {
 		t.Fatalf("expected 6 materials in GLB, got %d", len(g.Materials))
 	}
 
-	// Plain text run for pumpjack with -hose=false -gauges=false.
+	// -preset pumpjack forwards to the classic pumpjack of gen mesh oilpumpjack and rejects the pump's own flags.
 	outJack := filepath.Join(dir, "pumpjack.glb")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"gen", "mesh", "pump",
 		"-preset", "pumpjack",
-		"-hose=false",
-		"-gauges=false",
-		"-color", "rusted",
+		"-seed", "3",
 		"-o", outJack,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen mesh pump pumpjack exit %d, stderr=%s", code, stderr.String())
 	}
-	if !strings.Contains(stdout.String(), outJack) ||
-		!strings.Contains(stdout.String(), "preset=pumpjack") ||
-		!strings.Contains(stdout.String(), "hose=false") ||
-		!strings.Contains(stdout.String(), "gauges=false") {
+	if !strings.Contains(stdout.String(), outJack) || !strings.Contains(stdout.String(), "style=classic") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
+	}
+	stdout.Reset()
+	stderr.Reset()
+	if code := Run([]string{"gen", "mesh", "pump", "-preset", "pumpjack", "-hose=false", "-o", outJack}, nil, &stdout, &stderr); code != ExitUsage {
+		t.Fatalf("gen mesh pump -preset pumpjack -hose=false exit %d, want ExitUsage; stderr=%s", code, stderr.String())
 	}
 }
 
