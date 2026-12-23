@@ -1,4 +1,4 @@
-package meshro
+package meshbo
 
 import (
 	"flag"
@@ -25,12 +25,6 @@ const (
 	mrwbtMinDim       = 0.2
 	mrwbtMaxDim       = 50.0
 )
-
-var MeshrowboatcraftCommand = &clikit.Command{
-	Name:    "meshrowboatcraft",
-	Summary: "Generate procedural wooden rowboat GLBs: clinker harbor dinghy, flat-bottomed river skiff, and ornate swan-prow fantasy shallop with paired oars (dinghy, skiff, shallop)",
-	Define:  mrwbtDefine,
-}
 
 type mrwbtOptions struct {
 	Style  string
@@ -75,100 +69,119 @@ func mrwbtDefaultDims(style string) (width, depth, height float64) {
 	}
 }
 
-func mrwbtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath string
-		style   string
-		width   float64
-		depth   float64
-		height  float64
-		oars    bool
-		seed    int64
-		asJSON  bool
-	)
+// mrwbtStyles are the -style values of gen mesh boat that build the rowboats kiln gen mesh rowboatcraft built before it was merged into boat, each naming the rowboatcraft style it builds.
+var mrwbtStyles = map[string]string{
+	"dinghy":      "dinghy",
+	"river-skiff": "skiff",
+	"shallop":     "shallop",
+}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mrwbtDefaultStyle, "rowboat `style`: dinghy, skiff, or shallop")
-	fs.Float64Var(&width, "width", 0, "overall beam `width` along X in meters (0 uses style default)")
-	fs.Float64Var(&depth, "depth", 0, "overall hull `depth` (length) along Z in meters (0 uses style default)")
-	fs.Float64Var(&height, "height", 0, "overall `height` along Y in meters (0 uses style default)")
-	fs.BoolVar(&oars, "oars", mrwbtDefaultOars, "include paired wooden oars with leather collars in oarlocks")
-	fs.Int64Var(&seed, "seed", mrwbtDefaultSeed, "deterministic PRNG `seed` for plank variation, rope coil, and accessory placement")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// mrwbtStyleNames lists mrwbtStyles in help order.
+var mrwbtStyleNames = []string{"dinghy", "river-skiff", "shallop"}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh rowboatcraft takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh rowboatcraft needs -o <output.glb>")
-		}
+// mrwbtOnly are the flags that only the rowboatcraft styles read.
+var mrwbtOnly = []string{"height"}
 
-		style = strings.ToLower(strings.TrimSpace(style))
-		switch style {
-		case "dinghy", "skiff", "shallop":
-		default:
-			return clikit.Usagef("-style must be dinghy, skiff, or shallop, got %q", style)
-		}
+// mrwbtFlags are the rowboatcraft styles' own flags.
+type mrwbtFlags struct {
+	height float64
+}
 
-		defW, defD, defH := mrwbtDefaultDims(style)
-		if width == 0 {
-			width = defW
-		}
-		if depth == 0 {
-			depth = defD
-		}
-		if height == 0 {
-			height = defH
-		}
+func (f *mrwbtFlags) define(fs *flag.FlagSet) {
+	fs.Float64Var(&f.height, "height", 0, fmt.Sprintf("with %s, overall `height` along Y in meters (0 uses style default; %v..%v)", strings.Join(mrwbtStyleNames, ", "), mrwbtMinDim, mrwbtMaxDim))
+}
 
-		if math.IsNaN(width) || math.IsInf(width, 0) || width < mrwbtMinDim || width > mrwbtMaxDim {
-			return clikit.Usagef("-width must be finite and in [%v, %v], got %v", mrwbtMinDim, mrwbtMaxDim, width)
-		}
-		if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < mrwbtMinDim || depth > mrwbtMaxDim {
-			return clikit.Usagef("-depth must be finite and in [%v, %v], got %v", mrwbtMinDim, mrwbtMaxDim, depth)
-		}
-		if math.IsNaN(height) || math.IsInf(height, 0) || height < mrwbtMinDim || height > mrwbtMaxDim {
-			return clikit.Usagef("-height must be finite and in [%v, %v], got %v", mrwbtMinDim, mrwbtMaxDim, height)
-		}
+// mrwbtArgs are the boat flags the rowboatcraft styles read.
+type mrwbtArgs struct {
+	style        string
+	beam, length float64
+	oars         bool
+	seed         int64
+	out          string
+	asJSON       bool
+	own          mrwbtFlags
+}
 
-		opts := mrwbtOptions{
-			Style:  style,
-			Width:  width,
-			Depth:  depth,
-			Height: height,
-			Oars:   oars,
-			Seed:   seed,
+// mrwbtRun builds a rowboatcraft style with its own builder: -beam is its width and -length its hull length, each taking the style's default when unset or 0, and -oars and -seed keep their names and rowboatcraft's defaults.
+func mrwbtRun(a *clikit.IO, set map[string]bool, v mrwbtArgs) error {
+	for _, name := range []string{"sail", "hull-color", "trim-color", "sail-color"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.style)
 		}
-
-		built, rep, err := mrwbtBuild(opts)
-		if err != nil {
-			return err
-		}
-
-		glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
-		if err != nil {
-			return fmt.Errorf("gen mesh rowboatcraft: export glb: %w", err)
-		}
-		if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-			return fmt.Errorf("gen mesh rowboatcraft: mkdir: %w", err)
-		}
-		if err := mediaexr.WriteFile(outPath, glbBytes); err != nil {
-			return fmt.Errorf("gen mesh rowboatcraft: write %s: %w", outPath, err)
-		}
-		rep.Output = outPath
-
-		doc := mrwbtResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshrowboatcraft"},
-			mrwbtReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, size=%.2fx%.2fx%.2fm, oars=%t, planks=%d, ribs=%d, verts=%d, tris=%d, submeshes=%d)\n",
-				rep.Output, rep.Style, rep.Width, rep.Depth, rep.Height, rep.Oars, rep.PlankCount, rep.RibCount, rep.Vertices, rep.Triangles, rep.Submeshes)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+	style := mrwbtStyles[v.style]
+	var width, depth float64
+	if set["beam"] {
+		width = v.beam
+	}
+	if set["length"] {
+		depth = v.length
+	}
+	height := v.own.height
+	oars := mrwbtDefaultOars
+	if set["oars"] {
+		oars = v.oars
+	}
+	seed := mrwbtDefaultSeed
+	if set["seed"] {
+		seed = v.seed
+	}
+	defW, defD, defH := mrwbtDefaultDims(style)
+	if width == 0 {
+		width = defW
+	}
+	if depth == 0 {
+		depth = defD
+	}
+	if height == 0 {
+		height = defH
+	}
+
+	if math.IsNaN(width) || math.IsInf(width, 0) || width < mrwbtMinDim || width > mrwbtMaxDim {
+		return clikit.Usagef("-beam must be finite and in [%v, %v] with -style %s, got %v", mrwbtMinDim, mrwbtMaxDim, v.style, width)
+	}
+	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < mrwbtMinDim || depth > mrwbtMaxDim {
+		return clikit.Usagef("-length must be finite and in [%v, %v] with -style %s, got %v", mrwbtMinDim, mrwbtMaxDim, v.style, depth)
+	}
+	if math.IsNaN(height) || math.IsInf(height, 0) || height < mrwbtMinDim || height > mrwbtMaxDim {
+		return clikit.Usagef("-height must be finite and in [%v, %v], got %v", mrwbtMinDim, mrwbtMaxDim, height)
+	}
+
+	opts := mrwbtOptions{
+		Style:  style,
+		Width:  width,
+		Depth:  depth,
+		Height: height,
+		Oars:   oars,
+		Seed:   seed,
+	}
+
+	built, rep, err := mrwbtBuild(opts)
+	if err != nil {
+		return err
+	}
+
+	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
+	if err != nil {
+		return fmt.Errorf("gen mesh boat: export glb: %w", err)
+	}
+	if err := os.MkdirAll(filepath.Dir(v.out), 0o755); err != nil {
+		return fmt.Errorf("gen mesh boat: mkdir: %w", err)
+	}
+	if err := mediaexr.WriteFile(v.out, glbBytes); err != nil {
+		return fmt.Errorf("gen mesh boat: write %s: %w", v.out, err)
+	}
+	rep.Output = v.out
+
+	doc := mrwbtResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshboat"},
+		mrwbtReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (style=%s, size=%.2fx%.2fx%.2fm, oars=%t, planks=%d, ribs=%d, verts=%d, tris=%d, submeshes=%d)\n",
+			rep.Output, v.style, rep.Width, rep.Depth, rep.Height, rep.Oars, rep.PlankCount, rep.RibCount, rep.Vertices, rep.Triangles, rep.Submeshes)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 // mrwbtRNG is a deterministic xorshift64* PRNG.

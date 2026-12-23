@@ -1,4 +1,4 @@
-package meshro
+package meshbo
 
 import (
 	"bytes"
@@ -15,14 +15,15 @@ import (
 func TestMeshRowboatCraftAllStylesAndMeshValidity(t *testing.T) {
 	styles := []struct {
 		name         string
+		style        string
 		minSubmeshes int
 		minPlanks    int
 		minRibs      int
 		requiredMats []string
 	}{
-		{"dinghy", 6, 18, 7, []string{"rowboat_oak_hull", "rowboat_tar_waterline", "rowboat_timber_trim", "rowboat_iron_metal", "rowboat_rope", "rowboat_leather"}},
-		{"skiff", 7, 18, 8, []string{"rowboat_oak_hull", "rowboat_paint_hull", "rowboat_timber_trim", "rowboat_iron_metal", "rowboat_gold_trim", "rowboat_rope", "rowboat_leather"}},
-		{"shallop", 7, 20, 9, []string{"rowboat_oak_hull", "rowboat_timber_trim", "rowboat_gold_trim", "rowboat_rope", "rowboat_leather", "rowboat_cushion", "rowboat_lantern_glow"}},
+		{"dinghy", "dinghy", 6, 18, 7, []string{"rowboat_oak_hull", "rowboat_tar_waterline", "rowboat_timber_trim", "rowboat_iron_metal", "rowboat_rope", "rowboat_leather"}},
+		{"skiff", "river-skiff", 7, 18, 8, []string{"rowboat_oak_hull", "rowboat_paint_hull", "rowboat_timber_trim", "rowboat_iron_metal", "rowboat_gold_trim", "rowboat_rope", "rowboat_leather"}},
+		{"shallop", "shallop", 7, 20, 9, []string{"rowboat_oak_hull", "rowboat_timber_trim", "rowboat_gold_trim", "rowboat_rope", "rowboat_leather", "rowboat_cushion", "rowboat_lantern_glow"}},
 	}
 
 	dir := t.TempDir()
@@ -31,12 +32,12 @@ func TestMeshRowboatCraftAllStylesAndMeshValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			if code := Run([]string{
-				"gen", "mesh", "rowboatcraft",
-				"-style", tc.name,
+				"gen", "mesh", "boat",
+				"-style", tc.style,
 				"-json",
 				"-o", outPath,
 			}, nil, &stdout, &stderr); code != ExitOK {
-				t.Fatalf("gen mesh rowboatcraft %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh boat %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mrwbtResult
@@ -155,10 +156,10 @@ func TestMeshRowboatCraftOarsToggleAndCustomDimensions(t *testing.T) {
 	outPath := filepath.Join(dir, "custom.glb")
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"gen", "mesh", "rowboatcraft",
-		"-style", "skiff",
-		"-width", "1.80",
-		"-depth", "4.40",
+		"gen", "mesh", "boat",
+		"-style", "river-skiff",
+		"-beam", "1.80",
+		"-length", "4.40",
 		"-height", "0.85",
 		"-oars=false",
 		"-seed", "42",
@@ -166,7 +167,7 @@ func TestMeshRowboatCraftOarsToggleAndCustomDimensions(t *testing.T) {
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("custom skiff failed: exit=%d stderr=%s", code, stderr.String())
 	}
-	if !strings.Contains(stdout.String(), "style=skiff") || !strings.Contains(stdout.String(), "oars=false") {
+	if !strings.Contains(stdout.String(), "style=river-skiff") || !strings.Contains(stdout.String(), "oars=false") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
 	}
 
@@ -232,7 +233,7 @@ func TestMeshRowboatCraftDeterminism(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "rowboatcraft",
+			"gen", "mesh", "boat",
 			"-style", "dinghy",
 			"-seed", tc.seed,
 			"-o", tc.out,
@@ -269,12 +270,13 @@ func TestMeshRowboatCraftValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"gen", "mesh", "rowboatcraft"}},
-		{"bad_style", []string{"gen", "mesh", "rowboatcraft", "-o", out, "-style", "galleon"}},
-		{"bad_width", []string{"gen", "mesh", "rowboatcraft", "-o", out, "-width", "-1"}},
-		{"bad_depth", []string{"gen", "mesh", "rowboatcraft", "-o", out, "-depth", "999"}},
-		{"bad_height", []string{"gen", "mesh", "rowboatcraft", "-o", out, "-height", "0.01"}},
-		{"positional_arg", []string{"gen", "mesh", "rowboatcraft", "-o", out, "extra"}},
+		{"missing_out", []string{"gen", "mesh", "boat", "-style", "dinghy"}},
+		{"boat_only_flag", []string{"gen", "mesh", "boat", "-style", "shallop", "-o", out, "-sail"}},
+		{"rowboat_only_flag", []string{"gen", "mesh", "boat", "-style", "longboat", "-o", out, "-height", "1"}},
+		{"bad_width", []string{"gen", "mesh", "boat", "-style", "dinghy", "-o", out, "-beam", "-1"}},
+		{"bad_depth", []string{"gen", "mesh", "boat", "-style", "dinghy", "-o", out, "-length", "999"}},
+		{"bad_height", []string{"gen", "mesh", "boat", "-style", "dinghy", "-o", out, "-height", "0.01"}},
+		{"positional_arg", []string{"gen", "mesh", "boat", "-style", "dinghy", "-o", out, "extra"}},
 	}
 
 	for _, tc := range cases {
