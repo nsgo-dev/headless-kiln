@@ -165,6 +165,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `matswap` | `meshmatassign` |
 | `voxelize` | `meshvoxel` |
 | `gen mesh grid` | `heightmap` |
+| `gen mesh soccer` | `meshgoalpost` |
 | `uv` | `meshuvpack` |
 | `arch` | `meshwall` |
 | `texquantize` | `texquant`, `texposter` and `texdither` |
