@@ -90,7 +90,7 @@ func mcrntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mcrntDefaultStyle, "crane truck `style`: mobile, utility, or wrecker, or all-terrain for the all-terrain telescopic boom crane, which defaults to a 20 degree -slew, takes -width, -depth and -height in 1..200 and rejects -elev and -outriggers")
+	fs.StringVar(&style, "style", mcrntDefaultStyle, "crane truck `style`: mobile, utility, or wrecker, or all-terrain for the all-terrain telescopic boom crane, which defaults to a 20 degree -yaw, takes -width, -depth and -height in 1..200 and rejects -elev and -outriggers")
 	fs.Float64Var(&width, "width", 0, "overall chassis `width` in meters (0 uses style default)")
 	fs.Float64Var(&depth, "depth", 0, "overall truck `depth` (length) in meters (0 uses style default)")
 	fs.Float64Var(&height, "height", 0, "overall cab/chassis reference `height` in meters (0 uses style default)")
@@ -116,7 +116,7 @@ func mcrntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 			return mcrnbRun(a, set, []string{"elev", "outriggers"}, mcrnbArgs{
 				command: "meshcranetruck", style: style, width: width, depth: depth, height: height,
-				yaw: slew, yawFlag: "slew", lit: lit, seed: seed, out: outPath, asJSON: asJSON,
+				yaw: slew, yawFlag: "yaw", lit: lit, seed: seed, out: outPath, asJSON: asJSON,
 			})
 		}
 		if !mcrntValidStyle(style) {

@@ -196,7 +196,7 @@ func TestMeshArtilleryGunCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"gen", "mesh", "cannon",
 		"-style", "wwii",
-		"-elevation", "12",
+		"-elev", "12",
 		"-material", "desert",
 		"-o", outWWII,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -221,8 +221,8 @@ func TestMeshArtilleryGunCLIUsageErrors(t *testing.T) {
 		{"gen", "mesh", "cannon", "-style", "modern-howitzer", "-length", "20.0", "-o", outPath},
 		{"gen", "mesh", "cannon", "-style", "modern-howitzer", "-height", "0.4", "-o", outPath},
 		{"gen", "mesh", "cannon", "-style", "modern-howitzer", "-height", "8.0", "-o", outPath},
-		{"gen", "mesh", "cannon", "-style", "modern-howitzer", "-elevation", "-10", "-o", outPath},
-		{"gen", "mesh", "cannon", "-style", "modern-howitzer", "-elevation", "85", "-o", outPath},
+		{"gen", "mesh", "cannon", "-style", "modern-howitzer", "-elev", "-10", "-o", outPath},
+		{"gen", "mesh", "cannon", "-style", "modern-howitzer", "-elev", "85", "-o", outPath},
 		{"gen", "mesh", "cannon", "-style", "modern-howitzer", "-material", "neon_pink", "-o", outPath},
 	}
 

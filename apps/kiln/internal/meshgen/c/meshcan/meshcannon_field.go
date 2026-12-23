@@ -111,7 +111,7 @@ func mcnnfRun(a *clikit.IO, set map[string]bool, v mcnnMergedArgs) error {
 	width := v.size.width
 	depth := mcnnPick(set, "length", v.length, 0)
 	height := v.size.height
-	elev := mcnnPick(set, "elevation", v.elevation, mcnnfDefaultElev)
+	elev := mcnnPick(set, "elev", v.elevation, mcnnfDefaultElev)
 	if set["width"] && (math.IsNaN(width) || math.IsInf(width, 0) || width <= 0) {
 		return clikit.Usagef("-width must be finite and > 0, got %v", width)
 	}
@@ -122,7 +122,7 @@ func mcnnfRun(a *clikit.IO, set map[string]bool, v mcnnMergedArgs) error {
 		return clikit.Usagef("-height must be finite and > 0, got %v", height)
 	}
 	if math.IsNaN(elev) || math.IsInf(elev, 0) || elev < mcnnfMinElev || elev > mcnnfMaxElev {
-		return clikit.Usagef("-elevation must be finite and in [%g, %g] with -style %s, got %v", mcnnfMinElev, mcnnfMaxElev, v.style, elev)
+		return clikit.Usagef("-elev must be finite and in [%g, %g] with -style %s, got %v", mcnnfMinElev, mcnnfMaxElev, v.style, elev)
 	}
 
 	opts := mcnnfOptions{

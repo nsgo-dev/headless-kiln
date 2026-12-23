@@ -111,7 +111,7 @@ func martlRun(a *clikit.IO, set map[string]bool, v mcnnMergedArgs) error {
 	width := mcnnPick(set, "width", v.size.width, martlDefaultWidth)
 	depth := mcnnPick(set, "length", v.length, martlDefaultDepth)
 	height := mcnnPick(set, "height", v.size.height, martlDefaultHeight)
-	elev := mcnnPick(set, "elevation", v.elevation, martlDefaultElev)
+	elev := mcnnPick(set, "elev", v.elevation, martlDefaultElev)
 	if !martlIsFinite(width) || width <= 0 {
 		return clikit.Usagef("-width must be finite and > 0, got %v", width)
 	}
@@ -122,7 +122,7 @@ func martlRun(a *clikit.IO, set map[string]bool, v mcnnMergedArgs) error {
 		return clikit.Usagef("-height must be finite and > 0, got %v", height)
 	}
 	if !martlIsFinite(elev) || elev < 0 || elev > 65 {
-		return clikit.Usagef("-elevation must be finite and in [0, 65] with -style %s, got %v", v.style, elev)
+		return clikit.Usagef("-elev must be finite and in [0, 65] with -style %s, got %v", v.style, elev)
 	}
 
 	opts := martlOptions{

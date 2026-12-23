@@ -186,7 +186,7 @@ func mstrNormalizeOptions(o *MeshStairsOptions) (stairColor, railColor math3d.Ve
 	if strings.TrimSpace(o.RailColor) == "" {
 		o.RailColor = mstrDefaultRailColor
 	}
-	o.Color, stairColor, err = mstrParseHexColor(o.Color, "color")
+	o.Color, stairColor, err = mstrParseHexColor(o.Color, "base-color")
 	if err != nil {
 		return math3d.Vec4{}, math3d.Vec4{}, err
 	}
