@@ -35,6 +35,8 @@ type Scene struct {
 	Actions []*Action
 	// ConstraintActions holds the actions Action constraints play, by their data-block, apart from Actions unless an object plays them too.
 	ConstraintActions map[*Block]*Action
+	// others reads OtherActions.
+	others func() []*Action
 	// WorkingSpace is the colour space of the file's colours and of Cycles' shading, Linear Rec.709 unless the file sets another (Blender 5.0 and later).
 	WorkingSpace string
 	// Warnings names what the file holds that Read left out, each with the object or data it belongs to.
@@ -51,6 +53,14 @@ type Scene struct {
 	collection func(v Value) *Collection
 	font       func(v Value, user string) *blendtext.Font
 	builtin    func(user string) *blendtext.Font
+}
+
+// OtherActions returns the actions the file holds apart from Actions, in file order, which is bpy.data.actions' order: those a fake user keeps, as a character's move library is kept, and those only Action constraints or other scenes play. What reading them leaves out is reported on the scene. It is nil for a scene Read did not make.
+func (s *Scene) OtherActions() []*Action {
+	if s.others == nil {
+		return nil
+	}
+	return s.others()
 }
 
 // Object returns object data-block v as Read reads it, with its world transform: the same *Object the scene holds when it holds it, read now when it does not, as an object only a Geometry Nodes tree names is. It is nil for a scene Read did not make, or for no data-block.
@@ -419,6 +429,7 @@ func (f *File) SceneOptions(opts Options) (*Scene, error) {
 		return o
 	}
 	r.sc.collection = r.collection
+	r.sc.others = r.otherActions
 	r.sc.font = func(v Value, user string) *blendtext.Font { return r.font(&Object{Name: user}, v.Block()) }
 	r.sc.builtin = r.builtinFont
 	r.link(f, "")
@@ -516,6 +527,17 @@ func (f *File) SceneOptions(opts Options) (*Scene, error) {
 	}
 	r.unreadAnimation(scene)
 	return r.sc, nil
+}
+
+// otherActions reads every action of the file the scene does not play, in file order.
+func (r *reader) otherActions() []*Action {
+	var out []*Action
+	for _, b := range r.f.BlocksByCode(IDCode("AC")) {
+		if a := r.actionData(r.f.View(b)); a != nil && !r.played[a] {
+			out = append(out, a)
+		}
+	}
+	return out
 }
 
 // notExported names the collection whose objects Blender's glTF exporter leaves out wherever they are.
