@@ -1629,7 +1629,7 @@ kiln retarget -from knight.gltf -clip Walk -to human.glb -o human-walk.glb
 
 Bones pair up by humanoid role (`Hips`, `Spine`, `LeftUpperArm` and so on), guessed from Mixamo names (`mixamorig:LeftArm`, `mixamorig:LeftUpLeg`), game-style ones (`pelvis`, `thigh_l`, `shin_l`, `forearm_r`, as in `kiln init -template skinned`) or side-suffixed ones (`Hand.R`), or read from a `boneMap` file passed with `-map` for the target and `-from-map` for the source. Each target bone turns as its source bone turns, after a rest correction that points it where the source bone points at rest, so a T-pose rig takes an A-pose rig's motion and the arms come down. When both rigs map `Hips`, the hips also travel as the source's do, scaled by the ratio of rest hip heights; without it, as on an upper-body rig, the other roles still carry over with no root motion. Target bones without a role keep their rest pose. A rig's bones are the joints of all its skins, so a body and garments sharing joints retarget as one; two skins giving one bone name to different nodes, or a bone map naming one bone for two roles, is an error. Both rigs are taken to stand on Y = 0 facing the same way. A target role the source does not map is a `retarget-unmapped` warning; source bones a clip moves that map to no role, or to one the target lacks, are listed in `dropped` and a `retarget-dropped-channel` warning, since their motion is lost; and a clip of the same name already in the target is replaced.
 
-Rigs that share no humanoid roles, such as quadrupeds, creatures, tails and wings, pair their bones directly with `-bone-map`, inline or as a YAML or JSON file of the same pairs, such as the pair map `kiln retargetmap -target -map` writes:
+Rigs that share no humanoid roles, such as quadrupeds, creatures, tails and wings, pair their bones directly with `-bone-map`, inline or as a YAML or JSON file of the same pairs, such as the pair map `kiln retargetmap -target -pair-map` writes:
 
 ```sh
 kiln retarget -from dog.glb -to wolf.glb -bone-map 'pelvis=Hips,spine=Spine,fl_upper=FrontThighL,tail1..tail3=T1..T5'
@@ -1661,11 +1661,11 @@ Retargeting, `kiln clip mirror` and body-shape morphs can leave a forearm or han
 
 For Unreal, `kiln retargetmap rig.glb -to unreal -add-ik-bones` also adds the mannequin's IK bones, `ik_foot_root` with `ik_foot_l` and `ik_foot_r`, and `ik_hand_root` with `ik_hand_gun` and its `ik_hand_l` and `ik_hand_r`, as unweighted joints under the skeleton root, which it inserts as `root` above the pelvis when there is none, and bakes tracks into every clip that keep them on the feet and hands, `ik_hand_gun` on the right hand, so Unreal's IK and weapon setups find them.
 
-To retarget in NSGo Game at load time instead of baking a copy, `kiln retargetmap -bonemap` writes a rig's roles as an NSGo Game bone map (`type: boneMap`, profile `humanoid`), read back with NSGo Game's decoder before it is written; with `-to` it names the renamed model's bones. A cutscene clip then plays a clip of another skeleton with `{gltfClip: Walk, gltfSource: knight.gltf, sourceBoneMap: knight.bonemap.yaml, boneMap: human.bonemap.yaml}`:
+To retarget in NSGo Game at load time instead of baking a copy, `kiln retargetmap -map-out` writes a rig's roles as an NSGo Game bone map (`type: boneMap`, profile `humanoid`), read back with NSGo Game's decoder before it is written; with `-to` it names the renamed model's bones. A cutscene clip then plays a clip of another skeleton with `{gltfClip: Walk, gltfSource: knight.gltf, sourceBoneMap: knight.bonemap.yaml, boneMap: human.bonemap.yaml}`:
 
 ```sh
-kiln retargetmap knight.gltf -bonemap knight.bonemap.yaml
-kiln retargetmap human.glb -bonemap human.bonemap.yaml
+kiln retargetmap knight.gltf -map-out knight.bonemap.yaml
+kiln retargetmap human.glb -map-out human.bonemap.yaml
 ```
 
 `Chest` is the topmost spine bone the neck and arms hang from (`upper_chest` when the rig has one, as `anim3d.GuessBoneMap` picks it); the shoulders, toes, fingers, jaw and eyes, which the humanoid profile has no role for, become chains (`LeftShoulder`, `LeftToes`, `LeftThumb` to `RightPinky`, `Jaw`, `LeftEye`), which carry over between two maps that both name them. `-json` lists the humanoid roles the map leaves out in `boneMapMissingRoles`; NSGo Game keeps those bones at rest ([nsgo-game#4236](https://github.com/nsgo-dev/nsgo-game/issues/4236)).

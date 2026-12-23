@@ -40,7 +40,7 @@ func acpyDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.BoolVar(&dropEmpty, "drop-empty", false, "drop every clip with no channels or no duration")
 	fs.StringVar(&clone, "clone", "", "comma-separated `src=dst` pairs to duplicate clips under new names (appended after kept clips)")
 	fs.BoolVar(&sortOut, "sort", false, "sort resulting clips alphabetically by output name")
-	fs.BoolVar(&dedup, "dedup", false, "disambiguate duplicate output clip names by appending _2, _3, ... (when false, duplicates fail)")
+	fs.BoolVar(&dedup, "dedup", true, "disambiguate duplicate output clip names by appending _2, _3, ... (when false, duplicates fail)")
 	fs.StringVar(&out, "o", "", "output `file` (.glb), required")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

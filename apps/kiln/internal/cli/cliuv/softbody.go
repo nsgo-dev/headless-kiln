@@ -76,8 +76,8 @@ func defineSoftBody(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 	fs.Float64Var(&o.Gravity, "gravity", o.Gravity, "vertical `gravity` acceleration in m/s^2")
 	fs.StringVar(&ground, "ground", string(authormorph.SoftBodyGroundAuto), "ground plane `y`: a height in metres, auto (the lowest goal point) or none")
 	fs.Float64Var(&o.GroundFriction, "ground-friction", o.GroundFriction, "ground contact `friction` in [0, 1]")
-	fs.Float64Var(&o.Drop, "drop", 0, "drop the model from this `height` in metres onto the ground at frame 0")
-	fs.StringVar(&impulseStr, "impulse", "0,0,0", "initial velocity `vx,vy,vz` in m/s given to every free point")
+	fs.Float64Var(&o.Drop, "drop-height", 0, "drop the model from this `height` in metres onto the ground at frame 0")
+	fs.StringVar(&impulseStr, "velocity", "0,0,0", "initial velocity `vx,vy,vz` in m/s given to every free point")
 	fs.Var(&fields, "field", ForceFieldUsage+"; pushes every free point, divided by -mass; a .blend input given none takes its force fields, weighed by its soft body's effector weights")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required for -format morph unless -out-dir is set)")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for -format vat (vat_pos.png, vat_norm.png, softbody.json and base .glb)")
@@ -117,7 +117,7 @@ func defineSoftBody(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 			o.GroundMode, o.GroundY = authormorph.SoftBodyGroundFixed, y
 		}
 		if o.Impulse, err = clispatial.ParseVec3CSV(impulseStr); err != nil {
-			return clicore.Usagef("-impulse: %v", err)
+			return clicore.Usagef("-velocity: %v", err)
 		}
 		if o.Fields, err = fields.Parse(); err != nil {
 			return err

@@ -233,9 +233,10 @@ func TestAnimCopyCLIErrors(t *testing.T) {
 		t.Fatalf("wrong ext exit=%d, want %d", code, clicore.ExitUsage)
 	}
 
-	// Duplicate without -dedup in -json mode -> ExitFailed with JSON error.
+	// Duplicate with -dedup=false in -json mode -> ExitFailed with JSON error.
 	code, stdout, _ := clitest1.RunCapture(t, "animcopy", inPath,
 		"-clone", "idle=walk",
+		"-dedup=false",
 		"-o", outPath,
 		"-json",
 	)

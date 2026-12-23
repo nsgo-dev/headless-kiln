@@ -42,7 +42,7 @@ func asnpDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.IntVar(&step, "step", 1, "snap to every N-th `frame` (1..12; 1=on 1s, 2=on 2s, 3=on 3s)")
 	fs.StringVar(&mode, "mode", "nearest", "timestamp rounding `mode`: nearest, floor, or ceil")
 	fs.BoolVar(&stepped, "stepped", false, "switch snapped sampler interpolation to glTF STEP (constant hold)")
-	fs.BoolVar(&dedup, "dedup", true, "collapse duplicate keyframes that land on the same snapped timestamp")
+	fs.BoolVar(&dedup, "merge-keys", true, "collapse duplicate keyframes that land on the same snapped timestamp")
 	fs.StringVar(&channels, "channels", "all", "comma-separated target `channels`: all, translation, rotation, scale, weights")
 	fs.StringVar(&out, "o", "", "output `file` (.glb), required")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

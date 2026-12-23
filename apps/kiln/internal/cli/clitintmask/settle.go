@@ -71,7 +71,7 @@ func defineSettle(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 	fs.Int64Var(&seed, "seed", 1, "deterministic PRNG `seed`")
 	fs.IntVar(&steps, "steps", sceneboids.DefaultSettleSteps, "maximum rigid-body simulation `steps` (stops early when max velocity < 1e-3)")
 	fs.Float64Var(&friction, "friction", sceneboids.DefaultSettleFriction, "Coulomb friction `coefficient` (>= 0)")
-	fs.Float64Var(&restitution, "restitution", sceneboids.DefaultSettleRestitution, "bounce restitution `e` in [0, 1]")
+	fs.Float64Var(&restitution, "bounciness", sceneboids.DefaultSettleRestitution, "bounce restitution `e` in [0, 1]")
 	fs.BoolVar(&randomRot, "random-rot", true, "randomize initial 3D orientation of each spawned prop")
 	fs.BoolVar(&includeGround, "include-ground", false, "include the ground mesh in the exported .glb")
 	fs.BoolVar(&pointsOnly, "points-only", false, "simulate and report settled transforms without exporting a .glb")
@@ -100,7 +100,7 @@ func defineSettle(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error {
 			return clicore.Usagef("-friction must be finite and >= 0, got %v", friction)
 		}
 		if math.IsNaN(restitution) || math.IsInf(restitution, 0) || restitution < 0 || restitution > 1 {
-			return clicore.Usagef("-restitution must be in [0, 1], got %v", restitution)
+			return clicore.Usagef("-bounciness must be in [0, 1], got %v", restitution)
 		}
 		scaleMin, scaleMax, err := clispatial.ParseScaleRange(scaleRangeStr)
 		if err != nil {

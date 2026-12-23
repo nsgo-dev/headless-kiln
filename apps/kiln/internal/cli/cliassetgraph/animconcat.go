@@ -39,7 +39,7 @@ func acncDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.StringVar(&outName, "name", "montage", "output montage clip `name`")
 	fs.Float64Var(&blendSec, "blend-sec", 0.15, "crossfade overlap duration in `seconds` between consecutive clips (0 for hard cut)")
 	fs.Float64Var(&fps, "fps", 30.0, "uniform output sample `rate` in frames per second")
-	fs.BoolVar(&replace, "replace", false, "replace existing animations with only the generated montage clip")
+	fs.BoolVar(&replace, "only", false, "write only the generated montage clip, dropping the model's other clips")
 	fs.StringVar(&out, "o", "", "output `file` (.glb), required")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

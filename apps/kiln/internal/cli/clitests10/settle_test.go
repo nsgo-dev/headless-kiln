@@ -129,7 +129,7 @@ func TestSettleCLIUsageErrors(t *testing.T) {
 		{"settle", "-prop", prop, "-points-only", "-count", "0"},                        // count <= 0
 		{"settle", "-prop", prop, "-points-only", "-steps", "0"},                        // steps <= 0
 		{"settle", "-prop", prop, "-points-only", "-scale-range", "2,1"},                // min > max
-		{"settle", "-prop", prop, "-points-only", "-restitution", "1.5"},                // restitution > 1
+		{"settle", "-prop", prop, "-points-only", "-bounciness", "1.5"},                 // restitution > 1
 		{"settle", "-prop", prop, "-weights", "1,2", "-o", filepath.Join(dir, "x.glb")}, // weight mismatch
 		{"settle", "-prop", prop, "-points-only", "-drop-height", "-1"},                 // negative drop-height
 		{"settle", "-prop", prop, "-points-only", "-spread", "-0.5"},                    // negative spread

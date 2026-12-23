@@ -22,7 +22,7 @@ func TestRetargetmapInspectCLI(t *testing.T) {
 	mapPath := filepath.Join(dir, "retargetmap.json")
 	clitest2.WriteTestRigGLB(t, inPath, animcore.RigConventionMixamo, 1.0, 1.0, []string{"Cape_01"})
 
-	code, stdout, stderr := clitest1.RunCapture(t, "retargetmap", "-inspect", inPath, "-map", mapPath, "-json")
+	code, stdout, stderr := clitest1.RunCapture(t, "retargetmap", "-inspect", inPath, "-pair-map", mapPath, "-json")
 	if code != clicore.ExitOK {
 		t.Fatalf("retargetmap -inspect: exit %d\nstdout=%s\nstderr=%s", code, stdout, stderr)
 	}
@@ -115,7 +115,7 @@ func TestRetargetmapPairMapCLI(t *testing.T) {
 	clitest2.WriteTestRigGLB(t, srcPath, animcore.RigConventionMixamo, 1.0, 1.0, nil)
 	clitest2.WriteTestRigGLB(t, dstPath, animcore.RigConventionUnreal, 1.2, 1.5, nil)
 
-	code, stdout, stderr := clitest1.RunCapture(t, "retargetmap", srcPath, "-target", dstPath, "-map", pairPath, "-json")
+	code, stdout, stderr := clitest1.RunCapture(t, "retargetmap", srcPath, "-target", dstPath, "-pair-map", pairPath, "-json")
 	if code != clicore.ExitOK {
 		t.Fatalf("retargetmap -target: exit %d\nstdout=%s\nstderr=%s", code, stdout, stderr)
 	}

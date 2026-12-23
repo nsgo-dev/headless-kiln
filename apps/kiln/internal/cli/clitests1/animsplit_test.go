@@ -53,14 +53,14 @@ func TestAnimSplitCLIJSONAndText(t *testing.T) {
 		t.Fatalf("unexpected clip counts: %+v", parsed)
 	}
 
-	// Verify frame-based split with -keep-source in text mode.
+	// Verify frame-based split with -append in text mode.
 	stdout.Reset()
 	stderr.Reset()
 	code = cliassetgraph.Run([]string{
 		"animsplit", inPath,
 		"-fps", "30",
 		"-frames", "idle:0-36,walk:36-60",
-		"-keep-source",
+		"-append",
 		"-o", outText,
 	}, nil, &stdout, &stderr)
 	if code != clicore.ExitOK {
