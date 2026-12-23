@@ -24,7 +24,7 @@ import (
 
 var SoftbodyCommand = &cliassemble2.Command{
 	Name:    "softbody",
-	Args:    "<model.glb|.gltf|.obj|.stl|scene.yaml>",
+	Args:    "<model.glb|.gltf|.obj|.stl|.blend|scene.yaml>",
 	Summary: "Bake a Blender-style soft body (jelly, slimes, bouncy props, flesh jiggle) that follows the model's clip into a morph-target GLB or VAT bundle",
 	Define:  defineSoftBody,
 }
@@ -78,7 +78,7 @@ func defineSoftBody(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 	fs.Float64Var(&o.GroundFriction, "ground-friction", o.GroundFriction, "ground contact `friction` in [0, 1]")
 	fs.Float64Var(&o.Drop, "drop", 0, "drop the model from this `height` in metres onto the ground at frame 0")
 	fs.StringVar(&impulseStr, "impulse", "0,0,0", "initial velocity `vx,vy,vz` in m/s given to every free point")
-	fs.Var(&fields, "field", ForceFieldUsage+"; pushes every free point, divided by -mass")
+	fs.Var(&fields, "field", ForceFieldUsage+"; pushes every free point, divided by -mass; a .blend input given none takes its force fields, weighed by its soft body's effector weights")
 	fs.StringVar(&out, "o", "", "output `.glb` file (required for -format morph unless -out-dir is set)")
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for -format vat (vat_pos.png, vat_norm.png, softbody.json and base .glb)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -124,6 +124,13 @@ func defineSoftBody(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 		}
 
 		inPath := args[0]
+		// A .blend file's force fields stand for -field when none is given.
+		var blendNotes []string
+		if len(o.Fields) == 0 && strings.EqualFold(filepath.Ext(inPath), ".blend") {
+			if o.Fields, blendNotes, err = blendSoftFields(inPath); err != nil {
+				return err
+			}
+		}
 		sc, ds, stem, err := clibakemaps.LoadBakeInput(inPath)
 		if err != nil {
 			if asJSON && len(ds) > 0 {
@@ -134,6 +141,9 @@ func defineSoftBody(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 		}
 		if ds == nil {
 			ds = []diag.Diagnostic{}
+		}
+		for _, n := range blendNotes {
+			ds = append(ds, diag.Diagnostic{Severity: diag.Warning, Code: "blend-force-field", File: inPath, Message: n})
 		}
 		doc := SoftBodyResult{
 			JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "softbody", Diagnostics: ds},

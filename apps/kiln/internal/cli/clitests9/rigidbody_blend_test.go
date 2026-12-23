@@ -1,13 +1,20 @@
 package clitests9
 
 import (
+	"encoding/json"
+	"math"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble3"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest3"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/sculpt/scenesculpt"
 )
 
 // The tests run from internal/cli (TestMain).
@@ -30,10 +37,74 @@ func TestRigidbodyBlendWorld(t *testing.T) {
 		t.Fatalf("joints: %d active, %d passive, %d frames, constraints %+v", doc.Active, doc.Passive, doc.Frames, doc.Constraints)
 	}
 	for _, want := range []string{"no cylinder shape", "collision margin", "turned, so its limits", "part of the compound body"} {
-		if !slices.ContainsFunc(doc.Diagnostics, func(d diag.Diagnostic) bool {
-			return d.Severity == diag.Warning && d.Code == "blend-rigid-body" && strings.Contains(d.Message, want)
-		}) {
+		if !warned(doc.Diagnostics, "blend-rigid-body", want) {
 			t.Errorf("no warning of %q in %+v", want, doc.Diagnostics)
+		}
+	}
+}
+
+// warned reports whether ds holds a warning of code whose message contains want.
+func warned(ds []diag.Diagnostic, code, want string) bool {
+	return slices.ContainsFunc(ds, func(d diag.Diagnostic) bool {
+		return d.Severity == diag.Warning && d.Code == code && strings.Contains(d.Message, want)
+	})
+}
+
+// strengthOf returns the strength of the first field of type typ, NaN for none.
+func strengthOf(fields []scenesculpt.ForceField, typ string) float64 {
+	for _, f := range fields {
+		if f.Type == typ {
+			return f.Strength
+		}
+	}
+	return math.NaN()
+}
+
+// TestBlendFieldsAndLiquid runs kiln rigidbody, softbody and liquidsim on a .blend file with force fields of every type, a soft body, a rigid body world and a liquid domain: the fields weighed by each simulation's effector weights, the liquid's objects and settings standing for the globs and flags, and what each leaves out reported.
+func TestBlendFieldsAndLiquid(t *testing.T) {
+	dir := t.TempDir()
+	sims, err := filepath.Abs(blendSims)
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := filepath.Join(sims, "fields_b52.blend")
+
+	rb := clitest4.RunRigidbody(t, in, "-frames", "2", "-o", filepath.Join(dir, "rigid.glb"))
+	if len(rb.Fields) != 6 || math.Abs(strengthOf(rb.Fields, scenesculpt.ForceFieldWind)-1.6) > 1e-6 {
+		t.Errorf("rigidbody fields %+v, want 6 with wind at 0.8 of 2", rb.Fields)
+	}
+	if !warned(rb.Diagnostics, "blend-rigid-body", "no Magnetic force field") {
+		t.Errorf("rigidbody: no magnetic field warning in %+v", rb.Diagnostics)
+	}
+
+	code, sb, out := clitest3.RunSoftBody(t, in, "-json", "-frames", "2", "-o", filepath.Join(dir, "soft.glb"))
+	if code != clicore.ExitOK {
+		t.Fatalf("softbody exited %d: %s", code, out)
+	}
+	if len(sb.Fields) != 6 || math.Abs(strengthOf(sb.Fields, scenesculpt.ForceFieldWind)-1) > 1e-6 {
+		t.Errorf("softbody fields %+v, want 6 with wind at 0.5 of 2", sb.Fields)
+	}
+	for _, want := range []string{"Floor: kiln softbody collides with its ground alone", "where Blender simulates Jelly alone", "acts on both sides of its plane"} {
+		if !warned(sb.Diagnostics, "blend-force-field", want) {
+			t.Errorf("softbody: no warning of %q in %+v", want, sb.Diagnostics)
+		}
+	}
+
+	code, stdout, stderr := clitest1.RunCapture(t, "liquidsim", "-json", "-frames", "2", "-o", filepath.Join(dir, "liquid.glb"), in)
+	if code != clicore.ExitOK {
+		t.Fatalf("liquidsim exited %d: %s %s", code, stderr, stdout)
+	}
+	var lq cliassemble3.LiquidsimResult
+	if err := json.Unmarshal([]byte(stdout), &lq); err != nil {
+		t.Fatal(err)
+	}
+	st := lq.Stats
+	if st == nil || st.Domain != "Tank" || !slices.Equal(st.Liquids, []string{"Water"}) || !slices.Equal(st.Inflows, []string{"Tap"}) || !slices.Equal(st.Obstacles, []string{"Rock"}) || st.Grid != [3]int{16, 16, 16} || st.FPS != 24 || st.Frames != 2 {
+		t.Fatalf("liquidsim stats %+v", st)
+	}
+	for _, want := range []string{"Drain: kiln liquidsim has no outflow", "Guide: kiln liquidsim has no guide effectors", "the Wind field is left out"} {
+		if !warned(lq.Diagnostics, "blend-liquid", want) {
+			t.Errorf("liquidsim: no warning of %q in %+v", want, lq.Diagnostics)
 		}
 	}
 }

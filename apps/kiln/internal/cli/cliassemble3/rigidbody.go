@@ -19,7 +19,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliuv"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendsim"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
@@ -30,7 +29,7 @@ import (
 
 var RigidbodyCommand = &cliassemble2.Command{
 	Name:    "rigidbody",
-	Args:    "<scene.yaml|model.glb>",
+	Args:    "<scene.yaml|model.glb|scene.blend>",
 	Summary: "Simulate a Blender-style rigid body world and bake every active body's motion into an animation clip",
 	Define:  defineRigidbody,
 }
@@ -133,7 +132,7 @@ func defineRigidbody(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 	fs.Float64Var(&connectThr, "connect-threshold", sceneboids.DefaultRigidBreakThreshold, "breaking `impulse` in N*s of each -connect link per substep; 0 makes them unbreakable")
 	fs.StringVar(&connectPat, "connect-pattern", sceneboids.RigidConnectAll, "-connect `pattern`: all links every touching pair, nearest only the shortest links that still join each touching cluster")
 	fs.Float64Var(&connectTol, "connect-tolerance", sceneboids.DefaultRigidConnectTolerance, "widest gap in `metres` between two colliders that -connect still treats as touching")
-	fs.Var(&fields, "field", cliuv.ForceFieldUsage+"; pushes every active body at its centre of mass, and a -bodies file takes the same keys in a fields list")
+	fs.Var(&fields, "field", cliuv.ForceFieldUsage+"; pushes every active body at its centre of mass, and a -bodies file takes the same keys in a fields list; a .blend input without -bodies adds its force fields, weighed by its rigid body world's effector weights")
 	fs.BoolVar(&contactEvs, "contact-events", false, "add a contact clip event each time two bodies, one of them active, begin touching, for impact sounds and debris: the surface pair as payload (Unity's string), the approach speed as its float, and the bodies, surface types, speed, impulse, point and normal as data; a passive mesh body makes none")
 	fs.Float64Var(&contactSpeed, "contact-min-speed", sceneboids.DefaultRigidContactMinSpeed, "-contact-events: slowest approach `speed` in m/s along the contact normal that makes an event")
 	fs.Float64Var(&contactWin, "contact-window", sceneboids.DefaultRigidContactWindow, "-contact-events: `seconds` within which a pair's next contact begin folds into its last event instead of making another")
@@ -273,13 +272,13 @@ func defineRigidbody(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 		// A .blend file's rigid body world stands for -bodies, and its settings for the flags not given.
 		var blendNotes []string
 		if bodiesPath == "" && strings.EqualFold(filepath.Ext(inPath), ".blend") {
-			w, sceneFPS, err := readBlendRigidWorld(inPath)
+			br, err := blendRigidWorld(inPath)
 			if err != nil {
 				return err
 			}
-			if w != nil {
-				var set blendsim.RigidSettings
-				spec, set, blendNotes = w.Spec(sceneFPS)
+			if br != nil {
+				spec, blendNotes = br.spec, br.notes
+				set := br.settings
 				given := map[string]bool{}
 				fs.Visit(func(f *flag.Flag) { given[f.Name] = true })
 				if !given["fps"] {

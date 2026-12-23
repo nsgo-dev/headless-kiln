@@ -57,6 +57,8 @@ const (
 type LiquidSimOptions struct {
 	// Domain matches the one node whose world bounds are the simulation box; Liquid matches nodes whose volume is liquid at frame 0 (Blender's Geometry flow); Inflow matches nodes that keep emitting liquid (Inflow flow); Obstacle matches the static colliders among the remaining nodes.
 	Domain, Liquid, Inflow, Obstacle string
+	// Roles, when set, stands for the globs and gives each node's role by its name: domain, liquid, inflow or obstacle; nodes it leaves out are ignored.
+	Roles map[string]string
 	// Resolution is the cell count along the domain's longest side.
 	Resolution int
 	// Frames is the number of baked frames, frame 0 the initial state, at FPS frames per second.
@@ -169,25 +171,35 @@ func BakeLiquid(sc *sceneclothedit1.Scene, opts LiquidSimOptions) (*LiquidSimRes
 	var liquids, inflows, obstacles []*rigidNode
 	stats := LiquidSimStats{Liquids: []string{}, Inflows: []string{}, Obstacles: []string{}, Frames: opts.Frames, FPS: opts.FPS}
 	for _, rn := range nodes {
-		switch {
-		case liquidMatch(opts.Domain, rn.name):
+		role := opts.Roles[rn.name]
+		if opts.Roles == nil {
+			role = liquidRole(opts, rn.name)
+		}
+		switch role {
+		case "domain":
 			if domain != nil {
 				return nil, fmt.Errorf("liquidsim: -domain %q matches both %q and %q", opts.Domain, domain.name, rn.name)
 			}
 			domain = rn
-		case liquidMatch(opts.Liquid, rn.name):
+		case "liquid":
 			liquids = append(liquids, rn)
 			stats.Liquids = append(stats.Liquids, rn.name)
-		case liquidMatch(opts.Inflow, rn.name):
+		case "inflow":
 			inflows = append(inflows, rn)
 			stats.Inflows = append(stats.Inflows, rn.name)
-		case liquidMatch(opts.Obstacle, rn.name):
+		case "obstacle":
 			obstacles = append(obstacles, rn)
 			stats.Obstacles = append(stats.Obstacles, rn.name)
 		}
 	}
+	if domain == nil && opts.Roles != nil {
+		return nil, errors.New("liquidsim: no node is the domain")
+	}
 	if domain == nil {
 		return nil, fmt.Errorf("liquidsim: no node matches -domain %q", opts.Domain)
+	}
+	if len(liquids)+len(inflows) == 0 && opts.Roles != nil {
+		return nil, errors.New("liquidsim: no node is a liquid or inflow")
 	}
 	if len(liquids)+len(inflows) == 0 {
 		return nil, fmt.Errorf("liquidsim: no node matches -liquid %q or -inflow %q", opts.Liquid, opts.Inflow)
@@ -326,7 +338,7 @@ func validateLiquidOptions(o *LiquidSimOptions) error {
 		}
 	}
 	switch {
-	case o.Domain == "":
+	case o.Domain == "" && o.Roles == nil:
 		return errors.New("liquidsim: empty -domain glob")
 	case o.Resolution < MinLiquidResolution || o.Resolution > MaxLiquidResolution:
 		return fmt.Errorf("liquidsim: resolution must be %d to %d, got %d", MinLiquidResolution, MaxLiquidResolution, o.Resolution)
@@ -346,6 +358,21 @@ func validateLiquidOptions(o *LiquidSimOptions) error {
 		return fmt.Errorf("liquidsim: inflow frames must be >= 0, got %d", o.InflowFrames)
 	}
 	return nil
+}
+
+// liquidRole returns the role of the node named name by the first of opts' globs that matches it, empty for none.
+func liquidRole(opts LiquidSimOptions, name string) string {
+	switch {
+	case liquidMatch(opts.Domain, name):
+		return "domain"
+	case liquidMatch(opts.Liquid, name):
+		return "liquid"
+	case liquidMatch(opts.Inflow, name):
+		return "inflow"
+	case liquidMatch(opts.Obstacle, name):
+		return "obstacle"
+	}
+	return ""
 }
 
 func liquidMatch(glob, name string) bool {

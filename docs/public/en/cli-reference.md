@@ -9517,7 +9517,7 @@ kiln ocean [flags]
 Bake a Blender-style soft body (jelly, slimes, bouncy props, flesh jiggle) that follows the model's clip into a morph-target GLB or VAT bundle.
 
 ```sh
-kiln softbody [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
+kiln softbody [flags] <model.glb|.gltf|.obj|.stl|.blend|scene.yaml>
 ```
 
 | Flag | Default | Description |
@@ -9526,7 +9526,7 @@ kiln softbody [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-clip clip` |  | embedded animation clip the goal follows (default the first clip; a model without clips keeps a static goal) |
 | `-damping damping` | `0.5` | edge spring damping in \[0, 1\] |
 | `-drop height` |  | drop the model from this height in metres onto the ground at frame 0 |
-| `-field spec` |  | Blender force field spec type\[:key=value,...\], repeatable: type force, wind, vortex, turbulence, drag, harmonic; keys shape (point, plane), origin=x,y,z, direction=x,y,z (the axis, default +y), strength (N on 1 kg; positive force repels), noise, seed, size (turbulence), linear and quadratic (drag), damping (harmonic), falloff (none, sphere, tube), power, minDistance, maxDistance; pushes every free point, divided by -mass |
+| `-field spec` |  | Blender force field spec type\[:key=value,...\], repeatable: type force, wind, vortex, turbulence, drag, harmonic; keys shape (point, plane), origin=x,y,z, direction=x,y,z (the axis, default +y), strength (N on 1 kg; positive force repels), noise, seed, size (turbulence), linear and quadratic (drag), damping (harmonic), falloff (none, sphere, tube), power, minDistance, maxDistance; pushes every free point, divided by -mass; a .blend input given none takes its force fields, weighed by its soft body's effector weights |
 | `-format format` | `morph` | export format: morph, vat |
 | `-fps fps` | `24` | simulation and playback fps (1-120) |
 | `-frames frames` |  | baked frames (0 covers the clip, or 48 for a static model; max 600) |
@@ -9555,7 +9555,7 @@ kiln softbody [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 Simulate a Blender-style rigid body world and bake every active body's motion into an animation clip.
 
 ```sh
-kiln rigidbody [flags] <scene.yaml|model.glb>
+kiln rigidbody [flags] <scene.yaml|model.glb|scene.blend>
 ```
 
 | Flag | Default | Description |
@@ -9579,7 +9579,7 @@ kiln rigidbody [flags] <scene.yaml|model.glb>
 | `-decimate-rot degrees` | `0.25` | rotation tolerance in degrees for -decimate |
 | `-events-sidecar unity` |  | also write the output's clip events for an engine's importer, as clip events -export does: unity (\<stem>.events.unity.yaml), unreal (\<stem>.events.unreal.json and .py) or godot (\<stem>.events.tres) |
 | `-explode x,y,z` |  | explosion centre x,y,z in metres: each active body gets -force away from it at frame 0 |
-| `-field spec` |  | Blender force field spec type\[:key=value,...\], repeatable: type force, wind, vortex, turbulence, drag, harmonic; keys shape (point, plane), origin=x,y,z, direction=x,y,z (the axis, default +y), strength (N on 1 kg; positive force repels), noise, seed, size (turbulence), linear and quadratic (drag), damping (harmonic), falloff (none, sphere, tube), power, minDistance, maxDistance; pushes every active body at its centre of mass, and a -bodies file takes the same keys in a fields list |
+| `-field spec` |  | Blender force field spec type\[:key=value,...\], repeatable: type force, wind, vortex, turbulence, drag, harmonic; keys shape (point, plane), origin=x,y,z, direction=x,y,z (the axis, default +y), strength (N on 1 kg; positive force repels), noise, seed, size (turbulence), linear and quadratic (drag), damping (harmonic), falloff (none, sphere, tube), power, minDistance, maxDistance; pushes every active body at its centre of mass, and a -bodies file takes the same keys in a fields list; a .blend input without -bodies adds its force fields, weighed by its rigid body world's effector weights |
 | `-force N*s` |  | explosion impulse in N\*s, divided by the squared distance beyond 1 m (needs -explode) |
 | `-fps rate` | `24` | frame rate of the baked clip, in frames per second |
 | `-frames N` | `250` | frames N to simulate; the clip keys frames 0 to N |
@@ -10425,7 +10425,7 @@ kiln ragdoll [flags] <rigged.glb>
 Simulate a Blender-style Mantaflow liquid domain with FLIP and bake its surface into a flipbook GLB.
 
 ```sh
-kiln liquidsim [flags] <scene.yaml|model.glb>
+kiln liquidsim [flags] <scene.yaml|model.glb|scene.blend>
 ```
 
 | Flag | Default | Description |
@@ -10442,7 +10442,7 @@ kiln liquidsim [flags] <scene.yaml|model.glb>
 | `-mesh-scale factor` | `2` | surface grid upres factor over the simulation grid (1-4) |
 | `-mesh-smoothing passes` | `1` | smoothing passes over the surface field (0-8) |
 | `-o file` |  | output file (.glb): one node per frame and a STEP scale clip that shows them in turn (default out/\<name>-liquid.glb) |
-| `-obstacle glob` | `*` | glob naming the static collider nodes among the rest (Blender's Effector); other nodes are ignored |
+| `-obstacle glob` | `*` | glob naming the static collider nodes among the rest (Blender's Effector); other nodes are ignored. A .blend input given none of the four globs takes its Fluid modifiers' liquid domain, Geometry and Inflow liquid flows and collision effectors instead, and its domain's resolution, frame range, viscosity and gravity, its scene's frame rate and its flows' initial velocity stand for the flags not given |
 | `-particle-radius cells` | `0.6` | surface radius of each particle in cells (0.25-4) |
 | `-particles dir` |  | also write each frame's particles to dir as binary PLY point clouds with velocities |
 | `-resolution N` | `32` | simulation cells N along the domain's longest side (8-128) |

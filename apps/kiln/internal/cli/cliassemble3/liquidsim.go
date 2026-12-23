@@ -23,7 +23,7 @@ import (
 
 var LiquidsimCommand = &cliassemble2.Command{
 	Name:    "liquidsim",
-	Args:    "<scene.yaml|model.glb>",
+	Args:    "<scene.yaml|model.glb|scene.blend>",
 	Summary: "Simulate a Blender-style Mantaflow liquid domain with FLIP and bake its surface into a flipbook GLB",
 	Define:  defineLiquidsim,
 }
@@ -57,7 +57,7 @@ func defineLiquidsim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 	fs.StringVar(&domain, "domain", "domain*", "`glob` naming the one node whose bounds are the closed simulation box (Blender's Domain)")
 	fs.StringVar(&liquid, "liquid", "liquid*", "`glob` naming nodes whose volume is liquid at frame 0 (Blender's Geometry flow)")
 	fs.StringVar(&inflow, "inflow", "inflow*", "`glob` naming nodes that keep emitting liquid (Blender's Inflow flow)")
-	fs.StringVar(&obstacle, "obstacle", "*", "`glob` naming the static collider nodes among the rest (Blender's Effector); other nodes are ignored")
+	fs.StringVar(&obstacle, "obstacle", "*", "`glob` naming the static collider nodes among the rest (Blender's Effector); other nodes are ignored. A .blend input given none of the four globs takes its Fluid modifiers' liquid domain, Geometry and Inflow liquid flows and collision effectors instead, and its domain's resolution, frame range, viscosity and gravity, its scene's frame rate and its flows' initial velocity stand for the flags not given")
 	fs.IntVar(&resolution, "resolution", sceneboids.DefaultLiquidResolution, fmt.Sprintf("simulation cells `N` along the domain's longest side (%d-%d)", sceneboids.MinLiquidResolution, sceneboids.MaxLiquidResolution))
 	fs.IntVar(&frames, "frames", sceneboids.DefaultLiquidFrames, fmt.Sprintf("baked frames `N`, frame 0 the initial state (1-%d)", sceneboids.MaxLiquidFrames))
 	fs.IntVar(&fps, "fps", sceneboids.DefaultLiquidFPS, fmt.Sprintf("frame `rate` of the simulation and clip (1-%d)", sceneboids.MaxLiquidFPS))
@@ -78,6 +78,21 @@ func defineLiquidsim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 			return clicore.Usagef("liquidsim takes one scene or model file, got %d arguments", len(args))
 		}
 		inPath := args[0]
+		// A .blend file's liquid domain, flows and effectors stand for the globs when none is given, and its settings for the flags not given.
+		var roles map[string]string
+		var blendNotes []string
+		if strings.EqualFold(filepath.Ext(inPath), ".blend") {
+			given := map[string]bool{}
+			fs.Visit(func(f *flag.Flag) { given[f.Name] = true })
+			if !given["domain"] && !given["liquid"] && !given["inflow"] && !given["obstacle"] {
+				b := blendLiquidFlags{resolution: &resolution, frames: &frames, fps: &fps, gravity: &gravityStr, velocity: &velocityStr, viscosity: &viscosity}
+				var err error
+				if blendNotes, err = b.apply(inPath, fs); err != nil {
+					return err
+				}
+				roles = b.roles
+			}
+		}
 		finite := func(v float64) bool { return !math.IsNaN(v) && !math.IsInf(v, 0) }
 		switch {
 		case resolution < sceneboids.MinLiquidResolution || resolution > sceneboids.MaxLiquidResolution:
@@ -128,6 +143,9 @@ func defineLiquidsim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 			JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "liquidsim", Diagnostics: []diag.Diagnostic{}},
 			Input:      inPath,
 		}
+		for _, n := range blendNotes {
+			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Warning, Code: "blend-liquid", File: inPath, Message: n})
+		}
 		fail := func(err error) error {
 			doc.Error = err.Error()
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
@@ -153,6 +171,7 @@ func defineLiquidsim(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 			Liquid:         liquid,
 			Inflow:         inflow,
 			Obstacle:       obstacle,
+			Roles:          roles,
 			Resolution:     resolution,
 			Frames:         frames,
 			FPS:            fps,
