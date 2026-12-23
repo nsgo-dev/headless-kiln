@@ -247,9 +247,24 @@ func EvalModifierGeometry(env *Env, o *blend.Object, m *blend.Mesh, md blend.Mod
 	return StripAnonymous(result), nil
 }
 
-// StoreOutputs returns g with each field output of tree t that the modifier names an attribute for stored on the output's domain of every component of g that has that domain.
+// StoreOutputs returns g with each field output of tree t that the modifier names an attribute for stored on the output's domain of every component of g that has that domain, and of the geometry its instances reference.
 func StoreOutputs(g *Geometry, t *Tree, outs map[string]Value, props map[string]idProp) (*Geometry, error) {
 	g = g.Copy()
+	if g.Instances != nil {
+		in := g.Instances.Copy()
+		in.References = slices.Clone(in.References)
+		for i, r := range in.References {
+			if r.Geometry == nil {
+				continue
+			}
+			rg, err := StoreOutputs(r.Geometry, t, outs, props)
+			if err != nil {
+				return nil, err
+			}
+			in.References[i] = &Reference{Geometry: rg, Object: r.Object, Collection: r.Collection}
+		}
+		g.Instances = in
+	}
 	// Blender stores the outputs domain by domain, points first.
 	order := slices.Clone(t.Outputs)
 	slices.SortStableFunc(order, func(a, b *IfaceSocket) int { return int(a.Domain) - int(b.Domain) })

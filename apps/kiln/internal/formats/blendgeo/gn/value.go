@@ -114,11 +114,11 @@ type Closure struct {
 	frame *frame
 }
 
-// Zone is a closure zone: its input and output nodes and its signature, the inputs and outputs by name and type.
+// Zone is a closure or repeat zone: its input and output nodes and its signature, the inputs and outputs by name and type.
 type Zone struct {
 	In, Out         *Node
 	Inputs, Outputs []ZoneItem
-	// inside holds the nodes a closure evaluates anew for each call: those downstream of its input node, up to its output node. The rest it reads from the frame that made it.
+	// inside holds the nodes a closure evaluates anew for each call, and a repeat zone for each iteration: those downstream of its input node, up to its output node. The rest it reads from the frame that made it or runs the zone.
 	inside map[*Node]bool
 }
 

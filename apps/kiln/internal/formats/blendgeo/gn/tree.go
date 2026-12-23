@@ -169,15 +169,18 @@ func (r *treeReader) read(nt blend.Value, depth int) (*Tree, error) {
 	return t, nil
 }
 
-// readZones pairs each Closure Input node with the Closure Output node its storage names by identifier and finds the nodes inside each zone.
+// zoneOutputs maps the input node of each kind of zone to its output node.
+var zoneOutputs = map[string]string{"NodeClosureInput": "NodeClosureOutput", "GeometryNodeRepeatInput": "GeometryNodeRepeatOutput"}
+
+// readZones pairs each Closure Input and Repeat Input node with the output node of its kind its storage names by identifier and finds the nodes inside each zone.
 func (t *Tree) readZones() {
 	byID := map[int64]*Node{}
 	var ins []*Node
 	for _, n := range t.Nodes {
 		switch n.Idname {
-		case "NodeClosureOutput":
+		case "NodeClosureOutput", "GeometryNodeRepeatOutput":
 			byID[n.V.Int("identifier")] = n
-		case "NodeClosureInput":
+		case "NodeClosureInput", "GeometryNodeRepeatInput":
 			ins = append(ins, n)
 		}
 	}
@@ -195,7 +198,7 @@ func (t *Tree) readZones() {
 	}
 	for _, in := range ins {
 		out := byID[in.V.Get("storage").Int("output_node_id")]
-		if out == nil || out.Zone != nil {
+		if out == nil || out.Zone != nil || out.Idname != zoneOutputs[in.Idname] {
 			continue
 		}
 		z := &Zone{In: in, Out: out, inside: map[*Node]bool{}}

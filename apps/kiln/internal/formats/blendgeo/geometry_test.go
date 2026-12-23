@@ -312,3 +312,5 @@ func TestPrimitives(t *testing.T) { checkGeometryFixture(t, "prim_b52") }
 func TestSelection(t *testing.T) { checkGeometryFixture(t, "sel_b52") }
 
 func TestInstances(t *testing.T) { checkGeometryFixture(t, "inst_b52") }
+
+func TestRepeat(t *testing.T) { checkGeometryFixture(t, "rep_b52") }
