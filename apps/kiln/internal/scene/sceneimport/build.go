@@ -77,7 +77,12 @@ type Report struct {
 	// Render is what a .blend file sets for its renders, and Stage how kiln import stages its scene around the GLB.
 	Render *BlendRender `json:"render,omitempty"`
 	Stage  *BlendStage  `json:"-"`
+	// Scenes names a .blend file's scenes when it has more than one, in the order the GLB writes them as glTF scenes; the rest of the report describes the active scene, the GLB's default, with what the others leave out and the clips they add.
+	Scenes []string `json:"scenes,omitempty"`
 }
+
+// draws reports whether the import draws anything: triangles, points or curves.
+func (r *Report) draws() bool { return r.Triangles > 0 || r.Points > 0 || r.Curves > 0 }
 
 // WorldImage is a world baked to an equirectangular image of linear RGBA, top row first, laid out as NSGo Game's hdr sky reads it.
 type WorldImage struct {
@@ -242,6 +247,8 @@ type builder struct {
 	// skinsInPlace, which .blend import sets, keeps a skinned mesh on its object's own node rather than on a new root node, recording it in nests for nestSkins.
 	skinsInPlace bool
 	nests        []skinNest
+	// mayDrawNothing lets the scene draw nothing, as one scene of a .blend file of several may.
+	mayDrawNothing bool
 }
 
 func (bd *builder) drop(kind, target, detail string) {
@@ -337,7 +344,7 @@ func (bd *builder) build(sc *ixScene) (*scenemodel.Built, []scenemodel.GLBAnimat
 			return nil, nil, err
 		}
 	}
-	if rep.Triangles == 0 && rep.Points == 0 && rep.Curves == 0 {
+	if !bd.mayDrawNothing && !rep.draws() {
 		return nil, nil, fmt.Errorf("scene: the %s file draws no triangles", map[string]string{"usd": "USD", "collada": "Collada", "alembic": "Alembic", "3mf": "3MF", "blend": ".blend"}[rep.Format])
 	}
 	used := map[int]bool{}
