@@ -70,8 +70,8 @@ func materialName(m *blend.Material) string {
 	return m.Name
 }
 
-// checkGeometryFixture evaluates the Geometry Nodes modifier of every object of testdata/<name>.blend and compares the whole geometry set with what Blender evaluated, in testdata/<name>.json.
-func checkGeometryFixture(t *testing.T, name string) {
+// checkGeometryFixture evaluates the Geometry Nodes modifier of every object of testdata/<name>.blend and compares the whole geometry set with what Blender evaluated, in testdata/<name>.json. skip maps objects whose cases are known not to match to why.
+func checkGeometryFixture(t *testing.T, name string, skip ...map[string]string) {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join("testdata", name+".blend"))
 	if err != nil {
@@ -100,6 +100,11 @@ func checkGeometryFixture(t *testing.T, name string) {
 	slices.Sort(names)
 	for _, on := range names {
 		t.Run(on, func(t *testing.T) {
+			for _, s := range skip {
+				if why, ok := s[on]; ok {
+					t.Skip(why)
+				}
+			}
 			o := objects[on]
 			if o == nil || (o.Mesh == nil && o.Curves == nil) {
 				t.Fatalf("the file has no mesh or Curves object %s", on)
@@ -460,6 +465,13 @@ func TestVolumeDistribute(t *testing.T) { checkGeometryFixture(t, "grid/voldist_
 
 // TestVolumeAdvect holds Grid Advect, by each integration scheme and limiter, to Blender's grids.
 func TestVolumeAdvect(t *testing.T) { checkGeometryFixture(t, "grid/voladvect_b52") }
+
+// TestVolumeImport holds Import VDB to the volumes Blender reads from the OpenVDB files of testdata/gen/volume/make_volume_import_fixtures.py: their grids by name and type, each grid's active voxels with their values, transform and background, and the grids sampled between voxels, inside a level set and over an inactive voxel that holds a value.
+func TestVolumeImport(t *testing.T) {
+	checkGeometryFixture(t, "grid/volimport_b52", map[string]string{
+		"ImportTilePoints": "render3d does not say which voxels a file stores as tiles, so kiln lists an active tile's voxels one by one where Blender lists the tile once",
+	})
+}
 
 // geomAlign, when a test sets it, has each mesh's elements matched to Blender's by position before they are compared, for nodes whose element order is their algorithm's own.
 var geomAlign bool

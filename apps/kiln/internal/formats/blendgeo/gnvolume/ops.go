@@ -295,8 +295,3 @@ func gridClip(x *gn.Exec) error {
 	setGrid(x, "Grid", t, out)
 	return nil
 }
-
-// errOpenVDB is the error of Import VDB, which reads an OpenVDB file kiln cannot read until NSGo Game has an OpenVDB reader.
-var errOpenVDB = errors.New("it reads an OpenVDB file, which kiln does not read yet (https://github.com/nsgo-dev/nsgo-game/issues/4791)")
-
-func importVDB(*gn.Exec) error { return errOpenVDB }
