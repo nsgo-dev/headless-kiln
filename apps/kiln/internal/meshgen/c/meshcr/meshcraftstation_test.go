@@ -1,4 +1,4 @@
-package meshfo
+package meshcr
 
 import (
 	"bytes"
@@ -18,7 +18,7 @@ func TestMeshForgeCLIOperations(t *testing.T) {
 	// JSON alchemy run with custom colors, scale, and seed.
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"gen", "mesh", "forge",
+		"gen", "mesh", "craftstation",
 		"-style", "alchemy",
 		"-scale", "1.25",
 		"-wood-color", "#5a3b26",
@@ -28,7 +28,7 @@ func TestMeshForgeCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outAlchemy,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh forge alchemy exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh craftstation alchemy exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mfrgResult
@@ -58,12 +58,12 @@ func TestMeshForgeCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"gen", "mesh", "forge",
+		"gen", "mesh", "craftstation",
 		"-style", "weaponrack",
 		"-stocked=false",
 		"-o", outRack,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh forge weaponrack exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh craftstation weaponrack exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outRack) ||
 		!strings.Contains(stdout.String(), "style=weaponrack") ||
@@ -77,12 +77,12 @@ func TestMeshForgeCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"gen", "mesh", "forge",
+			"gen", "mesh", "craftstation",
 			"-style", st,
 			"-json",
 			"-o", outSt,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("gen mesh forge %s exit %d, stderr=%s", st, code, stderr.String())
+			t.Fatalf("gen mesh craftstation %s exit %d, stderr=%s", st, code, stderr.String())
 		}
 		var stDoc mfrgResult
 		if err := json.Unmarshal(stdout.Bytes(), &stDoc); err != nil {
@@ -102,13 +102,13 @@ func TestMeshForgeCLIUsageErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing -o", []string{"gen", "mesh", "forge"}},
-		{"extra positional arg", []string{"gen", "mesh", "forge", "-o", out, "extra"}},
-		{"bad style", []string{"gen", "mesh", "forge", "-style", "furnace", "-o", out}},
-		{"scale too small", []string{"gen", "mesh", "forge", "-scale", "0.2", "-o", out}},
-		{"scale too large", []string{"gen", "mesh", "forge", "-scale", "3.5", "-o", out}},
-		{"bad wood color", []string{"gen", "mesh", "forge", "-wood-color", "nothex", "-o", out}},
-		{"bad accent color", []string{"gen", "mesh", "forge", "-accent-color", "#1234", "-o", out}},
+		{"missing -o", []string{"gen", "mesh", "craftstation"}},
+		{"extra positional arg", []string{"gen", "mesh", "craftstation", "-o", out, "extra"}},
+		{"bad style", []string{"gen", "mesh", "craftstation", "-style", "furnace", "-o", out}},
+		{"scale too small", []string{"gen", "mesh", "craftstation", "-scale", "0.2", "-o", out}},
+		{"scale too large", []string{"gen", "mesh", "craftstation", "-scale", "3.5", "-o", out}},
+		{"bad wood color", []string{"gen", "mesh", "craftstation", "-wood-color", "nothex", "-o", out}},
+		{"bad accent color", []string{"gen", "mesh", "craftstation", "-accent-color", "#1234", "-o", out}},
 	}
 
 	for _, tc := range cases {
@@ -118,5 +118,20 @@ func TestMeshForgeCLIUsageErrors(t *testing.T) {
 				t.Fatalf("expected non-zero exit for %s, got ExitOK (stdout=%s)", tc.name, stdout.String())
 			}
 		})
+	}
+}
+
+func TestMeshCraftstationDefaultsToQuench(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "station.glb")
+	var stdout, stderr bytes.Buffer
+	if code := Run([]string{"gen", "mesh", "craftstation", "-json", "-o", out}, nil, &stdout, &stderr); code != ExitOK {
+		t.Fatalf("gen mesh craftstation exit %d, stderr=%s", code, stderr.String())
+	}
+	var doc mfrgResult
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatalf("unmarshal json: %v", err)
+	}
+	if doc.Style != "quench" {
+		t.Fatalf("default style = %q, want quench", doc.Style)
 	}
 }
