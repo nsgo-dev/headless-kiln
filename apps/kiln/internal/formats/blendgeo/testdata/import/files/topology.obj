@@ -1,0 +1,26 @@
+mtllib shapes.mtl
+o First
+v 0 0 0
+v 1 0 0
+v 1 1 0.2
+v 0 1 0
+v 2 0 0.1
+v 2 1 0
+v 9 9 9
+g top
+s 1
+usemtl Blue
+f 1 2 3 4
+usemtl Red
+f 2 5 6 3
+g bottom
+usemtl Blue
+f 4 3 6
+o Second
+v 3 0 0
+v 3 1 0.3
+v 4 0.5 0
+s off
+f 9 6 5 8 10
+s 2
+f 8 5 2

@@ -2,10 +2,13 @@ package gnimport
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"io/fs"
+	"maps"
 	"math"
 	"path"
+	"slices"
 	"strings"
 	"time"
 
@@ -14,7 +17,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
 )
 
-// Import OBJ and Import STL read their files with NSGo Game's model importer (gltf.LoadModelFS), which gives triangles: an OBJ file's n-gons come triangulated as a fan, and its vertices split where their texture coordinates or normals differ. kiln welds the corners of each object back into vertices by their positions, numbered as the faces first use them, which is Blender's numbering when the file's faces use its vertices in the order it lists them. Where the importer's OBJ files differ from Blender's (n-gons, groups, vertex order, face order and normals) is https://github.com/nsgo-dev/nsgo-game/issues/4925.
+// Import STL reads its file with NSGo Game's model importer (gltf.LoadModelFS), which gives triangles whose vertices split where their normals differ; kiln welds the corners back into vertices by their positions, numbered as the faces first use them. Import OBJ reads its file's own polygons, vertices and objects with gltf.LoadOBJTopologyFS.
 
 // modelFS reads the files a model names beside it through gn.Env.Open, the model's own directory as its root.
 type modelFS struct {
@@ -57,46 +60,55 @@ func (f *memFile) ModTime() time.Time         { return time.Time{} }
 func (f *memFile) IsDir() bool                { return false }
 func (f *memFile) Sys() any                   { return nil }
 
-// loadModel reads the model the node's Path names, nil when it cannot be read, as Blender gives nothing with an error on the node.
-func loadModel(x *gn.Exec) (*gltf.Document, []byte, error) {
+// modelFile is the file the node's Path names, split into the file system of its directory and its name; the name is empty for no path.
+func modelFile(x *gn.Exec) (modelFS, string, error) {
 	p, err := x.Single("Path", gn.TString)
 	if err != nil {
-		return nil, nil, err
+		return modelFS{}, "", err
 	}
 	file := strings.ReplaceAll(p.Str(0), "\\", "/")
 	if file == "" {
-		return nil, nil, nil
+		return modelFS{}, "", nil
 	}
 	if x.Env.Open == nil {
-		return nil, nil, errNoFiles
+		return modelFS{}, "", errNoFiles
 	}
 	cut := strings.LastIndex(file, "/") + 1
-	fsys := modelFS{open: x.Env.Open, dir: file[:cut]}
-	data, err := fsys.ReadFile(file[cut:])
-	if err != nil {
-		return nil, nil, nil
+	return modelFS{open: x.Env.Open, dir: file[:cut]}, file[cut:], nil
+}
+
+// unreadable reports whether err is a file that cannot be read, of which Blender gives nothing with an error on the node.
+func unreadable(err error) bool {
+	var pe *fs.PathError
+	return errors.As(err, &pe)
+}
+
+// loadModel reads the model the node's Path names, nil when it cannot be read.
+func loadModel(x *gn.Exec) (*gltf.Document, error) {
+	fsys, name, err := modelFile(x)
+	if err != nil || name == "" {
+		return nil, err
 	}
-	doc, err := gltf.LoadModelFS(fsys, file[cut:])
+	doc, err := gltf.LoadModelFS(fsys, name)
 	if err != nil {
-		var pe *fs.PathError
-		if errors.As(err, &pe) {
-			return nil, nil, nil
+		if unreadable(err) {
+			return nil, nil
 		}
-		return nil, nil, err
+		return nil, err
 	}
-	return doc, data, nil
+	return doc, nil
 }
 
 // importSTL is the file's triangles as one mesh, corners at the same position one vertex, every face flat.
 func importSTL(x *gn.Exec) error {
-	doc, _, err := loadModel(x)
+	doc, err := loadModel(x)
 	if err != nil {
 		return err
 	}
 	g := &gn.Geometry{}
 	if doc != nil {
 		for i := range doc.Meshes {
-			if m := modelMesh(&doc.Meshes[i], false, false); m != nil {
+			if m := modelMesh(&doc.Meshes[i]); m != nil {
 				g.Mesh = m
 				break
 			}
@@ -106,28 +118,33 @@ func importSTL(x *gn.Exec) error {
 	return nil
 }
 
-// importOBJ is an instance of each object of the file, a mesh named after it with its texture coordinates as UVMap and each face's material as material_index, in the order the object's faces use them. Normals the file gives are kept as custom normals on the corners, every face smooth; without them a face is flat unless the importer smoothed it, a smoothing group.
+// importOBJ is an instance of each object of the file, split at its o statements only, a mesh named after it, or after the file for faces before any, of the vertices its faces use, in the order the file lists them, and its faces as the file lists them, with its texture coordinates as UVMap and each face's material as material_index, numbered in the order the object's faces first use them. Normals the file gives are kept as custom normals on the corners, every face smooth, a corner without one taking its shading normal; without them a face is smooth in a smoothing group and flat otherwise. All this is as Blender 5.2 imports the fixtures.
 func importOBJ(x *gn.Exec) error {
-	doc, data, err := loadModel(x)
+	fsys, name, err := modelFile(x)
 	if err != nil {
 		return err
 	}
 	in := &gn.Instances{}
-	if doc != nil {
-		normals := hasOBJNormals(data)
-		var xf []gn.Mat4
-		for i := range doc.Meshes {
-			m := modelMesh(&doc.Meshes[i], true, normals)
-			if m == nil {
-				continue
-			}
-			in.Refs = append(in.Refs, int32(len(in.References)))
-			in.References = append(in.References, &gn.Reference{Geometry: &gn.Geometry{Mesh: m, Name: doc.Meshes[i].Name}})
-			xf = append(xf, gn.Identity)
+	// The node reads no material library: Blender's gives its meshes no materials.
+	var data []byte
+	if name != "" {
+		data, _ = fsys.ReadFile(name)
+	}
+	if data != nil {
+		top, err := gltf.LoadOBJTopology(data)
+		if err != nil {
+			return err
 		}
-		a := gn.NewArray(gn.TMatrix, len(xf))
-		for i, m := range xf {
-			a.SetMat(i, m)
+		stem := strings.TrimSuffix(name, path.Ext(name))
+		for _, o := range top.Objects {
+			if m := objMesh(top, &o); m != nil {
+				in.Refs = append(in.Refs, int32(len(in.References)))
+				in.References = append(in.References, &gn.Reference{Geometry: &gn.Geometry{Mesh: m, Name: cmp.Or(o.Name, stem)}})
+			}
+		}
+		a := gn.NewArray(gn.TMatrix, len(in.Refs))
+		for i := range in.Refs {
+			a.SetMat(i, gn.Identity)
 		}
 		in.Set(&gn.Attribute{Name: "instance_transform", Domain: gn.Instance, DataType: gn.DFloat4x4, Data: a})
 	}
@@ -135,32 +152,102 @@ func importOBJ(x *gn.Exec) error {
 	return nil
 }
 
-// hasOBJNormals reports whether the OBJ file lists vertex normals (vn statements), which the importer's normals then are rather than ones it works out.
-func hasOBJNormals(data []byte) bool {
-	for line := range bytes.Lines(data) {
-		if f := bytes.Fields(line); len(f) > 0 && string(f[0]) == "vn" {
-			return true
+// objMesh is the mesh of object o of OBJ file top, as importOBJ gives it; nil for an object without faces.
+func objMesh(top *gltf.OBJTopology, o *gltf.OBJObject) *gn.Mesh {
+	if len(o.Faces) == 0 {
+		return nil
+	}
+	used := map[int]bool{}
+	for _, f := range o.Faces {
+		for _, c := range f.Corners {
+			used[c.Position] = true
 		}
 	}
-	return false
+	order := slices.Sorted(maps.Keys(used))
+	vert := make(map[int]int32, len(order))
+	pa := gn.NewArray(gn.TVector, len(order))
+	for i, v := range order {
+		vert[v] = int32(i)
+		p := top.Positions[v]
+		pa.SetVec(i, gn.Vec3{X: p.X, Y: p.Y, Z: p.Z})
+	}
+	m := &gn.Mesh{Edges: [][2]int32{}, FaceOffsets: []int32{0}}
+	edges := map[[2]int32]int32{}
+	slot := map[int]int32{}
+	var uvs, cn []gn.Vec3
+	mats := make([]int32, 0, len(o.Faces))
+	sharp := make([]bool, 0, len(o.Faces))
+	normals := len(top.Normals) > 0
+	for _, f := range o.Faces {
+		vs := make([]int32, len(f.Corners))
+		for k, c := range f.Corners {
+			vs[k] = vert[c.Position]
+			var uv gn.Vec3
+			if c.TexCoord >= 0 {
+				t := top.TexCoords[c.TexCoord]
+				uv = gn.Vec3{X: t.X, Y: t.Y}
+			}
+			uvs = append(uvs, uv)
+			// A zero normal is the corner's shading normal.
+			var n gn.Vec3
+			if c.Normal >= 0 {
+				t := top.Normals[c.Normal]
+				n = gn.Vec3{X: t.X, Y: t.Y, Z: t.Z}
+			}
+			cn = append(cn, n)
+		}
+		addFace(m, edges, vs)
+		m.FaceOffsets = append(m.FaceOffsets, int32(len(m.CornerVerts)))
+		if f.Material >= 0 {
+			if _, ok := slot[f.Material]; !ok {
+				slot[f.Material] = int32(len(slot))
+			}
+		}
+		mats = append(mats, slot[f.Material])
+		sharp = append(sharp, !normals && f.SmoothingGroup == 0)
+	}
+	m.Set(&gn.Attribute{Name: "position", Domain: gn.Point, DataType: gn.DFloat3, Data: pa})
+	sa := gn.NewArray(gn.TBool, len(sharp))
+	copy(sa.B, sharp)
+	m.Set(&gn.Attribute{Name: "sharp_face", Domain: gn.Face, DataType: gn.DBool, Data: sa})
+	ma := gn.NewArray(gn.TInt, len(mats))
+	copy(ma.I, mats)
+	m.Set(&gn.Attribute{Name: "material_index", Domain: gn.Face, DataType: gn.DInt, Data: ma})
+	if len(top.TexCoords) > 0 {
+		a := gn.NewArray(gn.TVector, len(uvs))
+		for i, v := range uvs {
+			a.SetVec(i, v)
+		}
+		m.Set(&gn.Attribute{Name: "UVMap", Domain: gn.Corner, DataType: gn.DFloat2, Data: a})
+	}
+	if normals {
+		ns := make([][3]float32, len(cn))
+		for i, v := range cn {
+			ns[i] = [3]float32{v.X, v.Y, v.Z}
+		}
+		codes, sharpEdges := m.ToBlend().TangentSpaceNormals(ns)
+		data := gn.NewArray(gn.TIntVector, len(codes))
+		for i, c := range codes {
+			data.I[i*3], data.I[i*3+1] = int32(c[0]), int32(c[1])
+		}
+		m.Set(&gn.Attribute{Name: "sharp_edge", Domain: gn.Edge, DataType: gn.DBool, Data: &gn.Array{Type: gn.TBool, B: sharpEdges}})
+		m.Set(&gn.Attribute{Name: "custom_normal", Domain: gn.Corner, DataType: gn.DInt16x2, Data: data})
+	}
+	return m
 }
 
-// modelMesh builds a mesh of the triangles of mesh's primitives, the material index of each its primitive's place in the mesh; obj adds UVMap and material_index, and normals the importer's normals as custom normals. Without normals, a face whose corners all have its own flat normal is sharp. It is nil for a mesh without triangles.
-func modelMesh(mesh *gltf.Mesh, obj, normals bool) *gn.Mesh {
+// modelMesh builds a mesh of the triangles of mesh's primitives. A face whose corners all have its own flat normal is sharp. It is nil for a mesh without triangles.
+func modelMesh(mesh *gltf.Mesh) *gn.Mesh {
 	type key [3]uint32
 	verts := map[key]int32{}
 	var pos []gn.Vec3
 	m := &gn.Mesh{Edges: [][2]int32{}, FaceOffsets: []int32{0}}
 	edges := map[[2]int32]int32{}
-	var uvs, cn []gn.Vec3
-	var mats []int32
 	var sharp []bool
-	hasUV := false
-	for pi, p := range mesh.Primitives {
+	for _, p := range mesh.Primitives {
 		if p.Mode != gltf.ModeTriangles {
 			continue
 		}
-		hasUV = hasUV || p.TexCoords0 != nil
 		for t := 0; t+2 < len(p.Indices); t += 3 {
 			var f [3]int32
 			var c [3]gn.Vec3
@@ -178,26 +265,14 @@ func modelMesh(mesh *gltf.Mesh, obj, normals bool) *gn.Mesh {
 			}
 			m.FaceOffsets = append(m.FaceOffsets, int32(len(m.CornerVerts)+3))
 			addFace(m, edges, f[:])
-			mats = append(mats, int32(pi))
 			flat := faceNormal(c)
-			isSharp := !normals
+			isSharp := true
 			for k := range 3 {
-				i := p.Indices[t+k]
-				if p.TexCoords0 != nil {
-					uv := p.TexCoords0[i]
-					// The importer flips V to glTF's top-left origin; Blender keeps OBJ's.
-					uvs = append(uvs, gn.Vec3{X: uv.X, Y: 1 - uv.Y})
-				} else {
-					uvs = append(uvs, gn.Vec3{})
-				}
-				var n gn.Vec3
 				if p.Normals != nil {
-					nv := p.Normals[i]
-					n = gn.Vec3{X: nv.X, Y: nv.Y, Z: nv.Z}
-				}
-				cn = append(cn, n)
-				if !normals && p.Normals != nil && !near(n, flat) {
-					isSharp = false
+					nv := p.Normals[p.Indices[t+k]]
+					if !near(gn.Vec3{X: nv.X, Y: nv.Y, Z: nv.Z}, flat) {
+						isSharp = false
+					}
 				}
 			}
 			sharp = append(sharp, isSharp)
@@ -211,28 +286,9 @@ func modelMesh(mesh *gltf.Mesh, obj, normals bool) *gn.Mesh {
 		pa.SetVec(i, p)
 	}
 	m.Set(&gn.Attribute{Name: "position", Domain: gn.Point, DataType: gn.DFloat3, Data: pa})
-	if obj && hasUV {
-		a := gn.NewArray(gn.TVector, len(uvs))
-		for i, v := range uvs {
-			a.SetVec(i, v)
-		}
-		m.Set(&gn.Attribute{Name: "UVMap", Domain: gn.Corner, DataType: gn.DFloat2, Data: a})
-	}
-	if obj && normals {
-		a := gn.NewArray(gn.TVector, len(cn))
-		for i, v := range cn {
-			a.SetVec(i, v)
-		}
-		m.Set(&gn.Attribute{Name: "custom_normal", Domain: gn.Corner, DataType: gn.DFloat3, Data: a})
-	}
 	sa := gn.NewArray(gn.TBool, len(sharp))
 	copy(sa.B, sharp)
 	m.Set(&gn.Attribute{Name: "sharp_face", Domain: gn.Face, DataType: gn.DBool, Data: sa})
-	if obj {
-		ma := gn.NewArray(gn.TInt, len(mats))
-		copy(ma.I, mats)
-		m.Set(&gn.Attribute{Name: "material_index", Domain: gn.Face, DataType: gn.DInt, Data: ma})
-	}
 	return m
 }
 
