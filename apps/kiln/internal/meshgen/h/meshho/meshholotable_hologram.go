@@ -19,12 +19,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
-var MeshhologramtableCommand = &clikit.Command{
-	Name:    "meshhologramtable",
-	Summary: "Generate procedural sci-fi tactical war-room hologram table GLBs",
-	Define:  mhlgtDefine,
-}
-
 const (
 	mhlgtStyleStarmap  = "starmap"
 	mhlgtStyleTerrain  = "terrain"
@@ -79,92 +73,92 @@ type mhlgtResult struct {
 	mhlgtReport
 }
 
-func mhlgtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath  string
-		style    string
-		width    float64
-		depth    float64
-		height   float64
-		material string
-		lit      bool
-		seed     int64
-		asJSON   bool
-	)
+// mhlgtOnly are the flags that only the -preset values of gen mesh holotable read that build the starmap, terrain and citygrid war-room hologram tables kiln gen mesh hologramtable made, before it was merged into holotable, under that builder's own style names, which mhlgtValidStyle accepts.
+var mhlgtOnly = []string{"width", "depth", "height"}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mhlgtDefaultStyle, "hologram table `style`: starmap, terrain, or citygrid")
-	fs.Float64Var(&width, "width", 0, "overall table `width` in meters (0 = style default; otherwise in [1.2, 6.0])")
-	fs.Float64Var(&depth, "depth", 0, "overall table `depth` in meters (0 = style default; otherwise in [1.2, 6.0])")
-	fs.Float64Var(&height, "height", 0, "overall table `height` in meters (0 = style default; otherwise in [0.7, 2.5])")
-	fs.StringVar(&material, "material", "", "chassis `material` preset: titanium, obsidian, military, cyber, or brass (empty = style default)")
-	fs.BoolVar(&lit, "lit", true, "project floating translucent holographic display and illuminate emitter accents")
-	fs.Int64Var(&seed, "seed", mhlgtDefaultSeed, "deterministic PRNG `seed` for holographic projection and panel layout")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// mhlgtFlags are those presets' own flags.
+type mhlgtFlags struct {
+	width  float64
+	depth  float64
+	height float64
+}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh hologramtable takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh hologramtable needs -o <output.glb>")
-		}
+func (f *mhlgtFlags) define(fs *flag.FlagSet) {
+	fs.Float64Var(&f.width, "width", 0, "with -preset starmap, terrain or citygrid, overall table `width` in meters (0 = style default; otherwise in [1.2, 6.0])")
+	fs.Float64Var(&f.depth, "depth", 0, "with -preset starmap, terrain or citygrid, overall table `depth` in meters (0 = style default; otherwise in [1.2, 6.0])")
+	fs.Float64Var(&f.height, "height", 0, "with -preset starmap, terrain or citygrid, overall table `height` in meters (0 = style default; otherwise in [0.7, 2.5])")
+}
 
-		style = strings.ToLower(strings.TrimSpace(style))
-		if !mhlgtValidStyle(style) {
-			return clikit.Usagef("-style must be starmap, terrain, or citygrid, got %q", style)
-		}
+// mhlgtArgs are the holotable flags those presets read besides their own.
+type mhlgtArgs struct {
+	preset string
+	finish string
+	lit    bool
+	seed   int64
+	out    string
+	asJSON bool
+	flags  mhlgtFlags
+}
 
-		material = strings.ToLower(strings.TrimSpace(material))
-		if material != "" && !mhlgtValidMaterial(material) {
-			return clikit.Usagef("-material must be titanium, obsidian, military, cyber, or brass, got %q", material)
+// mhlgtRun builds -preset starmap, terrain or citygrid; -finish defaults to the style's own chassis material for them, and -lit and -seed to true and 1 as for the holotable's own presets.
+func mhlgtRun(a *clikit.IO, set map[string]bool, v mhlgtArgs) error {
+	for _, name := range []string{"scale", "holo-color", "rings"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
 		}
-
-		if math.IsNaN(width) || math.IsInf(width, 0) || width < 0 {
-			return clikit.Usagef("-width must be finite and >= 0, got %v", width)
-		}
-		if width > 0 && (width < mhlgtMinWidth || width > mhlgtMaxWidth) {
-			return clikit.Usagef("-width must be 0 or in [%.1f, %.1f], got %v", mhlgtMinWidth, mhlgtMaxWidth, width)
-		}
-		if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < 0 {
-			return clikit.Usagef("-depth must be finite and >= 0, got %v", depth)
-		}
-		if depth > 0 && (depth < mhlgtMinDepth || depth > mhlgtMaxDepth) {
-			return clikit.Usagef("-depth must be 0 or in [%.1f, %.1f], got %v", mhlgtMinDepth, mhlgtMaxDepth, depth)
-		}
-		if math.IsNaN(height) || math.IsInf(height, 0) || height < 0 {
-			return clikit.Usagef("-height must be finite and >= 0, got %v", height)
-		}
-		if height > 0 && (height < mhlgtMinHeight || height > mhlgtMaxHeight) {
-			return clikit.Usagef("-height must be 0 or in [%.1f, %.1f], got %v", mhlgtMinHeight, mhlgtMaxHeight, height)
-		}
-
-		opts := mhlgtOptions{
-			Style:    style,
-			Width:    width,
-			Depth:    depth,
-			Height:   height,
-			Material: material,
-			Lit:      lit,
-			Seed:     seed,
-		}
-
-		rep, err := mhlgtWriteGLB(outPath, opts)
-		if err != nil {
-			return err
-		}
-
-		doc := mhlgtResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshhologramtable"},
-			mhlgtReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, material=%s, size=%.2fx%.2fx%.2fm, lit=%t, verts=%d, tris=%d, submeshes=%d)\n",
-				rep.Output, rep.Style, rep.Material, rep.Width, rep.Depth, rep.Height, rep.Lit, rep.Vertices, rep.Triangles, rep.Submeshes)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+	material := ""
+	if set["finish"] {
+		material = strings.ToLower(strings.TrimSpace(v.finish))
+	}
+	if material != "" && !mhlgtValidMaterial(material) {
+		return clikit.Usagef("-finish must be titanium, obsidian, military, cyber, or brass with -preset %s, got %q", v.preset, material)
+	}
+
+	width, depth, height := v.flags.width, v.flags.depth, v.flags.height
+	if math.IsNaN(width) || math.IsInf(width, 0) || width < 0 {
+		return clikit.Usagef("-width must be finite and >= 0, got %v", width)
+	}
+	if width > 0 && (width < mhlgtMinWidth || width > mhlgtMaxWidth) {
+		return clikit.Usagef("-width must be 0 or in [%.1f, %.1f], got %v", mhlgtMinWidth, mhlgtMaxWidth, width)
+	}
+	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < 0 {
+		return clikit.Usagef("-depth must be finite and >= 0, got %v", depth)
+	}
+	if depth > 0 && (depth < mhlgtMinDepth || depth > mhlgtMaxDepth) {
+		return clikit.Usagef("-depth must be 0 or in [%.1f, %.1f], got %v", mhlgtMinDepth, mhlgtMaxDepth, depth)
+	}
+	if math.IsNaN(height) || math.IsInf(height, 0) || height < 0 {
+		return clikit.Usagef("-height must be finite and >= 0, got %v", height)
+	}
+	if height > 0 && (height < mhlgtMinHeight || height > mhlgtMaxHeight) {
+		return clikit.Usagef("-height must be 0 or in [%.1f, %.1f], got %v", mhlgtMinHeight, mhlgtMaxHeight, height)
+	}
+
+	opts := mhlgtOptions{
+		Style:    v.preset,
+		Width:    width,
+		Depth:    depth,
+		Height:   height,
+		Material: material,
+		Lit:      v.lit,
+		Seed:     v.seed,
+	}
+
+	rep, err := mhlgtWriteGLB(v.out, opts)
+	if err != nil {
+		return err
+	}
+
+	doc := mhlgtResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshholotable"},
+		mhlgtReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (style=%s, material=%s, size=%.2fx%.2fx%.2fm, lit=%t, verts=%d, tris=%d, submeshes=%d)\n",
+			rep.Output, rep.Style, rep.Material, rep.Width, rep.Depth, rep.Height, rep.Lit, rep.Vertices, rep.Triangles, rep.Submeshes)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 func mhlgtValidStyle(s string) bool {
