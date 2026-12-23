@@ -16,7 +16,7 @@ import (
 
 var TexcobblestreetCommand = &clikit.Command{
 	Name:    "texcobblestreet",
-	Summary: "Synthesize seamless procedural European fan-arch granite setts, medieval river-cobble alleyway, and rain-slicked Victorian basalt street PBR textures",
+	Summary: "Synthesize seamless procedural European fan-arch granite setts, medieval river-cobble alleyway, rain-slicked Victorian basalt, puddled sett and mossy cobble street PBR textures",
 	Define:  tcbstDefine,
 }
 
@@ -146,9 +146,9 @@ func tcbstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&out, "o", "", "output directory or primary albedo PNG `path` for PBR maps (required)")
-	fs.StringVar(&styleStr, "style", tcbstDefaultStyle, "cobblestone street pattern `style` ("+strings.Join(tcbstValidStyles, ", ")+")")
-	fs.IntVar(&size, "size", tcbstDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d)", tcbstMinSize, tcbstMaxSize))
-	fs.IntVar(&repeat, "repeat", tcbstDefaultRepeat, fmt.Sprintf("periodic pattern `repeat` count per tile (%d..%d)", tcbstMinRepeat, tcbstMaxRepeat))
+	fs.StringVar(&styleStr, "style", tcbstDefaultStyle, "cobblestone street pattern `style` ("+strings.Join(tcbstValidStyles, ", ")+"), or a wet style ("+strings.Join(tcblwValidStyles, ", ")+"): rain-slicked cobbles, reflective puddle setts or mossy medieval cobbles")
+	fs.IntVar(&size, "size", tcbstDefaultSize, fmt.Sprintf("square texture `resolution` in pixels (%d..%d; %d..%d for the wet styles)", tcbstMinSize, tcbstMaxSize, tcblwMinSize, tcblwMaxSize))
+	fs.IntVar(&repeat, "repeat", tcbstDefaultRepeat, fmt.Sprintf("periodic pattern `repeat` count per tile (%d..%d; %d..%d for the wet styles)", tcbstMinRepeat, tcbstMaxRepeat, tcblwMinRepeat, tcblwMaxRepeat))
 	fs.StringVar(&tintStr, "tint", "", "optional `#RRGGBB` hex stone albedo tint")
 	fs.Float64Var(&wear, "wear", tcbstDefaultWear, "surface wear, edge chipping, and weathering `wear` factor (0..1)")
 	fs.Int64Var(&seed, "seed", tcbstDefaultSeed, "deterministic integer `seed`")
@@ -163,6 +163,9 @@ func tcbstDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("gen tex cobblestreet requires -o <dir-or-file.png>")
 		}
 
+		if tcblwIsStyle(styleStr) {
+			return tcblwRun(a, out, styleStr, size, repeat, tintStr, wear, seed, asJSON)
+		}
 		spec, err := tcbstResolveStyle(styleStr)
 		if err != nil {
 			return clikit.Usagef("-style: %v", err)

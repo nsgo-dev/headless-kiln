@@ -114,5 +114,5 @@ var texGenerators = slices.Concat(
 
 // texCommands are the texture generators package cli defines itself rather than with clikit.
 func texCommands() []*cliassemble2.Command {
-	return []*cliassemble2.Command{clitintmask.TexcobblewetCommand(), clitintmask.TexcookieCommand, cliuv.TexhaircardCommand, clitintmask.TexslateroofCommand(), clitintmask.TexterrazzotileCommand(), clitintmask.TexvolumeCommand}
+	return []*cliassemble2.Command{clitintmask.TexcookieCommand, cliuv.TexhaircardCommand, clitintmask.TexslateroofCommand(), clitintmask.TexterrazzotileCommand(), clitintmask.TexvolumeCommand}
 }

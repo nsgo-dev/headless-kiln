@@ -1,51 +1,34 @@
-package clitintmask
+package texco
 
 import (
-	"flag"
 	"fmt"
 	"image"
 	"image/color"
 	"image/png"
 	"math"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 const (
-	tcblwDefaultStyle  = "rain"
-	tcblwDefaultSize   = 512
-	tcblwMinSize       = 16
-	tcblwMaxSize       = 4096
-	tcblwDefaultRepeat = 4
-	tcblwMinRepeat     = 1
-	tcblwMaxRepeat     = 32
-	tcblwDefaultWear   = 0.35
-	tcblwMinWear       = 0.0
-	tcblwMaxWear       = 1.0
-	tcblwDefaultSeed   = int64(42)
+	tcblwMinSize   = 16
+	tcblwMaxSize   = 4096
+	tcblwMinRepeat = 1
+	tcblwMaxRepeat = 32
+	tcblwMinWear   = 0.0
+	tcblwMaxWear   = 1.0
 )
 
-var TcblwValidStyles = []string{"rain", "puddle", "mossy"}
+var tcblwValidStyles = []string{"rain", "puddle", "mossy"}
 
-func TexcobblewetCommand() *cliassemble2.Command {
-	return &cliassemble2.Command{
-		Name:    "texcobblewet",
-		Summary: "Synthesize seamless procedural rain-slicked wet cobblestone, reflective puddle sett paving, and mossy rain-drenched medieval cobbles PBR maps",
-		Define:  tcblwDefine,
-	}
-}
-
-type TcblwRGB struct {
+type tcblwRGB struct {
 	R, G, B float64 `json:"-" yaml:"-" xml:"-"`
 }
 
-type TcblwOptions struct {
-	OutDir string
+type tcblwOptions struct {
 	Style  string
 	Size   int
 	Repeat int
@@ -54,7 +37,7 @@ type TcblwOptions struct {
 	Seed   int64
 }
 
-type TcblwReport struct {
+type tcblwReport struct {
 	Output           string  `json:"output"`
 	Albedo           string  `json:"albedo"`
 	Normal           string  `json:"normal"`
@@ -73,11 +56,6 @@ type TcblwReport struct {
 	PuddleFraction   float64 `json:"puddleFraction"`
 	MossFraction     float64 `json:"mossFraction"`
 	SeamlessEdgeDiff float64 `json:"seamlessEdgeDiff"`
-}
-
-type TcblwResult struct {
-	clicore.JSONResult
-	TcblwReport
 }
 
 type tcblwMaps struct {
@@ -105,7 +83,7 @@ type tcblwStoneSample struct {
 }
 
 type tcblwPixelEval struct {
-	Col        TcblwRGB `json:"-" yaml:"-" xml:"-"`
+	Col        tcblwRGB `json:"-" yaml:"-" xml:"-"`
 	Height     float64  `json:"-" yaml:"-" xml:"-"`
 	Roughness  float64
 	stoneMask  float64
@@ -114,83 +92,63 @@ type tcblwPixelEval struct {
 	aoBias     float64
 }
 
-func tcblwDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outDir   string
-		styleStr string
-		size     int
-		repeat   int
-		tintHex  string
-		wear     float64
-		seed     int64
-		asJSON   bool
-	)
+type tcblwResult struct {
+	clikit.Result
+	tcblwReport
+}
 
-	fs.StringVar(&outDir, "o", "", "output `directory` for seamless PBR PNG maps (albedo.png, normal.png, roughness.png, ao.png, height.png) (required)")
-	fs.StringVar(&styleStr, "style", tcblwDefaultStyle, "wet cobblestone surface `style` ("+strings.Join(TcblwValidStyles, ", ")+")")
-	fs.IntVar(&size, "size", tcblwDefaultSize, fmt.Sprintf("square output texture `size` in pixels (%d..%d)", tcblwMinSize, tcblwMaxSize))
-	fs.IntVar(&repeat, "repeat", tcblwDefaultRepeat, fmt.Sprintf("cobble course `repeat` factor per tile (%d..%d)", tcblwMinRepeat, tcblwMaxRepeat))
-	fs.StringVar(&tintHex, "tint", "", "optional base stone `#RRGGBB` hex color override")
-	fs.Float64Var(&wear, "wear", tcblwDefaultWear, fmt.Sprintf("surface wear, puddle pooling, and moss encroachment `factor` (%g..%g)", tcblwMinWear, tcblwMaxWear))
-	fs.Int64Var(&seed, "seed", tcblwDefaultSeed, "deterministic integer `seed` for stone layout, puddles, and moss")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// tcblwIsStyle reports whether style is one of the wet styles, the ones kiln gen tex cobblewet drew before it was merged into cobblestreet.
+func tcblwIsStyle(style string) bool {
+	_, err := tcblwParseStyle(style)
+	return err == nil
+}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clicore.Usagef("gen tex cobblewet takes no positional arguments, got %d", len(args))
-		}
-		outDir = strings.TrimSpace(outDir)
-		if outDir == "" {
-			return clicore.Usagef("gen tex cobblewet requires -o <dir>")
-		}
-
-		style, err := tcblwParseStyle(styleStr)
-		if err != nil {
-			return clicore.Usagef("-style: %v", err)
-		}
-		if err := tcblwCheckIntRange("size", size, tcblwMinSize, tcblwMaxSize); err != nil {
-			return err
-		}
-		if err := tcblwCheckIntRange("repeat", repeat, tcblwMinRepeat, tcblwMaxRepeat); err != nil {
-			return err
-		}
-		if err := tcblwCheckFloatRange("wear", wear, tcblwMinWear, tcblwMaxWear); err != nil {
-			return err
-		}
-
-		tintHex = strings.TrimSpace(tintHex)
-		if tintHex != "" {
-			if _, err := tcblwParseHexColor(tintHex); err != nil {
-				return clicore.Usagef("-tint: %v", err)
-			}
-		}
-
-		opts := TcblwOptions{
-			OutDir: outDir,
-			Style:  style,
-			Size:   size,
-			Repeat: repeat,
-			Tint:   tintHex,
-			Wear:   wear,
-			Seed:   seed,
-		}
-
-		report, err := tcblwGenerateFiles(opts)
-		if err != nil {
-			return err
-		}
-
-		doc := TcblwResult{
-			JSONResult:  clicore.JSONResult{Version: clicore.JsonVersion, Command: "texcobblewet"},
-			TcblwReport: report,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, puddle=%.4f, moss=%.4f)\n",
-				report.Output, report.Size, report.Size, report.Style, report.Repeat, report.Wear, report.Seed,
-				report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.PuddleFraction, report.MossFraction)
-		}
-		return a.Finish(asJSON, &doc, &doc.JSONResult)
+// tcblwRun draws a wet style with the size and repeat ranges and the tint handling it had as kiln gen tex cobblewet.
+func tcblwRun(a *clikit.IO, out, styleStr string, size, repeat int, tintHex string, wear float64, seed int64, asJSON bool) error {
+	style, err := tcblwParseStyle(styleStr)
+	if err != nil {
+		return clikit.Usagef("-style: %v", err)
 	}
+	if err := tcblwCheckIntRange("size", size, tcblwMinSize, tcblwMaxSize); err != nil {
+		return err
+	}
+	if err := tcblwCheckIntRange("repeat", repeat, tcblwMinRepeat, tcblwMaxRepeat); err != nil {
+		return err
+	}
+	if err := tcblwCheckFloatRange("wear", wear, tcblwMinWear, tcblwMaxWear); err != nil {
+		return err
+	}
+	tintHex = strings.TrimSpace(tintHex)
+	if tintHex != "" {
+		if _, err := tcblwParseHexColor(tintHex); err != nil {
+			return clikit.Usagef("-tint: %v", err)
+		}
+	}
+	paths, err := tcbstResolvePaths(out)
+	if err != nil {
+		return err
+	}
+	report, err := tcblwGenerateFiles(tcblwOptions{
+		Style:  style,
+		Size:   size,
+		Repeat: repeat,
+		Tint:   tintHex,
+		Wear:   wear,
+		Seed:   seed,
+	}, paths)
+	if err != nil {
+		return err
+	}
+	doc := tcblwResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "texcobblestreet"},
+		tcblwReport: report,
+	}
+	if !asJSON {
+		fmt.Fprintf(a.Stdout, "%s (%dx%d, style=%s, repeat=%d, wear=%.2f, seed=%d, luma=%.4f, rough=%.4f, ao=%.4f, puddle=%.4f, moss=%.4f)\n",
+			report.Output, report.Size, report.Size, report.Style, report.Repeat, report.Wear, report.Seed,
+			report.MeanLuminance, report.MeanRoughness, report.MeanAO, report.PuddleFraction, report.MossFraction)
+	}
+	return a.Finish(asJSON, &doc, &doc.Result)
 }
 
 func tcblwParseStyle(raw string) (string, error) {
@@ -199,55 +157,51 @@ func tcblwParseStyle(raw string) (string, error) {
 	case "rain", "puddle", "mossy":
 		return s, nil
 	default:
-		return "", fmt.Errorf("expected one of %s, got %q", strings.Join(TcblwValidStyles, ", "), raw)
+		return "", fmt.Errorf("expected one of %s, got %q", strings.Join(tcblwValidStyles, ", "), raw)
 	}
 }
 
 func tcblwCheckIntRange(name string, v, lo, hi int) error {
 	if v < lo || v > hi {
-		return clicore.Usagef("-%s must be between %d and %d, got %d", name, lo, hi, v)
+		return clikit.Usagef("-%s must be between %d and %d, got %d", name, lo, hi, v)
 	}
 	return nil
 }
 
 func tcblwCheckFloatRange(name string, v, lo, hi float64) error {
 	if math.IsNaN(v) || math.IsInf(v, 0) || v < lo || v > hi {
-		return clicore.Usagef("-%s must be between %g and %g, got %v", name, lo, hi, v)
+		return clikit.Usagef("-%s must be between %g and %g, got %v", name, lo, hi, v)
 	}
 	return nil
 }
 
-func tcblwParseHexColor(s string) (TcblwRGB, error) {
+func tcblwParseHexColor(s string) (tcblwRGB, error) {
 	raw := strings.TrimPrefix(strings.TrimSpace(s), "#")
 	if len(raw) != 6 {
-		return TcblwRGB{}, fmt.Errorf("expected #RRGGBB hex color, got %q", s)
+		return tcblwRGB{}, fmt.Errorf("expected #RRGGBB hex color, got %q", s)
 	}
 	v, err := strconv.ParseUint(raw, 16, 32)
 	if err != nil {
-		return TcblwRGB{}, fmt.Errorf("invalid hex color %q: %w", s, err)
+		return tcblwRGB{}, fmt.Errorf("invalid hex color %q: %w", s, err)
 	}
-	return TcblwRGB{
+	return tcblwRGB{
 		R: float64((v>>16)&0xFF) / 255.0,
 		G: float64((v>>8)&0xFF) / 255.0,
 		B: float64(v&0xFF) / 255.0,
 	}, nil
 }
 
-func tcblwGenerateFiles(opts TcblwOptions) (TcblwReport, error) {
-	if err := os.MkdirAll(opts.OutDir, 0o755); err != nil {
-		return TcblwReport{}, fmt.Errorf("create output directory %s: %w", opts.OutDir, err)
-	}
-
-	maps, err := TcblwSynthesize(opts)
+func tcblwGenerateFiles(opts tcblwOptions, paths tcbstOutputPaths) (tcblwReport, error) {
+	maps, err := tcblwSynthesize(opts)
 	if err != nil {
-		return TcblwReport{}, err
+		return tcblwReport{}, err
 	}
 
-	albedoPath := filepath.Join(opts.OutDir, "albedo.png")
-	normalPath := filepath.Join(opts.OutDir, "normal.png")
-	roughPath := filepath.Join(opts.OutDir, "roughness.png")
-	aoPath := filepath.Join(opts.OutDir, "ao.png")
-	heightPath := filepath.Join(opts.OutDir, "height.png")
+	albedoPath := paths.Albedo
+	normalPath := paths.Normal
+	roughPath := paths.Roughness
+	aoPath := paths.AO
+	heightPath := paths.Height
 
 	files := []struct {
 		path string
@@ -261,12 +215,12 @@ func tcblwGenerateFiles(opts TcblwOptions) (TcblwReport, error) {
 	}
 	for _, f := range files {
 		if err := tcblwWritePNG(f.path, f.img); err != nil {
-			return TcblwReport{}, err
+			return tcblwReport{}, err
 		}
 	}
 
-	return TcblwReport{
-		Output:           opts.OutDir,
+	return tcblwReport{
+		Output:           albedoPath,
 		Albedo:           albedoPath,
 		Normal:           normalPath,
 		Roughness:        roughPath,
@@ -302,9 +256,9 @@ func tcblwWritePNG(path string, img image.Image) error {
 	return nil
 }
 
-func TcblwSynthesize(opts TcblwOptions) (*tcblwMaps, error) {
+func tcblwSynthesize(opts tcblwOptions) (*tcblwMaps, error) {
 	hasTint := false
-	var tintCol TcblwRGB
+	var tintCol tcblwRGB
 	if opts.Tint != "" {
 		c, err := tcblwParseHexColor(opts.Tint)
 		if err != nil {
@@ -337,7 +291,7 @@ func TcblwSynthesize(opts TcblwOptions) (*tcblwMaps, error) {
 		v := (float64(y) + 0.5) * invN
 		for x := 0; x < n; x++ {
 			u := (float64(x) + 0.5) * invN
-			ev := TcblwEvaluatePixel(u, v, opts, hasTint, tintCol)
+			ev := tcblwEvaluatePixel(u, v, opts, hasTint, tintCol)
 
 			idx := y*n + x
 			heightBuf[idx] = ev.Height
@@ -392,7 +346,7 @@ func TcblwSynthesize(opts TcblwOptions) (*tcblwMaps, error) {
 	}, nil
 }
 
-func TcblwEvaluatePixel(u, v float64, opts TcblwOptions, hasTint bool, tintCol TcblwRGB) tcblwPixelEval {
+func tcblwEvaluatePixel(u, v float64, opts tcblwOptions, hasTint bool, tintCol tcblwRGB) tcblwPixelEval {
 	seed := uint64(opts.Seed)*0x9E3779B97F4A7C15 ^ 0x517CC1B727220A95
 	courses := opts.Repeat * 2
 	if courses < 2 {
@@ -459,9 +413,9 @@ func TcblwEvaluatePixel(u, v float64, opts TcblwOptions, hasTint bool, tintCol T
 func tcblwEvalRain(
 	u, v float64,
 	st tcblwStoneSample,
-	opts TcblwOptions,
+	opts tcblwOptions,
 	hasTint bool,
-	tintCol TcblwRGB,
+	tintCol tcblwRGB,
 	seed uint64,
 	courses int,
 	h1, h2, stoneOffset, stoneTilt, macroNoise, detailNoise, microNoise float64,
@@ -469,9 +423,9 @@ func tcblwEvalRain(
 	wear := opts.Wear
 
 	// Dark rain-soaked granite cobble palette: wet charcoal, blue-slate, and dark porphyry.
-	stoneA := TcblwRGB{0.17, 0.19, 0.22}
-	stoneB := TcblwRGB{0.11, 0.12, 0.14}
-	stoneAccent := TcblwRGB{0.23, 0.21, 0.20}
+	stoneA := tcblwRGB{0.17, 0.19, 0.22}
+	stoneB := tcblwRGB{0.11, 0.12, 0.14}
+	stoneAccent := tcblwRGB{0.23, 0.21, 0.20}
 	if hasTint {
 		stoneA = tcblwMixRGB(stoneA, tcblwScaleRGB(tintCol, 0.58), 0.72)
 		stoneB = tcblwMixRGB(stoneB, tcblwScaleRGB(tintCol, 0.36), 0.72)
@@ -488,7 +442,7 @@ func tcblwEvalRain(
 	speckle := tcblwPeriodicValue(u, v, speckleFreq, speckleFreq, seed^0xA101)
 	glint := tcblwSmoothstep(0.76, 0.96, speckle)
 	stoneCol = tcblwScaleRGB(stoneCol, 0.88+0.20*macroNoise+(detailNoise-0.5)*0.08)
-	stoneCol = tcblwMixRGB(stoneCol, TcblwRGB{0.42, 0.45, 0.49}, glint*0.24)
+	stoneCol = tcblwMixRGB(stoneCol, tcblwRGB{0.42, 0.45, 0.49}, glint*0.24)
 
 	// Edge chipping along stone shoulders controlled by wear.
 	nearEdge := 1.0 - tcblwSmoothstep(0.0, 0.11, st.edgeDist)
@@ -500,7 +454,7 @@ func tcblwEvalRain(
 	finalH := tcblwLerp(mortarBaseH, stoneCrownH, st.crown)
 
 	// Dark wet mortar grit with slight silt tint.
-	mortarCol := TcblwRGB{0.075, 0.078, 0.082}
+	mortarCol := tcblwRGB{0.075, 0.078, 0.082}
 	mortarCol = tcblwScaleRGB(mortarCol, 0.84+0.30*detailNoise)
 	// Contact darkening along the stone-mortar recess.
 	mortarCol = tcblwScaleRGB(mortarCol, 0.78+0.22*st.crown)
@@ -539,9 +493,9 @@ func tcblwEvalRain(
 func tcblwEvalPuddle(
 	u, v float64,
 	st tcblwStoneSample,
-	opts TcblwOptions,
+	opts tcblwOptions,
 	hasTint bool,
-	tintCol TcblwRGB,
+	tintCol tcblwRGB,
 	seed uint64,
 	courses int,
 	h1, h2, stoneOffset, stoneTilt, macroNoise, detailNoise, microNoise float64,
@@ -549,9 +503,9 @@ func tcblwEvalPuddle(
 	wear := opts.Wear
 
 	// Worn European granite sett palette: medium-dark weathered gray-taupe and cool blue-gray granite.
-	stoneA := TcblwRGB{0.34, 0.35, 0.37}
-	stoneB := TcblwRGB{0.23, 0.24, 0.27}
-	stoneAccent := TcblwRGB{0.39, 0.36, 0.32}
+	stoneA := tcblwRGB{0.34, 0.35, 0.37}
+	stoneB := tcblwRGB{0.23, 0.24, 0.27}
+	stoneAccent := tcblwRGB{0.39, 0.36, 0.32}
 	if hasTint {
 		stoneA = tcblwMixRGB(stoneA, tcblwScaleRGB(tintCol, 0.78), 0.72)
 		stoneB = tcblwMixRGB(stoneB, tcblwScaleRGB(tintCol, 0.52), 0.72)
@@ -587,7 +541,7 @@ func tcblwEvalPuddle(
 	wetRim := tcblwSmoothstep(0.09+0.04*wear, 0.0, math.Max(0, -depth)) * (1.0 - puddleMask)
 
 	// Mortar color and dry/damp stone roughness.
-	mortarCol := TcblwRGB{0.15, 0.15, 0.145}
+	mortarCol := tcblwRGB{0.15, 0.15, 0.145}
 	mortarCol = tcblwScaleRGB(mortarCol, 0.86+0.26*detailNoise)
 
 	dryStoneRough := tcblwClamp(0.42-0.10*wear+(detailNoise-0.5)*0.08+(h2-0.5)*0.06, 0.24, 0.58)
@@ -603,7 +557,7 @@ func tcblwEvalPuddle(
 	// Inside puddles: water absorbs light, darkens submerged stones, and tints slightly toward cool overcast sky-slate.
 	waterDepthNorm := tcblwClamp(depth/0.22, 0.0, 1.0)
 	submergedCol := tcblwScaleRGB(baseCol, 0.56-0.18*waterDepthNorm)
-	waterTint := TcblwRGB{0.08, 0.10, 0.13}
+	waterTint := tcblwRGB{0.08, 0.10, 0.13}
 	puddleCol := tcblwMixRGB(submergedCol, waterTint, 0.25+0.40*waterDepthNorm)
 
 	finalCol := tcblwMixRGB(baseCol, puddleCol, puddleMask)
@@ -636,9 +590,9 @@ func tcblwEvalPuddle(
 func tcblwEvalMossy(
 	u, v float64,
 	st tcblwStoneSample,
-	opts TcblwOptions,
+	opts tcblwOptions,
 	hasTint bool,
-	tintCol TcblwRGB,
+	tintCol tcblwRGB,
 	seed uint64,
 	courses int,
 	h1, h2, stoneOffset, stoneTilt, macroNoise, detailNoise, microNoise float64,
@@ -646,9 +600,9 @@ func tcblwEvalMossy(
 	wear := opts.Wear
 
 	// Dark wet medieval river stones: slate, mossy river basalt, and dark olive-gray granite.
-	stoneA := TcblwRGB{0.19, 0.20, 0.19}
-	stoneB := TcblwRGB{0.11, 0.12, 0.12}
-	stoneAccent := TcblwRGB{0.23, 0.21, 0.17}
+	stoneA := tcblwRGB{0.19, 0.20, 0.19}
+	stoneB := tcblwRGB{0.11, 0.12, 0.12}
+	stoneAccent := tcblwRGB{0.23, 0.21, 0.17}
 	if hasTint {
 		stoneA = tcblwMixRGB(stoneA, tcblwScaleRGB(tintCol, 0.62), 0.68)
 		stoneB = tcblwMixRGB(stoneB, tcblwScaleRGB(tintCol, 0.38), 0.68)
@@ -667,7 +621,7 @@ func tcblwEvalMossy(
 	finalH := tcblwLerp(mortarH, stoneH, st.crown)
 
 	// Wet silt & dark mud in mortar joints.
-	siltCol := TcblwRGB{0.10, 0.095, 0.075}
+	siltCol := tcblwRGB{0.10, 0.095, 0.075}
 	siltCol = tcblwScaleRGB(siltCol, 0.82+0.34*detailNoise)
 
 	// Wet silt runoff streaks flowing across stone edges and joints.
@@ -675,7 +629,7 @@ func tcblwEvalMossy(
 	streakY := tcblwMaxInt(2, courses/2)
 	runoffNoise := tcblwPeriodicFBM(u, v, streakX, streakY, 3, seed^0xC101)
 	runoffMask := tcblwSmoothstep(0.54-0.14*wear, 0.82, runoffNoise) * (0.35 + 0.65*(1.0-st.crown))
-	siltRunoffCol := TcblwRGB{0.11, 0.105, 0.08}
+	siltRunoffCol := tcblwRGB{0.11, 0.105, 0.08}
 
 	// Base wet river stone roughness (damp & slick) vs wet silt.
 	stoneRough := tcblwClamp(0.20+0.10*(1.0-st.crown)+(detailNoise-0.5)*0.06, 0.12, 0.38)
@@ -701,9 +655,9 @@ func tcblwEvalMossy(
 	mossMask := tcblwSmoothstep(mossThreshold, mossThreshold+0.20, mossSignal)
 
 	if mossMask > 0.001 {
-		deepMoss := TcblwRGB{0.08, 0.19, 0.06}
-		brightMoss := TcblwRGB{0.20, 0.34, 0.10}
-		oliveMoss := TcblwRGB{0.25, 0.31, 0.11}
+		deepMoss := tcblwRGB{0.08, 0.19, 0.06}
+		brightMoss := tcblwRGB{0.20, 0.34, 0.10}
+		oliveMoss := tcblwRGB{0.25, 0.31, 0.11}
 		mossCol := tcblwMixRGB(deepMoss, brightMoss, mossClump)
 		if macroNoise > 0.55 {
 			mossCol = tcblwMixRGB(mossCol, oliveMoss, ((macroNoise-0.55)/0.45)*0.45)
@@ -1116,27 +1070,27 @@ func tcblwSmoothstep(e0, e1, x float64) float64 {
 	return t * t * (3 - 2*t)
 }
 
-func tcblwMixRGB(a, b TcblwRGB, t float64) TcblwRGB {
-	return TcblwRGB{
+func tcblwMixRGB(a, b tcblwRGB, t float64) tcblwRGB {
+	return tcblwRGB{
 		R: tcblwLerp(a.R, b.R, t),
 		G: tcblwLerp(a.G, b.G, t),
 		B: tcblwLerp(a.B, b.B, t),
 	}
 }
 
-func tcblwScaleRGB(c TcblwRGB, s float64) TcblwRGB {
-	return TcblwRGB{R: c.R * s, G: c.G * s, B: c.B * s}
+func tcblwScaleRGB(c tcblwRGB, s float64) tcblwRGB {
+	return tcblwRGB{R: c.R * s, G: c.G * s, B: c.B * s}
 }
 
-func tcblwClampRGB(c TcblwRGB) TcblwRGB {
-	return TcblwRGB{
+func tcblwClampRGB(c tcblwRGB) tcblwRGB {
+	return tcblwRGB{
 		R: tcblwClamp(c.R, 0, 1),
 		G: tcblwClamp(c.G, 0, 1),
 		B: tcblwClamp(c.B, 0, 1),
 	}
 }
 
-func tcblwLuma(c TcblwRGB) float64 {
+func tcblwLuma(c tcblwRGB) float64 {
 	return 0.2126*c.R + 0.7152*c.G + 0.0722*c.B
 }
 
