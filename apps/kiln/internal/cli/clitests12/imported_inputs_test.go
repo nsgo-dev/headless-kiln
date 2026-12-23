@@ -319,3 +319,25 @@ func TestGLTFInputsUnchanged(t *testing.T) {
 		t.Errorf("rigcheck of knight.gltf differs from %s (%v):\n%s", golden, err, got)
 	}
 }
+
+// TestExportModelThroughImport follows the advice kiln export gives for a model file: kiln import writes a scene around it, and exporting that scene with -only and the model's file stem writes the model alone, without the ground import adds.
+func TestExportModelThroughImport(t *testing.T) {
+	dir := t.TempDir()
+	glb := filepath.Join(dir, "crate.glb")
+	kiln(t, "gen", "mesh", "crate", "-o", glb)
+	code, _, stderr := clitest1.RunCapture(t, "export", glb, "-o", filepath.Join(dir, "crate.fbx"))
+	if code != clicore.ExitUsage || !strings.Contains(stderr, "kiln import writes a scene around it") {
+		t.Fatalf("export of a model: exit %d, stderr %q", code, stderr)
+	}
+	scene := filepath.Join(dir, "crate.scene.yaml")
+	kiln(t, "import", glb, "-o", scene)
+	out := filepath.Join(dir, "only.glb")
+	kiln(t, "export", scene, "-only", "crate", "-o", out)
+	tris := func(model string) any {
+		asset, _ := jsonOf(t, kiln(t, "inspect", model, "-json"))["scene"].(map[string]any)["asset"].(map[string]any)
+		return asset["triangles"]
+	}
+	if only, src := tris(out), tris(glb); only != src {
+		t.Errorf("export -only crate: %v triangles, want the model's %v", only, src)
+	}
+}

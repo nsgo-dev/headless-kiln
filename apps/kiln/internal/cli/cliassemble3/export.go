@@ -153,7 +153,7 @@ func defineExport(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 			}
 		}
 		if clicore.IsMeshModel(args[0]) && !isABC {
-			return clicore.Usagef("export reads a model file only for an .abc or .geo.json output, got %q; kiln convert writes a model to other formats", args[0])
+			return clicore.Usagef("export reads a model file only for an .abc or .geo.json output, got %q; kiln import writes a scene around it to export, and -only with the model's object id, its file stem, leaves out the ground, lights and camera import adds", args[0])
 		}
 		if climesh.IsMap(out) {
 			onlyIDs, err := climesh.ParseListFlag("-only", onlyStr)
