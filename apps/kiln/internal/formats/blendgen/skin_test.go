@@ -20,7 +20,7 @@ type skinGolden struct {
 	Polygons               [][]int32
 }
 
-// TestSkinMatchesBlender holds the Skin modifier to the meshes Blender evaluates: for chains, loops, roots and loose vertices the counts exactly, each of Blender's vertices within 1e-4 of one of kiln's, each of its faces one of kiln's, wound the same way from the same corner, the enclosed volume within 1e-5 relative of Blender's faces measured the same way and the shading; for branches, which kiln joins its own way, a closed mesh enclosing a volume within 30% of Blender's; and a part without a root an error.
+// TestSkinMatchesBlender holds the Skin modifier to the meshes Blender evaluates: for chains, loops, roots and loose vertices the counts exactly, each of Blender's vertices within 1e-4 of one of kiln's, each of its faces one of kiln's, wound the same way from the same corner, the enclosed volume within 1e-5 relative of Blender's faces measured the same way and the shading; for branches, whose hulls kiln may cut along other diagonals, the counts, each of Blender's vertices, a closed mesh and the volume within 1%, or where branch smoothing or merged corners move them, a closed mesh enclosing a volume within 30% of Blender's; and a part without a root an error.
 func TestSkinMatchesBlender(t *testing.T) {
 	f, err := os.Open("testdata/skin_b52.json.gz")
 	if err != nil {
@@ -35,7 +35,10 @@ func TestSkinMatchesBlender(t *testing.T) {
 	if err := json.NewDecoder(zr).Decode(&raw); err != nil {
 		t.Fatal(err)
 	}
-	var approx, unsupported []string
+	var near, approx, unsupported []string
+	if err := json.Unmarshal(raw["near"], &near); err != nil {
+		t.Fatal(err)
+	}
 	if err := json.Unmarshal(raw["approx"], &approx); err != nil {
 		t.Fatal(err)
 	}
@@ -97,6 +100,20 @@ func TestSkinMatchesBlender(t *testing.T) {
 			if len(m.Positions) != w.Vertices || len(m.Edges) != w.Edges || m.Faces() != w.Faces {
 				t.Errorf("got %d vertices, %d edges and %d faces, want %d, %d and %d", len(m.Positions), len(m.Edges), m.Faces(), w.Vertices, w.Edges, w.Faces)
 			}
+			if slices.Contains(near, o.Name) {
+				if !closedMesh(m) {
+					t.Error("the mesh is not closed")
+				}
+				if math.Abs(vol-w.Volume) > 0.01*math.Abs(w.Volume) {
+					t.Errorf("volume %v, want within 1%% of %v", vol, w.Volume)
+				}
+				for _, p := range w.Positions {
+					if !slices.ContainsFunc(m.Positions, func(q [3]float32) bool { return dist3(f64(q), p) <= 1e-4 }) {
+						t.Fatalf("no vertex at %v", p)
+					}
+				}
+				return
+			}
 			if math.Abs(vol-wantVol) > 1e-5*math.Abs(wantVol) || math.Abs(wantVol-w.Volume) > 1e-2*math.Abs(w.Volume) {
 				t.Errorf("volume %v, want %v (Blender's %v)", vol, wantVol, w.Volume)
 			}
@@ -154,8 +171,8 @@ func TestSkinMatchesBlender(t *testing.T) {
 			}
 		})
 	}
-	if seen != len(raw)-2+len(unsupported) {
-		t.Errorf("found %d of the %d objects", seen, len(raw)-2+len(unsupported))
+	if seen != len(raw)-3+len(unsupported) {
+		t.Errorf("found %d of the %d objects", seen, len(raw)-3+len(unsupported))
 	}
 }
 
