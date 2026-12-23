@@ -12,6 +12,9 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
+// mcrnbTestStyles are the command and style that build each crane boom style.
+var mcrnbTestStyles = map[string][2]string{"tower": {"cranetower", "skyscraper"}, "mobile": {"cranetruck", "all-terrain"}, "gantry": {"cranetower", "rail-gantry"}}
+
 func TestMeshCraneBoomStylesAndValidity(t *testing.T) {
 	styles := []struct {
 		name         string
@@ -29,14 +32,14 @@ func TestMeshCraneBoomStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "mesh", "craneboom",
-				"-style", tc.name,
+				"gen", "mesh", mcrnbTestStyles[tc.name][0],
+				"-style", mcrnbTestStyles[tc.name][1],
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("gen mesh craneboom %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh %s %s exit %d, stderr=%s stdout=%s", mcrnbTestStyles[tc.name][0], mcrnbTestStyles[tc.name][1], code, stderr.String(), stdout.String())
 			}
 
 			var doc mcrnbResult
@@ -44,7 +47,7 @@ func TestMeshCraneBoomStylesAndValidity(t *testing.T) {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
 			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
-				doc.Style != tc.name || !doc.Lit || !doc.HasEmissive || doc.Yaw != mcrnbDefaultYaw || doc.Seed != 42 {
+				doc.Style != mcrnbTestStyles[tc.name][1] || !doc.Lit || !doc.HasEmissive || doc.Yaw != mcrnbDefaultYaw || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
 			if doc.Vertices == 0 || doc.Triangles == 0 || doc.Submeshes < tc.minSubmeshes || len(doc.Materials) != doc.Submeshes {
@@ -190,24 +193,27 @@ func TestMeshCraneBoomFlagsDeterminismAndValidation(t *testing.T) {
 	// Non-JSON text output works.
 	outTxt := filepath.Join(dir, "text.glb")
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "mesh", "craneboom", "-style", "gantry", "-yaw", "-30", "-lit=false", "-o", outTxt}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "cranetower", "-style", "rail-gantry", "-yaw", "-30", "-lit=false", "-o", outTxt}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("text output exit %d, stderr=%s", code, stderr.String())
 	}
-	if !strings.Contains(stdout.String(), "style=gantry") || !strings.Contains(stdout.String(), "yaw=-30.0deg") ||
+	if !strings.Contains(stdout.String(), "style=rail-gantry") || !strings.Contains(stdout.String(), "yaw=-30.0deg") ||
 		!strings.Contains(stdout.String(), "lit=false") || !strings.Contains(stdout.String(), outTxt) {
 		t.Fatalf("unexpected text stdout: %q", stdout.String())
 	}
 
 	// Validation error cases.
 	badCases := [][]string{
-		{"gen", "mesh", "craneboom"},
-		{"gen", "mesh", "craneboom", "-o", filepath.Join(dir, "x.glb"), "extra"},
-		{"gen", "mesh", "craneboom", "-o", filepath.Join(dir, "x.glb"), "-style", "unknown"},
-		{"gen", "mesh", "craneboom", "-o", filepath.Join(dir, "x.glb"), "-width", "-1"},
-		{"gen", "mesh", "craneboom", "-o", filepath.Join(dir, "x.glb"), "-depth", "250"},
-		{"gen", "mesh", "craneboom", "-o", filepath.Join(dir, "x.glb"), "-height", "0.2"},
-		{"gen", "mesh", "craneboom", "-o", filepath.Join(dir, "x.glb"), "-yaw", "181"},
-		{"gen", "mesh", "craneboom", "-o", filepath.Join(dir, "x.glb"), "-yaw", "-181"},
+		{"gen", "mesh", "cranetower", "-style", "skyscraper"},
+		{"gen", "mesh", "cranetower", "-style", "skyscraper", "-o", filepath.Join(dir, "x.glb"), "extra"},
+		{"gen", "mesh", "cranetower", "-o", filepath.Join(dir, "x.glb"), "-style", "unknown"},
+		{"gen", "mesh", "cranetower", "-style", "skyscraper", "-o", filepath.Join(dir, "x.glb"), "-width", "-1"},
+		{"gen", "mesh", "cranetower", "-style", "rail-gantry", "-o", filepath.Join(dir, "x.glb"), "-depth", "250"},
+		{"gen", "mesh", "cranetruck", "-style", "all-terrain", "-o", filepath.Join(dir, "x.glb"), "-height", "0.2"},
+		{"gen", "mesh", "cranetower", "-style", "skyscraper", "-o", filepath.Join(dir, "x.glb"), "-yaw", "181"},
+		{"gen", "mesh", "cranetruck", "-style", "all-terrain", "-o", filepath.Join(dir, "x.glb"), "-slew", "-181"},
+		{"gen", "mesh", "cranetower", "-style", "skyscraper", "-o", filepath.Join(dir, "x.glb"), "-jib", "20"},
+		{"gen", "mesh", "cranetower", "-style", "hammerhead", "-o", filepath.Join(dir, "x.glb"), "-depth", "20"},
+		{"gen", "mesh", "cranetruck", "-style", "all-terrain", "-o", filepath.Join(dir, "x.glb"), "-outriggers=false"},
 	}
 	for _, args := range badCases {
 		var outBuf, errBuf bytes.Buffer

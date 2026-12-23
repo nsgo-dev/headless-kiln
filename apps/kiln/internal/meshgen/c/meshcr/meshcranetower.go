@@ -48,7 +48,7 @@ const (
 
 var MeshcranetowerCommand = &clikit.Command{
 	Name:    "meshcranetower",
-	Summary: "Generate procedural construction and shipyard tower crane GLBs (hammerhead, luffing, gantry)",
+	Summary: "Generate procedural construction and shipyard tower crane GLBs (hammerhead, luffing, gantry, skyscraper, rail-gantry)",
 	Define:  mcrntwDefine,
 }
 
@@ -102,10 +102,11 @@ func mcrntwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		lit      bool
 		seed     int64
 		asJSON   bool
+		depth    float64
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mcrntwDefaultStyle, "tower crane `style`: hammerhead, luffing, or gantry")
+	fs.StringVar(&style, "style", mcrntwDefaultStyle, "tower crane `style`: hammerhead, luffing, or gantry, or skyscraper or rail-gantry for the skyscraper lattice tower crane and shipyard rail gantry crane, which take -depth, take -width, -depth and -height in 1..200, default to a 20 degree -yaw and reject -jib, -trolley and -material")
 	fs.Float64Var(&height, "height", 0, "mast or portal `height` in meters (0 uses style default; 12..120)")
 	fs.Float64Var(&jib, "jib", 0, "main jib or boom `length` in meters (0 uses style default; 12..100)")
 	fs.Float64Var(&width, "width", 0, "mast section or gantry rail span `width` in meters (0 uses style default; 1.2..48)")
@@ -115,6 +116,7 @@ func mcrntwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&lit, "lit", mcrntwDefaultLit, "enable glowing red aviation obstruction lights and cab floodlights")
 	fs.Int64Var(&seed, "seed", mcrntwDefaultSeed, "deterministic PRNG `seed` for structural micro-detail")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	fs.Float64Var(&depth, "depth", 0, "with -style skyscraper or rail-gantry, overall `depth` in metres along Z (0 uses the style default; 1..200)")
 
 	return func(args []string) error {
 		if len(args) != 0 {
@@ -126,8 +128,19 @@ func mcrntwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if styleNorm == "skyscraper" || styleNorm == "rail-gantry" {
+			return mcrnbRun(a, set, []string{"jib", "trolley", "material"}, mcrnbArgs{
+				command: "meshcranetower", style: styleNorm, width: width, depth: depth, height: height,
+				yaw: yaw, yawFlag: "yaw", lit: lit, seed: seed, out: outPath, asJSON: asJSON,
+			})
+		}
 		if !mcrntwValidStyle(styleNorm) {
-			return clikit.Usagef("-style must be hammerhead, luffing, or gantry, got %q", style)
+			return clikit.Usagef("-style must be hammerhead, luffing, gantry, skyscraper, or rail-gantry, got %q", style)
+		}
+		if set["depth"] {
+			return clikit.Usagef("-depth applies to -style skyscraper or rail-gantry only")
 		}
 		matNorm := strings.ToLower(strings.TrimSpace(material))
 		if !mcrntwValidMaterial(matNorm) {
