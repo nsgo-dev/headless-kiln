@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshfiretruck"
@@ -17,7 +18,7 @@ import (
 // (quadcopter, hover orb, cargo hexacopter, combat gun-drone, stealth wing) as GLB assets.
 var MeshdroneCommand = &clikit.Command{
 	Name:    "meshdrone",
-	Summary: "Generate procedural quadcopter, hover orb, cargo hexacopter, combat gun-drone and stealth wing UAVs as GLB",
+	Summary: "Generate procedural quadcopter, hover orb, cargo hexacopter, combat gun-drone, stealth wing, cinema quadcopter, recon quadcopter and parcel hexacopter UAVs as GLB",
 	Define:  mdrnDefine,
 }
 
@@ -52,11 +53,12 @@ func mdrnDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		glowColor  string
 		seed       int64
 		asJSON     bool
+		quad       mdrnqFlags
 	)
 
 	fs.StringVar(&out, "o", "", "output `.glb` file (required)")
 	fs.StringVar(&style, "style", string(authormeshfiretruck.DefaultDroneStyle),
-		fmt.Sprintf("drone `style`: %s", strings.Join(authormeshfiretruck.DroneStyleNames(), ", ")))
+		fmt.Sprintf("drone `style`: %s, or cinema, recon, or cargo for the cinema heavy-lift quadcopter, tactical recon quadcopter and parcel delivery hexacopter, which take -width, -depth and -height instead of -span", strings.Join(authormeshfiretruck.DroneStyleNames(), ", ")))
 	fs.Float64Var(&span, "span", authormeshfiretruck.DefaultDroneSpan,
 		fmt.Sprintf("overall wing or rotor-tip span in `metres` (%v..%v)", authormeshfiretruck.MinDroneSpan, authormeshfiretruck.MaxDroneSpan))
 	fs.Float64Var(&rotorAngle, "rotor-angle", 0,
@@ -73,6 +75,7 @@ func mdrnDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		"deterministic RNG `seed` for subtle mechanical variation")
 	fs.BoolVar(&asJSON, "json", false,
 		"write one JSON document to stdout, also on failure")
+	quad.define(fs)
 
 	return func(args []string) error {
 		if len(args) > 0 {
@@ -80,6 +83,18 @@ func mdrnDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		}
 		if out == "" {
 			return clikit.Usagef("gen mesh drone needs -o <out.glb>")
+		}
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if s := strings.ToLower(strings.TrimSpace(style)); slices.Contains(mdrnqStyles, s) {
+			return mdrnqRun(a, set, mdrnqArgs{
+				style: s, spin: rotorAngle, lit: glow, seed: seed, out: strings.TrimSpace(out), asJSON: asJSON, flags: quad,
+			})
+		}
+		for _, name := range mdrnqOnly {
+			if set[name] {
+				return clikit.Usagef("-%s applies to -style cinema, recon, or cargo only", name)
+			}
 		}
 		if !strings.EqualFold(filepath.Ext(out), ".glb") {
 			return clikit.Usagef("-o must end in .glb, got %q", out)

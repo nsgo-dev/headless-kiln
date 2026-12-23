@@ -20,12 +20,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 )
 
-var MeshdronequadCommand = &clikit.Command{
-	Name:    "meshdronequad",
-	Summary: "Generate a procedural multirotor drone GLB (cinema quadcopter, tactical recon UAV, or cargo delivery hexacopter)",
-	Define:  mdrnqDefine,
-}
-
 const (
 	mdrnqStyleCinema = "cinema"
 	mdrnqStyleRecon  = "recon"
@@ -77,68 +71,70 @@ type mdrnqResult struct {
 	mdrnqReport
 }
 
-func mdrnqDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath string
-		style   string
-		width   float64
-		depth   float64
-		height  float64
-		spin    float64
-		lit     bool
-		seed    int64
-		asJSON  bool
-	)
+// mdrnqStyles are the -style values of gen mesh drone that build the cinema heavy-lift quadcopter, tactical recon quadcopter and parcel delivery hexacopter kiln gen mesh dronequad made before it was merged into drone.
+var mdrnqStyles = []string{mdrnqStyleCinema, mdrnqStyleRecon, mdrnqStyleCargo}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mdrnqDefaultStyle, "drone `style`: cinema (4-arm heavy-lift gimbal quadcopter), recon (shrouded tactical scouting UAV), or cargo (6-arm parcel delivery hexacopter)")
-	fs.Float64Var(&width, "width", 0, "target width in `meters` (0 uses style default; range [0.15, 5.0])")
-	fs.Float64Var(&depth, "depth", 0, "target depth in `meters` (0 uses style default; range [0.15, 5.0])")
-	fs.Float64Var(&height, "height", 0, "target height in `meters` (0 uses style default; range [0.10, 3.0])")
-	fs.Float64Var(&spin, "spin", 0, "propeller blade rotation phase `degrees`")
-	fs.BoolVar(&lit, "lit", true, "illuminate arm-tip red/green navigation LEDs and status beacon")
-	fs.Int64Var(&seed, "seed", mdrnqDefaultSeed, "deterministic PRNG `seed` for rotor phase offsets and detail variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// mdrnqOnly are the flags that only those styles read.
+var mdrnqOnly = []string{"width", "depth", "height"}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh dronequad takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh dronequad needs -o <output.glb>")
-		}
+// mdrnqFlags are those styles' own flags.
+type mdrnqFlags struct {
+	width, depth, height float64
+}
 
-		opts := mdrnqOptions{
-			Style:  style,
-			Width:  width,
-			Depth:  depth,
-			Height: height,
-			Spin:   spin,
-			Lit:    lit,
-			Seed:   seed,
-		}
-		norm, err := mdrnqNormalizeOptions(opts)
-		if err != nil {
-			return clikit.Usagef("%v", err)
-		}
+func (f *mdrnqFlags) define(fs *flag.FlagSet) {
+	fs.Float64Var(&f.width, "width", 0, "with -style cinema, recon or cargo, target width in `meters` (0 uses the style's own; range [0.15, 5.0])")
+	fs.Float64Var(&f.depth, "depth", 0, "with -style cinema, recon or cargo, target depth in `meters` (0 uses the style's own; range [0.15, 5.0])")
+	fs.Float64Var(&f.height, "height", 0, "with -style cinema, recon or cargo, target height in `meters` (0 uses the style's own; range [0.10, 3.0])")
+}
 
-		rep, err := mdrnqWriteGLB(outPath, norm)
-		if err != nil {
-			return err
-		}
+// mdrnqArgs are the drone flags those styles read besides their own.
+type mdrnqArgs struct {
+	style  string
+	spin   float64
+	lit    bool
+	seed   int64
+	out    string
+	asJSON bool
+	flags  mdrnqFlags
+}
 
-		doc := mdrnqResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshdronequad"},
-			mdrnqReport: rep,
+// mdrnqRun builds -style cinema, recon or cargo, whose defaults for the flags it shares with drone (no rotor turn, -glow and seed 1) are drone's own.
+func mdrnqRun(a *clikit.IO, set map[string]bool, v mdrnqArgs) error {
+	for _, name := range []string{"span", "hull-color", "trim-color", "glow-color"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.style)
 		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, rotors=%d, %.2fx%.2fx%.2fm, spin=%.1fdeg, lit=%t, seed=%d, %d verts, %d tris, mats=%d)\n",
-				rep.Output, rep.Style, rep.Rotors, rep.Width, rep.Depth, rep.Height, rep.Spin, rep.Lit, rep.Seed,
-				rep.Vertices, rep.Triangles, len(rep.Materials))
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+	opts := mdrnqOptions{
+		Style:  v.style,
+		Width:  v.flags.width,
+		Depth:  v.flags.depth,
+		Height: v.flags.height,
+		Spin:   v.spin,
+		Lit:    v.lit,
+		Seed:   v.seed,
+	}
+	norm, err := mdrnqNormalizeOptions(opts)
+	if err != nil {
+		return clikit.Usagef("%v", err)
+	}
+
+	rep, err := mdrnqWriteGLB(v.out, norm)
+	if err != nil {
+		return err
+	}
+
+	doc := mdrnqResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshdrone"},
+		mdrnqReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (style=%s, rotors=%d, %.2fx%.2fx%.2fm, rotor-angle=%.1fdeg, glow=%t, seed=%d, %d verts, %d tris, mats=%d)\n",
+			rep.Output, rep.Style, rep.Rotors, rep.Width, rep.Depth, rep.Height, rep.Spin, rep.Lit, rep.Seed,
+			rep.Vertices, rep.Triangles, len(rep.Materials))
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 func mdrnqNormalizeOptions(opts mdrnqOptions) (mdrnqOptions, error) {
@@ -162,7 +158,7 @@ func mdrnqNormalizeOptions(opts mdrnqOptions) (mdrnqOptions, error) {
 		return mdrnqOptions{}, err
 	}
 	if math.IsNaN(opts.Spin) || math.IsInf(opts.Spin, 0) {
-		return mdrnqOptions{}, fmt.Errorf("-spin must be finite, got %v", opts.Spin)
+		return mdrnqOptions{}, fmt.Errorf("-rotor-angle must be finite, got %v", opts.Spin)
 	}
 
 	return mdrnqOptions{
@@ -1358,7 +1354,7 @@ func mdrnqBuildScene(opts mdrnqOptions) (*scenemodel.Built, mdrnqReport, error) 
 func mdrnqWriteGLB(outPath string, opts mdrnqOptions) (mdrnqReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return mdrnqReport{}, fmt.Errorf("gen mesh dronequad: output path is empty")
+		return mdrnqReport{}, fmt.Errorf("gen mesh drone: output path is empty")
 	}
 	built, rep, err := mdrnqBuildScene(opts)
 	if err != nil {
@@ -1366,7 +1362,7 @@ func mdrnqWriteGLB(outPath string, opts mdrnqOptions) (mdrnqReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mdrnqReport{}, fmt.Errorf("gen mesh dronequad: export GLB: %w", err)
+		return mdrnqReport{}, fmt.Errorf("gen mesh drone: export GLB: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return mdrnqReport{}, err

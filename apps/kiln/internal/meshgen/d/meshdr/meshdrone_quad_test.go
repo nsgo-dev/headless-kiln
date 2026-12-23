@@ -76,14 +76,14 @@ func TestMeshDroneQuadAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "mesh", "dronequad",
+				"gen", "mesh", "drone",
 				"-style", tc.name,
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("gen mesh dronequad %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh drone %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mdrnqResult
@@ -189,9 +189,9 @@ func TestMeshDroneQuadSpinAndLitVariations(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "dronequad",
+			"gen", "mesh", "drone",
 			"-style", "cinema",
-			"-spin", tc.spin,
+			"-rotor-angle", tc.spin,
 			"-seed", "7",
 			"-o", tc.out,
 		}, nil, &stdout, &stderr); code != ExitOK {
@@ -248,13 +248,13 @@ func TestMeshDroneQuadDimensionsAndPlainOutput(t *testing.T) {
 	outPath := filepath.Join(dir, "custom_cargo.glb")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"gen", "mesh", "dronequad",
+		"gen", "mesh", "drone",
 		"-style", "cargo",
 		"-width", "1.6",
 		"-depth", "1.5",
 		"-height", "0.7",
-		"-spin", "22.5",
-		"-lit=false",
+		"-rotor-angle", "22.5",
+		"-glow=false",
 		"-o", outPath,
 	}, nil, &stdout, &stderr)
 	if code != ExitOK {
@@ -262,7 +262,7 @@ func TestMeshDroneQuadDimensionsAndPlainOutput(t *testing.T) {
 	}
 	outText := stdout.String()
 	if !strings.Contains(outText, outPath) || !strings.Contains(outText, "style=cargo") ||
-		!strings.Contains(outText, "rotors=6") || !strings.Contains(outText, "lit=false") {
+		!strings.Contains(outText, "rotors=6") || !strings.Contains(outText, "glow=false") {
 		t.Fatalf("unexpected plain stdout: %q", outText)
 	}
 
@@ -303,9 +303,9 @@ func TestMeshDroneQuadDeterminism(t *testing.T) {
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "dronequad",
+			"gen", "mesh", "drone",
 			"-style", "cinema",
-			"-spin", "15",
+			"-rotor-angle", "15",
 			"-seed", tc.seed,
 			"-o", tc.out,
 		}, nil, &stdout, &stderr); code != ExitOK {
@@ -338,16 +338,18 @@ func TestMeshDroneQuadCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "dronequad"},
-		{"gen", "mesh", "dronequad", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "dronequad", "-style", "octocopter", "-o", outPath},
-		{"gen", "mesh", "dronequad", "-width", "0.05", "-o", outPath},
-		{"gen", "mesh", "dronequad", "-width", "10", "-o", outPath},
-		{"gen", "mesh", "dronequad", "-depth", "-1", "-o", outPath},
-		{"gen", "mesh", "dronequad", "-height", "0.02", "-o", outPath},
-		{"gen", "mesh", "dronequad", "-height", "4.0", "-o", outPath},
-		{"gen", "mesh", "dronequad", "-spin", "NaN", "-o", outPath},
-		{"gen", "mesh", "dronequad", "-spin", "Inf", "-o", outPath},
+		{"gen", "mesh", "drone", "-style", "cinema"},
+		{"gen", "mesh", "drone", "-style", "cinema", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "drone", "-style", "octocopter", "-o", outPath},
+		{"gen", "mesh", "drone", "-style", "cinema", "-width", "0.05", "-o", outPath},
+		{"gen", "mesh", "drone", "-style", "cinema", "-width", "10", "-o", outPath},
+		{"gen", "mesh", "drone", "-style", "cinema", "-depth", "-1", "-o", outPath},
+		{"gen", "mesh", "drone", "-style", "cinema", "-height", "0.02", "-o", outPath},
+		{"gen", "mesh", "drone", "-style", "cinema", "-height", "4.0", "-o", outPath},
+		{"gen", "mesh", "drone", "-style", "cinema", "-rotor-angle", "NaN", "-o", outPath},
+		{"gen", "mesh", "drone", "-style", "cinema", "-rotor-angle", "Inf", "-o", outPath},
+		{"gen", "mesh", "drone", "-style", "recon", "-span", "1", "-o", outPath},
+		{"gen", "mesh", "drone", "-style", "quad", "-width", "1", "-o", outPath},
 	}
 
 	for _, args := range cases {
