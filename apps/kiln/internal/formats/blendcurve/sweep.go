@@ -31,6 +31,8 @@ type Curve struct {
 	Front, Back bool
 	// FillCaps closes the ends of an open curve swept with a closed profile.
 	FillCaps bool
+	// CDT fills a 2D curve with Blender's CDT fill solver, by FillLoops, outlines that cross split where they do, by the Non-Zero fill rule with NonZero and else Even-Odd; without it the fill is the Sweep Line solver's, each outline at an even depth of nesting less those directly inside it.
+	CDT, NonZero bool
 	// Extrude and Depth are the round bevel's extrusion and depth, BevelResolution the points per quarter circle less two, Offset moves the profile sideways.
 	Extrude, Depth  float64
 	BevelResolution int
@@ -56,6 +58,8 @@ type Path struct {
 	Points []PathPoint
 	// start and end are the spline's tangents at its ends, which an open path's end points take as their directions.
 	start, end Vec3
+	// reversed says orient2D turned the points round, so the Non-Zero fill rule winds them back the spline's way.
+	reversed bool
 }
 
 // PathPoint is one point of a Path. Side is the profile's X direction: in 3D, Normal × Dir; in 2D, the offset direction in the XY plane, lengthened to keep the width at a corner.
@@ -139,6 +143,7 @@ func orient2D(paths []Path) {
 			for a, b := 0, len(p.Points)-1; a < b; a, b = a+1, b-1 {
 				p.Points[a], p.Points[b] = p.Points[b], p.Points[a]
 			}
+			p.reversed = true
 		}
 	}
 }

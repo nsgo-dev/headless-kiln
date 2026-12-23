@@ -7,7 +7,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 )
 
-// FromBlendCurves returns the curves component of .blend curves c: their offsets, positions and other attributes, and of the built-in ones Curves holds in its own fields (radius, curve type, resolution and cyclic) those that differ from the value Blender gives curves that lack them, as a Curves object's curves enter its modifiers.
+// FromBlendCurves returns the curves component of .blend curves c: their offsets, positions and other attributes, and of the built-in ones Curves holds in its own fields (radius, curve type, resolution, cyclic, Bézier handles and NURBS settings) those that differ from the value Blender gives curves that lack them, as a Curves object's curves enter its modifiers.
 func FromBlendCurves(c *blend.Curves) *Curves {
 	out := &Curves{CurveOffsets: slices.Clone(c.Offsets), Materials: c.Materials}
 	if len(out.CurveOffsets) == 0 {
@@ -41,6 +41,39 @@ func FromBlendCurves(c *blend.Curves) *Curves {
 		copy(a.B, c.Cyclic)
 		out.Set(&Attribute{Name: "cyclic", Domain: Curve, DataType: DBool, Data: a})
 	}
+	for _, hs := range []struct {
+		name string
+		h    [][3]float32
+	}{{"handle_left", c.HandleLeft}, {"handle_right", c.HandleRight}} {
+		name, h := hs.name, hs.h
+		if len(h) != np {
+			continue
+		}
+		a := NewArray(TVector, np)
+		for i, p := range h {
+			a.SetVec(i, Vec3{X: p[0], Y: p[1], Z: p[2]})
+		}
+		out.Set(&Attribute{Name: name, Domain: Point, DataType: DFloat3, Data: a})
+	}
+	setInt8s := func(name string, d Domain, vs []int8, n int, def int8) {
+		if len(vs) != n || !slices.ContainsFunc(vs, func(v int8) bool { return v != def }) {
+			return
+		}
+		a := NewArray(TInt, n)
+		for i, v := range vs {
+			a.I[i] = int32(v)
+		}
+		out.Set(&Attribute{Name: name, Domain: d, DataType: DInt8, Data: a})
+	}
+	setInt8s("handle_type_left", Point, c.HandleTypeLeft, np, 0)
+	setInt8s("handle_type_right", Point, c.HandleTypeRight, np, 0)
+	setInt8s("nurbs_order", Curve, c.NURBSOrder, nc, int8(curveDefaults["nurbs_order"]))
+	setInt8s("knots_mode", Curve, c.KnotsMode, nc, 0)
+	if len(c.NURBSWeight) == np && slices.ContainsFunc(c.NURBSWeight, func(w float32) bool { return w != float32(curveDefaults["nurbs_weight"]) }) {
+		a := NewArray(TFloat, np)
+		copy(a.F, c.NURBSWeight)
+		out.Set(&Attribute{Name: "nurbs_weight", Domain: Point, DataType: DFloat, Data: a})
+	}
 	for _, a := range c.Attributes {
 		d, ok1 := DomainByName(a.Domain)
 		dt, ok2 := DataTypeByName(a.Type)
@@ -52,7 +85,7 @@ func FromBlendCurves(c *blend.Curves) *Curves {
 	return out
 }
 
-// ToBlend returns curves c as .blend curves named name with material slots mats: their offsets, positions, radius, curve types, resolution and cyclic flags, the built-in ones c lacks at Blender's defaults, and every other attribute but strings and those Curves leaves out (Bézier handles and NURBS settings).
+// ToBlend returns curves c as .blend curves named name with material slots mats: their offsets, positions, radius, curve types, resolution, cyclic flags, Bézier handles and NURBS settings, the built-in ones c lacks at Blender's defaults, handles nil, and every other attribute but strings and Blender's own.
 func (c *Curves) ToBlend(name string, mats []*blend.Material) *blend.Curves {
 	np, nc := c.Size(Point), c.Size(Curve)
 	out := &blend.Curves{Name: name, Offsets: slices.Clone(c.CurveOffsets), Materials: mats, Positions: make([][3]float32, np), Radius: make([]float32, np), Types: make([]int8, nc), Resolution: make([]int32, nc), Cyclic: make([]bool, nc)}
@@ -78,6 +111,43 @@ func (c *Curves) ToBlend(name string, mats []*blend.Material) *blend.Curves {
 	}
 	if cy, ok, _ := Read(c, "cyclic", Curve); ok {
 		copy(out.Cyclic, ConvertArray(cy, TBool).B)
+	}
+	handles := func(name string) [][3]float32 {
+		h, ok, _ := Read(c, name, Point)
+		if !ok {
+			return nil
+		}
+		h = ConvertArray(h, TVector)
+		out := make([][3]float32, np)
+		for i := range out {
+			v := h.Vec(i)
+			out[i] = [3]float32{v.X, v.Y, v.Z}
+		}
+		return out
+	}
+	out.HandleLeft, out.HandleRight = handles("handle_left"), handles("handle_right")
+	int8s := func(name string, d Domain, n int, def int8) []int8 {
+		vs := make([]int8, n)
+		a, ok, _ := Read(c, name, d)
+		if !ok {
+			for i := range vs {
+				vs[i] = def
+			}
+			return vs
+		}
+		for i, v := range ConvertArray(a, TInt).I[:n] {
+			vs[i] = int8(v)
+		}
+		return vs
+	}
+	out.HandleTypeLeft, out.HandleTypeRight = int8s("handle_type_left", Point, np, 0), int8s("handle_type_right", Point, np, 0)
+	out.NURBSOrder, out.KnotsMode = int8s("nurbs_order", Curve, nc, int8(curveDefaults["nurbs_order"])), int8s("knots_mode", Curve, nc, 0)
+	out.NURBSWeight = make([]float32, np)
+	for i := range out.NURBSWeight {
+		out.NURBSWeight[i] = float32(curveDefaults["nurbs_weight"])
+	}
+	if w, ok, _ := Read(c, "nurbs_weight", Point); ok {
+		copy(out.NURBSWeight, ConvertArray(w, TFloat).F)
 	}
 	for _, a := range c.List {
 		if blend.IsCurvesBuiltin(a.Name) || strings.HasPrefix(a.Name, ".") || a.DataType == DString {

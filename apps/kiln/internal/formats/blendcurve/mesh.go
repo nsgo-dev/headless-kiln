@@ -2,6 +2,7 @@ package blendcurve
 
 import (
 	"errors"
+	"slices"
 
 	"github.com/nsgo-dev/nsgo-game/pkg/math2d"
 )
@@ -65,11 +66,12 @@ func (c *Curve) Mesh() (*Mesh, error) {
 	if fill {
 		var polys [][]Vec3
 		var keys []fillKey
+		var reversed []bool
 		for _, side := range []bool{true, false} {
 			if (side && !c.Front) || (!side && !c.Back) {
 				continue
 			}
-			polys, keys = polys[:0], keys[:0]
+			polys, keys, reversed = polys[:0], keys[:0], reversed[:0]
 			for pi := range paths {
 				p := &paths[pi]
 				if !p.Cyclic || len(p.Points) < 3 {
@@ -86,14 +88,17 @@ func (c *Curve) Mesh() (*Mesh, error) {
 				}
 				polys = append(polys, poly)
 				keys = append(keys, fillKey{c.Splines[p.Spline].Material, c.Splines[p.Spline].FillGroup})
+				reversed = append(reversed, p.reversed)
 			}
 			// Each material's and fill group's outlines are filled on their own, a hole cut only from an outline of the same.
 			for _, g := range fillGroups(keys) {
 				var group [][]Vec3
+				var back []bool
 				for _, i := range g.of {
 					group = append(group, polys[i])
+					back = append(back, reversed[i])
 				}
-				verts, tris, err := fillPolygons(group, side)
+				verts, tris, err := c.fillPolygons(group, back, side)
 				if err != nil {
 					ferr = err
 					continue
@@ -208,7 +213,7 @@ func (c *Curve) flatFill() (*Mesh, error) {
 		for _, i := range g.of {
 			group = append(group, polys[i])
 		}
-		verts, tris, err := fillPolygons(group, true)
+		verts, tris, err := c.fillPolygons(group, nil, true)
 		if err != nil {
 			ferr = err
 			continue
@@ -291,8 +296,8 @@ func triangulateOutline(pts [][2]float64) [][3]int {
 	return tris
 }
 
-// fillPolygons triangulates the closed 2D outlines of a fill, holes cut where an outline lies inside another, its faces facing up for the front and down for the back. It returns the outlines' points one after another and the triangles over them.
-func fillPolygons(polys [][]Vec3, up bool) ([]Vec3, [][3]int, error) {
+// fillPolygons triangulates the closed 2D outlines of a fill by the curve's fill solver and rule, its faces facing up for the front and down for the back: with the Sweep Line solver, holes cut where an outline lies inside another; with CDT, by FillLoops. reversed marks the outlines turned round from their splines' way, which CDT's Non-Zero rule winds back. It returns the outlines' points one after another, then the points where they cross, and the triangles over them.
+func (c *Curve) fillPolygons(polys [][]Vec3, reversed []bool, up bool) ([]Vec3, [][3]int, error) {
 	var verts []Vec3
 	var flat [][][2]float64
 	for _, p := range polys {
@@ -303,7 +308,13 @@ func fillPolygons(polys [][]Vec3, up bool) ([]Vec3, [][3]int, error) {
 		}
 		flat = append(flat, q)
 	}
-	tris, err := fillIndices(flat)
+	var tris [][3]int
+	var err error
+	if c.CDT {
+		tris, verts, err = cdtFill(verts, flat, reversed, c.NonZero)
+	} else {
+		tris, err = fillIndices(flat)
+	}
 	if err != nil {
 		return nil, nil, err
 	}
@@ -313,6 +324,36 @@ func fillPolygons(polys [][]Vec3, up bool) ([]Vec3, [][3]int, error) {
 		}
 	}
 	return verts, tris, nil
+}
+
+// cdtFill triangulates outlines flat, whose points one after another are verts, by FillLoops and the Non-Zero or else Even-Odd fill rule, an outline reversed winding the other way round, returning the triangles and verts with the points where the outlines cross after them.
+func cdtFill(verts []Vec3, flat [][][2]float64, reversed []bool, nonZero bool) ([][3]int, []Vec3, error) {
+	var pts [][2]float64
+	var loops [][]int
+	for k, q := range flat {
+		l := make([]int, len(q))
+		for i := range q {
+			l[i] = len(pts) + i
+		}
+		if k < len(reversed) && reversed[k] {
+			slices.Reverse(l)
+		}
+		pts = append(pts, q...)
+		loops = append(loops, l)
+	}
+	faces, cross, err := FillLoops(pts, loops, nonZero, false)
+	if err != nil {
+		return nil, nil, errors.Join(ErrFill, err)
+	}
+	for _, x := range cross {
+		a, b := verts[x.A], verts[x.B]
+		verts = append(verts, Vec3{a[0] + (b[0]-a[0])*x.T, a[1] + (b[1]-a[1])*x.T, a[2] + (b[2]-a[2])*x.T})
+	}
+	tris := make([][3]int, len(faces))
+	for i, f := range faces {
+		tris[i] = [3]int{f[0], f[1], f[2]}
+	}
+	return tris, verts, nil
 }
 
 // fillIndices triangulates outlines in their plane, each outline at an even depth of nesting with the outlines directly inside it as holes, wound counter-clockwise; triangles index the outlines' points one after another.

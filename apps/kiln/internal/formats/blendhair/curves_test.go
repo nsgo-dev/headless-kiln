@@ -16,7 +16,7 @@ type curvesGolden map[string]struct {
 	Attributes map[string][]float64
 }
 
-// TestEvaluateMatchesBlender evaluates the Curves objects of testdata/curves_b52.blend and holds every curve kiln evaluates to Blender's: the same points within 1e-4, open or closed as Blender joins them, with the same radius and attributes, integers and booleans exactly. The Bézier and NURBS curves are skipped.
+// TestEvaluateMatchesBlender evaluates the Curves objects of testdata/curves_b52.blend and holds every curve kiln evaluates to Blender's: the same points within 1e-4, open or closed as Blender joins them, with the same radius and attributes, integers and booleans exactly. Every curve, Bézier and NURBS ones among them, is evaluated.
 func TestEvaluateMatchesBlender(t *testing.T) {
 	raw, err := os.ReadFile("testdata/curves_b52.json")
 	if err != nil {
@@ -106,9 +106,8 @@ func TestEvaluateMatchesBlender(t *testing.T) {
 				skipped++
 			}
 		}
-		wantSkipped := map[string]int{"Mixed": 2}[o.Name]
-		if skipped != wantSkipped || e.Skipped[blend.CurveBezier]+e.Skipped[blend.CurveNURBS] != wantSkipped {
-			t.Errorf("%s: %d curves of Blender's not evaluated, skipped %v, want %d", o.Name, skipped, e.Skipped, wantSkipped)
+		if skipped != 0 || len(e.Skipped) != 0 {
+			t.Errorf("%s: %d curves of Blender's not evaluated, skipped %v", o.Name, skipped, e.Skipped)
 		}
 	}
 	if seen != len(want) {
