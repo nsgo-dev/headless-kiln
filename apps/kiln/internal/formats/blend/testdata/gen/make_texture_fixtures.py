@@ -1,4 +1,4 @@
-# Builds testdata/deform/texture_<suffix>.blend, objects whose Displace, Wave and Warp modifiers sample legacy textures: every procedural type, image textures over packed 8-bit and 16-bit PNG files in each colour space and alpha mode, generated images, a missing file and no image, with the Image texture's sampling settings, through every texture coordinate mode (Local, Global, Object, a bone, UV by name and the active UV map) and every Displace direction in local and global space; and texture_<suffix>.json, where Blender moves every vertex of each mesh object, in the object's own space and vertex order.
+# Builds testdata/deform/texture_<suffix>.blend, objects whose Displace, Wave and Warp modifiers sample legacy textures: every procedural type, image textures over packed 8-bit and 16-bit PNG files in each colour space and alpha mode and the other formats kiln decodes (imagefiles.py), generated images, a missing file and no image, with the Image texture's sampling settings, through every texture coordinate mode (Local, Global, Object, a bone, UV by name and the active UV map) and every Displace direction in local and global space; and texture_<suffix>.json, where Blender moves every vertex of each mesh object, in the object's own space and vertex order.
 #
 #   timeout 120 Blender -b --factory-startup --disable-autoexec --python make_texture_fixtures.py -- <testdata dir>/deform <suffix>
 import bmesh
@@ -15,6 +15,7 @@ import zlib
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(os.path.abspath(__file__).rsplit("/internal/", 1)[0], "internal/formats/blend/testdata/gen"))
 import blendscrub  # noqa: E402
+import imagefiles  # noqa: E402
 
 # Rewrites the local paths Blender stores in every file saved from here on.
 blendscrub.install()
@@ -232,6 +233,17 @@ def build_images():
     displaced("DispImageNone", texture("ImageNone", "IMAGE"), direction="X")
 
 
+def build_formats():
+    """The picture in each other format kiln decodes (imagefiles), packed."""
+    for suffix, path in imagefiles.write_all(TMP, "Formats", W, H, PIX).items():
+        img = bpy.data.images.load(path, check_existing=False)
+        name = "Format" + "".join(p.title() for p in reversed(suffix.split(".")))
+        img.name = name
+        img.pack()
+        img.filepath = "//textures/formats.%s" % suffix
+        displaced("Disp" + name, image_tex(name, img), direction="RGB_TO_XYZ")
+
+
 def build_wave_warp():
     clouds = texture("WaveClouds", "CLOUDS", noise_scale=0.45, cloud_type="COLOR")
     wave = {"height": 0.5, "width": 1.6, "narrowness": 1.2, "speed": 0.0, "start_position_x": -0.4}
@@ -266,6 +278,7 @@ def deformed(ob):
 build_procedural()
 build_coords()
 build_images()
+build_formats()
 build_wave_warp()
 bpy.context.view_layer.update()
 truth = {"blender": bpy.app.version_string, "deformed": {ob.name: deformed(ob) for ob in scene.objects if ob.type == "MESH"}}

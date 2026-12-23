@@ -1,9 +1,23 @@
 package blend
 
 import (
+	"bytes"
+	"errors"
+	"fmt"
+	"image"
+	"image/color"
+	_ "image/jpeg"
+	_ "image/png"
 	"path"
 	"strconv"
 	"strings"
+
+	_ "golang.org/x/image/bmp"
+	_ "golang.org/x/image/tiff"
+	_ "golang.org/x/image/webp"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/psd"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
 // Images as materials use them: a file, packed or beside the .blend; an image sequence, one file per frame; a tiled (UDIM) image, one file or generated picture per tile; or an image Blender generates. This file was written from the Blender manual (Image Editor, UDIM, Image Texture node) and the Python API, and from files Blender 5.2 saved, read through their SDNA catalogue, without reference to Blender's source code.
@@ -222,4 +236,96 @@ func SequenceFrame(iuser Value, frame int) int {
 		f = min(max(f, 0), n)
 	}
 	return f + int(iuser.Int("offset"))
+}
+
+// ErrImageUnread is wrapped by Image.Picture's error for an image file that cannot be read, which Blender samples as zero in a texture of a modifier or a geometry node.
+var ErrImageUnread = errors.New("its file cannot be read")
+
+// Picture returns the image's picture: a generated one, its packed file or its file read through open, decoded by DecodeImage. A file open cannot read is an error wrapping ErrImageUnread; a file with no open to read it, a generated picture too large to draw and one that does not decode are other errors.
+func (img *Image) Picture(open func(path string) ([]byte, error)) (image.Image, error) {
+	if g := img.Generated; g != nil {
+		pix := g.Pixels()
+		if pix == nil {
+			return nil, fmt.Errorf("the generated image %s is %dx%d, too large to sample", img.Name, g.Width, g.Height)
+		}
+		return pix, nil
+	}
+	data := img.Packed
+	if data == nil {
+		if open == nil {
+			return nil, fmt.Errorf("the image %s is a file, which cannot be read here", img.Name)
+		}
+		var err error
+		if data, err = open(img.Path); err != nil {
+			return nil, fmt.Errorf("the image %s (%s): %w: %v", img.Name, img.Path, ErrImageUnread, err)
+		}
+	}
+	pix, err := DecodeImage(data)
+	if err != nil {
+		return nil, fmt.Errorf("the image %s: %w", img.Name, err)
+	}
+	return pix, nil
+}
+
+// DecodeImage decodes an image file: PNG, JPEG, BMP, TIFF and WebP through the image package, a Photoshop document's merged composite (formats/psd), DDS (its first level) and TGA through NSGo Game's decoders, and a Radiance HDR or OpenEXR image as a FloatImage of linear values.
+func DecodeImage(data []byte) (image.Image, error) {
+	if img, _, err := image.Decode(bytes.NewReader(data)); err == nil {
+		return img, nil
+	}
+	switch {
+	case bytes.HasPrefix(data, []byte("8BPS")):
+		f, err := psd.Decode(data)
+		if err != nil {
+			return nil, err
+		}
+		if f.Composite == nil {
+			return nil, errors.New("the Photoshop document has no merged composite; save it with Maximize Compatibility on")
+		}
+		return f.Composite, nil
+	case bytes.HasPrefix(data, []byte("DDS ")):
+		d, err := render3d.DecodeDDSBytes(data)
+		if err != nil {
+			return nil, err
+		}
+		return d.DecodeRGBA(0, 0)
+	}
+	if hdr, err := render3d.DecodeHDR(bytes.NewReader(data)); err == nil {
+		fi := &FloatImage{W: hdr.Width, H: hdr.Height, Pix: make([]float32, hdr.Width*hdr.Height*4)}
+		for i, c := range hdr.RGB {
+			fi.Pix[i*4], fi.Pix[i*4+1], fi.Pix[i*4+2], fi.Pix[i*4+3] = c[0], c[1], c[2], 1
+		}
+		return fi, nil
+	}
+	// TGA has no signature, so it is tried last.
+	if img, err := render3d.DecodeTGABytes(data); err == nil {
+		return img, nil
+	}
+	return nil, errors.New("not a PNG, JPEG, BMP, TIFF, WebP, PSD, DDS, TGA, Radiance HDR or OpenEXR image kiln decodes")
+}
+
+// StoredColor returns pixel x, y of pix, in its bounds' coordinates, as its file stores it, 16 bits a channel: the colour of a decoder's straight image as it is, and that of a decoder's premultiplied one (image.RGBA, image.RGBA64), such as a TIFF of associated alpha, without its alpha divided out, since Blender reads what a file stores as the image's alpha mode says rather than as the decoder does.
+func StoredColor(pix image.Image, x, y int) color.NRGBA64 {
+	switch p := pix.(type) {
+	case *image.NRGBA:
+		// Converted by hand: the colour model drops the colour where the alpha is zero, which Blender keeps.
+		c := p.NRGBAAt(x, y)
+		return color.NRGBA64{R: uint16(c.R) * 0x101, G: uint16(c.G) * 0x101, B: uint16(c.B) * 0x101, A: uint16(c.A) * 0x101}
+	case *image.NRGBA64:
+		return p.NRGBA64At(x, y)
+	case *image.RGBA, *image.RGBA64:
+		r, g, b, a := pix.At(x, y).RGBA()
+		return color.NRGBA64{R: uint16(r), G: uint16(g), B: uint16(b), A: uint16(a)}
+	}
+	return color.NRGBA64Model.Convert(pix.At(x, y)).(color.NRGBA64)
+}
+
+// UnpremultiplyByte divides alpha a out of the byte c, rounding to the nearest byte within 255, as Blender divides the alpha out of an 8-bit image stored premultiplied: a colour where the alpha is zero comes out full.
+func UnpremultiplyByte(c, a uint32) uint32 {
+	switch {
+	case a == 0 && c == 0:
+		return 0
+	case a == 0:
+		return 255
+	}
+	return min((c*255+a/2)/a, 255)
 }

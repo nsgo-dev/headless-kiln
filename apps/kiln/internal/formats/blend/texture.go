@@ -3,13 +3,9 @@ package blend
 // Legacy texture data-blocks and the texture influence of the Vertex Weight, Displace, Wave and Warp modifiers. This file was written from the Blender manual (Modeling > Modifiers > Edit > Vertex Weight Edit, Deform > Displace, and Texture Properties), from the settings' stored values observed by saving files from Blender's Python API, and from the weights and positions Blender's Python API reports for meshes evaluated with each setting and image, fitted numerically, without reference to Blender's source code.
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"image"
-	"image/color"
-	_ "image/jpeg" // Images packed into a .blend are PNG or JPEG files.
-	_ "image/png"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendfunc"
@@ -35,8 +31,8 @@ const (
 	imageAlphaPlain = "straight"
 )
 
-// LegacyTexture reads a Tex data-block into the legacy texture evaluator. An Image texture reads its image's pixels (legacyImage): packed, generated, or a file read through open (nil reads none), as the Displace, Wave, Warp and Vertex Weight modifiers sample it. A texture that uses texture nodes is an error.
-func LegacyTexture(v Value, open func(path string) ([]byte, error)) (*legacytex.Texture, error) {
+// LegacyTexture reads a Tex data-block into the legacy texture evaluator. An Image texture reads its image's pixels (legacyImage): packed, generated, or a file read through open (nil reads none), in any format DecodeImage decodes, as the Displace, Wave, Warp and Vertex Weight modifiers sample it; a file open cannot read samples as zero, as in Blender, and is reported through warn when it is not nil. A texture that uses texture nodes is an error.
+func LegacyTexture(v Value, open func(path string) ([]byte, error), warn func(string)) (*legacytex.Texture, error) {
 	typ := legacytex.Type(v.Int("type"))
 	if v.Int("use_nodes") != 0 && v.Ptr("nodetree") != 0 {
 		// Blender evaluates such a texture's node tree in place of its type, as its weights show.
@@ -88,7 +84,7 @@ func LegacyTexture(v Value, open func(path string) ([]byte, error)) (*legacytex.
 			UseAlpha: imaflag&texUseAlpha != 0, CalcAlpha: imaflag&texCalcAlpha != 0, InvertAlpha: flag&texNegAlpha != 0,
 		}
 		var err error
-		if t.Image, err = legacyImage(v.Get("ima"), open); err != nil {
+		if t.Image, err = legacyImage(v.Get("ima"), open, warn); err != nil {
 			return nil, fmt.Errorf("the image texture %s: %w", v.IDName(), err)
 		}
 	}
@@ -98,7 +94,7 @@ func LegacyTexture(v Value, open func(path string) ([]byte, error)) (*legacytex.
 // legacyImage returns the pixels an Image texture samples from image v, as Blender's image buffer holds them, nil (which samples as zero, as Blender samples no image or one that does not load) for no image or a file that cannot be read.
 //
 // An 8-bit image keeps its file's bytes whatever its colour space, as straight colour: premultiplied alpha divided out to the nearest byte, and an ignored alpha made opaque outside Non-Color. A 16-bit image, a generated float image and any other deeper one become floats, which the texture treats as premultiplied: a Non-Color image keeps its values, an sRGB one is decoded to linear (a Linear Rec.709 one kept as it is), with straight alpha then multiplied in, premultiplied alpha divided out for the decoding and back in after where it is not zero, and channel-packed and ignored alpha left apart.
-func legacyImage(v Value, open func(path string) ([]byte, error)) (*legacytex.ImageBuffer, error) {
+func legacyImage(v Value, open func(path string) ([]byte, error), warn func(string)) (*legacytex.ImageBuffer, error) {
 	if !v.Valid() {
 		return nil, nil
 	}
@@ -109,29 +105,18 @@ func legacyImage(v Value, open func(path string) ([]byte, error)) (*legacytex.Im
 		}
 		return nil, errors.New(why)
 	}
-	var pix image.Image
-	switch {
-	case img.Source == "sequence" || img.Source == "tiled":
+	if img.Source == "sequence" || img.Source == "tiled" {
 		return nil, fmt.Errorf("the image %s is an image %s, which kiln does not sample for a texture", img.Name, map[string]string{"sequence": "sequence", "tiled": "of tiles (UDIM)"}[img.Source])
-	case img.Generated != nil:
-		if pix = img.Generated.Pixels(); pix == nil {
-			return nil, fmt.Errorf("the generated image %s is %dx%d, too large to sample", img.Name, img.Generated.Width, img.Generated.Height)
+	}
+	pix, err := img.Picture(open)
+	if errors.Is(err, ErrImageUnread) {
+		if warn != nil {
+			warn(fmt.Sprintf("%v; it samples as zero, as in Blender", err))
 		}
-	default:
-		data := img.Packed
-		if data == nil {
-			if open == nil {
-				return nil, fmt.Errorf("the image %s is a file, which cannot be read here", img.Name)
-			}
-			var err error
-			if data, err = open(img.Path); err != nil {
-				return nil, nil
-			}
-		}
-		var err error
-		if pix, _, err = image.Decode(bytes.NewReader(data)); err != nil {
-			return nil, fmt.Errorf("the image %s is not a PNG or JPEG image kiln decodes: %w", img.Name, err)
-		}
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
 	}
 	return imageBuffer(img, pix)
 }
@@ -159,13 +144,13 @@ func imageBuffer(img *Image, pix image.Image) (*legacytex.ImageBuffer, error) {
 		for y := range h {
 			row := (h - 1 - y) * w * 4
 			for x := range w {
-				c := color.NRGBAModel.Convert(pix.At(b.Min.X+x, b.Min.Y+y)).(color.NRGBA)
-				px := [4]uint8{c.R, c.G, c.B, c.A}
+				c := StoredColor(pix, b.Min.X+x, b.Min.Y+y)
+				px := [4]uint8{uint8(c.R >> 8), uint8(c.G >> 8), uint8(c.B >> 8), uint8(c.A >> 8)}
 				switch {
 				case data:
 				case mode == imageAlphaPre:
 					for k := range 3 {
-						px[k] = uint8(unpremultiplyByte(uint32(px[k]), uint32(px[3])))
+						px[k] = uint8(UnpremultiplyByte(uint32(px[k]), uint32(px[3])))
 					}
 				case mode == imageAlphaNone:
 					px[3] = 255
@@ -189,7 +174,7 @@ func imageBuffer(img *Image, pix image.Image) (*legacytex.ImageBuffer, error) {
 	for y := range h {
 		row := (h - 1 - y) * w * 4
 		for x := range w {
-			c := color.NRGBA64Model.Convert(pix.At(b.Min.X+x, b.Min.Y+y)).(color.NRGBA64)
+			c := StoredColor(pix, b.Min.X+x, b.Min.Y+y)
 			v := [4]float32{float32(c.R) / 65535, float32(c.G) / 65535, float32(c.B) / 65535, float32(c.A) / 65535}
 			if decode != nil {
 				a := v[3]
@@ -208,17 +193,6 @@ func imageBuffer(img *Image, pix image.Image) (*legacytex.ImageBuffer, error) {
 		}
 	}
 	return out, nil
-}
-
-// unpremultiplyByte divides alpha a out of the byte c, rounding to the nearest byte within 255: a colour where the alpha is zero comes out full.
-func unpremultiplyByte(c, a uint32) uint32 {
-	switch {
-	case a == 0 && c == 0:
-		return 0
-	case a == 0:
-		return 255
-	}
-	return min((c*255+a/2)/a, 255)
 }
 
 // colorBand reads a ColorBand, a texture's colour ramp.
@@ -262,7 +236,7 @@ const (
 // textureInfluence returns each vertex's value of a Vertex Weight modifier's mask texture in the chosen channel, the texture sampled as textureCoords places it.
 func textureInfluence(o *Object, m *Mesh, md Modifier) ([]float64, error) {
 	v := md.Value
-	tex, err := LegacyTexture(v.Get("mask_texture"), md.Open)
+	tex, err := LegacyTexture(v.Get("mask_texture"), md.Open, md.Warn)
 	if err != nil {
 		return nil, err
 	}
@@ -299,7 +273,7 @@ func ModifierTexture(o *Object, m *Mesh, md Modifier, ps [][3]float32) ([]legacy
 	if !tv.Valid() {
 		return nil, nil
 	}
-	tex, err := LegacyTexture(tv, md.Open)
+	tex, err := LegacyTexture(tv, md.Open, md.Warn)
 	if err != nil {
 		return nil, err
 	}

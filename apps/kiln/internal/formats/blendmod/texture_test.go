@@ -11,7 +11,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 )
 
-// TestTexturedDeformMatchesBlender runs every object's modifiers of the texture fixture (testdata/gen/make_texture_fixtures.py), Displace modifiers sampling procedural and image textures through each coordinate mode and direction, and compares each vertex with where Blender 5.2 moves it, within 1e-4 of the mesh's bounding-box diagonal. Files the fixture names beside the .blend are read as the importer reads them, so its missing image samples as zero.
+// TestTexturedDeformMatchesBlender runs every object's modifiers of the texture fixture (testdata/gen/make_texture_fixtures.py), Displace modifiers sampling procedural and image textures through each coordinate mode and direction, and compares each vertex with where Blender 5.2 moves it, within 1e-4 of the mesh's bounding-box diagonal. Files the fixture names beside the .blend are read as the importer reads them, so its missing image samples as zero, and is the one reported through Modifier.Warn. The images in the other formats kiln decodes (imagefiles.py) are read through blend.DecodeImage, as materials read them.
 func TestTexturedDeformMatchesBlender(t *testing.T) {
 	const dir = "../blend/testdata/deform/"
 	data, err := os.ReadFile(dir + "texture_b52.blend")
@@ -43,11 +43,18 @@ func TestTexturedDeformMatchesBlender(t *testing.T) {
 		}
 		seen++
 		t.Run(o.Name, func(t *testing.T) {
+			var warned []string
+			for i := range o.Modifiers {
+				o.Modifiers[i].Warn = func(detail string) { warned = append(warned, detail) }
+			}
 			m, err := evaluate(o)
 			if err != nil {
 				t.Fatal(err)
 			}
 			checkPositions(t, o.Name, m.Positions, golden.Deformed[o.Name])
+			if missing := o.Name == "DispImageMissing"; missing != (len(warned) == 1) || missing && !strings.Contains(warned[0], "Missing") {
+				t.Errorf("warnings %q", warned)
+			}
 		})
 	}
 	if seen != len(golden.Deformed) || seen == 0 {

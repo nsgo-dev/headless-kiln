@@ -4,12 +4,9 @@
 package gnimage
 
 import (
-	"bytes"
+	"errors"
 	"fmt"
 	"image"
-	"image/color"
-	_ "image/jpeg" // Images packed into a .blend are PNG or JPEG files.
-	_ "image/png"
 	"math"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
@@ -96,29 +93,17 @@ type loaded struct {
 	err error
 }
 
-// decode reads img's picture: a generated one, its packed file or the file it names.
+// decode reads img's picture (blend.Image.Picture): a generated one, its packed file or the file it names, in any format blend.DecodeImage decodes; a file that cannot be read samples as zero, as in Blender, and is reported.
 func decode(env *gn.Env, img *blend.Image) (*texture, error) {
-	if g := img.Generated; g != nil {
-		pix := g.Pixels()
-		if pix == nil {
-			return nil, fmt.Errorf("the generated image %s is %dx%d, too large to sample", img.Name, g.Width, g.Height)
+	pix, err := img.Picture(env.Open)
+	if errors.Is(err, blend.ErrImageUnread) {
+		if env.Warn != nil {
+			env.Warn(fmt.Sprintf("%v; the Image Texture node samples it as zero, as in Blender", err))
 		}
-		return toTexture(img, pix)
+		return nil, nil
 	}
-	data := img.Packed
-	if data == nil {
-		if env.Open == nil {
-			return nil, fmt.Errorf("the image %s is a file, which cannot be read here", img.Name)
-		}
-		var err error
-		if data, err = env.Open(img.Path); err != nil {
-			// Blender samples an image it cannot load as zero.
-			return nil, nil
-		}
-	}
-	pix, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
-		return nil, fmt.Errorf("the image %s is not a PNG, JPEG, BMP, TIFF or WebP image kiln decodes: %w", img.Name, err)
+		return nil, err
 	}
 	return toTexture(img, pix)
 }
@@ -145,16 +130,16 @@ func toTexture(img *blend.Image, pix image.Image) (*texture, error) {
 		for x := range t.w {
 			var v [4]float32
 			if deep {
-				c := color.NRGBA64Model.Convert(pix.At(b.Min.X+x, b.Min.Y+y)).(color.NRGBA64)
+				c := blend.StoredColor(pix, b.Min.X+x, b.Min.Y+y)
 				v = [4]float32{float32(c.R) / 65535, float32(c.G) / 65535, float32(c.B) / 65535, float32(c.A) / 65535}
 				if !data && mode == "premul" && v[3] > 0 {
 					v[0], v[1], v[2] = v[0]/v[3], v[1]/v[3], v[2]/v[3]
 				}
 			} else {
-				c := color.NRGBAModel.Convert(pix.At(b.Min.X+x, b.Min.Y+y)).(color.NRGBA)
-				r, g, bl, a := uint32(c.R), uint32(c.G), uint32(c.B), uint32(c.A)
+				c := blend.StoredColor(pix, b.Min.X+x, b.Min.Y+y)
+				r, g, bl, a := uint32(c.R>>8), uint32(c.G>>8), uint32(c.B>>8), uint32(c.A>>8)
 				if !data && mode == "premul" {
-					r, g, bl = unpremultiplyByte(r, a), unpremultiplyByte(g, a), unpremultiplyByte(bl, a)
+					r, g, bl = blend.UnpremultiplyByte(r, a), blend.UnpremultiplyByte(g, a), blend.UnpremultiplyByte(bl, a)
 				}
 				v = [4]float32{float32(r) / 255, float32(g) / 255, float32(bl) / 255, float32(a) / 255}
 			}
@@ -172,17 +157,6 @@ func toTexture(img *blend.Image, pix image.Image) (*texture, error) {
 		}
 	}
 	return t, nil
-}
-
-// unpremultiplyByte divides alpha a out of the byte c, rounding to the nearest byte within 255.
-func unpremultiplyByte(c, a uint32) uint32 {
-	switch {
-	case a == 0 && c == 0:
-		return 0
-	case a == 0:
-		return 255
-	}
-	return min((c*255+a/2)/a, 255)
 }
 
 // hasAlpha reports whether pix has an alpha channel: a decoded format with alpha, or an associated one, or a palette, with an alpha below one.

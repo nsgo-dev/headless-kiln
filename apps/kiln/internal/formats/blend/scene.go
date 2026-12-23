@@ -206,6 +206,8 @@ type Modifier struct {
 	Evaluate func(o *Object) *Mesh
 	// Open reads a file the modifier names, such as a mesh cache, by its path as Blender saved it, // standing for the directory of the .blend it is in; nil when Options.Open is.
 	Open func(path string) ([]byte, error)
+	// Warn, when the importer sets it, reports what the modifier reads as Blender does but without its data, such as an image file that cannot be read, which a texture samples as zero.
+	Warn func(detail string)
 }
 
 // Mesh is a mesh's geometry as Blender keeps it: positions per vertex, faces as runs of corners, and attributes per vertex, edge, face or corner.
