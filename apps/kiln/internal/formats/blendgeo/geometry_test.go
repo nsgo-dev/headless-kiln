@@ -407,3 +407,6 @@ func TestCurveTopology(t *testing.T) { checkGeometryFixture(t, "curve/topology_b
 
 // TestVolumeOperations holds Field to Grid, Voxel Index, the grid derivatives, Voxelize Grid and Clip Grid to Blender's grids.
 func TestVolumeOperations(t *testing.T) { checkGeometryFixture(t, "grid/volops_b52") }
+
+// TestDualMesh holds Dual Mesh to Blender with and without its boundary.
+func TestDualMesh(t *testing.T) { checkGeometryFixture(t, "mesh/dual_b52") }
