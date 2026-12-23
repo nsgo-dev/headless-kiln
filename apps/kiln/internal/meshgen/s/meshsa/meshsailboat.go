@@ -24,7 +24,7 @@ import (
 
 var MeshsailboatCommand = &clikit.Command{
 	Name:    "meshsailboat",
-	Summary: "Generate procedural Bermudan cruising sloop, two-masted ocean ketch yacht, and gaff-rigged wooden cutter sailboat GLBs (sloop, ketch, cutter)",
+	Summary: "Generate procedural Bermudan cruising sloop, two-masted ocean ketch yacht, and gaff-rigged wooden cutter sailboat GLBs (sloop, ketch, cutter), and coastal sloop, tanbark cutter and outrigger proa sailing craft",
 	Define:  mslbtDefine,
 }
 
@@ -79,10 +79,11 @@ func mslbtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		lit     bool
 		seed    int64
 		asJSON  bool
+		own     mslbcFlags
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mslbtDefaultStyle, "sailboat `style`: sloop, ketch, or cutter")
+	fs.StringVar(&style, "style", mslbtDefaultStyle, "sailboat `style`: sloop, ketch, cutter, or one of "+strings.Join(mslbcStyleNames, ", ")+", the fiberglass coastal sloop yacht, the varnished gaff cutter with tanbark sails and the tropical outrigger proa, which take -width 0.8..25 (default 2.8), -depth 2..60 (default 8.5) and -height 2..60 (default 9.6)")
 	fs.Float64Var(&width, "width", 0, "overall beam `width` along X in meters (0 = style default; 0.5..50.0)")
 	fs.Float64Var(&depth, "depth", 0, "overall length `depth` along Z in meters (0 = style default; 0.5..50.0)")
 	fs.Float64Var(&height, "height", 0, "overall masthead `height` along Y in meters (0 = style default; 0.5..50.0)")
@@ -90,6 +91,7 @@ func mslbtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&lit, "lit", true, "enable glowing warm cabin portlights and red/green bow navigation lights")
 	fs.Int64Var(&seed, "seed", mslbtDefaultSeed, "deterministic PRNG `seed` for subtle sail billow and helm variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	own.define(fs)
 
 	return func(args []string) error {
 		if len(args) != 0 {
@@ -101,8 +103,18 @@ func mslbtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if _, ok := mslbcStyles[style]; ok {
+			return mslbcRun(a, set, mslbcArgs{style: style, width: width, depth: depth, height: height, seed: seed, out: outPath, asJSON: asJSON, own: own})
+		}
+		for _, name := range mslbcOnly {
+			if set[name] {
+				return clikit.Usagef("-%s applies to -style %s only", name, strings.Join(mslbcStyleNames, ", "))
+			}
+		}
 		if !mslbtValidStyle(style) {
-			return clikit.Usagef("-style must be sloop, ketch, or cutter, got %q", style)
+			return clikit.Usagef("-style must be sloop, ketch, cutter, or %s, got %q", strings.Join(mslbcStyleNames, ", "), style)
 		}
 		if !mslbtValidDim(width) {
 			return clikit.Usagef("-width must be 0 or in [%.1f, %.1f], got %v", mslbtMinDim, mslbtMaxDim, width)

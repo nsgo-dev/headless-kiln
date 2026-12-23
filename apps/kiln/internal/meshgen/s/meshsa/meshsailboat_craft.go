@@ -36,12 +36,6 @@ const (
 	mslbcMaxSail   = 1.0
 )
 
-var MeshsailboatcraftCommand = &clikit.Command{
-	Name:    "meshsailboatcraft",
-	Summary: "Generate procedural sailing craft GLBs (sloop, cutter, outrigger)",
-	Define:  mslbcDefine,
-}
-
 type mslbcOptions struct {
 	Style  string
 	Width  float64
@@ -72,80 +66,95 @@ type mslbcResult struct {
 	mslbcReport
 }
 
-func mslbcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath string
-		style   string
-		width   float64
-		depth   float64
-		height  float64
-		sail    float64
-		seed    int64
-		asJSON  bool
-	)
+// mslbcStyles are the -style values of gen mesh sailboat that build the sailing craft kiln gen mesh sailboatcraft built before it was merged into sailboat, each naming the sailboatcraft style it builds.
+var mslbcStyles = map[string]string{
+	"coastal-sloop":  "sloop",
+	"tanbark-cutter": "cutter",
+	"outrigger":      "outrigger",
+}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mslbcDefaultStyle, "sailing craft `style`: sloop, cutter, or outrigger")
-	fs.Float64Var(&width, "width", mslbcDefaultWidth, "overall beam/width in `meters` (0.8..25)")
-	fs.Float64Var(&depth, "depth", mslbcDefaultDepth, "overall hull length along Z in `meters` (2..60)")
-	fs.Float64Var(&height, "height", mslbcDefaultHeight, "overall masthead height in `meters` (2..60)")
-	fs.Float64Var(&sail, "sail", mslbcDefaultSail, "sail wind-billow/fill `factor` (0..1)")
-	fs.Int64Var(&seed, "seed", mslbcDefaultSeed, "deterministic PRNG `seed` for sail ripple, rigging, and deck details")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// mslbcStyleNames lists mslbcStyles in help order.
+var mslbcStyleNames = []string{"coastal-sloop", "tanbark-cutter", "outrigger"}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh sailboatcraft takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh sailboatcraft needs -o <output.glb>")
-		}
+// mslbcOnly are the flags that only the sailboatcraft styles read.
+var mslbcOnly = []string{"sail"}
 
-		style = strings.ToLower(strings.TrimSpace(style))
-		switch style {
-		case "sloop", "cutter", "outrigger":
-		default:
-			return clikit.Usagef("-style must be sloop, cutter, or outrigger, got %q", style)
-		}
+// mslbcFlags are the sailboatcraft styles' own flags.
+type mslbcFlags struct {
+	sail float64
+}
 
-		if math.IsNaN(width) || math.IsInf(width, 0) || width < mslbcMinWidth || width > mslbcMaxWidth {
-			return clikit.Usagef("-width must be finite and in [%v, %v], got %v", mslbcMinWidth, mslbcMaxWidth, width)
-		}
-		if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < mslbcMinDepth || depth > mslbcMaxDepth {
-			return clikit.Usagef("-depth must be finite and in [%v, %v], got %v", mslbcMinDepth, mslbcMaxDepth, depth)
-		}
-		if math.IsNaN(height) || math.IsInf(height, 0) || height < mslbcMinHeight || height > mslbcMaxHeight {
-			return clikit.Usagef("-height must be finite and in [%v, %v], got %v", mslbcMinHeight, mslbcMaxHeight, height)
-		}
-		if math.IsNaN(sail) || math.IsInf(sail, 0) || sail < mslbcMinSail || sail > mslbcMaxSail {
-			return clikit.Usagef("-sail must be finite and in [%v, %v], got %v", mslbcMinSail, mslbcMaxSail, sail)
-		}
+func (f *mslbcFlags) define(fs *flag.FlagSet) {
+	fs.Float64Var(&f.sail, "sail", mslbcDefaultSail, "with "+strings.Join(mslbcStyleNames, ", ")+", sail wind-billow/fill `factor` (0..1)")
+}
 
-		opts := mslbcOptions{
-			Style:  style,
-			Width:  width,
-			Depth:  depth,
-			Height: height,
-			Sail:   sail,
-			Seed:   seed,
-		}
+// mslbcArgs are the sailboat flags the sailboatcraft styles read.
+type mslbcArgs struct {
+	style                string
+	width, depth, height float64
+	seed                 int64
+	out                  string
+	asJSON               bool
+	own                  mslbcFlags
+}
 
-		rep, err := mslbcWriteGLB(outPath, opts)
-		if err != nil {
-			return err
+// mslbcRun builds a sailboatcraft style with its own builder: -width, -depth, -height and -seed keep their names, each taking sailboatcraft's default when unset and its range when set.
+func mslbcRun(a *clikit.IO, set map[string]bool, v mslbcArgs) error {
+	for _, name := range []string{"sails", "lit"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.style)
 		}
-
-		doc := mslbcResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshsailboatcraft"},
-			mslbcReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, width=%.2f, depth=%.2f, height=%.2f, sail=%.2f, seed=%d, verts=%d, tris=%d, submeshes=%d)\n",
-				rep.Output, rep.Style, rep.Width, rep.Depth, rep.Height, rep.Sail, rep.Seed, rep.Vertices, rep.Triangles, rep.Submeshes)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+	pickFloat := func(name string, flagValue, rDefault float64) float64 {
+		if set[name] {
+			return flagValue
+		}
+		return rDefault
+	}
+	width := pickFloat("width", v.width, mslbcDefaultWidth)
+	depth := pickFloat("depth", v.depth, mslbcDefaultDepth)
+	height := pickFloat("height", v.height, mslbcDefaultHeight)
+	sail := v.own.sail
+	seed := mslbcDefaultSeed
+	if set["seed"] {
+		seed = v.seed
+	}
+	if math.IsNaN(width) || math.IsInf(width, 0) || width < mslbcMinWidth || width > mslbcMaxWidth {
+		return clikit.Usagef("-width must be finite and in [%v, %v] with -style %s, got %v", mslbcMinWidth, mslbcMaxWidth, v.style, width)
+	}
+	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < mslbcMinDepth || depth > mslbcMaxDepth {
+		return clikit.Usagef("-depth must be finite and in [%v, %v] with -style %s, got %v", mslbcMinDepth, mslbcMaxDepth, v.style, depth)
+	}
+	if math.IsNaN(height) || math.IsInf(height, 0) || height < mslbcMinHeight || height > mslbcMaxHeight {
+		return clikit.Usagef("-height must be finite and in [%v, %v] with -style %s, got %v", mslbcMinHeight, mslbcMaxHeight, v.style, height)
+	}
+	if math.IsNaN(sail) || math.IsInf(sail, 0) || sail < mslbcMinSail || sail > mslbcMaxSail {
+		return clikit.Usagef("-sail must be finite and in [%v, %v], got %v", mslbcMinSail, mslbcMaxSail, sail)
+	}
+
+	opts := mslbcOptions{
+		Style:  mslbcStyles[v.style],
+		Width:  width,
+		Depth:  depth,
+		Height: height,
+		Sail:   sail,
+		Seed:   seed,
+	}
+
+	rep, err := mslbcWriteGLB(v.out, opts)
+	if err != nil {
+		return err
+	}
+
+	doc := mslbcResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshsailboat"},
+		mslbcReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (style=%s, width=%.2f, depth=%.2f, height=%.2f, sail=%.2f, seed=%d, verts=%d, tris=%d, submeshes=%d)\n",
+			rep.Output, v.style, rep.Width, rep.Depth, rep.Height, rep.Sail, rep.Seed, rep.Vertices, rep.Triangles, rep.Submeshes)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 type mslbcMatSpec struct {
