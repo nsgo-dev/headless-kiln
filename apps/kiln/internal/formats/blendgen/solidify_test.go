@@ -8,7 +8,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 )
 
-// TestSolidifyUnsupported holds the Solidify settings kiln does not evaluate, the Complex mode and Angle Clamp, to errors the importer reports.
+// TestSolidifyUnsupported holds the Solidify settings kiln does not evaluate, Angle Clamp in Complex mode, the Round boundary of Complex mode and an edge of three faces, to errors the importer reports.
 func TestSolidifyUnsupported(t *testing.T) {
 	data, err := os.ReadFile("testdata/solid_b52.blend")
 	if err != nil {
@@ -28,7 +28,7 @@ func TestSolidifyUnsupported(t *testing.T) {
 			t.Errorf("%s: no error", o.Name)
 		}
 	}
-	if seen != 2 {
-		t.Fatalf("%d unsupported objects, want 2", seen)
+	if seen != 3 {
+		t.Fatalf("%d unsupported objects, want 3", seen)
 	}
 }
