@@ -11,16 +11,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
 )
 
-// modifierFields names, for each kind of modifier whose animated properties kiln bakes, the field of its struct each property sets, by the property's Python name. A property not listed keeps the value the file saved, and the action that animates it is reported.
-var modifierFields = map[string]map[string]string{
-	"wave":      {"height": "height", "width": "width", "narrowness": "narrow", "speed": "speed", "time_offset": "timeoffs", "start_position_x": "startx", "start_position_y": "starty", "falloff_radius": "falloff", "lifetime": "lifetime", "damping_time": "damp"},
-	"hook":      {"strength": "force", "falloff_radius": "falloff"},
-	"displace":  {"strength": "strength", "mid_level": "midlevel"},
-	"meshcache": {"eval_frame": "eval_frame", "eval_time": "eval_time", "eval_factor": "eval_factor", "factor": "factor"},
-	"ocean":     {"time": "time"},
-	"build":     {"frame_start": "start", "frame_duration": "length"},
-}
-
 // modifierPath splits path, the path of a property of one of an object's modifiers such as modifiers["Wave"].height, into the modifier's name and the property's.
 func modifierPath(path string) (name, prop string, ok bool) {
 	rest, ok := strings.CutPrefix(path, `modifiers["`)
@@ -37,7 +27,7 @@ func isModifierPath(path string) bool {
 	return ok
 }
 
-// animatedModifiers returns, by modifier name, the paths of the properties of o's modifiers that the actions o plays animate or its drivers set and modifierFields bakes.
+// animatedModifiers returns, by modifier name, the paths of the properties of o's modifiers that the actions o plays animate or its drivers set and whose fields modifierFields names.
 func animatedModifiers(o *blend.Object) map[string][]string {
 	var out map[string][]string
 	note := func(c *blend.FCurve) {
@@ -69,14 +59,18 @@ func animatedModifiers(o *blend.Object) map[string][]string {
 	return out
 }
 
-// animateModifiers sets the properties of o's modifiers that its actions animate or its drivers set, as st evaluates them at its frame, and modifierFields bakes to their values there, a driver's over an action's, and returns what puts the saved values back.
-func animateModifiers(o *blend.Object, st *blend.State) func() {
-	if animatedModifiers(o) == nil {
+// animateModifiers sets the properties of o's modifiers that its actions animate or its drivers set, as st evaluates them at its frame, and whose fields modifierFields names to their values there, a driver's over an action's, and returns what puts the saved values back. Those modifiers record the fields their evaluation reads in bi.modReads (bakesProperty).
+func (bi *blendImport) animateModifiers(o *blend.Object, st *blend.State) func() {
+	animated := animatedModifiers(o)
+	if animated == nil {
 		return func() {}
 	}
 	saved := make([]blend.Value, len(o.Modifiers))
 	for i, md := range o.Modifiers {
 		saved[i] = md.Value
+	}
+	if bi.modReads[o] == nil {
+		bi.modReads[o] = map[string]map[string]bool{}
 	}
 	vals := o.Blended(st.Frame)
 	if os := st.Objects[o]; os != nil {
@@ -93,6 +87,18 @@ func animateModifiers(o *blend.Object, st *blend.State) func() {
 				md.Value = md.Value.WithNumber(field, ch.Index, v)
 			}
 		}
+	}
+	for i := range o.Modifiers {
+		md := &o.Modifiers[i]
+		if animated[md.Name] == nil {
+			continue
+		}
+		reads := bi.modReads[o][md.Name]
+		if reads == nil {
+			reads = map[string]bool{}
+			bi.modReads[o][md.Name] = reads
+		}
+		md.Value = md.Value.Recording(reads)
 	}
 	return func() {
 		for i := range o.Modifiers {
@@ -125,13 +131,30 @@ func (bi *blendImport) solvedAt(frame float64) solvedFrame {
 	return s
 }
 
-// bakesProperty reports whether path is a property of one of o's modifiers that o's baked meshes follow over time (modifierFields), in morph targets or in a child per frame, rather than one its clips leave out.
+// bakesProperty reports whether path is a property of one of o's modifiers that o's baked meshes follow over time, in morph targets or in a child per frame, rather than one its clips leave out: modifierFields names its field, and the modifier's evaluation read it while baking (animateModifiers).
 func (bi *blendImport) bakesProperty(o *blend.Object, path string) bool {
 	name, prop, ok := modifierPath(path)
 	if !ok || (!bi.framed[o] && !slices.ContainsFunc(bi.sims, func(s simAnim) bool { return s.o == o })) {
 		return false
 	}
-	return slices.ContainsFunc(o.Modifiers, func(md blend.Modifier) bool { return md.Name == name && modifierFields[md.Kind][prop] != "" })
+	return slices.ContainsFunc(o.Modifiers, func(md blend.Modifier) bool {
+		field := modifierFields[md.Kind][prop]
+		return md.Name == name && field != "" && bi.modReads[o][name][field]
+	})
+}
+
+// reportModifierDrivers reports each driver on a property of an object's modifier that the baked meshes do not follow (bakesProperty), which keeps its saved value.
+func (bi *blendImport) reportModifierDrivers() {
+	for _, o := range bi.sc.Objects {
+		if o.Anim == nil {
+			continue
+		}
+		for _, c := range o.Anim.Drivers {
+			if isModifierPath(c.Path) && !bi.bakesProperty(o, c.Path) {
+				bi.bd.drop("driver", o.Name, fmt.Sprintf("the driven modifier property %s[%d] is not baked; it keeps its saved value", c.Path, c.Index))
+			}
+		}
+	}
 }
 
 // meshAt returns mesh object o's mesh as its modifiers make it at frame: the objects of placed where the scene's animation, drivers, parents and constraints put them there, armatures posed (placeAt), and the modifier properties o's actions animate and its drivers set at their values there (animateModifiers).
@@ -140,7 +163,7 @@ func (bi *blendImport) meshAt(o *blend.Object, placed []*blend.Object, frame flo
 	at.Frame = frame
 	s := bi.solvedAt(frame)
 	unplace := placeAt(placed, s.pose)
-	unanimate := animateModifiers(o, s.st)
+	unanimate := bi.animateModifiers(o, s.st)
 	defer unplace()
 	defer unanimate()
 	return bi.modifiedAt(o, &at, false)
