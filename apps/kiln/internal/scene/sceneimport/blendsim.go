@@ -3,10 +3,12 @@ package sceneimport
 import (
 	"cmp"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendsim"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
 )
@@ -22,10 +24,11 @@ type simAnim struct {
 	first  int
 }
 
-// simTargets gives im, the drawable of mesh object o made from the modifiers' mesh at the scene's frame (whose positions before material displacement are base), a morph target for each frame the baked caches of its Cloth and Soft Body modifiers hold: the offsets to the mesh its modifiers make at that frame, positions and the normals of corners, one corner per vertex. It returns morph with the targets added at weight 0, a new morph when morph is nil, and records the object for simClip. An object whose mesh changes vertex count between frames, or whose targets would exceed maxMorphDeltas, is reported and keeps its one frame.
+// simTargets gives im, the drawable of mesh object o made from the modifiers' mesh at the scene's frame (whose positions before material displacement are base), a morph target for each frame the baked caches of its Cloth and Soft Body modifiers hold, and for each frame of the scene's range when its modifier stack changes over time (timeVarying): the offsets to the mesh its modifiers make at that frame, positions and the normals of corners, one corner per vertex. It returns morph with the targets added at weight 0, a new morph when morph is nil, and records the object for simClip. An object whose mesh changes vertex count between frames, or whose targets would exceed maxMorphDeltas, is reported and keeps its one frame; a stack that turns out the same at every frame adds nothing.
 func (bi *blendImport) simTargets(o *blend.Object, base [][3]float32, corners []int32, im *ixMesh, morph *ixMorph) *ixMorph {
 	var frames []int
 	var names []string
+	cached := false
 	for _, md := range o.Modifiers {
 		if !md.Viewport || blendsim.Modifiers[md.Kind] == nil {
 			continue
@@ -42,11 +45,19 @@ func (bi *blendImport) simTargets(o *blend.Object, base [][3]float32, corners []
 		}
 		names = append(names, md.Name)
 		frames = append(frames, fs...)
+		cached = true
 		if c.Step > 1 {
 			bi.bd.drop("simulation", o.Name, fmt.Sprintf("the %s modifier %q caches every %d frames; the clip blends linearly between them", md.Kind, md.Name, c.Step))
 		}
 		if !c.Baked {
 			bi.bd.drop("simulation", o.Name, fmt.Sprintf("the %s modifier %q is not baked; the clip plays the frames it had simulated when the file was saved", md.Kind, md.Name))
+		}
+	}
+	varying, placed := bi.timeVarying(o)
+	if len(varying) > 0 {
+		names = append(names, varying...)
+		for f := bi.sc.FrameStart; f <= bi.sc.FrameEnd; f++ {
+			frames = append(frames, f)
 		}
 	}
 	if len(frames) == 0 {
@@ -59,14 +70,17 @@ func (bi *blendImport) simTargets(o *blend.Object, base [][3]float32, corners []
 		bi.bd.drop("simulation", o.Name, fmt.Sprintf("the baked simulation moves %d vertices over %d frames, more than the %d offsets and weights kiln turns into morph targets; the mesh keeps the scene's frame", len(base), len(frames), maxMorphDeltas))
 		return morph
 	}
-	if o.Anim != nil && len(o.Anim.Actions()) > 0 {
+	if cached && o.Anim != nil && len(o.Anim.Actions()) > 0 {
 		bi.bd.drop("simulation", o.Name, "the object is animated, and its cache's world positions are taken into its space by its transform at the scene's frame")
 	}
 	targets := make([]ixTarget, 0, len(frames))
+	moves := false
 	for _, f := range frames {
 		at := *bi.at
 		at.Frame = float64(f)
+		restore := bi.placeAt(placed, at.Frame)
 		m := bi.modifiedAt(o, &at, false)
+		restore()
 		if len(m.Positions) != len(base) {
 			bi.bd.drop("simulation", o.Name, fmt.Sprintf("the mesh has %d vertices at frame %d and %d at the scene's frame; the mesh keeps the scene's frame", len(m.Positions), f, len(base)))
 			return morph
@@ -80,8 +94,12 @@ func (bi *blendImport) simTargets(o *blend.Object, base [][3]float32, corners []
 				n := roundNormal(normals[corners[i]])
 				t.nrm[i] = [3]float64{float64(n[0]) - im.nrm[i][0], float64(n[1]) - im.nrm[i][1], float64(n[2]) - im.nrm[i][2]}
 			}
+			moves = moves || t.pos[i] != [3]float64{}
 		}
 		targets = append(targets, t)
+	}
+	if !cached && !moves {
+		return morph
 	}
 	if morph == nil {
 		morph = &ixMorph{}
@@ -94,6 +112,103 @@ func (bi *blendImport) simTargets(o *blend.Object, base [][3]float32, corners []
 	}
 	bi.sims = append(bi.sims, simAnim{o: o, morph: morph, frames: frames, first: first})
 	return morph
+}
+
+// timeModifiers are the kinds of modifier whose result can change with the frame by itself; a Geometry Nodes modifier's does when its tree reads the frame (blendgeo.UsesTime).
+var timeModifiers = map[string]bool{"wave": true, "meshcache": true, "meshseqcache": true}
+
+// timeVarying returns the names of mesh object o's modifiers, on in the viewport and evaluated by kiln, whose result can change over the scene's frames: a kind that changes with the frame by itself (timeModifiers), and one that reads an object, such as a Hook's or a Lattice's, when that object or o is animated. It also returns the objects whose world transforms placeAt moves to each frame: o and the objects those modifiers read. What the bake leaves out is reported: a control object's constraints and the pose of a bone a modifier reads, both held as the file has them.
+func (bi *blendImport) timeVarying(o *blend.Object) (names []string, placed []*blend.Object) {
+	moving := map[*blend.Object]bool{}
+	var animated func(c *blend.Object) bool
+	animated = func(c *blend.Object) bool {
+		if v, ok := moving[c]; ok {
+			return v
+		}
+		moving[c] = false
+		v := len(c.Anim.Actions()) > 0 || (c.Parent != nil && animated(c.Parent))
+		moving[c] = v
+		return v
+	}
+	for _, md := range o.Modifiers {
+		if !md.Viewport || md.Kind == "armature" || blendModifiers[md.Kind] == nil || blendsim.Modifiers[md.Kind] != nil {
+			continue
+		}
+		varies := timeModifiers[md.Kind] || (md.Kind == "nodes" && blendgeo.UsesTime(md))
+		for _, field := range slices.Sorted(maps.Keys(md.Objects)) {
+			c := md.Objects[field]
+			if c == nil || (!animated(c) && !animated(o)) {
+				continue
+			}
+			varies = true
+			if !slices.Contains(placed, c) {
+				placed = append(placed, c)
+			}
+			if len(c.Value.List("constraints")) > 0 {
+				bi.bd.drop("simulation", o.Name, fmt.Sprintf("the %s modifier %q reads %s, whose constraints its clip leaves out; it follows the object's actions alone", md.Kind, md.Name, c.Name))
+			}
+			if c.Armature != nil && md.Value.String("subtarget") != "" {
+				bi.bd.drop("simulation", o.Name, fmt.Sprintf("the %s modifier %q follows a bone of %s, which its clip holds in the pose the file was saved in", md.Kind, md.Name, c.Name))
+			}
+		}
+		if varies {
+			names = append(names, md.Name)
+		}
+	}
+	if len(placed) > 0 {
+		placed = append(placed, o)
+	}
+	return names, placed
+}
+
+// placeAt moves the world transform of each object of objs to where its actions, and its parents', put it at frame, and returns what puts them back. What lies between an object and its parent, a parent bone or vertices, holds as the file has it.
+func (bi *blendImport) placeAt(objs []*blend.Object, frame float64) func() {
+	if len(objs) == 0 {
+		return func() {}
+	}
+	saved := make([]blend.Mat4, len(objs))
+	worlds := map[*blend.Object]blend.Mat4{}
+	for i, o := range objs {
+		saved[i] = o.World
+	}
+	at := make([]blend.Mat4, len(objs))
+	for i, o := range objs {
+		at[i] = worldAt(o, frame, worlds)
+	}
+	for i, o := range objs {
+		o.World = at[i]
+	}
+	return func() {
+		for i, o := range objs {
+			o.World = saved[i]
+		}
+	}
+}
+
+// worldAt returns o's world transform at frame: its own transform as its actions set it there, under its parent's at frame, memoised in worlds.
+func worldAt(o *blend.Object, frame float64, worlds map[*blend.Object]blend.Mat4) blend.Mat4 {
+	if w, ok := worlds[o]; ok {
+		return w
+	}
+	worlds[o] = o.World
+	local := o.Local
+	if len(o.Anim.Actions()) > 0 {
+		t := o.Transform
+		blend.SetTransforms(o.Blended(frame), &t, nil)
+		local = o.ParentInverse.Mul(t.Matrix())
+	}
+	w := local
+	if o.Parent != nil {
+		pinv, ok1 := o.Parent.World.Inverse()
+		linv, ok2 := o.Local.Inverse()
+		if ok1 && ok2 {
+			w = worldAt(o.Parent, frame, worlds).Mul(pinv.Mul(o.World).Mul(linv)).Mul(local)
+		} else {
+			w = o.World
+		}
+	}
+	worlds[o] = w
+	return w
 }
 
 // fluidAnim is a liquid domain whose cached meshes hang below its node, a child per cached frame and one for the domain's own mesh, which Blender shows at the frames the cache does not hold; the simulation clip shows one at a time.

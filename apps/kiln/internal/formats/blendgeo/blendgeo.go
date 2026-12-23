@@ -42,6 +42,36 @@ var Modifiers = map[string]func(o *blend.Object, m *blend.Mesh, md blend.Modifie
 	"nodes": nodesModifier,
 }
 
+// timeNodes are the nodes whose output changes with the scene's frame: the Scene Time node, a simulation zone, which steps from frame to frame, and a Bake node, which reads its bake at the frame.
+var timeNodes = map[string]bool{"GeometryNodeInputSceneTime": true, "GeometryNodeSimulationInput": true, "GeometryNodeSimulationOutput": true, "GeometryNodeBake": true}
+
+// UsesTime reports whether Geometry Nodes modifier md's node group, or a group it nests, holds a node whose output changes with the scene's frame (timeNodes), so the modifier can change from frame to frame by itself.
+func UsesTime(md blend.Modifier) bool {
+	group := md.Value.Get("node_group")
+	if !group.Valid() {
+		return false
+	}
+	t, err := gn.ReadTree(group)
+	if err != nil {
+		return false
+	}
+	seen := map[*gn.Tree]bool{}
+	var uses func(t *gn.Tree) bool
+	uses = func(t *gn.Tree) bool {
+		if t == nil || seen[t] {
+			return false
+		}
+		seen[t] = true
+		for _, n := range t.Nodes {
+			if (!n.Muted && timeNodes[n.Idname]) || uses(n.Group) {
+				return true
+			}
+		}
+		return false
+	}
+	return uses(t)
+}
+
 // nodesModifier runs the modifier's node tree. A tree with a node kiln does not evaluate goes to package blend's evaluator, which knows the Smooth by Angle asset; when that does not know it either, the error names the node and wraps blend.ErrNodeGroup, as it does for a tree without a geometry output, which Blender evaluates to an empty mesh with a warning and kiln reports, keeping the mesh.
 func nodesModifier(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error) {
 	out, err := gn.EvalModifier(env, o, m, md)
