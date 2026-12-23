@@ -1,4 +1,4 @@
-// Package gnvolume evaluates the volume nodes of Blender's geometry nodes on the sparse grids of package gn: Volume Cube, Get and Store Named Grid, Grid Info, Grid to Points, Sample Grid, Sample Grid Index, Set Grid Background and Set Grid Transform; Field to Grid and the Voxel Index input, Grid Gradient, Divergence, Curl and Laplacian, Voxelize Grid and Clip Grid; Prune Grid, Dilate and Erode Grid, Grid Mean and Grid Median; Grid to Mesh, Volume to Mesh, Mesh to Volume and Mesh to Density Grid. Import VDB is reported, since kiln reads no OpenVDB files.
+// Package gnvolume evaluates the volume nodes of Blender's geometry nodes on the sparse grids of package gn: Volume Cube, Cube Grid Topology, Get and Store Named Grid, Grid Info, Grid to Points, Sample Grid, Sample Grid Index, Set Grid Background and Set Grid Transform; Field to Grid and the Voxel Index input, Grid Gradient, Divergence, Curl and Laplacian, Voxelize Grid and Clip Grid; Prune Grid, Dilate and Erode Grid, Grid Mean and Grid Median; Grid to Mesh, Volume to Mesh, Mesh to Volume and Mesh to Density Grid. Import VDB is reported, since kiln reads no OpenVDB files.
 //
 // Written from the Blender manual (Geometry Nodes > Volume) and the values Blender 5.2 evaluates for testdata/gen/make_volume_fixtures.py, make_volume_ops_fixtures.py, make_volume_filter_fixtures.py and make_volume_mesh_fixtures.py, without reference to Blender's or OpenVDB's source code.
 package gnvolume
@@ -15,6 +15,7 @@ import (
 func Nodes() gn.Registry {
 	return gn.Registry{
 		"GeometryNodeVolumeCube":         {Exec: volumeCube},
+		"GeometryNodeCubeGridTopology":   {Exec: cubeGridTopology},
 		"GeometryNodeGetNamedGrid":       {Exec: getNamedGrid},
 		"GeometryNodeStoreNamedGrid":     {Exec: storeNamedGrid},
 		"GeometryNodeGridInfo":           {Exec: gridInfo},
@@ -145,6 +146,68 @@ func volumeCube(x *gn.Exec) error {
 	g.Prune()
 	x.Set("Volume", gn.GeometryValue(&gn.Geometry{Volume: &gn.Volume{Grids: []gn.NamedGrid{{Name: "density", Grid: g}}}}))
 	return nil
+}
+
+// cubeGridTopology makes a boolean grid whose active voxels, each true, are the Resolution voxels along each axis from index Min, the box from Bounds Min to Bounds Max divided among them: index Min's voxel sits at Bounds Min and each is (Bounds Max - Bounds Min) / Resolution a side. A resolution under 1 or an extent that is not positive makes no grid.
+func cubeGridTopology(x *gn.Exec) error {
+	lo, err := x.Single("Bounds Min", gn.TVector)
+	if err != nil {
+		return err
+	}
+	hi, err := x.Single("Bounds Max", gn.TVector)
+	if err != nil {
+		return err
+	}
+	res, err := ints(x, "Resolution X", "Resolution Y", "Resolution Z")
+	if err != nil {
+		return err
+	}
+	mn, err := ints(x, "Min X", "Min Y", "Min Z")
+	if err != nil {
+		return err
+	}
+	l, h := lo.Vec(0), hi.Vec(0)
+	min3, max3 := [3]float32{l.X, l.Y, l.Z}, [3]float32{h.X, h.Y, h.Z}
+	var size [3]float64
+	n := 1
+	for a := range 3 {
+		size[a] = (float64(max3[a]) - float64(min3[a])) / float64(res[a])
+		if res[a] < 1 || !(size[a] > 0) {
+			setGrid(x, "Topology", gn.TBool, nil)
+			return nil
+		}
+		if n *= int(res[a]); n > maxVoxels {
+			return fmt.Errorf("its %dx%dx%d voxels are more than kiln makes, %d", res[0], res[1], res[2], maxVoxels)
+		}
+	}
+	g := gn.NewGrid(gn.TBool, gn.GridValue{})
+	var t [3]float64
+	for a := range 3 {
+		t[a] = float64(min3[a]) - float64(mn[a])*size[a]
+	}
+	g.Transform = [16]float64{size[0], 0, 0, 0, 0, size[1], 0, 0, 0, 0, size[2], 0, t[0], t[1], t[2], 1}
+	for a := range res[0] {
+		for b := range res[1] {
+			for c := range res[2] {
+				g.Set([3]int32{mn[0] + a, mn[1] + b, mn[2] + c}, gn.GridValue{1}, true)
+			}
+		}
+	}
+	setGrid(x, "Topology", gn.TBool, g)
+	return nil
+}
+
+// ints reads the single integer inputs keys.
+func ints(x *gn.Exec, keys ...string) ([3]int32, error) {
+	var out [3]int32
+	for a, k := range keys {
+		v, err := x.Single(k, gn.TInt)
+		if err != nil {
+			return out, err
+		}
+		out[a] = v.I[0]
+	}
+	return out, nil
 }
 
 // maxVoxels is the most voxels a node fills, about half a gigabyte of grid.

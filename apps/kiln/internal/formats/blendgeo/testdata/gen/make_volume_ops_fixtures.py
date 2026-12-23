@@ -1,4 +1,4 @@
-# Builds testdata/grid/volops_b52.blend, objects whose Geometry Nodes modifiers change volume grids: Field to Grid with the Voxel Index input, Grid Gradient, Divergence, Curl and Laplacian, Voxelize Grid and Clip Grid. Each object's geometry is the points Grid to Points makes of the grid a case ends in; testdata/grid/volops_b52.json holds what Blender evaluates, written by gnlib.record_geometry.
+# Builds testdata/grid/volops_b52.blend, objects whose Geometry Nodes modifiers change volume grids: Field to Grid with the Voxel Index input, Grid Gradient, Divergence, Curl and Laplacian, Voxelize Grid, Clip Grid and Cube Grid Topology. Each object's geometry is the points Grid to Points makes of the grid a case ends in; testdata/grid/volops_b52.json holds what Blender evaluates, written by gnlib.record_geometry.
 #
 #   timeout 300 Blender -b --factory-startup --python make_volume_ops_fixtures.py -- <testdata dir>/grid
 import os
@@ -96,6 +96,16 @@ def topology():
     _, g = cube(c, (20, 20, 20))
     cl = c.n("GeometryNodeGridClip", {"Grid": g, "Min X": 2, "Min Y": -3, "Min Z": 5, "Max X": 13, "Max Y": 9, "Max Z": 30}, data_type="FLOAT")
     c.points(cl.outputs[0])
+    c.done()
+    # Cube Grid Topology over even and odd resolutions, offset index ranges and tiled extents, as it is and as Field to Grid fills it.
+    for name, lo, hi, res, mn in (("Cube", (-1, -1, -1), (1, 1, 1), (4, 3, 5), (0, 0, 0)), ("CubeOffset", (-0.5, 0.25, -2), (1.5, 1.0, 0.5), (7, 2, 3), (2, -3, 5)), ("CubeTiled", (0, 0, 0), (2, 2, 2), (19, 17, 9), (-4, 0, 3))):
+        c = Case("Topology" + name)
+        ct = c.n("GeometryNodeCubeGridTopology", {"Bounds Min": lo, "Bounds Max": hi, "Resolution X": res[0], "Resolution Y": res[1], "Resolution Z": res[2], "Min X": mn[0], "Min Y": mn[1], "Min Z": mn[2]})
+        c.points(ct.outputs[0], "BOOLEAN")
+        c.done()
+    c = Case("TopologyFilled")
+    ct = c.n("GeometryNodeCubeGridTopology", {"Bounds Min": (-1, 0, 0), "Bounds Max": (1, 1, 2), "Resolution X": 5, "Resolution Y": 3, "Resolution Z": 4, "Min X": 1})
+    c.points(to_grid(c, ct.outputs[0], [("G", "FLOAT", field(c))], dt_topology="BOOLEAN")["G"])
     c.done()
 
 
