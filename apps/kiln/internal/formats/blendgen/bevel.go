@@ -13,18 +13,22 @@ import (
 const (
 	bevelLimitAngle    = 8
 	bevelLimitWeight   = 16
+	bevelLimitGroup    = 32
+	bevelInvertGroup   = 4
 	bevelNoClamp       = 8192
 	bevelHardenNormals = -32768
 	bevelAffectEdges   = 1
 
-	bevelOffset = 0
-	bevelWidth  = 1
-	bevelDepth  = 2
+	bevelOffset   = 0
+	bevelWidth    = 1
+	bevelDepth    = 2
+	bevelPercent  = 3
+	bevelAbsolute = 4
 )
 
-// Bevel is Blender's Bevel modifier on edges, with the Offset, Width or Depth width type and the Superellipse profile, choosing the edges by angle, by bevel weight (each as wide as its weight times the width) or all of them, as BevelMesh bevels them. Other settings are errors naming them.
+// Bevel is Blender's Bevel modifier on edges, with the Superellipse profile and any width type, choosing the edges by angle, by bevel weight (each as wide as its weight times the width), by vertex group (the edges whose two vertices weigh at least half) or all of them, as BevelMesh bevels them. Other settings are errors naming them.
 func Bevel(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error) {
-	out, err := bevelModifier(m, md)
+	out, err := bevelModifier(o, m, md)
 	if err != nil {
 		return nil, err
 	}
@@ -32,13 +36,13 @@ func Bevel(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, erro
 }
 
 // bevelModifier is Bevel, with the kinds of the faces it makes.
-func bevelModifier(m *blend.Mesh, md blend.Modifier) (*Bevelled, error) {
+func bevelModifier(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*Bevelled, error) {
 	v := md.Value
 	switch {
 	case v.Int("affect_type") != bevelAffectEdges:
 		return nil, errors.New("bevel: affecting vertices is not evaluated")
-	case v.Int("val_flags") != bevelOffset && v.Int("val_flags") != bevelWidth && v.Int("val_flags") != bevelDepth:
-		return nil, errors.New("bevel: the Percent and Absolute width types are not evaluated")
+	case v.Int("val_flags") < bevelOffset || v.Int("val_flags") > bevelAbsolute:
+		return nil, fmt.Errorf("bevel: the width type %d is not evaluated", v.Int("val_flags"))
 	case v.Int("profile_type") != 0:
 		return nil, errors.New("bevel: the custom profile is not evaluated")
 	case int16(v.Int("flags"))&bevelHardenNormals != 0:
@@ -74,10 +78,24 @@ func bevelModifier(m *blend.Mesh, md blend.Modifier) (*Bevelled, error) {
 				opts.Widths = append(opts.Widths, float64(m.EdgeBevelWeight[i]))
 			}
 		}
+	case bevelLimitGroup:
+		// No group bevels every edge; with one, a vertex outside it weighs 0, or 1 inverted.
+		ws := groupWeights(o, m, v.String("defgrp_name"), v.Int("flags")&bevelInvertGroup != 0)
+		for _, e := range edges {
+			if ws == nil || ws[e[0]] >= 0.5 && ws[e[1]] >= 0.5 {
+				opts.Edges = append(opts.Edges, e)
+			}
+		}
 	default:
 		return nil, fmt.Errorf("bevel: the limit method %d is not evaluated", lim)
 	}
-	if t := v.Int("val_flags"); t != bevelOffset {
+	if t := v.Int("val_flags"); t == bevelPercent || t == bevelAbsolute {
+		sides, err := alongSides(m, opts, t == bevelPercent)
+		if err != nil {
+			return nil, err
+		}
+		opts.Sides, opts.Widths = sides, nil
+	} else if t != bevelOffset {
 		// Width is the distance between the bevel's two sides and Depth its distance from the edge, each turned into the offset in the faces by the angle between them.
 		fn := faceNormals(m)
 		faces := edgeFaceList(m)
@@ -101,6 +119,63 @@ func bevelModifier(m *blend.Mesh, md blend.Modifier) (*Bevelled, error) {
 		}
 	}
 	return BevelMesh(m, opts)
+}
+
+// alongSides returns the side widths of the Percent and Absolute width types, which measure each bevel's width along the face's other edge at each end of the edge (the width, times the edge's bevel weight when the weight limits the bevel, as a percentage of that edge's length or as a distance), so that a side runs at a different width at each end where the faces' corners differ. Where a side's two ends would differ and either end meets another bevelled edge, Blender moves the meeting points by a rule not reproduced here, which is an error.
+func alongSides(m *blend.Mesh, opts BevelOptions, percent bool) ([][4]float64, error) {
+	bevelled := make(map[[2]int32]bool, len(opts.Edges))
+	for _, e := range opts.Edges {
+		bevelled[edgeKey(e[0], e[1])] = true
+	}
+	// side returns the widths at a and b of the side of edge a-b in the face whose corner runs from a to b, before the face's corner pa at a and after its corner nb at b, and whether each end meets a bevelled edge.
+	side := func(a, b, pa, nb int32, amount float64) (wa, wb float64, meets bool) {
+		width := func(x, y, other int32) float64 {
+			u := norm3(sub3(f64(m.Positions[y]), f64(m.Positions[x])))
+			n := sub3(f64(m.Positions[other]), f64(m.Positions[x]))
+			l := len3(n)
+			along := amount
+			if percent {
+				along = amount / 100 * l
+			}
+			return along * len3(cross3(u, scale3(n, 1/l)))
+		}
+		return width(a, b, pa), width(b, a, nb), bevelled[edgeKey(a, pa)] || bevelled[edgeKey(b, nb)]
+	}
+	type run struct{ pa, nb int32 }
+	runs := map[[2]int32]run{}
+	for f := range m.Faces() {
+		lo, hi := m.Face(f)
+		n := hi - lo
+		at := func(i int) int32 { return m.CornerVerts[lo+(i%n+n)%n] }
+		for i := range n {
+			runs[[2]int32{at(i), at(i + 1)}] = run{at(i - 1), at(i + 2)}
+		}
+	}
+	out := make([][4]float64, len(opts.Edges))
+	for i, e := range opts.Edges {
+		amount := opts.Width
+		if opts.Widths != nil {
+			amount *= opts.Widths[i]
+		}
+		// The left face runs from the edge's start to its end and the right face back.
+		for k, r := range [2][2]int32{{e[0], e[1]}, {e[1], e[0]}} {
+			c, ok := runs[r]
+			if !ok {
+				continue
+			}
+			wa, wb, meets := side(r[0], r[1], c.pa, c.nb, amount)
+			if meets && math.Abs(wa-wb) > 1e-6*(1+max(wa, wb)) {
+				return nil, fmt.Errorf("bevel: the %s widths of edge %d-%d differ at its two ends where it meets another bevelled edge, which is not evaluated", map[bool]string{true: "Percent", false: "Absolute"}[percent], e[0], e[1])
+			}
+			// Sides holds the start in the left face, the start in the right, the end in the left and the end in the right.
+			if k == 0 {
+				out[i][0], out[i][2] = wa, wb
+			} else {
+				out[i][3], out[i][1] = wa, wb
+			}
+		}
+	}
+	return out, nil
 }
 
 // BevelOptions configures BevelMesh.
@@ -598,11 +673,12 @@ func (b *beveller) firstFace(v int32) int32 {
 	return f
 }
 
-// onEdge is the point nearest p on the line of edge k.
+// onEdge is the point of edge k nearest p, one of its ends where p lies beyond it.
 func (b *beveller) onEdge(p vec3, k [2]int32) vec3 {
 	o := b.pos[k[0]]
-	d := norm3(sub3(b.pos[k[1]], o))
-	return add3(o, scale3(d, dot3(sub3(p, o), d)))
+	e := sub3(b.pos[k[1]], o)
+	l := math.Sqrt(dot3(e, e))
+	return add3(o, scale3(e, max(0, min(l, dot3(sub3(p, o), e)/l))/l))
 }
 
 func cmpKey(x, y [2]int32) int {
@@ -634,8 +710,9 @@ func (b *beveller) cornerPoint(v, c int32) error {
 	case bi && bo:
 		s, t := wo/sin, wi/sin
 		off := add3(scale3(a, s), scale3(d, t))
-		b.reached(v, p, dot3(off, a))
-		b.reached(v, n, dot3(off, d))
+		// Each offset reaches along the other edge as far as its side crosses it, or at an obtuse corner as far as the point where they meet lies along it.
+		b.reached(v, p, math.Min(s, dot3(off, a)))
+		b.reached(v, n, math.Min(t, dot3(off, d)))
 		id := b.add(add3(o, off), v)
 		b.meet[id] = true
 		b.at[c] = id
@@ -769,6 +846,15 @@ func (b *beveller) patch(v int32, cs []int32, emit func([]int32, int32, int, []v
 				return errors.New("bevel: a corner of two segments whose profiles do not share their centre is not evaluated")
 			}
 			centre = c
+		}
+		// Where its offsets differ, Blender moves the profiles' middles by a rule not reproduced here.
+		w0, _ := b.offset(cs[0], v)
+		for _, c := range cs {
+			wi, _ := b.offset(b.prev[c], v)
+			wo, _ := b.offset(c, v)
+			if math.Abs(wi-w0) > 1e-9*(1+w0) || math.Abs(wo-w0) > 1e-9*(1+w0) {
+				return errors.New("bevel: a corner of two segments whose offsets differ is not evaluated")
+			}
 		}
 		// Its middle is where the superellipsoid through the corner's offset points meets the diagonal between them: the sum of their offsets from the centre scaled by the number of them to the power -1/r, r the profile's exponent.
 		var sum vec3

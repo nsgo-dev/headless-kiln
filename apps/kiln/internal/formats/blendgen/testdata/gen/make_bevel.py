@@ -79,6 +79,19 @@ def cube(name, weights=None, smooth=False):
     return me
 
 
+def block(name, base, weights=None):
+    """A prism 1.4 m tall on the quad base, its edges given bevel weights by edge index."""
+    me = bpy.data.meshes.new(name)
+    v = [(x, y, z) for z in (-0.7, 0.7) for x, y in base]
+    me.from_pydata(v, [], [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)])
+    me.update()
+    if weights:
+        bw = me.attributes.new("bevel_weight_edge", "FLOAT", "EDGE")
+        for i, w in weights.items():
+            bw.data[i].value = w
+    return me
+
+
 def cylinder(name, n=16):
     """A closed cylinder of radius 1 and height 2 with n sides."""
     me = bpy.data.meshes.new(name)
@@ -151,9 +164,34 @@ for name, w, weights in (("LongClamped", 1.2, None), ("LongOneEdge", 1.5, {3: 1.
 # Profiles of other shapes and odd numbers of segments along one edge, whose points lie equal chords apart.
 obj("CubeOneEdge5Shape", cube("CubeOneEdge5Shape", {0: 1.0}), limit_method="WEIGHT", segments=5, profile=0.7)
 obj("CubeOneEdge3Shape", cube("CubeOneEdge3Shape", {0: 1.0}), limit_method="WEIGHT", segments=3, profile=0.3)
-# Settings kiln reports: affecting vertices and the Percent width type.
+# The Percent and Absolute width types measure along each face's other edge at each end: on parallelogram faces, whose corners agree at both ends of every edge, clamped and on weighted edges, on a long box, whose two-segment corners kiln reports, and on one edge of a box with a slanted side, whose two ends differ.
+para = [(0, 0), (2, 0), (2.8, 1.5), (0.8, 1.5)]
+skew = [(-1, -1), (1, -1), (1.6, 1), (-1, 1)]
+obj("ParaPercent", block("ParaPercent", para), limit_method="NONE", segments=1, offset_type="PERCENT", width_pct=10)
+obj("ParaAbsolute", block("ParaAbsolute", para), limit_method="NONE", segments=1, offset_type="ABSOLUTE")
+obj("ParaPercentClamped", block("ParaPercentClamped", para), limit_method="NONE", segments=1, offset_type="PERCENT", width_pct=70)
+obj("ParaClamped", block("ParaClamped", para), limit_method="NONE", segments=1, width=0.9)
+obj("ParaPercentWeights", block("ParaPercentWeights", para, {3: 0.5, 1: 1.0}), limit_method="WEIGHT", segments=2, offset_type="PERCENT", width_pct=10)
+long_me = cube("LongPercent")
+for vert in long_me.vertices:
+    vert.co.x *= 3
+obj("LongPercent", long_me, limit_method="NONE", segments=1, offset_type="PERCENT", width_pct=10)
+long_me = cube("LongPercent2")
+for vert in long_me.vertices:
+    vert.co.x *= 3
+obj("LongPercent2", long_me, limit_method="NONE", segments=2, offset_type="PERCENT", width_pct=10)
+obj("SkewAbsoluteEdge", block("SkewAbsoluteEdge", skew, {3: 1.0}), limit_method="WEIGHT", segments=2, offset_type="ABSOLUTE")
+obj("SkewPercentEdge", block("SkewPercentEdge", skew, {3: 1.0}), limit_method="WEIGHT", segments=3, offset_type="PERCENT", width_pct=10)
+obj("SkewAbsolute", block("SkewAbsolute", skew), limit_method="NONE", segments=1, offset_type="ABSOLUTE")
+# The vertex group limit bevels the edges whose two vertices weigh at least half, or at most half inverted, a vertex outside the group weighing 0.
+for name, invert in (("CubeGroup", False), ("CubeGroupInvert", True)):
+    ob = obj(name, cube(name), limit_method="VGROUP", segments=2, invert_vertex_group=invert)
+    limit = ob.vertex_groups.new(name="Limit")
+    for v, w in ((0, 1.0), (1, 1.0), (2, 0.5), (3, 0.4)):
+        limit.add([v], w, "REPLACE")
+    ob.modifiers["Bevel"].vertex_group = "Limit"
+# Settings kiln reports: affecting vertices.
 obj("CubeVertices", cube("CubeVertices"), True, limit_method="NONE", affect="VERTICES")
-obj("CubePercent", cube("CubePercent"), True, limit_method="NONE", offset_type="PERCENT")
 
 
 dg = bpy.context.evaluated_depsgraph_get()
@@ -174,7 +212,7 @@ for ob in bpy.data.objects:
         "PF": [round(d.value, 6) for d in me.attributes["pf"].data],
         "PI": [d.value for d in me.attributes["pi"].data],
         "PB": [d.value for d in me.attributes["pb"].data],
-        "Group": [next((round(g.weight, 6) for g in v.groups), -1) for v in me.vertices],
+        "Group": [next((round(g.weight, 6) for g in v.groups if ob.vertex_groups[g.group].name == "Group"), -1) for v in me.vertices],
         "EdgeVerts": [list(e.vertices) for e in me.edges],
         "EF": [round(d.value, 6) for d in me.attributes["ef"].data],
         "Seam": [e.use_seam for e in me.edges],

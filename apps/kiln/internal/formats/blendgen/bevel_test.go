@@ -32,8 +32,8 @@ type bevelGolden struct {
 	FF        []float64
 }
 
-// bevelReported are the objects whose bevel kiln reports rather than evaluates, besides the settings make_bevel.py lists: corner patches of three or more segments, and edges of different widths meeting where Blender moves the offsets along them.
-var bevelReported = []string{"CubeSeg3", "CubeSeg4", "CubeSeg5", "CubeWeights"}
+// bevelReported are the objects whose bevel kiln reports rather than evaluates, besides the settings make_bevel.py lists: corner patches of three or more segments or of two with different offsets, and edges of different widths meeting, or Absolute widths that differ at an edge's two ends, where Blender moves the offsets along them.
+var bevelReported = []string{"CubeSeg3", "CubeSeg4", "CubeSeg5", "CubeWeights", "SkewAbsolute", "LongPercent2"}
 
 // TestBevelMatchesBlender holds the Bevel modifier to the meshes Blender evaluates: the counts exactly, each of Blender's vertices within 1e-4 of one of kiln's, and each of its faces one of kiln's through the same positions, wound the same way, with its material slot, shading and attributes, each vertex's and edge's attributes too; and the settings kiln does not evaluate errors.
 func TestBevelMatchesBlender(t *testing.T) {
@@ -70,7 +70,7 @@ func TestBevelMatchesBlender(t *testing.T) {
 		}
 		seen++
 		t.Run(o.Name, func(t *testing.T) {
-			res, err := bevelModifier(o.Mesh, o.Modifiers[0])
+			res, err := bevelModifier(o, o.Mesh, o.Modifiers[0])
 			if !ok || slices.Contains(bevelReported, o.Name) {
 				if err == nil {
 					t.Fatal("no error for a bevel kiln does not evaluate")
