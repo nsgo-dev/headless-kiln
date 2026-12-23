@@ -65,7 +65,13 @@ func ConvertArray(a *Array, to Type) *Array {
 // NormalInput is each element's unit normal on a mesh: a face's by Newell's method, a vertex's from its faces weighted by their angles at it, a corner's as Blender shades it (by flat faces, sharp edges and custom normals), and an edge's the mean of its vertices' normalized. Elements of other components read (0, 0, 1).
 type NormalInput struct{}
 
+// CurveNormals returns the normal at each point of curves c; package gncurve, which evaluates curves, sets it.
+var CurveNormals func(c *Curves) *Array
+
 func (NormalInput) Eval(c *Context) (*Array, error) {
+	if cv, ok := c.Comp.(*Curves); ok && CurveNormals != nil {
+		return cv.Adapt(CurveNormals(cv), Point, c.Domain)
+	}
 	m, ok := c.Comp.(*Mesh)
 	if !ok {
 		return VecValue(Vec3{Z: 1}), nil

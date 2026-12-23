@@ -95,3 +95,46 @@ func (s *Spline) nurbsWeights() [][]Term {
 	}
 	return out
 }
+
+// CatmullRom returns the control points and shares of each evaluated point of a Catmull-Rom curve of n points, as curve geometry evaluates one: Resolution points per span on the uniform Catmull-Rom spline through the points, n-1 spans or n when cyclic, the ends of an open curve repeated to bound its first and last span, and an open curve's last point. A single point is itself.
+func CatmullRom(n, resolution int, cyclic bool) [][]Term {
+	switch n {
+	case 0:
+		return nil
+	case 1:
+		return [][]Term{{{0, 1}}}
+	}
+	res := max(1, resolution)
+	spans := n - 1
+	if cyclic {
+		spans = n
+	}
+	at := func(i int) int {
+		switch {
+		case cyclic:
+			return (i%n + n) % n
+		case i < 0:
+			return 0
+		case i >= n:
+			return n - 1
+		}
+		return i
+	}
+	var out [][]Term
+	for s := range spans {
+		for j := range res {
+			t := float64(j) / float64(res)
+			t2, t3 := t*t, t*t*t
+			w := [4]float64{0.5 * (-t3 + 2*t2 - t), 0.5 * (3*t3 - 5*t2 + 2), 0.5 * (-3*t3 + 4*t2 + t), 0.5 * (t3 - t2)}
+			terms := make([]Term, 4)
+			for q := range 4 {
+				terms[q] = Term{at(s - 1 + q), w[q]}
+			}
+			out = append(out, terms)
+		}
+	}
+	if !cyclic {
+		out = append(out, []Term{{n - 1, 1}})
+	}
+	return out
+}
