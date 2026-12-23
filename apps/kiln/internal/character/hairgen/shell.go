@@ -310,6 +310,10 @@ func buildShell(sp shellSpec) *shell {
 		wl[j], wr[j], have[j] = max(sp.ax-lo-sp.outset, 0), max(hi-sp.ax-sp.outset, 0), true
 		s.top = j
 	}
+	// With no row of hair over the scalp, as when the views' hair lies wholly above or below it, there is no shell to lay; the angles' walks below start at the top row.
+	if s.top < 0 {
+		return s
+	}
 	// Smooth the widths over a few rows; single rows of the views' paint step.
 	smooth := func(v []float64, k int) []float64 {
 		out := slices.Clone(v)

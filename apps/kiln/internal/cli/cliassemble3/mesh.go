@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/character/hairgen"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
@@ -537,6 +538,11 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 					add = sceneproject.AddHairFromMesh
 				}
 				hrep, looks, err := add(sc.Built, concept, backView, parts, kinds)
+				var mm *hairgen.MismatchError
+				if errors.As(err, &mm) {
+					doc.Diagnostics = append(doc.Diagnostics, hairViewsMismatch(facePartsPath, hairPartsPath, parts.IoU, mm))
+					return a.Finish(asJSON, &doc, &doc.JSONResult)
+				}
 				if err != nil {
 					return clicore.Usagef("-hair-parts %s: %v", hairPartsPath, err)
 				}
@@ -980,6 +986,23 @@ func defineMesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 }
 
 // paintedFaceWarning warns when the arkit or visemes sets, given without vrm, found the face's eyes and mouth painted on it: they move the surface alone, which carries painted features only as far as its vertices move, so a painted eye far taller than a modelled one stays mostly open under eyeBlink.
+// hairViewsMismatch is the error for -hair-parts views, front and back, whose hair the front view's registration to the model's head, at head silhouette IoU iou, places off the head template's scalp, as mm measures.
+func hairViewsMismatch(front, back string, iou float64, mm *hairgen.MismatchError) diag.Diagnostic {
+	msg := fmt.Sprintf("the hair of the views %s and %s has no part thicker than %.1f mm to lay over the head template", front, back, 2000*mm.Opened)
+	if !mm.Thin {
+		where := "above"
+		if mm.Below() {
+			where = "below"
+		}
+		msg = fmt.Sprintf("the hair of the views %s and %s, placed on the model as %s registered to its head (head silhouette IoU %.3f), lies from %.3f to %.3f m, %s the head template's scalp, from %.3f to %.3f m, so none of it lies over the head", front, back, front, iou, mm.HairLo, mm.HairHi, where, mm.ScalpLo, mm.ScalpHi)
+	}
+	return diag.Diagnostic{
+		Severity: diag.Error, Code: diag.CodeHairViewsMismatch, Stage: diag.StageMesh, File: front,
+		Message: msg,
+		Fix:     "give -face-parts and -hair-parts a front and a back view of this character, framed alike, whose head and hair outline match the model's, as a matching front view registers with an IoU near 1, or build the clumps from the model's own hair with -hair-from mesh",
+	}
+}
+
 func paintedFaceWarning(inPath string, presets []string, face *sceneface.FaceLandmarks) []diag.Diagnostic {
 	if face == nil || face.Painted == nil || slices.Contains(presets, "vrm") {
 		return nil

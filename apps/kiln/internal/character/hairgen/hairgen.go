@@ -161,6 +161,55 @@ func readViews(sp Spec) (*Hair, views, error) {
 	return h, views{chinPx: chinPx, headPx: headPx, bandF: bandF, f2bv: f2bv}, nil
 }
 
+// MismatchError is Build's error when none of the views' hair, placed on the model by the front view's frame, lies at the heights of the scalp, so no shell lies over it: views that do not match the model place it above or below the head.
+type MismatchError struct {
+	// HairLo and HairHi are the lowest and highest heights of the views' hair, in metres, and ScalpLo and ScalpHi the scalp's.
+	HairLo, HairHi   float64
+	ScalpLo, ScalpHi float64
+	// Thin is set when no part of the views' hair is thicker than twice Opened, the radius in metres under which the shell ignores its strands, so HairLo and HairHi are zero.
+	Thin   bool
+	Opened float64
+}
+
+// Below reports whether the views' hair lies below the scalp, rather than above it.
+func (e *MismatchError) Below() bool { return e.HairHi < e.ScalpLo }
+
+func (e *MismatchError) Error() string {
+	if e.Thin {
+		return fmt.Sprintf("hairgen: the views' hair has no part thicker than %.1f mm for the shell to follow", 2000*e.Opened)
+	}
+	where := "above"
+	if e.Below() {
+		where = "below"
+	}
+	return fmt.Sprintf("hairgen: the views' hair, from %.3f to %.3f m, lies %s the scalp, from %.3f to %.3f m, none of it over the head", e.HairLo, e.HairHi, where, e.ScalpLo, e.ScalpHi)
+}
+
+// newMismatchError measures how the views' hair, as the shell reads it from of and ob, misses the scalp.
+func newMismatchError(scalp []Tri, of, ob *worldMask, opened float64) *MismatchError {
+	e := &MismatchError{ScalpLo: math.Inf(1), ScalpHi: math.Inf(-1), Opened: opened}
+	for _, t := range scalp {
+		for _, p := range t {
+			e.ScalpLo, e.ScalpHi = min(e.ScalpLo, p[1]), max(e.ScalpHi, p[1])
+		}
+	}
+	lo, hi := math.Inf(1), math.Inf(-1)
+	for _, m := range []*worldMask{of, ob} {
+		for j := range m.h {
+			if slices.Contains(m.bits[j*m.w:(j+1)*m.w], true) {
+				y := m.y0 - (float64(j)+0.5)*m.px
+				lo, hi = min(lo, y), max(hi, y)
+			}
+		}
+	}
+	if hi >= lo {
+		e.HairLo, e.HairHi = lo, hi
+	} else {
+		e.Thin = true
+	}
+	return e
+}
+
 // Build makes the hair.
 func Build(sp Spec) (*Hair, error) {
 	h, vs, err := readViews(sp)
@@ -222,7 +271,7 @@ func Build(sp Spec) (*Hair, error) {
 	outset := 0.025 * headM
 	sh := buildShell(shellSpec{ax: ax, az: az, front: of, back: ob, frontFull: h.wFront, backFull: h.wBack, scalp: scalp, cl: body, thick: thick, yLo: botY, yHi: topY + 0.01, backVolume: 0.95, frontVolume: 0.55, outset: outset, chin: sp.Chin})
 	if sh.top < 0 {
-		return nil, errors.New("hairgen: the views' hair has no rows")
+		return nil, newMismatchError(sp.Scalp, of, ob, openR)
 	}
 	h.shell, h.scalp, h.chin = sh, scalp, sp.Chin
 	tips := findTips(sh, 0.018*headM)
