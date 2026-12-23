@@ -43,7 +43,7 @@ func tflpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&transpose, "transpose", defaults.Transpose, "swap X and Y axes (WxH -> HxW)")
 	fs.BoolVar(&normalMap, "normal-map", defaults.NormalMap, "transform tangent-space normal (nx, ny) vectors consistently with the spatial operation")
 	fs.BoolVar(&directX, "directx", defaults.DirectX, "interpret normal map green channel using DirectX (-Y) convention instead of OpenGL (+Y)")
-	fs.BoolVar(&swapNormalY, "swap-normal-y", defaults.SwapNormalY, "invert green channel (G = 255 - G) to convert OpenGL <-> DirectX normal maps")
+	fs.BoolVar(&swapNormalY, "flip-y", defaults.SwapNormalY, "invert green channel (G = 255 - G) to convert OpenGL <-> DirectX normal maps")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {

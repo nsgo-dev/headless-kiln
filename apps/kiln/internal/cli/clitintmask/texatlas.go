@@ -102,8 +102,8 @@ func defineTexAtlas(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 	fs.IntVar(&extrude, "extrude", mediasprite.DefaultSpriteAtlasExtrude, "outer edge bleed extrusion in `pixels` around each sprite (>= 0)")
 	fs.BoolVar(&trim, "trim", true, "auto-trim transparent alpha borders while preserving original pivot offsets")
 	fs.BoolVar(&pow2, "pow2", true, "round atlas width and height up to minimal power of two")
-	fs.StringVar(&format, "format", mediasprite.SpriteAtlasFormatJSON, "metadata `format`: json, phaser, godot, unity, libgdx, spine, starling, cocos2d or nsgo (the JSON NSGo Game's sprite.LoadAtlas loads, one file per -multipack page)")
-	fs.BoolVar(&rotate, "rotate", false, "let MaxRects turn sprites 90 degrees where they pack tighter, in the direction -format's engine reads (not godot, unity or nsgo)")
+	fs.StringVar(&format, "atlas-format", mediasprite.SpriteAtlasFormatJSON, "metadata `format`: json, phaser, godot, unity, libgdx, spine, starling, cocos2d or nsgo (the JSON NSGo Game's sprite.LoadAtlas loads, one file per -multipack page)")
+	fs.BoolVar(&rotate, "rotate", false, "let MaxRects turn sprites 90 degrees where they pack tighter, in the direction -atlas-format's engine reads (not godot, unity or nsgo)")
 	fs.BoolVar(&multipack, "multipack", false, "start a new page <name>-<n> whenever sprites no longer fit -max-size, instead of failing; libgdx, spine and godot list every page in one file")
 	fs.BoolVar(&alias, "alias", false, "store pixel-identical sprites once, every name pointing at the shared rectangle")
 	fs.StringVar(&scales, "scales", "", "comma-separated `scales`, such as 1,0.5: pack each scale of the sprites as its own variant, 1 as <name> and others as <name>@<scale>x")
@@ -136,7 +136,7 @@ func defineTexAtlas(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error 
 		}
 		fmtName, err := mediasprite.ParseSpriteAtlasFormat(format)
 		if err != nil {
-			return clicore.Usagef("-format: %v", err)
+			return clicore.Usagef("-atlas-format: %v", err)
 		}
 		opts := mediasprite.SpriteAtlasOptions{
 			MaxSize: maxSize,

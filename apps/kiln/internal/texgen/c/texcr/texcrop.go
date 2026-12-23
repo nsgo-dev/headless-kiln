@@ -47,7 +47,7 @@ func tcrpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&width, "width", 0, "explicit crop width in `pixels` (>0; disables -auto)")
 	fs.IntVar(&height, "height", 0, "explicit crop height in `pixels` (>0; disables -auto)")
 	fs.IntVar(&pad, "pad", 0, "safety margin `pixels` added on each side of the cropped sprite (>=0)")
-	fs.BoolVar(&pot, "pot", false, "pad the output canvas to the next power-of-two dimensions")
+	fs.BoolVar(&pot, "pow2", false, "pad the output canvas to the next power-of-two dimensions")
 	fs.BoolVar(&square, "square", false, "pad the output canvas into a square (max(w, h) x max(w, h))")
 	fs.StringVar(&align, "align", mediatexpack.TexCropAlignCenter, "sprite `alignment` inside padded canvas: center, top-left, or bottom-center")
 	fs.StringVar(&bg, "bg", "transparent", "padded margin fill `color`: transparent, #RRGGBB, or #RRGGBBAA")

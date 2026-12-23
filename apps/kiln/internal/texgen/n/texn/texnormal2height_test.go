@@ -88,7 +88,7 @@ func TestTexNormal2HeightCLIEndToEnd(t *testing.T) {
 		t.Fatalf("expected opaque alpha 255, got %d", got.NRGBAAt(24, 24).A)
 	}
 
-	// Plain text mode with -invert and -flip-y.
+	// Plain text mode with -invert and -directx.
 	invPath := filepath.Join(dir, "height_inv.png")
 	stdout.Reset()
 	stderr.Reset()
@@ -97,7 +97,7 @@ func TestTexNormal2HeightCLIEndToEnd(t *testing.T) {
 		"-in", inPath,
 		"-o", invPath,
 		"-invert",
-		"-flip-y",
+		"-directx",
 		"-wrap=false",
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texnormal2height plain exit %d, stderr=%s", code, stderr.String())

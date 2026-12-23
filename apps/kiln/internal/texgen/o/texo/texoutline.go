@@ -39,7 +39,7 @@ func toutDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		out           string
 		asJSON        bool
 	)
-	fs.IntVar(&alphaCutoff, "alpha-cutoff", 128, "minimum alpha `value` (0..255) treated as foreground")
+	fs.IntVar(&alphaCutoff, "alpha-threshold", 128, "minimum alpha `value` (0..255) treated as foreground")
 	fs.Float64Var(&outlineWidth, "outline-width", 2.0, "solid outline width in `pixels` (0..64)")
 	fs.StringVar(&outlineColor, "outline-color", "#000000", "outline hex `color` (#RRGGBB or #RRGGBBAA)")
 	fs.Float64Var(&glowRadius, "glow-radius", 0.0, "outer radial glow radius in `pixels` (0..64)")
@@ -62,7 +62,7 @@ func toutDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("texoutline needs -o <output-image>")
 		}
 		if alphaCutoff < 0 || alphaCutoff > 255 {
-			return clikit.Usagef("-alpha-cutoff must be between 0 and 255, got %d", alphaCutoff)
+			return clikit.Usagef("-alpha-threshold must be between 0 and 255, got %d", alphaCutoff)
 		}
 		if err := toutCheckFlagRange("outline-width", outlineWidth, 0.0, 64.0); err != nil {
 			return err

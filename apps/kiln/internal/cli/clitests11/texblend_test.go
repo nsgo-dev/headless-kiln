@@ -48,7 +48,7 @@ func TestTexBlendCLI(t *testing.T) {
 	code := cliassetgraph.Run([]string{
 		"texblend", basePath, layerPath,
 		"-mode", "multiply",
-		"-factor", "1.0",
+		"-mix", "1.0",
 		"-tile-layer", "2",
 		"-o", mulOut,
 		"-json",
@@ -134,8 +134,8 @@ func TestTexBlendCLIUsageErrors(t *testing.T) {
 		{"texblend", a, "-o", out},
 		{"texblend", a, b},
 		{"texblend", a, b, "-mode", "invalid-mode", "-o", out},
-		{"texblend", a, b, "-factor", "1.5", "-o", out},
-		{"texblend", a, b, "-factor", "-0.2", "-o", out},
+		{"texblend", a, b, "-mix", "1.5", "-o", out},
+		{"texblend", a, b, "-mix", "-0.2", "-o", out},
 		{"texblend", a, b, "-tile-layer", "0", "-o", out},
 		{"texblend", a, b, "-tile-layer", "-2", "-o", out},
 	}

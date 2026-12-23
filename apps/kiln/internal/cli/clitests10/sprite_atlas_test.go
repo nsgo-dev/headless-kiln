@@ -36,7 +36,7 @@ func TestSpriteAtlasFormats(t *testing.T) {
 	}{
 		{"static", []string{sc, "-dirs", "4", "-size", "16x16"}, 4, 0},
 		{"walk", []string{sc, "-anim", filepath.Join(charDir, "walk.cutscene.yaml"), "-fps", "2", "-dirs", "2", "-size", "16x16"}, 4, 2},
-		{"pixel", []string{sc, "-dirs", "2", "-size", "16x16", "-pixel-art", "-trim", "-pot"}, 2, 0},
+		{"pixel", []string{sc, "-dirs", "2", "-size", "16x16", "-pixel-art", "-trim", "-pow2"}, 2, 0},
 	} {
 		doc, png, data := clitest4.BakeAtlas(t, dir, tc.name, tc.args...)
 		if doc.AtlasFormat != spritesheet.FormatTexturePacker {

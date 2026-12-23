@@ -57,7 +57,7 @@ func writePolygonFixture(t *testing.T) string {
 
 func TestTexAtlasPolygonEndToEnd(t *testing.T) {
 	in := writePolygonFixture(t)
-	out, doc := runTexAtlas(t, in, "-format", "phaser", "-polygon", "-pow2=false")
+	out, doc := runTexAtlas(t, in, "-atlas-format", "phaser", "-polygon", "-pow2=false")
 	if doc.Packing != mediasprite.SpritePackingPolygon || doc.PolygonArea != doc.Width*doc.Height || doc.PolygonArea >= doc.RectArea || doc.Count != 6 {
 		t.Fatalf("packing %q: %dx%d, polygon %d px, rectangles %d px, %d sprites", doc.Packing, doc.Width, doc.Height, doc.PolygonArea, doc.RectArea, doc.Count)
 	}
@@ -87,7 +87,7 @@ func TestTexAtlasPolygonEndToEnd(t *testing.T) {
 	}
 
 	// The same inputs write the same bytes.
-	again, _ := runTexAtlas(t, in, "-format", "phaser", "-polygon", "-pow2=false")
+	again, _ := runTexAtlas(t, in, "-atlas-format", "phaser", "-polygon", "-pow2=false")
 	for _, f := range []string{"hud.png", "hud.json"} {
 		if texatlasFileHash(t, filepath.Join(out, f)) != texatlasFileHash(t, filepath.Join(again, f)) {
 			t.Fatalf("%s differs between runs", f)
@@ -95,7 +95,7 @@ func TestTexAtlasPolygonEndToEnd(t *testing.T) {
 	}
 
 	for format, want := range map[string]string{"cocos2d": "<key>verticesUV</key>", "unity": `"triangles"`, "json": `"packing": "polygon"`} {
-		out, _ := runTexAtlas(t, in, "-format", format, "-polygon", "-rotate="+fmt.Sprint(format != "unity"), "-pow2=false")
+		out, _ := runTexAtlas(t, in, "-atlas-format", format, "-polygon", "-rotate="+fmt.Sprint(format != "unity"), "-pow2=false")
 		ext := ".json"
 		if format == "cocos2d" {
 			ext = ".plist"
@@ -109,13 +109,13 @@ func TestTexAtlasPolygonEndToEnd(t *testing.T) {
 		}
 	}
 
-	code, stdout, _ := runTexAtlasText(t, in, "-format", "json", "-polygon", "-pow2=false")
+	code, stdout, _ := runTexAtlasText(t, in, "-atlas-format", "json", "-polygon", "-pow2=false")
 	if code != clicore.ExitOK || !strings.Contains(stdout, "polygon packing:") {
 		t.Fatalf("text report (exit %d):\n%s", code, stdout)
 	}
 	for _, args := range [][]string{
-		{"-format", "godot", "-polygon"},
-		{"-format", "starling", "-polygon"},
+		{"-atlas-format", "godot", "-polygon"},
+		{"-atlas-format", "starling", "-polygon"},
 		{"-polygon", "-polygon-verts", "3"},
 		{"-polygon", "-threshold", "1"},
 		{"-polygon", "-dilate", "-1px"},

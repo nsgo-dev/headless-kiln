@@ -41,7 +41,7 @@ func TestTexEmbossCLIOperations(t *testing.T) {
 		"-blend", "replace",
 		"-light-color", "#fff8e8",
 		"-shadow-color", "#101828",
-		"-tile=true",
+		"-wrap=true",
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -71,14 +71,14 @@ func TestTexEmbossCLIOperations(t *testing.T) {
 			got.NRGBAAt(16, 8), got.NRGBAAt(16, 24))
 	}
 
-	// Text output with overlay blend and -tile=false.
+	// Text output with overlay blend and -wrap=false.
 	overlayOut := filepath.Join(dir, "overlay.png")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"texemboss", inPath,
 		"-blend", "overlay",
-		"-tile=false",
+		"-wrap=false",
 		"-o", overlayOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texemboss overlay exit %d, stderr=%s", code, stderr.String())

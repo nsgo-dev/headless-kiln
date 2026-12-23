@@ -115,7 +115,7 @@ func TestTexSpriteLightFlipY(t *testing.T) {
 		}
 	}
 	if !bytes.Equal(gl.AO.Pix, dx.AO.Pix) {
-		t.Fatal("-flip-y changed the AO")
+		t.Fatal("-directx changed the AO")
 	}
 }
 

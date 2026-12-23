@@ -554,7 +554,7 @@ kiln sprite [flags] [<scene.yaml>]
 | `-palette N` |  | -pixel-art palette: a colour count N (2-256) chosen by median cut over the whole sheet, or a fixed palette file (.hex, one RRGGBB per line, GIMP .gpl, JASC .pal, or .png of its colours) |
 | `-pixel-art` |  | pixel-art sprites: render each cell -oversample times larger, shrink it with -filter, and make every pixel fully opaque or fully transparent; enables -palette, -dither and -outline |
 | `-points names` |  | comma-separated object ids or bone names projected into every frame as named points (meta.slices in the TexturePacker atlas, which sprite.LoadAtlas reads as Frame.Point) |
-| `-pot` |  | round the sheet's width and height up to powers of two |
+| `-pow2` |  | round the sheet's width and height up to powers of two |
 | `-ppm N` |  | -fit scale for every subject: pixels per metre N, or shared for the largest at which every subject fits (default each subject's own) |
 | `-projection preset` |  | orthographic projection preset that sets -elevation: isometric (true isometric, 35.264 degrees down) or dimetric (2:1 pixel-art dimetric, 30 degrees down), as kiln render -view isometric and dimetric; with -start-angle 45 a subject's ground edges along X and Z line up with isometric or 2:1 tiles |
 | `-shading mode` | `lit` | shading mode: lit, anime, clay, unlit, depth, normal, id, face-orientation, uv, matcap, ao or weights |
@@ -11286,9 +11286,9 @@ kiln spriteframes [flags] <frames-dir|frame.png...|'glob'|anim.gif>
 | --- | --- | --- |
 | `-anchor mode` | `bottom-center` | hold the subject's bounding box in place across frames: mode bottom-center (feet planted), center or none |
 | `-aseprite file` |  | write the flipbook as an Aseprite file (.aseprite or .ase) with its times and a tag |
+| `-atlas-format format` | `phaser` | atlas metadata format, as kiln texatlas takes it: phaser (TexturePacker JSON Hash with frame tags, which NSGo Game's sprite.LoadAtlas plays), godot, json, unity, libgdx, spine, starling, cocos2d or nsgo; phaser, godot and json carry the frame times |
 | `-dedupe` |  | merge identical consecutive frames into one frame shown for their total time |
 | `-despill strength` | `1` | strength (0-1) taking the key's colour out of the pixels within 2 of the matte's edge, which become the subject's colour nearby and as transparent as their share of the key |
-| `-format format` | `phaser` | atlas metadata format, as kiln texatlas takes it: phaser (TexturePacker JSON Hash with frame tags, which NSGo Game's sprite.LoadAtlas plays), godot, json, unity, libgdx, spine, starling, cocos2d or nsgo; phaser, godot and json carry the frame times |
 | `-fps rate` |  | frame rate replacing the source's timing (default a GIF's delays, else a manifest.json's fps, else 12) |
 | `-gif GIF` |  | write a preview GIF with the frame times over a checkerboard, enlarged to at least 128 pixels high |
 | `-height pixels` |  | scale the frames to this many pixels high with nearest-neighbour sampling |
@@ -11382,7 +11382,7 @@ kiln aseprite [flags] import <file.aseprite> | export <atlas.json>
 | `-layers names` | `visible` | import: layers to draw: visible (as Aseprite shows the file), all (hidden ones too), or comma-separated layer and group names |
 | `-o file` |  | import: atlas JSON file (default \<file>.json); export: .aseprite file (default \<atlas>.aseprite) |
 | `-pivot anchor` | `0.5,1` | import: every frame's anchor as x,y fractions of the canvas from its top left, y down |
-| `-pot` |  | import: round the sheet's sides up to powers of two |
+| `-pow2` |  | import: round the sheet's sides up to powers of two |
 | `-scene file` |  | import: also write an NSGo Game 2D scene file (\<name>.scene.yaml) with one object whose sprite shows the atlas and whose animator component plays the -states machine from its entry state; the scene, the atlas and the state machine must be in one project |
 | `-sheet file` |  | import: sheet PNG file to write (default \<atlas>.png); export: sheet to read (default the image the atlas names) |
 | `-split-layers` |  | import: pack each drawn layer's frames on their own, named \<file>\_\<layer>\_\<NNNN>, instead of one composite per frame |
@@ -11401,9 +11401,9 @@ kiln psd [flags] <file.psd|file.ora>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-atlas file` |  | atlas metadata file (default -o with the extension -format writes) |
+| `-atlas file` |  | atlas metadata file (default -o with the extension -atlas-format writes) |
+| `-atlas-format format` | `json` | atlas metadata format, as kiln texatlas writes it: json, phaser, godot, unity, libgdx, spine, starling, cocos2d, nsgo |
 | `-extrude pixels` | `1` | pixels of each sprite's edge repeated around it |
-| `-format format` | `json` | atlas metadata format, as kiln texatlas writes it: json, phaser, godot, unity, libgdx, spine, starling, cocos2d, nsgo |
 | `-groups mode` | `parts` | what each top-level layer group becomes, a mode: parts (one sprite merged from its layers), skins (a skin whose layers are sprites named \<skin>/\<layer>) or flatten (every layer its own sprite) |
 | `-hidden mode` | `skip` | what to do with hidden layers and groups, a mode: skip them, or keep them as if they were shown |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -11443,9 +11443,9 @@ kiln colorcycle [flags] <image.png>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-atlas-format format` | `kiln` | atlas JSON format: kiln, or texturepacker (JSON Hash with a frame tag, which NSGo Game's sprite.LoadAtlas and most engines read) |
 | `-blend` |  | move each range smoothly, mixing every colour between the two it lies between, as in Mark Ferrari's demos, instead of a whole index at a time |
 | `-cols int` |  | frames per row of the sheet (default all in one row) |
-| `-format format` | `kiln` | atlas JSON format: kiln, or texturepacker (JSON Hash with a frame tag, which NSGo Game's sprite.LoadAtlas and most engines read) |
 | `-fps rate` | `12` | frame rate in frames per second (1-240) |
 | `-frames frames` |  | write this many frames (default one loop: until every range is back at its start) |
 | `-json` |  | write one JSON document to stdout, also on failure |

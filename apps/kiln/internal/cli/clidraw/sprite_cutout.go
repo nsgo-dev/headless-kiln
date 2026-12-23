@@ -28,7 +28,7 @@ type spriteCutoutFlags struct {
 }
 
 // cutoutFlagNames are the flags that apply with -cutout; any other set alongside it is refused.
-var cutoutFlagNames = map[string]bool{"cutout": true, "o": true, "size": true, "fps": true, "loop": true, "ss": true, "msaa": true, "studio": true, "shading": true, "target": true, "margin": true, "ppm": true, "pot": true, "device": true, "json": true}
+var cutoutFlagNames = map[string]bool{"cutout": true, "o": true, "size": true, "fps": true, "loop": true, "ss": true, "msaa": true, "studio": true, "shading": true, "target": true, "margin": true, "ppm": true, "pow2": true, "device": true, "json": true}
 
 // runSpriteCutout is kiln sprite -cutout: it bakes the rigged character of the one scene or model argument into a cutout and writes its page, Spine skeleton and atlas, and NSGo Game rig and atlas.
 func runSpriteCutout(a *cliassemble2.App, fs *flag.FlagSet, args []string, f spriteCutoutFlags) error {

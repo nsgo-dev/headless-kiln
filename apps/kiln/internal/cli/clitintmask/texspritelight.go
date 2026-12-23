@@ -102,7 +102,7 @@ func tslDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 	fs.StringVar(&name, "name", "", "base `name` of the outputs (default: -in's file name without extension)")
 	fs.StringVar(&mapsList, "maps", "normal,specular,roughness,ao", "comma-separated `maps` to write: normal, specular, roughness, ao, height")
 	fs.StringVar(&engine, "engine", "generic", "target `engine`: generic or unity or godot (OpenGL normals, green up), unreal (DirectX, green down) or nsgo (NSGo Game's lights2d, green down)")
-	fs.BoolVar(&opts.FlipY, "flip-y", false, "write DirectX normals (green down) whatever -engine says")
+	fs.BoolVar(&opts.FlipY, "directx", false, "write DirectX normals (green down) whatever -engine says")
 	fs.Float64Var(&opts.Bevel, "bevel", d.Bevel, "bevel `width` in pixels over which the height rises from the alpha edge")
 	fs.StringVar(&opts.Profile, "profile", d.Profile, "bevel `profile`: round, linear, flat-top or pillow (rises over the whole frame, ignoring -bevel's width)")
 	fs.Float64Var(&opts.Depth, "depth", d.Depth, "height the bevel reaches as a `fraction` of its width")

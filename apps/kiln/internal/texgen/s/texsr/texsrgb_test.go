@@ -80,8 +80,8 @@ func TestTexSRGBCLIUsageAndRuntimeErrors(t *testing.T) {
 		{"texsrgb", "-o", outPath},
 		{"texsrgb", "extra.png", "-in", inPath, "-o", outPath},
 		{"texsrgb", "-in", inPath, "-o", outPath, "-mode", "invalid"},
-		{"texsrgb", "-in", inPath, "-o", outPath, "-gamma", "0"},
-		{"texsrgb", "-in", inPath, "-o", outPath, "-gamma", "-2.2"},
+		{"texsrgb", "-in", inPath, "-o", outPath, "-exponent", "0"},
+		{"texsrgb", "-in", inPath, "-o", outPath, "-exponent", "-2.2"},
 		{"texsrgb", "-in", inPath, "-o", outPath, "-exposure", "-7"},
 		{"texsrgb", "-in", inPath, "-o", outPath, "-exposure", "7"},
 	}

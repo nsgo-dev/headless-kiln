@@ -98,7 +98,7 @@ func TestAsepriteExport(t *testing.T) {
 	}
 	for _, format := range []string{"texturepacker", "kiln"} {
 		atlasPath := filepath.Join(dir, format, "hero.json")
-		if code, stdout, stderr := clitest1.RunCapture(t, "aseprite", "import", asepriteFixture, "-o", atlasPath, "-atlas-format", format, "-pot"); code != clicore.ExitOK {
+		if code, stdout, stderr := clitest1.RunCapture(t, "aseprite", "import", asepriteFixture, "-o", atlasPath, "-atlas-format", format, "-pow2"); code != clicore.ExitOK {
 			t.Fatalf("%s import: exit %d: %s %s", format, code, stdout, stderr)
 		}
 		code, stdout, stderr := clitest1.RunCapture(t, "aseprite", "export", atlasPath, "-json")

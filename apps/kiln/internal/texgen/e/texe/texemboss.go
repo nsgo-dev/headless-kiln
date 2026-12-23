@@ -45,7 +45,7 @@ func tembDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&blend, "blend", mediatexfoam.TexEmbossBlendReplace, "relief blend `mode`: replace (shaded relief), overlay (albedo relief pop), or multiply")
 	fs.StringVar(&lightColor, "light-color", "#ffffff", "highlight tint `#RRGGBB` or #RGB hex color")
 	fs.StringVar(&shadowColor, "shadow-color", "#000000", "shadow tint `#RRGGBB` or #RGB hex color")
-	fs.BoolVar(&tile, "tile", true, "enable periodic toroidal wrapping for seamless tileable textures")
+	fs.BoolVar(&tile, "wrap", true, "enable periodic toroidal wrapping for seamless tileable textures")
 	fs.StringVar(&out, "o", "", "output 8-bit RGBA PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

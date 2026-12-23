@@ -36,7 +36,7 @@ func twthDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&amount, "amount", 0.5, "weathering `amount` (0..1)")
 	fs.Float64Var(&scale, "scale", 1.0, "procedural pattern frequency `scale` (>0)")
 	fs.Int64Var(&seed, "seed", 1, "deterministic noise `seed`")
-	fs.BoolVar(&tile, "tile", true, "enable seamless periodic wrapping for tileable game textures")
+	fs.BoolVar(&tile, "wrap", true, "enable seamless periodic wrapping for tileable game textures")
 	fs.StringVar(&out, "o", "", "output weathered PNG or JPEG `file`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

@@ -31,7 +31,7 @@ func TestTexPackManualAndSwizzle(t *testing.T) {
 		"-g", "1.0",
 		"-b", "0.0",
 		"-a", "~" + roughPath,
-		"-pot",
+		"-pow2",
 		"-json",
 		"-o", outPath,
 	}, nil, &stdout, &stderr)

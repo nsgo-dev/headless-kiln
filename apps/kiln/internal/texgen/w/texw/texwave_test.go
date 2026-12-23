@@ -27,8 +27,8 @@ func TestTexWaveCLIOperations(t *testing.T) {
 		"-detail-roughness", "0.6",
 		"-phase", "0.5",
 		"-seed", "7",
-		"-color-a", "#2b1d12",
-		"-color-b", "#c89b6e",
+		"-color1", "#2b1d12",
+		"-color2", "#c89b6e",
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -97,8 +97,8 @@ func TestTexWaveCLIUsageErrors(t *testing.T) {
 		{"gen", "tex", "wave", "-detail-scale", "32", "-o", outPath},
 		{"gen", "tex", "wave", "-detail-roughness", "-0.1", "-o", outPath},
 		{"gen", "tex", "wave", "-detail-roughness", "1.5", "-o", outPath},
-		{"gen", "tex", "wave", "-color-a", "badhex", "-o", outPath},
-		{"gen", "tex", "wave", "-color-b", "#12345", "-o", outPath},
+		{"gen", "tex", "wave", "-color1", "badhex", "-o", outPath},
+		{"gen", "tex", "wave", "-color2", "#12345", "-o", outPath},
 	}
 
 	for _, args := range cases {

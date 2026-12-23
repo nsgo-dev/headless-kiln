@@ -73,13 +73,13 @@ kiln texpack [flags]
 | `-dilate N` |  | extend non-transparent island RGB outward by N pixels into transparent background to prevent mipmap seams |
 | `-flip-y` |  | invert green channel to convert between DirectX (-Y) and OpenGL/glTF (+Y) normal maps |
 | `-g source` |  | green channel source: \<file>\[:r\|g\|b\|a\|luma\], optional ~ prefix to invert, or constant 0..1 |
-| `-in file` |  | input image file for standalone -dilate, -size or -pot processing |
+| `-in file` |  | input image file for standalone -dilate, -size or -pow2 processing |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-metallic source` |  | metallic source for -preset (defaults to 0.0) |
 | `-normal file` |  | input normal map file to convert (excludes channel packing flags and -preset), or the detail normal map of -preset hdrp-detail |
 | `-normal-strength factor` | `1` | scale normal XY tangent slope by factor (>= 0) and re-normalize; 0 flattens to (0,0,1) |
 | `-o file` |  | output PNG file (required) |
-| `-pot` |  | round output width and height up to the next power of two |
+| `-pow2` |  | round output width and height up to the next power of two |
 | `-preset preset` |  | PBR channel packing preset: orm (R=AO, G=Roughness, B=Metallic), rma (R=Roughness, G=Metallic, B=AO), unity-mask (R=Metallic, G=AO, B=Detail, A=~Roughness), albedo-alpha (RGB=Albedo, A=Alpha) or hdrp-detail (R=desaturated -albedo, G=-normal Y, B=~-roughness, A=-normal X) |
 | `-r source` |  | red channel source: \<file>\[:r\|g\|b\|a\|luma\], optional ~ prefix to invert, or constant 0..1 |
 | `-renormalize` |  | re-normalize every normal pixel to unit length 1.0 |
@@ -138,9 +138,9 @@ kiln texatlas [flags] <dir|png|psd|ora...>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-alias` |  | store pixel-identical sprites once, every name pointing at the shared rectangle |
+| `-atlas-format format` | `json` | metadata format: json, phaser, godot, unity, libgdx, spine, starling, cocos2d or nsgo (the JSON NSGo Game's sprite.LoadAtlas loads, one file per -multipack page) |
 | `-dilate pixels` | `1px` | -polygon: grow the opaque area by this many pixels (0-64, rounded up to whole pixels) before fitting the outline, as kiln cardfit does |
 | `-extrude pixels` | `1` | outer edge bleed extrusion in pixels around each sprite (>= 0) |
-| `-format format` | `json` | metadata format: json, phaser, godot, unity, libgdx, spine, starling, cocos2d or nsgo (the JSON NSGo Game's sprite.LoadAtlas loads, one file per -multipack page) |
 | `-groups mode` | `parts` | .psd/.ora inputs: what each top-level layer group becomes, a mode: parts (one sprite merged from its layers), skins (a skin whose layers are sprites named \<skin>/\<layer>) or flatten (every layer its own sprite) |
 | `-hidden mode` | `skip` | .psd/.ora inputs: what to do with hidden layers and groups, a mode: skip them, or keep them as if they were shown |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -152,7 +152,7 @@ kiln texatlas [flags] <dir|png|psd|ora...>
 | `-polygon` |  | pack sprites by their outline polygons, which may interlock where their rectangles would overlap, and write each sprite's mesh; keeps the rectangle packing when that is no larger (json, phaser, unity or cocos2d) |
 | `-polygon-verts vertices` | `8` | -polygon: most outline vertices per sprite (4-64); a larger budget keeps more of a concave outline |
 | `-pow2` | `true` | round atlas width and height up to minimal power of two |
-| `-rotate` |  | let MaxRects turn sprites 90 degrees where they pack tighter, in the direction -format's engine reads (not godot, unity or nsgo) |
+| `-rotate` |  | let MaxRects turn sprites 90 degrees where they pack tighter, in the direction -atlas-format's engine reads (not godot, unity or nsgo) |
 | `-scales scales` |  | comma-separated scales, such as 1,0.5: pack each scale of the sprites as its own variant, 1 as \<name> and others as \<name>@\<scale>x |
 | `-threshold fraction` | `0.02` | -polygon: alpha fraction (0-1) a pixel must exceed for the outline to keep it, as kiln cardfit counts it |
 | `-trim` | `true` | auto-trim transparent alpha borders while preserving original pivot offsets |
@@ -246,7 +246,7 @@ kiln texblur [flags] <input-image>
 | `-sigma-space pixels` |  | spatial Gaussian sigma in pixels for bilateral mode (0.1..64), making -radius the window's half-width; 0 uses -radius as the sigma |
 | `-strength fraction` | `0.15` | zoom blur length as a fraction of the distance to the centre (0..1) |
 | `-threshold threshold` |  | minimum luma detail threshold for unsharp, highpass and laplacian modes (0..1) |
-| `-tile` |  | wrap coordinates toroidally so seamless textures stay tileable across borders |
+| `-wrap` |  | wrap coordinates toroidally so seamless textures stay tileable across borders |
 
 ## kiln texdiff
 
@@ -328,7 +328,7 @@ kiln texweather [flags] <input-image>
 | `-o file` |  | output weathered PNG or JPEG file |
 | `-scale scale` | `1` | procedural pattern frequency scale (>0) |
 | `-seed seed` | `1` | deterministic noise seed |
-| `-tile` | `true` | enable seamless periodic wrapping for tileable game textures |
+| `-wrap` | `true` | enable seamless periodic wrapping for tileable game textures |
 
 ## kiln texao
 
@@ -349,7 +349,7 @@ kiln texao [flags] <heightmap-image>
 | `-o file` |  | output grayscale RGBA PNG or JPEG file |
 | `-radius radius` | `12` | horizon ray-march radius in pixels (1..64) |
 | `-strength strength` | `1` | occlusion strength multiplier (>=0) |
-| `-tile` | `true` | enable periodic toroidal wrapping for tileable game heightmaps |
+| `-wrap` | `true` | enable periodic toroidal wrapping for tileable game heightmaps |
 
 ## kiln texroughness
 
@@ -372,8 +372,8 @@ kiln texroughness [flags] <input-image>
 | `-o file` |  | output 8-bit grayscale RGBA PNG or JPEG file (required) |
 | `-preset preset` |  | material preset whose roughness range and variance weight replace the defaults of -min, -max and -variance-weight: metal, stone, wood, plastic, fabric, wet |
 | `-radius radius` | `2` | local variance window radius in pixels (1..32) |
-| `-tile` | `true` | enable seamless periodic wrapping for tileable game textures |
 | `-variance-weight weight` | `0.35` | local micro-contrast variance weight (0..1) |
+| `-wrap` | `true` | enable seamless periodic wrapping for tileable game textures |
 
 ## kiln texmetallic
 
@@ -398,7 +398,7 @@ kiln texmetallic [flags] <albedo-image>
 | `-seed seed` | `1` | deterministic wear noise seed |
 | `-softness softness` | `0.1` | smoothstep transition softness (0..1) |
 | `-threshold threshold` | `0.5` | luminance threshold for threshold mode (0..1) |
-| `-tile` | `true` | enable periodic toroidal wrapping for tileable game textures |
+| `-wrap` | `true` | enable periodic toroidal wrapping for tileable game textures |
 
 ## kiln texcurvature
 
@@ -421,7 +421,7 @@ kiln texcurvature [flags] <input-image>
 | `-o file` |  | output 8-bit grayscale RGBA PNG file (required) |
 | `-radius radius` | `2` | multi-scale curvature sampling radius in pixels (1..16) |
 | `-strength strength` | `4` | curvature amplitude strength multiplier (>0) |
-| `-tile` | `true` | enable periodic toroidal wrapping for seamless tileable textures |
+| `-wrap` | `true` | enable periodic toroidal wrapping for seamless tileable textures |
 
 ## kiln texsdf
 
@@ -441,7 +441,7 @@ kiln texsdf [flags] <input-image>
 | `-o file` |  | output grayscale RGBA PNG or JPEG file (required) |
 | `-spread radius` | `16` | SDF falloff radius in pixels (>0) |
 | `-threshold threshold` | `0.5` | mask binarization threshold in \[0..1\] |
-| `-tile` |  | enable periodic toroidal wrapping for seamless tileable masks |
+| `-wrap` |  | enable periodic toroidal wrapping for seamless tileable masks |
 
 ## kiln texchroma
 
@@ -483,7 +483,7 @@ kiln texemboss [flags] <input-image>
 | `-shadow-color #RRGGBB` | `#000000` | shadow tint #RRGGBB or #RGB hex color |
 | `-specular intensity` |  | Blinn-Phong specular highlight intensity (0..1) |
 | `-strength strength` | `2` | relief normal gradient strength multiplier (>0) |
-| `-tile` | `true` | enable periodic toroidal wrapping for seamless tileable textures |
+| `-wrap` | `true` | enable periodic toroidal wrapping for seamless tileable textures |
 
 ## kiln texdelight
 
@@ -504,7 +504,7 @@ kiln texdelight [flags] <input-image>
 | `-shadow-floor floor` | `0.08` | minimum low-pass luminance floor (0.01..0.5) to prevent dark shadow noise amplification |
 | `-strength strength` | `0.85` | de-lighting correction strength (0..1) |
 | `-target-luma luminance` |  | explicit target mean luminance in (0..1\] (0 preserves the input mean luminance) |
-| `-tile` | `true` | enable periodic toroidal wrapping for seamless tileable textures |
+| `-wrap` | `true` | enable periodic toroidal wrapping for seamless tileable textures |
 
 ## kiln texvignette
 
@@ -547,7 +547,7 @@ kiln texcrop [flags] <input-image>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output 8-bit RGBA PNG file (required) |
 | `-pad pixels` |  | safety margin pixels added on each side of the cropped sprite (>=0) |
-| `-pot` |  | pad the output canvas to the next power-of-two dimensions |
+| `-pow2` |  | pad the output canvas to the next power-of-two dimensions |
 | `-square` |  | pad the output canvas into a square (max(w, h) x max(w, h)) |
 | `-threshold cutoff` | `0.01` | auto-trim cutoff in \[0..1\] |
 | `-trim-by mode` | `alpha` | auto-trim mode: alpha (alpha > threshold) or corner (RGB distance from top-left pixel > threshold) |
@@ -788,12 +788,12 @@ kiln texnormalblend [flags] <base.png> <detail.png>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-base-directx` |  | read the base normal map as DirectX (-Y, green down) instead of OpenGL (+Y) |
 | `-base-strength strength` | `1` | base normal XY slope strength (0..4) |
+| `-detail-directx` |  | read the detail normal map as DirectX (-Y, green down) instead of OpenGL (+Y) |
 | `-detail-strength strength` | `1` | detail normal XY slope strength (0..4) |
 | `-detail-tile tiling` | `1` | detail UV tiling factor (>0) |
-| `-flip-base-y` |  | invert base normal green channel (OpenGL \<-> DirectX) |
-| `-flip-detail-y` |  | invert detail normal green channel (OpenGL \<-> DirectX) |
-| `-flip-out-y` |  | invert output normal green channel (OpenGL \<-> DirectX) |
+| `-directx` |  | write the output normal map as DirectX (-Y, green down) instead of OpenGL (+Y) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mask file` |  | optional grayscale mask PNG file (0=base only, 1=full detail) |
 | `-method method` | `rnm` | blend method (rnm, whiteout, udn or linear) |
@@ -838,8 +838,8 @@ kiln texheight2normal [flags]
 | --- | --- | --- |
 | `-blur sigma` |  | optional Gaussian pre-smoothing sigma in pixels (>= 0) |
 | `-channel channel` | `luma` | height source channel: luma, r, g, b, or a |
+| `-directx` |  | write the normal map in the DirectX convention (-Y, green down) instead of OpenGL's (+Y) |
 | `-filter filter` | `sobel` | gradient filter: sobel, scharr, prewitt, or central |
-| `-flip-y` |  | flip green channel from OpenGL (+Y up) to DirectX (-Y down) |
 | `-in file` |  | input heightmap file (PNG or JPEG, required) |
 | `-invert` |  | invert height values before differentiating |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -864,7 +864,7 @@ kiln texheightbake [flags] <heightmap-image>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-out-dir directory` |  | output directory for normal.png, ao.png, curvature.png and heightbake.json (required) |
 | `-strength multiplier` | `4` | normal gradient multiplier (0.1..32) |
-| `-tile` | `true` | wrap coordinates toroidally so seamless heightmaps stay tileable across borders |
+| `-wrap` | `true` | wrap coordinates toroidally so seamless heightmaps stay tileable across borders |
 
 ## kiln texslice
 
@@ -899,7 +899,7 @@ kiln texnormal2height [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-flip-y` |  | invert normal green channel for DirectX (-Y) normal maps |
+| `-directx` |  | read the input as a DirectX (-Y, green down) normal map instead of an OpenGL (+Y) one |
 | `-in file` |  | input tangent-space normal map PNG or JPEG file (required) |
 | `-invert` |  | invert final grayscale heightmap |
 | `-iterations iterations` | `64` | Gauss-Seidel relaxation iterations per pyramid level (1..1024) |
@@ -953,7 +953,7 @@ kiln texmip [flags]
 | `-channel channel` | `g` | channel holding roughness with -roughness-from-normal: r, g (glTF metallic-roughness and ORM), b or a |
 | `-dds file` |  | output .dds file holding the chain in -format, a BC format; with a DX10 header for BC4, BC5, BC7 and sRGB |
 | `-filter filter` | `box` | downsampling filter: box, bilinear, or lanczos |
-| `-format format` |  | block format of -o and -dds: bc1, bc3, bc4, bc5, bc7, etc2, etc2-rgba, eac-r11, eac-rg11, astc4x4; BC4 and EAC R11 store red, BC5 and EAC RG11 red and green, and these four are linear only (default -role's format, else UASTC for -o) |
+| `-format format` |  | block format of -o and -dds: bc1, bc3, bc4, bc5, bc7, etc2, etc2-rgba, eac-r11, eac-rg11, astc4x4 (astc4 is astc4x4); BC4 and EAC R11 store red, BC5 and EAC RG11 red and green, and these four are linear only (default -role's format, else UASTC for -o) |
 | `-in file` |  | input PNG or JPEG file (required) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-manifest file` |  | optional output JSON file holding the report: each level's size, file and alpha coverage, and the source, filter and outputs |
@@ -984,7 +984,7 @@ kiln texunpack [flags]
 | --- | --- | --- |
 | `-channels filter` |  | optional channel subset filter from r, g, b, a (e.g. rgb or rg) |
 | `-in file` |  | input packed RGBA PNG or JPEG file (required) |
-| `-invert invert` |  | optional channels to invert as 255-v (e.g. a for Unity smoothness to roughness) |
+| `-invert-channels invert` |  | optional channels to invert as 255-v (e.g. a for Unity smoothness to roughness) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-out-dir directory` |  | output directory for unpacked grayscale PNG files (required) |
 | `-prefix prefix` |  | output filename prefix (defaults to input filename stem) |
@@ -1034,7 +1034,7 @@ kiln textrim [flags]
 | `-mode mode` | `alpha` | trim mode: alpha or color |
 | `-o file` |  | output PNG file (required) |
 | `-padding pixels` |  | uniform transparent border in pixels (>= 0) around the trimmed sprite |
-| `-pot` |  | round output width and height up to the next power of two, centered |
+| `-pow2` |  | round output width and height up to the next power of two, centered |
 | `-square` |  | expand trimmed canvas symmetrically to max(w, h) x max(w, h), centered |
 | `-tolerance tolerance` |  | per-channel RGB tolerance in \[0, 255\] for color mode |
 
@@ -1049,13 +1049,13 @@ kiln texflip [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-directx` |  | interpret normal map green channel using DirectX (-Y) convention instead of OpenGL (+Y) |
+| `-flip-y` |  | invert green channel (G = 255 - G) to convert OpenGL \<-> DirectX normal maps |
 | `-horizontal` |  | mirror horizontally (left-right) |
 | `-in file` |  | input PNG or JPEG file (required) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-normal-map` |  | transform tangent-space normal (nx, ny) vectors consistently with the spatial operation |
 | `-o file` |  | output PNG file (required) |
 | `-rotate degrees` |  | clockwise rotation degrees (0, 90, 180 or 270; negative multiples of 90 accepted) |
-| `-swap-normal-y` |  | invert green channel (G = 255 - G) to convert OpenGL \<-> DirectX normal maps |
 | `-transpose` |  | swap X and Y axes (WxH -> HxW) |
 | `-vertical` |  | mirror vertically (top-bottom) |
 
@@ -1200,10 +1200,10 @@ kiln texhald [flags]
 | `-layout layout` | `strip` | identity LUT layout: strip (N\*N x N horizontal strip) or hald (L^3 x L^3 square Hald CLUT) |
 | `-level level` | `8` | Hald CLUT level in \[2..16\] for hald layout (produces level^3 x level^3, e.g. 8 -> 512x512) |
 | `-lut file` |  | 3D LUT strip or Hald CLUT PNG file for apply mode |
+| `-mix strength` | `1` | color-grading blend strength in \[0..1\] for apply mode |
 | `-mode mode` |  | workflow mode: identity (generate 3D LUT) or apply (grade image with LUT); defaults to identity when -in is empty, apply when -in and -lut are set |
 | `-o file` |  | output 8-bit RGBA PNG file (required) |
 | `-size size` | `16` | cube size in \[4..64\] for strip layout (produces size\*size x size, e.g. 16 -> 256x16) |
-| `-strength strength` | `1` | color-grading blend strength in \[0..1\] for apply mode |
 
 ## kiln texpaletteswap
 
@@ -1219,10 +1219,10 @@ kiln texpaletteswap [flags]
 | `-in file` |  | input PNG or JPEG file (required) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-map src=dst` |  | comma-separated src=dst hex color pairs (e.g. #ff0000=#0066ff,#880000=#002288) |
+| `-mix weight` | `1` | blend weight in \[0..1\] between original and swapped color |
 | `-mode mode` | `exact` | swap mode: exact, nearest, or preserve-luma |
 | `-o file` |  | output 8-bit RGBA PNG file (required) |
 | `-softness width` |  | smooth edge feather width in \[0..1\] around tolerance |
-| `-strength weight` | `1` | blend weight in \[0..1\] between original and swapped color |
 | `-to-palette #RRGGBB` |  | comma-separated target #RRGGBB hex colors (paired with -from-palette) |
 | `-tolerance tolerance` | `0.05` | Euclidean RGB match tolerance in \[0..1.74\] for exact and preserve-luma modes |
 
@@ -1318,7 +1318,7 @@ kiln texcontactsheet [flags] [frame1.png frame2.png ...]
 | `-margin pixels` |  | outer border margin in pixels (>=0) |
 | `-o file` |  | output contact-sheet PNG file (required) |
 | `-padding pixels` |  | gap in pixels between adjacent cells (>=0) |
-| `-pot` |  | pad output canvas up to power-of-two dimensions (top-left anchored) |
+| `-pow2` |  | pad output canvas up to power-of-two dimensions (top-left anchored) |
 
 ## kiln texstats
 
@@ -1335,7 +1335,7 @@ kiln texstats [flags] <input.png>
 | `-max-size pixels` |  | maximum allowed texture width or height in pixels (0 disables) |
 | `-require-mul4` |  | fail if width or height is not a multiple of 4 (required for BCn/ETC2 block compression) |
 | `-require-opaque` |  | fail if the texture contains any non-opaque pixels |
-| `-require-pot` |  | fail if width or height is not a power of two |
+| `-require-pow2` |  | fail if width or height is not a power of two |
 | `-require-square` |  | fail if width does not equal height |
 
 ## kiln texheightblend
@@ -1476,8 +1476,8 @@ kiln texsrgb [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-affect-alpha` |  | also transform the alpha channel instead of preserving it untouched |
+| `-exponent exponent` | `2.2` | power-curve exponent (> 0, out = c^exponent) for gamma mode |
 | `-exposure stops` |  | linear exposure stops in \[-6, 6\] (scaled by 2^exposure) for aces and reinhard modes |
-| `-gamma exponent` | `2.2` | power-curve exponent (> 0, out = c^gamma) for gamma mode |
 | `-in file` |  | input texture image file (required) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `to-linear` | conversion mode (to-linear, to-srgb, gamma, aces or reinhard) |
@@ -1595,9 +1595,9 @@ kiln texspritetint [flags]
 | `-color color` | `#ffffff` | RGB hex color (#RRGGBB); overrides preset color when passed |
 | `-in file` |  | input transparent PNG file (required) |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-mix strength` | `0.75` | effect blend strength in \[0..1\] |
 | `-o file` |  | output PNG file (required) |
 | `-preset preset` | `custom` | status-effect preset: custom, hit-flash, poison, frozen, burn, petrified, ghost, gold, shadow, or silhouette |
-| `-strength strength` | `0.75` | effect blend strength in \[0..1\] |
 
 ## kiln texcolorize
 
@@ -1660,7 +1660,7 @@ kiln texnormal2ao [flags]
 | --- | --- | --- |
 | `-bias bias` | `0.05` | minimum horizon elevation bias to ignore flat-surface noise (0..0.5) |
 | `-directions directions` | `16` | number of evenly spaced 2D ray directions (4..64) |
-| `-flip-y` |  | flip green channel for DirectX (-Y) tangent-space normal maps |
+| `-directx` |  | read the input as a DirectX (-Y, green down) normal map instead of an OpenGL (+Y) one |
 | `-in file` |  | input tangent-space normal map file (required) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output opaque grayscale RGBA PNG or JPEG file (required) |
@@ -1760,8 +1760,8 @@ kiln texspritelight [flags]
 | `-atlas file` |  | atlas JSON file of the sheet (kiln sprite's kiln or texturepacker, kiln texatlas's json, phaser or unity); each frame is processed alone |
 | `-bevel width` | `8` | bevel width in pixels over which the height rises from the alpha edge |
 | `-depth fraction` | `1` | height the bevel reaches as a fraction of its width |
+| `-directx` |  | write DirectX normals (green down) whatever -engine says |
 | `-engine engine` | `generic` | target engine: generic or unity or godot (OpenGL normals, green up), unreal (DirectX, green down) or nsgo (NSGo Game's lights2d, green down) |
-| `-flip-y` |  | write DirectX normals (green down) whatever -engine says |
 | `-height-mask file` |  | optional height mask file the size of -in whose luminance embosses the sprite |
 | `-in file` |  | sprite or sprite sheet PNG file with alpha (required) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -1816,9 +1816,9 @@ kiln texblend [flags] <base.png> <layer.png>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-directx` |  | treat normal maps as DirectX (-Y-up) in normal-rnm mode |
-| `-factor strength` | `1` | global blend strength in \[0, 1\] |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mask mask` |  | optional grayscale PNG mask modulating per-pixel blend factor |
+| `-mix strength` | `1` | global blend strength in \[0, 1\] |
 | `-mode mode` | `mix` | blend mode: mix, multiply, screen, overlay, soft-light, add, subtract, darken, lighten or normal-rnm |
 | `-o file` |  | output PNG file (required) |
 | `-tile-layer factor` | `1` | repeat tiling factor for the layer texture (> 0) |
@@ -1853,9 +1853,9 @@ kiln texchannel [flags] <input-image>
 | `-a expr` |  | output A channel expr replacing its -swizzle token (see -r) |
 | `-alpha file` |  | grayscale/luminance mask file to inject into the output alpha channel (bilinearly resized if needed) |
 | `-b expr` |  | output B channel expr replacing its -swizzle token (see -r) |
-| `-flip-normal-y` |  | invert green channel (255 - g) to convert between OpenGL (+Y) and DirectX (-Y) normal maps |
+| `-flip-y` |  | invert green channel (255 - g) to convert between OpenGL (+Y) and DirectX (-Y) normal maps |
 | `-g expr` |  | output G channel expr replacing its -swizzle token (see -r) |
-| `-invert channels` |  | output channels from r, g, b, a to invert after -swizzle and the channel expressions (e.g. g, rgb, rgba) |
+| `-invert-channels channels` |  | output channels from r, g, b, a to invert after -swizzle and the channel expressions (e.g. g, rgb, rgba) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-linear` |  | invert values derived from RGB in linear space through the sRGB transfer curves, keeping perceived midtones; alpha and constants invert as stored |
 | `-o file` |  | output PNG file (required) |
@@ -1876,7 +1876,7 @@ kiln texgamma [flags] <input-image>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-ev stops` |  | exposure stops (-10..10) applied in linear light for -op exposure |
-| `-gamma exponent` | `2.2` | power-law exponent (0.05..10.0) for -op pow |
+| `-exponent exponent` | `2.2` | power-law exponent (0.05..10.0, out = c^exponent) for -op pow |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output PNG or JPEG file (required) |
 | `-op operation` | `srgb-to-linear` | color-space operation: srgb-to-linear, linear-to-srgb, pow, exposure or rec709-to-srgb |
@@ -1938,12 +1938,12 @@ kiln texlut [flags] [input-image]
 | --- | --- | --- |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lut file` |  | horizontal strip 3D LUT PNG file for -mode apply |
+| `-mix strength` | `1` | LUT blend strength for -mode apply (0..1) |
 | `-mode mode` | `apply` | operation mode (gen or apply) |
 | `-o file` |  | output image file (required; .png for gen, .png/.jpg/.jpeg for apply) |
 | `-preserve-alpha` | `true` | keep the original alpha channel unmodified in -mode apply |
 | `-preset preset` |  | LUT look preset (identity, teal-orange, noir-bw, vintage-warm, cyber-magenta, bleach-bypass, forest-emerald or horror-desat; defaults to identity in gen mode) |
 | `-size N` | `16` | LUT cube dimension N for -mode gen (8, 16 or 32; outputs N\*N x N strip PNG) |
-| `-strength strength` | `1` | LUT blend strength for -mode apply (0..1) |
 
 ## kiln texmask
 
@@ -1975,7 +1975,7 @@ kiln texoutline [flags] <input-image>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-alpha-cutoff value` | `128` | minimum alpha value (0..255) treated as foreground |
+| `-alpha-threshold value` | `128` | minimum alpha value (0..255) treated as foreground |
 | `-expand` |  | auto-pad the canvas so outline, glow and shadow never clip |
 | `-glow-color color` | `#ffdd44` | outer glow hex color (#RRGGBB or #RRGGBBAA) |
 | `-glow-intensity intensity` | `0.8` | outer glow intensity multiplier (0..2) |
@@ -2077,8 +2077,8 @@ kiln texstamp [flags] <base-image> <decal-image>
 | `-opacity opacity` | `1` | stamp opacity (0..1) |
 | `-rotate degrees` |  | clockwise rotation in degrees around stamp center |
 | `-scale scale` | `1` | uniform decal scale factor (> 0) |
-| `-tile` |  | wrap out-of-bounds stamp pixels toroidally across opposite texture edges |
 | `-u U` | `0.5` | normalized horizontal center U in 0..1 |
 | `-v V` | `0.5` | normalized vertical center V in 0..1 |
+| `-wrap` |  | wrap out-of-bounds stamp pixels toroidally across opposite texture edges |
 | `-x coord` |  | pixel X center coord on base image (mutually exclusive with -u/-v) |
 | `-y coord` |  | pixel Y center coord on base image (mutually exclusive with -u/-v) |

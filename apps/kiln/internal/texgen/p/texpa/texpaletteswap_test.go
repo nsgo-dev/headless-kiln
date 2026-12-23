@@ -80,7 +80,7 @@ func TestTexPaletteSwapCLIOperations(t *testing.T) {
 		t.Fatalf("unexpected text output: %q", stdout.String())
 	}
 
-	// 3. Preserve-luma mode with -tolerance, -softness, -strength.
+	// 3. Preserve-luma mode with -tolerance, -softness, -mix.
 	lumaOut := filepath.Join(dir, "luma.png")
 	stdout.Reset()
 	stderr.Reset()
@@ -92,7 +92,7 @@ func TestTexPaletteSwapCLIOperations(t *testing.T) {
 		"-mode", "preserve-luma",
 		"-tolerance", "0.6",
 		"-softness", "0.1",
-		"-strength", "0.9",
+		"-mix", "0.9",
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texpaletteswap preserve-luma exit %d, stderr=%s", code, stderr.String())
@@ -127,7 +127,7 @@ func TestTexPaletteSwapCLIUsageErrors(t *testing.T) {
 		{"texpaletteswap", "-in", inPath, "-o", outPath, "-map", "#ff0000=#0000ff", "-tolerance", "-0.1"},
 		{"texpaletteswap", "-in", inPath, "-o", outPath, "-map", "#ff0000=#0000ff", "-tolerance", "1.75"},
 		{"texpaletteswap", "-in", inPath, "-o", outPath, "-map", "#ff0000=#0000ff", "-softness", "1.1"},
-		{"texpaletteswap", "-in", inPath, "-o", outPath, "-map", "#ff0000=#0000ff", "-strength", "-0.1"},
+		{"texpaletteswap", "-in", inPath, "-o", outPath, "-map", "#ff0000=#0000ff", "-mix", "-0.1"},
 	}
 
 	for _, args := range cases {

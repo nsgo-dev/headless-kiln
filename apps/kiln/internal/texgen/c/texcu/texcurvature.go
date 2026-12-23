@@ -43,7 +43,7 @@ func tcrvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&strength, "strength", 4.0, "curvature amplitude `strength` multiplier (>0)")
 	fs.Float64Var(&contrast, "contrast", 1.0, "output tonal `contrast` (>0)")
 	fs.BoolVar(&directX, "directx", false, "flip normal map green channel for DirectX (-Y-up) tangent-space normal maps")
-	fs.BoolVar(&tile, "tile", true, "enable periodic toroidal wrapping for seamless tileable textures")
+	fs.BoolVar(&tile, "wrap", true, "enable periodic toroidal wrapping for seamless tileable textures")
 	fs.BoolVar(&multiScale, "multi-scale", false, "average every dyadic sampling scale 1, 2, 4, ... up to -radius instead of blending -radius with -radius/2")
 	fs.Float64Var(&blur, "blur", 0, "Gaussian post-smoothing `sigma` in pixels (>=0, 0 disables)")
 	fs.BoolVar(&invert, "invert", false, "invert the output mask")

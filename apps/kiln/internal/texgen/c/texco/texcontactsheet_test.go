@@ -88,7 +88,7 @@ func TestTexContactSheetCLIOperations(t *testing.T) {
 		t.Fatalf("unexpected manifest cells: %+v", mDoc.Cells)
 	}
 
-	// 2. -in-dir mode (ignores non-image files, sorts by filename) + -pot + plain text output.
+	// 2. -in-dir mode (ignores non-image files, sorts by filename) + -pow2 + plain text output.
 	framesDir := filepath.Join(dir, "frames")
 	if err := os.MkdirAll(framesDir, 0o755); err != nil {
 		t.Fatalf("mkdir frames: %v", err)
@@ -106,7 +106,7 @@ func TestTexContactSheetCLIOperations(t *testing.T) {
 		"texcontactsheet",
 		"-in-dir", framesDir,
 		"-o", outDirSheet,
-		"-pot",
+		"-pow2",
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texcontactsheet -in-dir exit %d, stderr=%s", code, stderr.String())
 	}

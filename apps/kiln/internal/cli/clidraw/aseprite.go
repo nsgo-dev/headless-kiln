@@ -28,7 +28,7 @@ var AsepriteCommand = &cliassemble2.Command{
 }
 
 var asepriteFlags = map[string][]string{
-	"import": {"o", "sheet", "layers", "split-layers", "atlas-format", "trim", "pot", "pivot", "states", "states-map", "states-sim", "scene"},
+	"import": {"o", "sheet", "layers", "split-layers", "atlas-format", "trim", "pow2", "pivot", "states", "states-map", "states-sim", "scene"},
 	"export": {"o", "sheet"},
 }
 
@@ -79,7 +79,7 @@ func defineAseprite(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 	fs.BoolVar(&split, "split-layers", false, "import: pack each drawn layer's frames on their own, named <file>_<layer>_<NNNN>, instead of one composite per frame")
 	fs.StringVar(&atlasFormat, "atlas-format", spritesheet.FormatTexturePacker, "import: atlas JSON `format`: texturepacker (TexturePacker JSON Hash with Aseprite's meta.frameTags, slices and layers), which NSGo Game's sprite.LoadAtlas and most engines read, or kiln")
 	fs.BoolVar(&trim, "trim", true, "import: crop each frame to its opaque pixels and pack the frames, keeping their place in the canvas")
-	fs.BoolVar(&pot, "pot", false, "import: round the sheet's sides up to powers of two")
+	fs.BoolVar(&pot, "pow2", false, "import: round the sheet's sides up to powers of two")
 	fs.StringVar(&pivotArg, "pivot", "0.5,1", "import: every frame's `anchor` as x,y fractions of the canvas from its top left, y down")
 	fs.StringVar(&states, "states", "", "import: also write an NSGo Game 2D animation state machine `file` (<name>.states.yaml) with one state per tag, mapped by its name to a role such as idle, walk, run, jump, fall, land, attack, hurt, die, crouch, dash or climb, and gameplay transitions between them, and each tag's clip as <name>_<tag>.animation.yaml beside it")
 	fs.StringVar(&statesMap, "states-map", "", "import: a *.statesmap.yaml `file` overriding -states' tag roles, entry, loops and speed thresholds (kiln spec statesmap)")

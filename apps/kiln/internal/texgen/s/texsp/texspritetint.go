@@ -39,7 +39,7 @@ func tsptDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&preset, "preset", defaults.Preset, "status-effect `preset`: custom, hit-flash, poison, frozen, burn, petrified, ghost, gold, shadow, or silhouette")
 	fs.StringVar(&blend, "blend", defaults.Blend, "blend `mode`: tint, flash, multiply, screen, or silhouette")
 	fs.StringVar(&colorHex, "color", defaults.Color, "RGB hex `color` (#RRGGBB); overrides preset color when passed")
-	fs.Float64Var(&strength, "strength", defaults.Strength, "effect blend `strength` in [0..1]")
+	fs.Float64Var(&strength, "mix", defaults.Strength, "effect blend `strength` in [0..1]")
 	fs.Float64Var(&alphaScale, "alpha-scale", defaults.AlphaScale, "output alpha `multiplier` in [0..1] for ghost/fading variants")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -76,7 +76,7 @@ func tsptDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-color must be #RRGGBB, got %q", colorHex)
 		}
 		if math.IsNaN(strength) || math.IsInf(strength, 0) || strength < 0 || strength > 1 {
-			return clikit.Usagef("-strength must be between 0 and 1, got %v", strength)
+			return clikit.Usagef("-mix must be between 0 and 1, got %v", strength)
 		}
 		if math.IsNaN(alphaScale) || math.IsInf(alphaScale, 0) || alphaScale < 0 || alphaScale > 1 {
 			return clikit.Usagef("-alpha-scale must be between 0 and 1, got %v", alphaScale)
@@ -89,7 +89,7 @@ func tsptDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 				blendSet = true
 			case "color":
 				colorSet = true
-			case "strength":
+			case "mix":
 				strengthSet = true
 			case "alpha-scale":
 				alphaScaleSet = true

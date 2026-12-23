@@ -144,7 +144,7 @@ func TestColorcycleSheet(t *testing.T) {
 	scene := colorcycleScenePath(t)
 	dir := t.TempDir()
 	out := filepath.Join(dir, "cave.png")
-	doc := runColorcycle(t, append([]string{scene, "-frames", "4", "-cols", "2", "-format", "texturepacker", "-o", out}, colorcycleRanges...)...)
+	doc := runColorcycle(t, append([]string{scene, "-frames", "4", "-cols", "2", "-atlas-format", "texturepacker", "-o", out}, colorcycleRanges...)...)
 	// Waterfall 36 frames, lava 18, ripples 16 at 12 fps: 144 frames, 12 seconds.
 	if doc.LoopFrames != 144 || doc.LoopSeconds != 12 || doc.Frames != 4 || doc.Seamless || doc.FrameDuration != 83 || doc.PaletteSize != len(colorcyclePalette) {
 		t.Errorf("result %+v", doc)

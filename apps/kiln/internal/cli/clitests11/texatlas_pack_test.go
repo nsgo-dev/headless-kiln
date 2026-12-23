@@ -77,10 +77,10 @@ func TestTexAtlasDefaultOutputsUnchanged(t *testing.T) {
 		args []string
 		ext  string
 	}{
-		{"json", []string{"-format", "json"}, ".json"},
-		{"phaser", []string{"-format", "phaser"}, ".json"},
-		{"godot", []string{"-format", "godot"}, ".tres"},
-		{"unity", []string{"-format", "unity"}, ".json"},
+		{"json", []string{"-atlas-format", "json"}, ".json"},
+		{"phaser", []string{"-atlas-format", "phaser"}, ".json"},
+		{"godot", []string{"-atlas-format", "godot"}, ".tres"},
+		{"unity", []string{"-atlas-format", "unity"}, ".json"},
 		{"tight", []string{"-pow2=false", "-trim=false", "-pad", "0", "-extrude", "3"}, ".json"},
 	} {
 		t.Run(tc.key, func(t *testing.T) {
@@ -136,7 +136,7 @@ func TestTexAtlasMultipackWritesPagesPerFormat(t *testing.T) {
 		{"godot", []string{"hud-0.png", "hud-1.png", "hud.tres"}},
 	} {
 		t.Run(tc.format, func(t *testing.T) {
-			out, doc := runTexAtlas(t, in, "-format", tc.format, "-multipack", "-max-size", "64", "-pad", "0", "-extrude", "0")
+			out, doc := runTexAtlas(t, in, "-atlas-format", tc.format, "-multipack", "-max-size", "64", "-pad", "0", "-extrude", "0")
 			var names []string
 			entries, err := os.ReadDir(out)
 			if err != nil {
@@ -181,7 +181,7 @@ func TestTexAtlasMultipackWritesPagesPerFormat(t *testing.T) {
 
 func TestTexAtlasScalesKeepRectsConsistent(t *testing.T) {
 	in := writeTexAtlasFixture(t)
-	out, doc := runTexAtlas(t, in, "-format", "phaser", "-scales", "1,0.5")
+	out, doc := runTexAtlas(t, in, "-atlas-format", "phaser", "-scales", "1,0.5")
 	for _, f := range []string{"hud.png", "hud.json", "hud@0.5x.png", "hud@0.5x.json"} {
 		if _, err := os.Stat(filepath.Join(out, f)); err != nil {
 			t.Fatal(err)
@@ -226,7 +226,7 @@ func TestTexAtlasRotateAndAliasThroughReaders(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(in, "bar_h_copy.png"), src, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	out, doc := runTexAtlas(t, in, "-format", "phaser", "-rotate", "-alias", "-pow2=false")
+	out, doc := runTexAtlas(t, in, "-atlas-format", "phaser", "-rotate", "-alias", "-pow2=false")
 	if doc.Rotated == 0 || doc.Aliases != 1 || doc.Count != 7 {
 		t.Fatalf("rotated %d aliases %d count %d", doc.Rotated, doc.Aliases, doc.Count)
 	}
@@ -252,7 +252,7 @@ func TestTexAtlasRotateAndAliasThroughReaders(t *testing.T) {
 
 	for _, format := range []string{"godot", "unity"} {
 		var stdout, stderr bytes.Buffer
-		if code := cliassetgraph.Run([]string{"texatlas", "-out-dir", t.TempDir(), "-format", format, "-rotate", in}, strings.NewReader(""), &stdout, &stderr); code != clicore.ExitUsage {
+		if code := cliassetgraph.Run([]string{"texatlas", "-out-dir", t.TempDir(), "-atlas-format", format, "-rotate", in}, strings.NewReader(""), &stdout, &stderr); code != clicore.ExitUsage {
 			t.Fatalf("-rotate with %s exited %d", format, code)
 		}
 	}

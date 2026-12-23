@@ -45,7 +45,7 @@ func TestTexLUTCLIOperations(t *testing.T) {
 	appliedPath := filepath.Join(dir, "applied.png")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"texlut", inPath, "-mode", "apply", "-lut", lutPath, "-strength", "0.75", "-json", "-o", appliedPath}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"texlut", inPath, "-mode", "apply", "-lut", lutPath, "-mix", "0.75", "-json", "-o", appliedPath}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texlut apply -lut exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 	var applyDoc tlutResult
@@ -76,16 +76,16 @@ func TestTexLUTCLIOperations(t *testing.T) {
 		t.Fatalf("expected grayscale noir-bw pixel, got %+v", c)
 	}
 
-	// 4. Apply with -strength 0 is identity.
+	// 4. Apply with -mix 0 is identity.
 	idPath := filepath.Join(dir, "id.png")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"texlut", inPath, "-preset", "cyber-magenta", "-strength", "0", "-o", idPath}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"texlut", inPath, "-preset", "cyber-magenta", "-mix", "0", "-o", idPath}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texlut strength 0 exit %d, stderr=%s", code, stderr.String())
 	}
 	gotID := clikittest.ReadNRGBA(t, idPath)
 	if !bytes.Equal(src.Pix, gotID.Pix) {
-		t.Fatalf("expected -strength 0 output to match input")
+		t.Fatalf("expected -mix 0 output to match input")
 	}
 }
 
@@ -106,8 +106,8 @@ func TestTexLUTCLIUsageErrors(t *testing.T) {
 		{"texlut", "-mode", "apply", "-preset", "noir-bw", "-o", outPath},
 		{"texlut", inPath, "-mode", "apply", "-o", outPath},
 		{"texlut", inPath, "-mode", "apply", "-lut", inPath, "-preset", "noir-bw", "-o", outPath},
-		{"texlut", inPath, "-mode", "apply", "-preset", "noir-bw", "-strength", "1.5", "-o", outPath},
-		{"texlut", inPath, "-mode", "apply", "-preset", "noir-bw", "-strength", "-0.1", "-o", outPath},
+		{"texlut", inPath, "-mode", "apply", "-preset", "noir-bw", "-mix", "1.5", "-o", outPath},
+		{"texlut", inPath, "-mode", "apply", "-preset", "noir-bw", "-mix", "-0.1", "-o", outPath},
 	}
 
 	for _, args := range cases {

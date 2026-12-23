@@ -39,7 +39,7 @@ func tchnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&swizzle, "swizzle", "rgba", "4-token output RGBA channel `spec` using r, g, b, a, l (luminance), 0, 1, or uppercase R, G, B, A, L to invert")
-	fs.BoolVar(&flipNormalY, "flip-normal-y", false, "invert green channel (255 - g) to convert between OpenGL (+Y) and DirectX (-Y) normal maps")
+	fs.BoolVar(&flipNormalY, "flip-y", false, "invert green channel (255 - g) to convert between OpenGL (+Y) and DirectX (-Y) normal maps")
 	fs.BoolVar(&renormalize, "renormalize", false, "renormalize RGB channels as a unit tangent-space normal vector")
 	fs.StringVar(&alphaPath, "alpha", "", "grayscale/luminance mask `file` to inject into the output alpha channel (bilinearly resized if needed)")
 	fs.BoolVar(&premul, "premul", false, "premultiply output RGB channels by output alpha (excludes -unpremul)")
@@ -48,7 +48,7 @@ func tchnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&exprs[1], "g", "", "output G channel `expr` replacing its -swizzle token (see -r)")
 	fs.StringVar(&exprs[2], "b", "", "output B channel `expr` replacing its -swizzle token (see -r)")
 	fs.StringVar(&exprs[3], "a", "", "output A channel `expr` replacing its -swizzle token (see -r)")
-	fs.StringVar(&invert, "invert", "", "output `channels` from r, g, b, a to invert after -swizzle and the channel expressions (e.g. g, rgb, rgba)")
+	fs.StringVar(&invert, "invert-channels", "", "output `channels` from r, g, b, a to invert after -swizzle and the channel expressions (e.g. g, rgb, rgba)")
 	fs.BoolVar(&linear, "linear", false, "invert values derived from RGB in linear space through the sRGB transfer curves, keeping perceived midtones; alpha and constants invert as stored")
 	fs.StringVar(&out, "o", "", "output PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -77,7 +77,7 @@ func tchnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			}
 		}
 		if _, err := mediaexr.ParseTexChannelInvert(invert); err != nil {
-			return clikit.Usagef("-invert: %v", err)
+			return clikit.Usagef("-invert-channels: %v", err)
 		}
 		opts := mediaexr.TexChannelOptions{
 			Swizzle:       canonicalSwizzle,

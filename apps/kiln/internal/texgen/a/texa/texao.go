@@ -41,7 +41,7 @@ func txaoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&strength, "strength", 1.0, "occlusion `strength` multiplier (>=0)")
 	fs.Float64Var(&bias, "bias", 0.05, "minimum horizon elevation `threshold` to avoid self-shadowing (0..0.9)")
 	fs.Float64Var(&gamma, "gamma", 1.0, "output contrast `gamma` (>0)")
-	fs.BoolVar(&tile, "tile", true, "enable periodic toroidal wrapping for tileable game heightmaps")
+	fs.BoolVar(&tile, "wrap", true, "enable periodic toroidal wrapping for tileable game heightmaps")
 	fs.BoolVar(&invert, "invert", false, "output inverted cavity mask where deep crevices are bright white")
 	fs.StringVar(&out, "o", "", "output grayscale RGBA PNG or JPEG `file`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

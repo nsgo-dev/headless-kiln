@@ -19,7 +19,7 @@ func TestTexFireCLIOperations(t *testing.T) {
 		"gen", "tex", "fire",
 		"-width", "128",
 		"-height", "96",
-		"-mode", "thruster",
+		"-style", "thruster",
 		"-palette", "plasma",
 		"-intensity", "1.4",
 		"-turbulence", "0.8",
@@ -62,7 +62,7 @@ func TestTexFireCLIOperations(t *testing.T) {
 		"gen", "tex", "fire",
 		"-width", "64",
 		"-height", "64",
-		"-mode", "fireball",
+		"-style", "fireball",
 		"-palette", "fel",
 		"-alpha=false",
 		"-o", addOut,
@@ -89,7 +89,7 @@ func TestTexFireCLIUsageErrors(t *testing.T) {
 	usageCases := [][]string{
 		{"gen", "tex", "fire"},
 		{"gen", "tex", "fire", "extra-arg", "-o", outPath},
-		{"gen", "tex", "fire", "-mode", "unknown", "-o", outPath},
+		{"gen", "tex", "fire", "-style", "unknown", "-o", outPath},
 		{"gen", "tex", "fire", "-palette", "unknown", "-o", outPath},
 		{"gen", "tex", "fire", "-width", "16", "-o", outPath},
 		{"gen", "tex", "fire", "-width", "5000", "-o", outPath},
@@ -109,7 +109,7 @@ func TestTexFireCLIUsageErrors(t *testing.T) {
 
 	// Invalid mode with -json returns ExitUsage and a valid JSON failure envelope.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "tex", "fire", "-mode", "bad", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
+	if code := Run([]string{"gen", "tex", "fire", "-style", "bad", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitUsage {
 		t.Fatalf("invalid mode json exit %d, want ExitUsage (%d); stderr=%s", code, ExitUsage, stderr.String())
 	}
 	var failDoc clikit.Result

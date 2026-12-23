@@ -133,7 +133,7 @@ func TestSpriteCompanionNormalAndDepthAtlases(t *testing.T) {
 	}
 
 	// 3. Trimmed + POT packing keeps companion normal & depth atlases pixel-aligned with beauty, and Kiln atlas format records paths.
-	docTrim, _, kilnData := clitest4.BakeAtlas(t, dir, "comp_trim", "-size", "32x32", "-dirs", "4", "-trim", "-pot", "-normal-map", "-depth-map", "-atlas-format", "kiln", scenePath)
+	docTrim, _, kilnData := clitest4.BakeAtlas(t, dir, "comp_trim", "-size", "32x32", "-dirs", "4", "-trim", "-pow2", "-normal-map", "-depth-map", "-atlas-format", "kiln", scenePath)
 	var ka spritesheet.Atlas
 	if err := json.Unmarshal(kilnData, &ka); err != nil {
 		t.Fatalf("unmarshal kiln atlas: %v", err)

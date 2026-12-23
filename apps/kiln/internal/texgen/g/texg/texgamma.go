@@ -33,7 +33,7 @@ func tgamDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&opStr, "op", string(mediatexheight2normal.TexGammaSRGBToLinear), "color-space `operation`: srgb-to-linear, linear-to-srgb, pow, exposure or rec709-to-srgb")
-	fs.Float64Var(&gamma, "gamma", 2.2, "power-law `exponent` (0.05..10.0) for -op pow")
+	fs.Float64Var(&gamma, "exponent", 2.2, "power-law `exponent` (0.05..10.0, out = c^exponent) for -op pow")
 	fs.Float64Var(&ev, "ev", 0.0, "exposure `stops` (-10..10) applied in linear light for -op exposure")
 	fs.BoolVar(&preserveAlpha, "preserve-alpha", true, "keep the input alpha channel unchanged (false sets output alpha to 255)")
 	fs.StringVar(&out, "o", "", "output PNG or JPEG `file` (required)")
@@ -54,7 +54,7 @@ func tgamDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("%v", err)
 		}
 		if math.IsNaN(gamma) || math.IsInf(gamma, 0) || gamma < 0.05 || gamma > 10.0 {
-			return clikit.Usagef("-gamma must be between 0.05 and 10.0, got %v", gamma)
+			return clikit.Usagef("-exponent must be between 0.05 and 10.0, got %v", gamma)
 		}
 		if math.IsNaN(ev) || math.IsInf(ev, 0) || ev < -10.0 || ev > 10.0 {
 			return clikit.Usagef("-ev must be between -10 and 10, got %v", ev)

@@ -41,7 +41,7 @@ func TestTexStampCLIOperations(t *testing.T) {
 	outTile := filepath.Join(dir, "tile.png")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"texstamp", basePath, decalPath, "-u", "0", "-v", "0.5", "-blend", "screen", "-tile", "-o", outTile}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"texstamp", basePath, decalPath, "-u", "0", "-v", "0.5", "-blend", "screen", "-wrap", "-o", outTile}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texstamp tile exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outTile) {

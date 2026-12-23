@@ -1004,8 +1004,8 @@ kiln gen tex checker [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-color-1 #RRGGBB` | `#e8e4dc` | primary tile #RRGGBB hex color |
-| `-color-2 #RRGGBB` | `#2b2e33` | secondary tile #RRGGBB hex color |
+| `-color1 #RRGGBB` | `#e8e4dc` | primary tile #RRGGBB hex color |
+| `-color2 #RRGGBB` | `#2b2e33` | secondary tile #RRGGBB hex color |
 | `-cols columns` | `8` | even checker columns across X (2..256) |
 | `-grout width` |  | recessed tile grout seam width relative to cell (0..0.25) |
 | `-grout-color #RRGGBB` | `#555555` | recessed grout seam #RRGGBB hex color |
@@ -1945,11 +1945,11 @@ kiln gen tex fire [flags]
 | `-height height` | `256` | output sprite height in pixels (32..4096) |
 | `-intensity multiplier` | `1` | brightness and core temperature multiplier (0.2..3) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `flame` | fire VFX sprite mode (flame, fireball, thruster, wisp) |
 | `-o file` |  | output fire VFX sprite PNG file (required) |
 | `-palette palette` | `fire` | temperature color palette (fire, plasma, fel, soul) |
 | `-phase phase` |  | periodic rising turbulence phase in \[0, 1) for seamless looping flipbooks |
 | `-seed seed` | `1` | deterministic RNG seed for turbulence synthesis |
+| `-style style` | `flame` | fire VFX sprite style (flame, fireball, thruster, wisp) |
 | `-turbulence distortion` | `0.6` | turbulent upward fBm curl distortion (0..2) |
 | `-width width` | `256` | output sprite width in pixels (32..4096) |
 
@@ -2005,7 +2005,7 @@ kiln gen tex flow [flags]
 | `-blue-speed` | `true` | encode flow speed in blue channel (false writes neutral 128) |
 | `-center-x center` | `0.5` | normalized horizontal center for vortex/radial modes (0..1) |
 | `-center-y center` | `0.5` | normalized vertical center for vortex/radial modes (0..1) |
-| `-flip-y` |  | invert green channel Y velocity for DirectX vs OpenGL UV conventions |
+| `-directx` |  | invert the green Y velocity for the DirectX UV convention (V down) instead of OpenGL's (V up) |
 | `-height pixels` | `512` | output height in pixels (16..4096) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `curl` | flow field mode (curl, river, vortex, radial, waterfall, waves) |
@@ -2657,10 +2657,10 @@ kiln gen tex ice [flags]
 | `-height height` | `512` | output texture height in pixels (16..4096) |
 | `-heightmap` |  | output grayscale height/roughness map instead of albedo RGB |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `glacier` | ice synthesis mode (glacier, frost, frozen-lake, snow-crust) |
 | `-o file` |  | output ice texture PNG file (required) |
 | `-scale frequency` | `6` | integer periodic cell frequency for seamless tiling (2..32) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-style style` | `glacier` | ice style (glacier, frost, frozen-lake, snow-crust) |
 | `-surface-color #RRGGBB` |  | bright frost or fracture #RRGGBB hex color override (defaults to mode palette) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
@@ -2849,10 +2849,10 @@ kiln gen tex lava [flags]
 | `-height height` | `512` | output texture height in pixels (16..4096) |
 | `-heightmap` |  | output grayscale heightmap (raised basalt plates, recessed molten fissures) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `cracked` | lava synthesis mode (cracked, flowing, embers, plasma) |
 | `-o file` |  | output lava texture PNG file (required) |
 | `-scale frequency` | `6` | integer periodic cell frequency for seamless tiling (2..32) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-style style` | `cracked` | lava style (cracked, flowing, embers, plasma) |
 | `-warp turbulence` | `1.2` | organic domain-warp turbulence distorting crust plates (0..6) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
@@ -2907,11 +2907,11 @@ kiln gen tex leather [flags]
 | `-height height` | `512` | output texture height in pixels (16..4096) |
 | `-heightmap` |  | output grayscale height/bump map instead of color albedo |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-mode mode` | `pebbled` | leather surface mode (pebbled, crocodile, stitched, suede) |
 | `-o file` |  | output leather texture PNG file (required) |
 | `-preset preset` | `saddle-brown` | color palette preset (saddle-brown, obsidian-black, oxblood-red, tan-vintage, emerald-hide, ivory-parchment) |
 | `-scale scale` | `12` | periodic cell or panel repeat scale across the tile (2..64) |
 | `-seed seed` | `1` | deterministic integer seed |
+| `-style style` | `pebbled` | leather surface style (pebbled, crocodile, stitched, suede) |
 | `-wear wear` | `0.25` | distress creases, scuff lightening, and patina wear (0..1) |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 
@@ -3103,8 +3103,8 @@ kiln gen tex magic [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-color-a #RRGGBB` | `#000000` | low-value #RRGGBB hex tint for duotone mode |
-| `-color-b #RRGGBB` | `#ffffff` | high-value #RRGGBB hex tint for duotone mode |
+| `-color1 #RRGGBB` | `#000000` | low-value #RRGGBB hex tint for duotone mode |
+| `-color2 #RRGGBB` | `#ffffff` | high-value #RRGGBB hex tint for duotone mode |
 | `-depth depth` | `2` | trigonometric cascade depth (0..10) |
 | `-distortion distortion` | `1` | trigonometric cascade distortion (0..100) |
 | `-height height` |  | output texture height in pixels (16..2048; defaults to -size) |
@@ -3544,8 +3544,8 @@ kiln gen tex noise [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-color-a color` | `#000000` | low-value hex color (#RRGGBB) |
-| `-color-b color` | `#ffffff` | high-value hex color (#RRGGBB) |
+| `-color1 color` | `#000000` | low-value hex color (#RRGGBB) |
+| `-color2 color` | `#ffffff` | high-value hex color (#RRGGBB) |
 | `-contrast multiplier` | `1` | contrast multiplier around 0.5 (0.1..4) |
 | `-gain persistence` | `0.5` | amplitude persistence per octave (0.1..0.9) |
 | `-height pixels` | `256` | output height in pixels (16..2048) |
@@ -3764,8 +3764,8 @@ kiln gen tex pattern [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-color-a #RRGGBB` | `#d8dce2` | primary tile #RRGGBB hex color |
-| `-color-b #RRGGBB` | `#9aa5b4` | secondary alternating tile #RRGGBB hex color |
+| `-color1 #RRGGBB` | `#d8dce2` | primary tile #RRGGBB hex color |
+| `-color2 #RRGGBB` | `#9aa5b4` | secondary alternating tile #RRGGBB hex color |
 | `-grout fraction` | `0.08` | mortar or border thickness fraction (0..0.4) |
 | `-grout-color #RRGGBB` | `#2b3038` | grout or background #RRGGBB hex color |
 | `-height height` | `256` | output texture height in pixels (16..2048) |
@@ -4447,8 +4447,8 @@ kiln gen tex scales [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-color-a #RRGGBB` |  | override scale center/highlight #RRGGBB color |
-| `-color-b #RRGGBB` |  | override scale edge/shadow #RRGGBB color |
+| `-color1 #RRGGBB` |  | override scale center/highlight #RRGGBB color |
+| `-color2 #RRGGBB` |  | override scale edge/shadow #RRGGBB color |
 | `-cols columns` | `8` | scale columns across X (2..64) |
 | `-height height` | `512` | output texture height in pixels (16..4096) |
 | `-heightmap` |  | output grayscale height/bump map instead of RGB albedo |
@@ -4991,8 +4991,8 @@ kiln gen tex stripes [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-color-a #RRGGBB` |  | primary stripe #RRGGBB or #RRGGBBAA hex color override |
-| `-color-b #RRGGBB` |  | background stripe #RRGGBB or #RRGGBBAA hex color override (ignored with -transparent) |
+| `-color1 #RRGGBB` |  | primary stripe #RRGGBB or #RRGGBBAA hex color override |
+| `-color2 #RRGGBB` |  | background stripe #RRGGBB or #RRGGBBAA hex color override (ignored with -transparent) |
 | `-duty fraction` | `0.5` | primary stripe width fraction (0.05..0.95) |
 | `-height height` | `512` | output texture height in pixels (16..4096) |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -5445,15 +5445,15 @@ kiln gen tex voronoi [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-color-a #RRGGBB` | `#000000` | low-value #RRGGBB hex tint for grayscale modes |
-| `-color-b #RRGGBB` | `#ffffff` | high-value #RRGGBB hex tint for grayscale modes |
+| `-color1 #RRGGBB` | `#000000` | low-value #RRGGBB hex tint for grayscale modes |
+| `-color2 #RRGGBB` | `#ffffff` | high-value #RRGGBB hex tint for grayscale modes |
 | `-exponent exponent` | `2` | Minkowski distance exponent (0.25..16) |
 | `-feature feature` | `f1` | Voronoi feature (f1, f2, smooth-f1, distance-to-edge, cell-color, crackle) |
 | `-height height` |  | output texture height in pixels (16..4096; defaults to -size) |
 | `-invert` |  | invert output values (1 - v) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-metric metric` | `euclidean` | distance metric (euclidean, manhattan, chebyshev, minkowski) |
-| `-normalize` |  | stretch a scalar feature's values to the full range before -invert and the -color-a to -color-b tint |
+| `-normalize` |  | stretch a scalar feature's values to the full range before -invert and the -color1 to -color2 tint |
 | `-o file` |  | output Voronoi PNG file (required) |
 | `-octaves octaves` | `1` | fBm octaves (1..6) for scalar features: each adds the feature at twice the cell frequency and half the weight |
 | `-randomness amount` | `1` | cell point jitter amount (0..1) |
@@ -5525,7 +5525,7 @@ kiln gen tex water [flags]
 | --- | --- | --- |
 | `-choppiness sharpness` | `0.6` | wave crest steepness and ridge sharpness (0..1) |
 | `-deep-color #RRGGBB` |  | optional deep water #RRGGBB hex override |
-| `-flip-y` |  | with -preset, negate green Y for the DirectX -Y normal convention |
+| `-directx` |  | with -preset, write the normal map in the DirectX convention (-Y, green down) |
 | `-foam coverage` | `0.25` | whitecap and stylized foam coverage (0..1) |
 | `-height height` | `512` | output texture height in pixels (16..4096) |
 | `-heightmap` |  | output grayscale wave heightfield instead of shaded albedo |
@@ -5553,8 +5553,8 @@ kiln gen tex wave [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-color-a color` | `#000000` | low-value hex color (#RRGGBB) |
-| `-color-b color` | `#ffffff` | high-value hex color (#RRGGBB) |
+| `-color1 color` | `#000000` | low-value hex color (#RRGGBB) |
+| `-color2 color` | `#ffffff` | high-value hex color (#RRGGBB) |
 | `-detail octaves` | `3` | distortion fBM octaves (1..8) |
 | `-detail-roughness roughness` | `0.5` | distortion octave roughness (0..1) |
 | `-detail-scale multiplier` | `2` | integer distortion frequency multiplier (1..16) |

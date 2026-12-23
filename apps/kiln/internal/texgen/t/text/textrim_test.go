@@ -34,7 +34,7 @@ func TestTexTrimCLIEndToEnd(t *testing.T) {
 		"-o", outPOT,
 		"-padding", "2",
 		"-square",
-		"-pot",
+		"-pow2",
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("textrim json exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())

@@ -38,7 +38,7 @@ func TestTexNoiseCLIOperations(t *testing.T) {
 	edgeOut := filepath.Join(dir, "edge.png")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"gen", "tex", "noise", "-type", "voronoi-edge", "-width", "32", "-height", "48", "-scale", "3", "-invert", "-color-a", "#112233", "-color-b", "#ddeeff", "-o", edgeOut}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "tex", "noise", "-type", "voronoi-edge", "-width", "32", "-height", "48", "-scale", "3", "-invert", "-color1", "#112233", "-color2", "#ddeeff", "-o", edgeOut}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen tex noise voronoi-edge exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), edgeOut) {
@@ -80,8 +80,8 @@ func TestTexNoiseCLIUsageErrors(t *testing.T) {
 		{"gen", "tex", "noise", "-gain", "0.99", "-o", outPath},
 		{"gen", "tex", "noise", "-contrast", "0.05", "-o", outPath},
 		{"gen", "tex", "noise", "-contrast", "5.0", "-o", outPath},
-		{"gen", "tex", "noise", "-color-a", "nothex", "-o", outPath},
-		{"gen", "tex", "noise", "-color-b", "#zzzzzz", "-o", outPath},
+		{"gen", "tex", "noise", "-color1", "nothex", "-o", outPath},
+		{"gen", "tex", "noise", "-color2", "#zzzzzz", "-o", outPath},
 	}
 
 	for _, args := range cases {

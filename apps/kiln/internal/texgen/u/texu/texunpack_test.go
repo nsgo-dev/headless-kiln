@@ -61,7 +61,7 @@ func TestTexUnpackCLIOperations(t *testing.T) {
 		"-out-dir", maskDir,
 		"-preset", "maskmap",
 		"-prefix", "armor",
-		"-invert", "a",
+		"-invert-channels", "a",
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texunpack text exit %d, stderr=%s", code, stderr.String())
 	}
@@ -90,7 +90,7 @@ func TestTexUnpackCLIUsageErrors(t *testing.T) {
 		{"texunpack", "-in", inPath, "-out-dir", outDir, "extra.png"},
 		{"texunpack", "-in", inPath, "-out-dir", outDir, "-preset", "bogus"},
 		{"texunpack", "-in", inPath, "-out-dir", outDir, "-channels", "xyz"},
-		{"texunpack", "-in", inPath, "-out-dir", outDir, "-invert", "q"},
+		{"texunpack", "-in", inPath, "-out-dir", outDir, "-invert-channels", "q"},
 		{"texunpack", "-in", inPath, "-out-dir", outDir, "-prefix", "../bad"},
 	}
 

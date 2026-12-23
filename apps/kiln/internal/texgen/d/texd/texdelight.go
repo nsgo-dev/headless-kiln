@@ -42,7 +42,7 @@ func tdltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&maxGain, "max-gain", 3.0, "maximum multiplicative gain `clamp` (1..8) in ratio mode")
 	fs.Float64Var(&targetLuma, "target-luma", 0.0, "explicit target mean `luminance` in (0..1] (0 preserves the input mean luminance)")
 	fs.BoolVar(&preserveChroma, "preserve-chroma", true, "preserve hue ratios when bright lifted pixels approach the highlight gamut limit")
-	fs.BoolVar(&tile, "tile", true, "enable periodic toroidal wrapping for seamless tileable textures")
+	fs.BoolVar(&tile, "wrap", true, "enable periodic toroidal wrapping for seamless tileable textures")
 	fs.StringVar(&out, "o", "", "output 8-bit RGBA PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

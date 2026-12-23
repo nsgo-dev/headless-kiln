@@ -4423,7 +4423,7 @@ kiln aseprite export out/hero.json -o hero.aseprite
 `kiln psd` imports a layered Photoshop `.psd` or OpenRaster `.ora` file (Krita, GIMP, MyPaint) without either program installed, as Unity's 2D PSD Importer and Spine's PhotoshopToSpine do: each shown pixel layer becomes a sprite trimmed to its opaque pixels that keeps its place on the canvas, packed onto one sheet with the metadata formats of `kiln texatlas`. `kiln texatlas` and `kiln rig2d -in` read the same files.
 
 ```sh
-kiln psd hero.psd -o sprites/hero.png -format phaser -rig2d sprites/hero.skeleton.yaml
+kiln psd hero.psd -o sprites/hero.png -atlas-format phaser -rig2d sprites/hero.skeleton.yaml
 kiln rig2d -in hero.psd -skeleton sprites/hero.skeleton.yaml -engine spine,godot -o rigs/hero
 kiln texatlas hero.psd icons/ -out-dir out -groups flatten
 ```
@@ -4439,8 +4439,8 @@ kiln texatlas hero.psd icons/ -out-dir out -groups flatten
 `kiln texatlas` packs loose sprites, icons and VFX frames into MaxRects atlases with each engine's metadata, as TexturePacker does: `json` (kiln's own), `phaser` (TexturePacker's JSON Hash), `godot`, `unity`, `libgdx`, `spine`, `starling` (Sparrow XML), `cocos2d` (plist format 3) and `nsgo` (the JSON NSGo Game's `sprite.LoadAtlas` loads).
 
 ```sh
-kiln texatlas icons/ -out-dir out -name hud -format phaser -rotate -alias
-kiln texatlas fx/ -out-dir out -name fx -format libgdx -multipack -max-size 1024 -scales 1,0.5
+kiln texatlas icons/ -out-dir out -name hud -atlas-format phaser -rotate -alias
+kiln texatlas fx/ -out-dir out -name fx -atlas-format libgdx -multipack -max-size 1024 -scales 1,0.5
 ```
 
 - `-rotate` turns a sprite 90° where that packs tighter, in the direction the format's runtime turns it back: clockwise for json, phaser, starling and cocos2d, counter-clockwise for libgdx and spine. Godot's AtlasTexture, Unity's sprite rects and NSGo Game's `sprite.LoadAtlas` cannot describe a turned sprite, so godot, unity and nsgo refuse it. Kiln's own readers (`texspritelight`, `spritephysics`, `aseprite`, NSGo Game's `sprite.LoadAtlas`) process frames as stored and refuse rotated atlases too.
@@ -4495,7 +4495,7 @@ kiln spriteshatter crate.png -pieces 10 -impact 12,10 -engine nsgo -speed 150 -o
 
 ```sh
 kiln spriteframes renders/walk -o out/walk -name walk -height 48 -gif walk.gif
-kiln spriteframes 'capture/frame-*.png' -o out -key '#2bd14a' -tolerance 0.3 -fps 24 -dedupe -format godot
+kiln spriteframes 'capture/frame-*.png' -o out -key '#2bd14a' -tolerance 0.3 -fps 24 -dedupe -atlas-format godot
 kiln spriteframes idle.gif -o out -loop none -anchor center -aseprite idle.aseprite -report sarif -report-out frames.sarif
 ```
 
@@ -5167,7 +5167,7 @@ kiln texspritelight -in crate.png -height-mask crate-planks.png -engine unreal -
 - `-relief` adds the drawing's own detail: luminance finer than `-relief-radius`, so flat colour stays flat and only strokes and texture emboss. `-height-mask` adds a painted height on top (negative `-mask-strength` carves), for seams and panels the colours do not show.
 - With `-atlas` (kiln sprite's or kiln texatlas's JSON, or TexturePacker's, without rotated frames), every frame is processed alone and its border counts as the sprite's edge, so no frame's height, blur or occlusion reaches its neighbours. Rotated frames are refused.
 - Occlusion is measured above each pixel's tangent plane, so a convex bevel stays unoccluded and only creases darken; specular follows brightness and dims in creases, where roughness rises. The maps are deterministic.
-- Normals are OpenGL (green up), which Unity and Godot read; `-engine unreal` or `-flip-y` writes DirectX (green down) for Unreal, and `-engine nsgo` green down for NSGo Game, whose `lights2d` takes y down the screen.
+- Normals are OpenGL (green up), which Unity and Godot read; `-engine unreal` or `-directx` writes DirectX (green down) for Unreal, and `-engine nsgo` green down for NSGo Game, whose `lights2d` takes y down the screen.
 
 `-preview` shows the sprite lit as NSGo Game shades it at run time, as SpriteIlluminator, Laigter and SpriteLamp show theirs: each frame is `lights2d.ShadeNormalMap`'s output, the CPU path `NormalSprite` draws whenever shadows are cast or shaders are missing, and the lighting model its GPU shader computes otherwise.
 

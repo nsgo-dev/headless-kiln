@@ -37,12 +37,12 @@ func TestTexAtlasDirectoryAndFormats(t *testing.T) {
 				"texatlas",
 				"-out-dir", outDir,
 				"-name", "hud",
-				"-format", tc.format,
+				"-atlas-format", tc.format,
 				"-json",
 				inDir,
 			}, strings.NewReader(""), &stdout, &stderr)
 			if code != clicore.ExitOK {
-				t.Fatalf("kiln texatlas -format %s exited %d: stderr=%s stdout=%s", tc.format, code, stderr.String(), stdout.String())
+				t.Fatalf("kiln texatlas -atlas-format %s exited %d: stderr=%s stdout=%s", tc.format, code, stderr.String(), stdout.String())
 			}
 
 			var doc clitintmask.TexatlasResult
@@ -134,7 +134,7 @@ func TestTexAtlasErrorsAndJSONFailureEnvelope(t *testing.T) {
 	// Invalid -format -> ExitUsage
 	stdout.Reset()
 	stderr.Reset()
-	if code := cliassetgraph.Run([]string{"texatlas", "-out-dir", t.TempDir(), "-format", "bogus", inDir}, strings.NewReader(""), &stdout, &stderr); code != clicore.ExitUsage {
+	if code := cliassetgraph.Run([]string{"texatlas", "-out-dir", t.TempDir(), "-atlas-format", "bogus", inDir}, strings.NewReader(""), &stdout, &stderr); code != clicore.ExitUsage {
 		t.Fatalf("expected ExitUsage for invalid -format, got %d", code)
 	}
 }
@@ -147,7 +147,7 @@ func TestTexAtlasNSGoLoadsInNSGoGame(t *testing.T) {
 	clitest3.WriteTestSpritePNG(t, filepath.Join(in, "sword_low.png"), 40, 48, 4, 16, 12, 30, red)
 	clitest3.WriteTestSpritePNG(t, filepath.Join(in, "coin.png"), 16, 16, 0, 0, 16, 16, color.NRGBA{R: 240, G: 200, B: 40, A: 255})
 
-	out, doc := runTexAtlas(t, in, "-format", "nsgo", "-alias")
+	out, doc := runTexAtlas(t, in, "-atlas-format", "nsgo", "-alias")
 	if doc.Format != "nsgo" || doc.MetaFile != filepath.Join(out, "hud.json") || doc.Aliases != 1 {
 		t.Fatalf("report format %q meta %q aliases %d", doc.Format, doc.MetaFile, doc.Aliases)
 	}
@@ -197,7 +197,7 @@ func TestTexAtlasNSGoLoadsInNSGoGame(t *testing.T) {
 	}
 
 	// A half-scale variant measures its frames in the 1x points, as sprite.LoadAtlas divides by meta.scale.
-	_, scaled := runTexAtlas(t, in, "-format", "nsgo", "-scales", "1,0.5")
+	_, scaled := runTexAtlas(t, in, "-atlas-format", "nsgo", "-scales", "1,0.5")
 	for _, p := range scaled.Pages {
 		pngData, err := os.ReadFile(p.Image)
 		if err != nil {
@@ -213,7 +213,7 @@ func TestTexAtlasNSGoLoadsInNSGoGame(t *testing.T) {
 	}
 
 	// -multipack writes each page as an atlas of its own, which sprite.LoadAtlas loads.
-	_, paged := runTexAtlas(t, in, "-format", "nsgo", "-multipack", "-max-size", "32")
+	_, paged := runTexAtlas(t, in, "-atlas-format", "nsgo", "-multipack", "-max-size", "32")
 	names := map[string]bool{}
 	for _, p := range paged.Pages {
 		pngData, err := os.ReadFile(p.Image)
@@ -234,7 +234,7 @@ func TestTexAtlasNSGoLoadsInNSGoGame(t *testing.T) {
 
 	for _, flag := range []string{"-rotate", "-polygon"} {
 		var stdout, stderr bytes.Buffer
-		code := cliassetgraph.Run([]string{"texatlas", "-out-dir", t.TempDir(), "-format", "nsgo", flag, in}, strings.NewReader(""), &stdout, &stderr)
+		code := cliassetgraph.Run([]string{"texatlas", "-out-dir", t.TempDir(), "-atlas-format", "nsgo", flag, in}, strings.NewReader(""), &stdout, &stderr)
 		if code != clicore.ExitUsage || !strings.Contains(stderr.String(), flag+":") || !strings.Contains(stderr.String(), `"nsgo"`) {
 			t.Errorf("-format nsgo %s: exit %d, stderr %q; want a usage error naming the format", flag, code, stderr.String())
 		}

@@ -46,11 +46,11 @@ func TestTexFlipCLIOperations(t *testing.T) {
 		t.Fatalf("flipped corner: got %+v, want %+v", got, want)
 	}
 
-	// Plain output with -rotate 90 -directx -normal-map -swap-normal-y.
+	// Plain output with -rotate 90 -directx -normal-map -flip-y.
 	outRot := filepath.Join(dir, "rot90.png")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"texflip", "-in", inPath, "-o", outRot, "-rotate", "90", "-normal-map", "-directx", "-swap-normal-y"}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"texflip", "-in", inPath, "-o", outRot, "-rotate", "90", "-normal-map", "-directx", "-flip-y"}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texflip plain exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outRot) || !strings.Contains(stdout.String(), "4x2 -> 2x4") {

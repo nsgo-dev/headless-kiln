@@ -42,7 +42,7 @@ func TestTexMetallicCLIOperations(t *testing.T) {
 		"-rust-cut", "0.6",
 		"-scale", "1.5",
 		"-seed", "9",
-		"-tile=true",
+		"-wrap=true",
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -82,7 +82,7 @@ func TestTexMetallicCLIOperations(t *testing.T) {
 		"-softness", "0.1",
 		"-binary",
 		"-invert",
-		"-tile=false",
+		"-wrap=false",
 		"-o", binPath,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texmetallic binary exit %d, stderr=%s", code, stderr.String())

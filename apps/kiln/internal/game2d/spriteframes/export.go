@@ -19,7 +19,7 @@ import (
 
 // AtlasOptions controls WriteAtlas.
 type AtlasOptions struct {
-	// Format is one of mediasprite's atlas formats, as kiln texatlas -format takes them.
+	// Format is one of mediasprite's atlas formats, as kiln texatlas -atlas-format takes them.
 	Format string
 	// Name is the base name of the atlas files and the stem of the frame names, <name>_000 on.
 	Name    string

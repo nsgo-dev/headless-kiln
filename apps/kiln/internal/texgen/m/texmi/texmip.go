@@ -62,7 +62,7 @@ func tmipDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for generated mipmap PNG levels (required without -o or -dds)")
 	fs.StringVar(&ktx2Path, "o", "", "output .ktx2 `file` holding the chain in -format, or without one as Basis Universal UASTC, which needs the full chain (default -min-size and -max-levels); sRGB when -srgb applies")
 	fs.StringVar(&ddsPath, "dds", "", "output .dds `file` holding the chain in -format, a BC format; with a DX10 header for BC4, BC5, BC7 and sRGB")
-	fs.StringVar(&format, "format", "", "block `format` of -o and -dds: "+strings.Join(mediacore.TexBlockFormats, ", ")+"; BC4 and EAC R11 store red, BC5 and EAC RG11 red and green, and these four are linear only (default -role's format, else UASTC for -o)")
+	fs.StringVar(&format, "format", "", "block `format` of -o and -dds: "+strings.Join(mediacore.TexBlockFormats, ", ")+" (astc4 is astc4x4); BC4 and EAC R11 store red, BC5 and EAC RG11 red and green, and these four are linear only (default -role's format, else UASTC for -o)")
 	fs.StringVar(&role, "role", "", "texture `role` choosing -format for -target and the filtering: color (BC7 or ASTC 4x4, sRGB), normal (BC5 or EAC RG11, -normal-map), mask (BC4 or EAC R11, red, linear) or data (BC7 or ASTC 4x4, linear); flags given explicitly win")
 	fs.StringVar(&target, "target", "desktop", "`platform` of -role's format: desktop or mobile")
 	fs.StringVar(&filter, "filter", defaults.Filter, "downsampling `filter`: box, bilinear, or lanczos")
@@ -97,6 +97,10 @@ func tmipDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
 		format = strings.ToLower(strings.TrimSpace(format))
+		if format == "astc4" {
+			// astc4 is the name kiln texaudit and the perf budgets give ASTC 4x4.
+			format = mediacore.TexFormatASTC4x4
+		}
 		if role = strings.ToLower(strings.TrimSpace(role)); role != "" {
 			target = strings.ToLower(strings.TrimSpace(target))
 			if target != "desktop" && target != "mobile" {

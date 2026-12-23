@@ -41,7 +41,7 @@ func thldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&inPath, "in", "", "input PNG or JPEG `file` for apply mode")
 	fs.StringVar(&lutPath, "lut", "", "3D LUT strip or Hald CLUT PNG `file` for apply mode")
 	fs.StringVar(&outPath, "o", "", "output 8-bit RGBA PNG `file` (required)")
-	fs.Float64Var(&strength, "strength", 1.0, "color-grading blend `strength` in [0..1] for apply mode")
+	fs.Float64Var(&strength, "mix", 1.0, "color-grading blend `strength` in [0..1] for apply mode")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -80,7 +80,7 @@ func thldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-level must be in [2, 16], got %d", level)
 		}
 		if math.IsNaN(strength) || math.IsInf(strength, 0) || strength < 0 || strength > 1 {
-			return clikit.Usagef("-strength must be in [0, 1], got %v", strength)
+			return clikit.Usagef("-mix must be in [0, 1], got %v", strength)
 		}
 		if mode == mediatexheight2normal.TexHaldModeApply {
 			if !hasIn {

@@ -39,7 +39,7 @@ func ticeDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexmagic.DefaultTexIceWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexmagic.MinTexIceDim, mediatexmagic.MaxTexIceDim))
 	fs.IntVar(&height, "height", mediatexmagic.DefaultTexIceHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexmagic.MinTexIceDim, mediatexmagic.MaxTexIceDim))
-	fs.StringVar(&modeStr, "mode", string(mediatexmagic.DefaultTexIceMode), "ice synthesis `mode` ("+strings.Join(mediatexmagic.ListTexIceModes(), ", ")+")")
+	fs.StringVar(&modeStr, "style", string(mediatexmagic.DefaultTexIceMode), "ice `style` ("+strings.Join(mediatexmagic.ListTexIceModes(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediatexmagic.DefaultTexIceScale, fmt.Sprintf("integer periodic cell `frequency` for seamless tiling (%d..%d)", mediatexmagic.MinTexIceScale, mediatexmagic.MaxTexIceScale))
 	fs.Float64Var(&cracks, "cracks", mediatexmagic.DefaultTexIceCracks, fmt.Sprintf("fracture and fissure `density` (%g..%g)", mediatexmagic.MinTexIceCracks, mediatexmagic.MaxTexIceCracks))
 	fs.Float64Var(&frost, "frost", mediatexmagic.DefaultTexIceFrost, fmt.Sprintf("surface frost and snow dusting `intensity` (%g..%g)", mediatexmagic.MinTexIceFrost, mediatexmagic.MaxTexIceFrost))
@@ -60,7 +60,7 @@ func ticeDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		mode, err := mediatexmagic.ParseTexIceMode(modeStr)
 		if err != nil {
-			return clikit.Usagef("-mode: %v", err)
+			return clikit.Usagef("-style: %v", err)
 		}
 		if err := ticeCheckIntRange("width", width, mediatexmagic.MinTexIceDim, mediatexmagic.MaxTexIceDim); err != nil {
 			return err
