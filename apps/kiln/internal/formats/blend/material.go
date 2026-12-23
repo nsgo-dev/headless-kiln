@@ -17,7 +17,9 @@ type Material struct {
 	Displacement string
 	// GreasePencil is the material's Grease Pencil stroke and fill settings, nil for a material without them.
 	GreasePencil *GreasePencilStyle
-	Value        Value
+	// Anim is what animates the material's own settings, such as its viewport colour, and NodeAnim what animates its node tree, such as a socket's default value.
+	Anim, NodeAnim *AnimData
+	Value          Value
 }
 
 // The displacement methods a material takes, as Material.Displacement holds them.
@@ -77,6 +79,7 @@ func (r *reader) material(v Value) *Material {
 		// MA_BM_CLIP, the Alpha Clip blend mode EEVEE Legacy had.
 		m.AlphaCutoff = float32(v.Float("alpha_threshold"))
 	}
+	m.Anim, m.NodeAnim = r.animData(v), r.animData(v.Get("nodetree"))
 	if v.Sub("id").Ptr("lib") != 0 {
 		r.warn("linked_library", m.Name, "the material is linked from another file; its viewport colour is used%s", keepGLTF)
 		return m

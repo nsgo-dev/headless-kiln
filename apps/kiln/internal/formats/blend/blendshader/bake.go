@@ -12,6 +12,8 @@ import (
 
 // Options say how a material is compiled and baked.
 type Options struct {
+	// Socket, when set, may change the default value of a socket of the material's own nodes, given by its RNA path, such as nodes["Principled BSDF"].inputs[0].default_value, and its value: a float, int or boolean in its first component, a vector or colour in all three. It evaluates the tree as an animation sets it.
+	Socket func(path string, v *[3]float32)
 	// Image decodes an image a node samples, packed in the file or on disk; nil, or an error, leaves the image missing, which Cycles draws magenta.
 	Image func(img *blend.Image) (image.Image, error)
 	// Size is the width and height of baked maps; 0 takes the largest image the material samples, or DefaultSize when it samples none.
@@ -45,7 +47,7 @@ func (s *Shader) warn(kind, format string, args ...any) {
 // Compile reads the node tree of m, which must use nodes, and compiles what its material output's Surface draws.
 func Compile(m *blend.Material, opts Options) *Shader {
 	s := &Shader{Material: m, opts: opts}
-	s.g = &graph{warn: s.warn}
+	s.g = &graph{warn: s.warn, socket: opts.Socket}
 	t := s.g.readTree(m.Value.Get("nodetree"), nil, "")
 	s.g.output = materialOutput(t)
 	s.g.resolve()
@@ -280,6 +282,34 @@ func (s *Shader) BakeTile(surf *Surface, tile int) *Result {
 	}
 	s.collect(r, b, varying, pass)
 	return r
+}
+
+// Uniform says which of a material's glTF factors stand for its whole surface, as they do where the channel does not vary over it.
+type Uniform struct {
+	BaseColor, Alpha, Metallic, Roughness, Emission bool
+}
+
+// Factors returns the material's glTF factors, as Bake sets them before it bakes any map, and which of them stand for the whole surface; the others multiply a map Bake makes.
+func (s *Shader) Factors() (*Result, Uniform) {
+	p := s.p
+	var varying [numChannels]bool
+	if s.principled != nil {
+		for ch := range numChannels {
+			for _, name := range channelInputs[ch] {
+				if s.inputVaries(name) {
+					varying[ch] = true
+				}
+			}
+		}
+	} else if p.surface >= 0 && p.cvary[p.surface] {
+		for ch := range numChannels {
+			varying[ch] = true
+		}
+	}
+	r := &Result{NormalScale: 1}
+	u := s.uniform()
+	setFactors(r, &u)
+	return r, Uniform{BaseColor: !varying[chBase], Alpha: !varying[chAlpha], Metallic: !varying[chMetal], Roughness: !varying[chRough], Emission: !varying[chEmit]}
 }
 
 // uniform returns the lobes of the surface where nothing varies: the folded closure, at a normal facing up. A lone Principled BSDF with inputs that vary is run once more with those inputs at one, so the factors of the inputs that do not vary are right; the others are baked or passed through.

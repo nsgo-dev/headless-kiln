@@ -25,15 +25,22 @@ func TestConvertBlendLightCameraAnimationMatchesBlender(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, d := range rep.Dropped {
-		t.Errorf("dropped %+v", d)
+		if d.Target != "Mat" {
+			t.Errorf("dropped %+v", d)
+		}
 	}
 	want, err := os.ReadFile(blendTestdata + "deform/animptr_b52.glb")
 	if err != nil {
 		t.Fatal(err)
 	}
 	got, wantCh := pointerTracks(t, glb), pointerTracks(t, want)
+	for k := range wantCh {
+		if strings.HasPrefix(k, "Mat.") {
+			delete(wantCh, k)
+		}
+	}
 	if len(wantCh) != 9 {
-		t.Fatalf("Blender's export has %d pointer channels, want 9", len(wantCh))
+		t.Fatalf("Blender's export has %d light and camera pointer channels, want 9", len(wantCh))
 	}
 	// Blender 5.2's exporter animates a light's intensity in other units than it writes the still light in (watts × 683 for a point or spot light, which it writes still as watts / 4π × 683, and a sun's strength unconverted, which it writes still × 683) and writes a spot's blend as its inner cone angle. kiln keys the values it writes for the still light, so the animation starts where the still light is; these channels are held to Blender's still conversion of the values Blender keys.
 	still := map[string]func(i int, w []float32) float32{
@@ -45,6 +52,66 @@ func TestConvertBlendLightCameraAnimationMatchesBlender(t *testing.T) {
 			return outer - outer*w[i]
 		},
 	}
+	comparePointers(t, got, wantCh, still)
+}
+
+// TestConvertBlendMaterialAnimationMatchesBlender converts the cube of the same fixture, whose material's Principled BSDF has its inputs keyed, and compares its material pointer channels with Blender's: base colour and alpha, metallic, roughness, and emission as colour times strength times alpha, at every frame, with its keyed IOR, which kiln writes no pointer for, reported.
+func TestConvertBlendMaterialAnimationMatchesBlender(t *testing.T) {
+	data, err := os.ReadFile(blendTestdata + "deform/animptr_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	glb, rep, err := ConvertBlend(data, fstest.MapFS{}, ".", BlendOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var drops []string
+	for _, d := range rep.Dropped {
+		if d.Target == "Mat" {
+			drops = append(drops, d.Detail)
+		}
+	}
+	if len(drops) != 1 || !strings.Contains(drops[0], "IOR") {
+		t.Errorf("reported %q, want the IOR alone", drops)
+	}
+	want, err := os.ReadFile(blendTestdata + "deform/animptr_b52.glb")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, wantCh := pointerTracks(t, glb), pointerTracks(t, want)
+	emission := func(ch map[string][]float32) []float32 {
+		f, k := ch["Mat.emissiveFactor"], ch["Mat.emissiveStrength"]
+		if len(f) != 3*len(k) {
+			t.Fatalf("emissiveFactor has %d values and emissiveStrength %d", len(f), len(k))
+		}
+		out := make([]float32, len(f))
+		for i := range f {
+			out[i] = f[i] * k[i/3]
+		}
+		return out
+	}
+	// kiln writes the emission Cycles renders, which the Principled BSDF's alpha scales as it scales the rest of the BSDF, as it writes a still material; Blender's exporter writes it unscaled.
+	wantEmit := emission(wantCh)
+	for i := range wantEmit {
+		wantEmit[i] *= wantCh["Mat.baseColorFactor"][i/3*4+3]
+	}
+	wantMat := map[string][]float32{"Mat.emission": wantEmit}
+	got["Mat.emission"] = emission(got)
+	for _, p := range []string{"baseColorFactor", "metallicFactor", "roughnessFactor"} {
+		wantMat["Mat."+p] = wantCh["Mat."+p]
+	}
+	if _, ok := wantCh["Mat.ior"]; !ok {
+		t.Errorf("Blender's export has no IOR channel; have %v", keysOf(wantCh))
+	}
+	comparePointers(t, got, wantMat, nil)
+	if !strings.Contains(string(glb), `"alphaMode":"BLEND"`) {
+		t.Error("the material whose alpha is keyed does not blend")
+	}
+}
+
+// comparePointers compares the channels got with want, each first passed through still[key] where it is set, at a relative tolerance of 1e-4.
+func comparePointers(t *testing.T, got, wantCh map[string][]float32, still map[string]func(i int, w []float32) float32) {
+	t.Helper()
 	for key, w := range wantCh {
 		if f := still[key]; f != nil {
 			conv := make([]float32, len(w))
@@ -71,7 +138,7 @@ func TestConvertBlendLightCameraAnimationMatchesBlender(t *testing.T) {
 	}
 }
 
-// pointerTracks returns the values of every light and camera pointer channel of glb by the name of the node holding the light or camera and the property, such as Spot.spot.outerConeAngle.
+// pointerTracks returns the values of every light, camera and material pointer channel of glb by the name of the node holding the light or camera, or of the material, and the property, such as Spot.spot.outerConeAngle or Mat.baseColorFactor.
 func pointerTracks(t *testing.T, glb []byte) map[string][]float32 {
 	t.Helper()
 	doc, err := gltf.Load(glb, nil)
@@ -79,7 +146,8 @@ func pointerTracks(t *testing.T, glb []byte) map[string][]float32 {
 		t.Fatal(err)
 	}
 	var js struct {
-		Nodes []struct {
+		Materials []struct{ Name string }
+		Nodes     []struct {
 			Name       string
 			Camera     *int
 			Extensions struct {
@@ -100,7 +168,10 @@ func pointerTracks(t *testing.T, glb []byte) map[string][]float32 {
 			owner["lights/"+strconv.Itoa(nd.Extensions.Lights.Light)] = nd.Name
 		}
 	}
-	re := regexp.MustCompile(`^(?:/extensions/KHR_lights_punctual)?/((?:lights|cameras)/\d+)/(?:perspective/)?(.+)$`)
+	for i, m := range js.Materials {
+		owner["materials/"+strconv.Itoa(i)] = m.Name
+	}
+	re := regexp.MustCompile(`^(?:/extensions/KHR_lights_punctual)?/((?:lights|cameras|materials)/\d+)/(?:perspective/|pbrMetallicRoughness/|extensions/KHR_materials_\w+/)?(.+)$`)
 	out := map[string][]float32{}
 	for _, a := range doc.Animations {
 		for _, p := range a.Pointers {

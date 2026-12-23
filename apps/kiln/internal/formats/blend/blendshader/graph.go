@@ -57,6 +57,8 @@ type graph struct {
 	output *node
 	warn   func(kind, format string, args ...any)
 	depth  int
+	// socket overrides the default values of the material's own nodes' sockets (Options.Socket).
+	socket func(path string, v *[3]float32)
 }
 
 // maxGroupDepth bounds group nesting, so a group that contains itself through a broken file is not followed forever.
@@ -73,13 +75,13 @@ func (g *graph) readTree(nt blend.Value, outer *node, path string) *treeInst {
 		n.muted = nv.Int("flag")&(1<<9) != 0
 		for _, s := range nv.List("inputs") {
 			in := &input{id: s.String("identifier"), name: s.String("name"), typ: sockType(s.Int("type")), avail: s.Int("flag")&(1<<3) == 0}
-			in.def = socketDefault(s)
+			in.def = g.override(outer, nv, "inputs", len(n.in), socketDefault(s))
 			n.in = append(n.in, in)
 			socks[s.Block()] = in
 		}
 		for _, s := range nv.List("outputs") {
 			o := &output{node: n, id: s.String("identifier"), name: s.String("name"), typ: sockType(s.Int("type")), avail: s.Int("flag")&(1<<3) == 0}
-			o.def = socketDefault(s)
+			o.def = g.override(outer, nv, "outputs", len(n.out), socketDefault(s))
 			n.out = append(n.out, o)
 			socks[s.Block()] = o
 		}
@@ -117,6 +119,17 @@ func (g *graph) readTree(nt blend.Value, outer *node, path string) *treeInst {
 		ts.link = fs
 	}
 	return t
+}
+
+// override returns def as Options.Socket sets the default value of socket i of the list (inputs or outputs) of node nv, a node of the material's own tree (outer nil), addressed by its RNA path as an F-curve is: nodes["<name>"].inputs[<i>].default_value.
+func (g *graph) override(outer *node, nv blend.Value, list string, i int, def vec) vec {
+	if g.socket == nil || outer != nil {
+		return def
+	}
+	name := strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(nv.String("name"))
+	v := [3]float32{def.X, def.Y, def.Z}
+	g.socket(fmt.Sprintf("nodes[\"%s\"].%s[%d].default_value", name, list, i), &v)
+	return vec{X: v[0], Y: v[1], Z: v[2]}
 }
 
 // socketDefault reads a socket's default_value: a float, int or boolean into X, a vector or colour into X, Y, Z.
