@@ -431,7 +431,7 @@ func TestConvertBlendDeformMatchesBlenderGLTF(t *testing.T) {
 // TestConvertBlendDeform2MatchesBlenderGLTF converts the second deform fixture (testdata/gen/make_deform2_fixtures.py) and compares it with Blender 5.2's glTF export of it with modifiers applied: every mesh's triangles, world bounds and distinct vertices. The objects whose modifier settings kiln reports are left out of the comparison, and must be reported.
 func TestConvertBlendDeform2MatchesBlenderGLTF(t *testing.T) {
 	glb, rep := convertFixture(t, "deform/deform2_b52")
-	unevaluated := map[string]bool{"WaveTexture": false, "ShrinkTargetNormal": false}
+	unevaluated := map[string]bool{"ShrinkTargetNormal": false}
 	// TestConvertBlendArmatureOptionsMatchBlender holds the armature modifier's options and their reports.
 	armature := map[string]string{"ArmVolume": "skin", "ArmMulti": "skin", "ArmLimited": "skin", "EnvRig": "skin_unweighted"}
 	for _, d := range rep.Dropped {
@@ -455,7 +455,7 @@ func TestConvertBlendDeform2MatchesBlenderGLTF(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, wantParts := loadGLBParts(t, want)
-	unbake(t, got, "WaveLine", "WaveRadial", "WaveNormal")
+	unbake(t, got, "WaveLine", "WaveRadial", "WaveNormal", "WaveTexture")
 	// Blender's exporter leaves the modifiers of a mesh with shape keys unapplied, so CorrectiveOrco is held to Blender by blendmod's tests alone.
 	unevaluated["CorrectiveOrco"] = true
 	for name := range unevaluated {
