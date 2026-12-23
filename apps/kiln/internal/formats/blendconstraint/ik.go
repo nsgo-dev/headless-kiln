@@ -87,6 +87,10 @@ type ikJoint struct {
 	acc     vec3 // the swing and twist a jointSwing or jointEuler has turned since the start
 	limited bool
 	restRot mat3 // the bone's rest rotation in the armature's space, for its limits
+	// swingHit and twistHit tell whether the last step's limits held the swing or the twist back.
+	swingHit, twistHit bool
+	// hold, when set, makes the next step keep the swing a limit held and turn the twist from where it was.
+	hold *ikHold
 }
 
 func (j *ikJoint) tail() vec3 {
@@ -111,12 +115,13 @@ const (
 	ikStretchTo = 1e-5 // the largest stretch of a step that ends the solve
 )
 
-// ik turns the chain of bones ending at its owner so the owner's tail (with Use Tail) or the tail of its parent (without) reaches the target, matching Blender's standard IK solver as observed through bpy. The solver follows Buss and Kim's selectively damped least squares ("Selectively Damped Least Squares for Inverse Kinematics", 2005): each iteration solves the Jacobian of the end point by every free axis of every bone, turning about its own axes through its head, for the error to the target clamped to a quarter of the chain's mean bone length (less with stretching bones), each singular component clamped by its own limit, then takes 0.8 of the step. It runs for at least 12 iterations and stops once no bone turns more than 1e-3 radians (stretches more than 1e-5), or after the constraint's iteration count. A bone's stiffness weighs its axis's column by the square root of 1 minus it and its turn by 1 minus it; its stretch adds a column along its axis, weighted alike by the stretch (at least 0.1) squared; its locked axes change how it turns. A pole target first turns the chain so its end points at the target and its root's X axis, turned by the pole angle about its Y axis, faces the pole. Influence moves the target toward where the end point starts.
+// ik turns the chain of bones ending at its owner so the owner's tail (with Use Tail) or the tail of its parent (without) reaches the target, matching Blender's standard IK solver as observed through bpy. The solver follows Buss and Kim's selectively damped least squares ("Selectively Damped Least Squares for Inverse Kinematics", 2005): each iteration solves the Jacobian of the end point by every free axis of every bone, turning about its own axes through its head, for the error to the target clamped to a quarter of the chain's mean bone length (less with stretching bones), each singular component clamped by its own limit, then takes 0.8 of the step. It runs for at least 12 iterations and stops once no bone turns more than 1e-3 radians (stretches more than 1e-5), or after the constraint's iteration count. A bone's stiffness weighs its axis's column by the square root of 1 minus it and its turn by 1 minus it; its stretch adds a column along its axis, weighted alike by the stretch (at least 0.1) squared; its locked axes change how it turns. With Rotation, the end bone's rotation still to turn (its axis times the sine of its angle) is a second block of the error, each bone axis's column turning it by that axis, the position block measured in spans of the chain and each block weighed by the square root of its weight; selectively damped least squares then sums each block's norms as Buss and Kim do for several end effectors. A bone's IK limits hold its swing or its twist where it reaches them, and the other joints take up what they hold back (ikLimitHold). A pole target first turns the chain so its end points at the target and its root's X axis, turned by the pole angle about its Y axis, faces the pole. Influence moves the target toward where the end point starts and its rotation toward the end bone's; with a pole, the chain is solved in full and each bone's transform from its parent blended by the influence instead.
 func ik(x *solveCtx) (blend.Mat4, bool) {
 	o, b := x.owner.o, x.owner.b
 	d := x.c.Data
 	flag := d.Int("flag")
-	if b == nil || len(x.tars) == 0 || !x.valid[0] || flag&ikLocation == 0 {
+	locOn, rotOn := flag&ikLocation != 0, flag&ikRotation != 0
+	if b == nil || len(x.tars) == 0 || !x.valid[0] || !locOn && !rotOn {
 		return x.own, false
 	}
 	chain := ikChain(b, x.c)
@@ -130,11 +135,14 @@ func ik(x *solveCtx) (blend.Mat4, bool) {
 	settings := x.sv.s.ikBones[o]
 	stretchOn := flag&ikStretch != 0
 	joints := make([]*ikJoint, len(chain))
+	// starts holds each bone's pose before the solve.
+	starts := make([]blend.Mat4, len(chain))
 	for i, c := range chain {
 		m := ownStart
 		if !tail || i < len(chain)-1 {
 			m = x.sv.bone(o, c)
 		}
+		starts[i] = m
 		j := &ikJoint{b: c, set: settings[c.Name], rot: normalized3(m), head: translation(m), stretch: 1, scale: axisLengths(m)}
 		j.length = c.Length * j.scale[1]
 		if !stretchOn {
@@ -194,25 +202,52 @@ func ik(x *solveCtx) (blend.Mat4, bool) {
 	maxStep := span / float64(2*(len(joints)+stretching))
 
 	goal := translation(awi.Mul(x.tarWorld[0]))
-	if x.inf < 1 {
+	pole, hasPole := x.sv.ikPole(x.c)
+	// Without a pole, influence moves the target toward where the end point starts, and turns its rotation toward the end bone's; with one, the chain is solved in full and each bone's transform from its parent blended from where it started by the influence.
+	blendLocal := hasPole && x.inf < 1
+	if x.inf < 1 && !blendLocal {
 		goal = effector().lerp(goal, x.inf)
 	}
-	if pole, ok := x.sv.ikPole(x.c); ok {
+	if hasPole {
 		ikPoleAlign(joints, effector(), goal, transformPoint(awi, pole), d.Float("poleangle"))
 	}
 
+	goalRot := normalized3(awi.Mul(x.tarWorld[0]))
+	if x.inf < 1 && !blendLocal {
+		goalRot = quatMat(slerp(matQuat(last.rot), matQuat(goalRot), x.inf))
+	}
+	// The position and the rotation are each a block of the error and the Jacobian, the position measured in spans of the chain, each block weighed by the square root of its weight.
+	var blocks []int
+	var wPos, wRot float64
+	if locOn {
+		blocks = append(blocks, 0)
+		wPos = math.Sqrt(max(d.Float("weight"), 0.01))
+	}
+	if rotOn {
+		blocks = append(blocks, 1)
+		wRot = math.Sqrt(max(d.Float("orientweight"), 0.01))
+	}
 	iters := int(d.Int("iterations"))
 	if iters <= 0 {
 		iters = 500
 	}
 	var dofs []ikDOF
-	var cols []vec3
+	var cols []vec6
 	var weights []float64
 	for it := 1; it <= iters; it++ {
 		e := effector()
-		err := goal.sub(e)
-		if l := err.length(); l > maxStep {
-			err = err.scale(maxStep / l)
+		var err vec6
+		if locOn {
+			p := goal.sub(e)
+			if l := p.length(); l > maxStep {
+				p = p.scale(maxStep / l)
+			}
+			err.set(0, p.scale(wPos/span))
+		}
+		if rotOn {
+			// The rotation still to turn, as its axis times the sine of its angle.
+			r := last.rot.transpose().mul(goalRot)
+			err.set(1, last.rot.apply(vec3{r[5] - r[7], r[6] - r[2], r[1] - r[3]}.scale(wRot/2)))
 		}
 		dofs, cols, weights = dofs[:0], cols[:0], weights[:0]
 		for ji, j := range joints {
@@ -224,25 +259,32 @@ func ik(x *solveCtx) (blend.Mat4, bool) {
 				if w <= 0 {
 					continue
 				}
+				ax := j.turnAxis(a)
+				var c vec6
+				c.set(0, ax.cross(e.sub(j.head)).scale(wPos/span))
+				c.set(1, ax.scale(wRot))
 				dofs = append(dofs, ikDOF{j: ji, axis: a, w: w})
-				cols = append(cols, j.turnAxis(a).cross(e.sub(j.head)).scale(math.Sqrt(w)))
+				cols = append(cols, c.scale(math.Sqrt(w)))
 				weights = append(weights, w)
 			}
-			if j.set.stretch > 0 {
+			if j.set.stretch > 0 && locOn {
 				w := math.Pow(max(j.set.stretch, 0.1), 2)
+				var c vec6
+				c.set(0, j.rot.col(1).scale(wPos*math.Sqrt(w)))
 				dofs = append(dofs, ikDOF{j: ji, axis: 3, w: w})
-				cols = append(cols, j.rot.col(1).scale(span*math.Sqrt(w)))
+				cols = append(cols, c)
 				weights = append(weights, w)
 			}
 		}
 		if len(dofs) == 0 {
 			break
 		}
-		step := sdls(cols, err, weights)
+		step := sdls(cols, err, weights, blocks)
 		for k := range step {
 			step[k] *= ikStep
 		}
-		ikStretchFloor(joints, dofs, cols, weights, step, err, span)
+		ikStretchFloor(joints, dofs, cols, weights, step, err, span, wPos, blocks)
+		ikLimitHold(joints, dofs, cols, weights, step, err, span, blocks)
 		turns := make([]vec3, len(joints))
 		stretches := make([]float64, len(joints))
 		maxTurn, maxStretch := 0.0, 0.0
@@ -262,14 +304,31 @@ func ik(x *solveCtx) (blend.Mat4, bool) {
 		}
 	}
 
+	solved := make([]blend.Mat4, len(joints))
+	for i, j := range joints {
+		solved[i] = j.matrix()
+	}
+	if blendLocal {
+		parent := identity()
+		if chain[0].Parent != nil {
+			parent = x.sv.bone(o, chain[0].Parent)
+		}
+		start, end := parent, parent
+		for i := range solved {
+			local := interpolate(invert(start).Mul(starts[i]), invert(end).Mul(solved[i]), x.inf)
+			start, end = starts[i], solved[i]
+			solved[i] = parent.Mul(local)
+			parent = solved[i]
+		}
+	}
 	// Every bone of the chain but the owner takes its solved pose; the owner returns as the result, following the chain's last bone without Use Tail.
 	for i, c := range chain {
 		if tail && i == len(chain)-1 {
 			break
 		}
-		x.sv.setBone(o, c, joints[i].matrix())
+		x.sv.setBone(o, c, solved[i])
 	}
-	own := last.matrix()
+	own := solved[len(solved)-1]
 	if !tail {
 		own = own.Mul(invert(lastStart)).Mul(ownStart)
 	}
@@ -280,7 +339,7 @@ func ik(x *solveCtx) (blend.Mat4, bool) {
 const ikMinLength = 1e-3
 
 // ikStretchFloor holds each stretching bone that the step would shrink below ikMinLength of the span at that length, and solves the step of the other joints again for the error that leaves.
-func ikStretchFloor(joints []*ikJoint, dofs []ikDOF, cols []vec3, weights, step []float64, err vec3, span float64) {
+func ikStretchFloor(joints []*ikJoint, dofs []ikDOF, cols []vec6, weights, step []float64, err vec6, span, wPos float64, blocks []int) {
 	held := make([]bool, len(dofs))
 	heldAny := false
 	for k, dof := range dofs {
@@ -292,14 +351,14 @@ func ikStretchFloor(joints []*ikJoint, dofs []ikDOF, cols []vec3, weights, step 
 		if j.stretch+step[k]*span/j.length < floor {
 			held[k], heldAny = true, true
 			step[k] = (floor - j.stretch) * j.length / span
-			err = err.sub(j.rot.col(1).scale(span * step[k]))
+			err.set(0, err.get(0).sub(j.rot.col(1).scale(wPos*step[k])))
 		}
 	}
 	if !heldAny {
 		return
 	}
 	var keep []int
-	var kc []vec3
+	var kc []vec6
 	var kw []float64
 	for k := range dofs {
 		if !held[k] {
@@ -311,10 +370,22 @@ func ikStretchFloor(joints []*ikJoint, dofs []ikDOF, cols []vec3, weights, step 
 	if len(keep) == 0 {
 		return
 	}
-	again := sdls(kc, err, kw)
+	again := sdls(kc, err, kw, blocks)
 	for i, k := range keep {
 		step[k] = ikStep * again[i]
 	}
+}
+
+// vec6 is a column of the Jacobian or the error: the position block, then the rotation block.
+type vec6 [6]float64
+
+func (v *vec6) set(block int, b vec3) { copy(v[3*block:], b[:]) }
+func (v vec6) get(block int) vec3     { return vec3{v[3*block], v[3*block+1], v[3*block+2]} }
+func (v vec6) scale(s float64) vec6 {
+	for i := range v {
+		v[i] *= s
+	}
+	return v
 }
 
 func jointKind(flag int64) (int, int) {
@@ -363,7 +434,8 @@ func (j *ikJoint) fromRest(r mat3) mat3 {
 		j.acc = vec3{0, twist, sw[2]}
 		return axisRot(2, sw[2]).mul(axisRot(1, twist))
 	case jointAxis:
-		a := [3]float64{sw[0], twist, sw[2]}[j.axis]
+		// A bone free only about X or Z keeps that angle of r read as turns about X, then Y, then Z (r = X·Y·Z); free only about Y, its twist.
+		a := [3]float64{math.Atan2(-r[7], r[8]), twist, math.Atan2(-r[3], r[0])}[j.axis]
 		return axisRot(j.axis, a)
 	}
 	return ident3()
@@ -386,17 +458,34 @@ func ikApply(joints []*ikJoint, turns []vec3, stretches []float64, span float64)
 			}
 			j.head = p.head.add(carry.apply(j.head.sub(prevHead)).scale(p.stretch / prevStretch))
 		}
-		j.rot = j.rot.mul(j.turn(turns[i]))
 		if stretches[i] != 0 {
 			j.stretch += stretches[i] * span / j.length
 		}
-		if j.limited {
+		if !j.limited {
+			j.rot = j.rot.mul(j.turn(turns[i]))
+		} else {
 			rest := j.restRot
 			if i > 0 {
 				p := joints[i-1]
 				rest = p.rot.mul(normalized3(p.b.Rest).transpose()).mul(normalized3(j.b.Rest))
 			}
-			j.rot = rest.mul(j.set.limit(rest.transpose().mul(j.rot)))
+			if h := j.hold; h != nil {
+				// A held swing keeps the swing the limit left and turns the twist on from where it was; a held twist keeps the twist and turns the swing by the step's X and Z.
+				swing, twist := h.swing, h.twist
+				if !h.swingHeld {
+					swing, _ = swingTwist(rest.transpose().mul(j.rot).mul(rotVecMat(vec3{turns[i][0], 0, turns[i][2]})))
+				}
+				if !h.twistHeld {
+					twist += turns[i][1]
+				}
+				j.rot = rest.mul(rotVecMat(swing)).mul(axisRot(1, twist))
+				j.hold = nil
+			} else {
+				j.rot = j.rot.mul(j.turn(turns[i]))
+			}
+			var r mat3
+			r, j.swingHit, j.twistHit = j.set.limit(rest.transpose().mul(j.rot))
+			j.rot = rest.mul(r)
 		}
 		prevOld, prevHead, prevStretch = oldRot, oldHead, oldStretch
 	}
@@ -446,13 +535,16 @@ func swingOf(y vec3) vec3 {
 	return ax.scale(math.Atan2(s, y[1]) / s)
 }
 
-// limit clamps the rotation r of a bone from its rest to its IK limits: its twist about Y, and its swing (the rotation turning Y without twist) by the X and Z parts of the swing's quaternion, sin(angle/2) times its axis, against the sines of the half limits, within the ellipse of both when both are limited. Blender's solver also spreads what a limit holds back over the other joints, so a limit the chain reaches is approximated.
-func (s ikBone) limit(r mat3) mat3 {
+// limit clamps the rotation r of a bone from its rest to its IK limits: its twist about Y, and its swing (the rotation turning Y without twist) by the X and Z parts of the swing's quaternion, sin(angle/2) times its axis, against the sines of the half limits, within the ellipse of both when both are limited. What a limit holds back, Blender's solver spreads over the other joints, as ikLimitHold does.
+func (s ikBone) limit(r mat3) (mat3, bool, bool) {
 	sw := swingOf(r.col(1))
 	tw := rotVecMat(sw).transpose().mul(r)
 	twist := math.Atan2(tw[6], tw[0])
+	twistHit := false
 	if s.flag&ikLimitY != 0 {
-		twist = min(max(twist, s.min[1]), s.max[1])
+		t := min(max(twist, s.min[1]), s.max[1])
+		twistHit = t != twist
+		twist = t
 	}
 	angle := sw.length()
 	half := 0.5
@@ -460,6 +552,7 @@ func (s ikBone) limit(r mat3) mat3 {
 		half = math.Sin(angle/2) / angle
 	}
 	q := sw.scale(half)
+	q0 := q
 	lo := func(a int) float64 { return math.Sin(s.min[a] / 2) }
 	hi := func(a int) float64 { return math.Sin(s.max[a] / 2) }
 	lx, lz := s.flag&ikLimitX != 0, s.flag&ikLimitZ != 0
@@ -491,7 +584,7 @@ func (s ikBone) limit(r mat3) mat3 {
 	if l := q.length(); l > 1e-15 {
 		sw = q.scale(2 * math.Asin(min(l, 1)) / l)
 	}
-	return rotVecMat(sw).mul(axisRot(1, twist))
+	return rotVecMat(sw).mul(axisRot(1, twist)), q != q0, twistHit
 }
 
 // ikPoleAlign turns the chain about its root so the end point e points at the goal, then about the line from the root to the goal until the root bone's X axis, turned by the pole angle about its Y axis, faces the pole.
@@ -516,22 +609,28 @@ func ikPoleAlign(joints []*ikJoint, e, goal, pole vec3, angle float64) {
 	turnAll(axisAngle(axis, math.Atan2(have.cross(want).dot(axis), have.dot(want))))
 }
 
-// sdls is one step of selectively damped least squares (Buss and Kim, 2005) for the Jacobian whose columns are cols, each already scaled by the square root of its weight, and the error e: each singular component of the pseudo-inverse solution is scaled by each column's weight, or by the component's limit over its largest entry times the square root of that entry's weight where that is smaller, and the whole step is clamped to the largest turn.
-func sdls(cols []vec3, e vec3, weights []float64) []float64 {
+// sdls is one step of selectively damped least squares (Buss and Kim, 2005) for the Jacobian whose columns are cols, each already scaled by the square root of its weight, and the error e, both of the blocks given (0 the position, 1 the rotation): each singular component of the pseudo-inverse solution is scaled by each column's weight, or by the component's limit over its largest entry times the square root of that entry's weight where that is smaller, the limit taking the sum of the component's lengths in each block over its spread through the columns' lengths in each block, and the whole step is clamped to the largest turn.
+func sdls(cols []vec6, e vec6, weights []float64, blocks []int) []float64 {
 	n := len(cols)
-	// The singular value decomposition of the 3-row Jacobian by one-sided Jacobi rotations of its transpose's three columns.
-	var a [3][]float64
-	for k := range 3 {
+	m := 3 * len(blocks)
+	row := func(k int) int { return 3*blocks[k/3] + k%3 }
+	// The singular value decomposition of the Jacobian by one-sided Jacobi rotations of its transpose's columns, one for each row of the blocks.
+	a := make([][]float64, m)
+	for k := range m {
 		a[k] = make([]float64, n)
 		for j, c := range cols {
-			a[k][j] = c[k]
+			a[k][j] = c[row(k)]
 		}
 	}
-	u := ident3()
+	u := make([][]float64, m) // u[k] is the k-th left singular vector, by row
+	for k := range m {
+		u[k] = make([]float64, m)
+		u[k][k] = 1
+	}
 	for range 60 {
 		rotated := false
-		for p := range 2 {
-			for q := p + 1; q < 3; q++ {
+		for p := range m - 1 {
+			for q := p + 1; q < m; q++ {
 				var alpha, beta, gamma float64
 				for j := range n {
 					alpha += a[p][j] * a[p][j]
@@ -553,9 +652,9 @@ func sdls(cols []vec3, e vec3, weights []float64) []float64 {
 					ap, aq := a[p][j], a[q][j]
 					a[p][j], a[q][j] = c*ap-s*aq, s*ap+c*aq
 				}
-				for r := range 3 {
-					up, uq := u[p*3+r], u[q*3+r]
-					u[p*3+r], u[q*3+r] = c*up-s*uq, s*up+c*uq
+				for r := range m {
+					up, uq := u[p][r], u[q][r]
+					u[p][r], u[q][r] = c*up-s*uq, s*up+c*uq
 				}
 			}
 		}
@@ -563,13 +662,22 @@ func sdls(cols []vec3, e vec3, weights []float64) []float64 {
 			break
 		}
 	}
+	blockLen := func(v func(r int) float64, b int) float64 {
+		s := 0.0
+		for r := 3 * b; r < 3*b+3; r++ {
+			s += v(r) * v(r)
+		}
+		return math.Sqrt(s)
+	}
 	rho := make([]float64, n)
 	for j, c := range cols {
-		rho[j] = c.length()
+		for b := range len(blocks) {
+			rho[j] += blockLen(func(r int) float64 { return c[row(r)] }, b)
+		}
 	}
 	out := make([]float64, n)
 	phi := make([]float64, n)
-	for k := range 3 {
+	for k := range m {
 		sigma := 0.0
 		for j := range n {
 			sigma += a[k][j] * a[k][j]
@@ -578,13 +686,21 @@ func sdls(cols []vec3, e vec3, weights []float64) []float64 {
 		if sigma < 1e-10 {
 			continue
 		}
-		m := 0.0
+		spread := 0.0
 		for j := range n {
-			m += math.Abs(a[k][j]/sigma) * rho[j]
+			spread += math.Abs(a[k][j]/sigma) * rho[j]
 		}
-		m /= sigma
-		limit := min(1, 1/m) * ikMaxAngle
-		coef := u.col(k).dot(e) / sigma
+		spread /= sigma
+		size := 0.0
+		for b := range len(blocks) {
+			size += blockLen(func(r int) float64 { return u[k][r] }, b)
+		}
+		limit := min(1, size/spread) * ikMaxAngle
+		coef := 0.0
+		for r := range m {
+			coef += u[k][r] * e[row(r)]
+		}
+		coef /= sigma
 		largest := 0.0
 		for j := range n {
 			phi[j] = coef * a[k][j] / sigma
@@ -632,29 +748,27 @@ func (s *Stacks) ikWarnings(o *blend.Object, bone, owner string, c *Constraint) 
 	if s.itasc[o] {
 		s.warn(owner, fmt.Sprintf("the ik constraint %q is solved by iTaSC, which kiln approximates with the standard solver", c.Name))
 	}
-	if flag&ikLocation == 0 {
-		s.warn(owner, fmt.Sprintf("the ik constraint %q follows only its target's rotation, which kiln does not evaluate, so it leaves the chain as it is", c.Name))
-		return
-	}
-	if flag&ikRotation != 0 {
-		s.warn(owner, fmt.Sprintf("the ik constraint %q also follows its target's rotation, which kiln leaves out, so it is approximated", c.Name))
-	}
-	if c.Data.Deref("poletar") != nil && c.Influence < 1 {
-		s.warn(owner, fmt.Sprintf("the ik constraint %q has a pole target and an influence below 1, which is approximated", c.Name))
-	}
 	b := boneNamed(o, bone)
 	if b == nil {
 		return
 	}
 	var limited, locked []string
+	limits := 0
 	for i, cb := range ikChain(b, c) {
 		set := s.ikBones[o][cb.Name]
+		// A bone's swing (its X and Z) and its twist (its Y) are each one limit a step can reach.
+		if set.flag&(ikLimitX|ikLimitZ) != 0 {
+			limits++
+		}
+		if set.flag&ikLimitY != 0 {
+			limits++
+		}
 		if set.flag&(ikLimitX|ikLimitY|ikLimitZ) != 0 {
 			limited = append(limited, cb.Name)
 		}
-		// Kiln follows a bone posed away from its rest exactly only when it is locked on X and Z, on all three axes without stretching, or on Y alone as the chain's root.
+		// Kiln follows a bone posed away from its rest exactly only when it is locked on two axes, on all three without stretching, or on Y alone as the chain's root.
 		switch locks, stretching := set.flag&(ikLockX|ikLockY|ikLockZ), flag&ikStretch != 0 && set.stretch > 0; {
-		case locks == 0, locks == ikLockX|ikLockZ, locks == ikLockX|ikLockY|ikLockZ && !stretching, locks == ikLockY && i == 0:
+		case locks == 0, locks == ikLockX|ikLockZ, locks == ikLockX|ikLockY, locks == ikLockY|ikLockZ, locks == ikLockX|ikLockY|ikLockZ && !stretching, locks == ikLockY && i == 0:
 		default:
 			locked = append(locked, cb.Name)
 		}
@@ -662,8 +776,8 @@ func (s *Stacks) ikWarnings(o *blend.Object, bone, owner string, c *Constraint) 
 	if len(locked) > 0 {
 		s.warn(owner, fmt.Sprintf("the ik constraint %q turns bones with locked axes (%s) that kiln follows exactly only from their rest pose, so they are approximated when posed", c.Name, strings.Join(locked, ", ")))
 	}
-	if len(limited) > 0 {
-		s.warn(owner, fmt.Sprintf("the ik constraint %q turns bones with IK limits (%s), which kiln clamps after each step where Blender's solver also spreads what a limit holds back over the other bones, so a limit the chain reaches is approximated", c.Name, strings.Join(limited, ", ")))
+	if limits > 1 {
+		s.warn(owner, fmt.Sprintf("the ik constraint %q turns bones with several IK limits (%s), which kiln follows exactly while each step reaches one of them and approximates when a step reaches more", c.Name, strings.Join(limited, ", ")))
 	}
 }
 
@@ -706,4 +820,130 @@ func (s *Stacks) ikShareWarnings() {
 			}
 		}
 	}
+}
+
+// ikLimitHold spreads what the limits hold back over the other joints, as Blender's solver does: a step that takes a joint past a limit leaves its swing (its X and Z) or its twist (its Y) where the limit holds it, and the step of the joints and parts still free is solved again for the error that leaves, until no other limit is reached. It sets the holds the step is then applied with. This matches Blender exactly while a step reaches one limit; when it reaches several, which Blender holds first depends on more than kiln has found, and kiln holds them root first, a twist before a swing.
+func ikLimitHold(joints []*ikJoint, dofs []ikDOF, cols []vec6, weights, step []float64, err vec6, span float64, blocks []int) {
+	holds := make([]*ikHold, len(joints))
+	held := make([]bool, len(dofs))
+	for range 2*len(joints) + 1 {
+		turns := make([]vec3, len(joints))
+		stretches := make([]float64, len(joints))
+		for k, dof := range dofs {
+			if dof.axis == 3 {
+				stretches[dof.j] = step[k]
+			} else {
+				turns[dof.j][dof.axis] = step[k]
+			}
+		}
+		trial := make([]*ikJoint, len(joints))
+		for i, j := range joints {
+			c := *j
+			c.hold = holds[i]
+			trial[i] = &c
+		}
+		ikApply(trial, turns, stretches, span)
+		more := false
+		for i, j := range joints {
+			t := trial[i]
+			if !j.limited || j.kind != jointBall {
+				continue
+			}
+			h := holds[i]
+			swingNew := t.swingHit && (h == nil || !h.swingHeld)
+			twistNew := t.twistHit && (h == nil || !h.twistHeld)
+			if !swingNew && !twistNew {
+				continue
+			}
+			// One part is held at a time, the root's first and a twist before a swing, and the step solved again before the next.
+			if more {
+				continue
+			}
+			swingNew = swingNew && !twistNew
+			more = true
+			rest0, restT := j.restRot, j.restRot
+			carry := ident3()
+			if i > 0 {
+				rest0 = joints[i-1].rot.mul(normalized3(joints[i-1].b.Rest).transpose()).mul(normalized3(j.b.Rest))
+				restT = trial[i-1].rot.mul(normalized3(trial[i-1].b.Rest).transpose()).mul(normalized3(j.b.Rest))
+				carry = trial[i-1].rot.mul(inverse3(joints[i-1].rot))
+			}
+			swT, twT := swingTwist(restT.transpose().mul(t.rot))
+			sw0, tw0 := swingTwist(rest0.transpose().mul(j.rot))
+			if h == nil {
+				h = &ikHold{swing: sw0, twist: tw0}
+				holds[i] = h
+			}
+			if swingNew {
+				h.swing, h.swingHeld = swT, true
+			}
+			if twistNew {
+				h.twist, h.twistHeld = twT, true
+			}
+			// The held parts' turns, as the step's turn of each axis, take their share of the error out.
+			actual := rotVecOf(carry.mul(j.rot).transpose().mul(t.rot))
+			for k, dof := range dofs {
+				if dof.j != i || dof.axis == 3 || held[k] {
+					continue
+				}
+				if dof.axis == 1 && !twistNew || dof.axis != 1 && !swingNew {
+					continue
+				}
+				held[k] = true
+				step[k] = actual[dof.axis]
+				c := cols[k].scale(1 / math.Sqrt(dof.w))
+				for r := range err {
+					err[r] -= c[r] * step[k]
+				}
+			}
+		}
+		if !more {
+			break
+		}
+		var keep []int
+		var kc []vec6
+		var kw []float64
+		for k := range dofs {
+			if !held[k] {
+				keep = append(keep, k)
+				kc = append(kc, cols[k])
+				kw = append(kw, weights[k])
+			}
+		}
+		if len(keep) == 0 {
+			break
+		}
+		again := sdls(kc, err, kw, blocks)
+		for i, k := range keep {
+			step[k] = ikStep * again[i]
+		}
+	}
+	for i, j := range joints {
+		j.hold = holds[i]
+	}
+}
+
+// ikHold is a joint's swing, as a rotation vector from its rest, and its twist: those a limit held it at, or those it had before the step for a part still free.
+type ikHold struct {
+	swing                vec3
+	twist                float64
+	swingHeld, twistHeld bool
+}
+
+// swingTwist splits rotation r from a bone's rest into its swing, as a rotation vector, and its twist about Y.
+func swingTwist(r mat3) (vec3, float64) {
+	sw := swingOf(r.col(1))
+	tw := rotVecMat(sw).transpose().mul(r)
+	return sw, math.Atan2(tw[6], tw[0])
+}
+
+// rotVecOf is the rotation vector of rotation r.
+func rotVecOf(r mat3) vec3 {
+	q := matQuat(r) // w first, never negative
+	v := vec3{q[1], q[2], q[3]}
+	s := v.length()
+	if s < 1e-15 {
+		return vec3{}
+	}
+	return v.scale(2 * math.Atan2(s, q[0]) / s)
 }
