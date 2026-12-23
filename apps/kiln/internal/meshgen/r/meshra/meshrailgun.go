@@ -101,7 +101,7 @@ func mrlgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mrlgDefaultStyle, "railgun `style`: rifle, naval, or tripod, or siege for the wheeled railgun siege artillery, which takes -width 1.2..8, -depth 2.5..16, -height 1..6, -elevation -5..70 (default 15) and -material and rejects -coils and -charge")
+	fs.StringVar(&style, "style", mrlgDefaultStyle, "railgun `style`: rifle, naval, or tripod, or siege for the wheeled railgun siege artillery, which takes -width 1.2..8, -depth 2.5..16, -height 1..6, -elev -5..70 (default 15) and -material and rejects -coils and -charge")
 	fs.Float64Var(&width, "width", 0, "overall `width` in meters (0 uses style default)")
 	fs.Float64Var(&depth, "depth", 0, "overall `length` along the barrel axis in meters (0 uses style default)")
 	fs.Float64Var(&height, "height", 0, "overall `height` in meters (0 uses style default)")
@@ -131,7 +131,7 @@ func mrlgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 				}
 			}
 			return meshcan.RunArtilleryGun(a, meshcan.ArtilleryGunArgs{
-				Command: "meshrailgun", Style: style, Set: set, LengthFlag: "depth", ElevFlag: "elevation",
+				Command: "meshrailgun", Style: style, Set: set, LengthFlag: "depth", ElevFlag: "elev",
 				Width: width, Length: depth, Height: height, Elev: elevation, Material: material, Seed: seed, Out: outPath, JSON: asJSON,
 			})
 		}

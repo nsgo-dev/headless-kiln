@@ -30,7 +30,7 @@ func TestMeshArtilleryAllStylesJSON(t *testing.T) {
 				"-width", "2.6",
 				"-length", "5.4",
 				"-height", "2.2",
-				"-elevation", "24",
+				"-elev", "24",
 				"-ammo",
 				"-seed", "7",
 				"-json",
@@ -93,7 +93,7 @@ func TestMeshArtilleryElevAndShellsVariations(t *testing.T) {
 		"gen", "mesh", "cannon",
 		"-o", outNoShells,
 		"-style", "howitzer",
-		"-elevation", "5",
+		"-elev", "5",
 	}, nil, &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("noshells run exit %d, stderr=%s", code, stderr.String())
@@ -121,9 +121,9 @@ func TestMeshArtilleryElevAndShellsVariations(t *testing.T) {
 
 	// Verify elevation angle changes output GLB bytes across styles.
 	for _, args := range [][]string{
-		{"gen", "mesh", "cannon", "-o", outWithShells, "-style", "deck-gun", "-elevation", "10", "-ammo", "-seed", "5"},
-		{"gen", "mesh", "cannon", "-o", outLowElev, "-style", "coastal-mortar", "-elevation", "5", "-seed", "5"},
-		{"gen", "mesh", "cannon", "-o", outHighElev, "-style", "coastal-mortar", "-elevation", "60", "-seed", "5"},
+		{"gen", "mesh", "cannon", "-o", outWithShells, "-style", "deck-gun", "-elev", "10", "-ammo", "-seed", "5"},
+		{"gen", "mesh", "cannon", "-o", outLowElev, "-style", "coastal-mortar", "-elev", "5", "-seed", "5"},
+		{"gen", "mesh", "cannon", "-o", outHighElev, "-style", "coastal-mortar", "-elev", "60", "-seed", "5"},
 	} {
 		var outBuf, errBuf bytes.Buffer
 		if c := Run(args, nil, &outBuf, &errBuf); c != ExitOK {
@@ -239,8 +239,8 @@ func TestMeshArtilleryValidationErrors(t *testing.T) {
 		{"bad_width", []string{"gen", "mesh", "cannon", "-style", "howitzer", "-o", validOut, "-width", "0"}},
 		{"bad_depth", []string{"gen", "mesh", "cannon", "-style", "howitzer", "-o", validOut, "-length", "-1"}},
 		{"bad_height", []string{"gen", "mesh", "cannon", "-style", "howitzer", "-o", validOut, "-height", "0"}},
-		{"bad_elev_neg", []string{"gen", "mesh", "cannon", "-style", "howitzer", "-o", validOut, "-elevation", "-1"}},
-		{"bad_elev_high", []string{"gen", "mesh", "cannon", "-style", "howitzer", "-o", validOut, "-elevation", "70"}},
+		{"bad_elev_neg", []string{"gen", "mesh", "cannon", "-style", "howitzer", "-o", validOut, "-elev", "-1"}},
+		{"bad_elev_high", []string{"gen", "mesh", "cannon", "-style", "howitzer", "-o", validOut, "-elev", "70"}},
 		{"extra_arg", []string{"gen", "mesh", "cannon", "-style", "howitzer", "-o", validOut, "extra"}},
 	}
 

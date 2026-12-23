@@ -99,7 +99,7 @@ type mdrnqArgs struct {
 	flags  mdrnqFlags
 }
 
-// mdrnqRun builds -style cinema, recon or cargo, whose defaults for the flags it shares with drone (no rotor turn, -glow and seed 1) are drone's own.
+// mdrnqRun builds -style cinema, recon or cargo, whose defaults for the flags it shares with drone (no rotor turn, -lit and seed 1) are drone's own.
 func mdrnqRun(a *clikit.IO, set map[string]bool, v mdrnqArgs) error {
 	for _, name := range []string{"span", "hull-color", "trim-color", "glow-color"} {
 		if set[name] {

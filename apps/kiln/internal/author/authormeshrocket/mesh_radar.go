@@ -643,7 +643,7 @@ func mrdrBuildMilitary(b *mrdrBuilder, cfg mrdrNormalizedOpts) {
 func mrdrBuildNaval(b *mrdrBuilder, cfg mrdrNormalizedOpts) {
 	r := cfg.radius // T-bar half-width
 	yawRad := mrdrDegToRad(cfg.yaw)
-	// Marine navigation T-bars stay near horizontal, with subtle pitch response to -elevation.
+	// Marine navigation T-bars stay near horizontal, with subtle pitch response to -elev.
 	pitchRad := mrdrDegToRad(cfg.elevation * 0.15)
 
 	// Flanged deck-mount circular steel baseplate with bolt lugs.

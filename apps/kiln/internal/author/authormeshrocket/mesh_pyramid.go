@@ -624,7 +624,7 @@ func mpyrBuildEgyptian(bs *mpyrBuilderSet, opts mpyrResolvedOpts) {
 		target.AddFrustum(0, 0, y0, y1, botH, botH, stepTop, stepTop, uv)
 	}
 
-	// Pyramidion capstone (golden/polished accent, or glowing if -glow)
+	// Pyramidion capstone (golden/polished accent, or glowing with -lit)
 	if opts.capstone {
 		capHalf := halfB * capFrac
 		// Thin trim collar separating limestone casing from pyramidion

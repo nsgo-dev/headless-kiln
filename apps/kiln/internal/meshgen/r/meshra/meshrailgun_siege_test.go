@@ -22,7 +22,7 @@ func TestMeshRailgunSiegeCLI(t *testing.T) {
 		"-style", "siege",
 		"-width", "3.4",
 		"-depth", "9.2",
-		"-elevation", "28",
+		"-elev", "28",
 		"-material", "scifi_dark",
 		"-seed", "7",
 		"-json",
