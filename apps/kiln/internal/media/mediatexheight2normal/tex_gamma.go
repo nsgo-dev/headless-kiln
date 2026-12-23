@@ -23,7 +23,6 @@ const (
 	TexGammaLinearToSRGB TexGammaOp = "linear-to-srgb"
 	TexGammaPow          TexGammaOp = "pow"
 	TexGammaExposure     TexGammaOp = "exposure"
-	TexGammaLuma         TexGammaOp = "luma"
 	TexGammaRec709ToSRGB TexGammaOp = "rec709-to-srgb"
 )
 
@@ -34,7 +33,6 @@ func ListTexGammaOps() []TexGammaOp {
 		TexGammaLinearToSRGB,
 		TexGammaPow,
 		TexGammaExposure,
-		TexGammaLuma,
 		TexGammaRec709ToSRGB,
 	}
 }
@@ -51,12 +49,10 @@ func ParseTexGammaOp(s string) (TexGammaOp, error) {
 		return TexGammaPow, nil
 	case string(TexGammaExposure):
 		return TexGammaExposure, nil
-	case string(TexGammaLuma), "rgb-to-luma":
-		return TexGammaLuma, nil
 	case string(TexGammaRec709ToSRGB):
 		return TexGammaRec709ToSRGB, nil
 	default:
-		return "", fmt.Errorf("unknown texgamma op %q (want srgb-to-linear, linear-to-srgb, pow, exposure, luma or rec709-to-srgb)", s)
+		return "", fmt.Errorf("unknown texgamma op %q (want srgb-to-linear, linear-to-srgb, pow, exposure or rec709-to-srgb)", s)
 	}
 }
 
@@ -122,26 +118,23 @@ func ConvertTextureGamma(src image.Image, opts TexGammaOptions) (*image.NRGBA, T
 
 	// Precompute 256-entry LUT for per-channel scalar ops so conversion is fast and exact.
 	var lut [256]uint8
-	useLUT := cfg.op != TexGammaLuma
-	if useLUT {
-		evScale := math.Exp2(cfg.ev)
-		for i := range 256 {
-			c := float64(i) / 255.0
-			var v float64
-			switch cfg.op {
-			case TexGammaSRGBToLinear:
-				v = tgamSRGBToLinear(c)
-			case TexGammaLinearToSRGB:
-				v = tgamLinearToSRGB(c)
-			case TexGammaPow:
-				v = math.Pow(tgamClamp01(c), cfg.gamma)
-			case TexGammaExposure:
-				v = tgamLinearToSRGB(tgamClamp01(tgamSRGBToLinear(c) * evScale))
-			case TexGammaRec709ToSRGB:
-				v = tgamLinearToSRGB(tgamRec709ToLinear(c))
-			}
-			lut[i] = tgamQuantizeU8(v)
+	evScale := math.Exp2(cfg.ev)
+	for i := range 256 {
+		c := float64(i) / 255.0
+		var v float64
+		switch cfg.op {
+		case TexGammaSRGBToLinear:
+			v = tgamSRGBToLinear(c)
+		case TexGammaLinearToSRGB:
+			v = tgamLinearToSRGB(c)
+		case TexGammaPow:
+			v = math.Pow(tgamClamp01(c), cfg.gamma)
+		case TexGammaExposure:
+			v = tgamLinearToSRGB(tgamClamp01(tgamSRGBToLinear(c) * evScale))
+		case TexGammaRec709ToSRGB:
+			v = tgamLinearToSRGB(tgamRec709ToLinear(c))
 		}
+		lut[i] = tgamQuantizeU8(v)
 	}
 
 	var sumLumaBefore, sumLumaAfter float64
@@ -162,15 +155,7 @@ func ConvertTextureGamma(src image.Image, opts TexGammaOptions) (*image.NRGBA, T
 			bf := float64(b0) / 255.0
 			sumLumaBefore += tgamLuma(rf, gf, bf)
 
-			var qr, qg, qb uint8
-			if useLUT {
-				qr = lut[r0]
-				qg = lut[g0]
-				qb = lut[b0]
-			} else {
-				yv := tgamQuantizeU8(tgamLuma(rf, gf, bf))
-				qr, qg, qb = yv, yv, yv
-			}
+			qr, qg, qb := lut[r0], lut[g0], lut[b0]
 
 			out.Pix[qo+0] = qr
 			out.Pix[qo+1] = qg

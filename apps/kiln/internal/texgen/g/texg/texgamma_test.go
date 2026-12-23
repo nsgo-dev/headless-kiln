@@ -59,18 +59,13 @@ func TestTexGammaCLIOperations(t *testing.T) {
 		t.Fatalf("unexpected exposure pixel: %+v", p)
 	}
 
-	// Luma grayscale op.
-	lumaOut := filepath.Join(dir, "luma.png")
-	colorIn := filepath.Join(dir, "color.png")
-	clikittest.WriteNRGBA(t, colorIn, clikittest.SolidNRGBA(4, 4, color.NRGBA{R: 255, G: 0, B: 0, A: 255}))
-	stdout.Reset()
-	stderr.Reset()
-	if code := Run([]string{"texgamma", colorIn, "-op", "luma", "-o", lumaOut}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("texgamma luma exit %d, stderr=%s", code, stderr.String())
-	}
-	gotLuma := clikittest.ReadNRGBA(t, lumaOut)
-	if p := gotLuma.NRGBAAt(0, 0); p.R != p.G || p.G != p.B || p.R != 54 {
-		t.Fatalf("unexpected luma pixel for pure red: %+v (want 54,54,54,255)", p)
+	// The removed luma op points at texgrayscale.
+	for _, op := range []string{"luma", "rgb-to-luma"} {
+		stdout.Reset()
+		stderr.Reset()
+		if code := Run([]string{"texgamma", inPath, "-op", op, "-o", filepath.Join(dir, "luma.png")}, nil, &stdout, &stderr); code != ExitUsage || !strings.Contains(stderr.String(), "kiln texgrayscale -in "+inPath) {
+			t.Fatalf("texgamma -op %s: exit %d, stderr=%s; want a usage error naming kiln texgrayscale", op, code, stderr.String())
+		}
 	}
 }
 
