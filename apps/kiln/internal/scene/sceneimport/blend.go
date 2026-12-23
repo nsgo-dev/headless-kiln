@@ -602,32 +602,36 @@ type blendUse struct {
 	keys bool
 }
 
-// clips makes a clip of each action the scene's objects and shape keys play, actively or in the NLA, as Blender's glTF exporter does in its Actions mode: named after the action, sampled at every whole frame of its range at the frame's own time, and keying every ID the action animates through the slot it is played with, so an action with an armature slot and a shape key slot is one clip of bones and morph weights. An armature's clip keys every bone, at its pose where the action leaves it alone. The file's actions that its one armature does not play are its clips too, as armatureActions finds them.
+// clips makes a clip of each action the scene's objects and shape keys play, actively or in the NLA, as Blender's glTF exporter does in its Actions mode: named after the action, sampled at every whole frame of its range at the frame's own time, and keying every ID the action animates through the slot it is played with, so an action with an armature slot and a shape key slot is one clip of bones and morph weights. An ID that plays one action through two slots of its type, actively and in a track or in two tracks, makes a clip of each further slot named after the action and the slot (Walk-Alt), as the exporter names it. An armature's clip keys every bone, at its pose where the action leaves it alone. The file's actions that its one armature does not play are its clips too, as armatureActions finds them.
 func (bi *blendImport) clips() {
-	byAction := map[*blend.Action][]blendUse{}
-	var order []*blend.Action
-	add := func(a *blend.Action, u blendUse) {
-		if _, ok := byAction[a]; !ok {
-			order = append(order, a)
+	byClip := map[blendClip][]blendUse{}
+	var order []blendClip
+	add := func(k blendClip, u blendUse) {
+		if _, ok := byClip[k]; !ok {
+			order = append(order, k)
 		}
-		byAction[a] = append(byAction[a], u)
+		byClip[k] = append(byClip[k], u)
 	}
-	play := func(st blend.NLAStrip, u blendUse, idType string) {
-		if st.Action == nil {
-			return
-		}
-		if u.slot = st.Action.SlotFor(st.SlotHandle, idType); u.slot != nil {
-			add(st.Action, u)
+	play := func(d *blend.AnimData, u blendUse, idType string) {
+		slots := map[*blend.Action][]*blend.Slot{}
+		for _, st := range slotPlays(d) {
+			s := st.Action.SlotFor(st.SlotHandle, idType)
+			if s == nil || slices.Contains(slots[st.Action], s) {
+				continue
+			}
+			k := blendClip{st.Action, st.Action.Name}
+			if len(slots[st.Action]) > 0 {
+				k.name = slotClipName(st.Action, s)
+			}
+			slots[st.Action] = append(slots[st.Action], s)
+			u.slot = s
+			add(k, u)
 		}
 	}
 	for _, o := range bi.sc.Objects {
-		for _, st := range o.Anim.Actions() {
-			play(st, blendUse{o: o}, "OB")
-		}
+		play(o.Anim, blendUse{o: o}, "OB")
 		if o.Mesh != nil && bi.morphs[o] != nil {
-			for _, st := range o.Mesh.KeyAnim.Actions() {
-				play(st, blendUse{o: o, keys: true}, "KE")
-			}
+			play(o.Mesh.KeyAnim, blendUse{o: o, keys: true}, "KE")
 		}
 	}
 	bi.armatureActions(add)
@@ -635,9 +639,10 @@ func (bi *blendImport) clips() {
 	if fps <= 0 {
 		fps = 24
 	}
-	for _, a := range order {
+	for _, k := range order {
+		a := k.a
 		start, end := a.Range()
-		c := ixClip{name: a.Name}
+		c := ixClip{name: k.name}
 		// The exporter keys frame f at f / fps, not sliding the clip to start at zero; a range before frame 0 is slid to it.
 		zero := min(start, 0)
 		var frames []float64
@@ -646,7 +651,7 @@ func (bi *blendImport) clips() {
 			c.times = append(c.times, (f-zero)/fps)
 		}
 		hidden := map[*blend.Object]*blend.FCurve{}
-		for _, u := range byAction[a] {
+		for _, u := range byClip[k] {
 			ch := u.slot.Channels()
 			for _, fc := range ch.Other {
 				if bakesInfluence(fc.Path) || (u.keys && fc.Path == "eval_time" && u.o.Mesh.AbsoluteKeys) || (!u.keys && bi.bakesProperty(u.o, fc.Path)) {
@@ -659,7 +664,7 @@ func (bi *blendImport) clips() {
 				bi.bd.drop("animation", u.o.Name, fmt.Sprintf("the action %q animates %s[%d], which kiln does not import", a.Name, fc.Path, fc.Index))
 			}
 			if u.keys {
-				bi.keyWeights(&c, u.o, ch, frames)
+				bi.keyWeights(&c, u.o, a, u.slot, frames)
 				continue
 			}
 			if len(ch.Object) > 0 || hidden[u.o] != nil {
@@ -669,7 +674,7 @@ func (bi *blendImport) clips() {
 				bi.boneChannels(&c, u.o, ch, frames)
 			}
 		}
-		bi.constrainClip(&c, byAction[a], frames)
+		bi.constrainClip(&c, byClip[k], frames)
 		bi.hideInClip(&c, a, hidden, frames)
 		bi.ix.clips = append(bi.ix.clips, c)
 	}
@@ -688,8 +693,8 @@ func (bi *blendImport) clips() {
 	}
 }
 
-// armatureActions adds, through add, every action of the file that the scene's one armature does not play, as Blender's glTF exporter does with Export all Armature Actions, on by default: when the scene holds one armature and it has animation data, each such action whose first object slot keys a bone is a clip of the armature through that slot, so a move library kept by fake users comes out whole. An action's further slots that key bones, which the exporter writes as clips of their own, are reported and left out, and so is every action of the file no clip plays: one with no slot for bones, or any when the scene holds no armature with animation data or more than one armature, as the exporter leaves them out too.
-func (bi *blendImport) armatureActions(add func(*blend.Action, blendUse)) {
+// armatureActions adds, through add, every action of the file that the scene's one armature does not play, as Blender's glTF exporter does with Export all Armature Actions, on by default: when the scene holds one armature and it has animation data, each such action whose first object slot keys a bone is a clip of the armature through that slot, so a move library kept by fake users comes out whole, and each further slot of it that keys bones a clip of its own named after the action and the slot, as the exporter writes them. Every action of the file no clip plays is reported and left out: one with no slot for bones, or any when the scene holds no armature with animation data or more than one armature, as the exporter leaves them out too.
+func (bi *blendImport) armatureActions(add func(blendClip, blendUse)) {
 	var rigs []*blend.Object
 	for _, o := range bi.sc.Objects {
 		if o.Armature != nil {
@@ -734,11 +739,45 @@ func (bi *blendImport) armatureActions(add func(*blend.Action, blendUse)) {
 			}
 			continue
 		}
-		add(a, blendUse{o: rig, slot: slots[0]})
+		add(blendClip{a, a.Name}, blendUse{o: rig, slot: slots[0]})
 		for _, s := range slots[1:] {
-			bi.bd.drop("animation", a.Name, fmt.Sprintf("the action's slot %q keys bones too and is left out; Blender's glTF exporter writes it as a clip of its own", s.Name))
+			add(blendClip{a, slotClipName(a, s)}, blendUse{o: rig, slot: s})
 		}
 	}
+}
+
+// blendClip is one clip clips makes: the action it samples and its name, the action's own or, for a further slot an ID plays it through, slotClipName's.
+type blendClip struct {
+	a    *blend.Action
+	name string
+}
+
+// slotClipName names the clip of a further slot s that an ID plays action a through, as Blender's glTF exporter names it: the action's name, a hyphen and the slot's name without its ID type (Walk-Alt for the slot OBAlt).
+func slotClipName(a *blend.Action, s *blend.Slot) string {
+	name := s.Name
+	if len(name) > 2 {
+		name = name[2:]
+	}
+	return a.Name + "-" + name
+}
+
+// slotPlays returns what d plays, its active action and then every strip of its tracks in order; unlike AnimData.Actions it keeps an action played again, which may be through another slot.
+func slotPlays(d *blend.AnimData) []blend.NLAStrip {
+	if d == nil {
+		return nil
+	}
+	var out []blend.NLAStrip
+	if d.Action != nil {
+		out = append(out, blend.NLAStrip{Name: d.Action.Name, Action: d.Action, SlotHandle: d.SlotHandle})
+	}
+	for _, t := range d.Tracks {
+		for _, s := range t.Strips {
+			if s.Action != nil {
+				out = append(out, s)
+			}
+		}
+	}
+	return out
 }
 
 // played reports whether an object, shape keys or Action constraint of the scene plays action a.
@@ -1027,27 +1066,23 @@ func slid(k blend.ShapeKey, v float64) float64 {
 	return max(float64(k.SliderMin), min(float64(k.SliderMax), v))
 }
 
-// keyWeights keys the morph weights of o's mesh by its shape keys' value curves, each key without one at its value, or for absolute keys by the weights its evaluation time curve gives them.
-func (bi *blendImport) keyWeights(c *ixClip, o *blend.Object, ch blend.Channels, frames []float64) {
+// keyWeights keys the morph weights of o's mesh as action a plays its shape keys through slot, each key a value curve does not reach at its value, or for absolute keys by the weights the evaluation time gives them when the slot keys it. As Blender's glTF exporter samples a shape key clip, a is set active over the shape keys' NLA tracks, which play under it.
+func (bi *blendImport) keyWeights(c *ixClip, o *blend.Object, a *blend.Action, slot *blend.Slot, frames []float64) {
 	morph := bi.morphs[o]
 	keys := o.Mesh.ShapeKeys[1:]
 	w := ixWeights{morph: morph}
-	if o.Mesh.AbsoluteKeys {
-		i := slices.IndexFunc(ch.Other, func(fc *blend.FCurve) bool { return fc.Path == "eval_time" })
-		if i < 0 {
-			return
-		}
-		for _, f := range frames {
-			w.values = append(w.values, o.Mesh.AbsoluteWeights(ch.Other[i].Eval(f)))
-		}
-		c.weights = append(c.weights, w)
+	if o.Mesh.AbsoluteKeys && !slices.ContainsFunc(slot.Curves, func(fc *blend.FCurve) bool { return fc.Path == "eval_time" }) {
 		return
 	}
 	for _, f := range frames {
+		vals := o.KeysPlaying(a, slot.Handle, f)
 		vs := slices.Clone(morph.weights)
 		for i, k := range keys {
-			if fc := ch.Keys[k.Name]; fc != nil && !k.Mute && i < len(vs) {
-				vs[i] = slid(k, fc.Eval(f))
+			if v, ok := vals[k.Name]; ok && i < len(vs) && (o.Mesh.AbsoluteKeys || !k.Mute) {
+				if !o.Mesh.AbsoluteKeys {
+					v = slid(k, v)
+				}
+				vs[i] = v
 			}
 		}
 		w.values = append(w.values, vs)
