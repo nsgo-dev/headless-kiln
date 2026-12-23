@@ -13,7 +13,7 @@ import (
 
 var MeshboatCommand = &clikit.Command{
 	Name:    "meshboat",
-	Summary: "Generate a procedural wooden rowboat, canoe, Viking longboat, survival raft, or fishing skiff GLB",
+	Summary: "Generate a procedural wooden rowboat, canoe, Viking longboat, survival raft, fishing skiff, clinker dinghy, river skiff, or swan-prow shallop GLB",
 	Define:  mbatDefine,
 }
 
@@ -36,10 +36,11 @@ func mbatDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		sailColor string
 		seed      int64
 		asJSON    bool
+		own       mrwbtFlags
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "watercraft style: rowboat, canoe, longboat, raft, or skiff")
+	fs.StringVar(&style, "style", defaults.Style, "watercraft style: rowboat, canoe, longboat, raft, skiff, or one of "+strings.Join(mrwbtStyleNames, ", ")+", the clinker harbor dinghy, the flat-bottomed river skiff and the swan-prow fantasy shallop with paired oars, where -beam and -length take "+fmt.Sprintf("%v..%v", mrwbtMinDim, mrwbtMaxDim)+" and default to the style's size")
 	fs.Float64Var(&length, "length", defaults.Length, "overall boat length along Z in `metres` (> 0)")
 	fs.Float64Var(&beam, "beam", defaults.Beam, "maximum hull width along X in `metres` (> 0)")
 	fs.BoolVar(&oars, "oars", defaults.Oars, "add a pair of resting wooden oars or paddles")
@@ -49,6 +50,7 @@ func mbatDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&sailColor, "sail-color", defaults.SailColor, "sRGB `#RRGGBB` sail cloth and rope lashing colour")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic `seed` for organic plank and log variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	own.define(fs)
 
 	return func(args []string) error {
 		if len(args) != 0 {
@@ -57,6 +59,16 @@ func mbatDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		outPath = strings.TrimSpace(outPath)
 		if outPath == "" {
 			return clikit.Usagef("gen mesh boat needs -o <output.glb>")
+		}
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if name := strings.ToLower(strings.TrimSpace(style)); mrwbtStyles[name] != "" {
+			return mrwbtRun(a, set, mrwbtArgs{style: name, beam: beam, length: length, oars: oars, seed: seed, out: outPath, asJSON: asJSON, own: own})
+		}
+		for _, name := range mrwbtOnly {
+			if set[name] {
+				return clikit.Usagef("-%s applies to -style %s only", name, strings.Join(mrwbtStyleNames, ", "))
+			}
 		}
 		if math.IsNaN(length) || math.IsInf(length, 0) || length <= 0 {
 			return clikit.Usagef("-length must be finite and > 0, got %v", length)
