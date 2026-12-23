@@ -16,12 +16,13 @@ import (
 func TestMeshBuoyBellAllStylesJSON(t *testing.T) {
 	cases := []struct {
 		style        string
+		preset       string
 		defaultColor string
 		minMaterials int
 	}{
-		{"bell", "red", 8},
-		{"gong", "green", 8},
-		{"weather", "yellow", 7},
+		{"bell", "bell", "red", 8},
+		{"gong", "gong", "green", 8},
+		{"weather", "discus-weather", "yellow", 7},
 	}
 
 	dir := t.TempDir()
@@ -30,9 +31,9 @@ func TestMeshBuoyBellAllStylesJSON(t *testing.T) {
 			outPath := filepath.Join(dir, tc.style+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "mesh", "buoybell",
+				"gen", "mesh", "buoy",
 				"-o", outPath,
-				"-style", tc.style,
+				"-preset", tc.preset,
 				"-width", "2.8",
 				"-depth", "2.8",
 				"-height", "5.5",
@@ -41,7 +42,7 @@ func TestMeshBuoyBellAllStylesJSON(t *testing.T) {
 				"-json",
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("gen mesh buoybell %s exit %d, stderr=%s stdout=%s", tc.style, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh buoy %s exit %d, stderr=%s stdout=%s", tc.style, code, stderr.String(), stdout.String())
 			}
 
 			var doc mbblResult
@@ -155,11 +156,11 @@ func TestMeshBuoyBellDeterminismAndLitToggle(t *testing.T) {
 	for _, p := range []string{outA, outB} {
 		var stdout, stderr bytes.Buffer
 		if code := Run([]string{
-			"gen", "mesh", "buoybell", "-o", p, "-style", "bell", "-color", "green", "-width", "3.0", "-depth", "2.4", "-height", "6.0", "-seed", "99",
+			"gen", "mesh", "buoy", "-o", p, "-preset", "bell", "-color", "green", "-width", "3.0", "-depth", "2.4", "-height", "6.0", "-seed", "99",
 		}, nil, &stdout, &stderr); code != ExitOK {
 			t.Fatalf("Run exit %d, stderr=%s", code, stderr.String())
 		}
-		if !strings.Contains(stdout.String(), "style=bell") || !strings.Contains(stdout.String(), "color=green") {
+		if !strings.Contains(stdout.String(), "preset=bell") || !strings.Contains(stdout.String(), "color=green") {
 			t.Fatalf("unexpected plain output: %q", stdout.String())
 		}
 	}
@@ -211,14 +212,16 @@ func TestMeshBuoyBellCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "err.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "buoybell"},
-		{"gen", "mesh", "buoybell", "-o", filepath.Join(dir, "bad.obj")},
-		{"gen", "mesh", "buoybell", "-o", outPath, "extra"},
-		{"gen", "mesh", "buoybell", "-o", outPath, "-style", "unknown"},
-		{"gen", "mesh", "buoybell", "-o", outPath, "-color", "purple"},
-		{"gen", "mesh", "buoybell", "-o", outPath, "-width", "0.1"},
-		{"gen", "mesh", "buoybell", "-o", outPath, "-depth", "99"},
-		{"gen", "mesh", "buoybell", "-o", outPath, "-height", "0"},
+		{"gen", "mesh", "buoy", "-preset", "bell"},
+		{"gen", "mesh", "buoy", "-preset", "bell", "-o", filepath.Join(dir, "bad.obj")},
+		{"gen", "mesh", "buoy", "-preset", "bell", "-o", outPath, "extra"},
+		{"gen", "mesh", "buoy", "-o", outPath, "-preset", "unknown"},
+		{"gen", "mesh", "buoy", "-preset", "bell", "-o", outPath, "-color", "purple"},
+		{"gen", "mesh", "buoy", "-preset", "bell", "-o", outPath, "-width", "0.1"},
+		{"gen", "mesh", "buoy", "-preset", "bell", "-o", outPath, "-depth", "99"},
+		{"gen", "mesh", "buoy", "-preset", "bell", "-o", outPath, "-height", "0"},
+		{"gen", "mesh", "buoy", "-preset", "gong", "-o", outPath, "-bell=false"},
+		{"gen", "mesh", "buoy", "-preset", "discus-weather", "-o", outPath, "-diameter", "2"},
 	}
 
 	for _, args := range cases {

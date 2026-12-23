@@ -11,8 +11,6 @@ var Generators = []*clikit.Command{
 	MeshbunkbedCommand,
 	MeshbunkerCommand,
 	MeshbuoyCommand,
-	MeshbuoybellCommand,
-	MeshbuoymarkerCommand,
 	MeshbusCommand,
 	MeshbusstopCommand,
 	MeshbusstoppropCommand,

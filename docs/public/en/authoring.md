@@ -204,6 +204,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `gen mesh sailboat` | `meshsailboatcraft` |
 | `gen mesh boat` | `meshrowboatcraft` |
 | `gen mesh submarine` | `meshsubmarinehull` and `meshsubmersible` |
+| `gen mesh buoy` | `meshbuoymarker` and `meshbuoybell` |
 | `texblur` | `texblur2d`, `texbilateral` and `texsharpen` |
 | `dilate` | `texpad` and `texbleed` |
 | `texmip` | `mipchain` |
