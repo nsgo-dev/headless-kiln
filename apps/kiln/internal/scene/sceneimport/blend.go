@@ -46,7 +46,7 @@ type BlendOptions struct {
 	Pose string
 	// BakeSize is the width and height of the maps a material's node tree is baked to; 0 takes the size of the largest image the material samples, or 1024 when it samples none.
 	BakeSize int
-	// PointCloud is how a point cloud object is drawn: PointCloudPoints (or empty), as a POINTS primitive of the GLB, or PointCloudSpheres, each point as a sphere of its radius.
+	// PointCloud is how a point cloud object, and the particles an emitter shows, are drawn: PointCloudPoints (or empty), as a POINTS primitive of the GLB, or PointCloudSpheres, each point as a sphere of its radius.
 	PointCloud string
 	// FileName is the .blend's own file name, such as scene.blend, which names the directory Blender keeps a simulation's disk cache in (blendcache_scene); without it such caches are not found.
 	FileName string
