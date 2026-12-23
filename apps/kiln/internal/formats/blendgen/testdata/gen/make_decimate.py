@@ -118,7 +118,18 @@ for p in ob.data.polygons:
         co = ob.data.vertices[ob.data.loops[li].vertex_index].co
         uv.data[li].uv = (co.x * 0.25 + (0.5 if p.index % 4 >= 2 else 0), co.y * 0.5)
 decimate(ob, "exact", decimate_type="DISSOLVE", angle_limit=R(1), delimit={"UV"})
-decimate(primitive("PlanarMonkey", bpy.ops.mesh.primitive_monkey_add), "close", decimate_type="DISSOLVE", angle_limit=R(15))
+decimate(primitive("PlanarMonkey", bpy.ops.mesh.primitive_monkey_add), "exact", decimate_type="DISSOLVE", angle_limit=R(15))
+decimate(primitive("PlanarAllBoundaries", bpy.ops.mesh.primitive_monkey_add), "exact", decimate_type="DISSOLVE", angle_limit=R(15), use_dissolve_boundaries=True)
+# Two bent sides of a ridge whose three inner vertices lie off it: each vertex's angle is its bend scaled by the sides' angle, and the sides' normals are taken again after each one.
+for name, sides, ridge, limit in (("PlanarRidge", (0.261, 0.375), [(1.057, -0.055, -0.042), (1.919, 0.193, -0.015), (2.942, -0.176, -0.089)], 9.24), ("PlanarRidgeSteep", (0.525, 1.685), [(0.926, 0.009, 0.071), (1.961, -0.084, -0.058), (2.911, 0.033, 0.012)], 10.99)):
+    verts = [(x, y, -(sides[0] if y < 0 else sides[1]) * abs(y)) for y in (-1, 0, 1) for x in range(5)]
+    verts[6:9] = ridge
+    decimate(from_data(name, verts, [(y * 5 + x, y * 5 + x + 1, (y + 1) * 5 + x + 1, (y + 1) * 5 + x) for y in range(2) for x in range(4)]), "exact", decimate_type="DISSOLVE", angle_limit=R(limit))
+# A vertex between two faces that stays, as dissolving it would turn its neighbour's corner from convex to reflex.
+for name, delta in (("PlanarCornerKept", -0.05), ("PlanarCornerGone", 0.05)):
+    up = (0, math.cos(R(140)), math.sin(R(140)))
+    verts = [(0, 0, 0), (1, math.tan(R(10)), 0), (2, 0, 0), (2, 1, 0), (-1, 1, 0), (-1, delta, 0), (0, up[1], up[2]), (2, up[1], up[2]), (5, 0, 0), (6, 0, 0), (6, 1, 0), (5, 1, 0), (7, 0, 0), (7, 1, 0)]
+    decimate(from_data(name, verts, [(0, 1, 2, 3, 4, 5), (2, 1, 0, 6, 7), (8, 9, 10, 11), (9, 12, 13, 10)]), "exact", decimate_type="DISSOLVE", angle_limit=R(15))
 decimate(primitive("PlanarSphereTies", bpy.ops.mesh.primitive_uv_sphere_add, segments=12, ring_count=6), "close", decimate_type="DISSOLVE", angle_limit=R(20))
 
 # Un-Subdivide: grids of quads, subdivided cubes, spheres, tori, icospheres and cylinders.
