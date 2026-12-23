@@ -299,7 +299,7 @@ kiln gen mesh altarstone [flags]
 
 ## kiln gen mesh ambulance
 
-Generate procedural emergency ambulance GLBs (box, van, military, vintage, cyberpunk).
+Generate procedural emergency ambulance GLBs (box, van, military, vintage, cyberpunk, modular, euro, field).
 
 ```sh
 kiln gen mesh ambulance [flags]
@@ -313,35 +313,17 @@ kiln gen mesh ambulance [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `6.8` | overall vehicle length in meters (> 0) |
 | `-light-color color` |  | emergency lightbar and strobe emissive color in #RRGGBB hex |
+| `-lit` |  | with -preset modular, euro or field, light the headlights, emergency roof lightbar and perimeter scene flashers |
 | `-o file` |  | output GLB file (required) |
+| `-open` |  | with -preset modular, euro or field, open the rear twin medical bay doors to expose the interior stretcher cot |
 | `-paint-color color` |  | body paint PBR base color in #RRGGBB hex |
-| `-preset preset` | `box` | ambulance preset: box, van, military, vintage, or cyberpunk |
+| `-preset preset` | `box` | ambulance preset: box, van, military, vintage, or cyberpunk, or modular, euro, or field for the detailed modular box EMS ambulance, European high-roof paramedic van and 4x4 military field ambulance, which take -open and -lit and default to 2.35 x 6.40 x 2.85 m |
 | `-seed seed` | `1` | deterministic PRNG seed |
 | `-segments segments` | `20` | radial segments for wheels, beacons, and thrusters (8..64) |
 | `-stripe-color color` |  | accent stripe or panel PBR base color in #RRGGBB hex |
 | `-tire-color color` |  | rubber tire and underbody PBR base color in #RRGGBB hex |
 | `-wheel-radius radius` | `0.44` | wheel or thruster radius in meters (> 0) |
 | `-width width` | `2.4` | overall vehicle width in meters (> 0) |
-
-## kiln gen mesh ambulancevan
-
-Generate procedural modular box EMS ambulance, European high-roof paramedic van, and 4x4 military field ambulance GLBs.
-
-```sh
-kiln gen mesh ambulancevan [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth depth` | `6.4` | overall bumper-to-bumper depth in meters (4.2..9.5) |
-| `-height height` | `2.85` | overall roof height in meters (2.0..4.2) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` |  | enable emissive headlights, emergency roof lightbar, and perimeter scene flashers |
-| `-o file` |  | output GLB file (required) |
-| `-open` |  | open rear twin medical bay doors to expose interior stretcher cot |
-| `-seed seed` | `1` | deterministic PRNG seed for antenna angle, wheel rotation, and equipment variation |
-| `-style style` | `modular` | ambulance style: modular, euro, or field |
-| `-width width` | `2.35` | overall body width in meters (1.6..3.6) |
 
 ## kiln gen mesh ammobox
 
@@ -836,26 +818,6 @@ kiln gen mesh atmkiosk [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for panel trim, vent louvers, and cyber conduit variation |
 | `-style style` | `lobby` | kiosk style: lobby, wall, or cyber |
 | `-width width` |  | overall width along X in meters (0 = style default; 0.40..4.00) |
-
-## kiln gen mesh atv
-
-Generate procedural 4x4 utility quad bike ATV, motocross sport quad, and tactical recon 4-wheeler GLBs.
-
-```sh
-kiln gen mesh atv [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth depth` |  | overall depth (length) in metres (0 preserves style proportion) |
-| `-height height` |  | overall height in metres (0 uses style default: 1.28 utility, 1.12 sport, 1.72 tactical) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` | `true` | illuminate twin front LED headlights and rear brake taillight |
-| `-o file` |  | output GLB file (required) |
-| `-seed seed` | `1` | deterministic PRNG seed for subtle tread and detail variation |
-| `-steer steering` |  | front wheel and handlebar steering angle in degrees (-30..30) |
-| `-style style` | `utility` | ATV style: utility, sport, or tactical |
-| `-width width` |  | overall lateral width in metres (0 preserves style proportion) |
 
 ## kiln gen mesh axe
 
@@ -5841,7 +5803,7 @@ kiln gen mesh drillrig [flags]
 
 ## kiln gen mesh drone
 
-Generate procedural quadcopter, hover orb, cargo hexacopter, combat gun-drone and stealth wing UAVs as GLB.
+Generate procedural quadcopter, hover orb, cargo hexacopter, combat gun-drone, stealth wing, cinema quadcopter, recon quadcopter and parcel hexacopter UAVs as GLB.
 
 ```sh
 kiln gen mesh drone [flags]
@@ -5849,16 +5811,19 @@ kiln gen mesh drone [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-depth meters` |  | with -style cinema, recon or cargo, target depth in meters (0 uses the style's own; range \[0.15, 5.0\]) |
 | `-glow` | `true` | enable emissive glow on camera scanner eyes and navigation LEDs |
 | `-glow-color #RRGGBB` |  | optional #RRGGBB sRGB override for emissive sensor eyes and navigation LEDs |
+| `-height meters` |  | with -style cinema, recon or cargo, target height in meters (0 uses the style's own; range \[0.10, 3.0\]) |
 | `-hull-color #RRGGBB` |  | optional #RRGGBB sRGB override for the painted composite hull material |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o .glb` |  | output .glb file (required) |
 | `-rotor-angle degrees` |  | propeller blade rotation degrees for baking spinning frames |
 | `-seed seed` | `1` | deterministic RNG seed for subtle mechanical variation |
 | `-span metres` | `0.75` | overall wing or rotor-tip span in metres (0.15..12) |
-| `-style style` | `quad` | drone style: quad, orb, hex, combat, wing |
+| `-style style` | `quad` | drone style: quad, orb, hex, combat, wing, or cinema, recon, or cargo for the cinema heavy-lift quadcopter, tactical recon quadcopter and parcel delivery hexacopter, which take -width, -depth and -height instead of -span |
 | `-trim-color #RRGGBB` |  | optional #RRGGBB sRGB override for carbon/metal arms, rotors and hardware |
+| `-width meters` |  | with -style cinema, recon or cargo, target width in meters (0 uses the style's own; range \[0.15, 5.0\]) |
 
 ## kiln gen mesh dronepad
 
@@ -5879,26 +5844,6 @@ kiln gen mesh dronepad [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for sensor heading and detail variation |
 | `-style style` | `charging` | drone pad style: charging, nest, or cargo |
 | `-width width` | `3.2` | pad footprint width along X in meters (> 0; defaults per style when unset) |
-
-## kiln gen mesh dronequad
-
-Generate a procedural multirotor drone GLB (cinema quadcopter, tactical recon UAV, or cargo delivery hexacopter).
-
-```sh
-kiln gen mesh dronequad [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth meters` |  | target depth in meters (0 uses style default; range \[0.15, 5.0\]) |
-| `-height meters` |  | target height in meters (0 uses style default; range \[0.10, 3.0\]) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` | `true` | illuminate arm-tip red/green navigation LEDs and status beacon |
-| `-o file` |  | output GLB file (required) |
-| `-seed seed` | `1` | deterministic PRNG seed for rotor phase offsets and detail variation |
-| `-spin degrees` |  | propeller blade rotation phase degrees |
-| `-style style` | `cinema` | drone style: cinema (4-arm heavy-lift gimbal quadcopter), recon (shrouded tactical scouting UAV), or cargo (6-arm parcel delivery hexacopter) |
-| `-width meters` |  | target width in meters (0 uses style default; range \[0.15, 5.0\]) |
 
 ## kiln gen mesh dropcrate
 
@@ -6379,26 +6324,6 @@ kiln gen mesh firealarm [flags]
 | `-style style` | `pullstation` | fire alarm style: pullstation, bell, or modern |
 | `-width width` | `0.18` | overall assembly width in meters (> 0) |
 
-## kiln gen mesh fireengine
-
-Generate procedural fire engine GLBs (ladder, pumper, crash).
-
-```sh
-kiln gen mesh fireengine [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth depth` | `10.2` | overall vehicle depth (length) in meters (> 0; auto-adjusted per style when unset) |
-| `-elev angle` | `25` | aerial ladder or foam monitor elevation angle in degrees (0 to 70) |
-| `-height height` | `3.65` | overall vehicle height in meters (> 0; auto-adjusted per style when unset) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` | `true` | enable emissive headlights, taillights, and red/white emergency lightbar |
-| `-o file` |  | output GLB file (required) |
-| `-seed seed` | `1` | deterministic PRNG seed for turntable yaw, locker slat, and hose pack variation |
-| `-style style` | `ladder` | fire engine style: ladder, pumper, or crash |
-| `-width width` | `2.6` | overall vehicle width in meters (> 0; auto-adjusted per style when unset) |
-
 ## kiln gen mesh firehydrant
 
 Generate procedural urban street fire hydrant & standpipe GLBs (american, european, industrial).
@@ -6489,7 +6414,7 @@ kiln gen mesh firestation [flags]
 
 ## kiln gen mesh firetruck
 
-Generate procedural aerial-ladder, pumper, airport ARFF, wildland brush, and vintage fire truck GLBs.
+Generate procedural aerial-ladder, pumper, airport ARFF, wildland brush, vintage, aerial turntable ladder, deck-gun pumper, and 6x6 crash tender fire truck GLBs.
 
 ```sh
 kiln gen mesh firetruck [flags]
@@ -6505,9 +6430,10 @@ kiln gen mesh firetruck [flags]
 | `-ladder-yaw degrees` |  | turntable or turret yaw degrees (-180..180) |
 | `-length length` |  | overall vehicle length in meters (0 uses preset default) |
 | `-light-color color` |  | emissive emergency lightbar color in #RRGGBB hex (empty uses preset default) |
+| `-lit` | `true` | with -preset turntable, deck-gun or crash, light the headlights, taillights and red/white emergency lightbar |
 | `-o file` |  | output GLB file (required) |
 | `-paint-color color` |  | cab and body paint color in #RRGGBB hex (empty uses preset default) |
-| `-preset preset` | `ladder` | fire truck preset: ladder, pumper, airport, brush, or vintage |
+| `-preset preset` | `ladder` | fire truck preset: ladder, pumper, airport, brush, or vintage, or turntable, deck-gun, or crash for the municipal aerial turntable ladder engine, engine-company pumper with a deck gun and 6x6 airport foam crash tender, which take -lit, raise the ladder or monitor 25 degrees and keep their own size unless -width, -length or -height is set |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle wheel and hardware variation |
 | `-segments segments` | `20` | radial segments for wheels, cylinders, and bells (8..48) |
 | `-stripe-color color` |  | reflective stripe or brass accent color in #RRGGBB hex (empty uses preset default) |
@@ -6864,7 +6790,7 @@ kiln gen mesh forgehearth [flags]
 
 ## kiln gen mesh forklift
 
-Generate procedural industrial forklift GLBs (warehouse, reach, terrain, container, pallet).
+Generate procedural industrial forklift GLBs (warehouse, reach, terrain, container, pallet, counterbalance, high-bay, telehandler, electric, yard, scifi).
 
 ```sh
 kiln gen mesh forklift [flags]
@@ -6877,11 +6803,15 @@ kiln gen mesh forklift [flags]
 | `-height height` |  | overall cab/ROPS height in meters (0 uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | overall chassis length in meters (0 uses preset default) |
+| `-lift ratio` | `0.15` | with -preset counterbalance, high-bay, telehandler, electric, yard or scifi, fork carriage or telescopic boom elevation ratio (0..1) |
 | `-light-color color` |  | emissive beacon and floodlight color in #RRGGBB hex (empty uses preset default) |
+| `-lit` | `true` | with -preset counterbalance, high-bay, telehandler, electric, yard or scifi, light the work lights and amber warning beacon |
 | `-mast-height height` |  | vertical lifting mast height in meters (0 uses preset default) |
+| `-material preset` |  | with -preset electric, yard or scifi, body finish preset: safety-yellow, industrial-orange, military-olive, steel-grey, or scifi-white (empty uses the preset's own) |
 | `-o file` |  | output GLB file (required) |
 | `-paint-color color` |  | painted chassis/counterweight color in #RRGGBB hex (empty uses preset default) |
-| `-preset preset` | `warehouse` | forklift preset: warehouse, reach, terrain, container, or pallet |
+| `-pallet` | `true` | with -preset counterbalance, high-bay or telehandler, place a weathered wooden shipping pallet and strapped crate on the forks |
+| `-preset preset` | `warehouse` | forklift preset: warehouse, reach, terrain, container, or pallet; counterbalance, high-bay, or telehandler for the warehouse counterbalance forklift, narrow-aisle reach truck and telehandler that take -lift, -pallet and -lit and default to 1.25 x 3.1 x 2.25 m; or electric, yard, or scifi for the electric, rough-terrain yard and sci-fi exoloader forklifts that take -lift, -material and -lit and keep their own size unless -width, -length or -height is set |
 | `-seat-color color` |  | operator seat and grip color in #RRGGBB hex (empty uses preset default) |
 | `-seed seed` | `1` | deterministic PRNG seed for hardware variation |
 | `-segments segments` | `20` | radial segments for tires and cylinders (8..64) |
@@ -6889,48 +6819,6 @@ kiln gen mesh forklift [flags]
 | `-tilt-angle degrees` | `-2` | mast tilt degrees (-20..20, negative tilts back) |
 | `-tire-color color` |  | rubber tire color in #RRGGBB hex (empty uses preset default) |
 | `-width width` |  | overall vehicle width in meters (0 uses preset default) |
-
-## kiln gen mesh forkliftprop
-
-Generate procedural warehouse electric, rough-terrain yard, and sci-fi zero-G cargo exoloader forklift GLBs (warehouse, yard, scifi).
-
-```sh
-kiln gen mesh forkliftprop [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-height height` |  | overall canopy/mast height in meters (0 uses style default, else 1.4..5.5) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-length length` |  | overall forklift length in meters (0 uses style default, else 1.4..7.0) |
-| `-lift elevation` | `0.15` | normalized fork carriage elevation (0.0..1.0) |
-| `-lit` | `true` | enable emissive amber strobe beacon and work headlights |
-| `-material preset` |  | body finish preset: safety-yellow, industrial-orange, military-olive, steel-grey, or scifi-white (empty uses style default) |
-| `-o file` |  | output GLB file (required) |
-| `-seed seed` | `1` | deterministic PRNG seed for tire tread and hardware variation |
-| `-style style` | `warehouse` | forklift style: warehouse, yard, or scifi |
-| `-width width` |  | overall chassis width in meters (0 uses style default, else 0.7..4.0) |
-
-## kiln gen mesh forklifttruck
-
-Generate procedural forklift truck GLBs (warehouse, reach, telehandler).
-
-```sh
-kiln gen mesh forklifttruck [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` | `3.1` | overall vehicle length along Z in metres (1.8..6.5) |
-| `-height metres` | `2.25` | overall overhead guard or mast height along Y in metres (1.6..4.5) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lift ratio` | `0.15` | fork carriage or telescopic boom elevation ratio (0.0..1.0) |
-| `-lit` | `true` | enable glowing LED mast work lights, amber warning beacon, and safety spotter |
-| `-o file` |  | output GLB file (required) |
-| `-pallet` | `true` | place a weathered wooden shipping pallet and strapped crate on the forks |
-| `-seed seed` | `1` | deterministic PRNG seed for subtle cargo and detail variation |
-| `-style style` | `warehouse` | forklift style: warehouse, reach, or telehandler |
-| `-width metres` | `1.25` | overall chassis width along X in metres (0.8..3.2) |
 
 ## kiln gen mesh fortress
 
@@ -7286,7 +7174,7 @@ kiln gen mesh garagedoor [flags]
 
 ## kiln gen mesh garbage
 
-Generate procedural municipal garbage truck, recycling truck, street sweeper, and roll-off hauler GLBs (rearloader, frontloader, recycling, sweeper, rolloff).
+Generate procedural municipal garbage truck, recycling truck, street sweeper, and roll-off hauler GLBs (rearloader, frontloader, recycling, sweeper, rolloff, rear-compactor, front-dumpster, sideloader).
 
 ```sh
 kiln gen mesh garbage [flags]
@@ -7294,6 +7182,7 @@ kiln gen mesh garbage [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-active` |  | with -preset rear-compactor, front-dumpster or sideloader, deploy the rear hopper blade, front forks or side grabber arm |
 | `-arm-angle angle` | `15` | compactor blade, fork arm, grabber, or brush angle in degrees (-30..120) |
 | `-body-color color` |  | painted compactor body or skip-bin PBR base color in #RRGGBB hex (empty uses preset default) |
 | `-cab-color color` |  | painted cab PBR base color in #RRGGBB hex (empty uses preset default) |
@@ -7302,8 +7191,9 @@ kiln gen mesh garbage [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `8.4` | overall vehicle length in meters (> 0) |
 | `-light-color color` |  | emissive roof beacon and work-light color in #RRGGBB hex (empty uses preset default) |
+| `-lit` | `true` | with -preset rear-compactor, front-dumpster or sideloader, light the headlights, taillights and amber roof strobe beacons |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `rearloader` | vehicle preset: rearloader, frontloader, recycling, sweeper, or rolloff |
+| `-preset preset` | `rearloader` | vehicle preset: rearloader, frontloader, recycling, sweeper, or rolloff, or rear-compactor, front-dumpster, or sideloader for the 3-axle rear-loading refuse compactor, front-loading dumpster fork truck and automated side-arm truck, which take -active and -lit and keep their own size unless -width, -length or -height is set |
 | `-seed seed` | `1` | deterministic PRNG seed for hardware detail variation |
 | `-segments segments` | `18` | radial segments for wheels, cylinders, and beacons (8..64) |
 | `-steel-color color` |  | dark steel chassis, hydraulics, and rails PBR base color in #RRGGBB hex (empty uses preset default) |
@@ -7311,26 +7201,6 @@ kiln gen mesh garbage [flags]
 | `-tire-color color` |  | heavy rubber tire PBR base color in #RRGGBB hex (empty uses preset default) |
 | `-wheel-radius radius` | `0.52` | truck wheel outer radius in meters (> 0) |
 | `-width width` | `2.5` | overall vehicle width in meters (> 0) |
-
-## kiln gen mesh garbagetruck
-
-Generate procedural municipal garbage truck GLBs (rearloader, frontloader, sideloader).
-
-```sh
-kiln gen mesh garbagetruck [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-active` |  | deploy/lift rear hopper blade, front forks, or side grabber arm |
-| `-depth length` |  | truck length along Z in meters (0 uses style default: 9.20 rearloader, 9.80 frontloader, 8.60 sideloader) |
-| `-height height` |  | truck height in meters (0 uses style default: 3.35 rearloader, 3.65 frontloader, 3.25 sideloader) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` | `true` | enable glowing headlights, taillights, and amber roof strobe beacons |
-| `-o file` |  | output GLB file (required) |
-| `-seed seed` | `1` | deterministic PRNG seed for trim, beacon, and equipment detail variation |
-| `-style style` | `rearloader` | garbage truck style: rearloader, frontloader, or sideloader |
-| `-width width` |  | truck width in meters (0 uses style default: 2.55 rearloader, 2.60 frontloader, 2.50 sideloader) |
 
 ## kiln gen mesh gargoyle
 
@@ -7557,7 +7427,7 @@ kiln gen mesh glassblower [flags]
 
 ## kiln gen mesh glider
 
-Generate procedural sailplane, hang glider, RPG wind paraglider, Da Vinci ornithopter, or sci-fi exo-glider GLBs.
+Generate procedural sailplane, hang glider, RPG wind paraglider, Da Vinci ornithopter, sci-fi exo-glider, competition sailplane, vintage primary glider, or hang-glider trike GLBs.
 
 ```sh
 kiln gen mesh glider [flags]
@@ -7566,39 +7436,22 @@ kiln gen mesh glider [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-accent-color color` |  | accent stripe, trim, ribbon, or brass color in #RRGGBB hex (empty uses preset default) |
+| `-bank angle` |  | with -preset competition, vintage or trike, wing bank roll angle in degrees (-15..15) |
 | `-dihedral degrees` | `4` | wing dihedral angle in degrees (-20..40) |
 | `-frame-color color` |  | structural frame, spar, or wood color in #RRGGBB hex (empty uses preset default) |
 | `-glass-color color` |  | tinted canopy or visor glass color in #RRGGBB hex (empty uses preset default) |
 | `-glow-color color` |  | emissive sci-fi plasma wing and thruster color in #RRGGBB hex (empty uses preset default) |
+| `-height height` |  | with -preset competition, vintage or trike, overall height in metres (0 uses the preset's own) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length meters` |  | overall length in meters (0 uses preset default, otherwise 0.3..25.0) |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `sailplane` | glider preset: sailplane, hangglider, rpg, davinci, or scifi |
+| `-preset preset` | `sailplane` | glider preset: sailplane, hangglider, rpg, davinci, or scifi, or competition, vintage, or trike for the fiberglass competition sailplane, 1930s wooden primary glider and flex-wing hang-glider trike, which take -height and -bank |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle aerodynamic and cloth variation |
 | `-segments segments` | `20` | radial and airfoil subdivision segments (8..64) |
 | `-sweep-angle degrees` | `12` | wing sweep angle in degrees (-15..55) |
 | `-wing-color color` |  | primary wing or armor color in #RRGGBB hex (empty uses preset default) |
 | `-winglets` | `true` | add upturned winglets, tip fins, or wingtip flourishes |
 | `-wingspan meters` |  | overall wingspan in meters (0 uses preset default, otherwise 0.5..40.0) |
-
-## kiln gen mesh gliderplane
-
-Generate procedural 3D glider aircraft GLBs (modern fiberglass competition sailplane, vintage 1930s wooden primary glider, ultralight hang-glider trike).
-
-```sh
-kiln gen mesh gliderplane [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-bank angle` |  | wing bank roll angle in degrees (-15..15) |
-| `-depth length` |  | fuselage length in metres (0 uses style default) |
-| `-height height` |  | overall height in metres (0 uses style default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output GLB file (required) |
-| `-seed seed` | `1` | deterministic PRNG seed for subtle structural variation |
-| `-style style` | `sailplane` | glider style: sailplane, vintage, or trike |
-| `-width width` |  | wingspan width in metres (0 uses style default) |
 
 ## kiln gen mesh globe
 
@@ -7720,36 +7573,9 @@ kiln gen mesh golfcart [flags]
 | `-style style` | `course` | golf cart style: course, utility, or shuttle |
 | `-width width` |  | overall cart width in meters (0 uses style default) |
 
-## kiln gen mesh gondola
-
-Generate procedural Alpine cable-car gondola, Venetian canal boat, sky-tram, vintage ropeway car, and sci-fi sky-pod GLBs.
-
-```sh
-kiln gen mesh gondola [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-accent-color color` |  | optional emissive cabin lamp, bow lantern, or nav-strip color in #RRGGBB hex |
-| `-body-color color` |  | optional painted cabin or lacquered hull color in #RRGGBB hex |
-| `-cable-length cable-length` |  | optional overhead haul-rope or guideway cable-length in meters (0 uses preset default) |
-| `-glass-color color` |  | optional tinted panoramic glass color in #RRGGBB hex |
-| `-hanger-height hanger-height` |  | optional suspension hanger-height above cabin roof in meters (0 uses preset default) |
-| `-height height` |  | optional hull or cabin height in meters (0 uses preset default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-length length` |  | optional hull or cabin length in meters (0 uses preset default) |
-| `-metal-color color` |  | optional brushed steel hanger, ferro, or carriage color in #RRGGBB hex |
-| `-o file` |  | output GLB file (required) |
-| `-preset preset` | `alpine` | gondola preset: alpine, venetian, tramway, vintage, or scifi |
-| `-seats seats` |  | optional passenger seats count (0 uses preset default, otherwise 2..32) |
-| `-seed seed` | `1` | deterministic PRNG seed for subtle silhouette variation |
-| `-segments segments` | `20` | radial and hull curve segments (8..64) |
-| `-trim-color color` |  | optional trim, upholstery, or beltline color in #RRGGBB hex |
-| `-width width` |  | optional hull or cabin width in meters (0 uses preset default) |
-
 ## kiln gen mesh gondolaboat
 
-Generate procedural Venetian canal gondola GLBs (classic, felze, festival).
+Generate procedural Venetian canal gondola GLBs (classic, felze, festival, venetian).
 
 ```sh
 kiln gen mesh gondolaboat [flags]
@@ -7757,18 +7583,25 @@ kiln gen mesh gondolaboat [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-accent-color color` |  | with -style venetian, emissive cabin lamp, bow lantern, or nav-strip color in #RRGGBB hex |
+| `-body-color color` |  | with -style venetian, painted cabin or lacquered hull color in #RRGGBB hex |
 | `-depth depth` |  | overall hull depth (length) in meters (0 uses style default) |
+| `-glass-color color` |  | with -style venetian, tinted glass color in #RRGGBB hex |
 | `-height height` |  | overall gondola height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | illuminate ornate bow brass lantern and festival lamps with emissive glow |
+| `-metal-color color` |  | with -style venetian, brushed steel hanger, ferro, or carriage color in #RRGGBB hex |
 | `-o file` |  | output GLB file (required) |
+| `-seats seats` |  | with -style venetian, passenger seats count (0 uses the style's own, otherwise 2..32) |
 | `-seed seed` | `1` | deterministic PRNG seed for plank, tuft, and tassel micro-variation |
-| `-style style` | `classic` | Venetian gondola style: classic, felze, or festival |
+| `-segments segments` | `20` | with -style venetian, radial and hull curve segments (8..64) |
+| `-style style` | `classic` | Venetian gondola style: classic, felze, or festival, or venetian for the black lacquered canal boat that takes -seats, -segments and the color flags instead of -lit |
+| `-trim-color color` |  | with -style venetian, trim, upholstery, or beltline color in #RRGGBB hex |
 | `-width width` |  | overall hull beam width in meters (0 uses style default) |
 
 ## kiln gen mesh gondolalift
 
-Generate procedural aerial gondola lift cabin GLBs (alpine, egg, urban).
+Generate procedural aerial gondola lift cabin GLBs (alpine, egg, urban, red-alpine, tramway, vintage, scifi).
 
 ```sh
 kiln gen mesh gondolalift [flags]
@@ -7776,14 +7609,23 @@ kiln gen mesh gondolalift [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-accent-color color` |  | with -style red-alpine, tramway, vintage or scifi, emissive cabin lamp, bow lantern, or nav-strip color in #RRGGBB hex |
+| `-body-color color` |  | with -style red-alpine, tramway, vintage or scifi, painted cabin or lacquered hull color in #RRGGBB hex |
+| `-cable-length length` |  | with -style red-alpine, tramway, vintage or scifi, length of the overhead haul rope or guideway in meters (0 uses the style's own) |
 | `-depth depth` | `2` | overall cabin depth along Z in meters (0.8..8.0) |
+| `-glass-color color` |  | with -style red-alpine, tramway, vintage or scifi, tinted glass color in #RRGGBB hex |
+| `-hanger-height height` |  | with -style red-alpine, tramway, vintage or scifi, suspension height of the hanger above the cabin roof in meters (0 uses the style's own) |
 | `-height height` | `4.4` | overall cabin and hanger height along Y in meters (1.5..10.0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` |  | illuminate interior dome light and exterior marker LEDs |
+| `-metal-color color` |  | with -style red-alpine, tramway, vintage or scifi, brushed steel hanger, ferro, or carriage color in #RRGGBB hex |
 | `-o file` |  | output GLB file (required) |
 | `-open` |  | slide bi-parting cabin doors open |
+| `-seats seats` |  | with -style red-alpine, tramway, vintage or scifi, passenger seats count (0 uses the style's own, otherwise 2..32) |
 | `-seed seed` | `1` | deterministic PRNG seed for interior strap and detail variation |
-| `-style style` | `alpine` | gondola cabin style: alpine, egg, or urban |
+| `-segments segments` | `20` | with -style red-alpine, tramway, vintage or scifi, radial and hull curve segments (8..64) |
+| `-style style` | `alpine` | gondola cabin style: alpine, egg, or urban, or red-alpine, tramway, vintage, or scifi for the Alpine cable car, sky tram, vintage ropeway car and sci-fi sky pod hung from a haul rope, which keep their own size unless -width, -depth or -height is set, take -height as the cabin's height without the hanger and take -hanger-height, -cable-length, -seats, -segments and the color flags instead of -open and -lit |
+| `-trim-color color` |  | with -style red-alpine, tramway, vintage or scifi, trim, upholstery, or beltline color in #RRGGBB hex |
 | `-width width` | `2.2` | overall cabin width along X in meters (0.8..8.0) |
 
 ## kiln gen mesh gong
@@ -13156,7 +12998,7 @@ kiln gen mesh pyramid [flags]
 
 ## kiln gen mesh quadbike
 
-Generate procedural off-road ATV quadbike GLBs (utility, sport, military, amphibious, scifi).
+Generate procedural off-road ATV quadbike GLBs (utility, sport, military, amphibious, scifi, ranch, motocross, tactical).
 
 ```sh
 kiln gen mesh quadbike [flags]
@@ -13169,9 +13011,10 @@ kiln gen mesh quadbike [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` | `2.15` | overall vehicle length in meters (> 0) |
 | `-light-color color` |  | emissive light color in #RRGGBB hex (empty uses preset default) |
+| `-lit` | `true` | with -preset ranch, motocross or tactical, light the twin front LED headlights and rear brake taillight |
 | `-o file` |  | output GLB file (required) |
 | `-paint-color color` |  | bodywork paint color in #RRGGBB hex (empty uses preset default) |
-| `-preset preset` | `utility` | quadbike preset: utility, sport, military, amphibious, or scifi |
+| `-preset preset` | `utility` | quadbike preset: utility, sport, military, amphibious, or scifi, or ranch, motocross, or tactical for the 4x4 utility quad, motocross sport quad and tactical recon 4-wheeler, which take -lit, steer up to 30 degrees and keep their own proportions unless -width, -length or -height is set |
 | `-racks` | `true` | include cargo racks, ammo crate, bed rails, or rear battery pack |
 | `-seat-color color` |  | saddle seat color in #RRGGBB hex (empty uses preset default) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle tread variation |
@@ -17580,7 +17423,7 @@ kiln gen mesh track [flags]
 
 ## kiln gen mesh tractor
 
-Generate procedural agricultural tractor GLBs (farm, vintage, articulated, tracked, loader).
+Generate procedural agricultural tractor GLBs (farm, vintage, articulated, tracked, loader, modern, open-station, prairie).
 
 ```sh
 kiln gen mesh tractor [flags]
@@ -17595,36 +17438,18 @@ kiln gen mesh tractor [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | overall tractor length in meters (0 uses preset default) |
 | `-light-color color` |  | emissive work light color in #RRGGBB hex (empty uses preset default) |
+| `-lit` |  | with -preset modern, open-station or prairie, light the headlights, cab roof floodlights and amber warning beacon |
 | `-loader-lift lift` | `0.25` | front loader arm lift fraction in \[0, 1\] for loader preset |
 | `-o file` |  | output GLB file (required) |
 | `-paint-color color` |  | body paint color in #RRGGBB hex (empty uses preset default) |
-| `-preset preset` | `farm` | tractor preset: farm, vintage, articulated, tracked, or loader |
+| `-preset preset` | `farm` | tractor preset: farm, vintage, articulated, tracked, or loader, or modern, open-station, or prairie for the modern glazed-cab row-crop tractor, 1950s open-station tractor and articulated dual-wheel prairie tractor, which take -steer and -lit and default to 2.55 x 4.60 x 3.10 m |
 | `-rear-wheel-radius radius` |  | rear tire or track pod radius in meters (0 uses preset default) |
 | `-rim-color color` |  | wheel rim and grille color in #RRGGBB hex (empty uses preset default) |
 | `-seed seed` | `1` | deterministic PRNG seed for tread and detail variation |
 | `-segments segments` | `24` | radial wheel and cylinder segments (8..64) |
+| `-steer angle` |  | with -preset modern, open-station or prairie, front wheel or articulated pivot steering angle in degrees (-30 to 30) |
 | `-tire-color color` |  | rubber tire and chassis color in #RRGGBB hex (empty uses preset default) |
 | `-width width` |  | overall tractor width in meters (0 uses preset default) |
-
-## kiln gen mesh tractorfarm
-
-Generate procedural modern row-crop, vintage open-station, and articulated prairie farm tractor GLBs.
-
-```sh
-kiln gen mesh tractorfarm [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth depth` | `4.6` | tractor overall depth in meters (> 0) |
-| `-height height` | `3.1` | tractor overall height in meters (> 0) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` |  | illuminate headlights, cab roof floodlights, and amber warning beacon |
-| `-o file` |  | output GLB file (required) |
-| `-seed seed` | `1` | deterministic variation seed |
-| `-steer angle` |  | front wheel or articulated pivot steering angle in degrees (-30 to 30) |
-| `-style style` | `modern` | tractor style: modern, vintage, or articulated |
-| `-width width` | `2.55` | tractor overall width in meters (> 0) |
 
 ## kiln gen mesh trafficcone
 
