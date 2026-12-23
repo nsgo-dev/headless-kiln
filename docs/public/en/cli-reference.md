@@ -7126,7 +7126,7 @@ kiln triplanar [flags] <input.glb>
 Combine animation clips from multiple .glb files onto a single base rigged .glb.
 
 ```sh
-kiln animmerge [flags] <base.glb> <anim1.glb> [anim2.glb...]
+kiln animmerge [flags] <base.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map> <anim1> [anim2...]
 ```
 
 | Flag | Default | Description |
@@ -7304,7 +7304,7 @@ kiln bend [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 Mirror rigged animation clips across a symmetry plane with automatic L/R bone channel swapping.
 
 ```sh
-kiln animmirror [flags] <input.glb>
+kiln animmirror [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -7520,7 +7520,7 @@ kiln bookstore [flags]
 Attach a looping procedural glTF node animation preset onto a static .glb prop.
 
 ```sh
-kiln animprop [flags] <input.glb>
+kiln animprop [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -7662,7 +7662,7 @@ kiln normdetail [flags] <base.png> <detail.png>
 Chain multiple animation clips into a single montage with smooth crossfade transitions.
 
 ```sh
-kiln animconcat [flags] <input.glb>
+kiln animconcat [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -7836,7 +7836,7 @@ kiln courtroom [flags]
 Trim static lead-in/tail dead air or crop animation clips to an exact time range.
 
 ```sh
-kiln animtrim [flags] <input.glb>
+kiln animtrim [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -7880,7 +7880,7 @@ kiln sanctuary [flags]
 Scale animation translation, rotation amplitude, scale deviation, and morph weights in a GLB.
 
 ```sh
-kiln animscale [flags] <input.glb>
+kiln animscale [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -7961,7 +7961,7 @@ kiln pharmacy [flags]
 Batch-rename glTF animation clips and skeleton bone/node names (Mixamo/Blender prefix stripper and clip mapper).
 
 ```sh
-kiln animrename [flags] <input.glb>
+kiln animrename [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -8042,7 +8042,7 @@ kiln spaceport [flags]
 Reverse animation clips in time or build seamless 2x ping-pong loops in a GLB.
 
 ```sh
-kiln animreverse [flags] <input.glb>
+kiln animreverse [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -8139,7 +8139,7 @@ kiln brewery [flags]
 Phase-shift and time-offset cyclic animation clips with exact periodic wrap-around.
 
 ```sh
-kiln animoffset [flags] <input.glb>
+kiln animoffset [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -8299,7 +8299,7 @@ kiln broadcast [flags]
 Extract a single animation pose as a static pose clip or baked rest pose.
 
 ```sh
-kiln animpose [flags] <input.glb>
+kiln animpose [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -8540,7 +8540,7 @@ kiln recordshop [flags]
 Filter animation tracks by node mask, hierarchy subtree, and property path.
 
 ```sh
-kiln animfilter [flags] <input.glb>
+kiln animfilter [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -8645,7 +8645,7 @@ kiln carpenter [flags]
 Inspect animation clips, motion range, loop closure, and CI/CD budgets in a GLB.
 
 ```sh
-kiln animstat [flags] <input.glb>
+kiln animstat [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -8706,7 +8706,7 @@ kiln newsroom [flags]
 Select, reorder, exclude, rename, or clone animation clips in a glTF/GLB library.
 
 ```sh
-kiln animcopy [flags] <input.glb>
+kiln animcopy [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -8845,7 +8845,7 @@ kiln caravan [flags]
 Smooth glTF/GLB animation curves with Gaussian, moving-average, or Laplacian filtering.
 
 ```sh
-kiln animsmooth [flags] <input.glb>
+kiln animsmooth [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -8967,7 +8967,7 @@ kiln butcher [flags]
 Snap animation keyframes onto a frame grid and optionally switch samplers to stepped hold.
 
 ```sh
-kiln animsnap [flags] <input.glb>
+kiln animsnap [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -9174,7 +9174,7 @@ kiln dyehouse [flags]
 Stagger glTF/GLB bone-chain or node animation tracks by incremental delay or cyclic phase shift.
 
 ```sh
-kiln animstagger [flags] <input.glb>
+kiln animstagger [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -9214,7 +9214,7 @@ kiln lumberyard [flags]
 Shift spatial animation keyframe values (translation, rotation bias, scale) on matching nodes.
 
 ```sh
-kiln animshift [flags] <input.glb>
+kiln animshift [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -9240,7 +9240,7 @@ kiln animshift [flags] <input.glb>
 Clamp glTF/GLB animation translations, bone rotation angles, scales, and morph weights within limits.
 
 ```sh
-kiln animclamp [flags] <input.glb>
+kiln animclamp [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -9291,7 +9291,7 @@ kiln warpwin [flags] <anim.glb>
 Repair non-unit or invalid rotation quaternions and fix antipodal sign-flip spins in GLB animations.
 
 ```sh
-kiln animquatfix [flags] <input.glb>
+kiln animquatfix [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -9308,7 +9308,7 @@ kiln animquatfix [flags] <input.glb>
 Bake and resample glTF animation tracks onto a uniform game framerate.
 
 ```sh
-kiln animresample [flags] <input.glb>
+kiln animresample [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -10524,7 +10524,7 @@ kiln dqs [flags] <rig.glb|.gltf|.usda|.usdz|.dae>
 Insert a breakdown key between two poses, or push, relax, blend to neighbour or ease keys against the poses around them (Blender's pose sliding tools).
 
 ```sh
-kiln animbreakdown [flags] <input.glb>
+kiln animbreakdown [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -10679,7 +10679,7 @@ kiln realize [flags] <input.glb>
 Copy the pose of selected joints at one time onto later keys of a clip (Blender's Propagate Pose), or clear keys to the rest pose (Clear Transforms).
 
 ```sh
-kiln animpropagate [flags] <input.glb>
+kiln animpropagate [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -11924,7 +11924,7 @@ kiln alchemist [flags]
 Extract an additive animation delta clip or layer one onto a base clip.
 
 ```sh
-kiln animadd [flags] <input.glb>
+kiln animadd [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -11947,7 +11947,7 @@ kiln animadd [flags] <input.glb>
 Inspect animation clips, keyframe budgets, constant tracks, quaternion health, loop seams, and bone coverage in a .glb.
 
 ```sh
-kiln animaudit [flags] <input.glb>
+kiln animaudit [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -11966,7 +11966,7 @@ kiln animaudit [flags] <input.glb>
 Blend two animation clips via smooth crossfade transition or masked pose-layer mix.
 
 ```sh
-kiln animblend [flags] <input.glb>
+kiln animblend [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -11988,7 +11988,7 @@ kiln animblend [flags] <input.glb>
 Close animation loop seams smoothly across a tail blend window and optionally repeat cycles.
 
 ```sh
-kiln animloop [flags] <input.glb>
+kiln animloop [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -12010,7 +12010,7 @@ kiln animloop [flags] <input.glb>
 Retime, speed-scale, reverse, zero-start, and lock root translation on animation clips in a .glb.
 
 ```sh
-kiln animspeed [flags] <input.glb>
+kiln animspeed [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -12031,7 +12031,7 @@ kiln animspeed [flags] <input.glb>
 Split a monolithic glTF animation timeline into multiple named clips with exact boundary interpolation.
 
 ```sh
-kiln animsplit [flags] <input.glb>
+kiln animsplit [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -12052,7 +12052,7 @@ kiln animsplit [flags] <input.glb>
 Strip animation tracks, filter clips, collapse constant channels, and normalize rotation quaternions in a .glb.
 
 ```sh
-kiln animstrip [flags] <input.glb>
+kiln animstrip [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
@@ -12072,7 +12072,7 @@ kiln animstrip [flags] <input.glb>
 Extract world-space bone trajectories, velocities, and ground-contact events from an animated .glb.
 
 ```sh
-kiln animtraj [flags] <input.glb>
+kiln animtraj [flags] <model.glb|.gltf|.obj|.stl|.fbx|.usda|.usdz|.dae|.abc|.3mf|.blend|.vox|.ply|.map>
 ```
 
 | Flag | Default | Description |
