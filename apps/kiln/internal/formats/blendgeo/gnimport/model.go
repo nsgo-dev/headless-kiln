@@ -14,7 +14,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendgeo/gn"
 )
 
-// Import OBJ and Import STL read their files with NSGo Game's model importer (gltf.LoadModelFS), which gives triangles: an OBJ file's n-gons come triangulated as a fan, and its vertices split where their texture coordinates or normals differ. kiln welds the corners of each object back into vertices by their positions, numbered as the faces first use them, which is Blender's numbering when the file's faces use its vertices in the order it lists them.
+// Import OBJ and Import STL read their files with NSGo Game's model importer (gltf.LoadModelFS), which gives triangles: an OBJ file's n-gons come triangulated as a fan, and its vertices split where their texture coordinates or normals differ. kiln welds the corners of each object back into vertices by their positions, numbered as the faces first use them, which is Blender's numbering when the file's faces use its vertices in the order it lists them. Where the importer's OBJ files differ from Blender's (n-gons, groups, vertex order, face order and normals) is https://github.com/nsgo-dev/nsgo-game/issues/4925.
 
 // modelFS reads the files a model names beside it through gn.Env.Open, the model's own directory as its root.
 type modelFS struct {
