@@ -24,6 +24,9 @@ var Modifiers = map[string]func(e *Eval, md blend.Modifier) error{
 	"greasepencilsimplify": simplify,
 	"greasepencilsmooth":   smooth,
 	"greasepencillength":   length,
+	"greasepencillattice":  lattice,
+	"greasepencilhook":     hook,
+	"greasepencilarmature": armature,
 }
 
 // names are the modifiers' names in Blender's interface, by kind, for notes.
@@ -106,7 +109,7 @@ func Apply(o *blend.Object, li int, d *blend.Drawing) (*blend.Drawing, []string)
 
 // clone returns a deep copy of d.
 func clone(d *blend.Drawing) *blend.Drawing {
-	c := &blend.Drawing{Strokes: make([]blend.Stroke, len(d.Strokes))}
+	c := &blend.Drawing{Strokes: make([]blend.Stroke, len(d.Strokes)), VertexGroups: d.VertexGroups}
 	for i, s := range d.Strokes {
 		c.Strokes[i] = cloneStroke(s)
 	}
@@ -114,6 +117,7 @@ func clone(d *blend.Drawing) *blend.Drawing {
 }
 
 func cloneStroke(s blend.Stroke) blend.Stroke {
+	s.Weights = slices.Clone(s.Weights)
 	s.Positions = slices.Clone(s.Positions)
 	s.Radius = slices.Clone(s.Radius)
 	s.Opacity = slices.Clone(s.Opacity)
@@ -150,7 +154,7 @@ func (e *Eval) Strokes(md blend.Modifier) []int {
 	if flag&useLayerPass != 0 && (l.Pass == int(inf.Int("layer_pass"))) == (flag&invertLayerPass != 0) {
 		return nil
 	}
-	if inf.String("vertex_group_name") != "" {
+	if inf.String("vertex_group_name") != "" && !weighted[md.Kind] {
 		e.Note("the %s modifier %s changes every point fully: the weights of its vertex group are left out", Name(md.Kind), md.Name)
 	}
 	if flag&useCustomCurve != 0 {
