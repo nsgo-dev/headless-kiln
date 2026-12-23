@@ -8,10 +8,13 @@ import (
 	"image/color"
 	_ "image/jpeg"
 	_ "image/png"
+	"math"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/mrjoshuak/go-openexr/exr"
 	_ "golang.org/x/image/bmp"
 	_ "golang.org/x/image/tiff"
 	_ "golang.org/x/image/webp"
@@ -267,7 +270,7 @@ func (img *Image) Picture(open func(path string) ([]byte, error)) (image.Image, 
 	return pix, nil
 }
 
-// DecodeImage decodes an image file: PNG, JPEG, BMP, TIFF and WebP through the image package, a Photoshop document's merged composite (formats/psd), DDS (its first level) and TGA through NSGo Game's decoders, and a Radiance HDR or OpenEXR image as a FloatImage of linear values.
+// DecodeImage decodes an image file: PNG, JPEG, BMP, TIFF and WebP through the image package, a Photoshop document's merged composite (formats/psd), DDS (its first level) and TGA through NSGo Game's decoders, a Radiance HDR image through NSGo Game as a FloatImage of linear values, and an OpenEXR image through go-openexr (any compression, scanline or tiled, its first part) as a FloatImage of the values it stores, its alpha and negative values kept.
 func DecodeImage(data []byte) (image.Image, error) {
 	if img, _, err := image.Decode(bytes.NewReader(data)); err == nil {
 		return img, nil
@@ -288,6 +291,13 @@ func DecodeImage(data []byte) (image.Image, error) {
 			return nil, err
 		}
 		return d.DecodeRGBA(0, 0)
+	}
+	if bytes.HasPrefix(data, []byte{0x76, 0x2f, 0x31, 0x01}) {
+		// An OpenEXR image keeps its alpha and its values' signs (NSGo Game's DecodeHDR, below, drops and clamps them); one with infinite or not-a-number samples is left to DecodeHDR, which clamps them.
+		f, err := exr.Decode(bytes.NewReader(data), int64(len(data)))
+		if err == nil && !slices.ContainsFunc(f.Pix, func(v float32) bool { return math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) }) {
+			return &FloatImage{W: f.Rect.Dx(), H: f.Rect.Dy(), Pix: f.Pix}, nil
+		}
 	}
 	if hdr, err := render3d.DecodeHDR(bytes.NewReader(data)); err == nil {
 		fi := &FloatImage{W: hdr.Width, H: hdr.Height, Pix: make([]float32, hdr.Width*hdr.Height*4)}

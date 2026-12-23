@@ -93,7 +93,7 @@ func LegacyTexture(v Value, open func(path string) ([]byte, error), warn func(st
 
 // legacyImage returns the pixels an Image texture samples from image v, as Blender's image buffer holds them, nil (which samples as zero, as Blender samples no image or one that does not load) for no image or a file that cannot be read.
 //
-// An 8-bit image keeps its file's bytes whatever its colour space, as straight colour: premultiplied alpha divided out to the nearest byte, and an ignored alpha made opaque outside Non-Color. A 16-bit image, a generated float image and any other deeper one become floats, which the texture treats as premultiplied: a Non-Color image keeps its values, an sRGB one is decoded to linear (a Linear Rec.709 one kept as it is), with straight alpha then multiplied in, premultiplied alpha divided out for the decoding and back in after where it is not zero, and channel-packed and ignored alpha left apart.
+// An 8-bit image keeps its file's bytes whatever its colour space, as straight colour: premultiplied alpha divided out to the nearest byte, and an ignored alpha made opaque outside Non-Color. A generated float image keeps its values. A 16-bit image and a float one (OpenEXR, Radiance HDR) become floats, which the texture treats as premultiplied, without clamping: a Non-Color image keeps its values, an sRGB one is decoded to linear (a Linear Rec.709 one kept as it is), with straight alpha then multiplied in, premultiplied alpha divided out for the decoding and back in after where it is not zero, and channel-packed and ignored alpha left apart.
 func legacyImage(v Value, open func(path string) ([]byte, error), warn func(string)) (*legacytex.ImageBuffer, error) {
 	if !v.Valid() {
 		return nil, nil
@@ -129,16 +129,17 @@ func imageBuffer(img *Image, pix image.Image) (*legacytex.ImageBuffer, error) {
 	data := strings.Contains(cs, "non-color") || strings.Contains(cs, "raw") || strings.Contains(cs, "data")
 	mode := img.AlphaMode
 	out := &legacytex.ImageBuffer{Width: w, Height: h, AlphaIgnore: mode == imageAlphaNone}
-	if f, ok := pix.(*FloatImage); ok {
+	fl, _ := pix.(*FloatImage)
+	if fl != nil && img.Generated != nil {
 		// A generated float image holds linear values, which the texture reads as they are.
-		out.Float = make([]float32, len(f.Pix))
+		out.Float = make([]float32, len(fl.Pix))
 		for y := range h {
-			copy(out.Float[(h-1-y)*w*4:(h-y)*w*4], f.Pix[y*w*4:(y+1)*w*4])
+			copy(out.Float[(h-1-y)*w*4:(h-y)*w*4], fl.Pix[y*w*4:(y+1)*w*4])
 		}
 		return out, nil
 	}
 	switch pix.(type) {
-	case *image.NRGBA64, *image.RGBA64, *image.Gray16:
+	case *image.NRGBA64, *image.RGBA64, *image.Gray16, *FloatImage:
 	default:
 		out.Bytes = make([]uint8, w*h*4)
 		for y := range h {
@@ -168,14 +169,19 @@ func imageBuffer(img *Image, pix image.Image) (*legacytex.ImageBuffer, error) {
 	case cs == "srgb":
 		decode = srgbDecode
 	default:
-		return nil, fmt.Errorf("the image %s is 16-bit in the colour space %q, which kiln does not convert for a texture", img.Name, img.ColorSpace)
+		return nil, fmt.Errorf("the image %s is 16-bit or float in the colour space %q, which kiln does not convert for a texture", img.Name, img.ColorSpace)
 	}
 	out.Float = make([]float32, w*h*4)
 	for y := range h {
 		row := (h - 1 - y) * w * 4
 		for x := range w {
-			c := StoredColor(pix, b.Min.X+x, b.Min.Y+y)
-			v := [4]float32{float32(c.R) / 65535, float32(c.G) / 65535, float32(c.B) / 65535, float32(c.A) / 65535}
+			var v [4]float32
+			if fl != nil {
+				copy(v[:], fl.Pix[(y*w+x)*4:])
+			} else {
+				c := StoredColor(pix, b.Min.X+x, b.Min.Y+y)
+				v = [4]float32{float32(c.R) / 65535, float32(c.G) / 65535, float32(c.B) / 65535, float32(c.A) / 65535}
+			}
 			if decode != nil {
 				a := v[3]
 				div := mode == imageAlphaPre && a > 0
