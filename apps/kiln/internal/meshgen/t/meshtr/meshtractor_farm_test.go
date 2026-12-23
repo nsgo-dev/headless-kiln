@@ -12,6 +12,9 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
+// mtrcfTestPresets are the tractor presets that build each farm tractor style.
+var mtrcfTestPresets = map[string]string{"modern": "modern", "vintage": "open-station", "articulated": "prairie"}
+
 func TestMeshTractorFarmAllStylesValidAndGrounded(t *testing.T) {
 	styles := []string{"modern", "vintage", "articulated"}
 	for _, style := range styles {
@@ -214,10 +217,9 @@ func TestMeshTractorFarmCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"gen", "mesh", "tractorfarm",
-		"-style", "modern",
+		"gen", "mesh", "tractor", "-preset", "modern",
 		"-width", "2.6",
-		"-depth", "4.7",
+		"-length", "4.7",
 		"-height", "3.15",
 		"-steer", "15",
 		"-lit",
@@ -225,7 +227,7 @@ func TestMeshTractorFarmCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outModern,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh tractorfarm modern exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh tractor modern exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mtrcfResult
@@ -259,14 +261,14 @@ func TestMeshTractorFarmCLIOperations(t *testing.T) {
 		stdout.Reset()
 		stderr.Reset()
 		if code := Run([]string{
-			"gen", "mesh", "tractorfarm",
-			"-style", st,
+			"gen", "mesh", "tractor",
+			"-preset", mtrcfTestPresets[st],
 			"-steer", "-20",
 			"-o", outPath,
 		}, nil, &stdout, &stderr); code != ExitOK {
-			t.Fatalf("gen mesh tractorfarm %s exit %d, stderr=%s", st, code, stderr.String())
+			t.Fatalf("gen mesh tractor %s exit %d, stderr=%s", st, code, stderr.String())
 		}
-		if !strings.Contains(stdout.String(), outPath) || !strings.Contains(stdout.String(), "style="+st) {
+		if !strings.Contains(stdout.String(), outPath) || !strings.Contains(stdout.String(), "preset="+mtrcfTestPresets[st]) {
 			t.Fatalf("unexpected plain stdout for %s: %q", st, stdout.String())
 		}
 	}
@@ -277,14 +279,16 @@ func TestMeshTractorFarmCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "tractorfarm"},
-		{"gen", "mesh", "tractorfarm", "-o", outPath, "extra"},
-		{"gen", "mesh", "tractorfarm", "-o", outPath, "-style", "unknown"},
-		{"gen", "mesh", "tractorfarm", "-o", outPath, "-width", "0"},
-		{"gen", "mesh", "tractorfarm", "-o", outPath, "-depth", "-2"},
-		{"gen", "mesh", "tractorfarm", "-o", outPath, "-height", "0"},
-		{"gen", "mesh", "tractorfarm", "-o", outPath, "-steer", "45"},
-		{"gen", "mesh", "tractorfarm", "-o", outPath, "-steer", "-35"},
+		{"gen", "mesh", "tractor", "-preset", "modern"},
+		{"gen", "mesh", "tractor", "-preset", "modern", "-o", outPath, "extra"},
+		{"gen", "mesh", "tractor", "-o", outPath, "-preset", "unknown"},
+		{"gen", "mesh", "tractor", "-preset", "prairie", "-o", outPath, "-cab=false"},
+		{"gen", "mesh", "tractor", "-preset", "farm", "-o", outPath, "-steer", "10"},
+		{"gen", "mesh", "tractor", "-preset", "modern", "-o", outPath, "-width", "0"},
+		{"gen", "mesh", "tractor", "-preset", "modern", "-o", outPath, "-length", "-2"},
+		{"gen", "mesh", "tractor", "-preset", "modern", "-o", outPath, "-height", "0"},
+		{"gen", "mesh", "tractor", "-preset", "modern", "-o", outPath, "-steer", "45"},
+		{"gen", "mesh", "tractor", "-preset", "modern", "-o", outPath, "-steer", "-35"},
 	}
 
 	for _, args := range cases {
