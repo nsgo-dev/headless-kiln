@@ -86,7 +86,7 @@ func (bi *blendImport) rigidFrames() (lo, hi int, ok bool) {
 // defaultGravity is Blender's and NSGo Game's default gravity, in Blender's frame.
 var defaultGravity = [3]float64{0, 0, -9.81}
 
-// stageRigid gives the model's root objects the rigid bodies Blender simulates them with, splitting the model into an object per root node as light links do, and adds a joint3d object for each constraint between two of them. Bodies below another object, but for the parts of a compound body, are left out and reported, as is a world whose baked cache the simulation clip plays instead. worlds holds each node's world transform in Blender's frame.
+// stageRigid gives the model's root objects the rigid bodies Blender simulates them with, splitting the model into an object per root node as light links do, and adds a joint3d object for each constraint between two of them. Bodies below another object, but for the parts of a compound body, are left out and reported, as is a world whose baked cache the simulation clip plays instead. worlds holds each node's world transform in Blender's frame. The bodies and joints are scene components and objects, not part of the GLB, as scenemodel.ExportGLB does not write KHR_physics_rigid_bodies (https://github.com/nsgo-dev/nsgo-game/issues/4911).
 func (bi *blendImport) stageRigid(s *BlendStage, worlds map[*ixNode]polymesh.Mat4) {
 	w := bi.rigid
 	if w == nil {
@@ -179,6 +179,7 @@ func (bi *blendImport) stageRigid(s *BlendStage, worlds map[*ixNode]polymesh.Mat
 		bi.jointDrops(s, rc, comp, dt)
 		s.joints = append(s.joints, stagedJoint{name: o.Name, m: c(worlds[n]), comp: comp, a: ia, b: ib})
 	}
+	// NSGo Game has no per-scene 3D gravity (https://github.com/nsgo-dev/nsgo-game/issues/4909).
 	g := w.Gravity
 	if math.Abs(g[0]-defaultGravity[0])+math.Abs(g[1]-defaultGravity[1])+math.Abs(g[2]-defaultGravity[2]) > 1e-4 {
 		s.drop("rigid_body", bi.sc.Name, "the scene's gravity (%.6g, %.6g, %.6g) is left out: NSGo Game takes gravity from the project's game.yaml (physics.gravity3D), which is (%.6g, %.6g, %.6g) in the scene's frame", g[0], g[1], g[2], g[0], g[2], -g[1])
@@ -260,6 +261,7 @@ func (bi *blendImport) colliderDoc(s *BlendStage, b *blendsim.RigidBody, n *ixNo
 		}
 		return map[string]any{"shape": "convex"}
 	case "mesh":
+		// NSGo Game's trimesh colliders are static only (https://github.com/nsgo-dev/nsgo-game/issues/4910).
 		if !b.Passive || b.Kinematic {
 			s.drop("rigid_body", name, "NSGo Game's triangle mesh colliders are static, so the moving body's mesh shape is split into convex hulls")
 			return map[string]any{"shape": "convex", "decompose": true}
