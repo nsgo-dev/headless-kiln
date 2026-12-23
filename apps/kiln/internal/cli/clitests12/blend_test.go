@@ -300,3 +300,28 @@ func TestBlendCurvesImport(t *testing.T) {
 		t.Errorf("import: blend report %+v, diagnostics %+v, bounds %+v", imp.Blend, imp.Diagnostics, imp.Bounds)
 	}
 }
+
+// TestBlendHairImport imports the hair particle fixture of package blendhair, whose hair NSGo Game draws as glTF lines below the emitters' meshes: the scene previews them, with the systems kiln leaves out reported.
+func TestBlendHairImport(t *testing.T) {
+	dir := t.TempDir()
+	data, err := os.ReadFile(filepath.Join("..", "formats", "blendhair", "testdata", "hair_b52.blend"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := filepath.Join(dir, "hair.blend")
+	if err := os.WriteFile(in, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, st, stderr := clitest1.RunCapture(t, "import", in, "-preview", filepath.Join(dir, "hair.png"), "-size", "16x9", "-json")
+	if code != clicore.ExitOK {
+		t.Fatalf("import: exit %d\n%s\n%s", code, st, stderr)
+	}
+	var imp clibakemaps.ImportResult
+	clitest1.DecodeOne(t, st, &imp)
+	if imp.Blend == nil || imp.Blend.Curves != 114 || imp.Blend.Triangles == 0 || len(imp.Blend.Dropped) == 0 {
+		t.Errorf("import: blend report %+v", imp.Blend)
+	}
+	for _, d := range imp.Diagnostics {
+		t.Errorf("import: diagnostic %+v", d)
+	}
+}

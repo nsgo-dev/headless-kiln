@@ -155,7 +155,7 @@ func TestBlendSimFluid(t *testing.T) {
 		bi, rep, want := readSim(t, "fluid_b52", BlendOptions{Pose: pose, FileName: "fluid_b52.blend"})
 		// The domains' own particle systems, which hold the liquid's particles, are reported as any particle system is.
 		for _, d := range rep.Dropped {
-			if (d.Target == "Tank" || d.Target == "Pool") && !strings.Contains(d.Detail, "particlesystem") {
+			if (d.Target == "Tank" || d.Target == "Pool") && !strings.Contains(d.Detail, `the particle system "Liquid" is left out`) {
 				t.Errorf("%s: %+v", pose, d)
 			}
 		}

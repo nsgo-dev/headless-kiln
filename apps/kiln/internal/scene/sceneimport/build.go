@@ -47,7 +47,7 @@ type Report struct {
 	Triangles int      `json:"triangles"`
 	// Points counts the points a .blend file's point clouds draw as glTF points.
 	Points int `json:"points,omitempty"`
-	// Curves counts the curves a .blend file's Curves objects draw as glTF lines.
+	// Curves counts the curves a .blend file's Curves objects and the hairs its hair particle systems draw as glTF lines.
 	Curves    int `json:"curves,omitempty"`
 	Materials int `json:"materials"`
 	Textures  int `json:"textures"`
