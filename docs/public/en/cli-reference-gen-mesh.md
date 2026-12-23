@@ -366,7 +366,7 @@ kiln gen mesh ammocrate [flags]
 
 ## kiln gen mesh anchor
 
-Generate procedural ship anchor GLBs (admiralty, stockless, grapnel, shipwreck, monument, danforth).
+Generate procedural ship anchor GLBs (admiralty, stockless, grapnel, shipwreck, monument, danforth, oak-stock-admiralty, naval-stockless, four-fluke-grapnel).
 
 ```sh
 kiln gen mesh anchor [flags]
@@ -375,13 +375,17 @@ kiln gen mesh anchor [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-chain` | `true` | include heavy forged iron anchor chain draped at base |
-| `-finish finish` |  | metal finish: iron, rusted, brass, galvanized, or barnacle (empty uses preset default) |
+| `-depth meters` |  | with oak-stock-admiralty, naval-stockless, four-fluke-grapnel, target depth in meters (0 uses style default) |
+| `-finish finish` |  | metal finish: iron, rusted, brass, galvanized, or barnacle; with oak-stock-admiralty, naval-stockless, four-fluke-grapnel, iron, naval\_steel, bronze, rusted, or galvanized (empty uses preset default) |
+| `-height meters` |  | with oak-stock-admiralty, naval-stockless, four-fluke-grapnel, target height in meters (0 uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `admiralty` | anchor preset: admiralty, stockless, grapnel, shipwreck, monument, or danforth |
+| `-preset preset` | `admiralty` | anchor preset: admiralty, stockless, grapnel, shipwreck, monument, danforth, or one of oak-stock-admiralty, naval-stockless, four-fluke-grapnel, the stocked iron-and-oak admiralty, the stockless naval cruiser anchor and the heavy four-fluke grapnel, sized by -height, -width and -depth |
 | `-scale scale` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for chain drape and weathering detail |
 | `-stock` | `true` | include wooden/iron cross-stock bar |
+| `-wear wear` | `0.25` | with oak-stock-admiralty, naval-stockless, four-fluke-grapnel, corroded barnacle and patina wear intensity in \[0.0, 1.0\] |
+| `-width meters` |  | with oak-stock-admiralty, naval-stockless, four-fluke-grapnel, target width in meters (0 uses style default) |
 
 ## kiln gen mesh antenna
 
@@ -1868,7 +1872,7 @@ kiln gen mesh blimp [flags]
 
 ## kiln gen mesh boat
 
-Generate a procedural wooden rowboat, canoe, Viking longboat, survival raft, or fishing skiff GLB.
+Generate a procedural wooden rowboat, canoe, Viking longboat, survival raft, fishing skiff, clinker dinghy, river skiff, or swan-prow shallop GLB.
 
 ```sh
 kiln gen mesh boat [flags]
@@ -1877,6 +1881,7 @@ kiln gen mesh boat [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-beam metres` | `1.35` | maximum hull width along X in metres (> 0) |
+| `-height height` |  | with dinghy, river-skiff, shallop, overall height along Y in meters (0 uses style default; 0.2..50) |
 | `-hull-color #RRGGBB` | `#7A4E2D` | sRGB #RRGGBB hull timber colour |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length metres` | `3.6` | overall boat length along Z in metres (> 0) |
@@ -1885,7 +1890,7 @@ kiln gen mesh boat [flags]
 | `-sail` |  | add mast, yardarm, and curved double-sided billowing sail (defaults true for longboat) |
 | `-sail-color #RRGGBB` | `#E8DFC8` | sRGB #RRGGBB sail cloth and rope lashing colour |
 | `-seed seed` | `1` | deterministic seed for organic plank and log variation |
-| `-style string` | `rowboat` | watercraft style: rowboat, canoe, longboat, raft, or skiff |
+| `-style string` | `rowboat` | watercraft style: rowboat, canoe, longboat, raft, skiff, or one of dinghy, river-skiff, shallop, the clinker harbor dinghy, the flat-bottomed river skiff and the swan-prow fantasy shallop with paired oars, where -beam and -length take 0.2..50 and default to the style's size |
 | `-trim-color #RRGGBB` | `#4A2E1B` | sRGB #RRGGBB gunwale, rib, and trim colour |
 
 ## kiln gen mesh boathouse
@@ -2490,7 +2495,7 @@ kiln gen mesh bunker [flags]
 
 ## kiln gen mesh buoy
 
-Generate procedural maritime navigation sea buoy GLBs (channel, weather, mooring, spar, racing, scifi).
+Generate procedural maritime navigation sea buoy GLBs (channel, weather, mooring, spar, racing, scifi, channel-lantern, weather-sensor, naval-mooring, bell, gong, discus-weather).
 
 ```sh
 kiln gen mesh buoy [flags]
@@ -2499,52 +2504,17 @@ kiln gen mesh buoy [flags]
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-bell` | `true` | include suspended bronze fog bell |
-| `-color color` |  | primary hull color: red, green, yellow, orange, or rusted (empty uses preset default) |
+| `-color color` |  | primary hull color: red, green, yellow, orange, or rusted; with channel-lantern, weather-sensor, naval-mooring, port-red, starboard-green, hazard-yellow, naval-grey, or weathered-steel; with bell, gong, discus-weather, red, green, or yellow (empty uses preset default) |
+| `-depth meters` | `2.6` | with bell, gong, discus-weather, hull Z footprint in meters (0.8..12.0) |
+| `-diameter diameter` |  | with channel-lantern, weather-sensor, naval-mooring, float hull diameter in meters (0 uses style default; 0.8..8.0) |
+| `-height height` |  | overall buoy height in meters: with channel-lantern, weather-sensor, naval-mooring, 0 uses style default, 1.5..14.0; with bell, gong, discus-weather, 1.5..18.0, default 5.2 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | include emissive flashing navigation lantern |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `channel` | buoy preset: channel, weather, mooring, spar, racing, or scifi |
+| `-preset preset` | `channel` | buoy preset: channel, weather, mooring, spar, racing, scifi, one of channel-lantern, weather-sensor, naval-mooring (red/green channel bell and lantern buoy, yellow oceanographic sensor buoy and naval mine-warning float), or one of bell, gong, discus-weather (coast-guard channel bell buoy, harbor fog-gong buoy and yellow discus weather buoy) |
 | `-scale factor` | `1` | uniform scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for weathering and hardware variation |
-
-## kiln gen mesh buoybell
-
-Generate procedural maritime channel bell buoy, harbor fog-gong buoy, and offshore weather spar buoy GLBs.
-
-```sh
-kiln gen mesh buoybell [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-color color` |  | hull marine enamel color: red, green, yellow (empty uses style default) |
-| `-depth meters` | `2.6` | hull Z footprint in meters (0.8..12.0) |
-| `-height meters` | `5.2` | overall buoy height in meters (1.5..18.0) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` | `true` | enable emissive glowing LED navigation beacon |
-| `-o file` |  | output GLB file (required) |
-| `-seed seed` | `1` | deterministic PRNG seed for subtle weathering and clapper variation |
-| `-style style` | `bell` | buoy style: bell, gong, weather |
-| `-width meters` | `2.6` | hull X footprint in meters (0.8..12.0) |
-
-## kiln gen mesh buoymarker
-
-Generate procedural maritime navigation, offshore weather sensor, and naval mooring buoy GLBs (channel, weather, mooring).
-
-```sh
-kiln gen mesh buoymarker [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-diameter diameter` |  | float hull diameter in meters (0 uses style default; 0.8..8.0) |
-| `-height height` |  | overall buoy height in meters (0 uses style default; 1.5..14.0) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` | `true` | enable glowing top Fresnel navigation beacon lantern |
-| `-material preset` |  | material preset: port-red, starboard-green, hazard-yellow, naval-grey, or weathered-steel (empty uses style default) |
-| `-o file` |  | output GLB file (required) |
-| `-seed seed` | `1` | deterministic PRNG seed for rivet, weathering, and sensor orientation variation |
-| `-style style` | `channel` | buoy style: channel, weather, or mooring |
+| `-width meters` | `2.6` | with bell, gong, discus-weather, hull X footprint in meters (0.8..12.0) |
 
 ## kiln gen mesh bus
 
@@ -2934,7 +2904,7 @@ kiln gen mesh cannonfield [flags]
 
 ## kiln gen mesh canoe
 
-Generate procedural multi-material canoe GLBs (birchbark, cedar, outrigger, dugout, aluminum) with paddles.
+Generate procedural multi-material canoe GLBs (birchbark, cedar, outrigger, dugout, aluminum, and wilderness birchbark, cedar and aluminum) with paddles.
 
 ```sh
 kiln gen mesh canoe [flags]
@@ -2942,16 +2912,16 @@ kiln gen mesh canoe [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-beam beam` | `0.88` | maximum hull beam (width) in meters (> 0) |
-| `-depth depth` | `0.36` | amidships hull depth in meters (> 0) |
+| `-beam beam` | `0.88` | maximum hull beam (width) in meters (> 0; 0.55..1.8, default 0.9, with a wilderness preset) |
+| `-depth depth` | `0.36` | amidships hull depth in meters (> 0; 0.3..1.4, default 0.58, with a wilderness preset) |
 | `-gunwale-color #RRGGBB` |  | optional gunwale and thwart sRGB #RRGGBB color override |
 | `-hull-color #RRGGBB` |  | optional hull sRGB #RRGGBB color override |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-length length` | `4.8` | overall hull length in meters (> 0) |
+| `-length length` | `4.8` | overall hull length in meters (> 0; 2.4..8, default 4.8, with a wilderness preset) |
 | `-o file` |  | output GLB file (required) |
 | `-paddle-color #RRGGBB` |  | optional paddle and lashing sRGB #RRGGBB color override |
-| `-paddles paddles` | `2` | number of resting wooden paddles (0..4) |
-| `-preset preset` | `birchbark` | canoe preset: birchbark, cedar, outrigger, dugout, or aluminum |
+| `-paddles paddles` | `2` | number of resting wooden paddles (0..4; 0 or 2, default 2, with a wilderness preset) |
+| `-preset preset` | `birchbark` | canoe preset: birchbark, cedar, outrigger, dugout, aluminum, or the wilderness canoes wilderness-birchbark, wilderness-cedar, wilderness-aluminum |
 | `-rib-color #RRGGBB` |  | optional interior rib sRGB #RRGGBB color override |
 | `-rocker rocker` | `0.1` | bow and stern keel rocker lift in meters (>= 0) |
 | `-sail` | `true` | include Polynesian crab-claw sail on outrigger preset |
@@ -2959,25 +2929,6 @@ kiln gen mesh canoe [flags]
 | `-seats seats` | `2` | number of bench seats (0..4) |
 | `-seed seed` | `1` | deterministic PRNG seed for organic variation |
 | `-segments segments` | `24` | longitudinal hull segments (8..64) |
-
-## kiln gen mesh canoecraft
-
-Generate procedural wilderness canoe watercraft GLBs (birchbark, cedar, aluminum).
-
-```sh
-kiln gen mesh canoecraft [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth depth` | `4.8` | canoe hull length (depth) along Z in meters (2.4..8.0) |
-| `-height height` | `0.58` | canoe hull side height in meters (0.30..1.4) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output GLB file (required) |
-| `-paddles` | `true` | include two carved wooden paddles resting inside the hull |
-| `-seed seed` | `1` | deterministic PRNG seed for paddle placement and seam variation |
-| `-style style` | `birchbark` | canoe style: birchbark, cedar, or aluminum |
-| `-width width` | `0.9` | canoe beam width along X in meters (0.55..1.8) |
 
 ## kiln gen mesh canopybed
 
@@ -8975,7 +8926,7 @@ kiln gen mesh hovercar [flags]
 
 ## kiln gen mesh hovercraft
 
-Generate procedural amphibious hovercraft and repulsor skiff GLBs (military, rescue, swamp, ferry, scifi).
+Generate procedural amphibious hovercraft and repulsor skiff GLBs (military, rescue, swamp, ferry, scifi, patrol, landing-craft, passenger-ferry).
 
 ```sh
 kiln gen mesh hovercraft [flags]
@@ -8990,33 +8941,15 @@ kiln gen mesh hovercraft [flags]
 | `-hull-color color` |  | painted hull and superstructure color in #RRGGBB hex (default depends on preset) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | overall length in meters (0 uses preset default) |
+| `-lit` | `true` | with patrol, landing-craft, passenger-ferry, illuminate spotlight, navigation, and strobe lights |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `military` | hovercraft preset: military, rescue, swamp, ferry, or scifi |
+| `-preset preset` | `military` | hovercraft preset: military, rescue, swamp, ferry, scifi, or one of patrol, landing-craft, passenger-ferry, the coast-guard patrol hovercraft, the olive-drab assault landing craft and the civilian passenger ferry |
+| `-rudder degrees` |  | with patrol, landing-craft, passenger-ferry, vertical steering rudder deflection in degrees in \[-30, 30\] |
 | `-seed seed` | `1` | deterministic PRNG seed for hardware variation |
 | `-segments segments` | `24` | radial segments for shrouds and skirt (8..64) |
 | `-skirt-color color` |  | pleated rubber skirt color in #RRGGBB hex (default depends on preset) |
 | `-skirt-height height` |  | air-cushion skirt height in meters (0 uses preset default) |
 | `-width width` |  | overall width in meters (0 uses preset default) |
-
-## kiln gen mesh hovercraftboat
-
-Generate procedural amphibious air-cushion hovercraft GLBs (patrol, military, ferry).
-
-```sh
-kiln gen mesh hovercraftboat [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | overall hull length along Z in metres in \[3.0, 48.0\] (0 uses style default) |
-| `-height metres` |  | overall craft height above Y=0 in metres in \[1.5, 16.0\] (0 uses style default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` | `true` | illuminate spotlight, navigation, and strobe lights |
-| `-o file` |  | output GLB file (required) |
-| `-rudder degrees` |  | vertical steering rudder deflection in degrees in \[-30, 30\] |
-| `-seed seed` | `1` | deterministic PRNG seed for rotor phase and detail variation |
-| `-style style` | `patrol` | hovercraft style: patrol, military, or ferry |
-| `-width metres` |  | overall beam width along X in metres in \[2.0, 28.0\] (0 uses style default) |
 
 ## kiln gen mesh humvee
 
@@ -9351,7 +9284,7 @@ kiln gen mesh jetpack [flags]
 
 ## kiln gen mesh jetski
 
-Generate procedural racing, standup, rescue, touring, and hydrofoil personal watercraft GLBs.
+Generate procedural racing, standup, rescue, touring, hydrofoil, sport, coast-guard, and wave-runner personal watercraft GLBs.
 
 ```sh
 kiln gen mesh jetski [flags]
@@ -9365,35 +9298,16 @@ kiln gen mesh jetski [flags]
 | `-hull-color color` |  | lower hull fiberglass/carbon color in #RRGGBB hex (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-length length` |  | overall hull length in meters (0 uses preset default) |
+| `-lit` | `true` | with sport, coast-guard, wave-runner, illuminate navigation lights, dash display, and rescue strobe beacon |
 | `-o file` |  | output GLB file (required) |
-| `-preset preset` | `racing` | watercraft preset: racing, standup, rescue, touring, or hydrofoil |
+| `-preset preset` | `racing` | watercraft preset: racing, standup, rescue, touring, hydrofoil, or one of sport, coast-guard, wave-runner, the sport jet ski, the coast-guard rescue water-scooter and the touring wave runner |
 | `-seat-color color` |  | matte saddle seat and rubber footwell color in #RRGGBB hex (empty uses preset default) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle hull variation |
 | `-segments segments` | `20` | longitudinal hull and tube tessellation segments (8..64) |
 | `-sponsons` | `true` | add contoured side hull stabilizer sponsons |
-| `-steer-angle angle` |  | handlebar and jet-nozzle steering angle in degrees (-40..40) |
+| `-steer-angle angle` |  | handlebar and jet-nozzle steering angle in degrees (-40..40, or -25..25 with sport, coast-guard, wave-runner, where it defaults to 0) |
 | `-trim-color color` |  | metallic jet-nozzle, handlebar, and hardware color in #RRGGBB hex (empty uses preset default) |
 | `-width width` |  | maximum beam width in meters (0 uses preset default) |
-
-## kiln gen mesh jetskiboat
-
-Generate procedural personal watercraft GLBs (sport jet ski, coast-guard rescue water-scooter, touring wave runner).
-
-```sh
-kiln gen mesh jetskiboat [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth metres` |  | overall hull length along Z in metres in \[1.6, 6.0\] (0 uses style default) |
-| `-height metres` |  | overall height above Y=0 in metres in \[0.6, 2.8\] (0 uses style default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` | `true` | illuminate navigation lights, dash display, and rescue strobe beacon |
-| `-o file` |  | output GLB file (required) |
-| `-seed seed` | `1` | deterministic PRNG seed for trim and accessory placement variation |
-| `-steer degrees` |  | handlebar and jet-nozzle turn angle in degrees in \[-25, 25\] |
-| `-style style` | `sport` | watercraft style: sport, rescue, or touring |
-| `-width metres` |  | overall beam width along X in metres in \[0.6, 3.0\] (0 uses style default) |
 
 ## kiln gen mesh jetty
 
@@ -9510,7 +9424,7 @@ kiln gen mesh katana [flags]
 
 ## kiln gen mesh kayak
 
-Generate procedural kayak and double-bladed paddle GLBs (touring, whitewater, tandem, inuit, fishing).
+Generate procedural kayak and double-bladed paddle GLBs (touring, whitewater, tandem, inuit, fishing, sea-touring, playboat, sit-on-top).
 
 ```sh
 kiln gen mesh kayak [flags]
@@ -9520,39 +9434,20 @@ kiln gen mesh kayak [flags]
 | --- | --- | --- |
 | `-cockpits cockpits` |  | number of cockpits in \[1, 2\] (0 uses preset default) |
 | `-deck-color color` |  | upper deck color in #RRGGBB hex (empty uses preset default) |
-| `-depth depth` |  | hull depth in meters in \[0.18, 0.70\] (0 uses preset default) |
+| `-depth depth` |  | hull depth in meters in \[0.18, 0.70\], or \[0.22, 0.90\] with sea-touring, playboat, sit-on-top (0 uses preset default) |
 | `-hull-color color` |  | lower hull color in #RRGGBB hex (empty uses preset default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-length length` |  | overall hull length in meters in \[1.5, 8.0\] (0 uses preset default) |
+| `-length length` |  | overall hull length in meters in \[1.5, 8.0\], or \[1.5, 7.5\] with sea-touring, playboat, sit-on-top (0 uses preset default) |
 | `-o file` |  | output GLB file (required) |
 | `-paddle` | `true` | include resting double-bladed paddle on deck |
 | `-paddle-color color` |  | double-bladed paddle color in #RRGGBB hex (empty uses preset default) |
-| `-preset preset` | `touring` | kayak preset: touring, whitewater, tandem, inuit, or fishing |
+| `-preset preset` | `touring` | kayak preset: touring, whitewater, tandem, inuit, fishing, or one of sea-touring, playboat, sit-on-top, the touring sea kayak with hatches and rudder, the whitewater playboat with grab handles and bumpers, and the sit-on-top fishing kayak with rod holders and tackle crate |
 | `-rocker rocker` | `-1` | bow and stern rocker upturn factor in \[0.0, 0.50\] (\< 0 uses preset default) |
 | `-seat-color color` |  | seat pan and backrest color in #RRGGBB hex (empty uses preset default) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle rigging and paddle variation |
 | `-segments segments` | `24` | hull cross-section segments (8..64) |
 | `-trim-color color` |  | coaming, hatches, rigging, and hardware color in #RRGGBB hex (empty uses preset default) |
-| `-width width` |  | hull beam width in meters in \[0.40, 1.50\] (0 uses preset default) |
-
-## kiln gen mesh kayakboat
-
-Generate procedural kayak watercraft GLBs (touring, whitewater, fishing) with stowed double-bladed paddle.
-
-```sh
-kiln gen mesh kayakboat [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth depth` |  | kayak hull length depth along Z in meters (1.50..7.50; 0 uses style default) |
-| `-height height` |  | kayak hull height along Y in meters (0.22..0.90; 0 uses style default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output GLB file (required) |
-| `-paddle` | `true` | include double-bladed feathered paddle stowed on deck |
-| `-seed seed` | `1` | deterministic PRNG seed for rigging and stow variation |
-| `-style style` | `touring` | kayak style: touring, whitewater, or fishing |
-| `-width width` |  | kayak hull beam width along X in meters (0.40..1.80; 0 uses style default) |
+| `-width width` |  | hull beam width in meters in \[0.40, 1.50\], or \[0.40, 1.80\] with sea-touring, playboat, sit-on-top (0 uses preset default) |
 
 ## kiln gen mesh kayakrack
 
@@ -13786,25 +13681,6 @@ kiln gen mesh rover [flags]
 | `-style style` | `science` | rover style: science, buggy, or mining |
 | `-width width` | `2.2` | overall rover track width in meters (> 0) |
 
-## kiln gen mesh rowboatcraft
-
-Generate procedural wooden rowboat GLBs: clinker harbor dinghy, flat-bottomed river skiff, and ornate swan-prow fantasy shallop with paired oars (dinghy, skiff, shallop).
-
-```sh
-kiln gen mesh rowboatcraft [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth depth` |  | overall hull depth (length) along Z in meters (0 uses style default) |
-| `-height height` |  | overall height along Y in meters (0 uses style default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output GLB file (required) |
-| `-oars` | `true` | include paired wooden oars with leather collars in oarlocks |
-| `-seed seed` | `1` | deterministic PRNG seed for plank variation, rope coil, and accessory placement |
-| `-style style` | `dinghy` | rowboat style: dinghy, skiff, or shallop |
-| `-width width` |  | overall beam width along X in meters (0 uses style default) |
-
 ## kiln gen mesh royalbed
 
 Generate procedural four-poster royal canopy, Baroque, gothic, Oriental, noble, and dais bed GLBs.
@@ -13906,7 +13782,7 @@ kiln gen mesh runestone [flags]
 
 ## kiln gen mesh sailboat
 
-Generate procedural Bermudan cruising sloop, two-masted ocean ketch yacht, and gaff-rigged wooden cutter sailboat GLBs (sloop, ketch, cutter).
+Generate procedural Bermudan cruising sloop, two-masted ocean ketch yacht, and gaff-rigged wooden cutter sailboat GLBs (sloop, ketch, cutter), and coastal sloop, tanbark cutter and outrigger proa sailing craft.
 
 ```sh
 kiln gen mesh sailboat [flags]
@@ -13919,29 +13795,11 @@ kiln gen mesh sailboat [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lit` | `true` | enable glowing warm cabin portlights and red/green bow navigation lights |
 | `-o file` |  | output GLB file (required) |
+| `-sail factor` | `0.75` | with coastal-sloop, tanbark-cutter, outrigger, sail wind-billow/fill factor (0..1) |
 | `-sails` | `true` | hoist billowing full sails (false leaves bare masts, booms, and rigging) |
 | `-seed seed` | `1` | deterministic PRNG seed for subtle sail billow and helm variation |
-| `-style style` | `sloop` | sailboat style: sloop, ketch, or cutter |
+| `-style style` | `sloop` | sailboat style: sloop, ketch, cutter, or one of coastal-sloop, tanbark-cutter, outrigger, the fiberglass coastal sloop yacht, the varnished gaff cutter with tanbark sails and the tropical outrigger proa, which take -width 0.8..25 (default 2.8), -depth 2..60 (default 8.5) and -height 2..60 (default 9.6) |
 | `-width width` |  | overall beam width along X in meters (0 = style default; 0.5..50.0) |
-
-## kiln gen mesh sailboatcraft
-
-Generate procedural sailing craft GLBs (sloop, cutter, outrigger).
-
-```sh
-kiln gen mesh sailboatcraft [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-depth meters` | `8.5` | overall hull length along Z in meters (2..60) |
-| `-height meters` | `9.6` | overall masthead height in meters (2..60) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output GLB file (required) |
-| `-sail factor` | `0.75` | sail wind-billow/fill factor (0..1) |
-| `-seed seed` | `1` | deterministic PRNG seed for sail ripple, rigging, and deck details |
-| `-style style` | `sloop` | sailing craft style: sloop, cutter, or outrigger |
-| `-width meters` | `2.8` | overall beam/width in meters (0.8..25) |
 
 ## kiln gen mesh sandbox
 
@@ -14531,27 +14389,6 @@ kiln gen mesh ship [flags]
 | `-seed seed` | `1` | deterministic variation seed |
 | `-style style` | `galleon` | ship style: galleon, caravel, freighter, patrol, starfighter |
 | `-trim-color #RRGGBB` |  | trim, mast or thruster sRGB #RRGGBB colour (empty uses style default) |
-
-## kiln gen mesh shipanchor
-
-Generate procedural nautical and naval ship anchor GLBs (admiralty, stockless, grapnel).
-
-```sh
-kiln gen mesh shipanchor [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-chain` | `true` | include heavy coiled stud-link anchor chain attached to the shackle ring |
-| `-depth meters` |  | target depth in meters (0 uses style default) |
-| `-height meters` |  | target height in meters (0 uses style default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-material preset` |  | metal material preset: iron, naval\_steel, bronze, rusted, or galvanized (empty uses style default) |
-| `-o file` |  | output GLB file (required) |
-| `-seed seed` | `1` | deterministic PRNG seed for chain lay and barnacle clustering |
-| `-style style` | `admiralty` | anchor style: admiralty, stockless, or grapnel |
-| `-wear wear` | `0.25` | corroded barnacle and patina wear intensity in \[0.0, 1.0\] |
-| `-width meters` |  | target width in meters (0 uses style default) |
 
 ## kiln gen mesh shipwheel
 
@@ -16252,7 +16089,7 @@ kiln gen mesh strengthtester [flags]
 
 ## kiln gen mesh submarine
 
-Generate procedural research, naval, nautilus, bathyscaphe, and sci-fi submarine GLBs.
+Generate procedural research, naval, nautilus, bathyscaphe, sci-fi, nuclear, WWII U-boat, and explorer submarine, and research submersible, bathysphere, and ROV GLBs.
 
 ```sh
 kiln gen mesh submarine [flags]
@@ -16260,13 +16097,19 @@ kiln gen mesh submarine [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-arms` | `true` | with research-submersible, bathysphere, rover, deploy twin articulated hydraulic manipulator arms |
+| `-beam beam` |  | with nuclear, wwii, bathyscaphe-explorer, overall X-axis hull beam in meters (0 uses style default); with research-submersible, bathysphere, rover, 1.0..12.0, default 2.6 |
+| `-cradle` | `true` | with nuclear, wwii, bathyscaphe-explorer, include drydock timber-and-steel keel cradle blocks supporting the hull |
 | `-glass-color color` |  | viewport glass color in #RRGGBB hex (empty uses style default) |
+| `-height height` |  | with nuclear, wwii, bathyscaphe-explorer, overall Y-axis height in meters including sail and cradle (0 uses style default); with research-submersible, bathysphere, rover, 1.0..10.0, default 2.4 |
 | `-hull-color color` |  | hull material color in #RRGGBB hex (empty uses style default) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-length length` |  | overall hull length in meters (0 uses style default: 5.5 for research/scifi, 18 for naval/nautilus, 4 for bathyscaphe) |
+| `-length length` |  | overall hull length in meters (0 uses style default: 5.5 for research/scifi, 18 for naval/nautilus, 4 for bathyscaphe; with research-submersible, bathysphere, rover, 1.2..16.0, default 4.6) |
 | `-lit` | `true` | illuminate front floodlights and viewport glow |
+| `-material preset` |  | with nuclear, wwii, bathyscaphe-explorer, material preset: stealth, kriegsmarine, yellow, weathered, or arctic (empty uses style default) |
 | `-o file` |  | output GLB file (required) |
-| `-style style` | `research` | submarine style: research, naval, nautilus, bathyscaphe, or scifi |
+| `-seed seed` | `1` | with nuclear, wwii, bathyscaphe-explorer, research-submersible, bathysphere, rover, deterministic PRNG seed for layout and pose variation |
+| `-style style` | `research` | submarine style: research, naval, nautilus, bathyscaphe, scifi, one of the exterior hulls nuclear, wwii, bathyscaphe-explorer (nuclear attack sub, WWII U-boat and yellow bathyscaphe explorer), or one of the submersibles research-submersible, bathysphere, rover (deep-sea research submersible, 1930s bathysphere and ROV pod) |
 | `-trim-color color` |  | trim and hardware color in #RRGGBB hex (empty uses style default) |
 
 ## kiln gen mesh submarinedock
@@ -16288,47 +16131,6 @@ kiln gen mesh submarinedock [flags]
 | `-seed seed` | `1` | deterministic PRNG seed for crane carriage and deck prop placement |
 | `-style style` | `pen` | submarine dock style: pen, moonpool, or berth |
 | `-width width` |  | overall dock bay width in meters (0 uses style default) |
-
-## kiln gen mesh submarinehull
-
-Generate procedural naval and research submarine exterior hull GLBs (nuclear, wwii, research).
-
-```sh
-kiln gen mesh submarinehull [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-beam beam` |  | overall X-axis hull beam in meters (0 uses style default) |
-| `-cradle` | `true` | include drydock timber-and-steel keel cradle blocks supporting the hull |
-| `-height height` |  | overall Y-axis height in meters including sail and cradle (0 uses style default) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-length length` |  | overall Z-axis hull length in meters (0 uses style default) |
-| `-lit` | `true` | enable emissive port/starboard navigation lights, masthead beacon, and floodlights |
-| `-material preset` |  | material preset: stealth, kriegsmarine, yellow, weathered, or arctic (empty uses style default) |
-| `-o file` |  | output GLB file (required) |
-| `-seed seed` | `1` | deterministic PRNG seed for mast, hatch, and vent layout variation |
-| `-style style` | `nuclear` | submarine style: nuclear, wwii, or research |
-
-## kiln gen mesh submersible
-
-Generate procedural deep-sea research submersible, vintage bathysphere, and ROV exploration pod GLBs (research, bathysphere, rover).
-
-```sh
-kiln gen mesh submersible [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-arms` | `true` | deploy twin articulated hydraulic manipulator arms |
-| `-depth depth` | `4.6` | overall hull length depth in meters (1.2..16.0) |
-| `-height height` | `2.4` | overall hull height in meters (1.0..10.0) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-lit` | `true` | enable glowing underwater LED floodlights and interior cabin glow |
-| `-o file` |  | output GLB file (required) |
-| `-seed seed` | `1` | deterministic PRNG seed for structural and arm pose variation |
-| `-style style` | `research` | submersible style: research, bathysphere, or rover |
-| `-width width` | `2.6` | overall hull beam width in meters (1.0..12.0) |
 
 ## kiln gen mesh substation
 
