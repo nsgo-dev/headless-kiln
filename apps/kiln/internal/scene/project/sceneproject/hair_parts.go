@@ -161,29 +161,8 @@ func addHairParts(b *scenemodel.Built, front, back image.Image, face *sceneface.
 			rep.FaceLocks = append(rep.FaceLocks, fmt.Sprintf("Hair%d", ci+1))
 		}
 	}
-	// The model's own hair left in its other parts, its ears and what pokes through behind the neck go: the clumps hold that place now.
-	// A part left with no triangles goes with the model's hair.
-	var emptied []int
-	// Over a template body of its own the model's neck is the body's, so what the model leaves pressed to the neck goes too.
-	ownBody := false
-	for _, dp := range m.Parts {
-		ownBody = ownBody || dp.D.Node != nil && dp.D.Node.Name == scenecore3.BodyName
-	}
-	for k, dp := range m.Parts {
-		p := &dp.D.Parts[dp.Pi]
-		if k == hairIdx || strings.HasPrefix(p.Material.Name, scenecore1.FacePartsName) || dp.D.Node != nil && scenecore4.IsFacePartsName(dp.D.Node.Name) {
-			continue
-		}
-		neck := ownBody && dp.D.Node != nil && dp.D.Node.Name != scenecore3.BodyName
-		rep.Removed += removeTris(p, func(a, b, c int) bool {
-			w := m.World[k]
-			q := hairgen.V3{(w[a][0] + w[b][0] + w[c][0]) / 3, (w[a][1] + w[b][1] + w[c][1]) / 3, (w[a][2] + w[b][2] + w[c][2]) / 3}
-			return hair.Hides(q) || neck && hair.HidesOnNeck(q)
-		})
-		if len(p.Mesh.Indices) == 0 {
-			emptied = append(emptied, k)
-		}
-	}
+	n, emptied := removeHiddenByHair(m, hairIdx, hair)
+	rep.Removed += n
 	// The hair is scored against the views as the model now stands, its own hair gone.
 	spec.Body = spec.Body[:0]
 	for k, dp := range m.Parts {
@@ -215,6 +194,78 @@ func addHairParts(b *scenemodel.Built, front, back image.Image, face *sceneface.
 		}
 	}
 	return rep, looks, nil
+}
+
+// removeHiddenByHair drops from the model's parts in m, all but its hair part hairIdx and the face parts, the triangles the hair now holds the place of, as hair.Hides reads it, and over a template body of the model's own what it leaves pressed to the neck, as hair.HidesOnNeck does: a generated model's own hair left in its other parts, its ears and what pokes through behind the neck. On a model of several materials, whose clothing at the head and neck, a hood or a collar, is a material of its own, only the triangles coloured like the model's hair go, and none when it has no hair part. It returns how many triangles went and the parts left with none, which go with the model's hair.
+func removeHiddenByHair(m *sceneface.FaceMesh, hairIdx int, hair *hairgen.Hair) (int, []int) {
+	own := func(dp scenecore3.DrawablePart) bool {
+		p := &dp.D.Parts[dp.Pi]
+		return !strings.HasPrefix(p.Material.Name, scenecore1.FacePartsName) && !strings.HasPrefix(p.Material.Name, hairPartsName) && (dp.D.Node == nil || !scenecore4.IsFacePartsName(dp.D.Node.Name) && dp.D.Node.Name != scenecore3.BodyName)
+	}
+	// The model's materials, the four kiln mesh -toon splits one generated material into counted as that one.
+	mats := map[string]bool{}
+	ownBody := false
+	for _, dp := range m.Parts {
+		ownBody = ownBody || dp.D.Node != nil && dp.D.Node.Name == scenecore3.BodyName
+		if own(dp) {
+			p := &dp.D.Parts[dp.Pi]
+			key := fmt.Sprint(p.MaterialID)
+			if slices.Contains(scenefbx.ToonPartNames[:], p.Material.Name) {
+				key = "toon"
+			}
+			mats[key] = true
+		}
+	}
+	several := len(mats) > 1
+	var hairCol [3]float64
+	if several && hairIdx >= 0 {
+		dp := m.Parts[hairIdx]
+		p := &dp.D.Parts[dp.Pi]
+		var cs [][3]float64
+		for t := 0; t+2 < len(p.Mesh.Indices); t += 3 {
+			cs = append(cs, triColor(p, int(p.Mesh.Indices[t]), int(p.Mesh.Indices[t+1]), int(p.Mesh.Indices[t+2])))
+		}
+		hairCol = sceneface.MedianRGB(cs)
+	}
+	removed := 0
+	var emptied []int
+	for k, dp := range m.Parts {
+		p := &dp.D.Parts[dp.Pi]
+		if k == hairIdx || strings.HasPrefix(p.Material.Name, scenecore1.FacePartsName) || dp.D.Node != nil && scenecore4.IsFacePartsName(dp.D.Node.Name) {
+			continue
+		}
+		if several && hairIdx < 0 {
+			continue
+		}
+		neck := ownBody && dp.D.Node != nil && dp.D.Node.Name != scenecore3.BodyName
+		removed += removeTris(p, func(a, b, c int) bool {
+			w := m.World[k]
+			q := hairgen.V3{(w[a][0] + w[b][0] + w[c][0]) / 3, (w[a][1] + w[b][1] + w[c][1]) / 3, (w[a][2] + w[b][2] + w[c][2]) / 3}
+			if !hair.Hides(q) && !(neck && hair.HidesOnNeck(q)) {
+				return false
+			}
+			return !several || sceneface.HairColoured(triColor(p, a, b, c), hairCol)
+		})
+		if len(p.Mesh.Indices) == 0 {
+			emptied = append(emptied, k)
+		}
+	}
+	return removed, emptied
+}
+
+// triColor is the sRGB base colour of p's triangle a, b, c: its texture's nearest texel at the middle of its UVs times the material's factor.
+func triColor(p *scenemodel.Part, a, b, c int) [3]float64 {
+	bc := p.Material.BaseColor
+	col := [3]float64{scenecore1.InternalLinearToSRGB(float64(bc.X)), scenecore1.InternalLinearToSRGB(float64(bc.Y)), scenecore1.InternalLinearToSRGB(float64(bc.Z))}
+	t := p.Material.BaseColorTexture
+	if t == nil || t.Image == nil || len(p.Mesh.UVs) != len(p.Mesh.Positions) {
+		return col
+	}
+	uv := p.Mesh.UVs[a].Add(p.Mesh.UVs[b]).Add(p.Mesh.UVs[c]).Scale(1.0 / 3)
+	u, v := float64(uv.X)-math.Floor(float64(uv.X)), float64(uv.Y)-math.Floor(float64(uv.Y))
+	bd := t.Image.Bounds()
+	cr, cg, cb, _ := t.Image.At(bd.Min.X+min(int(u*float64(bd.Dx())), bd.Dx()-1), bd.Min.Y+min(int(v*float64(bd.Dy())), bd.Dy()-1)).RGBA()
+	return [3]float64{col[0] * float64(cr) / 0xffff, col[1] * float64(cg) / 0xffff, col[2] * float64(cb) / 0xffff}
 }
 
 // worldTris are p's triangles at the world positions world.

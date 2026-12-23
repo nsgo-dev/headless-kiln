@@ -408,11 +408,6 @@ func RemoveStrayHair(dp scenecore3.DrawablePart, world [][3]float64, hair facear
 		return 0
 	}
 	bd := t.Image.Bounds()
-	chroma := func(c [3]float64) [3]float64 {
-		m := (c[0] + c[1] + c[2]) / 3
-		return [3]float64{c[0] - m, c[1] - m, c[2] - m}
-	}
-	hc := chroma(hair)
 	var keep []uint32
 	removed := 0
 	for i := 0; i+2 < len(p.Mesh.Indices); i += 3 {
@@ -423,9 +418,7 @@ func RemoveStrayHair(dp scenecore3.DrawablePart, world [][3]float64, hair facear
 			u, v := float64(uv.X)-math.Floor(float64(uv.X)), float64(uv.Y)-math.Floor(float64(uv.Y))
 			cr, cg, cb, _ := t.Image.At(bd.Min.X+min(int(u*float64(bd.Dx())), bd.Dx()-1), bd.Min.Y+min(int(v*float64(bd.Dy())), bd.Dy()-1)).RGBA()
 			c := [3]float64{float64(cr) / 65535, float64(cg) / 65535, float64(cb) / 65535}
-			cc := chroma(c)
-			d := max(math.Abs(cc[0]-hc[0]), math.Abs(cc[1]-hc[1]), math.Abs(cc[2]-hc[2]))
-			if d > strayChroma || 0.299*c[0]+0.587*c[1]+0.114*c[2] < 0.25 {
+			if !HairColoured(c, hair) {
 				removed++
 				continue
 			}
@@ -434,6 +427,17 @@ func RemoveStrayHair(dp scenecore3.DrawablePart, world [][3]float64, hair facear
 	}
 	p.Mesh.Indices = keep
 	return removed
+}
+
+// HairColoured reports whether c, an sRGB colour, reads as the hair's colour hair: its chroma within strayChroma of the hair's, and not as dark as the lashes and lines drawn over it.
+func HairColoured(c, hair [3]float64) bool {
+	chroma := func(c [3]float64) [3]float64 {
+		m := (c[0] + c[1] + c[2]) / 3
+		return [3]float64{c[0] - m, c[1] - m, c[2] - m}
+	}
+	cc, hc := chroma(c), chroma(hair)
+	d := max(math.Abs(cc[0]-hc[0]), math.Abs(cc[1]-hc[1]), math.Abs(cc[2]-hc[2]))
+	return d <= strayChroma && 0.299*c[0]+0.587*c[1]+0.114*c[2] >= 0.25
 }
 
 // strayChroma is how far a hair texel's chroma may stray from the hair's before removeStrayHair takes it for painted face.
@@ -721,10 +725,11 @@ func PartColor(r *FaceRaster, part int) faceart.RGB {
 			cs = append(cs, r.col[at])
 		}
 	}
-	return medianRGB(cs)
+	return MedianRGB(cs)
 }
 
-func medianRGB(cs [][3]float64) faceart.RGB {
+// MedianRGB is the median of each channel of cs, zero when cs is empty.
+func MedianRGB(cs [][3]float64) faceart.RGB {
 	var out faceart.RGB
 	if len(cs) == 0 {
 		return out
@@ -755,7 +760,7 @@ func faceSkinColor(r *FaceRaster, faceIdx int, kit *faceart.Kit) faceart.RGB {
 	if len(cs) < 10 {
 		return f.Skin
 	}
-	return medianRGB(cs)
+	return MedianRGB(cs)
 }
 
 // facePartsShapes are the shapes of sets on the kit: each a state of the kit's, its parts' moves from rest; the model's other parts stay.

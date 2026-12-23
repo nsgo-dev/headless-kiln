@@ -34,7 +34,7 @@ func TestCorrectiveCLIStaticPose(t *testing.T) {
 	_, inPos := clitest1.CorrectivePositions(t, in)
 
 	rest := filepath.Join(dir, "rest.glb")
-	if code, out, errOut := correctiveRun(t, in, "-clip", "twist", "-t", "0", "-o", rest); code != clicore.ExitOK {
+	if code, out, errOut := correctiveRun(t, in, "-clip", "twist", "-time", "0", "-o", rest); code != clicore.ExitOK {
 		t.Fatalf("exit=%d stderr=%s stdout=%s", code, errOut, out)
 	}
 	d, restPos := clitest1.CorrectivePositions(t, rest)
@@ -68,7 +68,7 @@ func TestCorrectiveCLIStaticPose(t *testing.T) {
 
 	posed := [2]string{filepath.Join(dir, "a.glb"), filepath.Join(dir, "b.glb")}
 	for _, o := range posed {
-		code, out, errOut := correctiveRun(t, in, "-clip", "twist", "-frame", "31", "-fps", "30", "-iterations", "20", "-smooth", "length-weight", "-o", o, "-json")
+		code, out, errOut := correctiveRun(t, in, "-clip", "twist", "-frame", "30", "-fps", "30", "-iterations", "20", "-smooth", "length-weight", "-o", o, "-json")
 		if code != clicore.ExitOK {
 			t.Fatalf("exit=%d stderr=%s stdout=%s", code, errOut, out)
 		}
@@ -117,7 +117,7 @@ func TestCorrectiveCLIClipBake(t *testing.T) {
 	}
 	// The last frame's target re-creates the corrected static pose on top of the skin.
 	static := filepath.Join(dir, "static.glb")
-	if code, o, e := correctiveRun(t, in, "-clip", "twist", "-t", "1", "-o", static); code != clicore.ExitOK {
+	if code, o, e := correctiveRun(t, in, "-clip", "twist", "-time", "1", "-o", static); code != clicore.ExitOK {
 		t.Fatalf("exit=%d stderr=%s stdout=%s", code, e, o)
 	}
 	_, want := clitest1.CorrectivePositions(t, static)
@@ -156,12 +156,11 @@ func TestCorrectiveCLIErrors(t *testing.T) {
 		{[]string{in, "-iterations", "-1", "-o", o}, clicore.ExitUsage, "iterations"},
 		{[]string{in, "-iterations", "201", "-o", o}, clicore.ExitUsage, "iterations"},
 		{[]string{in, "-factor", "2", "-o", o}, clicore.ExitUsage, "factor"},
-		{[]string{in, "-t", "1", "-frame", "3", "-o", o}, clicore.ExitUsage, "exclusive"},
-		{[]string{in, "-frame", "0", "-o", o}, clicore.ExitUsage, "1-based"},
+		{[]string{in, "-time", "1", "-frame", "3", "-o", o}, clicore.ExitUsage, "exclusive"},
 		{[]string{in, "-smooth", "cotan", "-o", o}, clicore.ExitUsage, "smooth"},
 		{[]string{in, "-vgroup", "bone:j1", "-o", o}, clicore.ExitUsage, "vertex group"},
-		{[]string{in, "-all", "-t", "1", "-o", o}, clicore.ExitUsage, "-all"},
-		{[]string{in, "-t", "5", "-o", o, "-json"}, clicore.ExitFailed, "outside"},
+		{[]string{in, "-all", "-time", "1", "-o", o}, clicore.ExitUsage, "-all"},
+		{[]string{in, "-time", "5", "-o", o, "-json"}, clicore.ExitFailed, "outside"},
 		{[]string{in, "-vgroup", "joint:nope", "-o", o, "-json"}, clicore.ExitFailed, "nope"},
 		{[]string{filepath.Join(dir, "x.obj")}, clicore.ExitUsage, ".glb"},
 	} {

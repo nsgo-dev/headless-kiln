@@ -63,7 +63,7 @@ func opacity(e *Eval, md blend.Modifier) error {
 	return nil
 }
 
-// tint is the Tint modifier's uniform mode: every point's vertex colour, and the stroke's fill colour, mixed towards the tint colour by the factor. A colour whose alpha is 0, which leaves the material's colour as it is, starts from the material's colour and takes its alpha.
+// tint is the Tint modifier's uniform mode: every point's vertex colour, and the stroke's fill colour, mixed towards the tint colour by the factor. A colour whose alpha is 0, which leaves the material's colour as it is, starts from the material's colour and becomes opaque.
 func tint(e *Eval, md blend.Modifier) error {
 	v := md.Value
 	if v.Int("flag")&(1<<0) != 0 {
@@ -85,10 +85,10 @@ func tint(e *Eval, md blend.Modifier) error {
 		}
 		return col
 	}
-	return recolor(e, md, v.Int("color_mode"), true, mix)
+	return recolor(e, md, v.Int("color_mode"), mix)
 }
 
-// hsv is the Hue/Saturation modifier: every point's vertex colour, and the stroke's fill colour, turned round the hue circle by the hue less one half, its saturation (kept within 0 and 1) and value scaled by theirs, a colour whose alpha is 0 starting from its material's colour made opaque.
+// hsv is the Hue/Saturation modifier: every point's vertex colour, and the stroke's fill colour, turned round the hue circle by the hue less one half, its saturation (kept within 0 and 1) and value scaled by theirs, with the same start for a colour whose alpha is 0 as tint's.
 func hsv(e *Eval, md blend.Modifier) error {
 	h := md.Value.Floats("hsv")
 	if len(h) < 3 {
@@ -102,21 +102,15 @@ func hsv(e *Eval, md blend.Modifier) error {
 		r, g, b := hsvToRGB(hh, ss, vv)
 		return [4]float32{float32(r), float32(g), float32(b), col[3]}
 	}
-	return recolor(e, md, md.Value.Int("color_mode"), false, shift)
+	return recolor(e, md, md.Value.Int("color_mode"), shift)
 }
 
-// recolor changes the vertex colours (mode stroke or both) and the fill colour (fill or both) of the strokes md lets in by fn, a colour whose alpha is 0 given to fn as its material's colour, with the material's alpha when materialAlpha is set (as Tint does) and opaque otherwise (as Hue/Saturation does).
-func recolor(e *Eval, md blend.Modifier, mode int64, materialAlpha bool, fn func([4]float32) [4]float32) error {
+// recolor changes the vertex colours (mode stroke or both) and the fill colour (fill or both) of the strokes md lets in by fn, a colour whose alpha is 0 given to fn as its material's opaque colour.
+func recolor(e *Eval, md blend.Modifier, mode int64, fn func([4]float32) [4]float32) error {
 	if mode == colorHardness {
 		return unsupported("the hardness mode")
 	}
-	recolorStrokes(e, e.Strokes(md), mode, materialAlpha, fn)
-	return nil
-}
-
-// recolorStrokes is recolor on the strokes of e's drawing that strokes indexes.
-func recolorStrokes(e *Eval, strokes []int, mode int64, materialAlpha bool, fn func([4]float32) [4]float32) {
-	for _, i := range strokes {
+	for _, i := range e.Strokes(md) {
 		s := &e.Drawing.Strokes[i]
 		st := e.style(s.Material)
 		if mode != colorFill {
@@ -124,22 +118,20 @@ func recolorStrokes(e *Eval, strokes []int, mode int64, materialAlpha bool, fn f
 				s.Colors = make([][4]float32, len(s.Positions))
 			}
 			for p := range s.Colors {
-				s.Colors[p] = fn(orMaterial(s.Colors[p], st.Color, materialAlpha))
+				s.Colors[p] = fn(orMaterial(s.Colors[p], st.Color))
 			}
 		}
 		if mode != colorStroke {
-			s.FillColor = fn(orMaterial(s.FillColor, st.FillColor, materialAlpha))
+			s.FillColor = fn(orMaterial(s.FillColor, st.FillColor))
 		}
 	}
+	return nil
 }
 
-// orMaterial returns c, or when c's alpha is 0 the material's colour m, made opaque unless materialAlpha is set.
-func orMaterial(c, m [4]float32, materialAlpha bool) [4]float32 {
+// orMaterial returns c, or the material's colour m made opaque when c's alpha is 0.
+func orMaterial(c, m [4]float32) [4]float32 {
 	if c[3] == 0 {
-		if !materialAlpha {
-			m[3] = 1
-		}
-		return m
+		return [4]float32{m[0], m[1], m[2], 1}
 	}
 	return c
 }

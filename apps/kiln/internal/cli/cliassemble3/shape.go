@@ -68,6 +68,7 @@ func defineShape(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 		outfits   string
 		oDir      string
 		clip      string
+		poseTime  float64
 		relTo     string
 		shapeSet  string
 		poseSrc   string
@@ -82,7 +83,7 @@ func defineShape(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	)
 	fs.StringVar(&out, "o", "", "output GLB `file` (default out/<name>-<op>.glb)")
 	fs.StringVar(&weights, "weights", "", "mix: comma-separated `name=weight` pairs to blend (e.g. smile=0.6,browUp=0.4)")
-	fs.StringVar(&name, "name", "", "mix, mirror, corrective, from-pose: output morph target `name` (from-pose default <clip>_<t>)")
+	fs.StringVar(&name, "name", "", "mix, mirror, corrective, from-pose: output morph target `name` (from-pose default <clip>_<time>)")
 	fs.BoolVar(&bake, "bake", false, "mix: bake blended morph deltas into the base mesh instead of adding a new morph target")
 	fs.StringVar(&target, "target", "", "split, mirror: source morph target `name`; blend: morph target to change; normalize: optional comma-separated target names (empty affects all)")
 	fs.StringVar(&shapeSet, "set", "arkit", "check, from-poses: shape `set` the names must match: arkit (ARKit's 52 blend shapes) or visemes (the 15 Oculus viseme_ shapes)")
@@ -99,9 +100,9 @@ func defineShape(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.Float64Var(&scale, "scale", 1, "normalize: multiply morph target deltas by `factor`")
 	fs.Float64Var(&maxDelta, "max-delta", 0, "normalize: clamp each vertex delta magnitude to at most `metres`")
 	fs.StringVar(&sculpt, "sculpt", "", "corrective: sculpted target mesh `file` (.glb, .gltf, .obj or .stl) in posed world space")
-	fs.StringVar(&animSpec, "anim", "", "corrective: animation YAML `file` to pose the rig (an embedded clip is -clip)")
+	fs.StringVar(&animSpec, "anim", "", "corrective: embedded glTF animation clip `name` or animation YAML file to pose the rig")
 	fs.IntVar(&frame, "frame", 0, "corrective: 1-based animation `frame` at -fps to pose the rig (excludes -t)")
-	fs.Float64Var(&tSec, "t", 0, "corrective, from-pose: pose time in `seconds` on -clip or -anim (corrective: excludes -frame)")
+	fs.Float64Var(&tSec, "t", 0, "corrective: animation time in `seconds` to pose the rig (excludes -frame)")
 	fs.IntVar(&fps, "fps", 30, "corrective: frames per second `N` for -frame")
 	fs.Var(&joints, "joint", "corrective: extra local Euler XYZ rotation `name=rx,ry,rz` in degrees applied to a joint; repeatable")
 	fs.Var(&froms, "from", "join: deformed copy `file` of the model to join as a shape; repeatable")
@@ -116,7 +117,8 @@ func defineShape(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.StringVar(&outfits, "to", "", "propagate: comma-separated outfit `models` (.glb, .gltf, .obj, .stl or *.scene.yaml) at the body's rest pose that receive the body's morph targets")
 	fs.StringVar(&oDir, "o-dir", "out", "propagate: `directory` the outfits are written to, each as <name>.glb")
 	fs.Float64Var(&bindMax, "bind-max-dist", 0, "transfer, propagate: leave model vertices farther than this many `metres` from the source unbound and unmoved (0 binds all)")
-	fs.StringVar(&clip, "clip", "", "corrective, from-pose: embedded glTF animation `clip` to pose the rig with")
+	fs.StringVar(&clip, "clip", "", "from-pose: embedded glTF animation `clip` to pose the rig with")
+	fs.Float64Var(&poseTime, "time", 0, "from-pose: pose time in `seconds` on -clip")
 	fs.StringVar(&relTo, "relative-to", "", "from-pose: `[clip@]seconds` of the pose the shape is relative to (default the rest pose; clip defaults to -clip)")
 	fs.StringVar(&poseSrc, "poses", "", "from-poses: pose `source`: a pose library directory of *.pose.yaml files named after their poses, or an embedded clip[@marker,...] whose markers name the poses (without markers, its key times name the set's shapes in order)")
 	fs.BoolVar(&strict, "strict", false, "from-poses: fail when a member of -set gets no shape")
@@ -300,14 +302,8 @@ func defineShape(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			if set["frame"] && set["t"] {
 				return clicore.Usagef("-frame and -t cannot be combined")
 			}
-			if animSpec != "" && clip != "" {
-				return clicore.Usagef("-anim and -clip cannot be combined")
-			}
-			if ext := strings.ToLower(filepath.Ext(animSpec)); animSpec != "" && ext != ".yaml" && ext != ".yml" {
-				return clicore.Usagef("-anim takes an animation YAML file; name an embedded clip such as %q with -clip", animSpec)
-			}
-			if (set["frame"] || set["t"]) && strings.TrimSpace(animSpec) == "" && strings.TrimSpace(clip) == "" {
-				return clicore.Usagef("-frame and -t require -clip or -anim")
+			if (set["frame"] || set["t"]) && strings.TrimSpace(animSpec) == "" {
+				return clicore.Usagef("-frame and -t require -anim")
 			}
 			if set["frame"] && frame < 1 {
 				return clicore.Usagef("-frame must be >= 1, got %d", frame)
@@ -404,11 +400,11 @@ func defineShape(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			if strings.TrimSpace(clip) == "" {
 				return clicore.Usagef("shape from-pose requires -clip <name>")
 			}
-			if math.IsNaN(tSec) || math.IsInf(tSec, 0) || tSec < 0 {
-				return clicore.Usagef("-t must be finite and >= 0, got %v", tSec)
+			if math.IsNaN(poseTime) || math.IsInf(poseTime, 0) || poseTime < 0 {
+				return clicore.Usagef("-time must be finite and >= 0, got %v", poseTime)
 			}
 			if strings.TrimSpace(name) == "" {
-				name = fmt.Sprintf("%s_%g", clip, tSec)
+				name = fmt.Sprintf("%s_%g", clip, poseTime)
 			}
 			if set["relative-to"] {
 				rc, rt, ok := strings.Cut(relTo, "@")
@@ -558,55 +554,52 @@ func defineShape(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 
 			restore := scenecore5.SnapshotNodeLocals(sc.Built)
 			var animClip *animimport.Clip
-			if clip != "" {
-				dur, ok := scenecore5.GLTFClipDuration(sc.Built, clip)
-				if !ok {
-					restore()
-					return clicore.Usagef("the model has no embedded clip %q", clip)
-				}
-				poseT := 0.0
-				switch {
-				case set["frame"]:
-					poseT = float64(frame-1) / float64(fps)
-				case set["t"]:
-					poseT = tSec
-				}
-				if poseT > dur+1e-6 {
-					restore()
-					return clicore.Usagef("pose time %g s is past the end of embedded clip %q (%g s)", poseT, clip, dur)
-				}
-				if _, err := scenecore5.PoseGLTFClip(sc.Built, clip, min(poseT, dur)); err != nil {
-					restore()
-					return err
-				}
-			} else if animSpec != "" {
-				clip, ads, err := animimport.Load(animSpec, sc, animimport.Options{FPS: fps})
-				if err != nil {
-					restore()
-					return err
-				}
-				doc.Diagnostics = append(doc.Diagnostics, ads...)
-				if diag.HasErrors(ads) || clip == nil {
-					restore()
-					return a.Finish(asJSON, &doc, &doc.JSONResult)
-				}
-				var poseDur time.Duration
-				switch {
-				case set["frame"]:
-					if frame > clip.Frames {
-						restore()
-						return clicore.Usagef("-frame %d is past the last frame of %s, which has %d at -fps %d", frame, animSpec, clip.Frames, fps)
+			if animSpec != "" {
+				if dur, ok := scenecore5.GLTFClipDuration(sc.Built, animSpec); ok {
+					poseT := 0.0
+					switch {
+					case set["frame"]:
+						poseT = float64(frame-1) / float64(fps)
+					case set["t"]:
+						poseT = tSec
 					}
-					poseDur = clip.Time(frame)
-				case set["t"]:
-					if tSec > clip.Length().Seconds() {
+					if poseT > dur+1e-6 {
 						restore()
-						return clicore.Usagef("-t %v is past the end of %s, which is %v long", tSec, animSpec, clip.Length())
+						return clicore.Usagef("pose time %g s is past the end of embedded clip %q (%g s)", poseT, animSpec, dur)
 					}
-					poseDur = min(time.Duration(math.Round(tSec*float64(time.Second))), clip.Length())
+					if _, err := scenecore5.PoseGLTFClip(sc.Built, animSpec, min(poseT, dur)); err != nil {
+						restore()
+						return err
+					}
+				} else {
+					clip, ads, err := animimport.Load(animSpec, sc, animimport.Options{FPS: fps})
+					if err != nil {
+						restore()
+						return err
+					}
+					doc.Diagnostics = append(doc.Diagnostics, ads...)
+					if diag.HasErrors(ads) || clip == nil {
+						restore()
+						return a.Finish(asJSON, &doc, &doc.JSONResult)
+					}
+					var poseDur time.Duration
+					switch {
+					case set["frame"]:
+						if frame > clip.Frames {
+							restore()
+							return clicore.Usagef("-frame %d is past the last frame of %s, which has %d at -fps %d", frame, animSpec, clip.Frames, fps)
+						}
+						poseDur = clip.Time(frame)
+					case set["t"]:
+						if tSec > clip.Length().Seconds() {
+							restore()
+							return clicore.Usagef("-t %v is past the end of %s, which is %v long", tSec, animSpec, clip.Length())
+						}
+						poseDur = min(time.Duration(math.Round(tSec*float64(time.Second))), clip.Length())
+					}
+					clip.Pose(poseDur)
+					animClip = clip
 				}
-				clip.Pose(poseDur)
-				animClip = clip
 			}
 			if len(joints) > 0 {
 				if err := sceneface.ApplyJointRotations(sc.Built, joints); err != nil {
@@ -679,7 +672,7 @@ func defineShape(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 			doc.Transfer = &rep
 
 		case climesh.ShapeOpFromPose:
-			poses := []sceneface.ShapePose{{Clip: clip, Time: tSec}}
+			poses := []sceneface.ShapePose{{Clip: clip, Time: poseTime}}
 			if relPose != nil {
 				poses = append(poses, *relPose)
 			}
@@ -692,7 +685,7 @@ func defineShape(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 					return clicore.Usagef("time %g s is past the end of clip %q (%g s)", ps.Time, ps.Clip, dur)
 				}
 			}
-			rep, err := sceneface.ShapeFromPose(sc.Built, name, sceneface.ShapePose{Clip: clip, Time: tSec}, relPose)
+			rep, err := sceneface.ShapeFromPose(sc.Built, name, sceneface.ShapePose{Clip: clip, Time: poseTime}, relPose)
 			if err != nil {
 				return err
 			}

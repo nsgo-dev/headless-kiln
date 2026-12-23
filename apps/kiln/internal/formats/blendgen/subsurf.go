@@ -19,13 +19,10 @@ const (
 // subsurfUVModes maps SubsurfModifierData.uv_smooth (None, Keep Corners, Keep Corners and Junctions, Keep Corners, Junctions and Concave, Keep Boundaries, All) to how subdiv interpolates the UV maps.
 var subsurfUVModes = []subdiv.FVarMode{subdiv.FVarLinear, subdiv.FVarCorners, subdiv.FVarCornersJunctions, subdiv.FVarCornersJunctionsConcave, subdiv.FVarBoundaries, subdiv.FVarSmooth}
 
-// Subsurf evaluates the Subdivision Surface modifier at its viewport levels, or its render levels when evaluated for a render (blend.Modifier.ForRender), with OpenSubdiv's Catmull-Clark rules as Blender has them: edge and vertex creases c as sharpness 10c², the boundary smoothing, the UV smoothing, the limit surface at the quality's isolation level, or simple subdivision. Vertex groups (see subsurfWeights), colours and other point attributes are interpolated bilinearly, corner attributes bilinearly within each face (see subsurfValues), edges and faces keep their sources' flags and attributes, and custom normals are carried when the modifier keeps them. A loose edge chain becomes the limit of its curve.
+// Subsurf evaluates the Subdivision Surface modifier at its viewport levels, with OpenSubdiv's Catmull-Clark rules as Blender has them: edge and vertex creases c as sharpness 10c², the boundary smoothing, the UV smoothing, the limit surface at the quality's isolation level, or simple subdivision. Vertex groups (see subsurfWeights), colours and other point attributes are interpolated bilinearly, corner attributes bilinearly within each face (see subsurfValues), edges and faces keep their sources' flags and attributes, and custom normals are carried when the modifier keeps them. A loose edge chain becomes the limit of its curve.
 func Subsurf(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error) {
 	v := md.Value
 	levels := int(v.Int("levels"))
-	if md.ForRender() {
-		levels = int(v.Int("renderLevels"))
-	}
 	if levels <= 0 || len(m.Positions) == 0 {
 		return m, nil
 	}

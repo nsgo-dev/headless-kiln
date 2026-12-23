@@ -52,8 +52,6 @@ type BlendOptions struct {
 	FileName string
 	// Extras writes the custom properties of the file's objects, mesh data, materials, cameras, lights, bones, actions and scenes to the extras of the nodes, meshes, materials, cameras, lights, joints, animations and scenes made from them, as Blender's glTF exporter does with its Custom Properties option (addExtras).
 	Extras bool
-	// Evaluate is which of its settings the file is evaluated with: EvaluateViewport (or empty), the viewport's, as Blender's glTF exporter evaluates it; or EvaluateRender, those Blender renders with: each modifier on or off as in renders, the Subdivision Surface, Multiresolution, Screw and Ocean modifiers' render levels, steps and resolutions, the curves', surfaces', texts' and metaballs' render resolutions and the Geometry Nodes Is Viewport node off, and the objects and collections disabled in renders drawing nothing (blend.Options.Render).
-	Evaluate string
 	// scene names the scene read, empty for the active one; anyScene lets it draw nothing, as ConvertBlend reads every scene and requires only one of them to draw.
 	scene    string
 	anyScene bool
@@ -63,12 +61,6 @@ type BlendOptions struct {
 const (
 	PoseRest    = "rest"
 	PoseCurrent = "current"
-)
-
-// The evaluations BlendOptions.Evaluate takes.
-const (
-	EvaluateViewport = "viewport"
-	EvaluateRender   = "render"
 )
 
 // ReadBlend reads a Blender .blend file into a built scene in glTF's frame, as Blender's glTF exporter turns it (Z up to Y up, metres): the active scene's objects with their hierarchy and transforms, each mesh triangulated with one part per material slot, its vertices split where Blender's corner normals, the render UV map or a colour attribute a material reads differ; materials converted from their shader node trees by package blendshader, constant parts as factors and the rest baked to maps over the render UV map; armature modifiers as skins on the armature's bones in rest pose, with each vertex's four strongest deforming vertex groups; shape keys as morph targets at their values. Images are read from the file when packed, else from fsys relative to dir (the file's directory in fsys) as Blender's // paths are. Point clouds drawn as points are left out of the built scene, which has no place for them; ConvertBlend writes them.
@@ -93,18 +85,13 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 	default:
 		return nil, nil, rep, nil, fmt.Errorf("scene: point cloud mode %q is not %s or %s", opts.PointCloud, PointCloudPoints, PointCloudSpheres)
 	}
-	switch opts.Evaluate {
-	case "", EvaluateViewport, EvaluateRender:
-	default:
-		return nil, nil, rep, nil, fmt.Errorf("scene: evaluation %q is not %s or %s", opts.Evaluate, EvaluateViewport, EvaluateRender)
-	}
 	if opts.BakeSize < 0 || opts.BakeSize > MaxBakeSize {
 		return nil, nil, rep, nil, fmt.Errorf("scene: bake size %d is out of range: use 0 for automatic or 1 to %d", opts.BakeSize, MaxBakeSize)
 	}
 	if dir == "" || !fs.ValidPath(dir) {
 		dir = "."
 	}
-	sc, err := blend.ReadOptions(data, blend.Options{Open: func(p string) ([]byte, error) { return readBeside(fsys, dir, p) }, FileName: opts.FileName, Scene: opts.scene, Render: opts.Evaluate == EvaluateRender})
+	sc, err := blend.ReadOptions(data, blend.Options{Open: func(p string) ([]byte, error) { return readBeside(fsys, dir, p) }, FileName: opts.FileName, Scene: opts.scene})
 	if err != nil {
 		return nil, nil, rep, nil, fmt.Errorf("scene: %w", err)
 	}
@@ -379,14 +366,13 @@ func (bi *blendImport) read() {
 		}
 		parent.kids = append(parent.kids, n)
 	}
-	// An object disabled in renders (blend.Object.Hidden, with -evaluate render) keeps its node but draws nothing: no mesh, light, instances, strokes or hair.
 	for _, o := range bi.sc.Objects {
-		if o.Instance != nil && bi.nodes[o] != nil && !o.Hidden {
+		if o.Instance != nil && bi.nodes[o] != nil {
 			bi.instance(o, bi.nodes[o], nil)
 		}
 	}
 	for _, o := range bi.sc.Objects {
-		if bi.nodes[o] != nil && !(o.Hidden && o.Light != nil) && bi.lens(o, bi.nodes[o]) {
+		if bi.nodes[o] != nil && bi.lens(o, bi.nodes[o]) {
 			bi.oriented[o] = true
 		}
 		switch {
@@ -404,17 +390,17 @@ func (bi *blendImport) read() {
 		}
 	}
 	for _, o := range bi.sc.Objects {
-		if n := bi.nodes[o]; n != nil && len(o.Duplis) > 0 && !o.Hidden {
+		if n := bi.nodes[o]; n != nil && len(o.Duplis) > 0 {
 			bi.duplis(o, n)
 		}
 	}
 	for _, o := range bi.sc.Objects {
-		if n := bi.nodes[o]; n != nil && o.GreasePencil != nil && !o.Hidden {
+		if n := bi.nodes[o]; n != nil && o.GreasePencil != nil {
 			bi.greasePencil(o, n)
 		}
 	}
 	for _, o := range bi.sc.Objects {
-		if n := bi.nodes[o]; n != nil && !o.HideInstancer && !o.Hidden {
+		if n := bi.nodes[o]; n != nil && !o.HideInstancer {
 			if bi.fluidNodes(o, n) {
 				continue
 			}
@@ -429,7 +415,7 @@ func (bi *blendImport) read() {
 		}
 	}
 	for _, o := range bi.sc.Objects {
-		if n := bi.nodes[o]; n != nil && o.Mesh != nil && !o.Hidden {
+		if n := bi.nodes[o]; n != nil && o.Mesh != nil {
 			bi.hair(o, n)
 		}
 	}
@@ -477,12 +463,9 @@ func (bi *blendImport) copyObject(o *blend.Object, n *ixNode, c *blend.Object, m
 	}
 }
 
-// instance adds the objects of the collection empty o instances below its node n, as Blender's glTF exporter does: each object the collection does not parent at its world transform moved by the collection's offset, the others below their parents, and the collections they instance in turn. busy holds the collections being added, so a collection that instances itself is reported instead of added without end. A copy draws its mesh unskinned and is not animated. Read as Blender renders it, a collection or a copy disabled in renders draws nothing.
+// instance adds the objects of the collection empty o instances below its node n, as Blender's glTF exporter does: each object the collection does not parent at its world transform moved by the collection's offset, the others below their parents, and the collections they instance in turn. busy holds the collections being added, so a collection that instances itself is reported instead of added without end. A copy draws its mesh unskinned and is not animated.
 func (bi *blendImport) instance(o *blend.Object, n *ixNode, busy []*blend.Collection) {
 	c := o.Instance
-	if c.Hidden {
-		return
-	}
 	if slices.Contains(busy, c) {
 		bi.bd.drop("collection_instance", o.Name, fmt.Sprintf("the collection %s instances itself; the copy inside itself is left out", c.Name))
 		return
@@ -508,14 +491,11 @@ func (bi *blendImport) instance(o *blend.Object, n *ixNode, busy []*blend.Collec
 		if io.Anim.Actions() != nil {
 			bi.bd.drop("animation", io.Name, fmt.Sprintf("the copy of the object that %s instances is not animated", o.Name))
 		}
-		if io.Instance != nil && !io.Hidden {
+		if io.Instance != nil {
 			bi.instance(io, in, busy)
 		}
 	}
 	for _, io := range c.Objects {
-		if io.Hidden {
-			continue
-		}
 		in := nodes[io]
 		bi.lens(io, in)
 		d, ok := bi.draw(io)

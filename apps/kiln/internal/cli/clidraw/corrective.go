@@ -48,8 +48,8 @@ func defineCorrective(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 	)
 	fs.StringVar(&out, "o", "", "output `.glb` (default out/<name>-corrective.glb)")
 	fs.StringVar(&clip, "clip", "", "embedded glTF clip `name` to pose from or, with -all, to bake (the only clip when omitted, required when there are several; the rest pose when there is none)")
-	fs.Float64Var(&timeSec, "t", 0, "pose time in `seconds` within -clip; excludes -frame")
-	fs.IntVar(&frame, "frame", 0, "1-based pose `frame` n at t=(n-1)/fps within -clip; excludes -t")
+	fs.Float64Var(&timeSec, "time", 0, "pose time in `seconds` within -clip; excludes -frame")
+	fs.IntVar(&frame, "frame", 0, "0-based pose `frame` at frame/fps within -clip; excludes -time")
 	fs.IntVar(&fps, "fps", animcore.DefaultFPS, fmt.Sprintf("frame `rate` (1-%d) for -frame and for the frames -all samples", animcore.MaxFPS))
 	fs.StringVar(&poseFile, "pose", "", "*.pose.yaml `file` (from kiln pose save) to pose the rig with instead of -clip")
 	fs.BoolVar(&all, "all", false, "bake every frame of -clip into morph targets driven by a weights channel, keeping the skin, instead of freezing one pose")
@@ -75,23 +75,23 @@ func defineCorrective(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 		}
 		set := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
-		if set["t"] && set["frame"] {
-			return clicore.Usagef("-t and -frame are mutually exclusive")
+		if set["time"] && set["frame"] {
+			return clicore.Usagef("-time and -frame are mutually exclusive")
 		}
-		if poseFile != "" && (set["clip"] || set["t"] || set["frame"] || all) {
-			return clicore.Usagef("-pose excludes -clip, -t, -frame and -all")
+		if poseFile != "" && (set["clip"] || set["time"] || set["frame"] || all) {
+			return clicore.Usagef("-pose excludes -clip, -time, -frame and -all")
 		}
-		if all && (set["t"] || set["frame"]) {
-			return clicore.Usagef("-all bakes the whole clip and takes neither -t nor -frame")
+		if all && (set["time"] || set["frame"]) {
+			return clicore.Usagef("-all bakes the whole clip and takes neither -time nor -frame")
 		}
 		if set["name"] && !all {
 			return clicore.Usagef("-name applies only with -all")
 		}
 		if math.IsNaN(timeSec) || math.IsInf(timeSec, 0) || timeSec < 0 {
-			return clicore.Usagef("-t must be finite and >= 0, got %v", timeSec)
+			return clicore.Usagef("-time must be finite and >= 0, got %v", timeSec)
 		}
-		if set["frame"] && frame < 1 {
-			return clicore.Usagef("-frame is 1-based, got %d", frame)
+		if frame < 0 {
+			return clicore.Usagef("-frame must be >= 0, got %d", frame)
 		}
 		if fps < 1 || fps > animcore.MaxFPS {
 			return clicore.Usagef("-fps must be between 1 and %d, got %d", animcore.MaxFPS, fps)
@@ -154,7 +154,7 @@ func defineCorrective(a *cliassemble2.App, fs *flag.FlagSet) func(args []string)
 		} else {
 			pose.Clip, pose.Time = clip, timeSec
 			if set["frame"] {
-				pose.Time = float64(frame-1) / float64(fps)
+				pose.Time = float64(frame) / float64(fps)
 			}
 			doc.CorrectiveSmoothReport, err = sceneclothproxy.CorrectiveSmoothPose(sc.Built, pose, opts)
 		}

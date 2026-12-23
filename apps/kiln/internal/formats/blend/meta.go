@@ -81,11 +81,7 @@ func (r *reader) metaball(base *Object, fam []*Object) {
 			elems = append(elems, el)
 		}
 	}
-	size := data.Float("wiresize")
-	if r.render() {
-		size = data.Float("rendersize")
-	}
-	mm, err := blendmeta.Polygonize(elems, size, data.Float("thresh"))
+	mm, err := blendmeta.Polygonize(elems, data.Float("wiresize"), data.Float("thresh"))
 	if err != nil {
 		if errors.Is(err, blendmeta.ErrTooFine) {
 			r.warn("metaball", base.Name, "the resolution is too fine to polygonize and the metaball is left out%s", keepGLTF)
