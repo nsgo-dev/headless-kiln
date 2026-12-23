@@ -1,6 +1,7 @@
 package hairgen
 
 import (
+	"errors"
 	"image"
 	"image/color"
 	"math"
@@ -226,5 +227,41 @@ func TestBuildRejectsAViewWithoutHair(t *testing.T) {
 	sp.Back = blank
 	if _, err := Build(sp); err == nil {
 		t.Fatal("built hair from a blank back view")
+	}
+}
+
+// shifted is ts moved up by dy.
+func shifted(ts []Tri, dy float64) []Tri {
+	out := make([]Tri, len(ts))
+	for i, t := range ts {
+		for k, p := range t {
+			out[i][k] = V3{p[0], p[1] + dy, p[2]}
+		}
+	}
+	return out
+}
+
+// Views that do not match the model place their hair off its head, wholly above or below the scalp; Build used to index the shell's row -1 then and panic (#3080).
+func TestBuildRejectsHairOffTheScalp(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		dy    float64
+		below bool
+	}{
+		{"hair above the scalp", -0.2, false},
+		{"hair below the scalp", 0.3, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sp := testSpec()
+			sp.Scalp, sp.Body = shifted(sp.Scalp, tc.dy), shifted(sp.Body, tc.dy)
+			_, err := Build(sp)
+			var mm *MismatchError
+			if !errors.As(err, &mm) {
+				t.Fatalf("err = %v, want a MismatchError", err)
+			}
+			if mm.Thin || mm.Below() != tc.below || !(mm.HairLo < mm.HairHi) || !(mm.ScalpLo < mm.ScalpHi) {
+				t.Errorf("mismatch = %+v, want the hair's and scalp's extents, below %v", mm, tc.below)
+			}
+		})
 	}
 }

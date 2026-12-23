@@ -260,6 +260,9 @@ const (
 	CodeShapeNoOffsets    = "shape-no-offsets"
 	CodeShapePaintedFace  = "shape-painted-face"
 
+	// hair parts
+	CodeHairViewsMismatch = "hair-views-mismatch"
+
 	// reference comparison
 	CodeReferenceInvalid = "reference-invalid"
 	CodeReferenceMask    = "reference-mask"
