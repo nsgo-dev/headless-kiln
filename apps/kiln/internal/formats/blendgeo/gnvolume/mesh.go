@@ -288,21 +288,7 @@ func fog(m *gn.Mesh, vs, band float64, density float32) (*gn.Grid, error) {
 	if m == nil || m.Verts() == 0 || !(vs > 0) {
 		return out, nil
 	}
-	ps := m.Positions()
-	bm := &blend.Mesh{FaceOffsets: m.FaceOffsets, CornerVerts: m.CornerVerts, Positions: make([][3]float32, m.Verts())}
-	pos := make([][3]float64, m.Verts())
-	for i := range pos {
-		v := ps.Vec(i)
-		bm.Positions[i] = [3]float32{v.X, v.Y, v.Z}
-		pos[i] = [3]float64{float64(float32(float64(v.X) / vs)), float64(float32(float64(v.Y) / vs)), float64(float32(float64(v.Z) / vs))}
-	}
-	var tris [][3][3]float64
-	for f := range bm.Faces() {
-		for _, t := range bm.Triangles(f) {
-			tris = append(tris, [3][3]float64{pos[bm.CornerVerts[t[0]]], pos[bm.CornerVerts[t[1]]], pos[bm.CornerVerts[t[2]]]})
-		}
-	}
-	d, err := blendvol.FogVolume(tris, band/vs, density)
+	d, err := blendvol.FogVolume(indexTriangles(m, vs), band/vs, density)
 	if err != nil {
 		return nil, err
 	}
@@ -319,6 +305,25 @@ func fog(m *gn.Mesh, vs, band float64, density float32) (*gn.Grid, error) {
 	}
 	out.Prune()
 	return out, nil
+}
+
+// indexTriangles returns m's faces as triangles in the index space of voxel size vs, each corner rounded to float32 as Blender places it.
+func indexTriangles(m *gn.Mesh, vs float64) [][3][3]float64 {
+	ps := m.Positions()
+	bm := &blend.Mesh{FaceOffsets: m.FaceOffsets, CornerVerts: m.CornerVerts, Positions: make([][3]float32, m.Verts())}
+	pos := make([][3]float64, m.Verts())
+	for i := range pos {
+		v := ps.Vec(i)
+		bm.Positions[i] = [3]float32{v.X, v.Y, v.Z}
+		pos[i] = [3]float64{float64(float32(float64(v.X) / vs)), float64(float32(float64(v.Y) / vs)), float64(float32(float64(v.Z) / vs))}
+	}
+	var tris [][3][3]float64
+	for f := range bm.Faces() {
+		for _, t := range bm.Triangles(f) {
+			tris = append(tris, [3][3]float64{pos[bm.CornerVerts[t[0]]], pos[bm.CornerVerts[t[1]]], pos[bm.CornerVerts[t[2]]]})
+		}
+	}
+	return tris
 }
 
 // meshBounds returns the diagonal of the box around m's positions, 0 for no mesh.

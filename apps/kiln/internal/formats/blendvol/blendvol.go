@@ -68,85 +68,14 @@ func (g *Grid) Sample(p vec3) float32 {
 
 // FogVolume returns the fog volume of the closed surface tris in index space: density times the depth inside over band, in voxels, up to density, and 0 outside.
 func FogVolume(tris [][3]vec3, band float64, density float32) (*Grid, error) {
+	g, err := boxAround(tris, 0)
+	if err != nil || len(tris) == 0 {
+		return g, err
+	}
+	g.Values = make([]float32, g.Size[0]*g.Size[1]*g.Size[2])
+	inside := insideVoxels(g, tris)
+	depth := nearestDistance(g, tris, band, inside)
 	const vs = 1
-	lo, hi := vec3{math.Inf(1), math.Inf(1), math.Inf(1)}, vec3{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
-	for _, t := range tris {
-		for _, p := range t {
-			for a := range 3 {
-				lo[a], hi[a] = min(lo[a], p[a]), max(hi[a], p[a])
-			}
-		}
-	}
-	g := &Grid{VoxelSize: vs}
-	if len(tris) == 0 {
-		return g, nil
-	}
-	for a := range 3 {
-		g.Min[a] = int(math.Floor(lo[a] / vs))
-		g.Size[a] = int(math.Ceil(hi[a]/vs)) - g.Min[a] + 1
-	}
-	if err := CheckVoxels(g.Size); err != nil {
-		return nil, err
-	}
-	nx, ny, nz := g.Size[0], g.Size[1], g.Size[2]
-	g.Values = make([]float32, nx*ny*nz)
-	centre := func(i, j, k int) vec3 {
-		return vec3{float64(g.Min[0]+i) * vs, float64(g.Min[1]+j) * vs, float64(g.Min[2]+k) * vs}
-	}
-	// Inside: the crossings of each row of voxel centres along X with the triangles, nudged off edges and vertices.
-	inside := make([]bool, len(g.Values))
-	const nudgeY, nudgeZ = 1.234567e-7, 2.345678e-7
-	rows := make([][]float64, ny*nz)
-	for _, t := range tris {
-		tlo, thi := vec3{min(t[0][1], t[1][1], t[2][1]), min(t[0][2], t[1][2], t[2][2])}, vec3{max(t[0][1], t[1][1], t[2][1]), max(t[0][2], t[1][2], t[2][2])}
-		j0, j1 := max(0, int(math.Floor(tlo[0]/vs))-g.Min[1]), min(ny-1, int(math.Ceil(thi[0]/vs))-g.Min[1])
-		k0, k1 := max(0, int(math.Floor(tlo[1]/vs))-g.Min[2]), min(nz-1, int(math.Ceil(thi[1]/vs))-g.Min[2])
-		for k := k0; k <= k1; k++ {
-			for j := j0; j <= j1; j++ {
-				c := centre(0, j, k)
-				y, z := c[1]+nudgeY*vs, c[2]+nudgeZ*vs
-				if x, ok := RowCrossing(t, y, z); ok {
-					rows[k*ny+j] = append(rows[k*ny+j], x)
-				}
-			}
-		}
-	}
-	for r, xs := range rows {
-		if len(xs) < 2 {
-			continue
-		}
-		slices.Sort(xs)
-		for i := range nx {
-			x := float64(g.Min[0]+i) * vs
-			n, _ := slices.BinarySearch(xs, x)
-			inside[r*nx+i] = n%2 == 1
-		}
-	}
-	// Depth: the distance to the nearest triangle, for the inside voxels within the band of one.
-	depth := make([]float64, len(g.Values))
-	for i := range depth {
-		depth[i] = math.Inf(1)
-	}
-	for _, t := range tris {
-		var r [2][3]int
-		for a := range 3 {
-			l, h := min(t[0][a], t[1][a], t[2][a])-band, max(t[0][a], t[1][a], t[2][a])+band
-			r[0][a], r[1][a] = max(0, int(math.Floor(l/vs))-g.Min[a]), min(g.Size[a]-1, int(math.Ceil(h/vs))-g.Min[a])
-		}
-		for k := r[0][2]; k <= r[1][2]; k++ {
-			for j := r[0][1]; j <= r[1][1]; j++ {
-				for i := r[0][0]; i <= r[1][0]; i++ {
-					n := (k*ny+j)*nx + i
-					if !inside[n] {
-						continue
-					}
-					if d := PointTriangle(centre(i, j, k), t); d < depth[n] {
-						depth[n] = d
-					}
-				}
-			}
-		}
-	}
 	// The density ramps up over the band, at least a voxel wide, or over the depth of the deepest voxel when the mesh is thinner.
 	band = max(band, vs)
 	deepest := 0.0
@@ -161,6 +90,115 @@ func FogVolume(tris [][3]vec3, band float64, density float32) (*Grid, error) {
 		}
 	}
 	return g, nil
+}
+
+// SignedDistance returns the signed distance from each voxel centre within band of the closed surface tris, in index space, to its nearest triangle, negative inside, over the voxels within band of tris' bounds; a voxel beyond band holds -band inside and band outside, and near reports which voxels are within it. An open surface has no inside, so its distances are all positive.
+func SignedDistance(tris [][3]vec3, band float64) (g *Grid, near []bool, err error) {
+	if g, err = boxAround(tris, band); err != nil || len(tris) == 0 {
+		return g, nil, err
+	}
+	n := g.Size[0] * g.Size[1] * g.Size[2]
+	g.Values = make([]float32, n)
+	inside := insideVoxels(g, tris)
+	dist := nearestDistance(g, tris, band, nil)
+	near = make([]bool, n)
+	for i, d := range dist {
+		near[i] = d < band
+		v := float32(min(d, band))
+		if inside[i] {
+			v = -v
+		}
+		g.Values[i] = v
+	}
+	return g, near, nil
+}
+
+// boxAround returns a grid of voxel size 1, without values, over the voxel centres within pad of tris' bounds.
+func boxAround(tris [][3]vec3, pad float64) (*Grid, error) {
+	g := &Grid{VoxelSize: 1}
+	if len(tris) == 0 {
+		return g, nil
+	}
+	lo, hi := vec3{math.Inf(1), math.Inf(1), math.Inf(1)}, vec3{math.Inf(-1), math.Inf(-1), math.Inf(-1)}
+	for _, t := range tris {
+		for _, p := range t {
+			for a := range 3 {
+				lo[a], hi[a] = min(lo[a], p[a]), max(hi[a], p[a])
+			}
+		}
+	}
+	for a := range 3 {
+		g.Min[a] = int(math.Floor(lo[a] - pad))
+		g.Size[a] = int(math.Ceil(hi[a]+pad)) - g.Min[a] + 1
+	}
+	return g, CheckVoxels(g.Size)
+}
+
+// centre is the position of voxel (i, j, k) of g, counted from g.Min, in index space.
+func (g *Grid) centre(i, j, k int) vec3 {
+	return vec3{float64(g.Min[0] + i), float64(g.Min[1] + j), float64(g.Min[2] + k)}
+}
+
+// insideVoxels reports which voxel centres of g, a grid of voxel size 1, are inside the closed surface tris: those beyond an odd number of the surface's crossings of their row along X, the rows nudged off edges and vertices.
+func insideVoxels(g *Grid, tris [][3]vec3) []bool {
+	nx, ny, nz := g.Size[0], g.Size[1], g.Size[2]
+	inside := make([]bool, nx*ny*nz)
+	const nudgeY, nudgeZ = 1.234567e-7, 2.345678e-7
+	rows := make([][]float64, ny*nz)
+	for _, t := range tris {
+		tlo, thi := vec3{min(t[0][1], t[1][1], t[2][1]), min(t[0][2], t[1][2], t[2][2])}, vec3{max(t[0][1], t[1][1], t[2][1]), max(t[0][2], t[1][2], t[2][2])}
+		j0, j1 := max(0, int(math.Floor(tlo[0]))-g.Min[1]), min(ny-1, int(math.Ceil(thi[0]))-g.Min[1])
+		k0, k1 := max(0, int(math.Floor(tlo[1]))-g.Min[2]), min(nz-1, int(math.Ceil(thi[1]))-g.Min[2])
+		for k := k0; k <= k1; k++ {
+			for j := j0; j <= j1; j++ {
+				c := g.centre(0, j, k)
+				if x, ok := RowCrossing(t, c[1]+nudgeY, c[2]+nudgeZ); ok {
+					rows[k*ny+j] = append(rows[k*ny+j], x)
+				}
+			}
+		}
+	}
+	for r, xs := range rows {
+		if len(xs) < 2 {
+			continue
+		}
+		slices.Sort(xs)
+		for i := range nx {
+			n, _ := slices.BinarySearch(xs, float64(g.Min[0]+i))
+			inside[r*nx+i] = n%2 == 1
+		}
+	}
+	return inside
+}
+
+// nearestDistance returns the distance from each voxel centre of g, a grid of voxel size 1, to the nearest of tris within band of it, +Inf beyond; with want, only the voxels it holds are measured.
+func nearestDistance(g *Grid, tris [][3]vec3, band float64, want []bool) []float64 {
+	nx, ny := g.Size[0], g.Size[1]
+	dist := make([]float64, nx*ny*g.Size[2])
+	for i := range dist {
+		dist[i] = math.Inf(1)
+	}
+	for _, t := range tris {
+		var r [2][3]int
+		for a := range 3 {
+			l, h := min(t[0][a], t[1][a], t[2][a])-band, max(t[0][a], t[1][a], t[2][a])+band
+			r[0][a], r[1][a] = max(0, int(math.Floor(l))-g.Min[a]), min(g.Size[a]-1, int(math.Ceil(h))-g.Min[a])
+		}
+		for k := r[0][2]; k <= r[1][2]; k++ {
+			for j := r[0][1]; j <= r[1][1]; j++ {
+				for i := r[0][0]; i <= r[1][0]; i++ {
+					n := (k*ny+j)*nx + i
+					if want != nil && !want[n] {
+						continue
+					}
+					if d := PointTriangle(g.centre(i, j, k), t); d < dist[n] {
+						dist[n] = d
+					}
+				}
+			}
+		}
+	}
+	return dist
 }
 
 // MaxVoxels is the most voxels a grid kiln makes holds, about half a gigabyte as Mesh to Volume makes it.
