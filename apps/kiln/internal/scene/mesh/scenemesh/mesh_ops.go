@@ -26,8 +26,10 @@ type MeshProcessOptions struct {
 	Cleanup         CleanupOptions
 	SubdivideLevels int     // 0 disables; 1..3 runs Loop subdivision
 	DecimateRatio   float32 // (0, 1) fraction of triangles to keep
-	TargetTriangles int     // explicit per-part target triangles (>0 overrides DecimateRatio)
-	MaxError        float32 // optional QEM error bound
+	TargetTriangles int     // explicit target triangles (>0 overrides DecimateRatio), per part unless WholeModel or JoinParts
+	// WholeModel makes TargetTriangles budget all the visible geometry, shared among the drawables by their triangles and among a drawable's parts as one ratio, as JoinParts shares it without joining the parts.
+	WholeModel bool
+	MaxError   float32 // optional QEM error bound
 	// Simplify, when set, decimates each unskinned part in place of render3d.SimplifyMesh, such as kiln lodgen -preserve-borders locking open borders; skinned parts keep Kiln's QEM simplifier, which carries their joint influences.
 	Simplify SimplifyFunc
 	// FreeSeams decimates parts with UVs across their UV seams and maps the result back into the source's charts (reprojectUVs), so a part cut into many charts reaches small budgets with the texture it has.

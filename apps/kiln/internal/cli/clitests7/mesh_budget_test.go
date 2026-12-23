@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -496,5 +497,28 @@ func TestLODAutoFreeSeamsPerPart(t *testing.T) {
 	joinedHeld, _ := run(false, false, true)
 	if joined, _ := run(false, true, true); joined[1].FreeSeams || joined[1].Triangles != joinedHeld[1].Triangles {
 		t.Errorf("joinParts: lod1 freeSeams %v with %d triangles; want it unmarked, as joinParts with the seams kept leaves it (%d)", joined[1].FreeSeams, joined[1].Triangles, joinedHeld[1].Triangles)
+	}
+}
+
+// TestMeshTargetTrisBudgetsTheWholeModel holds -target-tris to one budget for the whole model, as -lods counts and kiln character's game.tris read it: a model of three spheres, two of them parts of one object and the third an object of its own, comes out with about the budget in all, each part decimated by its share, rather than with the budget for each part.
+func TestMeshTargetTrisBudgetsTheWholeModel(t *testing.T) {
+	dir := t.TempDir()
+	var b strings.Builder
+	b.WriteString("mtllib parts.mtl\no body\nusemtl red\n")
+	base := objSphere(&b, 0, [3]float64{0, 1, 0}, 1, 24, 32, false, 0, 0)
+	b.WriteString("usemtl blue\n")
+	base += objSphere(&b, base, [3]float64{2.5, 1, 0}, 1, 24, 32, false, 0, 0)
+	b.WriteString("o prop\nusemtl red\n")
+	objSphere(&b, base, [3]float64{5, 1, 0}, 1, 24, 32, false, 0, 0)
+	clitest2.WriteFile(t, filepath.Join(dir, "parts.mtl"), "newmtl red\nKd 0.8 0.2 0.2\nnewmtl blue\nKd 0.2 0.2 0.8\n")
+	in := filepath.Join(dir, "parts.obj")
+	clitest2.WriteFile(t, in, b.String())
+	const budget = 1200
+	doc := runMeshJSON(t, in, "-target-tris", strconv.Itoa(budget), "-o", filepath.Join(dir, "out.glb"))
+	if doc.BeforeTriangles < 3*budget {
+		t.Fatalf("the model has %d triangles, want over three budgets so each part alone stays over it", doc.BeforeTriangles)
+	}
+	if doc.AfterTriangles > budget || doc.AfterTriangles < budget*9/10 {
+		t.Errorf("-target-tris %d kept %d of %d triangles, want about the budget for the whole model", budget, doc.AfterTriangles, doc.BeforeTriangles)
 	}
 }
