@@ -71,14 +71,11 @@ func Hook(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error
 	}), nil
 }
 
-// Warp is the Warp modifier: every vertex moves by the transform taking the source object (or its posed bone, at its head) to the target (or its posed bone), by strength times its vertex group weight times the falloff of its distance from the source object. A modifier without both objects moves nothing.
+// Warp is the Warp modifier: every vertex moves by the transform taking the source object (or its posed bone, at its head) to the target (or its posed bone), by strength times its vertex group weight, its texture's intensity (sampled as blend.ModifierTexture does) and the falloff of its distance from the source object. A modifier without both objects moves nothing.
 func Warp(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error) {
 	v := md.Value
 	src, dst := md.Objects["object_from"], md.Objects["object_to"]
-	switch {
-	case v.Ptr("texture") != 0:
-		return nil, errors.New("a texture is not evaluated")
-	case v.Int("flag")&warpVolumePreserve != 0:
+	if v.Int("flag")&warpVolumePreserve != 0 {
 		return nil, errors.New("preserving volume is not evaluated")
 	}
 	if src == nil || dst == nil {
@@ -99,8 +96,15 @@ func Warp(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error
 	kind, strength, radius := v.Int("falloff_type"), v.Float("strength"), v.Float("falloff_radius")
 	curve := falloffCurveOf(v, kind)
 	weights := groupWeights(o, m, v.String("defgrp_name"), v.Int("flag")&warpInvert != 0)
+	tex, err := blend.ModifierTexture(o, m, md, m.Positions)
+	if err != nil {
+		return nil, err
+	}
 	return moved(m, func(vi int, p [3]float64) [3]float64 {
 		w := strength * weightAt(weights, vi) * falloff(kind, curve, dist(p, from), radius)
+		if tex != nil {
+			w *= float64(tex[vi].Intensity)
+		}
 		if w == 0 {
 			return p
 		}
