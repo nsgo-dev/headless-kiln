@@ -30,6 +30,7 @@ func Join(gs ...*gn.Geometry) *gn.Geometry {
 	var points []*gn.PointCloud
 	var curves []*gn.Curves
 	var instances []*gn.Instances
+	volumes := 0
 	for _, g := range gs {
 		if out.Name == "" {
 			out.Name = g.Name
@@ -46,9 +47,14 @@ func Join(gs ...*gn.Geometry) *gn.Geometry {
 		if g.Instances != nil && g.Instances.Size(gn.Instance) > 0 {
 			instances = append(instances, g.Instances)
 		}
-		if out.Volume == nil {
+		if g.Volume != nil {
+			volumes++
 			out.Volume = g.Volume
 		}
+	}
+	// Blender joins no volumes: more than one leaves none.
+	if volumes > 1 {
+		out.Volume = nil
 	}
 	out.Mesh = joinMeshes(meshes)
 	out.Points = joinPoints(points)
