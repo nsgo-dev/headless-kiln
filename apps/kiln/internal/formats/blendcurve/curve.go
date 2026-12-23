@@ -38,7 +38,9 @@ type Point struct {
 	Left, Right Vec3
 	// LeftVector and RightVector mark vector handles: a segment between a vector right handle and a vector left handle is a straight line, evaluated as its first point alone.
 	LeftVector, RightVector bool
-	Tilt, Radius            float64
+	// LeftAuto, RightAuto, LeftAligned and RightAligned mark automatic and aligned handles, which Spline.Recalculate places again after the points move.
+	LeftAuto, RightAuto, LeftAligned, RightAligned bool
+	Tilt, Radius                                   float64
 }
 
 // Dir is one parametric direction of a spline: U along a curve, U and V across a surface.

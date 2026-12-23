@@ -1068,17 +1068,12 @@ func (bi *blendImport) modifiedAt(o *blend.Object, at *blend.Scene, report bool)
 		}
 	}
 	lastNodes := ""
-	for _, md := range o.Modifiers {
-		if !md.Viewport {
-			continue
-		}
-		if md.Kind == "armature" {
-			continue
-		}
+	// apply runs md on ob's mesh m, or reports it and returns m when it is not evaluated.
+	apply := func(ob *blend.Object, m *blend.Mesh, md blend.Modifier) *blend.Mesh {
 		eval := blendModifiers[md.Kind]
 		if eval == nil {
 			drop("modifier", fmt.Sprintf("the %s modifier %q is not evaluated; the %s is read without it; export glTF from Blender to keep it", md.Kind, md.Name, what))
-			continue
+			return m
 		}
 		md.Scene = at
 		md.Evaluate = func(c *blend.Object) *blend.Mesh {
@@ -1089,16 +1084,16 @@ func (bi *blendImport) modifiedAt(o *blend.Object, at *blend.Scene, report bool)
 			defer delete(bi.evaluating, c)
 			return bi.modifiedAt(c, at, false)
 		}
-		out, err := eval(o, m, md)
+		out, err := eval(ob, m, md)
 		if errors.Is(err, blend.ErrNodeGroup) {
 			drop("geometry_nodes", fmt.Sprintf("the geometry nodes modifier %q is not evaluated: %v; the %s is read without it; export glTF from Blender to keep it", md.Name, err, what))
-			continue
+			return m
 		}
 		if err != nil {
 			drop("modifier", fmt.Sprintf("the %s modifier %q is left out: %v; the %s is read without it; export glTF from Blender to keep it", md.Kind, md.Name, err, what))
-			continue
+			return m
 		}
-		if report {
+		if report && ob == o {
 			bi.lostMarks(o, md, m, out)
 		}
 		if md.Kind == "nodes" {
@@ -1107,7 +1102,29 @@ func (bi *blendImport) modifiedAt(o *blend.Object, at *blend.Scene, report bool)
 				drop("geometry_nodes", fmt.Sprintf("the geometry nodes modifier %q makes %s; they are left out", md.Name, s))
 			}
 		}
-		m = out
+		return out
+	}
+	mods := o.Modifiers
+	if o.Curves == nil {
+		// A curve's hooks, and the deform modifiers before the last of them or one set to Apply on Spline, move its control points before it is tessellated.
+		points, rest, err := o.SplineModifiers(func(ob *blend.Object, pm *blend.Mesh, md blend.Modifier) *blend.Mesh {
+			if md.Kind == "armature" {
+				drop("modifier", fmt.Sprintf("the armature modifier %q moves the curve's control points in Blender; kiln skins its mesh instead", md.Name))
+				return pm
+			}
+			return apply(ob, pm, md)
+		})
+		if err != nil {
+			drop("modifier", fmt.Sprintf("the modifiers on the curve's control points are left out: %v; the curve is read without them; export glTF from Blender to keep them", err))
+		} else {
+			m, mods = points, rest
+		}
+	}
+	for _, md := range mods {
+		if !md.Viewport || md.Kind == "armature" {
+			continue
+		}
+		m = apply(o, m, md)
 	}
 	if o.Curves == nil && m.Curves != nil && len(m.Curves.Offsets) > 1 {
 		// A mesh object's curves are left out, as Blender's glTF exporter leaves them out; a Curves object draws them (blendImport.curves).

@@ -191,8 +191,8 @@ type Modifier struct {
 	// Type is the modifier's SDNA struct, such as SubsurfModifierData; Kind the short name kiln reports it by, such as subsurf.
 	Type string
 	Kind string
-	// Viewport and Render say whether the modifier is on in the viewport and in renders.
-	Viewport, Render bool
+	// Viewport and Render say whether the modifier is on in the viewport and in renders; OnSpline that it is set to Apply on Spline, moving a curve's control points rather than its mesh (Object.SplineModifiers).
+	Viewport, Render, OnSpline bool
 	// Objects holds the objects the modifier names by field, such as a mirror's mirror_ob, with their world transforms; a Particle System modifier's hold the instance_object its particle settings render particles as.
 	Objects map[string]*Object
 	// Collections holds the objects of each collection the modifier names by field, such as a Boolean's collection, its own first and then its child collections', each once; a Particle System modifier's hold its particle settings' instance_collection.
@@ -893,7 +893,7 @@ func (r *reader) modifier(md Value) Modifier {
 		head = md
 	}
 	mode := head.Int("mode")
-	m := Modifier{Name: head.String("name"), Type: md.Type(), Viewport: mode&1 != 0, Render: mode&2 != 0, Value: md}
+	m := Modifier{Name: head.String("name"), Type: md.Type(), Viewport: mode&1 != 0, Render: mode&2 != 0, OnSpline: mode&modifierOnSpline != 0, Value: md}
 	m.Kind = strings.ToLower(strings.TrimSuffix(m.Type, "ModifierData"))
 	m.Scene = r.sc
 	if open, f := r.open, md.f; open != nil {
