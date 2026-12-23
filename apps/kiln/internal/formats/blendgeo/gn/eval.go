@@ -89,6 +89,8 @@ type frame struct {
 	zone   *Zone
 	call   *Node
 	caller *frame
+	// repeat is set for an iteration of a repeat zone, whose parent is the frame that runs the zone.
+	repeat *repeatStep
 	depth  int
 }
 
@@ -216,6 +218,8 @@ func (f *frame) output(s *Socket) (Value, error) {
 	switch {
 	case n.Idname == "NodeClosureInput":
 		return f.closureInput(s)
+	case n.Idname == "GeometryNodeRepeatInput":
+		return f.repeatInput(s)
 	case n.Idname == "NodeReroute":
 		if len(n.Inputs) == 0 {
 			return ZeroValue(s.Type), nil

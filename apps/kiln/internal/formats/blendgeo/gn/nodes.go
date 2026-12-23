@@ -15,6 +15,7 @@ func Nodes() Registry {
 		"GeometryNodeInputNamedAttribute": {Exec: inputNamedAttribute},
 		"NodeClosureOutput":               {Exec: closureOutput},
 		"NodeEvaluateClosure":             {Exec: evaluateClosure},
+		"GeometryNodeRepeatOutput":        {Exec: repeatOutput},
 	}
 }
 

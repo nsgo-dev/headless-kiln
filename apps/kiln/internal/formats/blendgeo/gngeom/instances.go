@@ -169,13 +169,14 @@ func instanceOnPoints(x *gn.Exec) error {
 	return nil
 }
 
-// instanceInputs reads each instance's transform, rotation or scale.
+// instanceInputs reads each instance's transform, rotation, scale or reference index.
 type instanceInput int
 
 const (
 	instanceTransform instanceInput = iota
 	instanceRotation
 	instanceScale
+	instanceReference
 )
 
 func (k instanceInput) Eval(c *gn.Context) (*gn.Array, error) {
@@ -186,11 +187,17 @@ func (k instanceInput) Eval(c *gn.Context) (*gn.Array, error) {
 			return gn.MatValue(gn.Identity), nil
 		case instanceRotation:
 			return gn.QuatValue(gn.QuatIdentity), nil
+		case instanceReference:
+			return gn.IntValue(0), nil
 		}
 		return gn.VecValue(gn.Vec3{X: 1, Y: 1, Z: 1}), nil
 	}
 	n := len(in.Refs)
 	switch k {
+	case instanceReference:
+		out := gn.NewArray(gn.TInt, n)
+		copy(out.I, in.Refs)
+		return out, nil
 	case instanceTransform:
 		out := gn.NewArray(gn.TMatrix, n)
 		for i := range n {
