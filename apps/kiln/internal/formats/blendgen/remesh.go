@@ -20,12 +20,39 @@ const remeshOnSurface = 1e-5
 // remeshBand is how many voxels from the surface the signed distance Remesh meshes is measured; farther voxels only take their side.
 const remeshBand = 3
 
-// Remesh is Blender's Remesh modifier in Voxel mode: the surface of the mesh's signed distance field, sampled at voxel centres on multiples of the voxel size in the object's space, meshed where it crosses 0 as Volume to Mesh meshes a grid, a voxel on the surface counting as inside. Each cell between eight voxel centres the surface passes through gets a vertex at the mean of the points where the distance, interpolated linearly along the cell's edges, is 0, and each pair of neighbouring voxels on either side of it a quad facing out. The result keeps the mesh's material slots and none of its attributes; its faces are flat unless Smooth Shading is on. A voxel is inside when a ray from it crosses the surface an odd number of times, so the mesh should be closed and not intersect itself. Distances are exact, where OpenVDB, which Blender meshes with, approximates those of some voxels away from faces that run along the grid, so on other meshes vertices may lie up to a fifth of a voxel from Blender's, a few near sharp edges up to half a voxel. Adaptivity and the Blocks, Smooth and Sharp modes are errors.
+// Remesh is Blender's Remesh modifier. Its Blocks, Smooth and Sharp modes are remeshOctree's; in Voxel mode it is the surface of the mesh's signed distance field, sampled at voxel centres on multiples of the voxel size in the object's space, meshed where it crosses 0 as Volume to Mesh meshes a grid, a voxel on the surface counting as inside. Each cell between eight voxel centres the surface passes through gets a vertex at the mean of the points where the distance, interpolated linearly along the cell's edges, is 0, and each pair of neighbouring voxels on either side of it a quad facing out. The result keeps the mesh's material slots and none of its attributes; its faces are flat unless Smooth Shading is on. A voxel is inside when a ray from it crosses the surface an odd number of times, so the mesh should be closed and not intersect itself. Distances are exact, where OpenVDB, which Blender meshes with, approximates those of some voxels away from faces that run along the grid, so on other meshes vertices may lie up to a fifth of a voxel from Blender's, a few near sharp edges up to half a voxel. Adaptivity in Voxel mode is an error.
 func Remesh(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error) {
 	val := md.Value
-	if mode := val.Int("mode"); mode != remeshVoxel {
-		return nil, fmt.Errorf("mode %s is not evaluated", map[int64]string{0: "Blocks", 1: "Smooth", 2: "Sharp"}[mode])
+	var out *blend.Mesh
+	var err error
+	switch mode := val.Int("mode"); mode {
+	case remeshVoxel:
+		out, err = remeshVoxels(m, val)
+	case remeshBlocks, remeshSmoothMode, remeshSharpMode:
+		removeBelow := 0.0
+		if val.Int("flag")&remeshRemoveDisconnected != 0 {
+			removeBelow = val.Float("threshold")
+		}
+		out, err = remeshOctree(m, mode, val.Int("depth"), val.Float("scale"), removeBelow)
+	default:
+		err = fmt.Errorf("mode %d is not evaluated", mode)
 	}
+	if err != nil {
+		return nil, err
+	}
+	out.Name, out.Materials = m.Name, m.Materials
+	out.Edges = meshEdges(out.CornerVerts, out.FaceOffsets, nil)
+	if val.Int("flag")&remeshSmooth == 0 && out.Faces() > 0 {
+		out.SharpFaces = make([]bool, out.Faces())
+		for f := range out.SharpFaces {
+			out.SharpFaces[f] = true
+		}
+	}
+	return out, nil
+}
+
+// remeshVoxels is the Voxel mode's surface.
+func remeshVoxels(m *blend.Mesh, val blend.Value) (*blend.Mesh, error) {
 	if a := val.Float("adaptivity"); a != 0 {
 		return nil, fmt.Errorf("adaptivity %g is not evaluated", a)
 	}
@@ -39,23 +66,14 @@ func Remesh(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, err
 			tris = append(tris, [3]vec3{f64(m.Positions[m.CornerVerts[t[0]]]), f64(m.Positions[m.CornerVerts[t[1]]]), f64(m.Positions[m.CornerVerts[t[2]]])})
 		}
 	}
-	out := &blend.Mesh{}
-	if len(tris) > 0 {
-		g, err := levelSet(tris, vs)
-		if err != nil {
-			return nil, err
-		}
-		out = g.surface(remeshBand*float32(vs), blend.Identity())
+	if len(tris) == 0 {
+		return &blend.Mesh{}, nil
 	}
-	out.Name, out.Materials = m.Name, m.Materials
-	out.Edges = meshEdges(out.CornerVerts, out.FaceOffsets, nil)
-	if val.Int("flag")&remeshSmooth == 0 && out.Faces() > 0 {
-		out.SharpFaces = make([]bool, out.Faces())
-		for f := range out.SharpFaces {
-			out.SharpFaces[f] = true
-		}
+	g, err := levelSet(tris, vs)
+	if err != nil {
+		return nil, err
 	}
-	return out, nil
+	return g.surface(remeshBand*float32(vs), blend.Identity()), nil
 }
 
 // levelSet returns the signed distance of the closed surface tris, negative inside, at voxel centres on multiples of vs, as a grid of the band, remeshBand·vs, minus the distance clamped to the band: band on the surface, 0 a band's width outside and beyond, where the grid ends. It measures in index space, each corner divided by vs and rounded to float32 as OpenVDB stores it, so that a face within float32 rounding of a row of centres passes through them, as Blender's does.
