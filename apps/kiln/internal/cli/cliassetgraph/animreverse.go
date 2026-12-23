@@ -36,7 +36,7 @@ func arevDefine(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error
 	fs.StringVar(&clip, "clip", "", "target animation clip `name` (empty processes all clips)")
 	fs.StringVar(&name, "name", "", "output clip `name` when targeting a single clip (default preserves name or adds _reverse/_pingpong with -append)")
 	fs.BoolVar(&pingpong, "pingpong", false, "append the reversed clip onto the forward clip without duplicating the turnaround keyframe for a 2x seamless loop")
-	fs.BoolVar(&appendCl, "append", false, "keep original clips intact and append the reversed or ping-pong clip(s)")
+	fs.BoolVar(&appendCl, "append", false, "keep the original clips and append the reversed or ping-pong clip(s) instead of replacing them; commands that rewrite clips default to false, ones that add clips to true")
 	fs.StringVar(&out, "o", "", "output `file` (.glb), required")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

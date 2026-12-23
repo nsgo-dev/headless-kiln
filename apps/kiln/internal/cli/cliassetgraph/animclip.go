@@ -45,7 +45,7 @@ func defineAnimClip(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 	fs.BoolVar(&listMode, "list", false, "list animation clips (index, name, duration, channels, keyframes) without writing output")
 	fs.StringVar(&clipName, "clip", "", "target animation clip `name` or 0-based index to edit (the only clip when omitted; required when the GLB has several)")
 	fs.StringVar(&splitSpec, "split", "", "comma-separated `name:start-end` clip ranges in seconds (e.g. idle:0-1.5,walk:1.5-2.5,attack:2.5-3.4)")
-	fs.BoolVar(&keepSource, "append", false, "keep the original unsliced clip alongside newly split sub-clips")
+	fs.BoolVar(&keepSource, "append", false, "keep the original clip beside the sliced sub-clips instead of replacing it; commands that rewrite clips default to false, ones that add clips to true")
 	fs.Float64Var(&startSec, "start", 0, "trim start time in `seconds`")
 	fs.Float64Var(&endSec, "end", 0, "trim end time in `seconds` (default clip end)")
 	fs.Float64Var(&speed, "speed", 1.0, "playback speed `multiplier` (> 0; 2.0 halves duration, 0.5 doubles duration)")
