@@ -138,6 +138,7 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 	bi.pose(frame, opts.Pose == PoseCurrent)
 	bi.poseRigid(frame)
 	bi.clips()
+	bi.unshearJoints()
 	bi.simClip()
 	bi.ptrClips = bi.pointerClips()
 	rep.ActiveClips = bi.activeClips()
@@ -758,26 +759,29 @@ func (bi *blendImport) objectLocal(o *blend.Object, t blend.Transform) polymesh.
 	return m
 }
 
-// boneChannels keys every bone of armature object o: its rest transform relative to its parent bone times its pose basis, the action's curves set over the rest pose, as Blender's exporter resets every bone's basis before it plays an action, so a bone the action does not key stays in rest pose.
+// boneChannels keys every bone of armature object o: its pose relative to its parent bone's, each posed by its pose basis, the action's curves set over the rest pose, as Blender's exporter resets every bone's basis before it plays an action, so a bone the action does not key stays in rest pose.
 func (bi *blendImport) boneChannels(c *ixClip, o *blend.Object, ch blend.Channels, frames []float64) {
 	joints := bi.joints[o]
-	for j, b := range o.Armature.Bones {
-		if j >= len(joints) {
-			break
-		}
-		out := ixChannel{node: joints[j]}
-		curves := ch.Bones[b.Name]
-		// Resetting the basis matrix keeps the bone's rotation mode.
-		base := restPose
-		base.RotMode = bonePose(o, b).RotMode
-		for _, f := range frames {
-			t := base
-			blend.Apply(curves, f, &t)
-			out.matrices = append(out.matrices, boneLocal(b, t))
-		}
-		out.step, out.keyed = stepPaths(curves), keyedPaths(curves)
-		c.channels = append(c.channels, out)
+	bones := o.Armature.Bones
+	n := min(len(bones), len(joints))
+	out := make([]ixChannel, n)
+	for j := range out {
+		out[j] = ixChannel{node: joints[j]}
+		out[j].step, out[j].keyed = stepPaths(ch.Bones[bones[j].Name]), keyedPaths(ch.Bones[bones[j].Name])
 	}
+	for _, f := range frames {
+		poses := bonePoses(o.Armature, func(b *blend.Bone) blend.Transform {
+			// Resetting the basis matrix keeps the bone's rotation mode.
+			t := restPose
+			t.RotMode = bonePose(o, b).RotMode
+			blend.Apply(ch.Bones[b.Name], f, &t)
+			return t
+		})
+		for j := range out {
+			out[j].matrices = append(out[j].matrices, jointMatrix(bones[j], poses))
+		}
+	}
+	c.channels = append(c.channels, out...)
 }
 
 // bonePose is bone b's pose transform in armature object o, the one its actions animate from.
@@ -791,18 +795,29 @@ func bonePose(o *blend.Object, b *blend.Bone) blend.Transform {
 // restPose is a bone's pose transform in rest pose.
 var restPose = blend.Transform{Scale: [3]float64{1, 1, 1}, DScale: [3]float64{1, 1, 1}, Quat: [4]float64{1}, DQuat: [4]float64{1}}
 
-// boneLocal is b's joint's matrix for its pose transform t: its rest transform relative to its parent bone times the pose, in the bone's own axes. A connected bone's head stays on its parent's tail, so its pose location is left out, as Blender does.
-func boneLocal(b *blend.Bone, t blend.Transform) polymesh.Mat4 {
-	if b.Connected && b.Parent != nil {
-		t.Loc = [3]float64{}
+// bonePoses is the pose matrix of every bone of armature a in its armature object's space, each posed by the pose transform basis gives it under its parent's as it inherits it.
+func bonePoses(a *blend.Armature, basis func(b *blend.Bone) blend.Transform) map[*blend.Bone]polymesh.Mat4 {
+	out := make(map[*blend.Bone]polymesh.Mat4, len(a.Bones))
+	// Bones come after their parents.
+	for _, b := range a.Bones {
+		parent := polymesh.Identity()
+		if b.Parent != nil {
+			parent = out[b.Parent]
+		}
+		out[b] = b.PoseMatrix(parent, basis(b).Matrix())
 	}
-	rest := b.Rest
+	return out
+}
+
+// jointMatrix is the matrix of bone b's joint for the pose matrices poses: its pose relative to its parent bone's, in the bones' own axes.
+func jointMatrix(b *blend.Bone, poses map[*blend.Bone]polymesh.Mat4) polymesh.Mat4 {
+	m := poses[b].Mul(boneAxes)
 	if b.Parent != nil {
-		if inv, ok := b.Parent.Rest.Mul(boneAxes).Inverse(); ok {
-			rest = inv.Mul(b.Rest)
+		if inv, ok := poses[b.Parent].Mul(boneAxes).Inverse(); ok {
+			m = inv.Mul(m)
 		}
 	}
-	return rest.Mul(t.Matrix()).Mul(boneAxes)
+	return m
 }
 
 // activeClips lists the clips of the actions the scene's objects and shape keys play as their active action, each once, in object order, then the clip of the baked simulations.
@@ -893,13 +908,15 @@ func (bi *blendImport) pose(frame float64, bones bool) {
 		}
 		// A bone no layer keys stays in the pose the file was saved in, as Blender shows it.
 		if o.Armature != nil && bones {
-			for j, b := range o.Armature.Bones {
-				p, ok := poses[b.Name]
-				if !ok {
-					p = bonePose(o, b)
+			posed := bonePoses(o.Armature, func(b *blend.Bone) blend.Transform {
+				if p, ok := poses[b.Name]; ok {
+					return p
 				}
+				return bonePose(o, b)
+			})
+			for j, b := range o.Armature.Bones {
 				if j < len(bi.joints[o]) {
-					bi.joints[o][j].m = boneLocal(b, p)
+					bi.joints[o][j].m = jointMatrix(b, posed)
 				}
 			}
 		}

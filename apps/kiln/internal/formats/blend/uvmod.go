@@ -192,18 +192,15 @@ func warpSpace(ob *Object, bone string) (*Mat4, error) {
 	return &t, nil
 }
 
-// posedBone returns bone b's transform in armature object ob's space as its pose bones' transforms (Object.Pose) place it: its rest transform relative to its parent's, times its pose, under its parent's posed transform. Constraints are not evaluated; the pose matrices the file stores may predate the pose, so they are not read.
+// posedBone returns bone b's transform in armature object ob's space as its pose bones' transforms (Object.Pose) place it under its parent's posed transform, as it inherits it. Constraints are not evaluated; the pose matrices the file stores may predate the pose, so they are not read.
 func posedBone(ob *Object, b *Bone) Mat4 {
-	local := b.Rest
 	parent := Identity()
 	if b.Parent != nil {
-		if inv, ok := b.Parent.Rest.Inverse(); ok {
-			local = inv.Mul(b.Rest)
-		}
 		parent = posedBone(ob, b.Parent)
 	}
+	basis := Identity()
 	if t, ok := ob.Pose[b.Name]; ok {
-		local = local.Mul(t.Matrix())
+		basis = t.Matrix()
 	}
-	return parent.Mul(local)
+	return b.PoseMatrix(parent, basis)
 }

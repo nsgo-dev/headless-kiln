@@ -1,6 +1,7 @@
 package blend
 
 import (
+	"fmt"
 	"math"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
@@ -100,4 +101,218 @@ func compose(t [3]float64, r rot3, s [3]float64) Mat4 {
 		r[6] * s[2], r[7] * s[2], r[8] * s[2], 0,
 		t[0], t[1], t[2], 1,
 	}
+}
+
+// InheritScale is how a bone takes on its parent's scale (Blender's Inherit Scale), by its value in the file.
+type InheritScale int
+
+const (
+	InheritScaleFull InheritScale = iota
+	InheritScaleFixShear
+	InheritScaleAverage
+	InheritScaleNone
+	InheritScaleNoneLegacy
+	InheritScaleAligned
+)
+
+// String is the mode's name in Blender's interface.
+func (s InheritScale) String() string {
+	switch s {
+	case InheritScaleFull:
+		return "Full"
+	case InheritScaleFixShear:
+		return "Fix Shear"
+	case InheritScaleAverage:
+		return "Average"
+	case InheritScaleNone:
+		return "None"
+	case InheritScaleNoneLegacy:
+		return "None (Legacy)"
+	case InheritScaleAligned:
+		return "Aligned"
+	}
+	return fmt.Sprintf("mode %d", int(s))
+}
+
+// InheritsFully reports whether b takes on its parent's rotation and scale as they are, so that its pose relative to its parent's does not depend on how the parent is posed.
+func (b *Bone) InheritsFully() bool {
+	return b.Parent == nil || (!b.NoInheritRotation && b.InheritScale == InheritScaleFull)
+}
+
+// PoseMatrix is b's pose matrix in its armature object's space (Blender's pose_mat) for the pose transform matrix basis, under parent, its parent bone's pose matrix, which a root bone ignores. b inherits the parent's rotation and scale, and reads the basis's location, by its Inherit Rotation, Inherit Scale and Local Location settings; a connected bone's head stays on its parent's tail, so the basis's location is dropped. The rules were measured against the pose matrices Blender 5.2 gives through bpy, over random chains of bones with sheared and negatively scaled parents.
+func (b *Bone) PoseMatrix(parent, basis Mat4) Mat4 {
+	if b.Connected && b.Parent != nil {
+		basis[12], basis[13], basis[14] = 0, 0, 0
+	}
+	f := b.parentFrame(parent)
+	m := f.rotScale.Mul(f.aligned(linear(basis)))
+	t := f.loc.Vector([3]float64{basis[12], basis[13], basis[14]})
+	m[12], m[13], m[14] = f.head[0]+t[0], f.head[1]+t[1], f.head[2]+t[2]
+	return m
+}
+
+// BasisMatrix is the inverse of PoseMatrix: the pose transform matrix that puts b at pose, its pose matrix, under parent, its parent's; false when parent collapses an axis. Constraints read a bone in its Local Space as this matrix.
+func (b *Bone) BasisMatrix(parent, pose Mat4) (Mat4, bool) {
+	f := b.parentFrame(parent)
+	rsInv, ok := f.rotScale.Inverse()
+	locInv, ok2 := f.loc.Inverse()
+	if !ok || !ok2 {
+		return Identity(), false
+	}
+	m := rsInv.Mul(linear(pose))
+	if f.align != nil {
+		m = scaleCols(m, [3]float64{1 / f.align[0], 1 / f.align[1], 1 / f.align[2]})
+	}
+	t := locInv.Vector([3]float64{pose[12] - f.head[0], pose[13] - f.head[1], pose[14] - f.head[2]})
+	if b.Connected && b.Parent != nil {
+		t = [3]float64{}
+	}
+	m[12], m[13], m[14] = t[0], t[1], t[2]
+	return m, true
+}
+
+// boneFrame is what a bone's basis is posed in: rotScale turns and scales its rotation and scale, head is where its head goes, loc turns and scales its location, and align, when set, is the scale Aligned applies along the bone's axes once they are turned.
+type boneFrame struct {
+	rotScale, loc Mat4
+	head          [3]float64
+	align         *[3]float64
+}
+
+// aligned is basis's linear part m with the frame's aligned scale applied along its turned axes: m's rotation, then align, then m's scale.
+func (f boneFrame) aligned(m Mat4) Mat4 {
+	if f.align == nil {
+		return m
+	}
+	s := colLengths(m)
+	return scaleCols(scaleCols(normCols(m), *f.align), s)
+}
+
+// parentFrame is the frame b's basis is posed in under its parent's pose matrix parent.
+func (b *Bone) parentFrame(parent Mat4) boneFrame {
+	if b.Parent == nil {
+		f := boneFrame{rotScale: linear(b.Rest), loc: Identity(), head: [3]float64{b.Rest[12], b.Rest[13], b.Rest[14]}}
+		if !b.NoLocalLocation {
+			f.loc = f.rotScale
+		}
+		return f
+	}
+	restInv, _ := b.Parent.Rest.Inverse()
+	off := restInv.Mul(b.Rest)
+	full := parent.Mul(off)
+	f := boneFrame{rotScale: linear(full), loc: linear(full), head: [3]float64{full[12], full[13], full[14]}}
+	if b.NoLocalLocation {
+		f.loc = linear(parent)
+	}
+	p, off3, rest := linear(parent), linear(off), linear(b.Rest)
+	s := colLengths(p)
+	det := math.Abs(p.Det3())
+	// vol scales s to keep the parent's volume, which its column lengths overstate when it shears.
+	vol := 1.0
+	if prod := s[0] * s[1] * s[2]; prod > 0 {
+		vol = math.Cbrt(det / prod)
+	}
+	fixed := fixShear(p)
+	unscaled := normCols(fixed)
+	if !b.NoInheritRotation {
+		switch b.InheritScale {
+		case InheritScaleFixShear:
+			f.rotScale = fixShear(f.rotScale)
+		case InheritScaleAverage:
+			f.rotScale = scaleCols(unscaled.Mul(off3), [3]float64{math.Cbrt(det), math.Cbrt(det), math.Cbrt(det)})
+		case InheritScaleNone:
+			f.rotScale = unscaled.Mul(off3)
+		case InheritScaleNoneLegacy:
+			f.rotScale = normCols(p).Mul(off3)
+		case InheritScaleAligned:
+			f.rotScale = unscaled.Mul(off3)
+			a := colLengths(fixed)
+			f.align = &a
+		}
+		return f
+	}
+	// Without its parent's rotation, the bone keeps its rest orientation, scaled by the parent's column lengths along the parent's rest axes.
+	byRest := linear(b.Parent.Rest)
+	switch b.InheritScale {
+	case InheritScaleFull:
+		f.rotScale = scaleCols(byRest, s).Mul(off3)
+	case InheritScaleFixShear:
+		f.rotScale = fixShear(scaleCols(byRest, [3]float64{s[0] * vol, s[1] * vol, s[2] * vol}).Mul(off3))
+	case InheritScaleAverage:
+		f.rotScale = scaleCols(rest, [3]float64{math.Cbrt(det), math.Cbrt(det), math.Cbrt(det)})
+	case InheritScaleAligned:
+		f.rotScale = rest
+		a := [3]float64{s[0] * vol, s[1] * vol, s[2] * vol}
+		f.align = &a
+	default:
+		f.rotScale = rest
+	}
+	return f
+}
+
+// fixShear removes the shear from m's linear part keeping its Y axis: the X and Z axes are projected off Y and turned apart symmetrically until they are square, and scaled together to keep m's volume, as Blender's Fix Shear does.
+func fixShear(m Mat4) Mat4 {
+	x, y, z := col(m, 0), col(m, 1), col(m, 2)
+	ly := math.Sqrt(dot3(y, y))
+	if ly == 0 {
+		return m
+	}
+	yh := scale3(y, 1/ly)
+	x1 := add3(x, scale3(yh, -dot3(x, yh)))
+	z1 := add3(z, scale3(yh, -dot3(z, yh)))
+	lx, lz := math.Sqrt(dot3(x1, x1)), math.Sqrt(dot3(z1, z1))
+	if lx == 0 || lz == 0 {
+		return m
+	}
+	u, v := scale3(x1, 1/lx), scale3(z1, 1/lz)
+	mid, diff := norm3(add3(u, v)), norm3(add3(u, scale3(v, -1)))
+	if dot3(mid, mid) == 0 || dot3(diff, diff) == 0 {
+		return m
+	}
+	xu := scale3(add3(mid, diff), 1/math.Sqrt2)
+	zu := scale3(add3(mid, scale3(diff, -1)), 1/math.Sqrt2)
+	k := math.Sqrt(math.Abs(m.Det3()) / (ly * lx * lz))
+	out := Identity()
+	setCol(&out, 0, scale3(xu, lx*k))
+	setCol(&out, 1, y)
+	setCol(&out, 2, scale3(zu, lz*k))
+	return out
+}
+
+// linear is m without its translation.
+func linear(m Mat4) Mat4 {
+	m[12], m[13], m[14] = 0, 0, 0
+	return m
+}
+
+func col(m Mat4, i int) [3]float64 { return [3]float64{m[4*i], m[4*i+1], m[4*i+2]} }
+
+func setCol(m *Mat4, i int, v [3]float64) { m[4*i], m[4*i+1], m[4*i+2] = v[0], v[1], v[2] }
+
+// colLengths is the length of each of m's first three columns.
+func colLengths(m Mat4) [3]float64 {
+	var out [3]float64
+	for i := range 3 {
+		c := col(m, i)
+		out[i] = math.Sqrt(dot3(c, c))
+	}
+	return out
+}
+
+// scaleCols is m times the diagonal matrix of s: its columns scaled by s.
+func scaleCols(m Mat4, s [3]float64) Mat4 {
+	for i := range 3 {
+		setCol(&m, i, scale3(col(m, i), s[i]))
+	}
+	return m
+}
+
+// normCols is m with each of its first three columns of unit length, a zero column left as it is.
+func normCols(m Mat4) Mat4 {
+	s := colLengths(m)
+	for i := range s {
+		if s[i] != 0 {
+			s[i] = 1 / s[i]
+		}
+	}
+	return scaleCols(m, s)
 }

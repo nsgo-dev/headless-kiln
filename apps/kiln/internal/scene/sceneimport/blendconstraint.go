@@ -51,7 +51,7 @@ func timeDriven(c *blendconstraint.Constraint) bool {
 	return false
 }
 
-// constrainPose places the node of every constrained object, and the joint of every constrained bone when bones is set, where its constraints put it at state st. A node below a constrained one keeps its own matrix, as Blender's children follow their parent's constrained matrix.
+// constrainPose places the node of every constrained object, and the joint of every bone its constraints move when bones is set, where its constraints put it at state st. A node below a constrained one keeps its own matrix, as Blender's children follow their parent's constrained matrix, but for a bone that does not inherit its parent's rotation and scale fully, whose matrix relative to its parent then changes (constraintMoved).
 func (bi *blendImport) constrainPose(st *blend.State, bones bool) {
 	if !bi.cons.Any() {
 		return
@@ -66,12 +66,31 @@ func (bi *blendImport) constrainPose(st *blend.State, bones bool) {
 		if !bones || o.Armature == nil {
 			continue
 		}
+		moved := bi.constraintMoved(o, nil)
 		for j, b := range o.Armature.Bones {
-			if len(bi.cons.Bones[o][b.Name]) > 0 && j < len(bi.joints[o]) {
+			if moved[b] && j < len(bi.joints[o]) {
 				bi.joints[o][j].m = jointLocal(o, b, p)
 			}
 		}
 	}
+}
+
+// constraintMoved is the bones of armature object o whose joints' matrices o's bone constraints change: the constrained bones follow accepts, nil for all of them, and the bones below them that do not inherit their parent's rotation and scale fully, so that their pose relative to their parent's changes with it.
+func (bi *blendImport) constraintMoved(o *blend.Object, follows func(cs []*blendconstraint.Constraint) bool) map[*blend.Bone]bool {
+	out := map[*blend.Bone]bool{}
+	below := map[*blend.Bone]bool{}
+	// Bones come after their parents.
+	for _, b := range o.Armature.Bones {
+		if cs := bi.cons.Bones[o][b.Name]; len(cs) > 0 && (follows == nil || follows(cs)) {
+			out[b], below[b] = true, true
+			continue
+		}
+		if b.Parent != nil && below[b.Parent] {
+			below[b] = true
+			out[b] = !b.InheritsFully()
+		}
+	}
+	return out
 }
 
 // constrainedLocal is the matrix of o's node that puts it at its constrained world matrix in p below its parent's node as p places it.
@@ -103,16 +122,14 @@ func (bi *blendImport) constrainedLocal(o *blend.Object, p *blendconstraint.Pose
 
 // jointLocal is the matrix of b's joint for the pose matrices in p: its pose relative to its parent bone's, in the bones' own axes.
 func jointLocal(o *blend.Object, b *blend.Bone, p *blendconstraint.Pose) polymesh.Mat4 {
-	m := p.Bones[o][b.Name].Mul(boneAxes)
+	poses := map[*blend.Bone]polymesh.Mat4{b: p.Bones[o][b.Name]}
 	if b.Parent != nil {
-		if inv, ok := p.Bones[o][b.Parent.Name].Mul(boneAxes).Inverse(); ok {
-			m = inv.Mul(m)
-		}
+		poses[b.Parent] = p.Bones[o][b.Parent.Name]
 	}
-	return m
+	return jointMatrix(b, poses)
 }
 
-// constrainClip bakes into clip c, whose actions the uses play at frames, where their constraints put the constrained objects and bones that move with it: those the clip animates and those that read a target it animates. Each frame is the scene at that frame with the clip's actions set over the objects it animates, as its own channels set them.
+// constrainClip bakes into clip c, whose actions the uses play at frames, where their constraints put the constrained objects and bones that move with it: those the clip animates and those that read a target it animates, with the bones below them that do not inherit their parent fully (constraintMoved). Each frame is the scene at that frame with the clip's actions set over the objects it animates, as its own channels set them.
 func (bi *blendImport) constrainClip(c *ixClip, uses []blendUse, frames []float64) {
 	if !bi.cons.Any() {
 		return
@@ -149,8 +166,9 @@ func (bi *blendImport) constrainClip(c *ixClip, uses []blendUse, frames []float6
 		if o.Armature == nil {
 			continue
 		}
+		moved := bi.constraintMoved(o, func(cs []*blendconstraint.Constraint) bool { return follows(o, cs) })
 		for j, b := range o.Armature.Bones {
-			if cs := bi.cons.Bones[o][b.Name]; len(cs) > 0 && j < len(bi.joints[o]) && follows(o, cs) {
+			if moved[b] && j < len(bi.joints[o]) {
 				items = append(items, item{o: o, b: b, n: bi.joints[o][j]})
 			}
 		}

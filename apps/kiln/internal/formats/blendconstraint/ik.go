@@ -344,7 +344,7 @@ func ik(x *solveCtx) (blend.Mat4, bool) {
 	if !tail {
 		own = own.Mul(invert(lastStart)).Mul(ownStart)
 	}
-	return invert(x.space).Mul(aw.Mul(own)), true
+	return x.toOwn(aw.Mul(own)), true
 }
 
 // ikSolveAbove poses the owners of the IK constraints on o other than c whose chains run through root from a bone above it, solving those chains, and tells whether there were any.
@@ -793,10 +793,14 @@ func (s *Stacks) ikWarnings(o *blend.Object, bone, owner string, c *Constraint) 
 	if b == nil {
 		return
 	}
-	var limited, locked []string
+	var limited, locked, partial []string
 	limits := 0
-	for i, cb := range ikChain(b, c) {
+	chain := ikChain(b, c)
+	for i, cb := range chain {
 		set := s.ikBones[o][cb.Name]
+		if i > 0 && (!cb.InheritsFully() || cb.NoLocalLocation) {
+			partial = append(partial, cb.Name)
+		}
 		// A bone's swing (its X and Z) and its twist (its Y) are each one limit a step can reach.
 		if set.flag&(ikLimitX|ikLimitZ) != 0 {
 			limits++
@@ -813,6 +817,9 @@ func (s *Stacks) ikWarnings(o *blend.Object, bone, owner string, c *Constraint) 
 		default:
 			locked = append(locked, cb.Name)
 		}
+	}
+	if len(partial) > 0 {
+		s.warn(owner, fmt.Sprintf("the ik constraint %q turns bones that do not inherit their parent's rotation and scale fully or read their location in their parent's axes (%s), which kiln solves as if they inherited fully", c.Name, strings.Join(partial, ", ")))
 	}
 	if len(locked) > 0 {
 		s.warn(owner, fmt.Sprintf("the ik constraint %q turns bones with locked axes (%s) that kiln follows exactly only from their rest pose, so they are approximated when posed", c.Name, strings.Join(locked, ", ")))
@@ -997,4 +1004,3 @@ func rotVecOf(r mat3) vec3 {
 	}
 	return v.scale(2 * math.Atan2(s, q[0]) / s)
 }
-

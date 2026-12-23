@@ -167,7 +167,7 @@ func splineIK(x *solveCtx) (blend.Mat4, bool) {
 	for i, c := range chain[:len(chain)-1] {
 		x.sv.setBone(o, c, poses[i])
 	}
-	return invert(x.space).Mul(aw.Mul(poses[len(chain)-1])), true
+	return x.toOwn(aw.Mul(poses[len(chain)-1])), true
 }
 
 // splineWarnings reports the Spline IK settings kiln approximates: Even Divisions on a chain that does not fit the curve, and a chain longer than its curve, whose bones past the curve's end Blender lays otherwise.

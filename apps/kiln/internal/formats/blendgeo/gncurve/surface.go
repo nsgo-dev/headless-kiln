@@ -305,7 +305,7 @@ func armatureDeform(o *blend.Object, m *blend.Mesh, ps []v3, state func() *blend
 	return nil
 }
 
-// boneSkins is the matrix each bone of armature object arm moves o's vertices by in o's space: from its rest to its pose at the scene's frame, each bone's rest transform relative to its parent's moved by its parent's pose and then by its own channels, which a connected bone takes without its location.
+// boneSkins is the matrix each bone of armature object arm moves o's vertices by in o's space: from its rest to its pose at the scene's frame, each bone posed by its own channels under its parent's pose as it inherits it (blend.Bone.PoseMatrix).
 func boneSkins(o, arm *blend.Object, state func() *blend.State) []blend.Mat4 {
 	channels := arm.Pose
 	if arm.Anim != nil {
@@ -322,16 +322,13 @@ func boneSkins(o, arm *blend.Object, state func() *blend.State) []blend.Mat4 {
 		}
 		basis := blend.Identity()
 		if t, ok := channels[b.Name]; ok {
-			if b.Connected {
-				t.Loc, t.DLoc = [3]float64{}, [3]float64{}
-			}
 			basis = t.Matrix()
 		}
-		p := b.Rest.Mul(basis)
+		parent := blend.Identity()
 		if b.Parent != nil {
-			inv, _ := b.Parent.Rest.Inverse()
-			p = pose(b.Parent).Mul(inv.Mul(b.Rest)).Mul(basis)
+			parent = pose(b.Parent)
 		}
+		p := b.PoseMatrix(parent, basis)
 		poses[b] = p
 		return p
 	}
