@@ -42,8 +42,8 @@ func boneInfo(x *gn.Exec) error {
 			return fmt.Errorf("the armature %s has bone constraints, which kiln does not apply in geometry nodes", o.Name)
 		}
 	}
-	channels := o.Pose
-	if o.Anim != nil && x.Env.Scene != nil {
+	channels := o.ShownPose()
+	if (o.Anim != nil || o.DataAnim != nil) && x.Env.Scene != nil {
 		frame := x.Env.Frame
 		st := x.Env.Cached(stateKey{frame}, func() any { return x.Env.Scene.Evaluate(frame) }).(*blend.State)
 		if os := st.Objects[o]; os != nil {

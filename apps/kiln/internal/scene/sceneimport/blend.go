@@ -10,6 +10,7 @@ import (
 	"math"
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
@@ -893,7 +894,7 @@ func (bi *blendImport) objectLocal(o *blend.Object, t blend.Transform) polymesh.
 	return m
 }
 
-// boneChannels keys every bone of armature object o: its pose relative to its parent bone's, each posed by its pose basis, the action's curves set over the rest pose, as Blender's exporter resets every bone's basis before it plays an action, so a bone the action does not key stays in rest pose.
+// boneChannels keys every bone of armature object o: its pose relative to its parent bone's, each posed by its pose basis, the action's curves set over the rest pose, as Blender's exporter resets every bone's basis before it plays an action, so a bone the action does not key stays in rest pose. At a frame its armature is in Rest Position (blend.Object.RestPositionAt) every bone is at rest.
 func (bi *blendImport) boneChannels(c *ixClip, o *blend.Object, ch blend.Channels, frames []float64) {
 	joints := bi.joints[o]
 	bones := o.Armature.Bones
@@ -905,12 +906,19 @@ func (bi *blendImport) boneChannels(c *ixClip, o *blend.Object, ch blend.Channel
 	}
 	var posed []map[*blend.Bone]polymesh.Mat4
 	var bases []func(b *blend.Bone) blend.Transform
-	for _, f := range frames {
+	var restAt []float64
+	for i, f := range frames {
+		rest := o.RestPositionAt(f)
+		if rest != o.RestPositionAt(frames[max(0, i-1)]) {
+			restAt = append(restAt, f)
+		}
 		basis := func(b *blend.Bone) blend.Transform {
 			// Resetting the basis matrix keeps the bone's rotation mode.
 			t := restPose
 			t.RotMode = bonePose(o, b).RotMode
-			blend.Apply(ch.Bones[b.Name], f, &t)
+			if !rest {
+				blend.Apply(ch.Bones[b.Name], f, &t)
+			}
 			return t
 		}
 		poses := bonePoses(o.Armature, basis)
@@ -921,6 +929,26 @@ func (bi *blendImport) boneChannels(c *ixClip, o *blend.Object, ch blend.Channel
 	}
 	c.channels = append(c.channels, out...)
 	bi.segmentChannels(c, o, posed, bases)
+	// A bone whose keyed paths all step is a STEP channel, which switches at the frame as Blender does; one any curve interpolates is LINEAR, as Blender's glTF exporter samples it, and ramps over the frame before.
+	if len(restAt) == 0 {
+		return
+	}
+	var ramped []string
+	for j := range out {
+		for k := range 3 {
+			if out[j].keyed[k] && !out[j].step[k] {
+				ramped = append(ramped, bones[j].Name)
+				break
+			}
+		}
+	}
+	if len(ramped) > 0 {
+		at := make([]string, len(restAt))
+		for i, f := range restAt {
+			at[i] = strconv.FormatFloat(f, 'f', -1, 64)
+		}
+		bi.bd.drop("animation", o.Name, fmt.Sprintf("in the clip %q the armature's Pose Position or Rest Position switch changes at frame %s, where Blender switches its bones at once; the keys of %s, whose curves interpolate, are linear and move each over the frame before", c.name, strings.Join(at, ", "), strings.Join(ramped, ", ")))
+	}
 }
 
 // bonePose is bone b's pose transform in armature object o, the one its actions animate from.
@@ -994,7 +1022,7 @@ func (bi *blendImport) activeClips() []ActiveClip {
 	return out
 }
 
-// pose leaves every object and shape key, and its bones when bones is set, as Blender shows them at a scene frame: the values each ID's layers blend (blend.AnimData.Blend) over its own, then the transform channels, pose bone channels and shape key values its drivers set (blend.State.Driven), a driver kiln cannot evaluate being reported.
+// pose leaves every object and shape key, and its bones when bones is set and its armature is not in Rest Position (blend.Object.RestPositionAt), as Blender shows them at a scene frame: the values each ID's layers blend (blend.AnimData.Blend) over its own, then the transform channels, pose bone channels and shape key values its drivers set (blend.State.Driven), a driver kiln cannot evaluate being reported.
 func (bi *blendImport) pose(frame float64, bones bool) {
 	var st *blend.State
 	state := func() *blend.State {
@@ -1045,8 +1073,8 @@ func (bi *blendImport) pose(frame float64, bones bool) {
 				bi.shown[o] = t
 			}
 		}
-		// A bone no layer keys stays in the pose the file was saved in, as Blender shows it.
-		if o.Armature != nil && bones {
+		// A bone no layer keys stays in the pose the file was saved in, as Blender shows it; an armature in Rest Position keeps every joint at rest.
+		if o.Armature != nil && bones && !o.RestPositionAt(frame) {
 			basis := func(b *blend.Bone) blend.Transform {
 				if p, ok := poses[b.Name]; ok {
 					return p
