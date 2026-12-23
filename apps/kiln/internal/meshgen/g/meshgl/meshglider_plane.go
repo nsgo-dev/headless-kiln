@@ -18,12 +18,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 )
 
-var MeshgliderplaneCommand = &clikit.Command{
-	Name:    "meshgliderplane",
-	Summary: "Generate procedural 3D glider aircraft GLBs (modern fiberglass competition sailplane, vintage 1930s wooden primary glider, ultralight hang-glider trike)",
-	Define:  mgldpDefine,
-}
-
 const (
 	mgldpDefaultStyle = "sailplane"
 	mgldpDefaultSeed  = int64(1)
@@ -83,86 +77,98 @@ func mgldpValidStyle(style string) bool {
 	}
 }
 
-func mgldpDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath string
-		style   string
-		width   float64
-		depth   float64
-		height  float64
-		bank    float64
-		seed    int64
-		asJSON  bool
-	)
+// mgldpStyles maps the -preset values of gen mesh glider that build the fiberglass competition sailplane, 1930s wooden primary glider and flex-wing hang-glider trike kiln gen mesh gliderplane made, before it was merged into glider, to that builder's own style names.
+var mgldpStyles = map[string]string{"competition": "sailplane", "vintage": "vintage", "trike": "trike"}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mgldpDefaultStyle, "glider `style`: sailplane, vintage, or trike")
-	fs.Float64Var(&width, "width", 0, "wingspan `width` in metres (0 uses style default)")
-	fs.Float64Var(&depth, "depth", 0, "fuselage `length` in metres (0 uses style default)")
-	fs.Float64Var(&height, "height", 0, "overall `height` in metres (0 uses style default)")
-	fs.Float64Var(&bank, "bank", 0, "wing bank roll `angle` in degrees (-15..15)")
-	fs.Int64Var(&seed, "seed", mgldpDefaultSeed, "deterministic PRNG `seed` for subtle structural variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// mgldpOnly are the flags that only those presets read.
+var mgldpOnly = []string{"height", "bank"}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh gliderplane takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh gliderplane needs -o <output.glb>")
-		}
+// mgldpFlags are those presets' own flags.
+type mgldpFlags struct {
+	height float64
+	bank   float64
+}
 
-		style = strings.ToLower(strings.TrimSpace(style))
-		if !mgldpValidStyle(style) {
-			return clikit.Usagef("-style must be sailplane, vintage, or trike, got %q", style)
-		}
+func (f *mgldpFlags) define(fs *flag.FlagSet) {
+	fs.Float64Var(&f.height, "height", 0, "with -preset competition, vintage or trike, overall `height` in metres (0 uses the preset's own)")
+	fs.Float64Var(&f.bank, "bank", 0, "with -preset competition, vintage or trike, wing bank roll `angle` in degrees (-15..15)")
+}
 
-		for _, dim := range []struct {
-			name string
-			val  float64
-		}{
-			{"-width", width},
-			{"-depth", depth},
-			{"-height", height},
-		} {
-			if math.IsNaN(dim.val) || math.IsInf(dim.val, 0) {
-				return clikit.Usagef("%s must be finite, got %v", dim.name, dim.val)
-			}
-			if dim.val != 0 && (dim.val < mgldpMinDim || dim.val > mgldpMaxDim) {
-				return clikit.Usagef("%s must be 0 or in [%v, %v], got %v", dim.name, mgldpMinDim, mgldpMaxDim, dim.val)
-			}
-		}
+// mgldpArgs are the glider flags those presets read besides their own.
+type mgldpArgs struct {
+	preset           string
+	wingspan, length float64
+	seed             int64
+	out              string
+	asJSON           bool
+	flags            mgldpFlags
+}
 
-		if math.IsNaN(bank) || math.IsInf(bank, 0) || bank < mgldpMinBank || bank > mgldpMaxBank {
-			return clikit.Usagef("-bank must be finite and in [%v, %v], got %v", mgldpMinBank, mgldpMaxBank, bank)
-		}
-
-		opts := mgldpOptions{
-			Style:  style,
-			Width:  width,
-			Depth:  depth,
-			Height: height,
-			Bank:   bank,
-			Seed:   seed,
-		}
-
-		rep, err := mgldpWriteGLB(outPath, opts)
-		if err != nil {
-			return err
-		}
-
-		doc := mgldpResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshgliderplane"},
-			mgldpReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, span=%.2fm, len=%.2fm, height=%.2fm, bank=%.1fdeg, verts=%d, tris=%d, submeshes=%d)\n",
-				rep.Output, rep.Style, rep.Width, rep.Depth, rep.Height, rep.Bank,
-				rep.Vertices, rep.Triangles, rep.Submeshes)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
+func mgldpPick[T any](set map[string]bool, name string, flagValue, styleDefault T) T {
+	if set[name] {
+		return flagValue
 	}
+	return styleDefault
+}
+
+// mgldpRun builds -preset competition, vintage or trike with those builds' own defaults for every flag left unset: a size of 0, which takes each build's own size, no bank and seed 1.
+func mgldpRun(a *clikit.IO, set map[string]bool, v mgldpArgs) error {
+	for _, name := range []string{"dihedral", "sweep-angle", "winglets", "segments", "wing-color", "accent-color", "frame-color", "glass-color", "glow-color"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
+		}
+	}
+	width := mgldpPick(set, "wingspan", v.wingspan, 0)
+	depth := mgldpPick(set, "length", v.length, 0)
+	height := v.flags.height
+	bank := v.flags.bank
+	seed := mgldpPick(set, "seed", v.seed, mgldpDefaultSeed)
+
+	for _, dim := range []struct {
+		name string
+		val  float64
+	}{
+		{"-wingspan", width},
+		{"-length", depth},
+		{"-height", height},
+	} {
+		if math.IsNaN(dim.val) || math.IsInf(dim.val, 0) {
+			return clikit.Usagef("%s must be finite, got %v", dim.name, dim.val)
+		}
+		if dim.val != 0 && (dim.val < mgldpMinDim || dim.val > mgldpMaxDim) {
+			return clikit.Usagef("%s must be 0 or in [%v, %v] with -preset %s, got %v", dim.name, mgldpMinDim, mgldpMaxDim, v.preset, dim.val)
+		}
+	}
+
+	if math.IsNaN(bank) || math.IsInf(bank, 0) || bank < mgldpMinBank || bank > mgldpMaxBank {
+		return clikit.Usagef("-bank must be finite and in [%v, %v], got %v", mgldpMinBank, mgldpMaxBank, bank)
+	}
+
+	opts := mgldpOptions{
+		Style:  mgldpStyles[v.preset],
+		Width:  width,
+		Depth:  depth,
+		Height: height,
+		Bank:   bank,
+		Seed:   seed,
+	}
+
+	rep, err := mgldpWriteGLB(v.out, opts)
+	if err != nil {
+		return err
+	}
+	rep.Style = v.preset
+
+	doc := mgldpResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshglider"},
+		mgldpReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (preset=%s, wingspan=%.2fm, length=%.2fm, height=%.2fm, bank=%.1fdeg, verts=%d, tris=%d, submeshes=%d)\n",
+			rep.Output, rep.Style, rep.Width, rep.Depth, rep.Height, rep.Bank,
+			rep.Vertices, rep.Triangles, rep.Submeshes)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 // -----------------------------------------------------------------------------
@@ -1214,7 +1220,7 @@ func mgldpBuild(opts mgldpOptions) (*scenemodel.Built, mgldpReport, error) {
 		style = mgldpDefaultStyle
 	}
 	if !mgldpValidStyle(style) {
-		return nil, mgldpReport{}, fmt.Errorf("gen mesh gliderplane: invalid style %q", style)
+		return nil, mgldpReport{}, fmt.Errorf("gen mesh glider: invalid style %q", style)
 	}
 
 	defW, defD, defH := mgldpDefaultDims(style)
@@ -1229,10 +1235,10 @@ func mgldpBuild(opts mgldpOptions) (*scenemodel.Built, mgldpReport, error) {
 		h = defH
 	}
 	if w < mgldpMinDim || w > mgldpMaxDim || d < mgldpMinDim || d > mgldpMaxDim || h < mgldpMinDim || h > mgldpMaxDim {
-		return nil, mgldpReport{}, fmt.Errorf("gen mesh gliderplane: dimensions must be in [%v, %v]", mgldpMinDim, mgldpMaxDim)
+		return nil, mgldpReport{}, fmt.Errorf("gen mesh glider: dimensions must be in [%v, %v]", mgldpMinDim, mgldpMaxDim)
 	}
 	if math.IsNaN(opts.Bank) || math.IsInf(opts.Bank, 0) || opts.Bank < mgldpMinBank || opts.Bank > mgldpMaxBank {
-		return nil, mgldpReport{}, fmt.Errorf("gen mesh gliderplane: bank must be in [%v, %v]", mgldpMinBank, mgldpMaxBank)
+		return nil, mgldpReport{}, fmt.Errorf("gen mesh glider: bank must be in [%v, %v]", mgldpMinBank, mgldpMaxBank)
 	}
 
 	rng := mgldpNewRNG(opts.Seed)
@@ -1334,7 +1340,7 @@ func mgldpBuild(opts mgldpOptions) (*scenemodel.Built, mgldpReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("gliderplane")
 	if err := root.AddChild(node); err != nil {
-		return nil, mgldpReport{}, fmt.Errorf("gen mesh gliderplane: build scene graph: %w", err)
+		return nil, mgldpReport{}, fmt.Errorf("gen mesh glider: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -1416,7 +1422,7 @@ func mgldpCleanVec3(v [3]float64) [3]float64 {
 
 func mgldpWriteGLB(outPath string, opts mgldpOptions) (mgldpReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mgldpReport{}, errors.New("gen mesh gliderplane: output path is required")
+		return mgldpReport{}, errors.New("gen mesh glider: output path is required")
 	}
 
 	built, rep, err := mgldpBuild(opts)
@@ -1426,14 +1432,14 @@ func mgldpWriteGLB(outPath string, opts mgldpOptions) (mgldpReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mgldpReport{}, fmt.Errorf("gen mesh gliderplane: export glb: %w", err)
+		return mgldpReport{}, fmt.Errorf("gen mesh glider: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mgldpReport{}, fmt.Errorf("gen mesh gliderplane: mkdir: %w", err)
+		return mgldpReport{}, fmt.Errorf("gen mesh glider: mkdir: %w", err)
 	}
 	if err := mgldpWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mgldpReport{}, fmt.Errorf("gen mesh gliderplane: write %s: %w", outPath, err)
+		return mgldpReport{}, fmt.Errorf("gen mesh glider: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath

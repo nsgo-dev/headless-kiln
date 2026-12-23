@@ -13,7 +13,7 @@ import (
 
 var MeshgliderCommand = &clikit.Command{
 	Name:    "meshglider",
-	Summary: "Generate procedural sailplane, hang glider, RPG wind paraglider, Da Vinci ornithopter, or sci-fi exo-glider GLBs",
+	Summary: "Generate procedural sailplane, hang glider, RPG wind paraglider, Da Vinci ornithopter, sci-fi exo-glider, competition sailplane, vintage primary glider, or hang-glider trike GLBs",
 	Define:  mgldDefine,
 }
 
@@ -40,10 +40,11 @@ func mgldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		glassColor  string
 		glowColor   string
 		asJSON      bool
+		plane       mgldpFlags
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "glider `preset`: sailplane, hangglider, rpg, davinci, or scifi")
+	fs.StringVar(&preset, "preset", defaults.Preset, "glider `preset`: sailplane, hangglider, rpg, davinci, or scifi, or competition, vintage, or trike for the fiberglass competition sailplane, 1930s wooden primary glider and flex-wing hang-glider trike, which take -height and -bank")
 	fs.Float64Var(&wingspan, "wingspan", defaults.Wingspan, "overall wingspan in `meters` (0 uses preset default, otherwise 0.5..40.0)")
 	fs.Float64Var(&length, "length", defaults.Length, "overall length in `meters` (0 uses preset default, otherwise 0.3..25.0)")
 	fs.Float64Var(&dihedral, "dihedral", defaults.Dihedral, "wing dihedral angle in `degrees` (-20..40)")
@@ -57,6 +58,7 @@ func mgldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&glassColor, "glass-color", defaults.GlassColor, "tinted canopy or visor glass `color` in #RRGGBB hex (empty uses preset default)")
 	fs.StringVar(&glowColor, "glow-color", defaults.GlowColor, "emissive sci-fi plasma wing and thruster `color` in #RRGGBB hex (empty uses preset default)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	plane.define(fs)
 
 	return func(args []string) error {
 		if len(args) != 0 {
@@ -68,10 +70,22 @@ func mgldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if _, ok := mgldpStyles[preset]; ok {
+			return mgldpRun(a, set, mgldpArgs{
+				preset: preset, wingspan: wingspan, length: length, seed: seed, out: outPath, asJSON: asJSON, flags: plane,
+			})
+		}
 		switch preset {
 		case "sailplane", "hangglider", "rpg", "davinci", "scifi":
 		default:
-			return clikit.Usagef("-preset must be sailplane, hangglider, rpg, davinci, or scifi, got %q", preset)
+			return clikit.Usagef("-preset must be sailplane, hangglider, rpg, davinci, scifi, competition, vintage, or trike, got %q", preset)
+		}
+		for _, name := range mgldpOnly {
+			if set[name] {
+				return clikit.Usagef("-%s applies to -preset competition, vintage, or trike only", name)
+			}
 		}
 
 		if math.IsNaN(wingspan) || math.IsInf(wingspan, 0) || (wingspan != 0 && (wingspan < 0.5 || wingspan > 40.0)) {
