@@ -288,9 +288,11 @@ func solidifyComplex(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.
 			}
 		}
 	}
+	// The shell group holds the same copies as the material offset.
+	shellSide := b2i(!flipped)
 	markGroup(o, m, out, len(d.Verts), v.String("shell_defgrp_name"), func(yield func(int32) bool) {
 		for _, c := range copyOf {
-			if c[1] >= 0 && !yield(c[1]) {
+			if c[shellSide] >= 0 && !yield(c[shellSide]) {
 				return
 			}
 		}
