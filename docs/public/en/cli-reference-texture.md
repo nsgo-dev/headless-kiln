@@ -1865,7 +1865,7 @@ kiln texchannel [flags] <input-image>
 
 ## kiln texgamma
 
-Convert texture color spaces and transfer functions (IEC 61966-2-1 sRGB/linear, power gamma, linear EV exposure, Rec.709 luma, Rec.709-to-sRGB).
+Convert texture color spaces and transfer functions (IEC 61966-2-1 sRGB/linear, power gamma, linear EV exposure, Rec.709-to-sRGB).
 
 ```sh
 kiln texgamma [flags] <input-image>
@@ -1877,7 +1877,7 @@ kiln texgamma [flags] <input-image>
 | `-gamma exponent` | `2.2` | power-law exponent (0.05..10.0) for -op pow |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output PNG or JPEG file (required) |
-| `-op operation` | `srgb-to-linear` | color-space operation: srgb-to-linear, linear-to-srgb, pow, exposure, luma or rec709-to-srgb |
+| `-op operation` | `srgb-to-linear` | color-space operation: srgb-to-linear, linear-to-srgb, pow, exposure or rec709-to-srgb |
 | `-preserve-alpha` | `true` | keep the input alpha channel unchanged (false sets output alpha to 255) |
 
 ## kiln texgrade
