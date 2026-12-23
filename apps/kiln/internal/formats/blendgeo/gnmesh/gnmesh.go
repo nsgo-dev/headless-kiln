@@ -55,6 +55,7 @@ func Nodes() gn.Registry {
 		"GeometryNodeSubdivisionSurface":       {Exec: subdivisionSurface},
 		"GeometryNodeConvexHull":               {Exec: convexHull},
 		"GeometryNodeMeshBoolean":              {Exec: meshBoolean},
+		"GeometryNodeMeshBevel":                {Exec: meshBevel},
 		"GeometryNodeDualMesh":                 {Exec: dualMesh},
 		"GeometryNodeExtrudeMesh":              {Exec: extrudeMesh, Implicit: map[string]gn.Implicit{"Offset": gn.ImplicitNormal}},
 		"GeometryNodeScaleElements":            {Exec: scaleElements, Implicit: map[string]gn.Implicit{"Center": gn.ImplicitPosition}},

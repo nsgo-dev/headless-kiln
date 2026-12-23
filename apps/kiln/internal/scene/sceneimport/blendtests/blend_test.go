@@ -254,7 +254,7 @@ func checkBlendSkins(t *testing.T, got, want *gltf.Document) {
 	}
 }
 
-// TestReadBlendReportsWhatItLeavesOut reads the modifier fixture of each Blender version: a modifier kiln does not evaluate yet, the geometry nodes modifier and the curve, text and metaball objects are each reported, named, while the meshes are imported without them.
+// TestReadBlendReportsWhatItLeavesOut reads the modifier fixture of each Blender version: the geometry nodes modifier and the curve, text and metaball objects are each reported, named, while the meshes are imported without them, and Smooth's subdivided cube is bevelled.
 func TestReadBlendReportsWhatItLeavesOut(t *testing.T) {
 	for _, v := range []string{"b293", "b42", "b52"} {
 		data, err := os.ReadFile(blendTestdata + "modifier_" + v + ".blend")
@@ -271,12 +271,12 @@ func TestReadBlendReportsWhatItLeavesOut(t *testing.T) {
 		}
 		slices.Sort(got)
 		// The text object Label is converted with Go Regular in place of Blender's built-in font, which is reported; the metaball Blob is polygonized.
-		want := []string{"geometry_nodes GN", "modifier Smooth", "text Label"}
+		want := []string{"geometry_nodes GN", "text Label"}
 		if !slices.Equal(got, want) {
 			t.Errorf("%s: dropped %v, want %v", v, got, want)
 		}
-		if rep.Meshes != 4 || rep.Triangles != 12+48+14+284 {
-			t.Errorf("%s: %d meshes, %d triangles; want a cube, Smooth's cube subdivided once, the 14 triangles of Hi and Blender's 284 of Blob", v, rep.Meshes, rep.Triangles)
+		if rep.Meshes != 4 || rep.Triangles != 12+188+14+284 {
+			t.Errorf("%s: %d meshes, %d triangles; want a cube, the 188 of Smooth's cube subdivided once and bevelled, the 14 triangles of Hi and Blender's 284 of Blob", v, rep.Meshes, rep.Triangles)
 		}
 	}
 }
