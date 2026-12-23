@@ -35,7 +35,7 @@ func tsrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&inPath, "in", "", "input texture image `file` (required)")
 	fs.StringVar(&outPath, "o", "", "output 8-bit RGBA PNG `file` (required)")
 	fs.StringVar(&mode, "mode", mediatexthatch.TexSRGBModeToLinear, "conversion `mode` (to-linear, to-srgb, gamma, aces or reinhard)")
-	fs.Float64Var(&gamma, "gamma", 2.2, "power-curve `exponent` (> 0, out = c^gamma) for gamma mode")
+	fs.Float64Var(&gamma, "exponent", 2.2, "power-curve `exponent` (> 0, out = c^exponent) for gamma mode")
 	fs.Float64Var(&exposure, "exposure", 0, "linear exposure `stops` in [-6, 6] (scaled by 2^exposure) for aces and reinhard modes")
 	fs.BoolVar(&affectAlpha, "affect-alpha", false, "also transform the alpha channel instead of preserving it untouched")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -58,7 +58,7 @@ func tsrgDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-mode must be to-linear, to-srgb, gamma, aces or reinhard, got %q", mode)
 		}
 		if math.IsNaN(gamma) || math.IsInf(gamma, 0) || gamma <= 0 {
-			return clikit.Usagef("-gamma must be > 0, got %v", gamma)
+			return clikit.Usagef("-exponent must be > 0, got %v", gamma)
 		}
 		if math.IsNaN(exposure) || math.IsInf(exposure, 0) || exposure < -6 || exposure > 6 {
 			return clikit.Usagef("-exposure must be in [-6, 6], got %v", exposure)

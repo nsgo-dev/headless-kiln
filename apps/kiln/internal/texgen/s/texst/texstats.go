@@ -33,7 +33,7 @@ func tstsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON       bool
 	)
 	fs.IntVar(&maxSize, "max-size", 0, "maximum allowed texture width or height in `pixels` (0 disables)")
-	fs.BoolVar(&requirePOT, "require-pot", false, "fail if width or height is not a power of two")
+	fs.BoolVar(&requirePOT, "require-pow2", false, "fail if width or height is not a power of two")
 	fs.BoolVar(&requireSq, "require-square", false, "fail if width does not equal height")
 	fs.BoolVar(&requireMul4, "require-mul4", false, "fail if width or height is not a multiple of 4 (required for BCn/ETC2 block compression)")
 	fs.BoolVar(&requireOpaq, "require-opaque", false, "fail if the texture contains any non-opaque pixels")

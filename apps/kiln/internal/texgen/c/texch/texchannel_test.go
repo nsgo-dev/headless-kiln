@@ -46,7 +46,7 @@ func TestTexChanCLISwizzleAndNormalOps(t *testing.T) {
 	outNorm := filepath.Join(dir, "normal_dx.png")
 	stdout.Reset()
 	stderr.Reset()
-	code = Run([]string{"texchannel", normalPath, "-flip-normal-y", "-renormalize", "-o", outNorm}, nil, &stdout, &stderr)
+	code = Run([]string{"texchannel", normalPath, "-flip-y", "-renormalize", "-o", outNorm}, nil, &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("normal exit %d: stderr=%s", code, stderr.String())
 	}
@@ -139,9 +139,9 @@ func TestTexChanCLIExpressionsInvertAndLinear(t *testing.T) {
 		t.Fatalf("expression pixel = %+v, want {55 %d 191 255}", got, luma)
 	}
 
-	// avg, min and max of RGB, an expression replacing one -swizzle token, and -invert after both.
+	// avg, min and max of RGB, an expression replacing one -swizzle token, and -invert-channels after both.
 	redOut := filepath.Join(dir, "reducers.png")
-	if code, _, stderr := run("-swizzle", "bgra", "-r", "avg", "-g", "min", "-invert", "rg", "-o", redOut); code != ExitOK {
+	if code, _, stderr := run("-swizzle", "bgra", "-r", "avg", "-g", "min", "-invert-channels", "rg", "-o", redOut); code != ExitOK {
 		t.Fatalf("reducers exit %d: %s", code, stderr)
 	}
 	if got := clikittest.ReadNRGBA(t, redOut).NRGBAAt(1, 0); got != (color.NRGBA{R: 155, G: 225, B: 30, A: 210}) {
@@ -150,7 +150,7 @@ func TestTexChanCLIExpressionsInvertAndLinear(t *testing.T) {
 
 	// -linear inverts colour in linear space and alpha as stored; without the new flags the text output stays as it was.
 	linOut := filepath.Join(dir, "linear.png")
-	code, stdout, stderr = run("-invert", "rgba", "-linear", "-o", linOut)
+	code, stdout, stderr = run("-invert-channels", "rgba", "-linear", "-o", linOut)
 	if code != ExitOK {
 		t.Fatalf("linear exit %d: %s", code, stderr)
 	}
@@ -171,7 +171,7 @@ func TestTexChanCLIExpressionsInvertAndLinear(t *testing.T) {
 		{"-r", "foo", "-o", plainOut},
 		{"-g", "1.5", "-o", plainOut},
 		{"-b", "1-", "-o", plainOut},
-		{"-invert", "rx", "-o", plainOut},
+		{"-invert-channels", "rx", "-o", plainOut},
 	} {
 		if code, _, _ := run(args...); code != ExitUsage {
 			t.Errorf("texchannel %v: exit %d, want ExitUsage", args, code)

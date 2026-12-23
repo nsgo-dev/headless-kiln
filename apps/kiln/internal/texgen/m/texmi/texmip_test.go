@@ -256,6 +256,9 @@ func TestTexMipBlockFormatsAndRoles(t *testing.T) {
 	if code != ExitOK || doc.Format != "astc4x4" || !doc.SRGB || doc.LevelCount != 2 {
 		t.Fatalf("mobile color role: code %d %s", code, out)
 	}
+	if doc, code, out := run("-format", "astc4", "-srgb", "-o", ktx, "-max-levels", "2"); code != ExitOK || doc.Format != "astc4x4" {
+		t.Fatalf("-format astc4: code %d %s", code, out)
+	}
 	data, _ = os.ReadFile(ktx)
 	if h, _, err := ktx2.DecodeHeader(data); err != nil || h.VkFormat != 158 || h.LevelCount != 2 {
 		t.Fatalf("astc KTX2 header %+v %v", h, err)

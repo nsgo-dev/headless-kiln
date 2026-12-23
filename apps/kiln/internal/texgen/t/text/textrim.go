@@ -44,7 +44,7 @@ func ttrmDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&padding, "padding", 0, "uniform transparent border in `pixels` (>= 0) around the trimmed sprite")
 	fs.BoolVar(&square, "square", false, "expand trimmed canvas symmetrically to max(w, h) x max(w, h), centered")
 	fs.BoolVar(&even, "even", false, "round output width and height up to even numbers")
-	fs.BoolVar(&pot, "pot", false, "round output width and height up to the next power of two, centered")
+	fs.BoolVar(&pot, "pow2", false, "round output width and height up to the next power of two, centered")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {

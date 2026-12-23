@@ -38,7 +38,7 @@ func tn2hDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&inPath, "in", "", "input tangent-space normal map PNG or JPEG `file` (required)")
 	fs.StringVar(&outPath, "o", "", "output grayscale heightmap PNG or JPEG `file` (required)")
 	fs.IntVar(&iterations, "iterations", defaults.Iterations, "Gauss-Seidel relaxation `iterations` per pyramid level (1..1024)")
-	fs.BoolVar(&flipY, "flip-y", defaults.FlipY, "invert normal green channel for DirectX (-Y) normal maps")
+	fs.BoolVar(&flipY, "directx", defaults.FlipY, "read the input as a DirectX (-Y, green down) normal map instead of an OpenGL (+Y) one")
 	fs.BoolVar(&wrap, "wrap", defaults.Wrap, "use seamless toroidal boundary conditions")
 	fs.BoolVar(&normalize, "normalize", defaults.Normalize, "stretch reconstructed height to [0, 1] (false centers around 0.5 scaled by -scale)")
 	fs.Float64Var(&scale, "scale", defaults.Scale, "height scale `multiplier` (>0) before clamping to [0, 1]")

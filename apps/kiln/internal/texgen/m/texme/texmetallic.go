@@ -49,7 +49,7 @@ func tmetDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&scale, "scale", 1.0, "procedural wear noise frequency `scale` (>0)")
 	fs.BoolVar(&binary, "binary", false, "snap output strictly to 0 or 255 for binary metallic/dielectric masks")
 	fs.BoolVar(&invert, "invert", false, "invert the resulting metallic mask")
-	fs.BoolVar(&tile, "tile", true, "enable periodic toroidal wrapping for tileable game textures")
+	fs.BoolVar(&tile, "wrap", true, "enable periodic toroidal wrapping for tileable game textures")
 	fs.Int64Var(&seed, "seed", 1, "deterministic wear noise `seed`")
 	fs.StringVar(&out, "o", "", "output grayscale RGBA PNG or JPEG `file`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

@@ -26,7 +26,7 @@ func TestTexWaterPresetNormalMap(t *testing.T) {
 		"-strength", "1.2",
 		"-wind-angle", "45",
 		"-phase", "0.25",
-		"-flip-y",
+		"-directx",
 		"-seed", "7",
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -85,7 +85,7 @@ func TestTexWaterPresetErrors(t *testing.T) {
 		{"gen", "tex", "water", "-o", outPath, "-preset", "ocean", "-mode", "deep"},
 		{"gen", "tex", "water", "-o", outPath, "-preset", "ocean", "-normal-map"},
 		{"gen", "tex", "water", "-o", outPath, "-waves", "8"},
-		{"gen", "tex", "water", "-o", outPath, "-flip-y"},
+		{"gen", "tex", "water", "-o", outPath, "-directx"},
 	}
 	for _, args := range usageCases {
 		var stdout, stderr bytes.Buffer

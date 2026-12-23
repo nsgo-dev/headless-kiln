@@ -24,8 +24,8 @@ func TestTexMagicCLIOperations(t *testing.T) {
 		"-distortion", "1.6",
 		"-z-slice", "0.75",
 		"-invert",
-		"-color-a", "#140828",
-		"-color-b", "#40f0ff",
+		"-color1", "#140828",
+		"-color2", "#40f0ff",
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {

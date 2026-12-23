@@ -26,8 +26,8 @@ func TestTexVoronoiCLIOperations(t *testing.T) {
 		"-smoothness", "0.3",
 		"-seed", "13",
 		"-invert",
-		"-color-a", "#101820",
-		"-color-b", "#e8f0f8",
+		"-color1", "#101820",
+		"-color2", "#e8f0f8",
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {

@@ -42,7 +42,7 @@ func TestTexAOCLIOperations(t *testing.T) {
 		"-strength", "1.2",
 		"-bias", "0.05",
 		"-gamma", "1.1",
-		"-tile=true",
+		"-wrap=true",
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -78,7 +78,7 @@ func TestTexAOCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texao", inPath,
 		"-invert",
-		"-tile=false",
+		"-wrap=false",
 		"-o", cavPath,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texao invert exit %d, stderr=%s", code, stderr.String())

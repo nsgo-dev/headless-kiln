@@ -60,8 +60,8 @@ func TestTexScalesCLIOperations(t *testing.T) {
 		"-height", "64",
 		"-pattern", "armor",
 		"-preset", "steel-lamellar",
-		"-color-a", "#c0ccd8",
-		"-color-b", "#202830",
+		"-color1", "#c0ccd8",
+		"-color2", "#202830",
 		"-heightmap",
 		"-o", heightOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -112,7 +112,7 @@ func TestTexScalesCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails cleanly (runtime error).
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "tex", "scales", "-color-a", "badhex", "-o", outPath}, nil, &stdout, &stderr); code == ExitOK {
-		t.Fatalf("expected non-zero exit for invalid -color-a")
+	if code := Run([]string{"gen", "tex", "scales", "-color1", "badhex", "-o", outPath}, nil, &stdout, &stderr); code == ExitOK {
+		t.Fatalf("expected non-zero exit for invalid -color1")
 	}
 }

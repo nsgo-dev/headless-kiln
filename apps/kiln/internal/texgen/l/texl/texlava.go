@@ -39,7 +39,7 @@ func tlvaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexmagic.DefaultTexLavaWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexmagic.MinTexLavaDim, mediatexmagic.MaxTexLavaDim))
 	fs.IntVar(&height, "height", mediatexmagic.DefaultTexLavaHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexmagic.MinTexLavaDim, mediatexmagic.MaxTexLavaDim))
-	fs.StringVar(&modeStr, "mode", string(mediatexmagic.DefaultTexLavaMode), "lava synthesis `mode` ("+strings.Join(mediatexmagic.ListTexLavaModes(), ", ")+")")
+	fs.StringVar(&modeStr, "style", string(mediatexmagic.DefaultTexLavaMode), "lava `style` ("+strings.Join(mediatexmagic.ListTexLavaModes(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediatexmagic.DefaultTexLavaScale, fmt.Sprintf("integer periodic cell `frequency` for seamless tiling (%d..%d)", mediatexmagic.MinTexLavaScale, mediatexmagic.MaxTexLavaScale))
 	fs.Float64Var(&heat, "heat", mediatexmagic.DefaultTexLavaHeat, fmt.Sprintf("molten glow fraction and blackbody temperature `intensity` (%g..%g)", mediatexmagic.MinTexLavaHeat, mediatexmagic.MaxTexLavaHeat))
 	fs.Float64Var(&warp, "warp", mediatexmagic.DefaultTexLavaWarp, fmt.Sprintf("organic domain-warp `turbulence` distorting crust plates (%g..%g)", mediatexmagic.MinTexLavaWarp, mediatexmagic.MaxTexLavaWarp))
@@ -63,7 +63,7 @@ func tlvaDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		mode, err := mediatexmagic.ParseTexLavaMode(modeStr)
 		if err != nil {
-			return clikit.Usagef("-mode: %v", err)
+			return clikit.Usagef("-style: %v", err)
 		}
 		if err := tlvaCheckIntRange("width", width, mediatexmagic.MinTexLavaDim, mediatexmagic.MaxTexLavaDim); err != nil {
 			return err

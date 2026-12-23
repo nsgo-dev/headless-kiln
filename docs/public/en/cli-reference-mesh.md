@@ -257,11 +257,11 @@ kiln meshflatten [flags] <input.glb>
 | `-fraction fraction` | `0.15` | normalized bounding-box fraction in \[0, 1\] when -plane is not set |
 | `-ground` |  | shift mesh vertically so the flattened plane rests at y = 0 when -axis y and -side min |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-mix strength` | `1` | blend strength toward the target plane in \[0, 1\] (1 = strictly planar) |
 | `-o file` |  | output GLB file (required) |
 | `-plane coordinate` |  | explicit plane coordinate in meters (overrides -fraction when set) |
 | `-recalc-normals` | `true` | recompute smooth vertex normals after flattening |
 | `-side side` | `min` | which side of the plane to flatten: min, max or both |
-| `-strength strength` | `1` | blend strength toward the target plane in \[0, 1\] (1 = strictly planar) |
 
 ## kiln meshextrude
 

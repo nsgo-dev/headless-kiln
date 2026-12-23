@@ -48,7 +48,7 @@ func trghDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&contrast, "contrast", 1.0, "roughness signal `contrast` (>0)")
 	fs.Float64Var(&gamma, "gamma", 1.0, "roughness signal `gamma` (>0)")
 	fs.BoolVar(&gloss, "gloss", false, "output inverted glossiness (1 - roughness) for specular-gloss workflows")
-	fs.BoolVar(&tile, "tile", true, "enable seamless periodic wrapping for tileable game textures")
+	fs.BoolVar(&tile, "wrap", true, "enable seamless periodic wrapping for tileable game textures")
 	fs.StringVar(&out, "o", "", "output 8-bit grayscale RGBA PNG or JPEG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

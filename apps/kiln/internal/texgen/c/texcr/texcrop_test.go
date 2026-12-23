@@ -29,7 +29,7 @@ func TestTexCropCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texcrop", inPath,
 		"-pad", "2",
-		"-pot",
+		"-pow2",
 		"-square",
 		"-align", "bottom-center",
 		"-bg", "#10203080",

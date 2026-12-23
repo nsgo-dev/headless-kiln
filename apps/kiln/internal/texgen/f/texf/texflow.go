@@ -55,7 +55,7 @@ func tflwDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&spiral, "spiral", mediatrimsheet.DefaultTexFlowSpiral, fmt.Sprintf("inward/outward vortex `spiral` factor (%g..%g)", mediatrimsheet.MinTexFlowSpiral, mediatrimsheet.MaxTexFlowSpiral))
 	fs.Float64Var(&centerX, "center-x", mediatrimsheet.DefaultTexFlowCenterX, "normalized horizontal `center` for vortex/radial modes (0..1)")
 	fs.Float64Var(&centerY, "center-y", mediatrimsheet.DefaultTexFlowCenterY, "normalized vertical `center` for vortex/radial modes (0..1)")
-	fs.BoolVar(&flipY, "flip-y", false, "invert green channel Y velocity for DirectX vs OpenGL UV conventions")
+	fs.BoolVar(&flipY, "directx", false, "invert the green Y velocity for the DirectX UV convention (V down) instead of OpenGL's (V up)")
 	fs.BoolVar(&blueSpeed, "blue-speed", mediatrimsheet.DefaultTexFlowBlueSpeed, "encode flow speed in blue channel (false writes neutral 128)")
 	fs.Int64Var(&seed, "seed", mediatrimsheet.DefaultTexFlowSeed, "deterministic RNG `seed`")
 	fs.StringVar(&out, "o", "", "output flow-map PNG `file` (required)")

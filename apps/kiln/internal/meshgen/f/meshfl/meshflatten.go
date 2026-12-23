@@ -41,7 +41,7 @@ func mfltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&sideStr, "side", defaults.Side, "which `side` of the plane to flatten: min, max or both")
 	fs.Float64Var(&plane, "plane", 0, "explicit plane `coordinate` in meters (overrides -fraction when set)")
 	fs.Float64Var(&fraction, "fraction", defaults.Fraction, "normalized bounding-box `fraction` in [0, 1] when -plane is not set")
-	fs.Float64Var(&strength, "strength", defaults.Strength, "blend `strength` toward the target plane in [0, 1] (1 = strictly planar)")
+	fs.Float64Var(&strength, "mix", defaults.Strength, "blend `strength` toward the target plane in [0, 1] (1 = strictly planar)")
 	fs.Float64Var(&falloff, "falloff", defaults.Falloff, "smoothstep transition `thickness` (>= 0) outside the plane")
 	fs.BoolVar(&ground, "ground", defaults.Ground, "shift mesh vertically so the flattened plane rests at y = 0 when -axis y and -side min")
 	fs.BoolVar(&recomputeNormals, "recalc-normals", defaults.RecomputeNormals, "recompute smooth vertex normals after flattening")
@@ -79,7 +79,7 @@ func mfltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-fraction must be in [0, 1], got %v", fraction)
 		}
 		if math.IsNaN(strength) || math.IsInf(strength, 0) || strength < 0 || strength > 1 {
-			return clikit.Usagef("-strength must be in [0, 1], got %v", strength)
+			return clikit.Usagef("-mix must be in [0, 1], got %v", strength)
 		}
 		if math.IsNaN(falloff) || math.IsInf(falloff, 0) || falloff < 0 {
 			return clikit.Usagef("-falloff must be finite and >= 0, got %v", falloff)

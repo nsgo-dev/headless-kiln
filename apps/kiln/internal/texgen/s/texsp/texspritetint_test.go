@@ -64,7 +64,7 @@ func TestTexSpriteTintCLIEndToEnd(t *testing.T) {
 		"-o", outSil,
 		"-preset", "silhouette",
 		"-color", "#102030",
-		"-strength", "1.0",
+		"-mix", "1.0",
 	}, nil, &stdout, &stderr)
 	if code != ExitOK {
 		t.Fatalf("texspritetint silhouette exit %d, stderr=%s", code, stderr.String())
@@ -95,8 +95,8 @@ func TestTexSpriteTintCLIErrors(t *testing.T) {
 		{"texspritetint", "-in", inPath, "-o", outPath, "-preset", "bogus"},
 		{"texspritetint", "-in", inPath, "-o", outPath, "-blend", "bogus"},
 		{"texspritetint", "-in", inPath, "-o", outPath, "-color", "not-hex"},
-		{"texspritetint", "-in", inPath, "-o", outPath, "-strength", "1.5"},
-		{"texspritetint", "-in", inPath, "-o", outPath, "-strength", "-0.1"},
+		{"texspritetint", "-in", inPath, "-o", outPath, "-mix", "1.5"},
+		{"texspritetint", "-in", inPath, "-o", outPath, "-mix", "-0.1"},
 		{"texspritetint", "-in", inPath, "-o", outPath, "-alpha-scale", "1.5"},
 		{"texspritetint", "-in", inPath, "-o", outPath, "-alpha-scale", "-0.1"},
 	}

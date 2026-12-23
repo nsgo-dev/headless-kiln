@@ -134,14 +134,14 @@ func TestRenamedFlagsPointAtNewName(t *testing.T) {
 	if code != clicore.ExitUsage || !strings.Contains(stdout, `"error": "flag provided but not defined: -out; -out is now -o"`) {
 		t.Errorf("bake -json -out: exit %d, stdout %q", code, stdout)
 	}
-	for _, args := range [][]string{{"rotsprite", "-columns", "2"}, {"texdiff", "-tol", "3"}, {"gen", "mesh", "terrain", "-segs", "8"}} {
+	for _, args := range [][]string{{"rotsprite", "-columns", "2"}, {"texdiff", "-tol", "3"}, {"gen", "mesh", "terrain", "-segs", "8"}, {"gen", "tex", "noise", "-color-a", "#000000"}, {"sprite", "-pot", "scene.yaml"}} {
 		_, _, stderr := clitest1.RunCapture(t, args...)
 		old := args[len(args)-2]
 		if line := old + " is now -" + clikit.RenamedFlags[old[1:]] + "\n"; !strings.Contains(stderr, line) {
 			t.Errorf("kiln %s: stderr %q lacks %q", strings.Join(args, " "), stderr, line)
 		}
 	}
-	for _, args := range [][]string{{"softbody", "-drop", "1"}, {"settle", "-restitution", "0.5"}, {"retargetmap", "-bonemap", "x.yaml"}, {"animsnap", "-dedup"}, {"animconcat", "-replace"}, {"animmirror", "-keep-original"}, {"animfilter", "-include", "x"}, {"fcurve", "-node", "x"}, {"animtraj", "-nodes", "x"}} {
+	for _, args := range [][]string{{"softbody", "-drop", "1"}, {"settle", "-restitution", "0.5"}, {"retargetmap", "-bonemap", "x.yaml"}, {"animsnap", "-dedup"}, {"animconcat", "-replace"}, {"animmirror", "-keep-original"}, {"animfilter", "-include", "x"}, {"fcurve", "-node", "x"}, {"animtraj", "-nodes", "x"}, {"texblur", "-tile"}, {"texatlas", "-format", "phaser"}, {"texnormalblend", "-flip-out-y"}, {"texgamma", "-gamma", "2"}} {
 		_, _, stderr := clitest1.RunCapture(t, args...)
 		old := strings.TrimPrefix(args[1], "-")
 		if line := "-" + old + " is now -" + clikit.CommandRenamedFlags[args[0]][old] + "\n"; !strings.Contains(stderr, line) {

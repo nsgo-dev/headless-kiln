@@ -57,7 +57,7 @@ func tblrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&amount, "amount", 1.0, "sharpening `strength` for unsharp, highpass and laplacian modes (0..100)")
 	fs.Float64Var(&threshold, "threshold", 0.0, "minimum luma detail `threshold` for unsharp, highpass and laplacian modes (0..1)")
 	fs.BoolVar(&lumaOnly, "luma-only", false, "sharpen luminance only, keeping each pixel's chroma, in unsharp, highpass and laplacian modes")
-	fs.BoolVar(&tile, "tile", false, "wrap coordinates toroidally so seamless textures stay tileable across borders")
+	fs.BoolVar(&tile, "wrap", false, "wrap coordinates toroidally so seamless textures stay tileable across borders")
 	fs.BoolVar(&preserveAlpha, "preserve-alpha", true, "keep the original alpha channel unmodified")
 	fs.StringVar(&out, "o", "", "output PNG or JPEG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

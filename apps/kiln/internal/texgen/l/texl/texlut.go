@@ -37,7 +37,7 @@ func tlutDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&presetStr, "preset", "", "LUT look `preset` (identity, teal-orange, noir-bw, vintage-warm, cyber-magenta, bleach-bypass, forest-emerald or horror-desat; defaults to identity in gen mode)")
 	fs.IntVar(&size, "size", 16, "LUT cube dimension `N` for -mode gen (8, 16 or 32; outputs N*N x N strip PNG)")
 	fs.StringVar(&lutPath, "lut", "", "horizontal strip 3D LUT PNG `file` for -mode apply")
-	fs.Float64Var(&strength, "strength", 1.0, "LUT blend `strength` for -mode apply (0..1)")
+	fs.Float64Var(&strength, "mix", 1.0, "LUT blend `strength` for -mode apply (0..1)")
 	fs.BoolVar(&preserveAlpha, "preserve-alpha", true, "keep the original alpha channel unmodified in -mode apply")
 	fs.StringVar(&out, "o", "", "output image `file` (required; .png for gen, .png/.jpg/.jpeg for apply)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -137,7 +137,7 @@ func tlutDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 func tlutCheckStrength(v float64) error {
 	if math.IsNaN(v) || math.IsInf(v, 0) || v < 0 || v > 1 {
-		return clikit.Usagef("-strength must be between 0 and 1, got %v", v)
+		return clikit.Usagef("-mix must be between 0 and 1, got %v", v)
 	}
 	return nil
 }

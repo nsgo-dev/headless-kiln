@@ -42,7 +42,7 @@ type PsdResult struct {
 	Hidden    string `json:"hidden"`
 	Sheet     string `json:"sheet"`
 	Atlas     string `json:"atlas"`
-	// AtlasFormat is -format.
+	// AtlasFormat is -atlas-format.
 	AtlasFormat string `json:"atlasFormat"`
 	SheetWidth  int    `json:"sheetWidth"`
 	SheetHeight int    `json:"sheetHeight"`
@@ -63,8 +63,8 @@ func definePsd(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 		lo                              = layersprite.DefaultOptions()
 	)
 	fs.StringVar(&out, "o", "", "sheet PNG `file` (default <file>.png)")
-	fs.StringVar(&atlasPath, "atlas", "", "atlas metadata `file` (default -o with the extension -format writes)")
-	fs.StringVar(&format, "format", mediasprite.SpriteAtlasFormatJSON, "atlas metadata `format`, as kiln texatlas writes it: "+strings.Join(mediasprite.SpriteAtlasFormats, ", "))
+	fs.StringVar(&atlasPath, "atlas", "", "atlas metadata `file` (default -o with the extension -atlas-format writes)")
+	fs.StringVar(&format, "atlas-format", mediasprite.SpriteAtlasFormatJSON, "atlas metadata `format`, as kiln texatlas writes it: "+strings.Join(mediasprite.SpriteAtlasFormats, ", "))
 	lo.Define(fs, "")
 	fs.StringVar(&rigPath, "rig2d", "", "also write a kiln rig2d skeleton `file` (.skeleton.yaml) of the parts in draw order, each on a bone from its centre, which kiln rig2d -in <file> -skeleton reads")
 	fs.IntVar(&maxSize, "max-size", mediasprite.DefaultSpriteAtlasMaxSize, fmt.Sprintf("largest sheet side in `pixels` (%d-%d)", mediasprite.MinSpriteAtlasMaxSize, mediasprite.MaxSpriteAtlasMaxSize))
@@ -86,7 +86,7 @@ func definePsd(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) error 
 		}
 		fmtName, err := mediasprite.ParseSpriteAtlasFormat(format)
 		if err != nil {
-			return clicore.Usagef("-format: %v", err)
+			return clicore.Usagef("-atlas-format: %v", err)
 		}
 		if maxSize < mediasprite.MinSpriteAtlasMaxSize || maxSize > mediasprite.MaxSpriteAtlasMaxSize {
 			return clicore.Usagef("-max-size must be between %d and %d, got %d", mediasprite.MinSpriteAtlasMaxSize, mediasprite.MaxSpriteAtlasMaxSize, maxSize)

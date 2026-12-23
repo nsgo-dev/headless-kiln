@@ -48,11 +48,11 @@ func TestTexheightbakeOperations(t *testing.T) {
 	}
 	normGL := clikittest.ReadNRGBA(t, filepath.Join(outGL, "normal.png"))
 
-	// DirectX + -tile=false + text output.
+	// DirectX + -wrap=false + text output.
 	outDX := filepath.Join(dir, "out_dx")
 	stdout.Reset()
 	stderr.Reset()
-	if code := Run([]string{"texheightbake", inPath, "-out-dir", outDX, "-strength", "6", "-directx", "-tile=false"}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"texheightbake", inPath, "-out-dir", outDX, "-strength", "6", "-directx", "-wrap=false"}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texheightbake dx exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outDX) || !strings.Contains(stdout.String(), "directx") {

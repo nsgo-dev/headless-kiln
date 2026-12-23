@@ -69,8 +69,8 @@ func TestTexStripesCLIOperations(t *testing.T) {
 		"-pattern", "racing",
 		"-preset", "racing-red",
 		"-repeat", "2",
-		"-color-a", "#EF4444",
-		"-color-b", "#F8FAFC",
+		"-color1", "#EF4444",
+		"-color2", "#F8FAFC",
 		"-o", raceOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("gen tex stripes text mode exit %d, stderr=%s", code, stderr.String())
@@ -113,7 +113,7 @@ func TestTexStripesCLIUsageErrors(t *testing.T) {
 
 	// Invalid hex color fails with ExitFailed and valid JSON failure envelope when -json is set.
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "tex", "stripes", "-color-a", "#ZZZZZZ", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
+	if code := Run([]string{"gen", "tex", "stripes", "-color1", "#ZZZZZZ", "-o", outPath, "-json"}, nil, &stdout, &stderr); code != ExitFailed {
 		t.Fatalf("invalid color exit %d, want ExitFailed (%d); stderr=%s", code, ExitFailed, stderr.String())
 	}
 	var failDoc clikit.Result

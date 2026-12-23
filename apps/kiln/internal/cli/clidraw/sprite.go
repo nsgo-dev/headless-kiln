@@ -239,7 +239,7 @@ func defineSprite(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.BoolVar(&dither, "dither", false, "ordered (4x4 Bayer) dithering when mapping to -palette")
 	fs.StringVar(&outlineArg, "outline", "", "-pixel-art 1px outline colour `#rrggbb` drawn around each sprite's opaque pixels")
 	fs.BoolVar(&trim, "trim", false, "crop each frame to its opaque pixels and pack the frames in rows; the atlas gives each frame's place in its cell as trim")
-	fs.BoolVar(&pot, "pot", false, "round the sheet's width and height up to powers of two")
+	fs.BoolVar(&pot, "pow2", false, "round the sheet's width and height up to powers of two")
 	fs.BoolVar(&fit, "fit", true, "frame each subject tightly: one scale for all its directions and frames, the largest at which its posed vertices fit each cell less -margin, with the ground anchor at the same pixel of every cell (orthographic only; -fit=false frames its bounding sphere)")
 	fs.IntVar(&margin, "margin", 1, "-fit: pixels `N` kept clear around the subject on every side of a cell")
 	fs.StringVar(&ppmArg, "ppm", "", "-fit scale for every subject: pixels per metre `N`, or shared for the largest at which every subject fits (default each subject's own)")

@@ -39,7 +39,7 @@ func tsdfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&threshold, "threshold", 0.5, "mask binarization `threshold` in [0..1]")
 	fs.Float64Var(&spread, "spread", 16.0, "SDF falloff `radius` in pixels (>0)")
 	fs.BoolVar(&invert, "invert", false, "swap inside and outside mask regions")
-	fs.BoolVar(&tile, "tile", false, "enable periodic toroidal wrapping for seamless tileable masks")
+	fs.BoolVar(&tile, "wrap", false, "enable periodic toroidal wrapping for seamless tileable masks")
 	fs.BoolVar(&alphaCopy, "alpha-copy", false, "write the baked SDF into the output alpha channel as well as RGB")
 	fs.StringVar(&out, "o", "", "output grayscale RGBA PNG or JPEG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

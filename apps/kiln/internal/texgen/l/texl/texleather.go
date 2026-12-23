@@ -37,7 +37,7 @@ func tltrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 	fs.IntVar(&width, "width", mediatexmagic.DefaultTexLeatherWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediatexmagic.MinTexLeatherDim, mediatexmagic.MaxTexLeatherDim))
 	fs.IntVar(&height, "height", mediatexmagic.DefaultTexLeatherHeight, fmt.Sprintf("output texture `height` in pixels (%d..%d)", mediatexmagic.MinTexLeatherDim, mediatexmagic.MaxTexLeatherDim))
-	fs.StringVar(&modeStr, "mode", string(mediatexmagic.DefaultTexLeatherMode), "leather surface `mode` ("+strings.Join(mediatexmagic.ListTexLeatherModes(), ", ")+")")
+	fs.StringVar(&modeStr, "style", string(mediatexmagic.DefaultTexLeatherMode), "leather surface `style` ("+strings.Join(mediatexmagic.ListTexLeatherModes(), ", ")+")")
 	fs.StringVar(&presetStr, "preset", string(mediatexmagic.DefaultTexLeatherPreset), "color palette `preset` ("+strings.Join(mediatexmagic.ListTexLeatherPresets(), ", ")+")")
 	fs.IntVar(&scale, "scale", mediatexmagic.DefaultTexLeatherScale, fmt.Sprintf("periodic cell or panel repeat `scale` across the tile (%d..%d)", mediatexmagic.MinTexLeatherScale, mediatexmagic.MaxTexLeatherScale))
 	fs.Float64Var(&wear, "wear", mediatexmagic.DefaultTexLeatherWear, fmt.Sprintf("distress creases, scuff lightening, and patina `wear` (%g..%g)", mediatexmagic.MinTexLeatherWear, mediatexmagic.MaxTexLeatherWear))
@@ -56,7 +56,7 @@ func tltrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 
 		mode, err := mediatexmagic.ParseTexLeatherMode(modeStr)
 		if err != nil {
-			return clikit.Usagef("-mode: %v", err)
+			return clikit.Usagef("-style: %v", err)
 		}
 		preset, err := mediatexmagic.ParseTexLeatherPreset(presetStr)
 		if err != nil {

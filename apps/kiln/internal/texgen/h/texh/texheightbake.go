@@ -36,7 +36,7 @@ func thbkDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outDir, "out-dir", "", "output `directory` for normal.png, ao.png, curvature.png and heightbake.json (required)")
 	fs.Float64Var(&strength, "strength", 4.0, "normal gradient `multiplier` (0.1..32)")
 	fs.BoolVar(&directX, "directx", false, "invert green channel for DirectX -Y normal convention")
-	fs.BoolVar(&tile, "tile", true, "wrap coordinates toroidally so seamless heightmaps stay tileable across borders")
+	fs.BoolVar(&tile, "wrap", true, "wrap coordinates toroidally so seamless heightmaps stay tileable across borders")
 	fs.IntVar(&aoRadius, "ao-radius", 8, "horizon ray-march radius in `pixels` for ambient occlusion (1..32)")
 	fs.Float64Var(&aoStrength, "ao-strength", 1.5, "ambient occlusion `intensity` (0..4)")
 	fs.Float64Var(&curvatureStrength, "curvature-strength", 4.0, "discrete Laplacian curvature `multiplier` (0.1..16)")

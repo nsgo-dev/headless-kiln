@@ -42,7 +42,7 @@ func tn2aoDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&strength, "strength", defaults.Strength, "ambient occlusion `strength` multiplier (>0)")
 	fs.Float64Var(&power, "power", defaults.Power, "ambient occlusion contrast gamma `exponent` (>0)")
 	fs.Float64Var(&bias, "bias", defaults.Bias, "minimum horizon elevation `bias` to ignore flat-surface noise (0..0.5)")
-	fs.BoolVar(&flipY, "flip-y", defaults.FlipY, "flip green channel for DirectX (-Y) tangent-space normal maps")
+	fs.BoolVar(&flipY, "directx", defaults.FlipY, "read the input as a DirectX (-Y, green down) normal map instead of an OpenGL (+Y) one")
 	fs.BoolVar(&wrap, "wrap", defaults.Wrap, "wrap border sampling toroidally for seamless tiling")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

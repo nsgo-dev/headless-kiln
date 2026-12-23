@@ -112,7 +112,7 @@ func TestTexHaldCLIOperations(t *testing.T) {
 		"texhald",
 		"-in", inPath,
 		"-lut", invHaldPath,
-		"-strength", "0.5",
+		"-mix", "0.5",
 		"-o", outHaldPath,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texhald apply hald exit %d, stderr=%s", code, stderr.String())
@@ -146,8 +146,8 @@ func TestTexHaldCLIUsageAndFailureErrors(t *testing.T) {
 		{"texhald", "-size", "65", "-o", outPath},
 		{"texhald", "-level", "1", "-o", outPath},
 		{"texhald", "-level", "17", "-o", outPath},
-		{"texhald", "-strength", "-0.1", "-o", outPath},
-		{"texhald", "-strength", "1.5", "-o", outPath},
+		{"texhald", "-mix", "-0.1", "-o", outPath},
+		{"texhald", "-mix", "1.5", "-o", outPath},
 		{"texhald", "-in", inPath, "-o", outPath},
 		{"texhald", "-lut", badLUTPath, "-o", outPath},
 		{"texhald", "-mode", "apply", "-in", inPath, "-o", outPath},

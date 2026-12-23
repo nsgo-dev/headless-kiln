@@ -39,7 +39,7 @@ func th2nDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&filter, "filter", mediatexheight2normal.TexHeight2NormalFilterSobel, "gradient `filter`: sobel, scharr, prewitt, or central")
 	fs.StringVar(&channel, "channel", mediatexheight2normal.TexHeight2NormalChannelLuma, "height source `channel`: luma, r, g, b, or a")
 	fs.Float64Var(&strength, "strength", 2.0, "slope `multiplier` before normalization (> 0)")
-	fs.BoolVar(&flipY, "flip-y", false, "flip green channel from OpenGL (+Y up) to DirectX (-Y down)")
+	fs.BoolVar(&flipY, "directx", false, "write the normal map in the DirectX convention (-Y, green down) instead of OpenGL's (+Y)")
 	fs.BoolVar(&invert, "invert", false, "invert height values before differentiating")
 	fs.BoolVar(&wrap, "wrap", true, "wrap border sampling seamlessly for tileable heightmaps (clamp when false)")
 	fs.Float64Var(&blur, "blur", 0, "optional Gaussian pre-smoothing `sigma` in pixels (>= 0)")

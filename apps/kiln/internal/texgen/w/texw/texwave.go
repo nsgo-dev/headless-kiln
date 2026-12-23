@@ -57,8 +57,8 @@ func twavDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&detailRoughness, "detail-roughness", mediatexwear.DefaultTexWaveDetailRoughness, fmt.Sprintf("distortion octave `roughness` (%g..%g)", mediatexwear.MinTexWaveDetailRoughness, mediatexwear.MaxTexWaveDetailRoughness))
 	fs.Float64Var(&phase, "phase", mediatexwear.DefaultTexWavePhase, "wave phase `offset` in radians")
 	fs.Int64Var(&seed, "seed", mediatexwear.DefaultTexWaveSeed, "deterministic RNG `seed` for distortion")
-	fs.StringVar(&colorA, "color-a", mediatexwear.DefaultTexWaveColorA, "low-value hex `color` (#RRGGBB)")
-	fs.StringVar(&colorB, "color-b", mediatexwear.DefaultTexWaveColorB, "high-value hex `color` (#RRGGBB)")
+	fs.StringVar(&colorA, "color1", mediatexwear.DefaultTexWaveColorA, "low-value hex `color` (#RRGGBB)")
+	fs.StringVar(&colorB, "color2", mediatexwear.DefaultTexWaveColorB, "high-value hex `color` (#RRGGBB)")
 	fs.BoolVar(&invert, "invert", false, "invert output values (1 - x)")
 	fs.StringVar(&out, "o", "", "output wave PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -123,10 +123,10 @@ func twavDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if math.IsNaN(phase) || math.IsInf(phase, 0) {
 			return clikit.Usagef("-phase must be finite, got %v", phase)
 		}
-		if err := twavCheckHex("color-a", colorA); err != nil {
+		if err := twavCheckHex("color1", colorA); err != nil {
 			return err
 		}
-		if err := twavCheckHex("color-b", colorB); err != nil {
+		if err := twavCheckHex("color2", colorB); err != nil {
 			return err
 		}
 

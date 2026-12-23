@@ -50,7 +50,7 @@ func tcshDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&margin, "margin", defaults.Margin, "outer border margin in `pixels` (>=0)")
 	fs.StringVar(&bgColor, "bg-color", defaults.BgColor, "background `color`: transparent, #RRGGBB or #RRGGBBAA")
 	fs.StringVar(&align, "align", defaults.Align, "frame `alignment` inside each cell: center, top-left or bottom-center")
-	fs.BoolVar(&pot, "pot", defaults.PowerOfTwo, "pad output canvas up to power-of-two dimensions (top-left anchored)")
+	fs.BoolVar(&pot, "pow2", defaults.PowerOfTwo, "pad output canvas up to power-of-two dimensions (top-left anchored)")
 	fs.StringVar(&manifestPath, "manifest", defaults.ManifestPath, "optional output JSON manifest `file` with cell coordinates and UVs")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

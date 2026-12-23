@@ -41,7 +41,7 @@ func TestTexRoughCLIOperations(t *testing.T) {
 		"-radius", "3",
 		"-contrast", "1.1",
 		"-gamma", "0.95",
-		"-tile=true",
+		"-wrap=true",
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -71,14 +71,14 @@ func TestTexRoughCLIOperations(t *testing.T) {
 		t.Fatalf("expected grayscale RGB, got %+v", c)
 	}
 
-	// Text output with -gloss and -tile=false.
+	// Text output with -gloss and -wrap=false.
 	glossOut := filepath.Join(dir, "gloss.png")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"texroughness", inPath,
 		"-gloss",
-		"-tile=false",
+		"-wrap=false",
 		"-o", glossOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texroughness gloss exit %d, stderr=%s", code, stderr.String())

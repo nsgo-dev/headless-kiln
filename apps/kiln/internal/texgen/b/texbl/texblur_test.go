@@ -30,10 +30,10 @@ func TestTexBlurCLIOperations(t *testing.T) {
 	}
 	clikittest.WriteNRGBA(t, inPath, src)
 
-	// Gaussian + -tile + -json.
+	// Gaussian + -wrap + -json.
 	gaussOut := filepath.Join(dir, "gauss.png")
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"texblur", inPath, "-mode", "gaussian", "-radius", "2.5", "-tile", "-json", "-o", gaussOut}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"texblur", inPath, "-mode", "gaussian", "-radius", "2.5", "-wrap", "-json", "-o", gaussOut}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texblur gaussian exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 	var doc tblrResult
@@ -146,7 +146,7 @@ func TestTexBlurCLIMergedModes(t *testing.T) {
 	if px.A == 0 || px.R != 220 || px.G != 90 || px.B != 40 {
 		t.Fatalf("premultiplied box blur fringe = %+v, want the square's colour with some alpha", px)
 	}
-	if doc := run("-mode", "bilateral", "-radius", "3", "-sigma-space", "1.5", "-iterations", "2", "-tile"); doc.SigmaSpace != 1.5 || doc.Iterations != 2 {
+	if doc := run("-mode", "bilateral", "-radius", "3", "-sigma-space", "1.5", "-iterations", "2", "-wrap"); doc.SigmaSpace != 1.5 || doc.Iterations != 2 {
 		t.Fatalf("bilateral report: %+v", doc.TexBlurReport)
 	}
 	if doc := run("-mode", "highpass", "-radius", "1", "-amount", "8", "-luma-only"); doc.Mode != "highpass" || !doc.LumaOnly {

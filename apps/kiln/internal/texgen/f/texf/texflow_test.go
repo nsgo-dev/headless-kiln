@@ -58,7 +58,7 @@ func TestTexFlowCLIOperations(t *testing.T) {
 		"-spiral", "0.3",
 		"-center-x", "0.4",
 		"-center-y", "0.6",
-		"-flip-y",
+		"-directx",
 		"-blue-speed=false",
 		"-o", vortexOut,
 	}, nil, &stdout, &stderr); code != ExitOK {

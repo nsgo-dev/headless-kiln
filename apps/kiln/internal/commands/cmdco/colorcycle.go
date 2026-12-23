@@ -210,7 +210,7 @@ func colorcycleDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.StringVar(&out, "o", "", "output `file`: a .png sprite sheet with its atlas JSON, or an animated .gif (default <image>-colorcycle.png, or none with -runtime)")
 	fs.IntVar(&columns, "cols", 0, "frames per row of the sheet (default all in one row)")
 	fs.StringVar(&meta, "meta", "", "the sheet's atlas JSON `file` (default -o with .json)")
-	fs.StringVar(&format, "format", spritesheet.FormatKiln, "atlas JSON `format`: kiln, or texturepacker (JSON Hash with a frame tag, which NSGo Game's sprite.LoadAtlas and most engines read)")
+	fs.StringVar(&format, "atlas-format", spritesheet.FormatKiln, "atlas JSON `format`: kiln, or texturepacker (JSON Hash with a frame tag, which NSGo Game's sprite.LoadAtlas and most engines read)")
 	fs.StringVar(&runtime, "runtime", "", "also write to this `directory` the palette and index textures, an NSGo Game WGSL material and a Godot shader that cycle on the GPU, and a JSON file listing them")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -237,7 +237,7 @@ func colorcycleDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		case columns < 0:
 			return clikit.Usagef("-cols must not be negative, got %d", columns)
 		case format != spritesheet.FormatKiln && format != spritesheet.FormatTexturePacker:
-			return clikit.Usagef("-format must be kiln or texturepacker, got %q", format)
+			return clikit.Usagef("-atlas-format must be kiln or texturepacker, got %q", format)
 		}
 		if out == "" && runtime == "" {
 			out = strings.TrimSuffix(in, filepath.Ext(in)) + "-colorcycle.png"
@@ -246,8 +246,8 @@ func colorcycleDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 		if out != "" && ext != ".png" && ext != ".gif" {
 			return clikit.Usagef("-o must end in .png or .gif, got %q", out)
 		}
-		if ext != ".png" && (set["meta"] || set["cols"] || set["format"]) {
-			return clikit.Usagef("-meta, -cols and -format describe a .png sheet; -o is %q", out)
+		if ext != ".png" && (set["meta"] || set["cols"] || set["atlas-format"]) {
+			return clikit.Usagef("-meta, -cols and -atlas-format describe a .png sheet; -o is %q", out)
 		}
 		if ext == ".png" && meta == "" {
 			meta = strings.TrimSuffix(out, filepath.Ext(out)) + ".json"

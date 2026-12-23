@@ -37,7 +37,7 @@ func defineTexBlend(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 	)
 
 	fs.StringVar(&modeStr, "mode", string(mediasprite.TexBlendMix), "blend `mode`: mix, multiply, screen, overlay, soft-light, add, subtract, darken, lighten or normal-rnm")
-	fs.Float64Var(&factor, "factor", 1.0, "global blend `strength` in [0, 1]")
+	fs.Float64Var(&factor, "mix", 1.0, "global blend `strength` in [0, 1]")
 	fs.StringVar(&maskPath, "mask", "", "optional grayscale PNG `mask` modulating per-pixel blend factor")
 	fs.Float64Var(&tileLayer, "tile-layer", 1.0, "repeat tiling `factor` for the layer texture (> 0)")
 	fs.BoolVar(&directX, "directx", false, "treat normal maps as DirectX (-Y-up) in normal-rnm mode")
@@ -56,7 +56,7 @@ func defineTexBlend(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			return clicore.Usagef("-mode: %v", err)
 		}
 		if math.IsNaN(factor) || math.IsInf(factor, 0) || factor < 0 || factor > 1 {
-			return clicore.Usagef("-factor must be between 0 and 1, got %v", factor)
+			return clicore.Usagef("-mix must be between 0 and 1, got %v", factor)
 		}
 		if math.IsNaN(tileLayer) || math.IsInf(tileLayer, 0) || tileLayer <= 0 {
 			return clicore.Usagef("-tile-layer must be > 0, got %v", tileLayer)

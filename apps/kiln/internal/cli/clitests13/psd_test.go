@@ -148,7 +148,7 @@ func TestPsdHero(t *testing.T) {
 		t.Fatal(err)
 	}
 	sheet, layout := filepath.Join(dir, "out", "hero.png"), filepath.Join(dir, "out", "layout.skeleton.yaml")
-	doc := runPsd(t, in, "-o", sheet, "-format", "phaser", "-groups", "flatten", "-rig2d", layout)
+	doc := runPsd(t, in, "-o", sheet, "-atlas-format", "phaser", "-groups", "flatten", "-rig2d", layout)
 	var names []string
 	for _, s := range doc.Sprites {
 		names = append(names, s.Name)
@@ -200,7 +200,7 @@ func TestPsdHero(t *testing.T) {
 
 	// A second run writes the same bytes.
 	sheet2 := filepath.Join(dir, "again", "hero.png")
-	runPsd(t, in, "-o", sheet2, "-format", "phaser", "-groups", "flatten")
+	runPsd(t, in, "-o", sheet2, "-atlas-format", "phaser", "-groups", "flatten")
 	for _, pair := range [][2]string{{sheet, sheet2}, {doc.Atlas, strings.TrimSuffix(sheet2, ".png") + ".json"}} {
 		a, _ := os.ReadFile(pair[0])
 		b, _ := os.ReadFile(pair[1])
@@ -339,7 +339,7 @@ func TestPsdUsage(t *testing.T) {
 		{"psd", filepath.Join(dir, "hero.png")},
 		{"psd", in, "-groups", "folders"},
 		{"psd", in, "-hidden", "show"},
-		{"psd", in, "-format", "bogus"},
+		{"psd", in, "-atlas-format", "bogus"},
 		{"psd", in, "-o", in},
 		{"rig2d", "-in", in, "-frame", "1"},
 	} {

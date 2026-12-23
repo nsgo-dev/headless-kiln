@@ -35,7 +35,7 @@ func TestTexHeight2NormalCLIOperations(t *testing.T) {
 		"-filter", "scharr",
 		"-channel", "luma",
 		"-strength", "6.0",
-		"-flip-y",
+		"-directx",
 		"-wrap=false",
 		"-blur", "0.8",
 		"-json",

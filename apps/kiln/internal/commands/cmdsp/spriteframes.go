@@ -61,7 +61,7 @@ func spriteframesDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 	fs.Float64Var(&scale, "scale", 0, "scale the frames by this `factor` with nearest-neighbour sampling")
 	fs.Float64Var(&fps, "fps", 0, "frame `rate` replacing the source's timing (default a GIF's delays, else a manifest.json's fps, else 12)")
 	fs.BoolVar(&dedupe, "dedupe", false, "merge identical consecutive frames into one frame shown for their total time")
-	fs.StringVar(&format, "format", mediasprite.SpriteAtlasFormatPhaser, "atlas metadata `format`, as kiln texatlas takes it: phaser (TexturePacker JSON Hash with frame tags, which NSGo Game's sprite.LoadAtlas plays), godot, json, unity, libgdx, spine, starling, cocos2d or nsgo; phaser, godot and json carry the frame times")
+	fs.StringVar(&format, "atlas-format", mediasprite.SpriteAtlasFormatPhaser, "atlas metadata `format`, as kiln texatlas takes it: phaser (TexturePacker JSON Hash with frame tags, which NSGo Game's sprite.LoadAtlas plays), godot, json, unity, libgdx, spine, starling, cocos2d or nsgo; phaser, godot and json carry the frame times")
 	fs.IntVar(&maxSize, "max-size", mediasprite.DefaultSpriteAtlasMaxSize, "maximum atlas width and height in `pixels`")
 	fs.BoolVar(&pow2, "pow2", false, "round the atlas's width and height up to powers of two, for engines or GPUs that need them; by default it is the tightest rectangle that holds the frames")
 	fs.IntVar(&pad, "pad", 2, "transparent `pixels` between packed frames")
@@ -85,7 +85,7 @@ func spriteframesDefine(a *clikit.IO, fs *flag.FlagSet) func([]string) error {
 			return clikit.Usagef("-name must be a file name without path separators, got %q", name)
 		}
 		if _, err := mediasprite.ParseSpriteAtlasFormat(format); err != nil {
-			return clikit.Usagef("-format: %v", err)
+			return clikit.Usagef("-atlas-format: %v", err)
 		}
 		if maxSize < mediasprite.MinSpriteAtlasMaxSize || maxSize > mediasprite.MaxSpriteAtlasMaxSize {
 			return clikit.Usagef("-max-size must be between %d and %d, got %d", mediasprite.MinSpriteAtlasMaxSize, mediasprite.MaxSpriteAtlasMaxSize, maxSize)

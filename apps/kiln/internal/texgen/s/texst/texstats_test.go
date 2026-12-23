@@ -33,7 +33,7 @@ func TestTexStatsCLIPlainAndJSONPass(t *testing.T) {
 	})
 
 	var out, errBuf bytes.Buffer
-	code := Run([]string{"texstats", "-max-size", "128", "-require-pot", "-require-square", "-require-mul4", "-require-opaque", "-max-seam-error", "0.01", inPath}, nil, &out, &errBuf)
+	code := Run([]string{"texstats", "-max-size", "128", "-require-pow2", "-require-square", "-require-mul4", "-require-opaque", "-max-seam-error", "0.01", inPath}, nil, &out, &errBuf)
 	if code != ExitOK {
 		t.Fatalf("Run plain = %d, want %d; stderr=%s", code, ExitOK, errBuf.String())
 	}
@@ -43,7 +43,7 @@ func TestTexStatsCLIPlainAndJSONPass(t *testing.T) {
 
 	out.Reset()
 	errBuf.Reset()
-	code = Run([]string{"texstats", "-json", "-require-pot", "-require-mul4", inPath}, nil, &out, &errBuf)
+	code = Run([]string{"texstats", "-json", "-require-pow2", "-require-mul4", inPath}, nil, &out, &errBuf)
 	if code != ExitOK {
 		t.Fatalf("Run json = %d, want %d; stderr=%s", code, ExitOK, errBuf.String())
 	}
@@ -67,7 +67,7 @@ func TestTexStatsCLIBudgetFail(t *testing.T) {
 
 	// Plain text failure prints report to stdout and exits 1.
 	var out, errBuf bytes.Buffer
-	code := Run([]string{"texstats", "-max-size", "32", "-require-pot", "-require-mul4", "-require-opaque", "-max-seam-error", "0.05", inPath}, nil, &out, &errBuf)
+	code := Run([]string{"texstats", "-max-size", "32", "-require-pow2", "-require-mul4", "-require-opaque", "-max-seam-error", "0.05", inPath}, nil, &out, &errBuf)
 	if code != ExitFailed {
 		t.Fatalf("Run plain fail = %d, want %d", code, ExitFailed)
 	}
@@ -78,7 +78,7 @@ func TestTexStatsCLIBudgetFail(t *testing.T) {
 	// JSON failure prints full report JSON to stdout with ok=false, pass=false and exits 1.
 	out.Reset()
 	errBuf.Reset()
-	code = Run([]string{"texstats", "-json", "-max-size", "32", "-require-pot", "-require-square", "-require-mul4", "-require-opaque", "-max-seam-error", "0.05", inPath}, nil, &out, &errBuf)
+	code = Run([]string{"texstats", "-json", "-max-size", "32", "-require-pow2", "-require-square", "-require-mul4", "-require-opaque", "-max-seam-error", "0.05", inPath}, nil, &out, &errBuf)
 	if code != ExitFailed {
 		t.Fatalf("Run json fail = %d, want %d", code, ExitFailed)
 	}

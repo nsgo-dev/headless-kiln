@@ -133,7 +133,7 @@ func TestSpriteframesUsage(t *testing.T) {
 		{src, "-o", "x", "-loop", "3"},
 		{src, "-o", "x", "-anchor", "left"},
 		{src, "-o", "x", "-height", "8", "-scale", "2"},
-		{src, "-o", "x", "-format", "gif"},
+		{src, "-o", "x", "-atlas-format", "gif"},
 		{src, "-o", "x", "-gif", "a.png"},
 		{src, "-o", "x", "-name", "a/b"},
 	} {

@@ -79,8 +79,8 @@ func TestTexGammaCLIUsageErrors(t *testing.T) {
 		{"texgamma"},
 		{"texgamma", inPath},
 		{"texgamma", inPath, "-op", "invalid", "-o", outPath},
-		{"texgamma", inPath, "-op", "pow", "-gamma", "0.01", "-o", outPath},
-		{"texgamma", inPath, "-op", "pow", "-gamma", "11", "-o", outPath},
+		{"texgamma", inPath, "-op", "pow", "-exponent", "0.01", "-o", outPath},
+		{"texgamma", inPath, "-op", "pow", "-exponent", "11", "-o", outPath},
 		{"texgamma", inPath, "-op", "exposure", "-ev", "-11", "-o", outPath},
 		{"texgamma", inPath, "-op", "exposure", "-ev", "11", "-o", outPath},
 	}

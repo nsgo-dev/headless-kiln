@@ -54,9 +54,9 @@ func tvorDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Int64Var(&seed, "seed", mediatexwear.DefaultTexVoronoiSeed, "deterministic integer `seed`")
 	fs.BoolVar(&invert, "invert", false, "invert output values (1 - v)")
 	fs.IntVar(&octaves, "octaves", mediatexwear.DefaultTexVoronoiOctaves, fmt.Sprintf("fBm `octaves` (%d..%d) for scalar features: each adds the feature at twice the cell frequency and half the weight", mediatexwear.MinTexVoronoiOctaves, mediatexwear.MaxTexVoronoiOctaves))
-	fs.BoolVar(&normalize, "normalize", false, "stretch a scalar feature's values to the full range before -invert and the -color-a to -color-b tint")
-	fs.StringVar(&colorA, "color-a", mediatexwear.DefaultTexVoronoiColorA, "low-value `#RRGGBB` hex tint for grayscale modes")
-	fs.StringVar(&colorB, "color-b", mediatexwear.DefaultTexVoronoiColorB, "high-value `#RRGGBB` hex tint for grayscale modes")
+	fs.BoolVar(&normalize, "normalize", false, "stretch a scalar feature's values to the full range before -invert and the -color1 to -color2 tint")
+	fs.StringVar(&colorA, "color1", mediatexwear.DefaultTexVoronoiColorA, "low-value `#RRGGBB` hex tint for grayscale modes")
+	fs.StringVar(&colorB, "color2", mediatexwear.DefaultTexVoronoiColorB, "high-value `#RRGGBB` hex tint for grayscale modes")
 	fs.StringVar(&out, "o", "", "output Voronoi PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

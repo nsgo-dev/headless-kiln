@@ -44,7 +44,7 @@ func tpswDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&mode, "mode", defaults.Mode, "swap `mode`: exact, nearest, or preserve-luma")
 	fs.Float64Var(&tolerance, "tolerance", defaults.Tolerance, "Euclidean RGB match `tolerance` in [0..1.74] for exact and preserve-luma modes")
 	fs.Float64Var(&softness, "softness", defaults.Softness, "smooth edge feather `width` in [0..1] around tolerance")
-	fs.Float64Var(&strength, "strength", defaults.Strength, "blend `weight` in [0..1] between original and swapped color")
+	fs.Float64Var(&strength, "mix", defaults.Strength, "blend `weight` in [0..1] between original and swapped color")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
@@ -70,7 +70,7 @@ func tpswDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-softness must be in [0, 1], got %v", softness)
 		}
 		if math.IsNaN(strength) || math.IsInf(strength, 0) || strength < 0 || strength > 1.0 {
-			return clikit.Usagef("-strength must be in [0, 1], got %v", strength)
+			return clikit.Usagef("-mix must be in [0, 1], got %v", strength)
 		}
 
 		hasMap := strings.TrimSpace(mapSpec) != ""

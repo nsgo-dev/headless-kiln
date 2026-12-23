@@ -48,8 +48,8 @@ func tnoiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&gain, "gain", mediasprite.DefaultTexNoiseGain, fmt.Sprintf("amplitude `persistence` per octave (%g..%g)", mediasprite.MinTexNoiseGain, mediasprite.MaxTexNoiseGain))
 	fs.Float64Var(&contrast, "contrast", mediasprite.DefaultTexNoiseContrast, fmt.Sprintf("contrast `multiplier` around 0.5 (%g..%g)", mediasprite.MinTexNoiseContrast, mediasprite.MaxTexNoiseContrast))
 	fs.BoolVar(&invert, "invert", false, "invert output values (1 - x)")
-	fs.StringVar(&colorA, "color-a", mediasprite.DefaultTexNoiseColorA, "low-value hex `color` (#RRGGBB)")
-	fs.StringVar(&colorB, "color-b", mediasprite.DefaultTexNoiseColorB, "high-value hex `color` (#RRGGBB)")
+	fs.StringVar(&colorA, "color1", mediasprite.DefaultTexNoiseColorA, "low-value hex `color` (#RRGGBB)")
+	fs.StringVar(&colorB, "color2", mediasprite.DefaultTexNoiseColorB, "high-value hex `color` (#RRGGBB)")
 	fs.Int64Var(&seed, "seed", mediasprite.DefaultTexNoiseSeed, "deterministic RNG `seed`")
 	fs.StringVar(&out, "o", "", "output PNG `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -86,10 +86,10 @@ func tnoiDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if err := tnoiCheckFloatRange("contrast", contrast, mediasprite.MinTexNoiseContrast, mediasprite.MaxTexNoiseContrast); err != nil {
 			return err
 		}
-		if err := tnoiCheckHex("color-a", colorA); err != nil {
+		if err := tnoiCheckHex("color1", colorA); err != nil {
 			return err
 		}
-		if err := tnoiCheckHex("color-b", colorB); err != nil {
+		if err := tnoiCheckHex("color2", colorB); err != nil {
 			return err
 		}
 

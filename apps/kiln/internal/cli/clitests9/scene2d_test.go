@@ -291,7 +291,7 @@ func TestSpriteTrimTexturePacker(t *testing.T) {
 	}
 	out := filepath.Join(dir, "walker.png")
 	code, stdout, stderr := clitest1.RunCapture(t, "sprite", filepath.Join(charDir, "character.scene.yaml"), "-anim", filepath.Join(charDir, "walk.cutscene.yaml"), "-fps", "4", "-loop", "-dirs", "4", "-size", "24x24",
-		"-trim", "-pot", "-atlas-format", "texturepacker", "-o", out, "-json")
+		"-trim", "-pow2", "-atlas-format", "texturepacker", "-o", out, "-json")
 	var doc clidraw.SpriteResult
 	clitest1.DecodeOne(t, stdout, &doc)
 	if code != clicore.ExitOK || doc.AtlasFormat != "texturepacker" {

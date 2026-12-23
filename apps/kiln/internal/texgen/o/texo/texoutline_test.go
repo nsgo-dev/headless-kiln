@@ -88,8 +88,8 @@ func TestTexOutlineCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"texoutline"},
 		{"texoutline", inPath},
-		{"texoutline", inPath, "-alpha-cutoff", "-1", "-o", outPath},
-		{"texoutline", inPath, "-alpha-cutoff", "256", "-o", outPath},
+		{"texoutline", inPath, "-alpha-threshold", "-1", "-o", outPath},
+		{"texoutline", inPath, "-alpha-threshold", "256", "-o", outPath},
 		{"texoutline", inPath, "-outline-width", "-1", "-o", outPath},
 		{"texoutline", inPath, "-outline-width", "65", "-o", outPath},
 		{"texoutline", inPath, "-outline-color", "red", "-o", outPath},

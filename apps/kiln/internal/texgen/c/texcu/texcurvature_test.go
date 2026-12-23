@@ -41,7 +41,7 @@ func TestTexCurvCLIOperations(t *testing.T) {
 		"-radius", "3",
 		"-strength", "4.0",
 		"-contrast", "1.2",
-		"-tile=true",
+		"-wrap=true",
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -76,7 +76,7 @@ func TestTexCurvCLIOperations(t *testing.T) {
 		t.Fatalf("expected dark groove, got %+v", groove)
 	}
 
-	// Text output with normal input, directx, convex mode, and -tile=false.
+	// Text output with normal input, directx, convex mode, and -wrap=false.
 	normPath := filepath.Join(dir, "normal.png")
 	clikittest.WriteNRGBA(t, normPath, clikittest.SolidNRGBA(16, 16, color.NRGBA{R: 128, G: 128, B: 255, A: 255}))
 	convexOut := filepath.Join(dir, "convex.png")
@@ -87,7 +87,7 @@ func TestTexCurvCLIOperations(t *testing.T) {
 		"-input", "normal",
 		"-mode", "convex",
 		"-directx",
-		"-tile=false",
+		"-wrap=false",
 		"-o", convexOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texcurvature normal exit %d, stderr=%s", code, stderr.String())

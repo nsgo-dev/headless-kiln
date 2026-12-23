@@ -69,14 +69,14 @@ func TestTexNormalBlendCLIOperations(t *testing.T) {
 		t.Fatalf("expected alpha=255, got %d", got.NRGBAAt(12, 8).A)
 	}
 
-	// Text mode with whiteout and -flip-out-y.
+	// Text mode with whiteout and -directx.
 	outText := filepath.Join(dir, "whiteout.png")
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
 		"texnormalblend", basePath, detailPath,
 		"-method", "whiteout",
-		"-flip-out-y",
+		"-directx",
 		"-o", outText,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texnormalblend text exit %d, stderr=%s", code, stderr.String())
@@ -86,7 +86,7 @@ func TestTexNormalBlendCLIOperations(t *testing.T) {
 	}
 	gotWhiteout := clikittest.ReadNRGBA(t, outText)
 	if gotWhiteout.NRGBAAt(4, 4).G >= 128 {
-		t.Fatalf("expected -flip-out-y to invert G below 128, got %+v", gotWhiteout.NRGBAAt(4, 4))
+		t.Fatalf("expected -directx to invert G below 128, got %+v", gotWhiteout.NRGBAAt(4, 4))
 	}
 }
 

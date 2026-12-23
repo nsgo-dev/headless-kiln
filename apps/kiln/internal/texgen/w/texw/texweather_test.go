@@ -34,7 +34,7 @@ func TestTexWeatherCLIOperations(t *testing.T) {
 		"-amount", "0.6",
 		"-scale", "1.5",
 		"-seed", "11",
-		"-tile=true",
+		"-wrap=true",
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -64,7 +64,7 @@ func TestTexWeatherCLIOperations(t *testing.T) {
 	if code := Run([]string{
 		"texweather", inPath,
 		"-mode", "scratches",
-		"-tile=false",
+		"-wrap=false",
 		"-o", scratchOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texweather scratches exit %d, stderr=%s", code, stderr.String())

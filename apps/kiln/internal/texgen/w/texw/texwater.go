@@ -69,7 +69,7 @@ func twtrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.IntVar(&waves, "waves", gerstner.Waves, "with -preset, the number of harmonic wave components or rain `drops` (2..48)")
 	fs.Float64Var(&strength, "strength", gerstner.Strength, "with -preset, the normal slope `intensity` (> 0)")
 	fs.Float64Var(&windAngle, "wind-angle", gerstner.WindAngle, "with -preset, the dominant wave travel `angle` in degrees")
-	fs.BoolVar(&flipY, "flip-y", gerstner.FlipY, "with -preset, negate green Y for the DirectX -Y normal convention")
+	fs.BoolVar(&flipY, "directx", gerstner.FlipY, "with -preset, write the normal map in the DirectX convention (-Y, green down)")
 
 	return func(args []string) error {
 		if len(args) != 0 {
@@ -83,7 +83,7 @@ func twtrDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		if strings.TrimSpace(preset) != "" {
 			return twtrGerstner(a, set, out, preset, width, height, waves, strength, windAngle, phase, flipY, seed, asJSON)
 		}
-		for _, name := range []string{"waves", "strength", "wind-angle", "flip-y"} {
+		for _, name := range []string{"waves", "strength", "wind-angle", "directx"} {
 			if set[name] {
 				return clikit.Usagef("-%s applies to a -preset normal map", name)
 			}

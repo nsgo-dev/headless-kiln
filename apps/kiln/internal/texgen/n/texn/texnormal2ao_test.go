@@ -56,7 +56,7 @@ func TestTexNormal2AOCLIOperations(t *testing.T) {
 		"-strength", "1.4",
 		"-power", "1.1",
 		"-bias", "0.05",
-		"-flip-y=false",
+		"-directx=false",
 		"-wrap=true",
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {

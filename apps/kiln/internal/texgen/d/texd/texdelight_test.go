@@ -42,7 +42,7 @@ func TestTexDelightCLIOperations(t *testing.T) {
 		"-shadow-floor", "0.08",
 		"-max-gain", "3.0",
 		"-preserve-chroma=true",
-		"-tile=true",
+		"-wrap=true",
 		"-o", outPath,
 		"-json",
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -67,7 +67,7 @@ func TestTexDelightCLIOperations(t *testing.T) {
 		t.Fatalf("expected alpha preserved in output")
 	}
 
-	// Text output with highpass mode and -tile=false.
+	// Text output with highpass mode and -wrap=false.
 	hpOut := filepath.Join(dir, "highpass.png")
 	stdout.Reset()
 	stderr.Reset()
@@ -75,7 +75,7 @@ func TestTexDelightCLIOperations(t *testing.T) {
 		"texdelight", inPath,
 		"-mode", "highpass",
 		"-radius", "10",
-		"-tile=false",
+		"-wrap=false",
 		"-o", hpOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("texdelight highpass exit %d, stderr=%s", code, stderr.String())

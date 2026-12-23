@@ -87,7 +87,7 @@ func TestTexSDFCLIOperations(t *testing.T) {
 		"-channel", "luma",
 		"-mode", "unsigned",
 		"-spread", "4",
-		"-tile",
+		"-wrap",
 		"-invert",
 		"-o", unsignedOut,
 	}, nil, &stdout, &stderr); code != ExitOK {
