@@ -235,7 +235,8 @@ func addPointPrimitives(glb []byte, pts []builtPoints, point func([3]float64) ma
 		views = append(views, v)
 		return len(views) - 1
 	}
-	accessorTypes := []string{"", "SCALAR", "VEC2", "VEC3", "VEC4"}
+	// accessorTypes holds the glTF type of each width customAttributes gives an attribute: one to four components, or 16 for a 4x4 matrix, which ExportGLB writes on a mesh as a MAT4 too.
+	accessorTypes := map[int]string{1: "SCALAR", 2: "VEC2", 3: "VEC3", 4: "VEC4", 16: "MAT4"}
 	addFloats := func(vals []float32, comps int, bounds bool) int {
 		data := make([]byte, 0, 4*len(vals))
 		for _, v := range vals {
