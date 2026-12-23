@@ -100,7 +100,7 @@ func TestMeshGondolaliftCableCarUsageErrors(t *testing.T) {
 		{"gen", "mesh", "gondolaboat", "-style", "venetian", "-lit", "-o", outPath},
 		{"gen", "mesh", "gondolaboat", "-style", "felze", "-seats", "4", "-o", outPath},
 		{"gen", "mesh", "gondolaboat", "-style", "venetian", "-cable-length", "4", "-o", outPath},
-		{"gen", "mesh", "gondolalift", "-style", "scifi", "-open", "-o", outPath},
+		{"gen", "mesh", "gondolalift", "-style", "scifi", "-open", "1", "-o", outPath},
 		{"gen", "mesh", "gondolalift", "-style", "egg", "-hanger-height", "1", "-o", outPath},
 		{"gen", "mesh", "gondolalift", "-style", "red-alpine", "-segments", "7", "-o", outPath},
 		{"gen", "mesh", "gondolalift", "-style", "red-alpine", "-segments", "65", "-o", outPath},

@@ -288,7 +288,7 @@ func TestMeshAmbulanceVanValidationErrors(t *testing.T) {
 		},
 		{
 			name: "open_on_box",
-			args: []string{"gen", "mesh", "ambulance", "-preset", "box", "-open", "-o", out},
+			args: []string{"gen", "mesh", "ambulance", "-preset", "box", "-open", "1", "-o", out},
 			want: "-open",
 		},
 		{
