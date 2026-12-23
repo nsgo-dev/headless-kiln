@@ -171,9 +171,11 @@ func imageBuffer(img *Image, pix image.Image) (*legacytex.ImageBuffer, error) {
 		}
 		return out, nil
 	}
-	var decode func(float32) float32
+	decode := func(v float32) float32 { return v }
 	switch {
-	case data, cs == "linear rec.709", cs == "linear":
+	case data:
+		decode = nil
+	case cs == "linear rec.709", cs == "linear":
 	case cs == "srgb":
 		decode = srgbDecode
 	default:
