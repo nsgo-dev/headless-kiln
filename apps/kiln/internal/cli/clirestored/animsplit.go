@@ -81,10 +81,7 @@ func asplDefineCommand(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 			return clicore.Usagef("-marker-names needs -markers")
 		}
 
-		var (
-			ranges []animimport.AnimSplitRange
-			err    error
-		)
+		var ranges []animimport.AnimSplitRange
 		doc := asplResult{
 			JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "animsplit"},
 		}
