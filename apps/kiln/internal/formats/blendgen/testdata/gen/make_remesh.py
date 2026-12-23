@@ -1,6 +1,6 @@
-# Builds testdata/remesh_<suffix>.blend, meshes run through the Remesh modifier in Voxel mode with different voxel sizes and in Blocks, Smooth and Sharp modes with different octree depths, scales and Remove Disconnected thresholds, and remesh_<suffix>.json.gz, each such mesh as Blender evaluates it: its vertex, edge and face counts, positions and faces, enclosed volume and whether it is smooth, so blendgen can be held to Blender's; and the objects whose settings kiln does not evaluate.
+# Builds testdata/remesh_<suffix>.blend, meshes run through the Remesh modifier in Voxel mode with different voxel sizes and adaptivities and in Blocks, Smooth and Sharp modes with different octree depths, scales and Remove Disconnected thresholds, and remesh_<suffix>.json.gz, each such mesh as Blender evaluates it: its vertex, edge and face counts, positions and faces, enclosed volume and whether it is smooth, so blendgen can be held to Blender's; and the objects whose settings kiln does not evaluate.
 #
-#   timeout 300 Blender -b --factory-startup --python make_remesh.py -- <blendgen testdata dir> <suffix>
+#   timeout 300 Blender -b --factory-startup --disable-autoexec --python make_remesh.py -- <blendgen testdata dir> <suffix>
 import bpy
 import bmesh
 import gzip
@@ -63,6 +63,13 @@ def pieces():
     bpy.ops.object.join()
 
 
+def slab():
+    bpy.ops.mesh.primitive_cube_add(size=2)
+    o = bpy.context.active_object
+    for v in o.data.vertices:
+        v.co = mathutils.Vector((v.co.x * 1.5, v.co.y * 1.5, v.co.z * 0.15))
+
+
 def two_boxes():
     bpy.ops.mesh.primitive_cube_add(size=0.8, location=(-0.6, 0, 0))
     a = bpy.context.active_object
@@ -96,7 +103,14 @@ case("SharpCentredBox", lambda: bpy.ops.mesh.primitive_cube_add(size=2), 0.1, mo
 case("SharpBoxLow", bpy.ops.mesh.primitive_cube_add, 0.1, mode="SHARP", turn=(0.3, 0.2, 0.1), stretch=(1.5, 0.7, 1), shift=(0.4, -0.3, 0.2), sharpness=0.1)
 case("SharpTorusLow", lambda: bpy.ops.mesh.primitive_torus_add(major_radius=1, minor_radius=0.3), 0.1, mode="SHARP", turn=(0.5, 0.2, 0.1), octree_scale=0.99, sharpness=0.05)
 case("SmoothMonkey", lambda: bpy.ops.mesh.primitive_monkey_add(), 0.1, mode="SMOOTH")
-case("Adaptive", lambda: bpy.ops.mesh.primitive_cube_add(), 0.1, golden=False, adaptivity=0.5)
+for a in (0.1, 0.5, 1.0):
+    tag = str(a).replace(".", "")
+    case("AdaptiveSphere" + tag, lambda: bpy.ops.mesh.primitive_uv_sphere_add(radius=1, segments=24, ring_count=12), 0.12, adaptivity=a, shift=(0.013, -0.021, 0.008))
+    case("AdaptiveBox" + tag, lambda: bpy.ops.mesh.primitive_cube_add(size=1.5, rotation=(0.4, 0.3, 0.2)), 0.07, adaptivity=a)
+    case("AdaptivePlane" + tag, slab, 0.06, adaptivity=a, turn=(0.35, 0.2, 0.1))
+case("AdaptiveCube", lambda: bpy.ops.mesh.primitive_cube_add(size=1.3), 0.06, adaptivity=0.3, scale=(2, 1, 1), shift=(0.11, -0.07, 0.03))
+case("AdaptiveTorus", lambda: bpy.ops.mesh.primitive_torus_add(major_radius=1, minor_radius=0.3), 0.05, adaptivity=0.25, smooth=True)
+case("AdaptiveTwoBoxes", two_boxes, 0.03, adaptivity=0.5)
 
 dg = bpy.context.evaluated_depsgraph_get()
 golden = {"unsupported": [o.name for o in unsupported]}

@@ -18,10 +18,10 @@ const (
 // remeshOnSurface is how near the surface, in voxels, a voxel centre counts as on it.
 const remeshOnSurface = 1e-5
 
-// remeshBand is how many voxels from the surface the signed distance Remesh meshes is measured; farther voxels only take their side.
-const remeshBand = 3
+// remeshBand is how many voxels from the surface the signed distance Remesh meshes is measured, as wide as Blender's level set; farther voxels only take their side. Only Adaptivity sees beyond the voxels around the surface, in its central differences.
+const remeshBand = 1
 
-// Remesh is Blender's Remesh modifier. Its Blocks, Smooth and Sharp modes are RemeshOctree's; in Voxel mode it is the surface of the mesh's signed distance field, sampled at voxel centres on multiples of the voxel size in the object's space, meshed where it crosses 0 as Volume to Mesh meshes a grid, a voxel on the surface counting as inside. Each cell between eight voxel centres the surface passes through gets a vertex at the mean of the points where the distance, interpolated linearly along the cell's edges, is 0, and each pair of neighbouring voxels on either side of it a quad facing out. The result keeps the mesh's material slots and none of its attributes; its faces are flat unless Smooth Shading is on. A voxel is inside when a ray from it crosses the surface an odd number of times, so the mesh should be closed and not intersect itself. Distances are exact, where OpenVDB, which Blender meshes with, approximates those of some voxels away from faces that run along the grid, so on other meshes vertices may lie up to a fifth of a voxel from Blender's, a few near sharp edges up to half a voxel. Adaptivity in Voxel mode is an error.
+// Remesh is Blender's Remesh modifier. Its Blocks, Smooth and Sharp modes are RemeshOctree's; in Voxel mode it is the surface of the mesh's signed distance field, sampled at voxel centres on multiples of the voxel size in the object's space, meshed where it crosses 0 as Volume to Mesh meshes a grid, a voxel on the surface counting as inside. Each cell between eight voxel centres the surface passes through gets a vertex at the mean of the points where the distance, interpolated linearly along the cell's edges, is 0, and each pair of neighbouring voxels on either side of it a quad facing out. The result keeps the mesh's material slots and none of its attributes; its faces are flat unless Smooth Shading is on. A voxel is inside when a ray from it crosses the surface an odd number of times, so the mesh should be closed and not intersect itself. Distances are exact, where OpenVDB, which Blender meshes with, approximates those of some voxels away from faces that run along the grid, so on other meshes vertices may lie up to a fifth of a voxel from Blender's, a few near sharp edges up to half a voxel. Adaptivity merges the cells where the surface is flat into larger faces as blendvol's AdaptiveSurface does; where kiln's distances differ from OpenVDB's, a block can merge on one side of the bound and not the other, and the vertices of the few triangles OpenVDB finds facing the wrong way stay up to a voxel from where it moves them.
 func Remesh(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error) {
 	val := md.Value
 	var out *blend.Mesh
@@ -54,9 +54,6 @@ func Remesh(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, err
 
 // remeshVoxels is the Voxel mode's surface.
 func remeshVoxels(m *blend.Mesh, val blend.Value) (*blend.Mesh, error) {
-	if a := val.Float("adaptivity"); a != 0 {
-		return nil, fmt.Errorf("adaptivity %g is not evaluated", a)
-	}
 	vs := val.Float("voxel_size")
 	if !(vs > 0) {
 		return nil, fmt.Errorf("voxel size %g is not evaluated", vs)
@@ -74,7 +71,7 @@ func remeshVoxels(m *blend.Mesh, val blend.Value) (*blend.Mesh, error) {
 	if err != nil {
 		return nil, err
 	}
-	return g.Surface(remeshBand*float32(vs), blend.Identity()), nil
+	return g.AdaptiveSurface(remeshBand*float32(vs), val.Float("adaptivity"), blend.Identity()), nil
 }
 
 // levelSet returns the signed distance of the closed surface tris, negative inside, at voxel centres on multiples of vs, as a grid of the band, remeshBand·vs, minus the distance clamped to the band: band on the surface, 0 a band's width outside and beyond, where the grid ends. It measures in index space, each corner divided by vs and rounded to float32 as OpenVDB stores it, so that a face within float32 rounding of a row of centres passes through them, as Blender's does.
