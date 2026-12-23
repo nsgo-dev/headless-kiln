@@ -7,7 +7,7 @@ Can a fresh coding agent finish real 3D tasks with kiln, given nothing but the k
 Build a kiln binary for this machine, then, from the repository root:
 
 ```sh
-python3 eval/agent/run.py --kiln /path/to/kiln                   # all 24 tasks, 3 at a time, Claude Code
+python3 eval/agent/run.py --kiln /path/to/kiln                   # all 30 tasks, 3 at a time, Claude Code
 python3 eval/agent/run.py --kiln /path/to/kiln --only '0[1-4]-*'  # some tasks
 python3 eval/agent/run.py --kiln /path/to/kiln --agent codex      # Codex instead of Claude Code
 python3 eval/agent/run.py --kiln /path/to/kiln --rescore <run-id> # checks, judge and summary again, no agent
@@ -20,12 +20,12 @@ Each run writes to `~/worktrees/kiln-agent-eval-runs/<run-id>/` (`--runs-dir` mo
 
 - `<task>/`: the agent's working directory, which starts with `SKILL.md` and the task's `inputs/` only.
 - `_records/<task>/`: `agent.jsonl` (the agent's event stream), `kiln.jsonl` (every kiln call), `views/` (the judge's renders), `judge/` and `result.json`.
-- `_fixtures/`: the task inputs, built fresh by kiln (and `fixtures.py` for the broken OBJ files) at the start of the run.
+- `_fixtures/`: the task inputs, built fresh by kiln (and `fixtures.py` for the broken OBJ files) or copied from the repository (a concept sheet and `.blend` test files) at the start of the run.
 - `results.json` and `summary.md`.
 
 ## What a task is
 
-`tasks.json` holds the fixtures and 24 tasks across props, hard-surface parts, characters with rigs and clips, terrain and level block-outs, PBR textures, repairing broken input, decimation and LODs, sprite sheets and turntables, scene assembly, diagnosing a model and comparing two versions. Each task has a prompt, the files it must produce, machine checks and a rubric. The agent sees the prompt followed by "Use the kiln CLI described in SKILL.md."
+`tasks.json` holds the fixtures and 30 tasks across props, hard-surface parts held to exact dimensions, characters modelled from concept art or rigged, animated and exported, terrain and level block-outs, PBR textures, repairing broken input, decimation and LODs, sprite sheets and turntables, scene assembly, converting `.blend` files, diagnosing a model and comparing two versions. Each task has a prompt, the files it must produce, machine checks and a rubric. The agent sees the prompt followed by "Use the kiln CLI described in SKILL.md."
 
 Machine checks (`type`): `exists`, `kiln_check` (`kiln check` exits 0, with optional `args` such as `-budget mobile`), `stat` (a fact about a model within `min`/`max`, `ranges` or `equals`), `ratio` (a fact relative to an input), `image` (PNG, JPEG or GIF size, count and GIF frames) and `mentions` (a text output names given words or a fact about an input). Facts come from `kiln inspect -features -json` (`triangles`, `vertices`, `materials`, `bones`, `height`, `size_x`, `size_z`, `max_extent`, `min_y`, `watertight`, `shells`) and from the glTF JSON (`animations`, `skins`, `images`).
 
