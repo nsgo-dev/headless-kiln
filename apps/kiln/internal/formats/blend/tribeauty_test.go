@@ -8,8 +8,11 @@ import (
 	"testing"
 )
 
-// TestTriangulateBeautyMatchesBlender runs the Triangulate modifiers of testdata/gen/make_tribeauty_fixtures.py, Beauty on random, concave and bent quads and on random n-gons, and compares the triangles each object ends with to Blender 5.2's, as vertex triples in any order.
-func TestTriangulateBeautyMatchesBlender(t *testing.T) {
+// orderFree are the objects whose triangles Blender lists in an order kiln does not follow: n-gons the Beauty method flips more than one diagonal of.
+var orderFree = map[string]bool{"NgonsBeauty": true}
+
+// TestTriangulateMatchesBlender runs the Triangulate modifiers of testdata/gen/make_tribeauty_fixtures.py, every quad method on random, concave and bent quads and the Beauty and Clip methods on random n-gons, and holds the triangles each object ends with and its edges to Blender 5.2's in Blender's order, from the same corner and along the same direction; orderFree objects' triangles are held only as vertex triples in any order, the share of them in Blender's order logged.
+func TestTriangulateMatchesBlender(t *testing.T) {
 	data, err := os.ReadFile("testdata/deform/tribeauty_b52.blend")
 	if err != nil {
 		t.Fatal(err)
@@ -24,6 +27,7 @@ func TestTriangulateBeautyMatchesBlender(t *testing.T) {
 	}
 	var golden struct {
 		Triangles map[string][][3]int32 `json:"triangles"`
+		Edges     map[string][][2]int32 `json:"edges"`
 	}
 	if err := json.Unmarshal(raw, &golden); err != nil {
 		t.Fatal(err)
@@ -49,25 +53,40 @@ func TestTriangulateBeautyMatchesBlender(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			var got, exp []string
+			var got [][3]int32
 			for f := range len(m.FaceOffsets) - 1 {
 				c := m.CornerVerts[m.FaceOffsets[f]:m.FaceOffsets[f+1]]
-				got = append(got, key([3]int32{c[0], c[1], c[2]}))
+				got = append(got, [3]int32{c[0], c[1], c[2]})
 			}
-			for _, w := range want {
-				exp = append(exp, key(w))
+			if len(got) != len(want) {
+				t.Fatalf("%d triangles, Blender %d", len(got), len(want))
 			}
-			slices.Sort(got)
-			slices.Sort(exp)
-			missing := 0
-			for _, k := range exp {
-				if _, found := slices.BinarySearch(got, k); !found {
-					missing++
+			if !orderFree[o.Name] {
+				for f := range want {
+					if got[f] != want[f] {
+						t.Fatalf("triangle %d is %v, Blender's %v", f, got[f], want[f])
+					}
+				}
+				if !slices.Equal(m.Edges, golden.Edges[o.Name]) {
+					t.Fatalf("edges %v, Blender's %v", m.Edges, golden.Edges[o.Name])
+				}
+				return
+			}
+			var gotKeys, exp []string
+			inOrder := 0
+			for f := range want {
+				gotKeys = append(gotKeys, key(got[f]))
+				exp = append(exp, key(want[f]))
+				if got[f] == want[f] {
+					inOrder++
 				}
 			}
-			if len(got) != len(exp) || missing > 0 {
-				t.Errorf("%d triangles, Blender %d; %d of Blender's are not among them", len(got), len(exp), missing)
+			slices.Sort(gotKeys)
+			slices.Sort(exp)
+			if !slices.Equal(gotKeys, exp) {
+				t.Errorf("the triangles are not Blender's")
 			}
+			t.Logf("%d of %d triangles in Blender's place", inOrder, len(want))
 		})
 	}
 	if seen != len(golden.Triangles) {
