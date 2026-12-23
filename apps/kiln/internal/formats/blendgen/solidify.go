@@ -21,19 +21,20 @@ const (
 	solidSimple = 0
 )
 
-// Solidify is Blender's Solidify modifier in its Simple mode: every vertex is split in two along its normal, the thickness apart, the original surface moved by (offset+1)/2 of the thickness and the shell, the copy of every vertex wound the other way round, by (offset-1)/2 (the two swapped with Flip Normals or a negative thickness), and with Fill Rim each edge of a single face gets a quad closing the gap. The normal is the vertex's own, its faces' normals weighted by their angles at it, or with High Quality Normals its edges' normals (the mean of their faces', a boundary edge its face's) weighted by the angle between their faces, a boundary edge by a right angle. Even Thickness lengthens the offset by the mean of 1/cos of the angles between the normal and its faces', each weighted by pi less the face's angle at it, and leaves a vertex on no face where it is.
+// Solidify is Blender's Solidify modifier; in its Simple mode every vertex is split in two along its normal, the thickness apart, the original surface moved by (offset+1)/2 of the thickness and the shell, the copy of every vertex wound the other way round, by (offset-1)/2 (the two swapped with Flip Normals or a negative thickness), and with Fill Rim each edge of a single face gets a quad closing the gap. The normal is the vertex's own, its faces' normals weighted by their angles at it, or with High Quality Normals its edges' normals (the mean of their faces', a boundary edge its face's) weighted by the angle between their faces, a boundary edge by a right angle. Even Thickness lengthens the offset by the mean of 1/cos of the angles between the normal and its faces', each weighted by pi less the face's angle at it, and leaves a vertex on no face where it is.
 //
-// The thickness scales by each vertex's weight in the vertex group (from the factor up to 1), and Clamp keeps it under the length of the vertex's shortest edge over the clamp. Only Rim keeps the original faces and the rim, copying only the vertices on edges of a single face. The shell's faces take their faces' material slots moved up by the material offset and the rim's by the rim's, within the object's slots; the crease offsets add to the creases of the original surface's and the shell's boundary edges and give the rim's edges theirs; the shell and rim vertex groups get weight 1 on the shell's vertices and on the rim's. These rules were measured on the meshes Blender 5.2 evaluates; the Complex mode and Clamp's Angle Clamp are not evaluated.
+// The thickness scales by each vertex's weight in the vertex group (from the factor up to 1), and Clamp keeps it under the length of the vertex's shortest edge over the clamp. Only Rim keeps the original faces and the rim, copying only the vertices on edges of a single face. The shell's faces take their faces' material slots moved up by the material offset and the rim's by the rim's, within the object's slots; the crease offsets add to the creases of the original surface's and the shell's boundary edges and give the rim's edges theirs; the shell and rim vertex groups get weight 1 on the shell's vertices and on the rim's. Angle Clamp multiplies each vertex's clamp by angleClampFactors. These rules were measured on the meshes Blender 5.2 evaluates; the Complex mode is solidifyComplex's.
 func Solidify(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, error) {
 	v := md.Value
-	if v.Int("mode") != solidSimple {
-		return nil, errors.New("its Complex mode is not evaluated")
+	switch v.Int("mode") {
+	case solidSimple:
+	case solidComplex:
+		return solidifyComplex(o, m, md)
+	default:
+		return nil, errors.New("its mode is not known")
 	}
 	flag := v.Int("flag")
 	thick, offset := v.Float("offset"), v.Float("offset_fac")
-	if flag&solidAngleClamp != 0 && v.Float("offset_clamp") > 0 {
-		return nil, errors.New("its Angle Clamp is not evaluated")
-	}
 	n := len(m.Positions)
 	pos := make([]vec3, n)
 	for i, p := range m.Positions {
@@ -101,26 +102,11 @@ func Solidify(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, e
 	}
 
 	// Each vertex's thickness: clamped, scaled by its weight and lengthened for Even Thickness.
-	thickness := make([]float64, n)
-	for i := range thickness {
-		thickness[i] = thick
+	var factors []float64
+	if flag&solidAngleClamp != 0 {
+		factors = angleClampFactors(m, pos, edges, edgeFaces, fn)
 	}
-	if clamp := v.Float("offset_clamp"); clamp > 0 {
-		for _, e := range edges {
-			lim := len3(sub3(pos[e[0]], pos[e[1]])) / clamp
-			for _, i := range e {
-				if math.Abs(thickness[i]) > lim {
-					thickness[i] = math.Copysign(lim, thickness[i])
-				}
-			}
-		}
-	}
-	if weights := groupWeights(o, m, v.String("defgrp_name"), flag&solidInvertVG != 0); weights != nil {
-		fac := v.Float("offset_fac_vg")
-		for i := range thickness {
-			thickness[i] *= fac + (1-fac)*weights[i]
-		}
-	}
+	thickness := solidThickness(o, m, v, flag, thick, pos, edges, factors)
 	if flag&solidEven != 0 {
 		num, den := make([]float64, n), make([]float64, n)
 		for f := range m.Faces() {
@@ -274,35 +260,14 @@ func Solidify(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, e
 		raise(inner, cInner)
 		raise(rimEdges, cRim)
 	}
-	groups := o.VertexGroups
-	if len(m.VertexGroups) > 0 {
-		groups = m.VertexGroups
-	}
-	mark := func(name string, verts func(yield func(int32) bool)) {
-		g := slices.Index(groups, name)
-		if name == "" || g < 0 {
-			return
-		}
-		if out.Weights == nil {
-			out.Weights = make([][]blend.Weight, len(d.Verts))
-		}
-		for i := range verts {
-			ws := out.Weights[i]
-			if k := slices.IndexFunc(ws, func(w blend.Weight) bool { return w.Group == g }); k >= 0 {
-				ws[k].Weight = 1
-			} else {
-				out.Weights[i] = append(ws, blend.Weight{Group: g, Weight: 1})
-			}
-		}
-	}
-	mark(v.String("shell_defgrp_name"), func(yield func(int32) bool) {
+	markGroup(o, m, out, len(d.Verts), v.String("shell_defgrp_name"), func(yield func(int32) bool) {
 		for _, s := range shell {
 			if s >= 0 && !yield(s) {
 				return
 			}
 		}
 	})
-	mark(v.String("rim_defgrp_name"), func(yield func(int32) bool) {
+	markGroup(o, m, out, len(d.Verts), v.String("rim_defgrp_name"), func(yield func(int32) bool) {
 		if !rim {
 			return
 		}
@@ -313,4 +278,103 @@ func Solidify(o *blend.Object, m *blend.Mesh, md blend.Modifier) (*blend.Mesh, e
 		}
 	})
 	return out, nil
+}
+
+// solidThickness is each vertex's thickness: under Clamp no more than its shortest edge's length times its factor (1 when factors is nil) over the clamp, then scaled by its weight in the vertex group, from the factor up to 1.
+func solidThickness(o *blend.Object, m *blend.Mesh, v blend.Value, flag int64, thick float64, pos []vec3, edges [][2]int32, factors []float64) []float64 {
+	n := len(pos)
+	thickness := make([]float64, n)
+	for i := range thickness {
+		thickness[i] = thick
+	}
+	if clamp := v.Float("offset_clamp"); clamp > 0 {
+		shortest := make([]float64, n)
+		for i := range shortest {
+			shortest[i] = math.Inf(1)
+		}
+		for _, e := range edges {
+			l := len3(sub3(pos[e[0]], pos[e[1]]))
+			for _, i := range e {
+				shortest[i] = min(shortest[i], l)
+			}
+		}
+		for i, l := range shortest {
+			lim := l / clamp
+			if factors != nil {
+				lim *= factors[i]
+			}
+			if math.Abs(thickness[i]) > lim {
+				thickness[i] = math.Copysign(lim, thickness[i])
+			}
+		}
+	}
+	if weights := groupWeights(o, m, v.String("defgrp_name"), flag&solidInvertVG != 0); weights != nil {
+		fac := v.Float("offset_fac_vg")
+		for i := range thickness {
+			thickness[i] *= fac + (1-fac)*weights[i]
+		}
+	}
+	return thickness
+}
+
+// angleClampFactors are the factors Angle Clamp gives each vertex's clamp: the largest, over its edges between two faces, of 1/cos of half the angle between the faces' normals, at least sqrt(2), and unbounded, leaving the vertex unclamped, when one of those edges is concave, its faces' normals turning against the direction its first face runs it.
+func angleClampFactors(m *blend.Mesh, pos []vec3, edges [][2]int32, edgeFaces [][]int32, fn []vec3) []float64 {
+	out := make([]float64, len(pos))
+	for i := range out {
+		out[i] = math.Sqrt2
+	}
+	for e, fs := range edgeFaces {
+		if len(fs) != 2 {
+			continue
+		}
+		a, b := edges[e][0], edges[e][1]
+		dir := sub3(pos[b], pos[a])
+		if !runsForward(m, int(fs[0]), a, b) {
+			dir = scale3(dir, -1)
+		}
+		n1, n2 := fn[fs[0]], fn[fs[1]]
+		f := math.Inf(1)
+		if dot3(cross3(n1, n2), dir) > 0 {
+			f = 1 / math.Cos(angleBetween(n1, n2)/2)
+		}
+		for _, i := range edges[e] {
+			out[i] = max(out[i], f)
+		}
+	}
+	return out
+}
+
+// runsForward reports whether face f has the corner on a followed by the corner on b.
+func runsForward(m *blend.Mesh, f int, a, b int32) bool {
+	s, t := m.Face(f)
+	k := t - s
+	for c := s; c < t; c++ {
+		if m.CornerVerts[c] == a && m.CornerVerts[s+(c-s+1)%k] == b {
+			return true
+		}
+	}
+	return false
+}
+
+// markGroup gives the vertices verts weight 1 in o's vertex group name on the derived mesh out of n vertices, when the name names one.
+func markGroup(o *blend.Object, m *blend.Mesh, out *blend.Mesh, n int, name string, verts func(yield func(int32) bool)) {
+	groups := o.VertexGroups
+	if len(m.VertexGroups) > 0 {
+		groups = m.VertexGroups
+	}
+	g := slices.Index(groups, name)
+	if name == "" || g < 0 {
+		return
+	}
+	if out.Weights == nil {
+		out.Weights = make([][]blend.Weight, n)
+	}
+	for i := range verts {
+		ws := out.Weights[i]
+		if k := slices.IndexFunc(ws, func(w blend.Weight) bool { return w.Group == g }); k >= 0 {
+			ws[k].Weight = 1
+		} else {
+			out.Weights[i] = append(ws, blend.Weight{Group: g, Weight: 1})
+		}
+	}
 }

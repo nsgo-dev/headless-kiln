@@ -1,4 +1,4 @@
-# Builds testdata/solid_<suffix>.blend, meshes run through the Solidify modifier in its Simple mode with each of its settings, and solid_<suffix>.json.gz, every such mesh as Blender evaluates it (its vertex, edge and face counts, positions, faces, edges, first UV map, flat faces, material slots, edge creases and the weights of the vertex groups named Shell and Rim, in element order), so blendgen can be held to Blender's. The objects named Unsupported* use settings kiln does not evaluate (the Complex mode and Angle Clamp) and are left out of the .json.gz.
+# Builds testdata/solid_<suffix>.blend, meshes run through the Solidify modifier in its Simple and Complex modes with each of their settings, and solid_<suffix>.json.gz, every such mesh as Blender evaluates it (its vertex, edge and face counts, positions, faces, edges, first UV map, flat faces, material slots, edge creases and the weights of the vertex groups named Shell and Rim, in element order), so blendgen can be held to Blender's. The objects named Unsupported* use settings kiln does not evaluate (Angle Clamp in Complex mode, the Round boundary of Complex mode and an edge of three faces) and are left out of the .json.gz.
 #
 #   timeout 300 Blender -b --factory-startup --disable-autoexec --python make_solidify.py -- <blendgen testdata dir> <suffix>
 import bpy
@@ -37,7 +37,11 @@ FAN = ([(0, 0, 0)] + [(math.cos(a) * (1 + 0.3 * math.sin(3 * a)), math.sin(a), 0
 TENT = ([(0, 0, 0), (1, 0, 0.2), (1, 1, 0), (0, 1, 0.3), (2, 0, 0), (1, 0.5, 0.6), (4, 4, 4), (5, 5, 5), (6, 5, 5)], [(0, 1, 5, 3), (1, 2, 5), (2, 3, 5), (1, 4, 2)], [(7, 8)])
 
 
-def mesh(name, loc, data, slots=0, **kw):
+STEEP = bumpy_grid(5, 5, 1.2)
+TEE = ([(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (1, 0, 1), (1, 1, 1), (2, 0, 0), (2, 1, 0)], [(0, 1, 2, 3), (1, 4, 5, 2), (1, 6, 7, 2)])
+
+
+def mesh(name, loc, data, slots=0, crease=True, **kw):
     verts, faces = data[0], data[1]
     me = bpy.data.meshes.new(name)
     me.from_pydata(verts, list(data[2]) if len(data) > 2 else [], faces)
@@ -50,9 +54,10 @@ def mesh(name, loc, data, slots=0, **kw):
     for p in me.polygons:
         p.material_index = p.index % max(slots, 1)
         p.use_smooth = p.index % 3 == 1
-    crease = me.attributes.new("crease_edge", "FLOAT", "EDGE")
-    for e in me.edges:
-        crease.data[e.index].value = 0.5 if e.index % 3 == 0 else 0
+    if crease:
+        layer = me.attributes.new("crease_edge", "FLOAT", "EDGE")
+        for e in me.edges:
+            layer.data[e.index].value = 0.5 if e.index % 3 == 0 else 0
     ob = bpy.data.objects.new(name, me)
     ob.location = loc
     scene.collection.objects.link(ob)
@@ -89,8 +94,32 @@ bpy.ops.mesh.primitive_cube_add(location=(15, 10, 0))
 cube = bpy.context.active_object
 cube.name = cube.data.name = "SolidCube"
 cube.modifiers.new("Solidify", "SOLIDIFY").thickness = 0.2
-mesh("UnsupportedComplex", (0, 15, 0), GRID, thickness=0.3, solidify_mode="NON_MANIFOLD")
-mesh("UnsupportedAngleClamp", (5, 15, 0), GRID, thickness=0.6, thickness_clamp=1.5, use_thickness_angle_clamp=True)
+mesh("SolidAngleClamp", (20, 10, 0), GRID, thickness=0.6, thickness_clamp=1.5, use_thickness_angle_clamp=True)
+mesh("SolidAngleClampEven", (25, 10, 0), STEEP, thickness=0.5, thickness_clamp=1.2, use_thickness_angle_clamp=True, use_even_offset=True, vertex_group="Thick", thickness_vertex_group=0.4)
+mesh("SolidAngleClampTent", (25, 5, 0), TENT, thickness=-0.8, thickness_clamp=2, use_thickness_angle_clamp=True)
+
+# Complex mode, its rim edges' creases left out: Blender gives them values that follow no rule found.
+COMPLEX = dict(crease=False, solidify_mode="NON_MANIFOLD")
+mesh("ComplexGrid", (0, 20, 0), GRID, slots=3, thickness=0.3, material_offset=1, material_offset_rim=2, shell_vertex_group="Shell", rim_vertex_group="Rim", **COMPLEX)
+mesh("ComplexFixed", (5, 20, 0), GRID, thickness=0.3, offset=0.3, nonmanifold_thickness_mode="FIXED", **COMPLEX)
+mesh("ComplexEven", (10, 20, 0), GRID, slots=2, thickness=-0.3, offset=-0.5, material_offset=1, nonmanifold_thickness_mode="EVEN", **COMPLEX)
+mesh("ComplexSteep", (15, 20, 0), STEEP, thickness=0.2, **COMPLEX)
+mesh("ComplexFlip", (20, 20, 0), TENT, slots=2, thickness=0.2, use_flip_normals=True, material_offset=1, shell_vertex_group="Shell", rim_vertex_group="Rim", **COMPLEX)
+mesh("ComplexNoRim", (25, 20, 0), FAN, thickness=0.3, use_rim=False, nonmanifold_thickness_mode="EVEN", **COMPLEX)
+mesh("ComplexRimOnly", (0, 25, 0), GRID, thickness=0.3, use_rim_only=True, rim_vertex_group="Rim", **COMPLEX)
+mesh("ComplexGroup", (5, 25, 0), GRID, thickness=0.3, vertex_group="Thick", thickness_vertex_group=0.2, nonmanifold_thickness_mode="FIXED", **COMPLEX)
+mesh("ComplexClamp", (10, 25, 0), GRID, thickness=0.6, thickness_clamp=2, **COMPLEX)
+for name, loc, add in (("ComplexCube", (15, 25, 0), bpy.ops.mesh.primitive_cube_add), ("ComplexSphere", (20, 25, 0), lambda location: bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=7, location=location)), ("ComplexMonkey", (25, 25, 0), bpy.ops.mesh.primitive_monkey_add)):
+    add(location=loc)
+    ob = bpy.context.active_object
+    ob.name = ob.data.name = name
+    m = ob.modifiers.new("Solidify", "SOLIDIFY")
+    m.solidify_mode = "NON_MANIFOLD"
+    m.thickness = 0.1
+
+mesh("UnsupportedAngleClampComplex", (0, 15, 0), GRID, thickness=0.6, thickness_clamp=1.5, use_thickness_angle_clamp=True, **COMPLEX)
+mesh("UnsupportedComplexRound", (5, 15, 0), GRID, thickness=0.3, nonmanifold_boundary_mode="ROUND", **COMPLEX)
+mesh("UnsupportedComplexTee", (10, 15, 0), TEE, thickness=0.3, **COMPLEX)
 
 deps = bpy.context.evaluated_depsgraph_get()
 r = lambda v: [round(x, 5) + 0.0 for x in v]
