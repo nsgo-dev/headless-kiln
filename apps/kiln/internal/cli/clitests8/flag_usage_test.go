@@ -146,6 +146,20 @@ func TestRenamedFlagsPointAtNewName(t *testing.T) {
 	}
 }
 
+// TestWidthPointsAtWxHSize holds the hint for -width and -height, the names other tools give an image's size: a command whose -size takes WxH points them at it, and one whose -size is something else, such as biome's side in metres, does not.
+func TestWidthPointsAtWxHSize(t *testing.T) {
+	for _, args := range [][]string{{"frames", "scene.yaml", "-width", "240"}, {"render", "scene.yaml", "-height", "640"}} {
+		code, _, stderr := clitest1.RunCapture(t, args...)
+		old := args[len(args)-2]
+		if line := old + ": this command takes -size WxH, such as -size 640x360\n"; code != clicore.ExitUsage || !strings.Contains(stderr, line) || !strings.Contains(stderr, "\n  -size N|WxH\n") {
+			t.Errorf("kiln %s: exit %d, stderr %q; want exit %d with %q and -size's description", strings.Join(args, " "), code, stderr, clicore.ExitUsage, line)
+		}
+	}
+	if _, _, stderr := clitest1.RunCapture(t, "biome", "-width", "3"); strings.Contains(stderr, "takes -size") {
+		t.Errorf("biome's -size is a side in metres, yet -width points at it: %q", stderr)
+	}
+}
+
 // TestRenamedFlagsAreUsed holds clikit.RenamedFlags to the commands: every new name is a flag of some command, and no command defines both a flag's old and new names.
 func TestRenamedFlagsAreUsed(t *testing.T) {
 	cmds := cliassetgraph.Commands[:len(cliassetgraph.Commands):len(cliassetgraph.Commands)]

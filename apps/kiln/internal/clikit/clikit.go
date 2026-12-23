@@ -331,14 +331,23 @@ var RenamedFlags = map[string]string{
 	"subdivisions":  "subdiv",
 }
 
-// RenamedFlagError is an unknown flag of RenamedFlags on a command that defines its new name.
-type RenamedFlagError struct{ Old, New string }
+// RenamedFlagError is an unknown flag the command takes under another name: one of RenamedFlags on a command that defines its new name, or -width or -height on a command whose -size takes WxH (sizeFlagFor).
+type RenamedFlagError struct {
+	Old, New string
+	// Hint replaces "-Old is now -New" when the old name was never kiln's, such as -width for -size WxH.
+	Hint string
+}
 
 func (e *RenamedFlagError) Error() string {
 	return "flag provided but not defined: -" + e.Old + "; " + e.hint()
 }
 
-func (e *RenamedFlagError) hint() string { return "-" + e.Old + " is now -" + e.New }
+func (e *RenamedFlagError) hint() string {
+	if e.Hint != "" {
+		return e.Hint
+	}
+	return "-" + e.Old + " is now -" + e.New
+}
 
 // renamedFlag returns err, the flag package's parse error, as a RenamedFlagError when it is about an unknown flag of RenamedFlags whose new name fs defines, after adding the hint to the error the flag package wrote to fs's output.
 func renamedFlag(fs *flag.FlagSet, err error) error {
@@ -346,13 +355,29 @@ func renamedFlag(fs *flag.FlagSet, err error) error {
 	if !ok {
 		return err
 	}
-	name, renamed := RenamedFlags[old]
-	if !renamed || fs.Lookup(name) == nil {
+	var e *RenamedFlagError
+	if name, renamed := RenamedFlags[old]; renamed && fs.Lookup(name) != nil {
+		e = &RenamedFlagError{Old: old, New: name}
+	} else if e = sizeFlagFor(fs, old); e == nil {
 		return err
 	}
-	e := &RenamedFlagError{Old: old, New: name}
 	fmt.Fprintln(fs.Output(), e.hint())
 	return e
+}
+
+// sizeFlagFor points -width and -height, the names other tools give an image's size, at -size on a command whose -size takes WxH, the pixels of the image it renders. It is nil for any other flag, and on a command whose -size is something else, such as a model's size in metres.
+func sizeFlagFor(fs *flag.FlagSet, old string) *RenamedFlagError {
+	if old != "width" && old != "height" {
+		return nil
+	}
+	f := fs.Lookup("size")
+	if f == nil {
+		return nil
+	}
+	if name, _ := flag.UnquoteUsage(f); !strings.Contains(name, "WxH") {
+		return nil
+	}
+	return &RenamedFlagError{Old: old, New: "size", Hint: "-" + old + ": this command takes -size WxH, such as -size 640x360"}
 }
 
 // NewFlagSet returns the flag set for c, writing errors and usage to w: every command's usage is its usage line, its summary and its flags.
