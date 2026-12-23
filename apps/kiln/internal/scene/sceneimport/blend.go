@@ -908,7 +908,7 @@ func (bi *blendImport) addJoints(o *blend.Object, n *ixNode) {
 				}
 			}
 		}
-		jn := &ixNode{name: b.Name, m: m}
+		jn := &ixNode{name: b.Name, label: o.Name + ":" + b.Name, m: m}
 		byBone[b] = jn
 		parent.kids = append(parent.kids, jn)
 		out = append(out, jn)
