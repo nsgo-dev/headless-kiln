@@ -1,4 +1,4 @@
-# Builds testdata/deform/tribeauty_<suffix>.blend, objects whose Triangulate modifiers cut random quads, some of them concave and all off their plane, and random n-gons by the Beauty methods; and tribeauty_<suffix>.json, the triangles Blender makes of each, as vertex triples.
+# Builds testdata/deform/tribeauty_<suffix>.blend, objects whose Triangulate modifiers cut random quads, some of them concave and all off their plane, and random n-gons by each quad method and by the Beauty and Clip n-gon methods; and tribeauty_<suffix>.json, the triangles Blender makes of each, as vertex triples, and its edges, in Blender's order.
 #
 #   timeout 120 Blender -b --factory-startup --python make_tribeauty_fixtures.py -- <testdata dir>/deform <suffix>
 import bpy
@@ -52,19 +52,29 @@ def ngons(n):
     return verts, faces
 
 
-golden = {}
-for name, (verts, faces) in (("QuadsBeauty", quads(150, False)), ("ConcaveBeauty", quads(150, True)), ("NgonsBeauty", ngons(40))):
+golden, edges = {}, {}
+for name, (verts, faces), quad, ngon in (
+    ("QuadsBeauty", quads(150, False), "BEAUTY", "BEAUTY"),
+    ("ConcaveBeauty", quads(150, True), "BEAUTY", "BEAUTY"),
+    ("NgonsBeauty", ngons(40), "BEAUTY", "BEAUTY"),
+    ("QuadsFixed", quads(40, False), "FIXED", "CLIP"),
+    ("QuadsAlternate", quads(40, True), "FIXED_ALTERNATE", "CLIP"),
+    ("QuadsShortest", quads(40, False), "SHORTEST_DIAGONAL", "CLIP"),
+    ("QuadsLongest", quads(40, True), "LONGEST_DIAGONAL", "CLIP"),
+    ("NgonsClip", ngons(30), "BEAUTY", "CLIP"),
+):
     me = bpy.data.meshes.new(name)
     me.from_pydata(verts, [], faces)
     ob = bpy.data.objects.new(name, me)
     scene.collection.objects.link(ob)
     m = ob.modifiers.new("Triangulate", "TRIANGULATE")
-    m.quad_method, m.ngon_method = "BEAUTY", "BEAUTY"
+    m.quad_method, m.ngon_method = quad, ngon
 bpy.context.view_layer.update()
 dg = bpy.context.evaluated_depsgraph_get()
 for ob in scene.objects:
     ev = ob.evaluated_get(dg).data
     golden[ob.name] = [list(p.vertices) for p in ev.polygons]
+    edges[ob.name] = [list(e.vertices) for e in ev.edges]
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "tribeauty_%s.blend" % SUFFIX), compress=True)
 with open(os.path.join(OUT, "tribeauty_%s.json" % SUFFIX), "w") as f:
-    json.dump({"triangles": golden}, f, separators=(",", ":"))
+    json.dump({"triangles": golden, "edges": edges}, f, separators=(",", ":"))

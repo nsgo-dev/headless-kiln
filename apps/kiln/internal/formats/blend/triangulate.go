@@ -5,6 +5,7 @@ package blend
 import (
 	"fmt"
 	"math"
+	"slices"
 )
 
 // Triangles returns the triangles Blender draws face f with, as corner indices into the mesh's corners: a triangle as it is; a quad split on its 0-2 diagonal unless the quad folds at corner 1 or 3, where that diagonal leaves it, when it is split on 1-3; a larger face by ear clipping in the face's plane (EarClip).
@@ -187,13 +188,14 @@ func (m *Mesh) quadSplit(f int, method int64) [][3]int32 {
 			alt = math.Min(minAngle2(q[1], q[2], q[3]), minAngle2(q[1], q[3], q[0])) > math.Min(minAngle2(q[0], q[1], q[2]), minAngle2(q[0], q[2], q[3]))
 		}
 	}
+	// Listed as Blender cuts them, so that cutFaces puts the second at the quad's place: on 1-3 from corner 1, on 0-2 from corner 0.
 	if alt {
-		return [][3]int32{{c[0], c[1], c[3]}, {c[1], c[2], c[3]}}
+		return [][3]int32{{c[1], c[2], c[3]}, {c[1], c[3], c[0]}}
 	}
 	return [][3]int32{{c[0], c[1], c[2]}, {c[0], c[2], c[3]}}
 }
 
-// beautify flips the inner diagonals of face f's triangles while a flip makes the smaller of the two triangles' smallest angles larger.
+// beautify flips the inner diagonals of face f's triangles while a flip makes the smaller of the two triangles' smallest angles larger, the flip that gains most first. A flip of the diagonal u-w, which the earlier triangle (u, w, x) runs from u and the later one (w, u, y) back, makes the earlier (w, x, y) and puts (x, u, y) after it in place of the later, as Blender lists them after a single flip; after several, Blender's order of the triangles differs for about half the n-gons tried, its triangles the same.
 func (m *Mesh) beautify(f int, ts [][3]int32) [][3]int32 {
 	a, b := m.Face(f)
 	pts := make([][3]float64, 0, b-a)
@@ -204,7 +206,8 @@ func (m *Mesh) beautify(f int, ts [][3]int32) [][3]int32 {
 	at := func(c int32) [2]float64 { return q[int(c)-a] }
 	quality := func(t [3]int32) float64 { return minAngle2(at(t[0]), at(t[1]), at(t[2])) }
 	for range len(ts) * len(ts) {
-		flipped := false
+		best, bi, bj := 1e-12, -1, -1
+		var bu, bw, bx, by int32
 		for i := range ts {
 			for j := i + 1; j < len(ts); j++ {
 				// Find the edge triangle i shares with j, walked u->w in i and w->u in j.
@@ -220,17 +223,18 @@ func (m *Mesh) beautify(f int, ts [][3]int32) [][3]int32 {
 						if cross2(at(n1[0]), at(n1[1]), at(n1[2])) <= 0 || cross2(at(n2[0]), at(n2[1]), at(n2[2])) <= 0 {
 							continue
 						}
-						if math.Min(quality(n1), quality(n2)) > math.Min(quality(ts[i]), quality(ts[j]))+1e-12 {
-							ts[i], ts[j] = n1, n2
-							flipped = true
+						if gain := math.Min(quality(n1), quality(n2)) - math.Min(quality(ts[i]), quality(ts[j])); gain > best {
+							best, bi, bj, bu, bw, bx, by = gain, i, j, u, w, x, y
 						}
 					}
 				}
 			}
 		}
-		if !flipped {
+		if bi < 0 {
 			break
 		}
+		ts[bi] = [3]int32{bw, bx, by}
+		ts = slices.Insert(slices.Delete(ts, bj, bj+1), bi+1, [3]int32{bx, bu, by})
 	}
 	return ts
 }
@@ -269,7 +273,7 @@ func minAngle2(a, b, c [2]float64) float64 {
 
 func len3(a [3]float64) float64 { return math.Sqrt(dot3(a, a)) }
 
-// cutFaces returns m with each face cut into the triangles cut returns for it, as corners of the face, or left whole when it returns none, and the corner each of its corners copies. A triangle takes its face's material, shading and corners' data; the edges are the mesh's own, sharpness kept, then each new diagonal once. Custom normals are dropped, as their fans change.
+// cutFaces returns m with each face cut into the triangles cut returns for it, as corners of the face, or left whole when it returns none, and the corner each of its corners copies. As Blender's Triangulate modifier orders them, each cut face's last triangle takes its place and its others follow all the faces, face by face. A triangle takes its face's material, shading and corners' data; the edges are the mesh's own, sharpness kept, then each new diagonal once, face by face, from each triangle (a, b, c) in its face's order as c-a, a-b and b-c. Custom normals are dropped, as their fans change.
 func (m *Mesh) cutFaces(cut func(f int) [][3]int32) (*Mesh, []int32) {
 	out := *m
 	out.FaceOffsets = []int32{0}
@@ -277,8 +281,15 @@ func (m *Mesh) cutFaces(cut func(f int) [][3]int32) (*Mesh, []int32) {
 	out.SharpFaces, out.MaterialIndex, out.faceStrength = nil, nil, nil
 	var src []int32
 	var faceSrc []int
+	cuts := make([][][3]int32, m.Faces())
+	addTri := func(t [3]int32, f int) {
+		src = append(src, t[0], t[1], t[2])
+		out.FaceOffsets = append(out.FaceOffsets, int32(len(src)))
+		faceSrc = append(faceSrc, f)
+	}
 	for f := range m.Faces() {
 		ts := cut(f)
+		cuts[f] = ts
 		if ts == nil {
 			a, b := m.Face(f)
 			for c := a; c < b; c++ {
@@ -288,10 +299,11 @@ func (m *Mesh) cutFaces(cut func(f int) [][3]int32) (*Mesh, []int32) {
 			faceSrc = append(faceSrc, f)
 			continue
 		}
-		for _, t := range ts {
-			src = append(src, t[0], t[1], t[2])
-			out.FaceOffsets = append(out.FaceOffsets, int32(len(src)))
-			faceSrc = append(faceSrc, f)
+		addTri(ts[len(ts)-1], f)
+	}
+	for f, ts := range cuts {
+		for _, t := range ts[:max(len(ts)-1, 0)] {
+			addTri(t, f)
 		}
 	}
 	out.CornerVerts = make([]int32, len(src))
@@ -343,19 +355,16 @@ func (m *Mesh) cutFaces(cut func(f int) [][3]int32) (*Mesh, []int32) {
 		for _, e := range m.Edges {
 			have[edgeKey(e[0], e[1])] = true
 		}
-		for f := range out.Faces() {
-			a, b := out.Face(f)
-			for c := a; c < b; c++ {
-				n := c + 1
-				if n == b {
-					n = a
-				}
-				k := edgeKey(out.CornerVerts[c], out.CornerVerts[n])
-				if !have[k] {
-					have[k] = true
-					out.Edges = append(out.Edges, [2]int32{out.CornerVerts[c], out.CornerVerts[n]})
-					if out.SharpEdges != nil {
-						out.SharpEdges = append(out.SharpEdges, false)
+		for _, ts := range cuts {
+			for _, t := range ts {
+				for _, e := range [3][2]int32{{t[2], t[0]}, {t[0], t[1]}, {t[1], t[2]}} {
+					a, b := m.CornerVerts[e[0]], m.CornerVerts[e[1]]
+					if k := edgeKey(a, b); !have[k] {
+						have[k] = true
+						out.Edges = append(out.Edges, [2]int32{a, b})
+						if out.SharpEdges != nil {
+							out.SharpEdges = append(out.SharpEdges, false)
+						}
 					}
 				}
 			}

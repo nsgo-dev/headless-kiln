@@ -243,7 +243,7 @@ func TestTopologyCarriesAttributes(t *testing.T) {
 			t.Errorf("cut corner %d carries %v, want %d", c, cut.Attributes[0].Values[c], s)
 		}
 	}
-	if !slices.Equal(cut.Attributes[1].Values, []float32{10, 10, 20, 20}) {
+	if !slices.Equal(cut.Attributes[1].Values, []float32{10, 20, 10, 20}) {
 		t.Errorf("cut faces carry %v", cut.Attributes[1].Values)
 	}
 	kept := m.keepVertices([]bool{false, true, true, false, true, true})
