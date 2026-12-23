@@ -17,7 +17,7 @@ func outline(e *Eval, md blend.Modifier) error {
 		return nil
 	}
 	v := md.Value
-	w := e.Object.World.Mul(e.Object.GreasePencil.Layers[e.Layer].Matrix)
+	w := e.Object.GreasePencil.Layers[e.Layer].World(e.Object)
 	inv, ok := w.Inverse()
 	if !ok {
 		return errors.New("the object's transform cannot be inverted")

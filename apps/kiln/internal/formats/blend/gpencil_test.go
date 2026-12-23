@@ -3,6 +3,8 @@ package blend
 import (
 	"encoding/json"
 	"os"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -140,6 +142,96 @@ func TestGreasePencilMatchesBlender(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// TestGreasePencilLayerSettingsMatchBlender reads the layer settings fixture (testdata/gen/make_gplayers_fixtures.py): the tint and radius offset, the parents and parent inverses, which put each point where Blender puts it in the world in rest pose, the holdout material, and a report of the masks, the blend mode and each visual effect by name.
+func TestGreasePencilLayerSettingsMatchBlender(t *testing.T) {
+	data, err := os.ReadFile("testdata/gpencil/gplayers_b52.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var g struct {
+		World map[string]map[string][][3]float64 `json:"world"`
+	}
+	if err := json.Unmarshal(data, &g); err != nil {
+		t.Fatal(err)
+	}
+	sc := readFixture(t, "gpencil/gplayers_b52")
+	var o *Object
+	for _, ob := range sc.Objects {
+		if ob.Name == "Layers" {
+			o = ob
+		}
+	}
+	if o == nil || o.GreasePencil == nil {
+		t.Fatal("no Grease Pencil object Layers")
+	}
+	layers := map[string]*GreasePencilLayer{}
+	for i := range o.GreasePencil.Layers {
+		layers[o.GreasePencil.Layers[i].Name] = &o.GreasePencil.Layers[i]
+	}
+	tinted, onEmpty, onBone := layers["Tinted"], layers["OnEmpty"], layers["OnBone"]
+	if tinted == nil || onEmpty == nil || onBone == nil {
+		t.Fatalf("layers %v", layers)
+	}
+	if !nearAll(f64s(tinted.Tint[:]), []float64{0.9, 0.2, 0.1, 0.4}, 1e-6) || !near(float64(tinted.RadiusOffset), 0.015, 1e-6) {
+		t.Errorf("Tinted: tint %v radius offset %v, want [0.9 0.2 0.1 0.4] 0.015", tinted.Tint, tinted.RadiusOffset)
+	}
+	if onEmpty.Parent == nil || onEmpty.Parent.Name != "Handle" || onEmpty.ParentBone != "" {
+		t.Errorf("OnEmpty: parent %v bone %q, want Handle", onEmpty.Parent, onEmpty.ParentBone)
+	}
+	if onBone.Parent == nil || onBone.Parent.Name != "Rig" || onBone.ParentBone != "Tip" {
+		t.Errorf("OnBone: parent %v bone %q, want Rig Tip", onBone.Parent, onBone.ParentBone)
+	}
+	for name, want := range g.World["rest"] {
+		l := layers[name]
+		w := l.World(o)
+		var got [][3]float64
+		for _, s := range o.GreasePencil.Drawings[l.At(1)].Strokes {
+			for _, p := range s.Positions {
+				got = append(got, w.Point([3]float64{float64(p[0]), float64(p[1]), float64(p[2])}))
+			}
+		}
+		if len(got) != len(want) {
+			t.Fatalf("%s: %d points, Blender %d", name, len(got), len(want))
+		}
+		for i := range want {
+			if !nearAll(got[i][:], want[i][:], 1e-5) {
+				t.Errorf("%s point %d: at %v in the world, Blender %v", name, i, got[i], want[i])
+			}
+		}
+	}
+	var cutter *Material
+	for _, m := range o.Materials {
+		if m != nil && m.Name == "Cutter" {
+			cutter = m
+		}
+	}
+	if cutter == nil || cutter.GreasePencil == nil || !cutter.GreasePencil.StrokeHoldout || !cutter.GreasePencil.FillHoldout {
+		t.Errorf("Cutter: %+v, want stroke and fill holdouts", cutter)
+	}
+	if st := o.Materials[0].GreasePencil; st.StrokeHoldout || st.FillHoldout {
+		t.Errorf("Ink: %+v, want no holdouts", st)
+	}
+	var reports []string
+	for _, w := range sc.Warnings {
+		if w.Kind == "grease_pencil" && w.Target == "Layers" {
+			reports = append(reports, w.Detail)
+		}
+	}
+	want := []string{
+		"layer Masked is masked by Tinted (inverted), which is left out; the layer is drawn whole",
+		"layer Multiply blends in Multiply mode, which is drawn as Regular",
+	}
+	for _, fx := range []string{"Blur Fx Blur", "Colorize Fx Colorize", "Flip Fx Flip", "Glow Fx Glow", "Pixelate Fx Pixel", "Rim Fx Rim", "Shadow Fx Shadow", "Swirl Fx Swirl", "Wave Distortion Fx Wave"} {
+		kind, name, _ := strings.Cut(fx, " Fx ")
+		want = append(want, "the "+kind+" effect Fx "+name+", which Blender draws over the object's strokes, is left out")
+	}
+	slices.Sort(reports)
+	slices.Sort(want)
+	if !slices.Equal(reports, want) {
+		t.Errorf("reports:\n%s\nwant:\n%s", strings.Join(reports, "\n"), strings.Join(want, "\n"))
 	}
 }
 

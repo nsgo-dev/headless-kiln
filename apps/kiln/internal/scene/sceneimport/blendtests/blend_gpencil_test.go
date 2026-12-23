@@ -1,9 +1,11 @@
 package blendtests
 
 import (
+	"encoding/json"
 	"math"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -279,4 +281,110 @@ func TestBlendGreasePencilLineArt(t *testing.T) {
 		}
 	}
 	t.Error("Default has no Lines drawn by Line Art")
+}
+
+// TestBlendGreasePencilLayerSettings converts the layer settings fixture (formats/blend/testdata/gen/make_gplayers_fixtures.py): a layer parented to an empty hangs from the empty's node and one parented to a bone from the bone's joint, so each point is where Blender puts it in the world in rest pose, posed at the saved frame and through the clips at frames 1 and 12; the tint is baked into the colours, and the holdout material's strokes and fills are left out and reported.
+func TestBlendGreasePencilLayerSettings(t *testing.T) {
+	data, err := os.ReadFile(blendTestdata + "gpencil/gplayers_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(blendTestdata + "gpencil/gplayers_b52.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var g struct {
+		Objects map[string][]struct {
+			Name    string
+			Strokes []struct{ Points [][]float64 }
+		}
+		World map[string]map[string][][3]float64
+	}
+	if err := json.Unmarshal(raw, &g); err != nil {
+		t.Fatal(err)
+	}
+	// points are each layer's evaluated points in its own space.
+	points := map[string][]math3d.Vec3{}
+	for _, l := range g.Objects["Layers"] {
+		for _, s := range l.Strokes {
+			for _, p := range s.Points {
+				// The meshes are written Y up.
+				points[l.Name] = append(points[l.Name], math3d.Vec3{X: float32(p[0]), Y: float32(p[2]), Z: float32(-p[1])})
+			}
+		}
+	}
+	parents := map[string]string{"Tinted": "Layers", "OnEmpty": "Handle", "OnBone": "Tip"}
+	check := func(doc *gltf.Document, state string) {
+		t.Helper()
+		for name, want := range g.World[state] {
+			n := findGLTFNode(doc, name)
+			if n == nil {
+				t.Fatalf("no node %s", name)
+			}
+			if p := doc.Nodes[n.Parent].Name; p != parents[name] {
+				t.Errorf("%s hangs from %s, want %s", name, p, parents[name])
+			}
+			if len(points[name]) != len(want) {
+				t.Fatalf("%s: %d points, Blender %d", name, len(points[name]), len(want))
+			}
+			for i, w := range want {
+				// Blender's Z up is glTF's Y up.
+				wv := math3d.Vec3{X: float32(w[0]), Y: float32(w[2]), Z: float32(-w[1])}
+				if got := n.WorldMatrix.TransformPoint(points[name][i]); got.Sub(wv).Len() > 1e-4 {
+					t.Errorf("%s %s point %d: at %v, Blender %v", state, name, i, got, wv)
+					break
+				}
+			}
+		}
+	}
+	load := func(opts sceneimport.BlendOptions) (*gltf.Document, sceneimport.Report) {
+		t.Helper()
+		glb, rep, err := sceneimport.ConvertBlend(data, fstest.MapFS{}, ".", opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc, err := gltf.Load(glb, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return doc, rep
+	}
+	doc, _ := load(sceneimport.BlendOptions{Pose: sceneimport.PoseCurrent})
+	check(doc, "1")
+	doc, rep := load(sceneimport.BlendOptions{})
+	check(doc, "rest")
+	for _, f := range []int{1, 12} {
+		for i := range doc.Animations {
+			doc.Animations[i].Apply(doc, float32(f)/24)
+		}
+		if err := doc.ComputeWorldMatrices(); err != nil {
+			t.Fatal(err)
+		}
+		check(doc, strconv.Itoa(f))
+	}
+	for _, part := range []string{"strokes", "fills"} {
+		detail := "the " + part + " of material Cutter are holdouts, which cut through the strokes below them, and are left out"
+		if !slices.ContainsFunc(rep.Dropped, func(d sceneimport.Drop) bool { return d.Target == "Layers" && d.Detail == detail }) {
+			t.Errorf("no report %q: %+v", detail, rep.Dropped)
+		}
+	}
+	if n := findGLTFNode(doc, "Holdout"); n != nil && n.Mesh >= 0 {
+		t.Errorf("Holdout draws mesh %d, want none", n.Mesh)
+	}
+	// Tinted's first point: its vertex colour after the tint, from Blender's evaluated strokes, mixed over Ink's blue.
+	p := g.Objects["Layers"][0].Strokes[0].Points[0]
+	ink := [4]float64{0.05, 0.1, 0.6, 1}
+	var want [4]float32
+	for i := range 3 {
+		want[i] = float32(ink[i] + p[8]*(p[5+i]-ink[i]))
+	}
+	want[3] = float32(p[4])
+	n := findGLTFNode(doc, "Tinted")
+	var cols []math3d.Vec4
+	for _, pr := range doc.Meshes[n.Mesh].Primitives {
+		cols = append(cols, pr.Colors0...)
+	}
+	if !hasColor(cols, want) {
+		t.Errorf("Tinted: no vertex in the tinted colour %v", want)
+	}
 }

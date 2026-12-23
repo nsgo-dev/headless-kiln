@@ -110,7 +110,7 @@ func lineart(e *Eval, md blend.Modifier) error {
 	}
 	pieces := geo.visible(lo, hi)
 	chains := chain(pieces)
-	inv, ok := e.Object.World.Mul(l.Matrix).Inverse()
+	inv, ok := l.World(e.Object).Inverse()
 	if !ok {
 		return errors.New("the layer's transform cannot be inverted")
 	}

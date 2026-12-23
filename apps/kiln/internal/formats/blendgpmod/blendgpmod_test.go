@@ -144,6 +144,11 @@ func TestModifiersMatchBlender(t *testing.T) {
 	compare(t, "gpmod_b52", "OffsetRandom", "SmoothKeepShape", "Length", "LengthAbsolute", "LengthStraight/B", "LengthTrim/B", "LengthAbsoluteStraight/B", "EnvelopeDeform", "ShrinkSmooth", "AngleZ", "BuildSpeedShrink")
 }
 
+// TestLayerAdjustmentsMatchBlender holds the strokes of blend's layer settings fixture (blend/testdata/gen/make_gplayers_fixtures.py) to Blender's: the Tinted layer's tint is mixed into its points' vertex colours and its fill colour, and its radius offset added to its radii.
+func TestLayerAdjustmentsMatchBlender(t *testing.T) {
+	compare(t, "../../blend/testdata/gpencil/gplayers_b52")
+}
+
 // TestTimeOffsetMatchesBlender checks the key each layer of the objects with a Time Offset modifier shows at every frame from -2 to 25 against Blender's.
 func TestTimeOffsetMatchesBlender(t *testing.T) {
 	sc, g := readFixture(t, "gpmod_b52")

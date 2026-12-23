@@ -97,9 +97,10 @@ func (e *Eval) Note(format string, args ...any) {
 	}
 }
 
-// Apply returns drawing d, shown by layer li of Grease Pencil object o as k says, after the object's Grease Pencil modifiers on in the viewport, and notes on what it evaluates differently from Blender: a modifier it does not evaluate, or a setting it leaves out, is noted and the drawing goes on as it was. Time Offset modifiers, which choose the drawing rather than change it, are Frame's. d itself is not changed.
+// Apply returns drawing d, shown by layer li of Grease Pencil object o as k says, after the layer's tint and radius offset and then the object's Grease Pencil modifiers on in the viewport, and notes on what it evaluates differently from Blender: a modifier it does not evaluate, or a setting it leaves out, is noted and the drawing goes on as it was. Time Offset modifiers, which choose the drawing rather than change it, are Frame's. d itself is not changed.
 func Apply(o *blend.Object, li int, d *blend.Drawing, k Key) (*blend.Drawing, []string) {
 	e := &Eval{Object: o, Layer: li, Drawing: clone(d), Key: k}
+	adjust(e.Drawing, &o.GreasePencil.Layers[li])
 	for _, md := range o.Modifiers {
 		if !md.Viewport || md.Kind == "greasepenciltime" {
 			continue
@@ -117,6 +118,34 @@ func Apply(o *blend.Object, li int, d *blend.Drawing, k Key) (*blend.Drawing, []
 		}
 	}
 	return e.Drawing, e.notes
+}
+
+// adjust bakes layer l's adjustments into drawing d, as Blender does before the modifiers: the radius offset is added to every point's radius, and every point's vertex colour and stroke's fill colour, alpha too, is mixed by the tint's factor toward the tint colour with the factor as its alpha.
+func adjust(d *blend.Drawing, l *blend.GreasePencilLayer) {
+	tint := func(c [4]float32) [4]float32 {
+		for i := range c {
+			c[i] += (l.Tint[i] - c[i]) * l.Tint[3]
+		}
+		return c
+	}
+	for i := range d.Strokes {
+		s := &d.Strokes[i]
+		if l.RadiusOffset != 0 {
+			for p := range s.Radius {
+				s.Radius[p] += l.RadiusOffset
+			}
+		}
+		if l.Tint[3] == 0 {
+			continue
+		}
+		if s.Colors == nil {
+			s.Colors = make([][4]float32, len(s.Positions))
+		}
+		for p := range s.Colors {
+			s.Colors[p] = tint(s.Colors[p])
+		}
+		s.FillColor = tint(s.FillColor)
+	}
 }
 
 // clone returns a deep copy of d.
