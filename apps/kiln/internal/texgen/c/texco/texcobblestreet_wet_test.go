@@ -1,4 +1,4 @@
-package clitests11
+package texco
 
 import (
 	"bytes"
@@ -10,21 +10,17 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassetgraph"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
-	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitintmask"
 )
 
-func TestTexCobbleWetAllStylesAndMaps(t *testing.T) {
-	reports := make(map[string]clitintmask.TcblwReport, len(clitintmask.TcblwValidStyles))
+func TestTexCobbleStreetWetAllStylesAndMaps(t *testing.T) {
+	reports := make(map[string]tcblwReport, len(tcblwValidStyles))
 
-	for _, style := range clitintmask.TcblwValidStyles {
+	for _, style := range tcblwValidStyles {
 		t.Run(style, func(t *testing.T) {
 			outDir := filepath.Join(t.TempDir(), style)
 			var stdout, stderr bytes.Buffer
-			code := cliassetgraph.Run([]string{
-				"gen", "tex", "cobblewet",
+			code := Run([]string{
+				"gen", "tex", "cobblestreet",
 				"-o", outDir,
 				"-style", style,
 				"-size", "64",
@@ -34,11 +30,11 @@ func TestTexCobbleWetAllStylesAndMaps(t *testing.T) {
 				"-json",
 			}, strings.NewReader(""), &stdout, &stderr)
 
-			if code != clicore.ExitOK {
-				t.Fatalf("Run(%s) exit=%d, want %d; stderr=%s stdout=%s", style, code, clicore.ExitOK, stderr.String(), stdout.String())
+			if code != ExitOK {
+				t.Fatalf("Run(%s) exit=%d, want %d; stderr=%s stdout=%s", style, code, ExitOK, stderr.String(), stdout.String())
 			}
 
-			var doc clitintmask.TcblwResult
+			var doc tcblwResult
 			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
 				t.Fatalf("unmarshal JSON: %v\nraw: %s", err, stdout.String())
 			}
@@ -46,10 +42,10 @@ func TestTexCobbleWetAllStylesAndMaps(t *testing.T) {
 				t.Fatalf("unexpected JSON envelope: %+v", doc)
 			}
 			if doc.Style != style || doc.Size != 64 || doc.Repeat != 4 || doc.Wear != 0.45 || doc.Seed != 101 {
-				t.Fatalf("unexpected report fields: %+v", doc.TcblwReport)
+				t.Fatalf("unexpected report fields: %+v", doc.tcblwReport)
 			}
-			if doc.Output != outDir {
-				t.Fatalf("output=%q, want %q", doc.Output, outDir)
+			if want := filepath.Join(outDir, "albedo.png"); doc.Output != want {
+				t.Fatalf("output=%q, want %q", doc.Output, want)
 			}
 			if doc.SeamlessEdgeDiff > 0.12 {
 				t.Fatalf("style=%s seamlessEdgeDiff=%.4f exceeds 0.12", style, doc.SeamlessEdgeDiff)
@@ -61,7 +57,7 @@ func TestTexCobbleWetAllStylesAndMaps(t *testing.T) {
 				t.Fatalf("style=%s meanRoughness=%.4f out of plausible range", style, doc.MeanRoughness)
 			}
 
-			reports[style] = doc.TcblwReport
+			reports[style] = doc.tcblwReport
 
 			expectedFiles := []string{
 				filepath.Join(outDir, "albedo.png"),
@@ -149,11 +145,11 @@ func TestTexCobbleWetAllStylesAndMaps(t *testing.T) {
 	}
 }
 
-func TestTexCobbleWetDeterminismAndSeedVariation(t *testing.T) {
+func TestTexCobbleStreetWetDeterminismAndSeedVariation(t *testing.T) {
 	runOnce := func(outDir, seed string) map[string][]byte {
 		var stdout, stderr bytes.Buffer
-		code := cliassetgraph.Run([]string{
-			"gen", "tex", "cobblewet",
+		code := Run([]string{
+			"gen", "tex", "cobblestreet",
 			"-o", outDir,
 			"-style", "puddle",
 			"-size", "48",
@@ -161,7 +157,7 @@ func TestTexCobbleWetDeterminismAndSeedVariation(t *testing.T) {
 			"-wear", "0.4",
 			"-seed", seed,
 		}, strings.NewReader(""), &stdout, &stderr)
-		if code != clicore.ExitOK {
+		if code != ExitOK {
 			t.Fatalf("Run(seed=%s) exit=%d; stderr=%s", seed, code, stderr.String())
 		}
 		if !strings.Contains(stdout.String(), "style=puddle") {
@@ -193,9 +189,9 @@ func TestTexCobbleWetDeterminismAndSeedVariation(t *testing.T) {
 	}
 }
 
-func TestTexCobbleWetExactPeriodicity(t *testing.T) {
-	for _, style := range clitintmask.TcblwValidStyles {
-		opts := clitintmask.TcblwOptions{
+func TestTexCobbleStreetWetExactPeriodicity(t *testing.T) {
+	for _, style := range tcblwValidStyles {
+		opts := tcblwOptions{
 			Style:  style,
 			Size:   64,
 			Repeat: 4,
@@ -204,8 +200,8 @@ func TestTexCobbleWetExactPeriodicity(t *testing.T) {
 		}
 		for i := 0; i < 16; i++ {
 			coord := (float64(i) + 0.5) / 16.0
-			eX0 := clitintmask.TcblwEvaluatePixel(0.0, coord, opts, false, clitintmask.TcblwRGB{})
-			eX1 := clitintmask.TcblwEvaluatePixel(1.0, coord, opts, false, clitintmask.TcblwRGB{})
+			eX0 := tcblwEvaluatePixel(0.0, coord, opts, false, tcblwRGB{})
+			eX1 := tcblwEvaluatePixel(1.0, coord, opts, false, tcblwRGB{})
 			if math.Abs(eX0.Height-eX1.Height) > 1e-9 ||
 				math.Abs(eX0.Roughness-eX1.Roughness) > 1e-9 ||
 				math.Abs(eX0.Col.R-eX1.Col.R) > 1e-9 ||
@@ -215,8 +211,8 @@ func TestTexCobbleWetExactPeriodicity(t *testing.T) {
 					style, coord, eX0.Height, eX1.Height, eX0.Roughness, eX1.Roughness)
 			}
 
-			eY0 := clitintmask.TcblwEvaluatePixel(coord, 0.0, opts, false, clitintmask.TcblwRGB{})
-			eY1 := clitintmask.TcblwEvaluatePixel(coord, 1.0, opts, false, clitintmask.TcblwRGB{})
+			eY0 := tcblwEvaluatePixel(coord, 0.0, opts, false, tcblwRGB{})
+			eY1 := tcblwEvaluatePixel(coord, 1.0, opts, false, tcblwRGB{})
 			if math.Abs(eY0.Height-eY1.Height) > 1e-9 ||
 				math.Abs(eY0.Roughness-eY1.Roughness) > 1e-9 ||
 				math.Abs(eY0.Col.R-eY1.Col.R) > 1e-9 ||
@@ -229,13 +225,13 @@ func TestTexCobbleWetExactPeriodicity(t *testing.T) {
 	}
 }
 
-func TestTexCobbleWetWearAndTintVariations(t *testing.T) {
+func TestTexCobbleStreetWetWearAndTintVariations(t *testing.T) {
 	// Verify -wear increases puddle fraction in puddle style and moss fraction in mossy style.
-	lowPuddle, err := clitintmask.TcblwSynthesize(clitintmask.TcblwOptions{Style: "puddle", Size: 64, Repeat: 4, Wear: 0.0, Seed: 17})
+	lowPuddle, err := tcblwSynthesize(tcblwOptions{Style: "puddle", Size: 64, Repeat: 4, Wear: 0.0, Seed: 17})
 	if err != nil {
 		t.Fatalf("lowPuddle: %v", err)
 	}
-	highPuddle, err := clitintmask.TcblwSynthesize(clitintmask.TcblwOptions{Style: "puddle", Size: 64, Repeat: 4, Wear: 1.0, Seed: 17})
+	highPuddle, err := tcblwSynthesize(tcblwOptions{Style: "puddle", Size: 64, Repeat: 4, Wear: 1.0, Seed: 17})
 	if err != nil {
 		t.Fatalf("highPuddle: %v", err)
 	}
@@ -244,11 +240,11 @@ func TestTexCobbleWetWearAndTintVariations(t *testing.T) {
 			highPuddle.PuddleFraction, lowPuddle.PuddleFraction)
 	}
 
-	lowMoss, err := clitintmask.TcblwSynthesize(clitintmask.TcblwOptions{Style: "mossy", Size: 64, Repeat: 4, Wear: 0.0, Seed: 17})
+	lowMoss, err := tcblwSynthesize(tcblwOptions{Style: "mossy", Size: 64, Repeat: 4, Wear: 0.0, Seed: 17})
 	if err != nil {
 		t.Fatalf("lowMoss: %v", err)
 	}
-	highMoss, err := clitintmask.TcblwSynthesize(clitintmask.TcblwOptions{Style: "mossy", Size: 64, Repeat: 4, Wear: 1.0, Seed: 17})
+	highMoss, err := tcblwSynthesize(tcblwOptions{Style: "mossy", Size: 64, Repeat: 4, Wear: 1.0, Seed: 17})
 	if err != nil {
 		t.Fatalf("highMoss: %v", err)
 	}
@@ -258,11 +254,11 @@ func TestTexCobbleWetWearAndTintVariations(t *testing.T) {
 	}
 
 	// Verify -tint shifts albedo toward the requested hue.
-	baseRain, err := clitintmask.TcblwSynthesize(clitintmask.TcblwOptions{Style: "rain", Size: 48, Repeat: 4, Wear: 0.35, Seed: 5})
+	baseRain, err := tcblwSynthesize(tcblwOptions{Style: "rain", Size: 48, Repeat: 4, Wear: 0.35, Seed: 5})
 	if err != nil {
 		t.Fatalf("baseRain: %v", err)
 	}
-	redRain, err := clitintmask.TcblwSynthesize(clitintmask.TcblwOptions{Style: "rain", Size: 48, Repeat: 4, Wear: 0.35, Tint: "#CC3322", Seed: 5})
+	redRain, err := tcblwSynthesize(tcblwOptions{Style: "rain", Size: 48, Repeat: 4, Wear: 0.35, Tint: "#CC3322", Seed: 5})
 	if err != nil {
 		t.Fatalf("redRain: %v", err)
 	}
@@ -274,31 +270,31 @@ func TestTexCobbleWetWearAndTintVariations(t *testing.T) {
 	}
 }
 
-func TestTexCobbleWetCLIValidationErrors(t *testing.T) {
+func TestTexCobbleStreetWetCLIValidationErrors(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "out")
 	cases := []struct {
 		name string
 		args []string
 	}{
-		{"missing-out", []string{"gen", "tex", "cobblewet", "-json"}},
-		{"positional-arg", []string{"gen", "tex", "cobblewet", "-o", outDir, "extra", "-json"}},
-		{"bad-style", []string{"gen", "tex", "cobblewet", "-o", outDir, "-style", "dry", "-json"}},
-		{"size-too-small", []string{"gen", "tex", "cobblewet", "-o", outDir, "-size", "8", "-json"}},
-		{"size-too-large", []string{"gen", "tex", "cobblewet", "-o", outDir, "-size", "8192", "-json"}},
-		{"repeat-too-small", []string{"gen", "tex", "cobblewet", "-o", outDir, "-repeat", "0", "-json"}},
-		{"repeat-too-large", []string{"gen", "tex", "cobblewet", "-o", outDir, "-repeat", "64", "-json"}},
-		{"wear-negative", []string{"gen", "tex", "cobblewet", "-o", outDir, "-wear", "-0.1", "-json"}},
-		{"wear-over-one", []string{"gen", "tex", "cobblewet", "-o", outDir, "-wear", "1.5", "-json"}},
-		{"bad-tint-format", []string{"gen", "tex", "cobblewet", "-o", outDir, "-tint", "not-hex", "-json"}},
-		{"bad-tint-length", []string{"gen", "tex", "cobblewet", "-o", outDir, "-tint", "#12345", "-json"}},
+		{"missing-out", []string{"gen", "tex", "cobblestreet", "-style", "rain", "-json"}},
+		{"positional-arg", []string{"gen", "tex", "cobblestreet", "-style", "rain", "-o", outDir, "extra", "-json"}},
+		{"bad-style", []string{"gen", "tex", "cobblestreet", "-o", outDir, "-style", "dry", "-json"}},
+		{"size-too-small", []string{"gen", "tex", "cobblestreet", "-style", "rain", "-o", outDir, "-size", "8", "-json"}},
+		{"size-too-large", []string{"gen", "tex", "cobblestreet", "-style", "rain", "-o", outDir, "-size", "8192", "-json"}},
+		{"repeat-too-small", []string{"gen", "tex", "cobblestreet", "-style", "rain", "-o", outDir, "-repeat", "0", "-json"}},
+		{"repeat-too-large", []string{"gen", "tex", "cobblestreet", "-style", "rain", "-o", outDir, "-repeat", "64", "-json"}},
+		{"wear-negative", []string{"gen", "tex", "cobblestreet", "-style", "rain", "-o", outDir, "-wear", "-0.1", "-json"}},
+		{"wear-over-one", []string{"gen", "tex", "cobblestreet", "-style", "rain", "-o", outDir, "-wear", "1.5", "-json"}},
+		{"bad-tint-format", []string{"gen", "tex", "cobblestreet", "-style", "rain", "-o", outDir, "-tint", "not-hex", "-json"}},
+		{"bad-tint-length", []string{"gen", "tex", "cobblestreet", "-style", "rain", "-o", outDir, "-tint", "#12345", "-json"}},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			var stdout, stderr bytes.Buffer
-			code := cliassetgraph.Run(tc.args, strings.NewReader(""), &stdout, &stderr)
-			if code != clicore.ExitUsage {
-				t.Fatalf("%s: exit=%d, want %d (stderr=%s stdout=%s)", tc.name, code, clicore.ExitUsage, stderr.String(), stdout.String())
+			code := Run(tc.args, strings.NewReader(""), &stdout, &stderr)
+			if code != ExitUsage {
+				t.Fatalf("%s: exit=%d, want %d (stderr=%s stdout=%s)", tc.name, code, ExitUsage, stderr.String(), stdout.String())
 			}
 			var doc struct {
 				OK      bool   `json:"ok"`

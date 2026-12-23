@@ -173,6 +173,8 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `texroughness` | `texrough` |
 | `gen tex voronoi` | `texworley` |
 | `gen tex brickwall` | `texbrick` |
+| `gen tex cobblestone` | `texcobble` |
+| `gen tex cobblestreet` | `texcobblewet` |
 | `trimpack` | `trimtex` |
 | `texdiff` | `diff` |
 | `texchannel` | `texchan` and `texinvert` |

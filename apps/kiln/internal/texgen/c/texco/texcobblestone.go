@@ -13,7 +13,7 @@ import (
 
 var TexcobblestoneCommand = &clikit.Command{
 	Name:    "texcobblestone",
-	Summary: "Synthesize seamless procedural cobblestone, flagstone, fan-paver, ashlar, and riverstone PBR street textures",
+	Summary: "Synthesize seamless procedural cobblestone, flagstone, fan-paver, ashlar, riverstone and street sett PBR textures",
 	Define:  tcblsDefine,
 }
 
@@ -42,6 +42,8 @@ func tcblsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		outRoughness string
 		outMask      string
 		asJSON       bool
+		preset       string
+		heightMap    bool
 	)
 
 	fs.IntVar(&width, "width", mediaexr.DefaultTexCobblestoneWidth, fmt.Sprintf("output texture `width` in pixels (%d..%d)", mediaexr.MinTexCobblestoneDim, mediaexr.MaxTexCobblestoneDim))
@@ -62,6 +64,7 @@ func tcblsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&outRoughness, "out-roughness", "", "optional companion grayscale roughness PNG `file`")
 	fs.StringVar(&outMask, "out-mask", "", "optional companion stone-vs-joint mask PNG `file`")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	tcblsDefinePreset(fs, &preset, &heightMap)
 
 	return func(args []string) error {
 		if len(args) != 0 {
@@ -69,6 +72,19 @@ func tcblsDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 		if strings.TrimSpace(out) == "" {
 			return clikit.Usagef("gen tex cobblestone requires -o <output.png>")
+		}
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if set["preset"] {
+			return tcblsRunPreset(a, set, tcblsPresetArgs{
+				width: width, height: height, scale: scale, pattern: patternStr, preset: preset,
+				gap: gap, moss: moss, heightMap: heightMap, seed: seed, out: out, asJSON: asJSON,
+			})
+		}
+		for _, name := range tcblsPresetOnly {
+			if set[name] {
+				return clikit.Usagef("-%s applies to -preset only", name)
+			}
 		}
 
 		pattern, err := mediaexr.ParseTexCobblestonePattern(patternStr)
