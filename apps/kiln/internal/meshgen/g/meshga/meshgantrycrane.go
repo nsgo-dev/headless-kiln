@@ -20,12 +20,12 @@ import (
 
 var MeshgantrycraneCommand = &clikit.Command{
 	Name:    "meshgantrycrane",
-	Summary: "Generate procedural seaport ship-to-shore, yard RTG, and factory overhead rail gantry crane GLBs",
+	Summary: "Generate procedural factory overhead rail gantry crane GLBs",
 	Define:  mgntcDefine,
 }
 
 const (
-	mgntcDefaultStyle   = "seaport"
+	mgntcDefaultStyle   = "factory"
 	mgntcDefaultWidth   = 18.0
 	mgntcDefaultDepth   = 14.0
 	mgntcDefaultHeight  = 28.0
@@ -90,7 +90,7 @@ func mgntcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mgntcDefaultStyle, "gantry crane `style`: seaport, rtg, or factory")
+	fs.StringVar(&style, "style", mgntcDefaultStyle, "gantry crane `style`: factory (the seaport and rtg styles moved to kiln gen mesh harborcrane -preset seaport and yard-rtg)")
 	fs.Float64Var(&width, "width", mgntcDefaultWidth, "portal span `width` in meters (4.0..80.0)")
 	fs.Float64Var(&depth, "depth", mgntcDefaultDepth, "track wheelbase `depth` in meters (4.0..60.0)")
 	fs.Float64Var(&height, "height", mgntcDefaultHeight, "overall crane `height` in meters (5.0..90.0)")
@@ -110,27 +110,13 @@ func mgntcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
-		if !mgntcValidStyle(style) {
-			return clikit.Usagef("-style must be seaport, rtg, or factory, got %q", style)
+		if moved, ok := mgntcMovedStyles[style]; ok {
+			return clikit.Usagef("-style %s moved to kiln gen mesh harborcrane -preset %s", style, moved)
 		}
-
-		if !mgntcFinite(width) || width < mgntcMinWidth || width > mgntcMaxWidth {
-			return clikit.Usagef("-width must be in [%.1f, %.1f], got %v", mgntcMinWidth, mgntcMaxWidth, width)
+		if style != "factory" {
+			return clikit.Usagef("-style must be factory, got %q", style)
 		}
-		if !mgntcFinite(depth) || depth < mgntcMinDepth || depth > mgntcMaxDepth {
-			return clikit.Usagef("-depth must be in [%.1f, %.1f], got %v", mgntcMinDepth, mgntcMaxDepth, depth)
-		}
-		if !mgntcFinite(height) || height < mgntcMinHeight || height > mgntcMaxHeight {
-			return clikit.Usagef("-height must be in [%.1f, %.1f], got %v", mgntcMinHeight, mgntcMaxHeight, height)
-		}
-		if !mgntcFinite(trolley) || trolley < 0 || trolley > 1 {
-			return clikit.Usagef("-trolley must be in [0, 1], got %v", trolley)
-		}
-		if !mgntcFinite(hoist) || hoist < 0 || hoist > 1 {
-			return clikit.Usagef("-hoist must be in [0, 1], got %v", hoist)
-		}
-
-		opts := mgntcOptions{
+		return mgntcRun(a, "meshgantrycrane", style, mgntcOptions{
 			Style:   style,
 			Width:   width,
 			Depth:   depth,
@@ -139,23 +125,87 @@ func mgntcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			Hoist:   hoist,
 			Lit:     lit,
 			Seed:    seed,
-		}
-
-		rep, err := mgntcWriteGLB(outPath, opts)
-		if err != nil {
-			return err
-		}
-
-		doc := mgntcResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshgantrycrane"},
-			mgntcReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, size=%.2fx%.2fx%.2f, trolley=%.2f, hoist=%.2f, lit=%t, verts=%d, tris=%d, submeshes=%d)\n",
-				rep.Output, rep.Style, rep.Width, rep.Depth, rep.Height, rep.Trolley, rep.Hoist, rep.Lit, rep.Vertices, rep.Triangles, rep.Submeshes)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
+		}, asJSON, outPath)
 	}
+}
+
+// mgntcMovedStyles maps the styles kiln gen mesh gantrycrane no longer builds to the kiln gen mesh harborcrane presets that build them.
+var mgntcMovedStyles = map[string]string{"seaport": "seaport", "rtg": "yard-rtg"}
+
+// GantryCraneArgs are the flags of kiln gen mesh harborcrane -preset seaport and yard-rtg, which build this package's seaport ship-to-shore and rubber-tyred yard gantry cranes; Set names the flags given on the command line, and the others take this builder's own defaults (18 x 14 x 28 m, trolley 0.50, hoist 0.35, lights on, seed 1).
+type GantryCraneArgs struct {
+	Preset               string
+	Set                  map[string]bool
+	Width, Depth, Height float64
+	Trolley, Hoist       float64
+	Lit                  bool
+	Seed                 int64
+	Out                  string
+	JSON                 bool
+}
+
+// RunGantryCrane builds kiln gen mesh harborcrane -preset seaport or yard-rtg, which write the bytes kiln gen mesh gantrycrane -style seaport and rtg wrote.
+func RunGantryCrane(a *clikit.IO, v GantryCraneArgs) error {
+	style := "seaport"
+	if v.Preset == "yard-rtg" {
+		style = "rtg"
+	}
+	pick := func(name string, value, def float64) float64 {
+		if v.Set[name] {
+			return value
+		}
+		return def
+	}
+	seed := mgntcDefaultSeed
+	if v.Set["seed"] {
+		seed = v.Seed
+	}
+	return mgntcRun(a, "meshharborcrane", v.Preset, mgntcOptions{
+		Style:   style,
+		Width:   pick("width", v.Width, mgntcDefaultWidth),
+		Depth:   pick("depth", v.Depth, mgntcDefaultDepth),
+		Height:  pick("height", v.Height, mgntcDefaultHeight),
+		Trolley: pick("trolley", v.Trolley, mgntcDefaultTrolley),
+		Hoist:   pick("hoist", v.Hoist, mgntcDefaultHoist),
+		Lit:     v.Lit,
+		Seed:    seed,
+	}, v.JSON, v.Out)
+}
+
+// mgntcRun validates opts, writes the crane and reports it as command with label as its style.
+func mgntcRun(a *clikit.IO, command, label string, opts mgntcOptions, asJSON bool, outPath string) error {
+	width, depth, height, trolley, hoist := opts.Width, opts.Depth, opts.Height, opts.Trolley, opts.Hoist
+	if !mgntcFinite(width) || width < mgntcMinWidth || width > mgntcMaxWidth {
+		return clikit.Usagef("-width must be in [%.1f, %.1f], got %v", mgntcMinWidth, mgntcMaxWidth, width)
+	}
+	if !mgntcFinite(depth) || depth < mgntcMinDepth || depth > mgntcMaxDepth {
+		return clikit.Usagef("-depth must be in [%.1f, %.1f], got %v", mgntcMinDepth, mgntcMaxDepth, depth)
+	}
+	if !mgntcFinite(height) || height < mgntcMinHeight || height > mgntcMaxHeight {
+		return clikit.Usagef("-height must be in [%.1f, %.1f], got %v", mgntcMinHeight, mgntcMaxHeight, height)
+	}
+	if !mgntcFinite(trolley) || trolley < 0 || trolley > 1 {
+		return clikit.Usagef("-trolley must be in [0, 1], got %v", trolley)
+	}
+	if !mgntcFinite(hoist) || hoist < 0 || hoist > 1 {
+		return clikit.Usagef("-hoist must be in [0, 1], got %v", hoist)
+	}
+
+	rep, err := mgntcWriteGLB(outPath, opts)
+	if err != nil {
+		return err
+	}
+	rep.Style = label
+
+	doc := mgntcResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: command},
+		mgntcReport: rep,
+	}
+	if !asJSON {
+		fmt.Fprintf(a.Stdout, "%s (style=%s, size=%.2fx%.2fx%.2f, trolley=%.2f, hoist=%.2f, lit=%t, verts=%d, tris=%d, submeshes=%d)\n",
+			rep.Output, rep.Style, rep.Width, rep.Depth, rep.Height, rep.Trolley, rep.Hoist, rep.Lit, rep.Vertices, rep.Triangles, rep.Submeshes)
+	}
+	return a.Finish(asJSON, &doc, &doc.Result)
 }
 
 func mgntcValidStyle(style string) bool {

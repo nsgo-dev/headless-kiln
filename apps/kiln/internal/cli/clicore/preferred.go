@@ -173,6 +173,7 @@ var MergedCommands = []Merged{
 	{"meshweldingcart", "gen mesh welder", "run it with -preset mig-tig, its default, or twin-tank or plasma-cutter for -style oxy and plasma; -style is -preset, and -length, -width, -height, -material, -lit, -helmet and -seed keep their names, ranges and defaults with these presets"},
 	{"meshcraneboom", "gen mesh cranetower", "run it with -style skyscraper for its default tower style or -style rail-gantry for gantry, and run kiln gen mesh cranetruck -style all-terrain for mobile, each with its own defaults for the flags left unset; -yaw is -slew on cranetruck, and -width, -depth, -height, -lit and -seed keep their names and ranges"},
 	{"meshcatapultsiege", "gen mesh catapult", "run it with -style torsion-onager for its default onager style or -style iron-mangonel or firepot for mangonel and firepot, each with its own defaults for the flags left unset; -depth is -length, -arm is -arm-angle in degrees, 22 plus 60 times the old factor (43 for its 0.35 default), and -width, -height, -lit and -seed keep their names"},
+	{"meshdockcrane", "gen mesh harborcrane", "run it with -preset wharf-gantry for its default gantry style or -preset wharf-jib or treadwheel for jib and treadwheel, each with its own defaults for the flags left unset; -style is -preset, -cargo is -container, -beacons is -lit, and -width, -depth, -height, -boom-angle, -trolley, -hoist and -seed keep their names and ranges"},
 }
 
 // MergedInto returns the entry of MergedCommands for the command name, if name was merged into another command.

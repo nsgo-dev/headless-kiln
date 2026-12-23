@@ -1,4 +1,4 @@
-package meshdo
+package meshha
 
 import (
 	"bytes"
@@ -172,18 +172,18 @@ func TestMeshDockCraneCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"gen", "mesh", "dockcrane",
-		"-style", "gantry",
+		"gen", "mesh", "harborcrane",
+		"-preset", "wharf-gantry",
 		"-boom-angle", "12",
 		"-trolley", "0.75",
 		"-hoist", "0.4",
-		"-cargo=true",
-		"-beacons=true",
+		"-container=true",
+		"-lit=true",
 		"-seed", "9",
 		"-json",
 		"-o", outGantry,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh dockcrane gantry exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh harborcrane wharf-gantry exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mdkcResult
@@ -191,7 +191,7 @@ func TestMeshDockCraneCLIOperations(t *testing.T) {
 		t.Fatalf("unmarshal json: %v\n%s", err, stdout.String())
 	}
 	if !doc.OK || doc.Command != "gen" || doc.Output != outGantry ||
-		doc.Style != "gantry" || !doc.HasEmissive || doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 7 {
+		doc.Style != "wharf-gantry" || !doc.HasEmissive || doc.Vertices <= 0 || doc.Triangles <= 0 || doc.Submeshes < 7 {
 		t.Fatalf("unexpected json report: %+v", doc)
 	}
 	if math.Abs(doc.BoundsMin[1]) > 1e-4 {
@@ -215,14 +215,14 @@ func TestMeshDockCraneCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"gen", "mesh", "dockcrane",
-		"-style", "treadwheel",
+		"gen", "mesh", "harborcrane",
+		"-preset", "treadwheel",
 		"-height", "12",
 		"-o", outTread,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh dockcrane treadwheel exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh harborcrane treadwheel exit %d, stderr=%s", code, stderr.String())
 	}
-	if !strings.Contains(stdout.String(), outTread) || !strings.Contains(stdout.String(), "style=treadwheel") {
+	if !strings.Contains(stdout.String(), outTread) || !strings.Contains(stdout.String(), "preset=treadwheel") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
 	}
 }
@@ -232,18 +232,22 @@ func TestMeshDockCraneCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "dockcrane"},
-		{"gen", "mesh", "dockcrane", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "dockcrane", "-style", "unknown", "-o", outPath},
-		{"gen", "mesh", "dockcrane", "-width", "-1", "-o", outPath},
-		{"gen", "mesh", "dockcrane", "-depth", "-2", "-o", outPath},
-		{"gen", "mesh", "dockcrane", "-height", "-3", "-o", outPath},
-		{"gen", "mesh", "dockcrane", "-boom-angle", "85", "-o", outPath},
-		{"gen", "mesh", "dockcrane", "-boom-angle", "-20", "-o", outPath},
-		{"gen", "mesh", "dockcrane", "-trolley", "0.05", "-o", outPath},
-		{"gen", "mesh", "dockcrane", "-trolley", "1.2", "-o", outPath},
-		{"gen", "mesh", "dockcrane", "-hoist", "0.05", "-o", outPath},
-		{"gen", "mesh", "dockcrane", "-hoist", "0.95", "-o", outPath},
+		{"gen", "mesh", "harborcrane", "-preset", "wharf-gantry"},
+		{"gen", "mesh", "harborcrane", "-preset", "wharf-gantry", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "harborcrane", "-preset", "unknown", "-o", outPath},
+		{"gen", "mesh", "harborcrane", "-preset", "wharf-gantry", "-width", "-1", "-o", outPath},
+		{"gen", "mesh", "harborcrane", "-preset", "wharf-gantry", "-depth", "-2", "-o", outPath},
+		{"gen", "mesh", "harborcrane", "-preset", "wharf-gantry", "-height", "-3", "-o", outPath},
+		{"gen", "mesh", "harborcrane", "-preset", "wharf-gantry", "-boom-angle", "85", "-o", outPath},
+		{"gen", "mesh", "harborcrane", "-preset", "wharf-gantry", "-boom-angle", "-20", "-o", outPath},
+		{"gen", "mesh", "harborcrane", "-preset", "wharf-gantry", "-trolley", "0.05", "-o", outPath},
+		{"gen", "mesh", "harborcrane", "-preset", "wharf-gantry", "-trolley", "1.2", "-o", outPath},
+		{"gen", "mesh", "harborcrane", "-preset", "wharf-gantry", "-hoist", "0.05", "-o", outPath},
+		{"gen", "mesh", "harborcrane", "-preset", "wharf-gantry", "-hoist", "0.95", "-o", outPath},
+		{"gen", "mesh", "harborcrane", "-preset", "wharf-jib", "-scale", "2", "-o", outPath},
+		{"gen", "mesh", "harborcrane", "-preset", "gantry", "-hoist", "0.5", "-o", outPath},
+		{"gen", "mesh", "harborcrane", "-preset", "seaport", "-container=false", "-o", outPath},
+		{"gen", "mesh", "harborcrane", "-preset", "yard-rtg", "-width", "2", "-o", outPath},
 	}
 
 	for _, args := range cases {

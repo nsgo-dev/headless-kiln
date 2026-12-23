@@ -61,51 +61,54 @@ func TestMeshGantryCraneAllStylesAndValidity(t *testing.T) {
 
 	for _, style := range styles {
 		t.Run(style, func(t *testing.T) {
-			outPath := filepath.Join(dir, style+".glb")
-			var stdout, stderr bytes.Buffer
-			code := Run([]string{
-				"gen", "mesh", "gantrycrane",
-				"-style", style,
-				"-trolley", "0.60",
-				"-hoist", "0.40",
-				"-lit=true",
-				"-seed", "42",
-				"-json",
-				"-o", outPath,
-			}, nil, &stdout, &stderr)
-			if code != ExitOK {
-				t.Fatalf("gen mesh gantrycrane %s exit %d, stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
-			}
+			// gen mesh harborcrane -preset seaport and yard-rtg run the seaport and rtg styles; its tests check them through the command line.
+			if style == "factory" {
+				outPath := filepath.Join(dir, style+".glb")
+				var stdout, stderr bytes.Buffer
+				code := Run([]string{
+					"gen", "mesh", "gantrycrane",
+					"-style", style,
+					"-trolley", "0.60",
+					"-hoist", "0.40",
+					"-lit=true",
+					"-seed", "42",
+					"-json",
+					"-o", outPath,
+				}, nil, &stdout, &stderr)
+				if code != ExitOK {
+					t.Fatalf("gen mesh gantrycrane %s exit %d, stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
+				}
 
-			var doc mgntcResult
-			if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
-				t.Fatalf("unmarshal json for %s: %v\n%s", style, err, stdout.String())
-			}
-			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
-				doc.Style != style || !doc.Lit || doc.Seed != 42 {
-				t.Fatalf("unexpected doc for %s: %+v", style, doc)
-			}
-			if doc.Vertices == 0 || doc.Triangles == 0 || doc.Submeshes < 6 || len(doc.Materials) != doc.Submeshes {
-				t.Fatalf("unexpected mesh stats for %s: verts=%d tris=%d submeshes=%d mats=%v",
-					style, doc.Vertices, doc.Triangles, doc.Submeshes, doc.Materials)
-			}
-			if math.Abs(doc.BoundsMin[1]) > 1e-5 {
-				t.Fatalf("%s not grounded at y=0: boundsMin=%v", style, doc.BoundsMin)
-			}
-			if doc.BoundsMax[1] < 20.0 {
-				t.Fatalf("%s height too small: boundsMax=%v", style, doc.BoundsMax)
-			}
+				var doc mgntcResult
+				if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+					t.Fatalf("unmarshal json for %s: %v\n%s", style, err, stdout.String())
+				}
+				if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
+					doc.Style != style || !doc.Lit || doc.Seed != 42 {
+					t.Fatalf("unexpected doc for %s: %+v", style, doc)
+				}
+				if doc.Vertices == 0 || doc.Triangles == 0 || doc.Submeshes < 6 || len(doc.Materials) != doc.Submeshes {
+					t.Fatalf("unexpected mesh stats for %s: verts=%d tris=%d submeshes=%d mats=%v",
+						style, doc.Vertices, doc.Triangles, doc.Submeshes, doc.Materials)
+				}
+				if math.Abs(doc.BoundsMin[1]) > 1e-5 {
+					t.Fatalf("%s not grounded at y=0: boundsMin=%v", style, doc.BoundsMin)
+				}
+				if doc.BoundsMax[1] < 20.0 {
+					t.Fatalf("%s height too small: boundsMax=%v", style, doc.BoundsMax)
+				}
 
-			raw, err := os.ReadFile(outPath)
-			if err != nil {
-				t.Fatalf("read %s glb: %v", style, err)
-			}
-			g, err := gltf.Load(raw, nil)
-			if err != nil {
-				t.Fatalf("gltf.Load %s failed: %v", style, err)
-			}
-			if len(g.Materials) != doc.Submeshes {
-				t.Fatalf("%s glTF material count %d != report submeshes %d", style, len(g.Materials), doc.Submeshes)
+				raw, err := os.ReadFile(outPath)
+				if err != nil {
+					t.Fatalf("read %s glb: %v", style, err)
+				}
+				g, err := gltf.Load(raw, nil)
+				if err != nil {
+					t.Fatalf("gltf.Load %s failed: %v", style, err)
+				}
+				if len(g.Materials) != doc.Submeshes {
+					t.Fatalf("%s glTF material count %d != report submeshes %d", style, len(g.Materials), doc.Submeshes)
+				}
 			}
 
 			built, _, err := mgntcBuild(mgntcOptions{
@@ -293,6 +296,8 @@ func TestMeshGantryCraneUsageErrors(t *testing.T) {
 	}{
 		{"missing_out", []string{"gen", "mesh", "gantrycrane"}, "needs -o"},
 		{"bad_style", []string{"gen", "mesh", "gantrycrane", "-o", out, "-style", "tower"}, "-style must be"},
+		{"moved_seaport", []string{"gen", "mesh", "gantrycrane", "-o", out, "-style", "seaport"}, "kiln gen mesh harborcrane -preset seaport"},
+		{"moved_rtg", []string{"gen", "mesh", "gantrycrane", "-o", out, "-style", "rtg"}, "kiln gen mesh harborcrane -preset yard-rtg"},
 		{"bad_width_low", []string{"gen", "mesh", "gantrycrane", "-o", out, "-width", "2.0"}, "-width must be"},
 		{"bad_width_high", []string{"gen", "mesh", "gantrycrane", "-o", out, "-width", "100.0"}, "-width must be"},
 		{"bad_depth_low", []string{"gen", "mesh", "gantrycrane", "-o", out, "-depth", "1.0"}, "-depth must be"},
