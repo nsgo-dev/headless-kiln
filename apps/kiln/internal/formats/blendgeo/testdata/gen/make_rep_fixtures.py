@@ -1,6 +1,6 @@
-# Builds testdata/rep_b52.blend, objects whose Geometry Nodes modifiers run repeat zones, nested, with fields, groups, unlinked items and no iterations, and read the Instance Reference input; and rep_b52.json, the whole geometry set Blender evaluates for each.
+# Builds testdata/geom/rep_b52.blend, objects whose Geometry Nodes modifiers run repeat zones, nested, with fields, groups, unlinked items and no iterations, and read the Instance Reference input; and rep_b52.json, the whole geometry set Blender evaluates for each.
 #
-#   timeout 300 Blender -b --factory-startup --python make_rep_fixtures.py -- <testdata dir>
+#   timeout 300 Blender -b --factory-startup --python make_rep_fixtures.py -- <testdata dir>/geom
 import os
 import sys
 

@@ -1,6 +1,6 @@
-# Builds testdata/volume_b52.blend, objects whose Geometry Nodes modifiers make volume grids and read them back: Volume Cube, Get and Store Named Grid, Grid Info, Grid to Points, Sample Grid, Sample Grid Index, Set Grid Background and Set Grid Transform. Each object's geometry is the points Grid to Points makes of a grid, with what the other nodes give stored on them, or its own vertices with what Sample Grid gives there; testdata/volume_b52.json holds what Blender evaluates, written by gnlib.record_geometry.
+# Builds testdata/grid/volume_b52.blend, objects whose Geometry Nodes modifiers make volume grids and read them back: Volume Cube, Get and Store Named Grid, Grid Info, Grid to Points, Sample Grid, Sample Grid Index, Set Grid Background and Set Grid Transform. Each object's geometry is the points Grid to Points makes of a grid, with what the other nodes give stored on them, or its own vertices with what Sample Grid gives there; testdata/grid/volume_b52.json holds what Blender evaluates, written by gnlib.record_geometry.
 #
-#   timeout 300 Blender -b --factory-startup --python make_volume_fixtures.py -- <testdata dir>
+#   timeout 300 Blender -b --factory-startup --python make_volume_fixtures.py -- <testdata dir>/grid
 import os
 import random
 import sys

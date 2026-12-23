@@ -2,7 +2,7 @@ package gn
 
 import "fmt"
 
-// Domain interpolation on meshes, as Blender adapts an attribute read on another domain than its own: a corner takes its vertex's or its face's value, and every other element mixes the values of the elements around it (MixGroups). Written from the Blender manual (Geometry Nodes > Fields and Attributes) and from the values Blender evaluates for testdata/core_b52.blend, without reference to Blender's source.
+// Domain interpolation on meshes, as Blender adapts an attribute read on another domain than its own: a corner takes its vertex's or its face's value, and every other element mixes the values of the elements around it (MixGroups). Written from the Blender manual (Geometry Nodes > Fields and Attributes) and from the values Blender evaluates for testdata/func/core_b52.blend, without reference to Blender's source.
 
 // meshTopo is the adjacency domain interpolation reads, built once per mesh.
 type meshTopo struct {

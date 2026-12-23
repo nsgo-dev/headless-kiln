@@ -1,6 +1,6 @@
-# Builds testdata/field_b52.blend, objects whose Geometry Nodes modifiers evaluate fields across the test mesh's elements: accumulating, averaging, min and max, variance, attribute statistics, evaluating at an index and on a domain, sampling by index, blurring, face groups and their boundaries, the nearest point and shortest edge paths; and field_b52.json, the whole geometry set Blender evaluates for each.
+# Builds testdata/func/field_b52.blend, objects whose Geometry Nodes modifiers evaluate fields across the test mesh's elements: accumulating, averaging, min and max, variance, attribute statistics, evaluating at an index and on a domain, sampling by index, blurring, face groups and their boundaries, the nearest point and shortest edge paths; and field_b52.json, the whole geometry set Blender evaluates for each.
 #
-#   timeout 300 Blender -b --factory-startup --python make_field_fixtures.py -- <testdata dir>
+#   timeout 300 Blender -b --factory-startup --python make_field_fixtures.py -- <testdata dir>/func
 import os
 import sys
 

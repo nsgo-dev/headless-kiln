@@ -1,6 +1,6 @@
-# Builds testdata/prim_b52.blend, objects whose Geometry Nodes modifiers make the mesh primitives of GN-1 (Mesh Line, Grid, Circle, Cube, Cylinder, Cone, UV Sphere and Ico Sphere) with a range of settings, and Bounding Box on meshes and point clouds; and prim_b52.json, the whole geometry set Blender evaluates for each, its UV map and cap and side selections stored as attributes.
+# Builds testdata/mesh/prim_b52.blend, objects whose Geometry Nodes modifiers make the mesh primitives of GN-1 (Mesh Line, Grid, Circle, Cube, Cylinder, Cone, UV Sphere and Ico Sphere) with a range of settings, and Bounding Box on meshes and point clouds; and prim_b52.json, the whole geometry set Blender evaluates for each, its UV map and cap and side selections stored as attributes.
 #
-#   timeout 300 Blender -b --factory-startup --python make_prim_fixtures.py -- <testdata dir>
+#   timeout 300 Blender -b --factory-startup --python make_prim_fixtures.py -- <testdata dir>/mesh
 import os
 import sys
 

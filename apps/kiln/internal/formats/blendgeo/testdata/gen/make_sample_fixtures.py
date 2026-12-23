@@ -1,6 +1,6 @@
-# Builds testdata/sample_b52.blend, objects whose Geometry Nodes modifiers sample the test mesh of object Target from their own vertices: Geometry Proximity, Sample Nearest, Sample Nearest Surface, Raycast and Sample UV Surface; and sample_b52.json, the whole geometry set Blender evaluates for each.
+# Builds testdata/mesh/sample_b52.blend, objects whose Geometry Nodes modifiers sample the test mesh of object Target from their own vertices: Geometry Proximity, Sample Nearest, Sample Nearest Surface, Raycast and Sample UV Surface; and sample_b52.json, the whole geometry set Blender evaluates for each.
 #
-#   timeout 300 Blender -b --factory-startup --python make_sample_fixtures.py -- <testdata dir>
+#   timeout 300 Blender -b --factory-startup --python make_sample_fixtures.py -- <testdata dir>/mesh
 import os
 import random
 import sys

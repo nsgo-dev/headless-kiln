@@ -1,6 +1,6 @@
-# Builds testdata/sel_b52.blend, objects whose Geometry Nodes modifiers delete and separate parts of the test mesh and of point clouds, and set, replace and select its materials; and sel_b52.json, the whole geometry set Blender evaluates for each, with the mesh's material slots.
+# Builds testdata/geom/sel_b52.blend, objects whose Geometry Nodes modifiers delete and separate parts of the test mesh and of point clouds, and set, replace and select its materials; and sel_b52.json, the whole geometry set Blender evaluates for each, with the mesh's material slots.
 #
-#   timeout 300 Blender -b --factory-startup --python make_sel_fixtures.py -- <testdata dir>
+#   timeout 300 Blender -b --factory-startup --python make_sel_fixtures.py -- <testdata dir>/geom
 import os
 import sys
 

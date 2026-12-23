@@ -1,6 +1,6 @@
-# Builds testdata/meshop_b52.blend, objects whose Geometry Nodes modifiers flip faces, split edges, scale faces and edges, turn meshes into points and back, duplicate elements, split geometry into instances and cluster points by connection and by distance; and meshop_b52.json, the whole geometry set Blender evaluates for each.
+# Builds testdata/mesh/meshop_b52.blend, objects whose Geometry Nodes modifiers flip faces, split edges, scale faces and edges, turn meshes into points and back, duplicate elements, split geometry into instances and cluster points by connection and by distance; and meshop_b52.json, the whole geometry set Blender evaluates for each.
 #
-#   timeout 300 Blender -b --factory-startup --python make_meshop_fixtures.py -- <testdata dir>
+#   timeout 300 Blender -b --factory-startup --python make_meshop_fixtures.py -- <testdata dir>/mesh
 import os
 import sys
 

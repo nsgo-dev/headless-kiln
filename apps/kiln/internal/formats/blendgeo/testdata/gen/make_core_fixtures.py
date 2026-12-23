@@ -1,6 +1,6 @@
-# Builds testdata/core_b52.blend, test meshes whose Geometry Nodes modifiers exercise the evaluator core: attributes of every field type read on each mesh domain and stored on every other, so the domain interpolation is held to Blender's; every implicit conversion; nested groups with defaults, implicit inputs, reroutes, a muted node and link, frames and panels; the modifier's inputs as values and attributes; and the normal of each mesh domain; and core_b52.json, the attributes Blender evaluates.
+# Builds testdata/func/core_b52.blend, test meshes whose Geometry Nodes modifiers exercise the evaluator core: attributes of every field type read on each mesh domain and stored on every other, so the domain interpolation is held to Blender's; every implicit conversion; nested groups with defaults, implicit inputs, reroutes, a muted node and link, frames and panels; the modifier's inputs as values and attributes; and the normal of each mesh domain; and core_b52.json, the attributes Blender evaluates.
 #
-#   timeout 300 Blender -b --factory-startup --python make_core_fixtures.py -- <testdata dir>
+#   timeout 300 Blender -b --factory-startup --python make_core_fixtures.py -- <testdata dir>/func
 import os
 import sys
 

@@ -1,6 +1,6 @@
-# Builds testdata/spline_b52.blend, objects whose Geometry Nodes modifiers read and set the curves of GN-3: Set Spline Type between every pair of types, Set Handle Type and Set Handle Positions, the curve inputs (Spline Parameter, Spline Length, Curve Length, Tangent, Endpoint and Handle Type Selection, Spline Resolution and Cyclic, Curve Tilt and Handle Positions) and the spline setters (Set Curve Radius and Tilt, Set Spline Cyclic and Resolution, Set NURBS Order and Weight); and spline_b52.json, the whole geometry set Blender evaluates for each.
+# Builds testdata/curve/spline_b52.blend, objects whose Geometry Nodes modifiers read and set the curves of GN-3: Set Spline Type between every pair of types, Set Handle Type and Set Handle Positions, the curve inputs (Spline Parameter, Spline Length, Curve Length, Tangent, Endpoint and Handle Type Selection, Spline Resolution and Cyclic, Curve Tilt and Handle Positions) and the spline setters (Set Curve Radius and Tilt, Set Spline Cyclic and Resolution, Set NURBS Order and Weight); and spline_b52.json, the whole geometry set Blender evaluates for each.
 #
-#   timeout 300 Blender -b --factory-startup --python make_spline_fixtures.py -- <testdata dir>
+#   timeout 300 Blender -b --factory-startup --python make_spline_fixtures.py -- <testdata dir>/curve
 import os
 import sys
 

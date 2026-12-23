@@ -1,6 +1,6 @@
-# Builds testdata/fillet_b52.blend, objects whose Geometry Nodes modifiers round and delete curves: Fillet Curve in Bezier and Poly modes on curves of each type, with radii and counts per point and Limit Radius, and Delete and Separate Geometry on curve points and curves; and fillet_b52.json, the whole geometry set Blender evaluates for each.
+# Builds testdata/curve/fillet_b52.blend, objects whose Geometry Nodes modifiers round and delete curves: Fillet Curve in Bezier and Poly modes on curves of each type, with radii and counts per point and Limit Radius, and Delete and Separate Geometry on curve points and curves; and fillet_b52.json, the whole geometry set Blender evaluates for each.
 #
-#   timeout 300 Blender -b --factory-startup --python make_fillet_fixtures.py -- <testdata dir>
+#   timeout 300 Blender -b --factory-startup --python make_fillet_fixtures.py -- <testdata dir>/curve
 import os
 import sys
 

@@ -1,6 +1,6 @@
-# Builds testdata/inst_b52.blend, objects whose Geometry Nodes modifiers place, move, realize and read instances: Instance on Points, the instance transform nodes and inputs, Instances to Points, Geometry to Instance, Object Info, Self Object and Collection Info; and inst_b52.json, the whole geometry set Blender evaluates for each, with what each instance reference places; and inst_b52.glb, Blender's glTF export of it.
+# Builds testdata/geom/inst_b52.blend, objects whose Geometry Nodes modifiers place, move, realize and read instances: Instance on Points, the instance transform nodes and inputs, Instances to Points, Geometry to Instance, Object Info, Self Object and Collection Info; and inst_b52.json, the whole geometry set Blender evaluates for each, with what each instance reference places; and inst_b52.glb, Blender's glTF export of it.
 #
-#   timeout 300 Blender -b --factory-startup --python make_inst_fixtures.py -- <testdata dir>
+#   timeout 300 Blender -b --factory-startup --python make_inst_fixtures.py -- <testdata dir>/geom
 import math
 import os
 import sys

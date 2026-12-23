@@ -193,10 +193,10 @@ func closeTo(got, want, tol float64) bool {
 	return math.Abs(got-want) <= tol*math.Max(1, math.Abs(want))
 }
 
-func TestCore(t *testing.T) { checkFixture(t, "core_b52", nil) }
+func TestCore(t *testing.T) { checkFixture(t, "func/core_b52", nil) }
 
 // TestFunctionNodes holds every function node and every shader node geometry nodes evaluate, in each of their modes, to Blender.
-func TestFunctionNodes(t *testing.T) { checkFixture(t, "func_b52", nil) }
+func TestFunctionNodes(t *testing.T) { checkFixture(t, "func/func_b52", nil) }
 
 // TestBundleNodes holds the Enable Output node, closures, the bundle nodes and the lists Get Nested Bundle Paths makes to Blender.
-func TestBundleNodes(t *testing.T) { checkFixture(t, "bundle_b52", nil) }
+func TestBundleNodes(t *testing.T) { checkFixture(t, "func/bundle_b52", nil) }
