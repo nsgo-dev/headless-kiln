@@ -1,6 +1,7 @@
 package blend
 
 import (
+	"fmt"
 	"math"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendcurve"
@@ -11,7 +12,7 @@ func init() {
 	objectReaders["surface"] = func(r *reader, o *Object, data Value) { r.curveObject(o, data, true) }
 }
 
-// Curve flags (Curve.flag), Nurb flags (Nurb.flag, flagu, flagv) and the vector handle type (BezTriple.h1, h2).
+// Curve flags (Curve.flag), Nurb flags (Nurb.flag, flagu, flagv) and the automatic, vector and aligned handle types (BezTriple.h1, h2).
 const (
 	cu3D       = 1 << 0
 	cuFront    = 1 << 1
@@ -21,7 +22,9 @@ const (
 	nuCyclic   = 1 << 0
 	nuEndpoint = 1 << 1
 	nuBezier   = 1 << 2
+	hdAuto     = 1
 	hdVector   = 2
+	hdAlign    = 3
 )
 
 // Bevel modes (Curve.bevel_mode).
@@ -60,14 +63,106 @@ func (r *reader) curveObject(o *Object, data Value, surface bool) {
 
 // setCurveMesh sets o.Mesh to the mesh blendcurve made of curve data and its material slots.
 func (r *reader) setCurveMesh(o *Object, data Value, cm *blendcurve.Mesh) {
-	m := &Mesh{Name: data.IDName(), Value: data, Positions: cm.Positions, Edges: cm.Edges, MaterialIndex: cm.MaterialIndex}
+	o.Mesh = curveMesh(data, cm, r.dataMaterials(data))
+	o.Materials = r.slots(o.Value, o.Mesh.Materials)
+}
+
+// curveMesh is the mesh blendcurve made of curve data, with the data's material slots mats.
+func curveMesh(data Value, cm *blendcurve.Mesh, mats []*Material) *Mesh {
+	m := &Mesh{Name: data.IDName(), Value: data, Positions: cm.Positions, Edges: cm.Edges, MaterialIndex: cm.MaterialIndex, Materials: mats}
 	if cm.Faces() > 0 {
 		m.FaceOffsets, m.CornerVerts, m.SharpFaces = cm.FaceOffsets, cm.CornerVerts, cm.SharpFaces
 		m.UVs = []UVMap{{Name: "UVMap", Data: cm.UV}}
 	}
-	m.Materials = r.dataMaterials(data)
-	o.Mesh = m
-	o.Materials = r.slots(o.Value, m.Materials)
+	return m
+}
+
+// modifierOnSpline is the modifier mode bit of Apply on Spline (ModifierData.mode).
+const modifierOnSpline = 64
+
+// splineKinds are the deform modifiers Blender runs on a curve or surface object's control points when they come before a hook or a modifier set to Apply on Spline, as observed by comparing its meshes with the setting on and off: Smooth, for one, moves the mesh whatever its setting.
+var splineKinds = map[string]bool{"hook": true, "cast": true, "simpledeform": true, "wave": true, "warp": true, "lattice": true, "curve": true, "shrinkwrap": true, "meshdeform": true, "armature": true}
+
+// SplineModifiers runs the modifiers that Blender runs on a curve or surface object's control points rather than on its mesh, and returns the mesh made from the moved points with the modifiers left to run on it, in their order. Those are the deform modifiers (splineKinds) on in the viewport up to the last hook or the last that is set to Apply on Spline, before the first other modifier on in the viewport: a hook after a Smooth modifier, for one, moves the mesh's vertices of its indices instead; each is given, through eval, a copy of o whose mesh holds the points and no faces (a Bezier point as its left handle, itself and its right handle, in spline order, as a hook's indices count them) and returns them moved. The automatic and vector handles are placed again from the moved points before the curve is tessellated. An object of another type, or one with no such modifier, returns its mesh and all its modifiers.
+func (o *Object) SplineModifiers(eval func(o *Object, m *Mesh, md Modifier) *Mesh) (*Mesh, []Modifier, error) {
+	data := o.Value.Get("data")
+	if (o.Type != "curve" && o.Type != "surface") || o.Mesh == nil || !data.Valid() {
+		return o.Mesh, o.Modifiers, nil
+	}
+	last := -1
+	for i, md := range o.Modifiers {
+		if !md.Viewport {
+			continue
+		}
+		if !splineKinds[md.Kind] {
+			break
+		}
+		if md.Kind == "hook" || md.OnSpline {
+			last = i
+		}
+	}
+	if last < 0 {
+		return o.Mesh, o.Modifiers, nil
+	}
+	r := &reader{f: o.Value.f, sc: &Scene{}, seen: map[string]bool{}}
+	splines := r.splines(data)
+	pts := &Mesh{Name: o.Mesh.Name, Value: o.Mesh.Value}
+	for _, s := range splines {
+		for _, p := range s.Points {
+			if s.Type == blendcurve.Bezier {
+				pts.Positions = append(pts.Positions, vec32(p.Left), vec32(p.Pos), vec32(p.Right))
+			} else {
+				pts.Positions = append(pts.Positions, vec32(p.Pos))
+			}
+		}
+	}
+	on := *o
+	on.Mesh = pts
+	var rest []Modifier
+	m := pts
+	for i, md := range o.Modifiers {
+		if i > last || !md.Viewport {
+			rest = append(rest, md)
+			continue
+		}
+		out := eval(&on, m, md)
+		if len(out.Positions) != len(pts.Positions) {
+			return nil, nil, fmt.Errorf("the %s modifier %q changed the number of control points", md.Kind, md.Name)
+		}
+		m = out
+	}
+	k := 0
+	for si := range splines {
+		s := &splines[si]
+		for pi := range s.Points {
+			p := &s.Points[pi]
+			if s.Type == blendcurve.Bezier {
+				p.Left, p.Pos, p.Right = vec64(m.Positions[k]), vec64(m.Positions[k+1]), vec64(m.Positions[k+2])
+				k += 3
+			} else {
+				p.Pos = vec64(m.Positions[k])
+				k++
+			}
+		}
+		s.Recalculate()
+	}
+	var cm *blendcurve.Mesh
+	if o.Type == "surface" {
+		cm = blendcurve.SurfaceMesh(splines)
+	} else {
+		var err error
+		if cm, err = r.curve(o, data, splines).Mesh(); err != nil {
+			return nil, nil, fmt.Errorf("the 2D fill of the moved curve could not be triangulated: %w", err)
+		}
+	}
+	return curveMesh(data, cm, o.Mesh.Materials), rest, nil
+}
+
+func vec32(v blendcurve.Vec3) [3]float32 {
+	return [3]float32{float32(v[0]), float32(v[1]), float32(v[2])}
+}
+func vec64(v [3]float32) blendcurve.Vec3 {
+	return blendcurve.Vec3{float64(v[0]), float64(v[1]), float64(v[2])}
 }
 
 // Curve returns a curve object's data as blendcurve evaluates it, its bevel and taper objects' outlines included, for what follows the curve (its Paths are Blender's curve path); nil for an object of another type.
@@ -105,6 +200,8 @@ func (r *reader) splines(cu Value) []blendcurve.Spline {
 				s.Points = append(s.Points, blendcurve.Point{
 					Left: blendcurve.Vec3{v[0], v[1], v[2]}, Pos: blendcurve.Vec3{v[3], v[4], v[5]}, Right: blendcurve.Vec3{v[6], v[7], v[8]},
 					LeftVector: bz.Int("h1") == hdVector, RightVector: bz.Int("h2") == hdVector,
+					LeftAuto: bz.Int("h1") == hdAuto, RightAuto: bz.Int("h2") == hdAuto,
+					LeftAligned: bz.Int("h1") == hdAlign, RightAligned: bz.Int("h2") == hdAlign,
 					Tilt: bz.Float("tilt", "alfa"), Radius: bz.Float("radius"), Weight: 1,
 				})
 			}
