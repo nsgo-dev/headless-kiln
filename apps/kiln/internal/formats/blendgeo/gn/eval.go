@@ -61,6 +61,21 @@ type Env struct {
 	Open func(path string) ([]byte, error)
 	// sim holds the simulation zones' states and the modifier's bakes across the frames a modifier is evaluated at.
 	sim *simRun
+	// cache holds what nodes load once per evaluation of a modifier, such as decoded images.
+	cache map[any]any
+}
+
+// Cached returns the value stored under key for this evaluation of the modifier, making it with load the first time.
+func (e *Env) Cached(key any, load func() any) any {
+	if v, ok := e.cache[key]; ok {
+		return v
+	}
+	if e.cache == nil {
+		e.cache = map[any]any{}
+	}
+	v := load()
+	e.cache[key] = v
+	return v
 }
 
 // UnsupportedError is returned for a node kiln does not evaluate.
