@@ -17190,14 +17190,14 @@ kiln gen mesh terrain [flags]
 | --- | --- | --- |
 | `-biome-colors` | `true` | bake elevation and slope biome shading into COLOR\_0 |
 | `-depth depth` | `20` | chunk depth along Z in meters (> 0) |
-| `-freq frequency` | `2` | base procedural noise frequency (> 0) |
+| `-frequency frequency` | `2` | base procedural noise frequency (> 0) |
 | `-height relief` | `5` | maximum vertical relief in meters (> 0) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-octaves octaves` | `5` | noise octaves (1..8) |
 | `-preset preset` | `hills` | terrain preset: hills, mountains, canyon, island, crater, or dunes |
 | `-seed seed` | `1` | deterministic heightfield seed |
-| `-segs N` | `64` | grid resolution N producing N x N quads (4..256) |
+| `-segments N` | `64` | grid resolution N producing N x N quads (4..256) |
 | `-skirt depth` |  | downward perimeter chunk skirt depth in meters (>= 0) |
 | `-uv-tile tiling` | `4` | world-space UV tiling factor (> 0) |
 | `-width width` | `20` | chunk width along X in meters (> 0) |

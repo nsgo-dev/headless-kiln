@@ -62,7 +62,7 @@ func defineGarment(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.IntVar(&o.SewSteps, "sew-steps", sewing.DefaultSewSteps, "simulation `steps` (60 a second) the seams take to close before they weld")
 	fs.IntVar(&o.MaxSteps, "max-steps", sewing.DefaultMaxSteps, "at most this many simulation `steps` in all; the drape stops sooner once the cloth is still")
 	fs.Float64Var(&o.TexelDensity, "texel-density", sewing.DefaultTexelDensity, "texture `pixels` per centimetre of cloth, which scales the pattern into UVs")
-	fs.IntVar(&o.TextureSize, "texture-size", sewing.DefaultTextureSize, "width in `pixels` of the square texture -texel-density is measured on")
+	fs.IntVar(&o.TextureSize, "tex-size", sewing.DefaultTextureSize, "width in `pixels` of the square texture -texel-density is measured on")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 	return func(args []string) error {
 		if len(args) != 1 || !strings.HasSuffix(args[0], ".pattern.yaml") {
@@ -83,7 +83,7 @@ func defineGarment(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			}
 		}
 		if o.EdgeLength < 0.5 || o.EdgeLength > 50 || o.Thickness > 0.1 || o.SewSteps < 1 || o.MaxSteps < 1 || o.MaxSteps > 100000 || o.TextureSize < 1 {
-			return clicore.Usagef("-edge must be in [0.5, 50], -thickness at most 0.1, -sew-steps and -texture-size positive, -max-steps in [1, 100000]")
+			return clicore.Usagef("-edge must be in [0.5, 50], -thickness at most 0.1, -sew-steps and -tex-size positive, -max-steps in [1, 100000]")
 		}
 		doc := &GarmentResult{JSONResult: clicore.JSONResult{Version: clicore.JsonVersion, Command: "garment"}, Pattern: args[0], Body: bodyPath, Merged: merge}
 		data, err := os.ReadFile(args[0])

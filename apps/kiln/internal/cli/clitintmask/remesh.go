@@ -69,7 +69,7 @@ type RemeshResult struct {
 
 // remeshIsotropicFlags are the flags only -mode isotropic reads, remeshVoxelFlags those only -mode voxel reads and remeshOctreeFlags those only -mode blocks, smooth and sharp read.
 var (
-	remeshIsotropicFlags = []string{"target-edge", "iterations", "relax", "preserve-borders", "max-triangles", "recompute-normals"}
+	remeshIsotropicFlags = []string{"target-edge", "iterations", "relax", "preserve-borders", "max-tris", "recompute-normals"}
 	remeshVoxelFlags     = []string{"resolution", "voxel-size", "sharp", "smooth", "target-tris", "project-details", "unwrap-uv"}
 	remeshOctreeFlags    = []string{"octree-depth", "octree-scale", "remove-disconnected"}
 )
@@ -101,7 +101,7 @@ func defineRemesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.IntVar(&iso.Iterations, "iterations", iso.Iterations, "-mode isotropic: split, collapse, flip and relax `passes` (1-12)")
 	fs.Float64Var(&iso.Smooth, "relax", iso.Smooth, "-mode isotropic: tangential relaxation `weight` per pass (0-0.8)")
 	fs.BoolVar(&iso.PreserveBorders, "preserve-borders", iso.PreserveBorders, "-mode isotropic: keep open boundary vertices fixed during collapses and relaxation")
-	fs.IntVar(&iso.MaxTriangles, "max-triangles", iso.MaxTriangles, "-mode isotropic: triangle `cap` while splitting edges (100-250000)")
+	fs.IntVar(&iso.MaxTriangles, "max-tris", iso.MaxTriangles, "-mode isotropic: triangle `cap` while splitting edges (100-250000)")
 	fs.BoolVar(&iso.RecomputeNormals, "recompute-normals", iso.RecomputeNormals, "-mode isotropic: recompute smooth normals after remeshing")
 	fs.IntVar(&oct.Depth, "octree-depth", oct.Depth, fmt.Sprintf("-mode blocks, smooth or sharp: octree `depth`, 2^depth cells along each axis (1-%d)", remeshOctreeMaxDepth))
 	fs.Float64Var(&oct.Scale, "octree-scale", oct.Scale, fmt.Sprintf("-mode blocks, smooth or sharp: the input's largest extent over the octree's `fraction` (above 0, at most %g)", remeshOctreeMaxScale))
@@ -155,7 +155,7 @@ func defineRemesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 				return clicore.Usagef("-relax must be between 0 and 0.8, got %v", iso.Smooth)
 			}
 			if iso.MaxTriangles < 100 || iso.MaxTriangles > 250000 {
-				return clicore.Usagef("-max-triangles must be between 100 and 250000, got %d", iso.MaxTriangles)
+				return clicore.Usagef("-max-tris must be between 100 and 250000, got %d", iso.MaxTriangles)
 			}
 		default:
 			return clicore.Usagef("-mode must be voxel, isotropic, blocks, smooth or sharp, got %q", mode)

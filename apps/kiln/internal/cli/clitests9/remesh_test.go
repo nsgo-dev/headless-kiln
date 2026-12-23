@@ -132,7 +132,7 @@ func TestRemeshCLIUsageErrors(t *testing.T) {
 		{"no iterations", []string{"remesh", inPath, "-mode", "isotropic", "-iterations", "0"}},
 		{"too many iterations", []string{"remesh", inPath, "-mode", "isotropic", "-iterations", "13"}},
 		{"relax too strong", []string{"remesh", inPath, "-mode", "isotropic", "-relax", "0.9"}},
-		{"triangle cap too low", []string{"remesh", inPath, "-mode", "isotropic", "-max-triangles", "50"}},
+		{"triangle cap too low", []string{"remesh", inPath, "-mode", "isotropic", "-max-tris", "50"}},
 		{"octree flag in voxel mode", []string{"remesh", inPath, "-octree-depth", "5"}},
 		{"voxel flag in octree mode", []string{"remesh", inPath, "-mode", "sharp", "-smooth", "1"}},
 		{"isotropic flag in octree mode", []string{"remesh", inPath, "-mode", "blocks", "-relax", "0.2"}},

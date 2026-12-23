@@ -11,6 +11,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cligen"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clitest1"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/clikit"
 )
 
 // TestFlagUsagePlaceholders holds every flag's usage text to what the flag package reads from it: the first backquoted word names the value, so a boolean flag, which takes none, quotes nothing, and any other flag quotes at most that one word, since every later backquote reaches kiln help and the reference as a literal one.
@@ -122,18 +123,52 @@ func isWordByte(b byte) bool {
 	return b == '-' || b == '_' || b == '/' || b == '.' || b >= '0' && b <= '9' || b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z'
 }
 
-// TestOldOutputFlagPointsAtO holds -out, which some commands took before kiln's first release, to an error that names -o and its description, with and without -json.
-func TestOldOutputFlagPointsAtO(t *testing.T) {
+// TestRenamedFlagsPointAtNewName holds a flag kiln renamed, such as -out, to an error that names its new name and describes it, with and without -json, on a command that defines the new name, and to the plain unknown-flag error on one that does not.
+func TestRenamedFlagsPointAtNewName(t *testing.T) {
 	code, _, stderr := clitest1.RunCapture(t, "gen", "mesh", "backpack", "-out", "x.glb")
-	want := "flag provided but not defined: -out\nuse -o, the output flag of every kiln command\nusage: kiln gen mesh backpack [flags]\n  -o file\n"
+	want := "flag provided but not defined: -out\n-out is now -o\nusage: kiln gen mesh backpack [flags]\n  -o file\n"
 	if code != clicore.ExitUsage || !strings.HasPrefix(stderr, want) {
 		t.Errorf("gen mesh backpack -out: exit %d, stderr %q; want exit %d starting %q", code, stderr, clicore.ExitUsage, want)
 	}
 	code, stdout, _ := clitest1.RunCapture(t, "bake", "-json", "-out", "x.lightmaps.yaml", "scene.yaml")
-	if code != clicore.ExitUsage || !strings.Contains(stdout, `"error": "flag provided but not defined: -out; use -o, the output flag of every kiln command"`) {
+	if code != clicore.ExitUsage || !strings.Contains(stdout, `"error": "flag provided but not defined: -out; -out is now -o"`) {
 		t.Errorf("bake -json -out: exit %d, stdout %q", code, stdout)
 	}
-	if _, _, stderr := clitest1.RunCapture(t, "inspect", "-out", "x"); strings.Contains(stderr, "use -o") {
+	for _, args := range [][]string{{"rotsprite", "-columns", "2"}, {"texdiff", "-tol", "3"}, {"gen", "mesh", "terrain", "-segs", "8"}} {
+		_, _, stderr := clitest1.RunCapture(t, args...)
+		old := args[len(args)-2]
+		if line := old + " is now -" + clikit.RenamedFlags[old[1:]] + "\n"; !strings.Contains(stderr, line) {
+			t.Errorf("kiln %s: stderr %q lacks %q", strings.Join(args, " "), stderr, line)
+		}
+	}
+	if _, _, stderr := clitest1.RunCapture(t, "inspect", "-out", "x"); strings.Contains(stderr, "is now") {
 		t.Errorf("inspect has no -o, yet -out points at it: %q", stderr)
+	}
+}
+
+// TestRenamedFlagsAreUsed holds clikit.RenamedFlags to the commands: every new name is a flag of some command, and no command defines both a flag's old and new names.
+func TestRenamedFlagsAreUsed(t *testing.T) {
+	cmds := cliassetgraph.Commands[:len(cliassetgraph.Commands):len(cliassetgraph.Commands)]
+	for _, g := range cligen.Catalog {
+		cmds = append(cmds, g.Named())
+	}
+	used := map[string]bool{}
+	for _, c := range cmds {
+		fs := flag.NewFlagSet("kiln "+c.Name, flag.ContinueOnError)
+		fs.SetOutput(io.Discard)
+		c.Define(&cliassemble2.App{Stdin: strings.NewReader(""), Stdout: io.Discard, Stderr: io.Discard}, fs)
+		for old, name := range clikit.RenamedFlags {
+			if fs.Lookup(name) != nil {
+				used[name] = true
+				if fs.Lookup(old) != nil {
+					t.Errorf("kiln %s defines both -%s and -%s, which replaced it", c.Name, old, name)
+				}
+			}
+		}
+	}
+	for old, name := range clikit.RenamedFlags {
+		if !used[name] {
+			t.Errorf("no command defines -%s, the new name of -%s", name, old)
+		}
 	}
 }

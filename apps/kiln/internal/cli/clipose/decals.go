@@ -67,7 +67,7 @@ func defineDecals(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.Float64Var(&o.MaxSlope, "max-slope", d.MaxSlope, "steepest floor in `degrees` a puddle lies on")
 	fs.Float64Var(&o.Overhang, "overhang", d.Overhang, "how high in `metres` above a floor an overhang may be for a leak under it")
 	fs.IntVar(&o.Layers, "layers", 0, "render layer `mask` of the surfaces the decals project onto (0 for every layer)")
-	fs.IntVar(&textureSize, "texture-size", 256, "decal texture size in `pixels`")
+	fs.IntVar(&textureSize, "tex-size", 256, "decal texture size in `pixels`")
 	fs.StringVar(&assetRoot, "asset-root", "", clicore.AssetRootUsage)
 	fs.BoolVar(&jsonOut, "json", false, "write one JSON document to stdout, also on failure")
 
@@ -177,7 +177,7 @@ func defineDecals(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 
 		texs, err := decalset.MakeTextures(res.Textures(), textureSize, o.Seed)
 		if err != nil {
-			return clicore.Usagef("-texture-size: %v", err)
+			return clicore.Usagef("-tex-size: %v", err)
 		}
 		if len(texs) > 0 {
 			if err := os.MkdirAll(texDir, 0o755); err != nil {

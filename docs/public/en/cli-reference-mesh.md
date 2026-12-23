@@ -777,7 +777,7 @@ kiln meshsculpt [flags] <model.glb|.gltf|.obj|.stl>
 | `-front-faces` |  | only move vertices whose normal faces the same way as the surface under the stamp centre, so a stroke on one side of a thin part leaves the other side alone |
 | `-invert` |  | reverse draw, clay, inflate, crease, flatten and pinch (push in, carve, deflate, raise a ridge, exaggerate relief, spread) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-max-triangles N` |  | cap on the triangles -remesh may grow the model to (N; 0 means four times the input); the JSON says remeshCapped when it stops there |
+| `-max-tris N` |  | cap on the triangles -remesh may grow the model to (N; 0 means four times the input); the JSON says remeshCapped when it stops there |
 | `-o file` |  | output GLB file (required) |
 | `-radius metres` | `0.05` | brush radius in metres for points that give none (> 0) |
 | `-remesh ratio` |  | split every edge a stroke stretches beyond this ratio of the input's local edge length (in (1, 10\]; 0 keeps the topology), so drawn-out areas keep their detail; refused on skinned parts |

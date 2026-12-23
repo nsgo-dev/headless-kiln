@@ -44,8 +44,8 @@ func mterDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&width, "width", defaults.Width, "chunk `width` along X in meters (> 0)")
 	fs.Float64Var(&depth, "depth", defaults.Depth, "chunk `depth` along Z in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "maximum vertical `relief` in meters (> 0)")
-	fs.IntVar(&segs, "segs", defaults.Segs, "grid resolution `N` producing N x N quads (4..256)")
-	fs.Float64Var(&freq, "freq", defaults.Frequency, "base procedural noise `frequency` (> 0)")
+	fs.IntVar(&segs, "segments", defaults.Segs, "grid resolution `N` producing N x N quads (4..256)")
+	fs.Float64Var(&freq, "frequency", defaults.Frequency, "base procedural noise `frequency` (> 0)")
 	fs.IntVar(&octaves, "octaves", defaults.Octaves, "noise `octaves` (1..8)")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic heightfield `seed`")
 	fs.BoolVar(&biomeColors, "biome-colors", defaults.BiomeColors, "bake elevation and slope biome shading into COLOR_0")
@@ -79,10 +79,10 @@ func mterDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-height must be finite and > 0, got %v", height)
 		}
 		if segs < 4 || segs > 256 {
-			return clikit.Usagef("-segs must be in [4, 256], got %d", segs)
+			return clikit.Usagef("-segments must be in [4, 256], got %d", segs)
 		}
 		if math.IsNaN(freq) || math.IsInf(freq, 0) || freq <= 0 {
-			return clikit.Usagef("-freq must be finite and > 0, got %v", freq)
+			return clikit.Usagef("-frequency must be finite and > 0, got %v", freq)
 		}
 		if octaves < 1 || octaves > 8 {
 			return clikit.Usagef("-octaves must be in [1, 8], got %d", octaves)

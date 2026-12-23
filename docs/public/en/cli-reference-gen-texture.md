@@ -2529,7 +2529,7 @@ kiln gen tex grid [flags]
 | `-minor-width pixels` | `1` | minor line thickness in pixels (0..32; 0 hides minor lines) |
 | `-mode mode` | `cartesian` | pattern mode (cartesian, blueprint, polar, isometric, reticle) |
 | `-o file` |  | output grid texture PNG file (required) |
-| `-subdivisions multiplier` | `4` | minor subdivisions per major cell or polar spoke multiplier (1..32) |
+| `-subdiv multiplier` | `4` | minor subdivisions per major cell or polar spoke multiplier (1..32) |
 | `-transparent` |  | render on a transparent alpha background for HUD and decal overlays |
 | `-width width` | `512` | output texture width in pixels (16..4096) |
 

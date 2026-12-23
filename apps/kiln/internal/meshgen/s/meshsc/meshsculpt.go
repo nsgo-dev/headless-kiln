@@ -74,7 +74,7 @@ func msculptDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&connected, "connected", false, "only move vertices joined to the surface under the stamp centre by edges inside the radius, so a stroke leaves nearby separate parts alone")
 	fs.BoolVar(&invert, "invert", false, "reverse draw, clay, inflate, crease, flatten and pinch (push in, carve, deflate, raise a ridge, exaggerate relief, spread)")
 	fs.Float64Var(&remesh, "remesh", 0, "split every edge a stroke stretches beyond this `ratio` of the input's local edge length (in (1, 10]; 0 keeps the topology), so drawn-out areas keep their detail; refused on skinned parts")
-	fs.IntVar(&maxTriangles, "max-triangles", 0, "cap on the triangles -remesh may grow the model to (`N`; 0 means four times the input); the JSON says remeshCapped when it stops there")
+	fs.IntVar(&maxTriangles, "max-tris", 0, "cap on the triangles -remesh may grow the model to (`N`; 0 means four times the input); the JSON says remeshCapped when it stops there")
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

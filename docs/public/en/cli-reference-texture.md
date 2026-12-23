@@ -1636,7 +1636,7 @@ kiln texwarp [flags]
 | `-border border` | `wrap` | out-of-bounds border mode: wrap, clamp, or transparent |
 | `-center-x center` | `0.5` | normalized horizontal center in \[0..1\] |
 | `-center-y center` | `0.5` | normalized vertical center in \[0..1\] |
-| `-freq frequency` | `4` | wave, ripple, or turbulence frequency (>0) |
+| `-frequency frequency` | `4` | wave, ripple, or turbulence frequency (>0) |
 | `-in file` |  | input image file (required) |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `wave` | warp mode: wave, ripple, bulge, turbulence, polar, or cartesian |
