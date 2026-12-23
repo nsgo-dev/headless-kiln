@@ -956,6 +956,9 @@ const defaultCurveResolution = 12
 // curvesBuiltins are the point and curve attributes Curves holds in its own fields, or leaves out as Bézier and NURBS settings.
 var curvesBuiltins = map[string]bool{"position": true, "radius": true, "curve_type": true, "resolution": true, "cyclic": true, "handle_left": true, "handle_right": true, "handle_type_left": true, "handle_type_right": true, "nurbs_order": true, "nurbs_weight": true, "knots_mode": true, "normal_mode": true}
 
+// IsCurvesBuiltin reports whether name is a point or curve attribute Curves holds in its own fields or leaves out, rather than in Attributes.
+func IsCurvesBuiltin(name string) bool { return curvesBuiltins[name] }
+
 func init() {
 	objectReaders["curves"] = func(r *reader, o *Object, data Value) {
 		if !data.Valid() {

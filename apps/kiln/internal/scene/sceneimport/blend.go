@@ -910,7 +910,7 @@ func (bi *blendImport) draw(o *blend.Object) (ixDraw, bool) {
 	switch {
 	case o.PointCloud != nil && len(o.PointCloud.Positions) > 0:
 		d = bi.pointCloud(o, o.PointCloud)
-	case o.Curves != nil && len(o.Curves.Positions) > 0:
+	case o.Curves != nil && (len(o.Curves.Positions) > 0 || len(o.Modifiers) > 0):
 		var ok bool
 		if d, ok = bi.curves(o); !ok {
 			return ixDraw{}, false
@@ -933,17 +933,21 @@ func (bi *blendImport) draw(o *blend.Object) (ixDraw, bool) {
 	return d, true
 }
 
-// modified returns mesh object o's mesh after the modifiers kiln evaluates, reporting those it does not.
+// modified returns mesh object o's mesh after the modifiers kiln evaluates, reporting those it does not; for a Curves object, the mesh without elements that carries its curves (blend.Mesh.Curves) after them, with what else its Geometry Nodes modifiers make.
 func (bi *blendImport) modified(o *blend.Object) *blend.Mesh { return bi.modifiedAt(o, bi.at, true) }
 
 // modifiedAt is modified with the scene at, such as at another frame, reporting what it leaves out only when report is set.
 func (bi *blendImport) modifiedAt(o *blend.Object, at *blend.Scene, report bool) *blend.Mesh {
-	m := o.Mesh
+	m, what := o.Mesh, "mesh"
+	if o.Curves != nil {
+		m, what = &blend.Mesh{Name: o.Curves.Name, Materials: o.Curves.Materials, Curves: o.Curves}, "curves"
+	}
 	drop := func(kind, detail string) {
 		if report {
 			bi.bd.drop(kind, o.Name, detail)
 		}
 	}
+	lastNodes := ""
 	for _, md := range o.Modifiers {
 		if !md.Viewport {
 			continue
@@ -953,7 +957,7 @@ func (bi *blendImport) modifiedAt(o *blend.Object, at *blend.Scene, report bool)
 		}
 		eval := blendModifiers[md.Kind]
 		if eval == nil {
-			drop("modifier", fmt.Sprintf("the %s modifier %q is not evaluated; the mesh is read without it; export glTF from Blender to keep it", md.Kind, md.Name))
+			drop("modifier", fmt.Sprintf("the %s modifier %q is not evaluated; the %s is read without it; export glTF from Blender to keep it", md.Kind, md.Name, what))
 			continue
 		}
 		md.Scene = at
@@ -967,22 +971,27 @@ func (bi *blendImport) modifiedAt(o *blend.Object, at *blend.Scene, report bool)
 		}
 		out, err := eval(o, m, md)
 		if errors.Is(err, blend.ErrNodeGroup) {
-			drop("geometry_nodes", fmt.Sprintf("the geometry nodes modifier %q is not evaluated: %v; the mesh is read without it; export glTF from Blender to keep it", md.Name, err))
+			drop("geometry_nodes", fmt.Sprintf("the geometry nodes modifier %q is not evaluated: %v; the %s is read without it; export glTF from Blender to keep it", md.Name, err, what))
 			continue
 		}
 		if err != nil {
-			drop("modifier", fmt.Sprintf("the %s modifier %q is left out: %v; the mesh is read without it; export glTF from Blender to keep it", md.Kind, md.Name, err))
+			drop("modifier", fmt.Sprintf("the %s modifier %q is left out: %v; the %s is read without it; export glTF from Blender to keep it", md.Kind, md.Name, err, what))
 			continue
 		}
 		if report {
 			bi.lostMarks(o, md, m, out)
 		}
 		if md.Kind == "nodes" {
+			lastNodes = md.Name
 			for _, s := range out.LeftOut {
 				drop("geometry_nodes", fmt.Sprintf("the geometry nodes modifier %q makes %s; they are left out", md.Name, s))
 			}
 		}
 		m = out
+	}
+	if o.Curves == nil && m.Curves != nil && len(m.Curves.Offsets) > 1 {
+		// A mesh object's curves are left out, as Blender's glTF exporter leaves them out; a Curves object draws them (blendImport.curves).
+		drop("geometry_nodes", fmt.Sprintf("the geometry nodes modifier %q makes %d curves, which kiln does not draw, as Blender's glTF exporter leaves curves out and NSGo Game's ExportGLB writes no lines (https://github.com/nsgo-dev/nsgo-game/issues/4867); they are left out", lastNodes, len(m.Curves.Offsets)-1))
 	}
 	return m
 }

@@ -270,12 +270,12 @@ def component_attributes(attrs):
     return out
 
 
-def record_geometry(path):
-    """Writes the whole geometry set each object with a modifier evaluates to: every component with all its attributes."""
+def record_geometry(path, types=("MESH",)):
+    """Writes the whole geometry set each object of one of types with a modifier evaluates to: every component with all its attributes."""
     dg = bpy.context.evaluated_depsgraph_get()
     out = {"version": bpy.app.version_string, "objects": {}}
     for ob in bpy.context.scene.objects:
-        if not ob.modifiers or ob.type != "MESH":
+        if not ob.modifiers or ob.type not in types:
             continue
         out["objects"][ob.name] = geometry_truth(ob.evaluated_get(dg).evaluated_geometry())
     with open(path, "w") as f:

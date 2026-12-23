@@ -6,9 +6,9 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
 )
 
-// The geometry a modifier makes beyond its mesh, carried on the .blend mesh it returns: instances as copies of meshes and objects in the object's space, point clouds as one point cloud, and curves and Grease Pencil reported as left out.
+// The geometry a modifier makes beyond its mesh, carried on the .blend mesh it returns: instances as copies of meshes and objects in the object's space, point clouds as one point cloud, its own curves as they are, and the curves of its instances and Grease Pencil reported as left out.
 
-// toBlendGeometry returns the .blend mesh of geometry set g, the modified object's mesh m standing in when g has no mesh: g's mesh with g's instances, flattened through nested instances and collections, its point clouds, those inside instances moved into place and joined, and what it leaves out.
+// toBlendGeometry returns the .blend mesh of geometry set g, the modified object's mesh m standing in when g has no mesh: g's mesh with g's instances, flattened through nested instances and collections, its point clouds, those inside instances moved into place and joined, its curves, and what it leaves out.
 func toBlendGeometry(env *Env, g *Geometry, m *blend.Mesh) *blend.Mesh {
 	var out *blend.Mesh
 	if g.Mesh != nil {
@@ -17,10 +17,16 @@ func toBlendGeometry(env *Env, g *Geometry, m *blend.Mesh) *blend.Mesh {
 		out = &blend.Mesh{Name: m.Name, Materials: m.Materials}
 	}
 	c := *out
-	c.Instances, c.Points, c.LeftOut = nil, nil, nil
+	c.Instances, c.Points, c.Curves, c.LeftOut = nil, nil, nil, nil
 	w := &writeback{env: env, out: &c, meshes: map[*Mesh]*blend.Mesh{}}
 	w.points(g.Points, Identity)
-	w.curves(g.Curves)
+	if g.Curves != nil && g.Curves.Size(Curve) > 0 {
+		mats := g.Curves.Materials
+		if mats == nil && m.Curves != nil {
+			mats = m.Curves.Materials
+		}
+		c.Curves = g.Curves.ToBlend(c.Name, mats)
+	}
 	w.greasePencil(g.GreasePencil)
 	if g.Instances != nil {
 		w.instances(g.Instances, Identity, 0)
@@ -153,9 +159,15 @@ func toGNMat(m blend.Mat4) Mat4 {
 	return out
 }
 
-// fromBlendGeometry returns the geometry set of .blend mesh m, with the instances and point cloud an earlier Geometry Nodes modifier left on it.
+// fromBlendGeometry returns the geometry set of .blend mesh m, with the instances, point cloud and curves an earlier Geometry Nodes modifier left on it, or the curves of the Curves object it stands for; a mesh without elements that carries curves gives no mesh component, as a Curves object's geometry has none.
 func fromBlendGeometry(m *blend.Mesh) *Geometry {
 	g := &Geometry{Mesh: FromBlend(m)}
+	if m.Curves != nil {
+		g.Curves = FromBlendCurves(m.Curves)
+		if len(m.Positions) == 0 {
+			g.Mesh = nil
+		}
+	}
 	if len(m.Instances) > 0 {
 		in := &Instances{}
 		xf := NewArray(TMatrix, len(m.Instances))
