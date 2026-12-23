@@ -25,7 +25,7 @@ import (
 // assetsFlags are the flags each assets operation takes, besides -json.
 var AssetsFlags = map[string][]string{
 	"search":     {"source", "type", "license", "include-nc-nd", "limit", "refresh"},
-	"get":        {"o", "res", "format", "max-mb", "include-nc-nd", "refresh"},
+	"get":        {"o", "resolution", "format", "max-mb", "include-nc-nd", "refresh"},
 	"thumb":      {"o", "refresh"},
 	"sources":    {},
 	"setup":      {},

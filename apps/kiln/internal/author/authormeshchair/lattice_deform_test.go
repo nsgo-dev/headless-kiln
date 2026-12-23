@@ -380,7 +380,7 @@ func latdTestPillar() *scenemodel.Built {
 	return &scenemodel.Built{Layers: map[string]*scene3d.Node{"main": root}, Objects: map[string]*scene3d.Node{"pillar": node}, Drawables: []*scenemodel.Drawable{{Node: node, Object: "pillar", Parts: []scenemodel.Part{{Mesh: render3d.Mesh{Positions: pos, Indices: idx}}}}}, Meshes: 1, Materials: 1}
 }
 
-// TestLatticeCageMatchesMeshlattice holds the cage presets and flags to the numbers kiln meshlattice produced at -res 2,2,2 before it was merged into kiln lattice: vertex 6, (1, 0.5, -1) on the pillar, with -top-scale-x 1.3 -top-shift-z 0.2 -back-scale-y 0.8 -bottom-scale-z 0.9.
+// TestLatticeCageMatchesMeshlattice holds the cage presets and flags to the numbers kiln meshlattice produced at -resolution 2,2,2 before it was merged into kiln lattice: vertex 6, (1, 0.5, -1) on the pillar, with -top-scale-x 1.3 -top-shift-z 0.2 -back-scale-y 0.8 -bottom-scale-z 0.9.
 func TestLatticeCageMatchesMeshlattice(t *testing.T) {
 	cases := []struct {
 		preset, interp string

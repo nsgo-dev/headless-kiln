@@ -192,7 +192,7 @@ func exportTerrainNSGo(out *TerrainExport, res *TerrainResult, layers *TerrainLa
 	cellX := st.SizeX / float64(st.ResX-1)
 	cellZ := st.SizeZ / float64(st.ResZ-1)
 	if math.Abs(cellX-cellZ) > 1e-9*math.Max(cellX, cellZ) {
-		return fmt.Errorf("terrain export: NSGo terrains use square cells, but -size and -res give %g x %g m; make sizeX/(resX-1) equal sizeZ/(resZ-1)", cellX, cellZ)
+		return fmt.Errorf("terrain export: NSGo terrains use square cells, but -size and -resolution give %g x %g m; make sizeX/(resX-1) equal sizeZ/(resZ-1)", cellX, cellZ)
 	}
 	out.Resolution = out.SourceResolution
 	out.WeightResolution = out.SourceResolution

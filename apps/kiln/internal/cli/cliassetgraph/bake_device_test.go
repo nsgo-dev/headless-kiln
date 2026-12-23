@@ -26,7 +26,7 @@ func TestBakeGPUMatchesCPU(t *testing.T) {
 		if err := os.WriteFile(scenePath, []byte(clitest1.BakeRoomScene), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		code, stdout, stderr := clitest1.RunCapture(t, "bake", scenePath, "-res", "128", "-texels-per-unit", "16", "-samples", "64", "-device", device, "-json")
+		code, stdout, stderr := clitest1.RunCapture(t, "bake", scenePath, "-resolution", "128", "-texels-per-unit", "16", "-samples", "64", "-device", device, "-json")
 		if code != clicore.ExitOK {
 			t.Fatalf("bake -device %s: exit %d, stderr=%s, stdout=%s", device, code, stderr, stdout)
 		}

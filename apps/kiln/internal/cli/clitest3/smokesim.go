@@ -12,7 +12,7 @@ import (
 
 // smokesimTiny is a 16-cell domain baked into five 16-pixel frames, fast enough for every test run.
 func SmokesimTiny(out string, extra ...string) []string {
-	return append([]string{"smokesim", "-o", out, "-res", "16", "-domain", "1,2,1", "-frames", "5", "-cols", "3", "-cell-size", "16", "-json"}, extra...)
+	return append([]string{"smokesim", "-o", out, "-resolution", "16", "-domain", "1,2,1", "-frames", "5", "-cols", "3", "-cell-size", "16", "-json"}, extra...)
 }
 
 func RunSmokesim(t *testing.T, args []string) clispatial.SmokesimResult {

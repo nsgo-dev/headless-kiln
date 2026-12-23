@@ -456,6 +456,6 @@ func TestMeshFlipNegatesMorphNormals(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got := b.Drawables[0].MorphTargets(0); len(got) == 1 && len(got[0].Normals) == n && got[0].Normals[0] != normals[0] {
-		t.Fatalf("-recompute-normals negated the normal deltas: %v", got[0].Normals[0])
+		t.Fatalf("-recalc-normals negated the normal deltas: %v", got[0].Normals[0])
 	}
 }

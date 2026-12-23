@@ -27,7 +27,7 @@ func runKiln(t *testing.T, want int, args ...string) []byte {
 
 func TestTerrainMapsCLIWritesDeterministicAlignedMaps(t *testing.T) {
 	run := func(dir string) (clitexpack.TerrainResult, map[string][]byte) {
-		out := runKiln(t, clicore.ExitOK, "terrain", "-res", "48x40", "-seed", "5", "-erode", "8000", "-thermal", "20", "-talus", "30",
+		out := runKiln(t, clicore.ExitOK, "terrain", "-resolution", "48x40", "-seed", "5", "-erode", "8000", "-thermal", "20", "-talus", "30",
 			"-maps", "all", "-height-out", filepath.Join(dir, "h.png"), "-o", filepath.Join(dir, "valley.glb"), "-json")
 		var doc clitexpack.TerrainResult
 		if err := json.Unmarshal(out, &doc); err != nil {
@@ -81,7 +81,7 @@ func TestTerrainMapsCLIUsage(t *testing.T) {
 		{"-erode", "100", "-maps-out", "x/t"}, // no -maps
 		{"-export", "nsgo", "-out-dir", dir, "-layer-rules", "0-1:0-1:deposit>0.2"}, // rule needs -erode
 	} {
-		runKiln(t, clicore.ExitUsage, append([]string{"terrain", "-res", "16", "-o", glb}, args...)...)
+		runKiln(t, clicore.ExitUsage, append([]string{"terrain", "-resolution", "16", "-o", glb}, args...)...)
 	}
 	runKiln(t, clicore.ExitUsage, "splat", "-heightmap", filepath.Join(dir, "missing.png"), "-rules", "0-1:0-1:flow>0.3", "-out-dir", dir)
 }
@@ -90,7 +90,7 @@ func TestTerrainMapsCLIUsage(t *testing.T) {
 func TestTerrainMapsRulesMatchSplat(t *testing.T) {
 	dir := t.TempDir()
 	const rules = "dry=0-1:0-1:flow<0.5,wet=0-1:0-1:flow>0.5,0-1:0-1:talus>0.9,0-1:0-1:talus>0.9"
-	runKiln(t, clicore.ExitOK, "terrain", "-res", "48", "-seed", "5", "-erode", "8000", "-thermal", "10",
+	runKiln(t, clicore.ExitOK, "terrain", "-resolution", "48", "-seed", "5", "-erode", "8000", "-thermal", "10",
 		"-maps", "flow,talus", "-maps-out", filepath.Join(dir, "maps", "t"), "-height-out", filepath.Join(dir, "h.png"),
 		"-export", "nsgo", "-out-dir", filepath.Join(dir, "ex"), "-layer-rules", rules)
 	exported := clitest4.DecodeExportPNG(t, filepath.Join(dir, "ex", "terrain.splat0.png")).(*image.NRGBA)

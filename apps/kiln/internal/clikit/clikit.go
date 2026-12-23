@@ -323,14 +323,20 @@ func ParseInterspersed(fs *flag.FlagSet, args []string) ([]string, error) {
 
 // RenamedFlags maps each flag name kiln gave up before its first release to the name that replaced it. A command that defines the new name answers the old one with a pointer to it rather than only an unknown-flag error; one that still defines the old name, such as the -columns of a building generator, keeps it.
 var RenamedFlags = map[string]string{
-	"out":           "o",
-	"columns":       "cols",
-	"tol":           "tolerance",
-	"max-triangles": "max-tris",
-	"texture-size":  "tex-size",
-	"segs":          "segments",
-	"freq":          "frequency",
-	"subdivisions":  "subdiv",
+	"out":               "o",
+	"columns":           "cols",
+	"tol":               "tolerance",
+	"max-triangles":     "max-tris",
+	"texture-size":      "tex-size",
+	"segs":              "segments",
+	"freq":              "frequency",
+	"subdivisions":      "subdiv",
+	"recompute-normals": "recalc-normals",
+	"preserve-borders":  "pin-boundaries",
+	"res":               "resolution",
+	"uv-channel":        "channel",
+	"weld-eps":          "weld-tol",
+	"strip-uv2":         "strip-uv1",
 }
 
 // CommandRenamedFlags maps a command to the flags it alone renamed, from old name to new, when other commands still take the old name in another sense, such as softbody's -drop, now -drop-height, next to parts filter's -drop. The command answers the old name as RenamedFlags does.
@@ -349,8 +355,12 @@ var CommandRenamedFlags = map[string]map[string]string{
 	"animsplit":   {"keep-source": "append"},
 	"animstagger": {"mask": "joints"},
 	"animtraj":    {"nodes": "joints"},
-	"corrective":  {"time": "t"},
+	"corrective":  {"time": "t", "pin-boundary": "pin-boundaries"},
 	"dqs":         {"time": "t"},
+	"meshclean":   {"weld": "weld-tol"},
+	"meshshadow":  {"weld": "weld-tol"},
+	"seam":        {"weld": "weld-tol", "recalc-normals": "fix-winding", "keep-uv-seams": "ignore-seams"},
+	"weld":        {"dist": "weld-tol"},
 	"fcurve":      {"node": "joints", "path": "channels"},
 	"pose":        {"time": "t"},
 	"shape":       {"time": "t"},
@@ -370,6 +380,7 @@ var RenamedFlagNotes = map[string]string{
 	"corrective -time":       frameNote,
 	"dqs -time":              frameNote,
 	"pose -time":             frameNote,
+	"seam -keep-uv-seams":    "it has the opposite sense, so -keep-uv-seams is -ignore-seams=false",
 }
 
 const (

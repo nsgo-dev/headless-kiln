@@ -153,7 +153,7 @@ func Stage(ctx context.Context, c *Client, src Source, id, target string, r Requ
 		total += rm.Size
 	}
 	if total > maxBytes {
-		return nil, fmt.Errorf("%s at %s is %d bytes: %w of %d bytes; lower -res or raise -max-mb", a.Ref(), r.Res, total, ErrTooLarge, maxBytes)
+		return nil, fmt.Errorf("%s at %s is %d bytes: %w of %d bytes; lower -resolution or raise -max-mb", a.Ref(), r.Res, total, ErrTooLarge, maxBytes)
 	}
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 		return nil, err

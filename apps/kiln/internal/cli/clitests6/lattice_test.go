@@ -24,7 +24,7 @@ func TestLatticeCLI(t *testing.T) {
 	}
 
 	var stdout, stderr bytes.Buffer
-	if code := cliassetgraph.Run([]string{"lattice", inPath, "-res", "2,2,2", "-interp", "linear", "-points", "1,1,1:0.5,0.5,0.5", "-points-file", pointsFile, "-json", "-o", outPath}, nil, &stdout, &stderr); code != clicore.ExitOK {
+	if code := cliassetgraph.Run([]string{"lattice", inPath, "-resolution", "2,2,2", "-interp", "linear", "-points", "1,1,1:0.5,0.5,0.5", "-points-file", pointsFile, "-json", "-o", outPath}, nil, &stdout, &stderr); code != clicore.ExitOK {
 		t.Fatalf("lattice exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 	var doc climatops.LatticeResult
@@ -48,8 +48,8 @@ func TestLatticeCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"lattice"},
 		{"lattice", inPath, inPath},
-		{"lattice", inPath, "-res", "2,2", "-o", outPath},
-		{"lattice", inPath, "-res", "2,2,0", "-o", outPath},
+		{"lattice", inPath, "-resolution", "2,2", "-o", outPath},
+		{"lattice", inPath, "-resolution", "2,2,0", "-o", outPath},
 		{"lattice", inPath, "-interp", "cubic", "-o", outPath},
 		{"lattice", inPath, "-preset", "melt", "-o", outPath},
 		{"lattice", inPath, "-preset", "bulge", "-o", outPath},

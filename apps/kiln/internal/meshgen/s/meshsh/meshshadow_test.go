@@ -160,7 +160,7 @@ func TestMeshShadowCLIUsageErrors(t *testing.T) {
 		{"meshshadow", inPath, "-ratio", "1.5", "-o", outPath},
 		{"meshshadow", inPath, "-target-tris", "-1", "-o", outPath},
 		{"meshshadow", inPath, "-min-tris", "0", "-o", outPath},
-		{"meshshadow", inPath, "-weld", "-0.1", "-o", outPath},
+		{"meshshadow", inPath, "-weld-tol", "-0.1", "-o", outPath},
 		{"meshshadow", inPath, "-bias", "0.9", "-o", outPath},
 		{"meshshadow", inPath, "-min-part-tris", "-5", "-o", outPath},
 	}

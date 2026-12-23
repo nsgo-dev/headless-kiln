@@ -14,7 +14,7 @@ import (
 
 func TestClothSimCLISelfCollision(t *testing.T) {
 	dir := t.TempDir()
-	base := []string{"-preset", "curtain", "-size", "1,1.4", "-res", "12,16", "-pin", "none", "-floor-y", "0", "-turbulence", "0", "-frames", "24"}
+	base := []string{"-preset", "curtain", "-size", "1,1.4", "-resolution", "12,16", "-pin", "none", "-floor-y", "0", "-turbulence", "0", "-frames", "24"}
 	offPath := filepath.Join(dir, "off.glb")
 	off := clitest1.RunClothSimJSON(t, append(base, "-o", offPath)...)
 	if off.Stats.SelfCollision != nil {

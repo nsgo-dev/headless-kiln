@@ -20,7 +20,7 @@ import (
 func runTerrainFoliage(t *testing.T, wantCode int, args ...string) clitexpack.TerrainResult {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
-	if code := cliassetgraph.Run(append([]string{"terrain", "-seed", "7", "-res", "65", "-json"}, args...), nil, &stdout, &stderr); code != wantCode {
+	if code := cliassetgraph.Run(append([]string{"terrain", "-seed", "7", "-resolution", "65", "-json"}, args...), nil, &stdout, &stderr); code != wantCode {
 		t.Fatalf("kiln terrain %v exited %d, want %d; stderr=%s stdout=%s", args, code, wantCode, stderr.String(), stdout.String())
 	}
 	var doc clitexpack.TerrainResult
@@ -99,10 +99,10 @@ func TestTerrainFoliageRulesFileWithErosionMaps(t *testing.T) {
 	}
 
 	var stdout, stderr bytes.Buffer
-	if code := cliassetgraph.Run([]string{"terrain", "-res", "33", "-export", "nsgo", "-out-dir", t.TempDir(), "-foliage", rules}, nil, &stdout, &stderr); code != clicore.ExitUsage {
+	if code := cliassetgraph.Run([]string{"terrain", "-resolution", "33", "-export", "nsgo", "-out-dir", t.TempDir(), "-foliage", rules}, nil, &stdout, &stderr); code != clicore.ExitUsage {
 		t.Fatalf("a flow condition without -erode exited %d, want a usage error", code)
 	}
-	if code := cliassetgraph.Run([]string{"terrain", "-res", "33", "-export", "unity", "-out-dir", t.TempDir(), "-foliage", "temperate"}, nil, &stdout, &stderr); code != clicore.ExitUsage {
+	if code := cliassetgraph.Run([]string{"terrain", "-resolution", "33", "-export", "unity", "-out-dir", t.TempDir(), "-foliage", "temperate"}, nil, &stdout, &stderr); code != clicore.ExitUsage {
 		t.Fatalf("-foliage with -export unity exited %d, want a usage error", code)
 	}
 }

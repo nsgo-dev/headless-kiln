@@ -60,7 +60,7 @@ func defineMeshinflate(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 	fs.StringVar(&axesStr, "axes", defaults.Axes, "spatial `axes` mask: combination of x, y, z (case-insensitive)")
 	fs.BoolVar(&lockBase, "lock-base", defaults.LockBase, "lock vertices near minY so grounded meshes stay flush on the base plane")
 	fs.Float64Var(&clampRadius, "clamp", defaults.ClampRadius, "optional maximum displacement magnitude in `metres` (> 0; 0 disables clamping)")
-	fs.BoolVar(&recomputeNormals, "recompute-normals", defaults.RecomputeNormals, "recompute smooth vertex normals after displacement")
+	fs.BoolVar(&recomputeNormals, "recalc-normals", defaults.RecomputeNormals, "recompute smooth vertex normals after displacement")
 	fs.StringVar(&limitsStr, "limits", "0,1", "normalized `min,max` span in [0, 1] along -limit-axis of the vertices to offset; the others stay put")
 	fs.StringVar(&limitAxisStr, "limit-axis", "y", "`axis` of -limits: x, y or z")
 	fs.BoolVar(&keepGrounded, "keep-grounded", false, "move the result along Y so its lowest vertex is back at the height the lowest vertex had")

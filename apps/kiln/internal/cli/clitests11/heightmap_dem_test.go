@@ -378,7 +378,7 @@ func TestHeightmapCLIRGBTIFFMatchesPNG(t *testing.T) {
 		}, "g.glb"},
 		{"splat", func(hm, out string) []string { return []string{"splat", "-heightmap", hm, "-out-dir", out} }, "splatmap.png"},
 		{"terrain", func(hm, out string) []string {
-			return []string{"terrain", "-heightmap", hm, "-res", "16", "-o", filepath.Join(out, "t.glb")}
+			return []string{"terrain", "-heightmap", hm, "-resolution", "16", "-o", filepath.Join(out, "t.glb")}
 		}, "t.glb"},
 	} {
 		pngOut, tifOut := filepath.Join(dir, c.name+"-png"), filepath.Join(dir, c.name+"-tif")

@@ -79,7 +79,7 @@ func TestMirrorCLIFlipVAndRecomputeNormalsAndTangents(t *testing.T) {
 	clitest2.WriteTransformedTestGLB(t, in, "half", src, math3d.TransformIdentity())
 
 	out := filepath.Join(dir, "flipped.glb")
-	doc := runMirror(t, in, "-flip-v", "-weld-eps", "-1", "-recompute-normals", "-recalc-tangents", "-o", out)
+	doc := runMirror(t, in, "-flip-v", "-weld-tol", "-1", "-recalc-normals", "-recalc-tangents", "-o", out)
 	if !doc.FlipV || !doc.RecomputeNormals || !doc.RecalcTangents {
 		t.Fatalf("report lacks the new options: %+v", doc.MirrorReport)
 	}

@@ -69,7 +69,7 @@ type RemeshResult struct {
 
 // remeshIsotropicFlags are the flags only -mode isotropic reads, remeshVoxelFlags those only -mode voxel reads and remeshOctreeFlags those only -mode blocks, smooth and sharp read.
 var (
-	remeshIsotropicFlags = []string{"target-edge", "iterations", "relax", "preserve-borders", "max-tris", "recompute-normals"}
+	remeshIsotropicFlags = []string{"target-edge", "iterations", "relax", "pin-boundaries", "max-tris", "recalc-normals"}
 	remeshVoxelFlags     = []string{"resolution", "voxel-size", "sharp", "smooth", "target-tris", "project-details", "unwrap-uv"}
 	remeshOctreeFlags    = []string{"octree-depth", "octree-scale", "remove-disconnected"}
 )
@@ -100,9 +100,9 @@ func defineRemesh(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.Float64Var(&iso.TargetEdge, "target-edge", iso.TargetEdge, "-mode isotropic: target edge `length` in metres (0 uses half the input's mean edge length)")
 	fs.IntVar(&iso.Iterations, "iterations", iso.Iterations, "-mode isotropic: split, collapse, flip and relax `passes` (1-12)")
 	fs.Float64Var(&iso.Smooth, "relax", iso.Smooth, "-mode isotropic: tangential relaxation `weight` per pass (0-0.8)")
-	fs.BoolVar(&iso.PreserveBorders, "preserve-borders", iso.PreserveBorders, "-mode isotropic: keep open boundary vertices fixed during collapses and relaxation")
+	fs.BoolVar(&iso.PreserveBorders, "pin-boundaries", iso.PreserveBorders, "-mode isotropic: keep open boundary vertices fixed during collapses and relaxation")
 	fs.IntVar(&iso.MaxTriangles, "max-tris", iso.MaxTriangles, "-mode isotropic: triangle `cap` while splitting edges (100-250000)")
-	fs.BoolVar(&iso.RecomputeNormals, "recompute-normals", iso.RecomputeNormals, "-mode isotropic: recompute smooth normals after remeshing")
+	fs.BoolVar(&iso.RecomputeNormals, "recalc-normals", iso.RecomputeNormals, "-mode isotropic: recompute smooth normals after remeshing")
 	fs.IntVar(&oct.Depth, "octree-depth", oct.Depth, fmt.Sprintf("-mode blocks, smooth or sharp: octree `depth`, 2^depth cells along each axis (1-%d)", remeshOctreeMaxDepth))
 	fs.Float64Var(&oct.Scale, "octree-scale", oct.Scale, fmt.Sprintf("-mode blocks, smooth or sharp: the input's largest extent over the octree's `fraction` (above 0, at most %g)", remeshOctreeMaxScale))
 	fs.Float64Var(&oct.RemoveDisconnected, "remove-disconnected", 0, "-mode blocks, smooth or sharp: drop each piece whose face count plus one is below this `fraction` of the largest piece's (0-1, 0 keeps every piece, 1 only the largest as Blender's default)")

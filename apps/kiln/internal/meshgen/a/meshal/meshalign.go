@@ -43,7 +43,7 @@ func malnDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&uvGrid, "uv-grid", 0, "UV coordinate snap `step` (0 disables UV snapping)")
 	fs.Float64Var(&texelSize, "texel-size", 0, "texture pixel `resolution` for UV snapping (sets UV step to 1/N; mutually exclusive with -uv-grid)")
 	fs.BoolVar(&ground, "ground", false, "shift the snapped mesh vertically so its minimum Y rests on y=0")
-	fs.BoolVar(&recomputeNormals, "recompute-normals", false, "recompute smooth vertex normals after quantization")
+	fs.BoolVar(&recomputeNormals, "recalc-normals", false, "recompute smooth vertex normals after quantization")
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

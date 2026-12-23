@@ -44,7 +44,7 @@ func mfltDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&strength, "strength", defaults.Strength, "blend `strength` toward the target plane in [0, 1] (1 = strictly planar)")
 	fs.Float64Var(&falloff, "falloff", defaults.Falloff, "smoothstep transition `thickness` (>= 0) outside the plane")
 	fs.BoolVar(&ground, "ground", defaults.Ground, "shift mesh vertically so the flattened plane rests at y = 0 when -axis y and -side min")
-	fs.BoolVar(&recomputeNormals, "recompute-normals", defaults.RecomputeNormals, "recompute smooth vertex normals after flattening")
+	fs.BoolVar(&recomputeNormals, "recalc-normals", defaults.RecomputeNormals, "recompute smooth vertex normals after flattening")
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

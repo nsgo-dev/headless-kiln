@@ -37,13 +37,13 @@ func mwldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON         bool
 	)
 
-	fs.Float64Var(&dist, "dist", authormeshweld.DefaultWeldDistance, "spatial merge threshold in `meters` (>0)")
+	fs.Float64Var(&dist, "weld-tol", authormeshweld.DefaultWeldDistance, "spatial merge threshold in `meters` (>0)")
 	fs.Float64Var(&normalDeg, "normal-deg", authormeshweld.DefaultWeldNormalDeg, "maximum normal angle difference in `degrees` (0-180; 180 ignores normals)")
 	fs.Float64Var(&uvTol, "uv-tol", authormeshweld.DefaultWeldUVTol, "maximum UV distance to allow welding (`<0` ignores UVs)")
 	fs.BoolVar(&ignoreUV, "ignore-uv", false, "weld vertices across UV seams regardless of -uv-tol")
 	fs.BoolVar(&recalcNormals, "recalc-normals", false, "recompute area-weighted smooth normals after welding")
 	fs.BoolVar(&recalcTangents, "recalc-tangents", true, "recompute glTF tangents after welding")
-	fs.StringVar(&mode, "mode", authormeshweld.WeldModeAll, "Blender Weld `mode`: all merges every vertex pair within -dist, connected merges only the ends of edges shorter than -dist so touching shells stay apart")
+	fs.StringVar(&mode, "mode", authormeshweld.WeldModeAll, "Blender Weld `mode`: all merges every vertex pair within -weld-tol, connected merges only the ends of edges shorter than -weld-tol so touching shells stay apart")
 	fs.BoolVar(&keepDegen, "keep-degenerates", false, "keep the triangles welding collapses instead of dropping them, so the triangle count and order stay as they were")
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
@@ -57,7 +57,7 @@ func mwldDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("-o output GLB path is required")
 		}
 		if math.IsNaN(dist) || math.IsInf(dist, 0) || dist <= 0 {
-			return clikit.Usagef("-dist must be > 0, got %v", dist)
+			return clikit.Usagef("-weld-tol must be > 0, got %v", dist)
 		}
 		if math.IsNaN(normalDeg) || math.IsInf(normalDeg, 0) || normalDeg < 0 || normalDeg > 180 {
 			return clikit.Usagef("-normal-deg must be in [0, 180], got %v", normalDeg)

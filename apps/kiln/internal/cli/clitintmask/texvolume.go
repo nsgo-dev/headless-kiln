@@ -107,7 +107,7 @@ func defineTexVolume(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		asJSON                              bool
 	)
 	fs.StringVar(&kind, "type", texvolumeNubis, "noise `type`: "+strings.Join(texvolumeTypes, ", ")+"; nubis writes the shape, detail and curl textures of Guerrilla's Nubis clouds")
-	fs.StringVar(&resStr, "res", "128", fmt.Sprintf("voxels `N` a side, or WxHxD, at most %d; a depth of 1 makes a 2D texture; for nubis the shape volume's, the detail volume getting a quarter and the curl texture W×H", texvolumeMaxSide))
+	fs.StringVar(&resStr, "resolution", "128", fmt.Sprintf("voxels `N` a side, or WxHxD, at most %d; a depth of 1 makes a 2D texture; for nubis the shape volume's, the detail volume getting a quarter and the curl texture W×H", texvolumeMaxSide))
 	fs.IntVar(&frequency, "frequency", 0, "noise `cells` across the longest side in the first octave of the first channel (default 8 for nubis, else 4)")
 	fs.IntVar(&octaves, "octaves", 3, "fBm `octaves` (1-8), each with twice the cells and half the weight of the last; octaves finer than two voxels a cell are left out")
 	fs.IntVar(&channels, "channels", 0, "channels `N` (1-4) of a perlin-worley, worley or perlin volume, channel c at frequency·2^c (default 1)")
@@ -130,7 +130,7 @@ func defineTexVolume(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		}
 		dims, err := parseTexvolumeRes(resStr)
 		if err != nil {
-			return clicore.Usagef("-res: %v", err)
+			return clicore.Usagef("-resolution: %v", err)
 		}
 		if octaves < 1 || octaves > 8 {
 			return clicore.Usagef("-octaves must be between 1 and 8, got %d", octaves)
@@ -244,7 +244,7 @@ func texvolumePlans(kind string, dims [3]int, frequency, octaves, channels int, 
 		for c, t := range types {
 			n := mediatrimsheet.VolumeNoise{Type: t, Octaves: mediatrimsheet.VolumeOctaves(d, freqs[c], octaves), Seed: chSeed(len(plans), c)}
 			if len(n.Octaves) == 0 {
-				return fmt.Errorf("-frequency is too fine for %s: %d cells across %d voxels leaves less than two voxels a cell (lower -frequency or raise -res)", name, freqs[c], max(d[0], d[1], d[2]))
+				return fmt.Errorf("-frequency is too fine for %s: %d cells across %d voxels leaves less than two voxels a cell (lower -frequency or raise -resolution)", name, freqs[c], max(d[0], d[1], d[2]))
 			}
 			p.noises = append(p.noises, n)
 		}
@@ -253,7 +253,7 @@ func texvolumePlans(kind string, dims [3]int, frequency, octaves, channels int, 
 	}
 	if kind == texvolumeNubis {
 		if min(dims[0], dims[1], dims[2]) < 16 {
-			return nil, fmt.Errorf("-res: nubis needs at least 16 voxels a side, got %v", dims)
+			return nil, fmt.Errorf("-resolution: nubis needs at least 16 voxels a side, got %v", dims)
 		}
 		f := frequency
 		df := max(1, f/4)

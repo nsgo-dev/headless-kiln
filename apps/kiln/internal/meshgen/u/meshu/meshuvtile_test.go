@@ -141,7 +141,7 @@ func TestMeshUVTileCLIOperations(t *testing.T) {
 	stderr.Reset()
 	if code := Run([]string{
 		"meshuvtile", inPath,
-		"-uv-channel", "1",
+		"-channel", "1",
 		"-udim", "1012",
 		"-o", outCh1,
 	}, nil, &stdout, &stderr); code != ExitOK {
@@ -161,7 +161,7 @@ func TestMeshUVTileCLIUsageErrors(t *testing.T) {
 	cases := [][]string{
 		{"meshuvtile"},
 		{"meshuvtile", inPath},
-		{"meshuvtile", inPath, "-uv-channel", "2", "-o", outPath},
+		{"meshuvtile", inPath, "-channel", "2", "-o", outPath},
 		{"meshuvtile", inPath, "-texel-density", "-1", "-o", outPath},
 		{"meshuvtile", inPath, "-tex-size", "8", "-o", outPath},
 		{"meshuvtile", inPath, "-repeat-u", "0", "-o", outPath},

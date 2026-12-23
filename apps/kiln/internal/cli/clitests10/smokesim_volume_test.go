@@ -231,8 +231,8 @@ func TestSmokesimVolumeUsageErrors(t *testing.T) {
 		{[]string{"smokesim", "-o", out, "-volume-every", "2"}, "need -volume"},
 		{[]string{"smokesim", "-o", out, "-volume", vol, "-volume-every", "0"}, "-volume-every"},
 		{[]string{"smokesim", "-o", out, "-volume", vol, "-volume-format", "vdb"}, "-volume-format"},
-		{[]string{"smokesim", "-o", out, "-res", "16", "-volume", vol, "-volume-res", "17"}, "-volume-res"},
-		{[]string{"smokesim", "-o", out, "-res", "128", "-frames", "1024", "-volume", vol}, "raise -volume-every"},
+		{[]string{"smokesim", "-o", out, "-resolution", "16", "-volume", vol, "-volume-res", "17"}, "-volume-res"},
+		{[]string{"smokesim", "-o", out, "-resolution", "128", "-frames", "1024", "-volume", vol}, "raise -volume-every"},
 	} {
 		var stdout, stderr bytes.Buffer
 		code := cliassetgraph.Run(tc.args, nil, &stdout, &stderr)

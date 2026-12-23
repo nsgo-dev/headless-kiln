@@ -97,7 +97,7 @@ func TestMeshFlattenCLIOperations(t *testing.T) {
 		"-strength", "1.0",
 		"-falloff", "0.25",
 		"-ground",
-		"-recompute-normals",
+		"-recalc-normals",
 		"-json",
 		"-o", outPath,
 	}, nil, &stdout, &stderr); code != ExitOK {

@@ -1,8 +1,8 @@
 ### Added
 
-- `kiln mirror -axis` takes several axes such as `xz`, and `mirror` gains `-flip-v`, `-recompute-normals`, `-recalc-tangents` and `-world` to mirror in world space (#2777 by @houko)
-- `kiln bisect -recompute-normals` recomputes smooth normals after the cut (#2777 by @houko)
-- `kiln merge` accepts a single input and gains `-dedup-verts` and `-recompute-normals` (#2777 by @houko)
+- `kiln mirror -axis` takes several axes such as `xz`, and `mirror` gains `-flip-v`, `-recalc-normals`, `-recalc-tangents` and `-world` to mirror in world space (#2777 by @houko)
+- `kiln bisect -recalc-normals` recomputes smooth normals after the cut (#2777 by @houko)
+- `kiln merge` accepts a single input and gains `-dedup-verts` and `-recalc-normals` (#2777 by @houko)
 - `kiln weld -keep-degenerates` keeps the triangles a weld collapses (#2777 by @houko)
 - `kiln meshclean` gains `-remove-duplicates` and `-fix-normals` (#2777 by @houko)
 - `kiln meshexplode -weld-tol` sets the distance that joins loose parts (#2777 by @houko)

@@ -1,6 +1,6 @@
 ### Added
 
-- Lock open borders and set a per-level triangle floor in `kiln lodgen` with `-preserve-borders`, `-min-tris` and `-prefix`. (#2780 by @houko)
+- Lock open borders and set a per-level triangle floor in `kiln lodgen` with `-pin-boundaries`, `-min-tris` and `-prefix`. (#2780 by @houko)
 - Keep the triangle or vertex order and tune the cache order in `kiln optimize` with `-cache`, `-fetch` and `-tune-cache`. (#2780 by @houko)
 - Limit `kiln navmesh` to a height band with `-min-y` and `-max-y` and style its overlay with `-glb-lift`, `-glb-color` and `-glb-material`. (#2780 by @houko)
 - Fit oriented boxes and cylinders in `kiln hull` with `-mode obb` and `-mode cylinder`, choose the axis and tessellation with `-axis` and `-segments`, and report `meshVolume` and `tightness`. (#2780 by @houko)

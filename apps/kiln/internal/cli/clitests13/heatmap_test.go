@@ -34,7 +34,7 @@ func runHeatmap(t *testing.T, args ...string) clipose.HeatmapResult {
 func heatmapLevel(t *testing.T, dir string) (string, string, string, mediatexdelight.MinimapMeta) {
 	t.Helper()
 	level := filepath.Join(dir, "level.glb")
-	if code, _, stderr := clitest1.RunCapture(t, "terrain", "-size", "20", "-height", "2", "-res", "16", "-seed", "3", "-o", level); code != clicore.ExitOK {
+	if code, _, stderr := clitest1.RunCapture(t, "terrain", "-size", "20", "-height", "2", "-resolution", "16", "-seed", "3", "-o", level); code != clicore.ExitOK {
 		t.Fatalf("terrain: exit %d\n%s", code, stderr)
 	}
 	png, metaPath := filepath.Join(dir, "minimap.png"), filepath.Join(dir, "minimap.json")
@@ -129,7 +129,7 @@ func TestHeatmapEndToEnd(t *testing.T) {
 func TestHeatmapAxesAndGolden(t *testing.T) {
 	dir := t.TempDir()
 	level := filepath.Join(dir, "level.glb")
-	if code, _, stderr := clitest1.RunCapture(t, "terrain", "-size", "16", "-height", "1", "-res", "8", "-seed", "5", "-o", level); code != clicore.ExitOK {
+	if code, _, stderr := clitest1.RunCapture(t, "terrain", "-size", "16", "-height", "1", "-resolution", "8", "-seed", "5", "-o", level); code != clicore.ExitOK {
 		t.Fatalf("terrain: exit %d\n%s", code, stderr)
 	}
 	var lines strings.Builder

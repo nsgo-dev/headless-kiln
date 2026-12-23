@@ -34,7 +34,7 @@ func TestVoxelizeVox(t *testing.T) {
 	var runs [2][]byte
 	for i := range runs {
 		out := filepath.Join(dir, "corner"+string(rune('a'+i))+".vox")
-		code, stdout, stderr := clitest1.RunCapture(t, "voxelize", in, "-res", "12", "-palette", "8", "-o", out, "-json")
+		code, stdout, stderr := clitest1.RunCapture(t, "voxelize", in, "-resolution", "12", "-palette", "8", "-o", out, "-json")
 		if code != clicore.ExitOK {
 			t.Fatalf("voxelize: exit %d\n%s\n%s", code, stdout, stderr)
 		}

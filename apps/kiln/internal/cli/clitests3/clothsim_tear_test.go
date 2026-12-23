@@ -16,7 +16,7 @@ import (
 func TestClothSimCLITear(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "torn.glb")
-	args := []string{"clothsim", "-preset", "banner", "-size", "1,1", "-res", "10,10", "-pin", "top-corners", "-gravity", "-60", "-wind", "0,0,25", "-frames", "30"}
+	args := []string{"clothsim", "-preset", "banner", "-size", "1,1", "-resolution", "10,10", "-pin", "top-corners", "-gravity", "-60", "-wind", "0,0,25", "-frames", "30"}
 	var stdout, stderr bytes.Buffer
 	if code := cliassetgraph.Run(append(args, "-tear-threshold", "1.1", "-tear-max", "4", "-o", out, "-json"), strings.NewReader(""), &stdout, &stderr); code != clicore.ExitOK {
 		t.Fatalf("clothsim tear exit %d: %s", code, stderr.String())

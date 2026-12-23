@@ -132,7 +132,7 @@ func TestMeshQuantizeCLIOperations(t *testing.T) {
 		"-pos-bits", "5",
 		"-uv-bits", "8",
 		"-drop-degenerate",
-		"-recompute-normals",
+		"-recalc-normals",
 		"-json",
 		"-o", outPath,
 	}, nil, &stdout, &stderr); code != ExitOK {

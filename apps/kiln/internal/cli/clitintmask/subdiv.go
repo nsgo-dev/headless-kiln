@@ -58,7 +58,7 @@ func defineSubdiv(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) err
 	fs.Float64Var(&creaseAngle, "crease-angle", authormeshdecimate.DefaultSubdivCreaseAngleDeg, "dihedral angle threshold in `degrees` (0-180) above which edges are marked as sharp creases; 180 smooths all edges")
 	fs.IntVar(&smoothIters, "smooth", 0, "optional post-subdivision Taubin volume-preserving smoothing `iterations` (>= 0)")
 	fs.BoolVar(&pinBoundaries, "pin-boundaries", false, "keep vertices on open boundaries where they are in loop and catmull subdivision, so open shells and terrain patches stay flush along their borders")
-	fs.BoolVar(&recomputeNormals, "recompute-normals", true, "recompute smooth normals split at -crease-angle; false interpolates the input normals onto the new vertices")
+	fs.BoolVar(&recomputeNormals, "recalc-normals", true, "recompute smooth normals split at -crease-angle; false interpolates the input normals onto the new vertices")
 	fs.Float64Var(&pokeOffset, "poke-offset", 0, "move each centre -scheme poke adds along its face normal by `metres` (negative pushes it in)")
 	edgeMarks := climesh.DefineEdgeMarks(fs)
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

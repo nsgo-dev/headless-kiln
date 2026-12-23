@@ -5429,7 +5429,7 @@ kiln gen tex volume [flags]
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o directory` |  | output directory for the textures and volume.json (default out/texvolume) |
 | `-octaves octaves` | `3` | fBm octaves (1-8), each with twice the cells and half the weight of the last; octaves finer than two voxels a cell are left out |
-| `-res N` | `128` | voxels N a side, or WxHxD, at most 256; a depth of 1 makes a 2D texture; for nubis the shape volume's, the detail volume getting a quarter and the curl texture W×H |
+| `-resolution N` | `128` | voxels N a side, or WxHxD, at most 256; a depth of 1 makes a 2D texture; for nubis the shape volume's, the detail volume getting a quarter and the curl texture W×H |
 | `-seed seed` | `1` | noise seed |
 | `-type type` | `nubis` | noise type: nubis, perlin-worley, worley, perlin, curl; nubis writes the shape, detail and curl textures of Guerrilla's Nubis clouds |
 | `-weather file` |  | also write a tileable cloud weather map to this PNG file: R coverage, G cloud type |

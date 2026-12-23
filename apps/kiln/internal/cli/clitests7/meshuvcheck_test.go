@@ -105,7 +105,7 @@ func TestMeshUVCheckCLIOperations(t *testing.T) {
 	// 4. Usage error cases.
 	for _, args := range [][]string{
 		{"meshuvcheck"},
-		{"meshuvcheck", "-uv-channel", "2", cleanPath},
+		{"meshuvcheck", "-channel", "2", cleanPath},
 		{"meshuvcheck", "-tex-size", "8", cleanPath},
 		{"meshuvcheck", "-min-coverage", "1.5", cleanPath},
 	} {

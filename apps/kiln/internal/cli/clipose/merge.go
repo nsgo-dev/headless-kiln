@@ -54,7 +54,7 @@ func defineMerge(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) erro
 	fs.BoolVar(&ground, "ground", false, "snap the final combined mesh minY to y=0")
 	fs.BoolVar(&center, "center", false, "center the final combined mesh X and Z around 0")
 	fs.BoolVar(&dedupVerts, "dedup-verts", false, "weld the vertices of each merged primitive within 1e-5 metres whose normals, UVs, tangents and colours also match")
-	fs.BoolVar(&recompute, "recompute-normals", false, "recompute smooth area-weighted vertex normals of each merged primitive")
+	fs.BoolVar(&recompute, "recalc-normals", false, "recompute smooth area-weighted vertex normals of each merged primitive")
 	fs.StringVar(&out, "o", "", "output combined GLB `file` (required, must end with .glb)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

@@ -223,7 +223,7 @@ func TestMeshDecimatePreserveBorders(t *testing.T) {
 
 	rep, err := DecimateMeshBuilt(grid, opts)
 	if err != nil {
-		t.Fatalf("DecimateMeshBuilt preserve-borders: %v", err)
+		t.Fatalf("DecimateMeshBuilt pin-boundaries: %v", err)
 	}
 	if rep.EdgesCollapsed == 0 || rep.TrianglesAfter >= rep.TrianglesBefore {
 		t.Fatalf("expected interior decimation on open grid, got %+v", rep)

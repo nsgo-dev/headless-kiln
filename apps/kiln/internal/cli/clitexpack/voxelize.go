@@ -70,7 +70,7 @@ func defineVoxelize(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 		nonSolid   string
 		matDir     string
 	)
-	fs.IntVar(&res, "res", authormeshcolorbake.DefaultVoxelResolution, fmt.Sprintf("voxel grid resolution `N` along the longest bounding axis (%d-%d)", authormeshcolorbake.MinVoxelResolution, authormeshcolorbake.MaxVoxelResolution))
+	fs.IntVar(&res, "resolution", authormeshcolorbake.DefaultVoxelResolution, fmt.Sprintf("voxel grid resolution `N` along the longest bounding axis (%d-%d)", authormeshcolorbake.MinVoxelResolution, authormeshcolorbake.MaxVoxelResolution))
 	fs.BoolVar(&solid, "solid", true, "flood-fill enclosed interior voxels so solid models have zero hollow backfaces")
 	fs.BoolVar(&greedy, "greedy", true, "merge coplanar adjacent visible voxel faces of matching color into maximal rectangular quads")
 	fs.IntVar(&palette, "palette", 0, fmt.Sprintf("quantize voxel colors into at most `N` palette entries via median-cut + k-means (0 preserves exact colors, max %d)", authormeshcolorbake.MaxVoxelPalette))
@@ -79,7 +79,7 @@ func defineVoxelize(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 	fs.Float64Var(&bevel, "bevel", 0, "with -keep-materials, inset each block face of a .glb by this `factor` of the voxel, from 0 to 0.2, for stylized seams between blocks")
 	fs.StringVar(&outPath, "o", "", "output `file`: voxel art .glb, a MagicaVoxel .vox of the voxels and a palette of at most 255 colours, or an NSGo Game voxel world .voxel.yaml with one block type per colour (default out/<name>-voxel.glb)")
 	fs.IntVar(&chunkSize, "chunk-size", voxel.DefaultChunkSize, fmt.Sprintf("a .voxel.yaml world's chunk edge in blocks `N`, a power of two from %d to %d", voxel.MinChunkSize, voxel.MaxChunkSize))
-	fs.Float64Var(&voxelSize, "voxel-size", 0, "voxel edge in world `units`: for a .glb or .vox, the voxel cell in metres, overriding -res; for a .voxel.yaml world, its block edge (default a mesh's voxel cell in metres, 1 for a .vox)")
+	fs.Float64Var(&voxelSize, "voxel-size", 0, "voxel edge in world `units`: for a .glb or .vox, the voxel cell in metres, overriding -resolution; for a .voxel.yaml world, its block edge (default a mesh's voxel cell in metres, 1 for a .vox)")
 	fs.StringVar(&materialBy, "material-by", string(voxworld.ByColor), "how a .voxel.yaml world's blocks share a materialId: `color` gives each block its own, kind one per MagicaVoxel material type (diffuse 1, metal 2, glass 3, emit 4)")
 	fs.StringVar(&nonSolid, "nonsolid", "", "comma-separated `#rrggbb` colours whose .voxel.yaml blocks are nonSolid, out of collision and default raycasts")
 	fs.StringVar(&matDir, "materials", "", "`dir` for a .voxel.yaml world's NSGo material files, <materialId>.material.yaml each (default <world>.materials beside the world)")
@@ -90,7 +90,7 @@ func defineVoxelize(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) e
 			return clicore.Usagef("voxelize takes one model file, got %d arguments", len(args))
 		}
 		if res < authormeshcolorbake.MinVoxelResolution || res > authormeshcolorbake.MaxVoxelResolution {
-			return clicore.Usagef("-res must be between %d and %d, got %d", authormeshcolorbake.MinVoxelResolution, authormeshcolorbake.MaxVoxelResolution, res)
+			return clicore.Usagef("-resolution must be between %d and %d, got %d", authormeshcolorbake.MinVoxelResolution, authormeshcolorbake.MaxVoxelResolution, res)
 		}
 		if palette < 0 || palette > authormeshcolorbake.MaxVoxelPalette {
 			return clicore.Usagef("-palette must be between 0 and %d, got %d", authormeshcolorbake.MaxVoxelPalette, palette)
@@ -261,8 +261,8 @@ func voxelizeBlocks(a *cliassemble2.App, sc *sceneclothedit1.Scene, rep *Voxeliz
 func voxelizeWorld(a *cliassemble2.App, set map[string]bool, inPath, outPath string, jsonOut bool, f worldFlags) error {
 	isVoxIn := strings.EqualFold(filepath.Ext(inPath), ".vox")
 	switch {
-	case isVoxIn && (set["res"] || set["solid"] || set["greedy"] || set["palette"] || set["baked-ao"] || set["keep-materials"]):
-		return clicore.Usagef("a .vox file becomes a world voxel for voxel; -res, -solid, -greedy, -palette, -baked-ao and -keep-materials voxelize a mesh")
+	case isVoxIn && (set["resolution"] || set["solid"] || set["greedy"] || set["palette"] || set["baked-ao"] || set["keep-materials"]):
+		return clicore.Usagef("a .vox file becomes a world voxel for voxel; -resolution, -solid, -greedy, -palette, -baked-ao and -keep-materials voxelize a mesh")
 	case set["baked-ao"]:
 		return clicore.Usagef("-baked-ao shades the .glb's vertex colours; a world's blocks keep their own colour and the game lights them")
 	case !voxel.ValidChunkSize(f.chunkSize):

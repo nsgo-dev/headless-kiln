@@ -36,7 +36,7 @@ func muvtlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		asJSON             bool
 	)
 
-	fs.IntVar(&uvChannel, "uv-channel", defaults.UVChannel, "UV channel `index`: 0 for TEXCOORD_0 or 1 for TEXCOORD_1")
+	fs.IntVar(&uvChannel, "channel", defaults.UVChannel, "UV channel `index`: 0 for TEXCOORD_0 or 1 for TEXCOORD_1")
 	fs.Float64Var(&targetTexelDensity, "texel-density", defaults.TargetTexelDensity, "target area-weighted texel density in `px/m` (0 disables)")
 	fs.IntVar(&textureSize, "tex-size", defaults.TextureSize, "reference square texture `pixels` for texel density (>= 16)")
 	fs.Float64Var(&repeatU, "repeat-u", defaults.RepeatU, "horizontal UV tiling `multiplier` (non-zero)")
@@ -55,7 +55,7 @@ func muvtlDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 			return clikit.Usagef("meshuvtile needs -o <output.glb>")
 		}
 		if uvChannel != 0 && uvChannel != 1 {
-			return clikit.Usagef("-uv-channel must be 0 or 1, got %d", uvChannel)
+			return clikit.Usagef("-channel must be 0 or 1, got %d", uvChannel)
 		}
 		if math.IsNaN(targetTexelDensity) || math.IsInf(targetTexelDensity, 0) || targetTexelDensity < 0 {
 			return clikit.Usagef("-texel-density must be finite and >= 0, got %v", targetTexelDensity)

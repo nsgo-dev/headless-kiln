@@ -226,7 +226,7 @@ func TestSubdivCLIPinBoundariesAndKeptNormals(t *testing.T) {
 		t.Fatalf("free loop subdivision kept the border at %g; pinning is not what keeps it", free.Bounds.Max[0])
 	}
 
-	run("kept", "-scheme", "simple", "-recompute-normals=false")
+	run("kept", "-scheme", "simple", "-recalc-normals=false")
 	sc, ds, err := climesh.LoadMeshInput(filepath.Join(dir, "kept.glb"))
 	if err != nil || sc == nil || sc.Built == nil {
 		t.Fatalf("reload kept.glb: err=%v ds=%+v", err, ds)

@@ -84,7 +84,7 @@ func TestMeshInflateCLIOperations(t *testing.T) {
 	outPath := filepath.Join(dir, "armor-inflated.glb")
 	minfWriteTestCubeGLB(t, inPath)
 
-	code, stdout, stderr := clitest1.RunCapture(t, "meshinflate", inPath, "-amount", "0.05", "-even", "-axes", "xyz", "-lock-base", "-recompute-normals", "-json", "-o", outPath)
+	code, stdout, stderr := clitest1.RunCapture(t, "meshinflate", inPath, "-amount", "0.05", "-even", "-axes", "xyz", "-lock-base", "-recalc-normals", "-json", "-o", outPath)
 	if code != clicore.ExitOK {
 		t.Fatalf("meshinflate exit %d, stderr=%s stdout=%s", code, stderr, stdout)
 	}

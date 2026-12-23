@@ -131,18 +131,18 @@ kiln meshclean [flags] <input.glb>
 | `-fix-normals` |  | replace missing, NaN, Inf and near-zero normals with smooth face normals and normalize the rest |
 | `-fix-tangents` |  | make existing tangents unit length and perpendicular to their normals, with w -1 or +1 |
 | `-fix-winding` | `true` | flip closed inside-out mesh shells (negative signed volume) and recompute their normals and tangents |
-| `-ignore-seams` |  | weld vertices within -weld distance even across hard edges and UV seams |
+| `-ignore-seams` |  | weld vertices within -weld-tol distance even across hard edges and UV seams |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-min-area m^2` | `1e-10` | minimum triangle area in m^2 kept by -remove-degenerate |
-| `-normal-angle degrees` | `30` | normal angle threshold in degrees (0-180) preserving hard edges during -weld |
+| `-normal-angle degrees` | `30` | normal angle threshold in degrees (0-180) preserving hard edges during -weld-tol |
 | `-o file` |  | output GLB file (default out/\<name>-cleaned.glb) |
 | `-recalc-normals` |  | recompute unit vertex normals and glTF tangents on all primitives |
 | `-remove-degenerate` | `true` | remove repeated-index and near-zero-area triangles, and exact duplicate triangles unless -remove-duplicates=false |
 | `-remove-duplicates` | `true` | remove exact duplicate triangles sharing an unordered vertex triple, such as the back face of a double-sided sheet (default: as -remove-degenerate) |
 | `-remove-loose` | `true` | remove unreferenced loose vertices and compact vertex buffers |
 | `-strip-unused-materials` | `true` | drop materials not referenced by any remaining primitive and compact material indices |
-| `-uv-eps float` | `0.0001` | UV seam threshold for -weld |
-| `-weld metres` | `1e-05` | spatial vertex weld distance in metres (0 disables) |
+| `-uv-eps float` | `0.0001` | UV seam threshold for -weld-tol |
+| `-weld-tol metres` | `1e-05` | spatial vertex weld distance in metres (0 disables) |
 
 ## kiln meshflip
 
@@ -158,7 +158,7 @@ kiln meshflip [flags] <input.glb>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `outward` | orientation mode: outward, inward or flip |
 | `-o file` |  | output GLB file (required) |
-| `-recompute-normals` |  | recalculate angle-weighted smooth/creased vertex normals after winding orientation |
+| `-recalc-normals` |  | recalculate angle-weighted smooth/creased vertex normals after winding orientation |
 | `-weld-tol metres` | `1e-05` | spatial weld tolerance in metres for connected-shell adjacency (> 0) |
 
 ## kiln meshbounds
@@ -194,7 +194,7 @@ kiln meshalign [flags] <input.glb>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-mode mode` | `nearest` | rounding mode: nearest, floor or ceil |
 | `-o file` |  | output GLB file (required) |
-| `-recompute-normals` |  | recompute smooth vertex normals after quantization |
+| `-recalc-normals` |  | recompute smooth vertex normals after quantization |
 | `-texel-size resolution` |  | texture pixel resolution for UV snapping (sets UV step to 1/N; mutually exclusive with -uv-grid) |
 | `-uv-grid step` |  | UV coordinate snap step (0 disables UV snapping) |
 
@@ -215,7 +215,7 @@ kiln meshjitter [flags] <input.glb>
 | `-lock-base` |  | lock vertices near minY so grounded meshes stay flush on the base plane |
 | `-mode mode` | `uniform` | displacement mode: uniform, normal or axes |
 | `-o file` |  | output GLB file (required) |
-| `-recompute-normals` | `true` | recompute smooth vertex normals after jittering |
+| `-recalc-normals` | `true` | recompute smooth vertex normals after jittering |
 | `-seed seed` | `1` | deterministic hash seed |
 | `-uniformity factor` |  | blend factor between per-vertex hash jitter (0) and smooth 3D value noise (1) |
 
@@ -240,7 +240,7 @@ kiln meshinflate [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-limits min,max` | `0,1` | normalized min,max span in \[0, 1\] along -limit-axis of the vertices to offset; the others stay put |
 | `-lock-base` |  | lock vertices near minY so grounded meshes stay flush on the base plane |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (required) |
-| `-recompute-normals` |  | recompute smooth vertex normals after displacement |
+| `-recalc-normals` |  | recompute smooth vertex normals after displacement |
 
 ## kiln meshflatten
 
@@ -259,7 +259,7 @@ kiln meshflatten [flags] <input.glb>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-plane coordinate` |  | explicit plane coordinate in meters (overrides -fraction when set) |
-| `-recompute-normals` | `true` | recompute smooth vertex normals after flattening |
+| `-recalc-normals` | `true` | recompute smooth vertex normals after flattening |
 | `-side side` | `min` | which side of the plane to flatten: min, max or both |
 | `-strength strength` | `1` | blend strength toward the target plane in \[0, 1\] (1 = strictly planar) |
 
@@ -341,9 +341,9 @@ kiln meshdecimate [flags] <input.glb>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-max-error error` |  | maximum quadric error threshold (>= 0; stops early when exceeded) |
 | `-o file` |  | output GLB file (required) |
-| `-preserve-borders` | `true` | lock open boundary edges so terrain tiles and skirts keep crisp perimeters |
+| `-pin-boundaries` | `true` | lock open boundary edges so terrain tiles and skirts keep crisp perimeters |
 | `-ratio float` | `0.5` | target fraction of original triangles to retain in \[0.01..1.0\] |
-| `-recompute-normals` | `true` | recompute smooth weighted vertex normals after decimation |
+| `-recalc-normals` | `true` | recompute smooth weighted vertex normals after decimation |
 | `-symmetry axis` |  | collapse each edge with its mirror image across the local axis plane x, y or z so a symmetric mesh stays symmetric |
 | `-target-tris count` |  | explicit target triangle count (>= 0; overrides -ratio when > 0) |
 | `-vgroup channel` |  | per-vertex weight channel whose weighted vertices resist collapse: joint:\<name> (that joint's skin weights) or color:r\|g\|b\|a (a COLOR\_0 channel) |
@@ -382,7 +382,7 @@ kiln meshbridge [flags] <input.glb>
 | `-merge` |  | weld each loop pair onto one shared ring instead of adding faces (loops need equal vertex counts) |
 | `-merge-factor factor` | `0.5` | merged ring position factor in \[0, 1\] from Loop A to Loop B |
 | `-o file` |  | output GLB file (required) |
-| `-recompute-normals` | `true` | recompute smooth area-weighted normals on the bridged geometry |
+| `-recalc-normals` | `true` | recompute smooth area-weighted normals on the bridged geometry |
 | `-segments segments` | `1` | number of longitudinal bridge segments in \[1, 64\] |
 | `-smooth smooth` |  | cubic Hermite / bulge profile smooth factor in \[-1, 1\] (> 0 curves outward, \< 0 pinches inward) |
 | `-twist twist` |  | integer vertex twist offset around Loop B |
@@ -397,12 +397,12 @@ kiln meshtangent [flags] <input.glb>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-channel channel` |  | UV attribute channel to derive tangents from (0 or 1) |
 | `-flip-handedness` |  | negate tangent handedness w (+1 \<-> -1) for opposite bitangent sign conventions |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-overwrite` | `true` | recompute tangents on submeshes that already have them (false keeps the input's tangents) |
-| `-recompute-normals` |  | recompute smooth angle-weighted vertex normals before tangent generation |
-| `-uv-channel channel` |  | UV attribute channel to derive tangents from (0 or 1) |
+| `-recalc-normals` |  | recompute smooth angle-weighted vertex normals before tangent generation |
 | `-weight mode` | `angle` | triangle tangent weighting mode: angle (MikkTSpace), area, or uniform |
 
 ## kiln meshnormal
@@ -433,6 +433,7 @@ kiln meshuvcheck [flags] <input.glb>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-channel index` |  | UV channel index to inspect: 0 (TEXCOORD\_0) or 1 (TEXCOORD\_1 lightmap) |
 | `-check-overlaps` | `true` | detect strictly interior-overlapping UV triangle pairs |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-lightmap-res N` |  | measure each mesh's UVs as a lightmap of N texels per side (8-4096): gutters, overlaps, small charts, charts outside \[0,1\] and the smallest resolution that keeps -min-gutter-px; -uv-channel defaults to 1 (0 disables) |
@@ -445,7 +446,6 @@ kiln meshuvcheck [flags] <input.glb>
 | `-require-texel-snap` |  | with -lightmap-res, fail if a chart's bounds are off Unreal Engine's lightmap texel grid (spacing 1/(N-2), one padding texel per side) |
 | `-require-unit-box` |  | fail if UVs are missing or any UV falls outside \[0,1\]x\[0,1\] |
 | `-tex-size pixels` | `1024` | reference square texture resolution in pixels (>= 16) for texel density |
-| `-uv-channel index` |  | UV channel index to inspect: 0 (TEXCOORD\_0) or 1 (TEXCOORD\_1 lightmap) |
 
 ## kiln meshtransform
 
@@ -521,7 +521,7 @@ kiln meshquantize [flags] <input.glb>
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-o file` |  | output GLB file (required) |
 | `-pos-bits depth` | `12` | fixed-point position bit depth in \[0, 16\] across the mesh bounds (0 disables) |
-| `-recompute-normals` |  | recompute vertex normals after quantization |
+| `-recalc-normals` |  | recompute vertex normals after quantization |
 | `-uv-bits depth` |  | UV quantization bit depth in \[0, 16\] (0 disables) |
 
 ## kiln meshshadow
@@ -542,7 +542,7 @@ kiln meshshadow [flags] <input.glb>
 | `-o file` |  | output GLB file (required) |
 | `-ratio float` | `0.5` | target fraction of welded triangles to retain in (0, 1\] |
 | `-target-tris count` |  | explicit target triangle count (>= 0; overrides -ratio when > 0) |
-| `-weld meters` | `0.0001` | spatial vertex weld radius in meters (>= 0) |
+| `-weld-tol meters` | `0.0001` | spatial vertex weld radius in meters (>= 0) |
 
 ## kiln meshstrip
 
@@ -714,6 +714,7 @@ kiln meshuvtile [flags] <input.glb>
 
 | Flag | Default | Description |
 | --- | --- | --- |
+| `-channel index` |  | UV channel index: 0 for TEXCOORD\_0 or 1 for TEXCOORD\_1 |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-match substring` |  | optional case-insensitive material name substring filter |
 | `-o file` |  | output GLB file (required) |
@@ -722,7 +723,6 @@ kiln meshuvtile [flags] <input.glb>
 | `-tex-size pixels` | `1024` | reference square texture pixels for texel density (>= 16) |
 | `-texel-density px/m` |  | target area-weighted texel density in px/m (0 disables) |
 | `-udim number` |  | UDIM tile number in 1001..1100 (0 disables) |
-| `-uv-channel index` |  | UV channel index: 0 for TEXCOORD\_0 or 1 for TEXCOORD\_1 |
 
 ## kiln meshdouble
 

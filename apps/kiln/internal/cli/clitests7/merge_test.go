@@ -93,11 +93,11 @@ func TestMergeCLI(t *testing.T) {
 		t.Fatalf("merge with 1 input exited %d: stderr=%s", code, stderr.String())
 	}
 
-	// 3b. -dedup-verts welds the two coincident cubes' shared vertices; -recompute-normals keeps a unit normal on each.
+	// 3b. -dedup-verts welds the two coincident cubes' shared vertices; -recalc-normals keeps a unit normal on each.
 	stdout.Reset()
 	stderr.Reset()
 	outWeld := filepath.Join(dir, "welded.glb")
-	if code = cliassetgraph.Run([]string{"merge", pathA, pathB, "-dedup-verts", "-recompute-normals", "-o", outWeld, "-json"}, nil, &stdout, &stderr); code != clicore.ExitOK {
+	if code = cliassetgraph.Run([]string{"merge", pathA, pathB, "-dedup-verts", "-recalc-normals", "-o", outWeld, "-json"}, nil, &stdout, &stderr); code != clicore.ExitOK {
 		t.Fatalf("merge -dedup-verts exited %d: stderr=%s", code, stderr.String())
 	}
 	var weldDoc clipose.MergeResult

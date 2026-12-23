@@ -38,7 +38,7 @@ func mqntDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&gridStep, "grid", defaults.GridStep, "explicit world-space grid `step` (> 0 overrides -pos-bits)")
 	fs.IntVar(&uvBits, "uv-bits", defaults.UVBits, "UV quantization bit `depth` in [0, 16] (0 disables)")
 	fs.BoolVar(&dropDegenerate, "drop-degenerate", defaults.DropDegenerate, "remove triangles collapsed to zero area after quantization")
-	fs.BoolVar(&recomputeNormals, "recompute-normals", defaults.RecomputeNormals, "recompute vertex normals after quantization")
+	fs.BoolVar(&recomputeNormals, "recalc-normals", defaults.RecomputeNormals, "recompute vertex normals after quantization")
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 

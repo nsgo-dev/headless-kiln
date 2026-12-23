@@ -134,7 +134,7 @@ func TestLODGenCLIUsageErrors(t *testing.T) {
 		{"lodgen", inPath, "-ratios", "0.5,0.8", "-json"},
 		{"lodgen", inPath, "-o", filepath.Join(dir, "bad.obj"), "-json"},
 		{"lodgen", inPath, "-min-tris", "-1", "-json"},
-		{"lodgen", inPath, "-preserve-borders", "-max-error", "0.01", "-json"},
+		{"lodgen", inPath, "-pin-boundaries", "-max-error", "0.01", "-json"},
 		{"lodgen", inPath, "-prefix", "a/b", "-json"},
 		{"lodgen", inPath, "-prefix", "rock", "-o", filepath.Join(dir, "all.glb"), "-json"},
 	}
@@ -388,7 +388,7 @@ func lodgenMissingBorder(t *testing.T, path string, tile render3d.Mesh) int {
 	return missing
 }
 
-// TestLODGenCLIPreserveBorders decimates a terrain tile with -preserve-borders and checks every level keeps each of the tile's 40 border vertices where it was while the interior still decimates, which the default simplifier, sliding border vertices along the straight edges, does not.
+// TestLODGenCLIPreserveBorders decimates a terrain tile with -pin-boundaries and checks every level keeps each of the tile's 40 border vertices where it was while the interior still decimates, which the default simplifier, sliding border vertices along the straight edges, does not.
 func TestLODGenCLIPreserveBorders(t *testing.T) {
 	dir := t.TempDir()
 	inPath := filepath.Join(dir, "tile.glb")
@@ -409,19 +409,19 @@ func TestLODGenCLIPreserveBorders(t *testing.T) {
 		return doc
 	}
 
-	locked := run(filepath.Join(dir, "locked"), "-preserve-borders")
+	locked := run(filepath.Join(dir, "locked"), "-pin-boundaries")
 	if len(locked.Levels) != 3 || !(locked.Levels[0].Triangles > locked.Levels[1].Triangles && locked.Levels[1].Triangles > locked.Levels[2].Triangles) {
-		t.Fatalf("-preserve-borders levels do not decimate the interior: %+v", locked.Levels)
+		t.Fatalf("-pin-boundaries levels do not decimate the interior: %+v", locked.Levels)
 	}
 	for _, lv := range locked.Levels {
 		if n := lodgenMissingBorder(t, lv.File, tile); n != 0 {
-			t.Fatalf("LOD%d lost %d border vertices with -preserve-borders", lv.Level, n)
+			t.Fatalf("LOD%d lost %d border vertices with -pin-boundaries", lv.Level, n)
 		}
 	}
 
 	free := run(filepath.Join(dir, "free"))
 	if n := lodgenMissingBorder(t, free.Levels[2].File, tile); n == 0 {
-		t.Fatalf("the default simplifier kept every border vertex at ratio 0.35, so the test no longer tells -preserve-borders apart")
+		t.Fatalf("the default simplifier kept every border vertex at ratio 0.35, so the test no longer tells -pin-boundaries apart")
 	}
 }
 

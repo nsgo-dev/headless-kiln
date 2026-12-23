@@ -91,7 +91,7 @@ func TestMeshFlipCLIOperations(t *testing.T) {
 		"meshflip", inPath,
 		"-mode", "outward",
 		"-weld-tol", "1e-5",
-		"-recompute-normals",
+		"-recalc-normals",
 		"-crease-deg", "60",
 		"-json",
 		"-o", outPath,
