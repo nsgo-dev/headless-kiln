@@ -36,6 +36,7 @@ var Modifiers = map[string]func(e *Eval, md blend.Modifier) error{
 	"greasepenciltexture":         texture,
 	"greasepencilweightproximity": weightProximity,
 	"greasepencilweightangle":     weightAngle,
+	"greasepenciloutline":         outline,
 }
 
 // names are the modifiers' names in Blender's interface, by kind, for notes.
