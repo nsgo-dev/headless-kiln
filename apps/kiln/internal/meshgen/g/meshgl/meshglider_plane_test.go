@@ -12,6 +12,9 @@ import (
 	"github.com/nsgo-dev/nsgo-game/pkg/gltf"
 )
 
+// mgldpTestPresets are the glider presets that build each glider plane style.
+var mgldpTestPresets = map[string]string{"sailplane": "competition", "vintage": "vintage", "trike": "trike"}
+
 func TestMeshGliderPlaneAllStylesAndValidity(t *testing.T) {
 	dir := t.TempDir()
 
@@ -31,14 +34,14 @@ func TestMeshGliderPlaneAllStylesAndValidity(t *testing.T) {
 			outPath := filepath.Join(dir, tc.name+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "mesh", "gliderplane",
-				"-style", tc.name,
+				"gen", "mesh", "glider",
+				"-preset", mgldpTestPresets[tc.name],
 				"-seed", "42",
 				"-json",
 				"-o", outPath,
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("gen mesh gliderplane %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh glider %s exit %d, stderr=%s stdout=%s", tc.name, code, stderr.String(), stdout.String())
 			}
 
 			var doc mgldpResult
@@ -46,7 +49,7 @@ func TestMeshGliderPlaneAllStylesAndValidity(t *testing.T) {
 				t.Fatalf("unmarshal json for %s: %v\n%s", tc.name, err, stdout.String())
 			}
 			if !doc.OK || doc.Command != "gen" || doc.Output != outPath ||
-				doc.Style != tc.name || doc.Seed != 42 {
+				doc.Style != mgldpTestPresets[tc.name] || doc.Seed != 42 {
 				t.Fatalf("unexpected doc for %s: %+v", tc.name, doc)
 			}
 			if doc.Vertices == 0 || doc.Triangles == 0 || doc.Submeshes < tc.minSubmeshes || len(doc.Materials) != doc.Submeshes {
@@ -178,16 +181,16 @@ func TestMeshGliderPlaneBankDimsAndDeterminism(t *testing.T) {
 		t.Fatalf("read det2: %v", err)
 	}
 	if !bytes.Equal(b1, b2) {
-		t.Fatalf("gen mesh gliderplane output not byte-for-byte deterministic")
+		t.Fatalf("gen mesh glider output not byte-for-byte deterministic")
 	}
 
 	// Verify plain text CLI output.
 	plainOut := filepath.Join(dir, "plain.glb")
 	var stdout, stderr bytes.Buffer
-	if code := Run([]string{"gen", "mesh", "gliderplane", "-style", "trike", "-bank", "5", "-o", plainOut}, nil, &stdout, &stderr); code != ExitOK {
+	if code := Run([]string{"gen", "mesh", "glider", "-preset", "trike", "-bank", "5", "-o", plainOut}, nil, &stdout, &stderr); code != ExitOK {
 		t.Fatalf("plain run exit %d, stderr=%s", code, stderr.String())
 	}
-	if !strings.Contains(stdout.String(), plainOut) || !strings.Contains(stdout.String(), "style=trike") {
+	if !strings.Contains(stdout.String(), plainOut) || !strings.Contains(stdout.String(), "preset=trike") {
 		t.Fatalf("unexpected plain stdout: %q", stdout.String())
 	}
 }
@@ -201,13 +204,15 @@ func TestMeshGliderPlaneValidationErrors(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"missing_out", []string{"gen", "mesh", "gliderplane"}, "needs -o"},
-		{"bad_style", []string{"gen", "mesh", "gliderplane", "-o", outPath, "-style", "biplane"}, "-style must be"},
-		{"negative_width", []string{"gen", "mesh", "gliderplane", "-o", outPath, "-width", "-2"}, "-width must be"},
-		{"huge_height", []string{"gen", "mesh", "gliderplane", "-o", outPath, "-height", "99"}, "-height must be"},
-		{"bank_too_high", []string{"gen", "mesh", "gliderplane", "-o", outPath, "-bank", "20"}, "-bank must be"},
-		{"bank_too_low", []string{"gen", "mesh", "gliderplane", "-o", outPath, "-bank", "-16"}, "-bank must be"},
-		{"extra_arg", []string{"gen", "mesh", "gliderplane", "-o", outPath, "extra"}, "no positional arguments"},
+		{"missing_out", []string{"gen", "mesh", "glider", "-preset", "competition"}, "needs -o"},
+		{"bad_style", []string{"gen", "mesh", "glider", "-o", outPath, "-preset", "biplane"}, "-preset must be"},
+		{"negative_width", []string{"gen", "mesh", "glider", "-preset", "competition", "-o", outPath, "-wingspan", "-2"}, "-wingspan must be"},
+		{"dihedral_on_trike", []string{"gen", "mesh", "glider", "-preset", "trike", "-o", outPath, "-dihedral", "5"}, "-dihedral does not apply"},
+		{"bank_on_sailplane", []string{"gen", "mesh", "glider", "-preset", "sailplane", "-o", outPath, "-bank", "5"}, "-bank applies"},
+		{"huge_height", []string{"gen", "mesh", "glider", "-preset", "competition", "-o", outPath, "-height", "99"}, "-height must be"},
+		{"bank_too_high", []string{"gen", "mesh", "glider", "-preset", "competition", "-o", outPath, "-bank", "20"}, "-bank must be"},
+		{"bank_too_low", []string{"gen", "mesh", "glider", "-preset", "competition", "-o", outPath, "-bank", "-16"}, "-bank must be"},
+		{"extra_arg", []string{"gen", "mesh", "glider", "-preset", "competition", "-o", outPath, "extra"}, "no positional arguments"},
 	}
 
 	for _, tc := range cases {
