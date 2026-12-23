@@ -8566,7 +8566,7 @@ kiln gen mesh harborcrane [flags]
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-boom-angle factor` | `0.5` | boom elevation or trolley offset factor in \[0, 1\] |
+| `-boom-angle degrees` |  | jib elevation degrees on jib (25..65), wooden (18..46) and derrick (20..64); 0 uses the preset default (45, 32, 42) |
 | `-color color` |  | structural color theme: red, blue, yellow, green, rusted, or scifi (empty uses preset default) |
 | `-container` | `true` | include suspended cargo container or crate on spreader |
 | `-json` |  | write one JSON document to stdout, also on failure |
@@ -8574,6 +8574,7 @@ kiln gen mesh harborcrane [flags]
 | `-preset preset` | `gantry` | harbor crane preset: gantry, rtg, jib, wooden, derrick, or scifi |
 | `-scale scale` | `1` | uniform model scale factor (> 0) |
 | `-seed seed` | `1` | deterministic PRNG seed for cargo and detail variation |
+| `-trolley fraction` | `0.5` | trolley travel along the boom, fraction 0..1, on gantry, rtg and scifi |
 
 ## kiln gen mesh harp
 
