@@ -19,6 +19,7 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clispatial"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliuv"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blendsim"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
@@ -102,7 +103,7 @@ func defineRigidbody(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 		groundSurf   string
 		eventsFor    string
 	)
-	fs.StringVar(&bodiesPath, "bodies", "", "YAML or JSON `file` of per-node rules: a bodies list of {match: <glob on node names>, type, shape, mass, friction, bounciness, linearDamping, angularDamping, velocity, angularVelocity, animated, deactivation, collections, surface}, later rules winning over earlier ones and over the flags, and a constraints list of {a, b: <globs>, type, pivot, axis, angle, distance, linear, angular, springs, velocity, angularVelocity, maxImpulse, maxAngularImpulse, breakable, threshold, disableCollisions}")
+	fs.StringVar(&bodiesPath, "bodies", "", "YAML or JSON `file` of per-node rules: a bodies list of {match: <glob on node names>, type, shape, mass, friction, bounciness, linearDamping, angularDamping, velocity, angularVelocity, animated, deactivation, collections, surface}, later rules winning over earlier ones and over the flags, and a constraints list of {a, b: <globs>, type, pivot, axis, angle, distance, linear, angular, springs, velocity, angularVelocity, maxImpulse, maxAngularImpulse, breakable, threshold, disableCollisions}; a .blend input without -bodies takes its rigid body world, its bodies, constraints, frame rate, frame range, substeps, solver iterations and gravity standing for the flags not given, and other objects left out")
 	fs.StringVar(&out, "o", "", "output `file` (.glb): the input with the baked clip added (default out/<name>-rigidbody.glb)")
 	fs.StringVar(&clipName, "clip", "rigidbody", "`name` of the baked clip")
 	fs.StringVar(&sourceClip, "source-clip", "", "input clip `name` that animated passive bodies follow (default the first)")
@@ -269,6 +270,38 @@ func defineRigidbody(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 				return clicore.Usagef("-bodies %s: %v", bodiesPath, err)
 			}
 		}
+		// A .blend file's rigid body world stands for -bodies, and its settings for the flags not given.
+		var blendNotes []string
+		if bodiesPath == "" && strings.EqualFold(filepath.Ext(inPath), ".blend") {
+			w, sceneFPS, err := readBlendRigidWorld(inPath)
+			if err != nil {
+				return err
+			}
+			if w != nil {
+				var set blendsim.RigidSettings
+				spec, set, blendNotes = w.Spec(sceneFPS)
+				given := map[string]bool{}
+				fs.Visit(func(f *flag.Flag) { given[f.Name] = true })
+				if !given["fps"] {
+					fps = set.FPS
+				}
+				if !given["frames"] {
+					frames = set.Frames
+				}
+				if !given["substeps"] {
+					substeps = set.Substeps
+				}
+				if !given["solver-iterations"] {
+					iterations = set.Iterations
+				}
+				if !given["gravity"] {
+					gravity = set.Gravity
+				}
+				if !given["type"] {
+					bodyType = sceneboids.RigidBodyNone
+				}
+			}
+		}
 		flagFields, err := fields.Parse()
 		if err != nil {
 			return err
@@ -285,6 +318,9 @@ func defineRigidbody(a *cliassemble2.App, fs *flag.FlagSet) func([]string) error
 			Iterations: iterations,
 			Bodies:     []sceneboids.RigidBodyReport{},
 			Fields:     allFields,
+		}
+		for _, n := range blendNotes {
+			doc.Diagnostics = append(doc.Diagnostics, diag.Diagnostic{Severity: diag.Warning, Code: "blend-rigid-body", File: inPath, Message: n})
 		}
 		fail := func(err error) error {
 			doc.Error = err.Error()

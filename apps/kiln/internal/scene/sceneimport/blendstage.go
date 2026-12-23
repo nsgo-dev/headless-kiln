@@ -2,6 +2,7 @@ package sceneimport
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"path"
 	"slices"
@@ -35,6 +36,7 @@ type BlendStage struct {
 	world   bool
 	objects []stagedObject
 	roots   []stagedRoot
+	joints  []stagedJoint
 	sounds  []stagedSound
 	camera  bool
 	clipAt  float64
@@ -54,11 +56,21 @@ type stagedObject struct {
 	sound   string
 }
 
-// stagedRoot is a root node of the GLB drawn as its own object, on the render layers its light links put it on.
+// stagedRoot is a root node of the GLB drawn as its own object, on the render layers its light links put it on, with the components of its rigid body.
 type stagedRoot struct {
-	node   string
-	m      polymesh.Mat4
-	layers uint32
+	node       string
+	ix         *ixNode
+	m          polymesh.Mat4
+	layers     uint32
+	components map[string]any
+}
+
+// stagedJoint is a rigid body constraint as a joint3d object: its world transform in the GLB's frame, keeping the constraint object's own axes, its component and the roots, by index into BlendStage.roots, of the bodies it joins, which ModelObjects names.
+type stagedJoint struct {
+	name string
+	m    polymesh.Mat4
+	comp map[string]any
+	a, b int
 }
 
 // stagedSound is a speaker's sound: its bytes and the extension of the file it came from.
@@ -88,10 +100,12 @@ func (s *BlendStage) drop(kind, target, format string, args ...any) {
 // HasCamera reports whether the stage holds the scene's active camera.
 func (s *BlendStage) HasCamera() bool { return s.camera }
 
-// Stages reports whether the scene has anything to stage: a world, or a camera, light, light probe or speaker.
-func (s *BlendStage) Stages() bool { return s.world || s.env.Fog != nil || len(s.objects) > 0 }
+// Stages reports whether the scene has anything to stage: a world, a camera, light, light probe or speaker, or rigid bodies.
+func (s *BlendStage) Stages() bool {
+	return s.world || s.env.Fog != nil || len(s.objects) > 0 || slices.ContainsFunc(s.roots, func(r stagedRoot) bool { return r.components != nil })
+}
 
-// Split reports whether light links draw the model as an object per root node, which ModelObjects returns.
+// Split reports whether light links or rigid bodies draw the model as an object per root node, which ModelObjects returns.
 func (s *BlendStage) Split() bool { return len(s.roots) > 0 }
 
 // ClipTiming returns where in its clips a cutscene of the scene's frame range starts and how long it lasts, in seconds: the clips are keyed at each frame's own time, so the range starts at FrameStart / FPS and lasts (FrameEnd - FrameStart) / FPS.
@@ -175,7 +189,7 @@ func (s *BlendStage) Docs(k float64, offset [3]float64, hdr, prefix string, used
 	return &e, objects, files
 }
 
-// ModelObjects returns the objects that draw the model at path model when light links split it, one per root node, placed by k and offset as Docs places the stage; nil when the model draws as one object.
+// ModelObjects returns the objects that draw the model at path model when light links or rigid bodies split it, one per root node with its rigid body's components, and the objects of the joints between them, placed by k and offset as Docs places the stage; nil when the model draws as one object.
 func (s *BlendStage) ModelObjects(model string, k float64, offset [3]float64, used map[string]bool) []sceneformat.ObjectDoc {
 	p := placement{k: k, offset: offset}
 	var out []sceneformat.ObjectDoc
@@ -190,7 +204,20 @@ func (s *BlendStage) ModelObjects(model string, k float64, offset [3]float64, us
 		if slices.ContainsFunc(sc[:], func(v float64) bool { return math.Abs(v-1) > 1e-6 }) {
 			doc.ScaleX, doc.ScaleY, doc.ScaleZ = ptr(f32(sc[0])), ptr(f32(sc[1])), ptr(f32(sc[2]))
 		}
+		doc.Components = r.components
 		out = append(out, doc)
+	}
+	for _, j := range s.joints {
+		comp := maps.Clone(j.comp)
+		comp["bodyA"], comp["bodyB"] = out[j.a].ID, out[j.b].ID
+		doc := sceneformat.ObjectDoc{ID: uniqueID(j.name, used), Components: map[string]any{sceneformat.Joint3DComponentName: comp}}
+		t, rot, _ := decompose(p.apply(j.m))
+		doc.X, doc.Y, doc.PosZ = f32(t[0]), f32(t[1]), f32(t[2])
+		doc.RotX, doc.RotY, doc.RotZ = f32(rot[0]), f32(rot[1]), f32(rot[2])
+		out = append(out, doc)
+	}
+	if k != 1 && slices.ContainsFunc(s.roots, func(r stagedRoot) bool { return r.components != nil }) {
+		s.drop("rigid_body", "scale", "the scene scales the model by %.6g but not the project's gravity, so its rigid bodies move as they would in a world that many times as large", k)
 	}
 	return out
 }
@@ -317,6 +344,7 @@ func (bi *blendImport) stage(world *WorldImage) *BlendStage {
 			bi.stageSpeaker(s, o, st, c(w))
 		}
 	}
+	bi.stageRigid(s, worlds)
 	return s
 }
 
@@ -760,7 +788,7 @@ func (bi *blendImport) stageLinks(s *BlendStage) map[*blend.Object][2]uint32 {
 			bits[sig] = len(order)
 			order = append(order, sig)
 		}
-		s.roots = append(s.roots, stagedRoot{node: root.name, m: conj(root.m), layers: 1 << bits[sig]})
+		s.roots = append(s.roots, stagedRoot{node: root.name, ix: root, m: conj(root.m), layers: 1 << bits[sig]})
 	}
 	if len(order) > 31 {
 		s.drop("light_linking", bi.sc.Name, "the lights link %d different sets of objects, more than NSGo Game's 31 render layers, and the links are left out", len(order))

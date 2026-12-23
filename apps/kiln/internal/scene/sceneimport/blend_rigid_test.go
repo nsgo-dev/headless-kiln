@@ -1,0 +1,163 @@
+package sceneimport
+
+import (
+	"encoding/json"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/polymesh"
+	"github.com/nsgo-dev/nsgo-game/pkg/scene3d"
+	"github.com/nsgo-dev/nsgo-game/pkg/sceneformat"
+	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
+)
+
+// rigidWant reads the world matrix Blender gave each body of testdata/rigid_b52.blend at each frame, by frame and object.
+func rigidWant(t *testing.T) map[string]map[string]polymesh.Mat4 {
+	t.Helper()
+	js, err := os.ReadFile(simFixtures + "/rigid_b52.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rows map[string]map[string][16]float64
+	if err := json.Unmarshal(js, &rows); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]map[string]polymesh.Mat4{}
+	for f, obs := range rows {
+		want[f] = map[string]polymesh.Mat4{}
+		for o, r := range obs {
+			var m polymesh.Mat4
+			for i := range 16 {
+				m[4*(i%4)+i/4] = r[i]
+			}
+			want[f][o] = m
+		}
+	}
+	return want
+}
+
+func nearMat(t *testing.T, what string, got, want polymesh.Mat4) {
+	t.Helper()
+	for i := range 16 {
+		if math.Abs(got[i]-want[i]) > 1e-4 {
+			t.Fatalf("%s: %v, Blender %v", what, got, want)
+		}
+	}
+}
+
+// TestBlendRigidBaked places the bodies of a baked rigid body pile where Blender shows them at the file's frame, 12, and keys them at every cached frame of the simulation clip, which plays with the timeline; the scene gives them no physics.
+func TestBlendRigidBaked(t *testing.T) {
+	want := rigidWant(t)
+	data, err := os.ReadFile(simFixtures + "/rigid_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, rep, bi, err := readBlend(data, os.DirFS(simFixtures), ".", BlendOptions{Pose: PoseCurrent, FileName: "rigid_b52.blend"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	nodes := map[string]*ixNode{}
+	for o, n := range bi.nodes {
+		nodes[o.Name] = n
+	}
+	for name, m := range want["12"] {
+		nearMat(t, name+" at frame 12", nodes[name].m, m)
+	}
+	if !slices.ContainsFunc(rep.ActiveClips, func(a ActiveClip) bool { return a.Name == simClipName }) {
+		t.Fatalf("active clips %+v", rep.ActiveClips)
+	}
+	i := slices.IndexFunc(bi.ix.clips, func(c ixClip) bool { return c.name == simClipName })
+	c := bi.ix.clips[i]
+	if len(c.times) != 16 || len(c.channels) != 4 {
+		t.Fatalf("clip times %v, %d channels", c.times, len(c.channels))
+	}
+	// The clip keys frames 1 to 16, one a key.
+	for _, ch := range c.channels {
+		for _, f := range []int{1, 5, 12, 16} {
+			nearMat(t, fmt.Sprintf("%s keyed at frame %d", ch.node.name, f), ch.matrices[f-1], want[strconv.Itoa(f)][ch.node.name])
+		}
+	}
+	if !slices.ContainsFunc(rep.Stage.Dropped, func(d Drop) bool { return d.Kind == "rigid_body" && strings.Contains(d.Detail, "baked") }) || rep.Stage.Split() {
+		t.Fatalf("stage %+v", rep.Stage.Dropped)
+	}
+}
+
+// TestBlendRigidStage opens the bodies and constraints of an unbaked rigid body world in NSGo Game: every body at the model's roots, each shape and constraint kind mapped, with what they approximate reported.
+func TestBlendRigidStage(t *testing.T) {
+	data, err := os.ReadFile(simFixtures + "/joints_b52.blend")
+	if err != nil {
+		t.Fatal(err)
+	}
+	glb, rep, err := ConvertBlend(data, os.DirFS(simFixtures), ".", BlendOptions{FileName: "joints_b52.blend"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "m.glb"), glb, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !rep.Stage.Split() {
+		t.Fatal("the rigid bodies do not split the model")
+	}
+	objs := rep.Stage.ModelObjects("m.glb", 1, [3]float64{}, map[string]bool{})
+	raw, err := sceneformat.Encode(&sceneformat.SceneDoc{Version: 4, Name: "joints", Layers: []sceneformat.LayerDoc{{Name: "main", Objects: objs}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := sceneformat.Parse(raw)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, raw)
+	}
+	built, err := scenemodel.Build(doc, scene3d.NewScene().Root(), scenemodel.NewAssets(os.DirFS(dir)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ph, err := scenemodel.BuildPhysics(built, nil, nil)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, raw)
+	}
+	kinds := map[string]string{}
+	for id, b := range ph.Bodies {
+		kinds[id] = map[bool]string{true: "kinematic", false: map[bool]string{true: "static", false: "dynamic"}[b.Static]}[b.Kinematic]
+	}
+	wantBodies := []string{"Ground", "Box", "Sphere", "Capsule", "Cylinder", "Cone", "ConvexHull", "Mesh", "Compound", "Pusher"}
+	for _, id := range wantBodies {
+		if _, ok := kinds[id]; !ok {
+			t.Errorf("no body %s in %v", id, kinds)
+		}
+	}
+	// The passive ground is static, and the Mesh body's mesh shape a static triangle mesh.
+	if len(ph.Bodies) != len(wantBodies) || kinds["Ground"] != "static" {
+		t.Errorf("bodies %v, triangle meshes %v", kinds, ph.TriMeshes)
+	}
+	if kinds["Pusher"] != "kinematic" || kinds["Cone"] != "dynamic" {
+		t.Errorf("kinds %v", kinds)
+	}
+	if b := ph.Bodies["Cone"]; math.Abs(float64(b.Mass)-5) > 1e-4 {
+		t.Errorf("cone mass %v", b.Mass)
+	}
+	joints := map[string]string{}
+	for id, j := range ph.Joints {
+		joints[id] = strings.TrimPrefix(fmt.Sprintf("%T", j), "*physics3d.")
+	}
+	wantJoints := map[string]string{"JointFixed": "FixedJoint", "JointPoint": "BallJoint", "JointHinge": "HingeJoint", "JointSlider": "SliderJoint", "JointPiston": "SixDOFJoint", "JointGeneric": "SixDOFJoint", "JointGenericSpring": "SixDOFJoint", "JointMotor": "SixDOFJoint"}
+	for id, kind := range wantJoints {
+		if joints[id] != kind {
+			t.Errorf("joint %s is %q, want %s", id, joints[id], kind)
+		}
+	}
+	if len(joints) != len(wantJoints) {
+		t.Errorf("joints %v", joints)
+	}
+	for _, want := range []string{"collision margin", "collision collections", "triangle mesh colliders are static", "mesh is flat", "breaks on an impulse", "springs pull", "motor's most impulse", "Bullet"} {
+		if !slices.ContainsFunc(rep.Stage.Dropped, func(d Drop) bool { return strings.Contains(d.Detail, want) }) {
+			t.Errorf("no report of %q in %+v", want, rep.Stage.Dropped)
+		}
+	}
+}

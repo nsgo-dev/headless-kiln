@@ -130,7 +130,9 @@ func readBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) (*scenemo
 	bi.driveData(frame)
 	bi.read()
 	bi.readConstraints()
+	bi.readRigid()
 	bi.pose(frame, opts.Pose == PoseCurrent)
+	bi.poseRigid(frame)
 	bi.clips()
 	bi.simClip()
 	bi.ptrClips = bi.pointerClips()
@@ -209,6 +211,9 @@ type blendImport struct {
 	// sims and fluids hold the objects whose baked simulations simClip plays.
 	sims   []simAnim
 	fluids []fluidAnim
+	// rigid is the scene's rigid body world, nil for none, and rigidAnims the bodies its baked cache moves.
+	rigid      *blendsim.RigidWorld
+	rigidAnims []rigidAnim
 	// draws holds each mesh object's drawable, which the copies of a collection it is in share.
 	draws map[*blend.Object]ixDraw
 	// modifiedMeshes holds each mesh object's mesh after its modifiers, with the instances and points a Geometry Nodes modifier makes beside it; evaluating the objects a Geometry Nodes tree is reading, so two that read each other stop.

@@ -199,12 +199,16 @@ func simWeights(s simAnim, x float64) []float64 {
 	return vs
 }
 
-// simClip adds the clip "simulation", which plays the baked simulations simTargets and fluidNodes found over the frames they cache together, each frame at its own time as an action's clip keys it. A point-cached object's morph weights are simWeights at each frame, the base mesh, the scene's frame, adding weight 1 minus the targets'. A liquid domain shows the child of the frame Blender shows and scales the others to nothing, switching just before the next frame, which a second key a thousandth of a frame before it holds.
+// simClip adds the clip "simulation", which plays the baked simulations simTargets, fluidNodes and readRigid found over the frames they cache together, each frame at its own time as an action's clip keys it. A point-cached object's morph weights are simWeights at each frame, the base mesh, the scene's frame, adding weight 1 minus the targets'. A liquid domain shows the child of the frame Blender shows and scales the others to nothing, switching just before the next frame, which a second key a thousandth of a frame before it holds. A rigid body's node takes the transform the cache gives it at each frame.
 func (bi *blendImport) simClip() {
-	if len(bi.sims) == 0 && len(bi.fluids) == 0 {
+	rlo, rhi, rigid := bi.rigidFrames()
+	if len(bi.sims) == 0 && len(bi.fluids) == 0 && !rigid {
 		return
 	}
 	lo, hi := math.MaxInt, math.MinInt
+	if rigid {
+		lo, hi = rlo, rhi
+	}
 	for _, s := range bi.sims {
 		lo, hi = min(lo, s.frames[0]), max(hi, s.frames[len(s.frames)-1])
 	}
@@ -254,6 +258,17 @@ func (bi *blendImport) simClip() {
 			}
 		}
 		c.channels = append(c.channels, chans...)
+	}
+	for _, ra := range bi.rigidAnims {
+		ch := ixChannel{node: ra.n}
+		for _, x := range xs {
+			m, ok := bi.rigidAt(ra, x)
+			if !ok {
+				m = ra.n.m
+			}
+			ch.matrices = append(ch.matrices, m)
+		}
+		c.channels = append(c.channels, ch)
 	}
 	bi.ix.clips = append(bi.ix.clips, c)
 }
