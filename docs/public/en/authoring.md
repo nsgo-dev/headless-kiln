@@ -2949,7 +2949,7 @@ kiln mesh visor.glb -add-shape open=out/visor-open.glb -lods 1,0.5 -o out/visor
 `kiln driver` bakes a driver, such as the elbow angle that dials in a corrective from `kiln shape corrective`, into one clip. `-export` also stores the driver in the target node's `extras.kiln_drivers`, so an engine drives the shape on poses no clip holds: IK, ragdolls, blends and procedural motion. `-bake=false` only stores it and needs no clip, and `-export-json` writes the same document beside the model. Run with neither `-drivers` (`kiln spec drivers` lists its keys) nor `-driver`, `kiln driver` bakes the drivers the model stores; a stored driver is replaced by a new one that writes the same property, and Kiln's other commands keep node extras.
 
 ```sh
-kiln shape corrective arm.glb -sculpt elbow-fix.glb -anim bend -t 1 -name elbow_fix -o arm-fix.glb
+kiln shape corrective arm.glb -sculpt elbow-fix.glb -clip bend -t 1 -name elbow_fix -o arm-fix.glb
 kiln driver arm-fix.glb -bake=false -export-json drivers.json -o arm-rig.glb \
   -driver 'Body/morph:elbow_fix = clamp((bend - radians(20)) / radians(70), 0, 1); bend = rotation_diff:UpperArm,Forearm'
 ```

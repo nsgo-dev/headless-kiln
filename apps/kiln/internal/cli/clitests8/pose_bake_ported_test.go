@@ -181,9 +181,9 @@ func TestPoseBakeCLIPortedFromPosebake(t *testing.T) {
 
 	// 1. Bake clip 0 (Lift) at -time 0.5 with -json.
 	outTime := filepath.Join(dir, "time.glb")
-	code, stdout, stderr := clitest1.RunCapture(t, "pose", "bake", inPath, "-clip", "0", "-time", "0.5", "-o", outTime, "-json")
+	code, stdout, stderr := clitest1.RunCapture(t, "pose", "bake", inPath, "-clip", "0", "-t", "0.5", "-o", outTime, "-json")
 	if code != clicore.ExitOK {
-		t.Fatalf("pose bake -time failed (%d): stderr=%s stdout=%s", code, stderr, stdout)
+		t.Fatalf("pose bake -t failed (%d): stderr=%s stdout=%s", code, stderr, stdout)
 	}
 	var doc clipose.PoseResult
 	if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
@@ -218,9 +218,9 @@ func TestPoseBakeCLIPortedFromPosebake(t *testing.T) {
 			len(docTime.Skins), len(docTime.Animations), len(docTime.Meshes[0].Primitives[0].Targets))
 	}
 
-	// 2. -frame 15 -fps 30 matches -time 0.5 byte-for-byte.
+	// 2. -frame 16 -fps 30 matches -t 0.5 byte-for-byte.
 	outFrame := filepath.Join(dir, "frame.glb")
-	code, stdout, stderr = clitest1.RunCapture(t, "pose", "bake", inPath, "-clip", "Lift", "-frame", "15", "-fps", "30", "-o", outFrame)
+	code, stdout, stderr = clitest1.RunCapture(t, "pose", "bake", inPath, "-clip", "Lift", "-frame", "16", "-fps", "30", "-o", outFrame)
 	if code != clicore.ExitOK {
 		t.Fatalf("pose bake -frame failed (%d): %s", code, stderr)
 	}
@@ -237,7 +237,7 @@ func TestPoseBakeCLIPortedFromPosebake(t *testing.T) {
 
 	// 3. -ground and -recalc-normals.
 	outGR := filepath.Join(dir, "grounded_recalc.glb")
-	code, stdout, stderr = clitest1.RunCapture(t, "pose", "bake", inPath, "-time", "0.5", "-ground", "-recalc-normals", "-o", outGR, "-json")
+	code, stdout, stderr = clitest1.RunCapture(t, "pose", "bake", inPath, "-t", "0.5", "-ground", "-recalc-normals", "-o", outGR, "-json")
 	if code != clicore.ExitOK {
 		t.Fatalf("pose bake -ground -recalc-normals failed (%d): %s", code, stderr)
 	}
