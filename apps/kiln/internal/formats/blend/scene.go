@@ -165,7 +165,9 @@ type Modifier struct {
 	Viewport, Render bool
 	// Objects holds the objects the modifier names by field, such as a mirror's mirror_ob, with their world transforms.
 	Objects map[string]*Object
-	Value   Value
+	// Collections holds the objects of each collection the modifier names by field, such as a Boolean's collection, its child collections' among them, each once.
+	Collections map[string][]*Object
+	Value       Value
 	// Scene is the scene the modifier is read in, whose current frame and frame rate a modifier that changes over time, such as Build or Mesh Cache, is evaluated at.
 	Scene *Scene
 	// Evaluate, when the importer sets it, returns another object's mesh with its modifiers, as a Geometry Nodes tree that reads that object sees it; nil for the object's own mesh, as when the objects read each other.
@@ -847,6 +849,23 @@ func (r *reader) modifier(md Value) Modifier {
 	}
 	if st := r.f.SDNA.Lookup(m.Type); st != nil {
 		for _, fd := range st.Fields {
+			if fd.Type == "Collection" && fd.Pointer && fd.Dims == nil {
+				col := r.f.ResolveID(r.f.ptr(md.data[fd.Offset:]))
+				if col == nil || !r.f.View(col).Valid() {
+					continue
+				}
+				if m.Collections == nil {
+					m.Collections = map[string][]*Object{}
+				}
+				obs := []*Object{}
+				for _, b := range collectionObjects(r.f.View(col)) {
+					o := r.object(b)
+					obs = append(obs, o)
+					r.refs = append(r.refs, o)
+				}
+				m.Collections[fd.Name] = obs
+				continue
+			}
 			if fd.Type != "Object" || !fd.Pointer {
 				continue
 			}

@@ -675,6 +675,163 @@ func (m *Mesh) Derive(d Derived) *Mesh {
 	return out
 }
 
+// Join returns m with o after it, as Blender joins the operands of a Boolean: o's vertices, edges, faces and corners follow m's, its positions moved by xf and its faces turned over, keeping their first corner, when xf mirrors. UV maps, colour attributes and generic attributes are matched by name, those only o has following m's; an element takes zeros for a layer its mesh lacks or holds on another domain or type. o's weights move from the groups oGroups names to the same-named groups of m's, groups, those m lacks added after them as the result's VertexGroups lists. Material indices, edge and face flags, creases, bevel weights and the result's material slots are m's and o's as they are; shape keys and custom normals are left out.
+func (m *Mesh) Join(o *Mesh, xf Mat4, groups, oGroups []string) *Mesh {
+	out := m.shell()
+	nv, nf, nc := len(m.Positions), m.Faces(), len(m.CornerVerts)
+	ov, of := len(o.Positions), o.Faces()
+	out.Positions = slices.Clone(m.Positions)
+	for _, p := range o.Positions {
+		out.Positions = append(out.Positions, xfPoint(xf, p))
+	}
+	flip := xf.Det3() < 0
+	// order lists o's corners in the order the result holds them.
+	order := make([]int32, 0, len(o.CornerVerts))
+	out.FaceOffsets = slices.Clone(m.FaceOffsets[:nf])
+	for f := range of {
+		a, b := o.Face(f)
+		out.FaceOffsets = append(out.FaceOffsets, int32(nc+len(order)))
+		order = append(order, int32(a))
+		for i := 1; i < b-a; i++ {
+			c := a + i
+			if flip {
+				c = b - i
+			}
+			order = append(order, int32(c))
+		}
+	}
+	if nf+of > 0 {
+		out.FaceOffsets = append(out.FaceOffsets, int32(nc+len(order)))
+	}
+	out.CornerVerts = slices.Clone(m.CornerVerts)
+	for _, c := range order {
+		out.CornerVerts = append(out.CornerVerts, o.CornerVerts[c]+int32(nv))
+	}
+	ne, oe := len(m.Edges), len(o.Edges)
+	if m.Edges != nil && o.Edges != nil {
+		out.Edges = slices.Clone(m.Edges)
+		for _, e := range o.Edges {
+			out.Edges = append(out.Edges, [2]int32{e[0] + int32(nv), e[1] + int32(nv)})
+		}
+		out.SharpEdges, out.Seams = joinSlices(m.SharpEdges, ne, o.SharpEdges, oe), joinSlices(m.Seams, ne, o.Seams, oe)
+		out.EdgeCrease, out.EdgeBevelWeight = joinSlices(m.EdgeCrease, ne, o.EdgeCrease, oe), joinSlices(m.EdgeBevelWeight, ne, o.EdgeBevelWeight, oe)
+	}
+	out.SharpFaces, out.MaterialIndex, out.faceStrength = joinSlices(m.SharpFaces, nf, o.SharpFaces, of), joinSlices(m.MaterialIndex, nf, o.MaterialIndex, of), joinSlices(m.faceStrength, nf, o.faceStrength, of)
+	out.VertexCrease, out.VertexBevelWeight = joinSlices(m.VertexCrease, nv, o.VertexCrease, ov), joinSlices(m.VertexBevelWeight, nv, o.VertexBevelWeight, ov)
+	// The UV maps by name.
+	uvs := func(i int) [][2]float32 { return pick(o.UVs[i].Data, order) }
+	for _, uv := range m.UVs {
+		data := slices.Clone(uv.Data)
+		if i := slices.IndexFunc(o.UVs, func(x UVMap) bool { return x.Name == uv.Name }); i >= 0 {
+			data = append(data, uvs(i)...)
+		} else {
+			data = append(data, make([][2]float32, len(order))...)
+		}
+		out.UVs = append(out.UVs, UVMap{Name: uv.Name, Data: data})
+	}
+	for i, uv := range o.UVs {
+		if !slices.ContainsFunc(m.UVs, func(x UVMap) bool { return x.Name == uv.Name }) {
+			out.UVs = append(out.UVs, UVMap{Name: uv.Name, Data: append(make([][2]float32, nc), uvs(i)...)})
+		}
+	}
+	// The colour attributes by name, on the same domain.
+	cols := func(c ColorAttribute) [][4]float32 {
+		if c.Corner {
+			return pick(c.Data, order)
+		}
+		return c.Data
+	}
+	for _, c := range m.Colors {
+		data := slices.Clone(c.Data)
+		if i := slices.IndexFunc(o.Colors, func(x ColorAttribute) bool { return x.Name == c.Name && x.Corner == c.Corner }); i >= 0 {
+			data = append(data, cols(o.Colors[i])...)
+		} else if c.Corner {
+			data = append(data, make([][4]float32, len(order))...)
+		} else {
+			data = append(data, make([][4]float32, ov)...)
+		}
+		out.Colors = append(out.Colors, ColorAttribute{Name: c.Name, Corner: c.Corner, Data: data})
+	}
+	for _, c := range o.Colors {
+		if slices.ContainsFunc(m.Colors, func(x ColorAttribute) bool { return x.Name == c.Name }) {
+			continue
+		}
+		n := nv
+		if c.Corner {
+			n = nc
+		}
+		out.Colors = append(out.Colors, ColorAttribute{Name: c.Name, Corner: c.Corner, Data: append(make([][4]float32, n), cols(c)...)})
+	}
+	// The generic attributes by name, on the same domain and of the same type.
+	counts := map[string][2]int{"point": {nv, ov}, "edge": {ne, oe}, "face": {nf, of}, "corner": {nc, len(order)}}
+	vals := func(a Attribute) []float32 {
+		if a.Domain != "corner" {
+			return a.Values
+		}
+		out := make([]float32, 0, len(order)*a.Components)
+		for _, c := range order {
+			out = append(out, a.Values[int(c)*a.Components:int(c+1)*a.Components]...)
+		}
+		return out
+	}
+	for _, a := range m.Attributes {
+		b := a
+		b.Values = slices.Clone(a.Values)
+		if i := slices.IndexFunc(o.Attributes, func(x Attribute) bool { return x.Name == a.Name }); i >= 0 && o.Attributes[i].Domain == a.Domain && o.Attributes[i].Type == a.Type && o.Attributes[i].Components == a.Components {
+			b.Values = append(b.Values, vals(o.Attributes[i])...)
+		} else if len(a.Values) > 0 {
+			b.Values = append(b.Values, make([]float32, counts[a.Domain][1]*a.Components)...)
+		}
+		out.Attributes = append(out.Attributes, b)
+	}
+	for _, a := range o.Attributes {
+		if slices.ContainsFunc(m.Attributes, func(x Attribute) bool { return x.Name == a.Name }) {
+			continue
+		}
+		b := a
+		if len(a.Values) > 0 {
+			b.Values = append(make([]float32, counts[a.Domain][0]*a.Components), vals(a)...)
+		}
+		out.Attributes = append(out.Attributes, b)
+	}
+	// The vertex groups by name.
+	out.VertexGroups = slices.Clone(groups)
+	to := make([]int, len(oGroups))
+	for i, g := range oGroups {
+		j := slices.Index(out.VertexGroups, g)
+		if j < 0 {
+			j = len(out.VertexGroups)
+			out.VertexGroups = append(out.VertexGroups, g)
+		}
+		to[i] = j
+	}
+	if m.Weights != nil || o.Weights != nil {
+		out.Weights = make([][]Weight, nv+ov)
+		for v, ws := range m.Weights {
+			out.Weights[v] = slices.Clone(ws)
+		}
+		for v, ws := range o.Weights {
+			for _, w := range ws {
+				if w.Group >= 0 && w.Group < len(to) {
+					out.Weights[nv+v] = append(out.Weights[nv+v], Weight{Group: to[w.Group], Weight: w.Weight})
+				}
+			}
+		}
+	}
+	return out
+}
+
+// joinSlices is a's n elements followed by b's m, zeros standing for either that is nil; nil when both are.
+func joinSlices[T any](a []T, n int, b []T, m int) []T {
+	if a == nil && b == nil {
+		return nil
+	}
+	out := make([]T, n+m)
+	copy(out, a)
+	copy(out[n:], b)
+	return out
+}
+
 // pickZero is pick that gives an empty slice rather than nil for an empty selection of a set the mesh has.
 func pickZero[T any](s []T, src []int32) []T {
 	out := pick(s, src)
