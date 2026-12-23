@@ -169,6 +169,7 @@ var MergedCommands = []Merged{
 	{"meshsubmersible", "gen mesh submarine", "run it with -style research-submersible, its default, or bathysphere or rover; -width is -beam and -depth is -length, which keep its ranges and defaults with these styles, and -height, -arms, -lit and -seed keep their names"},
 	{"meshbuoymarker", "gen mesh buoy", "run it with -preset channel-lantern, its default, or weather-sensor or naval-mooring for -style weather and mooring; -material is -color, which takes port-red, starboard-green, hazard-yellow, naval-grey and weathered-steel with these presets, and -diameter, -height, -lit and -seed keep their names"},
 	{"meshbuoybell", "gen mesh buoy", "run it with -preset bell, its default, or gong or discus-weather for -style gong and weather; -color, -width, -depth, -height, -lit and -seed keep their names, ranges and defaults with these presets"},
+	{"meshshipanchor", "gen mesh anchor", "run it with -preset oak-stock-admiralty, its default, or naval-stockless or four-fluke-grapnel for -style stockless and grapnel; -material is -finish, which takes iron, naval_steel, bronze, rusted and galvanized with these presets, and -height, -width, -depth, -chain, -wear and -seed keep their names"},
 }
 
 // MergedInto returns the entry of MergedCommands for the command name, if name was merged into another command.
