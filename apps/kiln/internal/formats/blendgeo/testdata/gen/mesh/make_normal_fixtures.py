@@ -1,19 +1,19 @@
-# Builds testdata/mesh/tri_b52.blend, objects whose Geometry Nodes modifiers triangulate the test mesh, random and concave quads, a grid and random polygons with each quad and n-gon method; and tri_b52.json, the whole geometry set Blender evaluates for each.
+# Builds testdata/mesh/normal_b52.blend, objects whose Geometry Nodes modifiers set the sharpness, free and tangent space custom normals of the test mesh, alone and joined with other geometry; and normal_b52.json, the whole geometry set Blender evaluates for each.
 #
-#   timeout 300 Blender -b --factory-startup --python make_tri_fixtures.py -- <testdata dir>/mesh
+#   timeout 300 Blender -b --factory-startup --python make_normal_fixtures.py -- <testdata dir>/mesh
 import math
 import os
 import random
 import sys
 
 sys.dont_write_bytecode = True
-sys.path.insert(0, os.path.dirname(__file__))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import gnlib  # noqa: E402
 import bpy  # noqa: E402
 
 OUT = sys.argv[sys.argv.index("--") + 1]
 gnlib.reset()
-vals = gnlib.Values(55)
+vals = gnlib.Values(58)
 row = [0]
 SOCK = {"VALUE": "NodeSocketFloat", "INT": "NodeSocketInt", "BOOLEAN": "NodeSocketBool", "VECTOR": "NodeSocketVector"}
 
@@ -127,80 +127,84 @@ class Case:
         self.t.attach(self.ob)
 
 
-QUADS = ("Beauty", "Fixed", "Fixed Alternate", "Shortest Diagonal", "Longest Diagonal")
+def attr(c, name, dtype, domain, values):
+    """A Named Attribute node reading attribute name, set on domain of c's mesh to values."""
+    gnlib.set_attribute(c.me, name, dtype, domain, values)
+    a = c.n("GeometryNodeInputNamedAttribute", data_type=dtype)
+    a.inputs["Name"].default_value = name
+    return a.outputs[0]
 
 
-def faces_mesh(name, verts, faces):
-    """A mesh of faces with an edge for each of their sides, in order."""
-    edges = []
-    for f in faces:
-        edges += [(f[i], f[(i + 1) % len(f)]) for i in range(len(f))]
-    return raw_mesh(name, verts, edges, faces)
-
-
-def random_quads(seed):
-    """Non-planar quads, some pulled in at a corner until they are concave, apart in a row."""
-    rng = random.Random(seed)
-    verts, faces = [], []
-    for k in range(40):
-        q = [(x + rng.uniform(-0.3, 0.3), y + rng.uniform(-0.3, 0.3), rng.uniform(-0.3, 0.3)) for x, y in ((0, 0), (1, 0), (1, 1), (0, 1))]
-        if k % 3 == 0:
-            j = rng.randrange(4)
-            q[j] = (0.5 + (q[j][0] - 0.5) * rng.uniform(-0.5, 0.3), 0.5 + (q[j][1] - 0.5) * rng.uniform(-0.5, 0.3), q[j][2])
-        faces.append(tuple(range(len(verts), len(verts) + 4)))
-        verts += [(x + 2 * k, y, z) for x, y, z in q]
-    return verts, faces
-
-
-def polygons(seed, keep=None):
-    """Star-like polygons of 5 to 10 corners, some concave, slightly off their plane, apart in a row."""
-    rng = random.Random(seed)
-    verts, faces = [], []
-    for k, n in enumerate((5, 5, 6, 6, 7, 8, 9, 10)):
-        pts = []
-        for i in range(n):
-            a = 2 * math.pi * i / n + rng.uniform(-0.2, 0.2)
-            r = rng.uniform(0.5, 1.5)
-            pts.append((r * math.cos(a) + 4 * k, r * math.sin(a), rng.uniform(-0.1, 0.1)))
-        if keep is None or k in keep:
-            faces.append(tuple(range(len(verts), len(verts) + n)))
-            verts += pts
-    return verts, faces
-
-
-def quads():
-    for qm in QUADS:
-        c = Case("Quad" + qm.replace(" ", ""))
-        c.op("GeometryNodeTriangulate", {"Quad Method": qm, "N-gon Method": "Clip"})
-        c.done()
-        c = Case("Random" + qm.replace(" ", ""), faces_mesh("Random" + qm, *random_quads(7)))
-        c.op("GeometryNodeTriangulate", {"Quad Method": qm})
-        c.done()
-    # A grid's square faces, whose diagonals are equally long and whose angles are equal, go along corners 1 and 3 with every method that compares them.
-    for qm in ("Beauty", "Shortest Diagonal", "Longest Diagonal"):
-        c = Case("Grid" + qm.replace(" ", ""))
-        grid = c.n("GeometryNodeMeshGrid", {"Vertices X": 3, "Vertices Y": 3})
-        c.op("GeometryNodeTriangulate", {"Quad Method": qm}, geo=grid.outputs[0])
+def normals():
+    for mode, domains in (("SHARPNESS", (None,)), ("FREE", ("POINT", "FACE", "CORNER"))):
+        for domain in domains:
+            c = Case("Normal%s%s" % (mode.title(), (domain or "").title()))
+            nd = c.n("GeometryNodeSetMeshNormal", mode=mode)
+            if domain:
+                nd.domain = domain
+                xyz = c.vec(c.imath("MODULO", c.idx(), 3), 2.0, -1.5)
+                c.link(xyz, nd.inputs["Custom Normal"])
+            else:
+                c.link(c.pick(3, 1), nd.inputs["Edge Sharpness"])
+                c.link(c.pick(2, 1), nd.inputs["Face Sharpness"])
+            c.link(c.mixed(), nd.inputs[0])
+            c.link(nd.outputs[0], c.t.gout.inputs[0])
+            c.done()
+    # Sharpness that is false everywhere leaves its attribute out, and Remove Custom drops the free normals set before.
+    for remove in (True, False):
+        c = Case("NormalRemove%s" % remove)
+        a = c.n("GeometryNodeSetMeshNormal", mode="FREE")
+        a.domain = "FACE"
+        c.link(c.geo, a.inputs[0])
+        b = c.n("GeometryNodeSetMeshNormal", {"Remove Custom": remove, "Edge Sharpness": True}, mode="SHARPNESS")
+        c.link(a.outputs[0], b.inputs[0])
+        c.link(b.outputs[0], c.t.gout.inputs[0])
         c.done()
 
 
-def ngons():
-    c = Case("Clip", faces_mesh("Clip", *polygons(1)))
-    c.op("GeometryNodeTriangulate", {"N-gon Method": "Clip"})
+def tangents():
+    """Tangent Space custom normals: on the flat test mesh joined with other geometry, with the domain left at Point to show the corners are read whatever it is; then on the mesh shaded smooth, from positions (zero at the origin vertex), from its normals tilted by each face's index modulo 3 so some fans split and some do not, the same over sharp edges, and read back as normals."""
+    c = Case("NormalTangentFlat")
+    nd = c.n("GeometryNodeSetMeshNormal", mode="TANGENT_SPACE")
+    nd.domain = "POINT"
+    c.link(c.vec(c.imath("MODULO", c.idx(), 3), 2.0, -1.5), nd.inputs["Custom Normal"])
+    c.link(c.mixed(), nd.inputs[0])
+    c.link(nd.outputs[0], c.t.gout.inputs[0])
     c.done()
-    # Beauty gives Blender's triangles for every polygon, but in Blender's order only where the flips of their diagonals do not chain, as in these.
-    c = Case("Beauty", faces_mesh("Beauty", *polygons(1, (0, 1, 4, 5, 6))))
-    c.op("GeometryNodeTriangulate")
-    c.done()
-    c = Case("Selected")
-    c.op("GeometryNodeTriangulate", {"Selection": c.pick(3, 2), "N-gon Method": "Clip"})
-    c.done()
-    c = Case("Mixed")
-    c.op("GeometryNodeTriangulate", {"N-gon Method": "Clip"}, geo=c.mixed())
-    c.done()
+    for name in ("Position", "Faces", "Sharp", "Read"):
+        c = Case("NormalTangent" + name)
+        smooth = c.n("GeometryNodeSetShadeSmooth", {"Shade Smooth": True})
+        c.link(c.geo, smooth.inputs[0])
+        geo = smooth.outputs[0]
+        if name == "Sharp":
+            sh = c.n("GeometryNodeSetMeshNormal", mode="SHARPNESS")
+            c.link(c.pick(3, 1), sh.inputs["Edge Sharpness"])
+            c.link(geo, sh.inputs[0])
+            geo = sh.outputs[0]
+        nd = c.n("GeometryNodeSetMeshNormal", mode="TANGENT_SPACE")
+        nd.domain = "CORNER"
+        if name == "Position":
+            c.link(c.n("GeometryNodeInputPosition").outputs[0], nd.inputs["Custom Normal"])
+        else:
+            fi = c.n("GeometryNodeFieldOnDomain", data_type="INT", domain="FACE")
+            c.link(c.imath("MODULO", c.idx(), 3), fi.inputs[0])
+            tilt = c.n("ShaderNodeVectorMath", operation="MULTIPLY_ADD")
+            c.link(c.vec(fi.outputs[0], 0.0, 0.0), tilt.inputs[0])
+            tilt.inputs[1].default_value = (0.01, 0.01, 0.01)
+            c.link(c.n("GeometryNodeInputNormal").outputs[0], tilt.inputs[2])
+            c.link(tilt.outputs[0], nd.inputs["Custom Normal"])
+        c.link(geo, nd.inputs[0])
+        out = nd.outputs[0]
+        if name == "Read":
+            st = c.n("GeometryNodeStoreNamedAttribute", {"Name": "n"}, data_type="FLOAT_VECTOR", domain="CORNER")
+            c.link(out, st.inputs[0])
+            c.link(c.n("GeometryNodeInputNormal").outputs[0], st.inputs["Value"])
+            out = st.outputs[0]
+        c.link(out, c.t.gout.inputs[0])
+        c.done()
 
 
-quads()
-ngons()
-bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "tri_b52.blend"), compress=True)
-gnlib.record_geometry(os.path.join(OUT, "tri_b52.json"))
+normals()
+tangents()
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "normal_b52.blend"), compress=True)
+gnlib.record_geometry(os.path.join(OUT, "normal_b52.json"))

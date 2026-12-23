@@ -1,19 +1,19 @@
-# Builds testdata/mesh/dual_b52.blend, objects whose Geometry Nodes modifiers make the dual mesh of the test mesh, of a closed mesh and of other geometry, with and without its boundaries; and dual_b52.json, the whole geometry set Blender evaluates for each.
+# Builds testdata/mesh/subdiv_b52.blend, objects whose Geometry Nodes modifiers subdivide the test mesh, alone and joined with other geometry, with Subdivide Mesh and with Subdivision Surface at its creases, UV and boundary smoothing and limit surface settings; and subdiv_b52.json, the whole geometry set Blender evaluates for each.
 #
-#   timeout 300 Blender -b --factory-startup --python make_dual_fixtures.py -- <testdata dir>/mesh
+#   timeout 300 Blender -b --factory-startup --python make_subdiv_fixtures.py -- <testdata dir>/mesh
 import math
 import os
 import random
 import sys
 
 sys.dont_write_bytecode = True
-sys.path.insert(0, os.path.dirname(__file__))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import gnlib  # noqa: E402
 import bpy  # noqa: E402
 
 OUT = sys.argv[sys.argv.index("--") + 1]
 gnlib.reset()
-vals = gnlib.Values(67)
+vals = gnlib.Values(59)
 row = [0]
 SOCK = {"VALUE": "NodeSocketFloat", "INT": "NodeSocketInt", "BOOLEAN": "NodeSocketBool", "VECTOR": "NodeSocketVector"}
 
@@ -127,52 +127,93 @@ class Case:
         self.t.attach(self.ob)
 
 
-def attrs(c):
-    me = c.me
-    gnlib.set_attribute(me, "bp", "BOOLEAN", "POINT", [i % 3 == 0 for i in range(len(me.vertices))])
-    gnlib.set_attribute(me, "bc", "BOOLEAN", "CORNER", [i % 2 == 0 for i in range(len(me.loops))])
-    gnlib.set_attribute(me, "ic", "INT", "CORNER", [i * 3 % 7 for i in range(len(me.loops))])
-    gnlib.set_attribute(me, "be", "BOOLEAN", "EDGE", [i % 2 == 0 for i in range(len(me.edges))])
-    gnlib.set_attribute(me, "bf", "BOOLEAN", "FACE", [i % 3 == 1 for i in range(len(me.polygons))])
-
-
-def closed_mesh(name):
-    """A closed mesh of quads and triangles: a cube with one face split into two triangles."""
-    me = bpy.data.meshes.new(name)
-    verts = [(x, y, z) for z in (0, 1) for y in (0, 1) for x in (0, 1)]
-    faces = [(0, 2, 3, 1), (4, 5, 7, 6), (0, 1, 5, 4), (2, 6, 7, 3), (0, 4, 6), (0, 6, 2), (1, 3, 7, 5)]
-    me.from_pydata([(x + 0.1 * y, y, z + 0.05 * x) for x, y, z in verts], [], faces)
-    me.update()
-    return me
-
-
-def dual(name, keep, me=None, geo=None, builtins=False):
-    c = Case(name, me)
-    attrs(c)
-    if builtins:
-        me = c.me
-        for n in ("material_index", "sharp_face", "id", "sharp_edge"):
-            if n in me.attributes:
-                me.attributes.remove(me.attributes[n])
-        gnlib.set_attribute(me, "material_index", "INT", "FACE", [i % 3 for i in range(len(me.polygons))])
-        gnlib.set_attribute(me, "sharp_face", "BOOLEAN", "FACE", [i % 2 == 0 for i in range(len(me.polygons))])
-        gnlib.set_attribute(me, "id", "INT", "POINT", [i * 5 % 11 for i in range(len(me.vertices))])
-        gnlib.set_attribute(me, "sharp_edge", "BOOLEAN", "EDGE", [i % 3 == 0 for i in range(len(me.edges))])
-    c.op("GeometryNodeDualMesh", {"Keep Boundaries": keep}, geo=geo(c) if geo else None)
+def subdivide():
+    for level in (0, 1):
+        c = Case("Subdivide%d" % level)
+        # Booleans and integers on points and corners show how their values mix.
+        gnlib.set_attribute(c.me, "bp", "BOOLEAN", "POINT", [i % 3 == 0 for i in range(len(c.me.vertices))])
+        gnlib.set_attribute(c.me, "bc", "BOOLEAN", "CORNER", [i % 2 == 0 for i in range(len(c.me.loops))])
+        gnlib.set_attribute(c.me, "ic", "INT", "CORNER", [i * 3 % 7 for i in range(len(c.me.loops))])
+        gnlib.set_attribute(c.me, "be", "BOOLEAN", "EDGE", [i % 2 == 0 for i in range(len(c.me.edges))])
+        c.op("GeometryNodeSubdivideMesh", {"Level": level})
+        c.done()
+    c = Case("SubdivideMixed")
+    c.op("GeometryNodeSubdivideMesh", {"Level": 1}, geo=c.mixed())
     c.done()
 
 
-def cases():
-    for keep in (False, True):
-        dual("Dual%d" % keep, keep)
-        dual("DualClosed%d" % keep, keep, closed_mesh("DualClosed%d" % keep))
-    dual("DualGrid", False, gnlib.grid_mesh("DualGrid", 4))
-    dual("DualGridKeep", True, gnlib.grid_mesh("DualGridKeep", 4))
-    dual("DualMixed", False, geo=lambda c: c.mixed())
-    # Blender drops material_index and makes every face sharp, but keeps id, moved to the faces, and sharp_edge.
-    dual("DualBuiltins", True, gnlib.grid_mesh("DualBuiltins", 4), builtins=True)
+def uv_case(name, me=None):
+    """A case whose mesh has a UV map in two islands, the triangle and the pentagon apart from the quads, a 2D vector corner attribute, a byte colour and booleans and integers on points and corners, to show how each is carried."""
+    c = Case(name, me)
+    me = c.me
+    uv = me.uv_layers.new(name="UVMap")
+    for p in me.polygons:
+        off = 5.0 if p.index in (6, 7) else 0.0
+        for li in p.loop_indices:
+            co = me.vertices[me.loops[li].vertex_index].co
+            uv.data[li].uv = (co.x * 0.5 + off, co.y * 0.5)
+    fl2 = me.attributes.new("fl2", "FLOAT2", "CORNER")
+    fl2.data.foreach_set("vector", [gnlib.f32(vals.rng.uniform(-2, 2)) for _ in range(2 * len(me.loops))])
+    bcol = me.attributes.new("bcol", "BYTE_COLOR", "POINT")
+    bcol.data.foreach_set("color", [vals.rng.randint(0, 255) / 255 for _ in range(4 * len(me.vertices))])
+    gnlib.set_attribute(me, "bp", "BOOLEAN", "POINT", [i % 3 == 0 for i in range(len(me.vertices))])
+    gnlib.set_attribute(me, "bc", "BOOLEAN", "CORNER", [i % 2 == 0 for i in range(len(me.loops))])
+    gnlib.set_attribute(me, "ic", "INT", "CORNER", [i * 3 % 7 for i in range(len(me.loops))])
+    gnlib.set_attribute(me, "ip", "INT", "POINT", [i * 5 % 11 for i in range(len(me.vertices))])
+    return c
 
 
-cases()
-bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "dual_b52.blend"), compress=True)
-gnlib.record_geometry(os.path.join(OUT, "dual_b52.json"))
+def named(c, name):
+    a = c.n("GeometryNodeInputNamedAttribute", data_type="FLOAT")
+    a.inputs["Name"].default_value = name
+    return a.outputs[0]
+
+
+def subdivide_levels():
+    for level in (2, 3):
+        c = uv_case("Subdivide%d" % level)
+        c.op("GeometryNodeSubdivideMesh", {"Level": level})
+        c.done()
+
+
+def subsurf():
+    c = uv_case("SubsurfDefault")
+    c.op("GeometryNodeSubdivisionSurface")
+    c.done()
+    # Creases from attributes, partial and full, on edges and vertices.
+    for level in (1, 2):
+        c = uv_case("SubsurfCrease%d" % level)
+        gnlib.set_attribute(c.me, "ecr", "FLOAT", "EDGE", [(0.0, 0.5, 1.0, 0.25)[i % 4] for i in range(len(c.me.edges))])
+        gnlib.set_attribute(c.me, "vcr", "FLOAT", "POINT", [(0.0, 0.0, 0.7, 1.0, 1.5)[i % 5] for i in range(len(c.me.vertices))])
+        c.op("GeometryNodeSubdivisionSurface", {"Level": level, "Edge Crease": named(c, "ecr"), "Vertex Crease": named(c, "vcr")})
+        c.done()
+    for i, mode in enumerate(("None", "Keep Corners", "Keep Corners, Junctions", "Keep Corners, Junctions, Concave", "Keep Boundaries", "All")):
+        c = uv_case("SubsurfUV%d" % i)
+        c.op("GeometryNodeSubdivisionSurface", {"Level": 2, "UV Smooth": mode})
+        c.done()
+    c = uv_case("SubsurfCorners")
+    c.op("GeometryNodeSubdivisionSurface", {"Level": 2, "Boundary Smooth": "Keep Corners"})
+    c.done()
+    c = uv_case("SubsurfNoLimit")
+    c.op("GeometryNodeSubdivisionSurface", {"Level": 2, "Limit Surface": False})
+    c.done()
+    c = uv_case("SubsurfQuality")
+    c.op("GeometryNodeSubdivisionSurface", {"Level": 1, "Quality": 1})
+    c.done()
+    c = uv_case("SubsurfLevel0")
+    c.op("GeometryNodeSubdivisionSurface", {"Level": 0})
+    c.done()
+    c = Case("SubsurfMixed")
+    c.op("GeometryNodeSubdivisionSurface", {"Level": 1}, geo=c.mixed())
+    c.done()
+    # UV Smooth All on a grid of quads, whose vertices are all manifold.
+    c = uv_case("SubsurfUVAllGrid", gnlib.grid_mesh("SubsurfUVAllGrid", 5))
+    c.op("GeometryNodeSubdivisionSurface", {"Level": 2, "UV Smooth": "All"})
+    c.done()
+
+
+subdivide()
+subdivide_levels()
+subsurf()
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "subdiv_b52.blend"), compress=True)
+gnlib.record_geometry(os.path.join(OUT, "subdiv_b52.json"))

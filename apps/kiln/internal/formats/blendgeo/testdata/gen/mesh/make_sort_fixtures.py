@@ -1,19 +1,19 @@
-# Builds testdata/mesh/normal_b52.blend, objects whose Geometry Nodes modifiers set the sharpness, free and tangent space custom normals of the test mesh, alone and joined with other geometry; and normal_b52.json, the whole geometry set Blender evaluates for each.
+# Builds testdata/mesh/sort_b52.blend, objects whose Geometry Nodes modifiers sort the points, edges, faces and instances of the test mesh and of geometry joined with it, by weight, group and selection; and sort_b52.json, the whole geometry set Blender evaluates for each.
 #
-#   timeout 300 Blender -b --factory-startup --python make_normal_fixtures.py -- <testdata dir>/mesh
+#   timeout 300 Blender -b --factory-startup --python make_sort_fixtures.py -- <testdata dir>/mesh
 import math
 import os
 import random
 import sys
 
 sys.dont_write_bytecode = True
-sys.path.insert(0, os.path.dirname(__file__))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import gnlib  # noqa: E402
 import bpy  # noqa: E402
 
 OUT = sys.argv[sys.argv.index("--") + 1]
 gnlib.reset()
-vals = gnlib.Values(58)
+vals = gnlib.Values(56)
 row = [0]
 SOCK = {"VALUE": "NodeSocketFloat", "INT": "NodeSocketInt", "BOOLEAN": "NodeSocketBool", "VECTOR": "NodeSocketVector"}
 
@@ -135,76 +135,29 @@ def attr(c, name, dtype, domain, values):
     return a.outputs[0]
 
 
-def normals():
-    for mode, domains in (("SHARPNESS", (None,)), ("FREE", ("POINT", "FACE", "CORNER"))):
-        for domain in domains:
-            c = Case("Normal%s%s" % (mode.title(), (domain or "").title()))
-            nd = c.n("GeometryNodeSetMeshNormal", mode=mode)
-            if domain:
-                nd.domain = domain
-                xyz = c.vec(c.imath("MODULO", c.idx(), 3), 2.0, -1.5)
-                c.link(xyz, nd.inputs["Custom Normal"])
-            else:
-                c.link(c.pick(3, 1), nd.inputs["Edge Sharpness"])
-                c.link(c.pick(2, 1), nd.inputs["Face Sharpness"])
-            c.link(c.mixed(), nd.inputs[0])
-            c.link(nd.outputs[0], c.t.gout.inputs[0])
+def sort():
+    rng = random.Random(57)
+    for domain in ("POINT", "EDGE", "FACE"):
+        for mode in ("All", "Selected", "Grouped", "Both"):
+            c = Case("Sort%s%s" % (domain.title(), mode))
+            n = {"POINT": len(c.me.vertices), "EDGE": len(c.me.edges), "FACE": len(c.me.polygons)}[domain]
+            # Few weights and groups, so that ties fall back on the index.
+            ins = {"Sort Weight": attr(c, "w", "FLOAT", domain, [float(rng.randrange(5)) for _ in range(n)])}
+            if mode in ("Selected", "Both"):
+                ins["Selection"] = attr(c, "s", "BOOLEAN", domain, [rng.random() < 0.6 for _ in range(n)])
+            if mode in ("Grouped", "Both"):
+                ins["Group ID"] = attr(c, "g", "INT", domain, [rng.randrange(3) - 1 for _ in range(n)])
+            c.op("GeometryNodeSortElements", ins, domain=domain)
             c.done()
-    # Sharpness that is false everywhere leaves its attribute out, and Remove Custom drops the free normals set before.
-    for remove in (True, False):
-        c = Case("NormalRemove%s" % remove)
-        a = c.n("GeometryNodeSetMeshNormal", mode="FREE")
-        a.domain = "FACE"
-        c.link(c.geo, a.inputs[0])
-        b = c.n("GeometryNodeSetMeshNormal", {"Remove Custom": remove, "Edge Sharpness": True}, mode="SHARPNESS")
-        c.link(a.outputs[0], b.inputs[0])
-        c.link(b.outputs[0], c.t.gout.inputs[0])
+    for domain in ("POINT", "FACE", "INSTANCE"):
+        c = Case("SortMixed" + domain.title())
+        pos = c.n("GeometryNodeInputPosition").outputs[0]
+        sep = c.n("ShaderNodeSeparateXYZ")
+        c.link(pos, sep.inputs[0])
+        c.op("GeometryNodeSortElements", {"Sort Weight": sep.outputs[1], "Group ID": c.imath("MODULO", c.idx(), 2)}, geo=c.mixed(), domain=domain)
         c.done()
 
 
-def tangents():
-    """Tangent Space custom normals: on the flat test mesh joined with other geometry, with the domain left at Point to show the corners are read whatever it is; then on the mesh shaded smooth, from positions (zero at the origin vertex), from its normals tilted by each face's index modulo 3 so some fans split and some do not, the same over sharp edges, and read back as normals."""
-    c = Case("NormalTangentFlat")
-    nd = c.n("GeometryNodeSetMeshNormal", mode="TANGENT_SPACE")
-    nd.domain = "POINT"
-    c.link(c.vec(c.imath("MODULO", c.idx(), 3), 2.0, -1.5), nd.inputs["Custom Normal"])
-    c.link(c.mixed(), nd.inputs[0])
-    c.link(nd.outputs[0], c.t.gout.inputs[0])
-    c.done()
-    for name in ("Position", "Faces", "Sharp", "Read"):
-        c = Case("NormalTangent" + name)
-        smooth = c.n("GeometryNodeSetShadeSmooth", {"Shade Smooth": True})
-        c.link(c.geo, smooth.inputs[0])
-        geo = smooth.outputs[0]
-        if name == "Sharp":
-            sh = c.n("GeometryNodeSetMeshNormal", mode="SHARPNESS")
-            c.link(c.pick(3, 1), sh.inputs["Edge Sharpness"])
-            c.link(geo, sh.inputs[0])
-            geo = sh.outputs[0]
-        nd = c.n("GeometryNodeSetMeshNormal", mode="TANGENT_SPACE")
-        nd.domain = "CORNER"
-        if name == "Position":
-            c.link(c.n("GeometryNodeInputPosition").outputs[0], nd.inputs["Custom Normal"])
-        else:
-            fi = c.n("GeometryNodeFieldOnDomain", data_type="INT", domain="FACE")
-            c.link(c.imath("MODULO", c.idx(), 3), fi.inputs[0])
-            tilt = c.n("ShaderNodeVectorMath", operation="MULTIPLY_ADD")
-            c.link(c.vec(fi.outputs[0], 0.0, 0.0), tilt.inputs[0])
-            tilt.inputs[1].default_value = (0.01, 0.01, 0.01)
-            c.link(c.n("GeometryNodeInputNormal").outputs[0], tilt.inputs[2])
-            c.link(tilt.outputs[0], nd.inputs["Custom Normal"])
-        c.link(geo, nd.inputs[0])
-        out = nd.outputs[0]
-        if name == "Read":
-            st = c.n("GeometryNodeStoreNamedAttribute", {"Name": "n"}, data_type="FLOAT_VECTOR", domain="CORNER")
-            c.link(out, st.inputs[0])
-            c.link(c.n("GeometryNodeInputNormal").outputs[0], st.inputs["Value"])
-            out = st.outputs[0]
-        c.link(out, c.t.gout.inputs[0])
-        c.done()
-
-
-normals()
-tangents()
-bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "normal_b52.blend"), compress=True)
-gnlib.record_geometry(os.path.join(OUT, "normal_b52.json"))
+sort()
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "sort_b52.blend"), compress=True)
+gnlib.record_geometry(os.path.join(OUT, "sort_b52.json"))

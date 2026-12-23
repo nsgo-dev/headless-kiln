@@ -1,19 +1,19 @@
-# Builds testdata/mesh/extrude_b52.blend, objects whose Geometry Nodes modifiers extrude the test mesh's vertices, edges and faces, alone and joined with other geometry, and store the Top and Side selections; and extrude_b52.json, the whole geometry set Blender evaluates for each.
+# Builds testdata/mesh/dual_b52.blend, objects whose Geometry Nodes modifiers make the dual mesh of the test mesh, of a closed mesh and of other geometry, with and without its boundaries; and dual_b52.json, the whole geometry set Blender evaluates for each.
 #
-#   timeout 300 Blender -b --factory-startup --python make_extrude_fixtures.py -- <testdata dir>/mesh
+#   timeout 300 Blender -b --factory-startup --python make_dual_fixtures.py -- <testdata dir>/mesh
 import math
 import os
 import random
 import sys
 
 sys.dont_write_bytecode = True
-sys.path.insert(0, os.path.dirname(__file__))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import gnlib  # noqa: E402
 import bpy  # noqa: E402
 
 OUT = sys.argv[sys.argv.index("--") + 1]
 gnlib.reset()
-vals = gnlib.Values(61)
+vals = gnlib.Values(67)
 row = [0]
 SOCK = {"VALUE": "NodeSocketFloat", "INT": "NodeSocketInt", "BOOLEAN": "NodeSocketBool", "VECTOR": "NodeSocketVector"}
 
@@ -128,48 +128,51 @@ class Case:
 
 
 def attrs(c):
-    """Booleans and integers on every domain, a byte colour and a UV map, to show how each is carried."""
     me = c.me
-    bcol = me.attributes.new("bcol", "BYTE_COLOR", "POINT")
-    bcol.data.foreach_set("color", [vals.rng.randint(0, 255) / 255 for _ in range(4 * len(me.vertices))])
     gnlib.set_attribute(me, "bp", "BOOLEAN", "POINT", [i % 3 == 0 for i in range(len(me.vertices))])
     gnlib.set_attribute(me, "bc", "BOOLEAN", "CORNER", [i % 2 == 0 for i in range(len(me.loops))])
     gnlib.set_attribute(me, "ic", "INT", "CORNER", [i * 3 % 7 for i in range(len(me.loops))])
     gnlib.set_attribute(me, "be", "BOOLEAN", "EDGE", [i % 2 == 0 for i in range(len(me.edges))])
     gnlib.set_attribute(me, "bf", "BOOLEAN", "FACE", [i % 3 == 1 for i in range(len(me.polygons))])
-    uv = me.uv_layers.new(name="UVMap")
-    for li, l in enumerate(me.loops):
-        co = me.vertices[l.vertex_index].co
-        uv.data[li].uv = (co.x * 0.5 + 0.01 * li, co.y * 0.5)
 
 
-def extrude(name, mode, inputs=None, sel=None, geo=None):
-    c = Case(name)
+def closed_mesh(name):
+    """A closed mesh of quads and triangles: a cube with one face split into two triangles."""
+    me = bpy.data.meshes.new(name)
+    verts = [(x, y, z) for z in (0, 1) for y in (0, 1) for x in (0, 1)]
+    faces = [(0, 2, 3, 1), (4, 5, 7, 6), (0, 1, 5, 4), (2, 6, 7, 3), (0, 4, 6), (0, 6, 2), (1, 3, 7, 5)]
+    me.from_pydata([(x + 0.1 * y, y, z + 0.05 * x) for x, y, z in verts], [], faces)
+    me.update()
+    return me
+
+
+def dual(name, keep, me=None, geo=None, builtins=False):
+    c = Case(name, me)
     attrs(c)
-    ins = {k: (v(c) if callable(v) else v) for k, v in (inputs or {}).items()}
-    if sel is not None:
-        ins["Selection"] = c.pick(*sel)
-    nd = c.op("GeometryNodeExtrudeMesh", ins, geo=geo(c) if geo else None, mode=mode)
-    domain = {"VERTICES": "POINT", "EDGES": "EDGE", "FACES": "FACE"}[mode]
-    c.out("top", nd.outputs["Top"], domain)
-    c.out("side", nd.outputs["Side"], "FACE")
+    if builtins:
+        me = c.me
+        for n in ("material_index", "sharp_face", "id", "sharp_edge"):
+            if n in me.attributes:
+                me.attributes.remove(me.attributes[n])
+        gnlib.set_attribute(me, "material_index", "INT", "FACE", [i % 3 for i in range(len(me.polygons))])
+        gnlib.set_attribute(me, "sharp_face", "BOOLEAN", "FACE", [i % 2 == 0 for i in range(len(me.polygons))])
+        gnlib.set_attribute(me, "id", "INT", "POINT", [i * 5 % 11 for i in range(len(me.vertices))])
+        gnlib.set_attribute(me, "sharp_edge", "BOOLEAN", "EDGE", [i % 3 == 0 for i in range(len(me.edges))])
+    c.op("GeometryNodeDualMesh", {"Keep Boundaries": keep}, geo=geo(c) if geo else None)
     c.done()
 
 
 def cases():
-    for mode in ("VERTICES", "EDGES", "FACES"):
-        m = mode[0] + mode[1:].lower()
-        extrude("Extrude%s" % m, mode)
-        extrude("Extrude%sSel" % m, mode, {"Offset Scale": 0.7}, sel=(5, 2))
-        # A linked offset, since the socket's own value is hidden, and a scale that varies.
-        extrude("Extrude%sOffset" % m, mode, {"Offset": lambda c: c.vec(0.1, -0.2, 0.3), "Offset Scale": lambda c: c.imath("MODULO", c.idx(), 3)}, sel=(4, 3))
-    for ind in (False, True):
-        extrude("ExtrudeFacesGroup%d" % ind, "FACES", {"Individual": ind, "Offset Scale": 0.4}, sel=(3, 2))
-        extrude("ExtrudeFacesAll%d" % ind, "FACES", {"Individual": ind})
-    extrude("ExtrudeFacesGroupScale", "FACES", {"Individual": False, "Offset Scale": lambda c: c.imath("MODULO", c.idx(), 3)}, sel=(3, 2))
-    extrude("ExtrudeFacesMixed", "FACES", {"Individual": False}, sel=(3, 2), geo=lambda c: c.mixed())
+    for keep in (False, True):
+        dual("Dual%d" % keep, keep)
+        dual("DualClosed%d" % keep, keep, closed_mesh("DualClosed%d" % keep))
+    dual("DualGrid", False, gnlib.grid_mesh("DualGrid", 4))
+    dual("DualGridKeep", True, gnlib.grid_mesh("DualGridKeep", 4))
+    dual("DualMixed", False, geo=lambda c: c.mixed())
+    # Blender drops material_index and makes every face sharp, but keeps id, moved to the faces, and sharp_edge.
+    dual("DualBuiltins", True, gnlib.grid_mesh("DualBuiltins", 4), builtins=True)
 
 
 cases()
-bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "extrude_b52.blend"), compress=True)
-gnlib.record_geometry(os.path.join(OUT, "extrude_b52.json"))
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "dual_b52.blend"), compress=True)
+gnlib.record_geometry(os.path.join(OUT, "dual_b52.json"))
