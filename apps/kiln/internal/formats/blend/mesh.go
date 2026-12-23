@@ -552,7 +552,7 @@ func (r *reader) bools(a *attr, n int) []bool {
 	return out
 }
 
-// shapeKeys reads a mesh's relative shape keys, the reference key first.
+// shapeKeys reads a mesh's shape keys, relative or absolute, the reference key first.
 func (r *reader) shapeKeys(m *Mesh, key Value) {
 	if !key.Valid() {
 		return
@@ -561,10 +561,8 @@ func (r *reader) shapeKeys(m *Mesh, key Value) {
 	if len(blocks) == 0 {
 		return
 	}
-	if key.Int("type") != 1 {
-		r.warn("shape_keys", m.Name, "absolute shape keys are left out%s", keepGLTF)
-		return
-	}
+	// Key.type: absolute (0) or relative (1).
+	m.AbsoluteKeys, m.EvalTime = key.Int("type") == 0, key.Float("ctime")
 	ref := key.Deref("refkey")
 	var keys []ShapeKey
 	refIndex := 0
@@ -575,6 +573,12 @@ func (r *reader) shapeKeys(m *Mesh, key Value) {
 		k := ShapeKey{Name: kb.String("name"), Value: float32(kb.Float("curval")), Relative: int(kb.Int("relative")), Mute: kb.Int("flag")&1 != 0, SliderMin: float32(kb.Float("slidermin")), SliderMax: float32(kb.Float("slidermax")), VertexGroup: kb.String("vgroup")}
 		if !kb.Has("slidermax") {
 			k.SliderMin, k.SliderMax = 0, 1
+		}
+		// KeyBlock.pos holds the key's frame in hundreds of frames.
+		k.Frame, k.Interp = float64(float32(kb.Float("pos"))*100), int(kb.Int("type"))
+		if m.AbsoluteKeys {
+			// An absolute key is not relative to another nor masked, and its weight, which can pass 0 and 1 between keys, has no slider range.
+			k.Relative, k.VertexGroup, k.SliderMin, k.SliderMax = 0, "", -math.MaxFloat32, math.MaxFloat32
 		}
 		fs := r.f.Float32s(kb.Deref("data"))
 		if len(fs) < 3*len(m.Positions) {

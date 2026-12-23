@@ -526,7 +526,7 @@ func (bi *blendImport) clips() {
 		for _, u := range byAction[a] {
 			ch := u.slot.Channels()
 			for _, fc := range ch.Other {
-				if bakesInfluence(fc.Path) {
+				if bakesInfluence(fc.Path) || (u.keys && fc.Path == "eval_time" && u.o.Mesh.AbsoluteKeys) {
 					continue
 				}
 				bi.bd.drop("animation", u.o.Name, fmt.Sprintf("the action %q animates %s[%d], which kiln does not import", a.Name, fc.Path, fc.Index))
@@ -778,11 +778,22 @@ func slid(k blend.ShapeKey, v float64) float64 {
 	return max(float64(k.SliderMin), min(float64(k.SliderMax), v))
 }
 
-// keyWeights keys the morph weights of o's mesh by its shape keys' value curves, each key without one at its value.
+// keyWeights keys the morph weights of o's mesh by its shape keys' value curves, each key without one at its value, or for absolute keys by the weights its evaluation time curve gives them.
 func (bi *blendImport) keyWeights(c *ixClip, o *blend.Object, ch blend.Channels, frames []float64) {
 	morph := bi.morphs[o]
 	keys := o.Mesh.ShapeKeys[1:]
 	w := ixWeights{morph: morph}
+	if o.Mesh.AbsoluteKeys {
+		i := slices.IndexFunc(ch.Other, func(fc *blend.FCurve) bool { return fc.Path == "eval_time" })
+		if i < 0 {
+			return
+		}
+		for _, f := range frames {
+			w.values = append(w.values, o.Mesh.AbsoluteWeights(ch.Other[i].Eval(f)))
+		}
+		c.weights = append(c.weights, w)
+		return
+	}
 	for _, f := range frames {
 		vs := slices.Clone(morph.weights)
 		for i, k := range keys {
@@ -1063,7 +1074,7 @@ func (bi *blendImport) displace(o *blend.Object, m *blend.Mesh, normals [][3]flo
 	return &moved, d.Normals, m.Positions
 }
 
-// shapeKeys gives im the mesh's shape keys but the reference key as morph targets, each the offset from the key it is relative to, scaled at each vertex by the key's vertex group if it has one, at its value (0 when muted).
+// shapeKeys gives im the mesh's shape keys but the reference key as morph targets, each the offset from the key it is relative to, scaled at each vertex by the key's vertex group if it has one, at its value (0 when muted). Absolute keys are offsets from the reference key at their weights at the mesh's evaluation time.
 func (bi *blendImport) shapeKeys(o *blend.Object, m *blend.Mesh, im *ixMesh) *ixMorph {
 	if len(m.ShapeKeys) < 2 {
 		return nil
@@ -1091,6 +1102,9 @@ func (bi *blendImport) shapeKeys(o *blend.Object, m *blend.Mesh, im *ixMesh) *ix
 			w = 0
 		}
 		morph.weights = append(morph.weights, w)
+	}
+	if m.AbsoluteKeys {
+		morph.weights = m.AbsoluteWeights(m.EvalTime)
 	}
 	return morph
 }

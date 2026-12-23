@@ -175,7 +175,7 @@ func (m *Mesh) join(copies []meshCopy) *Mesh {
 			}
 			out.ShapeKeys = make([]ShapeKey, len(m.ShapeKeys))
 			for i, sk := range m.ShapeKeys {
-				out.ShapeKeys[i] = ShapeKey{Name: sk.Name, Value: sk.Value, Relative: sk.Relative, Mute: sk.Mute, SliderMin: sk.SliderMin, SliderMax: sk.SliderMax, VertexGroup: sk.VertexGroup}
+				out.ShapeKeys[i] = ShapeKey{Name: sk.Name, Value: sk.Value, Relative: sk.Relative, Mute: sk.Mute, SliderMin: sk.SliderMin, SliderMax: sk.SliderMax, VertexGroup: sk.VertexGroup, Frame: sk.Frame, Interp: sk.Interp}
 			}
 		}
 		for i, uv := range m.UVs {
@@ -259,7 +259,7 @@ func (m *Mesh) weld(into []int32, keep bool) *Mesh {
 	}
 	mean(out.Positions, m.Positions)
 	for _, sk := range m.ShapeKeys {
-		k := ShapeKey{Name: sk.Name, Value: sk.Value, Relative: sk.Relative, Mute: sk.Mute, SliderMin: sk.SliderMin, SliderMax: sk.SliderMax, VertexGroup: sk.VertexGroup, Positions: make([][3]float32, n)}
+		k := ShapeKey{Name: sk.Name, Value: sk.Value, Relative: sk.Relative, Mute: sk.Mute, SliderMin: sk.SliderMin, SliderMax: sk.SliderMax, VertexGroup: sk.VertexGroup, Frame: sk.Frame, Interp: sk.Interp, Positions: make([][3]float32, n)}
 		mean(k.Positions, sk.Positions)
 		out.ShapeKeys = append(out.ShapeKeys, k)
 	}
