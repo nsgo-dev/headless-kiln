@@ -1,6 +1,6 @@
-# Builds testdata/deform/fakeuser_<suffix>.blend, whose actions no object or NLA track plays but a fake user keeps, as a character's move library is stored: the armature Rig, which has animation data but no active action, and the fake-user actions Walk and Wave, which key its bones, Jump, which keys its bones and its own location, Spin, which keys only an object's rotation, and Smile, which keys a shape key; and Box, a mesh with the shape key Smile. fakeuser_<suffix>.glb is Blender's glTF export of it, which writes Walk, Wave and Jump as clips of the file's one armature and leaves out Spin and Smile.
+# Builds testdata/deform/actions/fakeuser_<suffix>.blend, whose actions no object or NLA track plays but a fake user keeps, as a character's move library is stored: the armature Rig, which has animation data but no active action, and the fake-user actions Walk and Wave, which key its bones, Jump, which keys its bones and its own location, Spin, which keys only an object's rotation, and Smile, which keys a shape key; and Box, a mesh with the shape key Smile. fakeuser_<suffix>.glb is Blender's glTF export of it, which writes Walk, Wave and Jump as clips of the file's one armature and leaves out Spin and Smile.
 #
-#   timeout 120 Blender -b --factory-startup --disable-autoexec --python make_fakeuser_fixtures.py -- <testdata dir>/deform <suffix>
+#   timeout 120 Blender -b --factory-startup --disable-autoexec --python make_fakeuser_fixtures.py -- <testdata dir>/deform/actions <suffix>
 import bpy
 import os
 import sys

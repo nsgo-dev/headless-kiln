@@ -1,6 +1,6 @@
-# Builds testdata/deform/smooth_<suffix>.blend, an empty whose custom properties are keyed by curves shaped by the Smooth (Gaussian) F-curve modifier: alone with its default settings and others, at partial influence, in a frame range blended in and out, over CONSTANT keys and baked samples, before a generator, a built-in function and a stepped modifier, muted over a stepped one, and after another modifier, where it does nothing, as a Cycles modifier after another does. smooth_<suffix>.json records what Blender evaluates each curve at.
+# Builds testdata/deform/actions/smooth_<suffix>.blend, an empty whose custom properties are keyed by curves shaped by the Smooth (Gaussian) F-curve modifier: alone with its default settings and others, at partial influence, in a frame range blended in and out, over CONSTANT keys and baked samples, before a generator, a built-in function and a stepped modifier, muted over a stepped one, and after another modifier, where it does nothing, as a Cycles modifier after another does. smooth_<suffix>.json records what Blender evaluates each curve at.
 #
-#   timeout 120 Blender -b --factory-startup --disable-autoexec --python make_smooth_fixtures.py -- <testdata dir>/deform <suffix>
+#   timeout 120 Blender -b --factory-startup --disable-autoexec --python make_smooth_fixtures.py -- <testdata dir>/deform/actions <suffix>
 import bpy
 import json
 import os

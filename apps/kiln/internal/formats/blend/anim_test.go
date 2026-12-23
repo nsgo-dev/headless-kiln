@@ -271,7 +271,7 @@ func TestFModifiersMatchBlender(t *testing.T) {
 
 // TestSmoothFModifierMatchesBlender evaluates every curve of the smooth fixture (testdata/gen/make_smooth_fixtures.py), each shaped by a Smooth (Gaussian) F-curve modifier with its settings, influence and frame range, over CONSTANT keys and baked samples, before other modifiers and after one, where it does nothing as a Cycles modifier after another does, at the frames Blender evaluated them at, within 1e-5, with nothing reported.
 func TestSmoothFModifierMatchesBlender(t *testing.T) {
-	data, err := os.ReadFile("testdata/deform/smooth_b52.json")
+	data, err := os.ReadFile("testdata/deform/actions/smooth_b52.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -282,7 +282,7 @@ func TestSmoothFModifierMatchesBlender(t *testing.T) {
 	if err := json.Unmarshal(data, &g); err != nil {
 		t.Fatal(err)
 	}
-	sc := readFixture(t, "deform/smooth_b52")
+	sc := readFixture(t, "deform/actions/smooth_b52")
 	for _, w := range sc.Warnings {
 		t.Errorf("warning %+v", w)
 	}
