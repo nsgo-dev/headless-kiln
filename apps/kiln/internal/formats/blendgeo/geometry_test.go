@@ -591,6 +591,36 @@ func TestMeshBoolean(t *testing.T) {
 	checkGeometryFixture(t, "mesh/boolean_b52")
 }
 
+// TestMeshBevel holds Mesh Bevel to Blender, its elements matched to Blender's by position, as blendgen.BevelMesh orders them its own way, and the settings it does not evaluate to errors.
+func TestMeshBevel(t *testing.T) {
+	geomAlign = true
+	t.Cleanup(func() { geomAlign = false })
+	checkGeometryFixture(t, "mesh/bevel_b52")
+	data, err := os.ReadFile(filepath.Join("testdata", "mesh", "bevel_b52.blend"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sc, err := blend.Read(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := 0
+	for _, o := range sc.Objects {
+		if !strings.HasPrefix(o.Name, "Unsupported") {
+			continue
+		}
+		seen++
+		if _, err := gn.EvalModifierGeometry(env, o, o.Mesh, o.Modifiers[0]); err == nil {
+			t.Errorf("%s: no error", o.Name)
+		} else {
+			t.Logf("%s: %v", o.Name, err)
+		}
+	}
+	if seen == 0 {
+		t.Error("no Unsupported objects")
+	}
+}
+
 // TestDualMesh holds Dual Mesh to Blender with and without its boundary.
 func TestDualMesh(t *testing.T) { checkGeometryFixture(t, "mesh/dual_b52") }
 
