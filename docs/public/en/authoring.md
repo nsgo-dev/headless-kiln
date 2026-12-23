@@ -191,6 +191,7 @@ Some mesh, texture and animation operations used to have two or more commands, o
 | `gen mesh glider` | `meshgliderplane` |
 | `gen mesh gondolalift` | `meshgondola` |
 | `gen mesh tractor` | `meshtractorfarm` |
+| `gen mesh welder` | `meshweldingcart` |
 | `trimpack` | `trimtex` |
 | `texdiff` | `diff` |
 | `texchannel` | `texchan` and `texinvert` |

@@ -21,12 +21,6 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
 )
 
-var MeshweldingcartCommand = &clikit.Command{
-	Name:    "meshweldingcart",
-	Summary: "Generate procedural workshop MIG/TIG welder, twin-tank oxy-acetylene, and sci-fi plasma-cutter cart GLBs",
-	Define:  mwldcDefine,
-}
-
 const (
 	mwldcStyleMIG    = "mig"
 	mwldcStyleOxy    = "oxy"
@@ -112,71 +106,75 @@ func mwldcResolveMaterial(style, mat string) string {
 	}
 }
 
-func mwldcDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath  string
-		style    string
-		length   float64
-		width    float64
-		height   float64
-		material string
-		lit      bool
-		helmet   bool
-		seed     int64
-		asJSON   bool
-	)
+// mwldcStyles maps the -preset values of gen mesh welder that build the workshop MIG/TIG welder cart, twin-tank oxy-acetylene cart and sci-fi plasma-cutter cart kiln gen mesh weldingcart made, before it was merged into welder, to that builder's own style names.
+var mwldcStyles = map[string]string{"mig-tig": mwldcStyleMIG, "twin-tank": mwldcStyleOxy, "plasma-cutter": mwldcStylePlasma}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mwldcDefaultStyle, "welding cart `style`: mig, oxy, or plasma")
-	fs.Float64Var(&length, "length", 0, "overall cart `length` in metres (0 uses style default; range [0.45, 2.4])")
-	fs.Float64Var(&width, "width", 0, "overall cart `width` in metres (0 uses style default; range [0.3, 1.4])")
-	fs.Float64Var(&height, "height", 0, "overall cart `height` in metres (0 uses style default; range [0.65, 2.0])")
-	fs.StringVar(&material, "material", mwldcDefaultMaterial, "finish `preset`: auto, blue, red, steel, weathered, or scifi")
-	fs.BoolVar(&lit, "lit", true, "illuminate digital amp readout, power status LEDs, and plasma indicators")
-	fs.BoolVar(&helmet, "helmet", true, "place a welding helmet with auto-darkening visor on the top shelf")
-	fs.Int64Var(&seed, "seed", mwldcDefaultSeed, "deterministic PRNG `seed` for cable, coil, and detail variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// mwldcOnly are the flags that only those presets read.
+var mwldcOnly = []string{"length", "width", "height", "material", "lit"}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh weldingcart takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh weldingcart needs -o <output.glb>")
-		}
+// mwldcFlags are those presets' own flags.
+type mwldcFlags struct {
+	length, width, height float64
+	material              string
+	lit                   bool
+}
 
-		opts := mwldcOptions{
-			Style:    style,
-			Length:   length,
-			Width:    width,
-			Height:   height,
-			Material: material,
-			Lit:      lit,
-			Helmet:   helmet,
-			Seed:     seed,
-		}
-		norm, err := mwldcNormalizeOptions(opts)
-		if err != nil {
-			return clikit.Usagef("%v", err)
-		}
+func (f *mwldcFlags) define(fs *flag.FlagSet) {
+	fs.Float64Var(&f.length, "length", 0, "with -preset mig-tig, twin-tank or plasma-cutter, overall cart `length` in metres (0 uses the preset default; range [0.45, 2.4])")
+	fs.Float64Var(&f.width, "width", 0, "with -preset mig-tig, twin-tank or plasma-cutter, overall cart `width` in metres (0 uses the preset default; range [0.3, 1.4])")
+	fs.Float64Var(&f.height, "height", 0, "with -preset mig-tig, twin-tank or plasma-cutter, overall cart `height` in metres (0 uses the preset default; range [0.65, 2.0])")
+	fs.StringVar(&f.material, "material", mwldcDefaultMaterial, "with -preset mig-tig, twin-tank or plasma-cutter, finish `preset`: auto, blue, red, steel, weathered, or scifi")
+	fs.BoolVar(&f.lit, "lit", true, "with -preset mig-tig, twin-tank or plasma-cutter, light the digital amp readout, power status LEDs and plasma indicators")
+}
 
-		rep, err := mwldcWriteGLB(outPath, norm)
-		if err != nil {
-			return err
-		}
+// mwldcArgs are the welder flags those presets read besides their own.
+type mwldcArgs struct {
+	preset string
+	helmet bool
+	seed   int64
+	out    string
+	asJSON bool
+	flags  mwldcFlags
+}
 
-		doc := mwldcResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshweldingcart"},
-			mwldcReport: rep,
+// mwldcRun builds -preset mig-tig, twin-tank or plasma-cutter; the welder's -helmet and -seed defaults (true and 1) are the cart builder's own.
+func mwldcRun(a *clikit.IO, set map[string]bool, v mwldcArgs) error {
+	for _, name := range []string{"scale", "cables", "color"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -preset %s", name, v.preset)
 		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, mat=%s, %.3gx%.3gx%.3gm, lit=%v, helmet=%v, seed=%d, %d verts, %d tris, mats=%d)\n",
-				rep.Output, rep.Style, rep.Material, rep.Length, rep.Width, rep.Height, rep.Lit, rep.Helmet, rep.Seed,
-				rep.Vertices, rep.Triangles, len(rep.Materials))
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+	opts := mwldcOptions{
+		Style:    mwldcStyles[v.preset],
+		Length:   v.flags.length,
+		Width:    v.flags.width,
+		Height:   v.flags.height,
+		Material: v.flags.material,
+		Lit:      v.flags.lit,
+		Helmet:   v.helmet,
+		Seed:     v.seed,
+	}
+	norm, err := mwldcNormalizeOptions(opts)
+	if err != nil {
+		return clikit.Usagef("%v", err)
+	}
+
+	rep, err := mwldcWriteGLB(v.out, norm)
+	if err != nil {
+		return err
+	}
+	rep.Style = v.preset
+
+	doc := mwldcResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshwelder"},
+		mwldcReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (preset=%s, mat=%s, %.3gx%.3gx%.3gm, lit=%v, helmet=%v, seed=%d, %d verts, %d tris, mats=%d)\n",
+			rep.Output, rep.Style, rep.Material, rep.Length, rep.Width, rep.Height, rep.Lit, rep.Helmet, rep.Seed,
+			rep.Vertices, rep.Triangles, len(rep.Materials))
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 func mwldcNormalizeOptions(opts mwldcOptions) (mwldcOptions, error) {
@@ -1813,7 +1811,7 @@ func mwldcBuildScene(opts mwldcOptions) (*scenemodel.Built, mwldcReport, error) 
 func mwldcWriteGLB(outPath string, opts mwldcOptions) (mwldcReport, error) {
 	outPath = strings.TrimSpace(outPath)
 	if outPath == "" {
-		return mwldcReport{}, fmt.Errorf("gen mesh weldingcart: output path is empty")
+		return mwldcReport{}, fmt.Errorf("gen mesh welder: output path is empty")
 	}
 	built, rep, err := mwldcBuildScene(opts)
 	if err != nil {
@@ -1821,7 +1819,7 @@ func mwldcWriteGLB(outPath string, opts mwldcOptions) (mwldcReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mwldcReport{}, fmt.Errorf("gen mesh weldingcart: export GLB: %w", err)
+		return mwldcReport{}, fmt.Errorf("gen mesh welder: export GLB: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
 		return mwldcReport{}, err

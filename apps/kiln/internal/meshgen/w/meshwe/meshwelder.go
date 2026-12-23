@@ -27,7 +27,7 @@ const (
 
 var MeshwelderCommand = &clikit.Command{
 	Name:    "meshwelder",
-	Summary: "Generate procedural welding cart, oxy-acetylene trolley, robotic arm, spot welder, portable inverter, and plasma rig GLBs",
+	Summary: "Generate procedural welding cart, oxy-acetylene trolley, robotic arm, spot welder, portable inverter, plasma rig, MIG/TIG cart, twin-tank oxy-acetylene cart, and plasma-cutter cart GLBs",
 	Define:  mwldWelderDefine,
 }
 
@@ -70,16 +70,18 @@ func mwldWelderDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error 
 		color   string
 		seed    int64
 		asJSON  bool
+		cart    mwldcFlags
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", mwldDefaultPreset, "welder `preset`: mig, oxy, robot, spot, portable, or plasma")
+	fs.StringVar(&preset, "preset", mwldDefaultPreset, "welder `preset`: mig, oxy, robot, spot, portable, or plasma, or mig-tig, twin-tank, or plasma-cutter for the workshop MIG/TIG welder cart, twin-tank oxy-acetylene cart and sci-fi plasma-cutter cart, which take -length, -width, -height, -material and -lit")
 	fs.Float64Var(&scale, "scale", mwldDefaultScale, "uniform `scale` multiplier (> 0)")
 	fs.BoolVar(&helmet, "helmet", mwldDefaultHelmet, "include a welding hood/helmet resting on the unit")
 	fs.BoolVar(&cables, "cables", mwldDefaultCables, "include coiled torch, hose, and ground clamp cables")
 	fs.StringVar(&color, "color", "", "body paint `color` theme: blue, red, yellow, industrial, or scifi (default per preset)")
 	fs.Int64Var(&seed, "seed", mwldDefaultSeed, "deterministic PRNG `seed` for pose and cable variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	cart.define(fs)
 
 	return func(args []string) error {
 		if len(args) != 0 {
@@ -91,10 +93,20 @@ func mwldWelderDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error 
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if _, ok := mwldcStyles[preset]; ok {
+			return mwldcRun(a, set, mwldcArgs{preset: preset, helmet: helmet, seed: seed, out: outPath, asJSON: asJSON, flags: cart})
+		}
 		switch preset {
 		case "mig", "oxy", "robot", "spot", "portable", "plasma":
 		default:
-			return clikit.Usagef("-preset must be mig, oxy, robot, spot, portable, or plasma, got %q", preset)
+			return clikit.Usagef("-preset must be mig, oxy, robot, spot, portable, plasma, mig-tig, twin-tank, or plasma-cutter, got %q", preset)
+		}
+		for _, name := range mwldcOnly {
+			if set[name] {
+				return clikit.Usagef("-%s applies to -preset mig-tig, twin-tank, or plasma-cutter only", name)
+			}
 		}
 
 		if math.IsNaN(scale) || math.IsInf(scale, 0) || scale <= 0 {
