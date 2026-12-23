@@ -3,6 +3,7 @@ package blendgen
 import (
 	"compress/gzip"
 	"encoding/json"
+	"fmt"
 	"math"
 	"os"
 	"slices"
@@ -20,17 +21,19 @@ type remeshGolden struct {
 	Polygons               [][]int32
 }
 
-// remeshApprox are the meshes whose distances OpenVDB, which Blender's Remesh runs, approximates: away from faces that run along the grid it misjudges the distance of some voxels, which moves vertices by up to a fifth of a voxel, a few near sharp edges up to half of one, and on a mesh that is open or intersects itself it decides inside differently. Each holds the counts (unless loose) and each of Blender's vertices within near voxels of one of kiln's, and the volume within volume relative; near 0 skips the vertices.
+// remeshApprox are the meshes kiln remeshes only approximately. In Voxel mode OpenVDB, which Blender runs, misjudges the distance of some voxels away from faces that run along the grid, which moves vertices by up to a fifth of a voxel, a few near sharp edges up to half of one. In the octree modes a sphere centred on the grid has edges in the grid's planes, where Blender takes the normal of a face other than kiln's for some Sharp vertices. On a mesh that is open or intersects itself both decide inside differently. Each holds the counts (unless loose) and each of Blender's vertices within near voxels, or cells in the octree modes, of one of kiln's, and the volume within volume relative; near 0 skips the vertices.
 var remeshApprox = map[string]struct {
 	near, volume float64
 	loose        bool
 }{
-	"Torus":    {near: 0.2, volume: 1e-3},
-	"TwoBoxes": {near: 0.5, volume: 1e-3},
-	"Monkey":   {volume: 0.05, loose: true},
+	"Torus":        {near: 0.2, volume: 1e-3},
+	"TwoBoxes":     {near: 0.5, volume: 1e-3},
+	"Monkey":       {volume: 0.05, loose: true},
+	"SharpCentred": {near: 0.6, volume: 1e-3},
+	"SmoothMonkey": {volume: 0.05, loose: true},
 }
 
-// TestRemeshMatchesBlender holds the Remesh modifier's Voxel mode to the meshes Blender evaluates: the counts exactly, each of Blender's vertices within 1e-4 of one of kiln's, each of its faces one of kiln's, the enclosed volume within 1e-5 relative and the shading, with remeshApprox's looser bounds where OpenVDB approximates; the settings kiln does not evaluate are errors.
+// TestRemeshMatchesBlender holds the Remesh modifier to the meshes Blender evaluates: the counts exactly, each of Blender's vertices within 1e-4 of one of kiln's, each of its faces one of kiln's, the enclosed volume within 1e-5 relative (1e-3 in the octree modes) and the shading, the octree modes vertex for vertex and corner for corner, with remeshApprox's looser bounds where kiln approximates; the settings kiln does not evaluate are errors.
 func TestRemeshMatchesBlender(t *testing.T) {
 	f, err := os.Open("testdata/remesh_b52.json.gz")
 	if err != nil {
@@ -81,9 +84,13 @@ func TestRemeshMatchesBlender(t *testing.T) {
 			}
 			ap, approx := remeshApprox[o.Name]
 			near, volume := 1e-4, 1e-5
+			octree := o.Modifiers[0].Value.Int("mode") != remeshVoxel
+			if octree {
+				// Blender measures a quad that is not flat across a diagonal other than kiln's.
+				volume = 1e-3
+			}
 			if approx {
-				vs := o.Modifiers[0].Value.Float("voxel_size")
-				near, volume = ap.near*vs, ap.volume
+				near, volume = ap.near*remeshUnit(o), ap.volume
 			}
 			if (len(m.Positions) != w.Vertices || len(m.Edges) != w.Edges || m.Faces() != w.Faces) && !ap.loose {
 				t.Errorf("got %d vertices, %d edges and %d faces, want %d, %d and %d", len(m.Positions), len(m.Edges), m.Faces(), w.Vertices, w.Edges, w.Faces)
@@ -95,6 +102,10 @@ func TestRemeshMatchesBlender(t *testing.T) {
 				t.Errorf("smooth %v, want %v", smooth, w.Smooth)
 			}
 			if near == 0 {
+				return
+			}
+			if octree && !approx {
+				remeshSameOrder(t, m, w)
 				return
 			}
 			// Kiln's vertex at each of Blender's, found through a grid of cells at least near wide.
@@ -164,4 +175,50 @@ func TestRemeshMatchesBlender(t *testing.T) {
 	if seen != len(raw)-1+len(unsupported) {
 		t.Errorf("found %d of the %d objects", seen, len(raw)-1+len(unsupported))
 	}
+}
+
+// remeshSameOrder holds a mesh of the octree modes to Blender's vertex for vertex, within 1e-4, and face for face in any order, each with the same corners from the same one.
+func remeshSameOrder(t *testing.T, m *blend.Mesh, w remeshGolden) {
+	t.Helper()
+	bad := 0
+	for v, p := range w.Positions {
+		if v < len(m.Positions) && dist3(f64(m.Positions[v]), p) > 1e-4 {
+			if bad++; bad <= 5 {
+				t.Errorf("vertex %d at %v, want %v", v, m.Positions[v], p)
+			}
+		}
+	}
+	if bad > 0 {
+		t.Fatalf("%d of Blender's %d vertices elsewhere", bad, len(w.Positions))
+	}
+	faces := map[string]bool{}
+	for f := range m.Faces() {
+		a, b := m.Face(f)
+		faces[fmt.Sprint(m.CornerVerts[a:b])] = true
+	}
+	for _, p := range w.Polygons {
+		if !faces[fmt.Sprint(p)] {
+			if bad++; bad <= 5 {
+				t.Errorf("Blender's face %v is not kiln's", p)
+			}
+		}
+	}
+	if bad > 0 {
+		t.Fatalf("%d of Blender's %d faces missing", bad, len(w.Polygons))
+	}
+}
+
+// remeshUnit is the voxel size of an object's Remesh modifier in Voxel mode, and the width of its octree's cells in the others.
+func remeshUnit(o *blend.Object) float64 {
+	val := o.Modifiers[0].Value
+	if val.Int("mode") == remeshVoxel {
+		return val.Float("voxel_size")
+	}
+	lo, hi := f64(o.Mesh.Positions[0]), f64(o.Mesh.Positions[0])
+	for _, p := range o.Mesh.Positions {
+		for a := range 3 {
+			lo[a], hi[a] = min(lo[a], float64(p[a])), max(hi[a], float64(p[a]))
+		}
+	}
+	return max(hi[0]-lo[0], hi[1]-lo[1], hi[2]-lo[2]) / min(val.Float("scale"), remeshMaxScale) / float64(int64(1)<<val.Int("depth"))
 }
