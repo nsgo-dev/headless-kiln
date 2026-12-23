@@ -4,6 +4,7 @@ import (
 	"flag"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormeshbathtub"
@@ -13,7 +14,7 @@ import (
 
 var MeshambulanceCommand = &clikit.Command{
 	Name:    "meshambulance",
-	Summary: "Generate procedural emergency ambulance GLBs (box, van, military, vintage, cyberpunk)",
+	Summary: "Generate procedural emergency ambulance GLBs (box, van, military, vintage, cyberpunk, modular, euro, field)",
 	Define:  mambDefine,
 }
 
@@ -40,10 +41,11 @@ func mambDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		tireColor   string
 		lightColor  string
 		asJSON      bool
+		van         mambvFlags
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&preset, "preset", defaults.Preset, "ambulance `preset`: box, van, military, vintage, or cyberpunk")
+	fs.StringVar(&preset, "preset", defaults.Preset, "ambulance `preset`: box, van, military, vintage, or cyberpunk, or modular, euro, or field for the detailed modular box EMS ambulance, European high-roof paramedic van and 4x4 military field ambulance, which take -open and -lit and default to 2.35 x 6.40 x 2.85 m")
 	fs.Float64Var(&length, "length", defaults.Length, "overall vehicle `length` in meters (> 0)")
 	fs.Float64Var(&width, "width", defaults.Width, "overall vehicle `width` in meters (> 0)")
 	fs.Float64Var(&height, "height", defaults.Height, "overall vehicle `height` in meters (> 0)")
@@ -57,6 +59,7 @@ func mambDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.StringVar(&tireColor, "tire-color", defaults.TireColor, "rubber tire and underbody PBR base `color` in #RRGGBB hex")
 	fs.StringVar(&lightColor, "light-color", defaults.LightColor, "emergency lightbar and strobe emissive `color` in #RRGGBB hex")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	van.define(fs)
 
 	return func(args []string) error {
 		if len(args) != 0 {
@@ -68,10 +71,22 @@ func mambDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		preset = strings.ToLower(strings.TrimSpace(preset))
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if slices.Contains(mambvStyles, preset) {
+			return mambvRun(a, set, mambvArgs{
+				style: preset, width: width, length: length, height: height, seed: seed, out: outPath, asJSON: asJSON, flags: van,
+			})
+		}
 		switch preset {
 		case "box", "van", "military", "vintage", "cyberpunk":
 		default:
-			return clikit.Usagef("-preset must be box, van, military, vintage, or cyberpunk, got %q", preset)
+			return clikit.Usagef("-preset must be box, van, military, vintage, cyberpunk, modular, euro, or field, got %q", preset)
+		}
+		for _, name := range mambvOnly {
+			if set[name] {
+				return clikit.Usagef("-%s applies to -preset modular, euro, or field only", name)
+			}
 		}
 
 		if math.IsNaN(length) || math.IsInf(length, 0) || length <= 0 {

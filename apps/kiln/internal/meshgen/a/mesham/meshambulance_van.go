@@ -30,12 +30,6 @@ const (
 	mambvDefaultSeed   = int64(1)
 )
 
-var MeshambulancevanCommand = &clikit.Command{
-	Name:    "meshambulancevan",
-	Summary: "Generate procedural modular box EMS ambulance, European high-roof paramedic van, and 4x4 military field ambulance GLBs",
-	Define:  mambvDefine,
-}
-
 type mambvOptions struct {
 	Style  string
 	Width  float64
@@ -80,79 +74,87 @@ func mambvDefaultOptions() mambvOptions {
 	}
 }
 
-func mambvDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	defaults := mambvDefaultOptions()
-	var (
-		outPath string
-		style   string
-		width   float64
-		depth   float64
-		height  float64
-		open    bool
-		lit     bool
-		seed    int64
-		asJSON  bool
-	)
+// mambvStyles are the -preset values of gen mesh ambulance that build the modular box EMS ambulance, European high-roof paramedic van and 4x4 military field ambulance kiln gen mesh ambulancevan made before it was merged into ambulance.
+var mambvStyles = []string{"modular", "euro", "field"}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", defaults.Style, "ambulance `style`: modular, euro, or field")
-	fs.Float64Var(&width, "width", defaults.Width, "overall body `width` in meters (1.6..3.6)")
-	fs.Float64Var(&depth, "depth", defaults.Depth, "overall bumper-to-bumper `depth` in meters (4.2..9.5)")
-	fs.Float64Var(&height, "height", defaults.Height, "overall roof `height` in meters (2.0..4.2)")
-	fs.BoolVar(&open, "open", defaults.Open, "open rear twin medical bay doors to expose interior stretcher cot")
-	fs.BoolVar(&lit, "lit", defaults.Lit, "enable emissive headlights, emergency roof lightbar, and perimeter scene flashers")
-	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic PRNG `seed` for antenna angle, wheel rotation, and equipment variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// mambvOnly are the flags that only those presets read.
+var mambvOnly = []string{"open", "lit"}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh ambulancevan takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh ambulancevan needs -o <output.glb>")
-		}
+// mambvFlags are those presets' own flags.
+type mambvFlags struct {
+	open bool
+	lit  bool
+}
 
-		styleNorm := strings.ToLower(strings.TrimSpace(style))
-		if !mambvValidStyle(styleNorm) {
-			return clikit.Usagef("-style must be modular, euro, or field, got %q", style)
-		}
+func (f *mambvFlags) define(fs *flag.FlagSet) {
+	fs.BoolVar(&f.open, "open", false, "with -preset modular, euro or field, open the rear twin medical bay doors to expose the interior stretcher cot")
+	fs.BoolVar(&f.lit, "lit", false, "with -preset modular, euro or field, light the headlights, emergency roof lightbar and perimeter scene flashers")
+}
 
-		if math.IsNaN(width) || math.IsInf(width, 0) || width < 1.6 || width > 3.6 {
-			return clikit.Usagef("-width must be in [1.6, 3.6], got %v", width)
-		}
-		if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < 4.2 || depth > 9.5 {
-			return clikit.Usagef("-depth must be in [4.2, 9.5], got %v", depth)
-		}
-		if math.IsNaN(height) || math.IsInf(height, 0) || height < 2.0 || height > 4.2 {
-			return clikit.Usagef("-height must be in [2.0, 4.2], got %v", height)
-		}
+// mambvArgs are the ambulance flags those presets read besides their own.
+type mambvArgs struct {
+	style                 string
+	width, length, height float64
+	seed                  int64
+	out                   string
+	asJSON                bool
+	flags                 mambvFlags
+}
 
-		opts := mambvOptions{
-			Style:  styleNorm,
-			Width:  width,
-			Depth:  depth,
-			Height: height,
-			Open:   open,
-			Lit:    lit,
-			Seed:   seed,
-		}
-
-		rep, err := mambvWriteGLB(outPath, opts)
-		if err != nil {
-			return err
-		}
-
-		doc := mambvResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshambulancevan"},
-			mambvReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, width=%.2fm, depth=%.2fm, height=%.2fm, open=%v, lit=%v, verts=%d, tris=%d, submeshes=%d)\n",
-				rep.Output, rep.Style, rep.Width, rep.Depth, rep.Height, rep.Open, rep.Lit, rep.Vertices, rep.Triangles, rep.Submeshes)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
+func mambvPick[T any](set map[string]bool, name string, flagValue, styleDefault T) T {
+	if set[name] {
+		return flagValue
 	}
+	return styleDefault
+}
+
+// mambvRun builds -preset modular, euro or field with those builds' own defaults for every flag left unset: 2.35 m wide, 6.40 m long, 2.85 m high and seed 1.
+func mambvRun(a *clikit.IO, set map[string]bool, v mambvArgs) error {
+	for _, name := range []string{"door-open", "wheel-radius", "segments", "paint-color", "stripe-color", "cross-color", "tire-color", "light-color"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -preset %s", name, v.style)
+		}
+	}
+	d := mambvDefaultOptions()
+	width := mambvPick(set, "width", v.width, d.Width)
+	depth := mambvPick(set, "length", v.length, d.Depth)
+	height := mambvPick(set, "height", v.height, d.Height)
+	seed := mambvPick(set, "seed", v.seed, d.Seed)
+
+	if math.IsNaN(width) || math.IsInf(width, 0) || width < 1.6 || width > 3.6 {
+		return clikit.Usagef("-width must be in [1.6, 3.6] with -preset %s, got %v", v.style, width)
+	}
+	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < 4.2 || depth > 9.5 {
+		return clikit.Usagef("-length must be in [4.2, 9.5] with -preset %s, got %v", v.style, depth)
+	}
+	if math.IsNaN(height) || math.IsInf(height, 0) || height < 2.0 || height > 4.2 {
+		return clikit.Usagef("-height must be in [2.0, 4.2] with -preset %s, got %v", v.style, height)
+	}
+
+	opts := mambvOptions{
+		Style:  v.style,
+		Width:  width,
+		Depth:  depth,
+		Height: height,
+		Open:   v.flags.open,
+		Lit:    v.flags.lit,
+		Seed:   seed,
+	}
+
+	rep, err := mambvWriteGLB(v.out, opts)
+	if err != nil {
+		return err
+	}
+
+	doc := mambvResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshambulance"},
+		mambvReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (preset=%s, width=%.2fm, length=%.2fm, height=%.2fm, open=%v, lit=%v, verts=%d, tris=%d, submeshes=%d)\n",
+			rep.Output, rep.Style, rep.Width, rep.Depth, rep.Height, rep.Open, rep.Lit, rep.Vertices, rep.Triangles, rep.Submeshes)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 func mambvValidStyle(s string) bool {
@@ -285,10 +287,10 @@ func (b *mambvBuilder) sub(slot mambvSlot) *mambvSubmesh {
 func mambvBuild(opts mambvOptions) (*scenemodel.Built, mambvReport, error) {
 	style := strings.ToLower(strings.TrimSpace(opts.Style))
 	if !mambvValidStyle(style) {
-		return nil, mambvReport{}, fmt.Errorf("gen mesh ambulancevan: unsupported style %q", opts.Style)
+		return nil, mambvReport{}, fmt.Errorf("gen mesh ambulance: unsupported style %q", opts.Style)
 	}
 	if opts.Width <= 0 || opts.Depth <= 0 || opts.Height <= 0 {
-		return nil, mambvReport{}, fmt.Errorf("gen mesh ambulancevan: dimensions must be > 0")
+		return nil, mambvReport{}, fmt.Errorf("gen mesh ambulance: dimensions must be > 0")
 	}
 
 	b := mambvNewBuilder(opts.Seed)
@@ -357,7 +359,7 @@ func mambvBuild(opts mambvOptions) (*scenemodel.Built, mambvReport, error) {
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("ambulance_van")
 	if err := root.AddChild(node); err != nil {
-		return nil, mambvReport{}, fmt.Errorf("gen mesh ambulancevan: build scene graph: %w", err)
+		return nil, mambvReport{}, fmt.Errorf("gen mesh ambulance: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -426,7 +428,7 @@ func mambvBuild(opts mambvOptions) (*scenemodel.Built, mambvReport, error) {
 
 func mambvWriteGLB(outPath string, opts mambvOptions) (mambvReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mambvReport{}, errors.New("gen mesh ambulancevan: output path is required")
+		return mambvReport{}, errors.New("gen mesh ambulance: output path is required")
 	}
 	built, rep, err := mambvBuild(opts)
 	if err != nil {
@@ -434,13 +436,13 @@ func mambvWriteGLB(outPath string, opts mambvOptions) (mambvReport, error) {
 	}
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mambvReport{}, fmt.Errorf("gen mesh ambulancevan: export glb: %w", err)
+		return mambvReport{}, fmt.Errorf("gen mesh ambulance: export glb: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mambvReport{}, fmt.Errorf("gen mesh ambulancevan: mkdir: %w", err)
+		return mambvReport{}, fmt.Errorf("gen mesh ambulance: mkdir: %w", err)
 	}
 	if err := mambvWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mambvReport{}, fmt.Errorf("gen mesh ambulancevan: write %s: %w", outPath, err)
+		return mambvReport{}, fmt.Errorf("gen mesh ambulance: write %s: %w", outPath, err)
 	}
 	rep.Output = outPath
 	return rep, nil
