@@ -2,7 +2,6 @@ package meshcr
 
 import (
 	"errors"
-	"flag"
 	"fmt"
 	"math"
 	"os"
@@ -32,12 +31,6 @@ const (
 	mcrnbFloodEmissive  = float32(3.6)
 	mcrnbBeaconEmissive = float32(4.2)
 )
-
-var MeshcraneboomCommand = &clikit.Command{
-	Name:    "meshcraneboom",
-	Summary: "Generate procedural heavy industrial lifting crane GLBs (tower, mobile, gantry)",
-	Define:  mcrnbDefine,
-}
 
 type mcrnbOptions struct {
 	Style  string
@@ -72,81 +65,76 @@ type mcrnbResult struct {
 	mcrnbReport
 }
 
-func mcrnbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath string
-		style   string
-		width   float64
-		depth   float64
-		height  float64
-		yaw     float64
-		lit     bool
-		seed    int64
-		asJSON  bool
-	)
+// mcrnbStyles maps the -style values of gen mesh cranetower and gen mesh cranetruck that build the skyscraper lattice tower crane, shipyard rail gantry crane and all-terrain telescopic boom crane kiln gen mesh craneboom made, before it was merged into them, to that builder's own style names.
+var mcrnbStyles = map[string]string{"skyscraper": "tower", "rail-gantry": "gantry", "all-terrain": "mobile"}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mcrnbDefaultStyle, "industrial crane `style`: tower, mobile, or gantry")
-	fs.Float64Var(&width, "width", 0, "overall width in `metres` along X (0 uses style default)")
-	fs.Float64Var(&depth, "depth", 0, "overall depth in `metres` along Z (0 uses style default)")
-	fs.Float64Var(&height, "height", 0, "overall height in `metres` along Y (0 uses style default)")
-	fs.Float64Var(&yaw, "yaw", mcrnbDefaultYaw, "boom slewing `angle` in degrees (-180..180)")
-	fs.BoolVar(&lit, "lit", mcrnbDefaultLit, "illuminate cab interior, boom floodlights, and red aviation mast beacon")
-	fs.Int64Var(&seed, "seed", mcrnbDefaultSeed, "deterministic PRNG `seed` for trolley, hoist, and rigging variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// mcrnbArgs are the flags those styles read.
+type mcrnbArgs struct {
+	command              string
+	style                string
+	width, depth, height float64
+	yaw                  float64
+	yawFlag              string
+	lit                  bool
+	seed                 int64
+	out                  string
+	asJSON               bool
+}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh craneboom takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh craneboom needs -o <output.glb>")
-		}
-
-		style = strings.ToLower(strings.TrimSpace(style))
-		if !mcrnbValidStyle(style) {
-			return clikit.Usagef("-style must be tower, mobile, or gantry, got %q", style)
-		}
-		if err := mcrnbValidateDim("-width", width); err != nil {
-			return clikit.Usagef("%v", err)
-		}
-		if err := mcrnbValidateDim("-depth", depth); err != nil {
-			return clikit.Usagef("%v", err)
-		}
-		if err := mcrnbValidateDim("-height", height); err != nil {
-			return clikit.Usagef("%v", err)
-		}
-		if err := mcrnbValidateYaw(yaw); err != nil {
-			return clikit.Usagef("%v", err)
-		}
-
-		opts := mcrnbOptions{
-			Style:  style,
-			Width:  width,
-			Depth:  depth,
-			Height: height,
-			Yaw:    yaw,
-			Lit:    lit,
-			Seed:   seed,
-		}
-
-		rep, err := mcrnbWriteGLB(outPath, opts)
-		if err != nil {
-			return err
-		}
-
-		doc := mcrnbResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshcraneboom"},
-			mcrnbReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, %.2fx%.2fx%.2fm, yaw=%.1fdeg, lit=%t, verts=%d, tris=%d, submeshes=%d)\n",
-				rep.Output, rep.Style, rep.Width, rep.Depth, rep.Height, rep.Yaw, rep.Lit,
-				rep.Vertices, rep.Triangles, rep.Submeshes)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
+func mcrnbPick[T any](set map[string]bool, name string, flagValue, styleDefault T) T {
+	if set[name] {
+		return flagValue
 	}
+	return styleDefault
+}
+
+// mcrnbRun builds -style skyscraper, rail-gantry or all-terrain with that builder's own defaults for every flag left unset: the style's own size, a 20 degree slew, lights on and seed 1.
+func mcrnbRun(a *clikit.IO, set map[string]bool, rejected []string, v mcrnbArgs) error {
+	for _, name := range rejected {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.style)
+		}
+	}
+	if err := mcrnbValidateDim("-width", v.width); err != nil {
+		return clikit.Usagef("%v", err)
+	}
+	if err := mcrnbValidateDim("-depth", v.depth); err != nil {
+		return clikit.Usagef("%v", err)
+	}
+	if err := mcrnbValidateDim("-height", v.height); err != nil {
+		return clikit.Usagef("%v", err)
+	}
+	yaw := mcrnbPick(set, v.yawFlag, v.yaw, mcrnbDefaultYaw)
+	if !mcrnbIsFinite(yaw) || yaw < mcrnbMinYaw || yaw > mcrnbMaxYaw {
+		return clikit.Usagef("-%s must be finite and in [%v, %v], got %v", v.yawFlag, mcrnbMinYaw, mcrnbMaxYaw, yaw)
+	}
+
+	opts := mcrnbOptions{
+		Style:  mcrnbStyles[v.style],
+		Width:  v.width,
+		Depth:  v.depth,
+		Height: v.height,
+		Yaw:    yaw,
+		Lit:    mcrnbPick(set, "lit", v.lit, mcrnbDefaultLit),
+		Seed:   mcrnbPick(set, "seed", v.seed, mcrnbDefaultSeed),
+	}
+
+	rep, err := mcrnbWriteGLB(v.out, opts)
+	if err != nil {
+		return err
+	}
+	rep.Style = v.style
+
+	doc := mcrnbResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: v.command},
+		mcrnbReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (style=%s, %.2fx%.2fx%.2fm, yaw=%.1fdeg, lit=%t, verts=%d, tris=%d, submeshes=%d)\n",
+			rep.Output, rep.Style, rep.Width, rep.Depth, rep.Height, rep.Yaw, rep.Lit,
+			rep.Vertices, rep.Triangles, rep.Submeshes)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 func mcrnbValidStyle(style string) bool {
@@ -228,19 +216,19 @@ func mcrnbBuildModel(opts mcrnbOptions) (*scenemodel.Built, mcrnbReport, error) 
 		style = mcrnbDefaultStyle
 	}
 	if !mcrnbValidStyle(style) {
-		return nil, mcrnbReport{}, fmt.Errorf("gen mesh craneboom: unsupported style %q", opts.Style)
+		return nil, mcrnbReport{}, fmt.Errorf("gen mesh cranetower: unsupported style %q", opts.Style)
 	}
 	if err := mcrnbValidateDim("width", opts.Width); err != nil {
-		return nil, mcrnbReport{}, fmt.Errorf("gen mesh craneboom: %w", err)
+		return nil, mcrnbReport{}, fmt.Errorf("gen mesh cranetower: %w", err)
 	}
 	if err := mcrnbValidateDim("depth", opts.Depth); err != nil {
-		return nil, mcrnbReport{}, fmt.Errorf("gen mesh craneboom: %w", err)
+		return nil, mcrnbReport{}, fmt.Errorf("gen mesh cranetower: %w", err)
 	}
 	if err := mcrnbValidateDim("height", opts.Height); err != nil {
-		return nil, mcrnbReport{}, fmt.Errorf("gen mesh craneboom: %w", err)
+		return nil, mcrnbReport{}, fmt.Errorf("gen mesh cranetower: %w", err)
 	}
 	if err := mcrnbValidateYaw(opts.Yaw); err != nil {
-		return nil, mcrnbReport{}, fmt.Errorf("gen mesh craneboom: %w", err)
+		return nil, mcrnbReport{}, fmt.Errorf("gen mesh cranetower: %w", err)
 	}
 
 	bufs := mcrnbNewBuffers()
@@ -416,7 +404,7 @@ func mcrnbBuildModel(opts mcrnbOptions) (*scenemodel.Built, mcrnbReport, error) 
 	root := scene3d.NewNode("main")
 	node := scene3d.NewNode("craneboom")
 	if err := root.AddChild(node); err != nil {
-		return nil, mcrnbReport{}, fmt.Errorf("gen mesh craneboom: build scene graph: %w", err)
+		return nil, mcrnbReport{}, fmt.Errorf("gen mesh cranetower: build scene graph: %w", err)
 	}
 
 	built := &scenemodel.Built{
@@ -486,7 +474,7 @@ func mcrnbBuildModel(opts mcrnbOptions) (*scenemodel.Built, mcrnbReport, error) 
 
 func mcrnbWriteGLB(outPath string, opts mcrnbOptions) (mcrnbReport, error) {
 	if strings.TrimSpace(outPath) == "" {
-		return mcrnbReport{}, errors.New("gen mesh craneboom: output path is required")
+		return mcrnbReport{}, errors.New("gen mesh cranetower: output path is required")
 	}
 
 	built, rep, err := mcrnbBuildModel(opts)
@@ -496,14 +484,14 @@ func mcrnbWriteGLB(outPath string, opts mcrnbOptions) (mcrnbReport, error) {
 
 	glbBytes, _, err := sceneexportglb.ExportGLB(built, nil)
 	if err != nil {
-		return mcrnbReport{}, fmt.Errorf("gen mesh craneboom: export glb: %w", err)
+		return mcrnbReport{}, fmt.Errorf("gen mesh cranetower: export glb: %w", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		return mcrnbReport{}, fmt.Errorf("gen mesh craneboom: mkdir %s: %w", filepath.Dir(outPath), err)
+		return mcrnbReport{}, fmt.Errorf("gen mesh cranetower: mkdir %s: %w", filepath.Dir(outPath), err)
 	}
 	if err := mcrnbWriteFileAtomic(outPath, glbBytes); err != nil {
-		return mcrnbReport{}, fmt.Errorf("gen mesh craneboom: write %s: %w", outPath, err)
+		return mcrnbReport{}, fmt.Errorf("gen mesh cranetower: write %s: %w", outPath, err)
 	}
 
 	rep.Output = outPath
