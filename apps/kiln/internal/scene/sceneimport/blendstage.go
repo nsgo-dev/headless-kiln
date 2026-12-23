@@ -327,6 +327,8 @@ func (bi *blendImport) stage(world *WorldImage) *BlendStage {
 		switch {
 		case o.Camera != nil:
 			bi.stageCamera(s, o, c(w), worlds)
+		case o.Light != nil && o.Hidden:
+			// A light disabled in renders lights nothing (-evaluate render).
 		case o.Light != nil:
 			if doc := bi.stageLight(s, o); doc != nil {
 				doc.LightMask, doc.ShadowMask = masks[o][0], masks[o][1]
