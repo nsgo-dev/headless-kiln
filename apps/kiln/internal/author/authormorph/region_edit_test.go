@@ -179,7 +179,7 @@ func TestFaceSelectorGroupAndErrors(t *testing.T) {
 		}
 	}
 	b.Drawables[0].Parts[0].VertexColors = vc
-	sel, err := ParseFaceSelector("group:color:r")
+	sel, err := ParseFaceSelector("color:r")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,11 +208,11 @@ func TestFaceSelectorGroupAndErrors(t *testing.T) {
 	if want == 0 {
 		t.Fatal("test mesh has no group faces")
 	}
-	sel, _ = ParseFaceSelector("group:joint:Spine")
+	sel, _ = ParseFaceSelector("joint:Spine")
 	if _, err := rgnBuildTopo([]*rgnPart{rp}, RegionEditOptions{Operation: RegionExtrude, Faces: sel, Depth: 1}); err == nil {
 		t.Fatal("missing joint group: want an error")
 	}
-	for _, bad := range []string{"", "normal:0,0,0", "normal:0,1", "box:1,0,0,0,1,1", "sphere:0,0,0,0", "material:-1", "group:bone", "group:color:x", "connected:0,0,0,200", "cone:1", "all:1", "normal:0,1,0&"} {
+	for _, bad := range []string{"", "normal:0,0,0", "normal:0,1", "box:1,0,0,0,1,1", "sphere:0,0,0,0", "material:-1", "group:joint:Spine", "joint:", "color:x", "connected:0,0,0,200", "cone:1", "all:1", "normal:0,1,0&"} {
 		if _, err := ParseFaceSelector(bad); err == nil {
 			t.Errorf("ParseFaceSelector(%q): want an error", bad)
 		}

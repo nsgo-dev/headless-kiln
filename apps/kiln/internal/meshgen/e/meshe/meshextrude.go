@@ -52,7 +52,7 @@ func mextDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.Float64Var(&ratio, "ratio", defaults.Ratio, "fraction of triangles extruded in `0.01..1.0` when -select random")
 	fs.Float64Var(&jitter, "jitter", defaults.Jitter, "seeded height variation factor in `0..1` (distance * (1 + uniform(-jitter, +jitter)))")
 	fs.Int64Var(&seed, "seed", defaults.Seed, "deterministic RNG `seed` for -select random and -jitter")
-	fs.StringVar(&faces, "faces", "", "face `selector` (all, normal:x,y,z[,angle], material:N, group:joint:<name>[@min], group:color:r|g|b|a[@min], box:x0,y0,z0,x1,y1,z1, sphere:x,y,z,r, connected:x,y,z[,angle]; join with | for union and & for intersection, prefix ! to invert); replaces -select, -min-dot, -ratio, -inset, -jitter and -seed, which it refuses")
+	fs.StringVar(&faces, "faces", "", "face `selector` (all, normal:x,y,z[,angle], material:N, joint:<name>[@min], color:r|g|b|a[@min], box:x0,y0,z0,x1,y1,z1, sphere:x,y,z,r, connected:x,y,z[,angle]; join with | for union and & for intersection, prefix ! to invert); replaces -select, -min-dot, -ratio, -inset, -jitter and -seed, which it refuses")
 	fs.BoolVar(&region, "region", false, "extrude each connected patch of selected faces as one region along its average normal, with walls only along its outline (implies -faces all when -faces is not set)")
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")

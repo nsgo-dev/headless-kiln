@@ -62,7 +62,7 @@ func minsDefineInset(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 	fs.BoolVar(&recalcTangents, "recalc-tangents", true,
 		"recompute glTF tangents after inset")
 	fs.StringVar(&faces, "faces", "",
-		"face `selector` (all, normal:x,y,z[,angle], material:N, group:joint:<name>[@min], group:color:r|g|b|a[@min], box:x0,y0,z0,x1,y1,z1, sphere:x,y,z,r, connected:x,y,z[,angle]; join with | for union and & for intersection, prefix ! to invert); insets by -width and refuses -thickness and -recalc-tangents, regenerating tangents whenever the input has them")
+		"face `selector` (all, normal:x,y,z[,angle], material:N, joint:<name>[@min], color:r|g|b|a[@min], box:x0,y0,z0,x1,y1,z1, sphere:x,y,z,r, connected:x,y,z[,angle]; join with | for union and & for intersection, prefix ! to invert); insets by -width and refuses -thickness and -recalc-tangents, regenerating tangents whenever the input has them")
 	fs.BoolVar(&region, "region", false,
 		"inset each connected patch of selected faces as one region, with the ring only along its outline (implies -faces all when -faces is not set)")
 	fs.Float64Var(&width, "width", 0,

@@ -54,7 +54,7 @@ func TestLaplacianCLIRoundTrip(t *testing.T) {
 	}
 	outPath := filepath.Join(dir, "tube-bent.glb")
 	var stdout, stderr bytes.Buffer
-	code := cliassetgraph.Run([]string{"laplacian", inPath, "-groups", groups, "-anchor", "base", "-handle", "box:-1,1.75,-1..1,3,1",
+	code := cliassetgraph.Run([]string{"laplacian", inPath, "-groups", groups, "-anchor", "group:base", "-handle", "box:-1,1.75,-1,1,3,1",
 		"-translate", "-0.5,-0.1,0", "-rotate", "z,40", "-scale", "1.1", "-repeat", "3", "-o", outPath, "-json"}, nil, &stdout, &stderr)
 	if code != clicore.ExitOK {
 		t.Fatalf("kiln laplacian exit=%d stderr=%s stdout=%s", code, stderr.String(), stdout.String())
@@ -81,7 +81,7 @@ func TestLaplacianCLIRoundTrip(t *testing.T) {
 	}
 
 	stdout.Reset()
-	code = cliassetgraph.Run([]string{"laplacian", inPath, "-anchor", "box:-1,-1,-1..1,0.25,1", "-handle", "sphere:0,2,0,0.5", "-translate", "0,0,0.2", "-o", filepath.Join(dir, "t.obj")}, nil, &stdout, &stderr)
+	code = cliassetgraph.Run([]string{"laplacian", inPath, "-anchor", "box:-1,-1,-1,1,0.25,1", "-handle", "sphere:0,2,0,0.5", "-translate", "0,0,0.2", "-o", filepath.Join(dir, "t.obj")}, nil, &stdout, &stderr)
 	if code != clicore.ExitOK || !strings.Contains(stdout.String(), "anchors=24") {
 		t.Fatalf("text run exit=%d stdout=%s stderr=%s", code, stdout.String(), stderr.String())
 	}
@@ -91,16 +91,17 @@ func TestLaplacianCLIErrors(t *testing.T) {
 	dir := t.TempDir()
 	inPath := filepath.Join(dir, "tube.glb")
 	clitest2.WriteTransformedTestGLB(t, inPath, "tube", laplacianTestTube(), math3d.TransformIdentity())
-	anchor := "box:-1,-1,-1..1,0.25,1"
-	handle := "box:-1,1.75,-1..1,3,1"
+	anchor := "box:-1,-1,-1,1,0.25,1"
+	handle := "box:-1,1.75,-1,1,3,1"
 	usage := [][]string{
 		{"laplacian"},
 		{"laplacian", inPath, "-handle", handle},
 		{"laplacian", inPath, "-anchor", anchor},
 		{"laplacian", inPath, "-anchor", anchor, "-handle", ""},
 		{"laplacian", inPath, "-anchor", anchor, "-handle", "base"},
+		{"laplacian", inPath, "-anchor", "box:-1,-1,-1..1,0.25,1", "-handle", handle},
 		{"laplacian", inPath, "-anchor", anchor, "-handle", "cone:1,2"},
-		{"laplacian", inPath, "-anchor", "box:1,1,1..0,0,0", "-handle", handle},
+		{"laplacian", inPath, "-anchor", "box:1,1,1,0,0,0", "-handle", handle},
 		{"laplacian", inPath, "-anchor", anchor, "-handle", "sphere:0,2,0"},
 		{"laplacian", inPath, "-anchor", anchor, "-handle", handle, "-rotate", "w,30"},
 		{"laplacian", inPath, "-anchor", anchor, "-handle", handle, "-scale", "0"},
@@ -117,7 +118,7 @@ func TestLaplacianCLIErrors(t *testing.T) {
 
 	// A handle that selects no vertex is a failure of this mesh, not a usage error.
 	var stdout, stderr bytes.Buffer
-	code := cliassetgraph.Run([]string{"laplacian", inPath, "-anchor", anchor, "-handle", "box:5,5,5..6,6,6", "-o", filepath.Join(dir, "x.glb"), "-json"}, nil, &stdout, &stderr)
+	code := cliassetgraph.Run([]string{"laplacian", inPath, "-anchor", anchor, "-handle", "box:5,5,5,6,6,6", "-o", filepath.Join(dir, "x.glb"), "-json"}, nil, &stdout, &stderr)
 	if code != clicore.ExitFailed {
 		t.Fatalf("empty handle selection exit=%d, want ExitFailed; stdout=%s", code, stdout.String())
 	}
