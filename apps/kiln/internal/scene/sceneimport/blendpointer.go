@@ -1,17 +1,21 @@
 package sceneimport
 
 import (
+	"cmp"
 	"fmt"
 	"math"
+	"regexp"
 	"slices"
 
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/formats/blend/blendshader"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore8"
+	"github.com/nsgo-dev/nsgo-game/pkg/render3d"
 )
 
-// pointerClip is the KHR_animation_pointer tracks an action of a light's or camera's data makes.
+// pointerClip is the KHR_animation_pointer tracks an action of a light's, camera's or material's data makes.
 type pointerClip struct {
 	name   string
 	tracks []scenecore4.PointerTrack
@@ -49,19 +53,13 @@ func (bi *blendImport) pointerClips() []pointerClip {
 		default:
 			continue
 		}
+		bi.reportDrivers(o.Name, map[string]string{scenecore2.PointerLight: "light", scenecore2.PointerCamera: "camera"}[kind], anim)
 		for _, st := range anim.Actions() {
 			s := st.Action.SlotFor(st.SlotHandle, idType)
 			if s == nil || len(s.Curves) == 0 {
 				continue
 			}
-			start, end := st.Action.Range()
-			zero := min(start, 0)
-			var frames []float64
-			var times []float32
-			for f := start; f <= end+1e-6; f++ {
-				frames = append(frames, f)
-				times = append(times, float32((f-zero)/fps))
-			}
+			frames, times := actionFrames(st.Action, fps)
 			props := map[string][]float32{}
 			var order []string
 			put := func(prop string, v ...float64) {
@@ -85,7 +83,245 @@ func (bi *blendImport) pointerClips() []pointerClip {
 			}
 		}
 	}
+	bi.materialClips(fps, add)
 	return out
+}
+
+// reportDrivers reports the drivers of d, which animates the data (what) of name, as left out.
+func (bi *blendImport) reportDrivers(name, what string, d *blend.AnimData) {
+	if d != nil && len(d.Drivers) > 0 {
+		bi.bd.drop("animation", name, fmt.Sprintf("the %s has drivers, which kiln does not import; it keeps its saved values", what))
+	}
+}
+
+// actionFrames returns the frames of a's range, one apart, and their times in seconds, as the object clips sample them.
+func actionFrames(a *blend.Action, fps float64) ([]float64, []float32) {
+	start, end := a.Range()
+	zero := min(start, 0)
+	var frames []float64
+	var times []float32
+	for f := start; f <= end+1e-6; f++ {
+		frames = append(frames, f)
+		times = append(times, float32((f-zero)/fps))
+	}
+	return frames, times
+}
+
+// socketPath matches the RNA path of the default value of a socket of a material's own node, which blendshader.Options.Socket sets.
+var socketPath = regexp.MustCompile(`^nodes\[".*"\]\.(?:inputs|outputs)\[\d+\]\.default_value$`)
+
+// matFactors are a material's glTF factors at one frame.
+type matFactors struct {
+	base         [4]float32
+	metal, rough float32
+	emit         [3]float32
+	// other holds the values glTF has no pointer for that kiln writes, by otherFactors.
+	other   [len(otherFactors)][3]float32
+	uniform blendshader.Uniform
+}
+
+// otherFactors names the material values Factors gives that kiln writes no KHR_animation_pointer for.
+var otherFactors = [...]string{"IOR", "transmission", "coat", "coat roughness", "sheen", "sheen roughness", "subsurface", "anisotropy", "specular", "thin film"}
+
+func otherOf(r *blendshader.Result) [len(otherFactors)][3]float32 {
+	return [len(otherFactors)][3]float32{{r.IOR}, {r.Transmission}, {r.Coat}, {r.CoatRoughness}, r.Sheen, {r.SheenRoughness}, {r.Subsurface}, {r.Anisotropy, r.AnisotropyRotation}, {r.SpecularLevel, r.SpecularTint[0], r.SpecularTint[1] + r.SpecularTint[2]}, {r.ThinFilm, r.ThinFilmIOR}}
+}
+
+// materialClips adds the tracks of the actions that animate the materials of meshes: the default values of the sockets of a node tree's own nodes, evaluated as the material is at each frame, or the viewport colour, metallic and roughness of a material without nodes. Its base colour and alpha, metallic, roughness and emission are written to every glTF material kiln makes of it, where they stand for the whole surface; the rest is reported.
+func (bi *blendImport) materialClips(fps float64, add func(string, scenecore4.PointerTrack)) {
+	byMat := map[*blend.Material][]int{}
+	var order []*blend.Material
+	gpOnly := map[*blend.Material]bool{}
+	for k, i := range bi.mats {
+		if k.m == nil {
+			continue
+		}
+		if k.gp != 0 {
+			gpOnly[k.m] = true
+			continue
+		}
+		if _, ok := byMat[k.m]; !ok {
+			order = append(order, k.m)
+		}
+		byMat[k.m] = append(byMat[k.m], i)
+	}
+	for m := range gpOnly {
+		if _, ok := byMat[m]; !ok && (len(m.Anim.Actions()) > 0 || len(m.NodeAnim.Actions()) > 0) {
+			bi.bd.drop("animation", m.Name, "the material is animated and drawn only on Grease Pencil strokes, whose material animation kiln does not import; it keeps its saved values")
+		}
+	}
+	for _, m := range order {
+		slices.Sort(byMat[m])
+	}
+	slices.SortFunc(order, func(a, b *blend.Material) int { return cmp.Compare(byMat[a][0], byMat[b][0]) })
+	for _, m := range order {
+		bi.materialAnim(m, byMat[m], fps, add)
+	}
+}
+
+// materialAnim adds the tracks of the actions that animate m, which the glTF materials idx are made of.
+func (bi *blendImport) materialAnim(m *blend.Material, idx []int, fps float64, add func(string, scenecore4.PointerTrack)) {
+	bi.reportDrivers(m.Name, "material", m.Anim)
+	bi.reportDrivers(m.Name, "material's node tree", m.NodeAnim)
+	for _, st := range m.Anim.Actions() {
+		s := st.Action.SlotFor(st.SlotHandle, "MA")
+		if s == nil || len(s.Curves) == 0 {
+			continue
+		}
+		var curves []*blend.FCurve
+		for _, c := range s.Curves {
+			if !m.Nodes && (c.Path == "diffuse_color" || c.Path == "metallic" || c.Path == "roughness") {
+				curves = append(curves, c)
+				continue
+			}
+			bi.bd.drop("animation", m.Name, fmt.Sprintf("the action %q animates the material's %s[%d], which kiln does not import", st.Action.Name, c.Path, c.Index))
+		}
+		if len(curves) == 0 {
+			continue
+		}
+		frames, times := actionFrames(st.Action, fps)
+		at := make([]matFactors, len(frames))
+		for i, f := range frames {
+			v := matFactors{base: m.BaseColor, metal: m.Metallic, rough: m.Roughness, uniform: blendshader.Uniform{BaseColor: true, Alpha: true, Metallic: true, Roughness: true, Emission: true}}
+			for _, c := range curves {
+				x := float32(c.Eval(f))
+				switch {
+				case c.Path == "metallic":
+					v.metal = clamp32(x)
+				case c.Path == "roughness":
+					v.rough = clamp32(x)
+				case c.Index >= 0 && c.Index < 4:
+					v.base[c.Index] = x
+				}
+			}
+			at[i] = v
+		}
+		bi.materialTracks(m, idx, st.Action, times, at, add)
+	}
+	if !m.Nodes {
+		for _, st := range m.NodeAnim.Actions() {
+			bi.bd.drop("animation", m.Name, fmt.Sprintf("the action %q animates the node tree of a material that does not use nodes, which draws in its viewport colour", st.Action.Name))
+		}
+		return
+	}
+	for _, st := range m.NodeAnim.Actions() {
+		s := st.Action.SlotFor(st.SlotHandle, "NT")
+		if s == nil || len(s.Curves) == 0 {
+			continue
+		}
+		var curves []*blend.FCurve
+		for _, c := range s.Curves {
+			switch {
+			case socketPath.MatchString(c.Path) && c.Index >= 0 && c.Index < 3:
+				curves = append(curves, c)
+			case socketPath.MatchString(c.Path) && c.Index == 3:
+				// A colour socket's alpha, which Cycles does not read.
+			default:
+				bi.bd.drop("animation", m.Name, fmt.Sprintf("the action %q animates the material's node tree's %s[%d], which kiln does not import", st.Action.Name, c.Path, c.Index))
+			}
+		}
+		if len(curves) == 0 {
+			continue
+		}
+		frames, times := actionFrames(st.Action, fps)
+		at := make([]matFactors, len(frames))
+		for i, f := range frames {
+			opts := bi.shaderOptions(m)
+			opts.Socket = func(path string, v *[3]float32) {
+				for _, c := range curves {
+					if c.Path == path {
+						v[c.Index] = float32(c.Eval(f))
+					}
+				}
+			}
+			r, u := blendshader.Compile(m, opts).Factors()
+			at[i] = matFactors{base: r.BaseColor, metal: r.Metallic, rough: r.Roughness, emit: r.Emission, other: otherOf(r), uniform: u}
+		}
+		bi.materialTracks(m, idx, st.Action, times, at, add)
+	}
+}
+
+// materialTracks adds the tracks of the factors at that change over a's frames to the glTF materials idx, and reports the changes it cannot write.
+func (bi *blendImport) materialTracks(m *blend.Material, idx []int, a *blend.Action, times []float32, at []matFactors, add func(string, scenecore4.PointerTrack)) {
+	changes := func(get func(v *matFactors) []float32) bool {
+		first := get(&at[0])
+		for i := range at[1:] {
+			for k, x := range get(&at[i+1]) {
+				if math.Abs(float64(x-first[k])) > 1e-6 {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	u := at[0].uniform
+	drop := func(what, why string) {
+		bi.bd.drop("animation", m.Name, fmt.Sprintf("the action %q animates the material's %s, %s; it keeps its saved value", a.Name, what, why))
+	}
+	base := changes(func(v *matFactors) []float32 { return v.base[:3] })
+	alpha := changes(func(v *matFactors) []float32 { return v.base[3:] })
+	metal := changes(func(v *matFactors) []float32 { return []float32{v.metal} })
+	rough := changes(func(v *matFactors) []float32 { return []float32{v.rough} })
+	emit := changes(func(v *matFactors) []float32 { return v.emit[:] })
+	for _, pair := range []struct {
+		changes, uniform bool
+		what             string
+	}{{base, u.BaseColor, "base colour"}, {alpha, u.Alpha, "alpha"}, {metal, u.Metallic, "metallic"}, {rough, u.Roughness, "roughness"}, {emit, u.Emission, "emission"}} {
+		if pair.changes && !pair.uniform {
+			drop(pair.what, "which a baked map carries")
+		}
+	}
+	for k, what := range otherFactors {
+		if changes(func(v *matFactors) []float32 { return v.other[k][:] }) {
+			drop(what, "which glTF has no pointer for that kiln writes")
+		}
+	}
+	base, alpha, metal, rough, emit = base && u.BaseColor, alpha && u.Alpha, metal && u.Metallic, rough && u.Roughness, emit && u.Emission
+	for _, i := range idx {
+		mat := &bi.ix.mats[i]
+		track := func(prop string, width int, get func(v *matFactors) []float32) {
+			var vals []float32
+			for k := range at {
+				vals = append(vals, get(&at[k])...)
+			}
+			add(a.Name, scenecore4.PointerTrack{Target: scenecore2.PointerTarget{Kind: scenecore2.PointerMaterial, Name: mat.Name, Property: prop, Width: width}, Interpolation: "LINEAR", Times: times, Values: vals})
+		}
+		if base || alpha {
+			still := mat.BaseColor
+			track("baseColorFactor", 4, func(v *matFactors) []float32 {
+				c := []float32{still.X, still.Y, still.Z, still.W}
+				if base {
+					copy(c, v.base[:3])
+				}
+				if alpha {
+					c[3] = v.base[3]
+				}
+				return c
+			})
+			// A material whose alpha the animation lowers blends, as Blender's exporter writes it.
+			if alpha && mat.AlphaMode == render3d.AlphaOpaque {
+				mat.AlphaMode = render3d.AlphaBlend
+			}
+		}
+		if metal {
+			track("metallicFactor", 1, func(v *matFactors) []float32 { return []float32{v.metal} })
+		}
+		if rough {
+			track("roughnessFactor", 1, func(v *matFactors) []float32 { return []float32{v.rough} })
+		}
+		if emit {
+			// The emission is split as ExportGLB splits a still one: a colour at most one and KHR_materials_emissive_strength above it.
+			split := func(v *matFactors) ([3]float32, float32) {
+				e := v.emit
+				if k := max(e[0], e[1], e[2]); k > 1 {
+					return [3]float32{e[0] / k, e[1] / k, e[2] / k}, k
+				}
+				return e, 1
+			}
+			track("emissiveFactor", 3, func(v *matFactors) []float32 { c, _ := split(v); return c[:] })
+			track("emissiveStrength", 1, func(v *matFactors) []float32 { _, k := split(v); return []float32{k} })
+		}
+	}
 }
 
 // lightPointers puts the glTF light properties the curves animate on o's light at frame f.

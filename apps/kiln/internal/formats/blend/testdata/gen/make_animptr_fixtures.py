@@ -1,4 +1,4 @@
-# Builds testdata/deform/animptr_<suffix>.blend, lights and cameras whose data is keyed: a point light's power and colour, a spot's power, cone and blend, a sun's strength, and a camera's focal length and clip range, each in its own action, with a mesh keyed alongside; and animptr_<suffix>.glb, Blender's glTF export of it with its animation pointers (export_pointer_animation), one clip per object in its scene mode, which kiln's KHR_animation_pointer channels are compared with.
+# Builds testdata/deform/animptr_<suffix>.blend, lights and cameras whose data is keyed: a point light's power and colour, a spot's power, cone and blend, a sun's strength, and a camera's focal length and clip range, each in its own action, and a cube whose material's Principled BSDF has its base colour, metallic, roughness, alpha, emission and IOR keyed; and animptr_<suffix>.glb, Blender's glTF export of it with its animation pointers (export_pointer_animation), one clip per object in its scene mode, which kiln's KHR_animation_pointer channels are compared with.
 #
 #   timeout 120 Blender -b --factory-startup --python make_animptr_fixtures.py -- <testdata dir>/deform <suffix>
 import bpy
@@ -48,6 +48,20 @@ def build():
     keyed(cam, {1: {"lens": 35, "clip_start": 0.1, "clip_end": 100}, 12: {"lens": 85, "clip_start": 0.5, "clip_end": 40}})
     scene.camera = obj("Cam", cam, (0, -6, 1))
     bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 0))
+    mat = bpy.data.materials.new("Mat")
+    mat.use_nodes = True
+    bpy.context.object.data.materials.append(mat)
+    p = mat.node_tree.nodes["Principled BSDF"]
+    for frame, vals in {1: {"Base Color": (1, 0.5, 0.2, 1), "Metallic": 0.1, "Roughness": 0.2, "Alpha": 1.0, "Emission Color": (0.2, 0.4, 1, 1), "Emission Strength": 0.5, "IOR": 1.3},
+                        12: {"Base Color": (0.1, 0.6, 0.9, 1), "Metallic": 0.9, "Roughness": 0.7, "Alpha": 0.4, "Emission Color": (1, 0.3, 0.1, 1), "Emission Strength": 4.0, "IOR": 1.8}}.items():
+        for name, v in vals.items():
+            p.inputs[name].default_value = v
+            p.inputs[name].keyframe_insert("default_value", frame=frame)
+    act = mat.node_tree.animation_data.action
+    act.name = "MatAction"
+    for fc in act.layers[0].strips[0].channelbag(act.slots[0]).fcurves:
+        for k in fc.keyframe_points:
+            k.interpolation = "LINEAR"
 
 
 build()

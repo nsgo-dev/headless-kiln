@@ -31,7 +31,16 @@ func (bi *blendImport) shader(m *blend.Material) *blendshader.Shader {
 	if sh, ok := bi.shaders[m]; ok {
 		return sh
 	}
-	sh := blendshader.Compile(m, blendshader.Options{
+	opts := bi.shaderOptions(m)
+	opts.Warn = func(kind, detail string) { bi.bd.drop(kind, m.Name, detail+keepBlendGLTF) }
+	sh := blendshader.Compile(m, opts)
+	bi.shaders[m] = sh
+	return sh
+}
+
+// shaderOptions are the options m's node tree compiles with, without a Warn.
+func (bi *blendImport) shaderOptions(m *blend.Material) blendshader.Options {
+	return blendshader.Options{
 		Image: func(img *blend.Image) (image.Image, error) {
 			if tex := bi.image(img, m.Name); tex != nil {
 				return tex.Image, nil
@@ -39,11 +48,8 @@ func (bi *blendImport) shader(m *blend.Material) *blendshader.Shader {
 			return nil, nil
 		},
 		Size:  bi.bakeSize,
-		Warn:  func(kind, detail string) { bi.bd.drop(kind, m.Name, detail+keepBlendGLTF) },
 		Frame: int(math.Floor(bi.sc.Frame)), FrameStart: bi.sc.FrameStart, FrameEnd: bi.sc.FrameEnd,
-	})
-	bi.shaders[m] = sh
-	return sh
+	}
 }
 
 // keepBlendGLTF ends a report of material detail kiln leaves out.

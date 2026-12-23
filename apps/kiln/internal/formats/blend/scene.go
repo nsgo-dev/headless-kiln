@@ -1130,7 +1130,7 @@ func (r *reader) lightLink(col Value) *LightLink {
 	return l
 }
 
-// unreadAnimation reports the animation kiln does not read: actions, NLA tracks and drivers on the data of the scene's objects (a camera's lens, a light's power, a mesh's or armature's own properties), on their materials and material node trees, and on the scene's world. Data-blocks whose animation data animData read, such as objects, shape keys, curves and Grease Pencil data, are left alone.
+// unreadAnimation reports the animation kiln does not read: actions, NLA tracks and drivers on the data of the scene's objects (a mesh's or armature's own properties), on their materials and material node trees, and on the scene's world. Data-blocks whose animation data animData read, such as objects, shape keys, curves, Grease Pencil data, cameras, lights and materials, are left alone; the importer reports what of theirs it leaves out.
 func (r *reader) unreadAnimation(scene Value) {
 	seen := map[*Block]bool{}
 	check := func(v Value, what, name string) {

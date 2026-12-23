@@ -174,15 +174,15 @@ func ConvertBlend(data []byte, fsys fs.FS, dir string, opts BlendOptions) ([]byt
 		return nil, rep, fmt.Errorf("scene: add the .blend materials' extensions: %w", err)
 	}
 	if glb, err = addPointerClips(glb, bi.ptrClips); err != nil {
-		return nil, rep, fmt.Errorf("scene: add the .blend light and camera animation: %w", err)
+		return nil, rep, fmt.Errorf("scene: add the .blend light, camera and material animation: %w", err)
 	}
 	return glb, rep, nil
 }
 
 type blendImport struct {
-	// ptrClips are the light and camera data clips ConvertBlend writes as KHR_animation_pointer channels.
+	// ptrClips are the light, camera and material clips ConvertBlend writes as KHR_animation_pointer channels.
 	ptrClips []pointerClip
-	sc *blend.Scene
+	sc       *blend.Scene
 	// at is the scene as the modifiers see it: at frame 0 in rest pose, as Blender's glTF exporter evaluates time-dependent modifiers such as Wave, or at the file's frame with -pose current.
 	at   *blend.Scene
 	bd   *builder

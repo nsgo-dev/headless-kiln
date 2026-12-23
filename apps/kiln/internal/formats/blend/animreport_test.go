@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// TestUnimportedAnimationIsReported reads the animation report fixture (testdata/gen/make_animreport_fixtures.py) and checks the reader names each piece of animation it leaves out: keyed material node data, a driven world and an active action that extrapolates by Nothing. Its keyed camera and light data, which the importer writes as KHR_animation_pointer channels, and its NLA strips that blend in and out or animate their influence, which are evaluated, are not reported.
+// TestUnimportedAnimationIsReported reads the animation report fixture (testdata/gen/make_animreport_fixtures.py) and checks the reader names each piece of animation it leaves out: a driven world and an active action that extrapolates by Nothing. Its keyed camera, light and material node data, which the importer writes as KHR_animation_pointer channels, and its NLA strips that blend in and out or animate their influence, which are evaluated, are not reported.
 func TestUnimportedAnimationIsReported(t *testing.T) {
 	data, err := os.ReadFile("testdata/deform/animreport_b52.blend")
 	if err != nil {
@@ -18,7 +18,6 @@ func TestUnimportedAnimationIsReported(t *testing.T) {
 	}
 	want := []Warning{
 		{"animation", "Mover", `the active action "Spin" extrapolates by Nothing, which is left out; it holds its ends`},
-		{"animation", "Glow", "the node tree of material Glow has an action, which kiln does not import; it keeps its saved values"},
 		{"animation", "Sky", "the world Sky has drivers, which kiln does not import; it keeps its saved values"},
 	}
 	for _, w := range want {
