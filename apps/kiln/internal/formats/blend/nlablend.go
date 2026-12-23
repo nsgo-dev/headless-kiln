@@ -257,15 +257,30 @@ func (o *Object) KeysBlended(frame float64) map[string]float64 {
 	if o.Mesh == nil {
 		return nil
 	}
-	vals := o.Mesh.KeyAnim.Blend(frame, "KE", channelDefault(nil))
-	if !o.Mesh.AbsoluteKeys {
+	return o.Mesh.keysBlended(o.Mesh.KeyAnim, frame)
+}
+
+// KeysPlaying returns KeysBlended with action a set as the shape keys' active action through the slot with handle, the NLA tracks playing under it, as Blender's glTF exporter plays a shape key clip.
+func (o *Object) KeysPlaying(a *Action, handle int, frame float64) map[string]float64 {
+	if o.Mesh == nil || o.Mesh.KeyAnim == nil {
+		return nil
+	}
+	d := *o.Mesh.KeyAnim
+	d.Action, d.SlotHandle = a, handle
+	return o.Mesh.keysBlended(&d, frame)
+}
+
+// keysBlended returns the value d, the animation of m's shape keys, gives each key at frame, as KeysBlended does.
+func (m *Mesh) keysBlended(d *AnimData, frame float64) map[string]float64 {
+	vals := d.Blend(frame, "KE", channelDefault(nil))
+	if !m.AbsoluteKeys {
 		return KeyValues(vals)
 	}
 	t, ok := vals[Channel{"eval_time", 0}]
 	if !ok {
 		return nil
 	}
-	return o.Mesh.AbsoluteKeyValues(t)
+	return m.AbsoluteKeyValues(t)
 }
 
 // AbsoluteKeyValues returns AbsoluteWeights at evaluation time t by key name.
