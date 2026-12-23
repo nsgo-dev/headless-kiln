@@ -551,3 +551,6 @@ func TestUVTangent(t *testing.T) {
 	t.Cleanup(func() { geomTol = nil })
 	checkGeometryFixture(t, "mesh/tangent_b52")
 }
+
+// TestStringToCurves holds String to Curves and the Font input to Blender, in each alignment, pivot point, spacing and text box overflow but Scale To Fit.
+func TestStringToCurves(t *testing.T) { checkGeometryFixture(t, "curve/text_b52") }

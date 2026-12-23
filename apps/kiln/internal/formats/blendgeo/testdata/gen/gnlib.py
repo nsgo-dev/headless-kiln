@@ -233,6 +233,9 @@ def geometry_truth(gs, depth=0):
                 refs.append({"object": r.name})
             elif isinstance(r, bpy.types.Collection):
                 refs.append({"collection": r.name})
+            elif r is None:
+                # An empty reference, as String to Curves gives the characters without an outline.
+                refs.append({})
             elif depth < 4:
                 refs.append({"geometry": geometry_truth(r, depth + 1)})
         out["instances"] = {"attributes": component_attributes(ip.attributes), "references": refs}
