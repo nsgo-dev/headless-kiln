@@ -1,4 +1,4 @@
-package meshsm
+package meshbl
 
 import (
 	"bytes"
@@ -13,17 +13,17 @@ import (
 )
 
 func TestMeshSmithyAllStylesJSON(t *testing.T) {
-	styles := []string{"village", "field", "dwarven"}
 	dir := t.TempDir()
 
-	for _, style := range styles {
-		t.Run(style, func(t *testing.T) {
-			outPath := filepath.Join(dir, style+".glb")
+	for _, value := range msmtStyleNames {
+		style := msmtStyleValues[value]
+		t.Run(value, func(t *testing.T) {
+			outPath := filepath.Join(dir, value+".glb")
 			var stdout, stderr bytes.Buffer
 			code := Run([]string{
-				"gen", "mesh", "smithy",
+				"gen", "mesh", "blacksmithforge",
 				"-o", outPath,
-				"-style", style,
+				"-style", value,
 				"-width", "3.4",
 				"-depth", "2.4",
 				"-height", "2.8",
@@ -32,7 +32,7 @@ func TestMeshSmithyAllStylesJSON(t *testing.T) {
 				"-json",
 			}, nil, &stdout, &stderr)
 			if code != ExitOK {
-				t.Fatalf("gen mesh smithy %s exit %d, stderr=%s stdout=%s", style, code, stderr.String(), stdout.String())
+				t.Fatalf("gen mesh blacksmithforge %s exit %d, stderr=%s stdout=%s", value, code, stderr.String(), stdout.String())
 			}
 
 			var doc msmtSmithyResult
@@ -81,7 +81,7 @@ func TestMeshSmithyLitToggleAndTextOutput(t *testing.T) {
 	outPath := filepath.Join(dir, "unlit.glb")
 	var stdout, stderr bytes.Buffer
 	code := Run([]string{
-		"gen", "mesh", "smithy",
+		"gen", "mesh", "blacksmithforge",
 		"-o", outPath,
 		"-style", "village",
 		"-lit=false",
@@ -131,9 +131,9 @@ func TestMeshSmithyDeterminismAndValidity(t *testing.T) {
 	outB := filepath.Join(dir, "b.glb")
 	outC := filepath.Join(dir, "c.glb")
 
-	argsA := []string{"gen", "mesh", "smithy", "-o", outA, "-style", "village", "-seed", "42", "-json"}
-	argsB := []string{"gen", "mesh", "smithy", "-o", outB, "-style", "village", "-seed", "42", "-json"}
-	argsC := []string{"gen", "mesh", "smithy", "-o", outC, "-style", "village", "-seed", "99", "-json"}
+	argsA := []string{"gen", "mesh", "blacksmithforge", "-o", outA, "-style", "village", "-seed", "42", "-json"}
+	argsB := []string{"gen", "mesh", "blacksmithforge", "-o", outB, "-style", "village", "-seed", "42", "-json"}
+	argsC := []string{"gen", "mesh", "blacksmithforge", "-o", outC, "-style", "village", "-seed", "99", "-json"}
 
 	for _, args := range [][]string{argsA, argsB, argsC} {
 		var outBuf, errBuf bytes.Buffer
@@ -210,13 +210,14 @@ func TestMeshSmithyValidationErrors(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"missing_out", []string{"gen", "mesh", "smithy"}},
-		{"bad_ext", []string{"gen", "mesh", "smithy", "-o", filepath.Join(dir, "out.obj")}},
-		{"bad_style", []string{"gen", "mesh", "smithy", "-o", validOut, "-style", "elven"}},
-		{"bad_width", []string{"gen", "mesh", "smithy", "-o", validOut, "-width", "0"}},
-		{"bad_depth", []string{"gen", "mesh", "smithy", "-o", validOut, "-depth", "-1"}},
-		{"bad_height", []string{"gen", "mesh", "smithy", "-o", validOut, "-height", "0"}},
-		{"extra_arg", []string{"gen", "mesh", "smithy", "-o", validOut, "extra"}},
+		{"missing_out", []string{"gen", "mesh", "blacksmithforge", "-style", "village"}},
+		{"bad_ext", []string{"gen", "mesh", "blacksmithforge", "-style", "village", "-o", filepath.Join(dir, "out.obj")}},
+		{"bad_style", []string{"gen", "mesh", "blacksmithforge", "-o", validOut, "-style", "elven"}},
+		{"bad_width", []string{"gen", "mesh", "blacksmithforge", "-style", "village", "-o", validOut, "-width", "0"}},
+		{"bad_depth", []string{"gen", "mesh", "blacksmithforge", "-style", "village", "-o", validOut, "-depth", "-1"}},
+		{"bad_height", []string{"gen", "mesh", "blacksmithforge", "-style", "village", "-o", validOut, "-height", "0"}},
+		{"bellows_on_armorer", []string{"gen", "mesh", "blacksmithforge", "-style", "armorer", "-o", validOut, "-bellows=false"}},
+		{"extra_arg", []string{"gen", "mesh", "blacksmithforge", "-style", "village", "-o", validOut, "extra"}},
 	}
 
 	for _, tc := range cases {

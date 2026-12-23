@@ -1,4 +1,4 @@
-package meshfo
+package meshbl
 
 import (
 	"bytes"
@@ -216,8 +216,8 @@ func TestMeshForgeHearthCLIOperations(t *testing.T) {
 
 	var stdout, stderr bytes.Buffer
 	if code := Run([]string{
-		"gen", "mesh", "forgehearth",
-		"-style", "medieval",
+		"gen", "mesh", "blacksmithforge",
+		"-style", "stone-arch",
 		"-width", "1.9",
 		"-depth", "1.25",
 		"-height", "2.9",
@@ -227,7 +227,7 @@ func TestMeshForgeHearthCLIOperations(t *testing.T) {
 		"-json",
 		"-o", outMedieval,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh forgehearth medieval exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+		t.Fatalf("gen mesh blacksmithforge stone-arch exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
 	}
 
 	var doc mfghtResult
@@ -260,13 +260,13 @@ func TestMeshForgeHearthCLIOperations(t *testing.T) {
 	stdout.Reset()
 	stderr.Reset()
 	if code := Run([]string{
-		"gen", "mesh", "forgehearth",
+		"gen", "mesh", "blacksmithforge",
 		"-style", "portable",
 		"-bellows=false",
 		"-lit=false",
 		"-o", outPortable,
 	}, nil, &stdout, &stderr); code != ExitOK {
-		t.Fatalf("gen mesh forgehearth portable exit %d, stderr=%s", code, stderr.String())
+		t.Fatalf("gen mesh blacksmithforge portable exit %d, stderr=%s", code, stderr.String())
 	}
 	if !strings.Contains(stdout.String(), outPortable) ||
 		!strings.Contains(stdout.String(), "style=portable") ||
@@ -281,14 +281,16 @@ func TestMeshForgeHearthCLIUsageErrors(t *testing.T) {
 	outPath := filepath.Join(dir, "out.glb")
 
 	cases := [][]string{
-		{"gen", "mesh", "forgehearth"},
-		{"gen", "mesh", "forgehearth", "extra.glb", "-o", outPath},
-		{"gen", "mesh", "forgehearth", "-style", "unknown", "-o", outPath},
-		{"gen", "mesh", "forgehearth", "-width", "0", "-o", outPath},
-		{"gen", "mesh", "forgehearth", "-width", "12", "-o", outPath},
-		{"gen", "mesh", "forgehearth", "-depth", "0.1", "-o", outPath},
-		{"gen", "mesh", "forgehearth", "-height", "0.5", "-o", outPath},
-		{"gen", "mesh", "forgehearth", "-height", "20", "-o", outPath},
+		{"gen", "mesh", "blacksmithforge", "-style", "stone-arch"},
+		{"gen", "mesh", "blacksmithforge", "-style", "stone-arch", "extra.glb", "-o", outPath},
+		{"gen", "mesh", "blacksmithforge", "-style", "unknown", "-o", outPath},
+		{"gen", "mesh", "blacksmithforge", "-style", "portable", "-tools=false", "-o", outPath},
+		{"gen", "mesh", "blacksmithforge", "-style", "vaulted-smelter", "-material", "brick", "-o", outPath},
+		{"gen", "mesh", "blacksmithforge", "-style", "stone-arch", "-width", "0", "-o", outPath},
+		{"gen", "mesh", "blacksmithforge", "-style", "stone-arch", "-width", "12", "-o", outPath},
+		{"gen", "mesh", "blacksmithforge", "-style", "stone-arch", "-depth", "0.1", "-o", outPath},
+		{"gen", "mesh", "blacksmithforge", "-style", "stone-arch", "-height", "0.5", "-o", outPath},
+		{"gen", "mesh", "blacksmithforge", "-style", "stone-arch", "-height", "20", "-o", outPath},
 	}
 
 	for _, args := range cases {

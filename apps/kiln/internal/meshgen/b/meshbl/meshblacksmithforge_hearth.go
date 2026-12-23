@@ -1,8 +1,7 @@
-package meshfo
+package meshbl
 
 import (
 	"errors"
-	"flag"
 	"fmt"
 	"math"
 	"os"
@@ -32,12 +31,6 @@ const (
 	mfghtMinHeight = 1.0
 	mfghtMaxHeight = 8.0
 )
-
-var MeshforgehearthCommand = &clikit.Command{
-	Name:    "meshforgehearth",
-	Summary: "Generate procedural blacksmith forge hearth, leather bellows, and quench barrel GLBs (medieval, dwarven, portable)",
-	Define:  mfghtDefine,
-}
 
 type mfghtOptions struct {
 	Style   string
@@ -72,78 +65,88 @@ type mfghtResult struct {
 	mfghtReport
 }
 
-func mfghtDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
-	var (
-		outPath string
-		style   string
-		width   float64
-		depth   float64
-		height  float64
-		lit     bool
-		bellows bool
-		seed    int64
-		asJSON  bool
-	)
+// mfghtStyleValues are the -style values of gen mesh blacksmithforge that build the forge hearths kiln gen mesh forgehearth built before it was merged into blacksmithforge, each naming the forgehearth style it builds.
+var mfghtStyleValues = map[string]string{
+	"stone-arch":      "medieval",
+	"vaulted-smelter": "dwarven",
+	"portable":        "portable",
+}
 
-	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mfghtDefaultStyle, "forge hearth `style`: medieval, dwarven, or portable")
-	fs.Float64Var(&width, "width", mfghtDefaultWidth, "hearth body `width` in meters (0.6..6.0)")
-	fs.Float64Var(&depth, "depth", mfghtDefaultDepth, "hearth body `depth` in meters (0.5..4.5)")
-	fs.Float64Var(&height, "height", mfghtDefaultHeight, "total chimney `height` in meters (1.0..8.0)")
-	fs.BoolVar(&lit, "lit", true, "include glowing forge coals and red-hot steel blade blank")
-	fs.BoolVar(&bellows, "bellows", true, "include side bellows or centrifugal blower assembly")
-	fs.Int64Var(&seed, "seed", mfghtDefaultSeed, "deterministic PRNG `seed` for masonry and coal variation")
-	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+// mfghtStyleNames lists mfghtStyleValues in help order.
+var mfghtStyleNames = []string{"stone-arch", "vaulted-smelter", "portable"}
 
-	return func(args []string) error {
-		if len(args) != 0 {
-			return clikit.Usagef("gen mesh forgehearth takes no positional arguments, got %d", len(args))
-		}
-		outPath = strings.TrimSpace(outPath)
-		if outPath == "" {
-			return clikit.Usagef("gen mesh forgehearth needs -o <output.glb>")
-		}
+// mfghtArgs are the blacksmithforge flags the forgehearth styles read.
+type mfghtArgs struct {
+	style                string
+	width, depth, height float64
+	lit, bellows         bool
+	seed                 int64
+	out                  string
+	asJSON               bool
+}
 
-		style = strings.ToLower(strings.TrimSpace(style))
-		if !mfghtValidStyle(style) {
-			return clikit.Usagef("-style must be medieval, dwarven, or portable, got %q", style)
+// mfghtRun builds a forgehearth style with its own builder: -width, -depth, -height, -lit, -bellows and -seed keep their names and take forgehearth's defaults when unset and its ranges when set.
+func mfghtRun(a *clikit.IO, set map[string]bool, v mfghtArgs) error {
+	for _, name := range []string{"material", "tools"} {
+		if set[name] {
+			return clikit.Usagef("-%s does not apply to -style %s", name, v.style)
 		}
-
-		if math.IsNaN(width) || math.IsInf(width, 0) || width < mfghtMinWidth || width > mfghtMaxWidth {
-			return clikit.Usagef("-width must be finite and in [%g, %g], got %v", mfghtMinWidth, mfghtMaxWidth, width)
-		}
-		if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < mfghtMinDepth || depth > mfghtMaxDepth {
-			return clikit.Usagef("-depth must be finite and in [%g, %g], got %v", mfghtMinDepth, mfghtMaxDepth, depth)
-		}
-		if math.IsNaN(height) || math.IsInf(height, 0) || height < mfghtMinHeight || height > mfghtMaxHeight {
-			return clikit.Usagef("-height must be finite and in [%g, %g], got %v", mfghtMinHeight, mfghtMaxHeight, height)
-		}
-
-		opts := mfghtOptions{
-			Style:   style,
-			Width:   width,
-			Depth:   depth,
-			Height:  height,
-			Lit:     lit,
-			Bellows: bellows,
-			Seed:    seed,
-		}
-
-		rep, err := mfghtWriteGLB(outPath, opts)
-		if err != nil {
-			return err
-		}
-
-		doc := mfghtResult{
-			Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshforgehearth"},
-			mfghtReport: rep,
-		}
-		if !asJSON {
-			fmt.Fprintf(a.Stdout, "%s (style=%s, lit=%t, bellows=%t, verts=%d, tris=%d, submeshes=%d)\n",
-				rep.Output, rep.Style, rep.Lit, rep.Bellows, rep.Vertices, rep.Triangles, rep.Submeshes)
-		}
-		return a.Finish(asJSON, &doc, &doc.Result)
 	}
+	width, depth, height := mfghtDefaultWidth, mfghtDefaultDepth, mfghtDefaultHeight
+	if set["width"] {
+		width = v.width
+	}
+	if set["depth"] {
+		depth = v.depth
+	}
+	if set["height"] {
+		height = v.height
+	}
+	if math.IsNaN(width) || math.IsInf(width, 0) || width < mfghtMinWidth || width > mfghtMaxWidth {
+		return clikit.Usagef("-width must be finite and in [%g, %g] with -style %s, got %v", mfghtMinWidth, mfghtMaxWidth, v.style, width)
+	}
+	if math.IsNaN(depth) || math.IsInf(depth, 0) || depth < mfghtMinDepth || depth > mfghtMaxDepth {
+		return clikit.Usagef("-depth must be finite and in [%g, %g] with -style %s, got %v", mfghtMinDepth, mfghtMaxDepth, v.style, depth)
+	}
+	if math.IsNaN(height) || math.IsInf(height, 0) || height < mfghtMinHeight || height > mfghtMaxHeight {
+		return clikit.Usagef("-height must be finite and in [%g, %g] with -style %s, got %v", mfghtMinHeight, mfghtMaxHeight, v.style, height)
+	}
+	lit, bellows := true, true
+	if set["lit"] {
+		lit = v.lit
+	}
+	if set["bellows"] {
+		bellows = v.bellows
+	}
+	seed := mfghtDefaultSeed
+	if set["seed"] {
+		seed = v.seed
+	}
+
+	opts := mfghtOptions{
+		Style:   mfghtStyleValues[v.style],
+		Width:   width,
+		Depth:   depth,
+		Height:  height,
+		Lit:     lit,
+		Bellows: bellows,
+		Seed:    seed,
+	}
+
+	rep, err := mfghtWriteGLB(v.out, opts)
+	if err != nil {
+		return err
+	}
+
+	doc := mfghtResult{
+		Result:      clikit.Result{Version: clikit.JSONVersion, Command: "meshblacksmithforge"},
+		mfghtReport: rep,
+	}
+	if !v.asJSON {
+		fmt.Fprintf(a.Stdout, "%s (style=%s, lit=%t, bellows=%t, verts=%d, tris=%d, submeshes=%d)\n",
+			rep.Output, v.style, rep.Lit, rep.Bellows, rep.Vertices, rep.Triangles, rep.Submeshes)
+	}
+	return a.Finish(v.asJSON, &doc, &doc.Result)
 }
 
 func mfghtValidStyle(s string) bool {
