@@ -15,10 +15,14 @@ import (
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/climesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/diag"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/media/mediaexr"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/core/scenecore4"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportglb"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportmesh"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/export/sceneexportsolid"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/fbx/scenefbx"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemesh"
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/scene/mesh/scenemeshops"
+	"github.com/nsgo-dev/nsgo-game/pkg/math3d"
 	"github.com/nsgo-dev/nsgo-game/pkg/scenemodel"
 )
 
@@ -51,6 +55,7 @@ func defineLattice(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		pointsStr  string
 		pointsFile string
 		group      string
+		gridFile   string
 		cage       = defaults.Cage
 		asJSON     bool
 	)
@@ -70,13 +75,33 @@ func defineLattice(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 	fs.Float64Var(&cage.FrontScaleY, "front-scale-y", cage.FrontScaleY, "cage: height `scale` above the box bottom of the front (max z) corners (> 0)")
 	fs.Float64Var(&cage.BackScaleY, "back-scale-y", cage.BackScaleY, "cage: height `scale` above the box bottom of the back (min z) corners (> 0)")
 	fs.StringVar(&pointsStr, "points", "", "control point offsets in metres as `i,j,k:dx,dy,dz;...`, added to the preset")
-	fs.StringVar(&pointsFile, "points-file", "", "JSON `file` with an array of {\"i\",\"j\",\"k\",\"offset\":[dx,dy,dz]} control point offsets")
+	fs.StringVar(&pointsFile, "points-file", "", "JSON `file` with an array of {\"i\",\"j\",\"k\",\"delta\":[dx,dy,dz]} control point offsets, delta named as in a *.lattice.yaml (offset is read too)")
 	fs.StringVar(&group, "group", "", "deform only objects whose object or node name contains one of these comma-separated `substrings`; the lattice fits them alone")
+	fs.StringVar(&gridFile, "lattice", "", "*.lattice.yaml `file` (see kiln spec lattice) whose grid, bernstein or linear, bends the whole model over its world bounds as kiln mesh -lattice does, in place of the grid the other flags build")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
 
 	return func(args []string) error {
 		if len(args) != 1 {
 			return clicore.Usagef("lattice takes one model or scene file, got %d arguments", len(args))
+		}
+		var spec *scenemesh.LatticeSpec
+		if gridFile != "" {
+			var clash []string
+			fs.Visit(func(f *flag.Flag) {
+				if f.Name != "lattice" && f.Name != "o" && f.Name != "json" && f.Name != "fbx-smoothing" {
+					clash = append(clash, "-"+f.Name)
+				}
+			})
+			if len(clash) > 0 {
+				return clicore.Usagef("-lattice takes its grid from the file, so drop %s", strings.Join(clash, ", "))
+			}
+			var err error
+			if spec, err = scenemesh.LoadLatticeFile(gridFile); err != nil {
+				return clicore.Usagef("-lattice %s: %v", gridFile, err)
+			}
+			if _, err := scenemesh.CompileLattice(spec); err != nil {
+				return clicore.Usagef("-lattice %s: %v", gridFile, err)
+			}
 		}
 		opts := authormeshchair.LatticeDeformOptions{Interp: interp, Preset: preset, Axis: axis, Strength: strength, Cage: cage}
 		var err error
@@ -91,8 +116,8 @@ func defineLattice(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			if err != nil {
 				return clicore.Usagef("-points-file: %v", err)
 			}
-			var filePoints []authormeshchair.LatticePointOffset
-			if err := json.Unmarshal(data, &filePoints); err != nil {
+			filePoints, err := parseLatticePointsFile(data)
+			if err != nil {
 				return clicore.Usagef("-points-file %s: %v", pointsFile, err)
 			}
 			opts.Points = append(opts.Points, filePoints...)
@@ -132,7 +157,12 @@ func defineLattice(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 			return a.Finish(asJSON, &doc, &doc.JSONResult)
 		}
 
-		rep, err := authormeshchair.LatticeDeformBuilt(sc.Built, opts)
+		var rep authormeshchair.LatticeDeformReport
+		if spec != nil {
+			rep, err = latticeFileDeform(sc.Built, spec)
+		} else {
+			rep, err = authormeshchair.LatticeDeformBuilt(sc.Built, opts)
+		}
 		if err != nil {
 			return err
 		}
@@ -183,4 +213,113 @@ func defineLattice(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) er
 		}
 		return a.Finish(asJSON, &doc, &doc.JSONResult)
 	}
+}
+
+// parseLatticePointsFile reads -points-file, whose offsets are named delta as in a *.lattice.yaml or offset.
+func parseLatticePointsFile(data []byte) ([]authormeshchair.LatticePointOffset, error) {
+	var raw []struct {
+		I      int         `json:"i"`
+		J      int         `json:"j"`
+		K      int         `json:"k"`
+		Delta  *[3]float64 `json:"delta"`
+		Offset *[3]float64 `json:"offset"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return nil, err
+	}
+	pts := make([]authormeshchair.LatticePointOffset, len(raw))
+	for n, r := range raw {
+		if r.Delta != nil && r.Offset != nil {
+			return nil, fmt.Errorf("point %d sets both delta and offset", n)
+		}
+		pts[n] = authormeshchair.LatticePointOffset{I: r.I, J: r.J, K: r.K}
+		switch {
+		case r.Delta != nil:
+			pts[n].Offset = *r.Delta
+		case r.Offset != nil:
+			pts[n].Offset = *r.Offset
+		}
+	}
+	return pts, nil
+}
+
+// latticeFileDeform bends b with a *.lattice.yaml grid through the kiln mesh -lattice modifier and reports it in kiln lattice's terms.
+func latticeFileDeform(b *scenemodel.Built, spec *scenemesh.LatticeSpec) (authormeshchair.LatticeDeformReport, error) {
+	interp := scenemesh.LatticeInterp(strings.ToLower(strings.TrimSpace(string(spec.Interp))))
+	if interp == "" {
+		interp = scenemesh.LatticeInterpBernstein
+	}
+	nx, ny, nz := spec.Dims[0], spec.Dims[1], spec.Dims[2]
+	rep := authormeshchair.LatticeDeformReport{Res: spec.Dims, Interp: string(interp), Preset: "none", ControlPoints: nx * ny * nz}
+	deltas := make([][3]float64, rep.ControlPoints)
+	copy(deltas, spec.Points)
+	for _, off := range spec.Offsets {
+		d := &deltas[(off.I*ny+off.J)*nz+off.K]
+		for a := range 3 {
+			d[a] += off.Delta[a]
+		}
+	}
+	for _, d := range deltas {
+		if d != ([3]float64{}) {
+			rep.DisplacedPoints++
+		}
+	}
+	if box, ok := scenemesh.WorkingBounds(b); ok {
+		rep.LatticeMin = [3]float64{float64(box.Min.X), float64(box.Min.Y), float64(box.Min.Z)}
+		rep.LatticeMax = [3]float64{float64(box.Max.X), float64(box.Max.Y), float64(box.Max.Z)}
+	}
+
+	before := latticeWorldPositions(b)
+	if _, err := scenemeshops.ApplyMeshModifiers(b, scenemesh.MeshProcessOptions{Modifiers: scenemesh.MeshModifiersOptions{Lattice: spec}}); err != nil {
+		return rep, err
+	}
+	after := latticeWorldPositions(b)
+	first := true
+	for pi, ps := range after {
+		rep.PrimitivesProcessed++
+		rep.VerticesProcessed += len(ps)
+		for i, p := range ps {
+			if pi < len(before) && i < len(before[pi]) {
+				dist := float64(p.Sub(before[pi][i]).Len())
+				if dist > 1e-9 {
+					rep.VerticesMoved++
+				}
+				rep.MaxDisplacement = max(rep.MaxDisplacement, dist)
+			}
+			v := [3]float64{float64(p.X), float64(p.Y), float64(p.Z)}
+			for a := range 3 {
+				if first || v[a] < rep.BoundsMin[a] {
+					rep.BoundsMin[a] = v[a]
+				}
+				if first || v[a] > rep.BoundsMax[a] {
+					rep.BoundsMax[a] = v[a]
+				}
+			}
+			first = false
+		}
+	}
+	return rep, nil
+}
+
+// latticeWorldPositions lists the world positions of every visible part's vertices, part by part.
+func latticeWorldPositions(b *scenemodel.Built) [][]math3d.Vec3 {
+	var out [][]math3d.Vec3
+	for _, d := range b.Drawables {
+		if d == nil || d.Node == nil || !scenecore4.NodeChainVisible(d.Node) {
+			continue
+		}
+		wm := d.Node.WorldMatrix()
+		for pi := range d.Parts {
+			m := d.Parts[pi].Mesh
+			if len(m.Positions) == 0 {
+				continue
+			}
+			ps := make([]math3d.Vec3, len(m.Positions))
+			for i, p := range m.Positions {
+				ps[i] = wm.TransformPoint(p)
+			}
+			out = append(out, ps)
+		}
+	}
+	return out
 }

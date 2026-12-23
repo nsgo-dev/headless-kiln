@@ -19,7 +19,7 @@ func TestLatticeCLI(t *testing.T) {
 	outPath := filepath.Join(dir, "cube-lattice.glb")
 	clitest2.MsphWriteTestCubeGLB(t, inPath)
 	pointsFile := filepath.Join(dir, "points.json")
-	if err := os.WriteFile(pointsFile, []byte(`[{"i":0,"j":0,"k":0,"offset":[-0.2,0,0]}]`), 0o644); err != nil {
+	if err := os.WriteFile(pointsFile, []byte(`[{"i":0,"j":0,"k":0,"delta":[-0.2,0,0]}]`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -44,6 +44,18 @@ func TestLatticeCLIUsageErrors(t *testing.T) {
 	inPath := filepath.Join(dir, "cube.glb")
 	outPath := filepath.Join(dir, "out.glb")
 	clitest2.MsphWriteTestCubeGLB(t, inPath)
+	bothKeys := filepath.Join(dir, "both.json")
+	grid := filepath.Join(dir, "bend.lattice.yaml")
+	badGrid := filepath.Join(dir, "bad.lattice.yaml")
+	for path, body := range map[string]string{
+		bothKeys: `[{"i":0,"j":0,"k":0,"delta":[1,0,0],"offset":[1,0,0]}]`,
+		grid:     "dims: [2, 2, 2]\n",
+		badGrid:  "dims: [1, 2, 2]\n",
+	} {
+		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
 
 	cases := [][]string{
 		{"lattice"},
@@ -68,6 +80,11 @@ func TestLatticeCLIUsageErrors(t *testing.T) {
 		{"lattice", inPath, "-back-scale-y", "-2", "-o", outPath},
 		{"lattice", inPath, "-top-shift-x", "NaN", "-o", outPath},
 		{"lattice", inPath, "-top-shift-z", "Inf", "-o", outPath},
+		{"lattice", inPath, "-points-file", bothKeys, "-o", outPath},
+		{"lattice", inPath, "-lattice", filepath.Join(dir, "missing.lattice.yaml"), "-o", outPath},
+		{"lattice", inPath, "-lattice", badGrid, "-o", outPath},
+		{"lattice", inPath, "-lattice", grid, "-resolution", "3,3,3", "-o", outPath},
+		{"lattice", inPath, "-lattice", grid, "-preset", "twist", "-o", outPath},
 	}
 	for _, args := range cases {
 		var stdout, stderr bytes.Buffer
@@ -113,5 +130,35 @@ func TestLatticeCLICage(t *testing.T) {
 	}
 	if bytes.Contains(stdout.Bytes(), []byte(`"cage"`)) {
 		t.Fatalf("default lattice reports a cage: %s", stdout.String())
+	}
+}
+
+// TestLatticeCLIFile bends a cube with a *.lattice.yaml grid: the bernstein grid moves the corner under its displaced control point by exactly that point's delta.
+func TestLatticeCLIFile(t *testing.T) {
+	dir := t.TempDir()
+	inPath := filepath.Join(dir, "cube.glb")
+	outPath := filepath.Join(dir, "cube-bent.glb")
+	clitest2.MsphWriteTestCubeGLB(t, inPath)
+	grid := filepath.Join(dir, "bend.lattice.yaml")
+	if err := os.WriteFile(grid, []byte("dims: [2, 2, 2]\noffsets:\n  - {i: 0, j: 0, k: 0, delta: [-0.2, 0, 0]}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	var stdout, stderr bytes.Buffer
+	if code := cliassetgraph.Run([]string{"lattice", inPath, "-lattice", grid, "-json", "-o", outPath}, nil, &stdout, &stderr); code != clicore.ExitOK {
+		t.Fatalf("lattice -lattice exit %d, stderr=%s stdout=%s", code, stderr.String(), stdout.String())
+	}
+	var doc climatops.LatticeResult
+	if err := json.Unmarshal(stdout.Bytes(), &doc); err != nil {
+		t.Fatalf("unmarshal: %v\n%s", err, stdout.String())
+	}
+	if !doc.OK || doc.File != outPath || doc.Interp != "bernstein" || doc.ControlPoints != 8 || doc.DisplacedPoints != 1 || doc.VerticesMoved == 0 {
+		t.Fatalf("unexpected doc: %+v", doc)
+	}
+	if d := doc.MaxDisplacement - 0.2; d < -1e-5 || d > 1e-5 {
+		t.Fatalf("max displacement %v, want 0.2", doc.MaxDisplacement)
+	}
+	if doc.BoundsMin[0] > doc.LatticeMin[0]-0.19 {
+		t.Fatalf("bounds min x %v, want the corner pulled 0.2 past %v", doc.BoundsMin[0], doc.LatticeMin[0])
 	}
 }
