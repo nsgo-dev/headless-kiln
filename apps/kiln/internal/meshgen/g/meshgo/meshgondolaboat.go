@@ -20,7 +20,7 @@ import (
 
 var MeshgondolaboatCommand = &clikit.Command{
 	Name:    "meshgondolaboat",
-	Summary: "Generate procedural Venetian canal gondola GLBs (classic, felze, festival)",
+	Summary: "Generate procedural Venetian canal gondola GLBs (classic, felze, festival, venetian)",
 	Define:  mgndbDefine,
 }
 
@@ -74,16 +74,18 @@ func mgndbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		lit     bool
 		seed    int64
 		asJSON  bool
+		canal   mgondFlags
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mgndbDefaultStyle, "Venetian gondola `style`: classic, felze, or festival")
+	fs.StringVar(&style, "style", mgndbDefaultStyle, "Venetian gondola `style`: classic, felze, or festival, or venetian for the black lacquered canal boat that takes -seats, -segments and the color flags instead of -lit")
 	fs.Float64Var(&width, "width", 0, "overall hull beam `width` in meters (0 uses style default)")
 	fs.Float64Var(&depth, "depth", 0, "overall hull `depth` (length) in meters (0 uses style default)")
 	fs.Float64Var(&height, "height", 0, "overall gondola `height` in meters (0 uses style default)")
 	fs.BoolVar(&lit, "lit", mgndbDefaultLit, "illuminate ornate bow brass lantern and festival lamps with emissive glow")
 	fs.Int64Var(&seed, "seed", mgndbDefaultSeed, "deterministic PRNG `seed` for plank, tuft, and tassel micro-variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	canal.define(fs, mgondBoatStyle, false)
 
 	return func(args []string) error {
 		if len(args) != 0 {
@@ -95,14 +97,28 @@ func mgndbDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		style = strings.ToLower(strings.TrimSpace(style))
-		if !mgndbValidStyle(style) {
-			return clikit.Usagef("-style must be classic, felze, or festival, got %q", style)
-		}
-
 		visited := map[string]bool{}
 		fs.Visit(func(f *flag.Flag) {
 			visited[f.Name] = true
 		})
+		if style == mgondBoatStyle {
+			if visited["lit"] {
+				return clikit.Usagef("-lit does not apply to -style %s", style)
+			}
+			return mgondRun(a, mgondArgs{
+				style: style, preset: mgondBoatStyle, command: "meshgondolaboat", lengthFlag: "depth", widthFlag: "width",
+				length: mgondPick(visited, "depth", depth), width: mgondPick(visited, "width", width), height: mgondPick(visited, "height", height),
+				seed: seed, out: outPath, asJSON: asJSON, flags: canal,
+			})
+		}
+		if !mgndbValidStyle(style) {
+			return clikit.Usagef("-style must be classic, felze, festival, or venetian, got %q", style)
+		}
+		for _, name := range mgondShared {
+			if visited[name] {
+				return clikit.Usagef("-%s applies to -style %s only", name, mgondBoatStyle)
+			}
+		}
 
 		if visited["width"] && (math.IsNaN(width) || math.IsInf(width, 0) || width <= 0) {
 			return clikit.Usagef("-width must be finite and > 0, got %v", width)

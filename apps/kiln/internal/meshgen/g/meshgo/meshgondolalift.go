@@ -33,7 +33,7 @@ const (
 
 var MeshgondolaliftCommand = &clikit.Command{
 	Name:    "meshgondolalift",
-	Summary: "Generate procedural aerial gondola lift cabin GLBs (alpine, egg, urban)",
+	Summary: "Generate procedural aerial gondola lift cabin GLBs (alpine, egg, urban, red-alpine, tramway, vintage, scifi)",
 	Define:  mgdlfDefine,
 }
 
@@ -80,10 +80,11 @@ func mgdlfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		lit     bool
 		seed    int64
 		asJSON  bool
+		cable   mgondFlags
 	)
 
 	fs.StringVar(&outPath, "o", "", "output GLB `file` (required)")
-	fs.StringVar(&style, "style", mgdlfDefaultStyle, "gondola cabin `style`: alpine, egg, or urban")
+	fs.StringVar(&style, "style", mgdlfDefaultStyle, "gondola cabin `style`: alpine, egg, or urban, or red-alpine, tramway, vintage, or scifi for the Alpine cable car, sky tram, vintage ropeway car and sci-fi sky pod hung from a haul rope, which keep their own size unless -width, -depth or -height is set, take -height as the cabin's height without the hanger and take -hanger-height, -cable-length, -seats, -segments and the color flags instead of -open and -lit")
 	fs.Float64Var(&width, "width", mgdlfDefaultWidth, "overall cabin `width` along X in meters (0.8..8.0)")
 	fs.Float64Var(&depth, "depth", mgdlfDefaultDepth, "overall cabin `depth` along Z in meters (0.8..8.0)")
 	fs.Float64Var(&height, "height", mgdlfDefaultHeight, "overall cabin and hanger `height` along Y in meters (1.5..10.0)")
@@ -91,6 +92,7 @@ func mgdlfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 	fs.BoolVar(&lit, "lit", false, "illuminate interior dome light and exterior marker LEDs")
 	fs.Int64Var(&seed, "seed", mgdlfDefaultSeed, "deterministic PRNG `seed` for interior strap and detail variation")
 	fs.BoolVar(&asJSON, "json", false, "write one JSON document to stdout, also on failure")
+	cable.define(fs, "red-alpine, tramway, vintage or scifi", true)
 
 	return func(args []string) error {
 		if len(args) != 0 {
@@ -102,8 +104,27 @@ func mgdlfDefine(a *clikit.IO, fs *flag.FlagSet) func(args []string) error {
 		}
 
 		styleNorm := strings.ToLower(strings.TrimSpace(style))
+		set := map[string]bool{}
+		fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+		if preset, ok := mgondLiftStyles[styleNorm]; ok {
+			for _, name := range []string{"open", "lit"} {
+				if set[name] {
+					return clikit.Usagef("-%s does not apply to -style %s", name, styleNorm)
+				}
+			}
+			return mgondRun(a, mgondArgs{
+				style: styleNorm, preset: preset, command: "meshgondolalift", lengthFlag: "width", widthFlag: "depth",
+				length: mgondPick(set, "width", width), width: mgondPick(set, "depth", depth), height: mgondPick(set, "height", height),
+				seed: seed, out: outPath, asJSON: asJSON, flags: cable,
+			})
+		}
 		if !mgdlfValidStyle(styleNorm) {
-			return clikit.Usagef("-style must be alpine, egg, or urban, got %q", style)
+			return clikit.Usagef("-style must be alpine, egg, urban, red-alpine, tramway, vintage, or scifi, got %q", style)
+		}
+		for _, name := range append(mgondCableOnly, mgondShared...) {
+			if set[name] {
+				return clikit.Usagef("-%s applies to -style red-alpine, tramway, vintage, or scifi only", name)
+			}
 		}
 		if math.IsNaN(width) || math.IsInf(width, 0) || width < mgdlfMinSpan || width > mgdlfMaxSpan {
 			return clikit.Usagef("-width must be finite and in [%.1f, %.1f], got %v", mgdlfMinSpan, mgdlfMaxSpan, width)
