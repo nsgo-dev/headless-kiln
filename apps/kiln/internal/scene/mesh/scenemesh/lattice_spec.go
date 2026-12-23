@@ -33,7 +33,7 @@ func LatticeFormat() (*formspec.Format, error) {
 	}
 	return &formspec.Format{
 		Name:  "lattice",
-		Title: "kiln lattice: *.lattice.yaml, free-form deformation grids stretched over a mesh's world bounds; apply with kiln mesh <model> -lattice <file> -o out.glb (kiln lattice builds its grid from flags instead)",
+		Title: "kiln lattice: *.lattice.yaml, free-form deformation grids stretched over a mesh's world bounds; apply with kiln lattice <model> -lattice <file> or kiln mesh <model> -lattice <file>",
 		Notes: []string{
 			"Types: s string, i integer, n number, vN N numbers, [t] list. ! required, =default. Metres, world axes; an undisplaced point leaves the mesh where it is.",
 		},

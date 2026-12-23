@@ -9350,9 +9350,10 @@ kiln lattice [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-group substrings` |  | deform only objects whose object or node name contains one of these comma-separated substrings; the lattice fits them alone |
 | `-interp interpolation` | `bspline` | interpolation between control points: linear, smooth (smoothstep), cardinal, catmull-rom or bspline |
 | `-json` |  | write one JSON document to stdout, also on failure |
+| `-lattice file` |  | \*.lattice.yaml file (see kiln spec lattice) whose grid, bernstein or linear, bends the whole model over its world bounds as kiln mesh -lattice does, in place of the grid the other flags build |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-lattice.glb) |
 | `-points i,j,k:dx,dy,dz;...` |  | control point offsets in metres as i,j,k:dx,dy,dz;..., added to the preset |
-| `-points-file file` |  | JSON file with an array of {"i","j","k","offset":\[dx,dy,dz\]} control point offsets |
+| `-points-file file` |  | JSON file with an array of {"i","j","k","delta":\[dx,dy,dz\]} control point offsets, delta named as in a \*.lattice.yaml (offset is read too) |
 | `-preset displacement` | `none` | procedural control-point displacement: none, bulge, pinch, taper or twist along -axis, or the cage presets cartoon-lean, keystone, wedge, squash-stretch or perspective |
 | `-resolution u,v,w` | `2,2,2` | control points along x,y,z as u,v,w, each 1-64 |
 | `-strength strength` | `0.5` | preset and cage strength in \[-10, 10\]; for twist, the far end's turn in half turns |
