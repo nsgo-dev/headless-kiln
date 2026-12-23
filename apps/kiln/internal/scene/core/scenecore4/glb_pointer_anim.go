@@ -16,6 +16,17 @@ var PointerProps = func() map[string]map[string]scenecore2.PointerProp {
 		"roughnessFactor":  {Path: []string{"pbrMetallicRoughness", "roughnessFactor"}, Width: 1, Absent: []float64{1}},
 		"alphaCutoff":      {Path: []string{"alphaCutoff"}, Width: 1, Absent: []float64{0.5}},
 	}
+	for prop, p := range map[string]scenecore2.PointerProp{
+		"ior":                      {Path: []string{"ior"}, Width: 1, Absent: []float64{1.5}, Ext: scenecore2.ExtMaterialsIOR},
+		"transmissionFactor":       {Path: []string{"transmissionFactor"}, Width: 1, Absent: []float64{0}, Ext: scenecore2.ExtMaterialsTransmission},
+		"clearcoatFactor":          {Path: []string{"clearcoatFactor"}, Width: 1, Absent: []float64{0}, Ext: scenecore2.ExtMaterialsClearcoat},
+		"clearcoatRoughnessFactor": {Path: []string{"clearcoatRoughnessFactor"}, Width: 1, Absent: []float64{0}, Ext: scenecore2.ExtMaterialsClearcoat},
+		"sheenColorFactor":         {Path: []string{"sheenColorFactor"}, Width: 3, Absent: []float64{0, 0, 0}, Ext: scenecore2.ExtMaterialsSheen},
+		"sheenRoughnessFactor":     {Path: []string{"sheenRoughnessFactor"}, Width: 1, Absent: []float64{0}, Ext: scenecore2.ExtMaterialsSheen},
+	} {
+		p.Path = append([]string{"extensions", p.Ext}, p.Path...)
+		mat[prop] = p
+	}
 	for tex, at := range scenecore2.PointerTextures {
 		for prop, p := range map[string]scenecore2.PointerProp{
 			"offset":   {Width: 2, Absent: []float64{0, 0}},

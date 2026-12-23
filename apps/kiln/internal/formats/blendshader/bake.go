@@ -313,6 +313,8 @@ func (s *Shader) setClip(r *Result) {
 // Uniform says which of a material's glTF factors stand for its whole surface, as they do where the channel does not vary over it.
 type Uniform struct {
 	BaseColor, Alpha, Metallic, Roughness, Emission bool
+	// Coat, CoatRoughness, Sheen, SheenRoughness, Transmission and IOR are the KHR_materials_clearcoat, KHR_materials_sheen, KHR_materials_transmission and KHR_materials_ior factors of Result.
+	Coat, CoatRoughness, Sheen, SheenRoughness, Transmission, IOR bool
 }
 
 // Factors returns the material's glTF factors, as Bake sets them before it bakes any map, and which of them stand for the whole surface; the others multiply a map Bake makes.
@@ -336,7 +338,7 @@ func (s *Shader) Factors() (*Result, Uniform) {
 	s.setClip(r)
 	u := s.uniform()
 	setFactors(r, &u)
-	return r, Uniform{BaseColor: !varying[chBase], Alpha: !varying[chAlpha], Metallic: !varying[chMetal], Roughness: !varying[chRough], Emission: !varying[chEmit]}
+	return r, Uniform{BaseColor: !varying[chBase], Alpha: !varying[chAlpha], Metallic: !varying[chMetal], Roughness: !varying[chRough], Emission: !varying[chEmit], Coat: !varying[chCoat], CoatRoughness: !varying[chCoatRough], Sheen: !varying[chSheen], SheenRoughness: !varying[chSheenRough], Transmission: !varying[chTrans], IOR: !varying[chIOR]}
 }
 
 // uniform returns the lobes of the surface where nothing varies: the folded closure, at a normal facing up. A lone Principled BSDF with inputs that vary is run once more with those inputs at one, so the factors of the inputs that do not vary are right; the others are baked or passed through.

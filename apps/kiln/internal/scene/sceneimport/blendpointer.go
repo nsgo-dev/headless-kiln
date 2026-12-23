@@ -140,19 +140,45 @@ type matFactors struct {
 	base         [4]float32
 	metal, rough float32
 	emit         [3]float32
-	// other holds the values glTF has no pointer for that kiln writes, by otherFactors.
+	// ext holds the values of extFactors, other the values glTF has no pointer for that kiln writes, by otherFactors.
+	ext     [len(extFactors)][]float32
 	other   [len(otherFactors)][3]float32
 	uniform blendshader.Uniform
 }
 
-// otherFactors names the material values Factors gives that kiln writes no KHR_animation_pointer for.
-var otherFactors = [...]string{"IOR", "transmission", "coat", "coat roughness", "sheen", "sheen roughness", "subsurface", "anisotropy", "specular", "thin film"}
-
-func otherOf(r *blendshader.Result) [len(otherFactors)][3]float32 {
-	return [len(otherFactors)][3]float32{{r.IOR}, {r.Transmission}, {r.Coat}, {r.CoatRoughness}, r.Sheen, {r.SheenRoughness}, {r.Subsurface}, {r.Anisotropy, r.AnisotropyRotation}, {r.SpecularLevel, r.SpecularTint[0], r.SpecularTint[1] + r.SpecularTint[2]}, {r.ThinFilm, r.ThinFilmIOR}}
+// extFactors are the material values Factors gives that kiln writes KHR_animation_pointer channels for in the material extensions blendMaterial writes them in still: what the report calls each, its pointer property, whether Factors gives it for the whole surface and why it keeps its saved value where it does not, and its value as blendMaterial writes it.
+var extFactors = [...]struct {
+	what, prop, varies string
+	uniform            func(u blendshader.Uniform) bool
+	get                func(r *blendshader.Result) []float32
+}{
+	{"IOR", "ior", "which varies over the surface, where glTF takes one IOR", func(u blendshader.Uniform) bool { return u.IOR }, func(r *blendshader.Result) []float32 { return []float32{r.IOR} }},
+	{"transmission", "transmissionFactor", "which a baked map carries", func(u blendshader.Uniform) bool { return u.Transmission }, func(r *blendshader.Result) []float32 { return []float32{r.Transmission} }},
+	{"coat", "clearcoatFactor", "which a baked map carries", func(u blendshader.Uniform) bool { return u.Coat }, func(r *blendshader.Result) []float32 { return []float32{r.Coat} }},
+	{"coat roughness", "clearcoatRoughnessFactor", "which a baked map carries", func(u blendshader.Uniform) bool { return u.CoatRoughness }, func(r *blendshader.Result) []float32 { return []float32{r.CoatRoughness} }},
+	// glTF's sheen colour stays within [0, 1], as blendMaterial clamps it.
+	{"sheen", "sheenColorFactor", "which a baked map carries", func(u blendshader.Uniform) bool { return u.Sheen }, func(r *blendshader.Result) []float32 {
+		return []float32{min(max(r.Sheen[0], 0), 1), min(max(r.Sheen[1], 0), 1), min(max(r.Sheen[2], 0), 1)}
+	}},
+	{"sheen roughness", "sheenRoughnessFactor", "which a baked map carries", func(u blendshader.Uniform) bool { return u.SheenRoughness }, func(r *blendshader.Result) []float32 { return []float32{r.SheenRoughness} }},
 }
 
-// materialClips adds the tracks of the actions that animate the materials of meshes: the default values of the sockets of a node tree's own nodes, evaluated as the material is at each frame, or the viewport colour, metallic and roughness of a material without nodes. Its base colour and alpha, metallic, roughness and emission are written to every glTF material kiln makes of it, where they stand for the whole surface; the rest is reported.
+func extOf(r *blendshader.Result) [len(extFactors)][]float32 {
+	var out [len(extFactors)][]float32
+	for k, e := range extFactors {
+		out[k] = e.get(r)
+	}
+	return out
+}
+
+// otherFactors names the material values Factors gives that kiln writes no KHR_animation_pointer for: subsurface scattering, which ExportGLB writes as KHR_materials_diffuse_transmission coloured by the base colour and a volume when it is on, and anisotropy, specular and thin film, which it does not write.
+var otherFactors = [...]string{"subsurface", "anisotropy", "specular", "thin film"}
+
+func otherOf(r *blendshader.Result) [len(otherFactors)][3]float32 {
+	return [len(otherFactors)][3]float32{{r.Subsurface}, {r.Anisotropy, r.AnisotropyRotation}, {r.SpecularLevel, r.SpecularTint[0], r.SpecularTint[1] + r.SpecularTint[2]}, {r.ThinFilm, r.ThinFilmIOR}}
+}
+
+// materialClips adds the tracks of the actions that animate the materials of meshes: the default values of the sockets of a node tree's own nodes, evaluated as the material is at each frame, or the viewport colour, metallic and roughness of a material without nodes. Its base colour and alpha, metallic, roughness and emission, and its IOR, transmission, coat and sheen (extFactors), are written to every glTF material kiln makes of it, where they stand for the whole surface; the rest is reported.
 func (bi *blendImport) materialClips(fps float64, add func(string, scenecore4.PointerTrack)) {
 	byMat := map[*blend.Material][]int{}
 	var order []*blend.Material
@@ -284,7 +310,7 @@ func (bi *blendImport) materialAnim(m *blend.Material, idx []int, fps float64, a
 				}
 			}
 			r, u := blendshader.Compile(m, opts).Factors()
-			at[i] = matFactors{base: r.BaseColor, metal: r.Metallic, rough: r.Roughness, emit: r.Emission, other: otherOf(r), uniform: u}
+			at[i] = matFactors{base: r.BaseColor, metal: r.Metallic, rough: r.Roughness, emit: r.Emission, ext: extOf(r), other: otherOf(r), uniform: u}
 		}
 		bi.materialTracks(m, idx, st.Action, times, at, add)
 	}
@@ -318,6 +344,13 @@ func (bi *blendImport) materialTracks(m *blend.Material, idx []int, a *blend.Act
 	}{{base, u.BaseColor, "base colour"}, {alpha, u.Alpha, "alpha"}, {metal, u.Metallic, "metallic"}, {rough, u.Roughness, "roughness"}, {emit, u.Emission, "emission"}} {
 		if pair.changes && !pair.uniform {
 			drop(pair.what, "which a baked map carries")
+		}
+	}
+	var ext [len(extFactors)]bool
+	for k, e := range extFactors {
+		if ext[k] = changes(func(v *matFactors) []float32 { return v.ext[k] }); ext[k] && !e.uniform(u) {
+			drop(e.what, e.varies)
+			ext[k] = false
 		}
 	}
 	for k, what := range otherFactors {
@@ -369,6 +402,11 @@ func (bi *blendImport) materialTracks(m *blend.Material, idx []int, a *blend.Act
 			}
 			track("emissiveFactor", 3, func(v *matFactors) []float32 { c, _ := split(v); return c[:] })
 			track("emissiveStrength", 1, func(v *matFactors) []float32 { _, k := split(v); return []float32{k} })
+		}
+		for k, e := range extFactors {
+			if ext[k] {
+				track(e.prop, len(at[0].ext[k]), func(v *matFactors) []float32 { return v.ext[k] })
+			}
 		}
 	}
 }
