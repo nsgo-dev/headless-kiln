@@ -75,7 +75,7 @@ func meshToPoints(x *gn.Exec) error {
 		for _, a := range gather([]*gn.Attribute{{Name: "position", DataType: gn.DFloat3, Data: vs[1]}, {Name: "radius", DataType: gn.DFloat, Data: vs[2]}}, gn.Point, keep) {
 			p.Set(a)
 		}
-		as, err := propagated(g.Mesh, d)
+		as, err := Propagated(g.Mesh, d)
 		if err != nil {
 			return nil, err
 		}
@@ -122,7 +122,7 @@ func pointsToVertices(x *gn.Exec) error {
 		if err != nil {
 			return nil, err
 		}
-		as, err := propagated(g.Points, gn.Point)
+		as, err := Propagated(g.Points, gn.Point)
 		if err != nil {
 			return nil, err
 		}
