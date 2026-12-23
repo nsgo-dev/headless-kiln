@@ -2107,29 +2107,9 @@ kiln gen tex foammat [flags]
 | `-tint #RRGGBB` |  | optional #RRGGBB hex color override for primary mat tint |
 | `-wear wear` | `0.25` | surface scuffs, traffic polish, and chalk wear intensity (0..1) |
 
-## kiln gen tex foliage
-
-Synthesize procedural RGBA alpha-cutout foliage cards for branches, ferns, grass tufts, palms, and ivy.
-
-```sh
-kiln gen tex foliage [flags]
-```
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `-alpha-mask` |  | output opaque grayscale opacity cutout mask (R=G=B=alpha, A=255) |
-| `-density N` | `18` | number of leaves, blades, or leaflet pairs N (4..128) |
-| `-height height` | `512` | output foliage card height in pixels (64..4096) |
-| `-json` |  | write one JSON document to stdout, also on failure |
-| `-o file` |  | output foliage card PNG file (required) |
-| `-season palette` | `summer` | seasonal color palette (summer, spring, autumn, winter, alien) |
-| `-seed seed` | `1` | deterministic RNG seed |
-| `-type type` | `branch` | foliage card type (branch, fern, grass-tuft, palm, ivy) |
-| `-width width` | `512` | output foliage card width in pixels (64..4096) |
-
 ## kiln gen tex foliagecard
 
-Synthesize procedural game foliage cards (branch, fern, grass, pine, vine) with albedo, alpha dilation, mask, normal, and translucency maps.
+Synthesize procedural game foliage cards (branch, fern, grass, pine, vine) with albedo, alpha dilation, mask, normal, and translucency maps, or seasonal RGBA cutout cards (branch, fern, grass tuft, palm, ivy).
 
 ```sh
 kiln gen tex foliagecard [flags]
@@ -2149,6 +2129,7 @@ kiln gen tex foliagecard [flags]
 | `-out-mask file` |  | optional companion opacity mask PNG file |
 | `-out-normal file` |  | optional companion tangent-space normal map PNG file |
 | `-out-translucency file` |  | optional companion translucency mask PNG file |
+| `-season palette` |  | draw a single RGBA alpha-cutout card in this seasonal colour palette (summer, spring, autumn, winter, alien) instead, of -kind branch, fern, grass-tuft, palm, ivy (branch when unset), with -density as its number of leaves, blades or leaflet pairs (4..128, 18 when unset) and -mode albedo or mask; it takes -width (64..4096), -height and -seed, and none of the card maps' own flags |
 | `-seed seed` | `1` | deterministic RNG seed |
 | `-stem-color color` | `#5a4228` | woody stem hex RGB color (e.g. #5a4228) |
 | `-width width` | `512` | output foliage card width in pixels (16..4096) |
