@@ -443,7 +443,7 @@ func (sp fanSpace) decode(d [2]int16) [3]float64 {
 	return norm3(add3(scale3(sp.pole, math.Cos(theta)), scale3(side, math.Sin(theta))))
 }
 
-// encode turns direction n into the pair stored for it, a 16-bit fraction of the fan's polar angle and of the turn about the pole, an azimuth within about 0.014 radians (a cosine within 1e-4) of the first edge's taken as on it. The polar angle is the arccosine of n's component along the pole, so a vector shorter than unit length, such as a mean of unit normals, stores further from the pole than its direction.
+// encode turns direction n into the pair stored for it, a 16-bit fraction of the fan's polar angle and of the turn about the pole, an azimuth within about 0.014 radians (a cosine within 1e-4) of the first edge's taken as on it and one just past the last edge's, by no more than rounding, on that. The polar angle is the arccosine of n's component along the pole, so a vector shorter than unit length, such as a mean of unit normals, stores further from the pole than its direction.
 func (sp fanSpace) encode(n [3]float64) [2]int16 {
 	quantize := func(x float64) int16 { return int16(math.Round(max(-1, min(1, x)) * 32767)) }
 	theta := angle3(sp.pole, n)
@@ -454,6 +454,10 @@ func (sp fanSpace) encode(n [3]float64) [2]int16 {
 	}
 	if phi < 0 {
 		phi += 2 * math.Pi
+	}
+	// The span of an open fan is an arccosine, good only to about 3e-8 radians near a half turn, so an azimuth less than spanSlack past it is on the last edge, as Blender stores a normal along the last edge of a fan whose two sides are opposite. Without it, the sign of a rounding error decides between the two ends of the turn, and arm64's fused multiply-adds round it the other way from amd64.
+	if phi > sp.span && phi-sp.span < spanSlack {
+		phi = sp.span
 	}
 	a := theta / sp.polar
 	if theta > sp.polar {
@@ -469,6 +473,9 @@ func (sp fanSpace) encode(n [3]float64) [2]int16 {
 	}
 	return [2]int16{quantize(a), quantize(b)}
 }
+
+// spanSlack is how far, in radians, an azimuth may pass a fan's span and still be taken as on its last edge: well above the arccosine's rounding error and a hundredth of the 16-bit step of a half turn.
+const spanSlack = 1e-6
 
 // tangentSpaceCos is the cosine below which two custom normals of a fan are told apart, about 0.81 degrees.
 const tangentSpaceCos = 1 - 1e-4
