@@ -64,7 +64,7 @@ func TestMaskExtractCLI(t *testing.T) {
 
 	t.Run("region mask and open surface", func(t *testing.T) {
 		out := filepath.Join(dir, "box.obj")
-		code, stdout, stderr := clitest1.RunCapture(t, "maskextract", in, "-mask", "box:-2,0.4,-2..2,2,2", "-thickness", "0", "-o", out, "-json")
+		code, stdout, stderr := clitest1.RunCapture(t, "maskextract", in, "-mask", "box:-2,0.4,-2,2,2,2", "-thickness", "0", "-o", out, "-json")
 		if code != clicore.ExitOK {
 			t.Fatalf("exit %d: %s", code, stderr)
 		}

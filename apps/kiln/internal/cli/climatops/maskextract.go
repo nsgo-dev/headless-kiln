@@ -52,7 +52,7 @@ func defineMaskExtract(a *cliassemble2.App, fs *flag.FlagSet) func(args []string
 		out    string
 		asJSON bool
 	)
-	fs.StringVar(&mask, "mask", "", "mask `channel`: joint:<name> (that joint's skin weights), color:r|g|b|a (a COLOR_0 channel, such as one kiln vcolor baked from curvature or AO), box:minx,miny,minz..maxx,maxy,maxz or sphere:x,y,z,r in world units (required)")
+	fs.StringVar(&mask, "mask", "", "mask `channel`: joint:<name> (that joint's skin weights), color:r|g|b|a (a COLOR_0 channel, such as one kiln vcolor baked from curvature or AO), box:x0,y0,z0,x1,y1,z1 or sphere:x,y,z,r in world units (required)")
 	fs.Float64Var(&opts.Threshold, "threshold", authornormal.DefaultMaskExtractThreshold, "mask `value` in [0, 1] every vertex of a face must reach for the face to be extracted")
 	fs.BoolVar(&opts.Invert, "invert", false, "extract the unmasked region instead (1 - w)")
 	fs.IntVar(&opts.Smooth, "smooth", authornormal.DefaultMaskExtractSmooth, "relaxation `passes` (0-100) along the extracted border, removing the staircase the mesh edges leave")

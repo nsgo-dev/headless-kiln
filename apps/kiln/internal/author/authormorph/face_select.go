@@ -55,7 +55,7 @@ type SelectMesh struct {
 	Weights  map[string][]float64
 }
 
-// ParseFaceSelector parses a selector spec: terms joined by | (union) and & (intersection, binding tighter), each term optionally prefixed by ! (invert). Terms are all, normal:x,y,z[,angle], material:N, group:joint:<name>[@min] or group:color:r|g|b|a[@min], box:x0,y0,z0,x1,y1,z1, sphere:x,y,z,r and connected:x,y,z[,angle].
+// ParseFaceSelector parses a selector spec: terms joined by | (union) and & (intersection, binding tighter), each term optionally prefixed by ! (invert). Terms are all, normal:x,y,z[,angle], material:N, joint:<name>[@min] or color:r|g|b|a[@min] (vertex group channels, as mask -group and hook name them), box:x0,y0,z0,x1,y1,z1, sphere:x,y,z,r and connected:x,y,z[,angle].
 func ParseFaceSelector(spec string) (FaceSelector, error) {
 	spec = strings.TrimSpace(spec)
 	if spec == "" {
@@ -129,8 +129,11 @@ func faceSelParseTerm(term string) (FaceSelector, error) {
 		}
 		s.Material = n
 	case FaceSelectGroup:
+		return s, fmt.Errorf("face selector %q: a vertex group channel takes no group: prefix, so write %s", term, args)
+	case "joint", "color":
+		s.Kind = FaceSelectGroup
 		channel, minW, hasMin := strings.Cut(args, "@")
-		s.Group = strings.TrimSpace(channel)
+		s.Group = kind + ":" + strings.TrimSpace(channel)
 		if err := faceSelCheckGroup(s.Group); err != nil {
 			return s, fmt.Errorf("face selector %q: %w", term, err)
 		}
@@ -143,17 +146,11 @@ func faceSelParseTerm(term string) (FaceSelector, error) {
 			s.MinWeight = w
 		}
 	case FaceSelectBox:
-		v, err := faceSelNumbers(term, args, 6, 6)
+		lo, hi, err := ParseBoxRegion(args)
 		if err != nil {
-			return s, err
+			return s, fmt.Errorf("face selector %q: %w", term, err)
 		}
-		s.Min = [3]float64{v[0], v[1], v[2]}
-		s.Max = [3]float64{v[3], v[4], v[5]}
-		for a := range 3 {
-			if s.Min[a] > s.Max[a] {
-				return s, fmt.Errorf("face selector %q: box minimum must not exceed its maximum", term)
-			}
-		}
+		s.Min, s.Max = lo, hi
 	case FaceSelectSphere:
 		v, err := faceSelNumbers(term, args, 4, 4)
 		if err != nil {
@@ -165,9 +162,37 @@ func faceSelParseTerm(term string) (FaceSelector, error) {
 			return s, fmt.Errorf("face selector %q: radius must be > 0", term)
 		}
 	default:
-		return s, fmt.Errorf("face selector %q: unknown kind %q (allowed: all, normal, material, group, box, sphere, connected)", term, kind)
+		return s, fmt.Errorf("face selector %q: unknown kind %q (allowed: all, normal, material, joint, color, box, sphere, connected)", term, kind)
 	}
 	return s, nil
+}
+
+// ParseBoxRegion parses the x0,y0,z0,x1,y1,z1 of a box: region term, the minimum corner and then the maximum, as inset, meshextrude, laplacian and maskextract all write it.
+func ParseBoxRegion(args string) (lo, hi [3]float64, err error) {
+	if a, b, ok := strings.Cut(args, ".."); ok {
+		return lo, hi, fmt.Errorf("box takes x0,y0,z0,x1,y1,z1, so write box:%s,%s", strings.TrimSpace(a), strings.TrimSpace(b))
+	}
+	parts := strings.Split(args, ",")
+	if len(parts) != 6 {
+		return lo, hi, fmt.Errorf("box takes six comma-separated numbers x0,y0,z0,x1,y1,z1, got %q", args)
+	}
+	for i, p := range parts {
+		v, err := strconv.ParseFloat(strings.TrimSpace(p), 64)
+		if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+			return lo, hi, fmt.Errorf("box: %q is not a finite number", strings.TrimSpace(p))
+		}
+		if i < 3 {
+			lo[i] = v
+		} else {
+			hi[i-3] = v
+		}
+	}
+	for a := range 3 {
+		if lo[a] > hi[a] {
+			return lo, hi, errors.New("box minimum must not exceed its maximum")
+		}
+	}
+	return lo, hi, nil
 }
 
 func faceSelNumbers(term, args string, lo, hi int) ([]float64, error) {

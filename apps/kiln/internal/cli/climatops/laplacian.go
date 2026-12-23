@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/author/authormorph"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/cliassemble2"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clibakemaps"
 	"github.com/nsgo-dev/headless-kiln/apps/kiln/internal/cli/clicore"
@@ -65,7 +66,7 @@ func defineLaplacian(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 		out       string
 		asJSON    bool
 	)
-	fs.Var(&anchors, "anchor", "pinned `region`: a -groups vertex group name, box:minx,miny,minz..maxx,maxy,maxz or sphere:x,y,z,r (repeatable; required)")
+	fs.Var(&anchors, "anchor", "pinned `region`: group:<name> (a -groups vertex group), box:x0,y0,z0,x1,y1,z1 or sphere:x,y,z,r (repeatable; required)")
 	fs.Var(&handles, "handle", "moved `region`, in the same forms as -anchor (repeatable; required)")
 	fs.StringVar(&groupsIn, "groups", "", "YAML `file` whose vertexGroups (the *.modifiers.yaml format of kiln stack) name regions for -anchor and -handle")
 	fs.StringVar(&translate, "translate", "", "move the handle by `x,y,z` world units")
@@ -213,44 +214,39 @@ func defineLaplacian(a *cliassemble2.App, fs *flag.FlagSet) func(args []string) 
 	}
 }
 
-// parseLaplacianRegion reads box:min..max, sphere:x,y,z,r or a vertex group name from groups.
+// parseLaplacianRegion reads box:x0,y0,z0,x1,y1,z1, sphere:x,y,z,r or group:<name>, a vertex group of groups.
 func parseLaplacianRegion(s string, groups map[string]scenecore5.MaskSpec) (scenecore5.MaskSpec, error) {
 	s = strings.TrimSpace(s)
 	kind, rest, hasKind := strings.Cut(s, ":")
 	switch {
 	case s == "":
 		return scenecore5.MaskSpec{}, fmt.Errorf("empty region")
-	case hasKind && kind == "box":
-		lo, hi, ok := strings.Cut(rest, "..")
-		if !ok {
-			return scenecore5.MaskSpec{}, fmt.Errorf("box wants minx,miny,minz..maxx,maxy,maxz, got %q", rest)
-		}
-		mn, err := clispatial.ParseVec3CSV(lo)
+	case !hasKind:
+		return scenecore5.MaskSpec{}, fmt.Errorf("a -groups vertex group is group:<name>, so write group:%s", s)
+	case kind == "box":
+		mn, mx, err := authormorph.ParseBoxRegion(rest)
 		if err != nil {
-			return scenecore5.MaskSpec{}, fmt.Errorf("box min: %v", err)
-		}
-		mx, err := clispatial.ParseVec3CSV(hi)
-		if err != nil {
-			return scenecore5.MaskSpec{}, fmt.Errorf("box max: %v", err)
+			return scenecore5.MaskSpec{}, err
 		}
 		m := scenecore5.MaskSpec{Type: sceneclothproxy.MaskBox, Min: mn, Max: mx}
 		return m, sceneclothproxy.ValidateMaskSpec(m)
-	case hasKind && kind == "sphere":
+	case kind == "sphere":
 		vs, err := clispatial.ParseFloatList(rest)
 		if err != nil || len(vs) != 4 {
 			return scenecore5.MaskSpec{}, fmt.Errorf("sphere wants x,y,z,r, got %q", rest)
 		}
 		m := scenecore5.MaskSpec{Type: sceneclothproxy.MaskSphere, Center: [3]float64{vs[0], vs[1], vs[2]}, Radius: vs[3]}
 		return m, sceneclothproxy.ValidateMaskSpec(m)
-	case hasKind:
-		return scenecore5.MaskSpec{}, fmt.Errorf("unknown region kind %q (want box, sphere or a -groups vertex group)", kind)
+	case kind != "group":
+		return scenecore5.MaskSpec{}, fmt.Errorf("unknown region kind %q (want box, sphere or group)", kind)
 	}
-	m, ok := groups[s]
+	name := strings.TrimSpace(rest)
+	m, ok := groups[name]
 	if !ok {
 		if groups == nil {
-			return scenecore5.MaskSpec{}, fmt.Errorf("vertex group %q needs -groups <file.yaml>", s)
+			return scenecore5.MaskSpec{}, fmt.Errorf("vertex group %q needs -groups <file.yaml>", name)
 		}
-		return scenecore5.MaskSpec{}, fmt.Errorf("unknown vertex group %q", s)
+		return scenecore5.MaskSpec{}, fmt.Errorf("unknown vertex group %q", name)
 	}
 	return m, nil
 }

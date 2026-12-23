@@ -10238,7 +10238,7 @@ kiln laplacian [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `-anchor region` |  | pinned region: a -groups vertex group name, box:minx,miny,minz..maxx,maxy,maxz or sphere:x,y,z,r (repeatable; required) |
+| `-anchor region` |  | pinned region: group:\<name> (a -groups vertex group), box:x0,y0,z0,x1,y1,z1 or sphere:x,y,z,r (repeatable; required) |
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-groups file` |  | YAML file whose vertexGroups (the \*.modifiers.yaml format of kiln stack) name regions for -anchor and -handle |
 | `-handle region` |  | moved region, in the same forms as -anchor (repeatable; required) |
@@ -10696,7 +10696,7 @@ kiln maskextract [flags] <model.glb|.gltf|.obj|.stl|scene.yaml>
 | `-fbx-smoothing mode` | `face` | smoothing mode of an .fbx output, derived from split normals: face (a smoothing group per polygon), edge (a hard or smooth flag per edge, as Blender's Smoothing: Edge) or off |
 | `-invert` |  | extract the unmasked region instead (1 - w) |
 | `-json` |  | write one JSON document to stdout, also on failure |
-| `-mask channel` |  | mask channel: joint:\<name> (that joint's skin weights), color:r\|g\|b\|a (a COLOR\_0 channel, such as one kiln vcolor baked from curvature or AO), box:minx,miny,minz..maxx,maxy,maxz or sphere:x,y,z,r in world units (required) |
+| `-mask channel` |  | mask channel: joint:\<name> (that joint's skin weights), color:r\|g\|b\|a (a COLOR\_0 channel, such as one kiln vcolor baked from curvature or AO), box:x0,y0,z0,x1,y1,z1 or sphere:x,y,z,r in world units (required) |
 | `-o file` |  | output mesh file ending in .glb, .obj, .stl, .ply, .3mf, .step, .fbx, .dae, .usda or .usdz (default out/\<name>-maskextract.glb) |
 | `-offset f` | `1` | shell placement f in \[-1, 1\]: +1 over the source surface, -1 under it, 0 centred |
 | `-smooth passes` | `4` | relaxation passes (0-100) along the extracted border, removing the staircase the mesh edges leave |
@@ -12612,7 +12612,7 @@ kiln inset [flags] <input.glb>
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-depth metres` |  | offset of inner face along its geometric normal in metres (positive = raised panel, negative = recessed cavity) |
-| `-faces selector` |  | face selector (all, normal:x,y,z\[,angle\], material:N, group:joint:\<name>\[@min\], group:color:r\|g\|b\|a\[@min\], box:x0,y0,z0,x1,y1,z1, sphere:x,y,z,r, connected:x,y,z\[,angle\]; join with \| for union and & for intersection, prefix ! to invert); insets by -width and refuses -thickness and -recalc-tangents, regenerating tangents whenever the input has them |
+| `-faces selector` |  | face selector (all, normal:x,y,z\[,angle\], material:N, joint:\<name>\[@min\], color:r\|g\|b\|a\[@min\], box:x0,y0,z0,x1,y1,z1, sphere:x,y,z,r, connected:x,y,z\[,angle\]; join with \| for union and & for intersection, prefix ! to invert); insets by -width and refuses -thickness and -recalc-tangents, regenerating tangents whenever the input has them |
 | `-json` |  | write one JSON document to stdout, also on failure |
 | `-material index` | `-1` | optional material index (>= 0) to inset; -1 insets all primitives |
 | `-o .glb` |  | output .glb file (required) |
